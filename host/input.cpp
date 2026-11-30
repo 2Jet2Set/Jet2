@@ -28,14 +28,19 @@ static bool s_connected[4];
 static DWORD(WINAPI * s_getState)(DWORD, XINPUT_STATE *);
 static DWORD(WINAPI * s_setState)(DWORD, XINPUT_VIBRATION *);
 
-static bool HostRead(DWORD port, XINPUT_STATE * state) {
-	if (!s_getState) {
-		HMODULE library = LoadLibraryA("xinput1_4.dll");
-		if (!library) return false;
-		s_getState = (decltype(s_getState))GetProcAddress(library, "XInputGetState");
-		s_setState = (decltype(s_setState))GetProcAddress(library, "XInputSetState");
+// Loaded before main, while the process has one thread: xinput1_4's DllMain waits on a thread of its own, and
+// loaded later from a game thread it can deadlock on the loader lock with the others.
+static struct XInputLoader {
+	XInputLoader() {
+		if (HMODULE library = LoadLibraryA("xinput1_4.dll")) {
+			s_getState = (decltype(s_getState))GetProcAddress(library, "XInputGetState");
+			s_setState = (decltype(s_setState))GetProcAddress(library, "XInputSetState");
+		}
 	}
-	return s_getState(port, state) == ERROR_SUCCESS;
+} s_xinputLoader;
+
+static bool HostRead(DWORD port, XINPUT_STATE * state) {
+	return s_getState && s_getState(port, state) == ERROR_SUCCESS;
 }
 
 static bool Connected(DWORD port) {

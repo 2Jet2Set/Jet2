@@ -9,9 +9,15 @@ int __stdcall HostDeleteFile(const char *);
 int __stdcall HostCopyFile(const char *, const char *, int);
 int __stdcall HostSetFileAttributes(const char *, unsigned long);
 int __stdcall HostGetDiskFreeSpaceEx(const char *, void *, void *, void *);
+void * __stdcall HostCreateThread(void *, unsigned long, void *, void *, unsigned long, unsigned long *);
 unsigned long __stdcall HostInputGetState(void *, void *);
 unsigned long __stdcall HostInputGetCapabilities(void *, void *);
 unsigned long __stdcall HostInputSetState(void *, void *);
+
+void * __stdcall CreateThread(void * security, unsigned long stack, void * routine, void * parameter, unsigned long flags,
+                              unsigned long * id) {
+	return HostCreateThread(security, stack, routine, parameter, flags, id);
+}
 
 unsigned long __stdcall XInputGetState(void * device, void * state) { return HostInputGetState(device, state); }
 unsigned long __stdcall XInputGetCapabilities(void * device, void * out) { return HostInputGetCapabilities(device, out); }

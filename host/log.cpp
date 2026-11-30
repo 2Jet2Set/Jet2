@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <dbghelp.h>
+#include <tlhelp32.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include "host.h"
@@ -76,7 +77,55 @@ void HostDumpThread(void * thread) {
 	SuspendThread(thread);
 	bool got = GetThreadContext(thread, &context) != 0;
 	ResumeThread(thread);
-	if (got) Walk(context);
+	if (!got) {
+		HostLog("  no context (%lu)", GetLastError());
+		return;
+	}
+	// raw addresses, for the map: the symbol handler can wait on a lock the stuck thread holds
+	HostLog("  eip %08lx esp %08lx ebp %08lx eax %08lx ecx %08lx", context.Eip, context.Esp, context.Ebp, context.Eax, context.Ecx);
+	HMODULE module = GetModuleHandleA(nullptr);
+	IMAGE_NT_HEADERS * nt = (IMAGE_NT_HEADERS *)((char *)module + ((IMAGE_DOS_HEADER *)module)->e_lfanew);
+	DWORD low = (DWORD)module + nt->OptionalHeader.BaseOfCode, high = low + nt->OptionalHeader.SizeOfCode;
+	HostLog(" frames:");
+	DWORD frame = context.Ebp;
+	for (int i = 0; i < 16 && frame; i++) {
+		DWORD pair[2];
+		if (!ReadProcessMemory(GetCurrentProcess(), (void *)frame, pair, 8, nullptr) || pair[0] <= frame) break;
+		HostLog("  %08lx", pair[1]);
+		frame = pair[0];
+	}
+	HostLog(" stack:");
+	DWORD * sp = (DWORD *)context.Esp;
+	for (int i = 0, shown = 0; i < 4096 && shown < 24; i++) {
+		DWORD value;
+		if (!ReadProcessMemory(GetCurrentProcess(), sp + i, &value, 4, nullptr)) break;
+		if (value >= low && value < high) {
+			HostLog("  %08lx", value);
+			shown++;
+		}
+	}
+}
+
+// Every thread but the caller, with its suspend count.
+void HostDumpOtherThreads() {
+	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+	THREADENTRY32 entry = { sizeof entry };
+	for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
+		if (entry.th32OwnerProcessID != GetCurrentProcessId() || entry.th32ThreadID == GetCurrentThreadId()) continue;
+		HANDLE thread = OpenThread(THREAD_ALL_ACCESS, FALSE, entry.th32ThreadID);
+		if (!thread) continue;
+		DWORD count = SuspendThread(thread);
+		ResumeThread(thread);
+		HostLog("thread %lu, suspended %lu, priority %d:", entry.th32ThreadID, count, GetThreadPriority(thread));
+		HostDumpThread(thread);
+		CloseHandle(thread);
+	}
+	CloseHandle(snapshot);
+	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+	MODULEENTRY32 module = { sizeof module };
+	for (BOOL more = Module32First(snapshot, &module); more; more = Module32Next(snapshot, &module))
+		HostLog("module %p %08lx %s", module.modBaseAddr, module.modBaseSize, module.szModule);
+	CloseHandle(snapshot);
 }
 
 static LONG WINAPI Crash(EXCEPTION_POINTERS * info) {

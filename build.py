@@ -89,7 +89,7 @@ def main():
             'kernel32.lib', 'user32.lib', 'gdi32.lib', 'ole32.lib', 'winmm.lib', 'd3d11.lib', 'dxgi.lib',
             'd3dcompiler.lib', 'ntdll.lib', 'xaudio2.lib', 'dbghelp.lib', 'advapi32.lib']
     args = ['/nologo', '/machine:x86', '/subsystem:console', '/safeseh:no', '/incremental:no', '/force:multiple',
-            '/largeaddressaware', '/debug', *[f'/nodefaultlib:{n}' for n in ('libc.lib', 'libcp.lib', 'xapilib.lib', 'xboxkrnl.lib',
+            '/largeaddressaware', '/dynamicbase:no', '/debug', *[f'/nodefaultlib:{n}' for n in ('libc.lib', 'libcp.lib', 'xapilib.lib', 'xboxkrnl.lib',
             'd3d8.lib', 'd3dx8.lib', 'dsound.lib', 'xgraphics.lib', 'xbdm.lib', 'uuid.lib', 'oldnames.lib')], '/ignore:4006,4088,4075,4099,4217,4286', '/nxcompat:no',
             f'/out:{BUILD / "jsrf.exe"}', f'/map:{BUILD / "jsrf.map"}', *hosts, *objs, *libs]
 
