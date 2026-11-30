@@ -632,9 +632,28 @@ static unsigned s_betweenCount;
 
 static void DrawBetween(double next);
 
+static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last
+
+// Whether the game should run this tick's logic without drawing it: when the frames fall more than a tick behind (the
+// GPU or the draws cannot keep up with the tick rate), the logic keeps to its clock and frames are left out instead,
+// or the game itself slows down with the frame rate. At least 30 frames a second are drawn. Interpolating at 60, the
+// frames between keep the pace (DrawBetween).
+extern "C" int HostSkipDraw(void) {
+	static int skipped;
+	if (s_recording || !s_device) return 0;
+	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
+	if (now > s_next + period && skipped + 1 < g_options.logic / 30) {
+		s_next += period;   // the tick Present would have counted
+		skipped++;
+		return 1;
+	}
+	skipped = 0;
+	return 0;
+}
+
 static void Present() {
 	s_lastPresent = GetTickCount();
-	static double next = 0;
+	double & next = s_next;
 	double now = Seconds();
 	if (next < now - 0.1) next = now;
 	if (s_recording) {
@@ -1694,10 +1713,9 @@ static ID3D11SamplerState * Sampler(int stage) {
 // PLACE_EXTEND, a picture across the whole width outside play: in the middle, its outer columns drawn out over the bars
 // at the sides (PLACE_BAR_LEFT and _RIGHT), so a menu's backdrop reaches the edges while what is drawn on it lines up.
 enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT, PLACE_EXTEND, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
-// A 2D draw within HUD_SIDE of the width on one side keeps to that side when it reaches into the outer HUD_EDGE there,
-// or comes within HUD_GAP pixels across (three times that up or down) of one that does: the HUD, but not a logo or a
-// line of text that starts on that side.
-static const float HUD_SIDE = 0.4f, HUD_EDGE = 0.15f, HUD_GAP = 12.0f;
+// In play, a 2D draw keeps to a side only inside the HUD's zones (see PlaceOf).
+static const float HUD_LEFT = 256.0f, HUD_LEFT_BOTTOM = 300.0f;                       // the HUD's zones on 640x480
+static const float HUD_TOP = 120.0f, HUD_BOTTOM = 400.0f, HUD_BOTTOM_RIGHT = 384.0f;
 static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
 static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
 static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // the extent of the last draw placed, for a dump
@@ -2072,9 +2090,8 @@ static std::vector<uint32_t> s_expanded;
 
 // Where widescreen puts a draw of the vertices in s_fetched. Only 2D draws move: those of transformed vertices, and
 // those whose w is the same for every vertex, a flat picture facing the screen (the game leaves the depth test on for
-// its 2D, so that cannot tell). One that covers the whole width is stretched; one inside a panel that stays in the
-// middle (a line of text starting in the message box) stays with it; the HUD keeps to its edge of the window (see
-// HUD_SIDE); the rest stays in the middle.
+// its 2D, so that cannot tell). One that covers the whole width is stretched; in play, one inside the HUD's zones keeps
+// to its edge of the window; the rest stays in the middle.
 static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeLow = s_placeHigh = s_placeTop = s_placeBottom = -1;
 	// a HUD is a few quads drawn over the picture: not many vertices, not added to it as a glow, on the screen itself
@@ -2143,39 +2160,17 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeBottom = bottom;
 	if (transformed && low <= 1.0f && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
 	if (s_menu) return PLACE_MIDDLE;
-	// panels that stay in the middle, from this frame and the last (text can come before its box), and what keeps to
-	// each side so far this frame
-	struct Box {
-		float left, right, top, bottom;
-		bool Holds(float l, float r, float t, float b) const { return l >= left - 1 && r <= right + 1 && t >= top - 1 && b <= bottom + 1; }
-		bool Near(float l, float r, float t, float b) const {
-			return l <= right + HUD_GAP && r >= left - HUD_GAP && t <= bottom + HUD_GAP * 3 && b >= top - HUD_GAP * 3;
-		}
-	};
-	static std::vector<Box> panels, lastPanels, sides[2];   // sides[left or right]
-	static UINT frame;
-	if (frame != s_swapCount) {
-		frame = s_swapCount;
-		lastPanels.swap(panels);
-		panels.clear();
-		sides[0].clear();
-		sides[1].clear();
-	}
-	// inside a panel, or beside one as a speaker's portrait is beside the message box: stays with it
-	for (const std::vector<Box> * list : { &panels, &lastPanels })
-		for (const Box & p : *list)
-			if (p.Holds(low, high, top, bottom) || p.Near(low, high, top, bottom)) return PLACE_MIDDLE;
-	int side = high <= width * HUD_SIDE ? 0 : low >= width * (1 - HUD_SIDE) ? 1 : -1;
-	if (side >= 0) {
-		bool edge = side == 0 ? low <= width * HUD_EDGE : high >= width * (1 - HUD_EDGE);
-		for (const Box & b : sides[side])
-			if (b.Near(low, high, top, bottom)) edge = true;
-		if (edge) {
-			sides[side].push_back({ low, high, top, bottom });
-			return side == 0 ? PLACE_LEFT : PLACE_RIGHT;
-		}
-	}
-	if (high - low >= width * 0.1f && bottom - top >= 8) panels.push_back({ low, high, top, bottom });
+	// a draw that comes to a single point covers nothing: neither HUD nor panel, nor anything for one to be near
+	if (high - low < 1.0f || bottom - top < 1.0f) return PLACE_MIDDLE;
+	// The HUD of play, and nothing else, keeps to the edges, picked out by where it sits on the 640x480 picture: the
+	// upper left (the score, the trick score and combo, above the message box's portrait at 345), along the top on the
+	// right (the health and the cans) and the bottom right (the boost meter, below the message box, which ends at 400).
+	// Everything else, the message box, its portrait and text, stays 4:3.
+	float height = (float)XDecodeTexture(s_renderTarget).height;
+	float sx = width / 640.0f, sy = height / 480.0f;
+	if (high <= HUD_LEFT * sx && bottom <= HUD_LEFT_BOTTOM * sy) return PLACE_LEFT;
+	if (bottom <= HUD_TOP * sy && low >= width * 0.5f) return PLACE_RIGHT;
+	if (top >= HUD_BOTTOM * sy && low >= HUD_BOTTOM_RIGHT * sx) return PLACE_RIGHT;
 	return PLACE_MIDDLE;
 }
 
