@@ -941,6 +941,8 @@ void CActMan::draw() {
 	g_timer.calculateElapsedTime(&this->m_DrawPerfCount, start, end);
 }
 
+extern "C" int HostSkipDraw(void);   // host/device.cpp
+
 // Address: 0x00013A80
 // Status: matching
 void CActMan::IdleSub() {
@@ -966,7 +968,8 @@ void CActMan::IdleSub() {
 
 	readInput();
 	TickRateInputRead();
-	this->m_bSkipDraw = FALSE;
+	// above the frame rate the GPU keeps up with, ticks are run without drawing them, so the game keeps its speed
+	this->m_bSkipDraw = HostSkipDraw() ? TRUE : FALSE;
 	this->ActionExec();
 	TickRateInputFrameEnd();
 

@@ -43,6 +43,11 @@ void HostLog(const char * format, ...) {
 	va_end(args);
 }
 
+// For the C units of src/ (CRI): one line, as it is
+extern "C" void HostLogLine(const char * line) {
+	HostLog("%s", line);
+}
+
 void HostFatal(const char * format, ...) {
 	va_list args;
 	va_start(args, format);
