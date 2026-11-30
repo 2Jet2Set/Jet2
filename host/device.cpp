@@ -470,6 +470,7 @@ static unsigned __stdcall Watchdog(void *) {
 		if (GetTickCount() - s_lastPresent > 8000) {
 			HostLog("no frame for 8 seconds:");
 			HostDumpThread(s_gameThread);
+			HostDumpOtherThreads();
 			s_lastPresent = GetTickCount();
 			reports++;
 		}
