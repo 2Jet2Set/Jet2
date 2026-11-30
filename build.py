@@ -117,6 +117,11 @@ def main():
         print('\n'.join(r.stdout.splitlines()[-40:]))
         sys.exit(1)
     print(f'linked, {len(missing)} stubbed')
+    r = run(env, ['cl', '/nologo', '/O2', '/MT', '/EHsc', '/W3', '/std:c++20', '/DUNICODE', f'/Fo{BUILD / "launcher.obj"}',
+                  f'/Fe{BUILD / "launcher.exe"}', str(ROOT / 'port/launcher/launcher.cpp'), '/link', '/subsystem:windows',
+                  '/manifest:embed', 'user32.lib', 'gdi32.lib'])
+    if r.returncode:
+        sys.exit(r.stdout[-3000:])
 
 
 if __name__ == '__main__':

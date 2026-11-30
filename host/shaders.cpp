@@ -3,6 +3,9 @@
 #include "xd3d.h"
 #include <stdio.h>
 #include <stdarg.h>
+#include <math.h>
+#include <string.h>
+#include <algorithm>
 #include "host.h"
 
 static void Add(std::string & s, const char * format, ...) {
@@ -32,7 +35,7 @@ struct V2P {
 static const char * VertexConstants = R"(
 cbuffer VSC : register(b0) {
 	float4 c[192];
-	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, 0
+	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, x shift after the scale
 	float4 screenView;   // x, y, width, height of the guest viewport
 	float4 depthRange;   // MinZ, MaxZ
 	float4 defaults[16];
@@ -194,7 +197,7 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 	if (w == 0) w = 1;
 	if (abs(w) < 1e-10) w = 1e-10;
 	float2 ndc = float2((r12.x + 0.5) * screen.x - 1, 1 - (r12.y + 0.5) * screen.y);
-	o.pos = float4(ndc.x * screen.z * w, ndc.y * w, r12.z * w, w);
+	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, r12.z * w, w);
 	o.d0 = saturate(oD0);
 	o.d1 = saturate(oD1);
 	o.t0 = oT0; o.t1 = oT1; o.t2 = oT2; o.t3 = oT3;
@@ -203,6 +206,81 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 }
 )";
 	return s;
+}
+
+// The program run on the CPU for one vertex, as the source above runs it: the position it leaves (screen x, y, z, w).
+void RunVertexProgram(const DWORD * program, UINT length, const float v[16][4], const float c[192][4], float pos[4]) {
+	float r[13][4] = {};
+	int a0 = 0;
+	auto operand = [&](const uint32_t * in, uint32_t negate, uint32_t swizzle, uint32_t temp, uint32_t mux, float * out) {
+		static const float zero[4] = {};
+		const float * from = zero;
+		if (mux == 1) {
+			from = r[temp < 13 ? temp : 0];
+		} else if (mux == 2) {
+			from = v[Field(in[1], 9, 4)];
+		} else if (mux == 3) {
+			int index = (int)Field(in[1], 13, 8);
+			if (Field(in[3], 1, 1)) index += a0;
+			if (index >= 0 && index < 192) from = c[index];
+		}
+		for (int i = 0; i < 4; i++) out[i] = negate ? -from[(swizzle >> (6 - 2 * i)) & 3] : from[(swizzle >> (6 - 2 * i)) & 3];
+	};
+	auto write = [](float * to, const float * from, uint32_t mask) {
+		for (int i = 0; i < 4; i++)
+			if (mask & (8 >> i)) to[i] = from[i];
+	};
+	for (UINT n = 0; n < length; n++) {
+		const uint32_t * in = (const uint32_t *)program + 4 * n;
+		uint32_t ilu = Field(in[1], 25, 3), mac = Field(in[1], 21, 4);
+		float A[4], B[4], C[4], M[4] = {}, L[4] = {};
+		operand(in, Field(in[1], 8, 1), Field(in[1], 0, 8), Field(in[2], 28, 4), Field(in[2], 26, 2), A);
+		operand(in, Field(in[2], 25, 1), Field(in[2], 17, 8), Field(in[2], 13, 4), Field(in[2], 11, 2), B);
+		operand(in, Field(in[2], 10, 1), Field(in[2], 2, 8), (Field(in[2], 0, 2) << 2) | Field(in[3], 30, 2), Field(in[3], 28, 2), C);
+		float d3 = A[0] * B[0] + A[1] * B[1] + A[2] * B[2];
+		for (int i = 0; i < 4; i++) {
+			switch (mac) {
+			case 1: case 13: M[i] = A[i]; break;
+			case 2: M[i] = A[i] * B[i]; break;
+			case 3: M[i] = A[i] + C[i]; break;
+			case 4: M[i] = A[i] * B[i] + C[i]; break;
+			case 5: M[i] = d3; break;
+			case 6: M[i] = d3 + B[3]; break;
+			case 7: M[i] = d3 + A[3] * B[3]; break;
+			case 8: M[i] = i == 0 ? 1 : i == 1 ? A[1] * B[1] : i == 2 ? A[2] : B[3]; break;
+			case 9: M[i] = std::min(A[i], B[i]); break;
+			case 10: M[i] = std::max(A[i], B[i]); break;
+			case 11: M[i] = A[i] < B[i] ? 1.0f : 0.0f; break;
+			case 12: M[i] = A[i] >= B[i] ? 1.0f : 0.0f; break;
+			}
+		}
+		float x = C[0];
+		switch (ilu) {
+		case 1: memcpy(L, C, sizeof L); break;
+		case 2: case 3: L[0] = L[1] = L[2] = L[3] = x == 0 ? 1e38f : 1.0f / x; break;
+		case 4: L[0] = L[1] = L[2] = L[3] = x == 0 ? 1e38f : 1.0f / sqrtf(fabsf(x)); break;
+		case 5: L[0] = exp2f(floorf(x)); L[1] = x - floorf(x); L[2] = exp2f(x); L[3] = 1; break;
+		case 6: {
+			float a = fabsf(x), e = a == 0 ? -1e38f : floorf(log2f(a));
+			L[0] = e; L[1] = a == 0 ? 1 : a / exp2f(e); L[2] = a == 0 ? -1e38f : log2f(a); L[3] = 1;
+			break;
+		}
+		case 7:
+			L[0] = 1; L[1] = C[0] > 0 ? C[0] : 0;
+			L[2] = C[0] > 0 && C[1] > 0 ? powf(C[1], std::clamp(C[3], -127.9961f, 127.9961f)) : 0; L[3] = 1;
+			break;
+		}
+		uint32_t macMask = Field(in[3], 24, 4), temp = Field(in[3], 20, 4), iluMask = Field(in[3], 16, 4);
+		uint32_t outMask = Field(in[3], 12, 4), toOutput = Field(in[3], 11, 1), outAddress = Field(in[3], 3, 8);
+		uint32_t outFromIlu = Field(in[3], 2, 1);
+		if (mac == 13) a0 = (int)floorf(A[0] + 0.001f);
+		else if (mac && mac < 13 && macMask && temp < 13) write(r[temp], M, macMask);
+		if (ilu && iluMask) write(r[mac ? 1 : temp < 13 ? temp : 0], L, iluMask);
+		if (outMask && toOutput && (outAddress & 15) == 0 && ((outFromIlu && ilu) || (!outFromIlu && mac && mac < 13)))
+			write(r[12], outFromIlu ? L : M, outMask);
+		if (Field(in[3], 0, 1)) break;
+	}
+	memcpy(pos, r[12], sizeof r[12]);
 }
 
 // ---- the fixed function pipeline --------------------------------------------------------------------------------
@@ -224,7 +302,7 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 		s += R"(
 	float w = v0.w == 0 ? 1 : 1.0 / v0.w;
 	float2 ndc = float2((v0.x + 0.5) * screen.x - 1, 1 - (v0.y + 0.5) * screen.y);
-	o.pos = float4(ndc.x * screen.z * w, ndc.y * w, saturate(v0.z) * w, w);
+	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, saturate(v0.z) * w, w);
 	o.d0 = v3;
 	o.d1 = v4;
 	o.fog = v4.a;
@@ -243,7 +321,7 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	float cx = sx * screen.x - clip.w;
 	float cy = clip.w - sy * screen.y;
 	float z = clip.z * (depthRange.y - depthRange.x) + clip.w * depthRange.x;
-	o.pos = float4(cx * screen.z, cy, z, clip.w);
+	o.pos = float4(cx * screen.z + screen.w * clip.w, cy, z, clip.w);
 )";
 		if (flags & FIXED_NORMALIZE) s += "\teyeNormal = normalize(eyeNormal);\n";
 		if (flags & FIXED_LIGHTING) {

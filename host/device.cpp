@@ -16,6 +16,7 @@
 #include "host.h"
 
 void HostCreateWindow();
+void HostSkipToMission();
 
 extern "C" DWORD * D3D__IndexData;
 extern float g_viewVolume[4][2];          // MUSASHI's culling planes
@@ -502,6 +503,7 @@ static void Present() {
 	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
 	s_swapCount = s_swapCount + 1;
 	HostTextureFrame();
+	HostSkipToMission();
 	HostPumpMessages();
 	static unsigned frames;
 	static double last;
@@ -1380,11 +1382,19 @@ static ID3D11SamplerState * Sampler(int stage) {
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
-// Sets everything but the buffers. attributes: what the vertices supply; stretch: a 2D draw that covers the whole
-// width, which widescreen leaves stretched instead of centred.
+// Where widescreen puts a draw of the 4:3 picture: in the middle, stretched across the window, or at one of its sides.
+enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT };
+// A 2D draw within HUD_SIDE of the width on one side keeps to that side when it reaches into the outer HUD_EDGE there,
+// or comes within HUD_GAP pixels across (three times that up or down) of one that does: the HUD, but not a logo or a
+// line of text that starts on that side.
+static const float HUD_SIDE = 0.4f, HUD_EDGE = 0.15f, HUD_GAP = 12.0f;
+static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
+static float s_placeLow, s_placeHigh;   // the x extent of the last draw placed, for JSRF_DUMP
+
+// Sets everything but the buffers. attributes: what the vertices supply; place: where widescreen puts the draw.
 // JSRF_DUMP=n: the state of every draw of frame n in the log, and each shader once as dumpNNN.hlsl.
 static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed, uint16_t attributes,
-                     const uint32_t * pixelKey, const VertexConstants & vc) {
+                     const uint32_t * pixelKey, const VertexConstants & vc, Place place) {
 	static long frame = [] { const char * v = getenv("JSRF_DUMP"); return v ? atol(v) : -1; }();
 	if (frame < 0 || (long)s_swapCount != frame) return;
 	static std::map<std::string, int> written;
@@ -1405,8 +1415,8 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	                      : FixedVertexSource(fixed, attributes));
 	int ps = save(PixelSource(pixelKey, PIXEL_KEY_SIZE));
 	const DWORD * rs = D3D__RenderState;
-	HostLog("draw %s vs%d ps%d attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x", program ? "prog" : "fixed",
-	        vs, ps, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
+	HostLog("draw %s vs%d ps%d place %d x %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
+	        program ? "prog" : "fixed", vs, ps, place, s_placeLow, s_placeHigh, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
 	        pixelKey[7] & 0xFF, rs[RS_LIGHTING], rs[RS_AMBIENT], rs[RS_TEXTUREFACTOR]);
 	if (program)
 		for (int i = 0; i < 96; i++)
@@ -1414,7 +1424,7 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 				HostLog("  c%d %g %g %g %g", i, vc.c[i][0], vc.c[i][1], vc.c[i][2], vc.c[i][3]);
 }
 
-static bool Prepare(uint16_t attributes, bool stretch) {
+static bool Prepare(uint16_t attributes, Place place) {
 	const DWORD * rs = D3D__RenderState;
 	Bound b = CurrentTargets();
 
@@ -1466,16 +1476,18 @@ static bool Prepare(uint16_t attributes, bool stretch) {
 
 	D3D11_VIEWPORT viewport = { 0, 0, (float)b.colour->hostWidth, (float)b.colour->hostHeight, 0, 1 };
 	s_context->RSSetViewports(1, &viewport);
-	float wide = (b.colour->wide && !stretch) ? s_wideScale : 1.0f;
+	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
+	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
+	float shift = wide < 1.0f && place == PLACE_LEFT ? wide - 1 : wide < 1.0f && place == PLACE_RIGHT ? 1 - wide : 0;
 	{
 		float sx = (float)b.colour->hostWidth / b.colour->width, sy = (float)b.colour->hostHeight / b.colour->height;
 		D3D11_RECT scissor = { (LONG)(s_viewport.X * sx), (LONG)(s_viewport.Y * sy),
 		                       (LONG)ceilf((s_viewport.X + s_viewport.Width) * sx), (LONG)ceilf((s_viewport.Y + s_viewport.Height) * sy) };
 		bool fullWidth = s_viewport.X == 0 && s_viewport.Width >= b.colour->width;
 		if (!fullWidth && wide < 1.0f) {
-			float centre = b.colour->hostWidth * 0.5f;
-			scissor.left = (LONG)(centre + (scissor.left - centre) * wide);
-			scissor.right = (LONG)ceilf(centre + (scissor.right - centre) * wide);
+			float centre = b.colour->hostWidth * 0.5f, moved = centre * shift;
+			scissor.left = (LONG)(centre + (scissor.left - centre) * wide + moved);
+			scissor.right = (LONG)ceilf(centre + (scissor.right - centre) * wide + moved);
 		}
 		s_context->RSSetScissorRects(1, &scissor);
 	}
@@ -1488,6 +1500,7 @@ static bool Prepare(uint16_t attributes, bool stretch) {
 	vc.screen[0] = 2.0f / b.colour->width;
 	vc.screen[1] = 2.0f / b.colour->height;
 	vc.screen[2] = wide;
+	vc.screen[3] = shift;
 	vc.screenView[0] = (float)s_viewport.X;
 	vc.screenView[1] = (float)s_viewport.Y;
 	vc.screenView[2] = (float)s_viewport.Width;
@@ -1609,7 +1622,7 @@ static bool Prepare(uint16_t attributes, bool stretch) {
 	ID3D11SamplerState * samplers[4] = { Sampler(0), Sampler(1), Sampler(2), Sampler(3) };
 	s_context->PSSetSamplers(0, 4, samplers);
 	SetFixedState(b.depth != nullptr);
-	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, vc);
+	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, vc, place);
 	return true;
 }
 
@@ -1693,19 +1706,110 @@ template <class F> static D3D11_PRIMITIVE_TOPOLOGY Expand(DWORD type, UINT count
 	return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 }
 
-static bool CoversWidth(const float * positions, UINT floatStride, UINT count) {
-	float low = 1e30f, high = -1e30f;
-	for (UINT i = 0; i < count; i++) {
-		float x = positions[i * floatStride];
-		low = std::min(low, x);
-		high = std::max(high, x);
-	}
-	XTextureInfo info = XDecodeTexture(s_renderTarget);
-	return low <= 1.0f && high >= info.width - 2.0f;
-}
-
 static std::vector<float> s_fetched;
 static std::vector<uint32_t> s_expanded;
+
+// Where widescreen puts a draw of the vertices in s_fetched. Only 2D draws move: those of transformed vertices, and
+// those whose w is the same for every vertex, a flat picture facing the screen (the game leaves the depth test on for
+// its 2D, so that cannot tell). One that covers the whole width is stretched; one inside a panel that stays in the
+// middle (a line of text starting in the message box) stays with it; the HUD keeps to its edge of the window (see
+// HUD_SIDE); the rest stays in the middle.
+static Place PlaceOf(uint16_t attributes, UINT count) {
+	s_placeLow = s_placeHigh = -1;
+	// a HUD is a few quads drawn over the picture: not many vertices, not added to it as a glow, on the screen itself
+	const DWORD * rs = D3D__RenderState;
+	if (s_wideScale >= 1.0f || !count || count > HUD_VERTICES || (rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 1) ||
+	    !ColourTarget(s_renderTarget)->wide)
+		return PLACE_MIDDLE;
+	UINT floats = 0;
+	int at[16];
+	for (int i = 0; i < 16; i++) {
+		at[i] = attributes & (1 << i) ? (int)floats : -1;
+		if (at[i] >= 0) floats += 4;
+	}
+	if (at[0] < 0) return PLACE_MIDDLE;
+	VertexShaderObject * object = CurrentProgramObject();
+	bool programmed = object && !object->program.empty();
+	bool transformed = !object && (s_vertexHandle & 0xE) == 4;
+
+	static float c[192][4];
+	XMatrix all;
+	if (programmed) {
+		memcpy(c, s_constants, sizeof c);
+		if (!(s_constantMode & 0x10)) {
+			float scale[4] = { s_viewport.Width * 0.5f, s_viewport.Height * -0.5f, s_viewport.MaxZ - s_viewport.MinZ, 0 };
+			float offset[4] = { s_viewport.X + s_viewport.Width * 0.5f, s_viewport.Y + s_viewport.Height * 0.5f, s_viewport.MinZ, 0 };
+			memcpy(c[58], scale, 16);
+			memcpy(c[59], offset, 16);
+		}
+	} else if (!transformed) {
+		all = Multiply(Multiply(s_transforms[TS_WORLD], s_transforms[TS_VIEW]), s_transforms[TS_PROJECTION]);
+	}
+	float low = 1e30f, high = -1e30f, top = 1e30f, bottom = -1e30f, first = 0;
+	for (UINT n = 0; n < count; n++) {
+		const float * vertex = s_fetched.data() + (size_t)n * floats;
+		float x, y, w;
+		if (transformed) {
+			x = vertex[at[0]];
+			y = vertex[at[0] + 1];
+			w = 1;
+		} else if (programmed) {
+			float v[16][4], pos[4];
+			for (int i = 0; i < 16; i++) memcpy(v[i], at[i] >= 0 ? vertex + at[i] : s_vertexData[i], 16);
+			RunVertexProgram(object->program.data(), (UINT)object->program.size() / 4, v, c, pos);
+			x = pos[0];
+			y = pos[1];
+			w = pos[3];
+		} else {
+			const float * p = vertex + at[0];
+			float cx = p[0] * all.m[0][0] + p[1] * all.m[1][0] + p[2] * all.m[2][0] + all.m[3][0];
+			float cy = p[0] * all.m[0][1] + p[1] * all.m[1][1] + p[2] * all.m[2][1] + all.m[3][1];
+			w = p[0] * all.m[0][3] + p[1] * all.m[1][3] + p[2] * all.m[2][3] + all.m[3][3];
+			x = s_viewport.X + (cx / (w ? w : 1) + 1) * s_viewport.Width * 0.5f;
+			y = s_viewport.Y + (1 - cy / (w ? w : 1)) * s_viewport.Height * 0.5f;
+		}
+		if (n == 0) first = w;
+		else if (fabsf(w - first) > fabsf(first) * 1e-4f) return PLACE_MIDDLE;
+		low = std::min(low, x);
+		high = std::max(high, x);
+		top = std::min(top, y);
+		bottom = std::max(bottom, y);
+	}
+	float width = (float)XDecodeTexture(s_renderTarget).width;
+	s_placeLow = low;
+	s_placeHigh = high;
+	if (transformed && low <= 1.0f && high >= width - 2.0f) return PLACE_STRETCH;
+	// what this frame placed so far: panels that stay in the middle, and what keeps to each side
+	struct Box {
+		float left, right, top, bottom;
+		bool Holds(float l, float r, float t, float b) const { return l >= left - 1 && r <= right + 1 && t >= top - 1 && b <= bottom + 1; }
+		bool Near(float l, float r, float t, float b) const {
+			return l <= right + HUD_GAP && r >= left - HUD_GAP && t <= bottom + HUD_GAP * 3 && b >= top - HUD_GAP * 3;
+		}
+	};
+	static std::vector<Box> panels, sides[2];   // sides[left or right]
+	static UINT frame;
+	if (frame != s_swapCount) {
+		frame = s_swapCount;
+		panels.clear();
+		sides[0].clear();
+		sides[1].clear();
+	}
+	for (const Box & p : panels)
+		if (p.Holds(low, high, top, bottom)) return PLACE_MIDDLE;
+	int side = high <= width * HUD_SIDE ? 0 : low >= width * (1 - HUD_SIDE) ? 1 : -1;
+	if (side >= 0) {
+		bool edge = side == 0 ? low <= width * HUD_EDGE : high >= width * (1 - HUD_EDGE);
+		for (const Box & b : sides[side])
+			if (b.Near(low, high, top, bottom)) edge = true;
+		if (edge) {
+			sides[side].push_back({ low, high, top, bottom });
+			return side == 0 ? PLACE_LEFT : PLACE_RIGHT;
+		}
+	}
+	if (high - low >= width * 0.1f && bottom - top >= 8) panels.push_back({ low, high, top, bottom });
+	return PLACE_MIDDLE;
+}
 
 // Draws vertices already converted (s_fetched, one float4 per attribute) through the indices in s_expanded.
 static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT vertexCount) {
@@ -1713,9 +1817,8 @@ static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT 
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
-	bool transformed = !CurrentProgramObject() && (s_vertexHandle & 0xE) == 4;
-	bool stretch = transformed && width && CoversWidth(s_fetched.data(), width, vertexCount);
-	if (!Prepare(attributes, stretch)) return;
+	Place place = PlaceOf(attributes, vertexCount);
+	if (!Prepare(attributes, place)) return;
 	UINT stride = width * 4, offset = 0;
 	if (width) {
 		void * v = s_vertexRing.Take(vertexCount * stride, 16, offset);
