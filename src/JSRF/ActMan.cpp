@@ -1035,8 +1035,6 @@ extern BOOL g_alphaBlendEnabled;
 
 extern UINT g_objectCount;
 
-extern DWORD g_textureOps[4];
-
 extern int g_texIndexPerStage[4];
 
 extern CMGameGLFont * g_lpTimesNewRoman;

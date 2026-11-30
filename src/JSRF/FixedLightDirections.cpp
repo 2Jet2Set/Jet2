@@ -65,10 +65,8 @@ void LightStack::PopPart() {
 	ApplyPartLights(this->ptrIntoArray1->partLights);
 }
 
-extern D3DVECTOR4 g_partLightAxisX;
 // Address: 0x001F9644
 D3DVECTOR4 g_partLightAxisX = { 1.0f, 0.0f, 0.0f, 0.0f };
 
-extern D3DVECTOR4 g_partLightAxisDown;
 // Address: 0x001F9654
 D3DVECTOR4 g_partLightAxisDown = { 0.0f, -1.0f, 0.0f, 0.0f };

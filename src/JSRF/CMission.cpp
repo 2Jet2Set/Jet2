@@ -9950,8 +9950,6 @@ void CMission::RunTransition() {
 	}
 }
 
-extern char * keyStrings[26];
-
 extern UINT g_activeController_MAYBE;
 
 extern CProgress * g_lpProgress;

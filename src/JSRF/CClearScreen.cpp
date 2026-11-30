@@ -905,10 +905,3 @@ inline void CClearScreen::DrawListCoveredPause(unsigned phase) {
 // Address: 0x0020CE40
 DWORD g_dwTestRunStageIndices[4][14] = { { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0, 0xb, 0xc }, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0, 0xb, 0xc }, { 0, 0, 1, 0, 0, 0, 2, 3, 0, 0, 4, 0, 5, 0 }, { 0, 0, 0, 1, 2, 3, 0, 0, 4, 5, 0, 0, 0, 6 } };
 
-extern DWORD g_dwJetGraffitiScoresPerStage[6][13];
-
-extern DWORD g_dwJetTechScoresPerStage[6][13];
-
-extern DWORD g_dwJetDashScoresPerStage[6][6];
-
-extern DWORD g_dwJetFlagScoresPerStage[6][7];
