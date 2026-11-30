@@ -1,4 +1,4 @@
-**Looking for the PC source port? [Click here](https://github.com/dh60/Jet2PC).**
+**Looking for the PC source port? [Click here](https://github.com/2Jet2Set/Jet2PC).**
 
 # Jet Set Radio Future, decompiled
 
