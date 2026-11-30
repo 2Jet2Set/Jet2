@@ -428,7 +428,7 @@ void CAimingWalker::State11() {
 		}
 	}
 	if (!(this->owner->flags & 0x4000000)) {
-		vDiff(&offset, (D3DVECTOR *)((BYTE *)g_missionPlayer + 0xA0), &this->owner->position);
+		vDiff(&offset, &g_missionPlayer->olderPositionCopy, &this->owner->position);
 		offset.y = 0.0f;
 		if (this->record->playerRange > vNormalizedEx(&offset, &offset)) {
 			this->modeFrames--;

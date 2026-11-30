@@ -15,6 +15,8 @@ destructor 0x000FA440 (slot 0) and Exec0Default 0x000FA460 (slot 1).
 #include "Language.hpp"
 #include "PadHost.hpp"
 #include "TrtSoundXbox.hpp"
+#include "CMission.hpp"
+#include "PlayerHelpers.hpp"
 #include "../MUSASHI/CMGameGL.hpp"
 
 // Address: 0x000F98B0
@@ -83,7 +85,7 @@ void CChoiceBox::Exec0Default() {
 		break;
 	case 1:
 		if (!this->ShowMissingPad() && mission != NULL) {
-			if (*(int *)(*(int *)((BYTE *)mission + 0x1040) + 0x1c) == 0) {
+			if (((CMission *)mission)->missionBin->multiPadSession_MAYBE == 0) {
 				this->ReadChoiceInput();
 			} else {
 				this->ReadChoiceAnyPad();
@@ -428,7 +430,7 @@ void CChoiceBox::ReadChoiceInput() {
 BOOL CChoiceBox::ShowMissingPad() {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
-		if (*(int *)(*(int *)((BYTE *)mission + 0x1040) + 0x1c) == 0) {
+		if (((CMission *)mission)->missionBin->multiPadSession_MAYBE == 0) {
 			if (g_inputs[g_activeController_MAYBE].connected == 0) {
 				showReconnectNMessage(g_activeController_MAYBE);
 				this->state = 2;

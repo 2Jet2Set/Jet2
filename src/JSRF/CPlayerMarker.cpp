@@ -215,7 +215,7 @@ void CPlayerMarker::Exec0Default() {
 	do {
 		CActBase * player = g_lpActMan->GetAction(id);
 		if (player != NULL) {
-			this->playerPositions[this->playerCount] = *(D3DVECTOR *)((BYTE *)player + 0xCA4);
+			this->playerPositions[this->playerCount] = ((CPlayer *)player)->position;
 			this->playersFound++;
 		}
 		this->playerDistances[this->playerCount] = vDist(&this->position, &this->playerPositions[this->playerCount]);
@@ -238,7 +238,7 @@ void CPlayerMarker::Exec0Default() {
 		if (state != NULL) {
 			CActBase * camera = g_lpActMan->GetAction(state->cameraActID);
 			if (camera != NULL) {
-				D3DVECTOR * at = (D3DVECTOR *)((BYTE *)camera + 0x44);
+				D3DVECTOR * at = (D3DVECTOR *)((CDrawBase *)camera)->cameraPosition;
 				this->cameraAt.x = at->x;
 				this->cameraAt.y = at->y;
 				this->cameraAt.z = at->z;
@@ -246,7 +246,7 @@ void CPlayerMarker::Exec0Default() {
 		}
 		CActBase * player = g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 		if (player != NULL) {
-			D3DVECTOR * at = (D3DVECTOR *)((BYTE *)player + 0xCA4);
+			D3DVECTOR * at = &((CPlayer *)player)->position;
 			this->markPosition.x = at->x;
 			this->markPosition.y = (this->markHeight + this->position.y) + 0.2f;
 			this->markPosition.z = at->z;

@@ -5,6 +5,7 @@ exception handler).
 
 #include "TrickName.hpp"
 #include "Language.hpp"
+#include "CMissionWindow.hpp"
 
 // Address: 0x00104490
 // Status: matching
@@ -18,8 +19,8 @@ CTrickName::CTrickName(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int 
 	this->slide = 0.0f;
 	this->spare1_MAYBE = 0;
 	this->alpha = 1.0f;
-	this->trick = *(int *)((BYTE *)this->m_lpParent + 0x16DC);
-	this->kind = *(int *)((BYTE *)this->m_lpParent + 0x16E0);
+	this->trick = ((CMissionWindow *)this->m_lpParent)->counterValue3_MAYBE;
+	this->kind = ((CMissionWindow *)this->m_lpParent)->counterValue4_MAYBE;
 }
 
 // Address: 0x001044F0
@@ -76,7 +77,7 @@ void CTrickName::Exec0Default() {
 // Draws the name of the trick (the parent must show it: bit 0x10000000 of its word at
 // 0x16AC) in every pass, sliding in by the width of the text. The Japanese font is smaller.
 void CTrickName::DrawListDefault(unsigned phase) {
-	if (this->m_lpParent != NULL && (*(UINT *)((BYTE *)this->m_lpParent + 0x16AC) & 0x10000000) && this->alpha != 0.0f) {
+	if (this->m_lpParent != NULL && (((CMissionWindow *)this->m_lpParent)->partFlags & 0x10000000) && this->alpha != 0.0f) {
 		float scale = 1.0f;
 		if (g_Language.Get() == eLANGUAGE_JA) {
 			scale = 0.8f;

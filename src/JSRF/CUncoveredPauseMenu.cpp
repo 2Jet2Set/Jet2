@@ -8,6 +8,7 @@ DemoInitializer with its camera child CDemoCamera. The next object is ActSequenc
 #include "Language.hpp"
 #include "PadHost.hpp"
 #include "TrtSoundXbox.hpp"
+#include "CMission.hpp"
 
 // The menu's entries in each language
 // Address: 0x0020D254
@@ -60,7 +61,7 @@ char ** g_uncoveredMenuTexts[5] = {
 };
 
 #define ENTRY (((DemoCamEntry *)this->entries)[this->entry])
-#define PLAYER_ID(manager, slot) (*(eACTID *)((BYTE *)(manager) + 0x1244 + (slot) * 4))
+#define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
 #define PLAYER_POS(act) ((float *)((BYTE *)(act) + 0xCA4))
 // Address: 0x0007A8B0
 // Status: matching

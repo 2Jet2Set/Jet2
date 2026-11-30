@@ -33,7 +33,7 @@ int CSoundSources::SortSourcesByDistance() {
 	}
 	UINT n = 0;
 	for (UINT i = 0; i < this->count; i++) {
-		float distance = vDist(&this->sources[i].position, (D3DVECTOR *)((BYTE *)camera + 0x44));
+		float distance = vDist(&this->sources[i].position, (D3DVECTOR *)((CDrawBase *)camera)->cameraPosition);
 		this->distances[n] = distance;
 		this->order[n] = i;
 		n++;

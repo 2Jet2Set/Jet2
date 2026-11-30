@@ -62,7 +62,7 @@ CBouncingWalker::CBouncingWalker(CFlock * owner) {
 	this->models[2]->stage1Key = 0x299D7657;
 	this->state = 0;
 	this->walkFrame = 0;
-	this->position4 = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->position4 = this->models[0]->secondMesh->sphere;
 	this->states = g_bouncingStates;
 	this->pose = NewAnimation(this->animations[0], 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_bouncingCollider);
@@ -156,7 +156,7 @@ void CBouncingWalker::Draw(unsigned phase) {
 		return;
 	}
 	case 2:
-		TransformVertex(&this->position4.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->position4.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->position4.z;
 		return;
 	case 0xF:
@@ -196,7 +196,7 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 		break;
 	}
 	case 2:
-		TransformVertex(&this->position4.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->position4.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->position4.z;
 		break;
 	case 0xF:
@@ -637,7 +637,7 @@ void CBouncingWalker::WalkToPlayer() {
 // player is more in line with and stores it as the next index (0x3C).
 BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 	UINT nearest = 0;
-	D3DVECTOR * player = (D3DVECTOR *)((BYTE *)g_missionPlayer + 0x7C);
+	D3DVECTOR * player = &g_missionPlayer->playerPosition;
 	float best = vDistSquared(&this->points->position, player);
 	UINT i;
 	for (i = 1; i < this->count; i++) {

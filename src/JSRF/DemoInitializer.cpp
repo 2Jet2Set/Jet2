@@ -8,6 +8,7 @@ DemoInitializer with its camera child CDemoCamera. The next object is ActSequenc
 #include "CStageRegions.hpp"
 #include "Files.hpp"
 #include "KeyframeAnimation.hpp"
+#include "CMission.hpp"
 
 // Address: 0x0007AB40
 // Status: matching
@@ -232,7 +233,7 @@ CDemoCamera::~CDemoCamera() {
 // transform of the player of the mode (below 4), bits 4-7 put the target at
 // the average position of the players they select.
 #define ENTRY (((DemoCamEntry *)this->entries)[this->entry])
-#define PLAYER_ID(manager, slot) (*(eACTID *)((BYTE *)(manager) + 0x1244 + (slot) * 4))
+#define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
 #define PLAYER_POS(act) ((float *)((BYTE *)(act) + 0xCA4))
 void CDemoCamera::Exec0Default() {
 	DemoCameraPose camera;

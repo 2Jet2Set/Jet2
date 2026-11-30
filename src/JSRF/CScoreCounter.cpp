@@ -133,7 +133,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 	case 5:
 	case 8:
 		owner->SetCameraViewport(&g_playerViewports[owner->PlayerCursor()]);
-		if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x40000000) {
+		if (owner->partFlags & 0x40000000) {
 			BOOL blend = g_alphaBlendEnabled;
 			if (g_alphaBlendEnabled != TRUE) {
 				g_alphaBlendEnabled = TRUE;

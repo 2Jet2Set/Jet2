@@ -258,7 +258,7 @@ void CMotionTrailStrip::DrawStrip() {
 				vVecProd(&side, &side, &normal);
 				vNormalized(&side, &side);
 			} else {
-				*(DWORD *)&side.x = 0x3F800000;
+				side.x = 1.0f;
 				side.y = 0.0f;
 				side.z = 0.0f;
 			}

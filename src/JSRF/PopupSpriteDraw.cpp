@@ -33,7 +33,7 @@ void CPopupSprite::DrawListDefault(unsigned phase) {
 				this->state = 6;
 				return;
 			}
-			if ((*(UINT *)((BYTE *)owner + 0x16AC) & 0x40000) || (this->flags & 0x40000000)) {
+			if ((owner->partFlags & 0x40000) || (this->flags & 0x40000000)) {
 				if (this->sprite != NULL) {
 					BOOL front = FALSE;
 					float position[3];

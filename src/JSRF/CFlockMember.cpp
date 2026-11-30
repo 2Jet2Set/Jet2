@@ -229,7 +229,7 @@ CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	this->typeFlags = g_flockFlags_MAYBE;
 	this->states = g_flockStates;
 	this->animationStates = g_flockAnimationStates;

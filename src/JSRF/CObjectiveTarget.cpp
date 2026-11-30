@@ -30,7 +30,7 @@ CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG F
 	this->index = index;
 	ObjectiveFile * file = (ObjectiveFile *)FileGet(eFILETYPE_ENEMY, 0xF, 0, 0);
 	this->model = (EnemyModel *)file->models[0];
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	if (!(record->flags & 1)) {
 		this->animation = file->animations[0];
 	} else {
@@ -115,7 +115,7 @@ void CObjectiveTarget::DrawMember() {
 		this->releasePoint_MAYBE = 0;
 	}
 	g_missionGeometry->UpdatePointSprite(this->pointId);
-	TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->model->secondMesh + 0x54));
+	TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
 	int fade = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre, 100.0f, 300.0f, 500.0f);
 	if (fade == 0) {
 		return;

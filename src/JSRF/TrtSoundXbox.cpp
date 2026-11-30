@@ -12,6 +12,7 @@ file, the volume with its target and step for fades, and the loop points. The so
 
 #include "TrtSoundXbox.hpp"
 #include "Language.hpp"
+#include "CMission.hpp"
 
 struct WavRecord { DWORD words[5]; };
 
@@ -225,8 +226,8 @@ void CTrtSoundXbox::SwitchReverb() {
 	memset(&settings, 0, sizeof(settings));
 	settings.size = sizeof(settings);
 	if (mission != NULL) {
-		minor = *(DWORD *)((BYTE *)mission + 0x104C) & 0xFFFF;
-		major = *(WORD *)((BYTE *)mission + 0x104E);
+		minor = ((CMission *)mission)->stageId & 0xFFFF;
+		major = ((WORD *)&((CMission *)mission)->stageId)[1];
 	}
 	switch (major) {
 	case 2:

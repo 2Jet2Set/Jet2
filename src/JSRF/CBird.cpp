@@ -195,7 +195,7 @@ CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	this->typeFlags = g_birdFlags_MAYBE;
 	this->states = g_birdStates;
 	this->animationStates = g_birdAnimationStates;

@@ -99,7 +99,7 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->blendFromFrame = 0.0f;
 	this->state = 0;
 	this->flags = 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	this->currentPose = NewAnimation(this->file->entries[0], 1);
 	this->secondPose = NewAnimation(this->file->entries[0], 1);
 	this->savedPose = NewAnimation(this->file->entries[0], 1);
@@ -215,7 +215,7 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->model->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
 		this->m_fZ = this->sphereCentre.z;
 		break;
 	case 8:
@@ -278,7 +278,7 @@ void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->model->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
 		this->m_fZ = this->sphereCentre.z;
 		break;
 	case 8:
@@ -799,10 +799,10 @@ void CHoverMember_MAYBE::MoveAlongGround() {
 		if (g_collisionManager.TraceSegment(&this->query.results, &from, &to, &out, 0xFFFF, -1)) {
 			if (g_collisionManager.NearestContact(&out, &hit) == 0) {
 				this->flags &= ~0x4000000;
-				this->target = *(D3DVECTOR *)((BYTE *)hit + 0x2C);
+				this->target = ((SegmentStageHit *)hit)->point;
 			} else {
 				this->flags |= 0x4000000;
-				this->target = *(D3DVECTOR *)((BYTE *)hit + 0x50);
+				this->target = ((SegmentObjectHit *)hit)->point;
 			}
 			vDiff(&this->step, &this->target, &this->position);
 			if (!(this->flags & 0x200000)) {

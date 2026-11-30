@@ -182,7 +182,7 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->model->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
 		this->m_fZ = this->sphereCentre.z;
 		break;
 	case 8:
@@ -253,7 +253,7 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->model->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
 		this->m_fZ = this->sphereCentre.z;
 		break;
 	case 8:
@@ -324,8 +324,8 @@ void CPathEnemy::Reset() {
 	this->animation_state = this->lastAnimationState = 6;
 	this->arriveDistance = this->params->config->farRadius;
 	this->turnSpeed = 0;
-	*(DWORD *)&this->fall = 0;
-	*(DWORD *)&this->speed = 0;
+	this->fall = 0.0f;
+	this->speed = 0.0f;
 	this->footFall[2] = 0.0f;
 	this->footFall[1] = 0.0f;
 	this->footFall[0] = 0.0f;
@@ -426,7 +426,7 @@ void CPathEnemy::Airborne() {
 			this->state = 6;
 			this->animation_state = 3;
 			this->flags |= 0x8000;
-			*(DWORD *)&this->speed = 0;
+			this->speed = 0.0f;
 			this->owner->RunCallback(0x12, (int)&this->position);
 		}
 	} else {
@@ -483,7 +483,7 @@ void CPathEnemy::FlyForwardSoft_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0xC;
 		this->counter = 0;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 	}
 }
 
@@ -495,7 +495,7 @@ void CPathEnemy::FlyForwardHard_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0xB;
 		this->animation_state = 0xA;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->position, &this->direction);
 			this->pickupSpawned = 1;
@@ -557,7 +557,7 @@ void CPathEnemy::FlyBackwardSoft_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0x11;
 		this->counter = 0;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 	}
 }
 
@@ -569,7 +569,7 @@ void CPathEnemy::FlyBackwardHard_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0x10;
 		this->animation_state = 0xE;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->position, &this->direction);
 			this->pickupSpawned = 1;
@@ -631,7 +631,7 @@ void CPathEnemy::FlyRight_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0x14;
 		this->animation_state = 0x11;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->position, &this->direction);
 			this->pickupSpawned = 1;
@@ -647,7 +647,7 @@ void CPathEnemy::FlyLeft_MAYBE() {
 		this->flags |= 0x8000;
 		this->state = 0x16;
 		this->animation_state = 0x13;
-		*(DWORD *)&this->speed = 0;
+		this->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->position, &this->direction);
 			this->pickupSpawned = 1;
@@ -711,7 +711,7 @@ void CPathEnemy::Held_MAYBE() {
 	}
 	this->slot = -1;
 	this->flags = (this->flags & 0xFBFFFFF9) | 0x200000;
-	*(DWORD *)&this->fall = 0xBC23D70A;
+	this->fall = -0.01f;
 	g_pointRegistry.SetPointEnabled(this->point, 1);
 	this->queries[1].mask &= 0xFFFFFBE4;
 }
@@ -801,8 +801,8 @@ void CPathEnemy::FallAway_MAYBE() {
 		this->state = 0x1D;
 		this->animationPhase = 2;
 		this->counter = 0;
-		*(DWORD *)&this->speed = 0;
-		*(DWORD *)&this->fall = 0;
+		this->speed = 0.0f;
+		this->fall = 0.0f;
 		D3DVECTOR vertex;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->position.x);
@@ -880,7 +880,7 @@ found:
 	}
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &forward.x);
 	float dot = vDot(direction, &forward);
-	*(DWORD *)&this->speed = 0x3FB1C71C;
+	this->speed = 1.3888888f;
 	if (dot > 0.7f) {
 		this->BounceForward();
 	} else if (dot < -0.7f) {
@@ -893,7 +893,7 @@ found:
 			this->BounceLeft();
 		}
 	}
-	*(DWORD *)&this->speed = 0x3FB1C71C;
+	this->speed = 1.3888888f;
 	if (hit->depth < 0.0f || hit->depth > this->collider->parts->sphere.w) {
 		hit->depth = this->collider->parts->sphere.w;
 	}
@@ -970,7 +970,7 @@ void CPathEnemy::HandleContacts() {
 				}
 			}
 			if (this->speed > 2.3148148f) {
-				*(DWORD *)&this->speed = 0x401425ED;
+				this->speed = 2.3148148f;
 			}
 			g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->direction);
 			this->flags = (this->flags & 0xFAFF7FBF) | 0xA00000;
@@ -998,12 +998,12 @@ void CPathEnemy::HandleContacts() {
 // Status: matching
 void CPathEnemy::BounceForward() {
 	if (this->speed < 25.0f / 18.0f) {
-		*(DWORD *)&this->fall = 0x3EED097B;
+		this->fall = 0.46296296f;
 		this->state = 9;
 		this->animation_state = 8;
 		this->speed = this->speed * 1.5f;
 	} else {
-		*(DWORD *)&this->fall = 0x3F6D097B;
+		this->fall = 0.9259259f;
 		this->state = 10;
 		this->animation_state = 9;
 		this->speed = this->speed + this->speed;
@@ -1014,12 +1014,12 @@ void CPathEnemy::BounceForward() {
 // Status: matching
 void CPathEnemy::BounceBackward() {
 	if (this->speed < 25.0f / 18.0f) {
-		*(DWORD *)&this->fall = 0x3EED097B;
+		this->fall = 0.46296296f;
 		this->state = 0xE;
 		this->animation_state = 0xC;
 		this->speed = this->speed * 1.5f;
 	} else {
-		*(DWORD *)&this->fall = 0x3F6D097B;
+		this->fall = 0.9259259f;
 		this->state = 0xF;
 		this->animation_state = 0xD;
 		this->speed = this->speed + this->speed;
@@ -1037,10 +1037,10 @@ void CPathEnemy::BounceRight() {
 	this->animation_state = 0x10;
 	this->state = 0x13;
 	if (this->speed < 25.0f / 18.0f) {
-		*(DWORD *)&this->fall = 0x3EED097B;
+		this->fall = 0.46296296f;
 		this->speed = this->speed * 1.5f;
 	} else {
-		*(DWORD *)&this->fall = 0x3F6D097B;
+		this->fall = 0.9259259f;
 		this->speed = this->speed + this->speed;
 	}
 }
@@ -1051,10 +1051,10 @@ void CPathEnemy::BounceLeft() {
 	this->animation_state = 0x12;
 	this->state = 0x15;
 	if (this->speed < 25.0f / 18.0f) {
-		*(DWORD *)&this->fall = 0x3EED097B;
+		this->fall = 0.46296296f;
 		this->speed = this->speed * 1.5f;
 	} else {
-		*(DWORD *)&this->fall = 0x3F6D097B;
+		this->fall = 0.9259259f;
 		this->speed = this->speed + this->speed;
 	}
 }
@@ -1074,8 +1074,8 @@ BOOL CPathEnemy::TryPickUpPlayer() {
 				this->alarm_MAYBE = 0.0f;
 				this->slot = i;
 				this->dropCounter_MAYBE = 10;
-				*(DWORD *)&this->fall = 0;
-				*(DWORD *)&this->speed = 0;
+				this->fall = 0.0f;
+				this->speed = 0.0f;
 				g_pointRegistry.SetPointEnabled(this->point, 0);
 				this->queries[1].mask |= 0x41B;
 				*(DWORD *)&this->sweepTo.x = *(DWORD *)&this->position.x;

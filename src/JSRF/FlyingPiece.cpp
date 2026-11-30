@@ -94,7 +94,7 @@ void CFlyingPiece::MoveOutOfContact() {
 				vAdd(&this->target, &best->offset);
 				this->state = 1;
 			} else if (kind == 2) {
-				vAdd(&this->target, (D3DVECTOR *)((BYTE *)best + 0x60));
+				vAdd(&this->target, &((SegmentObjectHit *)best)->offset);
 				this->state = 1;
 			}
 			g_missionPlayer->RequestSound(0x2C, 5, &this->target);
@@ -114,15 +114,14 @@ void __cdecl SpawnPieces(D3DVECTOR * position, int column, int row) {
 	int angle = -0x1555;
 	for (UINT i = 0; i < 10; i++) {
 		D3DVECTOR direction;
-		UINT place = (column + row * 3) * sizeof(int);
 		PushIdentityMatrix();
-		RotateY(*(int *)((BYTE *)g_pieceFanTurns + place));
+		RotateY(g_pieceFanTurns[column + row * 3]);
 		RotateY(angle);
 		RotateX(g_pieceRises[i]);
 		TransformNormal(&direction.x, &g_pieceStartDirection.x);
 		PopMatrix();
 		piece = new CFlyingPiece(mission, (eACTID)-1, (eACTFLAG)4, position, &direction);
-		piece->speed = *(float *)((BYTE *)g_pieceSpeeds + place);
+		piece->speed = g_pieceSpeeds[column + row * 3];
 		angle += 0x444;
 	}
 }

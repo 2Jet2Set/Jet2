@@ -117,7 +117,7 @@ void CNumberCounter::DrawListDefault(unsigned phase) {
 		case 3:
 		case 5:
 		case 8:
-			if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x100000) {
+			if (((CMissionWindow *)owner)->partFlags & 0x100000) {
 				BOOL blend = g_alphaBlendEnabled;
 				if (g_alphaBlendEnabled != TRUE) {
 					g_alphaBlendEnabled = TRUE;

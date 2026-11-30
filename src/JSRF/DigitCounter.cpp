@@ -126,7 +126,7 @@ void CDigitCounter::DrawListDefault(unsigned phase) {
 		case 3:
 		case 5:
 		case 8:
-			if (this->alpha > 0.0f && (*(UINT *)((BYTE *)owner + 0x16AC) & 0x20000000)) {
+			if (this->alpha > 0.0f && (((CMissionWindow *)owner)->partFlags & 0x20000000)) {
 				DWORD colour = rint(this->alpha * 255.0f) << 24 | 0xFFFFFF;
 				BOOL blend = g_alphaBlendEnabled;
 				if (g_alphaBlendEnabled != TRUE) {

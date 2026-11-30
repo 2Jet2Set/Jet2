@@ -199,7 +199,7 @@ CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	this->typeFlags = g_walkerTypeFlags;
 	this->states = g_walkerStateList;
 	this->animationStates = g_walkerAnimationStates;

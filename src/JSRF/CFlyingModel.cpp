@@ -13,6 +13,7 @@ the curve, 8 floats per player and camera count; read, not written, here).
 
 #include "CFlyingModel.hpp"
 #include "Files.hpp"
+#include "CPlayer.hpp"
 
 // The state functions of the two types: start, Exec0, Exec1, draw
 // Address: 0x0021FF98
@@ -161,12 +162,12 @@ void CFlyingModel::LaunchFromTarget() {
 	CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 	if (parent != NULL) {
 		PushMatrix();
-		SetTranslateTransformedCoord((float *)((BYTE *)parent + 0xD04));
+		SetTranslateTransformedCoord((float *)&((CPlayer *)parent)->attachPointsWorld[3]);
 		TransformVertex(&this->position.x, origin);
 		this->prevPosition_MAYBE = this->position;
 		this->launchPosition_MAYBE = this->position;
 		PopMatrix();
-		this->velocity = *(D3DVECTOR *)((BYTE *)parent + 0xDE8);
+		this->velocity = ((CPlayer *)parent)->moveVector;
 		if (*(int *)&this->velocity.x == -0x400000) {
 			this->velocity.x = 0.0f;
 		}
@@ -286,7 +287,7 @@ void CFlyingModel::CheckAlive() {
 // the model (bit 0x400000 of its word at 0x16AC).
 void CFlyingModel::DrawCurve(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x400000) {
+	if (owner->partFlags & 0x400000) {
 		HudCameraView * camera = (HudCameraView *)g_lpActMan->GetAction(owner->cameraId);
 		float origin[3];
 		float screen[2];
@@ -308,7 +309,7 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 				PushIdentityMatrix();
 				g_pMGameGLInterface->SetProjection(camera->projection, 1.0f, 4000.0f);
 				LookAt(camera->position, camera->target, camera->angle);
-				SetTranslateTransformedCoord((float *)((BYTE *)parent + 0xD04));
+				SetTranslateTransformedCoord((float *)&((CPlayer *)parent)->attachPointsWorld[3]);
 				TransformVertex(&this->position.x, origin);
 				g_pMGameGLInterface->projectHomogeneous(screen, &this->position);
 				PopMatrix();
@@ -374,7 +375,7 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 // fading it by alpha; passes 2 and 7 find the matrix and the depth of the model.
 void CFlyingModel::DrawLaunch(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x200000) {
+	if (owner->partFlags & 0x200000) {
 		switch (phase) {
 		case 0:
 		case 3:

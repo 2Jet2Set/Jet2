@@ -194,7 +194,7 @@ CPopupSprite::CPopupSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	}
 	this->animation = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 5);
 	this->alphaStep = 1.0f / 15.0f;
-	g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->sprite + 0xC) + 0xC) + 0x30), 1, 0xFFFFD600);
+	g_pMGameGLInterface->SetMaterialPart(this->sprite->secondMesh->parts[1].texture, 1, 0xFFFFD600);
 }
 
 // 0x001068C0 is the scalar deleting destructor (slot 0), generated here.

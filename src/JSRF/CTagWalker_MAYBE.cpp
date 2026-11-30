@@ -308,7 +308,7 @@ CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 	this->state = 0;
 	this->stage = 0;
 	this->walkFrame_MAYBE = 0.0f;
-	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->vertex = this->models[0]->secondMesh->sphere;
 	this->states = (PointWalkerState *)g_tagWalkerStates;
 	this->pose = NewAnimation(this->animations->entries[0], 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_tagWalkerBody);
@@ -367,7 +367,7 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 2:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		return;
 	case 3: {
@@ -444,7 +444,7 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 2:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		return;
 	case 3: {
@@ -906,9 +906,9 @@ void CTagWalker_MAYBE::FollowFloor() {
 			second = this->FindHitWithFlags(&lists, &found, 0x24);
 			if (found != NULL) {
 				if (!second) {
-					vAdd(&sum, (D3DVECTOR *)((BYTE *)found + 0x3C));
+					vAdd(&sum, &((SegmentStageHit *)found)->offset);
 				} else {
-					vAdd(&sum, (D3DVECTOR *)((BYTE *)found + 0x60));
+					vAdd(&sum, &((SegmentObjectHit *)found)->tri.offset);
 				}
 				count++;
 			}

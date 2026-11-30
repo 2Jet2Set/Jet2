@@ -754,7 +754,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 		count = this->railPath->nodeCnt;
 	} else {
 		ObjectGrindPathNode * object = g_collisionManager.FindGrindPathNode(this->railObjectId);
-		if (object != NULL && *(int *)((BYTE *)object + 0x34) != 0) {
+		if (object != NULL && object->active != 0) {
 			points = object->nodes[object->nodeSet];
 			count = object->nodeCnt;
 		} else {

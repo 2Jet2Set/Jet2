@@ -20,7 +20,7 @@ CMissionClock::CMissionClock(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->flags = flags;
 	this->player = 0;
 	this->quad = NULL;
-	*(DWORD *)&this->time = 0xBF800000;
+	this->time = -1.0f;
 	this->total = (float)frames;
 	this->lastTime_MAYBE = 0;
 	this->playerKnown_MAYBE = 0;

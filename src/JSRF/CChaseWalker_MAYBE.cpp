@@ -387,7 +387,7 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 			this->mode++;
 			this->owner->flags |= 0x4000000;
 			vInverse(&this->pushDirection, &this->body.results->normal);
-			g_missionGeometry->NudgeDirection((D3DVECTOR *)((BYTE *)g_missionPlayer + 0xB8), &this->pushDirection);
+			g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->pushDirection);
 			D3DVECTOR * normal = &this->body.results->normal;
 			D3DVECTOR forward;
 			D3DVECTOR place;
@@ -945,7 +945,7 @@ void CChaseWalker_MAYBE::State8() {
 		this->trailId = MakeTrailEffect(this->owner, &place);
 		CMotionTrail * trail = (CMotionTrail *)g_lpActMan->GetAction((eACTID)this->trailId);
 		if (trail) {
-			trail->SetEndpoints(&place, (D3DVECTOR *)((BYTE *)g_missionPlayer + 0xA0));
+			trail->SetEndpoints(&place, &g_missionPlayer->olderPositionCopy);
 		}
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
 		if (manager) {

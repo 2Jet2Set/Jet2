@@ -2,6 +2,7 @@
    The original leaves +0xA8 uninitialized. */
 #include "CLapMarkers.hpp"
 #include "Files.hpp"
+#include "CPlayer.hpp"
 
 extern BOOL g_alphaBlendEnabled;
 
@@ -153,7 +154,7 @@ void CLapMarkers::Exec0Default() {
 					} else if (player->pathMember->lap >= (int)this->laps) {
 						this->progress[i] = 1.0f;
 					} else {
-						this->progress[i] = (float)(*(int *)((BYTE *)player + 0xFC8) * lapLength + section) / this->raceLength;
+						this->progress[i] = (float)(((CPlayer *)player)->lap * lapLength + section) / this->raceLength;
 					}
 				}
 			}

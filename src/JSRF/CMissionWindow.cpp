@@ -98,12 +98,12 @@ CMissionWindow::CMissionWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
     this->controller = g_activeController_MAYBE;
     CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
     // The mission-bin word at 0x1C selects independent controller slots.
-    if (mission != NULL && (*(DWORD **)((BYTE *)mission + 0x1040))[7] == 1) {
+    if (mission != NULL && ((DWORD *)((CMission *)mission)->missionBin)[7] == 1) {
         CActBase * players = g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
         if (players != NULL) {
             for (int i = 0; i < 32; i++) {
-                if (*(eACTID *)((BYTE *)players + 0x5C + i * 0x28) == this->cameraId) {
-                    this->controller = *(int *)((BYTE *)players + 0x50 + i * 0x28);
+                if (((CPlayerSlots *)players)->arr[i].cameraActID == this->cameraId) {
+                    this->controller = ((CPlayerSlots *)players)->arr[i].controller;
                     break;
                 }
             }
@@ -112,7 +112,7 @@ CMissionWindow::CMissionWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
     this->pad = -1;
     CActBase * camera = g_lpActMan->GetAction(this->cameraId);
     if (camera != NULL && camera->m_lpParent != NULL) {
-        this->pad = *(int *)((BYTE *)camera->m_lpParent + 0xC9C);
+        this->pad = ((CPlayer *)camera->m_lpParent)->controllerIndex;
     }
 }
 

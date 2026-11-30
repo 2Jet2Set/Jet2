@@ -216,7 +216,7 @@ void CPlayerSprite::State0() {
 		this->player = owner->PlayerCursor();
 		this->frame = 0.0f;
 		this->state = 1;
-		if (*(UINT *)((BYTE *)owner + 0x16B0) & 0x80000000) {
+		if (owner->playerSpriteFlags & 0x80000000) {
 			CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 			if (parent != NULL) {
 				int pick = *(int *)((BYTE *)parent + 0xFC0);
@@ -236,7 +236,7 @@ void CPlayerSprite::State0() {
 			this->frame = last;
 			this->state = 3;
 		}
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x80000000)) {
+		if (!(owner->playerSpriteFlags & 0x80000000)) {
 			this->state = 5;
 		}
 		CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
@@ -258,7 +258,7 @@ void CPlayerSprite::State0() {
 			}
 			this->animation = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, pick);
 		}
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x80000000)) {
+		if (!(owner->playerSpriteFlags & 0x80000000)) {
 			this->state = 5;
 		}
 		return;
@@ -271,7 +271,7 @@ void CPlayerSprite::State0() {
 			this->state = 1;
 		}
 	case 1:
-		if (*(UINT *)((BYTE *)owner + 0x16B0) & 0x80000000) {
+		if (owner->playerSpriteFlags & 0x80000000) {
 			CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 			if (parent != NULL) {
 				int pick = *(int *)((BYTE *)parent + 0xFC0);
@@ -305,13 +305,13 @@ void CPlayerSprite::State1() {
 			this->frame = last;
 			this->state = 3;
 		}
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x40000000)) {
+		if (!(owner->playerSpriteFlags & 0x40000000)) {
 			this->state = 5;
 		}
 		break;
 	}
 	case 3:
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x40000000)) {
+		if (!(owner->playerSpriteFlags & 0x40000000)) {
 			this->state = 5;
 		}
 		break;
@@ -324,7 +324,7 @@ void CPlayerSprite::State1() {
 		}
 	case 1:
 	idle:
-		if (*(UINT *)((BYTE *)owner + 0x16B0) & 0x40000000) {
+		if (owner->playerSpriteFlags & 0x40000000) {
 			this->shown = 1;
 			this->state = 2;
 		}
@@ -348,7 +348,7 @@ void CPlayerSprite::State2() {
 		this->state = 1;
 	case 1:
 		SetMenuFlag(1, FALSE);
-		if (*(UINT *)((BYTE *)owner + 0x16B0) & 0x20000000) {
+		if (owner->playerSpriteFlags & 0x20000000) {
 			this->shown = 1;
 			this->state = 2;
 		}
@@ -362,7 +362,7 @@ void CPlayerSprite::State2() {
 			this->animation = this->animation3;
 			this->state = 3;
 		}
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x20000000)) {
+		if (!(owner->playerSpriteFlags & 0x20000000)) {
 			this->state = 5;
 		}
 		return;
@@ -374,7 +374,7 @@ void CPlayerSprite::State2() {
 		if (this->frame > last) {
 			this->frame = 0.0f;
 		}
-		if (!(*(UINT *)((BYTE *)owner + 0x16B0) & 0x20000000)) {
+		if (!(owner->playerSpriteFlags & 0x20000000)) {
 			this->animation = this->animation2;
 			this->frame = (float)this->animation->frames - 1.0f;
 			this->state = 5;
@@ -389,7 +389,7 @@ void CPlayerSprite::State2() {
 			this->shown = 0;
 			this->state = 1;
 		}
-		if (*(UINT *)((BYTE *)owner + 0x16B0) & 0x20000000) {
+		if (owner->playerSpriteFlags & 0x20000000) {
 			this->shown = 1;
 			this->state = 2;
 		}

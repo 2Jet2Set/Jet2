@@ -643,7 +643,7 @@ int CTextBox::WriteNumber(int index, char * out) {
 	int digitCount = 0;
 	int count = 0;
 	eLANGUAGE lang = g_Language.Get();
-	int value = ReadMissionTable(*(void **)((BYTE *)owner + 0x7C), index);
+	int value = ReadMissionTable(((CMessageWindowOwner *)owner)->tableObject_MAYBE, index);
 	if (value < 0) {
 		if (lang == eLANGUAGE_JA) {
 			out[0] = 5;

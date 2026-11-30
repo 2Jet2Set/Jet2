@@ -323,7 +323,7 @@ void CPathEnemy::AimAtWanderPoint() {
 		g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x2AAA);
 	}
 	if (this->speed > 1.8518518f) {
-		*(DWORD *)&this->speed = 0x3FED097B;
+		this->speed = 1.85185182f;
 	}
 	this->verticalSpeed = (float)this->params->config->hopFrames * this->params->config->gravity * 0.5f + this->fall;
 }

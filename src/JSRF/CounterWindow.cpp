@@ -170,7 +170,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 				} else {
 					colour2 = colour;
 				}
-				if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x100) {
+				if (owner->partFlags & 0x100) {
 					BOOL blend = g_alphaBlendEnabled;
 					if (g_alphaBlendEnabled != TRUE) {
 						g_alphaBlendEnabled = TRUE;

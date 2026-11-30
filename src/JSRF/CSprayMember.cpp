@@ -58,7 +58,7 @@ CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DW
 	this->flags = 0;
 	this->state = 0;
 	this->counter = 0;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
 	this->index = 0;
 	this->animation = this->file->entries[8];
 	this->animation2 = NULL;
@@ -203,7 +203,7 @@ void CSprayMember::DrawListDefault(unsigned phase) {
 		Progress * model = this->model;
 		model->Animate(this->pose, 0.0f);
 		model->LoadMeshMatrix(0);
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->models[0]->secondMesh->sphere.x);
 		if (this->sphereCentre.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {
@@ -257,7 +257,7 @@ void CSprayMember::DrawListFreezeCam(unsigned phase) {
 		Progress * model = this->model;
 		model->Animate(this->pose, 0.0f);
 		model->LoadMeshMatrix(0);
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->sphereCentre.x, &this->models[0]->secondMesh->sphere.x);
 		if (this->sphereCentre.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {

@@ -5766,7 +5766,7 @@ void resolveMissionBinPtrs(MissionBin * mssn) {
 		for (i = 0; i < bin->recordings.count; i++) {
 			((BinRecording **)bin->recordings.offset.p)[i] = (BinRecording *)((BYTE *)bin + (UINT)((BinRecording **)bin->recordings.offset.p)[i]);
 			BinRecording * rec = ((BinRecording **)bin->recordings.offset.p)[i];
-			rec->inputRecord = (BYTE *)rec + 0x34;
+			rec->inputRecord = rec + 1;
 		}
 	}
 	off = bin->mapObjects.offset.p;
@@ -6345,7 +6345,7 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 						ReadFile(file, mgr->playerBlocks[i], size, &bytesRead, NULL);
 						FlushFileBuffers(file);
 						CloseHandle(file);
-						((SomePerPlayerObjMember *)mgr->playerBlocks[i])->inputRecord = (DWORD *)((BYTE *)mgr->playerBlocks[i] + 0x34);
+						((SomePerPlayerObjMember *)mgr->playerBlocks[i])->inputRecord = (DWORD *)((SomePerPlayerObjMember *)mgr->playerBlocks[i] + 1);
 					} else {
 						failed = TRUE;
 					}

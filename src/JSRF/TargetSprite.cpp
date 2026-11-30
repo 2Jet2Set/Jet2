@@ -58,7 +58,7 @@ void CTargetSprite::DrawListDefault(unsigned phase) {
 	case 3:
 	case 5:
 	case 8:
-		if (*(UINT *)((BYTE *)owner + 0x16AC) & 0x200) {
+		if (owner->partFlags & 0x200) {
 			this->player = camera->GetPlayerCursor();
 			CActBase * parent = camera->m_lpParent;
 			if (parent != NULL && *(DWORD *)((BYTE *)parent + 0x1020) != 0) {
