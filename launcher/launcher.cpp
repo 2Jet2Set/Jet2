@@ -1,6 +1,10 @@
 // launcher.exe: picks the resolution, widescreen, fullscreen and smooth motion, writes them to jsrf.ini and starts
-// jsrf.exe beside it, at the title or straight in a stage (JSRF_START, see host/start.cpp).
+// jsrf.exe beside it, at the title or straight in a stage (JSRF_START, see host/start.cpp). The first time, it unpacks
+// the player's disc image into the game folder beside it, which host/files.cpp reads as the disc.
 #include <windows.h>
+#include <commctrl.h>
+#include <commdlg.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,8 +14,14 @@
 
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' " \
                         "processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "comdlg32.lib")
+#pragma comment(lib, "shell32.lib")
 
-enum { ID_RESOLUTION = 1, ID_WIDESCREEN, ID_FULLSCREEN, ID_INTERPOLATE, ID_FPS, ID_START, ID_CHARACTER, ID_NOINTRO, ID_PLAY };
+enum { ID_RESOLUTION = 1, ID_WIDESCREEN, ID_FULLSCREEN, ID_INTERPOLATE, ID_FPS, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO,
+       ID_PLAY };
+// from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
+enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
 // Where to start: the title, or the first mission (chapter, mission) set in each stage, the stages in the order of the
 // game's own table of their names; mission N of chapter C is Media\Mission\mssnCCNN.bin, whose first word is the stage.
@@ -38,17 +48,21 @@ static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"
 
 // the frame limits offered for smooth motion, 0 for none
 static const int s_limits[] = { 0, 60, 120, 144, 165, 240 };
+// the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
+static const int s_logics[] = { 60, 120, 180, 240 };
 
 struct Options {
 	int width = 0, height = 0;
 	bool widescreen = true, fullscreen = false, interpolate = false;
-	int fps = 0, start = 0, character = 0;
+	int fps = 0, logic = 60, start = 0, character = 0;
 	bool noIntro = false;
 };
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_widescreen, s_fullscreen, s_interpolate, s_fps, s_start, s_character, s_noIntro;
+static HWND s_resolution, s_widescreen, s_fullscreen, s_interpolate, s_fps, s_logic, s_start, s_character, s_noIntro;
+static HWND s_play, s_status, s_progress;
+static bool s_unpacking, s_playWhenUnpacked;
 
 static std::wstring Folder() {
 	wchar_t path[MAX_PATH];
@@ -73,6 +87,7 @@ static Options Read() {
 		else if (!strcmp(line, "fullscreen")) o.fullscreen = value != 0;
 		else if (!strcmp(line, "interpolate")) o.interpolate = value != 0;
 		else if (!strcmp(line, "fps")) o.fps = value;
+		else if (!strcmp(line, "logic")) o.logic = value;
 		else if (!strcmp(line, "start")) o.start = value;
 		else if (!strcmp(line, "character")) o.character = value;
 		else if (!strcmp(line, "nointro")) o.noIntro = value != 0;
@@ -84,9 +99,9 @@ static Options Read() {
 static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
-	fprintf(file, "width=%d\nheight=%d\nwidescreen=%d\nfullscreen=%d\ninterpolate=%d\nfps=%d\nstart=%d\ncharacter=%d\n"
-	              "nointro=%d\n", o.width, o.height, o.widescreen, o.fullscreen, o.interpolate, o.fps, o.start, o.character,
-	        o.noIntro);
+	fprintf(file, "width=%d\nheight=%d\nwidescreen=%d\nfullscreen=%d\ninterpolate=%d\nfps=%d\nlogic=%d\nstart=%d\n"
+	              "character=%d\nnointro=%d\n", o.width, o.height, o.widescreen, o.fullscreen, o.interpolate, o.fps, o.logic,
+	        o.start, o.character, o.noIntro);
 	fclose(file);
 	return true;
 }
@@ -102,7 +117,205 @@ static void FindModes() {
 	s_modes.erase(std::unique(s_modes.begin(), s_modes.end()), s_modes.end());
 }
 
+static bool IsFolder(const std::wstring & path) {
+	DWORD attributes = GetFileAttributesW(path.c_str());
+	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// The game's files are where host/files.cpp looks for them: JSRF_DATA, the game folder, or a Jet2 checkout's extraction.
+static bool HaveGame() {
+	return GetEnvironmentVariableW(L"JSRF_DATA", nullptr, 0) || IsFolder(s_folder + L"game\\Media") ||
+	       IsFolder(s_folder + L"..\\..\\.local\\xbox\\files\\Media");
+}
+
+// A disc image left beside the launcher, else none.
+static std::wstring FindDisc() {
+	WIN32_FIND_DATAW found;
+	HANDLE search = FindFirstFileW((s_folder + L"*.iso").c_str(), &found);
+	if (search == INVALID_HANDLE_VALUE) return L"";
+	FindClose(search);
+	return s_folder + found.cFileName;
+}
+
+static std::wstring ChooseDisc(HWND window) {
+	wchar_t path[MAX_PATH] = L"";
+	OPENFILENAMEW dialog = { sizeof dialog };
+	dialog.hwndOwner = window;
+	dialog.lpstrFilter = L"Disc images (*.iso)\0*.iso\0All files\0*.*\0";
+	dialog.lpstrFile = path;
+	dialog.nMaxFile = MAX_PATH;
+	dialog.lpstrTitle = L"Choose your Jet Set Radio Future disc image";
+	dialog.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
+	return GetOpenFileNameW(&dialog) ? path : L"";
+}
+
+// An Xbox disc image (XDVDFS), read and never written. The file system starts at one of a few offsets: 0 in an image of
+// the game partition alone, further in for an image of the whole disc.
+struct DiscFile { std::wstring path; unsigned long long offset; DWORD size; };
+static const unsigned SECTOR = 2048;
+
+static bool ReadAt(HANDLE file, unsigned long long offset, void * buffer, DWORD size) {
+	OVERLAPPED at = {};
+	at.Offset = (DWORD)offset;
+	at.OffsetHigh = (DWORD)(offset >> 32);
+	DWORD read;
+	return ReadFile(file, buffer, size, &read, &at) && read == size;
+}
+
+// A directory is a binary tree of entries: left and right child (in dwords), sector, size, attributes, name length, name.
+static bool ReadDirectory(HANDLE file, unsigned long long base, DWORD sector, DWORD size, const std::wstring & prefix,
+                          std::vector<DiscFile> & files, int depth) {
+	if (!size) return true;
+	if (depth > 32 || size > 16 << 20) return false;
+	std::vector<unsigned char> table(size);
+	if (!ReadAt(file, base + (unsigned long long)sector * SECTOR, table.data(), size)) return false;
+	if (table[0] == 0xFF && table[1] == 0xFF) return true;  // an empty directory's sector of padding
+	std::vector<size_t> pending = { 0 };
+	std::vector<bool> seen(size / 4 + 1);
+	while (!pending.empty()) {
+		size_t at = pending.back();
+		pending.pop_back();
+		if (at + 14 > size || seen[at / 4]) return false;
+		seen[at / 4] = true;
+		unsigned short left, right;
+		DWORD extent, length;
+		memcpy(&left, &table[at], 2);
+		memcpy(&right, &table[at + 2], 2);
+		memcpy(&extent, &table[at + 4], 4);
+		memcpy(&length, &table[at + 8], 4);
+		unsigned char attributes = table[at + 12], nameLength = table[at + 13];
+		if (!nameLength || at + 14 + nameLength > size) return false;
+		std::wstring name;
+		for (int i = 0; i < nameLength; i++) {
+			char c = (char)table[at + 14 + i];
+			if (c < 32 || c > 126 || strchr("\\/:*?\"<>|", c)) return false;
+			name += (wchar_t)c;
+		}
+		if (name == L"." || name == L"..") return false;
+		if (attributes & 0x10) {
+			if (!ReadDirectory(file, base, extent, length, prefix + name + L"\\", files, depth + 1)) return false;
+		} else {
+			files.push_back({ prefix + name, base + (unsigned long long)extent * SECTOR, length });
+		}
+		if (right) pending.push_back(right * 4u);
+		if (left) pending.push_back(left * 4u);
+	}
+	return true;
+}
+
+static bool ReadDisc(HANDLE file, std::vector<DiscFile> & files) {
+	static const char magic[] = "MICROSOFT*XBOX*MEDIA";
+	static const unsigned long long bases[] = { 0, 0x18300000, 0x0FD90000, 0x02080000 };
+	for (unsigned long long base : bases) {
+		unsigned char volume[SECTOR];
+		if (!ReadAt(file, base + 32 * SECTOR, volume, SECTOR)) continue;
+		if (memcmp(volume, magic, 20) || memcmp(volume + SECTOR - 20, magic, 20)) continue;
+		DWORD sector, size;
+		memcpy(&sector, volume + 20, 4);
+		memcpy(&size, volume + 24, 4);
+		return ReadDirectory(file, base, sector, size, L"", files, 0);
+	}
+	return false;
+}
+
+static bool MakeFolders(const std::wstring & path) {
+	for (size_t slash = path.find(L'\\', 3); slash != std::wstring::npos; slash = path.find(L'\\', slash + 1)) {
+		std::wstring folder = path.substr(0, slash);
+		if (!CreateDirectoryW(folder.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+	}
+	return true;
+}
+
+// Copies every file of the disc into game.partial, which becomes game only once all of them are out, so an unpack cut
+// short starts again. Returns why it failed, or null.
+static const wchar_t * Unpack(const std::wstring & disc, HWND window) {
+	HANDLE file = CreateFileW(disc.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN,
+	                          nullptr);
+	if (file == INVALID_HANDLE_VALUE) return L"Could not open the disc image.";
+	std::vector<DiscFile> files;
+	bool read = ReadDisc(file, files), xbe = false, media = false;
+	unsigned long long total = 0, done = 0;
+	for (const DiscFile & f : files) {
+		xbe |= !_wcsicmp(f.path.c_str(), L"default.xbe");
+		media |= !_wcsnicmp(f.path.c_str(), L"Media\\", 6);
+		total += f.size;
+	}
+	const wchar_t * error = nullptr;
+	ULARGE_INTEGER space;
+	std::wstring partial = s_folder + L"game.partial\\";
+	if (!read || !xbe || !media)
+		error = L"That file is not a disc image of Jet Set Radio Future. It needs to be an Xbox ISO of the game.";
+	else if (GetDiskFreeSpaceExW(s_folder.c_str(), &space, nullptr, nullptr) && space.QuadPart < total)
+		error = L"There is not enough free disk space here to unpack the game.";
+	std::vector<char> buffer(1 << 20);
+	int shown = -1;
+	for (size_t i = 0; !error && i < files.size(); i++) {
+		std::wstring to = partial + files[i].path;
+		HANDLE out = MakeFolders(to) ? CreateFileW(to.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr)
+		                             : INVALID_HANDLE_VALUE;
+		if (out == INVALID_HANDLE_VALUE) {
+			error = L"Could not write the game's files. Move this folder somewhere you can write to, such as Documents.";
+			break;
+		}
+		unsigned long long offset = files[i].offset;
+		for (DWORD left = files[i].size; left;) {
+			DWORD chunk = std::min<DWORD>(left, (DWORD)buffer.size()), written;
+			if (!ReadAt(file, offset, buffer.data(), chunk)) {
+				error = L"The disc image ends early. It may be incomplete; try copying it again.";
+				break;
+			}
+			if (!WriteFile(out, buffer.data(), chunk, &written, nullptr) || written != chunk) {
+				error = L"Could not write the game's files. The disk may be full.";
+				break;
+			}
+			offset += chunk;
+			left -= chunk;
+			done += chunk;
+			int now = (int)(done * 1000 / total);
+			if (now != shown) PostMessageW(window, WM_UNPACK_PROGRESS, shown = now, 0);
+		}
+		CloseHandle(out);
+	}
+	CloseHandle(file);
+	if (!error && !MoveFileW(partial.c_str(), (s_folder + L"game").c_str()))
+		error = L"Could not finish unpacking. Rename the folder game.partial to game, or delete it and try again.";
+	return error;
+}
+
+struct UnpackJob { std::wstring disc; HWND window; };
+
+static DWORD WINAPI UnpackThread(void * parameter) {
+	UnpackJob * job = (UnpackJob *)parameter;
+	PostMessageW(job->window, WM_UNPACK_DONE, 0, (LPARAM)Unpack(job->disc, job->window));
+	delete job;
+	return 0;
+}
+
+static void ShowReady() {
+	SetWindowTextW(s_status, HaveGame() ? L"Ready to play."
+	                                    : L"Put your Jet Set Radio Future ISO in this folder, or drop it on this window.");
+}
+
+static void StartUnpack(HWND window, const std::wstring & disc, bool play) {
+	if (s_unpacking) return;
+	s_unpacking = true;
+	s_playWhenUnpacked = play;
+	EnableWindow(s_play, FALSE);
+	ShowWindow(s_status, SW_HIDE);
+	SendMessageW(s_progress, PBM_SETPOS, 0, 0);
+	ShowWindow(s_progress, SW_SHOW);
+	SetWindowTextW(window, L"Unpacking your disc image...");
+	HANDLE thread = CreateThread(nullptr, 0, UnpackThread, new UnpackJob{ disc, window }, 0, nullptr);
+	if (thread) CloseHandle(thread);
+}
+
 static void Play(HWND window) {
+	if (!HaveGame()) {
+		std::wstring disc = FindDisc();
+		if (disc.empty()) disc = ChooseDisc(window);
+		if (!disc.empty()) StartUnpack(window, disc, true);
+		return;
+	}
 	Options o;
 	int pick = (int)SendMessageW(s_resolution, CB_GETCURSEL, 0, 0);
 	o.width = s_modes[pick].first;
@@ -111,6 +324,7 @@ static void Play(HWND window) {
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.interpolate = SendMessageW(s_interpolate, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.fps = s_limits[SendMessageW(s_fps, CB_GETCURSEL, 0, 0)];
+	o.logic = s_logics[SendMessageW(s_logic, CB_GETCURSEL, 0, 0)];
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
 	o.noIntro = SendMessageW(s_noIntro, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -151,8 +365,33 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
 			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
 		return 0;
+	case WM_DROPFILES: {
+		wchar_t path[MAX_PATH];
+		if (DragQueryFileW((HDROP)wparam, 0, path, MAX_PATH)) {
+			if (HaveGame()) MessageBoxW(window, L"The game is already unpacked. Press Play.", L"Jet Set Radio Future", MB_OK);
+			else StartUnpack(window, path, false);
+		}
+		DragFinish((HDROP)wparam);
+		return 0;
+	}
+	case WM_UNPACK_PROGRESS:
+		SendMessageW(s_progress, PBM_SETPOS, wparam, 0);
+		return 0;
+	case WM_UNPACK_DONE:
+		s_unpacking = false;
+		SetWindowTextW(window, L"Jet Set Radio Future");
+		ShowWindow(s_progress, SW_HIDE);
+		ShowWindow(s_status, SW_SHOW);
+		EnableWindow(s_play, TRUE);
+		ShowReady();
+		if (lparam) MessageBoxW(window, (const wchar_t *)lparam, L"Jet Set Radio Future", MB_ICONERROR);
+		else if (s_playWhenUnpacked) Play(window);
+		return 0;
 	case WM_CTLCOLORSTATIC:
 		return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+	case WM_CLOSE:
+		if (s_unpacking) return 0;  // the unpack finishes first, or game.partial is left half written
+		break;
 	case WM_DESTROY:
 		PostQuitMessage(0);
 		return 0;
@@ -162,6 +401,8 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	SetProcessDPIAware();
+	INITCOMMONCONTROLSEX controls = { sizeof controls, ICC_PROGRESS_CLASS };
+	InitCommonControlsEx(&controls);
 	s_folder = Folder();
 	FindModes();
 	Options o = Read();
@@ -187,7 +428,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(294) };
+	RECT rect = { 0, 0, px(360), px(366) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -199,19 +440,29 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
 		return c;
 	};
-	control(L"STATIC", L"Resolution", 0, 16, 19, 80, 20, 0);
-	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 100, 16, 244, 300, ID_RESOLUTION);
-	s_widescreen = control(L"BUTTON", L"Widescreen", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 50, 244, 20, ID_WIDESCREEN);
-	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 74, 244, 20, ID_FULLSCREEN);
-	s_interpolate = control(L"BUTTON", L"Smooth motion", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 98, 244, 20, ID_INTERPOLATE);
-	control(L"STATIC", L"Frame limit", 0, 16, 129, 80, 20, 0);
-	s_fps = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 100, 126, 244, 300, ID_FPS);
-	control(L"STATIC", L"Start in", 0, 16, 163, 80, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 100, 160, 244, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 197, 80, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 100, 194, 244, 300, ID_CHARACTER);
-	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 226, 244, 20, ID_NOINTRO);
-	control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 256, 80, 26, ID_PLAY);
+	control(L"STATIC", L"Resolution", 0, 16, 19, 100, 20, 0);
+	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 16, 224, 300, ID_RESOLUTION);
+	s_widescreen = control(L"BUTTON", L"Widescreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 50, 224, 20, ID_WIDESCREEN);
+	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 74, 224, 20, ID_FULLSCREEN);
+	s_interpolate = control(L"BUTTON", L"Smooth motion", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 98, 224, 20, ID_INTERPOLATE);
+	control(L"STATIC", L"Frame limit", 0, 16, 129, 100, 20, 0);
+	s_fps = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 126, 224, 300, ID_FPS);
+	control(L"STATIC", L"Logic update rate", 0, 16, 163, 100, 20, 0);
+	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 160, 224, 300, ID_LOGIC);
+	control(L"STATIC", L"Experimental. How often the game updates each second; it runs at the same speed.", 0, 120, 188,
+	        224, 34, 0);
+	control(L"STATIC", L"Start in", 0, 16, 235, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 232, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 269, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 266, 224, 300, ID_CHARACTER);
+	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 298, 224, 20, ID_NOINTRO);
+	s_status = control(L"STATIC", nullptr, 0, 16, 326, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 331, 236, 20, 0);
+	ShowWindow(s_progress, SW_HIDE);
+	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 328, 80, 26, ID_PLAY);
+	DragAcceptFiles(window, TRUE);
+	ShowReady();
 
 	// the saved size, else the largest that fits in it
 	int pick = 0;
@@ -234,6 +485,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		if (s_limits[i] == o.fps) limit = i;
 	}
 	SendMessageW(s_fps, CB_SETCURSEL, limit, 0);
+	int logic = 0;
+	for (int i = 0; i < (int)(sizeof s_logics / sizeof *s_logics); i++) {
+		wchar_t text[32];
+		swprintf(text, 32, s_logics[i] == 60 ? L"%d Hz (original)" : L"%d Hz", s_logics[i]);
+		SendMessageW(s_logic, CB_ADDSTRING, 0, (LPARAM)text);
+		if (s_logics[i] == o.logic) logic = i;
+	}
+	SendMessageW(s_logic, CB_SETCURSEL, logic, 0);
 	SendMessageW(s_interpolate, BM_SETCHECK, o.interpolate ? BST_CHECKED : BST_UNCHECKED, 0);
 	EnableWindow(s_fps, o.interpolate);
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
