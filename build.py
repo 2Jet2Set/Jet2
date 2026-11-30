@@ -1,6 +1,6 @@
 r"""Builds Jet Set Radio Future for Windows: the game, MUSASHI and CRI from Jet2's source (the jet2 submodule),
 compiled by the XDK's VC7 and MASM 6.15 with the flags Jet2 gives each unit, and the host layer in host/ in place of the Xbox
-libraries, linked with the current MSVC linker into build/jsrf.exe. A library function the host does not define yet
+libraries, linked with the current MSVC linker into jsrf.exe in the repository root. A library function the host does not define yet
 gets a stub that reports its first call.
 
 src/ holds the port's own versions of files of Jet2's src, at the same paths. Jet2's tree is copied to build/src with
@@ -202,7 +202,7 @@ def write_stubs(names):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Builds build/jsrf.exe and build/launcher.exe.')
+    parser = argparse.ArgumentParser(description='Builds jsrf.exe and launcher.exe in the repository root, beside game, as in a release.')
     parser.add_argument('--xdk', help='the XDK 4361 installation, copied to .local/xdk the first time')
     parser.add_argument('--masm', help='ml.exe of MASM 6.15.8803, copied to .local/masm the first time')
     args = parser.parse_args()
@@ -242,7 +242,7 @@ def main():
     args = ['/nologo', '/machine:x86', '/subsystem:console', '/safeseh:no', '/incremental:no', '/force:multiple',
             '/largeaddressaware', '/dynamicbase:no', '/debug', *[f'/nodefaultlib:{n}' for n in ('libc.lib', 'libcp.lib', 'xapilib.lib', 'xboxkrnl.lib',
             'd3d8.lib', 'd3dx8.lib', 'dsound.lib', 'xgraphics.lib', 'xbdm.lib', 'uuid.lib', 'oldnames.lib')], '/ignore:4006,4088,4075,4099,4217,4286', '/nxcompat:no',
-            f'/out:{BUILD / "jsrf.exe"}', f'/map:{BUILD / "jsrf.map"}', *hosts, *objs, *libs]
+            f'/out:{PORT / "jsrf.exe"}', f'/pdb:{PORT / "jsrf.pdb"}', f'/map:{BUILD / "jsrf.map"}', *hosts, *objs, *libs]
 
     def link(extra):
         rsp = BUILD / 'link.rsp'
@@ -269,7 +269,7 @@ def main():
         sys.exit(1)
     print(f'linked, {len(missing)} stubbed')
     r = run(env, ['cl', '/nologo', '/O2', '/MT', '/EHsc', '/W3', '/std:c++20', '/DUNICODE', f'/Fo{BUILD / "launcher.obj"}',
-                  f'/Fe{BUILD / "launcher.exe"}', str(PORT / 'launcher/launcher.cpp'), '/link', '/subsystem:windows',
+                  f'/Fe{PORT / "launcher.exe"}', str(PORT / 'launcher/launcher.cpp'), '/link', '/subsystem:windows',
                   '/manifest:embed', 'user32.lib', 'gdi32.lib'])
     if r.returncode:
         sys.exit(r.stdout[-3000:])

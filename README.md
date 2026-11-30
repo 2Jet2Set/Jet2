@@ -55,7 +55,7 @@ build copies them to `.local`:
 
 After that `python build.py` is enough. It compiles Jet2's game, MUSASHI and CRI source, with the port's own versions
 of some of its files from `src/` laid over it, and the host layer in `host/`, and writes `jsrf.exe` and `launcher.exe`
-to `build/`. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
+to the repository root, laid out like a release: put the ISO or a `game` folder beside them and run the launcher. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
 `jsrf.log`.
 
 The game reads its files from `JSRF_DATA` if set, else from `game` beside the executable.

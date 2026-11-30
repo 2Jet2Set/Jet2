@@ -24,8 +24,8 @@ using Microsoft::WRL::ComPtr;
 
 void HostCreateWindow();
 void HostSkipToMission();
-bool HostMenuShowing();
-static bool s_menu;   // a menu of the game is up (HostMenuShowing), as of the last frame
+bool HostPlaying();
+static bool s_menu;   // the HUD of play is not up (HostPlaying), as of the last frame: the 2D stays 4:3
 
 extern "C" DWORD * D3D__IndexData;
 extern float g_viewVolume[4][2];          // MUSASHI's culling planes
@@ -562,7 +562,7 @@ static void Present() {
 	s_swapCount = s_swapCount + 1;
 	HostTextureFrame();
 	HostSkipToMission();
-	s_menu = HostMenuShowing();
+	s_menu = !HostPlaying();
 	HostPumpMessages();
 	// a frame that took longer than two refreshes, and what it spent its time on
 	static double lastFrame, lastPresent;
@@ -1600,12 +1600,15 @@ static ID3D11SamplerState * Sampler(int stage) {
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
 // Where widescreen puts a draw of the 4:3 picture: in the middle, stretched across the window, or at one of its sides.
-enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT };
+// PLACE_EXTEND, a picture across the whole width outside play: in the middle, its outer columns drawn out over the bars
+// at the sides (PLACE_BAR_LEFT and _RIGHT), so a menu's backdrop reaches the edges while what is drawn on it lines up.
+enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT, PLACE_EXTEND, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
 // A 2D draw within HUD_SIDE of the width on one side keeps to that side when it reaches into the outer HUD_EDGE there,
 // or comes within HUD_GAP pixels across (three times that up or down) of one that does: the HUD, but not a logo or a
 // line of text that starts on that side.
 static const float HUD_SIDE = 0.4f, HUD_EDGE = 0.15f, HUD_GAP = 12.0f;
 static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
+static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
 static float s_placeLow, s_placeHigh;   // the x extent of the last draw placed, for JSRF_DUMP
 
 // Fills in everything but the vertices. attributes: what the vertices supply; place: where widescreen puts the draw.
@@ -1714,12 +1717,25 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
 	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
 	float shift = wide < 1.0f && place == PLACE_LEFT ? wide - 1 : wide < 1.0f && place == PLACE_RIGHT ? 1 - wide : 0;
+	// a bar: one column of pixels of the picture, a few in from its edge on that side (the outermost are often a darker
+	// border), stretched across the bar
+	bool bar = wide < 1.0f && (place == PLACE_BAR_LEFT || place == PLACE_BAR_RIGHT);
+	if (bar) {
+		const float in = 2.0f * BAR_COLUMN / b.colour->width;   // that column's distance from the edge, in clip x
+		float across = (1 - wide) * b.colour->width * 0.5f;
+		shift = place == PLACE_BAR_LEFT ? across * (1 - in) - 1 : 1 - across * (1 - in);
+		wide = across;
+	}
 	{
 		float sx = (float)b.colour->hostWidth / b.colour->width, sy = (float)b.colour->hostHeight / b.colour->height;
 		D3D11_RECT scissor = { (LONG)(s_viewport.X * sx), (LONG)(s_viewport.Y * sy),
 		                       (LONG)ceilf((s_viewport.X + s_viewport.Width) * sx), (LONG)ceilf((s_viewport.Y + s_viewport.Height) * sy) };
 		bool fullWidth = s_viewport.X == 0 && s_viewport.Width >= b.colour->width;
-		if (!fullWidth && wide < 1.0f) {
+		if (bar) {
+			LONG inner = (LONG)(b.colour->hostWidth * (1 - s_wideScale) * 0.5f);
+			if (place == PLACE_BAR_LEFT) scissor.left = 0, scissor.right = inner;
+			else scissor.left = (LONG)b.colour->hostWidth - inner, scissor.right = (LONG)b.colour->hostWidth;
+		} else if (!fullWidth && wide < 1.0f) {
 			float centre = b.colour->hostWidth * 0.5f, moved = centre * shift;
 			scissor.left = (LONG)(centre + (scissor.left - centre) * wide + moved);
 			scissor.right = (LONG)ceilf(centre + (scissor.right - centre) * wide + moved);
@@ -2016,7 +2032,7 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	float width = (float)XDecodeTexture(s_renderTarget).width;
 	s_placeLow = low;
 	s_placeHigh = high;
-	if (transformed && low <= 1.0f && high >= width - 2.0f) return PLACE_STRETCH;
+	if (transformed && low <= 1.0f && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
 	if (s_menu) return PLACE_MIDDLE;
 	// panels that stay in the middle, from this frame and the last (text can come before its box), and what keeps to
 	// each side so far this frame
@@ -2182,24 +2198,29 @@ static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT 
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
 	Place place = PlaceOf(attributes, vertexCount);
-	static DrawRecord now;
-	std::unique_ptr<DrawRecord> kept = s_recording ? std::make_unique<DrawRecord>() : nullptr;
-	DrawRecord & r = kept ? *kept : now;
-	r.copyTo.Reset();
-	r.copyFrom.Reset();
-	if (!Prepare(attributes, place, r)) return;
-	r.positions = (attributes & 1) != 0;
-	r.stride = width * 4;
-	r.vertexCount = vertexCount;
-	r.vertices.assign(s_fetched.begin(), s_fetched.begin() + (size_t)width * vertexCount);
-	r.indices = s_expanded;
-	r.topology = topology;
-	if (!kept) {
-		Execute(r, nullptr, 1);
-		return;
+	// a picture extended to the edges is drawn three times: in the middle, then over each bar
+	Place passes[3] = { place, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
+	int count = place == PLACE_EXTEND ? 3 : 1;
+	for (int i = 0; i < count; i++) {
+		static DrawRecord now;
+		std::unique_ptr<DrawRecord> kept = s_recording ? std::make_unique<DrawRecord>() : nullptr;
+		DrawRecord & r = kept ? *kept : now;
+		r.copyTo.Reset();
+		r.copyFrom.Reset();
+		if (!Prepare(attributes, passes[i], r)) return;
+		r.positions = (attributes & 1) != 0;
+		r.stride = width * 4;
+		r.vertexCount = vertexCount;
+		r.vertices.assign(s_fetched.begin(), s_fetched.begin() + (size_t)width * vertexCount);
+		r.indices = s_expanded;
+		r.topology = topology;
+		if (!kept) {
+			Execute(r, nullptr, 1);
+			continue;
+		}
+		r.key = KeyOf(r);
+		s_frame.push_back({ std::move(kept), nullptr });
 	}
-	r.key = KeyOf(r);
-	s_frame.push_back({ std::move(kept), nullptr });
 }
 
 // Runs the frame's commands, each draw t of the way from its pair in pairs (null: as it is).
