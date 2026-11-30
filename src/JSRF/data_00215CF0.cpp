@@ -1,8 +1,8 @@
 /* JSRF Decompilation: JSRF/data_00215CF0.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "PlayerHelpers.hpp"
-#include "PlayerAirState.hpp"
+#include "Player/PlayerHelpers.hpp"
+#include "Player/PlayerAirState.hpp"
 
 
 

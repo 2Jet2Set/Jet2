@@ -3,7 +3,7 @@ Data only: the DJ's transmissions, one table per language, and the table of them
 lie behind CFramedTransmission's vtable and constants in the image, where the next object's data comes out.
 */
 
-#include "CFramedTransmission.hpp"
+#include "Hud/CFramedTransmission.hpp"
 
 // Address: 0x0021D5D0
 DJKTransmissionInfo g_djkTransmissionInfoJapanese[97] = {

@@ -1,5 +1,5 @@
 // CompileFlags: /O1 /Gy
-// LinkBefore: JSRF/CopSpawnView.cpp
+// LinkBefore: JSRF/Menu/CopSpawnView.cpp
 // Layout: stand-in (unused unwind blocks the linker's sort of identical blocks counts ahead of CopSpawnView.cpp; docs/layout.md, "The fold")
 #include "../fold.h"
 

@@ -5,8 +5,8 @@ CSaveMenu's constants in the image, where only another object's data can lie, an
 .data right up to g_Language; the constructor is this object's initializer.
 */
 
-#include "RacePathManager.hpp"
-#include "Language.hpp"
+#include "Mission/RacePathManager.hpp"
+#include "Files/Language.hpp"
 
 // Address: 0x001CC118
 extern const int g_videoModeByStandard[4] = { 0, 0, 0, 2 };

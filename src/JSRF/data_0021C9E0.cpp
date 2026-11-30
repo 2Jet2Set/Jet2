@@ -3,7 +3,7 @@ Data only: the trick name tables (air, grind, invert) and what lies among them, 
 follow that object's in .rdata.
 */
 
-#include "PauseScreen.hpp"
+#include "Menu/PauseScreen.hpp"
 
 
 

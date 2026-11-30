@@ -2,7 +2,7 @@
 Data only: tables used from several objects, between the data of two others.
 */
 
-#include "CTalkRegistry.hpp"
+#include "Mission/CTalkRegistry.hpp"
 
 
 extern DWORD g_keyIds_MAYBE[26];

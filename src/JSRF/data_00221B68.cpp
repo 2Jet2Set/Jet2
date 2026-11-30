@@ -6,7 +6,7 @@ last table's first.
 */
 
 #include <xtl.h>
-#include "PauseScreen.hpp"
+#include "Menu/PauseScreen.hpp"
 
 
 // Address: 0x00221B68

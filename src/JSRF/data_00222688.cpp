@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_00222688.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "CPausePage.hpp"
+#include "Menu/CPausePage.hpp"
 
 
 // Address: 0x00222520

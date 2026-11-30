@@ -5,8 +5,8 @@ behind it, so it is an object of its own, between Progress's data and theirs. It
 the destructor, which is empty.
 */
 
-#include "CLensFlare.hpp"
-#include "CXboxSaveManager.hpp"
+#include "Effect/CLensFlare.hpp"
+#include "Files/CXboxSaveManager.hpp"
 
 // Address: 0x0018AE00
 // Status: matching

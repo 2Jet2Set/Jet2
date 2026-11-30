@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_001F7088.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "CTextRenderer.hpp"
+#include "Hud/CTextRenderer.hpp"
 
 
 // Address: 0x001F7088

@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_0020E524.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "PlayerGrindView.hpp"
+#include "Player/PlayerGrindView.hpp"
 
 
 // Address: 0x0020E524

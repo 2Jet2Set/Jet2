@@ -9,12 +9,12 @@ CMusashi is declared in CMusashi.hpp.
 #define MUSASHI_HPP
 
 #include <string.h>
-#include "RacePathManager.hpp" // CRumble (rumble player), g_fogEnable
-#include "CBatchBuffer.hpp" // g_textureOps, g_texIndexPerStage
-#include "EffectView.hpp" // g_effectKinds
+#include "Mission/RacePathManager.hpp" // CRumble (rumble player), g_fogEnable
+#include "Core/CBatchBuffer.hpp" // g_textureOps, g_texIndexPerStage
+#include "Effect/EffectView.hpp" // g_effectKinds
 #include "../MUSASHI/MMath.hpp"
 #include "../MUSASHI/MMatrix.hpp"
-#include "CEffectManager.hpp"
+#include "Effect/CEffectManager.hpp"
 
 #include "../MUSASHI/MGLCLASS.hpp"
 
@@ -50,7 +50,7 @@ extern CQuadBatch * g_quadBatch;
 // The input manager and its devices
 #include "../MUSASHI/ControllerCOM_MAYBEInterface.hpp"
 extern IInputManager * g_inputManager;
-#include "PadState.hpp"
+#include "Input/PadState.hpp"
 
 // A vertex of kind 2 (0x20 bytes)
 struct QuadVertex {

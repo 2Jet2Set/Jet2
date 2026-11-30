@@ -3,7 +3,7 @@
 
     tryv.py UNIT ADDR FILE [--show N]
 
-UNIT is the path under src/ (JSRF/ClothGrid_MAYBE.cpp), ADDR the function's address. FILE holds the variants, separated
+UNIT is the path under src/ (JSRF/Effect/ClothGrid_MAYBE.cpp), ADDR the function's address. FILE holds the variants, separated
 by lines of `====`; each replaces the function's text from its signature to the next `// Address:`. Prints, per
 variant, MATCH, the compile error, or the first difference and the number of differing lines; --show N also prints
 variant N's listing.

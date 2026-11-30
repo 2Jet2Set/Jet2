@@ -3,7 +3,7 @@ Data only: tables used from several objects, between the data of two others.
 */
 
 #include <xtl.h>
-#include "GarageMusicPage.hpp"
+#include "Menu/GarageMusicPage.hpp"
 
 
 extern char * g_songTitles[30];

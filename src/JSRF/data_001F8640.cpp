@@ -3,7 +3,7 @@ Data only: tables used from several objects, between the data of two others.
 */
 
 #include <xtl.h>
-#include "CTextRenderer.hpp"
+#include "Hud/CTextRenderer.hpp"
 
 
 

@@ -3,7 +3,7 @@ Data only: tables used from several objects, between the data of two others.
 */
 
 #include <xtl.h>
-#include "PlayerMovement.hpp"
+#include "Player/PlayerMovement.hpp"
 
 
 extern D3DVECTOR g_bodyPoint6Offset_MAYBE;

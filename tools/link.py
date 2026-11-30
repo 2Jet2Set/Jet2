@@ -97,10 +97,10 @@ def order(functions, data, every):
                 bisect.insort(placed, (a, u))
     # the object of the game's globals follows CPlayer, whose .bss comes right before it, and CLensFlare, whose
     # .bss (g_bssSpacer_MAYBE) comes right behind it, follows it: its own lowest data says nothing about the code
-    if 'JSRF/data_00231D40.cpp' in middle and 'JSRF/CPlayer.cpp' in middle:
-        middle['JSRF/data_00231D40.cpp'] = middle['JSRF/CPlayer.cpp'] + 0.5
-    if 'JSRF/data_0022FCE0.cpp' in middle and 'JSRF/CSysColiManager.cpp' in middle:
-        middle['JSRF/data_0022FCE0.cpp'] = middle['JSRF/CSysColiManager.cpp'] - 0.1
+    if 'JSRF/data_00231D40.cpp' in middle and 'JSRF/Player/CPlayer.cpp' in middle:
+        middle['JSRF/data_00231D40.cpp'] = middle['JSRF/Player/CPlayer.cpp'] + 0.5
+    if 'JSRF/data_0022FCE0.cpp' in middle and 'JSRF/Stage/CSysColiManager.cpp' in middle:
+        middle['JSRF/data_0022FCE0.cpp'] = middle['JSRF/Stage/CSysColiManager.cpp'] - 0.1
     # the libraries' addresses were scaled above, so half a byte is not a small step for this one
     if 'XDK/DSound/globals.c' in middle and 'XDK/DSound/hrtf.cpp' in middle:
         middle['XDK/DSound/globals.c'] = middle['XDK/DSound/hrtf.cpp'] + 1e-7
@@ -109,8 +109,8 @@ def order(functions, data, every):
     # nlsdata2 follows _stricmp and heapinit follows strchr: the empty paragraph-aligned .data of each pads the words ahead
     # of __lc_clike and _amblksiz. constpow follows tenpow, the user of its tables: ulldvrm's empty paragraph-aligned .data
     # then comes ahead of the tables, which start on a paragraph, and not between them and xstring's type descriptor
-    for u, after in (('JSRF/data_001CC118.cpp', 'JSRF/CSaveMenu.cpp'), ('JSRF/data_0021D5D0.cpp', 'JSRF/CFramedTransmission.cpp'),
-                     ('JSRF/data_0021B950.cpp', 'JSRF/ScreenBars.cpp'), ('JSRF/data_0021C9E0.cpp', 'JSRF/data_0021B950.cpp'),
+    for u, after in (('JSRF/data_001CC118.cpp', 'JSRF/Menu/CSaveMenu.cpp'), ('JSRF/data_0021D5D0.cpp', 'JSRF/Hud/CFramedTransmission.cpp'),
+                     ('JSRF/data_0021B950.cpp', 'JSRF/Menu/ScreenBars.cpp'), ('JSRF/data_0021C9E0.cpp', 'JSRF/data_0021B950.cpp'),
                      ('XDK/CRT/nlsdata2.c', 'XDK/CRT/_stricmp.asm'),
                      ('XDK/CRT/heapinit.c', 'XDK/CRT/strchr.asm'),
                      ('XDK/CRT/constpow.c', 'XDK/CRT/tenpow.c')):

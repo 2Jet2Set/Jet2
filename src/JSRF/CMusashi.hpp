@@ -6,7 +6,7 @@ creates (CreateShaders, SkinShaders), the two vectors of the light the model cod
 #define CMUSASHI_HPP
 
 #include <xtl.h>
-#include "PadState.hpp"
+#include "Input/PadState.hpp"
 #include "../MUSASHI/MMatrix.hpp"
 
 struct CVertexShader;

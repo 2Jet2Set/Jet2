@@ -3,10 +3,10 @@ Data only: tables used from several objects, between the data of two others.
 */
 
 #include <xtl.h>
-#include "DigitCounter.hpp"
-#include "CSlotGlyphs_MAYBE.hpp"
-#include "TrickName.hpp"
-#include "CTickGauge.hpp"
+#include "Hud/DigitCounter.hpp"
+#include "Hud/CSlotGlyphs_MAYBE.hpp"
+#include "Hud/TrickName.hpp"
+#include "Hud/CTickGauge.hpp"
 
 
 // Address: 0x00220498

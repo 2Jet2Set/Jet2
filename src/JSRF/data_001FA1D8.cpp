@@ -3,7 +3,7 @@ Data only: the table of EffectKind and the list head behind it, used from severa
 bytes of zero ahead of it are the linker's padding for a table that starts an object at a multiple of 8.
 */
 
-#include "EffectView.hpp"
+#include "Effect/EffectView.hpp"
 
 // Address: 0x001FA1D8
 DWORD g_effectListHead_MAYBE[4] = {

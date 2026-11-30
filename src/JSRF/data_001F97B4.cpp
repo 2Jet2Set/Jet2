@@ -4,7 +4,7 @@ start right behind CXboxSaveManager's global, which the compiler puts last in th
 the .data of the object that follows it; the code that reads them is in Progress.
 */
 
-#include "CLensFlare.hpp"
+#include "Effect/CLensFlare.hpp"
 
 // Address: 0x001F97B4
 // Draw functions of Progress slot 5 by +0x10

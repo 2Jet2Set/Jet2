@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_0022C960.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "CVersusTagCamera.hpp"
+#include "Menu/CVersusTagCamera.hpp"
 
 
 extern VsRect g_vsTagRects[5];

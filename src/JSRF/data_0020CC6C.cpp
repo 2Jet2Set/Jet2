@@ -6,7 +6,7 @@ needs that alignment, with one word of padding in between. Whether the object
 has code is not known; no function is known to need it.
 */
 
-#include "CharacterGridMenu.hpp"
+#include "Menu/CharacterGridMenu.hpp"
 
 // The searches that wrap around the grid, by direction. Nothing reads it.
 // Address: 0x0020CC6C

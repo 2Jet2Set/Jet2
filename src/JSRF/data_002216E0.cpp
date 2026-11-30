@@ -3,7 +3,7 @@ Data only: tables used from several objects, between the data of two others.
 */
 
 #include <xtl.h>
-#include "MissionClock.hpp"
+#include "Mission/MissionClock.hpp"
 
 
 typedef void (CMissionClock::*MissionClockMethod)();

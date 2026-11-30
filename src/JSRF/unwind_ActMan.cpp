@@ -1,5 +1,5 @@
 // CompileFlags: /O1 /Gy
-// LinkBefore: JSRF/ActMan.cpp
+// LinkBefore: JSRF/Event/ActMan.cpp
 // Layout: stand-in (unused unwind blocks the linker's sort of identical blocks counts ahead of ActMan.cpp; docs/layout.md, "The fold")
 #include "../fold.h"
 

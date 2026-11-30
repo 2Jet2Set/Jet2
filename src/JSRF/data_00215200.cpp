@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_00215200.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "PlayerStateTables.hpp"
+#include "Player/PlayerStateTables.hpp"
 
 
 // Address: 0x00215200

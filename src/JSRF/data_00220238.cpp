@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/data_00220238.cpp
 Data only: tables used from several objects, between the data of two others.
 */
-#include "DigitCounter.hpp"
+#include "Hud/DigitCounter.hpp"
 
 
 // Address: 0x00220238

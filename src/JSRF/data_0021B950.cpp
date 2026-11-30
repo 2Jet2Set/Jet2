@@ -4,7 +4,7 @@ Their strings come out ahead of data_0021C9E0's in .rdata: two objects, cut ahea
 from 0x21C620 down to 0x21B950, then from 0x21D57C down; one object would put the later tables' strings first).
 */
 
-#include "PauseScreen.hpp"
+#include "Menu/PauseScreen.hpp"
 
 
 
