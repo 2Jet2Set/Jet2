@@ -10,13 +10,22 @@
 #include <string.h>
 #include <stdio.h>
 #include <algorithm>
+#include <array>
+#include <functional>
 #include <map>
+#include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
+#include <wrl/client.h>
 #include "host.h"
+
+using Microsoft::WRL::ComPtr;
 
 void HostCreateWindow();
 void HostSkipToMission();
+bool HostMenuShowing();
+static bool s_menu;   // a menu of the game is up (HostMenuShowing), as of the last frame
 
 extern "C" DWORD * D3D__IndexData;
 extern float g_viewVolume[4][2];          // MUSASHI's culling planes
@@ -66,6 +75,22 @@ static bool s_lightOn[32];
 static XMaterial s_material;
 static float s_bump[4][6];
 static const DWORD * s_pixelShader;       // the D3DPIXELSHADERDEF of the shader selected
+
+// With interpolation the game's frame is kept as a list of commands, not drawn: a draw is a DrawRecord, everything
+// else that touches the context in a frame (clears, copies between targets) a function. Present then replays it as
+// often as the display takes frames, blending each draw with its pair in the frame before.
+struct DrawRecord;
+struct Command {
+	std::unique_ptr<DrawRecord> draw;
+	std::function<void()> run;
+};
+static bool s_recording;                       // interpolating: the game's commands are kept, not run
+static std::vector<Command> s_frame, s_previous;
+
+static void Record(std::function<void()> run) {
+	if (s_recording) s_frame.push_back({ nullptr, std::move(run) });
+	else run();
+}
 
 static void Check(HRESULT hr, const char * what) {
 	if (FAILED(hr)) HostFatal("%s failed: %08lx", what, hr);
@@ -400,14 +425,30 @@ static double Seconds() {
 	return double(now.QuadPart - s_start.QuadPart) / s_frequency.QuadPart;
 }
 
+double HostSeconds() { return Seconds(); }
+double g_spent[SPENT_KINDS];
+unsigned g_spentCount[SPENT_KINDS];
+
 constexpr double REFRESH = 59.94;
 
+// Sleeps on a high resolution timer to within a millisecond, then spins: frames leave on time, which a variable
+// refresh display shows as they come.
 static void WaitUntil(double time) {
+	static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+	                                                          TIMER_ALL_ACCESS);
 	for (;;) {
 		double left = time - Seconds();
 		if (left <= 0) break;
-		if (left > 0.002) Sleep(1);
-		else YieldProcessor();
+		if (left > 0.0015 && timer) {
+			LARGE_INTEGER due;
+			due.QuadPart = -(LONGLONG)((left - 0.001) * 1e7);
+			SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+			WaitForSingleObject(timer, INFINITE);
+		} else if (left > 0.002) {
+			Sleep(1);
+		} else {
+			YieldProcessor();
+		}
 	}
 }
 
@@ -479,8 +520,8 @@ static unsigned __stdcall Watchdog(void *) {
 	return 0;
 }
 
-static void Present() {
-	s_lastPresent = GetTickCount();
+// The back buffer into the window's, in the middle when their sizes differ.
+static void CopyToWindow() {
 	Target * back = ColourTarget(s_backSurface);
 	ID3D11RenderTargetView * none = nullptr;
 	s_context->OMSetRenderTargets(1, &none, nullptr);
@@ -492,25 +533,59 @@ static void Present() {
 		int x = (g_options.width - (int)back->hostWidth) / 2, y = (g_options.height - (int)back->hostHeight) / 2;
 		s_context->CopySubresourceRegion(s_swapBuffer, 0, std::max(x, 0), std::max(y, 0), 0, back->texture, 0, nullptr);
 	}
-	Screenshot(back->texture);
-	Target * front = ColourTarget(s_frontSurface);
-	s_context->CopyResource(front->texture, back->texture);
+}
+
+static unsigned s_drawn;   // frames shown, the game's and those between them
+static double s_betweenTime;   // the time the frames between took, and how many, for the fps line
+static unsigned s_betweenCount;
+
+static void DrawBetween(double next);
+
+static void Present() {
+	s_lastPresent = GetTickCount();
 	static double next = 0;
 	double now = Seconds();
 	if (next < now - 0.1) next = now;
-	WaitUntil(next);
-	next += 1.0 / REFRESH;
-	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+	if (s_recording) {
+		DrawBetween(next);
+	} else {
+		Target * back = ColourTarget(s_backSurface);
+		CopyToWindow();
+		Screenshot(back->texture);
+		s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
+		WaitUntil(next);
+		s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+		s_drawn++;
+	}
+	// a frame a tick of the game's logic, at the same pace the Xbox's 59.94 Hz has to 60
+	next += 1.0 / (REFRESH * g_options.logic / 60);
 	s_swapCount = s_swapCount + 1;
 	HostTextureFrame();
 	HostSkipToMission();
+	s_menu = HostMenuShowing();
 	HostPumpMessages();
+	// a frame that took longer than two refreshes, and what it spent its time on
+	static double lastFrame, lastPresent;
+	if (lastFrame && now - lastFrame > 2.0 / REFRESH)
+		HostLog("hitch %.1f ms (game %.1f): %u shaders queued, texture hash %.1f ms, texture create %.1f ms x%u",
+		        (now - lastFrame) * 1000, (now - lastPresent) * 1000, g_spentCount[SPENT_COMPILE],
+		        g_spent[SPENT_HASH] * 1000, g_spent[SPENT_CREATE] * 1000, g_spentCount[SPENT_CREATE]);
+	lastFrame = now;
+	lastPresent = Seconds();
+	memset(g_spent, 0, sizeof g_spent);
+	memset(g_spentCount, 0, sizeof g_spentCount);
 	static unsigned frames;
 	static double last;
 	frames++;
 	if (now - last >= 2) {
-		HostLog("%.1f fps", frames / (now - last));
+		if (s_recording)
+			HostLog("%.1f fps, %.1f shown, a frame between takes %.1f ms", frames / (now - last), s_drawn / (now - last),
+			        s_betweenCount ? s_betweenTime / s_betweenCount * 1000 : 0.0);
+		else HostLog("%.1f fps", frames / (now - last));
+		s_betweenTime = 0;
+		s_betweenCount = 0;
 		frames = 0;
+		s_drawn = 0;
 		last = now;
 	}
 }
@@ -529,6 +604,16 @@ static void InitDevice() {
 	IDXGIAdapter * adapter;
 	IDXGIFactory2 * factory;
 	s_device->QueryInterface(__uuidof(IDXGIDevice), (void **)&dxgi);
+	// at more ticks than 60 every tick is drawn: nothing to draw between
+	s_recording = g_options.interpolate && g_options.logic == 60;
+	if (s_recording) {
+		// one frame queued at most: the time a frame between takes includes the GPU's, so the last ends on time
+		IDXGIDevice1 * dxgi1;
+		if (SUCCEEDED(dxgi->QueryInterface(__uuidof(IDXGIDevice1), (void **)&dxgi1))) {
+			dxgi1->SetMaximumFrameLatency(1);
+			dxgi1->Release();
+		}
+	}
 	dxgi->GetAdapter(&adapter);
 	adapter->GetParent(__uuidof(IDXGIFactory2), (void **)&factory);
 	IDXGIFactory5 * factory5 = nullptr;
@@ -577,6 +662,8 @@ static void ResetSizes(const XPresentParameters * pp) {
 	}
 	s_renderTarget = s_backSurface;
 	s_depthStencil = s_depthSurface;
+	D3DResource_AddRef((XResource *)s_renderTarget);   // the device's own references (see D3DDevice_SetRenderTarget)
+	D3DResource_AddRef((XResource *)s_depthStencil);
 	s_viewport = { 0, 0, s_guestWidth, s_guestHeight, 0, 1 };
 }
 
@@ -729,9 +816,21 @@ void __stdcall D3DDevice_GetDepthStencilSurface(XHostResource ** out) {
 	*out = s_depthSurface;
 }
 
+// The device holds a reference to its targets, as the Xbox's does: the game releases a surface of a texture right
+// after making it the target, and only this keeps it alive.
 void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContainer * depth) {
-	if (colour) s_renderTarget = colour;
-	s_depthStencil = depth;
+	if (colour && colour != s_renderTarget) {
+		D3DResource_AddRef((XResource *)colour);
+		XPixelContainer * old = s_renderTarget;
+		s_renderTarget = colour;
+		if (old) D3DResource_Release((XResource *)old);
+	}
+	if (depth != s_depthStencil) {
+		if (depth) D3DResource_AddRef((XResource *)depth);
+		XPixelContainer * old = s_depthStencil;
+		s_depthStencil = depth;
+		if (old) D3DResource_Release((XResource *)old);
+	}
 	XTextureInfo info = XDecodeTexture(s_renderTarget);
 	s_viewport = { 0, 0, info.width, info.height, 0, 1 };
 }
@@ -741,12 +840,13 @@ void __stdcall D3DDevice_SetViewport(const XViewport * viewport) { s_viewport = 
 void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DWORD colour, float z, DWORD stencil) {
 	Bound b = CurrentTargets();
 	if (flags & 0xF0) {
-		float rgba[4] = { ((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f,
-		                  (colour >> 24) / 255.0f };
+		std::array<float, 4> rgba = { ((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f,
+		                              (colour >> 24) / 255.0f };
 		bool whole = !count && s_viewport.X == 0 && s_viewport.Y == 0 && s_viewport.Width >= b.colour->width &&
 		             s_viewport.Height >= b.colour->height;
+		ComPtr<ID3D11RenderTargetView> target = b.colour->colour;
 		if (whole || !s_context1) {
-			s_context->ClearRenderTargetView(b.colour->colour, rgba);
+			Record([target, rgba] { s_context->ClearRenderTargetView(target.Get(), rgba.data()); });
 		} else {
 			float sx = (float)b.colour->hostWidth / b.colour->width, sy = (float)b.colour->hostHeight / b.colour->height;
 			std::vector<D3D11_RECT> list;
@@ -756,11 +856,14 @@ void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DW
 				XRect r = count ? rects[i] : view;
 				list.push_back({ (LONG)(r.x1 * sx), (LONG)(r.y1 * sy), (LONG)(r.x2 * sx), (LONG)(r.y2 * sy) });
 			}
-			s_context1->ClearView(b.colour->colour, rgba, list.data(), (UINT)list.size());
+			Record([target, rgba, list] { s_context1->ClearView(target.Get(), rgba.data(), list.data(), (UINT)list.size()); });
 		}
 	}
 	UINT depthFlags = (flags & 1 ? D3D11_CLEAR_DEPTH : 0) | (flags & 2 ? D3D11_CLEAR_STENCIL : 0);
-	if (depthFlags && b.depth) s_context->ClearDepthStencilView(b.depth, depthFlags, z, (UINT8)stencil);
+	if (depthFlags && b.depth) {
+		ComPtr<ID3D11DepthStencilView> depth = b.depth;
+		Record([depth, depthFlags, z, stencil] { s_context->ClearDepthStencilView(depth.Get(), depthFlags, z, (UINT8)stencil); });
+	}
 }
 
 void __stdcall D3DDevice_CopyRects(XPixelContainer * source, const RECT * rects, UINT count, XPixelContainer * destination,
@@ -770,8 +873,10 @@ void __stdcall D3DDevice_CopyRects(XPixelContainer * source, const RECT * rects,
 		Target * s = from->second;
 		Target * d = ColourTarget(destination);
 		s = from->second = s_colourTargets[source->Data];
-		if (s != d && s->hostWidth == d->hostWidth && s->hostHeight == d->hostHeight)
-			s_context->CopyResource(d->texture, s->texture);
+		if (s != d && s->hostWidth == d->hostWidth && s->hostHeight == d->hostHeight) {
+			ComPtr<ID3D11Texture2D> to = d->texture, from = s->texture;
+			Record([to, from] { s_context->CopyResource(to.Get(), from.Get()); });
+		}
 		return;
 	}
 	XTextureInfo si = XDecodeTexture(source), di = XDecodeTexture(destination);
@@ -1106,61 +1211,144 @@ struct VertexVariant {
 	ID3D11InputLayout * layout = nullptr;
 };
 
+static const UINT COMPILE_FLAGS = D3DCOMPILE_OPTIMIZATION_LEVEL1;
+
+// Compiled shaders are kept in shaders\ beside the executable, one file for each source, so each compiles once.
+static std::wstring CachePath(const std::string & source, const char * profile) {
+	static std::wstring folder = [] {
+		wchar_t path[MAX_PATH];
+		GetModuleFileNameW(nullptr, path, MAX_PATH);
+		std::wstring s = path;
+		s = s.substr(0, s.find_last_of(L'\\') + 1) + L"shaders";
+		CreateDirectoryW(s.c_str(), nullptr);
+		return s + L"\\";
+	}();
+	uint64_t hash = 14695981039346656037ull;
+	for (const char * p = profile; *p; p++) hash = (hash ^ (uint8_t)*p) * 1099511628211ull;
+	hash = (hash ^ COMPILE_FLAGS) * 1099511628211ull;
+	for (char c : source) hash = (hash ^ (uint8_t)c) * 1099511628211ull;
+	wchar_t name[32];
+	swprintf(name, 32, L"%016llx.bin", hash);
+	return folder + name;
+}
+
 static ID3DBlob * Compile(const std::string & source, const char * profile) {
 	ID3DBlob * code = nullptr, * errors = nullptr;
-	HRESULT hr = D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, "main", profile,
-	                        D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, &code, &errors);
+	std::wstring cached = CachePath(source, profile);
+	if (SUCCEEDED(D3DReadFileToBlob(cached.c_str(), &code))) return code;
+	HRESULT hr = D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, "main", profile, COMPILE_FLAGS, 0,
+	                        &code, &errors);
 	if (FAILED(hr)) {
 		HostLog("shader failed:\n%.1500s", errors ? (const char *)errors->GetBufferPointer() : "");
-		static int dumps;
+		static volatile LONG dumps;
 		char name[32];
-		snprintf(name, sizeof name, "shader%d.hlsl", dumps++);
+		snprintf(name, sizeof name, "shader%ld.hlsl", InterlockedIncrement(&dumps) - 1);
 		if (FILE * file = fopen(name, "w")) {
 			fputs(source.c_str(), file);
 			fclose(file);
 		}
 		code = nullptr;
+	} else {
+		D3DWriteBlobToFile(code, cached.c_str(), TRUE);
 	}
 	if (errors) errors->Release();
 	return code;
 }
 
+// Shaders compile on worker threads, so a new one never holds up a frame: until it is ready its draws are skipped.
+// The device is free threaded; the maps are shared under s_shaderLock.
+static SRWLOCK s_shaderLock = SRWLOCK_INIT;
 static std::map<std::string, VertexVariant> s_vertexShaders;
 static std::map<std::string, ID3D11PixelShader *> s_pixelShaders;
+static std::vector<std::function<void()>> s_compileJobs;
+static CONDITION_VARIABLE s_compileReady = CONDITION_VARIABLE_INIT;
 
-static VertexVariant & VertexShaderFor(const std::string & key, uint16_t attributes, const VertexShaderObject * program,
-                                       const uint32_t * fixed) {
+static unsigned __stdcall CompileThread(void *) {
+	for (;;) {
+		AcquireSRWLockExclusive(&s_shaderLock);
+		while (s_compileJobs.empty()) SleepConditionVariableSRW(&s_compileReady, &s_shaderLock, INFINITE, 0);
+		std::function<void()> job = std::move(s_compileJobs.back());
+		s_compileJobs.pop_back();
+		ReleaseSRWLockExclusive(&s_shaderLock);
+		job();
+	}
+}
+
+// Called with s_shaderLock held.
+static void QueueCompile(std::function<void()> job) {
+	static bool started = [] {
+		SYSTEM_INFO info;
+		GetSystemInfo(&info);
+		int threads = std::clamp((int)info.dwNumberOfProcessors - 2, 1, 8);
+		for (int i = 0; i < threads; i++) {
+			HANDLE thread = (HANDLE)_beginthreadex(nullptr, 0, CompileThread, nullptr, 0, nullptr);
+			SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL);
+			CloseHandle(thread);
+		}
+		return true;
+	}();
+	s_compileJobs.push_back(std::move(job));
+	g_spentCount[SPENT_COMPILE]++;
+	WakeConditionVariable(&s_compileReady);
+}
+
+static VertexVariant VertexShaderFor(const std::string & key, uint16_t attributes, const VertexShaderObject * program,
+                                     const uint32_t * fixed) {
+	AcquireSRWLockExclusive(&s_shaderLock);
 	auto it = s_vertexShaders.find(key);
-	if (it != s_vertexShaders.end()) return it->second;
-	VertexVariant & v = s_vertexShaders[key];
+	if (it != s_vertexShaders.end()) {
+		VertexVariant v = it->second;
+		ReleaseSRWLockExclusive(&s_shaderLock);
+		return v;
+	}
+	s_vertexShaders[key];
 	std::string source = program ? ProgramVertexSource(program->program.data(), (UINT)program->program.size() / 4, attributes)
 	                             : FixedVertexSource(fixed, attributes);
-	ID3DBlob * code = Compile(source, "vs_5_0");
-	if (!code) return v;
-	s_device->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &v.shader);
-	D3D11_INPUT_ELEMENT_DESC elements[16];
-	UINT count = 0;
-	for (int i = 0; i < 16; i++)
-		if (attributes & (1 << i)) {
-			elements[count] = { "ATTR", (UINT)i, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, count * 16, D3D11_INPUT_PER_VERTEX_DATA, 0 };
-			count++;
-		}
-	if (count) s_device->CreateInputLayout(elements, count, code->GetBufferPointer(), code->GetBufferSize(), &v.layout);
-	code->Release();
-	return v;
+	QueueCompile([key, source, attributes] {
+		ID3DBlob * code = Compile(source, "vs_5_0");
+		if (!code) return;
+		VertexVariant v;
+		s_device->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &v.shader);
+		D3D11_INPUT_ELEMENT_DESC elements[16];
+		UINT count = 0;
+		for (int i = 0; i < 16; i++)
+			if (attributes & (1 << i)) {
+				elements[count] = { "ATTR", (UINT)i, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, count * 16, D3D11_INPUT_PER_VERTEX_DATA, 0 };
+				count++;
+			}
+		if (count) s_device->CreateInputLayout(elements, count, code->GetBufferPointer(), code->GetBufferSize(), &v.layout);
+		code->Release();
+		AcquireSRWLockExclusive(&s_shaderLock);
+		s_vertexShaders[key] = v;
+		ReleaseSRWLockExclusive(&s_shaderLock);
+	});
+	ReleaseSRWLockExclusive(&s_shaderLock);
+	return {};
 }
 
 static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
 	std::string name((const char *)key, PIXEL_KEY_SIZE * 4);
+	AcquireSRWLockExclusive(&s_shaderLock);
 	auto it = s_pixelShaders.find(name);
-	if (it != s_pixelShaders.end()) return it->second;
-	ID3D11PixelShader *& shader = s_pixelShaders[name];
-	ID3DBlob * code = Compile(PixelSource(key, PIXEL_KEY_SIZE), "ps_5_0");
-	if (code) {
+	if (it != s_pixelShaders.end()) {
+		ID3D11PixelShader * shader = it->second;
+		ReleaseSRWLockExclusive(&s_shaderLock);
+		return shader;
+	}
+	s_pixelShaders[name] = nullptr;
+	std::string source = PixelSource(key, PIXEL_KEY_SIZE);
+	QueueCompile([name, source] {
+		ID3DBlob * code = Compile(source, "ps_5_0");
+		if (!code) return;
+		ID3D11PixelShader * shader = nullptr;
 		s_device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &shader);
 		code->Release();
-	}
-	return shader;
+		AcquireSRWLockExclusive(&s_shaderLock);
+		s_pixelShaders[name] = shader;
+		ReleaseSRWLockExclusive(&s_shaderLock);
+	});
+	ReleaseSRWLockExclusive(&s_shaderLock);
+	return nullptr;
 }
 
 // ---- buffers ------------------------------------------------------------------------------------------------------
@@ -1227,6 +1415,35 @@ struct PixelConstants {
 	float fogColour[4], textureFactor[4], alphaReference[4];
 	float textureScale[4][4];
 	float bumpMatrix[4][4], bumpLuminance[4][4];
+};
+
+// One draw with everything it needs, so that it can be drawn again after the game has moved on.
+struct DrawRecord {
+	ComPtr<ID3D11RenderTargetView> colour;
+	ComPtr<ID3D11DepthStencilView> depth;
+	ComPtr<ID3D11ShaderResourceView> views[4];
+	ComPtr<ID3D11Texture2D> copyTo, copyFrom;   // a target sampled while drawn to is sampled from a copy made first
+	D3D11_VIEWPORT viewport;
+	D3D11_RECT scissor;
+	ID3D11VertexShader * vertexShader;          // shaders and states are kept for good once made
+	ID3D11InputLayout * layout;
+	ID3D11PixelShader * pixelShader;
+	ID3D11SamplerState * samplers[4];
+	ID3D11BlendState * blend;
+	float blendFactor[4];
+	ID3D11DepthStencilState * depthState;
+	UINT stencilRef;
+	ID3D11RasterizerState * raster;
+	VertexConstants vc;
+	PixelConstants pc;
+	bool transformed, positions;                // 2D vertices; attribute 0, the position, is the first of each vertex
+	bool programmed;
+	bool used[192];                             // the constants its program reads
+	std::vector<float> vertices;                // one float4 an attribute
+	UINT stride, vertexCount;                   // bytes a vertex
+	std::vector<uint32_t> indices;
+	D3D11_PRIMITIVE_TOPOLOGY topology;
+	uint64_t key;                               // what pairs it with its draw in the frame before
 };
 
 static void Unpack(DWORD colour, float * out) {
@@ -1298,7 +1515,7 @@ static D3D11_STENCIL_OP StencilOp(DWORD v) {
 
 template <class T> static std::string Bytes(const T & value) { return std::string((const char *)&value, sizeof value); }
 
-static void SetFixedState(bool hasDepth) {
+static void FixedState(bool hasDepth, DrawRecord & r) {
 	const DWORD * rs = D3D__RenderState;
 	{
 		D3D11_BLEND_DESC desc = {};
@@ -1314,9 +1531,8 @@ static void SetFixedState(bool hasDepth) {
 		static std::map<std::string, ID3D11BlendState *> states;
 		ID3D11BlendState *& state = states[Bytes(desc)];
 		if (!state) s_device->CreateBlendState(&desc, &state);
-		float factor[4];
-		Unpack(rs[RS_BLENDCOLOR], factor);
-		s_context->OMSetBlendState(state, factor, 0xFFFFFFFF);
+		r.blend = state;
+		Unpack(rs[RS_BLENDCOLOR], r.blendFactor);
 	}
 	{
 		D3D11_DEPTH_STENCIL_DESC desc;
@@ -1335,7 +1551,8 @@ static void SetFixedState(bool hasDepth) {
 		static std::map<std::string, ID3D11DepthStencilState *> states;
 		ID3D11DepthStencilState *& state = states[Bytes(desc)];
 		if (!state) s_device->CreateDepthStencilState(&desc, &state);
-		s_context->OMSetDepthStencilState(state, rs[RS_STENCILREF] & 255);
+		r.depthState = state;
+		r.stencilRef = rs[RS_STENCILREF] & 255;
 	}
 	{
 		D3D11_RASTERIZER_DESC desc = {};
@@ -1347,7 +1564,7 @@ static void SetFixedState(bool hasDepth) {
 		static std::map<std::string, ID3D11RasterizerState *> states;
 		ID3D11RasterizerState *& state = states[Bytes(desc)];
 		if (!state) s_device->CreateRasterizerState(&desc, &state);
-		s_context->RSSetState(state);
+		r.raster = state;
 	}
 }
 
@@ -1391,12 +1608,19 @@ static const float HUD_SIDE = 0.4f, HUD_EDGE = 0.15f, HUD_GAP = 12.0f;
 static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
 static float s_placeLow, s_placeHigh;   // the x extent of the last draw placed, for JSRF_DUMP
 
-// Sets everything but the buffers. attributes: what the vertices supply; place: where widescreen puts the draw.
-// JSRF_DUMP=n: the state of every draw of frame n in the log, and each shader once as dumpNNN.hlsl.
+// Fills in everything but the vertices. attributes: what the vertices supply; place: where widescreen puts the draw.
+// JSRF_DUMP=n, or F12 for the next frame: the state of every draw of that frame in the log, and each shader once as
+// dumpNNN.hlsl.
 static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed, uint16_t attributes,
                      const uint32_t * pixelKey, const VertexConstants & vc, Place place) {
 	static long frame = [] { const char * v = getenv("JSRF_DUMP"); return v ? atol(v) : -1; }();
-	if (frame < 0 || (long)s_swapCount != frame) return;
+	static long requested = -1;
+	if (g_dumpRequested) {
+		g_dumpRequested = false;
+		requested = (long)s_swapCount + 1;
+		HostLog("dump of frame %ld (F12)", requested);
+	}
+	if ((long)s_swapCount != frame && (long)s_swapCount != requested) return;
 	static std::map<std::string, int> written;
 	auto save = [&](const std::string & source) {
 		auto it = written.find(source);
@@ -1418,13 +1642,26 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	HostLog("draw %s vs%d ps%d place %d x %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
 	        program ? "prog" : "fixed", vs, ps, place, s_placeLow, s_placeHigh, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
 	        pixelKey[7] & 0xFF, rs[RS_LIGHTING], rs[RS_AMBIENT], rs[RS_TEXTUREFACTOR]);
-	if (program)
+	XTextureInfo target = XDecodeTexture(s_renderTarget);
+	HostLog("  target %p %ux%u viewport %u %u %u %u z %g-%g", s_renderTarget ? s_renderTarget->Data : 0, target.width,
+	        target.height, s_viewport.X, s_viewport.Y, s_viewport.Width, s_viewport.Height, s_viewport.MinZ, s_viewport.MaxZ);
+	if (program) {
 		for (int i = 0; i < 96; i++)
 			if (vc.c[i][0] || vc.c[i][1] || vc.c[i][2] || vc.c[i][3])
 				HostLog("  c%d %g %g %g %g", i, vc.c[i][0], vc.c[i][1], vc.c[i][2], vc.c[i][3]);
+	} else {
+		static const char * names[3] = { "world", "view", "projection" };
+		static const int states[3] = { TS_WORLD, TS_VIEW, TS_PROJECTION };
+		for (int k = 0; k < 3; k++) {
+			const XMatrix & m = s_transforms[states[k]];
+			HostLog("  %s %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g", names[k], m.m[0][0], m.m[0][1],
+			        m.m[0][2], m.m[0][3], m.m[1][0], m.m[1][1], m.m[1][2], m.m[1][3], m.m[2][0], m.m[2][1], m.m[2][2],
+			        m.m[2][3], m.m[3][0], m.m[3][1], m.m[3][2], m.m[3][3]);
+		}
+	}
 }
 
-static bool Prepare(uint16_t attributes, Place place) {
+static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	const DWORD * rs = D3D__RenderState;
 	Bound b = CurrentTargets();
 
@@ -1448,7 +1685,8 @@ static bool Prepare(uint16_t attributes, Place place) {
 						s_device->CreateTexture2D(&desc, nullptr, &target->copy);
 						s_device->CreateShaderResourceView(target->copy, nullptr, &target->copyView);
 					}
-					s_context->CopyResource(target->copy, target->texture);
+					r.copyTo = target->copy;
+					r.copyFrom = target->texture;
 					views[i] = target->copyView;
 				} else {
 					views[i] = target->view;
@@ -1469,13 +1707,10 @@ static bool Prepare(uint16_t attributes, Place place) {
 			scales[i][1] = texture.scaleV;
 		}
 	}
-	ID3D11ShaderResourceView * nothing[4] = {};
-	s_context->PSSetShaderResources(0, 4, nothing);
-	s_context->OMSetRenderTargets(1, &b.colour->colour, b.depth);
-	s_context->PSSetShaderResources(0, 4, views);
-
-	D3D11_VIEWPORT viewport = { 0, 0, (float)b.colour->hostWidth, (float)b.colour->hostHeight, 0, 1 };
-	s_context->RSSetViewports(1, &viewport);
+	r.colour = b.colour->colour;
+	r.depth = b.depth;
+	for (int i = 0; i < 4; i++) r.views[i] = views[i];
+	r.viewport = { 0, 0, (float)b.colour->hostWidth, (float)b.colour->hostHeight, 0, 1 };
 	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
 	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
 	float shift = wide < 1.0f && place == PLACE_LEFT ? wide - 1 : wide < 1.0f && place == PLACE_RIGHT ? 1 - wide : 0;
@@ -1489,7 +1724,7 @@ static bool Prepare(uint16_t attributes, Place place) {
 			scissor.left = (LONG)(centre + (scissor.left - centre) * wide + moved);
 			scissor.right = (LONG)ceilf(centre + (scissor.right - centre) * wide + moved);
 		}
-		s_context->RSSetScissorRects(1, &scissor);
+		r.scissor = scissor;
 	}
 
 	VertexShaderObject * object = CurrentProgramObject();
@@ -1507,6 +1742,10 @@ static bool Prepare(uint16_t attributes, Place place) {
 	vc.screenView[3] = (float)s_viewport.Height;
 	vc.depthRange[0] = s_viewport.MinZ;
 	vc.depthRange[1] = s_viewport.MaxZ;
+	// screen coordinates name pixel centres: half a pixel of the target as drawn, not of the guest's 640x480, or the
+	// whole picture moves down and right and leaves a gap at the top and left
+	vc.depthRange[2] = 1.0f / b.colour->hostWidth;
+	vc.depthRange[3] = 1.0f / b.colour->hostHeight;
 	memcpy(vc.defaults, s_vertexData, sizeof vc.defaults);
 
 	uint32_t fixed[4] = {};
@@ -1578,7 +1817,7 @@ static bool Prepare(uint16_t attributes, Place place) {
 		key.append((const char *)fixed, sizeof fixed);
 		key += Bytes(attributes);
 	}
-	VertexVariant & vertex = VertexShaderFor(key, attributes, programmed ? object : nullptr, fixed);
+	VertexVariant vertex = VertexShaderFor(key, attributes, programmed ? object : nullptr, fixed);
 	if (!vertex.shader) return false;
 
 	uint32_t pixelKey[PIXEL_KEY_SIZE];
@@ -1611,17 +1850,16 @@ static bool Prepare(uint16_t attributes, Place place) {
 		pc.bumpLuminance[i][1] = AsFloat(t[TSS_BUMPENVLOFFSET]);
 	}
 
-	static ID3D11Buffer * vertexBuffer, * pixelBuffer;
-	ID3D11Buffer * v = ConstantBuffer(vertexBuffer, &vc, sizeof vc);
-	ID3D11Buffer * p = ConstantBuffer(pixelBuffer, &pc, sizeof pc);
-	s_context->VSSetConstantBuffers(0, 1, &v);
-	s_context->PSSetConstantBuffers(1, 1, &p);
-	s_context->VSSetShader(vertex.shader, nullptr, 0);
-	s_context->PSSetShader(pixel, nullptr, 0);
-	s_context->IASetInputLayout(vertex.layout);
-	ID3D11SamplerState * samplers[4] = { Sampler(0), Sampler(1), Sampler(2), Sampler(3) };
-	s_context->PSSetSamplers(0, 4, samplers);
-	SetFixedState(b.depth != nullptr);
+	r.vc = vc;
+	r.pc = pc;
+	r.vertexShader = vertex.shader;
+	r.layout = vertex.layout;
+	r.pixelShader = pixel;
+	for (int i = 0; i < 4; i++) r.samplers[i] = Sampler(i);
+	FixedState(b.depth != nullptr, r);
+	r.transformed = transformed;
+	r.programmed = programmed;
+	if (programmed) ProgramConstantsRead(object->program.data(), (UINT)object->program.size() / 4, r.used);
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, vc, place);
 	return true;
 }
@@ -1779,7 +2017,9 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeLow = low;
 	s_placeHigh = high;
 	if (transformed && low <= 1.0f && high >= width - 2.0f) return PLACE_STRETCH;
-	// what this frame placed so far: panels that stay in the middle, and what keeps to each side
+	if (s_menu) return PLACE_MIDDLE;
+	// panels that stay in the middle, from this frame and the last (text can come before its box), and what keeps to
+	// each side so far this frame
 	struct Box {
 		float left, right, top, bottom;
 		bool Holds(float l, float r, float t, float b) const { return l >= left - 1 && r <= right + 1 && t >= top - 1 && b <= bottom + 1; }
@@ -1787,16 +2027,19 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 			return l <= right + HUD_GAP && r >= left - HUD_GAP && t <= bottom + HUD_GAP * 3 && b >= top - HUD_GAP * 3;
 		}
 	};
-	static std::vector<Box> panels, sides[2];   // sides[left or right]
+	static std::vector<Box> panels, lastPanels, sides[2];   // sides[left or right]
 	static UINT frame;
 	if (frame != s_swapCount) {
 		frame = s_swapCount;
+		lastPanels.swap(panels);
 		panels.clear();
 		sides[0].clear();
 		sides[1].clear();
 	}
-	for (const Box & p : panels)
-		if (p.Holds(low, high, top, bottom)) return PLACE_MIDDLE;
+	// inside a panel, or beside one as a speaker's portrait is beside the message box: stays with it
+	for (const std::vector<Box> * list : { &panels, &lastPanels })
+		for (const Box & p : *list)
+			if (p.Holds(low, high, top, bottom) || p.Near(low, high, top, bottom)) return PLACE_MIDDLE;
 	int side = high <= width * HUD_SIDE ? 0 : low >= width * (1 - HUD_SIDE) ? 1 : -1;
 	if (side >= 0) {
 		bool edge = side == 0 ? low <= width * HUD_EDGE : high >= width * (1 - HUD_EDGE);
@@ -1811,28 +2054,212 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	return PLACE_MIDDLE;
 }
 
-// Draws vertices already converted (s_fetched, one float4 per attribute) through the indices in s_expanded.
+// The constants of a draw t of the way from the frame before (a) to this one (b). A register (four floats) that
+// changed by more than half its size has not moved but been replaced: a camera cut, a teleport, a colour switched.
+// When most of what changed was replaced the draw is taken as it is now, since a matrix half way between two unrelated
+// ones is nothing; otherwise the replaced registers are taken as they are now and the rest move. At 60 frames a second
+// a rotation would have to turn some 30 degrees in one frame to count as replaced. Only what the draw reads counts:
+// its program's constants, or the fixed function's matrices, material and lights; the rest is left from other draws.
+// false: take b as it is.
+static bool BlendConstants(VertexConstants & out, const VertexConstants & a, const VertexConstants & b, float t,
+                           const DrawRecord & r) {
+	const UINT count = sizeof(VertexConstants) / 16;
+	const UINT asIsFrom = offsetof(VertexConstants, screen) / 16, asIsTo = offsetof(VertexConstants, worldViewProjection) / 16;
+	const float(*from)[4] = (const float(*)[4]) & a, (*to)[4] = (const float(*)[4]) & b;
+	float(*result)[4] = (float(*)[4]) & out;
+	static bool replaced[count];
+	UINT changed = 0, jumps = 0;
+	for (UINT i = 0; i < count; i++) {
+		replaced[i] = true;
+		if (i >= asIsFrom && i < asIsTo) continue;   // the screen, the viewport and the attributes' defaults
+		if (r.programmed ? i >= asIsFrom || !r.used[i] : i < asIsFrom) continue;
+		replaced[i] = false;
+		float difference = 0, size = 0;
+		for (int k = 0; k < 4; k++) {
+			difference = std::max(difference, fabsf(to[i][k] - from[i][k]));
+			size = std::max(size, std::max(fabsf(to[i][k]), fabsf(from[i][k])));
+		}
+		if (difference == 0) continue;
+		changed++;
+		if (difference > size * 0.5f + 1e-3f || !(difference == difference)) {
+			replaced[i] = true;
+			jumps++;
+		}
+	}
+	if (!changed || jumps * 2 > changed) return false;
+	for (UINT i = 0; i < count; i++)
+		for (int k = 0; k < 4; k++)
+			result[i][k] = replaced[i] ? to[i][k] : from[i][k] + (to[i][k] - from[i][k]) * t;
+	return true;
+}
+
+// The positions of a draw's 2D vertices t of the way from the frame before; none move when one jumps further than
+// HUD text scrolls in a frame.
+static const float JUMP_PIXELS = 64.0f;
+
+static bool BlendPositions(float * out, const float * from, const float * to, UINT floats, UINT count, float t) {
+	for (UINT n = 0; n < count; n++)
+		if (fabsf(to[n * floats] - from[n * floats]) > JUMP_PIXELS || fabsf(to[n * floats + 1] - from[n * floats + 1]) > JUMP_PIXELS)
+			return false;
+	memcpy(out, to, (size_t)floats * count * 4);
+	for (UINT n = 0; n < count; n++)
+		for (int k = 0; k < 4; k++) out[n * floats + k] = from[n * floats + k] + (to[n * floats + k] - from[n * floats + k]) * t;
+	return true;
+}
+
+// Draws a record; from, when there is one, is its pair in the frame before, and t how far towards this one to draw.
+static void Execute(const DrawRecord & r, const DrawRecord * from, float t) {
+	if (r.copyTo) s_context->CopyResource(r.copyTo.Get(), r.copyFrom.Get());
+	ID3D11ShaderResourceView * nothing[4] = {};
+	s_context->PSSetShaderResources(0, 4, nothing);
+	ID3D11RenderTargetView * colour = r.colour.Get();
+	s_context->OMSetRenderTargets(1, &colour, r.depth.Get());
+	ID3D11ShaderResourceView * views[4] = { r.views[0].Get(), r.views[1].Get(), r.views[2].Get(), r.views[3].Get() };
+	s_context->PSSetShaderResources(0, 4, views);
+	s_context->RSSetViewports(1, &r.viewport);
+	s_context->RSSetScissorRects(1, &r.scissor);
+
+	const VertexConstants * vc = &r.vc;
+	static VertexConstants blended;
+	if (from && BlendConstants(blended, from->vc, r.vc, t, r)) vc = &blended;
+	static ID3D11Buffer * vertexBuffer, * pixelBuffer;
+	ID3D11Buffer * v = ConstantBuffer(vertexBuffer, vc, sizeof *vc);
+	ID3D11Buffer * p = ConstantBuffer(pixelBuffer, &r.pc, sizeof r.pc);
+	s_context->VSSetConstantBuffers(0, 1, &v);
+	s_context->PSSetConstantBuffers(1, 1, &p);
+	s_context->VSSetShader(r.vertexShader, nullptr, 0);
+	s_context->PSSetShader(r.pixelShader, nullptr, 0);
+	s_context->IASetInputLayout(r.layout);
+	s_context->PSSetSamplers(0, 4, r.samplers);
+	s_context->OMSetBlendState(r.blend, r.blendFactor, 0xFFFFFFFF);
+	s_context->OMSetDepthStencilState(r.depthState, r.stencilRef);
+	s_context->RSSetState(r.raster);
+
+	UINT stride = r.stride, offset = 0;
+	if (stride) {
+		const float * vertices = r.vertices.data();
+		static std::vector<float> moved;
+		if (from && r.transformed && r.positions && from->vertices.size() == r.vertices.size()) {
+			moved.resize(r.vertices.size());
+			if (BlendPositions(moved.data(), from->vertices.data(), vertices, stride / 4, r.vertexCount, t)) vertices = moved.data();
+		}
+		void * out = s_vertexRing.Take(r.vertexCount * stride, 16, offset);
+		memcpy(out, vertices, r.vertexCount * stride);
+		s_vertexRing.Done();
+		s_context->IASetVertexBuffers(0, 1, &s_vertexRing.buffer, &stride, &offset);
+	}
+	UINT indexOffset;
+	void * i = s_indexRing.Take((UINT)r.indices.size() * 4, 4, indexOffset);
+	memcpy(i, r.indices.data(), r.indices.size() * 4);
+	s_indexRing.Done();
+	s_context->IASetIndexBuffer(s_indexRing.buffer, DXGI_FORMAT_R32_UINT, indexOffset);
+	s_context->IASetPrimitiveTopology(r.topology);
+	s_context->DrawIndexed((UINT)r.indices.size(), 0, 0);
+}
+
+static uint64_t KeyOf(const DrawRecord & r) {
+	uint64_t h = 14695981039346656037ull;
+	auto mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+	mix((uintptr_t)r.vertexShader);
+	mix((uintptr_t)r.pixelShader);
+	mix((uintptr_t)r.colour.Get());
+	// the viewport tells the cameras of a target apart: a menu draws the stage once behind its panels and again from
+	// a panel's own camera, and a draw of one must not move towards the other's
+	mix((uint64_t)(uint32_t)r.scissor.left << 32 | (uint32_t)r.scissor.top);
+	mix((uint64_t)(uint32_t)r.scissor.right << 32 | (uint32_t)r.scissor.bottom);
+	for (int i = 0; i < 4; i++) mix((uintptr_t)r.views[i].Get());
+	mix(r.vertexCount);
+	mix(r.indices.size());
+	mix(r.topology);
+	return h;
+}
+
+// Draws vertices already converted (s_fetched, one float4 per attribute) through the indices in s_expanded, or keeps
+// them for Present when interpolating.
 static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT vertexCount) {
 	if (s_expanded.empty() || !vertexCount) return;
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
 	Place place = PlaceOf(attributes, vertexCount);
-	if (!Prepare(attributes, place)) return;
-	UINT stride = width * 4, offset = 0;
-	if (width) {
-		void * v = s_vertexRing.Take(vertexCount * stride, 16, offset);
-		memcpy(v, s_fetched.data(), vertexCount * stride);
-		s_vertexRing.Done();
-		s_context->IASetVertexBuffers(0, 1, &s_vertexRing.buffer, &stride, &offset);
+	static DrawRecord now;
+	std::unique_ptr<DrawRecord> kept = s_recording ? std::make_unique<DrawRecord>() : nullptr;
+	DrawRecord & r = kept ? *kept : now;
+	r.copyTo.Reset();
+	r.copyFrom.Reset();
+	if (!Prepare(attributes, place, r)) return;
+	r.positions = (attributes & 1) != 0;
+	r.stride = width * 4;
+	r.vertexCount = vertexCount;
+	r.vertices.assign(s_fetched.begin(), s_fetched.begin() + (size_t)width * vertexCount);
+	r.indices = s_expanded;
+	r.topology = topology;
+	if (!kept) {
+		Execute(r, nullptr, 1);
+		return;
 	}
-	UINT indexOffset;
-	void * i = s_indexRing.Take((UINT)s_expanded.size() * 4, 4, indexOffset);
-	memcpy(i, s_expanded.data(), s_expanded.size() * 4);
-	s_indexRing.Done();
-	s_context->IASetIndexBuffer(s_indexRing.buffer, DXGI_FORMAT_R32_UINT, indexOffset);
-	s_context->IASetPrimitiveTopology(topology);
-	s_context->DrawIndexed((UINT)s_expanded.size(), 0, 0);
+	r.key = KeyOf(r);
+	s_frame.push_back({ std::move(kept), nullptr });
+}
+
+// Runs the frame's commands, each draw t of the way from its pair in pairs (null: as it is).
+static void Replay(const std::vector<const DrawRecord *> & pairs, float t) {
+	for (size_t i = 0; i < s_frame.size(); i++) {
+		const Command & c = s_frame[i];
+		if (c.draw) Execute(*c.draw, pairs.empty() ? nullptr : pairs[i], t);
+		else c.run();
+	}
+}
+
+// Interpolating: shows frames between the last frame and this one until it is due (next), then this one as it is.
+// A frame drawn at time s stands t = 1 - (next - s) * REFRESH of the way from the last frame, which was due one
+// refresh before next: the game's frames are seen when they would have been, with the moves between them filled in.
+// While the game makes its next frame nothing new is shown.
+static void DrawBetween(double next) {
+	// the k-th draw with a key in this frame pairs with the k-th with that key in the last
+	std::unordered_map<uint64_t, std::vector<const DrawRecord *>> earlier;
+	for (const Command & c : s_previous)
+		if (c.draw) earlier[c.draw->key].push_back(c.draw.get());
+	std::unordered_map<uint64_t, size_t> seen;
+	std::vector<const DrawRecord *> pairs(s_frame.size());
+	for (size_t i = 0; i < s_frame.size(); i++) {
+		if (!s_frame[i].draw) continue;
+		uint64_t key = s_frame[i].draw->key;
+		size_t k = seen[key]++;
+		auto it = earlier.find(key);
+		if (it != earlier.end() && k < it->second.size()) pairs[i] = it->second[k];
+	}
+	// how long a frame between takes, kept so the last one ends on time; when there was no room for one it shrinks
+	// again, or one slow frame would stop them for good
+	static double cost = 0.004;
+	bool any = false;
+	for (;;) {
+		double start = Seconds();
+		if (start + cost * 1.25 >= next) break;
+		any = true;
+		float t = std::clamp((float)(1 - (next - start) * REFRESH), 0.0f, 1.0f);
+		Replay(pairs, t);
+		CopyToWindow();
+		s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+		s_drawn++;
+		double took = Seconds() - start;
+		cost = cost * 0.5 + took * 0.5;
+		s_betweenTime += took;
+		s_betweenCount++;
+		if (g_options.fps > 0) WaitUntil(std::min(next - cost * 1.25, start + 1.0 / g_options.fps));
+	}
+	if (!any) cost *= 0.8;
+	// the frame as it is, which the next frame's draws may sample and the front buffer keeps
+	Replay({}, 1);
+	Target * back = ColourTarget(s_backSurface);
+	CopyToWindow();
+	Screenshot(back->texture);
+	s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
+	WaitUntil(next);
+	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+	s_drawn++;
+	s_previous.swap(s_frame);
+	s_frame.clear();
 }
 
 // Fetches vertices [first, first + count) of the layout; up/upStride: the memory of a Draw*UP call.

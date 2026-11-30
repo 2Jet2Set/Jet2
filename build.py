@@ -1,15 +1,29 @@
 """Builds the PC port: the game, MUSASHI and CRI objects of the last real link (tools/truth.py), compiled by VC7, and
 the host layer in port/host in place of the Xbox libraries, linked with the current MSVC linker into port/build/jsrf.exe.
-A library function the host does not define yet gets a stub that reports its first call."""
+A library function the host does not define yet gets a stub that reports its first call.
+
+port/src holds the port's own versions of files of Jet2's src, at the same paths. The tree is copied to port/build/src
+with them laid over it; each unit that is one of them or includes one is compiled there by VC7 with the flags the
+real link uses, and its object stands in for the real link's."""
+import hashlib
+import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / 'port/build'
-HOST = ROOT / 'port/host'
+PORT = Path(__file__).resolve().parent
+ROOT = PORT.parent
+BUILD = PORT / 'build'
+HOST = PORT / 'host'
+OVERLAY = PORT / 'src'
+SHADOW = BUILD / 'src'
+VC7 = ROOT / '.local/xdk/4361/vc7'
+XDK_INCLUDE = ROOT / '.local/xdk/4361/include'
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
+COMPILE_FLAGS = re.compile(r'^[ \t]*//[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
 VS = Path(r'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools')
 VCVARS = VS / r'VC\Auxiliary\Build\vcvarsall.bat'
 
@@ -26,6 +40,82 @@ def run(env, args, **kw):
     path = next(v for k, v in env.items() if k.upper() == 'PATH')
     exe = shutil.which(args[0], path=path)
     return subprocess.run([exe, *args[1:]], env=env, capture_output=True, text=True, errors='replace', **kw)
+
+
+def sync_shadow():
+    """port/build/src: Jet2's src with port/src over it. Returns the overlaid paths, relative."""
+    overlaid = {p.relative_to(OVERLAY).as_posix() for p in OVERLAY.rglob('*') if p.is_file()} if OVERLAY.exists() else set()
+    # PORT_SKIP=JSRF/Player/,...: leave those of port/src out, while they are being changed
+    skip = [x for x in os.environ.get('PORT_SKIP', '').split(',') if x]
+    overlaid = {rel for rel in overlaid if not any(rel.startswith(x) for x in skip)}
+    for base in (ROOT / 'src', OVERLAY):
+        if not base.exists():
+            continue
+        for path in base.rglob('*'):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(base).as_posix()
+            if base != OVERLAY and rel in overlaid or base == OVERLAY and rel not in overlaid:
+                continue
+            to = SHADOW / rel
+            if to.exists() and to.stat().st_size == path.stat().st_size and to.stat().st_mtime >= path.stat().st_mtime:
+                continue
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, to)
+    # a file taken out of port/src goes back to Jet2's
+    for path in SHADOW.rglob('*'):
+        rel = path.relative_to(SHADOW).as_posix()
+        original = ROOT / 'src' / rel
+        if path.is_file() and rel not in overlaid and original.exists() and path.read_bytes() != original.read_bytes():
+            shutil.copy2(original, path)
+    return overlaid
+
+
+def closure(path, seen):
+    """path and every file it includes by a quoted name, under the shadow tree."""
+    if path in seen or not path.is_file():
+        return seen
+    seen.add(path)
+    for name in INCLUDE.findall(path.read_text(encoding='utf-8', errors='replace')):
+        closure((path.parent / name).resolve(), seen)
+    return seen
+
+
+def compile_overlay(overlaid):
+    """Compiles the units the overlay touches. Returns {object name of the real link: our object}."""
+    if not overlaid:
+        return {}
+    touched = {(SHADOW / rel).resolve() for rel in overlaid}
+    out = BUILD / 'obj'
+    out.mkdir(exist_ok=True)
+    env = dict(os.environ, INCLUDE=str(XDK_INCLUDE), TMP=str(out), TEMP=str(out))
+    env.pop('CL', None)
+    objects = {}
+    for unit in sorted(list(SHADOW.rglob('*.cpp')) + list(SHADOW.rglob('*.c'))):
+        rel = unit.relative_to(SHADOW).as_posix()
+        if not rel.startswith(('JSRF/', 'MUSASHI/', 'CRI/')):
+            continue
+        files = closure(unit.resolve(), set())
+        if not files & touched:
+            continue
+        text = unit.read_text(encoding='utf-8', errors='replace')
+        m = COMPILE_FLAGS.search('\n'.join(text.splitlines()[:20]))
+        flags = m.group(1).split() if m else (['/Ogityb1', '/GF', '/GX', '/Gy'] if unit.suffix == '.cpp' else ['/O1giy', '/Gy'])
+        digest = hashlib.sha256(json.dumps(flags).encode())
+        for f in sorted(files):
+            digest.update(str(f).encode()); digest.update(f.read_bytes())
+        name = rel.replace('/', '__') + '.obj'
+        obj = out / name
+        stamp = obj.with_suffix('.key')
+        key = digest.hexdigest()
+        if not (obj.exists() and stamp.exists() and stamp.read_text() == key):
+            r = subprocess.run([str(VC7 / 'CL.Exe'), '/nologo', '/c', '/W3', '/wd4103', *flags, f'/Fo{obj}', str(unit)],
+                               cwd=unit.parent, env=env, capture_output=True, text=True, errors='replace')
+            if r.returncode:
+                sys.exit(f'{rel}:\n{r.stdout[-3000:]}')
+            stamp.write_text(key)
+        objects[name] = str(obj)
+    return objects
 
 
 def game_objects():
@@ -65,7 +155,12 @@ def write_stubs(names):
 def main():
     env = msvc_env()
     BUILD.mkdir(exist_ok=True)
-    objs = game_objects()
+    ours = compile_overlay(sync_shadow())
+    real = game_objects()
+    objs = [ours.get(Path(o).name, o) for o in real]
+    objs += [o for name, o in sorted(ours.items()) if name not in {Path(r).name for r in real}]   # units the port adds
+    if ours:
+        print(f'{len(ours)} units of port/src')
     hosts = []
     headers = max((p.stat().st_mtime for p in HOST.glob('*.h')), default=0)
     for src in sorted(HOST.glob('*.cpp')):
@@ -118,7 +213,7 @@ def main():
         sys.exit(1)
     print(f'linked, {len(missing)} stubbed')
     r = run(env, ['cl', '/nologo', '/O2', '/MT', '/EHsc', '/W3', '/std:c++20', '/DUNICODE', f'/Fo{BUILD / "launcher.obj"}',
-                  f'/Fe{BUILD / "launcher.exe"}', str(ROOT / 'port/launcher/launcher.cpp'), '/link', '/subsystem:windows',
+                  f'/Fe{BUILD / "launcher.exe"}', str(PORT / 'launcher/launcher.cpp'), '/link', '/subsystem:windows',
                   '/manifest:embed', 'user32.lib', 'gdi32.lib'])
     if r.returncode:
         sys.exit(r.stdout[-3000:])

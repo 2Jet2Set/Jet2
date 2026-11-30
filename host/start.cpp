@@ -1,3 +1,4 @@
+// JSRF_NOINTRO=1: past the logos and the warning at boot to the title.
 // JSRF_START="chapter,mission,character": past the logos and the title straight into that mission, the way New Game
 // goes into chapter 1, mission 1 with Yoyo. Missions are Media\Mission\mssnCCMM.bin (1,0 the Garage, 1,10 Dogenzaka
 // Hill, 1,20 Shibuya Terminal); characters 0 Beat, 1 Corn, 2 Gum, 3 Combo, 4 Rhyth, 5 Soda, 6 Yoyo.
@@ -16,18 +17,27 @@ extern CActMan * g_lpActMan;
 
 enum {
 	GLOBAL_CHAPTER = 2, GLOBAL_MISSION = 3, GLOBAL_CHARID_P1 = 13, GLOBAL_TITLEMENUSELECTION = 460,
-	SEQUENCE_LOADLOGOS = 6, SEQUENCE_HANDLETITLEMENU = 14, SEQUENCE_STORYMISSION = 28,
+	SEQUENCE_LOADLOGOS = 6, SEQUENCE_WAITLOGOS = 8, SEQUENCE_HANDLETITLEMENU = 14, SEQUENCE_STORYMISSION = 28,
 	SEQUENCE_METHOD = 0x48,   // CActSequence::m_NextMethod
 };
 
-// Each frame: the logos become New Game from the title, and the mission it is about to create becomes the one asked for.
+// Each frame: the logos become New Game from the title, and the mission it is about to create becomes the one asked for;
+// or, without a mission, the logos are taken as shown (waiting for them to end hides the loading mark, then the title).
 void HostSkipToMission() {
 	static const char * value = getenv("JSRF_START");
+	static const bool noIntro = getenv("JSRF_NOINTRO") && atoi(getenv("JSRF_NOINTRO"));
 	static int step = 0, chapter = 1, mission = 0, character = 6;
-	if (!value || step == 2 || !g_lpActMan) return;
+	if ((!value && !noIntro) || step == 2 || !g_lpActMan) return;
 	CActBase * sequence = g_lpActMan->GetAction((eACTID)0);
 	if (!sequence) return;
 	int & method = *(int *)((char *)sequence + SEQUENCE_METHOD);
+	if (!value) {
+		if (method == SEQUENCE_LOADLOGOS) {
+			method = SEQUENCE_WAITLOGOS;
+			step = 2;
+		}
+		return;
+	}
 	if (step == 0 && method == SEQUENCE_LOADLOGOS) {
 		sscanf(value, "%d,%d,%d", &chapter, &mission, &character);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_TITLEMENUSELECTION, 0);
@@ -40,4 +50,14 @@ void HostSkipToMission() {
 		HostLog("starting chapter %d mission %d with character %d", chapter, mission, character);
 		step = 2;
 	}
+}
+
+// Whether a menu of the game is up: the garage menu, character select, the save menu, the graffiti and VS menus, the
+// pause screen or the title. Their pieces stay where the 4:3 picture has them; only the HUD of play keeps to the edges.
+bool HostMenuShowing() {
+	static const unsigned menus[] = { 0x128A, 0x12AC, 0x12AF, 0x1DE2, 0x1DEB, 0x1167, 0x1DD8, 0x1DD9 };
+	if (!g_lpActMan) return true;
+	for (unsigned id : menus)
+		if (g_lpActMan->GetAction((eACTID)id)) return true;
+	return false;
 }

@@ -307,13 +307,19 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 		const uint8_t * data = (const uint8_t *)texture->Data;
 		UINT bytes = XTextureBytes(info);
 		if (IsBadReadPtr(data, bytes)) return false;
+		double start = HostSeconds();
 		uint64_t hash = Hash(data, bytes, info.format);
+		g_spent[SPENT_HASH] += HostSeconds() - start;
 		if (!entry.view || hash != entry.hash) {
 			if (entry.view) entry.view->Release();
 			if (entry.resource) entry.resource->Release();
 			entry.view = nullptr;
 			entry.resource = nullptr;
-			if (!Create(info, data, entry)) return false;
+			start = HostSeconds();
+			bool made = Create(info, data, entry);
+			g_spent[SPENT_CREATE] += HostSeconds() - start;
+			g_spentCount[SPENT_CREATE]++;
+			if (!made) return false;
 			entry.hash = hash;
 		}
 		entry.checked = s_frame;

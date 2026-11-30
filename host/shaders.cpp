@@ -37,7 +37,7 @@ cbuffer VSC : register(b0) {
 	float4 c[192];
 	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, x shift after the scale
 	float4 screenView;   // x, y, width, height of the guest viewport
-	float4 depthRange;   // MinZ, MaxZ
+	float4 depthRange;   // MinZ, MaxZ, 1 / target width and height in host pixels
 	float4 defaults[16];
 	row_major float4x4 worldViewProjection;
 	row_major float4x4 worldView;
@@ -196,7 +196,7 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 	float w = r12.w;
 	if (w == 0) w = 1;
 	if (abs(w) < 1e-10) w = 1e-10;
-	float2 ndc = float2((r12.x + 0.5) * screen.x - 1, 1 - (r12.y + 0.5) * screen.y);
+	float2 ndc = float2(r12.x * screen.x - 1 + depthRange.z, 1 - r12.y * screen.y - depthRange.w);
 	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, r12.z * w, w);
 	o.d0 = saturate(oD0);
 	o.d1 = saturate(oD1);
@@ -206,6 +206,23 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 }
 )";
 	return s;
+}
+
+// The constants a program reads; one read through a0 may be any of them.
+void ProgramConstantsRead(const DWORD * program, UINT length, bool used[192]) {
+	memset(used, 0, 192);
+	for (UINT n = 0; n < length; n++) {
+		const uint32_t * in = (const uint32_t *)program + 4 * n;
+		if (Field(in[2], 26, 2) == 3 || Field(in[2], 11, 2) == 3 || Field(in[3], 28, 2) == 3) {
+			if (Field(in[3], 1, 1)) {
+				memset(used, 1, 192);
+				return;
+			}
+			uint32_t index = Field(in[1], 13, 8);
+			if (index < 192) used[index] = true;
+		}
+		if (Field(in[3], 0, 1)) break;
+	}
 }
 
 // The program run on the CPU for one vertex, as the source above runs it: the position it leaves (screen x, y, z, w).
@@ -301,7 +318,7 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	if (flags & FIXED_TRANSFORMED) {
 		s += R"(
 	float w = v0.w == 0 ? 1 : 1.0 / v0.w;
-	float2 ndc = float2((v0.x + 0.5) * screen.x - 1, 1 - (v0.y + 0.5) * screen.y);
+	float2 ndc = float2(v0.x * screen.x - 1 + depthRange.z, 1 - v0.y * screen.y - depthRange.w);
 	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, saturate(v0.z) * w, w);
 	o.d0 = v3;
 	o.d1 = v4;

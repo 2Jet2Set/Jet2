@@ -6,6 +6,7 @@
 
 HostOptions g_options;
 HWND g_window;
+volatile bool g_dumpRequested;
 
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 	switch (message) {
@@ -21,12 +22,19 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 	case WM_SYSKEYDOWN:
 		if (wparam == VK_F4) ExitProcess(0);
 		return 0;
+	case WM_KEYDOWN:
+		if (wparam == VK_F12) g_dumpRequested = true;
+		break;
 	}
 	return DefWindowProcA(window, message, wparam, lparam);
 }
 
-// jsrf.ini beside the executable: width, height, widescreen, fullscreen, one "name=value" a line.
+// jsrf.ini beside the executable: width, height, widescreen, fullscreen, interpolate, fps, logic, one "name=value" a
+// line. Read once, by whichever needs it first.
 static void ReadOptions() {
+	static bool read;
+	if (read) return;
+	read = true;
 	char path[MAX_PATH];
 	GetModuleFileNameA(nullptr, path, MAX_PATH);
 	strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
@@ -42,8 +50,17 @@ static void ReadOptions() {
 		else if (!strcmp(line, "height")) g_options.height = value;
 		else if (!strcmp(line, "widescreen")) g_options.widescreen = value != 0;
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
+		else if (!strcmp(line, "interpolate")) g_options.interpolate = value != 0;
+		else if (!strcmp(line, "fps")) g_options.fps = value;
+		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 180 || value == 240 ? value : 60;
 	}
 	fclose(file);
+}
+
+// The tick rate of the game's logic, for JSRF/Core/TickRate.cpp.
+extern "C" int HostTickRate(void) {
+	ReadOptions();
+	return g_options.logic;
 }
 
 void HostCreateWindow() {

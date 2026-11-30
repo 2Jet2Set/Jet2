@@ -130,6 +130,7 @@ struct VertexKey {
 std::string ProgramVertexSource(const DWORD * program, UINT length, uint16_t attributes);
 std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes);
 void RunVertexProgram(const DWORD * program, UINT length, const float v[16][4], const float c[192][4], float pos[4]);
+void ProgramConstantsRead(const DWORD * program, UINT length, bool used[192]);
 std::string PixelSource(const uint32_t * key, size_t count);
 std::string ShaderCommonSource();
 
