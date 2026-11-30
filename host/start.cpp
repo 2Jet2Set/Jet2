@@ -53,11 +53,21 @@ void HostSkipToMission() {
 }
 
 // Whether a menu of the game is up: the garage menu, character select, the save menu, the graffiti and VS menus, the
-// pause screen or the title. Their pieces stay where the 4:3 picture has them; only the HUD of play keeps to the edges.
-bool HostMenuShowing() {
+// pause screen or the title.
+static bool MenuShowing() {
 	static const unsigned menus[] = { 0x128A, 0x12AC, 0x12AF, 0x1DE2, 0x1DEB, 0x1167, 0x1DD8, 0x1DD9 };
 	if (!g_lpActMan) return true;
 	for (unsigned id : menus)
+		if (g_lpActMan->GetAction((eACTID)id)) return true;
+	return false;
+}
+
+// Whether the HUD of play is up: a player's camera (eACTID_PLAYERCAMERA_MIN to _MAX) and no menu over it. Only then
+// does widescreen move the HUD to the window's edges; everywhere else the 2D stays where the 4:3 picture has it and
+// only what covers the whole width stretches, so a screen nobody has looked at in widescreen is not pulled apart.
+bool HostPlaying() {
+	if (!g_lpActMan || MenuShowing()) return false;
+	for (unsigned id = 0x4C; id <= 0x4F; id++)
 		if (g_lpActMan->GetAction((eACTID)id)) return true;
 	return false;
 }

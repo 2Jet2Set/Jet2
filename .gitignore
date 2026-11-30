@@ -2,3 +2,13 @@ build/
 boundary.txt
 .local/
 __pycache__/
+# what the build and the game write to the root, as in a release
+/jsrf.exe
+/jsrf.pdb
+/launcher.exe
+/jsrf.ini
+/jsrf.log
+/game/
+/save/
+/shaders/
+*.iso

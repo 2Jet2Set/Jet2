@@ -18,7 +18,8 @@
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "shell32.lib")
 
-enum { ID_RESOLUTION = 1, ID_WIDESCREEN, ID_FULLSCREEN, ID_INTERPOLATE, ID_FPS, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO,
+// from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
+enum { ID_RESOLUTION = 100, ID_WIDESCREEN, ID_FULLSCREEN, ID_INTERPOLATE, ID_FPS, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO,
        ID_PLAY };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
