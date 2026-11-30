@@ -1,0 +1,208 @@
+// The Xbox's gamepads: XInput pads, and the keyboard on the first port.
+#include <windows.h>
+#include <xinput.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "video.h"
+#include "host.h"
+
+struct XDeviceType { int unused; };
+extern "C" XDeviceType XDEVICE_TYPE_GAMEPAD_TABLE = {}, XDEVICE_TYPE_MEMORY_UNIT_TABLE = {};
+
+#pragma pack(push, 1)
+struct XPad {
+	WORD buttons;
+	BYTE analog[8];      // A, B, X, Y, black, white, left trigger, right trigger
+	SHORT lx, ly, rx, ry;
+};
+#pragma pack(pop)
+struct XPadState {
+	DWORD packet;
+	XPad pad;
+};
+
+static bool s_connected[4];
+
+// Windows' XInput is loaded by hand: its names are those of the Xbox's functions, which this host defines.
+static DWORD(WINAPI * s_getState)(DWORD, XINPUT_STATE *);
+static DWORD(WINAPI * s_setState)(DWORD, XINPUT_VIBRATION *);
+
+static bool HostRead(DWORD port, XINPUT_STATE * state) {
+	if (!s_getState) {
+		HMODULE library = LoadLibraryA("xinput1_4.dll");
+		if (!library) return false;
+		s_getState = (decltype(s_getState))GetProcAddress(library, "XInputGetState");
+		s_setState = (decltype(s_setState))GetProcAddress(library, "XInputSetState");
+	}
+	return s_getState(port, state) == ERROR_SUCCESS;
+}
+
+static bool Connected(DWORD port) {
+	// asking an empty XInput port is slow, so the answer is kept for a while
+	static DWORD asked;
+	DWORD now = GetTickCount();
+	if (!asked || now - asked > 1000) {
+		asked = now;
+		for (DWORD i = 0; i < 4; i++) {
+			XINPUT_STATE state;
+			s_connected[i] = HostRead(i, &state);
+		}
+	}
+	return port == 0 || s_connected[port];
+}
+
+static DWORD Mask() {
+	DWORD mask = 0;
+	for (DWORD i = 0; i < 4; i++)
+		if (Connected(i)) mask |= 1 << i;
+	return mask;
+}
+
+// the devices the game has been told of: XGetDevices and XGetDeviceChanges both tell it
+static DWORD s_known;
+
+static bool Key(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
+
+static void Keyboard(XPad & pad) {
+	if (GetForegroundWindow() != g_window) return;
+	if (Key('A')) pad.lx = -32767;
+	if (Key('D')) pad.lx = 32767;
+	if (Key('S')) pad.ly = -32767;
+	if (Key('W')) pad.ly = 32767;
+	if (Key(VK_LEFT)) pad.rx = -32767;
+	if (Key(VK_RIGHT)) pad.rx = 32767;
+	if (Key(VK_DOWN)) pad.ry = -32767;
+	if (Key(VK_UP)) pad.ry = 32767;
+	if (Key('T')) pad.buttons |= 1;
+	if (Key('G')) pad.buttons |= 2;
+	if (Key('F')) pad.buttons |= 4;
+	if (Key('H')) pad.buttons |= 8;
+	if (Key(VK_RETURN)) pad.buttons |= 0x10;
+	if (Key(VK_BACK)) pad.buttons |= 0x20;
+	if (Key(VK_SPACE)) pad.analog[0] = 255;
+	if (Key('K')) pad.analog[1] = 255;
+	if (Key('J')) pad.analog[2] = 255;
+	if (Key('I')) pad.analog[3] = 255;
+	if (Key('1')) pad.analog[4] = 255;
+	if (Key('2')) pad.analog[5] = 255;
+	if (Key('Q')) pad.analog[6] = 255;
+	if (Key('E') || Key(VK_SHIFT)) pad.analog[7] = 255;
+}
+
+extern "C" {
+
+void __stdcall XInitDevices(DWORD, void *) { s_known = Mask(); }
+
+DWORD __stdcall XGetDevices(const XDeviceType * type) {
+	if (type != &XDEVICE_TYPE_GAMEPAD_TABLE) return 0;
+	return s_known = Mask();
+}
+
+BOOL __stdcall XGetDeviceChanges(const XDeviceType * type, DWORD * inserted, DWORD * removed) {
+	*inserted = *removed = 0;
+	if (type != &XDEVICE_TYPE_GAMEPAD_TABLE) return FALSE;
+	DWORD mask = Mask();
+	if (mask == s_known) return FALSE;
+	*inserted = mask & ~s_known;
+	*removed = s_known & ~mask;
+	s_known = mask;
+	return TRUE;
+}
+
+HANDLE __stdcall XInputOpen(const XDeviceType *, DWORD port, DWORD, const void *) { return (HANDLE)(port + 1); }
+void __stdcall XInputClose(HANDLE) {}
+DWORD __stdcall XInputPoll(HANDLE) { return ERROR_SUCCESS; }
+
+}
+
+static DWORD PadState(HANDLE device, XPadState * out);
+
+// JSRF_INPUT="start@20,a@24,up@30+5": presses for testing, at a time in seconds, held 0.2 s or the time after '+'.
+static void Scripted(XPad & pad) {
+	static const char * script = getenv("JSRF_INPUT");
+	if (!script) return;
+	static DWORD start = GetTickCount();
+	double now = (GetTickCount() - start) / 1000.0;
+	for (const char * p = script; p && *p; p = strchr(p, ','), p = p ? p + 1 : p) {
+		char name[16];
+		double at = 0, held = 0.2;
+		if (sscanf(p, "%15[a-z]@%lf+%lf", name, &at, &held) < 2 || now < at || now > at + held) continue;
+		static const char * analog[8] = { "a", "b", "x", "y", "black", "white", "lt", "rt" };
+		for (int i = 0; i < 8; i++)
+			if (!strcmp(name, analog[i])) pad.analog[i] = 255;
+		if (!strcmp(name, "start")) pad.buttons |= 0x10;
+		if (!strcmp(name, "back")) pad.buttons |= 0x20;
+		if (!strcmp(name, "up")) pad.ly = 32767;
+		if (!strcmp(name, "down")) pad.ly = -32767;
+		if (!strcmp(name, "left")) pad.lx = -32767;
+		if (!strcmp(name, "right")) pad.lx = 32767;
+		if (!strcmp(name, "dup")) pad.buttons |= 1;
+		if (!strcmp(name, "ddown")) pad.buttons |= 2;
+		if (!strcmp(name, "dleft")) pad.buttons |= 4;
+		if (!strcmp(name, "dright")) pad.buttons |= 8;
+		if (!strcmp(name, "look")) pad.rx = 32767;
+	}
+}
+
+extern "C" {
+
+DWORD __stdcall HostInputGetState(HANDLE device, XPadState * out) { return PadState(device, out); }
+
+DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
+	// XINPUT_CAPABILITIES: the subtype, a reserved word, the gamepad with everything set, the rumble motors
+	memset(out, 0, 25);
+	*(BYTE *)out = 1;
+	memset((BYTE *)out + 3, 0xFF, 18 + 4);
+	return ERROR_SUCCESS;
+}
+
+DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
+	// XINPUT_FEEDBACK: status, event, 58 reserved bytes, then the two motors' speeds
+	*(DWORD *)feedback = ERROR_SUCCESS;
+	DWORD port = (DWORD)device - 1;
+	if (port < 4 && s_connected[port] && s_setState) {
+		XINPUT_VIBRATION v = { *(WORD *)(feedback + 66), *(WORD *)(feedback + 68) };
+		s_setState(port, &v);
+	}
+	return ERROR_SUCCESS;
+}
+
+}
+
+static DWORD PadState(HANDLE device, XPadState * out) {
+	DWORD port = (DWORD)device - 1;
+	if (port > 3) return ERROR_DEVICE_NOT_CONNECTED;
+	XPad pad = {};
+	XINPUT_STATE state;
+	if (s_connected[port] && HostRead(port, &state)) {
+		const XINPUT_GAMEPAD & g = state.Gamepad;
+		pad.buttons = g.wButtons & 0xFF;
+		auto pressed = [&](WORD bit) { return (BYTE)(g.wButtons & bit ? 255 : 0); };
+		pad.analog[0] = pressed(XINPUT_GAMEPAD_A);
+		pad.analog[1] = pressed(XINPUT_GAMEPAD_B);
+		pad.analog[2] = pressed(XINPUT_GAMEPAD_X);
+		pad.analog[3] = pressed(XINPUT_GAMEPAD_Y);
+		pad.analog[4] = pressed(XINPUT_GAMEPAD_RIGHT_SHOULDER);
+		pad.analog[5] = pressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
+		pad.analog[6] = g.bLeftTrigger;
+		pad.analog[7] = g.bRightTrigger;
+		pad.lx = g.sThumbLX;
+		pad.ly = g.sThumbLY;
+		pad.rx = g.sThumbRX;
+		pad.ry = g.sThumbRY;
+	}
+	if (port == 0) {
+		Keyboard(pad);
+		Scripted(pad);
+	}
+	static XPad last[4];
+	static DWORD packet[4];
+	if (memcmp(&pad, &last[port], sizeof pad)) {
+		last[port] = pad;
+		packet[port]++;
+	}
+	out->packet = packet[port];
+	out->pad = pad;
+	return ERROR_SUCCESS;
+}

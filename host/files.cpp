@@ -1,0 +1,164 @@
+// Xbox drives on the host: D: is the disc's files, T:, U: and Z: are folders beside the executable.
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <string>
+#include "host.h"
+
+static std::wstring Widen(const char * s) {
+	std::wstring w;
+	for (; *s; s++) w += (wchar_t)(unsigned char)*s;
+	return w;
+}
+
+static std::wstring ExecutableFolder() {
+	wchar_t path[MAX_PATH];
+	GetModuleFileNameW(nullptr, path, MAX_PATH);
+	std::wstring s = path;
+	return s.substr(0, s.find_last_of(L'\\') + 1);
+}
+
+// The folder with default.xbe and Media: JSRF_DATA, else the repository's extraction beside port/build.
+static const std::wstring & DataFolder() {
+	static std::wstring folder = [] {
+		wchar_t value[MAX_PATH];
+		if (GetEnvironmentVariableW(L"JSRF_DATA", value, MAX_PATH)) return std::wstring(value) + L"\\";
+		std::wstring local = ExecutableFolder() + L"..\\..\\.local\\xbox\\files\\";
+		if (GetFileAttributesW((local + L"Media").c_str()) != INVALID_FILE_ATTRIBUTES) return local;
+		return ExecutableFolder();
+	}();
+	return folder;
+}
+
+static std::wstring Translate(const char * name) {
+	if (name[0] && name[1] == ':') {
+		char drive = (char)toupper(name[0]);
+		std::wstring base;
+		if (drive == 'D') {
+			base = DataFolder();
+		} else if (drive == 'T' || drive == 'U' || drive == 'Z') {
+			base = ExecutableFolder() + L"save";
+			CreateDirectoryW(base.c_str(), nullptr);
+			base += std::wstring(L"\\") + (wchar_t)drive;
+			CreateDirectoryW(base.c_str(), nullptr);
+			base += L"\\";
+		} else {
+			return Widen(name);
+		}
+		const char * rest = name + 2;
+		while (*rest == '\\' || *rest == '/') rest++;
+		return base + Widen(rest);
+	}
+	return Widen(name);
+}
+
+extern "C" {
+
+HANDLE __stdcall HostCreateFile(const char * name, DWORD access, DWORD share, SECURITY_ATTRIBUTES * security,
+                                DWORD disposition, DWORD flags, HANDLE model) {
+	// unbuffered reads assume the sector sizes of the Xbox's drives
+	flags &= ~FILE_FLAG_NO_BUFFERING;
+	HANDLE file = CreateFileW(Translate(name).c_str(), access, share | FILE_SHARE_READ, security, disposition, flags, model);
+	if (getenv("JSRF_FILES")) HostLog("open %s%s", name, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
+	if (file == INVALID_HANDLE_VALUE) {
+		static int misses;
+		if (misses++ < 40) HostLog("missing file: %s (%lu)", name, GetLastError());
+	}
+	return file;
+}
+
+HANDLE __stdcall HostFindFirstFile(const char * name, WIN32_FIND_DATAA * out) {
+	WIN32_FIND_DATAW data;
+	HANDLE find = FindFirstFileW(Translate(name).c_str(), &data);
+	if (find != INVALID_HANDLE_VALUE) {
+		out->dwFileAttributes = data.dwFileAttributes;
+		out->ftCreationTime = data.ftCreationTime;
+		out->ftLastAccessTime = data.ftLastAccessTime;
+		out->ftLastWriteTime = data.ftLastWriteTime;
+		out->nFileSizeHigh = data.nFileSizeHigh;
+		out->nFileSizeLow = data.nFileSizeLow;
+		WideCharToMultiByte(CP_ACP, 0, data.cFileName, -1, out->cFileName, MAX_PATH, nullptr, nullptr);
+		out->cAlternateFileName[0] = 0;
+	}
+	return find;
+}
+
+BOOL __stdcall HostCreateDirectory(const char * name, SECURITY_ATTRIBUTES * security) {
+	return CreateDirectoryW(Translate(name).c_str(), security);
+}
+
+BOOL __stdcall HostDeleteFile(const char * name) { return DeleteFileW(Translate(name).c_str()); }
+
+BOOL __stdcall HostCopyFile(const char * from, const char * to, BOOL keep) {
+	return CopyFileW(Translate(from).c_str(), Translate(to).c_str(), keep);
+}
+
+BOOL __stdcall HostSetFileAttributes(const char * name, DWORD attributes) {
+	return SetFileAttributesW(Translate(name).c_str(), attributes);
+}
+
+BOOL __stdcall HostGetDiskFreeSpaceEx(const char *, ULARGE_INTEGER * available, ULARGE_INTEGER * total, ULARGE_INTEGER * free) {
+	ULARGE_INTEGER value;
+	value.QuadPart = 1ull << 31;
+	if (available) *available = value;
+	if (total) *total = value;
+	if (free) *free = value;
+	return TRUE;
+}
+
+DWORD __stdcall XGetDiskSectorSizeA(const char *) { return 2048; }
+
+DWORD __stdcall XCreateSaveGame(const char * root, const wchar_t * title, DWORD disposition, DWORD, char * path, UINT size) {
+	char folder[64];
+	unsigned hash = 2166136261u;
+	for (const wchar_t * p = title; *p; p++) hash = (hash ^ *p) * 16777619u;
+	snprintf(folder, sizeof folder, "%c:\\%08X\\", root[0], hash);
+	std::wstring where = Translate(folder);
+	bool exists = GetFileAttributesW(where.c_str()) != INVALID_FILE_ATTRIBUTES;
+	if (disposition == OPEN_EXISTING && !exists) return ERROR_FILE_NOT_FOUND;
+	if (disposition == CREATE_NEW && exists) return ERROR_ALREADY_EXISTS;
+	CreateDirectoryW(where.c_str(), nullptr);
+	snprintf(path, size, "%s", folder);
+	return ERROR_SUCCESS;
+}
+
+DWORD __stdcall XDeleteSaveGame(const char *, const wchar_t *) { return ERROR_SUCCESS; }
+
+// The signature of saved games: the host's own, as the console's key is not to be had.
+HANDLE __stdcall XCalculateSignatureBegin(DWORD) {
+	unsigned * hash = new unsigned(2166136261u);
+	return hash;
+}
+
+DWORD __stdcall XCalculateSignatureUpdate(HANDLE handle, const BYTE * data, ULONG bytes) {
+	unsigned * hash = (unsigned *)handle;
+	for (ULONG i = 0; i < bytes; i++) *hash = (*hash ^ data[i]) * 16777619u;
+	return ERROR_SUCCESS;
+}
+
+DWORD __stdcall XCalculateSignatureEnd(HANDLE handle, unsigned * signature) {
+	unsigned * hash = (unsigned *)handle;
+	for (int i = 0; i < 5; i++) signature[i] = (*hash ^ i) * 16777619u;
+	delete hash;
+	return ERROR_SUCCESS;
+}
+
+DWORD __stdcall XGetVideoStandard() { return 1; }
+DWORD __stdcall XGetVideoFlags() { return 0; }
+DWORD __stdcall XGetAVPack() { return 0; }
+DWORD __stdcall XGetAudioFlags() { return 0; }
+
+DWORD __stdcall XLaunchNewImageA(const char * image, void *) {
+	HostLog("XLaunchNewImage(%s): leaving", image ? image : "dashboard");
+	ExitProcess(0);
+}
+
+DWORD __stdcall XMountMUA(DWORD, DWORD, char *) { return ERROR_DEVICE_NOT_CONNECTED; }
+DWORD __stdcall XUnmountMU(DWORD, DWORD) { return ERROR_SUCCESS; }
+
+void __stdcall HostEnterCriticalSection(CRITICAL_SECTION * s) { EnterCriticalSection(s); }
+void __stdcall HostInitializeCriticalSection(CRITICAL_SECTION * s) { InitializeCriticalSection(s); }
+void __stdcall HostLeaveCriticalSection(CRITICAL_SECTION * s) { LeaveCriticalSection(s); }
+
+}
