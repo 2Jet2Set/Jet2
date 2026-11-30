@@ -1,0 +1,23 @@
+{
+ "right": 1750261,
+ "total": 1750261,
+ "finished": 953,
+ "objects": 953,
+ "matched": 7729,
+ "functions": 7729,
+ "open": 0,
+ "resize": 0,
+ "disordered": 0,
+ "notes": 0,
+ "data": 0,
+ "fold": 145,
+ "fold_classes": 145,
+ "fold_wrong": 0,
+ "faked": 56,
+ "steering": 238,
+ "fake_layout": 43,
+ "undefined": 0,
+ "duplicates": 0,
+ "doubled": 0,
+ "types": 0
+}

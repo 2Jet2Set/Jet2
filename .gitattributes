@@ -1,0 +1,5 @@
+config/symbol-overrides.tsv merge=union
+# LF everywhere whatever the machine's core.autocrlf says; batch files keep CRLF, which cmd.exe expects.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

@@ -1,0 +1,5 @@
+Fixture: the lines of a link map that the claims of this tree need.
+
+ 0001:008ff000       ?Exec0Default@CFold@@QAEXXZ              00910000 f   JSRF__Fold.cpp.obj
+ 0001:008ff000       ?Exec0Other@CFold@@QAEXXZ                00910000 f   JSRF__Fold.cpp.obj
+ 0001:008ff100       ?Other@CFold@@QAEXXZ                     00910100 f   JSRF__Fold.cpp.obj

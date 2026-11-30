@@ -1,0 +1,4 @@
+Fixture: the lines of a link map that the claims of this tree need.
+
+ 0001:00141690       ?CallDestructor@CSurface@@QAEXXZ         00152690 f   MUSASHI__Reloc.cpp.obj
+ 0007:0001d330       _CSurface_vtable                         001e1290     MUSASHI__MGameGL.cpp.obj

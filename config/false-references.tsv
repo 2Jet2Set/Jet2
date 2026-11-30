@@ -1,0 +1,3 @@
+# from	to	reason: dwords that read as addresses and are not (tools/match.py AddressEvidence); FROM-TO with * is a whole table
+0x0022a130-0x0022c120	*	graffiti texture sizes and byte tables, read as addresses
+0x001ba0a0-0x001ba66c	*	DefaultExec: the DSP's default program, words of DSP56300 code, read as addresses

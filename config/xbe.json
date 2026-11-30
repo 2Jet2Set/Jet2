@@ -1,0 +1,162 @@
+{
+ "time": 1012240039,
+ "init_flags": 5,
+ "tls": 1969196,
+ "stack": 65536,
+ "pe_heap_reserve": 1048576,
+ "pe_heap_commit": 4096,
+ "pe_base": 68640,
+ "pe_size": 2683808,
+ "pe_checksum": 0,
+ "pe_time": 1012240038,
+ "entry": 1343523,
+ "kernel_thunk": 1851232,
+ "non_kernel_imports": 0,
+ "debug_path": "D:\\Jet2\\Src\\JetData\\Jet2___Xbox_X_BOX_ReleasePresent\\Jet2.exe",
+ "kernel_library": 3,
+ "xapi_library": 0,
+ "libraries": [
+  {
+   "name": "XAPILIB",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  },
+  {
+   "name": "D3D8",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16386
+  },
+  {
+   "name": "DSOUND",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  },
+  {
+   "name": "XBOXKRNL",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  },
+  {
+   "name": "LIBCMT",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  },
+  {
+   "name": "LIBCPMT",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  },
+  {
+   "name": "XGRAPHC",
+   "version": [
+    1,
+    0,
+    4134
+   ],
+   "flags": 16385
+  }
+ ],
+ "sections": [
+  {
+   "name": ".text",
+   "flags": 22,
+   "virtual_address": 69632,
+   "virtual_size": 1555248
+  },
+  {
+   "name": "D3D",
+   "flags": 7,
+   "virtual_address": 1624896,
+   "virtual_size": 71672
+  },
+  {
+   "name": "DSOUND",
+   "flags": 7,
+   "virtual_address": 1696576,
+   "virtual_size": 116060
+  },
+  {
+   "name": "MMATRIX",
+   "flags": 6,
+   "virtual_address": 1812640,
+   "virtual_size": 4624
+  },
+  {
+   "name": "XGRPH",
+   "flags": 7,
+   "virtual_address": 1817280,
+   "virtual_size": 3324
+  },
+  {
+   "name": "XPP",
+   "flags": 7,
+   "virtual_address": 1820608,
+   "virtual_size": 30616
+  },
+  {
+   "name": ".rdata",
+   "flags": 6,
+   "virtual_address": 1851232,
+   "virtual_size": 161792
+  },
+  {
+   "name": ".data",
+   "flags": 7,
+   "virtual_address": 2013024,
+   "virtual_size": 600340
+  },
+  {
+   "name": "DOLBY",
+   "flags": 38,
+   "virtual_address": 2613376,
+   "virtual_size": 28056
+  },
+  {
+   "name": "$$XTIMAGE",
+   "flags": 56,
+   "virtual_address": 2641440,
+   "virtual_size": 10240
+  },
+  {
+   "name": "$$XSIMAGE",
+   "flags": 56,
+   "virtual_address": 2651680,
+   "virtual_size": 4096
+  }
+ ],
+ "certificate": {
+  "time": 1012433369,
+  "title_id": 1397030922,
+  "title": "Jet Set Radio Future",
+  "alternate_ids": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "media": 2,
+  "region": 1,
+  "ratings": 3,
+  "disc": 0,
+  "version": 1
+ }
+}

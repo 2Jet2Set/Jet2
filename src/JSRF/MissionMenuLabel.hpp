@@ -1,0 +1,31 @@
+/* JSRF Decompilation: JSRF/MissionMenuLabel.hpp
+Declarations for the object at 0x0010F500 (see MissionMenuLabel.cpp): the action
+MissionMenuLabel (vtable 0x001D24F0, 16 slots), a line of text with two sprites at the bottom of the
+screen, made for a mission-manager window. It keeps a timer and starts it again when the mode
+of its parent changes.
+*/
+
+#ifndef MISSIONMENULABEL_HPP
+#define MISSIONMENULABEL_HPP
+
+#include "RacePathManager.hpp"   // Progress (CLensFlare.hpp), Language
+#include "CTextBox.hpp"   // TextStringWidth, drawText
+#include "../MUSASHI/MMatrix.hpp"
+
+extern D3DVECTOR g_defaultPosition_MAYBE;
+
+// The texts of the modes, by language
+extern char * * g_modeTextsByLanguage[];
+
+#include "MissionStats.hpp"
+void FillPauseSummary(struct MissionStats * out);
+
+// The parent (a window of the mission manager): the mode it is in, at 0xE0
+struct MissionMenuView : CActBase {
+	BYTE  pad_0x44[0xE0 - 0x44];
+	UINT  mode;       // 0xE0, the text and the sprite that show
+};
+
+#include "MissionMenuLabels.hpp"
+
+#endif

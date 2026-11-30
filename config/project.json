@@ -1,0 +1,18 @@
+{
+  "xbox": {
+    "xbe": ".local/xbox/files/default.xbe",
+    "xbe_sha256": "fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c"
+  },
+  "compiler": {
+    "dir": ".local/xdk/4361/vc7",
+    "cl_sha256": "483e00c47bb08d699475a642bcff15b5b2036350b31c540e88a506baf101da11",
+    "flags_cpp": "/Ogityb1 /GF /GX /Gy",
+    "flags_c": "/O1giy /Gy"
+  },
+  "assembler": {
+    "ml_sha256": "3e4968acb7ae6ee5059e7a5a39dd0a0a25a3abfbe2b0dd5c41199f7d4987b277"
+  },
+  "xdk": {
+    "staged": ".local/xdk/4361"
+  }
+}

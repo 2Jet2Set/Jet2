@@ -1,0 +1,11 @@
+/* Where the USB stack goes; the linker folds these into XPP. */
+#pragma code_seg(".XPPCODE")
+#pragma const_seg(".XPPRDATA")
+#pragma comment(linker, "/merge:.XPPCODE=XPP")
+#pragma comment(linker, "/merge:.XPPCINIT=XPP")
+#pragma comment(linker, "/merge:.XPPRDATA=XPP")
+#pragma comment(linker, "/merge:.XPPRINIT=XPP")
+#pragma comment(linker, "/merge:.XPPDINIT=XPP")
+#pragma comment(linker, "/merge:.XPP=XPP")
+#pragma comment(linker, "/merge:.XID=.XPP")
+#pragma comment(linker, "/section:XPP,ERW")
