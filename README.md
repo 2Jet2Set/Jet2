@@ -1,7 +1,7 @@
 # Jet Set Radio Future, decompiled
 
-All of it, back in source. Smilebit's game, their MUSASHI engine, CRI's ADX audio and the Microsoft libraries it
-shipped with, in C and C++. All 7,729 of its functions compile back to the exact bytes of the USA Xbox XBE.
+All of it, back in source. Smilebit's game, their MUSASHI engine, the libraries it
+shipped with, in C and C++. All 7,729 functions compile back to the bytes of the USA Xbox XBE.
 
 Why Jet2: The build path is sitting in the header:
 `D:\Jet2\Src\JetData\Jet2___Xbox_X_BOX_ReleasePresent\Jet2.exe`, 28 January 2002.
