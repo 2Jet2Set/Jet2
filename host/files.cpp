@@ -20,15 +20,13 @@ static std::wstring ExecutableFolder() {
 }
 
 // The folder with default.xbe and Media: JSRF_DATA, else the game folder the launcher unpacks the disc into, else the
-// repository's extraction beside port/build.
+// executable's own folder.
 static const std::wstring & DataFolder() {
 	static std::wstring folder = [] {
 		wchar_t value[MAX_PATH];
 		if (GetEnvironmentVariableW(L"JSRF_DATA", value, MAX_PATH)) return std::wstring(value) + L"\\";
 		std::wstring game = ExecutableFolder() + L"game\\";
 		if (GetFileAttributesW((game + L"Media").c_str()) != INVALID_FILE_ATTRIBUTES) return game;
-		std::wstring local = ExecutableFolder() + L"..\\..\\.local\\xbox\\files\\";
-		if (GetFileAttributesW((local + L"Media").c_str()) != INVALID_FILE_ATTRIBUTES) return local;
 		return ExecutableFolder();
 	}();
 	return folder;

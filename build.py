@@ -1,10 +1,17 @@
-"""Builds the PC port: the game, MUSASHI and CRI objects of the last real link (tools/truth.py), compiled by VC7, and
-the host layer in port/host in place of the Xbox libraries, linked with the current MSVC linker into port/build/jsrf.exe.
-A library function the host does not define yet gets a stub that reports its first call.
+r"""Builds Jet Set Radio Future for Windows: the game, MUSASHI and CRI from Jet2's source (the jet2 submodule),
+compiled by the XDK's VC7 and MASM 6.15 with the flags Jet2 gives each unit, and the host layer in host/ in place of the Xbox
+libraries, linked with the current MSVC linker into build/jsrf.exe. A library function the host does not define yet
+gets a stub that reports its first call.
 
-port/src holds the port's own versions of files of Jet2's src, at the same paths. The tree is copied to port/build/src
-with them laid over it; each unit that is one of them or includes one is compiled there by VC7 with the flags the
-real link uses, and its object stands in for the real link's."""
+src/ holds the port's own versions of files of Jet2's src, at the same paths. Jet2's tree is copied to build/src with
+them laid over it, and every unit is compiled there.
+
+The first time it needs the two tools Jet2 builds with, which it copies to .local: the XDK 4361 and ml.exe of Macro
+Assembler 6.15.8803 (the Visual C++ 6.0 Processor Pack).
+
+    python build.py --xdk "C:\Program Files\Microsoft Xbox SDK" --masm C:\ml\ml.exe
+    python build.py"""
+import argparse
 import hashlib
 import json
 import os
@@ -12,18 +19,22 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PORT = Path(__file__).resolve().parent
-ROOT = PORT.parent
+JET2 = PORT / 'jet2'
 BUILD = PORT / 'build'
 HOST = PORT / 'host'
 OVERLAY = PORT / 'src'
 SHADOW = BUILD / 'src'
-VC7 = ROOT / '.local/xdk/4361/vc7'
-XDK_INCLUDE = ROOT / '.local/xdk/4361/include'
+XDK = PORT / '.local/xdk'
+VC7 = XDK / 'vc7'
+XDK_INCLUDE = XDK / 'include'
+ML = PORT / '.local/masm/ml.exe'
+UNITS = ('JSRF/', 'MUSASHI/', 'CRI/', 'XDK/Uuid/')
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
-COMPILE_FLAGS = re.compile(r'^[ \t]*//[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
+COMPILE_FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
 VS = Path(r'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools')
 VCVARS = VS / r'VC\Auxiliary\Build\vcvarsall.bat'
 
@@ -42,13 +53,50 @@ def run(env, args, **kw):
     return subprocess.run([exe, *args[1:]], env=env, capture_output=True, text=True, errors='replace', **kw)
 
 
+def setup_xdk(path):
+    """Copies vc7 and include of the XDK 4361 to .local/xdk: from an installation (xbox\bin\vc7) or a folder holding
+    vc7 and include. The compiler must be the build Jet2 pins."""
+    path = Path(path)
+    layout = {'vc7': 'xbox/bin/vc7', 'include': 'xbox/include'} if (path / 'xbox/bin/vc7').is_dir() else \
+             {'vc7': 'vc7', 'include': 'include'}
+    for part, rel in layout.items():
+        if not (path / rel).is_dir():
+            sys.exit(f'{path / rel} is missing: --xdk is the XDK 4361 installation')
+        shutil.copytree(path / rel, XDK / part, dirs_exist_ok=True)
+
+
+def setup_masm(path):
+    path = Path(path)
+    ML.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(path, ML)
+    if path.with_name('ml.exe.manifest').exists():   # runs it without UAC file virtualization
+        shutil.copy2(path.with_name('ml.exe.manifest'), ML.with_name('ml.exe.manifest'))
+
+
+def check_tools():
+    """The compiler and assembler are the builds Jet2 pins."""
+    pinned = json.loads((JET2 / 'config/project.json').read_text())
+    cl = VC7 / 'CL.Exe'
+    if not cl.exists() or not XDK_INCLUDE.is_dir():
+        sys.exit('The XDK 4361 is not set up: run python build.py --xdk "PATH OF YOUR XDK"')
+    if hashlib.sha256(cl.read_bytes()).hexdigest() != pinned['compiler']['cl_sha256']:
+        sys.exit(f'{cl} is not cl 13.00.9254.1 of the XDK 4361')
+    if not ML.exists():
+        sys.exit('MASM 6.15 is not set up: run python build.py --masm "PATH OF ml.exe"')
+    if hashlib.sha256(ML.read_bytes()).hexdigest() != pinned['assembler']['ml_sha256']:
+        sys.exit(f'{ML} is not Macro Assembler 6.15.8803')
+
+
 def sync_shadow():
-    """port/build/src: Jet2's src with port/src over it. Returns the overlaid paths, relative."""
+    """build/src: Jet2's src with src/ over it. Returns the overlaid paths, relative."""
+    if not (JET2 / 'src').is_dir():
+        sys.exit('jet2/ is empty: run git submodule update --init')
     overlaid = {p.relative_to(OVERLAY).as_posix() for p in OVERLAY.rglob('*') if p.is_file()} if OVERLAY.exists() else set()
-    # PORT_SKIP=JSRF/Player/,...: leave those of port/src out, while they are being changed
+    # PORT_SKIP=JSRF/Player/,...: leave those of src/ out, while they are being changed
     skip = [x for x in os.environ.get('PORT_SKIP', '').split(',') if x]
     overlaid = {rel for rel in overlaid if not any(rel.startswith(x) for x in skip)}
-    for base in (ROOT / 'src', OVERLAY):
+    wanted = set()
+    for base in (JET2 / 'src', OVERLAY):
         if not base.exists():
             continue
         for path in base.rglob('*'):
@@ -57,17 +105,15 @@ def sync_shadow():
             rel = path.relative_to(base).as_posix()
             if base != OVERLAY and rel in overlaid or base == OVERLAY and rel not in overlaid:
                 continue
+            wanted.add(rel)
             to = SHADOW / rel
-            if to.exists() and to.stat().st_size == path.stat().st_size and to.stat().st_mtime >= path.stat().st_mtime:
+            if to.exists() and to.read_bytes() == path.read_bytes():
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, to)
-    # a file taken out of port/src goes back to Jet2's
-    for path in SHADOW.rglob('*'):
-        rel = path.relative_to(SHADOW).as_posix()
-        original = ROOT / 'src' / rel
-        if path.is_file() and rel not in overlaid and original.exists() and path.read_bytes() != original.read_bytes():
-            shutil.copy2(original, path)
+    for path in list(SHADOW.rglob('*')):
+        if path.is_file() and path.relative_to(SHADOW).as_posix() not in wanted:
+            path.unlink()
     return overlaid
 
 
@@ -81,51 +127,54 @@ def closure(path, seen):
     return seen
 
 
-def compile_overlay(overlaid):
-    """Compiles the units the overlay touches. Returns {object name of the real link: our object}."""
-    if not overlaid:
-        return {}
-    touched = {(SHADOW / rel).resolve() for rel in overlaid}
+def compile_game(env):
+    """Compiles every game, MUSASHI and CRI unit of build/src, C and C++ by VC7 and assembly by MASM, each with its
+    own flags. An object is kept while its unit, the files it includes and its flags are unchanged. Returns the
+    objects, in the order of their paths."""
     out = BUILD / 'obj'
     out.mkdir(exist_ok=True)
-    env = dict(os.environ, INCLUDE=str(XDK_INCLUDE), TMP=str(out), TEMP=str(out))
-    env.pop('CL', None)
-    objects = {}
-    for unit in sorted(list(SHADOW.rglob('*.cpp')) + list(SHADOW.rglob('*.c'))):
+    vc7_env = dict(os.environ, INCLUDE=str(XDK_INCLUDE), TMP=str(out), TEMP=str(out))
+    for name in ('CL', '_CL_'):
+        vc7_env.pop(name, None)
+    units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c', '.asm')
+                   and u.relative_to(SHADOW).as_posix().startswith(UNITS))
+
+    def build(unit):
         rel = unit.relative_to(SHADOW).as_posix()
-        if not rel.startswith(('JSRF/', 'MUSASHI/', 'CRI/')):
-            continue
-        files = closure(unit.resolve(), set())
-        if not files & touched:
-            continue
         text = unit.read_text(encoding='utf-8', errors='replace')
         m = COMPILE_FLAGS.search('\n'.join(text.splitlines()[:20]))
-        flags = m.group(1).split() if m else (['/Ogityb1', '/GF', '/GX', '/Gy'] if unit.suffix == '.cpp' else ['/O1giy', '/Gy'])
-        digest = hashlib.sha256(json.dumps(flags).encode())
+        default = {'.cpp': '/Ogityb1 /GF /GX /Gy', '.c': '/O1giy /Gy', '.asm': '/c /coff /Cx'}[unit.suffix]
+        flags = (m.group(1) if m else default).split()
+        files = {unit.resolve()} if unit.suffix == '.asm' else closure(unit.resolve(), set())
+        digest = hashlib.sha256(json.dumps([str(ML if unit.suffix == '.asm' else VC7), *flags]).encode())
         for f in sorted(files):
-            digest.update(str(f).encode()); digest.update(f.read_bytes())
-        name = rel.replace('/', '__') + '.obj'
-        obj = out / name
+            digest.update(str(f.relative_to(SHADOW.resolve())).encode()); digest.update(f.read_bytes())
+        obj = out / (rel.replace('/', '__') + '.obj')
         stamp = obj.with_suffix('.key')
         key = digest.hexdigest()
-        if not (obj.exists() and stamp.exists() and stamp.read_text() == key):
+        if obj.exists() and stamp.exists() and stamp.read_text() == key:
+            return obj, False
+        if unit.suffix == '.asm':
+            r = subprocess.run([str(ML), '/nologo', *flags, f'/Fo{obj}', str(unit)], cwd=unit.parent,
+                               env=dict(os.environ, TMP=str(out), TEMP=str(out)), capture_output=True, text=True,
+                               errors='replace')
+        else:
             r = subprocess.run([str(VC7 / 'CL.Exe'), '/nologo', '/c', '/W3', '/wd4103', *flags, f'/Fo{obj}', str(unit)],
-                               cwd=unit.parent, env=env, capture_output=True, text=True, errors='replace')
-            if r.returncode:
-                sys.exit(f'{rel}:\n{r.stdout[-3000:]}')
-            stamp.write_text(key)
-        objects[name] = str(obj)
-    return objects
+                               cwd=unit.parent, env=vc7_env, capture_output=True, text=True, errors='replace')
+        if r.returncode:
+            obj.unlink(missing_ok=True)
+            return f'{rel}:\n{r.stdout[-3000:]}', False
+        stamp.write_text(key)
+        return obj, True
 
-
-def game_objects():
-    keep = []
-    for line in (ROOT / '.local/build/truth/t.rsp').read_text().splitlines():
-        line = line.strip().strip('"')
-        name = Path(line).name
-        if line.endswith('.obj') and name.startswith(('JSRF__', 'MUSASHI__', 'CRI__', 'XDK__Uuid__')):
-            keep.append(line)
-    return keep
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(build, units))
+    failed = [r for r, _ in results if isinstance(r, str)]
+    if failed:
+        sys.exit('\n'.join(failed))
+    built = sum(1 for _, b in results if b)
+    print(f'{len(units)} units, {built} compiled')
+    return [str(r) for r, _ in results]
 
 
 def stub_args(name):
@@ -153,14 +202,21 @@ def write_stubs(names):
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Builds build/jsrf.exe and build/launcher.exe.')
+    parser.add_argument('--xdk', help='the XDK 4361 installation, copied to .local/xdk the first time')
+    parser.add_argument('--masm', help='ml.exe of MASM 6.15.8803, copied to .local/masm the first time')
+    args = parser.parse_args()
+    if args.xdk:
+        setup_xdk(args.xdk)
+    if args.masm:
+        setup_masm(args.masm)
+    check_tools()
     env = msvc_env()
     BUILD.mkdir(exist_ok=True)
-    ours = compile_overlay(sync_shadow())
-    real = game_objects()
-    objs = [ours.get(Path(o).name, o) for o in real]
-    objs += [o for name, o in sorted(ours.items()) if name not in {Path(r).name for r in real}]   # units the port adds
-    if ours:
-        print(f'{len(ours)} units of port/src')
+    overlaid = sync_shadow()
+    if overlaid:
+        print(f'{len(overlaid)} files of src/')
+    objs = compile_game(env)
     hosts = []
     headers = max((p.stat().st_mtime for p in HOST.glob('*.h')), default=0)
     for src in sorted(HOST.glob('*.cpp')):

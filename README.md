@@ -43,15 +43,24 @@ Your saves are kept in the `save` folder.
 
 This section is for developers. If you just want to play, use a release.
 
-Check this repository out as `port/` inside a Jet2 checkout where `python tools/truth.py` has run, then run
-`python port/build.py`. It needs the Visual Studio Build Tools (x86), and it writes `jsrf.exe` and `launcher.exe` to
-`port/build/`. An Xbox library function the port does not implement yet is linked as a stub that logs its first call
-to `jsrf.log`.
+Clone with the Jet2 source, which this repository carries as the `jet2` submodule:
 
-The game reads its files from `JSRF_DATA` if set, then from `game` beside the executable, then from Jet2's
-`.local/xbox/files`.
+    git clone --recursive https://github.com/2Jet2Set/Jet2PC.git
 
-For testing, `sh port/run.sh SECONDS SHOT_EVERY "start@12,a@20"` runs the game with scripted button presses and saves
+You need the Visual Studio Build Tools (x86) and the two tools of your own that Jet2 builds with: the XDK 4361, whose
+VC7 compiles the game, and `ml.exe` of Macro Assembler 6.15.8803 from the Visual C++ 6.0 Processor Pack. The first
+build copies them to `.local`:
+
+    python build.py --xdk "C:\Program Files\Microsoft Xbox SDK" --masm C:\ml\ml.exe
+
+After that `python build.py` is enough. It compiles Jet2's game, MUSASHI and CRI source, with the port's own versions
+of some of its files from `src/` laid over it, and the host layer in `host/`, and writes `jsrf.exe` and `launcher.exe`
+to `build/`. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
+`jsrf.log`.
+
+The game reads its files from `JSRF_DATA` if set, else from `game` beside the executable.
+
+For testing, `sh run.sh SECONDS SHOT_EVERY "start@12,a@20"` runs the game with scripted button presses and saves
 screenshots. These environment variables help too:
 
 - `JSRF_NOINTRO=1` boots past the logos to the title.
