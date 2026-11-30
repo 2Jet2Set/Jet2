@@ -6,6 +6,8 @@ shipped with, in C and C++. All 7,729 functions compile back to the bytes of the
 Why Jet2: The build path is sitting in the header:
 `D:\Jet2\Src\JetData\Jet2___Xbox_X_BOX_ReleasePresent\Jet2.exe`, 28 January 2002.
 
+Shoutout KeybadeBlox and company, for their JSRF videos and getting the decomp started. Their repo is [JSRF-Decompilation](https://codeberg.org/KeybadeBlox/JSRF-Decompilation), they don't want AI slop in it.
+
 <!-- progress: written by tools/commit.py -->
 |  | Now |
 | --- | ---: |
@@ -43,7 +45,6 @@ retail XBE; `truth.py` measures the link against it; `xbewrite.py` writes the XB
 images and the Dolby firmware from your own. The hash it ends on is your
 disc's: `fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c`.
 
-## Shoutouts
 
 - KeybadeBlox and co, for their JSRF videos and getting the decomp started. Their repo is
   [JSRF-Decompilation](https://codeberg.org/KeybadeBlox/JSRF-Decompilation), and they don't want AI slop in it.
