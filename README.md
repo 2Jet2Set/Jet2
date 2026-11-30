@@ -1,35 +1,61 @@
-# Jet2PC
+# Jet Set Radio Future for PC
 
-A Windows port of Jet Set Radio Future built from the [Jet2](https://github.com/2Jet2Set/Jet2) decompilation: the
-game, MUSASHI and CRI objects of Jet2's real link, linked with a host layer (Direct3D 11, XAudio2, XInput, files) in
-place of the Xbox libraries.
+Jet Set Radio Future running natively on Windows. It is built from [Jet2](https://github.com/2Jet2Set/Jet2), the
+complete source decompilation of the Xbox game. It is not an emulator.
 
-## Building
+You need your own copy of the game: a disc image (ISO) of the USA Xbox release. No game files are included.
 
-Check this repository out as `port/` inside a Jet2 checkout that has run `python tools/truth.py`, then:
+## How to play
 
-```
-python port/build.py
-port/build/jsrf.exe
-```
+1. Download the latest zip from [Releases](https://github.com/2Jet2Set/Jet2PC/releases) and unzip it anywhere.
+2. Put your Jet Set Radio Future ISO in that folder.
+3. Double-click `launcher.exe` and press **Play**.
 
-`port/build/launcher.exe` picks the resolution, widescreen, fullscreen, smooth motion and a frame limit, saves them
-in `jsrf.ini` beside the game and starts it, at the title (optionally past the intro) or straight in a stage with a
-chosen character. In widescreen the 3D fills the window and the HUD keeps to its edges.
+The first time, the launcher unpacks your ISO into a folder called `game`, which takes a minute or two. You can also
+drop the ISO onto the launcher window, or pick it when it asks. When `game` is there, you can delete the ISO.
 
-`build.py` needs the Visual Studio Build Tools (x86). A library function the host does not define yet is linked as a
-stub that logs its first call. The game reads its files from `JSRF_DATA`, else from Jet2's `.local/xbox/files`.
+If Windows says it protected your PC, click **More info**, then **Run anyway**.
+
+You need Windows 10 or 11 and a graphics card that supports DirectX 11. An Xbox controller works, and so does the
+keyboard.
+
+## Settings
+
+The launcher sets the resolution, widescreen, fullscreen, smooth motion and a frame limit, and whether to skip the
+intro. In widescreen the 3D fills the window and the HUD stays at its edges. **Logic update rate** is experimental: it changes how often the game updates each second, not how fast it
+runs. **Start in** goes straight into a stage as any character.
+
+Your saves are kept in the `save` folder.
 
 ## Controls
 
-An XInput pad, or the keyboard on the first port: WASD move, arrows camera, Enter start, Backspace back, Space/K/J/I
-A/B/X/Y, 1/2 black/white, Q/E triggers, T/G/F/H d-pad.
+| Pad | Keyboard |
+| --- | --- |
+| Left stick | W A S D |
+| Right stick (camera) | Arrow keys |
+| A / B / X / Y | Space / K / J / I |
+| Black / White | 1 / 2 |
+| Left / Right trigger | Q / E |
+| D-pad | T / G / F / H |
+| Start / Back | Enter / Backspace |
 
-## Testing
+## Building from source
 
-`sh port/run.sh SECONDS SHOT_EVERY "start@12,a@20"` runs with scripted presses and saves screenshots.
-`JSRF_NOINTRO=1` boots past the logos to the title; `JSRF_START=chapter,mission,character` skips the logos and the
-title into a mission (`1,0,6` the Garage, `1,10,0`
-Dogenzaka Hill with Beat; see `host/start.cpp`).
-`JSRF_DUMP=<frame>` logs every draw of a frame with its shaders; `JSRF_VIEW=t0|t1|v0|v1` draws one input of the
-texture stages.
+This section is for developers. If you just want to play, use a release.
+
+Check this repository out as `port/` inside a Jet2 checkout where `python tools/truth.py` has run, then run
+`python port/build.py`. It needs the Visual Studio Build Tools (x86), and it writes `jsrf.exe` and `launcher.exe` to
+`port/build/`. An Xbox library function the port does not implement yet is linked as a stub that logs its first call
+to `jsrf.log`.
+
+The game reads its files from `JSRF_DATA` if set, then from `game` beside the executable, then from Jet2's
+`.local/xbox/files`.
+
+For testing, `sh port/run.sh SECONDS SHOT_EVERY "start@12,a@20"` runs the game with scripted button presses and saves
+screenshots. These environment variables help too:
+
+- `JSRF_NOINTRO=1` boots past the logos to the title.
+- `JSRF_START=chapter,mission,character` goes straight into a mission: `1,0,6` is the Garage, `1,10,0` Dogenzaka
+  Hill as Beat (see `host/start.cpp`).
+- `JSRF_DUMP=<frame>` logs every draw in that frame, with its shaders.
+- `JSRF_VIEW=t0|t1|v0|v1` draws only one input of the texture stages.
