@@ -122,10 +122,9 @@ static bool IsFolder(const std::wstring & path) {
 	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// The game's files are where host/files.cpp looks for them: JSRF_DATA, the game folder, or a Jet2 checkout's extraction.
+// The game's files are where host/files.cpp looks for them: JSRF_DATA or the game folder.
 static bool HaveGame() {
-	return GetEnvironmentVariableW(L"JSRF_DATA", nullptr, 0) || IsFolder(s_folder + L"game\\Media") ||
-	       IsFolder(s_folder + L"..\\..\\.local\\xbox\\files\\Media");
+	return GetEnvironmentVariableW(L"JSRF_DATA", nullptr, 0) || IsFolder(s_folder + L"game\\Media");
 }
 
 // A disc image left beside the launcher, else none.

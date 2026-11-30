@@ -1,8 +1,8 @@
-"""The names the game, MUSASHI and CRI objects need from the Xbox libraries."""
-import sys, collections, struct
+"""boundary.py: the names the game, MUSASHI and CRI objects of build/obj need from the Xbox libraries, which the host
+layer stands in for, each with a unit that needs it."""
+import collections, struct
 from pathlib import Path
-sys.path.insert(0, 'tools')
-OBJ = Path('.local/build/verify/match/obj')
+OBJ = Path(__file__).resolve().parent.parent / 'build/obj'
 
 def symbols(path):
     d = path.read_bytes()
@@ -20,21 +20,18 @@ def symbols(path):
             yield name, value, sec, cls
         i += 1 + aux
 
-ours, libs = {}, {}
+ours = set()
 need = collections.defaultdict(set)
-linked = [Path(l.strip().strip('"')) for l in open('.local/build/truth/t.rsp') if l.strip().strip('"').endswith('.obj')]
-for p in linked:
-    mine = p.name.startswith(('JSRF__', 'MUSASHI__', 'CRI__', 'fold'))
+for p in sorted(OBJ.glob('*.obj')):
     for name, value, sec, cls in symbols(p):
         if sec != 0 or (value and cls == 2):
-            (ours if mine else libs).setdefault(name, p.name)
-        elif mine:
+            ours.add(name)
+        else:
             need[name].add(p.name)
 missing = {n: u for n, u in need.items() if n not in ours}
 by = collections.defaultdict(list)
-for n in missing:
-    src = libs.get(n)
-    by[src.rsplit('__', 1)[0] if src else '(none)'].append(n)
+for n, units in missing.items():
+    by[sorted(units)[0].split('__', 1)[0]].append(n)
 for k in sorted(by):
     print('##', k, len(by[k]))
     for n in sorted(by[k]):
