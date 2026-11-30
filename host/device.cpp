@@ -119,11 +119,23 @@ static void ForgetTargets(DWORD data) {
 	}
 }
 
-static void HostSizeOf(UINT width, UINT height, UINT & hostWidth, UINT & hostHeight, bool & screenSized) {
+// Textures the game made to render into (D3DUSAGE_RENDERTARGET), by their memory: the scene goes into them, as the boost
+// effect draws it into a 512x512 and a 128x128 one and lays those over the screen. The graffiti editor's targets are
+// plain textures and stay as they are.
+static std::unordered_map<DWORD, bool> s_sceneTargets;
+
+static void HostSizeOf(UINT width, UINT height, UINT & hostWidth, UINT & hostHeight, bool & screenSized, bool scene = false) {
 	// whatever is as large as the screen is rendered at the window's resolution
 	screenSized = width >= s_guestWidth && height >= s_guestHeight && width <= s_guestWidth * 2 && height <= s_guestHeight * 2;
 	hostWidth = screenSized ? s_backWidth : width;
 	hostHeight = screenSized ? s_backHeight : height;
+	// a smaller target of the scene, at the window's scale and shape (and widened as the screen is), or the boost
+	// stretches 512 pixels across the window
+	if (scene && !screenSized) {
+		hostWidth = std::max(1u, (UINT)((unsigned long long)width * s_backWidth / s_guestWidth));
+		hostHeight = std::max(1u, (UINT)((unsigned long long)height * s_backHeight / s_guestHeight));
+		screenSized = true;
+	}
 }
 
 static Target * ColourTarget(const XPixelContainer * surface) {
@@ -138,7 +150,7 @@ static Target * ColourTarget(const XPixelContainer * surface) {
 	t->size = surface->Size;
 	t->width = info.width;
 	t->height = info.height;
-	HostSizeOf(info.width, info.height, t->hostWidth, t->hostHeight, t->wide);
+	HostSizeOf(info.width, info.height, t->hostWidth, t->hostHeight, t->wide, s_sceneTargets.count(surface->Data) != 0);
 	D3D11_TEXTURE2D_DESC desc = {};
 	desc.Width = t->hostWidth;
 	desc.Height = t->hostHeight;
@@ -229,6 +241,7 @@ static XHostResource * NewTexture(DWORD type, UINT width, UINT height, UINT dept
 	t->memory = ContiguousAlloc(XTextureBytes(info));
 	t->Data = (DWORD)t->memory;
 	ForgetTargets(t->Data);
+	s_sceneTargets.erase(t->Data);
 	return t;
 }
 
@@ -255,6 +268,7 @@ ULONG __stdcall D3DResource_Release(XResource * r) {
 			if (s_textures[i] == (XPixelContainer *)r) s_textures[i] = nullptr;
 		if (host->memory) {
 			ForgetTargets((DWORD)host->memory);
+			s_sceneTargets.erase((DWORD)host->memory);
 			_aligned_free(host->memory);
 		}
 		XHostResource * parent = host->parent;
@@ -291,8 +305,9 @@ void __stdcall D3D_FreeContiguousMemory(void * memory) {
 	_aligned_free(memory);
 }
 
-HRESULT __stdcall D3DDevice_CreateTexture(UINT width, UINT height, UINT levels, DWORD, DWORD format, DWORD, XHostResource ** out) {
+HRESULT __stdcall D3DDevice_CreateTexture(UINT width, UINT height, UINT levels, DWORD usage, DWORD format, DWORD, XHostResource ** out) {
 	*out = NewTexture(XCOMMON_TEXTURE, width, height, 1, levels, format);
+	if (usage & 1) s_sceneTargets[(*out)->Data] = true;   // D3DUSAGE_RENDERTARGET
 	return S_OK;
 }
 
@@ -2158,7 +2173,9 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeHigh = high;
 	s_placeTop = top;
 	s_placeBottom = bottom;
-	if (transformed && low <= 1.0f && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
+	// across the whole width: stretched to the window's. Flat 3D too: the boost lays its picture of the scene over the
+	// screen with a quad unprojected to the viewport's corners
+	if (low <= (transformed ? 1.0f : 2.0f) && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
 	if (s_menu) return PLACE_MIDDLE;
 	// a draw that comes to a single point covers nothing: neither HUD nor panel, nor anything for one to be near
 	if (high - low < 1.0f || bottom - top < 1.0f) return PLACE_MIDDLE;

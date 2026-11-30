@@ -23,6 +23,7 @@ extern void __stdcall LeaveCriticalSection(void *section);
 extern unsigned int __stdcall GetCurrentThreadId(void);
 static __declspec(align(8)) unsigned char adxm_lock_section[24];   // a CRITICAL_SECTION (port)
 volatile unsigned int adxm_lock_owner;   // the thread holding the lock, for wxCrsForceUnlock (port)
+extern void HostLogLine(const char *line);   // host/log.cpp
 
 extern void SVM_CallErr1(const char *msg);
 extern void SVM_ExecSvrVsync0(void);
@@ -92,6 +93,15 @@ void adxm_lock(void)
 // Status: modified
 void adxm_unlock(void)
 {
+	// an unlock by a thread that does not hold the lock would release another's: ignored, and said once
+	static int said;
+	if (adxm_lock_owner != GetCurrentThreadId()) {
+		if (!said) {
+			said = 1;
+			HostLogLine("ADX unlocked by a thread that does not hold the lock (ignored)");
+		}
+		return;
+	}
 	if (--adxm_lock_level == 0) {
 		adxm_lock_owner = 0;
 		SuspendThread(adxm_safe_thrdhn);
