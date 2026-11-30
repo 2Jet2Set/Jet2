@@ -1,7 +1,10 @@
 # Jet Set Radio Future, decompiled
 
 All of it, back in source. Smilebit's game, their MUSASHI engine, the libraries it
-shipped with, in C and C++. All 7,729 functions compile back to the bytes of the USA Xbox XBE.
+shipped with, in C and C++.
+
+**It builds the game.** Every one of its 7,729 functions compiles to the original bytes, and the whole thing links
+back into the USA Xbox XBE byte for byte, down to the same SHA-256 as the retail disc.
 
 Why Jet2: The build path is sitting in the header:
 `D:\Jet2\Src\JetData\Jet2___Xbox_X_BOX_ReleasePresent\Jet2.exe`, 28 January 2002.
@@ -15,7 +18,7 @@ Shoutout KeybadeBlox and co, for their JSRF research and getting the decomp star
 | Functions matched | 7,729 of 7,729 (100.0%) |
 | Fakematched functions | 56 |
 | Other fake layout | 43 |
-| Bytes matched | 1,750,261 of 1,750,261 (100.0%) |
+| Linked XBE bytes matched | 1,750,261 of 1,750,261 (100.0%) |
 <!-- /progress -->
 
 ## What's in here
@@ -42,5 +45,5 @@ certutil -hashfile .local/build/default.xbe SHA256
 
 `disc.py` copies `default.xbe` off the disc image. Setup checks your files against their hashes. `match.py` compiles everything, links it with the XDK 4361 linker and checks every function against the
 retail XBE; `truth.py` measures the link against it; `xbewrite.py` writes the XBE, taking the signature, the title
-images and the Dolby firmware from your own. The hash it ends on is your
-disc's: `fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c`.
+images and the Dolby firmware from your own. The hash it ends on is the retail game's:
+`fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c`.

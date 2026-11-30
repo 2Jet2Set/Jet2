@@ -41,7 +41,7 @@ def progress(n):
             ('Functions matched', f"{n['matched']:,} of {n['functions']:,} ({100 * n['matched'] / n['functions']:.1f}%)"),
             ('Fakematched functions', f"{n['faked']}"),
             ('Other fake layout', f"{n['fake_layout']}"),
-            ('Bytes matched', f"{n['right']:,} of {n['total']:,} ({100 * n['right'] / n['total']:.1f}%)")]
+            ('Linked XBE bytes matched', f"{n['right']:,} of {n['total']:,} ({100 * n['right'] / n['total']:.1f}%)")]
     return ''.join(f'| {label} | {value} |\n' for label, value in [('', 'Now'), ('---', '---:'), *rows])
 
 
