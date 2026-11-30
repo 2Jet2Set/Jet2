@@ -37,7 +37,8 @@ struct CChoiceBox;
 // What the message box reads of its owner (the action that created it, found by
 // getParentAction): a word of flag bits at 0x80, and a function at 0x000FDDF0
 struct CMessageWindowOwner : CActBase {
-	UINT pad_0x44[0x0F];
+	UINT pad_0x44[0x0E];
+	void * tableObject_MAYBE;   // 0x7C, the object ReadMissionTable reads a row for
 	UINT flags;   // 0x80: 0x20000000 start, 0x10000000 shown, 0x08000000 close, 0x04000000 next, 0x03000000 last
 	void SetSpriteChild(int enabled);
 };

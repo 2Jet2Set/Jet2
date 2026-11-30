@@ -106,7 +106,10 @@ struct CMissionWindow : CActBase {
 	int    counterValue0_MAYBE;
 	int    counterValue1_MAYBE;
 	int    counterValue2_MAYBE;
-	BYTE   pad_0x16D8[0x16F0 - 0x16D8];
+	BYTE   pad_0x16D8[4];
+	int    counterValue3_MAYBE;
+	int    counterValue4_MAYBE;
+	BYTE   pad_0x16E4[0x16F0 - 0x16E4];
 	int    shownKind;      // the eCLEARTYPE or menu type shown
 	int    lastClearType_MAYBE;
 	DWORD  spareWordA_MAYBE;

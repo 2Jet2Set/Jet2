@@ -175,7 +175,9 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 
 // The mission bin; only the member used here
 struct MissionBin {
-	BYTE   pad_0x00[0xA4];
+	BYTE   pad_0x00[0x1C];
+	int    multiPadSession_MAYBE; // 0x1C, nonzero: a choice box reads any pad
+	BYTE   pad_0x20[0xA4 - 0x20];
 	OffCnt talkCharacters; // 0xA4, TalkCharacter
 };
 
