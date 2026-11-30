@@ -12,3 +12,5 @@ __pycache__/
 /save/
 /shaders/
 *.iso
+/reports/
+/dump*.hlsl

@@ -27,6 +27,9 @@ runs. **Start in** goes straight into a stage as any character.
 
 Your saves are kept in the `save` folder.
 
+If something looks wrong, press F12: it saves a screenshot and a report of that moment to the `reports` folder,
+which you can attach to a bug report.
+
 ## Controls
 
 | Pad | Keyboard |

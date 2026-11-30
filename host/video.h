@@ -11,6 +11,6 @@ struct HostOptions {
 };
 extern HostOptions g_options;
 extern HWND g_window;
-extern volatile bool g_dumpRequested;   // F12: the next frame's draws go to the log (see DumpDraw)
+extern volatile bool g_dumpRequested;   // F12: a report of the next frame (see ReportFrameEnd)
 
 void HostPumpMessages();

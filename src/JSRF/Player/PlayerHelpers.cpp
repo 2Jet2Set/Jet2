@@ -2102,6 +2102,11 @@ void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float sti
 // Address: 0x0007EA00
 // Status: matching
 void CPlayer::Exec1Event() {
+	// CPlayer runs every tick, but a cutscene's pose, blinks and frame count step on the 60 Hz frames, as the cutscene
+	// moving it does: every tick, its animations ran at the tick rate's multiple of their speed
+	if (!PlayerTickBegin(this->movementState)) {
+		return;
+	}
 	if (this->movementState == MOVESTATE_EVENT) {
 		this->requestedAnimation = this->eventAnimation;
 		this->UpdatePose();
