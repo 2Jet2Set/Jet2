@@ -1,0 +1,31 @@
+// The Win32 names whose paths are Xbox paths. This unit does not see windows.h, whose declarations are imports: the
+// game's references bind to these definitions, which hand over to files.cpp.
+extern "C" {
+
+void * __stdcall HostCreateFile(const char *, unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
+void * __stdcall HostFindFirstFile(const char *, void *);
+int __stdcall HostCreateDirectory(const char *, void *);
+int __stdcall HostDeleteFile(const char *);
+int __stdcall HostCopyFile(const char *, const char *, int);
+int __stdcall HostSetFileAttributes(const char *, unsigned long);
+int __stdcall HostGetDiskFreeSpaceEx(const char *, void *, void *, void *);
+unsigned long __stdcall HostInputGetState(void *, void *);
+unsigned long __stdcall HostInputGetCapabilities(void *, void *);
+unsigned long __stdcall HostInputSetState(void *, void *);
+
+unsigned long __stdcall XInputGetState(void * device, void * state) { return HostInputGetState(device, state); }
+unsigned long __stdcall XInputGetCapabilities(void * device, void * out) { return HostInputGetCapabilities(device, out); }
+unsigned long __stdcall XInputSetState(void * device, void * feedback) { return HostInputSetState(device, feedback); }
+
+void * __stdcall CreateFileA(const char * name, unsigned long access, unsigned long share, void * security,
+                             unsigned long disposition, unsigned long flags, void * model) {
+	return HostCreateFile(name, access, share, security, disposition, flags, model);
+}
+void * __stdcall FindFirstFileA(const char * name, void * data) { return HostFindFirstFile(name, data); }
+int __stdcall CreateDirectoryA(const char * name, void * security) { return HostCreateDirectory(name, security); }
+int __stdcall DeleteFileA(const char * name) { return HostDeleteFile(name); }
+int __stdcall CopyFileA(const char * from, const char * to, int keep) { return HostCopyFile(from, to, keep); }
+int __stdcall SetFileAttributesA(const char * name, unsigned long attributes) { return HostSetFileAttributes(name, attributes); }
+int __stdcall GetDiskFreeSpaceExA(const char * name, void * a, void * b, void * c) { return HostGetDiskFreeSpaceEx(name, a, b, c); }
+
+}
