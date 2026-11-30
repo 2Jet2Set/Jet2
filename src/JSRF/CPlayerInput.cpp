@@ -167,7 +167,7 @@ BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * 
 	this->pathNodeCount = 0;
 	this->bestPathLength = 100000.0f;
 	this->pathGraph = -1;
-	this->somethingInScratchPad = (float *)&g_scratchPad;
+	this->remainingLengths = (float *)&g_scratchPad;
 	BOOL found = FALSE;
 	for (UINT g = 0; g < target->graphCount; g++) {
 		PathGraph * graph = &target->graphs[g];
@@ -175,7 +175,7 @@ BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * 
 			continue;
 		}
 		for (UINT i = 0; i < graph->nodeCount; i++) {
-			this->somethingInScratchPad[i] = -1.0f;
+			this->remainingLengths[i] = -1.0f;
 		}
 		for (UINT n = 0; n < graph->nodeCount; n++) {
 			PathNode * node = graph->nodes + n;
@@ -927,7 +927,7 @@ BOOL CPlayerInput::IsOnPath(PathGraph * graph) {
 // Depth-first search through the graph from the node towards the node that
 // contains from; path holds the nodes so far (depth of them), length their
 // length. A shorter path than bestPathLength replaces the current one. Each node
-// caches its remaining length in somethingInScratchPad (negative: not
+// caches its remaining length in remainingLengths (negative: not
 // searched, 0: no way). *best receives the shortest remaining length.
 // Each recursive call takes a child pointer local (it puts the node in ecx,
 // so the two calls of the cached branch stay two blocks that share the push
@@ -969,17 +969,17 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 				continue;
 			}
 			path[depth] = node->neighbours[j];
-			if (this->somethingInScratchPad[path[depth]] != 0.0f) {
+			if (this->remainingLengths[path[depth]] != 0.0f) {
 				float next = vDist(&graph->nodes[path[depth]].position, to) + length;
-				if (this->somethingInScratchPad[path[depth]] < 0.0f) {
+				if (this->remainingLengths[path[depth]] < 0.0f) {
 					float rest;
 					PathNode * child = &graph->nodes[path[depth]];
 					if (this->SearchGraph(graph, child, from, path, depth + 1, next, &child->position, &rest, graphIndex)) {
 						found = TRUE;
 						if (rest == 0.0f) {
-							this->somethingInScratchPad[path[depth]] = 0.0f;
+							this->remainingLengths[path[depth]] = 0.0f;
 						} else {
-							this->somethingInScratchPad[path[depth]] = rest;
+							this->remainingLengths[path[depth]] = rest;
 							if (shortest == 0.0f) {
 								shortest = rest;
 							} else if (shortest > rest) {
@@ -987,13 +987,13 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 							}
 						}
 					} else {
-						this->somethingInScratchPad[path[depth]] = 0.0f;
+						this->remainingLengths[path[depth]] = 0.0f;
 					}
 				} else {
-					float total = next + this->somethingInScratchPad[path[depth]];
+					float total = next + this->remainingLengths[path[depth]];
 					if (total < this->bestPathLength) {
 						float rest;
-						shortest = this->somethingInScratchPad[path[depth]];
+						shortest = this->remainingLengths[path[depth]];
 						if (this->pathGraph == graphIndex) {
 							UINT n = path[depth];
 							for (k = 0; k < this->pathNodeCount; k++) {

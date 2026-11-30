@@ -380,8 +380,8 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	TransformVertex((float *)&position, (float *)&position);
 	camera->trackingCameraPos = position;
 	camera->pos = position;
-	*(D3DVECTOR *)camera->unknown0x44 = position;
-	*(D3DVECTOR *)camera->unknown0x50 = position;
+	*(D3DVECTOR *)camera->cameraPosition = position;
+	*(D3DVECTOR *)camera->savedCameraPosition_MAYBE = position;
 	position.y = 0.0f;
 	position.x = this->fpOffset.x;
 	if (this->mode <= 1 || this->mode >= 3) {
@@ -392,8 +392,8 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	TransformVertex((float *)&position, (float *)&position);
 	camera->fpCameraPos = position;
 	camera->target = position;
-	*(D3DVECTOR *)camera->unknown0x5C = position;
-	*(D3DVECTOR *)camera->unknown0x68 = position;
+	*(D3DVECTOR *)camera->cameraTarget = position;
+	*(D3DVECTOR *)camera->savedCameraTarget_MAYBE = position;
 	PopMatrix();
 	switch (this->roll) {
 	case 1:
@@ -412,16 +412,16 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	int angle = (int)(roll * 182.04445f);
 	camera->finalRoll = angle;
 	camera->roll = angle;
-	camera->unknown0x7C = angle;
-	camera->unknown0x80 = angle;
+	camera->cameraRoll = angle;
+	camera->savedCameraRoll_MAYBE = angle;
 	this->frame += 1.0f;
 	float last = (float)this->anims[k]->frameCount - 1.0f;
 	if (this->frame > last) {
 		this->frame = last;
 	}
 	camera->finalFov = block.fov;
-	camera->unknown0x74 = block.fov;
-	camera->unknown0x78 = block.fov;
+	camera->cameraFov = block.fov;
+	camera->savedCameraFov_MAYBE = block.fov;
 }
 
 // Address: 0x0006D770

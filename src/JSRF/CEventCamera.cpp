@@ -114,14 +114,14 @@ DWORD CEventCamera::packVec4(D3DVECTOR4 * v) {
 // Status: matching
 void CEventCamera::Exec0Event() {
 	this->copySomeVectors();
-	this->unknown0x44[0] = this->from.x;
-	this->unknown0x44[1] = this->from.y;
-	this->unknown0x44[2] = this->from.z;
-	this->unknown0x5C[0] = this->to.x;
-	this->unknown0x5C[1] = this->to.y;
-	this->unknown0x5C[2] = this->to.z;
-	this->unknown0x74 = this->fov;
-	this->unknown0x7C = this->angle;
+	this->cameraPosition[0] = this->from.x;
+	this->cameraPosition[1] = this->from.y;
+	this->cameraPosition[2] = this->from.z;
+	this->cameraTarget[0] = this->to.x;
+	this->cameraTarget[1] = this->to.y;
+	this->cameraTarget[2] = this->to.z;
+	this->cameraFov = this->fov;
+	this->cameraRoll = this->angle;
 	if (this->done == 0) {
 		int reached = 0;
 		for (int i = 0; i < 4; i++) {
@@ -201,7 +201,7 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 		} else {
 			g_stageRegions.UpdateVisibleRegions(&farAway);
 		}
-		g_lightStack.LoadLightSettings((D3DVECTOR *)&this->unknown0x44);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_textureSlots.SetKey100Index(g_lightStack.ptrIntoArray1->key100Index);
 		g_textureSlots.SetKey101Index(g_lightStack.ptrIntoArray1->key101Index);

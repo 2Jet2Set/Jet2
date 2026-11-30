@@ -81,7 +81,7 @@ int CPlayer::UpdateSkateState(int variant_MAYBE) {
 			return 1;
 		}
 	}
-	if (getSomeButtonOrStateMask() & 0x10000) {
+	if (getInputMask_MAYBE() & 0x10000) {
 		jump_MAYBE(0);
 		return 0;
 	}
@@ -385,7 +385,7 @@ void CPlayer::UpdateSkate() {
 			if (this->boostTimer != 0) {
 				goto noSpin;
 			}
-			if (!(getSomeButtonOrStateMask() & 0x80000)) {
+			if (!(getInputMask_MAYBE() & 0x80000)) {
 				goto noSpin;
 			}
 		}
@@ -572,7 +572,7 @@ void CPlayer::UpdateSkate() {
 				this->idleTimer = 0;
 			} else {
 				this->idleTimer++;
-				if ((getSomeButtonOrStateMask() & 0x540004) == 0 && vNorm((D3DVECTOR *)&this->triangleMoveX) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
+				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm((D3DVECTOR *)&this->triangleMoveX) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
 					this->standingIdle_MAYBE = 1;
 				}
 			}

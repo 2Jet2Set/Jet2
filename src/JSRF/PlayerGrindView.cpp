@@ -303,7 +303,7 @@ int CPlayer::UpdateGrind() {
 		}
 		return 1;
 	}
-	if (getSomeButtonOrStateMask() & 0x10000) {
+	if (getInputMask_MAYBE() & 0x10000) {
 		if (this->verticalGrind != 0) {
 			jump_MAYBE(3);
 			return 1;
@@ -311,7 +311,7 @@ int CPlayer::UpdateGrind() {
 		jump_MAYBE(2);
 		return 1;
 	}
-	if ((getSomeButtonOrStateMask() & 0x200000) && (this->railFlags & 2) && this->speedForwards > 0.0f && LandOnGrindSurface()) {
+	if ((getInputMask_MAYBE() & 0x200000) && (this->railFlags & 2) && this->speedForwards > 0.0f && LandOnGrindSurface()) {
 		StartHalfpipeSkate(1, 0, 0, 0.0f);
 		return 1;
 	}
@@ -344,7 +344,7 @@ int CPlayer::UpdateGrind() {
 			yTrick = TRUE;
 		}
 	}
-	if ((getSomeButtonOrStateMask() & 0x80000) || yTrick) {
+	if ((getInputMask_MAYBE() & 0x80000) || yTrick) {
 		if (GRIND(this)->trickWindowOpen_MAYBE == 0) {
 			timer = GRIND(this)->grindComboTimer;
 			if ((timer >= GRIND(this)->trickWindowStart && timer <= GRIND(this)->trickWindowEnd) || timer > GRIND(this)->trickWindowTimeout) {
@@ -366,7 +366,7 @@ int CPlayer::UpdateGrind() {
 			GRIND(this)->trickWindowOpen_MAYBE = 1;
 		}
 	} else {
-		if (!(getSomeButtonOrStateMask() & 0x100000) && !xTrick) {
+		if (!(getInputMask_MAYBE() & 0x100000) && !xTrick) {
 			goto done;
 		}
 		if (GRIND(this)->trickWindowOpen_MAYBE == 0) {

@@ -1406,7 +1406,7 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 			mysteryTapesAllocated = (DWORD *)table;
 			memset(table, 0, layout->mysteryTapes.count * 4);
 		}
-		g_lpActMan->SetGlobal((eGLOBAL)0x19F, layout->unknown);
+		g_lpActMan->SetGlobal((eGLOBAL)0x19F, layout->global19FValue_MAYBE);
 		g_lpActMan->SetGlobal(eGLOBAL_EXITMISSION_MAYBE, 0);
 		((StageBin *)stageFile)->SetExtraTextures();
 		g_CarriedBall.Reset();
@@ -6149,7 +6149,7 @@ void CMissionManager::Exec0Default() {
 // Address: 0x0004EFA0
 // Status: matching
 // Step 0: starts loading the first mission.
-void __fastcall switchD_0004ef98::caseD_0(CMissionManager * manager) {
+void __fastcall missionSteps::loadFirstMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 	if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING) != 0) {
@@ -6165,7 +6165,7 @@ void __fastcall switchD_0004ef98::caseD_0(CMissionManager * manager) {
 // Status: matching
 // Mission manager switch case 1: waits until the mission has finished its
 // loading phase, finishes setup and retires the loading screen.
-void __fastcall switchD_0004ef98::caseD_1(CMissionManager * manager) {
+void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
@@ -6187,7 +6187,7 @@ void __fastcall switchD_0004ef98::caseD_1(CMissionManager * manager) {
 // Address: 0x0004F010
 // Status: matching
 // Step 2: loads the next mission (the existing one has been destroyed).
-void __fastcall switchD_0004ef98::caseD_2(CMissionManager * manager) {
+void __fastcall missionSteps::loadNextMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_NEXTMISSIONDIGITS34), FALSE);
 	g_lpProgress->Show(0, 1);
@@ -6197,7 +6197,7 @@ void __fastcall switchD_0004ef98::caseD_2(CMissionManager * manager) {
 // Address: 0x0004F060
 // Status: matching
 // Step 4: once the old mission is gone, shows the loading screen.
-void __fastcall switchD_0004ef98::caseD_4(CMissionManager * manager) {
+void __fastcall missionSteps::waitOldMissionGone(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		if (g_lpActMan->GetGlobal((eGLOBAL)10) != 0) {
@@ -6213,7 +6213,7 @@ void __fastcall switchD_0004ef98::caseD_4(CMissionManager * manager) {
 // Address: 0x0004F0B0
 // Status: matching
 // Step 5: waits for the new mission to finish loading.
-void __fastcall switchD_0004ef98::caseD_5(CMissionManager * manager) {
+void __fastcall missionSteps::waitNextMissionLoad(CMissionManager * manager) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
 		((MissionManagerFields *)manager)->execSwitchValue = 6;
@@ -6223,7 +6223,7 @@ void __fastcall switchD_0004ef98::caseD_5(CMissionManager * manager) {
 // Address: 0x00055600
 // Status: matching
 // Mission manager switch case 6: replaces the old mission with the next one.
-void __fastcall switchD_0004ef98::caseD_6(CMissionManager * manager) {
+void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	g_lpActMan->SwapActID(eACTID_MISSION, eACTID_NEXTMISSION);
 	if (mgr->needsToResetSomeGlobals != 0) {
@@ -6246,7 +6246,7 @@ void __fastcall switchD_0004ef98::caseD_6(CMissionManager * manager) {
 // next mission), reloads the shared textures first (next mission 0x60, the
 // chapter intro) or goes on to load the next mission; while a replacement
 // exists, waits for the old one to go.
-void __fastcall switchD_0004ef98::caseD_7(CMissionManager * manager) {
+void __fastcall missionSteps::runMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	CMission * next = (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
@@ -6277,7 +6277,7 @@ void __fastcall switchD_0004ef98::caseD_7(CMissionManager * manager) {
 // Address: 0x0004F180
 // Status: matching
 // Step 8: queues the pressor texture file once the file reads are idle.
-void __fastcall switchD_0004ef98::caseD_8(CMissionManager * manager) {
+void __fastcall missionSteps::queuePressorTexture(CMissionManager * manager) {
 	if (!IsReadPending()) {
 		if (FileQueue(eFILETYPE_MARKPRESSORTEX, 2)) {
 			((MissionManagerFields *)manager)->execSwitchValue = 9;
@@ -6289,7 +6289,7 @@ void __fastcall switchD_0004ef98::caseD_8(CMissionManager * manager) {
 // Address: 0x0004F1C0
 // Status: matching
 // Step 9: waits for the pressor texture file.
-void __fastcall switchD_0004ef98::caseD_9(CMissionManager * manager) {
+void __fastcall missionSteps::waitPressorTexture(CMissionManager * manager) {
 	if (FileCheck(eFILETYPE_MARKPRESSORTEX, 2)) {
 		((MissionManagerFields *)manager)->execSwitchValue = 2;
 	}
@@ -6299,7 +6299,7 @@ void __fastcall switchD_0004ef98::caseD_9(CMissionManager * manager) {
 // Status: matching
 // Step 0xA (debug key editor, apparently unused): starts the editor on the
 // four players' characters.
-void __fastcall switchD_0004ef98::caseD_a(CMissionManager * manager) {
+void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	mgr->keyStringIndices[0] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1) + 1;
 	mgr->keyStringIndices[1] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P2) + 1;
@@ -6322,7 +6322,7 @@ void __fastcall switchD_0004ef98::caseD_a(CMissionManager * manager) {
 // pressing the third button reads the four key files into allocations and
 // hands them to the globals, then goes on to create the mission (step 0xC). A
 // missing file frees everything again and stays in the editor.
-void __fastcall switchD_0004ef98::caseD_b(CMissionManager * manager) {
+void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	MoveKeyHighlight(mgr);
 	EditKeyNumber(mgr, 0, mgr->keyStringIndices[0] > 0);
@@ -6371,7 +6371,7 @@ void __fastcall switchD_0004ef98::caseD_b(CMissionManager * manager) {
 // Address: 0x0004F570
 // Status: matching
 // Step 0xC: creates the mission once the key files are in.
-void __fastcall switchD_0004ef98::caseD_c(CMissionManager * manager) {
+void __fastcall missionSteps::createKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 	((MissionManagerFields *)manager)->execSwitchValue = 0xD;
 }
@@ -6379,7 +6379,7 @@ void __fastcall switchD_0004ef98::caseD_c(CMissionManager * manager) {
 // Address: 0x00055670
 // Status: matching
 // Mission manager switch case 0xD.
-void __fastcall switchD_0004ef98::caseD_d(CMissionManager * manager) {
+void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
@@ -6401,7 +6401,7 @@ void __fastcall switchD_0004ef98::caseD_d(CMissionManager * manager) {
 // Mission manager switch case 0xE: when no mission exists, hands each active
 // player's block to a fresh allocation, stores them as globals and creates the
 // mission from the chapter and mission digits.
-void __fastcall switchD_0004ef98::caseD_e(CMissionManager * manager) {
+void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		for (UINT i = 0; i < 4; i++) {
@@ -6438,7 +6438,7 @@ void __fastcall switchD_0004ef98::caseD_e(CMissionManager * manager) {
 // Address: 0x0004F5B0
 // Status: matching
 // Step 0xF: waits for the mission to end.
-void __fastcall switchD_0004ef98::caseD_f(CMissionManager * manager) {
+void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * manager) {
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		((MissionManagerFields *)manager)->execSwitchValue = 0x10;
 	}
@@ -6451,7 +6451,7 @@ void __fastcall switchD_0004ef98::caseD_f(CMissionManager * manager) {
 // player's saved range at the block of the mission manager's child 0xB,
 // restarts the block (state 1, offset 0x34) and removes the manager's first
 // child.
-void __fastcall switchD_0004ef98::caseD_10(CMissionManager * manager) {
+void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	for (UINT i = 0; i < 4; i++) {
 		if (mgr->keyStringIndices[i] <= 0 || mgr->keyIntIndices[i] != 0) {
@@ -6487,7 +6487,7 @@ void __fastcall switchD_0004ef98::caseD_10(CMissionManager * manager) {
 // the saved range) to D:\KeyNN.dat and ends the manager. The separate field
 // subobject view keeps the original null check before deleting the action:
 // accesses through a full manager view make VC7 remove that check.
-void __fastcall switchD_0004ef98::caseD_11(CMissionManager * manager) {
+void __fastcall missionSteps::runKeySave_MAYBE(CMissionManager * manager) {
 	MissionKeyEditorFields * mgr = (MissionKeyEditorFields *)((BYTE *)manager + sizeof(CActBase));
 	MoveKeyHighlight(mgr);
 	EditKeyNumber(mgr, 0, mgr->keyEditable[0] != 0);
@@ -6514,7 +6514,7 @@ void __fastcall switchD_0004ef98::caseD_11(CMissionManager * manager) {
 // Address: 0x0004F8E0
 // Status: matching
 // Step 0x12 (title demo): queues the title file once the file reads are idle.
-void __fastcall switchD_0004ef98::caseD_12(CMissionManager * manager) {
+void __fastcall missionSteps::queueTitleFile(CMissionManager * manager) {
 	if (!IsReadPending()) {
 		FileQueue(eFILETYPE_TITLE, 0);
 		((MissionManagerFields *)manager)->execSwitchValue = 0x13;
@@ -6524,7 +6524,7 @@ void __fastcall switchD_0004ef98::caseD_12(CMissionManager * manager) {
 // Address: 0x0004F900
 // Status: matching
 // Step 0x13: when the title file has loaded, starts the demo.
-void __fastcall switchD_0004ef98::caseD_13(CMissionManager * manager) {
+void __fastcall missionSteps::startTitleDemo(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
 	if (FileCheck(eFILETYPE_TITLE, 0)) {
 		mgr->titleFileLoaded = 1;
@@ -6536,7 +6536,7 @@ void __fastcall switchD_0004ef98::caseD_13(CMissionManager * manager) {
 // Address: 0x0004F970
 // Status: matching
 // Step 0x14: ends the manager when the demo is over.
-void __fastcall switchD_0004ef98::caseD_14(CMissionManager * manager) {
+void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 	if (g_lpActMan->GetAction(eACTID_DEMOINITIALIZER) == NULL && manager != NULL) {
 		manager->SetDelete(manager);
 		manager->SetDeleteChild(manager->m_lpChild);
@@ -7129,7 +7129,7 @@ found:
 // Status: matching
 CharPreviewTexture::CharPreviewTexture(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
-	fromActMan = g_lpActMan->unknown0x8838;
+	fromActMan = g_lpActMan->m_depthBufferKey0_MAYBE;
 	lpMiscFile = FileGet(eFILETYPE_MISC, 0, 5, 3);
 	cameraFrame = 0;
 	cameraActive = 0;
@@ -7156,10 +7156,10 @@ void CharPreviewTexture::DrawListDefault(unsigned phase) {
 		}
 		g_lpActMan->ClearScreen();
 		g_pMGameGLInterface->setViewport(&m_Viewport);
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}
@@ -7229,14 +7229,14 @@ void CharPreviewTexture::Exec0Default() {
 			out = in;
 		}
 		PopMatrix();
-		unknown0x44[0] = out.position.x;
-		unknown0x44[1] = out.position.y;
-		unknown0x44[2] = out.position.z;
-		unknown0x5C[0] = out.direction.x;
-		unknown0x5C[1] = out.direction.y;
-		unknown0x5C[2] = out.direction.z;
-		unknown0x74    = out.fov;
-		unknown0x7C    = out.roll;
+		cameraPosition[0] = out.position.x;
+		cameraPosition[1] = out.position.y;
+		cameraPosition[2] = out.position.z;
+		cameraTarget[0] = out.direction.x;
+		cameraTarget[1] = out.direction.y;
+		cameraTarget[2] = out.direction.z;
+		cameraFov    = out.fov;
+		cameraRoll    = out.roll;
 	}
 }
 
@@ -7283,14 +7283,14 @@ void CharPreviewView::Exec0Default() {
 			out = in;
 		}
 		PopMatrix();
-		unknown0x44[0] = out.position.x;
-		unknown0x44[1] = out.position.y;
-		unknown0x44[2] = out.position.z;
-		unknown0x5C[0] = out.direction.x;
-		unknown0x5C[1] = out.direction.y;
-		unknown0x5C[2] = out.direction.z;
-		unknown0x74    = out.fov;
-		unknown0x7C    = out.roll;
+		cameraPosition[0] = out.position.x;
+		cameraPosition[1] = out.position.y;
+		cameraPosition[2] = out.position.z;
+		cameraTarget[0] = out.direction.x;
+		cameraTarget[1] = out.direction.y;
+		cameraTarget[2] = out.direction.z;
+		cameraFov    = out.fov;
+		cameraRoll    = out.roll;
 	}
 }
 
@@ -7356,9 +7356,9 @@ void CharPreviewView::Exec1Default() {
 		if (subject == NULL || subject->pose_MAYBE == NULL) {
 			continue;
 		}
-		PosePreviewCamera(subject, unknown0x44, unknown0x5C);
-		unknown0x74    = 0x3555;
-		unknown0x7C    = 0;
+		PosePreviewCamera(subject, cameraPosition, cameraTarget);
+		cameraFov    = 0x3555;
+		cameraRoll    = 0;
 	}
 }
 
@@ -7409,10 +7409,10 @@ void CharPreviewView::DrawListDefault(unsigned phase) {
 		}
 		g_lpActMan->ClearScreen();
 		g_pMGameGLInterface->setViewport(&m_Viewport);
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -7479,14 +7479,14 @@ void CCharacterSelect_child::Exec0Default() {
 			out = in;
 		}
 		PopMatrix();
-		unknown0x44[0] = out.position.x;
-		unknown0x44[1] = out.position.y;
-		unknown0x44[2] = out.position.z;
-		unknown0x5C[0] = out.direction.x;
-		unknown0x5C[1] = out.direction.y;
-		unknown0x5C[2] = out.direction.z;
-		unknown0x74    = out.fov;
-		unknown0x7C    = out.roll;
+		cameraPosition[0] = out.position.x;
+		cameraPosition[1] = out.position.y;
+		cameraPosition[2] = out.position.z;
+		cameraTarget[0] = out.direction.x;
+		cameraTarget[1] = out.direction.y;
+		cameraTarget[2] = out.direction.z;
+		cameraFov    = out.fov;
+		cameraRoll    = out.roll;
 	}
 }
 
@@ -7494,10 +7494,10 @@ void CCharacterSelect_child::Exec0Default() {
 // Status: matching
 void CCharacterSelect_child::DrawListDefault(unsigned phase) {
 	if (cameraActive != 0 && phase == 0x13) {
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}
@@ -7652,28 +7652,28 @@ void CMissionChild1Child2::DrawListEvent(unsigned phase) {
 			RotateZ(subject->angles[2]);
 			RotateY(subject->angles[1] + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
-			TransformVertex(unknown0x44, offset);
-			unknown0x5C[0] = subject->position.x;
-			unknown0x5C[1] = subject->position.y;
-			unknown0x5C[2] = subject->position.z;
-			unknown0x74 = 0x2000;
-			unknown0x7C = 0xAAA;
+			TransformVertex(cameraPosition, offset);
+			cameraTarget[0] = subject->position.x;
+			cameraTarget[1] = subject->position.y;
+			cameraTarget[2] = subject->position.z;
+			cameraFov = 0x2000;
+			cameraRoll = 0xAAA;
 			PopMatrix();
 			CMissionChild1Child1 * projectile = (CMissionChild1Child1 *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
-				unknown0x5C[0] = projectile->position.x;
-				unknown0x5C[1] = projectile->position.y;
-				unknown0x5C[2] = projectile->position.z;
+				cameraTarget[0] = projectile->position.x;
+				cameraTarget[1] = projectile->position.y;
+				cameraTarget[2] = projectile->position.z;
 			}
 			cameraActive = 1;
 		}
 	}
 	if (cameraActive != 0 && phase == 0x13) {
 		g_pMGameGLInterface->setViewport(NULL);
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}
@@ -7784,14 +7784,14 @@ void CMissionChild2Child::Exec1Event() {
 		out = in;
 	}
 	PopMatrix();
-	unknown0x44[0] = out.position.x;
-	unknown0x44[1] = out.position.y;
-	unknown0x44[2] = out.position.z;
-	unknown0x5C[0] = out.direction.x;
-	unknown0x5C[1] = out.direction.y;
-	unknown0x5C[2] = out.direction.z;
-	unknown0x74    = out.fov;
-	unknown0x7C    = out.roll;
+	cameraPosition[0] = out.position.x;
+	cameraPosition[1] = out.position.y;
+	cameraPosition[2] = out.position.z;
+	cameraTarget[0] = out.direction.x;
+	cameraTarget[1] = out.direction.y;
+	cameraTarget[2] = out.direction.z;
+	cameraFov    = out.fov;
+	cameraRoll    = out.roll;
 }
 
 // Address: 0x00051130
@@ -7799,10 +7799,10 @@ void CMissionChild2Child::Exec1Event() {
 void CMissionChild2Child::DrawListEvent(unsigned phase) {
 	if (phase == 0x13) {
 		g_pMGameGLInterface->setViewport(NULL);
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}
@@ -7970,18 +7970,18 @@ void CMissionChild3Child2::Exec1Event() {
 			RotateZ(subject->angles[2]);
 			RotateY(subject->angles[1] + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
-			TransformVertex(unknown0x44, offset);
-			unknown0x5C[0] = subject->position.x;
-			unknown0x5C[1] = subject->position.y;
-			unknown0x5C[2] = subject->position.z;
-			unknown0x74 = 0x2000;
-			unknown0x7C = 0xAAA;
+			TransformVertex(cameraPosition, offset);
+			cameraTarget[0] = subject->position.x;
+			cameraTarget[1] = subject->position.y;
+			cameraTarget[2] = subject->position.z;
+			cameraFov = 0x2000;
+			cameraRoll = 0xAAA;
 			PopMatrix();
 			CMissionChild3Child1 * projectile = (CMissionChild3Child1 *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
-				unknown0x5C[0] = projectile->position.x;
-				unknown0x5C[1] = projectile->position.y;
-				unknown0x5C[2] = projectile->position.z;
+				cameraTarget[0] = projectile->position.x;
+				cameraTarget[1] = projectile->position.y;
+				cameraTarget[2] = projectile->position.z;
 			}
 		}
 	}
@@ -7992,10 +7992,10 @@ void CMissionChild3Child2::Exec1Event() {
 void CMissionChild3Child2::DrawListEvent(unsigned phase) {
 	if (cameraActive != 0 && phase == 0x13) {
 		g_pMGameGLInterface->setViewport(NULL);
-		g_pMGameGLInterface->SetProjection(unknown0x74, 1.0f, 5000.0f);
-		LookAt(unknown0x44, unknown0x5C, unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)unknown0x44);
+		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
+		LookAt(cameraPosition, cameraTarget, cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}
@@ -8283,12 +8283,12 @@ CMission::SwitcherMethod CMission::fMissionEventMethods[119] = {
 // The 21 steps of the mission manager's state machine (execSwitchValue); step 3 is
 // step 1 (the linker folded the identical bodies).
 void (__fastcall * stepTable[21])(CMissionManager *) = {
-	switchD_0004ef98::caseD_0, switchD_0004ef98::caseD_1, switchD_0004ef98::caseD_2, switchD_0004ef98::caseD_1,
-	switchD_0004ef98::caseD_4, switchD_0004ef98::caseD_5, switchD_0004ef98::caseD_6, switchD_0004ef98::caseD_7,
-	switchD_0004ef98::caseD_8, switchD_0004ef98::caseD_9, switchD_0004ef98::caseD_a, switchD_0004ef98::caseD_b,
-	switchD_0004ef98::caseD_c, switchD_0004ef98::caseD_d, switchD_0004ef98::caseD_e, switchD_0004ef98::caseD_f,
-	switchD_0004ef98::caseD_10, switchD_0004ef98::caseD_11, switchD_0004ef98::caseD_12, switchD_0004ef98::caseD_13,
-	switchD_0004ef98::caseD_14
+	missionSteps::loadFirstMission, missionSteps::finishMissionLoad, missionSteps::loadNextMission, missionSteps::finishMissionLoad,
+	missionSteps::waitOldMissionGone, missionSteps::waitNextMissionLoad, missionSteps::swapInNextMission, missionSteps::runMission,
+	missionSteps::queuePressorTexture, missionSteps::waitPressorTexture, missionSteps::startDebugKeyEditor_MAYBE, missionSteps::runDebugKeyEditor_MAYBE,
+	missionSteps::createKeyEditorMission_MAYBE, missionSteps::finishKeyEditorMission_MAYBE, missionSteps::startKeyEditorMission_MAYBE, missionSteps::waitKeyEditorMissionEnd_MAYBE,
+	missionSteps::prepareKeySave_MAYBE, missionSteps::runKeySave_MAYBE, missionSteps::queueTitleFile, missionSteps::startTitleDemo,
+	missionSteps::endTitleDemo
 };
 
 // Functions of neighbouring objects that runNonblockingCmd calls.

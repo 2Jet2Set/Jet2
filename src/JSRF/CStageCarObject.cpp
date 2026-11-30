@@ -230,7 +230,7 @@ void CStageCarObject::DrawListDefault(unsigned phase) {
 				CSysTagManagerChild * tag = g_lpTagManager.find(this->tagID);
 				if (tag->active != 0) {
 					PushMatrix();
-					float dist = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x44, &this->tagPosition);
+					float dist = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition, &this->tagPosition);
 					if (dist < 200.0f) {
 						this->fade = this->fade + 0.033333335f;
 						if (this->fade > 1.0f) {

@@ -97,14 +97,14 @@ void CGraffitiSoulSpawnView::PlaceCamera() {
 
 	int roll = (int)(AngleDiff(this->rollStart, this->rollEnd) * s) + this->rollStart;
 
-	this->unknown0x44[0] = pos.x;
-	this->unknown0x44[1] = pos.y;
-	this->unknown0x44[2] = pos.z;
-	this->unknown0x5C[0] = this->position_MAYBE.x;
-	this->unknown0x5C[1] = this->position_MAYBE.y;
-	this->unknown0x5C[2] = this->position_MAYBE.z;
-	this->unknown0x74    = this->fieldOfView;
-	this->unknown0x7C    = roll;
+	this->cameraPosition[0] = pos.x;
+	this->cameraPosition[1] = pos.y;
+	this->cameraPosition[2] = pos.z;
+	this->cameraTarget[0] = this->position_MAYBE.x;
+	this->cameraTarget[1] = this->position_MAYBE.y;
+	this->cameraTarget[2] = this->position_MAYBE.z;
+	this->cameraFov    = this->fieldOfView;
+	this->cameraRoll    = roll;
 }
 
 // Slot 12 of the vtable: CopSpawnView's method, folded into it at 0x0001E1A0.
@@ -112,7 +112,7 @@ void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0x14:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
 	case 0x13:
@@ -121,10 +121,10 @@ void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 			g_pMGameGLInterface->setRenderTargetFromArray(-1);
 		}
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
-		LookAt(this->unknown0x44, this->unknown0x5C, this->unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->unknown0x44);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
+		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -193,14 +193,14 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	}
 	PopMatrix();
 
-	this->unknown0x44[0] = out.position.x;
-	this->unknown0x44[1] = out.position.y;
-	this->unknown0x44[2] = out.position.z;
-	this->unknown0x5C[0] = out.direction.x;
-	this->unknown0x5C[1] = out.direction.y;
-	this->unknown0x5C[2] = out.direction.z;
-	this->unknown0x74    = out.fov;
-	this->unknown0x7C    = out.roll;
+	this->cameraPosition[0] = out.position.x;
+	this->cameraPosition[1] = out.position.y;
+	this->cameraPosition[2] = out.position.z;
+	this->cameraTarget[0] = out.direction.x;
+	this->cameraTarget[1] = out.direction.y;
+	this->cameraTarget[2] = out.direction.z;
+	this->cameraFov    = out.fov;
+	this->cameraRoll    = out.roll;
 }
 
 // Address: 0x00042CA0
@@ -224,7 +224,7 @@ void CGraffitiSoulCollectView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0x14:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
 	case 0x13:
@@ -233,10 +233,10 @@ void CGraffitiSoulCollectView::DrawListFreezeCam(unsigned phase) {
 			g_pMGameGLInterface->setRenderTargetFromArray(-1);
 		}
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
-		LookAt(this->unknown0x44, this->unknown0x5C, this->unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->unknown0x44);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
+		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;

@@ -183,7 +183,7 @@ struct MissionBin {
 // a direction (0x90 bytes at least)
 struct PlayerModel : Progress {
 	float     shaderValues[4]; // 0x74, shader values of the parts (DrawPlayer)
-	D3DVECTOR shadowDirection; // 0x84, direction of the shadow model (anotherCurrentPlayerFile)
+	D3DVECTOR shadowDirection; // 0x84, direction of the shadow model (shadowModel)
 };
 
 // One of the ten parts in the current player file (0x250 bytes)

@@ -391,10 +391,10 @@ CMarkCamera::~CMarkCamera() {
 // Takes the position of the parent's mark.
 void CMarkCamera::Exec1Default() {
 	CPlayerMarker * owner = (CPlayerMarker *)this->getParentAction();
-	this->unknown0x44[0] = owner->markPosition.x;
-	this->unknown0x44[1] = owner->markPosition.y;
-	this->unknown0x44[2] = owner->markPosition.z;
-	this->unknown0x74 = 0x71C;
+	this->cameraPosition[0] = owner->markPosition.x;
+	this->cameraPosition[1] = owner->markPosition.y;
+	this->cameraPosition[2] = owner->markPosition.z;
+	this->cameraFov = 0x71C;
 }
 
 // Address: 0x000BE930
@@ -409,13 +409,13 @@ void CMarkCamera::DrawListDefault(unsigned phase) {
 			g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(owner->markTexture));
 		}
 		g_lpActMan->ClearScreen();
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 200.0f, 5000.0f);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 200.0f, 5000.0f);
 		IdentityMatrix();
 		RotateX(0x4000);
-		SetTranslateTransformed(-this->unknown0x44[0], -this->unknown0x44[1], -this->unknown0x44[2]);
+		SetTranslateTransformed(-this->cameraPosition[0], -this->cameraPosition[1], -this->cameraPosition[2]);
 		TranslateY(200.0f);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->unknown0x44);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}

@@ -39,7 +39,7 @@ struct COptionsPage : CActBase {
 
 	// Not overridden: execute and draw as in the Default state
 	void Exec0CoveredPause()   { Exec0Default(); }
-	void DrawListCoveredPause(unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListCoveredPause(unsigned phase) { DrawListDefault(phase); }
 };
 
 #endif

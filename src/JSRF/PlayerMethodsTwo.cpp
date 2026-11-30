@@ -1356,7 +1356,7 @@ void CPlayer::UpdateTalkTrigger(int talkFlag_MAYBE) {
 		((D3DVECTOR *)this->talkTrigger)->x = this->position.x;
 		((D3DVECTOR *)this->talkTrigger)->y = this->position.y;
 		((D3DVECTOR *)this->talkTrigger)->z = this->position.z;
-		if (this->getSomeButtonOrStateMask() & 0x40000) {
+		if (this->getInputMask_MAYBE() & 0x40000) {
 			g_talkRegistry.AddTalkTrigger((TalkTrigger *)this->talkTrigger, 1, this->talking, talkFlag_MAYBE, this->talkCharacter);
 		} else {
 			g_talkRegistry.AddTalkTrigger((TalkTrigger *)this->talkTrigger, 0, this->talking, talkFlag_MAYBE, this->talkCharacter);
@@ -1772,7 +1772,7 @@ void CPlayer::TakeLockOn() {
 		} else if (this->lockedOn_MAYBE && this->cameraMode != CAMMODE_LOCKON) {
 			this->lockedOn_MAYBE = 0;
 			this->cameraMode = CAMMODE_DEFAULT;
-		} else if (this->getSomeButtonOrStateMask() & 0x400000) {
+		} else if (this->getInputMask_MAYBE() & 0x400000) {
 			if (this->lockedOn_MAYBE) {
 				this->lockedOn_MAYBE = 0;
 				this->cameraMode = CAMMODE_DEFAULT;
@@ -2694,7 +2694,7 @@ void CPlayer::spray_MAYBE() {
 		this->sprayDelay--;
 	}
 	if (this->talkTrigger[7] == 0 && this->talking == 0) {
-		if ((this->getSomeButtonOrStateMask() & 4) || this->sprayHeldLong || this->autoskateSpraying_MAYBE) {
+		if ((this->getInputMask_MAYBE() & 4) || this->sprayHeldLong || this->autoskateSpraying_MAYBE) {
 			wantSpray = TRUE;
 			if (this->sprayDelay == 0) {
 				if (this->cansGreaterOrEqual(1)) {

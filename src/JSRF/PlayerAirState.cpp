@@ -50,14 +50,14 @@ void CPlayer::UpdateHalfpipeSkateState() {
 	int angle = 0;
 	switch (MoveStep(&angle, NULL)) {
 	case 2:
-		if (getSomeButtonOrStateMask() & 0x10) {
+		if (getInputMask_MAYBE() & 0x10) {
 			handplant();
 		} else {
 			grind(0);
 		}
 		break;
 	case 1:
-		if (getSomeButtonOrStateMask() & 0x10000) {
+		if (getInputMask_MAYBE() & 0x10000) {
 			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && (int)this->slopeAngle > 0x238E) {
 				goto halfpipe;
 			}

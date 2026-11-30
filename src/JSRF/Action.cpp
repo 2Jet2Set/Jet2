@@ -984,21 +984,21 @@ void CActBase::SetDeleteChild(CActBase * lpChild) {
 }
 
 // Folded with 0x00011C80 by identical-code folding
-void CActBase::DrawListEvent(unsigned unknown) {}
+void CActBase::DrawListEvent(unsigned phase) {}
 
 // Folded with 0x00011C80 by identical-code folding
-void CActBase::DrawListCoveredPause(unsigned unknown) {}
+void CActBase::DrawListCoveredPause(unsigned phase) {}
 
 // Folded with 0x00011C80 by identical-code folding
-void CActBase::DrawListUncoveredPause(unsigned unknown) {}
+void CActBase::DrawListUncoveredPause(unsigned phase) {}
 
 // Folded with 0x00011C80 by identical-code folding
-void CActBase::DrawListFreezeCam(unsigned unknown) {}
+void CActBase::DrawListFreezeCam(unsigned phase) {}
 
 // Address: 0x00011C80
 // Status: matching
 // Symbol: ?DrawListDefault@CActBase@@UAEXI@Z
-void CActBase::DrawListDefault(unsigned unknown) {}
+void CActBase::DrawListDefault(unsigned phase) {}
 
 // Address: 0x00011C90
 // Status: matching
@@ -1035,16 +1035,16 @@ void CActBase::Exec1UncoveredPause() {}
 // Address: 0x00011CA0
 // Status: matching
 void CDrawBase::copySomeVectors() {
-	unknown0x50[0] = unknown0x44[0];
-	unknown0x50[1] = unknown0x44[1];
-	unknown0x50[2] = unknown0x44[2];
+	savedCameraPosition_MAYBE[0] = cameraPosition[0];
+	savedCameraPosition_MAYBE[1] = cameraPosition[1];
+	savedCameraPosition_MAYBE[2] = cameraPosition[2];
 
-	unknown0x68[0] = unknown0x5C[0];
-	unknown0x68[1] = unknown0x5C[1];
-	unknown0x68[2] = unknown0x5C[2];
+	savedCameraTarget_MAYBE[0] = cameraTarget[0];
+	savedCameraTarget_MAYBE[1] = cameraTarget[1];
+	savedCameraTarget_MAYBE[2] = cameraTarget[2];
 
-	unknown0x74 = unknown0x78;
-	unknown0x7C = unknown0x80;
+	cameraFov = savedCameraFov_MAYBE;
+	cameraRoll = savedCameraRoll_MAYBE;
 }
 
 // Address: 0x00011CE0

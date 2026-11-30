@@ -173,7 +173,7 @@ void CPlayer::UpdateHandplantFrame() {
 	PlaceBackTag();
 	UpdateTalkTrigger(0);
 	SetupSphereQuery();
-	if (this->handplantHeld != 0 && !(getSomeButtonOrStateMask() & 0x10)) {
+	if (this->handplantHeld != 0 && !(getInputMask_MAYBE() & 0x10)) {
 		this->handplantHeld = 0;
 	}
 }
@@ -187,7 +187,7 @@ void CPlayer::UpdateHalfpipeAirState() {
 	spray_MAYBE();
 	FollowTagStamina();
 	int kind = FindPriorityContact(&first, &second);
-	UINT buttons = (BYTE)getSomeButtonOrStateMask();
+	UINT buttons = (BYTE)getInputMask_MAYBE();
 	int angle = 0;
 	int turn = MovePipeAir(&angle, buttons >> 4 & 1);
 	if (g_halfpipeAirContactMethods[kind] != NULL && (this->*g_halfpipeAirContactMethods[kind])(first, second)) {
@@ -256,7 +256,7 @@ void CPlayer::UpdateAirTricks() {
 			HALFPIPE(this)->comboIndex = index + 1;
 		}
 	}
-	if (((getSomeButtonOrStateMask() & 0x100000) || miss) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
+	if (((getInputMask_MAYBE() & 0x100000) || miss) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
 		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
 			AIR(this)->consecutiveAirTricks_MAYBE = 0;
@@ -277,7 +277,7 @@ void CPlayer::UpdateAirTricks() {
 			this->airTricks++;
 		}
 	}
-	if (((getSomeButtonOrStateMask() & 0x80000) || hit) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
+	if (((getInputMask_MAYBE() & 0x80000) || hit) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
 		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
 			AIR(this)->consecutiveAirTricks_MAYBE = 0;

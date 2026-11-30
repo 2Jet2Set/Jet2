@@ -51,14 +51,14 @@ void LTCG_Nop0Arg();
 
 // Address: 0x00012210
 // Status: matching
-CActMan::CActMan(unsigned * unknown1, unsigned unknown2) {
+CActMan::CActMan(unsigned * instance, unsigned window) {
 	// params to CMusashi::Init()
-	this->unknown0x8 = unknown2;
-	this->unknown0xC = unknown1;
+	this->m_musashiWindow = window;
+	this->m_musashiInstance = instance;
 
 	// initialize musashi and inputs
 	g_lpMusashi = new CMusashi();
-	this->m_InitState = g_lpMusashi->Init(unknown0xC, unknown0x8);
+	this->m_InitState = g_lpMusashi->Init(m_musashiInstance, m_musashiWindow);
 	initInputs_MAYBE();
 
 	// setup members
@@ -85,7 +85,7 @@ CActMan::CActMan(unsigned * unknown1, unsigned unknown2) {
 	this->m_bLogosStarted = 0;
 	this->m_bFatal = 0;
 	this->m_bDrawProfilingInfo = 0;
-	this->unknown0x1C = 1;
+	this->m_bRunExtraDrawListCodeNoDemo_MAYBE = 1;
 	this->m_dwAnimCount_MAYBE = 0;
 	this->m_dwAnimStep_MAYBE = 0;
 	this->m_DrawMode = eDRAWMODE_YES;
@@ -101,15 +101,15 @@ CActMan::CActMan(unsigned * unknown1, unsigned unknown2) {
 	g_fRng.seed(0x416c);
 
 	this->unknown0x14 = 0;
-	this->unknown0x8838 = g_textureSlots.CreateDepthBufferKey_MAYBE(0x200);
-	this->unknown0x883C = g_textureSlots.CreateDepthBufferKey_MAYBE(0x80);
+	this->m_depthBufferKey0_MAYBE = g_textureSlots.CreateDepthBufferKey_MAYBE(0x200);
+	this->m_depthBufferKey1_MAYBE = g_textureSlots.CreateDepthBufferKey_MAYBE(0x80);
 }
 
 // Address: 0x00012390
 // Status: matching
 CActMan::~CActMan() {
-	g_textureSlots.ReleaseTexture(unknown0x8838);
-	g_textureSlots.ReleaseTexture(unknown0x883C);
+	g_textureSlots.ReleaseTexture(m_depthBufferKey0_MAYBE);
+	g_textureSlots.ReleaseTexture(m_depthBufferKey1_MAYBE);
 
 	if (m_lpActExecRoot) delete m_lpActExecRoot;
 	if (g_lpMusashi) delete g_lpMusashi;
@@ -165,12 +165,12 @@ void CActMan::ActionExec() {
 
 // Address: 0x00012580
 // Status: matching
-void CActMan::drawOne(CActBase * lpAct, unsigned unknown) {
-	     if (m_bCoveredPause  ) lpAct->DrawListCoveredPause(unknown);
-	else if (m_bEvent         ) lpAct->DrawListEvent(unknown);
-	else if (m_bFreezeCam     ) lpAct->DrawListFreezeCam(unknown);
-	else if (m_bUncoveredPause) lpAct->DrawListUncoveredPause(unknown);
-	else                        lpAct->DrawListDefault(unknown);
+void CActMan::drawOne(CActBase * lpAct, unsigned phase) {
+	     if (m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
+	else if (m_bEvent         ) lpAct->DrawListEvent(phase);
+	else if (m_bFreezeCam     ) lpAct->DrawListFreezeCam(phase);
+	else if (m_bUncoveredPause) lpAct->DrawListUncoveredPause(phase);
+	else                        lpAct->DrawListDefault(phase);
 
 	if (m_bDrawChildren) {
 		StoreMatrix(m_mParentMatrix);
@@ -215,8 +215,8 @@ static inline void sortDrawListInline(CActMan * lpMan) {
 }
 
 // drawOne expanded in place (drawSub)
-static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned unknown) {
-	drawListByMode(lpMan, lpAct, unknown);
+static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
+	drawListByMode(lpMan, lpAct, phase);
 	if (lpMan->m_bDrawChildren) StoreMatrix(lpMan->m_mParentMatrix);
 }
 
@@ -270,7 +270,7 @@ static inline void drawManyByMode(
 // camera. Passes with flag bits 0xC000 are stencil passes (probably shadows):
 // lighting off, drawn with arg1 and then, after +0x190, with arg2, and
 // only when enabled (m_bRunSomeExtraDrawListCode once the demo initializer
-// exists, unknown0x1C before). When bTranslated is set, each pass is drawn
+// exists, m_bRunExtraDrawListCodeNoDemo_MAYBE before). When bTranslated is set, each pass is drawn
 // once as is and once more under the camera's m_vSomeTranslation.
 // The enable test is written as an || of two && terms: a ternary or an
 // if/else on a BOOL compiles to one shared test instead of two compares.
@@ -293,7 +293,7 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 		if (drawFuncArgs[i].flagFilterAny & 0xc000) {
 			// stencil pass
 			CActBase * lpDemoInit = g_lpActMan->m_lpActTbl[eACTID_DEMOINITIALIZER];
-			if (!((lpDemoInit == NULL && this->unknown0x1C) ||
+			if (!((lpDemoInit == NULL && this->m_bRunExtraDrawListCodeNoDemo_MAYBE) ||
 			      (lpDemoInit != NULL && this->m_bRunSomeExtraDrawListCode))) continue;
 			if (g_lighting != FALSE) {
 				g_lighting = FALSE;

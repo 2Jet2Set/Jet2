@@ -155,10 +155,10 @@ void CTrtSoundXbox::SetListenerFromCamera() {
 	memset(&this->listener3D, 0, sizeof(this->listener3D));
 	this->listener3D.dwSize = sizeof(this->listener3D);
 	if (camera != NULL) {
-		this->listener3D.vPosition.x = camera->unknown0x44[0];
-		this->listener3D.vPosition.y = camera->unknown0x44[1];
-		this->listener3D.vPosition.z = camera->unknown0x44[2];
-		vDiff(&diff, (D3DVECTOR *)camera->unknown0x5C, (D3DVECTOR *)camera->unknown0x44);
+		this->listener3D.vPosition.x = camera->cameraPosition[0];
+		this->listener3D.vPosition.y = camera->cameraPosition[1];
+		this->listener3D.vPosition.z = camera->cameraPosition[2];
+		vDiff(&diff, (D3DVECTOR *)camera->cameraTarget, (D3DVECTOR *)camera->cameraPosition);
 		if (vNormalizedEx(&diff, &diff) > 0.0f) {
 			this->listener3D.vOrientFront = diff;
 			goto done;
@@ -184,10 +184,10 @@ void CTrtSoundXbox::SetListenerFromEvent() {
 	memset(&this->listener3D, 0, sizeof(this->listener3D));
 	this->listener3D.dwSize = sizeof(this->listener3D);
 	if (camera != NULL) {
-		this->listener3D.vPosition.x = camera->unknown0x44[0];
-		this->listener3D.vPosition.y = camera->unknown0x44[1];
-		this->listener3D.vPosition.z = camera->unknown0x44[2];
-		vDiff(&diff, (D3DVECTOR *)camera->unknown0x5C, (D3DVECTOR *)camera->unknown0x44);
+		this->listener3D.vPosition.x = camera->cameraPosition[0];
+		this->listener3D.vPosition.y = camera->cameraPosition[1];
+		this->listener3D.vPosition.z = camera->cameraPosition[2];
+		vDiff(&diff, (D3DVECTOR *)camera->cameraTarget, (D3DVECTOR *)camera->cameraPosition);
 		if (vNormalizedEx(&diff, &diff) > 0.0f) {
 			this->listener3D.vOrientFront = diff;
 			goto done;

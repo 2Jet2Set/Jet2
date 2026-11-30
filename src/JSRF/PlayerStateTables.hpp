@@ -63,7 +63,7 @@ struct PlayerStatePair {
 // An entry of the table of animations (0x18 bytes): the animation of the
 // current player file set and its alternates (EntryAnimation, EntryAnimationVariant)
 struct PlayerAnimEntry {
-	int  fileIndex;  // index into manyCurrentPlayerFiles
+	int  fileIndex;  // index into animationFiles
 	int  tiredFileIndex;  // the one used while tired (below tiredStamina), or -1
 	int  leanRightFileIndex;  // leaning right (kind 1), or -1
 	int  leanLeftFileIndex;  // leaning left (kind 2), or -1

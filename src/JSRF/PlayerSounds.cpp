@@ -472,7 +472,7 @@ int CPlayer::UpdateWallride() {
 			return 1;
 		}
 	} else {
-		if (getSomeButtonOrStateMask() & 0x10000) {
+		if (getInputMask_MAYBE() & 0x10000) {
 			jump_MAYBE(1);
 			return 1;
 		}
@@ -491,7 +491,7 @@ int CPlayer::UpdateWallride() {
 // Address: 0x000A27C0
 // Status: matching
 int CPlayer::TickWallride() {
-	if (getSomeButtonOrStateMask() & 0x10000) {
+	if (getInputMask_MAYBE() & 0x10000) {
 		jump_MAYBE(1);
 		return 1;
 	}

@@ -253,7 +253,7 @@ void CPlayer::UpdateAir() {
 			this->comboIndex++;
 		}
 	}
-	if (((getSomeButtonOrStateMask() & 0x100000) || yTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x100000) || yTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
 		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
 			AIR(this)->consecutiveAirTricks_MAYBE = 0;
@@ -273,7 +273,7 @@ void CPlayer::UpdateAir() {
 			this->airTricks++;
 		}
 	}
-	if (((getSomeButtonOrStateMask() & 0x80000) || xTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x80000) || xTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
 		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
 			AIR(this)->consecutiveAirTricks_MAYBE = 0;
@@ -708,7 +708,7 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 // Status: matching
 void CPlayer::UpdateAirFrame() {
 	if (AIR(this)->jumpHeld != 0) {
-		AIR(this)->jumpHeld = getSomeButtonOrStateMask() & 1;
+		AIR(this)->jumpHeld = getInputMask_MAYBE() & 1;
 	}
 	UpdateAir();
 	AddStageQuery();

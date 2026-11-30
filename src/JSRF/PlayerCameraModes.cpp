@@ -65,8 +65,8 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	this->eyeDistanceXZ = 1.0f;
 	this->framesWithoutWall = 0;
 	this->lockOnYaw = 0;
-	this->boostTexture0 = g_lpActMan->unknown0x8838;
-	this->boostTexture1 = g_lpActMan->unknown0x883C;
+	this->boostTexture0 = g_lpActMan->m_depthBufferKey0_MAYBE;
+	this->boostTexture1 = g_lpActMan->m_depthBufferKey1_MAYBE;
 	this->miscFile = FileGet(eFILETYPE_MISC, 0, 0, 0);
 	PushIdentityMatrix();
 	g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
@@ -117,14 +117,14 @@ void PlayerCamera::Exec1Default() {
 	if (cameraModeFunctions[this->mode] != NULL) {
 		(this->*cameraModeFunctions[this->mode])();
 	}
-	this->unknown0x44[0] = this->trackingCameraPos.x;
-	this->unknown0x44[1] = this->trackingCameraPos.y;
-	this->unknown0x44[2] = this->trackingCameraPos.z;
-	this->unknown0x5C[0] = this->fpCameraPos.x;
-	this->unknown0x5C[1] = this->fpCameraPos.y;
-	this->unknown0x5C[2] = this->fpCameraPos.z;
-	this->unknown0x74 = this->finalFov;
-	this->unknown0x7C = this->finalRoll;
+	this->cameraPosition[0] = this->trackingCameraPos.x;
+	this->cameraPosition[1] = this->trackingCameraPos.y;
+	this->cameraPosition[2] = this->trackingCameraPos.z;
+	this->cameraTarget[0] = this->fpCameraPos.x;
+	this->cameraTarget[1] = this->fpCameraPos.y;
+	this->cameraTarget[2] = this->fpCameraPos.z;
+	this->cameraFov = this->finalFov;
+	this->cameraRoll = this->finalRoll;
 	this->viewYaw = xyToAngle(this->fpCameraPos.x - this->trackingCameraPos.x, this->fpCameraPos.z - this->trackingCameraPos.z);
 	this->eyeDistance = vDist(&this->fpCameraPos, &this->trackingCameraPos);
 }
@@ -175,17 +175,17 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			g_lpActMan->ClearScreen();
 			g_pMGameGLInterface->setViewport(NULL);
 		}
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
-		LookAt(this->unknown0x44, this->unknown0x5C, this->unknown0x7C);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->unknown0x44);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
+		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
 		g_lightStack.ApplyPartLights(0);
 		g_lpActMan->DrawChildren();
 		break;
 	case 0x14:
 		viewport = &this->m_Viewport;
 		g_pMGameGLInterface->setViewport(viewport);
-		g_pMGameGLInterface->SetProjection(this->unknown0x74, 1.0f, 5000.0f);
+		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		if (player->boostTimer > 0 && (getMissionFlags5Inverted() & 0x80) != 0 && player->movementStateInSomeRange()) {
 			if (this->boostFrame == 1) {
 				PushIdentityMatrix();

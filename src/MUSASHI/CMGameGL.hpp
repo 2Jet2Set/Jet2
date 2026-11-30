@@ -90,7 +90,7 @@ struct CMGameGL {
 	virtual HRESULT __stdcall SetDisplayMode(MGLCLASS * params, BOOL recreate);   // 0x28 0x00155050
 	virtual UINT    __stdcall getPerfCounters(SGraphicsPerformanceCounters * out);   // 0x2C 0x00154CF0
 	virtual void    __stdcall WaitForVBlank(UINT mode);                          // 0x30 0x00154BB0
-	virtual BOOL    __stdcall getSomeBoolFromArray(UINT index);                 // 0x34 0x001548E0
+	virtual BOOL    __stdcall isTextureFormatSupported(UINT index);                 // 0x34 0x001548E0
 	virtual HRESULT __stdcall LoadTexture(UINT slot, TextureDesc * desc);  // 0x38 0x0014F720, loads a texture into a slot
 	virtual void    __stdcall freeOneOrAllOfSomeTextureArray(int index);        // 0x3C 0x0014F6D0
 	virtual UINT    __stdcall StoreMaterial(UINT index, float * data, UINT flags);   // 0x40 0x00150A70

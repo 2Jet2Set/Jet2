@@ -228,7 +228,7 @@ void CPlayer::halfpipeAir() {
 // air state handler and the shared per frame updates (no direct caller).
 void CPlayer::UpdateHalfpipeAirFrame() {
 	if (this->jumpHeld != 0) {
-		this->jumpHeld = this->getSomeButtonOrStateMask() & 1;
+		this->jumpHeld = this->getInputMask_MAYBE() & 1;
 	}
 	this->UpdateAirTricks();
 	this->AddStageQueries();

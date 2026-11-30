@@ -78,7 +78,7 @@ struct CGamepad {
 	virtual HRESULT __stdcall SetCooperativeLevel(DWORD a, DWORD b);                                 // 0x34
 	virtual HRESULT __stdcall GetObjectInfo(DWORD a, DWORD b, DWORD c);                        // 0x38
 	virtual HRESULT __stdcall CopyDeviceInfo(DIDeviceInstance * instance);                  // 0x3C GetDeviceInfo
-	virtual HRESULT __stdcall RunControlPanel(DWORD a, DWORD b);                                 // 0x40 not implemented
+	virtual HRESULT __stdcall RunControlPanel(DWORD reserved1, DWORD reserved2);                                 // 0x40 not implemented
 	virtual HRESULT __stdcall OpenWithId(DWORD hinst, DWORD version, const GamepadId * id);   // 0x44 Initialize
 	virtual HRESULT __stdcall CreateEffect(DWORD a, DWORD b, DWORD c, DWORD d);                   // 0x48 (0x00167CC0)
 	virtual HRESULT __stdcall EnumEffects(DWORD a, DWORD b, DWORD c);                            // 0x4C (0x001526D0)

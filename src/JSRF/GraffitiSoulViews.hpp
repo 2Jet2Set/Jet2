@@ -27,9 +27,9 @@ struct CGraffitiSoulSpawnView : CDrawBase {
 	D3DVECTOR position_MAYBE;   // 0x98, GraffitiSoul::position_MAYBE, the camera target
 	D3DVECTOR cameraPos1_MAYBE; // 0xA4, GraffitiSoul::appearCameraPos1_MAYBE
 	D3DVECTOR cameraPos2_MAYBE; // 0xB0, GraffitiSoul::appearCameraPos2_MAYBE
-	int       rollStart;        // 0xBC, 0x9BE, the roll the camera starts with (written to CDrawBase::unknown0x7C)
+	int       rollStart;        // 0xBC, 0x9BE, the roll the camera starts with (written to CDrawBase::cameraRoll)
 	int       rollEnd;          // 0xC0, -0xC83, the roll it ends with
-	int       fieldOfView;      // 0xC4, 0x471C, copied to CDrawBase::unknown0x74
+	int       fieldOfView;      // 0xC4, 0x471C, copied to CDrawBase::cameraFov
 	float     progress;         // 0xC8, progress 0..1 of the camera move
 	float     progressStep;     // 0xCC, progress step per frame (1/90)
 	unsigned  stage;            // 0xD0, phase: 0 moving, 1 holding

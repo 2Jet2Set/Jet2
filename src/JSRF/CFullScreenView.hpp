@@ -9,7 +9,7 @@ renderer.
 #include "Action.hpp"
 
 struct CFullScreenView : CDrawBase {
-	UINT unknown;
+	UINT childActID;
 
 	virtual ~CFullScreenView();
 	void Exec0Default() { copySomeVectors(); } // tail call to CDrawBase::copySomeVectors
@@ -22,10 +22,10 @@ struct CFullScreenView : CDrawBase {
 	void Exec0UncoveredPause() { Exec0Default(); }
 
 	// draw in Event/CoveredPause/FreezeCam/UncoveredPause states as normal
-	void DrawListEvent          (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListCoveredPause   (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListFreezeCam      (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListUncoveredPause (unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListEvent          (unsigned phase) { DrawListDefault(phase); }
+	void DrawListCoveredPause   (unsigned phase) { DrawListDefault(phase); }
+	void DrawListFreezeCam      (unsigned phase) { DrawListDefault(phase); }
+	void DrawListUncoveredPause (unsigned phase) { DrawListDefault(phase); }
 
 	CFullScreenView(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);
 };

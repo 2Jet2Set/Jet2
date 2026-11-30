@@ -242,14 +242,14 @@ extern SDrawFuncArgs drawFuncArgs[15]; // the draw passes CActMan::drawMany runs
 // Base class of objects serving as the head of a tree of objects to draw
 // recursively
 struct CDrawBase : CActBase {
-	float    unknown0x44[3];
-	float    unknown0x50[3];
-	float    unknown0x5C[3];
-	float    unknown0x68[3];
-	unsigned unknown0x74;
-	unsigned unknown0x78;
-	unsigned unknown0x7C;
-	unsigned unknown0x80;
+	float    cameraPosition[3];
+	float    savedCameraPosition_MAYBE[3];
+	float    cameraTarget[3];
+	float    savedCameraTarget_MAYBE[3];
+	unsigned cameraFov;
+	unsigned savedCameraFov_MAYBE;
+	unsigned cameraRoll;
+	unsigned savedCameraRoll_MAYBE;
 	D3DRECT  m_Viewport;
 	eACTID   m_SomeActID;
 
@@ -333,12 +333,12 @@ enum eGLOBAL {
 #pragma pack(4)
 struct CActMan {
 	char         unknown0x4[4];
-	unsigned     unknown0x8;
-	unsigned *   unknown0xC;
+	unsigned     m_musashiWindow;
+	unsigned *   m_musashiInstance;
 	HRESULT      m_InitState;
 	unsigned     unknown0x14;
 	BOOL         m_bDrawProfilingInfo;
-	int          unknown0x1C;
+	int          m_bRunExtraDrawListCodeNoDemo_MAYBE;
 	BOOL         m_bLogosStarted;
 	BOOL         m_bFatal;
 
@@ -408,8 +408,8 @@ struct CActMan {
 	eACTID       m_CurrentDrawActID;
 	eACTID       m_CurrentDrawSomeActID;
 	float        m_mParentMatrix[16];
-	unsigned     unknown0x8838;
-	unsigned     unknown0x883C;
+	unsigned     m_depthBufferKey0_MAYBE;
+	unsigned     m_depthBufferKey1_MAYBE;
 
 	CActMan(unsigned *, unsigned);
 	virtual ~CActMan();

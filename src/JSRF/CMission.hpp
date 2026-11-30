@@ -201,7 +201,7 @@ struct Cmd {
 struct MissionBinLayout {
 	UINT   stageId;                  // 0x00
 	UINT   missionFlags[5];          // 0x04
-	UINT   unknown;                  // 0x18
+	UINT   global19FValue_MAYBE;               // 0x18
 	BOOL   multipleControllers;      // 0x1C
 	UINT   professorKMode;           // 0x20
 	BYTE   pad_0x24[0x34 - 0x24];
@@ -918,27 +918,27 @@ struct CMissionChild3Child2 : CDrawBase {
 };
 
 
-namespace switchD_0004ef98 {
-	void __fastcall caseD_0(CMissionManager * manager);
-	void __fastcall caseD_1(CMissionManager * manager);
-	void __fastcall caseD_2(CMissionManager * manager);
-	void __fastcall caseD_4(CMissionManager * manager);
-	void __fastcall caseD_5(CMissionManager * manager);
-	void __fastcall caseD_6(CMissionManager * manager);
-	void __fastcall caseD_7(CMissionManager * manager);
-	void __fastcall caseD_8(CMissionManager * manager);
-	void __fastcall caseD_9(CMissionManager * manager);
-	void __fastcall caseD_a(CMissionManager * manager);
-	void __fastcall caseD_b(CMissionManager * manager);
-	void __fastcall caseD_c(CMissionManager * manager);
-	void __fastcall caseD_d(CMissionManager * manager);
-	void __fastcall caseD_e(CMissionManager * manager);
-	void __fastcall caseD_f(CMissionManager * manager);
-	void __fastcall caseD_10(CMissionManager * manager);
-	void __fastcall caseD_11(CMissionManager * manager);
-	void __fastcall caseD_12(CMissionManager * manager);
-	void __fastcall caseD_13(CMissionManager * manager);
-	void __fastcall caseD_14(CMissionManager * manager);
+namespace missionSteps {
+	void __fastcall loadFirstMission(CMissionManager * manager);
+	void __fastcall finishMissionLoad(CMissionManager * manager);
+	void __fastcall loadNextMission(CMissionManager * manager);
+	void __fastcall waitOldMissionGone(CMissionManager * manager);
+	void __fastcall waitNextMissionLoad(CMissionManager * manager);
+	void __fastcall swapInNextMission(CMissionManager * manager);
+	void __fastcall runMission(CMissionManager * manager);
+	void __fastcall queuePressorTexture(CMissionManager * manager);
+	void __fastcall waitPressorTexture(CMissionManager * manager);
+	void __fastcall startDebugKeyEditor_MAYBE(CMissionManager * manager);
+	void __fastcall runDebugKeyEditor_MAYBE(CMissionManager * manager);
+	void __fastcall createKeyEditorMission_MAYBE(CMissionManager * manager);
+	void __fastcall finishKeyEditorMission_MAYBE(CMissionManager * manager);
+	void __fastcall startKeyEditorMission_MAYBE(CMissionManager * manager);
+	void __fastcall waitKeyEditorMissionEnd_MAYBE(CMissionManager * manager);
+	void __fastcall prepareKeySave_MAYBE(CMissionManager * manager);
+	void __fastcall runKeySave_MAYBE(CMissionManager * manager);
+	void __fastcall queueTitleFile(CMissionManager * manager);
+	void __fastcall startTitleDemo(CMissionManager * manager);
+	void __fastcall endTitleDemo(CMissionManager * manager);
 }
 
 #include "../MUSASHI/CQuadBatch.hpp"

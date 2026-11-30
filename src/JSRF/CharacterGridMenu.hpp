@@ -123,10 +123,10 @@ struct CSprite : CActBase {
 	void Exec0CoveredPause()   { Exec0Default(); }
 	void Exec0FreezeCam()      { Exec0Default(); }
 	void Exec0UncoveredPause() { Exec0Default(); }
-	void DrawListEvent         (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListCoveredPause  (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListFreezeCam     (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListUncoveredPause(unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListEvent         (unsigned phase) { DrawListDefault(phase); }
+	void DrawListCoveredPause  (unsigned phase) { DrawListDefault(phase); }
+	void DrawListFreezeCam     (unsigned phase) { DrawListDefault(phase); }
+	void DrawListUncoveredPause(unsigned phase) { DrawListDefault(phase); }
 };
 
 #include "CTrtSoundXbox.hpp"

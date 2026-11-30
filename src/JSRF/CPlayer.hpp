@@ -100,7 +100,7 @@ struct CPlayerInput : CActBase {
 	D3DVECTOR pathGoal;           // 0x8C, goal of the path
 	UINT   pathNodes[0x200];      // 0x98, nodes of the path
 	UINT   pathNodeCount;         // 0x898, their count
-	float * somethingInScratchPad; // 0x89C, cost per node during the search
+	float * remainingLengths; // 0x89C, cost per node during the search
 	float  bestPathLength;        // 0x8A0, length of the best path
 	UINT   controllerIndex;       // 0x8A4
 	DWORD  team;                  // 0x8A8, from the player slot (g_CarriedBall teams)
@@ -401,7 +401,7 @@ struct CPlayer : CPlayerBase {
 	int       bumped; // 0x470
 	int       bumpAnimation; // 0x474
 	int       copHoldTimer; // 0x478
-	int       manyCurrentPlayerFiles[329]; // 0x47C
+	int       animationFiles[329]; // 0x47C
 	Motion * currentPose; // 0x9A0, a pose (NewAnimation)
 	Motion * previousPose; // 0x9A4, a pose (NewAnimation)
 	Motion * scratchPoseA; // 0x9A8, a pose (NewAnimation)
@@ -641,8 +641,8 @@ struct CPlayer : CPlayerBase {
 	int       rightStickHeld_MAYBE; // 0xF18
 	int       standingIdle_MAYBE; // 0xF1C
 	struct PlayerModel * currentPlayerFiles[13]; // 0xF20
-	struct PlayerModel * anotherCurrentPlayerFile; // 0xF54
-	struct PlayerModel * anotherAnotherCurrentPlayerFile; // 0xF58
+	struct PlayerModel * shadowModel; // 0xF54
+	struct PlayerModel * overlayModel_MAYBE; // 0xF58
 	CClothGrid_MAYBE * partObjects[10]; // 0xF5C
 	float     regionValue; // 0xF84
 	int       modelIndex; // 0xF88
@@ -796,7 +796,7 @@ struct CPlayer : CPlayerBase {
 	int   TargetDirectionClass(D3DVECTOR * from, D3DVECTOR * target, int angleX);
 	float StickMagnitude();
 	UINT  StickAngle();
-	UINT  getSomeButtonOrStateMask();
+	UINT  getInputMask_MAYBE();
 	void  SmoothStick(int stick, float limit);
 	UINT  playerRNG(UINT maxNonInclusive);
 	BOOL  IsTurnOverLimit();
@@ -1257,10 +1257,10 @@ struct CMysteryTapeCollectView : CDrawBase {
 // Camera block filled by SampleCameraAnim in CMysteryTapeCollectView's
 // Exec0FreezeCam; only the first eight values are set or read there.
 struct CameraBlock {
-	D3DVECTOR position;  // copied to CDrawBase::unknown0x44
-	D3DVECTOR direction; // copied to CDrawBase::unknown0x5C
-	DWORD     roll;  // 0x3555 on input, copied to CDrawBase::unknown0x7C
-	DWORD     fov;  // copied to CDrawBase::unknown0x74
+	D3DVECTOR position;  // copied to CDrawBase::cameraPosition
+	D3DVECTOR direction; // copied to CDrawBase::cameraTarget
+	DWORD     roll;  // 0x3555 on input, copied to CDrawBase::cameraRoll
+	DWORD     fov;  // copied to CDrawBase::cameraFov
 	DWORD     pad_0x20[8];
 };
 

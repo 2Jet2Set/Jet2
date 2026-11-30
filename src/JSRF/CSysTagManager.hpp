@@ -110,8 +110,8 @@ struct CSysTagManagerChild {
 	CSysTagManagerChild *    nextByID;               // 0x104
 	CSysTagManagerChild * *  prevNext;                // links in CSysTagManager::tagRoot
 	CSysTagManagerChild *    next;                   // 0x10C
-	CSysTagManagerChild * *  unknownList1PrevNext;    // links in CSysTagManager::unknownList1Root
-	CSysTagManagerChild *    unknownList1Next;
+	CSysTagManagerChild * *  secondTagPrevNext_MAYBE;    // links in CSysTagManager::secondTagRoot_MAYBE
+	CSysTagManagerChild *    secondTagNext_MAYBE;
 	TagData                  bin;                    // 0x118, copy of the mission file's record
 };
 
@@ -122,10 +122,10 @@ struct CSysTagManager {
 	CSysTagManagerChild * *  byIDTail[256];        // 0x408, where the next link is stored
 	CSysTagManagerChild *    tagRoot;              // 0x808, every tag
 	CSysTagManagerChild * *  tagPtr;               // 0x80C
-	CSysTagManagerChild *    unknownList1Root;     // 0x810
-	CSysTagManagerChild * *  unknownList1Ptr;      // 0x814
-	TagQuery *           unknownList2Root;     // 0x818
-	TagQuery * *         unknownList2Ptr;      // 0x81C
+	CSysTagManagerChild *    secondTagRoot_MAYBE;     // 0x810
+	CSysTagManagerChild * *  secondTagPtr_MAYBE;      // 0x814
+	TagQuery *           queryRoot;     // 0x818
+	TagQuery * *         queryPtr;      // 0x81C
 
 	CSysTagManager();
 	virtual ~CSysTagManager();

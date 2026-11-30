@@ -39,8 +39,8 @@ struct CSaveMenu : CDrawBase {
 	// (COMDAT), folded by the linker into 0x000AECC0 and 0x000B3DE0.
 	void Exec0CoveredPause()   { Exec0Default(); }
 	void Exec0UncoveredPause() { Exec0Default(); }
-	void DrawListCoveredPause  (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListUncoveredPause(unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListCoveredPause  (unsigned phase) { DrawListDefault(phase); }
+	void DrawListUncoveredPause(unsigned phase) { DrawListDefault(phase); }
 	// Nothing drawn in the FreezeCam state (CDrawBase draws); folded into
 	// 0x00011C80
 	void DrawListFreezeCam(unsigned) {}

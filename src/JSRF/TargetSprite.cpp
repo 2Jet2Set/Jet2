@@ -66,7 +66,7 @@ void CTargetSprite::DrawListDefault(unsigned phase) {
 				float position[3];
 				PushIdentityMatrix();
 				g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
-				LookAt(camera->unknown0x44, camera->unknown0x5C, camera->unknown0x7C);
+				LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
 				TransformVertex(position, (float *)((BYTE *)parent + 0x1024));
 				if (position[2] > 1.0f) {
 					front = TRUE;

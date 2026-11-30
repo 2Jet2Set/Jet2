@@ -379,7 +379,7 @@ inline void CPlayer::DrawListUncoveredPause(unsigned phase) {
 // portal's offset), updates the region members, the histories stickMagnitudeHistory and
 // stickAngleHistory, and the timers, and runs the exec function of the movement state.
 // The getParentAction tests are the bodies of StickMagnitude, StickAngle and
-// getSomeButtonOrStateMask, expanded here.
+// getInputMask_MAYBE, expanded here.
 void CPlayer::Exec0Default() {
 	CPlayerInput * state;
 	PlayerCamera * cam;
@@ -404,7 +404,7 @@ void CPlayer::Exec0Default() {
 		}
 	}
 
-	if (this->getSomeButtonOrStateMask() & 0x400000) {
+	if (this->getInputMask_MAYBE() & 0x400000) {
 		this->cameraBehind_MAYBE = 1;
 	}
 
@@ -433,10 +433,10 @@ void CPlayer::Exec0Default() {
 			this->m_vSomeTranslation[2] = -this->portalMember->destination.z;
 			cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 			if (cam != NULL) {
-				vAdd((D3DVECTOR *)cam->unknown0x44, &this->portalMember->destination);
-				vAdd((D3DVECTOR *)cam->unknown0x50, &this->portalMember->destination);
-				vAdd((D3DVECTOR *)cam->unknown0x5C, &this->portalMember->destination);
-				vAdd((D3DVECTOR *)cam->unknown0x68, &this->portalMember->destination);
+				vAdd((D3DVECTOR *)cam->cameraPosition, &this->portalMember->destination);
+				vAdd((D3DVECTOR *)cam->savedCameraPosition_MAYBE, &this->portalMember->destination);
+				vAdd((D3DVECTOR *)cam->cameraTarget, &this->portalMember->destination);
+				vAdd((D3DVECTOR *)cam->savedCameraTarget_MAYBE, &this->portalMember->destination);
 				vAdd(&cam->pos, &this->portalMember->destination);
 				vAdd(&cam->target, &this->portalMember->destination);
 				vAdd(&cam->trackingCameraPos, &this->portalMember->destination);
@@ -830,7 +830,7 @@ void CPlayer::Exec1Default() {
 	if (this->vsItemPicture != 0) {
 		cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
-			if (this->getSomeButtonOrStateMask() & 0x20000) {
+			if (this->getInputMask_MAYBE() & 0x20000) {
 				FadeWindowPictures(cam->textOverlayID_MAYBE, TRUE);
 				this->vsItemPicture = 0;
 			}
@@ -944,7 +944,7 @@ void CPlayer::Exec1Default() {
 // Address: 0x00081860
 // Status: matching
 // Draws the player for draw phase 5 (the model with its parts, the owned
-// models, the ball and the shadow-like model of anotherCurrentPlayerFile), 13
+// models, the ball and the shadow-like model of shadowModel), 13
 // (the three effects at bones of the model) and 15 and 16. The effect scale
 // in phase 5 interpolates three graphics settings by the camera distance, the
 // depth and the camera angle, each in place. pts holds the screen position,
@@ -1156,9 +1156,9 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				g_alphaBlendEnabled = TRUE;
 				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
 			}
-			TransformVertex((float *)&pts[2], g_lpActMan->m_pCurrentDraw->unknown0x68);
+			TransformVertex((float *)&pts[2], g_lpActMan->m_pCurrentDraw->savedCameraTarget_MAYBE);
 			TransformVertex((float *)&pts[3], (float *)&pts[3]);
-			float dist = vDist(&pts[2], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x5C);
+			float dist = vDist(&pts[2], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraTarget);
 			if (dist < GS(GST_GIZA_CAMTRT_ND)) {
 				dist = GS(GST_GIZA_CAMTRT_NR);
 			} else if (dist > GS(GST_GIZA_CAMTRT_XD)) {
@@ -1175,8 +1175,8 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			} else {
 				GS_LERP(v.z, GST_GIZA_CAMZ_ND, GST_GIZA_CAMZ_XD, GST_GIZA_CAMZ_NR, GST_GIZA_CAMZ_XR);
 			}
-			vDiff(&d[0], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x68, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x50);
-			vDiff(&d[1], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x5C, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x44);
+			vDiff(&d[0], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->savedCameraTarget_MAYBE, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->savedCameraPosition_MAYBE);
+			vDiff(&d[1], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraTarget, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition);
 			vNormalized(&d[0], &d[0]);
 			vNormalized(&d[1], &d[1]);
 			float scale = vDot(&d[0], &d[1]);
@@ -1189,14 +1189,14 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			}
 			scale = scale * this->streakIntensity_MAYBE * v.z * dist;
 			if (this->modelVisible && scale > 0.0f && (getMissionFlags5Inverted() & 0x200)) {
-				TransformNormal((float *)&this->anotherCurrentPlayerFile->shadowDirection, (float *)&this->moveVector);
-				this->anotherCurrentPlayerFile->shaderValues[2] = scale;
-				this->anotherCurrentPlayerFile->alphaOverride = fade;
-				this->anotherCurrentPlayerFile->stage1AlphaOffset = this->regionValue;
-				this->SetModelColour((ModelNode *)this->anotherCurrentPlayerFile->secondMesh, this->modelColour);
-				this->anotherCurrentPlayerFile->DrawAt(this->model(0));
-				this->anotherCurrentPlayerFile->alphaOverride = 1.0f;
-				this->SetModelColour((ModelNode *)this->anotherCurrentPlayerFile->secondMesh, (DWORD)-1);
+				TransformNormal((float *)&this->shadowModel->shadowDirection, (float *)&this->moveVector);
+				this->shadowModel->shaderValues[2] = scale;
+				this->shadowModel->alphaOverride = fade;
+				this->shadowModel->stage1AlphaOffset = this->regionValue;
+				this->SetModelColour((ModelNode *)this->shadowModel->secondMesh, this->modelColour);
+				this->shadowModel->DrawAt(this->model(0));
+				this->shadowModel->alphaOverride = 1.0f;
+				this->SetModelColour((ModelNode *)this->shadowModel->secondMesh, (DWORD)-1);
 			}
 			if (g_alphaBlendEnabled != blend) {
 				g_alphaBlendEnabled = blend;
@@ -1256,8 +1256,8 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			break;
 		case 15:
 		case 16:
-			if (this->modelVisible && this->anotherAnotherCurrentPlayerFile != NULL) {
-				this->anotherAnotherCurrentPlayerFile->DrawAt(this->model(0));
+			if (this->modelVisible && this->overlayModel_MAYBE != NULL) {
+				this->overlayModel_MAYBE->DrawAt(this->model(0));
 			}
 			break;
 		}
@@ -2538,7 +2538,7 @@ inline UINT CPlayer::StickAngle() {
 
 // Address: 0x0007F880
 // Status: matching
-inline UINT CPlayer::getSomeButtonOrStateMask() {
+inline UINT CPlayer::getInputMask_MAYBE() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (this->ramTimer <= 0 && this->tiredTimer <= 0) {
 		return state->someButtonOrStateMask;

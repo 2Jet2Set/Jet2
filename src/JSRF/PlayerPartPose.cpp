@@ -53,9 +53,9 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 		i++;
 		file++;
 	} while (i < 13);
-	this->anotherCurrentPlayerFile = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 2, 0);
+	this->shadowModel = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 2, 0);
 	i = 0;
-	this->anotherAnotherCurrentPlayerFile = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 1, 0);
+	this->overlayModel_MAYBE = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 1, 0);
 	int part = 0;
 	CClothGrid_MAYBE ** slot = &this->partObjects[0];
 	do {
@@ -90,7 +90,7 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 		slot++;
 	} while (i < 0x1720);
 	i = 0;
-	int * many = this->manyCurrentPlayerFiles;
+	int * many = this->animationFiles;
 	do {
 		*many = (int)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 4, i);
 		i++;

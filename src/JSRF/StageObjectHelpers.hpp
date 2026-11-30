@@ -25,8 +25,8 @@ void PassMeshTextures(ProgressMesh * mesh, DWORD materialData);
 
 // Makes the action for one spawn record of the stage file by its kind (6 to
 // 0x17), as a child of `parent`; stageID is handed to the constructor of kind 10;
-// unused and unused2 are not used
-eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID, int unused, int unused2);
+// reserved1 and reserved2 are not used
+eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID, int reserved1, int reserved2);
 
 // Called for kind 0xF with the action made for it (cdecl)
 int __cdecl MakeEffectOn(eACTID id, int kind, D3DVECTOR * position, int * angles);

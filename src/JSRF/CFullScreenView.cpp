@@ -22,18 +22,18 @@ CFullScreenView::CFullScreenView(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	CDrawBase(lpParent, ActID, ActFlag) {
 	LightSettings light;
 	memset(&light, 0, sizeof(light));
-	this->unknown0x44[0] = 0.0f;
-	this->unknown0x44[1] = 0.0f;
-	this->unknown0x44[2] = 0.0f;
-	this->unknown0x5C[0] = 0.0f;
-	this->unknown0x5C[1] = 0.0f;
-	this->unknown0x5C[2] = 3000.0f;
+	this->cameraPosition[0] = 0.0f;
+	this->cameraPosition[1] = 0.0f;
+	this->cameraPosition[2] = 0.0f;
+	this->cameraTarget[0] = 0.0f;
+	this->cameraTarget[1] = 0.0f;
+	this->cameraTarget[2] = 3000.0f;
 	this->m_Viewport.x1 = 0;
 	this->m_Viewport.y1 = 0;
 	this->m_Viewport.x2 = 640;
 	this->m_Viewport.y2 = 480;
 	this->m_dwZSort = 0xF;
-	this->unknown = 0;
+	this->childActID = 0;
 	light.lightDirection1.x = 0.0f;
 	light.lightDirection1.y = 0.0f;
 	light.lightDirection1.z = 1.0f;
@@ -49,8 +49,8 @@ CFullScreenView::CFullScreenView(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 // Status: matching
 // Deletes the child it made, if any (its id is kept at 0x98).
 CFullScreenView::~CFullScreenView() {
-	if (this->unknown != eACTID_ACTSEQUENCE) {
-		CActBase * action = g_lpActMan->GetAction((eACTID)this->unknown);
+	if (this->childActID != eACTID_ACTSEQUENCE) {
+		CActBase * action = g_lpActMan->GetAction((eACTID)this->childActID);
 		if (action != NULL) {
 			action->SetDelete(action);
 			action->SetDeleteChild(action->m_lpChild);
@@ -64,7 +64,7 @@ CFullScreenView::~CFullScreenView() {
 void CFullScreenView::DrawListDefault(unsigned phase) {
 	g_pMGameGLInterface->setViewport(&this->m_Viewport);
 	g_pMGameGLInterface->SetProjection(0x3555, 1.0f, 4000.0f);
-	LookAt(this->unknown0x44, this->unknown0x5C, 0);
+	LookAt(this->cameraPosition, this->cameraTarget, 0);
 	g_lpActMan->DrawChildren();
 }
 

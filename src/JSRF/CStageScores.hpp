@@ -31,7 +31,7 @@ struct CStageScores : CActBase {
 	// Not overridden: execute and draw as in the Default state. Inline (COMDAT),
 	// folded by the linker into 0x000AECC0 and 0x000B3DE0.
 	void Exec0CoveredPause()   { Exec0Default(); }
-	void DrawListCoveredPause(unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListCoveredPause(unsigned phase) { DrawListDefault(phase); }
 
 	BOOL IsStageComplete();
 };

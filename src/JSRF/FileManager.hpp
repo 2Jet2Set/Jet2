@@ -184,7 +184,7 @@ struct FileManager : CActBase {
 	void ** pathFileBuf; // 0x5C, where the file buffer goes
 	HANDLE file; // 0x60
 	OVERLAPPED pathFileOverlapped; // 0x64
-	char unknownPathBuffer[260]; // 0x78, the D: path of the file
+	char pathFileName[260]; // 0x78, the D: path of the file
 	UINT fileSize; // 0x17C
 	UINT readAttempts; // 0x180, read attempts, cleared when a read starts
 	BYTE pad_0x184[0x188 - 0x184];

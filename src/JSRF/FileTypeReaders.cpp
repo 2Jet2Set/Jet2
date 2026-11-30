@@ -114,7 +114,7 @@ BOOL FileManager::CacheHeldFile() {
 			CloseHandle(this->file);
 			if (this->tempFileExists == 0) {
 				if (this->pathFileShouldBeCached != 0) {
-					char * thisPath = this->unknownPathBuffer;
+					char * thisPath = this->pathFileName;
 					*thisPath = 'Z';
 					char * src = thisPath;
 					char c;
@@ -144,7 +144,7 @@ BOOL FileManager::CacheHeldFile() {
 				}
 			}
 			if (this->tempFileExists != 0) {
-				char * thisPath = this->unknownPathBuffer;
+				char * thisPath = this->pathFileName;
 				int diff = pathBuf - thisPath;
 				char c;
 				do {
@@ -178,7 +178,7 @@ void FileManager::AbandonRead() {
 	if (this->pathFilePending != 0) {
 		CloseHandle(this->file);
 		if (this->tempFileExists != 0) {
-			char * fname = this->unknownPathBuffer;
+			char * fname = this->pathFileName;
 			char * src = fname;
 			char c;
 			do {
@@ -433,7 +433,7 @@ BOOL FileManager::BeginReadFromPath(char * filePath, void ** buf) {
 	this->pathFileBuf = buf;
 	if (this->pathFilePending == 0) {
 		if (*filePath == 'D') {
-			strcpy(this->unknownPathBuffer, filePath);
+			strcpy(this->pathFileName, filePath);
 			strcpy(pathFinal, filePath);
 			pathFinal[0] = 'Z';
 			strcpy(pathTemp, pathFinal);

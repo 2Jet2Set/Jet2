@@ -128,7 +128,7 @@ void CPlayer::SteerCrawl() {
 		this->requestedAnimation = 0xA7;
 	}
 	float rate;
-	if (getSomeButtonOrStateMask() & 0x10000) {
+	if (getInputMask_MAYBE() & 0x10000) {
 		rate = DMG(this)->dropRateHeld;
 	} else {
 		rate = DMG(this)->dropRate;

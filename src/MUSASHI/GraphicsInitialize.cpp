@@ -157,7 +157,7 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 
 // Address: 0x001548E0
 // Status: matching
-BOOL __stdcall CMGameGL::getSomeBoolFromArray(UINT index) {
+BOOL __stdcall CMGameGL::isTextureFormatSupported(UINT index) {
 	return g_textureFormatSupported[index] != 0;
 }
 

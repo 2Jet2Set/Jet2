@@ -2388,7 +2388,7 @@ void CEventPlayer::SetDrawStates() {
 	EventData * data = this->data;
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction((eACTID)0x1DDC);
 	if (data != NULL) {
-		D3DVECTOR * position = (D3DVECTOR *)camera->unknown0x44;
+		D3DVECTOR * position = (D3DVECTOR *)camera->cameraPosition;
 		int handle = g_stageRegions.FindRegion(position, this->regionHandle);
 		this->regionHandle = handle;
 		float light = g_stageRegions.GetRegionValue(position, handle);

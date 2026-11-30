@@ -397,14 +397,14 @@ void CDemoCamera::Exec0Default() {
 		}
 	}
 
-	this->unknown0x44[0] = this->eye.x;
-	this->unknown0x44[1] = this->eye.y;
-	this->unknown0x44[2] = this->eye.z;
-	this->unknown0x5C[0] = this->target.x;
-	this->unknown0x5C[1] = this->target.y;
-	this->unknown0x5C[2] = this->target.z;
-	this->unknown0x74 = this->projection;
-	this->unknown0x7C = this->angle;
+	this->cameraPosition[0] = this->eye.x;
+	this->cameraPosition[1] = this->eye.y;
+	this->cameraPosition[2] = this->eye.z;
+	this->cameraTarget[0] = this->target.x;
+	this->cameraTarget[1] = this->target.y;
+	this->cameraTarget[2] = this->target.z;
+	this->cameraFov = this->projection;
+	this->cameraRoll = this->angle;
 }
 #undef ENTRY
 #undef PLAYER_ID
@@ -424,8 +424,8 @@ void CDemoCamera::DrawListDefault(unsigned phase) {
 		g_pMGameGLInterface->setViewport(&viewport);
 		g_pMGameGLInterface->SetProjection(this->projection, 1.0f, 5000.0f);
 		LookAt(&this->eye.x, &this->target.x, this->angle);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->unknown0x44);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->unknown0x44);
+		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
+		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}

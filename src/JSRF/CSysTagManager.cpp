@@ -21,8 +21,8 @@ CSysTagManager::CSysTagManager() {
 	}
 	this->tagRoot = NULL;
 	this->tagPtr = &this->tagRoot;
-	this->unknownList1Root = NULL;
-	this->unknownList1Ptr = &this->unknownList1Root;
+	this->secondTagRoot_MAYBE = NULL;
+	this->secondTagPtr_MAYBE = &this->secondTagRoot_MAYBE;
 }
 
 inline CSysTagManager::~CSysTagManager() {
@@ -136,10 +136,10 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 	tag->prevNext = this->tagPtr;
 	this->tagPtr = &tag->next;
 	tag->next = NULL;
-	*this->unknownList1Ptr = tag;
-	tag->unknownList1PrevNext = this->unknownList1Ptr;
-	this->unknownList1Ptr = &tag->unknownList1Next;
-	tag->unknownList1Next = NULL;
+	*this->secondTagPtr_MAYBE = tag;
+	tag->secondTagPrevNext_MAYBE = this->secondTagPtr_MAYBE;
+	this->secondTagPtr_MAYBE = &tag->secondTagNext_MAYBE;
+	tag->secondTagNext_MAYBE = NULL;
 	this->TransformTag(tag);
 	this->nextTagID++;
 	return tag->id;
@@ -171,14 +171,14 @@ void CSysTagManager::RemoveTag(UINT id) {
 				this->tagPtr = tag->prevNext;
 			}
 		}
-		if (tag->unknownList1PrevNext != NULL) {
-			*tag->unknownList1PrevNext = tag->unknownList1Next;
-			if (tag->unknownList1Next != NULL) {
-				tag->unknownList1Next->unknownList1PrevNext = tag->unknownList1PrevNext;
+		if (tag->secondTagPrevNext_MAYBE != NULL) {
+			*tag->secondTagPrevNext_MAYBE = tag->secondTagNext_MAYBE;
+			if (tag->secondTagNext_MAYBE != NULL) {
+				tag->secondTagNext_MAYBE->secondTagPrevNext_MAYBE = tag->secondTagPrevNext_MAYBE;
 				operator delete(tag);
 				return;
 			}
-			this->unknownList1Ptr = tag->unknownList1PrevNext;
+			this->secondTagPtr_MAYBE = tag->secondTagPrevNext_MAYBE;
 		}
 		operator delete(tag);
 	}
@@ -224,8 +224,8 @@ void CSysTagManager::SetTagPosition(UINT id, D3DVECTOR * position) {
 // Address: 0x0003E6F0
 // Status: matching
 void CSysTagManager::AddTagQuery(TagQuery * query) {
-	*this->unknownList2Ptr = query;
-	this->unknownList2Ptr = &query->next;
+	*this->queryPtr = query;
+	this->queryPtr = &query->next;
 	query->tagID = 0;
 	query->found = 0;
 	query->next = NULL;
@@ -354,14 +354,14 @@ void CSysTagManager::updateSaveDataTagState() {
 // Address: 0x0003E9A0
 // Status: matching
 void CSysTagManager::resetSomeList() {
-	this->unknownList2Root = NULL;
-	this->unknownList2Ptr = &this->unknownList2Root;
+	this->queryRoot = NULL;
+	this->queryPtr = &this->queryRoot;
 }
 
 // Address: 0x0003E9C0
 // Status: matching
 void CSysTagManager::calledDuringExec() {
-	for (TagQuery * query = this->unknownList2Root; query != NULL; query = query->next) {
+	for (TagQuery * query = this->queryRoot; query != NULL; query = query->next) {
 		for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 			if (tag->ownerActID != query->ownerActID) {
 				if (tag->matrixEffect_MAYBE != 0 && tag->active == 0) {
@@ -613,7 +613,7 @@ void Tag::RegisterView() {
 			if (*actID == g_lpActMan->m_CurrentDrawActID) {
 				TagView * view = &this->views[i];
 				if (view != NULL) {
-					view->distance = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->unknown0x44, &this->binData->position);
+					view->distance = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition, &this->binData->position);
 					return;
 				}
 				break;

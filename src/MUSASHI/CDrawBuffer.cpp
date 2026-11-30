@@ -97,7 +97,7 @@ HRESULT __stdcall CreateDrawFactory(CMGameGL * graphics, CDrawFactory * * out) {
 // object. A failed lock returns the result of the buffer creation (zero): the original returns
 // the result before the lock, not the lock's.
 HRESULT __stdcall InitQuad(CQuad * self, int textureIndex, UINT size, DWORD unused) {
-	if (g_drawGraphics->getSomeBoolFromArray(3)) {
+	if (g_drawGraphics->isTextureFormatSupported(3)) {
 		TextureDesc desc;
 		desc.data = NULL;
 		desc.dimensions = size;

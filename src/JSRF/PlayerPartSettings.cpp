@@ -159,7 +159,7 @@ int CPlayer::useItem(int fromButton) {
 		if (fromButton == 0) {
 			goto done;
 		}
-		if (!(getSomeButtonOrStateMask() & 0x20000)) {
+		if (!(getInputMask_MAYBE() & 0x20000)) {
 			if (!parentStateIsFour() || (UINT)this->lockOnFrames <= 300 || this->autoBoostDelay != 0 || !(ParentNodeFlags() & 1)) {
 				goto done;
 			}
@@ -235,7 +235,7 @@ int CPlayer::useItem(int fromButton) {
 		}
 		goto done;
 	}
-	if (!(getSomeButtonOrStateMask() & 0x20000)) {
+	if (!(getInputMask_MAYBE() & 0x20000)) {
 		if (this->itemDelay != 0 || !parentStateIsFour() || !(ParentNodeFlags() & 0x20)) {
 			goto done;
 		}

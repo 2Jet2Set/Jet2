@@ -247,7 +247,7 @@ int PickContact(SegmentHits * list, void * * out) {
 // are in the original's block order (the unwind states of the new expressions
 // follow it); kind 7, 0x15 and 0x16 make nothing. Kinds 0xF, 0x10, 0x13 and 0x14
 // call functions instead of making a class (0x10 a folded empty body).
-eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID, int unused, int unused2) {
+eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID, int reserved1, int reserved2) {
 	eACTID id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
 	switch (spawn->kind) {
 	case 0xD:

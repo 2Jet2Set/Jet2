@@ -28,8 +28,8 @@ struct CFadeManager : CDrawBase {
 	void Exec0UncoveredPause() { Exec0Default(); }
 
 	// draw in Event/CoveredPause states as normal
-	void DrawListEvent         (unsigned unknown) { DrawListDefault(unknown); }
-	void DrawListCoveredPause  (unsigned unknown) { DrawListDefault(unknown); }
+	void DrawListEvent         (unsigned phase) { DrawListDefault(phase); }
+	void DrawListCoveredPause  (unsigned phase) { DrawListDefault(phase); }
 
 	CFadeManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);
 };

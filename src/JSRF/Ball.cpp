@@ -265,7 +265,7 @@ void CBall::UpdateColliderQuery() {
 // Address: 0x000856D0
 // Status: matching
 void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
-	BOOL bVar1 = TRUE;
+	BOOL plainSurface_MAYBE = TRUE;
 	D3DVECTOR up;
 	D3DVECTOR normal;
 	D3DVECTOR velocity;
@@ -278,7 +278,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 		vAddProd(&this->position, &hit->normal, 3.6f);
 		normal = hit->normal;
 		if (hit->flags & 0x200) {
-			bVar1 = FALSE;
+			plainSurface_MAYBE = FALSE;
 			if (vDot(&up, &normal) >= 0.999f) {
 				normal.x = g_fRng.get() * 0.1f + normal.x;
 				normal.z = g_fRng.get() * 0.1f + normal.z;
@@ -291,7 +291,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 		vAddProd(&this->position, &hit->tri.normal, 3.6f);
 		normal = hit->tri.normal;
 		if (hit->tri.flags & 0x200) {
-			bVar1 = FALSE;
+			plainSurface_MAYBE = FALSE;
 			if (vDot(&up, &normal) >= 0.999f) {
 				normal.x = g_fRng.get() * 0.1f + normal.x;
 				normal.z = g_fRng.get() * 0.1f + normal.z;
@@ -305,7 +305,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	velocity.y = this->speedY;
 	velocity.z = velocity.z * this->speed;
 	float speed = vNormalizedEx(&velocity, &velocity) * this->params->bounceFactor;
-	if (speed < 0.46296296f && (!bVar1 || vDot(&up, &normal) < 0.7f)) {
+	if (speed < 0.46296296f && (!plainSurface_MAYBE || vDot(&up, &normal) < 0.7f)) {
 		speed = 0.46296296f;
 	}
 	this->moveDirection.x = velocity.x;
