@@ -5,10 +5,29 @@
 #include <stdarg.h>
 #include "host.h"
 
+// The last lines logged, for a report (F12): RECENT of them, the oldest overwritten first.
+static const int RECENT = 200;
+static char s_recent[RECENT][256];
+static int s_recentNext;
+static SRWLOCK s_recentLock = SRWLOCK_INIT;
+
+void HostRecentLog(FILE * out) {
+	AcquireSRWLockExclusive(&s_recentLock);
+	for (int i = 0; i < RECENT; i++) {
+		const char * line = s_recent[(s_recentNext + i) % RECENT];
+		if (*line) fprintf(out, "%s\n", line);
+	}
+	ReleaseSRWLockExclusive(&s_recentLock);
+}
+
 static void Print(const char * format, va_list args) {
 	static FILE * file = fopen("jsrf.log", "w");
 	char line[2048];
 	vsnprintf(line, sizeof line, format, args);
+	AcquireSRWLockExclusive(&s_recentLock);
+	snprintf(s_recent[s_recentNext], sizeof s_recent[0], "%s", line);
+	s_recentNext = (s_recentNext + 1) % RECENT;
+	ReleaseSRWLockExclusive(&s_recentLock);
 	printf("%s\n", line);
 	fflush(stdout);
 	if (file) {

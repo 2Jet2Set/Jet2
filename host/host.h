@@ -1,7 +1,9 @@
 #pragma once
+#include <stdio.h>
 void HostDumpThread(void * thread);
 void HostDumpOtherThreads();
 void HostLog(const char * format, ...);
+void HostRecentLog(FILE * out);   // the last lines logged, oldest first
 [[noreturn]] void HostFatal(const char * format, ...);
 
 // Where the time of a frame goes, for the hitch log: seconds and counts since the last frame.

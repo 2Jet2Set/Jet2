@@ -9,6 +9,8 @@
 #include <process.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdarg.h>
+#include <wincodec.h>
 #include <algorithm>
 #include <array>
 #include <functional>
@@ -465,8 +467,97 @@ static unsigned __stdcall VBlankThread(void *) {
 	}
 }
 
+// Saves the picture in texture as a PNG, through the Windows Imaging Component, without its alpha.
+static void SavePng(ID3D11Texture2D * texture, const wchar_t * path) {
+	D3D11_TEXTURE2D_DESC desc;
+	texture->GetDesc(&desc);
+	desc.Usage = D3D11_USAGE_STAGING;
+	desc.BindFlags = 0;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	desc.MiscFlags = 0;
+	ComPtr<ID3D11Texture2D> staging;
+	if (FAILED(s_device->CreateTexture2D(&desc, nullptr, &staging))) return;
+	s_context->CopyResource(staging.Get(), texture);
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	if (FAILED(s_context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) return;
+	std::vector<BYTE> rgb((size_t)desc.Width * desc.Height * 3);
+	for (UINT y = 0; y < desc.Height; y++) {
+		const BYTE * from = (const BYTE *)mapped.pData + (size_t)y * mapped.RowPitch;
+		BYTE * to = rgb.data() + (size_t)y * desc.Width * 3;
+		for (UINT x = 0; x < desc.Width; x++) {
+			// the back buffer is BGRA, as WIC's 24-bit format is BGR: the alpha goes
+			to[x * 3] = from[x * 4];
+			to[x * 3 + 1] = from[x * 4 + 1];
+			to[x * 3 + 2] = from[x * 4 + 2];
+		}
+	}
+	s_context->Unmap(staging.Get(), 0);
+	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	ComPtr<IWICImagingFactory> factory;
+	ComPtr<IWICStream> stream;
+	ComPtr<IWICBitmapEncoder> encoder;
+	ComPtr<IWICBitmapFrameEncode> frame;
+	WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+	if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+	    FAILED(factory->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(path, GENERIC_WRITE)) ||
+	    FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
+	    FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) ||
+	    FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr)) ||
+	    FAILED(frame->SetSize(desc.Width, desc.Height)) || FAILED(frame->SetPixelFormat(&format)) ||
+	    FAILED(frame->WritePixels(desc.Height, desc.Width * 3, (UINT)rgb.size(), rgb.data())) ||
+	    FAILED(frame->Commit()) || FAILED(encoder->Commit()))
+		HostLog("could not save %ls", path);
+}
+
+// F12: a report of the next frame in reports\ beside the executable, for a picture that looks wrong. reportNNN.png is
+// the frame as shown; reportNNN.txt the settings, whether the game is in play, the last lines logged, and every draw
+// of the frame with where widescreen put it (see DumpDraw).
+static FILE * s_report;
+static long s_reportFrame = -1;     // the frame the open report is of
+static wchar_t s_reportPath[MAX_PATH];
+
+static const char * PlaceName(int place);
+
+// At the end of each frame, before the swap count moves on: finishes a report of this frame, or starts one of the next.
+static void ReportFrameEnd(ID3D11Texture2D * texture) {
+	if (s_report && (long)s_swapCount == s_reportFrame) {
+		fprintf(s_report, "\n-- end of frame %ld\n", s_reportFrame);
+		fclose(s_report);
+		s_report = nullptr;
+		SavePng(texture, (std::wstring(s_reportPath) + L".png").c_str());
+		HostLog("report saved: %ls.png and .txt", s_reportPath);
+		MessageBeep(MB_OK);
+	}
+	if (!g_dumpRequested || s_report) return;
+	g_dumpRequested = false;
+	wchar_t folder[MAX_PATH];
+	GetModuleFileNameW(nullptr, folder, MAX_PATH);
+	*(wcsrchr(folder, L'\\') + 1) = 0;
+	wcscat_s(folder, L"reports");
+	CreateDirectoryW(folder, nullptr);
+	for (int n = 0; n < 1000; n++) {
+		swprintf_s(s_reportPath, L"%ls\\report%03d", folder, n);
+		if (GetFileAttributesW((std::wstring(s_reportPath) + L".txt").c_str()) == INVALID_FILE_ATTRIBUTES) break;
+	}
+	s_report = _wfopen((std::wstring(s_reportPath) + L".txt").c_str(), L"w");
+	if (!s_report) return;
+	s_reportFrame = (long)s_swapCount + 1;
+	SYSTEMTIME now;
+	GetLocalTime(&now);
+	fprintf(s_report, "Jet2PC report, %04d-%02d-%02d %02d:%02d:%02d, frame %ld\n", now.wYear, now.wMonth, now.wDay, now.wHour,
+	        now.wMinute, now.wSecond, s_reportFrame);
+	fprintf(s_report, "window %dx%d%s, widescreen %d (2D scale %.4f), logic %d Hz, smooth motion %d, frame limit %d\n",
+	        g_options.width, g_options.height, g_options.fullscreen ? " fullscreen" : "", g_options.widescreen, s_wideScale,
+	        g_options.logic, g_options.interpolate, g_options.fps);
+	fprintf(s_report, "in play (the HUD keeps to the edges): %s\n", s_menu ? "no, 2D stays 4:3" : "yes");
+	fprintf(s_report, "\n-- the last lines logged\n");
+	HostRecentLog(s_report);
+	fprintf(s_report, "\n-- the draws of frame %ld: place, x and y on the 640x480 picture (-1: 3D, not placed)\n", s_reportFrame);
+}
+
 // JSRF_SHOT=n saves the picture every n seconds as shotNNN.bmp.
 static void Screenshot(ID3D11Texture2D * texture) {
+	ReportFrameEnd(texture);
 	static double every = -1, next;
 	static int number;
 	if (every < 0) {
@@ -1609,21 +1700,34 @@ enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT, PLACE_EXTEND,
 static const float HUD_SIDE = 0.4f, HUD_EDGE = 0.15f, HUD_GAP = 12.0f;
 static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
 static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
-static float s_placeLow, s_placeHigh;   // the x extent of the last draw placed, for JSRF_DUMP
+static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // the extent of the last draw placed, for a dump
+
+static const char * PlaceName(int place) {
+	static const char * names[] = { "middle", "stretch", "left", "right", "extend", "bar-left", "bar-right" };
+	return place >= 0 && place < (int)(sizeof names / sizeof *names) ? names[place] : "?";
+}
+
+// A line of a dump: to the open report (F12) or to the log (JSRF_DUMP).
+static bool s_dumpToReport;
+static void out(const char * format, ...) {
+	char line[2048];
+	va_list args;
+	va_start(args, format);
+	vsnprintf(line, sizeof line, format, args);
+	va_end(args);
+	if (s_dumpToReport) fprintf(s_report, "%s\n", line);
+	else HostLog("%s", line);
+}
 
 // Fills in everything but the vertices. attributes: what the vertices supply; place: where widescreen puts the draw.
-// JSRF_DUMP=n, or F12 for the next frame: the state of every draw of that frame in the log, and each shader once as
-// dumpNNN.hlsl.
+// JSRF_DUMP=n: the state of every draw of that frame in the log, and each shader once as dumpNNN.hlsl. F12: the same in
+// the report of the next frame (see ReportFrameEnd), without the shaders.
 static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed, uint16_t attributes,
                      const uint32_t * pixelKey, const VertexConstants & vc, Place place) {
 	static long frame = [] { const char * v = getenv("JSRF_DUMP"); return v ? atol(v) : -1; }();
-	static long requested = -1;
-	if (g_dumpRequested) {
-		g_dumpRequested = false;
-		requested = (long)s_swapCount + 1;
-		HostLog("dump of frame %ld (F12)", requested);
-	}
-	if ((long)s_swapCount != frame && (long)s_swapCount != requested) return;
+	bool report = s_report && (long)s_swapCount == s_reportFrame;
+	if ((long)s_swapCount != frame && !report) return;
+	s_dumpToReport = report;
 	static std::map<std::string, int> written;
 	auto save = [&](const std::string & source) {
 		auto it = written.find(source);
@@ -1638,26 +1742,29 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 		}
 		return n;
 	};
-	int vs = save(program ? ProgramVertexSource(program->program.data(), (UINT)program->program.size() / 4, attributes)
-	                      : FixedVertexSource(fixed, attributes));
-	int ps = save(PixelSource(pixelKey, PIXEL_KEY_SIZE));
+	int vs = -1, ps = -1;
+	if (!report) {
+		vs = save(program ? ProgramVertexSource(program->program.data(), (UINT)program->program.size() / 4, attributes)
+		                  : FixedVertexSource(fixed, attributes));
+		ps = save(PixelSource(pixelKey, PIXEL_KEY_SIZE));
+	}
 	const DWORD * rs = D3D__RenderState;
-	HostLog("draw %s vs%d ps%d place %d x %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
-	        program ? "prog" : "fixed", vs, ps, place, s_placeLow, s_placeHigh, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
+	out("draw %s vs%d ps%d place %s x %.0f-%.0f y %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
+	        program ? "prog" : "fixed", vs, ps, PlaceName(place), s_placeLow, s_placeHigh, s_placeTop, s_placeBottom, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
 	        pixelKey[7] & 0xFF, rs[RS_LIGHTING], rs[RS_AMBIENT], rs[RS_TEXTUREFACTOR]);
 	XTextureInfo target = XDecodeTexture(s_renderTarget);
-	HostLog("  target %p %ux%u viewport %u %u %u %u z %g-%g", s_renderTarget ? s_renderTarget->Data : 0, target.width,
+	out("  target %p %ux%u viewport %u %u %u %u z %g-%g", s_renderTarget ? s_renderTarget->Data : 0, target.width,
 	        target.height, s_viewport.X, s_viewport.Y, s_viewport.Width, s_viewport.Height, s_viewport.MinZ, s_viewport.MaxZ);
 	if (program) {
 		for (int i = 0; i < 96; i++)
 			if (vc.c[i][0] || vc.c[i][1] || vc.c[i][2] || vc.c[i][3])
-				HostLog("  c%d %g %g %g %g", i, vc.c[i][0], vc.c[i][1], vc.c[i][2], vc.c[i][3]);
+				out("  c%d %g %g %g %g", i, vc.c[i][0], vc.c[i][1], vc.c[i][2], vc.c[i][3]);
 	} else {
 		static const char * names[3] = { "world", "view", "projection" };
 		static const int states[3] = { TS_WORLD, TS_VIEW, TS_PROJECTION };
 		for (int k = 0; k < 3; k++) {
 			const XMatrix & m = s_transforms[states[k]];
-			HostLog("  %s %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g", names[k], m.m[0][0], m.m[0][1],
+			out("  %s %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g", names[k], m.m[0][0], m.m[0][1],
 			        m.m[0][2], m.m[0][3], m.m[1][0], m.m[1][1], m.m[1][2], m.m[1][3], m.m[2][0], m.m[2][1], m.m[2][2],
 			        m.m[2][3], m.m[3][0], m.m[3][1], m.m[3][2], m.m[3][3]);
 		}
@@ -1969,7 +2076,7 @@ static std::vector<uint32_t> s_expanded;
 // middle (a line of text starting in the message box) stays with it; the HUD keeps to its edge of the window (see
 // HUD_SIDE); the rest stays in the middle.
 static Place PlaceOf(uint16_t attributes, UINT count) {
-	s_placeLow = s_placeHigh = -1;
+	s_placeLow = s_placeHigh = s_placeTop = s_placeBottom = -1;
 	// a HUD is a few quads drawn over the picture: not many vertices, not added to it as a glow, on the screen itself
 	const DWORD * rs = D3D__RenderState;
 	if (s_wideScale >= 1.0f || !count || count > HUD_VERTICES || (rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 1) ||
@@ -2032,6 +2139,8 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	float width = (float)XDecodeTexture(s_renderTarget).width;
 	s_placeLow = low;
 	s_placeHigh = high;
+	s_placeTop = top;
+	s_placeBottom = bottom;
 	if (transformed && low <= 1.0f && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
 	if (s_menu) return PLACE_MIDDLE;
 	// panels that stay in the middle, from this frame and the last (text can come before its box), and what keeps to
