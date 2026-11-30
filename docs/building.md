@@ -100,10 +100,11 @@ the Defender exclusion.
 
 ## Setup and assembly units
 
-`tools/setup_windows.ps1` creates the venv, checks `default.xbe` (extracted from the user's disc with
-`tools/disc.py <iso> --output .local/xbox/files --extract default.xbe`), checks the
-user's XDK 4361 (`vc7`, `include`, `lib` in `.local/xdk/4361`) and assembler, writes the manifests and runs the tests
-(`-NoSelftest` skips them). The XBE, `CL.Exe` and `ml.exe` are checked against pinned SHA-256s.
+`tools/build.ps1` creates the venv, copies `default.xbe` off the user's disc (`-Iso`, through `tools/disc.py`), the
+XDK 4361's `vc7`, `include` and `lib` into `.local/xdk/4361` (`-Xdk`) and the assembler into `.local/tools/masm`
+(`-Masm`), checks the three against pinned SHA-256s and writes the manifests. It then runs a whole-tree `match.py`
+(its output in `<LOCAL>/build/match.log`), writes `<LOCAL>/build/default.xbe` with `xbewrite.py` and compares its
+SHA-256 with the retail XBE's. `-SetupOnly` stops before the build. The tests are `tests/run_tests.py`.
 
 `src/**/*.asm` is a translation unit like any `.cpp`: `match.py` assembles it with `ml /c /coff /Cx` and verifies it the
 same way, with claims behind `;` (`; Address:`, `; Status:`, `; Symbol:`, `; CompileFlags:`). The XDK has no assembler;

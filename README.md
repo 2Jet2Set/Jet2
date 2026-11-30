@@ -30,20 +30,21 @@ Shoutout KeybadeBlox and co, for their JSRF research and getting the decomp star
 
 ## Proof
 
-Make an image of your own disc. You also need the XDK 4361 (its `bin/vc7`, `include` and `lib` go into
-`.local/xdk/4361/`) and `ml.exe` of Macro Assembler 6.15.8803, from the Visual C++ 6.0 Processor Pack (into
-`.local/tools/masm/`). Then:
+You need Windows, Python 3, an image of your own disc, the XDK 4361 and `ml.exe` of Macro Assembler 6.15.8803 (from
+the Visual C++ 6.0 Processor Pack). One command:
 
 ```text
-python tools/disc.py "JSRF - Jet Set Radio Future (USA).iso" --output .local/xbox/files --extract default.xbe
-powershell -ExecutionPolicy Bypass -File tools/setup_windows.ps1
-.local/venv-win/Scripts/python.exe tools/match.py --compose .local/build/verify/composed.xbe
-.local/venv-win/Scripts/python.exe tools/truth.py
-.local/venv-win/Scripts/python.exe tools/xbewrite.py --from .local/build/truth/t.exe --out .local/build/default.xbe
-certutil -hashfile .local/build/default.xbe SHA256
+powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Iso "JSRF - Jet Set Radio Future (USA).iso" -Xdk "C:\Program Files\Microsoft Xbox SDK" -Masm C:\path\to\ml.exe
 ```
 
-`disc.py` copies `default.xbe` off the disc image. Setup checks your files against their hashes. `match.py` compiles everything, links it with the XDK 4361 linker and checks every function against the
-retail XBE; `truth.py` measures the link against it; `xbewrite.py` writes the XBE, taking the signature, the title
-images and the Dolby firmware from your own. The hash it ends on is the retail game's:
-`fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c`.
+About a minute later:
+
+```text
+  .local\build\default.xbe
+  SHA-256 fd19055756719893c466302809b433b785ecf5732df0441286f3f605f0f3ef9c
+  Identical to the retail Jet Set Radio Future.
+```
+
+It copies `default.xbe` off your disc and the compiler and assembler into `.local`, checks all three against their
+hashes, compiles all 953 objects, links them with the XDK linker and writes the XBE, taking the signature, title
+images and Dolby firmware from your own. After the first run, `tools/build.ps1` alone rebuilds.
