@@ -27,7 +27,10 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 
 // jsrf.ini beside the executable: width, height, widescreen, fullscreen, one "name=value" a line.
 static void ReadOptions() {
-	FILE * file = fopen("jsrf.ini", "r");
+	char path[MAX_PATH];
+	GetModuleFileNameA(nullptr, path, MAX_PATH);
+	strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
+	FILE * file = fopen(path, "r");
 	if (!file) return;
 	char line[128];
 	while (fgets(line, sizeof line, file)) {
