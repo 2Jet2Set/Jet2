@@ -3,19 +3,6 @@ Object 0x000D1440-0x000D446F: the component CTrailWalker (vtable 0x001CE450,
 0x1000 bytes) of a mission object, derived from the abstract base CMissionComponent_MAYBE
 (vtable 0x001CE304), and the callback of its factory, up to the scalar deleting
 destructor 0x000D3A40 and the states 0x000D3A60 ... 0x000D4440 behind it.
-
-Evidence for the edges. The factory 0x000D39C0 allocates 0x1000 bytes, runs
-the constructor 0x000D27F0 on them and stores the callback 0x000D1440 in the
-owner (0xE8), so the callback is part of this class's object. The object
-before it, AnimationMachine, has no such link and ends with the state 0x000D13E0.
-The state functions are listed in g_trailStates (28 entries, the table that
-0x000D2B90 indexes by the state at 0x08; 0x000D4440 is in it twice) and are
-laid out in that order between the other methods; 0x000D16D0, 0x000D1700 and
-0x000D1720 (entries 9, 10 and 11) are small ones. The end:
-0x000D4470 is the sound callback of the next class (same shape as 0x000D1440,
-with its own jump table), so the states 0x000D3A60 ... 0x000D446A after the
-scalar deleting destructor still belong to this object; its data runs from
-0x002168E8 (and the tag g_trailTag before it) to 0x00216A8B.
 */
 
 #include <string.h>
@@ -753,7 +740,7 @@ void CTrailWalker::AdvanceStage() {
 // Address: 0x000D3B30
 // Status: matching
 // The target is assigned inside the condition: a plain argument expression or a
-// local initialized up front forms the address in edx instead of eax.
+// local initialized up front forms the address in edx, not eax.
 void CTrailWalker::WaitForTurn() {
 	D3DVECTOR * target;
 	if (*(int *)&this->points[0].y == 1

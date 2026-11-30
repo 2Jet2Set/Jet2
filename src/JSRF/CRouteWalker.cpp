@@ -3,28 +3,6 @@ Object 0x000CBCD0-0x000CD1DF: the state machine CRouteWalker (vtable
 0x001CE320) that walks a mission object (CFlock) along its route and
 over the ground, with its abstract base CMissionComponent_MAYBE (vtable 0x001CE304).
 
-Evidence for the edges. 0x000CBCD0 is slot 5 of the vtable 0x001CE320, whose
-constructor is 0x000CC620; the object before it (CPathEnemy) ends at
-0x000CBCCF with the slot 0x000CBC80. The vtables 0x001CE304 (five slots, the
-scalar deleting destructor 0x000CC600 is the last) and 0x001CE320 are
-contiguous and the float 0.85 between them (0x001CE318, read by 0x000CC540)
-belongs to the object. The class has no virtual destructor of its own in the
-base: CMissionComponent_MAYBE inlines an empty one, so 0x000CC600 is emitted here and the
-destructor 0x000CC680 (which stores 0x001CE320 and then 0x001CE304) and its
-scalar deleting destructor 0x000CD030 follow. The slots of the class are
-0x000CC6E0 (0), 0x000CD050 (1, a tail call of 0x000CCE00), 0x000CD030 (4) and
-0x000CBCD0 ... 0x000CC020 (5 to 16, in the order of the table of state
-functions at 0x00216398, which the compiler turned into the vcall thunks
-0x000CC580 and 0x000CC5A0-0x000CC5F0: the thunks for the slots 5 to 8 are
-shared with the object of CScatterEffect_MAYBE). The non-virtual helpers (0x000CC040,
-0x000CC1A0, 0x000CC270, 0x000CC390, 0x000CC4B0, 0x000CC540, 0x000CCAE0,
-0x000CCD10, 0x000CCE00) lie between the slots, and the function after the
-object, 0x000CD1E0, is slot 0 of the next vtable (0x001CE364, CPointWalker).
-The thunks are not functions of the source: 0x000CC580 (slot 0x3C), 0x000CC590
-(0x40), 0x000CC5A0 (0x24), 0x000CC5B0 (0x28), 0x000CC5C0 (0x2C), 0x000CC5D0
-(0x30), 0x000CC5E0 (0x34) and 0x000CC5F0 (0x38). 0x000CC5E0
-and 0x000CC5F0 are claimed by a Symbol pin on
-the compiler's thunk (??_9@$BDE@AE).
 
 Order. The file is written in the order of the vtable, the helpers behind it.
 The states and helpers that call nothing come out first, with the thunks of
@@ -35,8 +13,7 @@ helpers for the helpers they call; the destructor's scalar deleting
 destructor and the slots that call those three come last. The constructor
 comes out in the second pass too, between 0x000CC600 and the destructor,
 though it refers to nothing but its base: it waits as the first function to
-use a constructor the compiler writes. An empty class between the base and
-the walk stands in for whatever that was (CRouteWalkerBase_MAYBE in the header).
+use a constructor the compiler writes.
 The base's destructor defined behind the constructor in this file gives the
 same order, but the other objects that derive from the base expand that
 destructor, so it is in the header.
@@ -546,7 +523,7 @@ void CRouteWalker::AccelerateTowardTarget() {
 // `from` is declared at the top of the function and the probe before the copy: declared
 // where it is first used, the copy of the owner's position into the probe loads y before
 // the first store. The two tests of the stage and object counts of `around` each call
-// PushAwayFromContacts, as the original has two calls (both found by permute.py).
+// PushAwayFromContacts, as the original has two calls.
 // Puts the object on the ground below its step: the stage or the object that
 // the box below it hits gives the position and the direction of the floor.
 void CRouteWalker::PlaceOnFloor() {

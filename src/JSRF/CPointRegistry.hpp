@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CPointRegistry.hpp
-Types of the object at 0x0006DA80-0x0006E90F (provisional name until evidence
-names the object): CPointRegistry, a table of registered points that queries
+Types of the object at 0x0006DA80-0x0006E90F: CPointRegistry, a table of registered points that queries
 search each frame, and CTextureSlots, the texture slots by key (CTextureSlots.hpp).
 */
 

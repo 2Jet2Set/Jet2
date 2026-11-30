@@ -1,20 +1,10 @@
 /* JSRF Decompilation: JSRF/ProgressFileLoaders.cpp
-Object 0x00033800-0x00033B3F (provisional): the file types 27 and 28 of FileManager
+Object 0x00033800-0x00033B3F: the file types 27 and 28 of FileManager
 (empty types: one init for both, a check and a get each) and eFILETYPE_PROGRESS_MAYBE
 (23): the Progress file A:\Media\Progress\Progress.dat, whose first three sections
 become Progress objects and whose fourth is copied. Functions are in original
 address order, and the callee BuildProgressObjects comes before its caller readProgress.
 
-Edges (provisional). The slots of the five FileManager function tables (init
-0x1EC068, read 0x1EC0F0, check 0x1EC178, get 0x1EC200, free 0x1EC288) name the groups:
-27 init 0x33800 (shared with 28), check 0x33810, get 0x33820, read 0x93CE0 and free
-0x11C80 (elsewhere); 28 check 0x33840, get 0x33850; 23 init 0x33870, read 0x33A80,
-check 0x33890, get 0x338A0, free 0x338C0. The player group before ends with the getter
-and the free function of PLAYER (FileManagerPlayerGet, 0x332F0-0x337FF). The cuts are by file
-type; the only EH frame (0x18702B, BuildProgressObjects) is the first of the group of the next
-object's types too (0x18704E, 0x18706E hold other unwind tables), so no EH evidence
-places the cut. 0x33800 is the surviving copy of a body that the linker folded with the
-other `mov eax, 1; ret 4` methods (LTCG::methodReturnTrue).
 */
 
 #include <string.h>

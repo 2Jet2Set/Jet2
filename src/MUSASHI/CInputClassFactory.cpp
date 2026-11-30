@@ -4,18 +4,6 @@ MUSASHI, object 0x001664D0-0x0016658F: the class factory of the input wrapper (v
 see CInputClassFactory.hpp. What makes the objects, with the entry points, is the next object
 (InputEntryPoints.cpp).
 
-Evidence for the edges. The factory vtable 0x001E20A0 holds QueryInterface 0x00179350 and AddRef
-0x00177FE0 (shared library bodies), Release 0x001664D0 (one body with the sound factory's),
-CreateInstance 0x00166520, LockServer 0x00166630 and the scalar deleting destructor 0x00166500;
-the first function below the object that precedes it is 0x001664D0 itself: the previous object
-is the item class CControllerItem (CControllerItem.cpp, vtable 0x001E202C, ending with 0x001663E0 and
-the exception funclets), and the vtables 0x001E202C and 0x001E20A0 follow each other. The factory
-is the only user of the helper 0x00166590, which calls the manager's constructor 0x00166C30: a
-forward call, so an object edge: the manager (vtable 0x001E21A0) is the next unit,
-CDirectInput8.cpp. The entry 0x00166760 is called from the previous object's entry (0x0015FF10).
-CreateInstance calls the helper above it, so the object ends behind CreateInstance. The sound
-system's factory has the same two objects (SoundSystemFactory.cpp, SoundFactoryFunctions.cpp).
-
 Order. The destructor is the first function to store the vtable, so the scalar deleting destructor
 comes out right behind it; the object is compiled with /Ob2, as /O2 gives, which expands the
 destructor in it, and the destructor's own copy, which nothing calls, is left out by the linker.

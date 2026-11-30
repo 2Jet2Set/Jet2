@@ -3,28 +3,6 @@ Object 0x000DB840-0x000DC9EE: the state machine CThrowingWalker (vtable
 0x001CE780, 0x15C bytes) of a mission object that walks a list of points and
 turns toward the player, derived from CPointWalker, the sound callback that
 its factory 0x000DC3D0 stores in the owner, and the factory.
-
-Evidence for the edges. The previous object (CPlacedEffect, CPlacedEffect)
-ends with its scalar deleting destructor 0x000DB820 (0x000DB83D). The function
-at 0x000DB840 has no vtable or exception handler:
-it is the callback that the factory 0x000DC3D0 stores in the owner (0xE8), a
-switch on the event with the jump table 0x000DB8A4 and its byte index
-0x000DB8C0, which end at 0x000DB8E4, the counterpart of PlayEventSound. Then
-come the constructor 0x000DB8F0 (vtable 0x001CE780, exception handler
-0x00188D68, shared with the destructor 0x000DBA90), the slots 0x000DBBA0,
-0x000DBD80, 0x000DBF00 and 0x000DBF40, the table-only states of
-the table at 0x0021779c (0x000DBFA0, 0x000DC030, 0x000DC120, 0x000DC160,
-0x000DC1A0, 0x000DC1C0; the first three entries
-are in the base object, the ninth, 0x00011C90, is the empty function), the
-helper 0x000DC1F0, the slot 0x000DC290, the test 0x000DC360, the factory
-0x000DC3D0 and the scalar deleting destructor 0x000DC470 (slot 4), then the
-slots 0x000DC490 and 0x000DC750 and the states 0x000DC800 and 0x000DC8E0 (the
-last ends at 0x000DC9EE). The slot 0x000DC490 calls the states from entry 8 of
-the table by the mode (0x98). The next function, 0x000DC9F0, is the sound
-callback of the next object (CBounceMachine, constructor 0x000DCBC0; its jump
-tables are 0x000DCB6C and 0x000DCBA0). The data of this object is
-0x00217508-0x002177CB: a tag mark and the tag, the parameters, the record, the
-collider and the vectors of the effects.
 */
 
 #include <string.h>

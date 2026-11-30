@@ -1,25 +1,17 @@
 /* JSRF Decompilation: JSRF/RacePathManager.cpp
-Object 0x00066BB0-0x0006C83A (provisional name): CSysRacePathManager (race
+Object 0x00066BB0-0x0006C83A: CSysRacePathManager (race
 paths and lap counting), the controller rumble player CRumble,
 CSaveMenu (save/load menu), GraphicsSettings, the skinned-model Progress
 CSkinProgress and CMusashi's shader setup, StageBin (the stage file: models,
 regions, sorted drawing), CStageRegions (visual regions and their light
 settings) and CTalkRegistry (talk characters and triggers).
 
-Object boundaries: docs/generated/objects.md (U026) ends the object at
-0x0006C331, but StageBin's scalar deleting destructor (0x0006C340) and
-ListSorted (a StageBin method: it fills StageBin::draws and calls
-StageBin::RadixPass) follow, and StageBin's methods are not split
-between objects. CTalkRegistry (0x0006C540-0x0006C83A) also belongs here: its
-instance g_talkRegistry (0x0020C750) follows g_stageRegions (0x0020C6C0)
-in .data. The range ends before TalkCharLive::TalkCharLive (0x0006C840).
-
 Globals defined here: g_RacePathManager, g_stageRegions and
 g_graphicsSettings (the inline destructors make VC7 emit the scalar deleting
 destructors; for the first two the original has the vtable in initialized
 .data, VC7 adds dynamic initializers, as in CBatchBuffer).
 
-Source shapes that mattered, found by compiling variants:
+Source shapes the original's bytes need:
 - CSaveMenu::AllocSaveFile: the key pointers come from a loop over the
   previous key; the constructor clears children with a loop.
 - CSaveMenu::Exec0Default: the case order (0, 1, 2, 4, 5, 3, 6, 7, 8) and the

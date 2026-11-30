@@ -5,10 +5,6 @@ destructor (a store of the vtable and a jump to the base destructor), Exec0Defau
 draw method DrawListDefault (slot 3, jump table 0x0011A1D0 and byte table 0x0011A1DC) and the scalar
 deleting destructor (slot 0).
 
-Edge evidence. The proposal puts the constructor in the previous object (0x001197F0, with the cursor
-class CGridCursor) and starts a new one at the destructor, so it cuts this class in two; the
-constructor follows the last member of the cursor (Exec0Default 0x00119EC0). The next class
-(CStageScores) starts with its destructor 0x0011A210.
 */
 
 #include "GridLabel.hpp"

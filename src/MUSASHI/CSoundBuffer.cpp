@@ -27,8 +27,7 @@ them the slots of the vtable (declared in order in the header, so that the objec
 constructor emits the vtable). Every function of the class that returns an HRESULT has a single
 result variable and one return in the original: written that way the early exits, the
 shrink-wrapped register pushes and the order of the blocks of 0x0016B720, 0x0016B7B0, 0x0016BAE0
-and 0x0016C550 come out as in the original (the permuter found it first for 0x0016B7B0 and
-0x0016C550). 0x0016B840 and 0x0016B8A0 leave that variable unset on success (the original
+and 0x0016C550 come out as in the original. 0x0016B840 and 0x0016B8A0 leave that variable unset on success (the original
 returns the stale argument slot, a non-negative pointer; the callers only test the sign).
 */
 

@@ -2,7 +2,7 @@
 Declarations for the object at 0x000AFEE0 (the action with vtable
 0x001CD7F8, CAnimatedStageObject): one placed stage object made of up to ten animated
 models. When something touches it, it plays its animations one after the
-other. See CAnimatedStageObject.cpp for how the object's edges were found.
+other.
 */
 
 #ifndef CANIMATEDSTAGEOBJECT_HPP

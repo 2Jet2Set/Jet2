@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/Musashi.hpp
-Types of the object at 0x0005F180 (provisional name): CMusashi, the graphics
+Types of the object at 0x0005F180: CMusashi, the graphics
 and input host (Musashi.cpp), and the particle system behind it
 (CParticleSystem.cpp).
 CMusashi is declared in CMusashi.hpp.
@@ -259,8 +259,7 @@ struct ParticleParams {
 };
 typedef char ParticleParams_size_check[sizeof(ParticleParams) == 0x66C ? 1 : -1];
 
-// A system of textured quads (a particle emitter): provisional name until
-// evidence names it. An action (vtable 0x001CB040, 0x1558 bytes plus the
+// A system of textured quads (a particle emitter). An action (vtable 0x001CB040, 0x1558 bytes plus the
 // arrays of its particles) that CEffectManager keeps as its
 // children, each with its own number.
 struct CParticleSystem : CActBase {

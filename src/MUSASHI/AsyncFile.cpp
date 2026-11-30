@@ -3,20 +3,6 @@ MUSASHI, from 0x00178C40: the asynchronous file object CAsyncFile (vtable 0x001E
 the middle of it, the slots 5, 7 and 9 of the file object CBufferedFile (CBufferedFile.cpp);
 see AsyncFile.hpp.
 
-Evidence for the edges. The vtable 0x001E406C holds QueryInterface 0x00176C10, AddRef 0x00177FE0,
-Release 0x001766A0 (all three shared with the file object), the open 0x00178C40, the read
-0x00178F40, the slots 0x00178D80, 0x00176800, 0x00178E00, 0x00179210 (the file object's), its
-own name 0x001791C0 and the scalar deleting destructor 0x00179330 (it calls the destructor body
-0x00179250).
-The constructor 0x001792C0 is the first function after the destructor; the class before it,
-CFileStream (FileStream.cpp), ends with its scalar deleting destructor at 0x00178BF0-0x00178C33.
-The functions 0x00178E40 (the completion routine of ReadFileEx, unlisted) and 0x00178E70 (start of
-an overlapped read, called by the read) belong to it. The slots 0x00178D80, 0x00178E00 and
-0x00179210 are the bodies of the file object's inherited slots; they are emitted here because
-the original defines them inline in a header and the linker placed the first instances in this
-object. The next class, the factory of vtable 0x001E40C4 (QueryInterface 0x00179350), starts after
-the scalar deleting destructor at 0x0017934D.
-
 Original defects. The error path of 0x00178E70 for ERROR_HANDLE_EOF (0x26) returns an
 uninitialized result that the original keeps in the stack slot of the object argument (so it
 returns the object pointer).

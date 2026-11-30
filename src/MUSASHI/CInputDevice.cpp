@@ -1007,10 +1007,6 @@ struct StateMappingDesc { DWORD pad_0x00[3]; };
 // Address: 0x001638D0
 // Status: matching
 // Initializes the native device and its wrapped controls. Errors after AddRef release native.
-// Spelling found with permute.py: the instance pointer is taken before the two stores; the
-// GetDeviceInfo test nests the rest (with its own return), the GetCapabilities failure returns
-// early (both test the result in eax and jump to the epilogue); the property header is zeroed
-// with memset and then filled field by field, dwHow before dwObj, as the original stores it.
 HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectInputDevice8 * device) {
  if (this->manager != 0) return CO_E_ALREADYINITIALIZED;
  DIDeviceInstance * instance = &this->info.instance;

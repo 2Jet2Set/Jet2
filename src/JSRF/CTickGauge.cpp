@@ -2,13 +2,6 @@
 Object 0x001052D0-0x00106389: the action CTickGauge (vtable 0x001D1F98, 16 slots; the
 exception handler 0x00189998 serves its constructor and its destructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1F58, TargetSprite) ends with the
-byte table of its draw at 0x001052C0; 0x001052D0 is a constructor that stores the vtable
-0x001D1F98 (handler 0x00189998), followed by the destructor 0x00105A00, Exec0Default (slot 1,
-0x00105A60), DrawListDefault (slot 3, 0x001060B0, with a jump table at 0x00106350 and a byte
-table at 0x0010635C) and the scalar deleting destructor 0x00106370 (slot 0). 0x00106390 is the
-destructor of the next object (vtable 0x001D1FD8, whose constructor comes later).
-
 The gauge is drawn from six quads of glyphs (frame, fill, fill end, one tick, two caps) at
 the place of the window of the player's camera layout; the fill follows value / maximum of the
 owner and the ticks are drawn one by one, four units apart.

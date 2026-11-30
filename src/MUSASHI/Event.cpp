@@ -2,15 +2,6 @@
 /* JSRF Decompilation: MUSASHI/Event.cpp
 MUSASHI, 0x001797E0-0x00179A1B: the event object, vtable 0x001E410C, see Event.hpp.
 
-Evidence for the edges. The vtable 0x001E410C (QueryInterface 0x00179900, AddRef 0x00177FE0,
-Release 0x00165570, attachNewEvent 0x001797E0, 0x00179A20, 0x00179840, 0x001798C0, 0x001798E0,
-scalar deleting destructor 0x001799D0) is followed by the constructor 0x00179990, called from
-CreateEventObject in the previous object; the entry points before 0x001797E0 belong to the class
-factory (unit_001795E0.cpp). The next vtable (0x001E4130) starts with QueryInterface 0x00179A50
-and has 0x00179A20 as its slot 4 too. This class's slot 4 would lie between 0x001797E0 and
-0x00179840, and nothing of this object can come out behind the scalar deleting destructor, which
-waits for the destructor: the copy the image keeps is the first function of the next object
-(CEventGroup.cpp), and this class's folds into it.
 */
 
 #include "Event.hpp"

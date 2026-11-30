@@ -1,21 +1,7 @@
 /* JSRF Decompilation: JSRF/FileManagerPlayerGet.cpp
-Object 0x00033180-0x000337FF (provisional): the getter and the free function of
+Object 0x00033180-0x000337FF: the getter and the free function of
 eFILETYPE_PLAYER (one player), after its init (0x31490), check (0x31500), and
 read (0x32C70) in PlayerFileLoaders.
-
-Edges (provisional). The table slots name them: the getter 0x33180 and the free
-function 0x332F0 are the entries of the type PLAYER (2) in the get and free tables
-(0x1EC200, 0x1EC288), where the type CURRENT_PLAYER (1) has 0x32610 and 0x32790. Both
-are the same code as the CURRENT_PLAYER pair with another selection of the player
-(a loaded player that is not current, for the getter; the player with the given id,
-for the free function). No function here calls another of this range, and neither
-has an EH frame, so nothing but the type tables places the cut at 0x33180 (the end of
-the jump table of readPlayer, 0x3317F, which PlayerFileLoaders took as the end of its
-object). The two types are interleaved in code (init 1, check 1, init 2, check 2, the
-helpers, read 1, get 1, free 1, read 2, get 2, free 2), which makes 0x33180-0x337FF
-likely part of the same object as 0x31450, to be merged by the Coordinator if the
-objects are regrouped (both files hold FileManager methods and share the views of
-PlayerFileLoaders.hpp). The group after (0x33800) is the init of the empty types 27 and 28.
 */
 
 #include "FileManagerPlayerGet.hpp"

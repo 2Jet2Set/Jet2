@@ -5,28 +5,8 @@ and check the custom tag saves on the hard disk (0x12CB40-0x12DF40), cut the pic
 tiles and save it (0x12DFC0, 0x12E240), load a tag back into the editor (0x12EB90-0x12EEF0) and scan
 the disk for the saved tags (0x12F1D0-0x12F2B0); then the members of the page CGraffitiTagSelect that
 read the pad on its list of five entries (0x12F2F0), draw a number (0x12F4D0) and draw the list with
-the blocks of memory a tag needs (0x12F600). Functions are in original address order; compiled alone,
-the object emits them in that order.
+the blocks of memory a tag needs (0x12F600). Functions are in original address order.
 
-Edge evidence.
-- Start: the strings of the tables ("SaveImage.xbx" at 0x1DDA7C, the five tag images and
-  "D:\Media\TEST.TGA" behind it) lie in .rdata behind the colour picker's constants (7.0f at 0x1DDA68,
-  368.0f to 420.0f). An object puts its tables' strings ahead of all its functions' constants, so the
-  tables open an object, and an edge lies in (0x0012C500, 0x0012CCB0] (WriteTagSave is the first
-  function that uses them). With MakeSaveName (0x0012CB40) in the colour picker's object, CheckTagSave
-  (0x0012DC50) builds its root path differently, so the edge lies in (0x0012C500, 0x0012CB40]. The
-  tables' .data (0x2284B8 on) and the .bss (0x2590D8 on) follow the colour picker's. Nothing else
-  decides; the edge is taken at 0x0012C9D0, right behind the colour picker.
-- End: 0x0012F600 calls showReconnectControllerMessage (0x00134490) forward, so an edge lies in
-  (0x0012F600, 0x00134490]. CGraffitiMenu::StepEditor calls CGraffitiMenu::MoveBrush and then CGraffitiMenu::StartGrain without reloading
-  ecx, which the compiler only does when CGraffitiMenu::MoveBrush's body is in the same unit (with 0x001308D0 in
-  this object instead, 0x00132BC0 reloads ecx), so 0x001308D0 belongs to the object after and the edge
-  lies in (0x0012F600, 0x001308D0]. No other evidence was found inside that window (no handler, no
-  vtable, no forward call; regrouping at each of its seven function starts gives the same bytes for
-  every function of the region). The edge is taken at 0x001302B0, the first function after the switch
-  tables of 0x0012F600 (0x001301FC-0x001302AB), where tools/objects.py puts it.
-- No function in the object has an exception handler, and every call between its functions goes to a
-  lower address.
 */
 
 #include <string.h>
@@ -1335,7 +1315,7 @@ void CGraffitiTagSelect::DrawNumber(int number, float x, float y) {
 // Address: 0x0012F600
 // Status: matching
 // The page and pad tests form one && condition. This lets the failed pad test branch past the final
-// memory compare, instead of splitting that compare into a load and a test around the epilogue pops.
+// memory compare; the compare is not split into a load and a test around the epilogue pops.
 // The camera and light are function-scope locals (their stack slots do not overlap).
 // The page DrawTagList draws: the models of the list (the entries 0x7C-0x80 lit by the selected entry), and
 // under them the texts: how many more blocks of memory a tag of the selected size needs (page 5 of the menu,

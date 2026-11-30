@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CFallingStageObjects.hpp
-Declarations for the object at 0x000A82D0 (proposed U048): the mission
+Declarations for the object at 0x000A82D0 : the mission
 manager's child 0xB, two CPlayer helpers and the constructor and destructor of
 the action with vtable 0x001CD608 (CFallingStageObjects, a set of placed stage objects
 that fall, bounce off the stage and come to rest; its other methods are in

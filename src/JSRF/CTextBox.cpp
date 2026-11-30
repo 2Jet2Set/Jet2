@@ -2,21 +2,6 @@
 Object 0x000F80C0-0x000F97CF: the action CTextBox (vtable 0x001D07B0,
 16 slots, 0x1A4 bytes), a message box (see CTextBox.hpp for what it does).
 
-Evidence for the edges. 0x000F80A0 is the scalar deleting destructor of the
-previous object (vtable 0x001D0770, destructor 0x000F7E80, CSpriteChild),
-which ends at 0x000F80BD. 0x000F80C0 stores the vtable 0x001D07B0 (exception
-handler 0x00189528): the destructor, the first function of the object. Then
-come slot 3 (0x000F8130, draw), the helper that reads a code (0x000F81B0 with
-its jump table 0x000F82B4 and byte index 0x000F82FC), the copy of one code
-of the text (0x000F8360, jump table 0x000F8654, index 0x000F8680), the loops over
-it (0x000F86A0, 0x000F8700), two numbers written as digits (0x000F87D0,
-0x000F8890), the step to the next line (0x000F8930, jump table 0x000F8AD4), the
-scalar deleting destructor (slot 0, 0x000F8AF0), Exec0Default (slot 1,
-0x000F8B10, jump tables 0x000F9050 and 0x000F9074) and the layout of the text
-into lines (0x000F9090, jump table 0x000F9658), then the constructor 0x000F96A0
-(vtable store, exception handler 0x00189528 again) which ends at 0x000F97CF. The
-next object starts at 0x000F97D0. Slots 4, 10 and 6, 12, 15 are the inline
-copies of the event passes.
 
 Order. The file is written constructor, destructor, Exec0Default, the layout,
 the draw function, then the helpers. The helpers and what uses nothing behind
@@ -598,7 +583,6 @@ void CTextBox::ShowRestOfLine() {
 
 // Address: 0x000F8700
 // Status: matching
-// Its bytes depend on CodeKind (0x000F81B0) being compiled in the same unit.
 // The line to continue with for the player of the first pad: the lines of a
 // choice by character are marked with codes ($bc, $bj) that name the characters
 // (the index in someCharIdArray) and the end of the choice.

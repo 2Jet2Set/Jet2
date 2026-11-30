@@ -814,7 +814,7 @@ static void TransformDirection(D3DVECTOR * out, D3DVECTOR * v, float * m) {
 // Status: matching
 // The data path is the `else` of `if (pConstantData == NULL)`: written after the if instead,
 // the compiler merges the E_INVALIDARG returns at the end of the function, while the original
-// keeps the shared one right after the case blocks of the first switch (found by permute.py).
+// keeps the shared one right after the case blocks of the first switch.
 // The cases are in the order of their blocks (0x20, 0x50, 0x60, ... for the lights) and
 // TransformDirection is a static function, which makes the compiler pass its arguments in edi, ebx
 // and esi.
@@ -3593,8 +3593,7 @@ void __stdcall GraphicsCOMChild::setFirstToSecond() {
 // Address: 0x00151DD0
 // Status: matching
 // The positive arm computes the slope and the offset before the loop, both divided by the same
-// difference (one float local as the divisor turns the second division into a multiplication;
-// m spelled from contrast again keeps the duplicate of n on the x87 stack as the original).
+// difference (one float local as the divisor turns the second division into a multiplication).
 // Builds a 256 entry ramp from a contrast and a luminance (both between -1 and 1) and stores
 // it in the red, green and/or blue channel of the first ramp. A contrast of 1 gives a step at
 // 128, a positive contrast steepens the slope around the middle, a negative one flattens it.
@@ -3824,7 +3823,7 @@ inline CBackBuffer::~CBackBuffer() {}
 // Status: matching
 // The other two interfaces are tested in the `else` of the first, through a BOOL local: then
 // the second success block is allocated like the first and VC7 cross-jumps the two (the
-// original lays the success block after the first comparison; found by permute.py).
+// original lays the success block after the first comparison.
 // Answers the three interfaces of the surface object.
 HRESULT __stdcall CSurface::GetInterface(IID * riid, void * * ppvObject) {
 	if (SameIID(riid, &g_iidImageSurface)) {

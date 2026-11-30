@@ -30,7 +30,7 @@ void CPlayer::ApproachContactRatio() {
 // boost and the stats row of the movement block, and limits the speed by
 // the boost speed or the top skate speed. The stats block is read as
 // stats->move[invincible] in each expression: a pointer local to it gives
-// lea of the block base, and a row view cast (removed) made VC7 hoist the shared
+// lea of the block base, and a row view cast made VC7 hoist the shared
 // index above the branch.
 // Address: 0x00098800
 // Status: matching

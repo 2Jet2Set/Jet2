@@ -1,18 +1,6 @@
 /* JSRF Decompilation: JSRF/CFlickerEffect.cpp
 Object 0x000D0680-0x000D0A7D: the effect CFlickerEffect (vtable 0x001CE400)
 and the function that makes one (0x000D09E0).
-
-Evidence for the edges. 0x000D0680 is the constructor of CFlickerEffect (vtable
-0x001CE400, 0x98 bytes, which the factory 0x000D09E0 allocates); it follows
-the update slot 0x000D05C0 of CMotionTrail (CMotionTrail). The destructor
-0x000D07A0, the update slot 0x000D0800, the draw slot 0x000D08F0 and the
-factory follow; the scalar deleting destructor 0x000D0A60 (slot 0 of the
-vtable, outside the range this file was assigned, 0x000D0A5F) ends the object
-at 0x000D0A7D, and the function after it, 0x000D0A80, is of another class. The
-exception handler stubs 0x00188AB8 (constructor and destructor) and
-0x00188ADB (factory) are consecutive after those of CMotionTrail. The sphere
-data (0x002166F4, 0x00216718) is the data of the object; the radius of the
-template (0x0021672C) is overwritten by the constructor.
 */
 
 #include "CFlickerEffect.hpp"

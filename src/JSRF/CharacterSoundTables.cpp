@@ -1,13 +1,6 @@
 /* JSRF Decompilation: JSRF/CharacterSoundTables.cpp
 The object 0x000FB280-0x000FB2F6: four accessors of two tables, as their own
-object. Evidence for the edges: the previous object (the transmission window,
-CFramedTransmission) ends with its jump tables at 0x000FB27B; the next object starts
-with the destructor 0x000FB300 (the first function that stores the vtable
-0x001D1B20, with its own exception handler 0x00189588). The accessors have no
-exception handler, store no vtable and are called by both neighbours (the
-window uses 0xFB280, 0xFB2A0, 0xFB2C0, 0xFB2E0; the object at 0xFB300 uses them
-as well), so they cannot belong to either as members of a class; they are
-the whole object. Its data is the table at 0x0021FBD8 (24 rows) followed by
+object. Its data is the table at 0x0021FBD8 (24 rows) followed by
 the table at 0x0021FD58 (8 entries).
 */
 

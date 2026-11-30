@@ -1,14 +1,5 @@
 /* JSRF Decompilation: JSRF/CStageCarObject.cpp
 Object 0x000BB4C0-0x000BBD0D: the action CStageCarObject (vtable 0x001CDA60).
-Evidence for the edges: the constructor (0x000BB4C0) and the destructor
-(0x000BB710) store vtable 0x001CDA60 and share one exception handler block
-(the handler at 0x001885f8); slot 0 is the scalar deleting destructor 0x000BBCF0, slots 1
-and 3 are 0x000BB7B0 and 0x000BBA40, slots 4 to 6 and 12 to 15 are the folded
-bodies at 0x000AECC0, 0x000AEE80, 0x000AE660 and 0x000B3DE0. The previous
-function, 0x000BB440, belongs to the object of CStageObjectManager (it makes
-CStageSpawnGroup, whose vtable is stored there). The next function, 0x000BBD10, is
-the constructor of the action with vtable 0x001CDAA0 (CBouncingStageObjects), which
-stores its own vtable and has its own exception handler block.
 */
 
 #include "CStageCarObject.hpp"

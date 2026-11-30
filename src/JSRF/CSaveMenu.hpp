@@ -1,4 +1,4 @@
-/* The save menu CSaveMenu (RacePathManager): three menus of items, the save headers and the three save slots. */
+/* The save menu CSaveMenu: three menus of items, the save headers and the three save slots. */
 #ifndef CSAVEMENU_HPP
 #define CSAVEMENU_HPP
 

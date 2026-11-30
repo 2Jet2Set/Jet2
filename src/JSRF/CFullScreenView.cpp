@@ -3,20 +3,6 @@ Object 0x0001DA20-0x0001DC1D: the action CFullScreenView (vtable
 0x001C4580), the full screen drawing parent of the
 text renderer that ActSequence::Init makes. The functions are the destructor,
 DrawListDefault, the constructor and the scalar deleting destructor.
-
-Edges. In front is CSysColiManager (CSysColiManager.cpp), a class without a
-vtable that ends with MakeObject at 0x1DA1B; its functions have no EH
-handler, while the three here have (0x00186C68 for the destructor, 0x00186C88
-for the constructor). The vtable 0x001C4580 is stored by the destructor, the
-constructor and the scalar deleting destructor at 0x1DC00, which is the last
-function: 0x1DC20 is CSysExitNameRegionManager::AddRegion, whose own
-vtable (0x001C45C0) is stored only by the scalar deleting destructor at
-0x1DDE0 (ExitNameRegionManager.cpp).
-
-The constructor comes after DrawListDefault in the image although it is the
-first function that stores the vtable: VC7 emits it behind the rest of the
-object, so it is defined first here (as in MissionOverlay.cpp). The slots
-other than the destructor and DrawListDefault are shared bodies.
 */
 
 #include <string.h>

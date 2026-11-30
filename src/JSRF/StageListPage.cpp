@@ -3,9 +3,6 @@ Object 0x0011C310: the action CStageListPage (vtable 0x001D8798; the exception h
 serves its constructor). Its members follow the constructor: destructor 0x0011C4B0, Exec0Default
 0x0011C4C0, the darkening helper 0x0011C630, the scalar deleting destructor 0x0011C730 and
 DrawListDefault 0x0011C750. The lighting helper CSaveSettingsPage_MAYBE::DrawSpriteLit lies far behind, in a later object.
-
-Edge evidence. The previous object (CMainPage, MainPage) ends with DrawListDefault at
-0x0011C306; the next object starts with the constructor of COptionsPage at 0x0011CA00.
 */
 
 #include <string.h>

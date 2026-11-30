@@ -1,20 +1,6 @@
 /* JSRF Decompilation: MUSASHI/CEventGroup.cpp
 MUSASHI, 0x00179A20-0x0017A5BF: the event group, vtable 0x001E4130, see CEventGroup.hpp.
 
-Evidence for the edges. The vtable 0x001E4130 (QueryInterface 0x00179A50, AddRef 0x00177FE0,
-Release 0x00165E90, 0x00179FA0, 0x00179A20, 0x0017A3E0, 0x00179B80, 0x00179BD0, 0x0017A5C0,
-0x00179C70, 0x00179DB0, 0x00179C20 and the scalar deleting destructor 0x00179F80) has the
-constructor at 0x0017A2A0 and the destructor at 0x00179E50; the object starts at its slot 4,
-0x00179A20, after the event object CEvent (Event.cpp, whose slot 4 is the same
-code and folds into this one). Between the methods lie the instances of the
-STL helpers that the group needs: std::string::compare (0x00179AE0), the vector's fill
-(0x00179B60, 0x00179D80), _Xlen (0x00179F00), _Insert_n (0x0017A000) and push_back (0x0017A330);
-the recursion 0x0017A3A0 collects the handles for the wait 0x0017A3E0. The slot 8 function
-0x0017A5C0 (a push_back of the child) is the last function of the object and belongs to this
-unit; it is outside the assignment of this file (the proposal puts an edge at 0x0017A5C0, but
-the vtable and the call to push_back 0x0017A330 show otherwise); the constructor 0x0017A610 of
-the next vtable (0x001E4190, a class factory) starts the next object.
-
 Order. The file is written constructor, destructor, members. The destructor calls the member that
 drops the children, defined behind it, and waits for it; the scalar deleting destructor, behind the
 constructor, waits for the destructor and comes out a pass later still, behind the vector's _Xlen

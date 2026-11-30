@@ -2,16 +2,6 @@
 /* JSRF Decompilation: MUSASHI/CControllerItem.cpp
 MUSASHI, object 0x00165E90-0x001664CA: the input items CControllerItem of the controller object of
 the input wrapper, see CControllerItem.hpp.
-
-Evidence for the edges. The vtable 0x001E202C lists 0x001662A0 (QueryInterface), the shared
-AddRef 0x00177FE0, its own Release 0x00165E90 (it calls slot 12, not slot 8 as the Release shared
-by CDeviceObject and CInputTracker does), the slots 0x00165EC0 to 0x00166270 and 0x001663E0, and
-the scalar deleting destructor 0x001663A0 (slot 12); the constructor 0x00166330 is between. The
-previous object (CInputTracker, CInputTracker.cpp) ends with its scalar deleting destructor at
-0x00165E50, and its vtable 0x001E2008 is followed by this one's. Slot 9 (0x001663E0) is the last
-function before the class factory of the input wrapper: it constructs an item, so it is also the
-caller of the constructor 0x00166330 (a lower address), and 0x001664D0 begins the factory
-(CInputClassFactory.cpp), whose vtable is 0x001E20A0 right after this one.
 */
 
 #include "CControllerItem.hpp"
@@ -127,8 +117,7 @@ HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * de
 // CO_E_NOTINITIALIZED from an else: VC7 then keeps the `signal = 1` tail at the `held == 1` test
 // and jumps back to it from the repeat tests, as the original does. The separate `signal = 1`
 // statements keep the constant 1 in ebp. The scaling uses jump threading into a sign test and
-// abs(); the dead zone tests take the zero case first. Found by permute.py, reduced by
-// llm_permute --tidy.
+// abs(); the dead zone tests take the zero case first.
 // Update. With a device it asks the device for the raw value and range of each object and notes
 // which objects answered with a nonzero value (the first one also gives the raw value and range
 // of the item). Without one (the call that ends the update) it scales the raw value of the first

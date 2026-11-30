@@ -3,15 +3,6 @@ Object 0x00102920-0x0010303D: the action CSlotGlyphs_MAYBE (vtable 0x001D1E18, 1
 slots; the exception handler 0x001898D8 serves its constructor and its
 destructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1DD0, CFlagMarker)
-ends with the state function 0x00102700 and its jump table 0x001028F8; 0x00102920
-is a constructor that stores the vtable 0x001D1E18 (handler 0x001898D8), followed
-by the destructor 0x00102B90 (the same handler), Exec0Default (slot 1,
-0x00102BF0), DrawListDefault (slot 3, 0x00102DB0, with the jump table 0x00102FFC
-and the byte table 0x00103008) and the scalar deleting destructor 0x00103020
-(slot 0). The next object (vtable 0x001D1E58, constructor 0x00103040) has its
-own handler 0x001898FB. Slots 4-15 are the inline Exec0 copies (0x000AECC0) and
-the base bodies (0x00011C90, 0x00011C80).
 
 The two strips of four vertices are put at the place of the window of the
 player's camera layout (tables at 0x00220260 and 0x00220960); the constructor and

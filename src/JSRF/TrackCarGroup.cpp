@@ -1,15 +1,10 @@
 /* JSRF Decompilation: JSRF/TrackCarGroup.cpp
-Object 0x000ACDB0-0x000ACFAF (provisional name): three state functions of
+Object 0x000ACDB0-0x000ACFAF: three state functions of
 CTrackCar (vtable 0x001CD6E8, a car that follows a track of its owner) that
 work with the owner. They are an object of their own: two of them call
 TurnByDistanceMoved, which lies behind them, without having waited for it, so it is
 not defined in their object. The class itself is the next object
 (CTrackCar.cpp).
-
-Evidence that this is not part of the object before it (SparksUpdate,
-CSparks): that object's scalar deleting destructor at 0x000ACD90 ends it,
-and these functions work on other offsets (0x1B0 and up, not an array of
-0x1D0-byte entries behind this+0x44).
 */
 
 #include "TrackCarMethods.hpp"

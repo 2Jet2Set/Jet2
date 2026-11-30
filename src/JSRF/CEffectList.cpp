@@ -1,16 +1,5 @@
 /* JSRF Decompilation: JSRF/CEffectList.cpp
 Object 0x000C3860-0x000C3B5F: the action CEffectList (vtable 0x001CDD60).
-Evidence for the edges: the constructor (0x000C3860) and the destructor
-(0x000C3970) store vtable 0x001CDD60 and share no exception handler block with
-their neighbours; slot 0 is the scalar deleting destructor 0x000C3B40 (the last
-function), slots 1 to 3 are 0x000C39E0, 0x000C3A20 and 0x000C3A60, and slots
-10, 11, 12 and 15 are the folded bodies at 0x000AECC0, 0x000AEE80 and
-0x000B3DE0. The previous function, 0x000C3800, is a slot of the vtable at
-0x1CDCF8 (another object); the next function, 0x000C3B60, is the constructor of
-CPlayerSnapshot (PlayerSnapshot), the only function that stores 0x1CDDA0 with its
-scalar deleting destructor. The constructor and the destructor lie before the
-range 0x000C39E0 that this file was assigned; they are written here because
-the scalar deleting destructor belongs to the file that has them.
 */
 
 #include "CEffectList.hpp"

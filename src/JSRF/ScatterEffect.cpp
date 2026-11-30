@@ -195,7 +195,7 @@ void CScatterEffect_MAYBE::State8() {
 // Address: 0x000C3410
 // Status: matching
 // The probe is declared in the block of the sweep and the heading has its own vector in the moved block:
-// the two scopes are disjoint, so direction shares the probe's slot, and from (no longer reused for
+// the two scopes are disjoint, so direction shares the probe's slot, and from (not reused for
 // the heading) has as many references as to (the stack slot rules in docs/compiler.md).
 // Moves the object to its next position on the ground: sweeps a segment
 // through the collisions and takes the first hit that does not block.

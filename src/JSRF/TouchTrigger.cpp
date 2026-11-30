@@ -3,26 +3,6 @@ Object 0x000C6B90-0x000C723F: the mission objects CTouchTrigger (vtable
 0x001CE078) and its four kinds CTouchTriggerLong, CTouchTriggerShort, CTouchTriggerLong2,
 CTouchTriggerShort2 (vtables 0x001CE0B8, 0x001CE0F8, 0x001CE138, 0x001CE178, 0x40
 bytes apart) with the function that makes one of a kind (0x000C70A0).
-
-Evidence for the edges. CTouchTrigger has no constructor of its own (the four
-constructors call CActBase::CActBase and store their vtable; the store of its
-own vtable is not emitted), only the destructor 0x000C6B90, which stores
-0x001CE078, frees the collider and calls ~CActBase; the scalar deleting
-destructor 0x000C71F0 calls it. The method of the base (slot 1, 0x000C6BF0)
-is shared by all five vtables. The four kinds have no destructor: their
-implicit destructor (0x000C7210, a jump to 0x000C6B90) and scalar deleting
-destructor (0x000C7220) are COMDATs that the linker folded into one body for
-all four. The factory 0x000C70A0 calls the four constructors (the only
-callers; its jump table sits at 0x000C71D8, in .text). The function before
-0x000C6B90, 0x000C6B50, is slot 2 of the vtable 0x001CE030 of the class made
-by the constructor 0x000C6690 (the previous object); the next function,
-0x000C7240, is the destructor of a different class hierarchy
-(CPathEnemy). The exception handler stubs 0x00188928 (destructor),
-0x00188948 (shared by the constructors) and 0x0018898C (factory) are
-consecutive. The data (the four spheres at 0x00216240) is the first data of
-the object; it ends at 0x002162D0 where the data of CPathEnemy begins.
-The first function of the object, 0x000C6B90, lies before the range that this
-file was assigned (0x000C6BF0).
 */
 
 #include "TouchTrigger.hpp"
@@ -168,8 +148,7 @@ void MakeMissionObject(CActBase * parent, D3DVECTOR * position, UINT kind) {
 // 0x000C71F0 is the scalar deleting destructor of CTouchTrigger (slot 0 of
 // its vtable). 0x000C7210 (a jump to the destructor above) and 0x000C7220 are
 // the implicit destructor and scalar deleting destructor of the four kinds,
-// which the linker folded into one body each; match.py accepts the vtable
-// entries of the kinds as identical-code folds.
+// which the linker folded into one body each.
 
 // Address: 0x000C71F0
 // Status: matching

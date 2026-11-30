@@ -5,20 +5,6 @@ CBufferedFile.hpp. This file holds the slots that live next to its constructor: 
 CAsyncFile's 0x001791C0), the destructor
 body 0x00176BB0, QueryInterface 0x00176C10, the constructor 0x00176CA0 and the scalar deleting
 destructor 0x00176D10.
-
-Evidence for the edges. The start: 0x00176150-0x0017669D is the class factory 0x001E3F1C with
-the creation functions of four object classes and the entry points (StreamFactory.cpp); the
-file object is the first one it makes (CreateInstance 0x00176280 calls the constructor
-0x00176CA0, a forward call, so an object edge at the first function after the entry point
-0x00176630). The vtable 0x001E3F84 has 11 slots: QueryInterface 0x00176C10, AddRef 0x00177FE0
-(shared), Release 0x001766A0, 0x001766D0, 0x00176850, 0x00178D80 (outside), 0x00176800,
-0x00178E00 (outside), 0x001791C0 (CAsyncFile's, into which this class's copy folds), 0x00179210
-(outside) and the scalar deleting destructor 0x00176D10 (Release calls it through slot 10),
-which calls the destructor body 0x00176BB0. The constructor
-and the destructor body store the vtable. The next class starts at 0x00176D30 (vtable
-0x001E3FB0, whose slot 2 is 0x00165E90): that function opens the stream of the 0x14C byte
-object through a 0x158 byte object, and is not a method of this class. The object therefore
-ends at 0x00176D2D.
 */
 
 #include "CBufferedFile.hpp"

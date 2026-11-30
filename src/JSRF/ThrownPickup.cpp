@@ -1,13 +1,7 @@
 /* JSRF Decompilation: JSRF/ThrownPickup.cpp
 Object 0x000C6690-0x000C6B8F: the pickup that flies off, CThrownPickup (vtable
 0x001CE030, an action that makes a PickupList of one pickup and moves it),
-and the function that throws two of them. Evidence for the edges: the previous
-function is the scalar deleting destructor 0x000C6670 of CFlock
-(CFlock); 0x000C6690 is a constructor that calls CActBase::CActBase and
-stores vtable 0x1CE030, whose slots are the methods 0x000C6A90 and 0x000C6B50
-(slot 0 is the shared scalar deleting destructor 0x000121B0: the class has no
-destructor). The next function, 0x000C6B90, is the destructor of the class with
-vtable 0x1CE078 (TouchTrigger).
+and the function that throws two of them.
 */
 
 #include <string.h>

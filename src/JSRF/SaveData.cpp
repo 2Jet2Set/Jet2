@@ -63,7 +63,7 @@ unsigned g_defaultSelectedTags[4][5] = {
 };
 
 // Address: 0x001EFEB8
-// Initialized data in the original .data section; contents not reproduced yet (stage 4, data ownership).
+// Initialized data in the original .data section.
 char * g_unusedDebugStrings[62] = {
 	"Mission Flag",
 	"Chapter Flag",
@@ -1181,7 +1181,7 @@ void CSaveData::SaveDataRestoreTestRun() {
 // Address: 0x0003B790
 // Status: matching
 void CSaveData::SaveDataRestoreUnused() {
-	// Back up to scratch (pointless?)
+	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
 	// Restore from stashed
@@ -1221,8 +1221,7 @@ CSaveData g_SaveData;
 // expression VC7 merges the whole insertion of both arms (or, with a signed
 // shift index in one arm, steps its pointer with add ecx, -8). Computing the
 // index through a two-element key array (high word, then key) keeps the arms
-// apart; scalar locals, an inline helper and other array layouts do not
-// (permuter result, reduced by hand).
+// apart; scalar locals, an inline helper and other array layouts do not.
 void CSaveData::AddHighScore(DWORD dwStageId, eTESTRUN Type, STestRunScoreUnpacked * lpScore) {
 	DWORD key[2];
 	key[1] = dwStageId >> 0x10;

@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CCacheBuilder.cpp
-Object 0x00024C90-0x000252DF (edges provisional): CCacheBuilder with the global
+Object 0x00024C90-0x000252DF: CCacheBuilder with the global
 functions that start, activate and deactivate it. The next object, from 0x000252E0, is the
 core of FileManager (FileTypeReaders): CCacheBuilder calls its FileFree, FileQueue,
 FileCheck, FileGet, FileExists and freeCurrentFile, and with those defined in this

@@ -10,23 +10,6 @@ constructor is expanded in the factory (a call of 0x000F5E70 and the two
 stores of the vtables); the destructor is the implicit one, 0x000E3080, a
 jump to 0x000F60C0, with the scalar deleting
 destructor 0x000E3060 (slot 0) calling it.
-
-Evidence for the edges. The previous object, CHiddenBird_MAYBE,
-ends with its scalar deleting destructor 0x000E2A00 (0x000E2A1D). 0x000E2A20
-is the sound callback that the factory 0x000E2F60 stores in its owner (0xE8),
-with its jump table 0x000E2B8C and its byte index 0x000E2BC0 ending at
-0x000E2BE9. Then come the method 0x000E2BF0 (slot 16; it registers the tag
-0x00218550 and the collider 0x002186D0), the method 0x000E2D60 (slot 35), the
-factory 0x000E2F60 (exception handler 0x00188ECB; it calls the base
-constructor 0x000F5E70 and stores both vtables), the scalar deleting
-destructor 0x000E3060 and the destructor body 0x000E3080. The next object
-starts at 0x000E3090 (CFlockBird_MAYBE). Its data is 0x002184A8-0x002186FF; the
-vectors at 0x002186E8-0x002186FF (0.055, -5, -1.18 and 0.055, -6, -1.18) are
-the places of the effects of the base class (CHoverMember_MAYBE::ThrowFromModel reads
-the first of 0x0021B868), and the numbers at 0x00218608 and 0x00218664 are the
-same as the base class's g_hoverConfig and g_hoverDelays (the base constructor
-points to its own; nothing in the image reads these). The slots 1 to 34
-(except 16) are those of the base class.
 */
 
 #include "CHiddenHoverMember_MAYBE.hpp"

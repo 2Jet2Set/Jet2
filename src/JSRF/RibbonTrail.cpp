@@ -1,17 +1,9 @@
 /* JSRF Decompilation: JSRF/RibbonTrail.cpp
-Object 0x00013FF0-0x00014954 (provisional name): CRibbonTrail, the ribbon
+Object 0x00013FF0-0x00014954: CRibbonTrail, the ribbon
 trail behind a point. Each drawing action that moves the point gets an entry
 (a ring of positions); the draw phase of that action turns the ring into a
 strip of two vertices per point and draws it. Entries of an action that
 stopped adding points fade out through the second list.
-
-Edges. The functions form a call chain with callers above callees only
-(0x14680 -> 0x141E0, 0x146E0 -> 0x140D0, 0x147A0 -> 0x14610,
-0x14840 -> 0x147A0, 0x14720 -> 0x14370), so the order below is the original
-address order. The scalar deleting destructor 0x14700 is generated with the
-vtable. The next function, 0x14960, belongs to the class of the global at
-0x1EB938 (it zeroes the fields that class keeps), see CarriedBall.cpp.
-tools/objects.py cuts at 0x14A05 instead; its cut is inside that class.
 */
 
 #include "RibbonTrail.hpp"

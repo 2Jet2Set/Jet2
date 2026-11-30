@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CTalkEvent.hpp
-Types of the object at 0x0006CEE0-0x0006DA7F (provisional name until evidence
-names the object): CTalkEvent, the action that plays a talk event file
+Types of the object at 0x0006CEE0-0x0006DA7F: CTalkEvent, the action that plays a talk event file
 (eFILETYPE 8): its text lines, voices and camera.
 */
 

@@ -7,14 +7,6 @@ takes two integers of the creator: it clears the first and sets the second to
 part up to 0x000FA06F; the object continues with 0x000FA070 (the state
 machine, which calls the input handler 0x000F9C40), the scalar deleting
 destructor 0x000FA440 (slot 0) and Exec0Default 0x000FA460 (slot 1).
-
-Evidence for the edges. The previous object (vtable 0x001D07F8) ends with its
-scalar deleting destructor 0x000F9890 (0x000F98AD). 0x000F98B0 is the first
-function of the object, the constructor of the vtable 0x001D08A0 (exception
-handler 0x00189548, which the destructor shares); then the destructor
-0x000F9A80 and slot 3 (DrawListDefault, 0x000F9AE0, no jump table: three
-compares), and the input handler 0x000F9C40. The next object (vtable 0x001D08E0,
-constructor 0x000FA500) starts after 0x000FA4F4.
 */
 
 #include <string.h>

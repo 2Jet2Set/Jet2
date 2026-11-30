@@ -16,21 +16,6 @@ Without the helper as a base the constructor lacks the first store and the
 dynamic initializer is static data. The helper's methods follow
 0x000EAFC0 (the object of SprayRing and on).
 
-Evidence for the edges. The previous object is the one of CPaintWalker_MAYBE
-(CPaintWalker_MAYBE), whose methods 0x000E9200 and 0x000E92B0 are its slots 8 and 9
-and whose last function 0x000E93C0 ends at 0x000E96D6. 0x000E96E0 is slot 1 of
-the vtable 0x001CEE78 (slot 0 0x000EA6A0, slot 2 0x000E97F0, slot 3 0x000E9A40,
-slot 4 the scalar deleting destructor 0x000EACB0), and the constructor
-(0x000EA3B0) and the destructor (0x000EA570) of that vtable share the exception
-handler 0x001890F8. The state functions are listed by the dynamic initializer
-at 0x0018C000 (the table g_sprayerStates, 8-byte entries): 0x000E9C30, 0x000EACD0,
-0x000EA780, 0x000EA7A0, 0x000EA8C0, 0x000EAA30, 0x000E9D80, 0x000EAD00,
-0x000E9E20, 0x000E9E90 and Nop0Arg. The next initializer (0x0018C0C0) belongs to the object after
-0x000EAFC0. The factory 0x000EAC20 (exception handler 0x0018911B) is listed
-at 0x00215D98 in the table of the factories. 0x000EAD20 is the constructor of
-a CActBase-derived action (vtable 0x001CEE90, exception handler 0x00189138):
-SprayRing. Data is 0x0021916C-0x0021925F: the collider sphere, the corners
-of the spray and the points that the states and the effects read.
 */
 
 #include <string.h>

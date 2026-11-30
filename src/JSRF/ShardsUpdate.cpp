@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/ShardsUpdate.cpp
-Object 0x000AA180-0x000AB29F (provisional name): the shard class
+Object 0x000AA180-0x000AB29F : the shard class
 CShards. Its scalar deleting destructor waits for the destructor, defined
 behind the constructor, and ends the object.
 */
@@ -20,8 +20,8 @@ void CShards::Exec0Event() {
 // Status: matching
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own. One spelling that gives these bytes, not evidence of the original wording;
-// which arguments need a copy differs between the three sibling constructors (found by a sweep).
+// no code of their own.
+// which arguments need a copy differs between the three sibling constructors.
 CShards::CShards(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	CShards * self = this;

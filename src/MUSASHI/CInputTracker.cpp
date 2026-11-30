@@ -2,15 +2,6 @@
 /* JSRF Decompilation: MUSASHI/CInputTracker.cpp
 MUSASHI, object 0x00165570-0x00165E8E: the input state tracker CInputTracker of a device of the
 input wrapper, see CInputTracker.hpp.
-
-Evidence for the edges. The vtable 0x001E2008 lists 0x00165D30 (QueryInterface), the shared
-AddRef 0x00177FE0, the Release 0x00165570, the slots 0x001655E0 to 0x00165D00 and the scalar
-deleting destructor 0x00165E50; the constructor 0x00165DC0 is between. The object starts with
-its Release, as the list item of CControllerItem.cpp does with its own at 0x00165E90: three other
-classes have the same code (CDeviceObject of the object in front, CPositionNotifier, CEvent) and
-theirs fold into this one. Before the first slot lie its helper 0x001655A0 and the three update
-functions 0x001656D0, 0x001659E0 and 0x00165AB0 that the fifth slot (0x00165C70) calls. The
-vtable 0x001E202C of the next object follows this one's.
 */
 
 #include "CInputTracker.hpp"

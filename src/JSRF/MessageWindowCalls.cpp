@@ -3,17 +3,6 @@ Object 0x000FEA80-0x000FEC5F: eight global functions that find one of the
 mission manager's drawing children by its id (0x1165 or 0x1163) and call a
 method of it.
 
-Evidence for the edges. The previous object ends with the scalar deleting
-destructor of CMessageWindowManager (0x000FE880) and its method
-ShowKindMessage (0x000FE8A0-0x000FEA7D), the first function here calls. These
-functions store no vtable and have no common data; the first object that
-stores the vtable 0x001D1C30 is the destructor at 0x000FEC60 (MissionOverlay).
-The wrappers call methods of that object that come later (SetObjects,
-SetKinds, ShowOverlay2 and AddPoint), which a function of the same
-object that calls a later-defined function would not be placed before; so
-this is an object of its own, or the tail of the previous one. Only the
-wrapper at 0x000FEB90 has an exception handler (0x0018973B): it makes an
-action with operator new.
 */
 
 #include "MessageWindowCalls.hpp"

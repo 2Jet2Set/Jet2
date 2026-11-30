@@ -4,14 +4,8 @@ the cubic curve CCubicCurve and its base CCubicCurveBase), then the vertical bla
 stamp counter and a comparison of interface ids. See CManagerFactory.hpp. The file keeps the name it
 had when it began at 0x0015F3D0.
 
-Evidence for the edges. Below: Release 0x0015F2A0 of the linear curve calls 0x0015F3C0, a call
-forward, so the object that makes and frees the curves (CurveFactory.cpp) ends ahead of it;
-0x0015F390, slot 3 of the linear curve, keeps the counter that 0x0015F3C0 counts down, and the
-vtables 0x001E1798-0x001E1814 point into 0x0015F390-0x0015F9A0 without a gap. Above: the class
-factory of the input wrapper begins at 0x0015FA60 (InputManagerFactory.cpp).
-
 Compiler facts used for the curves. The classes have virtual functions in slot order, so the
-vtables are emitted with the constructors and verified by match.py. The shared part of both kinds
+vtables are emitted with the constructors. The shared part of both kinds
 (keys, scale, count) is a base without virtual functions: its constructor runs first and the
 derived constructor stores the vtable pointer after it.
 */

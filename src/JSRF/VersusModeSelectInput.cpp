@@ -1,14 +1,8 @@
 /* JSRF Decompilation: JSRF/VersusModeSelectInput.cpp
-Object 0x00139B50-0x0013A52B (in progress): the other members of the action CVersusModeSelect (declared in
+Object 0x00139B50-0x0013A52B: the other members of the action CVersusModeSelect (declared in
 VersusModeSelect.hpp): the four handlers of the pick modes 0 to 3, which Exec0Default jumps to (at 0x00139B50,
 0x00139C00, 0x00139CF0 and 0x00139F40), the mode 4 handler, DrawListDefault
 (slot 3) and Exec0Default (slot 1), then the jump tables of the latter.
-
-Evidence for the edge at 0x00139B50. The constructor 0x00139970 is the first function of its class in
-the source: VC7 emits it last in its object, followed by the scalar deleting destructor 0x00139B30, and
-what comes after them is not part of that object. The next function (0x00139B50) is a plain member
-that calls nothing of the previous object; the constructor and the destructor 0x001379E0 are the only
-functions of the class that store the vtable.
 */
 
 #include "VersusModeSelect.hpp"

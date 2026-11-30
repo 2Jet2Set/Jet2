@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CParticleSystem.cpp
-Object 0x0005F6B0-0x000656CF (provisional name): the effects of the game. A
+Object 0x0005F6B0-0x000656CF: the effects of the game. A
 system of textured quads (a particle emitter, CParticleSystem) and the action 0xE8
 that keeps the systems as its children (CEffectManager), with the
 functions that reach both from outside.
@@ -11,28 +11,6 @@ makes or runs a system: the first pass is the small members, the action and
 its wrappers (0x0005F6B0-0x00060C90); the rest follows in the order it is
 written in, with the action's scalar deleting destructor at its constructor's
 place among them (0x00062010) and the system's last, after its destructor.
-
-Object edges. A scalar deleting destructor lies in the object of its
-constructor: the action's (0x00062010) holds 0x000605B0-0x00062010 together
-and the system's (0x000656B0) everything from its constructor 0x00060CB0 on.
-The total s_systemsSize is a static of the first function (0x0005F6B0) and of
-the destructor. The next
-function, 0x000656D0, adds a region to g_PlaneRegionManager and belongs to
-another object (PlaneRegionManager.cpp): the system's vtable 0x001CB040 (sixteen
-slots) ends at 0x001CB080, the float constants of the code (90.0, 360.0,
-1/360, +-0.001) follow up to 0x001CB093, and the vtable 0x001CB094
-(CSysPlaneRegionManager) comes right after them. In .rdata the table
-0x001CAF90 and the unit quad 0x001CAFA8 that SetQuad copies follow
-CMusashi's font path, then the vtables 0x001CB000 (the action) and 0x001CB040.
-
-The draw methods 0x00063760, 0x00063BA0, 0x00064170 and 0x000649D0 are one per
-kind of system, called from DrawListDefault; the static DirectionYaw (vector
-in eax) has its only callers in the last of them. Perpendicular and
-AxisAngle return their vector and quaternion by value (the hidden result
-pointer is the first argument and the result in eax). The handle lookups of
-the action (SetDirection and its siblings) match only with the "does the next
-one exist" test written out as a second search before the loop continues
-(see findSystem).
 */
 
 #include "Musashi.hpp"

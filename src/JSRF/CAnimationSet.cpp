@@ -1,19 +1,6 @@
 /* JSRF Decompilation: JSRF/CAnimationSet.cpp
 Object 0x000E34F0-0x000E371F: the action CAnimationSet (vtable 0x001CECD8, 16
 slots, 0x60 bytes) and the function that makes it.
-
-Evidence for the edges. The previous object, CFlockBird_MAYBE (CFlockBird_MAYBE),
-ends with its scalar deleting destructor 0x000E34D0 (0x000E34ED). 0x000E34F0
-is the constructor of CAnimationSet (exception handler 0x00188F38): it calls
-the base constructor 0x00012100 and stores the vtable 0x001CECD8, whose slots
-are the scalar deleting destructor 0x000E3700, 0x000E3600 (Exec0Default),
-0x000E3640 (DrawListDefault) and 0x000B3DE0 (twice, the shared body of the
-slots 12 and 15 of the base); the destructor 0x000E35A0 (same handler) stores
-the vtable again. 0x000E3690 makes the action (exception handler 0x00188F5B)
-and 0x000E3700 is the scalar deleting destructor, which ends at 0x000E371D.
-The next object starts at 0x000E3720 with the sound callback that its factory
-stores in its owner (CPathThrower_MAYBE). The only data of this object is the
-point 0x002188D8 (the next data, 0x002188E8, is the mark of the next object).
 */
 
 #include "CAnimationSet.hpp"

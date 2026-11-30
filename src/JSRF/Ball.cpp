@@ -1,20 +1,7 @@
 /* JSRF Decompilation: JSRF/Ball.cpp
-Object 0x000850C0-0x000862A5 (provisional name): CBall, a ball-like
+Object 0x000850C0-0x000862A5: CBall, a ball-like
 action that moves under gravity, bounces off the stage collision and, in one
 mode, follows a player.
-
-Object boundaries: the class is not split between objects, and its vtable
-(0x001CD0C0) names the methods from 0x00085480 on (slots 0-3), its scalar
-deleting destructor is 0x00086180 and its constructor and destructor are
-0x00085280 and 0x00085410, so the proposed edges of tools/objects.py at
-0x00085480 and 0x00086180 are not object edges. The state functions that only
-the four tables g_ballEnterStates .. g_ballResolveStates reach (0x00085CE0, 0x00085D70,
-0x00085F80, 0x00086090, 0x000860D0, 0x000861A0 and its alias 0x000862A0) sit between the other functions and belong to the class.
-The next object starts at 0x000862B0 (the constructor of the class with vtable
-0x001CD120): its EH block (0x00187E88) has the same content as
-the one of this object's constructor (0x00187E48) but is another copy.
-The first edge (0x000850C0, after the last CPlayer method 0x00084E80) was confirmed by
-the CPlayer object (PlayerHelpers), which ends at 0x000850BC.
 
 State tables: the object has five states (field state). g_ballEnterStates holds the
 function run when a state is entered, g_ballMoveStates the movement run by

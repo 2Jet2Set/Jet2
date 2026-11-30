@@ -4,14 +4,6 @@ First half of the object of CClothGrid_MAYBE (vtable 0x001C454C), 0x15420-
 step of the nodes. The second half, 0x15BA0-0x16038 (the posing of the meshes, the vector
 list, the scalar deleting destructor, the node set-up and the draw), follows
 in this file.
-
-Edges. The functions here call only lower addresses (the MUSASHI helpers) and
-MakeGrid of the second half calls 0x15480, so the two halves are one
-object; the front edge is the end of the member list of
-CSysChallengeRegionManager (CSysChallengeRegionManager.cpp), 0x15418. The global float
-table g_gridShaderConstants that the second half reads follows g_ChallengeRegionManager
-in .data, which would put that class in this object too; tools/objects.py
-does not cut at 0x15420 either.
 */
 
 #include <string.h>

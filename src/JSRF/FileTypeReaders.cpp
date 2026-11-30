@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/FileTypeReaders.cpp
-Object 0x000252E0-0x00029F4F and on (edges provisional; the end is not known): the core of
+Object 0x000252E0 and on: the core of
 FileManager. A relocation helper for loaded files, FileManager::Exec0Default (runs the
 reader of the file being read), the file queue and its global wrappers (FileQueue,
 FileCheck, FileGet, FileFree, FileExists), the constructor, the read of one file into a
@@ -14,18 +14,6 @@ and so decides its register convention: it has to be a static function of the ob
 The FileManager class is declared in FileManager.hpp, which is also the front of this
 class' other objects; FileTypeReaders.hpp has the views of the members these readers use.
 
-The car, ending and enemy readers are in this object because of the calls between them
-(readEnding calls MakeTexHandles and KeepPlayDemo, ReadEnemyModels calls the static
-ChooseStage1Operation defined before it) and because nothing in 0x264A0-0x284FA has an edge to the
-neighbouring FileManager objects; no forward call proves it (a lower address calling a
-higher one), so the boundary at 0x264A0 is by the continuity of the class only.
-
-Edge from CCacheBuilder (CCacheBuilder): that class calls FileFree, FileQueue,
-FileCheck, FileGet, FileExists and freeCurrentFile, which are defined here. VC7 compiles
-a function after the functions of its unit that it calls, so the classes' functions would
-not be in address order in one object (the destructor of CCacheBuilder, which calls
-freeCurrentFile, came out after the FileManager functions); in two objects both are.
-
 Literal order (not matching): the original .rdata holds the strings of each function in
 reverse order of first use, with the vtable of FileManager between the constructor's
 strings and "Z:\Media". readCacheTable and readDmCacheTable name literals that follow it.
@@ -35,7 +23,7 @@ on g_collisionManager as CSysColiManager.hpp declares it.
 
 Open: ChooseStage1Operation, whose register arguments (flags in eax, the Progress in ecx) the
 compiler assigns the other way round (parameter order, int/USHORT/UINT flags, __fastcall,
-__stdcall and permute.py all give flags in ecx); the static helpers RelocateSection and
+__stdcall all give flags in ecx); the static helpers RelocateSection and
 FileCheck, which take the other scratch register for their first value.
 */
 

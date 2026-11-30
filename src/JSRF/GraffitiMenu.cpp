@@ -3,18 +3,6 @@ Object 0x00126AC0-0x00127E5F: the graffiti menu CGraffitiMenu (vtable 0x001DA300
 the exception handlers 0x0018A1F8, 0x0018A223 and 0x0018A25C serve its destructor, constructor
 and Exec0Default).
 
-Evidence for the edges. The object before ends with the members of the graffiti editor
-CGraffitiEditor (GraffitiTagEdit) and the CGraffitiMenu member
-0x00126920; its constructor and destructor share the handler 0x0018A1D8, whose block has the
-same content as the one of 0x0018A1F8 here, so they are two objects. This object starts with
-the destructor 0x00126AC0 (the first store of the vtable 0x001DA300), then the two input
-helpers 0x00126CA0 and 0x00126E20, the getters 0x00127060 and 0x00127070 (called by the earlier
-object 0x00122240, which therefore is another object), DrawListDefault (slot 3), the controller
-check 0x001274D0, the constructor 0x00127590, the scalar deleting destructor 0x001277F0 (slot
-0) and Exec0Default (slot 1, jump table 0x00127E3C). The destructor of CGraffitiTagSelect at
-0x00127E60 begins the next object. The doubles -0.5 and 0.5 of ReadStick follow the
-vtable in .rdata (0x001DA340, 0x001DA348).
-
 The menu offers three pages (cursor 0-2): the graffiti editor CGraffitiEditor (eACTID 0x1DE3),
 CGraffitiTagSelect (0x1DE4) and CGraffitiTagBoard (0x1DE5); state 4 waits on the menu, 5 opens the
 page, 6 and 7 wait for it to finish.
@@ -178,7 +166,7 @@ CGraffitiMenu::~CGraffitiMenu() {
 // Address: 0x00126CA0
 // Status: matching
 // The stores of +0xB68 and +0xB6C come before the other flags: in member order the original's
-// registers (0 in eax, 1 and 100.0f in edx) are not reached (found by permute.py).
+// registers (0 in eax, 1 and 100.0f in edx) are not reached.
 // Resets the editing state of the menu (the constructor, and Exec0Default when a page closes).
 void CGraffitiMenu::ResetEditing() {
 	this->inputEnabled_MAYBE = 1;

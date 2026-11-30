@@ -5,20 +5,6 @@ the function at 0x000F43D0. It has five states (table at 0x0021B2DC, run by
 Exec0Default): 0 starts the sound, 1 looks for a rail, 2 follows it, 3 bursts
 when the collider touched something and 4 deletes the action.
 
-Evidence for the edges. The previous object is CRibbon (CRibbon),
-whose scalar deleting destructor 0x000F3E40 ends at 0x000F3E5D. 0x000F3E60 is
-the constructor of the vtable 0x001CF098 (exception handler 0x00189398, which
-the destructor 0x000F3F70 shares). Then come DrawListDefault (0x000F3FE0),
-DrawListFreezeCam (0x000F4050), the five states and their helpers
-(0x000F40E0-0x000F4390), the function that makes the action (0x000F43D0,
-exception handler 0x001893BB, it calls the constructor), the scalar deleting
-destructor (0x000F4460, slot 0), Exec0Default (0x000F4480) and Exec1Default
-(0x000F44E0), then the states 0, 2 and 1 and the rail test they use
-(0x000F4500-0x000F46AB). The slot 15 is a folded body (0x000B3DE0). Data:
-0x0021B258-0x0021B2EF (the collider sphere, its template and the state table).
-The object ends at 0x000F46AB: 0x000F46B0 is a sound callback that only
-CreateFlock (the next object) stores, and the data from 0x0021B2F0 on is
-read by that object's functions only (CFlockWalker_MAYBE).
 */
 
 #include <string.h>

@@ -3,13 +3,6 @@
 MUSASHI, object 0x00165350-0x0016556E: the description of one object (button or axis) of a
 device of the input wrapper, CDeviceObject, see DeviceObject.hpp.
 
-Evidence for the edges. The vtable 0x001E1FE4 lists 0x00165450 (QueryInterface), the shared
-AddRef 0x00177FE0, Release 0x00165570 and the slots 0x00165350 to 0x00165420, ending with the
-scalar deleting destructor 0x00165530; the constructor 0x001654E0 is between. Release 0x00165570
-is one body for four classes. The copy the image keeps is the first function of the next object,
-CInputTracker's (CInputTracker.cpp); this class's copy heads this object.
-Below, 0x001652E0 is slot 4 of the controller object (Controller.cpp).
-
 The vtable is the compiler's: the class has virtual functions in slot order and a virtual
 destructor, whose scalar deleting destructor (0x00165530) holds the inlined destructor body.
 */

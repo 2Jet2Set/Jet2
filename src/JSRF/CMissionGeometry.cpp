@@ -1,13 +1,5 @@
 /* JSRF Decompilation: JSRF/CMissionGeometry.cpp
 Object 0x000C12F0-0x000C200F: the class CMissionGeometry (vtable 0x001CDC58).
-Evidence for the edges: 0x000C12F0 only stores the vtable and is called by the
-initializer at 0x000C04D0 (as the constructor of the global behind 0x00257CE8);
-the vtable has one slot, the scalar deleting destructor 0x000C1F00. The
-functions between them are called with ecx loaded from 0x00257CE8 at their
-callers (thiscall on the instance, which most of them ignore), and the last one,
-0x000C1F20, ends at 0x000C2004. The next function, 0x000C2010, stores the vtable
-of the effect class CScatterEffectFx_MAYBE (CScatterEffect_MAYBE). The previous function,
-0x000C1270, belongs to the class of the sound list (unit_000C0EB0).
 */
 
 #include "CMissionGeometry.hpp"
@@ -38,7 +30,6 @@ void CMissionGeometry::DirectionFromAngles(int * angles, float * out) {
 // Status: matching
 // Single exit through `result`, set before the fade store and with an `else` for 0: with
 // returns in each branch the object is loaded into eax and the result set after the store
-// (found by permute.py; a result variable without the else gave the same bytes as returns).
 // Tells whether a sphere is in view and how visible the object is: 1 up to
 // near, 2 up to fadeStart (full fade), 3 up to farLimit with the fade factor falling
 // from 1 to 0; 0 beyond far or outside the view. The fade is stored in the object.

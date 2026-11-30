@@ -7,16 +7,7 @@ Like MMatrix, the vector routines are hand-written assembly (hence __asm and
 __declspec(naked): the register use and the early `ret N` are the author's); the ones that
 look like plain C (SeedRandom, Random, Sin, Cos, the table and library setup) are C++.
 Every asm routine ends in `ALIGN 16`: the original pads each of them with the assembler's
-`jmp`/`lea` alignment filler rather than int3, which match.py would otherwise report as
-foreign code after the function.
-
-Evidence for the edges. SeedRandom (0x0014C2A0) is the first user of g_dwRandom, which in
-.data follows the four geometry constants of CollisionPlane (0x0022E57C-0x0022E588); the .rdata
-constants 0x001E0E9C-0x001E0EC4 (1/65536, the three radian-to-angle factors and the table
-snapping epsilons) are all read only here, and the bss block 0x00264BA4-0x00264BD7 (the table
-pointer, the export block, the result floats) all belongs to this object. The object ends with
-Hypot; CMGameGL's constructor follows at 0x0014CDB0 and starts the graphics object
-(vtable 0x001E0F00 stored by that constructor).
+`jmp`/`lea` alignment filler rather than int3.
 
 Results of the float-returning functions pass through the g_floatResults scratch floats
 (store, then fld) as in the original.

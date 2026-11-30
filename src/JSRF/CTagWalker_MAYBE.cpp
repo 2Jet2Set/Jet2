@@ -4,39 +4,8 @@ state machine CTagWalker_MAYBE (vtable 0x001CEFAC, 0x3C8 bytes) of a mission
 object, derived from CPointWalker, with the sound callback that its factory
 0x000EF890 stores in the owner and the factory.
 
-Evidence for the edges. The previous object (the class with vtable 0x001CEF68,
-constructor 0x000ED420, factory 0x000EDA30) ends at 0x000EDAF3. The function
-at 0x000EDB00 has no vtable or exception handler:
-it is the callback that the factory 0x000EF890 stores in the owner (0xE8, the
-immediate 0x000EDB00 at 0x000EF924), a switch on the event with the jump table
-0x000EDBD8 and its byte index 0x000EDC04, which end at 0x000EDC2F (the
-counterpart of RequestThrowingWalkerSound). Then come the constructor 0x000EDC30 (vtable
-0x001CEFAC, exception handler 0x00189238, shared with the destructor
-0x000EF940), the slots 0x000EDF40 and 0x000EE220 (jump tables 0x000EE494 and
-0x000EE4A5), the slots 0x000EE4C0, 0x000EE5A0 and 0x000EE600, the table-only
-states of the table at 0x0021A900 (0x000EE680, 0x000EE780, 0x000EE7E0,
-0x000EE8D0 are the states from number 5, 0x000EE930 ... 0x000EEEA0 the stages
-from entry 11 of the table), the helper 0x000EEED0, the helpers
-0x000EF0E0, 0x000EF5F0 and 0x000EF7C0, the factory 0x000EF890 (exception
-handler 0x0018925B), the destructor 0x000EF940, the slot 0x000EFB20 (slot 8,
-stage handling, collider, tags, sounds), the slot 0x000EFFF0 (continues in
-the part that is not written), the states 0x000F0260 and 0x000F02F0, the stages
-0x000F0310 and 0x000F05C0, the scalar deleting destructor 0x000F0670 (slot 4)
-and the helper 0x000F0690. The next object (vtable 0x001CEFE8, constructor
-0x000F08E0) starts after it. Data is 0x0021A308-0x0021A9xx: three tag marks and
-tags, the parameters, the two records, the colliders, the vectors, the table
-of the states and the rail.
 
-The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF). Everything is
-written; the helper 0x000EF0E0 (probes of the four floors) is written but does not match yet
-(register assignment); the state table 0x0021A900 names members, and their rows are
-in the symbols the claims were verified with. The scalar deleting destructor
-0x000F0670 is the compiler's (checked through the vtable). Three functions
-still differ: 0x000EF0E0 (above), 0x000EFB20 (frame of the original is one word larger, the same
-extra word that a D3DVECTOR4 local gives in 0x000EFFF0 and 0x000F0B00) and
-0x000F0690 (the fmul of the speed comes before the push of the last argument
-in the original). The callback was written first on its own
-(once thought part of CTagWalker_MAYBE); it is the first function of this object.
+The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 */
 
 #include <string.h>

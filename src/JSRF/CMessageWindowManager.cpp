@@ -3,20 +3,6 @@ The object 0x000FDF30-0x000FEA7F: the action
 CMessageWindowManager (vtable 0x001D1BF0, id 0x1165) and the functions of
 the mission scripts that use it.
 
-Evidence for the edges. The previous object (CMessageWindow, CMessageWindow) ends
-with its scalar deleting destructor 0x000FDF10. 0x000FDF30 is the first
-function that stores the vtable 0x001D1BF0 (its destructor, exception handler
-0x00189698); the constructor 0x000FE740 (handler 0x00189718) stores it again,
-and the scalar deleting destructor 0x000FE880 (slot 0) is between the plain
-functions and the last method. The methods 0x000FE210, 0x000FE370 and 0x000FE8A0
-share the exception handler 0x001896DB (the same unwind data, which only one
-object can hold twice), 0x000FDFB0 has 0x001896C6 and 0x000FE6C0 has 0x001896FB.
-The functions 0x000FE4E0-0x000FE6C0 and 0x000FEA80 on are used by the missions
-(playProfKClip, EndWindow, ...) and look the action up by its id; printableStrLen
-(0x000FE690) is called by the message box and the window classes too, so it is
-a plain function here that the last method also has inline. The jump tables are
-not used by this object (it has no switch).
-
 The object ends with ShowKindMessage at 0x000FEA7D: the wrappers from 0x000FEA80
 (setShowText, ...) are their own object (MessageWindowCalls).
 */
@@ -29,7 +15,7 @@ The object ends with ShowKindMessage at 0x000FEA7D: the wrappers from 0x000FEA80
 
 // Slot 3: the full screen, then the children. The original has this method, but the linker
 // kept the identical body of CMissionOverlay::DrawListDefault (0x000FEDC0,
-// MissionOverlay) for both vtables, so it is defined inline here (match.py reads its bytes there).
+// MissionOverlay) for both vtables, so it is defined inline here.
 inline void CMessageWindowManager::DrawListDefault(unsigned phase) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->setViewport(&viewport);

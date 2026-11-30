@@ -1,18 +1,6 @@
 /* JSRF Decompilation: JSRF/TrailWalkerStates.cpp
 Object 0x000D5170-0x000D5E5F: the animation states of the component
 CTrailWalker (CTrailWalker).
-
-Evidence for the edges. 0x000D5170 runs the state function that the table
-g_motionStates lists by the state at 0xF30 and poses the model; the slot
-0x000D2B90 of the component calls it, so these are methods of CTrailWalker that
-sit in an object of their own, behind the object of the vtable 0x001CE478
-(constructor 0x000D4590, scalar deleting destructor 0x000D5150; unit_000D4590).
-No vtable or exception handler is in this object; the table is its first data
-(0x00216DC8-0x00216E27). The last state is 0x000D5E20; the switch tables of
-0x000D5D30 (0x000D5DD8, 0x000D5DE4) follow 0x000D5DD7 and the constructor of
-the next class (vtable 0x001CE5B0) begins at 0x000D5E60. The states 0x000D5390,
-0x000D54A0, 0x000D5600, 0x000D56A0, 0x000D5C80 and 0x000D5E20 are
-methods of CTrailWalker (CTrailWalker.hpp).
 */
 
 #include "CTrailWalker.hpp"

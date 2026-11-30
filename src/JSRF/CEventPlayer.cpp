@@ -2421,8 +2421,7 @@ void CEventPlayer::SetDrawStates() {
 // second recursive call into a jump back to the top (tail recursion). The
 // walks index this->depths and the first depth is read before the mode test
 // (the original shares that compare between the two modes); a walking pointer
-// or a local copy of this->depths swaps edx and edi throughout (the earlier
-// near miss).
+// or a local copy of this->depths swaps edx and edi throughout.
 void CEventPlayer::SortDepths(int mode, int first, int last) {
 	float pivot = (this->depths[first] + this->depths[last]) * 0.5f;
 	int i = first;

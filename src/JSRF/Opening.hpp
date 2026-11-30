@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/Opening.hpp
-Types of the object at 0x0007E2F0-0x0007E824 (provisional name until evidence
-names the object): Opening, the screen that shows the start logos, and the
+Types of the object at 0x0007E2F0-0x0007E824: Opening, the screen that shows the start logos, and the
 COM views it needs.
 */
 

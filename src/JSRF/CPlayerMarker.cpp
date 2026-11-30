@@ -2,22 +2,6 @@
 Object 0x000BE1B0-0x000BF0B6 (only 0x000BE1B0-0x000BEA7D are written here):
 the action CPlayerMarker (vtable 0x001CDB20) and the helper CMarkCamera
 (vtable 0x001CDB60) that its constructor makes.
-Evidence for the edges: the object before it (CStageHitEffect) ends with the
-scalar deleting destructor 0x000BE190, and 0x000BE1B0 is the destructor of
-CPlayerMarker (it stores the vtable and is called by the scalar deleting
-destructor 0x000BEA40, which is slot 0). Slots 1 to 3 are 0x000BE280,
-0x000BE480 and 0x000BE4E0; slots 4 to 6 and 12 are the folded bodies at
-0x000AECC0, 0x000AEE80, 0x000B3DE0 and 0x000B3DE0 (slot 15 is the empty default). The helper class has the
-implicit destructor 0x000BE8F0 (the vtable store and a jump to ~CActBase),
-the methods 0x000BE900 and 0x000BE930 (slots 2 and 3; slot 1 is the shared
-empty body) and the scalar deleting destructor 0x000BEA60. The constructor
-0x000BEA80 (its unwind handler 0x001886A6 follows the destructor's
-0x00188678) is the first function that stores the vtable and is emitted last,
-after both scalar deleting destructors, as in GraffitiSoulViews; the helper's
-constructor is inline in it (0x000BEDFA). The object therefore runs on to the
-end of that constructor (0x000BF0B6); the next function, 0x000BF0C0, is the
-constructor of CKnockableObject (CKnockableObject, its own handler block
-0x001886B8). 
 Functions are in original address order except the constructor, defined first.
 */
 

@@ -1,15 +1,9 @@
 /* JSRF Decompilation: JSRF/VersusModeSelect.cpp
-Object 0x001379E0-0x00139B4F (in progress): the action CVersusModeSelect (vtable 0x001DEA60, made by the
+Object 0x001379E0-0x00139B4F: the action CVersusModeSelect (vtable 0x001DEA60, made by the
 versus menu as action 0x1DE9), the page on which the players pick the kind of game of a versus game:
 the destructor, CVersusModeSelect::MergePadButtons (which merges the buttons of the four pads), the members 0x00138070-
 0x001395F0, then the constructor 0x00139970, which comes after the methods (its handler 0x0018A368
 and the scalar deleting destructor 0x00139B30 follow).
-
-Evidence for the edges. 0x001379E0 is the destructor of a class (a store of the vtable 0x001DEA60
-and a jump to ~CActBase), called by the scalar deleting destructor 0x00139B30 (slot 0), so the
-destructor and the constructor are one object. The function before (0x00137950) is Exec0Default of
-CVersusMenu and 0x00137570-0x001379DF is that class alone (its constructor, destructor and scalar
-deleting destructor are all there). The end edge, 0x00139B50, is argued in VersusModeSelectInput.cpp.
 */
 
 #include "VersusModeSelect.hpp"

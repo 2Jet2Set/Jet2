@@ -2,14 +2,6 @@
 Object 0x0010A390-0x0010ABCF: the action CScoreCounter (vtable 0x001D20A0, 16 slots; the
 exception handler 0x00189BC8 serves its constructor and its destructor).
 
-Evidence for the edges. tools/objects.py cuts this range in the middle of the class (an object
-0x00109B60-0x0010A5DE and another from 0x0010A5E0); the cuts follow the exception handlers
-0x00189BA8 (constructor 0x00109900, CEntryPictures), 0x00189BC8 (0x0010A390 and the destructor
-0x0010A580: the same handler, one object) and 0x00189BE8 (constructor 0x0010ABD0, the next
-object). The object is the usual run: constructor (stores the vtable 0x001D20A0 at 0x0010A3C9),
-destructor 0x0010A580, Exec0Default (slot 1, 0x0010A5E0), DrawListDefault (slot 3, 0x0010A750,
-jump table 0x0010AB94 and byte table 0x0010ABA0) and the scalar deleting destructor 0x0010ABB0
-(slot 0). The next object (vtable 0x001D20E0) starts with its constructor at 0x0010ABD0.
 
 The counter shows seven digits of a number of the owner (CMissionWindow::GetPlayerWord(6)). When the number
 changes, the digits that differ roll up by 19 pixels in 20 steps: the old glyph leaves at the

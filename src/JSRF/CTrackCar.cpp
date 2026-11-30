@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CTrackCar.cpp
-Object 0x000ACFB0-0x000ADE88 (provisional name): CTrackCar (vtable
+Object 0x000ACFB0-0x000ADE88: CTrackCar (vtable
 0x001CD6E8, a car that follows a track of its owner): destructor, draw list,
 helpers, constructor, scalar deleting destructor, Exec0Default, the contact
 test and Exec1Default.

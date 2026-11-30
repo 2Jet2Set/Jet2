@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/FileManager.cpp
-Object 0x0002D080-0x00030D63 (provisional start; the object may begin earlier,
-somewhere in 0x2AAA0-0x2D080): FileManager code for the file types Mark default textures
+Object 0x0002D080-0x00030D63: FileManager code for the file types Mark default textures
 (readMarkDefault), Mark press or tex (the graffiti images: init 0x2D240, read
 0x2DBE0 and the helpers 0x2D480-0x2DA70), Mark (the loaders for list, model,
 wall, keyboard, font, texture, motion and camera, readMark and the free
@@ -10,9 +9,7 @@ People.
 The front part (0x2D080-0x2E170) has no EH frame, so no EH block ties it to
 the Mark loaders; it is in this object because the file types follow each other
 in table order (default, press or tex, Mark) and the earlier FileManager code
-(readMarkFontOrDefault 0x2C040, readGarage 0x2C360) is of other types. The
-true start of the object is somewhere in 0x2AAA0-0x2D080 (EH block 0x186EFB
-of 0x2A500-0x2AAA0 is the last one before 0x186F3B of the Mark loaders).
+(readMarkFontOrDefault 0x2C040, readGarage 0x2C360) is of other types.
 
 Every function here is a FileManager method (the callers pass the manager in
 ecx), as are the loaders 0x2E740-0x2EC50 and 0x2F6B0/0x2F7F0. The slots of the five FileManager function tables (init
@@ -21,18 +18,6 @@ entries each, indexed by eFILETYPE) name the others: Mark (19) read 0x2ED30
 and free 0x2F420, Misc (11) 0x2F5A0/30120/2F5F0/2F600/30230, mission bin (0)
 0x30490/304F0/30630/30660/307A0, mission data (29) 0x30690/30850/30720/30750/
 30B30, People (12) init 0x30D00, check 0x30D20, get 0x30D40.
-
-Object edges: tools/objects.py cuts at 0x2E740 and 0x30D70 from namespace
-changes that stale Global rows cause. Both cuts fall inside a file type: the
-Mark loaders pair up across 0x2E740 (keyboard1.dat 0x2E630, keyboard1.bin
-0x2E740), and 0x30D70/0x30F20 are the helpers of the People reader 0x31160
-(each type lists its init, check and get functions first, then its helpers,
-then read and free: Mark 0x2E170-0x2F420, Misc 0x2F5A0-0x30230, People
-0x30D00-0x31360). The evidence that holds is the pair of EH blocks 0x186F3B
-(the Mark loaders 0x2E1C0-0x2E630) and 0x186FCB (0x30F20), which have the same
-content and so lie in different objects: a cut somewhere in 0x2E630-0x30F20,
-most likely at a type edge (0x2F5A0, 0x30490 or 0x30D00). Nothing here shares
-an EH block with code outside the range.
 
 Not matching: ReadCustomTagFile, readMarkPressOrTex and BuildPeople (see there).
 

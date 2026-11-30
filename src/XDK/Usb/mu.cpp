@@ -149,7 +149,7 @@ extern "C" void __stdcall MU_AddDevice(IUsbDevice *Device)
 // Address: 0x001BD767
 // Status: matching
 // The stores of the URB are written in each arm and merged by VC7, and the bulk-in test goes through the nested
-// else: that gives the original's registers (found by permute.py, then reduced).
+// else: that gives the original's registers.
 // Closes the endpoints one at a time (bulk-out, bulk-in, default), resubmitting the
 // close URB with itself as completion; when all are closed it wakes a waiter in
 // MU_CloseDeviceObject and completes a pending USB device removal.

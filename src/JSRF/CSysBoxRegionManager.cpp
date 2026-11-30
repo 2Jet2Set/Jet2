@@ -2,13 +2,6 @@
 Object 0x00066990-0x00066BAF: CSysBoxRegionManager (vtable 0x001CB0F0, one
 slot; global g_BoxRegionManager at 0x001FB8CC), see CSysBoxRegionManager.hpp.
 
-Edges. The part in front is FRNG (FRNG.cpp), whose last function is
-seed (0x66980); this object starts with the function that adds a region, as
-CSysPlaneRegionManager does (PlaneRegionManager.cpp), and its vtable 0x001CB0F0
-follows the float of FRNG::get in .rdata. The part behind starts at 0x66BB0
-(CSysRacePathManager, RacePathManager.cpp). The scalar deleting destructor
-0x66B80 is generated where the global is defined (inline destructor), as for
-g_PlaneRegionManager.
 */
 
 #include <string.h>

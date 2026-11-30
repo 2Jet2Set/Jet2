@@ -1,19 +1,10 @@
 /* JSRF Decompilation: JSRF/KeyframeAnimation.cpp
-Object 0x0005D3B0- (provisional name; this file covers 0x0005D3B0-0x0005E02F):
+Object 0x0005D3B0-0x0005E02F:
 keyframe animation of bone trees and of camera paths. A bone has up to three
 channels (translation and scale as vectors, rotation as three 16-bit angles)
 with a key per frame (BoneKeys, Motion); a cursor (AnimCursor)
 names two frames and a weight between them.
 
-Edges. BlendAngles is only called from higher addresses (0x5D6F0, 0x5D900,
-0x5DAB0, 0x5E110, 0x5E270, 0x5E880, 0x5E9B0), the helpers from 0x5D5C0 to
-0x5D900 only from 0x5E480 and 0x5E620, AllocAnimation from 0x5E790. The
-compiler gives these functions register arguments (as it does any static
-function), so they are static functions of one translation unit with their
-callers, which lie past this range (the object runs to 0x5F17C: MoveCollisionTree
-(calls TransformCollisionBones) and DrawAnimated (calls DrawMeshTreeAtKeys, whose only other
-caller is itself) belong to it; CMusashi::CMusashi starts at 0x5F180). SampleCameraAnim and AdvanceFrame are not called inside the
-object and follow the others without a break. Whether this object starts at
 0x5D3B0 or continues ProgressMeshDraw has no evidence either way: no function of
 the two calls the other and nothing between them is shared.
 */
@@ -528,9 +519,7 @@ BOOL addModOrClamp(Motion * anim, float * out, float increment, BOOL clamp) {
 // keys->rotation[from] written in both calls VC7 kept bone in ebx (pushed at
 // entry) and computed the record address in place; the local gives the
 // original's anim->keys in ebx, the address in eax and a copy, with ebx
-// pushed after the range test. (Before it was found, a rotation memset made
-// out leave ebp, and two permute.py runs reached 21 only by storing the
-// record address to a static.)
+// pushed after the range test.
 // Pose of one bone at a frame (translation, rotation, scale of the keys, the
 // channels the bone lacks stay at 0, 0 and 1). Returns FALSE when the frame
 // or the bone is out of range.

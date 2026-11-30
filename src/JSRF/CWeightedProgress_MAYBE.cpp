@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CWeightedProgress_MAYBE.cpp
-Object 0x00040540-0x0004281F (provisional name): the Progress classes
+Object 0x00040540-0x0004281F: the Progress classes
 CWeightedProgress_MAYBE and CLayeredProgress_MAYBE, which draw a model through the vertex and pixel
 shader contexts of CMusashi.
 */

@@ -4,21 +4,6 @@ Object 0x000F46B0-0x000F4C7D: the mission object CFlockWalker_MAYBE (vtable
 a mission object, the sound callback that the factory stores in its owner, and
 the factory. It is the sibling of CBird (CBird) with other
 parameters and other sounds.
-
-Evidence for the edges. The previous object, RailModel (CRailSlider),
-ends with its state function 0x000F4680 (0x000F46AB, then padding); 0x000F46B0
-is the sound callback that the factory 0x000F4A50 stores in its owner (the
-immediate at 0x000F4B14), with its jump table 0x000F47E0 and its byte index
-0x000F4808 ending at 0x000F481B. 0x000F4820 is the constructor of
-CFlockWalker_MAYBE (vtable 0x001CF0E0, second vtable 0x001CF0D8 at 0x44; exception
-handler 0x001893D8), which the factory calls (it allocates 0x3CC bytes).
-0x000F4A30 is the destructor (stores both vtables and jumps to ~CPathEnemy,
-0x000C7240), 0x000F4A50 the factory (exception handler 0x00189411) and
-0x000F4C60 the scalar deleting destructor (slot 0 of the vtable). The next
-object starts at 0x000F4C80 with its own sound callback (HoverMember_MAYBE). Data
-is 0x0021B2F0-0x0021B627: the mark and the tag, the parameters of the walk and
-of the machine, the formations of the flock, the collider; the data of the
-next object starts at 0x0021B628.
 */
 
 #include "CFlockWalker_MAYBE.hpp"
@@ -194,7 +179,7 @@ int __cdecl FlockEventSound(int event, int position) {
 	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
 }
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables in the original data (not defined here).
 extern PathEnemyState g_walkerStateList[30];
 extern PathEnemyState g_walkerAnimationStates[30];
 

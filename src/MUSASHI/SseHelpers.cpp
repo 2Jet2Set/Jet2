@@ -4,15 +4,6 @@ MUSASHI, 0x00186950-0x00186B9E: the last object of the library, hand written SSE
 which this compiler cannot produce) followed by the exception frame helper. See
 SseHelpers.hpp.
 
-Evidence for the edges. The region lies after the C runtime (the last runtime function, the
-unwinder thunk RtlUnwind, ends at 0x0018694F) and before the generated exception handler blocks
-(0x00186BA0 is the first of them). The eight functions are called from
-MGameGL (elementMul, ElementMulAdd, unpack3, unpack4 and ReciprocalEstimate from the light and material
-setup, FloatPow for the specular power, TriangleNormal for triangle normals), so the run
-0x00186950-0x00186AD0 belongs to the math library; 0x00186B80 is the compiler's __EH_prolog
-(push -1, the old fs:[0], linking the new frame), emitted into the object that first used it.
-unpack3 runs from 0x001869E0 to its
-ret at 0x00186A2D.
 */
 
 #include "SseHelpers.hpp"

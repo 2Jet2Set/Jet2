@@ -1,23 +1,12 @@
 /* JSRF Decompilation: JSRF/PlayerFileLoaders.cpp
-Object 0x00031450-0x0003317F (provisional): the loaders for the player files of
+Object 0x00031450-0x0003317F: the loaders for the player files of
 FileManager: the current players (eFILETYPE_CURRENT_PLAYER: the players of the
 four slots, one after another) and one player (eFILETYPE_PLAYER). A player is
 loaded from its .bin and .dat (D:\Media\Player\<name>) and shares the
 animations of its size class (D:\Media\Player\<size>.bin) with the other players
 of that class; it counts the users of the common sounds and of its own.
 
-Edges (provisional). The start: the People group ends with its free function at 0x31360
-(FileManager); the groups of the file types follow each other in code (init, check,
-get, helpers, read, free), and 0x31450 is the init of the current players. The EH
-blocks 0x186FCB (0x30F20, People) and 0x18700C (0x31950) are two copies of the same
-content, so a cut lies in 0x30F20-0x31950; the type edge 0x31450 is the likeliest.
-tools/objects.py cut at 0x31560 only because the rows of 0x31560 and 0x31750 were Global.
-The end: 0x33180 starts the next type (its getter has three parameters like 0x32610);
-this object's jump table (readPlayer) ends at 0x3317F. The call of 0x31950 to 0x3D790
-(CGizaProgress_MAYBE::CGizaProgress_MAYBE) is forward, so that constructor lies in another object.
-No function here is called from a higher address of the object, and none calls forward
-inside it. The first part of the FileManager members this object uses is viewed through
-FileManagerPlayers (PlayerFileLoaders.hpp); the members are not named in FileManager yet.
+The FileManager members this object uses are viewed through FileManagerPlayers (PlayerFileLoaders.hpp).
 */
 
 #include <string.h>

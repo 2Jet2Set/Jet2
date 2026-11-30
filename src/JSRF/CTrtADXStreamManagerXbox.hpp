@@ -34,7 +34,7 @@ struct CTrtADXStreamManagerXbox : CActBase {
 	int    currentSongId;           // 0x9C
 	int    effectId;               // 0xA0
 	int    otherMusicStarting;      // 1 while a switch of music waits for the other stream to buffer
-	DWORD  streamFades[2];          // 0xA8, a stream that fades in and out instead of stopping
+	DWORD  streamFades[2];          // 0xA8, a stream that fades in and out
 	DWORD  pad_0xB0[2];
 	int    nextSongId;              // the song that the other music stream plays
 	UINT musicState;                // state of the music stream: 1 buffering, 2 playing

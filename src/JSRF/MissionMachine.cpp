@@ -1,14 +1,7 @@
 /* JSRF Decompilation: JSRF/MissionMachine.cpp
 Object 0x000C3D90-0x000C44FF: the state machines CFlockState_MAYBE (vtable
 0x001CDDB8) and CFlockChain_MAYBE (vtable 0x001CDDCC) of the mission objects, with
-their abstract base CMissionMachine_MAYBE (vtable 0x001CDDA4). Evidence for the edges:
-the vtables are contiguous (0x1CDDA4, 0x1CDDB8, 0x1CDDCC) and the functions
-between 0x000C3D90 and 0x000C44FF store them or are their slots (0x000C3D90,
-0x000C41B0) or the state functions in the tables at 0x216148 and 0x21615C
-(0x000C3DA0, 0x000C3DC0, 0x000C40A0, 0x000C3E60, 0x000C3F30 and 0x000C41D0,
-0x000C41F0, 0x000C42A0, 0x000C42E0); the
-previous object, PlayerSnapshot, ends with the scalar deleting destructor at
-0x000C3D70 and the next function, 0x000C4510, stores another vtable (0x1CDDE0).
+their abstract base CMissionMachine_MAYBE (vtable 0x001CDDA4).
 The scalar deleting destructor shared by both vtables (0x000C44F0) calls the
 base destructor 0x000C4060.
 */

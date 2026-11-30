@@ -2,16 +2,6 @@
 Object 0x0010ABD0-0x0010B73F: the action CRaceMarkers (vtable 0x001D20E0,
 16 slots; the exception handler 0x00189BE8 serves its constructor).
 
-Evidence for the edges. tools/objects.py cuts the range 0x0010A5E0-0x0010AED7 and
-0x0010AF00-0x0010C27E on the exception handlers, which puts the constructor 0x0010ABD0 into the
-object of the class before it (vtable 0x001D20A0) and the rest into the object of
-CLapMarkers. The vtables show the real cut: 0x001D20E0 has the scalar
-deleting destructor 0x0010B720 (slot 0), Exec0Default 0x0010AF10 (slot 1) and DrawListDefault
-0x0010B430 (slot 3), and the destructor 0x0010AF00 (the vtable store and a jump to the base
-destructor) follows the constructor 0x0010ABD0 at once. The constructor has the jump table
-0x0010AED8, Exec0Default 0x0010B414 and the draw 0x0010B708 and a byte table 0x0010B714. The next
-object (vtable 0x001D2120, constructor 0x0010B740 with the handler 0x00189C08) follows the scalar
-deleting destructor.
 
 The markers show how far each player has got in a race: the plate (a sprite of the game
 files, tinted by the player's colour), the icon of the character and the progress as the frame

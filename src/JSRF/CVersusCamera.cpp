@@ -1,12 +1,6 @@
 /* JSRF Decompilation: JSRF/CVersusCamera.cpp
 Object 0x00137390-0x0013756F: the action CVersusCamera (vtable 0x001DE9E0; the exception handler
 0x0018A2D8 serves its constructor).
-
-Evidence for the edges. 0x00137390 is the destructor of a class (a store of the vtable and a
-jump to ~CActBase), followed by DrawListDefault (slot 3), the setup member 0x00137470, the
-constructor 0x001374F0 (which calls it) and the scalar deleting destructor 0x00137550 (slot 0).
-The function before (0x00137250) is a member of CVersusTagSelect and the one after (0x00137570) is
-the constructor of CVersusMenu.
 */
 
 #include "CVersusCamera.hpp"

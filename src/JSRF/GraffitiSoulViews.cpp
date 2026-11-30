@@ -1,34 +1,17 @@
 /* JSRF Decompilation: JSRF/GraffitiSoulViews.cpp
-Object 0x00042820-0x00042CBD (provisional name): CGraffitiSoulSpawnView
+Object 0x00042820-0x00042CBD: CGraffitiSoulSpawnView
 and CGraffitiSoulCollectView, the camera views shown when a graffiti soul
 appears and when it is collected, and the functions that spawn them.
-
-Definition order. Functions follow the original address order except the
-CGraffitiSoulSpawnView constructor (0x00042B00), which is defined first:
-VC7 emits the first function of this unit that stores a vtable last, followed
-by its class's scalar deleting destructor and by the functions that call it
-(experiments: with the destructor 0x00042820 first it lands after
-0x00042C40; with the CGraffitiSoulCollectView constructor first it and
-createGraffitiSoulCollectView land at the end). With the constructor first
-the main .text is the original order: 0x42820, 0x42880, 0x42890, 0x42970,
-0x42A30, 0x42AA0, 0x42B00, 0x42C40. The two scalar deleting destructors are
-COMDATs, so 0x00042C40 is 0x20 bytes early in our .text (units_disordered),
-as with the scalar deleting destructors of CPlayer.
 
 Folded methods. CGraffitiSoulSpawnView::Exec1FreezeCam and
 CGraffitiSoulCollectView::Exec0FreezeCam are in the vtables but not in this
 object's code: the linker folded them into identical bodies of other objects
 (0x0001E3C0 of CopSpawnView, 0x000439F0 of CMysteryTapeCollectView), as it
 did both views' DrawListFreezeCam into CopSpawnView's (0x0001E1A0). Without
-/Gy only COMDATs can be dropped, so they are inline (COMDAT) here; match.py
-verifies them by content at those addresses. Conversely CopSpawnView's
+/Gy only COMDATs can be dropped, so they are inline (COMDAT) here. Conversely CopSpawnView's
 Exec0FreezeCam and its camera function were folded into 0x00042880 and
 0x00042890 of this object.
 
-Object boundaries: this object has its own ~CDrawBase and operator-delete EH
-blocks (0x001871E8, 0x0018720B), separate from those of the next object
-(CPlayer). fullscreenViewport (0x001F90B0) is referenced only from
-here.
 */
 
 #include "GraffitiSoulViews.hpp"

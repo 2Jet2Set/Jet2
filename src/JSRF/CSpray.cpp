@@ -5,17 +5,6 @@ of the helper CSpray that the component derives from (0x000EB830 to
 0x000EBCF0): the colliders of the spray, its four tags and the poses of the
 model.
 
-Evidence for the edges. The previous object (FlyingPiece) ends with
-Exec1Default, 0x000EB740-0x000EB74C. 0x000EB750 is the callback that the
-factory of the component (0x000EAC20) stores in the mission object, like
-0x000E3090 for CFlockBird_MAYBE, which comes first in its object; its jump
-table ends at 0x000EB82F, the constructor of the helper follows. The helper
-has no vtable: its constructor (0x000EB830) comes first and the methods
-follow, all called by the component (CSprayer) or by the destructor
-0x000EBD60 and the constructor 0x000ECB50 of the class of the next object.
-0x000EBD60 stores two vtables, so it begins that object. Data is
-0x002193A0-0x0021A0EB (tag records, the lists of points and normals, the
-tables of the poses), declared extern here with rows for the data addresses.
 */
 
 #include <string.h>

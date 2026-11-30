@@ -1,16 +1,7 @@
 /* JSRF Decompilation: JSRF/TalkCharLive.cpp
-Object 0x0006C840-0x0006CEDF (provisional name): TalkCharLive, made by
+Object 0x0006C840-0x0006CEDF: TalkCharLive, made by
 newTalkCharLive for a talk character of the mission: one player state per
 entry of the character, and a marker point in CPointRegistry.
-
-Object edges: newTalkCharLive (0x0006CD00) and ~TalkCharLive (0x0006CE00) use
-their own operator-delete and ~CActBase EH blocks (0x0018767B, 0x00187698);
-equal-content blocks are used by StageBin::LoadExtraModels before and by
-0x0006CEE0 after, so the object lies between those. CTalkRegistry::
-RemoveTalkCharacter (g_talkRegistry in ecx at 0x0006CE28) is in this object while the
-other CTalkRegistry methods (0x0006C540-0x0006C83A) are in RacePathManager.cpp;
-this object probably starts at or before 0x0006C540 (open: the whole talk
-group would then be one object).
 
 Definition order: ~TalkCharLive is defined first; VC7 emits the first
 vtable-storing function of a unit last (docs/layout.md).
@@ -106,13 +97,8 @@ void TalkCharLive::Exec0Default() {
 // Status: matching
 // Hands target and the high word + 1 of each entry to the player states
 // (TurnTowards with 9), if the character is still in g_talkRegistry.
-// Matching artefact: the dead copies of the list head renumber VC7's
-// temporaries so the entry is addressed [offset + entries + 6] as in the
-// original. Only 5, 6 or 13 copies work (0-4 and 7-12 do not), so the count
-// acts like a hash bucket. No natural form found: a find
-// helper, a while/early-return loop, id/entries/entry/value/action/frame
-// locals in 32 combinations, locals hoisted out of the loops, a signed counter,
-// arrays of the list head.
+// Dead copies of the list head renumber VC7's temporaries so the entry is
+// addressed [offset + entries + 6] as in the original.
 void TalkCharLive::StartTalk(D3DVECTOR * target) {
 	TalkCharacterNode * c0 = g_talkRegistry.characters;
 	TalkCharacterNode * c1 = c0;

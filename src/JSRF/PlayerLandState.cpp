@@ -1,10 +1,5 @@
 /* JSRF Decompilation: JSRF/PlayerLandState.cpp
 CPlayer methods 0x00090640-0x000947E0.
-Object edges: DamageThrowsBall calls forward to dealDamage_MAYBE (0x92FF0), so the
-object continues past 0x92A79. The end is the last CPlayer handler 0x94780:
-0x947F0 is the constructor of CPlayerEffects (PlayerEffects), a class change, and
-no call crosses between the two. The start is provisional: there are no forward
-calls from the preceding range 0x8E130-0x9063F.
 */
 
 #include "PlayerLandState.hpp"

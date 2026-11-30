@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CFileLoader.hpp
-Types of the object at 0x0007E0E0-0x0007E2ED (provisional name until evidence
-names the object): CFileLoader, an action that queues twelve files one
+Types of the object at 0x0007E0E0-0x0007E2ED : CFileLoader, an action that queues twelve files one
 after the other, and the functions that make it, stop it and ask for it.
 */
 

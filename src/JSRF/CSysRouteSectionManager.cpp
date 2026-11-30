@@ -2,13 +2,6 @@
 Object 0x00065CB0-0x000663DF: CSysRouteSectionManager (vtable 0x001CB0A0, one slot;
 global g_routeSectionManager at 0x001FB820), see CSysRouteSectionManager.hpp.
 
-Edges. The part in front is the input state (PadHost.cpp, no vtable of
-its own); this object's vtable 0x001CB0A0 follows the two floats of readInput
-in .rdata. The part behind starts at 0x663E0 (CProgress, whose functions carry
-EH handlers and whose vtable is 0x001CB0A8, the next one). The functions go in
-the order of CSysPlaneRegionManager (PlaneRegionManager.cpp): add a region, remove
-it, add a member, set the member's line, then the test the player state asks
-for and the per frame test, then the scalar deleting destructor.
 */
 
 #include "CSysRouteSectionManager.hpp"

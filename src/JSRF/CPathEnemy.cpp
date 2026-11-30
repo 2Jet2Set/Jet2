@@ -12,13 +12,6 @@ constructor waits for the node's constructor, which the compiler writes, and hea
 deleting destructor behind it; ten states wait for the functions at the end of the file, six of them only for
 the inline step along the direction; Exec0Default waits a pass more, for Bounce.
 
-Evidence for the start: the previous object ends with the folded implicit destructor and scalar deleting
-destructor of the four kinds of CTouchTrigger (0x000C7210, 0x000C7220; TouchTrigger), a complete class family with
-its own factory; 0x000C7240 is the destructor of a different hierarchy (it stores 0x001CE1C8 and 0x001CE1C0, and is
-called by the scalar deleting destructor 0x000C87B0 and by the destructors of classes in other objects:
-0x000D47B0, 0x000E1E20, 0x000E2470, 0x000E32A0, 0x000F4A30). The data of this object (the vectors at 0x002162D0)
-follows the data of TouchTrigger without a gap.
-
 Identical bodies the linker folds: slot 17 into CFlockMember's override 0x000D47F0 (CFlockMember),
 slots 27 and 38 into 0x000C7CD0, 32 and 36 into 0x000C7DB0. Slot 15 is folded into 0x000B3DE0 like the other classes.
 */
@@ -413,8 +406,7 @@ void CPathEnemy::StartHop() {
 
 // Address: 0x000C87D0
 // Status: matching
-// The stores are in the order that gives the original's schedule (found by
-// trying all orders): the speed store last. MarkGroundHit is in the next
+// The stores are in the order that gives the original's schedule: the speed store last. MarkGroundHit is in the next
 // object: defined in this one, VC7 would know it keeps ecx and drop the
 // reload of this before the call to TryPickUpPlayer.
 // 0x000C5B40 is called with the owner in ecx (a __thiscall member of
@@ -1069,8 +1061,7 @@ void CPathEnemy::BounceLeft() {
 
 // Address: 0x000C8500
 // Status: matching
-// The closing stores are in the order that gives the original's schedule
-// (found by trying all orders of the five statements).
+// The closing stores are in the order that gives the original's schedule.
 BOOL CPathEnemy::TryPickUpPlayer() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (player != NULL && g_missionGeometry->IsPlayerReachable()) {

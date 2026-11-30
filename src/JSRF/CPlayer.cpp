@@ -1,29 +1,8 @@
 /* JSRF Decompilation: JSRF/CPlayer.cpp
-Object 0x000432E0-0x0004493D (provisional name): PickupList, which copies the
+Object 0x000432E0-0x0004493D: PickupList, which copies the
 pickups of a mission bin into an array of collectible objects, the action
 class CCollectible, the spawned graffiti soul class CSpawnedGraffitiSoul,
 CMysteryTapeCollectView, a draw-tree view, and the functions that spawn them.
-
-Object boundaries. Within one object VC7 shares an exception handler block
-(.text$x unwind funclets plus funcinfo) between functions whose blocks are
-identical; identical blocks in different objects stay separate (checked on
-ActSequence: its ten functions share one block, while the identical
-~CActBase blocks of 0x0007AE10, ActSequence and 0x0007D5D0 are three
-copies). Here one ~CActBase block (0x00187228) is shared by 0x000432E0,
-0x00043710, 0x00043860, 0x00043C00, 0x00044250 and 0x000448B0, one
-~CDrawBase block (0x00187248) by 0x00043950 and 0x00044660, one
-operator-delete block (0x0018726B) by 0x00043B80 and the three spawners.
-The previous object (CGraffitiSoulSpawnView and CGraffitiSoulCollectView,
-0x00042820-0x00042CBD) has its own copies of the ~CDrawBase and delete blocks
-(0x001871E8, 0x0018720B), and the next (0x00044940, 0x00044AE0) its own
-~CActBase block (0x00187288), so the object lies strictly between them. Its
-end is the scalar deleting destructor 0x00044920 of CSpawnedGraffitiSoul, whose
-vtable only 0x00044250 and 0x000448B0 store. The functions 0x00042CC0-0x00042EE0
-(a vertex/index batch buffer class whose global is at 0x001F90C0, used by
-FileManager and Tag code) have no EH and no tie to this object; they are left
-out and are most likely a separate object. The scalar deleting destructors
-0x00043EA0, 0x00044580 and 0x00044720 are generated here because this object
-defines the constructors and destructors that store their vtables.
 
 Order. The file is written class by class and the compiler turns it inside
 out: a function defined ahead of something it uses waits for the end of the

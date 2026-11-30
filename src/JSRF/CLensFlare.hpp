@@ -1,9 +1,8 @@
 /* JSRF Decompilation: JSRF/CLensFlare.hpp
-Classes of the object at 0x00044940 (provisional name until evidence names the
-object): CLensFlare, a sun lens-flare action created by CSunFlareSpawner;
+Classes of the object at 0x00044940: CLensFlare, a sun lens-flare action created by CSunFlareSpawner;
 CSunFlareSpawner; LightStack, the stack of light settings; and
 CXboxSaveManager, the memory-unit save file code; then Progress and a group of
-still unnamed drawing helpers.
+drawing helpers.
 
 LightStack and LightSettings are declared in LightStack.hpp, SXboxSaveInfoHeader
 and CXboxSaveManager in CXboxSaveManager.hpp.

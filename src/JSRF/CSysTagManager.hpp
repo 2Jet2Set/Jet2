@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CSysTagManager.hpp
-Classes of the object at 0x0003E690 (provisional name until evidence names the
-object): CSysTagManager, which keeps every graffiti tag of the stage in hash
+Classes of the object at 0x0003E690: CSysTagManager, which keeps every graffiti tag of the stage in hash
 chains and lists, and the actions that spawn and draw the tags: TagList (one
 per mission tag list) and Tag (one per tag).
 

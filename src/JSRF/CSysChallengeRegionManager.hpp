@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CSysChallengeRegionManager.hpp
-Types of the object part 0x00014ED0-0x00015418 (provisional name until
-evidence names the object): CSysChallengeRegionManager (vtable 0x001C4544,
+Types of the object part 0x00014ED0-0x00015418: CSysChallengeRegionManager (vtable 0x001C4544,
 one slot; global g_ChallengeRegionManager at 0x001EB994), the list of
 challenge regions that the mission commands make and the list of members that
 are tested against them (CPlayer keeps one member each). The design is that of

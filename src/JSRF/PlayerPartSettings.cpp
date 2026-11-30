@@ -1,19 +1,10 @@
 /* JSRF Decompilation: JSRF/PlayerPartSettings.cpp
-Object 0x0009C3C0-0x000A00BA (provisional, tools/objects.py U055/U056; the
-switch tables at 0x000A00BC-0x000A011F belong to it): the class PointDrawAction
+Object 0x0009C3C0-0x000A00BA (the switch tables at 0x000A00BC-0x000A011F belong to it): the class PointDrawAction
 (vtable 0x001CD4A8) that CPlayer::CPlayer makes, then CPlayer methods: the
 victory, death and defeat states, the use of an item, the loading of the
 current player's files, the animations of the skating states and the animation
 states of the movement table (AnimateMovement, AnimateMovementLean, AnimateMovementNoLoop), and
 UpdatePose, the per-frame pose update that dispatches on that table.
-Evidence for the start: 0x0009C3C0 is the constructor of PointDrawAction (stores
-a new vtable and calls CActBase::CActBase), CPlayer::CPlayer (0x00084200) calls
-it as a forward call, and the exception handler block it shares with useItem
-(0x0018805B) differs from the one of the previous object.
-Evidence for the end: the three switch tables of UpdatePose (0x000A00BC with
-14 entries, 0x000A00F4 with two and the byte table at 0x000A00FC, 0x000A010C
-with five) end at 0x000A0120, where the table accessors of PlayerStateTables start;
-UpdatePose calls them as forward calls.
 */
 
 #include "PlayerPartSettings.hpp"
@@ -153,7 +144,7 @@ void CPlayer::lose() {
 // ball, where a separate call per throw hoists "mov ecx, esi" above the pushes.
 // found is cleared before target is set (store order), and vsItemPicture is read
 // into a local before its test: without it VC7 rematerializes edi = -1 before
-// ebp = 0 on the loop break edge (found by tools/permute.py).
+// ebp = 0 on the loop break edge.
 // Address: 0x0009C690
 // Status: matching
 int CPlayer::useItem(int fromButton) {

@@ -1,14 +1,6 @@
 /* JSRF Decompilation: MUSASHI/CDirectInput8.cpp
 MUSASHI, 0x001667D0-0x00166C9F: the manager of the input wrapper (vtable 0x001E21A0), see
 CDirectInput8.hpp.
-
-Evidence for the edges. The class factory of the input wrapper (CInputClassFactory.cpp, vtable
-0x001E20A0) makes this object through its helper 0x00166590, which calls the constructor
-0x00166C30; that is a forward call, so the factory and the manager are different objects. The
-manager calls the CGamepad constructor 0x00167D60 (from 0x00166800), again forward: the
-CGamepad (CGamepad.cpp) is a different object too. The group destructor 0x00166B50,
-constructor 0x00166C30 and scalar deleting destructor 0x00166C80 comes last in the object, as
-the first constructor of a unit does, and the Release of the CGamepad follows at 0x00166CA0.
 */
 
 #include "CDirectInput8.hpp"

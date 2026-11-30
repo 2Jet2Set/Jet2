@@ -144,7 +144,7 @@ UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
 // Status: matching
 // Quality: stand-in (volatile, see note)
 // The original loads the context into ebp in the prologue; VC7 otherwise sinks the load to the loop. The volatile read
-// holds it at the top. It is a stand-in that gives the bytes, not a claim about the original wording.
+// holds it at the top.
 // Calls `callback` for each display mode of the adapter whose format is one of the three the
 // game accepts (0x1E, 0x11, 0x1C); a failing callback fails the enumeration. The first argument
 // is not used.

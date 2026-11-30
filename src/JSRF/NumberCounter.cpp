@@ -2,14 +2,6 @@
 Object 0x001047B0-0x00104DFD: the action CNumberCounter (vtable 0x001D1F18, 16 slots; the
 exception handler 0x00189958 serves its constructor and its destructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1ED8, TrickName) ends with
-its scalar deleting destructor 0x00104790-0x001047AD; 0x001047B0 is a constructor that
-stores the vtable 0x001D1F18 (handler 0x00189958), followed by the destructor 0x00104930
-(the same handler), Exec0Default (slot 1, 0x00104990, jump table 0x00104A8C),
-DrawListDefault (slot 3, 0x00104AB0, jump table 0x00104DBC and byte table 0x00104DC8) and
-the scalar deleting destructor 0x00104DE0 (slot 0, called from the vtable only).
-0x00104E00 is a constructor that stores another vtable (0x001D1F58). Slot 12 is the
-inline DrawListFreezeCam, folded into 0x000B3DE0.
 */
 
 #include "NumberCounter.hpp"

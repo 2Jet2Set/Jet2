@@ -2,9 +2,6 @@
 Object 0x00136300-0x0013738F: the end of the action CVersusTagSelect (VersusTagSelectStart.hpp): the save data
 of the picked tags, the mounting of the memory units, the quads and surfaces of the tag pages and
 their drawing.
-
-Evidence for the edges. The start is argued in CVersusTagCamera.cpp (forward calls from 0x001358B0
-and 0x00136270). The next object (CVersusCamera) is the class CVersusCamera.
 */
 
 #include "CVersusTagCamera.hpp"

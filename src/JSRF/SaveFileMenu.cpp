@@ -4,10 +4,6 @@ address order: the constructor (it stores the vtable at 0x0011E136; the exceptio
 0x0018A0F8 serves it), the destructor (a store of the vtable and a jump to the base destructor),
 Exec0Default (slot 1), DrawListDefault (slot 3, its text loop is the second range
 0x0011E850-0x0011E8B5) and the scalar deleting destructor (slot 0).
-
-Edge evidence. The previous object ends with the scalar deleting destructor 0x0011E0E0 of
-CSaveSlots. The unit ends where the constructor of the next class (CSaveConfirmMenu, 0x0011E8E0,
-handler 0x0018A12F) starts.
 */
 
 #include "SaveFileMenu.hpp"

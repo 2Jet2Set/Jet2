@@ -2,15 +2,6 @@
 Object 0x000F97D0-0x000F98AD: the action CMarquee (vtable 0x001D07F8, 16
 slots), a line of text that scrolls from the right edge of the screen (640) to
 the left until it has left it, then starts again.
-
-Evidence for the edges. The previous object (the vtable 0x001D07B0, constructor
-0x000F96A0) ends at 0x000F97CF. 0x000F97D0 is the constructor of the vtable
-0x001D07F8 (no exception handler: it keeps no object that needs unwinding),
-0x000F9820 the destructor (it stores the vtable and jumps to ~CActBase),
-0x000F9830 Exec0Default (slot 1) and 0x000F9890 the scalar deleting destructor
-(slot 0, ends at 0x000F98AD). The next object starts at 0x000F98B0 with the
-constructor of the vtable 0x001D08A0. Slot 3 (DrawListDefault) is the body at
-0x00115F40, which another object holds, so it is inline here.
 */
 
 #include "CMarquee.hpp"

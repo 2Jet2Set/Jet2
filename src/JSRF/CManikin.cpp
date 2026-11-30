@@ -4,22 +4,6 @@ Object 0x000E5450-0x000E69DF: the component CManikin (vtable 0x001CED80,
 factory. It is a state machine (g_manikinStateList) and a table of animations
 (g_manikinAnimationStates) with a model, three probes of the collision manager, a sphere
 collider and a tag.
-
-Evidence for the edges. The previous object is CPathThrower_MAYBE (which ends with CShadowVolumes),
-whose scalar deleting destructor 0x000E5430 ends at 0x000E544D. 0x000E5450 is
-slot 2 of the vtable 0x001CED80 (slot 0 0x000E6180, slot 1 0x000E6900, slot 3
-the empty Nop1Arg, slot 4 the scalar deleting destructor 0x000E68E0). The
-functions up to 0x000E5CCF are the states and animations of the two tables
-(0x000E54F0 ... 0x000E5A40, with the unlisted 0x000E54F0, 0x000E55D0,
-0x000E5610, 0x000E5650, 0x000E5670 and 0x000E5690, and the unlisted 0x000E6980
-and 0x000E69A0 after the factory); 0x000E5FF0 is the constructor (exception
-handler 0x00188FD8, vtable stored at +0x2C), 0x000E6100 the destructor (the
-same handler), 0x000E6820 the factory (exception handler 0x00188FFB; it
-allocates 0x184 bytes and is listed at 0x00215DC4 in the table of the
-factories). The next object starts at 0x000E69E0 with the constructor of a
-CActBase-derived action (vtable 0x001CEDA0, exception handler 0x00189018),
-ThrownShot. Data is 0x00218BD0-0x00218E03: the mark and the tag, the sphere
-of the collider, the two tables of states.
 */
 
 #include "CManikin.hpp"

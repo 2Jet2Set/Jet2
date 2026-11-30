@@ -4,33 +4,6 @@ bytes) of a mission object that walks a list of points and bounces off the
 stage, derived from CRouteWalker, the sound callback that its factory
 0x000DDF50 stores in the owner, and the factory.
 
-Evidence for the edges. The previous object (CThrowingWalker, CThrowingWalker) ends
-at 0x000DC9EE. The function at 0x000DC9F0 has no
-vtable or exception handler: it is the callback that the factory 0x000DDF50
-stores in the owner (0xE8), a switch on the event with the jump table 0x000DCB6C
-and its byte index 0x000DCBA0, which end at 0x000DCBBB, the counterpart of
-RequestThrowingWalkerSound. Then come the constructor 0x000DCBC0 (vtable 0x001CE7B8,
-exception handler 0x00188DA8, shared with the destructor 0x000DCDD0) and the
-slots in the order of the vtable: 0x000DCE90 (1), 0x000DCFF0 (2), 0x000DD370
-(3), 0x000DD670 (5), 0x000DD7A0 (6), 0x000DD830 (14) and 0x000DD8A0 (15). The
-table-only states of the table at 0x00217A20 (0x000DD910, 0x000DD930, 0x000DD970,
-0x000DD990 and 0x000DD9D0) and 0x000DDA90 follow, then
-the collision answers 0x000DDB30-0x000DDC50, the helpers 0x000DDCB0, 0x000DDE20
-and 0x000DDEF0, the factory 0x000DDF50 (handler 0x00188DD6, allocates 0x2DC
-bytes and the 0x1C byte helper CFlockChain_MAYBE) and the scalar deleting
-destructor 0x000DE030 (slot 4). After it come more states of the table
-(0x000DE050 ..., 0x000DE3D0, 0x000DE0B0, 0x000DE1B0,
-0x000DE250, 0x000DE2F0), the collision answers 0x000DE510 and 0x000DE6C0 and the
-slots 0x000DE8A0 (0) and 0x000DE9E0 (7). The vtable goes on with 0x000DEBB0,
-0x000DEC50, 0x000DECD0, 0x000DEE50 and 0x000DF070 (slots 9 to 13), and the table
-at 0x00217A20 has 38 entries (states; the last four, 0x000DF1F0-0x000DF2E0, belong
-to a CActBase object of unknown class, see CPlayerPoint_MAYBE in the header), followed
-by the 28 animation functions at 0x00217AB8 (0x000DF450-0x000DFFB0, 0x000E00F0,
-0x000E01C0 and 0x000E02C0, with 0x000DF320 that runs them and 0x000E0000 that
-they call). The object ends at 0x000DF1EF. Its data is 0x002177D0-0x00217A1F (a
-tag mark and the tag, the parameters, the record of the helper, the collider
-and its parts), the vector 0x00217A10 and the table 0x00217A20.
-
 Order. The file is written in the order of the vtable and of the state table,
 with what the states share behind them: the collision answers, the helpers and
 the inline slide. What calls nothing comes out first. The factory, which

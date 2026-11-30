@@ -2,14 +2,6 @@
 Object 0x000663E0-0x0006691D: CProgress (vtable 0x001CB0A8), see
 CProgressObject.hpp.
 
-Edges. The part in front is CSysRouteSectionManager (CSysRouteSectionManager.cpp), whose last
-function is its scalar deleting destructor 0x663C0 (vtable 0x001CB0A0). This
-object starts with a destructor that carries an EH handler (the handler at 0x00187538, also
-the constructor's), which no function of the neighbours has. The part behind
-starts at 0x66920 (FRNG): CProgress's scalar deleting destructor 0x66900
-ends at 0x6691D and FRNG's constructor has no EH. The vtable 0x001CB0A8 is
-followed in .rdata by the float 0.2 (0x001CB0E8, first used here), then by
-FRNG's constant (0x001CB0EC).
 */
 
 #include <string.h>

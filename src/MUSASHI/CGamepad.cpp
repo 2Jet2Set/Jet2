@@ -3,16 +3,6 @@
 MUSASHI, 0x00166CA0-0x00167E6B: the controller object of the input wrapper (vtable 0x001E3828),
 a DirectInput8 shaped device on top of XInput, see CGamepad.hpp.
 
-Evidence for the edges. The vtable 0x001E3828 lists 0x00166CA0 (Release) to 0x00167E20 (the
-scalar deleting destructor, slot 32) and nothing else; Release is the first function that is not
-the manager's (the manager's constructor and destructor group 0x00166B50-0x00166C9D comes first,
-the first constructor group of an object is emitted last), and this object ends with its own
-constructor 0x00167D60 and destructor 0x00167E20, after which the factory of the sound system
-starts (SoundSystemFactory.cpp). The manager (0x00166800) calls the constructor 0x00167D60, a forward
-call, so manager and controller are different objects. The data side agrees: the vtable
-0x001E21A0 of the manager is followed by the tables of this object (the object descriptions at
-0x001E21D0, 0x13C bytes each) and by the strings at 0x001E36CC-0x001E3827 that Open uses.
-
 The vtable slots 0x00167630, 0x00167670, 0x00167C30, 0x00167C50 and 0x00167C70 are not called
 directly by any function.
 */

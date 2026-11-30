@@ -3,19 +3,6 @@
 MUSASHI, from 0x00178000: the stream object CFileStream of the sound library (19 slot vtable
 0x001E4020); see FileStream.hpp.
 
-Evidence for the edges. The class factory CStreamFactory makes it with the constructor 0x00178B70
-(StreamFactory.cpp). The vtable holds QueryInterface 0x001787A0, AddRef 0x00177FE0 and Release
-0x0015FD40 (shared bodies) and the slots 0x00178A00 to 0x00178B30; the scalar deleting destructor
-0x00178BF0 is the last slot and the last function of the object (it stores the vtable, calls
-0x00178000 and ends in `ret 4` at 0x00178C33). The first function is the AddRef 0x00177FE0, the
-copy of the library's shared AddRef body that the original keeps: written inline, as in the other
-classes, it would come out behind the constructor here and behind the destructor in CLoopingStream
-(the previous object, which ends with 0x00177E40), so it is this class's, defined out of line
-ahead of the rest. Then 0x00178000, which the destructor and slot 17 call: it is not a slot but
-belongs to the class. The helpers 0x00178180 (read one chunk), 0x00178280 (the timer callback,
-unlisted) and 0x00178830 (start) are called only from this class's slots. The next function,
-0x00178C40, opens a file and is slot 3 of the vtable 0x001E406C (another class).
-
 Original defects. Slot 3 with a path that is already absolute (a leading backslash or a drive
 letter) copies nothing into the path buffer, so the stream then opens an empty name. A rewind
 (flag 8) on an asynchronous read calls the file stream (+0x10) without a check, which is null for
@@ -273,7 +260,7 @@ HRESULT __stdcall CFileStream::GetName(char * name, DWORD size) {
 // Status: matching
 // The 0x30 byte path ends in one return through `hr` and stores copy.size before silence:
 // with a return in each branch the compiler hoists the load of the memory stream pointer above
-// the copy (found by permute.py).
+// the copy.
 // Slot 10, set parameters: a 0x28 byte description goes straight to the inner stream; a 0x30 byte
 // one (the sound library's extended form) keeps its two extra members (+0x28: the chunk size,
 // +0x2C: the period) and passes the 0x28 byte part on.
@@ -324,7 +311,7 @@ HRESULT __stdcall CFileStream::SetParameters(ExtStreamParams * desc) {
 // Address: 0x00178520
 // Status: matching
 // Single exit through `result` with the call as a conditional expression: written with early
-// returns, the scheduler orders the copy back of the members differently (found by permute.py).
+// returns, the scheduler orders the copy back of the members differently.
 // Slot 11, get parameters: asks the inner stream for the 0x28 byte form and hands the members
 // back (the chunk size and the period too when asked for with the flags 0x100 and 0x200).
 HRESULT __stdcall CFileStream::GetParameters(ExtStreamParams * desc) {

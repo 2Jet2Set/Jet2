@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CSparks.hpp
-Declarations for the object at 0x000AA550 (proposed U050): the methods of
+Declarations for the object at 0x000AA550: the methods of
 CShards (declared in CShards.hpp) and the constructor, destructor
 and methods of CSparks (vtable 0x001CD6A0, the sparks).
 */

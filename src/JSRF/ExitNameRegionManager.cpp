@@ -3,13 +3,7 @@ Object part 0x0001DC20-0x0001DDFF: CSysExitNameRegionManager (vtable
 0x001C45C0, one slot; global g_ExitNameRegionManager at 0x001EBAA8), see
 ExitNameRegionManager.hpp.
 
-Edges. The part in front is CFullScreenView (CFullScreenView.cpp), which ends
-with its scalar deleting destructor at 0x1DC00; its functions carry EH
-handlers and these do not. This part ends with its own scalar deleting
-destructor (0x1DDE0, the only store of the vtable 0x1C45C0), and 0x1DE00 is
-CSysTeleporterManager::AddTeleporter (CSysTeleporterManager.cpp), the next manager of
-the same design (see CSysCameraRegionManager, CSysCameraRegionManager.cpp). The caller
-of the member functions is CPlayer (the member add and remove).
+The caller of the member functions is CPlayer (the member add and remove).
 */
 
 #include "ExitNameRegionManager.hpp"

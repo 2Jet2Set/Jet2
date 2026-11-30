@@ -6,22 +6,6 @@ CSpriteChild (vtable 0x001D0770, 16 slots): a second compiled copy of the
 sprite object CSprite of CharacterGridMenu / CCharacterGridTypes (same fields, same
 constructor), whose Exec0Default has no versus menu test.
 
-Evidence for the edges. The previous object, ScreenBars, ends with its
-scalar deleting destructor 0x000F7AD0 (a COMDAT: the code of an object is
-followed by its generated COMDATs), so the regular function 0x000F7AF0 starts
-a new object. It makes the action 0x1164 with `new` and the out-of-line
-constructor 0x000F7990 (exception handler 0x001894AB). Then come the sound
-helper (0x000F7BC0), the stage mapper (0x000F7BE0, jump table 0x000F7C34), the
-constructor of CSpriteChild (0x000F7C50, exception handler 0x001894C8; the
-vtable 0x001D0770-0x001D07AF is far from the vtables of the previous objects,
-at the end of the .rdata of the game files), its destructor (0x000F7E80, which
-stores the vtable and jumps to the base destructor), Exec0Default (slot 1,
-0x000F7E90), DrawListDefault (slot 3, 0x000F7F00, jump table 0x000F807C and
-byte index 0x000F8088) and the scalar deleting destructor (slot 0,
-0x000F80A0, a COMDAT), which ends at 0x000F80BD. 0x000F80C0 is the destructor
-of the message box CTextBox (CTextBox, CTextBox). Slots 4 to 15
-are the inline copies of the event passes (0x000AECC0, 0x000B3DE0) and the
-base bodies (0x00011C90, 0x00011C80).
 */
 
 #include "CSpriteChild.hpp"

@@ -9,14 +9,6 @@ the stage, derived from CActBase. Constructor 0x000E69E0, destructor
 The vtable (0x001CEDA0) lies in the constant pool of the object: the
 constants of the first half are before it, those of the second half (0x1CEDE0)
 after it. Data is 0x00218E04-0x00218E6F.
-
-Evidence for the edges. The previous object is CManikin (CManikin),
-whose last function 0x000E69A0 ends at 0x000E69D1. 0x000E69E0 is the
-constructor (it calls CActBase::CActBase, stores the vtable 0x001CEDA0 and has
-the exception handler 0x00189018); 0x000E6C30 is the destructor (exception
-handler 0x00189038, it calls ~CActBase). The data is 0x00218E04-0x00218E5F: the
-sphere of the collider, a place and the table of states (the sixth entry is
-the empty function 0x00011C90) and the axis (0, 0, 1) at 0x00218E64.
 */
 
 #include "ThrownShot.hpp"

@@ -1,6 +1,6 @@
 /* JSRF Decompilation: JSRF/RibbonTrail.hpp
-Types of the object 0x00013FF0-0x00014954 (provisional name until evidence
-names the object): CRibbonTrail, the action that draws a ribbon trail behind
+Types of the object 0x00013FF0-0x00014954:
+CRibbonTrail, the action that draws a ribbon trail behind
 a point (vtable 0x001C4500, 0xC0 bytes). CPlayer makes three of them for the
 player (PlayerHelpers.hpp declares the members it calls).
 */

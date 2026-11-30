@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CPlayerInput.cpp
-Object 0x000A6110-0x000A8298 (provisional name): the player state action
+Object 0x000A6110-0x000A8298: the player state action
 CPlayerInput. The end (0x000A8298, the jump table of Exec0Default) holds.
 
 Order. The file is written constructor, destructor, the route functions and
@@ -263,9 +263,7 @@ BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 // to the next node of the path (entry type 1) or along the nodes of the
 // condition graph (type 0).
 // The kept entry is dropped once, through a `keep` flag set in either case, and an end node of the type 0 loop goes
-// to the drop behind the loop: one store of routeEntry each where the original merges two. Written in each arm, the
-// stores are references to this in blocks of their own, this outweighs the type 1 loop's node (199 against 193) and
-// takes esi; with them this scores 191 and takes edi, the first loop's offset esi.
+// to the drop behind the loop: one store of routeEntry each where the original merges two.
 void CPlayerInput::FillComputerInput(InputRecord * input) {
 	input->stickAngle = 0;
 	input->stickMagnitude = 0;

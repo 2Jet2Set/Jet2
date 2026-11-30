@@ -9,12 +9,11 @@ of blocks (CStreamSound.cpp).
 
 // Address: 0x001710E0
 // Status: matching
-// The last differences were the order of the two stores that open the apply path (the result
-// first, then the flags of the kept copy) and the I3DL2 entries 7 and 8: with either of the
+// The two stores that open the apply path go result first, then the flags of the kept copy; the I3DL2 entries 7 and 8: with either of the
 // mask bits 0x180 the original copies only entry 7 (a defect of the original: entry 8 is copied
-// only when 0x100 is set alone), unlike entries 5 and 6. The rolloff and doppler calls (unk_
-// wrappers of CSoundBuffer.hpp) pass their float through the result's stack slot, as the
-// original does. Found earlier: one result variable with a single return gives the original pushes (ebx, esi
+// only when 0x100 is set alone), unlike entries 5 and 6. The rolloff and doppler calls
+// (wrappers of CSoundBuffer.hpp) pass their float through the result's stack slot, as the
+// original does. One result variable with a single return gives the original pushes (ebx, esi
 // after the first test, edi after the second), the 3D calls go through the SDK's inline
 // wrappers (CSoundBuffer.hpp), the mix bin pairs are copied as DSMIXBINVOLUMEPAIR structs and
 // the two-DWORD effect parameters with memcpy (a DWORD * view keeps the DirectSound load late).
@@ -280,7 +279,7 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 
 // Address: 0x00171A20
 // Status: matching
-// Found: one result variable with a single return (the early E_FAIL return
+// One result variable with a single return (the early E_FAIL return
 // shrink-wraps the pushes, the original saves all four registers first); the region is written
 // through this->regions[index] (a region pointer local orders the stores differently); the
 // flags of the read are set before the size stores (their order follows the declaration).

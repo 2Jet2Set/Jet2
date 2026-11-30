@@ -2,15 +2,6 @@
 Object 0x000AFEE0-0x000B0A1D: the action CAnimatedStageObject (vtable 0x001CD7F8). The
 constructor, destructor and three methods are followed by the scalar deleting
 destructor (0x000B0A00), which VC7 generates with the vtable.
-
-Evidence for the edges. The scalar deleting destructor of the object before
-(CStageParentObject, CStageParentObject) is at 0x000AFEC0 and ends at 0x000AFEDD, with the
-padding to 0x000AFEE0 after it. This constructor stores vtable 0x001CD7F8 at
-0x000AFF1D, the destructor at 0x000B01AD, and vtable slot 0 of that table is
-0x000B0A00, which only calls the destructor. The unwind handler of both is
-0x00188298. The next constructor (0x000B0A20) stores another vtable
-(0x001CD838) and has its own handler (0x001882C3). The slots 4 to 6 and 12 to
-15 point at bodies the linker folded into other objects.
 */
 
 #include "CAnimatedStageObject.hpp"

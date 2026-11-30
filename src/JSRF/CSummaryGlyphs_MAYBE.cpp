@@ -5,12 +5,6 @@ This file has the constructor and the destructor; Exec0Default (0x001035C0), the
 draw (0x00103AE0) and the scalar deleting destructor (0x00103D40) belong to the
 same object and are written by whoever takes the range from 0x001035C0.
 
-Evidence for the edges. The previous object (vtable 0x001D1E18, CSlotGlyphs_MAYBE)
-ends with its scalar deleting destructor 0x00103020; 0x00103040 is a constructor
-that stores the vtable 0x001D1E58 with its own handler 0x001898FB. The vtable
-0x001D1E58 has the slots 0x00103D40 (scalar deleting destructor), 0x001035C0
-(Exec0Default) and 0x00103AE0 (DrawListDefault), so the object runs to 0x00103D5D
-at least. Slots 4-15 are the inline Exec0 copies (0x000AECC0) and the base bodies.
 */
 
 #include "CSummaryGlyphs_MAYBE.hpp"

@@ -152,7 +152,7 @@ namespace DirectSound
     };
 
     // The compiler emitted both out of line (callers: Initialize, AllocRun, AddRun, Alloc);
-    // each is also called, so the object defines them and match.py verifies them by content.
+    // each is also called, so the object defines them.
     // Address: 0x001A4C07
     // Status: matching
     __inline LPSGEHEAPRUNMARKER CMcpxBufferSgeHeap::CreateMarker(LPSGEHEAPRUNMARKER pMarker, WORD nElement, WORD nLength, PLIST_ENTRY plePrevEntry)

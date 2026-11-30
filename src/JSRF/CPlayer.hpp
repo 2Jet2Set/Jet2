@@ -1,13 +1,9 @@
 /* JSRF Decompilation: JSRF/CPlayer.hpp
-Classes used by the object at 0x000432E0. The name is provisional until
-evidence names the object: PickupList spawns collectible pickups from a
+Classes used by the object at 0x000432E0: PickupList spawns collectible pickups from a
 mission bin, CMysteryTapeCollectView is a draw-tree view, and two unnamed
 action classes (vtables 0x001CA6C8 and 0x001CA748) draw misc-file models the
 same way PickupList does.
 
-The classes whose names are unk_<address> take the address of the vtable (or
-of the global, for the list at 0x001F9138, or of the function that takes it,
-for MysteryTapePlacement).
 */
 
 #ifndef CPLAYER_HPP

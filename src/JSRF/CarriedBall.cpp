@@ -1,15 +1,8 @@
 /* JSRF Decompilation: JSRF/CarriedBall.cpp
-Object part 0x00014960-0x00014EC6 (provisional name): the class of the global
+Object part 0x00014960-0x00014EC6: the class of the global
 at 0x001EB938 (vtable 0x001C4540), see CarriedBall.hpp. Functions are in
 original address order; the scalar deleting destructor 0x00014E80 is
 generated with the global.
-
-Edges. Everything here is a member of that one class, and it has no call to a
-later function of its own (calls go to the actions, the race path manager and
-CBall, all elsewhere). The group before it, CRibbonTrail
-(RibbonTrail.cpp), ends at 0x14954; tools/objects.py cuts this class at
-0x14A05 instead. The next group, the member list of
-CSysChallengeRegionManager (CSysChallengeRegionManager.cpp), starts at 0x14ED0.
 */
 
 #include "CarriedBall.hpp"

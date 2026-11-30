@@ -2,23 +2,8 @@
 The object 0x000FB300-0x000FBFCF: the action CUnframedTransmission (vtable 0x001D1B20,
 17 slots, 0xE4 bytes), a transmission window without a frame.
 
-Evidence for the edges. The accessors 0x000FB280-0x000FB2F6 (CharacterSoundTables) have
-no exception handler and store no vtable; 0x000FB300 is the first function that
-stores the vtable 0x001D1B20 (its destructor, exception handler 0x00189588, which
-the constructor 0x000FB870 shares). Then come slot 3 (DrawListDefault 0x000FB380,
-jump table 0x000FB50C), the slot 16 override (0x000FB530), the methods the window
-and its creator use (0x000FB550, 0x000FB5B0, 0x000FB5C0, 0x000FB680, jump table
-0x000FB82C), the constructor, the scalar deleting destructor 0x000FB9D0 (slot 0)
-and Exec0Default 0x000FB9F0 (slot 1, handler 0x001895B6) with its jump tables
-(0x000FBF84-0x000FBFC7). The next object (CEffectModel, EffectModel) starts at
-0x000FBFD0. The vtable 0x001D1B20 ends with slot 16 at 0x001D1B60.
-
-The accessors stay a separate object (CharacterSoundTables): the callers here match with
-them as external functions, and the two words of data that this object has of its own
-(0x0021FD78) follow the table of the accessors in .data.
-
 The table of the language (DJKTransmissionInfo) is kept in g_transmissionRows, a
-static of this object (the object before has g_transmissionTable).
+static of this object.
 */
 
 #include <string.h>

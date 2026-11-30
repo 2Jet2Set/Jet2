@@ -4,18 +4,6 @@ Object 0x000FEC60-0x000FF38F: the action CMissionOverlay (vtable
 serve its destructor, ShowOverlay2 and constructor). Functions are in original
 address order, except that the constructor is defined first (see there).
 
-Evidence for the edges. The functions in front (0x000FEA80-0x000FEC5F) are
-global wrappers that only look an action up and call a method of it
-(MessageWindowCalls); the one at 0x000FEB90 has the handler 0x0018973B, which this
-object's functions do not share. 0x000FEC60 is the destructor, which stores the
-vtable 0x001D1C30 (its handler 0x00189758). The vtable slots 0, 1, 2 and 3 are
-0x000FF370 (the scalar deleting destructor, generated after the constructor),
-0x000FECC0 (Exec0Default), 0x000FEDB0 (Exec1Default) and 0x000FEDC0
-(DrawListDefault); slots 4-15 are the base bodies (0x00011C90) and the inline
-copy of the draw pass (0x000B3DE0). The object ends with the scalar deleting
-destructor at 0x000FF370; 0x000FF390 starts another object (MissionOverlayObjects,
-handler 0x001897F2), which holds the other methods of this class.
-
 Slot 3 is also the slot 3 of the vtable 0x001D1BF0 of the action
 CMessageWindowManager (the object before the wrappers): the linker kept
 this body and dropped that class's identical copy, so that class defines its

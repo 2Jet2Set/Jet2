@@ -1,13 +1,6 @@
 /* JSRF Decompilation: JSRF/FillBar.cpp
 Object 0x0010CF70-0x0010D81D: the action CFillBar (vtable 0x001D2328, 16 slots; the exception
 handler 0x00189C48 serves its constructor and its destructor).
-
-Evidence for the edges. The previous object (vtable 0x001D22E0, CPlayerBadges) ends with its scalar
-deleting destructor 0x0010CF50; 0x0010CF70 is a constructor that stores the vtable 0x001D2328
-(handler 0x00189C48, a different funcinfo from the 0x00189C28 of the previous one), followed by the
-destructor 0x0010D300, Exec0Default (slot 1, 0x0010D380), DrawListDefault (slot 3, 0x0010D480, with a
-jump table at 0x0010D7DC and a byte table at 0x0010D7E8) and the scalar deleting destructor 0x0010D800.
-0x0010D820 is the constructor of the next object (handler 0x00189C68, vtable 0x001D2370).
 */
 
 #include "FillBar.hpp"

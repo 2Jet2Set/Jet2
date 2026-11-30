@@ -1,19 +1,6 @@
 /* JSRF Decompilation: JSRF/SparksUpdate.cpp
-Object 0x000AB2A0-0x000ACDAD (provisional name): the constructor, destructor,
+Object 0x000AB2A0-0x000ACDAD: the constructor, destructor,
 methods and scalar deleting destructor of CSparks.
-
-Evidence that the methods at 0x000AB740-0x000ACD40 belong to the constructor
-at 0x000AB2A0 (and are not a separate object): the constructor stores vtable
-0x001CD6A0, whose slots 1 to 3 point to 0x000AB740, 0x000AC0B0 and 0x000AC950;
-all of them (and the two helpers 0x000ACCE0 and 0x000ACD40, which the owner
-calls) work on the array that the constructor makes at this+0x44 (count at
-+0x48, entries of 0x1D0 bytes with the collider at +0x1B8); the scalar deleting
-destructor at 0x000ACD90 is generated with the vtable, so it follows the last
-method of the class, and the next function (0x000ACDB0) already works on
-another layout. The unwind entries agree: the constructor and destructor use
-0x00188178 and 0x00188198, the next pair of the original (0x001881B8, the
-constructor and destructor of the vtable 0x001CD6E8 at 0x000AD4B0 and
-0x000ACFB0) starts the following object, TrackCarGroup.
 */
 
 #include <string.h>
@@ -47,9 +34,7 @@ inline void CSparks::DrawListFreezeCam(unsigned phase) {
 // Status: matching
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own. One spelling that gives these bytes, not evidence of the original wording;
-// which arguments need a copy differs between the three sibling constructors (found by a sweep).
-// The placement block handed to the factory MakeStageObjects is followed by the kind
+// no code of their own. // The placement block handed to the factory MakeStageObjects is followed by the kind
 // and one more dword; the original frame has room for both.
 CSparks::CSparks(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {

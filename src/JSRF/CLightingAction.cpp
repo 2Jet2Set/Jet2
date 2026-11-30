@@ -1,13 +1,6 @@
 /* JSRF Decompilation: JSRF/CLightingAction.cpp
-Object 0x0003E420-0x0003E68F (provisional name): the lighting action
+Object 0x0003E420-0x0003E68F: the lighting action
 CLightingAction (vtable 0x001CA4C8).
-
-Edges. The object before it is the Progress class CGizaProgress_MAYBE
-(CGizaProgress_MAYBE.cpp), which ends with its scalar deleting destructor and the two
-virtual functions that waited with it. The object after it (CSysTagManager,
-CSysTagManager.cpp) starts at 0x0003E690. The constructor, the scalar deleting
-destructor and the draw function come out last because each is defined ahead
-of something it uses.
 
 The constants 0x001F8B9C and 0x001F8BAC, used by SetLightVectors, follow the data
 of CTextRenderer, and the vtable 0x001CA4C8 follows 0x001CA490 and its

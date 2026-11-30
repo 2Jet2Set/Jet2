@@ -1,17 +1,8 @@
 /* JSRF Decompilation: JSRF/CFlagListAllocated.cpp
-Object 0x0003B940-0x0003C14F (provisional name): CFlagListAllocated, the action
+Object 0x0003B940-0x0003C14F: CFlagListAllocated, the action
 (id 0x19B5) that places the flags of a flag-collecting mission and tracks who
 takes them, SpawnFlags, which replaces it, and the global functions that find
 it by its id.
-
-Edges. The object before it is CSaveData (SaveData.cpp); its last function,
-AddHighScore, ends at 0x0003B925 and its switch table fills 0x0003B92A-0x0003B93F,
-so 0x0003B940 follows without a gap. CFlagListAllocated is a CActBase subclass with
-its own exception handler block (0x00187128, shared by its constructor and
-destructor; SpawnFlags has 0x0018714B), and nothing in SaveData.cpp refers to it,
-so it is taken as a separate object, but the evidence is only the class: there
-is no data or handler block of SaveData to compare with. The next object starts
-at 0x0003C150 (CTextRenderer, whose header gives the same edge).
 */
 
 #include "CFlagListAllocated.hpp"

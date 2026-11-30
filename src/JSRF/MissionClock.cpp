@@ -3,15 +3,6 @@ Object 0x0010E8F0-0x0010F4FD: the action CMissionClock (vtable
 0x001D23F0, 16 slots; the exception handler 0x00189CA8 serves its constructor and its
 destructor).
 
-Evidence for the edges. The previous object (MissionWindowInterface and the window objects up to
-0x0010E8EF) is followed by 0x0010E8F0, a constructor that stores the vtable 0x001D23F0 (at
-0x0010E940), then the destructor 0x0010EAB0 (the same handler), Exec0Default (slot 1,
-0x0010EB10), DrawListDefault (slot 3, 0x0010EC10, with the jump table 0x0010F3D4 and the byte
-table 0x0010F3E0), two methods that Exec0Default calls through the table 0x002216E0 (0x0010F3F0,
-0x0010F410), a free function (0x0010F4B0) and the scalar deleting destructor 0x0010F4E0
-(slot 0). 0x0010F500 is a constructor that stores another vtable (0x001D24F0, MissionMenuLabel).
-Objects.py cut this range at 0x0010EB10 as well; the vtable shows that 0x0010EB10 and
-0x0010EC10 are slots 1 and 3 of this class.
 */
 
 #include "MissionClock.hpp"

@@ -1,19 +1,8 @@
 /* JSRF Decompilation: JSRF/IconAndSprNormLoaders.cpp
-Object 0x00033B40-0x000352CF (provisional): the character icon files of FileManager
+Object 0x00033B40-0x000352CF: the character icon files of FileManager
 (eFILETYPE 13: the icon of one character, 16: the icons of the current players;
 D:\Media\Disp\charicon\charNN.dat) and the SprNorm sprite files (eFILETYPE 10).
 
-Edges (provisional). The slots of the five FileManager function tables (init
-0x1EC068, read 0x1EC0F0, check 0x1EC178, get 0x1EC200, free 0x1EC288) name the
-groups: 13 init 0x33B40, check 0x33B70, get 0x33BA0, read 0x33C50, free 0x34070;
-16 init 0x33BD0, check 0x33C00, get 0x33C10, read 0x34200, free 0x34680; 10 (SprNorm)
-init 0x34810, check 0x34830, get 0x34850, read 0x348A0, free 0x352D0 (the next
-object). The Progress group before ends with readProgress (0x33A80, ProgressFileLoaders).
-The two icon readers share the code of their first nine states and the same EH
-handler stub 0x18704E (the stubs of equal content were folded by the linker), so they
-are no evidence either way; 0x33C50 and 0x34200 are the only functions here that call
-nothing of this range. FileManager::checkCharIcon (check of 13) is called by readCurrentCharIcon_MAYBE
-(0x34200): a backward call.
 */
 
 #include <string.h>
@@ -493,8 +482,7 @@ BOOL FileManager::initSprNorm(UINT id) {
 // The original tests and branches (test; je; mov eax, 1; ret; xor eax, eax; ret) where every
 // single test compiles to setne. The inner test on id with two identical returns gives it
 // (the shape found for 0x2BFF0): VC7 decides setne before it merges identical tails, so the
-// inner test keeps the two returns and then disappears. The original probably had an id
-// test whose arms became equal; `id == 0` is a stand-in for it.
+// inner test keeps the two returns and then disappears; `id == 0` stands in for the test.
 BOOL FileManager::checkSprNorm(UINT id) {
 	if (SPRNORM->loaded != NULL) {
 		if (id == 0) {
@@ -539,8 +527,7 @@ void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
 // kind 2 (or the kind 5). The indexes are the sprite numbers of the game.
 // The section/entry assignments of the states 5, 8 and 0xE are written entry first (the
 // order decides which register each reload of the uninitialized pair takes in the next
-// state), and the model section of state 0x12 goes through a one-use local; both fixed
-// register swaps that the previous claim did not list.
+// state), and the model section of state 0x12 goes through a one-use local.
 BOOL FileManager::readSprNorm() {
 	char binPath[256];
 	char datPath[256];

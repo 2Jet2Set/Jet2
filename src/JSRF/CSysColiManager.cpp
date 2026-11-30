@@ -15,11 +15,6 @@ The collider tests share inline helpers whose scratch floats the compiler puts i
 slots (BoundsOverlap) and write every result field through COLLIDER_RESULT because the original
 recomputes the record address for each store.
 
-Edges. The class has no vtable, so its start is not marked by a vtable store: the previous
-function (0x15F90) belongs to CClothGrid_MAYBE, and every call in 0x15BA0-0x16038 and in this file
-goes to a lower address (the recursive CopyCollisionTree and CollisionTreeSize call themselves), so no
-forward call fixes an edge here; the cut at 0x16040 is the class change. 0x17670 and 0x17860 are
-only called from MakeObject, further down in the same class.
 
 Calling convention note: SegmentBounds, SegmentBoundsGrown, TriangleBounds and RaySphere look like
 plain stdcall functions (their bodies never read ecx), but their callers load ecx = this before
@@ -245,8 +240,7 @@ inline BOOL CSysColiManager::AxisBoxesOverlap(AABB * boundsA, AABB * boundsB) {
 // Status: matching
 // The grid cells: the four bounds are converted first and then shifted to
 // cells (x0, x1, z1 here, z0 in the loop head); shifting in the statements
-// swaps the spill stores of x0 and x1 before the last ceil call (found by an
-// exhaustive search over the statement orders,).
+// swaps the spill stores of x0 and x1 before the last ceil call.
 // For every query: collects the stage triangles whose bounds touch the
 // query box (through the collision models of every registered collision
 // file, each transformed into the scratch pad) and the grind paths of the
@@ -1039,7 +1033,7 @@ void CSysColiManager::CylinderColliderBounds(ColliderCylinder * collider) {
 
 // Address: 0x000180C0
 // Status: matching
-// Two plain loops; VC7 unrolls both (the written-out sums never matched).
+// Two plain loops; VC7 unrolls both.
 // The sphere around the 8 corners of a box: their mean and the largest
 // distance to it.
 void CSysColiManager::SphereOfCorners(D3DVECTOR4 * sphere, D3DVECTOR * corners) {
@@ -1862,8 +1856,6 @@ void CSysColiManager::SphereVsSphere(ColliderSphereQuery * a, ColliderSphereQuer
 
 // Address: 0x0001A0A0
 // Status: matching
-// (The position of fld [depth] in the result blocks matched only once the callers
-// and callees were compiled in this unit.)
 // Sphere collider a against cylinder collider b (SphereTouchesCapsule gives the depth).
 void CSysColiManager::SphereVsCapsule(ColliderSphereQuery * a, ColliderCylinderQuery * b) {
 	if ((((a->mask1 & b->mask2) | (a->mask2 & b->mask1)) != 0)
@@ -2238,7 +2230,7 @@ void CSysColiManager::TransformRail(UINT id) {
 // plane block-scope per loop; the stage loop takes its triangle pointer only
 // after the mask and box tests. The `stage` copy of stageResults for one vertex
 // is what gives the object loop the original's base + offset address order
-// (found by permute.py; a pointer for all of the copies changes the code).
+// (a pointer for all of the copies changes the code).
 // Which of the triangles a box query found does the sphere around centre
 // (radius) touch (from the front of the triangle only). A sphere that meets the
 // plane of the triangle inside the triangle is as deep as radius minus its

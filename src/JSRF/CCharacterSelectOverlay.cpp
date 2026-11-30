@@ -11,11 +11,6 @@ handler and the handler the cursor helpers, all defined behind them, so those th
 scalar deleting destructor follows the constructor and waits for the destructor. The rest comes
 out first, then the constructor, the scalar deleting destructor and the handler, and
 Exec0Default a pass later.
-
-Evidence for the edges. The previous object (vtable 0x001D7C20) ends with its scalar deleting
-destructor 0x0011AC20-0x0011AC3D; the next object (vtable 0x001D8638) begins with its
-constructor 0x0011BAD0. 0x0011BA00 ends at 0x0011BAAB; 0x0011B680
-is a function of its own (Exec0Default jumps to it with ecx = this). SetCancelAllowed (a free function that sets global 0x1B0) lies between the members.
 */
 
 #include "CCharacterSelectOverlay.hpp"

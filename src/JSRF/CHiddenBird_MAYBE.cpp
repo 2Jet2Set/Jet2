@@ -5,21 +5,6 @@ a mission object, the sound callback that the factory stores in its owner, and
 the factory. It is the sibling of CFlockMember (CFlockMember) and
 CBird (CBird), with the overrides of slots 16 (0x000E2490) and
 46 (0x000E24B0) like CFlockMember.
-
-Evidence for the edges. The previous object, CBird, ends with the
-scalar deleting destructor 0x000E2050 (0x000E206D). 0x000E2070 is the sound
-callback that the factory 0x000E27F0 stores in its owner (0xE8), with its jump
-table 0x000E21EC and its byte index 0x000E2224 ending at 0x000E2251.
-0x000E2260 is the constructor of CHiddenBird_MAYBE (vtable 0x001CE980, second
-vtable 0x001CE974 at 0x44; exception handler 0x00188E78), which the factory
-calls (it allocates 0x3D0 bytes). 0x000E2470 is the destructor (stores both
-vtables and jumps to ~CPathEnemy, 0x000C7240), 0x000E2490 and 0x000E24B0 the
-overrides of slots 16 and 46, 0x000E27F0 the factory (exception handler
-0x00188EB1) and 0x000E2A00 the scalar deleting destructor (slot 0 of the
-vtable). The next object starts at 0x000E2A20 with its own sound callback.
-Its data is 0x00218170-0x002184A7 (the mark and the tag, the parameters of the
-walk and of the machine, the formations of the flock, the collider) and
-continues with the data of the next object.
 */
 
 #include "CHiddenBird_MAYBE.hpp"
@@ -206,7 +191,7 @@ int __cdecl PlayHiddenBirdSound_MAYBE(int event, int soundPosition) {
 	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)soundPosition);
 }
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables, defined with the object's data.
 extern PathEnemyState g_hiddenBirdStates[];
 extern PathEnemyState g_hiddenBirdAnimationStates[];
 

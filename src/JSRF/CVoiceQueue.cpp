@@ -2,13 +2,6 @@
 Object 0x001179F0-0x00117B9F: the mission manager child 0xE9: its constructor
 (0x001179F0) and destructor (0x00117A30), then the player of its queue of positioned voice lines, the function that
 adds a line, and its scalar deleting destructor.
-
-Evidence for the edges. The constructor 0x001179F0 stores the vtable of the action and
-0x00117A30 is its destructor, so the object starts before this range. The first function
-here calls playSound (0x00119540), which the sound manager's object (TrtSoundXbox)
-defines: a function of one object that calls a later-defined function of the same
-object is emitted after it, so the two are different objects. 0x00117BA0 is the
-constructor of the bank record WavInfo, the first function of that object.
 */
 
 #include "CVoiceQueue.hpp"

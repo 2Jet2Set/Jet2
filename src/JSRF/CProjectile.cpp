@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CProjectile.cpp
-The object 0x000862B0-0x000870AD (provisional name): the projectiles thrown
+The object 0x000862B0-0x000870AD: the projectiles thrown
 or dropped by the player's items (CProjectile and its three derived
 classes) and ThrowProjectile, which makes them.
 

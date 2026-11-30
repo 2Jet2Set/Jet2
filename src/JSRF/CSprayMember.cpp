@@ -7,25 +7,6 @@ from the path node CPathNode (0x44-0xBB) and from the helper CSpray
 the node, runs the constructor of the helper (0x000EB830) and only then
 stores its own two vtables, so the helper is a base and not a member.
 
-Evidence for the edges. The previous object, CSpray, ends with the
-helper method 0x000EBCF0 (0x000EBD52). 0x000EBD60 is the destructor of the
-vtable 0x001CEF20 (slot 0 is the scalar deleting destructor 0x000ECD90; both
-vtables are stored first, exception handler 0x001891B8, which the constructor
-0x000ECB50 shares). Then come DrawListDefault (0x000EBE70) and
-DrawListFreezeCam (0x000EC0B0), whose jump tables and byte indices follow
-the code (0x000EC260-0x000EC286), the state functions that the dynamic
-initializer 0x0018C0C0 lists in the table g_sprayMemberStates (8-byte entries, six
-functions and two empty ones: 0x000EC290, 0x000EC350, 0x000EC3E0, 0x000EC500,
-0x000EC570 and 0x000EC650),
-the helpers 0x000EC720, 0x000EC7E0, 0x000EC910 and 0x000EC990 (jump table
-0x000ECB3C), the constructor, the scalar deleting destructor, Exec0Default
-(0x000ECDB0, which runs the state function), Exec1Default (0x000ECE70) and the
-factory 0x000ECF50 (exception handler 0x001891DB), which ends at 0x000ED00C.
-The slot 15 and the empty slots are folded bodies (0x000B3DE0, 0x00011C90,
-0x00011C80). The next functions, 0x000ED010 and the states that the second
-initializer entry at 0x0018C150 lists, belong to CSprayer (SprayerPhases).
-Data: 0x0021A0EC-0x0021A1A3 (the collider sphere, the marks of the model and
-the nodes that carry them).
 */
 
 #include <string.h>

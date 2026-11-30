@@ -1,6 +1,6 @@
 /* JSRF Decompilation: JSRF/RoboyMenuFull.hpp
-Types of the object at 0x00074D60-0x000776EF (provisional name until evidence
-names the object): CRoboyMenuFull, the full garage menu (pages of items, a
+Types of the object at 0x00074D60-0x000776EF:
+CRoboyMenuFull, the full garage menu (pages of items, a
 cursor per page, child objects that draw each page) and the global
 resetHighScores.
 

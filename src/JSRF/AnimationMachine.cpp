@@ -1,17 +1,6 @@
 /* JSRF Decompilation: JSRF/AnimationMachine.cpp
 Object 0x000D0A80-0x000D143F: the animation state machine AnimationMachine and
 its 21 state functions.
-
-Evidence for the edges. The previous object (CFlickerEffect) ends with its
-scalar deleting destructor at 0x000D0A7D. 0x000D0A80 runs the state function
-that g_stateHandlers lists for the current state (the table is the first data of
-this object, 0x00216730, right after the sphere data of the previous one) and
-nothing refers to it; the 21 states follow at 0x000D0BA0 ... 0x000D13E0.
-No function here has an exception handler, no vtable is
-stored, so the class has no constructor in this object. The function at
-0x000D1440 is the callback that the factory 0x000D39C0 of the class with
-vtable 0x001CE450 hands to its owner, so the object of that class starts
-there (CTrailWalker).
 */
 
 #include "AnimationMachine.hpp"

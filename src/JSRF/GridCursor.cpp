@@ -2,11 +2,6 @@
 Object 0x001197F0-0x00119F6F: the members of the menu cursor CGridCursor (vtable 0x001D7B60)
 after its constructor, in original address order.
 
-Edge evidence. The constructor 0x001196A0 (it stores the vtable at 0x001196ED) is the last
-function of the previous proposed object (U161, the sound manager), so the proposal cuts the class
-in two: its destructor 0x001197F0 (a store of the vtable and a jump to the base destructor) opens
-this unit. The unit ends where the constructor of the next class (CGridLabel, 0x00119F70,
-handler 0x00189FB8) starts.
 */
 
 #include "GridCursor.hpp"

@@ -6,15 +6,6 @@ the member-function tables of Exec0Default and Exec1Default, indexed by the kind
 of the entry: 0x000B1770 (kinds 0 and 2) and 0x000B24D0 (kind 1) at 0x00215D48,
 and 0x000B2270 (kind 0), 0x00011C80 (kind 1, Nop1Arg) and 0x000B2B60 (kind 2) at
 0x00215D54. Each takes the index of the entry and switches on its state.
-
-Evidence for the edges. The scalar deleting destructor of the object before
-(CAnimatedStageObject, CAnimatedStageObject) is at 0x000B0A00 and ends at 0x000B0A1D. This
-constructor stores vtable 0x001CD838 at 0x000B0A62, the destructor at
-0x000B114E; its unwind handlers (0x001882C3 and 0x001882D8) are the next ones
-after those of the previous object (0x00188298). Vtable slot 0 of the table is
-0x000B2D00, which calls the destructor at 0x000B1130, and slots 1 to 3 are
-0x000B1290, 0x000B12D0 and 0x000B2D20. The constructor makes a nested set of
-its own class (the call at 0x000B0BB8 is the constructor itself).
 */
 
 #include <string.h>
@@ -211,8 +202,7 @@ inline void CMotionStageObjects::DrawListUncoveredPause(unsigned phase) {
 // Status: matching
 // The switch order (3, 2, 1) follows the original; phase 2 stores the depth once
 // after its if/else (written in both arms, VC7 kept the entry number in ebx and
-// 1 in ebp instead of the original's stack slot and ebx). Found by permute.py,
-// reduced by llm_permute --tidy.
+// 1 in ebp instead of the original's stack slot and ebx).
 // Draw list: phase 1 draws every visible entry, phase 2 places them (and the
 // action takes the depth of the last), phase 3 draws the placed ones.
 void CMotionStageObjects::DrawListDefault(unsigned phase) {

@@ -3,17 +3,7 @@ Object 0x000C4CF0-0x000C582F: the thrown objects of the mission. The base class
 CThrownObject (vtable 0x001CDE60) and the four classes derived from it (vtables
 0x001CDEB0, 0x001CDF00, 0x001CDF50 and 0x001CDFA0), which draw a model with
 blending and, on a contact or at the end of their time, ask the effect
-manager (CEffectManager) for effects. Evidence for the edges: the
-previous function, 0x000C4C60, is a slot of the vtable at 0x1CDE20
-(CBouncingParticle, CFadingModel); the constructor 0x000C4CF0 stores vtable
-0x1CDE60 and has the exception handler block 0x188828, which the destructor
-shares. The vtables are contiguous (0x1CDE60, 0x1CDEB0, 0x1CDF00, 0x1CDF50,
-0x1CDFA0, then 0x1CDFF0 of the next object); the derived constructors
-(0x000C51D0, 0x000C52E0, 0x000C53D0, 0x000C5500) call the base constructor,
-the function 0x000C5670 makes one of the four by kind, and the last functions,
-the scalar deleting destructors 0x000C57E0 (base) and 0x000C5810 (derived,
-folded), are followed at 0x000C5830 by a constructor that calls
-CActBase::CActBase and stores vtable 0x1CDFF0 (CFlock, CFlock).
+manager (CEffectManager) for effects.
 
 Of the slots of the derived classes that the linker folded (identical bodies
 in several vtables), the surviving copy is in the class that the address lies

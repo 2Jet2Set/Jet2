@@ -3,13 +3,7 @@
    object (CSoulCounters, CStageCounters, CPinPanel; constructors with handlers 0x189E08,
    0x189E3E, 0x189E58). Each class puts its scalar deleting destructor after its last
    function (0x1120F0, 0x113020, 0x1136E0, 0x113C20).
-   Edges: the previous object ends with the window CPauseWindow (0x110EE0-0x1118EF). The
-   scalar deleting destructor at 0x113C20 calls CPinPanel's destructor, so it belongs here;
-   the next object starts at 0x113C40 (CPauseMap's destructor, handler 0x189E78).
-   CPinPanel's Exec0Default (vtable slot 1 points at 0x113CD0, CPauseMap's) was folded
-   by the linker, so it has no bytes here and is defined last, unclaimed.
-   Compiler quirk: the destructor of CMissionMap is emitted after the other functions in
-   our build, which is why match.py reports the unit as disordered. */
+*/
 #include "MissionMap.hpp"
 #include "../MUSASHI/MMatrix.hpp"
 #include "Files.hpp"

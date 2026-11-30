@@ -4,16 +4,6 @@ the sound manager CTrtSoundXbox (action id 4, vtable 0x001D7B20; the exception h
 0x00189F58 serve its constructor and destructor and 0x00189F7B serves AddWavInfo), with
 the global functions that find the manager and call it.
 
-Evidence for the edges. The previous object (CVoiceQueue) ends with the scalar deleting
-destructor of the mission manager child 0xE9 (0x00117B80) and calls playSound, which is
-defined here, so it cannot be part of this object (a caller is emitted after a callee
-defined in the same object). 0x00117BA0 is the constructor of the bank record, the first
-function of the object. The next constructor, 0x001196A0, stores another vtable
-(0x001D7B60, handler 0x00189F98); everything between depends on the manager or on the
-records: playSound (0x00119540) calls PlaySound, AddWavInfo (0x00119670) calls
-AddWavInfo, and the scalar deleting destructor 0x00119570 is generated with the
-destructor 0x00118CB0.
-
 The manager keeps up to 256 bank records (WavInfo, by file id) and 400 voice objects.
 The record's tables hold, per sound of the file, the sizes and the format taken from the
 file, the volume with its target and step for fades, and the loop points. The sound device

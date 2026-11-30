@@ -9,7 +9,7 @@ manager: volume, frequency, the position in bytes (the public positions are mill
 go through the average byte rate of the format at +0x248) and a copy of every parameter block
 that the object hands out piecemeal by flag masks (the 3D buffer blocks at +0x15C and
 +0x19C, the blocks at +0x1E8 and +0x218, the effect data at +0x50C and up). The vtable is
-emitted by the object that defines the constructor (0x0016F020, not written yet), so the
+emitted by the object that defines the constructor (0x0016F020, in SoundBufferPlayback.cpp), so the
 class declares all 30 slots in order and this file defines the ones it holds.
 +0x4E4 is a Dinkumware vector of 0x254 byte blocks, +0x960 an inner object that most
 transport calls forward to.

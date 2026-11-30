@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CarriedBall.hpp
-Types of the object part 0x00014960-0x00014EC6 (provisional name until
-evidence names the object): the class of the global at 0x001EB938 (vtable
+Types of the object part 0x00014960-0x00014EC6: the class of the global at 0x001EB938 (vtable
 0x001C4540, one slot, 0x5C bytes). It keeps the point and the player of a
 carried object (the ball of ThrowBall) for the race and tag modes; the
 players, the stage objects and the mission commands call it through the

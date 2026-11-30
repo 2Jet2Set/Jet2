@@ -2,18 +2,6 @@
 Object 0x001022C0-0x001028F5: the action CFlagMarker (vtable 0x001D1DD0, 16
 slots; the exception handler 0x001898BE serves its constructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1D90, constructor
-0x00101BE0) ends with its scalar deleting destructor 0x001022A0-0x001022BD, and
-0x001022C0 is a constructor that stores the vtable 0x001D1DD0 (handler
-0x001898BE). It is followed by the destructor 0x00102480 (no handler of its own:
-the body is the vtable store and a tail jump to ~CActBase), the draw (slot 3,
-0x00102490, with the jump table 0x0010258C and the byte table 0x00102598), two
-helpers (0x001025B0, 0x001026B0), the scalar deleting destructor 0x001026E0
-(slot 0) and Exec0Default (slot 1, 0x00102700, jump table 0x001028F8). The next
-object (vtable 0x001D1E18, constructor 0x00102920) has the handler 0x001898D8.
-Slot 13 (0x000AECC0) and slot 15 (0x000B3DE0) are the inline Exec0 and draw
-passes of the uncovered pause; the other slots are the base bodies.
-
 The state of the effect: a model that faces the camera, drawn beside the owner's
 player (mode 1 also turns it up), fading in (states 0, 1, 6), waiting for the
 owner's flag bit 0x20000000 (2), fading out (3, 4), and ending (5, 7).

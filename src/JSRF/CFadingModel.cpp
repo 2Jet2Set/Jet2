@@ -1,17 +1,7 @@
 /* JSRF Decompilation: JSRF/CFadingModel.cpp
 Object 0x000C4510-0x000C4CEF: the effect actions CFadingModel (vtable
 0x001CDDE0) and CBouncingParticle (vtable 0x001CDE20) and the two free functions
-that make them (0x000C4B70, 0x000C4BE0). Evidence for the edges: the
-constructors 0x000C4510 and 0x000C4850 store the vtables and have exception
-handler blocks of their own (0x1887C8, shared); their slots (0x000C4670,
-0x000C47F0 and 0x000C4960, 0x000C4C60, 0x000C4A10) lie between them and the
-makers; both classes use the scalar deleting destructor 0x000121B0 shared
-with other classes (no destructor of their own; it is CDrawBase's). The previous function,
-0x000C44F0, is the scalar deleting destructor of CFlockState_MAYBE/CFlockChain_MAYBE
-(MissionMachine); the next function, 0x000C4CF0, is the constructor of
-CThrownObject (ThrownObject), whose scalar deleting destructor is 0x000C57E0.
-Whether these two classes are one object with the following ones is not
-settled: the free functions between them call the constructors of both.
+that make them (0x000C4B70, 0x000C4BE0).
 */
 
 #include <string.h>

@@ -6,22 +6,11 @@ not compiler output, so the bodies are __asm blocks like MMatrix. They are __dec
 because several contain their own `push ebx` or `ret N`, and the compiler's own epilogue would
 double them.
 
-Evidence for the edges. 0x0014BCB0 tail-jumps into 0x0014B9B0, 0x0014BAB0 and 0x0014BBB0, and
-0x0014BE70 into 0x0014BD80 (callers lie below callees, the rule of docs/layout.md, but these
-are jumps from inline assembly, which the compiler cannot see, so the order is the author's).
-0x0014B860, 0x0014BD00 and 0x0014BE90 all write their float result to the scratch float at
-0x00264B80 before pushing it on the x87 stack (the x87 return of a float is the original's
-convention for these). The initialized data 0x0022E57C-0x0022E588 (an abs mask, 0.0078f, 1.0f,
-the mask again) ends where MMath's g_dwRandom begins (0x0022E58C), and the constants
-0x001E0E90-0x001E0E98 (the same three values in .rdata) end where FRandom's 1/65536 starts
-(0x001E0E9C); the next function, SeedRandom (0x0014C2A0), is the first user of g_dwRandom, so
-the object ends at 0x0014C29F and MMath.cpp starts there.
-
 Every routine ends in `ALIGN 16`. The original pads each routine to 16 bytes with the
 assembler's `jmp`/`lea` alignment filler (not int3), and the blocks inside a routine are
 aligned the same way (the routines with early exits, 0x0014B9B0 on). Without the trailing
 ALIGN the next routine would not start on a 16-byte boundary in our object, so the alignment
-inside it would come out different, and match.py would note foreign code after each function.
+inside it would come out different.
 
 The two copies of the constants (one writable, one const) are used by different functions:
 0x0014BCB0 and 0x0014BE90 read the .data ones, 0x0014C250 the .rdata ones. They look like a

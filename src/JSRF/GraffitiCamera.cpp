@@ -3,12 +3,6 @@ Object 0x00120170-0x00120417: the action CGraffitiCamera (vtable 0x001D90D0; the
 0x0018A198 serves its constructor), in original address order: the destructor (a store of the vtable
 and a jump to the base destructor), the draw method DrawListDefault (slot 3), SetFarViewCamera (puts the
 camera on the z axis), the constructor and the scalar deleting destructor (slot 0).
-
-Edge evidence. The unit before is the menu page CSaveSettingsPage_MAYBE (its draw method ends at 0x0012016E);
-this one opens with the destructor (it stores the vtable 0x001D90D0, as the constructor does at
-0x001203AC). The constructor comes after the methods in the original, and the scalar deleting
-destructor (0x00120400, in the vtable) after the constructor. The next unit starts at 0x00120420
-with a function of CGraffitiTagBoard (its constructor is 0x001216F0), which none of these call.
 */
 
 #include "GraffitiCamera.hpp"

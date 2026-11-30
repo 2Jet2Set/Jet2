@@ -1,14 +1,7 @@
 /* JSRF Decompilation: JSRF/CTitleScreen.cpp
-Object 0x0007D5D0-0x0007E00F (provisional name): the title screen action
+Object 0x0007D5D0-0x0007E00F: the title screen action
 CTitleScreen. The draw-tree action CTitleScreenHost that makes it is the next
 object (CTitleScreenHost.cpp).
-
-The proposed boundaries (tools/objects.py) are wrong: the constructor and the
-destructor of CTitleScreen (0x0007D5D0, 0x0007D680) share one EH block
-(0x00187CE8), and its scalar deleting destructor is 0x0007DA10, so the
-functions cannot be cut at 0x0007D6E0; cut at 0x0007DA30 the callers of
-UpdateControllerConnections and DrawMenuItems lose their registers, so the functions behind
-the scalar deleting destructor are in this object too.
 
 Order. The state methods are defined in the order of the two tables. What
 uses nothing defined behind it comes out first; the rest waited and follows in

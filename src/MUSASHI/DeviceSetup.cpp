@@ -1,20 +1,4 @@
 /* MUSASHI graphics support from a different compile, 0x00156120-0x001564AF.
-Evidence for the edges. The preceding functions (the colour packing of 0x00156050 and 0x001560C0,
-the draw wrappers before them) are VC7 code with x87 floating point (fld/fmul/fstp, results
-through memory), while unpack3Scaled (0x00156120) is scalar SSE with a register assignment
-(xmm4, xmm3, xmm0, xmm2, xmm1) and no frame that the compiler of this project cannot produce
-(it has no /arch:SSE; the _mm_* intrinsics, written either as one expression or as temporaries,
-always give an aligned stack frame and spill the undefined upper lanes through memory; three
-forms were tried). So the function is assembly in this tree (as the MMatrix functions are) and a
-different object starts at 0x00156120. The vertex declaration builder and the vertex size
-function that follow (called from MGameGL.cpp's CVertexShader) have no floating point, so
-nothing separates them from unpack3Scaled; the last function is the empty function at
-0x001564A0 (folded with 0x00011C90 by the linker); CMGameGL::SetDefaultState follows. The object
-continues to 0x00156D5B with the CMGameGL members CMGameGL::SetDefaultState (default device state),
-CMGameGL::FindDisplayFormat and CMGameGL::FindDepthFormat (display mode and depth format choice) and CMGameGL::CreateOrResetDevice (device
-capabilities and device creation): they are called from GraphicsInitialize's Initialize, take the
-object in ecx like the rest of CMGameGL and no function between them is stored in a vtable. The
-CDrawFactory object (CDrawBuffer) starts at 0x00156D60.
 */
 #include "GraphicsInitialize.hpp"
 

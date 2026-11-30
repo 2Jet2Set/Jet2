@@ -1,16 +1,6 @@
 /* JSRF Decompilation: JSRF/PlaneRegionManager.cpp
 Object part 0x000656D0-0x0006593E: CSysPlaneRegionManager (vtable 0x001CB094,
 one slot; global g_PlaneRegionManager at 0x001FB804), see PlaneRegionManager.hpp.
-
-Edges. The part in front is the particle system (CParticleSystem.cpp), whose last
-function is its scalar deleting destructor 0x000656B0 (the system's vtable
-0x001CB040 ends at 0x001CB090 and the next vtable, 0x001CB094, is this
-manager's). The part behind starts at 0x00065940 (initInputs, the input
-reader), a different object. This one starts with the function that adds a
-region and goes on in the order of CSysPortalManager (Timer.cpp): add
-a region, remove it, add a member, remove it, set the member's line, the
-per frame test, the destructor.
-
 The scalar deleting destructor 0x00065910 is generated where the global is
 defined (inline destructor), as for g_PortalManager.
 */

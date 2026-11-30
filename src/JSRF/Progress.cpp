@@ -3,17 +3,10 @@
 /* JSRF Decompilation: JSRF/Progress.cpp
 This object alone is built with /Ob2 (docs/building.md): it is what inlines ~Progress into the scalar deleting
 destructor and keeps the out-of-line copy, and every other function here is the same under it.
-Object 0x00044940-0x0004A694 (provisional name): the sun lens-flare action
+Object 0x00044940-0x0004A694: the sun lens-flare action
 CLensFlare and CSunFlareSpawner, which creates it; LightStack, the stack
 of light settings; CXboxSaveManager, the memory-unit save file code; Progress
 and a group of unnamed drawing helpers.
-
-Object boundaries: this object has its own ~CActBase EH block (0x00187288),
-separate from the previous object's (CPlayer, 0x00187228), and the next
-object starts with its own copy (docs/generated/objects.md, U024). Progress::DrawAtMode5 (entry 5 of the
-member function table g_progressDrawAtFuncs) runs from before 0x00049E99 to 0x0004A694,
-and Progress's scalar deleting destructor (0x0004A6C0)
-follows.
 
 Compile flags: /GF (read-only string pooling) instead of the default /Gf. The
 original keeps its string literals in .rdata ("%s%s" at 0x001CAA7C), and only

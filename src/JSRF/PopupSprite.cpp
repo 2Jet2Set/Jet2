@@ -2,15 +2,6 @@
 Object 0x00106390-0x00106B8F: the action CPopupSprite (vtable 0x001D1FD8, 16 slots; the
 exception handler 0x001899B8 serves its constructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1F98, CTickGauge) ends with its
-scalar deleting destructor 0x00106370-0x0010638D; 0x00106390 is the destructor of the next
-class (only a store of the vtable 0x001D1FD8 and a jump to the base destructor), followed by
-Exec0Default (slot 1, 0x001063A0, jump table 0x00106564), two small members (0x00106580,
-0x00106590), the placement helper 0x001065C0 (jump table 0x0010678C), the constructor
-0x001067A0 (which stores the vtable; handler 0x001899B8), the scalar deleting destructor
-0x001068C0 (slot 0) and DrawListDefault (slot 3, 0x001068E0, with a jump table at 0x00106B74
-and a byte table at 0x00106B80). The functions that follow (0x00106B90 on) are free functions.
-
 The sprite (a 2D model and an animation of the game files, type SPRNORM) is drawn at the screen
 position of a point (the camera target of the owner's player, or a position given to the
 constructor), moved by a placement that depends on the number of cameras. It grows from ten

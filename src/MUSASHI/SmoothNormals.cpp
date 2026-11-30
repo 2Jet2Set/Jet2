@@ -22,8 +22,7 @@ static inline BOOL SameIID(const IID * a, const IID * b) {
 // corners are read as tri[0..2] with no local for the first index: together these let the zero register
 // live from the NULL tests through the sums and counters, spill the lock result at once, push the fourth
 // register only after the lock and give the original's buffer/zero/constant registers (a local for
-// tri[0] keeps it in a register of its own and permutes them; tools/permute.py found the corner order
-// that pointed at it).
+// tri[0] keeps it in a register of its own and permutes them).
 // The vectors are 16 bytes apart (PaddedVector).
 // Writes the smoothed direction vectors of every vertex of a mesh into the vertex buffer: for each vertex
 // it sums, over the triangles that use it (strip or list, `mesh->primitiveKind` selects), the normalised

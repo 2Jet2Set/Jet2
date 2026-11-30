@@ -1,14 +1,7 @@
 /* JSRF Decompilation: JSRF/CTextRenderer.cpp
-Object 0x0003C150-0x0003D36F at most: the action CTextRenderer (id 0x1166, vtable 0x001CA440; the
+Object 0x0003C150-0x0003D36F: the action CTextRenderer (id 0x1166, vtable 0x001CA440; the
 exception handler 0x00187168 serves its constructor and destructor), the character
 code helpers it uses and the global functions that find it and hand it a string.
-
-Edges. The object before it ends with the draw pass of CFlagListAllocated (0x0003C060-
-0x0003C14A). The object ends somewhere after 0x0003CBC0 and before 0x0003D370, see TextGlyphs.cpp;
-the first of these two needs CodeRange and FindGlyphAbove known, the second needs them unknown. The scalar
-deleting destructor 0x0003CA00 (vtable slot 0) comes after the helpers because the
-compiler defers it past its callee; the other vtable slots point at the shared stubs at
-0x00011C90 (the base Exec0Default) and 0x000AECC0/0x000B3DE0 (folded stubs).
 
 The text. Two sheets of glyphs: the Japanese one (Shift-JIS, 19 x 19 cells a page, four
 pages) and the Latin one (variable width, two pages). The draw functions put a glyph
@@ -193,7 +186,7 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 // '$g': two digits of the number of souls still missing for the number in the string,
 // drawn as glyphs; moves the position back by the width of the glyphs.
 // The Latin digit is a char local: passed inline, the movsx lands in ecx and VC7 cannot
-// set ecx to this before the language branch as the original does (found by permute.py).
+// set ecx to this before the language branch as the original does.
 int CTextRenderer::DrawMissingSouls(char * str) {
 	char digits[3];
 	digits[0] = str[0];
@@ -329,7 +322,7 @@ void CTextRenderer::DrawTextEx(float x, float y, float depth, D3DCOLOR colour, f
 // Width of a Latin character at the scale of string index 0.
 // The character is a WORD (StringWidth pushes it unextended). The empty-glyph test
 // (offset -1) is a nested if returning the cell width before the proportional return;
-// one && chain with the proportional return first puts the width in eax instead of ecx.
+// one && chain with the proportional return first puts the width in eax, not ecx.
 // page is uninitialized when the glyph is not found (original defect).
 float CTextRenderer::LatinWidth(WORD c) {
 	int cell = (WORD)c - g_codeRangeBounds[5];

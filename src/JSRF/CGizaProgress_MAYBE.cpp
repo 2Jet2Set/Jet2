@@ -1,14 +1,7 @@
 /* JSRF Decompilation: JSRF/CGizaProgress_MAYBE.cpp
-Object 0x0003D790-0x0003E41F (provisional name): the Progress class
+Object 0x0003D790-0x0003E41F: the Progress class
 CGizaProgress_MAYBE (vtable 0x001CA490; its exception handler 0x00187188 serves the
 constructor).
-
-Edges. The object before it is CTextRenderer, which ends with TextStringWidth
-(0x0003D785): 0x0003D790 stores the vtable 0x001CA490. The object after it is
-the lighting action (CLightingAction.cpp). The class has no destructor of its
-own, so its scalar deleting destructor waits for the one the compiler writes
-and comes out at the end of the object with whatever else was waiting: the two
-virtual functions, defined ahead of what they call.
 
 The vtable of CGizaProgress_MAYBE overrides slots 1 and 6 of Progress (0x0003E230 and
 0x0003E3C0) and shares the others; its scalar deleting destructor is the

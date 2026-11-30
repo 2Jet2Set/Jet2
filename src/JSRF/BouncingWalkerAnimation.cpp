@@ -2,32 +2,6 @@
 Object 0x000D62C0-0x000D7CEA: the sound helper of the owner and the mission
 object CBouncingWalker (vtable 0x001CE5F0, 0x2E0 bytes) that walks a list of
 points and bounces off the stage, derived from CPointWalker.
-
-Evidence for the edges. The scalar deleting destructor 0x000D62A0 ends the
-previous object (CPlacedModel) at 0x000D62BD. The function at 0x000D62C0 has
-no vtable, no exception handler and its switch table (0x000D632C) follows it
-up to the constructor 0x000D6350 (vtable 0x001CE5F0, a class derived from
-CPointWalker) in the same exception handler sequence; it is the sound
-callback that the factory 0x000D7720 stores in the owner (0xE8), the
-counterpart of RequestEventSound. The constructor (0x000D6350), the
-destructor (0x000D6530), the slots 2, 3, 5 and 6 (0x000D6640, 0x000D6830,
-0x000D6980, 0x000D6A00), the states that the table at 0x0021718C lists
-(0x000D6A70, 0x000D6AE0, 0x000D6B50, 0x000D6B90, 0x000D6C50; the first three
-entries are in the object of CRouteWalker, the fourth, 0x000D79B0, in the
-next one), the methods 0x000D6C70 (called by slot 8) and 0x000D6D80, the
-walk helper 0x000D7540 of CPointWalker (called by slot 7, by the table state
-0x000D79B0 and by 0x000E9380 of another class) and the factory 0x000D7720
-follow, then the scalar deleting destructor 0x000D77B0 (slot 4), the slots
-8, 9 and 7 (0x000D77D0, 0x000D7880, 0x000D7950), the state 0x000D79B0 and the
-animation helper 0x000D79E0, to 0x000D7CEA; 0x000D7CF0 starts the next object
-(CStopWalker_MAYBE). The last five share the constant pool of the object
-(0x001CE624-0x001CE638: -2.3148148 of SettleOnFloor, then the constants of
-UpdateAnimations), which is how they were placed here (they were a separate
-BouncingWalkerSlots until SettleOnFloor was written). The data of the
-object is 0x00216F18-0x0021718B (the tag mark and the tag, the parameters,
-the sphere of the collider, the corners of the boxes); the table at
-0x0021718C follows it. Its exception handler stubs are 0x00188BC8 (constructor
-and destructor) and 0x00188BEB (factory).
 */
 
 #include <string.h>
@@ -114,7 +88,7 @@ D3DVECTOR g_bouncingFeet[4] = {
 	{ 6.0f, 0.0f, 18.0f }
 };
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables in the original data (not defined here).
 extern PointWalkerState g_bouncingStates[];
 
 // Address: 0x000D79E0

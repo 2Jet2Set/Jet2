@@ -6,22 +6,6 @@ from CActBase and from the path node CPathNode (vtable 0x001CE1B8) at
 offset 0x44; its second vtable 0x001CE1C0 (slots 0x000C6090, 0x000C9EB0) is
 the node's, stored over 0x001CE1B8 by the constructor.
 
-Evidence for the edges. The start: the previous object ends with the
-folded implicit destructor and scalar deleting destructor of the four kinds of
-CTouchTrigger (0x000C7210, 0x000C7220; TouchTrigger), a complete class
-family with its own factory; 0x000C7240 is the destructor of a different
-hierarchy (it stores 0x001CE1C8 and 0x001CE1C0, and is called by the scalar
-deleting destructor 0x000C87B0 and by the destructors of classes in other
-objects: 0x000D47B0, 0x000E1E20, 0x000E2470, 0x000E32A0, 0x000F4A30). As in
-the other objects, the destructor, the methods (slots 1 to 46 of the vtable),
-the constructor (0x000C8680) and its scalar deleting destructor (0x000C87B0)
-follow each other; the helpers that the states call (0x000C8D30 and the
-functions from 0x000C9420 to 0x000CAC10) and slots 47 to 76 (0x000CAD70 to
-0x000CBC80) come after. The end: 0x000CBCD0 is slot 0 of the vtable
-0x001CE320 whose constructor is 0x000CC620, so the class that follows starts
-there. The data of this object (the vectors at 0x002162D0) follows the data
-of TouchTrigger without a gap.
-
 Slots 17 (0x000D47F0), 27 and 38 (0x000C7CD0), 32 and 36 (0x000C7DB0) are
 inline functions: the linker folded copies into one body. Slot 15 is folded
 into 0x000B3DE0 like the other classes. The class has no scalar deleting
@@ -391,8 +375,7 @@ void CPathEnemy::PushOutOfSphere(CollisionQuery * query, D3DVECTOR4 * sphere) {
 // original's registers and the lea of the point (docs/compiler.md, identical
 // arms). With vAddProd in both arms VC7 computes sphere->w + 1.0f before the
 // test and keeps it on the x87 stack, as the original does. One tail after the
-// if steps the hit pointer to the point instead (add eax). Found by
-// permute.py, reduced by llm_permute --tidy and by hand.
+// if steps the hit pointer to the point instead (add eax).
 void CPathEnemy::StopAtSweepContact(CollisionQuery * query, D3DVECTOR4 * sphere) {
 	SegmentHits hits;
 	void * hit;

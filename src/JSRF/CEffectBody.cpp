@@ -7,22 +7,6 @@ tags, effects on the probes, a sound point and the three sounds of the
 motion; the state machine that the factory makes with it (CEffectSequence,
 0xAC bytes, vtable 0x001CF040) is the next object (CEffectSequence).
 
-Evidence for the edges. The previous object (CGlowProp_MAYBE, CGlowProp_MAYBE) ends
-with its scalar deleting destructor at 0x000F0CEB (padding to 0x000F0CEF).
-0x000F0CF0 is a switch on the event with the jump table 0x000F0D70 and its
-byte index 0x000F0D9C, which end at 0x000F0DD9 (padding to 0x000F0DDF): the
-counterpart of RequestTagWalkerSound_MAYBE for this class (the callback that its factory
-stores in the owner, immediate at 0x000F2058). Then come the slots 0x000F0DE0,
-0x000F0F70 and 0x000F1170 (the last two take the draw pass, ret 4), the
-helpers 0x000F12E0, 0x000F13D0, 0x000F1480 and 0x000F16C0, the constructor
-0x000F1820 (exception handler 0x001892F8, shared with the destructor body
-0x000F1AE0, which stores the vtable first and restores 0x001CE304 last),
-slot 0 at 0x000F1C30, the factory 0x000F1FC0 (exception handler 0x00189326)
-and the scalar deleting destructor 0x000F2070 (slot 4). The next object
-starts at 0x000F2090. Data is 0x0021A9C8-0x0021B0EF: four tag marks and the
-tags (0x160 bytes each), the colliders of the probes, the model indexes and
-the vectors in the space of the models.
-
 The motion of the owner (its speed at 0x5C, a float) is eased toward a
 target by 0x000F1480, which also starts, follows and stops the three sounds
 by the speed and by how far the player is.

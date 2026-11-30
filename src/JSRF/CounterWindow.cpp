@@ -2,17 +2,6 @@
 Object 0x000FFB90-0x001005ED: the action CCounterWindow (vtable 0x001D1CB0, 16
 slots; the exception handler 0x00189828 serves its constructor and destructor).
 
-Evidence for the edges. The object before it (vtable 0x001D1C70) ends with its
-scalar deleting destructor 0x000FFB70-0x000FFB8D, and 0x000FFB90 is a
-constructor that stores the vtable 0x001D1CB0. It is followed by the destructor
-0x000FFD10, Exec0Default (slot 1, 0x000FFD70) with a jump table at 0x000FFFAC,
-and DrawListDefault (slot 3, 0x000FFFD0), whose switch is a movzx of a byte
-table (0x001005C4) and a jump table (0x001005B8). The draw function is long:
-0x00100000-0x001005B4 is the second half of DrawListDefault and not a
-function of its own; 0x000FFFD0 covers the whole range. The scalar deleting destructor 0x001005D0 (slot 0) ends the object; the
-next vtable (0x001D1D00, constructor 0x001005F0) starts after it. Slots 4-15 are
-the inline Exec0 copies (0x000AECC0) and the base bodies (0x00011C90, 0x00011C80).
-
 The window is the counter of a mission manager window: the owner (an
 CMissionWindow found by id) answers GetPlayerWord(0xD, 0xE, 0xF) with three
 numbers that WriteDigits turns into glyph indices (digits0 and digits1 have

@@ -169,8 +169,8 @@ void CPlayer::SetAirTurn() {
 }
 
 // The copies of the two loaded floats and the int flag are not meaningful; they are what makes the
-// compiler load the stats limit first in the sum (fld s->airAccel; fadd speedForwards), found by
-// tools/permute.py. Plain source gives the operands the other way round.
+// compiler load the stats limit first in the sum (fld s->airAccel; fadd speedForwards).
+// Plain source gives the operands the other way round.
 // Address: 0x0009A030
 // Status: matching
 void CPlayer::AccelerateWhileHeld() {

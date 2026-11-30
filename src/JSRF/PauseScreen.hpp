@@ -1,14 +1,10 @@
 /* JSRF Decompilation: JSRF/PauseScreen.hpp
-Types of the object at 0x000776F0-0x00079B4F (provisional name until evidence
-names the object): CPauseScreen (vtable 0x001CCD18, 0x45C bytes), an
+Types of the object at 0x000776F0-0x00079B4F: CPauseScreen (vtable 0x001CCD18, 0x45C bytes), an
 action with the id 0x1167 and a menu of seven pages: page 0 the main list,
 page 1 a grid of 24 characters, page 3 a list of 23 entries built from the
 records at 0x0021C270. Its items are 0x20 bytes with four neighbour links
 for the cursor of the grid pages.
 
-CPauseScreen and its creator SpawnMenuFromFlags were split by the proposed
-boundary at 0x00078210 (tools/objects.py U039/U040); the evidence for one
-object 0x000776F0-0x00079B4F is in PauseScreen.cpp.
 */
 
 #ifndef PAUSESCREEN_HPP

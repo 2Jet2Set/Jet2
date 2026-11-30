@@ -1,20 +1,7 @@
 /* JSRF Decompilation: JSRF/CFlock.cpp
 Object 0x000C5830-0x000C668B: the mission object CFlock (vtable
 0x001CDFF0) with the path node class CPathNode (vtable 0x001CE1B8)
-whose two methods lie between its members. Evidence for the edges: the
-previous function is the scalar deleting destructor 0x000C5810 of the
-objects of ThrownObject, and 0x000C5830 is a constructor that calls
-CActBase::CActBase and stores vtable 0x1CDFF0; the vtable's slots are
-0x000C6670 (the scalar deleting destructor, the last function, which calls
-the destructor 0x000C6150), 0x000C58A0, 0x000C5910, 0x000C5940 and 0x000C5970
-(the slots that call the two state machines of the object). The next
-function, 0x000C6690, is the constructor of another class (vtable 0x1CE030,
-ThrownPickup). The tests of the region that g_regionTests lists are 0x000C5B90,
-0x000C5DB0, 0x000C62B0, 0x000C6460 and 0x000C5E50 (the end addresses are those of their last instructions: 0x000C5D9F,
-0x000C5E40, 0x000C6670 and 0x000C5E8F with the padding). The path node's
-methods 0x000C6090 and 0x000C60C0 are the slots of the vtable 0x1CE1B8 (the
-node class has no constructor of its own here: its vtable is stored by the
-objects that derive from it); they follow the geometry helper 0x000C5EE0.
+whose two methods lie between its members.
 */
 
 #include <string.h>

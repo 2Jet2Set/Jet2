@@ -17,7 +17,7 @@ image though readEnemy is not held back: so freeEnemy and the initializers are t
 // VC7 gives a static function register arguments, chosen from its body: the original takes the
 // flags in eax and the Progress in ecx. That needs the test of 0x41 through a BOOL local and the
 // 0x2000 case written out as a third copy of the first branch (with `result = 4` before the
-// stores); one `0x41 || 0x2000` test swaps the registers (found by permute.py).
+// stores); one `0x41 || 0x2000` test swaps the registers.
 // The texture stage 1 operation of a model from the flags of its record.
 static UINT ChooseStage1Operation(UINT flags, Progress * progress) {
 	UINT result;

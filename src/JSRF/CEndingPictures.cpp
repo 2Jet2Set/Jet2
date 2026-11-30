@@ -12,8 +12,8 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x000720B0
 // Status: matching
-// The speed scrollSpeed is set to the same 0.8 in all three ranges of time
-// (an earlier tuning, presumably): VC7 merges the three stores into one after
+// The speed scrollSpeed is set to the same 0.8 in all three ranges of time:
+// VC7 merges the three stores into one after
 // the compares are laid out, which leaves the original's compares, the last
 // one without a branch. The constants are on the left because the original
 // loads them first (fld constant; fcomp member). The loop starts at element 0:

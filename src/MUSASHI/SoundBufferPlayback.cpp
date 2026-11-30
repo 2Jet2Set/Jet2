@@ -5,7 +5,7 @@ ends with the vector's size() at 0x0016BA70, see there. The stream sound object 
 follows (vtable 0x001E3C08) is CStreamSound.
 
 The object continues past 0x0016D2FF: 0x0016C6A0 is the function that makes the buffer
-(not an _Insert_n: the guess from its size was wrong), 0x0016CF30-0x0016CFB0 the copy, the
+(not an _Insert_n), 0x0016CF30-0x0016CFB0 the copy, the
 copy_backward forwarder and the uninitialized copy of the vector of 0x254 byte blocks at +0x4E4
 (called from 0x0016EB90, 0x0016EEF0 and 0x0016E580, where its _Insert_n and _Xlen are to be
 found; 0x0016C620 and 0x0016C650 are its fill and copy_backward), 0x0016CFF0 the slot 8, up to
@@ -32,8 +32,7 @@ them the slots of the vtable (declared in order in the header, so that the objec
 constructor emits the vtable). Every function of the class that returns an HRESULT has a single
 result variable and one return in the original: written that way the early exits, the
 shrink-wrapped register pushes and the order of the blocks of 0x0016B720, 0x0016B7B0, 0x0016BAE0
-and 0x0016C550 come out as in the original (the permuter found it first for 0x0016B7B0 and
-0x0016C550). 0x0016B840 and 0x0016B8A0 leave that variable unset on success (the original
+and 0x0016C550 come out as in the original. 0x0016B840 and 0x0016B8A0 leave that variable unset on success (the original
 returns the stale argument slot, a non-negative pointer; the callers only test the sign).
 */
 
@@ -612,13 +611,12 @@ HRESULT __stdcall CSoundBuffer::SetCurrentBlock(UINT index) {
 // two-word store in the file object's 0x178E00).
 // This caller compares only its low DWORD with the request's 32-bit end offset;
 // the unused high DWORD accounts for the apparent gap in the original frame.
-// Found: the creation calls go through an inline IDirectSound::CreateSoundBuffer
+// The creation calls go through an inline IDirectSound::CreateSoundBuffer
 // (the face in dsound.h; direct C calls swap eax/ecx around them), the
 // 0x7EC loop leaves the result unset before its first iteration (an original defect: with no
-// blocks it is never set; VC7 then reads it from the slot of the total, which holds 0; written
-// `hr = 0` VC7 folds the test after the loop away, the original tests it), the data pointer is read back from +0x964 after the
+// blocks it is never set; VC7 then reads it from the slot of the total, which holds 0), the data pointer is read back from +0x964 after the
 // HeapAlloc stores, and the loop start is read back once into a local for SetLoopRegion.
-// Found earlier: the start and end are stored by if/else (the original rereads them for +0x26C
+// The start and end are stored by if/else (the original rereads them for +0x26C
 // and +0x270; that gave the zero register) and the source object is read once into a local
 // (hoists its load above the test).
 // Makes the IDirectSoundBuffer of the object from what it was made with (the flags at +0x290):
@@ -1020,11 +1018,10 @@ HRESULT __stdcall CSoundBuffer::UpdatePlayback() {
 // last call made.
 // The positions in bytes: start (flag 0x1000000) and end (0x800000, 0 means the size of the
 // buffer description), the loop start (0x4000) and end (0x8000, 0 meaning the end of the data).
-// Found: the cone outside volume, mode and I3DL2 source calls go through the
+// The cone outside volume, mode and I3DL2 source calls go through the
 // IDirectSoundBuffer methods (as in CStreamSound's slot 7, 0x001710E0); with those the rolloff
 // and doppler floats come out through the result's stack slot and the buffer loads of the
-// distance and mode calls schedule as in the original (the methods were the open "float
-// family", not the float wrappers). The result is set before the flags of the kept copy are
+// distance and mode calls schedule as in the original. The result is set before the flags of the kept copy are
 // cleared, and the start position (flag 0x1000000) is an if/else, not a conditional expression.
 // Shape: one result variable with a single return gives the push placement; the 3D calls go
 // through the SDK's inline wrappers (CSoundBuffer.hpp) whose float parameters are the stack

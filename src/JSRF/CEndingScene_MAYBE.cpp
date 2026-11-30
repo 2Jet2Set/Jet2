@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CEndingScene_MAYBE.cpp
-Object 0x000728C0-0x00072990 (provisional name): CEndingPicturesParent, the parent that
+Object 0x000728C0-0x00072990: CEndingPicturesParent, the parent that
 makes the ending-picture object CEndingPictures (CEndingPictures).
 */
 

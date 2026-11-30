@@ -11,11 +11,10 @@ first member (the class header holds those ranges as byte arrays).
 
 #include "FileManager.hpp"
 
-// CSysColiManager::RelocateTree (RelocNode * node, int offset) is in
-// unit_000194B0.hpp, which does not compile together with the headers this one
+// CSysColiManager::RelocateTree (RelocNode * node, int offset) is declared in
+// CSysColiManager.hpp, which does not compile together with the headers this one
 // includes (it redefines ColliderSphere and ColliderSphereQuery of
-// CPlayer.hpp and the query types of CLensFlare.hpp, and
-// CSysColiManager). readCarObj calls it from section 3 of the .bin.
+// CPlayer.hpp and the query types of CLensFlare.hpp). readCarObj calls it from section 3 of the .bin.
 struct RelocNode;
 #include "CSysTagManager.hpp" // TagData, RelocateTagRecord
 #include "CWeightedProgress_MAYBE.hpp" // CWeightedProgress_MAYBE, CLayeredProgress_MAYBE

@@ -45,8 +45,7 @@ BOOL SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId) {
 // The cases are in the order 6, 1, 0, and case 0 reads the selection into a
 // local before it indexes the items: with case 0 first, or the selection
 // inline, the temporaries from the inner switch on use other registers than
-// the original (eax/ecx/edx rotated). Found by permute.py, reduced by
-// llm_permute --tidy and by hand.
+// the original (eax/ecx/edx rotated).
 // Select (A or start).
 void CPauseScreen::SelectItem() {
 	SXboxSaveInfoHeader headers[9];

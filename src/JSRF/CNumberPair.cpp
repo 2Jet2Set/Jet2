@@ -2,14 +2,6 @@
 Object 0x00103D60-0x0010448D: the action CNumberPair (vtable 0x001D1E98, 16
 slots; the exception handler 0x00189938 serves its constructor and its
 destructor).
-
-Evidence for the edges. The previous object (vtable 0x001D1E58, CSummaryGlyphs_MAYBE) ends
-with its scalar deleting destructor 0x00103D40-0x00103D5D; 0x00103D60 is a constructor
-that stores the vtable 0x001D1E98 (handler 0x00189938), followed by the destructor
-0x00103F50 (the same handler), Exec0Default (slot 1, 0x00103FB0), DrawListDefault
-(slot 3, 0x001040B0, jump table 0x00104454 and byte table 0x00104460) and the scalar
-deleting destructor 0x00104470 (slot 0, called from the vtable only). 0x00104490 is a
-constructor that stores another vtable (0x001D1ED8, no handler).
 */
 
 #include "CNumberPair.hpp"

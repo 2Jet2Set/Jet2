@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CSysTagManager.cpp
-Object 0x0003E690-0x00040537 (provisional name): CSysTagManager, TagList and
+Object 0x0003E690-0x00040537: CSysTagManager, TagList and
 Tag, the graffiti tags of a stage, and the functions that spawn them.
 */
 
@@ -320,11 +320,7 @@ int CSysTagManager::getGraffitiWarsScore(UINT player) {
 
 // Address: 0x0003E8B0
 // Status: matching
-// The mark test is written twice: VC7 folds the second test away, but a
-// state with two uses keeps its compare 32 bits wide (`cmp edx, 7`); with one
-// use it is narrowed to `cmp dl, 7`. The test after the loop rereads
-// tag->GMarkCnt so that VC7 does not thread the loop exit past it (it knows
-// marksPainted >= marksTotal there).
+// The mark test matches getFinishedTagCount.
 BOOL CSysTagManager::allTagsFinished(BOOL bBackLayer) {
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3) {

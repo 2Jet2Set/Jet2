@@ -1,6 +1,6 @@
 /* JSRF Decompilation: JSRF/RacePathManager.hpp
-Types of the object at 0x00066BB0 (provisional name until evidence names the
-object): CSysRacePathManager (race paths and the members that run them),
+Types of the object at 0x00066BB0:
+CSysRacePathManager (race paths and the members that run them),
 the controller rumble player CRumble, CSaveMenu, GraphicsSettings, the
 skinned-model Progress CSkinProgress, StageBin, CStageRegions (CStageRegions.hpp)
 and CTalkRegistry.

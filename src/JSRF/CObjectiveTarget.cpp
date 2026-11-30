@@ -5,24 +5,6 @@ group that the factory 0x000E7D70 makes for a mission object, and the machine
 of the group (CMemberDrawer, vtable 0x001CEE30). It derives from CActBase and
 from the path node CPathNode, like CPathThrower_MAYBE (CPathThrower_MAYBE), and
 overrides only the slots below.
-
-Evidence for the edges. The previous object ends with the slot 0x000E7620 of
-CThrownShot (0x000E765F, padding to 0x000E766F). 0x000E7670 is the sound
-callback that the factory 0x000E7D70 stores in its owner (0xE8): three events
-(3, 0x10, 0x2A). Then come the destructor
-0x000E76F0 (stores both vtables; exception handler 0x00189078, also the one of
-the constructor), Exec0Default (0x000E7770, a jump to the state function of
-g_objectiveTargetStates with the adjustment of this), the draw 0x000E7790 that the
-machine calls, the state functions 0x000E7890, 0x000E78F0 and 0x000E79D0, the
-slot vf08 of the machine (0x000E7A00), the constructor 0x000E7A60, the scalar
-deleting destructor 0x000E7C80 (slot 0), Exec1Default (0x000E7CA0), the
-factory 0x000E7D70 (exception handler 0x0018909B) and the destructor of the
-machine, 0x000E7EB0 (7 bytes; the linker folded the destructors of the classes derived from
-CMissionComponent_MAYBE into it, so it is CPointWalker::~CPointWalker; the machine has no destructor of its own and this is
-the one the compiler writes, behind the factory). The vtables are 0x001CEDE8 (the node), 0x001CEDF0 (the
-member) and 0x001CEE30 (the machine). The next object starts at 0x000E7F50
-(a constructor and the vtable 0x001CEE44). Data is 0x00218E70-0x00218ED7: the
-two parts of the sphere of the collider and the sphere.
 */
 
 #include "CObjectiveTarget.hpp"

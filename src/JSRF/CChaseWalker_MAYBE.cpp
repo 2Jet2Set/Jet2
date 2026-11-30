@@ -2,22 +2,7 @@
 Object 0x000CD8B0-0x000CFA8D: the state machine CChaseWalker_MAYBE (vtable
 0x001CE3A0) of a mission object that is drawn from a model, with the callback
 that the factory 0x000CF9C0 installs in the mission object (0x000CD8B0, first
-in the object). Evidence for the edges. The start: the previous object ends
-with the scalar deleting destructor 0x000CD890 of CPointWalker (CPointWalker),
-and 0x000CD8B0 is the callback that MakeStateMachine stores in slot 0xE8 of the
-mission object it makes, so it belongs to the same object as the factory; its
-jump table (0x000CDA44, the byte map 0x000CDA7C) ends at 0x000CDABE and the
-slot 1 of the vtable (0x000CDAC0) follows. The vtable 0x001CE3A0 has five
-slots: 0x000CED90 (0), 0x000CDAC0 (1), 0x000CDCF0 (2), 0x000CDE90 (3) and the
-scalar deleting destructor 0x000CFA70 (4), which ends the object at
-0x000CFA8D. The constructor is 0x000CE9D0 and the destructor 0x000CEC70 (it
-stores 0x001CE3A0 and then 0x001CE304, the abstract base of CRouteWalker).
-The states are the non-virtual functions in the table at 0x002165F0, indexed
-by the field at 0x08 (0x000CDFC0 is state 0, 0x000CE260 state 27, 0x000CE2A0
-state 28; 0x000CE220 and 0x000CE240 are in the table twice: the linker folded
-the identical bodies of two states). The factory 0x000CF9C0 is a plain function
-whose address is in the data at 0x00215DB4. The object after it starts at
-0x000CFA90, the destructor of the action with the vtable 0x001CE3B8.
+in the object).
 
 The whole object is written. The constructor 0x000CE9D0 and the destructor
 0x000CEC70 are the first vtable-storing functions of the class; the scalar

@@ -2,10 +2,6 @@
 that follow it in the same object: the quad CQuad (vtable 0x001E141C), the quad list
 CQuadBatch (0x001E144C), the list base CMeshList (0x001E1478) and its derived class
 CShadowList (0x001E1498).
-Evidence for the edge before 0x00156D60: the CMGameGL functions 0x001564B0-0x00156D5B are
-members of DeviceSetup's object (they take the object as ecx and end at its pad); QueryInterface
-below is the first function stored in a vtable (0x001E13F0) of this object and is called from
-CreateDrawFactory next to it.
 The object does not end at 0x0015802F: the vtables 0x001E141C-0x001E1498 and CDrawFactory's
 (0x001E13F0) point into 0x00158030-0x0015AE70 (the other slots of CShadowList and
 CQuadBatch, CDrawFactory's methods) and the code 0x00157F50 calls the registry functions
@@ -693,7 +689,6 @@ static __forceinline void CopyVertexInline(const DWORD * source, DWORD * dest, D
 
 // Address: 0x00157E20
 // Status: matching
-// The third float of the default layout is loaded before the source advances and stored after it, as the original schedules it (found by tools/permute.py).
 // Copies the position, normal and colour of one source vertex (layout in `flags`) to a vertex of
 // the shadow vertex buffer; a vertex without a colour gets opaque black. A static function of this
 // object, so it has a register convention, and the second loop of MakeEntry has it inline.
@@ -816,9 +811,7 @@ void __stdcall CMeshList::FreeEntries() {
 // `dest` advances before `source` (the original loads the stride into ebx instead of adding it from
 // memory); the sizes are computed vertices first (their registers before the spill). The second triangle
 // loop reads the repeated first index from wrapIndex for the third edge (that sets the walking pointer at
-// +2) and index[0] for the fourth doubled index. The rest of the function is nested under the free-entry
-// test (with an early `return NULL` there the success path loads the vertex buffer before the entry for
-// its stores; tools/permute.py found the `else` form).
+// +2) and index[0] for the fourth doubled index.
 // The index lock reuses `data` (the original stores no NULL for it and has the frame of five words).
 // Turns a mesh into an entry of the list: finds a free entry, copies the vertices (two 16 byte
 // rows each) to a new vertex buffer, clears its index buffer, and builds in one block the triangle
@@ -966,7 +959,7 @@ HRESULT __stdcall CQuadDrawBuffer::AppendVector(const DWORD * vector) {
 
 // Address: 0x00158490
 // Status: matching
-// The explicit `else` for the invalid type makes VC7 merge the identical success, delete and out-of-memory tails of the type 1 arm back into the type 0 arm, as the original does; with a plain `return` after the else-if chain the type 0 tails jump forward into the type 1 arm instead.
+// The explicit `else` for the invalid type makes VC7 merge the type 1 arm's tails into the type 0 arm, as the original does.
 // Makes the list object of the given type (0 the shadow list, 1 the other) for `count` entries.
 HRESULT __stdcall CDrawFactory::CreateList(UINT count, UINT type, CMeshList * * out) {
 	if (type == 0) {
@@ -1598,8 +1591,7 @@ HRESULT __stdcall CQuadBuffer::QueryInterface(const IID * riid, void * * ppvObje
 // Address: 0x001591C0
 // Status: matching
 // The old protection that VirtualProtect returns is written into `count` itself, which is dead by then:
-// the original's frame has one local (the vertex buffer) and the store goes to count's slot; a new
-// `DWORD old` takes a slot of its own in every position tried.
+// the original's frame has one local (the vertex buffer) and the store goes to count's slot.
 // Makes the vertex buffer of `count` quads (four vertices of 0x18 bytes, all cleared) and the
 // system memory copy of `blocks` blocks of 0x60 bytes (read-only), and registers the object.
 HRESULT __stdcall CreateBuffers(CQuadBuffer * self, UINT count, UINT blocks, DWORD flags) {

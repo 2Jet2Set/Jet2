@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/Opening.cpp
-Object 0x0007E2F0-0x0007E824 (provisional name): Opening, the screen that shows
+Object 0x0007E2F0-0x0007E824: Opening, the screen that shows
 the start logos, and StartLogos, which makes it. Functions are in original
 address order; the scalar deleting destructor 0x0007E7B0 is generated with the
 vtable by the constructor.

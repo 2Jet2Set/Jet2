@@ -3,9 +3,6 @@ Object 0x0011D230: the action CTutorialPage (vtable 0x001D8C90; the exception ha
 serves its constructor), constructor to DrawListDefault: destructor 0x0011D420, Exec0Default
 0x0011D430, the tint helper 0x0011D5A0, the scalar deleting destructor 0x0011D720 and
 DrawListDefault 0x0011D740.
-
-Edge evidence. The previous object (COptionsPage, OptionsPage) ends with DrawListDefault at
-0x0011D22F; the constructor of CSaveSlots (SaveSlots) follows at 0x0011DA60.
 */
 
 #include <string.h>

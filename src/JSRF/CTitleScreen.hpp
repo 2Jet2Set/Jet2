@@ -1,10 +1,7 @@
 /* JSRF Decompilation: JSRF/CTitleScreen.hpp
-Types of the object at 0x0007D5D0-0x0007E0DD (provisional name until evidence
-names the object): CTitleScreen, the title screen action (a state machine over
+Types of the object at 0x0007D5D0-0x0007E0DD: CTitleScreen, the title screen action (a state machine over
 the sprites of the title file, with a three-entry menu), and CTitleScreenHost, the
 draw-tree action that makes it.
-
-The classes named unk_<address> take the address of their vtable.
 */
 
 #ifndef CTITLESCREEN_HPP

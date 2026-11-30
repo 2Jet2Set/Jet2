@@ -1,18 +1,9 @@
 /* JSRF Decompilation: JSRF/CStageObjectManager.cpp
 The object 0x000BAC20-0x000BB4B7: the methods of CStageObjectManager
 (vtable 0x001CD9E0), two helpers, and the action CStageSpawnGroup (vtable
-0x001CDA20). Evidence for one object: the vtables 0x001CD9E0 and 0x001CDA20 are
-adjacent in .rdata and the functions of the two classes are interleaved: the
-destructor of CStageSpawnGroup (0x000BAE00) and its MakeObjectsOfKind lie between the
-methods and the constructor of CStageObjectManager (0x000BB1A0), whose
-scalar deleting destructor (0x000BB250) comes before the constructor of
-CStageSpawnGroup (0x000BB270), its scalar deleting destructor (0x000BB420) and the
-factory MakeSpawnAction. The object has one run of unwind funclets. The next
-function, 0x000BB4C0, is the constructor of another class (CStageCarObject, its
-own handler block 0x001885F8). The destructors 0x000BAC20 and 0x000BAE00 are
+0x001CDA20). The destructors 0x000BAC20 and 0x000BAE00 are
 empty (vtable store and a jump to ~CActBase); the scalar deleting destructors
-are generated with the vtables. The object starts after SetupModelSlot (StageObjectHelpers.cpp), which no
-class method calls. DeleteCarGroupCars and AddCarToGroup are free functions that
+are generated with the vtables. DeleteCarGroupCars and AddCarToGroup are free functions that
 reach an CCarGroup by its action ID; they follow the class's methods.
 
 Order. Each class is written constructor, destructor, members. Both constructors
@@ -35,7 +26,7 @@ which makes a CStageSpawnGroup.
 // Address: 0x000BB1A0
 // Status: matching
 // The manager of the stage objects. It seeds the second random number
-// generator; without debugMode_MAYBE it calls a function that the build removed.
+// generator; without debugMode_MAYBE it calls LTCG::Nop0Arg.
 CStageObjectManager::CStageObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BOOL debugMode_MAYBE)
 	: CActBase(lpParent, ActID, Flags) {
 	this->ClearChildren();

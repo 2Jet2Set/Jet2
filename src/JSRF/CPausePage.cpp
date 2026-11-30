@@ -1,17 +1,6 @@
 /* JSRF Decompilation: JSRF/CPausePage.cpp
 Object 0x00114FD0-0x0011576D: the action CPausePage (vtable 0x001D2B68, 16 slots), a page of
 the pause menu.
-
-Evidence for the edges. The previous object is CPauseMap (PauseMap), whose last function
-is DrawListCoveredPause (0x00114A80-0x00114F86, jump tables at 0x00114F90-0x00114FCF).
-0x00114FD0 stores the vtable 0x001D2B68 and jumps to ~CActBase: the destructor of this class. The
-class then has two slots of its own, Exec0CoveredPause (slot 7, 0x00114FE0) and
-DrawListCoveredPause (slot 9, 0x00115030, jump table at 0x001154F0), its constructor
-0x00115510 (handler 0x00189EC3) and the scalar deleting destructor 0x00115750 (slot 0). The
-class has no Exec0Default (slot 1 is the base no-op 0x00011C90). 0x00115770 is a constructor that
-stores the vtable 0x001D2BB0 (CharacterPortraits).
-The unit is reported as disordered for the reason given in PauseMap.cpp (the layout of the
-first destructor of a compiled unit).
 */
 
 #include <string.h>

@@ -732,10 +732,8 @@ struct PlayerPartPose {
 // away and leaves a pseudo-op (0x267, no bytes, inferred to be a float conversion). The paths
 // merge before it, so the block starts with that pseudo-op and the fmul. Those two fill the
 // cycle's issue slots, the load of the timer is issued alone, and only then does
-// `mov eax,[esi+0xE60]; cmp eax,ebx` fold back into `cmp [esi+0xE60],ebx` (families.md section
-// 8). Without the factor the load pairs with the fmul and stays split. This is one spelling
-// that gives the original's bytes, not evidence of its wording: `(x + 0.0f)` and `(1.0f * x)`
-// match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
+// `mov eax,[esi+0xE60]; cmp eax,ebx` fold back into `cmp [esi+0xE60],ebx`. Without the factor the load pairs with the fmul and stays split.
+// `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
 void CPlayer::UpdatePose() {

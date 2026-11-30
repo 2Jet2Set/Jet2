@@ -12,7 +12,7 @@ The adjustor thunks of the second vtable are AddRef, Release, QueryInterface in 
 QueryInterface first. AddRef and Release are overridden in a novtable base that holds `outer` (its constructor
 stores it ahead of the vtables, as the image does) and QueryInterface in the class, so there are two groups of
 thunks, and the front end puts them out in the order of its heap: which group comes first depends on the lengths
-of the paths the compiler is given, and the build drive (tools/match.py) gives the original's.
+of the paths the compiler is given.
 */
 
 #include "CStreamSound.hpp"

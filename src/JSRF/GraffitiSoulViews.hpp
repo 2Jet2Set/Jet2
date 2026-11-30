@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/GraffitiSoulViews.hpp
-Classes of the object at 0x00042820 (provisional name until evidence names the
-object): CGraffitiSoulSpawnView, the camera view shown when a graffiti
+Classes of the object at 0x00042820: CGraffitiSoulSpawnView, the camera view shown when a graffiti
 soul appears, and CGraffitiSoulCollectView, the view shown when one is
 collected.
 */

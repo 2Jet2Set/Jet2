@@ -10,8 +10,8 @@
 #pragma code_seg(".XPPCINIT")
 // Address: 0x001BCCD3
 // Status: matching
-// The NULL test returns 0 first and the loop is in the else arm (family 2: the failure return
-// first keeps the pushes after the count test). Found by permute.py, reduced by llm_permute --tidy.
+// The NULL test returns 0 first and the loop is in the else arm (the failure return
+// first keeps the pushes after the count test).
 ULONG IUsbInit::GetMaxDeviceTypeCount(XPP_DEVICE_TYPE *XppDeviceType)
 {
     ULONG i;

@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CFlagListAllocated.hpp
-Classes of the object at 0x0003B940 (provisional name until evidence names the
-object): CFlagListAllocated, the action (id 0x19B5) that shows the flags of a
+Classes of the object at 0x0003B940 : CFlagListAllocated, the action (id 0x19B5) that shows the flags of a
 flag-collecting mission, and the global functions that reach it by its id.
 */
 

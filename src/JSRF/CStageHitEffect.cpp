@@ -1,14 +1,5 @@
 /* JSRF Decompilation: JSRF/CStageHitEffect.cpp
 Object 0x000BD8D0-0x000BE1AD: the action CStageHitEffect (vtable 0x001CDAE0).
-Evidence for the edges: the object before it ends with Exec0Default of
-CBouncingStageObjects (0x000BCF40-0x000BD8B0) and its switch table (0x000BD8B4); the
-constructor 0x000BD8D0 starts the next class. The constructor and the
-destructor (0x000BDAE0) share the unwind handler 0x00188658, which follows
-those of CBouncingStageObjects (0x00188623, 0x00188638). Slot 0 of the vtable is the
-scalar deleting destructor (0x000BE190, which calls 0x000BDAE0) and slots 1 to
-3 are 0x000BDBA0, 0x000BDE30 and 0x000BDFD0; slots 4 to 6 and 12 to 15 are the
-folded bodies at 0x000AECC0, 0x000AEE80, 0x000AE660 and 0x000B3DE0. The next
-function, 0x000BE1B0, is the destructor of CPlayerMarker (CPlayerMarker).
 */
 
 #include "CStageHitEffect.hpp"

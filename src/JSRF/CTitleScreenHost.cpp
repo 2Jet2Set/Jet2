@@ -1,12 +1,7 @@
 /* JSRF Decompilation: JSRF/CTitleScreenHost.cpp
-Object 0x0007E010-0x0007E0DD (provisional name): the draw-tree action
+Object 0x0007E010-0x0007E0DD: the draw-tree action
 CTitleScreenHost, which makes the title screen action CTitleScreen
 (CTitleScreen.cpp).
-
-Edges. The object before it ends with the functions of CTitleScreen that
-waited (0x0007DA10-0x0007DFD0). The object ends in front of 0x0007E0E0: the
-EH block of the destructor 0x0007E120 (0x00187D28) has the same content as
-0x00187CE8 and so is in another object.
 
 Order. The constructor is the first to need ~CDrawBase, which the compiler
 writes behind it, so it waits and comes out behind the destructor and the draw

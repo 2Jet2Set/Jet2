@@ -1,11 +1,6 @@
 /* JSRF Decompilation: JSRF/CPointWalker.cpp
 Object 0x000CD1E0-0x000CD8AD: the state machine CPointWalker (vtable 0x001CE364) that
-walks a mission object along a list of points. Evidence for the start: the
-previous object (CRouteWalker) ends with the slot 0x000CD1A0 of the vtable
-0x001CE320, and 0x000CD1E0 is slot 0 of the vtable 0x001CE364 (slot 1 is
-0x000CD200, the slots 2 and 3 are the empty Nop1Arg, slot 4 is the scalar
-deleting destructor 0x000CD890, slot 5 is 0x000CD210); the vtable of the
-object before it (0x001CE320) ends at 0x001CE364. The object ends with the
+walks a mission object along a list of points. The object ends with the
 scalar deleting destructor 0x000CD890 (0x000CD8AD):
 the constructor 0x000CD7D0 and the slots 0x000CD800, 0x000CD850 follow the
 helpers, and the destructor body is the one of the base CMissionComponent_MAYBE (0x000E7EB0,
@@ -83,8 +78,7 @@ void CPointWalker::AdjustSpeed(float limit) {
 // The store of the new turn to +0x64 is written in both arms (identical arms,
 // docs/compiler.md) and the current yaw is read into a local before the call:
 // with one store after the if, VC7 stores the turn before pushing it and loads
-// the helper object ahead of the target. Found by permute.py, reduced by
-// llm_permute --tidy.
+// the helper object ahead of the target.
 // Turns the object toward the direction by a limited angle; TRUE when it is
 // within the distance of the point.
 BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * direction) {
@@ -160,7 +154,7 @@ float CPointWalker::WalkTowardPointXZ() {
 // Each side of the walk tests for the end with != and steps in the then-arm,
 // the arrival test in the else; the back copy is declared first. Written the
 // other way round (arrival first), VC7 puts the back index in edx and the
-// forward index in ecx. Found by permute.py, reduced by llm_permute --tidy.
+// forward index in ecx.
 // Finds the point of the list nearest to the player and, from it, which way
 // along the list the object walks: the neighbour (previous or next) that the
 // walk reaches first. The distances of the walk around the list from each

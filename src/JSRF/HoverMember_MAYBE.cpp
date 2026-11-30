@@ -4,39 +4,12 @@ CHoverMember_MAYBE (vtable 0x001CF220, 53 slots; second vtable 0x001CF214 at 0x4
 0x200 bytes), a mission object that hovers and is hit, with the sound callback
 that its factory 0x000F6930 stores in the owner (0xE8). It derives from
 CActBase and from the path node CPathNode at offset 0x44, like
-CObjectiveTarget, and it is the base of CHiddenHoverMember_MAYBE (CHiddenHoverMember_MAYBE), whose
+CObjectiveTarget, and it is the base of CHiddenHoverMember_MAYBE, whose
 constructor 0x000E2F60 calls 0x000F5E70 and whose vtable copies slots 1 to 34.
-
-Evidence for the edges. The previous object (CFlockWalker_MAYBE, constructor
-0x000F4820, factory 0x000F4A50 with its callback 0x000F46B0) ends with its
-scalar deleting destructor 0x000F4C60 (0x000F4C7D). 0x000F4C80 is the sound
-callback that the factory 0x000F6930 stores in its owner (0xE8; the only
-reference to it, 0x000F69D3 and 0x000F69F8), with its jump table 0x000F4D9C and
-its byte index 0x000F4DC0 ending at 0x000F4DCE. Then
-come the draws of the passes 7 and 8 (slot 3, 0x000F4DD0, and slot 12,
-0x000F4FF0), the slots 16 to 34 and the helpers in address order of their
-first use (0x000F51A0 to 0x000F5D70), the constructor 0x000F5E70 (vtable
-0x001CF220, second vtable 0x001CF214; exception handler 0x00189428, also the
-one of the destructor), the destructor 0x000F60C0, and the slots 1 and 2
-(0x000F61D0, 0x000F62B0), 0x000F63E0 to 0x000F66C0. Slots 33 (0x000F6700) and 35 (0x000F6770, which the states tail-call)
-follow, then the factory 0x000F6930 (exception handler 0x0018944B). Data: 0x0021B628-0x0021B87F (the mark and the
-tag, the numbers, the collider, two vectors of effects).
 
 Slot 15 is folded into 0x000B3DE0 like in the other classes.
 
-Order. The sound callback, then the class: constructor, destructor,
-Exec0Default, Exec1Default, the draws, the states in the order of the vtable,
-the functions they call, the factory, the two state tables. The tables bring
-the vcall thunks of their member pointers, which come out at the end of the
-first pass; all but the one of slot 46 (0x000F5E60) are CFlockMember's, which
-the link keeps. The constructor waits for the node
-constructor the compiler writes and heads the waiting functions; the
-destructor and slot 22 wait for SetSoundsPlaying, whose stop arm they expand (as
-slot 35 does); slots 27 and 29 wait for the inline step along the direction;
-the scalar deleting destructor waits a pass more, for the destructor, and
-ends the object (0x000F6A10). Exec0Default calls forward into the next object
-(0x000F6A30, HoverAnimations_MAYBE), which holds the slots 36 to 52; the table
-g_standInAnimations (51 words) is read by slot 47.
+Exec0Default calls forward into the next object (0x000F6A30, HoverAnimations_MAYBE), which holds the slots 36 to 52; the table g_standInAnimations (51 words) is read by slot 47.
 */
 
 #include <string.h>

@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/TalkCharLive.hpp
-Types of the object at 0x0006C840-0x0006CEDF (provisional name until evidence
-names the object): TalkCharLive, the action that places the player states of a
+Types of the object at 0x0006C840-0x0006CEDF: TalkCharLive, the action that places the player states of a
 talk character's entries and its marker point (CPointRegistry).
 */
 

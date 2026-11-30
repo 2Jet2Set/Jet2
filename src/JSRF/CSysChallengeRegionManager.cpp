@@ -3,13 +3,6 @@ Object part 0x00014ED0-0x00015418: CSysChallengeRegionManager (vtable
 0x001C4544, one slot; global g_ChallengeRegionManager at 0x001EB994), see
 CSysChallengeRegionManager.hpp.
 
-Edges. 0x15130 calls 0x15040, the only call inside the part, and it is from a
-higher to a lower address, so it is no evidence of an edge. The part in front
-(the class of the global at 0x1EB938, CarriedBall.cpp) ends with its
-scalar deleting destructor at 0x14E80; the part behind (CClothGrid_MAYBE,
-ClothGrid_MAYBE.cpp) starts with a constructor at 0x15420. No object
-boundary falls at either place, so these may be one object. The float 1/60
-at 0x1C4548 follows the vtable.
 
 The scalar deleting destructor 0x00015110 is generated where the global is
 defined (inline destructor), as for g_DeathWarpManager.
@@ -29,8 +22,7 @@ defined (inline destructor), as for g_DeathWarpManager.
 // the region is freed. A step needs the member (position inside the volumes
 // of the step, and the state the step wants) to gather an amount or stay a
 // while, or just to be in the state; being inside the fail volumes restarts
-// the region. Each case is written out because the original is: the
-// identical tails are merged by the compiler.
+// the region. Each case is written out; the compiler merges the identical tails.
 void CSysChallengeRegionManager::calledDuringExec0Default() {
 	for (ChallengeMember * member = this->members; member != NULL; member = member->next) {
 		for (ChallengeRegion * region = this->regions; region != NULL; region = region->next) {

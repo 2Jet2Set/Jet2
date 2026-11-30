@@ -2,14 +2,6 @@
 Object 0x0010F500-0x0010F86D: the action MissionMenuLabel (vtable 0x001D24F0, 16 slots; the
 exception handler 0x00189CCB serves its constructor).
 
-Evidence for the edges. The previous object (vtable 0x001D23F0, MissionClock) ends with its
-scalar deleting destructor 0x0010F4E0-0x0010F4FD; 0x0010F500 is a constructor that stores the
-vtable 0x001D24F0 (at 0x0010F54E, handler 0x00189CCB), followed by the destructor 0x0010F610 (only
-the vtable store and the jump to the base destructor), Exec0Default (slot 1, 0x0010F620), DrawListDefault
-(slot 3, 0x0010F670) and the scalar deleting destructor 0x0010F850 (slot 0). 0x0010F870 is a
-constructor that stores another vtable (0x001D2538, CClearSprites). Slots 6 and 9 are the inline
-draw passes of the events and the covered pause (0x000B3DE0), slots 4 and 7 the inline Exec0
-passes (0x000AECC0); the others are the base bodies.
 */
 
 #include "MissionMenuLabel.hpp"

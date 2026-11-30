@@ -5,30 +5,6 @@ CPointWalker like CBouncingWalker (CBouncingWalker), whose code it repeats with 
 own file (FileGet type 5, entry 2), parameters and collider boxes, and with its
 own fields from 0xE8 (models, animations, pose and the frames are four bytes
 earlier than in CBouncingWalker, and 0x100 is another frame).
-
-Evidence for the edges. The function at 0x000E7EC0 has no vtable and no
-exception handler; its switch table (0x000E7F2C) follows it up to the
-constructor 0x000E7F50 (vtable 0x001CEE44, exception handler 0x001890B8). The
-factory 0x000E9150 allocates 0x2E0 bytes, calls the constructor, stores the
-machine in the mission object (0xD4) and stores the sound callback 0x000E7EC0
-in 0xE8, the counterpart of PlayKindSound. The destructor (0x000E8170), the
-slots 2, 3 and 5 (0x000E8280, 0x000E8500, 0x000E86F0), the state 0x000E87E0
-(the ninth entry of the state table at 0x00219144) and the collision part of
-slot 8 (0x000E88A0) follow, then the move of slot 9 (0x000E89C0), the method
-0x000E90A0, the factory, the scalar deleting destructor 0x000E91E0 (slot 4,
-calls the destructor), the slots 8 and 9 (0x000E9200, 0x000E92B0), the state
-0x000E9380 (the table lists it) and the animation helper 0x000E93C0, which
-slot 8 calls. The slots 6 and 7 (0x000D6A00, 0x000D7950) and the states
-0x000D6AE0 and 0x000D6B50 are the functions of CBouncingWalker, which
-use only the fields that both share (the fifth entry of the table, 0x000E8770,
-is inside 0x000E86F0 and is not a function). The class has its own copies of
-CBouncingWalker's state 9, WalkToPlayer and IsOnRoute; the image keeps this object's
-WalkToPlayer (0x000E90A0) and CBouncingWalker's state 9 and IsOnRoute. The
-next object starts at 0x000E96E0 (slot 1 of
-the vtable 0x001CEE78: CSprayer). Data of this object is
-0x00218ED0-0x0021916B: the mark of the tag and the tag, the parameters (the
-same twelve values as g_bouncingParams), the sphere of the collider and the
-corners of the boxes; the table of the states 0x00219144 follows them.
 */
 
 #include <string.h>
@@ -155,7 +131,7 @@ static D3DVECTOR g_walkerBottomCorners[4] = {
 	{ 4.0f, 0.0f, 15.0f }
 };
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables, defined with the object's data.
 extern PointWalkerState g_paintWalkerStates[];
 
 // Address: 0x000E7F50
@@ -201,8 +177,7 @@ CPaintWalker_MAYBE::CPaintWalker_MAYBE(CFlock * owner) {
 
 // Address: 0x000E8170
 // Status: matching
-// The vtable it stores is checked by content (slot 6 is the inline State1,
-// folded into 0x000D6A00).
+// Vtable as in the constructor.
 CPaintWalker_MAYBE::~CPaintWalker_MAYBE() {
 	for (int i = 0; i < 4; i++) {
 		this->owner->StopSoundHandle(&this->cornerSounds[i]);
@@ -304,12 +279,7 @@ void CPaintWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000E8500
 // Status: matching
-// Case 3 holds the test of fades 1 and 2 in a BOOL: written directly in the
-// if (else-if chain, nested else with a negative test, a temporary for the
-// new flags, the test of 3 inverted or first, a switch, a goto, a local copy
-// of fade) the compiler lays the block of fade 3 before the block of fades
-// 1 and 2 (je, je); through the BOOL the || keeps its je/jne shape and the
-// block of fades 1 and 2 comes first as in the original.
+// Case 3: see the note above.
 // Slot 3: as slot 2 without the tag (the passes 15 and 16 of slot 2 are 17
 // and 18 here).
 void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
@@ -380,8 +350,7 @@ void CPaintWalker_MAYBE::State0() {
 
 // Slot 6. Not in this object's code: the linker folded it into the identical
 // method of CBouncingWalker at 0x000D6A00 (the fields it reads are the same in
-// both objects), so it was a COMDAT, i.e. inline; it is verified by content
-// there.
+// both objects), so it was a COMDAT, i.e. inline.
 inline void CPaintWalker_MAYBE::State1() {
 	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&((WalkerParams *)this->params)->goneDistance)) {
 		this->owner->flags &= ~0x101;

@@ -1,10 +1,8 @@
 /* JSRF Decompilation: JSRF/CStage.hpp
-Types of the object at 0x00074BD0-0x00074D5D (provisional name until evidence
-names the object): CStage, a stage object that holds a pointer to a
+Types of the object at 0x00074BD0-0x00074D5D: CStage, a stage object that holds a pointer to a
 loaded stage file (+0x44), hands its collisions and grind paths to the
 collision manager and draws the stage through the methods of the file object.
 
-The classes named unk_<address> take the address of their vtable.
 */
 
 #ifndef CSTAGE_HPP

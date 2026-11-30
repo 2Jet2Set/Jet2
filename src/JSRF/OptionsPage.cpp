@@ -4,8 +4,6 @@ serves its constructor), constructor to DrawListDefault: destructor 0x0011CC70, 
 0x0011CC80, the tint helper 0x0011CDE0, the scalar deleting destructor 0x0011CEF0 and
 DrawListDefault 0x0011CF10.
 
-Edge evidence. The previous object (CStageListPage, StageListPage) ends with DrawListDefault at
-0x0011C9F9; DrawListDefault here ends at 0x0011D22F and the constructor of CTutorialPage follows.
 */
 
 #include <string.h>

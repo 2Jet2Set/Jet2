@@ -2,17 +2,6 @@
 MUSASHI, 0x0017A610-0x0017A9AF: the class factory of vtable 0x001E4190 with its creation
 functions and entry points, see ThreadFactory.hpp.
 
-Evidence for the edges. The factory vtable 0x001E4190 (6 slots) holds QueryInterface 0x00179350,
-AddRef 0x00177FE0 and Release 0x001664D0 (shared library bodies), CreateInstance 0x0017A630,
-LockServer 0x0017A810 and the scalar deleting destructor 0x0017A610, the first function of the
-object. It has the layout of the other class factories (StreamFactory.cpp, SoundSystemFactory.cpp):
-scalar deleting destructor, CreateInstance, the two creation functions 0x0017A6D0 and 0x0017A770
-(one per interface id CreateInstance accepts), LockServer and the three entry points 0x0017A840
-(the factory for the class id 0x001E41C8), 0x0017A8C0 (CoCreateInstance) and 0x0017A940. The
-creation functions call the constructors 0x0017B150 and 0x0017BA20: forward calls, so object
-edges; the first is the class of vtable 0x001E41D8 (Thread.cpp). The function at
-0x0017A5C0 before this object is slot 8 of the vtable 0x001E4130 (the 0x3C byte object whose
-constructor is 0x0017A2A0): it belongs to that object, not to this one.
 */
 
 #include "ThreadFactory.hpp"

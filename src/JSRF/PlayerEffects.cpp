@@ -16,10 +16,9 @@ float constants sit just before the vtable 0x1CD2E0 (0x1CD2D0-0x1CD2DC).
 Folded bodies. The bodies shared by several vtables are written in each
 class: Exec1Event (0x96F60, six classes), DrawListEvent (0x967B0, four
 classes), and Exec1Default (0x96980) and DrawListDefault (0x96F80) of
-CFadingRibbon and CFadingRibbonAlt_MAYBE. Each has one
-claim with a `// Symbol:` pin on one copy (LTCG::...); the
-other copies carry no address, and match.py accepts the vtables that point at
-the surviving body as identical-code folds.
+CFadingRibbon and CFadingRibbonAlt_MAYBE. Each is given its address on one copy; the
+other copies carry none, and the vtables that point at
+the surviving body are identical-code folds.
 */
 
 #include "PlayerEffects.hpp"
@@ -642,7 +641,7 @@ void CSkateRibbon::DrawListDefault(unsigned phase) {
 
 // Draws like DrawListDefault while the player is in movement state 0x1B. One
 // body for CSkateRibbon, CFadingRibbon, CSkateRibbonAlt_MAYBE and CFadingRibbonAlt_MAYBE (the
-// linker folded the copies); only the first has a claim.
+// linker folded the copies); only the first has an address.
 // Address: 0x000967B0
 // Status: matching
 // Symbol: ?DrawListEvent@CSkateRibbon@@UAEXI@Z

@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/PlayerCameraModes.cpp
-Object 0x000A2820-0x000A506F (provisional name): PlayerCamera without its
+Object 0x000A2820-0x000A506F: PlayerCamera without its
 Exec0Default: destructor, Exec1Default, the draw function, the helpers of the
 camera modes, the constructor and the scalar deleting destructor, and the
 camera's data.
@@ -8,19 +8,6 @@ PlayerCamera keeps a mode (field mode, 0 to 14). Three tables of member
 functions select per mode what runs when the mode is entered (g_modeEnterFunctions),
 in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions).
 
-Object edges. The object starts at ~PlayerCamera (0x000A2820), which opens
-with an EH frame (handler 0x00188098) after the last CPlayer helper
-TickWallride (ends 0x000A2811, padding to 0x000A2820). The .rdata constants
-are in first-use order (0x001CD558 by the draw function, 0x001CD55C and the
-literals labelled g_cameraMinDist/g_cameraMaxDist first by ChaseCameraKeepDistance,
-0x001CD568 by UpdateFirstPerson), right after the PlayerCamera vtable. The object
-ends with the scalar deleting destructor 0x000A5050: the constructor is
-defined first, is the first to need ~CDrawBase and calls PlaceBehindPlayer, so it
-waits, and with it the scalar deleting destructor behind it. Exec0Default and
-the functions of the modes (0x000A5070-0x000A610F) are the next object
-(PlayerCamera.cpp): they keep their bytes without this file's functions
-beside them, and none of them calls anything behind itself that would have
-made it wait here.
 */
 
 #include "PlayerCameraModes.hpp"

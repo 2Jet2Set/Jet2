@@ -11,15 +11,6 @@ can lie: the French text, then the Japanese ones last first (the English ones ar
 pooled). Their .data follows the menu's in definition order, where static tables of the reading
 function would come out last named first.
 
-Evidence for the edges. The code before (GraffitiMenuPages, members of CGraffitiMenu) has no exception
-handler; this object starts with a constructor (the first store of the vtable 0x001DE828, the
-handler 0x0018A2A6; its funclet block follows the one of the previous object). The end: the
-constructor 0x001346F0 calls the constructor of the camera, 0x00135290, and Exec0Default 0x00134F00
-calls 0x00135B40; DrawListDefault 0x00134B30 calls 0x001357A0. Callees are emitted before their
-callers in an object (docs/layout.md), so these forward calls put an edge in 0x00134F00-0x00135290,
-and CVersusTagCamera (0x00135130-0x0013530E: its destructor, constructor and scalar deleting
-destructor) is not split, which leaves 0x00135130.
-
 0x00134D70 is a function of its own, not part of Exec0Default (which tail-calls it).
 */
 

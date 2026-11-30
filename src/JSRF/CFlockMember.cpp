@@ -3,21 +3,6 @@ Object 0x000D4470-0x000D516D: the mission object CFlockMember (vtable
 0x001CE478, 0x3D0 bytes), one of a flock that the factory 0x000D4F40 makes for
 a mission object, the sound callback that the factory stores in its owner, and the factory.
 
-Evidence for the edges. The previous object, CTrailWalker (CTrailWalker),
-ends with the state 0x000D4440 (0x000D446A); 0x000D4470 is the sound callback
-that the factory 0x000D4F40 stores in its owner (0xE8), the counterpart of
-RequestEventSound, and its jump tables (0x000D4558, 0x000D457C) end at 0x000D458F.
-0x000D4590 is the constructor of CFlockMember, which the factory calls (it
-allocates 0x3D0 bytes). This object holds the callback, the constructor, the
-destructor 0x000D47B0 (stores both vtables, 0x001CE478 and 0x001CE46C at 0x44,
-and jumps to ~CPathEnemy), the overrides of slots 16 (0x000D47D0), 17
-(0x000D47F0, the body of CPathEnemy's, which the linker folds into this
-copy) and 46 (0x000D4860), 59 vcall thunks (0x000D4B90 ...
-0x000D4F30, 16 bytes each, for the tables of member pointers of
-CPathEnemy; not written), the factory, and the scalar deleting destructor
-0x000D5150 (slot 0). The function after it, 0x000D5170, is a state function of
-CTrailWalker again (TrailWalkerStates).
-
 Order. The callback, the factory that stores it, then the class. The factory
 waits for the constructor behind it, so it comes out behind the thunks, which
 end the first pass, and ahead of the scalar deleting destructor. Its data (0x00216A90-0x00216DC7: two tag
@@ -324,8 +309,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // block in front of the body of the hit of kind 0 with its own epilogues,
 // where the original aligns the loop (mov edi, edi) and puts that body first,
 // ending it with a jump to the loop epilogue (the returns are breaks). The side
-// test is written as >= (BounceRight in the then-arm). Found by permute.py, reduced
-// by llm_permute --tidy and by hand.
+// test is written as >= (BounceRight in the then-arm).
 void CFlockMember::HandleContacts() {
 	if (this->hitState_MAYBE == 0) {
 		CPathEnemy::HandleContacts();

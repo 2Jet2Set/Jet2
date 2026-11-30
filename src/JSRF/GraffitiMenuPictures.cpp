@@ -5,12 +5,6 @@ quads, then the small action CGraffitiTagBoard (vtable 0x001D9118): its construc
 which prepare and release them on the menu, DrawStateHint, the scalar deleting destructor
 0x00121960 (generated), Exec0Default and DrawListDefault (the steps of the tag board).
 
-Edge evidence. The unit before is the camera action CGraffitiCamera (GraffitiCamera.cpp), whose
-scalar deleting destructor ends at 0x00120417; this unit starts with a member of CGraffitiMenu that
-no function of that class calls (the constructor of CGraffitiTagBoard at 0x001216F0 and the constructor
-of the next class CGraffitiEditor at 0x001244E0 call it with the menu in ecx). The unit ends with
-DrawListDefault of CGraffitiTagBoard (slot 3) at 0x0012223B; members of CGraffitiMenu follow in
-GraffitiTagEdit.cpp.
 */
 
 #include "GraffitiMenuPictures.hpp"
@@ -216,7 +210,7 @@ void CGraffitiMenu::DrawListEntries(int index) {
 // The x87 work follows the expression shapes: the second vertex computes its scaled width and reads its
 // top into locals first, the third multiplies scale by the height, and the fourth adds x before the
 // scaled width; the one-line forms schedule six instructions differently (the integer copies of u and v
-// against the floating point work of the second vertex). Found by permute.py, reduced by llm_permute --tidy.
+// against the floating point work of the second vertex).
 // Draws the quad of the row of this size index, in the colour, with the texture keyB.
 void CGraffitiMenu::DrawRowQuad(int index, D3DCOLOR colour) {
 	float u = g_picturePositions[index].x;

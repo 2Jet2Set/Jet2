@@ -2,22 +2,6 @@
 MUSASHI, 0x00176150-0x0017669D: the class factory of the stream objects of the sound library
 (vtable 0x001E3F1C) with its creation functions and entry points, see StreamFactory.hpp.
 
-Evidence for the edges. The factory vtable 0x001E3F1C (6 slots) holds QueryInterface 0x00179350,
-AddRef 0x00177FE0 and Release 0x001664D0 (shared library bodies), CreateInstance 0x00176170,
-LockServer 0x00176500 and the scalar deleting destructor 0x00176150, the first function of the
-object. The object has the layout of the other class factories (CInputClassFactory.cpp,
-SoundSystemFactory.cpp): scalar deleting destructor, CreateInstance, the creation functions (here
-four, 0x00176280 to 0x00176460, one per interface id that CreateInstance accepts), LockServer
-and the three entry points 0x00176530 (the class factory for the class id 0x001E3F74),
-0x001765B0 (CoCreateInstance) and 0x00176630. The creation functions call the constructors
-0x00176CA0, 0x00177280, 0x00177C40 and 0x00178B70: forward calls, so object edges; the first is
-the file object (CBufferedFile.cpp, from 0x001766A0, the next function after the last entry
-point). The proposal's edge at 0x00176500 (LockServer) is inside this object: LockServer is
-slot 4 of the vtable above and the creation functions come before it, as in the other factories.
-The previous function, 0x00175F60, is the Clone slot of the class CMemoryStream (vtable
-0x001E3EA8, slots 14 to 17 are 0x00175D60, 0x00175DC0, 0x00175F60, 0x00175C90) and belongs to
-the object of that class (CMemoryStream.cpp), not to this one.
-
 */
 
 #include "StreamFactory.hpp"

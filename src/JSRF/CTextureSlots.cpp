@@ -1,10 +1,6 @@
 /* JSRF Decompilation: JSRF/CTextureSlots.cpp
-Object 0x0006E000-0x0006E90F (provisional name): CTextureSlots, texture
+Object 0x0006E000-0x0006E90F: CTextureSlots, texture
 slots by key.
-
-Object edges: CPointRegistry (CPointRegistry) ends in front of the constructor;
-nothing ties this class to the next functions (Timer at 0x0006E910), and the
-cut at 0x0006E910 follows tools/objects.py.
 
 Order. The constructor and the five small members use nothing defined behind
 them and come out first. The scalar deleting destructor waits for the

@@ -2,18 +2,7 @@
 Object 0x000B99D0-0x000BAC1F: the helpers the stage object actions share, the
 two factories for the stage objects (SpawnStageObject for kinds 6 to 0x17,
 MakeStageObjects for kinds 0 to 7) and the sound and model-slot functions that
-follow them. Evidence for the edges: the previous object, CStageHitObject
-(CStageHitObject), ends at 0x000B99CC; the next object starts with the
-vtable-storing destructor 0x000BAC20 of CStageObjectManager
-(CStageObjectManager.cpp), which no function of this object calls.
-Evidence that the run is one object: FindNthMesh (0x000BA4C0) matches only
-with NthMesh (0x000B9C20) compiled in the same unit (the caller keeps
-ecx across the calls because VC7 knows what the callee clobbers, see
-docs/compiler.md), SetupModelSlot calls the three statics SlotBitsKind1,
-SlotBitsKind2 and SlotBitsKind3 that take their argument in eax (a register
-convention that VC7 gives only to functions with internal linkage), and the
-run has one set of unwind funclets (0x00188479 SpawnStageObject, 0x001884D2
-MakeStageObjects). The two halves on either side of 0x000BA246 cannot be compiled apart.
+follow them.
 The functions are in original address order. Both factories need the
 constructors of classes that are not recovered (CStageHitEffect, CKnockableObject,
 CPlayerMarker, CStageCarObject and, for MakeStageObjects, CBouncingStageObjects): declared in
@@ -194,7 +183,7 @@ void PassMeshTextures(ProgressMesh * mesh, DWORD materialData) {
 // store through out), the counts are tested with > 0, the object flag is set ahead of the distance, and the flags
 // are tested bit by bit, which the compiler joins into one test of 3.
 // The first contact's flags are read once into a local and tested twice, bit by bit for the distance and as & 3
-// for the flag: the second test is one more reference to the flags' register, which gives the flags ecx and out ebx.
+// for the flag.
 int PickContact(SegmentHits * list, void * * out) {
 	float flaggedDistance = -1.0f;
 	int flagged = 0;

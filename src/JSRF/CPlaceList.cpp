@@ -1,20 +1,7 @@
 /* JSRF Decompilation: JSRF/CPlaceList.cpp
 Object 0x000DA940-0x000DAC8F: the action CPlaceList (vtable 0x001CE6A0, 0x48
 bytes), which keeps a list of places made from a record, and the element class
-CPlace (vtable 0x001CE6E0) of the list. Evidence for the edges: 0x000DA8D0,
-the last slot of the previous object (CSoundTrail), ends at 0x000DA93C;
-0x000DA940 stores the vtable 0x001CE6A0 and calls the base destructor (exception
-handler 0x00188CA8) and is the destructor of this class, which comes first
-(the constructor 0x000DAB10 shares its handler and follows the slots), then the
-slot 0x000DA9B0 of the vtable, the five functions of the element class (0x000DAA40
-is slot 5, 0x000DAA70 to 0x000DAB00 are slots 0 to 3; the table of pointers
-to them at 0x002174BC made the compiler emit the vcall thunks 0x000C2F50 to
-0x000C2F80, which the linker folded into those of the effect classes), the
-constructor 0x000DAB10, the scalar deleting destructor 0x000DABE0, the inline
-scalar deleting destructor of the elements 0x000DAC00 and the factory
-0x000DAC20 (handler 0x00188CCB, allocates 0x48 bytes). The next function,
-0x000DAC90, is the constructor of another class (vtable 0x001CE6F8,
-CTrailEffect).
+CPlace (vtable 0x001CE6E0) of the list.
 
 Order. The action is written constructor, destructor, Exec0Default, then the
 element class with its constructor and destructor inline behind its methods,

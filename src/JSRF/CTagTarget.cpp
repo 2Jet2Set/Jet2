@@ -5,18 +5,6 @@ each entry of the record of a mission object. It derives from CActBase and
 from the path node CPathNode, like CPathThrower_MAYBE, and overrides the slots
 below.
 
-Evidence for the edges. The previous object is SprayerPhases (the phases of
-CSprayer), whose last function 0x000ED3C0 ends at 0x000ED417. 0x000ED420
-is the destructor of the vtable 0x001CEF68 (slot 0 is the scalar deleting
-destructor 0x000EDA10; both vtables are stored first, exception handler
-0x001891F8, which the constructor shares). Then come Exec0Default
-(0x000ED4D0), Exec1Default (0x000ED570), DrawListDefault (0x000ED670),
-DrawListFreezeCam (0x000ED730), the constructor (0x000ED7E0), the scalar
-deleting destructor and the factory 0x000EDA30 (exception handler 0x0018921B),
-which ends at 0x000EDAF3; the factory is listed at 0x00215DC0 in the table of
-the factories. The slot 15 and the empty slots are folded bodies (0x000B3DE0,
-0x00011C90, 0x00011C80). 0x000EDB00 is the sound callback of the next object
-(CTagWalker_MAYBE). Data: 0x0021A1A8-0x0021A307 (the mark and the tag).
 */
 
 #include "CTagTarget.hpp"

@@ -4,15 +4,6 @@ eACTID_GRAFFITIMENU) for the colour picker: they make, free and clear its textur
 step its cursor (0x12BE10), paint the cursor into the texture (0x12C010) and draw the picker
 (0x12C500). Functions are in original address order; compiled alone, the object emits them in that
 order.
-
-Edge evidence.
-- Start: see GraffitiMenuTypes.cpp; an edge lies in (0x0012B280, 0x0012BDA0] and is taken before
-  0x0012B530 as tools/objects.py does (the bytes do not decide between 0x0012B530 and 0x0012BDA0).
-- End: see GraffitiTagSave.cpp; the strings of the next object's tables lie in .rdata behind this
-  object's constants (7.0f at 0x1DDA68, 368.0f to 420.0f), so an edge lies in (0x0012C500,
-  0x0012CB40], and it is taken at 0x0012C9D0.
-- No function in the object has an exception handler, and every call between its functions goes to a
-  lower address.
 */
 
 #include "GraffitiMenuTypes.hpp"
@@ -215,8 +206,8 @@ void CGraffitiMenu::InputColourPicker() {
 // of the outline and the 20 by 20 picture at (200, 50) in the colour that is picked, then counts the
 // frames of its blink. The loops are rolled in the source: VC7 unrolls them by 5 and by 4 as the original.
 // `offset` is one local of the whole function: declared in each loop, it renumbers the temporaries and the
-// second unrolled copy of the second picture gets [ebx + eax + k] addresses instead of [eax + ebx + k]
-// (family 7). The second picture is 20 rows high (the original's row bound is 0xCB24 + 20 * 0x400).
+// second unrolled copy of the second picture gets [ebx + eax + k] addresses
+// The second picture is 20 rows high (the original's row bound is 0xCB24 + 20 * 0x400).
 void CGraffitiMenu::DrawColourPickerCursor() {
 	BYTE * locked;
 	UINT offset;

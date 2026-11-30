@@ -4,22 +4,6 @@ Object 0x000F74E0-0x000F7AED: the action CScreenBars (vtable 0x001CF338,
 constructor and destructor), the bars that slide in from the top and the bottom
 of the screen (a cut-scene border) and the functions that set it by its action
 id 0x1164.
-
-Evidence for the edges. The previous object, AnimatedSprite, ends with the
-scalar deleting destructor 0x000F74C0 (0x000F74DD). 0x000F74E0 is the
-destructor of the vtable 0x001CF338 (it stores the vtable, releases the COM
-child and jumps to the base destructor), followed by Exec0Default (slot 1,
-0x000F7540, jump table 0x000F7708), DrawListDefault (slot 3, 0x000F7720), the
-helper 0x000F77F0 that places the bars, the four setters of the action
-0x1164 (0x000F78C0-0x000F7920), the constructor 0x000F7990, the scalar deleting
-destructor (slot 0, 0x000F7AD0, a COMDAT: it follows the code of the object,
-which is how the compiler places it in the units where its position is known).
-The next function, 0x000F7AF0, is regular code again: it makes the action
-(exception handler 0x001894AB) and starts the next object (CSpriteChild). The
-vtable is 0x001CF338-0x001CF377;
-the constant 480.0f of the bars follows it at 0x001CF378. The slots 4 to 15
-are the inline copies of the event passes (0x000AECC0, 0x000B3DE0) and the
-base bodies (0x00011C90).
 */
 
 #include "ScreenBars.hpp"

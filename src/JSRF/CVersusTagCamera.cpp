@@ -3,19 +3,6 @@ Object 0x00135130-0x001362FF: the camera CVersusTagCamera (vtable 0x001DE938, ac
 constructor of CVersusTagSelect) and the middle part of CVersusTagSelect (VersusTagSelectStart.hpp): the rows of
 the tag lists, the input of the players, the name of the save of a tag and the reading of the tags
 from the memory units and the hard disk.
-
-Evidence for the edges. The start is argued in VersusTagSelectStart.cpp (forward calls from 0x001346F0,
-0x00134B30 and 0x00134F00). The end: 0x001358B0 calls 0x00136350 and 0x00136270 calls 0x00136550 and
-0x00136580 (plain call instructions in the XBE, plain member calls in the source), so an edge lies
-in 0x00136270-0x00136350. The edge is put at 0x00136300 (as tools/objects.py does): 0x00136300
-(called from 0x00134970, it calls 0x00136070) matches in either object, so the bytes do not decide
-between 0x00136300 and 0x00136350.
-The handler of the constructor of CVersusCamera (0x001374F0) has a copy of the ~CDrawBase block of
-the camera's constructor 0x00135290, so they are in different objects: the same edge satisfies it
-(tools/objects.py puts that cut at 0x00135310 only because it places EH-block cuts before
-forward-call cuts). The order of the private .data/.bss globals resets at 0x00135DF0, 0x00136C30
-and 0x00136E90 (a weak signal: the order of definitions, not of functions); no call needs an edge
-there.
 */
 
 #include <string.h>

@@ -1,14 +1,5 @@
 /* JSRF Decompilation: JSRF/CKnockableObject.cpp
 Object 0x000BF0C0-0x000BFF5D: the action CKnockableObject (vtable 0x001CDBA0).
-Evidence for the edges: the vtable stores are in the constructor (0x000BF0C0)
-and the destructor (0x000BF340), which share one exception handler block
-(handler 0x001886b8); slots 0 to 3 are the scalar deleting destructor (0x000BFF40,
-which calls 0x000BF340) and the three methods 0x000BF3B0, 0x000BFA20 and
-0x000BFD70; slots 4 to 6 and 12 to 15 are the folded bodies at 0x000AECC0,
-0x000AEE80, 0x000AE660 and 0x000B3DE0. The previous function, 0x000BEA80,
-makes CPlayerMarker (its own vtable and exception handler block). The next
-function, 0x000BFF60, is not referenced by this vtable: it is the constructor
-of the plain class of GraphSearch.
 */
 
 #include "CKnockableObject.hpp"

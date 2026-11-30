@@ -584,10 +584,7 @@ D3DCOLOR CStageRegions::PackRgb(float * colour) {
 // Address: 0x0006AF00
 // Status: matching
 // The rail entries are indexed in place (a pointer local loads the offset
-// before forming the entry address). The vertex store of the collision
-// groups goes through a local (groupList): without it the rail loop's entry
-// address comes out as lea [ebx + edx] instead of the original [edx + ebx]
-// (found by permute.py).
+// before forming the entry address).
 // Relocates the offsets of the stage file and allocates the model tables.
 StageBin::StageBin(void * stgBinBuf) {
 	UINT i;

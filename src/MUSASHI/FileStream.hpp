@@ -8,11 +8,11 @@ The slots are those of IFileStream (CWave.hpp, not included: it declares a secon
 CMemoryStream): open (slot 3), read, seek, position,
 length, name, and so on. The object passes every call on to one of two inner streams: a memory
 stream (IMemoryStream of CMemoryStream, +0x0C, made by CreateMemStreamFromBuffer from a buffer) or a file stream
-(CLoopingStream of unit_00177DB0, +0x10, opened with a path). A read that carries the flag 0x20
+(CLoopingStream, +0x10, opened with a path). A read that carries the flag 0x20
 is asynchronous: it records the request (+0x24 to +0x34) and arms a timer object (+0x14) whose
 callback (0x00178280) calls ReadNextChunk, which reads one chunk (+0x38 bytes) per tick and signals
 the event objects +0x18 and +0x1C when it is done. The objects at +0x14, +0x18, +0x1C and +0x20
-are made by StartAlertableThread and MakeNamedEvent (not understood yet) and are only used through a few
+are made by StartAlertableThread and MakeNamedEvent and are only used through a few
 slots, typed here by the slots the code calls.
 */
 

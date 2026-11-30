@@ -1,17 +1,6 @@
 /* JSRF Decompilation: JSRF/CPlacedModel.cpp
 Object 0x000D5E60-0x000D62BD: the effect CPlacedModel (vtable 0x001CE5B0)
 and the factory that makes one per placement (0x000D6200).
-
-Evidence for the edges. The previous object (TrailWalkerStates) ends with the
-state function 0x000D5E20 and its switch tables; 0x000D5E60 is the
-constructor of CPlacedModel (it stores the vtable 0x001CE5B0, 0xA0 bytes,
-which the factory 0x000D6200 allocates). The destructor 0x000D5FA0, the slots
-0x000D6020, 0x000D6090, 0x000D6130 and 0x000D6190, and the factory follow;
-the scalar deleting destructor 0x000D62A0 (slot 0) ends the object at
-0x000D62BD. The function after it, 0x000D62C0, is the first function of the
-next object. The constructor and the destructor share the exception handler
-0x00188B88. The sphere data (0x00216E28, 0x00216F00) follows the table of
-states of TrailWalkerStates.
 */
 
 #include "CPlacedModel.hpp"

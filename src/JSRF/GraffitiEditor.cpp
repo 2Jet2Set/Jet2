@@ -3,12 +3,6 @@ Object 0x001244E0-0x00124B1F: the graffiti editor action CGraffitiEditor (vtable
 destructor, the helpers from 0x001247F0 and the scalar deleting destructor 0x00124B00 (slot 0), with the tag
 names, the default tags and the tag files the editor reads. DrawListDefault and Exec0Default are the next
 object's (CGraffitiEditor).
-
-Edge evidence. The constructor 0x001244E0 and destructor 0x00124700 share the handler 0x0018A1D8, a copy of
-CGraffitiTagBoard's 0x0018A1B8, so the two are in an object of their own. The members of CGraffitiMenu ahead of
-the constructor are another object (GraffitiTagEdit): their constants (0.2 and -0.05f, of InputTurn and InputMove)
-lie in the image ahead of the strings of the tag names, which are data of this object and come out first in it,
-and the vtable behind them.
 */
 
 #include "GraffitiTagEdit.hpp"

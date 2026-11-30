@@ -3,11 +3,6 @@ Object 0x00065940-0x00065CAF: the input state. initInputs clears g_inputs and
 asks CMusashi to read the pads, readInput turns CMusashi's pad state into
 g_inputs once per frame, setStartButtonStatesToZero clears the "armed" flags.
 
-Edges. The part in front is CSysPlaneRegionManager (PlaneRegionManager.cpp), whose
-scalar deleting destructor ends at 0x6593E. The part behind starts at 0x65CB0
-(CSysRouteSectionManager, vtable 0x001CB0A0); the two floats of readInput (0x001CB098,
-0x001CB09C) lie in .rdata between the vtables of those two objects, and this
-object defines no vtable.
 */
 
 #include "PadHost.hpp"

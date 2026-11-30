@@ -3,17 +3,6 @@
 MUSASHI, object 0x00176D30-0x001772BF: the windowed stream CWindowedStream (vtable 0x001E3FB0) of
 the sound library, see CWindowedStream.hpp.
 
-Evidence for the edges. The start: the file object CBufferedFile (CBufferedFile.cpp) ends with its
-scalar deleting destructor at 0x00176D2D; 0x00176D30 is slot 3 of the vtable 0x001E3FB0 (the
-vtable that the constructor 0x00177280 and the scalar deleting destructor 0x00177220 store; the
-class factory CStreamFactory makes the class with that constructor, 0x00176320, a forward call).
-The vtable has 13 slots: QueryInterface 0x00177190, AddRef 0x00177FE0 (shared), Release
-0x00165E90 (shared), 0x00176D30, 0x00176F70, 0x00176E30, 0x00176EC0, 0x001773E0 and 0x00177400
-(the forwarding bodies of the next object, inline here), 0x00177120, 0x00177080, 0x001770D0
-and the scalar deleting destructor 0x00177220. The constructor 0x00177280 is the last function:
-the next function 0x001772C0 is slot 3 of the vtable 0x001E3FE4 (LoopingStream.cpp), whose
-slot 3 makes this class (0x00177318 calls the constructor 0x00177280).
-
 Order. The destructor is written ahead of the constructor and the object is compiled with /Ob2, as /O2 gives, so the
 scalar deleting destructor has the destructor's body expanded in it; the destructor's own copy,
 which nothing calls, is left out by the linker. The

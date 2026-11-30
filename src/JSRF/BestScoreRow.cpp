@@ -4,11 +4,6 @@ garage menu in original address order: the destructor (a store of the vtable and
 base destructor), Exec0Default (slot 1), DrawListDefault (slot 3), the split of the time
 SplitTime, the constructor (it stores the vtable at 0x0011F1F7; the exception handler 0x0018A138
 serves it) and the scalar deleting destructor (slot 0).
-
-Edge evidence. The previous object ends with the setter SetMessage and the scalar deleting
-destructor 0x0011ED80 of CSaveConfirmMenu. The constructor is among the members, as in the class
-CStageScores (0x0011A210), because it is written after the functions that it calls. The unit ends
-where the constructor of the next class (CGarageMusicPage, 0x0011F3C0) starts.
 */
 
 #include "BestScoreRow.hpp"

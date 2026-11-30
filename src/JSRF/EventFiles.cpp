@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/EventFiles.cpp
-The object after FileTypeReaders: the order the compiler emits FileTypeReaders in ends there.
+FileManager's enemy free function and the event file readers.
 */
 
 #include <string.h>
@@ -318,7 +318,7 @@ void * FileManager::getEvent(UINT id, UINT y, UINT z) {
 // function-scope length for the three name loops give the original's three temporaries
 // (block-scope counters swap the actor index and the strength-reduced actor offset, and the
 // scene counters with length); i declared before name and the three BOOL tests (has94,
-// hasF8, has44, found by permute.py) give the [esi + eax] operand order of the strcpy after
+// hasF8, has44) give the [esi + eax] operand order of the strcpy after
 // the 0x18 byte block. The name after the block is copied from filePos + 6 before filePos
 // advances, which puts add ebx, 0x18 after the rep movsd.
 static void parseEventDatScene_LTCG(UINT * fileBuf, EventInfo * eventInfo, eLANGUAGE lang) {

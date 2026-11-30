@@ -1,14 +1,6 @@
 /* JSRF Decompilation: JSRF/CClearSprites.cpp
 Object 0x0010F870-0x0010FD2D: the action CClearSprites (vtable 0x001D2538, 16 slots; the
 exception handler 0x00189CE8 serves its constructor).
-
-Evidence for the edges. The previous object (vtable 0x001D24F0, MissionMenuLabel) ends with its scalar
-deleting destructor 0x0010F850; 0x0010F870 is a constructor that stores the vtable 0x001D2538 (at
-0x0010F8AD, handler 0x00189CE8), followed by the destructor 0x0010F950, Exec0Default (slot 1,
-0x0010F960, jump table 0x0010FA48), DrawListDefault (slot 3, 0x0010FA60), two small methods
-(0x0010FCE0, 0x0010FD00) and the scalar deleting destructor 0x0010FD10 (slot 0). 0x0010FD30 is a
-constructor that stores another vtable (0x001D2580, CResultCounters). Slot 6 is the inline draw pass
-of the events (0x000B3DE0), slot 4 the inline Exec0 pass (0x000AECC0); the others are the base bodies.
 */
 
 #include "CClearSprites.hpp"

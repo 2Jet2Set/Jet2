@@ -3,21 +3,6 @@ The object 0x000FD870-0x000FDF2D: the action CMessageWindow (vtable 0x001D1BA8,
 17 slots, 0x90 bytes), the part of a transmission window that the windows
 (CFramedTransmission, CUnframedTransmission) share.
 
-Evidence for the edges. The previous object (CEffectModel, EffectModel) ends
-with its scalar deleting destructor 0x000FD850. 0x000FD870 is a constructor that
-stores the vtable 0x001D1BA8 (exception handler 0x001895F3), then the destructor
-0x000FD9B0 (handler 0x00189608, which stores the vtable again), slot 1
-(Exec0Default 0x000FDA20, with the jump tables 0x000FDC98 and 0x000FDCB0 after
-it), slot 3 (DrawListDefault 0x000FDCD0, jump tables 0x000FDDA4 and 0x000FDDB0),
-slot 16 (0x000FDDC0), a setter (0x000FDDE0), a method that makes and removes the
-sprite child (0x000FDDF0, listed as a method of CMessageWindowOwner because the
-message box finds its owner with getParentAction) and the scalar deleting
-destructor 0x000FDF10 (slot 0). The vtable 0x001D1BA8 ends with slot 16 at
-0x001D1BE8; the next object is CMessageWindowManager (vtable 0x001D1BF0,
-whose destructor 0x000FDF30 follows after 0x000FDF2D). Slots 4-15 are the inline
-copies of the event passes (0x000AECC0, 0x000B3DE0) and the base bodies
-(0x00011C90, 0x00011C80); slots 7 and 8 (the covered pause) are the base's.
-
 The table at 0x0021FEC0 (six pairs of floats, the places of the message boxes)
 is data of this object; the data after 0x0021FEEF belongs to the next object.
 */

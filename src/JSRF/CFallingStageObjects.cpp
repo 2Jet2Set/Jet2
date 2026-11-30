@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CFallingStageObjects.cpp
-Object 0x000A82D0-0x000A873F (provisional name): CPlayerSlots. Its
+Object 0x000A82D0-0x000A873F: CPlayerSlots. Its
 scalar deleting destructor waits for the destructor, defined behind the
 constructor, and ends the object.
 */

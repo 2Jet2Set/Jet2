@@ -2,11 +2,6 @@
 Object 0x0011BAD0 (constructor 0x0011BAD0-0x0011BC9E): the action CMainPage (vtable
 0x001D8638; the exception handler 0x0018A058 serves its constructor).
 
-Edge evidence. The previous object (CCharacterSelectOverlay) ends with Exec0Default at 0x0011BAAB.
-The constructor is followed by the destructor 0x0011BCA0 (only a store of the vtable 0x001D8638
-and a jump to the base destructor), which is the next proposed object (U168), so the proposal
-cuts a class in two: the destructor, Exec0Default (0x0011BCB0), the scalar deleting destructor
-(0x0011C050) and DrawListDefault (0x0011C070) of the same class belong to this object.
 */
 
 #include <string.h>

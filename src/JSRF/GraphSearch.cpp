@@ -1,14 +1,6 @@
 /* JSRF Decompilation: JSRF/GraphSearch.cpp
 Object 0x000BFF60-0x000C0468: the plain class GraphSearch, a search over a
-graph of boxes. Evidence for the edges: the previous function, 0x000BFF40, is
-the scalar deleting destructor of CKnockableObject (CKnockableObject). The four
-functions here take this in ecx, are not referenced by any vtable, and
-0x000BFF60 (which sets up the fields) is called by the initializer at
-0x000C04D0 and not by any function of the preceding object; 0x000C02D0 calls
-0x000C0050 and 0x000C0050 does not call 0x000BFF80, which only the class's
-users call. The next function, 0x000C0470, is
-CMissionObjectManager::Exec0Default, a method of a class with a vtable
-(its constructor stores that vtable in another object).
+graph of boxes.
 */
 
 #include "GraphSearch.hpp"

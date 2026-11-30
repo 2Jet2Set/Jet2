@@ -5,17 +5,8 @@ buffers of the editor (0x1303F0-0x1307C0), steer the brush (0x1308B0, 0x1308D0),
 them into the picture (0x130BA0-0x1316F0), draw the cursor and the picture (0x131720, 0x131F60), draw the
 quads of the board (0x1320E0, 0x132290), make and free the size quads (0x132550, 0x132580), count down
 the grains of the slots (0x1325B0), draw the pen strokes (0x132600, 0x1328D0) and step the editor
-(0x132BC0). Functions are in original address order; compiled alone, the object emits them in that order.
+(0x132BC0). Functions are in original address order.
 
-Edge evidence.
-- Start: see GraffitiTagSave.cpp; the edge lies in (0x0012F600, 0x001308D0] and is taken at 0x001302B0.
-- Same object: StepEditor (0x00132BC0) calls MoveBrush (0x001308D0) and StartGrain (0x00130BA0) without
-  reloading ecx between them, so MoveBrush is compiled in this object.
-- End: the menu pages from 0x00132D60 on are the next object (GraffitiMenuPages). Its tables of digits and tag
-  sizes are its own data: their strings lie in the image behind this object's one constant of its own,
-  15000.0f (0x1DE128, DrawSizeQuad), where only another object's data can lie, and their .data follows this
-  object's at 0x0022C608. The edge lies in (0x00132BC0, 0x00133450] and is taken at 0x00132D60, where the
-  pages of the menu start.
 */
 
 #include "GraffitiMenuTypes.hpp"
@@ -288,7 +279,7 @@ void CGraffitiMenu::MoveBrush() {
 // Status: matching
 // The original reloads this->tool after the store of the speed and never uses it: the remains of a test on
 // the tool whose two arms are the same, merged after register allocation (compare and jump gone, the load
-// kept). The tested value is unknown (4 is a placeholder); the arms must hold the two stores in this order,
+// kept). The tested value is unknown; the arms must hold the two stores in this order,
 // with the store of +0x08 after the test (in the arms it gives other registers, the count alone merges
 // early and leaves no load). The life added in each arm of the still test (not once after it) gives the
 // original's this in esi and the extra life in ebx.
@@ -412,8 +403,7 @@ void CGraffitiMenu::PaintGrain(int index) {
 // ebx from the slot), which a plain if/else or ternary turns into setcc/lea, a switch into dec/je and a
 // default-then-if into a hoisted store. The shape is an else-if on another member whose two arms are the
 // same: VC7 merges them after the if-conversion pass and drops the second compare (a compare in memory,
-// so nothing is left of it). The member and value tested there are unknown (the tool and 0 are
-// placeholders); testing +0x1CC again keeps its load in a register. The loop body matches (the stamp test
+// so nothing is left of it). The member and value tested there are unknown; testing +0x1CC again keeps its load in a register. The loop body matches (the stamp test
 // as two nested ifs, the first bounds test in a BOOL).
 // Paints the brush into the picture: for each pixel of the stamp (32 by 32) or of the bitmap of the tool (24 by
 // 24) that lies inside the texture at the brush position, writes the colour and the alpha (or clear for the

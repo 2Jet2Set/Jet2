@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CGizaProgress_MAYBE.hpp
-Classes of the object at 0x0003D790 (provisional name until evidence names the
-object): CGizaProgress_MAYBE, a Progress with a lit, camera-faded look (the big
+Classes of the object at 0x0003D790: CGizaProgress_MAYBE, a Progress with a lit, camera-faded look (the big
 graffiti models the Misc file loader makes), and CLightingAction, the
 lighting action of the mission manager (id 0x00E7), which sets the light
 direction and the MUSASHI light vectors.

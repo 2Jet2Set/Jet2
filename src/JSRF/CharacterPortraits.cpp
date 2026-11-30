@@ -1,12 +1,7 @@
 /* JSRF Decompilation: JSRF/CharacterPortraits.cpp
-Object 0x00115770-0x00116EB7 (proposed by tools/objects.py from the exception
-handler blocks): the destructor and the two passes of the overlay actions
+Object 0x00115770-0x00116EB7: the destructor and the two passes of the overlay actions
 CCharacterPortraits and CScrollingText of the mission menu, then the ADX stream manager
 CTrtADXStreamManagerXbox with the music and voice-line helpers around it.
-
-Edge evidence: the object starts with the constructor of CCharacterPortraits (0x00115770,
-handler 0x00189ED8; 0x00115750 before it is the scalar deleting destructor of
-CPausePage's class).
 */
 
 #include "CharacterPortraits.hpp"

@@ -4,14 +4,6 @@ Object 0x000FF390-0x000FF8DF: three more methods of CMissionOverlay
 and deletes the objects of the screen by kinds, and its two callers
 ClearObjectsIfReady and SetKinds.
 
-Evidence for the edges. The previous object (MissionOverlay) ends with the
-constructor 0x000FF230 and its scalar deleting destructor 0x000FF370, which the
-compiler emits as the last thing of the object that holds the constructor.
-0x000FF390 is a function with its own exception handler (0x001897F2) that stores
-no vtable and is not part of that object (it follows the generated destructor,
-which a function of the same source file would precede). The next object, the
-action with the vtable 0x001D1C70, starts with its constructor at 0x000FF8E0
-(handler 0x00189808). ClearObjectsIfReady and SetKinds call SetObjects.
 */
 
 #include "MissionOverlay.hpp"

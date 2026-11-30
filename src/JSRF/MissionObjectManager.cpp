@@ -1,22 +1,6 @@
 /* JSRF Decompilation: JSRF/MissionObjectManager.cpp
 Object 0x000C0470-0x000C0DFD: the action CMissionObjectManager (vtable
-0x001CDC18) with the free functions that sit among its methods. Evidence for
-the edges: the constructor (0x000C0A90) and the destructor (0x000C0D90) store
-vtable 0x001CDC18; slot 0 is the scalar deleting destructor 0x000C0DE0 (the
-last function), slots 1 to 3 are 0x000C0470, 0x000C0490 and 0x000C04A0, the
-first functions, and slots 10, 11, 12 and 15 are the folded bodies at
-0x000AECC0, 0x000AEE80 and 0x000B3DE0. The functions between them are
-members (this = the action: 0x000C04D0, 0x000C0670, 0x000C0690, 0x000C0B30
-and the record handlers 0x000C07B0-0x000C0A60, called with ecx = this) or
-free functions on the mission objects (0x000C05A0-0x000C06D0, 0x000C0700).
-The previous object, GraphSearch, ends at 0x000C0468 and is a different
-object: its class has no vtable and 0x000C0470 is a slot of the vtable
-stored here; defining the constructor 0x000BFF60 in this file moves the
-unwind data of 0x000C04D0 (the table address is 8 bytes off), which the
-original does not have. The next function, 0x000C0E00, is the constructor of
-a plain class (no vtable) with an exception handler block of its own
-(0x18873B): MissionPlayerState. Exception handler blocks of this object: 0x1886E6
-(0x000C04D0, 0x000C0700), 0x188706 (0x000C0B30), 0x188718 (0x000C0D90).
+0x001CDC18) with the free functions that sit among its methods.
 */
 
 #include <string.h>

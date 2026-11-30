@@ -1,8 +1,8 @@
 /* JSRF Decompilation: JSRF/RoboyMenuFull.cpp
-Object 0x00074D60-0x000776EF (provisional name): CRoboyMenuFull, the full
+Object 0x00074D60-0x000776EF: CRoboyMenuFull, the full
 garage menu, and the global resetHighScores.
 
-The proposed object (tools/objects.py U039) ran to 0x0007820D. The code at
+The code at
 0x000776F0-0x0007820D belongs to CPauseScreen (0x000776F0 is slot 1 of
 its vtable 0x001CCD18, the helpers after it work on its fields and are called
 by its constructor), so it is in PauseScreen.cpp. See that file.

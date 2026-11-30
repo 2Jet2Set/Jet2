@@ -1,13 +1,7 @@
 /* JSRF Decompilation: JSRF/PlayerSnapshot.cpp
 Object 0x000C3B60-0x000C3D8F: the class CPlayerSnapshot, whose only virtual
-function is the destructor (vtable 0x001CDDA0, one slot). Evidence for the
-edges: the constructor (0x000C3B60) and the scalar deleting destructor
-(0x000C3D70, the destructor inlined) store vtable 0x001CDDA0 and nothing else
-does; the previous function, 0x000C3B40, is the scalar deleting destructor of
-CEffectList (CEffectList), whose constructor and destructor store 0x1CDD60;
-the next function, 0x000C3D90, is a slot of the vtable at 0x1CDDB8, another
-class. The two methods are called by name from CMissionObjectManager
-(MissionObjectManager) with the object of g_playerSnapshot in ecx.
+function is the destructor (vtable 0x001CDDA0, one slot). The two methods are called by name from
+CMissionObjectManager (MissionObjectManager) with the object of g_playerSnapshot in ecx.
 */
 
 #include <string.h>

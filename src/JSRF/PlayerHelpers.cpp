@@ -1,23 +1,11 @@
 // CompileFlags: /Ogityb2 /GF /GX /Gy
 // Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
 /* JSRF Decompilation: JSRF/PlayerHelpers.cpp
-The object 0x0007E830-0x000850BC (provisional name): the methods of CPlayer,
+The object 0x0007E830-0x000850BC: the methods of CPlayer,
 geometry helpers used by the player code, and two small classes made by
 other objects (SprayTagTimer and CPlayerHolder).
 
-Object edges. The EH block of ~CPlayer (0x00187DA8) has the same content as
-the one of Opening (0x00187D68), so the object starts here. It ends with
-PlaceOnPath (0x000850BC): from 0x000850C0 on the functions belong to
-CBall (the ball). 0x000850C0, 0x000851A0 and 0x000851E0 write the
-CBall members and call through its state table at 0x0020D9C8,
-whose entries (0x00085CE0 to 0x000860D0) are in the code that follows; the
-constructor 0x00085280 and destructor 0x00085410 share one EH block
-(0x00187E48), and their class's scalar deleting destructor (0x00086180) and
-factory (0x00086110) are past 0x85480. In .data the CPlayer tables end at
-0x0020D923 (g_movementStateFuncs1, the table at 0x0020D8A8 and the bone
-indices at 0x0020D918) and the CBall collider data starts at
-0x0020D924; in .rdata the CPlayer constants end at 0x001CD0BC, before the
-CBall vtable (0x001CD0C0). The object has 79 functions.
+The object has 79 functions.
 
 Order. The file is written from the top down: CPlayer's constructor and
 destructor, the two Exec functions, the draw function, the path and contact
@@ -2919,9 +2907,8 @@ CPlayerHolder::CPlayerHolder(UINT charId, D3DVECTOR * position, int * angles, in
 	}
 }
 
-// Not in the image: the scalar deleting destructor below expands it and the link drops its own copy. It is the
-// first function compiled that stores the class's vtable, which is why the vtable lies ahead of the constants of
-// CPlayer::Exec1Default.
+// The scalar deleting destructor below expands this one. It is the first function compiled that stores the class's vtable,
+// which is why the vtable lies ahead of the constants of CPlayer::Exec1Default.
 CPlayerHolder::~CPlayerHolder() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {

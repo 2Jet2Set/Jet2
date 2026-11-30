@@ -1,21 +1,6 @@
 /* JSRF Decompilation: JSRF/CPlacedEffect.cpp
 Object 0x000DB3E0-0x000DB83D: the effect CPlacedEffect (vtable 0x001CE740, 0x80
 bytes) and the factory that makes one per placement (0x000DB780).
-
-Evidence for the edges. The previous object ends with the methods of the class
-with the vtable 0x001CE6F8 (its scalar deleting destructor 0x000DB310, the
-slots 0x000DB330 and 0x000DB3D0), which end at 0x000DB3DB; 0x000DB3E0 is the
-constructor of CPlacedEffect (it stores the vtable 0x001CE740 and the
-exception handler 0x00188D28, which the destructor 0x000DB520 shares). The
-slots 0x000DB580, 0x000DB5B0 and 0x000DB690 and the factory 0x000DB780
-(handler 0x00188D4B, allocates 0x80 bytes)
-follow, and the scalar deleting destructor 0x000DB820 (slot 0) ends the object
-at 0x000DB83D. The function after it, 0x000DB840, is the sound callback of the
-next object (its switch tables are at 0x000DB8A4 and 0x000DB8C0). The slot 15
-of the vtable is the inline DrawListUncoveredPause folded into 0x000B3DE0. The
-class is the sibling of CPlacedModel (CPlacedModel): the same file entry
-(FileGet(eFILETYPE_ENEMY, 0x11, 0, 0)), the same placement records and the
-same factory, with three models instead of one. It has no data of its own.
 */
 
 #include "CPlacedEffect.hpp"

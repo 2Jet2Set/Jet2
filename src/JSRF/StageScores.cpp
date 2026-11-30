@@ -4,11 +4,6 @@ original address order: the destructor (it deletes the five row children; handle
 Exec0Default (slot 1, handler 0x00189FFB), DrawListDefault (slot 3), the test of a stage's runs
 IsStageComplete (jump table 0x0011A88C and byte table 0x0011A898 after it), the constructor (handler
 0x0018A023) and the scalar deleting destructor (slot 0).
-
-Edge evidence. The previous class (CGridLabel) ends with its scalar deleting destructor 0x0011A1F0-0x0011A20D;
-the next one (CCharacterSelectOverlay) begins with its destructor 0x0011AC40. The constructor is the
-last function, as in the other objects whose class stores its vtable first in the constructor. The
-switch cases of IsStageComplete (0x0011A808, 0x0011A81B, 0x0011A836) are part of the function at 0x0011A6F0.
 */
 
 #include "StageScores.hpp"

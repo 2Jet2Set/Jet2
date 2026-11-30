@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/FileManager.hpp
-Types of the object at 0x0002E740-0x00030D63 (provisional name until evidence
-names the object): the loaders for the graffiti menu files (the Mark files of
+Types of the object at 0x0002E740-0x00030D63: the loaders for the graffiti menu files (the Mark files of
 FileManager::readMark), the loader for the Misc files, and the mission file
 (Bin and Dat) readers of FileManager.
 

@@ -1,18 +1,5 @@
 /* JSRF Decompilation: JSRF/CStageHitObject.cpp
 Object 0x000B8230-0x000B99CC: the action CStageHitObject (vtable 0x001CD998).
-Evidence for the edges: the constructor (0x000B8230) and the destructor
-(0x000B8610) store vtable 0x001CD998; slot 0 is the scalar deleting
-destructor 0x000B9940, which calls the destructor; slots 1 to 3 are
-0x000B9960, 0x000B9980 and 0x000B86E0; slots 4 to 6 and 12 to 15 are the
-folded bodies at 0x000AECC0, 0x000AEE80, 0x000AE660 and 0x000B3DE0 (other
-objects emitted them). 0x000B9960 and 0x000B9980 choose between the state
-functions 0x000B8A60 / 0x000B9270 and 0x000B94B0 / 0x000B97E0 by bit 31 of the
-record's flags; those four are called only from there, so they are members of
-this class, in the original's order (all four follow the draw method).
-The next function, 0x000B99D0, starts another object (StageObjectHelpers.cpp): it
-is called by UpdateSliding, and defining it in this unit makes VC7 emit
-UpdateSliding after it (a caller of a later-defined function is emitted after
-it) and changes that function's code.
 */
 
 #include "CStageHitObject.hpp"
@@ -613,7 +600,7 @@ void CStageHitObject::UpdateSimple() {
 // The float local inY (read once, in the bounce of velocity.y) only renumbers
 // VC7's temporaries: without it the friction products at the end of state 3
 // load data.friction before velocity.x/z (`fld [esi+0x244]`), where the
-// original loads the velocity first (found by permute.py).
+// original loads the velocity first.
 // In state 1 the first touching contact of the stage sets the speed from its
 // normal (clamped to 2.0) and the object goes to state 3; in state 3 a
 // contact with the stage bounces the object off the plane of the triangle.

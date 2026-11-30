@@ -3,11 +3,6 @@ Object 0x00122240-0x001244DF: members of the graffiti menu CGraffitiMenu that ed
 reset, save and restore the layers, step the colours and values, turn, scale and move a part, draw the glyphs,
 the parts, the layer and the keyboard, and read the keyboard.
 
-Edge evidence. The functions before 0x00122240 are the members of the action CGraffitiTagBoard
-(vtable 0x001D9118, GraffitiMenuPictures.cpp, and CGraffitiTagBoard.cpp); nothing between calls across, so the start at
-0x00122240 is not otherwise proven. The end is read off .rdata: this object's constants (0.2 of InputTurn,
--0.05f of InputMove) lie ahead of the strings of the tag names, which are the data of the next object
-(GraffitiEditor, the graffiti editor), since an object puts its data's strings out ahead of its code's.
 */
 
 #include "GraffitiTagEdit.hpp"
@@ -640,7 +635,7 @@ int CGraffitiMenu::GlyphModel() {
 
 // Address: 0x00123460
 // Status: matching
-// Found by permute.py, then reduced. The cosine local and `0 <= part->id` are load-bearing; which of the parentheses
+// The cosine local and `0 <= part->id` are load-bearing; which of the parentheses
 // in the translation are is not obvious, and they stay where removing one changes the bytes.
 // Draws one part with the pen: places it on the sphere turned by the pen's angles (the part's
 // place turned about the two axes), turns and scales it, then draws its glyph from font1 in the

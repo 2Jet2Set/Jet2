@@ -1,14 +1,6 @@
 /* JSRF Decompilation: JSRF/TrickName.cpp
 Object 0x00104490-0x001047AD: the action CTrickName (vtable 0x001D1ED8, 16 slots; no
 exception handler).
-
-Evidence for the edges. The previous object (vtable 0x001D1E98, CNumberPair) ends with
-its scalar deleting destructor 0x00104470-0x0010448D; 0x00104490 is a constructor that
-stores the vtable 0x001D1ED8, followed by the destructor 0x001044F0 (only a store of the
-vtable and a jump to the base destructor), Exec0Default (slot 1, 0x00104500, jump table
-0x001045B0), DrawListDefault (slot 3, 0x001045D0) and the scalar deleting destructor
-0x00104790 (slot 0, called from the vtable only). 0x001047B0 is a constructor that stores
-another vtable (0x001D1F18, handler 0x00189958).
 */
 
 #include "TrickName.hpp"

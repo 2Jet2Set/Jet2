@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/FallingStageObjectsExec.cpp
-Object 0x000A8740-0x000AA17F (provisional name): the CPlayer helpers
+Object 0x000A8740-0x000AA17F: the CPlayer helpers
 CreateObjectSets and ReleaseObjectSets and the stage object class CFallingStageObjects.
 
 Order. Exec0Default is defined behind the destructor and ahead of the helpers
@@ -66,8 +66,7 @@ void CPlayer::ReleaseObjectSets() {
 // Status: matching
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own. One spelling that gives these bytes, not evidence of the original wording;
-// which arguments need a copy differs between the three sibling constructors (found by a sweep).
+// no code of their own. Which arguments need a copy differs between the three sibling constructors.
 CFallingStageObjects::CFallingStageObjects(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	CFallingStageObjects * self = this;

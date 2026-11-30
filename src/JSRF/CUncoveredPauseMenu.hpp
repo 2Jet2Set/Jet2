@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CUncoveredPauseMenu.hpp
-Types of the object at 0x00079B50-0x0007BC0F (provisional name until evidence
-names the object): CUncoveredPauseMenu (vtable 0x001CCDE8, 0x144 bytes), a
+Types of the object at 0x00079B50-0x0007BC0F: CUncoveredPauseMenu (vtable 0x001CCDE8, 0x144 bytes), a
 three-way choice drawn with sprites and the key strings, and DemoInitializer
 (vtable 0x001CCE30), which plays the attract demo or the ending from a
 file, with its camera child CDemoCamera (vtable 0x001CCE70).

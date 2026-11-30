@@ -3,10 +3,6 @@ CPlayer methods 0x00099AA0-0x0009B4C5: the air movement. jump_MAYBE starts a
 jump (jumpSub_MAYBE sets up the hop, the air trick, the wall jump and the
 rest from a mask of flags), UpdateAir runs it every frame, and the
 handlers around them react to the landing, to the contacts and to the
-dialogue and respawn states. The object edge before 0x00099AA0 and after
-0x0009B4C5 is proven by the forward calls of the neighbours (halfpipeAir is
-the last function of the previous object).
-Object grouping is provisional beyond the forward calls inside this range.
 */
 
 #include "PlayerAirState.hpp"

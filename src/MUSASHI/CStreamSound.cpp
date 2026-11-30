@@ -682,7 +682,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 // Address: 0x00170C50
 // Status: matching
 // The buffer for the last call goes through a local (void *), which makes the compiler load it
-// into the dead object register as the original does (found by the permuter, add_temp).
+// into the dead object register as the original does.
 // Slot 11: stops the object (flag 1: only fades, through the volume level kept at +0x104).
 // The regions are flushed first (0x00170A50); when that fails the object is marked 0x60.
 HRESULT __stdcall CStreamSound::StopPlayback(DWORD flags) {
@@ -724,9 +724,9 @@ HRESULT __stdcall CStreamSound::SetNextBlock(UINT index) {
 // Address: 0x00170D60
 // Status: matching
 // The region size reads the format through this->format although the local holds it: through
-// the local the operands of the 32x32 multiply load the other way round (operand swap, a
-// product local and a milliseconds local do not help). The DirectSound object and buffer go through void * locals, which gives
-// the original load order for CreateSoundBuffer and SetCurrentPosition (permuter add_temp).
+// the local the operands of the 32x32 multiply load the other way round.
+// The DirectSound object and buffer go through void * locals, which gives
+// the original load order for CreateSoundBuffer and SetCurrentPosition.
 // Makes the buffer: opens the stream of every block (OpenWave by the kind of the block:
 // 0xC memory, 0x1E0 a file region, else a file by name) and moves it to its start, takes the
 // stream of the first block as the current one, sizes a region from the length in

@@ -1,13 +1,6 @@
 /* JSRF Decompilation: JSRF/MissionPlayerState.cpp
 Object 0x000C0E00-0x000C12EF: the plain class MissionPlayerState (no vtable), the
-player-tracking state of the stage and its list of sounds. Evidence for the
-edges: 0x000C0E00 is the constructor (it has an exception handler block of its
-own, 0x0018873B, and sets the fields the other functions use; it is called
-by the singleton maker in MissionObjectManager); 0x000C0EB0 is the destructor (it
-frees the lists that the constructor makes); the other functions are called
-with ecx loaded from 0x00257CE4. The previous function, 0x000C0DE0, is the
-scalar deleting destructor of CMissionObjectManager (MissionObjectManager). The
-next function, 0x000C12F0, stores the vtable of CMissionGeometry (CMissionGeometry).
+player-tracking state of the stage and its list of sounds.
 */
 
 #include <string.h>

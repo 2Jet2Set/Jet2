@@ -2,13 +2,6 @@
 Object 0x0010D820-0x0010E11D: the action CCanCounter (vtable 0x001D2370, 16 slots; the exception
 handler 0x00189C68 serves its constructor and its destructor) and three small methods that the
 window calls.
-
-Evidence for the edges. The previous object (vtable 0x001D2328, FillBar) ends with its scalar
-deleting destructor 0x0010D800; 0x0010D820 is a constructor that stores the vtable 0x001D2370
-(handler 0x00189C68), followed by the destructor 0x0010D9D0, Exec0Default (slot 1, 0x0010DA30),
-DrawListDefault (slot 3, 0x0010DC60, with a jump table at 0x0010E058 and a byte table at 0x0010E064),
-the methods 0x0010E070, 0x0010E0A0 and 0x0010E0C0 (all use the fields of this class) and the scalar
-deleting destructor 0x0010E100. 0x0010E120 is the constructor of CCountdown (vtable 0x001D23B0).
 */
 
 #include "CCanCounter.hpp"

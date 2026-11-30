@@ -1,9 +1,6 @@
 /* JSRF Decompilation: JSRF/CScatterEffect_MAYBE.cpp
 Object 0x000C2010-0x000C23CF: the effect class CScatterEffectFx_MAYBE (vtable 0x001CDC60), which derives from CScatterEffect_MAYBE
-(ScatterEffect). Evidence for the edge at 0x000C23D0: the scalar deleting destructor 0x000C23B0 ends the class, and
-~CScatterEffectFx_MAYBE sets the EH state to -1 before it calls the base destructor 0x000C2470, which VC7 omits when the base
-destructor is in the same file because it can tell that it does not throw. The previous function, 0x000C1F20, is the
-last of CMissionGeometry (CMissionGeometry).
+(ScatterEffect).
 */
 
 #include "CScatterEffect_MAYBE.hpp"

@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/ProgressMeshDraw.cpp
-Object 0x0005BCE0-0x0005D3AF (provisional name; the object may extend past
-this range, see below): the mesh drawing functions of Progress
+Object 0x0005BCE0-0x0005D3AF: the mesh drawing functions of Progress
 (CLensFlare), the table g_meshDrawFuncs of them that Progress::DrawMeshes
 and DrawMeshesAt call through (one per drawing kind), and IsMeshVisible, the
 frustum test of a mesh that those and the Progress draw functions share.
@@ -9,20 +8,6 @@ the device with texture stage passes, 0x0005C840 per part with part spheres,
 0x0005C990 and 0x0005CB90 through vertex shader contexts of CMusashi (the
 latter is Progress::DrawMode5 for one mesh).
 
-Object edges: the start follows CMission's last function (0x0005BC20, ends
-0x0005BCD6) with nothing between; IsMeshVisible is called from Progress code
-at lower addresses (0x41560-0x49E99), so it is not in their object. The
-range ends with DrawMesh6's jump table (0x0005D390-0x0005D3AF). From
-0x0005D3B0 the code is a different system, short-vector keyframe
-interpolation (BlendAngles, 0x0005d6f0, 0x0005d900 ...) and shared helpers
-(0x0005E030 addModOrClamp, 0x0005E790, 0x0005E7B0, 0x0005EAF0, 0x0005EC20)
-called from everywhere; no EH block or forward call separates the two, so the
-unit may still be one object with them.
-
-g_meshDrawFuncs is the only data of this range found. The render state flags that
-follow it in .data (g_lighting at 0x001FA1CC, g_alphaBlendEnabled) are defined here;
-their owner is not proven, nor that of the .bss (g_objectCount ... g_texIndex at
-0x00251D40) or of the data before the table, 0x001FA068-0x001FA1AF. MUSASHI's light at 0x00264CA0 is also called g_lighting; the types tell the two apart.
 */
 
 #include "EffectView.hpp"

@@ -1,13 +1,6 @@
 /* JSRF Decompilation: JSRF/DemoInitializer.cpp
-Object 0x00079B50-0x0007BC0F (provisional name): CUncoveredPauseMenu and
+Object 0x00079B50-0x0007BC0F: CUncoveredPauseMenu and
 DemoInitializer with its camera child CDemoCamera. The next object is ActSequence (0x0007BC10).
-
-The edge at 0x00079B50: ~CUncoveredPauseMenu (0x00079B50) shares its EH block
-(funcinfo 0x1E6754) with the CUncoveredPauseMenu constructor 0x0007A8B0, and
-the block has the same content as the blocks of ~CPauseScreen
-(0x000780F0) and ~CRoboyMenuFull (0x00074D60), which are therefore in other
-objects; the code in front of 0x00079B50 belongs to CPauseScreen
-(PauseScreen.cpp).
 */
 
 #include "CUncoveredPauseMenu.hpp"

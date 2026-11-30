@@ -1,23 +1,10 @@
 /* JSRF Decompilation: JSRF/PlayerStateTables.cpp
-CPlayer methods 0x000A0120-0x000A27C0 (the object tools/objects.py proposes
-as U057, 0x000A0120-0x000A1C47, low confidence): the movement state table, the
+CPlayer methods 0x000A0120-0x000A27C0: the movement state table, the
 animation table and the sequence counters of the combo and air animations
 (0x000A0120-0x000A05FF), the state change NextState, the contact dispatch
 UpdateSkateMove, and the skate state: UpdateSkateState, the speed update ApproachTargetSpeed,
 the braking ApplyDeceleration and StartBraking, the step UpdateSkate and its two
 wrappers.
-Evidence for the start: the switch tables of UpdatePose end at 0x000A0120
-(0x000A00BC, 0x000A00F4, 0x000A00FC, 0x000A010C, the last ending there), and
-UpdatePose calls GetStateEntry as a forward call.
-Evidence for the end: the jump table of NextState (0x000A079C, nine entries)
-sits between it and UpdateSkateMove, so the data of the object is inline in the
-text; RumbleHit ends with its ret at 0x000A1C46 and the next function,
-StartTiredLoop, starts at the next 16-byte boundary (called from PlayerPartSettings, no
-data or table between). 0x000A1C50-0x000A27C0 (the voices, sound effects and sound
-handles of the player, wallride and the small wallride/grind states) follow with no EH
-frame or table between and are kept in this unit; the next function, ~PlayerCamera
-(0x000A2820), opens with an EH frame and belongs to the camera object
-(PlayerCameraModes).
 */
 
 #include "PlayerStateTables.hpp"

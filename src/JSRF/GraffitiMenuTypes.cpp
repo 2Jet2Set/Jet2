@@ -4,28 +4,6 @@ graffiti menu that takes over the tag selection: its destructor and constructor,
 DrawListDefault, the members that draw the pages of the menu and its scene, and the thread start
 routine PictureThread.
 
-Order. The file is written from the top down: constructor, destructor, Exec0Default and the members it
-uses, then DrawListDefault and the drawing members below it. The constructor and Exec0Default go back to
-the list through the inline ShowList, defined behind them, so they wait, and so does each drawing member
-written ahead of what it calls. The members that call nothing in the object come out first, behind the
-destructor; then the constructor with its scalar deleting destructor, which follows it and waits for the
-destructor, Exec0Default, DrawScene and DrawForeground; DrawSceneWithHint a pass later and DrawListDefault
-last.
-
-Edge evidence.
-- Start: the object before ends with CGraffitiMenu::Exec0Default (0x00127810-0x00127E38); this object
-  opens with the destructor of CGraffitiTagSelect (it stores the vtable 0x001DA350, and the exception
-  handler 0x0018A278 serves it and the constructor 0x00128FD0, so both are in this object).
-- End: callees are emitted before their callers, so a call from a lower to a higher address crosses
-  an object edge. The forward calls 0x00127E60 -> 0x0012BDA0, 0x00128FD0 -> 0x0012BDF0, 0x00129180 ->
-  0x0012BE10 and 0x0012B280 -> 0x0012F600 (all plain `call rel32` in the XBE) put an edge in
-  (0x0012B280, 0x0012BDA0]: before 0x0012B530 or before 0x0012BDA0. The bytes do not decide between
-  the two (0x0012B530 has no caller in this range, only 0x00132BC0 calls it; the gap before it is the
-  jump table of DrawListDefault). The edge is taken before 0x0012B530, where tools/objects.py puts it:
-  the members of CGraffitiTagSelect end with DrawListDefault (0x0012B280) and those of CGraffitiMenu
-  start there.
-- Nothing in the object calls forward inside it, so no edge lies within it.
-
 The classes are spelled out in GraffitiMenuTypes.hpp, shared with ColourPicker.cpp, GraffitiTagSave.cpp, GraffitiMenuEditor.cpp
 and GraffitiMenuPages.cpp.
 */
@@ -134,7 +112,7 @@ void PictureThread() {
 // loads the count before the address), the fade tail of phase 0 and 6 stays in case 0 when case 0 ends with break,
 // sizeIndex is unsigned (fild with the 2^32 fix-up, jbe/jae), and the scroll sum is written doubled-first so the
 // half-size product is evaluated first. The returns to the list in step 0 of the intro and in case 2 of the board
-// are written out: with ShowList there too, 0 is no longer kept in ebx. Its callees InputYesNo, HasRoomFor, CheckHardDiskSpace and InputTagSize lie
+// are written out: with ShowList there too, 0 is not kept in ebx. Its callees InputYesNo, HasRoomFor, CheckHardDiskSpace and InputTagSize lie
 // past 0x0012B52F, in the objects after (the forward calls force the edge), so their register use is not known to
 // this unit.
 // The frame of the page. It pulses the cursor colour (cursorPulse between 0x32 and 0xFF), clears the models

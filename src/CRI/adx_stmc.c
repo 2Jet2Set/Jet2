@@ -55,7 +55,7 @@ void ADXSTM_Finish(void)
 // Address: 0x0013BEA0
 // Status: matching
 // The handle is stored right after the stream: that order of the stores gives the original
-// argument loads. Found by permute.py, reduced by llm_permute --tidy.
+// argument loads.
 ADX_STM *ADXSTMF_CreateCvfs_MAYBE(void *fh, Sint32 base, Sint32 size, SJ sj)
 {
 	ADX_STM *stm = 0;

@@ -2,12 +2,6 @@
 Object 0x00137570-0x001379DF: the versus menu CVersusMenu (action 0x1DEB, vtable 0x001DEA20;
 the exception handlers 0x0018A330 and 0x0018A348 serve its constructor and destructor).
 
-Evidence for the edges. 0x00137570 is the constructor (it stores the vtable 0x001DEA20 after the
-base constructor), followed by the destructor, the free function SetVsMission (called by
-Exec0Default), two small members, the scalar deleting destructor (slot 0) and Exec0Default
-(slot 1). The function after (0x001379E0) is the destructor of the class with the vtable
-0x001DEA60, which the constructor makes as a child.
-
 The menu makes four children: CVersusCamera (the camera), CVersusModeSelect, the roboy menu and
 CVersusTagSelect (the tags), resets the lighting and sets the default tags of the four players.
 */

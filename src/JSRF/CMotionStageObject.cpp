@@ -1,14 +1,5 @@
 /* JSRF Decompilation: JSRF/CMotionStageObject.cpp
 Object 0x000B2F40-0x000B3E0D: the action CMotionStageObject (vtable 0x001CD878).
-Evidence for the edges: the vtable stores are in the constructor (0x000B2F40)
-and the destructor (0x000B3200); slots 0 to 3 are the scalar deleting
-destructor (0x000B3DF0, which calls 0x000B3200) and the three methods
-0x000B3270, 0x000B3970 and 0x000B3C30; slots 12 and 15 are 0x000B3DE0, the
-surviving copy of the inline DrawListFreezeCam / DrawListUncoveredPause
-bodies. 0x000B3DE0 lies between the last method and the scalar deleting
-destructor, so this object emitted it. Slots 4 to 6 are the folded bodies at
-0x000AECC0, 0x000AEE80 and 0x000AE660 (CSwingDoors_MAYBE, CClothStageObject). The
-next function, 0x000B3E10, is not referenced by this vtable.
 */
 
 #include "CMotionStageObject.hpp"

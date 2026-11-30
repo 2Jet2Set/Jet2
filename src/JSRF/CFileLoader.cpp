@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CFileLoader.cpp
-Object 0x0007E0E0-0x0007E2ED (provisional name): CFileLoader and the two
+Object 0x0007E0E0-0x0007E2ED: CFileLoader and the two
 functions that look it up by its id. Functions are in original address order;
 the scalar deleting destructor 0x0007E2D0 is generated with the vtable by the
 constructor, which is inlined in AllocFileLoader.

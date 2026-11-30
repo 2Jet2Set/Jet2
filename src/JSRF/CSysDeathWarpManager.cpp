@@ -4,10 +4,6 @@ slot; global g_DeathWarpManager at 0x001EC050), the list of death warp regions
 and the list of members that are tested against them, the same design as
 CSysPortalManager (Timer) and CSysRacePathManager (RacePathManager).
 
-Edges. The functions in front (0x000243F0-0x0002470F) are CFadeManager
-(CFadeManager); the next function, 0x00024C90, is the constructor of another
-class (CCacheBuilder). No object boundary falls between
-them, so this may be one object with CFadeManager and the Event classes.
 
 The scalar deleting destructor 0x00024C70 is generated where the global is
 defined (inline destructor), as for g_PortalManager.

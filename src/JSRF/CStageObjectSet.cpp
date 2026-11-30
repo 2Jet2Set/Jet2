@@ -7,18 +7,6 @@ the member-function table at 0x00215D60 (0x000B6760 for items of kind 0,
 0x000B6ED0 for kind 1; the jump table of DrawListDefault at 0x000B6734 lies
 between DrawListDefault and them) and the scalar deleting destructor
 (0x000B7150).
-Evidence for the edges: the vtable is stored in the constructor and the
-destructor; the constructor is the first function of the object (the code
-before it, 0x000B3E10-0x000B4FCA, is CCarGroup, whose last method
-ends at 0x000B4FCA and whose vtable 0x001CD8C8 is stored by its own
-constructor at 0x000B4330). Slot 0 of the vtable is 0x000B7150, slot 1 is
-0x000B5E70 and slot 3 is 0x000B5EB0; slots 4, 6, 12 and 15 are the folded
-bodies at 0x000AECC0, 0x000AE660 and 0x000B3DE0. The other slots are the
-defaults of CActBase. The scalar deleting destructor ends at 0x000B716D; the
-next function (0x000B7170) is the constructor of CStageChildObject (CStageChildObject).
-Nothing calls the two table functions
-directly; their ends are the last `ret 4` (0x000B6EC9) and the tail jump of
-0x000B6ED0 (0x000B7145).
 */
 
 #include <string.h>
@@ -40,7 +28,7 @@ directly; their ends are the last `ret 4` (0x000B6EC9) and the tail jump of
 // of the placement per child with the child's id, handed to the factory
 // MakeStageObjects (kinds 4 and 5) or made one by one as CStageHitObject (kind 6).
 // `type` is not set when no child is listed; the original reads it there only
-// behind the child count, so it never matters (C4701).
+// behind the child count, so it never matters.
 CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {

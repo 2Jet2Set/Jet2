@@ -1,18 +1,5 @@
 /* JSRF Decompilation: JSRF/CStageChildObject.cpp
 Object 0x000B7170-0x000B822D: the action CStageChildObject (vtable 0x001CD950).
-Evidence for the edges: the object before it is CStageObjectSet (CStageObjectSet),
-whose last function, the scalar deleting destructor (0x000B7150), ends at
-0x000B716D. The constructor (0x000B7170) and the destructor (0x000B7440)
-store vtable 0x001CD950; slot 0 is the scalar deleting destructor
-(0x000B7850, which calls 0x000B7440) and slots 1 to 3 are 0x000B7870,
-0x000B7FE0 and 0x000B74B0; slots 4 to 6 and 12 to 15 are the folded bodies at
-0x000AECC0, 0x000AEE80, 0x000AE660 and 0x000B3DE0 (other objects emitted
-them). The unwind handler of the constructor (0x001883A8) follows that of
-CStageObjectSet. 0x000B76A0 (called by the state functions) and 0x000B7840 (which
-stores the parent's id at 0x200; CStageHitObject calls it on the actions it
-makes) are reached only from code, so they are members of this class. The
-object ends at 0x000B822D; the next function (0x000B8230) is the constructor
-of CStageHitObject (CStageHitObject).
 */
 
 #include "CStageChildObject.hpp"

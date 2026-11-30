@@ -1,12 +1,11 @@
 /* JSRF Decompilation: JSRF/CClearScreen.hpp
-Types of the object at 0x00072BA0-0x0007409E (provisional name until evidence
-names the object): CClearScreen, the test-run clear screen. It computes the rank
+Types of the object at 0x00072BA0-0x0007409E : CClearScreen, the test-run clear screen. It computes the rank
 of a finished test run (Jet Graffiti, Jet Tech, Jet Dash, Jet Flag), enters it
 in the save data, creates the result objects and steps through a state machine
 (Exec0Default, state, NextState chooses the next one).
 
 The two methods at 0x00072990 and 0x000729B0 are CClearScreen members that sit
-in front of the object boundary proposed by tools/objects.py (see
+in front of the object boundary (see
 ClearScreenInput.cpp, which defines them).
 
 The classes named unk_<address> take the address of their vtable (of their first

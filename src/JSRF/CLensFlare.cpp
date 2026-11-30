@@ -3,17 +3,10 @@
 /* JSRF Decompilation: JSRF/CLensFlare.cpp
 This object alone is built with /Ob2 (docs/building.md): it is what inlines ~Progress into the scalar deleting
 destructor and keeps the out-of-line copy, and every other function here is the same under it.
-Object 0x00044940-0x0004A694 (provisional name): the sun lens-flare action
+Object 0x00044940-0x0004A694: the sun lens-flare action
 CLensFlare and CSunFlareSpawner, which creates it; LightStack, the stack
 of light settings; CXboxSaveManager, the memory-unit save file code; Progress
-and a group of unnamed drawing helpers.
-
-Object boundaries: this object has its own ~CActBase EH block (0x00187288),
-separate from the previous object's (CPlayer, 0x00187228), and the next
-object starts with its own copy (docs/generated/objects.md, U024). The object runs
-past 0x00049E99: Progress::DrawAtMode5 (entry 5 of the
-member function table g_progressDrawAtFuncs) runs to 0x0004A694, and Progress's scalar deleting destructor (0x0004A6C0)
-follows.
+and a group of drawing helpers.
 
 Compile flags: /GF (read-only string pooling) instead of the default /Gf. The
 original keeps its string literals in .rdata ("%s%s" at 0x001CAA7C), and only
@@ -26,9 +19,7 @@ Progress: slots 5 and 6 (0x00047690, 0x00047820) draw through the member
 function tables g_progressDrawFuncs and g_progressDrawAtFuncs (.data of this object) by
 +0x10. Code that the original repeats inline (the texture of a part,
 GetPartTexture, and the drawing kind of the last node, ReadDrawKind) is
-written once as a inline helper. Dead end: CollectTextures and
-CopyParts have an EBP frame in the original that no source form tried
-selects (see their comments).
+written once as an inline helper.
 */
 
 #include <string.h>
@@ -512,8 +503,7 @@ void CLensFlare::WriteQuad(int index, D3DVECTOR * position, D3DCOLOR colour, flo
 	v->v      = 0.0f;
 }
 
-// The parent's camera as DrawListDefault reads it (a player camera; class
-// not yet identified)
+// The parent's camera as DrawListDefault reads it.
 struct FlareParentCamera : CActBase {
 	BYTE      pad_0x44[0x20C - 0x44];
 	D3DVECTOR from;  // 0x20C
@@ -521,8 +511,7 @@ struct FlareParentCamera : CActBase {
 	int       angle; // 0x224
 };
 
-// The parent's camera as DrawListEvent reads it (an event camera; class not
-// yet identified)
+// The parent's camera as DrawListEvent reads it (an event camera).
 struct FlareParentEventCamera : CActBase {
 	BYTE      pad_0x44[0xD8 - 0x44];
 	D3DVECTOR from;  // 0xD8

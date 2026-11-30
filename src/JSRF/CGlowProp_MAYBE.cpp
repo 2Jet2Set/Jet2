@@ -2,19 +2,6 @@
 Object 0x000F08E0-0x000F0CEF: the action CGlowProp_MAYBE (vtable 0x001CEFE8, the
 16 slots of CActBase; 0x78 bytes) that shows a model of the enemy file with two
 effects and two looping animations.
-
-Evidence for the edges. The previous object (CTagWalker_MAYBE, CTagWalker_MAYBE) ends
-with the helper 0x000F0690 at 0x000F08D1. 0x000F08E0 stores the vtable
-0x001CEFE8 after CActBase::CActBase (exception handler 0x00189298, which only
-this constructor uses); the destructor 0x000F0A40 stores it first (handler
-0x001892B8). Slot 0 is the scalar deleting destructor 0x000F0CD0, slot 1 is
-0x000F0AC0 (Exec0Default), slot 3 is 0x000F0B00 (DrawListDefault; jump table
-0x000F0C08 and its byte index 0x000F0C18); the others are the folded bodies
-0x00011C80, 0x00011C90 and 0x000B3DE0 that CActBase itself uses. The scalar
-deleting destructor ends at 0x000F0CEB. 0x000F0CF0 is the sound callback of
-the next object (vtable 0x001CF02C, CEffectBody). The constructor comes
-first (it is the first function the compiler emitted for the vtable-storing
-pair, as in the previous objects). Data: 0x0021A9A4-0x0021A9C7 (three vectors).
 */
 
 #include "CGlowProp_MAYBE.hpp"

@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CShards.hpp
-Declarations for the object at 0x000A8C00 (proposed U049): the methods of
+Declarations for the object at 0x000A8C00: the methods of
 CFallingStageObjects (declared in CFallingStageObjects.hpp) and the constructor and
 destructor of CShards (vtable 0x001CD658, a second kind of placed stage
 object; its other methods are in CSparks).

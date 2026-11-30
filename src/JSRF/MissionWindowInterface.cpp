@@ -2,14 +2,6 @@
 Functions 0x00106B90-0x00107480: the interface to the windows of the mission manager (the
 actions 0x115E-0x1162, class CMissionWindow of the next object).
 
-Evidence for the edges. The previous object (vtable 0x001D1FD8, PopupSprite) ends with the
-jump table and the byte table of its draw (0x00106B74, 0x00106B80); 0x00106B90 starts a run of
-plain functions (no vtable, no exception handler) that all begin with the same check of an
-action id against the range 0x115E-0x1162 and call a method of that action with the other
-arguments. The run ends with four mission script commands (0x00107260-0x00107480, the last with a jump
-table at 0x00107484). The next object starts at 0x001077C0, the first method of the class they call
-(the constructor of the window, whose vtable is 0x001D2020).
-
 Most of them test the id first and then ask the action manager, a few ask first and then
 test. The ids 0x115E-0x1162 are the windows of the four players and the shared one;
 UpdatePlayerWindowSprite takes a player action (0x4C-0x4F), reads the id of its window from the word at 0x23C and

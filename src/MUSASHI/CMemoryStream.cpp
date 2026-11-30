@@ -2,20 +2,6 @@
 MUSASHI, from 0x00174C20: the memory stream CMemoryStream of the sound library; see
 CMemoryStream.hpp.
 
-Evidence for the edges. Start: the previous object, CWave, ends with the entry points of the
-class factory CMemoryStreamFactory (the last is 0x00174BC0, ending at 0x00174C11). That factory makes the
-0x78 byte object of the vtables 0x001E3EA8 and 0x001E3E98 with the constructor 0x00175BC0, and the
-vtable 0x001E3EA8 starts with QueryInterface 0x001753D0 and AddRef 0x00174C20, the first function
-after the entry points. The functions of the class are in slot order (AddRef, Release, the second
-interface's slot 3 at 0x00174C70, then slots 3 to 13 from 0x00174CB0 to 0x00175300), then
-QueryInterface, the read helpers 0x001754C0 and 0x001756E0 (called by the read at 0x00175900),
-the read, the list head allocation 0x00175AD0, the destructor 0x00175AF0, the adjustor thunks
-0x00175BA0 and 0x00175BB0 (generated), the constructor and the scalar deleting destructor
-0x00175C90. The _Incsize of the range list, 0x00175CB0, belongs to the class too: its only caller
-is slot 16 (0x00175F60), and 0x00175D60 and 0x00175DC0 (slots 14 and 15) follow it. So the object
-reaches 0x00176146 (slots 14 to 16, 0x00175D60-0x00176146, are its last functions; the class
-factory CStreamFactory starts at 0x00176150).
-
 Order. The constructor is defined ahead of the destructor: the scalar deleting destructor stands
 behind it, waits for the destructor and so comes out behind the constructor, a pass after the
 destructor and its thunks.
@@ -299,8 +285,6 @@ HRESULT __stdcall CMemoryStream::ShrinkToLength() {
 
 // Address: 0x00175250
 // Status: matching
-// One result variable with a single return (found by the permuter) gives the original's register
-// assignment.
 // Slot 12: sets the members of the parameters block that its flags select.
 HRESULT __stdcall CMemoryStream::SetStreamParams(StreamParams * params) {
 	HRESULT hr;

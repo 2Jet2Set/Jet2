@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CPointRegistry.cpp
-Object 0x0006DA80-0x0006DFFF (provisional name): CPointRegistry, registered
+Object 0x0006DA80-0x0006DFFF: CPointRegistry, registered
 points and the queries that search them each frame.
 
 Object edges: the previous object (CTalkEvent) ends with the constructor and

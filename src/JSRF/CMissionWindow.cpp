@@ -1,18 +1,6 @@
 /* JSRF Decompilation: JSRF/CMissionWindow.cpp
 Object 0x001074B0-0x001098FF: the class CMissionWindow (vtable 0x001D2020, 0x1708 bytes), the
 window of the mission manager (the actions 0x115E-0x1162).
-
-Evidence for the edges. tools/objects.py proposes cuts at 0x001077D0 and 0x001091D0, but both
-are inside one class: every function from 0x001074B0 to 0x001098A0 is a method of CMissionWindow
-(the constructor 0x001074B0 stores the vtable 0x001D2020 and has the exception handler
-0x001899D8, which also serves the destructor 0x00107620; the scalar deleting destructor
-0x00108820 and Exec0Default 0x00108840 are slots 0 and 1 of that vtable, the draw 0x00107680 is
-slot 3), and the exception handlers of the methods that make parts of the window
-(0x00189A1C ... 0x00189B8B) are in the order of the functions. The cdecl run before it
-(0x00106B90-0x0010733F, the interface to the windows, and ScriptFade) has no vtable and no
-handler of the class. The next object starts at 0x00109900: that is the constructor of a
-different class (it stores the vtable 0x001D2060, handler 0x00189BA8) whose destructor
-0x00109B60 and draw 0x00109B70 follow, so its constructor does not belong here.
 */
 
 #include "CMissionWindow.hpp"

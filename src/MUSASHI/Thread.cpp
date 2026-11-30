@@ -2,20 +2,6 @@
 MUSASHI, 0x0017A9B0-0x0017B8AF: the thread object of vtable 0x001E41D8 (see Thread.hpp)
 with the Dinkumware helpers of its vector.
 
-Evidence for the edges. The vtable 0x001E41D8 (13 slots) holds QueryInterface 0x0017AAA0, AddRef
-0x00177FE0, Release 0x00165E90 (shared bodies), the slots 0x0017B3E0, 0x0017B580, 0x0017B840,
-0x0017B5D0, 0x0017AB70, 0x0017B6D0, 0x0017A9B0, 0x0017AA50, 0x0017AA80 and the scalar deleting
-destructor 0x0017AD10; its constructor is 0x0017B150 (called by 0x0017A6D0, the creation
-function of the class factory in ThreadFactory.cpp, which ends at 0x0017A9A8). The object
-therefore starts at 0x0017A9B0, the first of its own functions after the factory's entry
-points. The helpers 0x0017AB10, 0x0017AB40, 0x0017ABC0 and 0x0017ABF0 between its slots are the
-library bodies of the vector of pointers that the linker kept (the same code serves every vector
-of pointers: many callers in other objects); 0x0017AD30, 0x0017ADB0, 0x0017B050 and 0x0017B1E0
-are the _Xlen, _Insert_n, resize and push_back of this class's own vector (+0x40), and 0x0017B0D0
-the resize of the vector of event groups that the wait 0x0017B250 fills with handles. The slots
-3, 4 and 6 and the thread function follow the vector helpers; the object ends with slot 6, before
-the Release 0x0017B6A0 that starts the second thread object (CAlertableThread.cpp). Slots 5 and 8 have
-the bodies of the second thread object's, and the image keeps that object's copies.
 */
 
 #include "Thread.hpp"
@@ -212,7 +198,7 @@ CThread::~CThread() {
 // Status: matching
 // Symbol: ?resize@?$vector@PAXV?$allocator@PAX@std@@@std@@QAEXIPAX@Z
 // The resize of the vector of event groups (CEventGroup.hpp), which the wait 0x0017B250 uses
-// for its handles; the linker kept this object's copy.
+// for its handles.
 
 // Address: 0x0017B150
 // Status: matching
@@ -268,7 +254,7 @@ HRESULT __stdcall WaitForEvents(CThread * self, DWORD * signaled) {
 // Address: 0x0017B390
 // Status: matching
 // The exit test is held in an int first (`done`); written inline, VC7 copies the call and test to the
-// bottom of the loop instead of ending it with a plain jmp (found by tools/permute.py).
+// bottom of the loop instead of ending it with a plain jmp.
 // The thread: waits, ends on the event 0 and wakes up again on the event 1; for the others it
 // resets the event +0x3C, calls back with the index of the user event and sets it again; the
 // thread ends when the callback returns 0.

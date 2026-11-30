@@ -3,31 +3,6 @@ Object 0x000D7CF0-0x000DA1DF: the state machine CStopWalker_MAYBE (vtable 0x001C
 bytes) of a mission object that follows a list of points, the sound callback
 that its factory 0x000D9390 stores in the owner, and the factory.
 
-Evidence for the edges. The previous object (CBouncingWalker, vtable
-0x001CE5F0) ends with the functions 0x000D79E0 (called by 0x000D77D0) and the
-slots 0x000D77D0, 0x000D7880 and 0x000D7950 and the state 0x000D79B0 of that
-class, which lie after its scalar deleting destructor 0x000D77B0 as the
-functions after 0x000D9410 do in this one; it ends at 0x000D7CEA (ret) with
-padding up to 0x000D7CF0. 0x000D7CF0 is the
-callback that the factory 0x000D9390 stores in the owner (0xE8), the
-counterpart of PlayKindSound (a switch on the event with the jump table
-0x000D7E68 and its byte index 0x000D7EA0, which end at 0x000D7EBB). The
-class has the vtable 0x001CE63C (five slots: 0x000D8D80, 0x000D8E90, 0x000D7EC0,
-0x000D8130 and the scalar deleting destructor 0x000D9410), whose constructor
-0x000D8A40 and destructor 0x000D8CA0 share the exception handler 0x00188C08;
-the factory 0x000D9390 (handler 0x00188C2B, allocates 0x1D0 bytes) and the
-scalar deleting destructor 0x000D9410 end the part of the object that holds the
-constructor. After them come the state functions of the table at 0x00217378
-(0x000D9430 ... 0x000D9780, 0x000D96D0), the slot 0x000D97D0
-that 0x000D8D80 calls (it runs the animation state), the part of the walk
-animation 0x000D9920 and 0x000D9A10, and the animation states of the table
-0x002173C0 (0x000D9A90 ... 0x000DA110, and 0x000DA1A0). The object ends at 0x000DA1D4 (padding up to 0x000DA1DF): 0x000DA1E0
-is the constructor of the next class (vtable 0x001CE658, exception handler
-0x00188C48, CSoundTrail). Its data is 0x002171B8-0x002173FF (a tag mark and
-the tag, the collider, the table of states, two vectors, the table of animation
-states and the table of animation replacements at 0x002173F8). Dead ends:
-0x000D9920, 0x000D9CD0 and 0x000D9DA0 differ only in the scheduling of stores
-and of the spill of the turn (see the functions).
 
 Order. This file is the object up to 0x000D97CF; the functions from
 0x000D97D0 on are the next one (StopWalkerAnimation.cpp): slot 0 calls forward into
@@ -450,7 +425,7 @@ void CStopWalker_MAYBE::QueueQueries() {
 // Status: matching
 // `from` is declared at the top of the function: declared where it is first used, the
 // copy of the owner's position into the probe loads y ahead of the first store (as in
-// PlaceOnFloor of CRouteWalker; found by permute.py).
+// PlaceOnFloor of CRouteWalker)\.
 // Drops the owner onto the ground below it (or lets it fall).
 void CStopWalker_MAYBE::DropToGround() {
 	D3DVECTOR from;

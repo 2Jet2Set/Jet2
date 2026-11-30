@@ -1,18 +1,6 @@
 /* JSRF Decompilation: JSRF/CCharacterIcon.cpp
 Object 0x000FF8E0-0x000FFB8F: the action CCharacterIcon (vtable 0x001D1C70, 16
 slots, 0x70 bytes; the exception handler 0x00189808 serves its constructor).
-
-Evidence for the edges. The previous object (MissionOverlayObjects) ends with
-SetKinds at 0x000FF8D8. 0x000FF8E0 is a constructor that stores the vtable
-0x001D1C70 with its own exception handler (0x00189808); then the destructor
-0x000FF9B0 (stores the vtable again and jumps to the base destructor),
-Exec0Default (slot 1, 0x000FF9C0, with the jump table 0x000FFA5C), DrawListDefault
-(slot 3, 0x000FFA80, with the movzx table 0x000FFB60 and the jump table
-0x000FFB54) and the scalar deleting destructor 0x000FFB70 (slot 0). The next
-object, the action with the vtable 0x001D1CB0, starts with its constructor at
-0x000FFB90 (handler 0x00189828). Slots 4-15 are the inline copies of the
-event passes (0x000AECC0, 0x000B3DE0) and the base bodies (0x00011C90,
-0x00011C80).
 */
 
 #include "CCharacterIcon.hpp"

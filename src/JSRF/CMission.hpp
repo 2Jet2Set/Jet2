@@ -1,11 +1,9 @@
 /* JSRF Decompilation: JSRF/CMission.hpp
-Declarations for the object at 0x00055590 (proposed U014 and U015, merged: see
-CMission.cpp). The name is provisional until evidence names the object.
+Declarations for the object at 0x00055590.
 
 Most classes here are only partly known and shared with the neighbouring
 mission objects (CMission, CMissionManager, CCharacterSelect and friends). They
-are declared as far as this object uses them; fields are named after
-analysis/names/datatypes.tsv where it has a name and by offset otherwise.
+are declared as far as this object uses them.
 */
 
 #ifndef CMISSION_HPP
@@ -17,7 +15,7 @@ analysis/names/datatypes.tsv where it has a name and by offset otherwise.
 #include "CResourceManager.hpp"
 #include "Progress.hpp"
 
-// Mission bin data (datatypes: /JSRF/CActBase/CMission/MissionBin)
+// Mission bin data
 enum CoordinateType {
 	COORDTYPE_START     = 0,
 	COORDTYPE_DEST      = 1,
@@ -75,7 +73,7 @@ struct CPlayerSlots : CActBase {
 	virtual void Exec0Event(); // inline, folded into 0x000AECC0
 };
 
-// A mission command (datatypes: /JSRF/CActBase/CMission/MissionBin/Cmd). The
+// A mission command. The
 // bin stores OffCnt offsets; the runner reads the resolved pointers.
 union CmdArg {
 	int    i;
@@ -197,10 +195,9 @@ struct Cmd {
 	CmdArg    args[16];
 };
 
-// The mission bin as the runner reads it (datatypes: MissionBin, 0x220 bytes
-// and a body). PlayerHelpers.hpp holds a partial struct MissionBin that
-// should be replaced by this one; CMission::missionBin keeps that type until
-// then, and the runner reads it through CMission::layout.
+// The mission bin as the runner reads it (MissionBin, 0x220 bytes
+// and a body). PlayerHelpers.hpp holds a partial struct MissionBin, and
+// CMission::missionBin keeps that type; the runner reads it through CMission::layout.
 struct MissionBinLayout {
 	UINT   stageId;                  // 0x00
 	UINT   missionFlags[5];          // 0x04
@@ -407,7 +404,7 @@ struct PlayerProgress {
 // Summary of the mission handed to the pause screen (CMission::FillMissionStats)
 #include "MissionStats.hpp"
 
-// The mission script runner (datatypes: CMission, 0x1070 bytes). The state
+// The mission script runner (0x1070 bytes). The state
 // machine calls one member per frame through nextSwitcherFunction; the
 // members are declared in address order.
 struct CMission : CActBase {
@@ -699,7 +696,7 @@ struct CMissionManager : CActBase {
 	CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);
 };
 
-// The mission manager's fields (0xB0 bytes with the same layout; datatypes: /JSRF/CActBase/CMissionManager).
+// The mission manager's fields (0xB0 bytes with the same layout).
 // The methods are CMissionManager's own; they reach the fields through this view.
 struct MissionManagerFields : CActBase {
 	UINT   execSwitchValue;       // 0x44
@@ -710,7 +707,7 @@ struct MissionManagerFields : CActBase {
 	UINT   decrementHeldFrames;   // 0x58, frames the left/right key has been held
 	UINT   incrementHeldFrames;   // 0x5C
 	UINT   keyStringIndices[4];   // 0x60
-	UINT   keyIntIndices[4];      // 0x70 (datatypes: int[4]; the code compares them unsigned)
+	UINT   keyIntIndices[4];      // 0x70 (the code compares them unsigned)
 	DWORD  keyEditable[4];
 	void * playerBlocks[4];           // per-player allocations
 	float * keyDataEnd_MAYBE[4];

@@ -3,15 +3,6 @@ Object 0x000239D0-0x0002423F: CEventCamera (vtable 0x001C4C88, id 0x1DDC), the
 camera and screen fade of an event: the setters CEventPlayer calls on it, the
 update (slot 4) and draw (slot 6) of the event states, and the constructor.
 
-Evidence for the edges. The previous function, CEventPlayer::exec (0x00023790),
-ends at 0x000239C9; ~CEventCamera has its own EH block (0x00186D48, not the
-0x00186D36 of CEventPlayer::LoadEvent), and an object boundary falls here
-(U005/U006 in docs/generated/objects.md). The next object is Event (Event):
-compiling CEventCamera, Event and CFadeManager as one unit puts the first
-function defined (the constructor, defined first here) at the end of the whole
-unit, where the original has each class's constructor and scalar deleting
-destructor at the end of its own run, so the three are objects of their own.
-
 The constructor is defined first: VC7 emits the first function that stores
 the vtable after the rest of the object (with the scalar deleting destructor
 0x00024220), the destructor stays first. Slot 5 (Exec1Event) calls slot 4.

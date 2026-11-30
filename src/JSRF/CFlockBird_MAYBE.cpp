@@ -4,20 +4,6 @@ Object 0x000E3090-0x000E34EF: the mission object CFlockBird_MAYBE (vtable
 a mission object, the sound callback that the factory stores in its owner, and
 the factory. Like CBird (CBird) it overrides no slot but the
 destructor.
-
-Evidence for the edges. The previous object ends with the dtor thunk 0x000E3080
-(a jump to 0x000F60C0) after its scalar deleting destructor 0x000E3060.
-0x000E3090 is the sound callback that the factory 0x000E32C0 stores in its
-owner (0xE8): three events and no table. 0x000E30E0 is the constructor of
-CFlockBird_MAYBE (vtable 0x001CEBA0, second vtable 0x001CEB94 at 0x44; exception
-handler 0x00188EE8), which the factory calls (it allocates 0x3CC bytes).
-0x000E32A0 is the destructor (stores both vtables and jumps to ~CPathEnemy,
-0x000C7240), 0x000E32C0 the factory (exception handler 0x00188F21) and
-0x000E34D0 the scalar deleting destructor (slot 0 of the vtable), which ends
-at 0x000E34EE. The function after it, 0x000E34F0 (exception handler
-0x00188F38), belongs to the next object, which this file does not hold. Its
-data is 0x00218700-0x002188D7: the parameters of the walk and of the machine,
-the formations of the flock, the collider.
 */
 
 #include "CFlockBird_MAYBE.hpp"
@@ -127,7 +113,7 @@ int __cdecl PlayFlockBirdSound_MAYBE(int event, int soundPosition) {
 	return -1;
 }
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables in the original data (not defined here).
 extern PathEnemyState g_flockBirdAnimationStates[30];
 extern PathEnemyState g_flockBirdStates[30];
 

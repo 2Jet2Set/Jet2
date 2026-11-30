@@ -1,7 +1,7 @@
 /* JSRF Decompilation: MUSASHI/Event.hpp
 Declarations for Event.cpp (MUSASHI, 0x001797E0-0x00179A1B): the event object of the
 sound library, vtable 0x001E410C (9 slots), made by the entry point MakeEvent
-(unit_001795E0.cpp) and constructed by CreateEventObject (the previous object).
+and constructed by CreateEventObject.
 
 The object wraps a Win32 event: slot 3 creates it, slot 4 hands the handle out, slot 5 waits
 for it, slots 6 and 7 set and reset it, the destructor closes it.

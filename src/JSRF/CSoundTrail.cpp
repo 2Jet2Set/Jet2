@@ -1,16 +1,7 @@
 /* JSRF Decompilation: JSRF/CSoundTrail.cpp
 Object 0x000DA1E0-0x000DA93F: the action CSoundTrail (vtable 0x001CE658, 0x6C4
 bytes) that leaves a trail of points at the place it was made and a sound that
-follows them. Evidence for the edges: the previous object (CStopWalker_MAYBE, the
-machine CStopWalker_MAYBE) ends with its last animation state 0x000DA1A0, which only
-its table at 0x002173C0 points to; 0x000DA1E0 is the constructor of a new class
-(it calls the base constructor and stores the vtable 0x001CE658, exception
-handler 0x00188C48), followed by its destructor 0x000DA360 (handler 0x00188C68),
-the methods 0x000DA3E0 and 0x000DA5B0, the factory 0x000DA670 (handler
-0x00188C8B, allocates 0x6C4 bytes), the scalar deleting destructor 0x000DA6E0
-and the slots 0x000DA700 and 0x000DA8D0 with the method 0x000DA710 between
-them. The next function, 0x000DA940, stores another vtable (0x001CE6A0) and is
-the destructor of the next object (CPlaceList). The data 0x00217480-0x002174B7
+follows them. The data 0x00217480-0x002174B7
 (the collider of the points) belongs to this object.
 */
 

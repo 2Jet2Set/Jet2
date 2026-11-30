@@ -1,19 +1,10 @@
 /* JSRF Decompilation: JSRF/Musashi.cpp
-Object 0x0005F180-0x0005F6AF (provisional name): CMusashi, the host of the
+Object 0x0005F180-0x0005F6AF: CMusashi, the host of the
 MUSASHI graphics library and of the input manager.
 
 Init and ReadControllers are defined ahead of the two helpers they call
 (CreateControllerManager and MGameGL_Initialize), so they come out last,
 behind the scalar deleting destructor.
-
-Object edges. 0x0005F0F0 (floor/rint helper, called from Progress code at
-0x47988) ends at 0x0005F17C with nothing between it and the CMusashi
-constructor; it belongs with the keyframe system before it (0x0005D3B0-), not to
-this object. The CMusashi vtable (0x001CAF70, one slot: the scalar deleting
-destructor 0x0005F330) is followed in .rdata by the font path string 0x001CAF74
-that Init uses. The effects (CParticleSystem.cpp) follow: their first functions
-call nothing and come out at once, which this object's waiting functions
-would not allow in one object.
 
 Init writes the mapped buffer pointer into a stack slot that the compiler
 shares with the dead parameter window (VC7 reuses dead parameter slots for

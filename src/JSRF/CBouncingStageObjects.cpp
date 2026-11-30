@@ -26,8 +26,7 @@ with its own handler block (0x00188658).
 // copies that give the original operand order of the addresses in the stores
 // through this->objects[i] ([ebx + eax + 0x20] at +0xE5; family 7 of
 // docs/compiler.md, as in CShards::CShards). A direct copy gives
-// [eax + ebx + 0x20]. Found by permute.py, reduced by llm_permute --tidy and
-// by hand; replace it when a natural form is found.
+// [eax + ebx + 0x20]. Replace it when a natural form is found.
 // Makes a table of objects for the placements. An object whose model is one
 // that IsNestedSetModel accepts (when bit 3 of the flags is set) is instead made
 // by a nested set of one, with this set as the parent.

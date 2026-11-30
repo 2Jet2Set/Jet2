@@ -4,17 +4,6 @@ Object 0x000ED010-0x000ED417: the phases of the component CSprayer
 animations of the phase (0x000ED010), and the seven phase functions that the
 second entry of the dynamic initializer (0x0018C150) lists in the table
 g_sprayerPhases (8-byte entries, 7 phases).
-
-Evidence for the edges. The previous object, CSprayMember (CSprayMember),
-ends with its factory 0x000ECF50 (0x000ED00C); the initializer entry of that
-object (0x0018C0C0) lists its states in g_sprayMemberStates. 0x000ED010 is called by
-slot 0 of the component (0x000EA6A0) and indexes g_sprayerPhases by the phase at
-0x144 of the component; 0x000ED190, 0x000ED1E0, 0x000ED230, 0x000ED2A0 and
-0x000ED2F0 follow it, and 0x000ED360 and 0x000ED3C0 are
-referenced only as data by the initializer. The next object starts at
-0x000ED420 (the destructor of the vtable 0x001CEF68, CTagTarget). The
-functions reach the fields of the component that CSprayer names
-(motion to frame6_MAYBE: motions and their frames).
 */
 
 #include "CSprayer.hpp"

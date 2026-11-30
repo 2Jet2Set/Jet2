@@ -1,15 +1,6 @@
 /* JSRF Decompilation: JSRF/CCarGroup.cpp
 Object 0x000B3E10-0x000B4FCA: the action CCarGroup (vtable 0x001CD8C8,
-the parent of the cars CTrackCar). Evidence for the edges: the object starts
-after the scalar deleting destructor of CMotionStageObject (0x000B3DF0-0x000B3E0D);
-its vtable is stored by the constructor (0x000B4330) and the destructor
-(0x000B4490) and slot 0 is the scalar deleting destructor 0x000B46B0; every
-other slot is a CActBase default, so there are no inline event slots. The
-methods after the scalar deleting destructor (0x000B46D0 a one-jump thunk to
-0x000B45A0, 0x000B46E0, 0x000B4A70) work on the same fields, call 0x000B45A0
-and are called by the cars; the next function, 0x000B4FD0, stores vtable
-0x001CD910 (CStageObjectSet). 0x000B3E10 is called only by 0x000B45A0 and passes
-its ecx on, so it is a method too.
+the parent of the cars CTrackCar).
 */
 
 #include "CCarGroup.hpp"
@@ -319,8 +310,8 @@ __forceinline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to
 // the last call reading the lane from the car again (lane stays in ebx, the
 // other lane in ebp), and the blends through BlendVector: written out in
 // place, VC7 loads b before a in the position sums and swaps the rest
-// products. 256 neutral spellings (locals, compound assignments, declaration
-// places) and a 300 s permuter run left the swap in place.
+// products. Neutral spellings (locals, compound assignments, declaration
+// places) leave the swap in place.
 // Scheduler trace: after the call the ready list has fld (priority 47104), the store (8192) and add esp (5120), all at
 // cycle 33; the store pairs with the fld and the fcomp is ready only at 35. So the original's store is ready later than ours, or
 // the fcomp earlier, though every operand is the same. Writing the store in both arms gets the order but copies eax to ecx.

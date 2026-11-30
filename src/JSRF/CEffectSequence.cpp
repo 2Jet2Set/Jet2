@@ -1,25 +1,7 @@
 /* JSRF Decompilation: JSRF/CEffectSequence.cpp
 Object 0x000F2090-0x000F37AC: the state machine CEffectSequence (vtable
 0x001CF040, 0xAC bytes) of the mission object, derived from CMissionMachine_MAYBE
-(MissionMachine). Evidence for the edges: the previous object (the one with the
-vtable 0x001CF02C, CEffectBody) ends with its scalar deleting destructor at
-0x000F2070; the state function 0x000F2090 is the first of the table at
-0x0021B0F0 (32 states, the last is 0x000F3780, which ends at 0x000F37AC); the
-constructor 0x000F2710 is called by the factory 0x000F1FC0 of the previous
-object, which stores the other half of the pair. The next object, the ribbon
-CRibbon (CRibbon), begins at 0x000F37B0. The scalar deleting
-destructor 0x000F2BF0 calls the destructor 0x000F2770 (exception handler
-0x00189338); the vtable slots 1-3 are the folded bodies 0x00011C90 and
-0x00011C80.
-Four effects (kinds[0..3]) and two more animations (kinds2[0..1]) of the model
-of the other object are started and stopped by the states: a kind goes 0, 1
-(the animation that starts), 2 (the one that loops), 3 (the one that ends), 0.
-The function 0x000F2970 starts or finishes an effect and 0x000F2AA0 does the
-same for the two animations; 0x000F2970 is inline, and the states that finish
-an effect expand its finishing half in place.
-Data: 0x0021B0F0-0x0021B16F (the table of the states), 0x0021B170-0x0021B217
-(the places of the effects, the bones that carry them and the orders in which
-the effects are started).
+(MissionMachine).
 */
 
 #include "CEffectSequence.hpp"
@@ -742,7 +724,7 @@ CEffectSequence::~CEffectSequence() {
 }
 
 // 0x000F2BF0 is the scalar deleting destructor (slot 4 of the vtable): VC7 emits
-// it for the virtual destructor above, and match.py verifies it through the vtable.
+// it for the virtual destructor above.
 
 // Address: 0x000F2850
 // Status: matching

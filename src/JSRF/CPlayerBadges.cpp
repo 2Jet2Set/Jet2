@@ -3,12 +3,6 @@ Object 0x0010C280-0x0010CF6D: the action CPlayerBadges (vtable 0x001D22E0,
 16 slots; the exception handler 0x00189C28 serves its constructor and its destructor), and the
 remainder-of-ten function in front of its constructor.
 
-Evidence for the edges. The tables that the constructor and Exec0Default read (0x001D2160,
-0x001D2220) and the vtable 0x001D22E0 lie in the read-only data between the vtable 0x001D2120
-of the previous object and the vtable 0x001D2328 of the next one. 0x0010CF70 is the
-constructor of the next object (handler 0x00189C48, vtable 0x001D2328), which follows the
-scalar deleting destructor 0x0010CF50 of this one. RemainderOfTen has no caller of its own
-other than the draw below; it is the stdcall remainder `x % 10`.
 */
 
 #include <string.h>

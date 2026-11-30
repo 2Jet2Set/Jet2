@@ -2,31 +2,7 @@
 Object 0x00113C40-0x00114FCF: the action CPauseMap (vtable 0x001D2B28, 16 slots), the map of
 the pause screen.
 
-Evidence for the edges. tools/objects.py proposed 0x00113C20 and 0x00114B66 as starts; neither
-is one.
-  - 0x00113C20 is the scalar deleting destructor of CPinPanel (vtable 0x001D2AE8 slot 0, it
-    calls ~CPinPanel at 0x00113700), the last function of that class; the class pattern in
-    this stretch is destructor, methods, constructor, scalar deleting destructor. The destructor
-    of this class is 0x00113C40 (it stores the vtable 0x001D2B28), its constructor 0x00114250,
-    its deleting destructor 0x001145D0 (slot 0).
-  - 0x00114B66 is the jump table case block of DrawListCoveredPause (0x00114A80, slot 9); the
-    function is 0x00114A80-0x00114F86 and its jump tables follow at 0x00114F90.
-  - 0x00114FD0 stores the vtable 0x001D2B68 and calls ~CActBase: the destructor of the next
-    class (CPausePage).
-  - 0x00113CD0 (slot 1) is shared by this class and by CPinPanel and CCharacterPortraits (their
-    slot 1 points here too): identical bodies folded by the linker.
-The slots 4 and 10 are inline calls of Exec0Default (0x000AECC0), slot 12 is an empty body
-(0x00011C80); slots 7 and 9 are this class's.
-
-Layout. match.py reports this unit as disordered: compiled alone, VC7 emits the first
-destructor of the unit (with the scalar deleting destructor) last, where the original has
-the destructor first and the constructor with its deleting destructor in the middle (the
-pattern of every class of this stretch: destructor, methods, constructor, deleting
-destructor). The original source order is the one used here, so the unit probably belongs to a
-larger translation unit that has an earlier vtable-storing function, most likely the panels
-before it (MissionMap).
-
-Idioms found here (the matching functions show them).
+Idioms used here.
   - Scale(this->scale, this->scale, this->scale) with three loads, not a local float: the local
     gets a stack home that the original does not have.
   - A vector or array that is written field by field and then passed by address must be declared

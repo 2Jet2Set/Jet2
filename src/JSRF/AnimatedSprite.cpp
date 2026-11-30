@@ -2,17 +2,6 @@
 Object 0x000F7280-0x000F74DD: the sprite action CAnimatedSprite (vtable
 0x001CF2F8, 16 slots; the exception handler 0x00189468 serves its constructor
 and its destructor).
-
-Evidence for the edges. The previous object, HoverMember_MAYBE, ends with the
-inline slot 52 of CHoverMember_MAYBE (0x000F7230, its last byte 0x000F727B; all its
-tail is COMDAT code). 0x000F7280 is a constructor that stores the vtable
-0x001CF2F8, followed by the destructor 0x000F7320 (it stores the vtable
-again and jumps to the base destructor), Exec0Default (slot 1, 0x000F7390),
-DrawListDefault (slot 3, 0x000F73D0) and the scalar deleting destructor (slot
-0, 0x000F74C0). The next function, 0x000F74E0, is the destructor of the
-vtable 0x001CF338 (ScreenBars). The vtable is 0x001CF2F8-0x001CF337; its
-other slots point at the CActBase bodies (0x00011C90, 0x00011C80), so the class
-overrides only slots 0, 1 and 3. No data of its own.
 */
 
 #include "AnimatedSprite.hpp"

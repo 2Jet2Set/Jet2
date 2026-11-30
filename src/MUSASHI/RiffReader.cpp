@@ -31,8 +31,7 @@ extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, DWORD c, DWORD d, DWOR
 // Status: matching
 // A failed open returns at once; the rest is in the else arm, and its failure branch returns hr
 // itself before the final return: with one return after the if, VC7 holds the first result in
-// esi instead of returning it in eax. Found by
-// permute.py, reduced by llm_permute --tidy.
+// esi instead of returning it in eax.
 // Opens the file (OpenStream makes the file object), takes its name and builds the chunk
 // tree (BuildChunkTree); a failure drops the file object again.
 HRESULT __stdcall CRiffFile::Open(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {
@@ -672,8 +671,7 @@ fail:
 // Address: 0x001746E0
 // Status: matching
 // The size is read in the arm of type 0 through a local and directly in the other, and VC7 hoists the load over the test
-// (`sub ecx, 4` needs the direct form). The result array and the `valid` local come from a permuter run, reduced by hand:
-// they are load-bearing and stand in for something not recovered.
+// (`sub ecx, 4` needs the direct form). The result array and the `valid` local are load-bearing: they stand in for something not recovered.
 // Slot 3: takes the stream, reads the header of the chunk and then either the children (a
 // RIFF or LIST chunk, read by 0x00174550) or skips the data (padded to an even size).
 HRESULT __stdcall CRiffChunk::ReadChunk(IFileStream * stream, CRiffChunk * parent) {

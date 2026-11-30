@@ -8,8 +8,7 @@ objects (0x001E1290-0x001E12D8) are defined in MGameGL.cpp ahead of their method
 compiler builds their in-class constructors and so puts their vtables out behind GraphicsCOMChild's.
 
 The methods are __stdcall members: the object is the first stack argument, as in COM. Every
-class declares its methods virtual in slot order, so the compiler emits its vtable (match.py
-verifies the slots by content). The slots of CMGameGL and of the buffer classes that live in
+class declares its methods virtual in slot order, so the compiler emits its vtable. The slots of CMGameGL and of the buffer classes that live in
 the next object (GraphicsInitialize) are members there; CMGameGL.hpp declares the same CMGameGL vtable
 as a function pointer table for the callers in JSRF, which do not include this header.
 */

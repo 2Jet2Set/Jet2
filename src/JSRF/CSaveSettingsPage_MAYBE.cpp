@@ -3,10 +3,6 @@ Object 0x0011FA50-0x0012016F: the menu page CSaveSettingsPage_MAYBE (vtable 0x00
 base destructor), Exec0Default (slot 1), DrawSpriteLit, the scalar deleting destructor (slot 0) and
 DrawListDefault (slot 3).
 
-Edge evidence. The constructor (0x0011FA50, it stores the vtable at 0x0011FA85) opens this object;
-the proposal cut the class at 0x0011FC00. The unit ends
-where the destructor of the next class (vtable 0x001D90D0) starts, at 0x00120170. The class is the
-sibling of CMainPage (MainPage.cpp): the same pulse and the same lit sprite.
 */
 
 #include "CSaveSettingsPage_MAYBE.hpp"
@@ -202,7 +198,6 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 // The channels go into an int array: its two extra dwords of frame (sub esp, 0x14) and its stores keep the
 // index in ebp without folding the address of the sprite, as the original does; four int locals gave a
 // 0xC frame and the folded address. The same array matches CMainPage::DrawSpriteLit.
-// Found by permute.py, reduced by llm_permute --tidy and by hand.
 // Draws sprite index lit up: red moves toward 0 and green and blue toward 255 by amount, then restores the tint.
 void CSaveSettingsPage_MAYBE::DrawSpriteLit(int index, float amount) {
 	if (this->sprites[index] != NULL) {

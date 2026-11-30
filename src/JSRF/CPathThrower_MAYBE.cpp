@@ -6,23 +6,6 @@ that the factory stores in its owner, and the machine of the group
 (CShadowVolumes, vtable 0x001CED6C: its methods start at 0x000E5030 and are not
 written in this file yet). It derives from CActBase and from the path node
 CPathNode, like CPathEnemy, but overrides only the slots below.
-
-Evidence for the edges. The previous object, CAnimationSet (CAnimationSet),
-ends with its scalar deleting destructor 0x000E3700 (0x000E371D). 0x000E3720
-is the sound callback that the factory 0x000E4E10 stores in its owner (0xE8):
-five events through the jump table 0x000E37F8 and the byte index 0x000E3810,
-which end at 0x000E382F. Then come the destructor 0x000E3830 (stores both
-vtables; exception handler 0x00188F78, also the one of the constructor), the
-slots DrawListDefault (0x000E3930) and DrawListFreezeCam (0x000E3BB0), the
-state functions 0x000E3D80, 0x000E3E00 and 0x000E3E80, the collision update 0x000E3F10, 0x000E4250, 0x000E4370,
-the helper 0x000E4540, the constructor 0x000E45D0, the scalar deleting
-destructor 0x000E48F0 (slot 0), Exec0Default (0x000E4910, which runs the state
-function of g_pathThrowerStates), 0x000E4A00, the state function 0x000E4AB0, 0x000E4C20, the factory 0x000E4E10 (exception handler 0x00188FA6)
-and Exec1Default (0x000E4F10). The vtable 0x001CED6C of the machine (made by
-the factory with 0x000E5380) follows the constants of this object at
-0x001CED60, so the object continues with 0x000E5030, 0x000E5380 and the
-rest of the machine. Data: 0x002188E8-0x00218B6B (the mark and the tag, two
-cylinder templates, the points of the two collision objects).
 */
 
 #include "CPathThrower_MAYBE.hpp"

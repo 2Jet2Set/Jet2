@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/PlayerCamera.cpp
-Object 0x000A5070-0x000A610F (provisional name): Exec0Default of PlayerCamera
+Object 0x000A5070-0x000A610F: Exec0Default of PlayerCamera
 and the functions of the camera modes it runs. The camera itself is the
 object before it (PlayerCameraModes.cpp), CPlayerInput the one behind it
 (CPlayerInput.cpp).

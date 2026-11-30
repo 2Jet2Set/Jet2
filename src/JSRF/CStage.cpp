@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CStage.cpp
-Object 0x00074BD0-0x00074D5D (provisional name): CStage, a stage object
+Object 0x00074BD0-0x00074D5D: CStage, a stage object
 that holds a loaded stage file. Functions are in original address order; the
 scalar deleting destructor 0x00074D40 is generated with the vtable by the
 constructor.

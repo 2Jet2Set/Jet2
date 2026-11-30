@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CacheCarEndingFiles.cpp
-The object after FileTypeReaders: the order the compiler emits FileTypeReaders in ends there.
+FileManager's cache table reader and the car and ending file readers.
 */
 
 #include <string.h>

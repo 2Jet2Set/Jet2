@@ -66,9 +66,6 @@ int CVersusTagSelect::IsBackPressed_MAYBE() {
 
 // Address: 0x00134F00
 // Status: matching
-// In state 5 the count starts after the loop and player 1's test is split into two ifs: so the
-// count shares ebx with the zero register of the state 4 loop and ebx is pushed before the
-// jump table as in the original (found by permute.py).
 // Slot 1. The steps of the choice (the state, 0 to 0xB): 0 and 1 wait for the versus menu to be in
 // state 3; 2 reads the colours and the pads and starts the choice; 4 starts it again; 5 lets the
 // players pick (pads lost: 9, which waits for them) until every player is done (state 5 or 6),

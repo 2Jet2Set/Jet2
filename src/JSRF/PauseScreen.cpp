@@ -1,24 +1,8 @@
 /* JSRF Decompilation: JSRF/PauseScreen.cpp
-Object 0x000776F0-0x00079B4F (provisional name): CPauseScreen, its
+Object 0x000776F0-0x00079B4F: CPauseScreen, its
 helpers and input handlers, its creator SpawnMenuFromFlags and two globals
 (SetMenuFlag, CreateUncoveredPause).
 
-Object edges. tools/objects.py proposed 0x00074E50-0x0007820D and
-0x00078210-0x0007BC04 (U039/U040). The code says otherwise:
-  - 0x000776F0 and 0x000789F0 are slots 1 and 7 of the vtable 0x001CCD18;
-    0x000777A0-0x00078210 read and write CPauseScreen fields and are
-    called by its constructor 0x00078520, and 0x00078CC0-0x00079740 are its
-    input handlers (called from 0x000789F0 through 0x00079740). So the class
-    starts at 0x000776F0, after CRoboyMenuFull's last function
-    resetHighScores (0x00077400).
-  - The EH blocks of ~CPauseScreen (0x000780F0, funcinfo 0x1E6670) and
-    ~CUncoveredPauseMenu (0x00079B50, 0x1E6754) have equal content, so an
-    edge lies between them; 0x00079B50 shares its block with the
-    CUncoveredPauseMenu constructor 0x0007A8B0, so the edge is at 0x00079B50.
-  - 0x00077730 (slot 9 of both 0x001CCD18 and CRoboyMenuFull's vtable) sits
-    between this class's Exec0Default and its helpers: it is this class's
-    DrawListCoveredPause, and CRoboyMenuFull's identical inline copy was
-    folded into it.
 */
 
 #include <string.h>

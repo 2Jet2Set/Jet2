@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CBatchBuffer.hpp
-Types of the object at 0x00042CC0 (provisional name until evidence names the
-object): a vertex/index batch buffer, one global instance at 0x001F90C0, and
+Types of the object at 0x00042CC0 : a vertex/index batch buffer, one global instance at 0x001F90C0, and
 the function that draws a batched quad strip. The functions are listed as
 Global::FUN_ rows; they are thiscall on the batch (or on a draw record), so
 they are declared __fastcall with a dummy second parameter.

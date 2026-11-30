@@ -1,5 +1,5 @@
 /* JSRF Decompilation: MUSASHI/SoundManager.cpp
-The sound manager CSoundManager and the vectors it owns. The object before it, unit_00169000.cpp,
+The sound manager CSoundManager and the vectors it owns. The object before it
 instantiates the same vector code for its vector of managers; separate objects are why the
 linker keeps both copies.
 */

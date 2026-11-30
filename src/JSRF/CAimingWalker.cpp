@@ -4,27 +4,6 @@ Object 0x000E03A0-0x000E1AFD: the state machine CAimingWalker (vtable
 aims at the player, derived from CPointWalker, the sound callback that its
 factory 0x000E1390 stores in the owner, and the factory.
 
-Evidence for the edges. The previous object ends with the function at
-0x000E02C0 (0x000E0391); the function at 0x000E03A0
-has no vtable or exception handler: it is the callback that the factory stores
-in the owner (0xE8), a switch on the event with the jump table 0x000E03FC and
-its byte index 0x000E0414, the counterpart of RequestThrowingWalkerSound. Then come the
-constructor 0x000E0440 (vtable 0x001CE804, exception handler 0x00188DE8,
-shared with the destructor 0x000E05E0), the slots 0x000E0710 and 0x000E08A0,
-the slot 0x000E0A20 and the table-only states of the table at 0x00217DFC
-(0x000E0B30, 0x000E0BF0, 0x000E0C80, 0x000E0CC0, 0x000E0CF0, 0x000E0F70; entry 8 is this class's copy of CThrowingWalker's
-state 7, folded into it at 0x000DC160, and entry 9 is the empty 0x00011C90), the slot 0x000E1000 (slot 12 of the vtable),
-the helpers 0x000E1110, 0x000E1240 and 0x000E12C0, the factory 0x000E1390, the
-scalar deleting destructor 0x000E1430 (slot 4), the slots 0x000E1450 (slot 8:
-runs the state of the mode, then the animation, the collider, the tag and the
-sounds), 0x000E16F0 and 0x000E1780, the states 0x000E17D0 and 0x000E18D0 (the
-first ends at 0x000E18C0 and the second at 0x000E1991; both end with the block
-that sets the state 6, at 0x000E18B5 and 0x000E1986), and the animation function
-0x000E19A0 (slot 8 calls it), which ends the object at 0x000E1AFD. The next
-object starts at 0x000E1B00 with its own sound callback (CBird). The
-data of this object is 0x00217BB0-0x00217E37: a tag mark and the tag, the
-parameters, the record, the collider and the vectors of the effects.
-
 The first three entries of the state table 0x00217DFC are vcall thunks, folded with the ones at 0x000C2F30 to 0x000C2FB0.
 */
 

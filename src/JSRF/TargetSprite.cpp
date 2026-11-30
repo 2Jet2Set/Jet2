@@ -2,15 +2,6 @@
 Object 0x00104E00-0x001052B0: the action CTargetSprite (vtable 0x001D1F58, 16 slots; the
 exception handler 0x00189978 serves its constructor).
 
-Evidence for the edges. The previous object (vtable 0x001D1F18, NumberCounter) ends with
-its scalar deleting destructor 0x00104DE0-0x00104DFD; 0x00104E00 is a constructor that
-stores the vtable 0x001D1F58 (handler 0x00189978). It is followed by the destructor
-0x00104EE0 (only a store of the vtable and a jump to the base destructor), the placement
-helper 0x00104EF0 (jump table 0x00105038), the scalar deleting destructor 0x00105050
-(slot 0) and DrawListDefault (slot 3, 0x00105070, with a movzx byte table at 0x001052C0 and
-a jump table at 0x001052B4). Slot 1 is the base no-op. The next object starts at
-0x001052D0.
-
 The sprite model is drawn at the screen position of the camera target of the owner's player
 (projected by CMGameGL slot 0x90), moved by the same placement as CPlayerSprite (whole
 screen, two halves, or quarters), with the material of its texture tinted (0xFFB40000)

@@ -5,16 +5,7 @@ cursor of the board (0x132F60, 0x132FB0), read a two-entry box (0x133280), hide 
 page (0x133350, 0x133370), draw
 the numbers (0x133450-0x133750) and the message boxes of the save and load pages in the six languages
 (0x133850-0x134320), read the pad on another two-entry box (0x1343C0) and show the "reconnect the
-controller" message (0x134490). Functions are in original address order; compiled alone, the object emits
-them in that order.
-
-Edge evidence.
-- Start: see GraffitiMenuEditor.cpp. The strings of this object's data (the tag sizes "XL" to "SS", then the
-  digits "9" to "0", last first) lie in the image behind the editor's 15000.0f and ahead of "NO."
-  (DrawCellNumber), and the data follow the editor's in .data at 0x0022C608.
-- End: the members here have no exception handlers; 0x001346F0 starts a constructor (first store of
-  the vtable 0x001DE828, handler 0x0018A2A6), which belongs to the next object (VersusTagSelectStart). The
-  reconnect texts that 0x00134490 reads are that object's data (VersusTagSelectStart.cpp).
+controller" message (0x134490). Functions are in original address order.
 
 The texts are in Windows-1252 and Shift-JIS bytes (the two-byte space 0x81 0x40 in the German text);
 they are spelled with octal escapes.
@@ -337,7 +328,7 @@ void CGraffitiMenu::DrawPageModels() {
 // Address: 0x00133450
 // Status: matching
 // The digits are the else-if chain of DrawCellDigits; with the nested if VC7 keeps the white colour in ebx for
-// the whole function instead of in its stack slot.
+// the whole function.
 // Draws "NO." and the number of the cell under the cursor (1 to 28 for each page, as three digits) at the
 // bottom, then the kind of tag of that cell when it can be picked. The colours fade in with alpha: white for
 // the number and green for the kind.

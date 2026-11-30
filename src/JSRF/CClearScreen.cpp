@@ -1,11 +1,10 @@
 /* JSRF Decompilation: JSRF/CClearScreen.cpp
-Object 0x00072BA0-0x0007409E (provisional name): CClearScreen, the test-run
+Object 0x00072BA0-0x0007409E: CClearScreen, the test-run
 clear screen. The two methods in
 front of the object (0x00072990, 0x000729B0) are in ClearScreenInput.cpp; moving
 them into this unit changes nothing in the other functions.
 
-Open: Exec0Default (0x00073C20) does not match yet, see its comment. The
-scalar deleting destructor 0x00074080 is generated with the vtable by the
+The scalar deleting destructor 0x00074080 is generated with the vtable by the
 constructor.
 */
 

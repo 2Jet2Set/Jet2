@@ -5,12 +5,6 @@ Object 0x00066920-0x0006698F: FRNG (global g_fRng at 0x00251F28), see
 FRNG.hpp. A linear congruential generator: state * 141 + 971, kept
 to 15 bits.
 
-Edges. The part in front is CProgress (CProgressObject.cpp), whose scalar
-deleting destructor ends at 0x6691D; FRNG's functions carry no EH handler. The
-part behind starts at 0x66990 (CSysBoxRegionManager, vtable 0x001CB0F0). The
-float 1/32768 (0x001CB0EC) lies in .rdata between the vtables of CProgress and
-CSysBoxRegionManager and is first used here.
-
 Built with /Ob2: the constructor is expanded into g_fRng's initializer, which folds into zero storage, so g_fRng has
 none, as in the image; it is still compiled out of line, where SparksUpdate's g_stageObjectRng calls it.
 */

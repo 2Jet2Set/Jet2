@@ -6,18 +6,6 @@ place: the constructor (0x000EAD20), the destructor (0x000EADE0), the draw
 of CMusashi), the method that puts the three spheres of the collider on the
 ring (0x000EAFC0), the function that makes the action (0x000EB160), the scalar
 deleting destructor (0x000EB1E0) and Exec0Default (0x000EB200, slot 1).
-
-Evidence for the edges. The previous object (CSprayer) ends with the state
-function 0x000EAD00-0x000EAD16, which the initializer at 0x0018C000 lists; the
-bytes up to 0x000EAD1F are padding. 0x000EAD20 calls CActBase::CActBase and
-stores the vtable 0x001CEE90 (slot 0 0x000EB1E0, slot 1 0x000EB200, slot 2 the
-empty Nop0Arg, slot 3 0x000EAE40, slots 12 and 15 the folded 0x000B3DE0); its
-exception handler 0x00189138 is shared with the destructor 0x000EADE0. The
-next object starts at 0x000EB290, the constructor of the action with the
-vtable 0x001CEED8 (exception handler 0x00189178; this object's are 0x00189138
-and, for the maker 0x000EB160, 0x0018915B). Data is 0x00219260-0x00219307: the
-three spheres of the collider, the collider itself and the three corners that
-the ring transforms.
 */
 
 #include "SprayRing.hpp"

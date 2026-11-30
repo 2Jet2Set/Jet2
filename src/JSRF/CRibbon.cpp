@@ -3,16 +3,6 @@ Object 0x000F37B0-0x000F3E5D: the action CRibbon (vtable 0x001CF058, 16
 slots; 0x11F0 bytes), a ribbon that follows the points a state machine adds
 to it and fades out when it is no longer fed.
 
-Evidence for the edges. The previous object is CEffectSequence (CEffectSequence),
-whose last state, 0x000F3780, ends at 0x000F37AC. 0x000F37B0 is the
-constructor of the vtable 0x001CF058 (exception handler 0x00189358, which the
-destructor 0x000F38B0 shares). Then come Exec0Default (0x000F3920),
-DrawListDefault (0x000F3A20), DrawListFreezeCam (0x000F3BB0), the helper that
-adds a point (0x000F3D60), the function that makes the action (0x000F3DA0,
-exception handler 0x0018937B) and the scalar deleting destructor (0x000F3E40,
-slot 0). The next object, the one with the vtable 0x001CF098, starts with its
-constructor at 0x000F3E60. The slot 15 is a folded body (0x000B3DE0).
-Data: 0x0021B218-0x0021B257 (the collider sphere of the 75 bodies).
 */
 
 #include "CRibbon.hpp"

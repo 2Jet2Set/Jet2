@@ -1,8 +1,5 @@
 /* JSRF Decompilation: JSRF/PlayerMovement.cpp
 CPlayer methods 0x0008E130-0x0009063F.
-Object grouping is provisional: there are no forward direct calls between
-functions in this range. TakePickups calls forward to 0xA0320 and 0xA2470,
-proving an object edge before those callees, not an exact cut here.
 */
 
 #include "PlayerMovement.hpp"

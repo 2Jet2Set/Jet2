@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CBatchBuffer.cpp
-Object 0x00042CC0-0x000432DF (provisional name): a vertex/index batch buffer
+Object 0x00042CC0-0x000432DF: a vertex/index batch buffer
 with one global instance at 0x001F90C0. Meshes of 32-byte vertices and 16-bit
 indices are appended to it (AppendMesh, AppendBatchMesh) and a draw record is
 drawn from it (DrawBatch). Functions are in original address order; none
@@ -13,7 +13,7 @@ out-of-line destructor is called instead; without the global nothing is
 emitted). Known deviation: the original keeps the vtable pointer of 0x001F90C0
 in initialized .data with no initializer; VC7 emits a dynamic initializer and
 atexit registration (.text$yc/.text$yd) here and places the scalar deleting
-destructor outside the main .text section (units_disordered). The
+destructor outside the main .text section. The
 inline helpers before DrawBatch are expanded in it, as in the
 original; plain inline is not expanded, and the unused out-of-line copies are
 COMDATs.

@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CTrtADXStreamManagerXbox.cpp
-The object after CharacterPortraits: the order the compiler emits CharacterPortraits in ends there.
+The ADX stream manager: music, voice lines and effects on CRI ADX streams.
 */
 
 #include <string.h>
@@ -735,7 +735,7 @@ HRESULT StartADX() {
 // Status: matching
 // Starts the music with this number. 10 to 19 are jingles. From 100 up the number is a stage
 // (the song depends on the flag at 0x108), 0x50 to 0x5F pick a song at random. A second
-// argument above 1 starts the song on the other stream instead of replacing the playing one.
+// argument above 1 starts the song on the other stream and leaves the playing one.
 void setMusic(int id, UINT mode) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {

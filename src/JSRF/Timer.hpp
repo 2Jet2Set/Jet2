@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/Timer.hpp
-Types of the object at 0x0006E910-0x0006F9DF (provisional name until evidence
-names the object): Timer (g_timer), helpers that relocate loaded files and
+Types of the object at 0x0006E910-0x0006F9DF: Timer (g_timer), helpers that relocate loaded files and
 manage CMGameGL texture handles, CMessageBox (the message box) with
 ShowMessage and its callers, and CSysPortalManager (CSysPortalManager.hpp).
 */

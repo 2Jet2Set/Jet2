@@ -1,12 +1,10 @@
 /* JSRF Decompilation: JSRF/CWeightedProgress_MAYBE.hpp
-Types of the object at 0x00040540 (provisional name until evidence names the
-object): two Progress classes that draw a model with the vertex and pixel
+Types of the object at 0x00040540: two Progress classes that draw a model with the vertex and pixel
 shader contexts of CMusashi, CWeightedProgress_MAYBE and CLayeredProgress_MAYBE. Both are created
 by the file manager (ReadEnemyModels, FileManager::ParsePlayerDat,
 parseEventDatModels).
 
-The classes whose names are unk_<address> take the
-address of the vtable. Their destructors are implicit: the scalar
+Their destructors are implicit: the scalar
 deleting destructor 0x0003E210 is shared by both and lies in another object.
 */
 

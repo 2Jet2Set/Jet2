@@ -2,17 +2,6 @@
 Object 0x00101BE0-0x001022BD: the action CDigitCounter (vtable 0x001D1D90, 16
 slots; the exception handler 0x00189888 serves its constructor and its
 destructor).
-
-Evidence for the edges. The previous object (vtable 0x001D1D48, constructor
-0x00100F40) ends with its scalar deleting destructor 0x00101BC0-0x00101BDD;
-0x00101BE0 is a constructor that stores the vtable 0x001D1D90 (at 0x00101C22,
-handler 0x00189888), followed by the destructor 0x00101D60 (the same handler),
-Exec0Default (slot 1, 0x00101DC0), DrawListDefault (slot 3, 0x00101F20, jump
-table 0x00102284 and byte table 0x00102290) and the scalar deleting destructor
-0x001022A0 (slot 0, called from the vtable only). 0x001022C0 is a constructor that
-stores another vtable (0x001D1DD0, CFlagMarker, handler 0x001898BE). Slots
-4-15 are the inline Exec0 copies (0x000AECC0) and the base bodies (0x00011C90,
-0x00011C80).
 */
 
 #include "DigitCounter.hpp"

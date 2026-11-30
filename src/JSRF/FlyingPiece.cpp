@@ -3,17 +3,6 @@ Object 0x000EB290-0x000EB74C: the action CFlyingPiece (vtable 0x001CEED8),
 derived from CActBase: one of the ten pieces that SpawnPieces throws out of a
 place. It flies (state 0) with a falling height until a stage collision stops
 it or 600 frames pass, waits 180 frames (state 1) and is deleted (state 2).
-
-Evidence for the edges. The previous object (SprayRing) ends with
-Exec0Default, 0x000EB200-0x000EB283. 0x000EB290 is a constructor (it calls
-CActBase::CActBase and stores the vtable 0x001CEED8; exception handler
-0x00189178, the maker 0x000EB540 has 0x0018919B) with no destructor of its own:
-slot 0 is the compiler's 0x000121B0. Slots 1 to 3 are 0x000EB630, 0x000EB740
-and 0x000EB390; 0x000EB3C0 and 0x000EB440 are called by them, 0x000EB540 by
-no one. The sound callback 0x000EB750 and the jump tables that
-follow belong to the next object (see CSpray). Data is
-0x00219308-0x0021939B: the speeds of the pieces, the direction, the spins and
-the angles by place.
 */
 
 #include <string.h>
@@ -118,7 +107,7 @@ void CFlyingPiece::MoveOutOfContact() {
 // Status: matching
 // The place is computed in the loop (VC7 hoists it): column and row stay live
 // through the loop, so the allocation temp of the new expression gets a slot of
-// its own instead of the dead argument slot (frame 0x14; docs/compiler.md).
+// its own, not the dead argument slot (frame 0x14; docs/compiler.md).
 void __cdecl SpawnPieces(D3DVECTOR * position, int column, int row) {
 	CFlyingPiece * piece;
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);

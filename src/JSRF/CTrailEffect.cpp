@@ -1,14 +1,13 @@
 /* JSRF Decompilation: JSRF/CTrailEffect.cpp
 Object 0x000DAC90-?: the action CTrailEffect (vtable 0x001CE6F8) that MakeTrailAction
-makes. Evidence for the edges: the previous object (CPlaceList) ends with its
-factory 0x000DAC20 (0x000DAC8B); 0x000DAC90 calls the base constructor and stores
+makes. 0x000DAC90 calls the base constructor and stores
 the vtable 0x001CE6F8 (exception handler 0x00188CE8), followed by its destructor
 0x000DAD60 (same handler) and the methods 0x000DADD0, 0x000DADE0 (called by the
 machine CStopWalker_MAYBE in CStopWalker_MAYBE), 0x000DAE30, 0x000DAED0 and 0x000DAF90.
 The collider of its spheres (0x002174CC, 0x002174F0) is data of this object. It
 continues past 0x000DB0EF: the functions 0x000DB0F0, MakeTrailAction (the factory),
 the slots 0x000DB310 (scalar deleting destructor), 0x000DB330 and 0x000DB3D0
-belong to it. Written in original address order up to 0x000DB3DB; the scalar deleting
+belong to it. The scalar deleting
 destructor 0x000DB310 is the compiler's. The function at 0x000DB260
 ends with its ret at 0x000DB305. The next
 object starts at 0x000DB3E0 (CPlacedEffect).

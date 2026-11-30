@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CharacterGridMenu.hpp
-Types of the provisional source group at 0x0006FA70 (see CharacterGridMenu.cpp): the helper functions
+Types of the source group at 0x0006FA70 (see CharacterGridMenu.cpp): the helper functions
 of the CCharacterGrid menu (a grid of 24
 selectable cells, up to four players moving a cursor over them, five quad
 objects that draw the frame, the cursor lines and the labels), the pad
@@ -12,8 +12,7 @@ The helpers are thiscall on the menu (ecx), so they are members of the class.
 The two cell id functions and the sound function take no ecx and are free
 __stdcall functions.
 
-The classes whose names are unk_<address> take the
-address of the vtable. CCharacterGrid is in a header of its
+CCharacterGrid is in a header of its
 own, and the few members of Inputs and Language that it needs are here.
 */
 

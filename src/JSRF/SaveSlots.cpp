@@ -3,10 +3,6 @@ Object 0x0011DA60-0x0011E0FD: the save menu page CSaveSlots (vtable 0x001D8CD0),
 address order: the constructor (exception handler 0x0018A0D8), the destructor (a store of the
 vtable and a jump to the base destructor), Exec0Default (slot 1), DrawListDefault (slot 3) and the
 scalar deleting destructor (slot 0).
-
-Edge evidence. The previous object (CTutorialPage, TutorialPage) ends with DrawListDefault at
-0x0011DA5C; the constructor stores the vtable at 0x0011DA96. The unit ends where the constructor of
-the next class (CSaveFileMenu, 0x0011E100) starts.
 */
 
 #include "SaveSlots.hpp"

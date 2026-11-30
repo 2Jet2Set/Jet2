@@ -1,7 +1,7 @@
 /* JSRF Decompilation: JSRF/MapStageLoaders.cpp
 Object begins at 0x352D0 (a fresh EH block, after the SprNorm reader), and
 continues through the stage and effect-reader setup at 0x3687F. The next EH
-block starts at 0x36880. Boundaries provisional until full object relinking.
+block starts at 0x36880.
 */
 #include <string.h>
 #include "MapStageLoaders.hpp"

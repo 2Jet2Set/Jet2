@@ -1,6 +1,5 @@
 /* JSRF Decompilation: JSRF/CMissionMenu.hpp
-Types of the object at 0x000740A0-0x00074BB2 (provisional name until evidence
-names the object): CMissionMenu, a menu object made by a parent of the class
+Types of the object at 0x000740A0-0x00074BB2: CMissionMenu, a menu object made by a parent of the class
 CClearScreen calls CMissionWindow (the constructor reads the player from it).
 A flag word (+0x9C) chooses the child objects it makes one after the other
 (state +0x94); each sets the word at +0xA0 to 1 when done. In its last state

@@ -5,11 +5,6 @@ handler 0x0018A158 serves it), the destructor (a store of the vtable and a jump 
 destructor), Exec0Default (slot 1; a four-way jump table at 0x0011F6D8 follows it), the copy of a
 title StripLineBreaks, the song change StartSongChange, the getter IsMovable, the scalar deleting
 destructor (slot 0) and DrawListDefault (slot 3).
-
-Edge evidence. The previous object ends with the scalar deleting destructor 0x0011F3A0 of
-CBestScoreRow. DrawListDefault comes after the scalar deleting destructor, so the class is not
-closed by it; the unit ends where the constructor of the next class (CSaveSettingsPage_MAYBE, 0x0011FA50,
-handler 0x0018A178) starts.
 */
 
 #include "GarageMusicPage.hpp"

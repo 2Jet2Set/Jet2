@@ -1,16 +1,8 @@
 /* JSRF Decompilation: JSRF/CEntryPictures.cpp
 Object 0x00109900-0x0010A38F: the action CEntryPictures (vtable 0x001D2060, 16 slots; the
-exception handler 0x00189BA8 serves its constructor). The constructor 0x00109900 is cut away
-from the rest by tools/objects.py (it puts it at the end of the window object, which has the
-handler 0x00189B8B); it is the first function of this object: the destructor 0x00109B60
+exception handler 0x00189BA8 serves its constructor). The constructor 0x00109900 is the first function of this object: the destructor 0x00109B60
 follows it at once, and the handler 0x00189BA8 differs from the 0x00189B8B of the functions
 before it.
-
-Evidence for the edges. The destructor (vtable store and a jump to the base destructor) is
-followed by DrawListDefault (slot 3, 0x00109B70, jump table 0x00109F88 and byte table 0x00109F94),
-three small members (0x00109FA0, 0x0010A040, 0x0010A050), the scalar deleting destructor
-0x0010A0C0 (slot 0) and Exec0Default (slot 1, 0x0010A0E0, jump table at its end). The next object
-(vtable 0x001D20A0, constructor 0x0010A390 with the handler 0x00189BC8) starts after it.
 
 The pictures are twelve models (type 10 of the game files) of which one is drawn for the
 current entry of the window (CMissionWindow::GetPlayerWord(12)), at the screen offset of the window.

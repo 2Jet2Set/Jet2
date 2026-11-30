@@ -4,21 +4,6 @@ The object 0x000FA500-0x000FB27F: the action CFramedTransmission (vtable 0x001D0
 0x001D1BA8 (constructor 0x000FD870), whose virtual destructor 0x000FD9B0 its
 destructor calls and whose slot 16 (0x000FDDC0) it inherits.
 
-Evidence for the edges. The previous object (the box of two choices, vtable
-0x001D08A0, CChoiceBox) ends with Exec0Default at 0x000FA4F4. This object
-starts with its destructor 0x000FA500 (the first function that stores the
-vtable 0x001D08E0; exception handler 0x00189568, which the constructor
-0x000FAB60 shares), then slot 3 (DrawListDefault 0x000FA580, with a switch
-whose tables follow it), the methods its state machine uses (0x000FA780,
-0x000FA7D0, 0x000FA7E0, 0x000FA8A0), the constructor, the scalar deleting
-destructor 0x000FAD80 (slot 0) and Exec0Default 0x000FADA0 (slot 1), followed
-by its three jump tables (0x000FB238-0x000FB27B). The vtable 0x001D08E0 is
-followed in .rdata by the constants this object uses (26.0f at 0x001D0924,
-475.0f, the string "test$r") and then by the next object's data. The functions
-0x000FB280-0x000FB2F6 are table accessors shared with the object that starts
-at 0x000FB300 (the destructor of the vtable 0x001D1B20), so they form their own
-object, CharacterSoundTables.
-
 The table of the language (DJKTransmissionInfo) is kept in g_transmissionTable, a
 static of this object (the next object has g_transmissionRows).
 */

@@ -1,9 +1,7 @@
 /* JSRF Decompilation: JSRF/PlayerMethodsTwo.cpp
-The object 0x000870B0-0x0008E124 (provisional name): the second object of
+The object 0x000870B0-0x0008E124: the second object of
 CPlayer methods (rails, walls, items, spraying).
 
-Object edges. The projectile object (CProjectile) ends with its COMDATs at
-0x000870AD, so this object's .text starts at 0x000870B0.
 */
 
 #include <string.h>
@@ -67,7 +65,7 @@ void CPlayer::AddStageQuery() {
 // position to the point hit and takes the angles of the surface. The plane
 // call is written in both hit branches, and the mask is a local chosen
 // after the distance test (an && with the ternary in the argument list
-// picks other registers; found by tools/permute.py).
+// picks other registers).
 BOOL CPlayer::HitStage(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 	BOOL result = FALSE;
 	SegmentHits probe;
@@ -1664,7 +1662,7 @@ int CPlayer::rollVsItem() {
 // g_pointRegistry): from the camera along its view, or from above the
 // player along his heading when he has no camera. The statement order of the
 // branch without a camera sets both the order of the hoisted loads and of
-// the stores (found by trying the orders).
+// the stores.
 void CPlayer::QueueLockOn() {
 	D3DVECTOR dir;
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();

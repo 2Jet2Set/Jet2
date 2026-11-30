@@ -3,11 +3,6 @@ Object part 0x00039920-0x00039B4E: CSysCameraRegionManager (vtable
 0x001CA168, one slot; global g_CameraRegionManager at 0x001EFC74), see
 CSysCameraRegionManager.hpp.
 
-Edges. The part in front is the logo files of FileManager (LogoFiles.cpp), which
-ends with readLogo at 0x39920; its functions carry EH handlers and these do
-not, and no function of one calls an address of the other. The part behind starts at 0x39B50. The design is that of
-CSysChallengeRegionManager (CSysChallengeRegionManager.cpp), which also starts with the
-function that adds a region.
 */
 
 #include "CSysCameraRegionManager.hpp"

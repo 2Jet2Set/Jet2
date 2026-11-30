@@ -411,8 +411,7 @@ done:
 // Address: 0x001C08AB
 // Status: matching
 // The hub test is negated with the 0x20 store as its then-arm (BOOL form): VC7 then places that
-// block right after the second test, as the original does. Found by permute.py, reduced by
-// llm_permute --tidy and by hand.
+// block right after the second test, as the original does.
 void IUsbDevice::SetExternalPortWithHub(IUsbDevice **pParentArray, unsigned int DeviceIndex)
 {
     IUsbDevice **top = &pParentArray[1];

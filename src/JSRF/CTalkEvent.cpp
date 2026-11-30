@@ -1,5 +1,5 @@
 /* JSRF Decompilation: JSRF/CTalkEvent.cpp
-Object 0x0006CEE0-0x0006DA7F (provisional name): CTalkEvent, the action
+Object 0x0006CEE0-0x0006DA7F: CTalkEvent, the action
 that plays a talk event: it loads the event file, shows its lines with the
 speaker's name, plays the event sound and drives the player camera.
 

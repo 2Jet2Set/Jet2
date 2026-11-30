@@ -1,16 +1,9 @@
 /* JSRF Decompilation: JSRF/CMissionMenu.cpp
-Object 0x000740A0-0x00074BB2 (provisional name): CMissionMenu, a menu object
+Object 0x000740A0-0x00074BB2: CMissionMenu, a menu object
 made by its parent. The scalar
 deleting destructor 0x00074660 is generated with the vtable by the
 constructor; it sits between PollPad and Exec0Default in the original,
-where the compiled object has it in a section of its own (match.py reports
-the unit as disordered for that reason).
-
-The proposed boundary at 0x00074460 (tools/objects.py) is wrong: the scalar
-deleting destructor at 0x00074660 belongs to the constructor and destructor
-of this class, which are in front of it, and PollPad, the scalar deleting destructor 0x00074660 and
-Exec0Default are compiled together with them (Exec0Default calls
-PollPad, ReportToMissionManager and CloseMenu).
+where the compiled object has it in a section of its own.
 */
 
 #include "CMissionMenu.hpp"

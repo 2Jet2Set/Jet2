@@ -126,10 +126,9 @@ void  EndWindow(int kind);
 void  playVoiceLine(UINT voiceLineId);
 void  playProfKClip(UINT clipID, UINT charID_MAYBE, UINT secondRow);
 extern ePLAYERCHARID charIds[32];
-// Writes the flags the command sets when its condition holds. A inline helper
+// Writes the flags the command sets when its condition holds. An inline helper
 // taking Cmd * gives the same bytes as this macro; plain inline, or a helper that copies
-// the arguments into locals, moves the registers of other cases. A helper taking OffCnt &
-// fixes 0x56990's case 24 but flips one operand in 0x585E0, which shares the macro.
+// the arguments into locals, moves the registers of other cases.
 #define WriteListenerFlags(cmd) g_SaveData.WriteStateFlags((DWORD *)(cmd)->header.writes.offset.p, (cmd)->header.writes.count)
 BOOL __cdecl getSomeController_MAYBE(UINT * out);
 BOOL FindPressedController(UINT * out);
@@ -393,7 +392,7 @@ void CMission::gameOverIfDeadOrLost_4() {
 // Status: matching
 // The range test goes through a BOOL local: tested directly, the compiler sinks the load
 // of the player index (args[0]) into the branch, while the original loads it next to
-// args[1] before the test (found by permute.py). The vector is a
+// args[1] before the test. The vector is a
 // struct copy (`*dst = ...`): that reproduces the tail's ebx/edx copy.
 // Victory dance, part 1: sends the player to the command's end position (when
 // the coordinates entry has one) and tells it to play the dance.
@@ -956,11 +955,7 @@ void CMission::WaitForMusic4() {
 // the next ranks (+0xFC4 of the player's object). Then the players in state
 // 0 get the command's player path and, unless the onscreen timer runs, the
 // first camera shows overlay 0x10.
-// The scores are cleared by a loop (VC7 unrolls it into ascending stores and
-// keeps no zero register; the chained `a[0] = a[1] = ... = 0` stores descending
-// and holds 0 in a register through the first loop). The first loop stores the
-// index j, not the team, into the list it searches: the original's defect.
-// The path goes through a local before the member's constant stores.
+// Clears the scores by a loop, as in RankByFlags.
 void CMission::RankByTags() {
 	UINT scores[4];
 	UINT playerCount = 0;
@@ -2742,8 +2737,7 @@ BOOL AllFlagsTaken();
 //   registers of later cases.
 // - Case 0's `&listeners[i]` renumbers temporaries, which fixes case 24's `[edx+eax]`; any
 //   write before case 24 does the same. It is the one spelling here with no other reason.
-// Compares with a command argument are unsigned. permute.py's old 421 came only from
-// `j <= 3` in case 37, a different compare; rejected.
+// Compares with a command argument are unsigned.
 void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		Cmd * cmd = listeners + i;
@@ -4503,7 +4497,7 @@ void CMission::ClearList() {
 // into the mode 3 write: VC7 then merges the two writes after register
 // allocation, so the type-4 path enters the mode 3 copy past its reload of the
 // command and `mov ecx, g_SaveData` is scheduled between the two argument
-// pushes, as in the original (the 0x52FC0 rule).
+// pushes, as in the original.
 // Per-frame upkeep of the three text slots of the script (slot 1: the blocking
 // command's text, slot 0: transmissions, slot 2: the show text list). Each
 // slot counts down the text being shown and, when it ended, steps to the next
@@ -5990,7 +5984,7 @@ struct MissionKeyEditorFields {
 	UINT   decrementHeldFrames;   // 0x58, frames the left/right key has been held
 	UINT   incrementHeldFrames;   // 0x5C
 	UINT   keyStringIndices[4];   // 0x60
-	UINT   keyIntIndices[4];      // 0x70 (datatypes: int[4]; the code compares them unsigned)
+	UINT   keyIntIndices[4];      // 0x70 (the code compares them unsigned)
 	DWORD  keyEditable[4];
 	void * playerBlocks[4];           // per-player allocations
 	float * keyDataEnd_MAYBE[4];

@@ -57,7 +57,7 @@ if ((Get-FileHash $ml -Algorithm SHA256).Hash -ne $config.assembler.ml_sha256.To
 
 # The 2002 tools are 32-bit and carry no manifest, so Windows runs them under UAC file virtualization,
 # whose driver (luafv.sys, pool tag Luaf) never frees what it allocates per compile: 7.6 million
-# allocations and 2 GB of paged pool, plus 2 million NTFS file objects, after a day of permuter runs.
+# allocations and 2 GB of paged pool, plus 2 million NTFS file objects, after a day of compiles.
 # An external asInvoker manifest turns virtualization off. The exe bytes are unchanged; its
 # timestamp is refreshed so Windows drops the activation context it cached without the manifest.
 $manifest = @'

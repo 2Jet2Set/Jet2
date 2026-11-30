@@ -4,20 +4,6 @@ Object 0x000E1B00-0x000E206D: the mission object CBird (vtable
 a mission object, the sound callback that the factory stores in its owner, and
 the factory. It is the sibling of CFlockMember (CFlockMember) with other
 parameters and no override of a slot but the destructor.
-
-Evidence for the edges. The previous object, CAimingWalker (CAimingWalker),
-ends with the animation function 0x000E19A0 (0x000E1AFD, then padding);
-0x000E1B00 is the sound callback that the factory 0x000E1E40 stores in its
-owner (0xE8), the counterpart of PlayMachineSound, with its jump table 0x000E1BD0
-and its byte index 0x000E1BF0 ending at 0x000E1C01. 0x000E1C10 is the
-constructor of CBird (vtable 0x001CE840, second vtable 0x001CE838 at
-0x44; exception handler 0x00188E28), which the factory calls (it allocates
-0x3CC bytes). 0x000E1E20 is the destructor (stores both vtables and jumps to
-~CPathEnemy, 0x000C7240), 0x000E1E40 the factory (exception handler
-0x00188E61) and 0x000E2050 the scalar deleting destructor (slot 0 of the
-vtable). The next object starts at 0x000E2070 with its own sound callback.
-Its data is 0x00217E38-0x00218177: the mark and the tag, the parameters of the
-walk and of the machine, the formations of the flock, the collider.
 */
 
 #include "CBird.hpp"
@@ -189,7 +175,7 @@ int __cdecl PlayBirdSound(int event, int soundPosition) {
 	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)soundPosition);
 }
 
-// State tables in the original data (not yet recovered as data definitions).
+// State tables in the original data (not defined here).
 extern PathEnemyState g_birdStates[];
 extern PathEnemyState g_birdAnimationStates[];
 

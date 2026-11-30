@@ -8,15 +8,6 @@ and end the object at 0x00177FDF: 0x00177FE0 is the shared AddRef body (the slot
 class of the library, defined inline in the classes), which the linker kept once, and is not
 claimed here.
 
-Evidence for the edges. The start: 0x001772C0 is slot 3 of the vtable 0x001E3FE4 and the
-function that makes the windowed stream (0x00177318 calls the constructor 0x00177280 of the
-previous object, CWindowedStream.cpp, which ends at 0x001772BF). The vtable has 15 slots:
-QueryInterface 0x00177600, AddRef 0x00177FE0 (shared), Release 0x0017B6A0 (the shared body),
-0x001772C0, 0x00177870, the forwarding bodies 0x001773A0 to 0x00177400 and 0x001775E0 (the
-other classes of the sound library point at the same bodies: they are defined here and inline
-in the headers of the others), 0x00177420, 0x001774F0, 0x00177DB0, 0x00177E40 and the scalar
-deleting destructor 0x00177CE0, which calls the destructor body 0x00177B80. The constructor
-0x00177C40 stores the vtable and the destructor body does too.
 */
 
 #include "LoopingStream.hpp"

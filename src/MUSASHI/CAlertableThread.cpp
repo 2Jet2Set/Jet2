@@ -1,18 +1,6 @@
 /* JSRF Decompilation: MUSASHI/CAlertableThread.cpp
 MUSASHI, 0x0017B6A0-0x0017BF3A: the second thread object of the sound library, CAlertableThread
 (vtable 0x001E420C, see CAlertableThread.hpp), the last class before the C runtime (0x0017BF40).
-
-Evidence for the edges. The vtable has 15 slots: QueryInterface 0x0017B7D0, AddRef 0x00177FE0
-(shared), Release 0x0017B6A0 (the body shared with the looping stream of LoopingStream, the
-first function of this object), 0x0017BC70, 0x0017BE20, 0x0017B840, 0x0017BE70, 0x0017B8C0,
-0x0017B6D0, 0x0017A9B0, 0x0017B710, 0x0017AA80, 0x0017B740, 0x0017B770 and the scalar deleting
-destructor 0x0017BA00. The destructor 0x0017B910 and the constructor 0x0017BA20 store the vtable.
-The slots 5 and 8 (0x0017B840, 0x0017B6D0) and 9 and 11 (0x0017A9B0, 0x0017AA80) have the
-bodies of CThread's: the image keeps this object's copies of 5 and 8, which come out among its
-members (CThread's fold into them), and CThread's of 9 and 11, so those are inline copies here. The wait function 0x0017BAB0 and the thread function 0x0017BC00 are the alertable twins
-of 0x0017B250 and 0x0017B390 (tail of Thread). The vector helpers it calls are the code
-before it: push_back 0x0017A330 (CEventGroup.cpp) and resize 0x0017B0D0 (Thread.cpp's
-neighbourhood). The next code, __fpclear 0x0017BF40, is the C runtime.
 */
 
 #include "CAlertableThread.hpp"
