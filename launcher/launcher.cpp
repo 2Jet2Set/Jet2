@@ -352,6 +352,14 @@ static void Play(HWND window) {
 	DestroyWindow(window);
 }
 
+// Smooth motion draws between updates at 60 Hz; at a higher logic rate every frame is an update and it has nothing to do.
+static void ShowSmoothMotion() {
+	bool original = SendMessageW(s_logic, CB_GETCURSEL, 0, 0) == 0;
+	EnableWindow(s_interpolate, original);
+	SetWindowTextW(s_interpolate, original ? L"Smooth motion" : L"Smooth motion (not needed above 60 Hz)");
+	EnableWindow(s_fps, original && SendMessageW(s_interpolate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+}
+
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 	switch (message) {
 	case WM_COMMAND:
@@ -360,8 +368,8 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		else if (LOWORD(wparam) == ID_FULLSCREEN)
 			// fullscreen covers the whole display at its own size
 			EnableWindow(s_resolution, SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) != BST_CHECKED);
-		else if (LOWORD(wparam) == ID_INTERPOLATE)
-			EnableWindow(s_fps, SendMessageW(s_interpolate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+		else if (LOWORD(wparam) == ID_INTERPOLATE || (LOWORD(wparam) == ID_LOGIC && HIWORD(wparam) == CBN_SELCHANGE))
+			ShowSmoothMotion();
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
 			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
 		return 0;
@@ -494,7 +502,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	}
 	SendMessageW(s_logic, CB_SETCURSEL, logic, 0);
 	SendMessageW(s_interpolate, BM_SETCHECK, o.interpolate ? BST_CHECKED : BST_UNCHECKED, 0);
-	EnableWindow(s_fps, o.interpolate);
+	ShowSmoothMotion();
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
 	for (const wchar_t * name : s_characters) SendMessageW(s_character, CB_ADDSTRING, 0, (LPARAM)name);
 	int starts = (int)(sizeof s_starts / sizeof *s_starts), characters = (int)(sizeof s_characters / sizeof *s_characters);
