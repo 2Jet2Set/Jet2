@@ -6,6 +6,9 @@
    all zero fill, from _tls_start to _tls_end. The start mark takes the block's first word, so XapiLastErrorCode
    is at 4 and the CRT's __ptd_cur at 8. */
 
+/* The image builder keeps the block's size and drops the section. */
+#pragma comment(linker, "/SECTION:.tls,D")
+
 typedef unsigned long ULONG;
 
 typedef struct {

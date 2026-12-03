@@ -157,8 +157,12 @@ A whole-tree `match.py` compiles every unit, then links the objects (`tools/link
 - `/force:multiple` is for those objects: each defines a name `xboxkrnl.lib`'s member defines too, and the linker keeps
   the first with warning LNK4006. `truth.py` counts every other LNK4006 as a symbol defined twice.
 - The Dolby DSP firmware is a build input: `link.dolby_input` turns the user's `DOLBY` section up to 0x284DB8 (where
-  `epdsp.cpp`'s table follows) into `dolby.obj`, linked ahead of the first object with `.tls` (the image builder leaves
-  out `.tls`, all zero fill, so it must come after `DOLBY`).
+  `epdsp.cpp`'s table follows) into `dolby.obj`, linked ahead of `epdsp.cpp`'s object.
+- `.tls` is discardable: xapilib's xapitls.obj carries `/SECTION:.tls,D` among its linker directives, written in
+  `xapitls.c` as a `#pragma comment(linker, ...)`. The linker lays out code sections first, then data, then what is
+  discardable, each class in the order its sections were first seen, so `.tls` lies behind `DOLBY` and `INIT`
+  whichever object brings thread data first. The image builder keeps the block's size in the TLS directory and
+  leaves the section out of the XBE.
 - A name nothing defines gets a dword in a stub object so the link finishes; `truth.py` reports it, `commit.py` refuses
   it.
 - The original linked MUSASHI, CRI and the runtime as libraries; linked that way, the jump objects, `/force:multiple`

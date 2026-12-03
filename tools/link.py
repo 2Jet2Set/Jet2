@@ -362,10 +362,8 @@ def build(functions, data, every):
         code_at[unit].append(a)
     for index, obj in sorted(kernel_thunks(code_at, units), reverse=True):
         objs.insert(index, str(obj))
-    # the imagebuilder drops .tls (all zero fill), so it has to come after DOLBY: the firmware goes in before the first
-    # object with thread local data, which is also ahead of epdsp.cpp, whose table closes DOLBY
-    tls = next((i for i, o in enumerate(objs) if any(s.name.startswith('.tls') for s in coff.Coff(Path(o).read_bytes()).sections)), len(objs))
-    objs.insert(tls, str(dolby_input()))
+    # the firmware goes in ahead of epdsp.cpp, whose table closes DOLBY
+    objs.insert(objs.index(str(object_path('XDK/DSound/epdsp.cpp'))), str(dolby_input()))
     # no function is forced into the image: what stays is what something references, as in the original
     first = link(objs)
     undefined = set()
