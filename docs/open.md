@@ -169,7 +169,9 @@ where the original had it, a size the code returns can be written as the sum it 
   recorded. Line records are in most members (36 of dsound's 42, 35 of d3d8's 40, 66 of xapilib's 83, 35 of
   xgraphics' 38, 439 of libcmt's 613, 74 of libcpmt's 80). What the library has and the image disagrees with is the
   later revision's and stays out.
-- CRI's SDK library has no line records (none in its 107 members); its symbol tables give each object's functions and statics ([CRI's own library](#cris-own-library)), which `src/CRI` has not been compared with file by file either.
+- CRI's SDK library has no line records (none in its 107 members); its symbol tables give each object's functions
+  and statics ([CRI's own library](#cris-own-library)), which `src/CRI` has not been compared with file by file
+  either.
 - Version stamps. Members of an XDK library carry its version in `.XBLD$V`: `_DSoundBuildNumber` in 41 of dsound's
   42, `___CrtBuildNumberMT` in 454 of libcmt's 613, `_XapiBuildNumber` in 5 of xapilib's 83, `_XGraphicsBuildNumber`
   in 6 of xgraphics' 38, `_D3D8BuildNumber` in one of d3d8's 40. The XBE's table of library versions was most likely
