@@ -212,8 +212,12 @@ after it.
   `speedEffectStrength(strength, player)` as brace-block macros, and `#define RELEASE(i) if (this->handles[i] >= 0) {
   effects->StopEmission(this->handles[i]); }`. A COM object reached through a global plus an offset is a macro read at
   each use (0xA2960).
-- A helper is plain `inline`; `__forceinline` only where the compiler leaves it out of line (95 of 138 helpers match as
-  `inline`), and a forced one carries a stand-in mark. Never `static __forceinline`. An inline helper's arguments go through stack slots (0x44F00,
+- A helper is plain `inline`; `__forceinline` only where the compiler leaves it out of line (98 of 138 helpers match as
+  `inline`), and a forced one carries a stand-in mark. The compiler expands a helper at the first calls in a function
+  and calls it once that function's allowance is used up, so where the original has the body at a later call too, the
+  body was written out there: BlendVector's fourth blend in MoveAlongBlendedTrack, the player lookups of
+  CMission::runListenerCmds, freeParticle in CParticleSystem::Exec0Default. The helper still needs one call that it
+  expands, or its own copy, which the linker's sort of identical functions counts, is gone. Never `static __forceinline`. An inline helper's arguments go through stack slots (0x44F00,
   CLensFlare::ComputeFlareColours); a struct temporary 4-aligned in the frame is a helper's by-value parameter.
 - Code that duplicates a function of the same object is that function, defined `inline` in the `.cpp` and called: the
   compiler expands some calls and keeps the body for the others (deleteActionChild in the five recursiveExec1 functions,

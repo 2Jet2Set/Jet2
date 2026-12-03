@@ -292,10 +292,9 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 }
 
 // out = from * (1 - t) + to * t. Not a function of the original image: VC7
-// expands it at every use. The cast gives the `to` product the weight that
+// expands it at every call. The cast gives the `to` product the weight that
 // makes VC7 evaluate it first, as the original does.
-// Quality: stand-in (forced inline; plain inline does not give the bytes)
-__forceinline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float t) {
+inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float t) {
 	out->x = (float)(to->x * t) + (1.0f - t) * from->x;
 	out->y = (float)(to->y * t) + (1.0f - t) * from->y;
 	out->z = (float)(to->z * t) + (1.0f - t) * from->z;
@@ -308,9 +307,10 @@ __forceinline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to
 // What the original needed: the two lanes' points as one array (its 24-byte
 // slot sorts after the 12-byte vectors), one `fade` reused for both blends,
 // the last call reading the lane from the car again (lane stays in ebx, the
-// other lane in ebp), and the blends through BlendVector: written out in
-// place, VC7 loads b before a in the position sums and swaps the rest
-// products. Neutral spellings (locals, compound assignments, declaration
+// other lane in ebp), and the blends through BlendVector (with all four written
+// out in place, VC7 loads b before a in the position sums and swaps the rest
+// products). VC7 expands three calls of its size here and calls the fourth, so
+// the fourth is written out. Neutral spellings (locals, compound assignments, declaration
 // places) leave the swap in place.
 // Scheduler trace: after the call the ready list has fld (priority 47104), the store (8192) and add esp (5120), all at
 // cycle 33; the store pairs with the fld and the fcomp is ready only at 35. So the original's store is ready later than ours, or
@@ -355,7 +355,9 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 		}
 		this->PointOnTrack(lane, child->lookAhead + child->distance, &p[0]);
 		this->PointOnTrack(other, child->lookAhead + child->distance, &p[1]);
-		BlendVector(&b, &p[0], &p[1], fade);
+		b.x = (float)(p[1].x * fade) + (1.0f - fade) * p[0].x;
+		b.y = (float)(p[1].y * fade) + (1.0f - fade) * p[0].y;
+		b.z = (float)(p[1].z * fade) + (1.0f - fade) * p[0].z;
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;

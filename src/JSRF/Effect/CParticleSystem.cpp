@@ -32,7 +32,7 @@ USHORT g_particleRandom = {0};
 static float blend(float t, float start, float end);
 static int blendInt(float t, int start, int end);
 static int angleOf(float t, float range);
-static void freeParticle(Particle * particle);
+static inline void freeParticle(Particle * particle);
 
 extern CMGameGL * g_pMGameGLInterface;
 extern CDrawFactory * g_drawFactory;
@@ -1782,7 +1782,10 @@ void CParticleSystem::Exec0Default() {
 		}
 		p->age++;
 		if (p->life >= 0 && p->age >= p->life) {
-			freeParticle(p);
+			if (p->trail) {
+				delete p->trail;
+			}
+			delete p;
 			this->particles[i] = NULL;
 			this->aliveCount--;
 			if ((g_effectKinds[this->effectKind].flags & 4) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
@@ -2649,9 +2652,9 @@ static inline int angleOf(float t, float range) {
 	return (int)(degrees * 182.04445f);
 }
 
-// Frees a particle with its trail
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline void freeParticle(Particle * particle) {
+// Frees a particle with its trail. Exec0Default writes the same out in place, where
+// VC7 would keep a call to this.
+static inline void freeParticle(Particle * particle) {
 	if (particle->trail) {
 		delete particle->trail;
 	}

@@ -5,7 +5,7 @@ Main function.
 #pragma bss_seg(".data")
 
 #include "../../../../src/XDK/CRT/stddef.h"
-#include "../../../../src/JSRF/Action.hpp"
+#include "../../../../src/JSRF/Event/Action.hpp"
 
 
 // Address: 0x0022FCE0

@@ -62,7 +62,6 @@ void __cdecl createMission(UINT chapter, UINT mssnDigits34, BOOL alwaysFalse);
 inline CMission * nextMission();
 struct MissionManagerChildEB;
 inline MissionManagerChildEB * actionManager();
-static __forceinline CPlayer * SlotPlayer(UINT slot);
 UINT Random();
 
 // The debug font
@@ -2733,8 +2732,8 @@ BOOL AllFlagsTaken();
 //   `if (...) { ...; break; }` followed by the rest, the other cases' write blocks merge
 //   into sub-case 0's copy instead of this one.
 // - `totals` is zeroed by a loop: VC7 unrolls it into the original's 3, 0, 1, 2 store order.
-// - The player-slot lookups outside loops are written out, not SlotPlayer, which moves the
-//   registers of later cases.
+// - The player-slot lookups are written out: SlotPlayer, as plain inline, leaves the
+//   function 16 bytes short.
 // - Case 0's `&listeners[i]` renumbers temporaries, which fixes case 24's `[edx+eax]`; any
 //   write before case 24 does the same. It is the one spelling here with no other reason.
 // Compares with a command argument are unsigned.
@@ -3219,7 +3218,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 		case 37: {
 			UINT j;
 			for (j = 0; j < 4; j++) {
-				CPlayer * player = SlotPlayer(j);
+				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+				CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 				if (player != NULL && player->team == cmd->args[0].i && player->hasBackTag != 0) {
 					CSysTagManagerChild * tag = g_lpTagManager.FindTag(player->backTagId);
 					if (tag != NULL && tag->stamina > 0.0f) {
@@ -3236,7 +3236,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			float sumCC = 0.0f;
 			float sumC8 = 0.0f;
 			for (UINT j = 0; j < 4; j++) {
-				CPlayer * player = SlotPlayer(j);
+				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+				CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 				if (player != NULL && player->team == cmd->args[0].i && player->hasBackTag != 0) {
 					CSysTagManagerChild * tag = g_lpTagManager.FindTag(player->backTagId);
 					if (tag != NULL) {
@@ -3289,7 +3290,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						totals[n] = 0;
 					}
 					for (UINT j = 0; j < 4; j++) {
-						CPlayer * player = SlotPlayer(j);
+						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+						CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 						if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 							totals[player->team] += PlayerFlagCount(player->controllerIndex);
 						}
@@ -3355,7 +3357,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						totals[n] = 0;
 					}
 					for (UINT j = 0; j < 4; j++) {
-						CPlayer * player = SlotPlayer(j);
+						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+						CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 						if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 							totals[player->team] += g_lpTagManager.countTagsByPlayer(player->controllerIndex, 0);
 						}
@@ -3402,7 +3405,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				UINT distinct[4];
 				UINT distinctCount = 0;
 				for (UINT j = 0; j < 4; j++) {
-					CPlayer * player = SlotPlayer(j);
+					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+					CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 					if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 						UINT k;
 						for (k = 0; k < distinctCount; k++) {
@@ -3897,10 +3901,8 @@ int  FlagsTaken();
 int FlagTaker(UINT index);
 
 // The player of slot 0-3: the state in the actor slot 0xC + slot and the
-// player it controls (NULL when either is missing). Forced: runListenerCmds
-// expands it only so.
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline CPlayer * SlotPlayer(UINT slot) {
+// player it controls (NULL when either is missing).
+static __inline CPlayer * SlotPlayer(UINT slot) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(slot + eACTID_SOMEPLAYERSTATE_MIN));
 	if (state == NULL) {
 		return NULL;
