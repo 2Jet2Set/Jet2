@@ -49,7 +49,7 @@ int __ismbcodepage;
 int __mblcid;
 unsigned short __mbulinfo[NUM_ULINFO];
 pthreadmbcinfo __ptmbcinfo;
-int __mbctype_initialized;
+extern int __mbctype_initialized;
 
 int __cdecl __initmbctable(void);
 typedef int (__cdecl *_PIFV)(void);

@@ -6,8 +6,14 @@
 #define TRUE 1
 #define _EXIT_LOCK1 8
 typedef void (__cdecl *_PVFV)(void);
-extern _PVFV *__onexitbegin;
-extern _PVFV *__onexitend;
+/* The floating point initializer, set when the floating point package is linked in. */
+_PVFV _FPinit;
+/* Set once the multibyte character type table is initialized. */
+int __mbctype_initialized;
+/* The table of functions _onexit and atexit register. */
+_PVFV *__onexitbegin;
+_PVFV *__onexitend;
+int __env_initialized;
 extern _PVFV __xp_a[], __xp_z[], __xt_a[], __xt_z[];
 extern int _C_Termination_Done;
 extern char _exitflag;

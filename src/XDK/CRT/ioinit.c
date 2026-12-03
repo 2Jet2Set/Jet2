@@ -8,13 +8,14 @@ typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lo
 #define IOINFO_ARRAY_ELTS 32
 #define INVALID_HANDLE_VALUE ((void *)-1)
 #define _pioinfo(i) (__pioinfo[(i) >> 5] + ((i) & 0x1f))
-ioinfo *__pioinfo[];
-unsigned int _nhandle;
 void *__cdecl malloc(unsigned int);
 #define _malloc_crt malloc
 void __cdecl free(void *);
 #define _free_crt free
-#define IOINFO_ARRAYS 221
+#define IOINFO_ARRAYS 64
+
+ioinfo *__pioinfo[IOINFO_ARRAYS];
+int _nhandle;
 int __cdecl _ioinit(void);
 typedef int (__cdecl *_PIFV)(void);
 
@@ -50,10 +51,6 @@ int __cdecl _ioinit(void) {
     }
     return 0;
 }
-
-extern unsigned int _nhandle;
-
-extern ioinfo * __pioinfo[221];
 
 // Not in the image: unused, dropped by /OPT:REF (in libcmt's ioinit.obj). There is no lock to delete
 // on the Xbox, so only the arrays are freed.
