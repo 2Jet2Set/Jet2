@@ -7,7 +7,9 @@ CRI, and the files.
 
 The original linked the game's objects against libraries, one per component. The image's order shows the search: CRI,
 XAPI, D3D, DSound, XGraphics, the kernel, MUSASHI, the runtime, the C++ library and uuid, then a second pass that
-brought XAPI's rect and process, XGraphics' s3_quant and the kernel jump for RtlUnwind. MUSASHI looks like one library
+brought XAPI's rect and process, XGraphics' s3_quant, the kernel jump for RtlUnwind, MUSASHI's SseHelpers and the
+runtime's ehprolog. `_EH_prolog` closes `.text` because its first caller is the C++ library's xstring, which is
+searched behind the runtime: only the second pass finds the name undefined. MUSASHI looks like one library
 per component of its own (math, graphics, curves, input, sound, streams, events, threads), each with its factory first.
 
 Link.Exe's library search:
@@ -37,8 +39,6 @@ objects, 218 load in the image's order with the tree as it is. The rest wait on:
 4. The data-only units of D3D and the runtime (`src/XDK/D3D/data_0019E228.cpp`, `data_001C4160.cpp`,
    `src/XDK/CRT/data_002653C4.c`) need the objects they belong to.
 5. MUSASHI's order inside each component, which splitting it into libraries does not give.
-6. `_EH_prolog` (0x186B80), written into `src/MUSASHI/SseHelpers.cpp`. It is the runtime's ehprolog object, which a
-   library link takes from the runtime.
 
 `tools/link.py` also orders the objects from their claimed addresses (an object's middle function, with special cases
 for the USB stack, the matrix library and the data units). A release link needs the order of the game's objects written
@@ -53,7 +53,7 @@ The link the tree uses, with its jump objects, `/force:multiple` and `/include:`
 and reason.
 
 - Fakematched functions: `// Quality: stand-in` marks on functions that match only through a form nobody wrote.
-- Fake files steering the linker: the `fold_*` and `unwind_*` files (233 fold, 5 unwind).
+- Fake files steering the linker: the `fold_*` and `unwind_*` files (234 fold, 5 unwind).
 - Other fake layout: `// Layout: stand-in` marks on anything else that only puts bytes in place.
 
 **Fold and unwind files.** Build scaffolding standing in for functions Smilebit compiled but never called. Each

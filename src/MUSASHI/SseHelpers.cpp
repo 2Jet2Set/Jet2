@@ -1,8 +1,7 @@
 /* JSRF Decompilation: MUSASHI/SseHelpers.cpp
-MUSASHI, 0x00186950-0x00186B9E: the last object of the library, hand written SSE and x87 helpers
+MUSASHI, 0x00186950-0x00186B80: the last object of the library, hand written SSE and x87 helpers
 (the same kind as DeviceSetup.cpp and MMath.cpp: scalar SSE with fixed registers and no frame,
-which this compiler cannot produce) followed by the exception frame helper. See
-SseHelpers.hpp.
+which this compiler cannot produce). See SseHelpers.hpp.
 
 */
 
@@ -201,28 +200,5 @@ __asm {
 	movss dword ptr [ecx+8], xmm6
 	ret 8
 	ALIGN 16
-}
-}
-
-// Address: 0x00186B80
-// Status: matching
-// Layout: stand-in (the runtime's ehprolog object, written into a MUSASHI unit)
-// The exception frame helper of the compiler (__EH_prolog): eax is the handler's address; links
-// a frame of the form (-1, handler, old fs:[0]) into the thread's exception list and sets ebp
-// to the frame. It returns to the caller through the handler address that it pushes last.
-// The original ends this object with one int3 byte; ALIGN 16 emits a nop here.
-extern "C" __declspec(naked) void _EH_prolog() {
-__asm {
-	push -1
-	push eax
-	mov eax, dword ptr fs:[0]
-	push eax
-	mov eax, dword ptr [esp+0xC]
-	mov dword ptr fs:[0], esp
-	mov dword ptr [esp+0xC], ebp
-	lea ebp, [esp+0xC]
-	push eax
-	ret
-	int 3
 }
 }
