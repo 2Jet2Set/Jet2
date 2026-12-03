@@ -1,13 +1,12 @@
 ; Smilebit's matrix stack, written in assembly: quaternions and axis scales.
 
 	.386
-	.model flat
 	.686p
 	.mmx
 	.xmm
 
 MMATRIX segment para public 'CODE'
-	assume cs:flat, ds:flat
+	assume ds:flat
 
 ; Layout: stand-in (`fill N` where the original assembler had ALIGN 16)
 ; The gaps of ALIGN 16 as the assembler of the time filled them; this one fills long gaps differently.
