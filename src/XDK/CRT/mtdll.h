@@ -1,5 +1,5 @@
 /* JSRF Decompilation: XDK/CRT/mtdll.h
-The per-thread data of the multithread CRT: the _XBOX x86 part of mtdll.h. _getptd (tidtable.cpp) hands out the block of the current thread.
+The per-thread data of the multithread CRT: the _XBOX x86 part of mtdll.h. _getptd (tidtable.c) hands out the block of the current thread.
 */
 
 #ifndef _INC_MTDLL

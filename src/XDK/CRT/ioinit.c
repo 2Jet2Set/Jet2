@@ -8,14 +8,14 @@ typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lo
 #define IOINFO_ARRAY_ELTS 32
 #define INVALID_HANDLE_VALUE ((void *)-1)
 #define _pioinfo(i) (__pioinfo[(i) >> 5] + ((i) & 0x1f))
-extern "C" ioinfo *__pioinfo[];
-extern "C" unsigned int _nhandle;
-extern "C" void *__cdecl malloc(unsigned int);
+ioinfo *__pioinfo[];
+unsigned int _nhandle;
+void *__cdecl malloc(unsigned int);
 #define _malloc_crt malloc
-extern "C" void __cdecl free(void *);
+void __cdecl free(void *);
 #define _free_crt free
 #define IOINFO_ARRAYS 221
-extern "C" int __cdecl _ioinit(void);
+int __cdecl _ioinit(void);
 typedef int (__cdecl *_PIFV)(void);
 
 #pragma data_seg(".CRT$RII20")
@@ -24,11 +24,11 @@ static _PIFV __pioinit = _ioinit;
 
 /* The ioinfo of the _pioinfo_safe macros for a FILE with -1 in _file (text mode). */
 // Address: 0x0022F3E8
-extern "C" ioinfo __badioinfo = { -1, (char)FTEXT, 10, 0, "" };
+ioinfo __badioinfo = { -1, (char)FTEXT, 10, 0, "" };
 
 // Address: 0x00181212
 // Status: matching
-extern "C" int __cdecl _ioinit(void) {
+int __cdecl _ioinit(void) {
     int fh;
     ioinfo *pio;
 
@@ -57,7 +57,7 @@ extern ioinfo * __pioinfo[221];
 
 // Not in the image: unused, dropped by /OPT:REF (in libcmt's ioinit.obj). There is no lock to delete
 // on the Xbox, so only the arrays are freed.
-extern "C" void __cdecl _ioterm(void) {
+void __cdecl _ioterm(void) {
     int i;
 
     for (i = 0; i < IOINFO_ARRAYS; i++) {
