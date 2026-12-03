@@ -9,6 +9,7 @@ letter) copies nothing into the path buffer, so the stream then opens an empty n
 a memory stream.
 */
 
+#include "fold_FileStream.h"
 #include <string.h>
 #include "FileStream.hpp"
 

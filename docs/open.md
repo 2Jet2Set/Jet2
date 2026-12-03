@@ -32,9 +32,8 @@ objects, 218 load in the image's order with the tree as it is. The rest wait on:
    ([`.bss` and commons](layout.md#bss-and-commons)); with every object on the command line the three runs come out
    as one. With a library link they become tentative definitions with their real names, the USB stack's in C (pool.c
    and ohcd.c).
-3. The library objects' fold and unwind units (`fold_*`, `unwind_*` under `src/CRI`, `src/MUSASHI`, `src/XDK`). Each is
-   linked ahead of its object by `// LinkBefore:`; nothing references them, so no library search would load them. Each
-   has to move into the member it stands ahead of.
+3. Two library units still stand ahead of a neighbour by `// LinkBefore:` and nothing references them, so no library
+   search would load them: `src/CRI/lsc_held.c` and `src/XDK/Xapi/compstr.c`.
 4. The data-only units of D3D and the runtime (`src/XDK/D3D/data_0019E228.cpp`, `data_001C4160.cpp`,
    `src/XDK/CRT/data_002653C4.c`) need the objects they belong to.
 5. MUSASHI's order inside each component, which splitting it into libraries does not give.
@@ -58,9 +57,10 @@ and reason.
 - Other fake layout: `// Layout: stand-in` marks on anything else that only puts bytes in place.
 
 **Fold and unwind files.** Build scaffolding standing in for functions Smilebit compiled but never called. Each
-`fold_<object>.cpp` holds unused functions linked ahead of its object so that the linker's sort of identical functions
-keeps the original's copy ([The fold](layout.md#the-fold)); `XDK/DSound/fold_i3dl2.cpp` goes into `DSOUND`; the
-`unwind_*` files do the same for exception handler blocks ([Exception handler blocks](layout.md#exception-handler-blocks)).
+`fold_<object>.cpp` of the game holds unused functions linked ahead of its object so that the linker's sort of identical
+functions keeps the original's copy ([The fold](layout.md#the-fold)); a library member includes its own as
+`fold_<object>.h`; `XDK/DSound/fold_i3dl2.h` goes into `DSOUND`; the `unwind_*` files do the same for exception handler
+blocks ([Exception handler blocks](layout.md#exception-handler-blocks)).
 The original's array held what the image cannot show: the unused functions of every library member pulled in, and the
 game's and MUSASHI's unreferenced out-of-line copies of inline helpers. The files shrink only as such real functions
 are found; for CRI its SDK library names candidates ([CRI's own library](#cris-own-library)).

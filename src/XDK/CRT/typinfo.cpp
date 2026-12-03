@@ -3,6 +3,7 @@
    destructor (and so the vftable and scalar deleting destructor) is linked in
    this XBE; the comparisons, raw_name and the private copy members are the
    rest of libcmt's typinfo.obj, dropped by /OPT:REF. */
+#include "fold_typinfo.h"
 #define NULL 0
 #define _TYPEINFO_LOCK 14
 extern "C" void __cdecl _lock(int);

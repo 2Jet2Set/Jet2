@@ -3,6 +3,7 @@
 CStreamSoundFactory, 0x00172C70-0x00172FA0.
 */
 
+#include "fold_StreamSoundFactory.h"
 #include "CStreamSound.hpp"
 
 // Address: 0x00172C70

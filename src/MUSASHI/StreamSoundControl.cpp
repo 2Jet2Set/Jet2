@@ -5,6 +5,7 @@ CStreamSound.hpp. The object in front ends with the three functions that waited 
 of blocks (CStreamSound.cpp).
 */
 
+#include "fold_StreamSoundControl.h"
 #include "CStreamSound.hpp"
 
 // Address: 0x001710E0

@@ -31,6 +31,7 @@ and 0x0016C550 come out as in the original. 0x0016B840 and 0x0016B8A0 leave that
 returns the stale argument slot, a non-negative pointer; the callers only test the sign).
 */
 
+#include "fold_CSoundBuffer.h"
 #include "CSoundBuffer.hpp"
 #include "CStreamSound.hpp"
 

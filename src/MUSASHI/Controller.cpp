@@ -3,6 +3,7 @@ MUSASHI, object 0x00163B90-0x0016534F: the controller object CController of the 
 (vtable 0x001E19E0), see Controller.hpp.
 */
 
+#include "fold_Controller.h"
 #include "Controller.hpp"
 #pragma intrinsic(_InterlockedDecrement)
 

@@ -3,6 +3,7 @@
    launch.c.
    The reboot notification to the debug monitor (DmTell(DMTELL_REBOOT, NULL)) is the
    call through the monitor data at Prcb+0x250, slot +0x14. */
+#include "fold_launch.h"
 #include "xapip.h"
 
 extern unsigned int __cdecl strlen(const char *);

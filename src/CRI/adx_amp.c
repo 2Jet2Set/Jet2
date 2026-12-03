@@ -4,6 +4,7 @@
    (ends 0x13F880) and sj_rbf (starts 0x13F910), is called only from the ADXT code, and
    handles the talk's amp block, so it is kept as one unit. The infinite loop at 0x13F900
    is a stub kept by the build. Written from the disassembly. */
+#include "fold_adx_amp.h"
 #include "cri_ext.h"
 
 typedef struct {

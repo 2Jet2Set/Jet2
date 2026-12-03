@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI handle.c: CloseHandle.
    handle.c. */
+#include "fold_handle.h"
 #include "xapip.h"
 
 // Address: 0x00145585

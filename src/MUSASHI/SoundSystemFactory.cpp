@@ -34,6 +34,7 @@ The constructor is declared in the class and defined where the factory is made (
 written in the class it would send the scalar deleting destructor behind CreateInstance.
 */
 
+#include "fold_SoundSystemFactory.h"
 #include "SoundSystemFactory.hpp"
 #include "CStreamSound.hpp"
 #include "CEventGroup.hpp"

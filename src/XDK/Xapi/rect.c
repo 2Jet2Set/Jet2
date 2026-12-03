@@ -4,6 +4,7 @@
    in the image; the others are unused and dropped by /OPT:REF, but they took part in the
    linker's sort of identical functions, so they are defined here, in the member's order.
    rect.c. */
+#include "fold_rect.h"
 #include "xapip.h"
 
 typedef struct tagRECT

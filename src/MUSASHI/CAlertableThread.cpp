@@ -3,6 +3,7 @@ MUSASHI, 0x0017B6A0-0x0017BF3A: the second thread object of the sound library, C
 (vtable 0x001E420C, see CAlertableThread.hpp), the last class before the C runtime (0x0017BF40).
 */
 
+#include "fold_CAlertableThread.h"
 #include "CAlertableThread.hpp"
 
 // Releases the event group a pointer points at and clears the pointer.

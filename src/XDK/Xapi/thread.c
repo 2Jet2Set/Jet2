@@ -2,6 +2,7 @@
 /* XAPI thread.c: thread priority, suspend/resume, exceptions, thread creation and
    thread notification routines.
    thread.c. */
+#include "fold_thread.h"
 #include "xapip.h"
 
 extern void *__cdecl memset(void *, int, unsigned int);

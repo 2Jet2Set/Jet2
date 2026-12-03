@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI support.c: object attribute and timeout helpers.
    support.c. */
+#include "fold_support.h"
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD;
 typedef long LONG;

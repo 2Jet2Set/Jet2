@@ -12,6 +12,7 @@
    point at the shared empty function NoOp and at ADXPD_GetStat (adx_xpnd
    range). The time hook at 0x2615A4 is set to mwTmrGetTime by mwRnaSetupSnd.
    Written from the disassembly. */
+#include "fold_mw_rnadmy.h"
 #include "cri_ext.h"
 
 typedef struct {

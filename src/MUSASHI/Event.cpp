@@ -4,6 +4,7 @@ MUSASHI, 0x001797E0-0x00179A1B: the event object, vtable 0x001E410C, see Event.h
 
 */
 
+#include "fold_Event.h"
 #include "Event.hpp"
 
 // Address: 0x001797E0

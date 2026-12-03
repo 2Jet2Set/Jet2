@@ -3,6 +3,7 @@
    xapiheap.c.
    Only HeapDestroy, HeapFree, GetProcessHeap, GlobalAlloc and LocalFree are in the image;
    the rest of xapilib's xapiheap.obj is defined too, unused and dropped by /OPT:REF. */
+#include "fold_xapiheap.h"
 typedef unsigned char BOOLEAN;
 typedef unsigned long ULONG, DWORD, UINT, SIZE_T;
 typedef int BOOL;

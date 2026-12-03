@@ -2,6 +2,7 @@
 /* XAPI xclndrv.c: recursive directory deletion (the !XAPILIBP part).
    xclndrv.c.
    Retail: ASSERT compiles to nothing. */
+#include "fold_xclndrv.h"
 typedef unsigned char UCHAR, BOOLEAN;
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD, ACCESS_MASK;

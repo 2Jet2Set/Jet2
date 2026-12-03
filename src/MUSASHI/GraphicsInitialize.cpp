@@ -9,6 +9,7 @@ The interface ids of the graphics classes (0x001E1340-0x001E13EF) lie between De
 and CDrawFactory's, so in this object, DeviceCaps or DeviceSetup, none of which has other
 read-only data; they are here, with the rest of CMGameGL.
 */
+#include "fold_GraphicsInitialize.h"
 #include "GraphicsInitialize.hpp"
 
 // File-local storage of calculatePerformance, the first of this object's .bss.

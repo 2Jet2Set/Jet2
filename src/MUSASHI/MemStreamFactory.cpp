@@ -3,6 +3,7 @@
 CMemoryStreamFactory, 0x00174960-0x00174BC0.
 */
 
+#include "fold_MemStreamFactory.h"
 #include "CWave.hpp"
 
 

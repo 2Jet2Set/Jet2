@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI debug.c: OutputDebugStringA (the XDebugPrint family is debug-build only).
    debug.c. */
+#include "fold_debug.h"
 #include "xapip.h"
 
 extern unsigned int __cdecl strlen(const char *);

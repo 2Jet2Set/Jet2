@@ -6,6 +6,7 @@
    XapiValidateDiskPartitionEx (no cluster size is passed), and the debug-only
    asserts and RIPs are compiled out. The functions xapilib's pathmisc.obj has
    that the image does not are marked as such. */
+#include "fold_pathmisc.h"
 #include "xapip.h"
 
 extern int __cdecl _snprintf(char *, unsigned int, const char *, ...);

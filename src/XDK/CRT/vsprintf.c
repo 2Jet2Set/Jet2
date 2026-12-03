@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* vsprintf, stdio/vsprintf.c. */
+#include "fold_vsprintf.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

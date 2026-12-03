@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* _statfp, _clrfp, _ctrlfp and _set_statfp. fpw32/tran/i386/fpctrl.c. */
+#include "fold_fpctrl.h"
 #define ISW_INVALID 0x0001
 #define ISW_DENORMAL 0x0002
 #define ISW_ZERODIVIDE 0x0004

@@ -3,6 +3,7 @@
    (multithread build). The table starts with 32 entries in this build. The
    unlock after the __finally in _onexit is the _unlockexit function of
    crt0dat.c. */
+#include "fold_onexit.h"
 typedef unsigned int size_t;
 typedef int (__cdecl *_onexit_t)(void);
 typedef void (__cdecl *_PVFV)(void);

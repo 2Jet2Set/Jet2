@@ -39,6 +39,7 @@ throw(): MGameGLCreate has no unwind frame around `new CMGameGL`, which /GX woul
 constructor that may throw.
 */
 
+#include "fold_MGameGL.h"
 #include "MGameGL.hpp"
 
 #include "CSurface.hpp"

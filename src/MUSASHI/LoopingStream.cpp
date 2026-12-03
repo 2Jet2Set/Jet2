@@ -10,6 +10,7 @@ claimed here.
 
 */
 
+#include "fold_LoopingStream.h"
 #include "LoopingStream.hpp"
 
 // Address: 0x001772C0

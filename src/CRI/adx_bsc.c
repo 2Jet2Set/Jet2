@@ -3,6 +3,7 @@
    (format 0) decode driver. A handle is a 0xB8 byte slot of a 16 entry pool
    at 0x26A4A0; the handle's fields are named in cri_adxb.h. Written from the
    disassembly. */
+#include "fold_adx_bsc.h"
 #include "cri_ext.h"
 #include "cri_adxb.h"
 #include "cri_be.h"

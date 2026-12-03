@@ -9,6 +9,7 @@
    (mw_lock.c), and wxci.c is the only user of the callbacks. Nothing in the
    linked game calls the entries below the callbacks (the table is filled by
    a part of the library that is not linked). Written from the disassembly. */
+#include "fold_wxci_dev.h"
 #include "cri_ext.h"
 
 typedef void *HANDLE;

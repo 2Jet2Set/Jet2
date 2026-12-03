@@ -218,8 +218,13 @@ only discarded code is a unit standing ahead of a neighbour (compstr.c). The res
 `src/fold.h` (a unique `mov ecx`, one `mov eax, OFFSET self` per relocation, nops to size, `ret`; under six bytes
 without the `ret`, under five raw), marked `// Layout: stand-in`, with `// LinkBefore: UNIT` in their first lines:
 `tools/link.py` places such a unit right ahead of that object, several in the order of their names, and one can stand
-ahead of another. Compiled and linked for real they give the array as modelled and the modelled keepers. `DSOUND`'s
-array takes `XDK/DSound/fold_i3dl2.cpp`, compiled into that section through segments.h.
+ahead of another. Compiled and linked for real they give the array as modelled and the modelled keepers.
+
+A library member's stand-ins are part of the member, as its unused functions were: `fold_<object>.h` beside the member,
+which the member includes ahead of everything else, so a library search that loads the member loads them. The header
+ends with `src/foldend.h`, which takes back fold.h's names and the size optimization fold.h turns on: a member built
+for speed (CRI's `/O2`, MUSASHI's `/Ogityb1`) pads each function to 16 bytes, and the sort counts the padded size.
+`DSOUND`'s array takes `XDK/DSound/fold_i3dl2.h`, compiled into that section through segments.h.
 
 - Aliases measure, they do not solve: an `ALIAS` of the kept copy for every unwanted one leaves nothing to choose but
   takes written functions out of the source, cannot cover what the compiler writes (template instances, `??_G`, implicit
@@ -248,7 +253,7 @@ The original's kept copy is read from the funcinfo its block loads, not the bloc
 emission order, so the `mov eax` operand names the twin. Its extra entries can only be unused functions with unwind
 code; no single entry or pair gives every set. `src/*/unwind_*.cpp` hold naked functions of the needed keys in section
 `.text$x`, with `// LinkBefore:`: (3,18) and (3,22) ahead of ActMan, (3,27) CopSpawnView, (4,32) BestScoreRow, (3,25)
-GraffitiEditor and MemStreamEntryPoints. The June 2001 linker keeps the same copies. An entry swapped for a nameless one
+GraffitiEditor; MemStreamEntryPoints, a library member, includes its (3,25) as `unwind_MemStreamEntryPoints.h`. The June 2001 linker keeps the same copies. An entry swapped for a nameless one
 is no twin, and its set falsely looks solved.
 
 ## Data inside an object

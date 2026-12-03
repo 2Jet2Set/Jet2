@@ -9,6 +9,7 @@ The functions of the file reader that forward to the file object (+0x0C) or to t
 in a std::list.
 */
 
+#include "fold_CWave.h"
 #include "CWave.hpp"
 
 HRESULT __stdcall BuildChunkTree(CRiffFile * reader);

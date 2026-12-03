@@ -4,6 +4,7 @@
    The retail build keeps the PCR reads of XapiIsXapiThread (the XDBGERR
    report is compiled out, the inline asm of KeGetCurrentIrql/KeGetCurrentThread
    stays). */
+#include "fold_error.h"
 #include "xapip.h"
 
 extern ULONG _tls_index;

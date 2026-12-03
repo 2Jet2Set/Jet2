@@ -4,6 +4,7 @@ function is the Release of the stream sound CStreamSound (CStreamSound), which t
 other functions follow.
 */
 
+#include "fold_StreamSoundRelease.h"
 #include "CSoundBuffer.hpp"
 #include "CStreamSound.hpp"
 

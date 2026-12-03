@@ -3,6 +3,7 @@
    "RNADS" object). A port is a 0x30 byte slot of a table of 16 at 0x272900
    that owns one streaming IDirectSoundBuffer and a copy of its WAVEFORMATEX.
    Written from the disassembly. */
+#include "fold_mw_snd.h"
 #include "cri.h"
 
 #pragma pack(push, 2)

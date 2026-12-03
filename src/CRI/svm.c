@@ -3,6 +3,7 @@
    callbacks are registered per server id (four slots each) and run by the
    SVM_ExecSvrFunc dispatcher; a lock/unlock callback pair brackets table
    changes. Written from the disassembly. */
+#include "fold_svm.h"
 #include "cri.h"
 
 extern void *memset(void *, int, unsigned int);

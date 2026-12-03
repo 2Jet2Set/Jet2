@@ -7,6 +7,7 @@ The vtable is the compiler's: the class has virtual functions in slot order and 
 destructor, whose scalar deleting destructor (0x00165530) holds the inlined destructor body.
 */
 
+#include "fold_DeviceObject.h"
 #include "DeviceObject.hpp"
 
 // AddRef: the shared library body 0x00177FE0.

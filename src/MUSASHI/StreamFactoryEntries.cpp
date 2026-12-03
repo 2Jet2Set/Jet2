@@ -4,6 +4,7 @@ MUSASHI, 0x00176150-0x0017669D: the class factory of the stream objects of the s
 
 */
 
+#include "fold_StreamFactoryEntries.h"
 #include "StreamFactory.hpp"
 
 // The factory's constructor, defined where the factory is made (StreamFactory.cpp has why).

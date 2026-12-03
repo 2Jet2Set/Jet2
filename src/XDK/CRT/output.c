@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* Formatted output engine (_output), stdio/output.c, narrow build. */
 /* Minimal CRT declarations used by the formatted-output engine. */
+#include "fold_output.h"
 typedef unsigned short wchar_t;
 typedef char *va_list;
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))

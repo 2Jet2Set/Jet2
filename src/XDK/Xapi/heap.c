@@ -5,6 +5,7 @@
    of the XDK debug library xapilibd.lib and names from its symbols. It is the NT 5
    heap without tagging, lookaside lists and the debug heap. The 4134 build releases the tail of a shrunk virtual block (MEM_RELEASE).
    Heap tuning globals: MmHeapSegmentReserve/Commit, MmHeapDeCommit*Threshold. */
+#include "fold_heap.h"
 #include "xapip.h"
 
 typedef struct _LIST_ENTRY {

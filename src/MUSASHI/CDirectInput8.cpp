@@ -3,6 +3,7 @@ MUSASHI, 0x001667D0-0x00166C9F: the manager of the input wrapper (vtable 0x001E2
 CDirectInput8.hpp.
 */
 
+#include "fold_CDirectInput8.h"
 #include "CDirectInput8.hpp"
 
 #pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement)

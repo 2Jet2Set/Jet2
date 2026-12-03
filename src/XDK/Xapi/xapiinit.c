@@ -4,6 +4,7 @@
    and inc/xmeta.h. The XDK 4134 build is the ANSI (OCHAR = char) variant and
    predates XapiValidateDiskPartitionEx; XapiVerifyMediaInDrive is the unused one of 4361. Retail:
    ASSERT and XDBG* compile to nothing. */
+#include "fold_xapiinit.h"
 typedef unsigned char BYTE;
 typedef unsigned short USHORT, WCHAR;
 typedef unsigned long ULONG, DWORD;

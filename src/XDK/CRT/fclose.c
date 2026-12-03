@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* fclose and _fclose_lk. stdio/fclose.c
    (multithread build). */
+#include "fold_fclose.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

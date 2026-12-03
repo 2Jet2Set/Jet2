@@ -2,6 +2,7 @@
 CInputDevice (CInputDevice.hpp), 0x00161C60-0x00163B8F.
 */
 
+#include "fold_CInputDevice.h"
 #include "DirectInputWrapper.hpp"
 #include "InputDeviceClasses.hpp"
 #include "CDeviceObject.hpp"

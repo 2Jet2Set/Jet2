@@ -2,6 +2,7 @@
 /* CRI ADX stream controller (ADXSTM): adx_stmc.obj of the CRI ADX library.
    A stream is a 0x40 byte slot of a table at adxstmf_obj that reads a file
    through cvFs into an SJ. Written from the disassembly. */
+#include "fold_adx_stmc.h"
 #include "cri_ext.h"
 
 typedef struct {

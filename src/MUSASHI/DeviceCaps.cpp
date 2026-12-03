@@ -2,6 +2,7 @@
 CMGameGL, CBufferBase, CColourPacker, 0x001554F0-0x001560C0.
 */
 
+#include "fold_DeviceCaps.h"
 #include "GraphicsInitialize.hpp"
 
 // Address: 0x001554F0

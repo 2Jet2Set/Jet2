@@ -3,6 +3,7 @@
    xemodule.c.
    Retail: RIP_ON_NOT_TRUE compiles to nothing. XLoadSectionA and XFreeSectionA
    are not linked into the title. */
+#include "fold_xemodule.h"
 typedef unsigned char UCHAR, BOOLEAN;
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD;

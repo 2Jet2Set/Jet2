@@ -3,6 +3,7 @@
    library. Four worker threads (safe, vsync x2, middleware idle) plus the
    lock level that raises the calling thread's priority. Written from the
    disassembly with the SDK 1.13 ADXM_TPRM layout. */
+#include "fold_adx_mwin.h"
 #include "cri_ext.h"
 
 typedef void *HANDLE;

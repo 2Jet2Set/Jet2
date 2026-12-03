@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _snwprintf, stdio/snwprint.c (swprintf.c compiled with _COUNT_). */
+#include "fold_snwprint.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

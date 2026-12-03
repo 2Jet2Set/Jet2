@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI filefind.c: FindFirstFile (FindNextFile/FindClose are not linked).
    filefind.c. */
+#include "fold_filefind.h"
 #include "xapip.h"
 
 extern void *__cdecl memcpy(void *, const void *, unsigned int);

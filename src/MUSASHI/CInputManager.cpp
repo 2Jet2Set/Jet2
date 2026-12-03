@@ -4,6 +4,7 @@ The object after CManagerFactory: the manager of the input wrapper, CInputManage
 twice; the code folds and each second exception table stays in the image, ahead of the first.
 */
 
+#include "fold_CInputManager.h"
 #include "CManagerFactory.hpp"
 
 // SameIID: the pointers, then 16 bytes (the compiler expands the comparison to repe cmpsd)

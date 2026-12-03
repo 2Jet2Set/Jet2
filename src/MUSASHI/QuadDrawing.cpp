@@ -11,6 +11,7 @@ Identical exits that VC7 cross-jumps keep the copy written first when every arm 
 WriteQuad). A lock result that a later test reads again is compared with the zero register (`cmp eax, edi`), a result
 tested once with `test eax, eax`.
 */
+#include "fold_QuadDrawing.h"
 #include "CDrawBuffer.hpp"
 
 void CopyRows(void * dest, const void * source, UINT rows, int stride);

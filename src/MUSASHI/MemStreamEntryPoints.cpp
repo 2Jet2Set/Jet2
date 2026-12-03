@@ -2,6 +2,8 @@
 CMemoryStreamFactory, 0x00174960-0x00174BC0.
 */
 
+#include "fold_MemStreamEntryPoints.h"
+#include "unwind_MemStreamEntryPoints.h"
 #include "CWave.hpp"
 
 // The factory's constructor, defined where the factory is made (MemStreamFactory.cpp has why).

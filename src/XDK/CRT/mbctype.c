@@ -3,6 +3,7 @@
    operating-system code page support, so only the five built-in code pages (and
    the single-byte one) are accepted; the case map is never filled in, so
    setSBUpLow is empty. getSystemCP and CPtoLCID are inlined. */
+#include "fold_mbctype.h"
 #include "mtdll.h"
 
 #define NULL 0

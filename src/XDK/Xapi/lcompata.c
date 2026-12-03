@@ -1,6 +1,7 @@
 /* XAPI lcompat.c, compiled with LCOMPATA: ANSI lstr* compatibility functions.
    lcompat.c.
    lstrcmpiA is at 0x001480E1. */
+#include "fold_lcompata.h"
 typedef unsigned int size_t;
 typedef char *LPSTR;
 typedef const char *LPCSTR;

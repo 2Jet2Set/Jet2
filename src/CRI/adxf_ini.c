@@ -1,5 +1,6 @@
 // CompileFlags: /O2 /Gy
 /* The initialization of the ADXF library: its version string, read so that the linker keeps it, and the reference count. */
+#include "fold_adxf_ini.h"
 #include "cri_ext.h"
 
 typedef struct {

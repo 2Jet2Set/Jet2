@@ -5,6 +5,7 @@
    history. Written from the disassembly; the SDK symbol names confirm the
    identities of Init, Create, Destroy, GetStat, EntryMono, EntrySte, Start,
    SetCoef and the exec step. */
+#include "fold_adx_xpnd.h"
 #include "cri_ext.h"
 
 typedef struct {

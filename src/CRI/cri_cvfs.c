@@ -3,6 +3,7 @@
    A cvFs handle is {vtbl, obj}; every operation checks the handle and the
    vtbl slot and reports through the registered error function. Only the
    handle-level wrappers are recovered here. Written from the disassembly. */
+#include "fold_cri_cvfs.h"
 #include "cri.h"
 
 typedef struct {

@@ -6,6 +6,7 @@
    function/object pair at 0x26177C and the 256 byte message buffer at
    0x26A280; the address range is adjacent to lsc_stm.c and rnadmy but no
    data is shared with either. Written from the disassembly. */
+#include "fold_mw_err.h"
 #include "cri_ext.h"
 
 extern void (*mwg_rna_err_func)(void *obj, Char8 *msg);

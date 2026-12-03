@@ -3,6 +3,7 @@
 The object after EventFactory: the order the compiler emits EventFactory in ends there.
 */
 
+#include "fold_EventFactoryCreate.h"
 #include "EventFactory.hpp"
 
 // Address: 0x001793E0

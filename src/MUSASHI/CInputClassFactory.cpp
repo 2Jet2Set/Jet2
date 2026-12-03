@@ -11,6 +11,7 @@ The constructor is declared in the class and defined where the factory is made (
 written in the class it would send the scalar deleting destructor behind CreateInstance.
 */
 
+#include "fold_CInputClassFactory.h"
 #include "CInputClassFactory.hpp"
 
 #include "CDirectInput8.hpp"

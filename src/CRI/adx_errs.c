@@ -3,6 +3,7 @@
    Messages are collected in a 256 byte buffer and handed to the registered
    error callback and the platform error output. Written from the
    disassembly. */
+#include "fold_adx_errs.h"
 #include "cri_ext.h"
 
 extern char *strncpy(char *, const char *, unsigned int);

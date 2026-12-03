@@ -2,6 +2,7 @@
 /* libcmt's winxfltr.obj (_MT, Win32). The image keeps
    the exception-action table, with _First_FPE_Indx, _Num_FPE, _XcptActTabSize and
    _XcptActTabCount behind it; _XcptFilter and xcptlookup are unused, dropped by /OPT:REF. */
+#include "fold_winxfltr.h"
 #include "mtdll.h"
 
 #define NULL 0

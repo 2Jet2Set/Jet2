@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* mbtowc: single-byte character to wide character, Xbox build (no locale
    tables). convert/mbtowc.c. */
+#include "fold_mbtowc.h"
 typedef unsigned short wchar_t;
 typedef unsigned int size_t;
 

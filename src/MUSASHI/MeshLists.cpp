@@ -40,6 +40,7 @@ CLinearCurve::CLinearCurve is a constructor that stores the vtable 0x001E1798 (t
 the data of this object (vtables, the interface ids up to CDrawFactory::iid, then the floats above)
 ends at 0x001E1797 where that vtable begins.
 */
+#include "fold_MeshLists.h"
 #include "CDrawBuffer.hpp"
 
 static inline void * AllocateZeroed(UINT size) {

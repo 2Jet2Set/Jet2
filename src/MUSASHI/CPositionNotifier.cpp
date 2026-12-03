@@ -3,6 +3,7 @@
 CPositionNotifier, 0x00172820-0x00172C30.
 */
 
+#include "fold_CPositionNotifier.h"
 #include "CStreamSound.hpp"
 
 

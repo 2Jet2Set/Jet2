@@ -3,6 +3,7 @@
    statics hold the chunk names (their strings open the object's read-only data, "data" first, as in the
    image), the setup, the converters, the magic check and the decode dispatch. Written from the
    disassembly. */
+#include "fold_adx_bwav.h"
 #include "cri_ext.h"
 #include "cri_adxb.h"
 

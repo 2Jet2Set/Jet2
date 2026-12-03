@@ -3,6 +3,7 @@
    filehops.c.
    ReadFileScatter/WriteFileGather and WriteFileEx are folded onto ReadFile,
    WriteFile and ReadFileEx by the linker (identical code). */
+#include "fold_filehops.h"
 #include "xapip.h"
 
 extern void *__cdecl memset(void *, int, unsigned int);

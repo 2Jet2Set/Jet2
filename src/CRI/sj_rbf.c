@@ -3,6 +3,7 @@
    A ring buffer of bufsize bytes followed by xsize mirror bytes; id 0 is the
    free area, id 1 the data. Objects come from a 256 entry pool at 0x277180.
    Written from the disassembly and checked against the vtable at 0x22DB38. */
+#include "fold_sj_rbf.h"
 #include "cri.h"
 
 typedef struct {

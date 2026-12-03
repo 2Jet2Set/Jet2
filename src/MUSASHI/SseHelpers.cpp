@@ -6,6 +6,7 @@ SseHelpers.hpp.
 
 */
 
+#include "fold_SseHelpers.h"
 #include "SseHelpers.hpp"
 
 // Address: 0x00186950

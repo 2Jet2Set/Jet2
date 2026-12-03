@@ -4,6 +4,7 @@ of the cubic curve, CCubicCurveBase, each followed by the inline virtual functio
 along. See CManagerFactory.hpp.
 */
 
+#include "fold_CManagerFactory.h"
 #include "CManagerFactory.hpp"
 
 // Address: 0x0015F190

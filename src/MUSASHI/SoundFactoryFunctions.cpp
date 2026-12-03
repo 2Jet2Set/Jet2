@@ -27,6 +27,7 @@ interface ids (`sete dl` against `sete cl`) were solved by the conditional expre
 SameIID (ClassFactory.hpp).
 */
 
+#include "fold_SoundFactoryFunctions.h"
 #include "SoundSystemFactory.hpp"
 #include "CStreamSound.hpp"
 #include "CEventGroup.hpp"

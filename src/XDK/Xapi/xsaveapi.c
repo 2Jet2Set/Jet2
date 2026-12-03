@@ -3,6 +3,7 @@
    and the helpers behind it.
    xsaveapi.c.
    In this build HexDigitToChar is an out-of-line function. */
+#include "fold_xsaveapi.h"
 #include "xapip.h"
 
 typedef unsigned short WCHAR_T;

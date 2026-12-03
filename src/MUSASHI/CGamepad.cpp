@@ -7,6 +7,7 @@ The vtable slots 0x00167630, 0x00167670, 0x00167C30, 0x00167C50 and 0x00167C70 a
 directly by any function.
 */
 
+#include "fold_CGamepad.h"
 #include "CGamepad.hpp"
 
 #pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement)

@@ -4,6 +4,7 @@ instantiates the same vector code for its vector of managers; separate objects a
 linker keeps both copies.
 */
 
+#include "fold_SoundManager.h"
 #include "CStreamSound.hpp"
 #include "CEventGroup.hpp"
 

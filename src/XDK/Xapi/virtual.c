@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI virtual.c: Win32 virtual memory services over the Nt*VirtualMemory calls.
    virtual.c. */
+#include "fold_virtual.h"
 #include "xapip.h"
 
 // Address: 0x00145A2F

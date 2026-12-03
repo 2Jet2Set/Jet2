@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI xvalue.c: non-volatile (EEPROM) settings queries and the hard disk device name.
    xvalue.c. */
+#include "fold_xvalue.h"
 #include "xapip.h"
 
 #define CONSTANT_OBJECT_STRING(s)   { sizeof( s ) - sizeof( char ), sizeof( s ), s }

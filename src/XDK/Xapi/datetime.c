@@ -3,6 +3,7 @@
    datetime.c.
    XBOX_USER_SETTINGS (EEPROM user area) is not in the available headers; the
    fields used are placed at the offsets the XBE reads. */
+#include "fold_datetime.h"
 #include "xapip.h"
 
 extern void *__cdecl memset(void *, int, unsigned int);

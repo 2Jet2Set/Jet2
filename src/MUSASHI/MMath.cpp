@@ -13,6 +13,7 @@ Results of the float-returning functions pass through the g_floatResults scratch
 (store, then fld) as in the original.
 */
 
+#include "fold_MMath.h"
 #include <xtl.h>
 #include "MMatrix.hpp"
 #include "MMath.hpp"

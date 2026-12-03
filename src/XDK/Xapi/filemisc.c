@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gz /Gy
 /* XAPI filemisc.c: SetFileAttributes and DeleteFile.
    filemisc.c. */
+#include "fold_filemisc.h"
 #include "xapip.h"
 
 extern void *__cdecl memset(void *, int, unsigned int);

@@ -6,6 +6,7 @@
    Original defect reproduced: XboxAlternateSignatureKeys is indexed as an array
    of pointers starting at its import slot, so alternate key i reads the i-th
    kernel import slot after it rather than the i-th key. */
+#include "fold_xcalcsig.h"
 #include "xapip.h"
 
 extern void *__cdecl memset(void *, int, unsigned int);

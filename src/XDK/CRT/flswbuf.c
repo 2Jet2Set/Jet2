@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _flswbuf: flush a stdio buffer and store one wide character. stdio/_flswbuf.c, wide build. */
+#include "fold_flswbuf.h"
 typedef unsigned short wchar_t;
 typedef struct _iobuf {
     char *_ptr;

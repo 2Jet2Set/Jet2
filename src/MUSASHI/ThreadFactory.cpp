@@ -5,6 +5,7 @@ functions and entry points, see ThreadFactory.hpp.
 
 */
 
+#include "fold_ThreadFactory.h"
 #include "ThreadFactory.hpp"
 
 // Address: 0x0017A610

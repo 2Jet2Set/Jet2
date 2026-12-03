@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _lseek and _lseek_lk. lowio/lseek.c
    (Xbox, multithread build). */
+#include "fold_lseek.h"
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 #define EBADF 9
 #define FOPEN 0x01

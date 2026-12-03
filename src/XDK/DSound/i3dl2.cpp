@@ -3,6 +3,7 @@
    DirectSound I3DL2 listener ;
    definitions are checked against the 4134 XBE. The staged i3dl2.obj uses
    COMDAT code contributions; /Gy preserves that structure. */
+#include "fold_i3dl2.h"
 #include "segments.h"
 #include "dsapi.h"
 #define RVB_MAXSMALLSIZE 2.5f

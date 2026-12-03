@@ -32,6 +32,7 @@ the end (write `if (ok) {...; return 0;} return error;`); a local whose address 
 in the dead slot of a parameter, and a second variable with its own declaration gets another dead
 slot (RefillCopy needs two variables for the two VirtualProtect results).
 */
+#include "fold_CDrawBuffer.h"
 #include "CDrawBuffer.hpp"
 
 static inline BOOL SameIID(const IID * a, const IID * b) {

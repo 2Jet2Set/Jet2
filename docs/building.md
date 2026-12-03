@@ -144,7 +144,8 @@ A whole-tree `match.py` compiles every unit, then links the objects (`tools/link
   (0x186BA0-0x18CB30), which lands behind all of `.text`. The order is game, CRI with the XAPI objects among it, the USB
   stack right ahead of xapiinit, the libraries with sections of their own, MUSASHI, the runtime, with a dozen special
   cases that give their reasons in comments. A data-only object (`src/*/data_*.cpp`) follows the object whose data
-  precedes it; an object holding only what the image discards names its successor with `// LinkBefore: UNIT`.
+  precedes it; an object holding only what the image discards names its successor with `// LinkBefore: UNIT`
+  (the game's `fold_*` and `unwind_*` units; a library member includes its own as a header).
 - The `/include:` options force the 120 kernel imports into the order of `config/kernel_imports.txt`, the original's
   thunk order, which follows the order its libraries were searched in.
 - Jump objects. Where code calls a kernel function without `dllimport`, the linker writes a `jmp [__imp_X]` (`FF 25`)

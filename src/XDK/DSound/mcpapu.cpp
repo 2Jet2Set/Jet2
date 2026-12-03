@@ -4,6 +4,7 @@
    header helpers (CIrql and the list macros), checked against
    the 4134 XBE. Only the small functions recovered so far are defined; the
    rest of CMcpxAPU is declared where these need it. */
+#include "fold_mcpapu.h"
 #include "segments.h"
 #include "mcpx.h"
 

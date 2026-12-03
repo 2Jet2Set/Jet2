@@ -3,6 +3,7 @@
    called as the setup and teardown of the file-system devices (initAdxDevices and
    FinishAdxDevices). No string or datum names the object, so it keeps its address name.
    Written from the disassembly. */
+#include "fold_adx_wxfic.h"
 #include "cri_ext.h"
 
 extern void wxFicInit(void);

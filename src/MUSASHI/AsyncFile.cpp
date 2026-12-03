@@ -8,6 +8,7 @@ uninitialized result that the original keeps in the stack slot of the object arg
 returns the object pointer).
 */
 
+#include "fold_AsyncFile.h"
 #include <string.h>
 #include "AsyncFile.hpp"
 

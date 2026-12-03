@@ -2,6 +2,7 @@
 The object after CStreamSound: the order the compiler emits CStreamSound in ends there.
 */
 
+#include "fold_StreamSoundOpen.h"
 #include "CStreamSound.hpp"
 
 // Address: 0x00172640

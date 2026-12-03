@@ -2,6 +2,7 @@
 The object after MGameGL: the order the compiler emits MGameGL in ends there.
 */
 
+#include "fold_DeviceLights.h"
 #include "MGameGL.hpp"
 
 // Address: 0x00152DE0

@@ -3,6 +3,7 @@ the two shadow volume lists CShadowList and CShapeList. WriteSideFaces and Write
 fastcall: ecx, edx and for the first one stack word). Part of the object that begins in CDrawBuffer.cpp, whose header
 has the evidence for its edges.
 */
+#include "fold_ShadowVolumes.h"
 #include "CDrawBuffer.hpp"
 
 void CopyRows(void * dest, const void * source, UINT rows, int stride);

@@ -4,6 +4,7 @@ MUSASHI, object 0x00165570-0x00165E8E: the input state tracker CInputTracker of 
 input wrapper, see CInputTracker.hpp.
 */
 
+#include "fold_CInputTracker.h"
 #include "CInputTracker.hpp"
 
 // Address: 0x00165570

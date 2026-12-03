@@ -9,6 +9,7 @@ base are in another object, and with /GX each creator guards its `new` against a
 throws, which the original does not.
 */
 
+#include "fold_CurveFactory.h"
 #include "CManagerFactory.hpp"
 
 // Address: 0x0015F1F0

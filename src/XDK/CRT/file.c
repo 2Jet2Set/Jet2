@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* Standard streams and stream locking, stdio/_file.c (Xbox build: no static stdin buffer, lock indexes instead of
    per-FILE critical sections for the first _IOB_ENTRIES streams). */
+#include "fold_file.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

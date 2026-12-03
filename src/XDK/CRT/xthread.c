@@ -2,6 +2,7 @@
 /* _beginthread, _threadstart, _endthread, _mtxthreadnotification. startup/thread.c (_XBOX build). The Xapi thread
    notification routine: initialize the floating point state of a new thread or
    release the thread's _tiddata. */
+#include "fold_xthread.h"
 #include "mtdll.h"
 #define NULL 0
 typedef unsigned long DWORD;

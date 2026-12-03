@@ -4,6 +4,7 @@ MUSASHI, object 0x00165E90-0x001664CA: the input items CControllerItem of the co
 the input wrapper, see CControllerItem.hpp.
 */
 
+#include "fold_CControllerItem.h"
 #include "CControllerItem.hpp"
 
 // Address: 0x00165E90

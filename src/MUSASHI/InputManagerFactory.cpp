@@ -3,6 +3,7 @@
 The object after CManagerFactory: the order the compiler emits CManagerFactory in ends there.
 */
 
+#include "fold_InputManagerFactory.h"
 #include "CManagerFactory.hpp"
 #include "CEventGroup.hpp"
 
