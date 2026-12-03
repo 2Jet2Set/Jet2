@@ -1,4 +1,5 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
+// LinkBefore: XDK/CRT/flswbuf.c
 /* iswctype and is_wctype. convert/iswctype.c (_XBOX, single-thread: only the
    table of _pwctype is consulted, a wide character of 256 or more has no class). libcmt's iswctype.obj; the image
    keeps none of it: unused, dropped by /OPT:REF. */

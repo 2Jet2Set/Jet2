@@ -1,6 +1,5 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* wcscmp. string/wcscmp.c. */
-#include "fold_wcscmp.h"
 typedef unsigned short wchar_t;
 
 // Address: 0x0017d3e6

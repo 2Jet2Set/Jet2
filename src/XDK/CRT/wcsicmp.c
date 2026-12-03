@@ -1,7 +1,9 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
+// LinkBefore: XDK/CRT/strtol.c
 /* _wcsicmp. string/wcsicmp.c (_XBOX, single-thread locale test: the C locale
    handle selects the ASCII case fold). libcmt's wcsicmp.obj; the image keeps none of it: unused, dropped by
    /OPT:REF. */
+#include "fold_wcsicmp.h"
 typedef unsigned short wchar_t;
 extern unsigned int __lc_handle[6];
 #define LC_CTYPE 2

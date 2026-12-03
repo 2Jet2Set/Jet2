@@ -1,7 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* _gcvt. convert/gcvt.c (multithread
    build: _fltout2 with caller-supplied buffers). */
-#include "fold_gcvt.h"
 typedef struct _strflt {
     int sign;
     int decpt;

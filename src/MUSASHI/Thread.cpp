@@ -4,7 +4,6 @@ with the Dinkumware helpers of its vector.
 
 */
 
-#include "fold_Thread.h"
 #include "Thread.hpp"
 #include "SoundSystemFactory.hpp"
 #include "Event.hpp"

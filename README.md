@@ -16,7 +16,7 @@ Shoutout KeybadeBlox and co, for their JSRF research and getting the decomp star
 <!-- progress: written by tools/commit.py -->
 |  | Now |
 | --- | ---: |
-| Objects finished | 838 of 838 (100.0%) |
+| Objects finished | 822 of 822 (100.0%) |
 | Functions matched | 7,729 of 7,729 (100.0%) |
 | Fakematched functions | 53 |
 | Other fake layout | 42 |

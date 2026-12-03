@@ -2,7 +2,6 @@
 /* ceil. fpw32/tran/ceil.c (_XBOX
    build). The transcendental control word newcw is rounding-up on top of the
    internal control word ICW. */
-#include "fold_ceil.h"
 typedef unsigned int uintptr_t;
 #define ICW 0x133f
 #define IMCW 0xffff

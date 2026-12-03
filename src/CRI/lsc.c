@@ -3,7 +3,6 @@
    and neighbours of the CRI ADX library. An LSC object is a 0x438 byte slot of
    a 12 entry table at lsc_obj with a 16 entry file list. Written from the
    disassembly. */
-#include "fold_lsc.h"
 #include "cri_ext.h"
 
 

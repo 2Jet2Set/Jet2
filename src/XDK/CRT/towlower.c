@@ -1,7 +1,9 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
+// LinkBefore: XDK/CRT/unhandld.cpp
 /* towlower. convert/towlower.c (_XBOX, single-thread: the C locale handle selects
    the ASCII fold, a wide character below 256 is tested with iswupper, the locale API paths are absent). libcmt's
    towlower.obj; the image keeps none of it: unused, dropped by /OPT:REF. */
+#include "fold_towlower.h"
 typedef unsigned short wchar_t;
 typedef wchar_t wint_t;
 extern unsigned int __lc_handle[6];

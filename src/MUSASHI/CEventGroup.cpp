@@ -8,7 +8,6 @@ that the destructor's pass brings. Two vectors of pointers give two instances of
 the same code; the fill the image keeps (0x00179B60) is the children vector's, the first to come out.
 */
 
-#include "fold_CEventGroup.h"
 #include "CEventGroup.hpp"
 
 // SetEvent is a C function of XAPI: under /GX VC7 assumes that it cannot throw. Declared as a C++

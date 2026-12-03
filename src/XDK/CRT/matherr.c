@@ -2,7 +2,6 @@
 /* _matherr. fpw32/tran/matherr.c: the
    default math error handler, which does nothing and reports the error as not
    handled (so errno is set by the caller). */
-#include "fold_matherr.h"
 #include "math.h"
 
 // Address: 0x0022F354

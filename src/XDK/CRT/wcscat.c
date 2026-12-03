@@ -1,4 +1,5 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
+// LinkBefore: XDK/CRT/matherr.c
 /* wcscat and wcscpy. string/wcscat.c: libcmt's wcscat.obj (it
    defines wcscpy too). The image keeps none of it: unused, dropped by /OPT:REF. */
 typedef unsigned short wchar_t;

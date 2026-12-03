@@ -2,7 +2,6 @@
 /* strtoxl and strtoul. convert/strtol.c
    (_XBOX, so no locale handling: the ctype tests are the plain table macros). strtol
    itself is unused in this program (dropped by /OPT:REF). */
-#include "fold_strtol.h"
 typedef unsigned int size_t;
 #define NULL 0
 #define ULONG_MAX 0xffffffffUL

@@ -1,6 +1,8 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
+// LinkBefore: XDK/CRT/osfinfo.c
 /* vswprintf and _vscwprintf, stdio/vswprint.c: libcmt's
    vswprint.obj. The image keeps none of it: unused, dropped by /OPT:REF. */
+#include "fold_vswprint.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

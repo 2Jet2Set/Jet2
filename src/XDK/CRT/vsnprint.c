@@ -1,4 +1,5 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
+// LinkBefore: XDK/CRT/closeall.c
 /* _vsnprintf, stdio/vsnprint.c (vsprintf.c compiled with _COUNT_): libcmt's vsnprint.obj. The image keeps none of it: unused, dropped by /OPT:REF. */
 #include "fold_vsnprint.h"
 typedef struct _iobuf {
