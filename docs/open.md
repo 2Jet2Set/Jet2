@@ -192,3 +192,30 @@ function's frame record (`.debug$F`: parameter words, saved registers, whether e
 Its members are `/Gy`, with about 390 more than ours; which of them the game's older library had is not known. The
 per-file `/Ob0`-`/Ob2` flags of CRI's units, and of the runtime's, are unmarked, since a vendor's library has its own
 makefiles, but they are unproven: some of CRI's files build with `/O2 /Ob0`, the others with `/O2`.
+
+### The XDK's libraries
+
+The XDK 4361 libraries (`.local/xdk/4361/lib`) are a later build of the ones the game linked (March 2002 against
+4134's), and their objects keep the compiler's symbol and line records. An object's symbol table says, for every
+function it defines:
+
+- The file it was written in and the line it starts on: each `.file` record names a source file, and the `.bf` record
+  behind a function has its first line. A function credited to the header is defined in the class; one credited to the
+  `.cpp` is defined there, at that place among the others. That is the order to write the file in, whatever order the
+  image has the functions in.
+- Its access and calling convention, in the decorated name (`SG` a public static, `CG` a private one).
+- Which data is the file's own: a static has storage class 3 and a plain `_name`, and the statics of a section are
+  listed last defined first.
+
+Line records are in 36 of dsound's 42 members, 35 of d3d8's 40, 66 of xapilib's 83, 35 of xgraphics' 38, 439 of
+libcmt's 613 and 74 of libcpmt's 80. The library is not the game's revision: a file's functions and their order hold
+where the image agrees, and its line numbers are its own.
+
+`src/XDK/DSound/epdsp.cpp` is written from them: the firmware's tables and the encoder's configuration are statics at
+the top of the file, AC3GetSuperExec, AC3GetLoader and AC3GetInitialConfigTable are public and defined in the `.cpp`
+between AC3GetTotalScratchSize and AC3GetProgram, and the constructor, destructor and Initialize follow. Its object's
+symbol table then equals the library's name for name and in order, but for what the library's headers add (the build
+number in `.XBLD$V`, d3d8.h's tables). The other library files have not been checked against their records.
+
+The libraries' objects each carry their library's version in `.XBLD$V` (`_DSoundBuildNumber` in every member of
+dsound); ours carry none, and the XBE's table of library versions is written from `config/xbe.json`.

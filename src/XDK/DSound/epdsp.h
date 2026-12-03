@@ -64,22 +64,12 @@ struct DOLBY_CONFIG_TABLE
     ULONG reserved_5;
 };
 
-// Dolby Digital encoder firmware (0x27E080-0x284DD7), defined in epdsp.cpp; the lengths
-// are the word counts AC3GetProgram and Initialize store.
+// Where the encoder's parts lie in the EP scratch memory, in DSP words.
 #define AC3_SUPREXECBASE 0x000
 #define AC3_LOADERBASE 0x180
 #define AC3_DOLBYBASE 0x300
 #define AC3_HEAPLENGTH 8192
 #define AC3_MAX_PROGRAMS 6
-extern const ULONG AC3SuperExec[200];
-extern const ULONG AC3Loader[352];
-extern const ULONG AC3Dolby1[0x2B3];
-extern const ULONG AC3Dolby2[0x844];
-extern const ULONG AC3Dolby3[0x652];
-extern const ULONG AC3Dolby4[0x6D3];
-extern const ULONG AC3Dolby5[0x7D];
-extern const ULONG AC3Dolby6[0x8A];
-extern const DOLBY_CONFIG_TABLE AC3ConfigTable;
 
 #define DOLBY_LOADER_TABLE_OFFSET(x) (ULONG)&(((DOLBY_LOADER_TABLE *)0)->x)
 
@@ -91,7 +81,7 @@ namespace DirectSound
         CMcpxEPDspManager();
         ~CMcpxEPDspManager();
         void Initialize(CMcpxGPDspManager *pGlobalProc);
-        static void __stdcall AC3GetProgram(ULONG uIndex, PVOID *ppData, ULONG *pSize);
+        static void AC3GetProgram(ULONG uIndex, PVOID *ppData, ULONG *pSize);
         void AC3SetAnalogOutput(ULONG uOffset, ULONG uSize);
         void AC3SetDigitalOutput(ULONG uOffset, ULONG uSize);
         DOLBY_CONFIG_TABLE *GetDolbyConfigTable();
@@ -100,21 +90,11 @@ namespace DirectSound
         static ULONG AC3GetProgramBase() { return AC3_DOLBYBASE; }
         static ULONG AC3GetMaxPrograms() { return AC3_MAX_PROGRAMS; }
         static ULONG AC3GetHeapSize() { return AC3_HEAPLENGTH; }
+        static void AC3GetSuperExec(PVOID *ppData, ULONG *pSize, ULONG *pBase);
+        static void AC3GetLoader(PVOID *ppData, ULONG *pSize, ULONG *pBase);
+        static PVOID AC3GetInitialConfigTable();
 
     private:
-        static void AC3GetSuperExec(PVOID *ppData, ULONG *pSize, ULONG *pBase)
-        {
-            *ppData = (PVOID)AC3SuperExec;
-            *pSize = sizeof(AC3SuperExec) / sizeof(DWORD);
-            *pBase = AC3_SUPREXECBASE;
-        }
-        static void AC3GetLoader(PVOID *ppData, ULONG *pSize, ULONG *pBase)
-        {
-            *ppData = (PVOID)AC3Loader;
-            *pSize = sizeof(AC3Loader) / sizeof(DWORD);
-            *pBase = AC3_LOADERBASE;
-        }
-        static PVOID AC3GetInitialConfigTable() { return (PVOID)&AC3ConfigTable; }
         void AC3StartGpInput(ULONG uLinOffset);
         CMcpxDspScratchDma *m_pScratchDma;
         CMcpxGPDspManager *m_pGlobalProc;

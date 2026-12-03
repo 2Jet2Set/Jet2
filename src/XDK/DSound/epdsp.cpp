@@ -3,9 +3,9 @@
 /* Copyright (C) 2000 Microsoft Corporation. All Rights Reserved.
    DirectSound encode processor manager, checked
    against the 4134 XBE. The Dolby Digital encoder firmware is eight tables of words for the
-   encode processor, each in a file of its own that the build writes from the XBE.
-   AC3GetSuperExec and AC3GetLoader are inline in
-   epdsp.h; AC3GetProgram is the out-of-line function 0x001A74AC. */
+   encode processor, each in a file of its own that the build writes from the XBE. The
+   tables are the file's own and its functions stand in the order of the library object's
+   line records. */
 #include "segments.h"
 #include "mcpx.h"
 #include "epdsp.h"
@@ -17,6 +17,166 @@ using namespace DirectSound;
 #define AC3_FRAME_SIZE 256
 #define AC3_NUM_CHANNELS 6
 #define MCPX_MEM_EPSCRATCH 14
+
+#pragma const_seg("DOLBY")
+// The encoder's image: the super executive, the loader and the six programs.
+// Address: 0x0027E080
+const ULONG AC3SuperExec[200] =
+{
+#include "AC3SuperExec.h"
+};
+
+// Address: 0x0027E3A0
+const ULONG AC3Loader[352] =
+{
+#include "AC3Loader.h"
+};
+
+// Address: 0x0027E920
+const ULONG AC3Dolby1[0x2B3] =
+{
+#include "AC3Dolby1.h"
+};
+
+// Address: 0x0027F3F0
+const ULONG AC3Dolby2[0x844] =
+{
+#include "AC3Dolby2.h"
+};
+
+// Address: 0x00281500
+const ULONG AC3Dolby3[0x652] =
+{
+#include "AC3Dolby3.h"
+};
+
+// Address: 0x00282E48
+const ULONG AC3Dolby4[0x6D3] =
+{
+#include "AC3Dolby4.h"
+};
+
+// Address: 0x00284998
+const ULONG AC3Dolby5[0x7D] =
+{
+#include "AC3Dolby5.h"
+};
+
+// Address: 0x00284B90
+const ULONG AC3Dolby6[0x8A] =
+{
+#include "AC3Dolby6.h"
+};
+
+// Initial configuration of the Dolby encoder.
+// Address: 0x00284DB8
+const DOLBY_CONFIG_TABLE AC3ConfigTable =
+{
+    24,         // table size
+    1,          // perform dolby surround encode flag
+    1,          // perform dolby game encode flag
+    0,          // perform downmix
+    0,          // ac3 pcm sampling rate code
+    7,          // ac3 dolby input channel config code (acmod)
+    1,          // lfe channel present flag
+    31,         // ac3 dialnorm value
+    9,          // ac3 channel bandwidth code
+    0,          // channel lpf enabled flag
+    1,          // lfe channel lpf enabled flag
+    1,          // dc hpf enabled flag
+    0,          // dynrng exists flag
+    0,          // ac3 dynrng code
+    1,          // compr exists flag
+    0xEF,       // ac3 compr code
+    0,          // dolby surround gain enabled flag
+    0x65AC8C,   // dolby surround encoder gain value
+    2,          // dolby surround mode
+    0, 0, 0, 0, 0
+};
+#pragma const_seg("DSOUND_RD")
+
+// Size of the EP scratch memory the encoder takes: the super executive, the loader and the
+// loader table below the programs' base, then the programs, the configuration table and the heap.
+// Address: 0x001A74A6
+// Status: matching
+ULONG CMcpxEPDspManager::AC3GetTotalScratchSize()
+{
+    return (AC3_DOLBYBASE
+            + sizeof(AC3Dolby1) / sizeof(DWORD)
+            + sizeof(AC3Dolby2) / sizeof(DWORD)
+            + sizeof(AC3Dolby3) / sizeof(DWORD)
+            + sizeof(AC3Dolby4) / sizeof(DWORD)
+            + sizeof(AC3Dolby5) / sizeof(DWORD)
+            + sizeof(AC3Dolby6) / sizeof(DWORD)
+            + sizeof(AC3ConfigTable) / sizeof(DWORD)
+            + AC3_HEAPLENGTH) * sizeof(DWORD);
+}
+
+inline void CMcpxEPDspManager::AC3GetSuperExec(PVOID *ppData, ULONG *pSize, ULONG *pBase)
+{
+    *ppData = (PVOID)AC3SuperExec;
+    *pSize = sizeof(AC3SuperExec) / sizeof(DWORD);
+    *pBase = AC3_SUPREXECBASE;
+}
+
+inline void CMcpxEPDspManager::AC3GetLoader(PVOID *ppData, ULONG *pSize, ULONG *pBase)
+{
+    *ppData = (PVOID)AC3Loader;
+    *pSize = sizeof(AC3Loader) / sizeof(DWORD);
+    *pBase = AC3_LOADERBASE;
+}
+
+inline PVOID CMcpxEPDspManager::AC3GetInitialConfigTable()
+{
+    return (PVOID)&AC3ConfigTable;
+}
+
+// The encoder's programs by index.
+// Address: 0x001A74AC
+// Status: matching
+void CMcpxEPDspManager::AC3GetProgram(ULONG uIndex, PVOID *ppData, ULONG *pSize)
+{
+    switch(uIndex)
+    {
+    case 0:
+        *ppData = (PVOID)AC3Dolby1;
+        *pSize = sizeof(AC3Dolby1) / sizeof(DWORD);
+        break;
+    case 1:
+        *ppData = (PVOID)AC3Dolby2;
+        *pSize = sizeof(AC3Dolby2) / sizeof(DWORD);
+        break;
+    case 2:
+        *ppData = (PVOID)AC3Dolby3;
+        *pSize = sizeof(AC3Dolby3) / sizeof(DWORD);
+        break;
+    case 3:
+        *ppData = (PVOID)AC3Dolby4;
+        *pSize = sizeof(AC3Dolby4) / sizeof(DWORD);
+        break;
+    case 4:
+        *ppData = (PVOID)AC3Dolby5;
+        *pSize = sizeof(AC3Dolby5) / sizeof(DWORD);
+        break;
+    case 5:
+        *ppData = (PVOID)AC3Dolby6;
+        *pSize = sizeof(AC3Dolby6) / sizeof(DWORD);
+        break;
+    default:
+        *ppData = NULL;
+        *pSize = 0;
+        break;
+    }
+}
+
+// Address: 0x001A754A
+// Status: matching
+CMcpxEPDspManager::CMcpxEPDspManager()
+{
+    m_pGlobalProc = NULL;
+    m_pScratchDma = NULL;
+    m_pConfigTable = NULL;
+}
 
 // Address: 0x001A763F
 // Status: matching
@@ -97,140 +257,6 @@ void CMcpxEPDspManager::Initialize(CMcpxGPDspManager *pGlobalProc)
 
     // The GP writes the Dolby input into the last pages of the EP scratch memory.
     AC3StartGpInput(CMcpxCore::m_ctxMemory[MCPX_MEM_EPSCRATCH].Size - (MCPX_HW_AC3_NUM_INPUT_PAGES * PAGE_SIZE));
-}
-
-#pragma const_seg("DOLBY")
-// The encoder's image: the super executive, the loader and the six programs.
-// Address: 0x0027E080
-extern const ULONG AC3SuperExec[200] =
-{
-#include "AC3SuperExec.h"
-};
-
-// Address: 0x0027E3A0
-extern const ULONG AC3Loader[352] =
-{
-#include "AC3Loader.h"
-};
-
-// Address: 0x0027E920
-extern const ULONG AC3Dolby1[0x2B3] =
-{
-#include "AC3Dolby1.h"
-};
-
-// Address: 0x0027F3F0
-extern const ULONG AC3Dolby2[0x844] =
-{
-#include "AC3Dolby2.h"
-};
-
-// Address: 0x00281500
-extern const ULONG AC3Dolby3[0x652] =
-{
-#include "AC3Dolby3.h"
-};
-
-// Address: 0x00282E48
-extern const ULONG AC3Dolby4[0x6D3] =
-{
-#include "AC3Dolby4.h"
-};
-
-// Address: 0x00284998
-extern const ULONG AC3Dolby5[0x7D] =
-{
-#include "AC3Dolby5.h"
-};
-
-// Address: 0x00284B90
-extern const ULONG AC3Dolby6[0x8A] =
-{
-#include "AC3Dolby6.h"
-};
-
-// Initial configuration of the Dolby encoder (epdsp.cpp). Defined
-// here, so the compiler folds the table size word into Initialize.
-// Address: 0x00284DB8
-extern const DOLBY_CONFIG_TABLE AC3ConfigTable =
-{
-    24,         // table size
-    1,          // perform dolby surround encode flag
-    1,          // perform dolby game encode flag
-    0,          // perform downmix
-    0,          // ac3 pcm sampling rate code
-    7,          // ac3 dolby input channel config code (acmod)
-    1,          // lfe channel present flag
-    31,         // ac3 dialnorm value
-    9,          // ac3 channel bandwidth code
-    0,          // channel lpf enabled flag
-    1,          // lfe channel lpf enabled flag
-    1,          // dc hpf enabled flag
-    0,          // dynrng exists flag
-    0,          // ac3 dynrng code
-    1,          // compr exists flag
-    0xEF,       // ac3 compr code
-    0,          // dolby surround gain enabled flag
-    0x65AC8C,   // dolby surround encoder gain value
-    2,          // dolby surround mode
-    0, 0, 0, 0, 0
-};
-#pragma const_seg("DSOUND_RD")
-
-// Total size of the encoder code, loader table, config table and heap in the EP
-// scratch memory: the sum of the firmware array sizes of the 4134 build.
-// Address: 0x001A74A6
-// Status: matching
-ULONG CMcpxEPDspManager::AC3GetTotalScratchSize()
-{
-    return 0xF0EC;
-}
-
-// The encoder firmware is selected by index; the 4134 build keeps this out of line.
-// Address: 0x001A74AC
-// Status: matching
-void __stdcall CMcpxEPDspManager::AC3GetProgram(ULONG uIndex, PVOID *ppData, ULONG *pSize)
-{
-    switch(uIndex)
-    {
-    case 0:
-        *ppData = (PVOID)AC3Dolby1;
-        *pSize = sizeof(AC3Dolby1) / sizeof(DWORD);
-        break;
-    case 1:
-        *ppData = (PVOID)AC3Dolby2;
-        *pSize = sizeof(AC3Dolby2) / sizeof(DWORD);
-        break;
-    case 2:
-        *ppData = (PVOID)AC3Dolby3;
-        *pSize = sizeof(AC3Dolby3) / sizeof(DWORD);
-        break;
-    case 3:
-        *ppData = (PVOID)AC3Dolby4;
-        *pSize = sizeof(AC3Dolby4) / sizeof(DWORD);
-        break;
-    case 4:
-        *ppData = (PVOID)AC3Dolby5;
-        *pSize = sizeof(AC3Dolby5) / sizeof(DWORD);
-        break;
-    case 5:
-        *ppData = (PVOID)AC3Dolby6;
-        *pSize = sizeof(AC3Dolby6) / sizeof(DWORD);
-        break;
-    default:
-        *ppData = NULL;
-        *pSize = 0;
-        break;
-    }
-}
-
-// Address: 0x001A754A
-// Status: matching
-CMcpxEPDspManager::CMcpxEPDspManager()
-{
-    m_pGlobalProc = NULL;
-    m_pScratchDma = NULL;
-    m_pConfigTable = NULL;
 }
 
 // Address: 0x001A7557
