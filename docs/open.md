@@ -24,7 +24,12 @@ The tree links as the original did: the game's objects against one library per c
    `src/XDK/Usb/data_0027DBC0.asm`). They are tentative definitions of the members that own them, as the runtime's
    are written ([`.bss` and commons](layout.md#bss-and-commons)): CRI's names and owners are in its SDK library, and the
    USB stack's two belong to pool and ohcd, which are C in the library and C++ here (as are the other six files of the
-   OHCI driver). Two words of XAPI's run (0x27DCD0, 0x27DCE4) have no owner known.
+   OHCI driver). Two words of XAPI's run (0x27DCD0, 0x27DCE4) have no owner known. A library's commons move to its
+   members in one step: a member's are laid out where it is read, so one object that holds the rest cannot stand in
+   the right place for all of them. CRI's owners load in the order the run needs (adx_tlk first, adx_xpnd last), and
+   the compiler orders a member's commons by their names alone (adx_mwin's come out in the SDK object's order from our
+   source). The image has that order in every member but two: adx_mwin's eight thread words and adxf_ini's
+   `adxf_flno` lie elsewhere, so some of their names in the game's revision are not the SDK's.
 3. D3D's encoding tables (`src/XDK/D3D/data_001C4160.cpp`) stand on the command line, since they open `.rdata` ahead
    of the game's constants; the other data-only units of D3D and the runtime (`data_0019E228.cpp`,
    `src/XDK/CRT/data_002653C4.c`) are members by themselves. All three need the objects they belong to.
