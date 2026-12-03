@@ -206,6 +206,16 @@ Their places count: with d3d8.h's two buffer methods and two texture releases at
 keepers move in five other places, so the unit has copies of its own further down (a stand-in); the places of the two
 `Direct3D::Check` methods do not matter there.
 
+An object can move in the load order without the sort being solved again. The result of the sort is the same as long
+as every partition sees the same pattern of smaller and larger keys slot by slot: the object's entries land on a run of
+stand-ins between two objects of its new neighbourhood, and the slots they leave stay, as stand-ins of the same keys.
+An entry that lands on another key costs the classes under the deepest partition both keys go through; a stand-in
+elsewhere whose key goes the entry's way takes the displaced key, chosen so that the classes resting on one sample (the
+copy that reaches its place only as a partition's middle element, 0x3E210) keep it, and a search over the remaining
+stand-ins repairs the rest. One object at a time: seven members that hold only unused functions were moved from the
+array's end into their libraries' runs this way. The array's last slot is a sample of the first partition and keeps its
+key: the stand-ins behind SseHelpers' entries (`fold_SseHelpers_end.h`, included last) hold those slots.
+
 To check a model, break Link.Exe at the qsort in `0x4487D0` and read the array before and after; a `/verbose` link lists
 each fold with the survivor first and names a folded `??_G` by its `??_E` alias (`/verbose:icf` is a syntax error).
 
@@ -285,7 +295,10 @@ a data-only object (`src/*/data_*.cpp`). `match.py` checks every `// Address:` d
 - The linker starts each group of a section on the largest alignment any object contributes to it: the `align(32)`
   scratch pad puts g_lpActMan, first of `.bss`, at 0x22FCE0. An assembly unit cannot give its segment that alignment, so
   such data is C++. An empty section still aligns what follows: MASM's `.model flat` gives every object `.text` and
-  `.data` aligned by the processor directive then in force (`.386`: 4; `.486` and later: 16).
+  `.data` aligned by the processor directive then in force (`.386`: 4; `.486` and later: 16). In code the linker fills
+  the gap behind a contribution with `int3`, but behind an empty one it leaves zeros: the six bytes between the kernel
+  jumps and MUSASHI's first function are all `int3`, so MatrixStack, loaded there, has no empty `.text` and declares
+  only its own segment.
 - D3D's initialized data is plain `.data` (d3dver.h ends with `#pragma data_seg()`), its uninitialized globals D3D_URW
   as plain definitions, defined qualified in namespaces `D3D8` and `D3D`.
 
@@ -332,11 +345,16 @@ a data-only object (`src/*/data_*.cpp`). `match.py` checks every `// Address:` d
 - A tentative definition in a `.c` file is COMMON. Link.Exe puts commons behind every object's `.bss`, one run per
   library in search order (the command line's objects make one run ahead of them), each run in the reverse of the
   order the definitions were read: the member loaded last first, each member's commons in the reverse of its symbol
-  table. Commons take 4-byte alignment when small and 32 from about 0x18 bytes up. The image's runs follow it: CRI's in
-  the reverse of its members' load order, xapilib's from pool.obj to thread.obj, libcmt's from `__piob` to
-  `__ptd_glob`, as the 4361 objects order them. With every object on the command line the three runs come out as one,
-  so their stand-in files (`src/CRI/data_00269A40.c`, `src/XDK/Usb/data_0027DBC0.asm`, `src/XDK/CRT/data_0027DC80.asm`)
-  go only with a library link ([The release link](open.md#the-release-link)). A C++ unit cannot make a common.
+  table, where the compiler writes them in an order of its own that depends on the names. A common is aligned on the
+  smallest power of two that holds it, 32 at most. `/OPT:REF` drops one no live code names (crt0dat's
+  `__env_initialized`), and a name another object defines with a value is no common (crt0dat's `_FPinit`). The
+  librarian does not list commons: a member comes in for its other names. A C++ unit cannot make a common.
+- The image's runs follow it: CRI's in the reverse of its members' load order, xapilib's from pool.obj to thread.obj,
+  libcmt's from `__piob` to `__ptd_glob`. The runtime's are written where the 4361 library's members have them:
+  `__ptd_glob` in tidtable, `__mbctype_initialized`, `__onexitbegin` and `__onexitend` in crt0dat (mbctype and onexit
+  only use them), `__active_heap` in heapinit, `__pioinfo` and `_nhandle` in ioinit, the multibyte tables in mbctype,
+  `__piob` and `_nstream` in file. CRI's and XAPI's stand in one object per library, `COMM` lines last address first
+  ([The release link](open.md#the-release-link)).
 - CRI's object-local variables lie in each object's `.bss` in link order (0x25ED30 to 0x261794), written `= {0}`; the
   SDK library's objects name them and say which are static (svm.obj's lock, unlock, server table and callbacks).
 - The game's globals from 0x251DD8 are the `.bss` of the objects behind CParticleSystem: PadHost's four (explicit

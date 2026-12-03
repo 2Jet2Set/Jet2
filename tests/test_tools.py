@@ -59,9 +59,11 @@ def test_fold_listing():
             '    Replaced symbol(s):\n'
             '        ?Exec@CB@@QAEXXZ from JSRF__B.cpp.obj\n'
             '        "public: void __thiscall CC::Exec(void)" (?Exec@CC@@QAEXXZ) from JSRF__C.cpp.obj\n'
+            '        ?Exec@CD@@QAEXXZ from musashi.lib(MUSASHI__D.cpp.obj)\n'
             '    ICF total 1\n')
     assert truth.fold_groups(text) == [{'sel': ('?Exec@CA@@QAEXXZ', 'JSRF__A.cpp.obj'),
-                                        'rep': [('?Exec@CB@@QAEXXZ', 'JSRF__B.cpp.obj'), ('?Exec@CC@@QAEXXZ', 'JSRF__C.cpp.obj')]}]
+                                        'rep': [('?Exec@CB@@QAEXXZ', 'JSRF__B.cpp.obj'), ('?Exec@CC@@QAEXXZ', 'JSRF__C.cpp.obj'),
+                                                ('?Exec@CD@@QAEXXZ', 'MUSASHI__D.cpp.obj')]}]
 
 
 def test_steady_rows():

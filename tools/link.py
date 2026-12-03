@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The real link: every object of the tree, linked with the XDK linker in the order the original's objects lie in.
+"""The real link: the game's objects on the command line and every library built from its folder's objects, linked
+with the XDK linker as the original was.
 
 match.py links after it compiles and verifies every claim through the link's map, which says which symbol of which
 object lies at each address; truth.py measures the image. The image (t.exe, rebased to the XBE's base), its map, the
-linker's output and the response file land in <LOCAL>/build/truth.
+linker's output, the libraries and the response file land in <LOCAL>/build/truth.
 """
 import bisect
 import collections
@@ -22,10 +23,29 @@ OBJ = paths.BUILD / 'verify' / 'match' / 'obj'
 MAP = OUT / 't.map'
 LINK_BEFORE = re.compile(r'^// LinkBefore: (\S+)', re.M)
 GENERATED_TAIL = (0x186BA0, 0x18CB30)   # .text$x up to the end of .text$yd in the original
+# The libraries in the order the original's command line named them. The linker walks its list of undefined names once
+# per library, loading the member that defines each, and goes round the libraries again while a round loads anything.
+SEARCH = ('cri', 'xapilib', 'd3d8', 'dsound', 'xgraphics', 'xboxkrnl', 'sse', 'musashi', 'libcmt', 'libcpmt', 'uuid')
+# SseHelpers lies behind the runtime, so the search met it a round after MUSASHI's members that call it: a library of
+# its own, named ahead of MUSASHI's. xstring is the C++ library's one member.
+FOLDERS = (('CRI/', 'cri'), ('XDK/Xapi/', 'xapilib'), ('XDK/Usb/', 'xapilib'), ('XDK/Xpp/', 'xapilib'), ('XDK/D3D/', 'd3d8'),
+           ('XDK/DSound/', 'dsound'), ('XDK/XGraphics/', 'xgraphics'), ('MUSASHI/SseHelpers.cpp', 'sse'),
+           ('MUSASHI/', 'musashi'), ('XDK/CRT/xstring.cpp', 'libcpmt'), ('XDK/CRT/', 'libcmt'), ('XDK/Uuid/', 'uuid'))
+# D3D's encoding tables open .rdata ahead of the game's constants, where only an object of the command line can stand
+COMMAND_LINE = ('XDK/D3D/data_001C4160.cpp',)
+# the units that hold a library's commons in one object
+COMMONS = ('CRI/data_00269A40.asm', 'XDK/Usb/data_0027DBC0.asm')
 
 
 def object_path(unit):
     return OBJ / (unit.replace('/', '__') + '.obj')
+
+
+def library(unit):
+    """The library a unit's object is a member of; None for an object of the command line."""
+    if unit in COMMAND_LINE:
+        return None
+    return next((name for folder, name in FOLDERS if unit.startswith(folder)), None)
 
 
 def order(functions, data, every):
@@ -126,9 +146,9 @@ def order(functions, data, every):
     # .data opens with this one
     if 'JSRF/data_001EB86C.cpp' in middle:
         middle['JSRF/data_001EB86C.cpp'] = -0.5
-    # the end of .bss, after the libraries' code: XGRPH's statics, CRI's large commons, the USB commons, the runtime's
+    # the end of .bss, after the libraries' code: XGRPH's statics, CRI's commons, XAPI's
     top = max(v for v in middle.values() if v < (1 << 39))
-    for i, u in enumerate(('XDK/XGraphics/s3_intrf.cpp', 'CRI/data_00269A40.c', 'XDK/Usb/data_0027DBC0.asm', 'XDK/CRT/data_0027DC80.asm')):
+    for i, u in enumerate(('XDK/XGraphics/s3_intrf.cpp',) + COMMONS):
         if u in middle:
             middle[u] = top + 1 + i
     # D3D's encoding tables open .rdata, right after the imports
@@ -206,18 +226,16 @@ def rebase(exe, base=0x10000):
     themap.write_text(re.sub(r'^(\s*[0-9a-f]{4}:[0-9a-f]{8}\s+\S+\s+)([0-9a-f]{8})', move, themap.read_text(errors='replace'), flags=re.M), errors='replace')
 
 
-def link(objs, extra=(), stub_size=0x40):
+def link(objs, libs, extra=(), stub_size=0x40):
     exe = OUT / 't.exe'
     # /subsystem:xbox: only the thunks of .idata$5 stay in .rdata and the rest of the import directory gets a section of its own,
     # as in the original. It also steps sections by 0x20 (.text ends at 0x18CB30, D3D starts at 0x18CB40) and ignores /base, so
-    # rebase() does what the imagebuilder does
-    args = ['/nologo', '/machine:i386', '/subsystem:xbox', '/entry:mainCRTStartup', '/nodefaultlib', '/incremental:no',
-            '/opt:ref', '/force:multiple', '/filealign:32', '/merge:.CRT=.data', f'/stub:{dos_stub(stub_size)}',
+    # rebase() does what the imagebuilder does. No /entry: the linker asks for mainCRTStartup itself once it has read the
+    # command line's objects, and the runtime's members load where that leaves the name in its list
+    args = ['/nologo', '/machine:i386', '/subsystem:xbox', '/nodefaultlib', '/incremental:no',
+            '/opt:ref', '/filealign:32', '/merge:.CRT=.data', f'/stub:{dos_stub(stub_size)}',
             f'/out:{exe}', f'/map:{exe.with_suffix(".map")}',
-            # the kernel imports in the original's order: there it follows the order libraries were searched in
-            *[f'/include:{n}' for n in (paths.ROOT / 'config/kernel_imports.txt').read_text(encoding='utf-8').split()],
-            *objs, *extra,
-            str(paths.XDK_LIB / 'xboxkrnl.lib')]
+            *objs, *extra, *libs]
     rsp = OUT / 't.rsp'
     rsp.write_text('\n'.join(subprocess.list2cmdline([x]) for x in args) + '\n')
     env = dict(os.environ)
@@ -228,9 +246,14 @@ def link(objs, extra=(), stub_size=0x40):
 
 
 def objects():
-    """The objects of the last link, in the order the linker read them."""
-    return [line.strip().strip('"') for line in (OUT / 't.rsp').read_text(errors='replace').splitlines()
-            if line.strip().strip('"').endswith('.obj')]
+    """The objects of the last link, in the order the linker read them: the command line's, then each library's member
+    as the search loaded it (the /verbose listing says when)."""
+    out = [line.strip().strip('"') for line in (OUT / 't.rsp').read_text(errors='replace').splitlines()
+           if line.strip().strip('"').endswith('.obj')]
+    for member in re.findall(r'^\s+Loaded \S+?\.lib\((\S+?\.obj)\)\s*$', fold_listing(), re.M):
+        name = Path(member).name
+        out.append(str(OBJ / name if (OBJ / name).exists() else OUT / name))
+    return out
 
 
 def fold_listing():
@@ -269,43 +292,84 @@ def import_jumps(image=None):
     return out
 
 
-def kernel_thunks(claims_by_unit, units):
-    """The jumps through the import table the linker writes for kernel functions called without dllimport.
+def externals(path):
+    """[(name, defined)] of an object's external symbols, in the order of its symbol table. A tentative definition
+    does not count as one: the librarian does not list it, so no search finds its member by it."""
+    return [(x.name, x.section > 0 or x.section == -1) for x in coff.Coff(Path(path).read_bytes()).symbols if x.storage == 2]
 
-    It writes them where it pulls each import out of xboxkrnl.lib, and the original link searched the libraries in
-    passes between its own: the first pass came after DSOUND's objects and before MUSASHI's, the next (RtlUnwind, for
-    the runtime) after XGRAPH's. Our objects are all on the command line, and the linker searches libraries only after
-    every object, so each run of jumps the original holds is built here as an object of its own and linked in ahead of
-    the object that follows it there. Returns [(index in units, object path)]."""
-    image = Image()
-    text = next(s for s in image.sections if s['name'] == '.text')
-    base = text['virtual_address']
-    runs = []
-    for at, name in import_jumps(image):
-        if runs and runs[-1][-1][0] + 6 == at:
-            runs[-1].append((at, name))
-        else:
-            runs.append([(at, name)])
-    end = base + text['virtual_size']
-    lowest = {u: min(x for x in a if base <= x < end) for u, a in claims_by_unit.items() if any(base <= x < end for x in a)}
+
+def libraries(units):
+    """Builds each library from its folder's objects with the librarian. Returns the linker's inputs in search order,
+    xboxkrnl.lib among them."""
+    members = collections.defaultdict(list)
+    for u in units:
+        if library(u):
+            members[library(u)].append(str(object_path(u)))
+    # the firmware is a member of DSOUND's library
+    members['dsound'].append(str(dolby_input()))
     out = []
-    for n, run in enumerate(runs):
-        lines = ['.586', "_TEXT SEGMENT WORD PUBLIC USE32 'CODE'"]
-        for _, imp in run:
-            lines += [f'EXTERN {imp}:DWORD', f'PUBLIC {imp[len("__imp_"):]}', f'{imp[len("__imp_"):]}:', ' db 0FFh, 025h', f' dd {imp}']
-        lines += ['_TEXT ENDS', 'END']
-        src = OUT / f'kthunks{n}.asm'
-        src.write_text('\n'.join(lines) + '\n')
-        obj = OUT / f'kthunks{n}.obj'
-        r = subprocess.run([str(paths.ML), '/nologo', '/c', '/coff', f'/Fo{obj}', str(src)], cwd=OUT, capture_output=True, text=True,
-                           errors='replace')
+    for name in SEARCH:
+        if name == 'xboxkrnl':
+            out.append(str(paths.XDK_LIB / 'xboxkrnl.lib'))
+            continue
+        lib = OUT / f'{name}.lib'
+        rsp = OUT / f'{name}.rsp'
+        rsp.write_text('\n'.join(subprocess.list2cmdline([x]) for x in ['/nologo', f'/out:{lib}', *members[name]]) + '\n')
+        r = subprocess.run([str(paths.LIB), '@' + str(rsp)], cwd=OUT, capture_output=True, text=True, errors='replace')
         if r.returncode:
-            raise SystemExit('kernel thunks: ' + r.stdout[-400:])
-        # ahead of the object whose code comes next in .text
-        following = min((a, u) for u, a in lowest.items() if a > run[0][0])[1]
-        index = units.index(following)
-        out.append((index, obj))
+            raise SystemExit(f'{name}.lib: ' + r.stdout[-400:])
+        out.append(str(lib))
     return out
+
+
+def pull_object(units):
+    """The object that stands first on the command line and only names things.
+
+    The original's link met every name in an order that came from its own objects: the linker keeps one list of the
+    names it has seen, each library's turn loads the members that define the undefined ones in the list's order, and
+    the image lies in the order the members were loaded. Our objects name things in another order, so this object
+    names, ahead of them all, one symbol of every member in the order the image has the members: each library then
+    loads its members in that order. It has no section, so it keeps nothing alive.
+
+    A member the image has behind a library searched later was loaded a round later, by a name some member of that
+    later library was the first to use: it is left to the search, which finds it the same way. The kernel's imports
+    come first, in the order of the import table; from the first one whose jump stands in a later run of jumps on,
+    they too were met a round later."""
+    imports = (paths.ROOT / 'config/kernel_imports.txt').read_text(encoding='utf-8').split()
+    jumps = import_jumps()
+    gap = next((i for i in range(1, len(jumps)) if jumps[i][0] != jumps[i - 1][0] + 6), len(jumps))
+    names = imports[:min((imports.index(name) for _, name in jumps[gap:]), default=len(imports))]
+    defined = collections.Counter()
+    tables = {}
+    for u in units:
+        tables[u] = externals(object_path(u))
+        defined.update(n for n, d in tables[u] if d)
+    high = 0
+    for u in units:
+        lib = library(u)
+        if lib is None:
+            continue
+        rank = SEARCH.index(lib)
+        if rank < high and u not in COMMONS:
+            continue
+        high = max(high, rank)
+        # the firmware goes in ahead of epdsp.cpp, whose table closes DOLBY
+        if u == 'XDK/DSound/epdsp.cpp':
+            names.append(DOLBY[0][1])
+        # a name this member alone defines, its own before a stand-in's; a string or a constant of the compiler's is
+        # not the linker's to look up
+        own = [n for n, d in tables[u] if d and defined[n] == 1 and len(n) < 240 and not n.startswith(('??_C@', '__real@'))]
+        if own:
+            names.append(next((n for n in own if not n.startswith('_fold_')), own[0]))
+    src = OUT / 'pull.asm'
+    src.write_text('\n'.join(['.586', *[f'EXTERN {n}:BYTE' for n in names], 'end']) + '\n')
+    env = dict(os.environ)
+    env.pop('ML', None)
+    r = subprocess.run([str(paths.ML), '/nologo', '/c', '/coff', '/Cx', f'/Fo{OUT / "pull.obj"}', str(src)], cwd=OUT, env=env,
+                       capture_output=True, text=True, errors='replace')
+    if r.returncode:
+        raise SystemExit('pull object: ' + r.stdout[-400:])
+    return OUT / 'pull.obj'
 
 
 def dolby_input():
@@ -352,20 +416,14 @@ def stub(names):
 
 
 def build(functions, data, every):
-    """Links the tree's objects in the original's order; the image, its map and the linker's output land in OUT.
+    """Links the game's objects against the libraries; the image, its map and the linker's output land in OUT.
     functions, data, every: as for order(). Returns the names nothing defines."""
     OUT.mkdir(parents=True, exist_ok=True)
     units = order(functions, data, every)
-    objs = [str(object_path(u)) for u in units]
-    code_at = collections.defaultdict(list)
-    for unit, a in functions:
-        code_at[unit].append(a)
-    for index, obj in sorted(kernel_thunks(code_at, units), reverse=True):
-        objs.insert(index, str(obj))
-    # the firmware goes in ahead of epdsp.cpp, whose table closes DOLBY
-    objs.insert(objs.index(str(object_path('XDK/DSound/epdsp.cpp'))), str(dolby_input()))
+    libs = libraries(units)
+    objs = [str(pull_object(units))] + [str(object_path(u)) for u in units if library(u) is None]
     # no function is forced into the image: what stays is what something references, as in the original
-    first = link(objs)
+    first = link(objs, libs)
     undefined = set()
     for line in first.stdout.splitlines():
         m = re.search(r'unresolved external symbol (?:"[^"]*" \((\S+?)\)|(\S+))(?: referenced|$)', line)
@@ -377,7 +435,7 @@ def build(functions, data, every):
     if undefined:
         stub(sorted(undefined))
         extra = [str(OUT / 'stub.obj')]
-    second = link(objs, extra)
+    second = link(objs, libs, extra)
     if second.returncode:
         raise SystemExit('link failed: ' + second.stdout[-800:])
     # the stub pads the headers to the page the XBE's own header takes up; what the linker adds after the stub is only
@@ -387,10 +445,10 @@ def build(functions, data, every):
         lfanew = int.from_bytes(pe[0x3C:0x40], 'little')
         return lfanew + 24 + int.from_bytes(pe[lfanew + 20:lfanew + 22], 'little') + 40 * int.from_bytes(pe[lfanew + 6:lfanew + 8], 'little')
     stub_size = (0x40 + 0x1000 - headers_end()) & ~0xF
-    second = link(objs, extra, stub_size)
+    second = link(objs, libs, extra, stub_size)
     if not second.returncode and headers_end() > 0x1000:
         stub_size -= (headers_end() - 0x1000 + 0xF) & ~0xF
-        second = link(objs, extra, stub_size)
+        second = link(objs, libs, extra, stub_size)
     if second.returncode:
         raise SystemExit('link failed: ' + second.stdout[-800:])
     rebase(OUT / 't.exe')

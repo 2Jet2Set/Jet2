@@ -53,6 +53,7 @@ def project_path(value):
 VC7 = project_path(CONFIG['compiler']['dir'])
 CL = VC7 / 'CL.Exe'
 LINK = VC7 / 'Link.Exe'
+LIB = VC7 / 'Lib.Exe'
 
 
 def _find_ml():

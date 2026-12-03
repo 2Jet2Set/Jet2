@@ -5,50 +5,32 @@ CRI, and the files.
 
 ## The release link
 
-The original linked the game's objects against libraries, one per component. The image's order shows the search: CRI,
-XAPI, D3D, DSound, XGraphics, the kernel, MUSASHI, the runtime, the C++ library and uuid, then a second pass that
-brought XAPI's rect and process, XGraphics' s3_quant, the kernel jump for RtlUnwind, MUSASHI's SseHelpers and the
-runtime's ehprolog. `_EH_prolog` closes `.text` because its first caller is the C++ library's xstring, which is
-searched behind the runtime: only the second pass finds the name undefined. MUSASHI looks like one library
-per component of its own (math, graphics, curves, input, sound, streams, events, threads), each with its factory first.
+The tree links as the original did: the game's objects against one library per component, with no `/force`,
+`/include` or `/entry` ([The real link](building.md#the-real-link)). Five things in that link are still ours:
 
-Link.Exe's library search:
-
-- Every object of the command line is loaded before any library.
-- The linker keeps one list of external names, in the order it first meets them: the entry point, then each object of
-  the command line in turn with its symbol table in order, then the names of each loaded member behind them.
-- Each library in turn walks that list from the start, names appended during the walk included, and loads the member
-  that defines each name still undefined.
-- Passes over the libraries repeat until one loads nothing.
-
-A model of this rule reproduces a real `/verbose` link's 499 loads in their order. Linked that way, with `xboxkrnl.lib`
-searched behind XGraphics, the six kernel jumps come out where the image has them by themselves. Of the 355 library
-objects, 218 load in the image's order with the tree as it is. The rest wait on:
-
-1. Functions credited to the object that keeps a folded twin. ADXT_GetStat
-   ([Two CRI functions under the wrong name](#two-cri-functions-under-the-wrong-name)) is defined in adx_stmc.c, so the
-   game's calls of it pull adx_stmc in ahead of its place.
-2. Commons. CRI's, the USB stack's and the runtime's commons are explicit data pinned by address
-   (`src/CRI/data_00269A40.c`, `src/XDK/Usb/data_0027DBC0.asm`, `src/XDK/CRT/data_0027DC80.asm`). The linker puts
-   commons one run per library, each in the reverse of the order it read them
-   ([`.bss` and commons](layout.md#bss-and-commons)); with every object on the command line the three runs come out
-   as one. With a library link they become tentative definitions with their real names, the USB stack's in C (pool.c
-   and ohcd.c).
-3. Two library units still stand ahead of a neighbour by `// LinkBefore:` and nothing references them, so no library
-   search would load them: `src/CRI/lsc_held.c` and `src/XDK/Xapi/compstr.c`. XAPI's lcompat and six members of the
-   runtime that hold only unused functions (vswprint, vsnprint, wcsicmp, wcscat, towlower, iswctype) stand by
-   `// LinkBefore:` too, at places inside their library's run chosen for the fold; a search loads each where it first
-   meets its name.
-4. The data-only units of D3D and the runtime (`src/XDK/D3D/data_0019E228.cpp`, `data_001C4160.cpp`,
-   `src/XDK/CRT/data_002653C4.c`) need the objects they belong to.
-5. MUSASHI's order inside each component, which splitting it into libraries does not give.
-
-`tools/link.py` also orders the objects from their claimed addresses (an object's middle function, with special cases
-for the USB stack, the matrix library and the data units). A release link needs the order of the game's objects written
-down as a list, as a project file has it.
-
-The link the tree uses, with its jump objects, `/force:multiple` and `/include:` list, is in
-[The real link](building.md#the-real-link); a release link needs none of the three.
+1. The pull object. It gives the linker the order in which the original's objects named things, which the image shows
+   only as the order of the loaded members. Without it 218 of the 355 library objects load in the image's order; the
+   rest wait on what the tree does not yet say as the original did:
+   - Functions credited to the object that keeps a folded twin. ADXT_GetStat
+     ([Two CRI functions under the wrong name](#two-cri-functions-under-the-wrong-name)) is defined in adx_stmc.c, so
+     the game's calls of it pull adx_stmc in ahead of its place.
+   - The order of MUSASHI's members inside each component. MUSASHI looks like one library per component of its own
+     (math, graphics, curves, input, sound, streams, events, threads), each with its factory first; only SseHelpers is
+     split off.
+   - Members nothing references: `src/CRI/lsc_held.c` and `src/XDK/Xapi/compstr.c`, and the members that hold only
+     unused functions (XAPI's lcompat; the runtime's vswprint, vsnprint, wcsicmp, wcscat, towlower, iswctype), which
+     stand by `// LinkBefore:` at places inside their library's run chosen for the fold.
+2. CRI's and XAPI's commons, each library's in one object (`src/CRI/data_00269A40.asm`,
+   `src/XDK/Usb/data_0027DBC0.asm`). They are tentative definitions of the members that own them, as the runtime's
+   are written ([`.bss` and commons](layout.md#bss-and-commons)): CRI's names and owners are in its SDK library, and the
+   USB stack's two belong to pool and ohcd, which are C in the library and C++ here (as are the other six files of the
+   OHCI driver). Two words of XAPI's run (0x27DCD0, 0x27DCE4) have no owner known.
+3. D3D's encoding tables (`src/XDK/D3D/data_001C4160.cpp`) stand on the command line, since they open `.rdata` ahead
+   of the game's constants; the other data-only units of D3D and the runtime (`data_0019E228.cpp`,
+   `src/XDK/CRT/data_002653C4.c`) are members by themselves. All three need the objects they belong to.
+4. The order of the game's objects comes from their claimed addresses (`link.order`: an object's middle function, with
+   special cases for the USB stack, the matrix library and the data units), where a project file has it as a list.
+5. `sse.lib` is the name we give the library SseHelpers came from.
 
 ## The stand-ins
 

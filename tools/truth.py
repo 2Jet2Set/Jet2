@@ -305,7 +305,10 @@ def qsort_order(a):
 
 
 def fold_groups(text):
-    """The /verbose listing's folds: {'sel': (name, object), 'rep': [(name, object)...]} in the linker's order."""
+    """The /verbose listing's folds: {'sel': (name, object), 'rep': [(name, object)...]} in the linker's order. A
+    library's member is listed as library(member): the object is the member."""
+    def member(m):
+        return m.group(1), m.group(2).rstrip(')').split('(')[-1]
     groups, current, mode = [], None, None
     for line in text.splitlines():
         if 'Selected symbol' in line:
@@ -317,9 +320,9 @@ def fold_groups(text):
         elif current is not None and line.startswith('        '):
             m = re.search(r'\((\S+)\)\s+from (\S+)$', line) or re.search(r'^\s+(\S+) from (\S+)$', line)
             if m and mode == 'sel':
-                current['sel'] = (m.group(1), m.group(2))
+                current['sel'] = member(m)
             elif m:
-                current['rep'].append((m.group(1), m.group(2)))
+                current['rep'].append(member(m))
         elif 'ICF total' in line:
             current = None
     return groups
@@ -445,7 +448,7 @@ def folded_right(rep, placed):
 def measure():
     rep = json.loads(REPORT.read_text(encoding='utf-8'))
     undefined = set((OUT / 'unresolved.txt').read_text().split())
-    duplicates = sum('LNK4006' in line and 'kthunks' not in line for line in (OUT / 'link.log').read_text().splitlines())
+    duplicates = sum('LNK4006' in line for line in (OUT / 'link.log').read_text().splitlines())
     # byte for byte, at the right address
     image = Image()
     pe = coff.PeImage((OUT / 't.exe').read_bytes())
@@ -473,7 +476,7 @@ def measure():
     placed, addr, linked = {}, {}, collections.defaultdict(set)
     for m in MAP_ROW.finditer((OUT / 't.map').read_text(errors='replace')):
         a = int(m.group(2), 16)
-        placed.setdefault((m.group(1), m.group(3)), a)
+        placed.setdefault((m.group(1), m.group(3).split(':')[-1]), a)
         addr.setdefault(m.group(1), a)
         linked[a].add(re.sub(r'^_|@\d+$', '', m.group(1)))
     # every function the link puts in code, once per address, from its entry to the next one

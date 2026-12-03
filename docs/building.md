@@ -121,15 +121,43 @@ only evidence it matches the 4134 libraries' assembler.
 
 ## The real link
 
-A whole-tree `match.py` compiles every unit, then links the objects (`tools/link.py`, `build`) into
-`<LOCAL>/build/truth` (`t.exe`, `t.map`, `t.rsp`, `link.log`, `unresolved.txt`):
+A whole-tree `match.py` compiles every unit, then `tools/link.py` (`build`) builds a library from each component's
+objects and links the game's objects against them, as the original was linked, into `<LOCAL>/build/truth` (`t.exe`,
+`t.map`, `t.rsp`, the libraries, `link.log`, `unresolved.txt`):
 
 ```text
-/nologo /machine:i386 /subsystem:xbox /entry:mainCRTStartup /nodefaultlib /incremental:no /opt:ref
-/force:multiple /filealign:32 /merge:.CRT=.data /stub:<sized DOS stub> /out:t.exe /map:t.map
-/include:<each name of config/kernel_imports.txt, in order>  <objects in order>  xboxkrnl.lib
+/nologo /machine:i386 /subsystem:xbox /nodefaultlib /incremental:no /opt:ref /filealign:32 /merge:.CRT=.data
+/stub:<sized DOS stub> /out:t.exe /map:t.map
+pull.obj  <D3D's encoding tables>  <the game's objects in order>
+cri.lib xapilib.lib d3d8.lib dsound.lib xgraphics.lib xboxkrnl.lib sse.lib musashi.lib libcmt.lib libcpmt.lib uuid.lib
 ```
 
+- The libraries follow the folders: `src/CRI` is cri, `src/XDK/Xapi`, `Usb` and `Xpp` xapilib, `D3D` d3d8, `DSound`
+  dsound (with the firmware), `XGraphics` xgraphics, `src/MUSASHI` musashi, `src/XDK/CRT` libcmt but for xstring, the
+  one member of libcpmt, and `Uuid` uuid. `xboxkrnl.lib` is the XDK's. `link.libraries` builds them with Lib.Exe.
+- Link.Exe's library search. Every object of the command line is loaded before any library. The linker keeps one list
+  of external names in the order it first meets them: each object of the command line in turn with its symbol table in
+  order, then its default entry point (no `/entry` was given: `mainCRTStartup` stands behind the command line's names),
+  then the names of each loaded member behind them. Each library in turn walks that list from the start, names appended
+  during the walk included, and loads the member that defines each name still undefined. Rounds over the libraries
+  repeat until one loads nothing. A model of this rule reproduces a real `/verbose` link's loads in their order.
+- The image lies in the order the members were loaded, and shows the search: CRI, XAPI, D3D, DSound, the kernel,
+  MUSASHI, the runtime, the C++ library and uuid, then a second round that brought XAPI's rect and process, XGraphics,
+  the kernel's RtlUnwind and KeBugCheck, SseHelpers and the runtime's ehprolog. `_EH_prolog` closes `.text` because its
+  first caller is the C++ library's xstring, searched behind the runtime: only the second round finds the name
+  undefined. SseHelpers lies behind the runtime although MUSASHI's own members call it, so it was a library of its own
+  named ahead of MUSASHI's (`sse.lib`).
+- The pull object. The order in which the original's objects named things is not ours, and it decides the order
+  members load in. `link.pull_object` writes an object with no section and one `EXTERN` line per name, first on the
+  command line: the kernel imports in the order of `config/kernel_imports.txt` (the order of the import table), then
+  one name of every library member in the order the image has the members (`link.order`). Each library's turn then
+  loads its members in that order, and the object keeps nothing alive. A member the image has behind a library searched
+  later belongs to the second round and is left to the search, which finds it as the original's did; so are the
+  imports from RtlUnwind on. The device stands for the list of names the original's objects gave the linker
+  ([The release link](open.md#the-release-link)).
+- Where code calls a kernel function without `dllimport`, the linker writes a `jmp [__imp_X]` (`FF 25`) into `.text`
+  where it loads the import from `xboxkrnl.lib`: five behind DSOUND's code and ahead of MUSASHI's, RtlUnwind's ahead of
+  SseHelpers.
 - `/OPT:REF` with the default code folding, not an explicit `/OPT:ICF`: explicit ICF also folds identical EH tables,
   leaving 469 `FuncInfo` records against the original's 654. REF was on: every one of the 5,827 game and MUSASHI
   functions is referenced from outside itself. Folding is on: the image has one plain `ret` against 41 functions with
@@ -145,19 +173,11 @@ A whole-tree `match.py` compiles every unit, then links the objects (`tools/link
   stack right ahead of xapiinit, the libraries with sections of their own, MUSASHI, the runtime, with a dozen special
   cases that give their reasons in comments. A data-only object (`src/*/data_*.cpp`) follows the object whose data
   precedes it; an object holding only what the image discards names its successor with `// LinkBefore: UNIT`
-  (the game's `fold_*` and `unwind_*` units; a library member includes its own as a header).
-- The `/include:` options force the 120 kernel imports into the order of `config/kernel_imports.txt`, the original's
-  thunk order, which follows the order its libraries were searched in.
-- Jump objects. Where code calls a kernel function without `dllimport`, the linker writes a `jmp [__imp_X]` (`FF 25`)
-  into `.text` where it pulls the import from `xboxkrnl.lib`. The original searched libraries in passes between its
-  objects: the first after DSOUND's objects and before MUSASHI's, the next (RtlUnwind, for the runtime) after XGRAPH's.
-  Here every object is on the command line and libraries are searched after all of them, so `link.kernel_thunks` builds
-  each run of the original's jumps (six in all) as a MASM object `kthunksN`, linked ahead of the object whose code
-  follows it in the original.
-- `/force:multiple` is for those objects: each defines a name `xboxkrnl.lib`'s member defines too, and the linker keeps
-  the first with warning LNK4006. `truth.py` counts every other LNK4006 as a symbol defined twice.
+  (the game's `fold_*` and `unwind_*` units; a library member includes its own as a header). The game's objects go on
+  the command line in this order, and the libraries' members into the pull object.
 - The Dolby DSP firmware is a build input: `link.dolby_input` turns the user's `DOLBY` section up to 0x284DB8 (where
-  `epdsp.cpp`'s table follows) into `dolby.obj`, linked ahead of `epdsp.cpp`'s object.
+  `epdsp.cpp`'s table follows) into `dolby.obj`, a member of dsound.lib that the pull object names ahead of
+  `epdsp.cpp`'s.
 - `.tls` is discardable: xapilib's xapitls.obj carries `/SECTION:.tls,D` among its linker directives, written in
   `xapitls.c` as a `#pragma comment(linker, ...)`. The linker lays out code sections first, then data, then what is
   discardable, each class in the order its sections were first seen, so `.tls` lies behind `DOLBY` and `INIT`
@@ -165,8 +185,8 @@ A whole-tree `match.py` compiles every unit, then links the objects (`tools/link
   leaves the section out of the XBE.
 - A name nothing defines gets a dword in a stub object so the link finishes; `truth.py` reports it, `commit.py` refuses
   it.
-- The original linked MUSASHI, CRI and the runtime as libraries; linked that way, the jump objects, `/force:multiple`
-  and the import list are not needed. That link is open: [The release link](open.md#the-release-link).
+- Duplicate definitions are errors: no `/force`. What the link still does that the original did not is in
+  [The release link](open.md#the-release-link).
 
 ## Writing the XBE
 
