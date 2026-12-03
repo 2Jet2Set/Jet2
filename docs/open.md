@@ -1,7 +1,7 @@
 # What is open
 
-The image is the original byte for byte. What is open is how the tree gets there: the link, the stand-ins, two names in
-CRI, and the files.
+The image is the original byte for byte. What is open is how the tree gets there: the link, the stand-ins, the two DSP
+programs, the library files against the libraries' own objects, two names in CRI, and the files.
 
 ## The release link
 
@@ -115,6 +115,69 @@ DSound's two ADPCM block shapes in format.cpp, which nothing refers to. `fill N`
 original assembler had `ALIGN 16`: ML 6.15 fills with `05 00 00 00 00` and `lea` chains, the image has `jmp short`
 fills, which a later MASM writes.
 
+## The DSP programs
+
+DirectSound carries two programs for the sound chip's signal processors, and the tree has neither as source.
+
+- The Dolby Digital encoder, for the encode processor: eight tables in `DOLBY` (0x27E080 to 0x284DB8), 6,987 words.
+  `epdsp.cpp` defines them and the build writes their words from the user's XBE
+  ([The real link](building.md#the-real-link)); the tree holds none of them.
+
+  | Table | Words | Lies in the scratch memory at |
+  | --- | --- | --- |
+  | AC3SuperExec | 200 | word 0 |
+  | AC3Loader | 352 | word 0x180 |
+  | AC3Dolby1 to AC3Dolby6 | 691, 2,116, 1,618, 1,747, 125, 138 | word 0x300 on, one behind the other |
+
+  The loader's table of the programs is at word 0x100; the encoder's configuration (24 words) and a heap of 8,192
+  words follow the last program.
+- `DefaultExec`, the global processor's default program: 371 words in `gpdsp.cpp` (0x1BA0A0 to 0x1BA66C), written as
+  numbers.
+
+Both are plain DSP56300 machine code, one instruction word in the low 24 bits of each 32-bit word, unscrambled: the
+encoder's commonest words are long subroutine calls (`0BF080`), returns (`00000C`) and immediate loads (`60F400`, `56F400`).
+Each of the six programs opens with four words of header: `D01B40`, its length in words, a word with its number on top
+(`010160`, `020150` to `060150`) and a word that looks like a checksum. Their authors wrote them in the processor's
+assembly, which is what the tree should hold:
+
+- The source: one assembly file per table, in Motorola's syntax, with the code told from the coefficient tables and
+  the three memory spaces (P, X, Y) worked out. The AC-3 encoder is a published standard, so its stages (transform,
+  exponents, bit allocation, mantissas, CRC) can be named from what they compute.
+- An assembler for it in `tools/`, and the gate comparing its words with the image's. Assembly gives one word or two
+  per instruction, so the only choices are the short and long forms of an operand, which the source states.
+- The assembled tables are then what `epdsp.cpp` and `gpdsp.cpp` include.
+- The encoder's source in the tree changes what the tree holds: today the firmware is read from the user's XBE and
+  is no part of the repository. That is a decision for the repository's owner before the work starts.
+
+Until then two things stand in `epdsp.cpp` for the files the original included: each table's definition gives its
+length (`AC3Dolby1[0x2B3]`), which the build needs to cut the words out of the XBE, where the original's were most
+likely unsized; and the words come from a file of bare numbers, where the original's header most likely held the whole
+array.
+`config/false-references.tsv` lists both programs, since many of their words read as addresses in the image.
+
+## The library files against the libraries' objects
+
+The XDK 4361 libraries' objects record, for every function, the file and line it was written at, and for every name
+whether it is the file's own ([The XDK's libraries](#the-xdks-libraries)). One file is written from them,
+`src/XDK/DSound/epdsp.cpp`. They settle what the image cannot: which tables are the file's own, which functions are
+defined in the class and which in the `.cpp`, their access, and the order they were written in; and with the data
+where the original had it, a size the code returns can be written as the sum it is (AC3GetTotalScratchSize).
+
+- Every other file of `src/XDK` (DSound, D3D, Xapi, Usb, Xpp, XGraphics, CRT) is unchecked. For each: compare our
+  object's symbol table with the member's (names, order, static or external, the access and convention in the
+  decorated names), and put the functions in the order of the member's line records, in the header or the `.cpp` as
+  recorded. Line records are in most members (36 of dsound's 42, 35 of d3d8's 40, 66 of xapilib's 83, 35 of
+  xgraphics' 38, 439 of libcmt's 613, 74 of libcpmt's 80). What the library has and the image disagrees with is the
+  later revision's and stays out.
+- CRI's SDK library has no line records (none in its 107 members); its symbol tables give each object's functions and statics ([CRI's own library](#cris-own-library)), which `src/CRI` has not been compared with file by file either.
+- Version stamps. Members of an XDK library carry its version in `.XBLD$V`: `_DSoundBuildNumber` in 41 of dsound's
+  42, `___CrtBuildNumberMT` in 454 of libcmt's 613, `_XapiBuildNumber` in 5 of xapilib's 83, `_XGraphicsBuildNumber`
+  in 6 of xgraphics' 38, `_D3D8BuildNumber` in one of d3d8's 40. The XBE's table of library versions was most likely
+  made from those records. Our objects carry none: `xbewrite.py` writes the table from `config/xbe.json`.
+- Headers. The library's members hold what the real headers bring (d3d8.h's state tables in dsound's epdsp.obj);
+  the library units here include the tree's own `XDK/Win32.h`, `XDK/D3D.h`, `XDK/unknwn.h` and `XDK/DSound/dsound.h`
+  ([Files](#files)).
+
 ## Two CRI functions under the wrong name
 
 - 0x13BF30, `return adxt->stat;`, is named ADXT_GetStat in `src/CRI/adx_stmc.c` and lies among adx_stmc's functions.
@@ -215,7 +278,5 @@ where the image agrees, and its line numbers are its own.
 the top of the file, AC3GetSuperExec, AC3GetLoader and AC3GetInitialConfigTable are public and defined in the `.cpp`
 between AC3GetTotalScratchSize and AC3GetProgram, and the constructor, destructor and Initialize follow. Its object's
 symbol table then equals the library's name for name and in order, but for what the library's headers add (the build
-number in `.XBLD$V`, d3d8.h's tables). The other library files have not been checked against their records.
-
-The libraries' objects each carry their library's version in `.XBLD$V` (`_DSoundBuildNumber` in every member of
-dsound); ours carry none, and the XBE's table of library versions is written from `config/xbe.json`.
+number in `.XBLD$V`, d3d8.h's tables). What is left to do with these records is in
+[The library files against the libraries' objects](#the-library-files-against-the-libraries-objects).
