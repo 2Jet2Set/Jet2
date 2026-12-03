@@ -1,8 +1,10 @@
 // CompileFlags: /O1giy /Ob1 /GF /Gz /Gy
+// Include: xbe
 /* Copyright (C) 2000 Microsoft Corporation. All Rights Reserved.
    DirectSound encode processor manager, checked
-   against the 4134 XBE. The Dolby Digital encoder firmware arrays are referenced by name;
-   the build takes them from the XBE. AC3GetSuperExec and AC3GetLoader are inline in
+   against the 4134 XBE. The Dolby Digital encoder firmware is eight tables of words for the
+   encode processor, each in a file of its own that the build writes from the XBE.
+   AC3GetSuperExec and AC3GetLoader are inline in
    epdsp.h; AC3GetProgram is the out-of-line function 0x001A74AC. */
 #include "segments.h"
 #include "mcpx.h"
@@ -97,9 +99,58 @@ void CMcpxEPDspManager::Initialize(CMcpxGPDspManager *pGlobalProc)
     AC3StartGpInput(CMcpxCore::m_ctxMemory[MCPX_MEM_EPSCRATCH].Size - (MCPX_HW_AC3_NUM_INPUT_PAGES * PAGE_SIZE));
 }
 
+#pragma const_seg("DOLBY")
+// The encoder's image: the super executive, the loader and the six programs.
+// Address: 0x0027E080
+extern const ULONG AC3SuperExec[200] =
+{
+#include "AC3SuperExec.h"
+};
+
+// Address: 0x0027E3A0
+extern const ULONG AC3Loader[352] =
+{
+#include "AC3Loader.h"
+};
+
+// Address: 0x0027E920
+extern const ULONG AC3Dolby1[0x2B3] =
+{
+#include "AC3Dolby1.h"
+};
+
+// Address: 0x0027F3F0
+extern const ULONG AC3Dolby2[0x844] =
+{
+#include "AC3Dolby2.h"
+};
+
+// Address: 0x00281500
+extern const ULONG AC3Dolby3[0x652] =
+{
+#include "AC3Dolby3.h"
+};
+
+// Address: 0x00282E48
+extern const ULONG AC3Dolby4[0x6D3] =
+{
+#include "AC3Dolby4.h"
+};
+
+// Address: 0x00284998
+extern const ULONG AC3Dolby5[0x7D] =
+{
+#include "AC3Dolby5.h"
+};
+
+// Address: 0x00284B90
+extern const ULONG AC3Dolby6[0x8A] =
+{
+#include "AC3Dolby6.h"
+};
+
 // Initial configuration of the Dolby encoder (epdsp.cpp). Defined
 // here, so the compiler folds the table size word into Initialize.
-#pragma const_seg("DOLBY")
 // Address: 0x00284DB8
 extern const DOLBY_CONFIG_TABLE AC3ConfigTable =
 {

@@ -182,6 +182,7 @@ def check_template_scopes():
 
 def main():
     check_loaded_data()
+    check_xbe_tables()
     check_template_scopes()
     check_good_and_bad()
     check_overloads()
@@ -194,6 +195,16 @@ def main():
     check_hard_coded_address()
     print('verify_match: ok')
     return 0
+
+
+def check_xbe_tables():
+    # A table the build writes is an include between the braces of a claimed, sized definition.
+    directive = '// Include: xbe\n'
+    tables = ('// Address: 0x0027E080\nextern const ULONG AC3SuperExec[200] =\n{\n#include "AC3SuperExec.h"\n};\n\n'
+              '// Address: 0x0027E3A0\nextern const ULONG AC3Loader[0x160] =\n{\n#include "AC3Loader.h"\n};\n'
+              'static const float f[] =\n{\n#include "table.flt"\n};\n')
+    assert match.XBE_INCLUDE.search(directive + tables) and not match.XBE_INCLUDE.search(tables)
+    assert match.XBE_TABLE.findall(tables) == [('0x0027E080', '200', 'AC3SuperExec.h'), ('0x0027E3A0', '0x160', 'AC3Loader.h')]
 
 
 def check_loaded_data():

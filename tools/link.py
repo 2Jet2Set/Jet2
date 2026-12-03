@@ -251,8 +251,7 @@ def objects():
     out = [line.strip().strip('"') for line in (OUT / 't.rsp').read_text(errors='replace').splitlines()
            if line.strip().strip('"').endswith('.obj')]
     for member in re.findall(r'^\s+Loaded \S+?\.lib\((\S+?\.obj)\)\s*$', fold_listing(), re.M):
-        name = Path(member).name
-        out.append(str(OBJ / name if (OBJ / name).exists() else OUT / name))
+        out.append(str(OBJ / Path(member).name))
     return out
 
 
@@ -267,12 +266,6 @@ def fold_listing():
     env = {k: v for k, v in os.environ.items() if k not in ('LINK', '_LINK_')}
     return subprocess.run([str(paths.LINK), '@' + str(out / 't.rsp')], cwd=OUT, env=env, capture_output=True, text=True,
                           errors='replace').stdout
-
-
-DOLBY = ((0x27E080, '?AC3SuperExec@@3QBKB'), (0x27E3A0, '?AC3Loader@@3QBKB'), (0x27E920, '?AC3Dolby1@@3QBKB'),
-         (0x27F3F0, '?AC3Dolby2@@3QBKB'), (0x281500, '?AC3Dolby3@@3QBKB'), (0x282E48, '?AC3Dolby4@@3QBKB'),
-         (0x284998, '?AC3Dolby5@@3QBKB'), (0x284B90, '?AC3Dolby6@@3QBKB'))
-DOLBY_END = 0x284DB8  # the encoder's configuration table follows: epdsp.cpp defines it
 
 
 def import_jumps(image=None):
@@ -305,8 +298,6 @@ def libraries(units):
     for u in units:
         if library(u):
             members[library(u)].append(str(object_path(u)))
-    # the firmware is a member of DSOUND's library
-    members['dsound'].append(str(dolby_input()))
     out = []
     for name in SEARCH:
         if name == 'xboxkrnl':
@@ -353,9 +344,6 @@ def pull_object(units):
         if rank < high and u not in COMMONS:
             continue
         high = max(high, rank)
-        # the firmware goes in ahead of epdsp.cpp, whose table closes DOLBY
-        if u == 'XDK/DSound/epdsp.cpp':
-            names.append(DOLBY[0][1])
         # a name this member alone defines, its own before a stand-in's; a string or a constant of the compiler's is
         # not the linker's to look up
         own = [n for n, d in tables[u] if d and defined[n] == 1 and len(n) < 240 and not n.startswith(('??_C@', '__real@'))]
@@ -370,29 +358,6 @@ def pull_object(units):
     if r.returncode:
         raise SystemExit('pull object: ' + r.stdout[-400:])
     return OUT / 'pull.obj'
-
-
-def dolby_input():
-    """The DSP firmware Microsoft ships as a binary: a build input read from the user's XBE, never in the repository."""
-    image = Image()
-    section = next(s for s in image.sections if s['name'] == 'DOLBY')
-    base = section['virtual_address']
-    raw = image.data[section['file_offset']:section['file_offset'] + DOLBY_END - base]
-    # no .model: it adds empty .text and .data sections aligned to 16, which pad the objects around the firmware
-    lines = ['.586', 'DOLBY SEGMENT DWORD PUBLIC READONLY USE32']
-    names = dict(DOLBY)
-    lines += [f'PUBLIC {n}' for _, n in DOLBY]
-    for off in range(0, len(raw) - 3, 4):
-        label = names.get(base + off, '')
-        word = int.from_bytes(raw[off:off + 4], 'little')
-        lines.append(f'{label} dd 0{word:x}h')
-    lines += ['DOLBY ENDS', 'end']
-    src = OUT / 'dolby.asm'
-    src.write_text('\n'.join(lines) + '\n')
-    r = subprocess.run([str(paths.ML), '/nologo', '/c', '/coff', f'/Fo{OUT / "dolby.obj"}', str(src)], cwd=OUT, capture_output=True, text=True, errors='replace')
-    if r.returncode:
-        raise SystemExit('dolby: ' + r.stdout[-400:])
-    return OUT / 'dolby.obj'
 
 
 def stub(names):

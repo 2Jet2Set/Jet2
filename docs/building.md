@@ -133,7 +133,7 @@ cri.lib xapilib.lib d3d8.lib dsound.lib xgraphics.lib xboxkrnl.lib sse.lib musas
 ```
 
 - The libraries follow the folders: `src/CRI` is cri, `src/XDK/Xapi`, `Usb` and `Xpp` xapilib, `D3D` d3d8, `DSound`
-  dsound (with the firmware), `XGraphics` xgraphics, `src/MUSASHI` musashi, `src/XDK/CRT` libcmt but for xstring, the
+  dsound, `XGraphics` xgraphics, `src/MUSASHI` musashi, `src/XDK/CRT` libcmt but for xstring, the
   one member of libcpmt, and `Uuid` uuid. `xboxkrnl.lib` is the XDK's. `link.libraries` builds them with Lib.Exe.
 - Link.Exe's library search. Every object of the command line is loaded before any library. The linker keeps one list
   of external names in the order it first meets them: each object of the command line in turn with its symbol table in
@@ -175,9 +175,13 @@ cri.lib xapilib.lib d3d8.lib dsound.lib xgraphics.lib xboxkrnl.lib sse.lib musas
   precedes it; an object holding only what the image discards names its successor with `// LinkBefore: UNIT`
   (the game's `fold_*` and `unwind_*` units; a library member includes its own as a header). The game's objects go on
   the command line in this order, and the libraries' members into the pull object.
-- The Dolby DSP firmware is a build input: `link.dolby_input` turns the user's `DOLBY` section up to 0x284DB8 (where
-  `epdsp.cpp`'s table follows) into `dolby.obj`, a member of dsound.lib that the pull object names ahead of
-  `epdsp.cpp`'s.
+- The Dolby DSP firmware is a build input, not part of the tree. `epdsp.cpp` defines its eight tables (the super
+  executive, the loader and the six programs) in `DOLBY`, ahead of the encoder's configuration, as the 4361
+  library's epdsp.obj holds them, each with its words in a file of its own that it includes between the braces. A
+  unit with `// Include: xbe` in its first 20 lines gets those files from the build: `match.xbe_tables` writes each
+  from the user's XBE, the words at the `// Address:` above the definition, as many as it declares, into the folder
+  `xbe` of the build drive, which that unit's compile gets as an include directory. The compiler aligns each table on
+  8 bytes.
 - `.tls` is discardable: xapilib's xapitls.obj carries `/SECTION:.tls,D` among its linker directives, written in
   `xapitls.c` as a `#pragma comment(linker, ...)`. The linker lays out code sections first, then data, then what is
   discardable, each class in the order its sections were first seen, so `.tls` lies behind `DOLBY` and `INIT`

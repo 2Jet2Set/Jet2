@@ -64,9 +64,8 @@ struct DOLBY_CONFIG_TABLE
     ULONG reserved_5;
 };
 
-// Dolby Digital encoder firmware (the platform AC3SuperExec.h, AC3Loader.h and
-// AC3Dolby1-6.h arrays, 0x27E080-0x284DD7): data of the title's image, referenced by
-// name; the lengths are the word counts AC3GetProgram and Initialize store.
+// Dolby Digital encoder firmware (0x27E080-0x284DD7), defined in epdsp.cpp; the lengths
+// are the word counts AC3GetProgram and Initialize store.
 #define AC3_SUPREXECBASE 0x000
 #define AC3_LOADERBASE 0x180
 #define AC3_DOLBYBASE 0x300

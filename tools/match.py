@@ -7,6 +7,11 @@ override with a `// CompileFlags: ...` comment in its first 20 lines). JSRF was 
 without link-time code generation, so each function's bytes depend only on its own
 translation unit; the link only says what lies where.
 
+A unit with `// Include: xbe` in its first 20 lines includes tables of words that are no part of the tree: the
+build writes each from the user's XBE into the folder `xbe` of the build drive, which the compiler gets as an
+include directory. A table is named by the `#include` in the braces of an array's definition; its words are the
+XBE's at the `// Address:` above that definition, as many as the definition declares.
+
 A .asm unit is code that was assembly in the original (CRT string routines and the like).
 It is assembled with MASM (paths.ML, `ml /c /coff /Cx`) into a COFF object and verified
 exactly like a compiled unit. The claim comments use the assembler's comment character:
@@ -100,6 +105,8 @@ DEFINES = re.compile(r'((?:\w+::)*~?\w+)\s*\(')   # the name a definition gives,
 SYMBOL = re.compile(r'^[ \t]*(?://|;)[ \t]*Symbol:[ \t]*(\S+)', re.M)
 FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
 PCH = re.compile(r'^[ \t]*//[ \t]*Pch:[ \t]*(\S+)[ \t]*$', re.M)   # a header compiled first, as a precompiled header
+XBE_INCLUDE = re.compile(r'^[ \t]*//[ \t]*Include:[ \t]*xbe[ \t]*$', re.M)   # the unit includes tables written from the XBE
+XBE_TABLE = re.compile(r'^//[ \t]*Address:[ \t]*(0x[0-9A-Fa-f]+)[ \t]*\n[^\n;={]*\[(\w+)\][ \t]*=\s*\{\s*#include[ \t]+"([\w.]+)"\s*\};', re.M)
 PADDING = (0xCC, 0x90)
 MAX_DATA_COMPARE = 4096
 MAX_DEPTH = 16   # throw info -> copy constructors -> unwind data reaches depth 9
@@ -123,7 +130,7 @@ def collect_units(src, patterns):
         flags = m.group(1).split() if m else list(DEFAULT_FLAGS[path.suffix.lower()])
         h = PCH.search(head)
         units.append({'file': path, 'rel': rel, 'flags': flags, 'pch': h.group(1) if h else None, 'text': text,
-                      'claims': parse_claims(text, rel)})
+                      'xbe': bool(XBE_INCLUDE.search(head)), 'claims': parse_claims(text, rel)})
     return units
 
 
@@ -231,6 +238,8 @@ def _unit_key(unit, tool_fp, header_fp):
         digest.update(('extra:' + json.dumps(unit['extra'])).encode())
     digest.update(unit['rel'].encode())
     digest.update(unit['text'].encode('utf-8', 'replace'))
+    for table in unit.get('tables', ()):
+        digest.update(table.read_bytes())
     return digest.hexdigest()
 
 
@@ -353,6 +362,23 @@ def run_ml(args, cwd):
     return result.returncode, result.stdout + result.stderr
 
 
+def xbe_tables(unit):
+    """Writes the tables a unit with `// Include: xbe` includes, each the words of the user's XBE at the address its
+    definition claims, eight to a line. Returns the files."""
+    where = paths.BUILD / 'drive' / 'xbe'
+    where.mkdir(parents=True, exist_ok=True)
+    image = Image()
+    out = []
+    for address, count, name in XBE_TABLE.findall(unit['text'].replace('\r\n', '\n')):
+        words = struct.unpack(f'<{int(count, 0)}I', bytes(image.read(int(address, 16), 4 * int(count, 0))))
+        text = ''.join(' '.join(f'0x{w:08X},' for w in words[i:i + 8]) + '\n' for i in range(0, len(words), 8))
+        path = where / name
+        if not path.is_file() or path.read_text(encoding='ascii') != text:
+            path.write_text(text, encoding='ascii', newline='\n')
+        out.append(path)
+    return out
+
+
 def pch_flags(unit, vc):
     """A unit with `// Pch: HEADER` (first 20 lines) is built as a library made with a precompiled header was:
     HEADER is compiled first (/Yc) and the unit uses it (/Yu), so the unit's first include is HEADER. Measured
@@ -385,7 +411,9 @@ def compile_units(units, src, out, cache):
         vc = 'masm' if is_asm else paths.VC7
         if vc not in tool_fps:
             tool_fps[vc] = _tool_fingerprint(None if is_asm else vc, is_asm)
-        key = _unit_key(unit, tool_fps[vc], header_fp)
+        if unit.get('xbe'):
+            unit['tables'] = xbe_tables(unit)
+        key =_unit_key(unit, tool_fps[vc], header_fp)
         cached = cache / key[:2] / (key + '.obj')
         log = cached.with_suffix('.log')
         if cached.is_file():
@@ -400,6 +428,8 @@ def compile_units(units, src, out, cache):
         else:
             code, text, pre = pch_flags(unit, vc)
             if code == 0:
+                if unit.get('xbe'):
+                    pre = [*pre, '/I' + build_drive() + '\\xbe']
                 flags = ['/nologo', '/c', *WARN_FLAGS, *unit['flags'], *pre, f'/Fo{obj}', drive_path(unit['file'])]
                 code, text = run_cl(flags, unit['file'].parent, vc)
         text = '\n'.join(l for l in text.splitlines() if l.strip() != unit['file'].name)
