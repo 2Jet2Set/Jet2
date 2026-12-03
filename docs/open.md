@@ -35,9 +35,10 @@ objects, 218 load in the image's order with the tree as it is. The rest wait on:
    as one. With a library link they become tentative definitions with their real names, the USB stack's in C (pool.c
    and ohcd.c).
 3. Two library units still stand ahead of a neighbour by `// LinkBefore:` and nothing references them, so no library
-   search would load them: `src/CRI/lsc_held.c` and `src/XDK/Xapi/compstr.c`. Six members of the runtime that hold only
-   unused functions (vswprint, vsnprint, wcsicmp, wcscat, towlower, iswctype) stand by `// LinkBefore:` too, at places
-   inside the runtime's run chosen for the fold; a search loads each where it first meets its name.
+   search would load them: `src/CRI/lsc_held.c` and `src/XDK/Xapi/compstr.c`. XAPI's lcompat and six members of the
+   runtime that hold only unused functions (vswprint, vsnprint, wcsicmp, wcscat, towlower, iswctype) stand by
+   `// LinkBefore:` too, at places inside their library's run chosen for the fold; a search loads each where it first
+   meets its name.
 4. The data-only units of D3D and the runtime (`src/XDK/D3D/data_0019E228.cpp`, `data_001C4160.cpp`,
    `src/XDK/CRT/data_002653C4.c`) need the objects they belong to.
 5. MUSASHI's order inside each component, which splitting it into libraries does not give.
@@ -55,7 +56,7 @@ The link the tree uses, with its jump objects, `/force:multiple` and `/include:`
 and reason.
 
 - Fakematched functions: `// Quality: stand-in` marks on functions that match only through a form nobody wrote.
-- Fake files steering the linker: the `fold_*` and `unwind_*` files (207 fold, 5 unwind).
+- Fake files steering the linker: the `fold_*` and `unwind_*` files (212 fold, 5 unwind).
 - Other fake layout: `// Layout: stand-in` marks on anything else that only puts bytes in place.
 
 **Fold and unwind files.** Build scaffolding standing in for functions Smilebit compiled but never called. Each

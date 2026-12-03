@@ -213,9 +213,10 @@ The original's array held unused functions the image cannot show: every pulled m
 unreferenced copy of every used `inline` function of the game and MUSASHI (1,255 entries of ours). Declaring a helper
 `static` keeps its copy in the sort as a static COMDAT; only an unreferenced non-inline function vanishes when `static`.
 The library units define their members' unused functions in member order (xapilib, libcmt, xgraphics); a member holding
-only discarded code is a unit standing ahead of a neighbour (compstr.c). The runtime's vswprint, vsnprint, wcsicmp,
-wcscat, towlower and iswctype are such members, pulled in by XAPI's unused code: a library search loads them among the
-runtime's other members, the image does not show where, and each stands where the sort keeps the original's copies.
+only discarded code is a unit standing ahead of a neighbour (compstr.c). XAPI's lcompat and the runtime's vswprint,
+vsnprint, wcsicmp, wcscat, towlower and iswctype are such members, pulled in by XAPI's unused code: a library search
+loads each among its library's other members, the image does not show where, and each stands where the sort keeps the
+original's copies (lcompat as the last of XAPI's).
 The rest are stand-ins
 ([The stand-ins](open.md#the-stand-ins)): `src/<group>/fold_<object>.cpp`, unused naked functions one per line with
 `src/fold.h` (a unique `mov ecx`, one `mov eax, OFFSET self` per relocation, nops to size, `ret`; under six bytes

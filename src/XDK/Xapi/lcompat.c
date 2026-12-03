@@ -1,4 +1,5 @@
 // CompileFlags: /O1giy /Gz /Gy
+// LinkBefore: XDK/DSound/mcpapu.cpp
 /* XAPI lcompat.c, the wide-character build: xapilib's lcompat.obj, the lstr*W compatibility functions.
    lcompat.c. The image keeps none of it: unused,
    dropped by /OPT:REF. The ANSI build is lcompata.c. */

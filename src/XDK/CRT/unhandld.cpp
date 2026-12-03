@@ -2,6 +2,7 @@
 /* Copyright (c) 1993-2001 Microsoft Corporation. All rights reserved.
    Unhandled exception filter that turns an unhandled C++ exception into terminate(),
    checked against the 4134 XBE. */
+#include "fold_unhandld.h"
 #include "ehdata.h"
 
 #define EXCEPTION_CONTINUE_SEARCH 0

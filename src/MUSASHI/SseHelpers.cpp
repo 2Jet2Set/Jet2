@@ -202,3 +202,4 @@ __asm {
 	ALIGN 16
 }
 }
+#include "fold_SseHelpers_end.h"

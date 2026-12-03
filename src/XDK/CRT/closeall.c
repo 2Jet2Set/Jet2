@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _fcloseall: close every open stream except stdin/stdout/stderr. stdio/closeall.c. */
+#include "fold_closeall.h"
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

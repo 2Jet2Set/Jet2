@@ -5,7 +5,6 @@
    GetSystemTimeAsFileTime, the wide pair, DebugPrint) are unused and dropped by /OPT:REF. wvsprintfA
    needs a wrapper (rather than a forwarder to the kernel) because the calling convention differs from
    vsprintf. */
-#include "fold_kthunks.h"
 #include "xapip.h"
 
 typedef char *va_list;

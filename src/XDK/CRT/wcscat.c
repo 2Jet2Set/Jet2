@@ -2,6 +2,7 @@
 // LinkBefore: XDK/CRT/matherr.c
 /* wcscat and wcscpy. string/wcscat.c: libcmt's wcscat.obj (it
    defines wcscpy too). The image keeps none of it: unused, dropped by /OPT:REF. */
+#include "fold_wcscat.h"
 typedef unsigned short wchar_t;
 
 // Not in the image: unused, dropped by /OPT:REF (in libcmt's wcscat.obj).

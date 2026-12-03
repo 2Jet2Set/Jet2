@@ -1,7 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _write and _write_lk. lowio/write.c
    (Xbox, multithread build). */
-#include "fold_write.h"
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 #define NULL 0
 #define EBADF 9
