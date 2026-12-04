@@ -2974,7 +2974,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				break;
 			}
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
-			if (player != NULL && ((PlayerProgress *)player->racePathMember)->laps >= cmd->args[1].i) {
+			if (player != NULL && player->racePathMember->lap >= cmd->args[1].i) {
 				WriteListenerFlags(cmd);
 			}
 			break;
@@ -3748,7 +3748,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
-				int laps = ((PlayerProgress *)player->racePathMember)->laps;
+				int laps = player->racePathMember->lap;
 				if (player->lap < laps) {
 					player->lap = laps;
 					if (laps >= lapCount) {
@@ -3801,21 +3801,21 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 							player->rank = -1;
 						}
 					} else if (player->finished == 0 && player->rank == 0) {
-						PlayerProgress * progress = (PlayerProgress *)player->racePathMember;
-						if (progress->laps > bestLaps) {
-							bestLaps = progress->laps;
+						CSysRacePathManagerMember * progress = player->racePathMember;
+						if (progress->lap > bestLaps) {
+							bestLaps = progress->lap;
 							bestSub = progress->section;
-							bestFrac = progress->distanceToSection_MAYBE;
+							bestFrac = progress->distance;
 							bestId = id;
-						} else if (progress->laps == bestLaps) {
+						} else if (progress->lap == bestLaps) {
 							if (progress->section > bestSub) {
-								bestFrac = progress->distanceToSection_MAYBE;
-								bestLaps = progress->laps;
+								bestFrac = progress->distance;
+								bestLaps = progress->lap;
 								bestSub = progress->section;
 								bestId = id;
-							} else if (progress->section == bestSub && progress->distanceToSection_MAYBE < bestFrac) {
-								bestFrac = progress->distanceToSection_MAYBE;
-								bestLaps = progress->laps;
+							} else if (progress->section == bestSub && progress->distance < bestFrac) {
+								bestFrac = progress->distance;
+								bestLaps = progress->lap;
 								bestSub = progress->section;
 								bestId = id;
 							}
@@ -3841,7 +3841,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
 				if (player->finished == 0 && state->state != 0xB) {
-					if (((PlayerProgress *)player->racePathMember)->laps >= lapCount) {
+					if (player->racePathMember->lap >= lapCount) {
 						done++;
 						if (player->rank == 1) {
 							charIdsInPlay[0] = player->team;
@@ -3932,8 +3932,8 @@ static __inline CPlayer * SlotPlayer(UINT slot) {
 
 // Race position of a player: laps times the lap length plus the section.
 static __inline int RaceProgress(CPlayer * player) {
-	PlayerProgress * progress = (PlayerProgress *)player->racePathMember;
-	return g_RacePathManager.getLapLength_MAYBE() * progress->laps + progress->section;
+	CSysRacePathManagerMember * progress = player->racePathMember;
+	return g_RacePathManager.getLapLength_MAYBE() * progress->lap + progress->section;
 }
 
 // Address: 0x00054750
@@ -4788,7 +4788,7 @@ void CMission::setPauseOptions(Cmd * args) {
 // Status: matching
 // Ranks the players of a race: every living player gets its place in
 // CPlayer::+0xFC4 (1 for the first), ordered by laps, then section
-// (higher first) then distanceToSection_MAYBE (lower first) of its progress record; a dead
+// (higher first) then distance (lower first) of its progress record; a dead
 // player gets -1.
 void CMission::RankRace() {
 	UINT count = 0;
@@ -4798,7 +4798,7 @@ void CMission::RankRace() {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
 				if (state->state != 0xB) {
-					int progress = ((PlayerProgress *)player->racePathMember)->laps;
+					int progress = player->racePathMember->lap;
 					if (player->lap < progress) {
 						player->lap = progress;
 					}
@@ -4820,21 +4820,21 @@ void CMission::RankRace() {
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL && player->rank == 0) {
-					PlayerProgress * progress = (PlayerProgress *)player->racePathMember;
-					if (progress->laps > best4C) {
+					CSysRacePathManagerMember * progress = player->racePathMember;
+					if (progress->lap > best4C) {
 						best44 = progress->section;
-						best4C = progress->laps;
-						best48 = progress->distanceToSection_MAYBE;
+						best4C = progress->lap;
+						best48 = progress->distance;
 						bestId = id;
-					} else if (progress->laps == best4C) {
+					} else if (progress->lap == best4C) {
 						if (progress->section > best44) {
-							best4C = progress->laps;
-							best48 = progress->distanceToSection_MAYBE;
+							best4C = progress->lap;
+							best48 = progress->distance;
 							best44 = progress->section;
 							bestId = id;
-						} else if (progress->section == best44 && progress->distanceToSection_MAYBE < best48) {
-							best4C = progress->laps;
-							best48 = progress->distanceToSection_MAYBE;
+						} else if (progress->section == best44 && progress->distance < best48) {
+							best4C = progress->lap;
+							best48 = progress->distance;
 							best44 = progress->section;
 							bestId = id;
 						}

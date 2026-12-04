@@ -338,7 +338,7 @@ CPlayer::~CPlayer() {
 	g_PlaneRegionManager.RemoveMember(this->planeRegionMember);
 	g_BoxRegionManager.RemoveMember(this->boxRegionMember);
 	g_ExitNameRegionManager.RemoveMember(this->exitNameRegionMember);
-	g_RacePathManager.RemoveMember((CSysRacePathManagerMember *)this->racePathMember);
+	g_RacePathManager.RemoveMember(this->racePathMember);
 	g_CameraRegionManager.RemoveCameraMember(this->cameraRegionMember);
 	g_DeathWarpManager.UnlinkMember(this->deathWarpMember);
 	g_ChallengeRegionManager.RemoveMember((ChallengeMember *)this->challengeRegionMember);
@@ -659,11 +659,11 @@ void CPlayer::Exec1Default() {
 		}
 	}
 
-	if (((CSysRacePathManagerMember *)this->racePathMember)->crossed) {
+	if (this->racePathMember->crossed) {
 		if (this->racePlaneCrossed == 0) {
 			this->racePlaneCrossed = 1;
 		}
-		this->racePlaneNormal = ((CSysRacePathManagerMember *)this->racePathMember)->normal;
+		this->racePlaneNormal = this->racePathMember->normal;
 		vNormalized(&this->racePlaneNormal, &this->racePlaneNormal);
 	}
 	if (this->racePlaneCrossed != 0) {
@@ -791,7 +791,7 @@ void CPlayer::Exec1Default() {
 
 	if (this->heldItem == ITEM_BALL) {
 		this->ballHoldFrames++;
-		g_CarriedBall.MoveToSection(((CSysRacePathManagerMember *)this->racePathMember)->section);
+		g_CarriedBall.MoveToSection(this->racePathMember->section);
 	} else {
 		this->ballHoldFrames = 0;
 	}
@@ -2819,7 +2819,7 @@ void CPlayer::SaveStart() {
 	this->startAngles[0] = this->angleX;
 	this->startAngles[1] = this->angleY;
 	this->startAngles[2] = this->angleZ;
-	this->startSection = ((CSysRacePathManagerMember *)this->racePathMember)->section;
+	this->startSection = this->racePathMember->section;
 }
 
 // Address: 0x0007FF90

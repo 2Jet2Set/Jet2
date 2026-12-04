@@ -392,15 +392,6 @@ struct ActIdList {
 	UINT     count;
 };
 
-// What CPlayer::racePathMember points to (fields at +0x44; the order of the players
-// in a race is decided on them, see CMission::RankRace)
-struct PlayerProgress {
-	BYTE  pad_0x00[0x44];
-	int   section; // second key of the order, higher first
-	float distanceToSection_MAYBE; // third key, lower first
-	int   laps; // first key, higher first
-};
-
 // Summary of the mission handed to the pause screen (CMission::FillMissionStats)
 #include "MissionStats.hpp"
 

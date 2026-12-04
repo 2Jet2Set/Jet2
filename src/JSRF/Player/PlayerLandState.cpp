@@ -627,7 +627,7 @@ void CPlayer::UpdateDrown() {
 		state->playerMember->startAngleZ = this->deathWarpAngleZ;
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->deathWarpSection;
+			this->racePathMember->section = this->deathWarpSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9E;
@@ -668,7 +668,7 @@ void CPlayer::UpdatePitRespawn() {
 		state->playerMember->startAngleZ = this->startAngles[2];
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->startSection;
+			this->racePathMember->section = this->startSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;
@@ -699,7 +699,7 @@ void CPlayer::UpdatePit() {
 		state->playerMember->startAngleZ = this->deathWarpAngleZ;
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->deathWarpSection;
+			this->racePathMember->section = this->deathWarpSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;

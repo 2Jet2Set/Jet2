@@ -263,6 +263,7 @@ struct PlayerStats {
 extern PlayerStats defaultStats_MAYBE;
 
 struct ColliderCylinder;
+struct CSysRacePathManagerMember;
 
 struct CPlayer : CPlayerBase {
 	// Layout: stand-in (attach point records declared as a byte pointer and read at raw offsets)
@@ -698,7 +699,7 @@ struct CPlayer : CPlayerBase {
 	int       targeted; // 0xFE8
 	int       holdSlots[3]; // 0xFEC
 	D3DVECTOR holdPositions[3]; // 0xFF8, positions of three bones of the model
-	void *    racePathMember; // 0x101C
+	CSysRacePathManagerMember * racePathMember; // 0x101C
 	int       onExcludedTag; // 0x1020
 	// Layout: stand-in (a D3DVECTOR declared as one int and written through casts)
 	int       excludedTagPoint; // 0x1024

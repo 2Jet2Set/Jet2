@@ -126,16 +126,16 @@ BOOL CCarriedBall::PickUp(int controllerIndex, int team) {
 					if (player->controllerIndex == this->controllerIndex) {
 						this->entries[this->entryCount].isCarrier = TRUE;
 						this->entries[this->entryCount].controllerIndex = player->controllerIndex;
-						this->carrierStartLap = ((CSysRacePathManagerMember *)player->racePathMember)->lap;
-						this->carrierStartSection = ((CSysRacePathManagerMember *)player->racePathMember)->section;
-						this->section = ((CSysRacePathManagerMember *)player->racePathMember)->section;
+						this->carrierStartLap = player->racePathMember->lap;
+						this->carrierStartSection = player->racePathMember->section;
+						this->section = player->racePathMember->section;
 						this->progress = 0;
 						CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
 						if (action != NULL) {
 							action->PlaceAt(player->m_ActID, &this->position);
 						}
 					} else {
-						this->lastMateLap = ((CSysRacePathManagerMember *)player->racePathMember)->lap;
+						this->lastMateLap = player->racePathMember->lap;
 						this->entries[this->entryCount].isCarrier = FALSE;
 						this->entries[this->entryCount].controllerIndex = player->controllerIndex;
 					}
