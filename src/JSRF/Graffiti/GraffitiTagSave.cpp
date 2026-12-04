@@ -42,6 +42,7 @@ static float g_listMotionFrame = {0};
 
 // Address: 0x0012C9D0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of a two-entry box (0 yes, 1 no): left and right pick the entry, A or start confirm it (1 for
 // the first entry, -1 for the second) and B or back cancel (-1); returns 0 while nothing is chosen. A lost
 // controller (padState) blocks the input. Shows the models of the box.
@@ -87,6 +88,7 @@ int CGraffitiMenu::InputYesNo() {
 
 // Address: 0x0012CAA0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The same input as InputYesNo without the models and without the check of the controller.
 int CGraffitiMenu::InputYesNoBare() {
 	int result = 0;
@@ -119,7 +121,7 @@ int CGraffitiMenu::InputYesNoBare() {
 
 // Address: 0x0012CB40
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (a tens test with two identical arms for the registers, and locals that only order the arithmetic and the stores)
 // The identical tens arms preserve the original's ecx quotient and edx character constants: VC7 merges
 // them after allocating registers. The redundant condition is a stand-in; the original test is unknown.
 // Plain division, digit types, declaration order and independent hundreds/tens tests lose that allocation.
@@ -335,7 +337,7 @@ int CGraffitiMenu::WriteTagSave(char drive, unsigned short * saveGameName, UINT 
 
 // Address: 0x0012D120
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (a test of the file handle with two identical arms for the registers, and the file name appended in a one-iteration loop)
 // The identical layer-signature arms keep the layer pointer in ebp across the signature checks. VC7
 // merges them after register allocation; the condition is a stand-in for an unknown original test.
 // Using a spilled value for that test instead leaves a dead load; a layer pointer local, as in WriteTagSave,
@@ -502,7 +504,7 @@ closeFile:
 
 // Address: 0x0012D6C0
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (a test of the file handle with two identical arms for the registers, and the file name appended in a one-iteration loop)
 // The identical layer-signature arms preserve the pointer allocation, as in ReadVariantTagSave; their test is
 // a stand-in. The file name is appended in a one-iteration loop, as in CheckTagSave.
 // ReadVariantTagSave without the check of the tag size against variant: reads the custom tag of any size from the
@@ -663,6 +665,7 @@ closeFile:
 
 // Address: 0x0012DC50
 // Status: matching
+// Quality: stand-in (the file name appended in a one-iteration loop)
 // The file name is appended in a one-iteration loop: VC7 removes the loop but forms the strcpy
 // destination as (length - src) + path (sub, sub, lea) only in a loop body; written plainly it is
 // (path + length) - src (lea, sub). All six such copies in the XBE have the loop form (docs/compiler.md
@@ -797,6 +800,7 @@ BOOL CGraffitiMenu::CheckHardDiskSpace(int tagSize) {
 
 // Address: 0x0012DFC0
 // Status: matching
+// Quality: stand-in (the texture description built in a second layout of TextureDesc and cast to it)
 // The first loop is `rgba[k + n]` with k = i * 4: VC7 makes one pointer and runtime differences from it, with the
 // second reference as the base, so alpha is written twice (if/else) to be that base, and VC7 turns the if/else into
 // sete; dec; and. The tiles start at row * 0x80, col * 0x80 and row * 0x20: VC7 makes its own counters of the three
@@ -1168,6 +1172,7 @@ int CGraffitiMenu::StartScan(UINT slot) {
 
 // Address: 0x0012F2F0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of the list of five entries: up and down (held for 0x19 frames they repeat every 5 frames) move
 // the selection with a sound and wrap around; the models of the selected entry are shown. A or start confirm
 // (returns 1), B or back cancel (returns -1); 0 while nothing is chosen. A lost controller (padState) blocks
@@ -1314,6 +1319,7 @@ void CGraffitiTagSelect::DrawNumber(int number, float x, float y) {
 
 // Address: 0x0012F600
 // Status: matching
+// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts)
 // The page and pad tests form one && condition. This lets the failed pad test branch past the final
 // memory compare; the compare is not split into a load and a test around the epilogue pops.
 // The camera and light are function-scope locals (their stack slots do not overlap).

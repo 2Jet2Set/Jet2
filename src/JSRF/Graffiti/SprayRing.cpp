@@ -50,6 +50,7 @@ CSprayRing::CSprayRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 
 // Address: 0x000EB200
 // Status: matching
+// Quality: stand-in (the radius is stored through DWORD casts)
 // Grows the ring; after 300 frames deletes the action and its children, from
 // 200 on fades it out, and while it is visible puts the spheres on it.
 void CSprayRing::Exec0Default() {
@@ -88,6 +89,7 @@ CSprayRing::~CSprayRing() {
 
 // Address: 0x000EAE40
 // Status: matching
+// Quality: stand-in (the radius and fade are copied into the constants through DWORD casts)
 // Slot 3: in the pass 11 draws the model, with the vertex shader of CMusashi
 // that the context 0x548 holds, at the place of the action.
 void CSprayRing::DrawListDefault(unsigned phase) {

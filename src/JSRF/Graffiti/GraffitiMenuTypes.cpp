@@ -14,9 +14,11 @@ and GraffitiMenuPages.cpp.
 #include "../Input/PadHost.hpp"
 
 // The marks of the entries on the menu, by offset in the menu
+// Layout: stand-in (the menu's flags indexed by differences of member offsets)
 #define MARK(menu, offset) ((menu)->modelShown[(offset) - 0x2E9C])
 
 // The models of the menu that the pages show or hide, by offset in the menu
+// Layout: stand-in (the menu's flags indexed by differences of member offsets, past the end of the array named)
 #define ITEM(menu, offset) ((menu)->keyboardShown[(offset) - 0x319C])
 
 // Address: 0x00128FD0
@@ -104,6 +106,7 @@ void PictureThread() {
 
 // Address: 0x00129180
 // Status: matching
+// Quality: stand-in (the menu's flags indexed by member offsets through MARK and ITEM, the menu cast to CCharacterGrid for its sound, and returns and tails written out per case for the block order)
 // The timer of state 4 is stepped in its test (`if ((menu->cameraFrame += 1.0f) > 299.0f)`). In state 3 the return to
 // the board (boardState and the tag's selection) is written in both arms of the cancel test; written once behind them,
 // the dispatch's 5 took edi where the original keeps the 2 of the mode switch. In the fade of state 8, steps 2 and 1
@@ -796,6 +799,7 @@ back:
 
 // Address: 0x00127FD0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of the page that lists the entries of the menu (the first eight in the mode 2, eight more in the
 // mode 3): up and down move the cursor (held for a while they repeat), A or start choose the entry, B goes
 // back to the list of the mode 2.
@@ -919,6 +923,7 @@ void CGraffitiTagSelect::ReadEntryInput() {
 
 // Address: 0x001282C0
 // Status: matching
+// Quality: stand-in (the menu's flags indexed by member offsets through MARK)
 // Marks the entries of the page that can be chosen and the one under the cursor (the mark after the pair
 // of the chosen entry is set, the mark of the entry itself cleared).
 void CGraffitiTagSelect::MarkChoosableEntries() {
@@ -1142,6 +1147,7 @@ inline float brushCentreY(CGraffitiMenu * menu) {
 
 // Address: 0x0012A640
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // The colour calls take their model from a local loaded before the test (`model`): VC7 then loads
 // models[i] into ecx ahead of the branch, the colour arguments are pushed in each arm and both arms share
 // one call (cases 1..0xF and 0x40.. share it across the cases too, and their slot 5 calls stay apart from
@@ -1580,6 +1586,7 @@ void CGraffitiTagSelect::DrawKeyboardModels(float alpha) {
 
 // Address: 0x00128820
 // Status: matching
+// Quality: stand-in (the menu's flags indexed by member offsets through MARK and ITEM)
 // Draws the page of the menu that is current: shows the models that belong to it, puts the camera on its
 // place, draws the editor behind it and the line of hints at the bottom (several of them in the states 0, 3, 6
 // to 11).
@@ -1742,6 +1749,7 @@ void CGraffitiTagSelect::RenderLitParts() {
 
 // Address: 0x00128DA0
 // Status: matching
+// Quality: stand-in (the menu's flags indexed by member offsets through MARK)
 // The rectangle at function scope as in RenderLitParts. The marks are byte loops, which VC7 turns into dword
 // stores at fixed offsets; memset addresses the range through a register first.
 // The same without lighting and without the frame; then shows the parts that the state of the menu asks

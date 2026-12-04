@@ -37,6 +37,7 @@ void SetFadeEndColour(DWORD packed, float fSpeed);
 float TextStringWidth(float scale, char * text);
 
 // The menu plays its sounds through CCharacterGrid::PlayMenuSound
+// Layout: stand-in (the menu cast to CCharacterGrid, a class it is not, for its sound)
 #define SOUND(menu) ((CCharacterGrid *)(menu))
 UINT Random();
 
@@ -48,6 +49,7 @@ namespace LTCG {
 // Graphics
 
 // What the lock of a surface (Graffiti.hpp) hands back
+// Layout: stand-in (a second layout of TextureDesc, cast to it where it is passed)
 struct SurfaceLock {
 	void * pixels;
 	UINT   pitch;
@@ -59,6 +61,7 @@ struct SurfaceLock {
 
 // The quads of the frame of a page with the buffer that draws them (the vertex buffer of the colour
 // picker's cursor), and the surface the colour picker is drawn into (0x00258FA8-0x002590D3)
+// Layout: stand-in (the colour picker's globals gathered in one struct with an unused word, for their order in .bss)
 struct ColourPickerQuads {
 	GraffitiVertex a[4];            // 0x00
 	CSurfaceBase * surface;      // 0x60
@@ -163,6 +166,7 @@ struct PictureSize {
 	float height;    // 0x04
 	BYTE  pad_0x08[0x2C - 0x08];
 };
+// Layout: stand-in (a padded view cast over g_pictureFrames from its width member)
 #define g_pictureSizes ((PictureSize *)&g_pictureFrames[0].width)
 
 // The texture rectangle of a size, by variant (0x10 bytes)

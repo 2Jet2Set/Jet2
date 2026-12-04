@@ -244,6 +244,7 @@ extern float g_sprayMarkMiddle[42];
 TagData g_sprayTagMiddle = { { { { -30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, 5.47256f }, { -30.0f, -15.94448f, 5.47256f }, { 30.0f, -15.94448f, -34.52748f }, { -30.0f, 24.862598f, -34.52748f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, 13.4682f, -9.30176f }, { { (UINT)g_sprayMarkMiddle }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00219500
+// Layout: stand-in (the mark's points, normals and centres, a TagMarkSource, written as 42 floats)
 float g_sprayMarkPosX[42] = {
 	48.491917f, 40.092487f, 39.031826f, 48.491917f, 40.092487f, -40.274067f,
 	0.146149f, 40.092487f, -40.27406f, 0.146155f, 40.092487f, 39.03183f,
@@ -258,6 +259,7 @@ float g_sprayMarkPosX[42] = {
 TagData g_sprayTagPosX = { { { { 48.491917f, 40.092487f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f }, { 0.146149f, 40.092487f, -40.27406f }, { 0.146155f, 40.092487f, 39.03183f }, { 48.491917f, -10.355431f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f } }, { { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 19.026804f, 10.325953f, -1.88296f }, { { (UINT)g_sprayMarkPosX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00219660
+// Layout: stand-in (the mark's points, normals and centres, a TagMarkSource, written as 42 floats)
 float g_sprayMarkNegX[42] = {
 	-48.49191f, -10.355431f, 39.03183f, -48.491924f, -10.355431f, -40.27406f,
 	-0.146155f, -10.355431f, -40.27406f, -0.146152f, -10.355431f, 39.03183f,

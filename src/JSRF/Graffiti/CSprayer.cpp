@@ -61,6 +61,7 @@ static D3DVECTOR g_sprayMarkPoints[5] = {
 	{ 7.1928f, -13.2478f, 4.896f }
 };
 
+// Layout: stand-in (the owner's angle vector read as ints through a cast)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E96E0

@@ -162,6 +162,7 @@ void CGraffitiMenu::RestoreLayer(int layer) {
 
 // Address: 0x001226B0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the sound number passed as the changed flag)
 // Steps the colour of the selected part with the pad (six colours for the first kind, two for
 // the second), or with selectedPart -2 or -1 the colour of all parts of the first or second kind.
 void CGraffitiMenu::StepPartColour() {
@@ -297,6 +298,7 @@ void CGraffitiMenu::InputTurn() {
 
 // Address: 0x00122A50
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // On a confirm button: clears the selected part, and resets the layer when no part is left
 // (or when nothing was selected).
 void CGraffitiMenu::ClearPart() {
@@ -322,6 +324,7 @@ void CGraffitiMenu::ClearPart() {
 
 // Address: 0x00122AE0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Steps the pen's size (1 to 7) with the pad.
 void CGraffitiMenu::StepPenSize() {
 	if (this->GetStickY() > 0 && this->pen.size < 7) {
@@ -469,6 +472,7 @@ void CGraffitiMenu::InputMove() {
 
 // Address: 0x00123060
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the sound number passed as the changed flag)
 // Steps the texture index of the selected part (0 to 0x4F, wrapping) with the pad, or of all parts.
 void CGraffitiMenu::StepPartValue() {
 	int value;
@@ -508,6 +512,7 @@ void CGraffitiMenu::StepPartValue() {
 
 // Address: 0x00123120
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Buttons 0x8000 and 0x4000 select the next or previous part (repeating after 25 frames held);
 // below part 0 come -1 and, on screen 9 only, -2. Then shows the model of the selection.
 void CGraffitiMenu::SelectPart() {
@@ -859,6 +864,7 @@ void CGraffitiMenu::SetStyle(int style) {
 
 // Address: 0x00123C80
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // The keyboard of the tag name: the pad's left and right steps pick the part, the colour of the
 // glyph keyGlyph steps with the other axis, the directions move the cursor (repeating after
 // 25 frames held) and skip the gaps, the back buttons move to the end key, and a confirm button
