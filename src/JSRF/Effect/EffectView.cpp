@@ -197,67 +197,66 @@ void ReleaseEffects(int id) {
 
 // Address: 0x000370A0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the file chosen by ((id != 5) - 1 & 0x13) + 6)
+// Quality: stand-in (the file chosen by ((id != 5) - 1 & 0x13) + 6)
 // Reads the effect files one step per call: the shared effect file 6 (or 25
 // for the id 5), then the file of the id, then the common sound effect file.
 BOOL FileManager::readEffect() {
-	EffectView * self = (EffectView *)this;
-	switch (self->state) {
+	switch (this->effectState) {
 	case 0:
 		if (g_effectFileStates[6].loaded) goto loaded6;
 		{
-			int file = ((self->effectId != 5) - 1 & 0x13) + 6;
-			if (this->BeginReadFromPath(EffectFilePath(file, 0), (void **)&self->fileBuf)) self->state = 1;
+			int file = ((this->effectId != 5) - 1 & 0x13) + 6;
+			if (this->BeginReadFromPath(EffectFilePath(file, 0), (void **)&this->effectFileBuf)) this->effectState = 1;
 		}
 		break;
 	case 1:
-		if (this->CacheHeldFile()) { LoadEffects(6, (void **)&self->fileBuf); self->state = 2; }
+		if (this->CacheHeldFile()) { LoadEffects(6, (void **)&this->effectFileBuf); this->effectState = 2; }
 		break;
 	case 2:
 		if (g_effectPaths[6][1] != 0) {
-			int file = ((self->effectId != 5) - 1 & 0x13) + 6;
-			if (this->BeginReadFromPath(EffectFilePath(file, 1), (void **)&self->fileBuf)) self->state = 3;
+			int file = ((this->effectId != 5) - 1 & 0x13) + 6;
+			if (this->BeginReadFromPath(EffectFilePath(file, 1), (void **)&this->effectFileBuf)) this->effectState = 3;
 		}
 		break;
 	case 3:
 		if (this->CacheHeldFile()) {
-			RetainEffectBin(6, (void **)&self->fileBuf);
+			RetainEffectBin(6, (void **)&this->effectFileBuf);
 		loaded6:
-			self->state = 4;
+			this->effectState = 4;
 		}
 		break;
 	case 4:
-		if (g_effectFileStates[self->effectId].loaded) goto loaded;
-		if (this->BeginReadFromPath(EffectFilePath(self->effectId, 0), (void **)&self->fileBuf)) self->state = 5;
+		if (g_effectFileStates[this->effectId].loaded) goto loaded;
+		if (this->BeginReadFromPath(EffectFilePath(this->effectId, 0), (void **)&this->effectFileBuf)) this->effectState = 5;
 		break;
 	case 5:
-		if (this->CacheHeldFile()) { LoadEffects(self->effectId, (void **)&self->fileBuf); self->state = 6; }
+		if (this->CacheHeldFile()) { LoadEffects(this->effectId, (void **)&this->effectFileBuf); this->effectState = 6; }
 		break;
 	case 6:
-		if (g_effectPaths[self->effectId][1] != 0) {
-			if (this->BeginReadFromPath(EffectFilePath(self->effectId, 1), (void **)&self->fileBuf)) self->state = 7;
+		if (g_effectPaths[this->effectId][1] != 0) {
+			if (this->BeginReadFromPath(EffectFilePath(this->effectId, 1), (void **)&this->effectFileBuf)) this->effectState = 7;
 		}
 		break;
 	case 7:
 		if (this->CacheHeldFile()) {
-			RetainEffectBin(self->effectId, (void **)&self->fileBuf);
+			RetainEffectBin(this->effectId, (void **)&this->effectFileBuf);
 		loaded:
-			self->state = 8;
+			this->effectState = 8;
 		}
 		break;
 	case 8:
-		if (this->BeginReadFromPath(makeSoundEffectFilepath(0x34), (void **)&self->fileBuf)) self->state = 9;
+		if (this->BeginReadFromPath(makeSoundEffectFilepath(0x34), (void **)&this->effectFileBuf)) this->effectState = 9;
 		break;
 	case 9:
 		if (this->CacheHeldFile()) {
-			AddWavInfo(0x34, (void *)self->fileBuf);
-			virtualFree((void *)self->fileBuf);
-			self->fileBuf = 0;
-			self->state = 0xE;
+			AddWavInfo(0x34, (void *)this->effectFileBuf);
+			virtualFree((void *)this->effectFileBuf);
+			this->effectFileBuf = 0;
+			this->effectState = 0xE;
 		}
 		break;
 	case 0xE:
-		self->queued[self->effectId] = 0;
+		this->effectQueued[this->effectId] = 0;
 		return TRUE;
 	}
 	return FALSE;
@@ -265,11 +264,9 @@ BOOL FileManager::readEffect() {
 
 // Address: 0x00037370
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees the sound effects and the effect files of the current id when loaded.
 void FileManager::freeEffect(UINT id) {
-	EffectView * self = (EffectView *)this;
-	if (g_effectFileStates[self->effectId].loaded) {
+	if (g_effectFileStates[this->effectId].loaded) {
 		ReleaseWavInfo(eSFXFILE_SE_STG01_2);
 		ReleaseEffects(id);
 		ReleaseEffects(6);
@@ -280,38 +277,34 @@ void FileManager::freeEffect(UINT id) {
 
 // Address: 0x000373C0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Returns TRUE like the other init functions of its table (0x38DA0): the 1 of the return
 // is shared with the stores and takes eax, which leaves edx to the argument.
 // Starts a stage object read of the file number: the kind selects the group
 // of files (0-4 as they are, 5-8 the third, 9-11 the first, 12-15 the second).
 BOOL FileManager::initStageObj(UINT id) {
-	StageObjView * self = (StageObjView *)this;
-	self->state = 0;
-	self->pendingRead = TRUE;
-	self->id = id;
+	this->stageObjState = 0;
+	this->stageObjPendingRead = TRUE;
+	this->stageObjId = id;
 	switch (id) {
 	case 0: case 1: case 2: case 3: case 4:
-		self->kind = id;
+		this->stageObjKind = id;
 		break;
 	case 5: case 6: case 7: case 8:
-		self->kind = 3;
+		this->stageObjKind = 3;
 		break;
 	case 9: case 10: case 11:
-		self->kind = 1;
+		this->stageObjKind = 1;
 		break;
 	case 12: case 13: case 14: case 15:
-		self->kind = 2;
+		this->stageObjKind = 2;
 	}
 	return TRUE;
 }
 
 // Address: 0x00037450
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStageObj(UINT id) {
-	StageObjView * self = (StageObjView *)this;
-	for (StageObjFile * file = self->list; file != NULL; file = file->next) {
+	for (StageObjFile * file = this->stageObjList; file != NULL; file = file->next) {
 		if (file->id == id) return TRUE;
 	}
 	return FALSE;
@@ -319,10 +312,8 @@ BOOL FileManager::checkStageObj(UINT id) {
 
 // Address: 0x00037480
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void * FileManager::getStageObj(UINT kind, UINT y, UINT z) {
-	StageObjView * self = (StageObjView *)this;
-	for (StageObjFile * file = self->list; file != NULL; file = file->next) {
+	for (StageObjFile * file = this->stageObjList; file != NULL; file = file->next) {
 		if (file->kind != kind) continue;
 		switch (y) {
 		case 0: return (void *)file->textures1[z];
@@ -349,7 +340,6 @@ void * FileManager::getStageObj(UINT kind, UINT y, UINT z) {
 // never read uninitialized. The state after the first texture section is 0x1E
 // (not 0x1B), as in the original.
 BOOL FileManager::readStageObj() {
-	StageObjView * self = (StageObjView *)this;
 	char binPath[256];
 	char datPath[256];
 	FileSection * section;
@@ -357,22 +347,22 @@ BOOL FileManager::readStageObj() {
 	UINT i;
 	int major;
 	StageObjFile * file;
-	switch (self->state) {
+	switch (this->stageObjState) {
 	case 0:
-		for (file = self->list; file != NULL; file = file->next) {
-			if (file->id == self->id) {
-				self->state = 0x23;
+		for (file = this->stageObjList; file != NULL; file = file->next) {
+			if (file->id == this->stageObjId) {
+				this->stageObjState = 0x23;
 				return FALSE;
 			}
 		}
-		self->pending = (StageObjFile *)operator new(sizeof(StageObjFile));
-		memset(self->pending, 0, sizeof(StageObjFile));
-		self->pending->kind = self->kind;
-		self->pending->id = self->id;
-		self->state = 1;
+		this->stageObjPending = (StageObjFile *)operator new(sizeof(StageObjFile));
+		memset(this->stageObjPending, 0, sizeof(StageObjFile));
+		this->stageObjPending->kind = this->stageObjKind;
+		this->stageObjPending->id = this->stageObjId;
+		this->stageObjState = 1;
 		break;
 	case 1:
-		switch (self->id) {
+		switch (this->stageObjId) {
 		case 1: case 2: case 3:
 			major = 1;
 			break;
@@ -380,203 +370,203 @@ BOOL FileManager::readStageObj() {
 			major = 0;
 			break;
 		case 5: case 6: case 7: case 8:
-			major = self->id - 3;
+			major = this->stageObjId - 3;
 			break;
 		case 9: case 10: case 11:
-			major = self->id - 7;
+			major = this->stageObjId - 7;
 			break;
 		case 12: case 13: case 14: case 15:
-			major = self->id - 10;
+			major = this->stageObjId - 10;
 		}
-		wsprintf(binPath, "D:\\Media\\StgObj\\StgObj%1d%1d.bin", major, self->pending->kind);
-		if (this->BeginReadFromPath(binPath, &self->fileBuf)) {
-			self->state = 2;
+		wsprintf(binPath, "D:\\Media\\StgObj\\StgObj%1d%1d.bin", major, this->stageObjPending->kind);
+		if (this->BeginReadFromPath(binPath, &this->stageObjFileBuf)) {
+			this->stageObjState = 2;
 		}
 		break;
 	case 2:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)self->fileBuf);
-			self->entry = (FileSectionEntry *)((BYTE *)self->fileBuf + 0x10);
-			self->state = 4;
+			RelocateSection((FileSection *)this->stageObjFileBuf);
+			this->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);
+			this->stageObjState = 4;
 		}
 		break;
 	case 3:
 		goto binDone;
 	case 4:
-		self->groupStep_MAYBE = 0;
-		self->state = 5;
+		this->stageObjGroupStep_MAYBE = 0;
+		this->stageObjState = 5;
 	case 5:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->bin1 = (void **)operator new(section->count << 2);
-		self->state = 6;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->bin1 = (void **)operator new(section->count << 2);
+		this->stageObjState = 6;
 	case 6:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->bin1[i] = (void *)entry->offset;
+					this->stageObjPending->bin1[i] = (void *)entry->offset;
 				} else {
-					self->pending->bin1[i] = NULL;
+					this->stageObjPending->bin1[i] = NULL;
 				}
-				self->pending->bin1Count++;
+				this->stageObjPending->bin1Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 7;
+		this->stageObjState = 7;
 		break;
 	case 7:
-		self->state = 8;
+		this->stageObjState = 8;
 	case 8:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->bin2 = (void **)operator new(section->count << 2);
-		self->state = 9;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->bin2 = (void **)operator new(section->count << 2);
+		this->stageObjState = 9;
 	case 9:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->bin2[i] = (void *)entry->offset;
-					RelocateEntries(self->pending->bin2[i]);
+					this->stageObjPending->bin2[i] = (void *)entry->offset;
+					RelocateEntries(this->stageObjPending->bin2[i]);
 				} else {
-					self->pending->bin2[i] = NULL;
+					this->stageObjPending->bin2[i] = NULL;
 				}
-				self->pending->bin2Count++;
+				this->stageObjPending->bin2Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0xA;
+		this->stageObjState = 0xA;
 		break;
 	case 0xA:
-		self->state = 0xB;
+		this->stageObjState = 0xB;
 	case 0xB:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->bin3 = (void **)operator new(section->count << 2);
-		self->state = 0xC;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->bin3 = (void **)operator new(section->count << 2);
+		this->stageObjState = 0xC;
 	case 0xC:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->bin3[i] = (void *)entry->offset;
-					g_collisionManager.RelocateTree((RelocNode *)self->pending->bin3[i], (int)self->pending->bin3[i]);
+					this->stageObjPending->bin3[i] = (void *)entry->offset;
+					g_collisionManager.RelocateTree((RelocNode *)this->stageObjPending->bin3[i], (int)this->stageObjPending->bin3[i]);
 				} else {
-					self->pending->bin3[i] = NULL;
+					this->stageObjPending->bin3[i] = NULL;
 				}
-				self->pending->bin3Count++;
+				this->stageObjPending->bin3Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0xD;
+		this->stageObjState = 0xD;
 		break;
 	case 0xD:
-		self->state = 0xE;
+		this->stageObjState = 0xE;
 	case 0xE:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->bin4 = (void **)operator new(section->count << 2);
-		self->state = 0xF;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->bin4 = (void **)operator new(section->count << 2);
+		this->stageObjState = 0xF;
 	case 0xF:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->bin4[i] = (void *)entry->offset;
+					this->stageObjPending->bin4[i] = (void *)entry->offset;
 				} else {
-					self->pending->bin4[i] = NULL;
+					this->stageObjPending->bin4[i] = NULL;
 				}
-				self->pending->bin4Count++;
+				this->stageObjPending->bin4Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0x10;
+		this->stageObjState = 0x10;
 	case 0x10:
-		self->state = 0x11;
+		this->stageObjState = 0x11;
 	case 0x11:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		self->currentSection = self->section;
-		section = self->section;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		this->stageObjCurrentSection = this->stageObjSection;
+		section = this->stageObjSection;
 		entry = &section->first;
-self->pending->bin5 = (void **)operator new(section->count << 2);
-		self->state = 0x12;
+this->stageObjPending->bin5 = (void **)operator new(section->count << 2);
+		this->stageObjState = 0x12;
 	case 0x12:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					switch (self->pending->kind) {
+					switch (this->stageObjPending->kind) {
 					case 2:
 						if (i <= 4) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
 						break;
 					case 3:
 						if (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
 					}
-					self->pending->bin5[i] = (void *)entry->offset;
+					this->stageObjPending->bin5[i] = (void *)entry->offset;
 				} else {
-					self->pending->bin5[i] = NULL;
+					this->stageObjPending->bin5[i] = NULL;
 				}
-				self->pending->bin5Count++;
+				this->stageObjPending->bin5Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0x13;
+		this->stageObjState = 0x13;
 	case 0x13:
-		self->state = 0x14;
+		this->stageObjState = 0x14;
 	case 0x14:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->bin6 = (void **)operator new(section->count << 2);
-		self->state = 0x15;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->bin6 = (void **)operator new(section->count << 2);
+		this->stageObjState = 0x15;
 	case 0x15:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->bin6[i] = (void *)entry->offset;
+					this->stageObjPending->bin6[i] = (void *)entry->offset;
 				} else {
-					self->pending->bin6[i] = NULL;
+					this->stageObjPending->bin6[i] = NULL;
 				}
-				self->pending->bin6Count++;
+				this->stageObjPending->bin6Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 3;
+		this->stageObjState = 3;
 	binDone:
-		self->pending->bin = self->fileBuf;
-		self->fileBuf = NULL;
-		self->state = 0x16;
+		this->stageObjPending->bin = this->stageObjFileBuf;
+		this->stageObjFileBuf = NULL;
+		this->stageObjState = 0x16;
 	case 0x16:
-		switch (self->id) {
+		switch (this->stageObjId) {
 		case 1: case 2: case 3:
 			major = 1;
 			break;
@@ -584,94 +574,94 @@ self->pending->bin5 = (void **)operator new(section->count << 2);
 			major = 0;
 			break;
 		case 5: case 6: case 7: case 8:
-			major = self->id - 3;
+			major = this->stageObjId - 3;
 			break;
 		case 9: case 10: case 11:
-			major = self->id - 7;
+			major = this->stageObjId - 7;
 			break;
 		case 12: case 13: case 14: case 15:
-			major = self->id - 10;
+			major = this->stageObjId - 10;
 		}
-		wsprintf(datPath, "D:\\Media\\StgObj\\StgObj%1d%1d.dat", major, self->pending->kind);
-		if (this->BeginReadFromPath(datPath, &self->fileBuf)) {
-			self->state = 0x17;
+		wsprintf(datPath, "D:\\Media\\StgObj\\StgObj%1d%1d.dat", major, this->stageObjPending->kind);
+		if (this->BeginReadFromPath(datPath, &this->stageObjFileBuf)) {
+			this->stageObjState = 0x17;
 		}
 		break;
 	case 0x17:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)self->fileBuf);
-			self->entry = (FileSectionEntry *)((BYTE *)self->fileBuf + 0x10);
-			self->state = 0x19;
+			RelocateSection((FileSection *)this->stageObjFileBuf);
+			this->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);
+			this->stageObjState = 0x19;
 		}
 		break;
 	case 0x19:
-		self->groupStep_MAYBE = 0;
-		self->state = 0x1A;
+		this->stageObjGroupStep_MAYBE = 0;
+		this->stageObjState = 0x1A;
 	case 0x1A:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->textures1 = (DWORD *)operator new(section->count << 2);
-		self->state = 0x1E;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->textures1 = (DWORD *)operator new(section->count << 2);
+		this->stageObjState = 0x1E;
 	case 0x1B:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+					this->stageObjPending->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);
 				} else {
-					self->pending->textures1[i] = 0;
+					this->stageObjPending->textures1[i] = 0;
 				}
-				self->pending->textures1Count++;
+				this->stageObjPending->textures1Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0x1C;
+		this->stageObjState = 0x1C;
 		break;
 	case 0x1C:
-		self->groupStep_MAYBE = 0;
-		self->state = 0x1D;
+		this->stageObjGroupStep_MAYBE = 0;
+		this->stageObjState = 0x1D;
 	case 0x1D:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->textures2 = (DWORD *)operator new(section->count << 2);
-		self->state = 0x1E;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
+		this->stageObjPending->textures2 = (DWORD *)operator new(section->count << 2);
+		this->stageObjState = 0x1E;
 	case 0x1E:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					self->pending->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+					this->stageObjPending->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);
 				} else {
-					self->pending->textures2[i] = 0;
+					this->stageObjPending->textures2[i] = 0;
 				}
-				self->pending->textures2Count++;
+				this->stageObjPending->textures2Count++;
 				entry = (FileSectionEntry *)entry->next;
 				i++;
 			} while (i < section->count);
 		}
-		self->state = 0x1F;
+		this->stageObjState = 0x1F;
 		break;
 	case 0x1F:
-		self->groupStep_MAYBE = 0;
-		self->state = 0x20;
+		this->stageObjGroupStep_MAYBE = 0;
+		this->stageObjState = 0x20;
 	case 0x20:
-		self->section = (FileSection *)self->entry->offset;
-		self->entry = (FileSectionEntry *)self->entry->next;
-		RelocateSection(self->section);
-		section = self->section;
-		self->currentSection = section;
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		section = this->stageObjSection;
+		this->stageObjCurrentSection = section;
 		entry = &section->first;
-		self->pending->models = (Progress **)operator new(section->count << 2);
-		self->state = 0x21;
+		this->stageObjPending->models = (Progress **)operator new(section->count << 2);
+		this->stageObjState = 0x21;
 	case 0x21: {
 		UINT total = 0;
 		FileSectionEntry * sized = entry;
@@ -681,34 +671,34 @@ self->pending->bin5 = (void **)operator new(section->count << 2);
 			}
 			sized = (FileSectionEntry *)sized->next;
 		}
-		g_drawFactory->CreateEntryList(total, 0, &self->pending->device);
+		g_drawFactory->CreateEntryList(total, 0, &this->stageObjPending->device);
 		for (i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
 				void * nodes = (void *)(entry->offset + 0x10);
 				RelocateModels((void *)entry->offset, nodes);
-				self->pending->models[i] = new Progress;
-				SetupModelSlot(self->pending, i, (ProgressNode *)nodes);
-				self->pending->models[i]->partTextures = (UINT *)self->pending->bin1[i];
+				this->stageObjPending->models[i] = new Progress;
+				SetupModelSlot(this->stageObjPending, i, (ProgressNode *)nodes);
+				this->stageObjPending->models[i]->partTextures = (UINT *)this->stageObjPending->bin1[i];
 			} else {
-				self->pending->models[i] = NULL;
+				this->stageObjPending->models[i] = NULL;
 			}
-			self->pending->modelCount++;
+			this->stageObjPending->modelCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 0x22;
+		this->stageObjState = 0x22;
 		break;
 	}
 	case 0x22:
-		self->pending->ptrToNextOfPrev = self->tail;
-		*self->tail = self->pending;
-		self->tail = &self->pending->next;
-		self->pending = NULL;
-		virtualFree(self->fileBuf);
-		self->fileBuf = NULL;
-		self->state = 0x23;
+		this->stageObjPending->ptrToNextOfPrev = this->stageObjTail;
+		*this->stageObjTail = this->stageObjPending;
+		this->stageObjTail = &this->stageObjPending->next;
+		this->stageObjPending = NULL;
+		virtualFree(this->stageObjFileBuf);
+		this->stageObjFileBuf = NULL;
+		this->stageObjState = 0x23;
 		break;
 	case 0x23:
-		self->pendingRead = FALSE;
+		this->stageObjPendingRead = FALSE;
 		return TRUE;
 	}
 	return FALSE;
@@ -716,43 +706,41 @@ self->pending->bin5 = (void **)operator new(section->count << 2);
 
 // Address: 0x00038090
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees the stage object file being read (and the file buffer of the read) and
 // then the one with the id from the list: the tables in the reverse order of the
 // reader, the models by their deleting destructor, the textures by their handles.
 void FileManager::freeStageObj(UINT id) {
-	StageObjView * self = (StageObjView *)this;
-	if (self->pending != NULL) {
-		if (self->pending->bin6 != NULL) { operator delete(self->pending->bin6); self->pending->bin6 = NULL; }
-		if (self->pending->bin5 != NULL) { operator delete(self->pending->bin5); self->pending->bin5 = NULL; }
-		if (self->pending->bin4 != NULL) { operator delete(self->pending->bin4); self->pending->bin4 = NULL; }
-		if (self->pending->bin3 != NULL) { operator delete(self->pending->bin3); self->pending->bin3 = NULL; }
-		if (self->pending->bin2 != NULL) { operator delete(self->pending->bin2); self->pending->bin2 = NULL; }
-		if (self->pending->models != NULL) {
-			for (UINT i = 0; i < self->pending->modelCount; i++) {
-				if (self->pending->models[i] != NULL) delete self->pending->models[i];
+	if (this->stageObjPending != NULL) {
+		if (this->stageObjPending->bin6 != NULL) { operator delete(this->stageObjPending->bin6); this->stageObjPending->bin6 = NULL; }
+		if (this->stageObjPending->bin5 != NULL) { operator delete(this->stageObjPending->bin5); this->stageObjPending->bin5 = NULL; }
+		if (this->stageObjPending->bin4 != NULL) { operator delete(this->stageObjPending->bin4); this->stageObjPending->bin4 = NULL; }
+		if (this->stageObjPending->bin3 != NULL) { operator delete(this->stageObjPending->bin3); this->stageObjPending->bin3 = NULL; }
+		if (this->stageObjPending->bin2 != NULL) { operator delete(this->stageObjPending->bin2); this->stageObjPending->bin2 = NULL; }
+		if (this->stageObjPending->models != NULL) {
+			for (UINT i = 0; i < this->stageObjPending->modelCount; i++) {
+				if (this->stageObjPending->models[i] != NULL) delete this->stageObjPending->models[i];
 			}
-			operator delete(self->pending->models);
-			self->pending->models = NULL;
+			operator delete(this->stageObjPending->models);
+			this->stageObjPending->models = NULL;
 		}
-		if (self->pending->bin1 != NULL) { operator delete(self->pending->bin1); self->pending->bin1 = NULL; }
-		if (self->pending->textures2 != NULL) {
-			for (UINT i = 0; i < self->pending->textures2Count; i++) g_textureSlots.ReleaseTexture(self->pending->textures2[i]);
-			operator delete(self->pending->textures2);
-			self->pending->textures2 = NULL;
+		if (this->stageObjPending->bin1 != NULL) { operator delete(this->stageObjPending->bin1); this->stageObjPending->bin1 = NULL; }
+		if (this->stageObjPending->textures2 != NULL) {
+			for (UINT i = 0; i < this->stageObjPending->textures2Count; i++) g_textureSlots.ReleaseTexture(this->stageObjPending->textures2[i]);
+			operator delete(this->stageObjPending->textures2);
+			this->stageObjPending->textures2 = NULL;
 		}
-		if (self->pending->textures1 != NULL) {
-			for (UINT i = 0; i < self->pending->textures1Count; i++) g_textureSlots.ReleaseTexture(self->pending->textures1[i]);
-			operator delete(self->pending->textures1);
-			self->pending->textures1 = NULL;
+		if (this->stageObjPending->textures1 != NULL) {
+			for (UINT i = 0; i < this->stageObjPending->textures1Count; i++) g_textureSlots.ReleaseTexture(this->stageObjPending->textures1[i]);
+			operator delete(this->stageObjPending->textures1);
+			this->stageObjPending->textures1 = NULL;
 		}
-		if (self->pending->bin != NULL) { VirtualFree(self->pending->bin, 0, 0x8000); self->pending->bin = NULL; }
-		if (self->pending->device != NULL) self->pending->device->Release();
-		operator delete(self->pending);
-		self->pending = NULL;
-		if (self->fileBuf != NULL) { VirtualFree(self->fileBuf, 0, 0x8000); self->fileBuf = NULL; }
+		if (this->stageObjPending->bin != NULL) { VirtualFree(this->stageObjPending->bin, 0, 0x8000); this->stageObjPending->bin = NULL; }
+		if (this->stageObjPending->device != NULL) this->stageObjPending->device->Release();
+		operator delete(this->stageObjPending);
+		this->stageObjPending = NULL;
+		if (this->stageObjFileBuf != NULL) { VirtualFree(this->stageObjFileBuf, 0, 0x8000); this->stageObjFileBuf = NULL; }
 	}
-	for (StageObjFile * file = self->list; file != NULL; file = file->next) {
+	for (StageObjFile * file = this->stageObjList; file != NULL; file = file->next) {
 		if (file->id != id) continue;
 		if (file->bin6 != NULL) { operator delete(file->bin6); file->bin6 = NULL; }
 		if (file->bin5 != NULL) { operator delete(file->bin5); file->bin5 = NULL; }
@@ -781,7 +769,7 @@ void FileManager::freeStageObj(UINT id) {
 		if (file->device != NULL) file->device->Release();
 		*file->ptrToNextOfPrev = file->next;
 		if (file->next != NULL) file->next->ptrToNextOfPrev = file->ptrToNextOfPrev;
-		else self->tail = file->ptrToNextOfPrev;
+		else this->stageObjTail = file->ptrToNextOfPrev;
 		operator delete(file);
 		return;
 	}

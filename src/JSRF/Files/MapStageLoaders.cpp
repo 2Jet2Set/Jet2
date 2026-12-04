@@ -10,68 +10,60 @@ block starts at 0x36880.
 
 // Address: 0x000352D0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees both the partly loaded and the resident SprNorm resources.
 void FileManager::freeSprNorm(UINT id) {
-	SprNormView * self = (SprNormView *)this;
-	if (self->pending != NULL) {
-		if (self->pending->sprites != NULL) { operator delete(self->pending->sprites); self->pending->sprites = NULL; }
-		if (self->pending->models != NULL) {
-			for (UINT i = 0; i < self->pending->modelCount; i++) delete self->pending->models[i];
-			operator delete(self->pending->models); self->pending->models = NULL;
+	if (this->sprNormPending != NULL) {
+		if (this->sprNormPending->sprites != NULL) { operator delete(this->sprNormPending->sprites); this->sprNormPending->sprites = NULL; }
+		if (this->sprNormPending->models != NULL) {
+			for (UINT i = 0; i < this->sprNormPending->modelCount; i++) delete this->sprNormPending->models[i];
+			operator delete(this->sprNormPending->models); this->sprNormPending->models = NULL;
 		}
-		if (self->pending->data != NULL) { operator delete(self->pending->data); self->pending->data = NULL; }
-		if (self->pending->textures != NULL) {
-			for (UINT i = 0; i < self->pending->textureCount; i++) g_textureSlots.ReleaseTexture(self->pending->textures[i]);
-			operator delete(self->pending->textures); self->pending->textures = NULL;
+		if (this->sprNormPending->data != NULL) { operator delete(this->sprNormPending->data); this->sprNormPending->data = NULL; }
+		if (this->sprNormPending->textures != NULL) {
+			for (UINT i = 0; i < this->sprNormPending->textureCount; i++) g_textureSlots.ReleaseTexture(this->sprNormPending->textures[i]);
+			operator delete(this->sprNormPending->textures); this->sprNormPending->textures = NULL;
 		}
-		if (self->pending->common != NULL) VirtualFree(self->pending->common, 0, 0x8000);
-		if (self->pending->device != 0) ((CBufferEntryList *)self->pending->device)->Release();
-		operator delete(self->pending); self->pending = NULL;
-		if (self->fileBuf != NULL) { VirtualFree(self->fileBuf, 0, 0x8000); self->fileBuf = NULL; }
+		if (this->sprNormPending->common != NULL) VirtualFree(this->sprNormPending->common, 0, 0x8000);
+		if (this->sprNormPending->device != 0) ((CBufferEntryList *)this->sprNormPending->device)->Release();
+		operator delete(this->sprNormPending); this->sprNormPending = NULL;
+		if (this->sprNormFileBuf != NULL) { VirtualFree(this->sprNormFileBuf, 0, 0x8000); this->sprNormFileBuf = NULL; }
 	}
-	if (self->loaded != NULL) {
-		if (self->loaded->sprites != NULL) { operator delete(self->loaded->sprites); self->loaded->sprites = NULL; }
-		if (self->loaded->models != NULL) {
-			for (UINT i = 0; i < self->loaded->modelCount; i++) delete self->loaded->models[i];
-			operator delete(self->loaded->models); self->loaded->models = NULL;
+	if (this->sprNormLoaded != NULL) {
+		if (this->sprNormLoaded->sprites != NULL) { operator delete(this->sprNormLoaded->sprites); this->sprNormLoaded->sprites = NULL; }
+		if (this->sprNormLoaded->models != NULL) {
+			for (UINT i = 0; i < this->sprNormLoaded->modelCount; i++) delete this->sprNormLoaded->models[i];
+			operator delete(this->sprNormLoaded->models); this->sprNormLoaded->models = NULL;
 		}
-		if (self->loaded->data != NULL) { operator delete(self->loaded->data); self->loaded->data = NULL; }
-		if (self->loaded->textures != NULL) {
-			for (UINT i = 0; i < self->loaded->textureCount; i++) g_textureSlots.ReleaseTexture(self->loaded->textures[i]);
-			operator delete(self->loaded->textures); self->loaded->textures = NULL;
+		if (this->sprNormLoaded->data != NULL) { operator delete(this->sprNormLoaded->data); this->sprNormLoaded->data = NULL; }
+		if (this->sprNormLoaded->textures != NULL) {
+			for (UINT i = 0; i < this->sprNormLoaded->textureCount; i++) g_textureSlots.ReleaseTexture(this->sprNormLoaded->textures[i]);
+			operator delete(this->sprNormLoaded->textures); this->sprNormLoaded->textures = NULL;
 		}
-		if (self->loaded->common != NULL) VirtualFree(self->loaded->common, 0, 0x8000);
-		if (self->loaded->device != 0) ((CBufferEntryList *)self->loaded->device)->Release();
-		operator delete(self->loaded); self->loaded = NULL;
+		if (this->sprNormLoaded->common != NULL) VirtualFree(this->sprNormLoaded->common, 0, 0x8000);
+		if (this->sprNormLoaded->device != 0) ((CBufferEntryList *)this->sprNormLoaded->device)->Release();
+		operator delete(this->sprNormLoaded); this->sprNormLoaded = NULL;
 	}
 }
 
 // Address: 0x00035560
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Queues the map for an id.
 BOOL FileManager::initMap(UINT id) {
-	MapView * self = (MapView *)this;
-	self->state = 0; self->readPending = TRUE; self->id = id;
+	this->mapState = 0; this->mapReadPending = TRUE; this->mapId = id;
 	return TRUE;
 }
 
 // Address: 0x00035590
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkMap(UINT id) {
-	MapView * self = (MapView *)this;
-	for (MapRecord * p = self->list; p != NULL; p = p->next) if (p->id == id) return TRUE;
+	for (MapRecord * p = this->mapList; p != NULL; p = p->next) if (p->id == id) return TRUE;
 	return FALSE;
 }
 
 // Address: 0x000355C0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void * FileManager::getMap(UINT id, UINT y, UINT z) {
-	MapView * self = (MapView *)this;
-	for (MapRecord * p = self->list; p != NULL; p = p->next) {
+	for (MapRecord * p = this->mapList; p != NULL; p = p->next) {
 		if (p->id == id) switch (y) {
 		case 0: return (void *)p->textures[z];
 		case 1: return p->models[z];
@@ -84,7 +76,7 @@ void * FileManager::getMap(UINT id, UINT y, UINT z) {
 
 // Address: 0x00035640
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the record allocated by a number that is its sizeof)
+// Quality: stand-in (the record allocated by a number that is its sizeof)
 // Reader of one map (D:\Media\Disp\map\stageNN.bin and .dat), in steps like the SprNorm
 // reader: the .bin supplies three tables (data, sprites, binTable), the .dat the textures
 // and the Progress models built over the data. The states 4 and 5, 7 and 8, 0xA and 0xB,
@@ -99,200 +91,199 @@ void * FileManager::getMap(UINT id, UINT y, UINT z) {
 // (1 to 7, 0xE, 0xF, 0x12, 0x13, 0x16) gets the flag 0x40. The call that builds the model
 // is written in both branches of the stage test, as the original has two copies.
 BOOL FileManager::readMap() {
-	MapView * self = (MapView *)this;
 	char binPath[256];
 	char datPath[256];
 	FileSection * section;
 	FileSectionEntry * entry;
-	switch (self->state) {
+	switch (this->mapState) {
 	case 0:
-		for (MapRecord * p = self->list; p != NULL; p = p->next) {
-			if (p->id == self->id) {
-				self->state = 0x17;
+		for (MapRecord * p = this->mapList; p != NULL; p = p->next) {
+			if (p->id == this->mapId) {
+				this->mapState = 0x17;
 				return FALSE;
 			}
 		}
-		self->pending = (MapRecord *)operator new(0x38);
-		memset(self->pending, 0, 0x38);
-		self->pending->id = self->id;
-		self->state = 1;
+		this->mapPending = (MapRecord *)operator new(0x38);
+		memset(this->mapPending, 0, 0x38);
+		this->mapPending->id = this->mapId;
+		this->mapState = 1;
 		break;
 	case 1:
-		wsprintf(binPath, "D:\\Media\\Disp\\map\\stage%02d.bin", self->pending->id);
-		if (BeginReadFromPath(binPath, &self->file)) {
-			self->state = 2;
+		wsprintf(binPath, "D:\\Media\\Disp\\map\\stage%02d.bin", this->mapPending->id);
+		if (BeginReadFromPath(binPath, &this->mapFile)) {
+			this->mapState = 2;
 		}
 		break;
 	case 2:
 		if (CacheHeldFile()) {
-			RelocateSection((FileSection *)self->file);
-			self->nextSection = &((FileSection *)self->file)->first;
-			self->state = 4;
+			RelocateSection((FileSection *)this->mapFile);
+			this->mapNextSection = &((FileSection *)this->mapFile)->first;
+			this->mapState = 4;
 		}
 		break;
 	case 4:
-		self->groupStep_MAYBE = 0;
-		self->state = 5;
+		this->mapGroupStep_MAYBE = 0;
+		this->mapState = 5;
 	case 5:
-		self->section = (FileSection *)self->nextSection->offset;
-		self->nextSection = (FileSectionEntry *)self->nextSection->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->data = (void **)operator new(section->count * 4);
-		self->state = 6;
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;
+		section = this->mapSection;
+		this->mapCurrentSection = section;
+		this->mapPending->data = (void **)operator new(section->count * 4);
+		this->mapState = 6;
 	case 6:
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
-				self->pending->data[i] = (void *)entry->offset;
+				this->mapPending->data[i] = (void *)entry->offset;
 			} else {
-				self->pending->data[i] = NULL;
+				this->mapPending->data[i] = NULL;
 			}
-			self->pending->dataCount++;
+			this->mapPending->dataCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 7;
+		this->mapState = 7;
 		break;
 	case 7:
-		self->state = 8;
+		this->mapState = 8;
 	case 8:
-		self->section = (FileSection *)self->nextSection->offset;
-		self->nextSection = (FileSectionEntry *)self->nextSection->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->sprites = (void **)operator new(section->count * 4);
-		self->state = 9;
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;
+		section = this->mapSection;
+		this->mapCurrentSection = section;
+		this->mapPending->sprites = (void **)operator new(section->count * 4);
+		this->mapState = 9;
 	case 9:
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
-				self->pending->sprites[i] = (void *)entry->offset;
-				RelocateEntries(self->pending->sprites[i]);
+				this->mapPending->sprites[i] = (void *)entry->offset;
+				RelocateEntries(this->mapPending->sprites[i]);
 			} else {
-				self->pending->sprites[i] = NULL;
+				this->mapPending->sprites[i] = NULL;
 			}
-			self->pending->spriteCount++;
+			this->mapPending->spriteCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 0xA;
+		this->mapState = 0xA;
 		break;
 	case 0xA:
-		self->state = 0xB;
+		this->mapState = 0xB;
 	case 0xB:
-		self->section = (FileSection *)self->nextSection->offset;
-		self->nextSection = (FileSectionEntry *)self->nextSection->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->binTable = (void **)operator new(section->count * 4);
-		self->state = 0xC;
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;
+		section = this->mapSection;
+		this->mapCurrentSection = section;
+		this->mapPending->binTable = (void **)operator new(section->count * 4);
+		this->mapState = 0xC;
 	case 0xC:
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
-				self->pending->binTable[i] = (void *)entry->offset;
+				this->mapPending->binTable[i] = (void *)entry->offset;
 			} else {
-				self->pending->binTable[i] = NULL;
+				this->mapPending->binTable[i] = NULL;
 			}
-			self->pending->binTableCount++;
+			this->mapPending->binTableCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 3;
+		this->mapState = 3;
 		break;
 	case 3:
-		self->pending->file = self->file;
-		self->file = NULL;
-		self->state = 0xD;
+		this->mapPending->file = this->mapFile;
+		this->mapFile = NULL;
+		this->mapState = 0xD;
 	case 0xD:
-		wsprintf(datPath, "D:\\Media\\Disp\\map\\stage%02d.dat", self->pending->id);
-		if (BeginReadFromPath(datPath, &self->file)) {
-			self->state = 0xE;
+		wsprintf(datPath, "D:\\Media\\Disp\\map\\stage%02d.dat", this->mapPending->id);
+		if (BeginReadFromPath(datPath, &this->mapFile)) {
+			this->mapState = 0xE;
 		}
 		break;
 	case 0xE:
 		if (CacheHeldFile()) {
-			RelocateSection((FileSection *)self->file);
-			self->nextSection = &((FileSection *)self->file)->first;
-			self->state = 0x10;
+			RelocateSection((FileSection *)this->mapFile);
+			this->mapNextSection = &((FileSection *)this->mapFile)->first;
+			this->mapState = 0x10;
 		}
 		break;
 	case 0x10:
-		self->groupStep_MAYBE = 0;
-		self->state = 0x11;
+		this->mapGroupStep_MAYBE = 0;
+		this->mapState = 0x11;
 	case 0x11:
-		self->section = (FileSection *)self->nextSection->offset;
-		self->nextSection = (FileSectionEntry *)self->nextSection->next;
-		RelocateSection(self->section);
-		entry = &self->section->first;
-		section = self->section;
-		self->currentSection = section;
-		self->pending->textures = (DWORD *)operator new(section->count * 4);
-		self->state = 0x12;
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;
+		section = this->mapSection;
+		this->mapCurrentSection = section;
+		this->mapPending->textures = (DWORD *)operator new(section->count * 4);
+		this->mapState = 0x12;
 	case 0x12:
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
-				self->pending->textures[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+				this->mapPending->textures[i] = g_textureSlots.ParseTexture((void *)entry->offset);
 			} else {
-				self->pending->textures[i] = 0;
+				this->mapPending->textures[i] = 0;
 			}
-			self->pending->textureCount++;
+			this->mapPending->textureCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 0x13;
+		this->mapState = 0x13;
 		break;
 	case 0x13:
-		self->groupStep_MAYBE = 0;
-		self->state = 0x14;
+		this->mapGroupStep_MAYBE = 0;
+		this->mapState = 0x14;
 	case 0x14:
-		self->section = (FileSection *)self->nextSection->offset;
-		self->nextSection = (FileSectionEntry *)self->nextSection->next;
-		RelocateSection(self->section);
-		self->currentSection = self->section;
-		section = self->section;
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		this->mapCurrentSection = this->mapSection;
+		section = this->mapSection;
 		entry = &section->first;
-		self->pending->models = (Progress **)operator new(section->count * 4);
-		self->state = 0x15;
+		this->mapPending->models = (Progress **)operator new(section->count * 4);
+		this->mapState = 0x15;
 	case 0x15:
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
 				void * nodes = (void *)(entry->offset + 0x10);
 				RelocateModels((void *)entry->offset, nodes);
-				self->pending->models[i] = new Progress;
-				if (self->pending->id != 0) {
-					self->pending->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)nodes);
+				this->mapPending->models[i] = new Progress;
+				if (this->mapPending->id != 0) {
+					this->mapPending->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)nodes);
 				} else {
 					switch (i - 1) {
 					case 0: case 1: case 2: case 3: case 4: case 5: case 6:
 					case 0xD: case 0xE: case 0x11: case 0x12: case 0x15:
 						break;
 					default:
-						self->pending->models[i]->flags &= ~0x40;
-						self->pending->models[i]->flags |= 0x40;
+						this->mapPending->models[i]->flags &= ~0x40;
+						this->mapPending->models[i]->flags |= 0x40;
 					}
-					self->pending->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)nodes);
+					this->mapPending->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)nodes);
 				}
-				self->pending->models[i]->partTextures = (UINT *)self->pending->data[i];
+				this->mapPending->models[i]->partTextures = (UINT *)this->mapPending->data[i];
 			} else {
-				self->pending->models[i] = NULL;
+				this->mapPending->models[i] = NULL;
 			}
-			self->pending->modelCount++;
+			this->mapPending->modelCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		self->state = 0x16;
+		this->mapState = 0x16;
 		break;
 	case 0x16:
-		self->pending->prevNext = self->tail;
-		*self->tail = self->pending;
-		self->tail = &self->pending->next;
-		self->pending = NULL;
-		virtualFree(self->file);
-		self->file = NULL;
-		self->state = 0x17;
+		this->mapPending->prevNext = this->mapTail;
+		*this->mapTail = this->mapPending;
+		this->mapTail = &this->mapPending->next;
+		this->mapPending = NULL;
+		virtualFree(this->mapFile);
+		this->mapFile = NULL;
+		this->mapState = 0x17;
 		break;
 	case 0x17:
-		self->readPending = FALSE;
+		this->mapReadPending = FALSE;
 		return TRUE;
 	}
 	return FALSE;
@@ -300,27 +291,25 @@ BOOL FileManager::readMap() {
 
 // Address: 0x00035DC0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Discards a partial map and unlinks the requested resident map.
 void FileManager::freeMap(UINT id) {
-	MapView * self = (MapView *)this;
-	if (self->pending != NULL) {
-		if (self->pending->binTable != NULL) { operator delete(self->pending->binTable); self->pending->binTable = NULL; }
-		if (self->pending->sprites != NULL) { operator delete(self->pending->sprites); self->pending->sprites = NULL; }
-		if (self->pending->models != NULL) {
-			for (UINT i = 0; i < self->pending->modelCount; i++) delete self->pending->models[i];
-			operator delete(self->pending->models); self->pending->models = NULL;
+	if (this->mapPending != NULL) {
+		if (this->mapPending->binTable != NULL) { operator delete(this->mapPending->binTable); this->mapPending->binTable = NULL; }
+		if (this->mapPending->sprites != NULL) { operator delete(this->mapPending->sprites); this->mapPending->sprites = NULL; }
+		if (this->mapPending->models != NULL) {
+			for (UINT i = 0; i < this->mapPending->modelCount; i++) delete this->mapPending->models[i];
+			operator delete(this->mapPending->models); this->mapPending->models = NULL;
 		}
-		if (self->pending->data != NULL) { operator delete(self->pending->data); self->pending->data = NULL; }
-		if (self->pending->textures != NULL) {
-			for (UINT i = 0; i < self->pending->textureCount; i++) g_textureSlots.ReleaseTexture(self->pending->textures[i]);
-			operator delete(self->pending->textures); self->pending->textures = NULL;
+		if (this->mapPending->data != NULL) { operator delete(this->mapPending->data); this->mapPending->data = NULL; }
+		if (this->mapPending->textures != NULL) {
+			for (UINT i = 0; i < this->mapPending->textureCount; i++) g_textureSlots.ReleaseTexture(this->mapPending->textures[i]);
+			operator delete(this->mapPending->textures); this->mapPending->textures = NULL;
 		}
-		if (self->pending->file != NULL) { VirtualFree(self->pending->file, 0, 0x8000); self->pending->file = NULL; }
-		operator delete(self->pending); self->pending = NULL;
-		if (self->file != NULL) { VirtualFree(self->file, 0, 0x8000); self->file = NULL; }
+		if (this->mapPending->file != NULL) { VirtualFree(this->mapPending->file, 0, 0x8000); this->mapPending->file = NULL; }
+		operator delete(this->mapPending); this->mapPending = NULL;
+		if (this->mapFile != NULL) { VirtualFree(this->mapFile, 0, 0x8000); this->mapFile = NULL; }
 	}
-	for (MapRecord * p = self->list; p != NULL; p = p->next) {
+	for (MapRecord * p = this->mapList; p != NULL; p = p->next) {
 		if (p->id != id) continue;
 		if (p->binTable != NULL) { operator delete(p->binTable); p->binTable = NULL; }
 		if (p->sprites != NULL) { operator delete(p->sprites); p->sprites = NULL; }
@@ -336,53 +325,49 @@ void FileManager::freeMap(UINT id) {
 		if (p->file != NULL) { VirtualFree(p->file, 0, 0x8000); p->file = NULL; }
 		*p->prevNext = p->next;
 		if (p->next != NULL) p->next->prevNext = p->prevNext;
-		else self->tail = p->prevNext;
+		else this->mapTail = p->prevNext;
 		operator delete(p); return;
 	}
 }
 
 // Address: 0x00036050
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the record allocated by a number that is its sizeof)
+// Quality: stand-in (the record allocated by a number that is its sizeof)
 // Starts a new stage, rejecting an id already on the resident list.
 BOOL FileManager::initStage_MAYBE1(UINT stageId) {
-	StageView * self = (StageView *)this;
-	for (StagePtrs * p = self->stages; p; p = p->next) if (p->stageId == stageId) return FALSE;
-	self->stgBinLoadState = 0; self->stageId = stageId;
+	for (StagePtrs * p = this->stages; p; p = p->next) if (p->stageId == stageId) return FALSE;
+	this->stgBinLoadState = 0; this->stageId = stageId;
 	StagePtrs * entry = (StagePtrs *)operator new(0x14);
-	self->stagePtrs = entry;
+	this->stagePtrs = entry;
 	memset(entry, 0, 0x14);
 	return TRUE;
 }
 
 // Address: 0x000360B0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStage_MAYBE1(UINT stageId) {
-	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return TRUE;
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) if (p->stageId == stageId) return TRUE;
 	return FALSE;
 }
 
 // Address: 0x000360E0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 StageBin * FileManager::getStage_MAYBE1(UINT stageId, UINT y, UINT z) {
-	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin;
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin;
 	return NULL;
 }
 
 // Address: 0x00036110
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the stage file's header read as indexed words)
+// Quality: stand-in (the stage file's header read as indexed words)
 // Begins the remaining groups of an already resident stage.
 BOOL FileManager::initStage_MAYBE2(UINT stageId) {
-	StageView * self = (StageView *)this;
-	for (StagePtrs * p = self->stages; p != NULL; p = p->next) {
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) {
 		if (p->stageId == stageId) {
 			if (p->stageBin->IsGroupLoaded(1)) return FALSE;
-			self->stgBinLoadState = 0; self->stageId = stageId;
-			self->nextModelSet = ((UINT *)p->stageBin->fileBuf)[8];
-			self->modelSetEnd = ((UINT *)p->stageBin->fileBuf)[9]; self->stagePtrs = p;
+			this->stgBinLoadState = 0; this->stageId = stageId;
+			this->stageNextModelSet = ((UINT *)p->stageBin->fileBuf)[8];
+			this->stageModelSetEnd = ((UINT *)p->stageBin->fileBuf)[9]; this->stagePtrs = p;
 			return TRUE;
 		}
 	}
@@ -391,9 +376,8 @@ BOOL FileManager::initStage_MAYBE2(UINT stageId) {
 
 // Address: 0x00036190
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStage_MAYBE2(UINT stageId) {
-	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin->IsGroupLoaded(1);
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin->IsGroupLoaded(1);
 	return FALSE;
 }
 
@@ -403,9 +387,8 @@ BOOL FileManager::getStage_MAYBE2(UINT stageId, UINT y, UINT z) { return FALSE; 
 
 // Address: 0x000361D0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void FileManager::freeStage_MAYBE2(UINT id) {
-	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == id) {
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) if (p->stageId == id) {
 		if (p->stageBin == NULL) return;
 		p->stageBin->ReleaseGroup(1); return;
 	}
@@ -413,10 +396,9 @@ void FileManager::freeStage_MAYBE2(UINT id) {
 
 // Address: 0x00036210
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // The custom-stage drive is used for major 4 and minor ids outside 0..5.
 void FileManager::makeStagePath(char * dst, char * suffix) {
-	UINT id = ((StageView *)this)->stageId;
+	UINT id = this->stageId;
 	UINT major = (id >> 16) % 10;
 	UINT minor = (id & 0xFFFF) % 10;
 	if (major != 4 && minor < 6) wsprintf(dst, "D:\\Media\\Stage\\Stg%1d%1d_%s", major, minor, suffix);
@@ -425,103 +407,98 @@ void FileManager::makeStagePath(char * dst, char * suffix) {
 
 // Address: 0x00036280
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the stage file's header read as indexed words)
+// Quality: stand-in (the stage file's header read as indexed words)
 // Each successful operation falls through into the next read step in the same
 // frame. The stage .bin stays resident; textures take ownership of t.bin.
 BOOL FileManager::readStage_MAYBE1() {
-	StageView * self = (StageView *)this;
 	char path[260];
-	switch (self->stgBinLoadState) {
+	switch (this->stgBinLoadState) {
 	case 0:
 		makeStagePath(path, ".bin");
-		if (!BeginReadFromPath(path, &self->stagePtrs->stageBinFileBuf)) break;
-		self->stgBinLoadState = 1;
+		if (!BeginReadFromPath(path, &this->stagePtrs->stageBinFileBuf)) break;
+		this->stgBinLoadState = 1;
 	case 1:
 		if (!CacheHeldFile()) break;
-		self->stagePtrs->stageBin = new StageBin(self->stagePtrs->stageBinFileBuf);
-		self->stgBinLoadState = 2;
+		this->stagePtrs->stageBin = new StageBin(this->stagePtrs->stageBinFileBuf);
+		this->stgBinLoadState = 2;
 	case 2:
 		makeStagePath(path, "t.bin");
-		if (!BeginReadFromPath(path, &self->stageFileBuf)) break;
-		self->stgBinLoadState = 3;
+		if (!BeginReadFromPath(path, &this->stageFileBuf)) break;
+		this->stgBinLoadState = 3;
 	case 3:
 		if (!CacheHeldFile()) break;
-		self->stagePtrs->stageBin->KeepTextureAnimations(self->stageFileBuf);
-		self->stageFileBuf = NULL; self->stgBinLoadState = 4;
+		this->stagePtrs->stageBin->KeepTextureAnimations(this->stageFileBuf);
+		this->stageFileBuf = NULL; this->stgBinLoadState = 4;
 	case 4:
 		makeStagePath(path, "t.dat");
-		if (!BeginReadFromPath(path, &self->stageFileBuf)) break;
-		self->stgBinLoadState = 5;
+		if (!BeginReadFromPath(path, &this->stageFileBuf)) break;
+		this->stgBinLoadState = 5;
 	case 5:
 		if (!CacheHeldFile()) break;
-		self->stagePtrs->stageBin->LoadExtraModels(self->stageFileBuf);
-		VirtualFree(self->stageFileBuf, 0, 0x8000); self->stageFileBuf = NULL;
-		self->stgBinLoadState = 6;
-		self->nextModelSet = ((UINT *)self->stagePtrs->stageBin->fileBuf)[7];
-		self->modelSetEnd = ((UINT *)self->stagePtrs->stageBin->fileBuf)[8];
+		this->stagePtrs->stageBin->LoadExtraModels(this->stageFileBuf);
+		VirtualFree(this->stageFileBuf, 0, 0x8000); this->stageFileBuf = NULL;
+		this->stgBinLoadState = 6;
+		this->stageNextModelSet = ((UINT *)this->stagePtrs->stageBin->fileBuf)[7];
+		this->stageModelSetEnd = ((UINT *)this->stagePtrs->stageBin->fileBuf)[8];
 	case 6:
-		if (self->nextModelSet < self->modelSetEnd) {
-			makeStagePath(path, ""); wsprintf(path, "%s%02d.dat", path, self->nextModelSet);
-			if (!BeginReadFromPath(path, &self->stageFileBuf)) break;
-			self->stgBinLoadState = 7;
+		if (this->stageNextModelSet < this->stageModelSetEnd) {
+			makeStagePath(path, ""); wsprintf(path, "%s%02d.dat", path, this->stageNextModelSet);
+			if (!BeginReadFromPath(path, &this->stageFileBuf)) break;
+			this->stgBinLoadState = 7;
 		} else goto done;
 	case 7:
 		if (CacheHeldFile()) {
-			self->stagePtrs->stageBin->LoadModelSet(self->nextModelSet, (UINT *)self->stageFileBuf);
-			VirtualFree(self->stageFileBuf, 0, 0x8000); self->stageFileBuf = NULL;
-			self->nextModelSet++; self->stgBinLoadState = 6;
+			this->stagePtrs->stageBin->LoadModelSet(this->stageNextModelSet, (UINT *)this->stageFileBuf);
+			VirtualFree(this->stageFileBuf, 0, 0x8000); this->stageFileBuf = NULL;
+			this->stageNextModelSet++; this->stgBinLoadState = 6;
 		}
 		break;
 	case 8: return TRUE;
 	}
 	return FALSE;
 done:
-	self->stagePtrs->prevNext = self->pointerToLinkedList; *self->pointerToLinkedList = self->stagePtrs;
-	self->pointerToLinkedList = &self->stagePtrs->next; self->stagePtrs->stageId = self->stageId;
-	self->stagePtrs = NULL; self->stgBinLoadState = 8; return TRUE;
+	this->stagePtrs->prevNext = this->stagePointerToLinkedList; *this->stagePointerToLinkedList = this->stagePtrs;
+	this->stagePointerToLinkedList = &this->stagePtrs->next; this->stagePtrs->stageId = this->stageId;
+	this->stagePtrs = NULL; this->stgBinLoadState = 8; return TRUE;
 }
 
 // Address: 0x000365C0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // The parameter is compared as an integer key.
 void FileManager::freeStage_MAYBE1(char * path) {
-	StageView * self = (StageView *)this;
-	for (StagePtrs * p = self->stages; p != NULL; p = p->next) {
+	for (StagePtrs * p = this->stages; p != NULL; p = p->next) {
 		if (p->stageId != (UINT)path) continue;
 		delete p->stageBin;
 		if (p->stageBinFileBuf != NULL) VirtualFree(p->stageBinFileBuf, 0, 0x8000);
 		*p->prevNext = p->next;
 		if (p->next != NULL) p->next->prevNext = p->prevNext;
-		else self->pointerToLinkedList = p->prevNext;
+		else this->stagePointerToLinkedList = p->prevNext;
 		operator delete(p); return;
 	}
 }
 
 // Address: 0x00036640
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Reads only the deferred groups of an existing stage.
 BOOL FileManager::readStage_MAYBE2() {
-	StageView * self = (StageView *)this;
 	char path[260];
-	switch (self->stgBinLoadState) {
+	switch (this->stgBinLoadState) {
 	case 0:
-		if (self->nextModelSet < self->modelSetEnd) {
-			makeStagePath(path, ""); wsprintf(path, "%s%02d.dat", path, self->nextModelSet);
-			if (!BeginReadFromPath(path, &self->stageFileBuf)) return FALSE;
-			self->stgBinLoadState = 1;
+		if (this->stageNextModelSet < this->stageModelSetEnd) {
+			makeStagePath(path, ""); wsprintf(path, "%s%02d.dat", path, this->stageNextModelSet);
+			if (!BeginReadFromPath(path, &this->stageFileBuf)) return FALSE;
+			this->stgBinLoadState = 1;
 		} else goto done;
 	case 1:
 		if (CacheHeldFile()) {
-			self->stagePtrs->stageBin->LoadModelSet(self->nextModelSet, (UINT *)self->stageFileBuf);
-			VirtualFree(self->stageFileBuf, 0, 0x8000); self->stageFileBuf = NULL;
-			self->nextModelSet++; self->stgBinLoadState = 0;
+			this->stagePtrs->stageBin->LoadModelSet(this->stageNextModelSet, (UINT *)this->stageFileBuf);
+			VirtualFree(this->stageFileBuf, 0, 0x8000); this->stageFileBuf = NULL;
+			this->stageNextModelSet++; this->stgBinLoadState = 0;
 		}
 		break;
 	case 2: return TRUE;
 	}
 	return FALSE;
 done:
-	self->stagePtrs = NULL; self->stgBinLoadState = 2; return TRUE;
+	this->stagePtrs = NULL; this->stgBinLoadState = 2; return TRUE;
 }

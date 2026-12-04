@@ -18,34 +18,28 @@ char * g_titleFileNames[6] = {
 
 // Address: 0x00038EB0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 BOOL FileManager::initTitle(DWORD id) {
-	TitleView * self = (TitleView *)this;
-	self->titleState = 0;
+	this->titleState = 0;
 	return TRUE;
 }
 
 // Address: 0x00038ED0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Whether the title files are read.
 DWORD FileManager::checkTitle(DWORD id) {
-	TitleView * self = (TitleView *)this;
-	return self->titleLoaded;
+	return this->titleLoaded;
 }
 
 // Address: 0x00038EE0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The models of the title (0) or the playdemo of the title (1), once read.
 void * FileManager::getTitle(UINT id, int kind, DWORD z) {
-	TitleView * self = (TitleView *)this;
-	if (self->titleLoaded != 0) {
+	if (this->titleLoaded != 0) {
 		switch (kind) {
 		case 0:
-			return &self->titleModels;
+			return &this->titleModels;
 		case 1:
-			return &self->playdemo;
+			return &this->playdemo;
 		}
 	}
 	return NULL;
@@ -53,7 +47,6 @@ void * FileManager::getTitle(UINT id, int kind, DWORD z) {
 
 // Address: 0x00038F10
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The entry walk starts at the section and steps over its 16-byte header with entry++
 // (VC7 then copies the section to its own register and adds 0x10 in place; &data->first
 // gives a lea and other registers).
@@ -61,7 +54,6 @@ void * FileManager::getTitle(UINT id, int kind, DWORD z) {
 // is a list of data (a pointer or 0), the second of data that are relocated
 // by RelocateEntries.
 void FileManager::MakeTitleBinTables(void * fileBuf) {
-	TitleView * self = (TitleView *)this;
 	FileSection * file = (FileSection *)fileBuf;
 	FileSectionEntry * fileEntry = &file->first;
 	for (UINT section = 0; section < file->count; section++) {
@@ -72,36 +64,36 @@ void FileManager::MakeTitleBinTables(void * fileBuf) {
 		UINT i;
 		switch (section) {
 		case 1:
-			self->titleBinBCount = data->count;
-			if (self->titleBinBCount > 0) {
-				self->titleBinB = (void **)operator new(self->titleBinBCount * 4);
-				for (i = 0; i < self->titleBinBCount; i++) {
+			this->titleBinBCount = data->count;
+			if (this->titleBinBCount > 0) {
+				this->titleBinB = (void **)operator new(this->titleBinBCount * 4);
+				for (i = 0; i < this->titleBinBCount; i++) {
 					if (entry->size > 0) {
-						self->titleBinB[i] = (BYTE *)data + entry->offset;
-						RelocateEntries(self->titleBinB[i]);
+						this->titleBinB[i] = (BYTE *)data + entry->offset;
+						RelocateEntries(this->titleBinB[i]);
 					} else {
-						self->titleBinB[i] = NULL;
+						this->titleBinB[i] = NULL;
 					}
 					entry = (FileSectionEntry *)((BYTE *)data + entry->next);
 				}
 			} else {
-				self->titleBinB = NULL;
+				this->titleBinB = NULL;
 			}
 			break;
 		case 0:
-			self->titleBinACount = data->count;
-			if (self->titleBinACount > 0) {
-				self->titleBinA = (void **)operator new(self->titleBinACount * 4);
-				for (i = 0; i < self->titleBinACount; i++) {
+			this->titleBinACount = data->count;
+			if (this->titleBinACount > 0) {
+				this->titleBinA = (void **)operator new(this->titleBinACount * 4);
+				for (i = 0; i < this->titleBinACount; i++) {
 					if (entry->size > 0) {
-						self->titleBinA[i] = (BYTE *)data + entry->offset;
+						this->titleBinA[i] = (BYTE *)data + entry->offset;
 					} else {
-						self->titleBinA[i] = NULL;
+						this->titleBinA[i] = NULL;
 					}
 					entry = (FileSectionEntry *)((BYTE *)data + entry->next);
 				}
 			} else {
-				self->titleBinA = NULL;
+				this->titleBinA = NULL;
 			}
 			break;
 		}
@@ -110,89 +102,86 @@ void FileManager::MakeTitleBinTables(void * fileBuf) {
 
 // Address: 0x00039070
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, and the file's first entry at a bare + 0x10)
+// Quality: stand-in (the file's first entry at a bare + 0x10)
 // A FileManager method (it uses ecx).
 // The entries are walked as in 0x38F10 (entry++ over the section header); the one section
 // variable is reused for the second section.
 // Makes the tables of the sections of the title .dat file: the textures
 // (0xFFFFFFFF when a section has no data) and the models.
 void FileManager::MakeTitleDatTables(void * fileBuf) {
-	TitleView * self = (TitleView *)this;
 	FileSectionEntry * fileEntry = (FileSectionEntry *)((BYTE *)fileBuf + 0x10);
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)fileBuf + fileEntry->offset);
 	FileSectionEntry * secondEntry = (FileSectionEntry *)((BYTE *)fileBuf + fileEntry->next);
 	FileSection * section = (FileSection *)entry;
 	entry++;
 	UINT i = 0;
-	self->titleTextureCount = section->count;
-	if (self->titleTextureCount > 0) {
-		self->titleTextures = (DWORD *)operator new(self->titleTextureCount * 4);
-		for (i = 0; i < self->titleTextureCount; i++) {
+	this->titleTextureCount = section->count;
+	if (this->titleTextureCount > 0) {
+		this->titleTextures = (DWORD *)operator new(this->titleTextureCount * 4);
+		for (i = 0; i < this->titleTextureCount; i++) {
 			if (entry->size > 0) {
-				self->titleTextures[i] = g_textureSlots.ParseTexture((BYTE *)section + entry->offset);
+				this->titleTextures[i] = g_textureSlots.ParseTexture((BYTE *)section + entry->offset);
 			} else {
-				self->titleTextures[i] = 0xFFFFFFFF;
+				this->titleTextures[i] = 0xFFFFFFFF;
 			}
 			entry = (FileSectionEntry *)((BYTE *)section + entry->next);
 		}
 	} else {
-		self->titleTextures = NULL;
+		this->titleTextures = NULL;
 	}
 	entry = (FileSectionEntry *)((BYTE *)fileBuf + secondEntry->offset);
 	section = (FileSection *)entry;
 	entry++;
-	self->titleModelCount = section->count;
-	if (self->titleModelCount > 0) {
-		self->titleModels = (Progress **)operator new(self->titleModelCount * 4);
-		for (i = 0; i < self->titleModelCount; i++) {
+	this->titleModelCount = section->count;
+	if (this->titleModelCount > 0) {
+		this->titleModels = (Progress **)operator new(this->titleModelCount * 4);
+		for (i = 0; i < this->titleModelCount; i++) {
 			if (entry->size > 0) {
 				BYTE * data = (BYTE *)section + entry->offset + 0x10;
 				RelocateModels((BYTE *)section + entry->offset, data);
-				self->titleModels[i] = new Progress;
-				self->titleModels[i]->flags &= ~0x40;
-				self->titleModels[i]->flags |= 0x40;
-				self->titleModels[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				self->titleModels[i]->flags &= ~1;
-				self->titleModels[i]->flags &= ~8;
+				this->titleModels[i] = new Progress;
+				this->titleModels[i]->flags &= ~0x40;
+				this->titleModels[i]->flags |= 0x40;
+				this->titleModels[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				this->titleModels[i]->flags &= ~1;
+				this->titleModels[i]->flags &= ~8;
 			} else {
-				self->titleModels[i] = NULL;
+				this->titleModels[i] = NULL;
 			}
 			entry = (FileSectionEntry *)((BYTE *)section + entry->next);
 		}
 	} else {
-		self->titleModels = NULL;
+		this->titleModels = NULL;
 	}
 }
 
 // Address: 0x00039260
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Keeps the header of the title playdemo file and relocates the pointers of
 // its entries (offsets from the start of the file); the same as KeepPlayDemo
 // does for the ending.
 void FileManager::KeepTitlePlayDemo(void * fileBuf) {
-	TitleView * self = (TitleView *)this;
 	UINT * demo = (UINT *)fileBuf;
-	self->playdemo.count = demo[0];
-	self->playdemo.chapterAndMission = demo[1];
-	self->playdemo.charId0 = demo[2];
-	self->playdemo.charId1 = demo[3];
-	self->playdemo.charId2 = demo[4];
-	self->playdemo.charId3 = demo[5];
-	self->playdemo.entries = (PlaydemoEntry *)(demo + 6);
-	for (UINT i = 0; i < self->playdemo.count; i++) {
+	this->playdemo.count = demo[0];
+	this->playdemo.chapterAndMission = demo[1];
+	this->playdemo.charId0 = demo[2];
+	this->playdemo.charId1 = demo[3];
+	this->playdemo.charId2 = demo[4];
+	this->playdemo.charId3 = demo[5];
+	this->playdemo.entries = (PlaydemoEntry *)(demo + 6);
+	for (UINT i = 0; i < this->playdemo.count; i++) {
 		for (UINT k = 0; k < 4; k++) {
-			if (self->playdemo.entries[i].parts[k] != NULL) {
-				self->playdemo.entries[i].parts[k] = (PlaydemoPart *)((BYTE *)self->playdemo.entries[i].parts[k] + (UINT)demo);
-				self->playdemo.entries[i].parts[k]->dataPointer = &self->playdemo.entries[i].parts[k]->data;
+			if (this->playdemo.entries[i].parts[k] != NULL) {
+				this->playdemo.entries[i].parts[k] = (PlaydemoPart *)((BYTE *)this->playdemo.entries[i].parts[k] + (UINT)demo);
+				this->playdemo.entries[i].parts[k]->dataPointer = &this->playdemo.entries[i].parts[k]->data;
 			}
 		}
-		if (self->playdemo.entries[i].textures != NULL) {
-			self->playdemo.entries[i].textures = (PlaydemoTexture *)((BYTE *)self->playdemo.entries[i].textures + (UINT)demo);
-			for (UINT t = 0; t < self->playdemo.entries[i].textureCount; t++) {
-				if (self->playdemo.entries[i].textures[t].cameraMotion != NULL) {
-					self->playdemo.entries[i].textures[t].cameraMotion = (BYTE *)self->playdemo.entries[i].textures[t].cameraMotion + (UINT)demo;
-					RelocateCameraMotion(self->playdemo.entries[i].textures[t].cameraMotion);
+		if (this->playdemo.entries[i].textures != NULL) {
+			this->playdemo.entries[i].textures = (PlaydemoTexture *)((BYTE *)this->playdemo.entries[i].textures + (UINT)demo);
+			for (UINT t = 0; t < this->playdemo.entries[i].textureCount; t++) {
+				if (this->playdemo.entries[i].textures[t].cameraMotion != NULL) {
+					this->playdemo.entries[i].textures[t].cameraMotion = (BYTE *)this->playdemo.entries[i].textures[t].cameraMotion + (UINT)demo;
+					RelocateCameraMotion(this->playdemo.entries[i].textures[t].cameraMotion);
 				}
 			}
 		}
@@ -201,62 +190,60 @@ void FileManager::KeepTitlePlayDemo(void * fileBuf) {
 
 // Address: 0x00039410
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Reads the title files of the language: Title\<language>.dat (textures and
 // models), <language>.bin, then playdemoNN.dat; the last state binds the
 // models to their data.
 BOOL FileManager::readTitle() {
-	TitleView * self = (TitleView *)this;
 	char path[256];
-	switch (self->titleState) {
+	switch (this->titleState) {
 	case 0:
-		if (self->titleLoaded != 0) {
+		if (this->titleLoaded != 0) {
 			return TRUE;
 		}
 		wsprintf(path, "A:\\Media\\Title\\%s.dat", g_titleFileNames[g_Language.Get()]);
-		if (!this->BeginReadFromPath(path, &self->titleDat)) {
+		if (!this->BeginReadFromPath(path, &this->titleDat)) {
 			return FALSE;
 		}
-		self->titleState = 1;
+		this->titleState = 1;
 	case 1:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->MakeTitleDatTables(self->titleDat);
-		VirtualFree(self->titleDat, 0, MEM_RELEASE);
-		self->titleDat = NULL;
-		self->titleState = 2;
+		this->MakeTitleDatTables(this->titleDat);
+		VirtualFree(this->titleDat, 0, MEM_RELEASE);
+		this->titleDat = NULL;
+		this->titleState = 2;
 	case 2:
 		wsprintf(path, "A:\\Media\\Title\\%s.bin", g_titleFileNames[g_Language.Get()]);
-		if (!this->BeginReadFromPath(path, &self->titleBin)) {
+		if (!this->BeginReadFromPath(path, &this->titleBin)) {
 			return FALSE;
 		}
-		self->titleState = 3;
+		this->titleState = 3;
 	case 3:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->MakeTitleBinTables(self->titleBin);
-		self->titleState = 4;
+		this->MakeTitleBinTables(this->titleBin);
+		this->titleState = 4;
 	case 4:
 		wsprintf(path, "A:\\Media\\Title\\playdemo%02d.dat", g_lpActMan->GetGlobal((eGLOBAL)8));
-		if (!this->BeginReadFromPath(path, &self->playdemo.file)) {
+		if (!this->BeginReadFromPath(path, &this->playdemo.file)) {
 			return FALSE;
 		}
-		self->titleState = 5;
+		this->titleState = 5;
 	case 5:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->KeepTitlePlayDemo(self->playdemo.file);
-		self->titleState = 6;
+		this->KeepTitlePlayDemo(this->playdemo.file);
+		this->titleState = 6;
 	case 6:
-		for (UINT i = 0; i < self->titleModelCount; i++) {
-			if (self->titleModels[i] != NULL) {
-				self->titleModels[i]->partTextures = (UINT *)self->titleBinA[i];
+		for (UINT i = 0; i < this->titleModelCount; i++) {
+			if (this->titleModels[i] != NULL) {
+				this->titleModels[i]->partTextures = (UINT *)this->titleBinA[i];
 			}
 		}
-		self->titleLoaded = TRUE;
+		this->titleLoaded = TRUE;
 		return TRUE;
 	default:
 		return FALSE;
@@ -265,41 +252,39 @@ BOOL FileManager::readTitle() {
 
 // Address: 0x00039620
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Frees the title files.
 void FileManager::freeTitle(DWORD id) {
-	TitleView * self = (TitleView *)this;
-	self->titleLoaded = FALSE;
-	if (self->titleBinB != NULL) {
-		operator delete(self->titleBinB);
-		self->titleBinB = NULL;
+	this->titleLoaded = FALSE;
+	if (this->titleBinB != NULL) {
+		operator delete(this->titleBinB);
+		this->titleBinB = NULL;
 	}
-	if (self->titleBinA != NULL) {
-		operator delete(self->titleBinA);
-		self->titleBinA = NULL;
+	if (this->titleBinA != NULL) {
+		operator delete(this->titleBinA);
+		this->titleBinA = NULL;
 	}
-	if (self->titleModels != NULL) {
-		for (UINT i = 0; i < self->titleModelCount; i++) {
-			if (self->titleModels[i] != NULL) {
-				delete self->titleModels[i];
+	if (this->titleModels != NULL) {
+		for (UINT i = 0; i < this->titleModelCount; i++) {
+			if (this->titleModels[i] != NULL) {
+				delete this->titleModels[i];
 			}
 		}
-		operator delete(self->titleModels);
-		self->titleModels = NULL;
+		operator delete(this->titleModels);
+		this->titleModels = NULL;
 	}
-	if (self->titleTextures != NULL) {
-		for (UINT i = 0; i < self->titleTextureCount; i++) {
-			g_textureSlots.ReleaseTexture(self->titleTextures[i]);
+	if (this->titleTextures != NULL) {
+		for (UINT i = 0; i < this->titleTextureCount; i++) {
+			g_textureSlots.ReleaseTexture(this->titleTextures[i]);
 		}
-		operator delete(self->titleTextures);
-		self->titleTextures = NULL;
+		operator delete(this->titleTextures);
+		this->titleTextures = NULL;
 	}
-	if (self->playdemo.file != NULL) {
-		VirtualFree(self->playdemo.file, 0, MEM_RELEASE);
-		self->playdemo.file = NULL;
+	if (this->playdemo.file != NULL) {
+		VirtualFree(this->playdemo.file, 0, MEM_RELEASE);
+		this->playdemo.file = NULL;
 	}
-	if (self->titleBin != NULL) {
-		VirtualFree(self->titleBin, 0, MEM_RELEASE);
-		self->titleBin = NULL;
+	if (this->titleBin != NULL) {
+		VirtualFree(this->titleBin, 0, MEM_RELEASE);
+		this->titleBin = NULL;
 	}
 }

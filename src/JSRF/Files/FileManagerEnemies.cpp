@@ -9,9 +9,7 @@ image though readEnemy is not held back: so freeEnemy and the initializers are t
 #include "../Core/CTextureSlots.hpp"
 
 // Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
-#define ENEMIES ((PeopleRecord *)this->enemyRecords)
 
-#define ENEMY_FLAGS (((EnemyReader *)&this->enemyReader[0])->modelFlags)
 
 // Address: 0x00027CD0
 // Status: matching
@@ -60,11 +58,11 @@ static UINT ChooseStage1Operation(UINT flags, Progress * progress) {
 
 // Address: 0x00027D40
 // Status: matching
-// Quality: stand-in (the reader is a byte member viewed as a struct through a cast, and the state written as the mask arithmetic of a compiled conditional)
+// Quality: stand-in (the state written as the mask arithmetic of a compiled conditional)
 // Starts the read of an enemy: the table of initializers prepares it (its
 // sections are read by the loaders that follow).
 BOOL FileManager::initEnemy(UINT id) {
-	EnemyReader & reader = *(EnemyReader *)&this->enemyReader[0];
+	EnemyReader & reader = this->enemyReader;
 	reader.enemyId = id;
 	reader.state = (g_EnemySoundFileMap[id] != -1) - 1 & 2;
 	(this->*enemyInitializers[id])();
@@ -73,24 +71,21 @@ BOOL FileManager::initEnemy(UINT id) {
 
 // Address: 0x00027D70
 // Status: matching
-// Quality: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 BOOL FileManager::checkEnemy(UINT id) {
-	return ENEMIES[id].present;
+	return this->enemyRecords[id].present;
 }
 
 // Address: 0x00027D90
 // Status: matching
-// Quality: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 void * FileManager::getEnemy(UINT id, UINT y, UINT z) {
-	if (ENEMIES[id].present != 0) {
-		return &ENEMIES[id];
+	if (this->enemyRecords[id].present != 0) {
+		return &this->enemyRecords[id];
 	}
 	return NULL;
 }
 
 // Address: 0x00027DC0
 // Status: matching
-// Quality: stand-in (the record reached at the raw offset this + id * 0x30 + 0x278, and the reader through a cast over a byte member)
 // Each section loop counts with its own variable declared in its for statement (i, j, k):
 // VC7 then keeps the 0 of the whole function in ebp (the outer count test, the switch, the
 // count tests and NULL stores of every case, and case 0's compares after operator new) and
@@ -103,7 +98,7 @@ void * FileManager::getEnemy(UINT id, UINT y, UINT z) {
 // its record: the first section's entries are kept as they are, those of the second are
 // relocated by RelocateEntries, the third's by the collision manager.
 void FileManager::ReadEnemySections(void * file) {
-	PeopleRecord * record = (PeopleRecord *)((BYTE *)this + ((EnemyReader *)&this->enemyReader[0])->enemyId * 0x30 + 0x278);
+	PeopleRecord * record = &this->enemyRecords[this->enemyReader.enemyId];
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	UINT n = 0;
 	UINT count;
@@ -174,7 +169,7 @@ void FileManager::ReadEnemySections(void * file) {
 
 // Address: 0x00027F70
 // Status: matching
-// Quality: stand-in (the record reached at the raw offset this + id * 0x30 + 0x278, the reader through a cast over a byte member, and one flag byte read through a BYTE cast)
+// Quality: stand-in (one flag byte read through a BYTE cast)
 // One section pointer serves both sections (`section = (BYTE *)item++;`, see ReadEnemySections):
 // the model section then shares the texture section's stack slot as in the original. The
 // texture keys are `new DWORD[count]`: with operator new(count * 4) VC7 loads the file into
@@ -189,7 +184,7 @@ void FileManager::ReadEnemySections(void * file) {
 void FileManager::ReadEnemyModels(void * file) {
 	EnemyModelFile * header = (EnemyModelFile *)file;
 	FileSectionEntry * item = (FileSectionEntry *)((BYTE *)file + header->texturesOffset);
-	PeopleRecord * record = (PeopleRecord *)((BYTE *)this + ((EnemyReader *)&this->enemyReader[0])->enemyId * 0x30 + 0x278);
+	PeopleRecord * record = &this->enemyRecords[this->enemyReader.enemyId];
 	UINT i;
 	BYTE * section = (BYTE *)item++;
 	UINT f;
@@ -221,21 +216,21 @@ void FileManager::ReadEnemyModels(void * file) {
 				if (item->size > 0) {
 					void * data = section + item->offset + 0x10;
 					RelocateModels(section + item->offset, data);
-					if ((ENEMY_FLAGS[i] & 8) != 0) {
+					if ((this->enemyReader.modelFlags[i] & 8) != 0) {
 						CSkinProgress * skin = new CSkinProgress;
 						skin->flags &= ~2;
-						skin->flags |= (ENEMY_FLAGS[i] & 1) << 1;
+						skin->flags |= (this->enemyReader.modelFlags[i] & 1) << 1;
 						skin->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
 						record->models[i] = skin;
-					} else if ((ENEMY_FLAGS[i] & 0x10) != 0) {
+					} else if ((this->enemyReader.modelFlags[i] & 0x10) != 0) {
 						CGizaProgress_MAYBE * big = new CGizaProgress_MAYBE;
 						big->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
 						record->models[i] = big;
-					} else if ((ENEMY_FLAGS[i] & 0x40) != 0) {
+					} else if ((this->enemyReader.modelFlags[i] & 0x40) != 0) {
 						CLayeredProgress_MAYBE * shaded = new CLayeredProgress_MAYBE;
 						shaded->flags &= ~4;
-						shaded->flags |= ENEMY_FLAGS[i] & 4;
-						f = ENEMY_FLAGS[i];
+						shaded->flags |= this->enemyReader.modelFlags[i] & 4;
+						f = this->enemyReader.modelFlags[i];
 						if (!((BYTE)f & 0x80)) {
 							f = f >> 8 & 1;
 						} else {
@@ -243,14 +238,14 @@ void FileManager::ReadEnemyModels(void * file) {
 						}
 						shaded->shaderIndex = f;
 						shaded->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-						shaded->drawMode = ChooseStage1Operation(ENEMY_FLAGS[i], shaded);
+						shaded->drawMode = ChooseStage1Operation(this->enemyReader.modelFlags[i], shaded);
 						shaded->stage23Key = 0x102;
 						record->models[i] = shaded;
-					} else if ((ENEMY_FLAGS[i] & 0x2000) != 0) {
+					} else if ((this->enemyReader.modelFlags[i] & 0x2000) != 0) {
 						CWeightedProgress_MAYBE * shaded = new CWeightedProgress_MAYBE;
 						shaded->flags &= ~4;
-						shaded->flags |= ENEMY_FLAGS[i] & 4;
-						f = ENEMY_FLAGS[i];
+						shaded->flags |= this->enemyReader.modelFlags[i] & 4;
+						f = this->enemyReader.modelFlags[i];
 						if (!((BYTE)f & 0x80)) {
 							f = f >> 8 & 1;
 						} else {
@@ -258,16 +253,16 @@ void FileManager::ReadEnemyModels(void * file) {
 						}
 						shaded->shaderIndex = f;
 						shaded->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-						shaded->drawMode = ChooseStage1Operation(ENEMY_FLAGS[i], shaded);
+						shaded->drawMode = ChooseStage1Operation(this->enemyReader.modelFlags[i], shaded);
 						shaded->stage2Key = 0x102;
 						record->models[i] = shaded;
 					} else {
 						record->models[i] = new Progress;
 						record->models[i]->flags &= ~2;
-						record->models[i]->flags |= (ENEMY_FLAGS[i] & 1) << 1;
+						record->models[i]->flags |= (this->enemyReader.modelFlags[i] & 1) << 1;
 						record->models[i]->flags &= ~4;
-						record->models[i]->flags |= ENEMY_FLAGS[i] & 4;
-						f = ENEMY_FLAGS[i];
+						record->models[i]->flags |= this->enemyReader.modelFlags[i] & 4;
+						f = this->enemyReader.modelFlags[i];
 						if (!((BYTE)f & 0x80)) {
 							f = f >> 8 & 1;
 						} else {
@@ -275,25 +270,25 @@ void FileManager::ReadEnemyModels(void * file) {
 						}
 						record->models[i]->shaderIndex = f;
 						record->models[i]->flags &= ~0x40;
-						record->models[i]->flags |= ENEMY_FLAGS[i] >> 9 & 0x40;
+						record->models[i]->flags |= this->enemyReader.modelFlags[i] >> 9 & 0x40;
 						record->models[i]->flags &= ~0x10;
-						record->models[i]->flags |= (ENEMY_FLAGS[i] & 2) << 3;
+						record->models[i]->flags |= (this->enemyReader.modelFlags[i] & 2) << 3;
 						record->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-						record->models[i]->drawMode = ChooseStage1Operation(ENEMY_FLAGS[i], record->models[i]);
+						record->models[i]->drawMode = ChooseStage1Operation(this->enemyReader.modelFlags[i], record->models[i]);
 					}
 					record->models[i]->flags &= ~0x80;
-					record->models[i]->flags |= ENEMY_FLAGS[i] >> 1 & 0x80;
+					record->models[i]->flags |= this->enemyReader.modelFlags[i] >> 1 & 0x80;
 					record->models[i]->flags &= ~8;
-					record->models[i]->flags |= ENEMY_FLAGS[i] >> 0xB & 8;
+					record->models[i]->flags |= this->enemyReader.modelFlags[i] >> 0xB & 8;
 					record->models[i]->flags &= ~0x10;
-					record->models[i]->flags |= (ENEMY_FLAGS[i] & 2) << 3;
-					if (!(((BYTE *)&ENEMY_FLAGS[i])[2] & 1)) {
+					record->models[i]->flags |= (this->enemyReader.modelFlags[i] & 2) << 3;
+					if (!(((BYTE *)&this->enemyReader.modelFlags[i])[2] & 1)) {
 						record->models[i]->stage1Key = TextureKeyForKind(0);
 					} else {
 						record->models[i]->stage1Key = TextureKeyForKind(1);
 					}
 					record->models[i]->flags &= ~1;
-					record->models[i]->flags |= ENEMY_FLAGS[i] >> 0xC & 1;
+					record->models[i]->flags |= this->enemyReader.modelFlags[i] >> 0xC & 1;
 				} else {
 					record->models[i] = NULL;
 				}
@@ -308,7 +303,7 @@ void FileManager::ReadEnemyModels(void * file) {
 
 // Address: 0x00028500
 // Status: matching
-// Quality: stand-in (the record frame computed back from the reader's address by the raw offset 0x6F8, and the reader through a cast over a byte member)
+// Quality: stand-in (the record frame computed back from the reader's address by the raw offset 0x6F8)
 // The record's frame (this + id * 0x30, the table offset 0x278 kept in each field access) is
 // computed from the reader's address (this + 0x6F8): only that form gives the original's
 // prologue (lea ecx; shl ecx, 4; lea edi, [ecx+esi] before the state load) and its register
@@ -321,7 +316,7 @@ void FileManager::ReadEnemyModels(void * file) {
 // directions of a light through SetHorizontalNormals.
 BOOL FileManager::readEnemy() {
 	char path[256];
-	EnemyReader & reader = *(EnemyReader *)&this->enemyReader[0];
+	EnemyReader & reader = this->enemyReader;
 	UINT id = reader.enemyId;
 	EnemyRecordFrame * record = (EnemyRecordFrame *)((BYTE *)&reader + id * 0x30 - 0x6F8);
 	switch (reader.state) {

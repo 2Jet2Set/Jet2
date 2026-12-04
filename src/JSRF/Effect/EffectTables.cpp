@@ -15,9 +15,8 @@ own data comes out; EffectModels and EffectView follow.
 // 25-entry table is cleared by a counted loop (memset gives the wrong
 // register order for rep stosd).
 void FileManager::SetupEffectDirectories() {
-	EffectView * self = (EffectView *)this;
-	self->fileBuf = 0;
-	for (int i = 0; i < 25; i++) self->queued[i] = 0;
+	this->effectFileBuf = 0;
+	for (int i = 0; i < 25; i++) this->effectQueued[i] = 0;
 	CacheCreateDirectory("D:\\Media\\Effect\\");
 	CacheCreateDirectory("D:\\Media\\Sounds\\");
 	CacheCreateDirectory("D:\\Media\\Sounds\\SE\\");

@@ -11,29 +11,25 @@ D:\Media\Disp\charicon\charNN.dat) and the SprNorm sprite files (eFILETYPE 10).
 #include "Language.hpp"
 
 // The members of FileManager used here, by offset (its declaration holds them unnamed)
-#define ICONS ((CharIconView *)this)
-#define SPRNORM ((SprNormView *)this)
 
 extern UINT charIdToIcon_MAYBE[24];             // the icon file of each player
 extern ePLAYERCHARID someCharIdMapping[24];      // the player of each character id
 
 // Address: 0x00033B40
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the character icon of one character: queues the read of the icon with this id.
 BOOL FileManager::initCharIcon(UINT id) {
-	ICONS->readState = 10;
-	ICONS->readPending = TRUE;
-	ICONS->iconId = id;
+	this->iconReadState = 10;
+	this->iconReadPending = TRUE;
+	this->iconId = id;
 	return TRUE;
 }
 
 // Address: 0x00033B70
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Check of the character icon files: whether the icon with this id is loaded.
 BOOL FileManager::checkCharIcon(UINT id) {
-	CharIconRecord * icon = ICONS->icons;
+	CharIconRecord * icon = this->icons;
 	while (icon != NULL) {
 		if (icon->id == id) {
 			return TRUE;
@@ -45,10 +41,9 @@ BOOL FileManager::checkCharIcon(UINT id) {
 
 // Address: 0x00033BA0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the character icon of one character: the model z (0 to 2) of the icon.
 void * FileManager::getCharIcon(UINT id, UINT y, UINT z) {
-	CharIconRecord * icon = ICONS->icons;
+	CharIconRecord * icon = this->icons;
 	while (icon != NULL) {
 		if (icon->id == id && z < 3) {
 			return icon->models[z];
@@ -60,31 +55,28 @@ void * FileManager::getCharIcon(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033BD0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the character icons of the current players: starts with the first player.
 BOOL FileManager::initCurrentCharIcon_MAYBE(UINT id) {
-	ICONS->readState = 10;
-	ICONS->readPending = TRUE;
-	ICONS->iconId = 0;
+	this->iconReadState = 10;
+	this->iconReadPending = TRUE;
+	this->iconId = 0;
 	return TRUE;
 }
 
 // Address: 0x00033C00
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Check of the character icons of the current players: whether the read is over.
 BOOL FileManager::checkCurrentCharIcon_MAYBE(UINT id) {
-	return ICONS->readPending == 0;
+	return this->iconReadPending == 0;
 }
 
 // Address: 0x00033C10
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the character icons of the current players: the model z (0 to 2) of the icon
 // of the character with this id.
 void * FileManager::getCurrentCharIcon_MAYBE(UINT id, UINT y, UINT z) {
 	UINT icon_id = charIdToIcon_MAYBE[id];
-	CharIconRecord * icon = ICONS->icons;
+	CharIconRecord * icon = this->icons;
 	while (icon != NULL) {
 		if (icon->id == icon_id && z < 3) {
 			return icon->models[z];
@@ -96,7 +88,7 @@ void * FileManager::getCurrentCharIcon_MAYBE(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033C50
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, and the icon allocated and cleared by the number 0x30, not by sizeof)
+// Quality: stand-in (the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icon of one character (D:\Media\Disp\charicon\charNN.dat):
 // a tree of sections, read in steps. The first section holds the two textures, the second
 // three data tables (copied), the third three models (built over the data of the
@@ -114,113 +106,113 @@ BOOL FileManager::readCharIcon() {
 	char path[256];
 	FileSection * section;
 	FileSectionEntry * entry;
-	switch (ICONS->readState) {
+	switch (this->iconReadState) {
 	case 0:
-		ICONS->readState = 1;
+		this->iconReadState = 1;
 	case 1:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 2;
+		this->iconReadState = 2;
 	case 2:
 		for (UINT j = 0; j < 2; j++) {
 			if (entry->size != 0) {
-				ICONS->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
 			} else {
-				ICONS->pendingIcon->textureKeys[j] = 0;
+				this->pendingIcon->textureKeys[j] = 0;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 3;
+		this->iconReadState = 3;
 		break;
 	case 3:
-		ICONS->readState = 4;
+		this->iconReadState = 4;
 	case 4:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 5;
+		this->iconReadState = 5;
 	case 5:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ICONS->pendingIcon->data[j] = operator new(entry->size * 4);
-				memcpy(ICONS->pendingIcon->data[j], (void *)entry->offset, entry->size);
+				this->pendingIcon->data[j] = operator new(entry->size * 4);
+				memcpy(this->pendingIcon->data[j], (void *)entry->offset, entry->size);
 			} else {
-				ICONS->pendingIcon->data[j] = NULL;
+				this->pendingIcon->data[j] = NULL;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 6;
+		this->iconReadState = 6;
 		break;
 	case 6:
-		ICONS->readState = 7;
+		this->iconReadState = 7;
 	case 7:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 8;
+		this->iconReadState = 8;
 	case 8:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
 				void * node = (void *)(entry->offset + 0x10);
 				RelocateModels((void *)entry->offset, node);
-				ICONS->pendingIcon->models[j] = new Progress;
-				ICONS->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)node);
-				ICONS->pendingIcon->models[j]->partTextures = (UINT *)ICONS->pendingIcon->data[j];
-				ICONS->pendingIcon->models[j]->flags &= ~1;
+				this->pendingIcon->models[j] = new Progress;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)node);
+				this->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->data[j];
+				this->pendingIcon->models[j]->flags &= ~1;
 			} else {
-				ICONS->pendingIcon->models[j] = NULL;
+				this->pendingIcon->models[j] = NULL;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 9;
+		this->iconReadState = 9;
 		break;
 	case 9:
-		ICONS->pendingIcon->ptrToNextOfPrev = ICONS->ptrToNextOfLastIcon;
-		*ICONS->ptrToNextOfLastIcon = ICONS->pendingIcon;
-		ICONS->ptrToNextOfLastIcon = &ICONS->pendingIcon->next;
-		ICONS->pendingIcon = NULL;
-		VirtualFree(ICONS->fileBuf, 0, MEM_RELEASE);
-		ICONS->fileBuf = NULL;
-		ICONS->readState = 0xC;
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);
+		this->iconFileBuf = NULL;
+		this->iconReadState = 0xC;
 		break;
 	case 10: {
-		CharIconRecord * icon = ICONS->icons;
+		CharIconRecord * icon = this->icons;
 		while (icon != NULL) {
-			if (icon->id == ICONS->iconId) {
-				ICONS->readState = 0xC;
+			if (icon->id == this->iconId) {
+				this->iconReadState = 0xC;
 				return FALSE;
 			}
 			icon = icon->next;
 		}
-		ICONS->pendingIcon = (CharIconRecord *)operator new(0x30);
-		memset(ICONS->pendingIcon, 0, 0x30);
-		ICONS->pendingIcon->id = ICONS->iconId;
-		ICONS->pendingIcon->current = FALSE;
-		wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", ICONS->pendingIcon->id);
-		if (this->BeginReadFromPath(path, &ICONS->fileBuf)) {
-			ICONS->readState = 0xB;
+		this->pendingIcon = (CharIconRecord *)operator new(0x30);
+		memset(this->pendingIcon, 0, 0x30);
+		this->pendingIcon->id = this->iconId;
+		this->pendingIcon->current = FALSE;
+		wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", this->pendingIcon->id);
+		if (this->BeginReadFromPath(path, &this->iconFileBuf)) {
+			this->iconReadState = 0xB;
 		}
 		break;
 	}
 	case 0xB:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)ICONS->fileBuf);
-			ICONS->nextSection = &((FileSection *)ICONS->fileBuf)->first;
-			ICONS->readState = 0;
+			RelocateSection((FileSection *)this->iconFileBuf);
+			this->iconNextSection = &((FileSection *)this->iconFileBuf)->first;
+			this->iconReadState = 0;
 		}
 		break;
 	case 0xC:
-		ICONS->readPending = FALSE;
+		this->iconReadPending = FALSE;
 		return TRUE;
 	}
 	return FALSE;
@@ -228,7 +220,6 @@ BOOL FileManager::readCharIcon() {
 
 // Address: 0x00034070
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Free function of the character icon of one character: drops the read in progress
 // (the icon being built and its file), then the icon with this id unless it is held for
 // the current players. An icon is released as its models, data copies and textures.
@@ -237,29 +228,29 @@ BOOL FileManager::readCharIcon() {
 // other registers).
 void FileManager::freeCharIcon(UINT id) {
 	ReleaseSpeakerWindow(id);
-	if (ICONS->pendingIcon != NULL) {
+	if (this->pendingIcon != NULL) {
 		for (UINT j = 0; j < 3; j++) {
-			if (ICONS->pendingIcon->models[j] != NULL) {
-				delete ICONS->pendingIcon->models[j];
+			if (this->pendingIcon->models[j] != NULL) {
+				delete this->pendingIcon->models[j];
 			}
 		}
 		for (UINT j = 0; j < 3; j++) {
-			if (ICONS->pendingIcon->data[j] != NULL) {
-				operator delete(ICONS->pendingIcon->data[j]);
+			if (this->pendingIcon->data[j] != NULL) {
+				operator delete(this->pendingIcon->data[j]);
 			}
 		}
 		for (UINT j = 0; j < 2; j++) {
-			g_textureSlots.ReleaseTexture(ICONS->pendingIcon->textureKeys[j]);
+			g_textureSlots.ReleaseTexture(this->pendingIcon->textureKeys[j]);
 		}
-		operator delete(ICONS->pendingIcon);
-		ICONS->pendingIcon = NULL;
-		if (ICONS->fileBuf != NULL) {
-			VirtualFree(ICONS->fileBuf, 0, MEM_RELEASE);
-			ICONS->fileBuf = NULL;
+		operator delete(this->pendingIcon);
+		this->pendingIcon = NULL;
+		if (this->iconFileBuf != NULL) {
+			VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);
+			this->iconFileBuf = NULL;
 		}
 	}
 	CharIconRecord * icon;
-	for (icon = ICONS->icons; icon != NULL; icon = icon->next) {
+	for (icon = this->icons; icon != NULL; icon = icon->next) {
 		if (icon->id == id) break;
 	}
 	if (icon != NULL) {
@@ -281,7 +272,7 @@ void FileManager::freeCharIcon(UINT id) {
 			if (icon->next != NULL) {
 				icon->next->ptrToNextOfPrev = icon->ptrToNextOfPrev;
 			} else {
-				ICONS->ptrToNextOfLastIcon = icon->ptrToNextOfPrev;
+				this->ptrToNextOfLastIcon = icon->ptrToNextOfPrev;
 			}
 			operator delete(icon);
 		}
@@ -290,7 +281,7 @@ void FileManager::freeCharIcon(UINT id) {
 
 // Address: 0x00034200
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, and the icon allocated and cleared by the number 0x30, not by sizeof)
+// Quality: stand-in (the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icons of the current players (the same icon loader as 0x33C50
 // in the states 0 to 9, see there for the states that fall through): the state 10 takes
 // the players one after another (iconId is the player index, up to 0x20 as in the original)
@@ -302,118 +293,118 @@ BOOL FileManager::readCurrentCharIcon_MAYBE() {
 	char path[256];
 	FileSection * section;
 	FileSectionEntry * entry;
-	switch (ICONS->readState) {
+	switch (this->iconReadState) {
 	case 0:
-		ICONS->readState = 1;
+		this->iconReadState = 1;
 	case 1:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 2;
+		this->iconReadState = 2;
 	case 2:
 		for (UINT j = 0; j < 2; j++) {
 			if (entry->size != 0) {
-				ICONS->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
 			} else {
-				ICONS->pendingIcon->textureKeys[j] = 0;
+				this->pendingIcon->textureKeys[j] = 0;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 3;
+		this->iconReadState = 3;
 		break;
 	case 3:
-		ICONS->readState = 4;
+		this->iconReadState = 4;
 	case 4:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 5;
+		this->iconReadState = 5;
 	case 5:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ICONS->pendingIcon->data[j] = operator new(entry->size * 4);
-				memcpy(ICONS->pendingIcon->data[j], (void *)entry->offset, entry->size);
+				this->pendingIcon->data[j] = operator new(entry->size * 4);
+				memcpy(this->pendingIcon->data[j], (void *)entry->offset, entry->size);
 			} else {
-				ICONS->pendingIcon->data[j] = NULL;
+				this->pendingIcon->data[j] = NULL;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 6;
+		this->iconReadState = 6;
 		break;
 	case 6:
-		ICONS->readState = 7;
+		this->iconReadState = 7;
 	case 7:
-		entry = ICONS->nextSection;
-		ICONS->section = (FileSection *)entry->offset;
-		ICONS->nextSection = (FileSectionEntry *)entry->next;
-		RelocateSection(ICONS->section);
-		section = ICONS->section;
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
 		entry = &section->first;
-		ICONS->readState = 8;
+		this->iconReadState = 8;
 	case 8:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
 				void * node = (void *)(entry->offset + 0x10);
 				RelocateModels((void *)entry->offset, node);
-				ICONS->pendingIcon->models[j] = new Progress;
-				ICONS->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)node);
-				ICONS->pendingIcon->models[j]->partTextures = (UINT *)ICONS->pendingIcon->data[j];
-				ICONS->pendingIcon->models[j]->flags &= ~1;
+				this->pendingIcon->models[j] = new Progress;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)node);
+				this->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->data[j];
+				this->pendingIcon->models[j]->flags &= ~1;
 			} else {
-				ICONS->pendingIcon->models[j] = NULL;
+				this->pendingIcon->models[j] = NULL;
 			}
 			entry = (FileSectionEntry *)entry->next;
 		}
-		ICONS->readState = 9;
+		this->iconReadState = 9;
 		break;
 	case 9:
-		ICONS->pendingIcon->ptrToNextOfPrev = ICONS->ptrToNextOfLastIcon;
-		*ICONS->ptrToNextOfLastIcon = ICONS->pendingIcon;
-		ICONS->ptrToNextOfLastIcon = &ICONS->pendingIcon->next;
-		ICONS->pendingIcon = NULL;
-		VirtualFree(ICONS->fileBuf, 0, MEM_RELEASE);
-		ICONS->fileBuf = NULL;
-		ICONS->readState = 10;
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);
+		this->iconFileBuf = NULL;
+		this->iconReadState = 10;
 		break;
 	case 0xC:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)ICONS->fileBuf);
-			ICONS->nextSection = &((FileSection *)ICONS->fileBuf)->first;
-			ICONS->readState = 0;
+			RelocateSection((FileSection *)this->iconFileBuf);
+			this->iconNextSection = &((FileSection *)this->iconFileBuf)->first;
+			this->iconReadState = 0;
 		}
 		break;
 	case 10:
-		while (ICONS->iconId < 0x20) {
-			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + ICONS->iconId));
+		while (this->iconId < 0x20) {
+			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + this->iconId));
 			if (charId != 0xFFFFFFFF) {
 				UINT icon = charIdToIcon_MAYBE[someCharIdMapping[charId]];
 				if (!this->checkCharIcon(icon)) {
-					ICONS->pendingIcon = (CharIconRecord *)operator new(0x30);
-					memset(ICONS->pendingIcon, 0, 0x30);
-					ICONS->pendingIcon->id = icon;
-					ICONS->pendingIcon->current = TRUE;
-					wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", ICONS->pendingIcon->id);
-					if (this->BeginReadFromPath(path, &ICONS->fileBuf)) {
-						ICONS->readState = 0xC;
+					this->pendingIcon = (CharIconRecord *)operator new(0x30);
+					memset(this->pendingIcon, 0, 0x30);
+					this->pendingIcon->id = icon;
+					this->pendingIcon->current = TRUE;
+					wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", this->pendingIcon->id);
+					if (this->BeginReadFromPath(path, &this->iconFileBuf)) {
+						this->iconReadState = 0xC;
 					}
 					break;
 				}
 			}
-			ICONS->iconId++;
+			this->iconId++;
 		}
-		if (ICONS->iconId < 0x20) {
-			ICONS->readState = 0xC;
+		if (this->iconId < 0x20) {
+			this->iconReadState = 0xC;
 			break;
 		}
-		ICONS->readState = 0xD;
+		this->iconReadState = 0xD;
 	case 0xD:
-		ICONS->readPending = FALSE;
+		this->iconReadPending = FALSE;
 		return TRUE;
 	}
 	return FALSE;
@@ -421,33 +412,32 @@ BOOL FileManager::readCurrentCharIcon_MAYBE() {
 
 // Address: 0x00034680
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Free function of the character icons of the current players: drops the read in progress
 // as 0x34070 does, then every icon held for the current players.
 void FileManager::freeCurrentCharIcon_MAYBE(UINT id) {
 	ReleaseSpeakerWindow(charIdToIcon_MAYBE[id]);
-	if (ICONS->pendingIcon != NULL) {
+	if (this->pendingIcon != NULL) {
 		for (UINT j = 0; j < 3; j++) {
-			if (ICONS->pendingIcon->models[j] != NULL) {
-				delete ICONS->pendingIcon->models[j];
+			if (this->pendingIcon->models[j] != NULL) {
+				delete this->pendingIcon->models[j];
 			}
 		}
 		for (UINT j = 0; j < 3; j++) {
-			if (ICONS->pendingIcon->data[j] != NULL) {
-				operator delete(ICONS->pendingIcon->data[j]);
+			if (this->pendingIcon->data[j] != NULL) {
+				operator delete(this->pendingIcon->data[j]);
 			}
 		}
 		for (UINT j = 0; j < 2; j++) {
-			g_textureSlots.ReleaseTexture(ICONS->pendingIcon->textureKeys[j]);
+			g_textureSlots.ReleaseTexture(this->pendingIcon->textureKeys[j]);
 		}
-		operator delete(ICONS->pendingIcon);
-		ICONS->pendingIcon = NULL;
-		if (ICONS->fileBuf != NULL) {
-			VirtualFree(ICONS->fileBuf, 0, MEM_RELEASE);
-			ICONS->fileBuf = NULL;
+		operator delete(this->pendingIcon);
+		this->pendingIcon = NULL;
+		if (this->iconFileBuf != NULL) {
+			VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);
+			this->iconFileBuf = NULL;
 		}
 	}
-	CharIconRecord * icon = ICONS->icons;
+	CharIconRecord * icon = this->icons;
 	while (icon != NULL) {
 		CharIconRecord * next = icon->next;
 		if (icon->current) {
@@ -468,7 +458,7 @@ void FileManager::freeCurrentCharIcon_MAYBE(UINT id) {
 			if (icon->next != NULL) {
 				icon->next->ptrToNextOfPrev = icon->ptrToNextOfPrev;
 			} else {
-				ICONS->ptrToNextOfLastIcon = icon->ptrToNextOfPrev;
+				this->ptrToNextOfLastIcon = icon->ptrToNextOfPrev;
 			}
 			operator delete(icon);
 		}
@@ -478,24 +468,23 @@ void FileManager::freeCurrentCharIcon_MAYBE(UINT id) {
 
 // Address: 0x00034810
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the SprNorm files: starts the read.
 BOOL FileManager::initSprNorm(UINT id) {
-	SPRNORM->readState = 0;
-	SPRNORM->readPending = TRUE;
+	this->sprNormReadState = 0;
+	this->sprNormReadPending = TRUE;
 	return TRUE;
 }
 
 // Address: 0x00034830
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, and an inner test whose two arms return the same value, kept for the branch form)
+// Quality: stand-in (an inner test whose two arms return the same value, kept for the branch form)
 // Check of the SprNorm files: whether they are loaded.
 // The original tests and branches (test; je; mov eax, 1; ret; xor eax, eax; ret) where every
 // single test compiles to setne. The inner test on id with two identical returns gives it
 // (the shape found for 0x2BFF0): VC7 decides setne before it merges identical tails, so the
 // inner test keeps the two returns and then disappears; `id == 0` stands in for the test.
 BOOL FileManager::checkSprNorm(UINT id) {
-	if (SPRNORM->loaded != NULL) {
+	if (this->sprNormLoaded != NULL) {
 		if (id == 0) {
 			return TRUE;
 		}
@@ -506,11 +495,10 @@ BOOL FileManager::checkSprNorm(UINT id) {
 
 // Address: 0x00034850
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the SprNorm files: y selects the table, z the entry: the texture handles
 // (0), the models (1) or the sprite tables (2).
 void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
-	SprNormFiles * files = SPRNORM->loaded;
+	SprNormFiles * files = this->sprNormLoaded;
 	if (files != NULL) {
 		switch (y) {
 		case 0:
@@ -526,7 +514,7 @@ void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
 
 // Address: 0x000348A0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, a dead test of the state with a goto into its block, the table allocated and cleared by the number 0x28, not by sizeof, and a cast written twice)
+// Quality: stand-in (a dead test of the state with a goto into its block, the table allocated and cleared by the number 0x28, not by sizeof, and a cast written twice)
 // The test in state 0x14 is dead, and keeps the zero of the store from being hoisted to the switch head.
 // Reader of the SprNorm files (D:\Media\Disp\SprNorm<language>.bin and .dat, or the plain
 // SprNorm.bin and .dat for the other languages): the .bin holds the sprite data, one entry
@@ -546,14 +534,14 @@ BOOL FileManager::readSprNorm() {
 	char datPath[256];
 	FileSection * section;
 	FileSectionEntry * entry;
-	switch (SPRNORM->readState) {
+	switch (this->sprNormReadState) {
 	case 0:
-		if (SPRNORM->loaded != NULL) {
-			SPRNORM->readState = 0x14;
+		if (this->sprNormLoaded != NULL) {
+			this->sprNormReadState = 0x14;
 		} else {
-			SPRNORM->pending = (SprNormFiles *)operator new(0x28);
-			memset(SPRNORM->pending, 0, 0x28);
-			SPRNORM->readState = 1;
+			this->sprNormPending = (SprNormFiles *)operator new(0x28);
+			memset(this->sprNormPending, 0, 0x28);
+			this->sprNormReadState = 1;
 		}
 		break;
 	case 1:
@@ -573,66 +561,66 @@ BOOL FileManager::readSprNorm() {
 		default:
 			strcpy(binPath, "D:\\Media\\Disp\\SprNorm.bin");
 		}
-		if (this->BeginReadFromPath(binPath, &SPRNORM->fileBuf)) {
-			SPRNORM->readState = 2;
+		if (this->BeginReadFromPath(binPath, &this->sprNormFileBuf)) {
+			this->sprNormReadState = 2;
 		}
 		break;
 	case 2:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)SPRNORM->fileBuf);
-			SPRNORM->nextSection = &((FileSection *)SPRNORM->fileBuf)->first;
-			SPRNORM->readState = 4;
+			RelocateSection((FileSection *)this->sprNormFileBuf);
+			this->sprNormNextSection = &((FileSection *)this->sprNormFileBuf)->first;
+			this->sprNormReadState = 4;
 		}
 		break;
 	case 4:
-		SPRNORM->readState = 5;
+		this->sprNormReadState = 5;
 	case 5:
-		SPRNORM->section = (FileSection *)SPRNORM->nextSection->offset;
-		SPRNORM->nextSection = (FileSectionEntry *)SPRNORM->nextSection->next;
-		RelocateSection(SPRNORM->section);
-		entry = &SPRNORM->section->first;
-		section = SPRNORM->section;
-		SPRNORM->pending->data = (void **)operator new(section->count << 2);
-		SPRNORM->readState = 6;
+		this->sprNormSection = (FileSection *)this->sprNormNextSection->offset;
+		this->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;
+		RelocateSection(this->sprNormSection);
+		entry = &this->sprNormSection->first;
+		section = this->sprNormSection;
+		this->sprNormPending->data = (void **)operator new(section->count << 2);
+		this->sprNormReadState = 6;
 	case 6:
 		for (UINT j = 0; j < section->count; j++) {
 			if (entry->size != 0) {
-				SPRNORM->pending->data[j] = (void *)entry->offset;
+				this->sprNormPending->data[j] = (void *)entry->offset;
 			} else {
-				SPRNORM->pending->data[j] = NULL;
+				this->sprNormPending->data[j] = NULL;
 			}
-			SPRNORM->pending->dataCount++;
+			this->sprNormPending->dataCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		SPRNORM->readState = 7;
+		this->sprNormReadState = 7;
 		break;
 	case 7:
-		SPRNORM->readState = 8;
+		this->sprNormReadState = 8;
 	case 8:
-		SPRNORM->section = (FileSection *)SPRNORM->nextSection->offset;
-		SPRNORM->nextSection = (FileSectionEntry *)SPRNORM->nextSection->next;
-		RelocateSection(SPRNORM->section);
-		entry = &SPRNORM->section->first;
-		section = SPRNORM->section;
-		SPRNORM->pending->sprites = (void **)operator new(section->count << 2);
-		SPRNORM->readState = 9;
+		this->sprNormSection = (FileSection *)this->sprNormNextSection->offset;
+		this->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;
+		RelocateSection(this->sprNormSection);
+		entry = &this->sprNormSection->first;
+		section = this->sprNormSection;
+		this->sprNormPending->sprites = (void **)operator new(section->count << 2);
+		this->sprNormReadState = 9;
 	case 9:
 		for (UINT j = 0; j < section->count; j++) {
 			if (entry->size != 0) {
-				SPRNORM->pending->sprites[j] = (void *)entry->offset;
-				RelocateEntries(SPRNORM->pending->sprites[j]);
+				this->sprNormPending->sprites[j] = (void *)entry->offset;
+				RelocateEntries(this->sprNormPending->sprites[j]);
 			} else {
-				SPRNORM->pending->sprites[j] = NULL;
+				this->sprNormPending->sprites[j] = NULL;
 			}
-			SPRNORM->pending->spriteCount++;
+			this->sprNormPending->spriteCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		SPRNORM->readState = 3;
+		this->sprNormReadState = 3;
 		break;
 	case 3:
-		SPRNORM->pending->common = SPRNORM->fileBuf;
-		SPRNORM->fileBuf = NULL;
-		SPRNORM->readState = 10;
+		this->sprNormPending->common = this->sprNormFileBuf;
+		this->sprNormFileBuf = NULL;
+		this->sprNormReadState = 10;
 	case 10:
 		switch (g_Language.Get()) {
 		case eLANGUAGE_EN:
@@ -650,47 +638,47 @@ BOOL FileManager::readSprNorm() {
 		default:
 			strcpy(datPath, "D:\\Media\\Disp\\SprNorm.dat");
 		}
-		if (this->BeginReadFromPath(datPath, &SPRNORM->fileBuf)) {
-			SPRNORM->readState = 0xB;
+		if (this->BeginReadFromPath(datPath, &this->sprNormFileBuf)) {
+			this->sprNormReadState = 0xB;
 		}
 		break;
 	case 0xB:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)SPRNORM->fileBuf);
-			SPRNORM->nextSection = &((FileSection *)SPRNORM->fileBuf)->first;
-			SPRNORM->readState = 0xD;
+			RelocateSection((FileSection *)this->sprNormFileBuf);
+			this->sprNormNextSection = &((FileSection *)this->sprNormFileBuf)->first;
+			this->sprNormReadState = 0xD;
 		}
 		break;
 	case 0xD:
-		SPRNORM->readState = 0xE;
+		this->sprNormReadState = 0xE;
 	case 0xE:
-		SPRNORM->section = (FileSection *)SPRNORM->nextSection->offset;
-		SPRNORM->nextSection = (FileSectionEntry *)SPRNORM->nextSection->next;
-		RelocateSection(SPRNORM->section);
-		entry = &SPRNORM->section->first;
-		section = SPRNORM->section;
-		SPRNORM->pending->textures = (DWORD *)operator new(section->count << 2);
-		SPRNORM->readState = 0xF;
+		this->sprNormSection = (FileSection *)this->sprNormNextSection->offset;
+		this->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;
+		RelocateSection(this->sprNormSection);
+		entry = &this->sprNormSection->first;
+		section = this->sprNormSection;
+		this->sprNormPending->textures = (DWORD *)operator new(section->count << 2);
+		this->sprNormReadState = 0xF;
 	case 0xF:
 		for (UINT j = 0; j < section->count; j++) {
 			if (entry->size != 0) {
-				SPRNORM->pending->textures[j] = g_textureSlots.ParseTexture((void *)entry->offset);
+				this->sprNormPending->textures[j] = g_textureSlots.ParseTexture((void *)entry->offset);
 			}
-			SPRNORM->pending->textureCount++;
+			this->sprNormPending->textureCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		SPRNORM->readState = 0x10;
+		this->sprNormReadState = 0x10;
 		break;
 	case 0x10:
-		SPRNORM->readState = 0x11;
+		this->sprNormReadState = 0x11;
 	case 0x11:
-		SPRNORM->section = (FileSection *)SPRNORM->nextSection->offset;
-		SPRNORM->nextSection = (FileSectionEntry *)SPRNORM->nextSection->next;
-		RelocateSection(SPRNORM->section);
-		section = SPRNORM->section;
+		this->sprNormSection = (FileSection *)this->sprNormNextSection->offset;
+		this->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;
+		RelocateSection(this->sprNormSection);
+		section = this->sprNormSection;
 		entry = &section->first;
-		SPRNORM->pending->models = (Progress **)operator new(section->count << 2);
-		SPRNORM->readState = 0x12;
+		this->sprNormPending->models = (Progress **)operator new(section->count << 2);
+		this->sprNormReadState = 0x12;
 	case 0x12: {
 		UINT total = 0;
 		FileSectionEntry * sized = entry;
@@ -701,12 +689,12 @@ BOOL FileManager::readSprNorm() {
 			}
 			sized = (FileSectionEntry *)sized->next;
 		}
-		g_drawFactory->CreateEntryList(total, 0, (CBufferEntryList * *)(CBufferEntryList **)&SPRNORM->pending->device);
+		g_drawFactory->CreateEntryList(total, 0, (CBufferEntryList * *)(CBufferEntryList **)&this->sprNormPending->device);
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
 				void * nodes = (void *)(entry->offset + 0x10);
 				RelocateModels((void *)entry->offset, nodes);
-				SPRNORM->pending->models[i] = new Progress;
+				this->sprNormPending->models[i] = new Progress;
 				switch (i) {
 				case 5: case 6: case 7: case 8: case 9: case 0xB:
 				case 0x1C: case 0x1D: case 0x1E: case 0x1F: case 0x20: case 0x21: case 0x22: case 0x23:
@@ -727,50 +715,50 @@ BOOL FileManager::readSprNorm() {
 				case 0xA1: case 0xA2: case 0xA3: case 0xA4: case 0xA5: case 0xA6:
 				case 0xF4: case 0xF5: case 0xF6: case 0xF7: case 0xF8: case 0xF9:
 				case 0xFB: case 0xFC: case 0xFD: case 0x103:
-					SPRNORM->pending->models[i]->flags &= ~0x40;
-					SPRNORM->pending->models[i]->flags |= 0x40;
+					this->sprNormPending->models[i]->flags &= ~0x40;
+					this->sprNormPending->models[i]->flags |= 0x40;
 				}
 				switch (i) {
 				case 0x3A: case 0x90: case 0x96: case 0xFB: case 0xFC: case 0xFD: case 0x103:
-					SPRNORM->pending->models[i]->flags &= ~2;
-					SPRNORM->pending->models[i]->flags |= 2;
-					SPRNORM->pending->models[i]->shaderIndex = 3;
+					this->sprNormPending->models[i]->flags &= ~2;
+					this->sprNormPending->models[i]->flags |= 2;
+					this->sprNormPending->models[i]->shaderIndex = 3;
 				}
-				SPRNORM->pending->models[i]->CreateShared(g_pMGameGLInterface, (CBufferEntryList *)SPRNORM->pending->device, (ProgressNode *)nodes);
-				SPRNORM->pending->models[i]->partTextures = (UINT *)SPRNORM->pending->data[i];
+				this->sprNormPending->models[i]->CreateShared(g_pMGameGLInterface, (CBufferEntryList *)this->sprNormPending->device, (ProgressNode *)nodes);
+				this->sprNormPending->models[i]->partTextures = (UINT *)this->sprNormPending->data[i];
 				switch (i) {
 				case 0: case 2: case 3: case 4: case 0xEE: case 0xF0:
-					SPRNORM->pending->models[i]->stage1Key = SPRNORM->pending->textures[1];
-					SPRNORM->pending->models[i]->drawMode = 2;
+					this->sprNormPending->models[i]->stage1Key = this->sprNormPending->textures[1];
+					this->sprNormPending->models[i]->drawMode = 2;
 					break;
 				case 0x3A: case 0xFB: case 0xFC: case 0xFD: case 0x103:
-					SPRNORM->pending->models[i]->drawMode = 5;
+					this->sprNormPending->models[i]->drawMode = 5;
 				}
-				SPRNORM->pending->models[i]->flags &= ~8;
-				SPRNORM->pending->models[i]->flags &= ~1;
+				this->sprNormPending->models[i]->flags &= ~8;
+				this->sprNormPending->models[i]->flags &= ~1;
 			} else {
-				SPRNORM->pending->models[i] = NULL;
+				this->sprNormPending->models[i] = NULL;
 			}
-			SPRNORM->pending->modelCount++;
+			this->sprNormPending->modelCount++;
 			entry = (FileSectionEntry *)entry->next;
 		}
-		SPRNORM->readState = 0x13;
+		this->sprNormReadState = 0x13;
 		break;
 	}
 	case 0x13:
-		SPRNORM->loaded = SPRNORM->pending;
-		SPRNORM->pending = NULL;
-		SPRNORM->readState = 0x14;
-		virtualFree(SPRNORM->fileBuf);
-		SPRNORM->fileBuf = NULL;
+		this->sprNormLoaded = this->sprNormPending;
+		this->sprNormPending = NULL;
+		this->sprNormReadState = 0x14;
+		virtualFree(this->sprNormFileBuf);
+		this->sprNormFileBuf = NULL;
 		goto done;
 	case 0x14:
-		if ((WORD)SPRNORM->readState != 0) {
-			SPRNORM->readPending = FALSE;
+		if ((WORD)this->sprNormReadState != 0) {
+			this->sprNormReadPending = FALSE;
 			return TRUE;
 		}
 	done:
-		SPRNORM->readPending = FALSE;
+		this->sprNormReadPending = FALSE;
 		return TRUE;
 	}
 	return FALSE;

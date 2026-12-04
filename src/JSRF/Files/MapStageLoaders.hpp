@@ -21,22 +21,6 @@ struct MapRecord {
 	MapRecord ** prevNext;
 	MapRecord * next;
 };
-// Layout: stand-in (a second view of FileManager, padded up to the map reader's members, which are FileManager's own)
-struct MapView : CActBase {
-	BYTE pad_0x44[0x1680 - 0x44];
-	MapRecord * list;
-	MapRecord ** tail;
-	MapRecord * pending;
-	UINT id;
-	UINT state;
-	DWORD groupStep_MAYBE;
-	void * file;
-	FileSection * section;
-	FileSectionEntry * nextSection;
-	FileSection * currentSection;
-	DWORD unused_0x16A8;
-	BOOL readPending;
-};
 
 // The stage list node (0x14 bytes).
 struct StagePtrs {
@@ -46,18 +30,6 @@ struct StagePtrs {
 	StagePtrs ** prevNext;
 	StagePtrs * next;
 
-};
-// Layout: stand-in (a second view of FileManager, padded up to the stage reader's members, which are FileManager's own)
-struct StageView : CActBase {
-	BYTE pad_0x44[0x1C4 - 0x44];
-	StagePtrs * stages;
-	StagePtrs ** pointerToLinkedList;
-	StagePtrs * stagePtrs;
-	UINT stgBinLoadState;
-	UINT stageId;
-	void * stageFileBuf;
-	UINT nextModelSet;
-	UINT modelSetEnd;
 };
 
 #endif

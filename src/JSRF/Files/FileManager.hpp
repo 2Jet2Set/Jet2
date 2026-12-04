@@ -16,6 +16,7 @@ and by offset otherwise.
 #include "CCacheBuilder.hpp" // SCacheTable
 #include "../Core/CBatchBuffer.hpp" // CBatchBuffer, BatchDrawRecord (after CLensFlare.hpp, see the note there)
 #include <xtl.h>
+#include "Language.hpp"
 #include "Files.hpp"
 #include "../Mission/CGizaProgress_MAYBE.hpp"
 
@@ -177,7 +178,110 @@ typedef BOOL   (FileManager::*FileChecker)(UINT id);
 typedef void * (FileManager::*FileGetter)(UINT id, UINT y, UINT z);
 typedef void   (FileManager::*FileFreer)(UINT id);
 
-// Layout: stand-in (the readers' members are byte areas, DWORD arrays and pads sized as differences of offsets, read through casts to the structs of FileTypeReaders.hpp)
+struct CarObject;
+struct CharIconRecord;
+struct EndingEntry;
+struct FileSection;
+struct FileSectionEntry;
+struct GarageRecord;
+struct LoadedCharacter;
+struct LoadedSharedAnims;
+struct MapRecord;
+struct PlaydemoEntry;
+struct Progress;
+struct SprNormFiles;
+struct StageObjFile;
+struct StagePtrs;
+struct TalkEventNode;
+
+// The header of the playdemo file of the title, kept as that of the ending
+// (EndingReader, below) is
+struct PlaydemoFiles {
+	UINT   count;               // 0x177C
+	DWORD  chapterAndMission;
+	DWORD  charId0;
+	DWORD  charId1;
+	DWORD  charId2;
+	DWORD  charId3;
+	PlaydemoEntry * entries; // 0x1794
+	void * file;                // 0x1798, playdemoNN.dat
+};
+
+// FileManager + 0x6F8: the enemy being read
+struct EnemyReader {
+	UINT   enemyId;       // 0x6F8
+	UINT   state;         // 0x6FC, the read state (readEnemy); starts at 2 when g_EnemySoundFileMap has no sound effects for it, else 0
+	void * file;          // 0x700, the file being read
+	UINT * modelFlags;    // 0x704, the flags of each model (ReadEnemyModels)
+};
+
+struct EventState {
+	UINT       progress;            // 0x748, 4: the event is already loaded
+	eLANGUAGE language;            // 0x74C
+};
+
+// FileManager + 0xC04: the event being read, FileManager + 0x748 its read state
+// and the language of its text
+struct EventReader {
+	UINT       eventId;             // 0xC04
+	BOOL       reading_MAYBE;       // 0xC08, set when an event is started, cleared when it is read
+};
+
+// FileManager + 0x1598: the six font textures of the default Mark files
+// (D:\Media\Mark\... named by g_fontFileNames) and the read of them
+struct FontReader {
+	DWORD  textures[6];     // 0x1598, texture handles
+	UINT   state;           // 0x15B0, read state of readMarkFontOrDefault
+	UINT   index;           // 0x15B4, the file being read
+	void * file;            // 0x15B8
+	BOOL   loaded;          // 0x15BC
+	BOOL   freshLoad_MAYBE; // 0x15C0, 1 when a load starts, 0 when the fonts were already loaded
+	BOOL   soundLoaded;     // 0x15C4, the sound effects of the bank 8
+};
+
+// FileManager + 0x161C: the list of the car objects and the read of one
+struct CarObjectReader {
+	CarObject *    list;     // 0x161C
+	CarObject **   tail;     // 0x1620
+	CarObject *    cur;      // 0x1624, the one being read
+	UINT            id;       // 0x1628
+	UINT            state;    // 0x162C
+	DWORD           subState_MAYBE;   // 0x1630, only cleared by the constructor
+	void *          file;     // 0x1634, the .bin, then the .dat
+	FileSection *   section;  // 0x1638
+	FileSectionEntry * entry; // 0x163C, the next section of the file
+	BOOL            pending;  // 0x1640, set by initCarObj, cleared when the read is over
+};
+
+// FileManager + 0x1724: the list of garages and the read of one
+struct GarageReader {
+	GarageRecord *  list;             // 0x1724
+	GarageRecord ** tail;             // 0x1728
+	GarageRecord *  cur;              // 0x172C, the one being read
+	UINT                id;               // 0x1730
+	UINT                state;            // 0x1734
+	DWORD               subState_MAYBE;   // 0x1738, only cleared by the constructor
+	void *              file;             // 0x173C, the .bin, then the .dat
+	FileSection *       section;          // 0x1740
+	FileSectionEntry *  entry;            // 0x1744, the next section of the file
+	BOOL                ready;            // 0x1748, 0 once the garage is loaded
+};
+
+// FileManager + 0x179C: the ending files (A:\Media\Ending\playdemo01.dat and
+// tex_<language>.dat)
+struct EndingReader {
+	void * texFile;       // 0x179C, tex_xxx.dat, freed after MakeTexHandles
+	DWORD  textures[5];   // 0x17A0, the texture handles of tex_xxx.dat
+	BOOL   read;          // 0x17B4
+	UINT   state;         // 0x17B8
+	DWORD  unused_0x17BC;
+	UINT   count;         // 0x17C0, the header of playdemo01.dat
+	DWORD  chapterAndMission; // 0x17C4
+	int    charIds[4];    // 0x17C8
+	EndingEntry * entries; // 0x17D8
+	void * file;          // 0x17DC, playdemo01.dat
+};
+
 struct FileManager : CActBase {
 	BOOL readPending; // 0x44
 	UINT currentFileType; // 0x48, eFILETYPE of the file being read
@@ -205,107 +309,127 @@ struct FileManager : CActBase {
 	UINT                     missionDatState;                    // 0x1B8, its read state
 	UINT                     missionDatId;                    // 0x1BC, its id
 	void *                   missionDatFile;                    // 0x1C0, its file
-	void * missionList_MAYBE; // 0x1C4, list head
-	void ** missionListTail_MAYBE; // 0x1C8, its tail
-	BYTE pad_0x1CC[0x1E4 - 0x1CC];
-	void * characters; // 0x1E4, list head
-	void ** ptrToNextOfLastCharacter; // 0x1E8, its tail
-	BYTE pad_0x1EC[0x1F0 - 0x1EC];
-	void * sharedAnims; // 0x1F0, list head
-	void ** ptrToNextOfLastSharedAnims; // 0x1F4, its tail
-	BYTE pad_0x1F8[0x1FC - 0x1F8];
-	DWORD playerSoundUsers[0x18]; // 0x1FC
-	BYTE pad_0x25C[0x274 - 0x25C];
-	DWORD commonSoundUsers; // 0x274
-	DWORD enemyRecords[0x120]; // 0x278
-	BYTE enemyReader[0x708 - 0x6F8];
+	StagePtrs * stages; // 0x1C4
+	StagePtrs ** stagePointerToLinkedList; // 0x1C8
+	StagePtrs * stagePtrs; // 0x1CC
+	UINT stgBinLoadState; // 0x1D0
+	UINT stageId; // 0x1D4
+	void * stageFileBuf; // 0x1D8
+	UINT stageNextModelSet; // 0x1DC
+	UINT stageModelSetEnd; // 0x1E0
+	LoadedCharacter * characters; // 0x1E4
+	LoadedCharacter ** ptrToNextOfLastCharacter; // 0x1E8
+	LoadedCharacter * pendingCharacter; // 0x1EC
+	LoadedSharedAnims * sharedAnims; // 0x1F0
+	LoadedSharedAnims ** ptrToNextOfLastSharedAnims; // 0x1F4
+	LoadedSharedAnims * pendingSharedAnims; // 0x1F8
+	UINT playerSoundUsers[24]; // 0x1FC, by player
+	UINT nextCurrentCharReadSwitch; // 0x25C
+	UINT characterId; // 0x260
+	BYTE pad_0x264[0x268 - 0x264];
+	void * currentPlayerTempFileBuf; // 0x268
+	UINT currentPlayerIndex; // 0x26C
+	UINT currentPlayersReading; // 0x270, 1 while the current players are read (the check function 0x31480 tests for 0)
+	UINT commonSoundUsers; // 0x274
+	PeopleRecord enemyRecords[24]; // 0x278, by enemy id
+	EnemyReader enemyReader; // 0x6F8
 	PeopleRecord    peopleRecords[1];                 // 0x708, indexed by the people id
 	UINT                     peopleId;                     // 0x738
 	UINT                     peopleState;                  // 0x73C, read state
 	void *                   peopleFile;                   // 0x740, the .dat
 	void *                   peopleSound;                  // 0x744, the sound effect file
-	BYTE eventState[0x750 - 0x748];
-	DWORD eventBin; // 0x750
+	EventState eventState; // 0x748
+	void * eventBin; // 0x750
 	DWORD eventFiles[300]; // 0x754
-	BYTE eventReader[0xC0C - 0xC04];
+	EventReader eventReader; // 0xC04
 	DWORD events[300]; // 0xC0C
 	DWORD eventLoaded[300]; // 0x10BC
-	BYTE pad_0x156C[0x1574 - 0x156C];
+	UINT talkEventState; // 0x156C
+	BYTE pad_0x1570[0x1574 - 0x1570];
 	DWORD eventFlag_MAYBE; // 0x1574
-	BYTE pad_0x1578[0x1584 - 0x1578];
-	DWORD talkEvents_MAYBE; // 0x1584
+	int talkEventId; // 0x1578
+	DWORD talkEventLoadStep_MAYBE; // 0x157C
+	DWORD talkEventLoadFrame_MAYBE; // 0x1580
+	TalkEventNode * talkEventEvents; // 0x1584
 	MiscFiles *          miscFiles;                   // the Misc files loaded
 	MiscFiles *          miscFilesLoading;                   // the Misc files being loaded
 	UINT                     miscReadState;                   // read state
 	void *                   miscDat;                   // Misc.dat
-	union {
-		BYTE readerArea[0x1810 - 0x1598];
-		struct {
-			DWORD fontTextures[6]; // 0x1598
-			BYTE pad_0x15B0[0x15BC - 0x15B0];
-			DWORD fontLoaded; // 0x15BC
-			DWORD fontFreshLoad_MAYBE; // 0x15C0
-			BYTE pad_0x15C4[0x15C8 - 0x15C4];
-			void * soundBankList_MAYBE; // 0x15C8, list head
-			void ** soundBankListTail_MAYBE; // 0x15CC, its tail
-			DWORD stageObjLoaded_MAYBE; // 0x15D0
-			BYTE pad_0x15D4[0x15E0 - 0x15D4];
-			DWORD stageObjCount_MAYBE; // 0x15E0
-			DWORD stageObjFlag_MAYBE; // 0x15E4
-			BYTE pad_0x15E8[0x15F8 - 0x15E8];
-			DWORD stageObjRead_MAYBE; // 0x15F8
-			DWORD stageObjState_MAYBE; // 0x15FC
-			DWORD stageObjIndex_MAYBE; // 0x1600
-			BYTE pad_0x1604[0x160C - 0x1604];
-			DWORD stageObjWaiting_MAYBE; // 0x160C
-			BYTE pad_0x1610[0x1618 - 0x1610];
-			DWORD stageObjTotal_MAYBE; // 0x1618
-			void * carObjectList; // 0x161C, list head
-			void ** carObjectListTail; // 0x1620, its tail
-			DWORD carObjectCur; // 0x1624
-			BYTE pad_0x1628[0x1630 - 0x1628];
-			DWORD carObjectSubState_MAYBE; // 0x1630
-			DWORD carObjectFile; // 0x1634
-			BYTE pad_0x1638[0x1640 - 0x1638];
-			DWORD carObjectPending; // 0x1640
-			BYTE pad_0x1644[0x1658 - 0x1644];
-			void * dispList_MAYBE; // 0x1658, list head
-			void ** dispListTail_MAYBE; // 0x165C, its tail
-			DWORD dispFlag1_MAYBE; // 0x1660
-			BYTE pad_0x1664[0x166C - 0x1664];
-			DWORD dispFlag2_MAYBE; // 0x166C
-			DWORD dispFlag3_MAYBE; // 0x1670
-			BYTE pad_0x1674[0x167C - 0x1674];
-			DWORD dispFlag4_MAYBE; // 0x167C
-			void * charIconList_MAYBE; // 0x1680, list head
-			void ** charIconListTail_MAYBE; // 0x1684, its tail
-			DWORD charIconFlag_MAYBE; // 0x1688
-			BYTE pad_0x168C[0x1694 - 0x168C];
-			DWORD charIconCount_MAYBE; // 0x1694
-			DWORD charIconFlag2_MAYBE; // 0x1698
-			BYTE pad_0x169C[0x16AC - 0x169C];
-			DWORD charIconCount2_MAYBE; // 0x16AC
-			BYTE pad_0x16B0[0x1724 - 0x16B0];
-			void * garageList; // 0x1724, list head
-			void ** garageListTail; // 0x1728, its tail
-			DWORD garageCur; // 0x172C
-			BYTE pad_0x1730[0x1738 - 0x1730];
-			DWORD garageSubState_MAYBE; // 0x1738
-			DWORD garageFile; // 0x173C
-			BYTE pad_0x1740[0x1748 - 0x1740];
-			DWORD garageReady; // 0x1748
-			DWORD garageHandles_MAYBE[10]; // 0x174C
-			BYTE pad_0x1774[0x179C - 0x1774];
-			DWORD endingSlots_MAYBE[7]; // 0x179C
-			BYTE pad_0x17B8[0x17E8 - 0x17B8];
-			DWORD endingFlag_MAYBE; // 0x17E8
-			BYTE pad_0x17EC[0x17F0 - 0x17EC];
-			DWORD endingFlag2_MAYBE; // 0x17F0
-			DWORD endingHandles_MAYBE[5]; // 0x17F4
-			BYTE pad_0x1808[0x1810 - 0x1808];
-
-		};
-	};
+	FontReader fonts; // 0x1598
+	StageObjFile * stageObjList; // 0x15C8
+	StageObjFile ** stageObjTail; // 0x15CC
+	StageObjFile * stageObjPending; // 0x15D0
+	UINT stageObjKind; // 0x15D4
+	UINT stageObjId; // 0x15D8
+	UINT stageObjState; // 0x15DC
+	UINT stageObjGroupStep_MAYBE; // 0x15E0
+	void * stageObjFileBuf; // 0x15E4
+	FileSection * stageObjSection; // 0x15E8
+	FileSectionEntry * stageObjEntry; // 0x15EC, the next section of the file
+	FileSection * stageObjCurrentSection; // 0x15F0
+	BYTE pad_0x15F4[0x15F8 - 0x15F4];
+	BOOL stageObjPendingRead; // 0x15F8
+	SprNormFiles * sprNormLoaded; // 0x15FC
+	SprNormFiles * sprNormPending; // 0x1600
+	UINT sprNormReadState; // 0x1604
+	BYTE pad_0x1608[0x160C - 0x1608];
+	void * sprNormFileBuf; // 0x160C
+	FileSection * sprNormSection; // 0x1610, the section being built
+	FileSectionEntry * sprNormNextSection; // 0x1614, its entry in the file
+	BOOL sprNormReadPending; // 0x1618
+	CarObjectReader carObjects; // 0x161C
+	BYTE pad_0x1644[0x1658 - 0x1644];
+	CharIconRecord * icons; // 0x1658
+	CharIconRecord ** ptrToNextOfLastIcon; // 0x165C
+	CharIconRecord * pendingIcon; // 0x1660
+	UINT iconId; // 0x1664, the icon asked for; the player index while reading the current players
+	UINT iconReadState; // 0x1668
+	DWORD dispFlag2_MAYBE; // 0x166C
+	void * iconFileBuf; // 0x1670, D:\Media\Disp\charicon\charNN.dat
+	FileSection * iconSection; // 0x1674, the section being built
+	FileSectionEntry * iconNextSection; // 0x1678, its entry in the file
+	BOOL iconReadPending; // 0x167C
+	MapRecord * mapList; // 0x1680
+	MapRecord ** mapTail; // 0x1684
+	MapRecord * mapPending; // 0x1688
+	UINT mapId; // 0x168C
+	UINT mapState; // 0x1690
+	DWORD mapGroupStep_MAYBE; // 0x1694
+	void * mapFile; // 0x1698
+	FileSection * mapSection; // 0x169C
+	FileSectionEntry * mapNextSection; // 0x16A0
+	FileSection * mapCurrentSection; // 0x16A4
+	DWORD mapUnused_0x16A8; // 0x16A8
+	BOOL mapReadPending; // 0x16AC
+	UINT effectState; // 0x16B0, read state of readEffect
+	DWORD effectFileBuf; // 0x16B4
+	DWORD effectId; // 0x16B8
+	DWORD effectSubState_MAYBE; // 0x16BC
+	DWORD effectQueued[25]; // 0x16C0
+	GarageReader garages; // 0x1724
+	Progress ** titleModels; // 0x174C, .dat section 1
+	UINT titleModelCount; // 0x1750
+	void ** titleBinA; // 0x1754, .bin section 0 (their +0x60 binds the models)
+	UINT titleBinACount; // 0x1758
+	DWORD * titleTextures; // 0x175C, .dat section 0
+	UINT titleTextureCount; // 0x1760
+	void ** titleBinB; // 0x1764, .bin section 1, relocated by RelocateEntries
+	UINT titleBinBCount; // 0x1768
+	void * titleBin; // 0x176C
+	BOOL titleLoaded; // 0x1770
+	UINT titleState; // 0x1774
+	void * titleDat; // 0x1778
+	PlaydemoFiles playdemo; // 0x177C
+	EndingReader ending; // 0x179C
+	DWORD logoFileBufs[2]; // 0x17E0
+	UINT logoTexCount; // 0x17E8
+	UINT logoState; // 0x17EC
+	void * logoFile; // 0x17F0
+	Progress * progressObjects[3]; // 0x17F4, built from the first three sections of Progress.dat
+	void * progressTable; // 0x1800, copy of the fourth section
+	BOOL progressRead; // 0x1804
+	UINT progressReadStatus; // 0x1808
+	void * progressBuf; // 0x180C, A:\Media\Progress\Progress.dat
 	DWORD                    markBinHandles_MAYBE[9];                // 0x1810, zeroed with the 7 members after it
 	void *                   listBin;                      // 0x1834, A:\Media\Mark\List_xxx.bin
 	void *                   modelBin;                     // 0x1838
@@ -323,8 +447,11 @@ struct FileManager : CActBase {
 	void *                   texDat;                       // 0x1868
 	void *                   motionDat;                    // 0x186C
 	void *                   cameraDat;                    // 0x1870
-	DWORD markTexHandles_MAYBE[3]; // 0x1874
-	BYTE pad_0x1880[0x1888 - 0x1880];
+	void * markTexFile; // 0x1874
+	BOOL markTexLoaded; // 0x1878
+	UINT markTexIndex; // 0x187C
+	UINT markTexState; // 0x1880
+	BYTE pad_0x1884[0x1888 - 0x1884];
 	void *                   tagFile;                   // a Mark file being copied
 	UINT                     tagDone;                   // the graffiti (tag) state: set by initMarkPressOrTex
 	BOOL                     multiplayer;                  // 0x1890
@@ -354,7 +481,6 @@ struct FileManager : CActBase {
 	UINT dmCacheTableReadState; // 0x1914, read state of readDmCacheTable
 	int dmCacheCounter; // 0x1918
 	BOOL dmCacheTableRead; // 0x191C, dmCacheTableBuffer read
-
 	FileManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);
 	virtual ~FileManager();
 	virtual void Exec0Default();
@@ -387,7 +513,7 @@ struct FileManager : CActBase {
 	BOOL readDmCacheTable();
 	void SetupEffectDirectories();
 
-	// Defined in FileTypeReaders.cpp (the FileTypeReaders.hpp view structs hold the members)
+	// Defined in FileTypeReaders.cpp
 	BOOL checkDmCacheTable(UINT id);
 	void * getDmCacheTable(UINT id, UINT y, UINT z);
 	BOOL initCache(int counter);

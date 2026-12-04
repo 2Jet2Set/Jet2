@@ -59,58 +59,50 @@ void * FileManager::GetFile28(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033870
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Init of the Progress file: nothing read yet.
 BOOL FileManager::initProgress(UINT id) {
-	FileManagerProgress * self = (FileManagerProgress *)this;
-	self->progressReadStatus = 0;
+	this->progressReadStatus = 0;
 	return TRUE;
 }
 
 // Address: 0x00033890
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Check of the Progress file: whether it is read.
 BOOL FileManager::checkProgress(UINT id) {
-	FileManagerProgress * self = (FileManagerProgress *)this;
-	return self->progressRead;
+	return this->progressRead;
 }
 
 // Address: 0x000338A0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Getter of the Progress file: the three Progress objects and the table, once read.
 void * FileManager::getProgress(UINT id, UINT y, UINT z) {
-	FileManagerProgress * self = (FileManagerProgress *)this;
-	if (self->progressRead != 0) {
-		return self->progressObjects;
+	if (this->progressRead != 0) {
+		return this->progressObjects;
 	}
 	return NULL;
 }
 
 // Address: 0x000338C0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Free function of the Progress file: forgets that it is read and deletes the table and
 // the Progress objects.
 void FileManager::freeProgress(UINT id) {
-	FileManagerProgress * self = (FileManagerProgress *)this;
-	self->progressRead = 0;
-	if (self->progressTable != NULL) {
-		operator delete(self->progressTable);
-		self->progressTable = NULL;
+	this->progressRead = 0;
+	if (this->progressTable != NULL) {
+		operator delete(this->progressTable);
+		this->progressTable = NULL;
 	}
 	for (UINT i = 0; i < 3; i++) {
-		if (self->progressObjects[i] != NULL) {
-			delete self->progressObjects[i];
-			self->progressObjects[i] = NULL;
+		if (this->progressObjects[i] != NULL) {
+			delete this->progressObjects[i];
+			this->progressObjects[i] = NULL;
 		}
 	}
 }
 
 // Address: 0x00033920
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the file's first entry at a bare + 0x10)
+// Quality: stand-in (the file's first entry at a bare + 0x10)
 // Builds the objects of Progress.dat: the sections 0 to 2 each make a Progress (flag
 // 0x40 set, drawn through the model interface), the section 3 is copied and its
 // offsets relocated; an empty section leaves a null.
@@ -119,7 +111,6 @@ void FileManager::freeProgress(UINT id) {
 // Advancing entry in the for increment or at the bottom reloads it there instead and
 // swaps the registers of i and this.
 void FileManager::BuildProgressObjects(void * fileBuf) {
-	FileManagerProgress * self = (FileManagerProgress *)this;
 	BYTE * file = (BYTE *)fileBuf;
 	FileSectionEntry * next = (FileSectionEntry *)(file + 0x10);
 	for (UINT i = 0; i < ((FileSection *)file)->count; i++) {
@@ -132,24 +123,24 @@ void FileManager::BuildProgressObjects(void * fileBuf) {
 			if (entry->size > 0) {
 				FileSectionEntry * data = (FileSectionEntry *)(file + entry->offset + 0x10);
 				RelocateModels(file + entry->offset, data);
-				self->progressObjects[i] = new Progress;
-				self->progressObjects[i]->flags &= ~0x40;
-				self->progressObjects[i]->flags |= 0x40;
-				self->progressObjects[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				self->progressObjects[i]->flags &= ~1;
-				self->progressObjects[i]->flags &= ~8;
+				this->progressObjects[i] = new Progress;
+				this->progressObjects[i]->flags &= ~0x40;
+				this->progressObjects[i]->flags |= 0x40;
+				this->progressObjects[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				this->progressObjects[i]->flags &= ~1;
+				this->progressObjects[i]->flags &= ~8;
 			} else {
-				self->progressObjects[i] = NULL;
+				this->progressObjects[i] = NULL;
 			}
 			break;
 		case 3: {
 			UINT size = entry->size;
 			if (size > 0) {
-				self->progressTable = operator new(size);
-				memcpy(self->progressTable, file + entry->offset, size);
-				RelocateEntries(self->progressTable);
+				this->progressTable = operator new(size);
+				memcpy(this->progressTable, file + entry->offset, size);
+				RelocateEntries(this->progressTable);
 			} else {
-				self->progressTable = NULL;
+				this->progressTable = NULL;
 			}
 		}
 		}
@@ -158,31 +149,29 @@ void FileManager::BuildProgressObjects(void * fileBuf) {
 
 // Address: 0x00033A80
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Reader of the Progress file.
 BOOL FileManager::readProgress() {
-	FileManagerProgress * self = (FileManagerProgress *)this;
 	char path[256];
-	switch (self->progressReadStatus) {
+	switch (this->progressReadStatus) {
 	case 0:
-		if (self->progressRead != 0) {
+		if (this->progressRead != 0) {
 			return TRUE;
 		}
 		wsprintf(path, "A:\\Media\\Progress\\Progress.dat");
-		if (!this->BeginReadFromPath(path, &self->progressBuf)) {
+		if (!this->BeginReadFromPath(path, &this->progressBuf)) {
 			return FALSE;
 		}
-		self->progressReadStatus = 1;
+		this->progressReadStatus = 1;
 	case 1:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->BuildProgressObjects(self->progressBuf);
-		VirtualFree(self->progressBuf, 0, MEM_RELEASE);
-		self->progressBuf = NULL;
-		self->progressReadStatus = 2;
+		this->BuildProgressObjects(this->progressBuf);
+		VirtualFree(this->progressBuf, 0, MEM_RELEASE);
+		this->progressBuf = NULL;
+		this->progressReadStatus = 2;
 	case 2:
-		self->progressRead = 1;
+		this->progressRead = 1;
 		return TRUE;
 	}
 	return FALSE;

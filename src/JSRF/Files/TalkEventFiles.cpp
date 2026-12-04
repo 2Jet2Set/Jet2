@@ -314,13 +314,11 @@ SomeTalkEventMapping talkEventMapping[301] = {
 
 // Address: 0x00038460
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Finds or creates the talk event with the id in the list; a new one is
 // marked for reading, a known one is ready.
 BOOL FileManager::initTalkEvent(UINT id) {
-	TalkEventView * self = (TalkEventView *)this;
 	TalkEventNode * previous = NULL;
-	TalkEventNode ** link = &self->events;
+	TalkEventNode ** link = &this->talkEventEvents;
 	while (*link != NULL) {
 		TalkEventNode * event = *link;
 		if (event->id == id) goto found;
@@ -335,17 +333,17 @@ BOOL FileManager::initTalkEvent(UINT id) {
 		(*link)->prev = previous;
 	}
 found:
-	self->talkEventId = id;
+	this->talkEventId = id;
 	if ((*link)->id != id) {
 		(*link)->unread_MAYBE = 1;
 		(*link)->id = id;
-		self->talkEventId = id;
-		self->language = g_Language.Get();
-		self->loadStep_MAYBE = 0;
-		self->state = 0;
+		this->talkEventId = id;
+		this->eventState.language = g_Language.Get();
+		this->talkEventLoadStep_MAYBE = 0;
+		this->talkEventState = 0;
 		return TRUE;
 	}
-	self->state = 9;
+	this->talkEventState = 9;
 	return TRUE;
 }
 
@@ -474,46 +472,45 @@ UINT getTalkEventMappingIndex(UINT id) {
 
 // Address: 0x00038890
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this, a head pointer local that only renumbers temporaries, and the camera file walked at raw byte offsets)
+// Quality: stand-in (a head pointer local that only renumbers temporaries, and the camera file walked at raw byte offsets)
 // Reads the text of a talk event (D:\Media\Event\TalkEvent\<file>), then the
 // camera animations (TalkCam.bin). States 5 to 8 do nothing.
 BOOL FileManager::readTalkEvent() {
-	TalkEventView * self = (TalkEventView *)this;
 	char path[260];
 	// The head pointer local only renumbers VC7's temporaries: without it the animation
 	// read of state 4 takes the base/index order [edi+eax] instead of [eax+edi].
-	TalkEventNode ** head = &self->events;
+	TalkEventNode ** head = &this->talkEventEvents;
 	TalkEventNode ** link = head;
-	for (TalkEventNode * event = *link; event != NULL && event->id != self->talkEventId; event = *link) {
+	for (TalkEventNode * event = *link; event != NULL && event->id != this->talkEventId; event = *link) {
 		link = &event->next;
 	}
-	switch (self->state) {
+	switch (this->talkEventState) {
 	case 0: {
-		char * filename = talkEventMapping[getTalkEventMappingIndex(self->talkEventId)].filename;
+		char * filename = talkEventMapping[getTalkEventMappingIndex(this->talkEventId)].filename;
 		if (filename == NULL) goto done;
 		strcpy(path, "D:\\Media\\Event\\TalkEvent\\");
 		strcat(path, filename);
-		if (this->BeginReadFromPath(path, &self->eventFileBuf)) {
-			self->state = 1;
+		if (this->BeginReadFromPath(path, &this->eventBin)) {
+			this->talkEventState = 1;
 		}
 		break;
 	}
 	case 1:
 		if (this->CacheHeldFile()) {
-			parseTalkEvent_LTCG((UINT *)self->eventFileBuf, *link, (eLANGUAGE)self->language);
-			VirtualFree(self->eventFileBuf, 0, MEM_RELEASE);
-			self->eventFileBuf = NULL;
+			parseTalkEvent_LTCG((UINT *)this->eventBin, *link, (eLANGUAGE)this->eventState.language);
+			VirtualFree(this->eventBin, 0, MEM_RELEASE);
+			this->eventBin = NULL;
 			goto done;
 		}
 		break;
 	case 2:
-		self->loadFrame_MAYBE = 0;
-		self->loadStep_MAYBE = 2;
-		self->state = 3;
+		this->talkEventLoadFrame_MAYBE = 0;
+		this->talkEventLoadStep_MAYBE = 2;
+		this->talkEventState = 3;
 		return FALSE;
 	case 3:
 		if (this->BeginReadFromPath("D:\\Media\\Event\\TalkEvent\\TalkCam.bin", &(*link)->camFile)) {
-			self->state = 4;
+			this->talkEventState = 4;
 			return FALSE;
 		}
 		break;
@@ -529,29 +526,27 @@ BOOL FileManager::readTalkEvent() {
 				(*link)->animInputs[i] = input + 0x18;
 				block = (BYTE *)(*link)->camFile + *(UINT *)(input + 4) + *(UINT *)cursor;
 			}
-			self->state = 9;
+			this->talkEventState = 9;
 			return FALSE;
 		}
 		break;
 	case 9:
-		(*link)->mappingValue_MAYBE = talkEventMapping[getTalkEventMappingIndex(self->talkEventId)].field2_0x8;
+		(*link)->mappingValue_MAYBE = talkEventMapping[getTalkEventMappingIndex(this->talkEventId)].field2_0x8;
 		(*link)->unread_MAYBE = 0;
 		return TRUE;
 	}
 	return FALSE;
 done:
-	self->state = 2;
+	this->talkEventState = 2;
 	return FALSE;
 }
 
 // Address: 0x00038B10
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Whether the talk event has been read (dereferences the event even when
 // there is none).
 BOOL FileManager::checkTalkEvent(UINT id) {
-	TalkEventView * self = (TalkEventView *)this;
-	TalkEventNode ** link = &self->events;
+	TalkEventNode ** link = &this->talkEventEvents;
 	for (TalkEventNode * event = *link; event != NULL && event->id != (int)id; event = *link) {
 		link = &event->next;
 	}
@@ -560,11 +555,9 @@ BOOL FileManager::checkTalkEvent(UINT id) {
 
 // Address: 0x00038B50
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The talk event with the id (NULL when skipResult_MAYBE is set).
 void * FileManager::getTalkEvent(UINT id, BOOL skipResult_MAYBE, DWORD z) {
-	TalkEventView * self = (TalkEventView *)this;
-	TalkEventNode ** link = &self->events;
+	TalkEventNode ** link = &this->talkEventEvents;
 	for (TalkEventNode * event = *link; event != NULL && event->id != (int)id; event = *link) {
 		link = &event->next;
 	}
@@ -576,11 +569,9 @@ void * FileManager::getTalkEvent(UINT id, BOOL skipResult_MAYBE, DWORD z) {
 
 // Address: 0x00038B90
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Frees a talk event and its tables and takes it out of the list.
 void FileManager::freeTalkEvent(UINT id) {
-	TalkEventView * self = (TalkEventView *)this;
-	TalkEventNode ** link = &self->events;
+	TalkEventNode ** link = &this->talkEventEvents;
 	for (TalkEventNode * found = *link; found != NULL && found->id != (int)id; found = *link) {
 		link = &found->next;
 	}
@@ -643,18 +634,18 @@ void FileManager::freeTalkEvent(UINT id) {
 	if (event->prev != NULL) {
 		event->prev->next = event->next;
 	}
-	TalkEventNode * head = self->events;
+	TalkEventNode * head = this->talkEventEvents;
 	if (head->next != NULL) {
 		if (event == head) {
 			TalkEventNode * next = event->next;
 			operator delete(event);
-			self->events = next;
+			this->talkEventEvents = next;
 			return;
 		}
 	}
 	if (head->next == NULL && event == head) {
 		operator delete(event);
-		self->events = NULL;
+		this->talkEventEvents = NULL;
 		return;
 	}
 	operator delete(event);

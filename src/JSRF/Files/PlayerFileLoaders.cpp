@@ -5,8 +5,6 @@ four slots, one after another) and one player (eFILETYPE_PLAYER). A player is
 loaded from its .bin and .dat (D:\Media\Player\<name>) and shares the
 animations of its size class (D:\Media\Player\<size>.bin) with the other players
 of that class; it counts the users of the common sounds and of its own.
-
-The FileManager members this object uses are viewed through FileManagerPlayers (PlayerFileLoaders.hpp).
 */
 
 #include <string.h>
@@ -21,33 +19,28 @@ extern UINT g_PlayerSoundFileMap[24];  // the sound effect file of each player
 
 // Address: 0x00031450
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Initializer of the current players: starts with the first slot.
 BOOL FileManager::initCurrentPlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	self->currentPlayerIndex = 0;
-	self->currentPlayersReading = 1;
-	self->pendingSharedAnims = NULL;
-	self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
+	this->currentPlayerIndex = 0;
+	this->currentPlayersReading = 1;
+	this->pendingSharedAnims = NULL;
+	this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
 	return TRUE;
 }
 
 // Address: 0x00031480
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkCurrentPlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	return self->currentPlayersReading == 0;
+	return this->currentPlayersReading == 0;
 }
 
 // Address: 0x00031490
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
+// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Initializer of a player: when the player is loaded already, marks it as in use
 // (returns FALSE: nothing to read); else starts the read of a new one.
 BOOL FileManager::initPlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	LoadedCharacter * node = self->characters;
+	LoadedCharacter * node = this->characters;
 	while (node != NULL) {
 		if (node->charId == id) {
 			node->requested = 1;
@@ -55,21 +48,19 @@ BOOL FileManager::initPlayer(UINT id) {
 		}
 		node = node->next;
 	}
-	self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_CHECKSHAREDANIMS;
-	self->characterId = id;
+	this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_CHECKSHAREDANIMS;
+	this->characterId = id;
 	LoadedCharacter * ch = (LoadedCharacter *)operator new(0x660);
-	self->pendingCharacter = ch;
+	this->pendingCharacter = ch;
 	memset(ch, 0, 0x660);
-	self->pendingCharacter->requested = 1;
+	this->pendingCharacter->requested = 1;
 	return TRUE;
 }
 
 // Address: 0x00031500
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkPlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	LoadedCharacter * node = self->characters;
+	LoadedCharacter * node = this->characters;
 	while (node != NULL) {
 		if (node->charId == id) {
 			return TRUE;
@@ -81,10 +72,8 @@ BOOL FileManager::checkPlayer(UINT id) {
 
 // Address: 0x00031530
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 LoadedSharedAnims * FileManager::GetLoadedSharedAnims(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	LoadedSharedAnims * node = self->sharedAnims;
+	LoadedSharedAnims * node = this->sharedAnims;
 	while (node != NULL) {
 		if (node->id == id) {
 			return node;
@@ -255,7 +244,7 @@ void FileManager::ParsePlayerBin(void * buf, LoadedCharacter * character) {
 
 // Address: 0x00031950
 // Status: matching
-// Quality: stand-in (the model's flags read through a volatile cast, to keep the read ahead of the test of j; single members indexed as arrays)
+// Quality: stand-in (the model's flags read through a volatile cast, to keep the read ahead of the test of j; single members indexed as arrays; a copy of this)
 // Builds the player from its .dat (D:\Media\Player\<name>.dat): ten sections.
 // Even sections copy their entries (0: 13 blocks at 0x50, 2: 0xB8, 4: 0xC0,
 // 6: ten at 0xC8) and the odd ones build a model from each entry over the copy
@@ -274,12 +263,11 @@ void FileManager::ParsePlayerBin(void * buf, LoadedCharacter * character) {
 // every plain form of that read into the branch (a flags local, assigned once or twice,
 // at function scope, a mask local, switch/goto/while forms of the test), so the read is
 // volatile; it also gives the ~8 clear ecx.
-// Case 7 reads the pending player through the `self` view of this (as the other
-// functions here): with a cast of this at the use, VC7 forms the copy address as
-// (pending + iv) + offset instead of the original's (pending + offset) + iv, and the
-// scratch registers of the rest of the function rotate by one.
+// Case 7 reads the pending player through self, a copy of this: through this, VC7
+// forms the copy address as (pending + iv) + offset instead of the original's
+// (pending + offset) + iv.
 void FileManager::ParsePlayerDat(void * charDatBuf, LoadedCharacter * character) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
+	FileManager * self = this;
 	FileSection * root = (FileSection *)charDatBuf;
 	FileSectionEntry * entry = &root->first;
 	UINT i = 0;
@@ -546,134 +534,133 @@ void FileManager::ParsePlayerDat(void * charDatBuf, LoadedCharacter * character)
 
 // Address: 0x000320A0
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
+// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Reader of the current players: for each of the four slots (the characters in the
 // globals eGLOBAL_CHARID_P1 on) that is not loaded yet, reads the animations of the
 // size class unless another player holds them, the .bin and the .dat, and the sound
 // effect files unless loaded, one step per call (the state is
 // nextCurrentCharReadSwitch; 0xC picks the next slot).
 BOOL FileManager::readCurrentPlayer() {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
 	char pathBuf[260];
-	switch (self->nextCurrentCharReadSwitch) {
+	switch (this->nextCurrentCharReadSwitch) {
 	case eREADPLAYERPROGRESS_CHECKSHAREDANIMS: {
-		LoadedSharedAnims * anims = this->GetLoadedSharedAnims(g_PlayerSharedAnimsMap[self->characterId]);
+		LoadedSharedAnims * anims = this->GetLoadedSharedAnims(g_PlayerSharedAnimsMap[this->characterId]);
 		if (anims != NULL) {
 			anims->refCount++;
-			self->pendingCharacter->hasAnims = 1;
-			self->pendingCharacter->animsId = g_PlayerSharedAnimsMap[self->characterId];
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
+			this->pendingCharacter->hasAnims = 1;
+			this->pendingCharacter->animsId = g_PlayerSharedAnimsMap[this->characterId];
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 			return FALSE;
 		}
 		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(0x550);
-		self->pendingSharedAnims = fresh;
+		this->pendingSharedAnims = fresh;
 		memset(fresh, 0, 0x550);
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
 	}
 	case eREADPLAYERPROGRESS_READSHAREDANIMS:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", animationsNames[g_PlayerSharedAnimsMap[self->characterId]]);
-		if (!this->BeginReadFromPath(pathBuf, &self->pendingSharedAnims->buf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", animationsNames[g_PlayerSharedAnimsMap[this->characterId]]);
+		if (!this->BeginReadFromPath(pathBuf, &this->pendingSharedAnims->buf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSESHAREDANIMS;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSESHAREDANIMS;
 	case eREADPLAYERPROGRESS_PARSESHAREDANIMS:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParseSharedAnims(self->pendingSharedAnims->buf, self->pendingSharedAnims);
-		self->pendingSharedAnims->refCount = 1;
-		self->pendingCharacter->hasAnims = 1;
-		self->pendingCharacter->animsId = g_PlayerSharedAnimsMap[self->characterId];
-		self->pendingSharedAnims->ptrToNextOfPrev = self->ptrToNextOfLastSharedAnims;
-		*self->ptrToNextOfLastSharedAnims = self->pendingSharedAnims;
-		self->ptrToNextOfLastSharedAnims = &self->pendingSharedAnims->next;
-		self->pendingSharedAnims->id = g_PlayerSharedAnimsMap[self->characterId];
-		self->pendingSharedAnims = NULL;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
+		this->ParseSharedAnims(this->pendingSharedAnims->buf, this->pendingSharedAnims);
+		this->pendingSharedAnims->refCount = 1;
+		this->pendingCharacter->hasAnims = 1;
+		this->pendingCharacter->animsId = g_PlayerSharedAnimsMap[this->characterId];
+		this->pendingSharedAnims->ptrToNextOfPrev = this->ptrToNextOfLastSharedAnims;
+		*this->ptrToNextOfLastSharedAnims = this->pendingSharedAnims;
+		this->ptrToNextOfLastSharedAnims = &this->pendingSharedAnims->next;
+		this->pendingSharedAnims->id = g_PlayerSharedAnimsMap[this->characterId];
+		this->pendingSharedAnims = NULL;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 	case eREADPLAYERPROGRESS_READBIN:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", g_pczPlayerFileNameMap[self->characterId]);
-		if (!this->BeginReadFromPath(pathBuf, &self->pendingCharacter->binBuf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", g_pczPlayerFileNameMap[this->characterId]);
+		if (!this->BeginReadFromPath(pathBuf, &this->pendingCharacter->binBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEBIN;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEBIN;
 	case eREADPLAYERPROGRESS_PARSEBIN:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParsePlayerBin(self->pendingCharacter->binBuf, self->pendingCharacter);
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READDAT;
+		this->ParsePlayerBin(this->pendingCharacter->binBuf, this->pendingCharacter);
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READDAT;
 	case eREADPLAYERPROGRESS_READDAT:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.dat", g_pczPlayerFileNameMap[self->characterId]);
-		if (!this->BeginReadFromPath(pathBuf, &self->currentPlayerTempFileBuf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.dat", g_pczPlayerFileNameMap[this->characterId]);
+		if (!this->BeginReadFromPath(pathBuf, &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEDAT;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEDAT;
 	case eREADPLAYERPROGRESS_PARSEDAT:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParsePlayerDat(self->currentPlayerTempFileBuf, self->pendingCharacter);
-		virtualFree(self->currentPlayerTempFileBuf);
-		self->currentPlayerTempFileBuf = NULL;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
+		this->ParsePlayerDat(this->currentPlayerTempFileBuf, this->pendingCharacter);
+		virtualFree(this->currentPlayerTempFileBuf);
+		this->currentPlayerTempFileBuf = NULL;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
 	case eREADPLAYERPROGRESS_ADDTOLINKEDLIST:
-		if (self->commonSoundUsers > 0) {
-			self->commonSoundUsers++;
-			self->pendingCharacter->hasCommonSounds = 1;
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
+		if (this->commonSoundUsers > 0) {
+			this->commonSoundUsers++;
+			this->pendingCharacter->hasCommonSounds = 1;
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
 			return FALSE;
 		}
-		if (!this->BeginReadFromPath(makeSoundEffectFilepath(10), &self->currentPlayerTempFileBuf)) {
+		if (!this->BeginReadFromPath(makeSoundEffectFilepath(10), &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPCMN;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPCMN;
 	case eREADPLAYERPROGRESS_READPCMN:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		AddWavInfo(10, self->currentPlayerTempFileBuf);
-		virtualFree(self->currentPlayerTempFileBuf);
-		self->currentPlayerTempFileBuf = NULL;
-		self->commonSoundUsers++;
-		self->pendingCharacter->hasCommonSounds = 1;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
+		AddWavInfo(10, this->currentPlayerTempFileBuf);
+		virtualFree(this->currentPlayerTempFileBuf);
+		this->currentPlayerTempFileBuf = NULL;
+		this->commonSoundUsers++;
+		this->pendingCharacter->hasCommonSounds = 1;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
 	case eREADPLAYERPROGRESS_PARSEPCMN: {
-		UINT charId = self->characterId;
-		if (self->playerSoundUsers[charId] > 0) {
-			self->playerSoundUsers[charId]++;
-			self->pendingCharacter->hasPlayerSounds = 1;
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
+		UINT charId = this->characterId;
+		if (this->playerSoundUsers[charId] > 0) {
+			this->playerSoundUsers[charId]++;
+			this->pendingCharacter->hasPlayerSounds = 1;
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
 			return FALSE;
 		}
-		if (!this->BeginReadFromPath(makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &self->currentPlayerTempFileBuf)) {
+		if (!this->BeginReadFromPath(makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
 	}
 	case eREADPLAYERPROGRESS_READPV:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		AddWavInfo(g_PlayerSoundFileMap[self->characterId], self->currentPlayerTempFileBuf);
-		virtualFree(self->currentPlayerTempFileBuf);
-		self->currentPlayerTempFileBuf = NULL;
-		self->playerSoundUsers[self->characterId]++;
-		self->pendingCharacter->hasPlayerSounds = 1;
-		self->pendingCharacter->pvFileId = g_PlayerSoundFileMap[self->characterId];
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
+		AddWavInfo(g_PlayerSoundFileMap[this->characterId], this->currentPlayerTempFileBuf);
+		virtualFree(this->currentPlayerTempFileBuf);
+		this->currentPlayerTempFileBuf = NULL;
+		this->playerSoundUsers[this->characterId]++;
+		this->pendingCharacter->hasPlayerSounds = 1;
+		this->pendingCharacter->pvFileId = g_PlayerSoundFileMap[this->characterId];
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
 	case eREADPLAYERPROGRESS_PARSEPV:
-		self->pendingCharacter->ptrToNextOfPrev = self->ptrToNextOfLastCharacter;
-		*self->ptrToNextOfLastCharacter = self->pendingCharacter;
-		self->ptrToNextOfLastCharacter = &self->pendingCharacter->next;
-		self->pendingCharacter->charId = self->characterId;
-		self->pendingCharacter = NULL;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
-		self->currentPlayerIndex++;
+		this->pendingCharacter->ptrToNextOfPrev = this->ptrToNextOfLastCharacter;
+		*this->ptrToNextOfLastCharacter = this->pendingCharacter;
+		this->ptrToNextOfLastCharacter = &this->pendingCharacter->next;
+		this->pendingCharacter->charId = this->characterId;
+		this->pendingCharacter = NULL;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
+		this->currentPlayerIndex++;
 	case eREADPLAYERPROGRESS_DONE:
-		while (self->currentPlayerIndex < 4) {
-			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + self->currentPlayerIndex));
+		while (this->currentPlayerIndex < 4) {
+			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + this->currentPlayerIndex));
 			if (charId != 0xFFFFFFFF) {
-				LoadedCharacter * loaded = self->characters;
+				LoadedCharacter * loaded = this->characters;
 				while (loaded != NULL) {
 					if (loaded->charId == charId) {
 						break;
@@ -681,24 +668,24 @@ BOOL FileManager::readCurrentPlayer() {
 					loaded = loaded->next;
 				}
 				if (loaded == NULL) {
-					self->characterId = charId;
+					this->characterId = charId;
 					LoadedCharacter * fresh = (LoadedCharacter *)operator new(0x660);
-					self->pendingCharacter = fresh;
+					this->pendingCharacter = fresh;
 					memset(fresh, 0, 0x660);
-					self->pendingCharacter->current = 1;
+					this->pendingCharacter->current = 1;
 					break;
 				}
 				loaded->current = 1;
 			}
-			self->currentPlayerIndex++;
+			this->currentPlayerIndex++;
 		}
-		if (self->currentPlayerIndex < 4) {
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_CHECKSHAREDANIMS;
+		if (this->currentPlayerIndex < 4) {
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_CHECKSHAREDANIMS;
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_TOOMANYPLAYERS;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_TOOMANYPLAYERS;
 	case eREADPLAYERPROGRESS_TOOMANYPLAYERS:
-		self->currentPlayersReading = 0;
+		this->currentPlayersReading = 0;
 		return TRUE;
 	}
 	return FALSE;
@@ -706,21 +693,19 @@ BOOL FileManager::readCurrentPlayer() {
 
 // Address: 0x00032610
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Getter of the player files (eFILETYPE_PLAYER and CURRENT_PLAYER share it): finds the
 // loaded player (by the id, else by the low byte of the ids, which carry a flag in
 // bit 8) and its shared animations, and returns what the kind y asks for, taking
 // the animations' block where the player has none.
 void * FileManager::getCurrentPlayer(UINT id, UINT y, UINT z) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	LoadedCharacter * ch = self->characters;
+	LoadedCharacter * ch = this->characters;
 	while (ch != NULL) {
 		if (ch->charId == id) {
 			goto found;
 		}
 		ch = ch->next;
 	}
-	ch = self->characters;
+	ch = this->characters;
 	while (ch != NULL) {
 		if ((ch->charId & 0xFF) == id) {
 			break;
@@ -731,7 +716,7 @@ void * FileManager::getCurrentPlayer(UINT id, UINT y, UINT z) {
 		return NULL;
 	}
 found:
-	LoadedSharedAnims * anims = self->sharedAnims;
+	LoadedSharedAnims * anims = this->sharedAnims;
 	while (anims != NULL) {
 		if (anims->id == ch->animsId) {
 			goto haveAnims;
@@ -793,7 +778,6 @@ haveAnims:
 
 // Address: 0x00032790
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Free function of the player files: drops the reads in progress (the animations and the
 // player being read, with the references and sound effect users they took), and the
 // players of the slots that nobody asked for with the initializer of a player. Both
@@ -805,19 +789,18 @@ haveAnims:
 // counter i: the texture-key loop then reloads the player at the top of every iteration,
 // and the shared counter gives the [esi + edx - 0x34] operand order of the copy loops.
 void FileManager::freeCurrentPlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	if (self->pendingSharedAnims != NULL) {
-		void * buf = self->pendingSharedAnims->buf;
+	if (this->pendingSharedAnims != NULL) {
+		void * buf = this->pendingSharedAnims->buf;
 		if (buf != NULL) {
 			VirtualFree(buf, 0, MEM_RELEASE);
 		}
-		operator delete(self->pendingSharedAnims);
-		self->pendingSharedAnims = NULL;
+		operator delete(this->pendingSharedAnims);
+		this->pendingSharedAnims = NULL;
 	}
-	if (self->pendingCharacter != NULL) {
-		LoadedCharacter * pending = self->pendingCharacter;
+	if (this->pendingCharacter != NULL) {
+		LoadedCharacter * pending = this->pendingCharacter;
 		if (pending->hasAnims != 0) {
-			LoadedSharedAnims * anims = self->sharedAnims;
+			LoadedSharedAnims * anims = this->sharedAnims;
 			if (anims != NULL) {
 				do {
 					if (anims->id == pending->animsId) {
@@ -828,7 +811,7 @@ void FileManager::freeCurrentPlayer(UINT id) {
 							if (anims->next != NULL) {
 								anims->next->ptrToNextOfPrev = anims->ptrToNextOfPrev;
 							} else {
-								self->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
+								this->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
 							}
 							operator delete(anims);
 						}
@@ -838,68 +821,68 @@ void FileManager::freeCurrentPlayer(UINT id) {
 				} while (anims != NULL);
 			}
 		}
-		if (self->pendingCharacter->binBuf != NULL) {
-			VirtualFree(self->pendingCharacter->binBuf, 0, MEM_RELEASE);
+		if (this->pendingCharacter->binBuf != NULL) {
+			VirtualFree(this->pendingCharacter->binBuf, 0, MEM_RELEASE);
 		}
-		if (self->pendingCharacter->textureKey != 0) {
-			g_textureSlots.ReleaseTexture(self->pendingCharacter->textureKey);
+		if (this->pendingCharacter->textureKey != 0) {
+			g_textureSlots.ReleaseTexture(this->pendingCharacter->textureKey);
 		}
-		for (UINT i = 0; i < self->pendingCharacter->textureCount; i++) {
-			if (self->pendingCharacter->textureKeys[i] != 0) {
-				g_textureSlots.ReleaseTexture(self->pendingCharacter->textureKeys[i]);
+		for (UINT i = 0; i < this->pendingCharacter->textureCount; i++) {
+			if (this->pendingCharacter->textureKeys[i] != 0) {
+				g_textureSlots.ReleaseTexture(this->pendingCharacter->textureKeys[i]);
 			}
 		}
 		for (i = 0; i < 13; i++) {
-			if (self->pendingCharacter->section0Copies[i] != NULL) {
-				operator delete(self->pendingCharacter->section0Copies[i]);
+			if (this->pendingCharacter->section0Copies[i] != NULL) {
+				operator delete(this->pendingCharacter->section0Copies[i]);
 			}
-			if (self->pendingCharacter->models[i] != NULL) {
-				delete self->pendingCharacter->models[i];
+			if (this->pendingCharacter->models[i] != NULL) {
+				delete this->pendingCharacter->models[i];
 			}
 		}
-		if (self->pendingCharacter->section2Copy != NULL) {
-			operator delete(self->pendingCharacter->section2Copy);
+		if (this->pendingCharacter->section2Copy != NULL) {
+			operator delete(this->pendingCharacter->section2Copy);
 		}
-		if (self->pendingCharacter->section3Model != NULL) {
-			delete self->pendingCharacter->section3Model;
+		if (this->pendingCharacter->section3Model != NULL) {
+			delete this->pendingCharacter->section3Model;
 		}
-		if (self->pendingCharacter->section4Copy != NULL) {
-			operator delete(self->pendingCharacter->section4Copy);
+		if (this->pendingCharacter->section4Copy != NULL) {
+			operator delete(this->pendingCharacter->section4Copy);
 		}
-		if (self->pendingCharacter->section5Model != NULL) {
-			delete self->pendingCharacter->section5Model;
+		if (this->pendingCharacter->section5Model != NULL) {
+			delete this->pendingCharacter->section5Model;
 		}
 		for (i = 0; i < 10; i++) {
-			if (self->pendingCharacter->section6Copies[i] != NULL) {
-				operator delete(self->pendingCharacter->section6Copies[i]);
+			if (this->pendingCharacter->section6Copies[i] != NULL) {
+				operator delete(this->pendingCharacter->section6Copies[i]);
 			}
-			if (self->pendingCharacter->section7Models[i] != NULL) {
-				delete self->pendingCharacter->section7Models[i];
+			if (this->pendingCharacter->section7Models[i] != NULL) {
+				delete this->pendingCharacter->section7Models[i];
 			}
 		}
-		if (self->pendingCharacter->hasCommonSounds != 0) {
-			self->commonSoundUsers--;
-			if (self->commonSoundUsers == 0) {
+		if (this->pendingCharacter->hasCommonSounds != 0) {
+			this->commonSoundUsers--;
+			if (this->commonSoundUsers == 0) {
 				ReleaseWavInfo(eSFXFILE_P_CMN);
 			}
 		}
-		if (self->pendingCharacter->hasPlayerSounds != 0) {
-			UINT charId = self->pendingCharacter->charId;
-			UINT * users = &self->playerSoundUsers[charId];
+		if (this->pendingCharacter->hasPlayerSounds != 0) {
+			UINT charId = this->pendingCharacter->charId;
+			UINT * users = &this->playerSoundUsers[charId];
 			*users = *users - 1;
-			if (self->playerSoundUsers[self->pendingCharacter->charId] == 0) {
-				ReleaseWavInfo(self->pendingCharacter->pvFileId);
+			if (this->playerSoundUsers[this->pendingCharacter->charId] == 0) {
+				ReleaseWavInfo(this->pendingCharacter->pvFileId);
 			}
 		}
-		operator delete(self->pendingCharacter);
-		self->pendingCharacter = NULL;
-		self->currentPlayersReading = 0;
+		operator delete(this->pendingCharacter);
+		this->pendingCharacter = NULL;
+		this->currentPlayersReading = 0;
 	}
-	if (self->currentPlayerTempFileBuf != NULL) {
-		VirtualFree(self->currentPlayerTempFileBuf, 0, MEM_RELEASE);
-		self->currentPlayerTempFileBuf = NULL;
+	if (this->currentPlayerTempFileBuf != NULL) {
+		VirtualFree(this->currentPlayerTempFileBuf, 0, MEM_RELEASE);
+		this->currentPlayerTempFileBuf = NULL;
 	}
-	LoadedCharacter * ptr = self->characters;
+	LoadedCharacter * ptr = this->characters;
 	while (ptr != NULL) {
 		LoadedCharacter * next = ptr->next;
 		if (ptr->current != 0) {
@@ -907,7 +890,7 @@ void FileManager::freeCurrentPlayer(UINT id) {
 				ptr->current = 0;
 			} else {
 			if (ptr->hasAnims != 0) {
-				LoadedSharedAnims * anims = self->sharedAnims;
+				LoadedSharedAnims * anims = this->sharedAnims;
 				if (anims != NULL) {
 					do {
 						if (anims->id == ptr->animsId) {
@@ -918,7 +901,7 @@ void FileManager::freeCurrentPlayer(UINT id) {
 								if (anims->next != NULL) {
 									anims->next->ptrToNextOfPrev = anims->ptrToNextOfPrev;
 								} else {
-									self->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
+									this->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
 								}
 								operator delete(anims);
 							}
@@ -972,14 +955,14 @@ void FileManager::freeCurrentPlayer(UINT id) {
 				}
 			}
 			if (ptr->hasCommonSounds != 0) {
-				self->commonSoundUsers--;
-				if (self->commonSoundUsers == 0) {
+				this->commonSoundUsers--;
+				if (this->commonSoundUsers == 0) {
 					ReleaseWavInfo(eSFXFILE_P_CMN);
 				}
 			}
 			if (ptr->hasPlayerSounds != 0) {
-				self->playerSoundUsers[ptr->charId]--;
-				if (self->playerSoundUsers[ptr->charId] == 0) {
+				this->playerSoundUsers[ptr->charId]--;
+				if (this->playerSoundUsers[ptr->charId] == 0) {
 					ReleaseWavInfo(ptr->pvFileId);
 				}
 			}
@@ -987,7 +970,7 @@ void FileManager::freeCurrentPlayer(UINT id) {
 				if (ptr->next != NULL) {
 					ptr->next->ptrToNextOfPrev = ptr->ptrToNextOfPrev;
 				} else {
-					self->ptrToNextOfLastCharacter = ptr->ptrToNextOfPrev;
+					this->ptrToNextOfLastCharacter = ptr->ptrToNextOfPrev;
 				}
 				operator delete(ptr);
 			}
@@ -998,134 +981,133 @@ void FileManager::freeCurrentPlayer(UINT id) {
 
 // Address: 0x00032C70
 // Status: matching
-// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
+// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Reader of one player (eFILETYPE_PLAYER): the same steps as readCurrentPlayer for the
 // player the initializer queued. A character id with bit 8 set (a player that has no
 // shared animations) skips the animations; the tables are indexed by the low byte.
 BOOL FileManager::readPlayer() {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
 	char pathBuf[260];
-	switch (self->nextCurrentCharReadSwitch) {
+	switch (this->nextCurrentCharReadSwitch) {
 	case eREADPLAYERPROGRESS_CHECKSHAREDANIMS: {
-		if ((self->characterId & 0x100) != 0) {
-			self->pendingCharacter->hasAnims = 0;
-			self->pendingCharacter->animsId = ~0U;
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
+		if ((this->characterId & 0x100) != 0) {
+			this->pendingCharacter->hasAnims = 0;
+			this->pendingCharacter->animsId = ~0U;
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 			return FALSE;
 		}
-		LoadedSharedAnims * anims = this->GetLoadedSharedAnims(g_PlayerSharedAnimsMap[self->characterId & 0xFF]);
+		LoadedSharedAnims * anims = this->GetLoadedSharedAnims(g_PlayerSharedAnimsMap[this->characterId & 0xFF]);
 		if (anims != NULL) {
 			anims->refCount++;
-			self->pendingCharacter->hasAnims = 1;
-			self->pendingCharacter->animsId = g_PlayerSharedAnimsMap[self->characterId & 0xFF];
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
+			this->pendingCharacter->hasAnims = 1;
+			this->pendingCharacter->animsId = g_PlayerSharedAnimsMap[this->characterId & 0xFF];
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 			return FALSE;
 		}
 		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(0x550);
-		self->pendingSharedAnims = fresh;
+		this->pendingSharedAnims = fresh;
 		memset(fresh, 0, 0x550);
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
 	}
 	case eREADPLAYERPROGRESS_READSHAREDANIMS:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", animationsNames[g_PlayerSharedAnimsMap[self->characterId & 0xFF]]);
-		if (!this->BeginReadFromPath(pathBuf, &self->pendingSharedAnims->buf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", animationsNames[g_PlayerSharedAnimsMap[this->characterId & 0xFF]]);
+		if (!this->BeginReadFromPath(pathBuf, &this->pendingSharedAnims->buf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSESHAREDANIMS;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSESHAREDANIMS;
 	case eREADPLAYERPROGRESS_PARSESHAREDANIMS:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParseSharedAnims(self->pendingSharedAnims->buf, self->pendingSharedAnims);
-		self->pendingSharedAnims->refCount = 1;
-		self->pendingCharacter->hasAnims = 1;
-		self->pendingCharacter->animsId = g_PlayerSharedAnimsMap[self->characterId & 0xFF];
-		self->pendingSharedAnims->ptrToNextOfPrev = self->ptrToNextOfLastSharedAnims;
-		*self->ptrToNextOfLastSharedAnims = self->pendingSharedAnims;
-		self->ptrToNextOfLastSharedAnims = &self->pendingSharedAnims->next;
-		self->pendingSharedAnims->id = g_PlayerSharedAnimsMap[self->characterId & 0xFF];
-		self->pendingSharedAnims = NULL;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
+		this->ParseSharedAnims(this->pendingSharedAnims->buf, this->pendingSharedAnims);
+		this->pendingSharedAnims->refCount = 1;
+		this->pendingCharacter->hasAnims = 1;
+		this->pendingCharacter->animsId = g_PlayerSharedAnimsMap[this->characterId & 0xFF];
+		this->pendingSharedAnims->ptrToNextOfPrev = this->ptrToNextOfLastSharedAnims;
+		*this->ptrToNextOfLastSharedAnims = this->pendingSharedAnims;
+		this->ptrToNextOfLastSharedAnims = &this->pendingSharedAnims->next;
+		this->pendingSharedAnims->id = g_PlayerSharedAnimsMap[this->characterId & 0xFF];
+		this->pendingSharedAnims = NULL;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 	case eREADPLAYERPROGRESS_READBIN:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", g_pczPlayerFileNameMap[self->characterId & 0xFF]);
-		if (!this->BeginReadFromPath(pathBuf, &self->pendingCharacter->binBuf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.bin", g_pczPlayerFileNameMap[this->characterId & 0xFF]);
+		if (!this->BeginReadFromPath(pathBuf, &this->pendingCharacter->binBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEBIN;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEBIN;
 	case eREADPLAYERPROGRESS_PARSEBIN:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParsePlayerBin(self->pendingCharacter->binBuf, self->pendingCharacter);
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READDAT;
+		this->ParsePlayerBin(this->pendingCharacter->binBuf, this->pendingCharacter);
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READDAT;
 	case eREADPLAYERPROGRESS_READDAT:
-		wsprintf(pathBuf, "D:\\Media\\Player\\%s.dat", g_pczPlayerFileNameMap[self->characterId & 0xFF]);
-		if (!this->BeginReadFromPath(pathBuf, &self->currentPlayerTempFileBuf)) {
+		wsprintf(pathBuf, "D:\\Media\\Player\\%s.dat", g_pczPlayerFileNameMap[this->characterId & 0xFF]);
+		if (!this->BeginReadFromPath(pathBuf, &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEDAT;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEDAT;
 	case eREADPLAYERPROGRESS_PARSEDAT:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->ParsePlayerDat(self->currentPlayerTempFileBuf, self->pendingCharacter);
-		VirtualFree(self->currentPlayerTempFileBuf, 0, MEM_RELEASE);
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPCMN;
+		this->ParsePlayerDat(this->currentPlayerTempFileBuf, this->pendingCharacter);
+		VirtualFree(this->currentPlayerTempFileBuf, 0, MEM_RELEASE);
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPCMN;
 	case eREADPLAYERPROGRESS_READPCMN:
-		if (self->commonSoundUsers > 0) {
-			self->commonSoundUsers++;
-			self->pendingCharacter->hasCommonSounds = 1;
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
+		if (this->commonSoundUsers > 0) {
+			this->commonSoundUsers++;
+			this->pendingCharacter->hasCommonSounds = 1;
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
 			return FALSE;
 		}
-		if (!this->BeginReadFromPath(makeSoundEffectFilepath(10), &self->currentPlayerTempFileBuf)) {
+		if (!this->BeginReadFromPath(makeSoundEffectFilepath(10), &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPCMN;
 	case eREADPLAYERPROGRESS_PARSEPCMN:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		AddWavInfo(10, self->currentPlayerTempFileBuf);
-		virtualFree(self->currentPlayerTempFileBuf);
-		self->commonSoundUsers++;
-		self->currentPlayerTempFileBuf = NULL;
-		self->pendingCharacter->hasCommonSounds = 1;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
+		AddWavInfo(10, this->currentPlayerTempFileBuf);
+		virtualFree(this->currentPlayerTempFileBuf);
+		this->commonSoundUsers++;
+		this->currentPlayerTempFileBuf = NULL;
+		this->pendingCharacter->hasCommonSounds = 1;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;
 	case eREADPLAYERPROGRESS_READPV: {
-		UINT charId = self->characterId & 0xFF;
-		if (self->playerSoundUsers[charId] > 0) {
-			self->playerSoundUsers[charId]++;
-			self->pendingCharacter->hasPlayerSounds = 1;
-			self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
+		UINT charId = this->characterId & 0xFF;
+		if (this->playerSoundUsers[charId] > 0) {
+			this->playerSoundUsers[charId]++;
+			this->pendingCharacter->hasPlayerSounds = 1;
+			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
 			return FALSE;
 		}
-		if (!this->BeginReadFromPath(makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &self->currentPlayerTempFileBuf)) {
+		if (!this->BeginReadFromPath(makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {
 			return FALSE;
 		}
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;
 	}
 	case eREADPLAYERPROGRESS_PARSEPV: {
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		AddWavInfo(g_PlayerSoundFileMap[self->characterId & 0xFF], self->currentPlayerTempFileBuf);
-		virtualFree(self->currentPlayerTempFileBuf);
-		UINT charId = self->characterId & 0xFF;
-		self->currentPlayerTempFileBuf = NULL;
-		UINT * users = &self->playerSoundUsers[charId];
+		AddWavInfo(g_PlayerSoundFileMap[this->characterId & 0xFF], this->currentPlayerTempFileBuf);
+		virtualFree(this->currentPlayerTempFileBuf);
+		UINT charId = this->characterId & 0xFF;
+		this->currentPlayerTempFileBuf = NULL;
+		UINT * users = &this->playerSoundUsers[charId];
 		*users = *users + 1;
-		self->pendingCharacter->hasPlayerSounds = 1;
-		self->pendingCharacter->pvFileId = g_PlayerSoundFileMap[self->characterId & 0xFF];
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
+		this->pendingCharacter->hasPlayerSounds = 1;
+		this->pendingCharacter->pvFileId = g_PlayerSoundFileMap[this->characterId & 0xFF];
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;
 	}
 	case eREADPLAYERPROGRESS_ADDTOLINKEDLIST:
-		self->pendingCharacter->ptrToNextOfPrev = self->ptrToNextOfLastCharacter;
-		*self->ptrToNextOfLastCharacter = self->pendingCharacter;
-		self->ptrToNextOfLastCharacter = &self->pendingCharacter->next;
-		self->pendingCharacter->charId = self->characterId;
-		self->pendingCharacter = NULL;
-		self->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
+		this->pendingCharacter->ptrToNextOfPrev = this->ptrToNextOfLastCharacter;
+		*this->ptrToNextOfLastCharacter = this->pendingCharacter;
+		this->ptrToNextOfLastCharacter = &this->pendingCharacter->next;
+		this->pendingCharacter->charId = this->characterId;
+		this->pendingCharacter = NULL;
+		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_DONE;
 	case eREADPLAYERPROGRESS_DONE:
 		return TRUE;
 	}

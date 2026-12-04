@@ -559,10 +559,9 @@ BOOL FileManager::checkMark(UINT id) {
 
 // Address: 0x0002E1A0
 // Status: matching
-// Quality: stand-in (the result is a byte offset into the reader area, written as a difference of two addresses)
 void * FileManager::getMark(UINT id, UINT y, UINT z) {
 	if (this->markRead != 0) {
-		return &this->readerArea[0x1810 - 0x1598];
+		return this->markBinHandles_MAYBE;
 	}
 	return NULL;
 }

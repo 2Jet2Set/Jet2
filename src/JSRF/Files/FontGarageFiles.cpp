@@ -10,8 +10,6 @@ object's own data comes out.
 #include "../Sound/TrtSoundXbox.hpp"
 
 void RelocateSection(FileSection * file);
-#define FONT_READER (*(FontReader *)&this->readerArea[0])
-#define GARAGE_READER (*(GarageReader *)&this->garageList)
 
 // Address: 0x001EDE3C
 char * g_fontFileNames[1] = {
@@ -20,28 +18,27 @@ char * g_fontFileNames[1] = {
 
 // Address: 0x0002BFB0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::initMarkFontOrDefault(UINT id) {
-	if (FONT_READER.loaded != FALSE) {
-		FONT_READER.freshLoad_MAYBE = 0;
-		FONT_READER.state = 6;
+	if (this->fonts.loaded != FALSE) {
+		this->fonts.freshLoad_MAYBE = 0;
+		this->fonts.state = 6;
 	} else {
-		FONT_READER.state = 0;
-		FONT_READER.soundLoaded = FALSE;
-		FONT_READER.freshLoad_MAYBE = 1;
+		this->fonts.state = 0;
+		this->fonts.soundLoaded = FALSE;
+		this->fonts.freshLoad_MAYBE = 1;
 	}
 	return TRUE;
 }
 
 // Address: 0x0002BFF0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address, and an inner test whose two arms return the same value, kept for the branch form)
+// Quality: stand-in (an inner test whose two arms return the same value, kept for the branch form)
 // Whether the Mark fonts are loaded. The inner test of id (the bound of getMarkFontOrDefault) has two
 // identical arms: VC7 drops it only when it merges the identical returns, after the point
 // where a plain `if (loaded) return TRUE; return FALSE;` (every spelling) becomes setne, so it
 // is what keeps the original's test/je and two return blocks.
 BOOL FileManager::checkMarkFontOrDefault(UINT id) {
-	if (FONT_READER.loaded) {
+	if (this->fonts.loaded) {
 		if (id < 6) {
 			return TRUE;
 		}
@@ -52,61 +49,59 @@ BOOL FileManager::checkMarkFontOrDefault(UINT id) {
 
 // Address: 0x0002C010
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 DWORD FileManager::getMarkFontOrDefault(UINT id, UINT y, UINT z) {
-	if (FONT_READER.loaded && id < 6) return FONT_READER.textures[id];
+	if (this->fonts.loaded && id < 6) return this->fonts.textures[id];
 	return 0;
 }
 
 // Address: 0x0002C040
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Reads six font textures, then sound bank 8. State 1 falls into state 2 only
-// after BeginReadFromPath succeeds, as in the neighbouring readPeople FONT_READER.
+// after BeginReadFromPath succeeds, as in the neighbouring readPeople this->fonts.
 BOOL FileManager::readMarkFontOrDefault() {
-	switch (FONT_READER.state) {
+	switch (this->fonts.state) {
 	case 0:
-		FONT_READER.index = 0;
-		FONT_READER.state = 1;
+		this->fonts.index = 0;
+		this->fonts.state = 1;
 	case 1:
-		if (!this->BeginReadFromPath(g_fontFileNames[FONT_READER.index], &FONT_READER.file)) break;
-		FONT_READER.state = 2;
+		if (!this->BeginReadFromPath(g_fontFileNames[this->fonts.index], &this->fonts.file)) break;
+		this->fonts.state = 2;
 	case 2:
 		if (this->CacheHeldFile()) {
-			RelocateSection((FileSection *)FONT_READER.file);
-			FileSectionEntry * entry = &((FileSection *)FONT_READER.file)->first;
-			DWORD * out = FONT_READER.textures;
+			RelocateSection((FileSection *)this->fonts.file);
+			FileSectionEntry * entry = &((FileSection *)this->fonts.file)->first;
+			DWORD * out = this->fonts.textures;
 			for (int n = 6; n != 0; n--) {
 				*out = g_textureSlots.ParseTexture((void *)entry->offset);
 				entry = (FileSectionEntry *)entry->next;
 				out++;
 			}
-			VirtualFree(FONT_READER.file, 0, MEM_RELEASE);
-			FONT_READER.file = NULL;
-			FONT_READER.index++;
-			FONT_READER.state = 3;
+			VirtualFree(this->fonts.file, 0, MEM_RELEASE);
+			this->fonts.file = NULL;
+			this->fonts.index++;
+			this->fonts.state = 3;
 		}
 		break;
 	case 3:
-		FONT_READER.state = 4;
+		this->fonts.state = 4;
 	case 4:
-		if (this->BeginReadFromPath(makeSoundEffectFilepath(8), &FONT_READER.file)) {
-			FONT_READER.state = 5;
+		if (this->BeginReadFromPath(makeSoundEffectFilepath(8), &this->fonts.file)) {
+			this->fonts.state = 5;
 			return FALSE;
 		}
 		break;
 	case 5:
 		if (this->CacheHeldFile()) {
-			AddWavInfo(8, FONT_READER.file);
-			virtualFree(FONT_READER.file);
-			FONT_READER.state = 6;
-			FONT_READER.file = NULL;
-			FONT_READER.soundLoaded = TRUE;
+			AddWavInfo(8, this->fonts.file);
+			virtualFree(this->fonts.file);
+			this->fonts.state = 6;
+			this->fonts.file = NULL;
+			this->fonts.soundLoaded = TRUE;
 			return FALSE;
 		}
 		break;
 	case 6:
-		FONT_READER.loaded = TRUE;
+		this->fonts.loaded = TRUE;
 		return TRUE;
 	}
 	return FALSE;
@@ -114,44 +109,41 @@ BOOL FileManager::readMarkFontOrDefault() {
 
 // Address: 0x0002C1D0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Based on the matched ending-texture cleanup at 0x27C70.
 void FileManager::freeMarkFontOrDefault(UINT id) {
-	if (FONT_READER.file != NULL) {
-		VirtualFree(FONT_READER.file, 0, MEM_RELEASE);
-		FONT_READER.file = NULL;
-		if (FONT_READER.soundLoaded) {
+	if (this->fonts.file != NULL) {
+		VirtualFree(this->fonts.file, 0, MEM_RELEASE);
+		this->fonts.file = NULL;
+		if (this->fonts.soundLoaded) {
 			ReleaseWavInfo(eSFXFILE_SYS);
-			FONT_READER.soundLoaded = FALSE;
+			this->fonts.soundLoaded = FALSE;
 		}
 	}
-	if (FONT_READER.loaded) {
-		DWORD * texture = FONT_READER.textures;
+	if (this->fonts.loaded) {
+		DWORD * texture = this->fonts.textures;
 		for (int n = 6; n != 0; n--) {
 			if (*texture != 0) g_textureSlots.ReleaseTexture(*texture);
 			texture++;
 		}
-		FONT_READER.loaded = FALSE;
+		this->fonts.loaded = FALSE;
 		ReleaseWavInfo(eSFXFILE_SYS);
 	}
 }
 
 // Address: 0x0002C270
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::initGarage(UINT id) {
-	GARAGE_READER.state = 0;
-	GARAGE_READER.ready = TRUE;
-	GARAGE_READER.id = id;
+	this->garages.state = 0;
+	this->garages.ready = TRUE;
+	this->garages.id = id;
 	return TRUE;
 }
 
 // Address: 0x0002C2A0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::checkGarage(UINT id) {
-	GarageRecord * obj = GARAGE_READER.list;
-	if (GARAGE_READER.ready == FALSE) {
+	GarageRecord * obj = this->garages.list;
+	if (this->garages.ready == FALSE) {
 		for (; obj != NULL; obj = obj->next) {
 			if (obj->id == id) return TRUE;
 		}
@@ -161,9 +153,8 @@ BOOL FileManager::checkGarage(UINT id) {
 
 // Address: 0x0002C2D0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 void * FileManager::getGarage(UINT id, UINT y, UINT z) {
-	for (GarageRecord * obj = GARAGE_READER.list; obj != NULL; obj = obj->next) {
+	for (GarageRecord * obj = this->garages.list; obj != NULL; obj = obj->next) {
 		if (obj->id == id) {
 			switch (y) {
 			case 0: return (void *)obj->textures1[z];
@@ -179,7 +170,7 @@ void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002C360
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address, one-case switches on i and on the id where an if is meant, and the first entry of each file reached at the raw offset 0x10)
+// Quality: stand-in (one-case switches on i and on the id where an if is meant, and the first entry of each file reached at the raw offset 0x10)
 // The order of the section and entry assignments in the states that start a section
 // decides which of the two (uninitialized on direct entry, sharing the home [esp+0x10])
 // gets which register: entry first except in states 20 and 23, as in readCarObj. The
@@ -189,7 +180,7 @@ void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 // their locals; entering one of those states directly would use uninitialized
 // locals in the original too.
 BOOL FileManager::readGarage() {
-	GarageReader & reader = GARAGE_READER;
+	GarageReader & reader = this->garages;
 	char binPath[256];
 	char datPath[256];
 	FileSection * section;
@@ -443,7 +434,7 @@ BOOL FileManager::readGarage() {
 		if (this->CacheHeldFile()) {
 			AddWavInfo(0x38, reader.file);
 			virtualFree(reader.file);
-			FONT_READER.soundLoaded = TRUE;
+			this->fonts.soundLoaded = TRUE;
 			reader.state = 0x1F;
 		}
 		break;
@@ -455,10 +446,9 @@ BOOL FileManager::readGarage() {
 }
 // Address: 0x0002CC90
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Frees the pending garage, then unlinks and frees the requested resident garage.
 void FileManager::freeGarage(UINT id) {
-	GarageReader & reader = *(GarageReader *)&this->garageList;
+	GarageReader & reader = this->garages;
 	UINT i;
 	GarageRecord * obj;
 	if (reader.cur != NULL) {

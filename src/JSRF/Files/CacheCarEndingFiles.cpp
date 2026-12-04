@@ -223,9 +223,8 @@ void FileManager::freeDmCacheTable_MAYBE(int id) {
 
 // Address: 0x000265D0
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::initCarObj(UINT id) {
-	CarObjectReader * reader = (CarObjectReader *)&this->carObjectList;
+	CarObjectReader * reader = &this->carObjects;
 	reader->state = 0;
 	reader->pending = TRUE;
 	reader->id = id;
@@ -234,9 +233,8 @@ BOOL FileManager::initCarObj(UINT id) {
 
 // Address: 0x00026600
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::checkCarObj(UINT id) {
-	CarObjectReader * reader = (CarObjectReader *)&this->carObjectList;
+	CarObjectReader * reader = &this->carObjects;
 	CarObject * obj = reader->list;
 	while (obj != NULL) {
 		if (obj->id == id) {
@@ -249,11 +247,10 @@ BOOL FileManager::checkCarObj(UINT id) {
 
 // Address: 0x00026630
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 // The entries of the car object: y selects the table (0 to 8), z the entry,
 // numbered from id * 0x400 (except in table 7).
 void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
-	CarObjectReader * reader = (CarObjectReader *)&this->carObjectList;
+	CarObjectReader * reader = &this->carObjects;
 	CarObject * obj = reader->list;
 	while (obj != NULL) {
 		if (obj->id == id) {
@@ -306,7 +303,7 @@ void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
 
 // Address: 0x00026780
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member, and the first entry of each file reached at the raw offset 0x10)
+// Quality: stand-in (the first entry of each file reached at the raw offset 0x10)
 // Reads CarObj<id>.bin and CarObj<id>.dat of the car objects: a state machine
 // of one step per call (the state is the member of the reader). Every section
 // of the files becomes a table in the car object; the sections of the .dat
@@ -315,7 +312,7 @@ void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
 // middle (states 6, 9, ... ), but each completes in the call that starts it,
 // so the locals they would resume with are never read uninitialized.
 BOOL FileManager::readCarObj() {
-	CarObjectReader & reader = *(CarObjectReader *)&this->carObjectList;
+	CarObjectReader & reader = this->carObjects;
 	char binPath[256];
 	char datPath[256];
 	FileSectionEntry * entry;
@@ -690,13 +687,12 @@ BOOL FileManager::readCarObj() {
 
 // Address: 0x000273C0
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 // Frees the car object being read (and the file buffer of the read) and then the one
 // with the id from the list: the tables in the reverse order of the reader, the models
 // by their deleting destructor, the textures by their handles. The search of the list
 // has no step in the original (it loops forever unless the car object is the first).
 void FileManager::freeCarObj(UINT id) {
-	CarObjectReader & reader = *(CarObjectReader *)&this->carObjectList;
+	CarObjectReader & reader = this->carObjects;
 	UINT i;
 	CarObject * obj;
 	if (reader.cur != NULL) {
@@ -857,41 +853,37 @@ void FileManager::freeCarObj(UINT id) {
 	}
 }
 
-#define ENDING (*(EndingReader *)&this->endingSlots_MAYBE)
 
 // Address: 0x00027860
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::initEnding(UINT id) {
-	ENDING.state = 0;
+	this->ending.state = 0;
 	for (UINT i = 0; i < 5; i++) {
-		ENDING.textures[i] = 0;
+		this->ending.textures[i] = 0;
 	}
-	ENDING.read = FALSE;
+	this->ending.read = FALSE;
 	return TRUE;
 }
 
 // Address: 0x000278A0
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::checkEnding(UINT id) {
-	return ENDING.read;
+	return this->ending.read;
 }
 
 // Address: 0x000278B0
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // y selects what is returned: the pointer to the texture file (0), the header
 // of playdemo01.dat (1) or a texture handle (2, entry z).
 void * FileManager::getEnding(UINT id, UINT y, UINT z) {
-	if (ENDING.read != 0) {
+	if (this->ending.read != 0) {
 		switch (y) {
 		case 0:
-			return &ENDING.texFile;
+			return &this->ending.texFile;
 		case 1:
-			return &ENDING.count;
+			return &this->ending.count;
 		case 2:
-			return (void *)ENDING.textures[z];
+			return (void *)this->ending.textures[z];
 		}
 	}
 	return NULL;
@@ -899,14 +891,13 @@ void * FileManager::getEnding(UINT id, UINT y, UINT z) {
 
 // Address: 0x000278F0
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Makes the texture handles of tex_xxx.dat: one for each entry that has data.
 void FileManager::MakeTexHandles(void * file) {
 	FileSection * section = (FileSection *)file;
 	UINT i = 0;
 	FileSectionEntry * entry = &section->first;
 	if (section->count > 0) {
-		DWORD * out = ENDING.textures;
+		DWORD * out = this->ending.textures;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -921,31 +912,30 @@ void FileManager::MakeTexHandles(void * file) {
 
 // Address: 0x00027950
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Keeps the header of playdemo01.dat and relocates the pointers of its entries
 // (offsets from the start of the file).
 void FileManager::KeepPlayDemo(void * file) {
 	EndingFile * demo = (EndingFile *)file;
-	ENDING.count = demo->count;
-	ENDING.chapterAndMission = demo->chapterAndMission;
-	ENDING.charIds[0] = demo->charIds[0];
-	ENDING.charIds[1] = demo->charIds[1];
-	ENDING.charIds[2] = demo->charIds[2];
-	ENDING.charIds[3] = demo->charIds[3];
-	ENDING.entries = demo->entries;
-	for (UINT i = 0; i < ENDING.count; i++) {
+	this->ending.count = demo->count;
+	this->ending.chapterAndMission = demo->chapterAndMission;
+	this->ending.charIds[0] = demo->charIds[0];
+	this->ending.charIds[1] = demo->charIds[1];
+	this->ending.charIds[2] = demo->charIds[2];
+	this->ending.charIds[3] = demo->charIds[3];
+	this->ending.entries = demo->entries;
+	for (UINT i = 0; i < this->ending.count; i++) {
 		for (UINT k = 0; k < 4; k++) {
-			if (ENDING.entries[i].players[k] != NULL) {
-				ENDING.entries[i].players[k] = (EndingPlayer *)((BYTE *)ENDING.entries[i].players[k] + (UINT)demo);
-				ENDING.entries[i].players[k]->trailer = &ENDING.entries[i].players[k]->trailerStart;
+			if (this->ending.entries[i].players[k] != NULL) {
+				this->ending.entries[i].players[k] = (EndingPlayer *)((BYTE *)this->ending.entries[i].players[k] + (UINT)demo);
+				this->ending.entries[i].players[k]->trailer = &this->ending.entries[i].players[k]->trailerStart;
 			}
 		}
-		if (ENDING.entries[i].cameras != NULL) {
-			ENDING.entries[i].cameras = (EndingCamera *)((BYTE *)ENDING.entries[i].cameras + (UINT)demo);
-			for (UINT t = 0; t < ENDING.entries[i].cameraCount; t++) {
-				if (ENDING.entries[i].cameras[t].keys != NULL) {
-					ENDING.entries[i].cameras[t].keys = (BYTE *)ENDING.entries[i].cameras[t].keys + (UINT)demo;
-					RelocateCameraMotion(ENDING.entries[i].cameras[t].keys);
+		if (this->ending.entries[i].cameras != NULL) {
+			this->ending.entries[i].cameras = (EndingCamera *)((BYTE *)this->ending.entries[i].cameras + (UINT)demo);
+			for (UINT t = 0; t < this->ending.entries[i].cameraCount; t++) {
+				if (this->ending.entries[i].cameras[t].keys != NULL) {
+					this->ending.entries[i].cameras[t].keys = (BYTE *)this->ending.entries[i].cameras[t].keys + (UINT)demo;
+					RelocateCameraMotion(this->ending.entries[i].cameras[t].keys);
 				}
 			}
 		}
@@ -959,19 +949,19 @@ void FileManager::KeepPlayDemo(void * file) {
 // language. The language switch has no default: the path is then unset.
 BOOL FileManager::readEnding() {
 	char path[256];
-	switch (ENDING.state) {
+	switch (this->ending.state) {
 	case 0:
 		wsprintf(path, "A:\\Media\\Ending\\playdemo01.dat");
-		if (!this->BeginReadFromPath(path, &ENDING.file)) {
+		if (!this->BeginReadFromPath(path, &this->ending.file)) {
 			return FALSE;
 		}
-		ENDING.state = 1;
+		this->ending.state = 1;
 	case 1:
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		this->KeepPlayDemo(ENDING.file);
-		ENDING.state = 2;
+		this->KeepPlayDemo(this->ending.file);
+		this->ending.state = 2;
 	case 2:
 		break;
 	case 3:
@@ -998,15 +988,15 @@ BOOL FileManager::readEnding() {
 		wsprintf(path, "A:\\Media\\Ending\\tex_Spa.dat");
 		break;
 	}
-	if (this->BeginReadFromPath(path, &ENDING.texFile)) {
-		ENDING.state = 3;
+	if (this->BeginReadFromPath(path, &this->ending.texFile)) {
+		this->ending.state = 3;
 	texHeld:
 		if (this->CacheHeldFile()) {
-			this->MakeTexHandles(ENDING.texFile);
-			VirtualFree(ENDING.texFile, 0, MEM_RELEASE);
-			ENDING.state = 4;
+			this->MakeTexHandles(this->ending.texFile);
+			VirtualFree(this->ending.texFile, 0, MEM_RELEASE);
+			this->ending.state = 4;
 		done:
-			ENDING.read = TRUE;
+			this->ending.read = TRUE;
 			return TRUE;
 		}
 	}
@@ -1018,20 +1008,19 @@ BOOL FileManager::readEnding() {
 
 // Address: 0x00027C70
 // Status: matching
-// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Frees the ending files.
 void FileManager::freeEnding(UINT id) {
-	if (ENDING.file != NULL) {
-		VirtualFree(ENDING.file, 0, MEM_RELEASE);
-		ENDING.file = NULL;
+	if (this->ending.file != NULL) {
+		VirtualFree(this->ending.file, 0, MEM_RELEASE);
+		this->ending.file = NULL;
 	}
 	for (UINT i = 0; i < 5; i++) {
-		if (ENDING.textures[i] != 0) {
-			g_textureSlots.ReleaseTexture(ENDING.textures[i]);
-			ENDING.textures[i] = 0;
+		if (this->ending.textures[i] != 0) {
+			g_textureSlots.ReleaseTexture(this->ending.textures[i]);
+			this->ending.textures[i] = 0;
 		}
 	}
-	ENDING.read = FALSE;
+	this->ending.read = FALSE;
 }
 
 extern Language g_Language;

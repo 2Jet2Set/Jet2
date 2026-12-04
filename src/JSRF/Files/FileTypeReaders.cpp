@@ -12,7 +12,7 @@ getter and parseEventDatScene_LTCG, 0x28B80 to 0x29F4F). The event readers conti
 after 0x29F50 (parseEventDat*, readEvent at 0x2AD60, which calls parseEventDatScene_LTCG
 and so decides its register convention: it has to be a static function of the object).
 The FileManager class is declared in FileManager.hpp, which is also the front of this
-class' other objects; FileTypeReaders.hpp has the views of the members these readers use.
+class' other objects; FileTypeReaders.hpp has the records these readers build.
 
 Literal order (not matching): the original .rdata holds the strings of each function in
 reverse order of first use, with the vtable of FileManager between the constructor's
@@ -34,7 +34,6 @@ FileCheck, which take the other scratch register for their first value.
 void freeCurrentFile();
 void RelocateSection(FileSection * file);
 // Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
-#define ENEMIES ((PeopleRecord *)this->enemyRecords)
 
 // Address: 0x000252E0
 // Status: matching
@@ -318,8 +317,8 @@ FileManager::FileManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : 
 	this->ptrToNextOfLastMissionBin = &this->missionBins;
 	this->missionDats = NULL;
 	this->missionDatsTail = &this->missionDats;
-	this->missionList_MAYBE = NULL;
-	this->missionListTail_MAYBE = &this->missionList_MAYBE;
+	this->stages = NULL;
+	this->stagePointerToLinkedList = &this->stages;
 	this->CacheCreateDirectory("D:\\Media\\Stage\\");
 	this->characters = NULL;
 	this->ptrToNextOfLastCharacter = &this->characters;
@@ -344,70 +343,70 @@ FileManager::FileManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : 
 	makeCacheDirectory("D:\\Media\\Event\\");
 	makeCacheDirectory("D:\\Media\\Event\\Event\\");
 	this->eventFlag_MAYBE = 0;
-	this->talkEvents_MAYBE = 0;
+	this->talkEventEvents = 0;
 	makeCacheDirectory("D:\\Media\\Event\\");
 	makeCacheDirectory("D:\\Media\\Event\\TalkEvent\\");
 	this->miscFiles = NULL;
 	this->miscFilesLoading = NULL;
 	this->miscDat = NULL;
 	makeCacheDirectory("D:\\Media\\Misc\\");
-	this->fontLoaded = 0;
-	this->fontFreshLoad_MAYBE = 0;
+	this->fonts.loaded = 0;
+	this->fonts.freshLoad_MAYBE = 0;
 	for (int i = 0; i < 6; i++) {
-		this->fontTextures[i] = 0;
+		this->fonts.textures[i] = 0;
 	}
-	this->soundBankList_MAYBE = NULL;
-	this->soundBankListTail_MAYBE = &this->soundBankList_MAYBE;
-	this->stageObjRead_MAYBE = 0;
-	this->stageObjLoaded_MAYBE = 0;
-	this->stageObjFlag_MAYBE = 0;
-	this->stageObjCount_MAYBE = 0;
+	this->stageObjList = NULL;
+	this->stageObjTail = &this->stageObjList;
+	this->stageObjPendingRead = 0;
+	this->stageObjPending = 0;
+	this->stageObjFileBuf = 0;
+	this->stageObjGroupStep_MAYBE = 0;
 	makeCacheDirectory("D:\\Media\\StgObj\\");
-	this->stageObjState_MAYBE = 0;
-	this->stageObjIndex_MAYBE = 0;
-	this->stageObjTotal_MAYBE = 0;
-	this->stageObjWaiting_MAYBE = 0;
+	this->sprNormLoaded = 0;
+	this->sprNormPending = 0;
+	this->sprNormReadPending = 0;
+	this->sprNormFileBuf = 0;
 	makeCacheDirectory("D:\\Media\\Disp\\");
-	this->carObjectList = NULL;
-	this->carObjectListTail = &this->carObjectList;
-	this->dispList_MAYBE = NULL;
-	this->dispListTail_MAYBE = &this->dispList_MAYBE;
-	this->carObjectPending = 0;
-	this->carObjectCur = 0;
-	this->carObjectFile = 0;
-	this->carObjectSubState_MAYBE = 0;
-	this->dispFlag4_MAYBE = 0;
-	this->dispFlag1_MAYBE = 0;
-	this->dispFlag3_MAYBE = 0;
+	this->carObjects.list = NULL;
+	this->carObjects.tail = &this->carObjects.list;
+	this->icons = NULL;
+	this->ptrToNextOfLastIcon = &this->icons;
+	this->carObjects.pending = 0;
+	this->carObjects.cur = 0;
+	this->carObjects.file = 0;
+	this->carObjects.subState_MAYBE = 0;
+	this->iconReadPending = 0;
+	this->pendingIcon = 0;
+	this->iconFileBuf = 0;
 	this->dispFlag2_MAYBE = 0;
 	makeCacheDirectory("D:\\Media\\Disp\\");
 	makeCacheDirectory("D:\\Media\\Disp\\charicon\\");
-	this->charIconList_MAYBE = NULL;
-	this->charIconListTail_MAYBE = &this->charIconList_MAYBE;
-	this->charIconCount2_MAYBE = 0;
-	this->charIconFlag_MAYBE = 0;
-	this->charIconFlag2_MAYBE = 0;
-	this->charIconCount_MAYBE = 0;
+	this->mapList = NULL;
+	this->mapTail = &this->mapList;
+	this->mapReadPending = 0;
+	this->mapPending = 0;
+	this->mapFile = 0;
+	this->mapGroupStep_MAYBE = 0;
 	makeCacheDirectory("D:\\Media\\Disp\\");
 	makeCacheDirectory("D:\\Media\\Disp\\map\\");
 	this->SetupEffectDirectories();
-	this->garageList = NULL;
-	this->garageListTail = &this->garageList;
-	this->garageCur = 0;
-	this->garageReady = 0;
-	this->garageFile = 0;
-	this->garageSubState_MAYBE = 0;
+	this->garages.list = NULL;
+	this->garages.tail = &this->garages.list;
+	this->garages.cur = 0;
+	this->garages.ready = 0;
+	this->garages.file = 0;
+	this->garages.subState_MAYBE = 0;
 	makeCacheDirectory("D:\\Media\\Garage\\");
-	memset(this->garageHandles_MAYBE, 0, sizeof(this->garageHandles_MAYBE));
+	memset(&this->titleModels, 0, 10 * sizeof(DWORD)); // up to titleLoaded
 	makeCacheDirectory("A:\\Media\\Title\\");
-	memset(this->endingSlots_MAYBE, 0, sizeof(this->endingSlots_MAYBE));
-	this->endingFlag_MAYBE = 0;
-	this->endingFlag2_MAYBE = 0;
-	memset(this->endingHandles_MAYBE, 0, sizeof(this->endingHandles_MAYBE));
+	memset(&this->ending, 0, 7 * sizeof(DWORD)); // up to read
+	this->logoTexCount = 0;
+	this->logoFile = 0;
+	memset(this->progressObjects, 0, 5 * sizeof(DWORD)); // up to progressRead
 	makeCacheDirectory("A:\\Media\\Progress\\");
 	memset(this->markBinHandles_MAYBE, 0, 16 * sizeof(DWORD)); // up to markRead
 	makeCacheDirectory("A:\\Media\\Mark\\");
-	memset(this->markTexHandles_MAYBE, 0, sizeof(this->markTexHandles_MAYBE));
+	memset(&this->markTexFile, 0, 3 * sizeof(DWORD)); // up to markTexIndex
 	makeCacheDirectory("Z:\\Media\\Mark\\DEFAULT\\");
 	memset(&this->tagFile, 0, 3 * sizeof(DWORD)); // tagFile, tagDone, multiplayer
 	memset(&this->markDefaultFile, 0, 3 * sizeof(DWORD)); // markDefaultFile, markDefaultDone, markDefaultIndex

@@ -2,9 +2,7 @@
 Types of the object at 0x00031450-0x0003317F: the loaders for the player files
 (the current players and one player) of FileManager.
 
-FileManager (FileManager.hpp) declares the methods of this object. The members
-it holds by offset only are viewed through FileManagerPlayers (a cast of this,
-no code).
+FileManager (FileManager.hpp) declares the methods and members.
 */
 
 #ifndef PLAYERFILELOADERS_HPP
@@ -92,26 +90,5 @@ struct LoadedCharacter {
 	LoadedCharacter **   ptrToNextOfPrev;  // 0x658
 	LoadedCharacter *    next;             // 0x65C
 };
-
-// The part of FileManager that the player loaders use (a view of this)
-// Layout: stand-in (a second view of FileManager, padded up to the player loaders' members, which are FileManager's own)
-struct FileManagerPlayers : CActBase {
-	BYTE                pad_0x44[0x1E4 - 0x44];
-	LoadedCharacter *   characters;                    // 0x1E4
-	LoadedCharacter **  ptrToNextOfLastCharacter;      // 0x1E8
-	LoadedCharacter *   pendingCharacter;              // 0x1EC
-	LoadedSharedAnims * sharedAnims;                   // 0x1F0
-	LoadedSharedAnims ** ptrToNextOfLastSharedAnims;   // 0x1F4
-	LoadedSharedAnims * pendingSharedAnims;            // 0x1F8
-	UINT                playerSoundUsers[24];          // 0x1FC, by player
-	UINT                nextCurrentCharReadSwitch;     // 0x25C
-	UINT                characterId;                   // 0x260
-	BYTE                pad_0x264[0x268 - 0x264];
-	void *              currentPlayerTempFileBuf;      // 0x268
-	UINT                currentPlayerIndex;            // 0x26C
-	UINT                currentPlayersReading;                     // 0x270, 1 while the current players are read (the check function 0x31480 tests for 0)
-	UINT                commonSoundUsers;              // 0x274
-};
-
 
 #endif

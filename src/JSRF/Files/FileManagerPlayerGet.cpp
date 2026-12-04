@@ -10,19 +10,17 @@ read (0x32C70) in PlayerFileLoaders.
 
 // Address: 0x00033180
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the player files for eFILETYPE_PLAYER: the same as 0x32610 for a player that
 // is not current (PlayerFileLoaders.cpp has the comments).
 void * FileManager::getPlayer(UINT id, UINT y, UINT z) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	LoadedCharacter * ch = self->characters;
+	LoadedCharacter * ch = this->characters;
 	while (ch != NULL) {
 		if (ch->charId == id && ch->current == 0) {
 			goto found;
 		}
 		ch = ch->next;
 	}
-	ch = self->characters;
+	ch = this->characters;
 	while (ch != NULL) {
 		if ((ch->charId & 0xFF) == id && ch->current == 0) {
 			break;
@@ -33,7 +31,7 @@ void * FileManager::getPlayer(UINT id, UINT y, UINT z) {
 		return NULL;
 	}
 found:
-	LoadedSharedAnims * anims = self->sharedAnims;
+	LoadedSharedAnims * anims = this->sharedAnims;
 	while (anims != NULL) {
 		if (anims->id == ch->animsId) {
 			goto haveAnims;
@@ -93,7 +91,7 @@ haveAnims:
 
 // Address: 0x000332F0
 // Status: matching
-// Quality: stand-in (the manager viewed as another struct through a cast of this, and the pending player's copies read at the raw offset 0x50 through an integer cast of the pointer)
+// Quality: stand-in (the pending player's copies read at the raw offset 0x50 through an integer cast of the pointer)
 // Free function of eFILETYPE_PLAYER: drops the reads in progress as 0x32790 does, then
 // the player that was asked for with this id (the initializer set `requested`): a
 // player that is current stays loaded and loses the request, any other is released:
@@ -106,19 +104,18 @@ haveAnims:
 // for the player are written the way VC7 compiles to the original (a for loop, and
 // the next pointer read before the test).
 void FileManager::freePlayer(UINT id) {
-	FileManagerPlayers * self = (FileManagerPlayers *)this;
-	if (self->pendingSharedAnims != NULL) {
-		void * buf = self->pendingSharedAnims->buf;
+	if (this->pendingSharedAnims != NULL) {
+		void * buf = this->pendingSharedAnims->buf;
 		if (buf != NULL) {
 			VirtualFree(buf, 0, MEM_RELEASE);
 		}
-		operator delete(self->pendingSharedAnims);
-		self->pendingSharedAnims = NULL;
+		operator delete(this->pendingSharedAnims);
+		this->pendingSharedAnims = NULL;
 	}
-	if (self->pendingCharacter != NULL) {
-		LoadedCharacter * pending = self->pendingCharacter;
+	if (this->pendingCharacter != NULL) {
+		LoadedCharacter * pending = this->pendingCharacter;
 		if (pending->hasAnims != 0) {
-			LoadedSharedAnims * anims = self->sharedAnims;
+			LoadedSharedAnims * anims = this->sharedAnims;
 			if (anims != NULL) {
 				do {
 					if (anims->id == pending->animsId) {
@@ -129,7 +126,7 @@ void FileManager::freePlayer(UINT id) {
 							if (anims->next != NULL) {
 								anims->next->ptrToNextOfPrev = anims->ptrToNextOfPrev;
 							} else {
-								self->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
+								this->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
 							}
 							operator delete(anims);
 						}
@@ -139,68 +136,68 @@ void FileManager::freePlayer(UINT id) {
 				} while (anims != NULL);
 			}
 		}
-		if (self->pendingCharacter->binBuf != NULL) {
-			VirtualFree(self->pendingCharacter->binBuf, 0, MEM_RELEASE);
+		if (this->pendingCharacter->binBuf != NULL) {
+			VirtualFree(this->pendingCharacter->binBuf, 0, MEM_RELEASE);
 		}
-		if (self->pendingCharacter->textureKey != 0) {
-			g_textureSlots.ReleaseTexture(self->pendingCharacter->textureKey);
+		if (this->pendingCharacter->textureKey != 0) {
+			g_textureSlots.ReleaseTexture(this->pendingCharacter->textureKey);
 		}
-		for (UINT i = 0; i < self->pendingCharacter->textureCount; i++) {
-			if (self->pendingCharacter->textureKeys[i] != 0) {
-				g_textureSlots.ReleaseTexture(self->pendingCharacter->textureKeys[i]);
+		for (UINT i = 0; i < this->pendingCharacter->textureCount; i++) {
+			if (this->pendingCharacter->textureKeys[i] != 0) {
+				g_textureSlots.ReleaseTexture(this->pendingCharacter->textureKeys[i]);
 			}
 		}
 		for (UINT k = 0; k < 13; k++) {
-			void * copy = *(void **)(k * 4 + (UINT)self->pendingCharacter + 0x50);
+			void * copy = *(void **)(k * 4 + (UINT)this->pendingCharacter + 0x50);
 			if (copy != NULL) {
 				operator delete(copy);
 			}
-			if (self->pendingCharacter->models[k] != NULL) {
-				delete self->pendingCharacter->models[k];
+			if (this->pendingCharacter->models[k] != NULL) {
+				delete this->pendingCharacter->models[k];
 			}
 		}
-		if (self->pendingCharacter->section2Copy != NULL) {
-			operator delete(self->pendingCharacter->section2Copy);
+		if (this->pendingCharacter->section2Copy != NULL) {
+			operator delete(this->pendingCharacter->section2Copy);
 		}
-		if (self->pendingCharacter->section3Model != NULL) {
-			delete self->pendingCharacter->section3Model;
+		if (this->pendingCharacter->section3Model != NULL) {
+			delete this->pendingCharacter->section3Model;
 		}
-		if (self->pendingCharacter->section4Copy != NULL) {
-			operator delete(self->pendingCharacter->section4Copy);
+		if (this->pendingCharacter->section4Copy != NULL) {
+			operator delete(this->pendingCharacter->section4Copy);
 		}
-		if (self->pendingCharacter->section5Model != NULL) {
-			delete self->pendingCharacter->section5Model;
+		if (this->pendingCharacter->section5Model != NULL) {
+			delete this->pendingCharacter->section5Model;
 		}
 		for (UINT k = 0; k < 10; k++) {
-			if (self->pendingCharacter->section6Copies[k] != NULL) {
-				operator delete(self->pendingCharacter->section6Copies[k]);
+			if (this->pendingCharacter->section6Copies[k] != NULL) {
+				operator delete(this->pendingCharacter->section6Copies[k]);
 			}
-			if (self->pendingCharacter->section7Models[k] != NULL) {
-				delete self->pendingCharacter->section7Models[k];
+			if (this->pendingCharacter->section7Models[k] != NULL) {
+				delete this->pendingCharacter->section7Models[k];
 			}
 		}
-		if (self->pendingCharacter->hasCommonSounds != 0) {
-			self->commonSoundUsers--;
-			if (self->commonSoundUsers == 0) {
+		if (this->pendingCharacter->hasCommonSounds != 0) {
+			this->commonSoundUsers--;
+			if (this->commonSoundUsers == 0) {
 				ReleaseWavInfo(eSFXFILE_P_CMN);
 			}
 		}
-		if (self->pendingCharacter->hasPlayerSounds != 0) {
-			UINT charId = self->pendingCharacter->charId & 0xFF;
-			UINT * users = &self->playerSoundUsers[charId];
+		if (this->pendingCharacter->hasPlayerSounds != 0) {
+			UINT charId = this->pendingCharacter->charId & 0xFF;
+			UINT * users = &this->playerSoundUsers[charId];
 			*users = *users - 1;
-			if (self->playerSoundUsers[self->pendingCharacter->charId & 0xFF] == 0) {
-				ReleaseWavInfo(self->pendingCharacter->pvFileId);
+			if (this->playerSoundUsers[this->pendingCharacter->charId & 0xFF] == 0) {
+				ReleaseWavInfo(this->pendingCharacter->pvFileId);
 			}
 		}
-		operator delete(self->pendingCharacter);
-		self->pendingCharacter = NULL;
+		operator delete(this->pendingCharacter);
+		this->pendingCharacter = NULL;
 	}
-	if (self->currentPlayerTempFileBuf != NULL) {
-		VirtualFree(self->currentPlayerTempFileBuf, 0, MEM_RELEASE);
-		self->currentPlayerTempFileBuf = NULL;
+	if (this->currentPlayerTempFileBuf != NULL) {
+		VirtualFree(this->currentPlayerTempFileBuf, 0, MEM_RELEASE);
+		this->currentPlayerTempFileBuf = NULL;
 	}
-	LoadedCharacter * ptr = self->characters;
+	LoadedCharacter * ptr = this->characters;
 	if (ptr != NULL) {
 		LoadedCharacter * next;
 		do {
@@ -218,7 +215,7 @@ void FileManager::freePlayer(UINT id) {
 			return;
 		}
 		if (ptr->hasAnims != 0) {
-			LoadedSharedAnims * anims = self->sharedAnims;
+			LoadedSharedAnims * anims = this->sharedAnims;
 			if (anims != NULL) {
 				do {
 					if (anims->id == ptr->animsId) {
@@ -229,7 +226,7 @@ void FileManager::freePlayer(UINT id) {
 							if (anims->next != NULL) {
 								anims->next->ptrToNextOfPrev = anims->ptrToNextOfPrev;
 							} else {
-								self->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
+								this->ptrToNextOfLastSharedAnims = anims->ptrToNextOfPrev;
 							}
 							operator delete(anims);
 						}
@@ -283,14 +280,14 @@ void FileManager::freePlayer(UINT id) {
 			}
 		}
 		if (ptr->hasCommonSounds != 0) {
-			self->commonSoundUsers--;
-			if (self->commonSoundUsers == 0) {
+			this->commonSoundUsers--;
+			if (this->commonSoundUsers == 0) {
 				ReleaseWavInfo(eSFXFILE_P_CMN);
 			}
 		}
 		if (ptr->hasPlayerSounds != 0) {
-			self->playerSoundUsers[ptr->charId & 0xFF]--;
-			if (self->playerSoundUsers[ptr->charId & 0xFF] == 0) {
+			this->playerSoundUsers[ptr->charId & 0xFF]--;
+			if (this->playerSoundUsers[ptr->charId & 0xFF] == 0) {
 				ReleaseWavInfo(ptr->pvFileId);
 			}
 		}
@@ -298,7 +295,7 @@ void FileManager::freePlayer(UINT id) {
 		if (ptr->next != NULL) {
 			ptr->next->ptrToNextOfPrev = ptr->ptrToNextOfPrev;
 		} else {
-			self->ptrToNextOfLastCharacter = ptr->ptrToNextOfPrev;
+			this->ptrToNextOfLastCharacter = ptr->ptrToNextOfPrev;
 		}
 		operator delete(ptr);
 	}

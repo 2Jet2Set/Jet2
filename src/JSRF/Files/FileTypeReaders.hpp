@@ -1,9 +1,6 @@
 /* JSRF Decompilation: JSRF/Files/FileTypeReaders.hpp
-Views of the members of FileManager (declared in FileManager.hpp) that the
-file type readers of FileTypeReaders.cpp use from 0x000264A0: the car object
-reader at 0x161C, the ending files at 0x179C and the enemy reader at 0x6F8.
-Each is the layout of a range of the class, reached by casting the address of the
-first member (the class header holds those ranges as byte arrays).
+The records the file type readers of FileTypeReaders.cpp build, and the headers
+of the files they read.
 */
 
 #ifndef FILETYPEREADERS_HPP
@@ -53,21 +50,6 @@ struct CarObject {
 	CarObject *  next;             // 0x6C
 };
 
-// FileManager + 0x161C: the list of the car objects and the read of one
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct CarObjectReader {
-	CarObject *    list;     // 0x161C
-	CarObject **   tail;     // 0x1620
-	CarObject *    cur;      // 0x1624, the one being read
-	UINT            id;       // 0x1628
-	UINT            state;    // 0x162C
-	DWORD           subState_MAYBE;   // 0x1630, only cleared by the constructor
-	void *          file;     // 0x1634, the .bin, then the .dat
-	FileSection *   section;  // 0x1638
-	FileSectionEntry * entry; // 0x163C, the next section of the file
-	BOOL            pending;  // 0x1640, set by initCarObj, cleared when the read is over
-};
-
 // The preset of a player of the ending (a SomePerPlayerObjMember of playdemo01.dat,
 // handed to the mission through globals 0x14D to 0x150, followed by bytes of its own
 // that its +0x2C points to)
@@ -99,35 +81,7 @@ struct EndingFile {
 	EndingEntry entries[1];       // 0x18
 };
 
-// FileManager + 0x179C: the ending files (A:\Media\Ending\playdemo01.dat and
-// tex_<language>.dat)
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct EndingReader {
-	void * texFile;       // 0x179C, tex_xxx.dat, freed after MakeTexHandles
-	DWORD  textures[5];   // 0x17A0, the texture handles of tex_xxx.dat
-	BOOL   read;          // 0x17B4
-	UINT   state;         // 0x17B8
-	DWORD  unused_0x17BC;
-	UINT   count;         // 0x17C0, the header of playdemo01.dat
-	DWORD  chapterAndMission; // 0x17C4
-	int    charIds[4];    // 0x17C8
-	EndingEntry * entries; // 0x17D8
-	void * file;          // 0x17DC, playdemo01.dat
-};
-
-// FileManager + 0x6F8: the enemy being read
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct EnemyReader {
-	UINT   enemyId;       // 0x6F8
-	UINT   state;         // 0x6FC, the read state (readEnemy); starts at 2 when g_EnemySoundFileMap has no sound effects for it, else 0
-	void * file;          // 0x700, the file being read
-	UINT * modelFlags;    // 0x704, the flags of each model (ReadEnemyModels)
-};
-
-// An enemy record seen from FileManager + id * 0x30: readEnemy and freeEnemy address
-// the record as this + id * 0x30 with the offset of the table (0x278) in each access
-// Layout: stand-in (a type nothing uses)
-struct EnemyRecordStride { BYTE b[0x30]; };
+// An enemy record seen from FileManager + id * 0x30, as readEnemy addresses it
 // Layout: stand-in (a pad of 0x278 bytes over FileManager, so that a record is reached from the reader's address)
 struct EnemyRecordFrame {
 	BYTE                  pad_0x00[0x278];
@@ -162,7 +116,6 @@ void AssignEffectTextures(struct EffectRecord * records, struct FileSection * fi
 void CreateEffectModels(struct EffectRecord * records, struct FileSection * file);
 void BindEffectModels(struct EffectRecord * records, struct FileSection * file);
 void BindEffectSprites(struct EffectRecord * records, struct FileSection * file);
-
 
 // One actor of an event scene (0x12C bytes). Each group is a count followed by the arrays that parseEventDatScene_LTCG
 // allocates for it: one entry per count in every array. The same bytes are the
@@ -328,20 +281,6 @@ struct EventInfo {
 
 };
 
-// FileManager + 0xC04: the event being read, FileManager + 0x748 its read state
-// and the language of its text
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct EventReader {
-	UINT       eventId;             // 0xC04
-	BOOL       reading_MAYBE;       // 0xC08, set when an event is started, cleared when it is read
-};
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct EventState {
-	UINT       progress;            // 0x748, 4: the event is already loaded
-	eLANGUAGE language;            // 0x74C
-};
-
-
 // The initializers of the enemies (the table at 0x001EC370) set modelFlags to a flags table (one per enemy: the
 // flags of each of its models, see ReadEnemyModels)
 typedef void (FileManager::*EnemyInitializer)();
@@ -358,18 +297,6 @@ void ReleaseEffects(int id);
 
 // Fonts of the Mark menus ///////////////////////////////////////////////////
 
-// FileManager + 0x1598: the six font textures of the default Mark files
-// (D:\Media\Mark\... named by g_fontFileNames) and the read of them
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct FontReader {
-	DWORD  textures[6];     // 0x1598, texture handles
-	UINT   state;           // 0x15B0, read state of readMarkFontOrDefault
-	UINT   index;           // 0x15B4, the file being read
-	void * file;            // 0x15B8
-	BOOL   loaded;          // 0x15BC
-	BOOL   freshLoad_MAYBE; // 0x15C0, 1 when a load starts, 0 when the fonts were already loaded
-	BOOL   soundLoaded;     // 0x15C4, the sound effects of the bank 8
-};
 extern char * g_fontFileNames[1];
 extern int g_drawIndexWithMesh_MAYBE[5];
 extern int g_drawIndexWithoutMesh_MAYBE[5];
@@ -395,21 +322,6 @@ struct GarageRecord {
 	void *              file;             // 0x34, the .bin
 	GarageRecord ** ptrToNextOfPrev;  // 0x38
 	GarageRecord *  next;             // 0x3C
-};
-
-// FileManager + 0x1724: the list of garages and the read of one
-// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
-struct GarageReader {
-	GarageRecord *  list;             // 0x1724
-	GarageRecord ** tail;             // 0x1728
-	GarageRecord *  cur;              // 0x172C, the one being read
-	UINT                id;               // 0x1730
-	UINT                state;            // 0x1734
-	DWORD               subState_MAYBE;   // 0x1738, only cleared by the constructor
-	void *              file;             // 0x173C, the .bin, then the .dat
-	FileSection *       section;          // 0x1740
-	FileSectionEntry *  entry;            // 0x1744, the next section of the file
-	BOOL                ready;            // 0x1748, 0 once the garage is loaded
 };
 
 #endif
