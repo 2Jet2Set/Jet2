@@ -33,6 +33,7 @@ FileCheck, which take the other scratch register for their first value.
 
 void freeCurrentFile();
 void RelocateSection(FileSection * file);
+// Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 #define ENEMIES ((PeopleRecord *)this->enemyRecords)
 
 // Address: 0x000252E0
@@ -104,6 +105,7 @@ BOOL FileManager::QueueFile(eFILETYPE FileType, UINT dwFileId) {
 
 // Address: 0x00025400
 // Status: matching
+// Quality: stand-in (the path copies written out as byte loops storing through the difference of the two buffers, the compiled form of strcpy)
 // Finishes the read BeginReadFromPath started. A file that came from the disc
 // is written to the Z: drive (to a ~ file first, which stays until the copy is
 // done), so the next read finds it there.
@@ -172,6 +174,7 @@ BOOL FileManager::CacheHeldFile() {
 
 // Address: 0x000255C0
 // Status: matching
+// Quality: stand-in (the path copy written out as a byte loop storing through the difference of the two buffers, the compiled form of strcpy)
 // Gives up the read: closes the file and deletes the Z: file and its ~ file.
 void FileManager::AbandonRead() {
 	char pathBuf[260];
@@ -197,6 +200,7 @@ void FileManager::AbandonRead() {
 
 // Address: 0x00025640
 // Status: matching
+// Quality: stand-in (the path copy written out as a byte loop storing through the difference of the two buffers, the compiled form of strcpy)
 // Makes a directory on the Z: drive from a D: (or A:) path.
 BOOL FileManager::CacheCreateDirectory(char * lpcPath) {
 	char pathNameCache[260];
@@ -284,6 +288,7 @@ UINT GetReadAttempts() {
 
 // Makes the Z: copy of a D: or A: directory path (the inlined loop of the
 // constructor, the literal is indexed directly).
+// Layout: stand-in (a second copy of CacheCreateDirectory with the copy loop written out, used beside the method in the same constructor)
 inline void makeCacheDirectory(const char * path) {
 	char pathBuf[260];
 	int i = 0;
@@ -299,6 +304,7 @@ inline void makeCacheDirectory(const char * path) {
 
 // Address: 0x000257D0
 // Status: matching
+// Quality: stand-in (runs of members cleared by memsets of a counted number of words that span several members)
 FileManager::FileManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->readPending = 0;
 	this->pathFilePending = 0;

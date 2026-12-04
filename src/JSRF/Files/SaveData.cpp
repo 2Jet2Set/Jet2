@@ -1199,6 +1199,7 @@ void CSaveData::SaveDataRestoreUnused() {
 // expanded where the global is made and unmade and leave no copy; the scalar
 // deleting destructor follows the first of them, so it sits here, in front of
 // AddHighScore.
+// Layout: stand-in (the destructor and the constructor defined inline outside the class at this point, for where the scalar deleting destructor is emitted)
 inline CSaveData::~CSaveData() {
 }
 

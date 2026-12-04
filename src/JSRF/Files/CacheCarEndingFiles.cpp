@@ -306,7 +306,7 @@ void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
 
 // Address: 0x00026780
 // Status: matching
-// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member, and the first entry of each file reached at the raw offset 0x10)
 // Reads CarObj<id>.bin and CarObj<id>.dat of the car objects: a state machine
 // of one step per call (the state is the member of the reader). Every section
 // of the files becomes a table in the car object; the sections of the .dat

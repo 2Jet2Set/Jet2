@@ -290,6 +290,7 @@ void CStageRegions::setFirstMember(StageVisuals * visuals) {
 
 // Address: 0x0006A970
 // Status: matching
+// Quality: stand-in (the sub-regions reached at a byte stride of 0x90 through casts, not as an array of their struct)
 // Finds the region of position and marks the regions visible from it.
 void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 	for (int b = 0; b < 8; b++) {
@@ -323,6 +324,7 @@ void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 
 // Address: 0x0006AAA0
 // Status: matching
+// Quality: stand-in (the sub-regions reached at a byte stride of 0x90 through casts, not as an array of their struct)
 // The region containing position, trying hint first; -1 if none.
 int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 	if (this->visuals != NULL) {
@@ -419,11 +421,13 @@ CStageRegions g_stageRegions;
 // Status: matching
 // CStageRegions::`scalar_deleting_destructor', generated here with the
 // empty destructor inlined.
+// Layout: stand-in (the empty destructor defined inline outside the class at this point, for where the scalar deleting destructor is emitted)
 inline CStageRegions::~CStageRegions() {
 }
 
 // Address: 0x0006BBA0
 // Status: matching
+// Quality: stand-in (a float member held as a DWORD and written through float casts, and a direction copied as a D3DVECTOR4 through casts)
 // The light settings at position: from its region, blended by the region's
 // zones, or g_defaultLightSettings outside every region.
 void CStageRegions::GetLightSettings(D3DVECTOR * position, LightSettings * out) {
@@ -583,6 +587,7 @@ D3DCOLOR CStageRegions::PackRgb(float * colour) {
 
 // Address: 0x0006AF00
 // Status: matching
+// Quality: stand-in (the animation frames cleared through DWORD casts of the floats)
 // The rail entries are indexed in place (a pointer local loads the offset
 // before forming the entry address).
 // Relocates the offsets of the stage file and allocates the model tables.
@@ -732,6 +737,7 @@ StageBin::~StageBin() {
 
 // Address: 0x0006B390
 // Status: matching
+// Quality: stand-in (the same Create call written in both arms of a test of the mode, to keep the dead test, and the texture record's words read at raw offsets)
 // The original tests mode (a dead test eax, eax) before the call to
 // Create: the call is written in both arms of a test of mode, and VC7
 // merges the identical arms and leaves the test. The record fields are read

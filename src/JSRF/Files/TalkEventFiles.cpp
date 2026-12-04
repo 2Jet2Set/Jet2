@@ -314,6 +314,7 @@ SomeTalkEventMapping talkEventMapping[301] = {
 
 // Address: 0x00038460
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Finds or creates the talk event with the id in the list; a new one is
 // marked for reading, a known one is ready.
 BOOL FileManager::initTalkEvent(UINT id) {
@@ -473,6 +474,7 @@ UINT getTalkEventMappingIndex(UINT id) {
 
 // Address: 0x00038890
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this, a head pointer local that only renumbers temporaries, and the camera file walked at raw byte offsets)
 // Reads the text of a talk event (D:\Media\Event\TalkEvent\<file>), then the
 // camera animations (TalkCam.bin). States 5 to 8 do nothing.
 BOOL FileManager::readTalkEvent() {
@@ -544,6 +546,7 @@ done:
 
 // Address: 0x00038B10
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Whether the talk event has been read (dereferences the event even when
 // there is none).
 BOOL FileManager::checkTalkEvent(UINT id) {
@@ -557,6 +560,7 @@ BOOL FileManager::checkTalkEvent(UINT id) {
 
 // Address: 0x00038B50
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The talk event with the id (NULL when skipResult_MAYBE is set).
 void * FileManager::getTalkEvent(UINT id, BOOL skipResult_MAYBE, DWORD z) {
 	TalkEventView * self = (TalkEventView *)this;
@@ -572,6 +576,7 @@ void * FileManager::getTalkEvent(UINT id, BOOL skipResult_MAYBE, DWORD z) {
 
 // Address: 0x00038B90
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Frees a talk event and its tables and takes it out of the list.
 void FileManager::freeTalkEvent(UINT id) {
 	TalkEventView * self = (TalkEventView *)this;

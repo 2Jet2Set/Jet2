@@ -34,6 +34,7 @@ struct CharIconRecord {
 };
 
 // The part of FileManager that the character icon loaders use (a view of this)
+// Layout: stand-in (a second declaration of FileManager with its members as pads, read through a cast of this)
 struct CharIconView : CActBase {
 	BYTE                  pad_0x44[0x1658 - 0x44];
 	CharIconRecord *  icons;                 // 0x1658
@@ -65,6 +66,7 @@ struct SprNormFiles {
 };
 
 // The part of FileManager that the SprNorm loader uses (a view of this)
+// Layout: stand-in (a second declaration of FileManager with its members as pads, read through a cast of this)
 struct SprNormView : CActBase {
 	BYTE                  pad_0x44[0x15FC - 0x44];
 	SprNormFiles *    loaded;                // 0x15FC

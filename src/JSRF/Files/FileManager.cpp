@@ -1414,7 +1414,7 @@ void FileManager::SetMiscFiles(FileSection * file, MiscFiles * misc) {
 
 // Address: 0x0002F7F0
 // Status: matching
-// Quality: stand-in (identical cases written apart and a switch of one case, for the jump table)
+// Quality: stand-in (identical cases written apart and a switch of one case, for the jump table; single members indexed as arrays through (&member)[j])
 // Reads Misc.dat into the table being built (misc, this->miscFilesLoading): each
 // top level section holds a kind of data. The loops stop after the number of
 // entries the table has room for; the sections 4 to 7 take one entry.
@@ -1659,6 +1659,7 @@ void FileManager::ReadMisc(FileSection * file, MiscFiles * misc) {
 
 // Address: 0x00030120
 // Status: matching
+// Quality: stand-in (the file buffer passed as the table itself cast to void **, where its first member is meant)
 // Reads D:\Media\Misc\Misc.bin into the table being built, relocates it,
 // reads Misc.dat, fills the table from it and makes it the table in use.
 BOOL FileManager::readMisc() {

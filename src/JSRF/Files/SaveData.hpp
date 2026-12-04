@@ -148,6 +148,7 @@ struct SSaveDescription {
 	DWORD m_dwPlaytimeSeconds;
 };
 
+// Layout: stand-in (a type nothing uses)
 union UFlagListOrPtr {
 	eFLAGLIST   list;
 	DWORD     * lpdw;

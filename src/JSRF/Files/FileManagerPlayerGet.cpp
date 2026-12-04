@@ -10,6 +10,7 @@ read (0x32C70) in PlayerFileLoaders.
 
 // Address: 0x00033180
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the player files for eFILETYPE_PLAYER: the same as 0x32610 for a player that
 // is not current (PlayerFileLoaders.cpp has the comments).
 void * FileManager::getPlayer(UINT id, UINT y, UINT z) {
@@ -92,6 +93,7 @@ haveAnims:
 
 // Address: 0x000332F0
 // Status: matching
+// Quality: stand-in (the manager viewed as another struct through a cast of this, and the pending player's copies read at the raw offset 0x50 through an integer cast of the pointer)
 // Free function of eFILETYPE_PLAYER: drops the reads in progress as 0x32790 does, then
 // the player that was asked for with this id (the initializer set `requested`): a
 // player that is current stays loaded and loses the request, any other is released:

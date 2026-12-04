@@ -20,6 +20,7 @@ char * g_fontFileNames[1] = {
 
 // Address: 0x0002BFB0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::initMarkFontOrDefault(UINT id) {
 	if (FONT_READER.loaded != FALSE) {
 		FONT_READER.freshLoad_MAYBE = 0;
@@ -34,6 +35,7 @@ BOOL FileManager::initMarkFontOrDefault(UINT id) {
 
 // Address: 0x0002BFF0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address, and an inner test whose two arms return the same value, kept for the branch form)
 // Whether the Mark fonts are loaded. The inner test of id (the bound of getMarkFontOrDefault) has two
 // identical arms: VC7 drops it only when it merges the identical returns, after the point
 // where a plain `if (loaded) return TRUE; return FALSE;` (every spelling) becomes setne, so it
@@ -50,6 +52,7 @@ BOOL FileManager::checkMarkFontOrDefault(UINT id) {
 
 // Address: 0x0002C010
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 DWORD FileManager::getMarkFontOrDefault(UINT id, UINT y, UINT z) {
 	if (FONT_READER.loaded && id < 6) return FONT_READER.textures[id];
 	return 0;
@@ -57,6 +60,7 @@ DWORD FileManager::getMarkFontOrDefault(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002C040
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Reads six font textures, then sound bank 8. State 1 falls into state 2 only
 // after BeginReadFromPath succeeds, as in the neighbouring readPeople FONT_READER.
 BOOL FileManager::readMarkFontOrDefault() {
@@ -110,6 +114,7 @@ BOOL FileManager::readMarkFontOrDefault() {
 
 // Address: 0x0002C1D0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Based on the matched ending-texture cleanup at 0x27C70.
 void FileManager::freeMarkFontOrDefault(UINT id) {
 	if (FONT_READER.file != NULL) {
@@ -133,6 +138,7 @@ void FileManager::freeMarkFontOrDefault(UINT id) {
 
 // Address: 0x0002C270
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::initGarage(UINT id) {
 	GARAGE_READER.state = 0;
 	GARAGE_READER.ready = TRUE;
@@ -142,6 +148,7 @@ BOOL FileManager::initGarage(UINT id) {
 
 // Address: 0x0002C2A0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 BOOL FileManager::checkGarage(UINT id) {
 	GarageRecord * obj = GARAGE_READER.list;
 	if (GARAGE_READER.ready == FALSE) {
@@ -154,6 +161,7 @@ BOOL FileManager::checkGarage(UINT id) {
 
 // Address: 0x0002C2D0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 	for (GarageRecord * obj = GARAGE_READER.list; obj != NULL; obj = obj->next) {
 		if (obj->id == id) {
@@ -171,6 +179,7 @@ void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002C360
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address, one-case switches on i and on the id where an if is meant, and the first entry of each file reached at the raw offset 0x10)
 // The order of the section and entry assignments in the states that start a section
 // decides which of the two (uninitialized on direct entry, sharing the home [esp+0x10])
 // gets which register: entry first except in states 20 and 23, as in readCarObj. The
@@ -446,6 +455,7 @@ BOOL FileManager::readGarage() {
 }
 // Address: 0x0002CC90
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over a member's address)
 // Frees the pending garage, then unlinks and frees the requested resident garage.
 void FileManager::freeGarage(UINT id) {
 	GarageReader & reader = *(GarageReader *)&this->garageList;

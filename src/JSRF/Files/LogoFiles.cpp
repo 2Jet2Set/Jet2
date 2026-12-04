@@ -18,6 +18,7 @@ char * logoFilenames[6] = {
 
 // Address: 0x00039740
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Whether the logo textures are made (state 2) or have to be read (state 0).
 BOOL FileManager::initLogo(DWORD id) {
 	TitleView * self = (TitleView *)this;
@@ -27,6 +28,7 @@ BOOL FileManager::initLogo(DWORD id) {
 
 // Address: 0x00039760
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 BOOL FileManager::checkLogo(DWORD id) {
 	TitleView * self = (TitleView *)this;
 	return self->logoTexCount >= 2;
@@ -34,6 +36,7 @@ BOOL FileManager::checkLogo(DWORD id) {
 
 // Address: 0x00039770
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 void * FileManager::getLogo(UINT id, DWORD y, DWORD z) {
 	TitleView * self = (TitleView *)this;
 	if (self->logoTexCount >= 2) {
@@ -44,6 +47,7 @@ void * FileManager::getLogo(UINT id, DWORD y, DWORD z) {
 
 // Address: 0x00039790
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Frees the logo textures.
 void FileManager::freeLogo(DWORD id) {
 	TitleView * self = (TitleView *)this;
@@ -55,6 +59,7 @@ void FileManager::freeLogo(DWORD id) {
 
 // Address: 0x000397E0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Indexing the texture array by i (strength-reduced by VC7) saves ebx only after the guard.
 // Makes the textures of the logo file (0xFFFFFFFF when a section has no data).
 void FileManager::MakeLogoTextures(void * logoBuf) {
@@ -74,6 +79,7 @@ void FileManager::MakeLogoTextures(void * logoBuf) {
 
 // Address: 0x00039850
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The state 1 work sits inside `if (CacheHeldFile())` with a break after: an early
 // `return FALSE` there lets VC7 cross-jump the state 2 return into the state 1 tail.
 // Reads the logo file of the language (Title\<logo>).

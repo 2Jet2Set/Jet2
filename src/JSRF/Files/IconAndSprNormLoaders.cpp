@@ -19,6 +19,7 @@ extern ePLAYERCHARID someCharIdMapping[24];      // the player of each character
 
 // Address: 0x00033B40
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the character icon of one character: queues the read of the icon with this id.
 BOOL FileManager::initCharIcon(UINT id) {
 	ICONS->readState = 10;
@@ -29,6 +30,7 @@ BOOL FileManager::initCharIcon(UINT id) {
 
 // Address: 0x00033B70
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Check of the character icon files: whether the icon with this id is loaded.
 BOOL FileManager::checkCharIcon(UINT id) {
 	CharIconRecord * icon = ICONS->icons;
@@ -43,6 +45,7 @@ BOOL FileManager::checkCharIcon(UINT id) {
 
 // Address: 0x00033BA0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the character icon of one character: the model z (0 to 2) of the icon.
 void * FileManager::getCharIcon(UINT id, UINT y, UINT z) {
 	CharIconRecord * icon = ICONS->icons;
@@ -57,6 +60,7 @@ void * FileManager::getCharIcon(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033BD0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the character icons of the current players: starts with the first player.
 BOOL FileManager::initCurrentCharIcon_MAYBE(UINT id) {
 	ICONS->readState = 10;
@@ -67,6 +71,7 @@ BOOL FileManager::initCurrentCharIcon_MAYBE(UINT id) {
 
 // Address: 0x00033C00
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Check of the character icons of the current players: whether the read is over.
 BOOL FileManager::checkCurrentCharIcon_MAYBE(UINT id) {
 	return ICONS->readPending == 0;
@@ -74,6 +79,7 @@ BOOL FileManager::checkCurrentCharIcon_MAYBE(UINT id) {
 
 // Address: 0x00033C10
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the character icons of the current players: the model z (0 to 2) of the icon
 // of the character with this id.
 void * FileManager::getCurrentCharIcon_MAYBE(UINT id, UINT y, UINT z) {
@@ -90,6 +96,7 @@ void * FileManager::getCurrentCharIcon_MAYBE(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033C50
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this, and the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icon of one character (D:\Media\Disp\charicon\charNN.dat):
 // a tree of sections, read in steps. The first section holds the two textures, the second
 // three data tables (copied), the third three models (built over the data of the
@@ -221,6 +228,7 @@ BOOL FileManager::readCharIcon() {
 
 // Address: 0x00034070
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Free function of the character icon of one character: drops the read in progress
 // (the icon being built and its file), then the icon with this id unless it is held for
 // the current players. An icon is released as its models, data copies and textures.
@@ -282,6 +290,7 @@ void FileManager::freeCharIcon(UINT id) {
 
 // Address: 0x00034200
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this, and the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icons of the current players (the same icon loader as 0x33C50
 // in the states 0 to 9, see there for the states that fall through): the state 10 takes
 // the players one after another (iconId is the player index, up to 0x20 as in the original)
@@ -412,6 +421,7 @@ BOOL FileManager::readCurrentCharIcon_MAYBE() {
 
 // Address: 0x00034680
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Free function of the character icons of the current players: drops the read in progress
 // as 0x34070 does, then every icon held for the current players.
 void FileManager::freeCurrentCharIcon_MAYBE(UINT id) {
@@ -468,6 +478,7 @@ void FileManager::freeCurrentCharIcon_MAYBE(UINT id) {
 
 // Address: 0x00034810
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Init of the SprNorm files: starts the read.
 BOOL FileManager::initSprNorm(UINT id) {
 	SPRNORM->readState = 0;
@@ -477,7 +488,7 @@ BOOL FileManager::initSprNorm(UINT id) {
 
 // Address: 0x00034830
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (the manager's members reached through a view struct cast over this, and an inner test whose two arms return the same value, kept for the branch form)
 // Check of the SprNorm files: whether they are loaded.
 // The original tests and branches (test; je; mov eax, 1; ret; xor eax, eax; ret) where every
 // single test compiles to setne. The inner test on id with two identical returns gives it
@@ -495,6 +506,7 @@ BOOL FileManager::checkSprNorm(UINT id) {
 
 // Address: 0x00034850
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Getter of the SprNorm files: y selects the table, z the entry: the texture handles
 // (0), the models (1) or the sprite tables (2).
 void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
@@ -514,6 +526,7 @@ void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
 
 // Address: 0x000348A0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this, a dead test of the state with a goto into its block, the table allocated and cleared by the number 0x28, not by sizeof, and a cast written twice)
 // The test in state 0x14 is dead, and keeps the zero of the store from being hoisted to the switch head.
 // Reader of the SprNorm files (D:\Media\Disp\SprNorm<language>.bin and .dat, or the plain
 // SprNorm.bin and .dat for the other languages): the .bin holds the sprite data, one entry

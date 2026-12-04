@@ -18,6 +18,7 @@ char * g_titleFileNames[6] = {
 
 // Address: 0x00038EB0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 BOOL FileManager::initTitle(DWORD id) {
 	TitleView * self = (TitleView *)this;
 	self->titleState = 0;
@@ -26,6 +27,7 @@ BOOL FileManager::initTitle(DWORD id) {
 
 // Address: 0x00038ED0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Whether the title files are read.
 DWORD FileManager::checkTitle(DWORD id) {
 	TitleView * self = (TitleView *)this;
@@ -34,6 +36,7 @@ DWORD FileManager::checkTitle(DWORD id) {
 
 // Address: 0x00038EE0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The models of the title (0) or the playdemo of the title (1), once read.
 void * FileManager::getTitle(UINT id, int kind, DWORD z) {
 	TitleView * self = (TitleView *)this;
@@ -50,6 +53,7 @@ void * FileManager::getTitle(UINT id, int kind, DWORD z) {
 
 // Address: 0x00038F10
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // The entry walk starts at the section and steps over its 16-byte header with entry++
 // (VC7 then copies the section to its own register and adds 0x10 in place; &data->first
 // gives a lea and other registers).
@@ -106,6 +110,7 @@ void FileManager::MakeTitleBinTables(void * fileBuf) {
 
 // Address: 0x00039070
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this, and the file's first entry at a bare + 0x10)
 // A FileManager method (it uses ecx).
 // The entries are walked as in 0x38F10 (entry++ over the section header); the one section
 // variable is reused for the second section.
@@ -161,6 +166,7 @@ void FileManager::MakeTitleDatTables(void * fileBuf) {
 
 // Address: 0x00039260
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Keeps the header of the title playdemo file and relocates the pointers of
 // its entries (offsets from the start of the file); the same as KeepPlayDemo
 // does for the ending.
@@ -195,6 +201,7 @@ void FileManager::KeepTitlePlayDemo(void * fileBuf) {
 
 // Address: 0x00039410
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Reads the title files of the language: Title\<language>.dat (textures and
 // models), <language>.bin, then playdemoNN.dat; the last state binds the
 // models to their data.
@@ -258,6 +265,7 @@ BOOL FileManager::readTitle() {
 
 // Address: 0x00039620
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over this)
 // Frees the title files.
 void FileManager::freeTitle(DWORD id) {
 	TitleView * self = (TitleView *)this;

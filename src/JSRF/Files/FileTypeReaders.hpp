@@ -54,6 +54,7 @@ struct CarObject {
 };
 
 // FileManager + 0x161C: the list of the car objects and the read of one
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct CarObjectReader {
 	CarObject *    list;     // 0x161C
 	CarObject **   tail;     // 0x1620
@@ -100,6 +101,7 @@ struct EndingFile {
 
 // FileManager + 0x179C: the ending files (A:\Media\Ending\playdemo01.dat and
 // tex_<language>.dat)
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct EndingReader {
 	void * texFile;       // 0x179C, tex_xxx.dat, freed after MakeTexHandles
 	DWORD  textures[5];   // 0x17A0, the texture handles of tex_xxx.dat
@@ -114,6 +116,7 @@ struct EndingReader {
 };
 
 // FileManager + 0x6F8: the enemy being read
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct EnemyReader {
 	UINT   enemyId;       // 0x6F8
 	UINT   state;         // 0x6FC, the read state (readEnemy); starts at 2 when g_EnemySoundFileMap has no sound effects for it, else 0
@@ -123,7 +126,9 @@ struct EnemyReader {
 
 // An enemy record seen from FileManager + id * 0x30: readEnemy and freeEnemy address
 // the record as this + id * 0x30 with the offset of the table (0x278) in each access
+// Layout: stand-in (a type nothing uses)
 struct EnemyRecordStride { BYTE b[0x30]; };
+// Layout: stand-in (a pad of 0x278 bytes over FileManager, so that a record is reached from the reader's address)
 struct EnemyRecordFrame {
 	BYTE                  pad_0x00[0x278];
 	PeopleRecord record;     // 0x278
@@ -325,10 +330,12 @@ struct EventInfo {
 
 // FileManager + 0xC04: the event being read, FileManager + 0x748 its read state
 // and the language of its text
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct EventReader {
 	UINT       eventId;             // 0xC04
 	BOOL       reading_MAYBE;       // 0xC08, set when an event is started, cleared when it is read
 };
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct EventState {
 	UINT       progress;            // 0x748, 4: the event is already loaded
 	eLANGUAGE language;            // 0x74C
@@ -353,6 +360,7 @@ void ReleaseEffects(int id);
 
 // FileManager + 0x1598: the six font textures of the default Mark files
 // (D:\Media\Mark\... named by g_fontFileNames) and the read of them
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct FontReader {
 	DWORD  textures[6];     // 0x1598, texture handles
 	UINT   state;           // 0x15B0, read state of readMarkFontOrDefault
@@ -390,6 +398,7 @@ struct GarageRecord {
 };
 
 // FileManager + 0x1724: the list of garages and the read of one
+// Layout: stand-in (a view of a range of FileManager, read through a cast over the address of one member)
 struct GarageReader {
 	GarageRecord *  list;             // 0x1724
 	GarageRecord ** tail;             // 0x1728

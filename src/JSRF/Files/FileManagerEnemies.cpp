@@ -8,12 +8,14 @@ image though readEnemy is not held back: so freeEnemy and the initializers are t
 #include "../Event/ActSequence.hpp"
 #include "../Core/CTextureSlots.hpp"
 
+// Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 #define ENEMIES ((PeopleRecord *)this->enemyRecords)
 
 #define ENEMY_FLAGS (((EnemyReader *)&this->enemyReader[0])->modelFlags)
 
 // Address: 0x00027CD0
 // Status: matching
+// Quality: stand-in (the first test through a BOOL local and the 0x2000 case written out as a third copy of the first branch, for the argument registers)
 // VC7 gives a static function register arguments, chosen from its body: the original takes the
 // flags in eax and the Progress in ecx. That needs the test of 0x41 through a BOOL local and the
 // 0x2000 case written out as a third copy of the first branch (with `result = 4` before the
@@ -58,6 +60,7 @@ static UINT ChooseStage1Operation(UINT flags, Progress * progress) {
 
 // Address: 0x00027D40
 // Status: matching
+// Quality: stand-in (the reader is a byte member viewed as a struct through a cast, and the state written as the mask arithmetic of a compiled conditional)
 // Starts the read of an enemy: the table of initializers prepares it (its
 // sections are read by the loaders that follow).
 BOOL FileManager::initEnemy(UINT id) {
@@ -70,12 +73,14 @@ BOOL FileManager::initEnemy(UINT id) {
 
 // Address: 0x00027D70
 // Status: matching
+// Quality: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 BOOL FileManager::checkEnemy(UINT id) {
 	return ENEMIES[id].present;
 }
 
 // Address: 0x00027D90
 // Status: matching
+// Quality: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 void * FileManager::getEnemy(UINT id, UINT y, UINT z) {
 	if (ENEMIES[id].present != 0) {
 		return &ENEMIES[id];
@@ -85,6 +90,7 @@ void * FileManager::getEnemy(UINT id, UINT y, UINT z) {
 
 // Address: 0x00027DC0
 // Status: matching
+// Quality: stand-in (the record reached at the raw offset this + id * 0x30 + 0x278, and the reader through a cast over a byte member)
 // Each section loop counts with its own variable declared in its for statement (i, j, k):
 // VC7 then keeps the 0 of the whole function in ebp (the outer count test, the switch, the
 // count tests and NULL stores of every case, and case 0's compares after operator new) and
@@ -168,6 +174,7 @@ void FileManager::ReadEnemySections(void * file) {
 
 // Address: 0x00027F70
 // Status: matching
+// Quality: stand-in (the record reached at the raw offset this + id * 0x30 + 0x278, the reader through a cast over a byte member, and one flag byte read through a BYTE cast)
 // One section pointer serves both sections (`section = (BYTE *)item++;`, see ReadEnemySections):
 // the model section then shares the texture section's stack slot as in the original. The
 // texture keys are `new DWORD[count]`: with operator new(count * 4) VC7 loads the file into
@@ -301,6 +308,7 @@ void FileManager::ReadEnemyModels(void * file) {
 
 // Address: 0x00028500
 // Status: matching
+// Quality: stand-in (the record frame computed back from the reader's address by the raw offset 0x6F8, and the reader through a cast over a byte member)
 // The record's frame (this + id * 0x30, the table offset 0x278 kept in each field access) is
 // computed from the reader's address (this + 0x6F8): only that form gives the original's
 // prologue (lea ecx; shl ecx, 4; lea edi, [ecx+esi] before the state load) and its register
