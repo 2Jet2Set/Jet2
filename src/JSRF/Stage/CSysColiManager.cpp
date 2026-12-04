@@ -26,6 +26,7 @@ this. The same holds for PointsBounds, GrowSphere and the other helpers here.
 #include <math.h>
 #include "CSysColiManager.hpp"
 #include "../../MUSASHI/CollisionPlane.hpp"
+#include "../../MUSASHI/MMatrix.hpp"
 
 // The scratch pad (SaveData.hpp has the union)
 union ScratchPad;
@@ -34,7 +35,6 @@ extern __declspec(align(32)) ScratchPad g_scratchPad;
 
 float __cdecl IntersectPlanes(float * out, float * planeA, float * planeB);
 float __fastcall vNormalizedEx(D3DVECTOR * out, D3DVECTOR * v);
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // MUSASHI geometry (CollisionPlane): spheres are (x, y, z, radius); lines are
 // 0x30-byte records, planes likewise

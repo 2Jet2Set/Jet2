@@ -19,7 +19,6 @@ walks a list of points and aims at the player, derived from CPointWalker.
 #include "ThrownObject.hpp" // SpawnThrownObject
 BOOL SampleBonePose(struct Motion * anim, float frame, UINT bone, struct AnimPose * out);
 int  __cdecl ATan(float a, float b);
-void __fastcall RotateCoord(int * angles, int unused);
 
 // What the machine reads of the file FileGet(eFILETYPE_ENEMY, 6, 0, 0) returns
 struct AimingWalkerFile {

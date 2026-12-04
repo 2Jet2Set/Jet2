@@ -19,7 +19,6 @@ are. The constructor (0x000BEA80) is the last function of the object.
 
 extern BOOL g_alphaBlendEnabled;
 extern int g_texIndex;
-void __fastcall RotateCoord(int * angles, int unused);
 
 // The object at CMusashi + 0x598: only the slot used here is named
 // The shaders and the vertex buffer of CMusashi

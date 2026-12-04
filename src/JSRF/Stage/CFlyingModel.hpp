@@ -19,9 +19,9 @@ float __fastcall Cos(int x);
 void  __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v);
 void  __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
 int   rint(float x);
-void __fastcall RotateCoord(int * angles, int ignored);   // the callers pass edx = 0, which it ignores
 
 #include "../../MUSASHI/CurveBase.hpp"
+#include "../../MUSASHI/MMatrix.hpp"
 
 void * __stdcall AllocAligned16(UINT size);
 void   __stdcall FreeAligned16(void * block);

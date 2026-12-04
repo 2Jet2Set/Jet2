@@ -66,7 +66,7 @@ void        __fastcall TranslateTransformed(float * v);
 void        __fastcall TransformVertex(float * out, float * v);
 void        __fastcall TransformVertices(MGLTRANSFORMVERTICES * srcDst, DWORD n);
 void        __fastcall TransformNormal(float * out, float * v);
-void        __fastcall RotateCoord(int * angles, int unused);
+void        __fastcall RotateCoord(int * angles, int order_MAYBE);
 void        __fastcall Rotate(MGLROTATE * rotation);
 void        __fastcall MultiMatrix(float * m);
 void        __fastcall MultiMatrixReverse(float * m);

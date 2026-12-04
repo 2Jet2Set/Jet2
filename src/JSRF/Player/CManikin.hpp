@@ -21,7 +21,6 @@ object (0xD4).
 
 void __fastcall vProd(D3DVECTOR * out, D3DVECTOR * v, float a);
 void __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // The file FileGet(eFILETYPE_ENEMY, 0x17, 0, 0) returns: the models at 0x00 and
 // the table of the animations at 0x18

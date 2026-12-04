@@ -16,7 +16,6 @@ animation with a collision sphere and an object collision.
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Player/Motion.hpp"
 
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // What the effect reads of the file FileGet(eFILETYPE_ENEMY, 0x11, 0, 0)
 // returns

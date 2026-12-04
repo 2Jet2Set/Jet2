@@ -45,7 +45,6 @@ extern struct GraffitiSoulList g_graffitiSoulList;
 int __cdecl CurrentFlagPosition(D3DVECTOR * out);
 DWORD __cdecl StageIndex(DWORD dwStageId);
 int __cdecl ATan(float a, float b);
-void __fastcall RotateCoord(int * angles, int ignored);
 
 #include "CPauseMap.hpp"
 

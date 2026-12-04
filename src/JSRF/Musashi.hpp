@@ -31,7 +31,6 @@ HRESULT __stdcall MGameGLCreate(CMGameGL * * out);
 HRESULT __stdcall MGameGL_Initialize(MGLCLASS * settings, CMGameGL * * out);
 HRESULT __stdcall CreateDrawFactory(CMGameGL * gameGL, CDrawFactory * * out);
 
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // XAPI
 

@@ -19,7 +19,6 @@ shape as CSparks (CSparks), made from an array of placements.
 // The callers pass a second argument 0 to GetRotationCoord and RotateCoord,
 // which both ignore it.
 void GetRotationCoord(int * out, int unused);
-void __fastcall RotateCoord(int * angles, int unused);
 
 // Takes the key of a model (cdecl); the constructor asks it for every record
 int IsNestedSetModel(UINT modelKey);

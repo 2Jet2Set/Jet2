@@ -63,8 +63,6 @@ struct CollisionBone {
 
 extern void (__cdecl * g_meshDrawFuncs[])(Progress * drawer, ProgressMesh * mesh);
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int unused);
 
 // A key of a camera path with a vector (0x10 bytes) or a value (8 bytes);
 // time is in frames since the first key

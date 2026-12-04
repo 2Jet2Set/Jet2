@@ -24,8 +24,6 @@ extern int g_stagePathCounts[];
 
 void FillPauseSummary(struct MissionStats * out);
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // The lighting part that the direction source points to (copied whole)
 struct DirectionSource;
@@ -49,6 +47,7 @@ extern char ** g_stagePanelTexts[5];
 #include "../Hud/CStageCounters.hpp"
 
 #include "../Menu/CPinPanel.hpp"
+#include "../../MUSASHI/MMatrix.hpp"
 extern D3DVECTOR g_pinPanelEye;
 extern D3DVECTOR g_pinPanelTarget;
 extern D3DVECTOR g_pinPanelAngles;

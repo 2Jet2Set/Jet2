@@ -187,8 +187,6 @@ struct CTrackCar : CActBase {
 	UINT ContactSide(ColliderResult ** results);
 };
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int unused);
 
 // Draws a Progress model's frame depth for the cull test
 int TestModelVisible(struct Progress * model, float * out);

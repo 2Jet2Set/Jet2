@@ -16,7 +16,6 @@ CStageSpawnGroup::MakeObjectsOfKind); a unit that includes both must drop that o
 #include "../../MUSASHI/MMatrix.hpp"
 
 extern BOOL g_alphaBlendEnabled;
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // Record of the stage object file (FileGet type 6, kind 5, entry 8, 0x20
 // bytes) that the placement selects

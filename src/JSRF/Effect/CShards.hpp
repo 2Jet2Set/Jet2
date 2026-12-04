@@ -17,8 +17,6 @@ object; its other methods are in CSparks).
 
 
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int unused);
 
 // Helpers of the stage object actions (cdecl unless noted)
 int TestModelVisible(struct Progress * model, float * out);

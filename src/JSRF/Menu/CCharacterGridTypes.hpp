@@ -14,8 +14,6 @@ CCharacterGrid menu, whose class is declared in CharacterGridMenu.hpp.
 
 #include "CVersusMenu.hpp"
 
-// The sprite draw passes edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int unused);
 
 // XAPI
 

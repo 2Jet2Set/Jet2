@@ -53,8 +53,6 @@ void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse);
 
 extern CQuadBatch * g_quadBatch;
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int ignored);
 
 // Defined behind the members that use them
 void __cdecl ClearGameFlags();

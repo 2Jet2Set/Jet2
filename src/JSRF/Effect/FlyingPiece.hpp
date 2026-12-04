@@ -15,8 +15,6 @@ derived from CActBase.
 #include "../Stage/CFadingModel.hpp" // vMultNorm
 #include "../../MUSASHI/MMatrix.hpp"
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int ignored);
 
 struct CFlyingPiece : CActBase {
 	D3DVECTOR       position;    // 0x44

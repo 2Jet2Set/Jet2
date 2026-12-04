@@ -17,6 +17,7 @@ place among them (0x00062010) and the system's last, after its destructor.
 #include "../Stage/CStageRegions.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Core/FRNG.hpp"
+#include "../../MUSASHI/MMatrix.hpp"
 
 // The total size of the systems (a sum of memorySize). Only this object uses it,
 // and it is file-scope static: VC7 then knows member stores cannot alias it,
@@ -386,8 +387,6 @@ D3DVECTOR CParticleSystem::RandomPerpendicular(D3DVECTOR direction) {
 	return result;
 }
 
-// The callers pass edx = 0 as a second argument, which RotateCoord ignores
-void __fastcall RotateCoord(int * angles, int unused);
 
 // Address: 0x00061F10
 // Status: matching
