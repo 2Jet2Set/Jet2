@@ -1129,7 +1129,7 @@ void WINAPI D3DDevice_GetRasterStatus(
 // The method, format and pitch stores are volatile to keep the original store order.
 // Address: 0x0018D6D0
 // Status: matching
-// Quality: stand-in (the method, format and pitch stores go through volatile casts of the push pointer only for their order)
+// Quality: stand-in (the push pointer is a plain DWORD * cast to volatile at each store, where the library declares it PPUSH)
 VOID GPUCopyVideoRectangle(
     DWORD Format,
     DWORD SourceOffset,

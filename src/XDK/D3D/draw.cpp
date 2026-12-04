@@ -534,7 +534,7 @@ void WINAPI D3DDevice_SetVertexData2f(
 
 // Address: 0x00199640
 // Status: matching
-// Quality: stand-in (the push stores go through volatile casts of the push pointer only for their order)
+// Quality: stand-in (the push pointer is a plain DWORD * cast to volatile at each store, where the library declares it PPUSH)
 extern "C"
 void WINAPI D3DDevice_SetVertexData4f(
     INT Register,
