@@ -66,6 +66,7 @@ inline void Appear(CActBase * act, BOOL * seen, float * fade);
 
 // Address: 0x00043C00
 // Status: matching
+// Quality: stand-in (the first fields of the pickup copied through a cast to MissionBinPickup)
 PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt * pickupList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0xC);
@@ -497,6 +498,7 @@ inline void GraffitiSoulList::Erase(GraffitiSoulNode * node) {
 
 // Address: 0x00043700
 // Status: matching
+// Quality: stand-in (Language::Get defined in this object to stand for whichever first-dword getter of it the fold kept)
 // Language::Get: mov eax, [ecx]; ret. A trivial getter with
 // 112 callers across the game; identical-code folding kept this object's copy,
 // so any first-dword getter compiled here produces it. Which getter of this

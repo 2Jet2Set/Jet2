@@ -11,6 +11,7 @@ CMissionObjectManager (MissionObjectManager) with the object of g_playerSnapshot
 
 // Address: 0x000C3B60
 // Status: matching
+// Quality: stand-in (the file header read at bare word indices through a cast of a pointer typed as PlayerAngles)
 CPlayerSnapshot::CPlayerSnapshot() {
 	PlayerAngles * words = (PlayerAngles *)FileGet(eFILETYPE_PEOPLE, 0, 0, 0);
 	this->sharedObjects = ((DWORD *)words)[0];

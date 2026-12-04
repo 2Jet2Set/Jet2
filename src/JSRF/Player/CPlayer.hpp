@@ -227,6 +227,7 @@ struct PlayerMoveStats {
 	int   angleLimit;        // angle limit (PlayerStats 0x100)
 	BYTE  pad_0x5C[0x88 - 0x5C];
 	float stepDistance;    // step distance and contact radius (PlayerStats 0x130)
+	// Layout: stand-in (two floats declared as a byte array)
 	BYTE  wallProbe[0x94 - 0x8C]; // two floats: the sideways probe (PlayerStats 0x134) and the wall offset (0x138)
 	float railSearchRadius; // radius of the rail and wall search (PlayerStats 0x13C)
 };
@@ -264,13 +265,18 @@ extern PlayerStats defaultStats_MAYBE;
 struct ColliderCylinder;
 
 struct CPlayer : CPlayerBase {
+	// Layout: stand-in (attach point records declared as a byte pointer and read at raw offsets)
 	BYTE *    attachPoints; // 0x4C, current player file 6 + 0x1328
+	// Layout: stand-in (four-byte records per animation declared as a byte pointer and read at raw offsets)
 	BYTE *    animationParts; // 0x50, current player file 6 + 0xB58
 	struct PlayerPart * parts; // 0x54, current player file 6 + 0x1648, ten parts
+	// Layout: stand-in (a block of the character file declared as void and read as ints at bare indices)
 	void *    somePlayerFile2; // 0x58
 	void *    popupTable;
 	D3DVECTOR * backTagCorners; // 0x60, current player file 7 + 0x240
+	// Layout: stand-in (0x30-byte rows declared as a byte pointer and read at raw offsets)
 	BYTE *    comboPathRows_MAYBE; // 0x64, current player file 7 + 0x300
+	// Layout: stand-in (the flag lists and their count declared as a byte pointer and read through casts at raw offsets)
 	BYTE *    frameFlagLists; // 0x68, current player file 7 + 0x900
 	int       randomSeed; // 0x6C
 	struct ICurve * jumpCurve; // 0x70, made by CreateObjectSets with 13 entries, released by ReleaseObjectSets
@@ -293,6 +299,7 @@ struct CPlayer : CPlayerBase {
 	D3DVECTOR bodyPoints[5]; // 0x13C
 	D3DVECTOR bodyPoint5; // 0x178
 	D3DVECTOR bodyPoint6; // 0x184
+	// Layout: stand-in (a D3DVECTOR declared as three ints and passed through casts)
 	int       triangleMoveX; // 0x190
 	int       triangleMoveY; // 0x194
 	int       triangleMoveZ; // 0x198
@@ -306,12 +313,14 @@ struct CPlayer : CPlayerBase {
 	CollisionQuery stageQuery; // 0x1C0, the stage around the player (radius stageQueryRadius)
 	CollisionQuery wallQuery; // 0x204, around wallPoint
 	ColliderSphere * colliderSphere1; // 0x248
+	// Layout: stand-in (a ColliderSphereQuery declared as loose members and passed through a cast over the first)
 	UINT      sphereQueryMask1; // 0x24C, the sphere query (0x24C-0x26F): its masks
 	UINT      sphereQueryMask2; // 0x250
 	ColliderSphere * colliderSphere2; // 0x254
 	void *    sphereContacts; // 0x258
 	BYTE      pad_0x25C[0x270 - 0x25C];
 	ColliderCylinder * colliderCylinder1; // 0x270
+	// Layout: stand-in (a ColliderCylinderQuery declared as loose members and passed through a cast over the first)
 	int       cylinderMask1; // 0x274
 	int       cylinderMask2; // 0x278
 	ColliderCylinder * colliderCylinder2; // 0x27C
@@ -319,11 +328,14 @@ struct CPlayer : CPlayerBase {
 	BYTE      pad_0x284[0x298 - 0x284];
 	int       contactController; // 0x298
 	int       contactTeam; // 0x29C
+	// Layout: stand-in (the parameter block declared as an int pointer and read through a view)
 	int *     params; // 0x2A0
 	PlayerStats * statsBack_MAYBE; // 0x2A4
+	// Layout: stand-in (a block of the character file declared as a byte pointer and read at raw offsets)
 	BYTE *    somePlayerFile1; // 0x2A8, current player file 6 + 0x1E0
 	ColliderSphere * colliderSphereTemplate; // 0x2AC
 	ColliderCylinder * colliderCylinderTemplate; // 0x2B0
+	// Layout: stand-in (a TagQuery declared as loose members and passed through a cast over the first)
 	D3DVECTOR tagQueryPos; // 0x2B4
 	UINT      someTagID; // 0x2C0
 	int       tagQueryFound; // 0x2C4
@@ -335,9 +347,11 @@ struct CPlayer : CPlayerBase {
 	int       talking; // 0x2DC
 	int       talkCharacter; // 0x2E0
 	int       talkPrompt; // 0x2E4
+	// Layout: stand-in (a TalkTrigger declared as an int array and read through casts)
 	int       talkTrigger[14]; // 0x2E8
 	void *    routeSectionMember; // 0x320
 	int       ownLockOnPoint; // 0x324
+	// Layout: stand-in (a PointQuery declared as loose members and passed through a cast over the first)
 	D3DVECTOR lockOnQuery; // 0x328
 	D3DVECTOR lockOnDirection; // 0x334
 	D3DVECTOR lockOnFrom; // 0x340
@@ -401,6 +415,7 @@ struct CPlayer : CPlayerBase {
 	int       bumped; // 0x470
 	int       bumpAnimation; // 0x474
 	int       copHoldTimer; // 0x478
+	// Layout: stand-in (animation pointers declared as ints and read through casts)
 	int       animationFiles[329]; // 0x47C
 	Motion * currentPose; // 0x9A0, a pose (NewAnimation)
 	Motion * previousPose; // 0x9A4, a pose (NewAnimation)
@@ -409,6 +424,7 @@ struct CPlayer : CPlayerBase {
 	Motion * slowSkatePose; // 0x9B0, a pose (NewAnimation)
 	Motion * fastSkatePose; // 0x9B4, a pose (NewAnimation)
 	Motion * scratchPoseC_MAYBE; // 0x9B8, a pose (NewAnimation)
+	// Layout: stand-in (a pose pointer declared as a byte array)
 	BYTE      scratchPoseD_MAYBE[0x9C0 - 0x9BC];
 	float     blendWeight; // 0x9C0
 	int       blendPhase; // 0x9C4
@@ -425,20 +441,25 @@ struct CPlayer : CPlayerBase {
 	float     pathLookahead; // 0x9F0
 	D3DVECTOR drawOffset; // 0x9F4, draw offset set by PlaceOnPath
 	float     sprayWeight; // 0xA00
+	// Layout: stand-in (a float frame declared as an int and read through casts)
 	int       sprayFrame; // 0xA04
 	int       sprayAnimation; // 0xA08
 	int       layersDisabled; // 0xA0C
 	int       layerAnimation; // 0xA10
 	int       layerFramesLeft; // 0xA14
+	// Layout: stand-in (a float frame declared as an int and read through casts)
 	int       layerFrame; // 0xA18
 	float     layerWeight; // 0xA1C
 	float     holdLayerWeight; // 0xA20
+	// Layout: stand-in (a float frame declared as an int and read through casts)
 	int       holdLayerFrame; // 0xA24
 	int       actionAnimation; // 0xA28
 	int       actionFramesLeft; // 0xA2C
+	// Layout: stand-in (a float frame declared as an int and read through casts)
 	int       actionFrame; // 0xA30
 	float     actionWeight; // 0xA34
 	int       carryAnimation; // 0xA38
+	// Layout: stand-in (a float frame declared as an int and read through casts)
 	int       carryFrame; // 0xA3C
 	UINT      region; // 0xA40
 	DWORD     modelColour; // 0xA44, model colour
@@ -450,10 +471,12 @@ struct CPlayer : CPlayerBase {
 	int       autoskateNoTag_MAYBE; // 0xA5C
 	UINT      itemDelay; // 0xA60
 	int       autoskateSprayHeld_MAYBE; // 0xA64
+	// Layout: stand-in (a ComboList pointer declared as an int)
 	int       comboList; // 0xA68
 	int       comboIndex; // 0xA6C
 	float     stickLean; // 0xA70
 	UINT      dashCooldown; // 0xA74
+	// Layout: stand-in (a word of flags declared as a byte and read as a UINT through a cast)
 	BYTE      surfaceFlags; // 0xA78, bit 7 tested
 	BYTE      pad_0xA79[3];
 	int       slideSlopeAngle; // 0xA7C
@@ -471,6 +494,7 @@ struct CPlayer : CPlayerBase {
 	int       airFrames; // 0xAAC
 	int       airAnim; // 0xAB0
 	float     railSearchY_MAYBE; // 0xAB4
+	// Layout: stand-in (the float steps of the jump curve declared as ints, read through PlayerAirView)
 	int       riseStep; // 0xAB8
 	int       fallStep; // 0xABC
 	int       pitch; // 0xAC0
@@ -487,6 +511,7 @@ struct CPlayer : CPlayerBase {
 	int       railFound; // 0xAEC
 	int       railObjectId; // 0xAF0
 	int       railSegment; // 0xAF4
+	// Layout: stand-in (a float fraction declared as an int and written through casts)
 	int       railT; // 0xAF8
 	int       railForward; // 0xAFC
 	int       grindTrickFrames_MAYBE; // 0xB00
@@ -512,6 +537,7 @@ struct CPlayer : CPlayerBase {
 	ObjectGrindPathNode *   railObjectPath; // 0xB60, the rail ground on (object)
 	UINT      wallrideTimer; // 0xB64
 	int       savedPitch; // 0xB68
+	// Layout: stand-in (a plane pointer declared as an int and read through casts)
 	int       lastWallPlane; // 0xB6C
 	CollisionPlane wallPlane_MAYBE; // 0xB70
 	float     contactRatio; // 0xB90
@@ -534,11 +560,14 @@ struct CPlayer : CPlayerBase {
 	int       wallFound; // 0xBDC
 	int       wallObjectId; // 0xBE0
 	int       wallSegment; // 0xBE4
+	// Layout: stand-in (a float fraction declared as an int and read and written through casts)
 	int       wallT; // 0xBE8
 	int       wallForward; // 0xBEC
+	// Layout: stand-in (a vector member declared as an int and read through casts)
 	int       wallPoint; // 0xBF0
 	int       wallFrames_MAYBE; // 0xBF4
 	int       wallFramesMax_MAYBE; // 0xBF8
+	// Layout: stand-in (two path pointers declared as ints and read through casts)
 	int       wallPath; // 0xBFC
 	int       wallObjectPath; // 0xC00
 	int       vsItemPicture; // 0xC04
@@ -591,6 +620,7 @@ struct CPlayer : CPlayerBase {
 	float     maxSkateSpeed; // 0xCD8
 	float     someSpeed; // 0xCDC
 	D3DVECTOR attachPointsWorld[21]; // 0xCE0, moved with the player through portals
+	// Layout: stand-in (a D3DVECTOR declared as one float and a pad, read through casts)
 	float     upDirection; // 0xDDC
 	BYTE      pad_0xDE0[0xDE4 - 0xDE0];
 	float     speedMagnitude; // 0xDE4
@@ -670,10 +700,12 @@ struct CPlayer : CPlayerBase {
 	D3DVECTOR holdPositions[3]; // 0xFF8, positions of three bones of the model
 	void *    racePathMember; // 0x101C
 	int       onExcludedTag; // 0x1020
+	// Layout: stand-in (a D3DVECTOR declared as one int and written through casts)
 	int       excludedTagPoint; // 0x1024
 	int       unused_0x1028; // 0x1028
 	int       unused_0x102C; // 0x102C
 	int       lastTagD0_MAYBE; // 0x1030
+	// Layout: stand-in (two floats declared as ints and written through casts)
 	int       lastTagStamina_MAYBE; // 0x1034
 	int       lastTagStaminaMax_MAYBE; // 0x1038
 	int       hasBackTag; // 0x103C
@@ -716,6 +748,7 @@ struct CPlayer : CPlayerBase {
 	int       airTricks; // 0x10D0
 	UINT      airComboCount; // 0x10D4
 	int       introRequested_MAYBE; // 0x10D8
+	// Layout: stand-in (the respawn position, three floats, declared as ints)
 	int       respawnPositionX; // 0x10DC, saved when the player drowns or falls, where the respawn puts him (a float)
 	int       respawnPositionY; // 0x10E0, saved when the player drowns or falls, where the respawn puts him (a float)
 	int       respawnPositionZ; // 0x10E4, saved when the player drowns or falls, where the respawn puts him (a float)
@@ -723,6 +756,7 @@ struct CPlayer : CPlayerBase {
 	int       respawnAngleY; // 0x10EC, saved when the player drowns or falls
 	int       respawnAngleZ; // 0x10F0, saved when the player drowns or falls
 	int       eventAnimation; // 0x10F4
+	// Layout: stand-in (an animation pointer declared as an int and read through casts)
 	int       eventPose; // 0x10F8
 	float     eventFrame; // 0x10FC, the frame of eventPose
 	float     transitionSeconds; // 0x1100
@@ -731,12 +765,14 @@ struct CPlayer : CPlayerBase {
 	int       eventModel1; // 0x110C
 	int       eventModel2; // 0x1110
 	struct PlayerModel * replacementModels[3]; // 0x1114, replace the models of partModels
+	// Layout: stand-in (an angle declared as a pointer and read through casts to int)
 	int *     slopeAngle; // 0x1120
 	UINT      dashTimer; // 0x1124
 	int       downHeading; // 0x1128
 	int       stageAttribute; // 0x112C
 	int       onGround; // 0x1130
 	int       groundAttribute; // 0x1134
+	// Layout: stand-in (a D3DVECTOR declared as three ints and read through casts)
 	int       groundPoint; // 0x1138
 	int       groundPointFrames_MAYBE; // 0x113C
 	int       groundPointWeight_MAYBE; // 0x1140
@@ -747,6 +783,7 @@ struct CPlayer : CPlayerBase {
 	int       handplantAngleZ; // 0x1154
 	BYTE      pad_0x1158[0x115C - 0x1158];
 	UINT      handplantFacing; // 0x115C, the yaw the player turns to for a handplant (downHeading + 0x8000)
+	// Layout: stand-in (two angles declared as a byte array)
 	BYTE      halfpipeAirYaws[0x1168 - 0x1160]; // 0x1160, two angles: the yaw of the halfpipe air jump when it started and the one to turn to
 	BOOL      invincible; // 0x1168
 	BOOL      invisible; // 0x116C

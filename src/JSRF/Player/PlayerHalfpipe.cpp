@@ -15,6 +15,7 @@ void CPlayer::SteerTowardsPipe(int turnRate) {
 
 // Address: 0x000987A0
 // Status: matching
+// Quality: stand-in (the angle read as an int through casts of a pointer member, and the PlayerGrindView cast)
 void CPlayer::ApproachContactRatio() {
 	float ratio = (float)(int)this->slopeAngle;
 	if ((int)this->slopeAngle < 0) {
@@ -34,6 +35,7 @@ void CPlayer::ApproachContactRatio() {
 // index above the branch.
 // Address: 0x00098800
 // Status: matching
+// Quality: stand-in (the SpeedParams and PlayerGrindView casts over params and the player)
 void CPlayer::UpdateRailSpeed() {
 	float target = StickMagnitude();
 	float limit;
@@ -67,6 +69,7 @@ void CPlayer::UpdateRailSpeed() {
 
 // Address: 0x00098910
 // Status: matching
+// Quality: stand-in (the heading stored through the PlayerGrindView cast over the player)
 void CPlayer::SaveHandplantAngles() {
 	this->handplantAngleX = this->angleX;
 	this->handplantAngleZ = this->angleZ;
@@ -77,6 +80,7 @@ void CPlayer::SaveHandplantAngles() {
 
 // Address: 0x00098970
 // Status: matching
+// Quality: stand-in (the fields reached through the PlayerGrindView cast over the player)
 void CPlayer::SetPipeTurnLimit() {
 	GRIND(this)->pipeTurnSide_MAYBE = 0;
 	if (this->angleFromUp > 0x1555) {
@@ -97,6 +101,7 @@ void CPlayer::SetPipeTurnLimit() {
 // falls with the speed, and keeps the angle within 0x4000 of the pipe's.
 // Address: 0x000989D0
 // Status: matching
+// Quality: stand-in (the PipeTurnView and PlayerHalfpipeView casts over the stats and the player)
 void CPlayer::HalfpipeAirTricks() {
 	if (StickMagnitude() != 0.0f) {
 		float turn;
@@ -237,6 +242,7 @@ int CPlayer::StartGrindAtVerticalSpeed() {
 // height lost since airStartY.
 // Address: 0x00098DF0
 // Status: matching
+// Quality: stand-in (the PlayerHalfpipeView, PlayerAirView and AirStats casts over the player and its stats)
 void CPlayer::UpdateAirTricks() {
 	BOOL expired = FALSE;
 	if (this->airTrickPlaying_MAYBE != 0 && this->animationDone != 0) {

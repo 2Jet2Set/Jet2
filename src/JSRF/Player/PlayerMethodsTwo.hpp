@@ -15,6 +15,7 @@ struct RailFlags { BYTE pointRail : 1; };
 // The vs. settings block of FillPauseSummary (MissionStats, 0x118 bytes) as
 // rollVsItem reads it: item weights by level, for players with and without a camera
 void FillPauseSummary(struct MissionStats * out);
+// Layout: stand-in (a padded view cast over MissionStats for the vs. item weights)
 struct VsItemWeights {
 	BYTE  pad_0x00[0x14];
 	UINT  weightsWithCamera[4][8];

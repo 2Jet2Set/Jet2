@@ -74,6 +74,7 @@ void CRailSlider::State2() {
 // target; the nearest becomes the rail to follow (a rail record is a walker)
 // Address: 0x000F4570
 // Status: matching
+// Quality: stand-in (the rail hit copied as a RailWalker through a cast)
 BOOL CRailSlider::FindRail() {
 	if (this->railQuery.results.stageGrindPathResultCnt > 0) {
 		D3DVECTOR segment[2];

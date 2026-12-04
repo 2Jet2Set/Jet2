@@ -376,6 +376,7 @@ inline void CPlayer::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x00080340
 // Status: matching
+// Quality: stand-in (methods of one manager class called on unrelated managers through casts, for folded bodies)
 // Counts down the boost, follows portals (moving every stored position by the
 // portal's offset), updates the region members, the histories stickMagnitudeHistory and
 // stickAngleHistory, and the timers, and runs the exec function of the movement state.
@@ -944,6 +945,7 @@ void CPlayer::Exec1Default() {
 
 // Address: 0x00081860
 // Status: matching
+// Quality: stand-in (the attach point indices and offset read through raw byte offsets into attachPoints)
 // Draws the player for draw phase 5 (the model with its parts, the owned
 // models, the ball and the shadow-like model of shadowModel), 13
 // (the three effects at bones of the model) and 15 and 16. The effect scale
@@ -1533,6 +1535,7 @@ void CPlayer::PathPointAt(D3DVECTOR * out, D3DVECTOR * from, GrindPathNode * poi
 
 // Address: 0x00082FB0
 // Status: matching
+// Quality: stand-in (casts of float products to float that only schedule the moved planes)
 // Push-out vector of three contacts. Contacts with nearly parallel normals
 // (within 10 degrees) are reduced to two for PushOut2; if two contact
 // planes intersect, they are merged into one plane in contacts[1]; with three
@@ -2043,6 +2046,7 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 
 // Address: 0x00083F50
 // Status: matching
+// Quality: stand-in (the angles reached by pointer arithmetic across int members and as a D3DVECTOR through a cast)
 // The some* angles are copied in a loop over the three ints (unrolled by the
 // compiler): written as three assignments, a struct copy or an inline helper,
 // pop edi is scheduled before the stores instead of after them.
@@ -2318,6 +2322,7 @@ void CPlayer::ContactPush(D3DVECTOR * out, CollisionContact * contact) {
 
 // Address: 0x0007F140
 // Status: matching
+// Quality: stand-in (casts of float products to float that only schedule the moved planes)
 // The (float) casts of the depth products (no code) give the original's
 // schedule: push ebp and the vDot argument leas of each moved plane go into
 // the x component. Uncast, VC7 issues the x component without filling and
@@ -2361,6 +2366,7 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 
 // Address: 0x0007F340
 // Status: matching
+// Quality: stand-in (the sum zeroed through DWORD casts and a float product cast to float that only orders the loads)
 // The if/else with the zero case last gives the original's test (jbe) and
 // frame. The sum is zeroed through integer stores (the original stores edx,
 // the zero of the count test, and loads sum.y back onto the FPU; float zeros
@@ -3005,6 +3011,7 @@ int CPlayerHolder::IsAnimationDone() {
 
 // Address: 0x00080230
 // Status: matching
+// Quality: stand-in (the angles written as ints through a cast of the D3DVECTOR parameter)
 // Rotation angles (X, Y, Z) of the current matrix. The argument is a vector
 // (TalkCharLive passes one); it receives three ints.
 void MatrixAngles(D3DVECTOR * out) {

@@ -68,6 +68,7 @@ int CPlayer::StartWallride() {
 // (1 + 2 + ... + n). SetJumpCurve sets both, SetFallCurve the fall only.
 // Address: 0x00099D80
 // Status: matching
+// Quality: stand-in (the air fields reached through the PlayerAirView cast over the player)
 void CPlayer::SetJumpCurve(float distance, UINT riseFrames, UINT fallFrames) {
 	UINT rise = 0;
 	for (UINT i = 0; i < riseFrames; i++) {
@@ -86,6 +87,7 @@ void CPlayer::SetJumpCurve(float distance, UINT riseFrames, UINT fallFrames) {
 
 // Address: 0x00099E20
 // Status: matching
+// Quality: stand-in (the PlayerAirView and AirStats casts over the player and its stats)
 void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 	UINT fall = 0;
 	for (UINT i = 0; i < fallFrames; i++) {
@@ -98,6 +100,7 @@ void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 // Sets someSpeed to the vertical difference of the curve between two frames
 // Address: 0x00099E70
 // Status: matching
+// Quality: stand-in (the PlayerAirView cast, and the points held as aligned float arrays cast to D3DVECTOR)
 void CPlayer::SetCurveSpeed() {
 	float step = 1.0f / AIR(this)->riseFrames;
 	__declspec(align(16)) float points[2][4];
@@ -109,6 +112,7 @@ void CPlayer::SetCurveSpeed() {
 // Starts the landing animation chosen by the height of the fall
 // Address: 0x00099F10
 // Status: matching
+// Quality: stand-in (the air fields reached through the PlayerAirView cast over the player)
 void CPlayer::StartLanding() {
 	int state;
 	switch (AIR(this)->airState) {
@@ -174,6 +178,7 @@ void CPlayer::SetAirTurn() {
 // Plain source gives the operands the other way round.
 // Address: 0x0009A030
 // Status: matching
+// Quality: stand-in (dead copies of the loaded floats that only order the operands, and the AirStats view)
 void CPlayer::AccelerateWhileHeld() {
 	float heldRaw = StickMagnitude();
 	float speedRaw = this->speedForwards;
@@ -194,6 +199,7 @@ void CPlayer::AccelerateWhileHeld() {
 // Turns towards the direction held, by at most the step of the parameters
 // Address: 0x0009A090
 // Status: matching
+// Quality: stand-in (the parameters read through the PlayerParams view over an int pointer)
 void CPlayer::TurnToStick() {
 	if (StickMagnitude() > 0.5f) {
 		UINT direction = StickAngle();
@@ -236,6 +242,7 @@ int CPlayer::ResolveJumpLanding() {
 // VC7, but it keeps its own jump table index).
 // Address: 0x0009A170
 // Status: matching
+// Quality: stand-in (the PlayerAirView and AirStats views, and the combo list held in an int member)
 void CPlayer::UpdateAir() {
 	BOOL stop = FALSE;
 	if (this->airTrickPlaying_MAYBE && this->animationDone) {
@@ -493,6 +500,7 @@ void CPlayer::UpdateAir() {
 // SetFallCurve takes the float at stats 0x5C as it is (no conversion).
 // Address: 0x0009AA70
 // Status: matching
+// Quality: stand-in (the PlayerAirView, PlayerHalfpipeView, AirStats and PlayerParams views over the player)
 void CPlayer::jumpSub_MAYBE(UINT flags) {
 	AIR(this)->airTop = this->position.y;
 	this->bodyPoint5 = this->position;
@@ -683,6 +691,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 
 // Address: 0x0009B190
 // Status: matching
+// Quality: stand-in (the PlayerAirView cast, and the combo list pointer stored in an int member)
 void CPlayer::jump_MAYBE(int jumpKind) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_DEFAULT;
@@ -707,6 +716,7 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 
 // Address: 0x0009B240
 // Status: matching
+// Quality: stand-in (the air fields reached through the PlayerAirView cast over the player)
 void CPlayer::UpdateAirFrame() {
 	if (AIR(this)->jumpHeld != 0) {
 		AIR(this)->jumpHeld = getInputMask_MAYBE() & 1;

@@ -147,6 +147,7 @@ void CPlayer::lose() {
 // ebp = 0 on the loop break edge.
 // Address: 0x0009C690
 // Status: matching
+// Quality: stand-in (gotos to one exit and into an if body, and a local copy of a member, that only shape the code, and the parameter block read at a bare index)
 int CPlayer::useItem(int fromButton) {
 	int started = 0;
 	RegisteredPoint * point;

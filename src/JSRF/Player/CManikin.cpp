@@ -69,6 +69,7 @@ static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f,
 
 // Address: 0x000E5450
 // Status: matching
+// Quality: stand-in (a float written through a cast over a member of another type)
 // Slot 2: poses the model at the place and turn of the mission object, runs
 // the animation and puts the tag where the player can see it.
 void CManikin::Draw(unsigned phase) {
@@ -88,6 +89,7 @@ void CManikin::Draw(unsigned phase) {
 
 // Address: 0x000E54F0
 // Status: matching
+// Quality: stand-in (the angles reached as ints through casts over a D3DVECTOR member)
 // State 0: puts the mission object at its place with the heading of its
 // angles and measures the light there.
 void CManikin::State0() {
@@ -613,6 +615,7 @@ CManikin::~CManikin() {
 
 // Address: 0x000E6180
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 // Slot 0: runs the state and the animation, draws the model at the place and
 // turn of the mission object and shows the tag while the player is near.
 void CManikin::Update() {
@@ -645,6 +648,7 @@ void CManikin::Update() {
 
 // Address: 0x000E62B0
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockAheadSlow() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -660,6 +664,7 @@ void CManikin::KnockAheadSlow() {
 
 // Address: 0x000E6320
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockAheadFast() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -676,6 +681,7 @@ void CManikin::KnockAheadFast() {
 
 // Address: 0x000E63A0
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockBehindSlow() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -691,6 +697,7 @@ void CManikin::KnockBehindSlow() {
 
 // Address: 0x000E6410
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockBehindFast() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -707,6 +714,7 @@ void CManikin::KnockBehindFast() {
 
 // Address: 0x000E6490
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockSideBehind() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -723,6 +731,7 @@ void CManikin::KnockSideBehind() {
 
 // Address: 0x000E6510
 // Status: matching
+// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockSideAhead() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
@@ -739,6 +748,7 @@ void CManikin::KnockSideAhead() {
 
 // Address: 0x000E6590
 // Status: matching
+// Quality: stand-in (the angles reached as ints through a cast over a D3DVECTOR member)
 // The contact of the sphere (the first of the list that touches the stage):
 // the velocity is the slide along it, and the state is picked from the turn
 // it makes with the heading of the object.

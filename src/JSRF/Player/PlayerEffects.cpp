@@ -35,6 +35,7 @@ extern int g_texIndexPerStage[4];
 // scaled by 10000 * 4.6296295e-06), the strengths there are GST_GRIND_NR and
 // GST_GRIND_XR. The original multiplies by the two constants one after the
 // other; the cast keeps VC7 from folding them into one.
+// Layout: stand-in (a cast of a float to float that only keeps the compiler from folding the two constants)
 #define grindSetting(setting) ((float)(g_graphicsSettings.getGraphicsSetting(setting) * 10000.0f) * 4.6296295e-06f)
 
 // The strength of the speed effects for a speed: GST_GRIND_NR below
@@ -188,6 +189,7 @@ CPlayerEffects::~CPlayerEffects() {
 // copy in the 0x800 and 4 groups is dead in the original too.
 // Address: 0x00094AB0
 // Status: matching
+// Quality: stand-in (the ground point read as a D3DVECTOR through a cast over three int members)
 void CPlayerEffects::Exec1Default() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -482,6 +484,7 @@ extern BYTE g_ribbonFrameFlags[2][0x1C];
 // leaves its samples to a new CFadingRibbon, which fades them out.
 // Address: 0x000973D0
 // Status: matching
+// Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbon::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
@@ -729,6 +732,7 @@ CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, 
 // leaves its samples to a new CFadingRibbonAlt_MAYBE, which fades them out.
 // Address: 0x00097870
 // Status: matching
+// Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbonAlt_MAYBE::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
@@ -1078,6 +1082,7 @@ inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
 
 // Address: 0x00097190
 // Status: matching
+// Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -1107,6 +1112,7 @@ CPickupEffect::~CPickupEffect() {
 
 // Address: 0x000972C0
 // Status: matching
+// Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 void CPickupEffect::Exec0Default() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
 	CPlayer * player = (CPlayer *)this->getParentAction();

@@ -193,6 +193,7 @@ BOOL CCarriedBall::GetCarrierAfterLap(int * controllerIndex, int * team) {
 
 // Address: 0x00014CE0
 // Status: matching
+// Quality: stand-in (the throw kinds read out of drawFuncArgs through its fields and pointer arithmetic)
 // The state store is written in each release arm. VC7 merges the copies
 // after allocating registers; sharing it in the source instead swaps the
 // action and carrier registers (edi and ebx).

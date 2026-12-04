@@ -15,6 +15,7 @@ CPlayer methods 0x00090640-0x000947E0.
 // across the call without merging the probe results into a temporary.
 // Address: 0x00090640
 // Status: matching
+// Quality: stand-in (the MoveStatsSide view, raw byte offsets into the character file, and gotos that only shape the code)
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -142,6 +143,7 @@ finish:
 
 // Address: 0x00090CA0
 // Status: matching
+// Quality: stand-in (raw byte offsets into the character file, and a goto that only shapes the code)
 // Airborne/ground variant of MoveWallRide that also keeps the step on the ground (wallQueryOn set: MoveAlongWall
 // gives the ground point below) and tests the move against the rails and walls (FindRail, FindWall,
 // HitStageDefault). The original calls FindWall with pos before pos is assigned (an uninitialized read); that is
@@ -283,6 +285,7 @@ moved:
 // original byte promotion and its separate handling of states 0, 1 and 2.
 // Address: 0x00091380
 // Status: matching
+// Quality: stand-in (the speed out pointer declared as int and passed on as float through casts)
 int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	if (MoveStateInSomeRange()) {
 		return 0;
@@ -506,6 +509,7 @@ void CPlayer::AirTurn3(int direction) {
 
 // Address: 0x000918F0
 // Status: matching
+// Quality: stand-in (the fall step and limit read through the LANDV and LAND view casts)
 void CPlayer::ApplyFallStep() {
 	this->someSpeed -= LANDV(this)->fallStep;
 	float limit = -LAND(this)->fallLimit;
@@ -516,6 +520,7 @@ void CPlayer::ApplyFallStep() {
 
 // Address: 0x00091930
 // Status: matching
+// Quality: stand-in (the divisor read through the MOVE view cast over params)
 void CPlayer::EnterLightHit() {
 	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
 	this->movementState = 9;
@@ -528,6 +533,7 @@ void CPlayer::EnterLightHit() {
 // the steps add up to the distance over n frames (1 + 2 + ... + n).
 // Address: 0x00091980
 // Status: matching
+// Quality: stand-in (the steps written through the LANDV view cast over the player)
 void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 	UINT rise = 0;
 	for (UINT i = 0; i < riseFrames; i++) {
@@ -544,6 +550,7 @@ void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 
 // Address: 0x00091A10
 // Status: matching
+// Quality: stand-in (the step written through the LANDV view cast over the player)
 void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 	UINT fall = 0;
 	for (UINT i = 0; i < fallFrames; i++) {
@@ -555,6 +562,7 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 
 // Address: 0x00091A60
 // Status: matching
+// Quality: stand-in (the pitch written through the LANDV view cast, and the angle read as an int through a cast of a pointer member)
 // One leaf per combination of the contact sign and the sign of the speed,
 // written out: VC7 then computes the speed compare once and keeps a zero in
 // esi, where the ternary forms give setcc code.
@@ -601,7 +609,7 @@ void CPlayer::UpdateTagFrame() {
 
 // Address: 0x00091AC0
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
 void CPlayer::UpdateDrown() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -642,7 +650,7 @@ void CPlayer::WaitForNextState() {
 
 // Address: 0x00091C30
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
 void CPlayer::UpdatePitRespawn() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -673,7 +681,7 @@ void CPlayer::UpdatePitRespawn() {
 
 // Address: 0x00091D70
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
 void CPlayer::UpdatePit() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -704,6 +712,7 @@ void CPlayer::UpdatePit() {
 
 // Address: 0x00091EB0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseLightHit() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
@@ -718,6 +727,7 @@ int CPlayer::ReverseLightHit() {
 
 // Address: 0x00091F30
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseHitDamaged() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
@@ -733,6 +743,7 @@ int CPlayer::ReverseHitDamaged() {
 
 // Address: 0x00091FC0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.3f;
 	this->cameraMode = 3;
@@ -749,6 +760,7 @@ int CPlayer::ReverseHeavyHit() {
 
 // Address: 0x00092060
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseHalfHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.5f;
 	this->cameraMode = 3;
@@ -765,6 +777,7 @@ int CPlayer::ReverseHalfHeavyHit() {
 
 // Address: 0x00092100
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartBackwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
@@ -782,6 +795,7 @@ int CPlayer::StartBackwardJump() {
 
 // Address: 0x000921A0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseLightHitAnim95() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
@@ -795,6 +809,7 @@ int CPlayer::ReverseLightHitAnim95() {
 
 // Address: 0x00092200
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ReverseLightHitAnim91() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
@@ -808,6 +823,7 @@ int CPlayer::ReverseLightHitAnim91() {
 
 // Address: 0x00092260
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartForwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
@@ -825,6 +841,7 @@ int CPlayer::StartForwardJump() {
 
 // Address: 0x00092300
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::LightHitBrakeAnim94() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
@@ -837,6 +854,7 @@ int CPlayer::LightHitBrakeAnim94() {
 
 // Address: 0x00092350
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::LightHitBrakeAnim92() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
@@ -849,6 +867,7 @@ int CPlayer::LightHitBrakeAnim92() {
 
 // Address: 0x000923A0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartBackwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
@@ -864,6 +883,7 @@ int CPlayer::StartBackwardJumpPlain_MAYBE() {
 
 // Address: 0x00092410
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::FallSlowedAnim95() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
@@ -879,6 +899,7 @@ int CPlayer::FallSlowedAnim95() {
 
 // Address: 0x00092490
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartForwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
@@ -893,6 +914,7 @@ int CPlayer::StartForwardJumpPlain_MAYBE() {
 
 // Address: 0x00092500
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::FallSlowedAnim99() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
@@ -909,7 +931,7 @@ int CPlayer::FallSlowedAnim99() {
 // The player at 0x10DC: where the respawn puts it (position and angles)
 // Address: 0x00092580
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
 int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -938,7 +960,7 @@ int CPlayer::Drown() {
 
 // Address: 0x00092690
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
 int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -958,7 +980,7 @@ int CPlayer::EnterPitRespawn() {
 
 // Address: 0x00092750
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
 int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -1030,6 +1052,7 @@ void CPlayer::PassBall(int controllerIndex, int team) {
 
 // Address: 0x000929A0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 void CPlayer::EnterHeavyHit() {
 	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
 	SetPitchFromSlope();
@@ -1040,6 +1063,7 @@ void CPlayer::EnterHeavyHit() {
 
 // Address: 0x00092A00
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::DamageThrowsBall() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
@@ -1146,6 +1170,7 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 
 // Address: 0x00092E40
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::ResetBoost(int animation, int hitSpeed) {
 	this->boostTimer = 0;
 	this->speedForwards = MOVE2(this)->resetSpeed;
@@ -1175,6 +1200,7 @@ void CPlayer::AirGunContact(int animation, int hitSpeed) {
 
 // Address: 0x00092ED0
 // Status: matching
+// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 void CPlayer::EnterDrop() {
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
 		die(0x16);

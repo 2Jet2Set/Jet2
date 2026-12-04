@@ -37,6 +37,7 @@ extern PlayerMethod        g_halfpipeWallrideMethods_MAYBE[8];
 
 // What CPlayer::params points to as ChangeSpeed reads it (the limits and
 // steps of the forward speed; CPlayer declares the pointer as int *)
+// Layout: stand-in (a padded view cast over the int pointer CPlayer::params)
 struct SpeedParams {
 	BYTE  pad_0x00[0x80];
 	float speedLimit; // 0x80, speed limit
@@ -62,6 +63,7 @@ struct SpeedParams {
 
 // What CPlayer::stats points to as CPlayer::grind reads it (the factor of the
 // speed at the start of a grind or wallride)
+// Layout: stand-in (a padded view cast over PlayerStats)
 struct GrindStatsView {
 	BYTE  pad_0x00[0x64];
 	float grindWallrideStartSpeedMultiplier; // 0x64
@@ -71,6 +73,7 @@ struct GrindStatsView {
 // CPlayer members of the grind (0xB3C-0x1158) with the types the code uses;
 // CPlayer declares them with other types. Reached through the player's
 // address so that the code is unchanged.
+// Layout: stand-in (a padded view cast over CPlayer for fields CPlayer declares with other types)
 struct PlayerGrindView {
 	BYTE  pad_0x00[0xB3C];
 	int   trickWindowOpen_MAYBE;       // 0xB3C
@@ -96,6 +99,7 @@ struct PlayerGrindView {
 // The air combo and halfpipe fields of CPlayer (0xA68-0x1164) with the types
 // the code uses; CPlayer declares them with other types. The combo list
 // (0xA68) points into g_comboLists.
+// Layout: stand-in (a padded view cast over CPlayer for fields CPlayer declares with other types)
 struct PlayerHalfpipeView {
 	BYTE  pad_0x00[0x178];
 	D3DVECTOR bodyPoint5;   // 0x178
@@ -140,6 +144,7 @@ struct PlayerHalfpipeView {
 };
 // PlayerStats displaced by invincible * 0x98 as HalfpipeAirTricks reads it (the
 // scale and offset of the turn per speed; with and without the boost)
+// Layout: stand-in (a padded view over PlayerStats placed by a bare 0x98 stride)
 struct PipeTurnView {
 	BYTE  pad_0x00[0xAC];
 	float boostSpeed;      // 0xAC
@@ -156,6 +161,7 @@ struct PipeTurnView {
 #define HALFPIPE(p) ((PlayerHalfpipeView *)(p))
 
 // PlayerStats as halfpipeAir reads it (the speed at which an air trick starts)
+// Layout: stand-in (a padded view cast over PlayerStats)
 struct PipeStatsView {
 	BYTE  pad_0x00[0x5C];
 	float jumpDistance;        // 0x5C
@@ -168,6 +174,7 @@ struct PipeStatsView {
 
 // PlayerStats displaced by invincible * 0x98 as the halfpipe skating code reads
 // it (the turn thresholds by the angle of the pipe)
+// Layout: stand-in (a padded view over PlayerStats placed by a bare 0x98 stride)
 struct PipeRowView {
 	BYTE  pad_0x00[0xD8];
 	int   steerAngle;        // 0xD8, angle beyond which the player turns

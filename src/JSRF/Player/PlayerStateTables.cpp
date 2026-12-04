@@ -21,6 +21,7 @@ static inline PlayerStateEntry * stateEntry(CPlayer * player, int id) {
 
 // Address: 0x000A0120
 // Status: matching
+// Quality: stand-in (the entry returned as an int pointer through casts)
 int * CPlayer::GetStateEntry(int animationId) {
 	if (this->mirrored != 0) {
 		return (int *)&g_playerStateEntries[animationId].mirrored;
@@ -61,6 +62,7 @@ int CPlayer::EntryAnimationIndex(int animationId) {
 
 // Address: 0x000A01F0
 // Status: matching
+// Quality: stand-in (a goto that only shapes the code)
 Motion * CPlayer::EntryAnimationVariant(int animationId, int variant) {
 	int index;
 	switch (variant) {
@@ -98,6 +100,7 @@ UINT CPlayer::GetAnimationFlags(int animationId) {
 // index.
 // Address: 0x000A0280
 // Status: matching
+// Quality: stand-in (the frame count read at a bare index through a short cast of the animation)
 float CPlayer::EntryAnimationFrames(int animationId) {
 	short * animation;
 	int index;
@@ -135,6 +138,7 @@ BOOL CPlayer::IsMirrored() {
 // last path gives the original's lea ecx / mov eax, ecx.
 // Address: 0x000A0370
 // Status: matching
+// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::PickComboAnimation() {
 	this->grindComboSide = (this->grindComboSide - 1) & 1;
 	if ((this->mirrored != 0 && (stateEntry(this, this->currentAnimation)->flags & 0x20) == 0) || (stateEntry(this, this->currentAnimation)->flags & 8) != 0) {
@@ -149,6 +153,7 @@ int CPlayer::PickComboAnimation() {
 
 // Address: 0x000A0400
 // Status: matching
+// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::ToggleMirrorAnimation() {
 	if (this->mirrored != 0) {
 		this->mirrored = 0;
@@ -171,6 +176,7 @@ int CPlayer::ToggleMirrorAnimation() {
 
 // Address: 0x000A0490
 // Status: matching
+// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::AdvanceComboAnimation() {
 	if (this->currentAnimation != 0x48 && this->currentAnimation != 0x4C) {
 		this->grindComboStep = this->grindComboStep + 1;
@@ -223,6 +229,7 @@ int CPlayer::NextXTrickAnimation() {
 // put it after both arms).
 // Address: 0x000A0580
 // Status: matching
+// Quality: stand-in (rows stepped by a bare 0x30 and read at raw offsets, and a float copied as a DWORD through casts)
 void CPlayer::LoadStateValues() {
 	UINT i = 0;
 	do {

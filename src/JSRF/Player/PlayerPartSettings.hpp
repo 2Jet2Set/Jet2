@@ -34,6 +34,7 @@ void operator_delete_wrapper(void * ptr);
 // The part of one of the ten entries of CPlayer::parts (PlayerPart, 0x250
 // bytes) that attachCurrentPlayerFiles_MAYBE copies into the part's
 // CClothGrid_MAYBE; the numbers are the offsets in the entry
+// Layout: stand-in (a third view of the 0x250-byte part entry beside PlayerPart and PlayerPartPose)
 struct PlayerPartSettings {
 	float gravity;
 	float velocityScale;

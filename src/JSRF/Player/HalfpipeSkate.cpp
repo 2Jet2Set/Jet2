@@ -54,6 +54,7 @@ void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLand
 // one block. The target angle in a local is what orders the loads.
 // Address: 0x000993D0
 // Status: matching
+// Quality: stand-in (the fields reached through the PlayerHalfpipeView and PIPEROW casts over the player)
 void CPlayer::ChooseHalfpipeAction() {
 	if (HALFPIPE(this)->lastAngleFromUp != this->angleFromUp) {
 		SetPipeTurnLimit();
@@ -100,6 +101,7 @@ void CPlayer::ContinueHalfpipeSkate() {
 
 // Address: 0x00099590
 // Status: matching
+// Quality: stand-in (the PlayerHalfpipeView cast over the player, and the frame count compared through a cast to double)
 void CPlayer::UpdateHandplant() {
 	int first;
 	int second;
@@ -136,6 +138,7 @@ void CPlayer::UpdateHandplant() {
 
 // Address: 0x000996A0
 // Status: matching
+// Quality: stand-in (the PlayerAirView, PlayerHalfpipeView and PipeStatsView casts over the player and its stats)
 void CPlayer::halfpipeAir() {
 	D3DVECTOR forward;
 	D3DVECTOR velocity;

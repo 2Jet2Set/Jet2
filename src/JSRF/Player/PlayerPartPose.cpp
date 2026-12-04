@@ -42,9 +42,11 @@ void PointDrawAction::DrawListDefault(unsigned phase) {
 // The settings view is evaluated for each field: stores through *slot can alias
 // the player's part pointer, so the original reloads parts after each store.
 // Caching that pointer changes both those loads and register allocation throughout.
+// Layout: stand-in (the part settings reached through a byte offset cast instead of an index into a typed array)
 #define PART_SETTINGS(offset) ((PlayerPartSettings *)((BYTE *)this->parts + (offset)))
 // Address: 0x0009CC40
 // Status: matching
+// Quality: stand-in (the part settings stepped by a bare 0x250 through a byte offset cast, and a pose pointer stored through a cast over a byte array)
 void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	UINT i = 0;
 	PlayerModel ** file = this->currentPlayerFiles;
@@ -125,6 +127,7 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 // Frees the poses that attachCurrentPlayerFiles_MAYBE made.
 // Address: 0x0009CF70
 // Status: matching
+// Quality: stand-in (a pose pointer read through a cast over a byte array)
 void CPlayer::FreePoses() {
 	operator_delete_wrapper(this->pose);
 	operator_delete_wrapper(this->currentPose);
@@ -155,6 +158,7 @@ void CPlayer::Blink() {
 
 // Address: 0x0009D030
 // Status: matching
+// Quality: stand-in (the state entry read at bare indices, as a float through a cast)
 void CPlayer::PoseTableAnimation() {
 	int animation = GetStateEntry(this->currentAnimation)[3];
 	float * frame = &this->animationFrame;
@@ -166,6 +170,7 @@ void CPlayer::PoseTableAnimation() {
 
 // Address: 0x0009D0C0
 // Status: matching
+// Quality: stand-in (the state entry read at a bare index as a float through a cast, and the slope angle read as an int through a cast of a pointer member)
 void CPlayer::PoseSlopeBlend() {
 	if (this->mirrored != 0) {
 		addModOrClamp(EntryAnimation(0x4C, 0), &this->animationFrame, ((float *)GetStateEntry(this->currentAnimation))[1], FALSE);
@@ -317,6 +322,7 @@ void CPlayer::PoseFirstFrame() {
 
 // Address: 0x0009D870
 // Status: matching
+// Quality: stand-in (the slope angle read as an int through casts of a pointer member)
 void CPlayer::PoseBySlope() {
 	if (this->mirrored != 0) {
 		if ((int)this->slopeAngle < 0) {
@@ -386,6 +392,7 @@ void CPlayer::PoseHandplantHold() {
 // emits it reversed, and pops edi before it.
 // Address: 0x0009DBD0
 // Status: matching
+// Quality: stand-in (the common stores duplicated into each arm only to order them)
 void CPlayer::PlayOneShotAnimation() {
 	if (this->eventPose != 0) {
 		float * frame = &this->eventFrame;
@@ -406,6 +413,7 @@ void CPlayer::PlayOneShotAnimation() {
 }
 
 // The entry of the table of the player's movement states for the current state (currentAnimation)
+// Layout: stand-in (the state entry reached by casting the int pointer GetStateEntry returns)
 #define STATE_ENTRY(player) ((PlayerStateEntry *)(player)->GetStateEntry((player)->currentAnimation))
 
 // Animation state of the movement table entry (currentAnimation): 0 plays the first animation of the
@@ -421,6 +429,7 @@ void CPlayer::PlayOneShotAnimation() {
 // and `next >= 0` is the then-branch.
 // Address: 0x0009DC60
 // Status: matching
+// Quality: stand-in (the state entry reached through the STATE_ENTRY cast, and a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovement() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -492,6 +501,7 @@ void CPlayer::AnimateMovement() {
 // spilled there (stored at [esp + 0x1c] before the switch), as in the original.
 // Address: 0x0009DF80
 // Status: matching
+// Quality: stand-in (the state entry reached through the STATE_ENTRY cast, and a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovementLean() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -593,6 +603,7 @@ void CPlayer::AnimateMovementLean() {
 // the following animation (state 1) or into scratchPoseB (state 0), then both poses into currentPose.
 // Address: 0x0009E5A0
 // Status: matching
+// Quality: stand-in (the state entry reached through the STATE_ENTRY cast)
 void CPlayer::AnimateMovementNoLoop() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -655,6 +666,7 @@ void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 }
 
 // The entry of the movement table for a state
+// Layout: stand-in (the state entry reached by casting the int pointer GetStateEntry returns)
 #define STATE_AT(player, id) ((PlayerStateEntry *)(player)->GetStateEntry(id))
 
 // Sets of animation flag bytes of the frames (the list at CPlayer::frameFlagLists, 16 bytes each,
@@ -677,6 +689,7 @@ struct PlayerPartBone {
 };
 
 // The pose view of a part of parts (0x250 bytes; PlayerPart has the same size)
+// Layout: stand-in (a second padded view of the 0x250-byte part entry beside PlayerPart and PlayerPartSettings)
 struct PlayerPartPose {
 	BYTE               pad_0x00[0x34];
 	UINT               node;  // 0x34
@@ -686,6 +699,7 @@ struct PlayerPartPose {
 	BYTE               pad_0x150[0x100];
 };
 
+// Layout: stand-in (the parts reached by casting the parts pointer to a padded view)
 #define PART(i) ((PlayerPartPose *)this->parts + (i))
 
 // Graphics settings of the trail of the player (GST_GIZA_*, eGRAPHICSSETTINGTYPE)
@@ -736,7 +750,7 @@ struct PlayerPartPose {
 // `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (members reached by raw byte offsets and read as other types through casts, the state entry and parts through cast views, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;

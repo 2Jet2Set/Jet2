@@ -16,6 +16,7 @@ void  __fastcall vSub(D3DVECTOR * u, D3DVECTOR * v);
 
 // Address: 0x000870B0
 // Status: matching
+// Quality: stand-in (the ground point written as a D3DVECTOR through a cast over an int member)
 // Finds the ground below a point (from 5 above to 1 below it, in the frame
 // of the angles) and keeps the point and the surface kind.
 void CPlayer::FindGround(D3DVECTOR * position, int * angles) {
@@ -61,6 +62,7 @@ void CPlayer::AddStageQuery() {
 
 // Address: 0x00087200
 // Status: matching
+// Quality: stand-in (the slope angle stored through a pointer cast and the surface flags written as a UINT through a cast over a byte member)
 // Tests the segment from from to position against the stage; on a hit moves
 // position to the point hit and takes the angles of the surface. The plane
 // call is written in both hit branches, and the mask is a local chosen
@@ -177,6 +179,7 @@ void CPlayer::TakeObjectRailSide() {
 
 // Address: 0x00087630
 // Status: matching
+// Quality: stand-in (the wall point passed as a D3DVECTOR through a cast over an int member)
 void CPlayer::AddStageQueries() {
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->position, 1, this->stageQueryRadius);
 	this->stageQuery.mask = 0x73F7;
@@ -190,7 +193,7 @@ void CPlayer::AddStageQueries() {
 
 // Address: 0x000876C0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (float members read as ints through casts, and a goto that only shapes the code)
 // Looks for a rail near the segment from from to point (on failure the
 // second search uses segment, which is never set: a defect of the original).
 // Takes the nearest hit: point, rail, segment and direction.
@@ -267,7 +270,7 @@ fail:
 
 // Address: 0x000879D0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (float members read as ints and pointers stored as ints through casts, and a goto that only shapes the code)
 // FindRail for walls: takes the nearest wall near the segment.
 BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 	float forward[3];
@@ -339,7 +342,7 @@ fail:
 
 // Address: 0x00087C70
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (float members read as ints through casts, and raw byte offsets into the character file)
 // Looks for a wall along the player's side: first on the segment from from
 // to the first of three points of the player file, then on the segment
 // between the other two (in the direction of the first).
@@ -431,6 +434,7 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 
 // Address: 0x00087FE0
 // Status: matching
+// Quality: stand-in (the slope angle stored through a pointer cast and the surface flags written as a UINT through a cast over a byte member)
 // HitStage with the mask fixed to 0x3293. The plane call is written in
 // both hit branches (VC7 merges the tails after the corner addresses).
 BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
@@ -1014,6 +1018,7 @@ void CPlayer::PushOut(D3DVECTOR * out, CollisionContact * contacts, UINT count, 
 
 // Address: 0x00089A60
 // Status: matching
+// Quality: stand-in (the cylinder query passed through a cast over its first loose member)
 // Places the player's cylinder collider and queues its query.
 void CPlayer::QueueCylinder() {
 	PushMatrix();
@@ -1113,6 +1118,7 @@ UINT CPlayer::SphereContactKind0() {
 
 // Address: 0x00089C10
 // Status: matching
+// Quality: stand-in (the tag query passed through a cast over its first loose member)
 // Queues the player's position for the tag lookup (0x2B4-0x2CF is an
 // TagQuery: the position, the tag found, and the id of the player).
 void CPlayer::QueueTagLookup() {
@@ -1279,6 +1285,7 @@ void CPlayer::ReportPaint(D3DVECTOR * position) {
 
 // Address: 0x0008A1D0
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts, and a goto into an if body that only shapes the code)
 // Turns the heading to run along the tag being sprayed when the player's
 // vertical plane through its normal crosses the tag outline (an edge, or the
 // first or last edge on the right side); returns the new heading, or yaw.
@@ -1351,6 +1358,7 @@ int CPlayer::FollowTagOutline(int yaw) {
 
 // Address: 0x0008A4A0
 // Status: matching
+// Quality: stand-in (the talk trigger written and passed through casts over an int array)
 // Updates the talk trigger at the player (0x2E8, an TalkTrigger whose
 // bounds start with the position) and tests it against the talk
 // characters; cleared when the player cannot talk.
@@ -1371,6 +1379,7 @@ void CPlayer::UpdateTalkTrigger(int talkFlag_MAYBE) {
 
 // Address: 0x0008A530
 // Status: matching
+// Quality: stand-in (the sphere query passed through a cast over its first loose member)
 // Sets up the player's sphere query: the id of each part (player, controller
 // and state), and what the player can pick up.
 void CPlayer::SetupSphereQuery() {
@@ -1420,6 +1429,7 @@ void CPlayer::SetupSphereQuery() {
 
 // Address: 0x0008A730
 // Status: matching
+// Quality: stand-in (a goto past the switch that only shapes the code)
 // The animation for a contact with an object (kinds 1 and 2) or the stage
 // (3 and 4), by the contact's bit and side; also turns contactAngle to face it.
 // Any other contact returns an uninitialized result (a defect of the
@@ -1633,6 +1643,7 @@ int CPlayer::FlyingContactAnimation(ColliderResult * contact) {
 
 // Address: 0x0008AE00
 // Status: matching
+// Quality: stand-in (the vs. settings read through a padded view passed as MissionStats by a cast)
 // Draws the item of a vs. pickup: weights by the player's level (rank,
 // 1 to 4) from the vs. settings, the second table for a player without a
 // camera; ITEM_INVINCIBILITY when they are all zero.
@@ -1661,6 +1672,7 @@ int CPlayer::rollVsItem() {
 
 // Address: 0x0008AEB0
 // Status: matching
+// Quality: stand-in (the lock-on query passed through a cast over its first loose member)
 // Registers the lock-on query (0x328-0x393, a PointQuery of
 // g_pointRegistry): from the camera along its view, or from above the
 // player along his heading when he has no camera. The statement order of the
@@ -1812,7 +1824,7 @@ void CPlayer::TakeLockOn() {
 
 // Address: 0x0008B3E0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (members read and written through casts to other types, raw byte offsets into the character file, and a goto that only shapes the code)
 // Looks for a rail (or, in movement state 5, a wall) ahead of position in
 // the frame of the angles, from the first point of the player file to the
 // same point moved along the heading by the step distance plus the speed
@@ -2021,6 +2033,7 @@ ground:
 
 // Address: 0x0008BB60
 // Status: matching
+// Quality: stand-in (raw byte offsets into the character file)
 // Finds a free place for the player near position: tries eight headings
 // (straight on, then alternately 45 degrees more to each side) at the
 // player's step distance, and takes the first whose path is clear of the
@@ -2099,7 +2112,7 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 
 // Address: 0x0008BF30
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (float members read as ints through casts, and a goto that only shapes the code)
 // FindRail for a rail ahead of the player: the segment from from to
 // point, both ends moved one step (move[].stepDistance) along the heading in the
 // player's pitch; searches up or down by the player's height against
@@ -2203,7 +2216,7 @@ fail:
 
 // Address: 0x0008C360
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (float members read as ints through casts, and raw byte offsets into the character file)
 // FindSideWall for rails, in the frame of the angles (the rail search of
 // FindRail along the player's side).
 BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
@@ -2301,6 +2314,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 
 // Address: 0x0008C790
 // Status: matching
+// Quality: stand-in (the slope angle stored through a pointer cast, the move written through a cast over int members, and the surface flags written as a UINT through a cast over a byte member)
 // Lands the player on the surface under the rail he grinds: tests a segment
 // across the rail (5 to each side, 1 below) and takes the point and the
 // surface angles; on a moving object also how far it moved and turned
@@ -2417,7 +2431,7 @@ BOOL CPlayer::LandOnGrindSurface() {
 
 // Address: 0x0008CB40
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the wall point, fraction and path read through casts of int members, and a goto into an if body that only shapes the code)
 // Moves the player along the wall he runs on by the speed (as MoveOnPath
 // moves along a path): the wall is a stage rail (wallFound) or the rail of
 // the collision object wallObjectId, the position on it is the segment
@@ -2668,7 +2682,7 @@ void CPlayer::BumpType0() {
 
 // Address: 0x0008D280
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (members of other types read and written through casts of int members, and a goto that only shapes the code)
 // Spraying. The spray button (or a held spray, sprayHeldLong and autoskateSpraying_MAYBE)
 // arms hasSprayCan once per spray delay when the player has a can. In a tag
 // the player can paint (TagUnderPlayer): shows the tag overlay and the nearest

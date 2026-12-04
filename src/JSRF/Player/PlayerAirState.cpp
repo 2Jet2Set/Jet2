@@ -11,6 +11,7 @@ handlers around them react to the landing, to the contacts and to the
 
 // Address: 0x00099AA0
 // Status: matching
+// Quality: stand-in (the parameters read through the PlayerParams view over an int pointer)
 int CPlayer::ResolveLanding() {
 	if (IsOnHalfpipe()) {
 		this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
@@ -40,6 +41,7 @@ void CPlayer::UpdateHalfpipeSkateFrame() {
 
 // Address: 0x00099B80
 // Status: matching
+// Quality: stand-in (a goto into another case that only shapes the code, and the angle read as an int through a cast of a pointer member)
 void CPlayer::UpdateHalfpipeSkateState() {
 	int first;
 	int second;

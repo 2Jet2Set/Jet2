@@ -68,6 +68,7 @@ void CPlayer::SkateMoveResult3(int angle) {
 
 // Address: 0x000A08B0
 // Status: matching
+// Quality: stand-in (the parameter block read at a bare index)
 int CPlayer::UpdateSkateState(int variant_MAYBE) {
 	this->angleY += this->triangleTurn;
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
@@ -146,6 +147,7 @@ int CPlayer::Accelerate() {
 
 // Address: 0x000A0B30
 // Status: matching
+// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, the slope angle read as an int through a cast of a pointer member, and the parameter block read as floats at a bare index through a cast)
 // The speed is read into a local for animationSpeed: VC7 then recomputes target -
 // speed there (fld st(1); fsub) instead of keeping the difference of the step
 // in a stack slot.
@@ -236,6 +238,7 @@ void CPlayer::ApplyDeceleration() {
 
 // Address: 0x000A0E20
 // Status: matching
+// Quality: stand-in (the parameter block read as floats at bare indices through casts)
 void CPlayer::StartBraking() {
 	this->turningAround_MAYBE = 0;
 	this->brakeAnimationActive_MAYBE = 0;
@@ -291,6 +294,7 @@ int CPlayer::SkateStepAfterContact_MAYBE() {
 
 // Address: 0x000A0F10
 // Status: matching
+// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, the parameter block read at bare indices through casts, members passed as vectors through casts, and gotos that only shape the code)
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;

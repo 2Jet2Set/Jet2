@@ -32,6 +32,7 @@ struct PlayerStateEntry {
 
 // PlayerStats displaced by invincible * 0x98 (the movement block the player is using), read at
 // the absolute offsets the code of ApproachTargetSpeed and UpdateSkate uses
+// Layout: stand-in (a padded view cast over PlayerStats at a byte offset for fields the move block should declare)
 struct MoveRowView {
 	BYTE  pad_0x00[0xAC];
 	float boostSpeed;      // 0xAC
@@ -52,6 +53,7 @@ struct MoveRowView {
 	float boostTurnBase;
 	float boostTurnSpread;
 };
+// Layout: stand-in (the move block reached by a byte offset with a bare 0x98 stride instead of indexing stats->move)
 #define MOVEROW(p) ((MoveRowView *)((BYTE *)(p)->stats + (p)->invincible * 0x98))
 
 // Each state has the normal variant and the one for the mirrored player (mirrored)

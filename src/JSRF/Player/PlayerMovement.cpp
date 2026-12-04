@@ -194,7 +194,7 @@ int CPlayer::FindDeepestContactType8(int * side, float * length) {
 
 // Address: 0x0008E5A0
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (the kind stored through a pointer temporary only to keep the stores in order, and the parameter block read at a bare index)
 // Takes what the sphere query met: pickups (each id once per frame, at most
 // 20), souls, tapes, the ball and the objects of GiveActiveFlag.
 // The kind goes through a pointer in the r < 10 branches: VC7 then keeps the stores in order in each arm, where it would
@@ -359,7 +359,7 @@ void CPlayer::TakePickups() {
 
 // Address: 0x0008EAA0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (members passed through casts to other types, raw byte offsets into the character file, and the surface flags read as a UINT through a cast over a byte member)
 // Moves the player one step (speedForwards along its heading, plus the push
 // out of the stage) and resolves the contacts of the five body points; on a
 // contact *angle gets the heading to take (from from, or from the new
@@ -484,7 +484,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (raw byte offsets into the character file and the parameter block, the wall probe read as floats through casts over a byte array, the wall plane pointer kept as an int, and gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -717,7 +717,7 @@ wallDone:
 
 // Address: 0x0008FE10
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, the fraction read through float casts of an int member, raw byte offsets into the character file, and gotos that only shape the code)
 // Advances along a grind rail, updating its tangent, normal and body points.
 // PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {

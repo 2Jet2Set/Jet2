@@ -96,6 +96,7 @@ int CPlayer::BumpOffRail() {
 // that order keeps the local in memory as the original does.
 // Address: 0x00097DC0
 // Status: matching
+// Quality: stand-in (the SpeedParams view cast over params, and the angle read as an int through a cast of a pointer member)
 void CPlayer::ChangeSpeed() {
 	float limit;
 	float step;
@@ -174,6 +175,7 @@ void CPlayer::ChangeSpeed() {
 // 0x38E of 0, and in proportion in between.
 // Address: 0x00098090
 // Status: matching
+// Quality: stand-in (the angle read as an int through a cast of a pointer member)
 float CPlayer::SteerFactor() {
 	int contact = (int)this->slopeAngle;
 	if (contact < -0x38E) {
@@ -199,6 +201,7 @@ float CPlayer::SteerFactor() {
 // parameter is pushed by the callers and not used.
 // Address: 0x00098100
 // Status: matching
+// Quality: stand-in (the grind fields reached through the GRIND and GRINDSTATS view casts over the player and its stats)
 void CPlayer::grind(int startKind_MAYBE) {
 	CSysTagManagerChild * tag;
 	if ((this->dead == 0 || this->willPlayVictoryDance != 0) &&

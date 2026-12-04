@@ -36,6 +36,7 @@ extern PlayerMethod        g_airTurn3Handlers[8];
 
 // PlayerStats fields the landing and damage handlers read (the block is
 // PlayerStats; CPlayer.hpp does not name them yet)
+// Layout: stand-in (a padded view cast over PlayerStats for fields the stats struct should declare)
 struct LandStats {
 	BYTE  pad_0x00[0x40];
 	int   damageC;     // 0x40, damage of DamageThrowsBall
@@ -50,6 +51,7 @@ struct LandStats {
 #define LAND(p) ((LandStats *)(p)->stats)
 
 // What CPlayer::params points to as these handlers read it
+// Layout: stand-in (a padded view cast over params for fields of the parameter block)
 struct MoveParams {
 	BYTE  pad_0x00[0xF0];
 	float decelDivisor; // 0xF0, divisor of the speed kept as deceleration
@@ -58,6 +60,7 @@ struct MoveParams {
 #define MOVE(p) ((MoveParams *)(p)->params)
 
 // Air fields of CPlayer (0xAB8-0xAC0) with the types the code uses
+// Layout: stand-in (a padded view cast over CPlayer to give its members other types)
 struct PlayerLandView {
 	BYTE  pad_0x00[0xAB8];
 	float riseStep;    // 0xAB8
@@ -67,6 +70,7 @@ struct PlayerLandView {
 #define LANDV(p) ((PlayerLandView *)(p))
 
 // Two vectors of CPlayer (0x190 and 0x1A0; CPlayer declares them as ints)
+// Layout: stand-in (a padded view cast over CPlayer to read int members as vectors)
 struct PlayerVecView {
 	BYTE      pad_0x00[0x190];
 	D3DVECTOR from;    // 0x190
@@ -76,6 +80,7 @@ struct PlayerVecView {
 #define VECV(p) ((PlayerVecView *)(p))
 
 // Saved position and angles at 0x10DC (CPlayer declares them as ints)
+// Layout: stand-in (a padded view cast over CPlayer to read int members as a vector and angles)
 struct PlayerSavedView {
 	BYTE      pad_0x00[0x10DC];
 	D3DVECTOR saved;     // 0x10DC
@@ -89,6 +94,7 @@ extern UINT g_contactTypeOrder[8];
 
 // What CPlayer::params points to as ResetBoost and EnterDrop read it (more of
 // MoveParams; kept apart so the earlier view stays as it is)
+// Layout: stand-in (a second padded view cast over params beside MoveParams)
 struct BoostMoveParams {
 	BYTE  pad_0x00[0x80];
 	float resetSpeed;  // 0x80, forward speed set by ResetBoost
@@ -98,6 +104,7 @@ struct BoostMoveParams {
 #define MOVE2(p) ((BoostMoveParams *)(p)->params)
 
 // PlayerStats fields of the damage handlers
+// Layout: stand-in (a padded view cast over PlayerStats for fields the stats struct should declare)
 struct DamageStats {
 	BYTE  pad_0x00[0x14];
 	float dropTime;      // 0x14, drop time of EnterDrop
@@ -114,10 +121,12 @@ struct DamageStats {
 
 // The rest of the PlayerStats movement block that SteerCrawl reads (the block
 // of PlayerMoveStats chosen by CPlayer::invincible)
+// Layout: stand-in (a padded view cast over the move block for a field it should declare)
 struct MoveStatsSide {
 	BYTE  pad_0x00[0x8C];
 	float sideRadius;  // 0x8C (PlayerStats 0x134), contact radius of the side probes
 };
+// Layout: stand-in (a padded view cast over the move block for fields it should declare)
 struct SteerMoveStats {
 	BYTE  pad_0x00[0x58];
 	int   turnLimit_MAYBE; // 0x58, angle limit

@@ -22,6 +22,7 @@ typedef void (CPlayer::*PlayerAngleMethod)(int angle);
 // Air movement fields of CPlayer (0xA98-0xAE8) with the types the code uses;
 // CPlayer declares them with other types. Reached through the player's
 // address so that the code is unchanged.
+// Layout: stand-in (a padded view cast over CPlayer for fields CPlayer declares with other types)
 struct PlayerAirView {
 	BYTE  pad_0x00[0xA98];
 	float airTop;          // 0xA98, highest y since the jump
@@ -50,6 +51,7 @@ struct PlayerAirView {
 
 // One of the two movement parameter blocks of PlayerStats (0x98 bytes at
 // 0xA8 and 0x140; CPlayer::invincible selects it) as the air code reads it
+// Layout: stand-in (a padded view over part of PlayerStats)
 struct AirMoveStats {
 	float trickJumpThresh; // 0x00, speed above which a jump may be an air trick
 	BYTE  pad_0x04[0x7C - 0x04];
@@ -60,6 +62,7 @@ struct AirMoveStats {
 };
 
 // PlayerStats as the air code reads it
+// Layout: stand-in (a padded view cast over PlayerStats)
 struct AirStats {
 	BYTE  pad_0x00[0x5C];
 	float jumpDistance;        // 0x5C, distance of the jump
@@ -76,6 +79,7 @@ struct AirStats {
 };
 
 // What CPlayer::params points to as ResolveLanding and TurnToStick read it
+// Layout: stand-in (a padded view cast over the int pointer CPlayer::params)
 struct PlayerParams {
 	BYTE  pad_0x00[0x60];
 	int   turnStep;        // 0x60

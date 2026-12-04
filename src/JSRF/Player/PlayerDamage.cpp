@@ -107,6 +107,7 @@ void CPlayer::UpdateDrop() {
 // update and test of the member keep the value on the FPU (fst).
 // Address: 0x000932E0
 // Status: matching
+// Quality: stand-in (the DamageStats and SteerMoveStats views over the stats, and the gauge lowered through a pointer temporary that only orders the store)
 void CPlayer::SteerCrawl() {
 	int first;
 	int second;
@@ -512,6 +513,7 @@ int CPlayer::TiredBackJumpPlain
 
 // Address: 0x00093DE0
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitRandomA4A5
 () {
 	UINT roll = playerRNG(100);
@@ -524,6 +526,7 @@ int CPlayer::GunHitRandomA4A5
 
 // Address: 0x00093E40
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA4
 () {
 	this->requestedAnimation = 0xA4;
@@ -535,6 +538,7 @@ int CPlayer::GunHitA4
 
 // Address: 0x00093E80
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA5
 () {
 	this->requestedAnimation = 0xA5;
@@ -546,6 +550,7 @@ int CPlayer::GunHitA5
 
 // Address: 0x00093EC0
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitRandomA1A2
 () {
 	UINT roll = playerRNG(100);
@@ -557,6 +562,7 @@ int CPlayer::GunHitRandomA1A2
 
 // Address: 0x00093F00
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA1
 () {
 	this->requestedAnimation = 0xA1;
@@ -567,6 +573,7 @@ int CPlayer::GunHitA1
 
 // Address: 0x00093F30
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA2
 () {
 	this->requestedAnimation = 0xA2;
@@ -577,6 +584,7 @@ int CPlayer::GunHitA2
 
 // Address: 0x00093F60
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::MiscContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 2, 1);
@@ -587,6 +595,7 @@ void CPlayer::MiscContact(int kind, int unused) {
 
 // Address: 0x00093FB0
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageMisc1(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 2, 1);
@@ -596,6 +605,7 @@ void CPlayer::damageMisc1(int kind, int unused) {
 
 // Address: 0x00094000
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::ExplosionContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageExplosion, 2, 5, 1);
@@ -605,6 +615,7 @@ void CPlayer::ExplosionContact(int kind, int unused) {
 
 // Address: 0x00094050
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageExplosion(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageExplosion, 2, 5, 1);
@@ -663,6 +674,7 @@ int CPlayer::damageCop_MAYBE(int kind, float hitSpeed) {
 
 // Address: 0x000941F0
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::FenceContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageFence, 2, 4, 1);
@@ -672,6 +684,7 @@ void CPlayer::FenceContact(int kind, int unused) {
 
 // Address: 0x00094240
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageMisc2(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 4, 1);
@@ -681,6 +694,7 @@ void CPlayer::damageMisc2(int kind, int unused) {
 
 // Address: 0x00094290
 // Status: matching
+// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::damageFire
 (int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
@@ -836,6 +850,7 @@ int CPlayer::TiredRamHitA94() {
 // Same copy of the speed as TiredRamHitA3, here between the two timers.
 // Address: 0x00094780
 // Status: matching
+// Quality: stand-in (the speed read through the BoostMoveParams view cast over the int pointer params)
 int CPlayer::ResetRamTired() {
 	this->speedForwards = MOVE2(this)->resetSpeed;
 	this->ramTimer = 0x3C;
