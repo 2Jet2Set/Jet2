@@ -10,8 +10,6 @@ read. The windowed stream (CWindowedStream) makes one for the stream it wraps. *
 
 // Layout: stand-in (a second spelling of E_INVALIDARG for this class's folded copies)
 #define E_INVALIDARG_ 0x80070057L
-#ifndef CO_E_NOTINITIALIZED
-#endif
 
 struct IEventGroup;
 

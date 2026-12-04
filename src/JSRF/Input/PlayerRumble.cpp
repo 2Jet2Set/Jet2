@@ -7,14 +7,6 @@ The object after PlayerStateTables: the order the compiler emits PlayerStateTabl
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-// The variant GetStateEntry gives, where the original inlines it
-static inline PlayerStateEntry * stateEntry(CPlayer * player, int id) {
-	if (player->mirrored != 0) {
-		return &g_playerStateEntries[id].mirrored;
-	}
-	return &g_playerStateEntries[id].normal;
-}
-
 // Starts the rumble pattern 0 of the controller of the player (called by dealDamage_MAYBE).
 // Address: 0x000A1C20
 // Status: matching

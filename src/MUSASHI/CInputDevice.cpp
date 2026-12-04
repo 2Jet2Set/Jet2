@@ -1115,25 +1115,7 @@ extern DWORD g_mouseAxisOffsets[3];
 
 extern DWORD g_joystickAxisOffsets[6];
 
-extern const IID IID_IInputDevice;
-
-extern const IID GUID_Spring;
-
-extern const IID GUID_SawtoothDown;
-
-extern const IID GUID_SawtoothUp;
-
-extern const IID GUID_Triangle;
-
-extern const IID GUID_RampForce;
-
-extern const IID GUID_ConstantForce;
-
 extern const DIDataFormat g_joystickDataFormat;
-
-extern DWORD g_mouseAxisOffsets[3];
-
-extern DWORD g_joystickAxisOffsets[6];
 
 // Address: 0x0022EA74
 DWORD g_mouseAxisOffsets[3] = { 0, 4, 8 };

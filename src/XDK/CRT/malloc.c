@@ -8,7 +8,6 @@ typedef unsigned int size_t;
 #define __SYSTEM_HEAP 1
 #define BYTES_PER_PARA 16
 typedef void *HANDLE;
-typedef struct _pnh_unused _PNH_unused;
 extern int __active_heap;
 extern int _newmode;
 HANDLE __stdcall GetProcessHeap(void);
@@ -54,4 +53,3 @@ void *__cdecl malloc(size_t size) {
 
 
 
-extern int __active_heap;

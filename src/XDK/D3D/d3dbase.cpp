@@ -1873,13 +1873,6 @@ void WINAPI D3DDevice_SetTile(
 }
 
 // Sets the window clip rectangles (scissors), scaled for supersampling.
-// First non-relocation difference: +0x81, the original forms the next push
-// pointer before spilling the scale words; ours spills them first. The
-// original also enters the loop through a jump/alignment pad and keeps a
-// push-pointer difference in its rectangle induction setup. The volatile
-// PPUSH from the platform header and pointer-first loop update bring the
-// body closer. Platform statement order, indexed/bounded loops, a DWORD
-// Round helper and the searches have not reproduced the setup.
 // Address: 0x0018E220
 // Status: matching
 extern "C"

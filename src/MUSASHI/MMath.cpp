@@ -63,8 +63,6 @@ __declspec(align(16)) float g_identityFloats[16] = {
 	0.0f, 0.0f, 0.0f, 1.0f
 };
 
-extern __declspec(align(16)) float g_identityFloats[16];
-extern float g_identityFloats[16];
 // Address: 0x0022E600
 float** g_lpMMatrixLookAt = (float* *)&g_identityFloats;
 

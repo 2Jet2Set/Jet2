@@ -711,9 +711,6 @@ void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	object->callback = (int (__cdecl *)(int, int))PlayKindSound;
 }
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
-void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 
 // Address: 0x000D77B0
 // Status: matching
