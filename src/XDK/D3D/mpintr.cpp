@@ -5,6 +5,7 @@
 #include "segments.h"
 #include "../Win32.h"
 #include "device.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define offsetof(s, m) ((size_t)&(((s *)0)->m))
 
 #define NV_PMC_INTR_0 0x00000100

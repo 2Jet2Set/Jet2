@@ -7,6 +7,7 @@
 #include "../Win32.h"
 #include "device.h"
 #include "pusher.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define ASSERTMSG(x,y,z) ((void)0)
 #define NODEFAULT(x) __assume(0)
 #define D3DFVF_POSITION_MASK 0x00e

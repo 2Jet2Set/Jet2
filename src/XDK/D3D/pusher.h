@@ -24,6 +24,7 @@ __forceinline void Push2(DWORD *pPush, DWORD method, DWORD a, DWORD b)
 // rescheduled. Volatile pins the source order; the platform's xmetal.h declares
 // `typedef volatile DWORD* PPUSH`, so these follow the original pointer type.
 // TODO: move all call sites to PPUSH once the plain-store matches are rechecked.
+// Layout: stand-in (made-up variants of the pusher helpers whose stores go through volatile casts only to keep the method store ahead of the value)
 __forceinline void Push1V(DWORD *pPush, DWORD method, DWORD value)
 {
     ((volatile DWORD *)pPush)[0] = PUSHER_METHOD(method, 1);

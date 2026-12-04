@@ -3,6 +3,7 @@
    D3D resource handling, checked against the 4134 XBE. /Gz reproduces the library helper calls and stack cleanup. */
 #include "segments.h"
 #include "../Win32.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DCOMMON_REFCOUNT_MASK 0xffff
 #define D3DCOMMON_INTREFCOUNT_MASK 0x780000
 #define D3DCOMMON_INTREFCOUNT_SHIFT 19

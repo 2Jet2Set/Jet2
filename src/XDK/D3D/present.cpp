@@ -12,6 +12,7 @@
 #define g_pDevice D3D8::D3D_g_pDevice
 #define D3D__DirtyFlags D3D8::D3D__DirtyFlags
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DSWAP_COPY 0x1
 #define D3DSWAP_BYPASSCOPY 0x2
 #define D3DSWAP_FINISH 0x4

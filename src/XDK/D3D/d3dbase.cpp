@@ -6,6 +6,7 @@
 #include "device.h"
 #include "pixelcont.h"
 #include "pusher.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define NV097_SET_WINDOW_CLIP_TYPE 0x02b4
 #define NV097_SET_WINDOW_CLIP_HORIZONTAL(i) (0x02c0 + (i) * 4)
 #define NV097_SET_WINDOW_CLIP_VERTICAL(i) (0x02e0 + (i) * 4)
@@ -1128,6 +1129,7 @@ void WINAPI D3DDevice_GetRasterStatus(
 // The method, format and pitch stores are volatile to keep the original store order.
 // Address: 0x0018D6D0
 // Status: matching
+// Quality: stand-in (the method, format and pitch stores go through volatile casts of the push pointer only for their order)
 VOID GPUCopyVideoRectangle(
     DWORD Format,
     DWORD SourceOffset,

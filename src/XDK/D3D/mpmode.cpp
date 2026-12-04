@@ -10,6 +10,7 @@
 
 // AvInfo layout: pack in the low byte, TV standard in the second byte,
 // then option flags.
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define AV_PACK_MASK 0x000000ff
 #define AV_PACK_NONE 0x00000000
 #define AV_PACK_HDTV 0x00000004

@@ -5,6 +5,7 @@
    also remains unresolved for relinking. */
 #include "segments.h"
 #include "../Win32.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 typedef enum _D3DFORMAT {
     D3DFMT_A8R8G8B8 = 6,
     D3DFMT_X8R8G8B8 = 7,
@@ -124,6 +125,7 @@ typedef struct tagRECT { LONG left, top, right, bottom; } RECT;
 // Only the members of the device that this unit reads.
 namespace D3D { class CDevice; }
 namespace D3D8 { extern D3D::CDevice *D3D_g_pDevice; }
+// Layout: stand-in (a view struct over the device with padding to the raw offsets 0x205C and 0x207C, where CDevice belongs)
 struct DeviceView {
     BYTE pad0[0x205c];
     DWORD m_MultiSampleType;

@@ -142,6 +142,7 @@ extern "C" DWORD D3D__TextureState[4][32];
 #define NV097_SET_BACK_LIGHT_AMBIENT_COLOR(i, j) (0x0c00 + (i) * 0x40 + (j) * 4)
 #define NV097_SET_SCENE_AMBIENT_COLOR(i) (0x0a10 + (i) * 4)
 #define NV097_SET_MATERIAL_EMISSION(i) (0x03a8 + (i) * 4)
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define NV097_SET_MATERIAL_ALPHA 0x03b4
 #define NV097_SET_BACK_SCENE_AMBIENT_COLOR(i) (0x17a0 + (i) * 4)
 #define NV097_SET_BACK_MATERIAL_EMISSION(i) (0x17b0 + (i) * 4)

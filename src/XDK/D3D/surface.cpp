@@ -6,6 +6,7 @@
 #include "../Win32.h"
 #include "device.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DCOMMON_TYPE_SURFACE 0x00050000
 #define D3DCOMMON_VIDEOMEMORY 0x00000000
 #define D3DCOMMON_D3DCREATED 0x01000000

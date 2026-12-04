@@ -16,6 +16,7 @@ extern "C" __declspec(dllimport) void * __stdcall MmAllocateContiguousMemoryEx(
     ULONG NumberOfBytes, ULONG LowestAcceptableAddress, ULONG HighestAcceptableAddress,
     ULONG Alignment, ULONG Protect);
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define PAGE_READWRITE 0x00000004
 #define PAGE_WRITECOMBINE 0x00000400
 #define E_OUTOFMEMORY ((HRESULT)0x8007000EL)

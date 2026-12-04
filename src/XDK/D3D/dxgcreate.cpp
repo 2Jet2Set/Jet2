@@ -11,6 +11,7 @@ extern "C" void * __stdcall LocalFree(void *);
 extern "C" __declspec(dllimport) void __stdcall MmFreeContiguousMemory(void *);
 extern "C" __declspec(dllimport) void * __stdcall AvGetSavedDataAddress();
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define AV_OPTION_BLANK_SCREEN 9
 #define TILE_ZBUFFER 1
 #define TILE_FRAMEBUFFER 0
@@ -93,6 +94,7 @@ __forceinline BYTE *KeGetCurrentPrcb()
 }
 // The debug monitor's global data hangs off the processor control block
 // (+0x250 -> +0x20); null when no debug monitor is attached.
+// Layout: stand-in (a made-up accessor that reaches the debug monitor's data through the processor block at the raw offsets 0x250 and 0x20)
 __forceinline DMGD *DmGetCurrentDmgd()
 {
     BYTE *pDm = *(BYTE **)(KeGetCurrentPrcb() + 0x250);

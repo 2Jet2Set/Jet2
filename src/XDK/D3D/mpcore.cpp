@@ -6,6 +6,7 @@
 #include "../Win32.h"
 #include "device.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define XPCICFG_GPU_MEMORY_REGISTER_BASE_0 0xfd000000
 #define NV_PBUS_PCI_NV_1 0x00001804
 #define NV_PCRTC_INTR_EN_0 0x00600140

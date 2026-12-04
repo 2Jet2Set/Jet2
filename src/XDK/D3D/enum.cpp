@@ -8,6 +8,7 @@
 #include "device.h"
 #include "pixelcont.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define AV_PACK_MASK 0x000000ff
 #define AV_PACK_HDTV 0x00000004
 #define AV_HDTV_MODE_MASK 0x000e0000

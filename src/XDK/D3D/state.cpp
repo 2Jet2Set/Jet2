@@ -11,6 +11,7 @@
 #include "pixelcont.h"
 
 // D3D render state numbers (index into D3D__RenderState).
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DRS_SIMPLE_MAX 0x52
 #define D3DRS_DEFERRED_MAX 0x75
 #define D3DRS_POLYGONOFFSETZSLOPESCALE 0x4d
@@ -111,6 +112,7 @@ __forceinline void Push2f(DWORD *pPush, DWORD method, float a, float b)
 
 // Where the value expression is scheduled after the method store, the 4134
 // library evidently expanded the push in place.
+// Layout: stand-in (made-up macros that expand a push in place through volatile casts, only to keep the method store ahead of the value)
 #define Push2Late(pPush, method, a, b) \
     { ((volatile DWORD *)(pPush))[0] = PUSHER_METHOD(method, 2); ((volatile DWORD *)(pPush))[1] = (a); ((volatile DWORD *)(pPush))[2] = (b); }
 #define Push1Late(pPush, method, value) \
@@ -785,6 +787,7 @@ extern BYTE g_SlotMapping[];
 
 // Address: 0x0018F060
 // Status: matching
+// Quality: stand-in (the texgen stores go through volatile casts of the push pointer only for their order)
 extern "C"
 VOID WINAPI D3DDevice_SetTextureState_TexCoordIndex(
     DWORD Stage,

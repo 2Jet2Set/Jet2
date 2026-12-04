@@ -6,6 +6,7 @@
 #include "../Win32.h"
 #include "device.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define NV_USER_DAC_WRITE_MODE_ADDRESS 0x006813C8
 #define NV_USER_DAC_PALETTE_DATA 0x006813C9
 

@@ -6,6 +6,7 @@
 #include "device.h"
 #include "pusher.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define NV097_SET_BEGIN_END 0x17fc
 #define NV097_DRAW_ARRAYS 0x1810
 #define NV097_INLINE_ARRAY 0x1818
@@ -533,6 +534,7 @@ void WINAPI D3DDevice_SetVertexData2f(
 
 // Address: 0x00199640
 // Status: matching
+// Quality: stand-in (the push stores go through volatile casts of the push pointer only for their order)
 extern "C"
 void WINAPI D3DDevice_SetVertexData4f(
     INT Register,

@@ -6,6 +6,7 @@
 #include "../Win32.h"
 #include "device.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define DEFAULT_PUSH_BUFFER_SIZE 0x80000
 #define DEFAULT_PUSH_BUFFER_SEGMENT_SIZE 0x8000
 #define STATE_PUREDEVICE 0x10

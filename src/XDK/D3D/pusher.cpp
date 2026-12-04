@@ -15,6 +15,7 @@ extern "C" __declspec(dllimport) void * __stdcall MmAllocateContiguousMemoryEx(
     ULONG Alignment, ULONG Protect);
 extern "C" __declspec(dllimport) void __stdcall MmFreeContiguousMemory(void *);
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define AGP_APERTURE_BYTES 0x08000000
 #define PUSHER_THRESHOLD_SIZE 128
 #define PUSHER_THRESHOLD_SIZE_PLUS_OVERHEAD (PUSHER_THRESHOLD_SIZE + 1)

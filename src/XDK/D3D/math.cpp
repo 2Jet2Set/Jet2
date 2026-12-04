@@ -7,6 +7,7 @@
 #include "segments.h"
 #include "../D3D.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef float FLOAT;
 typedef struct _D3DMATRIX {
     float _11, _12, _13, _14, _21, _22, _23, _24;
