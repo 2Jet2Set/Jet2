@@ -20,13 +20,16 @@ follow in source order.
 
 // Vector copies go through pointers (the original forms both addresses
 // first, then copies the three components)
+// Layout: stand-in (a one-line helper that only orders the address computations of a vector copy)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
 
+// Layout: stand-in (a padded view cast over the boost quad vertices)
 #define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
+// Layout: stand-in (a quad reached by pointer arithmetic one vertex into another array)
 #define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
 extern float g_boostBumpMatrix[];
 
@@ -1055,6 +1058,7 @@ BOOL CPlayerInput::IsInGoalNode(PathGraph * graph) {
 
 // Address: 0x000A6950
 // Status: matching
+// Quality: stand-in (an index array passed as an int and cast back to a pointer)
 // Inline: also expanded in FindPath and FillComputerInput.
 inline BOOL CPlayerInput::IsSectionBlocked(int sectionIndices, int sectionCount) {
 	if (this->sectionRegion != NULL) {

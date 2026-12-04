@@ -14,6 +14,7 @@ reads from CMusashi once per frame (g_inputs).
 #include "PadState.hpp"
 
 // CMusashi as readInput uses it
+// Layout: stand-in (a padded view cast over CMusashi for its pads)
 struct PadHost {
 	BYTE         pad_0x00[0x14];
 	PadState pads[4];       // 0x14

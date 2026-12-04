@@ -14,6 +14,7 @@ Free, the inline members at the end of the file: they follow in source order.
 #include "../../MUSASHI/CMGameGL.hpp"
 
 // Texture description handed to CMGameGL (vtable slot 0x38)
+// Layout: stand-in (a second declaration of the texture description, passed to LoadTexture as TextureDesc through casts)
 struct TextureHeader {
 	void * data;
 	UINT   width;

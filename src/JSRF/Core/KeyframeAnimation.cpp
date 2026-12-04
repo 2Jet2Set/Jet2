@@ -277,6 +277,7 @@ void operator_delete_wrapper(void * ptr) {
 
 // Address: 0x0005DAB0
 // Status: matching
+// Quality: stand-in (the cursor's two frames copied into a local array only to decide a stack slot tie)
 // The translation pointer is declared first (before the rotation): that gives
 // the original's frame * 6 in ebp, its stride slots and its load order. The
 // wrap test reads the cursor's two frames through a local pair: with the
@@ -444,6 +445,7 @@ void SampleCameraAnim(const CameraBlock * in, CameraAnim * anim, float frame, Ca
 
 // Address: 0x0005DF50
 // Status: matching
+// Quality: stand-in (the stepped frame copied as a DWORD through casts)
 // The stepped frame is copied to *frame as a dword through its stack slot
 // (fstp, mov eax, mov [ecx]), and each branch converts the frame count itself.
 // Advances frame by step. Without clamp it wraps into 0 to frames and returns
@@ -749,6 +751,7 @@ BOOL PoseTreeAtTime(ProgressMesh * root, Motion * dst, int frame, Motion * src, 
 
 // Address: 0x0005E880
 // Status: matching
+// Quality: stand-in (the key arrays read through the AnimKeyArrays view cast over a BoneKeys record)
 // The three arrays are read through AnimKeyArrays: the original loads
 // the scale through (rec + 4) + 8.
 // Moves the matrix stack along a collision bone tree for the keys at a

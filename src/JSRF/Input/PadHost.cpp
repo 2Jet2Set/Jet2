@@ -11,6 +11,7 @@ g_inputs once per frame, setStartButtonStatesToZero clears the "armed" flags.
 
 // Address: 0x00065940
 // Status: matching
+// Quality: stand-in (the entries stepped by a byte offset through a cast instead of an index)
 void __cdecl initInputs_MAYBE(void) {
 	g_controllerReconnected_MAYBE = 0;
 	for (UINT offset = 0; offset < 4 * sizeof(Inputs); offset += sizeof(Inputs)) {
@@ -36,6 +37,7 @@ void __cdecl initInputs_MAYBE(void) {
 
 // Address: 0x000659C0
 // Status: matching
+// Quality: stand-in (CMusashi read through the PadHost view, the pads stepped by a byte offset through a cast, the triggers read through a WORD cast over a button word, and locals declared in an order that only places registers)
 // The old held and start masks are read into locals ahead of the five button statements (held first); the edges and the
 // new masks are made from them, and the entry's down mask is stored last.
 // Found: the two triggers are read as one word, the left its low byte (`mov cl, [eax+2]; and ecx, 0xff` for a

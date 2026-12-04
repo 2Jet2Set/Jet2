@@ -7,6 +7,7 @@ floats that SetAngleFromDirection and the teleporters read. */
 
 #include <xtl.h>
 
+// Layout: stand-in (a padded view cast over a pointer of the light stack)
 struct DirectionSource {
 	BYTE  pad_0x00[0x20];
 	float x;        // 0x20

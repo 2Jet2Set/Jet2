@@ -6,6 +6,7 @@ into them (a StageBin's collisions pointer, a soul record). */
 
 #include <xtl.h>
 
+// Layout: stand-in (a class of getters called on unrelated objects through casts so their calls reach the folded bodies)
 struct DWORDGetters {
 	DWORD GetFirstDWORDMember();
 	DWORD GetSecondDWORDMember();

@@ -23,6 +23,7 @@ enum eANIMCHANNEL {
 
 // The three arrays of an BoneKeys record as one view (TransformCollisionBones reads
 // them through it: the scale load goes through the address of translation)
+// Layout: stand-in (a view cast over the three array pointers of a BoneKeys record)
 struct AnimKeyArrays {
 	D3DVECTOR *   translation;
 	AngleTriple * rotation;

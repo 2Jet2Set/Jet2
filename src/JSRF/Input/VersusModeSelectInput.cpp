@@ -22,6 +22,7 @@ VersusModeSelect.hpp): the four handlers of the pick modes 0 to 3, which Exec0De
 
 // Address: 0x00139B50
 // Status: matching
+// Quality: stand-in (a method of CCharacterGrid called on this through a cast, and four members cleared by pointer arithmetic from the first)
 // Mode 0 (the kind of game): a button of the cancel kind (0xA) goes back to state 3 (the page closes), the
 // stick (0x40 or 0x80) switches the kind, a button of the pick kind (0x5) moves on to mode 1. The
 // buttons of the four pads are merged first.
@@ -54,6 +55,7 @@ void CVersusModeSelect::ReadKindInput() {
 
 // Address: 0x00139C00
 // Status: matching
+// Quality: stand-in (a method of CCharacterGrid called on this through a cast)
 // Mode 1 (the second row): a button of the cancel kind goes back to mode 0, the stick moves the choice
 // (0x50, 0 to 4, wrapping), a button of the pick kind moves on to mode 2 and finds the first entry of
 // the third row that choiceStageMasks allows (the mask 0x60), starting at the one that was selected.
@@ -94,6 +96,7 @@ void CVersusModeSelect::ReadChoiceInput() {
 
 // Address: 0x00139CF0
 // Status: matching
+// Quality: stand-in (a method of CCharacterGrid called on this through a cast)
 // Mode 2 (the third row, the stage list): a cancel button goes back to mode 1; the buttons 0x10 and 0x20
 // jump between the two halves of the list; the stick moves through the entries the mask allows (wrapping
 // inside 0-2 and 3-8); a pick button joins the first player (or moves on to mode 3 for a single player
@@ -173,6 +176,7 @@ void CVersusModeSelect::ReadStageInput() {
 
 // Address: 0x00139F40
 // Status: matching
+// Quality: stand-in (a goto into an else body that only shapes the code)
 // Modes 3 and 4 (the players join): for each of the four players, a player whose pad is gone is taken
 // out; a cancel button takes the player out (or, for a player who has not joined, goes back to mode 2); a
 // pick button of a player who has not joined puts the player in, up to the number of players the choice
