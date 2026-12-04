@@ -33,6 +33,7 @@ struct BouncingWalkerFile {
 
 // What the object reads of its parameters (0x30 bytes, g_bouncingParams); the base
 // reads the first words as PointWalkParams
+// Layout: stand-in (a second declaration of the point walker parameters, cast to and from PointWalkParams)
 struct WalkerParams {
 	float speedUpStep;   // 0x00, the step up of the speed
 	float speedDownStep;   // 0x04, the step down
@@ -56,11 +57,13 @@ struct CBouncingWalker : CPointWalker {
 	BYTE                    pad_0xCC[4];
 	D3DVECTOR4              position4;      // 0xD0, the model's place in view space
 	int                     fade;           // 0xE0, how visible the model is (GetVisibility)
+	// Layout: stand-in (a float declared as bytes and read through casts)
 	BYTE                    lastSpeed_MAYBE[4];
 	float                   fallStartY;       // 0xE8
 	Progress * *            models;         // 0xEC
 	Motion * *               animations;     // 0xF0
 	Motion *                  pose;           // 0xF4
+	// Layout: stand-in (a float frame declared as a DWORD and read through casts)
 	DWORD                   walkFrame;       // 0xF8
 	float                   speedBlend_MAYBE;       // 0xFC
 	float                   turnBlend_MAYBE;      // 0x100

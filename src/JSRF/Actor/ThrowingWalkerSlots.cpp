@@ -105,6 +105,7 @@ ThrowingWalkerState g_shotStates[12] = {
 
 // Address: 0x000DC490
 // Status: matching
+// Quality: stand-in (the other array of effect handles reached by indexing past the ends of one member array)
 // Plays the states of the mode and the effects of the owner.
 void CThrowingWalker::Animate_MAYBE() {
 	(this->*g_shotStates[8 + this->mode])();
@@ -206,6 +207,7 @@ void CThrowingWalker::Settle_MAYBE() {
 
 // Address: 0x000DC800
 // Status: matching
+// Quality: stand-in (the owner's angles copied into an int array through Angles casts)
 // State 3: turns toward the player.
 void CThrowingWalker::State3() {
 	if (!(this->owner->flags & 0x1000000)) {

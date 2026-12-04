@@ -17,6 +17,7 @@ extern WalkerParams g_bouncingParams;
 #define ANGLES(o) ((int *)&(o)->angles)
 // Address: 0x000D77D0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 void CBouncingWalker::Animate_MAYBE() {
 	this->UpdateAnimations();
 	this->lastYaw_MAYBE = ANGLES(this->owner)[1];
@@ -39,6 +40,7 @@ void CBouncingWalker::Animate_MAYBE() {
 
 // Address: 0x000D7880
 // Status: matching
+// Quality: stand-in (a float written through a cast over a member declared with another type)
 void CBouncingWalker::Settle_MAYBE() {
 	this->SettleOnFloor();
 	if (!(this->owner->flags & 0x2000)) {

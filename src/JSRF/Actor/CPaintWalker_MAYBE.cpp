@@ -336,6 +336,7 @@ void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000E86F0
 // Status: matching
+// Quality: stand-in (the owner's angles written through int casts over its float members)
 // Puts the object on its first point, still, and clears the sounds.
 void CPaintWalker_MAYBE::State0() {
 	CPointWalker::State0();
@@ -478,7 +479,7 @@ inline void RaisedCopy(D3DVECTOR * dst, D3DVECTOR * src, float dy) {
 
 // Address: 0x000E89C0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (an inline helper that exists only to order the fall speed load before the copy, and the owner's angles read through int casts)
 // In the tails that level a pair of corners the half is computed before the middle, as in CBouncingWalker::SettleOnFloor.
 // The corner in the air loads its fall speed before the copy (fld [speed] ahead of the dword moves, then fadd
 // [corner.y]): only an inline helper taking the speed as a float parameter gives that (RaisedCopy).

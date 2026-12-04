@@ -30,6 +30,7 @@ BOOL PoseTreeBlend(ProgressMesh * root, Motion * dst, int frame, Motion * a, flo
 void PoseTree(ProgressMesh * root, Motion * dst, int frame, Motion * a, float timeA, Motion * b, float timeB);
 int rint(float x);
 float __fastcall DistanceSquaredXZ(D3DVECTOR * from, D3DVECTOR * to);
+// Layout: stand-in (a made-up free function standing for a folded method body, called with this through a void pointer)
 BOOL __fastcall methodReturn0(void * self);
 
 // The model: a Progress with three more fields
@@ -71,6 +72,7 @@ struct EnemyConfig {
 	BYTE  pad_0x54[4];
 	int   pauseFrames_MAYBE;   // 0x58, the frames a pause state waits
 };
+// Layout: stand-in (a padded view of the route walker that is stored here through a cast)
 struct EnemyParams {
 	BYTE            pad_0x00[4];
 	CFlock *  mission;  // 0x04
@@ -79,6 +81,7 @@ struct EnemyParams {
 };
 
 // A contact of the collider (list at 0x39C of the object), as the movement states read it
+// Layout: stand-in (a padded view of the collider result, cast to and from ColliderResult)
 struct EnemyContact {
 	int             kind;       // 0x00, 0, 1, 2 or 9
 	BYTE            pad_0x04[0x18];
@@ -126,6 +129,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	EnemyModel * extraModel_MAYBE; // 0x188
 	AnimationTable * file;        // 0x18C
 	Motion *       animation;     // 0x190
+	// Layout: stand-in (an animation pointer held as an int and cast in and out)
 	int           blendAnimation;     // 0x194
 	Motion *       overlay;     // 0x198
 	Motion *       pose1;     // 0x19C
@@ -146,6 +150,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	D3DVECTOR4    sweepFrom;     // 0x1D8, a sphere: centre and radius
 	D3DVECTOR4    sweepTo;     // 0x1E8, a sphere: centre and radius
 	CollisionQuery queries[6];   // 0x1F8, 0x44 bytes each
+	// Layout: stand-in (the members of a ColliderSphereQuery declared one by one and cast back to it at the first)
 	int           bodyMask1;     // 0x390
 	int           bodyMask2;     // 0x394
 	ColliderSphere * collider;   // 0x398

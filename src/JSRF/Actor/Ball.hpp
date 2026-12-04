@@ -24,6 +24,7 @@ struct BallParams {
 
 // Collision records read by Bounce (only the members it uses): the
 // stage hit (flags at 0x24) and the object hit (flags at 0x48)
+// Layout: stand-in (a padded view of the stage hit record beside SegmentStageHit)
 struct StageHit {
 	BYTE      pad_0x00[0x24];
 	UINT      flags;      // 0x24, bit 0x200 tested

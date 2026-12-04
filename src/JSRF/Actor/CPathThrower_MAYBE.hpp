@@ -46,6 +46,7 @@ struct PathThrowerFile {
 };
 
 // The model that an object of the chain draws (a Progress at 0x0C)
+// Layout: stand-in (a padded view standing for the model table of a member)
 struct ShadowBody {
 	BYTE       pad_0x00[0x0C];
 	Progress * model;      // 0x0C
@@ -53,6 +54,7 @@ struct ShadowBody {
 
 // What the draw reads of an object of the chain of the owner (the chain links
 // the nodes at 0x44 of the objects, so the object is 0x44 before its node)
+// Layout: stand-in (a padded view of a member reached back from its path node, with the node pointer held as an int)
 struct ShadowObject {
 	BYTE             pad_0x00[0x90];
 	UINT             flags;        // 0x90, 0x2000 and 0x1000000 hide the object

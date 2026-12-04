@@ -33,6 +33,7 @@ struct BounceEnemyFile {
 
 // What the machine reads of its parameters (0x5C bytes, g_bounceParams); the
 // base reads the first words as RouteWalkerParams
+// Layout: stand-in (a second declaration of the route walker parameters, cast to and from RouteWalkerParams)
 struct BounceParams {
 	int   waitFrames;   // 0x00, the number of frames of the state that waits
 	float targetSpeed;   // 0x04, the speed to reach

@@ -114,6 +114,7 @@ BOOL CFlock::StartRoute() {
 
 // Address: 0x000C5A10
 // Status: matching
+// Quality: stand-in (the route held as an int and read through RouteStep casts, and the graph read through a cast over g_graphSearch)
 // Updates the route to the node of the graph that holds the target at
 // +0xA8: 2 when it is outside the graph, 0 when it is in the node that the
 // route starts in, else 1 (the route is made again when the target changed
@@ -238,6 +239,7 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 
 // Address: 0x000C5DB0
 // Status: matching
+// Quality: stand-in (the region held as an int and read through float and int casts, and the angles read through an int cast)
 // Whether a point is in the circle of the region (its radius is the second
 // float) and no further from the heading of the object than the angle in the
 // first word.

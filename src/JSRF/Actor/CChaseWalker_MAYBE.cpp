@@ -507,6 +507,7 @@ void CChaseWalker_MAYBE::UpdateColliders() {
 
 // Address: 0x000CE6F0
 // Status: matching
+// Quality: stand-in (the owner's angles read and written through int casts over its float members)
 // Turns the object toward the point, by at most 0x222 per frame.
 void CChaseWalker_MAYBE::TurnToward(D3DVECTOR * target) {
 	D3DVECTOR direction;
@@ -580,6 +581,7 @@ void CChaseWalker_MAYBE::StepWithFall() {
 
 // Address: 0x000CE9D0
 // Status: matching
+// Quality: stand-in (cloth members written as floats through casts, and the first motion read through short and void pointer casts)
 // The animation is stored in the member and read back into its local only where the motions start: that read is the
 // copy of the pointer in two registers.
 // Takes the file of the enemy models (FileGet 5, 0x13), makes the two parts
@@ -728,7 +730,7 @@ CChaseWalker_MAYBE::~CChaseWalker_MAYBE() {
 
 // Address: 0x000CED90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (an AnimationMachine method called on this through a cast, and the owner's angles read through int casts over its float members)
 // Slot 0, once per frame: tells the sounds when the object comes into the
 // player's reach, runs the state, draws the colliders and the tag.
 void CChaseWalker_MAYBE::Update() {
@@ -1183,6 +1185,7 @@ void CChaseWalker_MAYBE::State25() {
 
 // Address: 0x000CF9C0
 // Status: matching
+// Quality: stand-in (the heading copied from a vector member as a DWORD through casts)
 // Makes the state machine for a mission object of this kind and puts the
 // place and the heading of the record into the object.
 void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record) {

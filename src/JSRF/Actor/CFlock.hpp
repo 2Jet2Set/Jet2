@@ -54,6 +54,7 @@ struct CPathNode {
 // functions of this object use are named
 struct CFlock : CActBase {
 	D3DVECTOR position;       // 0x44, the place of the object; it starts at home (0x80)
+	// Layout: stand-in (three integer angles declared as a float vector and read through int casts)
 	D3DVECTOR angles;       // 0x50, the heading (three angles); it starts at homeAngles (0x8C)
 	float     speed;       // 0x5C, the speed along the heading
 	float     verticalSpeed;       // 0x60, the vertical speed (falls when negative)
@@ -61,6 +62,7 @@ struct CFlock : CActBase {
 	DWORD     timer;       // 0x68, a frame counter of the states
 	int       pathCount;       // 0x6C, a count of path nodes
 	float     playerDistance;       // 0x70, the distance to the player
+	// Layout: stand-in (a vector declared as bytes)
 	BYTE      offset[0xC];   // 0x74, a vector: the walker's offset from the object
 	D3DVECTOR home;       // 0x80, the place the object was made at
 	D3DVECTOR homeAngles;       // 0x8C, the heading the object was made with
@@ -69,12 +71,17 @@ struct CFlock : CActBase {
 	int       regionKind;       // 0xA0, the index of the test of the region in g_regionTests
 	UINT      flags;          // 0xA4, 0x10, 0x20, 0x800, 0x2000, 0x10000 are tested
 	D3DVECTOR * target;     // 0xA8, the point the walk goes toward (the player, or the follow point of the object before)
+	// Layout: stand-in (a vector declared as bytes)
 	BYTE      followPoint[0xC];   // 0xAC, a vector: where the object after this one in the chain follows
 	int       targetNode;       // 0xB8, -1; the node of the graph that the route ends in
+	// Layout: stand-in (a pointer to the route held as an int and read through casts)
 	int       route;       // 0xBC, the route (a ring of RouteStep made by MakeStepRing)
 	DWORD     unused_0xC0;
+	// Layout: stand-in (a pointer held as an int and freed through a cast)
 	int       routeBuffer;       // 0xC4, the same ring (freed by the destructor)
+	// Layout: stand-in (a pointer to a table of vectors held as a DWORD and indexed by byte arithmetic)
 	DWORD     formation;     // 0xC8, the places of the members (a table of vectors)
+	// Layout: stand-in (a pointer to the region held as an int and read through float casts)
 	int       region;       // 0xCC, the record's third word; the region (4 corners of 3 floats) for the tests
 	CPathNode * first;    // 0xD0, the first node of its path
 	CMissionMachine_MAYBE * walker;  // 0xD4, the walk of the object (its state machine)

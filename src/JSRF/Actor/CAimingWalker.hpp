@@ -29,6 +29,7 @@ struct AimingWalkerFile {
 };
 
 // The animations: one that is played at rest and a table of pairs
+// Layout: stand-in (animations declared as short pointers and read through casts to Motion)
 struct ThrowAnimations {
 	short * rest;          // 0x00
 	short * throwAnim;      // 0x04, the throw
@@ -38,6 +39,7 @@ struct ThrowAnimations {
 };
 
 // What the machine reads of its parameters (0x2C bytes, g_throwParams)
+// Layout: stand-in (a second declaration of the walker parameters, cast to and from PointWalkParams)
 struct AimingWalkerParams {
 	float unused_0x00;
 	float unused_0x04;

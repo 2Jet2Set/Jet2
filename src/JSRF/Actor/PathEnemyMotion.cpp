@@ -219,6 +219,7 @@ void CPathEnemy::AddSweepQuery() {
 
 // Address: 0x000C9CC0
 // Status: matching
+// Quality: stand-in (floats zeroed and copied as DWORDs through casts)
 // The float result is the constant 0 that the original loads for the caller. The
 // height goes through a local: y + v, v + y and += all load verticalSpeed first.
 float CPathEnemy::MoveForward() {
@@ -263,6 +264,7 @@ void CPathEnemy::FaceTarget() {
 
 // Address: 0x000C9E40
 // Status: matching
+// Quality: stand-in (a float copied as a DWORD through casts)
 void CPathEnemy::ApproachSpeed(float targetSpeed) {
 	EnemyConfig * config = this->params->config;
 	float accel = config->accel;
@@ -575,6 +577,7 @@ void CPathEnemy::PlaceFeet() {
 
 // Address: 0x000CA920
 // Status: matching
+// Quality: stand-in (a float copied as a DWORD through casts)
 // Moves the object to its draw position: on the three vectors (PlaceFeet) while
 // bit 0x2000000 is set, otherwise on the ground found by query 0, falling when there
 // is none.
@@ -658,6 +661,7 @@ void CPathEnemy::MoveToDrawPosition() {
 
 // Address: 0x000CAC10
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts, and the pose held in a void pointer cast back at each call)
 void CPathEnemy::UpdateAnimation() {
 	if (this->flags & 0x100) {
 		return;
@@ -696,6 +700,7 @@ void CPathEnemy::UpdateAnimation() {
 
 // Address: 0x000CAD70
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Stand_MAYBE() {
 	Motion * limit;
 	if (!(this->flags & 0x8000000) || (limit = this->file->entries[9]) == NULL) {
@@ -735,6 +740,7 @@ void CPathEnemy::Stand_MAYBE() {
 
 // Address: 0x000CAED0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 // The scale of the last call is computed from blendWeight just stored (one load of
 // nearness, stored with fst), which lets VC7 merge the tails of the two calls.
 void CPathEnemy::Walk_MAYBE() {
@@ -794,6 +800,7 @@ void CPathEnemy::Walk_MAYBE() {
 
 // Address: 0x000CB130
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Hop_MAYBE() {
 	float ratio = (float)this->animation->frames / (float)this->params->config->hopFrames;
 	if (this->animationPhase == 0) {
@@ -807,6 +814,7 @@ void CPathEnemy::Hop_MAYBE() {
 
 // Address: 0x000CB1A0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce19() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[19];
@@ -821,6 +829,7 @@ void CPathEnemy::PlayOnce19() {
 
 // Address: 0x000CB200
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayLoop21() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[21];
@@ -833,6 +842,7 @@ void CPathEnemy::PlayLoop21() {
 
 // Address: 0x000CB250
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce20() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[20];
@@ -845,6 +855,7 @@ void CPathEnemy::PlayOnce20() {
 
 // Address: 0x000CB2A0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::LookAround_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[15];
@@ -866,6 +877,7 @@ void CPathEnemy::LookAround_MAYBE() {
 
 // Address: 0x000CB360
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce2() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[2];
@@ -878,6 +890,7 @@ void CPathEnemy::PlayOnce2() {
 
 // Address: 0x000CB3B0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce27() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[27];
@@ -892,6 +905,7 @@ void CPathEnemy::PlayOnce27() {
 
 // Address: 0x000CB410
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce28() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[28];
@@ -906,6 +920,7 @@ void CPathEnemy::PlayOnce28() {
 
 // Address: 0x000CB470
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce29() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[29];
@@ -920,6 +935,7 @@ void CPathEnemy::PlayOnce29() {
 
 // Address: 0x000CB4D0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce7() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[7];
@@ -934,6 +950,7 @@ void CPathEnemy::PlayOnce7() {
 
 // Address: 0x000CB530
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce22() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[22];
@@ -948,6 +965,7 @@ void CPathEnemy::PlayOnce22() {
 
 // Address: 0x000CB590
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce23() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[23];
@@ -962,6 +980,7 @@ void CPathEnemy::PlayOnce23() {
 
 // Address: 0x000CB5F0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce24() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[24];
@@ -976,6 +995,7 @@ void CPathEnemy::PlayOnce24() {
 
 // Address: 0x000CB650
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce6() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[6];
@@ -990,6 +1010,7 @@ void CPathEnemy::PlayOnce6() {
 
 // Address: 0x000CB6B0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce33() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[33];
@@ -1004,6 +1025,7 @@ void CPathEnemy::PlayOnce33() {
 
 // Address: 0x000CB720
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce34() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[34];
@@ -1018,6 +1040,7 @@ void CPathEnemy::PlayOnce34() {
 
 // Address: 0x000CB790
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce35() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[35];
@@ -1032,6 +1055,7 @@ void CPathEnemy::PlayOnce35() {
 
 // Address: 0x000CB800
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce36() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[36];
@@ -1046,6 +1070,7 @@ void CPathEnemy::PlayOnce36() {
 
 // Address: 0x000CB870
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::GrabPlayer_MAYBE() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
@@ -1070,6 +1095,7 @@ void CPathEnemy::GrabPlayer_MAYBE() {
 
 // Address: 0x000CB950
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::HoldPlayer_MAYBE() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
@@ -1101,6 +1127,7 @@ void CPathEnemy::PlayOnce29FromFrame11() {
 
 // Address: 0x000CBA30
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce22Again() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[22];
@@ -1116,6 +1143,7 @@ void CPathEnemy::PlayOnce22Again() {
 
 // Address: 0x000CBAA0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Counterpart_MAYBE() {
 	if (this->animationPhase == 0) {
 		UINT i = 0;
@@ -1149,6 +1177,7 @@ void CPathEnemy::HoldLastFrame() {
 
 // Address: 0x000CBB70
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Drop_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[12];
@@ -1164,6 +1193,7 @@ void CPathEnemy::Drop_MAYBE() {
 
 // Address: 0x000CBBD0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce13() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[13];
@@ -1176,6 +1206,7 @@ void CPathEnemy::PlayOnce13() {
 
 // Address: 0x000CBC20
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Bounce_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[10];
@@ -1191,6 +1222,7 @@ void CPathEnemy::Bounce_MAYBE() {
 
 // Address: 0x000CBC80
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::PlayOnce11() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[11];

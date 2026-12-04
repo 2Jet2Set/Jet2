@@ -135,6 +135,7 @@ void CRouteWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000CBCD0
 // Status: matching
+// Quality: stand-in (a float copied as a DWORD through casts)
 // State 0: puts the object at its start.
 void CRouteWalker::PlaceAtStart() {
 	this->position = this->owner->home;
@@ -154,6 +155,7 @@ void CRouteWalker::PlaceAtStart() {
 
 // Address: 0x000CBD90
 // Status: matching
+// Quality: stand-in (a method of another class called on the geometry through a cast)
 // State 1: leaves it when the nodes of the path no longer wait for it.
 void CRouteWalker::WaitForPath() {
 	CPathNode * node;
@@ -342,6 +344,7 @@ void CRouteWalker::EndChase() {
 
 // Address: 0x000CBFC0
 // Status: matching
+// Quality: stand-in (a method of another class called on the owner through a cast)
 void CRouteWalker::CheckKey_MAYBE() {
 	if (this->owner->flags & 0x100) {
 		this->owner->flags |= 0x20;
@@ -405,6 +408,7 @@ RouteWalkerState g_routeWalkerStates[16] = {
 };
 
 // Address: 0x002163D8
+// Layout: stand-in (a tag mark (six points, six normals and two vectors) declared as a table of floats)
 float g_routeBoxVectors_MAYBE[42] = {
 	-30.0f, -18.226965f, -39.858143f, -30.0f, 21.773045f, -39.858143f,
 	30.0f, 21.773045f, -39.858143f, 30.0f, -18.226965f, -39.858143f,
@@ -727,6 +731,7 @@ void CRouteWalker::PushAwayFromContacts() {
 
 // Address: 0x000CC4B0
 // Status: matching
+// Quality: stand-in (a float copied as a DWORD through casts)
 // Keep the final owner lookup before the limit adjustment: its lifetime across
 // the params access preserves the original register allocation.
 // Raises the speed of the object by a step toward the limit.

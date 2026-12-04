@@ -119,7 +119,7 @@ extern PathEnemyState g_flockBirdStates[30];
 
 // Address: 0x000E30E0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere reached by a raw byte offset)
 CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -156,6 +156,7 @@ CFlockBird_MAYBE::~CFlockBird_MAYBE() {
 
 // Address: 0x000E32C0
 // Status: matching
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the

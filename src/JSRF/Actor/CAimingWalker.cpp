@@ -197,6 +197,7 @@ CAimingWalker::~CAimingWalker() {
 
 // Address: 0x000E0710
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 void CAimingWalker::Draw(unsigned phase) {
 	UINT flags = this->owner->flags;
 	if (flags & 0x8000000) {
@@ -241,6 +242,7 @@ void CAimingWalker::Draw(unsigned phase) {
 
 // Address: 0x000E08A0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -294,7 +296,7 @@ void CAimingWalker::State9() {
 
 // Address: 0x000E0A20
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the point's speed read as a float through a cast, the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
 // Puts the object on its first point, still, and lets it turn.
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
@@ -328,7 +330,7 @@ void CAimingWalker::State0() {
 
 // Address: 0x000E0B30
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
 // State 3: plays the animation of the point, then puts the object where it ends.
 void CAimingWalker::State3() {
 	if (addModOrClamp(this->pointAnimation, &this->animationFrame, 0.5f, TRUE)) {
@@ -349,6 +351,7 @@ void CAimingWalker::State3() {
 
 // Address: 0x000E0BF0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 6: the attack lands.
 void CAimingWalker::State6() {
 	PushMatrix();
@@ -403,6 +406,7 @@ void CAimingWalker::State10() {
 
 // Address: 0x000E0CF0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // A UINT counter gives the original's jb loop test and the table offset
 // addressing. The range test reads this->record after vNormalizedEx with the
 // member on the left: a record local loaded before the call made VC7 swap edi
@@ -527,6 +531,7 @@ BOOL CAimingWalker::TurnTowardPoint(int * angles, float distance, float * direct
 
 // Address: 0x000E1110
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Turns the head toward the player (angles at 0x94 and 0x98).
 void CAimingWalker::TurnHeadToPlayer() {
 	D3DVECTOR place = { 0.0f, -18.0f, -18.0f };
@@ -554,6 +559,7 @@ void CAimingWalker::TurnHeadToPlayer() {
 
 // Address: 0x000E1240
 // Status: matching
+// Quality: stand-in (the pose read into an array of vectors cast to AnimPose)
 // Whether the player is within the range of the other end of the point's animation.
 BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 	int other = 1 - this->nearest;
@@ -569,7 +575,7 @@ BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 
 // Address: 0x000E12C0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
 // Turns the object toward the heading at the start of the animation of the
 // point by a limited angle; TRUE when it has arrived.
 BOOL CAimingWalker::TurnToStartHeading() {

@@ -22,6 +22,7 @@ Motion * NewAnimation(Motion * anim, UINT frames);
 int __cdecl MakeTrailAction(D3DVECTOR * a, D3DVECTOR * b);
 
 // A contact of the collider (the list that the query leaves in its results)
+// Layout: stand-in (a padded view of the collider result, cast to and from ColliderResult)
 struct ColliderContact {
 	UINT                  kind;      // 0x00, 0 for the contacts that push the owner
 	BYTE                  pad_0x04[0x24];
@@ -104,6 +105,7 @@ struct CStopWalker_MAYBE : CMissionComponent_MAYBE {
 	BYTE                pad_0x1A8[0x0C];
 	float               sphereRadius_MAYBE;   // 0x1B4
 	int                 tag;         // 0x1B8, -1 for none
+	// Layout: stand-in (float members declared as DWORDs and handed on through float pointer casts)
 	DWORD               tagGlowFrom_MAYBE;   // 0x1BC
 	DWORD               tagGlowTo_MAYBE;   // 0x1C0
 	int                 point;       // 0x1C4

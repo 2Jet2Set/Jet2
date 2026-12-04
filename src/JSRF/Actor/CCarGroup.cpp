@@ -303,6 +303,7 @@ inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float
 
 // Address: 0x000B4A70
 // Status: matching
+// Quality: stand-in (float products cast to float only to weigh the evaluation order, through BlendVector and in the fourth blend written out in place)
 // The arguments of the heading are in parentheses, as in MoveAlongTrack. The same steps as MoveAlongTrack
 // on two lanes, blended by rearBlend (here) and frontBlend (one step ahead).
 // What the original needed: the two lanes' points as one array (its 24-byte

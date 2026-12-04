@@ -215,6 +215,7 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000D6980
 // Status: matching
+// Quality: stand-in (the owner's angles written through int casts over its float members)
 // Puts the object on its first point, still, and clears the sounds.
 void CBouncingWalker::State0() {
 	CPointWalker::State0();
@@ -232,7 +233,7 @@ void CBouncingWalker::State0() {
 
 // Address: 0x000D6A00
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (a method of another class called on g_missionGeometry through a cast, and a float parameter passed as a UINT through a cast)
 // The parameters are cast in place, not held in a local: with a local
 // pointer the allocator reuses eax for the limit and takes ecx for
 // &position4, so the helper object is loaded after the address; cast in
@@ -365,7 +366,7 @@ void CBouncingWalker::QueueFootQueries() {
 
 // Address: 0x000D6D80
 // Status: matching
-// Quality: stand-in (the fall speed of a corner in the air is read once through a pointer local, only to place its load behind the copy)
+// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load, a float copied as a DWORD through casts, and the owner's angles read through int casts)
 // FindHitWithFlags is an CPointWalker member that ignores this (the original
 // passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
 // computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be

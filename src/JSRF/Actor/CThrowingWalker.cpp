@@ -252,6 +252,7 @@ void CThrowingWalker::State2() {
 
 // Address: 0x000DBFA0
 // Status: matching
+// Quality: stand-in (the owner's angles copied into an int array through Angles casts)
 // One store of the yaw at the bottom and no return: the compiler copies that
 // last statement to the paths that reach it, and the copy on the unequal
 // path loads the owner again.

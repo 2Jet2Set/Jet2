@@ -17,6 +17,7 @@ The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // What the machine reads of the second model
+// Layout: stand-in (a padded view of the model with more fields, cast over the models)
 struct TagWalkerModel : EnemyModel {
 	DWORD unused_0x80;
 	DWORD unused_0x84;
@@ -364,6 +365,7 @@ CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 
 // Address: 0x000EDF40
 // Status: matching
+// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else, on a padded view of the model)
 void CTagWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -441,6 +443,7 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000EE220
 // Status: matching
+// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else, on a padded view of the model)
 void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {

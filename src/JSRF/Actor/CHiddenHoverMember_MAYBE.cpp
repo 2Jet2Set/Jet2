@@ -146,6 +146,7 @@ int __cdecl PlayObjectsSound(int event, int position) {
 
 // Address: 0x000E2BF0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 // Slot 16: as the base class, with its own tag and collider; it stays hidden
 // (flag 0x1000) until it is hit.
 void CHiddenHoverMember_MAYBE::State0() {
@@ -188,7 +189,7 @@ void CHiddenHoverMember_MAYBE::State0() {
 
 // Address: 0x000E2D60
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the results cast to EnemyContact and back to ColliderResult, and an integer angle passed as a float through a cast)
 // Slot 35: while hidden, looks for the contact of the collider that comes
 // from the player (kind 0) and, when the player is boosting, throws the
 // object away from it: like CHiddenBird_MAYBE::HandleContacts.

@@ -71,6 +71,7 @@ int __cdecl HoverEventSound(int event, int position) {
 
 // Address: 0x000F5E70
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts, the sphere copied through a D3DVECTOR4 cast, and the shadow model read through pointer casts)
 CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags, HoverRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	switch (lpParent->kind) {
@@ -208,6 +209,7 @@ void CHoverMember_MAYBE::Exec1Default() {
 
 // Address: 0x000F4DD0
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts)
 // Draw of the passes 7 (the sort key) and 8 (the model), as in
 // CPathEnemy::DrawListDefault. The call on the model is written in both
 // branches of the 0x1000 test, with the model in a local.
@@ -273,6 +275,7 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000F4FF0
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts)
 // The same draw without the hide flags, with an animation that runs on.
 void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -328,6 +331,7 @@ inline void CHoverMember_MAYBE::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000F51A0
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 // Slot 16: puts the object at the place it starts and registers its tag and
 // its collider.
 void CHoverMember_MAYBE::State0() {
@@ -777,6 +781,7 @@ void CHoverMember_MAYBE::AdvanceTarget() {
 
 // Address: 0x000F59B0
 // Status: matching
+// Quality: stand-in (floats zeroed and copied as DWORDs through casts)
 // Moves the object along the ground: looks for stage geometry from the
 // position to the end point and falls when there is none.
 void CHoverMember_MAYBE::MoveAlongGround() {

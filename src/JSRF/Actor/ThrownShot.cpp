@@ -39,6 +39,7 @@ static D3DVECTOR g_trailAxis = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x000E69E0
 // Status: matching
+// Quality: stand-in (an int angle array copied through D3DVECTOR casts)
 // Initializes the thrown object and fills its trail with the transformed place.
 // VC7 lowers the loop assigning the same local vector to every entry to one
 // explicit vector store followed by a forward, overlapping rep-movsd copy.

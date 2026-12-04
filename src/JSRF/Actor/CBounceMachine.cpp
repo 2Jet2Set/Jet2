@@ -254,6 +254,7 @@ CBounceMachine::~CBounceMachine() {
 
 // Address: 0x000DE8A0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Plays the state, checks the collision of the frame and keeps the tag and the
 // sound of the owner.
 void CBounceMachine::Update() {
@@ -335,7 +336,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 
 // Address: 0x000DCFF0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, floats copied as DWORDs through casts, and the angles reached through the ANGLES cast)
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -412,7 +413,7 @@ void CBounceMachine::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, floats copied as DWORDs through casts, and the angles reached through the ANGLES cast)
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -513,6 +514,7 @@ void CBounceMachine::PlaceAtStart() {
 
 // Address: 0x000DD7A0
 // Status: matching
+// Quality: stand-in (a method of another class called on g_missionGeometry through a cast)
 // State 1: waits until the nodes of the path no longer wait for the object,
 // then starts walking.
 void CBounceMachine::WaitForPath() {
@@ -676,6 +678,7 @@ void CBounceMachine::State8() {
 
 // Address: 0x000DEDC0
 // Status: matching
+// Quality: stand-in (the parameter block read at a bare index through a float cast)
 // State 9.
 void CBounceMachine::State9() {
 	if (this->owner->timer == 0) {
@@ -695,6 +698,7 @@ void CBounceMachine::State9() {
 
 // Address: 0x000DEE50
 // Status: matching
+// Quality: stand-in (the parameter block read at a bare index through a float cast, and the angles reached through the ANGLES cast)
 // The end of the state is written on each path that reaches it: at the test
 // of the steps, behind the inner test and in the else of the first. The
 // copies merge, but the one at the steps takes a scratch register for the
@@ -781,6 +785,7 @@ void CBounceMachine::EndChase() {
 
 // Address: 0x000DD830
 // Status: matching
+// Quality: stand-in (a method of another class called on the owner through a cast)
 // State 12. The flag update is written in each branch (VC7 merges the store);
 // a flags local updated in the branches puts the owner in ecx, not eax.
 void CBounceMachine::CheckKey_MAYBE() {
@@ -1019,6 +1024,7 @@ void CBounceMachine::State28() {
 
 // Address: 0x000DD9D0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 30: once the animation has reached 0x17, starts the effect on the
 // ground below the owner. The vertex is only partly set (x and z are
 // whatever the stack held) in the original.
@@ -1059,6 +1065,7 @@ void CBounceMachine::State31() {
 
 // Address: 0x000DE3D0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 32: once the owner has landed (or has fallen far enough) it is
 // knocked out: the effect starts and the tag is taken away.
 void CBounceMachine::State32() {
@@ -1124,6 +1131,7 @@ void CBounceMachine::State33() {
 
 // Address: 0x000DE510
 // Status: matching
+// Quality: stand-in (the hit cast to its own type, its depth written through a float cast, and the angles reached through the ANGLES cast)
 // The contact of kind 9 (a wall hit from the side or from the front): takes
 // the direction away from the wall as the push, picks the bounce by the angle
 // between the push and the direction in which the owner faces (0.7 is about
@@ -1183,6 +1191,7 @@ void CBounceMachine::BounceOffWall() {
 
 // Address: 0x000DE6C0
 // Status: matching
+// Quality: stand-in (the hit cast to its own type, and the angles reached through the ANGLES cast)
 // The contact of kind 0 (the ground or a wall that the owner walks into): the
 // owner is pushed back by the contact, or, when it runs fast into it, bounces
 // the same way as for kind 9. The speed starts at 0 so that one test decides
@@ -1316,6 +1325,7 @@ void CBounceMachine::BounceBackwards() {
 
 // Address: 0x000DDCB0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Walks the owner toward its point; TRUE while it is on the way, FALSE for the
 // frame in which it reaches the point (and takes the next).
 BOOL CBounceMachine::WalkToPoint() {

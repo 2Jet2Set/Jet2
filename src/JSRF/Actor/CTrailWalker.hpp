@@ -63,6 +63,7 @@ struct CTrailWalker : CMissionComponent_MAYBE {
 	BYTE                  pad_0x20[0x0C];
 	float                 light;                // 0x2C, light value
 	DWORD                 waypointCount;        // 0x30, the places of the mission record the walk goes through
+	// Layout: stand-in (a pointer to the places held as a DWORD and indexed by a raw stride of 0x18)
 	DWORD                 waypoints;            // 0x34, the places (0x18 bytes each)
 	int                   waypointIndex;        // 0x38, the place the walk is heading to
 	int                   waypointStep;         // 0x3C, +1 or -1: the way through the places

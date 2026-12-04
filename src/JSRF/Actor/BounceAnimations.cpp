@@ -583,6 +583,7 @@ void CBounceMachine::Animation3() {
 
 // Address: 0x000E01C0
 // Status: matching
+// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Animation 4: like animation 3 with the overlay 16; when it stands, the
 // turn of the owner picks between animation 19 and 32.
 void CBounceMachine::Animation4() {

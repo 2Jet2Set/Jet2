@@ -12,6 +12,7 @@ extern AimingWalkerState g_aimingStates[13];
 
 // Address: 0x000E1450
 // Status: matching
+// Quality: stand-in (the pose read into a float array cast to AnimPose, the blend pose cast through short, and the angles reached through the ANGLES cast)
 // Runs the state of the mode (the machine starts the attack when the player is
 // in front of it), then the animation, the collider, the tag and the sounds.
 void CAimingWalker::Animate_MAYBE() {
@@ -110,6 +111,7 @@ void CAimingWalker::State2() {
 
 // Address: 0x000E17D0
 // Status: matching
+// Quality: stand-in (the angles reached through the ANGLES cast)
 // State 4: turns toward the player; state 2 once the player is within the
 // range at the other end of the animation of the point.
 void CAimingWalker::State4() {
@@ -136,6 +138,7 @@ void CAimingWalker::State4() {
 
 // Address: 0x000E18D0
 // Status: matching
+// Quality: stand-in (the angles reached through the ANGLES cast)
 // State 5: turns toward the player.
 void CAimingWalker::State5() {
 	if (!(this->owner->flags & 0x4000000)) {

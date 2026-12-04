@@ -185,7 +185,7 @@ extern PathEnemyState g_walkerAnimationStates[30];
 
 // Address: 0x000F4820
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere copied through a cast to D3DVECTOR4)
 CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 3, 0, 0);
@@ -229,6 +229,7 @@ CFlockWalker_MAYBE::~CFlockWalker_MAYBE() {
 
 // Address: 0x000F4A50
 // Status: matching
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
 // Makes the flock of a mission object.
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable

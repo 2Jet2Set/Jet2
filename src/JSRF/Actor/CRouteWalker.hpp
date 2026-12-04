@@ -43,6 +43,7 @@ struct RouteWalkerParams {
 };
 
 // The parameters of the walk of the flock (RouteWalkerParams and one more word)
+// Layout: stand-in (a second declaration of RouteWalkerParams, cast to and from it)
 struct FlockRouteParams {
 	int   waitFrames;
 	float walkSpeed;
@@ -72,6 +73,7 @@ struct FlockRouteParams {
 // The parameters of the state machine of the flock (MissionStateParams
 // without its last word); the word at 0x10 is set to the walk's 0x48 by the
 // factory
+// Layout: stand-in (a second declaration of MissionStateParams, cast to and from it)
 struct FlockStateParams {
 	int    frames;
 	int    interval_MAYBE;
@@ -82,12 +84,14 @@ struct FlockStateParams {
 
 // What PlaceOnFloor reads of the contact below the object: the point and the
 // normal of a stage contact (0x2C, 0x48) and of an object contact (0x50, 0x6C)
+// Layout: stand-in (a padded view of SegmentStageHit)
 struct FloorStageHit {
 	BYTE      pad_0x00[0x2C];
 	D3DVECTOR point;     // 0x2C
 	BYTE      pad_0x38[0x48 - 0x38];
 	D3DVECTOR normal;    // 0x48
 };
+// Layout: stand-in (a padded view of SegmentObjectHit)
 struct FloorObjectHit {
 	BYTE      pad_0x00[0x50];
 	D3DVECTOR point;     // 0x50
@@ -97,12 +101,14 @@ struct FloorObjectHit {
 
 // The folded body RetNull2Arg (0x00157F10, returns 0), called on the
 // helper object of the stage
+// Layout: stand-in (a made-up class whose method stands for a folded body, called on other objects through casts)
 struct ReturnsNull_MAYBE {
 	UINT RetNull2Arg(void * point, UINT key);
 };
 
 // The folded body methodReturnTrue (0x00033800, returns 1 and drops one
 // argument), called on a mission object
+// Layout: stand-in (a made-up class whose method stands for a folded body, called on other objects through casts)
 struct ReturnsTrue_MAYBE {
 	BOOL methodReturnTrue(UINT key);
 };

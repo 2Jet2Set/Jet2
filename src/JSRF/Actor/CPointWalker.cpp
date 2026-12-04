@@ -31,6 +31,7 @@ void CPointWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000CD210
 // Status: matching
+// Quality: stand-in (the owner's angles passed through an int cast over its float members)
 // Puts the object on the first point of the list, facing the second.
 void CPointWalker::State0() {
 	this->index = 1;
@@ -107,6 +108,7 @@ BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * directi
 
 // Address: 0x000CD440
 // Status: matching
+// Quality: stand-in (the owner's angles passed through int casts over its float members)
 // Walks toward the current point; goes to the next (backwards or forwards,
 // wrapping) when the slot 12 says the point is reached.
 float CPointWalker::WalkTowardPoint() {
@@ -128,6 +130,7 @@ float CPointWalker::WalkTowardPoint() {
 
 // Address: 0x000CD4F0
 // Status: matching
+// Quality: stand-in (the owner's angles passed through int casts over its float members)
 // The same walk in the XZ plane.
 float CPointWalker::WalkTowardPointXZ() {
 	D3DVECTOR toPoint;

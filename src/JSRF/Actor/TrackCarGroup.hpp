@@ -194,6 +194,7 @@ void __fastcall RotateCoord(int * angles, int unused);
 int TestModelVisible(struct Progress * model, float * out);
 
 // The mesh node of a model (0x14 holds its translation)
+// Layout: stand-in (a padded view of the mesh node, returned for a ProgressMesh)
 struct CarMeshNode {
 	BYTE      pad_0x00[0x14];
 	D3DVECTOR translation; // 0x14

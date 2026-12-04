@@ -32,6 +32,7 @@ struct ThrowingWalkerFile {
 
 // What the machine reads of its parameters (0x2C bytes, g_shotParams); the
 // base reads the first words as PointWalkParams
+// Layout: stand-in (a second declaration of PointWalkParams, cast from the base's pointer)
 struct ThrowingWalkerParams {
 	float speedUpStep;   // 0x00, the step up of the speed
 	float speedDownStep;   // 0x04, the step down
@@ -60,6 +61,7 @@ struct ThrowingWalkerRecord {
 };
 
 // The object collision as the machine reads it
+// Layout: stand-in (a padded view of the object collision node, cast over it)
 struct ThrowingWalkerCollision {
 	BYTE pad_0x00[0x0C];
 	int  kind_MAYBE;   // 0x0C, 0x2C for the one that matters

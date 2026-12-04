@@ -181,7 +181,7 @@ extern PathEnemyState g_birdAnimationStates[];
 
 // Address: 0x000E1C10
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere copied through a cast to D3DVECTOR4)
 CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -225,6 +225,7 @@ CBird::~CBird() {
 
 // Address: 0x000E1E40
 // Status: matching
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the

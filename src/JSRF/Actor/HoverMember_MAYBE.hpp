@@ -113,6 +113,7 @@ struct CHoverMember_MAYBE : CActBase, CPathNode {
 	Motion *       savedPose;      // 0x150
 	float                frame;          // 0x154
 	float                blendFromFrame;      // 0x158, the frame of blendFrom
+	// Layout: stand-in (float members declared as ints and handed on through float pointer casts)
 	int                  turnPoseTime;      // 0x15C
 	float                blendWeight;      // 0x160, the blend
 	BYTE                 pad_0x164[4];

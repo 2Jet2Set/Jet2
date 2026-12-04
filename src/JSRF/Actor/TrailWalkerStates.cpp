@@ -38,6 +38,7 @@ static TrailWalkerState g_motionStates[24] = {
 
 // Address: 0x000D5170
 // Status: matching
+// Quality: stand-in (the pose held in a void pointer and cast back at each call)
 // Runs the state (restarting its phase when it changed) and poses the model
 // with the animation, the blend and the overlay.
 void CTrailWalker::UpdateAnimation() {
@@ -73,7 +74,7 @@ void CTrailWalker::UpdateAnimation() {
 
 // Address: 0x000D52A0
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (a table index written as a byte offset divided by four, the trail flag read as an int through a cast over a float of the first point, and the owner's angles read through an int cast)
 // Blends in the extra animation while the owner does not face the way the
 // component does, and out when it does.
 void CTrailWalker::UpdateFacingBlend() {
@@ -121,7 +122,7 @@ void CTrailWalker::StartLoop() {
 
 // Address: 0x000D53C0
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (table indexes written as byte offsets divided by four, and the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::PlayLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -254,7 +255,7 @@ void CTrailWalker::StartChosenLoop() {
 
 // Address: 0x000D5710
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (table indexes written as byte offsets divided by four, and the trail flag read as an int through a cast over a float of the first point)
 // The animation stores and the phase test are written in both arms and merged by VC7: that keeps the zero in eax for the
 // whole function.
 void CTrailWalker::PlayOnceWithOverlay() {
@@ -299,7 +300,7 @@ overlay:
 
 // Address: 0x000D5800
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (table indexes written as byte offsets divided by four, and the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::ContinueLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -329,7 +330,7 @@ void CTrailWalker::ContinueLooping() {
 
 // Address: 0x000D58E0
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (table indexes written as byte offsets divided by four, and the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::PlayAfterRetract() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {

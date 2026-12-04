@@ -174,6 +174,7 @@ void CPathEnemy::Exec1Default() {
 
 // Address: 0x000C74B0
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts)
 // Three-way if/else for the flag at 0x24 reproduces the original branches. The
 // call on the model is written in both branches of the 0x1000 test, with the model
 // in a local: VC7 then hoists its push 0 above the alpha store and loads the model
@@ -248,6 +249,7 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 
 // Address: 0x000C7720
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts)
 // The call on the model is written in both branches, as in DrawListDefault.
 void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -303,6 +305,7 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 
 // Address: 0x000C7910
 // Status: matching
+// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Reset() {
 	this->FaceTarget();
 	this->lastPosition = this->origin;
@@ -1063,6 +1066,7 @@ void CPathEnemy::BounceLeft() {
 
 // Address: 0x000C8500
 // Status: matching
+// Quality: stand-in (floats copied as DWORDs through casts)
 // The closing stores are in the order that gives the original's schedule.
 BOOL CPathEnemy::TryPickUpPlayer() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);

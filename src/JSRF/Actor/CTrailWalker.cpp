@@ -162,7 +162,7 @@ void CTrailWalker::FadeOut() {
 
 // Address: 0x000D17F0
 // Status: matching
-// Quality: stand-in (the trail flag enters the arm of the boosting player by a goto, for the order of the two arms)
+// Quality: stand-in (the trail flag is read as an int through a cast over a float of the first point, and enters the arm of the boosting player by a goto, for the order of the two arms)
 // The trail flag jumps into the arm of the mask 2 and the player test falls into it: written with ||, VC7 lays the other
 // arm first. The bounds are copied field by field (the struct copy goes through a pointer), PathBounds is the
 // CSysColiManager method.
@@ -563,7 +563,7 @@ void CTrailWalker::DeleteEffects() {
 
 // Address: 0x000D27F0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and the extra model read through void pointer casts)
 CTrailWalker::CTrailWalker(CFlock * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xB, 0, 0);
 	this->models = file->models;
@@ -744,7 +744,7 @@ void CTrailWalker::AdvanceStage() {
 
 // Address: 0x000D3B30
 // Status: matching
-// Quality: stand-in (the target is assigned by a comma expression inside the condition, only for the register its address forms in)
+// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point, the waypoint reached by a raw stride of 0x18, and the target assigned by a comma expression inside the condition only for the register its address forms in)
 // The target is assigned inside the condition: a plain argument expression or a
 // local initialized up front forms the address in edx, not eax.
 void CTrailWalker::WaitForTurn() {
@@ -782,6 +782,7 @@ void CTrailWalker::StartTrail() {
 
 // Address: 0x000D3C50
 // Status: matching
+// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point, and the waypoint reached by a raw stride of 0x18)
 void CTrailWalker::ExtendTrail() {
 	D3DVECTOR * target = (D3DVECTOR *)(this->waypoints + this->waypointIndex * 0x18);
 	CFlock * owner = this->owner;
@@ -830,6 +831,7 @@ void CTrailWalker::RetractTrail() {
 
 // Address: 0x000D3DB0
 // Status: matching
+// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::ReturnToWalk() {
 	if (this->phase == 2) {
 		this->state = STATE_ADVANCE_STAGE;
@@ -996,6 +998,7 @@ void CTrailWalker::ReturnToStage() {
 
 // Address: 0x000D4200
 // Status: matching
+// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::RecoverB() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += this->owner->verticalSpeed;
@@ -1010,6 +1013,7 @@ void CTrailWalker::RecoverB() {
 
 // Address: 0x000D4250
 // Status: matching
+// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::RecoverA() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += this->owner->verticalSpeed;
@@ -1071,6 +1075,7 @@ void CTrailWalker::WaitKnockedDownB() {
 
 // Address: 0x000D43D0
 // Status: matching
+// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point)
 void CTrailWalker::ThrownUp() {
 	this->position.y += this->owner->verticalSpeed;
 	this->ShortenTrail(3);
@@ -1161,7 +1166,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000D2D80
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and the trail flag read as an int through a cast over a float of the first point)
 // Slot 2: draws the model (pass 8) with its shadow and the extra model, or
 // takes the position of the model in view space (pass 7).
 void CTrailWalker::Draw(unsigned phase) {
@@ -1234,7 +1239,7 @@ void CTrailWalker::Draw(unsigned phase) {
 
 // Address: 0x000D3040
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and the trail flag read as an int through a cast over a float of the first point)
 // Slot 3: as slot 2 without the sounds, the tag and the pose.
 void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);

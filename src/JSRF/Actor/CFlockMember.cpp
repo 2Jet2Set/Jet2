@@ -171,6 +171,7 @@ int __cdecl PlayFlockSound(int event, int position) {
 
 // Address: 0x000D4F40
 // Status: matching
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -215,7 +216,7 @@ extern PathEnemyState g_flockAnimationStates[30];
 
 // Address: 0x000D4590
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
+// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere copied through a cast to D3DVECTOR4)
 CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 4, 0, 0);
@@ -306,6 +307,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 
 // Address: 0x000D4860
 // Status: matching
+// Quality: stand-in (the contact passed as a ColliderResult through a cast, and the angles read through an int cast)
 // The boost test goes into a BOOL first: tested inline, VC7 lays the boost
 // block in front of the body of the hit of kind 0 with its own epilogues,
 // where the original aligns the loop (mov edi, edi) and puts that body first,

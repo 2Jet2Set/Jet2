@@ -253,6 +253,7 @@ void CKnockableObject::Exec0Default() {
 
 // Address: 0x000BFA20
 // Status: matching
+// Quality: stand-in (the flags of the stage results read at raw byte offsets with a magic stride)
 // The lift of state 1 is an if with one FAbs call per branch: a single call over a
 // ternary reserves the argument slot (`push ecx`) after the test against 0.5.
 // The test repeats the one of the condition above (always true here).

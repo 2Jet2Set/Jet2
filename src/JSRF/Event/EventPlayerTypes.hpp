@@ -451,6 +451,7 @@ struct Teleporter {
 };
 #include "../Actor/TeleporterMember.hpp"
 // CSysTeleporterManager (CSysTeleporterManager.hpp) with its fields spelled out
+// Layout: stand-in (a second declaration of CSysTeleporterManager with typed fields, cast over this in every method while the class declares them void)
 struct TeleporterManagerData {
 	void *                   vtable;
 	Teleporter *         teleporters;     // 0x04

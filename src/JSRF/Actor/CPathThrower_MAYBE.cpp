@@ -140,7 +140,7 @@ int __cdecl PlayGroupSound(int event, int position) {
 
 // Address: 0x000E45D0
 // Status: matching
-// Quality: stand-in (the sphere template is copied through a void pointer cast, only to hide the static from the alias analysis)
+// Quality: stand-in (the sphere template copied through a void pointer cast only to hide the static from the alias analysis, and the sphere reached by a raw byte offset)
 // The four words of g_drawSphereTemplate are read through a cast: the data is static here, and VC7 would otherwise move the loads
 // above the stores of the point before, as it may not when the data could alias them.
 CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PathRecord * record)
@@ -230,7 +230,7 @@ CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 
 // Address: 0x000E3930
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -304,7 +304,7 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000E3BB0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {

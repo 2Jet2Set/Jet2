@@ -148,7 +148,7 @@ int __cdecl PlayEventSound(int event, int soundPosition) {
 
 // Address: 0x000D7EC0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CStopWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -206,7 +206,7 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000D8130
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
