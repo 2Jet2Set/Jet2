@@ -96,6 +96,7 @@ struct EventEntityRecord {
 	UINT *   fovKeys;         // 0xBC
 	int *    fovEased;        // 0xC0
 	union {
+		// Layout: stand-in (the first member of the cue block named a second time through a union)
 		UINT            cueCount;   // count of the sound cues (and of the entries of EventEntity::soundHandles)
 		EventCues   cues;       // 0xC4
 	};
@@ -104,6 +105,7 @@ struct EventEntityRecord {
 	UINT *   lookSlot;        // 0xF0, index in EventEntity::look
 	int *    lookValue;       // 0xF4
 	union {
+		// Layout: stand-in (the first member of the effect block named a second time through a union)
 		UINT            effectCueCount;   // count of the entries of EventEntity::effectHandles
 		EventEffects effects;   // 0xF8
 	};
@@ -134,6 +136,7 @@ struct EventEntity {
 	int                     roll;
 	int                     pitch;
 	int                     heading;
+	// Layout: stand-in (the effect and sound handle arrays typed void *, allocated as floats and read through int casts)
 	void *                  effectHandles;    // allocated by the loader
 	void *                  soundHandles;    // allocated by the loader
 	int                     resource;    // index of the resource, -1 none
@@ -169,6 +172,7 @@ struct EaseKey {
 
 // What an event resource points at: the first field is an object whose
 // field 0x44 the loader sets
+// Layout: stand-in (a padded view of the part objects, cast to Progress wherever Progress's own calls are wanted)
 struct EventResourceObject {
 	virtual void UnusedSlot0() = 0;
 	virtual void UnusedSlot1() = 0;
@@ -287,6 +291,7 @@ struct EventData {
 	char ** names;            // 0x94, by resource: the file name
 	int *   partCount;        // 0x98, by kind: the number of parts
 	EventResource ** parts;   // 0x9C, by resource
+	// Layout: stand-in (pointers to part objects held as ints)
 	int *   extraParts;         // 0xA0, by kind
 	BYTE    pad_0xA4[0xBC - 0xA4];
 	int *   firstLookModels;         // 0xBC, by look: values of the first slot, from 4 on

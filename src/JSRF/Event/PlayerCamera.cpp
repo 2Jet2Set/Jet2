@@ -14,6 +14,7 @@ object before it (PlayerCameraModes.cpp), CPlayerInput the one behind it
 
 // Vector copies go through pointers (the original forms both addresses
 // first, then copies the three components)
+// Layout: stand-in (a one-line helper that only orders the address computations of a vector copy)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }

@@ -23,6 +23,7 @@ in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions)
 
 // Vector copies go through pointers (the original forms both addresses
 // first, then copies the three components)
+// Layout: stand-in (a one-line helper that only orders the address computations of a vector copy)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
@@ -31,9 +32,11 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 #define EASE_OUT(t) (1.0f - (1.0f - (t)) * (1.0f - (t)))
 
 
+// Layout: stand-in (a second view of the boost quad vertices cast over their real type)
 #define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern __declspec(align(8)) ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
+// Layout: stand-in (the fade quad reached one vertex into a three-vertex array declared over the data before it)
 #define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
 extern float g_boostBumpMatrix[];
 
@@ -45,6 +48,7 @@ extern int   g_texIndex;
 extern int   g_texIndexPerStage[4];
 
 extern CQuadBatch * g_quadBatch;
+// Layout: stand-in (a macro that casts g_quadBatch to the type it already has)
 #define OVERLAY_COM ((CQuadBatch *)g_quadBatch)
 
 
@@ -351,6 +355,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 
 // Slot 15: not in this object's code; folded into the identical body at
 // 0x000B3DE0 (a virtual call of slot 3).
+// Layout: stand-in (a virtual defined inline outside the class, behind its users, for where it is emitted)
 inline void PlayerCamera::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -670,6 +675,7 @@ void PlayerCamera::ExecMode2() {
 
 // Address: 0x000A3E50
 // Status: matching
+// Quality: stand-in (the yaw read as an int through a cast of the fifth entry of halfpipeAirYaws)
 // Entering mode 6: keeps the yaw, height and distance of the current eye
 // and of the point g_halfpipeAirEyeOffset behind the player, to blend between them.
 void PlayerCamera::EnterMode6() {
@@ -1038,6 +1044,7 @@ void PlayerCamera::SetViewportRect(D3DRECT * viewport) {
 
 // Address: 0x000A4C30
 // Status: matching
+// Quality: stand-in (the float step taken as an int and stored through an int cast of the member)
 // Starts a fade to the colour (A8R8G8B8) with the step per frame. The step
 // is a float (the constructor sets 1/60); CPlayer::SetCameraFade_MAYBE forwards it
 // as an int, so its bits are stored.
@@ -1068,6 +1075,7 @@ DWORD PlayerCamera::packVec4(D3DVECTOR4 * v) {
 }
 
 // Slot 12: not in this object's code; folded into the empty Nop1Arg.
+// Layout: stand-in (a virtual defined inline outside the class, behind its users, for where it is emitted)
 inline void PlayerCamera::DrawListFreezeCam(unsigned) {
 }
 
@@ -1199,6 +1207,7 @@ PlayerCameraModeFunc cameraModeFunctions[15] = {
 };
 
 // Address: 0x002155E8
+// Layout: stand-in (the screen sizes 640, 480 and their halves and quarters written in hex)
 D3DRECT g_viewportsByPlayerCount[5][4] = { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 } }, { { 0, 0, 0x140, 0x1e0 }, { 0x140, 0, 0x280, 0x1e0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0xa0, 0xf0, 0x1e0, 0x1e0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0, 0xf0, 0x140, 0x1e0 }, { 0x140, 0xf0, 0x280, 0x1e0 } } };
 
 // Address: 0x00215728

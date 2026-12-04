@@ -33,6 +33,7 @@ EventEntity::EventEntity(EventEntityRecord * record) {
 
 // Address: 0x0001E540
 // Status: matching
+// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 0x31 words)
 CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->flags_MAYBE, 0, 0x31 * sizeof(DWORD));
@@ -417,6 +418,7 @@ int CEventPlayer::FindResources(int entity, UINT frame, int * out) {
 
 // Address: 0x0001EDD0
 // Status: matching
+// Quality: stand-in (the animation's result declared as a padded local struct and the matrix passed through a CameraBlock cast, beside the real CameraBlock type)
 // Samples a scene segment of an actor: plays the scene animation at the
 // segment's frame, turned by the segment's angle and placed at its position
 // (or at the position of another actor), and keeps the five values the
@@ -1003,6 +1005,7 @@ void CEventPlayer::AdvanceFile2Animation(UINT entity) {
 
 // Address: 0x000201C0
 // Status: matching
+// Quality: stand-in (the first entry of the file's list read through a pointer-to-pointer cast)
 // Draws the first object of enemy file 0x12 turned to the direction of the
 // player source (the heading from its x and z), with additive blending
 // while it clears its animation.
@@ -1227,6 +1230,7 @@ void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animat
 
 // Address: 0x00020760
 // Status: matching
+// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // Sets up the first part by state (8, 13, 15 and 16; needs enemy file 12):
 // state 8 starts the animation and weights the four values 2 or 0 by the
 // kind; state 13 draws the first part again with additive blending and
@@ -1458,6 +1462,7 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020D70
 // Status: matching
+// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // Clears the draw flag of the first part and sets it up by state: 8 starts
 // the animation; 13 draws it again with the blend of enemy file 2; 15 and 16
 // move the second part up and show it.
@@ -1505,6 +1510,7 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020F10
 // Status: matching
+// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // When the actor is in the given state: the animation of the first part;
 // in state 13 also the blend of enemy file 0x11 (its fourth object).
 void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float frame) {
@@ -1535,6 +1541,7 @@ void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float 
 
 // Address: 0x00021010
 // Status: matching
+// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // As DrawMover25 with enemy file 0x10 (its fifth object, animation 3).
 void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
@@ -1715,6 +1722,7 @@ void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 
 // Address: 0x000214C0
 // Status: matching
+// Quality: stand-in (the camera target read from the DWORD scene values through a D3DVECTOR cast)
 // The curve lookups are written as in StepActors (see there); the next
 // key's value is the result when the two keys share a frame. The position of
 // the second actor is passed by two calls in an if/else (VC7 shares their
@@ -1996,6 +2004,7 @@ void CEventPlayer::UpdateSoundList() {
 
 // Address: 0x00021D90
 // Status: matching
+// Quality: stand-in (the three eye tables declared apart and read as one int[3][4] through a cast, and the model values held as int and cast to PlayerModel pointers)
 // The look values are handled by loops over the three slots: the clamp loop (`<= 2`, not unrolled) and the table
 // loop (`< 3`, unrolled; VC7 keeps look.value[0] and [1] in ecx/edx, refreshes them after the clamp store and
 // leaves [2] in memory). The three tables at 0x1EBDCC are one int[3][4]; the header declares them as three int[4],
@@ -2327,6 +2336,7 @@ void CEventPlayer::StepModelState(UINT entityIndex) {
 
 // Address: 0x00022530
 // Status: matching
+// Quality: stand-in (the player file's mesh read at the raw offset 8 through casts, and the pose pointers passed as int)
 // Steps an actor that plays a player model: places the model (PlacePlayerAt)
 // by the position and the angles of the actor, then plays the player
 // animation, blended from two resources when the actor has two, or the voice
@@ -2872,6 +2882,7 @@ DrawMoverFn g_drawMovers[27] = {
 };
 
 // Address: 0x001EBDCC
+// Layout: stand-in (one int[3][4] table of the eye, mouth and head parts declared as three int[4] arrays)
 int g_eyeParts[4] = { 1, 2, 3, 4 };
 
 // Address: 0x001EBDDC
@@ -2885,6 +2896,7 @@ int g_headParts_MAYBE[4] = {
 };
 
 // Address: 0x001EBE00
+// Layout: stand-in (the bank names held as DWORDs through casts of string pointers)
 DWORD g_soundBanks[57] = {
 	(DWORD)"SOUND_BANK_PLAYER_CMN_1P", (DWORD)"SOUND_BANK_PLAYER_CMN_2P", (DWORD)"SOUND_BANK_PLAYER_CMN_3P", (DWORD)"SOUND_BANK_PLAYER_CMN_4P", (DWORD)"SOUND_BANK_PLAYER_1P", (DWORD)"SOUND_BANK_PLAYER_2P", (DWORD)"SOUND_BANK_PLAYER_3P", (DWORD)"SOUND_BANK_PLAYER_4P",
 	(DWORD)"SOUND_BANK_SYSTEM", (DWORD)"SOUND_BANK_DJK", (DWORD)"SOUND_BANK_PLAYER_CMN", (DWORD)"SOUND_BANK_PLAYER_BEAT", (DWORD)"SOUND_BANK_PLAYER_GUM", (DWORD)"SOUND_BANK_PLAYER_CORN", (DWORD)"SOUND_BANK_PLAYER_COMBO", (DWORD)"SOUND_BANK_PLAYER_BOOGIE",
@@ -2903,6 +2915,7 @@ float g_file14Position_MAYBE[3] = { 144.77585f, -658.3994f, 46.67175f };
 float g_sphereOffsetMesh2_MAYBE[3] = { -0.002f, 2.026f, -0.0081f };
 
 // Address: 0x001EBEFC
+// Layout: stand-in (a three-float offset declared nine long to fill the space before the next data)
 float g_sphereOffsetMesh1_MAYBE[9] = { -0.002f, 0.3996f, -0.6527f };
 
 extern LightStack g_lightStack;
