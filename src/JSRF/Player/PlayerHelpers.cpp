@@ -1760,9 +1760,9 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 		(&this->someAngleYZ)[i] = (&member->startAngleX)[i];
 	}
 	this->movementState = member->movementState;
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->triangleOffset.x = 0;
 	this->triangleOffset.y = 0;
@@ -1875,7 +1875,7 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->slopeAngle = NULL;
 	this->dashTimer = 0;
 	this->dashCooldown = 0;
-	*(int *)&this->surfaceFlags = 0;
+	this->surfaceFlags = 0;
 	this->slideSlopeAngle = 0;
 	this->idleTimer = 0;
 	this->angleFromUp = 0;
@@ -1887,9 +1887,9 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->stageAttribute = 0;
 	this->onGround = 0;
 	this->groundAttribute = 0;
-	this->groundPoint = 0;
-	this->groundPointFrames_MAYBE = 0;
-	this->groundPointWeight_MAYBE = 0;
+	this->groundPoint.x = 0.0f;
+	this->groundPoint.y = 0.0f;
+	this->groundPoint.z = 0.0f;
 	this->airTop = 0.0f;
 	this->jumpHeld = 0;
 	this->airPhase = 0;
@@ -1966,9 +1966,9 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->wallSegment = 0;
 	this->wallT = 0.0f;
 	this->wallForward = 0;
-	this->wallPoint = 0;
-	this->wallFrames_MAYBE = 0;
-	this->wallFramesMax_MAYBE = 0;
+	this->wallPoint.x = 0.0f;
+	this->wallPoint.y = 0.0f;
+	this->wallPoint.z = 0.0f;
 	this->wallPath = 0;
 	this->wallObjectPath = 0;
 	this->vsItemPicture = 0;

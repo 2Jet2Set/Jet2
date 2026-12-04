@@ -32,7 +32,7 @@ int CPlayer::MoveWallRide(int * out) {
 	CollisionContact contacts[20];
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	SetTranslateTransformedCoord((float *)&this->triangleMoveX);
+	SetTranslateTransformedCoord(&this->triangleMove.x);
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->angleY);
 	RotateX(-this->savedPitch);
@@ -40,9 +40,9 @@ int CPlayer::MoveWallRide(int * out) {
 	SetTranslateTransformed(0.0f, 0.0f, this->speedForwards);
 	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x108));
 	PopMatrix();
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -197,9 +197,9 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
 	PopMatrix();
 moved:
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;

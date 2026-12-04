@@ -672,7 +672,6 @@ void PlayerCamera::ExecMode2() {
 
 // Address: 0x000A3E50
 // Status: matching
-// Quality: stand-in (the yaw read as an int through a cast of the fifth entry of halfpipeAirYaws)
 // Entering mode 6: keeps the yaw, height and distance of the current eye
 // and of the point g_halfpipeAirEyeOffset behind the player, to blend between them.
 void PlayerCamera::EnterMode6() {
@@ -684,7 +683,7 @@ void PlayerCamera::EnterMode6() {
 	SetTranslateTransformedCoord(&player->position.x);
 	RotateX(player->angleX);
 	RotateZ(player->angleZ);
-	RotateY(*(int *)&player->halfpipeAirYaws[4] + 0x8000);
+	RotateY(player->halfpipeAirYaws[1] + 0x8000);
 	TransformVertex(&p.x, &g_halfpipeAirEyeOffset.x);
 	PopMatrix();
 	from.x = this->trackingCameraPos.x - player->position.x;

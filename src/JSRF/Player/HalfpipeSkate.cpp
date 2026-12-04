@@ -204,7 +204,7 @@ void CPlayer::halfpipeAir() {
 		HALFPIPE(this)->wallHeading = heading - 0x4000;
 	}
 	AIR(this)->railSearchY_MAYBE = this->position.y;
-	HALFPIPE(this)->triangleOffset = HALFPIPE(this)->triangleMoveX;
+	HALFPIPE(this)->triangleOffset = this->triangleMove;
 	HALFPIPE(this)->bodyPoint5 = this->position;
 	HALFPIPE(this)->bodyPoint6 = this->position;
 	AIR(this)->jumpHeld = 1;

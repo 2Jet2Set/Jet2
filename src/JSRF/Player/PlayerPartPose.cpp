@@ -92,9 +92,9 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 		slot++;
 	} while (i < 0x1720);
 	i = 0;
-	int * many = this->animationFiles;
+	Motion * * many = this->animationFiles;
 	do {
-		*many = (int)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 4, i);
+		*many = (Motion *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 4, i);
 		i++;
 		many++;
 	} while (i < 0x149);
@@ -120,8 +120,8 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, animation, 0.0f);
 	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->previousPose, 0, animation, 0.0f);
 	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->pose, 0, animation, 0.0f);
-	*(void **)&this->scratchPoseD_MAYBE = NewAnimation(animation, 1);
-	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, (Motion *)*(void **)&this->scratchPoseD_MAYBE, 0, animation, 0.0f);
+	this->scratchPoseD_MAYBE = NewAnimation(animation, 1);
+	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseD_MAYBE, 0, animation, 0.0f);
 }
 
 // Frees the poses that attachCurrentPlayerFiles_MAYBE made.
@@ -137,7 +137,7 @@ void CPlayer::FreePoses() {
 	operator_delete_wrapper(this->slowSkatePose);
 	operator_delete_wrapper(this->fastSkatePose);
 	operator_delete_wrapper(this->scratchPoseC_MAYBE);
-	operator_delete_wrapper(*(void **)&this->scratchPoseD_MAYBE);
+	operator_delete_wrapper(this->scratchPoseD_MAYBE);
 }
 
 // Every 60 frames of frameCounter the first of the three values at 0xF8C falls

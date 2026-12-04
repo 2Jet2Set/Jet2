@@ -568,7 +568,7 @@ void CPlayer::UpdateSkate() {
 				this->idleTimer = 0;
 			} else {
 				this->idleTimer++;
-				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm((D3DVECTOR *)&this->triangleMoveX) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
+				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm(&this->triangleMove) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
 					this->standingIdle_MAYBE = 1;
 				}
 			}

@@ -149,7 +149,6 @@ void CPlayer::StartLanding() {
 // the floating-point branches.
 // Address: 0x00099FC0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPlayer::SetAirTurn() {
 	int turn = this->slopeAngle;
 	this->angleX = 0;
@@ -162,7 +161,7 @@ void CPlayer::SetAirTurn() {
 		AIR(this)->pitch = turn;
 		return;
 	}
-	if (*(UINT *)&this->surfaceFlags & 0x2000) {
+	if (this->surfaceFlags & 0x2000) {
 		AIR(this)->pitch = -turn;
 		return;
 	}
@@ -685,7 +684,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	this->bodyPoint5 = this->position;
 	this->bodyPoint6 = this->position;
 	AIR(this)->railSearchY_MAYBE = this->position.y;
-	HALFPIPE(this)->triangleOffset = HALFPIPE(this)->triangleMoveX;
+	HALFPIPE(this)->triangleOffset = this->triangleMove;
 	HALFPIPE(this)->triangleOffset.y = 0;
 }
 

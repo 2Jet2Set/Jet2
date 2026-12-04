@@ -38,10 +38,10 @@ Motion * CPlayer::EntryAnimation(int animationId, int ignoreTired) {
 	if (this->stamina < this->stats->tiredStamina || this->tiredTimer > 0) {
 		int index = g_playerAnimEntries[animationId].tiredFileIndex;
 		if (index >= 0 && ignoreTired == 0) {
-			return (Motion *)this->animationFiles[index];
+			return this->animationFiles[index];
 		}
 	}
-	return (Motion *)this->animationFiles[g_playerAnimEntries[animationId].fileIndex];
+	return this->animationFiles[g_playerAnimEntries[animationId].fileIndex];
 }
 
 // Index of that animation (-1 for a negative id). The non-negative test is the outer if
@@ -74,13 +74,13 @@ Motion * CPlayer::EntryAnimationVariant(int animationId, int variant) {
 		break;
 	case 2:
 		if (g_playerAnimEntries[animationId].leanLeftFileIndex >= 0) {
-			return (Motion *)this->animationFiles[g_playerAnimEntries[animationId].leanLeftFileIndex];
+			return this->animationFiles[g_playerAnimEntries[animationId].leanLeftFileIndex];
 		}
 		break;
 	}
 	index = g_playerAnimEntries[animationId].fileIndex;
 done:
-	return (Motion *)this->animationFiles[index];
+	return this->animationFiles[index];
 }
 
 // Address: 0x000A0240

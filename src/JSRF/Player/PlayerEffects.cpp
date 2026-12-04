@@ -189,7 +189,6 @@ CPlayerEffects::~CPlayerEffects() {
 // copy in the 0x800 and 4 groups is dead in the original too.
 // Address: 0x00094AB0
 // Status: matching
-// Quality: stand-in (the ground point read as a D3DVECTOR through a cast over three int members)
 void CPlayerEffects::Exec1Default() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -290,11 +289,11 @@ void CPlayerEffects::Exec1Default() {
 			strength = player->speedForwards * 0.61714286f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.1f);
-			keepEffect(effects, &this->handles[18], &this->active[18], player->onGround != 0 && player->groundAttribute == 1, 0x1A, (D3DVECTOR *)&player->groundPoint, NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[19], &this->active[19], player->onGround != 0 && player->groundAttribute == 0, 0x19, (D3DVECTOR *)&player->groundPoint, NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[18], &this->active[18], player->onGround != 0 && player->groundAttribute == 1, 0x1A, &player->groundPoint, NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[19], &this->active[19], player->onGround != 0 && player->groundAttribute == 0, 0x19, &player->groundPoint, NULL, NULL, TRUE, strength);
 		} else {
-			keepEffect(effects, &this->handles[18], &this->active[18], FALSE, 0x1A, (D3DVECTOR *)&player->groundPoint, NULL, NULL, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[19], &this->active[19], FALSE, 0x19, (D3DVECTOR *)&player->groundPoint, NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[18], &this->active[18], FALSE, 0x1A, &player->groundPoint, NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[19], &this->active[19], FALSE, 0x19, &player->groundPoint, NULL, NULL, TRUE, 0.0f);
 		}
 	}
 	if (getMissionFlags5Inverted() & 0x2000) {

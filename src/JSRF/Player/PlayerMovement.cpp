@@ -359,7 +359,7 @@ void CPlayer::TakePickups() {
 
 // Address: 0x0008EAA0
 // Status: matching
-// Quality: stand-in (members passed through casts to other types, raw byte offsets into the character file, and the surface flags read as a UINT through a cast over a byte member)
+// Quality: stand-in (members passed through casts to other types, and raw byte offsets into the character file)
 // Moves the player one step (speedForwards along its heading, plus the push
 // out of the stage) and resolves the contacts of the five body points; on a
 // contact *angle gets the heading to take (from from, or from the new
@@ -383,7 +383,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	RotateY(this->angleY);
 	TransformVertex(&body.x, (float *)this->somePlayerFile1);
 	PopMatrix();
-	SetTranslateTransformedCoord((float *)&this->triangleMoveX);
+	SetTranslateTransformedCoord(&this->triangleMove.x);
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
@@ -391,9 +391,9 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	TranslateZ(this->speedForwards);
 	TransformVertex(&next.x, NULL);
 	PopMatrix();
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -454,7 +454,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 			}
 		}
 	}
-	if (*(UINT *)&this->surfaceFlags & 0x200) {
+	if (this->surfaceFlags & 0x200) {
 		this->FindFreePlace(&pos, angles);
 		result = 0;
 	} else if (result == 1) {
@@ -484,7 +484,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file and the parameter block, the wall probe read as floats through casts over a byte array, and gotos that only shape the code)
+// Quality: stand-in (raw byte offsets into the character file and the parameter block, and gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -520,9 +520,9 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	SetTranslateTransformed(0.0f, this->someSpeed, this->speedForwards);
 	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
 	PopMatrix();
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -646,11 +646,11 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			RotateX(-this->pitch);
 			SetTranslateTransformedCoord((float *)(this->somePlayerFile1 + 0x108));
 			TransformVertex(&points[0].x, NULL);
-			probeOffset.x = *(float *)&this->stats->move[this->invincible].wallProbe[0]; // +0x134
+			probeOffset.x = this->stats->move[this->invincible].wallProbe[0]; // +0x134
 			probeOffset.y = 0.0f;
 			probeOffset.z = 0.0f;
 			TransformVertex(&points[1].x, &probeOffset.x);
-			probeOffset.x = -*(float *)&this->stats->move[this->invincible].wallProbe[0];
+			probeOffset.x = -this->stats->move[this->invincible].wallProbe[0];
 			probeOffset.y = 0.0f;
 			probeOffset.z = 0.0f;
 			TransformVertex(&points[2].x, &probeOffset.x);
@@ -677,9 +677,9 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			}
 			vertical.y = 0.0f;
 			vNormalized(&vertical, &vertical);
-			wallPos.x = vertical.x * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.x; // +0x138
-			wallPos.y = vertical.y * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.y;
-			wallPos.z = vertical.z * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.z;
+			wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x; // +0x138
+			wallPos.y = vertical.y * this->stats->move[this->invincible].wallProbe[1] + offset.y;
+			wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
 			if (this->lastWallPlane != 0 && vDot(&(this->lastWallPlane)->normal, &(&this->surfacePlane)->normal) > 0.0f) {
 				if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) goto wallDone;
 				delta.x = offset.x - projection.x;
@@ -743,9 +743,9 @@ int CPlayer::AdvanceGrind(int * angle) {
 	RotateY(this->angleY);
 	TransformVertex(&rail.base.x, NULL);
 	PopMatrix();
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;

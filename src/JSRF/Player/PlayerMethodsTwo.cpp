@@ -16,7 +16,6 @@ void  __fastcall vSub(D3DVECTOR * u, D3DVECTOR * v);
 
 // Address: 0x000870B0
 // Status: matching
-// Quality: stand-in (the ground point written as a D3DVECTOR through a cast over an int member)
 // Finds the ground below a point (from 5 above to 1 below it, in the frame
 // of the angles) and keeps the point and the surface kind.
 void CPlayer::FindGround(D3DVECTOR * position, int * angles) {
@@ -42,10 +41,10 @@ void CPlayer::FindGround(D3DVECTOR * position, int * angles) {
 	if (g_collisionManager.TraceSegment(&this->stageQuery.results, &from, &to, &probe, 0x40, -1)) {
 		void * hit;
 		if (g_collisionManager.NearestContact(&probe, &hit)) {
-			*(D3DVECTOR *)&this->groundPoint = ((SegmentObjectHit *)hit)->tri.point;
+			this->groundPoint = ((SegmentObjectHit *)hit)->tri.point;
 			this->groundAttribute = ((SegmentObjectHit *)hit)->tri.attribute;
 		} else {
-			*(D3DVECTOR *)&this->groundPoint = ((SegmentStageHit *)hit)->point;
+			this->groundPoint = ((SegmentStageHit *)hit)->point;
 			this->groundAttribute = ((SegmentStageHit *)hit)->attribute;
 		}
 		this->onGround = 1;
@@ -62,7 +61,6 @@ void CPlayer::AddStageQuery() {
 
 // Address: 0x00087200
 // Status: matching
-// Quality: stand-in (the surface flags written as a UINT through a cast over a byte member)
 // Tests the segment from from to position against the stage; on a hit moves
 // position to the point hit and takes the angles of the surface. The plane
 // call is written in both hit branches, and the mask is a local chosen
@@ -106,7 +104,7 @@ BOOL CPlayer::HitStage(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 				angles[2] = this->Roll(&normal);
 			}
 			this->downHeading = this->DownHeading(angles);
-			*(UINT *)&this->surfaceFlags = flags;
+			this->surfaceFlags = flags;
 			this->stageAttribute = attribute;
 			*position = point;
 			result = TRUE;
@@ -179,13 +177,12 @@ void CPlayer::TakeObjectRailSide() {
 
 // Address: 0x00087630
 // Status: matching
-// Quality: stand-in (the wall point passed as a D3DVECTOR through a cast over an int member)
 void CPlayer::AddStageQueries() {
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->position, 1, this->stageQueryRadius);
 	this->stageQuery.mask = 0x73F7;
 	g_collisionManager.addQuery(&this->stageQuery, -1);
 	if (this->wallQueryOn) {
-		g_collisionManager.makeAABB(&this->wallQuery.bounds, (D3DVECTOR *)&this->wallPoint, 1, this->stageQueryRadius);
+		g_collisionManager.makeAABB(&this->wallQuery.bounds, &this->wallPoint, 1, this->stageQueryRadius);
 		this->wallQuery.mask = 0x73F7;
 		g_collisionManager.addQuery(&this->wallQuery, -1);
 	}
@@ -434,7 +431,6 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 
 // Address: 0x00087FE0
 // Status: matching
-// Quality: stand-in (the surface flags written as a UINT through a cast over a byte member)
 // HitStage with the mask fixed to 0x3293. The plane call is written in
 // both hit branches (VC7 merges the tails after the corner addresses).
 BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
@@ -474,7 +470,7 @@ BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * fr
 			angles[2] = this->Roll(&normal);
 		}
 		this->downHeading = this->DownHeading(angles);
-		*(UINT *)&this->surfaceFlags = flags;
+		this->surfaceFlags = flags;
 		this->stageAttribute = attribute;
 		*position = point;
 		result = TRUE;
@@ -2017,15 +2013,15 @@ ground:
 			this->angleFromUp = this->AngleFromUp(&normal);
 		}
 		if (previous != NULL && tri != NULL && moved != NULL) {
-			this->MapBetweenTriangles((D3DVECTOR *)&this->triangleMoveX, previous, tri, moved);
+			this->MapBetweenTriangles(&this->triangleMove, previous, tri, moved);
 			this->triangleTurn = this->TriangleTurn(previous, tri, angles);
 		} else {
-			this->triangleMoveX = 0;
-			this->triangleMoveY = 0;
-			this->triangleMoveZ = 0;
+			this->triangleMove.x = 0.0f;
+			this->triangleMove.y = 0.0f;
+			this->triangleMove.z = 0.0f;
 		}
 		this->stageAttribute = attribute;
-		*(UINT *)&this->surfaceFlags = flags;
+		this->surfaceFlags = flags;
 		*position = v;
 	}
 	return result;
@@ -2314,7 +2310,6 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 
 // Address: 0x0008C790
 // Status: matching
-// Quality: stand-in (the move written through a cast over int members, and the surface flags written as a UINT through a cast over a byte member)
 // Lands the player on the surface under the rail he grinds: tests a segment
 // across the rail (5 to each side, 1 below) and takes the point and the
 // surface angles; on a moving object also how far it moved and turned
@@ -2415,14 +2410,14 @@ BOOL CPlayer::LandOnGrindSurface() {
 		this->slideSlopeAngle = 0;
 		this->angleFromUp = this->AngleFromUp(&normal);
 		if (current != NULL && previous != NULL && moved != NULL) {
-			this->MapBetweenTriangles((D3DVECTOR *)&this->triangleMoveX, current, previous, moved);
+			this->MapBetweenTriangles(&this->triangleMove, current, previous, moved);
 			this->triangleTurn = this->TriangleTurn(current, previous, &this->angleX);
 		} else {
-			this->triangleMoveX = 0;
-			this->triangleMoveY = 0;
-			this->triangleMoveZ = 0;
+			this->triangleMove.x = 0.0f;
+			this->triangleMove.y = 0.0f;
+			this->triangleMove.z = 0.0f;
 		}
-		*(UINT *)&this->surfaceFlags = flags;
+		this->surfaceFlags = flags;
 		this->stageAttribute = attribute;
 		result = TRUE;
 	}
@@ -2431,7 +2426,7 @@ BOOL CPlayer::LandOnGrindSurface() {
 
 // Address: 0x0008CB40
 // Status: matching
-// Quality: stand-in (the wall point, fraction and path read through casts of int members, and a goto into an if body that only shapes the code)
+// Quality: stand-in (a goto into an if body that only shapes the code)
 // Moves the player along the wall he runs on by the speed (as MoveOnPath
 // moves along a path): the wall is a stage rail (wallFound) or the rail of
 // the collision object wallObjectId, the position on it is the segment
@@ -2460,11 +2455,11 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 	D3DVECTOR ends[2];
 	GrindPathNode * points;
 	int count;
-	wall = (D3DVECTOR *)&this->wallPoint;
+	wall = &this->wallPoint;
 	saved = *wall;
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -2753,7 +2748,7 @@ void CPlayer::spray_MAYBE() {
 				if (!this->onExcludedTag) {
 					this->onExcludedTag = 1;
 				}
-				*(D3DVECTOR *)&this->excludedTagPoint = tag->position;
+				this->excludedTagPoint = tag->position;
 			} else if (this->onExcludedTag) {
 				this->onExcludedTag = 0;
 			}
@@ -2813,7 +2808,7 @@ void CPlayer::spray_MAYBE() {
 			}
 		done:
 			this->lockOnTagValue_MAYBE = tag->type;
-			*(D3DVECTOR *)&this->excludedTagPoint = tag->position;
+			this->excludedTagPoint = tag->position;
 			this->lastTagD0_MAYBE = tag->kind_MAYBE;
 			this->lastTagStamina_MAYBE = tag->stamina;
 			this->lastTagStaminaMax_MAYBE = tag->maxStamina;
