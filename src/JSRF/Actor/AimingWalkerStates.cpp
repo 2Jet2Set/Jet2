@@ -6,13 +6,12 @@ The object after CAimingWalker: the order the compiler emits CAimingWalker in en
 #include "CAimingWalker.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 extern AimingWalkerState g_aimingStates[13];
 
 // Address: 0x000E1450
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose, the blend pose cast through short, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the pose read into a float array cast to AnimPose and its angles copied out through a cast, and the blend pose cast through short)
 // Runs the state of the mode (the machine starts the attack when the player is
 // in front of it), then the animation, the collider, the tag and the sounds.
 void CAimingWalker::Animate_MAYBE() {
@@ -23,7 +22,7 @@ void CAimingWalker::Animate_MAYBE() {
 		offset.y = 0.0f;
 		if (vNormalizedEx(&offset, &offset) < record->playerRange) {
 			D3DVECTOR facing;
-			g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &facing.x);
+			g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &facing.x);
 			facing.y = 0.0f;
 			vNormalized(&facing, &facing);
 			if (vDot(&offset, &facing) > 0.7f) {
@@ -41,10 +40,10 @@ void CAimingWalker::Animate_MAYBE() {
 		this->owner->position.x = place[0];
 		this->owner->position.y = place[1];
 		this->owner->position.z = place[2];
-		*(Angles *)ANGLES(this->owner) = *(Angles *)&place[3];
+		this->owner->angles = *(Angles *)&place[3];
 	}
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateCoord(ANGLES(this->owner), 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	g_collisionManager.setupSphereCollider(this->collider, this->shape);
 	this->sphereQuery.collider = this->collider;
 	g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -111,21 +110,20 @@ void CAimingWalker::State2() {
 
 // Address: 0x000E17D0
 // Status: matching
-// Quality: stand-in (the angles reached through the ANGLES cast)
 // State 4: turns toward the player; state 2 once the player is within the
 // range at the other end of the animation of the point.
 void CAimingWalker::State4() {
 	if (!(this->owner->flags & 0x4000000)) {
 		int angles[3];
 		angles[0] = 0;
-		angles[1] = ANGLES(this->owner)[1];
+		angles[1] = this->owner->angles.y;
 		angles[2] = 0;
 		D3DVECTOR direction;
 		vDiff(&direction, &this->owner->position, &g_missionPlayer->playerPosition);
 		this->TurnTowardPoint(angles, this->owner->playerDistance, &direction.x);
-		ANGLES(this->owner)[1] = angles[1];
-		ANGLES(this->owner)[0] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[0], 0, this->params->turnStep);
-		ANGLES(this->owner)[2] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[2], 0, this->params->turnStep);
+		this->owner->angles.y = angles[1];
+		this->owner->angles.x = g_missionGeometry->MoveAngleTowards(this->owner->angles.x, 0, this->params->turnStep);
+		this->owner->angles.z = g_missionGeometry->MoveAngleTowards(this->owner->angles.z, 0, this->params->turnStep);
 		this->TurnHeadToPlayer();
 		if (this->owner->playerDistance > this->record->playerRange && this->IsPlayerNearOtherEnd()) {
 			this->state = 2;
@@ -138,20 +136,19 @@ void CAimingWalker::State4() {
 
 // Address: 0x000E18D0
 // Status: matching
-// Quality: stand-in (the angles reached through the ANGLES cast)
 // State 5: turns toward the player.
 void CAimingWalker::State5() {
 	if (!(this->owner->flags & 0x4000000)) {
 		int angles[3];
 		angles[0] = 0;
-		angles[1] = ANGLES(this->owner)[1];
+		angles[1] = this->owner->angles.y;
 		angles[2] = 0;
 		D3DVECTOR direction;
 		vDiff(&direction, &this->owner->position, &g_missionPlayer->playerPosition);
 		this->TurnTowardPoint(angles, this->owner->playerDistance, &direction.x);
-		ANGLES(this->owner)[1] = angles[1];
-		ANGLES(this->owner)[0] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[0], 0, this->params->turnStep);
-		ANGLES(this->owner)[2] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[2], 0, this->params->turnStep);
+		this->owner->angles.y = angles[1];
+		this->owner->angles.x = g_missionGeometry->MoveAngleTowards(this->owner->angles.x, 0, this->params->turnStep);
+		this->owner->angles.z = g_missionGeometry->MoveAngleTowards(this->owner->angles.z, 0, this->params->turnStep);
 		this->TurnHeadToPlayer();
 	} else {
 		this->state = 6;

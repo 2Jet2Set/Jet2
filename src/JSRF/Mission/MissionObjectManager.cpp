@@ -172,8 +172,8 @@ void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) 
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
-	object->angles = data->target;
-	object->homeAngles = data->target;
+	object->angles = data->targetAngles;
+	object->homeAngles = data->targetAngles;
 	UINT count = data->nodeCount;
 	object->memberCount = count;
 	if (count > 5) {
@@ -195,22 +195,21 @@ void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) 
 	object->memberCount = 1;
 	object->home = data->position;
 	object->position = data->position;
-	memset(&object->angles, 0, sizeof(D3DVECTOR));
-	memset(&object->homeAngles, 0, sizeof(D3DVECTOR));
+	memset(&object->angles, 0, sizeof(Angles));
+	memset(&object->homeAngles, 0, sizeof(Angles));
 }
 
 // Address: 0x000C08F0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
-	memset(&object->angles, 0, sizeof(D3DVECTOR));
-	memset(&object->homeAngles, 0, sizeof(D3DVECTOR));
-	DWORD value = *(DWORD *)&data->target.x;
-	*(DWORD *)&object->homeAngles.y = value;
-	*(DWORD *)&object->angles.y = value;
+	memset(&object->angles, 0, sizeof(Angles));
+	memset(&object->homeAngles, 0, sizeof(Angles));
+	int value = data->targetAngles.x;
+	object->homeAngles.y = value;
+	object->angles.y = value;
 	object->memberCount = 1;
 	int handle = object->MakeStepRing(100);
 	object->route = handle;
@@ -220,7 +219,6 @@ void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord 
 
 // Address: 0x000C0980
 // Status: matching
-// Quality: stand-in (angles held in a D3DVECTOR and passed on as ints)
 void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;
@@ -228,10 +226,10 @@ void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record)
 	object->position = data->position;
 	D3DVECTOR direction;
 	vDiff(&direction, &data->target, &data->position);
-	D3DVECTOR * velocity = &object->angles;
-	memset(velocity, 0, sizeof(D3DVECTOR));
-	g_missionGeometry->TurnTowards((int *)velocity, &direction, 0x8000);
-	velocity->x = 0.0f;
+	Angles * angles = &object->angles;
+	memset(angles, 0, sizeof(Angles));
+	g_missionGeometry->TurnTowards(&angles->x, &direction, 0x8000);
+	angles->x = 0;
 	object->homeAngles = object->angles;
 }
 

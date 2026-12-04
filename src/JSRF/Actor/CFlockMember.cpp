@@ -171,7 +171,7 @@ int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000D4F40
 // Status: matching
-// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, and the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -190,7 +190,7 @@ void MakeFlock(CFlock * owner) {
 	owner->formation = (DWORD)g_flockFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = PlayFlockSound;
-	int * angles = (int *)&owner->angles;
+	int * angles = &owner->angles.x;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&owner->position.x);
 	RotateZ(angles[2]);
@@ -205,7 +205,7 @@ void MakeFlock(CFlock * owner) {
 		TransformVertex(&prev->position.x, (float *)(owner->formation + i * sizeof(D3DVECTOR)));
 		bird->drawPosition = prev->position;
 		prev->origin = prev->position;
-		prev->angles = *(Angles *)&owner->angles;
+		prev->angles = owner->angles;
 	}
 	PopMatrix();
 }
@@ -307,7 +307,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 
 // Address: 0x000D4860
 // Status: matching
-// Quality: stand-in (the contact passed as a ColliderResult through a cast, and the angles read through an int cast)
+// Quality: stand-in (the contact passed as a ColliderResult through a cast)
 // The boost test goes into a BOOL first: tested inline, VC7 lays the boost
 // block in front of the body of the hit of kind 0 with its own epilogues,
 // where the original aligns the loop (mov edi, edi) and puts that body first,
@@ -344,7 +344,7 @@ void CFlockMember::HandleContacts() {
 				this->drawPosition.z += this->direction.z;
 				break;
 			}
-			g_missionGeometry->DirectionFromAngles((int *)&this->angles, &left.x);
+			g_missionGeometry->DirectionFromAngles(&this->angles.x, &left.x);
 			float d = vDot(&this->direction, &left);
 			this->speed = speed;
 			if (d > 0.7f) {

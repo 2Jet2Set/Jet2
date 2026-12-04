@@ -54,8 +54,7 @@ struct CPathNode {
 // functions of this object use are named
 struct CFlock : CActBase {
 	D3DVECTOR position;       // 0x44, the place of the object; it starts at home (0x80)
-	// Layout: stand-in (three integer angles declared as a float vector and read through int casts)
-	D3DVECTOR angles;       // 0x50, the heading (three angles); it starts at homeAngles (0x8C)
+	Angles    angles;       // 0x50, the heading (three angles); it starts at homeAngles (0x8C)
 	float     speed;       // 0x5C, the speed along the heading
 	float     verticalSpeed;       // 0x60, the vertical speed (falls when negative)
 	int       startNode;       // 0x64, the node of the graph that the route starts in
@@ -65,7 +64,7 @@ struct CFlock : CActBase {
 	// Layout: stand-in (a vector declared as bytes)
 	BYTE      offset[0xC];   // 0x74, a vector: the walker's offset from the object
 	D3DVECTOR home;       // 0x80, the place the object was made at
-	D3DVECTOR homeAngles;       // 0x8C, the heading the object was made with
+	Angles    homeAngles;       // 0x8C, the heading the object was made with
 	int       memberCount;       // 0x98, a count taken from the record, at most 5 for the default kind
 	UINT      kind;           // 0x9C, the record's kind
 	int       regionKind;       // 0xA0, the index of the test of the region in g_regionTests

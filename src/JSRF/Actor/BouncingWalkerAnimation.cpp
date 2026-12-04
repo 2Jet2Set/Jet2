@@ -10,7 +10,6 @@ points and bounces off the stage, derived from CPointWalker.
 
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 // The mark of the tag (an absolute pointer to it is in the tag) and the tag
 // of the object
 // Address: 0x00216F18
@@ -137,7 +136,7 @@ void CBouncingWalker::UpdateAnimations() {
 	} else {
 		this->speedBlend_MAYBE = 1.0f;
 	}
-	int turn = g_missionGeometry->AngleDifference(ANGLES(this->owner)[1], this->lastYaw_MAYBE);
+	int turn = g_missionGeometry->AngleDifference(this->owner->angles.y, this->lastYaw_MAYBE);
 	if (turn != 0 || *(DWORD *)&this->turnBlend_MAYBE != 0x3F800000) {
 		int limit = this->params->maxTurn >> 1;
 		if (turn > limit || turn < -limit) {

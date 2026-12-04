@@ -74,12 +74,12 @@ void CTrailWalker::UpdateAnimation() {
 
 // Address: 0x000D52A0
 // Status: matching
-// Quality: stand-in (a table index written as a byte offset divided by four, the trail flag read as an int through a cast over a float of the first point, and the owner's angles read through an int cast)
+// Quality: stand-in (a table index written as a byte offset divided by four and the trail flag read as an int through a cast over a float of the first point)
 // Blends in the extra animation while the owner does not face the way the
 // component does, and out when it does.
 void CTrailWalker::UpdateFacingBlend() {
 	if ((*(int *)&this->points[0].y) == 0) {
-		if (((int *)&this->owner->angles)[1] != this->angle) {
+		if (this->owner->angles.y != this->angle) {
 			this->blendWeight += 0.1f;
 			if (this->blendWeight > 1.0f) {
 				this->blendWeight = 1.0f;

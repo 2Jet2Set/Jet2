@@ -85,7 +85,7 @@ void CTrailWalker::State0() {
 	this->owner->timer = 0;
 	this->owner->flags = 0;
 	this->points[0].y = 0.0f;
-	this->angle = *(int *)&this->owner->angles.y;
+	this->angle = this->owner->angles.y;
 	this->state = STATE_ADVANCE_STAGE;
 	this->pickupsSpawned = 0;
 	this->counter = 0;
@@ -276,7 +276,6 @@ void CTrailWalker::QueryCollisions() {
 
 // Address: 0x000D1D30
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The move of the frame against the stage: on the trail (states 4 and 14) the
 // end of the trail is put on what the box query hit, 5 units out along its
 // normal; on a hit that the owner marks (0x2000000) an effect is played,
@@ -365,7 +364,7 @@ placed:
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
 		Rotate(&this->rotation);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
 		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
@@ -379,9 +378,9 @@ placed:
 BOOL CTrailWalker::TurnTo(D3DVECTOR * target, int step) {
 	D3DVECTOR direction;
 	vDiff(&direction, target, &this->owner->position);
-	Angles angles = *(Angles *)&this->owner->angles;
+	Angles angles = this->owner->angles;
 	g_missionGeometry->TurnTowards(&angles.x, &direction, step);
-	*(int *)&this->owner->angles.y = angles.y;
+	this->owner->angles.y = angles.y;
 	return this->angle == angles.y;
 }
 
@@ -397,7 +396,7 @@ BOOL CTrailWalker::TurnToward(D3DVECTOR * target, int step, int limit) {
 	Angles angles;
 	g_missionGeometry->TurnTowards(&angles.x, &direction, 0x8000);
 	angles.x = angles.y;
-	*(int *)&this->owner->angles.y = g_missionGeometry->MoveAngleTowards(*(int *)&this->owner->angles.y, angles.y, step);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, angles.y, step);
 	int difference = g_missionGeometry->AngleDifference(angles.y, this->angle);
 	return max(difference, -difference) < limit;
 }
@@ -763,7 +762,7 @@ void CTrailWalker::StartTrail() {
 	if (this->phase == 2) {
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(((int *)&this->owner->angles)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
 		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
@@ -892,7 +891,7 @@ void CTrailWalker::StartTrailAtPlayer() {
 	if (this->phase == 2) {
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(((int *)&this->owner->angles)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
 		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
@@ -1106,17 +1105,16 @@ void CTrailWalker::WaitKnockedDown() {
 
 // Address: 0x000D2B90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 0: runs the state, poses the model at the component's place and turn,
 // updates the trail and shows the tag while the player is near.
 void CTrailWalker::Update() {
-	this->angle = *(int *)&this->owner->angles.y;
+	this->angle = this->owner->angles.y;
 	(this->*g_trailStates[this->state])();
 	this->UpdateAnimation();
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	Rotate(&this->rotation);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->QueryCollisions();
 	if (this->tag != -1 && !(this->owner->flags & 1)) {
 		if ((this->owner->flags & 0x8000) && this->owner->playerDistance < 100.0f) {
@@ -1154,7 +1152,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
 		Rotate(&this->rotation);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(9);
 		D3DVECTOR place;
@@ -1186,7 +1184,7 @@ void CTrailWalker::Draw(unsigned phase) {
 		}
 		PushMatrix();
 		Rotate(&this->rotation);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == 0) {
 			PopMatrix();
@@ -1253,7 +1251,7 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 		}
 		PushMatrix();
 		Rotate(&this->rotation);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == 0) {
 			PopMatrix();
@@ -1335,7 +1333,7 @@ void CTrailWalker::State5() {
 	this->position = this->points[next + 1];
 	this->TurnTo(&this->position, 0x222);
 	PushIdentityMatrix();
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->models[1]->Animate(this->pose1, 0.0f);
 	this->models[1]->LoadMeshMatrix(this->trailBone);
 	D3DVECTOR up;
@@ -1379,7 +1377,7 @@ found:
 			vNormalized(&this->hitDirection, &this->hitDirection);
 		}
 	} else {
-		g_missionGeometry->DirectionFromAngles((int *)&this->owner->angles, &this->hitDirection.x);
+		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->hitDirection.x);
 		this->owner->flags |= 0x1000000;
 		this->owner->verticalSpeed = 0.1f;
 		this->state = STATE_THROWN_UP;
@@ -1387,7 +1385,7 @@ found:
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
 		Rotate(&this->rotation);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(9);
 		TransformVertex(&this->position.x, NULL);

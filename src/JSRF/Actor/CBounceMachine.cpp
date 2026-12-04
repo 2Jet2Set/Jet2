@@ -18,7 +18,6 @@ that, so they open the next object (BounceAnimations.cpp).
 #include "../Files/Files.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x002177D0
@@ -254,7 +253,6 @@ CBounceMachine::~CBounceMachine() {
 
 // Address: 0x000DE8A0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Plays the state, checks the collision of the frame and keeps the tag and the
 // sound of the owner.
 void CBounceMachine::Update() {
@@ -263,14 +261,14 @@ void CBounceMachine::Update() {
 		this->state = 0xB;
 	}
 	this->previous = owner->position;
-	this->angle = ANGLES(owner)[1];
+	this->angle = owner->angles.y;
 	(this->*g_bounceStates[this->state])();
 	this->UpdateAnimation();
 	if (!(this->owner->flags & 0x2000)) {
 		this->BounceOffWall();
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->position.x);
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->QueueCollisionQueries();
 		this->QueueSphereQuery();
 		if (this->tag != -1) {
@@ -336,7 +334,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 
 // Address: 0x000DCFF0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, floats copied as DWORDs through casts, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -352,7 +350,7 @@ void CBounceMachine::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		EnemyModel * model = this->models[0];
 		PushMatrix();
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		BounceParams * params = (BounceParams *)this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
@@ -413,7 +411,7 @@ void CBounceMachine::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, floats copied as DWORDs through casts, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -424,7 +422,7 @@ void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	case 8:
 		EnemyModel * model = this->models[0];
 		PushMatrix();
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		BounceParams * params = (BounceParams *)this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
@@ -698,7 +696,7 @@ void CBounceMachine::State9() {
 
 // Address: 0x000DEE50
 // Status: matching
-// Quality: stand-in (the parameter block read at a bare index through a float cast, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the parameter block read at a bare index through a float cast)
 // The end of the state is written on each path that reaches it: at the test
 // of the steps, behind the inner test and in the else of the first. The
 // copies merge, but the one at the steps takes a scratch register for the
@@ -725,7 +723,7 @@ void CBounceMachine::ChasePlayer() {
 				D3DVECTOR target = g_missionPlayer->playerPosition;
 				PushIdentityMatrix();
 				SetTranslateTransformedCoord(&this->owner->position.x);
-				RotateY(ANGLES(this->owner)[1] + 0x8000);
+				RotateY(this->owner->angles.y + 0x8000);
 				this->models[0]->Animate(this->pose1, 0.0f);
 				this->models[0]->LoadMeshMatrix(0xF);
 				TransformVertex(&vertex.x, &g_throwOffset_MAYBE.x);
@@ -1024,7 +1022,6 @@ void CBounceMachine::State28() {
 
 // Address: 0x000DD9D0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 30: once the animation has reached 0x17, starts the effect on the
 // ground below the owner. The vertex is only partly set (x and z are
 // whatever the stack held) in the original.
@@ -1034,9 +1031,9 @@ void CBounceMachine::State30() {
 		this->state = 0x21;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(9);
 		TransformVertex(&vertex.x, NULL);
@@ -1065,7 +1062,6 @@ void CBounceMachine::State31() {
 
 // Address: 0x000DE3D0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 32: once the owner has landed (or has fallen far enough) it is
 // knocked out: the effect starts and the tag is taken away.
 void CBounceMachine::State32() {
@@ -1079,9 +1075,9 @@ void CBounceMachine::State32() {
 		this->owner->verticalSpeed = 0.0f;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(9);
 		D3DVECTOR vertex;
@@ -1131,7 +1127,7 @@ void CBounceMachine::State33() {
 
 // Address: 0x000DE510
 // Status: matching
-// Quality: stand-in (the hit cast to its own type, its depth written through a float cast, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the hit cast to its own type, and its depth written through a float cast)
 // The contact of kind 9 (a wall hit from the side or from the front): takes
 // the direction away from the wall as the push, picks the bounce by the angle
 // between the push and the direction in which the owner faces (0.7 is about
@@ -1156,7 +1152,7 @@ void CBounceMachine::BounceOffWall() {
 			vNormalized(&this->push, &this->push);
 		}
 		D3DVECTOR forward;
-		g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &forward.x);
+		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
 		float dot = vDot(&this->push, &forward);
 		this->owner->speed = 1.388888836f;
 		if (dot > 0.7f) {
@@ -1191,7 +1187,7 @@ void CBounceMachine::BounceOffWall() {
 
 // Address: 0x000DE6C0
 // Status: matching
-// Quality: stand-in (the hit cast to its own type, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the hit cast to its own type)
 // The contact of kind 0 (the ground or a wall that the owner walks into): the
 // owner is pushed back by the contact, or, when it runs fast into it, bounces
 // the same way as for kind 9. The speed starts at 0 so that one test decides
@@ -1229,7 +1225,7 @@ found:
 		return;
 	}
 	D3DVECTOR forward;
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &forward.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
 	float dot = vDot(&this->push, &forward);
 	this->owner->speed = speed;
 	if (dot > 0.7f) {
@@ -1325,7 +1321,6 @@ void CBounceMachine::BounceBackwards() {
 
 // Address: 0x000DDCB0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Walks the owner toward its point; TRUE while it is on the way, FALSE for the
 // frame in which it reaches the point (and takes the next).
 BOOL CBounceMachine::WalkToPoint() {
@@ -1347,11 +1342,11 @@ BOOL CBounceMachine::WalkToPoint() {
 		return FALSE;
 	}
 	if (this->owner->flags & 0x200) {
-		g_missionGeometry->TurnToSide(&this->direction.x, ANGLES(this->owner), 1);
+		g_missionGeometry->TurnToSide(&this->direction.x, &this->owner->angles.x, 1);
 	} else {
-		g_missionGeometry->TurnTowards(ANGLES(this->owner), &direction, this->params->turnStep);
+		g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, this->params->turnStep);
 	}
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
 	position->x = direction.x * *speed + position->x;
 	position->y = this->owner->verticalSpeed + position->y;
 	position->z = direction.z * *speed + position->z;

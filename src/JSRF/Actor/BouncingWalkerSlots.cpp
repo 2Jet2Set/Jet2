@@ -14,18 +14,16 @@ extern D3DVECTOR g_bouncingBoxTops[4];
 extern D3DVECTOR g_bouncingFeet[4];
 extern WalkerParams g_bouncingParams;
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 // Address: 0x000D77D0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 void CBouncingWalker::Animate_MAYBE() {
 	this->UpdateAnimations();
-	this->lastYaw_MAYBE = ANGLES(this->owner)[1];
+	this->lastYaw_MAYBE = this->owner->angles.y;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->QueueFootQueries();
 	if (this->tag != -1 && !(this->owner->flags & 1)) {
 		if (this->owner->playerDistance < 100.0f) {

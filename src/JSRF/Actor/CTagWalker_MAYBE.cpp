@@ -14,7 +14,6 @@ The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // What the machine reads of the second model
 // Layout: stand-in (a padded view of the model with more fields, cast over the models)
@@ -374,9 +373,9 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 		this->owner->m_fZ = this->vertex.z;
 		return;
 	case 3: {
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		if (this->pointHeld != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
 			this->pointHeld = 0;
@@ -432,9 +431,9 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 	case 0x11:
 	case 0x12:
 		if ((this->fade == 1 || this->fade == 2) && (phase == 0x11 || phase == 0x12)) {
-			RotateY(ANGLES(this->owner)[1] + 0x8000);
-			RotateX(ANGLES(this->owner)[0]);
-			RotateZ(ANGLES(this->owner)[2]);
+			RotateY(this->owner->angles.y + 0x8000);
+			RotateX(this->owner->angles.x);
+			RotateZ(this->owner->angles.z);
 			this->models[3]->Draw(0, 0);
 		}
 		break;
@@ -452,9 +451,9 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		this->owner->m_fZ = this->vertex.z;
 		return;
 	case 3: {
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		TagWalkerModel * model = (TagWalkerModel *)this->models[0];
 		TagWalkerParams * params = (TagWalkerParams *)this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
@@ -504,9 +503,9 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	case 0x11:
 	case 0x12:
 		if ((this->fade == 1 || this->fade == 2) && (phase == 0x11 || phase == 0x12)) {
-			RotateY(ANGLES(this->owner)[1] + 0x8000);
-			RotateX(ANGLES(this->owner)[0]);
-			RotateZ(ANGLES(this->owner)[2]);
+			RotateY(this->owner->angles.y + 0x8000);
+			RotateX(this->owner->angles.x);
+			RotateZ(this->owner->angles.z);
 			this->models[3]->Draw(0, 0);
 		}
 		break;
@@ -517,9 +516,9 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 // Status: matching
 void CTagWalker_MAYBE::State0() {
 	CPointWalker::State0();
-	ANGLES(this->owner)[2] = 0;
-	ANGLES(this->owner)[0] = 0;
-	this->headYaw = ANGLES(this->owner)[1];
+	this->owner->angles.z = 0;
+	this->owner->angles.x = 0;
+	this->headYaw = this->owner->angles.y;
 	this->headPitch = 0;
 	this->owner->verticalSpeed = -0.01f;
 	this->frames[0] = -1.0f;
@@ -580,9 +579,9 @@ void CTagWalker_MAYBE::State5() {
 	direction.z = -1.0f;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->models[0]->Animate(this->pose, 0.0f);
 	this->models[0]->LoadMeshMatrix(1);
 	TransformVertex(&this->place.x, &g_tagWalkerPlaceOffset[0].x);
@@ -679,7 +678,7 @@ void CTagWalker_MAYBE::ThrowAtPlayer() {
 			int angles[3];
 			D3DVECTOR facing;
 			angles[0] = 0;
-			angles[1] = ANGLES(this->owner)[1] + this->headYaw;
+			angles[1] = this->owner->angles.y + this->headYaw;
 			angles[2] = 0;
 			g_missionGeometry->DirectionFromAngles(angles, &facing.x);
 			if (vDot(&direction, &facing) > 0.7f) {
@@ -692,9 +691,9 @@ void CTagWalker_MAYBE::ThrowAtPlayer() {
 					D3DVECTOR to;
 					PushMatrix();
 					SetTranslateTransformedCoord(&this->position.x);
-					RotateY(ANGLES(this->owner)[1] + 0x8000);
-					RotateX(ANGLES(this->owner)[0]);
-					RotateZ(ANGLES(this->owner)[2]);
+					RotateY(this->owner->angles.y + 0x8000);
+					RotateX(this->owner->angles.x);
+					RotateZ(this->owner->angles.z);
 					this->models[0]->Animate(this->pose, 0.0f);
 					this->models[0]->LoadMeshMatrix(2);
 					TransformVertex(&from.x, &g_tagWalkerThrowPoints[0].x);
@@ -1006,14 +1005,14 @@ void CTagWalker_MAYBE::FollowFloor() {
 		this->owner->verticalSpeed = -2.3148148f;
 	}
 	this->owner->position = this->position;
-	g_missionGeometry->TurnTowards(ANGLES(this->owner), &front, ((TagWalkerParams *)this->params)->fastestTurn);
+	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, ((TagWalkerParams *)this->params)->fastestTurn);
 	vDiff(&slope, &feet[2], &feet[3]);
 	PushIdentityMatrix();
-	RotateX(-ANGLES(this->owner)[0]);
-	RotateY(-ANGLES(this->owner)[1]);
+	RotateX(-this->owner->angles.x);
+	RotateY(-this->owner->angles.y);
 	TransformNormal(&slope.x, &slope.x);
 	PopMatrix();
-	ANGLES(this->owner)[2] = -ATan(slope.y, slope.x);
+	this->owner->angles.z = -ATan(slope.y, slope.x);
 }
 
 // Address: 0x000EF5F0
@@ -1027,9 +1026,9 @@ void CTagWalker_MAYBE::TurnHeadToPlayer() {
 	place.z = 0.0f;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	TransformVertex(&place.x, &place.x);
 	vDiff(&direction, &g_missionPlayer->playerPosition, &place);
 	TransposeMatrix();
@@ -1177,7 +1176,7 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 				int angles[3];
 				D3DVECTOR facing;
 				angles[0] = 0;
-				angles[1] = ANGLES(this->owner)[1] + this->headYaw;
+				angles[1] = this->owner->angles.y + this->headYaw;
 				angles[2] = 0;
 				g_missionGeometry->DirectionFromAngles(angles, &facing.x);
 				if (vDot(&direction, &facing) > 0.7f) {
@@ -1201,9 +1200,9 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 	this->PoseFirstModel();
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->models[0]->Animate(this->pose, 0.0f);
 	this->PoseCollision();
 	UINT flags = this->owner->flags;
@@ -1317,9 +1316,9 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 						D3DVECTOR4 vertex;
 						PushMatrix();
 						SetTranslateTransformedCoord(&this->owner->position.x);
-						RotateY(ANGLES(this->owner)[1] + 0x8000);
-						RotateX(ANGLES(this->owner)[0]);
-						RotateZ(ANGLES(this->owner)[2]);
+						RotateY(this->owner->angles.y + 0x8000);
+						RotateX(this->owner->angles.x);
+						RotateZ(this->owner->angles.z);
 						D3DVECTOR * corner = g_tagWalkerEffectPoints;
 						int * handle = this->effects2;
 						int n = 4;

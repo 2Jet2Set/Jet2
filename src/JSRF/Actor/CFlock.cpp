@@ -207,7 +207,7 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 	corners[0].y = 0.0f;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(*(int *)&this->angles.y);
+	RotateY(this->angles.y);
 	TransformVertex(&transformed[0].x, region);
 	TransformVertex(&transformed[1].x, region + 3);
 	TransformVertex(&transformed[2].x, region + 6);
@@ -239,7 +239,7 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 
 // Address: 0x000C5DB0
 // Status: matching
-// Quality: stand-in (the region held as an int and read through float and int casts, and the angles read through an int cast)
+// Quality: stand-in (the region held as an int and read through float and int casts)
 // Whether a point is in the circle of the region (its radius is the second
 // float) and no further from the heading of the object than the angle in the
 // first word.
@@ -253,7 +253,7 @@ BOOL CFlock::IsInSectorRegion(D3DVECTOR * point) {
 	if (delta.z * delta.z + delta.x * delta.x > region[1] * region[1]) {
 		return FALSE;
 	}
-	g_missionGeometry->DirectionFromAngles((int *)&this->angles, &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->angles.x, &direction.x);
 	return *(int *)region >= g_missionGeometry->AngleBetween(&delta, &direction);
 }
 

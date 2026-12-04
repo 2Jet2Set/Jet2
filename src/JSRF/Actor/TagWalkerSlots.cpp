@@ -7,18 +7,17 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 #include "CPaintWalker_MAYBE.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E9200
 // Status: matching
 void CPaintWalker_MAYBE::Animate_MAYBE() {
 	this->BlendAnimations();
-	this->turn = ANGLES(this->owner)[1];
+	this->turn = this->owner->angles.y;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->QueueCollision();
 	if (this->tag != -1 && !(this->owner->flags & 1)) {
 		if (this->owner->playerDistance < 100.0f) {

@@ -9,7 +9,6 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 #include "CThrowingWalker.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x00217508
@@ -111,9 +110,9 @@ void CThrowingWalker::Animate_MAYBE() {
 	(this->*g_shotStates[8 + this->mode])();
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->UpdateCollision();
 	if (this->tag != -1 && !(this->owner->flags & 1)) {
 		g_missionGeometry->RefreshTagPosition(this->tag);
@@ -207,23 +206,21 @@ void CThrowingWalker::Settle_MAYBE() {
 
 // Address: 0x000DC800
 // Status: matching
-// Quality: stand-in (the owner's angles copied into an int array through Angles casts)
 // State 3: turns toward the player.
 void CThrowingWalker::State3() {
 	if (!(this->owner->flags & 0x1000000)) {
-		int angles[3];
-		*(Angles *)angles = *(Angles *)&this->owner->angles;
+		Angles angles = this->owner->angles;
 		D3DVECTOR direction;
 		vDiff(&direction, &g_missionPlayer->playerPosition, &this->owner->position);
-		this->TurnTowardPoint(angles, this->owner->playerDistance, &direction.x);
+		this->TurnTowardPoint(&angles.x, this->owner->playerDistance, &direction.x);
 		if (this->mode == 0 && this->IsPlayerInAttackRange()) {
-			int turn = angles[1] - ANGLES(this->owner)[1];
+			int turn = angles.y - this->owner->angles.y;
 			turn = max(turn, -turn);
 			if ((float)turn > 0.7f) {
 				this->mode = 1;
 			}
 		}
-		ANGLES(this->owner)[1] = angles[1];
+		this->owner->angles.y = angles.y;
 	} else if (this->mode == 0 && this->IsPlayerInAttackRange()) {
 		this->mode = 1;
 	}
@@ -246,7 +243,7 @@ void CThrowingWalker::State10() {
 		normal.z = -1.0f;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->position.x);
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		D3DVECTOR vertex;
 		TransformVertex(&vertex.x, &g_shotPlaces[this->table].x);
 		TransformNormal(&normal.x, &normal.x);

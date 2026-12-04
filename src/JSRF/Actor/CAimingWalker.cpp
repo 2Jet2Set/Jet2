@@ -12,7 +12,6 @@ The first three entries of the state table 0x00217DFC are vcall thunks, folded w
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x00217BB0
@@ -197,7 +196,6 @@ CAimingWalker::~CAimingWalker() {
 
 // Address: 0x000E0710
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 void CAimingWalker::Draw(unsigned phase) {
 	UINT flags = this->owner->flags;
 	if (flags & 0x8000000) {
@@ -205,7 +203,7 @@ void CAimingWalker::Draw(unsigned phase) {
 	}
 	if (!(flags & 0x1000000)) {
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateCoord(ANGLES(this->owner), 0);
+		RotateCoord(&this->owner->angles.x, 0);
 	}
 	this->models[0]->Animate(this->blend, 0.0f);
 	switch (phase) {
@@ -242,7 +240,6 @@ void CAimingWalker::Draw(unsigned phase) {
 
 // Address: 0x000E08A0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -252,7 +249,7 @@ void CAimingWalker::DrawEvent_MAYBE(unsigned phase) {
 		return;
 	}
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateCoord(ANGLES(this->owner), 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	switch (phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
@@ -296,7 +293,7 @@ void CAimingWalker::State9() {
 
 // Address: 0x000E0A20
 // Status: matching
-// Quality: stand-in (the point's speed read as a float through a cast, the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the point's speed read as a float through a cast, and the pose read into a float array cast to AnimPose)
 // Puts the object on its first point, still, and lets it turn.
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
@@ -313,9 +310,9 @@ void CAimingWalker::State0() {
 		this->owner->position.x = place[0];
 		this->owner->position.y = place[1];
 		this->owner->position.z = place[2];
-		ANGLES(this->owner)[1] = *(int *)&place[4];
-		ANGLES(this->owner)[2] = 0;
-		ANGLES(this->owner)[0] = 0;
+		this->owner->angles.y = *(int *)&place[4];
+		this->owner->angles.z = 0;
+		this->owner->angles.x = 0;
 	}
 	this->turnSpeed = 0;
 	this->neckPitch_MAYBE = 0;
@@ -330,7 +327,7 @@ void CAimingWalker::State0() {
 
 // Address: 0x000E0B30
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the pose read into a float array cast to AnimPose)
 // State 3: plays the animation of the point, then puts the object where it ends.
 void CAimingWalker::State3() {
 	if (addModOrClamp(this->pointAnimation, &this->animationFrame, 0.5f, TRUE)) {
@@ -340,9 +337,9 @@ void CAimingWalker::State3() {
 		this->owner->position.x = place[0];
 		this->owner->position.y = place[1];
 		this->owner->position.z = place[2];
-		ANGLES(this->owner)[1] = *(int *)&place[4];
-		ANGLES(this->owner)[2] = 0;
-		ANGLES(this->owner)[0] = 0;
+		this->owner->angles.y = *(int *)&place[4];
+		this->owner->angles.z = 0;
+		this->owner->angles.x = 0;
 		this->pointAnimation = NULL;
 		this->owner->flags &= ~0x1000000;
 		this->state = 4;
@@ -351,12 +348,11 @@ void CAimingWalker::State3() {
 
 // Address: 0x000E0BF0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // State 6: the attack lands.
 void CAimingWalker::State6() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateCoord(ANGLES(this->owner), 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	SpawnFadingModel(3);
 	PopMatrix();
 	MakeMissionObject(NULL, &this->owner->position, 2);
@@ -406,7 +402,6 @@ void CAimingWalker::State10() {
 
 // Address: 0x000E0CF0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // A UINT counter gives the original's jb loop test and the table offset
 // addressing. The range test reads this->record after vNormalizedEx with the
 // member on the left: a record local loaded before the call made VC7 swap edi
@@ -418,7 +413,7 @@ void CAimingWalker::State11() {
 	D3DVECTOR offset;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateCoord(ANGLES(this->owner), 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	this->models[0]->Animate(this->blend, 0.0f);
 	this->models[0]->LoadMeshMatrix(3);
 	TransformVertex(&from.x, &g_throwEnds[0].x);
@@ -531,14 +526,13 @@ BOOL CAimingWalker::TurnTowardPoint(int * angles, float distance, float * direct
 
 // Address: 0x000E1110
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Turns the head toward the player (angles at 0x94 and 0x98).
 void CAimingWalker::TurnHeadToPlayer() {
 	D3DVECTOR place = { 0.0f, -18.0f, -18.0f };
 	D3DVECTOR direction;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateCoord(ANGLES(this->owner), 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	TransformVertex(&place.x, &place.x);
 	vDiff(&direction, &g_missionPlayer->playerPosition, &place);
 	direction.y += 1.0f;
@@ -575,17 +569,17 @@ BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 
 // Address: 0x000E12C0
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose, and the angles reached through the ANGLES cast)
+// Quality: stand-in (the pose read into a float array cast to AnimPose)
 // Turns the object toward the heading at the start of the animation of the
 // point by a limited angle; TRUE when it has arrived.
 BOOL CAimingWalker::TurnToStartHeading() {
 	Motion * animation = this->animations->entries[this->nearest + this->pointIndex * 2];
 	float place[9];
 	SampleBonePose(animation, 0.0f, 0, (AnimPose *)place);
-	ANGLES(this->owner)[0] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[0], *(int *)&place[3], this->params->maxTurn);
-	ANGLES(this->owner)[1] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[1], *(int *)&place[4], this->params->maxTurn);
-	ANGLES(this->owner)[2] = g_missionGeometry->MoveAngleTowards(ANGLES(this->owner)[2], *(int *)&place[5], this->params->maxTurn);
-	int difference = memcmp(ANGLES(this->owner), &place[3], 12);
+	this->owner->angles.x = g_missionGeometry->MoveAngleTowards(this->owner->angles.x, *(int *)&place[3], this->params->maxTurn);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, *(int *)&place[4], this->params->maxTurn);
+	this->owner->angles.z = g_missionGeometry->MoveAngleTowards(this->owner->angles.z, *(int *)&place[5], this->params->maxTurn);
+	int difference = memcmp(&this->owner->angles.x, &place[3], 12);
 	return difference == 0;
 }
 

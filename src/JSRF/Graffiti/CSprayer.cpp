@@ -62,7 +62,6 @@ static D3DVECTOR g_sprayMarkPoints[5] = {
 };
 
 // Layout: stand-in (the owner's angle vector read as ints through a cast)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E96E0
 // Status: matching
@@ -101,15 +100,15 @@ void CSprayer::LateUpdate_MAYBE() {
 
 // Address: 0x000E97F0
 // Status: matching
-// Quality: stand-in (a field of the second mesh read at a raw offset, the owner's angles through an int cast)
+// Quality: stand-in (a field of the second mesh read at a raw offset)
 // Slot 2: poses the model at the place and turn of the mission object and
 // draws it in the pass 0, takes its distance in the pass 12, and draws the
 // other models in the passes 13, 17 and 18.
 void CSprayer::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	switch (phase) {
 	case 0: {
 		Progress * model = this->model;
@@ -161,14 +160,14 @@ void CSprayer::Draw(unsigned phase) {
 
 // Address: 0x000E9A40
 // Status: matching
-// Quality: stand-in (a field of the second mesh read at a raw offset, the owner's angles through an int cast)
+// Quality: stand-in (a field of the second mesh read at a raw offset)
 // Slot 3: as slot 2 without the helper, the mark and the effects of the
 // spray.
 void CSprayer::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	switch (phase) {
 	case 0: {
 		Progress * model = this->model;
@@ -281,7 +280,6 @@ void CSprayer::State8() {
 
 // Address: 0x000E9E90
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // State 9: starts the three effects at the places of the model.
 void CSprayer::State9() {
 	if (++this->counter > 5) {
@@ -289,9 +287,9 @@ void CSprayer::State9() {
 		if (effects != NULL) {
 			PushMatrix();
 			SetTranslateTransformedCoord(&this->owner->position.x);
-			RotateY(ANGLES(this->owner)[1] + 0x8000);
-			RotateX(ANGLES(this->owner)[0]);
-			RotateZ(ANGLES(this->owner)[2]);
+			RotateY(this->owner->angles.y + 0x8000);
+			RotateX(this->owner->angles.x);
+			RotateZ(this->owner->angles.z);
 			this->model->Animate(this->pose, 0.0f);
 			this->model->LoadMeshMatrix(0);
 			D3DVECTOR * mark = g_sprayerEffectPlaces;
@@ -309,16 +307,15 @@ void CSprayer::State9() {
 
 // Address: 0x000E9F70
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Turns the mission object toward the next point of the route; TRUE when it
 // already looks at it.
 BOOL CSprayer::TurnToNextPoint() {
 	D3DVECTOR direction;
 	vDiff(&direction, this->owner->target, &this->owner->position);
-	D3DVECTOR angles = this->owner->angles;
-	g_missionGeometry->TurnTowards((int *)&angles, &direction, 0x111);
-	if (((int *)&angles)[1] != ANGLES(this->owner)[1]) {
-		ANGLES(this->owner)[1] = ((int *)&angles)[1];
+	Angles angles = this->owner->angles;
+	g_missionGeometry->TurnTowards(&angles.x, &direction, 0x111);
+	if (angles.y != this->owner->angles.y) {
+		this->owner->angles.y = angles.y;
 		return FALSE;
 	}
 	return TRUE;
@@ -341,13 +338,12 @@ void CSprayer::QueueMarkColliders() {
 
 // Address: 0x000EA080
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->model->LoadMeshMatrix(0);
 	TransformVertex(&out->x, &g_sprayCenter.x);
@@ -356,13 +352,12 @@ void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 
 // Address: 0x000EA100
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 void CSprayer::GetMarkPositions(D3DVECTOR out[5]) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->model->LoadMeshMatrix(0);
 	TransformVertex(&out[0].x, &g_sprayMarkPoints[0].x);
@@ -553,7 +548,6 @@ CSprayer::~CSprayer() {
 
 // Address: 0x000EA6A0
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Slot 0: runs the state, poses the model at the place of the component,
 // queues its collisions and, while the mission object shows, its effects and
 // its mark.
@@ -561,9 +555,9 @@ void CSprayer::Update() {
 	(this->*g_sprayerStates[this->state])();
 	this->RunPhase();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->QueueMarkColliders();
 	if (!(this->owner->flags & 0x2000000)) {
@@ -700,7 +694,6 @@ void CSprayer::State5() {
 
 // Address: 0x000EAB40
 // Status: matching
-// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Speeds the mission object up, walks it toward the next point and, when
 // it is within twenty units of it, takes the point after; TRUE then.
 BOOL CSprayer::WalkToNextPoint() {
@@ -712,7 +705,7 @@ BOOL CSprayer::WalkToNextPoint() {
 	}
 	this->TurnToNextPoint();
 	D3DVECTOR direction;
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
 	vAddProd(&this->position, &direction, this->owner->speed);
 	if (vDistSquared(&this->position, this->owner->target) > 400.0f) {
 		return FALSE;

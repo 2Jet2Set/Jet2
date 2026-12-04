@@ -243,15 +243,14 @@ float CPathEnemy::MoveForward() {
 
 // Address: 0x000C9D70
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPathEnemy::FaceTarget() {
 	int * angles = &this->angles.x;
 	this->prevHeading = angles[1];
 	if (!(this->flags & 2)) {
 		CFlock * mission = this->params->mission;
 		if (!(mission->flags & 2)) {
-			*angles = g_missionGeometry->MoveAngleTowards(*angles, *(int *)&mission->angles.x, this->params->config->turnRate);
-			angles[1] = g_missionGeometry->MoveAngleTowards(angles[1], *(int *)&this->params->mission->angles.y, this->params->config->turnRate);
+			*angles = g_missionGeometry->MoveAngleTowards(*angles, mission->angles.x, this->params->config->turnRate);
+			angles[1] = g_missionGeometry->MoveAngleTowards(angles[1], this->params->mission->angles.y, this->params->config->turnRate);
 			return;
 		}
 	}

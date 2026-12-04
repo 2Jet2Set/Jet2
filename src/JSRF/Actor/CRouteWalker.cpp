@@ -24,7 +24,6 @@ destructor, so it is in the header.
 #include "../../MUSASHI/MMath.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000CC620
 // Status: matching
@@ -89,7 +88,7 @@ void CRouteWalker::Update() {
 	UINT count = 0;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	int i = 0;
 	for (node = this->owner->first; node != NULL; node = node->next) {
 		TransformVertex(&node->origin.x, &((D3DVECTOR *)this->owner->formation)[i].x);
@@ -101,7 +100,7 @@ void CRouteWalker::Update() {
 	TransformVertex((float *)this->owner->followPoint, &((D3DVECTOR *)this->owner->formation)[this->owner->memberCount].x);
 	PopMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->QueueCollisionQueries();
 	if (this->owner->first == NULL && (UINT)this->owner->memberCount > 0) {
 		count = this->owner->memberCount;
@@ -477,11 +476,11 @@ float CRouteWalker::StepTowardTarget() {
 		*speed = 0.0f;
 	}
 	if (this->owner->flags & 0x200) {
-		g_missionGeometry->TurnToSide(&this->direction.x, ANGLES(this->owner), 1);
+		g_missionGeometry->TurnToSide(&this->direction.x, &this->owner->angles.x, 1);
 	} else {
-		g_missionGeometry->TurnTowards(ANGLES(this->owner), &direction, this->params->turnStep);
+		g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, this->params->turnStep);
 	}
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
 	D3DVECTOR next;
 	next.x = direction.x * *speed + this->position.x;
 	next.y = this->owner->verticalSpeed + this->position.y;
@@ -510,11 +509,11 @@ void CRouteWalker::AccelerateTowardTarget() {
 	direction.z = target->z - this->position.z;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	if (this->owner->flags & 0x200) {
-		g_missionGeometry->TurnToSide(&this->direction.x, ANGLES(this->owner), 1);
+		g_missionGeometry->TurnToSide(&this->direction.x, &this->owner->angles.x, 1);
 	} else {
-		g_missionGeometry->TurnTowards(ANGLES(this->owner), &direction, this->params->turnStep);
+		g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, this->params->turnStep);
 	}
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
 	D3DVECTOR next;
 	next.x = direction.x * *speed + this->position.x;
 	next.y = this->owner->verticalSpeed + this->position.y;
@@ -535,7 +534,7 @@ void CRouteWalker::PlaceOnFloor() {
 	D3DVECTOR from;
 	CFlock * owner = this->owner;
 	if (owner->speed == 0.0f && owner->verticalSpeed == 0.0f && !(owner->flags & 0x80)) {
-		ANGLES(owner)[0] = 0;
+		owner->angles.x = 0;
 	} else {
 		BOOL onGround = FALSE;
 		if (this->floor.results.stageResultCnt > 0 || this->floor.results.objectResultCnt > 0) {
@@ -575,7 +574,7 @@ void CRouteWalker::PlaceOnFloor() {
 			if (this->owner->verticalSpeed < limit) {
 				this->owner->verticalSpeed = limit;
 			}
-			ANGLES(this->owner)[0] = 0;
+			this->owner->angles.x = 0;
 			this->owner->flags |= 0x80;
 		}
 	}
@@ -599,9 +598,9 @@ BOOL CRouteWalker::WalkRoute() {
 	direction.x = target->x - this->position.x;
 	direction.y = 0.0f;
 	direction.z = target->z - this->position.z;
-	g_missionGeometry->TurnTowards(ANGLES(owner), &direction, this->params->turnStep);
+	g_missionGeometry->TurnTowards(&owner->angles.x, &direction, this->params->turnStep);
 	float distance = direction.x * direction.x + direction.z * direction.z;
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
 	D3DVECTOR * position = &this->position;
 	position->x += direction.x * owner->speed;
 	position->y += this->owner->verticalSpeed;

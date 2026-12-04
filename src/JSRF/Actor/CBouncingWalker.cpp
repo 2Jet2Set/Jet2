@@ -120,7 +120,6 @@ CBouncingWalker::~CBouncingWalker() {
 
 // Address: 0x000D6640
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 2: draws the model (pass 3) with its tag, or takes the place of the
 // model in view space (pass 2); the passes 15 and 16 draw the extra model
 // while the model is shown.
@@ -128,9 +127,9 @@ void CBouncingWalker::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 3: {
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
-		RotateX(*(int *)&this->owner->angles.x);
-		RotateZ(*(int *)&this->owner->angles.z);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		EnemyModel * model;
 		if (!(this->owner->flags & 0x1000000)) {
 			model = (EnemyModel *)this->models[0];
@@ -165,9 +164,9 @@ void CBouncingWalker::Draw(unsigned phase) {
 		if (this->fade != 1 && this->fade != 2) {
 			return;
 		}
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
-		RotateX(*(int *)&this->owner->angles.x);
-		RotateZ(*(int *)&this->owner->angles.z);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		TranslateY(-2.0f);
 		this->models[1]->Draw(0, 0);
 		return;
@@ -176,16 +175,15 @@ void CBouncingWalker::Draw(unsigned phase) {
 
 // Address: 0x000D6830
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 3: as slot 2 without the tag.
 void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 3: {
 		EnemyModel * model = (EnemyModel *)this->models[0];
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
-		RotateX(*(int *)&this->owner->angles.x);
-		RotateZ(*(int *)&this->owner->angles.z);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		WalkerParams * params = (WalkerParams *)this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade != 0) {
@@ -204,9 +202,9 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 	case 0xF:
 	case 0x10:
 		if (this->fade == 1 || this->fade == 2) {
-			RotateY(*(int *)&this->owner->angles.y + 0x8000);
-			RotateX(*(int *)&this->owner->angles.x);
-			RotateZ(*(int *)&this->owner->angles.z);
+			RotateY(this->owner->angles.y + 0x8000);
+			RotateX(this->owner->angles.x);
+			RotateZ(this->owner->angles.z);
 			this->models[1]->Draw(0, 0);
 		}
 		break;
@@ -215,12 +213,11 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000D6980
 // Status: matching
-// Quality: stand-in (the owner's angles written through int casts over its float members)
 // Puts the object on its first point, still, and clears the sounds.
 void CBouncingWalker::State0() {
 	CPointWalker::State0();
-	*(int *)&this->owner->angles.z = 0;
-	*(int *)&this->owner->angles.x = 0;
+	this->owner->angles.z = 0;
+	this->owner->angles.x = 0;
 	this->footFallSpeed[0] = this->footFallSpeed[1] = this->footFallSpeed[2] = this->footFallSpeed[3] = this->owner->verticalSpeed = -0.01f;
 	this->speedBlend_MAYBE = this->turnBlend_MAYBE = 1.0f;
 	this->lastYaw_MAYBE = 0;
@@ -304,7 +301,6 @@ void CBouncingWalker::State7() {
 
 // Address: 0x000D6B90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CBouncingWalker::State8() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
@@ -316,9 +312,9 @@ void CBouncingWalker::State8() {
 		this->state = 9;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
-		RotateX(*(int *)&this->owner->angles.x);
-		RotateZ(*(int *)&this->owner->angles.z);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		SpawnFadingModel(1);
 		PopMatrix();
 		this->owner->RunCallback(0x22, &this->owner->position);
@@ -366,7 +362,7 @@ void CBouncingWalker::QueueFootQueries() {
 
 // Address: 0x000D6D80
 // Status: matching
-// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load, a float copied as a DWORD through casts, and the owner's angles read through int casts)
+// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load, a float copied as a DWORD through casts)
 // FindHitWithFlags is an CPointWalker member that ignores this (the original
 // passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
 // computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be
@@ -600,15 +596,15 @@ void CBouncingWalker::SettleOnFloor() {
 		this->owner->verticalSpeed = -2.3148148f;
 	}
 	this->owner->position = this->position;
-	g_missionGeometry->TurnTowards((int *)&this->owner->angles, &front, this->params->maxTurn);
+	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, this->params->maxTurn);
 	D3DVECTOR axis;
 	vDiff(&axis, &feet[2], &feet[3]);
 	PushIdentityMatrix();
-	RotateX(-*(int *)&this->owner->angles.x);
-	RotateY(-*(int *)&this->owner->angles.y);
+	RotateX(-this->owner->angles.x);
+	RotateY(-this->owner->angles.y);
 	TransformNormal(&axis.x, &axis.x);
 	PopMatrix();
-	*(int *)&this->owner->angles.z = -ATan(axis.y, axis.x);
+	this->owner->angles.z = -ATan(axis.y, axis.x);
 }
 
 // A state of the objects that walk: keeps the object on the line to the
@@ -625,8 +621,8 @@ void CBouncingWalker::WalkToPlayer() {
 	if (!(*(BYTE *)&this->owner->flags & 0x80)) {
 		this->AdjustSpeed(1.7592592f);
 	}
-	this->TurnTowardPoint((int *)&this->owner->angles, distance, &toPlayer.x);
-	g_missionGeometry->DirectionFromAngles((int *)&this->owner->angles, &this->direction.x);
+	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
 	this->position.x = this->direction.x * this->owner->speed + this->position.x;
 	this->position.z = this->direction.z * this->owner->speed + this->position.z;
 }

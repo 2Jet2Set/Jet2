@@ -229,7 +229,7 @@ CFlockWalker_MAYBE::~CFlockWalker_MAYBE() {
 
 // Address: 0x000F4A50
 // Status: matching
-// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, and the parameter blocks passed through casts)
 // Makes the flock of a mission object.
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
@@ -249,7 +249,7 @@ void CreateFlock(CFlock * owner) {
 	owner->formation = (DWORD)g_walkerFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = FlockEventSound;
-	int * angles = (int *)&owner->angles;
+	int * angles = &owner->angles.x;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&owner->position.x);
 	RotateZ(angles[2]);
@@ -264,7 +264,7 @@ void CreateFlock(CFlock * owner) {
 		TransformVertex(&prev->position.x, (float *)(owner->formation + i * sizeof(D3DVECTOR)));
 		bird->drawPosition = prev->position;
 		prev->origin = prev->position;
-		prev->angles = *(Angles *)&owner->angles;
+		prev->angles = owner->angles;
 	}
 	PopMatrix();
 }

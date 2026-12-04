@@ -246,7 +246,7 @@ void CHiddenBird_MAYBE::Reset() {
 
 // Address: 0x000E24B0
 // Status: matching
-// Quality: stand-in (the contact passed as a ColliderResult through a cast, the angles read through an int cast, and an integer angle passed as a float through a cast)
+// Quality: stand-in (the contact passed as a ColliderResult through a cast, and an integer angle passed as a float through a cast)
 // Same function as CFlockMember::HandleContacts (CFlockMember), written the same way, with the boost test in a BOOL and
 // the first exit as a break; the end differs: this one plays the effect at the mark (SpawnParticle) instead of
 // resetting the model first.
@@ -281,7 +281,7 @@ void CHiddenBird_MAYBE::HandleContacts() {
 				this->drawPosition.z += this->direction.z;
 				break;
 			}
-			g_missionGeometry->DirectionFromAngles((int *)&this->angles, &left.x);
+			g_missionGeometry->DirectionFromAngles(&this->angles.x, &left.x);
 			float d = vDot(&this->direction, &left);
 			this->speed = speed;
 			if (d > 0.7f) {
@@ -332,7 +332,7 @@ void CHiddenBird_MAYBE::HandleContacts() {
 
 // Address: 0x000E27F0
 // Status: matching
-// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, the angles read through casts, and the parameter blocks passed through casts)
+// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, and the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -351,7 +351,7 @@ void MakeHiddenBirds_MAYBE(CFlock * owner) {
 	owner->formation = (DWORD)g_hiddenBirdFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = PlayHiddenBirdSound_MAYBE;
-	int * angles = (int *)&owner->angles;
+	int * angles = &owner->angles.x;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&owner->position.x);
 	RotateZ(angles[2]);
@@ -366,7 +366,7 @@ void MakeHiddenBirds_MAYBE(CFlock * owner) {
 		TransformVertex(&prev->position.x, (float *)(owner->formation + i * sizeof(D3DVECTOR)));
 		bird->drawPosition = prev->position;
 		prev->origin = prev->position;
-		prev->angles = *(Angles *)&owner->angles;
+		prev->angles = owner->angles;
 	}
 	PopMatrix();
 }

@@ -20,7 +20,10 @@ action ID, and the functions that make one from a record.
 // The part of a record's data that SetupRoute and its siblings read
 struct MissionRecordData {
 	D3DVECTOR position;   // 0x00
-	D3DVECTOR target;   // 0x0C
+	union {
+		D3DVECTOR target;        // 0x0C
+		Angles    targetAngles;  // the heading, for the kinds that start with one
+	};
 	UINT      nodeCount;   // 0x18
 };
 

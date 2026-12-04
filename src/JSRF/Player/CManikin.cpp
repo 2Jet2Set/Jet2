@@ -64,9 +64,6 @@ static ColliderSpherePart g_manikinSphereParts[2] = {
 // Address: 0x00218D78
 static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define HEADING(object) (((int *)&(object)->angles)[1])
-
 // Address: 0x000E5450
 // Status: matching
 // Quality: stand-in (a float written through a cast over a member of another type)
@@ -89,7 +86,6 @@ void CManikin::Draw(unsigned phase) {
 
 // Address: 0x000E54F0
 // Status: matching
-// Quality: stand-in (the angles reached as ints through casts over a D3DVECTOR member)
 // State 0: puts the mission object at its place with the heading of its
 // angles and measures the light there.
 void CManikin::State0() {
@@ -105,13 +101,13 @@ void CManikin::State0() {
 	direction.y = 0.0f;
 	direction.z = -1.0f;
 	PushIdentityMatrix();
-	RotateCoord((int *)&this->owner->angles, 0);
+	RotateCoord(&this->owner->angles.x, 0);
 	TransformNormal(&direction.x, &direction.x);
 	PopMatrix();
-	g_missionGeometry->TurnTowards((int *)&this->owner->angles, &direction, 0x8000);
-	((int *)&this->owner->angles)[2] = 0;
-	((int *)&this->owner->angles)[0] = 0;
-	this->heading = HEADING(this->owner);
+	g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, 0x8000);
+	this->owner->angles.z = 0;
+	this->owner->angles.x = 0;
+	this->heading = this->owner->angles.y;
 	this->light = g_lightStack.LightValue(&this->owner->position, -1);
 }
 
@@ -515,7 +511,7 @@ void __cdecl MakeManikin(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
-	object->angles = data->target;
+	object->angles = data->targetAngles;
 }
 
 // Address: 0x000E5FF0
@@ -615,18 +611,17 @@ CManikin::~CManikin() {
 
 // Address: 0x000E6180
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 // Slot 0: runs the state and the animation, draws the model at the place and
 // turn of the mission object and shows the tag while the player is near.
 void CManikin::Update() {
 	D3DVECTOR place;
 	this->owner->position = this->position;
-	this->heading = HEADING(this->owner);
+	this->heading = this->owner->angles.y;
 	(this->*g_manikinStateList[this->state])();
 	(this->*g_manikinAnimationStates[this->animation])();
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(HEADING(this->owner) + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->model->Animate(this->clip, this->frame);
 	this->QueueQueries();
 	PopMatrix();
@@ -648,12 +643,11 @@ void CManikin::Update() {
 
 // Address: 0x000E62B0
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockAheadSlow() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2) {
 		this->counter = 0;
 		this->state = 5;
@@ -664,12 +658,11 @@ void CManikin::KnockAheadSlow() {
 
 // Address: 0x000E6320
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockAheadFast() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
 		this->state = 4;
 		this->animation = 3;
@@ -681,12 +674,11 @@ void CManikin::KnockAheadFast() {
 
 // Address: 0x000E63A0
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockBehindSlow() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2) {
 		this->counter = 0;
 		this->state = 0xA;
@@ -697,12 +689,11 @@ void CManikin::KnockBehindSlow() {
 
 // Address: 0x000E6410
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockBehindFast() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
 		this->state = 9;
 		this->animation = 7;
@@ -714,12 +705,11 @@ void CManikin::KnockBehindFast() {
 
 // Address: 0x000E6490
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockSideBehind() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
 		this->state = 0xD;
 		this->animation = 0xA;
@@ -731,12 +721,11 @@ void CManikin::KnockSideBehind() {
 
 // Address: 0x000E6510
 // Status: matching
-// Quality: stand-in (the heading reached through the HEADING cast macro)
 void CManikin::KnockSideAhead() {
 	this->position.x += this->velocity.x * this->owner->speed;
 	this->position.y += this->owner->verticalSpeed;
 	this->position.z += this->velocity.z * this->owner->speed;
-	HEADING(this->owner) = g_missionGeometry->MoveAngleTowards(HEADING(this->owner), this->angle, 0x444);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, 0x444);
 	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
 		this->state = 0xF;
 		this->animation = 0xC;
@@ -748,7 +737,6 @@ void CManikin::KnockSideAhead() {
 
 // Address: 0x000E6590
 // Status: matching
-// Quality: stand-in (the angles reached as ints through a cast over a D3DVECTOR member)
 // The contact of the sphere (the first of the list that touches the stage):
 // the velocity is the slide along it, and the state is picked from the turn
 // it makes with the heading of the object.
@@ -781,7 +769,7 @@ void CManikin::ReactToContact() {
 		this->position.x += this->velocity.x;
 		this->position.z += this->velocity.z;
 	} else {
-		g_missionGeometry->DirectionFromAngles((int *)&this->owner->angles, &forward.x);
+		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
 		float side = vDot(&this->velocity, &forward);
 		this->owner->speed = speed;
 		if (side > 0.7f) {

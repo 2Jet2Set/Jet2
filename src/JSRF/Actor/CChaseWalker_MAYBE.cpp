@@ -70,7 +70,6 @@ int __cdecl PlaySoundForKind(int kind, D3DVECTOR * position) {
 
 // Address: 0x000CDAC0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 1: the sounds of the object by how close the player is, the position
 // of the effect that is attached to the model, and the end of the object when
 // the player has taken it.
@@ -100,7 +99,7 @@ void CChaseWalker_MAYBE::LateUpdate_MAYBE() {
 	if (this->point != -1) {
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(9);
@@ -130,12 +129,11 @@ void CChaseWalker_MAYBE::LateUpdate_MAYBE() {
 
 // Address: 0x000CDCF0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 2: draws the model and its parts; the argument is the pass (0 for the
 // body, 0x11 and 0x12 for the one part that the others draw after).
 void CChaseWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	if (phase != 0) {
 		if (phase > 0x10 && phase <= 0x12) {
@@ -193,11 +191,10 @@ void CChaseWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000CDE90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 3: as slot 2, for the pass that the sounds and the tag do not need.
 void CChaseWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	if (phase != 0) {
 		if (phase > 0x10 && phase <= 0x12) {
@@ -253,14 +250,13 @@ void CChaseWalker_MAYBE::State0() {
 
 // Address: 0x000CE010
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 6: places the two effects on the hands, goes to state 4 when the
 // record's kind is 2.
 void CChaseWalker_MAYBE::State6() {
 	D3DVECTOR place;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	this->parts[0]->Animate(this->pose1, 0.0f);
 	this->parts[0]->LoadMeshMatrix(0xF);
@@ -380,7 +376,6 @@ void CChaseWalker_MAYBE::State28() {
 
 // Address: 0x000CE2D0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // What the object does when the player has touched it: turns the touch into
 // a direction (state 0x11, 0x14, 0x17 or 0x19 by the normal of the contact),
 // starts the effect and the sound of the hit, and returns TRUE; FALSE when
@@ -400,7 +395,7 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 			forward.y = 0.0f;
 			forward.z = 1.0f;
 			PushIdentityMatrix();
-			RotateY(*(int *)&this->owner->angles.y);
+			RotateY(this->owner->angles.y);
 			TransformNormal(&forward.x, &forward.x);
 			PopMatrix();
 			float dot = vDot(&forward, normal);
@@ -507,20 +502,18 @@ void CChaseWalker_MAYBE::UpdateColliders() {
 
 // Address: 0x000CE6F0
 // Status: matching
-// Quality: stand-in (the owner's angles read and written through int casts over its float members)
 // Turns the object toward the point, by at most 0x222 per frame.
 void CChaseWalker_MAYBE::TurnToward(D3DVECTOR * target) {
 	D3DVECTOR direction;
 	int angles[3];
 	vDiff(&direction, target, &this->owner->position);
 	g_missionGeometry->TurnTowards(angles, &direction, 0x8000);
-	*(int *)&this->owner->angles.y = g_missionGeometry->MoveAngleTowards(*(int *)&this->owner->angles.y, angles[1], 0x222);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, angles[1], 0x222);
 	g_missionGeometry->AngleDifference(angles[1], this->angle);
 }
 
 // Address: 0x000CE770
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Moves the object toward the point, speeding up to 1.5277778, and returns
 // the distance that is left; it never leaves the player more than 200 units
 // from where it was made.
@@ -537,7 +530,7 @@ float CChaseWalker_MAYBE::MoveTowardPoint(D3DVECTOR * target) {
 	}
 	this->TurnToward(target);
 	PushIdentityMatrix();
-	RotateY(*(int *)&this->owner->angles.y);
+	RotateY(this->owner->angles.y);
 	TransformNormal(&forward.x, &forward.x);
 	PopMatrix();
 	vAddProd(&next, &forward, this->owner->speed);
@@ -730,7 +723,7 @@ CChaseWalker_MAYBE::~CChaseWalker_MAYBE() {
 
 // Address: 0x000CED90
 // Status: matching
-// Quality: stand-in (an AnimationMachine method called on this through a cast, and the owner's angles read through int casts over its float members)
+// Quality: stand-in (an AnimationMachine method called on this through a cast)
 // Slot 0, once per frame: tells the sounds when the object comes into the
 // player's reach, runs the state, draws the colliders and the tag.
 void CChaseWalker_MAYBE::Update() {
@@ -743,14 +736,14 @@ void CChaseWalker_MAYBE::Update() {
 		this->owner->flags &= ~0x1000000;
 	}
 	this->position = this->owner->position;
-	this->angle = *(int *)&this->owner->angles.y;
+	this->angle = this->owner->angles.y;
 	(this->*g_chaseWalkerStates_MAYBE[this->state])();
 	this->timer--;
 	// The animation part of this class is laid out as AnimationMachine
 	((AnimationMachine *)this)->PoseModel();
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	Progress * model = this->parts[0];
 	model->Animate(this->pose1, 0.0f);
@@ -826,7 +819,6 @@ void CChaseWalker_MAYBE::State3() {
 
 // Address: 0x000CF030
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 4: when the timer has run out goes to state 3 with the next
 // animation; otherwise goes toward the player and attacks (state 5) when it
 // is within 10 units or faces the player within 30.
@@ -851,7 +843,7 @@ void CChaseWalker_MAYBE::State4() {
 				vDiff(&toPlayer, &g_missionPlayer->playerPosition, &this->owner->position);
 				vNormalized(&toPlayer, &toPlayer);
 				PushIdentityMatrix();
-				RotateY(*(int *)&this->owner->angles.y);
+				RotateY(this->owner->angles.y);
 				TransformNormal(&forward.x, &forward.x);
 				PopMatrix();
 				if (!(vDot(&toPlayer, &forward) > 0.8f)) {
@@ -872,7 +864,6 @@ void CChaseWalker_MAYBE::State4() {
 
 // Address: 0x000CF170
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 5: after 30 frames starts the attack: the effects on the hands and
 // the sound, and goes to state 6.
 void CChaseWalker_MAYBE::State5() {
@@ -882,7 +873,7 @@ void CChaseWalker_MAYBE::State5() {
 		this->animationState = 2;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(0xF);
@@ -907,7 +898,6 @@ void CChaseWalker_MAYBE::State5() {
 
 // Address: 0x000CF2A0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 7: for the record's kind 2 goes to state 8, starts its effect and
 // its sound.
 void CChaseWalker_MAYBE::State7() {
@@ -918,7 +908,7 @@ void CChaseWalker_MAYBE::State7() {
 		this->counter = 0;
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(0xB);
@@ -935,14 +925,13 @@ void CChaseWalker_MAYBE::State7() {
 
 // Address: 0x000CF370
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 8: for the record's kind 2 replaces the action of the trail by a new
 // one and goes to state 9; otherwise keeps the effect on the model.
 void CChaseWalker_MAYBE::State8() {
 	D3DVECTOR place;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(*(int *)&this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	this->parts[0]->Animate(this->pose1, 0.0f);
 	this->parts[0]->LoadMeshMatrix(0xB);
@@ -977,7 +966,6 @@ void CChaseWalker_MAYBE::State8() {
 
 // Address: 0x000CF4E0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 9: while nothing has touched the object follows the trail to the
 // player and goes to state 10 when it has ended; when something has touched
 // it takes the trail and the effect away.
@@ -986,7 +974,7 @@ void CChaseWalker_MAYBE::State9() {
 		D3DVECTOR place;
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(0xB);
@@ -1054,7 +1042,6 @@ void CChaseWalker_MAYBE::State11() {
 
 // Address: 0x000CF6D0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 12: for the record's kind 2 goes to state 13, makes the effect on
 // the model and starts its sound.
 void CChaseWalker_MAYBE::State12() {
@@ -1064,7 +1051,7 @@ void CChaseWalker_MAYBE::State12() {
 		this->animationState = 9;
 		PushIdentityMatrix();
 		SetTranslateTransformedCoord(&this->owner->position.x);
-		RotateY(*(int *)&this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(8);
@@ -1185,7 +1172,6 @@ void CChaseWalker_MAYBE::State25() {
 
 // Address: 0x000CF9C0
 // Status: matching
-// Quality: stand-in (the heading copied from a vector member as a DWORD through casts)
 // Makes the state machine for a mission object of this kind and puts the
 // place and the heading of the record into the object.
 void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record) {
@@ -1195,7 +1181,7 @@ void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
-	*(DWORD *)&object->angles.y = *(DWORD *)&data->target.x;
+	object->angles.y = data->targetAngles.x;
 	object->walker = (CMissionMachine_MAYBE *)machine;
 	object->callback = PlaySoundForKind;
 }

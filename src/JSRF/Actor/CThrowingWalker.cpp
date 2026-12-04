@@ -10,7 +10,6 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 #include "../Files/Files.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 extern ThrowingWalkerState g_shotStates[12];
 extern ColliderSphere g_shotCollider;
@@ -131,9 +130,9 @@ void CThrowingWalker::Draw(unsigned phase) {
 	switch (phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		if (this->pointHeld != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
 			this->pointHeld = 0;
@@ -164,9 +163,9 @@ void CThrowingWalker::Draw(unsigned phase) {
 		break;
 	case 0x11:
 	case 0x12:
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(0, 0);
 		this->models[1]->DrawAt(this->models[0]);
 		break;
@@ -188,9 +187,9 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 	switch (phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		ThrowingWalkerParams * params = (ThrowingWalkerParams *)this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
@@ -213,9 +212,9 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 		break;
 	case 0x11:
 	case 0x12:
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
-		RotateX(ANGLES(this->owner)[0]);
-		RotateZ(ANGLES(this->owner)[2]);
+		RotateY(this->owner->angles.y + 0x8000);
+		RotateX(this->owner->angles.x);
+		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(0, 0);
 		this->models[1]->DrawAt(this->models[0]);
 		break;
@@ -229,8 +228,8 @@ void CThrowingWalker::State0() {
 	CPointWalker::State0();
 	this->table = 0;
 	this->state = 3;
-	ANGLES(this->owner)[2] = 0;
-	ANGLES(this->owner)[0] = 0;
+	this->owner->angles.z = 0;
+	this->owner->angles.x = 0;
 	this->owner->flags &= ~0x101;
 }
 
@@ -245,30 +244,28 @@ void CThrowingWalker::State2() {
 		this->state = 3;
 		this->owner->speed = 0.0f;
 		this->counter = 0;
-		ANGLES(this->owner)[2] = 0;
-		ANGLES(this->owner)[0] = 0;
+		this->owner->angles.z = 0;
+		this->owner->angles.x = 0;
 	}
 }
 
 // Address: 0x000DBFA0
 // Status: matching
-// Quality: stand-in (the owner's angles copied into an int array through Angles casts)
 // One store of the yaw at the bottom and no return: the compiler copies that
 // last statement to the paths that reach it, and the copy on the unequal
 // path loads the owner again.
 // State 4: turns toward the point for a while.
 void CThrowingWalker::State4() {
-	int angles[3];
-	*(Angles *)angles = *(Angles *)&this->owner->angles;
+	Angles angles = this->owner->angles;
 	D3DVECTOR direction;
 	vDiff(&direction, &this->points[this->index].position, &this->owner->position);
-	this->TurnTowardPoint(angles, this->params->reachDistance, &direction.x);
+	this->TurnTowardPoint(&angles.x, this->params->reachDistance, &direction.x);
 	if (++this->counter > 0xB4) {
-		if (angles[1] - ANGLES(this->owner)[1] == 0) {
+		if (angles.y - this->owner->angles.y == 0) {
 			this->state = 2;
 		}
 	}
-	ANGLES(this->owner)[1] = angles[1];
+	this->owner->angles.y = angles.y;
 }
 
 // Address: 0x000DC030
@@ -277,9 +274,9 @@ void CThrowingWalker::State4() {
 void CThrowingWalker::State5() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
-	RotateX(ANGLES(this->owner)[0]);
-	RotateZ(ANGLES(this->owner)[2]);
+	RotateY(this->owner->angles.y + 0x8000);
+	RotateX(this->owner->angles.x);
+	RotateZ(this->owner->angles.z);
 	SpawnFadingModel(2);
 	PopMatrix();
 	MakeMissionObject(NULL, &this->owner->position, 2);

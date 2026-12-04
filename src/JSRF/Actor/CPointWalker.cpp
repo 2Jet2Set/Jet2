@@ -31,7 +31,6 @@ void CPointWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000CD210
 // Status: matching
-// Quality: stand-in (the owner's angles passed through an int cast over its float members)
 // Puts the object on the first point of the list, facing the second.
 void CPointWalker::State0() {
 	this->index = 1;
@@ -49,7 +48,7 @@ void CPointWalker::State0() {
 	toNext.x = next.x - this->position.x;
 	toNext.y = next.y - this->position.y;
 	toNext.z = next.z - this->position.z;
-	g_missionGeometry->TurnTowards((int *)&this->owner->angles, &toNext, 0x8000);
+	g_missionGeometry->TurnTowards(&this->owner->angles.x, &toNext, 0x8000);
 	this->turnSpeed = 0;
 	this->state = 1;
 	this->light = g_lightStack.LightValue(&this->owner->position, -1);
@@ -108,14 +107,13 @@ BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * directi
 
 // Address: 0x000CD440
 // Status: matching
-// Quality: stand-in (the owner's angles passed through int casts over its float members)
 // Walks toward the current point; goes to the next (backwards or forwards,
 // wrapping) when the slot 12 says the point is reached.
 float CPointWalker::WalkTowardPoint() {
 	D3DVECTOR toPoint;
 	vDiff(&toPoint, &this->points[this->index].position, &this->position);
 	float distance = vNorm(&toPoint);
-	if (this->TurnTowardPoint((int *)&this->owner->angles, distance, &toPoint.x)) {
+	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint.x)) {
 		this->index = this->index + this->step;
 		if (this->index == -1) {
 			this->index = this->count - 1;
@@ -123,14 +121,13 @@ float CPointWalker::WalkTowardPoint() {
 			this->index = 0;
 		}
 	}
-	g_missionGeometry->DirectionFromAngles((int *)&this->owner->angles, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
 	vAddProd(&this->position, &this->direction, this->owner->speed);
 	return distance;
 }
 
 // Address: 0x000CD4F0
 // Status: matching
-// Quality: stand-in (the owner's angles passed through int casts over its float members)
 // The same walk in the XZ plane.
 float CPointWalker::WalkTowardPointXZ() {
 	D3DVECTOR toPoint;
@@ -138,7 +135,7 @@ float CPointWalker::WalkTowardPointXZ() {
 	toPoint.y = 0.0f;
 	toPoint.z = this->points[this->index].position.z - this->position.z;
 	float distance = FSqrt(toPoint.x * toPoint.x + toPoint.z * toPoint.z);
-	if (this->TurnTowardPoint((int *)&this->owner->angles, distance, &toPoint.x)) {
+	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint.x)) {
 		this->index = this->index + this->step;
 		if (this->index == -1) {
 			this->index = this->count - 1;
@@ -146,7 +143,7 @@ float CPointWalker::WalkTowardPointXZ() {
 			this->index = 0;
 		}
 	}
-	g_missionGeometry->DirectionFromAngles((int *)&this->owner->angles, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
 	this->position.x += this->direction.x * this->owner->speed;
 	this->position.z += this->direction.z * this->owner->speed;
 	return distance;

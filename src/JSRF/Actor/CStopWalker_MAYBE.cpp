@@ -16,7 +16,6 @@ it are defined ahead of PushOutOfContact, which they call, so they wait too.
 #include "../Files/Files.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 extern RouteState g_routeStates[12];
 
@@ -164,7 +163,7 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		EnemyModel * model = this->models[0];
 		PushMatrix();
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, 100.0f, 500.0f, 700.0f);
 		if (this->fade == 0) {
 			PopMatrix();
@@ -217,7 +216,7 @@ void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	case 8:
 		EnemyModel * model = this->models[0];
 		PushMatrix();
-		RotateY(ANGLES(this->owner)[1] + 0x8000);
+		RotateY(this->owner->angles.y + 0x8000);
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, 100.0f, 500.0f, 700.0f);
 		if (this->fade == 0) {
 			PopMatrix();
@@ -361,12 +360,12 @@ void CStopWalker_MAYBE::ChooseNextPoint() {
 // Status: matching
 // Turns the owner towards the point; TRUE when it faces it.
 BOOL CStopWalker_MAYBE::TurnToPoint() {
-	this->angle = ANGLES(this->owner)[1];
+	this->angle = this->owner->angles.y;
 	D3DVECTOR difference;
 	vDiff(&difference, this->owner->target, &this->owner->position);
-	Angles angles = *(Angles *)&this->owner->angles;
+	Angles angles = this->owner->angles;
 	g_missionGeometry->TurnTowards(&angles.x, &difference, 0x222);
-	ANGLES(this->owner)[1] = angles.y;
+	this->owner->angles.y = angles.y;
 	return this->angle == angles.y;
 }
 
@@ -382,7 +381,7 @@ BOOL CStopWalker_MAYBE::WalkToPoint() {
 		}
 	}
 	this->TurnToPoint();
-	g_missionGeometry->DirectionFromAngles(ANGLES(this->owner), (float *)this->owner->offset);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, (float *)this->owner->offset);
 	vAddProd(&this->position, (D3DVECTOR *)this->owner->offset, this->owner->speed);
 	this->position.y = this->owner->verticalSpeed + this->position.y;
 	if (distance > 15.0f) {
@@ -479,7 +478,7 @@ void CStopWalker_MAYBE::DropToGround() {
 void CStopWalker_MAYBE::LocateMeshPoint(D3DVECTOR * out1, D3DVECTOR * out2) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->models[0]->Animate(this->pose1, 0.0f);
 	this->models[0]->LoadMeshMatrix(0xF);
 	TransformVertex(&out1->x, &g_trailStartOffset.x);
@@ -571,10 +570,10 @@ void CStopWalker_MAYBE::Update() {
 	(this->*g_routeStates[this->state])();
 	this->UpdateAnimation();
 	this->lastOwnerPosition = this->owner->position;
-	this->angle = ANGLES(this->owner)[1];
+	this->angle = this->owner->angles.y;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	RotateY(ANGLES(this->owner)[1] + 0x8000);
+	RotateY(this->owner->angles.y + 0x8000);
 	this->QueueQueries();
 	if (this->tag != -1) {
 		UINT flags = this->owner->flags;
@@ -655,7 +654,7 @@ void CStopWalker_MAYBE::State0() {
 	this->owner->position = this->owner->home;
 	this->owner->verticalSpeed = 0.0f;
 	this->owner->speed = 0.0f;
-	*(Angles *)&this->owner->angles = *(Angles *)&this->owner->homeAngles;
+	this->owner->angles = this->owner->homeAngles;
 	this->owner->timer = 0;
 	this->owner->flags = 0;
 	this->pickupSpawned = 0;

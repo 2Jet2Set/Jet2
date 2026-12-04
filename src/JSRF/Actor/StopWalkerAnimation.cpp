@@ -7,7 +7,6 @@ A separate object: functions of CStopWalker_MAYBE call forward into it, and a fu
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // The animation states by state number (0xE0)
 // Address: 0x002173C0
@@ -90,7 +89,7 @@ void CStopWalker_MAYBE::UpdateWalk() {
 // Overlay animation for turning: which way the angle to the owner's heading
 // turns (AngleDifference) picks the animation.
 void CStopWalker_MAYBE::SetTurnOverlay() {
-	int turn = g_missionGeometry->AngleDifference(this->angle, ANGLES(this->owner)[1]);
+	int turn = g_missionGeometry->AngleDifference(this->angle, this->owner->angles.y);
 	if (turn != 0) {
 		if (turn >= 0) {
 			this->overlay1 = this->file->entries[15];

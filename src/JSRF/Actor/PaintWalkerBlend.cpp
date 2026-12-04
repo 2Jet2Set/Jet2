@@ -8,7 +8,6 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E93C0
 // Status: matching
@@ -49,7 +48,7 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 		}
 		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->moveBlend);
 	}
-	int turn = g_missionGeometry->AngleDifference(ANGLES(this->owner)[1], this->turn);
+	int turn = g_missionGeometry->AngleDifference(this->owner->angles.y, this->turn);
 	if (turn != 0 || *(DWORD *)&this->turnBlend != 0x3F800000) {
 		int limit = this->params->maxTurn >> 1;
 		if (turn > limit || turn < -limit) {

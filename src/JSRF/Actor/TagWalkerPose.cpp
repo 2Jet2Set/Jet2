@@ -7,7 +7,6 @@ A separate object: functions of CTagWalker_MAYBE call forward into it, and a fun
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000F0690
 // Status: matching
@@ -28,7 +27,7 @@ void CTagWalker_MAYBE::PoseFirstModel() {
 		} else {
 			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations->entries[2], this->frames[1]);
 		}
-		if (this->headYaw != ANGLES(this->owner)[1]) {
+		if (this->headYaw != this->owner->angles.y) {
 			float weight = (float)this->headYaw * 3.0517578e-05f + 1.0f;
 			PoseTree(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[3], weight);
 		}

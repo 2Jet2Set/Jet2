@@ -9,7 +9,6 @@ they would come out with its first functions, not behind its last.
 #include "../Core/KeyframeAnimation.hpp"
 
 // Layout: stand-in (the angles are reached as an int array through a cast macro)
-#define ANGLES(o) ((int *)&(o)->angles)
 
 // The animation functions by animation number (0x00217AB8)
 // Address: 0x00217AB8
@@ -583,7 +582,6 @@ void CBounceMachine::Animation3() {
 
 // Address: 0x000E01C0
 // Status: matching
-// Quality: stand-in (the owner's angles reached through the ANGLES cast)
 // Animation 4: like animation 3 with the overlay 16; when it stands, the
 // turn of the owner picks between animation 19 and 32.
 void CBounceMachine::Animation4() {
@@ -598,7 +596,7 @@ void CBounceMachine::Animation4() {
 		this->frame = this->frameBlend = this->walkFrame;
 		this->WalkBlended();
 	} else {
-		if (g_missionGeometry->AngleDifference(ANGLES(this->owner)[1], this->angle) < 0xB6) {
+		if (g_missionGeometry->AngleDifference(this->owner->angles.y, this->angle) < 0xB6) {
 			this->animation = this->file->entries[19];
 		} else {
 			this->animation = this->file->entries[32];
