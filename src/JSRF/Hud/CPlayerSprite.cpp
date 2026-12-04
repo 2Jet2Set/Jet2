@@ -202,7 +202,7 @@ void CPlayerSprite::PlaceSprite(float * out) {
 
 // Address: 0x001008E0
 // Status: matching
-// Quality: stand-in (the parent's value read at the raw offset 0xFC0)
+// Quality: stand-in (the parent's value read at the raw offset 0xFC0, and the wait of state 1 written out again in state 0)
 // State 0 has the wait of state 1 written out behind its own stores: the
 // copy merges with state 5's end from the store of the state on, and its
 // load of the target's id takes a scratch register ahead of state 2, which

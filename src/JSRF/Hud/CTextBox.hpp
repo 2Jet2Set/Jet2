@@ -65,6 +65,7 @@ struct CTextBox : CActBase {
 	int                choice;         // 0x184, its answer
 	UINT               choiceIndex;      // number of the choice
 	int *              choices;        // 0x18C, answers collected, constructor argument
+	// Layout: stand-in (the place of the box, floats held as UINT (and as a DWORD in each line) and read back through float casts)
 	UINT               x;
 	UINT               y;
 	UINT               unused_0x198;

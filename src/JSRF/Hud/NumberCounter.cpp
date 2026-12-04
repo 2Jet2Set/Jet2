@@ -104,6 +104,7 @@ void CNumberCounter::Exec0Default() {
 
 // Address: 0x00104AB0
 // Status: matching
+// Quality: stand-in (corners of the glyphs and the label copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the three digits as glyph quads (the owner must show the
 // counter: bit 0x100000 of its word at 0x16AC) and the label; passes 2 and 7 sort the
 // action in front. As in CDigitCounter the original copies the y of the row and the x of

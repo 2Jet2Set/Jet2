@@ -14,6 +14,7 @@ static of this object.
 #include "../Sound/TrtSoundXbox.hpp"
 
 // The length of a string, as the original inlines it (the end is formed from the start + 1)
+// Layout: stand-in (a helper nothing calls)
 inline int StrLen(char * s) {
 	char * p = s;
 	char * t = p + 1;
@@ -26,6 +27,7 @@ inline int StrLen(char * s) {
 
 // The place of the message box (150.0f and 346.0f as words)
 // Address: 0x0021FD78
+// Layout: stand-in (two floats written as hex words, to pass them where the box takes UINT)
 static UINT g_unframedBoxPosition[2] = { 0x43160000, 0x43AD0000 };
 
 // Address: 0x0021FD80

@@ -25,6 +25,7 @@ struct GlyphPosition {
 // The glyphs at 0x002206A8, the y of the row of the window by its kind (8 bytes each) at 0x00220B1C
 extern HudGlyph g_hudDigitGlyphs[];
 extern float g_textRowPositions_MAYBE[45][2];
+// Layout: stand-in (a macro that views the table shifted by one float and cast to rows, to read its second column)
 #define g_textRowYs_MAYBE ((float (*)[2])((float *)g_textRowPositions_MAYBE + 1)) // the second column of the same table
 
 #include "CCounterWindow.hpp"

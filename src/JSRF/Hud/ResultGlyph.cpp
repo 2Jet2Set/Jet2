@@ -11,6 +11,7 @@ extern char ** charNames[5];
 UINT PlayerFlagCount(UINT playerIndex);
 void FillTextGlyph(char * str, struct TextGlyph * out);
 extern D3DRECT g_resultViewports[];
+// Layout: stand-in (a padded view of TextGlyph, cast back to it at each call)
 struct ResultGlyph {
 	DWORD pad_0x00[4];
 	float width, height;

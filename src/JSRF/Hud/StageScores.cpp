@@ -14,6 +14,7 @@ IsStageComplete (jump table 0x0011A88C and byte table 0x0011A898 after it), the 
 
 // Address: 0x0011A8B0
 // Status: matching
+// Quality: stand-in (the save data's first word read through another class's getter by a cast)
 // Takes the page from the menu's page 6 selection, loads the sprites, makes the five score rows
 // and, when the chapter is 9 and the stage is complete, unlocks the stage's character (once) with
 // the tags that come with some of them.

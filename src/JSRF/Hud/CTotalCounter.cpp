@@ -15,6 +15,7 @@ extern float g_totalDigitY[11];
 
 // Address: 0x00110710
 // Status: matching
+// Quality: stand-in (the done flag typed void * and cleared through a DWORD cast)
 CTotalCounter::CTotalCounter(CActBase *parent,eACTID id,eACTFLAG flags,UINT kind,UINT value,UINT column,void *doneFlag) : CActBase(parent,id,flags) {
 	this->doneFlag_MAYBE = doneFlag;
 	this->quad = NULL;
@@ -52,6 +53,7 @@ CTotalCounter::~CTotalCounter() {
 
 // Address: 0x00110890
 // Status: matching
+// Quality: stand-in (the blanking loop walks a pointer through next and compares it with cursor[-7], reaching into shown)
 void CTotalCounter::Exec0Default() {
 	CClearScreen *parent = (CClearScreen *)this->m_lpParent;
 	switch (this->state) {

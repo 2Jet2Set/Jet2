@@ -34,6 +34,7 @@ struct CPopupSprite : CActBase {
 
 	// The plain action constructor, in the class as CTouchTrigger has it; nothing here calls it, but being in
 	// the class it holds the scalar deleting destructor back behind the destructor.
+	// Layout: stand-in (a constructor nothing calls, kept to hold the scalar deleting destructor back)
 	CPopupSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {}
 	CPopupSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, D3DVECTOR * position, DWORD flags);   // 0x001067A0
 	virtual ~CPopupSprite();                                       // 0x00106390, scalar deleting destructor 0x001068C0

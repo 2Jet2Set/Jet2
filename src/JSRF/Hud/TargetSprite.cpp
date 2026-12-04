@@ -43,6 +43,7 @@ CTargetSprite::CTargetSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 // Address: 0x00105070
 // Status: matching
+// Quality: stand-in (the camera parent's members and the sprite's texture reached through raw byte offsets 0x1020 to 0x1038, 0xC, 0xC and 0x10)
 // Frame 0x14: the 0xFFB40000 tint is a second dword of the `material` array, stored between the
 // two CMGameGL calls. `material` is declared at function scope: declared in the `front` block,
 // the second +0x1B8 call loads [parent+0x1030] before g_pMGameGLInterface and the tint store.

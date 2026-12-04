@@ -149,6 +149,7 @@ void CCounterWindow::Exec0Default() {
 
 // Address: 0x000FFFD0
 // Status: matching
+// Quality: stand-in (corners of the glyphs copied through DWORD casts, and the row read through a table viewed one float along)
 // Passes 0, 3, 5 and 8 draw the numbers as glyph quads (the owner must show the
 // window: bit 0x100 of its word at 0x16AC) and the label; passes 2 and 7 sort
 // the action in front. The original copies the y of the row, the x of the glyph

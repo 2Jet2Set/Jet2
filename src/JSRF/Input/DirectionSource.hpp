@@ -14,6 +14,7 @@ struct DirectionSource {
 	BYTE  pad_0x24[4];
 	float z;        // 0x28
 };
+// Layout: stand-in (a macro naming a lighting part through a cast to a made-up type)
 #define g_playerDirection ((DirectionSource *)g_lightStack.ptrIntoArray1)
 
 #endif

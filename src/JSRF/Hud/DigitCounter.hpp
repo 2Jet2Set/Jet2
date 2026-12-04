@@ -18,6 +18,7 @@ extern HudGlyph g_plateGlyphs_MAYBE[];
 extern float g_labelFrameWidth;
 extern float g_labelFrameHeight;
 extern float g_textRowPositions_MAYBE[45][2];
+// Layout: stand-in (a macro that views the table shifted by one float and cast to rows, to read its second column)
 #define g_textRowYs_MAYBE ((float (*)[2])((float *)g_textRowPositions_MAYBE + 1)) // the second column of the same table
 
 struct CDigitCounter : CActBase {

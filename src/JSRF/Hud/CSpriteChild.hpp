@@ -18,6 +18,7 @@ struct CSpriteChild : CActBase {
 	D3DVECTOR        position;     // g_defaultPosition_MAYBE
 	DWORD            pad_0x58[2];
 	D3DVECTOR        offset;
+	// Layout: stand-in (three int angles typed as a D3DVECTOR and cast back to int at the draw)
 	D3DVECTOR        rotation;
 	D3DVECTOR        scale;
 	float            depth;

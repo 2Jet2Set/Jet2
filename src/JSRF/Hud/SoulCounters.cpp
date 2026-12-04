@@ -24,6 +24,7 @@ void CMissionMap::Exec0Default() {
 
 // Address: 0x00112150
 // Status: matching
+// Quality: stand-in (the map objects read at raw byte offsets through float and int casts, beside the MapObject type it also uses)
 // Draws the items of the mission: pins projected to the screen, and lines between pairs of points.
 void CMissionMap::DrawMapItems() {
     float screen[2];
@@ -108,6 +109,7 @@ void CMissionMap::DrawMapItems() {
 
 // Address: 0x00112470
 // Status: matching
+// Quality: stand-in (the light settings copied through a made-up direction type cast back to LightSettings)
 // Draws the stage map in pass 0, 8 and 0x13 with its own camera, light and the markers.
 // Pass 7 sets the depth.
 void CMissionMap::DrawListDefault(unsigned pass) {
@@ -242,6 +244,7 @@ void CSoulCounters::Exec0CoveredPause() {
 
 // Address: 0x001129E0
 // Status: matching
+// Quality: stand-in (the light settings copied through a made-up direction type cast back to LightSettings)
 // Draws the soul counters, the stage sprites tinted by the page, and the texts.
 void CSoulCounters::DrawListCoveredPause(unsigned pass) {
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);

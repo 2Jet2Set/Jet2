@@ -42,7 +42,7 @@ struct MarkVertex {
 
 // Address: 0x000BEA80
 // Status: matching
-// Quality: stand-in (three texture keys copied through a D3DVECTOR cast)
+// Quality: stand-in (three texture keys copied through a D3DVECTOR cast, and the box template held as a DWORD and cast back to a ColliderBoxPart pointer)
 // Defined first on purpose; see the unit header. Copies the placement and the
 // record it selects, and makes the model, the collision object (registered
 // once) and, for the records of kind 1, the boxes that follow the object,

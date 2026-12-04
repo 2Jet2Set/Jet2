@@ -114,6 +114,7 @@ void CDigitCounter::Exec0Default() {
 
 // Address: 0x00101F20
 // Status: matching
+// Quality: stand-in (corners of the glyphs and the label copied through DWORD casts, and the row read through a table viewed one float along)
 // Passes 0, 3, 5 and 8 draw the four digits as glyph quads (the owner must show the
 // counter: bit 0x20000000 of its word at 0x16AC) and the label; passes 2 and 7 sort
 // the action in front. As in CCounterWindow the original copies the y of the row, the

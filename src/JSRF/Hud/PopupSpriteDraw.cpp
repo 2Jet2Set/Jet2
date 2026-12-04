@@ -15,6 +15,7 @@ shared with CPlayerSprite; 0.45f and 0.03f at 0x001D2018 and 0x001D201C).
 
 // Address: 0x001068E0
 // Status: matching
+// Quality: stand-in (the sprite's alpha and its texture reached through raw byte offsets 0x58, 0xC, 0xC and 0x30)
 // Passes 0, 3, 5 and 8 draw the sprite at the projected point when it is in front of the camera,
 // while the owner shows it (bit 0x40000 of its word at 0x16AC) or the flags ask for it (bit 30);
 // the tint is applied to the material of its texture while it is drawn. Passes 2 and 7 sort the

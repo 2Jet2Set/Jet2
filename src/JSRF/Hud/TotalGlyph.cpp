@@ -6,6 +6,7 @@ The object after CTotalCounter: the order the compiler emits CTotalCounter in en
 #include "CounterWindow.hpp"
 #include "../Mission/CTalkEvent.hpp"
 void FillTextGlyph(char * str, struct TextGlyph * out);
+// Layout: stand-in (a padded view of TextGlyph, cast back to it at each call)
 struct TotalGlyph {
 	DWORD pad_0x00[4];
 	float width,height,u0,v0,u1,v1;

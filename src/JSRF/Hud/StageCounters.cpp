@@ -86,6 +86,7 @@ void CStageCounters::Exec0CoveredPause() {
 
 // Address: 0x001133A0
 // Status: matching
+// Quality: stand-in (the sprite's alpha reached by indexing the sprite as floats at the byte offset 0x58)
 // Draws the stage counters, the two tinted sprites for the current page and the texts.
 void CStageCounters::DrawListCoveredPause(unsigned pass) {
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
