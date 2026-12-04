@@ -1,38 +1,6 @@
 // CompileFlags: /O2 /Ob0 /Gy
 /* The initialization of the LSC library: its version string, read so that the linker keeps it, and the reference count. */
-#include "cri_ext.h"
-
-
-typedef struct {
-	Sint32 stmId;
-	char name[0x28];
-	Sint32 openMode_MAYBE;
-	Sint32 rangeOfst_MAYBE;
-	Sint32 rangeSct_MAYBE;
-	Sint32 stmStat;
-	Sint32 rdSct;
-} LSC_ENT;
-
-typedef struct {
-	Sint8 used;
-	Sint8 stat;
-	Sint8 busy;
-	Sint8 lpFlg;
-	Sint32 pauseFlg;
-	SJ sj;
-	Sint32 unused_0x0c;
-	Sint32 unused_0x10;
-	Sint32 reloadSct;
-	Sint32 ibufSize;
-	Sint32 appendIdx;
-	Sint32 curIdx;
-	Sint32 nstm;
-	void *stm;
-	Sint32 nsct;
-	Sint32 unused_0x30;
-	Sint32 lpCnt_MAYBE;
-	LSC_ENT ent[16];
-} LSC;
+#include "cri_lsc.h"
 
 extern LSC lsc_obj[16];
 extern void (*lsc_stat_func)(void *obj, void *msg);
@@ -41,8 +9,6 @@ extern void *lsc_stat_obj2;
 
 extern void LSC_CallErrFunc(const char *msg, ...);
 extern char *strncpy(char *, const char *, unsigned int);
-extern void LSC_LockCrs(void *p);
-extern void LSC_UnlockCrs(void *p);
 extern void ADXSTM_Stop(void *stm);
 extern void lsc_ExecHndl(LSC *lsc);
 extern void LSC_Stop(LSC *lsc);

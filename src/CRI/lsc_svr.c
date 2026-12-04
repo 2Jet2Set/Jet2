@@ -4,40 +4,7 @@
    lsc_ExecHndl is called only from LSC_ExecServer of lsc.c. The image keeps lsc.c's copy of its message
    E0004: in the SDK lsc.obj's LSC_EntryFname uses it too, a function the game never calls, which the link
    drops while keeping its string; lsc.c stands for that use. Written from the disassembly. */
-#include "cri_ext.h"
-
-typedef struct {
-	Sint32 stmId;
-	char name[39];
-	Sint8 pad_0x2b;
-	Sint32 openMode_MAYBE;
-	Sint32 rangeOfst_MAYBE;
-	Sint32 rangeSct_MAYBE;
-	Sint32 stmStat;
-	Sint32 rdSct;
-} LSC_ENT;
-
-typedef struct {
-	Sint8 used;
-	Sint8 stat;
-	Sint8 busy;
-	Sint8 lpFlg;
-	Sint8 pauseFlg;
-	Sint8 pad_0x05[3];
-	SJ sj;
-	Sint32 unused_0x0c;
-	Sint32 unused_0x10;
-	Sint32 reloadSct;
-	Sint32 ibufSize;
-	Sint32 appendIdx;
-	Sint32 curIdx;
-	Sint32 nstm;
-	void *stm;
-	Sint32 nsct;
-	Sint32 unused_0x30;
-	Sint32 lpCnt_MAYBE;
-	LSC_ENT ent[16];
-} LSC;
+#include "cri_lsc.h"
 
 extern char lsc_fname[39];
 extern void LSC_CallErrFunc(const char *fmt, ...);
