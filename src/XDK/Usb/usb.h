@@ -6,6 +6,7 @@
 #ifndef JSRF_USB_H
 #define JSRF_USB_H
 
+// Layout: stand-in (the base types and the kernel's types written out here for the SDK's headers)
 typedef unsigned long ULONG, DWORD, *PULONG;
 typedef ULONG ULONG_PTR, *PULONG_PTR;
 typedef unsigned short USHORT, WORD, *PUSHORT;

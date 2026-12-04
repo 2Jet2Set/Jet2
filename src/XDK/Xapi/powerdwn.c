@@ -2,6 +2,7 @@
 /* XAPI powerdwn.c: auto power down timer (the !XAPILIBP part).
    powerdwn.c.
    Release build: the timeout is the hard-coded six hours. */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned long ULONG, DWORD, *PULONG;
 typedef int BOOL;
 typedef void *PVOID;

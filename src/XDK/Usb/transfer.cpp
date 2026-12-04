@@ -18,6 +18,7 @@
 #include "ohcd.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) ULONG __stdcall MmGetPhysicalAddress(PVOID BaseAddress);
 __declspec(dllimport) void __stdcall MmLockUnlockBufferPages(PVOID BaseAddress, ULONG NumberOfBytes, BOOLEAN UnlockPages);
 USHORT __fastcall OHCD_fGetTDsRequired(URB *Urb, OHCD_ENDPOINT *Endpoint);

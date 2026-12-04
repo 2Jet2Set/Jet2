@@ -13,6 +13,7 @@ extern "C" __declspec(dllimport) UCHAR __fastcall KfRaiseIrql(UCHAR NewIrql);
 extern "C" __declspec(dllimport) void __fastcall KfLowerIrql(UCHAR NewIrql);
 
 // Hardware registers of the MCPX APU voice processor.
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define MCPX_REG(offset) (*(volatile DWORD *)(0xFE800000 + (offset)))
 #define MCPX_VP_PIOFREE 0x20010
 #define MCPX_VP_HRTF_HEADROOM 0x20280
@@ -570,6 +571,7 @@ void CMcpxAPU::HandleFETrap(void)
 // same code as volatile ones here).
 // Address: 0x001A1F5D
 // Status: matching
+// Quality: stand-in (the register stores are written as plain stores, not through the library's volatile register macro, only for where the this-pointer move is scheduled)
 void CMcpxAPU::HandleDeltaPanic(void)
 {
     BOOL fIdle;

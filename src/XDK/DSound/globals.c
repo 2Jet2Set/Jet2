@@ -6,6 +6,7 @@
    The writable globals are in dsapi.cpp. */
 #include "segments.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned long DWORD;
 typedef long LONG;
 typedef float FLOAT;

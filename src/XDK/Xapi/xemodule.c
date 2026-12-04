@@ -4,6 +4,7 @@
    Retail: RIP_ON_NOT_TRUE compiles to nothing. XLoadSectionA and XFreeSectionA
    are not linked into the title. */
 #include "fold_xemodule.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned char UCHAR, BOOLEAN;
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD;

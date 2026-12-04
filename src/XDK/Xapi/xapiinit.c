@@ -5,6 +5,7 @@
    predates XapiValidateDiskPartitionEx; XapiVerifyMediaInDrive is the unused one of 4361. Retail:
    ASSERT and XDBG* compile to nothing. */
 #include "fold_xapiinit.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned char BYTE;
 typedef unsigned short USHORT, WCHAR;
 typedef unsigned long ULONG, DWORD;

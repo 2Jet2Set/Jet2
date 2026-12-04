@@ -2,6 +2,7 @@
    lcompat.c.
    lstrcmpiA is at 0x001480E1. */
 #include "fold_lcompata.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned int size_t;
 typedef char *LPSTR;
 typedef const char *LPCSTR;

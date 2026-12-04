@@ -5,6 +5,7 @@
 #include "fold_thread.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern void *__cdecl memset(void *, int, unsigned int);
 extern void *__cdecl memcpy(void *, const void *, unsigned int);
 #pragma intrinsic(memset, memcpy)
@@ -548,6 +549,7 @@ VOID WINAPI XRegisterThreadNotifyRoutine(
    here, ahead of XapiThreadStartup, in xapilib's thread.obj. */
 #define DISPATCH_LEVEL 2
 
+// Layout: stand-in (the kernel header's PCR readers written here and forced inline, over padded views of KTHREAD, KPROCESS and ETHREAD)
 static __forceinline UCHAR __stdcall KeGetCurrentIrql(void)
 {
     __asm movzx eax, byte ptr fs:[24h]

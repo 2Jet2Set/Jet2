@@ -9,6 +9,7 @@
 #include "fold_xcalcsig.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern void *__cdecl memset(void *, int, unsigned int);
 extern void *__cdecl memcpy(void *, const void *, unsigned int);
 #pragma intrinsic(memset, memcpy)
@@ -16,6 +17,7 @@ extern void *__cdecl memcpy(void *, const void *, unsigned int);
 typedef unsigned char *PBYTE, *LPBYTE;
 typedef BYTE XSHAHMAC_CONTEXT[0x74];
 typedef struct { BYTE Signature[20]; } XCALCSIG_SIGNATURE, *PXCALCSIG_SIGNATURE;
+// Layout: stand-in (the certificate is a padded view read at its raw offsets, and its address is the number 0x10118, where the XBE header's types belong)
 typedef struct _XBE_CERT_SIG {
     DWORD SizeOfCertificate;
     DWORD TimeDateStamp;

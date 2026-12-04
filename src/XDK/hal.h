@@ -8,6 +8,7 @@ kernel calls when the console shuts down, with its priority, linked into the ker
 struct HAL_SHUTDOWN_REGISTRATION {
     void (__stdcall *NotificationRoutine)(HAL_SHUTDOWN_REGISTRATION *Registration);
     LONG Priority;
+    // Layout: stand-in (the kernel's LIST_ENTRY is a pair of void pointers)
     void *ListEntry[2];
 };
 

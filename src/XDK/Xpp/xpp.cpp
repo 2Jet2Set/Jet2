@@ -3,6 +3,7 @@
    xpp.c, checked
    against the 4134 XBE. Release build: the XInitDevices-called RIP checks are gone. */
 #include "../Usb/segments.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned long ULONG, DWORD, *PDWORD;
 typedef int BOOL;
 typedef unsigned char BOOLEAN, UCHAR, KIRQL;

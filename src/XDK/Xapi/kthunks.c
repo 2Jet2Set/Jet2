@@ -7,6 +7,7 @@
    vsprintf. */
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef char *va_list;
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))
 #define va_start(ap, v) (ap = (va_list)&v + _INTSIZEOF(v))

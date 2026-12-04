@@ -7,6 +7,7 @@
    absent. */
 #include "segments.h"
 #include "../Win32.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef enum _D3DFORMAT {
     D3DFMT_A8R8G8B8 = 6,
     D3DFMT_X8R8G8B8 = 7,

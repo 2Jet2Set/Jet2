@@ -7,6 +7,7 @@
 #include "usb.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) PVOID __stdcall ExAllocatePool(ULONG NumberOfBytes);
 void *__cdecl memset(void *, int, unsigned int);
 void __stdcall HCD_NewHostController(PVOID HcdExtension, UCHAR ControllerNumber, PVOID PciDevice);

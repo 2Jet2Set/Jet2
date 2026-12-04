@@ -3,6 +3,7 @@
    xapi0dat.c.
    The 4134 build has no RIP on a failed initializer: _initterm_e ignores the
    return value. */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 #define NULL 0
 
 typedef void (__cdecl *PVFV)(void);

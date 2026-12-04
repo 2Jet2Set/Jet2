@@ -2,6 +2,7 @@
 Definitions normally provided by Windows headers.
 */
 
+// Layout: stand-in (a header of the repository's own that stands for the SDK's Windows headers)
 #ifndef WIN32_H
 #define WIN32_H
 

@@ -11,6 +11,7 @@ using namespace DirectSound;
 
 // 4134 values of the play and stop flags and voice status masks (they differ
 // from the later headers).
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define DSBPLAY_FROMSTART_ 0x00000002
 #define DSBSTOPEX_ENVELOPE_ 0x00000001
 #define DSBSTOPEX_RELEASEWAVEFORM_ 0x00000002

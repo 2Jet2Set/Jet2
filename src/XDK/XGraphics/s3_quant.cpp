@@ -3,6 +3,7 @@
    Copyright (c) 1997-8 S3 Inc. All rights reserved.
    xgraphics/dxtc/s3_quant.cpp.
    Size optimization reproduces this library object, checked against the 4134 XBE. */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern "C" double __cdecl fabs(double);
 extern "C" double __cdecl floor(double);
 #define NULL 0

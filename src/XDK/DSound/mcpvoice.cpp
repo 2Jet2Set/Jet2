@@ -25,6 +25,7 @@ namespace DirectSound
     };
 }
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define MCPX_VOICESTATUS_ALLPAUSEDMASK 0x0404
 #define MCPX_VOICE_LOCK_ON_ 1
 #define MCPX_VOICE_LOCK_OFF_ 0

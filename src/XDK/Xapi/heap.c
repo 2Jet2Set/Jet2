@@ -8,6 +8,7 @@
 #include "fold_heap.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef struct _LIST_ENTRY {
     struct _LIST_ENTRY *Flink;
     struct _LIST_ENTRY *Blink;

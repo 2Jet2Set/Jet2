@@ -7,6 +7,7 @@
 #include "segments.h"
 #include "usb.h"
 
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 typedef struct _XBOX_HARDWARE_INFO { ULONG Flags; UCHAR GpuRevision; UCHAR McpRevision; UCHAR reserved[2]; } XBOX_HARDWARE_INFO;
 
 extern "C" {

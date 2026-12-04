@@ -19,6 +19,7 @@ extern "C" double __cdecl log10(double);
 extern "C" int __cdecl abs(int);
 #pragma intrinsic(abs)
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 #define DSBVOLUME_MIN (-10000)
 #define fabsf(x) ((float)fabs((double)(x)))
 #define max(a, b) (((a) > (b)) ? (a) : (b))

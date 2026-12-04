@@ -4,6 +4,7 @@
    fatx/fat.h. The XDK 4134 build has only XapiFormatFATVolume, with the
    16384-byte cluster size built in (no XapiFormatFATVolumeEx), and one
    reserved FAT entry. */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned char UCHAR, BOOLEAN;
 typedef unsigned short USHORT, WCHAR;
 typedef unsigned long ULONG, DWORD;

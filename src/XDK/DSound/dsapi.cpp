@@ -11,6 +11,7 @@
 #include "dsapi.h"
 
 // The 3D parameter bits of hrtf.h that the API functions touch.
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define MCPX_3DCALC_NORMPOS 0x00000001
 #define MCPX_3DCALC_LEFTRIGHT 0x00000002
 #define MCPX_3DCALC_DISTANCE 0x00000004

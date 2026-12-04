@@ -8,6 +8,7 @@ It's been named xapi0 in analogy to crt0 in a C runtime.
 #include "../CRT/stddef.h"
 #include "../Win32.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 #define XLD_LAUNCH_DASHBOARD_ERROR 1
 #define XLD_ERROR_INVALID_XBE      1
 
@@ -62,6 +63,7 @@ typedef ULONG ULONG_PTR;
 
 /* The kernel's inline accessors (ntos.h, dm.h) as statics of the object. Their out-of-line
    copies are the first COMDATs of xapilib's xapi0.obj, ahead of mainXapiStartup. */
+// Layout: stand-in (padded views of the processor block and the thread, read at the raw offsets 0x250 and 0x28 through forced-inline helpers made up for them)
 typedef struct _KPRCB_DM { char pad_0x000[0x250]; PVOID DebugMonitorData; } KPRCB_DM, *PKPRCB_DM;
 typedef struct _KTHREAD_TLS { char pad_0x00[0x28]; PVOID TlsData; } KTHREAD_TLS, *PKTHREAD_TLS;
 

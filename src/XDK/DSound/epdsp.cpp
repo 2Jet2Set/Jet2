@@ -12,6 +12,7 @@
 
 using namespace DirectSound;
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define MCPX_HW_AC3_NUM_INPUT_PAGES 3
 #define PAGE_SIZE 0x1000
 #define AC3_FRAME_SIZE 256

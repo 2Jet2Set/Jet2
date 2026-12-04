@@ -6,6 +6,7 @@
 #include "fold_xsaveapi.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned short WCHAR_T;
 typedef unsigned __int64 DWORDLONG;
 typedef WCHAR_T *PWSTR;

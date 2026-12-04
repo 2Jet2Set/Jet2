@@ -7,6 +7,7 @@
 extern void *__cdecl memset(void *, int, unsigned int);
 
 /* for the functions of the member that are not in the image */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef char OCHAR;
 typedef ULONG PFN_COUNT;
 typedef enum _GET_FILEEX_INFO_LEVELS { GetFileExInfoStandard, GetFileExMaxInfoLevel } GET_FILEEX_INFO_LEVELS;

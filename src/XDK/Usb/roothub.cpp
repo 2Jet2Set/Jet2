@@ -9,6 +9,7 @@
 #include "ohcd.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) BOOLEAN __stdcall KeSetTimer(KTIMER *Timer, LARGE_INTEGER DueTime, KDPC *Dpc);
 void __stdcall USBD_DeviceConnected(PVOID HcdExtension, UCHAR PortNumber);
 void __stdcall USBD_DeviceDisconnected(PVOID HcdExtension, UCHAR PortNumber);

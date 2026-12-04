@@ -9,6 +9,7 @@
 #include "ohcd.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) void __stdcall MmLockUnlockBufferPages(PVOID BaseAddress, ULONG NumberOfBytes, BOOLEAN UnlockPages);
 __declspec(dllimport) BOOLEAN __stdcall KeInsertQueueDpc(KDPC *Dpc, PVOID SystemArgument1, PVOID SystemArgument2);
 void __fastcall OHCD_fProgramControlTransfer(OHCD_DEVICE_EXTENSION *DeviceExtension);

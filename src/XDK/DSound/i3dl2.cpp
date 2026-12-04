@@ -6,6 +6,7 @@
 #include "fold_i3dl2.h"
 #include "segments.h"
 #include "dsapi.h"
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define RVB_MAXSMALLSIZE 2.5f
 #define RVB_BASESIZE 0.8f
 #define RVB_HW_SHORTREVERBS 4

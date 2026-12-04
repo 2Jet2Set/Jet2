@@ -9,6 +9,7 @@
 /* The image builder keeps the block's size and drops the section. */
 #pragma comment(linker, "/SECTION:.tls,D")
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned long ULONG;
 
 typedef struct {

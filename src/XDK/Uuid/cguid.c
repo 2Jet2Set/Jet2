@@ -1,5 +1,6 @@
 /* The ids of cguid.h: cguid.obj of uuid.lib (genx/types/uuid), defined as guiddef.h does under INITGUID, each a
    selectany constant the link keeps only when used. Of its 148 the game uses only the first. */
+// Layout: stand-in (guiddef.h's GUID and DEFINE_GUID, written out in the file)
 typedef struct _GUID {
 	unsigned long  Data1;
 	unsigned short Data2;

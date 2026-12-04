@@ -7,6 +7,7 @@
 #include "fold_rect.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef struct tagRECT
 {
     LONG left;

@@ -4,6 +4,7 @@
    lcompat.c. The image keeps none of it: unused,
    dropped by /OPT:REF. The ANSI build is lcompata.c. */
 #include "fold_lcompat.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned short wchar_t;
 typedef wchar_t WCHAR;
 typedef WCHAR *LPWSTR;

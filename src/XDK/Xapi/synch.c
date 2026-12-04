@@ -3,6 +3,7 @@
    synch.c. */
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern void *__cdecl memcpy(void *, const void *, unsigned int);
 
 // Address: 0x00145AC5

@@ -10,6 +10,7 @@
 #include "mu.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) BOOLEAN __stdcall KeSetTimer(KTIMER *Timer, LARGE_INTEGER DueTime, KDPC *Dpc);
 __declspec(dllimport) BOOLEAN __stdcall KeCancelTimer(KTIMER *Timer);
 }

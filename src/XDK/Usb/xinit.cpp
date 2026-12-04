@@ -8,6 +8,7 @@
 #include "usb.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) PVOID __stdcall ExAllocatePool(ULONG NumberOfBytes);
 __declspec(dllimport) void __stdcall ExFreePool(PVOID Pointer);
 void __stdcall HCD_DriverEntry(HCD_RESOURCE_REQUIREMENTS *ResourceRequirements);

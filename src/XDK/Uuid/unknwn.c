@@ -1,5 +1,6 @@
 /* The interface ids of unknwn.idl: unknwn.obj of uuid.lib (genx/types/uuid), defined as guiddef.h does under
    INITGUID, each a selectany constant the link keeps only when used. IID_AsyncIUnknown is not. */
+// Layout: stand-in (guiddef.h's GUID and DEFINE_GUID, written out in the file)
 typedef struct _GUID {
 	unsigned long  Data1;
 	unsigned short Data2;

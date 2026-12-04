@@ -3,6 +3,7 @@
    xclndrv.c.
    Retail: ASSERT compiles to nothing. */
 #include "fold_xclndrv.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned char UCHAR, BOOLEAN;
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD, ACCESS_MASK;

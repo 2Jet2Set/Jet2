@@ -6,6 +6,7 @@
 #include "xid.h"
 
 extern "C" {
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 __declspec(dllimport) KIRQL __stdcall KeRaiseIrqlToDpcLevel(void);
 __declspec(dllimport) void __fastcall KfLowerIrql(KIRQL NewIrql);
 __declspec(dllimport) LONG __stdcall KeWaitForSingleObject(PVOID Object, ULONG WaitReason, ULONG WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Timeout);

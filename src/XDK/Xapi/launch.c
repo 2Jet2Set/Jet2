@@ -6,6 +6,7 @@
 #include "fold_launch.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern unsigned int __cdecl strlen(const char *);
 extern void *__cdecl memset(void *, int, unsigned int);
 extern void *__cdecl memcpy(void *, const void *, unsigned int);
@@ -51,6 +52,7 @@ typedef struct _XBE_CERT_HEAD { DWORD SizeOfCertificate; DWORD TimeDateStamp; DW
 #define XeCertificate() (*(XBE_CERT_HEAD **)0x10118)
 
 /* Debug monitor data: PCR->Prcb (fs:[20h]) +0x250 */
+// Layout: stand-in (padded views of the debug monitor's data and the processor block, read at the raw offsets 0x14 and 0x250 through forced-inline helpers made up for them)
 typedef struct _DM_DATA { char pad_0x00[0x14]; ULONG (NTAPI *TellRoutine)(ULONG, PVOID); } DM_DATA, *PDMINIT;
 typedef struct _KPRCB { char pad_0x00[0x250]; PVOID DebugMonitorData; } KPRCB, *PKPRCB;
 

@@ -6,6 +6,7 @@
 #include "segments.h"
 #include "dsapi.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 #define TRUE 1
 #define FALSE 0
 #define PAGE_SIZE 0x1000
@@ -188,6 +189,7 @@ const DWORD CMcpxSlopMemoryHeap::m_dwUsageThreshold = 64;
 CMcpxSlopMemoryHeap *CMcpxSlopMemoryHeap::m_pSlopMemoryHeap = NULL;
 // The 4134 library binds these references at run time (initUnknownStatic49/50);
 // the conditional keeps the optimizer from folding them into static data.
+// Layout: stand-in (a made-up macro whose conditional picks the same address either way, only to keep the references from folding into static data)
 #define BIND_REFERENCE(g) (*((g) ? &(g) : &(g)))
 // Address: 0x001A4C64
 // Status: matching

@@ -5,6 +5,7 @@
    /Gz gives the quantizer calls their original callee stack cleanup. */
 #include "segments.h"
 #include "../Win32.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern "C" void * __cdecl memset(void *, int, unsigned int);
 extern "C" double __cdecl floor(double);
 void __cdecl operator delete[](void *);

@@ -9,6 +9,7 @@
 #include "fold_pathmisc.h"
 #include "xapip.h"
 
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 extern int __cdecl _snprintf(char *, unsigned int, const char *, ...);
 extern int __cdecl sprintf(char *, const char *, ...);
 extern void *__cdecl memset(void *, int, unsigned int);

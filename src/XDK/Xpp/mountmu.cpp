@@ -6,6 +6,7 @@
    bitmap is indexed from 'F'. The already-mounted path writes *pchDrive without a
    NULL check (original defect, reproduced). */
 #include "../Usb/segments.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned long ULONG, DWORD;
 typedef unsigned short USHORT;
 typedef long NTSTATUS;

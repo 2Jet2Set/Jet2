@@ -5,6 +5,7 @@
    and /Gz reproduce its code; /GX adds exception handling absent in the XBE. */
 #include "segments.h"
 #include "dsapi.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef const void *LPCVOID;
 typedef unsigned char *PUCHAR;
 typedef ULONG *PULONG;

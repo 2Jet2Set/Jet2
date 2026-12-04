@@ -2,6 +2,7 @@
 /* XAPI support.c: object attribute and timeout helpers.
    support.c. */
 #include "fold_support.h"
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 typedef unsigned short USHORT;
 typedef unsigned long ULONG, DWORD;
 typedef long LONG;

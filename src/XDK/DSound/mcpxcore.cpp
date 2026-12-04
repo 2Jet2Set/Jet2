@@ -12,6 +12,7 @@ using namespace DirectSound;
 
 extern "C" __declspec(dllimport) ULONG __stdcall MmGetPhysicalAddress(PVOID BaseAddress);
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define MCPX_REG_READ(reg, value) \
     { *(value) = MCPX_REGISTER(reg); }
 #define MCPX_REG_WRITE(reg, value) \

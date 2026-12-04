@@ -12,6 +12,7 @@
 #include "segments.h"
 #include "ohcd.h"
 
+// Layout: stand-in (the kernel's and the SDK's prototypes and types, written out in the file)
 extern "C" void *__cdecl memset(void *, int, unsigned int);
 #pragma intrinsic(memset)
 extern "C" {

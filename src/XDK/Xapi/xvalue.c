@@ -7,6 +7,7 @@
 #define CONSTANT_OBJECT_STRING(s)   { sizeof( s ) - sizeof( char ), sizeof( s ), s }
 
 /* xconfig.h / av.h values used below */
+// Layout: stand-in (the types, macros and prototypes of the SDK's headers, written out in the file)
 #define XC_FACTORY_AV_REGION 0x103
 #define XC_FACTORY_GAME_REGION 0x104
 #define XC_LANGUAGE 7
