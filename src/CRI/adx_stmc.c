@@ -159,6 +159,7 @@ extern void SJ_SplitChunk(SJCK *ck, Sint32 nbyte, SJCK *ck1, SJCK *ck2);
 
 // Address: 0x0013C070
 // Status: matching
+// Quality: stand-in (the read's count is stored to reqSct in each arm of its test only for the registers)
 // Server step of one stream: completes the pending sector read (hands the data to the
 // joint and counts it), retries after a read error up to adxstmf_num_rtry times, and
 // starts the next read of up to maxReqSct sectors when the joint has room.

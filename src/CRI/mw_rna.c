@@ -724,6 +724,7 @@ void mwRnaExecServer(void)
 
 // Moves a ring position back by n. The original reaches the position through the pointer: its length is
 // read ahead of the position, which a field read through rna never is (CRI's later library writes the line out).
+// Layout: stand-in (a made-up helper, written only to reach the position through a pointer; CRI's later library writes the line out)
 static void subRingPos(MWRNA *rna, Sint32 *pos, Sint32 n)
 {
 	*pos = (*pos - n + rna->bufSize) % rna->bufSize;

@@ -91,6 +91,7 @@ Sint32 ADXB_CheckAu(Sint32 *buf)
 
 // Address: 0x00143D10
 // Status: matching
+// Quality: stand-in (the encoding is declared Sint16 * and cast to Sint32 * for the call, where Sint32 * belongs)
 // Parses an AU header into the common ADXB info contract. enc is handed to
 // AU_GetInfo, which writes the encoding through it as an int (the caller's
 // enc is an int local); smplblk is only written at the end.
@@ -122,6 +123,7 @@ Sint32 ADX_DecodeInfoAu(Uint8 *buf, Sint32 siz, Sint16 *dataofst, Sint8 *fmt, Si
 
 // Address: 0x00143DD0
 // Status: matching
+// Quality: stand-in (the Sint32 encoding is passed through a cast to Sint16 * to meet the parameter declared wrong)
 // enc is written as a 32 bit value: ADX_DecodeInfoAu hands its Sint16 *enc on to
 // AU_GetInfo, which stores an int through it. A Sint32 local reproduces the
 // slots (enc in the push ecx slot, dataofst in the dead argument slot of b).

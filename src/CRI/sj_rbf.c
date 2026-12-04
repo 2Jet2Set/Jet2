@@ -168,6 +168,7 @@ void SJRBF_PutChunk(SJRBF *sj, Sint32 id, SJCK *ck)
 
 // Address: 0x0013FBC0
 // Status: matching
+// Quality: stand-in (the handle argument is copied into a local of its own only for the registers)
 // The handle is a local copy of the argument: that gives the original register assignment in the data
 // branch (bufsize - len + pos, as the free branch). One spelling that gives these bytes.
 void SJRBF_UngetChunk(SJRBF *sj, Sint32 id, SJCK *ck)
@@ -283,6 +284,7 @@ SJRBF *SJRBF_Create(Sint8 *buf, Sint32 bufsize, Sint32 xsize)
 char *sj_build = "\nSJ Ver.6.02 Build:Dec 10 2001 17:51:36\n";
 
 // Address: 0x0022DB38
+// Layout: stand-in (a table of void pointers cast from functions where SJ_IF belongs)
 void *sjrbf_vtbl[12] = {
 	0, 0, 0, (void *)SJRBF_Destroy,
 	(void *)SJRBF_GetUuid, (void *)SJRBF_Reset, (void *)SJRBF_GetChunk, (void *)SJRBF_UngetChunk,

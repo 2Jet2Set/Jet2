@@ -68,6 +68,7 @@ LSC *lsc_Alloc(void)
 
 // Address: 0x0013C600
 // Status: matching
+// Quality: stand-in (the joint argument is copied into a local of its own only for where it is kept)
 // The handle is a local copy and the lock word its own local, which is homed in the argument's dead
 // slot. The unlock and the return are one join, which VC7 copies into both arms: that gives the
 // original's `mov eax, esi` on the failure path, where an explicit `return 0` gives xor.

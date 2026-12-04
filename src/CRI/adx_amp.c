@@ -26,6 +26,7 @@ void adxamp_extract(ADXAMP *amp);
 
 // Address: 0x0013F8D0
 // Status: matching
+// Quality: stand-in (the work area is a void pointer cleared with the number 0x30 where ADXAMP and its sizeof belong)
 // Clears the amp work area (under the ADX lock) when there is one.
 void ADXAMP_Destroy(void *amp)
 {
@@ -145,6 +146,7 @@ Sint32 ADXAMP_GetExtractNumSmpl(ADXAMP *amp)
 
 // Address: 0x0013F8F0
 // Status: matching
+// Quality: stand-in (the frequency is stored at a word index of a void pointer where the ADXAMP member belongs)
 void ADXAMP_SetSfreq(void *amp, Sint32 v)
 {
 	((Sint32 *)amp)[8] = v;

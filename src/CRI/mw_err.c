@@ -32,6 +32,7 @@ void mwRnaErrEntryFunc(void (*func)(void *obj, Char8 *msg), void *obj)
 
 // Address: 0x00143240
 // Status: matching
+// Quality: stand-in (the argument list is reached by the hand-expanded va_start address of the format, without va_list)
 // Formats the message into the buffer and hands it to the registered function.
 void mwRnaErrCallFunc(const char *fmt, ...)
 {

@@ -38,6 +38,7 @@ typedef struct {
 
 extern WXDEV wxfic_obj[16];
 extern Sint32 wxfic_init_cnt;
+// Layout: stand-in (the three lookup callbacks are declared here as void pointers, unlike their definitions in wxci.c)
 extern void *wxci_get_hndl;
 extern void *wxci_get_fsize;
 extern void *wxci_get_finfo;

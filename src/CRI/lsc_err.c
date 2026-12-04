@@ -24,6 +24,7 @@ void LSC_EntryErrFunc(void (*func)(void *obj, Char8 *msg), void *obj)
 
 // Address: 0x00142F50
 // Status: matching
+// Quality: stand-in (the argument list is reached by the hand-expanded va_start address of the format, without va_list)
 // Formats the message into lsc_err_msg and hands it to the registered callback.
 void LSC_CallErrFunc(const char *fmt, ...)
 {

@@ -401,6 +401,7 @@ HANDLE wxCiOpen_child(const char *fname)
 
 // Address: 0x00140760
 // Status: matching
+// Quality: stand-in (the find data is a word array of the number 0x50 whose size is read at word index 8, where WIN32_FIND_DATA belongs)
 Uint32 wxci_filesize_lower(const char *fname)
 {
 	Sint32 level;
@@ -641,6 +642,7 @@ extern unsigned char wxci_tmp_MAYBE[0x40];
 
 
 // Address: 0x0022DB98
+// Layout: stand-in (a table of void pointers cast from functions where the device interface struct belongs)
 void *wxci_vtable[26] = {
 	(void *)wxCiExecServer, (void *)wxCiEntryErrFunc, (void *)wxCiGetFileSize, 0,
 	(void *)wxCiOpen, (void *)wxCiClose, (void *)wxCiSeek, (void *)wxCiTell,

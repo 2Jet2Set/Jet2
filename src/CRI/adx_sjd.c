@@ -22,6 +22,7 @@ typedef struct {
 	Sint32 trapNumSmpl;
 	Sint32 trapCnt;
 	Sint32 trapDtLen;
+	// Layout: stand-in (the trap and filter callbacks are kept as Sint32 words and cast to function types at each call)
 	Sint32 trapFunc;
 	Sint32 trapObj;
 	Sint32 fltFunc_MAYBE[2];
@@ -459,6 +460,7 @@ void adxsjd_decexec_start(ADX_SJD *sjd)
 
 // Address: 0x0013BD60
 // Status: matching
+// Quality: stand-in (the ADXB handle is a void pointer whose format is read at the raw offset 0xA8)
 void adxsjd_decode_exec(ADX_SJD *sjd)
 {
 	void *adxb = sjd->adxb;
@@ -484,6 +486,7 @@ void ADXSJD_ExecHndl(ADX_SJD *sjd)
 
 // Address: 0x0013BDF0
 // Status: matching
+// Quality: stand-in (the ADXB handle is a void pointer whose format is read at the raw offset 0xA8)
 void ADXSJD_ExecServer(void)
 {
 	Sint32 i;

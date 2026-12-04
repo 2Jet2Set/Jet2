@@ -227,6 +227,7 @@ SJMEM *SJMEM_Create(Sint8 *buf, Sint32 size)
 
 
 // Address: 0x0022DB68
+// Layout: stand-in (a table of void pointers cast from functions where SJ_IF belongs)
 void *sjmem_vtbl[12] = {
 	0, 0, 0, (void *)SJMEM_Destroy,
 	(void *)SJMEM_GetUuid, (void *)SJMEM_Reset, (void *)SJMEM_GetChunk, (void *)SJMEM_UngetChunk,

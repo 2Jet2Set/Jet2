@@ -69,6 +69,7 @@ void AdxxbShutdownThread(void)
 Sint32 adxxb_svr_enable_MAYBE = 1;
 
 // Address: 0x0022DB24
+// Layout: stand-in (the version string's pointer is held as a one-word unsigned long array where a Char8 pointer belongs)
 unsigned long adxxb_build[1] = {
 	(unsigned long)"\nADXXB Ver.1.14 Build:Dec 10 2001 17:51:30\n"
 };

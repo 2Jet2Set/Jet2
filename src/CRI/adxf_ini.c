@@ -46,6 +46,7 @@ extern char * const volatile adxf_build;
 
 // Address: 0x00141FE0
 // Status: matching
+// Quality: stand-in (the command counts are cleared with the number 32 and two words past it are written at word indexes through a cast over the Uint16 array)
 void ADXF_Init_MAYBE(void)
 {
 	(void)adxf_build;
@@ -65,6 +66,7 @@ void ADXF_Init_MAYBE(void)
 
 // Address: 0x00142060
 // Status: matching
+// Quality: stand-in (the command counts are cleared with the number 32 and two words past it are written at word indexes through a cast over the Uint16 array)
 void ADXF_Finish_MAYBE(void)
 {
 	adxf_init_cnt--;

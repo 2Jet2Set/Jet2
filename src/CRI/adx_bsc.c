@@ -300,6 +300,7 @@ Sint32 ADXB_GetDecNumSmpl(ADXB_OBJ *b)
 
 // Address: 0x00142A40
 // Status: matching
+// Quality: stand-in (the decode is read both through a pointer local and through the handle, buf is worked out in each arm and skip is stepped apart from its definition, only for the registers)
 // The counts are worked out through the decode's own pointer and the request in each arm through the handle: the
 // position read again there keeps w0 in a register to the end of the counts. buf is worked out in each arm, and the
 // moved load is what puts dec.nch in eax ahead of the compare. skip-- sits right after its definition, otherwise the

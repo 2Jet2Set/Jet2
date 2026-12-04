@@ -15,6 +15,7 @@ typedef struct {
 	Sint32 stat;
 	Sint32 nblk;
 	Sint32 mode;
+	// Layout: stand-in (the request's pointers and the filter histories are held as Sint32 words where Uint8 and Sint16 pointers and a Sint16 history array belong)
 	Sint32 src;
 	Sint32 nreq;
 	Sint32 dst0;
@@ -29,6 +30,7 @@ extern ADXPD_OBJ adxpd_obj[16];
 extern Sint32 adxpd_internal_error;
 
 extern void ADX_GetCoefficient(Sint32 cutoff, Sint32 sfreq, Uint16 *a, Uint16 *b);
+// Layout: stand-in (the decoders are declared here with words for their pointers, unlike their definitions in adx_adpcm.c)
 extern Sint32 ADX_DecodeMono3(Sint32 src, Sint32 n, Sint32 dst, Sint32 *hist, Uint16 coef_a, Uint16 coef_b);
 extern Sint32 ADX_DecodeSte4_MAYBE(Sint32 src, Sint32 n, Sint32 dst0, Sint32 *hist0, Sint32 dst1, Sint32 *hist1, Uint16 coef_a, Uint16 coef_b);
 
@@ -41,6 +43,7 @@ void ADXPD_Init(void)
 
 // Address: 0x00143810
 // Status: matching
+// Quality: stand-in (the two histories are cleared with a memset of the number 8 where their array and its sizeof belong)
 // The history words are cleared by a memset of 8 bytes, as in ADXPD_Stop: written as two stores they add
 // enough zero uses to hoist a zero register, and the search loop would compare memory with it.
 ADXPD_OBJ *ADXPD_Create(void)
@@ -130,6 +133,7 @@ void ADXPD_Start(ADXPD_OBJ *pd)
 
 // Address: 0x001439D0
 // Status: matching
+// Quality: stand-in (the two histories are cleared with a memset of the number 8 where their array and its sizeof belong)
 // The two history words are cleared by a memset of 8 bytes: that gives the immediate store of stat,
 // the zero in ecx and the address in eax.
 void ADXPD_Stop(ADXPD_OBJ *pd)

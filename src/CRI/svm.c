@@ -78,6 +78,7 @@ void SVM_Unlock(void)
 
 // Address: 0x00141BA0
 // Status: matching
+// Quality: stand-in (the argument list is reached by the hand-expanded va_start address of the format, without va_list)
 // Symbol: _SVM_CallErr
 void SVM_CallErr(const char *fmt, ...)
 {
@@ -160,6 +161,7 @@ void SVM_SetCbUnlock(void (*func)(void *obj), void *obj)
 
 // Address: 0x00141DF0
 // Status: matching
+// Quality: stand-in (the running flags and the exec counters are declared volatile only for the order of the stores)
 // The running flags and exec counters are volatile: the flag store stays ahead of the argument push.
 Sint32 SVM_ExecSvrFunc(Sint32 id)
 {
@@ -205,6 +207,7 @@ Sint32 SVM_ExecSvrMwIdle(void)
 
 // Address: 0x00141EA0
 // Status: matching
+// Quality: stand-in (each function and object pair is cleared by a memset of the number 8 across two separate variables)
 // The two function and object pairs are cleared by a memset of 8 bytes each: fewer zero uses, so no
 // hoisted zero register, and the stores take the zeros that memset leaves.
 void svm_reset_variable(void)

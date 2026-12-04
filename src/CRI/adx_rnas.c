@@ -8,6 +8,7 @@
 extern void mwRnaInit();
 extern void mwRnaFinish();
 extern void mwRnaCreate();
+// Layout: stand-in (the mwRna functions are declared without prototypes and the forwarders take no parameters, so that each forward compiles to a bare jump; the real signatures are not written)
 extern void mwRnaStop();
 extern void mwRnaSetTransSw();
 extern void mwRnaSetPlaySw();

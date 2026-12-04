@@ -176,12 +176,14 @@ static void cri_nop(void) { }
 static Sint32 cri_return0(void) { return 0; }
 /* The lock interface of the dummy library (slots 3 to 5); mwRnaSetupSnd takes it. */
 // Address: 0x0022DD20
+// Layout: stand-in (a table of void pointers cast from functions where the lock interface struct belongs)
 void *mwg_dmylib_vtbl[6] = {
 	0, 0, 0, (void *)mwDmyInit,
 	(void *)mwDmyFinish, (void *)mwlDmyAlloc
 };
 
 // Address: 0x0022DD38
+// Layout: stand-in (a table of void pointers cast from functions where the driver's vtable struct belongs)
 void *mwg_dmy_vtbl[24] = {
 	0, 0, 0, (void *)mwlDmyFree,
 	(void *)mwDmyPlay, (void *)mwDmyStop, (void *)mwDmyGetBufSize, (void *)cri_nop,

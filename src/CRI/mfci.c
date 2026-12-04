@@ -335,6 +335,7 @@ extern unsigned char mfci_tmp_MAYBE[0x40];
 
 static void cri_nop(void) { }
 // Address: 0x0022DC00
+// Layout: stand-in (a table of void pointers cast from functions where the device interface struct belongs)
 void *mfci_vtable[26] = {
 	(void *)cri_nop, (void *)mfCiEntryErrFunc, (void *)mfCiGetFileSize, 0,
 	(void *)mfCiOpen, (void *)mfCiClose, (void *)mfCiSeek, (void *)mfCiTell,

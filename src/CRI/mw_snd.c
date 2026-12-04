@@ -6,6 +6,7 @@
 #include "fold_mw_snd.h"
 #include "cri.h"
 
+// Layout: stand-in (own copies of WAVEFORMATEX and DSBUFFERDESC under a pragma, where dsound.h's types belong)
 #pragma pack(push, 2)
 typedef struct {
 	Uint16 tag;
@@ -33,6 +34,7 @@ typedef struct {
 	void *dsb;
 	MWWFX wfx;
 	Sint16 unused_0x1e;
+	// Layout: stand-in (the locked pointer is kept as a Sint32 word)
 	Sint32 lockPtr_MAYBE;
 	Sint32 nch;
 	Sint32 chanSet_MAYBE;
@@ -131,6 +133,7 @@ void mwlDsMakeDmyWfx(Sint32 nch, MWWFX *wfx)
 
 // Address: 0x00141380
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x18 where sizeof belongs)
 void *mwSndOpenPort_child(Sint32 nch, Sint32 size)
 {
 	void *buf = 0;
@@ -206,6 +209,7 @@ void MwSndClosePort(MWSND *h)
 
 // Address: 0x00141560
 // Status: matching
+// Quality: stand-in (the rate is copied into a block-scope local only for where the buffer is reloaded)
 void mwSndPlay(MWSND *h)
 {
 	Sint64 t0, t1;
@@ -525,6 +529,7 @@ extern void SJUNI_UngetChunk();
 extern void * mwg_ds_dsound;
 
 // Address: 0x0022DC68
+// Layout: stand-in (a table of void pointers cast from functions where the lock interface struct belongs)
 void *mwg_dslib_vtbl[6] = {
 	0, 0, 0, (void *)MwSndInit,
 	(void *)MwSndFinish, (void *)mwSndOpenPort
@@ -534,6 +539,7 @@ extern void mwDmyGetTrnsStat();
 static void cri_nop(void) { }
 static Sint32 cri_return0(void) { return 0; }
 // Address: 0x0022DC80
+// Layout: stand-in (a table of void pointers cast from functions where the driver's vtable struct belongs)
 void *mwg_ds_vtbl[24] = {
 	0, 0, 0, (void *)MwSndClosePort,
 	(void *)mwSndPlay, (void *)mwSndStop, (void *)mwSndGetBufSize, (void *)mwSndSetNumChan,

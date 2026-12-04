@@ -395,6 +395,7 @@ static CVFS_DEVIF *variousProc(char *dev, char *file, const char *path)
 
 // Address: 0x0013E1A0
 // Status: matching
+// Quality: stand-in (the device interface is put in the handle's vtbl member through a cast and read back through another)
 // The error report is expanded at the first four of its calls here and called at the rest, which the
 // compiler then joins behind the push of the message. Three of the four are in the image; the fourth is
 // the test of the device name buffer, which is never null, so the compiler drops it and its message.
