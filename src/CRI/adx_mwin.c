@@ -3,21 +3,12 @@
    library. Four worker threads (safe, vsync x2, middleware idle) plus the
    lock level that raises the calling thread's priority. Written from the
    disassembly with the SDK 1.13 ADXM_TPRM layout. */
+#include <xtl.h>
 #include "fold_adx_mwin.h"
 #include "cri_ext.h"
 
-typedef void *HANDLE;
 typedef struct { int prio_lock, prio_safe, prio_vsync, prio_main, prio_mwidle; } ADXM_TPRM;
 
-extern int __stdcall GetThreadPriority(HANDLE thread);
-extern int __stdcall SetThreadPriority(HANDLE thread, int priority);
-extern int __stdcall SetThreadPriorityBoost(HANDLE thread, int disable);
-extern unsigned int __stdcall ResumeThread(HANDLE thread);
-extern unsigned int __stdcall SuspendThread(HANDLE thread);
-extern __declspec(noreturn) void __stdcall ExitThread(unsigned int code);
-extern HANDLE __stdcall CreateThread(void *attr, unsigned int stack, void *proc, void *param,
-                                     unsigned int flags, unsigned int *id);
-extern void __stdcall D3DDevice_BlockUntilVerticalBlank(void);
 
 extern void SVM_CallErr1(const char *msg);
 extern void SVM_ExecSvrVsync0(void);

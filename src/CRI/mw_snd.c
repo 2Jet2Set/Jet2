@@ -3,36 +3,15 @@
    "RNADS" object). A port is a 0x30 byte slot of a table of 16 at 0x272900
    that owns one streaming IDirectSoundBuffer and a copy of its WAVEFORMATEX.
    Written from the disassembly. */
+#include <xtl.h>
 #include "fold_mw_snd.h"
 #include "cri.h"
-
-// Layout: stand-in (own copies of WAVEFORMATEX and DSBUFFERDESC under a pragma, where dsound.h's types belong)
-#pragma pack(push, 2)
-typedef struct {
-	Uint16 tag;
-	Uint16 nch;
-	Uint32 rate;
-	Uint32 avg;
-	Uint16 block;
-	Uint16 bits;
-	Uint16 cb;
-} MWWFX;
-#pragma pack(pop)
-
-typedef struct {
-	Uint32 size;
-	Uint32 flags;
-	Uint32 bytes;
-	MWWFX *wfx;
-	void *mixbins;
-	Uint32 inputbin;
-} MWDSBDESC;
 
 typedef struct {
 	void *vtbl;
 	Sint32 used;
 	void *dsb;
-	MWWFX wfx;
+	WAVEFORMATEX wfx;
 	Sint16 unused_0x1e;
 	// Layout: stand-in (the locked pointer is kept as a Sint32 word)
 	Sint32 lockPtr_MAYBE;
@@ -54,20 +33,6 @@ extern void mwRnaErrCallFunc(const char *msg, ...);
 extern void mwlDsCopy1(Sint16 *dst, Sint16 *src, Sint32 nbyte);
 extern void mwlDsCopy2(Sint16 *dst, Sint16 *src, Sint32 nbyte);
 
-extern long __stdcall IDirectSound_CreateSoundBuffer(void *ds, MWDSBDESC *desc, void **ppbuf, void *outer);
-extern long __stdcall IDirectSoundBuffer_SetHeadroom(void *buf, Uint32 headroom);
-extern long __stdcall IDirectSoundBuffer_SetFrequency(void *buf, Uint32 freq);
-extern long __stdcall IDirectSoundBuffer_Play(void *buf, Uint32 r1, Uint32 r2, Uint32 flags);
-extern long __stdcall IDirectSoundBuffer_Stop(void *buf);
-extern long __stdcall IDirectSoundBuffer_GetStatus(void *buf, Uint32 *status);
-extern long __stdcall IDirectSoundBuffer_SetCurrentPosition(void *buf, Uint32 pos);
-extern long __stdcall IDirectSoundBuffer_SetVolume(void *buf, Sint32 vol);
-extern long __stdcall IDirectSoundBuffer_GetCurrentPosition(void *buf, Uint32 *play, Uint32 *write);
-extern long __stdcall IDirectSoundBuffer_Lock(void *buf, Uint32 off, Uint32 len, void **p1, Uint32 *len1, void **p2, Uint32 *len2, Uint32 flags);
-extern long __stdcall IDirectSoundBuffer_Unlock(void *buf, void *p1, Uint32 len1, void *p2, Uint32 len2);
-extern unsigned long __stdcall IDirectSoundBuffer_Release(void *buf);
-extern int __stdcall QueryPerformanceCounter(Sint64 *);
-extern int __stdcall QueryPerformanceFrequency(Sint64 *);
 extern void *memcpy(void *, const void *, unsigned int);
 #pragma intrinsic(memcpy)
 extern void *memset(void *, int, unsigned int);
@@ -86,7 +51,7 @@ void MwSndInit(void *ds)
 		mwg_ds_obj[i].used = 0;
 		mwg_ds_obj[i].dsb = 0;
 	}
-	QueryPerformanceFrequency(&mwg_ds_wait_ticks);
+	QueryPerformanceFrequency((LARGE_INTEGER *)&mwg_ds_wait_ticks);
 	mwg_ds_wait_ticks = mwg_ds_wait_ticks / 1500;
 }
 
@@ -119,16 +84,16 @@ MWSND *MwSndAllocPort(void)
 
 // Address: 0x00141330
 // Status: matching
-void mwlDsMakeDmyWfx(Sint32 nch, MWWFX *wfx)
+void mwlDsMakeDmyWfx(Sint32 nch, WAVEFORMATEX *wfx)
 {
-	memset(wfx, 0, sizeof(MWWFX));
-	wfx->nch = (Uint16)nch;
-	wfx->block = (Uint16)(nch * 2);
-	wfx->tag = 1;
-	wfx->rate = 44100;
-	wfx->bits = 16;
-	wfx->cb = 0;
-	wfx->avg = wfx->block * 44100;
+	memset(wfx, 0, sizeof(WAVEFORMATEX));
+	wfx->nChannels = (Uint16)nch;
+	wfx->nBlockAlign = (Uint16)(nch * 2);
+	wfx->wFormatTag = 1;
+	wfx->nSamplesPerSec = 44100;
+	wfx->wBitsPerSample = 16;
+	wfx->cbSize = 0;
+	wfx->nAvgBytesPerSec = wfx->nBlockAlign * 44100;
 }
 
 // Address: 0x00141380
@@ -137,23 +102,23 @@ void mwlDsMakeDmyWfx(Sint32 nch, MWWFX *wfx)
 void *mwSndOpenPort_child(Sint32 nch, Sint32 size)
 {
 	void *buf = 0;
-	MWWFX wfx;
-	MWDSBDESC desc;
+	WAVEFORMATEX wfx;
+	DSBUFFERDESC desc;
 	memset(&desc, 0, sizeof(desc));
 	memset(&wfx, 0, sizeof(wfx));
-	wfx.tag = 1;
-	wfx.nch = (Uint16)nch;
-	wfx.rate = 44100;
-	wfx.block = (Uint16)(nch * 2);
-	wfx.avg = wfx.block * 44100;
-	wfx.bits = 16;
-	wfx.cb = 0;
-	desc.size = 0x18;
-	desc.flags = 0x400a0;
-	desc.wfx = &wfx;
-	desc.bytes = size;
+	wfx.wFormatTag = 1;
+	wfx.nChannels = (Uint16)nch;
+	wfx.nSamplesPerSec = 44100;
+	wfx.nBlockAlign = (Uint16)(nch * 2);
+	wfx.nAvgBytesPerSec = wfx.nBlockAlign * 44100;
+	wfx.wBitsPerSample = 16;
+	wfx.cbSize = 0;
+	desc.dwSize = 0x18;
+	desc.dwFlags = 0x400a0;
+	desc.lpwfxFormat = &wfx;
+	desc.dwBufferBytes = size;
 	if (mwg_ds_3dbuffer_flag == 1 && nch == 1)
-		desc.flags = 0x400b0;
+		desc.dwFlags = 0x400b0;
 	if (IDirectSound_CreateSoundBuffer(mwg_ds_dsound, &desc, &buf, 0) != 0) {
 		mwRnaErrCallFunc("E1223:Cannot create DirectSoundBuffer in mwSndOpenPort");
 		buf = 0;
@@ -169,7 +134,7 @@ MWSND *mwSndOpenPort(Sint32 nch)
 {
 	MWSND *h;
 	void *buf;
-	MWWFX wfx;
+	WAVEFORMATEX wfx;
 	if (nch < 1 || nch > 2) {
 		mwRnaErrCallFunc("E1221:Illigal parameter(MAXNCH) in mwSndOpenPort");
 		return 0;
@@ -220,7 +185,7 @@ void mwSndPlay(MWSND *h)
 		return;
 	} else {
 		/* The block-scope copy of the rate is what lets the compiler reload h->dsb for Play after pushing its constant arguments, as the original does. */
-		Uint32 rate = h->wfx.rate;
+		Uint32 rate = h->wfx.nSamplesPerSec;
 		if (IDirectSoundBuffer_SetFrequency(h->dsb, rate) == 0) {
 			if (IDirectSoundBuffer_Play(h->dsb, 0, 0, 1) != 0)
 				mwRnaErrCallFunc("E1226:IDirectSoundBuffer_Play return error in mwSndPlay");
@@ -229,9 +194,9 @@ void mwSndPlay(MWSND *h)
 					mwRnaErrCallFunc("E1227:IDirectSoundBuffer_SetCurrentPosition return error");
 				h->rewindOnPlay_MAYBE = 0;
 			}
-			QueryPerformanceCounter(&t0);
+			QueryPerformanceCounter((LARGE_INTEGER *)&t0);
 			do {
-				QueryPerformanceCounter(&t1);
+				QueryPerformanceCounter((LARGE_INTEGER *)&t1);
 			} while (t1 - t0 <= mwg_ds_wait_ticks);
 		} else {
 			mwRnaErrCallFunc("E1228:IDirectSoundBuffer_SetFrequency return error in mwSndPlay");
@@ -253,11 +218,11 @@ void mwSndStop(MWSND *h)
 		return;
 	}
 	if (IDirectSoundBuffer_Stop(h->dsb) == 0) {
-		QueryPerformanceCounter(&t0);
+		QueryPerformanceCounter((LARGE_INTEGER *)&t0);
 		IDirectSoundBuffer_GetStatus(h->dsb, &status);
 		if (status != 0) {
 			do {
-				QueryPerformanceCounter(&t1);
+				QueryPerformanceCounter((LARGE_INTEGER *)&t1);
 				if (t0 - t1 > mwg_ds_wait_ticks)
 					break;
 				IDirectSoundBuffer_GetStatus(h->dsb, &status);
@@ -280,7 +245,7 @@ Sint32 mwSndGetBufSize(MWSND *h)
 	}
 	IDirectSoundBuffer_Unlock(h->dsb, p1, len1, p2, len2);
 	h->lockPtr_MAYBE = (Sint32)p1;
-	return 0x8000 / h->wfx.bits * 8;
+	return 0x8000 / h->wfx.wBitsPerSample * 8;
 }
 
 // Address: 0x00141780
@@ -309,7 +274,7 @@ Sint32 mwSndGetPlayPos(MWSND *h)
 		return 0;
 	}
 	if (IDirectSoundBuffer_GetCurrentPosition(h->dsb, &play, &write) == 0)
-		ret = play / (h->wfx.bits >> 3) / h->nch;
+		ret = play / (h->wfx.wBitsPerSample >> 3) / h->nch;
 	return ret;
 }
 
@@ -323,7 +288,7 @@ void MwSndSetSfreq(MWSND *h, Uint32 rate)
 		mwRnaErrCallFunc("E1225:dsb(member in handle) is NULL");
 		return;
 	}
-	h->wfx.rate = rate;
+	h->wfx.nSamplesPerSec = rate;
 }
 
 // Address: 0x00141840
@@ -336,7 +301,7 @@ Uint32 mwSndGetSfreq(MWSND *h)
 		mwRnaErrCallFunc("E1225:dsb(member in handle) is NULL");
 		return 0;
 	}
-	return h->wfx.rate;
+	return h->wfx.nSamplesPerSec;
 }
 
 // Address: 0x00141870
@@ -349,7 +314,7 @@ void mwSndSetBitPerSmpl(MWSND *h, Sint32 bits)
 		mwRnaErrCallFunc("E1225:dsb(member in handle) is NULL");
 		return;
 	}
-	h->wfx.bits = (Uint16)bits;
+	h->wfx.wBitsPerSample = (Uint16)bits;
 }
 
 // Address: 0x001418A0
@@ -362,7 +327,7 @@ Sint32 mwSndGetBitPerSmpl(MWSND *h)
 		mwRnaErrCallFunc("E1225:dsb(member in handle) is NULL");
 		return 0;
 	}
-	return h->wfx.bits;
+	return h->wfx.wBitsPerSample;
 }
 
 // Address: 0x001418D0
@@ -472,7 +437,7 @@ void mwSndTrns(MWSND *h, Sint32 chan, Sint32 pos, Sint16 *src, Sint32 count)
 		mwRnaErrCallFunc("E1225:dsb(member in handle) is NULL");
 		return;
 	}
-	bits = h->wfx.bits;
+	bits = h->wfx.wBitsPerSample;
 	bytes = bits * count / 8;
 	if (bytes < 0x20)
 		return;

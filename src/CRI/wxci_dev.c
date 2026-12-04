@@ -9,10 +9,9 @@
    (mw_lock.c), and wxci.c is the only user of the callbacks. Nothing in the
    linked game calls the entries below the callbacks (the table is filled by
    a part of the library that is not linked). Written from the disassembly. */
+#include <xtl.h>
 #include "fold_wxci_dev.h"
 #include "cri_ext.h"
-
-typedef void *HANDLE;
 
 typedef struct _wxdev_file {
 	HANDLE hfile;
@@ -42,11 +41,6 @@ extern Sint32 wxfic_init_cnt;
 extern void *wxci_get_hndl;
 extern void *wxci_get_fsize;
 extern void *wxci_get_finfo;
-extern int __stdcall CloseHandle(HANDLE);
-extern int __stdcall lstrlenA(const char *);
-extern int __stdcall lstrcmpiA(const char *, const char *);
-extern HANDLE __stdcall HeapDestroy(HANDLE);
-extern int __stdcall HeapFree(HANDLE, Uint32, void *);
 
 // Address: 0x00143510
 // Status: matching
