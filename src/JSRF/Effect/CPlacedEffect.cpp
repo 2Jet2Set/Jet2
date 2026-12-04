@@ -45,13 +45,12 @@ void CPlacedEffect::Exec0Default() {
 
 // Address: 0x000DB5B0
 // Status: matching
-// Quality: stand-in (the light copied into the model as a DWORD through casts on two floats)
 void CPlacedEffect::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 3:
 		RotateCoord(&this->angles.x, 0);
-		*(DWORD *)&this->model1->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model1->stage1AlphaOffset = this->light;
 		this->model1->Draw(0, 0);
 		break;
 	case 2: {
@@ -74,13 +73,12 @@ void CPlacedEffect::DrawListDefault(unsigned phase) {
 
 // Address: 0x000DB690
 // Status: matching
-// Quality: stand-in (the light copied into the model as a DWORD through casts on two floats)
 void CPlacedEffect::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 3:
 		RotateCoord(&this->angles.x, 0);
-		*(DWORD *)&this->model1->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model1->stage1AlphaOffset = this->light;
 		this->model1->Draw(0, 0);
 		break;
 	case 2: {

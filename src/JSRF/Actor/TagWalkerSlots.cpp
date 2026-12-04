@@ -6,7 +6,6 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 #include <math.h>
 #include "CPaintWalker_MAYBE.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // Address: 0x000E9200
 // Status: matching

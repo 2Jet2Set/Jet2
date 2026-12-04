@@ -336,9 +336,9 @@ void CTitleScreen::DeleteDemoWhenReady() {
 
 // Address: 0x0007D890
 // Status: matching
-// Quality: stand-in (inline on a function that is emitted, for its place, and the sprite cast to its own type)
+// Quality: stand-in (inline on a function that is emitted, for its place)
 inline void CTitleScreen::DrawAnimationFrame() {
-	((Progress *)this->titleSprites->sprites[3])->Draw(*this->animation, this->animFrame);
+	this->titleSprites->sprites[3]->Draw(*this->animation, this->animFrame);
 }
 
 // Address: 0x0007DFA0
@@ -350,37 +350,33 @@ void CTitleScreen::DrawPressStartScreen() {
 
 // Address: 0x0007DFD0
 // Status: matching
-// Quality: stand-in (the sprite is cast to its own type)
 void CTitleScreen::DrawMenuScreen() {
-	((Progress *)this->titleSprites->sprites[3])->Draw(*this->animation, (float)(*this->animation)->frames - 1.0f);
+	this->titleSprites->sprites[3]->Draw(*this->animation, (float)(*this->animation)->frames - 1.0f);
 	this->DrawMenuItems();
 }
 
 // Address: 0x0007D8B0
 // Status: matching
-// Quality: stand-in (the sprites are cast to their own type)
 void CTitleScreen::DrawLogoParts() {
-	((Progress *)this->titleSprites->sprites[0])->Draw(NULL, 0);
-	((Progress *)this->titleSprites->sprites[1])->Draw(NULL, 0);
+	this->titleSprites->sprites[0]->Draw(NULL, 0);
+	this->titleSprites->sprites[1]->Draw(NULL, 0);
 }
 
 // Address: 0x0007D8E0
 // Status: matching
-// Quality: stand-in (the sprite is cast to its own type)
 void CTitleScreen::DrawAnimationAtStart() {
-	((Progress *)this->titleSprites->sprites[3])->Draw(NULL, 0);
+	this->titleSprites->sprites[3]->Draw(NULL, 0);
 }
 
 // Address: 0x0007D8F0
 // Status: matching
-// Quality: stand-in (inline on a function that is emitted, for its place, and the sprite cast to its own type)
+// Quality: stand-in (inline on a function that is emitted, for its place)
 inline void CTitleScreen::DrawPressStart() {
-	((Progress *)this->titleSprites->sprites[2])->Draw(NULL, 0);
+	this->titleSprites->sprites[2]->Draw(NULL, 0);
 }
 
 // Address: 0x0007D900
 // Status: matching
-// Quality: stand-in (the sprites are cast to their own type)
 void CTitleScreen::DrawMenuItems() {
 	for (int i = 0; i < 3; i++) {
 		if (i != this->menuCursor) {
@@ -389,9 +385,9 @@ void CTitleScreen::DrawMenuItems() {
 			this->titleSprites->sprites[4 + i]->SetPartColour(0xFFFFA000);
 		}
 	}
-	((Progress *)this->titleSprites->sprites[4])->Draw(NULL, 0);
-	((Progress *)this->titleSprites->sprites[5])->Draw(NULL, 0);
-	((Progress *)this->titleSprites->sprites[6])->Draw(NULL, 0);
+	this->titleSprites->sprites[4]->Draw(NULL, 0);
+	this->titleSprites->sprites[5]->Draw(NULL, 0);
+	this->titleSprites->sprites[6]->Draw(NULL, 0);
 }
 
 // Address: 0x0007D970

@@ -756,13 +756,12 @@ char * g_grindTrickNamesSpanish[69] = {
 };
 
 // Address: 0x0021D554
-// Layout: stand-in (each table cast to the type it has)
 char ** grindTrickNames[5] = {
-	(char * *)g_grindTrickNamesJapanese,
-	(char * *)g_grindTrickNamesEnglish,
-	(char * *)g_grindTrickNamesFrench,
-	(char * *)g_grindTrickNamesGerman,
-	(char * *)g_grindTrickNamesSpanish
+	g_grindTrickNamesJapanese,
+	g_grindTrickNamesEnglish,
+	g_grindTrickNamesFrench,
+	g_grindTrickNamesGerman,
+	g_grindTrickNamesSpanish
 };
 
 // Address: 0x0021D568
@@ -801,12 +800,11 @@ char * g_invertTrickNamesSpanish[3] = {
 };
 
 // Address: 0x0021D5A4
-// Layout: stand-in (each table cast to the type it has)
 char ** invertTrickNames[5] = {
-	(char * *)g_invertTrickNamesJapanese,
-	(char * *)g_invertTrickNamesEnglish,
-	(char * *)g_invertTrickNamesFrench,
-	(char * *)g_invertTrickNamesGerman,
-	(char * *)g_invertTrickNamesSpanish
+	g_invertTrickNamesJapanese,
+	g_invertTrickNamesEnglish,
+	g_invertTrickNamesFrench,
+	g_invertTrickNamesGerman,
+	g_invertTrickNamesSpanish
 };
 

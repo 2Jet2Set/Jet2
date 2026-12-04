@@ -13,7 +13,6 @@ extern TagData g_bouncingTag;
 extern D3DVECTOR g_bouncingBoxTops[4];
 extern D3DVECTOR g_bouncingFeet[4];
 extern WalkerParams g_bouncingParams;
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 // Address: 0x000D77D0
 // Status: matching
 void CBouncingWalker::Animate_MAYBE() {

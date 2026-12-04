@@ -131,7 +131,6 @@ char * okHint_it[1] = {
 };
 
 // Address: 0x00227B78
-// Layout: stand-in (each table cast to the type it has)
 char ** g_okHintTexts[6] = {
 	(char * *)okHint_ja,
 	(char * *)okHint_en,
@@ -172,14 +171,13 @@ char * g_backHintItalian[1] = {
 };
 
 // Address: 0x00227BA8
-// Layout: stand-in (each table cast to the type it has)
 char ** g_backHintTexts[6] = {
-	(char * *)g_backHintJapanese,
-	(char * *)g_backHintEnglish,
-	(char * *)g_backHintFrench,
-	(char * *)g_backHintGerman,
-	(char * *)g_backHintSpanish,
-	(char * *)g_backHintItalian
+	g_backHintJapanese,
+	g_backHintEnglish,
+	g_backHintFrench,
+	g_backHintGerman,
+	g_backHintSpanish,
+	g_backHintItalian
 };
 
 // Address: 0x00227BC0
@@ -219,14 +217,13 @@ char * g_tagBoardHintsItalian[2] = {
 };
 
 // Address: 0x00227BF0
-// Layout: stand-in (each table cast to the type it has)
 char ** g_tagBoardHints[6] = {
-	(char * *)g_tagBoardHintsJapanese,
-	(char * *)g_tagBoardHintsEnglish,
-	(char * *)g_tagBoardHintsFrench,
-	(char * *)g_tagBoardHintsGerman,
-	(char * *)g_tagBoardHintsSpanish,
-	(char * *)g_tagBoardHintsItalian
+	g_tagBoardHintsJapanese,
+	g_tagBoardHintsEnglish,
+	g_tagBoardHintsFrench,
+	g_tagBoardHintsGerman,
+	g_tagBoardHintsSpanish,
+	g_tagBoardHintsItalian
 };
 
 // Address: 0x00227C08
@@ -272,7 +269,6 @@ char * saveHint_it[3] = {
 };
 
 // Address: 0x00227C50
-// Layout: stand-in (each table cast to the type it has)
 char ** g_saveHintTexts[6] = {
 	(char * *)saveHint_ja,
 	(char * *)saveHint_en,

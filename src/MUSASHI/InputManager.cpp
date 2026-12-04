@@ -40,9 +40,9 @@ HRESULT __stdcall MakeManager(IUnknown * outer, CInputManager * * out) {
 // Slot 4 of the class factory (IClassFactory::LockServer).
 HRESULT __stdcall CManagerFactory::LockServer(BOOL lock) {
 	if (lock) {
-		_InterlockedIncrement((long *)&g_inputLockCount);
+		_InterlockedIncrement(&g_inputLockCount);
 	} else {
-		_InterlockedDecrement((long *)&g_inputLockCount);
+		_InterlockedDecrement(&g_inputLockCount);
 	}
 	return S_OK;
 }

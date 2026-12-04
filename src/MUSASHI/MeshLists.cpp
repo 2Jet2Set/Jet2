@@ -126,7 +126,6 @@ HRESULT __stdcall CShapeList::QueryInterface(const IID * riid, void * * ppvObjec
 
 // Address: 0x0015B050
 // Status: matching
-// Quality: stand-in (the float positions are copied as DWORD words through casts)
 // Copies the position of one source vertex (layout in `flags`) and, with bit 0x10, the further
 // vector to a vertex of the list's buffer (6 words). A static function of this object, so it has
 // a register convention (source eax, destination ecx, flags ebx).

@@ -77,7 +77,7 @@ void CClearSprites::Exec0Default() {
 		}
 		break;
 	case 3:
-		this->fade = this->fade + 0.033333335f;
+		this->fade = this->fade + (1.0f / 30.0f);
 		if (this->fade >= 1.0f) {
 			this->fade = 1.0f;
 			this->state = 4;
@@ -92,7 +92,6 @@ void CClearSprites::Exec0Default() {
 
 // Address: 0x0010FA60
 // Status: matching
-// Quality: stand-in (the sprites are cast to their own type for SetPartColour)
 // Passes 0 and 8 draw the six sprites flat-lit, the one that shows last: while it fades in (state
 // 3) a second copy is drawn behind it, tinted with the alpha of the fade and scaled down from 3
 // to 1, then the sprite itself in a dark cyan (0xFF00DCDC, back to 0xFF007F66). Pass 7 sorts the
@@ -128,7 +127,7 @@ void CClearSprites::DrawListDefault(unsigned phase) {
 				PushMatrix();
 				TranslateZ(-0.5f);
 				if (this->fade < 1.0f) {
-					((Progress *)this->sprites[this->index])->SetPartColour(rint(this->fade * 127.5f) << 24 | 0xDCDC);
+					this->sprites[this->index]->SetPartColour(rint(this->fade * 127.5f) << 24 | 0xDCDC);
 				}
 				if (scale > 1.0f) {
 					SetTranslateTransformedCoord(this->sprites[this->index]->meshes->nodeMatrix.m);
@@ -141,9 +140,9 @@ void CClearSprites::DrawListDefault(unsigned phase) {
 				PopMatrix();
 			}
 			TranslateZ(-1.0f);
-			((Progress *)this->sprites[this->index])->SetPartColour(0xFF00DCDC);
+			this->sprites[this->index]->SetPartColour(0xFF00DCDC);
 			this->sprites[this->index]->Draw(NULL, 0.0f);
-			((Progress *)this->sprites[this->index])->SetPartColour(0xFF007F66);
+			this->sprites[this->index]->SetPartColour(0xFF007F66);
 			PopMatrix();
 		}
 		g_lightStack.PopPart();

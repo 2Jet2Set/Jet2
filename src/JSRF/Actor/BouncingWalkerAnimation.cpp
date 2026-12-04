@@ -9,7 +9,6 @@ points and bounces off the stage, derived from CPointWalker.
 #include "../Core/KeyframeAnimation.hpp"
 
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 // The mark of the tag (an absolute pointer to it is in the tag) and the tag
 // of the object
 // Address: 0x00216F18
@@ -131,7 +130,7 @@ void CBouncingWalker::UpdateAnimations() {
 					this->speedBlend_MAYBE = 0.0f;
 				}
 			}
-			PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->speedBlend_MAYBE);
+			PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->speedBlend_MAYBE);
 		}
 	} else {
 		this->speedBlend_MAYBE = 1.0f;
@@ -158,8 +157,8 @@ void CBouncingWalker::UpdateAnimations() {
 				this->turnBlend_MAYBE = 0.0f;
 			}
 		}
-		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[2], this->turnBlend_MAYBE);
-		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[3], ratio);
+		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[2], this->turnBlend_MAYBE);
+		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[3], ratio);
 	}
 }
 

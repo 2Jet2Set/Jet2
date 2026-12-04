@@ -316,13 +316,13 @@ int ShutdownAdx() {
 // first target store.
 inline void startMusicStreamFade(CTrtADXStreamManagerXbox * mgr, int slot) {
 	mgr->fadeTarget[slot] = 0.0f;
-	mgr->fadeStep[slot] = 0.016666668f;
+	mgr->fadeStep[slot] = (1.0f / 60.0f);
 	mgr->streamFading[slot] = 1;
 }
 
 // Address: 0x001165D0
 // Status: matching
-// Quality: stand-in (a helper that exists for the order of the fade stores, and the step typed as 0.016666668f)
+// Quality: stand-in (a helper that exists for the order of the fade stores)
 // Forgets the current song; a seconds count of zero stops both music streams, else both
 // start a fade (1/60 per frame) towards silence.
 void FadeOutMusic(UINT seconds) {
@@ -385,7 +385,7 @@ void SwitchMusic(int prepare) {
 			mgr->fadeEnd = 0;
 			int type = mgr->musicAdxType;
 			mgr->fadeTarget[type] = 1.0f;
-			mgr->fadeStep[type] = 0.016666668f;
+			mgr->fadeStep[type] = (1.0f / 60.0f);
 			mgr->streamFading[type] = 1;
 		} else {
 			mgr->streamVolumes[cur] = 1.0f;
@@ -398,7 +398,7 @@ void SwitchMusic(int prepare) {
 			mgr->fadeEnd = 1;
 			mgr->streamFading[prev] = 1;
 			mgr->fadeTarget[prev] = 1.0f;
-			mgr->fadeStep[prev] = 0.016666668f;
+			mgr->fadeStep[prev] = (1.0f / 60.0f);
 		} else {
 			mgr->Stop(prev);
 		}
@@ -689,7 +689,7 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 
 // Address: 0x00116E30
 // Status: matching
-// Quality: stand-in (the fade step typed as 0.033333335f, and the error loop counts down over a walking pointer)
+// Quality: stand-in (the error loop counts down over a walking pointer)
 void CTrtADXStreamManagerXbox::Exec0Default() {
 	this->UpdateStreamStates();
 	this->StepMusicFades();
@@ -697,7 +697,7 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 	if (this->musicDucked_MAYBE != 0 && this->jingleState == 0) {
 		this->fadeEnd = 0;
 		this->fadeTarget[0] = 1.0f;
-		this->fadeStep[0] = 0.033333335f;
+		this->fadeStep[0] = (1.0f / 30.0f);
 		this->streamFading[0] = 1;
 		this->musicDucked_MAYBE = 0;
 	}
@@ -826,7 +826,7 @@ void PlaySong(int id, int fadeIn, int fadeOut) {
 			mgr->fadeEnd = 0;
 			int type = mgr->musicAdxType;
 			mgr->fadeTarget[type] = 1.0f;
-			mgr->fadeStep[type] = 0.016666668f;
+			mgr->fadeStep[type] = (1.0f / 60.0f);
 			mgr->streamFading[type] = 1;
 		} else {
 			mgr->streamVolumes[next] = 1.0f;
@@ -838,7 +838,7 @@ void PlaySong(int id, int fadeIn, int fadeOut) {
 		if (fadeOut != 0) {
 			mgr->fadeEnd = 1;
 			mgr->fadeTarget[prev] = 0.0f;
-			mgr->fadeStep[prev] = 0.016666668f;
+			mgr->fadeStep[prev] = (1.0f / 60.0f);
 			mgr->streamFading[prev] = 1;
 		} else {
 			mgr->Stop(prev);

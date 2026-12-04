@@ -507,12 +507,12 @@ extern D3DVECTOR g_sprayRailNormals4[11];
 extern D3DVECTOR g_sprayRailNormals5[21];
 // Address: 0x00219F94
 D3DVECTOR * g_sprayRailNormalLists[6] = {
-	(D3DVECTOR *)g_sprayRailNormals0,
-	(D3DVECTOR *)g_sprayRailNormals1,
-	(D3DVECTOR *)g_sprayRailNormals2,
-	(D3DVECTOR *)g_sprayRailNormals3,
-	(D3DVECTOR *)g_sprayRailNormals4,
-	(D3DVECTOR *)g_sprayRailNormals5
+	g_sprayRailNormals0,
+	g_sprayRailNormals1,
+	g_sprayRailNormals2,
+	g_sprayRailNormals3,
+	g_sprayRailNormals4,
+	g_sprayRailNormals5
 };
 
 // Address: 0x00219FAC
@@ -558,12 +558,12 @@ extern int g_sprayRailMeshes4[12];
 extern int g_sprayRailMeshes5[21];
 // Address: 0x0021A0BC
 int * g_sprayRailMeshLists[6] = {
-	(int *)g_sprayRailMeshes0,
-	(int *)g_sprayRailMeshes1,
-	(int *)g_sprayRailMeshes2,
-	(int *)g_sprayRailMeshes3,
-	(int *)g_sprayRailMeshes4,
-	(int *)g_sprayRailMeshes5
+	g_sprayRailMeshes0,
+	g_sprayRailMeshes1,
+	g_sprayRailMeshes2,
+	g_sprayRailMeshes3,
+	g_sprayRailMeshes4,
+	g_sprayRailMeshes5
 };
 
 // Address: 0x0021A0D4

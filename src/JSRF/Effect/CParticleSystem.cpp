@@ -1674,7 +1674,7 @@ void CParticleSystem::Exec0Default() {
 		this->rotationSpeed[k] = this->params.rotationAccel[k] + this->rotationSpeed[k];
 		k++;
 	} while (k < 4);
-	float gravity = this->params.gravity * 0.016666668f;
+	float gravity = this->params.gravity * (1.0f / 60.0f);
 	D3DVECTOR direction;
 	for (int i = 0; i < this->params.count; i++) {
 		Particle * p = this->particles[i];
@@ -1802,8 +1802,8 @@ void CParticleSystem::Exec0Default() {
 	}
 	int perSecond = this->params.emitRate;
 	if (perSecond > 0 && this->emissionStopped == 0 && (this->emitDuration < 0 || this->emitElapsed < this->emitDuration)) {
-		if ((float)perSecond * 0.016666668f >= 1.0f) {
-			int count = (int)((float)perSecond * 0.016666668f);
+		if ((float)perSecond * (1.0f / 60.0f) >= 1.0f) {
+			int count = (int)((float)perSecond * (1.0f / 60.0f));
 			for (; count > 0; count--) {
 				EmitParticle();
 			}

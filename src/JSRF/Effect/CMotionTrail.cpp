@@ -190,7 +190,7 @@ void CMotionTrail::Exec0Default() {
 		for (int i = 0; i < 8; i++) {
 			this->strips[i]->UpdateStrip();
 		}
-		this->alpha -= 0.016666668f;
+		this->alpha -= (1.0f / 60.0f);
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
 			this->state = 2;

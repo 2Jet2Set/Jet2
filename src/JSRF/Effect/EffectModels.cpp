@@ -37,7 +37,7 @@ void AssignEffectTextures(EffectRecord * records, FileSection * file) {
 		FileSectionEntry * previous = entry;
 		entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
 		for (EffectRecord * p = records; p != NULL; p = p->next) {
-			if (p->textureIndex == i) p->texture = g_textureSlots.ParseTexture((BYTE *)entry);
+			if (p->textureIndex == i) p->texture = g_textureSlots.ParseTexture(entry);
 		}
 		entry = (FileSectionEntry *)((BYTE *)file + previous->next);
 	}

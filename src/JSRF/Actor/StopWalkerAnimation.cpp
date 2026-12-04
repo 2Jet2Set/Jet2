@@ -6,7 +6,6 @@ A separate object: functions of CStopWalker_MAYBE call forward into it, and a fu
 #include "CStopWalker_MAYBE.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // The animation states by state number (0xE0)
 // Address: 0x002173C0

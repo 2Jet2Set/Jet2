@@ -60,10 +60,6 @@ char ** g_uncoveredMenuTexts[5] = {
 	g_uncoveredMenuTextsEsp
 };
 
-// Layout: stand-in (three macros nothing in this file uses; the last reads a position by byte offset)
-#define ENTRY (((DemoCamEntry *)this->entries)[this->entry])
-#define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
-#define PLAYER_POS(act) ((float *)((BYTE *)(act) + 0xCA4))
 // Address: 0x0007A8B0
 // Status: matching
 CUncoveredPauseMenu::CUncoveredPauseMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mode) : CDrawBase(lpParent, ActID, ActFlag) {
@@ -176,15 +172,15 @@ void CUncoveredPauseMenu::DrawListUncoveredPause(unsigned) {
 		this->sprites[0]->Draw(this->anims[0], this->frame);
 	}
 	if (this->sprites[1] != NULL) {
-		((Progress *)this->sprites[1])->SetPartColour(this->highlight[0] | 0xFFFFFF00);
+		this->sprites[1]->SetPartColour(this->highlight[0] | 0xFFFFFF00);
 		this->sprites[1]->Draw(this->anims[1], this->frame);
 	}
 	if (this->sprites[2] != NULL) {
-		((Progress *)this->sprites[2])->SetPartColour(this->highlight[2] | 0xFFFFFF00);
+		this->sprites[2]->SetPartColour(this->highlight[2] | 0xFFFFFF00);
 		this->sprites[2]->Draw(this->anims[2], this->frame);
 	}
 	if (this->sprites[3] != NULL) {
-		((Progress *)this->sprites[3])->SetPartColour(this->highlight[1] | 0xFFFFFF00);
+		this->sprites[3]->SetPartColour(this->highlight[1] | 0xFFFFFF00);
 		this->sprites[3]->Draw(this->anims[3], this->frame);
 	}
 	if (this->alphaNext != 0) {

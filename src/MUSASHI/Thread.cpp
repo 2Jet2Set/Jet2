@@ -237,7 +237,7 @@ HRESULT __stdcall WaitForEvents(CThread * self, DWORD * signaled) {
 			*dest = handle;
 		}
 		LeaveCriticalSection(&self->criticalSection);
-		DWORD result = WaitForMultipleObjects(handles.size(), (HANDLE *)&handles[0], self->waitAll, (DWORD)-1);
+		DWORD result = WaitForMultipleObjects(handles.size(), &handles[0], self->waitAll, (DWORD)-1);
 		if (result <= handles.size()) {
 			if (signaled != NULL) {
 				*signaled = result;

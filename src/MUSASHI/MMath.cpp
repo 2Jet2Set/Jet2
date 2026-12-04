@@ -53,7 +53,7 @@ __declspec(align(16)) D3DVECTOR4 g_zeroAndOneVectors[2] = { { 0.0f, 0.0f, 0.0f, 
 
 extern D3DVECTOR4* g_lpMMatrix1Vector;
 // Address: 0x0022E5B0
-D3DVECTOR4* g_lpMMatrix1Vector = (D3DVECTOR4 *)g_oneVector;
+D3DVECTOR4* g_lpMMatrix1Vector = g_oneVector;
 
 
 // Address: 0x0022E5C0

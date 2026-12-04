@@ -33,7 +33,7 @@ void CSprayer::RunPhase() {
 			PoseTree(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->overlayMotion_MAYBE, this->overlayFrame_MAYBE);
 		}
 		addModOrClamp(this->animations[6], &this->frame6_MAYBE, 0.5f, FALSE);
-		addModOrClamp(this->animations[0x13], (float *)&this->frame13_MAYBE, 0.5f, FALSE);
+		addModOrClamp(this->animations[0x13], &this->frame13_MAYBE, 0.5f, FALSE);
 	}
 }
 
@@ -73,7 +73,7 @@ void CSprayer::Phase2() {
 		this->blendWeight = 0.0f;
 		this->phaseStep = 1;
 	} else {
-		this->blendWeight += 0.016666668f;
+		this->blendWeight += (1.0f / 60.0f);
 		if (this->blendWeight >= 1.0f) {
 			this->phase = 3;
 		}
@@ -105,7 +105,7 @@ void CSprayer::Phase4() {
 		this->blendWeight = 0.0f;
 		this->phaseStep = 1;
 	} else {
-		this->blendWeight += 0.016666668f;
+		this->blendWeight += (1.0f / 60.0f);
 		if (this->blendWeight >= 1.0f) {
 			this->phase = 0;
 		}

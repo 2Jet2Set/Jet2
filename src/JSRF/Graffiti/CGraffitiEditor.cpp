@@ -359,7 +359,7 @@ void CGraffitiEditor::Exec0Default() {
 		return;
 	case 8:
 		if (getSomeUnknownAllocated_0x6Field()) {
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 			this->state = 0x14;
 			menu->cameraFrame = 0.0f;
 			menu->skipCamera = 0;

@@ -523,7 +523,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	if (flags & 1) {
 		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 6, 0);
 		float speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
-		if (speed > ((AirStats *)this->stats)->move[0].trickJumpThresh && (flags & 0x20)) {
+		if (speed > this->stats->move[0].trickJumpThresh && (flags & 0x20)) {
 			AIR(this)->consecutiveAirTricks_MAYBE = 1;
 			AIR(this)->airAnim = NextJumpTrickAnimation();
 			AIR(this)->minAirComboTime_MAYBE = 0x2D;

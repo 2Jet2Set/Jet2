@@ -395,7 +395,6 @@ CStageChildObject::~CStageChildObject() {
 
 // Address: 0x000B74B0
 // Status: matching
-// Quality: stand-in (the model is cast twice to its own type)
 // Draw list: phase 2 places the object (at the placement until it was hit,
 // then at its own position) and takes its depth; phase 3 draws the model, once
 // the parent was hit.
@@ -443,7 +442,7 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 				TransformVertex(&here.x, &here.x);
 				this->m_fZ = here.z;
 				if ((this->data.flags & 0x20000000) && this->state == 3) {
-					this->visibility = TestModelVisible((Progress *)((Progress *)this->model), &this->depth);
+					this->visibility = TestModelVisible((this->model), &this->depth);
 					if (this->visibility == 3 || this->visibility == 2) {
 						this->state = 7;
 					}

@@ -355,7 +355,7 @@ void CVersusModeSelect::Exec0Default() {
 		return;
 	case 5:
 		if (getSomeUnknownAllocated_0x6Field() != 0) {
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 			this->state = 7;
 		}
 		break;

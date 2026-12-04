@@ -788,7 +788,6 @@ void Progress::DrawMeshes(ProgressMesh * mesh, int function) {
 
 // Address: 0x00047A10
 // Status: matching
-// Quality: stand-in (the translation row copied as DWORDs through casts)
 // Draws each mesh that has a second buffer at its matrix, raised by height,
 // unlit and untextured. The translation row is copied as raw dwords: copied
 // as floats, VC7 adds the height to the matrix element directly instead of
@@ -808,10 +807,10 @@ void Progress::DrawFlat(ProgressMesh * meshes, ProgressMesh * secondMesh_MAYBE) 
 		if (meshes->colouredEntry != 0) {
 			LoadMatrix(this->matrices[i].m);
 			float t[4];
-			((DWORD *)t)[0] = ((DWORD *)this->matrices[i].m)[12];
-			((DWORD *)t)[1] = ((DWORD *)this->matrices[i].m)[13];
-			((DWORD *)t)[2] = ((DWORD *)this->matrices[i].m)[14];
-			((DWORD *)t)[3] = ((DWORD *)this->matrices[i].m)[15];
+			t[0] = this->matrices[i].m[12];
+			t[1] = this->matrices[i].m[13];
+			t[2] = this->matrices[i].m[14];
+			t[3] = this->matrices[i].m[15];
 			t[2] += this->height;
 			SetTranslate(t);
 			this->entryList->DrawBufferEntry(meshes->colouredEntry);
@@ -885,10 +884,10 @@ void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 		if (meshes->colouredEntry != 0) {
 			LoadMatrix(matrices[i].m);
 			float t[4];
-			((DWORD *)t)[0] = ((DWORD *)matrices[i].m)[12];
-			((DWORD *)t)[1] = ((DWORD *)matrices[i].m)[13];
+			t[0] = matrices[i].m[12];
+			t[1] = matrices[i].m[13];
 			((DWORD *)t)[2] = ((DWORD *)matrices[i].m)[14];
-			((DWORD *)t)[3] = ((DWORD *)matrices[i].m)[15];
+			t[3] = matrices[i].m[15];
 			t[2] += this->height;
 			SetTranslate(t);
 			(this->*drawEntry)(meshes->colouredEntry);

@@ -879,13 +879,12 @@ char * saveScreenMessagesEs[11] = {
 
 extern char ** saveScreenMessages[5];
 // Address: 0x001FBB68
-// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** saveScreenMessages[5] = {
-	(char * *)saveScreenMessagesJa,
-	(char * *)saveScreenMessagesEn,
-	(char * *)saveScreenMessagesFr,
-	(char * *)saveScreenMessagesDe,
-	(char * *)saveScreenMessagesEs
+	saveScreenMessagesJa,
+	saveScreenMessagesEn,
+	saveScreenMessagesFr,
+	saveScreenMessagesDe,
+	saveScreenMessagesEs
 };
 
 // Address: 0x001FBB7C
@@ -989,11 +988,10 @@ extern char * ioMessagesFr[15];
 extern char * ioMessagesDe[15];
 extern char * ioMessagesEs[15];
 // Address: 0x001FBCA8
-// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** ioMessages[5] = {
-	(char * *)ioMessagesJa,
-	(char * *)ioMessagesEn,
-	(char * *)ioMessagesFr,
-	(char * *)ioMessagesDe,
-	(char * *)ioMessagesEs
+	ioMessagesJa,
+	ioMessagesEn,
+	ioMessagesFr,
+	ioMessagesDe,
+	ioMessagesEs
 };

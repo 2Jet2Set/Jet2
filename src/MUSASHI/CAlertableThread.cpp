@@ -27,11 +27,10 @@ ULONG __stdcall CAlertableThread::Release() {
 
 // Address: 0x0017B6D0
 // Status: matching
-// Quality: stand-in (the message's size is the number 0xC where sizeof(ThreadMessage) belongs)
 // Slot 8: reads the wait-for-all flag. CThread's copy folds into this one.
 HRESULT __stdcall CAlertableThread::GetWaitAll(ThreadMessage * message) {
 	if (this->thread != NULL) {
-		if (message != NULL && message->size == 0xC) {
+		if (message != NULL && message->size == sizeof(ThreadMessage)) {
 			if (message->flags & 1) {
 				message->value = this->waitAll;
 			}
@@ -131,11 +130,10 @@ HRESULT __stdcall CAlertableThread::GetEvent(DWORD index, CEventGroup * * out) {
 
 // Address: 0x0017B8C0
 // Status: matching
-// Quality: stand-in (the message's size is the number 0xC where sizeof(ThreadMessage) belongs)
 // Slot 7: sets the wait-for-all flag and wakes the thread up.
 HRESULT __stdcall CAlertableThread::SetWaitAll(ThreadMessage * message) {
 	if (this->thread != NULL) {
-		if (message != NULL && message->size == 0xC) {
+		if (message != NULL && message->size == sizeof(ThreadMessage)) {
 			if (message->flags & 1) {
 				this->waitAll = message->value;
 				((CEventGroup *)this->events[1])->SetEventTree(0);
@@ -212,7 +210,7 @@ HRESULT __stdcall WaitForAlertableEvents(CAlertableThread * self, DWORD * signal
 			*dest = handle;
 		}
 		LeaveCriticalSection(&self->criticalSection);
-		DWORD result = WaitForMultipleObjectsEx(handles.size(), (HANDLE *)&handles[0], self->waitAll, (DWORD)-1, TRUE);
+		DWORD result = WaitForMultipleObjectsEx(handles.size(), &handles[0], self->waitAll, (DWORD)-1, TRUE);
 		if (result <= handles.size()) {
 			if (signaled != NULL) {
 				*signaled = result;

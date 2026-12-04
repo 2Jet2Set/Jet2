@@ -71,7 +71,7 @@ int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000F5E70
 // Status: matching
-// Quality: stand-in (float members zeroed as DWORDs through casts, the sphere copied through a D3DVECTOR4 cast, and the shadow model read through pointer casts)
+// Quality: stand-in (the sphere copied through a D3DVECTOR4 cast, and the shadow model read through pointer casts)
 CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags, HoverRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	switch (lpParent->kind) {
@@ -95,7 +95,7 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->animPhase = 0;
 	this->animation = this->file->entries[15];
 	this->turnFrame = 0;
-	*(DWORD *)&this->frame = 0;
+	this->frame = 0.0f;
 	this->turnPoseTime = 0;
 	this->blendFromFrame = 0.0f;
 	this->state = 0;
@@ -113,8 +113,8 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->config = &g_hoverConfig;
 	this->delays = &g_hoverDelays;
 	this->tag = -1;
-	*(DWORD *)&this->tagGlowFrom_MAYBE = 0;
-	*(DWORD *)&this->tagGlowTo_MAYBE = 0;
+	this->tagGlowFrom_MAYBE = 0.0f;
+	this->tagGlowTo_MAYBE = 0.0f;
 	this->point = g_pointRegistry.AddMember(1, FALSE, -1, -1);
 	if (this->point != -1) {
 		g_pointRegistry.SetPointEnabled(this->point, FALSE);
@@ -209,7 +209,6 @@ void CHoverMember_MAYBE::Exec1Default() {
 
 // Address: 0x000F4DD0
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts)
 // Draw of the passes 7 (the sort key) and 8 (the model), as in
 // CPathEnemy::DrawListDefault. The call on the model is written in both
 // branches of the 0x1000 test, with the model in a local.
@@ -250,11 +249,11 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 			this->model->flags &= ~0x10;
 		}
 		this->model->alphaOverride = this->drawFade_MAYBE * this->model->alphaOverride;
-		*(DWORD *)&this->model->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model->stage1AlphaOffset = this->light;
 		EnemyModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-			*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
+			model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+			model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 			model->Draw(this->currentPose, 0.0f);
 			if (this->flags & 0x8000) {
 				g_missionGeometry->DrawTagProgress(this->tag);
@@ -275,7 +274,6 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000F4FF0
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts)
 // The same draw without the hide flags, with an animation that runs on.
 void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -303,12 +301,12 @@ void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 			this->model->flags &= ~0x10;
 		}
 		this->model->alphaOverride = this->drawFade_MAYBE * this->model->alphaOverride;
-		*(DWORD *)&this->model->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model->stage1AlphaOffset = this->light;
 		addModOrClamp(this->file->entries[15], &this->frame, 0.5f, FALSE);
 		EnemyModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-			*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
+			model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+			model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 			model->Draw(this->file->entries[15], this->frame);
 		} else {
 			model->Draw(this->file->entries[15], this->frame);
@@ -331,7 +329,6 @@ inline void CHoverMember_MAYBE::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000F51A0
 // Status: matching
-// Quality: stand-in (float members zeroed as DWORDs through casts)
 // Slot 16: puts the object at the place it starts and registers its tag and
 // its collider.
 void CHoverMember_MAYBE::State0() {
@@ -350,12 +347,12 @@ void CHoverMember_MAYBE::State0() {
 	this->animPhase = 0;
 	this->blendFrom = NULL;
 	this->turnAnim = NULL;
-	*(DWORD *)&this->frame = 0;
+	this->frame = 0.0f;
 	this->turnPoseTime = 0;
 	this->blendFromFrame = 0.0f;
 	this->turnFrame = 0;
-	*(DWORD *)&this->fall = 0;
-	*(DWORD *)&this->speed = 0;
+	this->fall = 0.0f;
+	this->speed = 0.0f;
 	this->pickupSpawned = 0;
 	this->counter = 0;
 	memset(&this->moveDirection, 0, sizeof(D3DVECTOR));
@@ -632,7 +629,7 @@ void CHoverMember_MAYBE::State18() {
 	if (this->counter >= 4) {
 		this->counter = 0;
 		if (this->fadeStep & 1) {
-			*(DWORD *)&this->drawFade_MAYBE = *(DWORD *)&this->fadeLevel;
+			this->drawFade_MAYBE = this->fadeLevel;
 		} else {
 			*(DWORD *)&this->drawFade_MAYBE = level;
 		}
@@ -781,7 +778,6 @@ void CHoverMember_MAYBE::AdvanceTarget() {
 
 // Address: 0x000F59B0
 // Status: matching
-// Quality: stand-in (floats zeroed and copied as DWORDs through casts)
 // Moves the object along the ground: looks for stage geometry from the
 // position to the end point and falls when there is none.
 void CHoverMember_MAYBE::MoveAlongGround() {
@@ -820,7 +816,7 @@ void CHoverMember_MAYBE::MoveAlongGround() {
 		}
 	}
 	if (!(this->flags & 0x200000) && this->fall > 0.0f) {
-		*(DWORD *)&this->fall = 0;
+		this->fall = 0.0f;
 	}
 	this->fall = this->fall - this->config->fallAccel;
 	float limit = -this->config->fallLimit;
@@ -835,7 +831,7 @@ void CHoverMember_MAYBE::MoveAlongGround() {
 		}
 	} else {
 		this->flags |= 0x80;
-		*(DWORD *)&this->fallStartY = *(DWORD *)&this->target.y;
+		this->fallStartY = this->target.y;
 	}
 }
 

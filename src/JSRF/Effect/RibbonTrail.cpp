@@ -78,7 +78,7 @@ CRibbonTrail::CRibbonTrail(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->liveCount = 0;
 	this->dyingCount = 0;
 	this->enabled = TRUE;
-	g_pMGameGLInterface->CreateBuffers(0x142, this->param.maxPoints * 2, 0, 0, (CVertexBuffer **)&this->buffer);
+	g_pMGameGLInterface->CreateBuffers(0x142, this->param.maxPoints * 2, 0, 0, &this->buffer);
 }
 
 // Address: 0x00014700

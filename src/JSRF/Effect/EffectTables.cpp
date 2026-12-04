@@ -25,12 +25,11 @@ void FileManager::SetupEffectDirectories() {
 
 // Address: 0x000367C0
 // Status: matching
-// Quality: stand-in (a table index is written as a byte offset divided by four)
 BOOL FileManager::initEffect(UINT id) {
-	((DWORD *)this)[0x16B8 / 4] = id;
-	if (g_effectFileStates[id].loaded) { ((DWORD *)this)[0x16B0 / 4] = 0xE; return TRUE; }
+	((DWORD *)this)[1454] = id;
+	if (g_effectFileStates[id].loaded) { ((DWORD *)this)[1452] = 0xE; return TRUE; }
 	((DWORD *)this)[0x16C0 / 4 + id] = 1;
-	((DWORD *)this)[0x16BC / 4] = 0; ((DWORD *)this)[0x16B0 / 4] = 0;
+	((DWORD *)this)[1455] = 0; ((DWORD *)this)[1452] = 0;
 	g_effectReadState_MAYBE = 7; return TRUE;
 }
 
@@ -237,31 +236,31 @@ extern int g_effectRecordIds23[8];
 extern int g_effectRecordIds24[3];
 // Address: 0x001EEAF0
 int * g_effectRecordIds[25] = {
-	(int *)g_effectRecordIds0,
-	(int *)g_effectRecordIds0,
-	(int *)g_effectRecordIds2,
-	(int *)g_effectRecordIds3,
-	(int *)g_effectRecordIds4,
-	(int *)g_effectRecordIds0,
-	(int *)g_effectRecordIds6,
-	(int *)g_effectRecordIds7,
-	(int *)g_effectRecordIds8,
-	(int *)g_effectRecordIds9,
-	(int *)g_effectRecordIds10,
-	(int *)g_effectRecordIds11,
-	(int *)g_effectRecordIds12,
-	(int *)g_effectRecordIds13,
-	(int *)g_effectRecordIds14,
-	(int *)g_effectRecordIds15,
-	(int *)g_effectRecordIds16,
-	(int *)g_effectRecordIds17,
-	(int *)g_effectRecordIds18,
-	(int *)g_effectRecordIds19,
-	(int *)g_effectRecordIds20,
-	(int *)g_effectRecordIds21,
-	(int *)g_effectRecordIds22,
-	(int *)g_effectRecordIds23,
-	(int *)g_effectRecordIds24
+	g_effectRecordIds0,
+	g_effectRecordIds0,
+	g_effectRecordIds2,
+	g_effectRecordIds3,
+	g_effectRecordIds4,
+	g_effectRecordIds0,
+	g_effectRecordIds6,
+	g_effectRecordIds7,
+	g_effectRecordIds8,
+	g_effectRecordIds9,
+	g_effectRecordIds10,
+	g_effectRecordIds11,
+	g_effectRecordIds12,
+	g_effectRecordIds13,
+	g_effectRecordIds14,
+	g_effectRecordIds15,
+	g_effectRecordIds16,
+	g_effectRecordIds17,
+	g_effectRecordIds18,
+	g_effectRecordIds19,
+	g_effectRecordIds20,
+	g_effectRecordIds21,
+	g_effectRecordIds22,
+	g_effectRecordIds23,
+	g_effectRecordIds24
 };
 
 // Address: 0x001EEB54

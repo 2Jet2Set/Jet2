@@ -226,7 +226,6 @@ void FileManager::BuildPeople(FileSection * file) {
 
 // Address: 0x00031160
 // Status: matching
-// Quality: stand-in (the sound file's id is a bare 0x32 where freePeople names eSFXFILE_SE_PPLE)
 // The present test of the unit 0 record (the original reads FileManager + 0x734,
 // not the record in use) has the start of the read as its then-branch and the
 // return TRUE in an else: an early `if (present) return TRUE;` returns inline
@@ -268,7 +267,7 @@ BOOL FileManager::readPeople() {
 		this->RelocatePeopleBin((FileSection *)rec->file);
 		this->peopleState = 4;
 	case 4:
-		if (!this->BeginReadFromPath(makeSoundEffectFilepath(0x32), &this->peopleSound)) {
+		if (!this->BeginReadFromPath(makeSoundEffectFilepath(eSFXFILE_SE_PPLE), &this->peopleSound)) {
 			return FALSE;
 		}
 		this->peopleState = 5;
@@ -277,7 +276,7 @@ BOOL FileManager::readPeople() {
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		AddWavInfo(0x32, this->peopleSound);
+		AddWavInfo(eSFXFILE_SE_PPLE, this->peopleSound);
 		virtualFree(this->peopleSound);
 		this->peopleState = 6;
 		return FALSE;

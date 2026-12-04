@@ -61,15 +61,14 @@ float StageBin::ListSorted() {
 
 // Address: 0x0006C540
 // Status: matching
-// Quality: stand-in (the entries sized by a bare 0x48 where sizeof(TalkEntry) belongs)
 // Adds a copy of a talk character to the list; returns its id.
 int CTalkRegistry::AddTalkCharacter(TalkCharacter * talkChar, int talkCharIndex, int talkEvent) {
 	TalkCharacterNode * character = (TalkCharacterNode *)operator new(sizeof(TalkCharacterNode));
 	memset(character, 0, sizeof(TalkCharacterNode));
 	character->character = *talkChar;
-	character->entries = operator new(talkChar->entryCount * 0x48);
+	character->entries = operator new(talkChar->entryCount * sizeof(TalkEntry));
 	character->entryCount = talkChar->entryCount;
-	memcpy(character->entries, talkChar->entries, talkChar->entryCount * 0x48);
+	memcpy(character->entries, talkChar->entries, talkChar->entryCount * sizeof(TalkEntry));
 	character->index = talkCharIndex;
 	character->event = talkEvent;
 	*this->charactersTail = character;

@@ -7,7 +7,6 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 #include "CPaintWalker_MAYBE.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // Address: 0x000E93C0
 // Status: matching
@@ -46,7 +45,7 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 				this->moveBlend = 0.0f;
 			}
 		}
-		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->moveBlend);
+		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->moveBlend);
 	}
 	int turn = g_missionGeometry->AngleDifference(this->owner->angles.y, this->turn);
 	if (turn != 0 || *(DWORD *)&this->turnBlend != 0x3F800000) {
@@ -70,8 +69,8 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 				this->turnBlend = 0.0f;
 			}
 		}
-		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[2], this->turnBlend);
-		PoseTreeAdded((ProgressMesh *)this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[3], ratio);
+		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[2], this->turnBlend);
+		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[3], ratio);
 	}
 	addModOrClamp(this->animations[4], &this->idleFrame_MAYBE, 0.5f, FALSE);
 }

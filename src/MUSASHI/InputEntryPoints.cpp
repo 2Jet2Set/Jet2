@@ -192,5 +192,5 @@ DWORD g_joystickObjectFormats[68] = {
 
 extern const DIDataFormat g_joystickDataFormat;
 // Address: 0x001E2188
-const DIDataFormat g_joystickDataFormat = { 0x18, 0x10, 1, 0x50, 0x11, (void *)&g_joystickObjectFormats };
+const DIDataFormat g_joystickDataFormat = { 0x18, 0x10, 1, 0x50, 0x11, &g_joystickObjectFormats };
 

@@ -206,11 +206,11 @@ void CGridCursor::DrawListDefault(unsigned phase) {
 			SetTranslateTransformedCoord(&this->cellPositions[this->cell].x);
 			if (this->marker != NULL) {
 				if (this->picked != 0) {
-					((Progress *)this->marker)->SetPartColour(0xFFA0A0A0);
+					this->marker->SetPartColour(0xFFA0A0A0);
 				}
 				this->marker->Draw(NULL, 0.0f);
 				if (this->picked != 0) {
-					((Progress *)this->marker)->SetPartColour(0xFFFFFFFF);
+					this->marker->SetPartColour(0xFFFFFFFF);
 				}
 			}
 			PopMatrix();

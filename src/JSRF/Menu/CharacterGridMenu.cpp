@@ -854,7 +854,7 @@ void CCharacterGrid::DrawChoiceMenu(float depth) {
 // Advances the pulse (0..1, bounces at both ends) and derives the highlight
 // colour bytes from it.
 void CCharacterGrid::AdvancePulse() {
-	this->pulse += this->pulseSpeed * 0.033333335f;
+	this->pulse += this->pulseSpeed * (1.0f / 30.0f);
 	if (this->pulseSpeed > 0.0f) {
 		if (this->pulse >= 1.0f) {
 			this->pulse = 1.0f;

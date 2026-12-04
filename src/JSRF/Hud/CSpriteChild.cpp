@@ -23,7 +23,7 @@ constructor), whose Exec0Default has no versus menu test.
 // frames. The original looks the action up again for each store.
 void __cdecl OpenBars(float frames) {
 	if (BARS() == NULL) {
-		new CScreenBars((CActBase *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY), eACTID_SCREENBARS, (eACTFLAG)0x100, 0, 1.5f, 0);
+		new CScreenBars(g_lpActMan->GetAction(eACTID_MISSIONOVERLAY), eACTID_SCREENBARS, (eACTFLAG)0x100, 0, 1.5f, 0);
 	}
 	CScreenBars * bars = BARS();
 	if (bars != NULL) {

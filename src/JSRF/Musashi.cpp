@@ -55,7 +55,6 @@ CMusashi::~CMusashi() {
 
 // Address: 0x0005F350
 // Status: matching
-// Quality: stand-in (the size of the settings as 0x38 where sizeof says it)
 int CMusashi::Init(UINT * instance, UINT window) {
 	this->window = window;
 	this->instance = instance;
@@ -66,7 +65,7 @@ int CMusashi::Init(UINT * instance, UINT window) {
 		MGLCLASS settings;
 		memset(&settings, 0, sizeof(settings));
 		settings.multiSampleType = 0;
-		settings.size = 0x38;
+		settings.size = sizeof settings;
 		settings.window = window;
 		settings.width = 640;
 		settings.height = 480;
@@ -104,7 +103,7 @@ int CMusashi::Init(UINT * instance, UINT window) {
 		g_graphicsCOMChild->setFirstToSecond();
 		res = CreateSoundSystem(0, (IUnknown * *)&g_soundCOM_MAYBE, NULL);
 		if (res >= 0 && (res = StartADX()) >= 0
-			&& (res = g_pMGameGLInterface->CreateBuffers(2, 1, 0, 0, (CVertexBuffer **)&this->buffer)) >= 0
+			&& (res = g_pMGameGLInterface->CreateBuffers(2, 1, 0, 0, &this->buffer)) >= 0
 			&& (ret = this->buffer->LockVertices((BYTE * *)&data, 0)) >= 0) {
 			data[2] = -1.0f;
 			data[1] = -1.0f;

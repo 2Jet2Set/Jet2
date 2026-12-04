@@ -228,9 +228,9 @@ void CRaceMarkers::Exec0Default() {
 			}
 			marker->icon = (Progress *)FileGet(eFILETYPE_CHARICON, charIdToIcon_MAYBE[marker->character], 0, 0);
 			if (marker->icon != NULL) {
-				((Progress *)marker->icon)->flags &= ~1;
-				((Progress *)marker->icon)->flags |= 1;
-				((Progress *)marker->icon)->flags &= ~8;
+				marker->icon->flags &= ~1;
+				marker->icon->flags |= 1;
+				marker->icon->flags &= ~8;
 			}
 		}
 		break;
@@ -349,10 +349,10 @@ void CRaceMarkers::DrawListDefault(unsigned phase) {
 			if (marker->sprite != NULL && marker->icon != NULL && marker->kind != 0) {
 				DWORD material;
 				PushMatrix();
-				g_pMGameGLInterface->GetMaterialPart(((Progress *)marker->sprite)->meshes->parts->texture, 1, &material);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)marker->sprite)->meshes->parts->texture, 1, marker->colour);
+				g_pMGameGLInterface->GetMaterialPart(marker->sprite->meshes->parts->texture, 1, &material);
+				g_pMGameGLInterface->SetMaterialPart(marker->sprite->meshes->parts->texture, 1, marker->colour);
 				marker->sprite->Draw(marker->animation, marker->progress);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)marker->sprite)->meshes->parts->texture, 1, material);
+				g_pMGameGLInterface->SetMaterialPart(marker->sprite->meshes->parts->texture, 1, material);
 				PopMatrix();
 				PushMatrix();
 				marker->icon->Animate((Motion *)marker->iconAnim, marker->progress);

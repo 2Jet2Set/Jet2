@@ -13,7 +13,7 @@ owner and the ticks are drawn one by one, four units apart.
 
 // Address: 0x001052D0
 // Status: matching
-// Quality: stand-in (corners of the quads copied through DWORD casts, the width in a float local for the order of the factors)
+// Quality: stand-in (the width in a float local for the order of the factors)
 // The full width of the bar (vertices[1][1].x) multiplies the width of the slot by the scale of
 // the variant, and the width is a float local: written in the expression, the slot is already in
 // a register and VC7 loads the scale first (`fld g_variantWidthScales_MAYBE[..]; fmul g_gaugeSizes[..]`), which
@@ -63,11 +63,11 @@ CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 		this->vertices[0][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
 		this->vertices[0][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
 		this->vertices[0][1].x = g_gaugeSizes[this->slot][0] + this->vertices[0][0].x;
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = g_gaugeSizes[this->slot][1] + this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][3].x = *(DWORD *)&this->vertices[0][1].x;
-		*(DWORD *)&this->vertices[0][3].y = *(DWORD *)&this->vertices[0][2].y;
+		this->vertices[0][3].x = this->vertices[0][1].x;
+		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[0][0].u = g_hudGlyphs[this->slot].u0;
 		this->vertices[0][0].v = g_hudGlyphs[this->slot].v0;
 		this->vertices[0][1].u = g_hudGlyphs[this->slot].u1;
@@ -80,11 +80,11 @@ CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 		this->vertices[1][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
 		float width = g_gaugeSizes[this->slot][0];
 		this->vertices[1][1].x = width * g_variantWidthScales_MAYBE[this->variant] + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_gaugeSizes[this->slot][1] + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].x = this->vertices[1][1].x;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 		this->vertices[1][0].u = g_hudGlyphs[this->slot].u0;
 		this->vertices[1][0].v = g_hudGlyphs[this->slot].v0;
 		this->vertices[1][1].u = g_hudGlyphs[this->slot].u1;
@@ -116,11 +116,11 @@ CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 		this->vertices[4][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudCells[this->cell].x;
 		this->vertices[4][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudCells[this->cell].y;
 		this->vertices[4][1].x = g_hudCells[this->cell].width + this->vertices[4][0].x;
-		*(DWORD *)&this->vertices[4][1].y = *(DWORD *)&this->vertices[4][0].y;
-		*(DWORD *)&this->vertices[4][2].x = *(DWORD *)&this->vertices[4][0].x;
+		this->vertices[4][1].y = this->vertices[4][0].y;
+		this->vertices[4][2].x = this->vertices[4][0].x;
 		this->vertices[4][2].y = g_hudCells[this->cell].height + this->vertices[4][0].y;
-		*(DWORD *)&this->vertices[4][3].x = *(DWORD *)&this->vertices[4][1].x;
-		*(DWORD *)&this->vertices[4][3].y = *(DWORD *)&this->vertices[4][2].y;
+		this->vertices[4][3].x = this->vertices[4][1].x;
+		this->vertices[4][3].y = this->vertices[4][2].y;
 		this->vertices[4][0].u = g_hudCells[this->cell].glyph.u0;
 		this->vertices[4][0].v = g_hudCells[this->cell].glyph.v0;
 		this->vertices[4][1].u = g_hudCells[this->cell].glyph.u1;
@@ -132,11 +132,11 @@ CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 		this->vertices[5][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudCells[this->cell + 2].x;
 		this->vertices[5][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudCells[this->cell + 2].y;
 		this->vertices[5][1].x = g_hudCells[this->cell + 2].width + this->vertices[5][0].x;
-		*(DWORD *)&this->vertices[5][1].y = *(DWORD *)&this->vertices[5][0].y;
-		*(DWORD *)&this->vertices[5][2].x = *(DWORD *)&this->vertices[5][0].x;
+		this->vertices[5][1].y = this->vertices[5][0].y;
+		this->vertices[5][2].x = this->vertices[5][0].x;
 		this->vertices[5][2].y = g_hudCells[this->cell + 2].height + this->vertices[5][0].y;
-		*(DWORD *)&this->vertices[5][3].x = *(DWORD *)&this->vertices[5][1].x;
-		*(DWORD *)&this->vertices[5][3].y = *(DWORD *)&this->vertices[5][2].y;
+		this->vertices[5][3].x = this->vertices[5][1].x;
+		this->vertices[5][3].y = this->vertices[5][2].y;
 		this->vertices[5][0].u = g_hudCells[this->cell + 2].glyph.u0;
 		this->vertices[5][0].v = g_hudCells[this->cell + 2].glyph.v0;
 		this->vertices[5][1].u = g_hudCells[this->cell + 2].glyph.u1;
@@ -159,7 +159,7 @@ CTickGauge::~CTickGauge() {
 
 // Address: 0x00105A60
 // Status: matching
-// Quality: stand-in (one corner stored through a float reference to hold the store back, others copied through DWORD casts)
+// Quality: stand-in (one corner stored through a float reference to hold the store back)
 // Phase 0 starts, 1 puts the quads at the place of the window (as the constructor does), 2 follows
 // the value of the owner: the fill is value / maximum of the full width of the scale.
 // Phase 2 stores vertices[2][3].y last, after the copy of the x: that store goes through a
@@ -182,8 +182,8 @@ void CTickGauge::Exec0Default() {
 		float ratio = this->value / this->maximum;
 		float fill = ratio * g_variantWidthScales_MAYBE[this->variant];
 		this->vertices[2][1].x = fill * g_gaugeSizes[this->slot][0] + this->vertices[2][0].x;
-		*(DWORD *)&this->vertices[2][1].y = *(DWORD *)&this->vertices[2][0].y;
-		*(DWORD *)&this->vertices[2][3].x = *(DWORD *)&this->vertices[2][1].x;
+		this->vertices[2][1].y = this->vertices[2][0].y;
+		this->vertices[2][3].x = this->vertices[2][1].x;
 		float & bottom = this->vertices[2][3].y;
 		bottom = this->vertices[2][2].y;
 		break;
@@ -199,11 +199,11 @@ void CTickGauge::Exec0Default() {
 		this->vertices[0][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
 		this->vertices[0][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
 		this->vertices[0][1].x = g_gaugeSizes[this->slot][0] + this->vertices[0][0].x;
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = g_gaugeSizes[this->slot][1] + this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][3].x = *(DWORD *)&this->vertices[0][1].x;
-		*(DWORD *)&this->vertices[0][3].y = *(DWORD *)&this->vertices[0][2].y;
+		this->vertices[0][3].x = this->vertices[0][1].x;
+		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[0][0].u = g_hudGlyphs[this->slot].u0;
 		this->vertices[0][0].v = g_hudGlyphs[this->slot].v0;
 		this->vertices[0][1].u = g_hudGlyphs[this->slot].u1;
@@ -216,11 +216,11 @@ void CTickGauge::Exec0Default() {
 		this->vertices[1][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
 		float width = g_gaugeSizes[this->slot][0];
 		this->vertices[1][1].x = width * g_variantWidthScales_MAYBE[this->variant] + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_gaugeSizes[this->slot][1] + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].x = this->vertices[1][1].x;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 		this->vertices[1][0].u = g_hudGlyphs[this->slot].u0;
 		this->vertices[1][0].v = g_hudGlyphs[this->slot].v0;
 		this->vertices[1][1].u = g_hudGlyphs[this->slot].u1;
@@ -252,11 +252,11 @@ void CTickGauge::Exec0Default() {
 		this->vertices[4][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudCells[this->cell].x;
 		this->vertices[4][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudCells[this->cell].y;
 		this->vertices[4][1].x = g_hudCells[this->cell].width + this->vertices[4][0].x;
-		*(DWORD *)&this->vertices[4][1].y = *(DWORD *)&this->vertices[4][0].y;
-		*(DWORD *)&this->vertices[4][2].x = *(DWORD *)&this->vertices[4][0].x;
+		this->vertices[4][1].y = this->vertices[4][0].y;
+		this->vertices[4][2].x = this->vertices[4][0].x;
 		this->vertices[4][2].y = g_hudCells[this->cell].height + this->vertices[4][0].y;
-		*(DWORD *)&this->vertices[4][3].x = *(DWORD *)&this->vertices[4][1].x;
-		*(DWORD *)&this->vertices[4][3].y = *(DWORD *)&this->vertices[4][2].y;
+		this->vertices[4][3].x = this->vertices[4][1].x;
+		this->vertices[4][3].y = this->vertices[4][2].y;
 		this->vertices[4][0].u = g_hudCells[this->cell].glyph.u0;
 		this->vertices[4][0].v = g_hudCells[this->cell].glyph.v0;
 		this->vertices[4][1].u = g_hudCells[this->cell].glyph.u1;
@@ -268,11 +268,11 @@ void CTickGauge::Exec0Default() {
 		this->vertices[5][0].x = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudCells[this->cell + 2].x;
 		this->vertices[5][0].y = g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudCells[this->cell + 2].y;
 		this->vertices[5][1].x = g_hudCells[this->cell + 2].width + this->vertices[5][0].x;
-		*(DWORD *)&this->vertices[5][1].y = *(DWORD *)&this->vertices[5][0].y;
-		*(DWORD *)&this->vertices[5][2].x = *(DWORD *)&this->vertices[5][0].x;
+		this->vertices[5][1].y = this->vertices[5][0].y;
+		this->vertices[5][2].x = this->vertices[5][0].x;
 		this->vertices[5][2].y = g_hudCells[this->cell + 2].height + this->vertices[5][0].y;
-		*(DWORD *)&this->vertices[5][3].x = *(DWORD *)&this->vertices[5][1].x;
-		*(DWORD *)&this->vertices[5][3].y = *(DWORD *)&this->vertices[5][2].y;
+		this->vertices[5][3].x = this->vertices[5][1].x;
+		this->vertices[5][3].y = this->vertices[5][2].y;
 		this->vertices[5][0].u = g_hudCells[this->cell + 2].glyph.u0;
 		this->vertices[5][0].v = g_hudCells[this->cell + 2].glyph.v0;
 		this->vertices[5][1].u = g_hudCells[this->cell + 2].glyph.u1;
@@ -288,7 +288,6 @@ void CTickGauge::Exec0Default() {
 
 // Address: 0x001060B0
 // Status: matching
-// Quality: stand-in (corners of the tick copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the gauge (the owner must show it: bit 31 of its word at 0x16AC):
 // the frame, the fill, its end and the caps once, then a tick for each of the ticks, each four
 // units to the right of the one before. Passes 2 and 7 sort the action in front.
@@ -329,8 +328,8 @@ void CTickGauge::DrawListDefault(unsigned phase) {
 						float step = (float)i * 4.0f;
 						this->vertices[3][0].x = step + g_playerHudOffsets_MAYBE[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudCells[this->cell + 1].x;
 						this->vertices[3][1].x = this->vertices[3][0].x + 4.0f;
-						*(DWORD *)&this->vertices[3][2].x = *(DWORD *)&this->vertices[3][0].x;
-						*(DWORD *)&this->vertices[3][3].x = *(DWORD *)&this->vertices[3][1].x;
+						this->vertices[3][2].x = this->vertices[3][0].x;
+						this->vertices[3][3].x = this->vertices[3][1].x;
 						this->quad->WriteQuad(this->vertices[3], FALSE);
 					}
 					saved = this->quad->EndBatch();

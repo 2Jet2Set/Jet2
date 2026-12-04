@@ -12,7 +12,6 @@ earlier than in CBouncingWalker, and 0x100 is another frame).
 #include "CPaintWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // Address: 0x000E7EC0
 // Status: matching
@@ -521,7 +520,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 						this->cornerFalls[i] = ((WalkerParams *)this->params)->fallStep;
 					}
 				}
-				second = g_missionGeometry->NearestContactOffset(&normals[n], (SegmentHits *)&hits, &found, 0x2C);
+				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, 0x2C);
 				if (found != NULL) {
 					D3DVECTOR * at;
 					if (!second) {
@@ -702,7 +701,7 @@ void CPaintWalker_MAYBE::WalkToPlayer() {
 	toPlayer.y = 0.0f;
 	toPlayer.z = g_missionPlayer->playerPosition.z - this->position.z;
 	distance = FSqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
-	if (!(*(BYTE *)&this->owner->flags & 0x80)) {
+	if (!(this->owner->flags & 0x80)) {
 		this->AdjustSpeed(1.7592592f);
 	}
 	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer.x);

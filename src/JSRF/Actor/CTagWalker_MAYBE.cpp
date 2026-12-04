@@ -13,7 +13,6 @@ The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // What the machine reads of the second model
 // Layout: stand-in (a padded view of the model with more fields, cast over the models)
@@ -826,7 +825,7 @@ void CTagWalker_MAYBE::PoseCollision() {
 			g_collisionManager.addQuery(&this->floors[i], this->owner->m_ActID);
 		}
 	}
-	g_collisionManager.MoveObjectCollision((ObjectCollisionNode *)this->collision, this->pose, 0.0f);
+	g_collisionManager.MoveObjectCollision(this->collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 	ObjectGrindPathNode * object = g_collisionManager.FindGrindPathNode(this->rail);
 	if (object != NULL) {
@@ -996,7 +995,7 @@ void CTagWalker_MAYBE::FollowFloor() {
 		}
 		vAdd(&this->position, &sum);
 	}
-	vDiff(&this->direction, &this->position, (D3DVECTOR *)&this->owner->position);
+	vDiff(&this->direction, &this->position, &this->owner->position);
 	this->owner->verticalSpeed = this->position.y - this->owner->position.y;
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;

@@ -95,7 +95,6 @@ void CPlacedModel::Exec1Default() {
 
 // Address: 0x000D6130
 // Status: matching
-// Quality: stand-in (the light is copied into the model through DWORD casts of two floats)
 void CPlacedModel::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 7) {
@@ -105,7 +104,7 @@ void CPlacedModel::DrawListDefault(unsigned phase) {
 		return;
 	}
 	RotateCoord(&this->angles.x, 0);
-	*(DWORD *)&this->model->stage1AlphaOffset = *(DWORD *)&this->light;
+	this->model->stage1AlphaOffset = this->light;
 	this->model->Draw(this->animation, this->frame);
 }
 

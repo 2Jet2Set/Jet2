@@ -73,10 +73,9 @@ HRESULT __stdcall CDeviceObject::SetValues(DWORD first, DWORD second) {
 
 // Address: 0x00165420
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x13C where sizeof(DIDeviceObjectInstance) belongs)
 // Hands out the description; the caller's dwSize must be 0x13C.
 HRESULT __stdcall CDeviceObject::GetDescription(DIDeviceObjectInstance * description) {
-	if (description != NULL && description->dwSize == 0x13C) {
+	if (description != NULL && description->dwSize == sizeof(DIDeviceObjectInstance)) {
 		*description = this->object;
 		return S_OK;
 	}

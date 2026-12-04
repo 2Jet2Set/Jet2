@@ -106,13 +106,12 @@ void CFadingModel::Exec0Default() {
 
 // Address: 0x000C47F0
 // Status: matching
-// Quality: stand-in (the animation pointer is read back through a DWORD cast of its own address)
 void CFadingModel::DrawListDefault(unsigned phase) {
 	MultiMatrix(this->matrix);
 	switch (phase) {
 	case 8:
 		this->progress->alphaOverride = this->fade;
-		this->progress->Draw((Motion *)*(DWORD *)&this->animation, this->frame);
+		this->progress->Draw(this->animation, this->frame);
 		break;
 	case 7: {
 		D3DVECTOR position;

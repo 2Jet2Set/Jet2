@@ -232,12 +232,12 @@ void CStageCarObject::DrawListDefault(unsigned phase) {
 					PushMatrix();
 					float dist = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition, &this->tagPosition);
 					if (dist < 200.0f) {
-						this->fade = this->fade + 0.033333335f;
+						this->fade = this->fade + (1.0f / 30.0f);
 						if (this->fade > 1.0f) {
 							this->fade = 1.0f;
 						}
 					} else {
-						this->fade = this->fade - 0.033333335f;
+						this->fade = this->fade - (1.0f / 30.0f);
 						if (this->fade < 0.0f) {
 							this->fade = 0.0f;
 						}
@@ -272,7 +272,7 @@ void CStageCarObject::DrawListDefault(unsigned phase) {
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			this->visibility = TestModelVisible((Progress *)this->model, &this->depth);
+			this->visibility = TestModelVisible(this->model, &this->depth);
 			PopMatrix();
 			this->m_fZ = this->depth;
 			break;

@@ -193,23 +193,23 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 				g_lightStack.ApplyPartLights(FALSE);
 				SetTranslateTransformedCoord(this->position);
 				if (this->value <= 0) {
-					((Progress *)this->sprite)->SetPartColour(0xFFFF0000);
+					this->sprite->SetPartColour(0xFFFF0000);
 				} else if (this->value >= this->limit) {
-					((Progress *)this->sprite)->SetPartColour(0xFF32FF64);
+					this->sprite->SetPartColour(0xFF32FF64);
 				} else {
-					((Progress *)this->sprite)->SetPartColour(0xFFFFFFFF);
+					this->sprite->SetPartColour(0xFFFFFFFF);
 				}
 				PushMatrix();
 				if (this->scale > 1.0f) {
 					SetTranslateTransformedCoord(g_canSpriteOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4]);
-					SetTranslateTransformedCoord(((Progress *)this->sprite)->meshes->nodeMatrix.m);
+					SetTranslateTransformedCoord(this->sprite->meshes->nodeMatrix.m);
 					Scale(this->scale, this->scale, this->scale);
-					TranslateTransformed(((Progress *)this->sprite)->meshes->nodeMatrix.m);
+					TranslateTransformed(this->sprite->meshes->nodeMatrix.m);
 				}
 				this->sprite->Draw(this->animation, this->frame);
 				PopMatrix();
 				if (this->value <= 0) {
-					((Progress *)this->sprite)->SetPartColour(0xFFFFFFFF);
+					this->sprite->SetPartColour(0xFFFFFFFF);
 				}
 				g_lightStack.PopPart();
 				PopMatrix();

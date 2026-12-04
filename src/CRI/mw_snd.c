@@ -98,7 +98,6 @@ void mwlDsMakeDmyWfx(Sint32 nch, WAVEFORMATEX *wfx)
 
 // Address: 0x00141380
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x18 where sizeof belongs)
 void *mwSndOpenPort_child(Sint32 nch, Sint32 size)
 {
 	void *buf = 0;
@@ -113,7 +112,7 @@ void *mwSndOpenPort_child(Sint32 nch, Sint32 size)
 	wfx.nAvgBytesPerSec = wfx.nBlockAlign * 44100;
 	wfx.wBitsPerSample = 16;
 	wfx.cbSize = 0;
-	desc.dwSize = 0x18;
+	desc.dwSize = sizeof desc;
 	desc.dwFlags = 0x400a0;
 	desc.lpwfxFormat = &wfx;
 	desc.dwBufferBytes = size;

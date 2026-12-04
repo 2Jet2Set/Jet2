@@ -123,11 +123,11 @@ void CTutorialPage::DrawListDefault(unsigned pass) {
 					Scale(scale, scale, 0.0f);
 				}
 				if (this->flash < 1.0f) {
-					((float *)this->sprites[pick])[0x58 / 4] = this->flash;
+					((float *)this->sprites[pick])[22] = this->flash;
 				}
 				this->sprites[pick]->Draw(NULL, 0.0f);
 				if (this->flash < 1.0f) {
-					((float *)this->sprites[pick])[0x58 / 4] = -1.0f;
+					((float *)this->sprites[pick])[22] = -1.0f;
 				}
 				PopMatrix();
 			}
@@ -179,7 +179,7 @@ void CTutorialPage::Exec0Default() {
 			this->animFrame = 0.0f;
 		}
 	}
-	this->amount += this->step * 0.033333335f;
+	this->amount += this->step * (1.0f / 30.0f);
 	if (this->step > 0.0f) {
 		if (this->amount >= 1.0f) {
 			this->amount = 1.0f;
@@ -189,7 +189,7 @@ void CTutorialPage::Exec0Default() {
 		this->amount = 0.0f;
 		this->step = this->step * -1.0f;
 	}
-	this->flash -= 0.016666668f;
+	this->flash -= (1.0f / 60.0f);
 	if (this->flash < 0.0f) {
 		this->flash = 0.5f;
 	}
@@ -203,7 +203,7 @@ void CTutorialPage::Exec0Default() {
 // no parts (original defect). The colour channels are a four-int array (see CMainPage::DrawSpriteLit).
 void CTutorialPage::DrawSpriteHighlight(int index, float amount) {
 	if (this->sprites[index] != NULL) {
-		ProgressMesh * mesh = ((Progress *)this->sprites[index])->meshes;
+		ProgressMesh * mesh = this->sprites[index]->meshes;
 		UINT i;
 		DWORD material;
 		for (i = 0; i < mesh->partCount; i++) {
@@ -211,7 +211,7 @@ void CTutorialPage::DrawSpriteHighlight(int index, float amount) {
 			if (material == 0xFF007FB2) {
 				break;
 			}
-			mesh = ((Progress *)this->sprites[index])->meshes;
+			mesh = this->sprites[index]->meshes;
 		}
 		int c[4];
 		c[0] = material >> 24;
@@ -219,10 +219,10 @@ void CTutorialPage::DrawSpriteHighlight(int index, float amount) {
 		c[2] = (material >> 8) & 0xFF;
 		c[3] = material & 0xFF;
 		UINT tint = ((rint((float)(255 - c[2]) * amount) + c[2]) << 8) | ((rint((float)-c[1] * amount) + c[1]) << 16) | (rint((float)(255 - c[3]) * amount) + c[3]) | (c[0] << 24);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[i].texture, 1, tint);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[i].texture, 1, tint);
 		Scale(0.8f, 0.8f, 0.8f);
 		this->sprites[index]->Draw(NULL, 0.0f);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[i].texture, 1, material);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[i].texture, 1, material);
 	}
 }
 

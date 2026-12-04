@@ -76,7 +76,6 @@ void * FileManager::getMap(UINT id, UINT y, UINT z) {
 
 // Address: 0x00035640
 // Status: matching
-// Quality: stand-in (the record allocated by a number that is its sizeof)
 // Reader of one map (D:\Media\Disp\map\stageNN.bin and .dat), in steps like the SprNorm
 // reader: the .bin supplies three tables (data, sprites, binTable), the .dat the textures
 // and the Progress models built over the data. The states 4 and 5, 7 and 8, 0xA and 0xB,
@@ -103,8 +102,8 @@ BOOL FileManager::readMap() {
 				return FALSE;
 			}
 		}
-		this->mapPending = (MapRecord *)operator new(0x38);
-		memset(this->mapPending, 0, 0x38);
+		this->mapPending = (MapRecord *)operator new(sizeof(MapRecord));
+		memset(this->mapPending, 0, sizeof(MapRecord));
 		this->mapPending->id = this->mapId;
 		this->mapState = 1;
 		break;
@@ -332,14 +331,13 @@ void FileManager::freeMap(UINT id) {
 
 // Address: 0x00036050
 // Status: matching
-// Quality: stand-in (the record allocated by a number that is its sizeof)
 // Starts a new stage, rejecting an id already on the resident list.
 BOOL FileManager::initStage_MAYBE1(UINT stageId) {
 	for (StagePtrs * p = this->stages; p; p = p->next) if (p->stageId == stageId) return FALSE;
 	this->stgBinLoadState = 0; this->stageId = stageId;
-	StagePtrs * entry = (StagePtrs *)operator new(0x14);
+	StagePtrs * entry = (StagePtrs *)operator new(sizeof(StagePtrs));
 	this->stagePtrs = entry;
-	memset(entry, 0, 0x14);
+	memset(entry, 0, sizeof(StagePtrs));
 	return TRUE;
 }
 

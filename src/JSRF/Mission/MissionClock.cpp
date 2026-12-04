@@ -272,7 +272,7 @@ void CMissionClock::DrawListDefault(unsigned phase) {
 // Status: matching
 // Time of the kinds 0, 1 and 4 to 6: the frames the clock was made with, in seconds.
 void CMissionClock::SetTimeFromTotal() {
-	this->time = this->total * 0.016666668f;
+	this->time = this->total * (1.0f / 60.0f);
 }
 
 // Address: 0x0010F410
@@ -286,7 +286,7 @@ void CMissionClock::SetTimeFromCounter() {
 	}
 	CActBase * counter = g_lpActMan->GetAction(eACTID_MISSION);
 	if (counter != NULL) {
-		this->time = (float)*(UINT *)((BYTE *)counter + 0x1048) * 0.016666668f;
+		this->time = (float)*(UINT *)((BYTE *)counter + 0x1048) * (1.0f / 60.0f);
 	} else {
 		this->time = 0.0f;
 	}

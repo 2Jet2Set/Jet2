@@ -15,7 +15,6 @@ extern char ** g_saveSettingsNames[5];
 
 // Address: 0x0011FA50
 // Status: matching
-// Quality: stand-in (the sprites are cast to their own type for the flag stores)
 CSaveSettingsPage_MAYBE::CSaveSettingsPage_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
@@ -41,15 +40,15 @@ CSaveSettingsPage_MAYBE::CSaveSettingsPage_MAYBE(CActBase * lpParent, eACTID Act
 		this->anim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 4);
 	}
 	if (this->sprites[0] != NULL) {
-		((Progress *)this->sprites[0])->flags &= ~1;
+		this->sprites[0]->flags &= ~1;
 	}
 	if (this->sprites[1] != NULL) {
-		((Progress *)this->sprites[1])->flags &= ~1;
+		this->sprites[1]->flags &= ~1;
 	}
 	if (this->background != NULL) {
-		((Progress *)this->background)->flags &= ~1;
-		((Progress *)this->background)->flags |= 1;
-		((Progress *)this->background)->flags &= ~8;
+		this->background->flags &= ~1;
+		this->background->flags |= 1;
+		this->background->flags &= ~8;
 	}
 	if (this->frame != NULL) {
 		this->frame->flags &= ~1;
@@ -113,16 +112,16 @@ void CSaveSettingsPage_MAYBE::DrawListDefault(unsigned phase) {
 			PushMatrix();
 			TranslateZ(0.5f);
 			if (scale > 1.0f) {
-				SetTranslateTransformedCoord(&((Progress *)this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
+				SetTranslateTransformedCoord(&this->sprites[this->selected]->meshes->nodeMatrix.m[0]);
 				Scale(scale, scale, 0.0f);
-				TranslateTransformed(&((Progress *)this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
+				TranslateTransformed(&this->sprites[this->selected]->meshes->nodeMatrix.m[0]);
 			}
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[0x58 / 4] = this->flash;
+				((float *)this->sprites[this->selected])[22] = this->flash;
 			}
 			this->sprites[this->selected]->Draw(NULL, 0.0f);
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[0x58 / 4] = -1.0f;
+				((float *)this->sprites[this->selected])[22] = -1.0f;
 			}
 			PopMatrix();
 		}
@@ -178,7 +177,7 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 			this->animFrame = 0.0f;
 		}
 	}
-	this->amount += this->step * 0.033333335f;
+	this->amount += this->step * (1.0f / 30.0f);
 	if (this->step > 0.0f) {
 		if (this->amount >= 1.0f) {
 			this->amount = 1.0f;
@@ -188,7 +187,7 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 		this->amount = 0.0f;
 		this->step = this->step * -1.0f;
 	}
-	this->flash -= 0.016666668f;
+	this->flash -= (1.0f / 60.0f);
 	if (this->flash < 0.0f) {
 		this->flash = 0.5f;
 	}
@@ -205,12 +204,12 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 void CSaveSettingsPage_MAYBE::DrawSpriteLit(int index, float amount) {
 	if (this->sprites[index] != NULL) {
 		UINT colour;
-		g_pMGameGLInterface->GetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, (DWORD *)&colour);
+		g_pMGameGLInterface->GetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, (DWORD *)&colour);
 		int argb[4] = {colour >> 24, (colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF};
 		UINT tint = ((rint((float)(255 - argb[2]) * amount) + argb[2]) << 8) | ((rint((float)-argb[1] * amount) + argb[1]) << 16) | (rint((float)(255 - argb[3]) * amount) + argb[3]) | (argb[0] << 24);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, tint);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, tint);
 		this->sprites[index]->Draw(NULL, 0.0f);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, colour);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, colour);
 	}
 }
 
@@ -250,11 +249,10 @@ extern char * g_saveSettingsNamesFrench[2];
 extern char * g_saveSettingsNamesGerman[2];
 extern char * g_saveSettingsNamesSpanish[2];
 // Address: 0x00225B04
-// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** g_saveSettingsNames[5] = {
-	(char * *)g_saveSettingsNamesJapanese,
-	(char * *)g_saveSettingsNamesEnglish,
-	(char * *)g_saveSettingsNamesFrench,
-	(char * *)g_saveSettingsNamesGerman,
-	(char * *)g_saveSettingsNamesSpanish
+	g_saveSettingsNamesJapanese,
+	g_saveSettingsNamesEnglish,
+	g_saveSettingsNamesFrench,
+	g_saveSettingsNamesGerman,
+	g_saveSettingsNamesSpanish
 };

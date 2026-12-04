@@ -362,7 +362,7 @@ void CBouncingWalker::QueueFootQueries() {
 
 // Address: 0x000D6D80
 // Status: matching
-// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load, a float copied as a DWORD through casts)
+// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load)
 // FindHitWithFlags is an CPointWalker member that ignores this (the original
 // passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
 // computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be
@@ -414,7 +414,7 @@ void CBouncingWalker::SettleOnFloor() {
 						this->footFallSpeed[i] = ((WalkerParams *)this->params)->fallStep;
 					}
 				}
-				second = g_missionGeometry->NearestContactOffset(&normals[n], (SegmentHits *)&hits, &found, 0x2C);
+				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, 0x2C);
 				if (found != NULL) {
 					D3DVECTOR * at;
 					if (!second) {
@@ -520,7 +520,7 @@ void CBouncingWalker::SettleOnFloor() {
 				}
 			} else {
 				owner->flags |= 0x80;
-				*(DWORD *)&this->fallStartY = *(DWORD *)&feet[0].y;
+				this->fallStartY = feet[0].y;
 			}
 		} else {
 			float half = feet[0].y - feet[1].y;
@@ -618,7 +618,7 @@ void CBouncingWalker::WalkToPlayer() {
 	toPlayer.y = 0.0f;
 	toPlayer.z = g_missionPlayer->playerPosition.z - this->position.z;
 	distance = FSqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
-	if (!(*(BYTE *)&this->owner->flags & 0x80)) {
+	if (!(this->owner->flags & 0x80)) {
 		this->AdjustSpeed(1.7592592f);
 	}
 	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer.x);

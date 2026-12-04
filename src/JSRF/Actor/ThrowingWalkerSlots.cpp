@@ -8,7 +8,6 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 #include <string.h>
 #include "CThrowingWalker.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x00217508

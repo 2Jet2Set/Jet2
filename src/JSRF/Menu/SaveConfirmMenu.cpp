@@ -77,7 +77,7 @@ void CSaveConfirmMenu::Exec0Default() {
 	default:
 		return;
 	}
-	this->blend = this->step * 0.033333335f + this->blend;
+	this->blend = this->step * (1.0f / 30.0f) + this->blend;
 	if (this->step > 0.0f) {
 		if (this->blend >= 1.0f) {
 			this->blend = 1.0f;
@@ -87,7 +87,7 @@ void CSaveConfirmMenu::Exec0Default() {
 		this->blend = 0.0f;
 		this->step = this->step * -1.0f;
 	}
-	this->pulse = this->pulse - 0.016666668f;
+	this->pulse = this->pulse - (1.0f / 60.0f);
 	if (this->pulse < 0.0f) {
 		this->pulse = 0.5f;
 	}

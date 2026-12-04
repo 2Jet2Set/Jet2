@@ -1501,7 +1501,7 @@ HRESULT __stdcall CSoundBuffer::StartQueueEntry(DWORD a) {
 		HRESULT hr;
 		if ((this->stateFlags & 1) != 0 && (a & 0x10) != 0) {
 			this->queueFlags = a;
-			hr = this->GetVolumeFraction((int *)&this->fadeLevel);
+			hr = this->GetVolumeFraction(&this->fadeLevel);
 		} else {
 			this->queueFlags = 0;
 			SoundBlock * block = &this->blocks[entry->index];
@@ -1578,7 +1578,7 @@ HRESULT __stdcall CSoundBuffer::StopPlayback(DWORD a) {
 			if ((a & 1) != 0) {
 				this->startFlags &= ~4;
 				this->stopFlags = a;
-				hr = this->GetVolumeFractionInline((int *)&this->fadeLevel);
+				hr = this->GetVolumeFractionInline(&this->fadeLevel);
 			} else {
 				if ((a & 2) != 0) {
 					for (StreamIterator it = this->streams.begin(); it != this->streams.end(); ++it) {
@@ -1722,7 +1722,6 @@ HRESULT __stdcall CSoundBuffer::Reset() {
 
 // Address: 0x0016F390
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x23C where sizeof belongs)
 // The size and flags of the description are set first; the fields are copied in this order
 // (VC7 pairs the loads, so the original's load order +0x298, +0xC, +0x278, +0x4C0, +0x27C comes
 // from this statement order, not from the load order written out).
@@ -1736,7 +1735,7 @@ HRESULT __stdcall CSoundBuffer::MakeCopy(CSoundBuffer * * out) {
 		CSoundBuffer * object = new CSoundBuffer(NULL);
 		SoundDesc desc;
 		memset(&desc, 0, sizeof(desc));
-		desc.size = 0x23C;
+		desc.size = sizeof desc;
 		desc.flags = 0xC0038003;
 		desc.directSound = this->directSound;
 		desc.bufferOrFlags_MAYBE = this->creationBufferOrFlags_MAYBE;
@@ -1805,7 +1804,7 @@ HRESULT __stdcall CSoundBuffer::StartPlaying(DWORD a) {
 						if (this->fadeLevel != 0) {
 							this->stopFlags &= ~1;
 						}
-						hr = this->GetVolumeFraction((int *)&this->fadeLevel);
+						hr = this->GetVolumeFraction(&this->fadeLevel);
 					}
 				}
 			}

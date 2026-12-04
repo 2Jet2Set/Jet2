@@ -158,7 +158,7 @@ void CMessageWindowManager::UpdateFirstWindow(int iconCharacter) {
 			return;
 		}
 		this->windows[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-		new CMessageWindow(this, this->windows[0], (eACTFLAG)0x100, (CActBase **)0, this->entries[0].iconCharacter, this->entries[0].charDelay, this->entries[0].text, this->entries[0].canSkip, this->entries[0].choices);
+		new CMessageWindow(this, this->windows[0], (eACTFLAG)0x100, 0, this->entries[0].iconCharacter, this->entries[0].charDelay, this->entries[0].text, this->entries[0].canSkip, this->entries[0].choices);
 		this->pending[0] = -1;
 		if (this->entries[0].text != NULL) {
 			delete this->entries[0].text;

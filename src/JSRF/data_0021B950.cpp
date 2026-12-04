@@ -107,13 +107,12 @@ char * g_stageNamesSpanish[14] = {
 };
 
 // Address: 0x0021BA68
-// Layout: stand-in (each table cast to the type it has)
 char ** stageNames[5] = {
-	(char * *)g_stageNamesJapanese,
-	(char * *)g_stageNamesEnglish,
-	(char * *)g_stageNamesFrench,
-	(char * *)g_stageNamesGerman,
-	(char * *)g_stageNamesSpanish
+	g_stageNamesJapanese,
+	g_stageNamesEnglish,
+	g_stageNamesFrench,
+	g_stageNamesGerman,
+	g_stageNamesSpanish
 };
 
 // Address: 0x0021BA80

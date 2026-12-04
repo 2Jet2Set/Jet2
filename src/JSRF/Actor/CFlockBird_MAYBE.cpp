@@ -119,7 +119,7 @@ extern PathEnemyState g_flockBirdStates[30];
 
 // Address: 0x000E30E0
 // Status: matching
-// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere reached by a raw byte offset)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -127,7 +127,7 @@ CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Fla
 	this->file = (AnimationTable *)file->animation;
 	this->animationPhase = 0;
 	this->animation_state = this->lastAnimationState = 6;
-	this->animation = this->file->entries[0x3C / 4];
+	this->animation = this->file->entries[15];
 	this->secondFrame = 0.0f;
 	this->frame = 0.0f;
 	this->overlayFrame = 0.0f;
@@ -138,7 +138,7 @@ CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Fla
 	this->typeFlags = g_flockBirdFlags_MAYBE;
 	this->states = g_flockBirdStates;
 	this->animationStates = g_flockBirdAnimationStates;
-	this->pose1 = (Motion *)NewAnimation(this->file->entries[0], 1);
+	this->pose1 = NewAnimation(this->file->entries[0], 1);
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
@@ -171,7 +171,7 @@ void MakeFlockBirds_MAYBE(CFlock * owner) {
 	state->params = (MissionStateParams *)&g_flockBirdStateParams;
 	g_flockBirdStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
 	owner->walker = (CMissionMachine_MAYBE *)walk;
-	owner->flockState_MAYBE = (CMissionMachine_MAYBE *)state;
+	owner->flockState_MAYBE = state;
 	owner->formation = (DWORD)g_flockBirdFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = PlayFlockBirdSound_MAYBE;

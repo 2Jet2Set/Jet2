@@ -76,7 +76,7 @@ void CPausePage::Exec0CoveredPause() {
 
 // Address: 0x00115030
 // Status: matching
-// Quality: stand-in (the sprites are cast to their own type, and the y of a line is a local for the order of the pushes)
+// Quality: stand-in (the y of a line is a local for the order of the pushes)
 // The grey test of a line is a flag set in a switch on the line number: each case's
 // `if (flags & mask)` becomes a test of the flags in memory with one shared je (a mask
 // variable or a bool expression tests once). The y of the text is a float local, which
@@ -111,9 +111,9 @@ void CPausePage::DrawListCoveredPause(unsigned phase) {
 			unsigned length = strlen((*g_pauseStrings[g_Language.Get()])[this->page * 6]);
 			if (length != 0) {
 				if (this->flags & 0x2000000) {
-					((Progress *)this->title)->SetPartColour(0xFF646464);
+					this->title->SetPartColour(0xFF646464);
 					this->title->Draw(NULL, 0.0f);
-					((Progress *)this->title)->SetPartColour(-1);
+					this->title->SetPartColour(-1);
 					if (this->mark != NULL) {
 						PushMatrix();
 						SetTranslateTransformedCoord(&g_pausePositions[g_Language.Get()][5].x);
@@ -125,9 +125,9 @@ void CPausePage::DrawListCoveredPause(unsigned phase) {
 				}
 				drawText(90.0f, 170.0f, 1.265f, 0xFF005064, 0.8f, 0.8f, (*g_pauseStrings[g_Language.Get()])[this->page * 6]);
 			} else {
-				((Progress *)this->title)->SetPartColour(0xFF646464);
+				this->title->SetPartColour(0xFF646464);
 				this->title->Draw(NULL, 0.0f);
-				((Progress *)this->title)->SetPartColour(-1);
+				this->title->SetPartColour(-1);
 			}
 		}
 		if (this->flags & 0x80000000) {
@@ -145,9 +145,9 @@ void CPausePage::DrawListCoveredPause(unsigned phase) {
 						case 4: if (this->flags & 0x4000000) grey = TRUE; break;
 						}
 						if (grey) {
-							((Progress *)this->lines[i])->SetPartColour(0xFF646464);
+							this->lines[i]->SetPartColour(0xFF646464);
 							this->lines[i]->Draw(NULL, 0.0f);
-							((Progress *)this->lines[i])->SetPartColour(-1);
+							this->lines[i]->SetPartColour(-1);
 							if (this->mark != NULL) {
 								PushMatrix();
 								SetTranslateTransformedCoord(&g_pausePositions[g_Language.Get()][i].x);
@@ -160,9 +160,9 @@ void CPausePage::DrawListCoveredPause(unsigned phase) {
 						float y = (float)i * 29.0f;
 						drawText(90.0f, y + 260.0f, 1.265f, 0xFF005064, 0.8f, 0.8f, (*g_pauseStrings[g_Language.Get()])[i + this->page * 6 + 1]);
 					} else {
-						((Progress *)this->lines[i])->SetPartColour(0xFF646464);
+						this->lines[i]->SetPartColour(0xFF646464);
 						this->lines[i]->Draw(NULL, 0.0f);
-						((Progress *)this->lines[i])->SetPartColour(-1);
+						this->lines[i]->SetPartColour(-1);
 					}
 				}
 			}

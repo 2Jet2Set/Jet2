@@ -891,12 +891,12 @@ void CPlayer::Exec1Default() {
 		this->modelColour = -1;
 	}
 	if (this->invisible) {
-		this->opacity -= 0.033333335f;
+		this->opacity -= (1.0f / 30.0f);
 		if (this->opacity < 0.25f) {
 			this->opacity = 0.25f;
 		}
 	} else {
-		this->opacity += 0.033333335f;
+		this->opacity += (1.0f / 30.0f);
 		if (this->opacity > 1.0f) {
 			this->opacity = 1.0f;
 		}

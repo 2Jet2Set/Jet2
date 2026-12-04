@@ -247,7 +247,7 @@ RumbleKey g_rumbleLongRightKeys[3] = {
 
 // Address: 0x001FB914
 RumblePattern g_rumbleLongPattern[1] = {
-	{ 0x3c, (RumbleKey *)g_rumbleLongLeftKeys, (RumbleKey *)g_rumbleLongRightKeys }
+	{ 0x3c, g_rumbleLongLeftKeys, g_rumbleLongRightKeys }
 };
 
 // Address: 0x001FB920
@@ -264,7 +264,7 @@ RumbleKey g_rumbleShortRightKeys[2] = {
 
 // Address: 0x001FB930
 RumblePattern g_rumbleShortPattern[1] = {
-	{ 0x1e, (RumbleKey *)g_rumbleShortLeftKeys, (RumbleKey *)g_rumbleShortRightKeys }
+	{ 0x1e, g_rumbleShortLeftKeys, g_rumbleShortRightKeys }
 };
 
 extern RumbleKey g_rumbleLongLeftKeys[3];
@@ -275,8 +275,8 @@ extern RumblePattern g_rumbleLongPattern[1];
 extern RumblePattern g_rumbleShortPattern[1];
 // Address: 0x001FB93C
 RumblePattern * g_rumblePatterns[3] = {
-	(RumblePattern *)g_rumbleLongPattern,
-	(RumblePattern *)g_rumbleShortPattern,
+	g_rumbleLongPattern,
+	g_rumbleShortPattern,
 	0
 };
 

@@ -11,8 +11,6 @@ extern UINT g_objectCount;
 
 // The vertex shader contexts of CMusashi used by the model drawing code
 
-// Layout: stand-in (a macro nothing uses)
-#define ANY_STICK(field, cond) ((g_inputs[0].field cond) || (g_inputs[1].field cond) || 	(g_inputs[2].field cond) || (g_inputs[3].field cond))
 // Address: 0x00067850
 // Status: matching
 int CSaveMenu::GetHeaderIndex(int item) {
@@ -153,7 +151,6 @@ CSaveMenu::CSaveMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mo
 
 // Address: 0x00067980
 // Status: matching
-// Quality: stand-in (the free type of VirtualFree is the number 0x8000)
 CSaveMenu::~CSaveMenu() {
 	if (this->menus != NULL) {
 		operator delete(this->menus);
@@ -164,7 +161,7 @@ CSaveMenu::~CSaveMenu() {
 		}
 	}
 	if (this->m_lpvSaveData != NULL) {
-		VirtualFree(this->m_lpvSaveData, 0, 0x8000);
+		VirtualFree(this->m_lpvSaveData, 0, MEM_RELEASE);
 	}
 }
 
@@ -183,7 +180,7 @@ BOOL CSaveMenu::AllocSaveFile(int source) {
 	DWORD size = g_SaveData.GetSaveDataSize();
 	DWORD total = size * 3 + 0x4C;
 	if (this->m_lpvSaveData != NULL) {
-		VirtualFree(this->m_lpvSaveData, 0, 0x8000);
+		VirtualFree(this->m_lpvSaveData, 0, MEM_RELEASE);
 	}
 	int i;
 	SaveFile * data = (SaveFile *)VirtualAlloc(NULL, total, 0x3000, 4);

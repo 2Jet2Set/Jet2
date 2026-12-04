@@ -11,7 +11,6 @@ The first three entries of the state table 0x00217DFC are vcall thunks, folded w
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x00217BB0
@@ -297,7 +296,7 @@ void CAimingWalker::State9() {
 // Puts the object on its first point, still, and lets it turn.
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
-	this->pointIndex = rint(*(float *)&this->points[0].speed);
+	this->pointIndex = rint(this->points[0].speed);
 	this->nearest = 0;
 	if (this->count <= 1) {
 		this->state = 5;

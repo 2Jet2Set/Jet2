@@ -134,7 +134,7 @@ void CBestScoreRow::DrawListDefault(unsigned phase) {
 // Splits the score of a time (frames at 60 per second, kept between 0 and an hour) into minutes,
 // seconds and hundredths.
 void CBestScoreRow::SplitTime() {
-	float time = (float)this->frames * 0.016666668f;
+	float time = (float)this->frames * (1.0f / 60.0f);
 	if (time < 0.0f) {
 		time = 0.0f;
 	} else if (time > 3600.0f) {

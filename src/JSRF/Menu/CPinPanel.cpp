@@ -67,7 +67,7 @@ void CPinPanel::Exec0CoveredPause() {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
     }
-    this->progress = this->speed * 0.033333335f + this->progress;
+    this->progress = this->speed * (1.0f / 30.0f) + this->progress;
     if (this->speed > 0.0f) {
         if (this->progress >= 1.5f) {
             this->progress = 1.5f;

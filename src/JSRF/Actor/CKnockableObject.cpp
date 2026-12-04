@@ -362,7 +362,7 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 				}
 				PushMatrix();
 				LoadMatrix(this->matrix);
-				PassMeshTextures((ProgressMesh *)this->model->meshes, -1);
+				PassMeshTextures(this->model->meshes, -1);
 				this->model->stage1AlphaOffset = this->regionValue;
 				this->model->Draw(this->motion, this->frame);
 				PopMatrix();
@@ -382,7 +382,7 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			this->visibility = TestModelVisible((Progress *)this->model, &this->depth);
+			this->visibility = TestModelVisible(this->model, &this->depth);
 			if (this->visibility != 2 && this->visibility != 3) {
 				this->visible = 1;
 			}

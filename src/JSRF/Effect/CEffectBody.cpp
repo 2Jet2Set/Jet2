@@ -453,7 +453,7 @@ void CEffectBody::PoseModels() {
 			PoseTree(this->model->meshes, this->pose, 0, this->pose, 0, this->clips2[i], this->frames2[i]);
 		}
 		if (this->clips3[i] != NULL) {
-			PoseTreeAdded((ProgressMesh *)this->model2->meshes, this->pose2, 0, this->pose2, 0.0f, this->clips3[i], this->frames2[i]);
+			PoseTreeAdded(this->model2->meshes, this->pose2, 0, this->pose2, 0.0f, this->clips3[i], this->frames2[i]);
 		}
 	}
 }
@@ -475,7 +475,7 @@ void CEffectBody::PlaceProbes() {
 		query++;
 	}
 	PopMatrix();
-	g_collisionManager.MoveObjectCollision((ObjectCollisionNode *)this->entry.collision, this->pose, 0.0f);
+	g_collisionManager.MoveObjectCollision(this->entry.collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 }
 
@@ -588,7 +588,7 @@ void CEffectBody::DrawWhenGivenUp() {
 		}
 	}
 	PopMatrix();
-	g_collisionManager.MoveObjectCollision((ObjectCollisionNode *)this->entry.collision, this->animations->entries[0x14], 0.0f);
+	g_collisionManager.MoveObjectCollision(this->entry.collision, this->animations->entries[0x14], 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 }
 
@@ -780,7 +780,7 @@ void __cdecl MakeEffectSequence(CFlock * owner) {
 	machine->owner = owner;
 	machine->body = object;
 	owner->walker = (CMissionMachine_MAYBE *)object;
-	owner->flockState_MAYBE = (CMissionMachine_MAYBE *)machine;
+	owner->flockState_MAYBE = machine;
 	owner->callback = PlayEffectSequenceSound;
 }
 

@@ -185,7 +185,7 @@ extern PathEnemyState g_walkerAnimationStates[30];
 
 // Address: 0x000F4820
 // Status: matching
-// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere copied through a cast to D3DVECTOR4)
+// Quality: stand-in (the sphere copied through a cast to D3DVECTOR4)
 CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 3, 0, 0);
@@ -193,7 +193,7 @@ CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->file = (AnimationTable *)file->animation;
 	this->animationPhase = 0;
 	this->animation_state = this->lastAnimationState = 6;
-	this->animation = this->file->entries[0x3C / 4];
+	this->animation = this->file->entries[15];
 	this->secondFrame = 0.0f;
 	this->frame = 0.0f;
 	this->overlayFrame = 0.0f;
@@ -204,7 +204,7 @@ CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->typeFlags = g_walkerTypeFlags;
 	this->states = g_walkerStateList;
 	this->animationStates = g_walkerAnimationStates;
-	this->pose1 = (Motion *)NewAnimation(this->file->entries[0], 1);
+	this->pose1 = NewAnimation(this->file->entries[0], 1);
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
@@ -245,7 +245,7 @@ void CreateFlock(CFlock * owner) {
 	state->params = (MissionStateParams *)&g_walkerStateParams;
 	g_walkerStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
 	owner->walker = (CMissionMachine_MAYBE *)walk;
-	owner->flockState_MAYBE = (CMissionMachine_MAYBE *)state;
+	owner->flockState_MAYBE = state;
 	owner->formation = (DWORD)g_walkerFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = FlockEventSound;

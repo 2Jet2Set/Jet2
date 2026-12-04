@@ -36,7 +36,6 @@ BOOL FileManager::checkCurrentPlayer(UINT id) {
 
 // Address: 0x00031490
 // Status: matching
-// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Initializer of a player: when the player is loaded already, marks it as in use
 // (returns FALSE: nothing to read); else starts the read of a new one.
 BOOL FileManager::initPlayer(UINT id) {
@@ -50,9 +49,9 @@ BOOL FileManager::initPlayer(UINT id) {
 	}
 	this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_CHECKSHAREDANIMS;
 	this->characterId = id;
-	LoadedCharacter * ch = (LoadedCharacter *)operator new(0x660);
+	LoadedCharacter * ch = (LoadedCharacter *)operator new(sizeof(LoadedCharacter));
 	this->pendingCharacter = ch;
-	memset(ch, 0, 0x660);
+	memset(ch, 0, sizeof(LoadedCharacter));
 	this->pendingCharacter->requested = 1;
 	return TRUE;
 }
@@ -534,7 +533,6 @@ void FileManager::ParsePlayerDat(void * charDatBuf, LoadedCharacter * character)
 
 // Address: 0x000320A0
 // Status: matching
-// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Reader of the current players: for each of the four slots (the characters in the
 // globals eGLOBAL_CHARID_P1 on) that is not loaded yet, reads the animations of the
 // size class unless another player holds them, the .bin and the .dat, and the sound
@@ -552,9 +550,9 @@ BOOL FileManager::readCurrentPlayer() {
 			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 			return FALSE;
 		}
-		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(0x550);
+		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(sizeof(LoadedSharedAnims));
 		this->pendingSharedAnims = fresh;
-		memset(fresh, 0, 0x550);
+		memset(fresh, 0, sizeof(LoadedSharedAnims));
 		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
 	}
 	case eREADPLAYERPROGRESS_READSHAREDANIMS:
@@ -669,9 +667,9 @@ BOOL FileManager::readCurrentPlayer() {
 				}
 				if (loaded == NULL) {
 					this->characterId = charId;
-					LoadedCharacter * fresh = (LoadedCharacter *)operator new(0x660);
+					LoadedCharacter * fresh = (LoadedCharacter *)operator new(sizeof(LoadedCharacter));
 					this->pendingCharacter = fresh;
-					memset(fresh, 0, 0x660);
+					memset(fresh, 0, sizeof(LoadedCharacter));
 					this->pendingCharacter->current = 1;
 					break;
 				}
@@ -981,7 +979,6 @@ void FileManager::freeCurrentPlayer(UINT id) {
 
 // Address: 0x00032C70
 // Status: matching
-// Quality: stand-in (the records allocated by numbers that are their sizeof)
 // Reader of one player (eFILETYPE_PLAYER): the same steps as readCurrentPlayer for the
 // player the initializer queued. A character id with bit 8 set (a player that has no
 // shared animations) skips the animations; the tables are indexed by the low byte.
@@ -1003,9 +1000,9 @@ BOOL FileManager::readPlayer() {
 			this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READBIN;
 			return FALSE;
 		}
-		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(0x550);
+		LoadedSharedAnims * fresh = (LoadedSharedAnims *)operator new(sizeof(LoadedSharedAnims));
 		this->pendingSharedAnims = fresh;
-		memset(fresh, 0, 0x550);
+		memset(fresh, 0, sizeof(LoadedSharedAnims));
 		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READSHAREDANIMS;
 	}
 	case eREADPLAYERPROGRESS_READSHAREDANIMS:

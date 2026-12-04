@@ -20,13 +20,12 @@ ULONG __stdcall CControllerItem::Release() {
 
 // Address: 0x00165EC0
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Sets what the item is made from; the number of objects is those before the first 0.
 HRESULT __stdcall CControllerItem::SetDescription(const ControllerItemDescription * description) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		return CO_E_ALREADYINITIALIZED;
 	}
-	if (description != NULL && description->dwSize == 0x5C) {
+	if (description != NULL && description->dwSize == sizeof(ControllerItemDescription)) {
 		UINT n = 0;
 		while (n < 8 && description->objects[n] != 0) {
 			n++;
@@ -40,11 +39,10 @@ HRESULT __stdcall CControllerItem::SetDescription(const ControllerItemDescriptio
 
 // Address: 0x00165F20
 // Status: matching
-// Quality: stand-in (the description's size and the repeat's are the numbers 0x5C and 0x18 where sizeof belongs)
 // Sets the dead zone and limit (flag 2) and the auto repeat times (flag 1).
 HRESULT __stdcall CControllerItem::SetRepeat(const ControllerItemRepeat * repeat) {
-	if (this->description.dwSize == 0x5C) {
-		if (repeat != NULL && repeat->dwSize == 0x18) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
+		if (repeat != NULL && repeat->dwSize == sizeof(*repeat)) {
 			if (repeat->dwFlags & 2) {
 				this->description.deadZone = repeat->deadZone;
 				this->description.limit = repeat->limit;
@@ -62,11 +60,10 @@ HRESULT __stdcall CControllerItem::SetRepeat(const ControllerItemRepeat * repeat
 
 // Address: 0x00165F70
 // Status: matching
-// Quality: stand-in (the description's size and the repeat's are the numbers 0x5C and 0x18 where sizeof belongs)
 // Gets what SetRepeat sets.
 HRESULT __stdcall CControllerItem::GetRepeat(ControllerItemRepeat * repeat) {
-	if (this->description.dwSize == 0x5C) {
-		if (repeat != NULL && repeat->dwSize == 0x18) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
+		if (repeat != NULL && repeat->dwSize == sizeof(*repeat)) {
 			DWORD flags = repeat->dwFlags;
 			if (flags & 2) {
 				repeat->deadZone = this->description.deadZone;
@@ -85,9 +82,8 @@ HRESULT __stdcall CControllerItem::GetRepeat(ControllerItemRepeat * repeat) {
 
 // Address: 0x00165FD0
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 HRESULT __stdcall CControllerItem::GetState(ControllerItemState * state) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		if (state != NULL) {
 			state->value = this->value;
 			state->held = this->held;
@@ -104,11 +100,10 @@ HRESULT __stdcall CControllerItem::GetState(ControllerItemState * state) {
 
 // Address: 0x00166020
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Gets what the item is made from.
 HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * description) {
-	if (this->description.dwSize == 0x5C) {
-		if (description != NULL && description->dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
+		if (description != NULL && description->dwSize == sizeof(ControllerItemDescription)) {
 			*description = this->description;
 			return S_OK;
 		}
@@ -119,7 +114,6 @@ HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * de
 
 // Address: 0x00166060
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Update. With a device it asks the device for the raw value and range of each object and notes
 // which objects answered with a nonzero value (the first one also gives the raw value and range
 // of the item). Without one (the call that ends the update) it scales the raw value of the first
@@ -127,7 +121,7 @@ HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * de
 // restarts the repeat count (as the tracker of CInputTracker.cpp does), and gives the signal: 1
 // on the press and on every repeat, -1 on the release, else 0.
 HRESULT __stdcall CControllerItem::UpdateState(CInputDevice * device) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		if (device != NULL) {
 			for (UINT n = 0; n < this->count; n++) {
 				DWORD value;
@@ -249,10 +243,9 @@ HRESULT __stdcall CControllerItem::UpdateState(CInputDevice * device) {
 
 // Address: 0x00166240
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // The repeat threshold (0 gives the default, 0x14 frames).
 HRESULT __stdcall CControllerItem::SetRepeatThreshold(DWORD threshold) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		if (threshold == 0) {
 			threshold = 0x14;
 		}
@@ -264,9 +257,8 @@ HRESULT __stdcall CControllerItem::SetRepeatThreshold(DWORD threshold) {
 
 // Address: 0x00166270
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 HRESULT __stdcall CControllerItem::GetRepeatThreshold(DWORD * threshold) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		if (threshold != NULL) {
 			*threshold = this->threshold;
 			return S_OK;
@@ -319,10 +311,9 @@ CControllerItem::~CControllerItem() {
 
 // Address: 0x001663E0
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Makes a copy of the item: a new item with the same description, handed out with a reference.
 HRESULT __stdcall CControllerItem::Clone(IUnknown * * out) {
-	if (this->description.dwSize == 0x5C) {
+	if (this->description.dwSize == sizeof(ControllerItemDescription)) {
 		if (out != NULL) {
 			CControllerItem * item = new CControllerItem(NULL);
 			if (item == NULL) {

@@ -225,7 +225,7 @@ CSoulCounters::~CSoulCounters() {
 // Status: matching
 // Counts the timer and steps the three animations while the 0x1167 object exists.
 void CSoulCounters::Exec0CoveredPause() {
-    this->timer = this->timer - 0.016666668f;
+    this->timer = this->timer - (1.0f / 60.0f);
     if (this->timer <= 0.0f) this->timer = 1.0f;
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner != NULL) {
@@ -266,8 +266,8 @@ void CSoulCounters::DrawListCoveredPause(unsigned pass) {
         g_lightStack.ApplyPartLights(FALSE);
         if (this->background != NULL) {
             DWORD material[2];
-            g_pMGameGLInterface->GetMaterialPart(((Progress *)this->background)->meshes->parts->texture, 1, &material[1]);
-            g_pMGameGLInterface->GetMaterialPart(((Progress *)this->background)->meshes->parts->texture, 4, &material[0]);
+            g_pMGameGLInterface->GetMaterialPart(this->background->meshes->parts->texture, 1, &material[1]);
+            g_pMGameGLInterface->GetMaterialPart(this->background->meshes->parts->texture, 4, &material[0]);
             this->background->Draw(NULL, 0.0f);
         }
         g_pMGameGLInterface->SetDepthBias(-25.0f);
@@ -275,28 +275,28 @@ void CSoulCounters::DrawListCoveredPause(unsigned pass) {
         if (this->panelBottom_MAYBE != NULL) this->panelBottom_MAYBE->Draw(NULL, 0.0f);
         if (this->counterIcon != NULL) this->counterIcon->Draw(this->animation1, this->frame1);
         if (this->pageSprite0 != NULL) {
-            if (!owner->IsItemEnabled(0, 0)) ((Progress *)this->pageSprite0)->SetPartColour(0xFF505050);
-            else if (this->page == 0) ((Progress *)this->pageSprite0)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 0)) this->pageSprite0->SetPartColour(0xFF505050);
+            else if (this->page == 0) this->pageSprite0->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite0->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 0) || this->page == 0) ((Progress *)this->pageSprite0)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 0) || this->page == 0) this->pageSprite0->SetPartColour(0xFFFFFFFF);
         }
         if (this->pageSprite1 != NULL) {
-            if (!owner->IsItemEnabled(0, 1)) ((Progress *)this->pageSprite1)->SetPartColour(0xFF505050);
-            else if (this->page == 1) ((Progress *)this->pageSprite1)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 1)) this->pageSprite1->SetPartColour(0xFF505050);
+            else if (this->page == 1) this->pageSprite1->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite1->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 1) || this->page == 1) ((Progress *)this->pageSprite1)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 1) || this->page == 1) this->pageSprite1->SetPartColour(0xFFFFFFFF);
         }
         if (this->pageSprite2 != NULL) {
-            if (!owner->IsItemEnabled(0, 2)) ((Progress *)this->pageSprite2)->SetPartColour(0xFF505050);
-            else if (this->page == 2) ((Progress *)this->pageSprite2)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 2)) this->pageSprite2->SetPartColour(0xFF505050);
+            else if (this->page == 2) this->pageSprite2->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite2->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 2) || this->page == 2) ((Progress *)this->pageSprite2)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 2) || this->page == 2) this->pageSprite2->SetPartColour(0xFFFFFFFF);
         }
         if (this->pageSprite3 != NULL) {
-            if (!owner->IsItemEnabled(0, 3)) ((Progress *)this->pageSprite3)->SetPartColour(0xFF505050);
-            else if (this->page == 3) ((Progress *)this->pageSprite3)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 3)) this->pageSprite3->SetPartColour(0xFF505050);
+            else if (this->page == 3) this->pageSprite3->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite3->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 3) || this->page == 3) ((Progress *)this->pageSprite3)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 3) || this->page == 3) this->pageSprite3->SetPartColour(0xFFFFFFFF);
         }
         if (this->extraSprite_MAYBE != NULL) this->extraSprite_MAYBE->Draw(NULL, 0.0f);
         if (this->soulCountSprite != NULL) this->soulCountSprite->Draw(NULL, 0.0f);

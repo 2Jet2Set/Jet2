@@ -10,7 +10,6 @@ destructor).
 
 // Address: 0x00103D60
 // Status: matching
-// Quality: stand-in (corners of the label copied through DWORD casts)
 // Makes the two numbers first and second of the owner ownerId. Without a quad object
 // (g_drawFactory refuses) the action deletes itself.
 CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int first, int second) :
@@ -39,11 +38,11 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 		this->frame[0].x = g_numberPairPlaces[4][0];
 		this->frame[0].y = g_numberPairPlaces[4][1];
 		this->frame[1].x = g_plateWidth_MAYBE + this->frame[0].x;
-		*(DWORD *)&this->frame[1].y = *(DWORD *)&this->frame[0].y;
-		*(DWORD *)&this->frame[2].x = *(DWORD *)&this->frame[0].x;
+		this->frame[1].y = this->frame[0].y;
+		this->frame[2].x = this->frame[0].x;
 		this->frame[2].y = g_plateHeight_MAYBE + this->frame[0].y;
-		*(DWORD *)&this->frame[3].x = *(DWORD *)&this->frame[1].x;
-		*(DWORD *)&this->frame[3].y = *(DWORD *)&this->frame[2].y;
+		this->frame[3].x = this->frame[1].x;
+		this->frame[3].y = this->frame[2].y;
 		this->frame[0].u = g_iconGlyph_MAYBE.u0;
 		this->frame[0].v = g_iconGlyph_MAYBE.v0;
 		this->frame[1].u = g_iconGlyph_MAYBE.u1;
@@ -136,11 +135,11 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[1].colour = colour;
 						this->vertices[2].colour = colour;
 						this->vertices[3].colour = colour;
-						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_numberPairPlaces[i][0];
-						*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_numberPairPlaces[i][1];
+						this->vertices[0].x = g_numberPairPlaces[i][0];
+						this->vertices[0].y = g_numberPairPlaces[i][1];
 						this->vertices[1].x = this->vertices[0].x + 25.0f;
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 27.0f;
 						this->vertices[3].x = this->vertices[0].x + 25.0f;
 						this->vertices[3].y = this->vertices[0].y + 27.0f;
@@ -164,8 +163,8 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_numberPairPlaces[2 + i][0];
 						*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_numberPairPlaces[2 + i][1];
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;

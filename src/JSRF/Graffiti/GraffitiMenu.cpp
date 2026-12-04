@@ -455,7 +455,7 @@ void CGraffitiMenu::Exec0Default() {
 	}
 	UINT state = this->state;
 	if (state == 4 || state == 8) {
-		g_wallTint += g_wallTintRate * 0.033333335f;
+		g_wallTint += g_wallTintRate * (1.0f / 30.0f);
 		if (g_wallTintRate > 0.0f) {
 			if (g_wallTint >= 1.0f) {
 				g_wallTint = 1.0f;
@@ -465,7 +465,7 @@ void CGraffitiMenu::Exec0Default() {
 			g_wallTint = 0.0f;
 			g_wallTintRate *= -1.0f;
 		}
-		g_wallPopTime -= 0.016666668f;
+		g_wallPopTime -= (1.0f / 60.0f);
 		if (g_wallPopTime < 0.0f) {
 			g_wallPopTime = 0.5f;
 		}
@@ -481,7 +481,7 @@ void CGraffitiMenu::Exec0Default() {
 		break;
 	case 2:
 		if (getSomeUnknownAllocated_0x6Field() && g_lpActMan->GetGlobal((eGLOBAL)0x1C8)) {
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 			this->state = 3;
 		}
 		break;
@@ -627,7 +627,7 @@ void CGraffitiMenu::Exec0Default() {
 				this->state = 6;
 			}
 			this->ResetEditing();
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 		}
 		break;
 	case 6:
@@ -639,7 +639,7 @@ void CGraffitiMenu::Exec0Default() {
 		if (g_lpActMan->GetAction(this->childId) == NULL && getSomeUnknownAllocated_0x6Field()) {
 			this->state = 3;
 			this->hasPicture = 0;
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 		}
 		break;
 	}

@@ -69,7 +69,6 @@ int __cdecl RequestEventSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000D15D0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The second 1 is stored behind the first 1.0f: the two constants are then
 // in use together and cannot share ecx, so the 1 takes edx and leaves ecx to
 // the zero of the cleared rotation. The angle is copied in one statement and
@@ -722,7 +721,7 @@ void CTrailWalker::AdvanceStage() {
 				if (stage < 3) {
 					*(UINT *)&this->points[0].x = stage + 1;
 				} else {
-					*(UINT *)&this->points[0].x = 0;
+					this->points[0].x = 0.0f;
 				}
 				this->counter = 0;
 				if (!(this->owner->flags & 0x10000000)) {
@@ -730,7 +729,7 @@ void CTrailWalker::AdvanceStage() {
 					this->owner->RunCallback(8, &this->owner->position);
 				}
 			} else if (this->counter >= 0x258) {
-				*(UINT *)&this->points[0].x = 0;
+				this->points[0].x = 0.0f;
 			}
 		} else {
 			this->state = STATE_WAIT_FOR_TURN;
@@ -807,7 +806,7 @@ void CTrailWalker::ExtendTrail() {
 	this->motion = MOTION_ON_TRAIL;
 	owner->flags &= ~0x6000000;
 	if (this->normal.y > 0.7f) {
-		*(int *)&this->points[0].y = 0;
+		this->points[0].y = 0.0f;
 	} else if (this->normal.y < -0.7f) {
 		*(int *)&this->points[0].y = 2;
 	} else {
@@ -830,11 +829,10 @@ void CTrailWalker::RetractTrail() {
 
 // Address: 0x000D3DB0
 // Status: matching
-// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::ReturnToWalk() {
 	if (this->phase == 2) {
 		this->state = STATE_ADVANCE_STAGE;
-		*(int *)&this->points[0].x = 0;
+		this->points[0].x = 0.0f;
 		this->counter = 0x3C;
 	}
 	this->ReactToBodyHit();
@@ -997,13 +995,12 @@ void CTrailWalker::ReturnToStage() {
 
 // Address: 0x000D4200
 // Status: matching
-// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::RecoverB() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += this->owner->verticalSpeed;
 	if (this->motion != MOTION_RECOVER_B) {
 		this->state = STATE_ADVANCE_STAGE;
-		*(int *)&this->points[0].x = 0;
+		this->points[0].x = 0.0f;
 		this->counter = 0x3C;
 		this->owner->flags &= ~0x8000;
 	}
@@ -1012,13 +1009,12 @@ void CTrailWalker::RecoverB() {
 
 // Address: 0x000D4250
 // Status: matching
-// Quality: stand-in (the stage written as an int through a cast over a float of the first point)
 void CTrailWalker::RecoverA() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += this->owner->verticalSpeed;
 	if (this->motion != MOTION_RECOVER_A) {
 		this->state = STATE_ADVANCE_STAGE;
-		*(int *)&this->points[0].x = 0;
+		this->points[0].x = 0.0f;
 		this->counter = 0x3C;
 		this->owner->flags &= ~0x8000;
 	}
@@ -1074,14 +1070,13 @@ void CTrailWalker::WaitKnockedDownB() {
 
 // Address: 0x000D43D0
 // Status: matching
-// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point)
 void CTrailWalker::ThrownUp() {
 	this->position.y += this->owner->verticalSpeed;
 	this->ShortenTrail(3);
 	if (!(this->owner->flags & 0x80)) {
 		this->state = STATE_WAIT_THROWN;
 		this->motion = MOTION_LYING_THROWN;
-		*(int *)&this->points[0].y = 0;
+		this->points[0].y = 0.0f;
 		this->owner->flags |= 0x8000;
 		this->owner->speed = 0;
 		this->counter = 0;

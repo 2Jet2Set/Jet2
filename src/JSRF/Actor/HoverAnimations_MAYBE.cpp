@@ -133,13 +133,12 @@ void CHoverMember_MAYBE::UpdateAnimation() {
 
 // Address: 0x000F6B70
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 36: the animation 0 (from the pose of the third buffer).
 void CHoverMember_MAYBE::AnimationState0() {
 	if (this->animPhase == 0) {
 		PoseTreeAtTime(this->model->meshes, this->savedPose, 0, this->currentPose, 0.0f);
 		this->animation = this->file->entries[15];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase++;
 	} else {
 		addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
@@ -148,12 +147,11 @@ void CHoverMember_MAYBE::AnimationState0() {
 
 // Address: 0x000F6BF0
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 37: the animation 41, once.
 void CHoverMember_MAYBE::AnimationState1() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[41];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		addModOrClamp(this->animation, &this->frame, 0.5f, TRUE);
@@ -162,12 +160,11 @@ void CHoverMember_MAYBE::AnimationState1() {
 
 // Address: 0x000F6C40
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 38: the animation 44, looped.
 void CHoverMember_MAYBE::AnimationState2() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[44];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
@@ -176,13 +173,13 @@ void CHoverMember_MAYBE::AnimationState2() {
 
 // Address: 0x000F6C90
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast, and the turn frame handed on through a float pointer cast)
+// Quality: stand-in (the turn frame handed on through a float pointer cast)
 // Slot 39: the animation 42, with a second one (49 or 50) laid over it when
 // the heading of the object turns.
 void CHoverMember_MAYBE::AnimationState3() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[42];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
 	}
@@ -203,12 +200,11 @@ void CHoverMember_MAYBE::AnimationState3() {
 
 // Address: 0x000F6D60
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 40: the animation 43, then back to the animation 0.
 void CHoverMember_MAYBE::AnimationState4() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[43];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -219,12 +215,11 @@ void CHoverMember_MAYBE::AnimationState4() {
 
 // Address: 0x000F6DD0
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 41: the animation 7, then back to the animation 0.
 void CHoverMember_MAYBE::AnimationState5() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[7];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -235,12 +230,11 @@ void CHoverMember_MAYBE::AnimationState5() {
 
 // Address: 0x000F6E30
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 42: the animation 6, then back to the animation 0.
 void CHoverMember_MAYBE::AnimationState6() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[6];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -251,12 +245,11 @@ void CHoverMember_MAYBE::AnimationState6() {
 
 // Address: 0x000F6E90
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 43: the animation 33, once; the state functions wait for the 2.
 void CHoverMember_MAYBE::AnimationState7() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[33];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -267,12 +260,11 @@ void CHoverMember_MAYBE::AnimationState7() {
 
 // Address: 0x000F6F00
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 44: the animation 34, once.
 void CHoverMember_MAYBE::AnimationState8() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[34];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -283,12 +275,11 @@ void CHoverMember_MAYBE::AnimationState8() {
 
 // Address: 0x000F6F70
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 45: the animation 35, once.
 void CHoverMember_MAYBE::AnimationState9() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[35];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -299,12 +290,11 @@ void CHoverMember_MAYBE::AnimationState9() {
 
 // Address: 0x000F6FE0
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 46: the animation 36, once.
 void CHoverMember_MAYBE::AnimationState10() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[36];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -315,7 +305,6 @@ void CHoverMember_MAYBE::AnimationState10() {
 
 // Address: 0x000F7050
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 47: the animation that the table g_standInAnimations gives for the one that
 // runs (when it is one of the first 51 of the file), once.
 void CHoverMember_MAYBE::AnimationState11() {
@@ -326,7 +315,7 @@ void CHoverMember_MAYBE::AnimationState11() {
 				break;
 			}
 		}
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
 		if (addModOrClamp(this->animation, &this->frame, 0.5f, TRUE)) {
@@ -348,12 +337,11 @@ void CHoverMember_MAYBE::AnimationState12() {
 
 // Address: 0x000F7120
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 49: the animation 12, looped; the animation 0xE follows it.
 void CHoverMember_MAYBE::AnimationState13() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[12];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
 	}
@@ -365,12 +353,11 @@ void CHoverMember_MAYBE::AnimationState13() {
 
 // Address: 0x000F7180
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 50: the animation 13, once.
 void CHoverMember_MAYBE::AnimationState14() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[13];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
 	}
@@ -379,12 +366,11 @@ void CHoverMember_MAYBE::AnimationState14() {
 
 // Address: 0x000F71D0
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 51: the animation 10, looped; the animation 0x10 follows it.
 void CHoverMember_MAYBE::AnimationState15() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[10];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
 	}
@@ -396,12 +382,11 @@ void CHoverMember_MAYBE::AnimationState15() {
 
 // Address: 0x000F7230
 // Status: matching
-// Quality: stand-in (a float member zeroed as a DWORD through a cast)
 // Slot 52: the animation 11, once.
 void CHoverMember_MAYBE::AnimationState16() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[11];
-		*(DWORD *)&this->frame = 0;
+		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
 	}

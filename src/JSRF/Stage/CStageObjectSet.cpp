@@ -321,7 +321,6 @@ void CStageObjectSet::Exec0Default() {
 
 // Address: 0x000B5EB0
 // Status: matching
-// Quality: stand-in (the model is cast twice to its own type at each visibility test)
 // Draw list of the items whose handle in CStageRegions is live, by phase:
 //  0     poses the model at its motion
 //  1     poses the model (kind 0 stores the matrix before the pose, kind 1
@@ -357,7 +356,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						PopMatrix();
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
-						this->items[i].visibility = TestModelVisible((Progress *)((Progress *)this->items[i].model), &this->items[i].depth);
+						this->items[i].visibility = TestModelVisible((this->items[i].model), &this->items[i].depth);
 						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
 							this->items[i].visible = 1;
 						}
@@ -372,7 +371,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
 						StoreMatrix(this->items[i].poseMatrix);
-						this->items[i].visibility = TestModelVisible((Progress *)((Progress *)this->items[i].model), &this->items[i].depth);
+						this->items[i].visibility = TestModelVisible((this->items[i].model), &this->items[i].depth);
 						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
 							this->items[i].visible = 1;
 						}
@@ -482,7 +481,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						PopMatrix();
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
-						this->items[i].visibility = TestModelVisible((Progress *)((Progress *)this->items[i].model), &this->items[i].depth);
+						this->items[i].visibility = TestModelVisible((this->items[i].model), &this->items[i].depth);
 						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
 							this->items[i].visible = 1;
 						}
@@ -497,7 +496,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
 						StoreMatrix(this->items[i].poseMatrix);
-						this->items[i].visibility = TestModelVisible((Progress *)((Progress *)this->items[i].model), &this->items[i].depth);
+						this->items[i].visibility = TestModelVisible((this->items[i].model), &this->items[i].depth);
 						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
 							this->items[i].visible = 1;
 						}

@@ -246,7 +246,7 @@ void CThrownShot::QueueMoveQueries() {
 	D3DVECTOR segment[2];
 	segment[0] = this->segmentStart;
 	segment[1] = this->segmentEnd;
-	g_collisionManager.PointsBounds((AABB *)&this->query.bounds, segment, 2);
+	g_collisionManager.PointsBounds(&this->query.bounds, segment, 2);
 	g_collisionManager.addQuery(&this->query, this->objectId);
 	g_collisionManager.setupSphereCollider(this->body.collider, &g_thrownShotSphere);
 	g_collisionManager.addColliderSphereQuery(&this->body);

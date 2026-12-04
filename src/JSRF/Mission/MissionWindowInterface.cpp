@@ -381,10 +381,10 @@ void __cdecl ScriptFade(CmdArg * args, int flag) {
 		return;
 	case 1:
 		if (flag != 0) {
-			SetFadeEndColour(0xFF000000, 0.016666668f);
+			SetFadeEndColour(0xFF000000, (1.0f / 60.0f));
 			return;
 		}
-		SetFadeEndColour(0, 0.016666668f);
+		SetFadeEndColour(0, (1.0f / 60.0f));
 		return;
 	case 2:
 		SetManagerObjects(0x4000000, 0, flag);

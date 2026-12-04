@@ -94,7 +94,7 @@ void CProgress::Exec0UncoveredPause() {
 		this->flags &= ~PROGRESS_UNCOVERED;
 		g_lpActMan->setUncoveredPauseNextFrame(FALSE);
 		SetFadeStartColour(0xFF000000);
-		SetFadeEndColour(0, 0.016666668f);
+		SetFadeEndColour(0, (1.0f / 60.0f));
 	}
 }
 
@@ -159,7 +159,7 @@ void CProgress::Hide() {
 		this->flags &= ~PROGRESS_PAUSED;
 		if (g_lpActMan->GetAction(eACTID_MESSAGEBOX) == NULL) {
 			SetFadeStartColour(0xFF000000);
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 			return;
 		}
 		this->flags |= PROGRESS_UNCOVERED;

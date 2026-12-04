@@ -148,12 +148,6 @@ struct SSaveDescription {
 	DWORD m_dwPlaytimeSeconds;
 };
 
-// Layout: stand-in (a type nothing uses)
-union UFlagListOrPtr {
-	eFLAGLIST   list;
-	DWORD     * lpdw;
-};
-
 // Shared scratch memory. Save data is staged here while it is decoded, and a
 // copy of the active save data is kept here while a tutorial, test run or
 // unused mode borrows it.

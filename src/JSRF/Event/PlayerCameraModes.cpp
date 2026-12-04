@@ -48,8 +48,6 @@ extern int   g_texIndex;
 extern int   g_texIndexPerStage[4];
 
 extern CQuadBatch * g_quadBatch;
-// Layout: stand-in (a macro that casts g_quadBatch to the type it already has)
-#define OVERLAY_COM ((CQuadBatch *)g_quadBatch)
 
 
 
@@ -84,7 +82,7 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	this->quadMesh.stride = sizeof(BoostQuadVertex);
 	this->quadMesh.indices = g_boostQuadIndices;
 	this->quadMesh.indexCount = 6;
-	this->drawInterface_MAYBE = (CDrawFactory *)g_drawFactory;
+	this->drawInterface_MAYBE = g_drawFactory;
 	this->drawInterface_MAYBE->CreateEntryList(1, 0, &this->quadList);
 	this->drawInterface_MAYBE->createChild(1, 0, &this->quadDrawer_MAYBE);
 	this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
@@ -340,9 +338,9 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_texIndexPerStage[1] = -1;
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
-			OVERLAY_COM->SetScale(2.0f, 0);
-			OVERLAY_COM->DrawQuad(g_fadeOverlayQuad, 1);
-			OVERLAY_COM->SetScale(5.0f, 0);
+			g_quadBatch->SetScale(2.0f, 0);
+			g_quadBatch->DrawQuad(g_fadeOverlayQuad, 1);
+			g_quadBatch->SetScale(5.0f, 0);
 			if (g_alphaBlendEnabled != blend) {
 				g_alphaBlendEnabled = blend;
 				g_pMGameGLInterface->setAlphaBlendEnabled(blend);

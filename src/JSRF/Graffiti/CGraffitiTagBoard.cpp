@@ -49,7 +49,7 @@ void CGraffitiTagBoard::Exec0Default() {
 		break;
 	case 1:
 		if (getSomeUnknownAllocated_0x6Field() && g_lpActMan->GetGlobal((eGLOBAL)0x1C8)) {
-			SetFadeEndColour(0, 0.016666668f);
+			SetFadeEndColour(0, (1.0f / 60.0f));
 			this->state = 2;
 			menu->cameraFrame = 0.0f;
 			menu->skipCamera = 0;

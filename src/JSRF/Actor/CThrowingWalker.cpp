@@ -9,7 +9,6 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 #include "CThrowingWalker.hpp"
 #include "../Files/Files.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 extern ThrowingWalkerState g_shotStates[12];
 extern ColliderSphere g_shotCollider;
@@ -235,10 +234,9 @@ void CThrowingWalker::State0() {
 
 // Address: 0x000DBF40
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Walks toward the current point; stops when the point is reached.
 void CThrowingWalker::State2() {
-	float scaled = *(float *)&this->points[this->index].speed * 10000.0f;
+	float scaled = this->points[this->index].speed * 10000.0f;
 	this->AdjustSpeed(scaled * 4.6296295e-06f);
 	if (this->WalkTowardPoint() < this->params->reachDistance) {
 		this->state = 3;
@@ -350,7 +348,7 @@ void CThrowingWalker::State11() {
 // registers the collision.
 void CThrowingWalker::UpdateCollision() {
 	ThrowingWalkerCollision * collision = (ThrowingWalkerCollision *)this->objectCollision.collision;
-	int * kind = (int *)&collision->kind_MAYBE;
+	int * kind = &collision->kind_MAYBE;
 	this->owner->flags &= ~0x1000000;
 	UINT i = 0;
 	while (i < ((ThrowingWalkerCollision *)this->objectCollision.collision)->count) {

@@ -97,7 +97,7 @@ void CCharacterPortraits::Exec0CoveredPause() {
 				this->cursorFrame = 0.0f;
 			}
 		}
-		this->blend += this->blendStep * 0.033333335f;
+		this->blend += this->blendStep * (1.0f / 30.0f);
 		if (this->blendStep > 0.0f) {
 			if (this->blend >= 1.0f) {
 				this->blend = 1.0f;
@@ -113,7 +113,7 @@ void CCharacterPortraits::Exec0CoveredPause() {
 
 // Address: 0x00115A40
 // Status: matching
-// Quality: stand-in (float casts on float products keep the negative multipliers; the portrait is reached through a pointer to its slot cast to its own type)
+// Quality: stand-in (float casts on float products keep the negative multipliers)
 // Draws the menu portraits and their character labels. Product casts preserve
 // the original negative multipliers followed by fadd, rather than VC7's
 // positive multipliers followed by fsubr. The width of the label is measured with the id written inline.
@@ -154,22 +154,22 @@ void CCharacterPortraits::DrawListCoveredPause(unsigned pass) {
 				continue;
 			}
 			PushMatrix();
-			TranslateTransformed((float *)&((Progress *)*portrait)->meshes->nodeMatrix);
+			TranslateTransformed((float *)&(*portrait)->meshes->nodeMatrix);
 			SetTranslateTransformedCoord(place);
 			if (menu->GetPageSelection(1) != i) {
 				if (menu->GetItemValue(1, i) == 0) {
 					(*portrait)->Draw(NULL, 0.0f);
 				} else {
-					((Progress *)*portrait)->SetPartColour(0xFF404040);
+					(*portrait)->SetPartColour(0xFF404040);
 					(*portrait)->Draw(NULL, 0.0f);
-					((Progress *)*portrait)->SetPartColour(0xFF94FFDB);
+					(*portrait)->SetPartColour(0xFF94FFDB);
 				}
 			} else {
 				UINT c = (((rint((float)(this->blend * -125.0f) + 255.0f) | 0xFFFFFF00) << 8) | rint((float)(this->blend * -70.0f) + 140.0f)) << 8;
 				c |= rint(this->blend * 0.0f);
-				((Progress *)*portrait)->SetPartColour(c);
+				(*portrait)->SetPartColour(c);
 				(*portrait)->Draw(NULL, 0.0f);
-				((Progress *)*portrait)->SetPartColour(0xFF94FFDB);
+				(*portrait)->SetPartColour(0xFF94FFDB);
 			}
 			PopMatrix();
 			float width = TextStringWidth(0.6f, charNames[g_Language.Get()][someCharIdArray[menu->GetItemId(1, i)]]);

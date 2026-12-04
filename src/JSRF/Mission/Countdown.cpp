@@ -94,9 +94,9 @@ void CCountdown::Exec0Default() {
         switch (this->mode) {
         case 0:
             if (this->counter == 240) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 0);
-            this->alpha[this->index] += 0.016666668f;
+            this->alpha[this->index] += (1.0f / 60.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
-            this->size[this->index] -= 0.016666668f;
+            this->size[this->index] -= (1.0f / 60.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->index++;
                 if (this->index > 3) {
@@ -106,7 +106,7 @@ void CCountdown::Exec0Default() {
             }
             i = 0;
             if (this->index > 0) do {
-                this->alpha[i] -= 0.033333335f;
+                this->alpha[i] -= (1.0f / 30.0f);
                 if (this->alpha[i] < 0.0f) this->alpha[i] = 0.0f;
                 i++;
             } while (i < this->index);
@@ -114,9 +114,9 @@ void CCountdown::Exec0Default() {
 
         case 1:
         case 2:
-            this->alpha[this->index] += 0.033333335f;
+            this->alpha[this->index] += (1.0f / 30.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
-            this->size[this->index] -= 0.033333335f;
+            this->size[this->index] -= (1.0f / 30.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->counter = 0;
                 this->state = 3;
@@ -129,9 +129,9 @@ void CCountdown::Exec0Default() {
         switch (this->mode) {
         case 0:
             if (this->counter == 240) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 0);
-            this->alpha[this->index] += 0.016666668f;
+            this->alpha[this->index] += (1.0f / 60.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
-            this->size[this->index] -= 0.016666668f;
+            this->size[this->index] -= (1.0f / 60.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->index++;
                 if (this->index > 3) {
@@ -141,7 +141,7 @@ void CCountdown::Exec0Default() {
             }
             i = 0;
             if (this->index > 0) do {
-                this->alpha[i] -= 0.033333335f;
+                this->alpha[i] -= (1.0f / 30.0f);
                 if (this->alpha[i] < 0.0f) this->alpha[i] = 0.0f;
                 i++;
             } while (i < this->index);
@@ -149,9 +149,9 @@ void CCountdown::Exec0Default() {
 
         case 1:
         case 2:
-            this->alpha[this->index] += 0.033333335f;
+            this->alpha[this->index] += (1.0f / 30.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
-            this->size[this->index] -= 0.033333335f;
+            this->size[this->index] -= (1.0f / 30.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->counter = 0;
                 this->state = 3;
@@ -164,7 +164,7 @@ void CCountdown::Exec0Default() {
         if (this->counter >= 60) this->state = 4;
         break;
     case 4:
-        this->alpha[this->index] -= 0.033333335f;
+        this->alpha[this->index] -= (1.0f / 30.0f);
         if (this->alpha[this->index] <= 0.0f) {
             this->alpha[this->index] = 0.0f;
             this->state = 5;

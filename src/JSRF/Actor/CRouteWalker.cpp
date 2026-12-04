@@ -23,7 +23,6 @@ destructor, so it is in the header.
 #include "CRouteWalker.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // Address: 0x000CC620
 // Status: matching
@@ -134,7 +133,6 @@ void CRouteWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000CBCD0
 // Status: matching
-// Quality: stand-in (a float copied as a DWORD through casts)
 // State 0: puts the object at its start.
 void CRouteWalker::PlaceAtStart() {
 	this->position = this->owner->home;
@@ -145,7 +143,7 @@ void CRouteWalker::PlaceAtStart() {
 	this->owner->chainNext = NULL;
 	this->owner->chainPrev = NULL;
 	this->owner->target = &g_missionPlayer->playerPosition;
-	*(DWORD *)&this->arriveLimit_MAYBE = *(DWORD *)&this->params->arriveDistance_MAYBE;
+	this->arriveLimit_MAYBE = this->params->arriveDistance_MAYBE;
 	this->owner->timer = 0;
 	this->counter = 0;
 	this->state = 1;
@@ -730,7 +728,6 @@ void CRouteWalker::PushAwayFromContacts() {
 
 // Address: 0x000CC4B0
 // Status: matching
-// Quality: stand-in (a float copied as a DWORD through casts)
 // Keep the final owner lookup before the limit adjustment: its lifetime across
 // the params access preserves the original register allocation.
 // Raises the speed of the object by a step toward the limit.
@@ -744,7 +741,7 @@ void CRouteWalker::RaiseSpeedToLimit(float limit) {
 	CFlock * owner = this->owner;
 	if (owner->chainPrev != NULL) {
 		if (owner->flags & 0x40) {
-			*(DWORD *)&owner->speed = *(DWORD *)&owner->chainPrev->speed;
+			owner->speed = owner->chainPrev->speed;
 			return;
 		}
 		owner->speed += this->params->accelStep;

@@ -84,10 +84,9 @@ HRESULT __stdcall CStreamSound::GetStateFlags(DWORD * flags) {
 
 // Address: 0x0016FDF0
 // Status: matching
-// Quality: stand-in (the record's size is the number 0x10 where sizeof(SoundCaps) belongs)
 // Slot 4: fills a 0x10 byte record with the size of the buffer.
 HRESULT __stdcall CStreamSound::GetCaps(SoundCaps * caps) {
-	if (caps != NULL && caps->size == 0x10) {
+	if (caps != NULL && caps->size == sizeof(SoundCaps)) {
 		caps->flags_MAYBE = 0;
 		caps->bufferMemoryBytes = this->bufferDesc.dwBufferBytes;
 		caps->reserved_MAYBE = 0;

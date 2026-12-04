@@ -479,7 +479,7 @@ void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 						RotateCoord(this->objects[i].angles, 0);
 						RotateCoord(this->objects[i].extraAngles_MAYBE, 0);
 						ScaleCoord(this->objects[i].scale);
-						this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+						this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 						if (this->objects[i].state != 5 && (this->objects[i].visibility == 0 || this->objects[i].visibility == 1)) {
 							this->objects[i].inView = 1;
 						}
@@ -535,7 +535,7 @@ void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 						RotateCoord(this->objects[i].extraAngles_MAYBE, 0);
 						ScaleCoord(this->objects[i].scale);
 						StoreMatrix(this->objects[i].matrix);
-						this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+						this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 						if (this->objects[i].state != 5 && (this->objects[i].visibility == 0 || this->objects[i].visibility == 1)) {
 							this->objects[i].inView = 1;
 						}

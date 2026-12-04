@@ -322,7 +322,7 @@ HRESULT __stdcall CInputManager::FindDevice(void * key, UINT kindAndIndex, IInpu
 					}
 					return FindDeviceByType((UINT)key, index, out);
 				}
-				CInputDevice * object = (CInputDevice *)this->devices[index];
+				CInputDevice * object = this->devices[index];
 				if (object != NULL) {
 					object->AddRef();
 					*out = object;
@@ -784,7 +784,7 @@ HRESULT __stdcall CInputManager::Update() {
 		if (hr >= 0) {
 			HRESULT result = S_OK;
 			for (std::vector<DevicePtr>::iterator device = this->devices.begin(); device != this->devices.end(); ++device) {
-				CInputDevice * object = (CInputDevice *)*device;
+				CInputDevice * object = *device;
 				if (object != NULL) {
 					result = object->ReacquireDevice();
 				}
@@ -804,7 +804,6 @@ HRESULT __stdcall CInputManager::Update() {
 
 // Address: 0x00161B00
 // Status: matching
-// Quality: stand-in (the setup's size is the number 0xC where sizeof(ControllerSetup) belongs)
 // Takes a description of the controllers wanted (once) and creates a device for each entry, then
 // drops the references of the enumerated devices.
 HRESULT __stdcall CInputManager::CreateControllers(ControllerSetup * setup) {
@@ -812,7 +811,7 @@ HRESULT __stdcall CInputManager::CreateControllers(ControllerSetup * setup) {
 	if (this->directInput != NULL) {
 		if (this->controllers.size() != 0) {
 			hr = CO_E_ALREADYINITIALIZED;
-		} else if (setup != NULL && setup->size == 0xC) {
+		} else if (setup != NULL && setup->size == sizeof(ControllerSetup)) {
 			this->setup = setup;
 			hr = S_OK;
 			this->controllers.resize(setup->count);
@@ -832,7 +831,7 @@ HRESULT __stdcall CInputManager::CreateControllers(ControllerSetup * setup) {
 				for (std::vector<DevicePtr>::iterator device = this->devices.begin(); device != this->devices.end(); ++device) {
 					IUnknown * object = (IUnknown *)*device;
 					if (object != NULL && object->Release() == 1) {
-						if ((IUnknown *)*device != NULL) {
+						if (*device != NULL) {
 							((IUnknown *)*device)->Release();
 							*device = 0;
 						}

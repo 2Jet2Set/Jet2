@@ -59,7 +59,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 				case 1:
 					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
 						if (member->state == 1) {
-							progress->time = progress->time + 0.016666668f;
+							progress->time = progress->time + (1.0f / 60.0f);
 							if (progress->time >= step->seconds) {
 								progress->step++;
 								progress->amount = 0.0f;
@@ -93,7 +93,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 				case 3:
 					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
 						if (member->state == 2) {
-							progress->time = progress->time + 0.016666668f;
+							progress->time = progress->time + (1.0f / 60.0f);
 							if (progress->time >= step->seconds) {
 								progress->step++;
 								progress->amount = 0.0f;

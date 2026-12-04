@@ -116,16 +116,16 @@ void CMainPage::DrawListDefault(unsigned pass) {
 			PushMatrix();
 			TranslateZ(0.5f);
 			if (scale > 1.0f) {
-				SetTranslateTransformedCoord(&((Progress *)this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
+				SetTranslateTransformedCoord(&(this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
 				Scale(scale, scale, 0.0f);
-				TranslateTransformed(&((Progress *)this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
+				TranslateTransformed(&(this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
 			}
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[0x58 / 4] = this->flash;
+				((float *)this->sprites[this->selected])[22] = this->flash;
 			}
 			this->sprites[this->selected]->Draw(NULL, 0.0f);
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[0x58 / 4] = -1.0f;
+				((float *)this->sprites[this->selected])[22] = -1.0f;
 			}
 			PopMatrix();
 		}
@@ -176,7 +176,7 @@ void CMainPage::Exec0Default() {
 			this->animFrame = 0.0f;
 		}
 	}
-	this->amount += this->step * 0.033333335f;
+	this->amount += this->step * (1.0f / 30.0f);
 	if (this->step > 0.0f) {
 		if (this->amount >= 1.0f) {
 			this->amount = 1.0f;
@@ -186,7 +186,7 @@ void CMainPage::Exec0Default() {
 		this->amount = 0.0f;
 		this->step = this->step * -1.0f;
 	}
-	this->flash -= 0.016666668f;
+	this->flash -= (1.0f / 60.0f);
 	if (this->flash < 0.0f) {
 		this->flash = 0.5f;
 	}
@@ -200,16 +200,16 @@ void CMainPage::Exec0Default() {
 void CMainPage::DrawSpriteLit(int index, float amount) {
 	if (this->sprites[index] != NULL) {
 		DWORD material;
-		g_pMGameGLInterface->GetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, &material);
+		g_pMGameGLInterface->GetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, &material);
 		int c[4];
 		c[0] = material >> 24;
 		c[1] = (material >> 16) & 0xFF;
 		c[2] = (material >> 8) & 0xFF;
 		c[3] = material & 0xFF;
 		UINT tint = ((rint((float)(255 - c[2]) * amount) + c[2]) << 8) | ((rint((float)-c[1] * amount) + c[1]) << 16) | (rint((float)(255 - c[3]) * amount) + c[3]) | (c[0] << 24);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, tint);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, tint);
 		this->sprites[index]->Draw(NULL, 0.0f);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, material);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, material);
 	}
 }
 
@@ -219,16 +219,16 @@ void CMainPage::DrawSpriteLit(int index, float amount) {
 void CMainPage::DrawSpriteDim(int index) {
 	if (this->sprites[index] != NULL) {
 		DWORD material;
-		g_pMGameGLInterface->GetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, &material);
+		g_pMGameGLInterface->GetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, &material);
 		int c[4];
 		c[0] = material >> 24;
 		c[1] = (material >> 16) & 0xFF;
 		c[2] = (material >> 8) & 0xFF;
 		c[3] = material & 0xFF;
 		UINT tint = (((((c[0] << 8) | rint((float)c[1] * 0.5f)) << 8) | rint((float)c[2] * 0.5f)) << 8) | rint((float)c[3] * 0.5f);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, tint);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, tint);
 		this->sprites[index]->Draw(NULL, 0.0f);
-		g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[index])->meshes->parts[1].texture, 1, material);
+		g_pMGameGLInterface->SetMaterialPart(this->sprites[index]->meshes->parts[1].texture, 1, material);
 	}
 }
 

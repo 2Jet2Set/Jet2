@@ -455,7 +455,7 @@ void CSprayMember::PoseAnimations() {
 // the marks of the model.
 void CSprayMember::QueueCollision() {
 	PushMatrix();
-	g_collisionManager.MoveObjectCollision(this->collision, (struct Motion *)this->pose, 0.0f);
+	g_collisionManager.MoveObjectCollision(this->collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 	this->PlaceRails(this->model);
 	for (UINT i = 0; i < 4; i++) {

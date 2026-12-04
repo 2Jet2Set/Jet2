@@ -720,7 +720,7 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
   BYTE * values = data.state;
   DWORD mapping = (DWORD)data.held;
   for (std::vector<DeviceObjectView *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
-   DeviceObjectView * object = (DeviceObjectView *)*it;
+   DeviceObjectView * object = *it;
    if (object != NULL && object->offset != -1) {
     int offset = object->offset;
     DWORD entry = *(DWORD *)(this->stateMapping[2] + offset * 4);
@@ -768,7 +768,7 @@ HRESULT __stdcall CInputDevice::ReadDeviceState() {
 HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
  if (this->native != NULL) {
   if (out != NULL && index < (int)this->effects.size()) {
-   IUnknown * object = (IUnknown *)this->effects[index];
+   IUnknown * object = this->effects[index];
    if (object != NULL) object->AddRef();
    *out = object;
    return S_OK;
@@ -799,7 +799,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
     it = this->objects.begin();
     std::vector<DeviceObjectView *>::iterator last = this->objects.end();
     for (; it != last; ++it) {
-     object = (DeviceObjectView *)*it;
+     object = *it;
      if (object != NULL && object->usage == id) goto found;
     }
     break;
@@ -808,14 +808,14 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
     it = this->objects.begin();
     std::vector<DeviceObjectView *>::iterator last = this->objects.end();
     for (; it != last; ++it) {
-     object = (DeviceObjectView *)*it;
+     object = *it;
      if (object != NULL && ((BYTE)object->type & (BYTE)id) && (WORD)(object->type >> 8) == (WORD)(id >> 8)) goto found;
     }
     break;
    }
    case 0:
     if (id >= this->objects.size()) break;
-    object = (DeviceObjectView *)this->objects[id];
+    object = this->objects[id];
    found:
     if (object != NULL) {
      object->vtbl->AddRef((IUnknown *)object);
@@ -845,7 +845,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
      it = this->objects.begin();
      std::vector<DeviceObjectView *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
-      object = (DeviceObjectView *)*it;
+      object = *it;
       if (object != NULL && ((BYTE)object->type & mask) && (WORD)(object->type >> 8) == (UINT)index) goto found;
      }
      break;
@@ -856,7 +856,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
      it = this->objects.begin();
      std::vector<DeviceObjectView *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
-      object = (DeviceObjectView *)*it;
+      object = *it;
       if (object != NULL && (WORD)(object->type >> 8) == id) goto found;
      }
      break;
@@ -877,7 +877,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
      it = this->objects.begin();
      std::vector<DeviceObjectView *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
-      object = (DeviceObjectView *)*it;
+      object = *it;
       if (object != NULL && ((BYTE)object->type & mask) && (WORD)(object->type >> 8) == index) goto found;
      }
      break;
@@ -904,7 +904,7 @@ HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
   std::vector<IUnknown *>::iterator last = this->effects.end();
   for (; it != last; ++it) {
    if (*it == object) {
-    IUnknown * value = (IUnknown *)*it;
+    IUnknown * value = *it;
     if (value != NULL) { value->Release(); *it = 0; }
     hr = S_OK;
     break;
@@ -912,7 +912,7 @@ HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
   }
  } else {
   for (std::vector<IUnknown *>::iterator it = this->effects.begin(); it != this->effects.end(); ++it) {
-   IUnknown * value = (IUnknown *)*it;
+   IUnknown * value = *it;
    if (value != NULL) { value->Release(); *it = 0; }
   }
   this->effects.clear();

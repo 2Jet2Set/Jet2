@@ -561,7 +561,7 @@ void CSparks::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
 					StoreMatrix(this->objects[i].matrix);
-					this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x10000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn_MAYBE = 1;
@@ -589,7 +589,7 @@ void CSparks::DrawListDefault(unsigned phase) {
 					}
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x10000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn_MAYBE = 1;

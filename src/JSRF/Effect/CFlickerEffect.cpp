@@ -19,8 +19,8 @@ static ColliderSphere g_flickerSphere = { &g_flickerSpherePart, 1, { 0.0f, 0.0f,
 // Quality: stand-in (a member is reached by a raw byte offset)
 CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0x13, 0, 0);
-	this->model1 = file->models[0x38 / 4];
-	this->model2 = file->models[0x3C / 4];
+	this->model1 = file->models[14];
+	this->model2 = file->models[15];
 	this->data = file->data;
 	this->animation = (Motion *)file->animation->animation;
 	this->frame = 0.0f;
@@ -63,7 +63,7 @@ void CFlickerEffect::Exec0Default() {
 	SampleBonePose(this->animation, this->frame, 0, (AnimPose *)&out);
 	this->scale = out.scale;
 	if ((float)this->animation->frames - 15.0f <= this->frame) {
-		this->fade -= 0.033333335f;
+		this->fade -= (1.0f / 30.0f);
 	}
 	this->model2->partTextures[1] = this->data->keys[this->index];
 	this->index++;
@@ -72,7 +72,7 @@ void CFlickerEffect::Exec0Default() {
 	}
 	this->angle += 0x111;
 	if (this->fade > 0.3f) {
-		float radius = *(float *)&g_flickerSphere.bounds.w * this->scale;
+		float radius = g_flickerSphere.bounds.w * this->scale;
 		this->query.collider->bounds.w = radius;
 		this->query.collider->parts->sphere.w = radius;
 		g_collisionManager.addColliderSphereQuery(&this->query);

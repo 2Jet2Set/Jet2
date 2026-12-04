@@ -21,7 +21,7 @@ struct PadState {
 		BYTE analog[4];  // two are the triggers: [2] left, [3] right
 	};
 	int   buttonsC;      // 0x38
-	DWORD pad_0x3C[0x74 / 4];
+	DWORD pad_0x3C[29];
 };
 
 #endif

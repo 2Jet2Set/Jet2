@@ -181,7 +181,7 @@ extern PathEnemyState g_birdAnimationStates[];
 
 // Address: 0x000E1C10
 // Status: matching
-// Quality: stand-in (a table index written as a byte offset divided by four, and the sphere copied through a cast to D3DVECTOR4)
+// Quality: stand-in (the sphere copied through a cast to D3DVECTOR4)
 CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -189,7 +189,7 @@ CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->file = (AnimationTable *)file->animation;
 	this->animationPhase = 0;
 	this->animation_state = this->lastAnimationState = 6;
-	this->animation = this->file->entries[0x3C / 4];
+	this->animation = this->file->entries[15];
 	this->secondFrame = 0.0f;
 	this->frame = 0.0f;
 	this->overlayFrame = 0.0f;
@@ -200,7 +200,7 @@ CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->typeFlags = g_birdFlags_MAYBE;
 	this->states = g_birdStates;
 	this->animationStates = g_birdAnimationStates;
-	this->pose1 = (Motion *)NewAnimation(this->file->entries[0], 1);
+	this->pose1 = NewAnimation(this->file->entries[0], 1);
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
@@ -240,7 +240,7 @@ void MakeBirdRoute(CFlock * owner) {
 	state->params = (MissionStateParams *)&g_birdStateParams;
 	g_birdStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
 	owner->walker = (CMissionMachine_MAYBE *)walk;
-	owner->flockState_MAYBE = (CMissionMachine_MAYBE *)state;
+	owner->flockState_MAYBE = state;
 	owner->formation = (DWORD)g_birdFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = PlayBirdSound;

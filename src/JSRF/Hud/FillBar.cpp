@@ -53,10 +53,10 @@ CFillBar::CFillBar(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID o
 		this->vertices[0][0].y = g_gaugeOffsets[4][1];
 		this->vertices[0][1].x = g_gaugeSizes[4][0] + this->vertices[0][0].x;
 		this->vertices[0][1].y = this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = g_gaugeSizes[4][1] + this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][3].x = *(DWORD *)&this->vertices[0][1].x;
-		*(DWORD *)&this->vertices[0][3].y = *(DWORD *)&this->vertices[0][2].y;
+		this->vertices[0][3].x = this->vertices[0][1].x;
+		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[0][0].u = g_hudGlyphs[4].u0;
 		this->vertices[0][0].v = g_hudGlyphs[4].v0;
 		this->vertices[0][1].u = g_hudGlyphs[4].u1;
@@ -68,11 +68,11 @@ CFillBar::CFillBar(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID o
 		this->lines[0].x = g_gaugeOffsets[5][0];
 		this->lines[0].y = g_gaugeOffsets[5][1];
 		this->lines[1].x = g_gaugeSizes[5][0] + this->lines[0].x;
-		*(DWORD *)&this->lines[1].y = *(DWORD *)&this->lines[0].y;
-		*(DWORD *)&this->lines[2].x = *(DWORD *)&this->lines[0].x;
+		this->lines[1].y = this->lines[0].y;
+		this->lines[2].x = this->lines[0].x;
 		this->lines[2].y = g_gaugeSizes[5][1] + this->lines[0].y;
-		*(DWORD *)&this->lines[3].x = *(DWORD *)&this->lines[1].x;
-		*(DWORD *)&this->lines[3].y = *(DWORD *)&this->lines[2].y;
+		this->lines[3].x = this->lines[1].x;
+		this->lines[3].y = this->lines[2].y;
 		this->lines[0].u = g_hudGlyphs[5].u0;
 		this->lines[0].v = g_hudGlyphs[5].v0;
 		this->lines[1].u = g_hudGlyphs[5].u1;
@@ -135,9 +135,9 @@ void CFillBar::Exec0Default() {
 	float ratio = this->value / this->maximum;
 	float fill = g_gaugeSizes[3][0] * ratio;
 	this->vertices[1][1].x = fill + this->vertices[1][0].x;
-	*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-	*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-	*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+	this->vertices[1][1].y = this->vertices[1][0].y;
+	this->vertices[1][3].x = this->vertices[1][1].x;
+	this->vertices[1][3].y = this->vertices[1][2].y;
 	UINT colour = (tint(ratio * -100.0f) + 100) * 0x100 | ((UINT)tint(ratio * 255.0f) | 0xFFFFFF00) << 16 | tint(ratio * -190.0f) + 0xBE;
 	this->vertices[1][1].colour = colour;
 	this->vertices[1][3].colour = colour;
@@ -145,7 +145,6 @@ void CFillBar::Exec0Default() {
 
 // Address: 0x0010D480
 // Status: matching
-// Quality: stand-in (corners of the cells copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw while the owner shows its gauge (bit 25 of its word at 0x16AC): the
 // outline from its four vertices, then the bar from two quads at the places of the table at
 // g_fillBarCells (cells 0 and 6), the frame and the fill. Pass 2 and 7 sort the gauge in front.
@@ -187,11 +186,11 @@ void CFillBar::DrawListDefault(unsigned phase) {
 					this->vertices[2][0].x = g_fillBarCells[0].x;
 					this->vertices[2][0].y = g_fillBarCells[0].y;
 					this->vertices[2][1].x = g_fillBarCells[0].width + this->vertices[2][0].x;
-					*(DWORD *)&this->vertices[2][1].y = *(DWORD *)&this->vertices[2][0].y;
-					*(DWORD *)&this->vertices[2][2].x = *(DWORD *)&this->vertices[2][0].x;
+					this->vertices[2][1].y = this->vertices[2][0].y;
+					this->vertices[2][2].x = this->vertices[2][0].x;
 					this->vertices[2][2].y = g_fillBarCells[0].height + this->vertices[2][0].y;
-					*(DWORD *)&this->vertices[2][3].x = *(DWORD *)&this->vertices[2][1].x;
-					*(DWORD *)&this->vertices[2][3].y = *(DWORD *)&this->vertices[2][2].y;
+					this->vertices[2][3].x = this->vertices[2][1].x;
+					this->vertices[2][3].y = this->vertices[2][2].y;
 					this->vertices[2][0].u = g_fillBarCells[0].glyph.u0;
 					this->vertices[2][0].v = g_fillBarCells[0].glyph.v0;
 					this->vertices[2][1].u = g_fillBarCells[0].glyph.u1;
@@ -204,11 +203,11 @@ void CFillBar::DrawListDefault(unsigned phase) {
 					this->vertices[2][0].x = g_fillBarCells[6].x;
 					this->vertices[2][0].y = g_fillBarCells[6].y;
 					this->vertices[2][1].x = g_fillBarCells[6].width + this->vertices[2][0].x;
-					*(DWORD *)&this->vertices[2][1].y = *(DWORD *)&this->vertices[2][0].y;
-					*(DWORD *)&this->vertices[2][2].x = *(DWORD *)&this->vertices[2][0].x;
+					this->vertices[2][1].y = this->vertices[2][0].y;
+					this->vertices[2][2].x = this->vertices[2][0].x;
 					this->vertices[2][2].y = g_fillBarCells[6].height + this->vertices[2][0].y;
-					*(DWORD *)&this->vertices[2][3].x = *(DWORD *)&this->vertices[2][1].x;
-					*(DWORD *)&this->vertices[2][3].y = *(DWORD *)&this->vertices[2][2].y;
+					this->vertices[2][3].x = this->vertices[2][1].x;
+					this->vertices[2][3].y = this->vertices[2][2].y;
 					this->vertices[2][0].u = g_fillBarCells[6].glyph.u0;
 					this->vertices[2][0].v = g_fillBarCells[6].glyph.v0;
 					this->vertices[2][1].u = g_fillBarCells[6].glyph.u1;

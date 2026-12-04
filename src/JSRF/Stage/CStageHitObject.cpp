@@ -302,7 +302,7 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 			TransformVertex(&corner[0].x, &corner[0].x);
 			depth = corner[0].z;
 		}
-		this->visibility = TestModelVisible((Progress *)this->shown, &this->depth);
+		this->visibility = TestModelVisible(this->shown, &this->depth);
 		if ((this->data.flags & 0x400000) && (this->state != 3 || this->visibility == 0 || this->visibility == 1)) {
 			this->inView = 1;
 		}

@@ -15,7 +15,7 @@ in this file.
 // Address: 0x00015420
 // Status: matching
 CClothGrid_MAYBE::CClothGrid_MAYBE(Progress * model) {
-	this->model = (Progress *)model;
+	this->model = model;
 	this->vectorCount = 0;
 	this->gravity = 0.0f;
 	this->windStrength = 0.0f;

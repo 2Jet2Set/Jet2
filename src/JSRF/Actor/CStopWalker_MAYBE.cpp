@@ -15,7 +15,6 @@ it are defined ahead of PushOutOfContact, which they call, so they wait too.
 #include "CStopWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 extern RouteState g_routeStates[12];
 
@@ -187,10 +186,10 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 		*(DWORD *)&model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
 		*(DWORD *)&model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 		model->alphaOverride = this->fadeAlpha * model->alphaOverride;
-		*(DWORD *)&model->stage1AlphaOffset = *(DWORD *)&this->light;
+		model->stage1AlphaOffset = this->light;
 		model->Draw(this->pose1, 0.0f);
 		this->models[this->index]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index]->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->models[this->index]->stage1AlphaOffset = this->light;
 		this->models[this->index]->DrawAt(model);
 		PopMatrix();
 		if (this->overlay != NULL && (this->fade == 2 || this->fade == 1)) {
@@ -237,10 +236,10 @@ void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		*(DWORD *)&model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
 		*(DWORD *)&model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 		model->alphaOverride = this->fadeAlpha * model->alphaOverride;
-		*(DWORD *)&model->stage1AlphaOffset = *(DWORD *)&this->light;
+		model->stage1AlphaOffset = this->light;
 		model->Draw(0, 0);
 		this->models[this->index]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index]->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->models[this->index]->stage1AlphaOffset = this->light;
 		this->models[this->index]->DrawAt(model);
 		PopMatrix();
 		if (this->overlay != NULL && (this->fade == 2 || this->fade == 1)) {

@@ -991,7 +991,7 @@ int CVersusModeSelect::ReadPads() {
 // Advances the pulse (0..1, bounces at both ends) and derives the highlight colour bytes from it
 // (the same as AdvancePulse of the Roboy menu).
 void CVersusModeSelect::StepModePulse() {
-	this->pulse += this->pulseRate * 0.033333335f;
+	this->pulse += this->pulseRate * (1.0f / 30.0f);
 	if (this->pulseRate > 0.0f) {
 		if (this->pulse >= 1.0f) {
 			this->pulse = 1.0f;

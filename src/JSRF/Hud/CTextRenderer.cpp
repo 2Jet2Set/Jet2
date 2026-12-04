@@ -299,13 +299,12 @@ void CTextRenderer::DrawText(float x, float y, float depth, D3DCOLOR colour, flo
 
 // Address: 0x0003D210
 // Status: matching
-// Quality: stand-in (x stored through DWORD casts, for the reload of the string index)
 // The same on string index 1, drawn at once (passes 7 and 8). The first x is a
 // raw dword copy through the string index: VC7 then reloads the index for the
 // xStart store and loads x on the FPU first, as the original does.
 void CTextRenderer::DrawTextEx(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str) {
 	this->strIndex = 1;
-	*(DWORD *)&this->positions[this->strIndex][0] = *(DWORD *)&x;
+	this->positions[this->strIndex][0] = x;
 	this->xStart[this->strIndex] = x;
 	this->positions[this->strIndex][1] = y;
 	this->z[this->strIndex] = depth;

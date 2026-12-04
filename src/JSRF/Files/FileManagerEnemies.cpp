@@ -396,7 +396,7 @@ BOOL FileManager::readEnemy() {
 	case 10:
 		for (UINT i = 0; i < record->record.modelCount; i++) {
 			if (i < record->record.modelDataCount) {
-				record->record.models[i]->partTextures = (UINT *)record->record.modelData[i];
+				record->record.models[i]->partTextures = record->record.modelData[i];
 			} else {
 				record->record.models[i]->partTextures = NULL;
 			}

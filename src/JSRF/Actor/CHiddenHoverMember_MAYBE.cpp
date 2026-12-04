@@ -146,7 +146,6 @@ int __cdecl PlayObjectsSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000E2BF0
 // Status: matching
-// Quality: stand-in (float members zeroed as DWORDs through casts)
 // Slot 16: as the base class, with its own tag and collider; it stays hidden
 // (flag 0x1000) until it is hit.
 void CHiddenHoverMember_MAYBE::State0() {
@@ -163,12 +162,12 @@ void CHiddenHoverMember_MAYBE::State0() {
 	this->animPhase = 0;
 	this->blendFrom = 0;
 	this->turnAnim = 0;
-	*(DWORD *)&this->frame = 0;
+	this->frame = 0.0f;
 	this->turnPoseTime = 0;
 	this->blendFromFrame = 0;
 	this->turnFrame = 0;
-	*(DWORD *)&this->fall = 0;
-	*(DWORD *)&this->speed = 0;
+	this->fall = 0.0f;
+	this->speed = 0.0f;
 	this->pickupSpawned = 0;
 	this->counter = 0;
 	this->pointHeld = 0;

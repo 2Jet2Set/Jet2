@@ -15,7 +15,6 @@ and its destructor).
 
 // Address: 0x000F7280
 // Status: matching
-// Quality: stand-in (the float frame cleared through a DWORD cast)
 CAnimatedSprite::CAnimatedSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->sprite = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x103);
@@ -24,7 +23,7 @@ CAnimatedSprite::CAnimatedSprite(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 		this->sprite->flags |= 1;
 	}
 	this->animation = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0x30);
-	*(DWORD *)&this->frame = 0;
+	this->frame = 0.0f;
 }
 
 // Address: 0x000F7320
@@ -37,13 +36,12 @@ CAnimatedSprite::~CAnimatedSprite() {
 
 // Address: 0x000F7390
 // Status: matching
-// Quality: stand-in (the float frame cleared through a DWORD cast)
 // Steps the frame and wraps it after the last frame of the animation.
 void CAnimatedSprite::Exec0Default() {
 	if (this->animation != NULL) {
 		this->frame += 1.0f;
 		if (this->frame >= (float)this->animation->frames - 1.0f) {
-			*(DWORD *)&this->frame = 0;
+			this->frame = 0.0f;
 		}
 	}
 }

@@ -2974,15 +2974,15 @@ extern DWORD g_plainProgram2_MAYBE[58];
 extern DWORD g_plainProgram3_MAYBE[58];
 // Address: 0x0020C3DC
 void * g_plainPrograms_MAYBE[9] = {
-	(void *)&g_plainProgram0_MAYBE,
-	(void *)&g_plainProgram1_MAYBE,
-	(void *)&g_plainProgram2_MAYBE,
-	(void *)&g_plainProgram3_MAYBE,
-	(void *)&g_plainProgram4_MAYBE,
-	(void *)&g_plainProgram5_MAYBE,
-	(void *)&g_plainProgram6_MAYBE,
-	(void *)&g_plainProgram7_MAYBE,
-	(void *)&g_plainProgram8_MAYBE
+	&g_plainProgram0_MAYBE,
+	&g_plainProgram1_MAYBE,
+	&g_plainProgram2_MAYBE,
+	&g_plainProgram3_MAYBE,
+	&g_plainProgram4_MAYBE,
+	&g_plainProgram5_MAYBE,
+	&g_plainProgram6_MAYBE,
+	&g_plainProgram7_MAYBE,
+	&g_plainProgram8_MAYBE
 };
 
 extern DWORD g_bigProgram00[150];
@@ -3004,15 +3004,15 @@ extern DWORD g_bigProgram16[294];
 extern DWORD g_bigProgram12[170];
 extern DWORD g_bigProgram13[170];
 // Address: 0x0020C400
-void * g_bigPrograms[2][9] = { { (void *)&g_bigProgram00, (void *)&g_bigProgram01, (void *)&g_bigProgram02, (void *)&g_bigProgram03, (void *)&g_bigProgram04, (void *)&g_bigProgram05, (void *)&g_bigProgram06, (void *)&g_bigProgram07, (void *)&g_bigProgram08 }, { (void *)&g_bigProgram10, (void *)&g_bigProgram11, (void *)&g_bigProgram12, (void *)&g_bigProgram13, (void *)&g_bigProgram14, (void *)&g_bigProgram15, (void *)&g_bigProgram16, (void *)&g_bigProgram17, (void *)&g_bigProgram18 } };
+void * g_bigPrograms[2][9] = { { &g_bigProgram00, &g_bigProgram01, &g_bigProgram02, &g_bigProgram03, &g_bigProgram04, &g_bigProgram05, &g_bigProgram06, &g_bigProgram07, &g_bigProgram08 }, { &g_bigProgram10, &g_bigProgram11, &g_bigProgram12, &g_bigProgram13, &g_bigProgram14, &g_bigProgram15, &g_bigProgram16, &g_bigProgram17, &g_bigProgram18 } };
 
 extern DWORD g_skinProgram[86];
 // Address: 0x0020C448
 void * g_skinPrograms[4] = {
-	(void *)&g_skinProgram,
-	(void *)&g_skinProgram,
-	(void *)&g_skinProgram,
-	(void *)&g_skinProgram
+	&g_skinProgram,
+	&g_skinProgram,
+	&g_skinProgram,
+	&g_skinProgram
 };
 
 extern DWORD g_scaledProgram0[126];
@@ -3021,10 +3021,10 @@ extern DWORD g_scaledProgram1[134];
 extern DWORD g_scaledProgram3[86];
 // Address: 0x0020C458
 void * g_scaledPrograms[4] = {
-	(void *)&g_scaledProgram0,
-	(void *)&g_scaledProgram1,
-	(void *)&g_scaledProgram2,
-	(void *)&g_scaledProgram3
+	&g_scaledProgram0,
+	&g_scaledProgram1,
+	&g_scaledProgram2,
+	&g_scaledProgram3
 };
 
 extern DWORD g_progressScaledProgram0[126];
@@ -3033,10 +3033,10 @@ extern DWORD g_progressScaledProgram1[138];
 extern DWORD g_progressScaledProgram3[86];
 // Address: 0x0020C468
 void * g_progressScaledPrograms[4] = {
-	(void *)&g_progressScaledProgram0,
-	(void *)&g_progressScaledProgram1,
-	(void *)&g_progressScaledProgram2,
-	(void *)&g_progressScaledProgram3
+	&g_progressScaledProgram0,
+	&g_progressScaledProgram1,
+	&g_progressScaledProgram2,
+	&g_progressScaledProgram3
 };
 
 extern DWORD g_weightedProgram00[106];
@@ -3068,7 +3068,7 @@ extern DWORD g_weightedProgram35[102];
 extern DWORD g_weightedProgram31[102];
 extern DWORD g_weightedProgram36[206];
 // Address: 0x0020C478
-void * g_weightedPrograms[4][9] = { { (void *)&g_weightedProgram00, (void *)&g_weightedProgram01, (void *)&g_weightedProgram02, (void *)&g_weightedProgram03, (void *)&g_weightedProgram04, (void *)&g_weightedProgram05, (void *)&g_weightedProgram06, (void *)&g_weightedProgram07, (void *)&g_weightedProgram08 }, { (void *)&g_weightedProgram00, (void *)&g_weightedProgram11, (void *)&g_weightedProgram02, (void *)&g_weightedProgram03, (void *)&g_weightedProgram14, (void *)&g_weightedProgram15, (void *)&g_weightedProgram16, (void *)&g_weightedProgram07, (void *)&g_weightedProgram18 }, { (void *)&g_weightedProgram20, (void *)&g_weightedProgram21, (void *)&g_weightedProgram22, (void *)&g_weightedProgram23, (void *)&g_weightedProgram24, (void *)&g_weightedProgram25, (void *)&g_weightedProgram26, (void *)&g_weightedProgram27, (void *)&g_weightedProgram28 }, { (void *)&g_weightedProgram20, (void *)&g_weightedProgram31, (void *)&g_weightedProgram22, (void *)&g_weightedProgram23, (void *)&g_weightedProgram34, (void *)&g_weightedProgram35, (void *)&g_weightedProgram36, (void *)&g_weightedProgram27, (void *)&g_weightedProgram38 } };
+void * g_weightedPrograms[4][9] = { { &g_weightedProgram00, &g_weightedProgram01, &g_weightedProgram02, &g_weightedProgram03, &g_weightedProgram04, &g_weightedProgram05, &g_weightedProgram06, &g_weightedProgram07, &g_weightedProgram08 }, { &g_weightedProgram00, &g_weightedProgram11, &g_weightedProgram02, &g_weightedProgram03, &g_weightedProgram14, &g_weightedProgram15, &g_weightedProgram16, &g_weightedProgram07, &g_weightedProgram18 }, { &g_weightedProgram20, &g_weightedProgram21, &g_weightedProgram22, &g_weightedProgram23, &g_weightedProgram24, &g_weightedProgram25, &g_weightedProgram26, &g_weightedProgram27, &g_weightedProgram28 }, { &g_weightedProgram20, &g_weightedProgram31, &g_weightedProgram22, &g_weightedProgram23, &g_weightedProgram34, &g_weightedProgram35, &g_weightedProgram36, &g_weightedProgram27, &g_weightedProgram38 } };
 
 extern DWORD g_secondTextureProgram00[94];
 extern DWORD g_secondTextureProgram08[138];
@@ -3099,7 +3099,7 @@ extern DWORD g_secondTextureProgram35[90];
 extern DWORD g_secondTextureProgram31[90];
 extern DWORD g_secondTextureProgram36[194];
 // Address: 0x0020C508
-void * g_secondTexturePrograms[4][9] = { { (void *)&g_secondTextureProgram00, (void *)&g_secondTextureProgram01, (void *)&g_secondTextureProgram02, (void *)&g_secondTextureProgram03, (void *)&g_secondTextureProgram04, (void *)&g_secondTextureProgram05, (void *)&g_secondTextureProgram06, (void *)&g_secondTextureProgram07, (void *)&g_secondTextureProgram08 }, { (void *)&g_secondTextureProgram00, (void *)&g_secondTextureProgram11, (void *)&g_secondTextureProgram02, (void *)&g_secondTextureProgram03, (void *)&g_secondTextureProgram14, (void *)&g_secondTextureProgram15, (void *)&g_secondTextureProgram16, (void *)&g_secondTextureProgram07, (void *)&g_secondTextureProgram18 }, { (void *)&g_secondTextureProgram20, (void *)&g_secondTextureProgram21, (void *)&g_secondTextureProgram22, (void *)&g_secondTextureProgram23, (void *)&g_secondTextureProgram24, (void *)&g_secondTextureProgram25, (void *)&g_secondTextureProgram26, (void *)&g_secondTextureProgram27, (void *)&g_secondTextureProgram28 }, { (void *)&g_secondTextureProgram20, (void *)&g_secondTextureProgram31, (void *)&g_secondTextureProgram22, (void *)&g_secondTextureProgram23, (void *)&g_secondTextureProgram34, (void *)&g_secondTextureProgram35, (void *)&g_secondTextureProgram36, (void *)&g_secondTextureProgram27, (void *)&g_secondTextureProgram38 } };
+void * g_secondTexturePrograms[4][9] = { { &g_secondTextureProgram00, &g_secondTextureProgram01, &g_secondTextureProgram02, &g_secondTextureProgram03, &g_secondTextureProgram04, &g_secondTextureProgram05, &g_secondTextureProgram06, &g_secondTextureProgram07, &g_secondTextureProgram08 }, { &g_secondTextureProgram00, &g_secondTextureProgram11, &g_secondTextureProgram02, &g_secondTextureProgram03, &g_secondTextureProgram14, &g_secondTextureProgram15, &g_secondTextureProgram16, &g_secondTextureProgram07, &g_secondTextureProgram18 }, { &g_secondTextureProgram20, &g_secondTextureProgram21, &g_secondTextureProgram22, &g_secondTextureProgram23, &g_secondTextureProgram24, &g_secondTextureProgram25, &g_secondTextureProgram26, &g_secondTextureProgram27, &g_secondTextureProgram28 }, { &g_secondTextureProgram20, &g_secondTextureProgram31, &g_secondTextureProgram22, &g_secondTextureProgram23, &g_secondTextureProgram34, &g_secondTextureProgram35, &g_secondTextureProgram36, &g_secondTextureProgram27, &g_secondTextureProgram38 } };
 
 extern DWORD g_progressProgram00[82];
 extern DWORD g_progressProgram08[130];
@@ -3130,7 +3130,7 @@ extern DWORD g_progressProgram35[82];
 extern DWORD g_progressProgram31[82];
 extern DWORD g_progressProgram36[186];
 // Address: 0x0020C598
-void * g_progressPrograms[4][9] = { { (void *)&g_progressProgram00, (void *)&g_progressProgram01, (void *)&g_progressProgram02, (void *)&g_progressProgram03, (void *)&g_progressProgram04, (void *)&g_progressProgram05, (void *)&g_progressProgram06, (void *)&g_progressProgram07, (void *)&g_progressProgram08 }, { (void *)&g_progressProgram00, (void *)&g_progressProgram11, (void *)&g_progressProgram02, (void *)&g_progressProgram03, (void *)&g_progressProgram14, (void *)&g_progressProgram15, (void *)&g_progressProgram16, (void *)&g_progressProgram07, (void *)&g_progressProgram18 }, { (void *)&g_progressProgram20, (void *)&g_progressProgram21, (void *)&g_progressProgram22, (void *)&g_progressProgram23, (void *)&g_progressProgram24, (void *)&g_progressProgram25, (void *)&g_progressProgram26, (void *)&g_progressProgram27, (void *)&g_progressProgram28 }, { (void *)&g_progressProgram20, (void *)&g_progressProgram31, (void *)&g_progressProgram22, (void *)&g_progressProgram23, (void *)&g_progressProgram34, (void *)&g_progressProgram35, (void *)&g_progressProgram36, (void *)&g_progressProgram27, (void *)&g_progressProgram38 } };
+void * g_progressPrograms[4][9] = { { &g_progressProgram00, &g_progressProgram01, &g_progressProgram02, &g_progressProgram03, &g_progressProgram04, &g_progressProgram05, &g_progressProgram06, &g_progressProgram07, &g_progressProgram08 }, { &g_progressProgram00, &g_progressProgram11, &g_progressProgram02, &g_progressProgram03, &g_progressProgram14, &g_progressProgram15, &g_progressProgram16, &g_progressProgram07, &g_progressProgram18 }, { &g_progressProgram20, &g_progressProgram21, &g_progressProgram22, &g_progressProgram23, &g_progressProgram24, &g_progressProgram25, &g_progressProgram26, &g_progressProgram27, &g_progressProgram28 }, { &g_progressProgram20, &g_progressProgram31, &g_progressProgram22, &g_progressProgram23, &g_progressProgram34, &g_progressProgram35, &g_progressProgram36, &g_progressProgram27, &g_progressProgram38 } };
 
 // Address: 0x0020C628
 float g_shaderConstants_MAYBE[4] = { 1024.0f, 1.0f, 0.0f, 0.5f };

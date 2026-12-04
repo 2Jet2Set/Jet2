@@ -434,16 +434,16 @@ void CManikin::QueueQueries() {
 		PushMatrix();
 		this->model->LoadMeshMatrix(0);
 		TransformVertex(&this->probes[0].x, &offset.x);
-		g_collisionManager.makeAABB((AABB *)&this->queries[0].bounds, &this->probes[0], 1, 3.5f);
+		g_collisionManager.makeAABB(&this->queries[0].bounds, &this->probes[0], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[0], -1);
 		this->model->LoadMeshMatrix(1);
 		TransformVertex(&this->probes[1].x, NULL);
-		g_collisionManager.makeAABB((AABB *)&this->queries[1].bounds, &this->probes[1], 1, 3.5f);
+		g_collisionManager.makeAABB(&this->queries[1].bounds, &this->probes[1], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[1], -1);
 		offset.y = 5.0f;
 		TransformVertex(&this->probes[2].x, &offset.x);
 		PopMatrix();
-		g_collisionManager.makeAABB((AABB *)&this->queries[2].bounds, &this->probes[2], 1, 3.5f);
+		g_collisionManager.makeAABB(&this->queries[2].bounds, &this->probes[2], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[2], -1);
 	} else {
 		memset(&this->queries[0].results, 0, sizeof(CollisionQueryResults));

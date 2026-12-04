@@ -528,7 +528,7 @@ void CVersusTagSelect::DrawTags(int player) {
 // (red down from 100 by up to 100, green and blue up from 100 by up to 155) and moves the alpha of the other
 // highlight between 100 and 255 in steps of 5.
 void CVersusTagSelect::StepPulse() {
-	this->pulse = this->pulseRate * 0.033333335f + this->pulse;
+	this->pulse = this->pulseRate * (1.0f / 30.0f) + this->pulse;
 	if (this->pulseRate > 0.0f) {
 		if (this->pulse >= 1.0f) {
 			this->pulse = 1.0f;

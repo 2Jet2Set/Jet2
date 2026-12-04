@@ -385,7 +385,6 @@ HRESULT __stdcall CController::GetControllerRepeat(int controller, ControllerIte
 
 // Address: 0x001645B0
 // Status: matching
-// Quality: stand-in (the request's size is the number 0x1C where sizeof(ControllerRequest) is plainly meant)
 // One result variable and a single return (hr) place the branches as the original (see 0x163CD0).
 // Refreshes the per-controller records and builds requested nonzero-state masks.
 HRESULT __stdcall CController::FillRequest(ControllerRequest * request) {
@@ -393,7 +392,7 @@ HRESULT __stdcall CController::FillRequest(ControllerRequest * request) {
  ControllerRecord * records;
  UINT i = 0;
  if (this->initialized != 0) {
-  if (request == NULL || request->size != 0x1C) {
+  if (request == NULL || request->size != sizeof(ControllerRequest)) {
    hr = E_INVALIDARG;
   } else {
    records = &*this->records.begin();

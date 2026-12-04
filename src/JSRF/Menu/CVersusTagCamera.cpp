@@ -8,8 +8,6 @@ from the memory units and the hard disk.
 #include <string.h>
 #include "CVersusTagCamera.hpp"
 
-// Layout: stand-in (a macro nothing uses)
-#define SOUND(menu) ((CCharacterGrid *)(menu))
 
 // Address: 0x00135290
 // Status: matching

@@ -337,18 +337,18 @@ void CPlayerBadges::DrawListDefault(unsigned phase) {
 			if (badge->sprite != NULL && badge->icon != NULL && badge->type != 0) {
 				DWORD material;
 				PushMatrix();
-				g_pMGameGLInterface->GetMaterialPart(((Progress *)badge->sprite)->meshes->parts->texture, 1, &material);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)badge->sprite)->meshes->parts->texture, 1, badge->colour);
+				g_pMGameGLInterface->GetMaterialPart(badge->sprite->meshes->parts->texture, 1, &material);
+				g_pMGameGLInterface->SetMaterialPart(badge->sprite->meshes->parts->texture, 1, badge->colour);
 				SetTranslateTransformed(badge->position[0], badge->position[1], badge->position[2] + 0.5f);
 				badge->sprite->Draw(NULL, 0.0f);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)badge->sprite)->meshes->parts->texture, 1, material);
+				g_pMGameGLInterface->SetMaterialPart(badge->sprite->meshes->parts->texture, 1, material);
 				PopMatrix();
 				PushMatrix();
-				TranslateTransformed(((Progress *)badge->icon)->meshes->nodeMatrix.m);
+				TranslateTransformed(badge->icon->meshes->nodeMatrix.m);
 				SetTranslateTransformed(badge->position[3], badge->position[4], badge->position[5]);
-				SetTranslateTransformedCoord(((Progress *)badge->icon)->meshes->nodeMatrix.m);
+				SetTranslateTransformedCoord(badge->icon->meshes->nodeMatrix.m);
 				Scale(0.3f, 0.3f, 0.3f);
-				TranslateTransformed(((Progress *)badge->icon)->meshes->nodeMatrix.m);
+				TranslateTransformed(badge->icon->meshes->nodeMatrix.m);
 				badge->icon->Draw(NULL, 0.0f);
 				PopMatrix();
 				if (this->quad != NULL) {

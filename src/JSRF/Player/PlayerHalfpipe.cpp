@@ -24,7 +24,7 @@ void CPlayer::ApproachContactRatio() {
 		ratio = ratio * 6.1035156e-05f;
 	}
 	ratio = fmin(ratio, 1.0f);
-	GRIND(this)->contactRatio = Approach(GRIND(this)->contactRatio, ratio, 0.016666668f);
+	GRIND(this)->contactRatio = Approach(GRIND(this)->contactRatio, ratio, (1.0f / 60.0f));
 }
 
 // Moves the rail speed (railSpeed_MAYBE) toward the target from the stick, the
@@ -350,7 +350,7 @@ void CPlayer::UpdateAirTricks() {
 	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < HALFPIPE(this)->halfpipeMinSpeed_MAYBE) {
 		int turn = AngleDiff(HALFPIPE(this)->airStartAngle, HALFPIPE(this)->airTargetAngle);
 		this->angleY = (int)(turn * HALFPIPE(this)->airTurnBlend) + HALFPIPE(this)->airStartAngle;
-		HALFPIPE(this)->airTurnBlend = HALFPIPE(this)->airTurnBlend + 0.016666668f;
+		HALFPIPE(this)->airTurnBlend = HALFPIPE(this)->airTurnBlend + (1.0f / 60.0f);
 		if (HALFPIPE(this)->airTurnBlend > 1.0f) {
 			HALFPIPE(this)->airTurnBlend = 1.0f;
 		}

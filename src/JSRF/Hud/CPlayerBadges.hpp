@@ -24,21 +24,6 @@ extern UINT charIdToIcon_MAYBE[24];
 #include "../Mission/CRaceMarkers.hpp"
 extern ePLAYERCHARID someCharIdMapping[24];
 // A sprite file by offset: the texture of its mesh
-// Layout: stand-in (three views of a sprite file by offset that nothing uses)
-struct SpriteTexture_MAYBE {
-	BYTE pad_0x00[0x10];
-	int  texture;               // 0x10
-};
-struct SpriteMesh_MAYBE {
-	BYTE              pad_0x00[0x0C];
-	SpriteTexture_MAYBE * unused_0x0C;
-};
-struct SpriteFile_MAYBE {
-	void *         vtable;
-	void *         unused_0x04;
-	SpriteMesh_MAYBE * mesh;       // 0x08
-};
-
 // The places of the badges: three floats per (badge + 4 * layout), twelve bytes each
 extern const float g_badgePlateOffsets[][3];
 extern const float g_badgeIconOffsets[][3];

@@ -50,12 +50,11 @@ CSprayRing::CSprayRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 
 // Address: 0x000EB200
 // Status: matching
-// Quality: stand-in (the radius is stored through DWORD casts)
 // Grows the ring; after 300 frames deletes the action and its children, from
 // 200 on fades it out, and while it is visible puts the spheres on it.
 void CSprayRing::Exec0Default() {
 	float radius = this->radiusFade.x + 1.1574074f;
-	*(DWORD *)&this->radiusFade.x = *(DWORD *)&radius;
+	this->radiusFade.x = radius;
 	if (radius > 300.0f) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -89,7 +88,6 @@ CSprayRing::~CSprayRing() {
 
 // Address: 0x000EAE40
 // Status: matching
-// Quality: stand-in (the radius and fade are copied into the constants through DWORD casts)
 // Slot 3: in the pass 11 draws the model, with the vertex shader of CMusashi
 // that the context 0x548 holds, at the place of the action.
 void CSprayRing::DrawListDefault(unsigned phase) {
@@ -106,11 +104,11 @@ void CSprayRing::DrawListDefault(unsigned phase) {
 			first.x = 0.0f;
 			first.y = 0.0f;
 			first.z = 0.0f;
-			*(DWORD *)&first.w = *(DWORD *)&this->radiusFade.x;
+			first.w = this->radiusFade.x;
 			second.x = 1.0f;
 			second.y = 1.0f;
 			second.z = 1.0f;
-			*(DWORD *)&second.w = *(DWORD *)&this->radiusFade.y;
+			second.w = this->radiusFade.y;
 			shader->SetShaderConstant(0, &first, 1);
 			shader->SetShaderConstant(1, &second, 1);
 			shader->SetShaderConstant(2, NULL, 2);

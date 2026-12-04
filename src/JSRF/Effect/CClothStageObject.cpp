@@ -243,7 +243,7 @@ void CClothStageObject::DrawListDefault(unsigned phase) {
 		SetTranslateTransformedCoord(&this->position.x);
 		RotateCoord(this->angles, 0);
 		ScaleCoord(this->scale);
-		this->visibility = TestModelVisible((Progress *)this->model, &this->depth);
+		this->visibility = TestModelVisible(this->model, &this->depth);
 		if (this->visibility != 2 && this->visibility != 3) {
 			this->visible = 1;
 		}

@@ -1420,7 +1420,7 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 		dst[3] = g_profKModeSettings[layout->professorKMode][3];
 		charIdsInPlayCnt = 0;
 		TearDown();
-		SetFadeEndColour(0, 0.016666668f);
+		SetFadeEndColour(0, (1.0f / 60.0f));
 		g_lpActMan->SetGlobal((eGLOBAL)10, 0);
 	}
 	return setupProgress;

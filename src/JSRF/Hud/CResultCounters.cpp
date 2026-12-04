@@ -94,7 +94,7 @@ void CResultCounters::ResetRows() {
 
 // Address: 0x0010FFD0
 // Status: matching
-// Quality: stand-in (slide cleared through a DWORD cast, and the blanking loop walks a pointer compared with cursor[-2])
+// Quality: stand-in (the blanking loop walks a pointer compared with cursor[-2])
 // The digit step clears slide and counter before incrementing current, and the blanking loop walks
 // a copy of next (next itself stays in the dead argument's slot), as in CTotalCounter::Exec0Default.
 // Original defect: digits[digit] is read before checking whether digit is negative;
@@ -104,7 +104,7 @@ void CResultCounters::StepRow(int row) {
 		this->rows[row].counter++;
 		this->rows[row].slide = ((float)this->rows[row].counter * 0.2f) * g_fontSheets[0].cellHeight;
 		if (this->rows[row].counter >= 5) {
-			*(DWORD *)&this->rows[row].slide = 0;
+			this->rows[row].slide = 0.0f;
 			this->rows[row].counter = 0;
 			this->rows[row].current++;
 			if (this->rows[row].current > 9) {

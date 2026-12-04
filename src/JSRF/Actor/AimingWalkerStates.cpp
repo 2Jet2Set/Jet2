@@ -5,7 +5,6 @@ The object after CAimingWalker: the order the compiler emits CAimingWalker in en
 #include <string.h>
 #include "CAimingWalker.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 extern AimingWalkerState g_aimingStates[13];
 

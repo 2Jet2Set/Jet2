@@ -334,10 +334,10 @@ void CLapMarkers::DrawListDefault(unsigned phase) {
 			if (this->sprites[i] != NULL && this->icons[i] != NULL && this->kinds[i] != 0) {
 				DWORD material;
 				PushMatrix();
-				g_pMGameGLInterface->GetMaterialPart(((Progress *)this->sprites[i])->meshes->parts->texture, 1, &material);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[i])->meshes->parts->texture, 1, this->colours[i]);
+				g_pMGameGLInterface->GetMaterialPart(this->sprites[i]->meshes->parts->texture, 1, &material);
+				g_pMGameGLInterface->SetMaterialPart(this->sprites[i]->meshes->parts->texture, 1, this->colours[i]);
 				this->sprites[i]->Draw(this->animations[i], this->progress[i]);
-				g_pMGameGLInterface->SetMaterialPart(((Progress *)this->sprites[i])->meshes->parts->texture, 1, material);
+				g_pMGameGLInterface->SetMaterialPart(this->sprites[i]->meshes->parts->texture, 1, material);
 				PopMatrix();
 				PushMatrix();
 				this->icons[i]->Animate((Motion *)this->iconAnims[i], this->progress[i]);

@@ -587,7 +587,6 @@ D3DCOLOR CStageRegions::PackRgb(float * colour) {
 
 // Address: 0x0006AF00
 // Status: matching
-// Quality: stand-in (the animation frames cleared through DWORD casts of the floats)
 // The rail entries are indexed in place (a pointer local loads the offset
 // before forming the entry address).
 // Relocates the offsets of the stage file and allocates the model tables.
@@ -670,7 +669,7 @@ StageBin::StageBin(void * stgBinBuf) {
 			this->progresses[i][k] = NULL;
 			this->textures[i][k] = NULL;
 			this->textureAnims[i][k] = NULL;
-			*(DWORD *)&this->animFrames[i][k] = 0;
+			this->animFrames[i][k] = 0.0f;
 		}
 	}
 	for (i = 0; i < 10; i++) {

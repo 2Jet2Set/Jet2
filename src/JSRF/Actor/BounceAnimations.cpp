@@ -8,7 +8,6 @@ they would come out with its first functions, not behind its last.
 #include "CBounceMachine.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // The animation functions by animation number (0x00217AB8)
 // Address: 0x00217AB8
@@ -34,7 +33,7 @@ static int g_animationSubstitutes[33] = {
 // Status: matching
 // The first state of the object in CPlayerPoint_MAYBE: fades in.
 void CPlayerPoint_MAYBE::FadeIn() {
-	this->scale = this->scale + 0.033333335f;
+	this->scale = this->scale + (1.0f / 30.0f);
 	if (this->scale >= 1.0f) {
 		this->scale = 1.0f;
 		this->state = 1;
@@ -69,7 +68,7 @@ void CPlayerPoint_MAYBE::StayAtPlayer() {
 // Status: matching
 // The last state: fades out and deletes the object.
 void CPlayerPoint_MAYBE::FadeOut() {
-	this->scale = this->scale - 0.033333335f;
+	this->scale = this->scale - (1.0f / 30.0f);
 	if (this->scale <= 0.0f) {
 		this->scale = 0.0f;
 		this->SetDelete(this);

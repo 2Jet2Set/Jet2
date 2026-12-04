@@ -151,7 +151,7 @@ HRESULT __stdcall CEventGroup::GetChild(const char * name, UINT index, CEventGro
 				UINT found = 0;
 				hr = E_FAIL;
 				for (std::vector<CEventGroup *>::iterator it = this->children.begin(); it != this->children.end(); ++it) {
-					CEventGroup * child = (CEventGroup *)*it;
+					CEventGroup * child = *it;
 					if (child != NULL) {
 						if (child->name.compare(name) == 0) {
 							if (found == index) {
@@ -278,7 +278,7 @@ HRESULT __stdcall CEventGroup::Wait(DWORD milliseconds, DWORD * which) {
 		if (this->children.size() != 0) {
 			std::vector<void *> handles;
 			this->CollectHandles(&handles);
-			DWORD r = WaitForMultipleObjectsEx(handles.size(), (HANDLE *)&handles[0], FALSE, milliseconds, TRUE);
+			DWORD r = WaitForMultipleObjectsEx(handles.size(), &handles[0], FALSE, milliseconds, TRUE);
 			if (r <= handles.size()) {
 				if (which != NULL) {
 					*which = r;

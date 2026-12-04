@@ -240,7 +240,6 @@ BOOL CCacheBuilder::cacheTablePathExists(UINT index) {
 
 // Address: 0x00024E70
 // Status: matching
-// Quality: stand-in (the file flag is written as 0x20000000, which is FILE_FLAG_NO_BUFFERING)
 // Creates the marker file of the table being worked on.
 BOOL CCacheBuilder::writeCacheCheckpoint() {
 	char pathBuf[260];
@@ -249,7 +248,7 @@ BOOL CCacheBuilder::writeCacheCheckpoint() {
 	} else {
 		strcpy(pathBuf, "Z:\\Media\\Cache\\JSRF_CACHE_COMPLETE.CMP");
 	}
-	HANDLE f = CreateFile(pathBuf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x20000000, NULL);
+	HANDLE f = CreateFile(pathBuf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_NO_BUFFERING, NULL);
 	if (f != INVALID_HANDLE_VALUE) {
 		CloseHandle(f);
 		return TRUE;

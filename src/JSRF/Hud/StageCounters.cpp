@@ -65,7 +65,7 @@ CStageCounters::~CStageCounters() {
 // Status: matching
 // Wraps the timer at half a second and steps the animations while the 0x1167 object exists.
 void CStageCounters::Exec0CoveredPause() {
-    this->timer = this->timer + 0.016666668f;
+    this->timer = this->timer + (1.0f / 60.0f);
     if (this->timer >= 0.5f) this->timer = 0.0f;
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner != NULL) {
@@ -102,26 +102,26 @@ void CStageCounters::DrawListCoveredPause(unsigned pass) {
         if (this->panelBottom_MAYBE != NULL) this->panelBottom_MAYBE->Draw(NULL, 0.0f);
         if (this->counterIcon != NULL) this->counterIcon->Draw(this->animation1, this->frame1);
         if (this->pageSprite0 != NULL) {
-            if (!owner->IsItemEnabled(0, 3)) ((Progress *)this->pageSprite0)->SetPartColour(0xFF505050);
-            else if (this->page == 0) ((Progress *)this->pageSprite0)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 3)) this->pageSprite0->SetPartColour(0xFF505050);
+            else if (this->page == 0) this->pageSprite0->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite0->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 3) || this->page == 0) ((Progress *)this->pageSprite0)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 3) || this->page == 0) this->pageSprite0->SetPartColour(0xFFFFFFFF);
         }
         if (this->pageSprite1 != NULL) {
-            if (!owner->IsItemEnabled(0, 4)) ((Progress *)this->pageSprite1)->SetPartColour(0xFF505050);
-            else if (this->page == 1) ((Progress *)this->pageSprite1)->SetPartColour(alpha | 0xFFFFFF00);
+            if (!owner->IsItemEnabled(0, 4)) this->pageSprite1->SetPartColour(0xFF505050);
+            else if (this->page == 1) this->pageSprite1->SetPartColour(alpha | 0xFFFFFF00);
             this->pageSprite1->Draw(NULL, 0.0f);
-            if (!owner->IsItemEnabled(0, 4) || this->page == 1) ((Progress *)this->pageSprite1)->SetPartColour(0xFFFFFFFF);
+            if (!owner->IsItemEnabled(0, 4) || this->page == 1) this->pageSprite1->SetPartColour(0xFFFFFFFF);
         }
         if (this->spareSprite2_MAYBE != NULL) this->spareSprite2_MAYBE->Draw(NULL, 0.0f);
         if (this->introSprite != NULL) {
             PushMatrix();
             SetTranslateTransformed(9.0f, -19.0f, 0.0f);
             Scale(0.5f, 0.5f, 1.0f);
-            float saved = ((float *)this->introSprite)[0x58 / 4];
-            ((float *)this->introSprite)[0x58 / 4] = -1.0f;
+            float saved = ((float *)this->introSprite)[22];
+            ((float *)this->introSprite)[22] = -1.0f;
             this->introSprite->Draw(this->introAnim, this->introFrame);
-            ((float *)this->introSprite)[0x58 / 4] = saved;
+            ((float *)this->introSprite)[22] = saved;
             PopMatrix();
         }
         if (owner->toggle == 0 && StageIndex(owner->stageId) != 2 && StageIndex(owner->stageId) != 7) {

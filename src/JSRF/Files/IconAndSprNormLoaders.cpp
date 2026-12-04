@@ -88,7 +88,6 @@ void * FileManager::getCurrentCharIcon_MAYBE(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033C50
 // Status: matching
-// Quality: stand-in (the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icon of one character (D:\Media\Disp\charicon\charNN.dat):
 // a tree of sections, read in steps. The first section holds the two textures, the second
 // three data tables (copied), the third three models (built over the data of the
@@ -194,8 +193,8 @@ BOOL FileManager::readCharIcon() {
 			}
 			icon = icon->next;
 		}
-		this->pendingIcon = (CharIconRecord *)operator new(0x30);
-		memset(this->pendingIcon, 0, 0x30);
+		this->pendingIcon = (CharIconRecord *)operator new(sizeof(CharIconRecord));
+		memset(this->pendingIcon, 0, sizeof(CharIconRecord));
 		this->pendingIcon->id = this->iconId;
 		this->pendingIcon->current = FALSE;
 		wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", this->pendingIcon->id);
@@ -281,7 +280,6 @@ void FileManager::freeCharIcon(UINT id) {
 
 // Address: 0x00034200
 // Status: matching
-// Quality: stand-in (the icon allocated and cleared by the number 0x30, not by sizeof)
 // Reader of the character icons of the current players (the same icon loader as 0x33C50
 // in the states 0 to 9, see there for the states that fall through): the state 10 takes
 // the players one after another (iconId is the player index, up to 0x20 as in the original)
@@ -385,8 +383,8 @@ BOOL FileManager::readCurrentCharIcon_MAYBE() {
 			if (charId != 0xFFFFFFFF) {
 				UINT icon = charIdToIcon_MAYBE[someCharIdMapping[charId]];
 				if (!this->checkCharIcon(icon)) {
-					this->pendingIcon = (CharIconRecord *)operator new(0x30);
-					memset(this->pendingIcon, 0, 0x30);
+					this->pendingIcon = (CharIconRecord *)operator new(sizeof(CharIconRecord));
+					memset(this->pendingIcon, 0, sizeof(CharIconRecord));
 					this->pendingIcon->id = icon;
 					this->pendingIcon->current = TRUE;
 					wsprintf(path, "D:\\Media\\Disp\\charicon\\char%02d.dat", this->pendingIcon->id);

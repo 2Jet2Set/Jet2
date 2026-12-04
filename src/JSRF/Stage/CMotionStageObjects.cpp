@@ -232,7 +232,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 					SetTranslateTransformedCoord(&this->objects[i].position.x);
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 						this->objects[i].visible = 1;
 						if (this->objects[i].model != NULL) {
@@ -377,14 +377,14 @@ void CMotionStageObjects::PlaceEntry(UINT index) {
 	StoreMatrix(this->objects[index].matrix);
 	switch (this->objects[index].kind) {
 	default:
-		this->objects[index].visibility = TestModelVisible((Progress *)this->objects[index].model, &this->objects[index].depth);
+		this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
 		break;
 	case 1:
-		((Progress *)this->objects[index].model)->Animate(this->objects[index].activeMotion, 0.0f);
+		this->objects[index].model->Animate(this->objects[index].activeMotion, 0.0f);
 		PopMatrix();
 		PushMatrix();
 		LoadMatrix((float *)((Progress *)this->objects[index].model)->matrices);
-		this->objects[index].visibility = TestModelVisible((Progress *)this->objects[index].model, &this->objects[index].depth);
+		this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
 		break;
 	}
 	PopMatrix();
@@ -404,8 +404,8 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	RotateCoord(this->objects[index].angles, 0);
 	RotateY(this->objects[index].turnAngle);
 	ScaleCoord(this->objects[index].scale);
-	int visible = TestModelVisible((Progress *)this->objects[index].model, &this->objects[index].depth);
-	((Progress *)this->objects[index].model)->Animate(this->objects[index].activeMotion, this->objects[index].frame);
+	int visible = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
+	this->objects[index].model->Animate(this->objects[index].activeMotion, this->objects[index].frame);
 	PopMatrix();
 	PushMatrix();
 	LoadMatrix((float *)((Progress *)this->objects[index].model)->matrices);
@@ -416,7 +416,7 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	PopMatrix();
 	MultiMatrix(turned);
 	StoreMatrix(this->objects[index].matrix);
-	this->objects[index].visibility = TestModelVisible((Progress *)this->objects[index].model, &this->objects[index].depth);
+	this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
 	if (this->objects[index].visibility == 0 || this->objects[index].visibility == 1 || visible == 0 || visible == 1) {
 		this->objects[index].visible = 1;
 	}
@@ -869,7 +869,7 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 		this->SetDeleteChild(this->m_lpChild);
 		break;
 	}
-	PoseTreeAdded((ProgressMesh *)this->objects[index].model->meshes, this->objects[index].blend, 0, this->objects[index].motion, frame, this->objects[index].motion2, frame2);
+	PoseTreeAdded(this->objects[index].model->meshes, this->objects[index].blend, 0, this->objects[index].motion, frame, this->objects[index].motion2, frame2);
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->objects[index].position.x);
 	RotateCoord(this->objects[index].angles, 0);
@@ -877,9 +877,9 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 	g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].blend, 0.0f);
 	PopMatrix();
 	g_collisionManager.registerObjectCollisions(&this->objects[index].collisionEntry);
-	PoseTreeAdded((ProgressMesh *)this->objects[index].model->meshes, this->objects[index].blend, 0, this->objects[index].motion, this->objects[index].frame, this->objects[index].motion2, this->objects[index].frame2);
+	PoseTreeAdded(this->objects[index].model->meshes, this->objects[index].blend, 0, this->objects[index].motion, this->objects[index].frame, this->objects[index].motion2, this->objects[index].frame2);
 	if (this->objects[index].rails != NULL) {
-		((Progress *)this->objects[index].model)->Animate(this->objects[index].blend, 0.0f);
+		this->objects[index].model->Animate(this->objects[index].blend, 0.0f);
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->objects[index].position.x);
 		RotateCoord(this->objects[index].angles, 0);

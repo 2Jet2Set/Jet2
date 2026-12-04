@@ -200,7 +200,7 @@ void CFlyingModel::MoveAlongCurve() {
 		this->SetDeleteChild(this->m_lpChild);
 		break;
 	case 3:
-		this->t += 0.016666668f;
+		this->t += (1.0f / 60.0f);
 		if (this->t >= 1.0f) {
 			this->t = 1.0f;
 			this->state = 6;
@@ -254,7 +254,7 @@ void CFlyingModel::UpdateLaunch() {
 		break;
 	}
 	case 5:
-		this->alpha -= 0.033333335f;
+		this->alpha -= (1.0f / 30.0f);
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
 			this->state = 6;

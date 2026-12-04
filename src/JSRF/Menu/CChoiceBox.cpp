@@ -98,7 +98,7 @@ void CChoiceBox::Exec0Default() {
 		}
 		break;
 	}
-	this->alpha += 0.016666668f;
+	this->alpha += (1.0f / 60.0f);
 	if (this->alpha >= 0.5f) {
 		this->alpha = 0.0f;
 	}

@@ -758,7 +758,6 @@ HRESULT __stdcall CRiffChunk::GetPosition(int * position) {
 
 // Address: 0x00173DB0
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x30 where sizeof belongs)
 // Slot 10: reads from the data of the chunk at the read position (flag 8 starts at the
 // beginning). With flag 0x10 a short read is filled up with the silence byte of the file object.
 HRESULT __stdcall CRiffChunk::Read(void * buffer, DWORD size, DWORD * done, DWORD flags) {
@@ -787,7 +786,7 @@ HRESULT __stdcall CRiffChunk::Read(void * buffer, DWORD size, DWORD * done, DWOR
 				IFileStream * stream = this->stream;
 				DWORD missing = size - read;
 				memset(&desc, 0, sizeof(desc));
-				desc.size = 0x30;
+				desc.size = sizeof desc;
 				desc.flags = 0x20;
 				hr = stream->GetParams(&desc);
 				if (hr >= 0) {

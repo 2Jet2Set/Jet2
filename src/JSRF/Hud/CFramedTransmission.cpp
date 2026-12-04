@@ -16,17 +16,6 @@ static of this object (the next object has g_transmissionRows).
 #include "../../MUSASHI/MMath.hpp"
 
 // The length of a string, as the original inlines it (the end is formed from the start + 1)
-// Layout: stand-in (a helper nothing calls)
-inline int StrLen(char * s) {
-	char * p = s;
-	char * t = p + 1;
-	char c;
-	do {
-		c = *p++;
-	} while (c != 0);
-	return p - t;
-}
-
 // Address: 0x00258898
 static DJKTransmissionInfo * g_transmissionTable;
 

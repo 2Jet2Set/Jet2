@@ -346,7 +346,7 @@ void CShards::DrawListDefault(unsigned phase) {
 				RotateCoord(this->objects[i].angles, 0);
 				ScaleCoord(this->objects[i].scale);
 				StoreMatrix(this->objects[i].matrix);
-				this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+				this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 				if (this->objects[i].visibility != 2 && this->objects[i].visibility != 3) {
 					this->objects[i].inView_MAYBE = 1;
 				}
@@ -358,7 +358,7 @@ void CShards::DrawListDefault(unsigned phase) {
 				SetTranslateTransformedCoord(&this->objects[i].position.x);
 				RotateCoord(this->objects[i].angles, 0);
 				ScaleCoord(this->objects[i].scale);
-				this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+				this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 				if (this->objects[i].visibility != 2 && this->objects[i].visibility != 3) {
 					this->objects[i].inView_MAYBE = 1;
 					if (this->objects[i].model != NULL) {

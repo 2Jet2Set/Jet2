@@ -297,7 +297,6 @@ void CCharacterSelectOverlay::State3() {
 
 // Address: 0x0011AC50
 // Status: matching
-// Quality: stand-in (the portraits are cast to their own type for SetPartColour)
 // Draws the previous, the current and the next unlocked character: a portrait and the name
 // each, and for the current one the seven stat bars with their names.
 void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
@@ -346,9 +345,9 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 			SetTranslateTransformedCoord(this->portraits[cell->id]->meshes->nodeMatrix.m);
 			Scale(0.6f, 0.6f, 1.0f);
 			TranslateTransformed(this->portraits[cell->id]->meshes->nodeMatrix.m);
-			((Progress *)this->portraits[cell->id])->SetPartColour(0xFF323232);
+			this->portraits[cell->id]->SetPartColour(0xFF323232);
 			this->portraits[cell->id]->Draw(NULL, 0.0f);
-			((Progress *)this->portraits[cell->id])->SetPartColour(0xFF94FFDB);
+			this->portraits[cell->id]->SetPartColour(0xFF94FFDB);
 			PopMatrix();
 		}
 		float width = TextStringWidth(0.6f, charNames[g_Language.Get()][someCharIdArray[cell->id]]) * 0.5f;
@@ -357,9 +356,9 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 			PushMatrix();
 			TranslateTransformed(this->portraits[this->cells[this->cursor].id]->meshes->nodeMatrix.m);
 			SetTranslateTransformed(32.0f, -39.0f, -2.0f);
-			((Progress *)this->portraits[this->cells[this->cursor].id])->SetPartColour(0xFF323232);
+			this->portraits[this->cells[this->cursor].id]->SetPartColour(0xFF323232);
 			this->portraits[this->cells[this->cursor].id]->Draw(NULL, 0.0f);
-			((Progress *)this->portraits[this->cells[this->cursor].id])->SetPartColour(0xFF94FFDB);
+			this->portraits[this->cells[this->cursor].id]->SetPartColour(0xFF94FFDB);
 			PopMatrix();
 		}
 		for (int i = 0; i < 7; i++) {
@@ -394,9 +393,9 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 			SetTranslateTransformedCoord(this->portraits[cell->id]->meshes->nodeMatrix.m);
 			Scale(0.6f, 0.6f, 1.0f);
 			TranslateTransformed(this->portraits[cell->id]->meshes->nodeMatrix.m);
-			((Progress *)this->portraits[cell->id])->SetPartColour(0xFF323232);
+			this->portraits[cell->id]->SetPartColour(0xFF323232);
 			this->portraits[cell->id]->Draw(NULL, 0.0f);
-			((Progress *)this->portraits[cell->id])->SetPartColour(0xFF94FFDB);
+			this->portraits[cell->id]->SetPartColour(0xFF94FFDB);
 			PopMatrix();
 		}
 		width = TextStringWidth(0.6f, charNames[g_Language.Get()][someCharIdArray[cell->id]]) * 0.5f;
@@ -435,7 +434,7 @@ void CCharacterSelectOverlay::ConfirmCharacter() {
 // Cancel: fades out (state 6).
 void CCharacterSelectOverlay::CancelSelect() {
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
-		SetFadeEndColour(0xFF000000, 0.016666668f);
+		SetFadeEndColour(0xFF000000, (1.0f / 60.0f));
 		this->state = 6;
 	}
 }
@@ -577,11 +576,10 @@ extern char * g_statNamesGerman[7];
 extern char * g_statNamesFrench[7];
 extern char * g_statNamesSpanish[7];
 // Address: 0x0022549C
-// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** statNames[5] = {
-	(char * *)g_statNamesJapanese,
-	(char * *)g_statNamesEnglish,
-	(char * *)g_statNamesFrench,
-	(char * *)g_statNamesGerman,
-	(char * *)g_statNamesSpanish
+	g_statNamesJapanese,
+	g_statNamesEnglish,
+	g_statNamesFrench,
+	g_statNamesGerman,
+	g_statNamesSpanish
 };

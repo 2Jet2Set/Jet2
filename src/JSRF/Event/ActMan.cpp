@@ -62,9 +62,9 @@ CActMan::CActMan(unsigned * instance, unsigned window) {
 	initInputs_MAYBE();
 
 	// setup members
-	this->m_lpCamRoot = (CDrawBase *)0x0;
+	this->m_lpCamRoot = 0x0;
 	this->m_lplpCamPtr = &this->m_lpCamRoot;
-	this->m_lpDrawRoot = (CActBase *)0x0;
+	this->m_lpDrawRoot = 0x0;
 	this->m_lplpDrawPtr = &this->m_lpDrawRoot;
 	this->m_bUseFallbackBgColor = 0;
 	this->m_BgColorFallback = 0;

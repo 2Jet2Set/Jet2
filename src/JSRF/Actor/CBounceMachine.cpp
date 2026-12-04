@@ -17,7 +17,6 @@ that, so they open the next object (BounceAnimations.cpp).
 #include "CBounceMachine.hpp"
 #include "../Files/Files.hpp"
 
-// Layout: stand-in (the angles are reached as an int array through a cast macro)
 
 // The mark of the tag and the tag that the machine registers
 // Address: 0x002177D0
@@ -181,7 +180,7 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 	helper->owner = owner;
 	helper->params = (MissionStateParams *)&g_bounceHelperParams;
 	owner->walker = (CMissionMachine_MAYBE *)machine;
-	owner->flockState_MAYBE = (CMissionMachine_MAYBE *)helper;
+	owner->flockState_MAYBE = helper;
 	owner->first = NULL;
 	owner->callback = RequestBounceSound;
 }
@@ -334,7 +333,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 
 // Address: 0x000DCFF0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -384,19 +383,19 @@ void CBounceMachine::Draw(unsigned phase) {
 		if (this->owner->flags & 0x8000) {
 			g_missionGeometry->DrawTagProgress(this->tag);
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom;
-		*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom;
+		model->tagGlowTo_MAYBE = this->tagGlowTo;
 		model->alphaOverride = this->light * model->alphaOverride;
-		*(DWORD *)&model->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		model->stage1AlphaOffset = this->lightValue_MAYBE;
 		model->Draw(this->pose1, 0.0f);
 		this->models[this->index1]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index1]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index1]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index1]->DrawAt(this->models[0]);
 		this->models[this->index2]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index2]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index2]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index2]->DrawAt(this->models[0]);
 		this->models[this->index3]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index3]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index3]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index3]->DrawAt(this->models[0]);
 		PopMatrix();
 		if (this->fade == 2 || this->fade == 1) {
@@ -411,7 +410,7 @@ void CBounceMachine::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -451,19 +450,19 @@ void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 			this->models[this->index2]->flags &= ~0x10;
 			this->models[this->index3]->flags &= ~0x10;
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom;
-		*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom;
+		model->tagGlowTo_MAYBE = this->tagGlowTo;
 		model->alphaOverride = this->light * model->alphaOverride;
-		*(DWORD *)&model->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		model->stage1AlphaOffset = this->lightValue_MAYBE;
 		model->Draw(0, 0);
 		this->models[this->index1]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index1]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index1]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index1]->DrawAt(this->models[0]);
 		this->models[this->index2]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index2]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index2]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index2]->DrawAt(this->models[0]);
 		this->models[this->index3]->alphaOverride = model->alphaOverride;
-		*(DWORD *)&this->models[this->index3]->stage1AlphaOffset = *(DWORD *)&this->lightValue_MAYBE;
+		this->models[this->index3]->stage1AlphaOffset = this->lightValue_MAYBE;
 		this->models[this->index3]->DrawAt(this->models[0]);
 		PopMatrix();
 		if (this->fade == 2 || this->fade == 1) {
@@ -1127,7 +1126,6 @@ void CBounceMachine::State33() {
 
 // Address: 0x000DE510
 // Status: matching
-// Quality: stand-in (the hit cast to its own type, and its depth written through a float cast)
 // The contact of kind 9 (a wall hit from the side or from the front): takes
 // the direction away from the wall as the push, picks the bounce by the angle
 // between the push and the direction in which the owner faces (0.7 is about
@@ -1143,7 +1141,7 @@ void CBounceMachine::BounceOffWall() {
 		}
 		return;
 	found:
-		ColliderResult * contact = (ColliderResult *)hit;
+		ColliderResult * contact = hit;
 		vInverse(&this->push, &contact->normal);
 		this->push.y = 0.0f;
 		if (this->push.x == 0.0f && this->push.z == 0.0f) {
@@ -1169,7 +1167,7 @@ void CBounceMachine::BounceOffWall() {
 			}
 		}
 		this->owner->speed = 1.388888836f;
-		float * depth = (float *)&hit->depth;
+		float * depth = &hit->depth;
 		if (*depth < 0.0f || *depth > this->sphereQuery.collider->parts[0].sphere.w) {
 			*depth = this->sphereQuery.collider->parts[0].sphere.w;
 		}
@@ -1187,7 +1185,6 @@ void CBounceMachine::BounceOffWall() {
 
 // Address: 0x000DE6C0
 // Status: matching
-// Quality: stand-in (the hit cast to its own type)
 // The contact of kind 0 (the ground or a wall that the owner walks into): the
 // owner is pushed back by the contact, or, when it runs fast into it, bounces
 // the same way as for kind 9. The speed starts at 0 so that one test decides
@@ -1209,7 +1206,7 @@ found:
 	if (!(this->owner->flags & 0x1000000)) {
 		this->owner->flags |= 0x800;
 	}
-	ColliderResult * contact = (ColliderResult *)hit;
+	ColliderResult * contact = hit;
 	g_missionGeometry->ReflectContact(&this->push, contact, 0.0f, 1.0f);
 	float speed = 0.0f;
 	if (this->push.x != 0.0f || this->push.z != 0.0f) {

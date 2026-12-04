@@ -587,14 +587,14 @@ CChaseWalker_MAYBE::CChaseWalker_MAYBE(CFlock * owner) {
 	EnemyModel * glow = (EnemyModel *)this->parts[3];
 	glow->tagGlowFrom_MAYBE = 100.0f;
 	glow->tagGlowTo_MAYBE = 1.0f;
-	this->cloth1_MAYBE = new CClothGrid_MAYBE((Progress *)this->parts[12]);
+	this->cloth1_MAYBE = new CClothGrid_MAYBE(this->parts[12]);
 	this->cloth1_MAYBE->MakeGrid();
 	this->cloth1_MAYBE->gravity = 0;
 	*(float *)&this->cloth1_MAYBE->velocityScale = 0.6f;
 	*(float *)&this->cloth1_MAYBE->anchorPull = 0.08f;
 	this->cloth1_MAYBE->windStrength = 0;
 	this->cloth1_MAYBE->wobbleStrength = 0;
-	this->cloth2_MAYBE = new CClothGrid_MAYBE((Progress *)this->parts[13]);
+	this->cloth2_MAYBE = new CClothGrid_MAYBE(this->parts[13]);
 	this->cloth2_MAYBE->MakeGrid();
 	this->cloth2_MAYBE->gravity = 0;
 	*(float *)&this->cloth2_MAYBE->velocityScale = 0.6f;

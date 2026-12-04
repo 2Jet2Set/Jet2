@@ -150,11 +150,10 @@ HRESULT __stdcall CWindowedStream::Read(void * buffer, DWORD size, DWORD * done,
 
 // Address: 0x00177080
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x10 where sizeof(WindowDesc) is plainly meant)
 // Slot 10: sets the window (a description of size 0x10: flag 1 the start, flag 2 the end).
 HRESULT __stdcall CWindowedStream::SetWindow(StreamDesc * desc) {
 	if (this->inner != NULL) {
-		if (desc != NULL && desc->size == 0x10) {
+		if (desc != NULL && desc->size == sizeof(WindowDesc)) {
 			if (desc->flags & 1) {
 				this->start = desc->windowStart;
 			}
@@ -170,11 +169,10 @@ HRESULT __stdcall CWindowedStream::SetWindow(StreamDesc * desc) {
 
 // Address: 0x001770D0
 // Status: matching
-// Quality: stand-in (the description's size is the number 0x10 where sizeof(WindowDesc) is plainly meant)
 // Slot 11: gets the window (see slot 10).
 HRESULT __stdcall CWindowedStream::GetWindow(StreamDesc * desc) {
 	if (this->inner != NULL) {
-		if (desc != NULL && desc->size == 0x10) {
+		if (desc != NULL && desc->size == sizeof(WindowDesc)) {
 			if (desc->flags & 1) {
 				desc->windowStart = this->start;
 			}

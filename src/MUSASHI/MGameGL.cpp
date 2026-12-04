@@ -3765,11 +3765,10 @@ ULONG __stdcall GraphicsCOMChild::AddRef() {
 
 // Address: 0x00152170
 // Status: matching
-// Quality: stand-in (the ramp is allocated with the number 0x300 where sizeof belongs)
 // Saves the gamma ramp of the device (restored by setGammaRamp when the graphics object goes).
 HRESULT CMGameGL::SaveGammaRamp(MGLCLASS * params) {
 	g_gammaRamp = 0;
-	D3DGAMMARAMP * ramp = (D3DGAMMARAMP *)GlobalAlloc(0x40, 0x300);
+	D3DGAMMARAMP * ramp = (D3DGAMMARAMP *)GlobalAlloc(GPTR, sizeof(D3DGAMMARAMP));
 	if (ramp != 0) {
 		D3DDevice_GetGammaRamp(ramp);
 		g_gammaRamp = ramp;

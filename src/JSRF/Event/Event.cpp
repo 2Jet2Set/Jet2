@@ -57,14 +57,12 @@ void CloseFile(HANDLE hFile) {
 
 // Address: 0x00024390
 // Status: matching
-// Quality: stand-in (MEM_COMMIT | MEM_RESERVE and PAGE_READWRITE written as numbers)
 void * AllocVirtual(DWORD size) {
-	return VirtualAlloc(NULL, size, 0x3000, 4);
+	return VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 }
 
 // Address: 0x000243B0
 // Status: matching
-// Quality: stand-in (MEM_RELEASE written as a number)
 void virtualFree(void * ptr) {
-	VirtualFree(ptr, 0, 0x8000);
+	VirtualFree(ptr, 0, MEM_RELEASE);
 }

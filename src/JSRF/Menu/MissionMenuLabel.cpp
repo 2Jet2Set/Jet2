@@ -48,7 +48,7 @@ MissionMenuLabel::~MissionMenuLabel() {
 // Counts the timer up and wraps it at half a second; a change of the mode of the parent starts
 // it again.
 void MissionMenuLabel::Exec0Default() {
-	this->timer = this->timer + 0.016666668f;
+	this->timer = this->timer + (1.0f / 60.0f);
 	if (this->timer >= 0.5f) {
 		this->timer = 0.0f;
 	}
@@ -83,20 +83,20 @@ void MissionMenuLabel::DrawListDefault(unsigned phase) {
 		}
 		if (this->sprite2 != NULL) {
 			if (owner->mode == 0) {
-				((Progress *)this->sprite2)->SetPartColour(alpha | 0xFFFFFF00);
+				this->sprite2->SetPartColour(alpha | 0xFFFFFF00);
 			}
 			this->sprite2->Draw(NULL, 0.0f);
 			if (owner->mode == 0) {
-				((Progress *)this->sprite2)->SetPartColour(0xFFFFFFFF);
+				this->sprite2->SetPartColour(0xFFFFFFFF);
 			}
 		}
 		if (this->sprite1 != NULL) {
 			if (owner->mode == 1) {
-				((Progress *)this->sprite1)->SetPartColour(alpha | 0xFFFFFF00);
+				this->sprite1->SetPartColour(alpha | 0xFFFFFF00);
 			}
 			this->sprite1->Draw(NULL, 0.0f);
 			if (owner->mode == 1) {
-				((Progress *)this->sprite1)->SetPartColour(0xFFFFFFFF);
+				this->sprite1->SetPartColour(0xFFFFFFFF);
 			}
 		}
 		PopMatrix();

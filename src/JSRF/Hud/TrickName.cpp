@@ -57,7 +57,7 @@ void CTrickName::Exec0Default() {
 			}
 			break;
 		case 5:
-			this->alpha -= 0.033333335f;
+			this->alpha -= (1.0f / 30.0f);
 			if (this->alpha < 0.0f) {
 				this->alpha = 0.0f;
 				this->state = 6;

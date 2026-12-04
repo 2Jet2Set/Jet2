@@ -829,7 +829,6 @@ void CSysColiManager::RemoveNode(ObjectCollisionNode * node) {
 
 // Address: 0x00017940
 // Status: matching
-// Quality: stand-in (the float is copied through DWORD casts)
 // Adds a point (up to four) to the node of an object.
 // CPlayer's 0x8F044 converts the last argument from integer to float; its
 // bits are forwarded here with integer moves, without an x87 load/store.
@@ -841,7 +840,7 @@ void CSysColiManager::AddPoint(UINT id, int a, D3DVECTOR * v, float b) {
 				ObjectCollisionPoint * point = &node->points[n];
 				point->a = a;
 				point->v = *v;
-				*(DWORD *)&point->b = *(DWORD *)&b;
+				point->b = b;
 				node->pointCnt = node->pointCnt + 1;
 			}
 			return;

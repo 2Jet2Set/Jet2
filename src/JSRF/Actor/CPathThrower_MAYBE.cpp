@@ -230,7 +230,7 @@ CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 
 // Address: 0x000E3930
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -278,9 +278,9 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 		} else {
 			model->flags &= ~0x10;
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-		*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
-		*(DWORD *)&model->stage1AlphaOffset = *(DWORD *)&this->light;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+		model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
+		model->stage1AlphaOffset = this->light;
 		model->Draw(this->pose, 0.0f);
 		model->LoadMeshMatrix(2);
 		g_missionGeometry->DrawTagProgress(this->tag);
@@ -304,7 +304,7 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000E3BB0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -347,8 +347,8 @@ void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 		} else {
 			model->flags &= ~0x10;
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-		*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+		model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 		model->Draw(0, 0);
 		break;
 	}
@@ -417,7 +417,7 @@ void CPathThrower_MAYBE::UpdateCollision() {
 		return;
 	}
 	PushMatrix();
-	g_collisionManager.MoveObjectCollision(this->entry.collision, (struct Motion *)this->pose, 0.0f);
+	g_collisionManager.MoveObjectCollision(this->entry.collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 	if (!(this->flags & 0x2000)) {
 		this->models[0]->LoadMeshMatrix(2);
@@ -504,7 +504,7 @@ void CPathThrower_MAYBE::UpdatePose() {
 		PoseTree(this->models[0]->meshes, this->pose, 0, this->file->entries[0], blend, this->file->entries[1], weight);
 		addModOrClamp(this->file->entries[2], &this->secondFrame_MAYBE, 0.5f, FALSE);
 	} else if (this->finishBlend < 1.0f) {
-		this->finishBlend = this->finishBlend + 0.016666668f;
+		this->finishBlend = this->finishBlend + (1.0f / 60.0f);
 		PoseTreeBlend(this->models[0]->meshes, this->pose, 0, this->startPose, 0.0f, this->file->entries[3], 0.0f, this->finishBlend);
 	}
 }

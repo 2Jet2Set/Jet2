@@ -503,7 +503,7 @@ unsigned_:
 				return 0;
 			}
 			this->loaded[slot] = 1;
-			this->kind[slot] = *(BYTE *)g_vsTagHeader;
+			this->kind[slot] = *g_vsTagHeader;
 			return 1;
 		}
 		CloseHandle(hFile);
@@ -578,7 +578,7 @@ int CVersusTagSelect::ReadTagHeader(char drive, int index, int slot) {
 					return 0;
 				}
 				this->loaded[slot] = 1;
-				this->kind[slot] = *(BYTE *)g_vsTagHeader;
+				this->kind[slot] = *g_vsTagHeader;
 				return 1;
 			}
 			CloseHandle(hFile);

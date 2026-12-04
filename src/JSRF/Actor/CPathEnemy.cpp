@@ -174,7 +174,6 @@ void CPathEnemy::Exec1Default() {
 
 // Address: 0x000C74B0
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts)
 // Three-way if/else for the flag at 0x24 reproduces the original branches. The
 // call on the model is written in both branches of the 0x1000 test, with the model
 // in a local: VC7 then hoists its push 0 above the alpha store and loads the model
@@ -226,11 +225,11 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 			g_missionGeometry->DrawTagProgress(this->tag);
 		}
 		this->model->alphaOverride = this->fade * this->model->alphaOverride;
-		*(DWORD *)&this->model->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model->stage1AlphaOffset = this->light;
 		EnemyModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-			*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
+			model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+			model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 			model->Draw(this->pose1, 0.0f);
 		} else {
 			model->Draw(this->pose1, 0.0f);
@@ -249,7 +248,6 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 
 // Address: 0x000C7720
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts)
 // The call on the model is written in both branches, as in DrawListDefault.
 void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -281,12 +279,12 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 			this->model->flags &= ~0x10;
 		}
 		this->model->alphaOverride = this->fade * this->model->alphaOverride;
-		*(DWORD *)&this->model->stage1AlphaOffset = *(DWORD *)&this->light;
+		this->model->stage1AlphaOffset = this->light;
 		addModOrClamp(this->file->entries[15], &this->frame, 0.5f, FALSE);
 		EnemyModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			*(DWORD *)&model->tagGlowFrom_MAYBE = *(DWORD *)&this->tagGlowFrom_MAYBE;
-			*(DWORD *)&model->tagGlowTo_MAYBE = *(DWORD *)&this->tagGlowTo_MAYBE;
+			model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+			model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 			model->Draw(this->file->entries[15], this->frame);
 		} else {
 			model->Draw(this->file->entries[15], this->frame);
@@ -305,7 +303,6 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 
 // Address: 0x000C7910
 // Status: matching
-// Quality: stand-in (float members zeroed as DWORDs through casts)
 void CPathEnemy::Reset() {
 	this->FaceTarget();
 	this->lastPosition = this->origin;
@@ -317,10 +314,10 @@ void CPathEnemy::Reset() {
 	this->animationPhase = 0;
 	this->blendAnimation = 0;
 	this->overlay = 0;
-	*(DWORD *)&this->frame = 0;
-	*(DWORD *)&this->overlayFrame = 0;
-	*(DWORD *)&this->blendFrame = 0;
-	*(DWORD *)&this->secondFrame = 0;
+	this->frame = 0.0f;
+	this->overlayFrame = 0.0f;
+	this->blendFrame = 0.0f;
+	this->secondFrame = 0.0f;
 	this->angles.z = 0;
 	this->angles.x = 0;
 	this->state = 1;
@@ -844,7 +841,7 @@ void CPathEnemy::Vanish_MAYBE() {
 	if (++this->counter >= 4) {
 		this->counter = 0;
 		if (this->blinkCount & 1) {
-			*(DWORD *)&this->fade = *(DWORD *)&this->fadeTime;
+			this->fade = this->fadeTime;
 		} else {
 			*(DWORD *)&this->fade = scale;
 		}

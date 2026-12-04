@@ -14,7 +14,6 @@ top and the new one comes in from below.
 
 // Address: 0x0010A390
 // Status: matching
-// Quality: stand-in (corners of the label copied through DWORD casts)
 // Makes the counter for the given owner. Without a quad object (g_drawFactory refuses) the
 // action deletes itself. The label's corners are raw copies in the original's store order, each
 // sum before the copy of its result.
@@ -44,11 +43,11 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->frame[0].x = g_plateGlyphs_MAYBE[7].u0;
 		this->frame[0].y = g_plateGlyphs_MAYBE[7].v0;
 		this->frame[1].x = g_slotOffsets[7][0] + this->frame[0].x;
-		*(DWORD *)&this->frame[1].y = *(DWORD *)&this->frame[0].y;
-		*(DWORD *)&this->frame[2].x = *(DWORD *)&this->frame[0].x;
+		this->frame[1].y = this->frame[0].y;
+		this->frame[2].x = this->frame[0].x;
 		this->frame[2].y = g_slotOffsets[7][1] + this->frame[0].y;
-		*(DWORD *)&this->frame[3].x = *(DWORD *)&this->frame[1].x;
-		*(DWORD *)&this->frame[3].y = *(DWORD *)&this->frame[2].y;
+		this->frame[3].x = this->frame[1].x;
+		this->frame[3].y = this->frame[2].y;
 		this->frame[0].u = g_hudSlotGlyphs[10].u0;
 		this->frame[0].v = g_hudSlotGlyphs[10].v0;
 		this->frame[1].u = g_hudSlotGlyphs[10].u1;
@@ -119,7 +118,6 @@ void CScoreCounter::Exec0Default() {
 
 // Address: 0x0010A750
 // Status: matching
-// Quality: stand-in (corners of the digits copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the seven digits as glyph quads (the owner must show the counter:
 // bit 0x40000000 of its word at 0x16AC) and the label, in the viewport of the owner's player; a
 // digit that rolls is drawn twice, the old glyph leaving at the top and the new one coming in
@@ -152,11 +150,11 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 			if (this->quad->BeginBatch() >= 0) {
 				for (int i = 0; i < 7; i++) {
 					if (this->next[i] == -1) {
-						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_digitPositions[i][0];
-						*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_digitPositions[i][1];
+						this->vertices[0].x = g_digitPositions[i][0];
+						this->vertices[0].y = g_digitPositions[i][1];
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
@@ -170,11 +168,11 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						this->quad->WriteQuad(this->vertices, FALSE);
 					} else {
-						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_digitPositions[i][0];
+						this->vertices[0].x = g_digitPositions[i][0];
 						this->vertices[0].y = g_digitPositions[i][1] - this->slide;
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
@@ -187,11 +185,11 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						this->quad->WriteQuad(this->vertices, FALSE);
-						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_digitPositions[i][0];
+						this->vertices[0].x = g_digitPositions[i][0];
 						this->vertices[0].y = (g_digitPositions[i][1] + 19.0f) - this->slide;
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;

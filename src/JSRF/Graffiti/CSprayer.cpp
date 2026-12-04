@@ -325,7 +325,7 @@ BOOL CSprayer::TurnToNextPoint() {
 // Status: matching
 // Queues the collision object and the four spheres at the marks of the model.
 void CSprayer::QueueMarkColliders() {
-	g_collisionManager.MoveObjectCollision(this->collision, (struct Motion *)this->pose, 0.0f);
+	g_collisionManager.MoveObjectCollision(this->collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 	this->PlaceRails(this->model);
 	for (UINT i = 0; i < 4; i++) {

@@ -167,8 +167,8 @@ void CPauseWindow::DrawListDefault(unsigned pass) {
         if (this->background != NULL) {
             DWORD material0;
             DWORD material1;
-            g_pMGameGLInterface->GetMaterialPart(((Progress *)this->background)->meshes->parts->texture, 1, &material0);
-            g_pMGameGLInterface->GetMaterialPart(((Progress *)this->background)->meshes->parts->texture, 4, &material1);
+            g_pMGameGLInterface->GetMaterialPart(this->background->meshes->parts->texture, 1, &material0);
+            g_pMGameGLInterface->GetMaterialPart(this->background->meshes->parts->texture, 4, &material1);
             this->background->Draw(NULL, 0.0f);
         }
         g_pMGameGLInterface->SetDepthBias(-25.0f);
@@ -180,10 +180,10 @@ void CPauseWindow::DrawListDefault(unsigned pass) {
             PushMatrix();
             SetTranslateTransformed(9.0f, -19.0f, 0.0f);
             Scale(0.5f, 0.5f, 1.0f);
-            float saved = ((float *)this->introSprite)[0x58 / 4];
-            ((float *)this->introSprite)[0x58 / 4] = -1.0f;
+            float saved = ((float *)this->introSprite)[22];
+            ((float *)this->introSprite)[22] = -1.0f;
             this->introSprite->Draw(this->introAnim, this->introFrame);
-            ((float *)this->introSprite)[0x58 / 4] = saved;
+            ((float *)this->introSprite)[22] = saved;
             PopMatrix();
         }
         g_lightStack.PopPart();
