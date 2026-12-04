@@ -45,6 +45,10 @@ constructor passes `(lpParent, ActID, Flags)` to the base, and each mode of the 
   destructors call `~CActBase` directly. An empty user-declared destructor would store a vtable first.
 - Empty virtual members are written inline; the linker folds them into one shared no-op (0x11C90), which can also serve
   as a member-function table entry.
+- An action's event, freeze and pause slots that only call its own default (`Exec0Event` calling `Exec0Default`,
+  `DrawListFreezeCam` and `DrawListUncoveredPause` calling `DrawListDefault`) are each class's own: CActBase's are
+  empty. Some 120 are written in the class and some 160 as `inline` members at the end of the `.cpp`, which is where
+  their object emits them; the linker folds them all (0xB3DE0, 0xAECC0, 0xAEE80).
 - A member that ignores `this` is still a member: a caller that loads ecx before a call that looks `__stdcall` calls a
   `__thiscall` member (`CFlock::StopSoundHandle`, `CFlock::IsSoundHandlePlaying`; also 0xC62B0, 0xC6460, 0xC5B50, where
   only the caller shows it, by a temporary that avoids ecx before the call).

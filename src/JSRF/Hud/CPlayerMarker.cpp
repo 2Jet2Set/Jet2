@@ -433,7 +433,6 @@ void CMarkCamera::DrawListDefault(unsigned phase) {
 
 // Slots 4 to 6 and 12: folded into the identical bodies at 0x000AECC0,
 // 0x000AEE80 and 0x000B3DE0. Slot 15 is the empty default.
-// Layout: stand-in (the four forwarding slots defined inline at the end of the source file)
 inline void CPlayerMarker::Exec0Event() {
 	this->Exec0Default();
 }

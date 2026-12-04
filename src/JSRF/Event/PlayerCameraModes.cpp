@@ -355,7 +355,6 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 
 // Slot 15: not in this object's code; folded into the identical body at
 // 0x000B3DE0 (a virtual call of slot 3).
-// Layout: stand-in (a virtual defined inline outside the class, behind its users, for where it is emitted)
 inline void PlayerCamera::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -1075,7 +1074,6 @@ DWORD PlayerCamera::packVec4(D3DVECTOR4 * v) {
 }
 
 // Slot 12: not in this object's code; folded into the empty Nop1Arg.
-// Layout: stand-in (a virtual defined inline outside the class, behind its users, for where it is emitted)
 inline void PlayerCamera::DrawListFreezeCam(unsigned) {
 }
 
