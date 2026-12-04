@@ -1630,7 +1630,6 @@ HRESULT __stdcall SwizzleTexelsVolume(SwizzleCursor * state, BYTE * dst, BYTE * 
 // Address: 0x0022E608
 // Unreferenced; the first item of the object's .data (the section is 8-byte aligned, and the
 // float array at 0x0022E668 needs this offset).
-// Layout: stand-in (a float that no code reads, kept only to place the data behind it)
 float g_minusOne_MAYBE = -1.0f;
 // Address: 0x0022E60C
 // Pairs of texture formats: the format of the memory (or the surface level) and the swizzled

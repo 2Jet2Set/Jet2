@@ -1453,6 +1453,7 @@ D3DCONST RENDERSTATEFN g_ComplexRenderStateFunctionTable[] =
 // The lower bound of the bump environment matrix. The image keeps
 // it behind the table, so here it is defined there, and outside this file, which keeps it although no code reads it.
 // Address: 0x0019A224
+// Layout: stand-in (made extern only so the compiler keeps a constant no code reads)
 extern const float F_MINUS_8 = -8.0f;
 
 // Address: 0x0022E554

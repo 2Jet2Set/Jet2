@@ -35,7 +35,6 @@ WORD * g_picture16 = {0};
 // Address: 0x0025B114
 DWORD * g_picture32 = {0};
 // Address: 0x0025B118
-// Layout: stand-in (four bytes of the original's .bss that no code reads, between two words of this object)
 DWORD g_spareWordC_MAYBE = {0};
 // Address: 0x0025B11C
 static float g_listMotionFrame = {0};
