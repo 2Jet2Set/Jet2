@@ -77,7 +77,6 @@ CFlagListAllocated::~CFlagListAllocated() {
 
 // Address: 0x0003BBA0
 // Status: matching
-// Quality: stand-in (the thirtieth is written as its rounded decimal 0.033333335f)
 // The flag whose turn it is becomes live and is queried for the player's
 // collider. A taken flag shrinks and fades for thirty frames, then is gone.
 void CFlagListAllocated::Exec0Default() {
@@ -95,7 +94,7 @@ void CFlagListAllocated::Exec0Default() {
 				case 2:
 					if (this->flags[i].countdown > 0) {
 						this->flags[i].countdown--;
-						float t = 1.0f - this->flags[i].countdown * 0.033333335f;
+						float t = 1.0f - this->flags[i].countdown * (1.0f / 30.0f);
 						t = t * t;
 						float f = 1.0f - t * 0.98f;
 						this->flags[i].fade = f;

@@ -688,7 +688,7 @@ const IID IID_CDeviceObject = { 0x588211e1, 0xf18c, 0x11d2, { 0x8d, 0x16, 0x0, 0
 const IID CLSID_CInputManager = { 0x588211e0, 0xf18c, 0x11d2, { 0x8d, 0x16, 0x0, 0x10, 0x5a, 0x6b, 0x71, 0x66 } };
 
 // Address: 0x0026517C
-LONG g_inputObjectCount = {0};
+LONG g_inputObjectCount = 0;
 
 // The server lock count beside the object count; the factory's LockServer counts in g_inputLockCount.
 // Address: 0x00265180

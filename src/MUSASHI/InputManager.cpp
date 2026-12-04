@@ -116,4 +116,4 @@ HRESULT __stdcall CreateInputManager(DWORD instance, DWORD window, DWORD unused,
 // The locks of the server (LockServer).
 
 // Address: 0x00265178
-LONG g_inputLockCount = {0};
+LONG g_inputLockCount = 0;

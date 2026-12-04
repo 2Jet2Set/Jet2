@@ -50,7 +50,7 @@ struct FileMapping {
 extern const FileMapping musicMapping[56];
 extern const FileMapping voiceLineMapping[623];
 extern const FileMapping soundEffectMapping[17];
-extern char g_voiceLinePathBuf[121];
+extern char g_voiceLinePathBuf[260];
 void ShowProblemWithDisc();
 extern "C" void AdxxbShutdownThread();
 extern "C" void FinishAdxDevices();

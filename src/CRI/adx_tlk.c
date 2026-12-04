@@ -398,28 +398,28 @@ ADXT ADXT_Create(Sint32 maxnch, void *work, Sint32 worksize)
 }
 
 // Address: 0x0025ED30
-Sint32 adxt_time_mode = {0};
+Sint32 adxt_time_mode = 0;
 
 // Address: 0x0025ED34
-Sint32 adxt_tsvr_enter_cnt = {0};
+Sint32 adxt_tsvr_enter_cnt = 0;
 
 // Address: 0x0025ED38
-Sint32 adxt_time_adjust_cnt = {0};
+Sint32 adxt_time_adjust_cnt = 0;
 
 // Address: 0x0025ED3C
-Sint32 adxt_svrcnt = {0};
+Sint32 adxt_svrcnt = 0;
 
 // Address: 0x0025ED40
-Sint32 adxt_svrcnt_sjd = {0};
+Sint32 adxt_svrcnt_sjd = 0;
 
 // Address: 0x0025ED44
-Sint32 adxt_svrcnt_rna = {0};
+Sint32 adxt_svrcnt_rna = 0;
 
 // Address: 0x0025ED48
-Sint32 adxt_svrcnt_adxf = {0};
+Sint32 adxt_svrcnt_adxf = 0;
 
 // Address: 0x0025ED4C
-Sint32 adxt_svrcnt_adxstm = {0};
+Sint32 adxt_svrcnt_adxstm = 0;
 
 // Layout: stand-in (one array for the .bss up to adxxb_init_cnt that no code in the image reads; the variables it covers are not known)
 // Address: 0x0025ED50

@@ -22,11 +22,11 @@ place among them (0x00062010) and the system's last, after its destructor.
 // and it is file-scope static: VC7 then knows member stores cannot alias it,
 // which moves its stores and loads in Allocate and the destructor.
 // Address: 0x00251DC0
-static int s_systemsSize = {0};
+static int s_systemsSize = 0;
 
 // The random row or angle EmitParticle draws for a particle.
 // Address: 0x00251DC4
-USHORT g_particleRandom = {0};
+USHORT g_particleRandom = 0;
 
 // Helpers, defined at the end of the file
 static float blend(float t, float start, float end);
@@ -2229,7 +2229,7 @@ static D3DVECTOR s_effectNormal = {0};
 
 // The last answer of IsOver, whether an effect is over.
 // Address: 0x00251DD4
-int g_effectOver = {0};
+int g_effectOver = 0;
 
 // Address: 0x000649D0
 // Status: matching

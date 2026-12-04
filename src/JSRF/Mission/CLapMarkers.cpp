@@ -199,9 +199,9 @@ void CLapMarkers::Exec0Default() {
 			}
 			this->icons[i] = (Progress *)FileGet(eFILETYPE_CHARICON, charIdToIcon_MAYBE[this->characters[i]], 0, 0);
 			if (this->icons[i] != NULL) {
-				((Progress *)this->icons[i])->flags &= ~1;
-				((Progress *)this->icons[i])->flags |= 1;
-				((Progress *)this->icons[i])->flags &= ~8;
+				this->icons[i]->flags &= ~1;
+				this->icons[i]->flags |= 1;
+				this->icons[i]->flags &= ~8;
 			}
 			if (this->sprites[i] != NULL) {
 				this->sprites[i]->flags &= ~1;

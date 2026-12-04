@@ -40,19 +40,19 @@ extern MGLSINCOS * s_lpSinCosTable;
 float * * g_lplpCurrentMatrixExported = {0};
 
 // Address: 0x00264C00
-float * g_lpMatrixStackBaseExported = {0};
+float * g_lpMatrixStackBaseExported = 0;
 
 // Address: 0x00264C04
 float * * g_lplpCurrentMatrix = {0};
 
 // Address: 0x00264C08
-float * g_lpMatrixStackBase = {0};
+float * g_lpMatrixStackBase = 0;
 
 // Address: 0x00264C0C
-float * g_lpMatrixStackAllocation = {0};
+float * g_lpMatrixStackAllocation = 0;
 
 // Address: 0x00264C10
-float * g_lpMatrixStackHead = {0};
+float * g_lpMatrixStackHead = 0;
 
 // Address: 0x001BB690
 // Status: matching

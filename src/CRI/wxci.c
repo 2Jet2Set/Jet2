@@ -654,13 +654,13 @@ void *wxci_vtable[26] = {
 };
 
 // Address: 0x002615C0
-Sint32 wxci_rdmode = {0};
+Sint32 wxci_rdmode = 0;
 
 // Address: 0x002615C4
 void (*wxg_ci_err_func)() = {0};
 
 // Address: 0x002615C8
-void * wxg_ci_err_obj = {0};
+void * wxg_ci_err_obj = 0;
 
 // Address: 0x002615CC
 HANDLE (*wxci_get_hndl)(const char *fname) = {0};
@@ -672,4 +672,4 @@ Sint32 (*wxci_get_fsize)(const char *fname) = {0};
 HANDLE (*wxci_get_finfo)(const char *fname, Sint32 *size) = {0};
 
 // Address: 0x002615D8
-Sint32 wxci_svrflg = {0};
+Sint32 wxci_svrflg = 0;

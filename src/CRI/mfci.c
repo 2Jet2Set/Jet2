@@ -350,4 +350,4 @@ void *mfci_vtable[26] = {
 void (*mfci_err_func)() = {0};
 
 // Address: 0x002615E0
-void * mfci_err_obj = {0};
+void * mfci_err_obj = 0;

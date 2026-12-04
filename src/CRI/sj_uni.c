@@ -312,4 +312,4 @@ extern const Uint32 sjuni_uuid[4];
 const Uint32 sjuni_uuid[4] = { 0x2e534fa3, 0x11d2af97, 0x600027a5, 0xbc489408 };
 
 // Address: 0x00261748
-Sint32 sjuni_init_cnt = {0};
+Sint32 sjuni_init_cnt = 0;

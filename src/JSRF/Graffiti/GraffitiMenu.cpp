@@ -90,10 +90,10 @@ static float g_wallTintRate = 1.0f;
 static float g_wallPopTime = 0.5f;
 // Address: 0x00258F98
 // The tint of the highlighted wall, 0 to 1 (Exec0Default, DrawListDefault)
-static float g_wallTint = {0};
+static float g_wallTint = 0.0f;
 // Address: 0x00258F9C
 // The frame of the motion of wall 7 (DrawListDefault)
-static float g_wallMotionFrame = {0};
+static float g_wallMotionFrame = 0.0f;
 
 // Address: 0x00126AC0
 // Status: matching

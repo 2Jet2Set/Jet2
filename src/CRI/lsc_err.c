@@ -37,4 +37,4 @@ void LSC_CallErrFunc(const char *fmt, ...)
 void (*lsc_err_func)(void *obj, Char8 *msg) = {0};
 
 // Address: 0x00261750
-void * lsc_err_obj = {0};
+void * lsc_err_obj = 0;

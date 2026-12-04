@@ -88,4 +88,4 @@ void ADXF_Finish_MAYBE(void)
 char * const volatile adxf_build = "\nADXF/XB Ver.6.21 Build:Dec 10 2001 17:51:30\n";
 
 // Address: 0x00261744
-Sint32 adxf_init_cnt = {0};
+Sint32 adxf_init_cnt = 0;

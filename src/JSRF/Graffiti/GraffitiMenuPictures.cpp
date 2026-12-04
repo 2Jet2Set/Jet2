@@ -730,10 +730,7 @@ extern char * g_tagBoardHintsItalian[2];
 extern char ** g_tagBoardHints[6];
 
 // Address: 0x00258B00
-GraffitiVertex g_rowVertices[4] = { 0 };
-
-// Address: 0x00258B60
-BYTE g_spareVertices_MAYBE[0x60] = { 0 }; // Layout: stand-in (bytes no code reads, named for the gap they fill)
+GraffitiVertex g_rowVertices[8] = { 0 };
 
 
 // Address: 0x00258BC0

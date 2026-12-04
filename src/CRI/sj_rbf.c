@@ -297,4 +297,4 @@ void *sjrbf_vtbl[12] = {
 const Uint32 sjrbf_uuid[4] = { 0x3b9a9e81, 0x11d20dbb, 0x4544bfa6, 0x00005453 };
 
 // Address: 0x002615B8
-Sint32 sjrbf_init_cnt = {0};
+Sint32 sjrbf_init_cnt = 0;

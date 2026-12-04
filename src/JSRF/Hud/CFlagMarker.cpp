@@ -72,7 +72,6 @@ CFlagMarker::CFlagMarker(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 
 // Address: 0x00102700
 // Status: matching
-// Quality: stand-in (the fade step of a thirtieth typed as 0.033333335f)
 // States: 0 starts (falls into 1), 1 and 6 fade in (+1/30 per frame), 2 waits for
 // bit 0x20000000 of the owner's flags (mode 1) and starts the effect fading in,
 // 3 and 4 fade out, 5 waits for the bit to be cleared, 7 deletes when the effect
@@ -88,7 +87,7 @@ void CFlagMarker::Exec0Default() {
 		this->state = 1;
 	case 1:
 	case 6:
-		this->alpha += 0.033333335f;
+		this->alpha += 1.0f / 30.0f;
 		if (this->alpha >= 1.0f) {
 			this->alpha = 1.0f;
 			this->state = 2;
@@ -108,7 +107,7 @@ void CFlagMarker::Exec0Default() {
 		}
 		break;
 	case 3:
-		this->alpha -= 0.033333335f;
+		this->alpha -= 1.0f / 30.0f;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
 			this->state = 7;
@@ -117,7 +116,7 @@ void CFlagMarker::Exec0Default() {
 		}
 		break;
 	case 4:
-		this->alpha -= 0.033333335f;
+		this->alpha -= 1.0f / 30.0f;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
 			this->state = 5;

@@ -509,7 +509,7 @@ void (*cvfs_errfn)() = 0;
 
 
 // Address: 0x0026158C
-void * cvfs_errobj = {0};
+void * cvfs_errobj = 0;
 
 // Address: 0x00261590
-Sint32 cvfs_init_cnt = {0};
+Sint32 cvfs_init_cnt = 0;

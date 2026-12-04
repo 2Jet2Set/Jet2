@@ -27,17 +27,17 @@ BYTE g_tagHeader[16] = {0};
 // Address: 0x0025B0E8
 WCHAR g_saveGameName[16] = {0};
 // Address: 0x0025B108
-static BYTE * g_compressedTiles = {0};
+static BYTE * g_compressedTiles = 0;
 // Address: 0x0025B10C
-static BYTE * g_tileCheckBuffer = {0};
+static BYTE * g_tileCheckBuffer = 0;
 // Address: 0x0025B110
-WORD * g_picture16 = {0};
+WORD * g_picture16 = 0;
 // Address: 0x0025B114
-DWORD * g_picture32 = {0};
+DWORD * g_picture32 = 0;
 // Address: 0x0025B118
-DWORD g_spareWordC_MAYBE = {0};
+DWORD g_spareWordC_MAYBE = 0;
 // Address: 0x0025B11C
-static float g_listMotionFrame = {0};
+static float g_listMotionFrame = 0.0f;
 
 // Address: 0x0012C9D0
 // Status: matching

@@ -93,10 +93,10 @@ void __cdecl _c_exit(void) {
 int _umaskval = 0;
 
 // Address: 0x002651F4
-char _exitflag = {0};
+char _exitflag = 0;
 
 // Address: 0x002651F8
-int _C_Termination_Done = {0};
+int _C_Termination_Done = 0;
 
 // Address: 0x002651FC
 int _C_Exit_Done = 0;

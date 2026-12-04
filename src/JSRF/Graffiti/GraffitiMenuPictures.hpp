@@ -28,7 +28,7 @@ extern UINT g_picturePixelCounts[];    // the pixels (dwords) of the picture by 
 struct GraffitiSize { int w; int h; };
 struct GraffitiPlace { float x; float y; float scale; };
 struct GraffitiPixels { UINT pitch; UINT cols; UINT rows; UINT step; };
-extern GraffitiVertex g_rowVertices[4];   // the quad of the row, drawn through g_rowQuads
+extern GraffitiVertex g_rowVertices[8];   // the quad of the row, drawn through g_rowQuads
 extern GraffitiVertex g_textVertices[4];   // the quad of the text, drawn through g_textQuad
 extern GraffitiSize  g_tagPictureSizes[];     // by size index: size of the picture
 extern GraffitiPos   g_picturePositions[];     // position

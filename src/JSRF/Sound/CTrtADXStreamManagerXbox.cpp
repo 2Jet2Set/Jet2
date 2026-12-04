@@ -975,10 +975,7 @@ void RestartVoiceStream(BOOL slot, int id) {
 // Status: matching
 // CTrtADXStreamManagerXbox::`scalar_deleting_destructor', generated with the vtable.
 
-extern char g_voiceLinePathBuf[121];
-
-extern DWORD g_adxSpareWord_MAYBE;
-extern BYTE g_adxSpareBytes_MAYBE[0x84];
+extern char g_voiceLinePathBuf[260];
 
 // The tables of the music player, ahead of the file names in this object's data.
 
@@ -1721,13 +1718,7 @@ const FileMapping soundEffectMapping[17] = {
 DWORD g_adxSpareWords_MAYBE[4] = { 0 };
 
 // Address: 0x002588F0
-char g_voiceLinePathBuf[121] = { 0 };
-
-// Address: 0x0025896C
-DWORD g_adxSpareWord_MAYBE = 0; // Layout: stand-in (bytes no code reads, named for the gap they fill)
-
-// Address: 0x00258970
-BYTE g_adxSpareBytes_MAYBE[0x84] = { 0 }; // Layout: stand-in (bytes no code reads, named for the gap they fill)
+char g_voiceLinePathBuf[260] = { 0 };
 
 // Address: 0x002589F4
 ISoundSystem * g_soundCOM_MAYBE = 0;

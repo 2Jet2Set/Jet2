@@ -556,4 +556,4 @@ unsigned long sjuni_class_MAYBE[16] = {
 };
 
 // Address: 0x002615E4
-Sint32 mwg_ds_3dbuffer_flag = {0};
+Sint32 mwg_ds_3dbuffer_flag = 0;

@@ -218,59 +218,59 @@ void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
 }
 
 // Address: 0x0025EF88
-Sint32 adxm_init_level = {0};
+Sint32 adxm_init_level = 0;
 
 // Address: 0x0025EF8C
 ADXM_TPRM adxm_save_tprm = {0};
 
 // Address: 0x0025EFA0
-Sint32 adxm_lock_level = {0};
+Sint32 adxm_lock_level = 0;
 
 // Address: 0x0025EFA4
-volatile Sint32 adxm_goto_border_flag = {0};
+volatile Sint32 adxm_goto_border_flag = 0;
 
 // Address: 0x0025EFA8
-volatile Sint32 adxm_safe_cnt = {0};
+volatile Sint32 adxm_safe_cnt = 0;
 
 // Address: 0x0025EFAC
-volatile Sint32 adxm_vsync_cnt = {0};
+volatile Sint32 adxm_vsync_cnt = 0;
 
 // Address: 0x0025EFB0
-volatile Sint32 adxm_mwidle_cnt = {0};
+volatile Sint32 adxm_mwidle_cnt = 0;
 
 // Address: 0x0025EFB4
-Sint32 adxm_mwidle_exec_flag_MAYBE = {0};
+Sint32 adxm_mwidle_exec_flag_MAYBE = 0;
 
 // Address: 0x0025EFB8
 void (*adxm_mwidle_sleep_cb)(void *obj) = 0;
 
 
 // Address: 0x0025EFBC
-void * adxm_mwidle_sleep_obj = {0};
+void * adxm_mwidle_sleep_obj = 0;
 
 // Address: 0x0025EFC0
-volatile Sint32 adxm_safe_loop = {0};
+volatile Sint32 adxm_safe_loop = 0;
 
 // Address: 0x0025EFC4
-volatile Sint32 adxm_safe_exit = {0};
+volatile Sint32 adxm_safe_exit = 0;
 
 // Address: 0x0025EFC8
-volatile Sint32 adxm_vsync_loop = {0};
+volatile Sint32 adxm_vsync_loop = 0;
 
 // Address: 0x0025EFCC
-volatile Sint32 adxm_vsync_exit = {0};
+volatile Sint32 adxm_vsync_exit = 0;
 
 // Address: 0x0025EFD0
-volatile Sint32 adxm_vsync_loop2_MAYBE = {0};
+volatile Sint32 adxm_vsync_loop2_MAYBE = 0;
 
 // Address: 0x0025EFD4
-volatile Sint32 adxm_vsync_exit2_MAYBE = {0};
+volatile Sint32 adxm_vsync_exit2_MAYBE = 0;
 
 // Address: 0x0025EFD8
-volatile Sint32 adxm_mwidle_loop = {0};
+volatile Sint32 adxm_mwidle_loop = 0;
 
 // Address: 0x0025EFDC
-volatile Sint32 adxm_mwidle_exit = {0};
+volatile Sint32 adxm_mwidle_exit = 0;
 
 
 

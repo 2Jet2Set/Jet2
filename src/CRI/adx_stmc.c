@@ -334,11 +334,11 @@ Sint32 adxstmf_nrml_num = 0x20;
 
 
 // Address: 0x0025EFE0
-Sint32 adxstmf_rtim_ofst = {0};
+Sint32 adxstmf_rtim_ofst = 0;
 
 // Address: 0x0025EFE4
-Sint32 adxstmf_num_rtry = {0};
+Sint32 adxstmf_num_rtry = 0;
 
 // Address: 0x0025EFE8
-Sint32 adxstm_sj_internal_error_cnt = {0};
+Sint32 adxstm_sj_internal_error_cnt = 0;
 

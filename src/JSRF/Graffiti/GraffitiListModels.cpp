@@ -18,14 +18,14 @@ float g_tagTextureOffsets[5][2] = { { 0.0f, 0.0f }, { 0.5f, 0.0f }, { 0.0f, 0.25
 static UINT g_cursorPulseLevel = 0xFF;
 // Address: 0x00258F88
 // The direction of the pulse g_cursorPulseLevel (DrawListModels)
-static BOOL g_cursorPulseFalling = {0};
+static BOOL g_cursorPulseFalling = 0;
 // Address: 0x00258F8C
 // The frames of the motions 2 of the list (DrawListModels, DrawPointer)
-static float g_listMotion2Frame = {0};
+static float g_listMotion2Frame = 0.0f;
 // Address: 0x00258F90
-static float g_firstPointerFrame = {0};
+static float g_firstPointerFrame = 0.0f;
 // Address: 0x00258F94
-static float g_secondPointerFrame = {0};
+static float g_secondPointerFrame = 0.0f;
 
 // Address: 0x00125DF0
 // Status: matching

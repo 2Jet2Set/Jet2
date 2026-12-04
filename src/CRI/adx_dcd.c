@@ -174,7 +174,7 @@ Sint32 ADX_CalcHdrInfoLen(Sint32 a, Sint32 b, Sint32 c, Sint32 d)
 }
 
 // Address: 0x002615B0
-Sint32 adx_decode_output_mono_flag = {0};
+Sint32 adx_decode_output_mono_flag = 0;
 
 // Address: 0x002615B4
-Sint32 adx_dcd_unread_MAYBE = {0};
+Sint32 adx_dcd_unread_MAYBE = 0;

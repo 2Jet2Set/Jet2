@@ -41,11 +41,11 @@ DWORD g_spareWordA_MAYBE = 0;
 // Address: 0x00230D9C
 unsigned short g_graffitiSaveName[16] = {0};
 // Address: 0x00230DBC
-static DWORD * g_combinedImage = {0};
+static DWORD * g_combinedImage = 0;
 // Address: 0x00230DC0
-static DWORD * g_customTagPixels = {0};
+static DWORD * g_customTagPixels = 0;
 // Address: 0x00230DC4
-void * g_customTagFileBuf = {0};
+void * g_customTagFileBuf = 0;
 extern char * g_combinedImageFileNames[4];
 extern char * g_chapterPressFileNames[11];
 extern char * g_chapterPressAltFileNames_MAYBE[11];

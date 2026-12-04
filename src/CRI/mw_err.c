@@ -45,4 +45,4 @@ void mwRnaErrCallFunc(const char *fmt, ...)
 void (*mwg_rna_err_func)(void *obj, Char8 *msg) = {0};
 
 // Address: 0x00261780
-void * mwg_rna_err_obj = {0};
+void * mwg_rna_err_obj = 0;

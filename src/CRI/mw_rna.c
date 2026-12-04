@@ -514,9 +514,6 @@ void mwRnaSetOutPan(MWRNA *mwrna, Sint32 ch, Sint32 pan)
 // Status: matching
 // Reads the state of the sound output (frequency, bits, volume, the pan of both channels and
 // two more pairs of values) back into the instance after the output was reset.
-// Slots (families.md 5, rule 1): v0..v2 are scalars with two references each,
-// x has one and pan is an 8-byte array, giving v0, v1, v2, x, pan from the
-// bottom of the frame; y takes the dead mwrna argument slot.
 void mwRnaSetStmHdInfo(MWRNA *mwrna, Sint32 a, Sint32 *b)
 {
 	Sint32 v0;
@@ -905,22 +902,22 @@ void mwRnaFinish(void)
 }
 
 // Address: 0x00261594
-Sint32 mwg_rna_init_cnt = {0};
+Sint32 mwg_rna_init_cnt = 0;
 
 // Address: 0x00261598
 struct MWRNA_LOCK_IF * mwg_sndlib_vtbl = {0};
 
 // Address: 0x0026159C
-void * mwg_sndlib_obj = {0};
+void * mwg_sndlib_obj = 0;
 
 // Address: 0x002615A0
-Sint32 mwg_rna_exec_flag = {0};
+Sint32 mwg_rna_exec_flag = 0;
 
 // Address: 0x002615A4
 void (*mwg_dmy_tmr_func)(void) = {0};
 
 // Address: 0x002615A8
-Sint32 mwg_rna_wait_cnt = {0};
+Sint32 mwg_rna_wait_cnt = 0;
 
 // Address: 0x002615AC
-Sint32 mwg_rna_not_end_cnt = {0};
+Sint32 mwg_rna_not_end_cnt = 0;

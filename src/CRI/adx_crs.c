@@ -33,7 +33,7 @@ void ADXCRS_Unlock(void)
 }
 
 // Address: 0x0025EFEC
-Sint32 adxcrs_lvl = {0};
+Sint32 adxcrs_lvl = 0;
 
 // Address: 0x0025EFF0
-Sint32 adxcrs_msk = {0};
+Sint32 adxcrs_msk = 0;

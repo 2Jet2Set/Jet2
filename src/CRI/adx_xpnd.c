@@ -222,4 +222,4 @@ const float adxpd_coef_table_MAYBE[32][16] = {
 };
 
 // Address: 0x00261790
-Sint32 adxpd_internal_error = {0};
+Sint32 adxpd_internal_error = 0;

@@ -1133,9 +1133,9 @@ void CGraffitiTagSelect::DrawSceneWithHint() {
 // File-local storage of this object: DrawScene keeps the motion frame on the FPU across the int load of
 // the frame count, which VC7 only does for a static whose address is never taken.
 // Address: 0x00258FA0
-static UINT  g_pulseRising = {0};   // direction of the pulse of g_pulseAlpha
+static UINT  g_pulseRising = 0;   // direction of the pulse of g_pulseAlpha
 // Address: 0x00258FA4
-static float g_cursorMotionFrame_MAYBE = {0};   // the frame of the motion of the wall
+static float g_cursorMotionFrame_MAYBE = 0.0f;   // the frame of the motion of the wall
 
 // The middle of the brush, which is 80 by 96
 inline float brushCentreX(CGraffitiMenu * menu) {

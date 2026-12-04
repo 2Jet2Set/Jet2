@@ -239,4 +239,4 @@ extern const Uint32 sjmem_uuid[4];
 const Uint32 sjmem_uuid[4] = { 0xdd9eee41, 0x11d21679, 0x60006c93, 0xbc489408 };
 
 // Address: 0x002615BC
-Sint32 sjmem_init_cnt = {0};
+Sint32 sjmem_init_cnt = 0;

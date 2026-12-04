@@ -28,7 +28,7 @@ void SJCRS_Unlock(void)
 }
 
 // Address: 0x00261784
-volatile Sint32 sjcrs_lvl = {0};
+volatile Sint32 sjcrs_lvl = 0;
 
 // Address: 0x00261788
-Sint32 sjcrs_msk = {0};
+Sint32 sjcrs_msk = 0;

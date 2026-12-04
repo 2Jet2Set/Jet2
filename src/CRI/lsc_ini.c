@@ -96,4 +96,4 @@ void LSC_Finish(void)
 }
 
 // Address: 0x00261740
-Sint32 lsc_init_cnt = {0};
+Sint32 lsc_init_cnt = 0;

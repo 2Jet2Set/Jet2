@@ -75,16 +75,16 @@ unsigned long adxxb_build[1] = {
 };
 
 // Address: 0x0025EE58
-Sint32 adxxb_init_cnt = {0};
+Sint32 adxxb_init_cnt = 0;
 
 // Address: 0x0025EE5C
-Sint32 adxxb_svr_handle = {0};
+Sint32 adxxb_svr_handle = 0;
 
 // Address: 0x0025EE60
-Uint32 adxt_vsync_cnt = {0};
+Uint32 adxt_vsync_cnt = 0;
 
 // Address: 0x0025EE64
-Sint32 adxxb_rd_mode_MAYBE = {0};
+Sint32 adxxb_rd_mode_MAYBE = 0;
 
 // Layout: stand-in (one array for the .bss up to adxm_init_level that no code in the image reads; the variables it covers are not known)
 // Address: 0x0025EE68

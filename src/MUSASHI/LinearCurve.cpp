@@ -458,20 +458,20 @@ const IID g_iidLinearCurve = { 0x7a333cdb, 0x8a29, 0x4b21, { 0xa3, 0x7f, 0x75, 0
 
 // The counts and the shared weights of the curves, and the vertical blank count.
 // Address: 0x00265154
-int g_linearCurveCount = {0};
+int g_linearCurveCount = 0;
 
 // Address: 0x00265158
 // Layout: stand-in (sixteen bytes of the original's .bss that no code reads, between two words of this object)
 int g_curveScratch_MAYBE[4] = {0};
 
 // Address: 0x00265168
-int g_cubicCurveCount = {0};
+int g_cubicCurveCount = 0;
 
 // Address: 0x0026516C
-float * g_cubicWeights = {0};
+float * g_cubicWeights = 0;
 
 // Address: 0x00265170
-float g_weightScratch = {0};
+float g_weightScratch = 0.0f;
 
 // Address: 0x00265174
-UINT g_vblankCount = {0};
+UINT g_vblankCount = 0;

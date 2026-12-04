@@ -365,7 +365,7 @@ void (*lsc_stat_func)(void *obj, void *msg) = 0;
 
 
 // Address: 0x0025EFF8
-void * lsc_stat_obj1 = {0};
+void * lsc_stat_obj1 = 0;
 
 // Address: 0x0025EFFC
-void * lsc_stat_obj2 = {0};
+void * lsc_stat_obj2 = 0;

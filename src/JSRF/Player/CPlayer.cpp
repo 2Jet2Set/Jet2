@@ -60,7 +60,7 @@ Motion * g_miscFile4Pointers[9] = { 0 };
 
 // Address: 0x00231D3C
 // Running tag for pickup colliders, wraps after 0xFFFFFF
-UINT g_pickupColliderTag = {0};
+UINT g_pickupColliderTag = 0;
 
 inline void Appear(CActBase * act, BOOL * seen, float * fade);
 

@@ -209,4 +209,4 @@ void wxFicFinish(void)
 }
 
 // Address: 0x0026178C
-Sint32 wxfic_init_cnt = {0};
+Sint32 wxfic_init_cnt = 0;
