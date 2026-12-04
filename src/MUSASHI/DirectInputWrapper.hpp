@@ -115,6 +115,7 @@ struct DIDeviceObjectInstance {
 	WORD  wReserved;
 };
 typedef BOOL (__stdcall * LPDIENUMDEVICEOBJECTSCALLBACK)(const DIDeviceObjectInstance * object, void * ref);
+// Layout: stand-in (a hand-made vtable with padded slots, cast over the gamepad where its class belongs)
 struct IDirectInputDevice8Vtbl {
 	HRESULT (__stdcall * QueryInterface)(IDirectInputDevice8 * self, const IID * riid, void * * ppvObject);
 	ULONG   (__stdcall * AddRef)(IDirectInputDevice8 * self);
@@ -193,6 +194,7 @@ struct CInputDevice;
 // The interface above the devices, as far as it is used here (the IDirectInput8 layout).
 struct IDirectInput8;
 typedef BOOL (__stdcall * LPDIENUMDEVICESCALLBACK)(DIDeviceInstance * instance, void * ref);
+// Layout: stand-in (a hand-made vtable with padded slots, cast over the DirectInput object where its class belongs)
 struct IDirectInput8Vtbl {
 	void * pad_0x00[3];
 	HRESULT (__stdcall * CreateDevice)(IDirectInput8 * self, const IID * rguid, IDirectInputDevice8 * * out, IUnknown * outer);         // 0x0C
@@ -205,6 +207,7 @@ struct IDirectInput8 {
 };
 
 // A description of the controllers wanted: 0xC bytes, followed by the entries of 0x114 bytes.
+// Layout: stand-in (the entries held as bytes and reached at a stride of 0x114, where a pointer to the entry type belongs)
 struct ControllerSetup {
 	DWORD size;      // 0x0C
 	UINT  count;     // 0x04
@@ -282,6 +285,7 @@ struct DIPeriodic {
 struct ForceEffectDescription { DWORD type; DWORD params[6]; };
 
 // Interface payload slots used while enumerating and updating device objects.
+// Layout: stand-in (a padded view of CDeviceObject and its vtable, cast over the real objects)
 struct DeviceObjectViewVtbl {
  HRESULT (__stdcall * QueryInterface)(IUnknown *, const IID *, void **);
  ULONG (__stdcall * AddRef)(IUnknown *);
@@ -317,6 +321,7 @@ union DeviceState {
 
 // The items of the manager's second list (0x3C): objects with the slot called by ReadObjects.
 struct ControllerView;
+// Layout: stand-in (a padded view of CController's vtable, cast over the real controllers)
 struct ControllerViewVtbl {
 	HRESULT (__stdcall * QueryInterface)(ControllerView * self, const IID * riid, void * * ppvObject);
 	ULONG   (__stdcall * AddRef)(ControllerView * self);

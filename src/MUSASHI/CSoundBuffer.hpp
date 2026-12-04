@@ -36,6 +36,7 @@ extern DSMIXBINVOLUMEPAIR g_mixBinVolumePairs[4]; // [.data] the mix bin volume 
 // The description of the buffer to make, kept at +0x1C
 #include <xtl.h>
 
+// Layout: stand-in (floats held as DWORDs, so the 3D blocks are copied as bit patterns)
 struct RawVec3 {
 	DWORD x;
 	DWORD y;
@@ -44,6 +45,7 @@ struct RawVec3 {
 
 // The stream a block reads from (a DirectSound media object: the slots called here).
 struct WaveStream;
+// Layout: stand-in (a hand-made vtable with padded slots where the stream's interface class belongs)
 struct WaveStreamVtbl {
 	void * unused_0x00;
 	ULONG   (__stdcall * AddRef)(WaveStream * self);
@@ -129,6 +131,7 @@ struct Vec3 {
 	float y;
 	float z;
 };
+// Layout: stand-in (a second layout of Buffer3DBlock with float members, cast over it)
 struct Buffer3DBlockF {
 	DWORD     size;
 	Vec3 position;
@@ -146,6 +149,7 @@ struct Buffer3DBlockF {
 };
 
 // The 3D block of the listener with the float members (Listener3DBlock has their bit patterns).
+// Layout: stand-in (a second layout of Listener3DBlock with float members, cast over it)
 struct Listener3DBlockF {
 	DWORD     size;
 	Vec3 position;
@@ -221,6 +225,7 @@ typedef std::vector<SoundBlock> SoundBlockVector;
 
 // The inner object at +0x960 (only the slots called here are typed).
 struct SoundNotifier;
+// Layout: stand-in (a hand-made vtable with padded slots where the notifier's interface class belongs)
 struct SoundNotifierVtbl {
 	void * pad_0x00[2];
 	ULONG (__stdcall * Release)(SoundNotifier * self);
@@ -325,6 +330,7 @@ struct CSoundBuffer {
 	HRESULT __stdcall GetVolumeFraction(int * out);
 	// The body of GetVolumeFraction as 0x0016E3C0 expands it (same defect: no result on success).
 	// Quality: stand-in (a second copy of GetVolumeFraction's body, made to be expanded in the one function that calls it)
+	// Layout: stand-in (a made-up inline copy of slot 9 for the caller that expands it)
 	inline HRESULT GetVolumeFractionInline(int * out) {
 		HRESULT hr;
 		if (this->directSoundBuffer != NULL) {
@@ -361,6 +367,7 @@ struct CSoundBuffer {
 	LPDIRECTSOUND       listener;          // 0x14 the listener, kept with a reference for its 3D block
 	LPDIRECTSOUNDBUFFER buffer3D;          // 0x18 the buffer, kept with a reference for its 3D block
 	DSBUFFERDESC     bufferDesc;        // 0x1C
+	// Layout: stand-in (the kept request split into words and bytes, where a SoundParameters member belongs)
 	DWORD            deferredSize;      // 0x34 the copy of the last request (SoundParameters, 0x48 bytes)
 	DWORD            deferredFlags;     // 0x38 the flags of the copy (sign bit: only kept)
 	BYTE             deferredTail[0x30];   // 0x3C the rest of the copy of the last request
@@ -368,6 +375,7 @@ struct CSoundBuffer {
 	DWORD *          i3dl2Block;        // 0x70 the block of I3DL2 entries kept (i3dl2ListenerCopy or i3dl2SourceCopy)
 	DWORD            unused_0x74;
 	DWORD *          block3D;           // 0x78 the 3D block kept (listenerCopy or buffer3DCopy)
+	// Layout: stand-in (the kept 3D and I3DL2 blocks are DWORD arrays where the block types belong)
 	DWORD            listenerCopy[16];  // 0x7C copy of the 3D block of the listener
 	DWORD            buffer3DCopy[19];  // 0xBC copy of the 3D block of a buffer
 	DWORD            i3dl2ListenerCopy[12];   // 0x108
@@ -396,6 +404,7 @@ struct CSoundBuffer {
 	DWORD            reserved_MAYBE;    // 0x280 cleared with the state and never read
 	DWORD            stateFlags;          // 0x284 bits 1, 4 and 8 are the ones slot 9 reports
 	DWORD            lastPosition;      // 0x288 the last position set
+	// Layout: stand-in (the description split into members, where a SoundDesc member belongs)
 	DWORD            creationSize;      // 0x28C the description the object was made from (SoundDesc, 0x23C bytes)
 	DWORD            creationFlags;     // 0x290 the flags the object was made with
 	LPDIRECTSOUND    creationDirectSound;   // 0x294

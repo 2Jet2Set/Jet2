@@ -1006,6 +1006,7 @@ BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevi
 
 // The 12-byte description copied to stateMapping (0xC, 0x50, table): the original copies it as one
 // structure (one temporary register, the destination through lea), not as three DWORD stores.
+// Layout: stand-in (a made-up struct only to copy the three words as one structure)
 struct StateMappingDesc { DWORD pad_0x00[3]; };
 
 // Address: 0x001638D0

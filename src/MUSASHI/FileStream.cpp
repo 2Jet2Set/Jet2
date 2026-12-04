@@ -259,6 +259,7 @@ HRESULT __stdcall CFileStream::GetName(char * name, DWORD size) {
 
 // Address: 0x00178420
 // Status: matching
+// Quality: stand-in (the description is cast to StreamParams and its extra members are reached as words 10 and 11 through a DWORD cast where ExtStreamParams names them, and the sizes are numbers where sizeof belongs)
 // The 0x30 byte path ends in one return through `hr` and stores copy.size before silence:
 // with a return in each branch the compiler hoists the load of the memory stream pointer above
 // the copy.
@@ -311,6 +312,7 @@ HRESULT __stdcall CFileStream::SetParameters(ExtStreamParams * desc) {
 
 // Address: 0x00178520
 // Status: matching
+// Quality: stand-in (the description is cast to StreamParams and its extra members are reached as words 10 and 11 through a DWORD cast where ExtStreamParams names them, the sizes are numbers where sizeof belongs, and the result is copied through a second variable)
 // Single exit through `result` with the call as a conditional expression: written with early
 // returns, the scheduler orders the copy back of the members differently.
 // Slot 11, get parameters: asks the inner stream for the 0x28 byte form and hands the members

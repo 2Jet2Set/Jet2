@@ -20,6 +20,7 @@ CStreamFactory::~CStreamFactory() {
 
 // Address: 0x00176170
 // Status: matching
+// Quality: stand-in (the last comparison's BOOL is cast to BYTE only for the test of its low byte)
 // IClassFactory::CreateInstance: the interface ids IUnknown and 0x001E3F64 give the file object,
 // 0x001E3F34 and 0x001E3F54 the next two classes, and 0x001E3F44 (a different comparison
 // function) the fourth; nothing else.

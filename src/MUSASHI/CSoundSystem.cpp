@@ -29,6 +29,7 @@ inline ULONG __stdcall CSoundSystemBase::AddRef() {
 
 // Address: 0x001680D0
 // Status: matching
+// Quality: stand-in (the result is copied through a second variable, only for the shared exit)
 // The result is copied before the failure test, which gives the original's shared exit.
 // Creates the sound system (class 0x001E395C, interface 0x001E394C) and initializes it with
 // window (slot 3); drops it again when that fails.
@@ -208,6 +209,7 @@ HRESULT __stdcall CSoundSystem::QueryInterface(const IID * riid, void * * out) {
 
 // Address: 0x00168400
 // Status: matching
+// Quality: stand-in (the second interface's slot is defined on the interface and reaches the object at this - 4 through a byte cast, where CSoundSystem's own override belongs)
 // QueryInterface of the second vtable: hands out the IDirectSound for its interface id.
 HRESULT __stdcall ISoundDirectSound::QueryDirectSound(const IID * riid, void * * out) {
 	CSoundSystem * self = (CSoundSystem *)((char *)this - 4);
@@ -228,6 +230,7 @@ HRESULT __stdcall ISoundDirectSound::QueryDirectSound(const IID * riid, void * *
 
 // Address: 0x00168480
 // Status: matching
+// Quality: stand-in (the window and the interface are copied to locals before the call, only to order the loads)
 // Slot 3: creates the IDirectSound once.
 HRESULT __stdcall CSoundSystem::CreateDirectSound(DWORD window) {
 	HRESULT hr;
@@ -261,6 +264,7 @@ HRESULT __stdcall CSoundSystem::GetSpeakerConfig(DWORD * config) {
 
 // Address: 0x00168500
 // Status: matching
+// Quality: stand-in (the size is the number 16 where sizeof(DSCAPS) belongs, and the interface is copied to a local before the call to order the loads)
 HRESULT __stdcall CSoundSystem::GetCaps(DSCAPS * caps) {
 	if (this->directSound != NULL) {
 		if (caps != NULL) {

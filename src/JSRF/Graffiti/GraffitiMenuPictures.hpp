@@ -47,6 +47,7 @@ extern GraffitiSize  g_filePictureSizes[];
 #include "CGraffitiEditor.hpp"
 
 // The shared empty body 0x00011C90, called with the menu in ecx
+// Layout: stand-in (a made-up function standing for a folded empty body)
 namespace LTCG {
 	void __fastcall Nop0Arg(void * unused);
 }

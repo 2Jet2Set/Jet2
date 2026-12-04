@@ -51,6 +51,7 @@ extern __declspec(align(32)) float g_textureTransform[16];
 struct CVertexBuffer;
 // The view of a texture that slot 0xE8 makes.
 struct TextureView;
+// Layout: stand-in (a hand-made vtable with padded slots for the surface, which the code reaches by casting a CSurface)
 struct TextureViewVtbl {
 	void * pad_0x00[4];
 	HRESULT (__stdcall * GetSize)(TextureView * self, DWORD * width, DWORD * height, DWORD unused);     // 0x10
@@ -314,6 +315,7 @@ struct CPointSpriteVectorBuffer : CVectorBuffer {
 };
 
 // A COM object as the registry sees it (all that is used is Release).
+// Layout: stand-in (IUnknown declared again under another name for the registry's casts)
 struct RegisteredObject {
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
 	virtual ULONG __stdcall AddRef() = 0;
@@ -388,6 +390,7 @@ void ReleaseShadowVolumeShader();                                               
 extern float * g_lightVector;
 extern float g_lightVectorStorage[8];
 struct ShaderObject;
+// Layout: stand-in (a hand-made vtable with padded slots where the shader's interface class belongs)
 struct ShaderObjectVtbl {
 	void * pad_0x00[2];                                                                          // 0x00
 	ULONG   (__stdcall * Release)(ShaderObject * self);                                      // 0x08

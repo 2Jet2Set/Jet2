@@ -27,6 +27,7 @@ ULONG __stdcall CAlertableThread::Release() {
 
 // Address: 0x0017B6D0
 // Status: matching
+// Quality: stand-in (the message's size is the number 0xC where sizeof(ThreadMessage) belongs)
 // Slot 8: reads the wait-for-all flag. CThread's copy folds into this one.
 HRESULT __stdcall CAlertableThread::GetWaitAll(ThreadMessage * message) {
 	if (this->thread != NULL) {
@@ -130,6 +131,7 @@ HRESULT __stdcall CAlertableThread::GetEvent(DWORD index, CEventGroup * * out) {
 
 // Address: 0x0017B8C0
 // Status: matching
+// Quality: stand-in (the message's size is the number 0xC where sizeof(ThreadMessage) belongs)
 // Slot 7: sets the wait-for-all flag and wakes the thread up.
 HRESULT __stdcall CAlertableThread::SetWaitAll(ThreadMessage * message) {
 	if (this->thread != NULL) {

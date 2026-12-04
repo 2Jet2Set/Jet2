@@ -10,6 +10,7 @@ of blocks (CStreamSound.cpp).
 
 // Address: 0x001710E0
 // Status: matching
+// Quality: stand-in (the stream requests are DWORD arrays filled by word index where their struct belongs, and the sizes are the numbers 0x48, 0x4C and 0x354)
 // The two stores that open the apply path go result first, then the flags of the kept copy; the I3DL2 entries 7 and 8: with either of the
 // mask bits 0x180 the original copies only entry 7 (a defect of the original: entry 8 is copied
 // only when 0x100 is set alone), unlike entries 5 and 6. The rolloff and doppler calls
@@ -322,6 +323,7 @@ HRESULT __stdcall CStreamSound::FillRegion(DWORD index) {
 
 // Address: 0x00171B50
 // Status: matching
+// Quality: stand-in (two stream slots are typed wrong in the vtable and cast to other function types at the call)
 // Slot 8: the update of the object, run on every tick. It first brings the regions up to date
 // (0x0016FD10), then, while the buffer plays: steps the volume level (+0x104) by +0x110 per call
 // towards a fade (+0xFC flag 1 and +0x100 flag 0x10 fade out and then stop or pause; +0xF8 flag
@@ -606,6 +608,7 @@ CStreamSound::~CStreamSound() {
 
 // Address: 0x001722F0
 // Status: matching
+// Quality: stand-in (floats are written as their bits and the effect block is cleared with the number 0x354 where sizeof belongs)
 // First difference: the unwind funclet of the list member (the inlined erase, see the header
 // comment of the file).
 CStreamSound::CStreamSound(IUnknown * owner)

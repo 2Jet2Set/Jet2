@@ -28,6 +28,7 @@ struct SoundParameters;
 struct SoundSetup;
 
 // The vtable of the sound objects (only the slots called here are typed).
+// Layout: stand-in (a hand-made vtable of the sound objects, cast over CSoundBuffer and CStreamSound where their interface class belongs)
 struct SoundObjectVtbl {
 	HRESULT (__stdcall * QueryInterface)(SoundObject * self, const IID * riid, void * * ppvObject);
 	ULONG   (__stdcall * AddRef)(SoundObject * self);                 // 0x04
@@ -70,6 +71,7 @@ extern const IID g_soundManagerIid;
 struct SoundSetup {
 	DWORD size;
 	UINT  count;
+	// Layout: stand-in (the entries are bytes walked by a numbered size where SoundCreationEntry belongs)
 	BYTE * entries;
 };
 
@@ -85,6 +87,7 @@ struct SoundSetup {
 DWORD * __cdecl CopyPointers(DWORD * from, DWORD * to, DWORD * dest);
 
 struct CSoundBuffer;
+// Layout: stand-in (the vector holds both kinds of sound object typed as CSoundBuffer, so every use casts its items)
 typedef std::vector<CSoundBuffer *> SoundObjectVector;
 typedef std::vector<SoundObjectVector> SoundGroupList;
 
@@ -216,6 +219,7 @@ typedef std::vector<CSoundManager *> SoundManagerVector;
 
 // The file object OpenStream opens.
 struct StreamFile;
+// Layout: stand-in (a hand-made vtable of the stream objects with padded slots, cast over a real class where its interface belongs)
 struct StreamFileVtbl {
 	void * pad_0x00[2];
 	ULONG (__stdcall * Release)(StreamFile * self);   // 0x08

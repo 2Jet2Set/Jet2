@@ -18,6 +18,7 @@ static UINT g_twoSecondFrameTimer = 0;
 
 // Address: 0x00154360
 // Status: matching
+// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 void CMGameGL::GetTransposedCurrentMatrix(float * out) {
 	((DWORD *)out)[0] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[0];
 	((DWORD *)out)[1] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[1];
@@ -40,6 +41,7 @@ void CMGameGL::GetTransposedCurrentMatrix(float * out) {
 
 // Address: 0x00154420
 // Status: matching
+// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 UINT __stdcall CMGameGL::setTransform(UINT type, D3DMATRIX * matrix) {
 	if (matrix == (D3DMATRIX *)-1) {
 		D3DDevice_SetTransform((D3DTRANSFORMSTATETYPE)type, (D3DMATRIX *)*this->m_lplpMMatrixCurrentMatrix);
@@ -88,6 +90,7 @@ UINT __stdcall CMGameGL::setTextureTransform(UINT index, D3DMATRIX * matrix) {
 
 // Address: 0x00154560
 // Status: matching
+// Quality: stand-in (the alpha's bits are carried in the colours pointer through casts)
 // Computes diffuse/specular vertex lighting from the current material or the
 // supplied packed vertex colours, including the enabled point-light list.
 HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position, float * normal, DWORD * colours) {
@@ -260,6 +263,7 @@ void CMGameGL::freeSomeTextureArray() {
 
 // Address: 0x00154BB0
 // Status: matching
+// Quality: stand-in (the status local is aligned to 8 by a declspec, only for the frame)
 void __stdcall CMGameGL::WaitForVBlank(UINT mode) {
 	__declspec(align(8)) D3DRASTER_STATUS status;
 	if (mode != 2) {
@@ -336,6 +340,7 @@ HRESULT CMGameGL::StoreParams(MGLCLASS * params) {
 
 // Address: 0x00154D70
 // Status: matching
+// Quality: stand-in (the matrix library's member is reached as word 1 of the export through a cast where SMMatrixExport names it)
 HRESULT __stdcall CMGameGL::ImportLibrary(UINT which, void * library) {
 	switch (which) {
 	case 1: return MMath_ImportLibrary((SMMathExport *)library);
@@ -445,6 +450,7 @@ HRESULT CMGameGL::RemoveResource(void * object) {
 
 // Address: 0x00154FD0
 // Status: matching
+// Quality: stand-in (the graphics object is cast to a made-up class for its empty method)
 HRESULT CMGameGL::ReleaseDevice() {
 	setGammaRamp();
 	this->ClearVertexShaderHandle();

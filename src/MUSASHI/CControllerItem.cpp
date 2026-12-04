@@ -20,6 +20,7 @@ ULONG __stdcall CControllerItem::Release() {
 
 // Address: 0x00165EC0
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Sets what the item is made from; the number of objects is those before the first 0.
 HRESULT __stdcall CControllerItem::SetDescription(const ControllerItemDescription * description) {
 	if (this->description.dwSize == 0x5C) {
@@ -39,6 +40,7 @@ HRESULT __stdcall CControllerItem::SetDescription(const ControllerItemDescriptio
 
 // Address: 0x00165F20
 // Status: matching
+// Quality: stand-in (the description's size and the repeat's are the numbers 0x5C and 0x18 where sizeof belongs)
 // Sets the dead zone and limit (flag 2) and the auto repeat times (flag 1).
 HRESULT __stdcall CControllerItem::SetRepeat(const ControllerItemRepeat * repeat) {
 	if (this->description.dwSize == 0x5C) {
@@ -60,6 +62,7 @@ HRESULT __stdcall CControllerItem::SetRepeat(const ControllerItemRepeat * repeat
 
 // Address: 0x00165F70
 // Status: matching
+// Quality: stand-in (the description's size and the repeat's are the numbers 0x5C and 0x18 where sizeof belongs)
 // Gets what SetRepeat sets.
 HRESULT __stdcall CControllerItem::GetRepeat(ControllerItemRepeat * repeat) {
 	if (this->description.dwSize == 0x5C) {
@@ -82,6 +85,7 @@ HRESULT __stdcall CControllerItem::GetRepeat(ControllerItemRepeat * repeat) {
 
 // Address: 0x00165FD0
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 HRESULT __stdcall CControllerItem::GetState(ControllerItemState * state) {
 	if (this->description.dwSize == 0x5C) {
 		if (state != NULL) {
@@ -100,6 +104,7 @@ HRESULT __stdcall CControllerItem::GetState(ControllerItemState * state) {
 
 // Address: 0x00166020
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Gets what the item is made from.
 HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * description) {
 	if (this->description.dwSize == 0x5C) {
@@ -114,6 +119,7 @@ HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * de
 
 // Address: 0x00166060
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // The auto-repeat test goes into a BOOL and the update without a device returns
 // CO_E_NOTINITIALIZED from an else: VC7 then keeps the `signal = 1` tail at the `held == 1` test
 // and jumps back to it from the repeat tests, as the original does. The separate `signal = 1`
@@ -248,6 +254,7 @@ HRESULT __stdcall CControllerItem::UpdateState(CInputDevice * device) {
 
 // Address: 0x00166240
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // The repeat threshold (0 gives the default, 0x14 frames).
 HRESULT __stdcall CControllerItem::SetRepeatThreshold(DWORD threshold) {
 	if (this->description.dwSize == 0x5C) {
@@ -262,6 +269,7 @@ HRESULT __stdcall CControllerItem::SetRepeatThreshold(DWORD threshold) {
 
 // Address: 0x00166270
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 HRESULT __stdcall CControllerItem::GetRepeatThreshold(DWORD * threshold) {
 	if (this->description.dwSize == 0x5C) {
 		if (threshold != NULL) {
@@ -316,6 +324,7 @@ CControllerItem::~CControllerItem() {
 
 // Address: 0x001663E0
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
 // Makes a copy of the item: a new item with the same description, handed out with a reference.
 HRESULT __stdcall CControllerItem::Clone(IUnknown * * out) {
 	if (this->description.dwSize == 0x5C) {

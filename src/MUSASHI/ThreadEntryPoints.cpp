@@ -96,6 +96,7 @@ HRESULT __stdcall CreateThreadInstance(const IID * clsid, IUnknown * outer, DWOR
 
 // Address: 0x0017A940
 // Status: matching
+// Quality: stand-in (the event and the callback arguments are DWORD words cast back to their types)
 // The entry point that makes the object of the interface 0x001E41A8 (the class CAlertableThread) and
 // initializes it with the four arguments (slot 3); the object is released again when that fails.
 // A copy of OpenStream.

@@ -7,6 +7,7 @@ int __cdecl rint(float x);
 
 #include "MGLCLASS.hpp"
 // Aligned: a function that uses it and reads a stack parameter keeps a frame pointer (setTransform)
+// Layout: stand-in (an alignment declared on the extern alone, only to keep a frame pointer in its users)
 extern __declspec(align(32)) D3DMATRIX g_identityMatrix;
 extern DWORD g_memoryFormats[16];
 extern DWORD g_swizzledFormats[16];
@@ -38,6 +39,7 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 HRESULT __stdcall CountDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * context);
 HRESULT __stdcall PackDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * context);
 
+// Layout: stand-in (a hand-made vtable with padded slots, cast over the resource objects where their class belongs)
 struct GraphicsResourceVtbl { void * unusedSlots_0x00[2]; ULONG (__stdcall * Release)(void * self); };
 struct GraphicsResource { GraphicsResourceVtbl * vtable; };
 
@@ -46,6 +48,7 @@ unsigned int * __stdcall MMath_ExportLibrary();
 #include "MMatrix.hpp"
 struct SMVersion * __stdcall MMatrix_ExportLibrary();
 void __fastcall nop(CMGameGL * self);
+// Layout: stand-in (a made-up class whose empty methods stand for folded empty bodies)
 struct LTCG { void Nop0Arg(); static void __stdcall Nop1Arg(void * unused); };
 float __cdecl fmax(float a, float b);
 float __cdecl FloatPow(float x, float exponent);

@@ -151,15 +151,18 @@ DWORD VertexDeclaration::GetVertexSize(DWORD format) {
 
 // Address: 0x001564A0
 // Status: matching
+// Quality: stand-in (the graphics object is cast to a made-up class for its empty method)
 // A tail call to the shared empty method.
 void __fastcall nop(CMGameGL * self) {
 	((LTCG *)self)->Nop0Arg();
 }
 
 // The device capabilities in [.bss] (declared as a DWORD array in MGameGL.hpp)
+// Layout: stand-in (the capabilities are a DWORD array cast to D3DCAPS8 where the struct belongs)
 #define caps (*(D3DCAPS8 *)g_caps)
 
 // The initialization parameters as far as the original reads them (MGLCLASS has 0x38 bytes)
+// Layout: stand-in (a second layout of MGLCLASS with two more members, cast over the parameters)
 struct MGLCLASSPushBuffer : MGLCLASS {
 	DWORD pushBufferSize;      // 0x38
 	DWORD pushBufferAlignment; // 0x3C
@@ -183,6 +186,7 @@ static inline void setTextureState(DWORD stage, DWORD type, DWORD value) {
 
 // Address: 0x001564B0
 // Status: matching
+// Quality: stand-in (the render and texture states are written into the device's arrays by number, the SDK setters' bodies expanded by hand, and the result is chosen by a branch-free mask)
 // Puts the device into its default state: depth test (params->depthEnabled enables it), no blending,
 // no fog, no lighting, stencil off (on and always passing when params->stencilBuffer is set), the
 // four texture stages with their default operations, and every transform reset through the
@@ -319,6 +323,7 @@ HRESULT CMGameGL::SetDefaultState(MGLCLASS * params) {
 
 // Address: 0x001569A0
 // Status: matching
+// Quality: stand-in (the matches jump to one return by goto)
 // The mode is zeroed with memset in the loop and every match leaves through one return of
 // mode.Format (a return in each branch lets VC7 return the constant 0x1E).
 // The pixel format of the display mode with the size of params and a colour depth of 32 bits
@@ -369,6 +374,7 @@ int CMGameGL::FindDepthFormat(MGLCLASS * params, DWORD format, BOOL * stencil) {
 
 // Address: 0x00156AB0
 // Status: matching
+// Quality: stand-in (the width, height and window are copied to locals only to move registers, and the size is the number 0x40 where sizeof belongs)
 // The body sits in `if (hr >= 0) { ... } else return hr;` (an early return lets VC7 push ebp
 // late), the two alignment tests return separately, the width and the height are locals, the
 // interval is stored last and the window handle goes through a local (each moves registers).

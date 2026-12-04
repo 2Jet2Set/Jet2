@@ -88,6 +88,7 @@ struct CBackBuffer : CSurfaceBase {
 
 // Address: 0x0014CDB0
 // Status: matching
+// Quality: stand-in (the counters are cleared with the number 32 where sizeof belongs)
 // The scheduler places the stores: written in this order (the five globals cleared through ebx
 // first, then the format table and g_caps, then the material slots), the compiler emits the
 // format table's five dwords around the push of edi, the rep stosd over g_caps, the ebx
@@ -453,6 +454,7 @@ inline HRESULT __stdcall MCreateIndexBuffer(UINT Length, DWORD Usage, D3DFORMAT 
 
 // Address: 0x0014D4C0
 // Status: matching
+// Quality: stand-in (the usage is built in one variable and copied to a second only for the registers, and the buffer member is cast to a made-up VertexDeclaration for the size)
 // The guard on the counts wraps the body with the failure return last: the original jumps to
 // that return at the end after the pushes. The usage is built in one variable (flagsUsage, eax)
 // and copied into the one the buffers use (usage, ebx), which gives the original's mov ebx, eax
@@ -514,6 +516,7 @@ HRESULT CVertexBuffer::CreateBuffers(DWORD format, UINT vertexCount, UINT indexC
 
 // Address: 0x0014D5F0
 // Status: matching
+// Quality: stand-in (the buffer is copied to a local only to fix the register of the argument)
 // Releases both buffers (until the device has dropped the last reference) and unregisters the
 // object.
 void __fastcall ReleaseBuffers(void * self) {
@@ -538,6 +541,7 @@ void __fastcall ReleaseBuffers(void * self) {
 
 // Address: 0x0014D640
 // Status: matching
+// Quality: stand-in (the description is a DWORD passed and read as a word array where its struct belongs, the headers are allocated with the number 0xC where new of the type belongs, and the buffer member is cast to a made-up VertexDeclaration for the size)
 // Wraps buffers that already exist in memory: desc is { vertex data, vertex format, vertex
 // count, index data, index count }.
 HRESULT CWrappedBuffer::WrapBuffers(DWORD bufferDesc) {
@@ -797,6 +801,7 @@ __asm {
 
 // Scratch for the shader constants (four vectors at 0x00264C60, and the material products
 // after them). Aligned, which gives SetShaderConstant its frame pointer.
+// Layout: stand-in (an alignment declared on the extern alone, only to give a user its frame pointer)
 extern __declspec(align(32)) float g_shaderConstants[16];
 
 // Address: 0x0014DB40
@@ -813,6 +818,7 @@ static void TransformDirection(D3DVECTOR * out, D3DVECTOR * v, float * m) {
 
 // Address: 0x0014DB70
 // Status: matching
+// Quality: stand-in (the material is read as floats 0x11 and 0x12 through a cast, past its last member)
 // The data path is the `else` of `if (pConstantData == NULL)`: written after the if instead,
 // the compiler merges the E_INVALIDARG returns at the end of the function, while the original
 // keeps the shared one right after the case blocks of the first switch.
@@ -1050,6 +1056,7 @@ void __stdcall CBackBuffer::Unlock() {
 
 // Address: 0x0014E2F0
 // Status: matching
+// Quality: stand-in (the parameters are reused as temporaries through casts, and every failure is routed through one result only to lay out the join)
 // Every failure is a result that flows into the one join (`hr >= 0`), the file-open failure and
 // the unknown mode included: the compiler then lays the join out after the mode 1 arm (mode 2
 // jumps back into it), copies the flush/close into each memory arm and turns the two constant
@@ -1137,6 +1144,7 @@ HRESULT __stdcall CMGameGL::CreateVertexShader(DWORD declaration, DWORD * functi
 // out of line from the level loaders LoadTextureLevel and LoadVolumeLevel. A plain `inline`
 // LevelSize is inlined into LoadVolumeLevel as well, so the inline copy is a separate
 // inline helper.
+// Layout: stand-in (a second copy of LevelSize made inline only for the callers that expand it)
 static inline UINT levelSizeInline(UINT width, UINT format) {
 	if (format & 0x1C0300) {
 		switch (format & 0xF) {
@@ -1284,6 +1292,7 @@ UINT __stdcall CMGameGL::TextureDataSize(TextureDesc * desc) {
 
 // Address: 0x0014E730
 // Status: matching
+// Quality: stand-in (the compressed formats jump past their tests by goto)
 // The layout follows the shape of the source: the 0x9C test is a guard whose `else` holds the
 // two table lookups and the final return (this puts the width failure return right after the
 // first test, as the original, where separate ifs or nesting the guard did not); the 0x4000
@@ -1621,6 +1630,7 @@ HRESULT __stdcall SwizzleTexelsVolume(SwizzleCursor * state, BYTE * dst, BYTE * 
 // Address: 0x0022E608
 // Unreferenced; the first item of the object's .data (the section is 8-byte aligned, and the
 // float array at 0x0022E668 needs this offset).
+// Layout: stand-in (a float that no code reads, kept only to place the data behind it)
 float g_minusOne_MAYBE = -1.0f;
 // Address: 0x0022E60C
 // Pairs of texture formats: the format of the memory (or the surface level) and the swizzled
@@ -1630,12 +1640,14 @@ int g_swizzleFormatPairs[7][2] = {
 };
 // Address: 0x0022E644
 // The default bump environment matrix, as the DWORD values the device takes.
+// Layout: stand-in (floats written as their bits in a DWORD array)
 DWORD g_defaultBumpEnvMatrix[4] = { 0x3F800000, 0, 0, 0x3F800000 };
 // Address: 0x0022E654
 DWORD g_textureFilterModes_MAYBE[5] = { 1, 2, 0, 0, 5 };
 // Address: 0x0022E668
 // A material slot that is not in use: white diffuse, everything else zero (the values of a
 // D3DMATERIAL8; a D3DMATERIAL8 object would be aligned to 8 and leave a gap before it).
+// Layout: stand-in (a float array where a D3DMATERIAL8 belongs)
 float g_defaultMaterial[17] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
 // Address: 0x0014EE50
@@ -1767,6 +1779,7 @@ static HRESULT LoadTextureLevel(TextureDesc * desc, void * target, DWORD format,
 
 // Address: 0x0014F1E0
 // Status: matching
+// Quality: stand-in (the level is read through a pointer to it only to keep it in its stack slot)
 // A static function of CMGameGL::LoadTexture (the description in eax, the texture in edx; the
 // format argument is not used). Loads one level of a volume texture: read from the file (bit
 // 0x2000000; through a 32 byte aligned buffer and swizzled when the format is not one of
@@ -1830,6 +1843,7 @@ static inline DWORD findFreeTile(D3DTILE * tile) {
 
 // Address: 0x0014F340
 // Status: matching
+// Quality: stand-in (the back buffer's description is reused as a tile through a cast, and the tile flags are chosen by a branch-free mask)
 // A static function of CMGameGL::LoadTexture (registers for the sizes). Creates a depth buffer
 // surface of the given size and format in tiled memory (or finds one in the table of the
 // device, counting a user), registering a tile of the video memory after the highest tile in
@@ -2124,6 +2138,7 @@ HRESULT __stdcall CMGameGL::setLightColour(D3DCOLOR colour) {
 
 // Address: 0x0014FC20
 // Status: matching
+// Quality: stand-in (the light is cleared with the number 0xA8, which runs past D3DLIGHT8 into its neighbours, and the SDK's state setter is expanded by hand into its dirty flags and state array)
 // Resets the lighting: one white directional light (direction (1, -1, 1)), no ambient. The
 // state block cleared first is the light and the values derived from it.
 HRESULT CMGameGL::ResetLighting(void * unused) {
@@ -2165,6 +2180,7 @@ HRESULT CMGameGL::ResetLighting(void * unused) {
 
 // Address: 0x0014FD70
 // Status: matching
+// Quality: stand-in (the light is cleared with the number 0xA8, which runs past D3DLIGHT8 into its neighbours, and the SDK's state setter is expanded by hand into its dirty flags and state array)
 // Resets the light. The store of the deferred state comes first in the source: the compiler
 // sinks it below the rep stosd as an immediate 0 (written after the memset it reuses eax and
 // the memset setup changes order).
@@ -2182,6 +2198,7 @@ HRESULT __stdcall CMGameGL::EnableLight(BOOL enable) {
 
 // Address: 0x0014FDB0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 void __stdcall CMGameGL::setAmbient(D3DCOLOR colour) {
 	D3D__DirtyFlags |= 0x1000;
 	D3D8::D3D_g_DeferredRenderState[23] = colour;
@@ -2239,6 +2256,7 @@ HRESULT __stdcall CMGameGL::SetBumpEnvMatrix(DWORD stage, DWORD * matrix) {
 // Sets one texture stage state directly and marks it dirty (the colour operation, state 0xC,
 // also selects which combiner flags; the flag values are the device's). The flags are updated
 // before the store: in the other order the compiler merges the updates into one `or [mem]`.
+// Layout: stand-in (a made-up copy of the SDK's texture state setter, for the registers)
 static inline void setTextureState(UINT stage, DWORD state, DWORD value) {
 	if (state == 0xC) {
 		D3D__DirtyFlags |= ((value < 0x19) ? 0xFFFFBFF1 : 0) + 0x480F;
@@ -2250,6 +2268,7 @@ static inline void setTextureState(UINT stage, DWORD state, DWORD value) {
 
 // Address: 0x0014FEF0
 // Status: matching
+// Quality: stand-in (the explicit settings are read as a DWORD array cast from the setting, where their struct belongs)
 // Every state goes through setTextureState (flag update first, then the store): written out as
 // plain stores with one |= per case the compiler emits `or [mem]` and merges the cases differently;
 // with the helper it keeps the flags in a register and shares the common tails as the original.
@@ -2343,6 +2362,7 @@ HRESULT __stdcall CMGameGL::setTextureOps(UINT stage, DWORD setting) {
 
 // Address: 0x00150130
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetTexCoordGen(DWORD stage, DWORD value) {
 	D3D__DirtyFlags |= 0x400;
 	D3D__TextureState[stage][0x15] = value & 0xFFFF;
@@ -2351,6 +2371,7 @@ HRESULT __stdcall CMGameGL::SetTexCoordGen(DWORD stage, DWORD value) {
 }
 
 /// Sets one of the texture states below 0xC (marked dirty per stage), as the XDK setter does.
+// Layout: stand-in (a made-up copy of the SDK's texture state setter)
 static inline void setStageState(DWORD stage, DWORD type, DWORD value) {
 	D3D__DirtyFlags |= 1 << stage;
 	D3D__TextureState[stage][type] = value;
@@ -2389,6 +2410,7 @@ HRESULT __stdcall CMGameGL::SetAddressMode(UINT stage, UINT value) {
 
 // Address: 0x001501F0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetTextureFilter(UINT stage, UINT value) {
 	if (value < 5) {
 		D3D__TextureState[stage][3] = g_textureFilterModes_MAYBE[value];
@@ -2401,6 +2423,7 @@ HRESULT __stdcall CMGameGL::SetTextureFilter(UINT stage, UINT value) {
 
 // Address: 0x00150240
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetMipFilterPoint(UINT stage, BOOL value) {
 	D3D__DirtyFlags |= 1 << stage;
 	D3D__TextureState[stage][5] = (value != 0);
@@ -2409,6 +2432,7 @@ HRESULT __stdcall CMGameGL::SetMipFilterPoint(UINT stage, BOOL value) {
 
 // Address: 0x00150280
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetMipFilterLinear(UINT stage, BOOL value) {
 	D3D__DirtyFlags |= 1 << stage;
 	D3D__TextureState[stage][5] = value ? 2 : 0;
@@ -2417,6 +2441,7 @@ HRESULT __stdcall CMGameGL::SetMipFilterLinear(UINT stage, BOOL value) {
 
 // Address: 0x001502C0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, and the float is stored through a DWORD cast)
 HRESULT __stdcall CMGameGL::setMipMapLODBias(UINT stage, float value) {
 	D3D__DirtyFlags |= 1 << stage;
 	D3D__TextureState[stage][6] = *(DWORD *)&value;
@@ -2425,6 +2450,7 @@ HRESULT __stdcall CMGameGL::setMipMapLODBias(UINT stage, float value) {
 
 // Address: 0x001502F0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 // Sets one texture stage state: the common ones are written to the device state and marked
 // dirty, the others go through the device functions.
 HRESULT __stdcall CMGameGL::SetTextureState(DWORD stage, int type, DWORD value) {
@@ -2533,6 +2559,7 @@ HRESULT __stdcall CMGameGL::SetNormalizeNormals(DWORD value) {
 
 // Address: 0x001504D0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, by the state's number)
 // Sets a render state by its D3DRENDERSTATETYPE number: the simple ones (below 0x52) and the
 // deferred ones (below 0x75) are stored in the device state, the rest have their own
 // device functions.
@@ -2674,6 +2701,7 @@ HRESULT __stdcall CMGameGL::getRenderState(int state, DWORD * out) {
 
 // Address: 0x001507E0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::SetSmoothShading(BOOL value) {
 	DWORD v = (value != 0) + 0x1D00;
 	D3DDevice_SetRenderState_Simple(0x4037C, v);
@@ -2688,6 +2716,7 @@ HRESULT __stdcall CMGameGL::NotSupportedAlt_MAYBE(DWORD unused) {
 
 // Address: 0x00150810
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::SetDitherEnable(DWORD value) {
 	D3DDevice_SetRenderState_Simple(0x40310, value);
 	D3D__RenderState[65] = value;
@@ -2696,6 +2725,7 @@ HRESULT __stdcall CMGameGL::SetDitherEnable(DWORD value) {
 
 // Address: 0x00150830
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setSpecularEnable(BOOL value) {
 	D3D__DirtyFlags |= 0x3000;
 	D3D8::D3D_g_DeferredRenderState[11] = value;
@@ -2704,6 +2734,7 @@ HRESULT __stdcall CMGameGL::setSpecularEnable(BOOL value) {
 
 // Address: 0x00150850
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setLighting(BOOL value) {
 	D3D__DirtyFlags |= 0x1200;
 	D3D8::D3D_g_DeferredRenderState[10] = value;
@@ -2712,6 +2743,7 @@ HRESULT __stdcall CMGameGL::setLighting(BOOL value) {
 
 // Address: 0x00150870
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetColorVertex(DWORD value) {
 	D3D__DirtyFlags |= 0x1000;
 	D3D8::D3D_g_DeferredRenderState[13] = value;
@@ -2720,6 +2752,7 @@ HRESULT __stdcall CMGameGL::SetColorVertex(DWORD value) {
 
 // Address: 0x00150890
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::setAlphaBlendEnabled(BOOL value) {
 	D3DDevice_SetRenderState_Simple(0x40304, value);
 	D3D__RenderState[59] = value;
@@ -2728,6 +2761,7 @@ HRESULT __stdcall CMGameGL::setAlphaBlendEnabled(BOOL value) {
 
 // Address: 0x001508B0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded numbers)
 HRESULT __stdcall CMGameGL::SetBlendFunc(DWORD src, DWORD dst) {
 	D3DDevice_SetRenderState_Simple(0x40344, src);
 	D3D__RenderState[62] = src;
@@ -2738,6 +2772,7 @@ HRESULT __stdcall CMGameGL::SetBlendFunc(DWORD src, DWORD dst) {
 
 // Address: 0x001508F0
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::SetAlphaTestEnable(DWORD value) {
 	D3DDevice_SetRenderState_Simple(0x40300, value);
 	D3D__RenderState[60] = value;
@@ -2746,6 +2781,7 @@ HRESULT __stdcall CMGameGL::SetAlphaTestEnable(DWORD value) {
 
 // Address: 0x00150910
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::SetDepthWriteEnable(DWORD value) {
 	D3DDevice_SetRenderState_Simple(0x4035C, value);
 	D3D__RenderState[64] = value;
@@ -2754,6 +2790,7 @@ HRESULT __stdcall CMGameGL::SetDepthWriteEnable(DWORD value) {
 
 // Address: 0x00150930
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
 HRESULT __stdcall CMGameGL::SetDepthFunc(DWORD value) {
 	D3DDevice_SetRenderState_Simple(0x40354, value);
 	D3D__RenderState[57] = value;
@@ -2762,6 +2799,7 @@ HRESULT __stdcall CMGameGL::SetDepthFunc(DWORD value) {
 
 // Address: 0x00150950
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setFogEnable(BOOL value) {
 	D3D__DirtyFlags |= 0x2000;
 	D3D8::D3D_g_DeferredRenderState[0] = value;
@@ -2770,6 +2808,7 @@ HRESULT __stdcall CMGameGL::setFogEnable(BOOL value) {
 
 // Address: 0x00150970
 // Status: matching
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, and the density is stored through a DWORD cast)
 HRESULT __stdcall CMGameGL::SetFogTable(DWORD start, DWORD end, float density) {
 	if (density != 0.0f) {
 		D3D8::D3D_g_DeferredRenderState[2] = start;
@@ -2793,6 +2832,7 @@ static BOOL IsSameVector3(DWORD * a, DWORD * b) {
 
 // Address: 0x001509F0
 // Status: matching
+// Quality: stand-in (the materials are compared as DWORD arrays by word index where their members belong)
 // A static function of StoreMaterial (registers: edi and esi, the flags on the stack): are two
 // materials equal? With bit 0 of the flags the ambient and emissive colours and the power are
 // compared too. The values are compared as raw dwords, the power as a float.
@@ -2816,6 +2856,7 @@ void __stdcall CImageSurface::Unlock() {
 
 // Address: 0x00150A70
 // Status: matching
+// Quality: stand-in (the packed colours are read through UINT casts of a float pointer where their struct belongs)
 // Stores a material in a slot and makes it the one in use through setMaterial. The material is
 // given as the packed colours (diffuse, specular, ambient, emissive, then the power) or, with
 // bit 8 of the flags, as a D3DMATERIAL8. With bit 0 or 1 of the flags an identical material
@@ -2895,6 +2936,7 @@ int __stdcall CMGameGL::setMaterial(UINT index) {
 
 // Address: 0x00150CA0
 // Status: matching
+// Quality: stand-in (the power is written through a UINT cast and read through a float cast of a packed word)
 // Sets one part of a material slot (what: 1 diffuse, 2 specular, 4 ambient, 8 emissive, 0x10 the
 // power, 0x20 all of them from packed colours, 0x100 all of them from a D3DMATERIAL8). The data
 // is a packed colour, the power, or a pointer.
@@ -2934,6 +2976,7 @@ HRESULT __stdcall CMGameGL::SetMaterialPart(int index, UINT what, UINT data) {
 
 // Address: 0x00150D90
 // Status: matching
+// Quality: stand-in (the slot is walked as a D3DVECTOR4 pointer by count where the material's members belong, the power is read through a DWORD cast, and the size is the number 0x44 where sizeof belongs)
 // The specular and emissive cases advance the pointer as a statement before the call: VC7 then
 // cross-jumps the identical tails (the specular case jumps into the emissive one), as the original
 // does; a goto to a shared tail was duplicated into both cases instead.
@@ -2987,6 +3030,7 @@ void * __cdecl AllocZeroedMemory(UINT size) {
 
 // Address: 0x00150EE0
 // Status: matching
+// Quality: stand-in (the parameters are a BYTE pointer read at the raw offset 0x2C where MGLCLASS names the count, and the slot size is the number 0x50 where sizeof belongs)
 // Allocates the table of the materials (the count is in the creation parameters) and selects
 // the first slot.
 HRESULT CMGameGL::AllocMaterials(BYTE * createParams) {
@@ -3045,6 +3089,7 @@ HRESULT __stdcall CMGameGL::NotSupportedNoArgs_MAYBE() {
 
 // Sets a deferred render state as the XDK setter does (the flag of these states is 0x100,
 // updated before the store).
+// Layout: stand-in (a made-up copy of the SDK's deferred state setter)
 static inline void setDeferredRenderState(UINT state, DWORD value) {
 	D3D__DirtyFlags |= 0x100;
 	D3D8::D3D_g_DeferredRenderState[state] = value;
@@ -3057,6 +3102,7 @@ HRESULT __stdcall CMGameGL::NotSupportedNoArgsAlt_MAYBE() {
 
 // Address: 0x00150FE0
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand, and the floats are stored through DWORD casts of locals kept for the stack slots)
 // Copies the texture stage 0 settings of the first stage to the fourth, binds the first texture
 // there and sets the deferred state that depends on the viewport height and this->focalLength.
 // The squared scale goes through a float local passed as a DWORD to the setter model: that
@@ -3089,6 +3135,7 @@ HRESULT __stdcall CMGameGL::EnablePointSprites(float pointSize) {
 
 // Address: 0x001510D0
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand, and 1.0 is written as its bits 0x3F800000)
 HRESULT __stdcall CMGameGL::ResetStage3() {
 	D3DDevice_SetTexture(3, 0);
 	D3D__TextureState[3][12] = 1;
@@ -3141,6 +3188,7 @@ HRESULT __stdcall CMGameGL::EnableStencil() {
 
 // Address: 0x001511B0
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 HRESULT __stdcall CMGameGL::setStencilSettings(DWORD pass, DWORD func, DWORD ref) {
 	D3DDevice_SetRenderState_Simple(0x40368, ref);
 	D3D__RenderState[0x11C / 4] = ref;
@@ -3153,6 +3201,7 @@ HRESULT __stdcall CMGameGL::setStencilSettings(DWORD pass, DWORD func, DWORD ref
 
 // Address: 0x00151200
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 // The preset for ordinary alpha blended drawing: culls according to g_reverseCull and
 // restores the blend, stencil and depth test state.
 HRESULT __stdcall CMGameGL::SetAlphaBlendState() {
@@ -3182,6 +3231,7 @@ HRESULT __stdcall CMGameGL::SetAlphaBlendState() {
 
 // Address: 0x001512E0
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 HRESULT __stdcall CMGameGL::SetStencilDecrementState() {
 	D3DDevice_SetRenderState_Simple(0x40378, 0x1E03);
 	D3D__RenderState[0x114 / 4] = 0x1E03;
@@ -3193,6 +3243,7 @@ HRESULT __stdcall CMGameGL::SetStencilDecrementState() {
 
 // Address: 0x00151330
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array, and the corners are assigned out of order only to place the locals' stack slots)
 // Draws a screen quad (the whole viewport, or the rectangle given) as a triangle strip in the
 // diffuse colour of g_diffuseVertexData with texture coordinates 0..1.
 HRESULT __stdcall CMGameGL::DrawScreenQuad(RECT * rect) {
@@ -3242,6 +3293,7 @@ HRESULT __stdcall CMGameGL::DrawScreenQuad(RECT * rect) {
 
 // Address: 0x00151520
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 HRESULT __stdcall CMGameGL::SetStencilReplaceState() {
 	D3DDevice_SetRenderState_Simple(0x40304, 1);
 	D3D__RenderState[0xEC / 4] = 1;
@@ -3262,6 +3314,7 @@ HRESULT __stdcall CMGameGL::SetStencilReplaceState() {
 
 // Address: 0x001515D0
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 // Blend preset with a depth function: mode 1 is D3DCMP_LESS... 0x203 (GL_LESS), 2 is 0x204.
 HRESULT __stdcall CMGameGL::SetTranslucentDepth(int mode) {
 	DWORD func;
@@ -3290,6 +3343,7 @@ HRESULT __stdcall CMGameGL::SetTranslucentDepth(int mode) {
 
 // Address: 0x00151670
 // Status: matching
+// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
 HRESULT __stdcall CMGameGL::SetTranslucent() {
 	D3DDevice_SetRenderState_Simple(0x40344, 0x302);
 	D3D__RenderState[0xF8 / 4] = 0x302;
@@ -3303,6 +3357,7 @@ HRESULT __stdcall CMGameGL::SetTranslucent() {
 
 // Address: 0x001516D0
 // Status: matching
+// Quality: stand-in (the rows and columns are countdown loops where plain loops belong, and the glyph table's size is the number 0x600)
 // Builds the glyph table and the texture of the font from the font data: 0x600 bytes of glyph
 // metrics, then a 128x128 bitmap of 2-bit pixels, which is expanded to 8-bit alpha (0, 0x44,
 // 0x88, 0xFF) and handed to the graphics object as the texture of the given index.
@@ -3369,6 +3424,7 @@ void __stdcall CMGameGLFont::setSomeThings(int fixedScale, DWORD colour) {
 
 // Address: 0x00151840
 // Status: matching
+// Quality: stand-in (the glyph is reached as floats at a raw byte offset of the table where its struct belongs)
 // Draws the text as a list of textured quads at (x, y) in the colour of the font. A glyph is
 // 16 bytes: the texture coordinates (u, v), the width and a spare word.
 void __stdcall CMGameGLFont::draw(int x, int y, char * str) {
@@ -3526,6 +3582,7 @@ inline CMGameGLFont::~CMGameGLFont() {
 }
 
 // Never called: the deleting destructor comes out behind the first function that deletes the class.
+// Layout: stand-in (a method nothing calls, kept only to place the deleting destructor)
 inline void CMGameGLFont::Delete_MAYBE() {
 	delete this;
 }
@@ -3653,6 +3710,7 @@ HRESULT __stdcall GraphicsCOMChild::setGammaRampChannel(float contrast, float lu
 
 // Address: 0x00152060
 // Status: matching
+// Quality: stand-in (the working copy is a block of the number 0x104 with the channel pointer and the entries reached through casts at raw offsets, where its struct belongs)
 // Makes a working copy (a 4 byte pointer to the ramp channel it was taken from, then the 256
 // entries) of the channel 1 (red), 2 (green) or 3 (blue) and returns the entries; the copy is
 // written back by freeSomeMember.
@@ -3690,6 +3748,7 @@ HRESULT __stdcall GraphicsCOMChild::allocateSomeMember(BYTE * * out, UINT channe
 
 // Address: 0x00152110
 // Status: matching
+// Quality: stand-in (the working copy's channel pointer and entries are reached through casts at raw offsets, where its struct belongs)
 // Writes the working copy back to its channel and frees it.
 void __stdcall GraphicsCOMChild::freeSomeMember() {
 	if (this->allocatedSomething != 0) {
@@ -3707,6 +3766,7 @@ ULONG __stdcall GraphicsCOMChild::AddRef() {
 
 // Address: 0x00152170
 // Status: matching
+// Quality: stand-in (the ramp is allocated with the number 0x300 where sizeof belongs)
 // Saves the gamma ramp of the device (restored by setGammaRamp when the graphics object goes).
 HRESULT CMGameGL::SaveGammaRamp(MGLCLASS * params) {
 	g_gammaRamp = 0;
@@ -3758,6 +3818,7 @@ inline GraphicsCOMChild::~GraphicsCOMChild() {
 }
 
 // Never called: the deleting destructor comes out behind the first function that deletes the class.
+// Layout: stand-in (a method nothing calls, kept only to place the deleting destructor)
 inline void GraphicsCOMChild::Delete_MAYBE() {
 	delete this;
 }
@@ -3823,6 +3884,7 @@ inline CBackBuffer::~CBackBuffer() {}
 
 // Address: 0x00152360
 // Status: matching
+// Quality: stand-in (the other two tests are kept in a BOOL local only to shape the branches)
 // The other two interfaces are tested in the `else` of the first, through a BOOL local: then
 // the second success block is allocated like the first and VC7 cross-jumps the two (the
 // original lays the success block after the first comparison.
@@ -4061,6 +4123,7 @@ HRESULT __stdcall CImageSurface::CopyTo(CSurface * dest, POINT * destPoint, RECT
 
 // Address: 0x00152810
 // Status: matching
+// Quality: stand-in (the range test is kept in an int local only to fix the branch layout)
 // Makes the object a view of a texture of the array: 4 bytes a texel for the formats 6, 7, 0x12
 // and 0x1E, 2 for the others; the compressed ones (0xC, 0xE, 0xF) cannot be locked. A swizzled
 // texture gets a linear copy (surface) to be locked through.

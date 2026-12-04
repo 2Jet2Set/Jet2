@@ -280,6 +280,7 @@ __asm {
 
 // Address: 0x0015AD10
 // Status: matching
+// Quality: stand-in (the second cap's edges are reached at a raw byte offset of the indices through a cast)
 // The two locks' out values are block-scope locals: VC7 then homes both in the dead slot of `entry`
 // (held in edi) and the function has no frame of its own; at function scope one of them takes a slot.
 // Draws the shadow volume of an entry for the light of the current matrix: moves the volume's

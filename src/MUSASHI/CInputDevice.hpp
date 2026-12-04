@@ -53,6 +53,7 @@ struct CInputDevice : IInputDevice {
 	ULONG                 refCnt;      // 0x008
 	DWORD                 manager;     // 0x0C set by Initialize (not 0 once initialized)
 	DWORD                 window;      // 0x10 the window of the cooperative level
+	// Layout: stand-in (a table pointer held as a DWORD, read through casts at byte offsets)
 	DWORD                 stateMapping[3];   // 0x14 three words copied from a table by Initialize; the third addresses a table of word offsets that PassStateToObjects reads
 	CInputTracker *        tracker;     // 0x20
 	DeviceDescription        info;        // 0x024 the instance, capabilities and data format of the device

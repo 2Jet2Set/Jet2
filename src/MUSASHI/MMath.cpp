@@ -690,6 +690,7 @@ __asm {
 
 // Address: 0x0014C910
 // Status: matching
+// Quality: stand-in (two dead loads written into the asm block only to fix the loop counters' registers)
 // Fills the table with sin and cos of every 16th 16-bit angle (4096 entries of 8 bytes). Values
 // within 1.2e-7 of 0, 1 or -1 are snapped to exactly those. The two loads in the asm block
 // (eax from pi, ecx from the saved edi slot) are dead but pinned by the bytes: the compiler
@@ -774,6 +775,7 @@ unsigned int * __stdcall MMath_ExportLibrary() {
 
 // Address: 0x0014CB20
 // Status: matching
+// Quality: stand-in (the version's second half is read as a WORD through a cast where its member belongs)
 unsigned int __stdcall MMath_ImportLibrary(SMMathExport * lib) {
 	if (*((WORD *)&lib->version + 1) == 0) {
 		if (lib->version.m_cVersionMajor == 2) {

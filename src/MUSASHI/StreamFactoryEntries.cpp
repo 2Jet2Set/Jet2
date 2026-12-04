@@ -129,6 +129,7 @@ HRESULT __stdcall CreateInstanceOfClass(const IID * clsid, IUnknown * outer, DWO
 
 // Address: 0x00176630
 // Status: matching
+// Quality: stand-in (the path arguments are DWORD words cast back to strings)
 // The entry point that makes the object of the interface 0x001E3F44 (the class CFileStream)
 // and initializes it with the five arguments (slot 3); the object is released again when that
 // fails. A copy of OpenWave.

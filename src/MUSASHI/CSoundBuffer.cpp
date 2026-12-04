@@ -96,6 +96,7 @@ HRESULT __stdcall CSoundBuffer::GetStateFlags(DWORD * flags) {
 
 // Address: 0x0016B810
 // Status: matching
+// Quality: stand-in (the record is a DWORD array with its size checked as the number 0x10, where a struct belongs)
 // Slot 4: fills a 0x10 byte record with the value at +0x24.
 HRESULT __stdcall CSoundBuffer::GetBufferInfo(DWORD * info) {
 	if (info != NULL && info[0] == 0x10) {
@@ -234,6 +235,7 @@ HRESULT __stdcall CSoundBuffer::GetNotifyDescription(DWORD a) {
 
 // Address: 0x0016B9F0
 // Status: matching
+// Quality: stand-in (the 64-bit length is written as two DWORD halves through a cast)
 // Slot 28: the length of the data in bytes (flag 1) or milliseconds.
 HRESULT __stdcall CSoundBuffer::GetLength(LONGLONG * length, BYTE flags) {
 	HRESULT hr;

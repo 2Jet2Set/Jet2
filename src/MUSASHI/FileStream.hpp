@@ -32,6 +32,7 @@ struct CFileStream;
 
 // The objects at +0x14 (a timer that calls back), +0x18, +0x1C and +0x20 (events), as far as the
 // object uses them: the slot numbers are those of the calls.
+// Layout: stand-in (one made-up interface cast over both the event groups and the timer, where their classes belong)
 struct __declspec(novtable) ISyncObject {
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
 	virtual ULONG __stdcall AddRef() = 0;
@@ -50,6 +51,7 @@ struct __declspec(novtable) ISyncObject {
 // The file stream (CLoopingStream, vtable 0x001E3FE4, 15 slots with the scalar deleting destructor):
 // the slots of IFileStream, except that the slot 3 opens a path and the slots 12 and 13 add
 // and remove silent ranges (as the memory stream's slots 14 and 15 do).
+// Layout: stand-in (a second declaration of CLoopingStream's slots, cast over it where the class belongs)
 struct __declspec(novtable) ILoopingStream {
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
 	virtual ULONG __stdcall AddRef() = 0;

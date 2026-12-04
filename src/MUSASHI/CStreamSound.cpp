@@ -84,6 +84,7 @@ HRESULT __stdcall CStreamSound::GetStateFlags(DWORD * flags) {
 
 // Address: 0x0016FDF0
 // Status: matching
+// Quality: stand-in (the record's size is the number 0x10 where sizeof(SoundCaps) belongs)
 // Slot 4: fills a 0x10 byte record with the size of the buffer.
 HRESULT __stdcall CStreamSound::GetCaps(SoundCaps * caps) {
 	if (caps != NULL && caps->size == 0x10) {
@@ -254,6 +255,7 @@ HRESULT __stdcall CStreamSound::GetNotifyDescription(NotifyDescription * descrip
 
 // Address: 0x001700D0
 // Status: matching
+// Quality: stand-in (the 64-bit length is written as two DWORD halves through a cast)
 // Slot 28: the length of the source in bytes (flag 1) or milliseconds.
 HRESULT __stdcall CStreamSound::GetLength(LONGLONG * length, BYTE flags) {
 	HRESULT hr;
@@ -299,6 +301,7 @@ HRESULT __stdcall CStreamSound::QueryInterface(const IID * riid, void * * ppvObj
 
 // Address: 0x00170200
 // Status: matching
+// Quality: stand-in (the sizes are the numbers 0x48, 0x4C and 0x354 where sizeof belongs, and the stream's request is a DWORD array where its struct belongs)
 // Slot 6: fills a request (0x48 bytes) from the state of the object, the counterpart of
 // CSoundBuffer's slot 6 (0x0016BAE0; see there for the flags). Differences: only the 0x4C byte
 // 3D block (+0x78), kept when the object has +0x14, answers the flags 0x7F8; the positions
@@ -608,6 +611,7 @@ HRESULT __stdcall CStreamSound::GetPlayPosition(LONGLONG * position, DWORD flags
 
 // Address: 0x00170A50
 // Status: matching
+// Quality: stand-in (the stream's report is a DWORD array whose silence byte is read through a cast, where its struct belongs)
 // The destination is made from the members again, block + size - rest, beside `done = size - rest`; written
 // `block + done` the byte count and the destination trade ebx and ebp through the whole function. The status of
 // GetStatus is its own local (it shares the stack slot of the read flags, which then stay in memory), every arm
@@ -681,6 +685,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 
 // Address: 0x00170C50
 // Status: matching
+// Quality: stand-in (the buffer is copied to a local before the last call, only to steer the register)
 // The buffer for the last call goes through a local (void *), which makes the compiler load it
 // into the dead object register as the original does.
 // Slot 11: stops the object (flag 1: only fades, through the volume level kept at +0x104).
@@ -723,6 +728,7 @@ HRESULT __stdcall CStreamSound::SetNextBlock(UINT index) {
 
 // Address: 0x00170D60
 // Status: matching
+// Quality: stand-in (the stream's requests are DWORD arrays where their struct belongs, and the interfaces are copied to locals before the calls, only to order the loads)
 // The region size reads the format through this->format although the local holds it: through
 // the local the operands of the 32x32 multiply load the other way round.
 // The DirectSound object and buffer go through void * locals, which gives

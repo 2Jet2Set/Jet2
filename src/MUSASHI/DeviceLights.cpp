@@ -40,6 +40,7 @@ HRESULT __stdcall CDeviceLights::FreeLights(int index) {
 
 // Address: 0x00152E90
 // Status: matching
+// Quality: stand-in (the floats are copied out through DWORD casts, and the attenuation and range are read into locals only to order the loads)
 // Slot 0x18: reads a property of a light: 1 the colours (packed), 2 the position, 3 the range, 4 the
 // attenuation, 5 the direction, -1 all of them (the layout of LightDesc). The attenuation
 // and the range are read into locals: the original loads Attenuation2 first and the range once.
@@ -266,6 +267,7 @@ HRESULT __stdcall CDeviceLights::AllocLightTable(UINT count) {
 
 // Address: 0x001533D0
 // Status: matching
+// Quality: stand-in (the attenuation and range are read into locals only to order the loads)
 // Slot 0x0C: sets a light of the table from a description (a point light, or a directional one
 // with flag 0x100; the position is kept in the direction too) and switches it on or off.
 HRESULT __stdcall CDeviceLights::SetLightFromDesc(UINT index, LightDesc * desc, BOOL enable) {
@@ -309,6 +311,7 @@ HRESULT __stdcall CDeviceLights::SetLightFromDesc(UINT index, LightDesc * desc, 
 
 // Address: 0x00153520
 // Status: matching
+// Quality: stand-in (the argument word is stored into the float through a DWORD cast and reread as a float through a cast, and the attenuation and range are read into locals only to order the loads)
 // Slot 0x14: sets a property of a light (what as in GetLightProperty; 2 and 5 both set the position
 // and the direction) and hands it to the device.
 HRESULT __stdcall CDeviceLights::SetLightProperty(UINT index, UINT what, DWORD data) {
@@ -441,6 +444,7 @@ HRESULT __stdcall CPixelShader::QueryInterface(IID * riid, void * * ppvObject) {
 
 // Address: 0x00153800
 // Status: matching
+// Quality: stand-in (the tag is the number 0x30425350 where 'PSB0' is plainly what was typed)
 // A result variable in the success branch (no return there) puts the xor of the result before
 // the store through out, as in the original. The bad-tag failure returns directly: inlined in
 // LoadPixelShader it then leaves through the shared E_FAIL exit (both spellings match here).
@@ -903,6 +907,7 @@ HRESULT __stdcall CMGameGL::setViewport(D3DRECT * region) {
 
 // Address: 0x00153EC0
 // Status: matching
+// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 // Fills in the projection matrix from the aspect of the viewport, the tangent of the half field of
 // view and the depth range, keeps a copy and hands it to the device.
 HRESULT CMGameGL::UpdateProjection() {
@@ -1039,6 +1044,7 @@ __asm {
 
 // Address: 0x001541E0
 // Status: matching
+// Quality: stand-in (the creation parameters are a DWORD array read by index where MGLCLASS belongs)
 // Sets the default viewport (the size given at 0x08 and 0x0C of the creation parameters) and the
 // default projection (field of view 0x4000, depth 0.5 to 500).
 void CMGameGL::SetDefaultViewport(DWORD * params) {
@@ -1091,6 +1097,7 @@ __asm {
 
 // Address: 0x001542A0
 // Status: matching
+// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 // Slot 0x68: reads a transform of the device (the projection from the copy kept here), transposed
 // on request.
 UINT __stdcall CMGameGL::getTransform(UINT type, D3DMATRIX * out, BOOL transposed) {

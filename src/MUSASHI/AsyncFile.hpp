@@ -18,6 +18,7 @@ folds) and the destructor are its own.
 #include "CBufferedFile.hpp"
 
 // The event object (made by MakeNamedEvent); only the slots used here.
+// Layout: stand-in (a second declaration of CEventGroup's slots, with other names and argument types)
 struct __declspec(novtable) IEventGroup {
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
 	virtual ULONG __stdcall AddRef() = 0;

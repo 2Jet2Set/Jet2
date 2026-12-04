@@ -90,6 +90,7 @@ HRESULT __stdcall CreateDrawFactory(CMGameGL * graphics, CDrawFactory * * out) {
 // Address: 0x00156E70
 // Status: matching
 // Quality: stand-in (the lock's result is tested a second time right behind its own block, only to change the compare the compiler makes)
+// Quality: stand-in (the vertices are written through a float pointer with the colour words cast to DWORD, where QuadVertexRec is the vertex)
 // The lock result is kept in `res` and tested again after the fill to choose the return: a result that is
 // read twice is compared with the zero register (`cmp eax, edi`) as in the original, where a single
 // test of the call gives `test eax, eax`. The second test folds away.
@@ -582,6 +583,7 @@ void __stdcall CQuadBatch::SetScale(float scale, float depthStep) {
 
 // Address: 0x00157C50
 // Status: matching
+// Quality: stand-in (the size of the vertices is written as the shift quads << 7 where four vertices of sizeof(QuadVertexRec) belong)
 // Clears the vertices of the quads in use.
 void __stdcall CQuadBatch::ClearVertices() {
 	BYTE * vertices = NULL;
@@ -1103,6 +1105,7 @@ void __stdcall CDrawBuffer::SetScale(float scale, DWORD unused) {
 
 // Address: 0x00158810
 // Status: matching
+// Quality: stand-in (the default state's floats are written as their bit patterns)
 // Sets the current state (eight words) from `state`, or to the default (0, 0, 1, 0, 0, 1, 1, 1).
 void __stdcall CDrawBuffer::SetState(const DWORD * state, DWORD flags) {
 	if (state != NULL) {
@@ -1357,6 +1360,7 @@ UINT __stdcall CVectorBuffer::EndAppend() {
 
 // Address: 0x00158DB0
 // Status: matching
+// Quality: stand-in (the vector is copied as four words through a local pointer, where a struct copy belongs, for the registers)
 // Appends a vector to the locked vectors. Four word copies through a local pointer give the
 // original's register assignment (the struct copy puts the cursor in edx).
 HRESULT __stdcall CVectorBuffer::AppendVector(const DWORD * vector) {
@@ -1422,6 +1426,7 @@ HRESULT __stdcall CVectorBuffer::WriteVectors(const void * source, UINT rows, in
 
 // Address: 0x00158E80
 // Status: matching
+// Quality: stand-in (the size of the vectors is written as the shift count << 4 where sizeof belongs)
 // Clears the vectors.
 void __stdcall CVectorBuffer::Clear() {
 	BYTE * data = NULL;
@@ -1599,6 +1604,7 @@ HRESULT __stdcall CQuadBuffer::QueryInterface(const IID * riid, void * * ppvObje
 
 // Address: 0x001591C0
 // Status: matching
+// Quality: stand-in (the old protection is written into the dead parameter count through a cast, for the frame)
 // The old protection that VirtualProtect returns is written into `count` itself, which is dead by then:
 // the original's frame has one local (the vertex buffer) and the store goes to count's slot.
 // Makes the vertex buffer of `count` quads (four vertices of 0x18 bytes, all cleared) and the
@@ -1656,6 +1662,7 @@ HRESULT __stdcall CDrawBuffer::QueryInterface(const IID * riid, void * * ppvObje
 
 // Address: 0x00159330
 // Status: matching
+// Quality: stand-in (the records are copied word by word through DWORD indexes and a cast to rows of 20 words, where the two record types belong)
 // Refills the system memory copy from `count` source records of 0x50 bytes (the copy's records
 // are 0x60 bytes; the fields that lie between stay as they were).
 HRESULT __stdcall CQuadBuffer::RefillCopy(const DWORD * source, UINT count) {
@@ -1893,6 +1900,7 @@ HRESULT __stdcall CBufferEntryList::ResetTextureTransform(UINT stage) {
 
 // Address: 0x00159890
 // Status: matching
+// Quality: stand-in (each case makes the call and returns on its own, where one call after the switch belongs, for the cross-jumps)
 // Every case hands the matrix over and returns itself (no `break` to one call after the switch): VC7 then
 // cross-jumps the identical endings the original's way (case 3 back into the m[1]/m[3] copies of case 1, the
 // others to the call after case 7). With `break` the endings merge forwards into case 3.

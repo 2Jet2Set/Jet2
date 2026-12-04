@@ -166,6 +166,7 @@ namespace D3D8 { extern DWORD D3D_g_DeferredRenderState[]; }    // 0x0019E228
 
 // Vtable 0x001E11B8: QueryInterface 0x0014D450, Release 0x0014D7A0. Wraps buffers in memory.
 struct CWrappedBuffer : CBufferBase {
+	// Layout: stand-in (the graphics object is taken as a void pointer and its counters reached at the raw offset 4)
 	CWrappedBuffer(void * graphics) {
 		if (graphics != NULL) {
 			g_perfCounters = (BYTE *)graphics + 4;
@@ -187,6 +188,7 @@ extern const IID g_iidVertexBuffer;      // the IID of CVertexBuffer
 // 0x0014D4B0 and 0x0014D5F0: thiscall members of the base class (the destructor and the
 // release of the buffers), called with the object in ecx; declared fastcall, which passes ecx
 // and no stack arguments for the first.
+// Layout: stand-in (members of the base class declared as fastcall free functions on a void pointer)
 void __fastcall CallDestructor(void * self);
 void __fastcall ReleaseBuffers(void * self);
 
@@ -228,6 +230,7 @@ struct LightDesc {
 struct CDeviceLights {
 	union {
 		ULONG         refCount;     // 0x04
+		// Layout: stand-in (a made-up member laid over the count in a union, only to call the packing helpers on it)
 		CColourPacker sub;          // the packing helpers are called on it
 	};
 

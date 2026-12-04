@@ -56,6 +56,7 @@ float * g_lpMatrixStackHead = {0};
 
 // Address: 0x001BB690
 // Status: matching
+// Quality: stand-in (the matrices are set up in a guarded countdown loop with a walked pointer where a plain loop belongs)
 HRESULT __stdcall MMatrix_Initialize(DWORD dwMatrixCount) {
 /*
 Initialize the matrix stack used by MMatrix functions, allocating as many
@@ -118,6 +119,7 @@ void __stdcall MMatrix_Uninitialize() {
 
 // Address: 0x001BB750
 // Status: matching
+// Quality: stand-in (the version is written as one DWORD through a cast where its members belong)
 SMVersion * __stdcall MMatrix_ExportLibrary() {
 /* Save the values of a couple MMatrix globals
 Seems to serve to save the state of the matrix stack.
@@ -130,6 +132,7 @@ Seems to serve to save the state of the matrix stack.
 
 // Address: 0x001BB780
 // Status: matching
+// Quality: stand-in (the version's second half is read as a WORD through a cast where its member belongs)
 DWORD __stdcall MMatrix_ImportLibrary(SMMatrixExport * lpState) {
 /* Set the values of a couple MMatrix globals
 Seems to serve to restore the state of the matrix stack.  A version check is

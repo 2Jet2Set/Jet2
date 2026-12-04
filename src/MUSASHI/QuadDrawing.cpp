@@ -66,6 +66,7 @@ HRESULT __stdcall RemoveFromRegistry(void * node, void * self) {
 
 // Address: 0x00159F80
 // Status: matching
+// Quality: stand-in (the libraries' table and matrix pointers are read as word 1 of each export through a cast where their structs name them)
 // Sets up the registry and the globals 0x00265110-0x0026511C from the graphics object (imports
 // the two libraries it offers).
 HRESULT __stdcall SetGraphicsObject(void * node, CMGameGL * graphics, CDrawFactory * com) {
@@ -98,6 +99,7 @@ HRESULT __stdcall SetGraphicsObject(void * node, CMGameGL * graphics, CDrawFacto
 
 // Address: 0x0015A020
 // Status: matching
+// Quality: stand-in (the factory is cast to CMGameGL and to a made-up LTCG class only to call folded stubs for the steps that do nothing)
 HRESULT __stdcall CDrawFactory::Setup(CMGameGL * graphics) {
 	HRESULT res;
 	if (graphics != NULL) {
@@ -145,6 +147,7 @@ HRESULT __stdcall CDrawFactory::Setup(CMGameGL * graphics) {
 
 // Address: 0x0015A110
 // Status: matching
+// Quality: stand-in (the steps that do nothing are calls of a made-up LTCG class's folded stub)
 void __stdcall CDrawFactory::Shutdown() {
 	LTCG::Nop1Arg(this);
 	LTCG::Nop1Arg(this);
@@ -199,6 +202,7 @@ again:
 
 // Address: 0x0015A1C0
 // Status: matching
+// Quality: stand-in (the destination is a member typed and named as a width and cast to a pointer, and the colour is read at a raw offset of the table)
 // Draws the glyphs of the zero terminated string `text` (24 by 24 pixel bitmaps of three bytes
 // per row, the glyph table `data` has 0x48 bytes for each) at the pixel (x, y) of the surface in
 // 16 bit colour. Without the flag in inverted each row of eight pixels is looked up in the

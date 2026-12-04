@@ -43,6 +43,7 @@ HRESULT __stdcall CSoundManager::MakeCopy(SoundObject * item, DWORD out) {
 
 // Address: 0x001695A0
 // Status: matching
+// Quality: stand-in (the record is cleared and sized with the number 0x23C where sizeof belongs, and pointers are passed and stored as DWORD words)
 // The two interface pointers are locals of their blocks: the temporary of the `new`s then
 // shares the slot of `item`.
 // Slot 5 of the manager: creates a sound object from a 0x38 byte description (size field 0x38
@@ -428,6 +429,7 @@ HRESULT __stdcall CSoundManager::QueryInterface(const IID * riid, void * * out) 
 
 // Address: 0x00169DE0
 // Status: matching
+// Quality: stand-in (the entries are walked at a byte offset stepped by the number 0x38 and cast where an array of SoundCreationEntry belongs)
 // One return through a result variable; the counter and the byte offset start together
 // (`i = offset = 0`, which makes VC7 keep the zero in ebp from the prologue and compare with it)
 // and step together in the loop header. The test after the loop is written `0 > hr` (with

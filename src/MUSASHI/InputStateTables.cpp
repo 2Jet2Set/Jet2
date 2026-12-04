@@ -7,6 +7,7 @@ The object after Controller: the order the compiler emits Controller in ends the
 
 // Address: 0x001652E0
 // Status: matching
+// Quality: stand-in (the interface is pushed through a reference cast to CInputDevice *&)
 // Slot 4: adds a device (with a reference of its own) to the vector of devices unless it is there
 // already (then 1).
 HRESULT __stdcall CController::AddDevice(IUnknown * device) {
@@ -91,12 +92,15 @@ const DWORD g_mouseOffsets[16] = {
 
 extern const DWORD g_keyboardStateMapping_MAYBE[3];
 // Address: 0x001E1FC0
+// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
 const DWORD g_keyboardStateMapping_MAYBE[3] = { 0xC, 0x100, (DWORD)g_keyboardOffsets_MAYBE };
 
 extern const DWORD g_joystickStateMapping[3];
 // Address: 0x001E1FCC
+// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
 const DWORD g_joystickStateMapping[3] = { 0xC, 0x50, (DWORD)g_joystickOffsets };
 
 extern const DWORD g_mouseStateMapping[3];
 // Address: 0x001E1FD8
+// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
 const DWORD g_mouseStateMapping[3] = { 0xC, 0x10, (DWORD)g_mouseOffsets };

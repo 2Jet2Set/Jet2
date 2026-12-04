@@ -126,6 +126,7 @@ HRESULT __stdcall CShapeList::QueryInterface(const IID * riid, void * * ppvObjec
 
 // Address: 0x0015B050
 // Status: matching
+// Quality: stand-in (the float positions are copied as DWORD words through casts)
 // Copies the position of one source vertex (layout in `flags`) and, with bit 0x10, the further
 // vector to a vertex of the list's buffer (6 words). A static function of this object, so it has
 // a register convention (source eax, destination ecx, flags ebx).
@@ -159,6 +160,7 @@ static void CopyVertexLayout(const DWORD * source, DWORD * dest, DWORD flags) {
 
 // Address: 0x0015B0B0
 // Status: matching
+// Quality: stand-in (the entries are a BYTE pointer cast to ShapeEntry at each use, the vertex size is the number 0x18 where sizeof belongs, and the lock results go through hr only for the registers)
 // The two lock results go through `hr`, which the release test after the locks reads: that makes VC7
 // compare them with the zero register (`cmp eax, edi`) and keeps the NULL entry of the release path in
 // a register (`mov ebx, edi`) for the shared `return entry`. The index pointer has its own block, so it
@@ -231,6 +233,7 @@ void __stdcall CShapeList::FreeEntry(MeshEntry * entry) {
 
 // Address: 0x0015B240
 // Status: matching
+// Quality: stand-in (the entry is cast to a second layout, ShapeEntry, where its own type belongs)
 void __stdcall CShapeList::DrawShadowVolume(MeshEntry * entry, float scale) {
 	if (g_shadowVolumeShader->vtbl->Begin(g_shadowVolumeShader) >= 0) {
 		g_shadowVolumeShader->vtbl->SetConstant(g_shadowVolumeShader, 0, NULL, 1);
@@ -253,6 +256,7 @@ void __stdcall CShapeList::DrawShadowVolume(MeshEntry * entry, float scale) {
 
 // Address: 0x0015B2E0
 // Status: matching
+// Quality: stand-in (the entry is cast to a second layout, ShapeEntry, where its own type belongs)
 // Draws the entry again with the scale of its last draw.
 void __stdcall CShapeList::RedrawShadowVolume(MeshEntry * entry) {
 	this->DrawShadowVolume(entry, ((ShapeEntry *)entry)->lastScale);
@@ -261,6 +265,7 @@ void __stdcall CShapeList::RedrawShadowVolume(MeshEntry * entry) {
 
 // Address: 0x0015B300
 // Status: matching
+// Quality: stand-in (the entry size is the number 16 where sizeof belongs)
 // Allocates `count` entries of 0x10 bytes and registers the object.
 HRESULT __stdcall AllocateEntries(CShapeList * self, UINT count, DWORD unused) {
 	if (count != 0) {
@@ -280,6 +285,7 @@ HRESULT __stdcall AllocateEntries(CShapeList * self, UINT count, DWORD unused) {
 
 // Address: 0x0015B370
 // Status: matching
+// Quality: stand-in (the entries are reached at raw byte offsets of i * 16 where their array belongs)
 // Lets the object clear every entry, frees them and unregisters the object.
 void __stdcall CShapeList::ReleaseEntries() {
 	if (this->entries != NULL) {
@@ -379,6 +385,7 @@ void __stdcall CVertexDrawBuffer::DrawList(UINT vertexCount) {
 
 // Address: 0x0015B570
 // Status: matching
+// Quality: stand-in (the float vector is copied as DWORD words through a local pointer, for the registers)
 // Appends a vector to the locked vertices.
 HRESULT __stdcall CVertexDrawBuffer::AppendVector(const DWORD * vector) {
 	DWORD * dest = this->locked;
@@ -1394,6 +1401,7 @@ L15C410:
 
 // Address: 0x0015C5D0
 // Status: matching
+// Quality: stand-in (the quad's vertex words are counted with the number 0x18 where sizeof belongs)
 // Adds one quad to the locked vertices.
 HRESULT __stdcall CQuadBuffer::AddQuad(const QuadDesc * desc) {
 	this->used++;
@@ -1404,6 +1412,7 @@ HRESULT __stdcall CQuadBuffer::AddQuad(const QuadDesc * desc) {
 
 // Address: 0x0015C600
 // Status: matching
+// Quality: stand-in (the quad's vertex words are counted with the number 0x18 where sizeof belongs)
 // Locks the vertices and fills them with `count` quads, `stride` bytes apart in `desc`.
 HRESULT __stdcall CQuadBuffer::FillQuads(const QuadDesc * desc, UINT count, UINT stride) {
 	DWORD * vertices = NULL;
@@ -1462,6 +1471,7 @@ static inline BufferEntry * freeEntry(CBufferEntryList * self) {
 
 // Address: 0x0015C730
 // Status: matching
+// Quality: stand-in (the index lock reuses the vertex pointer through a cast, locals are declared and split only to place their stack slots, and a failed allocation jumps to the release by goto)
 // The free entry comes from the inline freeEntry (keeps the `cmp eax, ebp` NULL test of the original) and
 // indexTotal is declared with vertexTotal (its home is written only before the totals loop). The memory
 // block comes from AllocateZeroed (the original tests the pointer twice) and the index lock reuses
@@ -2073,6 +2083,7 @@ void __stdcall CBufferEntryList::InterpolateEntries(BufferEntry * from, BufferEn
 // read of its vtable is free to come ahead of the store that clears `data`, as in the original;
 // read out of the entry inside the function it could, and the store stays in front. `source`
 // advances ahead of `data` in both loops.
+// Quality: stand-in (the float positions and directions are copied as DWORD words at raw byte offsets in countdown loops)
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
 static __forceinline void copyBlockBack(CVertexBuffer * buffer, BufferEntry * entry) {
 	UINT stride = buffer->GetBufferProperty(2);
@@ -2158,6 +2169,7 @@ HRESULT __fastcall IsLayoutSupported(DWORD flags) {
 
 // The number of floats of texture coordinate set `set` of a vertex layout (two bits of the flags
 // from bit 16 on: 1 is three floats, 2 four, 3 one, 0 two).
+// Layout: stand-in (a second copy of TexCoordFloatCount made inline only for the caller that expands it)
 static inline int TexCoordSize(DWORD flags, int set) {
 	switch ((flags >> (set * 2 + 16)) & 3) {
 	case 1:
@@ -2323,6 +2335,7 @@ HRESULT __stdcall WriteBlendedVertices(CBufferEntryList * self, float * destBuff
 
 // Address: 0x0015D950
 // Status: matching
+// Quality: stand-in (the buffer description is a DWORD array where its struct belongs)
 // Makes the vertex buffer for a mesh: without the high bit of `flags` the plain buffer of slot 0xD8, with
 // it slot 0x1D8 with a description that carries the two texture stage words of the list.
 HRESULT CBufferEntryList::MakeMeshBuffer(const MeshDescription * mesh, DWORD format, DWORD bufferFlags, int flags, CVertexBuffer * * out) {
@@ -2341,6 +2354,7 @@ HRESULT CBufferEntryList::MakeMeshBuffer(const MeshDescription * mesh, DWORD for
 
 // Address: 0x0015D9E0
 // Status: matching
+// Quality: stand-in (the index lock reuses the vertex pointer through a cast, and a failed allocation jumps to the release by goto)
 // As in MakeEntryFromMesh: the free entry comes from the inline freeEntry and the index lock reuses `data` without
 // clearing it. The entry keeps `wide` (bit 8 of `flags`) at +0x14, like MakeEntryFromMesh does.
 // Makes a list entry from a mesh: finds a free entry, makes the vertex buffer and fills it with the vertices
@@ -2445,6 +2459,7 @@ static inline bool KnownSets(DWORD sets) {
 	return false;
 }
 
+// Layout: stand-in (a second copy of CheckMeshLayout made inline only for the caller that expands it)
 static inline HRESULT CheckLayout(DWORD flags) {
 	switch (flags & 0xE) {
 	case 8:
@@ -2519,6 +2534,7 @@ static void CopyRepeatedFloats(UINT count, UINT period, const DWORD * source, DW
 
 // Address: 0x0015DCE0
 // Status: matching
+// Quality: stand-in (the float vertices are copied as DWORD words, with 1.0 written as its bits 0x3F800000)
 // The check of the destination layout is the inline expansion of CheckLayout, the mesh's is the call.
 // The loop walks a copy of `destBuffer`, so the counter takes the parameter's slot. Skip counts are
 // if/else chains (a switch gives a compare tree); each next set pointer is formed before `dest`
@@ -2928,6 +2944,7 @@ HRESULT __stdcall ConvertMeshVertices(CBufferEntryList * self, DWORD * destBuffe
 
 // Address: 0x0015E8D0
 // Status: matching
+// Quality: stand-in (the index lock reuses the vertex pointer through a cast)
 // The free entry comes from the inline freeEntry (its NULL return keeps the `test esi, esi` after the search),
 // and the index lock reuses `data` without clearing it again (the original's frame has no slot for a separate
 // index pointer and stores no NULL before the second lock).

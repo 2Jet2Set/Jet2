@@ -62,6 +62,7 @@ ULONG __stdcall CGamepad::Release() {
 
 // Address: 0x00166CD0
 // Status: matching
+// Quality: stand-in (the objects are walked at a byte offset through a cast in a do-while with its own counter, where this->objects[n] belongs)
 // One result and one return, with the end of the failure path written in both arms. The rest of what the original needs: the
 // subtype as a DWORD with `(WORD)((BYTE)subtype << 8) | 0x80` for the type, one lstrcpyA per
 // case (cross-jumped), default case last, GUID_NULL copied for guidFFDriver, `& 0x80` for the
@@ -719,6 +720,7 @@ HRESULT __stdcall CGamepad::QueryInterface(const IID * riid, void * * out) {
 
 // Address: 0x00167D60
 // Status: matching
+// Quality: stand-in (one memset runs over state and previousState together)
 CGamepad::CGamepad(IUnknown * outer)
  : outer(outer), refCnt(1), hinst_MAYBE(0), version_MAYBE(0), handle(NULL), manager(NULL), port(0), objectCount(0), objects(NULL), eventHandle(NULL), lastResult(DIERR_NOTINITIALIZED) {
 	if (this->outer != NULL) {

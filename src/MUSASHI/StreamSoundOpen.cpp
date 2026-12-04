@@ -7,6 +7,7 @@ The object after CStreamSound: the order the compiler emits CStreamSound in ends
 
 // Address: 0x00172640
 // Status: matching
+// Quality: stand-in (the description is copied over the head of the block with memcpy where a member belongs)
 // Slot 3: takes the description (0x23C bytes) as the first block, keeps it, and makes the
 // buffer (slot 14) unless the flags have the sign bit; the DirectSound object of the
 // description becomes the one of the object.
@@ -34,6 +35,7 @@ HRESULT __stdcall CStreamSound::Open(const SoundDesc * description) {
 
 // Address: 0x001726F0
 // Status: matching
+// Quality: stand-in (the description is copied over the head of the block with memcpy and read back through a cast where a member belongs)
 // Slot 21: appends a block made from the description, with an entry for it in the list when
 // the description has a repeat value (+0x234); NULL cuts the blocks back to the first one,
 // releasing their streams. The block copied in that case is the uninitialized local (an

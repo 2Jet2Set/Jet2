@@ -81,6 +81,7 @@ HRESULT __stdcall CreateInputObject(const IID * clsid, IUnknown * outer, DWORD c
 
 // Address: 0x00166760
 // Status: matching
+// Quality: stand-in (the result is copied through a second variable, only for the shared exit)
 // One result variable set before the AddRef test gives the original's shared exit.
 // Creates the manager of the input wrapper (class 0x001E2178) for riid and initializes it with
 // instance and version (slot 7); the result is handed out with a reference of its own. The
@@ -176,6 +177,7 @@ extern const IID GUID_Slider;
 extern const IID GUID_YAxis;
 extern const IID GUID_XAxis;
 // Address: 0x0022EAA8
+// Layout: stand-in (the object formats are a DWORD table with pointers cast to words, where an array of their struct belongs)
 DWORD g_joystickObjectFormats[68] = {
 	(DWORD)&GUID_XAxis, 0, 3, 0, (DWORD)&GUID_YAxis, 4, 0x103, 0,
 	(DWORD)&GUID_Slider, 0x18, 0x203, 0, (DWORD)&GUID_Slider, 0x1c, 0x303, 0,

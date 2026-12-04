@@ -295,6 +295,7 @@ ULONG __stdcall CWave::Release() {
 
 // Address: 0x001734B0
 // Status: matching
+// Quality: stand-in (the loop points and the regions share a union local only to size the frame, the sampler chunk is a DWORD array read by word index where its struct belongs, and the sizes are numbers where sizeof belongs)
 // Opens the file reader on the file, finds the RIFF chunk, checks that it is a WAVE and reads
 // the format chunk (kept in a heap block of at least 0x12 bytes), the position and length of the
 // data chunk and the loop points of the sampler chunk when there is one (turned into byte
@@ -670,6 +671,7 @@ fail:
 
 // Address: 0x001746E0
 // Status: matching
+// Quality: stand-in (a three-word result array and a BOOL copy of the test stand in for code not recovered, and the size goes through a local only for the hoisting)
 // The size is read in the arm of type 0 through a local and directly in the other, and VC7 hoists the load over the test
 // (`sub ecx, 4` needs the direct form). The result array and the `valid` local are load-bearing: they stand in for something not recovered.
 // Slot 3: takes the stream, reads the header of the chunk and then either the children (a
@@ -756,6 +758,7 @@ HRESULT __stdcall CRiffChunk::GetPosition(int * position) {
 
 // Address: 0x00173DB0
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x30 where sizeof belongs)
 // Slot 10: reads from the data of the chunk at the read position (flag 8 starts at the
 // beginning). With flag 0x10 a short read is filled up with the silence byte of the file object.
 HRESULT __stdcall CRiffChunk::Read(void * buffer, DWORD size, DWORD * done, DWORD flags) {

@@ -270,6 +270,7 @@ HRESULT __stdcall CInputManager::FindDeviceByProductId(const IID * guid, BYTE in
 
 // Address: 0x00160310
 // Status: matching
+// Quality: stand-in (the type tests jump to a label inside the loop, where one condition belongs)
 // The index-th device of a type (the same code as FindDeviceByType): 0 any, 2 and 3 the mouse and
 // the keyboard (0x12, 0x13), 4 any joystick type (0x14 and above), else the number.
 HRESULT __stdcall CInputManager::FindDeviceByType(UINT type, BYTE index, IInputDevice * * out) {
@@ -385,6 +386,7 @@ HRESULT __stdcall ReadObjects(CInputManager * con, UINT * count) {
 
 // Address: 0x00160550
 // Status: matching
+// Quality: stand-in (the type tests jump to a label inside the loop, where one condition belongs)
 // Slot 13 of the manager: the number of devices of a type.
 HRESULT __stdcall CInputManager::CountDevicesOfType(UINT type, UINT * count) {
 	if (this->directInput != NULL) {
@@ -709,6 +711,7 @@ LONG g_inputServerLocks_MAYBE = 0;
 
 // Address: 0x00161890
 // Status: matching
+// Quality: stand-in (the interface is pushed through a reference cast to CController *&)
 // Adds a device to the second list, taking a reference.
 HRESULT __stdcall CInputManager::AddObject(IUnknown * device) {
 	if (this->directInput != NULL) {
@@ -808,6 +811,7 @@ HRESULT __stdcall CInputManager::Update() {
 
 // Address: 0x00161B00
 // Status: matching
+// Quality: stand-in (the setup's size is the number 0xC where sizeof(ControllerSetup) belongs)
 // Takes a description of the controllers wanted (once) and creates a device for each entry, then
 // drops the references of the enumerated devices.
 HRESULT __stdcall CInputManager::CreateControllers(ControllerSetup * setup) {

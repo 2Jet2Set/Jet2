@@ -42,6 +42,7 @@ returns the stale argument slot, a non-negative pointer; the callers only test t
 
 // Address: 0x0016F020
 // Status: matching
+// Quality: stand-in (runs of members are cleared with the numbers 0x23C, 0x48 and 0x354, floats are written as their bits, the I3DL2 listener is a DWORD array assigned through a cast, and the mix bins are a DSMIXBINS cast over a member)
 // The constructor (takes the owner, which it keeps with a reference at +0x04). The members with
 // constructors are the list of streams (+0x4C8), the vector of media objects (+0x4D4), the
 // vector of blocks (+0x4E4) and the queue (+0x4F8): the unwind states 0..3 of the frame.
@@ -171,6 +172,7 @@ HRESULT __stdcall CSoundBuffer::TakeSourceReference() {
 
 // Address: 0x0016BAE0
 // Status: matching
+// Quality: stand-in (the sizes are the numbers 0x48, 0x40, 0x4C and 0x354 where sizeof belongs, and the I3DL2 blocks are copied as DWORD arrays by word index where their structs belong)
 // Slot 6: fills a request (0x48 bytes) from the state of the object; the flags of the request
 // select the parts: 2 the volume, 4 the frequency, 0x7F8 the 3D block it points to (+0x44: the
 // 0x40 byte one when the object keeps +0x14, the 0x4C byte one when it keeps +0x18, each
@@ -519,6 +521,7 @@ HRESULT __stdcall CSoundBuffer::SetPosition(int ms, int origin) {
 
 // Address: 0x0016C440
 // Status: matching
+// Quality: stand-in (the 64-bit position is written as two DWORD halves through a cast)
 // Slot 20: the play position relative to the start of the data, in bytes (flag 1) or
 // milliseconds.
 HRESULT __stdcall CSoundBuffer::GetPosition(LONGLONG * position, BYTE flags) {
@@ -608,6 +611,7 @@ HRESULT __stdcall CSoundBuffer::SetCurrentBlock(UINT index) {
 
 // Address: 0x0016C6A0
 // Status: matching
+// Quality: stand-in (the notify description and the stream request are DWORD arrays read by word index and passed as words where their structs belong, and a buffer is kept in a DWORD member cast to its interface)
 // Stream slot 7 returns a 64-bit length (forwarded at 0x1773E0 to the
 // two-word store in the file object's 0x178E00).
 // This caller compares only its low DWORD with the request's 32-bit end offset;
@@ -882,6 +886,7 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 
 // Address: 0x0016CFF0
 // Status: matching
+// Quality: stand-in (the streams are cast to a made-up SoundObject with a hand-made vtable, and the erase is written in both arms of the loop only for the load order)
 // The erase is written in both arms of the stream loop, the kept stream stepped in the other: written once behind them,
 // the unlink of the list loads the next node ahead of the previous one.
 // Every member is read where it is used, with no local for the buffer, the flags, the loop flag, the last
@@ -1008,6 +1013,7 @@ HRESULT __stdcall CSoundBuffer::UpdatePlayback() {
 
 // Address: 0x0016D300
 // Status: matching
+// Quality: stand-in (the request comes as a DWORD pointer cast to SoundParameters and is kept by a copy over a run of members, the sizes are numbers where sizeof belongs, and the mix bins are a DSMIXBINS cast over a member)
 // Slot 7: applies a request of 0x48 bytes (SoundParameters). With the sign bit of the flags the
 // request is only kept (a copy at +0x34, the I3DL2 entries and the 3D block it carries at
 // +0x108/+0x138 and +0x7C/+0xBC); otherwise every part that the flags select is applied: volume
@@ -1409,6 +1415,7 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 
 // Address: 0x0016E040
 // Status: matching
+// Quality: stand-in (the streams and media objects are cast to a made-up SoundObject with a hand-made vtable)
 // Slot 19: pauses (a = 0) or resumes (a != 0) the sources. The state word at +0x244 keeps the
 // flags that the buffer had when it was paused (1 playing, 4 looping); the stream objects of
 // the list and of the vector of media objects get the argument in their slot 19 (+0x4C).
@@ -1542,6 +1549,7 @@ HRESULT __stdcall CSoundBuffer::StartQueueEntry(DWORD a) {
 
 // Address: 0x0016E3C0
 // Status: matching
+// Quality: stand-in (slot 9 is expanded through a made-up inline copy of it)
 // The stop path tests bit 1 of the argument again (a test of hr there keeps the masked value in
 // a register across the loops) and the result of Stop with the success arm first. The bit 0
 // path expands slot 9 0x0016B840 inline (GetVolumeFractionInline; it is not called).
@@ -1614,6 +1622,7 @@ HRESULT __stdcall CSoundBuffer::StopPlayback(DWORD a) {
 
 // Address: 0x0016E5E0
 // Status: matching
+// Quality: stand-in (a run of members is cleared with the number 0x48, and the vector is freed through a pointer local only for the store order)
 // The loop over the streams is written as in 0x0016E040 (the end read again from memory). The
 // vector of media objects is freed through a pointer local, which keeps its three stores ahead
 // of the load of the buffer (with this->media they are scheduled after it).
@@ -1713,6 +1722,7 @@ HRESULT __stdcall CSoundBuffer::Reset() {
 
 // Address: 0x0016F390
 // Status: matching
+// Quality: stand-in (the description's size is the number 0x23C where sizeof belongs)
 // The size and flags of the description are set first; the fields are copied in this order
 // (VC7 pairs the loads, so the original's load order +0x298, +0xC, +0x278, +0x4C0, +0x27C comes
 // from this statement order, not from the load order written out).
@@ -1883,6 +1893,7 @@ DSMIXBINVOLUMEPAIR g_mixBinVolumePairs[4] = { { 2, 0 }, { 2, 0 }, { 2, 0 }, { 2,
 
 // Address: 0x0016F8F0
 // Status: matching
+// Quality: stand-in (the sizes are numbers where sizeof belongs, a block is a DWORD array, and the request is passed as a DWORD pointer through a cast)
 // The sizes and flags of the request and its blocks are written before the block addresses:
 // with the addresses first VC7 schedules the store of +0x44 ahead of the constant stores.
 // Slot 14: makes the notifier (the inner object at +0x960) and the buffer (CreateBuffer,
@@ -1941,6 +1952,7 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 
 // Address: 0x0016FAD0
 // Status: matching
+// Quality: stand-in (the description is copied over the head of the block and over a run of members through casts, the size is the number 0x23C, and the DirectSound and the buffer are kept in DWORD members cast to their interfaces)
 // Written with one exit (E_INVALIDARG assigned in the else): with separate returns VC7 sends
 // the "directSound == NULL" skip to the release block's copy of the epilogue instead of the
 // success copy.
@@ -1983,6 +1995,7 @@ HRESULT __stdcall CSoundBuffer::InitFromDesc(SoundDesc * desc) {
 
 // Address: 0x0016FBF0
 // Status: matching
+// Quality: stand-in (the description is copied over the head of the block through a cast where a member belongs)
 // Slot 21: appends a block made from a description to the vector of blocks and, when the
 // description has flags to play it with (+0x234), queues an entry for it (the number of blocks
 // now in the vector and the flags). Without a description the vector is resized to one block

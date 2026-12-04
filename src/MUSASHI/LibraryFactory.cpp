@@ -94,6 +94,7 @@ HRESULT __stdcall CreateLibraryObject(const IID * clsid, IUnknown * outer, DWORD
 
 // Address: 0x00172FA0
 // Status: matching
+// Quality: stand-in (the out pointer and the outer object are declared as a void pointer and a word and cast back to their types)
 // The entry point that makes an object of the library (a copy of CreateInputManager): the object
 // is released again when its initialization fails.
 extern "C" HRESULT __stdcall OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, void * f, DWORD g) {
