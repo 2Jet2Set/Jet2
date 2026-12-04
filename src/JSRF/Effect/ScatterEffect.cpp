@@ -22,9 +22,6 @@ Data. The state table 0x00215E50 is this object's (its thunks lie in this object
 #include "../Sound/TrtSoundXbox.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
-#define SHARED_ANIMATIONS ((short * *)g_playerSnapshot->sharedAnimations)
-#define SHARED_OBJECTS ((Progress * *)g_playerSnapshot->sharedObjects)
-
 float __cdecl fmin(float x, float y);
 float __cdecl fmax(float x, float y);
 
@@ -57,16 +54,16 @@ CScatterEffect_MAYBE::~CScatterEffect_MAYBE() {
 // Status: matching
 void CScatterEffect_MAYBE::Draw() {
 	SetTranslateTransformedCoord(&this->position.x);
-	this->visibility = this->GetVisibility(SHARED_OBJECTS[this->kind]);
+	this->visibility = this->GetVisibility(g_playerSnapshot->sharedObjects[this->kind]);
 	if (this->visibility != 0 && !(this->flags & 2)) {
 		if (this->visibility == 3) {
-			Progress * object = SHARED_OBJECTS[this->kind];
+			Progress * object = g_playerSnapshot->sharedObjects[this->kind];
 			RotateY(this->heading + 0x8000);
 			object->stage1AlphaOffset = this->light;
 			object->alphaOverride = (400.0f - this->cameraDistance) * 0.01f;
 			object->Draw((Motion *)this->animation, this->frame);
 		} else if (this->visibility != 1) {
-			Progress * object = SHARED_OBJECTS[this->kind];
+			Progress * object = g_playerSnapshot->sharedObjects[this->kind];
 			RotateY(this->heading + 0x8000);
 			object->stage1AlphaOffset = this->light;
 			object->alphaOverride = 1.0f;
@@ -130,7 +127,7 @@ void CScatterEffect_MAYBE::State6() {
 			this->speed = 0.0f;
 			this->frame = 0.0f;
 			this->angles.y = this->heading;
-			this->animation = SHARED_ANIMATIONS[11];
+			this->animation = g_playerSnapshot->sharedAnimations[11];
 			this->state = 8;
 		}
 	} else if (this->duration <= frame) {
@@ -138,10 +135,10 @@ void CScatterEffect_MAYBE::State6() {
 		this->speed = 0.0f;
 		this->frame = 0.0f;
 		if (this->record->playOut_MAYBE != 0) {
-			this->animation = SHARED_ANIMATIONS[0];
+			this->animation = g_playerSnapshot->sharedAnimations[0];
 			this->state = 7;
 		} else {
-			this->animation = SHARED_ANIMATIONS[2];
+			this->animation = g_playerSnapshot->sharedAnimations[2];
 			this->state = 8;
 		}
 	}
@@ -149,7 +146,7 @@ void CScatterEffect_MAYBE::State6() {
 		if (this->frame >= 17.0f) {
 			this->speed = 0.0f;
 			this->angles.y = this->heading;
-			this->animation = (short *)((DWORD *)g_playerSnapshot->variantAnimations)[38];
+			this->animation = g_playerSnapshot->variantAnimations[38];
 			this->frame = 0.0f;
 			this->state = 8;
 		}
@@ -157,7 +154,7 @@ void CScatterEffect_MAYBE::State6() {
 		if (this->frame >= 17.0f) {
 			this->speed = 0.0f;
 			this->angles.y = this->heading;
-			this->animation = (short *)((DWORD *)g_playerSnapshot->variantAnimations)[36];
+			this->animation = g_playerSnapshot->variantAnimations[36];
 			this->frame = 0.0f;
 			this->state = 8;
 		}
@@ -176,7 +173,7 @@ void CScatterEffect_MAYBE::State7() {
 	if (stepToEnd(this->animation, &this->frame)) {
 		return;
 	}
-	this->animation = SHARED_ANIMATIONS[2];
+	this->animation = g_playerSnapshot->sharedAnimations[2];
 	this->frame = 0.0f;
 	this->state = 8;
 }
@@ -367,8 +364,8 @@ void CScatterEffect_MAYBE::Update() {
 void CScatterEffect_MAYBE::DrawFaded() {
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
-	SHARED_OBJECTS[this->kind]->alphaOverride = this->cameraDistance * 0.06666667f;
-	SHARED_OBJECTS[this->kind]->Draw((Motion *)this->animation, this->frame);
+	g_playerSnapshot->sharedObjects[this->kind]->alphaOverride = this->cameraDistance * 0.06666667f;
+	g_playerSnapshot->sharedObjects[this->kind]->Draw((Motion *)this->animation, this->frame);
 }
 
 // Address: 0x000C2560
@@ -378,9 +375,9 @@ void CScatterEffect_MAYBE::DrawShadow_MAYBE() {
 		SetTranslateTransformedCoord(&this->position.x);
 		RotateY(g_playerSnapshot->angle);
 		if (this->kind < 0x28) {
-			SHARED_OBJECTS[39]->Draw(0, 0);
+			g_playerSnapshot->sharedObjects[39]->Draw(0, 0);
 		} else {
-			SHARED_OBJECTS[48]->Draw(0, 0);
+			g_playerSnapshot->sharedObjects[48]->Draw(0, 0);
 		}
 	}
 }
@@ -390,8 +387,8 @@ void CScatterEffect_MAYBE::DrawShadow_MAYBE() {
 void CScatterEffect_MAYBE::DrawSecondPass_MAYBE() {
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
-	SHARED_OBJECTS[this->kind]->Animate((Motion *)this->animation, this->frame);
-	SHARED_OBJECTS[this->kind]->DrawSecondBuffer();
+	g_playerSnapshot->sharedObjects[this->kind]->Animate((Motion *)this->animation, this->frame);
+	g_playerSnapshot->sharedObjects[this->kind]->DrawSecondBuffer();
 }
 
 // Address: 0x000C2630
@@ -408,7 +405,7 @@ void CScatterEffect_MAYBE::State0() {
 	this->state = 1;
 	this->pathIndex = 1;
 	this->pathStep = 1;
-	this->animation = (short *)((DWORD *)g_playerSnapshot->variantAnimations)[this->record->variant];
+	this->animation = g_playerSnapshot->variantAnimations[this->record->variant];
 	this->frame = g_playerSnapshot->random.get() * ((float)this->animation[1] - 1.0f);
 	this->light = g_lightStack.LightValue(&this->position, -1);
 }
@@ -567,42 +564,42 @@ void CScatterEffect_MAYBE::TurnToPlayerSide(int angle) {
 	if (this->nearestSide > 0.0f) {
 		this->angles.y = turned + 0x4000;
 		if (this->kind == 0x2C || this->kind == 0x2D || this->kind == 0x2E || this->kind == 0x2F) {
-			this->animation = SHARED_ANIMATIONS[17];
+			this->animation = g_playerSnapshot->sharedAnimations[17];
 		} else if (this->kind == 0x28 || this->kind == 0x29 || this->kind == 0x2A || this->kind == 0x2B) {
-			this->animation = SHARED_ANIMATIONS[15];
+			this->animation = g_playerSnapshot->sharedAnimations[15];
 		} else if (this->variant == 0) {
-			this->animation = SHARED_ANIMATIONS[5];
+			this->animation = g_playerSnapshot->sharedAnimations[5];
 		} else if (this->variant == 1) {
-			this->animation = SHARED_ANIMATIONS[7];
+			this->animation = g_playerSnapshot->sharedAnimations[7];
 		} else if (this->variant == 4) {
-			this->animation = SHARED_ANIMATIONS[9];
+			this->animation = g_playerSnapshot->sharedAnimations[9];
 		} else if (this->variant == 3) {
 			int side = g_playerSnapshot->angles[this->nearest].y;
 			turned = side + 0x8000;
 			this->angles.y = side - 0x1555;
-			this->animation = SHARED_ANIMATIONS[10];
+			this->animation = g_playerSnapshot->sharedAnimations[10];
 		} else if (this->variant == 2) {
-			this->animation = SHARED_ANIMATIONS[13];
+			this->animation = g_playerSnapshot->sharedAnimations[13];
 		}
 	} else {
 		this->angles.y = turned - 0x4000;
 		if (this->kind == 0x2C || this->kind == 0x2D || this->kind == 0x2E || this->kind == 0x2F) {
-			this->animation = SHARED_ANIMATIONS[16];
+			this->animation = g_playerSnapshot->sharedAnimations[16];
 		} else if (this->kind == 0x28 || this->kind == 0x29 || this->kind == 0x2A || this->kind == 0x2B) {
-			this->animation = SHARED_ANIMATIONS[14];
+			this->animation = g_playerSnapshot->sharedAnimations[14];
 		} else if (this->variant == 0) {
-			this->animation = SHARED_ANIMATIONS[4];
+			this->animation = g_playerSnapshot->sharedAnimations[4];
 		} else if (this->variant == 1) {
-			this->animation = SHARED_ANIMATIONS[6];
+			this->animation = g_playerSnapshot->sharedAnimations[6];
 		} else if (this->variant == 4) {
-			this->animation = SHARED_ANIMATIONS[8];
+			this->animation = g_playerSnapshot->sharedAnimations[8];
 		} else if (this->variant == 3) {
 			int side = g_playerSnapshot->angles[this->nearest].y;
 			turned = side + 0x8000;
 			this->angles.y = side + 0x1555;
-			this->animation = SHARED_ANIMATIONS[10];
+			this->animation = g_playerSnapshot->sharedAnimations[10];
 		} else if (this->variant == 2) {
-			this->animation = SHARED_ANIMATIONS[12];
+			this->animation = g_playerSnapshot->sharedAnimations[12];
 		}
 	}
 	this->heading = turned;

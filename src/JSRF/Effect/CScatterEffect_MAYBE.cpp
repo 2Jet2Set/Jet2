@@ -6,9 +6,6 @@ Object 0x000C2010-0x000C23CF: the effect class CScatterEffectFx_MAYBE (vtable 0x
 #include "CScatterEffect_MAYBE.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-#define SHARED_ANIMATIONS ((short * *)g_playerSnapshot->sharedAnimations)
-#define SHARED_OBJECTS ((Progress * *)g_playerSnapshot->sharedObjects)
-
 float __cdecl fmin(float x, float y);
 float __cdecl fmax(float x, float y);
 
@@ -43,7 +40,7 @@ void CScatterEffectFx_MAYBE::TryStart() {
 void CScatterEffectFx_MAYBE::State5() {
 	this->frame = 0.0f;
 	this->state = 6;
-	this->animation = SHARED_ANIMATIONS[3];
+	this->animation = g_playerSnapshot->sharedAnimations[3];
 	this->speed = 0.6944444f;
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &this->direction.x);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);

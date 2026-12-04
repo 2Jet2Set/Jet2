@@ -14,9 +14,9 @@ CMissionObjectManager (MissionObjectManager) with the object of g_playerSnapshot
 // Quality: stand-in (the file header read at bare word indices through a cast of a pointer typed as PlayerAngles)
 CPlayerSnapshot::CPlayerSnapshot() {
 	PlayerAngles * words = (PlayerAngles *)FileGet(eFILETYPE_PEOPLE, 0, 0, 0);
-	this->sharedObjects = ((DWORD *)words)[0];
-	this->variantAnimations = ((DWORD *)words)[6];
-	this->sharedAnimations = ((DWORD *)words)[8];
+	this->sharedObjects = (Progress * *)((DWORD *)words)[0];
+	this->variantAnimations = (short * *)((DWORD *)words)[6];
+	this->sharedAnimations = (short * *)((DWORD *)words)[8];
 	this->count = 0;
 	memset(this->positions, 0, sizeof(this->positions));
 	memset(this->speeds, 0, sizeof(this->speeds));

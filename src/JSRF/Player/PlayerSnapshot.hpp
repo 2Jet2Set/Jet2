@@ -13,6 +13,8 @@ are and the directions they face. A single instance (the pointer at
 
 #include "../Input/DirectionSource.hpp"
 
+struct Progress;
+
 // Three angles of a player (CPlayer::angleX, angleY, angleZ)
 struct PlayerAngles {
 	int x;
@@ -31,9 +33,9 @@ struct CPlayerSnapshot {
 	float            directions[4][4]; // 0x78, (0, 0, 1) turned by the angles
 	int              angle;         // 0xB8, heading of the direction at g_playerDirection
 	FRNG             random;        // 0xBC, seeded with 0x7B
-	DWORD            sharedObjects;      // 0xC0, FileGet type 0xC, entry 0 words 0, 6 and 8
-	DWORD            variantAnimations;      // 0xC4
-	DWORD            sharedAnimations;      // 0xC8
+	Progress * *     sharedObjects;      // 0xC0, FileGet type 0xC, entry 0 words 0, 6 and 8
+	short * *        variantAnimations;      // 0xC4
+	short * *        sharedAnimations;      // 0xC8
 
 	CPlayerSnapshot();                                    // 0x000C3B60
 	void CopyPlayers();                               // the positions, angles and speeds of the players
