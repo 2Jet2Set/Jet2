@@ -9,6 +9,7 @@
 
 struct Motion;
 struct CBufferEntryList;
+struct CMeshList;
 struct BufferEntry;
 struct CDrawFactory;
 struct ProgressMesh;
@@ -18,7 +19,10 @@ struct CVertexShader;
 
 // Model drawing object (0x74 bytes, vtable 0x001CAA8C)
 struct Progress {
-	CBufferEntryList *   entryList;        // 0x04, the device's entries of the meshes
+	union {
+		CBufferEntryList * entryList;      // 0x04, the device's entries of the meshes
+		CMeshList *        meshList;       // the same for a model that casts shadow volumes
+	};
 	ProgressMesh *   meshes;           // 0x08, one per node
 	ProgressMesh *   secondMesh;       // 0x0C, the last node's mesh of drawing kinds 1 and 2
 	int                  drawMode;         // 0x10, index into the draw tables g_progressDrawFuncs and g_progressDrawAtFuncs

@@ -116,7 +116,7 @@ def order(functions, data, every):
             if unit == u:
                 bisect.insort(placed, (a, u))
     # the object of the game's globals follows CPlayer, whose .bss comes right before it, and CLensFlare, whose
-    # .bss (g_bssSpacer_MAYBE) comes right behind it, follows it: its own lowest data says nothing about the code
+    # .bss (g_unusedObject_MAYBE) comes right behind it, follows it: its own lowest data says nothing about the code
     if 'JSRF/data_00231D40.cpp' in middle and 'JSRF/Player/CPlayer.cpp' in middle:
         middle['JSRF/data_00231D40.cpp'] = middle['JSRF/Player/CPlayer.cpp'] + 0.5
     if 'JSRF/data_0022FCE0.cpp' in middle and 'JSRF/Stage/CSysColiManager.cpp' in middle:

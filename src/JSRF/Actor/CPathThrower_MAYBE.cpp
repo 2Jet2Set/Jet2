@@ -57,7 +57,7 @@ static TagData g_pathThrowerTag = {
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
-// A sphere collider that no code of this object uses; a static would be dropped, and the data after it would move.
+// A sphere collider that no code of this object uses
 // Address: 0x00218A48
 ColliderSpherePart g_spareSphereParts[1] = {
 	{ { 0.0f, 5.0f, 0.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, 3, 0x10 }

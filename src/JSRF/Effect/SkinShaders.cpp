@@ -259,7 +259,7 @@ void CSkinProgress::FreeMesh(ProgressMesh * mesh) {
 			this->entryList->FreeEntry(mesh->entry);
 		}
 	} else if (mesh->entry != 0) {
-		((CMeshList *)this->entryList)->FreeEntry((MeshEntry *)mesh->entry);
+		this->meshList->FreeEntry((MeshEntry *)mesh->entry);
 	}
 	if (mesh->child != NULL) {
 		this->FreeMesh(mesh->child);
@@ -276,7 +276,7 @@ void CSkinProgress::DrawScaledMeshes(CMGameGL * gl, Progress * other) {
 	for (UINT i = 0; i < this->matrixCount; i++) {
 		if (mesh->entry != 0) {
 			LoadMatrix(other->matrices[i].m);
-			((CMeshList *)this->entryList)->DrawShadowVolume((MeshEntry *)mesh->entry, this->shaderX_MAYBE);
+			this->meshList->DrawShadowVolume((MeshEntry *)mesh->entry, this->shaderX_MAYBE);
 		}
 		mesh++;
 	}
@@ -289,7 +289,7 @@ void CSkinProgress::DrawMeshes(CMGameGL * gl, Progress * other) {
 	for (UINT i = 0; i < this->matrixCount; i++) {
 		if (mesh->entry != 0) {
 			LoadMatrix(other->matrices[i].m);
-			((CMeshList *)this->entryList)->RedrawShadowVolume((MeshEntry *)mesh->entry);
+			this->meshList->RedrawShadowVolume((MeshEntry *)mesh->entry);
 		}
 		mesh++;
 	}
@@ -354,7 +354,7 @@ void CSkinProgress::Create(CMGameGL * gl, CDrawFactory * source, ProgressNode * 
 			this->secondMesh->sibling = NULL;
 			return;
 		}
-		CMeshList * * device = (CMeshList * *)&this->entryList;
+		CMeshList * * device = &this->meshList;
 		source->CreateList(modelCount, 1, device);
 		this->meshes = new ProgressMesh[nodeCount];
 		ProgressMesh * cursor = this->meshes;

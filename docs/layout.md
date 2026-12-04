@@ -290,7 +290,7 @@ a data-only object (`src/*/data_*.cpp`). `match.py` checks every `// Address:` d
   COMDAT made when its function compiles (g_ResourceManager 0x1FA05C, then 0x50690's and 0x51780's).
 - A global whose class has a destructor and no constructor, an aggregate zero or a zero-only inline constructor gets an
   initializer of `push; call atexit`; an empty destructor makes both 16-byte stubs and leaves an unreferenced `??1`
-  COMDAT in `.text` (g_bssSpacer_MAYBE; g_XboxSaveManager). `.CRT$XCU` lists objects: pair initializers by what their
+  COMDAT in `.text` (g_unusedObject_MAYBE; g_XboxSaveManager). `.CRT$XCU` lists objects: pair initializers by what their
   finalizers touch.
 - The linker starts each group of a section on the largest alignment any object contributes to it: the `align(32)`
   scratch pad puts g_lpActMan, first of `.bss`, at 0x22FCE0. An assembly unit cannot give its segment that alignment, so

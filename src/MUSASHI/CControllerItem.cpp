@@ -120,11 +120,6 @@ HRESULT __stdcall CControllerItem::GetDescription(ControllerItemDescription * de
 // Address: 0x00166060
 // Status: matching
 // Quality: stand-in (the description's size is the number 0x5C where sizeof(ControllerItemDescription) belongs)
-// The auto-repeat test goes into a BOOL and the update without a device returns
-// CO_E_NOTINITIALIZED from an else: VC7 then keeps the `signal = 1` tail at the `held == 1` test
-// and jumps back to it from the repeat tests, as the original does. The separate `signal = 1`
-// statements keep the constant 1 in ebp. The scaling uses jump threading into a sign test and
-// abs(); the dead zone tests take the zero case first.
 // Update. With a device it asks the device for the raw value and range of each object and notes
 // which objects answered with a nonzero value (the first one also gives the raw value and range
 // of the item). Without one (the call that ends the update) it scales the raw value of the first

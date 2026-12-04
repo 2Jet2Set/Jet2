@@ -280,4 +280,6 @@ EffectFileState g_effectFileStates[25] = { 0 };
 EffectRecordList g_effectSharedRecords[25] = { 0 };
 
 // Address: 0x00231028
+// Layout: stand-in (0x380 bytes of this object's .bss that no code reads, behind the shared records; what they
+// are is not known)
 BYTE g_effectScratch_MAYBE[0x380] = { 0 };

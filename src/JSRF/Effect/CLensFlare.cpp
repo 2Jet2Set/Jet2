@@ -82,12 +82,11 @@ extern char g_saveFileName[];
 
 extern WCHAR g_jsrfSaveGameName[];
 
-// Nothing reads it: its 0x10 bytes are the .bss behind the game's globals, and its destructor is empty, so its
-// initializer only registers that
-struct BssSpacer_MAYBE {
+// An object of 0x10 bytes that no code reads; its destructor is empty and is still registered at start
+struct UnusedObject_MAYBE {
 	BYTE bytes[0x10];
 
-	~BssSpacer_MAYBE() { }
+	~UnusedObject_MAYBE() { }
 };
 
 // Address: 0x0018ADC0
@@ -97,7 +96,7 @@ struct BssSpacer_MAYBE {
 // Status: matching
 // Symbol: _$E2
 // Address: 0x00251DB0
-BssSpacer_MAYBE g_bssSpacer_MAYBE;
+UnusedObject_MAYBE g_unusedObject_MAYBE;
 
 // Address: 0x00044940
 // Status: matching
