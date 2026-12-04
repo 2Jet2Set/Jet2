@@ -332,6 +332,7 @@ DJKTransmissionInfo g_djkTransmissionInfoGerman[18] = {
 
 // The rows of the German table from 0x12 on (its first 18 rows are above), as DWORDs
 // Address: 0x0021EE00
+// Layout: stand-in (rows 18 to 96 of the German table held as a DWORD array of its own, the strings cast to DWORD)
 DWORD g_djkTransmissionInfoGermanTail[396] = {
 	2, 0x12, 0, 2, (DWORD)"\202P\216\374\226\332\201A\203g\203b\203v\202\305\222\312\211\337\202\265\202\275\202\314\202\315$n$p$r$e$r", 2,
 	0x13, 0, 2, (DWORD)"\202Q\216\374\226\332\201A\203g\203b\203v\202\305\222\312\211\337\202\265\202\275\202\314\202\315$n$p$r$e$r", 2, 0x14,
@@ -481,11 +482,13 @@ DJKTransmissionInfo g_djkTransmissionInfoSpanish[74] = {
 
 // The rest of the Spanish table after its 74 rows above, as DWORDs (two arrays)
 // Address: 0x0021F9F8
+// Layout: stand-in (two words of the Spanish table's row 74 held as an array of their own)
 DWORD g_djkTransmissionInfoSpanishTailA[2] = {
 	0, 0x4a
 };
 
 // Address: 0x0021FA00
+// Layout: stand-in (the rest of the Spanish table held as DWORDs, the strings cast to DWORD)
 DWORD g_djkTransmissionInfoSpanishTailB[113] = {
 	0, 0, (DWORD)"\202\355\202\301\202\315\202\301\202\315\201`$r$e$r", 0, 0x4b, 0,
 	0, (DWORD)"\203n\203b\203n\201`$r$e$r", 0, 0x4c, 0, 0,

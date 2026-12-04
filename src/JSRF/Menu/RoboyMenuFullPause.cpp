@@ -15,6 +15,7 @@ by its constructor), so it is in PauseScreen.cpp. See that file.
 
 // Address: 0x00075D00
 // Status: matching
+// Quality: stand-in (the fade rate goes through a two-element float array, for the order of an address's operands)
 // The two-element array in case 7 renumbers VC7's temporaries so pages[page].parent is read as [edx+eax+0xC]
 // (base and index order) as in the original; the plain 1/12.f call gives [eax+edx+0xC].
 // Scalar float locals, a one-element array, an array used for one value only, and a BOOL result local do not.

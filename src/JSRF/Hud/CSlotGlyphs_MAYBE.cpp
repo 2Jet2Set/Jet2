@@ -15,6 +15,7 @@ Exec0Default compute the same corners.
 
 // Address: 0x00102920
 // Status: matching
+// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Makes the strips for the owner ownerId (a player object). Without a quad
 // object (g_drawFactory refuses) the action deletes itself.
 CSlotGlyphs_MAYBE::CSlotGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
@@ -69,6 +70,7 @@ CSlotGlyphs_MAYBE::~CSlotGlyphs_MAYBE() {
 
 // Address: 0x00102BF0
 // Status: matching
+// Quality: stand-in (corners of the strips copied through DWORD casts, the phase stored between the last two)
 // Follows the slot of the owner. Phase 0 and 1 put the strips at the place of the
 // window (as the constructor does), phase 3 deletes the action.
 void CSlotGlyphs_MAYBE::Exec0Default() {

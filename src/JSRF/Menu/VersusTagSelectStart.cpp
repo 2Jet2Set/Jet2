@@ -20,6 +20,7 @@ function would come out last named first.
 
 // Address: 0x001346F0
 // Status: matching
+// Quality: stand-in (the byte table of loaded tags is cleared as 0x46 words through a cast)
 CVersusTagSelect::CVersusTagSelect(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
@@ -104,6 +105,7 @@ int CVersusTagSelect::HasAllPads() {
 
 // Address: 0x00134970
 // Status: matching
+// Quality: stand-in (the search of the loaded table is unrolled ten times by hand; the table is cleared as words through a cast)
 // Reads the pads again and clears the table of the tags in use; finds the first tag of the table
 // that was read (loaded) and starts every player without a pick.
 void CVersusTagSelect::ResetPicks() {

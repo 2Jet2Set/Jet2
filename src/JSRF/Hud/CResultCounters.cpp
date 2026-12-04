@@ -94,6 +94,7 @@ void CResultCounters::ResetRows() {
 
 // Address: 0x0010FFD0
 // Status: matching
+// Quality: stand-in (slide cleared through a DWORD cast, and the blanking loop walks a pointer compared with cursor[-2])
 // The digit step clears slide and counter before incrementing current, and the blanking loop walks
 // a copy of next (next itself stays in the dead argument's slot), as in CTotalCounter::Exec0Default.
 // Original defect: digits[digit] is read before checking whether digit is negative;

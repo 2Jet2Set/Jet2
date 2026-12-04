@@ -57,6 +57,7 @@ struct QueuedModel {
 // The parent of the camera of the player, the object that keeps the player's data for the HUD
 // (reached through the camera's parent pointer; SetPlayerWord sets its words and GetPlayerWord
 // reads them; only the words the window uses are named, by offset)
+// Layout: stand-in (a padded view cast over the player to reach its HUD words)
 struct PlayerHudView : CActBase {
 	BYTE   pad_0x44[0xCD4 - 0x44];
 	DWORD  speedForwards;

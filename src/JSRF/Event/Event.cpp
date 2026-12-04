@@ -16,6 +16,7 @@ because the scalar deleting destructor at 0x000243D0 comes after them.
 
 // Address: 0x00024240
 // Status: matching
+// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 8 words)
 Event::Event(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, 8 * sizeof(DWORD));
@@ -56,12 +57,14 @@ void CloseFile(HANDLE hFile) {
 
 // Address: 0x00024390
 // Status: matching
+// Quality: stand-in (MEM_COMMIT | MEM_RESERVE and PAGE_READWRITE written as numbers)
 void * AllocVirtual(DWORD size) {
 	return VirtualAlloc(NULL, size, 0x3000, 4);
 }
 
 // Address: 0x000243B0
 // Status: matching
+// Quality: stand-in (MEM_RELEASE written as a number)
 void virtualFree(void * ptr) {
 	VirtualFree(ptr, 0, 0x8000);
 }

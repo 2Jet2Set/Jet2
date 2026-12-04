@@ -359,6 +359,7 @@ void CPlayer::TakePickups() {
 
 // Address: 0x0008EAA0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Moves the player one step (speedForwards along its heading, plus the push
 // out of the stage) and resolves the contacts of the five body points; on a
 // contact *angle gets the heading to take (from from, or from the new
@@ -483,6 +484,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -715,6 +717,7 @@ wallDone:
 
 // Address: 0x0008FE10
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Advances along a grind rail, updating its tangent, normal and body points.
 // PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {

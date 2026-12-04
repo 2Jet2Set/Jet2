@@ -72,6 +72,7 @@ void CPlacedModel::Exec0Default() {
 
 // Address: 0x000D6090
 // Status: matching
+// Quality: stand-in (the touched part is reached by part * 0x24 and + 0xC through byte casts)
 // When something touched the collider, makes an effect and a sound at the
 // point of the touched sphere that the contact direction moves out of it.
 void CPlacedModel::Exec1Default() {
@@ -94,6 +95,7 @@ void CPlacedModel::Exec1Default() {
 
 // Address: 0x000D6130
 // Status: matching
+// Quality: stand-in (the light is copied into the model through DWORD casts of two floats)
 void CPlacedModel::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 7) {

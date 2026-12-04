@@ -10,6 +10,7 @@ The child 0xE9 starts at its constructor 0x001179F0 (CVoiceQueue.cpp).
 
 // Address: 0x001174D0
 // Status: matching
+// Quality: stand-in (the size cleared is the number 0x3CC, a sizeof of the members)
 CSoundSources::CSoundSources(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, 0x3CC);
 	this->playingId = -1;
@@ -23,6 +24,7 @@ CSoundSources::~CSoundSources() {
 
 // Address: 0x00117820
 // Status: matching
+// Quality: stand-in (a second counter always equal to i indexes the arrays, and the camera is read through a cast to CDrawBase)
 // Measures the distance of every source to the camera and sorts the numbers by it;
 // returns 0 when there is no camera. The arrays are indexed by the running count n (equal to i), which
 // gives the original induction pointer (order, with distances at -0x78) and store order.
@@ -46,6 +48,7 @@ int CSoundSources::SortSourcesByDistance() {
 
 // Address: 0x001178B0
 // Status: matching
+// Quality: stand-in (gotos from the two menu loops into the block of the sort test, for one copy of the stop)
 // Plays the sound of the nearest source while the camera is near it: full volume up to its
 // near distance, falling to silence at its far distance. Stops it when a mission menu
 // (the actions 0x11E6-0x1207) exists or no source is near.

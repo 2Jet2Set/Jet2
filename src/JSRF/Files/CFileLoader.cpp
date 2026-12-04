@@ -48,6 +48,7 @@ CFileLoader::~CFileLoader() {
 
 // Address: 0x0007E180
 // Status: matching
+// Quality: stand-in (a test of this against NULL, folded away, keeps the two copies of the delete apart)
 // The test of this is folded away, but the break it leaves keeps the last copy of the delete after the switch and
 // stops the two copies merging.
 void CFileLoader::Exec0Default() {

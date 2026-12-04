@@ -6,6 +6,7 @@
 #include "fold_filehops.h"
 #include "xapip.h"
 
+// Layout: stand-in (the file's own types, constants and kernel prototypes stand for the headers it included)
 extern void *__cdecl memset(void *, int, unsigned int);
 
 /* for the functions of the member that are not in the image */

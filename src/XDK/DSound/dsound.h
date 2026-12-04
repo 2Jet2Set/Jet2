@@ -2,6 +2,7 @@
 The part of the XDK's public dsound.h (and the wave format of mmreg.h) that the DirectSound library uses: the format
 of a buffer, the description it is made from, the entry points and the C++ faces of the two interfaces. */
 
+// Layout: stand-in (a cut-down copy of the SDK's header: only the entry points and methods this tree calls, with forward declarations where the SDK defines the structures)
 #ifndef DSOUND_H
 #define DSOUND_H
 

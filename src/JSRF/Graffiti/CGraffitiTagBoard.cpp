@@ -10,6 +10,7 @@ CGraffitiTagBoard, 0x00121980-0x00121F10.
 
 // Address: 0x00121980
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // The steps of the tag board: fade in (0), wait for the menu (1), the title screen (2, up to 299
 // frames or a confirm button after 30), fade in the board (3), pick a cell (4), take the tag of
 // the cell (5), show it (6), hide it (7), confirm it (8), fade out and delete (9), and back to
@@ -184,6 +185,7 @@ void CGraffitiTagBoard::Exec0Default() {
 
 // Address: 0x00121F10
 // Status: matching
+// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts, and the empty member is called as LTCG::Nop0Arg(menu))
 // In pass 9: draws the tag board of the menu between the two render calls of the graphics
 // interface: the picked tag (state 8) or the one being shown (6, 7), the camera of the first
 // screen (2), the hints, and the message of a missing pad.

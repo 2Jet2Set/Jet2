@@ -2,6 +2,7 @@
 /* _NMSG_WRITE, _GET_RTERRMSG (not in the image) and _FF_MSGBANNER with the runtime error message table.
    startup/crt0msg.c (_XBOX build: the
    message goes to OutputDebugStringA). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define NULL 0
 #define _RT_FLOAT 2
 #define _RT_SPACEARG 8
@@ -68,6 +69,7 @@ static struct rterrmsgs rterrs[] = {
     {_RT_BANNER, _RT_BANNER_TXT}};
 #define _RTERRCNT (sizeof(rterrs) / sizeof(struct rterrmsgs))
 
+// Layout: stand-in (a C source of the runtime compiled as C++, its definitions wrapped in extern "C")
 extern "C" {
 void (*_adbgmsg)(void) = NULL;
 void __cdecl _NMSG_WRITE(int rterrnum);

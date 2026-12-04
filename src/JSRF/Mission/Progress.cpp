@@ -428,10 +428,12 @@ char ** g_saveFileItemNames[5] = { g_memoryUnitNamesJapanese, g_memoryUnitNamesE
 int g_memoryUnitSlots_MAYBE[8][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 2, 0 }, { 2, 1 }, { 3, 0 }, { 3, 1 } };
 
 // The texture keys of a Progress being created live in the scratch pad.
+// Layout: stand-in (the scratch pad reached through a cast macro)
 #define TEXTURE_KEYS ((ProgressTextureKey *)&g_scratchPad)
 
 // Address: 0x00047160
 // Status: matching
+// Quality: stand-in (texture records stepped by a bare 0x14 through a byte pointer)
 // Collects the distinct textures of the nodes with their keys in the scratch
 // pad and keeps the keys. A node with textures but no parts has one.
 void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
@@ -468,6 +470,7 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 
 // Address: 0x00047230
 // Status: matching
+// Quality: stand-in (texture records indexed by a bare 0x14, and the part sphere copied as four DWORDs into a bare 0x10 allocation)
 // Copies the parts of a node into its mesh with the texture keys collected by
 // CollectTextures; a node without parts gets one covering the whole model.
 void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
@@ -785,6 +788,7 @@ void Progress::DrawMeshes(ProgressMesh * mesh, int function) {
 
 // Address: 0x00047A10
 // Status: matching
+// Quality: stand-in (the translation row copied as DWORDs through casts)
 // Draws each mesh that has a second buffer at its matrix, raised by height,
 // unlit and untextured. The translation row is copied as raw dwords: copied
 // as floats, VC7 adds the height to the matrix element directly instead of
@@ -859,6 +863,7 @@ void Progress::DrawMeshesAt(ProgressMatrix * matrices, int function) {
 
 // Address: 0x00047C30
 // Status: matching
+// Quality: stand-in (the translation row copied as DWORDs through casts)
 // As DrawFlat with the matrices given and the draw function at 0x64.
 void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 	ProgressMesh * meshes = this->meshes;
@@ -1233,6 +1238,7 @@ void Progress::DrawMode0(Motion * anim, float frame) {
 
 // Address: 0x00048690
 // Status: matching
+// Quality: stand-in (the colour copied as DWORDs through casts)
 // Draw table 1: unlit, texture stage 1 from stage1Key with the operation
 // stage1Operation and constant colour stage1Colour (alpha raised by stage1AlphaOffset), through
 // the device or, with flag 0x40, the vertex shader context at CMusashi 0x530.
@@ -1334,6 +1340,7 @@ void Progress::DrawMode2(Motion * anim, float frame) {
 
 // Address: 0x000489E0
 // Status: matching
+// Quality: stand-in (the colour copied as DWORDs through casts)
 // Draw table 3 and 4: through a vertex shader context of shaderIndex (4 with
 // texture stage 1 for kind 4, else 8 when lit, else 0), each part of
 // secondMesh with its material colour and texture.
@@ -1418,6 +1425,7 @@ void Progress::DrawMode3(Motion * anim, float frame) {
 
 // Address: 0x00048DB0
 // Status: matching
+// Quality: stand-in (the material words read as bytes through a cast)
 // Draw table 5: each part of secondMesh through a vertex shader context of
 // shaderIndex picked by its material (CMGameGL slot 0x1BC): the low nibble of
 // byte 6 selects the pass (0 blended, 1-4 and 5 with texture stage 1, 6
@@ -1677,6 +1685,7 @@ void Progress::DrawAtMode0(Progress * other) {
 
 // Address: 0x000498B0
 // Status: matching
+// Quality: stand-in (the colour copied as DWORDs through casts)
 // Draw table 2 entry 1: as DrawMode1 at the matrices of another Progress
 // (vertex shader context at CMusashi 0x524).
 void Progress::DrawAtMode1(Progress * other) {
@@ -1749,6 +1758,7 @@ void Progress::DrawAtMode2(Progress * other) {
 
 // Address: 0x00049B20
 // Status: matching
+// Quality: stand-in (the colour copied as DWORDs through casts)
 // Draw table 2 entries 3 and 4: as DrawMode3 at the matrix of another
 // Progress, without the matrix constants.
 void Progress::DrawAtMode3(Progress * other) {
@@ -1822,6 +1832,7 @@ void Progress::DrawAtMode3(Progress * other) {
 
 // Address: 0x00049E80
 // Status: matching
+// Quality: stand-in (the material words read as bytes through a cast)
 // Draw table 2 entry 5: as DrawMode5 at the matrix of another Progress,
 // without the matrix constants. The body runs to 0x0004A694.
 void Progress::DrawAtMode5(Progress * other) {

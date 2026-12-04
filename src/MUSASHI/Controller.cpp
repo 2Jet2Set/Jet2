@@ -9,6 +9,7 @@ MUSASHI, object 0x00163B90-0x0016534F: the controller object CController of the 
 
 // Address: 0x00163B90
 // Status: matching
+// Quality: stand-in (the last reference calls a scalar deleting destructor written out by hand where delete this is plainly meant)
 ULONG __stdcall CController::Release() {
  if (_InterlockedDecrement((long *)&this->refCnt) == 0) {
   if (this != NULL) {
@@ -21,6 +22,7 @@ ULONG __stdcall CController::Release() {
 
 // Address: 0x00163BC0
 // Status: matching
+// Quality: stand-in (the description's controller index is read as word 1 of the record through a cast where the member has a name)
 // Creates a list entry for a valid controller index and hands out its initial reference.
 HRESULT __stdcall CController::CreateItem(ControllerItemDescription * entry, IUnknown ** out) {
  if (this->initialized != 0) {
@@ -156,6 +158,7 @@ HRESULT __stdcall CController::FindDeviceByProductId(IID * guid, BYTE index, CIn
 
 // Address: 0x00163FD0
 // Status: matching
+// Quality: stand-in (the device types are numbers where the SDK names them, and two gotos jump over the last test)
 // The same by the type of the device (the low byte of the device type): 0 any, 2 and 3 the
 // mouse and the keyboard (0x12, 0x13), 4 any joystick type (0x14 and above), else the number.
 HRESULT __stdcall CController::FindDeviceByType(UINT type, BYTE index, CInputDevice * * out) {
@@ -381,6 +384,7 @@ HRESULT __stdcall CController::GetControllerRepeat(int controller, ControllerIte
 
 // Address: 0x001645B0
 // Status: matching
+// Quality: stand-in (the request's size is the number 0x1C where sizeof(ControllerRequest) is plainly meant)
 // One result variable and a single return (hr) place the branches as the original (see 0x163CD0).
 // Refreshes the per-controller records and builds requested nonzero-state masks.
 HRESULT __stdcall CController::FillRequest(ControllerRequest * request) {
@@ -538,6 +542,7 @@ CController::~CController() {
 
 // Address: 0x00164C00
 // Status: matching
+// Quality: stand-in (the scalar deleting destructor written out by hand as a virtual member; the class plainly has a virtual destructor)
 CController * CController::Destroy(BYTE flags) {
  this->~CController();
  if (flags & 1) operator delete(this);
@@ -565,6 +570,7 @@ CController::CController(IUnknown * owner)
 
 // The caller's description of the controllers (0x114 bytes): the count of controllers, the name
 // and the groups of inputs wanted, each a list of item descriptions (CControllerItem.hpp).
+// Layout: stand-in (the items are typed as bytes where they are item descriptions)
 struct ControllerGroup {
 	DWORD unused_0x00;
 	DWORD key;           // the first argument of slot 6 of the device source
@@ -601,6 +607,7 @@ HRESULT __stdcall CController::AddItem(CControllerItem * item) {
 
 // Address: 0x00165130
 // Status: matching
+// Quality: stand-in (the description's size and the stride of the item descriptions are numbers where sizeof is plainly meant, and an empty else stands at the end)
 // One result and one return (the failures break out, the undo follows the loop): that puts source in edi after the
 // already-initialized test.
 // Slot 3, Initialize: takes the device source and the description of the controllers, makes
@@ -668,6 +675,7 @@ extern const IID IID_CController;
 
 // Defined behind its first user: QueryInterface waits a pass for it and comes out behind the vector's size(), as
 // in the image.
+// Layout: stand-in (the inline helper is defined behind its users, only to delay the function that first calls it)
 static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }

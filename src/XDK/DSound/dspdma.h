@@ -4,6 +4,7 @@
 #define DSOUND_DSPDMA_H
 #include "mcpx.h"
 
+// Layout: stand-in (basic pointer types declared by hand, standing for the system headers)
 typedef ULONG *PULONG;
 typedef unsigned char *PUCHAR;
 

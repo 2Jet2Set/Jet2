@@ -14,10 +14,12 @@ file, the volume with its target and step for fades, and the loop points. The so
 #include "../Files/Language.hpp"
 #include "../Mission/CMission.hpp"
 
+// Layout: stand-in (a block of five words where the layout of the file's record stands)
 struct WavRecord { DWORD words[5]; };
 
 // Address: 0x00117BA0
 // Status: matching
+// Quality: stand-in (the file's records walked by raw offsets through a five-word block, and a count local before one memset for the operand order)
 // The count local before the fifth memset and the records local renumber VC7's
 // temporaries (docs/compiler.md, commutative operand order): both are needed
 // for the original base/index order of `lea ebp, [eax + edx + 4]`, the pointer
@@ -147,6 +149,7 @@ BOOL CTrtSoundXbox::StopBankSound(UINT id, UINT index) {
 
 // Address: 0x00117FC0
 // Status: matching
+// Quality: stand-in (a goto over the default front, and the position copied to listener as DWORDs through casts)
 // Sets up the listener from the player camera (action id 0x4C): the position, and the front
 // as the normalized difference of the target and the position (0, 0, 1 when the camera does
 // not exist or the vectors coincide).
@@ -178,6 +181,7 @@ done:
 
 // Address: 0x00118090
 // Status: matching
+// Quality: stand-in (a goto over the default front, and the position copied to listener as DWORDs through casts)
 // SetListenerFromCamera for the camera of the event (action id 0x1DDC).
 void CTrtSoundXbox::SetListenerFromEvent() {
 	CDrawBase * camera = (CDrawBase *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -207,6 +211,7 @@ done:
 
 // Address: 0x00118170
 // Status: matching
+// Quality: stand-in (the listener stored in both arms and the test of major as a one-case switch, for registers; the stage's major read through a WORD cast)
 // Switches the reverb of every bank between none and the sewer pipe preset (the I3DL2
 // presets NOREVERB and SEWERPIPE) when the mission stage is the sewers (major 2, minor 1
 // or 3), and gives the listener to the sound device.
@@ -253,6 +258,7 @@ void CTrtSoundXbox::SwitchReverb() {
 
 // Address: 0x00118330
 // Status: matching
+// Quality: stand-in (the count read through a pointer taken early, and wav read again from the array where it has not changed)
 // Finds a copy of the sound `index` of the bank `id` that is not playing and returns its handle
 // (id << 16 | index of the copy, the first copy when all play), or -1.
 UINT CTrtSoundXbox::FindFreeCopy(UINT id, UINT index) {
@@ -376,6 +382,7 @@ void CTrtSoundXbox::Exec0Event() {
 
 // Address: 0x00118650
 // Status: matching
+// Quality: stand-in (the names indexed as language * 57 + id in one flat table)
 // The path of a sound effect file: the directory and the file name of the language (the
 // Japanese names come second in the table).
 char * makeSoundEffectFilepath(int id) {
@@ -431,7 +438,7 @@ BOOL IsSoundOfBankPlaying(UINT id, UINT index) {
 
 // Address: 0x00118780
 // Status: matching
-// Quality: stand-in (volatile, see note)
+// Quality: stand-in (a volatile cast forces the second load of wavInfoArrs[i] for the id)
 // The original reloads wavInfoArrs[i] for the id, though the loop test has just read it. The volatile cast is a stand-in
 // for whatever stopped the reuse; with no id local the temporaries rotate. Two paths to the slot give the reload too
 // (`WavInfo ** wav = &sndMgr->wavInfoArrs[i];` in the outer loop, the count read through it), but the call's scratch
@@ -486,6 +493,7 @@ UINT FindFreeSoundCopy(UINT id, UINT index) {
 
 // Address: 0x001188C0
 // Status: matching
+// Quality: stand-in (the search of FindWavInfo typed out around the whole body with a test that cannot fail, and delete written as a destructor call and operator delete)
 // Releases a use of the bank `id` (copy 0: one of its copies, else the bank): when the last
 // copy goes, the voice object and the device's bank are freed and the record is removed from
 // the list of banks.
@@ -530,6 +538,7 @@ BOOL CTrtSoundXbox::ReleaseWavInfo(UINT id, int copy) {
 }
 
 // Address: 0x002227D0
+// Layout: stand-in (one flat table of 114 names where the code reads two rows of 57, one per language)
 char * g_pczSoundEffectFilenames[114] = {
 	0,
 	0,
@@ -1290,6 +1299,7 @@ UINT g_bank10AltSoundIds[2][4] = { { 3, 0x1e, 0x1f, 0x20 }, { 4, 0x21, 0x22, 0x2
 char * g_soundEffectDir = "D:\\Media\\Sounds\\SE\\";
 
 // Address: 0x00224FE4
+// Layout: stand-in (five string pointers held as DWORDs through casts)
 DWORD g_soundEffectDirTable_MAYBE[5] = {
 	(DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\"
 };

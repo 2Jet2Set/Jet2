@@ -24,6 +24,7 @@ struct RelocModel {
 
 // Address: 0x0006E970
 // Status: matching
+// Quality: stand-in (the file's fields reached by raw offset and index)
 // Turns the offsets of table's models (count at +4) at models into
 // pointers; offsets -1 and 0xCDCDCDCD (unset) in the 0x20-byte entries become
 // null.
@@ -64,6 +65,7 @@ void __stdcall RelocateModels(void * table, void * models) {
 
 // Address: 0x0006EA40
 // Status: matching
+// Quality: stand-in (the file's fields reached by raw offset and index)
 // Relocates a file whose byte 1 counts 16-byte entries at the offset in +4;
 // each entry holds three offsets after its first dword.
 void __stdcall RelocateEntries(void * data) {
@@ -189,6 +191,7 @@ void __stdcall FreeAligned16(void * block) {
 
 // Address: 0x0006F200
 // Status: matching
+// Quality: stand-in (the file type and the ids of FileGet are bare numbers cast to the enum)
 // Copies the message; unless flag 0x80000 is set, takes the box sprites. The
 // screen fades to 0xAA000000 without them.
 CMessageBox::CMessageBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, char * message, int timeout, UINT flags, int controller) :
@@ -397,6 +400,7 @@ void CMessageBox::setMessage(char * msg, int timeout, UINT flags, int controller
 
 // Address: 0x0006F190
 // Status: matching
+// Quality: stand-in (the action id is a number cast to the enum)
 // TRUE when no message box exists.
 BOOL IsMessageBoxAbsent() {
 	return g_lpActMan->GetAction((eACTID)0x12B0) == NULL;

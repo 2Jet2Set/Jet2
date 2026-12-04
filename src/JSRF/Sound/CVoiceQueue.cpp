@@ -8,12 +8,14 @@ adds a line, and its scalar deleting destructor.
 
 // Address: 0x001179F0
 // Status: matching
+// Quality: stand-in (the size cleared is the number 0x20C, a sizeof of the members)
 CVoiceQueue::CVoiceQueue(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, 0x20C);
 }
 
 // Address: 0x00117A30
 // Status: matching
+// Quality: stand-in (the loop over the table is rotated by hand, with the id carried in a local)
 // Releases the voice lines listed in g_voiceLineSounds (ended by a negative id).
 CVoiceQueue::~CVoiceQueue() {
 	int id = g_voiceLineSounds[0].id;

@@ -3,6 +3,7 @@ Data only: the draw function tables of Progress and the vertex shader constants 
 start right behind CXboxSaveManager's global, which the compiler puts last in the .data of its object, so they are
 the .data of the object that follows it; the code that reads them is in Progress.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 
 #include "Effect/CLensFlare.hpp"
 

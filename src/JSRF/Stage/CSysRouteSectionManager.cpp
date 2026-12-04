@@ -27,6 +27,7 @@ inline CSysRouteSectionManager::CSysRouteSectionManager() : regions(NULL), regio
 
 // Address: 0x00065CB0
 // Status: matching
+// Quality: stand-in (pointer locals for two of the corners, each used once, order the loads)
 // Adds a region made of the sections that the source lists. The low word of a source's kind says what it holds and the
 // top bit that it is inverted. Kind 0 gives the eight points of a box (two planes per quad), kinds 1 and 2 a volume; the
 // two volume cases are written twice, as in the original, and the original counts the sections with the parameter id

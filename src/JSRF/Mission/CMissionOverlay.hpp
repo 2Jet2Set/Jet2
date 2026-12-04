@@ -26,6 +26,7 @@ struct OverlayPoint {
 
 // Target of the global function 0x000732A0 (thiscall on any object with a
 // flag word at +0x44)
+// Layout: stand-in (a made-up class for any action with a flag word, cast over the caller's action)
 struct DeletableActor : CActBase {
 	DWORD flags;
 };

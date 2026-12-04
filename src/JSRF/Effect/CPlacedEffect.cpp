@@ -45,6 +45,7 @@ void CPlacedEffect::Exec0Default() {
 
 // Address: 0x000DB5B0
 // Status: matching
+// Quality: stand-in (the light copied into the model as a DWORD through casts on two floats)
 void CPlacedEffect::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -73,6 +74,7 @@ void CPlacedEffect::DrawListDefault(unsigned phase) {
 
 // Address: 0x000DB690
 // Status: matching
+// Quality: stand-in (the light copied into the model as a DWORD through casts on two floats)
 void CPlacedEffect::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {

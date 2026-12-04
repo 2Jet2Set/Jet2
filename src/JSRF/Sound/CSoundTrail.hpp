@@ -23,12 +23,14 @@ struct TrailPoint {
 
 // The parts of the hit records of CSysColiManager::NearestContact that the trail
 // reads (a stage hit, an object hit): the point and the normal
+// Layout: stand-in (a view with pads over the collision manager's stage hit record, holding the two fields the trail reads)
 struct TrailStageHit {
 	BYTE      pad_0x00[0x2C];
 	D3DVECTOR point;     // 0x2C
 	BYTE      pad_0x38[0x10];
 	D3DVECTOR normal;    // 0x48
 };
+// Layout: stand-in (a view with pads over the collision manager's object hit record, holding the two fields the trail reads)
 struct TrailObjectHit {
 	BYTE      pad_0x00[0x50];
 	D3DVECTOR point;     // 0x50

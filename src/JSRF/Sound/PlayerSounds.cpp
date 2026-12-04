@@ -436,6 +436,7 @@ int CPlayer::StartGrind() {
 
 // Address: 0x000A2680
 // Status: matching
+// Quality: stand-in (the parameters read as a float array through a cast, by bare index)
 void CPlayer::ClampSpeed() {
 	float * file = (float *)this->params;
 	if (this->speedForwards > file[0x20]) {
@@ -460,6 +461,7 @@ void CPlayer::UpdateWallrideFrame() {
 
 // Address: 0x000A2700
 // Status: matching
+// Quality: stand-in (the speed passed as its bit pattern through an int cast, and steps typed as 0.011022927f and 0.025720164f)
 int CPlayer::UpdateWallride() {
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {

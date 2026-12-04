@@ -46,6 +46,7 @@ static D3DVECTOR g_markQueryOffsets[4] = {
 
 // Address: 0x000ECB50
 // Status: matching
+// Quality: stand-in (the sphere centre is written through a D3DVECTOR4 cast)
 CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD * record_MAYBE)
 	: CActBase(lpParent, ActID, Flags), CSpray(1) {
 	SprayMemberFile * file = (SprayMemberFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
@@ -116,6 +117,7 @@ void CSprayMember::Exec0Default() {
 
 // Address: 0x000ECE70
 // Status: matching
+// Quality: stand-in (the four fractions are copied as a D3DVECTOR4 and compared through float casts)
 void CSprayMember::Exec1Default() {
 	if (!(this->flags & 0x4000000)) {
 		this->UpdateKinds();
@@ -141,6 +143,7 @@ void CSprayMember::Exec1Default() {
 
 // Address: 0x000ECF50
 // Status: matching
+// Quality: stand-in (the path node is reached by adding sizeof(CActBase) to the member, which leaves out the NULL test of a cast to the base)
 // Makes a member for each entry of the record, links them into a path and
 // hands the owner the sound callback.
 void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {

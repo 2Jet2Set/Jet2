@@ -16,6 +16,7 @@ char * g_markDefaultFileNames[4] = {
 
 // Address: 0x0002CFC0
 // Status: matching
+// Quality: stand-in (the global's id is a number cast to the enum)
 BOOL FileManager::initMarkDefault(UINT id) {
 	this->markDefaultState = 0;
 	this->markDefaultDone = FALSE;
@@ -42,6 +43,7 @@ void * FileManager::getMarkDefault(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002D040
 // Status: matching
+// Quality: stand-in (the global's id is a number cast to the enum)
 void FileManager::freeMarkDefault(UINT id) {
 	this->markDefaultDone = FALSE;
 	g_textureSlots.ReleaseTexture(0x102);
@@ -51,6 +53,7 @@ void FileManager::freeMarkDefault(UINT id) {
 
 // Address: 0x0002D080
 // Status: matching
+// Quality: stand-in (a failure label between two cases reached by goto, with the second test turned round for the order of the blocks)
 // The case 2 failure is written `if (ok) {...} else goto failed;`: with
 // `if (!ok) goto failed;` VC7 lays the shared failure block out inline after the
 // case 2 test instead of after case 3.

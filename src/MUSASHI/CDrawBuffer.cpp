@@ -89,6 +89,7 @@ HRESULT __stdcall CreateDrawFactory(CMGameGL * graphics, CDrawFactory * * out) {
 
 // Address: 0x00156E70
 // Status: matching
+// Quality: stand-in (the lock's result is tested a second time right behind its own block, only to change the compare the compiler makes)
 // The lock result is kept in `res` and tested again after the fill to choose the return: a result that is
 // read twice is compared with the zero register (`cmp eax, edi`) as in the original, where a single
 // test of the call gives `test eax, eax`. The second test folds away.
@@ -758,10 +759,12 @@ inline CMeshList::~CMeshList() {
 
 inline CShadowList::CShadowList() { entries = NULL; count = 0; caps = 0; }
 inline CShadowList::~CShadowList() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CShadowList::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 inline CShapeList::CShapeList() { entries = NULL; count = 0; }
 inline CShapeList::~CShapeList() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CShapeList::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 // CQuadDrawBuffer's slot 3: folded into the shared body 0x00150FD0.
@@ -1190,10 +1193,12 @@ inline CDrawBuffer::~CDrawBuffer() {
 
 inline CVertexDrawBuffer::CVertexDrawBuffer() {}
 inline CVertexDrawBuffer::~CVertexDrawBuffer() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CVertexDrawBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 inline COutlineDrawBuffer::COutlineDrawBuffer() : outlineKind(0) {}
 inline COutlineDrawBuffer::~COutlineDrawBuffer() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void COutlineDrawBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 inline CQuadDrawBuffer::CQuadDrawBuffer() {}
@@ -1203,6 +1208,7 @@ inline CQuadDrawBuffer::~CQuadDrawBuffer() {}
 void __stdcall CMeshList::RedrawShadowVolume(MeshEntry * entry) {
 }
 
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CQuadDrawBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 // Address: 0x00158A80
@@ -1453,10 +1459,12 @@ HRESULT __stdcall CVectorBuffer::QueryInterface(const IID * riid, void * * ppvOb
 }
 
 inline CPointVectorBuffer::~CPointVectorBuffer() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CPointVectorBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 inline CPointSpriteVectorBuffer::CPointSpriteVectorBuffer() {}
 inline CPointSpriteVectorBuffer::~CPointSpriteVectorBuffer() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CPointSpriteVectorBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 // Address: 0x00158F00
@@ -1690,6 +1698,7 @@ void __stdcall CVectorBuffer::DrawPoints(UINT vectorCount) {
 
 inline CQuadBuffer::CQuadBuffer() : buffer(NULL), count(0), mem(NULL), memCount(0), cursor(NULL), used(0), refCnt(0) {}
 inline CQuadBuffer::~CQuadBuffer() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CQuadBuffer::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 // CMeshList's slot 6: folded into 0x00157F20.
@@ -2073,6 +2082,7 @@ ULONG __stdcall CVectorBuffer::Release() {
 }
 
 inline CBufferEntryList::~CBufferEntryList() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CBufferEntryList::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 // CDrawBuffer's slot 11: folded into 0x00157F20.

@@ -11,6 +11,7 @@ The first three entries of the state table 0x00217DFC are vcall thunks, folded w
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // The mark of the tag and the tag that the machine registers
@@ -128,6 +129,7 @@ int __cdecl PlayMachineSound(int event, int soundPosition) {
 
 // Address: 0x000E0440
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // The model array is stored in the member and read back: that read is the copy of the pointer in ecx and eax.
 CAimingWalker::CAimingWalker(CFlock * owner) {
 	AimingWalkerFile * file = (AimingWalkerFile *)FileGet(eFILETYPE_ENEMY, 6, 0, 0);
@@ -292,6 +294,7 @@ void CAimingWalker::State9() {
 
 // Address: 0x000E0A20
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Puts the object on its first point, still, and lets it turn.
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
@@ -325,6 +328,7 @@ void CAimingWalker::State0() {
 
 // Address: 0x000E0B30
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 3: plays the animation of the point, then puts the object where it ends.
 void CAimingWalker::State3() {
 	if (addModOrClamp(this->pointAnimation, &this->animationFrame, 0.5f, TRUE)) {
@@ -565,6 +569,7 @@ BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 
 // Address: 0x000E12C0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Turns the object toward the heading at the start of the animation of the
 // point by a limited angle; TRUE when it has arrived.
 BOOL CAimingWalker::TurnToStartHeading() {

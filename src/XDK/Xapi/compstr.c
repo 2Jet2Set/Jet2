@@ -5,6 +5,7 @@
    dropped by /OPT:REF. The character-class table g_rgdwLoc is compstra.c's. The ANSI build is compstra.c.
    Its function's static symbol table (s_rgnSymLookup) is the image's 0x0022E450, right behind compstra.c's own copy:
    the object is linked right behind compstra's. */
+// Layout: stand-in (the file's own typedefs, constants and prototypes stand for the SDK headers it included)
 typedef unsigned long DWORD;
 typedef unsigned short WORD;
 typedef unsigned char BYTE;

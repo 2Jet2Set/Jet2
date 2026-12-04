@@ -107,6 +107,7 @@ struct TriangleVertex {
 
 // The object of CParticleSystem::mesh (only the fields used here)
 struct ParticleFrames;
+// Layout: stand-in (a view of another class by offset: unnamed virtual slots and byte arrays between the members used)
 struct CParticleMesh {
 	virtual void UnusedSlot_0x00();
 	virtual void UnusedSlot_0x04();
@@ -131,12 +132,14 @@ extern D3DVECTOR g_unitQuadOffsets[4];
 extern USHORT g_particleRandom;
 
 // The animation of the frames of the system (only the fields used here)
+// Layout: stand-in (a view of two words of the animation; the type itself is not known)
 struct ParticleFrames {
 	SHORT unused_0x00;
 	SHORT frameCount;   // number of frames
 };
 
 // What a slot of this->particles points at (0x88 bytes; only the fields used here)
+// Layout: stand-in (the compiler's padding written as a member, and the size held by a typedef check)
 struct Particle {
 	D3DVECTOR position;
 	D3DVECTOR direction;
@@ -177,6 +180,7 @@ typedef char Particle_size_check[sizeof(Particle) == 0x88 ? 1 : -1];
 // block exists three times in the system: the settings in force (0x17C) and,
 // for a system that changes over time, the settings it starts from (0x7E8) and
 // ends with (0xE54); BlendSettings blends the two into the first.
+// Layout: stand-in (0x440 bytes of the settings held as byte arrays named by offset; what they are is not known)
 struct ParticleParams {
 	BYTE      pad_0x00[0x100];
 	D3DVECTOR position;      // 0x27C in the object
@@ -262,6 +266,7 @@ typedef char ParticleParams_size_check[sizeof(ParticleParams) == 0x66C ? 1 : -1]
 // A system of textured quads (a particle emitter). An action (vtable 0x001CB040, 0x1558 bytes plus the
 // arrays of its particles) that CEffectManager keeps as its
 // children, each with its own number.
+// Layout: stand-in (three stretches of the object held as byte arrays named by offset; what they are is not known)
 struct CParticleSystem : CActBase {
 	BYTE      reserved_MAYBE[4];
 	CVertexBuffer * vertexBuffer;       // 0x48: made by CMGameGL slot 0xD8

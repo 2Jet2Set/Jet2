@@ -31,6 +31,7 @@ CStage::~CStage() {
 
 // Address: 0x00074C70
 // Status: matching
+// Quality: stand-in (the stage file is cast to two unrelated classes to call their getters, whose bodies its own share)
 // Registers the stage file's collisions (its dword at +8, read by the folded
 // getter GetSecondDWORDMember) and grind paths (its dword at +0xC, read
 // by the folded getter CSaveData::GetSpawnPosIndex, called

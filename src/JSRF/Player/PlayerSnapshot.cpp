@@ -25,6 +25,7 @@ CPlayerSnapshot::CPlayerSnapshot() {
 
 // Address: 0x000C3BE0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Takes the position, speed and angles of the first four players found, and
 // the direction (0, 0, 1) turned by the angles.
 void CPlayerSnapshot::CopyPlayers() {

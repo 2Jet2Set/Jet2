@@ -284,6 +284,7 @@ void CGridCursor::ConfirmCell() {
 
 // Address: 0x00119CE0
 // Status: matching
+// Quality: stand-in (the grid is cast to another menu class to call its SetState)
 // Cancel: drops the cell, or else hands the pad back to the cursor it came from (the code of
 // TakeOverPad with -1 is inline here), or else leaves the menu.
 void CGridCursor::CancelSelection() {

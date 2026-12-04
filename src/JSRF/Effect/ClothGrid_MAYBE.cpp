@@ -136,6 +136,7 @@ void CClothGrid_MAYBE::PlaceNodesOnMeshes() {
 
 // Address: 0x00015520
 // Status: matching
+// Quality: stand-in (__declspec(align(32)) on a local only to shape the frame, and up copied as three DWORDs through casts)
 // delta is the local that aligns the frame: with its 16 bytes the locals stay
 // under the size from which the compiler sorts them by use, and the padding
 // below rotation is what its alignment leaves. Each row loop has its own

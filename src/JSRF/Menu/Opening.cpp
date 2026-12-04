@@ -28,6 +28,7 @@ extern int g_texIndexPerStage[4];
 
 // Address: 0x0007E6A0
 // Status: matching
+// Quality: stand-in (g_Language is cast to a class made up for the call, to reach the folded getter under another name)
 Opening::Opening(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	this->logoDisplayState = 0;

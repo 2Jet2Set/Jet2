@@ -69,6 +69,7 @@ D3DRECT g_menuViewport = { 0, 0, 0x280, 0x1e0 };
 
 
 // Address: 0x0022CB08
+// Layout: stand-in (a rectangle as four words)
 DWORD g_menuViewportCopy_MAYBE[4] = {
 	0, 0, 0x280, 0x1e0
 };

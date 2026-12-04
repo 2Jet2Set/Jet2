@@ -371,6 +371,7 @@ void CThrownShot::DrawTrail() {
 
 // Address: 0x000E7260
 // Status: matching
+// Quality: stand-in (the upper half of the roll is cleared by a short store at a byte offset into the int)
 // State 2: turns toward the player, moves along the direction and wobbles
 // (a sine of +0x524 times 20, along the direction turned by +0x528).
 void CThrownShot::MoveTowardPlayer() {

@@ -11,6 +11,7 @@ extern UINT g_objectCount;
 
 // The vertex shader contexts of CMusashi used by the model drawing code
 
+// Layout: stand-in (a macro nothing uses)
 #define ANY_STICK(field, cond) ((g_inputs[0].field cond) || (g_inputs[1].field cond) || 	(g_inputs[2].field cond) || (g_inputs[3].field cond))
 // Address: 0x00067850
 // Status: matching
@@ -152,6 +153,7 @@ CSaveMenu::CSaveMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mo
 
 // Address: 0x00067980
 // Status: matching
+// Quality: stand-in (the free type of VirtualFree is the number 0x8000)
 CSaveMenu::~CSaveMenu() {
 	if (this->menus != NULL) {
 		operator delete(this->menus);
@@ -174,6 +176,7 @@ SXboxSaveInfoHeader * CSaveMenu::GetHeader(int item) {
 
 // Address: 0x00067A40
 // Status: matching
+// Quality: stand-in (the header's size is the number 0x4C and the keys start at that raw offset; the VirtualAlloc flags are numbers)
 // (Re)allocates the save file buffer: source 0 reads the file from the
 // memory unit, 1 starts an empty one.
 BOOL CSaveMenu::AllocSaveFile(int source) {

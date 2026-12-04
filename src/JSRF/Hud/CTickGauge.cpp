@@ -13,6 +13,7 @@ owner and the ticks are drawn one by one, four units apart.
 
 // Address: 0x001052D0
 // Status: matching
+// Quality: stand-in (corners of the quads copied through DWORD casts, the width in a float local for the order of the factors)
 // The full width of the bar (vertices[1][1].x) multiplies the width of the slot by the scale of
 // the variant, and the width is a float local: written in the expression, the slot is already in
 // a register and VC7 loads the scale first (`fld g_variantWidthScales_MAYBE[..]; fmul g_gaugeSizes[..]`), which
@@ -158,6 +159,7 @@ CTickGauge::~CTickGauge() {
 
 // Address: 0x00105A60
 // Status: matching
+// Quality: stand-in (one corner stored through a float reference to hold the store back, others copied through DWORD casts)
 // Phase 0 starts, 1 puts the quads at the place of the window (as the constructor does), 2 follows
 // the value of the owner: the fill is value / maximum of the full width of the scale.
 // Phase 2 stores vertices[2][3].y last, after the copy of the x: that store goes through a
@@ -286,6 +288,7 @@ void CTickGauge::Exec0Default() {
 
 // Address: 0x001060B0
 // Status: matching
+// Quality: stand-in (corners of the tick copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the gauge (the owner must show it: bit 31 of its word at 0x16AC):
 // the frame, the fill, its end and the caps once, then a tick for each of the ticks, each four
 // units to the right of the one before. Passes 2 and 7 sort the action in front.

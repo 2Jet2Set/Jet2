@@ -13,6 +13,7 @@ struct SegmentHits;
 
 // Address: 0x000C4510
 // Status: matching
+// Quality: stand-in (the enemy file is read as a table of untyped pointers, indexed 0 and 6)
 // Takes the model and the animation of the kind from the enemy file and, if
 // the mission manager (action 0xE8) exists, starts the effect of the kind at
 // the position of the matrix; kinds 2 and 3 start four and two more effects
@@ -105,6 +106,7 @@ void CFadingModel::Exec0Default() {
 
 // Address: 0x000C47F0
 // Status: matching
+// Quality: stand-in (the animation pointer is read back through a DWORD cast of its own address)
 void CFadingModel::DrawListDefault(unsigned phase) {
 	MultiMatrix(this->matrix);
 	switch (phase) {
@@ -132,6 +134,7 @@ inline void CFadingModel::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4850
 // Status: matching
+// Quality: stand-in (the model comes through a chain of casts over the enemy file, and the heading is stored through a float cast of an int member)
 // A particle at the position that moves along the direction (turned a
 // quarter either way by the parity of the position).
 CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, float heading_MAYBE)
@@ -215,6 +218,7 @@ inline void CBouncingParticle::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4A90
 // Status: matching
+// Quality: stand-in (the hit is a private view of two different contact records, read by padded offsets)
 // Pushes the particle out of the contact and reflects its movement at the
 // normal, losing 30% of its speed.
 void CBouncingParticle::BounceOff(BounceHit * hit, BOOL stage) {

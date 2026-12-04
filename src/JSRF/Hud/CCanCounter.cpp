@@ -124,6 +124,7 @@ void CCanCounter::Exec0Default() {
 
 // Address: 0x0010DC60
 // Status: matching
+// Quality: stand-in (two corners of the digit copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw while the window shows its cans (bit 26 of its word at 0x16AC): the two
 // digits from the quad object, then the can sprite tinted red when empty, white when below the limit and
 // green when full, scaled when there is more than one camera. Pass 2 and 7 sort the counter in front.

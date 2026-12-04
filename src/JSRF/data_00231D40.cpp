@@ -4,6 +4,7 @@ Data only: globals of one object whose code is not known, in .bss between CPlaye
 "`.bss` and commons"). The scratch pad is aligned to 32, and the linker starts the whole of .bss on the largest
 alignment of any object's .bss in it: that puts the first of .bss, g_lpActMan, at 0x22FCE0.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 #include "Files/SaveData.hpp"
 #include "CMusashi.hpp"
 #include "../MUSASHI/CDrawFactory.hpp"
@@ -61,6 +62,7 @@ BOOL g_fogEnable = 0;
 int g_texIndex = 0;
 
 // Address: 0x00251D8C
+// Layout: stand-in (0x20 bytes of the original's .bss that no code reads, between g_texIndex and g_effectQuads)
 BYTE g_spareBuffer_MAYBE[0x20] = { 0 };
 
 // Address: 0x00251DAC

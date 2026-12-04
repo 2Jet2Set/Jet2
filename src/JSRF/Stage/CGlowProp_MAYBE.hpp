@@ -18,6 +18,7 @@ struct GlowPropRecord {
 	Angles angles;     // 0x0C
 	UINT       unused_0x18;
 };
+// Layout: stand-in (a padded view of the record list, the same shape as PlacementList)
 struct GlowPropRecords {
 	BYTE                 pad_0x00[0x0C];
 	UINT                 count;     // 0x0C
@@ -26,6 +27,7 @@ struct GlowPropRecords {
 
 // What the action reads of the file FileGet(eFILETYPE_ENEMY, 0x15, 0, 0)
 // returns: the models at 0x00 and the table of the animations at 0x18
+// Layout: stand-in (a padded view of the enemy file's header, declared again for this reader)
 struct GlowPropFile {
 	EnemyModel * *  models;       // 0x00
 	BYTE                   pad_0x04[0x14];

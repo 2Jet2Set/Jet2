@@ -95,6 +95,7 @@ void TalkCharLive::Exec0Default() {
 
 // Address: 0x0006CB20
 // Status: matching
+// Quality: stand-in (five dead copies of the list head that only renumber the compiler's temporaries)
 // Hands target and the high word + 1 of each entry to the player states
 // (TurnTowards with 9), if the character is still in g_talkRegistry.
 // Dead copies of the list head renumber VC7's temporaries so the entry is

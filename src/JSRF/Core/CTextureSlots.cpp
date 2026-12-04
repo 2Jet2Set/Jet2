@@ -108,6 +108,7 @@ int CTextureSlots::getTexIndex(UINT key) {
 
 // Address: 0x0006E1C0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Takes a reference to the texture of a texture record (key, then a 16-byte
 // description at +0x10 and the data at +0x20): a known key gains a reference,
 // a new one gets a node and a slot that CMGameGL loads. Returns the key.

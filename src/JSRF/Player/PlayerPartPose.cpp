@@ -736,6 +736,7 @@ struct PlayerPartPose {
 // `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;

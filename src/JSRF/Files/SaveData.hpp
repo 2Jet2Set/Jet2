@@ -156,6 +156,7 @@ union UFlagListOrPtr {
 // Shared scratch memory. Save data is staged here while it is decoded, and a
 // copy of the active save data is kept here while a tutorial, test run or
 // unused mode borrows it.
+// Layout: stand-in (a union whose byte member only sizes it to reach the next global, and whose float member has a count that fits nothing)
 union ScratchPad {
 	sdData saveData;
 	float  vector[6896];

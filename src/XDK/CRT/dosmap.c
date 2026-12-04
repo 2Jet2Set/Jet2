@@ -3,6 +3,7 @@
    errno and _doserrno are the fields of the per-thread _tiddata block. */
 #include "mtdll.h"
 
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define errno (_getptd()->_terrno)
 #define _doserrno (_getptd()->_tdoserrno)
 
@@ -16,6 +17,7 @@ struct errentry {
     int errnocode;
 };
 
+// Layout: stand-in (the table's error codes and errno values as bare numbers, the names only in comments)
 // Address: 0x0022EFE0
 static struct errentry errtable[] = {
     {1, 22},    /* ERROR_INVALID_FUNCTION      EINVAL */

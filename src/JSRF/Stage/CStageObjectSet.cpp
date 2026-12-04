@@ -321,6 +321,7 @@ void CStageObjectSet::Exec0Default() {
 
 // Address: 0x000B5EB0
 // Status: matching
+// Quality: stand-in (the model is cast twice to its own type at each visibility test)
 // Draw list of the items whose handle in CStageRegions is live, by phase:
 //  0     poses the model at its motion
 //  1     poses the model (kind 0 stores the matrix before the pose, kind 1
@@ -684,6 +685,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 
 // Address: 0x000B6ED0
 // Status: matching
+// Quality: stand-in (the two frames, speeds and motions are indexed through the address of the first of each pair)
 // The two motions are one loop over the pairs motionA/motionB,
 // frameA/frameB and speedA/speedB: the unrolled loop gives the
 // original's `imul ecx, index, 0x92` with `[eax + ecx*4 + 0x158]` and
@@ -839,6 +841,7 @@ void CreateFlock(CFlock * owner);
 struct CFlock;
 void __cdecl MakeEffectSequence(CFlock * owner);
 // Address: 0x00215D68
+// Layout: stand-in (the mission's table of makers defined here, every entry cast, with their prototypes repeated above it)
 MissionSpawnFunc g_missionSpawnFuncs[28] = {
 	(MissionSpawnFunc)MakeBirdRoute,
 	(MissionSpawnFunc)MakeBounceMachine,
@@ -871,10 +874,12 @@ MissionSpawnFunc g_missionSpawnFuncs[28] = {
 };
 
 // Address: 0x00215DD8
+// Layout: stand-in (a function's address in a table of one word)
 DWORD g_eventCallbacks_MAYBE[1] = {
 	(DWORD)MakeFlockBirds_MAYBE
 };
 
 extern float g_unitZ[5];
 // Address: 0x00215DDC
+// Layout: stand-in (a vector of three in an array of five)
 float g_unitZ[5] = { 0.0f, 0.0f, 1.0f };

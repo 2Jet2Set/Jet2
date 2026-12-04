@@ -268,6 +268,7 @@ void CPlayer::UpdateGrindFrame() {
 // written as one || condition the block goes to the end of the function.
 // Address: 0x000982B0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 int CPlayer::UpdateGrind() {
 	if (this->dead != 0) {
 		this->skipRailSearch_MAYBE = 1;

@@ -240,6 +240,7 @@ BOOL CCacheBuilder::cacheTablePathExists(UINT index) {
 
 // Address: 0x00024E70
 // Status: matching
+// Quality: stand-in (the file flag is written as 0x20000000, which is FILE_FLAG_NO_BUFFERING)
 // Creates the marker file of the table being worked on.
 BOOL CCacheBuilder::writeCacheCheckpoint() {
 	char pathBuf[260];

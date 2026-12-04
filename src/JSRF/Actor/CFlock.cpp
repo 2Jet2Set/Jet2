@@ -191,6 +191,7 @@ BOOL CFlock::IsSoundHandlePlaying(int handle) {
 
 // Address: 0x000C5B90
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Whether a point is inside the quadrilateral of the region (four corners of
 // three floats each, turned by the heading of the object around the object):
 // the three cross products of the corners seen from the point (the Y of the

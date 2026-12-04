@@ -16,6 +16,7 @@ The object ends with ShowKindMessage at 0x000FEA7D: the wrappers from 0x000FEA80
 // Slot 3: the full screen, then the children. The original has this method, but the linker
 // kept the identical body of CMissionOverlay::DrawListDefault (0x000FEDC0,
 // MissionOverlay) for both vtables, so it is defined inline here.
+// Layout: stand-in (inline on a virtual defined in the source file, where the original has a plain method)
 inline void CMessageWindowManager::DrawListDefault(unsigned phase) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->setViewport(&viewport);
@@ -263,6 +264,7 @@ void TurnPage(int kind) {
 	}
 }
 
+// Layout: stand-in (inline on a virtual defined between the global functions)
 inline void CMessageWindowManager::DrawListFreezeCam(unsigned phase) {
 	DrawListDefault(phase);
 }
@@ -280,6 +282,7 @@ int GetWindowState(int kind) {
 
 // Address: 0x000FE650
 // Status: matching
+// Quality: stand-in (the row arrives as a void * and the table is indexed flat through casts)
 // A word of the table at 0x184 of the action (declared by the message box with the
 // type of its owner for the first argument: the row is (object << 4) + index).
 int ReadMissionTable(void * object, int index) {
@@ -345,6 +348,7 @@ void CMessageWindowManager::ShowKindMessage(int kind, int iconCharacter, UINT ch
 
 // Address: 0x000FE690
 // Status: matching
+// Quality: stand-in (inline on a function the header declares plain and other objects call)
 // The length of a text with its end code ("$r" and a zero), which the copies keep.
 inline UINT printableStrLen(char * text) {
 	UINT i = 0;

@@ -114,6 +114,7 @@ void CProgress::DrawListUncoveredPause(UINT phase) {
 
 // Address: 0x000666F0
 // Status: matching
+// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // Shows the screen; pauseMusic also pauses the music and plays a sound,
 // noDraw draws no animation and starts the fade from black.
 void CProgress::Show(BOOL noDraw, BOOL pauseMusic) {

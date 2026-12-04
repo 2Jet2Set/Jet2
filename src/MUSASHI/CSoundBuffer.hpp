@@ -165,6 +165,7 @@ struct Listener3DBlockF {
 __forceinline HRESULT SetBufferPosition(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetPosition(buffer, x, y, z, apply); }
 __forceinline HRESULT SetBufferVelocity(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetVelocity(buffer, x, y, z, apply); }
 __forceinline HRESULT SetBufferConeOrientation(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetConeOrientation(buffer, x, y, z, apply); }
+// Quality: stand-in (the three wrappers copy their parameter into a second local, only to store the temporary behind the pushes)
 inline HRESULT SetBufferMinDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { float value = distance; return IDirectSoundBuffer_SetMinDistance(buffer, value, apply); }
 inline HRESULT SetBufferMaxDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { float value = distance; return IDirectSoundBuffer_SetMaxDistance(buffer, value, apply); }
 inline HRESULT SetBufferDistanceFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { float value = factor; return IDirectSoundBuffer_SetDistanceFactor(buffer, value, apply); }
@@ -174,6 +175,7 @@ inline HRESULT SetBufferDopplerFactor(LPDIRECTSOUNDBUFFER buffer, float factor, 
 __forceinline HRESULT SetListenerPosition(LPDIRECTSOUND dsound, float x, float y, float z, DWORD apply) { return IDirectSound_SetPosition(dsound, x, y, z, apply); }
 __forceinline HRESULT SetListenerVelocity(LPDIRECTSOUND dsound, float x, float y, float z, DWORD apply) { return IDirectSound_SetVelocity(dsound, x, y, z, apply); }
 __forceinline HRESULT SetListenerOrientation(LPDIRECTSOUND dsound, float xFront, float yFront, float zFront, float xTop, float yTop, float zTop, DWORD apply) { return IDirectSound_SetOrientation(dsound, xFront, yFront, zFront, xTop, yTop, zTop, apply); }
+// Quality: stand-in (the three wrappers copy their parameter into a second local, only to store the temporary behind the pushes)
 inline HRESULT SetListenerDistanceFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetDistanceFactor(dsound, value, apply); }
 inline HRESULT SetListenerRolloffFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetRolloffFactor(dsound, value, apply); }
 inline HRESULT SetListenerDopplerFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetDopplerFactor(dsound, value, apply); }
@@ -322,6 +324,7 @@ struct CSoundBuffer {
 	HRESULT __stdcall CreateBuffer();
 	HRESULT __stdcall GetVolumeFraction(int * out);
 	// The body of GetVolumeFraction as 0x0016E3C0 expands it (same defect: no result on success).
+	// Quality: stand-in (a second copy of GetVolumeFraction's body, made to be expanded in the one function that calls it)
 	inline HRESULT GetVolumeFractionInline(int * out) {
 		HRESULT hr;
 		if (this->directSoundBuffer != NULL) {

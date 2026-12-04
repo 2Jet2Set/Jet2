@@ -18,6 +18,7 @@ int rint(float x);
 
 // Address: 0x00109900
 // Status: matching
+// Quality: stand-in (the last loop is a down-counter beside a walking pointer)
 // Loads the twelve entry models and clears flag 8. Every texture of every mesh
 // gets colour 0xFFFFFF through the graphics interface. Selectors 12 and the player
 // index come from the owning window.
@@ -168,6 +169,7 @@ CEntryPictures::~CEntryPictures() {
 
 // Address: 0x00109B70
 // Status: matching
+// Quality: stand-in (the screen offset is read by byte offset from the second column of a table of another shape)
 // Passes 0, 3, 5 and 8 draw the models of the entry, while the owner shows its window (bit
 // 0x8000000 of its word at 0x16AC): the last one (0x70) and the one in turn, each tinted by its
 // alpha and scaled around its own origin, and in states 3 and 4 a second, bigger and fainter

@@ -9,6 +9,7 @@
 
 extern ULONG _tls_index;
 
+// Layout: stand-in (the kernel header's PCR readers written here and forced inline, with a padded stand-in for KTHREAD)
 /* ntos.h: current IRQL and thread are read through the PCR (fs:[24h], fs:[28h]). */
 __forceinline UCHAR KeGetCurrentIrql(void)
 {
@@ -67,6 +68,7 @@ ULONG XapiSetLastNTError(IN NTSTATUS Status)
 
 /* The unused completion-port and overlapped APIs below are in xapilib's error.obj
    but not in the image.  The kernel calls they use are xboxkrnl imports. */
+// Layout: stand-in (the file's own typedefs, constants and prototypes stand for the SDK headers it included)
 typedef struct _FILE_COMPLETION_INFORMATION { HANDLE Port; PVOID Key; } FILE_COMPLETION_INFORMATION;
 #define IO_COMPLETION_ALL_ACCESS 0x001F0003
 #define FileCompletionInformation 30

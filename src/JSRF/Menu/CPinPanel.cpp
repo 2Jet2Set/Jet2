@@ -60,6 +60,7 @@ CPinPanel::~CPinPanel() {
 
 // Address: 0x00113710
 // Status: matching
+// Quality: stand-in (a test of this against NULL written out around the delete)
 // Runs the fade (0 to 1.5 and back) and closes itself when the 0x1167 object is gone.
 void CPinPanel::Exec0CoveredPause() {
     if (g_lpActMan->GetAction((eACTID)0x1167) == NULL && this != NULL) {
@@ -80,6 +81,7 @@ void CPinPanel::Exec0CoveredPause() {
 
 // Address: 0x001137B0
 // Status: matching
+// Quality: stand-in (the marks are reached as panel[23] from a pointer walking the panels in a down-counted loop, and the light is read through a cast of another global)
 // Draws the panels of the pins that the owner flagged, each with its mark projected on top.
 void CPinPanel::DrawListCoveredPause(unsigned pass) {
     float origin[3];

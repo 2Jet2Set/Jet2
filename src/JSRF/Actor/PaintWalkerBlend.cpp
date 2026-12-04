@@ -7,10 +7,12 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 #include "CPaintWalker_MAYBE.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E93C0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The step is a float local, as in CBouncingWalker::UpdateAnimations: written into
 // the call, it leaves lea edi, [esi+0xF4] below the fstp.
 // Plays the animations of the walk and the turn, blended by how fast the

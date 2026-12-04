@@ -66,6 +66,7 @@ struct GraffitiPen {
 };
 
 // The camera that SampleCameraAnim reads from a path at a frame (0x40 bytes)
+// Layout: stand-in (a second layout of CameraBlock, cast to it where it is filled)
 struct GraffitiCameraBlock {
 	float from[3];
 	float to[3];

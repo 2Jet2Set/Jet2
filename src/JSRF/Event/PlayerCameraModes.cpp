@@ -699,6 +699,7 @@ void PlayerCamera::EnterMode6() {
 
 // Address: 0x000A3F70
 // Status: matching
+// Quality: stand-in (three locals hold the same eased factor, for the three stack slots)
 // Exec1Default of mode 6: blends yaw, height and distance from the values
 // EnterMode6 kept, easing out (1 - (1 - t)^2) over 60 frames.
 // Each blend has its own factor local, each initialized with the whole
@@ -1201,6 +1202,7 @@ PlayerCameraModeFunc cameraModeFunctions[15] = {
 D3DRECT g_viewportsByPlayerCount[5][4] = { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 } }, { { 0, 0, 0x140, 0x1e0 }, { 0x140, 0, 0x280, 0x1e0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0xa0, 0xf0, 0x1e0, 0x1e0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0, 0xf0, 0x140, 0x1e0 }, { 0x140, 0xf0, 0x280, 0x1e0 } } };
 
 // Address: 0x00215728
+// Layout: stand-in (the first row is 0x18 bytes no code reads; the quad is the two rows behind it, at a multiple of 32)
 ScreenQuadVertex g_fadeOverlayVertices[3] = {
 	{ 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f },
 	{ 0.0f, 0.0f, 0xFFFFFFFF, 0.0f, 0.0f, 0.0f },

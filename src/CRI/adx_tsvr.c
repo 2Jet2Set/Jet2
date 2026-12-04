@@ -356,6 +356,7 @@ extern Sint32 ADXT_GetNumChan(ADXT adxt);
 
 // Address: 0x0013D300
 // Status: matching
+// Quality: stand-in (three gotos into the else arm of the data test, to share its clear of the short count)
 void ADXT_ExecErrChk(ADXT adxt)
 {
 	Sint32 stat = adxt->stat;

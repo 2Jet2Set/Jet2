@@ -39,6 +39,7 @@ void CGraffitiEditor::ShowListEntries() {
 
 // Address: 0x00124BD0
 // Status: matching
+// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts)
 // Draws the editor in pass 4: the off-screen layers of the tag (state 4), the list models
 // (DrawListModels, with the opening camera in state 0x14), the parts and the texts.
 void CGraffitiEditor::DrawListDefault(unsigned phase) {
@@ -191,6 +192,7 @@ void CGraffitiEditor::DrawListDefault(unsigned phase) {
 
 // Address: 0x00125100
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the default tag read twice and the tail written out per case)
 // The editor: loads the five selected tags (state 0x16), opens with the camera (0x14, 0x15),
 // lets the player pick a tag of a size (3, the tags of the save data) or a custom one (the
 // pages of slotGood), loads it (0xC-0xE) and edits it (4), then saves the five tags to their

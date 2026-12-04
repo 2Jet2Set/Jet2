@@ -7,6 +7,7 @@ the 4134 library is not known.
 
 namespace D3D8 {
 
+// Layout: stand-in (the deferred render states defined in a file of their own; the object that defines them is not known)
 // Address: 0x0019E228
 DWORD D3D_g_DeferredRenderState[64];
 

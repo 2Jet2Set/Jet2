@@ -415,6 +415,7 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 
 // Address: 0x000A76E0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Reads the input of the frame (pad, autoskate, computer route, replay)
 // by state, records or replays it, and hands it to the player: the stick
 // angle and magnitude, the buttons and the newly pressed buttons.

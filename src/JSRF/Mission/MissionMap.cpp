@@ -10,6 +10,7 @@
 
 // Address: 0x00111DF0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Each angle of the table is read into a float local ahead of its conversion: the copy leaves no code, but an entry
 // in the compiler's list, and with the three of them the first 81 entries, which are scheduled together, end at the
 // store of the map, so its test stays behind it.
@@ -118,6 +119,7 @@ void CMissionMap::DrawTagMarkers() {
 
 // Address: 0x00111A00
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Draws the sprite of every entry of every talk character at its matrix.
 void CMissionMap::DrawTalkMarkers() {
     for (TalkCharacterNode * character = (TalkCharacterNode *)((LanguageGetter *)&g_talkRegistry)->GetFirstDWORDMember();

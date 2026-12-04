@@ -13,6 +13,7 @@ extern const DWORD D3DDIRTYFROMRENDERSTATE[];
 
 // Select-any, as d3d8.h defines them: the link keeps the first object's copies, which come out in the reverse of
 // their definition order (d3d8.h's order).
+// Layout: stand-in (the push-buffer methods as raw words in a file of its own; the SDK header defines the table from the method names)
 // Address: 0x001C4248
 extern const __declspec(selectany) DWORD D3DSIMPLERENDERSTATEENCODE[82] = {
 	0x40260, 0x40264, 0x40268, 0x4026c, 0x40270, 0x40274, 0x40278, 0x4027c,
@@ -28,6 +29,7 @@ extern const __declspec(selectany) DWORD D3DSIMPLERENDERSTATEENCODE[82] = {
 	0x40334, 0x40338
 };
 
+// Layout: stand-in (the dirty flags as raw words in a file of its own; the SDK header defines the table from the flag names)
 // Address: 0x001C41B8
 extern const __declspec(selectany) DWORD D3DDIRTYFROMRENDERSTATE[36] = {
 	0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0xf, 0xf,
@@ -37,6 +39,7 @@ extern const __declspec(selectany) DWORD D3DDIRTYFROMRENDERSTATE[36] = {
 	0, 0, 0, 0
 };
 
+// Layout: stand-in (the dirty flags as raw words in a file of its own; the SDK header defines the table from the flag names)
 // Address: 0x001C4160
 extern __declspec(align(32)) const __declspec(selectany) DWORD D3DDIRTYFROMTEXTURESTATE[22] = {
 	0xf, 0xf, 0xf, 0xf, 0xf, 0xf, 0xf, 0xf,

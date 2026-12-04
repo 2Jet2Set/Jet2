@@ -181,6 +181,7 @@ extern PathEnemyState g_birdAnimationStates[];
 
 // Address: 0x000E1C10
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);

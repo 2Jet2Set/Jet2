@@ -14,6 +14,7 @@ top and the new one comes in from below.
 
 // Address: 0x0010A390
 // Status: matching
+// Quality: stand-in (corners of the label copied through DWORD casts)
 // Makes the counter for the given owner. Without a quad object (g_drawFactory refuses) the
 // action deletes itself. The label's corners are raw copies in the original's store order, each
 // sum before the copy of its result.
@@ -118,6 +119,7 @@ void CScoreCounter::Exec0Default() {
 
 // Address: 0x0010A750
 // Status: matching
+// Quality: stand-in (corners of the digits copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the seven digits as glyph quads (the owner must show the counter:
 // bit 0x40000000 of its word at 0x16AC) and the label, in the viewport of the owner's player; a
 // digit that rolls is drawn twice, the old glyph leaving at the top and the new one coming in

@@ -25,6 +25,7 @@ which makes a CStageSpawnGroup.
 
 // Address: 0x000BB1A0
 // Status: matching
+// Quality: stand-in (the empty function it calls is an overload in an invented namespace)
 // The manager of the stage objects. It seeds the second random number
 // generator; without debugMode_MAYBE it calls LTCG::Nop0Arg.
 CStageObjectManager::CStageObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BOOL debugMode_MAYBE)
@@ -59,6 +60,7 @@ CStageObjectManager::~CStageObjectManager() {
 
 // Address: 0x000BAC30
 // Status: matching
+// Quality: stand-in (the spawn record arrives as a pointer to words and is cast back)
 // Counts the call and makes the stage object for a spawn record. record
 // points at the record (a placement and its kind, StageObjectSpawn); only the
 // stage ID is handed on, and -1 twice.
@@ -69,6 +71,7 @@ eACTID CStageObjectManager::SpawnFromRecord(UINT * record, UINT stageID, UINT un
 
 // Address: 0x000BAC60
 // Status: matching
+// Quality: stand-in (a stage object placement is filled in and handed over as a car group's spec by a cast)
 // Makes an CCarGroup (a set of cars on a track) for the id in the
 // first free one of the 20 slots; the placement it is given has the position
 // and the angles zero and the scale one.
@@ -110,6 +113,7 @@ void CStageObjectManager::ForgetAction(eACTID ActID) {
 
 // Address: 0x000BAD80
 // Status: matching
+// Quality: stand-in (a stdcall free function where the callers have a member of the manager)
 // Symbol: ?DeleteCarGroupCars@@YGXW4eACTID@@@Z
 // A folded body: CMission calls the identical thiscall member of the manager
 // class (CMission), which the linker folded into this function.
@@ -122,6 +126,7 @@ void __stdcall DeleteCarGroupCars(eACTID ActID) {
 
 // Address: 0x000BADB0
 // Status: matching
+// Quality: stand-in (a stdcall free function where the callers have a member of the manager)
 // Symbol: ?AddCarToGroup@@YGHW4eACTID@@IIMM@Z
 // A folded body: CMission calls the identical thiscall member of the manager
 // class (CMission), which the linker folded into this function.
@@ -203,6 +208,7 @@ CStageSpawnGroup::~CStageSpawnGroup() {
 
 // Address: 0x000BAE10
 // Status: matching
+// Quality: stand-in (the empty function of kind 0x10 is an overload in an invented namespace)
 // A counted loop indexing the placements: walking the argument or a copy of it moves the load of the
 // pointer and rotates the frame slots.
 // Makes the actions of one kind for a list of placements, one action per

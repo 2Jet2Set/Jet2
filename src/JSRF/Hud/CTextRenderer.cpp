@@ -183,6 +183,7 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 
 // Address: 0x0003CE10
 // Status: matching
+// Quality: stand-in (the two-byte digit formed as glyph - 0x7DB1)
 // '$g': two digits of the number of souls still missing for the number in the string,
 // drawn as glyphs; moves the position back by the width of the glyphs.
 // The Latin digit is a char local: passed inline, the movsx lands in ecx and VC7 cannot
@@ -298,6 +299,7 @@ void CTextRenderer::DrawText(float x, float y, float depth, D3DCOLOR colour, flo
 
 // Address: 0x0003D210
 // Status: matching
+// Quality: stand-in (x stored through DWORD casts, for the reload of the string index)
 // The same on string index 1, drawn at once (passes 7 and 8). The first x is a
 // raw dword copy through the string index: VC7 then reloads the index for the
 // xStart store and loads x on the FPU first, as the original does.

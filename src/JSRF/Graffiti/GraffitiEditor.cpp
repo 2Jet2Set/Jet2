@@ -508,9 +508,11 @@ DWORD g_saveBlockSizes_MAYBE[6] = {
 int g_defaultTags[5] = { 0, 0x1c, 0x38, 0x54, 0x70 };
 
 // Address: 0x002273CC
+// Layout: stand-in (the first word of the default tags of the second player, which run on in the table behind it)
 DWORD g_saveVersion_MAYBE[1] = { 1 };
 
 // Address: 0x002273D0
+// Layout: stand-in (the default tags of players 2 to 4, three rows of five from 0x002273CC, and a string pointer as one table of words)
 DWORD g_saveFileEntries_MAYBE[15] = {
 	0x1d, 0x39, 0x55, 0x71, 2, 0x1e,
 	0x3a, 0x56, 0x72, 3, 0x1f, 0x3b,

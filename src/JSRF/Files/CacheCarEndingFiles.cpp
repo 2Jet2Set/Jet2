@@ -12,6 +12,7 @@ void RelocateSection(FileSection * file);
 
 // Address: 0x00026170
 // Status: matching
+// Quality: stand-in (a goto from the state switch to a label behind it)
 BOOL FileManager::readCacheTableEntry() {
 	switch (this->cacheTableEntryReadState) {
 	case 0:
@@ -75,6 +76,7 @@ void FileManager::freeCacheTableEntry(UINT id) {
 
 // Address: 0x000262B0
 // Status: matching
+// Quality: stand-in (each path offset relocated through a pointer local cast over the entry)
 // Reads Cache<counter>.tbl and turns its offsets into pointers. A switch over the
 // state with the blocks in the original's order (2, then 0 falling into 1); the
 // success of BeginReadFromPath as the then-branch puts the failure after the final
@@ -127,6 +129,7 @@ SCacheTable * FileManager::getCacheTable(int id, UINT y, UINT z) {
 
 // Address: 0x000263C0
 // Status: matching
+// Quality: stand-in (each path offset relocated through a pointer local cast over the entry)
 // Reads DmCache<counter>.tbl the same way (the same table layout as SCacheTable).
 BOOL FileManager::readDmCacheTable() {
 	char pathBuf[260];
@@ -220,6 +223,7 @@ void FileManager::freeDmCacheTable_MAYBE(int id) {
 
 // Address: 0x000265D0
 // Status: matching
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::initCarObj(UINT id) {
 	CarObjectReader * reader = (CarObjectReader *)&this->carObjectList;
 	reader->state = 0;
@@ -230,6 +234,7 @@ BOOL FileManager::initCarObj(UINT id) {
 
 // Address: 0x00026600
 // Status: matching
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::checkCarObj(UINT id) {
 	CarObjectReader * reader = (CarObjectReader *)&this->carObjectList;
 	CarObject * obj = reader->list;
@@ -244,6 +249,7 @@ BOOL FileManager::checkCarObj(UINT id) {
 
 // Address: 0x00026630
 // Status: matching
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 // The entries of the car object: y selects the table (0 to 8), z the entry,
 // numbered from id * 0x400 (except in table 7).
 void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
@@ -300,6 +306,7 @@ void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
 
 // Address: 0x00026780
 // Status: matching
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 // Reads CarObj<id>.bin and CarObj<id>.dat of the car objects: a state machine
 // of one step per call (the state is the member of the reader). Every section
 // of the files becomes a table in the car object; the sections of the .dat
@@ -683,6 +690,7 @@ BOOL FileManager::readCarObj() {
 
 // Address: 0x000273C0
 // Status: matching
+// Quality: stand-in (the reader is a struct viewed through a cast over the manager's member)
 // Frees the car object being read (and the file buffer of the read) and then the one
 // with the id from the list: the tables in the reverse order of the reader, the models
 // by their deleting destructor, the textures by their handles. The search of the list
@@ -853,6 +861,7 @@ void FileManager::freeCarObj(UINT id) {
 
 // Address: 0x00027860
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::initEnding(UINT id) {
 	ENDING.state = 0;
 	for (UINT i = 0; i < 5; i++) {
@@ -864,12 +873,14 @@ BOOL FileManager::initEnding(UINT id) {
 
 // Address: 0x000278A0
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 BOOL FileManager::checkEnding(UINT id) {
 	return ENDING.read;
 }
 
 // Address: 0x000278B0
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // y selects what is returned: the pointer to the texture file (0), the header
 // of playdemo01.dat (1) or a texture handle (2, entry z).
 void * FileManager::getEnding(UINT id, UINT y, UINT z) {
@@ -888,6 +899,7 @@ void * FileManager::getEnding(UINT id, UINT y, UINT z) {
 
 // Address: 0x000278F0
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Makes the texture handles of tex_xxx.dat: one for each entry that has data.
 void FileManager::MakeTexHandles(void * file) {
 	FileSection * section = (FileSection *)file;
@@ -909,6 +921,7 @@ void FileManager::MakeTexHandles(void * file) {
 
 // Address: 0x00027950
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Keeps the header of playdemo01.dat and relocates the pointers of its entries
 // (offsets from the start of the file).
 void FileManager::KeepPlayDemo(void * file) {
@@ -941,6 +954,7 @@ void FileManager::KeepPlayDemo(void * file) {
 
 // Address: 0x00027B00
 // Status: matching
+// Quality: stand-in (gotos from the state switch into the arms of the nested tests below it)
 // Reads the ending files: playdemo01.dat, then the texture file of the
 // language. The language switch has no default: the path is then unset.
 BOOL FileManager::readEnding() {
@@ -1004,6 +1018,7 @@ BOOL FileManager::readEnding() {
 
 // Address: 0x00027C70
 // Status: matching
+// Quality: stand-in (the ending reader is a struct viewed through a cast over the manager's member)
 // Frees the ending files.
 void FileManager::freeEnding(UINT id) {
 	if (ENDING.file != NULL) {

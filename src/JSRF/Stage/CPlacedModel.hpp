@@ -20,6 +20,7 @@ void __fastcall RotateCoord(int * angles, int ignored);
 
 // What the effect reads of the file FileGet(eFILETYPE_ENEMY, 0x11, 0, 0)
 // returns
+// Layout: stand-in (a padded view of the enemy file's header, declared again for this reader)
 struct PlacedModelFile {
 	Progress * *  models;       // 0x00
 	BYTE          pad_0x04[0x14];
@@ -43,6 +44,7 @@ struct EffectPlacement {
 };
 
 // What the factory reads of its parameters
+// Layout: stand-in (a padded view of the record list, the same shape as GlowPropRecords)
 struct PlacementList {
 	BYTE                    pad_0x00[0x0C];
 	UINT                    count;       // 0x0C
@@ -50,6 +52,7 @@ struct PlacementList {
 };
 
 // What the effect reads of a result of its collider query (ColliderResult)
+// Layout: stand-in (a padded view of ColliderResult for two members)
 struct ColliderHit {
 	BYTE      pad_0x00[0x18];
 	UINT      part;      // 0x18, the sphere that was touched

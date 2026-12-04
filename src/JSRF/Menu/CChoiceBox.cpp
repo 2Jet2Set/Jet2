@@ -118,6 +118,7 @@ CChoiceBox::~CChoiceBox() {
 
 // Address: 0x000F9AE0
 // Status: matching
+// Quality: stand-in (the choice pointer is copied to a local for one of the four tests, for its register)
 // Pass 0 and 8 draw the two choices (the lit one at full colour, the other
 // faded by alpha) in a frame, with the message above; pass 7 sorts the box in front.
 void CChoiceBox::DrawListDefault(unsigned phase) {
@@ -424,6 +425,7 @@ void CChoiceBox::ReadChoiceInput() {
 
 // Address: 0x000FA390
 // Status: matching
+// Quality: stand-in (the loop over the pads steps a pointer by a pad's size up to the address of the next global)
 // Looks for a pad that is needed but not connected: the active one, or (when the mission flags a
 // multi-pad session) any with a positive global 0x1BC + n. Shows the reconnect message and moves the
 // box to state 2.

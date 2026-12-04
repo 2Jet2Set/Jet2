@@ -60,6 +60,7 @@ static inline MapObject & MapItem(PauseOptions * settings, UINT i) {
 
 // Address: 0x00114790
 // Status: matching
+// Quality: stand-in (every pin is read through a helper that copies the table pointer, for the operand order)
 // Draws the pins of the mission at their places: the flat ones (kinds 1, 2) and the standing
 // ones (0xC-0x22) are projected to the screen and drawn in front of the map, a line (kind 3)
 // is drawn from this point to the next one if that is a line too (then both are used).

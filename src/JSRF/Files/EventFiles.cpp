@@ -14,6 +14,7 @@ void RelocateSection(FileSection * file);
 
 // Address: 0x00028860
 // Status: matching
+// Quality: stand-in (the enemy records are a struct viewed through a cast over the manager's member)
 // Frees the files and the tables of an enemy (the models are deleted through their
 // destructors, the textures released).
 void FileManager::freeEnemy(UINT id) {
@@ -84,108 +85,126 @@ extern UINT g_zakoModelFlags[3];
 
 // Address: 0x00028960
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetAkumuModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_akumuModelFlags;
 }
 
 // Address: 0x00028970
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetArmModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_armModelFlags;
 }
 
 // Address: 0x00028980
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetArmedModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_armedModelFlags;
 }
 
 // Address: 0x00028990
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetBarricadModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_barricadModelFlags;
 }
 
 // Address: 0x000289a0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetBenzModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_benzModelFlags;
 }
 
 // Address: 0x000289b0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetEffectModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_effectModelFlags;
 }
 
 // Address: 0x000289c0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetFireModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_fireModelFlags;
 }
 
 // Address: 0x000289d0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetHarrierModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_harrierModelFlags;
 }
 
 // Address: 0x000289e0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetHayashiModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_hayashiModelFlags;
 }
 
 // Address: 0x000289f0
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetHeliModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_heliModelFlags;
 }
 
 // Address: 0x00028a00
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetKeikanModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_keikanModelFlags;
 }
 
 // Address: 0x00028a10
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetKigurumiModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_kigurumiModelFlags;
 }
 
 // Address: 0x00028a20
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetLastStageModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_lastStageModelFlags;
 }
 
 // Address: 0x00028a30
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetLightModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_lightModelFlags;
 }
 
 // Address: 0x00028a40
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetManikinModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_manikinModelFlags;
 }
 
 // Address: 0x00028a50
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetNoiseModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_noiseModelFlags;
 }
 
 // Address: 0x00028a60
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetPatcarModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_patcarModelFlags;
 }
 
 // Address: 0x00028a70
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetRoboModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_roboModelFlags;
 }
@@ -202,6 +221,7 @@ void __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
 
 // Address: 0x00028A80
 // Status: matching
+// Quality: stand-in (the normal is three DWORDs filled through casts of the floats)
 // Replaces the normal of every vertex of the sixth model of the enemy 12 by the
 // normalized horizontal direction of its position.
 void FileManager::SetHorizontalNormals() {
@@ -226,30 +246,35 @@ void FileManager::SetHorizontalNormals() {
 
 // Address: 0x00028b30
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetSwitchModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_switchModelFlags;
 }
 
 // Address: 0x00028b40
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetTankModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_tankModelFlags;
 }
 
 // Address: 0x00028b50
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetTowerModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_towerModelFlags;
 }
 
 // Address: 0x00028b60
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetTrainModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_trainModelFlags;
 }
 
 // Address: 0x00028b70
 // Status: matching
+// Quality: stand-in (the enemy reader is a struct viewed through a cast over the manager's member)
 void FileManager::SetZakoModelFlags() {
 	((EnemyReader *)&this->enemyReader[0])->modelFlags = g_zakoModelFlags;
 }
@@ -260,6 +285,7 @@ void FileManager::SetZakoModelFlags() {
 
 // Address: 0x00028B80
 // Status: matching
+// Quality: stand-in (the event reader and state are structs viewed through casts over the manager's members)
 // Starts the read of an event: makes its scene (EventInfo), unless it is loaded.
 BOOL FileManager::initEvent(UINT id) {
 	EVENT_READER.eventId = id;
@@ -289,6 +315,7 @@ BOOL FileManager::checkEvent(UINT id) {
 
 // Address: 0x00028C20
 // Status: matching
+// Quality: stand-in (the event reader and state are structs viewed through casts over the manager's members)
 // y selects what is returned: the scene (0), an entry of the array at +0x9C of
 // the scene (1: indexed by the id of the event, as the original does, and z) or
 // an entry of the array at +0x60 (2, entry z).
@@ -307,6 +334,7 @@ void * FileManager::getEvent(UINT id, UINT y, UINT z) {
 
 // Address: 0x00028C60
 // Status: matching
+// Quality: stand-in (three of the count tests go through BOOL locals, for the operand order of one strcpy)
 // Builds the scene of an event (EventInfo) from the contents of its .dat file: a header
 // (duration, the actors), then for each actor the tables of paths, animations, follows
 // and other tracks, and after the actors the tables of the scene itself and the names
@@ -796,6 +824,7 @@ static void parseEventDatDialogue_LTCG(EventInfo * info, UINT * file, eLANGUAGE 
 
 // Address: 0x0002A2B0
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets, and a size written as 0x78)
 // Only model kind 1 consumes a record from this section. Each model reserves 30
 // Progress slots; the first slot is populated here and animated copies come later.
 static void parseEventDatModels(EventInfo * info, void * file) {
@@ -846,6 +875,7 @@ static void parseEventDatModels(EventInfo * info, void * file) {
 
 // Address: 0x0002A500
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 // Based on the matched Progress section readers at 0x2E350 and 0x2E630.
 static void parseEventDatSection09(EventInfo * info, void * file) {
 	if (info->kindCnt != 0) {
@@ -870,6 +900,7 @@ static void parseEventDatSection09(EventInfo * info, void * file) {
 
 // Address: 0x0002A640
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 // The original mistakenly clears the section-08 table, using its count, after
 // allocating any of the three tables here. Preserve that store and its order.
 // The switch has no default: for another kind models is left uninitialized (an
@@ -906,6 +937,7 @@ static void parseEventDatSection050607(EventInfo * info, void * file, int kind) 
 
 // Address: 0x0002A7D0
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 // The second memset targets +0xA8 again in the original, leaving +0xAC uncleared.
 static void parseEventDatSection08(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
@@ -936,6 +968,7 @@ static void parseEventDatSection08(EventInfo * info, void * file) {
 
 // Address: 0x0002A940
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void parseEventDatTextures(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
@@ -951,6 +984,7 @@ static void parseEventDatTextures(EventInfo * info, void * file) {
 
 // Address: 0x0002A9B0
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindPartModelData(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
@@ -965,6 +999,7 @@ static void BindPartModelData(EventInfo * info, void * file) {
 
 // Address: 0x0002AA10
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindClothModelData(void * file, EventInfo * info) {
 	file = (BYTE *)file + 0x10;
 	FileSection * section = (FileSection *)file;
@@ -977,6 +1012,7 @@ static void BindClothModelData(void * file, EventInfo * info) {
 
 // Address: 0x0002AA40
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindSectionSlots(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
@@ -991,6 +1027,7 @@ static void BindSectionSlots(EventInfo * info, void * file) {
 
 // Address: 0x0002AAA0
 // Status: matching
+// Quality: stand-in (the cloth records reached as binData + 0x1648 + i * 0x250, and the winds copied through (&x)[j])
 // The wind vectors are copied by a three-step loop that VC7 unrolls (the
 // interleaved order of the copies and the zero stores after the last one come
 // from it; written-out stores schedule the zeros earlier).
@@ -1035,6 +1072,7 @@ UINT findInEventMappingArray(UINT targetId) {
 
 // Address: 0x0002ABF0
 // Status: matching
+// Quality: stand-in (the effect record's size written as 0x66C, and entries reached by raw byte offsets)
 static void parseEventDatEffects(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCnt = ((FileSection *)file)->count;
@@ -1059,6 +1097,7 @@ static void parseEventDatEffects(EventInfo * info, void * file) {
 
 // Address: 0x0002ACE0
 // Status: matching
+// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindEventEffects(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCnt = ((FileSection *)file)->count;
@@ -1078,6 +1117,7 @@ static void BindEventEffects(EventInfo * info, void * file) {
 
 // The model data of one of the three kinds of secondary models (the same three as
 // parseEventDatSection050607, in the .bin): each model takes the data of its entry.
+// Quality: stand-in (entries reached by raw byte offsets, and the model table chosen by a switch over the index)
 static inline void attachModelData(EventInfo * info, void * file, int kind) {
 	file = (BYTE *)file + 0x10;
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
@@ -1097,6 +1137,7 @@ static inline void attachModelData(EventInfo * info, void * file, int kind) {
 
 // Address: 0x0002AD60
 // Status: matching
+// Quality: stand-in (the file's parts walked as ((UINT *)part)[1] and raw byte offsets)
 // The dialogue section uses the item++ form of ReadEnemySections (entry = part, part = entry,
 // entry += 2), and the .bin state is a ternary (neg; sbb; add 4). The static helpers take
 // (info, file) like their siblings: the caller evaluates the register argument between the
@@ -1211,6 +1252,7 @@ BOOL FileManager::readEvent() {
 
 // Address: 0x0002B340
 // Status: matching
+// Quality: stand-in (the event reader and state are structs viewed through casts over the manager's members)
 // Release one event in the original's ownership order. Several table deletes are
 // guarded even though operator delete accepts NULL; their order follows the binary.
 void FileManager::freeEvent(UINT id) {

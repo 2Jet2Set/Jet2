@@ -64,6 +64,7 @@ static ColliderSpherePart g_manikinSphereParts[2] = {
 // Address: 0x00218D78
 static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define HEADING(object) (((int *)&(object)->angles)[1])
 
 // Address: 0x000E5450

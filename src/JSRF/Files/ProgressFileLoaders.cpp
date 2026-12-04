@@ -21,6 +21,7 @@ BOOL FileManager::methodReturnTrue(UINT id) {
 
 // Address: 0x00033810
 // Status: matching
+// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Check of the file type 27.
 BOOL FileManager::CheckFile27(UINT id) {
 	return this->file27Handles_MAYBE[1];
@@ -28,6 +29,7 @@ BOOL FileManager::CheckFile27(UINT id) {
 
 // Address: 0x00033820
 // Status: matching
+// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Getter of the file type 27: its members, once it is set.
 void * FileManager::GetFile27(UINT id, UINT y, UINT z) {
 	if (this->file27Handles_MAYBE[1] != 0) {
@@ -38,6 +40,7 @@ void * FileManager::GetFile27(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033840
 // Status: matching
+// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Check of the file type 28.
 BOOL FileManager::CheckFile28(UINT id) {
 	return this->file28Handles_MAYBE[1];
@@ -45,6 +48,7 @@ BOOL FileManager::CheckFile28(UINT id) {
 
 // Address: 0x00033850
 // Status: matching
+// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Getter of the file type 28: its members, once it is set.
 void * FileManager::GetFile28(UINT id, UINT y, UINT z) {
 	if (this->file28Handles_MAYBE[1] != 0) {
@@ -55,6 +59,7 @@ void * FileManager::GetFile28(UINT id, UINT y, UINT z) {
 
 // Address: 0x00033870
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Init of the Progress file: nothing read yet.
 BOOL FileManager::initProgress(UINT id) {
 	FileManagerProgress * self = (FileManagerProgress *)this;
@@ -64,6 +69,7 @@ BOOL FileManager::initProgress(UINT id) {
 
 // Address: 0x00033890
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Check of the Progress file: whether it is read.
 BOOL FileManager::checkProgress(UINT id) {
 	FileManagerProgress * self = (FileManagerProgress *)this;
@@ -72,6 +78,7 @@ BOOL FileManager::checkProgress(UINT id) {
 
 // Address: 0x000338A0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Getter of the Progress file: the three Progress objects and the table, once read.
 void * FileManager::getProgress(UINT id, UINT y, UINT z) {
 	FileManagerProgress * self = (FileManagerProgress *)this;
@@ -83,6 +90,7 @@ void * FileManager::getProgress(UINT id, UINT y, UINT z) {
 
 // Address: 0x000338C0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Free function of the Progress file: forgets that it is read and deletes the table and
 // the Progress objects.
 void FileManager::freeProgress(UINT id) {
@@ -102,6 +110,7 @@ void FileManager::freeProgress(UINT id) {
 
 // Address: 0x00033920
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the file's first entry at a bare + 0x10)
 // Builds the objects of Progress.dat: the sections 0 to 2 each make a Progress (flag
 // 0x40 set, drawn through the model interface), the section 3 is copied and its
 // offsets relocated; an empty section leaves a null.
@@ -149,6 +158,7 @@ void FileManager::BuildProgressObjects(void * fileBuf) {
 
 // Address: 0x00033A80
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Reader of the Progress file.
 BOOL FileManager::readProgress() {
 	FileManagerProgress * self = (FileManagerProgress *)this;

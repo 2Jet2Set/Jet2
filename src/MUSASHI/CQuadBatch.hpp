@@ -27,6 +27,7 @@ struct CQuadBatch {
 
 	CQuadBatch() : buffer(NULL), quads(0), depth(0), rhw(0), depthStep(0), firstDepth(0), cursor(NULL), written(0), refCnt(0) {}
 	~CQuadBatch() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 	// Listed as CQuadBatch::CQuadBatch, but it is not the constructor (the
 	// constructor is inline in CDrawFactory::createChild).

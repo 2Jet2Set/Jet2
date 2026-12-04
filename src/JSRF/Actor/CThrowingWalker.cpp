@@ -9,6 +9,7 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 #include "CThrowingWalker.hpp"
 #include "../Files/Files.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 extern ThrowingWalkerState g_shotStates[12];
@@ -50,6 +51,7 @@ int __cdecl RequestThrowingWalkerSound(int event, int point) {
 
 // Address: 0x000DB8F0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CThrowingWalker::CThrowingWalker(CFlock * owner) {
 	ThrowingWalkerFile * file = (ThrowingWalkerFile *)FileGet(eFILETYPE_ENEMY, 7, 0, 0);
 	this->models = file->models;
@@ -116,6 +118,7 @@ CThrowingWalker::~CThrowingWalker() {
 
 // Address: 0x000DBBA0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -172,6 +175,7 @@ void CThrowingWalker::Draw(unsigned phase) {
 
 // Address: 0x000DBD80
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -232,6 +236,7 @@ void CThrowingWalker::State0() {
 
 // Address: 0x000DBF40
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Walks toward the current point; stops when the point is reached.
 void CThrowingWalker::State2() {
 	float scaled = *(float *)&this->points[this->index].speed * 10000.0f;

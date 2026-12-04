@@ -2,6 +2,7 @@
 /* _amsg_exit and the pointer it leaves through. startup/crt0.c; _amsg_exit is
    the only function of its object in the executable. The object's data is the pointer alone: the four zero bytes
    behind it are the padding ahead of dosmap's table, whose data is aligned to eight. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 void __cdecl _exit(int);
 void __cdecl _FF_MSGBANNER(void);
 void __cdecl _NMSG_WRITE(int);

@@ -27,6 +27,7 @@ int __stdcall AddCarToGroup(eACTID ActID, UINT flags, UINT id, float startDistan
 
 
 // Folded empty functions (0x00011C90) that the original still calls with arguments
+// Layout: stand-in (two overloads invented for one empty function that is called with different arguments)
 namespace LTCG {
 	void Nop0Arg(void * object);
 	void Nop0Arg(void * id, void * placement);

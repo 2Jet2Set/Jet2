@@ -13,6 +13,7 @@ extern char ** charNames[5];
 
 // Address: 0x00115FC0
 // Status: matching
+// Quality: stand-in (the work area sizes and the size cleared are bare numbers)
 CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, 0xD0);
 	this->handles[0] = ADXT_Create(2, this->workAreas[0] = (char *)operator new(0xD81E4), 0xD81E4);
@@ -31,6 +32,7 @@ CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID A
 
 // Address: 0x001160D0
 // Status: matching
+// Quality: stand-in (gotos to shared returns around lookup loops rotated by hand)
 // The index of a file in its table: the id 0 (1 for the voice lines) is the first
 // entry; -1 when there is none. Called through the manager but without using it.
 int CTrtADXStreamManagerXbox::getAdxIndex(AdxType type, int id) {
@@ -161,6 +163,7 @@ static inline int ToOutVol(float volume) {
 
 // Address: 0x001162E0
 // Status: matching
+// Quality: stand-in (the gains read through a pointer local, which keeps their loads behind the stores of the two volumes)
 // The gains are read through a pointer: VC7 then keeps their loads after the stores of the two volumes, which it would
 // otherwise schedule the x87 code ahead of.
 // Sets the output volumes of the four streams from the saved settings: the music, the
@@ -237,6 +240,7 @@ void CTrtADXStreamManagerXbox::StepMusicFades() {
 
 // Address: 0x001164F0
 // Status: matching
+// Quality: stand-in (the lookup of a table position typed out twice in place)
 // The path of a voice line file: its directory depends on the language and on where
 // the file lies in the table (the first 200, the first 400, the rest). The directories are
 // statics of this function: the compiler puts their strings out with it, each table's last
@@ -318,6 +322,7 @@ inline void startMusicStreamFade(CTrtADXStreamManagerXbox * mgr, int slot) {
 
 // Address: 0x001165D0
 // Status: matching
+// Quality: stand-in (a helper that exists for the order of the fade stores, and the step typed as 0.016666668f)
 // Forgets the current song; a seconds count of zero stops both music streams, else both
 // start a fade (1/60 per frame) towards silence.
 void FadeOutMusic(UINT seconds) {
@@ -357,6 +362,7 @@ void PauseThirdADXTrack(Sint32 paused) {
 
 // Address: 0x001166E0
 // Status: matching
+// Quality: stand-in (the stream number read again into a local for the stores of the fade-in)
 // Switches the music to the other stream. With a nonzero argument the other stream is only
 // prepared (it waits for its start); with zero it becomes the playing one and the previous
 // one fades out, or stops when it has no fade. The switch is `^= 1` on the member (a shared
@@ -463,6 +469,7 @@ UINT GetVoiceLine1State() {
 
 // Address: 0x001168F0
 // Status: matching
+// Quality: stand-in (the stream index in a local, which keeps the handle load behind the store of the state)
 // The stream index goes through a local: with a constant index VC7 loads the handle before the
 // store of effectState.
 void StopEffectStream() {
@@ -522,6 +529,7 @@ void FadeStream(int slot, UINT mode, float target, UINT frames) {
 
 // Address: 0x00116A10
 // Status: matching
+// Quality: stand-in (the switch of Stop typed out in the loop, with cases the loop never reaches)
 // Stops the four streams and frees their work areas.
 CTrtADXStreamManagerXbox::~CTrtADXStreamManagerXbox() {
 	int i = 0;
@@ -547,6 +555,7 @@ CTrtADXStreamManagerXbox::~CTrtADXStreamManagerXbox() {
 
 // Address: 0x00116AB0
 // Status: matching
+// Quality: stand-in (the lookup of the voice line typed out in place twice, with a test of the result that cannot fail)
 // Starts the file with this id on the stream of the type: music and effects loop, voice lines do not.
 void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 	int index;
@@ -606,6 +615,7 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 
 // Address: 0x00116C30
 // Status: matching
+// Quality: stand-in (the jingle's stream index in a local, which keeps the handle load behind the store of the state)
 // Follows the streams: a stream that has buffered enough samples starts to play, one that
 // has finished (status 0 or 5) is marked as stopped.
 void CTrtADXStreamManagerXbox::UpdateStreamStates() {
@@ -679,6 +689,7 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 
 // Address: 0x00116E30
 // Status: matching
+// Quality: stand-in (the fade step typed as 0.033333335f, and the error loop counts down over a walking pointer)
 void CTrtADXStreamManagerXbox::Exec0Default() {
 	this->UpdateStreamStates();
 	this->StepMusicFades();
@@ -792,6 +803,7 @@ void setMusic(int id, UINT mode) {
 
 // Address: 0x00116F50
 // Status: matching
+// Quality: stand-in (the stream number read again into a local for the stores of the fade-in)
 // Plays a song on the other music stream. When that stream was only prepared (state 2) it
 // starts at once; else it takes over from the playing one: fadeIn fades the new stream in,
 // fadeOut fades the old one out (when zero the old one stops). As in SwitchMusic the old
@@ -836,7 +848,7 @@ void PlaySong(int id, int fadeIn, int fadeOut) {
 
 // Address: 0x00117060
 // Status: matching
-// Quality: stand-in (see note)
+// Quality: stand-in (a loop that never repeats around the fade stores, and the stream index in a local)
 // The tail is a loop whose back edge the optimizer removes later, since mgr is known there: that leaves the jmp to an
 // aligned label after the `index >= 0` block. The loop is a stand-in for whatever made the label a loop head.
 // Loops of one iteration, or over the streams below the local `stream`, go before the label is made.
@@ -874,6 +886,7 @@ void StartJingle(int id, UINT frames) {
 
 // Address: 0x00117140
 // Status: matching
+// Quality: stand-in (the lookup of the voice line typed out in place, with a test of the result that cannot fail)
 void playVoiceLine(UINT voiceLineId) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
@@ -924,6 +937,7 @@ void PlayStreamEffect(int id) {
 
 // Address: 0x00117280
 // Status: matching
+// Quality: stand-in (the switch of Stop typed out in place)
 // Restarts one of the two voice-line streams (restartStreamTypes gives their types) with the voice line id.
 void RestartVoiceStream(BOOL slot, int id) {
 	// Address: 0x001D7770

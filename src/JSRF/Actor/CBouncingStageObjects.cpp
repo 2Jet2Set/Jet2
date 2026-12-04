@@ -22,6 +22,7 @@ with its own handler block (0x00188658).
 
 // Address: 0x000BBD10
 // Status: matching
+// Quality: stand-in (the angle goes through a second local that is a dead copy, only for the operand order of the stores)
 // The angle copy goes through two locals (one a dead copy): it adds the IR
 // copies that give the original operand order of the addresses in the stores
 // through this->objects[i] ([ebx + eax + 0x20] at +0xE5; family 7 of

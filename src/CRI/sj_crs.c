@@ -19,6 +19,7 @@ Sint32 SJCRS_Lock(void)
 
 // Address: 0x001434F0
 // Status: matching
+// Quality: stand-in (a bare expression statement reads the volatile counter back after the decrement; what tested it there is not known)
 // The bare read of the volatile counter is the discarded read-back.
 void SJCRS_Unlock(void)
 {

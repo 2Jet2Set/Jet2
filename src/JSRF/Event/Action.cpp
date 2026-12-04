@@ -1073,6 +1073,7 @@ CDrawBase::CDrawBase(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 
 // Address: 0x000121E0
 // Status: matching
+// Quality: stand-in (two separate members cleared by one memset sized as the sum of their sizes; they are one array or struct)
 // The two members are cleared with the memset intrinsic (lea of the range,
 // then dword stores through it), not by member stores.
 CPlayerBase::CPlayerBase(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :

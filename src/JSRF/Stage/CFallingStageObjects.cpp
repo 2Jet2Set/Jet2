@@ -10,6 +10,7 @@ constructor, and ends the object.
 
 // Address: 0x000A82D0
 // Status: matching
+// Quality: stand-in (the slot is cleared by a count of ten words where its size is meant)
 CPlayerSlots::CPlayerSlots(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags)
 	: CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	for (int i = 0; i < 32; i++) {
@@ -28,6 +29,7 @@ CPlayerSlots::~CPlayerSlots() {
 
 // Address: 0x000A8370
 // Status: matching
+// Quality: stand-in (the globals of the second loop are reached by adding 0x141 and 0x21 to an action id)
 // Index-based loops reproduce the hoisted, biased pointers (+0x4c) of the
 // original; the store order of controller, reserved_MAYBE and charId_MAYBE picks that
 // bias. The id of the second loop steps with the loop (a recomputed id gives a

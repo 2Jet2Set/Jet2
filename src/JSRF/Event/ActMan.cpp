@@ -198,6 +198,7 @@ static inline void setAlphaBlendOn() {
 	}
 }
 
+// Quality: stand-in (an inline copy of the test in CActMan::drawOne, the manager passed as a parameter)
 static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	     if (lpMan->m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
 	else if (lpMan->m_bEvent         ) lpAct->DrawListEvent(phase);
@@ -207,6 +208,7 @@ static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned ph
 }
 
 // sortDrawList expanded in place (drawSub)
+// Quality: stand-in (an inline copy of CActMan::sortDrawList, the manager passed as a parameter)
 static inline void sortDrawListInline(CActMan * lpMan) {
 	lpMan->SortListSub(0x00);
 	lpMan->SortListSub(0x08);
@@ -215,12 +217,14 @@ static inline void sortDrawListInline(CActMan * lpMan) {
 }
 
 // drawOne expanded in place (drawSub)
+// Quality: stand-in (an inline copy of CActMan::drawOne, the manager passed as a parameter)
 static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	drawListByMode(lpMan, lpAct, phase);
 	if (lpMan->m_bDrawChildren) StoreMatrix(lpMan->m_mParentMatrix);
 }
 
 // drawTree1 written out in place
+// Quality: stand-in (an inline copy of CActMan::drawTree1, the manager passed as a parameter)
 static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -231,6 +235,7 @@ static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	else                               lpAct->drawTreeDefault1();
 }
 
+// Quality: stand-in (an inline copy of drawTree1ByMode for the second tree pass, the manager passed as a parameter)
 static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -242,6 +247,7 @@ static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 }
 
 // The draw-list walk of drawListSub without its filter selection
+// Quality: stand-in (an inline copy of the walk in CActMan::drawListSub, the manager passed as a parameter)
 static inline void drawManyByMode(
 	CActMan * lpMan,
 	eACTFLAG  flagFilterAny1,
@@ -266,6 +272,7 @@ static inline void drawManyByMode(
 
 // Address: 0x00012C80
 // Status: matching
+// Quality: stand-in (a RECT written as int all[4] and filled in the order 0, 2, 1, 3; the draw-list walk through an inline copy of drawListSub)
 // Runs the 14 draw passes of drawFuncArgs over the draw list for the current
 // camera. Passes with flag bits 0xC000 are stencil passes (probably shadows):
 // lighting off, drawn with arg1 and then, after +0x190, with arg2, and
@@ -719,6 +726,7 @@ CActRoot::~CActRoot() {
 
 // Address: 0x000131F0
 // Status: matching
+// Quality: stand-in (the next camera copied through lpCam in two of the loops for the register copies; drawOne, drawTree1 and sortDrawList through inline copies)
 // Register notes: the camera loops test m_pCurrentDraw (a while loop, even
 // inside the phase 1 guard); phases 3 and 4 advance through lpCam, which gives
 // the original's `mov ecx,[eax+k]; mov eax,ecx` tail copies. drawOne and
@@ -1031,6 +1039,7 @@ int CActMan::Idle() {
 	} else return -1;
 }
 
+// Layout: stand-in (externs repeated at the end of the file, behind every use; g_spareBuffer_MAYBE among them is not used here)
 extern BOOL g_alphaBlendEnabled;
 
 extern UINT g_objectCount;

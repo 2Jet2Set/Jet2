@@ -6,6 +6,7 @@
 
         include crt386.inc
 
+; Layout: stand-in (the constants and structure fields of the runtime's own include, written out as bare equates)
 EXCEPTION_UNWIND_CONTEXT        equ     6       ; EXCEPTION_UNWINDING or EXCEPTION_EXIT_UNWIND
 DISPOSITION_CONTINUE_SEARCH     equ     1
 DISPOSITION_COLLIDED_UNWIND     equ     3
@@ -45,6 +46,7 @@ _NLG_Destination dd MAGIC_NUMBER1, 0, 0, 0
 
 ; Address: 0x0017C2F8
 ; Status: matching
+; Quality: stand-in (the frame that the runtime's cProc macro makes is spelled out by hand)
 ; Unwinds the exception chain to the registration `stop`.
         public  _global_unwind2
 _global_unwind2 proc

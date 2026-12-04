@@ -384,6 +384,7 @@ void CTextBox::LayOutLines() {
 
 // Address: 0x000F8130
 // Status: matching
+// Quality: stand-in (x and y kept as UINT and passed as floats through casts)
 // Draws the letters shown so far (states 2 to 7), at the place of the line.
 void CTextBox::DrawListDefault(unsigned phase) {
 	if (this->state >= 2 && this->state <= 7) {
@@ -633,6 +634,7 @@ int CTextBox::FindCharacterLine(int line) {
 
 // Address: 0x000F87D0
 // Status: matching
+// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1, and the owner read through a view of another class)
 // The Japanese letter is a WORD (`movsx ax`, the high byte stored from ah); an int letter with
 // `>> 8` adds a sar and spilled the language. digitCount is declared before count (order of the
 // two xor).
@@ -680,6 +682,7 @@ int CTextBox::WriteNumber(int index, char * out) {
 
 // Address: 0x000F8890
 // Status: matching
+// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1)
 // `atol(number) - g_SaveData.GetSoulCount()` in one expression: VC7 calls GetSoulCount first,
 // as the original; a souls local before it gave one more saved register.
 // Writes the number of souls still to find ("$g" and two digits of the total) as two digits.

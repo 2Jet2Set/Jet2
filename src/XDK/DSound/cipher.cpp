@@ -3,6 +3,7 @@
 // claims are checked against the 4134 XBE.
 #include "segments.h"
 #include "../Win32.h"
+// Layout: stand-in (memcpy and PUCHAR declared by hand with an intrinsic pragma, standing for the system headers)
 extern "C" void * __cdecl memcpy(void *, const void *, unsigned int);
 #pragma intrinsic(memcpy)
 typedef UCHAR *PUCHAR;

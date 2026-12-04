@@ -17,6 +17,7 @@ extern char ** g_optionsPageNames[5];
 
 // Address: 0x0011CA00
 // Status: matching
+// Quality: stand-in (one pointer is cleared by a memset, for the place of its store)
 // The icon is cleared by a memset: the store then keeps its place before the push of the page argument, where a
 // plain assignment is scheduled after it (same rule as the 8-byte memsets, docs/compiler.md).
 COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
@@ -96,6 +97,7 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 
 // Address: 0x0011CF10
 // Status: matching
+// Quality: stand-in (a float of the sprite is written by raw offset 0x58; two values are ints read as floats)
 void COptionsPage::DrawListDefault(unsigned pass) {
 	switch (pass) {
 	case 0:

@@ -32,6 +32,7 @@ CGraffitiCamera::~CGraffitiCamera() {
 
 // Address: 0x00120180
 // Status: matching
+// Quality: stand-in (LookAt written in both arms and the target through a pointer local, for the registers; the menu read through a second declaration of it)
 // LookAt is written in each projection arm: VC7 assigns this/target/menu to
 // esi/edi/ebx before merging the common calls. One source call after the
 // if/else instead rotates these registers despite the same final call order.

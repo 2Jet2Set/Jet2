@@ -184,6 +184,7 @@ inline void CFlyingPiece::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x002193A0
+// Layout: stand-in (a tag mark (six corners, six normals, two points) written as a flat float array)
 float g_sprayMarkMiddle[42] = {
 	-30.0f, -15.94448f, -34.52748f, 30.0f, -15.94448f, -34.52748f,
 	30.0f, -15.94448f, 5.47256f, -30.0f, -15.94448f, 5.47256f,

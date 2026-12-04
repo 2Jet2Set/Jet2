@@ -8,6 +8,7 @@ from the memory units and the hard disk.
 #include <string.h>
 #include "CVersusTagCamera.hpp"
 
+// Layout: stand-in (a macro nothing uses)
 #define SOUND(menu) ((CCharacterGrid *)(menu))
 
 // Address: 0x00135290
@@ -70,6 +71,7 @@ void CVersusTagCamera::InitView() {
 D3DRECT g_versusViewport = { 0, 0, 0x280, 0x1e0 };
 
 // Address: 0x0022C704
+// Layout: stand-in (five words: a rectangle and one more word, typed as neither)
 DWORD g_screenRect_MAYBE[5] = {
 	0, 0, 0x280, 0x1e0, 0
 };

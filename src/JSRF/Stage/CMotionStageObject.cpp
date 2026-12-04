@@ -281,6 +281,7 @@ void CMotionStageObject::Exec0Default() {
 
 // Address: 0x000B3970
 // Status: matching
+// Quality: stand-in (the contact's flags are a byte at 0x24, and the stage results are stepped by 0x108)
 // States 3 and 5 break to the shared reset of drawn/visible (VC7 copies
 // it into both paths); a return with its own copy splits the zero register
 // and loads the first result count. The two rotation calls and the two FAbs

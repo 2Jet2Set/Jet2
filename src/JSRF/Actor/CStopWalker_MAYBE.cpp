@@ -15,6 +15,7 @@ it are defined ahead of PushOutOfContact, which they call, so they wait too.
 #include "CStopWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 extern RouteState g_routeStates[12];
@@ -147,6 +148,7 @@ int __cdecl PlayEventSound(int event, int soundPosition) {
 
 // Address: 0x000D7EC0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CStopWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -204,6 +206,7 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000D8130
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -486,6 +489,7 @@ void CStopWalker_MAYBE::LocateMeshPoint(D3DVECTOR * out1, D3DVECTOR * out2) {
 
 // Address: 0x000D8A40
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 	RouteFile * file = (RouteFile *)FileGet(eFILETYPE_ENEMY, 10, 0, 0);
 	this->models = file->models;
@@ -841,6 +845,7 @@ void CStopWalker_MAYBE::State6() {
 }
 // Address: 0x000D9220
 // Status: matching
+// Quality: stand-in (the zero direction enters the arm of the slow case by a goto, for the place of the push-out block)
 // The push-out comes first, in the arm of the slow case, and the zero direction jumps into it; written after the
 // test it would follow the fall block. The side of the fall is the sign of cross.y.
 // Pushes the owner out of the contact of the collider (or, when it hits a wall

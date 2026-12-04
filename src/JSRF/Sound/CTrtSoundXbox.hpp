@@ -9,6 +9,7 @@ WavInfo it keeps, as far as the methods of their object use them. */
 struct SoundBankRecord;
 
 // DS3DLISTENER of the XDK (0x40 bytes)
+// Layout: stand-in (a copy of the DS3DLISTENER that dsound.h declares)
 struct DS3DListenerData {
 	DWORD     dwSize;
 	D3DVECTOR vPosition;

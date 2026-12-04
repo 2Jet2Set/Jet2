@@ -100,6 +100,7 @@ void CSprayer::LateUpdate_MAYBE() {
 
 // Address: 0x000E97F0
 // Status: matching
+// Quality: stand-in (a field of the second mesh read at a raw offset, the owner's angles through an int cast)
 // Slot 2: poses the model at the place and turn of the mission object and
 // draws it in the pass 0, takes its distance in the pass 12, and draws the
 // other models in the passes 13, 17 and 18.
@@ -159,6 +160,7 @@ void CSprayer::Draw(unsigned phase) {
 
 // Address: 0x000E9A40
 // Status: matching
+// Quality: stand-in (a field of the second mesh read at a raw offset, the owner's angles through an int cast)
 // Slot 3: as slot 2 without the helper, the mark and the effects of the
 // spray.
 void CSprayer::DrawEvent_MAYBE(unsigned phase) {
@@ -278,6 +280,7 @@ void CSprayer::State8() {
 
 // Address: 0x000E9E90
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // State 9: starts the three effects at the places of the model.
 void CSprayer::State9() {
 	if (++this->counter > 5) {
@@ -305,6 +308,7 @@ void CSprayer::State9() {
 
 // Address: 0x000E9F70
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Turns the mission object toward the next point of the route; TRUE when it
 // already looks at it.
 BOOL CSprayer::TurnToNextPoint() {
@@ -336,6 +340,7 @@ void CSprayer::QueueMarkColliders() {
 
 // Address: 0x000EA080
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -350,6 +355,7 @@ void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 
 // Address: 0x000EA100
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 void CSprayer::GetMarkPositions(D3DVECTOR out[5]) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -433,6 +439,7 @@ void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 
 // Address: 0x000EA3B0
 // Status: matching
+// Quality: stand-in (a field of the second mesh read at a raw offset)
 CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	SprayerFile * file = (SprayerFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
 	this->models = file->models;
@@ -545,6 +552,7 @@ CSprayer::~CSprayer() {
 
 // Address: 0x000EA6A0
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Slot 0: runs the state, poses the model at the place of the component,
 // queues its collisions and, while the mission object shows, its effects and
 // its mark.
@@ -691,6 +699,7 @@ void CSprayer::State5() {
 
 // Address: 0x000EAB40
 // Status: matching
+// Quality: stand-in (the owner's angles read through an int cast over a vector)
 // Speeds the mission object up, walks it toward the next point and, when
 // it is within twenty units of it, takes the point after; TRUE then.
 BOOL CSprayer::WalkToNextPoint() {

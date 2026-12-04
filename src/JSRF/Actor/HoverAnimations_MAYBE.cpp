@@ -93,6 +93,7 @@ static int g_standInAnimations[0x33] = {
 
 // Address: 0x000F6A30
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Runs the function of the animation (restarting it when the animation
 // changed) and poses the model: the animation alone or blended with the one
 // it comes from, then the second animation and, while it blends from the

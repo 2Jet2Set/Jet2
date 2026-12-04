@@ -18,6 +18,7 @@ extern CDrawFactory * g_drawFactory;
 
 // The folded body LTCG::GetFirstDWORDMember (0x000149D0, mov eax,
 // [ecx]) called on g_Language (Language::Get is another copy of it)
+// Layout: stand-in (a class made up to call the folded getter on g_Language under another name)
 struct LanguageGetter {
 	DWORD GetFirstDWORDMember();
 };

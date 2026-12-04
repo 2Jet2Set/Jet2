@@ -15,6 +15,7 @@ HRESULT __stdcall CountDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * con
 
 // Address: 0x00155500
 // Status: matching
+// Quality: stand-in (the display format is the number 0x1E where the D3DFORMAT name is plainly meant)
 // Callback of EnumerateDisplayModes that packs a display mode into one word: width, height, and 0x20 for
 // the format 0x1E (otherwise 0x10). The original writes every mode to the same word, ignoring
 // the index (a defect of the original; getCapabilities passes the first slot of the list).
@@ -35,6 +36,7 @@ void __stdcall CMGameGL::releaseSomething(void * allocation) {
 
 // Address: 0x00155560
 // Status: matching
+// Quality: stand-in (the capability bits are tested by shift counts and by bytes of the words through casts where the SDK's D3D*CAPS names are plainly meant)
 // Asks whether the device capabilities (caps, from getCapabilities) support the Direct3D value
 // `value` of the kind `query`; other queries return a capability itself.
 UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
@@ -167,6 +169,7 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 
 // Address: 0x00155A60
 // Status: matching
+// Quality: stand-in (the allocation's flags and size are numbers where GPTR and the size of the capability block are plainly meant, and the Direct3D object is kept in a DWORD)
 // The block has a single exit (`result != NULL ? result : -1`) and the library-in-use return is
 // a separate `return -1` after it. Merged returns (an early `if (...) return -1`, or a shared
 // final `return -1`) make VC7 push edi before the first branch instead of inside the block.
@@ -199,6 +202,7 @@ MGLCaps * __stdcall CMGameGL::getCapabilities(DWORD unused) {
 // The vtable slots below are members of CBufferBase, the base of the three buffer classes
 // (0x001E10E8, 0x001E1150, 0x001E11B8). g_perfCounters points at the performance counters
 // of the graphics object (frameTriangleCnt, then the count of draw calls).
+// Layout: stand-in (a cast macro over an untyped pointer that plainly has the counters' type)
 #define MGL_COUNTERS ((SGraphicsPerformanceCounters *)g_perfCounters)
 
 // Address: 0x00155B20
@@ -445,6 +449,7 @@ DWORD CColourPacker::scalePack(D3DVECTOR * v) {
 }
 
 // Address: 0x0022E7C0
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_textureOpCapBits[26] = {
 	{ 0x40, 7 },
 	{ 0x80, 8 },
@@ -475,6 +480,7 @@ CapBit g_textureOpCapBits[26] = {
 };
 
 // Address: 0x0022E890
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_stencilOpCapBits[8] = {
 	{ 1, 0x1e00 },
 	{ 2, 0 },
@@ -487,6 +493,7 @@ CapBit g_stencilOpCapBits[8] = {
 };
 
 // Address: 0x0022E8D0
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_addressCapBits[3] = {
 	{ 4, 0 },
 	{ 1, 1 },
@@ -494,6 +501,7 @@ CapBit g_addressCapBits[3] = {
 };
 
 // Address: 0x0022E8E8
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_textureFilterCapBits[4] = {
 	{ 0x1000000, 0 },
 	{ 0x2000000, 1 },
@@ -502,6 +510,7 @@ CapBit g_textureFilterCapBits[4] = {
 };
 
 // Address: 0x0022E908
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_blendCapBits[10] = {
 	{ 1, 0 },
 	{ 2, 1 },
@@ -516,6 +525,7 @@ CapBit g_blendCapBits[10] = {
 };
 
 // Address: 0x0022E958
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_compareCapBits[8] = {
 	{ 0x80, 0x207 },
 	{ 4, 0x202 },
@@ -528,6 +538,7 @@ CapBit g_compareCapBits[8] = {
 };
 
 // Address: 0x0022E998
+// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_cullCapBits[3] = {
 	{ 0x40, 1 },
 	{ 0x20, 2 },

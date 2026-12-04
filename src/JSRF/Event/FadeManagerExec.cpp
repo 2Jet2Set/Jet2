@@ -8,10 +8,12 @@ CSysDeathWarpManager (CSysDeathWarpManager, 0x00024970) that follows; that unit 
 include Action.hpp (see its header).
 */
 
+// Layout: stand-in (one method of CFadeManager in a file of its own so that the constructor is emitted ahead of it; which object holds it is not known)
 #include "CEventCamera.hpp"
 
 // Address: 0x00024700
 // Status: matching
+// Quality: stand-in (each channel reached through pointer locals into (&colour.x)[i], a vector indexed as an array)
 // Moves the start colour towards the end colour by the speed each frame and
 // keeps the packed colour for DrawListDefault; m_bDontFade is set once all
 // four channels have arrived.

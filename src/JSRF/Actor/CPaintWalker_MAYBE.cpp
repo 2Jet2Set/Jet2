@@ -12,6 +12,7 @@ earlier than in CBouncingWalker, and 0x100 is another frame).
 #include "CPaintWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E7EC0
@@ -206,6 +207,7 @@ CPaintWalker_MAYBE::~CPaintWalker_MAYBE() {
 
 // Address: 0x000E8280
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Case 3 holds the test of fades 1 and 2 in a BOOL: written directly in the
 // if (else-if chain, nested else with a negative test, a temporary for the
 // new flags, the test of 3 inverted or first, a switch, a goto, a local copy
@@ -279,6 +281,7 @@ void CPaintWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000E8500
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Case 3: see the note above.
 // Slot 3: as slot 2 without the tag (the passes 15 and 16 of slot 2 are 17
 // and 18 here).
@@ -405,6 +408,7 @@ void CPaintWalker_MAYBE::SlideAway() {
 
 // Address: 0x000E87E0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // A state of the table (the ninth entry): when the player is near, the object
 // is done: it blows up.
 void CPaintWalker_MAYBE::BlowUp() {
@@ -474,6 +478,7 @@ inline void RaisedCopy(D3DVECTOR * dst, D3DVECTOR * src, float dy) {
 
 // Address: 0x000E89C0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // In the tails that level a pair of corners the half is computed before the middle, as in CBouncingWalker::SettleOnFloor.
 // The corner in the air loads its fall speed before the copy (fld [speed] ahead of the dword moves, then fadd
 // [corner.y]): only an inline helper taking the speed as a float parameter gives that (RaisedCopy).
@@ -689,6 +694,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 
 // Address: 0x000E90A0
 // Status: matching
+// Quality: stand-in (the owner's flags are tested through a BYTE view, which forces the byte test)
 // Symbol: ?WalkToPlayer@CPaintWalker_MAYBE@@QAEXXZ
 // A state of the objects that walk: keeps the object on the line to the
 // player, pushing it along that line with the speed of slot 12 of the object.

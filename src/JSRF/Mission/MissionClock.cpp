@@ -88,6 +88,7 @@ void CMissionClock::Exec0Default() {
 
 // Address: 0x0010EC10
 // Status: matching
+// Quality: stand-in (float vertex coordinates copied as DWORDs through casts)
 // Passes 0, 3, 5 and 8 draw the clock: minutes and seconds as two glyph quads each, the
 // hundredths as two and the label twice (the second one at the offset of the second glyph pair),
 // at the origin of the window of the owner's player when bit 31 of flags is set. The kinds 1 and 4
@@ -276,6 +277,7 @@ void CMissionClock::SetTimeFromTotal() {
 
 // Address: 0x0010F410
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Time of the kinds 2 and 3: the frames that action 9 counts, in seconds (0 without it). Kind 2
 // shows it red up to 30 seconds.
 void CMissionClock::SetTimeFromCounter() {

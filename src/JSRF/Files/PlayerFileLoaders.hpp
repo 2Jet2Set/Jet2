@@ -94,6 +94,7 @@ struct LoadedCharacter {
 };
 
 // The part of FileManager that the player loaders use (a view of this)
+// Layout: stand-in (a second view of FileManager, padded up to the player loaders' members, which are FileManager's own)
 struct FileManagerPlayers : CActBase {
 	BYTE                pad_0x44[0x1E4 - 0x44];
 	LoadedCharacter *   characters;                    // 0x1E4

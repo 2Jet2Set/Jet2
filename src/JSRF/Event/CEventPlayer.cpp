@@ -944,6 +944,7 @@ void CEventPlayer::AdvanceFile10Animation(UINT entity) {
 
 // Address: 0x0001FFF0
 // Status: matching
+// Quality: stand-in (the kind's byte offset in a local, added to both tables through casts, shares one shift)
 // Draws the two owned parts of an actor (made by MakeOwnedParts) in the pose
 // of its resource, one at each of two points of the stage, and advances
 // the four animations of file 0x14 into file14Frames.
@@ -1349,6 +1350,7 @@ void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020A90
 // Status: matching
+// Quality: stand-in (a pointer local for one store keeps the store ahead of the vtable load)
 // The scale store goes through a float pointer local so that VC7 keeps it
 // before the vtable load of SetAnimation. In the animation loop the frame and
 // the part locals (both needed) give the original [eax + esi] order of the
@@ -1598,6 +1600,7 @@ void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float f
 
 // Address: 0x00021200
 // Status: matching
+// Quality: stand-in (the same block written in both arms of the weight test, for the order of the pushes)
 // The second start/attach block is written in both arms of the weight test
 // (VC7 merges the copies); written once after it, the second SetAnimation(0, 0)
 // pushes both zeros before mov ecx, esi.
@@ -1915,6 +1918,7 @@ int CEventPlayer::StepSubtitles() {
 
 // Address: 0x00021B20
 // Status: matching
+// Quality: stand-in (the kind's byte offset in a local, added to both tables through casts, shares one shift)
 // The point is declared at function scope: VC7 then keeps the load of the
 // cue position below its memset, as the original does (a block-scope array
 // lets it hoist the load above the zeroing).

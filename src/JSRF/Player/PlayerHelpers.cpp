@@ -59,6 +59,7 @@ typedef char CPlayerSizeCheck[sizeof(CPlayer) == 0x1178 ? 1 : -1];
 
 // Address: 0x00084200
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // The stamina is set from staminaMax after the other resets (the original's
 // mov edx, [eax]; mov eax, edx); the effect points of file 6 + 0x1328 are
 // 16-byte entries (indexed as D3DVECTOR4), and the effect parameters at
@@ -1718,6 +1719,7 @@ BOOL CPlayer::IsOnHalfpipe() {
 
 // Address: 0x000836F0
 // Status: matching
+// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // Resets the player's state and places it at the start given by member.
 // The angles are copied in a loop over the three ints (unrolled by the
 // compiler): as six assignments, lea edi, [esi+0xCA4] is scheduled six
@@ -2582,6 +2584,7 @@ void CPlayer::SmoothStick(int stick, float limit) {
 
 // Address: 0x0007F9B0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The seed is advanced by a factor of 0x103; the result also mixes in the
 // bits of speedForwards and the frame counter.
 UINT CPlayer::playerRNG(UINT maxNonInclusive) {

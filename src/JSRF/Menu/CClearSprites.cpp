@@ -92,6 +92,7 @@ void CClearSprites::Exec0Default() {
 
 // Address: 0x0010FA60
 // Status: matching
+// Quality: stand-in (the sprites are cast to their own type for SetPartColour)
 // Passes 0 and 8 draw the six sprites flat-lit, the one that shows last: while it fades in (state
 // 3) a second copy is drawn behind it, tinted with the alpha of the fade and scaled down from 3
 // to 1, then the sprite itself in a dark cyan (0xFF00DCDC, back to 0xFF007F66). Pass 7 sorts the

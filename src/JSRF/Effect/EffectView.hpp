@@ -39,6 +39,7 @@ struct EffectKind {
 	BYTE pad_0x21[3];
 	float scale;
 };
+// Layout: stand-in (a second view of FileManager, padded up to the members the effect readers use)
 struct EffectView : CActBase {
 	BYTE pad_0x44[0x16B0 - 0x44];
 	UINT state;       // 0x16B0, read state of readEffect
@@ -96,6 +97,7 @@ struct StageObjFile {
 };
 
 // The part of FileManager that the stage object loaders use (a view of this)
+// Layout: stand-in (a second view of FileManager, padded up to the members the stage object readers use)
 struct StageObjView : CActBase {
 	BYTE                 pad_0x44[0x15C8 - 0x44];
 	StageObjFile *   list;      // 0x15C8
@@ -155,6 +157,7 @@ extern char * logoFilenames[6];
 UINT getTalkEventMappingIndex(UINT id);
 
 // The part of FileManager that the talk event loaders use (a view of this)
+// Layout: stand-in (a second view of FileManager, padded up to the members the talk event readers use)
 struct TalkEventView : CActBase {
 	BYTE            pad_0x44[0x74C - 0x44];
 	DWORD           language;       // 0x74C
@@ -170,6 +173,7 @@ struct TalkEventView : CActBase {
 
 // The entries of the playdemo file (the same layout as EndingEntry of
 // FileTypeReaders.hpp, which cannot be included here)
+// Layout: stand-in (a second copy of EndingEntry's layout under other names, made because the header cannot be included)
 struct PlaydemoPart {
 	BYTE   pad_0x00[0x2C];
 	void * dataPointer;  // set to &data
@@ -202,6 +206,7 @@ struct PlaydemoFiles {
 
 // The part of FileManager that the title, Mark texture and logo loaders use
 // (a view of this)
+// Layout: stand-in (a second view of FileManager, padded up to the members the title and logo readers use)
 struct TitleView : CActBase {
 	BYTE            pad_0x44[0x1740 - 0x44];
 	BYTE            pad_0x1740[0x174C - 0x1740];

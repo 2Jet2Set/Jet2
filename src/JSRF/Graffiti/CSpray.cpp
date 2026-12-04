@@ -107,6 +107,7 @@ void CSpray::FreeRails() {
 
 // Address: 0x000EB950
 // Status: matching
+// Quality: stand-in (a pointer local for one copy's destination, for the operands of the copy behind it)
 // The indexed outer loop keeps the handle and table indices in step. A local
 // for the first copy destination reproduces the later normal-copy lea operands.
 // Puts the collision objects on the nodes of the model: the points and normals
@@ -187,6 +188,7 @@ void CSpray::RefreshTags(Progress * model) {
 
 // Address: 0x000EBBF0
 // Status: matching
+// Quality: stand-in (the paint fractions are floats kept in DWORD members and read through casts)
 // Asks which of the four tags are painted over; returns how many are and
 // sets the flag 0x10000 when the paint adds up to the amount that the kind
 // needs.
@@ -207,6 +209,7 @@ UINT CSpray::CountPaintedTags(UINT * flags) {
 
 // Address: 0x000EBC60
 // Status: matching
+// Quality: stand-in (the model cast to an invented view of it, and the fractions read through float casts)
 // Gives the entries of the pose of the model the paint of each spray and the
 // amount that goes with it.
 void CSpray::SetPosePaint(Progress * model) {
@@ -269,6 +272,7 @@ float g_sprayMarkNegX[42] = {
 TagData g_sprayTagNegX = { { { { -48.49191f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -0.146155f, -10.355431f, -40.27406f }, { -0.146152f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -48.49191f, 40.092487f, 39.03183f } }, { { 0.0f, 0.0f, 1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { -19.026846f, 10.325953f, -1.88296f }, { { (UINT)g_sprayMarkNegX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x002197C0
+// Layout: stand-in (the bottom mark's 42 floats defined as two arrays, head and tail)
 float g_sprayMarkBottomHead[16] = {
 	-20.05734f, -94.56024f, -18.21924f, 19.908901f, -94.56024f, -18.21924f,
 	19.908901f, -94.56024f, 18.6644f, -20.05734f, -94.56024f, 18.6644f,
@@ -314,6 +318,7 @@ D3DVECTOR g_sprayRailPoints1[6] = {
 };
 
 // Address: 0x002199F8
+// Layout: stand-in (list 1 has 11 points: the last five are these two float arrays behind g_sprayRailPoints1)
 float g_sprayRailPoints1Tail[2] = {
 	-24.4852f, -0.1702f
 };

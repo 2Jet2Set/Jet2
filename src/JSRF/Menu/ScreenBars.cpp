@@ -10,6 +10,7 @@ id 0x1164.
 
 // Address: 0x000F7990
 // Status: matching
+// Quality: stand-in (g_drawFactory is cast to an interface made up for one call)
 CScreenBars::CScreenBars(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int target, float scale, UINT closeFlags) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->closeFlags = closeFlags;
@@ -55,6 +56,7 @@ CScreenBars::~CScreenBars() {
 
 // Address: 0x000F7540
 // Status: matching
+// Quality: stand-in (gotos over the arrival block shape the two skips)
 // The bars slide: the state 0 starts, the state 1 waits for a new place
 // (target) and works out the step, the state 2 moves the four inner
 // vertices until they arrive, the state 3 deletes the action. The arrival
@@ -154,6 +156,7 @@ void CScreenBars::DrawListDefault(unsigned phase) {
 
 // Address: 0x000F77F0
 // Status: matching
+// Quality: stand-in (the same x stores are written in every case, for the registers)
 // Every case writes its own x stores: VC7 counts the uses of 640.0f before it merges the copies, so 640.0f takes edx and
 // the place esi.
 // Places the outer vertices and the inner ones for the place target

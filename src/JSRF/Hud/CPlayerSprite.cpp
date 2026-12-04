@@ -67,6 +67,7 @@ CPlayerSprite::CPlayerSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 // Address: 0x00100D80
 // Status: matching
+// Quality: stand-in (the parent's point read at the raw offset 0xCF8)
 // Passes 0, 3, 5 and 8 draw the sprite at the projected camera target when the
 // target is in front of the camera and the owner's camera is not in mode 0xE;
 // passes 2 and 7 sort the action in front.
@@ -201,6 +202,7 @@ void CPlayerSprite::PlaceSprite(float * out) {
 
 // Address: 0x001008E0
 // Status: matching
+// Quality: stand-in (the parent's value read at the raw offset 0xFC0)
 // State 0 has the wait of state 1 written out behind its own stores: the
 // copy merges with state 5's end from the store of the state on, and its
 // load of the target's id takes a scratch register ahead of state 2, which
@@ -289,6 +291,7 @@ void CPlayerSprite::State0() {
 
 // Address: 0x00100AB0
 // Status: matching
+// Quality: stand-in (a goto from state 0 to a label inside state 1)
 // Kind 1: the same machine, driven by bit 0x40000000 of the owner's word.
 void CPlayerSprite::State1() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);

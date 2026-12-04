@@ -131,6 +131,7 @@ char * okHint_it[1] = {
 };
 
 // Address: 0x00227B78
+// Layout: stand-in (each table cast to the type it has)
 char ** g_okHintTexts[6] = {
 	(char * *)okHint_ja,
 	(char * *)okHint_en,
@@ -171,6 +172,7 @@ char * g_backHintItalian[1] = {
 };
 
 // Address: 0x00227BA8
+// Layout: stand-in (each table cast to the type it has)
 char ** g_backHintTexts[6] = {
 	(char * *)g_backHintJapanese,
 	(char * *)g_backHintEnglish,
@@ -217,6 +219,7 @@ char * g_tagBoardHintsItalian[2] = {
 };
 
 // Address: 0x00227BF0
+// Layout: stand-in (each table cast to the type it has)
 char ** g_tagBoardHints[6] = {
 	(char * *)g_tagBoardHintsJapanese,
 	(char * *)g_tagBoardHintsEnglish,
@@ -269,6 +272,7 @@ char * saveHint_it[3] = {
 };
 
 // Address: 0x00227C50
+// Layout: stand-in (each table cast to the type it has)
 char ** g_saveHintTexts[6] = {
 	(char * *)saveHint_ja,
 	(char * *)saveHint_en,
@@ -658,6 +662,7 @@ char * pageCaptions_es[9] = {
 };
 
 // Address: 0x002280AC
+// Layout: stand-in (the Italian captions split in two, the first held as an array of one DWORD)
 DWORD pageCaptions_it_first[1] = {
 	(DWORD)"Graffito minuscolo"
 };
@@ -684,6 +689,7 @@ char ** g_pageCaptionRows[5] = {
 };
 
 // Address: 0x002280E4
+// Layout: stand-in (the sixth row of g_pageCaptionRows held as an array of one DWORD behind it)
 DWORD pageCaptions_it_row[1] = {
 	(DWORD)pageCaptions_it_first
 };

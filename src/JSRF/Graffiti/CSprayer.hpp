@@ -28,6 +28,7 @@ struct CSpray {
 	int   sounds[8];       // 0x18, two groups of four sound handles
 	int   handle;          // 0x38, a sound handle
 	UINT  tags[4];         // 0x3C, the ids of the tags that RegisterTags registers
+	// Layout: stand-in (floats declared as DWORD, read and written through casts)
 	DWORD tagFraction[4];
 	DWORD tagGlowTo_MAYBE[4];
 
@@ -59,6 +60,7 @@ struct SprayerFile {
 // it stores its own vtable (a member would be constructed after the vtable
 // store), and the state table has 8-byte entries (pointers to members of a
 // class with multiple inheritance) and a dynamic initializer.
+// Layout: stand-in (members of the base class as a struct of their own, which puts CSpray at 0x30)
 struct SprayerFields {
 	CFlock *      owner;       // 0x04
 	int                 state;       // 0x08, index in g_sprayerStates

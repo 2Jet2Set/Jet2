@@ -14,6 +14,7 @@ the vtable after the rest of the object (with the scalar deleting destructor
 
 // Address: 0x00024150
 // Status: matching
+// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 0x19 words)
 CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, 0x19 * sizeof(DWORD));
@@ -158,6 +159,7 @@ void CEventCamera::Exec1Event() {
 
 // Address: 0x00023F20
 // Status: matching
+// Quality: stand-in (pointer locals to from and to used beside the members themselves, for the registers)
 void CEventCamera::DrawListEvent(unsigned phase) {
 	D3DVECTOR farAway = { 100000.0f, 100000.0f, 100000.0f };
 	switch (phase) {
@@ -221,6 +223,7 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 // the constructor.
 
 // Address: 0x001EBF20
+// Layout: stand-in (the screen sizes 640, 480 and their halves and thirds written in hex)
 D3DRECT g_viewports[12] = {
 	{ 0, 0, 0x280, 0x1e0 },
 	{ 0, 0, 0x280, 0x1e0 },
@@ -242,4 +245,5 @@ ScreenVertex g_fadeQuad[2] = {
 	{ 640.0f, 480.0f, 0xffffffff, 0.0f, 1.0f, 1.0f }
 };
 
+// Layout: stand-in (an extern repeated at the end of the file, behind its uses)
 extern CQuadBatch * g_quadBatch;

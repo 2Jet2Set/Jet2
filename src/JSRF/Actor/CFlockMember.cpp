@@ -215,6 +215,7 @@ extern PathEnemyState g_flockAnimationStates[30];
 
 // Address: 0x000D4590
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 4, 0, 0);

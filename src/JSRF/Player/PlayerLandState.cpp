@@ -601,6 +601,7 @@ void CPlayer::UpdateTagFrame() {
 
 // Address: 0x00091AC0
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 void CPlayer::UpdateDrown() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -641,6 +642,7 @@ void CPlayer::WaitForNextState() {
 
 // Address: 0x00091C30
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 void CPlayer::UpdatePitRespawn() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -671,6 +673,7 @@ void CPlayer::UpdatePitRespawn() {
 
 // Address: 0x00091D70
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 void CPlayer::UpdatePit() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -906,6 +909,7 @@ int CPlayer::FallSlowedAnim99() {
 // The player at 0x10DC: where the respawn puts it (position and angles)
 // Address: 0x00092580
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -934,6 +938,7 @@ int CPlayer::Drown() {
 
 // Address: 0x00092690
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -953,6 +958,7 @@ int CPlayer::EnterPitRespawn() {
 
 // Address: 0x00092750
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;

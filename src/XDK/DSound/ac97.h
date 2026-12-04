@@ -1,6 +1,7 @@
 /* Copyright (C) 2000 Microsoft Corporation. All Rights Reserved.
    DirectSound AC97 device driver declarations, reduced to what the 4134 XBE uses. Memory-mapped register access
    (AC97_USE_MIO) is what the XBE does. */
+// Layout: stand-in (a cut-down header: the register map, error codes under changed names and the channel type as a plain int stand for the driver's own headers)
 #ifndef DSOUND_AC97_H
 #define DSOUND_AC97_H
 

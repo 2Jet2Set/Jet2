@@ -55,6 +55,7 @@ CMusashi::~CMusashi() {
 
 // Address: 0x0005F350
 // Status: matching
+// Quality: stand-in (the size of the settings as 0x38 where sizeof says it)
 int CMusashi::Init(UINT * instance, UINT window) {
 	this->window = window;
 	this->instance = instance;
@@ -203,6 +204,7 @@ HRESULT __stdcall MGameGL_Initialize(MGLCLASS * settings, CMGameGL * * out) {
 // Status: matching
 // CMusashi::`scalar_deleting_destructor', generated with the vtable.
 
+// Layout: stand-in (two externs behind the code that uses them; the header declares both)
 extern IInputManager * g_inputManager;
 
 extern ISoundSystem * g_soundCOM_MAYBE;

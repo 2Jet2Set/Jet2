@@ -21,6 +21,7 @@ static float g_messageBoxPlaces[6][2] = {
 
 // Address: 0x000FD870
 // Status: matching
+// Quality: stand-in (the kind arrives as a CActBase ** and is cast to int)
 // Keeps a copy of the text, makes the sprite of the kind (0: the window
 // with an extra action, 1: the other sprite) and clears the state.
 CMessageWindow::CMessageWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int iconCharacter, UINT charDelay, char * str, BOOL canSkip, int * choices)
@@ -65,6 +66,7 @@ CMessageWindow::~CMessageWindow() {
 
 // Address: 0x000FDA20
 // Status: matching
+// Quality: stand-in (the box's place taken from the float table through UINT casts)
 // State 1 makes the message box of the kind row (the position and the style
 // differ by kind), 2 waits for its flags, 3 asks for the next one, 4 waits for it
 // to end, 5 tells the creator and deletes the window.
@@ -183,6 +185,7 @@ void CMessageWindow::RequestNextLine() {
 
 // Address: 0x000FDDF0
 // Status: matching
+// Quality: stand-in (this cast to CMessageWindow in a method of another class)
 // Makes (enabled nonzero) or removes the sprite child (CSpriteChild) of the window.
 // A method of CMessageWindowOwner: the message box reads its
 // owner (the window) through getParentAction. The fields are those of CMessageWindow.

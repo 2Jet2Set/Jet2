@@ -15,6 +15,7 @@ struct CPixelShader {
 
 	CPixelShader() : handle(0), refCount(0) {}
 	~CPixelShader() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x001537C0

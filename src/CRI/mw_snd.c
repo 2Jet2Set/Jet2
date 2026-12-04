@@ -542,6 +542,7 @@ void *mwg_ds_vtbl[24] = {
 	(void *)mwSndGetVol, (void *)cri_nop, (void *)mwSndGetExPrm, (void *)mwSndTrns,
 	(void *)mwSndStopTrns, (void *)mwDmyGetTrnsStat, (void *)mwSndAdjstBufPause, (void *)cri_return0
 };
+// Layout: stand-in (the text "MARK:lsc_obj" and SJUNI's vtable as one word table of this object, which puts them behind the port's vtable; they are data of other objects)
 // Address: 0x0022DCE0
 unsigned long sjuni_class_MAYBE[16] = {
 	0x4b52414d, 0x63736c3a, 0x6a626f5f, 0, 0, 0, 0, (unsigned long)SJUNI_Destroy,

@@ -23,6 +23,7 @@
 #include "segments.h"
 #include "mu.h"
 
+// Layout: stand-in (the C library's functions declared by hand in the file)
 extern "C" void *__cdecl memset(void *, int, unsigned int);
 extern "C" void *__cdecl memcpy(void *, const void *, unsigned int);
 #pragma intrinsic(memset, memcpy)
@@ -30,6 +31,7 @@ extern "C" void *__cdecl memcpy(void *, const void *, unsigned int);
 
 #define MU_CORRUPT_SECTOR_PATTERN "951F0EF630DC46d9_CORRUPT_SECTOR"
 
+// Layout: stand-in (the kernel header's list macros copied into the file)
 #define RemoveEntryList(Entry) {     LIST_ENTRY *_EX_Blink; LIST_ENTRY *_EX_Flink;     _EX_Flink = (Entry)->Flink; _EX_Blink = (Entry)->Blink;     _EX_Blink->Flink = _EX_Flink; _EX_Flink->Blink = _EX_Blink; }
 
 #define InsertHeadList(ListHead, Entry) {     LIST_ENTRY *_EX_Flink; LIST_ENTRY *_EX_ListHead;     _EX_ListHead = (ListHead); _EX_Flink = _EX_ListHead->Flink;     (Entry)->Flink = _EX_Flink; (Entry)->Blink = _EX_ListHead;     _EX_Flink->Blink = (Entry); _EX_ListHead->Flink = (Entry); }
@@ -38,6 +40,7 @@ extern "C" void *__cdecl memcpy(void *, const void *, unsigned int);
 #define IsListEmpty(ListHead) ((ListHead)->Flink == (ListHead))
 #define RemoveHeadList(ListHead)     (ListHead)->Flink;    {RemoveEntryList((ListHead)->Flink)}
 
+// Layout: stand-in (a second set of names for the write states that mu.h names)
 #define MU_WRITE_STATE_MASK 0xF0000000
 #define MU_WRITE_STATE_1 0x10000000
 #define MU_WRITE_STATE_2 0x20000000
@@ -71,6 +74,7 @@ __inline USHORT ReverseEndian(USHORT Data)
 
 // Address: 0x001BEB35
 // Status: matching
+// Quality: stand-in (STATUS_PENDING, the failure status and the removal flags are bare numbers)
 LONG __stdcall MU_InternalIo(DEVICE_OBJECT *DeviceObject, IRP *Irp)
 {
     MU_DEVICE_EXTENSION *deviceExtension = (MU_DEVICE_EXTENSION *)DeviceObject->DeviceExtension;
@@ -92,6 +96,7 @@ LONG __stdcall MU_InternalIo(DEVICE_OBJECT *DeviceObject, IRP *Irp)
 
 // Address: 0x001BEB8F
 // Status: matching
+// Quality: stand-in (the request is completed with a bare 0 where the driver's own completion macro stands elsewhere)
 void __stdcall MU_DiskIoComplete(MU_DEVICE_EXTENSION *DeviceExtension, LONG Status)
 {
     DeviceExtension->PendingIrp->IoStatus.Status = Status;
@@ -106,6 +111,7 @@ void __stdcall MU_DiskIoComplete(MU_DEVICE_EXTENSION *DeviceExtension, LONG Stat
 
 // Address: 0x001BEBCF
 // Status: matching
+// Quality: stand-in (the IRP is recovered from its list entry by hand arithmetic)
 void __stdcall MU_DiskWriteStartNextPartialRequest(void)
 {
     IRP *irp;
@@ -120,6 +126,7 @@ void __stdcall MU_DiskWriteStartNextPartialRequest(void)
 
 // Address: 0x001BEBEB
 // Status: matching
+// Quality: stand-in (the page size and the pattern's length are bare numbers)
 void __fastcall MU_fMarkWriteBufferCorrupt(MU_REQUEST_BLOCK *Mrb)
 {
     ULONG offset;
@@ -138,6 +145,7 @@ __inline int __stdcall IsPowerOf2(ULONG data)
 
 // Address: 0x001BEC2C
 // Status: matching
+// Quality: stand-in (the mask starts at 0 and is incremented at once, only to steer the register setup)
 __inline UCHAR __stdcall WhichBit(ULONG data)
 {
     ULONG mask = 0;
@@ -156,6 +164,7 @@ __inline UCHAR __stdcall WhichBit(ULONG data)
 
 // Address: 0x001BEC42
 // Status: matching
+// Quality: stand-in (the partition information is filled by word and byte index, the control codes are bare numbers, and the swapped word is widened to dodge a helper call)
 // bytesPerLogicalBlock is a ULONG holding the swapped word: with a USHORT the 64-bit
 // product goes through _allmul, with a ULONG it is the widening 'mul ecx' of the original.
 void __stdcall MU_DiskReadCapacityCompletion(MU_DEVICE_EXTENSION *DeviceExtension, LONG Status)
@@ -220,6 +229,7 @@ void __stdcall MU_DiskReadCapacityCompletion(MU_DEVICE_EXTENSION *DeviceExtensio
 
 // Address: 0x001BEE28
 // Status: matching
+// Quality: stand-in (the opcode is stored once ahead of the clear of the CDB, only to make the compiler reload through the pointer)
 // Handles IOCTL_DISK_VERIFY.
 void __fastcall MU_fDiskVerify(PMU_DEVICE_EXTENSION DeviceExtension, PIRP Irp)
 {
@@ -275,6 +285,7 @@ void __fastcall MU_fDiskVerify(PMU_DEVICE_EXTENSION DeviceExtension, PIRP Irp)
 
 // Address: 0x001BEEA9
 // Status: matching
+// Quality: stand-in (the pattern's first word, "FAIL", STATUS_DATA_ERROR and the protection bits are bare numbers)
 // The first pattern dword is compared as a constant and the rest in a do/while on
 // i != 8; the "FAIL" fill counts the same i back down. Written 2 == (protect & 6): the
 // usual operand order gives 'and al, 6' where the original has 'and eax, 6'.
@@ -436,6 +447,7 @@ void __stdcall MU_DiskWriteBuildPartialRequest(PMU_DEVICE_EXTENSION DeviceExtens
 
 // Address: 0x001BF15D
 // Status: matching
+// Quality: stand-in (a dead local takes the parameter's address, only to make the compiler reload every field)
 // Steps 0x2 read head block, 0x3 read tail block (after the head data in WriteBuffer),
 // 0x4 write the merged block, 0x5 done. DeviceExtension is address-exposed (unit header).
 void __stdcall MU_DiskWriteBuildMiddlePartialRequest(MU_DEVICE_EXTENSION *DeviceExtension, LONG Status)
@@ -497,6 +509,7 @@ void __stdcall MU_DiskWriteBuildMiddlePartialRequest(MU_DEVICE_EXTENSION *Device
 
 // Address: 0x001BF2D8
 // Status: matching
+// Quality: stand-in (status codes, the timeout, the flags and the opcode are bare numbers)
 LONG __fastcall MU_fDiskReadDriveCapacity(MU_DEVICE_EXTENSION *DeviceExtension, IRP *Irp)
 {
     PVOID readCapacityBuffer = ExAllocatePool(8);
@@ -645,6 +658,7 @@ void __stdcall MU_fDiskDeviceControl(PMU_DEVICE_EXTENSION DeviceExtension, PIRP 
 
 // Address: 0x001BF4A2
 // Status: matching
+// Quality: stand-in (the CDB is written through casts of its bytes, and status codes, flags and opcodes are bare numbers)
 void __fastcall MU_fDiskReadWrite(MU_DEVICE_EXTENSION *DeviceExtension, IRP *Irp)
 {
     IO_STACK_LOCATION *irpStack = Irp->Tail.CurrentStackLocation;
@@ -729,6 +743,7 @@ void __fastcall MU_fDiskReadWrite(MU_DEVICE_EXTENSION *DeviceExtension, IRP *Irp
 
 // Address: 0x001BF632
 // Status: matching
+// Quality: stand-in (the failure status and the major function codes are bare numbers)
 void __stdcall MU_StartIo(DEVICE_OBJECT *DeviceObject, IRP *Irp)
 {
     MU_DEVICE_EXTENSION *deviceExtension = (MU_DEVICE_EXTENSION *)DeviceObject->DeviceExtension;

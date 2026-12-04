@@ -67,6 +67,7 @@ CCountdown::~CCountdown() {}
 
 // Address: 0x0010E2D0
 // Status: matching
+// Quality: stand-in (the showing block of state 2 copied whole into state 1 where a fall-through would do)
 // State 0 falls through to the voice test even when a short mode selects state 2.
 // The two copies of the showing logic reproduce the original per-state code;
 // VC7 merges their common tails. Testing flag bit 31 also keeps its shared zero
@@ -181,6 +182,7 @@ void CCountdown::Exec0Default() {
 
 // Address: 0x0010E750
 // Status: matching
+// Quality: stand-in (the sprite reached from the alpha pointer by a raw byte offset of -0x30)
 // Passes 0, 3, 5 and 8 draw the sprites. The alpha pointer walks the parallel
 // arrays together: its sprite slot lies 0x30 bytes earlier and its size four
 // floats later. A reference preserves resource-slot reloads across drawing calls.

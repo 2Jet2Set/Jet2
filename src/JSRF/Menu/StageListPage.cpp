@@ -68,6 +68,7 @@ CStageListPage::CStageListPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 
 // Address: 0x0011C750
 // Status: matching
+// Quality: stand-in (the sprite's alpha override is reached by raw offset 0x58)
 void CStageListPage::DrawListDefault(unsigned pass) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (pass) {

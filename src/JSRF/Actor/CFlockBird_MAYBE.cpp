@@ -119,6 +119,7 @@ extern PathEnemyState g_flockBirdStates[30];
 
 // Address: 0x000E30E0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);

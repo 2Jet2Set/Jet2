@@ -3801,6 +3801,7 @@ HRESULT __stdcall CMGameGL::createChild(GraphicsCOMChild * * out) {
 
 inline CSurface::CSurface() : surface(NULL), width(0), height(0), format(0xFFFFFFFF), refCount(0) {}
 inline CSurface::~CSurface() {}
+// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 inline void CSurface::Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 inline CSurfaceBase::CSurfaceBase() {}

@@ -12,6 +12,7 @@ helpers and input handlers, its creator SpawnMenuFromFlags and two globals
 
 // Address: 0x00078520
 // Status: matching
+// Quality: stand-in (the mission, the players and the manager are read through view structs laid over them; the size of a map object is the number 0x10)
 // GetHeldSoulsInStage reads the mission's stage id without the NULL check
 // made above (as in the original).
 CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mode, DWORD missionId) : CDrawBase(lpParent, ActID, ActFlag) {

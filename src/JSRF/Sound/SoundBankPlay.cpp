@@ -103,6 +103,7 @@ CTrtSoundXbox::~CTrtSoundXbox() {
 
 // Address: 0x00118D70
 // Status: matching
+// Quality: stand-in (the entries through a local in the first loop only, a block around the listener and one shared copy counter, for registers and stack slots)
 // Describes the sounds of the bank `bank` to the sound device: one 0x38-byte description per
 // sound (and per copy of it) after a list head that names the format, then the reverb and
 // listener settings of the bank, then the 3D distances of each sound that is positioned.
@@ -259,6 +260,7 @@ UINT CTrtSoundXbox::StartSoundCopy(UINT id, UINT index, int copy, D3DVECTOR * po
 
 // Address: 0x001192E0
 // Status: matching
+// Quality: stand-in (a bare block around the rest of the function, and wav read again from the array where it has not changed)
 // Plays the sound `soundID_MAYBE` of the bank `bank`: -1 when it is refused (a demo, the
 // character select, or a position too far from the listener), 0 when the sound does not exist,
 // else the handle of the copy that was started. The sounds 3 and 4 of the bank 10 use one

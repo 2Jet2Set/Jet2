@@ -218,6 +218,7 @@ CDemoCamera::~CDemoCamera() {
 
 // Address: 0x0007AF90
 // Status: matching
+// Quality: stand-in (the player's members reached at raw offsets 0x8D4, 0xCA4 and 0xCC0, and the camera blocks passed as float and DWORD arrays)
 // The empty-looking test of flag 8 holds an inline `nop` (the original has
 // test/je over a single nop). The __asm block is also why `this` lives in a
 // stack slot reloaded at every use and the flags are cleared only after the

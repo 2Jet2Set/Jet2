@@ -366,6 +366,7 @@ char * g_airTrickNamesSpanish[24] = {
 
 // The rest of the Spanish air table above (its first 24 rows), as DWORDs
 // Address: 0x0021CF00
+// Layout: stand-in (rows 24 to 74 of the Spanish table held as a DWORD array of its own, the strings cast to DWORD)
 DWORD g_airTrickNamesSpanishTail[51] = {
 	(DWORD)"Stale Mute Corkscrew", (DWORD)"Bio", (DWORD)"Mute Bio", (DWORD)"Safety Mute Bio", (DWORD)"Judo Bio", (DWORD)"LK Bio", (DWORD)"Mute Flatspin 360", (DWORD)"Safety Mute Flatspin 360",
 	(DWORD)"360", (DWORD)"Mute 360", (DWORD)"Safety Mute 360", (DWORD)"Flying Fish 360", (DWORD)"Misty", (DWORD)"Misty", (DWORD)"Backflip 180", (DWORD)"540",
@@ -755,6 +756,7 @@ char * g_grindTrickNamesSpanish[69] = {
 };
 
 // Address: 0x0021D554
+// Layout: stand-in (each table cast to the type it has)
 char ** grindTrickNames[5] = {
 	(char * *)g_grindTrickNamesJapanese,
 	(char * *)g_grindTrickNamesEnglish,
@@ -799,6 +801,7 @@ char * g_invertTrickNamesSpanish[3] = {
 };
 
 // Address: 0x0021D5A4
+// Layout: stand-in (each table cast to the type it has)
 char ** invertTrickNames[5] = {
 	(char * *)g_invertTrickNamesJapanese,
 	(char * *)g_invertTrickNamesEnglish,

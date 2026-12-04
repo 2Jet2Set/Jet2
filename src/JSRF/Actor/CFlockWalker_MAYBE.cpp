@@ -185,6 +185,7 @@ extern PathEnemyState g_walkerAnimationStates[30];
 
 // Address: 0x000F4820
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 3, 0, 0);

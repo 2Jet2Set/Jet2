@@ -4,6 +4,7 @@ language, the "back" line and the table of the message tables, then the grid of 
 lie behind CharacterPortraits's vtable and constants in the image, where the next object's data comes out, the
 last table's first.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 
 #include <xtl.h>
 #include "Menu/PauseScreen.hpp"
@@ -106,6 +107,7 @@ char * g_backLineTexts[5] = {
 };
 
 // Address: 0x0022220C
+// Layout: stand-in (pointers to whole arrays of 84, where the other tables of tables hold char **)
 char * (* g_pauseStrings[5])[84] = {
 	&g_pauseMessagesJapanese, &g_pauseMessagesEnglish, &g_pauseMessagesFrench, &g_pauseMessagesGerman, &g_pauseMessagesSpanish
 };

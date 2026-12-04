@@ -104,6 +104,7 @@ struct CQuad {
 
 	CQuad();                                  // 0x00157680
 	~CQuad() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	BYTE storage[0x1010];                           // 0x04, registered with AddToRegistry, unregistered with RemoveFromRegistry

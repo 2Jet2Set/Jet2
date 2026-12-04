@@ -10,6 +10,7 @@ files, type 10), faded in, pulsed and faded out by a state machine.
 #include "../Hud/PopupSprite.hpp"   // CMissionWindow, and the models (Progress)
 
 extern float g_textRowPositions_MAYBE[45][2];
+// Layout: stand-in (a macro that views the table from its second float)
 #define g_textRowYs_MAYBE ((float (*)[2])((float *)g_textRowPositions_MAYBE + 1)) // the second column of the same table
 
 struct CEntryPictures : CActBase {

@@ -21,6 +21,7 @@ static ColliderSphere g_objectiveSphere = { g_objectiveSphereParts, 2, { 0.0f, 9
 
 // Address: 0x000E7A60
 // Status: matching
+// Quality: stand-in (a member written through a cast to D3DVECTOR4)
 CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, ObjectiveMember * record, UINT index)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -107,6 +108,7 @@ void CObjectiveTarget::Exec0Default() {
 
 // Address: 0x000E7790
 // Status: matching
+// Quality: stand-in (the model passed as a padded view struct)
 // Draws the member: places the model, fades it with the distance and animates it.
 void CObjectiveTarget::DrawMember() {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -138,6 +140,7 @@ void CObjectiveTarget::DrawMember() {
 
 // Address: 0x000E7890
 // Status: matching
+// Quality: stand-in (a float is written as its bit pattern)
 // State 0: waits until the player is near.
 void CObjectiveTarget::State0() {
 	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphereCentre, 0x43FA0000)) {
@@ -193,6 +196,7 @@ void CObjectiveTarget::DeleteMember() {
 
 // Address: 0x000E7A00
 // Status: matching
+// Quality: stand-in (the member found by subtracting a raw 0x44 from its path node)
 // Draw hook for the passes 7 and 8: the sort key of the owner, and the
 // members of the path.
 void CMemberDrawer::Draw(unsigned phase) {

@@ -77,6 +77,7 @@ void MissionPlayerState::PlayRequests() {
 
 // Address: 0x000C0FE0
 // Status: matching
+// Quality: stand-in (a goto past an inner block that only places the found path)
 // The entry of a sound, made when there is none (at most 0x40): -1 when full.
 UINT MissionPlayerState::GetEntry(int sound) {
 	SoundRequest * entry = this->entries;

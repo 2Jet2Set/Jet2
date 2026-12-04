@@ -9,6 +9,7 @@ Object 0x000B7170-0x000B822D: the action CStageChildObject (vtable 0x001CD950).
 
 // Address: 0x000B7170
 // Status: matching
+// Quality: stand-in (a float local assigned for each angle in turn only delays the multiply)
 // The base angles go through the float local `degrees`: written directly,
 // VC7 issues the first `fmul` by 182.04445 before popping the FileGet
 // arguments and stores baseAngles[0] after loading the next angle (as in
@@ -100,6 +101,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 
 // Address: 0x000B7870
 // Status: matching
+// Quality: stand-in (float locals for the angle and the spin rate are there for the order of the loads)
 // The float local `degrees` in the set-up loop of state 0 is load-bearing: it
 // both delays the `fmul` by 182.04445 behind the scale load and, by renumbering
 // VC7's temporaries, gives the velocity + position sums of state 3 the
@@ -293,6 +295,7 @@ void CStageChildObject::Exec0Default() {
 
 // Address: 0x000B7FE0
 // Status: matching
+// Quality: stand-in (the same call stands in both arms of the frame test to keep a branch)
 // State 1 calls InheritParentMotion in both arms of the frame test: VC7 merges the two
 // calls (hoisting `mov ecx, esi` above the `ja`) and keeps a real branch, where
 // one call after the if/else lets it turn the two state stores into a
@@ -392,6 +395,7 @@ CStageChildObject::~CStageChildObject() {
 
 // Address: 0x000B74B0
 // Status: matching
+// Quality: stand-in (the model is cast twice to its own type)
 // Draw list: phase 2 places the object (at the placement until it was hit,
 // then at its own position) and takes its depth; phase 3 draws the model, once
 // the parent was hit.
@@ -454,6 +458,7 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 
 // Address: 0x000B76A0
 // Status: matching
+// Quality: stand-in (the parent's turn is declared as words and read through float casts)
 // Starts the object off with the velocity of the parent: the parent's own
 // speed along a direction turned from -z by the angles in its record, and
 // places it at the parent turned by the object's own offset and angles.

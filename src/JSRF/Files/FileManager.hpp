@@ -46,6 +46,7 @@ struct FileSection {
 // eACTID_GRAFFITIMENU) that the Mark loaders fill: pointers into the loaded
 // files and the objects built from them. Only the members written here are
 // named, by offset.
+// Layout: stand-in (a second declaration of CGraffitiMenu, with only the loaders' members and pads sized as differences of offsets)
 struct GraffitiMenuFiles : CActBase {
 	BYTE      pad_0x44[0x49C - 0x44];
 	DWORD     textureHandles77[80]; // tex_xxx.dat: texture handles of the entries 0x77 to 0xC6
@@ -88,6 +89,7 @@ struct LoadedMissionBin {
 };
 
 // The mission file, only the member the data reader needs
+// Layout: stand-in (a view of MissionBin that is one pad and the member at 0x21C)
 struct MissionBinCount {
 	BYTE pad_0x00[0x21C];
 	UINT count; // 0x21C, the number of records of the mission data
@@ -96,6 +98,7 @@ struct MissionBinCount {
 // A record of the mission data file (D:\Media\Mission\mssnCCNN.dat): the first
 // 0x50 bytes are copied, the mesh behind them is relocated and drawn with an
 // BatchDrawRecord
+// Layout: stand-in (the record's members behind the size are one pad to 0x50)
 struct MissionDatRecordHead {
 	int                 index;      // 0x00, negative at the end of the list
 	UINT                size;       // 0x04, bytes to the next record
@@ -174,6 +177,7 @@ typedef BOOL   (FileManager::*FileChecker)(UINT id);
 typedef void * (FileManager::*FileGetter)(UINT id, UINT y, UINT z);
 typedef void   (FileManager::*FileFreer)(UINT id);
 
+// Layout: stand-in (the readers' members are byte areas, DWORD arrays and pads sized as differences of offsets, read through casts to the structs of FileTypeReaders.hpp)
 struct FileManager : CActBase {
 	BOOL readPending; // 0x44
 	UINT currentFileType; // 0x48, eFILETYPE of the file being read

@@ -130,6 +130,7 @@ void CGraffitiMenu::ClearColourPicker() {
 
 // Address: 0x0012BE10
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Steps the colour picker with the direction buttons: each button counts the frames it is held and
 // repeats after 25 frames; the picker is 16 columns of shades by 8 rows, and the colour is read from
 // the table at its position.

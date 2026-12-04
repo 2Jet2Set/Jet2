@@ -140,6 +140,7 @@ int __cdecl PlayGroupSound(int event, int position) {
 
 // Address: 0x000E45D0
 // Status: matching
+// Quality: stand-in (the sphere template is copied through a void pointer cast, only to hide the static from the alias analysis)
 // The four words of g_drawSphereTemplate are read through a cast: the data is static here, and VC7 would otherwise move the loads
 // above the stores of the point before, as it may not when the data could alias them.
 CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PathRecord * record)
@@ -229,6 +230,7 @@ CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 
 // Address: 0x000E3930
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -302,6 +304,7 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000E3BB0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -609,6 +612,7 @@ int CPathThrower_MAYBE::TurnToTarget() {
 
 // Address: 0x000E4C20
 // Status: matching
+// Quality: stand-in (one UINT holds the contact pointer and then the found flag, and a goto enters the last arm from the second trace)
 // Pushes the end of the segment out of the walls: the segment from +0xDC to
 // +0xE8 is tested against the stage and the objects, and again from the other
 // end; the end point moves to the middle of the two contacts, or is pushed along
@@ -696,6 +700,7 @@ int CPathThrower_MAYBE::FindFarthestContact(SegmentHits * hits, void * * best) {
 
 // Address: 0x000E4E10
 // Status: matching
+// Quality: stand-in (the path node of the new member is reached by adding sizeof(CActBase) to a byte pointer, which keeps the NULL test of a base conversion out)
 // Makes the machine of the group and one member for each record, hands the
 // owner the sound callback and links the members into a path.
 void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {

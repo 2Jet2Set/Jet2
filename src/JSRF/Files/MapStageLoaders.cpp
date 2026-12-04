@@ -10,6 +10,7 @@ block starts at 0x36880.
 
 // Address: 0x000352D0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees both the partly loaded and the resident SprNorm resources.
 void FileManager::freeSprNorm(UINT id) {
 	SprNormView * self = (SprNormView *)this;
@@ -48,6 +49,7 @@ void FileManager::freeSprNorm(UINT id) {
 
 // Address: 0x00035560
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Queues the map for an id.
 BOOL FileManager::initMap(UINT id) {
 	MapView * self = (MapView *)this;
@@ -57,6 +59,7 @@ BOOL FileManager::initMap(UINT id) {
 
 // Address: 0x00035590
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkMap(UINT id) {
 	MapView * self = (MapView *)this;
 	for (MapRecord * p = self->list; p != NULL; p = p->next) if (p->id == id) return TRUE;
@@ -65,6 +68,7 @@ BOOL FileManager::checkMap(UINT id) {
 
 // Address: 0x000355C0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void * FileManager::getMap(UINT id, UINT y, UINT z) {
 	MapView * self = (MapView *)this;
 	for (MapRecord * p = self->list; p != NULL; p = p->next) {
@@ -80,6 +84,7 @@ void * FileManager::getMap(UINT id, UINT y, UINT z) {
 
 // Address: 0x00035640
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the record allocated by a number that is its sizeof)
 // Reader of one map (D:\Media\Disp\map\stageNN.bin and .dat), in steps like the SprNorm
 // reader: the .bin supplies three tables (data, sprites, binTable), the .dat the textures
 // and the Progress models built over the data. The states 4 and 5, 7 and 8, 0xA and 0xB,
@@ -295,6 +300,7 @@ BOOL FileManager::readMap() {
 
 // Address: 0x00035DC0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Discards a partial map and unlinks the requested resident map.
 void FileManager::freeMap(UINT id) {
 	MapView * self = (MapView *)this;
@@ -337,6 +343,7 @@ void FileManager::freeMap(UINT id) {
 
 // Address: 0x00036050
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the record allocated by a number that is its sizeof)
 // Starts a new stage, rejecting an id already on the resident list.
 BOOL FileManager::initStage_MAYBE1(UINT stageId) {
 	StageView * self = (StageView *)this;
@@ -350,6 +357,7 @@ BOOL FileManager::initStage_MAYBE1(UINT stageId) {
 
 // Address: 0x000360B0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStage_MAYBE1(UINT stageId) {
 	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return TRUE;
 	return FALSE;
@@ -357,6 +365,7 @@ BOOL FileManager::checkStage_MAYBE1(UINT stageId) {
 
 // Address: 0x000360E0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 StageBin * FileManager::getStage_MAYBE1(UINT stageId, UINT y, UINT z) {
 	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin;
 	return NULL;
@@ -364,6 +373,7 @@ StageBin * FileManager::getStage_MAYBE1(UINT stageId, UINT y, UINT z) {
 
 // Address: 0x00036110
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the stage file's header read as indexed words)
 // Begins the remaining groups of an already resident stage.
 BOOL FileManager::initStage_MAYBE2(UINT stageId) {
 	StageView * self = (StageView *)this;
@@ -381,6 +391,7 @@ BOOL FileManager::initStage_MAYBE2(UINT stageId) {
 
 // Address: 0x00036190
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStage_MAYBE2(UINT stageId) {
 	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == stageId) return p->stageBin->IsGroupLoaded(1);
 	return FALSE;
@@ -392,6 +403,7 @@ BOOL FileManager::getStage_MAYBE2(UINT stageId, UINT y, UINT z) { return FALSE; 
 
 // Address: 0x000361D0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void FileManager::freeStage_MAYBE2(UINT id) {
 	for (StagePtrs * p = ((StageView *)this)->stages; p != NULL; p = p->next) if (p->stageId == id) {
 		if (p->stageBin == NULL) return;
@@ -401,6 +413,7 @@ void FileManager::freeStage_MAYBE2(UINT id) {
 
 // Address: 0x00036210
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // The custom-stage drive is used for major 4 and minor ids outside 0..5.
 void FileManager::makeStagePath(char * dst, char * suffix) {
 	UINT id = ((StageView *)this)->stageId;
@@ -412,6 +425,7 @@ void FileManager::makeStagePath(char * dst, char * suffix) {
 
 // Address: 0x00036280
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the stage file's header read as indexed words)
 // Each successful operation falls through into the next read step in the same
 // frame. The stage .bin stays resident; textures take ownership of t.bin.
 BOOL FileManager::readStage_MAYBE1() {
@@ -469,6 +483,7 @@ done:
 
 // Address: 0x000365C0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // The parameter is compared as an integer key.
 void FileManager::freeStage_MAYBE1(char * path) {
 	StageView * self = (StageView *)this;
@@ -485,6 +500,7 @@ void FileManager::freeStage_MAYBE1(char * path) {
 
 // Address: 0x00036640
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Reads only the deferred groups of an existing stage.
 BOOL FileManager::readStage_MAYBE2() {
 	StageView * self = (StageView *)this;

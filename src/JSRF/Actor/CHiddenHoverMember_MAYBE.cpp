@@ -188,6 +188,7 @@ void CHiddenHoverMember_MAYBE::State0() {
 
 // Address: 0x000E2D60
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 35: while hidden, looks for the contact of the collider that comes
 // from the player (kind 0) and, when the player is boosting, throws the
 // object away from it: like CHiddenBird_MAYBE::HandleContacts.
@@ -245,6 +246,7 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 
 // Address: 0x000E2F60
 // Status: matching
+// Quality: stand-in (the path node of the new object is reached by adding sizeof(CActBase) to a byte pointer, which keeps the NULL test of a base conversion out)
 // Makes an object for each record of the mission object and hands the owner
 // the sound callback.
 void __cdecl MakeObjectChain(CFlock * owner, HoverRecords * record) {

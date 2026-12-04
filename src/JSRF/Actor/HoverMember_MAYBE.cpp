@@ -370,6 +370,7 @@ void CHoverMember_MAYBE::State0() {
 
 // Address: 0x000F5310
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 17: back to rest once the hidden object is out of reach.
 void CHoverMember_MAYBE::State1() {
 	if (this->flags & 0x100) {
@@ -610,6 +611,7 @@ void CHoverMember_MAYBE::State17() {
 
 // Address: 0x000F5640
 // Status: matching
+// Quality: stand-in (the fade levels are stored through DWORD views from a DWORD zero local, in both arms, only for the register of the child)
 // Slot 34: fades the object out and deletes it after 44 steps of 4 frames.
 // The level store is written in both arms of the step test; one store of a
 // selected local after it loads the child for SetDeleteChild into eax instead
@@ -893,6 +895,7 @@ inline void CHoverMember_MAYBE::SetSoundsPlaying(BOOL playing) {
 
 // Address: 0x000F6930
 // Status: matching
+// Quality: stand-in (the path node of the new object is reached by adding sizeof(CActBase) to a byte pointer, which keeps the NULL test of a base conversion out)
 // Makes an object for each record of the mission object and hands the owner
 // the sound callback.
 void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {

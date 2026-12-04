@@ -4,6 +4,7 @@
 #include "fold_filefind.h"
 #include "xapip.h"
 
+// Layout: stand-in (a hand declaration and an intrinsic pragma stand for string.h under the compiler's intrinsics option)
 extern void *__cdecl memcpy(void *, const void *, unsigned int);
 
 #pragma intrinsic(memcpy)

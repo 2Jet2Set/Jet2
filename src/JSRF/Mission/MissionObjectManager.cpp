@@ -20,6 +20,7 @@ void CMissionObjectManager::Exec0Default() {
 
 // Address: 0x000C0490
 // Status: matching
+// Quality: stand-in (a call to a made-up function standing for a folded empty body)
 // The empty method (folded into 0x00011C90) of the same class as 0x000C1050.
 void CMissionObjectManager::Exec1Default() {
 	if (g_missionPlayer != NULL) {
@@ -200,6 +201,7 @@ void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) 
 
 // Address: 0x000C08F0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
@@ -218,6 +220,7 @@ void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord 
 
 // Address: 0x000C0980
 // Status: matching
+// Quality: stand-in (angles held in a D3DVECTOR and passed on as ints)
 void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;

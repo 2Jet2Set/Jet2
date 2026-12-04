@@ -100,6 +100,7 @@ struct CFallingStageObjects : CActBase {
 };
 
 // The action of eACTID 0xEB, as far as the inline event functions read it
+// Layout: stand-in (a padded view of the stage object manager for one member)
 struct StageObjectManagerView : CActBase {
 	BYTE  pad_0x44[0xA4 - 0x44];
 	DWORD drawEnabled_MAYBE;
@@ -108,6 +109,7 @@ struct StageObjectManagerView : CActBase {
 #include "../../MUSASHI/CurveBase.hpp"
 
 // Tables of 16-byte points that CPlayer::CreateObjectSets hands to MakeCubicCurve
+// Layout: stand-in (tables of 16-byte curve points declared as bytes, this and the next)
 extern BYTE g_jumpCurvePoints[];
 extern BYTE g_spareBlendCurvePoints_MAYBE[];
 extern float g_blendCurvePoints[][4];

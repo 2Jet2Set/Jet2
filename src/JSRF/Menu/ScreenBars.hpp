@@ -24,6 +24,7 @@ struct BarVertex {
 #include "../../MUSASHI/CQuadBatch.hpp"
 
 // Slot 9 of the vtable of g_drawFactory: makes the child
+// Layout: stand-in (an interface of nine nameless slots made up to call the draw factory's createChild)
 struct QuadBatchMaker {
 	virtual void __stdcall UnusedSlot_0x00() = 0;
 	virtual void __stdcall UnusedSlot_0x04() = 0;

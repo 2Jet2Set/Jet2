@@ -120,6 +120,7 @@ CBouncingWalker::~CBouncingWalker() {
 
 // Address: 0x000D6640
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 2: draws the model (pass 3) with its tag, or takes the place of the
 // model in view space (pass 2); the passes 15 and 16 draw the extra model
 // while the model is shown.
@@ -175,6 +176,7 @@ void CBouncingWalker::Draw(unsigned phase) {
 
 // Address: 0x000D6830
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 3: as slot 2 without the tag.
 void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -230,6 +232,7 @@ void CBouncingWalker::State0() {
 
 // Address: 0x000D6A00
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The parameters are cast in place, not held in a local: with a local
 // pointer the allocator reuses eax for the limit and takes ecx for
 // &position4, so the helper object is loaded after the address; cast in
@@ -300,6 +303,7 @@ void CBouncingWalker::State7() {
 
 // Address: 0x000D6B90
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CBouncingWalker::State8() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
@@ -361,6 +365,7 @@ void CBouncingWalker::QueueFootQueries() {
 
 // Address: 0x000D6D80
 // Status: matching
+// Quality: stand-in (the fall speed of a corner in the air is read once through a pointer local, only to place its load behind the copy)
 // FindHitWithFlags is an CPointWalker member that ignores this (the original
 // passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
 // computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be
@@ -608,6 +613,7 @@ void CBouncingWalker::SettleOnFloor() {
 // A state of the objects that walk: keeps the object on the line to the
 // player, pushing it along that line with the speed of slot 12 of the object.
 // Folded into the identical method of CPaintWalker_MAYBE (0x000E90A0).
+// Quality: stand-in (the owner's flags are tested through a BYTE view, which forces the byte test)
 void CBouncingWalker::WalkToPlayer() {
 	float distance;
 	D3DVECTOR toPlayer;
@@ -704,6 +710,7 @@ void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	object->callback = (int (__cdecl *)(int, int))PlayKindSound;
 }
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 

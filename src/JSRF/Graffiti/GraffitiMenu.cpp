@@ -647,6 +647,7 @@ void CGraffitiMenu::Exec0Default() {
 
 // Address: 0x001274D0
 // Status: matching
+// Quality: stand-in (padState is written through a pointer local in one arm and directly in the others, to keep two stores apart)
 // The store through the pointer keeps the last two stores from becoming a setne: the clear merges into the first arm's.
 // Watches the controllers: padState 1 when no gamepad is attached any more, 2 while the
 // active one is missing, back to 0 when it is pressed again.

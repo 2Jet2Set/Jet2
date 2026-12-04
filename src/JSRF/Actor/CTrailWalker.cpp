@@ -69,6 +69,7 @@ int __cdecl RequestEventSound(int event, int position) {
 
 // Address: 0x000D15D0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The second 1 is stored behind the first 1.0f: the two constants are then
 // in use together and cannot share ecx, so the 1 takes edx and leaves ecx to
 // the zero of the cleared rotation. The angle is copied in one statement and
@@ -161,6 +162,7 @@ void CTrailWalker::FadeOut() {
 
 // Address: 0x000D17F0
 // Status: matching
+// Quality: stand-in (the trail flag enters the arm of the boosting player by a goto, for the order of the two arms)
 // The trail flag jumps into the arm of the mask 2 and the player test falls into it: written with ||, VC7 lays the other
 // arm first. The bounds are copied field by field (the struct copy goes through a pointer), PathBounds is the
 // CSysColiManager method.
@@ -274,6 +276,7 @@ void CTrailWalker::QueryCollisions() {
 
 // Address: 0x000D1D30
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The move of the frame against the stage: on the trail (states 4 and 14) the
 // end of the trail is put on what the box query hit, 5 units out along its
 // normal; on a hit that the owner marks (0x2000000) an effect is played,
@@ -560,6 +563,7 @@ void CTrailWalker::DeleteEffects() {
 
 // Address: 0x000D27F0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CTrailWalker::CTrailWalker(CFlock * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xB, 0, 0);
 	this->models = file->models;
@@ -707,6 +711,7 @@ CTrailWalker::~CTrailWalker() {
 
 // Address: 0x000D3A60
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::AdvanceStage() {
 	this->counter++;
 	if (this->counter >= 0x3C) {
@@ -739,6 +744,7 @@ void CTrailWalker::AdvanceStage() {
 
 // Address: 0x000D3B30
 // Status: matching
+// Quality: stand-in (the target is assigned by a comma expression inside the condition, only for the register its address forms in)
 // The target is assigned inside the condition: a plain argument expression or a
 // local initialized up front forms the address in edx, not eax.
 void CTrailWalker::WaitForTurn() {
@@ -865,6 +871,7 @@ void CTrailWalker::WalkTrail() {
 
 // Address: 0x000D3EB0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::WaitForFacing() {
 	if (*(int *)&this->points[0].y == 1 || this->TurnToward(&g_missionPlayer->playerPosition, 0x222, 0x1555)) {
 		this->count = 1;
@@ -944,6 +951,7 @@ void CTrailWalker::ExtendTrailToPlayer() {
 
 // Address: 0x000D4150
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::WaitForCounter() {
 	this->counter++;
 	if (this->counter > *(int *)&this->points[0].z) {
@@ -1093,6 +1101,7 @@ void CTrailWalker::WaitKnockedDown() {
 
 // Address: 0x000D2B90
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 0: runs the state, poses the model at the component's place and turn,
 // updates the trail and shows the tag while the player is near.
 void CTrailWalker::Update() {
@@ -1117,6 +1126,7 @@ void CTrailWalker::Update() {
 
 // Address: 0x000D2C50
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 1: the trail, then the tag: when the player has sprayed it, the
 // component ends (state 0x1B); the point of the effect follows the model.
 void CTrailWalker::LateUpdate_MAYBE() {
@@ -1151,6 +1161,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000D2D80
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Slot 2: draws the model (pass 8) with its shadow and the extra model, or
 // takes the position of the model in view space (pass 7).
 void CTrailWalker::Draw(unsigned phase) {
@@ -1223,6 +1234,7 @@ void CTrailWalker::Draw(unsigned phase) {
 
 // Address: 0x000D3040
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Slot 3: as slot 2 without the sounds, the tag and the pose.
 void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -1286,6 +1298,7 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000D32A0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 5: walks the trail one point a frame, turned to it and tilted to the
 // slope; at the end it stands at 0xED4 and picks the next place (state 10),
 // near the end of a short trail it stops (state 8).
@@ -1337,6 +1350,7 @@ void CTrailWalker::State5() {
 
 // Address: 0x000D34B0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // When the body touches the stage: on the trail it bounces off and, if the
 // player boosts, is knocked over to one side (states 0x15 and 0x17); off the
 // trail it is thrown up (state 0x19).

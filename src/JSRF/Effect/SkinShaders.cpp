@@ -662,6 +662,7 @@ DWORD g_bigProgram04[52] = {
 };
 
 // Address: 0x001FE000
+// Layout: stand-in (the tail of g_bigProgram04 (its header counts 158 words) declared as an array of its own)
 DWORD g_unusedProgram0_MAYBE[106] = {
 	0x22500ffa, 0, 0xedc01b, 0x836186c, 0x21500ffa, 0, 0xad661b, 0x836186c,
 	0x28600ffa, 0, 0xad861b, 0x836186c, 0x24600ffa, 0, 0xada61b, 0x836186c,

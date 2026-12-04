@@ -30,6 +30,7 @@ extern float g_unitZ[5];
 extern int g_soundGroupOfKind[];
 
 // Something with a fade factor at 0x58 (the Progress objects of the effects)
+// Layout: stand-in (a padded view cast over Progress to reach one member)
 struct FadeObject {
 	BYTE  pad_0x00[0x58];
 	float fade; // 0x58

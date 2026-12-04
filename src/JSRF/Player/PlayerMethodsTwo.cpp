@@ -190,6 +190,7 @@ void CPlayer::AddStageQueries() {
 
 // Address: 0x000876C0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Looks for a rail near the segment from from to point (on failure the
 // second search uses segment, which is never set: a defect of the original).
 // Takes the nearest hit: point, rail, segment and direction.
@@ -266,6 +267,7 @@ fail:
 
 // Address: 0x000879D0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // FindRail for walls: takes the nearest wall near the segment.
 BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 	float forward[3];
@@ -337,6 +339,7 @@ fail:
 
 // Address: 0x00087C70
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Looks for a wall along the player's side: first on the segment from from
 // to the first of three points of the player file, then on the segment
 // between the other two (in the direction of the first).
@@ -1809,6 +1812,7 @@ void CPlayer::TakeLockOn() {
 
 // Address: 0x0008B3E0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Looks for a rail (or, in movement state 5, a wall) ahead of position in
 // the frame of the angles, from the first point of the player file to the
 // same point moved along the heading by the step distance plus the speed
@@ -2095,6 +2099,7 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 
 // Address: 0x0008BF30
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // FindRail for a rail ahead of the player: the segment from from to
 // point, both ends moved one step (move[].stepDistance) along the heading in the
 // player's pitch; searches up or down by the player's height against
@@ -2198,6 +2203,7 @@ fail:
 
 // Address: 0x0008C360
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // FindSideWall for rails, in the frame of the angles (the rail search of
 // FindRail along the player's side).
 BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
@@ -2411,6 +2417,7 @@ BOOL CPlayer::LandOnGrindSurface() {
 
 // Address: 0x0008CB40
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Moves the player along the wall he runs on by the speed (as MoveOnPath
 // moves along a path): the wall is a stage rail (wallFound) or the rail of
 // the collision object wallObjectId, the position on it is the segment
@@ -2661,6 +2668,7 @@ void CPlayer::BumpType0() {
 
 // Address: 0x0008D280
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Spraying. The spray button (or a held spray, sprayHeldLong and autoskateSpraying_MAYBE)
 // arms hasSprayCan once per spray delay when the player has a can. In a tag
 // the player can paint (TagUnderPlayer): shows the tag overlay and the nearest

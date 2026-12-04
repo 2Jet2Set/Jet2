@@ -236,6 +236,7 @@ DWORD CSaveData::GetSpawnPosIndex() {
 
 // Address: 0x00039CB0
 // Status: matching
+// Quality: stand-in (the global's id is a bare 0x151 added to the character and cast to the enum)
 void CSaveData::UnlockCharacter(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20) {
 		m_SaveData.m_dwUnlockedChars |= 1 << CharId;
@@ -725,6 +726,7 @@ void CSaveData::IncreasePlaytime() {
 
 // Address: 0x0003A910
 // Status: matching
+// Quality: stand-in (the key's size written 0x50 beside a sizeof)
 DWORD CSaveData::GetSaveDataSize() {
 	// 0x50 byte key + 0x3508 actual save data + 0x8 extra (why extra?)
 	return 0x50 + sizeof this->m_SaveData + 0x8;
@@ -732,6 +734,7 @@ DWORD CSaveData::GetSaveDataSize() {
 
 // Address: 0x0003A920
 // Status: matching
+// Quality: stand-in (the checksum compared through byte offsets stepped by four, the scratch pad indexed as bytes, and the data size a bare 0x3510)
 // The bit permutation is a loop (unrolled by VC7, computed in 32 bits before the bounds
 // check, with key.m_ucBit[7..4] hoisted to stack temporaries); written as one expression
 // it is sunk into the if and narrowed to byte operations.
@@ -802,6 +805,7 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 
 // Address: 0x0003AB60
 // Status: matching
+// Quality: stand-in (the data size written as a bare 0x3510)
 void CSaveData::Encode(void * lpvOutSaveData) {
 	UINT i;
 	BYTE * lpbData = (BYTE *)lpvOutSaveData + sizeof(SSaveKey);
@@ -944,6 +948,7 @@ void CSaveData::ResetTimer(eTIMER Timer) {
 
 // Address: 0x0003AED0
 // Status: matching
+// Quality: stand-in (the default volumes stored as the bits of a float local through DWORD casts)
 // The default volumes go through one float local whose bits are copied (the
 // original stores 0.85f, loads it, then reuses the same stack slot for 1.0f).
 // A call to SetVolumeSettings, an inline copy of it or plain float stores all
@@ -1061,6 +1066,7 @@ void CSaveData::ResetSelectedTags() {
 
 // Address: 0x0003B420
 // Status: matching
+// Quality: stand-in (the saved special flags read as words 0x25 to 0x34 of the scratch pad, not as the member)
 void CSaveData::SaveDataResetTutorial() {
 	// Copy into scratch
 	g_scratchPad.saveData = m_SaveData;
@@ -1136,6 +1142,7 @@ void CSaveData::SaveDataBackup() {
 
 // Address: 0x0003B6A0
 // Status: matching
+// Quality: stand-in (the saved special flags read as words 0x25 to 0x34 of the scratch pad, not as the member)
 void CSaveData::SaveDataRestoreTutorial() {
 	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
@@ -1215,6 +1222,7 @@ CSaveData g_SaveData;
 
 // Address: 0x0003B7E0
 // Status: matching
+// Quality: stand-in (the stage index computed through a two-word key array that only keeps the two arms apart)
 // The two arms are complete copies in the original with different registers
 // (lpScore in edi and the shift temporary in ebp for times, ebp and ebx for
 // points), joined only at the last byte store. With the plain stage index

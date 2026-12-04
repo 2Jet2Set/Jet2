@@ -9,6 +9,7 @@ CSysCameraRegionManager.hpp.
 
 // Address: 0x00039920
 // Status: matching
+// Quality: stand-in (the camera position copied a word at a time through a union of the vector with three DWORDs)
 // Adds a region (copies what the mission command gives).
 CameraRegion * CSysCameraRegionManager::AddCameraRegion(CameraRegionSource * source) {
 	CameraRegion * region = (CameraRegion *)operator new(sizeof(CameraRegion));
@@ -75,6 +76,7 @@ void CSysCameraRegionManager::SetMemberPosition(void * member, D3DVECTOR * posit
 
 // Address: 0x00039A80
 // Status: matching
+// Quality: stand-in (the member and the region passed through casts to D3DVECTOR * where their first members are meant)
 // Finds, for every member, the first region it is inside and takes that
 // region's camera values.
 void CSysCameraRegionManager::calledDuringExec() {
@@ -96,6 +98,7 @@ void CSysCameraRegionManager::calledDuringExec() {
 	}
 }
 
+// Quality: stand-in (an empty destructor defined inline outside the class, behind its users, for where it is emitted)
 inline CSysCameraRegionManager::~CSysCameraRegionManager() {
 }
 

@@ -23,6 +23,7 @@ struct TrianglePlane : CollisionPlane {
 };
 
 // The line where two planes meet (0x20 bytes, filled by IntersectPlanes)
+// Layout: stand-in (eight unnamed words for a record whose members are not worked out)
 struct PlaneLine {
 	DWORD unk[8];
 };

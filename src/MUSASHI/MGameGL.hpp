@@ -172,6 +172,7 @@ struct CWrappedBuffer : CBufferBase {
 		}
 	}
 	~CWrappedBuffer() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x0014D450
@@ -232,6 +233,7 @@ struct CDeviceLights {
 
 	CDeviceLights() : refCount(0) {}
 	~CDeviceLights() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x00153300

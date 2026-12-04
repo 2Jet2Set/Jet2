@@ -73,6 +73,7 @@ void CTrailWalker::UpdateAnimation() {
 
 // Address: 0x000D52A0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 // Blends in the extra animation while the owner does not face the way the
 // component does, and out when it does.
 void CTrailWalker::UpdateFacingBlend() {
@@ -111,6 +112,7 @@ void CTrailWalker::LoopWithBlend() {
 
 // Address: 0x000D5390
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::StartLoop() {
 	this->animation = this->animations[0xB0 / 4];
 	this->frame = 0.0f;
@@ -119,6 +121,7 @@ void CTrailWalker::StartLoop() {
 
 // Address: 0x000D53C0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -148,6 +151,7 @@ overlay:
 
 // Address: 0x000D54A0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::LoopOnTrail() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -165,6 +169,7 @@ void CTrailWalker::LoopOnTrail() {
 
 // Address: 0x000D5500
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayOnce() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -183,6 +188,7 @@ void CTrailWalker::PlayOnce() {
 
 // Address: 0x000D5580
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayFall() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -201,6 +207,7 @@ void CTrailWalker::PlayFall() {
 
 // Address: 0x000D5600
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The mode 0 has no animation: the original reads the uninitialized index.
 void CTrailWalker::PlayChosenOnce() {
 	int index;
@@ -225,6 +232,7 @@ void CTrailWalker::PlayChosenOnce() {
 
 // Address: 0x000D56A0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::StartChosenLoop() {
 	int index;
 	switch ((*(int *)&this->points[0].y)) {
@@ -246,6 +254,7 @@ void CTrailWalker::StartChosenLoop() {
 
 // Address: 0x000D5710
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 // The animation stores and the phase test are written in both arms and merged by VC7: that keeps the zero in eax for the
 // whole function.
 void CTrailWalker::PlayOnceWithOverlay() {
@@ -290,6 +299,7 @@ overlay:
 
 // Address: 0x000D5800
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::ContinueLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -319,6 +329,7 @@ void CTrailWalker::ContinueLooping() {
 
 // Address: 0x000D58E0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayAfterRetract() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -356,6 +367,7 @@ void CTrailWalker::PlayAfterRetract() {
 
 // Address: 0x000D5A00
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayRecoverB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0x4C / 4];
@@ -370,6 +382,7 @@ void CTrailWalker::PlayRecoverB() {
 
 // Address: 0x000D5A60
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayRecoverA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0x48 / 4];
@@ -384,6 +397,7 @@ void CTrailWalker::PlayRecoverA() {
 
 // Address: 0x000D5AC0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayKnockedDownA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0xB8 / 4];
@@ -398,6 +412,7 @@ void CTrailWalker::PlayKnockedDownA() {
 
 // Address: 0x000D5B30
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayLyingA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0xBC / 4];
@@ -412,6 +427,7 @@ void CTrailWalker::PlayLyingA() {
 
 // Address: 0x000D5BA0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayKnockedDownB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0xC0 / 4];
@@ -426,6 +442,7 @@ void CTrailWalker::PlayKnockedDownB() {
 
 // Address: 0x000D5C10
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayLyingB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0xC4 / 4];
@@ -440,6 +457,7 @@ void CTrailWalker::PlayLyingB() {
 
 // Address: 0x000D5C80
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::LoopAnimation() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0x50 / 4];
@@ -452,6 +470,7 @@ void CTrailWalker::LoopAnimation() {
 
 // Address: 0x000D5CD0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 void CTrailWalker::PlayLyingThrown() {
 	if (this->phase == 0) {
 		this->animation = this->animations[0x54 / 4];

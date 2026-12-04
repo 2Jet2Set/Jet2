@@ -107,6 +107,7 @@ char * g_stageNamesSpanish[14] = {
 };
 
 // Address: 0x0021BA68
+// Layout: stand-in (each table cast to the type it has)
 char ** stageNames[5] = {
 	(char * *)g_stageNamesJapanese,
 	(char * *)g_stageNamesEnglish,
@@ -363,6 +364,7 @@ DWORD g_unusedSpecialFlags[4] = {
 };
 
 // Address: 0x0021C450
+// Layout: stand-in (the characters written as numbers cast to ePLAYERCHARID where the enumerators would stand)
 ePLAYERCHARID someCharIdArray[24] = {
 	(ePLAYERCHARID)0,
 	(ePLAYERCHARID)2,
@@ -394,6 +396,7 @@ ePLAYERCHARID someCharIdArray[24] = {
 UINT charIdToIcon_MAYBE[24] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 0x11, 0x12, 0x22, 0x23, 0x27, 0x28, 0x29 };
 
 // Address: 0x0021C510
+// Layout: stand-in (the characters written as numbers cast to ePLAYERCHARID where the enumerators would stand)
 ePLAYERCHARID someCharIdMapping[24] = {
 	(ePLAYERCHARID)0,
 	(ePLAYERCHARID)2,

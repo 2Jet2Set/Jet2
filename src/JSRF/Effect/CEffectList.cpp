@@ -6,6 +6,7 @@ Object 0x000C3860-0x000C3B5F: the action CEffectList (vtable 0x001CDD60).
 
 // Address: 0x000C3860
 // Status: matching
+// Quality: stand-in (the 20-byte records walked as a BYTE pointer with bare offsets where their struct belongs)
 // Makes an element for each 20-byte record of the table (until a record that
 // starts with 0xFF, or a kind above 0x30) and links them in order. Records
 // with a second byte of 0x28 or more are skipped. Kinds 0x21 and 0x22 are the

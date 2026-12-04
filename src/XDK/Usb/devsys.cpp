@@ -5,6 +5,7 @@
 #include "segments.h"
 #include "ohcd.h"
 
+// Layout: stand-in (the kernel's function declared by hand in the file)
 extern "C" {
 __declspec(dllimport) LONG __stdcall KeDelayExecutionThread(char WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval);
 }
@@ -24,6 +25,7 @@ extern "C" ULONG __stdcall OHCD_DevSysCheckHardware(OHCD_DEVICE_EXTENSION *Devic
 
 // Address: 0x001BD576
 // Status: matching
+// Quality: stand-in (the controller's states and the remote wakeup bit are bare numbers beside three named ones)
 extern "C" void __stdcall OHCD_DevSysTakeControl(OHCD_DEVICE_EXTENSION *DeviceExtension)
 {
     volatile OHCI_OPERATIONAL_REGISTERS *registers = DeviceExtension->OperationalRegisters;

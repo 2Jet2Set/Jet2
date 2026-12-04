@@ -8,6 +8,7 @@ The object after FileManager: the order the compiler emits FileManager in ends t
 #include "../Sound/TrtSoundXbox.hpp"
 
 extern char * g_peopleFileNames[2]; // the People file names, indexed by id
+// Layout: stand-in (fourteen declarations of FileManager.cpp's data and FormatGraffitiName that nothing in this file uses)
 extern char * g_markDefaultFileNames[4]; // the format strings of readMarkDefault (pointers to the paths)
 extern DWORD playerTagIDsPerChapter[11][4][5];
 extern void * g_customTagFileBuf;
@@ -49,6 +50,7 @@ void * FileManager::getPeople(UINT id, UINT y, UINT z) {
 
 // Address: 0x00030D70
 // Status: matching
+// Quality: stand-in (the section taken as an entry pointer, copied and stepped over its own header, and the counter zeroed in two of the three cases)
 // Source forms the bytes depend on: the section is reached as an entry pointer and
 // stepped over its 16-byte header with e++ (the original computes file + offset once
 // and copies it before the step); j is set to 0 inside cases 2 and 1 rather than at
@@ -141,7 +143,7 @@ void FileManager::RelocatePeopleBin(FileSection * file) {
 
 // Address: 0x00030F20
 // Status: matching
-// Quality: stand-in (volatile)
+// Quality: stand-in (the new model's flags read through a volatile cast, to keep the read ahead of the test of j)
 // Builds the textures (first section) and the models (second section) of the
 // People record in use from its .dat. The model 0x27 has no draw setup of its
 // own (VC7 turns models[j] into models[0x27] in that arm).
@@ -224,6 +226,7 @@ void FileManager::BuildPeople(FileSection * file) {
 
 // Address: 0x00031160
 // Status: matching
+// Quality: stand-in (the sound file's id is a bare 0x32 where freePeople names eSFXFILE_SE_PPLE)
 // The present test of the unit 0 record (the original reads FileManager + 0x734,
 // not the record in use) has the start of the read as its then-branch and the
 // return TRUE in an else: an early `if (present) return TRUE;` returns inline
@@ -294,6 +297,7 @@ BOOL FileManager::readPeople() {
 
 // Address: 0x00031360
 // Status: matching
+// Quality: stand-in (the two fixed-count loops written as countdowns with the decrement between the statements)
 // Frees the People record id: the sound effects, the models, the texture keys,
 // the table of the first section and the .bin. The two loops in front step
 // 18 and 40 times over the same member (the original source indexed a

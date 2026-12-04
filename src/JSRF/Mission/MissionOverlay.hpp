@@ -16,10 +16,12 @@ constructors and the sizes of the operator new calls.
 void FillPauseSummary(struct MissionStats * out);
 
 // Views of the objects it reads by offset
+// Layout: stand-in (a padded view of the mission bin)
 struct MissionBinView {
 	BYTE pad_0x00[0x1C];
 	int  multipleControllers;   // 0x1C
 };
+// Layout: stand-in (a padded view cast over CMission)
 struct CMissionView : CActBase {
 	BYTE            pad_0x44[0x1040 - 0x44];
 	MissionBinView * missionBin;   // 0x1040

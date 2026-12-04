@@ -26,6 +26,7 @@ int CVersusTagSelect::ReadHardDiskTags(int unit) {
 
 // Address: 0x00136350
 // Status: matching
+// Quality: stand-in (the header's first byte and the pixels are read through casts; the surface is held as a pointer to its table slot and the locked pointer copied to a second local, for the registers)
 // Reads the tag in `slot` from the unit `index` and copies its pixels (16 bits, the width and height of the
 // size of the tag) into the surface `surface` of the slot and size, locked for the copy. Returns 1 when read.
 // The locked pointer is copied to a local that is not address-taken, so that the loops keep it in a register.
@@ -50,6 +51,7 @@ int CVersusTagSelect::CopyTagToSurface(int surface, int index, int slot) {
 
 // Address: 0x00136410
 // Status: matching
+// Quality: stand-in (the second loop walks a pointer into the selected numbers and reaches the custom ones at index -6, with a byte-step counter as its end test)
 // Puts the tags that the players have picked into the save data: first moves the tags of the first player
 // that has a controller (global 0x1C0 + index) to the first place when the global 0x1B5 is 1, then sets for
 // each player and size the selected tag, a custom one or the default one of the size (28 per size from the
@@ -223,6 +225,7 @@ void CVersusTagSelect::ReleaseTagSurfaces() {
 
 // Address: 0x00136830
 // Status: matching
+// Quality: stand-in (the stores of the two vertices are interleaved out of member order, for the schedule of one store)
 // Draws the five bars under the tags of the player: the one that is selected (the pulse of highlightAlpha in
 // red-free blue), the others in dark red; the bars are 102 units apart by player. A plain indexed loop: VC7
 // turns it into the walk over the y0 of g_vsTagRects and the quads that the original has; x1 is stored
@@ -520,6 +523,7 @@ void CVersusTagSelect::DrawTags(int player) {
 
 // Address: 0x00137250
 // Status: matching
+// Quality: stand-in (gotos out of both arms shape the turn of the pulse)
 // Steps the pulse of the highlight by a frame (1/30 of its rate; at 0 or 1 it turns), sets the colour from it
 // (red down from 100 by up to 100, green and blue up from 100 by up to 155) and moves the alpha of the other
 // highlight between 100 and 255 in steps of 5.

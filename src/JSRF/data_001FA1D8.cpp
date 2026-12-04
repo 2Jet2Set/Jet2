@@ -2,10 +2,12 @@
 Data only: the table of EffectKind and the list head behind it, used from several objects; the four
 bytes of zero ahead of it are the linker's padding for a table that starts an object at a multiple of 8.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 
 #include "Effect/EffectView.hpp"
 
 // Address: 0x001FA1D8
+// Layout: stand-in (a record held as four words; the table below stores its address cast to DWORD)
 DWORD g_effectListHead_MAYBE[4] = {
 	1, 0, 0, 0
 };
@@ -148,6 +150,7 @@ EffectKind g_effectKinds[133] = {
 };
 
 // Address: 0x001FB6B0
+// Layout: stand-in (records of ten words, mostly floats, held as one DWORD table with the floats as bit patterns)
 DWORD g_effectRecordList_MAYBE[72] = {
 	0x60, 0x44f4547c, 0xc466ed91, 0xc4b6df94, 0xbfb3336e, 0x3fb33333, 0xbfb33333, 0xc2340003,
 	0xc20ee668, 0, 0x60, 0x4551a593, 0xc481fd89, 0x43894677, 0x3fb3336e, 0x3fb33333,

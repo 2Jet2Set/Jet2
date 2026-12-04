@@ -16,6 +16,7 @@ SGraphicsSetting g_graphicsSettingsSource[19][5] = { { { 0, "Warp", { 0.0f, 0.0f
 
 // Empty: the initializer registers a finalizer that is only `ret`. With its body in the class (Language.hpp),
 // CTrtSoundXbox::PlaySound (0x1192E0) swaps its two loads, as it does with the count of what its headers declare.
+// Layout: stand-in (the empty destructor defined inline outside the class, where it steers a function of another object)
 inline Language::~Language() { }
 
 // Address: 0x0018AEB0

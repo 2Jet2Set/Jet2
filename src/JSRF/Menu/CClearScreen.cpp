@@ -356,6 +356,7 @@ UINT CClearScreen::NextState(UINT current) {
 
 // Address: 0x000732A0
 // Status: matching
+// Quality: stand-in (a member function written as a __fastcall function over a view of its class)
 // thiscall on any object with a flag word at +0x44 (also called from other
 // objects); declared __fastcall so that ecx is the only argument.
 void __fastcall DeleteActor(DeletableActor * actor) {
@@ -440,6 +441,7 @@ DWORD CClearScreen::FindStageIndex() {
 
 // Address: 0x00073440
 // Status: matching
+// Quality: stand-in (the clear type is copied to a local for the switch and the subtraction)
 // The switch is on the clear type (cases 9-12) held in an int local; VC7
 // lowers it as `add eax, -9` and passes that register as the test-run type
 // (clear - 9). A switch on the member reloads it into ecx and uses a lea.

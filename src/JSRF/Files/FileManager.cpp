@@ -130,6 +130,7 @@ void * FileManager::getMarkPressOrTex(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002D480
 // Status: matching
+// Quality: stand-in (the letters of the name stored one by one as hex codes, in the order of the original's instructions)
 // The digits are 16-bit (wide characters). The tens digit divides number - number /
 // 100 * 100 rather than reusing the 16-bit hundreds digit: the original computes
 // hundreds * 100 once as an int for tens and again for ones (where it sums
@@ -172,6 +173,7 @@ void FormatGraffitiName(int index) {
 
 // Address: 0x0002D570
 // Status: matching
+// Quality: stand-in (a loop of one pass around the strcpy, for the form of its destination)
 // The header is memset to spaces (the dword stores interleave with the pushes of
 // ReadFile only that way). The file name is appended in a one-iteration loop: VC7
 // removes the loop but forms the strcpy destination as (length - src) + path only
@@ -414,6 +416,7 @@ static __forceinline void copyTagStepGang(FileManager * self) {
 }
 // Address: 0x0002DBE0
 // Status: matching
+// Quality: stand-in (the copy-and-step called in both arms of the custom-tag test, and a goto from three cases into the failure block of case 7)
 // The copy-and-step of cases 5 and 8 is an inlined helper called in both arms of the custom-tag test. That gives the
 // original layout: the standard arm keeps the code, and the custom arm is a stub after the case that jumps back into it.
 // Written out in each arm, VC7 keeps the custom copy instead; written once, the zero stores are too few for ebp. The helper
@@ -556,6 +559,7 @@ BOOL FileManager::checkMark(UINT id) {
 
 // Address: 0x0002E1A0
 // Status: matching
+// Quality: stand-in (the result is a byte offset into the reader area, written as a difference of two addresses)
 void * FileManager::getMark(UINT id, UINT y, UINT z) {
 	if (this->markRead != 0) {
 		return &this->readerArea[0x1810 - 0x1598];
@@ -565,6 +569,7 @@ void * FileManager::getMark(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002E1C0
 // Status: matching
+// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildListProgress(void * file) {
 	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
@@ -621,6 +626,7 @@ void FileManager::SetListBins(void * file) {
 
 // Address: 0x0002E350
 // Status: matching
+// Quality: stand-in (the model data is reached by a negative index from another member's array)
 // No section local here: with `FileSection * section = (FileSection *)file` (as
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
@@ -679,6 +685,7 @@ void FileManager::SetModelBins(void * file) {
 
 // Address: 0x0002E4C0
 // Status: matching
+// Quality: stand-in (the model data is reached by a negative index from another member's array)
 // No section local here: with `FileSection * section = (FileSection *)file` (as
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
@@ -737,6 +744,7 @@ void FileManager::SetWallBins(void * file) {
 
 // Address: 0x0002E630
 // Status: matching
+// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildKeyboard1Progress(void * file) {
 	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
@@ -812,6 +820,7 @@ void FileManager::SetKeyboard2Bins(FileSection * file) {
 
 // Address: 0x0002E800
 // Status: matching
+// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildFont1Progress(FileSection * file) {
 	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &file->first;
@@ -964,6 +973,7 @@ void FileManager::SetMotionDat(FileSection * file) {
 
 // Address: 0x0002EC50
 // Status: matching
+// Quality: stand-in (the camera record is a float array indexed by number)
 void FileManager::SetCameraDat(FileSection * file) {
 	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
@@ -1404,6 +1414,7 @@ void FileManager::SetMiscFiles(FileSection * file, MiscFiles * misc) {
 
 // Address: 0x0002F7F0
 // Status: matching
+// Quality: stand-in (identical cases written apart and a switch of one case, for the jump table)
 // Reads Misc.dat into the table being built (misc, this->miscFilesLoading): each
 // top level section holds a kind of data. The loops stop after the number of
 // entries the table has room for; the sections 4 to 7 take one entry.
@@ -1687,6 +1698,7 @@ BOOL FileManager::readMisc() {
 
 // Address: 0x00030230
 // Status: matching
+// Quality: stand-in (the texture keys walked by a byte offset from the table's start)
 // Frees the Misc table being built (miscFilesLoading) and the one in use
 // (miscFiles): the textures, the copies of the data, the models, Misc.bin
 // and the table itself, and Misc.dat. The first loop over the texture keys
@@ -1889,6 +1901,7 @@ void * FileManager::getMissionDat(UINT id, UINT y, UINT z) {
 
 // Address: 0x000307A0
 // Status: matching
+// Quality: stand-in (a goto out of the search loop to the code behind it)
 void FileManager::freeMissionBin(UINT fileId) {
 	if (this->pendingMissionBin != NULL) {
 		if (this->pendingMissionBin->buf != NULL) {
@@ -1922,6 +1935,7 @@ void FileManager::freeMissionBin(UINT fileId) {
 
 // Address: 0x00030850
 // Status: matching
+// Quality: stand-in (the file pointer copied to a local, and the record held in two locals, for the registers)
 // Reads the mission data file D:\Media\Mission\mssnCCNN.dat: one record per
 // mission part, copied (0x50 bytes) into tableA and with a drawing record
 // built from the mesh behind it in tableB.
@@ -1988,6 +2002,7 @@ BOOL FileManager::readMissionDat() {
 
 // Address: 0x00030B30
 // Status: matching
+// Quality: stand-in (a goto out of the search loop to the code behind it)
 // Frees the mission data being read, then the one of the id.
 void FileManager::freeMissionDat(UINT id) {
 	g_batchBuffer.ReleaseMesh();
@@ -2242,6 +2257,7 @@ char * g_MarkPressTextFilenames[150] = {
 UINT g_defaultTagIds[4][5] = { { 0, 0x1c, 0x38, 0x54, 0x70 }, { 1, 0x1d, 0x39, 0x55, 0x71 }, { 2, 0x1e, 0x3a, 0x56, 0x72 }, { 3, 0x1f, 0x3b, 0x57, 0x73 } };
 
 // Address: 0x001EE4C0
+// Layout: stand-in (one table of words over sizes and floats: 0x44600000 is 896.0f)
 DWORD g_tagLayoutSizes_MAYBE[20] = {
 	0x80, 0x80, 0x80, 0x80, 0x180, 0x100, 0x200, 0x100,
 	0x400, 0x100, 0x44600000, 0, 0x44600000, 0x43000000, 0x44000000, 0,

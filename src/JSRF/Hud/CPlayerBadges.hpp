@@ -24,6 +24,7 @@ extern UINT charIdToIcon_MAYBE[24];
 #include "../Mission/CRaceMarkers.hpp"
 extern ePLAYERCHARID someCharIdMapping[24];
 // A sprite file by offset: the texture of its mesh
+// Layout: stand-in (three views of a sprite file by offset that nothing uses)
 struct SpriteTexture_MAYBE {
 	BYTE pad_0x00[0x10];
 	int  texture;               // 0x10

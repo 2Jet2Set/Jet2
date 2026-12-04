@@ -94,6 +94,7 @@ CKnockableObject::~CKnockableObject() {
 
 // Address: 0x000BF3B0
 // Status: matching
+// Quality: stand-in (the bits of the float local are copied to previous.z through DWORD views, which keeps the z speed in a stack slot)
 // The z speed of state 4 goes through a float local whose bits are copied to
 // previous.z (the original keeps it in a stack slot; plain float stores do
 // not give that).

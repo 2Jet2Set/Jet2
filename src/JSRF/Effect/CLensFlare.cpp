@@ -229,6 +229,7 @@ inline void CLensFlare::Exec1UncoveredPause() {
 
 // Address: 0x00046340
 // Status: matching
+// Quality: stand-in (the parent's camera position reached as &parent[1])
 // Places the sun along the light direction unless the constructor fixed it,
 // and computes how directly the camera looks at it.
 void CLensFlare::UpdateSunPosition() {
@@ -504,6 +505,7 @@ void CLensFlare::WriteQuad(int index, D3DVECTOR * position, D3DCOLOR colour, flo
 }
 
 // The parent's camera as DrawListDefault reads it.
+// Layout: stand-in (a view of the parent camera action padded up to the three members read)
 struct FlareParentCamera : CActBase {
 	BYTE      pad_0x44[0x20C - 0x44];
 	D3DVECTOR from;  // 0x20C
@@ -512,6 +514,7 @@ struct FlareParentCamera : CActBase {
 };
 
 // The parent's camera as DrawListEvent reads it (an event camera).
+// Layout: stand-in (a view of the event camera action padded up to the three members read)
 struct FlareParentEventCamera : CActBase {
 	BYTE      pad_0x44[0xD8 - 0x44];
 	D3DVECTOR from;  // 0xD8
@@ -521,6 +524,7 @@ struct FlareParentEventCamera : CActBase {
 
 // Address: 0x00045220
 // Status: matching
+// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // Drawing style 0: the sun as one point sprite per layer, in screen space;
 // or, when the position is fixed, one sprite at the sun relative to the
 // camera.
@@ -738,6 +742,7 @@ void CLensFlare::Exec1Event() {
 
 // Address: 0x00045DC0
 // Status: matching
+// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // Builds the view matrix from the parent's camera, projects the sun and draws
 // the flare with additive blending. Draw lists 2, 7 and 12 only set the sort
 // depth.
@@ -801,6 +806,7 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 
 // Address: 0x00045FB0
 // Status: matching
+// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // As DrawListDefault, with the event camera; the render states are only set
 // when the camera is live.
 void CLensFlare::DrawListEvent(unsigned drawPass) {
@@ -871,6 +877,7 @@ void CLensFlare::DrawListFreezeCam(unsigned drawPass) {
 
 // Address: 0x000461B0
 // Status: matching
+// Quality: stand-in (the mission's stage number read through a view struct cast over the mission)
 // Creates the sun flare for the stages that have one, when the mission flags
 // allow it. The constructor takes a fourth argument (ret 0x10) it does not
 // use.

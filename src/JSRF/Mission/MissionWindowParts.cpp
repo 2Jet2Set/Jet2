@@ -459,6 +459,7 @@ void CMissionWindow::ShowMenu(int kind) {
 
 // Address: 0x00109850
 // Status: matching
+// Quality: stand-in (the player's can count written through a padded view struct)
 // Sets the number of spray cans that the HUD shows: through the part with the index 4 when it
 // exists, otherwise in the data of the player.
 void CMissionWindow::SetSprayCans(UINT cans) {

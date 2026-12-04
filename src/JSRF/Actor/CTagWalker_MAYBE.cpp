@@ -13,6 +13,7 @@ The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // What the machine reads of the second model
@@ -541,6 +542,7 @@ void CTagWalker_MAYBE::State0() {
 
 // Address: 0x000EE5A0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTagWalker_MAYBE::State1() {
 	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->vertex, *(UINT *)&((TagWalkerParams *)this->params)->goneDistance)) {
 		this->owner->flags &= 0xFFFFFEFE;
@@ -855,6 +857,7 @@ void CTagWalker_MAYBE::PoseCollision() {
 
 // Address: 0x000EF0E0
 // Status: matching
+// Quality: stand-in (the sum is cleared by a store to x and a memset of 8 bytes at y, and the halves are copied from diff before they are scaled)
 // The probes of the four floors: each probe asks the collision manager for the contacts
 // of its box (the corners, 8 above and 0 below), takes the height of the nearest contact
 // below the corner as the place of the foot (footHeights) or, without one, lets the foot fall

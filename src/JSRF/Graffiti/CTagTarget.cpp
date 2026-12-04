@@ -228,6 +228,7 @@ inline void CTagTarget::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000EDA30
 // Status: matching
+// Quality: stand-in (the path node is reached by adding sizeof(CActBase) to the member, which leaves out the NULL test of a cast to the base)
 // Makes a member for each entry of the record and links them into a path.
 void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record) {
 	TagTargetRecord * entry = record->entries;

@@ -42,6 +42,7 @@ struct MarkVertex {
 
 // Address: 0x000BEA80
 // Status: matching
+// Quality: stand-in (three texture keys copied through a D3DVECTOR cast)
 // Defined first on purpose; see the unit header. Copies the placement and the
 // record it selects, and makes the model, the collision object (registered
 // once) and, for the records of kind 1, the boxes that follow the object,
@@ -376,6 +377,7 @@ void CPlayerMarker::DrawListDefault(unsigned phase) {
 }
 
 // Inline and defined late: the constructor above waits for it, so both scalar deleting destructors come out first.
+// Layout: stand-in (inline constructor defined behind its use, for the order of the deleting destructors)
 inline CMarkCamera::CMarkCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 }
@@ -431,6 +433,7 @@ void CMarkCamera::DrawListDefault(unsigned phase) {
 
 // Slots 4 to 6 and 12: folded into the identical bodies at 0x000AECC0,
 // 0x000AEE80 and 0x000B3DE0. Slot 15 is the empty default.
+// Layout: stand-in (the four forwarding slots defined inline at the end of the source file)
 inline void CPlayerMarker::Exec0Event() {
 	this->Exec0Default();
 }

@@ -68,6 +68,7 @@ static inline void setEndParams(CParticleSystem * system, ParticleParams params)
 
 // Address: 0x00060CB0
 // Status: matching
+// Quality: stand-in (the derived part cleared with a bare 0x1558 - 0x44 where sizeof belongs)
 // Both sets of settings go through one 0x66C stack temporary: the by-value
 // parameter of an inline helper (setStartParams, setEndParams). A block-scope
 // copy gives the same code but is 8-byte aligned in the frame, which moves
@@ -422,6 +423,7 @@ void CParticleSystem::CollectVisible() {
 
 // Address: 0x0005F6B0
 // Status: matching
+// Quality: stand-in (the arrays allocated and cleared with bare element sizes (4, 12, 16, 0x90, 32, 0x50) where sizeof belongs)
 // Gives the system its number and allocates the arrays of its particles,
 // zeroed; which arrays there are depends on the way the quads are drawn
 // (kind 0 and 1 also make the CMGameGL buffer at 0x48).
@@ -638,6 +640,7 @@ void CParticleSystem::Exec0FreezeCam() {
 
 // Address: 0x0005FDB0
 // Status: matching
+// Quality: stand-in (a zero written as (0.0f * -1.0f) for its sign, where the other cases show result.z * -1.0f)
 // Returns by value (hidden result pointer first). A vector perpendicular to (a, b, c) in the plane of two of its non-zero
 // components, normalized.
 D3DVECTOR CParticleSystem::Perpendicular(D3DVECTOR v) {
@@ -1106,6 +1109,7 @@ void CEffectManager::SetBlend(int handle, float factor) {
 
 // Address: 0x00060A40
 // Status: matching
+// Quality: stand-in (the sizes of the system and its arrays as bare numbers (0x1558, 0xB5, 12, 0x10, 0x18, 0x70) where sizeof belongs)
 // One result and one return: returns from the cases move the result to ecx and
 // the count load ahead of the division.
 // The size of the system the settings make: the object, a part per particle
@@ -1408,6 +1412,7 @@ CParticleSystem::~CParticleSystem() {
 
 // Address: 0x00062520
 // Status: matching
+// Quality: stand-in (the particle's angles written through raw byte offsets 0x38 to 0x40, and the trail size as a bare 12)
 // Two vDist calls, one per branch, let VC7 hoist the shared `lea ecx` of the
 // position above the test (one call with a selected pointer loads it last).
 // vNormalized is written at the end of each of the three branches: VC7 merges
@@ -1605,6 +1610,7 @@ int CParticleSystem::EmitParticle() {
 
 // Address: 0x00062F50
 // Status: matching
+// Quality: stand-in (casts to float on float sums that have no code, there only to order the x87 operands)
 // The wall blocks read this->previousPositions[i] and this->previousRadii[i] directly:
 // a pointer local (`float * low = &this->previousRadii[i]`) makes VC7 form i * 4
 // as a common subexpression, and every index of the loop becomes `shl` plus
@@ -1822,6 +1828,7 @@ void CParticleSystem::Exec0Default() {
 
 // Address: 0x00063760
 // Status: matching
+// Quality: stand-in (a doubled cast (BYTE * *)(BYTE * *) and the copy size as a bare n * 16)
 // The ring-buffer slot is an if/else (ternary) on `t + trailNext`, which puts
 // the trail length in ecx for the whole loop body; the first trail loop
 // multiplies by `t + 1`, which VC7 strength-reduces to its own counter
@@ -1937,6 +1944,7 @@ static inline void setTrailVertex(CParticleSystem * system, int n, D3DVECTOR * p
 
 // Address: 0x00063BA0
 // Status: matching
+// Quality: stand-in (the vertex stride passed as a bare 0x20 where sizeof belongs)
 // Both trail branches share the colour temporary. Keeping it outside the
 // branches lets the compiler reuse its integer-conversion stack slot; a
 // separate temporary in each loop allocates different slots.
@@ -2045,6 +2053,7 @@ void CParticleSystem::DrawKind1() {
 
 // Address: 0x00064170
 // Status: matching
+// Quality: stand-in (the particle passed as its position through a cast, and the copy size as a bare n * 0x90)
 // The frame: `size` has three floats (one per axis of ParticleCoord) though
 // two are filled; one `point` serves both trail loops; the trail counter is
 // set to 0 in each branch; the first trail loop multiplies by `j + 1` (VC7's

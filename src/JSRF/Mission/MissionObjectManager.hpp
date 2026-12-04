@@ -82,6 +82,7 @@ struct CMissionObjectManager : CActBase {
 	int  SpawnMissionObject(CActBase * lpParent, MissionRecord * record, BOOL flagged_MAYBE);
 };
 
+// Layout: stand-in (a made-up function standing for a folded empty body)
 namespace LTCG {
 	void __fastcall Nop0Arg(void * unused);
 }

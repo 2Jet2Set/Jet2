@@ -29,6 +29,7 @@ struct ClearTarget : CActBase {
 };
 
 // Parent of ClearTarget: the results of the run
+// Layout: stand-in (a view of the results object, padded up to the words read here)
 struct ClearResults : CActBase {
 	BYTE  pad_0x44[0xF98 - 0x44];
 	DWORD bonus7;
@@ -49,16 +50,19 @@ struct ClearResults : CActBase {
 };
 
 // The mission (id 9); only the stage id is read here
+// Layout: stand-in (a view of the mission, padded up to its stage id)
 struct ClearMission : CActBase {
 	BYTE  pad_0x44[0x104C - 0x44];
 	DWORD stageId;      // 0x104C
 };
 
 // A player state object (ids 0xC-0x2B); the id at +0x8D4 names the player object
+// Layout: stand-in (a view of the player state, padded up to the id read here)
 struct ClearPlayerState : CActBase {
 	BYTE   pad_0x44[0x8D4 - 0x44];
 	eACTID playerObjectId;
 };
+// Layout: stand-in (a view of the player, padded up to the word read here)
 struct ClearPlayer : CActBase {
 	BYTE  pad_0x44[0xFBC - 0x44];
 	int   playerId_MAYBE;

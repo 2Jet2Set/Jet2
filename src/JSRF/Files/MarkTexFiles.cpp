@@ -185,6 +185,7 @@ char * g_grfFileNames[175] = {
 
 // Address: 0x00038DA0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Starts the read of the Mark texture file with the index.
 // The index store written between the two zero stores (VC7 sinks it below them) is what
 // loads the argument into edx first; written last it takes eax and the zero edx.
@@ -198,6 +199,7 @@ BOOL FileManager::initMarkTex(UINT index) {
 
 // Address: 0x00038DC0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Whether the Mark texture file is read.
 DWORD FileManager::checkMarkTex(DWORD id) {
 	TitleView * self = (TitleView *)this;
@@ -206,6 +208,7 @@ DWORD FileManager::checkMarkTex(DWORD id) {
 
 // Address: 0x00038DD0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // The Mark texture file once it is read.
 void * FileManager::getMarkTex(DWORD id, DWORD y, DWORD z) {
 	TitleView * self = (TitleView *)this;
@@ -217,6 +220,7 @@ void * FileManager::getMarkTex(DWORD id, DWORD y, DWORD z) {
 
 // Address: 0x00038DF0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Reads the file of the Mark texture list entry with the index (the entries
 // above 0xAF have none).
 BOOL FileManager::readMarkTex() {
@@ -247,6 +251,7 @@ BOOL FileManager::readMarkTex() {
 
 // Address: 0x00038E90
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees the Mark texture file.
 void FileManager::freeMarkTex(DWORD id) {
 	TitleView * self = (TitleView *)this;

@@ -75,6 +75,7 @@ struct CMGameGL {
 
 	CMGameGL() throw();
 	~CMGameGL() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject);   // 0x00 0x0014CF20

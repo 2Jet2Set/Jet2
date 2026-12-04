@@ -16,6 +16,7 @@ extern void * g_perfCounters;   // set to (argument + 4) by the constructors of 
 // (GraphicsInitialize). The slots 2, 5 and 7 hold the stub 0x0014D080 (CMGameGL::return0), defined
 // in MGameGL.cpp with that body: Release of the base, and the two unlocks.
 struct CBufferBase {
+	// Layout: stand-in (the two Direct3D buffers are untyped pointers, cast at every use)
 	void *       vertexBuffer;      // 0x04
 	void *       indexBuffer;       // 0x08
 	DWORD        vertexFormat;      // 0x0C
@@ -28,6 +29,7 @@ struct CBufferBase {
 	CBufferBase() : vertexBuffer(NULL), indexBuffer(NULL), vertexFormat(0), vertexSize(0), vertexCount(0),
 		indexCount(0), triangleCount(0), refCount(0) {}
 	~CBufferBase() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x00 0x0014D490
@@ -61,12 +63,14 @@ struct CBufferBase {
 // Vtable 0x001E1150: QueryInterface 0x0014D410, Release 0x0014D770. Creates the buffers on the
 // device.
 struct CVertexBuffer : CBufferBase {
+	// Quality: stand-in (the graphics object's counters are reached as its address plus 4 through an untyped pointer)
 	CVertexBuffer(void * graphics) {
 		if (graphics != NULL) {
 			g_perfCounters = (BYTE *)graphics + 4;
 		}
 	}
 	~CVertexBuffer() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x0014D410

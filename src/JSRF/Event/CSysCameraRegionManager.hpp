@@ -15,9 +15,11 @@ The design is that of CSysChallengeRegionManager (CSysChallengeRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
+// Layout: stand-in (0x90 opaque bytes standing for the volume type the region test takes)
 struct CameraVolume {
 	BYTE pad_0x00[0x90];
 };
+// Layout: stand-in (eight untyped words standing for the camera values a region carries)
 struct CameraSettings {
 	DWORD values[8];
 };
@@ -38,6 +40,7 @@ struct CameraRegion {
 	CameraVolume volume;       // 0x00, what the members are tested against
 	DWORD            mode;     // 0x90
 	// Copied as a vector to the member, one dword at a time from the source
+	// Layout: stand-in (a union so that the position is copied a word at a time)
 	union {
 		D3DVECTOR    cameraPosition;      // 0x94
 		DWORD        cameraPositionBits[3];

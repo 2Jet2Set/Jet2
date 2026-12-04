@@ -23,6 +23,7 @@ struct CurveKeys {
 // (+0x04-0x4F). Its constructor is inline; the constructors of the classes store the vtable
 // pointer after it, as the original does.
 struct CurveBase {
+	// Layout: stand-in (0x40 unnamed bytes that hold the key descriptor the object points at)
 	BYTE       pad_0x04[0x40];
 	CurveKeys * keys;      // 0x44
 	float      scale;     // 0x48

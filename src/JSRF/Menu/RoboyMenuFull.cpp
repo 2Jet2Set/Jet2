@@ -353,6 +353,7 @@ void CRoboyMenuFull::FillMusicItems() {
 
 // Address: 0x000756E0
 // Status: matching
+// Quality: stand-in (a copy of this in a local is used for the items and this for the file; the last run is indexed through a pointer sum)
 // Items of page 6 and pages 8 to 11 (only in chapter 9): one flag per stage
 // for "all souls held", then the four pages from the four runs of file
 // records; an item whose stage is complete is enabled and enables item 5 of

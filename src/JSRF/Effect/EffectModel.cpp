@@ -49,6 +49,7 @@ static D3DVECTOR g_effectDrawOffsets[20] = {
 
 // Address: 0x000FBFD0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Makes the action of the kind `kind`. `done` is an integer of the creator that
 // the action sets to 1 when it is done.
 CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT kind, void * done, UINT flags, UINT delay) :
@@ -115,6 +116,7 @@ CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 
 // Address: 0x000FC1A0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Lets go of the owner that the flags name (the one that the constructor asked for the place).
 // The release is written in each branch; VC7 merges the three copies into one tail that
 // sets ecx before the push. One call after the chain pushes first.

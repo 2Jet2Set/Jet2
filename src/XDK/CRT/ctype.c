@@ -2,6 +2,7 @@
 /* The character type tables. Entry 0 of
    each is EOF; the pointers skip it. */
 
+// Layout: stand-in (the character classes as bare numbers; the runtime's table is written with _UPPER, _LOWER, _SPACE and the like)
 // Address: 0x001E4490
 const unsigned short _ctype[257] = {
 	0x0, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
@@ -39,6 +40,7 @@ const unsigned short _ctype[257] = {
 	0x0
 };
 
+// Layout: stand-in (the character classes as bare numbers; the runtime's table is written with _UPPER, _LOWER, _SPACE and the like)
 // Address: 0x001E4698
 const unsigned short _wctype[] = {
 	0x0, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,

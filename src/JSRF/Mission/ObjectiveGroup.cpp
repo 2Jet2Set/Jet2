@@ -35,6 +35,7 @@ void CObjectiveTarget::LoopIdle() {
 
 // Address: 0x000E7D70
 // Status: matching
+// Quality: stand-in (the path-node base reached by a byte offset of sizeof(CActBase), and the machine stored through a cast to an unrelated class)
 // The vtable of the machine has the scalar deleting destructor in slot 4, folded into 0x000CD890.
 // Makes the machine of the group and a member for each record whose
 // objective is not done, and hands the owner the sound callback.

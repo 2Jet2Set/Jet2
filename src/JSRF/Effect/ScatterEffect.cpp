@@ -194,6 +194,7 @@ void CScatterEffect_MAYBE::State8() {
 
 // Address: 0x000C3410
 // Status: matching
+// Quality: stand-in (a local struct's members read as (&probe)->)
 // The probe is declared in the block of the sweep and the heading has its own vector in the moved block:
 // the two scopes are disjoint, so direction shares the probe's slot, and from (not reused for
 // the heading) has as many references as to (the stack slot rules in docs/compiler.md).
@@ -293,6 +294,7 @@ void CScatterEffect_MAYBE::MoveAlongPath() {
 
 // Address: 0x000C36F0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Once the object is neither starting nor flying: when the nearest player
 // comes, picks a variant that differs from the last, the animation of it and
 // the speed to fly with.
@@ -533,6 +535,7 @@ int CScatterEffect_MAYBE::GetVisibility(Progress * object) {
 
 // Address: 0x000C2AA0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 BOOL CScatterEffect_MAYBE::IsTriggered() {
 	float strength = *(float *)&g_playerSnapshot->speeds[this->nearest];
 	if (strength == 0.0f) {

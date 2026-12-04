@@ -9,9 +9,11 @@
 
 using namespace DirectSound;
 
+// Layout: stand-in (kernel imports declared by hand in the file, standing for the kernel's headers)
 extern "C" __declspec(dllimport) void __stdcall MmLockUnlockBufferPages(PVOID BaseAddress, ULONG NumberOfBytes, BYTE UnlockPages);
 extern "C" __declspec(dllimport) ULONG __stdcall MmGetPhysicalAddress(PVOID BaseAddress);
 
+// Layout: stand-in (register numbers, memory indices, a pool tag as a hex number and an error code under a changed name written in the file, standing for the library's headers)
 #define PAGE_SIZE 0x1000
 #define MCPX_REG_WRITE(reg, value) \
     { MCPX_REGISTER(reg) = (DWORD)(value); }

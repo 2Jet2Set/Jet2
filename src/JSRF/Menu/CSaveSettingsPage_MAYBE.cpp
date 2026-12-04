@@ -15,6 +15,7 @@ extern char ** g_saveSettingsNames[5];
 
 // Address: 0x0011FA50
 // Status: matching
+// Quality: stand-in (the sprites are cast to their own type for the flag stores)
 CSaveSettingsPage_MAYBE::CSaveSettingsPage_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
@@ -66,6 +67,7 @@ CSaveSettingsPage_MAYBE::CSaveSettingsPage_MAYBE(CActBase * lpParent, eACTID Act
 
 // Address: 0x0011FEB0
 // Status: matching
+// Quality: stand-in (the fade of a sprite is stored through a float view of the sprite at byte 0x58)
 // Draws the background, the frame and the two sprites, the selected one pulsing and lit, with the lighting
 // of the menu on, and the hint text of the selected page; pass 7 only resets the depth offset.
 void CSaveSettingsPage_MAYBE::DrawListDefault(unsigned phase) {
@@ -195,6 +197,7 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 
 // Address: 0x0011FD60
 // Status: matching
+// Quality: stand-in (the four channels sit in an int array for the size of the frame)
 // The channels go into an int array: its two extra dwords of frame (sub esp, 0x14) and its stores keep the
 // index in ebp without folding the address of the sprite, as the original does; four int locals gave a
 // 0xC frame and the folded address. The same array matches CMainPage::DrawSpriteLit.
@@ -247,6 +250,7 @@ extern char * g_saveSettingsNamesFrench[2];
 extern char * g_saveSettingsNamesGerman[2];
 extern char * g_saveSettingsNamesSpanish[2];
 // Address: 0x00225B04
+// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** g_saveSettingsNames[5] = {
 	(char * *)g_saveSettingsNamesJapanese,
 	(char * *)g_saveSettingsNamesEnglish,

@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gy
 /* CRT float formatting, crt/
    fpw32/conv/cvt.c and fpw32/include/cv.h. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct { float f; } FLOAT;
 typedef struct { double x; } DOUBLE;
 extern char __decimal_point[];

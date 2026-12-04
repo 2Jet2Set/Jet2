@@ -6,6 +6,7 @@
 #include "fold_datetime.h"
 #include "xapip.h"
 
+// Layout: stand-in (the file's own types, constants, kernel prototypes and intrinsic pragma stand for the headers it included; XBOX_USER_SETTINGS is padded to the offsets read)
 extern void *__cdecl memset(void *, int, unsigned int);
 #pragma intrinsic(memset)
 #define RtlZeroMemory(p, n) memset((p), 0, (n))

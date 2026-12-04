@@ -12,6 +12,7 @@
 #include "../D3D.h"
 #include "../D3D/d3d8types.h"
 
+// Layout: stand-in (FLT_MAX, sqrt, VECTOR4 and the Math namespace are declared by hand in the file, standing for float.h, math.h and the library's header)
 #define FLT_MAX 3.402823466e+38F
 
 extern "C" double __cdecl sqrt(double);
@@ -48,6 +49,7 @@ namespace DirectSound
         // Defined in hrtf.cpp: the XBE keeps its first COMDAT copy there. Because
         // it is outside this unit the compiler cannot see its register use, which
         // is why NormalizeVector3 keeps pdst in esi across the call.
+        // Layout: stand-in (declared without a body, unlike its inline neighbours, so that the copy in another file is the one kept)
         float MagnitudeVector3(const D3DVECTOR *p);
 
         __inline double MagnitudeVector2(double x, double z)

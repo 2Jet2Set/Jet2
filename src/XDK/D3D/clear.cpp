@@ -8,6 +8,7 @@
 #include "pixelcont.h"
 #include "pusher.h"
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DCLEAR_TARGET 0x000000f0
 #define D3DCLEAR_ZBUFFER 0x00000001
 #define D3DCLEAR_STENCIL 0x00000002
@@ -31,6 +32,7 @@ DWORD __stdcall GetSurfaceFormat(D3DPixelContainer *pRenderTarget, D3DPixelConta
 
 // Address: 0x00193830
 // Status: matching
+// Quality: stand-in (the push pointer is volatile in this function alone and cast back to a plain pointer at every helper call)
 extern "C"
 void WINAPI D3DDevice_Clear(
     DWORD Count,

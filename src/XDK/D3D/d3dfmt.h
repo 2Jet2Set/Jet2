@@ -2,6 +2,7 @@
 #ifndef D3DFMT_H
 #define D3DFMT_H
 
+// Layout: stand-in (a cut-down hand-made copy of the SDK header's enums)
 typedef enum _D3DPOOL
 {
     D3DPOOL_DEFAULT             = 0

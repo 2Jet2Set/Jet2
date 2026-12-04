@@ -27,6 +27,7 @@ fold needs them to come out.
 
 #pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement)
 
+// Layout: stand-in (a declaration by hand of what the compiler's own header declares)
 void * __cdecl operator new(size_t);
 
 extern LONG g_riffObjectCount;          // [.data] the number of reader, wave and chunk objects alive
@@ -35,6 +36,7 @@ extern const IID IID_CRiffChunk;     // the interface id of the chunk (CRiffChun
 extern const IID IID_CRiffFile;     // the interface id of the file reader (CRiffFile)
 extern const IID IID_IFileStream;     // a second interface id of the file reader and the wave
 
+// Layout: stand-in (the chunk ids as hex numbers where the four characters are plainly what was typed)
 #define FOURCC_RIFF 0x46464952
 #define FOURCC_WAVE 0x45564157
 #define FOURCC_fmt  0x20746D66
@@ -204,6 +206,7 @@ struct CWave {
 	DWORD dataLength;                  // 0x14
 	DWORD dataOffset;                  // 0x18
 	BYTE  silence;                     // 0x1C the byte that fills silence (0x80 for 8 bit PCM)
+	// Layout: stand-in (padding that only brings the class to the size its maker allocates; the members there are not known)
 	BYTE  pad_0x1D[0x28 - 0x1D];       // CreateWave allocates 0x28 bytes
 };
 

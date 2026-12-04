@@ -5,6 +5,7 @@
 #include "segments.h"
 #include "../Win32.h"
 
+// Layout: stand-in (basic macros, the pool tags, the kernel imports and the two classes are declared again in the file, standing for the library's headers)
 #define NULL 0
 #define TRUE 1
 #define FALSE 0

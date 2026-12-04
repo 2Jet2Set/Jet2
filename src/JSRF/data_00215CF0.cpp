@@ -1,11 +1,13 @@
 /* JSRF Decompilation: JSRF/data_00215CF0.cpp
 Data only: tables used from several objects, between the data of two others.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 #include "Player/PlayerHelpers.hpp"
 #include "Player/PlayerAirState.hpp"
 
 
 
+// Layout: stand-in (the same extern on two lines ahead of the definition)
 extern ColliderCylinderPart g_playerCylinderParts[1];
 extern ColliderCylinderPart g_playerCylinderParts[1];
 // Address: 0x00215CC0
@@ -17,6 +19,7 @@ ColliderCylinderPart g_playerCylinderParts[1] = {
 // Address: 0x00215CF0
 ColliderCylinder g_PlayerColliderCylinderTemplate = { g_playerCylinderParts, 1, { { 0.0f, 0.0f, 0.0f, 0.0f } } };
 
+// Layout: stand-in (externs written twice; three of the five lists they declare are defined in another object, in .bss)
 extern int g_comboValues2[2];
 extern int g_comboValues4[3];
 extern int g_comboValues0[1];

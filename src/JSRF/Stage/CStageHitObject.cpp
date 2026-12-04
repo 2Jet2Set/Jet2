@@ -10,6 +10,7 @@ Object 0x000B8230-0x000B99CC: the action CStageHitObject (vtable 0x001CD998).
 
 // Address: 0x000B8230
 // Status: matching
+// Quality: stand-in (the model's matrix count is read as word 7 of the model)
 // Copies the placement and the record it selects, and makes the models,
 // motions and the collider (a sphere, or a box when the record has one). It
 // then makes the actions the record lists as children. Without a placement
@@ -597,6 +598,7 @@ void CStageHitObject::UpdateSimple() {
 
 // Address: 0x000B94B0
 // Status: matching
+// Quality: stand-in (a float local read once only changes the order of two later loads)
 // The float local inY (read once, in the bounce of velocity.y) only renumbers
 // VC7's temporaries: without it the friction products at the end of state 3
 // load data.friction before velocity.x/z (`fld [esi+0x244]`), where the

@@ -22,6 +22,7 @@ BOOL PauseAllSounds(int paused);
 
 // Address: 0x00110EE0
 // Status: matching
+// Quality: stand-in (the file number is read as the high word of the mission's stage id through a WORD cast)
 // Builds the window and its labels, then enables its lighting and background.
 // The label's fourth argument is 5.0f (push 0x40A00000): CMarquee's 0x48 is a float.
 // The original dereferences the mission output's settings pointer before testing
@@ -143,6 +144,7 @@ CPauseWindow::~CPauseWindow() {
 
 // Address: 0x00111320
 // Status: matching
+// Quality: stand-in (the sprite's alpha override is reached by raw offset 0x58)
 // Draws the frame and animated sprites in passes 0/8; pass 7 sets its depth.
 // The two material outputs are separate DWORDs (an 8-byte array forces an 8-aligned frame) and the
 // saved sprite value is a float (kept in a stack slot shared with them, not in esi).
@@ -204,6 +206,7 @@ void CPauseWindow::DrawListDefault(unsigned pass) {
 
 // Address: 0x001115C0
 // Status: matching
+// Quality: stand-in (a word of the mission file is read by index through an int cast; the button masks are cast to BYTE)
 // Accepts the active controller, or any controller in a multi-pad mission.
 void CPauseWindow::WaitForAPress() {
     if (this->state == 1) {
@@ -231,6 +234,7 @@ void CPauseWindow::WaitForAPress() {
 
 // Address: 0x001116E0
 // Status: matching
+// Quality: stand-in (the loop over the pads walks a pointer to the connected flag by 0x10 and ends on an address compare)
 // Reuses the reconnect check of the yes/no box, saving this window's state.
 BOOL CPauseWindow::CheckReconnect() {
     CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);

@@ -242,6 +242,7 @@ float CPathEnemy::MoveForward() {
 
 // Address: 0x000C9D70
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPathEnemy::FaceTarget() {
 	int * angles = &this->angles.x;
 	this->prevHeading = angles[1];
@@ -415,6 +416,7 @@ static inline void FlatDiff(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTO
 
 // Address: 0x000CA2F0
 // Status: matching
+// Quality: stand-in (the heading and the arrive distance are stored through pointer locals, only as barriers for the order of the x87 code)
 // Stores that the original keeps ahead of the following x87 code go through
 // pointers, which VC7 does not move loads and stores across: the direction
 // differences (FlatDiff, so the clear of flag 0x40 comes before the loads),

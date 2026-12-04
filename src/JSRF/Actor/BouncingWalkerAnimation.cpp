@@ -9,6 +9,7 @@ points and bounces off the stage, derived from CPointWalker.
 #include "../Core/KeyframeAnimation.hpp"
 
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 // The mark of the tag (an absolute pointer to it is in the tag) and the tag
 // of the object
@@ -93,6 +94,7 @@ extern PointWalkerState g_bouncingStates[];
 
 // Address: 0x000D79E0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The step is a float local: written into the call, it leaves lea edi,
 // [esi+0xF8] below the fstp. The constants (0.16, 9.0, +-0.111) are at
 // 0x001CE628-0x001CE638, after -2.3148148 of SettleOnFloor at 0x001CE624.

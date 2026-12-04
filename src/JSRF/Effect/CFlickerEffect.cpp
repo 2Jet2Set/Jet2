@@ -16,6 +16,7 @@ static ColliderSphere g_flickerSphere = { &g_flickerSpherePart, 1, { 0.0f, 0.0f,
 
 // Address: 0x000D0680
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0x13, 0, 0);
 	this->model1 = file->models[0x38 / 4];
@@ -50,6 +51,7 @@ CFlickerEffect::~CFlickerEffect() {
 
 // Address: 0x000D0800
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Plays the animation, flickers the texture of the second model and keeps the
 // collider at the radius that the scale gives while the effect is bright.
 void CFlickerEffect::Exec0Default() {

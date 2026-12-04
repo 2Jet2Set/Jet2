@@ -112,6 +112,7 @@ inline void CGizaProgress_MAYBE::MakeWholeBuffer(ProgressNode * node, ProgressMe
 
 // Address: 0x0003D830
 // Status: matching
+// Quality: stand-in (an initializer written only to be overwritten, and the material read as bytes of a DWORD array)
 // Draws each part of +0x0C through a vertex shader context of the rows at
 // CMusashi 0x378 as Progress::DrawMode5 does (the pass and blend come from
 // the material byte of the part's texture, with the same switch), at the

@@ -17,6 +17,7 @@ they are spelled with octal escapes.
 
 // Address: 0x00132D60
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The page that picks the tag size (0 to 5): up and down move through the six entries (with the repeat of
 // a held direction), A or Start (0xA) leaves with -1, the other buttons (5) accept with 1. The entry picked
 // is shown in the list and the others are flagged.
@@ -123,6 +124,7 @@ void CGraffitiMenu::ResetBoardCursor() {
 
 // Address: 0x00132FB0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The reset of the cell (the body of ResetBoardCursor, which has no callers) is written here with only the column
 // in the if/else and the shared row and page stores after it: that gives the original immediate store of
 // column 0. minColumn = 0 before the first store picks the original registers.
@@ -246,6 +248,7 @@ int CGraffitiMenu::InputBoardCell() {
 
 // Address: 0x00133280
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of a two-entry box like InputYesNo (0 yes, 1 no; 1 for the first entry, -1 for the second or
 // for cancel) with the models 0x17/0x18/0x19/0x1B/0x1C/0x1D of this box.
 int CGraffitiMenu::InputYesNoBox() {
@@ -620,6 +623,7 @@ void CGraffitiMenu::ShowSaveMessage(int message) {
 
 // Address: 0x001343C0
 // Status: matching
+// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of a two-entry box (0 yes, 1 no) as InputYesNo reads it (left and right pick the
 // entry, A or start confirm it: 1 for the first entry, -1 for the second; B or back cancel: -1;
 // 0 while nothing is chosen; a lost controller blocks the input), with the models of this box.

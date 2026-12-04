@@ -96,6 +96,7 @@ void CScatterEffectFx_MAYBE::State6() {
 
 // Address: 0x000C22C0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Whether the nearest player is close enough, in front of the object and
 // quick enough (a player standing within 12 always counts).
 BOOL CScatterEffectFx_MAYBE::IsTriggered() {

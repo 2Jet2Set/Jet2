@@ -5,6 +5,7 @@ the functions that the original has ahead of it (docs/layout.md).
 */
 
 
+// Layout: stand-in (one function in a file of its own for its place in the order of ActMan's functions)
 #include <stddef.h>
 #include "Action.hpp"
 

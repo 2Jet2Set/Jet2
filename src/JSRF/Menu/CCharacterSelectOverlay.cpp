@@ -133,6 +133,7 @@ void CCharacterSelectOverlay::Exec0Default() {
 
 // Address: 0x0011B680
 // Status: matching
+// Quality: stand-in (the repeat delay goes through a local across the count store in four of the eight blocks)
 // State 3, waiting for the pad. Confirm (A or start) takes the character under the cursor, B
 // or back (with global 0x1B0 set) fades out. The d-pad and the left stick move the cursor with
 // an auto-repeat: repeat[n].count counts the frames held and repeat[n].delay the frames to the
@@ -296,6 +297,7 @@ void CCharacterSelectOverlay::State3() {
 
 // Address: 0x0011AC50
 // Status: matching
+// Quality: stand-in (the portraits are cast to their own type for SetPartColour)
 // Draws the previous, the current and the next unlocked character: a portrait and the name
 // each, and for the current one the seven stat bars with their names.
 void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
@@ -575,6 +577,7 @@ extern char * g_statNamesGerman[7];
 extern char * g_statNamesFrench[7];
 extern char * g_statNamesSpanish[7];
 // Address: 0x0022549C
+// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** statNames[5] = {
 	(char * *)g_statNamesJapanese,
 	(char * *)g_statNamesEnglish,

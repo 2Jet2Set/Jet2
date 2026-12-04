@@ -421,5 +421,6 @@ Sint32 adxt_svrcnt_adxf = {0};
 // Address: 0x0025ED4C
 Sint32 adxt_svrcnt_adxstm = {0};
 
+// Layout: stand-in (one array for the .bss up to adxxb_init_cnt that no code in the image reads; the variables it covers are not known)
 // Address: 0x0025ED50
 unsigned char adxt_svrcnt_hndl_MAYBE[0x108] = {0};

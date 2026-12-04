@@ -19,6 +19,7 @@ operator new call.
 // Counter and limit of one repeating input, ten of them at +0x44: the count
 // starts at 0 and the limit at 15; each repeat lowers the limit by one down
 // to 10
+// Layout: stand-in (RepeatTimer under a second name)
 struct RepeatCounter {
 	int count;
 	int limit;

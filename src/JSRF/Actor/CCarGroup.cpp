@@ -150,6 +150,7 @@ void CCarGroup::SpawnGroupCars(int replaceCars) {
 
 // Address: 0x000B4330
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroupSpec * spec, int makeCars)
 	: CActBase(lpParent, ActID, Flags) {
 	if (spec != NULL) {

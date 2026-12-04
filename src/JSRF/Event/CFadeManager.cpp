@@ -13,6 +13,7 @@ order (the destructor stays at 0x000243F0).
 
 // Address: 0x00024670
 // Status: matching
+// Quality: stand-in (the two colours zeroed through (&colour.x)[i], a vector indexed as an array)
 CFadeManager::CFadeManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | (eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING));

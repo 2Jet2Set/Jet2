@@ -8,6 +8,7 @@
 #include "device.h"
 #include "pusher.h"
 
+// Layout: stand-in (the imports and the SDK's constants are declared by hand in this file; the library's source has them from its headers)
 extern "C" void * __stdcall GlobalAlloc(UINT, SIZE_T);
 extern "C" void * __stdcall LocalFree(void *);
 extern "C" __declspec(dllimport) void * __stdcall MmAllocateContiguousMemoryEx(

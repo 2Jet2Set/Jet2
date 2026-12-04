@@ -231,6 +231,7 @@ void CTalkEvent::LoadEventFile() {
 
 // Address: 0x0006D0E0
 // Status: matching
+// Quality: stand-in (a line string held as a DWORD and cast back to a pointer)
 // Advances the lines: waits startWait frames first; when the speaker is done
 // (state 0) shows the next line with the speaker's name and starts its voice;
 // while it talks (state 1 or 3) without a camera, counts down the parts.

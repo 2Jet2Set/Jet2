@@ -28,6 +28,7 @@ void CGraffitiMenu::UnpackStamp() {
 
 // Address: 0x001302F0
 // Status: matching
+// Quality: stand-in (the shown flags are indexed by differences of member offsets, behind a goto; the menu cast to CCharacterGrid for its sound)
 // Steps the stamp with the up and down buttons (held buttons repeat after 25 frames), plays the click and
 // unpacks the new stamp. Marks four flags of the menu either way.
 void CGraffitiMenu::StepStamp() {
@@ -277,6 +278,7 @@ void CGraffitiMenu::MoveBrush() {
 
 // Address: 0x00130BA0
 // Status: matching
+// Quality: stand-in (a test of the tool with two identical arms stands where the original tests something unknown)
 // The original reloads this->tool after the store of the speed and never uses it: the remains of a test on
 // the tool whose two arms are the same, merged after register allocation (compare and jump gone, the load
 // kept). The tested value is unknown; the arms must hold the two stores in this order,
@@ -399,6 +401,7 @@ void CGraffitiMenu::PaintGrain(int index) {
 
 // Address: 0x00130FD0
 // Status: matching
+// Quality: stand-in (an else-if on the tool with two identical arms stands for an unknown test, and one bounds test goes through a BOOL local)
 // The size of the stamp: the original branches (then: ebx = 0x20 and the slot; else: the slot = 0x18; then
 // ebx from the slot), which a plain if/else or ternary turns into setcc/lea, a switch into dec/je and a
 // default-then-if into a hoisted store. The shape is an else-if on another member whose two arms are the
@@ -471,6 +474,7 @@ void CGraffitiMenu::ClearPictures() {
 
 // Address: 0x00131720
 // Status: matching
+// Quality: stand-in (the left and top of the quad go through double locals so that the stores share a narrowed value)
 // Draws the cursor of the editor: the colours of its outline blink every 16 frames; the bitmap of the tool (or,
 // with the stamp picker, the stamp) is painted into the 32 by 32 texture with the blinking colour, and a quad of
 // that texture is placed at the brush.
@@ -751,6 +755,7 @@ void CGraffitiMenu::DrawSizeQuad(int index) {
 
 // Address: 0x00132550
 // Status: matching
+// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
 // Makes the five quad buffers g_sizeQuads.
 void CGraffitiMenu::CreateSizeQuads() {
 	CQuadBatch ** out = g_sizeQuads;
@@ -762,6 +767,7 @@ void CGraffitiMenu::CreateSizeQuads() {
 
 // Address: 0x00132580
 // Status: matching
+// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
 // Releases them.
 void CGraffitiMenu::ReleaseSizeQuads() {
 	CQuadBatch ** p = g_sizeQuads;
@@ -993,6 +999,7 @@ void CGraffitiMenu::PaintSpacedLine() {
 
 // Address: 0x00132BC0
 // Status: matching
+// Quality: stand-in (the released test is parked in a bool local for the order of the blocks)
 // The call of StartGrain without reloading ecx after MoveBrush is the evidence that 0x001308D0 is in this
 // object. The released test is kept in a bool: written straight into the if, VC7 lays the "pressed" block out
 // first. Both brush coordinates are computed before the copies, which then reload them as integers.

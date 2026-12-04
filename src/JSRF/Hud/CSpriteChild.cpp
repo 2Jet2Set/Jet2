@@ -184,6 +184,7 @@ void CSpriteChild::Exec0Default() {
 
 // Address: 0x000F7F00
 // Status: matching
+// Quality: stand-in (the rotation, kept as a D3DVECTOR, passed as angles through an int cast)
 void CSpriteChild::DrawListDefault(unsigned state) {
 	switch (state) {
 	case 0: case 3: case 5: case 8:

@@ -41,6 +41,7 @@ extern ISoundSystem * g_soundCOM_MAYBE;
 int __stdcall LoadEffectsImage(DWORD * soundCOM_MAYBE, char * fpath, UINT * location);
 
 // DS3DBUFFER of the XDK (0x4C bytes; the sounds only set the size and the distances)
+// Layout: stand-in (a copy with pads of the DS3DBUFFER that dsound.h declares)
 struct DS3DBufferData {
 	DWORD     dwSize;
 	D3DVECTOR vPosition;

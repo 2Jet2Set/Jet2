@@ -2,10 +2,12 @@
 Data only: tables used from several objects, between the data of two others. It opens .data proper, behind the
 runtime's initializer tables that /merge:.CRT=.data puts ahead of it (their words are xapi0dat.c's).
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 
 #include "Event/Action.hpp"
 
 // Address: 0x001EB880
+// Layout: stand-in (the flags written as numbers cast to eACTFLAG where the enumerators would stand)
 SDrawFuncArgs drawFuncArgs[15] = {
 	{ (eACTFLAG)4, 0, -1 },
 	{ (eACTFLAG)8, 1, -1 },
@@ -25,6 +27,7 @@ SDrawFuncArgs drawFuncArgs[15] = {
 };
 
 // Address: 0x001EB934
+// Layout: stand-in (one word held as an array of one DWORD)
 DWORD g_defaultActFlag_MAYBE[1] = {
 	4
 };

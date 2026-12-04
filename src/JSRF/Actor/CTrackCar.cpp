@@ -25,6 +25,7 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x000AD4B0
 // Status: matching
+// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // The collision and next words of the entry are cleared by a memset of 8 bytes: that is the pointer copy and
 // fresh zero of the original, and two fewer zero uses keep the -1 out of a register for the whole function.
 CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec * spec, float startDistance)

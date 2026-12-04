@@ -18,6 +18,7 @@ void CShards::Exec0Event() {
 
 // Address: 0x000AA180
 // Status: matching
+// Quality: stand-in (every member reached through a local copy of this that only orders the stores)
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
 // no code of their own.
@@ -214,6 +215,7 @@ void CShards::Exec0Default() {
 
 // Address: 0x000AAB90
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Lets the shards react to what they touched: in state 1 the first contact
 // of a hit gives a shard its speed, in state 3 a stage hit stops it and
 // retires it.

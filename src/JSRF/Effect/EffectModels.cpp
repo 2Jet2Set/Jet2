@@ -8,6 +8,7 @@ EH block is distinct from the following object's EH block at 0x1870D6.
 
 // Address: 0x00036880
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Copies each fixed-size record, allocating the linked successors.
 FileSection * CopyEffectRecords(FileSection * file, EffectRecord * record) {
 	file = (FileSection *)((DWORD *)file + 1);
@@ -27,6 +28,7 @@ FileSection * CopyEffectRecords(FileSection * file, EffectRecord * record) {
 
 // Address: 0x00036900
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Assigns the texture of each section to the records referring to its index.
 void AssignEffectTextures(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
@@ -43,6 +45,7 @@ void AssignEffectTextures(EffectRecord * records, FileSection * file) {
 
 // Address: 0x00036970
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Creates the Progress model for records that refer to each model section.
 // Each section is a 0x10-byte entry, a 0x10-byte model header and the nodes: the
 // cursor itself is stepped to the nodes (entry += 2; VC7 then keeps one register

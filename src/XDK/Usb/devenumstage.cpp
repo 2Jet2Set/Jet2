@@ -18,6 +18,7 @@ IUsbDevice, 0x001BFA3A-0x001C03B0.
 #include "segments.h"
 #include "usb.h"
 
+// Layout: stand-in (the kernel's and the stack's functions declared by hand in the file; the drivers' headers declare them)
 extern "C" {
 __declspec(dllimport) BOOLEAN __stdcall KeCancelTimer(KTIMER *Timer);
 __declspec(dllimport) BOOLEAN __stdcall KeSetTimer(KTIMER *Timer, LARGE_INTEGER DueTime, KDPC *Dpc);
@@ -47,6 +48,7 @@ void __stdcall USBD_SetEnumWatchDog(void);
 
 // Address: 0x001BFA3A
 // Status: matching
+// Quality: stand-in (the stage and the node type are bare numbers)
 void __stdcall USBD_DeviceEnumNextPending(URB *Urb, IUsbDevice *Device)
 {
     IUsbDevice *next;
@@ -80,6 +82,7 @@ void __stdcall USBD_DeviceEnumNextPending(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001BFADB
 // Status: matching
+// Quality: stand-in (the pending node type is a bare number)
 void IUsbDevice::DeviceDisconnected(UCHAR PortNumber)
 {
     IUsbDevice *child = FindChild(PortNumber);
@@ -108,6 +111,7 @@ void IUsbDevice::DeviceDisconnected(UCHAR PortNumber)
 
 // Address: 0x001BFB52
 // Status: matching
+// Quality: stand-in (the interface node type is a bare number)
 void IUsbDevice::DeviceNotResponding()
 {
     IUsbDevice *device;
@@ -129,6 +133,7 @@ void IUsbDevice::DeviceNotResponding()
 
 // Address: 0x001BFB97
 // Status: matching
+// Quality: stand-in (the stage is a bare number)
 void __fastcall USBD_fDeviceAbortEnum2(IUsbDevice *Device)
 {
     UCHAR retry = 0;
@@ -158,6 +163,7 @@ void __fastcall USBD_fDeviceAbortEnum2(IUsbDevice *Device)
 
 // Address: 0x001BFC18
 // Status: matching
+// Quality: stand-in (the host controller is reached by a raw offset back from the HCD extension)
 extern "C" void __stdcall USBD_DeviceDisconnected(PVOID HcdExtension, ULONG PortNumber)
 {
     USBD_HOST_CONTROLLER *hc = (USBD_HOST_CONTROLLER *)((UCHAR *)HcdExtension - 0x18);
@@ -167,6 +173,7 @@ extern "C" void __stdcall USBD_DeviceDisconnected(PVOID HcdExtension, ULONG Port
 
 // Address: 0x001BFC2B
 // Status: matching
+// Quality: stand-in (the stage is a bare number)
 void IUsbDevice::DisableComplete(LONG status, PVOID Context)
 {
     IUsbDevice *device = (IUsbDevice *)Context;
@@ -185,6 +192,7 @@ void IUsbDevice::DisableComplete(LONG status, PVOID Context)
 
 // Address: 0x001BFC5E
 // Status: matching
+// Quality: stand-in (the stage and the root hub's node type are bare numbers)
 void __stdcall USBD_DeviceAbortEnum(URB *Urb, IUsbDevice *Device)
 {
     IUsbDevice *parent;
@@ -206,6 +214,7 @@ void __stdcall USBD_DeviceAbortEnum(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001BFCCB
 // Status: matching
+// Quality: stand-in (the close of the default endpoint is built from bare numbers; usb.h has the macro and the names)
 void __stdcall USBD_DeviceEnumStage3(URB *Urb, IUsbDevice *Device)
 {
     KeCancelTimer(&g_DeviceTree.m_EnumTimer);
@@ -223,6 +232,7 @@ void __stdcall USBD_DeviceEnumStage3(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001BFD30
 // Status: matching
+// Quality: stand-in (USBD_STATUS_UNSUPPORTED_DEVICE, node types, the descriptor type and the close URB are bare numbers)
 // Statement structure from the line table of the retail tree.obj (XDK 4361 xapilib.lib,
 // CodeView): device = this and CompleteProc = USBD_DeviceEnumNextPending are set before
 // the type 5 test (CompleteProc is a frame local of the debug build, ebx in retail), the
@@ -288,6 +298,7 @@ void IUsbDevice::AddComplete(LONG Status)
 
 // Address: 0x001BFE63
 // Status: matching
+// Quality: stand-in (USBD_STATUS_UNSUPPORTED_DEVICE and the port value are bare numbers)
 void __fastcall USBD_LoadClassDriver(IUsbDevice *Device, PNP_CLASS_ID ClassId)
 {
     Device->SetExternalPort();
@@ -305,6 +316,7 @@ void __fastcall USBD_LoadClassDriver(IUsbDevice *Device, PNP_CLASS_ID ClassId)
 
 // Address: 0x001BFE97
 // Status: matching
+// Quality: stand-in (the SET_ADDRESS request and USBD_STATUS_REQUEST_FAILED are bare numbers)
 void __stdcall USBD_DeviceEnumStage2(URB *Urb, IUsbDevice *Device)
 {
     KeCancelTimer(&g_DeviceTree.m_EnumTimer);
@@ -335,6 +347,7 @@ void __stdcall USBD_DeviceEnumStage2(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001BFF72
 // Status: matching
+// Quality: stand-in (the descriptor is walked as raw bytes, and status, node types and descriptor type are bare numbers)
 // SET_CONFIGURATION completed: find the first interface descriptor; a composite
 // device (several interfaces, composite nodes available) gets one child node per
 // interface (type 5) and the first child is loaded; otherwise the device itself
@@ -401,6 +414,7 @@ void __stdcall USBD_DeviceEnumStage6(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001C00AF
 // Status: matching
+// Quality: stand-in (both URBs are filled from bare numbers; usb.h has the build macros and the names)
 void __fastcall USBD_fDeviceEnumStage1(IUsbDevice *Device)
 {
     PVOID hcd = Device->m_HostController->HcdExtension;
@@ -442,6 +456,7 @@ void __fastcall USBD_fDeviceEnumStage1(IUsbDevice *Device)
 
 // Address: 0x001C01AC
 // Status: matching
+// Quality: stand-in (status codes, the request and the buffer size are bare numbers)
 // Each failure calls USBD_DeviceEnumStage3 and returns; VC7 merges the three calls into one,
 // but the parameter references of the copies still make /O1 choose the ebp frame of the
 // original (the frame without locals). The descriptor is read through a
@@ -482,6 +497,7 @@ void __stdcall USBD_DeviceEnumStage5(URB *Urb, IUsbDevice *Device)
 
 // Address: 0x001C0265
 // Status: matching
+// Quality: stand-in (both URBs are filled from bare numbers; usb.h has the build macros and the names)
 void __fastcall USBD_fDeviceEnumStage4(URB *Urb, IUsbDevice *Device)
 {
     PNP_CLASS_ID classId;

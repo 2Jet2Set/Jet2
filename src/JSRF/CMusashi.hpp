@@ -29,6 +29,7 @@ struct CMusashi {
 	CVertexShader * weightedShaders[4][9];       // CWeightedProgress_MAYBE
 	CVertexShader * weightedScaledShaders[4];          // for Progress::DrawSecondBufferScaled of the other passes
 	CVertexShader * skinShaders[4];          // RacePathManager
+	// Layout: stand-in (16 bytes of the object held as a byte array named by offset; what they are is not known)
 	BYTE           pad_0x510[0x520 - 0x510];
 	CVertexShader * plainShaders_MAYBE[9];
 	CVertexShader * batchShader;

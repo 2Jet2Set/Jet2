@@ -17,6 +17,7 @@ that, so they open the next object (BounceAnimations.cpp).
 #include "CBounceMachine.hpp"
 #include "../Files/Files.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // The mark of the tag and the tag that the machine registers
@@ -188,6 +189,7 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 
 // Address: 0x000DCBC0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CBounceMachine::CBounceMachine(CFlock * owner) {
 	BounceEnemyFile * file = (BounceEnemyFile *)FileGet(eFILETYPE_ENEMY, 1, 0, 0);
 	this->models = file->models;
@@ -333,6 +335,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 
 // Address: 0x000DCFF0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -409,6 +412,7 @@ void CBounceMachine::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {

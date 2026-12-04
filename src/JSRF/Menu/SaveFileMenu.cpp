@@ -122,6 +122,7 @@ void CSaveFileMenu::Exec0Default() {
 
 // Address: 0x0011E420
 // Status: matching
+// Quality: stand-in (two pointers walk the same save name and its low byte is stored in both arms, for the frame's order; the name is a member typed as one word)
 // Draws the picture behind the items, the first item and the items 1 to 8 at their places (an item
 // that cannot be chosen is dimmed, the one under the cursor is drawn twice, the first time scaled
 // up and fading with the pulse), the four decorations, the title of the screen and, under it, the

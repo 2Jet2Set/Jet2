@@ -10,6 +10,7 @@
 
 using namespace DirectSound;
 
+// Layout: stand-in (kernel imports declared by hand in the file, standing for the kernel's headers)
 extern "C" __declspec(dllimport) void __stdcall KeStallExecutionProcessor(DWORD MicroSeconds);
 extern "C" __declspec(dllimport) void __stdcall KeInitializeDpc(KDPC *Dpc, void (__stdcall *DeferredRoutine)(KDPC *, LPVOID, LPVOID, LPVOID), LPVOID DeferredContext);
 extern "C" __declspec(dllimport) DWORD __stdcall HalGetInterruptVector(DWORD BusInterruptLevel, BYTE *Irql);
@@ -21,6 +22,7 @@ extern "C" __declspec(dllimport) BYTE __stdcall KeSynchronizeExecution(KINTERRUP
 extern "C" __declspec(dllimport) void __stdcall HalRegisterShutdownNotification(HAL_SHUTDOWN_REGISTRATION *Registration, BYTE Register);
 extern "C" __declspec(dllimport) ULONG __stdcall MmGetPhysicalAddress(PVOID BaseAddress);
 
+// Layout: stand-in (constants and allocation macros written again in the file, standing for the library's headers)
 #define PAGE_SIZE 0x1000
 #define LevelSensitive 0
 #define PHYSALLOC(type, size, align, flags) \
@@ -119,6 +121,7 @@ inline DWORD CAc97Device::GetInterruptStatus(void)
 
 // Address: 0x001A6CE4
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 void CAc97Device::SynchronizeAciInterrupt(void)
 {
     DWORD i;
@@ -213,6 +216,7 @@ void CAc97Channel::SetPrdIndeces(BYTE bCurrentPrd, BYTE bPrdCount, BOOL fApplyCu
 
 // Address: 0x001A6DEC
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 void CAc97Channel::SetMode(DWORD dwMode)
 {
     AutoIrql();
@@ -293,6 +297,7 @@ void CAc97Channel::AttachPacket(DWORD dwBufferAddress, DWORD dwBufferSize)
 
 // Address: 0x001A6F52
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 void CAc97Channel::Reset(void)
 {
     AutoIrql();
@@ -427,6 +432,7 @@ void CAc97Channel::ServiceInterrupt(void)
 
 // Address: 0x001A71B3
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 DWORD CAc97Device::ServiceAciInterrupt(void)
 {
     static const DWORD adwChannelStatusMasks[2] =
@@ -488,6 +494,7 @@ DWORD CAc97Device::ServiceAciInterrupt(void)
 
 // Address: 0x001A7287
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 void CAc97Device::ServiceAciInterruptDpc(void)
 {
     BOOL fContinue;
@@ -554,6 +561,7 @@ void CAc97Device::ReleaseChannel(AC97CHANNELTYPE Channel)
 
 // Address: 0x001A733C
 // Status: matching
+// Quality: stand-in (the channel types and their count are bare numbers where the driver's enumeration names them)
 void CAc97Device::Terminate(void)
 {
     DWORD i;

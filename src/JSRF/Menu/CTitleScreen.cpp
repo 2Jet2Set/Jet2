@@ -63,6 +63,7 @@ static void (CTitleScreen::*g_titleStateDraws[])() = {
 // interface (-5.0) and twelve bytes that no code in this object reads
 static D3DVECTOR g_titleEye = { 32.0f, -24.0f, -3900.0f };
 static D3DVECTOR g_titleTarget = { 32.0f, -24.0f, 0.0f };
+// Layout: stand-in (two floats as bit patterns in a word array, read back through a float cast)
 static DWORD g_titleDepthBias[4] = { 0xC0A00000, 0, 0, 0xC2480000 };
 
 // Address: 0x0007D5D0
@@ -200,6 +201,7 @@ void CTitleScreen::PulsePressStart() {
 
 // Address: 0x0007DBD0
 // Status: matching
+// Quality: stand-in (the stick loops leave through gotos into the arms of the button tests)
 void CTitleScreen::RunTitleMenu() {
 	this->menuFrames++;
 	if (!(g_inputs[0].heldButtonMask & 0x1000) && !(g_inputs[1].heldButtonMask & 0x1000) &&
@@ -334,6 +336,7 @@ void CTitleScreen::DeleteDemoWhenReady() {
 
 // Address: 0x0007D890
 // Status: matching
+// Quality: stand-in (inline on a function that is emitted, for its place, and the sprite cast to its own type)
 inline void CTitleScreen::DrawAnimationFrame() {
 	((Progress *)this->titleSprites->sprites[3])->Draw(*this->animation, this->animFrame);
 }
@@ -347,6 +350,7 @@ void CTitleScreen::DrawPressStartScreen() {
 
 // Address: 0x0007DFD0
 // Status: matching
+// Quality: stand-in (the sprite is cast to its own type)
 void CTitleScreen::DrawMenuScreen() {
 	((Progress *)this->titleSprites->sprites[3])->Draw(*this->animation, (float)(*this->animation)->frames - 1.0f);
 	this->DrawMenuItems();
@@ -354,6 +358,7 @@ void CTitleScreen::DrawMenuScreen() {
 
 // Address: 0x0007D8B0
 // Status: matching
+// Quality: stand-in (the sprites are cast to their own type)
 void CTitleScreen::DrawLogoParts() {
 	((Progress *)this->titleSprites->sprites[0])->Draw(NULL, 0);
 	((Progress *)this->titleSprites->sprites[1])->Draw(NULL, 0);
@@ -361,18 +366,21 @@ void CTitleScreen::DrawLogoParts() {
 
 // Address: 0x0007D8E0
 // Status: matching
+// Quality: stand-in (the sprite is cast to its own type)
 void CTitleScreen::DrawAnimationAtStart() {
 	((Progress *)this->titleSprites->sprites[3])->Draw(NULL, 0);
 }
 
 // Address: 0x0007D8F0
 // Status: matching
+// Quality: stand-in (inline on a function that is emitted, for its place, and the sprite cast to its own type)
 inline void CTitleScreen::DrawPressStart() {
 	((Progress *)this->titleSprites->sprites[2])->Draw(NULL, 0);
 }
 
 // Address: 0x0007D900
 // Status: matching
+// Quality: stand-in (the sprites are cast to their own type)
 void CTitleScreen::DrawMenuItems() {
 	for (int i = 0; i < 3; i++) {
 		if (i != this->menuCursor) {

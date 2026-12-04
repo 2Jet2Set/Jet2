@@ -39,6 +39,7 @@ static FlyingModelDraw g_flyingModelDraws[2] = {
 
 // Address: 0x00100F40
 // Status: matching
+// Quality: stand-in (six words from the buffer member on are cleared by count, across a pad)
 // Makes the model modelKind (1-4, kind 4 has a second model) of the type type for the owner
 // ownerId; throwAngle is the angle of the throw.
 CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int type, int modelKind, float throwAngle) :
@@ -139,6 +140,7 @@ void CFlyingModel::DrawListDefault(unsigned phase) {
 
 // Address: 0x001011B0
 // Status: matching
+// Quality: stand-in (0x40 is four curve points)
 // Type 0 starts: the four points of the curve and where the model starts.
 void CFlyingModel::AllocCurvePoints() {
 	this->points = (CurvePoint *)AllocAligned16(0x40);
@@ -277,6 +279,7 @@ void CFlyingModel::CheckAlive() {
 
 // Address: 0x00101600
 // Status: matching
+// Quality: stand-in (the aligned local is a float array with a declspec, and the stride 0x10 is the size of a curve point)
 // point is the aligned local: the cosine and sine of the throw are a pair that
 // shares its place, and the 16 bytes above them are the padding of that
 // alignment. screen belongs to the whole function, so point does not share its

@@ -6,6 +6,7 @@ A separate object: functions of CAimingWalker call forward into it, and a functi
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000E19A0

@@ -18,6 +18,7 @@ extern "C" DWORD D3D__TextureState[4][32];
 #define D3D__RenderState D3D8::D3D__RenderState
 #define D3D__TextureState D3D8::D3D__TextureState
 
+// Layout: stand-in (the SDK's and the hardware header's constants are defined by hand in this file)
 #define D3DRS_SPECULARENABLE 93
 #define D3DRS_POINTSPRITEENABLE 108
 

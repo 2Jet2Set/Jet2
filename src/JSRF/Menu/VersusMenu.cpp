@@ -11,6 +11,7 @@ CVersusTagSelect (the tags), resets the lighting and sets the default tags of th
 
 // Address: 0x00137570
 // Status: matching
+// Quality: stand-in (the loop over the default tags is written as a walked pointer and a countdown)
 CVersusMenu::CVersusMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
@@ -89,6 +90,7 @@ void CVersusMenu::Exec0Default() {
 
 // Address: 0x001377C0
 // Status: matching
+// Quality: stand-in (the loops over the players walk a pointer and the global's number by hand)
 // When the menu is left from the pages 5 and 6 (global 0x1BA), puts the characters of the players that picked
 // one (non-negative) in the first places of the character globals 13-16 and clears the others.
 CVersusMenu::~CVersusMenu() {

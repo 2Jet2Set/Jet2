@@ -16,6 +16,7 @@ that of CSysPlaneRegionManager (PlaneRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
+// Layout: stand-in (the 0x90-byte volume as an array of bytes; SectionVolume is the same thing again)
 struct AreaVolume {
 	BYTE pad_0x00[0x90];
 };
@@ -61,6 +62,7 @@ struct CSysBoxRegionManager {
 	int                   used;         // 0x18, hits in the buffer so far
 
 	// Inline: the scalar deleting destructor 0x00066B80 releases the buffer
+	// Layout: stand-in (0x320 is a hundred hits)
 	CSysBoxRegionManager() : regions(NULL), regionsTail(&regions), members(NULL), membersTail(&members), buffer((AreaHit *)operator new(0x320)), used(0) { }
 	virtual ~CSysBoxRegionManager();
 

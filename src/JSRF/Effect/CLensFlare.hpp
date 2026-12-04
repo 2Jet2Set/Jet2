@@ -210,6 +210,7 @@ struct ProgressTextureKey {
 
 // Only what this object reads of CMission. The partial CMission of
 // CMission.hpp declares other fields; both must move to a shared header.
+// Layout: stand-in (a view of CMission padded up to the one member read)
 struct CMissionStage : CActBase {
 	BYTE  pad_0x44[0x104C - 0x44];
 	DWORD stageId; // 0x104C: major stage number in the high word, minor in the low word

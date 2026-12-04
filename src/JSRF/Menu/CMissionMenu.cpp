@@ -355,6 +355,7 @@ CMissionMenu::~CMissionMenu() {
 
 // Address: 0x00074460
 // Status: matching
+// Quality: stand-in (the repeat limit goes through a local across the count store)
 // Reads the pad of the player (+0xA4) in state 3. Button bits 4 and 1 close
 // the menu with a sound, bits 8 and 2 only reset the frame counter. When bit
 // 0 of the flags is set the d-pad (0x1000 up, 0x2000 down) and the left stick

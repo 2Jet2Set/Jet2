@@ -10,6 +10,7 @@ own data comes out; EffectModels and EffectView follow.
 
 // Address: 0x00036760
 // Status: matching
+// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // Sets up effect directories and clears the shared ownership tables. The
 // 25-entry table is cleared by a counted loop (memset gives the wrong
 // register order for rep stosd).
@@ -25,6 +26,7 @@ void FileManager::SetupEffectDirectories() {
 
 // Address: 0x000367C0
 // Status: matching
+// Quality: stand-in (a table index is written as a byte offset divided by four)
 BOOL FileManager::initEffect(UINT id) {
 	((DWORD *)this)[0x16B8 / 4] = id;
 	if (g_effectFileStates[id].loaded) { ((DWORD *)this)[0x16B0 / 4] = 0xE; return TRUE; }
@@ -39,6 +41,7 @@ BOOL FileManager::checkEffect(UINT id) { return g_effectFileStates[id].loaded; }
 
 // Address: 0x00036830
 // Status: matching
+// Quality: stand-in (an EffectFileState read as an array of DWORDs through a cast)
 void * FileManager::getEffect(UINT id, UINT y, UINT z) {
 	switch (y) {
 	case 0: return g_effectSharedRecords[g_effectRecordIds[id][z]].records;
@@ -77,6 +80,7 @@ char * g_effectPaths[25] = {
 };
 
 // Address: 0x001EE794
+// Layout: stand-in (a string pointer held as a DWORD in a one-entry array)
 DWORD g_effectPathPtcl00_MAYBE[1] = {
 	(DWORD)"D:\\Media\\Effect\\ptcl00"
 };

@@ -16,6 +16,7 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x0010ABD0
 // Status: matching
+// Quality: stand-in (the ActFlag parameter reused as a counter)
 // Sets the slot of each marker by the kind of game (global 0x1BA), then the kind of each marker:
 // from the characters of the players (kinds 5 and 6) or from globals 0x1BC-0x1BF.
 // Original defect: leaderTeam (+0x124) is not initialized here, although phase 2
@@ -145,6 +146,7 @@ CRaceMarkers::~CRaceMarkers() {
 
 // Address: 0x0010AF10
 // Status: matching
+// Quality: stand-in (the mission, player states and players reached through padded view structs, and a made-up class cast over g_CarriedBall to call a folded getter)
 // The four marker compares of the ball's team are a loop (fully unrolled by VC7); written out they
 // let the scheduler store the team before the player.
 // Phase 0 counts the players that have a character (all the controllers with the same flag of the

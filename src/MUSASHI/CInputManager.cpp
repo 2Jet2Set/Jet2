@@ -871,6 +871,7 @@ HRESULT __stdcall CInputManager::PollDevices(UINT * deviceCount, UINT * objectCo
 
 // Defined behind its first user: QueryInterface waits a pass for it and comes out behind the vector's size() and
 // empty(), as in the image (Controller the same).
+// Layout: stand-in (the inline helper is defined behind its users, only to delay the function that first calls it)
 static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }

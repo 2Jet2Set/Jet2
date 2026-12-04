@@ -21,6 +21,7 @@ extern UINT g_PlayerSoundFileMap[24];  // the sound effect file of each player
 
 // Address: 0x00031450
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Initializer of the current players: starts with the first slot.
 BOOL FileManager::initCurrentPlayer(UINT id) {
 	FileManagerPlayers * self = (FileManagerPlayers *)this;
@@ -33,6 +34,7 @@ BOOL FileManager::initCurrentPlayer(UINT id) {
 
 // Address: 0x00031480
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkCurrentPlayer(UINT id) {
 	FileManagerPlayers * self = (FileManagerPlayers *)this;
 	return self->currentPlayersReading == 0;
@@ -40,6 +42,7 @@ BOOL FileManager::checkCurrentPlayer(UINT id) {
 
 // Address: 0x00031490
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
 // Initializer of a player: when the player is loaded already, marks it as in use
 // (returns FALSE: nothing to read); else starts the read of a new one.
 BOOL FileManager::initPlayer(UINT id) {
@@ -63,6 +66,7 @@ BOOL FileManager::initPlayer(UINT id) {
 
 // Address: 0x00031500
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkPlayer(UINT id) {
 	FileManagerPlayers * self = (FileManagerPlayers *)this;
 	LoadedCharacter * node = self->characters;
@@ -77,6 +81,7 @@ BOOL FileManager::checkPlayer(UINT id) {
 
 // Address: 0x00031530
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 LoadedSharedAnims * FileManager::GetLoadedSharedAnims(UINT id) {
 	FileManagerPlayers * self = (FileManagerPlayers *)this;
 	LoadedSharedAnims * node = self->sharedAnims;
@@ -91,6 +96,7 @@ LoadedSharedAnims * FileManager::GetLoadedSharedAnims(UINT id) {
 
 // Address: 0x00031560
 // Status: matching
+// Quality: stand-in (the motion data taken at a bare + 8 past its entry, and the table bounds as bare numbers)
 // Relocates the animations file (D:\Media\Player\<size>.bin) of a size class: four
 // sections, each a table of entries (the offsets in the entries become
 // pointers): the first and the fourth hold one block (kept at 0x530 and 0x534
@@ -171,6 +177,7 @@ void FileManager::ParseSharedAnims(void * buf, LoadedSharedAnims * anims) {
 
 // Address: 0x00031750
 // Status: matching
+// Quality: stand-in (the motion data taken at a bare + 8 past its entry, and the table bounds as bare numbers)
 // Relocates the .bin of a player (D:\Media\Player\<name>.bin): the same four
 // sections as the animations file, kept at 0x640, 0x644, 0x11C and 0x648 of the
 // record; the first and the fourth sections are laid out as in the animations
@@ -248,7 +255,7 @@ void FileManager::ParsePlayerBin(void * buf, LoadedCharacter * character) {
 
 // Address: 0x00031950
 // Status: matching
-// Quality: stand-in (volatile)
+// Quality: stand-in (the model's flags read through a volatile cast, to keep the read ahead of the test of j; single members indexed as arrays)
 // Builds the player from its .dat (D:\Media\Player\<name>.dat): ten sections.
 // Even sections copy their entries (0: 13 blocks at 0x50, 2: 0xB8, 4: 0xC0,
 // 6: ten at 0xC8) and the odd ones build a model from each entry over the copy
@@ -539,6 +546,7 @@ void FileManager::ParsePlayerDat(void * charDatBuf, LoadedCharacter * character)
 
 // Address: 0x000320A0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
 // Reader of the current players: for each of the four slots (the characters in the
 // globals eGLOBAL_CHARID_P1 on) that is not loaded yet, reads the animations of the
 // size class unless another player holds them, the .bin and the .dat, and the sound
@@ -698,6 +706,7 @@ BOOL FileManager::readCurrentPlayer() {
 
 // Address: 0x00032610
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Getter of the player files (eFILETYPE_PLAYER and CURRENT_PLAYER share it): finds the
 // loaded player (by the id, else by the low byte of the ids, which carry a flag in
 // bit 8) and its shared animations, and returns what the kind y asks for, taking
@@ -784,6 +793,7 @@ haveAnims:
 
 // Address: 0x00032790
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Free function of the player files: drops the reads in progress (the animations and the
 // player being read, with the references and sound effect users they took), and the
 // players of the slots that nobody asked for with the initializer of a player. Both
@@ -988,6 +998,7 @@ void FileManager::freeCurrentPlayer(UINT id) {
 
 // Address: 0x00032C70
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the records allocated by numbers that are their sizeof)
 // Reader of one player (eFILETYPE_PLAYER): the same steps as readCurrentPlayer for the
 // player the initializer queued. A character id with bit 8 set (a player that has no
 // shared animations) skips the animations; the tables are indexed by the low byte.

@@ -12,6 +12,7 @@ versions (kind 0, 1 and 2) with a state function each.
 
 // The camera of the owner's player (found by the id at CMissionWindow::cameraId); only
 // the fields read by the draw are named
+// Layout: stand-in (the player's camera seen through pads to the members the huds read)
 struct HudCameraView : CActBase {
 	float  position[3];                 // 0x44, LookAt from
 	BYTE   pad_0x50[0x5C - 0x50];

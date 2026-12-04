@@ -1,6 +1,7 @@
 /* JSRF Decompilation: JSRF/data_00222688.cpp
 Data only: tables used from several objects, between the data of two others.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 #include "Menu/CPausePage.hpp"
 
 
@@ -54,6 +55,7 @@ D3DVECTOR g_pausePositionsSpanish[6] = {
 	{ 32.0f, -19.37172f, -8.860849f }
 };
 
+// Layout: stand-in (externs of the five tables behind their definitions)
 extern D3DVECTOR g_pausePositionsJapanese[6];
 extern D3DVECTOR g_pausePositionsEnglish[6];
 extern D3DVECTOR g_pausePositionsFrench[6];

@@ -1,6 +1,7 @@
 /* JSRF Decompilation: JSRF/data_001F8C38.cpp
 Data only: tables used from several objects, between the data of two others.
 */
+// Layout: stand-in (data in a file named by its address; which object defines it is not known)
 #include "Files/SaveData.hpp"
 
 

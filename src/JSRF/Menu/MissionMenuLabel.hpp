@@ -21,6 +21,7 @@ extern char * * g_modeTextsByLanguage[];
 void FillPauseSummary(struct MissionStats * out);
 
 // The parent (a window of the mission manager): the mode it is in, at 0xE0
+// Layout: stand-in (a view of the parent with one member behind a pad; the parent has a class of its own)
 struct MissionMenuView : CActBase {
 	BYTE  pad_0x44[0xE0 - 0x44];
 	UINT  mode;       // 0xE0, the text and the sprite that show

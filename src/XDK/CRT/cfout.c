@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* __dtold and _fltout2. fpw32/conv/cfout.c
    (multithread build). The decimal conversion $I10_OUTPUT is another object. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef short s_short;

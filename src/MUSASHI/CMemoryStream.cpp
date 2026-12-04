@@ -443,6 +443,7 @@ HRESULT __stdcall CMemoryStream::ReadToMemory(void * dest, DWORD size, DWORD * d
 
 // Address: 0x001756E0
 // Status: matching
+// Quality: stand-in (the low word of the destination's position is read through a pointer cast in the loop and by a plain cast behind it, to steer the order of the add)
 // The same read into another stream: writes the data at its current position, then the fill bytes
 // of the silent ranges over the parts they cover, and pads to the block alignment. Written like
 // 0x001754C0 (conditional-expression clipping, begin()/end() loop, operand order of the
@@ -631,6 +632,7 @@ static inline void splitRange(SilentRange * node, SilentRange * rest, const Sile
 
 // Address: 0x00175DC0
 // Status: matching
+// Quality: stand-in (the split of a node goes through a helper made for it that takes the node's start by value, only to order the loads and stores)
 // Slot 15: takes a range away from the list: a node that lies inside the range is erased, one that
 // overlaps its start or its end is trimmed; for a range inside a node the original makes a new node
 // from the node's end to the range's end and then cuts the node itself down to its start (the new

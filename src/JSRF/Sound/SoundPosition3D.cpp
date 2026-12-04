@@ -24,6 +24,7 @@ void CTrtSoundXbox::SetPosition3D(UINT id, UINT index, D3DVECTOR * position, int
 
 // Address: 0x00118A60
 // Status: matching
+// Quality: stand-in (the camera's position read at the raw offset 0x44)
 // Starts the 3D position of the sound of a handle: the given position, or the player camera's
 // (the origin without one). A sound farther than ten times its range from the listener is
 // stopped instead.

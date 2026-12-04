@@ -20,6 +20,7 @@ void SetupModelSlot(StageObjFile * file, UINT index, ProgressNode * nodes);
 
 // Address: 0x00036AF0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Binds model data to every record with the section's model index.
 void BindEffectModels(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
@@ -34,6 +35,7 @@ void BindEffectModels(EffectRecord * records, FileSection * file) {
 
 // Address: 0x00036B50
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Relocates and binds the sprite section of each effect record.
 void BindEffectSprites(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
@@ -83,6 +85,7 @@ static inline BOOL createRecord(int index, FileSectionEntry * data, EffectRecord
 
 // Address: 0x00036C20
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Loads shared effect records and increments their reference counts. The file
 // buffer is always freed, even when this effect id was already loaded.
 void LoadEffects(int id, void ** buf) {
@@ -131,6 +134,7 @@ void LoadEffects(int id, void ** buf) {
 
 // Address: 0x00036E60
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Retains the .bin and binds its model and sprite data to the shared records.
 void RetainEffectBin(int id, void ** buf) {
 	if (g_effectFileStates[id].loaded) { VirtualFree(*buf, 0, 0x8000); *buf = NULL; return; }
@@ -193,6 +197,7 @@ void ReleaseEffects(int id) {
 
 // Address: 0x000370A0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this, and the file chosen by ((id != 5) - 1 & 0x13) + 6)
 // Reads the effect files one step per call: the shared effect file 6 (or 25
 // for the id 5), then the file of the id, then the common sound effect file.
 BOOL FileManager::readEffect() {
@@ -260,6 +265,7 @@ BOOL FileManager::readEffect() {
 
 // Address: 0x00037370
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees the sound effects and the effect files of the current id when loaded.
 void FileManager::freeEffect(UINT id) {
 	EffectView * self = (EffectView *)this;
@@ -274,6 +280,7 @@ void FileManager::freeEffect(UINT id) {
 
 // Address: 0x000373C0
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Returns TRUE like the other init functions of its table (0x38DA0): the 1 of the return
 // is shared with the stores and takes eax, which leaves edx to the argument.
 // Starts a stage object read of the file number: the kind selects the group
@@ -301,6 +308,7 @@ BOOL FileManager::initStageObj(UINT id) {
 
 // Address: 0x00037450
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 BOOL FileManager::checkStageObj(UINT id) {
 	StageObjView * self = (StageObjView *)this;
 	for (StageObjFile * file = self->list; file != NULL; file = file->next) {
@@ -311,6 +319,7 @@ BOOL FileManager::checkStageObj(UINT id) {
 
 // Address: 0x00037480
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 void * FileManager::getStageObj(UINT kind, UINT y, UINT z) {
 	StageObjView * self = (StageObjView *)this;
 	for (StageObjFile * file = self->list; file != NULL; file = file->next) {
@@ -331,6 +340,7 @@ void * FileManager::getStageObj(UINT kind, UINT y, UINT z) {
 
 // Address: 0x00037550
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Reads StgObj<n><m>.bin and .dat of one stage object file, one step per call:
 // every section becomes a table in the object (the .bin sections are relocated
 // where they need it, the .dat sections are the textures and the models, which
@@ -706,6 +716,7 @@ self->pending->bin5 = (void **)operator new(section->count << 2);
 
 // Address: 0x00038090
 // Status: matching
+// Quality: stand-in (FileManager's members reached through a view struct cast over this)
 // Frees the stage object file being read (and the file buffer of the read) and
 // then the one with the id from the list: the tables in the reverse order of the
 // reader, the models by their deleting destructor, the textures by their handles.

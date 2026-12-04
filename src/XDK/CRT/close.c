@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _close and _close_lk. lowio/close.c
    (multithread build). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 #define EBADF 9
 #define FOPEN 0x01

@@ -495,6 +495,7 @@ struct CMission : CActBase {
 	DWORD  playerFieldsSet;                    // 0x1038, setManyPlayerStateFieldsToOne ran this frame
 	UINT   activeController;                   // 0x103C
 	union {
+		// Layout: stand-in (one pointer declared as two types, a partial and a full view of the bin)
 		struct MissionBin * missionBin;        // 0x1040, the partial view of PlayerHelpers.hpp
 		MissionBinLayout *  layout;            //   and the full one the runner reads
 	};
@@ -682,6 +683,7 @@ struct CMission : CActBase {
 
 // The mission manager (0xB0 bytes): CMissionManager keeps its fields opaque.
 struct CMissionManager : CActBase {
+	// Layout: stand-in (an opaque array that only sizes the manager; its fields live in a separate view struct)
 	UINT unknown[27];
 
 	virtual ~CMissionManager();
@@ -698,6 +700,7 @@ struct CMissionManager : CActBase {
 
 // The mission manager's fields (0xB0 bytes with the same layout).
 // The methods are CMissionManager's own; they reach the fields through this view.
+// Layout: stand-in (a second declaration of the manager's layout, cast over it)
 struct MissionManagerFields : CActBase {
 	UINT   execSwitchValue;       // 0x44
 	BOOL   titleFileLoaded;       // 0x48, the title file FileFree'd by the destructor
@@ -768,12 +771,14 @@ struct CCharacterSelect : CActBase {
 
 // Partial view of the action found through CMissionChild1's target
 // (m_ActID at +0x8, then an ActID at +0x8D4 naming the object below).
+// Layout: stand-in (a padded view cast over another class to reach one member)
 struct CMissionChild1Target : CActBase {
 	BYTE   pad_0x44[0x8D4 - 0x44];
 	eACTID linkedActID;
 };
 
 // Partial view of the object CMissionChild1Target::linkedActID names.
+// Layout: stand-in (a padded view cast over the player to reach its members)
 struct CMissionChild1Subject : CActBase {
 	BYTE      pad_0x44[0xCA4 - 0x44];
 	float     origin[3];
@@ -951,6 +956,7 @@ struct MissionManagerChildEB : CActBase {
 
 // The folded body GetFirstDWORDMember (0x000149D0, mov eax,
 // [ecx]) called on g_SaveData
+// Layout: stand-in (a class made up to call a folded getter on g_SaveData)
 struct SaveDataFoldedGetter {
 	DWORD GetFirstDWORDMember();
 };

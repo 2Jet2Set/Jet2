@@ -77,6 +77,7 @@ CFlagListAllocated::~CFlagListAllocated() {
 
 // Address: 0x0003BBA0
 // Status: matching
+// Quality: stand-in (the thirtieth is written as its rounded decimal 0.033333335f)
 // The flag whose turn it is becomes live and is queried for the player's
 // collider. A taken flag shrinks and fades for thirty frames, then is gone.
 void CFlagListAllocated::Exec0Default() {

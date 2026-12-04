@@ -9,6 +9,7 @@ own, does not include it, so the game's units see the declarations they always d
 struct D3DSurface;
 
 // The presentation parameters of a device
+// Layout: stand-in (a cut-down hand-made copy of the SDK header's types, with handles and enums as plain words)
 struct D3DPRESENT_PARAMETERS {
 	UINT         BackBufferWidth;
 	UINT         BackBufferHeight;

@@ -19,6 +19,7 @@ int CPlayerBadges::RemainderOfTen(int number) {
 
 // Address: 0x0010C2B0
 // Status: matching
+// Quality: stand-in (the parameter ActFlag reused as the player counter)
 // The choice between the two badge-type loops is a second switch (cases 5 and 6, default): an if
 // on the same value lets VC7 thread the first switch's cases past the test, which changes the
 // block layout and the registers of the whole function. The player counter reuses the parameter
@@ -299,6 +300,7 @@ void CPlayerBadges::Exec0Default() {
 
 // Address: 0x0010CA60
 // Status: matching
+// Quality: stand-in (the scaled place computed twice into float locals, for the order of the stores)
 // Draws the badges in phase 2: the plate tinted with the colour of the badge, the icon of the
 // character scaled down beside it, and the two digits of the number from the quad object.
 // The corners of a digit are written from the first one, which keeps y in its stack slot ahead of

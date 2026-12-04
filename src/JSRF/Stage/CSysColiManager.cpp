@@ -29,6 +29,7 @@ this. The same holds for PointsBounds, GrowSphere and the other helpers here.
 
 // The scratch pad (SaveData.hpp has the union)
 union ScratchPad;
+// Layout: stand-in (the scratch pad declared again here, aligned, over an incomplete type)
 extern __declspec(align(32)) ScratchPad g_scratchPad;
 
 float __cdecl IntersectPlanes(float * out, float * planeA, float * planeB);
@@ -57,6 +58,7 @@ extern UINT g_boxEdgeCorners[24];
 
 // Address: 0x00016040
 // Status: matching
+// Quality: stand-in (the nine buffer sizes are counts times record sizes written as numbers, and the strides are 0x10 cast to pointers)
 // Allocates the result and trace buffers and sets the empty lists.
 CSysColiManager::CSysColiManager() {
 	this->stageCollisionQueryResults = (StageCollisionQueryResult *)operator new(0x60AE0);
@@ -357,6 +359,7 @@ void CSysColiManager::RunQueries() {
 
 // Address: 0x000169D0
 // Status: matching
+// Quality: stand-in (the spheres are float pointers with the radius at [3])
 // Whether two spheres (x, y, z, radius) touch; depth, when given, gets the
 // sum of the radii minus the distance of the centres.
 BOOL CSysColiManager::SpheresTouch(float * sphereA, float * sphereB, float * depth) {
@@ -372,6 +375,7 @@ BOOL CSysColiManager::SpheresTouch(float * sphereA, float * sphereB, float * dep
 
 // Address: 0x00016A30
 // Status: matching
+// Quality: stand-in (the capsule is a float pointer with its tip at + 3 and its radius at [6])
 // Whether a sphere (x, y, z, radius) touches a capsule (two end points, then
 // the radius at +0x18); depth gets the distance to the capsule's axis, or to
 // the nearer end sphere's centre test.
@@ -422,6 +426,7 @@ UINT g_boxEdgeCorners[24] = { 0, 1, 1, 2, 2, 3, 3, 0, 0, 4, 1, 5, 2, 6, 3, 7, 4,
 
 // Address: 0x00016B40
 // Status: matching
+// Quality: stand-in (the sum starts from zeros stored through int casts, and planes and spheres are float arrays read by index)
 // Whether a sphere touches a convex box given by its 8 corners: through the
 // bounding sphere of the corners first, then a corner inside the sphere, the
 // sphere centre behind all 12 face planes, a face the centre projects onto
@@ -494,6 +499,7 @@ BOOL CSysColiManager::SphereTouchesBox(float * sphere, D3DVECTOR * corners, floa
 
 // Address: 0x00016DA0
 // Status: matching
+// Quality: stand-in (the capsules are float pointers with the tip at + 3 and the radius at [6])
 // Whether two capsules (two end points, radius at +0x18) touch: the closest
 // points of their axes (DistanceBetweenLines) within the sum of the radii, both on
 // their segments, or else an end sphere of either one touching the other
@@ -545,6 +551,7 @@ BOOL CSysColiManager::CapsulesTouch(float * capsuleA, float * capsuleB, float * 
 
 // Address: 0x00016F40
 // Status: matching
+// Quality: stand-in (the capsule is a float pointer read at [4], [5] and [6], and the sum starts from zeros stored through int casts)
 // Whether a capsule (two end points, radius at +0x18) touches a convex box
 // given by its 8 corners: the bounding spheres first, then an end sphere of
 // the capsule against the box, the capsule axis through a face, or a box edge
@@ -617,6 +624,7 @@ BOOL CSysColiManager::CapsuleTouchesBox(float * capsule, D3DVECTOR * corners, fl
 
 // Address: 0x00017220
 // Status: matching
+// Quality: stand-in (the sums start from zeros stored through int casts, and the planes' normals are read at [4] of float rows)
 // Whether two convex boxes, each given by its 8 corners, touch: a corner of
 // one inside all the face planes of the other, or an edge of one through a
 // face of the other. The bounding spheres of the corners are computed but not
@@ -715,6 +723,7 @@ BOOL CSysColiManager::BoxesTouch(D3DVECTOR * cornersA, D3DVECTOR * cornersB, flo
 
 // Address: 0x00017670
 // Status: matching
+// Quality: stand-in (the node is nine header words copied one by one, with its links written as words 10 and 11)
 // *cursor is advanced in each branch (the original reloads it for the child
 // link), and the node pointer is taken before the first header store.
 // Copies a tree of collision parts (a node of nine words, the part, its
@@ -770,6 +779,7 @@ void CSysColiManager::CopyCollisionTree(CollisionTreeCopy * * cursor, CollisionT
 
 // Address: 0x00017860
 // Status: matching
+// Quality: stand-in (0x30 and 0x34 are the sizes of the node and its block)
 // The bytes the copy of CopyCollisionTree takes.
 int CSysColiManager::CollisionTreeSize(CollisionTreeNode * node) {
 	int size = 0;

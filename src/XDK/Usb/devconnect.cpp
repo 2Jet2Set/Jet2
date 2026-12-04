@@ -18,6 +18,7 @@ IUsbDevice, CDeviceTree, 0x001BF6A3-0x001BF9E8.
 #include "segments.h"
 #include "usb.h"
 
+// Layout: stand-in (the kernel's and the stack's functions declared by hand in the file; the drivers' headers declare them)
 extern "C" {
 __declspec(dllimport) BOOLEAN __stdcall KeCancelTimer(KTIMER *Timer);
 __declspec(dllimport) BOOLEAN __stdcall KeSetTimer(KTIMER *Timer, LARGE_INTEGER DueTime, KDPC *Dpc);
@@ -39,6 +40,7 @@ void __stdcall USBD_DeviceAbortEnum(URB *Urb, IUsbDevice *Device);
 
 // Address: 0x001BF6A3
 // Status: matching
+// Quality: stand-in (the unused node type and the no-link index are bare numbers)
 IUsbDevice::IUsbDevice()
 {
     m_Type = 0xFF;
@@ -49,6 +51,7 @@ IUsbDevice::IUsbDevice()
 
 // Address: 0x001BF6B5
 // Status: matching
+// Quality: stand-in (the unused node type is a bare number)
 void CDeviceTree::FreeDevice(IUsbDevice *Device)
 {
     UCHAR index = (UCHAR)(Device - m_Devices);
@@ -60,6 +63,7 @@ void CDeviceTree::FreeDevice(IUsbDevice *Device)
 
 // Address: 0x001BF6E7
 // Status: matching
+// Quality: stand-in (the no-link index is a bare number, and the accessor is an inline defined behind its callers)
 inline IUsbDevice *IUsbDevice::GetParent() const
 {
     if (m_Parent != 0x80) {
@@ -70,6 +74,7 @@ inline IUsbDevice *IUsbDevice::GetParent() const
 
 // Address: 0x001BF6FE
 // Status: matching
+// Quality: stand-in (the no-link index is a bare number, and the accessor is an inline defined behind its callers)
 inline IUsbDevice *IUsbDevice::GetFirstChild() const
 {
     if (m_FirstChild != 0x80) {
@@ -80,6 +85,7 @@ inline IUsbDevice *IUsbDevice::GetFirstChild() const
 
 // Address: 0x001BF715
 // Status: matching
+// Quality: stand-in (the no-link index is a bare number, and the accessor is an inline defined behind its callers)
 inline IUsbDevice *IUsbDevice::GetSibling() const
 {
     if (m_Sibling != 0x80) {
@@ -90,6 +96,7 @@ inline IUsbDevice *IUsbDevice::GetSibling() const
 
 // Address: 0x001BF72C
 // Status: matching
+// Quality: stand-in (node types, the enumeration stage and the timer reason are bare numbers)
 void IUsbDevice::DeviceConnected(UCHAR PortNumber, UCHAR RetryCount)
 {
     IUsbDevice *device = g_DeviceTree.AllocDevice();
@@ -143,6 +150,7 @@ void __stdcall USBD_SetEnumWatchDog(void)
 
 // Address: 0x001BF815
 // Status: matching
+// Quality: stand-in (the stage and USBD_STATUS_LOWSPEED are bare numbers)
 void __stdcall USBD_DeviceEnumStagePre1(LONG Status, PVOID Context)
 {
     LARGE_INTEGER due;
@@ -162,6 +170,7 @@ void __stdcall USBD_DeviceEnumStagePre1(LONG Status, PVOID Context)
 
 // Address: 0x001BF866
 // Status: matching
+// Quality: stand-in (the stage and the timer reason are bare numbers)
 void __stdcall USBD_DeviceEnumStagePre4(URB *Urb, IUsbDevice *Device)
 {
     LARGE_INTEGER due;
@@ -211,6 +220,7 @@ void __fastcall USBD_FreeUsbAddress(USBD_HOST_CONTROLLER *HostController, UCHAR 
 
 // Address: 0x001BF8F6
 // Status: matching
+// Quality: stand-in (the host controller is reached by a raw offset back from the HCD extension)
 extern "C" void __stdcall USBD_DeviceConnected(PVOID HcdExtension, ULONG PortNumber)
 {
     USBD_HOST_CONTROLLER *hc = (USBD_HOST_CONTROLLER *)((UCHAR *)HcdExtension - 0x18);
@@ -220,6 +230,7 @@ extern "C" void __stdcall USBD_DeviceConnected(PVOID HcdExtension, ULONG PortNum
 
 // Address: 0x001BF90B
 // Status: matching
+// Quality: stand-in (the root hub's node type is a bare number)
 void __stdcall USBD_DeviceEnumStage0(void)
 {
     IUsbDevice *device = g_DeviceTree.m_CurrentEnum;
@@ -249,6 +260,7 @@ void IUsbDevice::ResetComplete(LONG status, PVOID Context)
 
 // Address: 0x001BF972
 // Status: matching
+// Quality: stand-in (node types are bare numbers)
 void IUsbDevice::RemoveComplete()
 {
     IUsbDevice *parent;
@@ -273,6 +285,7 @@ void IUsbDevice::RemoveComplete()
 
 // Address: 0x001BF9E8
 // Status: matching
+// Quality: stand-in (the composite node type is a bare number)
 void __stdcall USBD_CompleteDeviceDisconnected(IUsbDevice *Device)
 {
     if (Device->m_Type == 4) {

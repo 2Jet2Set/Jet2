@@ -78,6 +78,7 @@ extern char ** g_mainPageHints[5];
 
 // Address: 0x0011C070
 // Status: matching
+// Quality: stand-in (a float of the sprite is written by raw offset 0x58)
 void CMainPage::DrawListDefault(unsigned pass) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (pass) {

@@ -17,6 +17,7 @@ defined (inline destructor), as for g_DeathWarpManager.
 
 // Address: 0x00015130
 // Status: matching
+// Quality: stand-in (the step's volumes are untyped pointers, cast at every test)
 // Moves every member through the steps of every region. A region's record of
 // a member is made when the member is first tested against it and stays until
 // the region is freed. A step needs the member (position inside the volumes
@@ -259,6 +260,7 @@ void CSysChallengeRegionManager::RemoveMember(ChallengeMember * member) {
 
 // Address: 0x00015010
 // Status: matching
+// Quality: stand-in (the amount arrives as an int and is stored through an int cast of the float member)
 // Where the member is, what it is doing and how much it has gathered.
 void CSysChallengeRegionManager::SetMemberState(ChallengeMember * member, D3DVECTOR * position, int state, int amount) {
 	member->position = *position;
@@ -268,6 +270,7 @@ void CSysChallengeRegionManager::SetMemberState(ChallengeMember * member, D3DVEC
 
 // Address: 0x00015040
 // Status: matching
+// Quality: stand-in (a volume is stepped as twelve vectors)
 // Whether the point is inside one of the volumes. Ignores this.
 BOOL CSysChallengeRegionManager::IsInsideVolumes(D3DVECTOR * point, D3DVECTOR * volumes, UINT count) {
 	for (UINT i = 0; i < count; i++) {

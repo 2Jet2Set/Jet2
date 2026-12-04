@@ -826,6 +826,7 @@ void CPathEnemy::FallAway_MAYBE() {
 
 // Address: 0x000C8300
 // Status: matching
+// Quality: stand-in (the fade is stored through DWORD views from a DWORD zero local, in both arms, only for the registers of the calls behind it)
 // The scale store is written in both arms of the step test (as in
 // CHoverMember_MAYBE::State18); one store of a selected local after the test
 // shifts the registers of the vtable load and of SetDeleteChild's argument.
@@ -916,6 +917,7 @@ found:
 
 // Address: 0x000C8F30
 // Status: matching
+// Quality: stand-in (a goto from the contact of kind 0 into the arm of kind 2, to share its bounce code)
 void CPathEnemy::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR forward;

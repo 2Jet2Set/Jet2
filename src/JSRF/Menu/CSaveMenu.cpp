@@ -432,6 +432,7 @@ static __forceinline BOOL anyHeld(UINT mask) {
 
 // Address: 0x000689A0
 // Status: matching
+// Quality: stand-in (both pad loops leave through a goto to one store at the end of the function, for where that block lands)
 // Both controller loops jump to one `found` exit at the end of the function;
 // VC7 lays that block out after its last predecessor, the second loop, as in
 // the original. A store and return in each loop was laid out after the first.
@@ -878,6 +879,7 @@ char * saveScreenMessagesEs[11] = {
 
 extern char ** saveScreenMessages[5];
 // Address: 0x001FBB68
+// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** saveScreenMessages[5] = {
 	(char * *)saveScreenMessagesJa,
 	(char * *)saveScreenMessagesEn,
@@ -987,6 +989,7 @@ extern char * ioMessagesFr[15];
 extern char * ioMessagesDe[15];
 extern char * ioMessagesEs[15];
 // Address: 0x001FBCA8
+// Layout: stand-in (the five tables are cast to the type they decay to)
 char ** ioMessages[5] = {
 	(char * *)ioMessagesJa,
 	(char * *)ioMessagesEn,

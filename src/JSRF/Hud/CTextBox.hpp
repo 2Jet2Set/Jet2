@@ -36,6 +36,7 @@ struct CChoiceBox;
 
 // What the message box reads of its owner (the action that created it, found by
 // getParentAction): a word of flag bits at 0x80, and a function at 0x000FDDF0
+// Layout: stand-in (CMessageWindow seen through a pad, its row typed void *)
 struct CMessageWindowOwner : CActBase {
 	UINT pad_0x44[0x0E];
 	void * tableObject_MAYBE;   // 0x7C, the object ReadMissionTable reads a row for

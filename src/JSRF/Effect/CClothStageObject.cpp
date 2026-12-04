@@ -255,6 +255,7 @@ void CClothStageObject::DrawListDefault(unsigned phase) {
 
 // Address: 0x000AE660
 // Status: matching
+// Quality: stand-in (the object manager read through a view struct cast over the action)
 // Symbol: ?DrawListEvent@CClothStageObject@@UAEXI@Z
 // Slot 6: the surviving copy of the identical inline bodies of many classes
 // (CFallingStageObjects, CSparks, CSwingDoors_MAYBE and others). Draws only without

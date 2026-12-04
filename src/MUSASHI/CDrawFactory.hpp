@@ -32,6 +32,7 @@ struct CDrawFactory {
 
 	CDrawFactory() : refCnt(0) {}
 	~CDrawFactory() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 	// The destructor body: called as Shutdown(this) with the object on the stack, and not as
 	// a destructor.

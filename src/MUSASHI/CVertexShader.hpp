@@ -29,6 +29,7 @@ struct CVertexShader {
 	CVertexShader() : declaration(0), vertexSize(0), streamCount(1), refCount(0) {
 	}
 	~CVertexShader() {}
+	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
 
 	virtual HRESULT __stdcall QueryInterface(const IID * iid, void * * out);   // 0x0014E200

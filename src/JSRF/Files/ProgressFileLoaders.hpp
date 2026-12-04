@@ -15,6 +15,7 @@ this, no code).
 #include "FileManager.hpp"
 
 // The part of FileManager that the Progress loaders use (a view of this)
+// Layout: stand-in (a second view of FileManager, padded up to the Progress loaders' members, which are FileManager's own)
 struct FileManagerProgress : CActBase {
 	BYTE        pad_0x44[0x17F4 - 0x44];
 	Progress *  progressObjects[3]; // 0x17F4, built from the first three sections of Progress.dat

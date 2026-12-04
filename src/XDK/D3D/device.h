@@ -10,6 +10,7 @@
 #ifndef NULL
 #define NULL 0
 #endif
+// Layout: stand-in (the SDK's macros and the runtime's memcpy are defined by hand; the debug macros are stubs)
 #define WINAPI __stdcall
 #define D3DFASTCALL __fastcall
 #define COUNT_API(x) ((void)0)
@@ -111,6 +112,7 @@ struct PUSHBUFFERFIXUPINFO
 
 #include "../hal.h"
 
+// Layout: stand-in (a hand-made copy of the kernel's event header)
 struct KEVENT_HEADER
 {
     BYTE Type, Absolute, Size, Inserted;
@@ -164,6 +166,7 @@ struct VertexShader
     VertexShaderSlot Slot[16];
     DWORD ProgramAndConstants[1];
 };
+// Layout: stand-in (a partial layout: unknown stretches are char padding and the kernel's interrupt and DPC objects are byte arrays)
 class CMiniport
 {
 public:
@@ -309,6 +312,7 @@ public:
     void ShutdownEngines();
 };
 
+// Layout: stand-in (a partial layout: unknown stretches are char padding, and HwGet reads the control block at a raw offset)
 class CDevice
 {
 public:
@@ -502,6 +506,7 @@ extern const float KELVIN_BORDER;
 #define AV_OPTION_ENABLE_LUMA_FILTER 14
 #define UserRequest 6
 #define UserMode 1
+// Layout: stand-in (kernel imports and their constants declared by hand; the library's source has them from the kernel headers)
 extern "C" __declspec(dllimport) LONG WINAPI KeWaitForSingleObject(void *Object, int WaitReason, int WaitMode, BOOL Alertable, void *Timeout);
 extern "C" __declspec(dllimport) LONG WINAPI AvSendTVEncoderOption(void *RegisterBase, ULONG Option, ULONG Value, ULONG *Result);
 extern "C" void * __cdecl memset(void *, int, unsigned int);

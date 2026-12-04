@@ -15,6 +15,7 @@ and its destructor).
 
 // Address: 0x000F7280
 // Status: matching
+// Quality: stand-in (the float frame cleared through a DWORD cast)
 CAnimatedSprite::CAnimatedSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->sprite = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x103);
@@ -36,6 +37,7 @@ CAnimatedSprite::~CAnimatedSprite() {
 
 // Address: 0x000F7390
 // Status: matching
+// Quality: stand-in (the float frame cleared through a DWORD cast)
 // Steps the frame and wraps it after the last frame of the animation.
 void CAnimatedSprite::Exec0Default() {
 	if (this->animation != NULL) {
@@ -48,6 +50,7 @@ void CAnimatedSprite::Exec0Default() {
 
 // Address: 0x000F73D0
 // Status: matching
+// Quality: stand-in (g_CarriedBall read through another class's getter by a cast)
 // Draws the sprite at the point that g_CarriedBall gives (pass 0 only), lit
 // from the front.
 void CAnimatedSprite::DrawListDefault(unsigned phase) {

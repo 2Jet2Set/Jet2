@@ -99,6 +99,7 @@ void CEndingPictures::Exec0Default() {
 
 // Address: 0x00072370
 // Status: matching
+// Quality: stand-in (the loop is a down-counter beside a walking pointer, cast to its own type)
 void CEndingPictures::CreateQuads() {
 	CQuadBatch ** out = g_endingPictureQuads;
 	for (int n = 10; n != 0; n--) {
@@ -264,6 +265,7 @@ void CEndingPictures::DrawListDefault(unsigned phase) {
 UINT g_playerPadGlobalIds[4] = { 0x1bc, 0x1bd, 0x1be, 0x1bf };
 
 // Address: 0x0020CE20
+// Layout: stand-in (two rectangles as eight words)
 DWORD g_screenRects_MAYBE[8] = {
 	0, 0, 0x280, 0x1e0, 0, 0, 0x280, 0x1e0
 };

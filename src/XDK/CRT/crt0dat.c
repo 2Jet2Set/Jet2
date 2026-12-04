@@ -2,6 +2,7 @@
 /* _lockexit, _unlockexit, doexit, exit, _exit, _cexit and _c_exit. startup/crt0dat.c (_XBOX, multithread build); exit, _cexit and _c_exit are not
    part of this program (unused functions of libcmt's crt0dat.obj, dropped by /OPT:REF).
    doexit is static and keeps its retcaller argument in ebx. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define NULL 0
 #define TRUE 1
 #define _EXIT_LOCK1 8

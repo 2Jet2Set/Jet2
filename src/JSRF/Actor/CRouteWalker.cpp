@@ -23,6 +23,7 @@ destructor, so it is in the header.
 #include "CRouteWalker.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // Address: 0x000CC620
@@ -659,6 +660,7 @@ void CRouteWalker::JoinChain() {
 
 // Address: 0x000CC270
 // Status: matching
+// Quality: stand-in (the two steps and the origin are members of an anonymous union, only so they share stack storage)
 // The query steps and the later transformed origin share the same stack
 // storage. Declaring the steps at entry also preserves the member-copy order.
 // Queues the two collision queries of a frame, a box around the step of the

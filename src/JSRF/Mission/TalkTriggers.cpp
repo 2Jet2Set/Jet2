@@ -16,6 +16,7 @@ inline BOOL IsRegionVisible(CStageRegions * regions, int id) {
 
 // Address: 0x0006C360
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Lists the sorted objects (type 1) of the visible regions by depth (radix
 // sort on the float bits) and returns the nearest depth.
 float StageBin::ListSorted() {
@@ -60,6 +61,7 @@ float StageBin::ListSorted() {
 
 // Address: 0x0006C540
 // Status: matching
+// Quality: stand-in (the entries sized by a bare 0x48 where sizeof(TalkEntry) belongs)
 // Adds a copy of a talk character to the list; returns its id.
 int CTalkRegistry::AddTalkCharacter(TalkCharacter * talkChar, int talkCharIndex, int talkEvent) {
 	TalkCharacterNode * character = (TalkCharacterNode *)operator new(sizeof(TalkCharacterNode));
@@ -126,6 +128,7 @@ void CTalkRegistry::ClearTriggers() {
 
 // Address: 0x0006C6E0
 // Status: matching
+// Quality: stand-in (gotos into the bodies of if blocks that only shape the code)
 // Tests every trigger against every talk character's regions.
 void CTalkRegistry::calledDuringExec() {
 	for (TalkCharacterNode * character = this->characters; character != NULL; character = character->next) {

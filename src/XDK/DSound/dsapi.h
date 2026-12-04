@@ -4,6 +4,7 @@
  and adjusted to the layout of the 4134 XBE (retail: no CValidObject
    signature, four keep-alive buffers). Object sizes and offsets were checked
    against the XBE. */
+// Layout: stand-in (a cut-down header: SDK structures squeezed onto single lines, kernel types under changed names and hand-made basic macros stand for the library's and the SDK's headers)
 #ifndef DSOUND_DSAPI_H
 #define DSOUND_DSAPI_H
 #include "../Win32.h"

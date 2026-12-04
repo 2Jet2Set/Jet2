@@ -230,6 +230,7 @@ CMotionTrailStrip::~CMotionTrailStrip() {
 
 // Address: 0x000CFCE0
 // Status: matching
+// Quality: stand-in (the closing pair's floats copied as DWORDs through casts, and the byte count as a bare number)
 // Draws the strip: a ribbon of two vertices per point (and a closing pair),
 // written in the scratch pad and copied into the buffer. The closing pair
 // copies its position a word at a time: the vertex pointer is read again for
@@ -309,6 +310,7 @@ void CMotionTrailStrip::DrawStrip() {
 
 // Address: 0x000CFFE0
 // Status: matching
+// Quality: stand-in (the address of an assignment taken into a pointer to keep a null test)
 // VC7 treats a pointer it has dereferenced as non-null and drops a later test of it, so the copy is one expression and
 // the store goes through the address temporary (mov eax,ebx): that keeps test ebx,ebx.
 // Extends the trail by a point (1.62 along the direction), turning the

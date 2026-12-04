@@ -357,6 +357,7 @@ void CEffectBody::LateUpdate_MAYBE() {
 
 // Address: 0x000F0F70
 // Status: matching
+// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else)
 // Slot 2: poses the models with the scales and the words (the second model,
 // or the third one when the owner is given up, with the animations 20 and
 // 21), then draws the tags and the sound point at the owner's place.
@@ -404,6 +405,7 @@ void CEffectBody::Draw(unsigned phase) {
 
 // Address: 0x000F1170
 // Status: matching
+// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else)
 // Slot 3: as slot 2, but only poses.
 void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 	if (phase == 0) {
@@ -767,6 +769,7 @@ void CEffectBody::Update() {
 
 // Address: 0x000F1FC0
 // Status: matching
+// Quality: stand-in (the body stored in the owner's walker through a cast to the state machine's class)
 // Makes the object and its state machine for a mission object and ends the
 // owner its sound callback.
 void __cdecl MakeEffectSequence(CFlock * owner) {

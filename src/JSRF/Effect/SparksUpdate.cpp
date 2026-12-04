@@ -32,6 +32,7 @@ inline void CSparks::DrawListFreezeCam(unsigned phase) {
 
 // Address: 0x000AB2A0
 // Status: matching
+// Quality: stand-in (every member reached through a local copy of this, and the arguments copied to locals, only to order the stores)
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
 // no code of their own. // The placement block handed to the factory MakeStageObjects is followed by the kind
@@ -141,6 +142,7 @@ CSparks::~CSparks() {
 
 // Address: 0x000AB740
 // Status: matching
+// Quality: stand-in (the first state picked by shifting flag bits, ((flags & 0x10000000))
 // Moves the sparks: state 0 sets one up (and falls through into state 1),
 // 1 waits for the collision queries, 3 lets it fall and spin until it comes
 // to rest, 8 lets it slide to a stop; states 3 and 8 then queue their

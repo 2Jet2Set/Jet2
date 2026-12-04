@@ -3,6 +3,7 @@
 #ifndef XAPIP_H
 #define XAPIP_H
 
+// Layout: stand-in (one hand-made header of types, constants and kernel prototypes stands for the SDK and kernel headers the library's files included)
 typedef unsigned char BYTE, UCHAR, BOOLEAN;
 typedef char CHAR;
 typedef unsigned short WORD, USHORT, WCHAR;

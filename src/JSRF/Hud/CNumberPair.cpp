@@ -10,6 +10,7 @@ destructor).
 
 // Address: 0x00103D60
 // Status: matching
+// Quality: stand-in (corners of the label copied through DWORD casts)
 // Makes the two numbers first and second of the owner ownerId. Without a quad object
 // (g_drawFactory refuses) the action deletes itself.
 CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int first, int second) :
@@ -102,6 +103,7 @@ void CNumberPair::Exec0Default() {
 
 // Address: 0x001040B0
 // Status: matching
+// Quality: stand-in (corners of the digits copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the digits of the two numbers as glyph quads and the label;
 // passes 2 and 7 sort the action in front. The two numbers use two glyph tables
 // (g_hudSlotGlyphs, g_hudDigitGlyphs) and two sizes (25x27, 16x19).

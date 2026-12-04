@@ -13,6 +13,7 @@ same object and are written by whoever takes the range from 0x001035C0.
 
 // Address: 0x00103040
 // Status: matching
+// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Makes the four strips (the frame, the two glyph strips and the digits) at the place of the
 // window of the player's camera layout. Without a quad object the action deletes itself.
 CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
@@ -114,6 +115,7 @@ CSummaryGlyphs_MAYBE::~CSummaryGlyphs_MAYBE() {
 
 // Address: 0x001035C0
 // Status: matching
+// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Follows the slot of the owner. Phase 0 reads the glyph again, phases 0 and 1 put the four
 // strips at the place of the window (as the constructor does), phase 3 deletes the action.
 void CSummaryGlyphs_MAYBE::Exec0Default() {

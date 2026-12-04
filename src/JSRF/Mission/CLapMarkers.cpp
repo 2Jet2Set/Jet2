@@ -8,6 +8,7 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x0010B740
 // Status: matching
+// Quality: stand-in (the ActID and ActFlag arguments reused as the two counters of the kind loop)
 // The choice between the two kind loops is a second switch (cases 5 and 6, default), as in
 // CPlayerBadges: an if on the same value lets VC7 thread the slot switch's cases past the test.
 // Sets the slot of each marker by the kind of game (global 0x1BA), then the kind of each marker:
@@ -133,6 +134,7 @@ CLapMarkers::~CLapMarkers() {}
 
 // Address: 0x0010BA50
 // Status: matching
+// Quality: stand-in (a second counter run down beside the index, and the race player read through a cast to CPlayer)
 // Phase 0 counts the players that have a character (all the controllers with the same flag of the
 // mission, or the cameras allocated) and, once every marker has one, moves the used markers to the
 // front and goes to phase 1; phase 1 makes the plates and the icons; phase 2 follows

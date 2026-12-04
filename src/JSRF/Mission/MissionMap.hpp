@@ -29,6 +29,7 @@ void __fastcall RotateCoord(int * angles, int ignored);
 
 // The lighting part that the direction source points to (copied whole)
 struct DirectionSource;
+// Layout: stand-in (a macro naming a lighting part through a cast to a made-up type)
 #define g_playerDirection ((DirectionSource *)g_lightStack.ptrIntoArray1)
 
 #include "CMissionMap.hpp"

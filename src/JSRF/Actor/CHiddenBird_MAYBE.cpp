@@ -197,6 +197,7 @@ extern PathEnemyState g_hiddenBirdAnimationStates[];
 
 // Address: 0x000E2260
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 CHiddenBird_MAYBE::CHiddenBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
@@ -245,6 +246,7 @@ void CHiddenBird_MAYBE::Reset() {
 
 // Address: 0x000E24B0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Same function as CFlockMember::HandleContacts (CFlockMember), written the same way, with the boost test in a BOOL and
 // the first exit as a break; the end differs: this one plays the effect at the mark (SpawnParticle) instead of
 // resetting the model first.

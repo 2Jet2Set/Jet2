@@ -21,6 +21,7 @@ struct MapRecord {
 	MapRecord ** prevNext;
 	MapRecord * next;
 };
+// Layout: stand-in (a second view of FileManager, padded up to the map reader's members, which are FileManager's own)
 struct MapView : CActBase {
 	BYTE pad_0x44[0x1680 - 0x44];
 	MapRecord * list;
@@ -46,6 +47,7 @@ struct StagePtrs {
 	StagePtrs * next;
 
 };
+// Layout: stand-in (a second view of FileManager, padded up to the stage reader's members, which are FileManager's own)
 struct StageView : CActBase {
 	BYTE pad_0x44[0x1C4 - 0x44];
 	StagePtrs * stages;

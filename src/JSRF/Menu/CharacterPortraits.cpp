@@ -113,6 +113,7 @@ void CCharacterPortraits::Exec0CoveredPause() {
 
 // Address: 0x00115A40
 // Status: matching
+// Quality: stand-in (float casts on float products keep the negative multipliers; the portrait is reached through a pointer to its slot cast to its own type)
 // Draws the menu portraits and their character labels. Product casts preserve
 // the original negative multipliers followed by fadd, rather than VC7's
 // positive multipliers followed by fsubr. The width of the label is measured with the id written inline.

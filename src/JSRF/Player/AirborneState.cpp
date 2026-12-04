@@ -145,6 +145,7 @@ void CPlayer::StartLanding() {
 // the floating-point branches.
 // Address: 0x00099FC0
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPlayer::SetAirTurn() {
 	int turn = (int)this->slopeAngle;
 	this->angleX = 0;

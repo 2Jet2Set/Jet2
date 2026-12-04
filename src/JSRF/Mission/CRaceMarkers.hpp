@@ -15,18 +15,22 @@ length), laid out by the number of players. A relative of CPlayerBadges
 #include "RacePathManager.hpp"   // g_RacePathManager, CSysRacePathManagerMember
 
 // The races: what this unit reads of the objects it reaches by id
+// Layout: stand-in (a padded view of the mission bin)
 struct RaceMissionBin {
 	BYTE pad_0x00[0x1C];
 	int  multipleControllers;   // 0x1C
 };
+// Layout: stand-in (a padded view cast over CMission)
 struct RaceMission : CActBase {
 	BYTE           pad_0x44[0x1040 - 0x44];
 	RaceMissionBin *  missionBin;   // 0x1040
 };
+// Layout: stand-in (a padded view cast over the player state)
 struct RacePlayerState : CActBase {
 	BYTE   pad_0x44[0x8D4 - 0x44];
 	eACTID playerId;            // 0x8D4, the player object of the state
 };
+// Layout: stand-in (a padded view cast over the player)
 struct RacePlayer : CActBase {
 	BYTE                         pad_0x44[0xC9C - 0x44];
 	UINT                         controllerIndex;   // 0xC9C
@@ -42,6 +46,7 @@ extern UINT charIdToIcon_MAYBE[24];
 // The object at 0x001EB938: the player and the team of the ball
 #include "../Player/CCarriedBall.hpp"
 // The folded body GetSecondDWORDMember (0x000149E0), called on the same object
+// Layout: stand-in (a class made up to call a folded getter on g_CarriedBall)
 struct CarriedBallFolded {
 	DWORD GetSecondDWORDMember();
 };

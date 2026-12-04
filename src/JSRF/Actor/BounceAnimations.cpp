@@ -8,6 +8,7 @@ they would come out with its first functions, not behind its last.
 #include "CBounceMachine.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
+// Layout: stand-in (the angles are reached as an int array through a cast macro)
 #define ANGLES(o) ((int *)&(o)->angles)
 
 // The animation functions by animation number (0x00217AB8)

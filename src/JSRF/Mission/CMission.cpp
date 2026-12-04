@@ -696,6 +696,7 @@ void CMission::WaitForMusic() {
 
 // Address: 0x0004B5B0
 // Status: matching
+// Quality: stand-in (the cop spawn camera found by a bare 0x40 stride over a byte pointer)
 // Creates the cop spawn view for the command's entry of the bin's cop spawn
 // cameras (0x40 bytes each).
 void CMission::MakeCopSpawnView() {
@@ -736,6 +737,7 @@ void CMission::ShowRoboyMenu() {
 
 // Address: 0x0004B6A0
 // Status: matching
+// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Ranks the players of the mission by a score from PlayerFlagCount per team
 // (twin of RankByTags, which ranks by tag count): when every present player
 // is on a different team, the best score gets rank 1 and the following ones
@@ -948,6 +950,7 @@ void CMission::WaitForMusic4() {
 
 // Address: 0x0004BB40
 // Status: matching
+// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Ranks the players of the mission by their tag count per team (twin of
 // RankByFlags, which ranks by a score from PlayerFlagCount): when every present player
 // is on a different team, the best score gets rank 1 and the following ones
@@ -1128,6 +1131,7 @@ void CMission::endTestRun_2() {
 
 // Address: 0x0004BF70
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // The state is stored through the DWORD view (`dst[0] = 0xA`, after the entry
 // address): a store that may alias the bin keeps the base load next to the add,
 // which VC7 then folds (`add ebx,[ecx+0x3c]`); `includesPosAndAngles.state = 0xA`
@@ -1256,6 +1260,7 @@ CMission::~CMission() {
 
 // Address: 0x00051780
 // Status: matching
+// Quality: stand-in (the tables sized by bare element sizes (count * 4, count * 8))
 // The resource record and the portal are indexed through the bin at each use,
 // `((Resource *)layout->resources.offset.p)[i].resType`: VC7 forms the record
 // address once (lea) for both reads, where a pointer or type local folds the
@@ -1665,6 +1670,7 @@ void CMission::gameOverIfDeadOrLost_3() {
 
 // Address: 0x00052640
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Victory dance, last step: gives the command's player the destination of the
 // coordinates entry in argument 1 as its block, hands it the onscreen timer
 // and shows the camera's overlay.
@@ -1707,6 +1713,7 @@ void CMission::victoryDance_5() {
 
 // Address: 0x00052780
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Talk event, first step: clears the talk globals 0x193-0x197, stands the
 // first player at the talk character (the character's live action learns the
 // player's position, the player faces the character's matrix) and starts the
@@ -1780,6 +1787,7 @@ void CMission::playTalkEvent_2() {
 
 // Address: 0x00052A50
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 1: a player whose character is among the ones in play gets
 // the destination of the coordinates entry in argument 0 and the win overlay;
 // the others are put in state 0xC and have their overlay answered.
@@ -1880,6 +1888,7 @@ void CMission::setPauseOpts_1() {
 
 // Address: 0x00052D10
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 2: counts the players with a character and the distinct
 // characters among them (the list stores the position, not the character:
 // an original defect), then as ResultsStep1, except that the coordinates entry
@@ -2015,6 +2024,7 @@ void CMission::WaitForOverlayAnswer() {
 
 // Address: 0x000530A0
 // Status: matching
+// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Sends each player in state 0 along the command's path (argument 2) and,
 // for the characters in play, shows the overlay (the same one whatever the
 // number of players: both branches of the original read the same field).
@@ -2065,6 +2075,7 @@ void CMission::SendPlayersAlongPath() {
 
 // Address: 0x00053270
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // As ResultsStep2 without the counts: the overlay of a player in play is 0x14,
 // of the others it is answered with 0xB.
 void CMission::PlaceResultPlayers() {
@@ -2124,6 +2135,7 @@ void CMission::PlaceResultPlayers() {
 
 // Address: 0x00053480
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 3: as PlaceResultPlayers after a first pass that looks up each
 // player's character and discards it.
 void CMission::ResultsStep3() {
@@ -2195,6 +2207,7 @@ void CMission::ResultsStep3() {
 
 // Address: 0x00053700
 // Status: matching
+// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 4: as ResultsStep2 (the counts decide the overlay), then state 0x57.
 void CMission::ResultsStep4() {
 	UINT withChild = 0;
@@ -2367,6 +2380,7 @@ void CMission::exitNoNewMission_2() {
 
 // Address: 0x00053B40
 // Status: matching
+// Quality: stand-in (the chapter read through a getter view cast over g_SaveData)
 // Exit, next chapter: advances the chapter and clears the mission's state
 // flags and the clutch timer. After chapter 9 it fades out and hands over to
 // director function 0x34 (state 0x66); otherwise the next mission is the
@@ -2431,6 +2445,7 @@ void CMission::CreateNextMission() {
 
 // Address: 0x00053CD0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Waits until the next mission has finished loading (setupProgress 2), lets
 // the manager reset the globals and ends this mission.
 void CMission::WaitNextMission() {
@@ -2693,6 +2708,7 @@ struct PlaneCrossing {              // 12 bytes
 	DWORD unused_0x04;
 	UINT  playerSlot_MAYBE;                     // compared with the command's first argument
 };
+// Layout: stand-in (a view of the plane region padded up to the members the listener commands read)
 struct ListenPlaneRegion {
 	BYTE               pad_0x00[0x68];
 	PlaneCrossing * crossings;      // 0x68
@@ -2702,6 +2718,7 @@ struct BoxEntry {                   // 8 bytes
 	int kind;                           // 0 for the entries the commands look for
 	int id;                             // compared with the command's first argument
 };
+// Layout: stand-in (a view of the box region padded up to the members the listener commands read)
 struct ListenBoxRegion {
 	BYTE           pad_0x00[0x10];
 	BoxEntry * entries;             // 0x10
@@ -2712,6 +2729,7 @@ BOOL AllFlagsTaken();
 
 // Address: 0x00056990
 // Status: matching
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Runs the listener commands of the mission bin: each one whose flag conditions
 // hold is tested against the game (a timer, a player's score, the enemies, the
 // tags, the regions, the players' actions...) and writes its flags when the
@@ -3711,6 +3729,7 @@ void CMission::SetListEntry(int key, DWORD carCount, DWORD carKind, DWORD spacin
 
 // Address: 0x00054150
 // Status: matching
+// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Race laps: counts each player's laps (clamped to lapCount; the lap before
 // the last shows overlay 2), puts the finishing order into the players' place
 // numbers, and when a player has done all its laps stores the finish time,
@@ -3892,6 +3911,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 
 // The folded bodies GetFirstDWORDMember / GetSecondDWORDMember
 // (0x000149D0 / 0x000149E0), called on g_CarriedBall
+// Layout: stand-in (a second class over g_CarriedBall that only names two folded getters)
 struct CarriedBallView {
 	DWORD GetFirstDWORDMember();
 	DWORD GetSecondDWORDMember();
@@ -3918,6 +3938,7 @@ static __inline int RaceProgress(CPlayer * player) {
 
 // Address: 0x00054750
 // Status: matching
+// Quality: stand-in (g_CarriedBall read through a view class cast over it, and conditions repeated as (A && x) || (A && y) only to keep a test)
 // Professor K's commentary during a mission, one pass per frame: the team
 // changing, the controller's team for the ball, new players taking a seat
 // (seatedCount of them, listed in seatedPlayers), and the milestones of the
@@ -4494,6 +4515,7 @@ void CMission::ClearList() {
 
 // Address: 0x0004C400
 // Status: matching
+// Quality: stand-in (the list ends jump by goto to the stop labels so that the flag writes merge as the original's)
 // The end of a list (a type-4 command reached in mode 1) writes the new
 // command's flags itself and jumps to the stop of mode 0, rather than falling
 // into the mode 3 write: VC7 then merges the two writes after register
@@ -5386,6 +5408,7 @@ void CResourceManager::FreeAllResources() {
 
 // Address: 0x0004DAE0
 // Status: matching
+// Quality: stand-in (the list of ids passed as an int and cast back to a pointer)
 // Frees the loaded characters that are not among the idCount ids at keepIds.
 void CResourceManager::FreeCharacter_MAYBE(int keepIds, UINT idCount) {
 	DWORD * ids = (DWORD *)keepIds;
@@ -5533,6 +5556,7 @@ static inline void ResolvePtrCountList(MissionBinLayout * bin, OffCnt & header, 
 
 // Address: 0x0004DB30
 // Status: matching
+// Quality: stand-in (offsets rebased through a macro that writes through a UINT cast, and the paths indexed through the bin at each use, to steer the registers)
 // Turns the offsets of a freshly read mission bin into pointers: each list
 // header's offset, then the offsets inside the lists that hold further lists.
 // A count of zero clears the offset where the original does.
@@ -5824,6 +5848,7 @@ void resolveMissionBinPtrs(MissionBin * mssn) {
 
 // Address: 0x0004E930
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Creates the mission (action 9) under the mission manager and records the id
 // in the manager's field 0x50.
 void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse) {
@@ -5836,6 +5861,7 @@ void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse) {
 
 // Address: 0x0004E9B0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // MissionCreate for the next mission (action 0xA).
 void __cdecl createMission(UINT chapter, UINT mssnDigits34, BOOL alwaysFalse) {
 	MissionManagerFields * mgr = (MissionManagerFields *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
@@ -5977,6 +6003,7 @@ BOOL __cdecl getSomeController_MAYBE(UINT * out) {
 
 // Non-base fields of the key editor, at offset 0x44 in the manager. Accessing
 // this subobject separately preserves the action-pointer null test in step 0x11.
+// Layout: stand-in (a second view of the manager's fields, used to keep a null test)
 struct MissionKeyEditorFields {
 	UINT   execSwitchValue;       // 0x44
 	BOOL   titleFileLoaded;       // 0x48, the title file FileFree'd by the destructor
@@ -6081,6 +6108,7 @@ static inline void DeleteManager(CMissionManager * self) {
 
 // Address: 0x0004ECD0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Makes the manager's eight children (the per-player state block, lighting,
 // effects, the two drawing children, the mission record and two more), then
 // picks the first step from global 0xB (0 loading, 1 title demo, 2 debug
@@ -6121,6 +6149,7 @@ CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 
 // Address: 0x0004EF00
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Frees the per-player allocations and the title file.
 CMissionManager::~CMissionManager() {
 	MissionManagerFields * self = (MissionManagerFields *)this;
@@ -6139,6 +6168,7 @@ extern void (__fastcall * stepTable[21])(CMissionManager *);
 
 // Address: 0x0004EF90
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Runs the step the manager is in: a jump table of 21 steps. The linker
 // folded the identical steps 1 and 3 (and the table holds the one body twice).
 void CMissionManager::Exec0Default() {
@@ -6150,6 +6180,7 @@ void CMissionManager::Exec0Default() {
 
 // Address: 0x0004EFA0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0: starts loading the first mission.
 void __fastcall missionSteps::loadFirstMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6165,6 +6196,7 @@ void __fastcall missionSteps::loadFirstMission(CMissionManager * manager) {
 
 // Address: 0x00055590
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 1: waits until the mission has finished its
 // loading phase, finishes setup and retires the loading screen.
 void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
@@ -6188,6 +6220,7 @@ void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
 
 // Address: 0x0004F010
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 2: loads the next mission (the existing one has been destroyed).
 void __fastcall missionSteps::loadNextMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6198,6 +6231,7 @@ void __fastcall missionSteps::loadNextMission(CMissionManager * manager) {
 
 // Address: 0x0004F060
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 4: once the old mission is gone, shows the loading screen.
 void __fastcall missionSteps::waitOldMissionGone(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6214,6 +6248,7 @@ void __fastcall missionSteps::waitOldMissionGone(CMissionManager * manager) {
 
 // Address: 0x0004F0B0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 5: waits for the new mission to finish loading.
 void __fastcall missionSteps::waitNextMissionLoad(CMissionManager * manager) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
@@ -6224,6 +6259,7 @@ void __fastcall missionSteps::waitNextMissionLoad(CMissionManager * manager) {
 
 // Address: 0x00055600
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 6: replaces the old mission with the next one.
 void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6244,6 +6280,7 @@ void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
 
 // Address: 0x0004F0E0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 7: the mission runs. Once it is gone, either ends the manager (no
 // next mission), reloads the shared textures first (next mission 0x60, the
 // chapter intro) or goes on to load the next mission; while a replacement
@@ -6278,6 +6315,7 @@ void __fastcall missionSteps::runMission(CMissionManager * manager) {
 
 // Address: 0x0004F180
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 8: queues the pressor texture file once the file reads are idle.
 void __fastcall missionSteps::queuePressorTexture(CMissionManager * manager) {
 	if (!IsReadPending()) {
@@ -6290,6 +6328,7 @@ void __fastcall missionSteps::queuePressorTexture(CMissionManager * manager) {
 
 // Address: 0x0004F1C0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 9: waits for the pressor texture file.
 void __fastcall missionSteps::waitPressorTexture(CMissionManager * manager) {
 	if (FileCheck(eFILETYPE_MARKPRESSORTEX, 2)) {
@@ -6299,6 +6338,7 @@ void __fastcall missionSteps::waitPressorTexture(CMissionManager * manager) {
 
 // Address: 0x0004F1E0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xA (debug key editor, apparently unused): starts the editor on the
 // four players' characters.
 void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manager) {
@@ -6319,6 +6359,7 @@ void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manage
 
 // Address: 0x0004F250
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xB (debug key editor, apparently unused): the pad picks one of the four
 // players and steps the number of the key file (D:\KeyNN.dat) up and down;
 // pressing the third button reads the four key files into allocations and
@@ -6372,6 +6413,7 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 
 // Address: 0x0004F570
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xC: creates the mission once the key files are in.
 void __fastcall missionSteps::createKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
@@ -6380,6 +6422,7 @@ void __fastcall missionSteps::createKeyEditorMission_MAYBE(CMissionManager * man
 
 // Address: 0x00055670
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 0xD.
 void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6400,6 +6443,7 @@ void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * man
 
 // Address: 0x000556D0
 // Status: matching
+// Quality: stand-in (a member is reached by a raw byte offset)
 // Mission manager switch case 0xE: when no mission exists, hands each active
 // player's block to a fresh allocation, stores them as globals and creates the
 // mission from the chapter and mission digits.
@@ -6439,6 +6483,7 @@ void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * mana
 
 // Address: 0x0004F5B0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xF: waits for the mission to end.
 void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * manager) {
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
@@ -6448,6 +6493,7 @@ void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * ma
 
 // Address: 0x0004F5D0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x10: once the mission is gone, marks which players the editor can
 // save (a character set and no key file loaded for it), points each marked
 // player's saved range at the block of the mission manager's child 0xB,
@@ -6484,6 +6530,7 @@ void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
 
 // Address: 0x0004F670
 // Status: matching
+// Quality: stand-in (the manager's fields reached through a view struct placed at a byte offset of sizeof(CActBase))
 // Step 0x11: the same key editor after the mission, for the players marked by
 // step 0x10; the third button writes each marked player's allocation (up to
 // the saved range) to D:\KeyNN.dat and ends the manager. The separate field
@@ -6515,6 +6562,7 @@ void __fastcall missionSteps::runKeySave_MAYBE(CMissionManager * manager) {
 
 // Address: 0x0004F8E0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x12 (title demo): queues the title file once the file reads are idle.
 void __fastcall missionSteps::queueTitleFile(CMissionManager * manager) {
 	if (!IsReadPending()) {
@@ -6525,6 +6573,7 @@ void __fastcall missionSteps::queueTitleFile(CMissionManager * manager) {
 
 // Address: 0x0004F900
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x13: when the title file has loaded, starts the demo.
 void __fastcall missionSteps::startTitleDemo(CMissionManager * manager) {
 	MissionManagerFields * mgr = (MissionManagerFields *)manager;
@@ -6547,6 +6596,7 @@ void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 
 // Address: 0x0004F9A0
 // Status: matching
+// Quality: stand-in (the manager's members reached through a view struct cast over it, and the next array read past the end of keyIntIndices)
 // Debug display of the key editor (steps 0xB and 0x11): one line per player
 // with the character's key data and the key number being picked.
 void CMissionManager::DrawListDefault(unsigned phase) {
@@ -6619,6 +6669,7 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 
 // Address: 0x00058240
 // Status: matching
+// Quality: stand-in (the tables sized by a bare element size (charCount * 4))
 // Counts the unlocked characters of the list, makes the tables for them
 // (the character index of each, and three that start at -1), and selects the
 // slot of the character in global 0xD (player 1's), or slot 0. Inline: it is
@@ -6806,6 +6857,7 @@ void CCharacterSelect::RebuildSlotTables(int slot) {
 
 // Address: 0x00055A80
 // Status: matching
+// Quality: stand-in (a goto past the fallback that only places the hit path, and the start position copied as six DWORDs)
 // The search is a plain loop whose hit jumps past the fallback (the original
 // stores 0 only on the not-found path, and its hit path is out of line at the
 // end); i is declared before selected, which orders their stack slots. The
@@ -6898,6 +6950,7 @@ UINT CCharacterSelect::FindSelectedSlot() {
 
 // Address: 0x0004FC80
 // Status: matching
+// Quality: stand-in (the start position copied as six DWORDs, and the preview read through a byte offset)
 // Gives the first free player slot (4 to 31) the preview `preview` of the
 // selection: copies the child 0xB's block for the slot into the character
 // select's own, fills in the start (and end) coordinates of the preview's mission
@@ -6963,6 +7016,7 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 
 // Address: 0x0004FE50
 // Status: matching
+// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer)
 // TRUE when the character resources of the selection slot slot and the four
 // slots after it and the four before it (all wrapping) are loaded.
 // Written like its siblings CollectPendingChars and FreeCharsOutsideWindow (members read at
@@ -6999,6 +7053,7 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 
 // Address: 0x0004FF00
 // Status: matching
+// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer)
 // Collects, without duplicates, the character resources of the selection slot
 // slot, the four slots after it and the four before it (all wrapping) that
 // are not loaded yet into pendingChars. Returns how many there are.
@@ -7059,6 +7114,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 
 // Address: 0x00050010
 // Status: matching
+// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer, and the list passed on as an int)
 // Lists, without duplicates, the character resources of the selection slot
 // slot, the four slots after it and the four before it (all wrapping) in
 // pendingChars and frees the loaded characters that are not among them.
@@ -7101,6 +7157,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 
 // Address: 0x000500F0
 // Status: matching
+// Quality: stand-in (a goto past the fallback that only places the hit path)
 // Whether the player that the selected character's player action links to (through its
 // +0x8D4 action id) has finished its animation (CPlayer::HasAnimationFinished returns
 // animationDone); 0 when there is none.
@@ -7366,6 +7423,7 @@ void CharPreviewView::Exec1Default() {
 
 // Address: 0x00050690
 // Status: matching
+// Quality: stand-in (a static quad declared __declspec(align(32)) to keep a frame pointer)
 // Pass 0x14 draws the preview texture of CharPreviewTexture as a full screen
 // rectangle; pass 0x13 draws the children from the camera.
 void CharPreviewView::DrawListDefault(unsigned phase) {
@@ -7524,6 +7582,7 @@ CMissionChild1::~CMissionChild1() {
 
 // Address: 0x00055DD0
 // Status: matching
+// Quality: stand-in (a float array filled through a cast to D3DVECTOR)
 // The first copy of pos into the local position is a struct copy into the
 // float array (`*(D3DVECTOR *)position = *pos`: pointer in ecx, the last load
 // reusing it); member-wise stores load through eax/ecx/edx, and a D3DVECTOR
@@ -7584,6 +7643,7 @@ void CMissionChild1::Exec0Event() {
 
 // Address: 0x00050BD0
 // Status: matching
+// Quality: stand-in (float arrays copied through casts to D3DVECTOR, and angles passed as floats and read back as ints)
 CMissionChild1Child1::CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
                                            D3DVECTOR * startPos, float * startDir, float * startAngles)
 	: CActBase(lpParent, ActID, Flags) {
@@ -7874,6 +7934,7 @@ void CMissionChild3::Exec0Event() {
 
 // Address: 0x00051210
 // Status: matching
+// Quality: stand-in (a position passed as a DWORD pointer and read back through a cast to D3DVECTOR)
 CMissionChild3Child1::CMissionChild3Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
                                            D3DVECTOR * startPos, DWORD * parentPos, int * rotation)
 	: CActBase(lpParent, ActID, Flags) {
@@ -8306,6 +8367,7 @@ void showOverlay2(CmdArg * args);
 
 // Address: 0x000585E0
 // Status: matching
+// Quality: stand-in (the bin's lists indexed through byte offsets with bare element sizes, and start positions copied as six DWORDs)
 // Runs one nonblocking command (the immediate commands that do not block use it
 // too) when its flag conditions hold. First the loader commands (opcodes 0x2C to
 // 0x39) queue their file when nothing is being read and remember themselves as the

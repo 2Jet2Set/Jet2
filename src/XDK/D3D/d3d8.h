@@ -6,6 +6,7 @@ the textures and 0x18 for a surface. */
 
 #include "../D3D.h"
 
+// Layout: stand-in (a cut-down hand-made copy of the SDK header's resource types)
 struct D3DResource {
 	DWORD Common;
 	DWORD Data;

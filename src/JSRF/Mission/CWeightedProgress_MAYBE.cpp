@@ -199,6 +199,7 @@ void CWeightedProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices) {
 
 // Address: 0x00040B10
 // Status: matching
+// Quality: stand-in (the material words read as bytes through a cast)
 // Draws each part of the model with the vertex shader of its pass (the low
 // nibble of byte 6 of its material, as Progress::DrawMode5 does) and the
 // pixel shader of its blend.
@@ -497,6 +498,7 @@ CLayeredProgress_MAYBE::CLayeredProgress_MAYBE() {
 
 // Address: 0x00041700
 // Status: matching
+// Quality: stand-in (float constants written as DWORD bit patterns through casts)
 // Draws every part of the model with the vertex shader of its pass and the
 // pixel shader of the lighting (as CWeightedProgress_MAYBE::DrawPartsWithMatrices), with a third
 // texture stage.
@@ -609,6 +611,7 @@ void CLayeredProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices, Pr
 
 // Address: 0x00041BF0
 // Status: matching
+// Quality: stand-in (the material words read as bytes through a cast, and float constants written as DWORD bit patterns)
 // As CWeightedProgress_MAYBE::DrawPartsByMaterial with a third texture stage; the pixel shader
 // constants are set for every part.
 void CLayeredProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices, Progress * other) {

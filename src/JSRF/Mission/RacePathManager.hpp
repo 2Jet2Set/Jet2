@@ -640,6 +640,7 @@ struct TalkCharacter {
 };
 // A talk character in the list of CTalkRegistry (0x190 bytes)
 struct TalkCharacterNode {
+	// Layout: stand-in (a TalkEntry list held as void *)
 	void *                entries;      // 0x00, copy of character.entries (TalkEntry)
 	UINT                  entryCount;   // 0x04
 	TalkCharacter         character;    // 0x08
