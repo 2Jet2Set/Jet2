@@ -1825,22 +1825,22 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->sprayPlaying = 0;
 	this->sprayingBigTag_MAYBE = 0;
 	this->sprayWeight = 0.0f;
-	this->sprayFrame = 0;
+	this->sprayFrame = 0.0f;
 	this->sprayAnimation = 0;
 	this->tagOutline = 0;
 	this->layersDisabled = 0;
 	this->layerAnimation = 0;
 	this->layerFramesLeft = 0;
-	this->layerFrame = 0;
+	this->layerFrame = 0.0f;
 	this->layerWeight = 0.0f;
 	this->holdLayerWeight = 0.0f;
-	this->holdLayerFrame = 0;
+	this->holdLayerFrame = 0.0f;
 	this->actionAnimation = 0;
 	this->actionFramesLeft = 0;
 	this->sprayTagId = -1;
 	this->markOverlayId = -1;
 	this->outlineTagId = -1;
-	this->actionFrame = 0;
+	this->actionFrame = 0.0f;
 	this->actionWeight = 0.0f;
 	this->carryAnimation = 0;
 	this->carryFrame = 0;
@@ -1898,8 +1898,8 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->airFrames = 0;
 	this->airAnim = 0;
 	this->railSearchY_MAYBE = 0.0f;
-	this->riseStep = 0;
-	this->fallStep = 0;
+	this->riseStep = 0.0f;
+	this->fallStep = 0.0f;
 	this->pitch = 0;
 	this->airTrickFlag_MAYBE = 0;
 	this->trickIndex = 0;
@@ -1914,7 +1914,7 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->railFound = 0;
 	this->railObjectId = 0;
 	this->railSegment = 0;
-	this->railT = 0;
+	this->railT = 0.0f;
 	this->railForward = 0;
 	this->grindTrickFrames_MAYBE = 0;
 	this->skipRailSearch_MAYBE = 0;
@@ -1964,7 +1964,7 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->wallFound = 0;
 	this->wallObjectId = 0;
 	this->wallSegment = 0;
-	this->wallT = 0;
+	this->wallT = 0.0f;
 	this->wallForward = 0;
 	this->wallPoint = 0;
 	this->wallFrames_MAYBE = 0;
@@ -2840,7 +2840,7 @@ void CPlayer::SetEventPose(int pose, float blendSeconds, float frame) {
 	} else {
 		this->transitionWeight = 1.0f;
 	}
-	this->eventPose = pose;
+	this->eventPose = (Motion *)pose;
 }
 
 // Address: 0x00080010

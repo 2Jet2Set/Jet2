@@ -62,7 +62,7 @@ void CPlayer::AddStageQuery() {
 
 // Address: 0x00087200
 // Status: matching
-// Quality: stand-in (the slope angle stored through a pointer cast and the surface flags written as a UINT through a cast over a byte member)
+// Quality: stand-in (the surface flags written as a UINT through a cast over a byte member)
 // Tests the segment from from to position against the stage; on a hit moves
 // position to the point hit and takes the angles of the surface. The plane
 // call is written in both hit branches, and the mask is a local chosen
@@ -99,7 +99,7 @@ BOOL CPlayer::HitStage(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 				angles[0] = 0;
 				angles[2] = 0;
 			} else {
-				this->slopeAngle = (int *)this->SlopeAngle(angles[1], &normal);
+				this->slopeAngle = this->SlopeAngle(angles[1], &normal);
 				this->slideSlopeAngle = 0;
 				this->angleFromUp = this->AngleFromUp(&normal);
 				angles[0] = this->Pitch(&normal);
@@ -230,7 +230,7 @@ BOOL CPlayer::FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE)
 			*point = hits.stage[i].point;
 			this->railPath = hits.stage[i].path;
 			this->railSegment = hits.stage[i].segment;
-			this->railT = *(int *)&hits.stage[i].t;
+			this->railT = hits.stage[i].t;
 			if (this->speedForwards >= 0.0f) {
 				this->railForward = hits.stage[i].forward;
 			} else {
@@ -248,7 +248,7 @@ BOOL CPlayer::FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE)
 				*point = hits.object[i].point;
 				this->railObjectPath = (ObjectGrindPathNode *)hits.object[i].rail;
 				this->railSegment = hits.object[i].segment;
-				this->railT = *(int *)&hits.object[i].t;
+				this->railT = hits.object[i].t;
 				if (this->speedForwards >= 0.0f) {
 					this->railForward = hits.object[i].forward;
 				} else {
@@ -302,9 +302,9 @@ BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 		if (best > hits.stage[i].distance) {
 			best = hits.stage[i].distance;
 			*point = hits.stage[i].point;
-			this->wallPath = (int)hits.stage[i].path;
+			this->wallPath = hits.stage[i].path;
 			this->wallSegment = hits.stage[i].segment;
-			this->wallT = *(int *)&hits.stage[i].t;
+			this->wallT = hits.stage[i].t;
 			if (this->speedForwards >= 0.0f) {
 				this->wallForward = hits.stage[i].forward;
 			} else {
@@ -319,9 +319,9 @@ BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 			if (best > hits.object[i].distance) {
 				best = hits.object[i].distance;
 				*point = hits.object[i].point;
-				this->wallObjectPath = (int)hits.object[i].rail;
+				this->wallObjectPath = hits.object[i].rail;
 				this->wallSegment = hits.object[i].segment;
-				this->wallT = *(int *)&hits.object[i].t;
+				this->wallT = hits.object[i].t;
 				if (this->speedForwards >= 0.0f) {
 					this->wallForward = hits.object[i].forward;
 				} else {
@@ -365,9 +365,9 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 			if (best > hits.stage[i].distance) {
 				best = hits.stage[i].distance;
 				*point = hits.stage[i].point;
-				this->wallPath = (int)hits.stage[i].path;
+				this->wallPath = hits.stage[i].path;
 				this->wallSegment = hits.stage[i].segment;
-				this->wallT = *(int *)&hits.stage[i].t;
+				this->wallT = hits.stage[i].t;
 				this->wallForward = hits.stage[i].forward;
 				this->wallFound = TRUE;
 				found = TRUE;
@@ -378,9 +378,9 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 				if (best > hits.object[i].distance) {
 					best = hits.object[i].distance;
 					*point = hits.object[i].point;
-					this->wallObjectPath = (int)hits.object[i].rail;
+					this->wallObjectPath = hits.object[i].rail;
 					this->wallSegment = hits.object[i].segment;
-					this->wallT = *(int *)&hits.object[i].t;
+					this->wallT = hits.object[i].t;
 					this->wallForward = hits.object[i].forward;
 					this->wallObjectId = hits.object[i].id;
 					this->wallFound = FALSE;
@@ -402,9 +402,9 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 			if (best > hits.stage[i].distance) {
 				best = hits.stage[i].distance;
 				*point = hits.stage[i].point;
-				this->wallPath = (int)hits.stage[i].path;
+				this->wallPath = hits.stage[i].path;
 				this->wallSegment = hits.stage[i].segment;
-				this->wallT = *(int *)&hits.stage[i].t;
+				this->wallT = hits.stage[i].t;
 				this->wallForward = hits.stage[i].forward;
 				this->wallFound = TRUE;
 				found = TRUE;
@@ -415,9 +415,9 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 				if (best > hits.object[i].distance) {
 					best = hits.object[i].distance;
 					*point = hits.object[i].point;
-					this->wallObjectPath = (int)hits.object[i].rail;
+					this->wallObjectPath = hits.object[i].rail;
 					this->wallSegment = hits.object[i].segment;
-					this->wallT = *(int *)&hits.object[i].t;
+					this->wallT = hits.object[i].t;
 					this->wallForward = hits.object[i].forward;
 					this->wallObjectId = hits.object[i].id;
 					this->wallFound = FALSE;
@@ -434,7 +434,7 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 
 // Address: 0x00087FE0
 // Status: matching
-// Quality: stand-in (the slope angle stored through a pointer cast and the surface flags written as a UINT through a cast over a byte member)
+// Quality: stand-in (the surface flags written as a UINT through a cast over a byte member)
 // HitStage with the mask fixed to 0x3293. The plane call is written in
 // both hit branches (VC7 merges the tails after the corner addresses).
 BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
@@ -467,7 +467,7 @@ BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * fr
 			angles[0] = 0;
 			angles[2] = 0;
 		} else {
-			this->slopeAngle = (int *)this->SlopeAngle(angles[1], &normal);
+			this->slopeAngle = this->SlopeAngle(angles[1], &normal);
 			this->slideSlopeAngle = 0;
 			this->angleFromUp = this->AngleFromUp(&normal);
 			angles[0] = this->Pitch(&normal);
@@ -1918,7 +1918,7 @@ int CPlayer::FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR *
 				*position = hits.stage[i].point;
 				this->railPath = hits.stage[i].path;
 				this->railSegment = hits.stage[i].segment;
-				this->railT = *(int *)&hits.stage[i].t;
+				this->railT = hits.stage[i].t;
 				this->railForward = hits.stage[i].forward;
 				this->TakeRailSide();
 				found = TRUE;
@@ -1932,7 +1932,7 @@ int CPlayer::FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR *
 					*position = hits.object[i].point;
 					this->railObjectPath = (ObjectGrindPathNode *)hits.object[i].rail;
 					this->railSegment = hits.object[i].segment;
-					this->railT = *(int *)&hits.object[i].t;
+					this->railT = hits.object[i].t;
 					this->railForward = hits.object[i].forward;
 					this->TakeObjectRailSide();
 					this->railObjectId = hits.object[i].id;
@@ -2009,9 +2009,9 @@ ground:
 			angles[2] = 0;
 		} else {
 			int turn = this->SlopeAngle(angles[1], &normal);
-			this->slopeAngle = (int *)turn;
+			this->slopeAngle = turn;
 			if (flags & 0x2000) {
-				this->slopeAngle = (int *)-ABS(turn);
+				this->slopeAngle = -ABS(turn);
 			}
 			this->slideSlopeAngle = 0;
 			this->angleFromUp = this->AngleFromUp(&normal);
@@ -2176,7 +2176,7 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int unused, D3DVECTOR * from) {
 			*point = hits.stage[i].point;
 			this->railPath = hits.stage[i].path;
 			this->railSegment = hits.stage[i].segment;
-			this->railT = *(int *)&hits.stage[i].t;
+			this->railT = hits.stage[i].t;
 			if (this->speedForwards >= 0.0f) {
 				this->railForward = hits.stage[i].forward;
 			} else {
@@ -2194,7 +2194,7 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int unused, D3DVECTOR * from) {
 				*point = hits.object[i].point;
 				this->railObjectPath = (ObjectGrindPathNode *)hits.object[i].rail;
 				this->railSegment = hits.object[i].segment;
-				this->railT = *(int *)&hits.object[i].t;
+				this->railT = hits.object[i].t;
 				if (this->speedForwards >= 0.0f) {
 					this->railForward = hits.object[i].forward;
 				} else {
@@ -2243,7 +2243,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 				*point = hits.stage[i].point;
 				this->railPath = hits.stage[i].path;
 				this->railSegment = hits.stage[i].segment;
-				this->railT = *(int *)&hits.stage[i].t;
+				this->railT = hits.stage[i].t;
 				this->railForward = hits.stage[i].forward;
 				this->TakeRailSide();
 				found = TRUE;
@@ -2257,7 +2257,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 					*point = hits.object[i].point;
 					this->railObjectPath = (ObjectGrindPathNode *)hits.object[i].rail;
 					this->railSegment = hits.object[i].segment;
-					this->railT = *(int *)&hits.object[i].t;
+					this->railT = hits.object[i].t;
 					this->railForward = hits.object[i].forward;
 					this->TakeObjectRailSide();
 					this->railObjectId = hits.object[i].id;
@@ -2282,7 +2282,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 				*point = hits.stage[i].point;
 				this->railPath = hits.stage[i].path;
 				this->railSegment = hits.stage[i].segment;
-				this->railT = *(int *)&hits.stage[i].t;
+				this->railT = hits.stage[i].t;
 				this->railForward = hits.stage[i].forward;
 				this->TakeRailSide();
 				found = TRUE;
@@ -2296,7 +2296,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 					*point = hits.object[i].point;
 					this->railObjectPath = (ObjectGrindPathNode *)hits.object[i].rail;
 					this->railSegment = hits.object[i].segment;
-					this->railT = *(int *)&hits.object[i].t;
+					this->railT = hits.object[i].t;
 					this->railForward = hits.object[i].forward;
 					this->TakeObjectRailSide();
 					this->railObjectId = hits.object[i].id;
@@ -2314,7 +2314,7 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 
 // Address: 0x0008C790
 // Status: matching
-// Quality: stand-in (the slope angle stored through a pointer cast, the move written through a cast over int members, and the surface flags written as a UINT through a cast over a byte member)
+// Quality: stand-in (the move written through a cast over int members, and the surface flags written as a UINT through a cast over a byte member)
 // Lands the player on the surface under the rail he grinds: tests a segment
 // across the rail (5 to each side, 1 below) and takes the point and the
 // surface angles; on a moving object also how far it moved and turned
@@ -2411,7 +2411,7 @@ BOOL CPlayer::LandOnGrindSurface() {
 		this->angleX = this->Pitch(&normal);
 		this->angleZ = this->Roll(&normal);
 		this->downHeading = this->angleY = this->DownHeading(&this->angleX);
-		this->slopeAngle = (int *)this->SlopeAngle(this->angleY, &normal);
+		this->slopeAngle = this->SlopeAngle(this->angleY, &normal);
 		this->slideSlopeAngle = 0;
 		this->angleFromUp = this->AngleFromUp(&normal);
 		if (current != NULL && previous != NULL && moved != NULL) {
@@ -2470,8 +2470,8 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 	this->stagePushY = 0;
 	this->stagePushZ = 0;
 	if (this->wallFound) {
-		points = ((GrindPath *)this->wallPath)->nodes;
-		count = ((GrindPath *)this->wallPath)->nodeCnt;
+		points = (this->wallPath)->nodes;
+		count = (this->wallPath)->nodeCnt;
 	} else {
 		ObjectGrindPathNode * object = g_collisionManager.FindGrindPathNode(this->wallObjectId);
 		points = object->nodes[object->nodeSet];
@@ -2484,7 +2484,7 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 			this->PathPointIndex(&ends[0], points, index - 1, count);
 			this->PathPointIndex(&ends[1], points, index, count);
 			length = vDist(&ends[0], &ends[1]);
-			pos = (1.0f - *(float *)&this->wallT) * length + this->speedForwards;
+			pos = (1.0f - this->wallT) * length + this->speedForwards;
 			prev = index - 1;
 			do {
 				if (pos > length) {
@@ -2503,16 +2503,16 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 					pos += length;
 				}
 				if (length > 0.0f) {
-					*(float *)&this->wallT = 1.0f - pos / length;
+					this->wallT = 1.0f - pos / length;
 				} else {
-					*(float *)&this->wallT = 1.0f;
+					this->wallT = 1.0f;
 				}
 				this->wallSegment = index;
 				this->PathPointIndex(&ends[0], points, prev, count);
 				this->PathPointIndex(&ends[1], points, index, count);
-				out->x = (ends[1].x - ends[0].x) * *(float *)&this->wallT + ends[0].x;
-				out->y = (ends[1].y - ends[0].y) * *(float *)&this->wallT + ends[0].y;
-				out->z = (ends[1].z - ends[0].z) * *(float *)&this->wallT + ends[0].z;
+				out->x = (ends[1].x - ends[0].x) * this->wallT + ends[0].x;
+				out->y = (ends[1].y - ends[0].y) * this->wallT + ends[0].y;
+				out->z = (ends[1].z - ends[0].z) * this->wallT + ends[0].z;
 				d.x = ends[0].x - ends[1].x;
 				d.z = ends[0].z - ends[1].z;
 				angle = ATan(d.x, d.z);
@@ -2527,7 +2527,7 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 		this->PathPointIndex(&ends[0], points, index - 1, count);
 		this->PathPointIndex(&ends[1], points, index, count);
 		length = vDist(&ends[0], &ends[1]);
-		pos = length * *(float *)&this->wallT + this->speedForwards;
+		pos = length * this->wallT + this->speedForwards;
 		prev = index - 1;
 		do {
 			if (pos > length) {
@@ -2546,16 +2546,16 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 				pos += length;
 			}
 			if (length > 0.0f) {
-				*(float *)&this->wallT = pos / length;
+				this->wallT = pos / length;
 			} else {
-				*(float *)&this->wallT = 0.0f;
+				this->wallT = 0.0f;
 			}
 			this->wallSegment = index;
 			this->PathPointIndex(&ends[0], points, prev, count);
 			this->PathPointIndex(&ends[1], points, index, count);
-			out->x = (ends[1].x - ends[0].x) * *(float *)&this->wallT + ends[0].x;
-			out->y = (ends[1].y - ends[0].y) * *(float *)&this->wallT + ends[0].y;
-			out->z = (ends[1].z - ends[0].z) * *(float *)&this->wallT + ends[0].z;
+			out->x = (ends[1].x - ends[0].x) * this->wallT + ends[0].x;
+			out->y = (ends[1].y - ends[0].y) * this->wallT + ends[0].y;
+			out->z = (ends[1].z - ends[0].z) * this->wallT + ends[0].z;
 			d.x = ends[1].x - ends[0].x;
 			d.z = ends[1].z - ends[0].z;
 			angle = ATan(d.x, d.z);
@@ -2815,8 +2815,8 @@ void CPlayer::spray_MAYBE() {
 			this->lockOnTagValue_MAYBE = tag->type;
 			*(D3DVECTOR *)&this->excludedTagPoint = tag->position;
 			this->lastTagD0_MAYBE = tag->kind_MAYBE;
-			this->lastTagStamina_MAYBE = *(int *)&tag->stamina;
-			this->lastTagStaminaMax_MAYBE = *(int *)&tag->maxStamina;
+			this->lastTagStamina_MAYBE = tag->stamina;
+			this->lastTagStaminaMax_MAYBE = tag->maxStamina;
 		} else {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 			if (this->tagOverlayShown) {
@@ -2844,7 +2844,7 @@ void CPlayer::spray_MAYBE() {
 						if (fresh) {
 							this->sprayingBigTag_MAYBE = 1;
 							this->sprayPlaying = 1;
-							this->sprayFrame = 0;
+							this->sprayFrame = 0.0f;
 							this->sprayAnimation = this->SprayAnimation(&tag->marks->cameraPosition);
 							this->subtractCans(1);
 							this->playSpraySound();
@@ -2872,7 +2872,7 @@ void CPlayer::spray_MAYBE() {
 					if (fresh) {
 						this->sprayingBigTag_MAYBE = 1;
 						this->sprayPlaying = 1;
-						this->sprayFrame = 0;
+						this->sprayFrame = 0.0f;
 						this->sprayAnimation = this->SprayAnimation(&tag->marks->cameraPosition);
 						this->subtractCans(1);
 						this->playSpraySound();
@@ -2936,7 +2936,7 @@ void CPlayer::spray_MAYBE() {
 					this->playSpraySound();
 					this->sprayingBigTag_MAYBE = 1;
 					this->sprayPlaying = 1;
-					this->sprayFrame = 0;
+					this->sprayFrame = 0.0f;
 					this->sprayAnimation = this->SprayAnimation(&tag->marks[best].cameraPosition);
 					this->playSpraySound();
 					this->tagOutline = (TagOutline *)tag->transformedPoints;
@@ -3025,7 +3025,7 @@ void CPlayer::spray_MAYBE() {
 				this->subtractCans(1);
 				this->playSpraySound();
 				this->sprayingBigTag_MAYBE = 0;
-				this->sprayFrame = 0;
+				this->sprayFrame = 0.0f;
 				this->tagOutline = NULL;
 				this->sprayCanFrames = 180;
 				this->sprayPlaying = 1;

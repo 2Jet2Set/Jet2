@@ -41,7 +41,7 @@ void CPlayer::UpdateHalfpipeSkateFrame() {
 
 // Address: 0x00099B80
 // Status: matching
-// Quality: stand-in (a goto into another case that only shapes the code, and the angle read as an int through a cast of a pointer member)
+// Quality: stand-in (a goto into another case that only shapes the code)
 void CPlayer::UpdateHalfpipeSkateState() {
 	int first;
 	int second;
@@ -60,7 +60,7 @@ void CPlayer::UpdateHalfpipeSkateState() {
 		break;
 	case 1:
 		if (getInputMask_MAYBE() & 0x10000) {
-			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && (int)this->slopeAngle > 0x238E) {
+			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
 				goto halfpipe;
 			}
 			jump_MAYBE(0);
@@ -72,7 +72,7 @@ void CPlayer::UpdateHalfpipeSkateState() {
 		}
 		break;
 	case 0:
-		if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && (int)this->slopeAngle > 0x238E) {
+		if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
 		halfpipe:
 			halfpipeAir();
 		} else {

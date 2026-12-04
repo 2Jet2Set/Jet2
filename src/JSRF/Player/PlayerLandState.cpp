@@ -562,12 +562,12 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 
 // Address: 0x00091A60
 // Status: matching
-// Quality: stand-in (the pitch written through the LANDV view cast, and the angle read as an int through a cast of a pointer member)
+// Quality: stand-in (the pitch written through the LANDV view cast)
 // One leaf per combination of the contact sign and the sign of the speed,
 // written out: VC7 then computes the speed compare once and keeps a zero in
 // esi, where the ternary forms give setcc code.
 void CPlayer::SetPitchFromSlope() {
-	int contact = (int)this->slopeAngle;
+	int contact = this->slopeAngle;
 	this->angleX = 0;
 	this->angleZ = 0;
 	if (this->groundObjectHeld_MAYBE != 0) {

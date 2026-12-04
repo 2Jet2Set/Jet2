@@ -151,7 +151,7 @@ void CPlayer::StartLanding() {
 // Status: matching
 // Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPlayer::SetAirTurn() {
-	int turn = (int)this->slopeAngle;
+	int turn = this->slopeAngle;
 	this->angleX = 0;
 	this->angleZ = 0;
 	if (turn > 0) {
@@ -242,7 +242,7 @@ int CPlayer::ResolveJumpLanding() {
 // VC7, but it keeps its own jump table index).
 // Address: 0x0009A170
 // Status: matching
-// Quality: stand-in (the PlayerAirView and AirStats views, and the combo list held in an int member)
+// Quality: stand-in (the PlayerAirView and AirStats views)
 void CPlayer::UpdateAir() {
 	BOOL stop = FALSE;
 	if (this->airTrickPlaying_MAYBE && this->animationDone) {
@@ -251,7 +251,7 @@ void CPlayer::UpdateAir() {
 	BOOL yTrick = FALSE;
 	BOOL xTrick = FALSE;
 	if (this->comboList && parentStateIsFour() && AIR(this)->airComboTimer >= AIR(this)->minAirComboTime_MAYBE) {
-		ComboList * list = (ComboList *)this->comboList;
+		ComboList * list = this->comboList;
 		if ((UINT)this->comboIndex < list->count) {
 			if (list->values[this->comboIndex] != 0) {
 				xTrick = TRUE;
@@ -650,10 +650,10 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	}
 	if (flags & 0x2000) {
 		if (this->speedForwards < 0.0f) {
-			if ((int)this->slopeAngle < -((PlayerParams *)this->params)->slopeLimit) {
+			if (this->slopeAngle < -((PlayerParams *)this->params)->slopeLimit) {
 				AIR(this)->airTrickFlag_MAYBE = 1;
 			}
-		} else if ((int)this->slopeAngle > ((PlayerParams *)this->params)->slopeLimit) {
+		} else if (this->slopeAngle > ((PlayerParams *)this->params)->slopeLimit) {
 			AIR(this)->airTrickFlag_MAYBE = 1;
 		}
 		if (this->verticalGrind) {
@@ -691,7 +691,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 
 // Address: 0x0009B190
 // Status: matching
-// Quality: stand-in (the PlayerAirView cast, and the combo list pointer stored in an int member)
+// Quality: stand-in (the PlayerAirView cast)
 void CPlayer::jump_MAYBE(int jumpKind) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_DEFAULT;
@@ -701,7 +701,7 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 	StopLoopSound();
 	this->layersDisabled = 0;
 	this->movementState = MOVESTATE_AIR;
-	this->comboList = (int)&g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
+	this->comboList = &g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
 	this->comboIndex = 0;
 	if (AIR(this)->airState == 0) {
 		if (this->jumpCountDelay > 0) {

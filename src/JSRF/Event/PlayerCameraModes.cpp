@@ -470,7 +470,7 @@ void PlayerCamera::WallCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	if (player->verticalGrind != 0) {
 		RotateY(player->grindYaw);
 		D3DVECTOR offset = g_verticalGrindEyeOffset;
-		offset.y = (int)player->slopeAngle < 0 ? 35.0f : -20.0f;
+		offset.y = player->slopeAngle < 0 ? 35.0f : -20.0f;
 		offset.x = player->railSide != 0 ? 15.0f : -15.0f;
 		TransformVertex(&behind.x, &offset.x);
 		TransformVertex(&target->x, &g_verticalGrindTargetOffset.x);

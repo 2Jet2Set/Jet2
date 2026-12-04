@@ -170,7 +170,7 @@ void CPlayer::PoseTableAnimation() {
 
 // Address: 0x0009D0C0
 // Status: matching
-// Quality: stand-in (the state entry read at a bare index as a float through a cast, and the slope angle read as an int through a cast of a pointer member)
+// Quality: stand-in (the state entry read at a bare index as a float through a cast)
 void CPlayer::PoseSlopeBlend() {
 	if (this->mirrored != 0) {
 		addModOrClamp(EntryAnimation(0x4C, 0), &this->animationFrame, ((float *)GetStateEntry(this->currentAnimation))[1], FALSE);
@@ -179,7 +179,7 @@ void CPlayer::PoseSlopeBlend() {
 		this->animationFlags = 0;
 		return;
 	}
-	int speed = (int)this->slopeAngle < 0 ? -(int)this->slopeAngle : (int)this->slopeAngle;
+	int speed = this->slopeAngle < 0 ? -this->slopeAngle : this->slopeAngle;
 	float target;
 	if (speed < 0x18E3) {
 		target = (float)speed * 0.00015696124f;
@@ -322,10 +322,9 @@ void CPlayer::PoseFirstFrame() {
 
 // Address: 0x0009D870
 // Status: matching
-// Quality: stand-in (the slope angle read as an int through casts of a pointer member)
 void CPlayer::PoseBySlope() {
 	if (this->mirrored != 0) {
-		if ((int)this->slopeAngle < 0) {
+		if (this->slopeAngle < 0) {
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(0x70, 0), this->contactRatio);
 			this->animationFlags = 0;
 			this->poseAnimation = 0x70;
@@ -336,7 +335,7 @@ void CPlayer::PoseBySlope() {
 		this->poseAnimation = 0x6F;
 		return;
 	}
-	if ((int)this->slopeAngle < 0) {
+	if (this->slopeAngle < 0) {
 		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(0x41, 0), this->contactRatio);
 		this->animationFlags = 0;
 		this->poseAnimation = 0x41;
@@ -396,8 +395,8 @@ void CPlayer::PoseHandplantHold() {
 void CPlayer::PlayOneShotAnimation() {
 	if (this->eventPose != 0) {
 		float * frame = &this->eventFrame;
-		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, (Motion *)this->eventPose, *frame);
-		if (addModOrClamp((Motion *)this->eventPose, frame, 0.5f, TRUE) == 0) {
+		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, this->eventPose, *frame);
+		if (addModOrClamp(this->eventPose, frame, 0.5f, TRUE) == 0) {
 			this->poseAnimation = -1;
 			this->animationFlags = 0;
 			return;
@@ -661,7 +660,7 @@ void CPlayer::AnimateMovementNoLoop() {
 void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 	this->layerAnimation = clip;
 	this->layerFramesLeft = frameCount;
-	this->layerFrame = 0;
+	this->layerFrame = 0.0f;
 	this->layerWeight = 0;
 }
 
@@ -804,7 +803,7 @@ void CPlayer::UpdatePose() {
 		}
 		this->blendPhase = 0;
 		if (this->requestedAnimation == 4) {
-			int speed = ABS((int)this->slopeAngle);
+			int speed = ABS(this->slopeAngle);
 			if (speed < 0x18E3) {
 				this->slopeBlend = (float)speed * 0.00015696124f;
 			} else {
@@ -1040,12 +1039,12 @@ void CPlayer::UpdatePose() {
 			}
 			flags = frameFlags[3];
 			if (IsAnimationOnce(this->actionAnimation) == 0) {
-				addModOrClamp(EntryAnimation(this->actionAnimation, 0), (float *)&this->actionFrame, 0.5f, FALSE);
+				addModOrClamp(EntryAnimation(this->actionAnimation, 0), &this->actionFrame, 0.5f, FALSE);
 			} else {
-				addModOrClamp(EntryAnimation(this->actionAnimation, 0), (float *)&this->actionFrame, 0.5f, TRUE);
+				addModOrClamp(EntryAnimation(this->actionAnimation, 0), &this->actionFrame, 0.5f, TRUE);
 			}
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->pose, 0.0f);
-			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->actionAnimation, 0), *(float *)&this->actionFrame);
+			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->actionAnimation, 0), this->actionFrame);
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->actionWeight);
 		}
 		if (this->sprayPlaying != 0 || this->sprayWeight > 0.0f) {
@@ -1070,7 +1069,7 @@ void CPlayer::UpdatePose() {
 				if (this->sprayWeight > 1.0f) {
 					this->sprayWeight = 1.0f;
 				}
-				if (addModOrClamp(EntryAnimation(this->sprayAnimation, 0), (float *)&this->sprayFrame, 0.5f, TRUE)) {
+				if (addModOrClamp(EntryAnimation(this->sprayAnimation, 0), &this->sprayFrame, 0.5f, TRUE)) {
 					this->sprayingBigTag_MAYBE = 0;
 					this->sprayPlaying = 0;
 					this->tagOutline = 0;
@@ -1082,7 +1081,7 @@ void CPlayer::UpdatePose() {
 				}
 			}
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->pose, 0.0f);
-			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->sprayAnimation, 0), *(float *)&this->sprayFrame);
+			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->sprayAnimation, 0), this->sprayFrame);
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->sprayWeight);
 		}
 		if (this->layerFramesLeft > 0) {
@@ -1110,12 +1109,12 @@ void CPlayer::UpdatePose() {
 			}
 			flags = flags | frameFlags[3];
 			if (IsAnimationOnce(this->layerAnimation) == 0) {
-				addModOrClamp(EntryAnimation(this->layerAnimation, 0), (float *)&this->layerFrame, 0.5f, FALSE);
+				addModOrClamp(EntryAnimation(this->layerAnimation, 0), &this->layerFrame, 0.5f, FALSE);
 			} else {
-				addModOrClamp(EntryAnimation(this->layerAnimation, 0), (float *)&this->layerFrame, 0.5f, TRUE);
+				addModOrClamp(EntryAnimation(this->layerAnimation, 0), &this->layerFrame, 0.5f, TRUE);
 			}
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->pose, 0.0f);
-			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->layerAnimation, 0), *(float *)&this->layerFrame);
+			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(this->layerAnimation, 0), this->layerFrame);
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->layerWeight);
 		}
 		if (this->CountSetEntries() != 0) {
@@ -1141,9 +1140,9 @@ void CPlayer::UpdatePose() {
 				modelC = frameFlags[0x3BE];
 			}
 			flags = flags | frameFlags[0x3BF];
-			addModOrClamp(EntryAnimation(0xEF, 0), (float *)&this->holdLayerFrame, 0.5f, FALSE);
+			addModOrClamp(EntryAnimation(0xEF, 0), &this->holdLayerFrame, 0.5f, FALSE);
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->pose, 0.0f);
-			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(0xEF, 0), *(float *)&this->holdLayerFrame);
+			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(0xEF, 0), this->holdLayerFrame);
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->holdLayerWeight);
 		}
 		if (this->carryAnimation > 0) {

@@ -484,7 +484,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file and the parameter block, the wall probe read as floats through casts over a byte array, the wall plane pointer kept as an int, and gotos that only shape the code)
+// Quality: stand-in (raw byte offsets into the character file and the parameter block, the wall probe read as floats through casts over a byte array, and gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -680,19 +680,19 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			wallPos.x = vertical.x * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.x; // +0x138
 			wallPos.y = vertical.y * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.y;
 			wallPos.z = vertical.z * *(float *)&this->stats->move[this->invincible].wallProbe[4] + offset.z;
-			if (this->lastWallPlane != 0 && vDot(&((TrianglePlane *)this->lastWallPlane)->normal, &(&this->surfacePlane)->normal) > 0.0f) {
+			if (this->lastWallPlane != 0 && vDot(&(this->lastWallPlane)->normal, &(&this->surfacePlane)->normal) > 0.0f) {
 				if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) goto wallDone;
 				delta.x = offset.x - projection.x;
 				delta.y = offset.y - projection.y;
 				delta.z = offset.z - projection.z;
-				if (vDot(&delta, &((TrianglePlane *)this->lastWallPlane)->normal) < 0.0f) goto wallDone;
+				if (vDot(&delta, &(this->lastWallPlane)->normal) < 0.0f) goto wallDone;
 			}
 			this->angleY = heading;
 			this->savedPitch = this->pitch;
 			result = 3;
 			pos = wallPos;
 			this->wallPlane_MAYBE = this->surfacePlane;
-			this->lastWallPlane = (int)&this->wallPlane_MAYBE;
+			this->lastWallPlane = (TrianglePlane *)&this->wallPlane_MAYBE;
 		}
 	}
 wallDone:
@@ -717,7 +717,7 @@ wallDone:
 
 // Address: 0x0008FE10
 // Status: matching
-// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, the fraction read through float casts of an int member, raw byte offsets into the character file, and gotos that only shape the code)
+// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, raw byte offsets into the character file, and gotos that only shape the code)
 // Advances along a grind rail, updating its tangent, normal and body points.
 // PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {
@@ -777,7 +777,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 				this->PathPointIndex(&rail.a, points, index - 1, count);
 				this->PathPointIndex(&rail.b, points, index, count);
 				length = vDist(&rail.a, &rail.b);
-				pos = (1.0f - *(float *)&this->railT) * length + this->speedForwards;
+				pos = (1.0f - this->railT) * length + this->speedForwards;
 				prev = index - 1;
 				do {
 					if (pos > length) {
@@ -796,26 +796,26 @@ int CPlayer::AdvanceGrind(int * angle) {
 						pos += length;
 					}
 					if (length > 0.0f) {
-						*(float *)&this->railT = 1.0f - pos / length;
+						this->railT = 1.0f - pos / length;
 					} else {
-						*(float *)&this->railT = 1.0f;
+						this->railT = 1.0f;
 					}
 					this->railSegment = index;
 					this->PathPointIndex(&rail.a, points, prev, count);
 					this->PathPointIndex(&rail.b, points, index, count);
-					rail.next.x = (rail.b.x - rail.a.x) * *(float *)&this->railT + rail.a.x;
-					rail.next.y = (rail.b.y - rail.a.y) * *(float *)&this->railT + rail.a.y;
-					rail.next.z = (rail.b.z - rail.a.z) * *(float *)&this->railT + rail.a.z;
+					rail.next.x = (rail.b.x - rail.a.x) * this->railT + rail.a.x;
+					rail.next.y = (rail.b.y - rail.a.y) * this->railT + rail.a.y;
+					rail.next.z = (rail.b.z - rail.a.z) * this->railT + rail.a.z;
 					this->railDirection.x = rail.a.x - rail.b.x;
 					this->railDirection.y = rail.a.y - rail.b.y;
 					this->railDirection.z = rail.a.z - rail.b.z;
 					this->PathNormalIndex(&rail.na, points, prev, count);
 					this->PathNormalIndex(&rail.nb, points, index, count);
-					this->railPoint.x = (rail.nb.x - rail.na.x) * *(float *)&this->railT + rail.na.x;
-					this->railPoint.y = (rail.nb.y - rail.na.y) * *(float *)&this->railT + rail.na.y;
-					this->railPoint.z = (rail.nb.z - rail.na.z) * *(float *)&this->railT + rail.na.z;
-					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, *(float *)&this->railT, TRUE);
-					this->slopeAngle = (int *)this->Elevation(&this->railDirection);
+					this->railPoint.x = (rail.nb.x - rail.na.x) * this->railT + rail.na.x;
+					this->railPoint.y = (rail.nb.y - rail.na.y) * this->railT + rail.na.y;
+					this->railPoint.z = (rail.nb.z - rail.na.z) * this->railT + rail.na.z;
+					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, this->railT, TRUE);
+					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
 			}
 		} else {
@@ -825,7 +825,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 				this->PathPointIndex(&rail.a, points, index - 1, count);
 				this->PathPointIndex(&rail.b, points, index, count);
 				length = vDist(&rail.a, &rail.b);
-				pos = length * *(float *)&this->railT + this->speedForwards;
+				pos = length * this->railT + this->speedForwards;
 				prev = index - 1;
 				do {
 					if (pos > length) {
@@ -844,26 +844,26 @@ int CPlayer::AdvanceGrind(int * angle) {
 						pos += length;
 					}
 					if (length > 0.0f) {
-						*(float *)&this->railT = pos / length;
+						this->railT = pos / length;
 					} else {
-						*(float *)&this->railT = 0.0f;
+						this->railT = 0.0f;
 					}
 					this->railSegment = index;
 					this->PathPointIndex(&rail.a, points, prev, count);
 					this->PathPointIndex(&rail.b, points, index, count);
-					rail.next.x = (rail.b.x - rail.a.x) * *(float *)&this->railT + rail.a.x;
-					rail.next.y = (rail.b.y - rail.a.y) * *(float *)&this->railT + rail.a.y;
-					rail.next.z = (rail.b.z - rail.a.z) * *(float *)&this->railT + rail.a.z;
+					rail.next.x = (rail.b.x - rail.a.x) * this->railT + rail.a.x;
+					rail.next.y = (rail.b.y - rail.a.y) * this->railT + rail.a.y;
+					rail.next.z = (rail.b.z - rail.a.z) * this->railT + rail.a.z;
 					this->railDirection.x = rail.b.x - rail.a.x;
 					this->railDirection.y = rail.b.y - rail.a.y;
 					this->railDirection.z = rail.b.z - rail.a.z;
 					this->PathNormalIndex(&rail.na, points, prev, count);
 					this->PathNormalIndex(&rail.nb, points, index, count);
-					this->railPoint.x = (rail.nb.x - rail.na.x) * *(float *)&this->railT + rail.na.x;
-					this->railPoint.y = (rail.nb.y - rail.na.y) * *(float *)&this->railT + rail.na.y;
-					this->railPoint.z = (rail.nb.z - rail.na.z) * *(float *)&this->railT + rail.na.z;
-					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, *(float *)&this->railT, FALSE);
-					this->slopeAngle = (int *)this->Elevation(&this->railDirection);
+					this->railPoint.x = (rail.nb.x - rail.na.x) * this->railT + rail.na.x;
+					this->railPoint.y = (rail.nb.y - rail.na.y) * this->railT + rail.na.y;
+					this->railPoint.z = (rail.nb.z - rail.na.z) * this->railT + rail.na.z;
+					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, this->railT, FALSE);
+					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
 			}
 		}
@@ -879,7 +879,7 @@ railDone:
 	dot = vDot(&this->railDirection, &rail.up);
 	if (result == 2) {
 		if (this->railFound == 0) {
-			g_collisionManager.AddHit(this->railObjectId, this->m_ActID, this->railSegment, *(float *)&this->railT, (float)this->stats->grindHitRadius_MAYBE, this->railForward);
+			g_collisionManager.AddHit(this->railObjectId, this->m_ActID, this->railSegment, this->railT, (float)this->stats->grindHitRadius_MAYBE, this->railForward);
 		}
 		if (FAbs(dot) > 0.9f || this->railPoint.y < 0.0f) {
 			this->verticalGrind = 1;

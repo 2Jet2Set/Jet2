@@ -750,9 +750,9 @@ void CPlayerInput::Exec0Default() {
 		case 11:
 		case 13:
 		case 15:
-			this->playerMember->startPosMaybe.x = *(float *)&player->respawnPositionX;
-			this->playerMember->startPosMaybe.y = *(float *)&player->respawnPositionY;
-			this->playerMember->startPosMaybe.z = *(float *)&player->respawnPositionZ;
+			this->playerMember->startPosMaybe.x = player->respawnPositionX;
+			this->playerMember->startPosMaybe.y = player->respawnPositionY;
+			this->playerMember->startPosMaybe.z = player->respawnPositionZ;
 			this->playerMember->startAngleX = player->respawnAngleX;
 			this->playerMember->startAngleMaybe = player->respawnAngleY;
 			this->playerMember->startAngleZ = player->respawnAngleZ;

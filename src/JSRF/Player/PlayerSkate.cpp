@@ -139,7 +139,7 @@ int CPlayer::Accelerate() {
 
 // Address: 0x000A0B30
 // Status: matching
-// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, the slope angle read as an int through a cast of a pointer member, and the parameter block read as floats at a bare index through a cast)
+// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, and the parameter block read as floats at a bare index through a cast)
 // The speed is read into a local for animationSpeed: VC7 then recomputes target -
 // speed there (fld st(1); fsub) instead of keeping the difference of the step
 // in a stack slot.
@@ -156,7 +156,7 @@ void CPlayer::ApproachTargetSpeed() {
 	} else {
 		target = MOVEROW(this)->flatSkateSpeed;
 	}
-	int slope = (int)this->slopeAngle;
+	int slope = this->slopeAngle;
 	UINT boost = this->boostTimer;
 	if (boost > 0) {
 		target = MOVEROW(this)->boostSpeed;

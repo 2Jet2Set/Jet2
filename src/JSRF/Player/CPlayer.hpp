@@ -21,6 +21,11 @@ same way PickupList does.
 #include "../Stage/ExitNameRegionManager.hpp"
 #include "../Stage/PlaneRegionManager.hpp"
 
+struct ComboList;
+struct TrianglePlane;
+struct GrindPath;
+struct ObjectGrindPathNode;
+
 extern ColliderSphere g_colliderSphereTemplatePickup;
 
 // The render target index last given to setRenderTargetFromArray, -1 for the default target
@@ -442,22 +447,18 @@ struct CPlayer : CPlayerBase {
 	float     pathLookahead; // 0x9F0
 	D3DVECTOR drawOffset; // 0x9F4, draw offset set by PlaceOnPath
 	float     sprayWeight; // 0xA00
-	// Layout: stand-in (a float frame declared as an int and read through casts)
-	int       sprayFrame; // 0xA04
+	float      sprayFrame; // 0xA04
 	int       sprayAnimation; // 0xA08
 	int       layersDisabled; // 0xA0C
 	int       layerAnimation; // 0xA10
 	int       layerFramesLeft; // 0xA14
-	// Layout: stand-in (a float frame declared as an int and read through casts)
-	int       layerFrame; // 0xA18
+	float      layerFrame; // 0xA18
 	float     layerWeight; // 0xA1C
 	float     holdLayerWeight; // 0xA20
-	// Layout: stand-in (a float frame declared as an int and read through casts)
-	int       holdLayerFrame; // 0xA24
+	float      holdLayerFrame; // 0xA24
 	int       actionAnimation; // 0xA28
 	int       actionFramesLeft; // 0xA2C
-	// Layout: stand-in (a float frame declared as an int and read through casts)
-	int       actionFrame; // 0xA30
+	float      actionFrame; // 0xA30
 	float     actionWeight; // 0xA34
 	int       carryAnimation; // 0xA38
 	// Layout: stand-in (a float frame declared as an int and read through casts)
@@ -472,8 +473,7 @@ struct CPlayer : CPlayerBase {
 	int       autoskateNoTag_MAYBE; // 0xA5C
 	UINT      itemDelay; // 0xA60
 	int       autoskateSprayHeld_MAYBE; // 0xA64
-	// Layout: stand-in (a ComboList pointer declared as an int)
-	int       comboList; // 0xA68
+	ComboList * comboList; // 0xA68
 	int       comboIndex; // 0xA6C
 	float     stickLean; // 0xA70
 	UINT      dashCooldown; // 0xA74
@@ -495,9 +495,8 @@ struct CPlayer : CPlayerBase {
 	int       airFrames; // 0xAAC
 	int       airAnim; // 0xAB0
 	float     railSearchY_MAYBE; // 0xAB4
-	// Layout: stand-in (the float steps of the jump curve declared as ints, read through PlayerAirView)
-	int       riseStep; // 0xAB8
-	int       fallStep; // 0xABC
+	float      riseStep; // 0xAB8
+	float      fallStep; // 0xABC
 	int       pitch; // 0xAC0
 	int       airTrickFlag_MAYBE; // 0xAC4
 	int       trickIndex; // 0xAC8
@@ -512,8 +511,7 @@ struct CPlayer : CPlayerBase {
 	int       railFound; // 0xAEC
 	int       railObjectId; // 0xAF0
 	int       railSegment; // 0xAF4
-	// Layout: stand-in (a float fraction declared as an int and written through casts)
-	int       railT; // 0xAF8
+	float      railT; // 0xAF8
 	int       railForward; // 0xAFC
 	int       grindTrickFrames_MAYBE; // 0xB00
 	int       skipRailSearch_MAYBE; // 0xB04
@@ -538,8 +536,7 @@ struct CPlayer : CPlayerBase {
 	ObjectGrindPathNode *   railObjectPath; // 0xB60, the rail ground on (object)
 	UINT      wallrideTimer; // 0xB64
 	int       savedPitch; // 0xB68
-	// Layout: stand-in (a plane pointer declared as an int and read through casts)
-	int       lastWallPlane; // 0xB6C
+	TrianglePlane * lastWallPlane; // 0xB6C
 	CollisionPlane wallPlane_MAYBE; // 0xB70
 	float     contactRatio; // 0xB90
 	int       handplantHeld; // 0xB94
@@ -561,16 +558,14 @@ struct CPlayer : CPlayerBase {
 	int       wallFound; // 0xBDC
 	int       wallObjectId; // 0xBE0
 	int       wallSegment; // 0xBE4
-	// Layout: stand-in (a float fraction declared as an int and read and written through casts)
-	int       wallT; // 0xBE8
+	float      wallT; // 0xBE8
 	int       wallForward; // 0xBEC
 	// Layout: stand-in (a vector member declared as an int and read through casts)
 	int       wallPoint; // 0xBF0
 	int       wallFrames_MAYBE; // 0xBF4
 	int       wallFramesMax_MAYBE; // 0xBF8
-	// Layout: stand-in (two path pointers declared as ints and read through casts)
-	int       wallPath; // 0xBFC
-	int       wallObjectPath; // 0xC00
+	GrindPath * wallPath; // 0xBFC
+	ObjectGrindPathNode * wallObjectPath; // 0xC00
 	int       vsItemPicture; // 0xC04
 	int       powerupTimer; // 0xC08
 	int       throwCooldown; // 0xC0C
@@ -706,9 +701,8 @@ struct CPlayer : CPlayerBase {
 	int       unused_0x1028; // 0x1028
 	int       unused_0x102C; // 0x102C
 	int       lastTagD0_MAYBE; // 0x1030
-	// Layout: stand-in (two floats declared as ints and written through casts)
-	int       lastTagStamina_MAYBE; // 0x1034
-	int       lastTagStaminaMax_MAYBE; // 0x1038
+	float      lastTagStamina_MAYBE; // 0x1034
+	float      lastTagStaminaMax_MAYBE; // 0x1038
 	int       hasBackTag; // 0x103C
 	UINT      backTagId; // 0x1040
 	float     gStamina; // 0x1044
@@ -749,16 +743,14 @@ struct CPlayer : CPlayerBase {
 	int       airTricks; // 0x10D0
 	UINT      airComboCount; // 0x10D4
 	int       introRequested_MAYBE; // 0x10D8
-	// Layout: stand-in (the respawn position, three floats, declared as ints)
-	int       respawnPositionX; // 0x10DC, saved when the player drowns or falls, where the respawn puts him (a float)
-	int       respawnPositionY; // 0x10E0, saved when the player drowns or falls, where the respawn puts him (a float)
-	int       respawnPositionZ; // 0x10E4, saved when the player drowns or falls, where the respawn puts him (a float)
+	float      respawnPositionX; // 0x10DC, saved when the player drowns or falls, where the respawn puts him (a float)
+	float      respawnPositionY; // 0x10E0, saved when the player drowns or falls, where the respawn puts him (a float)
+	float      respawnPositionZ; // 0x10E4, saved when the player drowns or falls, where the respawn puts him (a float)
 	int       respawnAngleX; // 0x10E8, saved when the player drowns or falls
 	int       respawnAngleY; // 0x10EC, saved when the player drowns or falls
 	int       respawnAngleZ; // 0x10F0, saved when the player drowns or falls
 	int       eventAnimation; // 0x10F4
-	// Layout: stand-in (an animation pointer declared as an int and read through casts)
-	int       eventPose; // 0x10F8
+	Motion * eventPose; // 0x10F8
 	float     eventFrame; // 0x10FC, the frame of eventPose
 	float     transitionSeconds; // 0x1100
 	float     transitionWeight; // 0x1104
@@ -766,8 +758,7 @@ struct CPlayer : CPlayerBase {
 	int       eventModel1; // 0x110C
 	int       eventModel2; // 0x1110
 	struct PlayerModel * replacementModels[3]; // 0x1114, replace the models of partModels
-	// Layout: stand-in (an angle declared as a pointer and read through casts to int)
-	int *     slopeAngle; // 0x1120
+	int      slopeAngle; // 0x1120
 	UINT      dashTimer; // 0x1124
 	int       downHeading; // 0x1128
 	int       stageAttribute; // 0x112C

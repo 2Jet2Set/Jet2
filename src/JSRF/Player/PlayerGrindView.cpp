@@ -96,7 +96,7 @@ int CPlayer::BumpOffRail() {
 // that order keeps the local in memory as the original does.
 // Address: 0x00097DC0
 // Status: matching
-// Quality: stand-in (the SpeedParams view cast over params, and the angle read as an int through a cast of a pointer member)
+// Quality: stand-in (the SpeedParams view cast over params)
 void CPlayer::ChangeSpeed() {
 	float limit;
 	float step;
@@ -105,7 +105,7 @@ void CPlayer::ChangeSpeed() {
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
 		SpeedParams * params = SPEEDP(this);
-		int contact = (int)this->slopeAngle;
+		int contact = this->slopeAngle;
 		if (contact < -params->slopeLimit) {
 			if (contact < -params->downFullSlope) {
 				step = params->downAccel;
@@ -175,9 +175,8 @@ void CPlayer::ChangeSpeed() {
 // 0x38E of 0, and in proportion in between.
 // Address: 0x00098090
 // Status: matching
-// Quality: stand-in (the angle read as an int through a cast of a pointer member)
 float CPlayer::SteerFactor() {
-	int contact = (int)this->slopeAngle;
+	int contact = this->slopeAngle;
 	if (contact < -0x38E) {
 		if (contact < -0x4000) {
 			return -1.0f;

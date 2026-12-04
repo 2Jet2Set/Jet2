@@ -203,7 +203,7 @@ int CPlayer::ThrowBomb(int isBall, int targetId) {
 		this->throwTimer = 6;
 		this->actionAnimation = clip;
 		this->actionFramesLeft = (int)this->EntryAnimationFrames(clip);
-		this->actionFrame = 0;
+		this->actionFrame = 0.0f;
 		this->actionWeight = 0.0f;
 	}
 	this->throwPending = 1;
@@ -263,7 +263,7 @@ int CPlayer::PlaceMine() {
 	}
 	this->actionAnimation = clip;
 	this->actionFramesLeft = (int)this->EntryAnimationFrames(clip);
-	this->actionFrame = 0;
+	this->actionFrame = 0.0f;
 	this->actionWeight = 0.0f;
 	this->throwPending = 1;
 	return 1;

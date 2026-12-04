@@ -15,10 +15,10 @@ void CPlayer::SteerTowardsPipe(int turnRate) {
 
 // Address: 0x000987A0
 // Status: matching
-// Quality: stand-in (the angle read as an int through casts of a pointer member, and the PlayerGrindView cast)
+// Quality: stand-in (the PlayerGrindView cast)
 void CPlayer::ApproachContactRatio() {
-	float ratio = (float)(int)this->slopeAngle;
-	if ((int)this->slopeAngle < 0) {
+	float ratio = (float)this->slopeAngle;
+	if (this->slopeAngle < 0) {
 		ratio = ratio * -6.1035156e-05f;
 	} else {
 		ratio = ratio * 6.1035156e-05f;
