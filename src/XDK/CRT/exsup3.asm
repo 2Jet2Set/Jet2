@@ -4,6 +4,7 @@
 
         include crt386.inc
 
+; Layout: stand-in (the constants and structure fields of the runtime's own include, written out as bare equates)
 DISPOSITION_DISMISS             equ     0
 DISPOSITION_CONTINUE_SEARCH     equ     1
 EXCEPTION_UNWIND_CONTEXT        equ     6

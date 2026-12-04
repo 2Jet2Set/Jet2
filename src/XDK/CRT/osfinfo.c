@@ -2,6 +2,7 @@
 /* Low-level file handle table access. lowio/osfinfo.c (Xbox, multithread build). _alloc_osfhnd, _set_osfhnd and
    _open_osfhandle are not in the 4134 XBE; they are libcmt's osfinfo.obj's
    unused functions. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 #define NULL 0
 typedef int intptr_t;

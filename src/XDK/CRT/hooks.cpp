@@ -5,6 +5,7 @@
 #include "mtdll.h"
 
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define EXCEPTION_EXECUTE_HANDLER 1
 #define STATUS_UNHANDLED_EXCEPTION 0xC0000144L
 #define EHTRACE_ENTER_MSG(x)
@@ -19,6 +20,7 @@ typedef void(__cdecl *_inconsistency_function)();
 extern "C" __declspec(dllimport) void __stdcall KeBugCheck(unsigned long);
 /* KeBugCheck is called through the import pointer; the original ends terminate with an
    int3 and no frame epilogue, which VC7 emits only for a call it knows does not return. */
+// Layout: stand-in (a made-up forced-inline noreturn wrapper of KeBugCheck, written only for the int3 and the missing epilogue)
 __declspec(noreturn) static __forceinline void BugCheck(unsigned long code) {
     KeBugCheck(code);
 }

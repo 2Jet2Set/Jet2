@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* realloc. heap/realloc.c, WINHEAP
    build with the small-block heap lookup absent (see free.c). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 #define NULL 0
 #define _HEAP_MAXREQ 0xFFFFFFE0

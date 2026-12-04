@@ -2,6 +2,7 @@
 /* Copyright (c) 1991-2001 Microsoft Corporation. All rights reserved.
    fpw32/conv/tenpow.c and fpw32/include/cv.h.
    Little-endian x86 accesses and size optimization reproduce this object. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef short s_short;

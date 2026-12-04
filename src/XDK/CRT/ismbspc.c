@@ -2,6 +2,7 @@
 /* _ismbcspace. mbstring/ismbspc.c (_XBOX):
    no multibyte code page path, a character above 0xFF is never a space. isspace is
    the ctype.h macro. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define _SPACE 0x8
 extern int __mb_cur_max;
 extern unsigned short *_pctype;

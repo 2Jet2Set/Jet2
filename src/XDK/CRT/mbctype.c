@@ -7,6 +7,7 @@
 #include "mtdll.h"
 
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define _MB_CP_SBCS 0
 #define _MB_CP_ANSI -3
 #define _MB_CP_LOCALE -4

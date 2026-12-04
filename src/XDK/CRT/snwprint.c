@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _snwprintf, stdio/snwprint.c (swprintf.c compiled with _COUNT_). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

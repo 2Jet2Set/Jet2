@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* wcscmp. string/wcscmp.c. */
 #include "fold_wcscmp.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 
 // Address: 0x0017d3e6

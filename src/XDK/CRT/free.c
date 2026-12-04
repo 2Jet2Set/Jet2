@@ -4,6 +4,7 @@
    would look up the block, but here the lookup is gone and only the lock
    scaffolding and the pHeader test remain. */
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define __V6_HEAP 3
 typedef void *HANDLE;
 extern int __active_heap;

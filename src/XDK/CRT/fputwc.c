@@ -2,6 +2,7 @@
 /* _putwc_lk: store one wide character in a stream, translating to multibyte
    for text-mode files. stdio/fputwc.c
    (multithread build; fputwc and putwc are not present in the 4134 XBE). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 typedef unsigned short wint_t;
 typedef struct _iobuf {

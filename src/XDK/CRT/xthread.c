@@ -5,6 +5,7 @@
 #include "fold_xthread.h"
 #include "mtdll.h"
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned long DWORD;
 typedef void *HANDLE;
 typedef void *LPVOID;

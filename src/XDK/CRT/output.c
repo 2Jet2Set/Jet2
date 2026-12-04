@@ -2,6 +2,7 @@
 /* Formatted output engine (_output), stdio/output.c, narrow build. */
 /* Minimal CRT declarations used by the formatted-output engine. */
 #include "fold_output.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 typedef char *va_list;
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))
@@ -46,6 +47,7 @@ typedef void (*PF3)(char *);
 #define _forcdecpt(a) (*((PF3)_cfltcvt_tab[3]))(a)
 #define _putc_lk(_c, _stream) (--(_stream)->_cnt >= 0 ? 0xff & (*(_stream)->_ptr++ = (char)(_c)) : _flsbuf((_c), (_stream)))
 #pragma data_seg(push)
+// Layout: stand-in (the null strings are put in .rdata by a data_seg pragma around their definitions, only for where they are placed)
 #pragma data_seg(".rdata")
 // Address: 0x001E4474
 char __nullstring[] = "(null)";

@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* _abstract_cw, _hw_cw, _control87 and _controlfp. fpw32/tran/i386/ieee87.c. The two static conversion helpers take their
    argument in ebx, as the compiler chose for this object. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define IEM_INVALID 0x0001
 #define IEM_DENORMAL 0x0002
 #define IEM_ZERODIVIDE 0x0004

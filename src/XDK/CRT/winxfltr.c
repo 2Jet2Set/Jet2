@@ -6,6 +6,7 @@
 #include "mtdll.h"
 
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define EXCEPTION_EXECUTE_HANDLER 1
 #define EXCEPTION_CONTINUE_EXECUTION (-1)
 #define _FPE_INVALID 0x81

@@ -14,6 +14,7 @@ __declspec(noreturn) void __cdecl terminate();
 /* Copy constructors are called as _CallMemberFunction1/2; their identical
    jumps fold into _CallMemberFunction0 in the XBE (one symbol), so the
    one- and two-argument forms are declared here as overloads of that name. */
+// Layout: stand-in (the one- and two-argument copy constructor calls are declared as overloads of _CallMemberFunction0 where the runtime calls _CallMemberFunction1 and _CallMemberFunction2)
 void __stdcall _CallMemberFunction0(void *, void *, void *);
 void __stdcall _CallMemberFunction0(void *, void *, void *, int);
 extern "C" void __DestructExceptionObject(EHExceptionRecord *, unsigned char);
@@ -35,6 +36,7 @@ static void *pMyUnhandledExceptionFilter = &_CxxUnhandledExceptionFilter;
 /* Does this catch clause accept the thrown type's conversion? */
 // Address: 0x0017db30
 // Status: matching
+// Quality: stand-in (the property and adjective bits are tested as bare numbers where ehdata.h's CT_, HT_ and TI_ names belong)
 static int TypeMatch(HandlerType *pCatch, CatchableType *pCatchable, ThrowInfo *pThrow) {
     if (HT_IS_TYPE_ELLIPSIS(*pCatch)) return 1;
     if (pCatch->pType != pCatchable->pType
@@ -237,6 +239,7 @@ static void *CallCatchBlock(EHExceptionRecord *pExcept, EHRegistrationNode *pRN,
 /* Copy or construct the catch parameter from the thrown object. */
 // Address: 0x0017de8d
 // Status: matching
+// Quality: stand-in (the adjective and property bits are bare numbers where ehdata.h's names belong, and the catch buffer is at the raw frame offset 12)
 static void BuildCatchObject(EHExceptionRecord *pExcept, void *pRN, HandlerType *pCatch,
                              CatchableType *pConv) {
     if (HT_IS_TYPE_ELLIPSIS(*pCatch)

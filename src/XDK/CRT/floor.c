@@ -2,6 +2,7 @@
 /* floor. fpw32/tran/floor.c (_XBOX
    build). The transcendental control word newcw is rounding-down on top of the
    internal control word ICW. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int uintptr_t;
 #define ICW 0x133f
 #define IMCW 0xffff

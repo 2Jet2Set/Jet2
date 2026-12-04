@@ -2,6 +2,7 @@
 /* _fptostr. convert/_fptostr.c: turns the
    digit string of a STRFLT into a buffer of the requested digit count with
    rounding. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 typedef struct _strflt {
     int sign;

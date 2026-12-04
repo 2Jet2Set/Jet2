@@ -4,6 +4,7 @@
    fpexcept.obj, dropped by /OPT:REF). _get_fname is inlined into
    _umatherr; _set_errno is folded with an identical function,
    __set_errno_from_matherr. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int uintptr_t;
 typedef unsigned long DWORD;
 

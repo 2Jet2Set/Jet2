@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* ldiv. misc/ldiv.c. The result structure is
    returned in edx:eax. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct _ldiv_t {
     long quot;
     long rem;

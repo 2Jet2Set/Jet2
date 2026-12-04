@@ -20,6 +20,7 @@ struct _String_base {
     void _Xlen() const;
     void _Xran() const;
 };
+// Layout: stand-in (a made-up string struct and exception classes standing for Dinkumware's basic_string<char>, logic_error, length_error and out_of_range from <string> and <stdexcept>)
 struct string : _String_base {
     unsigned long alloc;
     union {

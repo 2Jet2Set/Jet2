@@ -7,6 +7,7 @@
 
 ; Address: 0x0017F0F0
 ; Status: matching
+; Quality: stand-in (the found-byte exit ahead of strchr is written as a public proc of its own, where the runtime has a bare label)
         public  _strchr_found_bx
 _strchr_found_bx proc
         lea     eax,[edx - 1]

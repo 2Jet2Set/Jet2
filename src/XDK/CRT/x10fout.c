@@ -2,6 +2,7 @@
 /* $I10_OUTPUT. fpw32/conv/x10fout.c:
    fill in a FOS structure (decimal digit string and exponent) for a 10-byte
    long double. The derivation of the power-of-ten estimate is. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef short s_short;

@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* wcsstr. string/wcsstr.c. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 #define NULL 0
 

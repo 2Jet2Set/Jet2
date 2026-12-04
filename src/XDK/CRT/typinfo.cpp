@@ -5,6 +5,7 @@
    rest of libcmt's typinfo.obj, dropped by /OPT:REF. */
 #include "fold_typinfo.h"
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define _TYPEINFO_LOCK 14
 extern "C" void __cdecl _lock(int);
 extern "C" void __cdecl _unlock(int);

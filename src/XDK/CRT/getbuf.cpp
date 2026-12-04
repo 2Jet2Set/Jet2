@@ -2,6 +2,7 @@
 /* _getbuf: allocate a stream's buffer, falling back to the one-character
    buffer. stdio/_getbuf.c (malloc
    is the operator new wrapper in this CRT build). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 struct FILE {
     char *_ptr;
     int _cnt;
@@ -21,6 +22,7 @@ extern "C" void *__cdecl malloc(unsigned int);
 
 // Address: 0x001814ad
 // Status: matching
+// Layout: stand-in (a C source of the runtime compiled as C++, its definition wrapped in extern "C")
 extern "C" void __cdecl _getbuf(FILE *str) {
     FILE *stream;
     _cflush++;

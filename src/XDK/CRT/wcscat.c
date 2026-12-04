@@ -3,6 +3,7 @@
 /* wcscat and wcscpy. string/wcscat.c: libcmt's wcscat.obj (it
    defines wcscpy too). The image keeps none of it: unused, dropped by /OPT:REF. */
 #include "fold_wcscat.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 
 // Not in the image: unused, dropped by /OPT:REF (in libcmt's wcscat.obj).

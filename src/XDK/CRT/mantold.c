@@ -2,6 +2,7 @@
 /* Copyright (c) 1991-2001 Microsoft Corporation. All rights reserved.
    Decimal mantissa conversion, mantold.c
    and include/cv.h. Size optimization reproduces the pinned library object. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_long;

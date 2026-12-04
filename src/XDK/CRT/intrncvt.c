@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Gy
 /* Copyright (c) 1992-2001 Microsoft Corporation. All rights reserved.
    fpw32/conv/intrncvt.c and include/cv.h; verified against the 4134 XBE. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_long;
@@ -15,6 +16,7 @@ typedef u_long *intrnman;
 typedef struct { int max_exp, min_exp, precision, exp_width, format_width, bias; } FpFormatDescriptor;
 #define INTRNMAN_LEN 3
 /* The original three-word clear helper is inlined at its call sites. */
+// Layout: stand-in (a made-up macro standing for the calls of _FillZeroMan)
 #define FILL_ZERO_MAN(man) do { \
     int i; \
     for (i = 0; i < INTRNMAN_LEN; i++) (man)[i] = 0; \

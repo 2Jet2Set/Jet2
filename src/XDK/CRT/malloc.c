@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* _heap_alloc, _nh_malloc and malloc. heap/malloc.c (WINHEAP build, small-block heap code absent in this XBE).
    malloc is _nh_malloc with the _newmode flag. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 #define NULL 0
 #define _HEAP_MAXREQ 0xFFFFFFE0

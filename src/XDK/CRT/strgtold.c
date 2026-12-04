@@ -2,6 +2,7 @@
 /* Copyright (c) 1991-2001 Microsoft Corporation. All rights reserved.
    Decimal string to extended precision: fpw32/conv/strgtold.c and include/cv.h.
    Each matching claim is verified against the pinned 4134 XBE. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_long;

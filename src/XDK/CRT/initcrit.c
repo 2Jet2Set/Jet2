@@ -3,6 +3,7 @@
    out-of-memory. misc/initcrit.c
    (Xbox: the kernel has no spin-count variant, so the no-spin-count wrapper is
    always used). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef int (__stdcall *PFN_INIT_CRITSEC_AND_SPIN_COUNT)(void *, unsigned long);
 __declspec(dllimport) void __stdcall RtlInitializeCriticalSection(void *);
 void __stdcall SetLastError(unsigned long);

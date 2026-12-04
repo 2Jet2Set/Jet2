@@ -3,6 +3,7 @@
    Floating-point utilities
    sdktools/crt/fpw32/tran/util.c and fpw32/include/trans.h.
    Little-endian x86 macros and size optimization reproduce the XBE. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define D_EXP(x) ((unsigned short *)&(x)+3)
 #define D_HI(x) ((unsigned long *)&(x)+1)
 #define D_LO(x) ((unsigned long *)&(x))

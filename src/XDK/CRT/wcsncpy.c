@@ -1,5 +1,6 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* wcsncpy. string/wcsncpy.c. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 typedef unsigned short wchar_t;
 

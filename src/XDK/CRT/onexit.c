@@ -4,6 +4,7 @@
    unlock after the __finally in _onexit is the _unlockexit function of
    crt0dat.c. */
 #include "fold_onexit.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 typedef int (__cdecl *_onexit_t)(void);
 typedef void (__cdecl *_PVFV)(void);

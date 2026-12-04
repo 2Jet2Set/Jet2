@@ -5,6 +5,7 @@
 #include "mtdll.h"
 
 #define NULL 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 typedef int BOOL;
 typedef unsigned long DWORD;
@@ -46,8 +47,10 @@ static XTHREAD_NOTIFICATION g_XThreadNotification;
 #define _mlock _lock
 #define _munlock _unlock
 
+// Layout: stand-in (a view struct that reaches the thread's TLS pointer at the raw offset 0x28, where the kernel's KTHREAD belongs)
 typedef struct { char pad_0x00[0x28]; void *TlsData; } KTHREAD_view;
 __declspec(dllimport) void __stdcall KeBugCheck(unsigned long);
+// Layout: stand-in (made-up inline assembly helpers reading fs:[0x24] and fs:[0x28], standing for the kernel header's KeGetCurrentIrql and KeGetCurrentThread)
 static __inline unsigned char KeGetCurrentIrql(void) {
     __asm movzx eax, byte ptr fs:[0x24]
 }

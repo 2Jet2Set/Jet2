@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _freebuf: release a stream's allocated buffer. stdio/_freebuf.c. */
 #include "fold_freebuf.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

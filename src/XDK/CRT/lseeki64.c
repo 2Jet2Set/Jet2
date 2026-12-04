@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /Gy
 /* _lseeki64, _lseeki64_lk. lowio/lseeki64.c
    (Xbox, multithread build); _lseeki64 is not linked, only the non-locking seek is. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 typedef union {
     __int64 bigint;

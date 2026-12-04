@@ -2,6 +2,7 @@
 // LinkBefore: XDK/CRT/closeall.c
 /* _vsnprintf, stdio/vsnprint.c (vsprintf.c compiled with _COUNT_): libcmt's vsnprint.obj. The image keeps none of it: unused, dropped by /OPT:REF. */
 #include "fold_vsnprint.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct _iobuf {
     char *_ptr;
     int _cnt;

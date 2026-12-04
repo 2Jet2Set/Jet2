@@ -2,6 +2,7 @@
 /* _gcvt. convert/gcvt.c (multithread
    build: _fltout2 with caller-supplied buffers). */
 #include "fold_gcvt.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct _strflt {
     int sign;
     int decpt;

@@ -2,6 +2,7 @@
 /* _callnewh: only the old-style new handler path is present in this XBE
    (there is no ANSI handler; _set_new_handler and _query_new_handler are unused and
    dropped by /OPT:REF). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 #define NULL 0
 typedef int(__cdecl *_PNH)(size_t);

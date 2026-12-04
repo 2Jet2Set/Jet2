@@ -3,6 +3,7 @@
    and what() are linked in this XBE; the message constructor, operator= and
    the bad_cast / bad_typeid / __non_rtti_object classes are unused and
    dropped by /OPT:REF. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 #define NULL 0
 extern "C" void *__cdecl malloc(size_t);

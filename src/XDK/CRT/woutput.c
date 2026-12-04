@@ -3,6 +3,7 @@
    _UNICODE. */
 #define _UNICODE
 /* Minimal CRT declarations used by the formatted-output engine. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 typedef char *va_list;
 #define _INTSIZEOF(n) ((sizeof(n) + sizeof(int) - 1) & ~(sizeof(int) - 1))

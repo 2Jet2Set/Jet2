@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* _ioinit: allocate the first block of the file handle table and open the three
    standard handles as character devices. lowio/ioinit.c (Xbox build). _ioterm is not in the executable (an unused function of libcmt's ioinit.obj). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef struct { int osfhnd; char osfile; char pipech; int lockinitflag; char lock[28]; } ioinfo;
 #define FOPEN 0x01
 #define FDEV 0x40

@@ -4,6 +4,7 @@
    handle selects the ASCII case fold). libcmt's wcsicmp.obj; the image keeps none of it: unused, dropped by
    /OPT:REF. */
 #include "fold_wcsicmp.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 extern unsigned int __lc_handle[6];
 #define LC_CTYPE 2

@@ -2,6 +2,7 @@
 /* Copyright (c) 1993-2001 Microsoft Corporation. All rights reserved.
    Pointer validation for the C++ exception-handling data structures, checked against the
    4134 XBE (the dprintf diagnostics are debug-only). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 extern "C" int __stdcall IsBadReadPtr(const void *, unsigned);
 extern "C" int __stdcall IsBadWritePtr(void *, unsigned);
 extern "C" int __stdcall IsBadCodePtr(int (__stdcall *)());

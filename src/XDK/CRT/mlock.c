@@ -5,6 +5,7 @@
 #define NULL 0
 #define TRUE 1
 #define FALSE 0
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define ENOMEM 12
 #define _RT_LOCK 17
 #define _LOCKTAB_LOCK 10

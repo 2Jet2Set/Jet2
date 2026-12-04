@@ -2,6 +2,7 @@
 /* strtoxl and strtoul. convert/strtol.c
    (_XBOX, so no locale handling: the ctype tests are the plain table macros). strtol
    itself is unused in this program (dropped by /OPT:REF). */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned int size_t;
 #define NULL 0
 #define ULONG_MAX 0xffffffffUL

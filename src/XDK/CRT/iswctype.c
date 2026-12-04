@@ -4,6 +4,7 @@
    table of _pwctype is consulted, a wide character of 256 or more has no class). libcmt's iswctype.obj; the image
    keeps none of it: unused, dropped by /OPT:REF. */
 #include "fold_iswctype.h"
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef unsigned short wchar_t;
 typedef wchar_t wint_t;
 typedef wchar_t wctype_t;

@@ -5,6 +5,7 @@
 #include "mtdll.h"
 #include "trnsctrl.h"
 
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 typedef enum _EXCEPTION_DISPOSITION {
     ExceptionContinueExecution, ExceptionContinueSearch,
     ExceptionNestedException, ExceptionCollidedUnwind

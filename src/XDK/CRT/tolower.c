@@ -1,6 +1,7 @@
 // CompileFlags: /O1giy /Ob2 /GF /GX /Gy
 /* tolower. convert/tolower.c (_XBOX): the
    locale API paths are absent, so the case test is the ctype.h isupper macro. */
+// Layout: stand-in (the types, macros and prototypes of the library's own headers, written out in the file)
 #define _UPPER 0x1
 extern int __mb_cur_max;
 extern unsigned short *_pctype;
