@@ -93,7 +93,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // Status: matching
 // The sound for an event of the owner (the callback that MakeFlockBirds_MAYBE stores in
 // it): the events 0 to 2 are three sounds of one kind.
-int __cdecl PlayFlockBirdSound_MAYBE(int event, int soundPosition) {
+int __cdecl PlayFlockBirdSound_MAYBE(int event, D3DVECTOR * soundPosition) {
 	g_missionGeometry->GetSoundGroup(0x1C);
 	int id = -1;
 	switch (event) {
@@ -108,7 +108,7 @@ int __cdecl PlayFlockBirdSound_MAYBE(int event, int soundPosition) {
 		break;
 	}
 	if (id != -1) {
-		return g_missionPlayer->RequestSound(0x22, id, (D3DVECTOR *)soundPosition);
+		return g_missionPlayer->RequestSound(0x22, id, soundPosition);
 	}
 	return -1;
 }

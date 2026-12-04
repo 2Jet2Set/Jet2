@@ -154,7 +154,7 @@ void CPathEnemy::Exec1Default() {
 				}
 				this->slot = -1;
 			}
-			this->owner->RunCallback(0x11, (int)&this->position);
+			this->owner->RunCallback(0x11, &this->position);
 			this->pointHeld = 1;
 		} else {
 			AddManagerPoint(this->owner->kind, &this->position);
@@ -403,7 +403,7 @@ void CPathEnemy::StartHop() {
 	this->state = 5;
 	this->flags = (this->flags & 0xFFFFFFBF) | 0x2000000;
 	this->counter = 0;
-	this->soundHandle = this->owner->RunCallback(0xC, (int)&this->position);
+	this->soundHandle = this->owner->RunCallback(0xC, &this->position);
 	this->MoveForward();
 }
 
@@ -430,7 +430,7 @@ void CPathEnemy::Airborne() {
 			this->animation_state = 3;
 			this->flags |= 0x8000;
 			this->speed = 0.0f;
-			this->owner->RunCallback(0x12, (int)&this->position);
+			this->owner->RunCallback(0x12, &this->position);
 		}
 	} else {
 		this->counter++;
@@ -911,7 +911,7 @@ found:
 		}
 		this->slot = -1;
 	}
-	this->owner->RunCallback(0x10, (int)&this->position);
+	this->owner->RunCallback(0x10, &this->position);
 	if ((UINT)++this->heldFrames >= 10) {
 		this->state = 0x1B;
 		this->flags |= 0x400000;
@@ -991,7 +991,7 @@ void CPathEnemy::HandleContacts() {
 			}
 			this->model->LoadMeshMatrix(0xB);
 			TransformVertex(&forward.x, NULL);
-			this->owner->RunCallback(0x10, (int)&forward);
+			this->owner->RunCallback(0x10, &forward);
 			PopMatrix();
 			return;
 		}

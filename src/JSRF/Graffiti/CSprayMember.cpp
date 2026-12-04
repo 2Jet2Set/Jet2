@@ -154,7 +154,7 @@ void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {
 		// The original does not test the new member for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);
-		owner->callback = (int (__cdecl *)(int, int))RequestSpraySound;
+		owner->callback = RequestSpraySound;
 		prev = node;
 	}
 }
@@ -368,7 +368,7 @@ void CSprayMember::State2() {
 		if (effects != NULL) {
 			effects->CreateEffect(0x3D, &place, NULL);
 		}
-		this->owner->RunCallback(0x32, (int)&place);
+		this->owner->RunCallback(0x32, &place);
 		if (++this->column > 2) {
 			this->column = 0;
 		}
@@ -400,7 +400,7 @@ void CSprayMember::State4() {
 			this->state = 2;
 			this->animation2 = this->file->entries[2];
 			this->frame2 = 0.0f;
-			this->owner->RunCallback(0x31, (int)&this->position);
+			this->owner->RunCallback(0x31, &this->position);
 		}
 	} else if (this->flags & 0x2000000) {
 		this->state = 1;
@@ -507,7 +507,7 @@ void CSprayMember::FollowMarks() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 				this->owner->StopSoundHandle(&this->sounds[i]);
 			}
-			this->sounds[i] = this->owner->RunCallback(0x2F, (int)&this->marks[i]);
+			this->sounds[i] = this->owner->RunCallback(0x2F, (D3DVECTOR *)&this->marks[i]);
 		case 0:
 			effects->SetDirection(this->markEffects[i], (D3DVECTOR *)&this->marks[i]);
 			break;
@@ -516,7 +516,7 @@ void CSprayMember::FollowMarks() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 				this->owner->StopSoundHandle(&this->sounds[i]);
 			}
-			this->sounds[i] = this->owner->RunCallback(0x2E, (int)&this->marks[i]);
+			this->sounds[i] = this->owner->RunCallback(0x2E, (D3DVECTOR *)&this->marks[i]);
 		case 2:
 			if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 				this->owner->PlaySoundAt(this->sounds[i], (D3DVECTOR *)&this->marks[i]);
@@ -526,7 +526,7 @@ void CSprayMember::FollowMarks() {
 		if (this->owner->IsSoundHandlePlaying(this->sounds[4 + i])) {
 			this->owner->PlaySoundAt(this->sounds[4 + i], (D3DVECTOR *)&this->marks[i]);
 		} else {
-			this->sounds[4 + i] = this->owner->RunCallback(0x30, (int)&this->marks[i]);
+			this->sounds[4 + i] = this->owner->RunCallback(0x30, (D3DVECTOR *)&this->marks[i]);
 		}
 	}
 	D3DVECTOR top = { 0.0f, 44.2253f, 6.3819f };

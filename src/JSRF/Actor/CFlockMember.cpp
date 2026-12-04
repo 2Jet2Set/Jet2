@@ -129,7 +129,7 @@ inline void CPathEnemy::DrawListUncoveredPause(unsigned phase) {
 // Status: matching
 // The sound for an event of the owner (the callback that MakeFlock stores in
 // it): the events 8, 16 and 17 pick one of a few at random.
-int __cdecl PlayFlockSound(int event, int position) {
+int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(4);
 	int id;
 	switch (event) {
@@ -166,7 +166,7 @@ int __cdecl PlayFlockSound(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000D4F40
@@ -381,8 +381,8 @@ void CFlockMember::HandleContacts() {
 			this->hitState_MAYBE = 0;
 			this->model->LoadMeshMatrix(0xB);
 			TransformVertex(&left.x, NULL);
-			this->owner->RunCallback(0x10, (int)&left);
-			this->owner->RunCallback(0x13, (int)&left);
+			this->owner->RunCallback(0x10, &left);
+			this->owner->RunCallback(0x13, &left);
 			PopMatrix();
 			return;
 		}

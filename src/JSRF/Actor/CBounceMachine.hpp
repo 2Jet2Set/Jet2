@@ -237,7 +237,7 @@ extern D3DVECTOR g_throwOffset_MAYBE;
 // The helper object made with the machine (0x1C bytes, vtable 0x001CDDCC)
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl RequestBounceSound(int event, int origin);
+int __cdecl RequestBounceSound(int event, D3DVECTOR * origin);
 
 // Makes the machine of a mission object
 void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record);

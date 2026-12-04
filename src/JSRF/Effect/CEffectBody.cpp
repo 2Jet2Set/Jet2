@@ -262,7 +262,7 @@ static D3DVECTOR g_lastSparkPlace[1] = {
 // Status: matching
 // The sound for an event of the owner (the callback that the factory stores
 // in it): the events 3 and 58 give the same sound, 3 on another bank.
-int __cdecl PlayEffectSequenceSound(int event, int position) {
+int __cdecl PlayEffectSequenceSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(13);
 	int id;
 	switch (event) {
@@ -298,7 +298,7 @@ int __cdecl PlayEffectSequenceSound(int event, int position) {
 	default:
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000F0DE0
@@ -516,23 +516,23 @@ void CEffectBody::EaseSpeed() {
 			if (this->owner->IsSoundHandlePlaying(this->handles[0])) {
 				this->owner->PlaySoundAt(this->handles[0], &this->owner->position);
 			} else {
-				this->handles[0] = this->owner->RunCallback(0x37, (int)&this->owner->position);
+				this->handles[0] = this->owner->RunCallback(0x37, &this->owner->position);
 			}
 		} else if (this->owner->speed == 0.0f) {
-			this->handles[1] = this->owner->RunCallback(0x38, (int)&this->owner->position);
+			this->handles[1] = this->owner->RunCallback(0x38, &this->owner->position);
 		} else if (this->owner->IsSoundHandlePlaying(this->handles[1])) {
 			this->owner->PlaySoundAt(this->handles[1], &this->owner->position);
 		} else if (this->owner->IsSoundHandlePlaying(this->handles[0])) {
 			this->owner->PlaySoundAt(this->handles[0], &this->owner->position);
 		} else {
-			this->handles[0] = this->owner->RunCallback(0x37, (int)&this->owner->position);
+			this->handles[0] = this->owner->RunCallback(0x37, &this->owner->position);
 		}
 	} else {
 			this->owner->StopSoundHandle(&this->handles[1]);
 			if (this->owner->IsSoundHandlePlaying(this->handles[2])) {
 				this->owner->PlaySoundAt(this->handles[2], &this->owner->position);
 			} else {
-				this->handles[2] = this->owner->RunCallback(0x39, (int)&this->owner->position);
+				this->handles[2] = this->owner->RunCallback(0x39, &this->owner->position);
 			}
 	}
 	if (this->owner->speed < limit) {

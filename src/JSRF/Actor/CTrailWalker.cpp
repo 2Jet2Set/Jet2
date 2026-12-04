@@ -26,7 +26,7 @@ extern GrindPathNode g_railStartNode;
 // by the random generator of the player's sounds. Every case sets the id (VC7
 // copies the tail into the constant cases with the id in ecx); the test is
 // `id != -1` so that the -1 return goes last.
-int __cdecl RequestEventSound(int event, int position) {
+int __cdecl RequestEventSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0xB);
 	int id;
 	switch (event) {
@@ -62,7 +62,7 @@ int __cdecl RequestEventSound(int event, int position) {
 		break;
 	}
 	if (id != -1) {
-		return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+		return g_missionPlayer->RequestSound(sound, id, position);
 	}
 	return -1;
 }
@@ -728,7 +728,7 @@ void CTrailWalker::AdvanceStage() {
 				this->counter = 0;
 				if (!(this->owner->flags & 0x10000000)) {
 					this->owner->flags |= 0x10000000;
-					this->owner->RunCallback(8, (int)&this->owner->position);
+					this->owner->RunCallback(8, &this->owner->position);
 				}
 			} else if (this->counter >= 0x258) {
 				*(UINT *)&this->points[0].x = 0;
@@ -881,7 +881,7 @@ void CTrailWalker::WaitForFacing() {
 		this->extendSpeed_MAYBE = 0.0f;
 		this->state = STATE_START_TRAIL_AT_PLAYER;
 		this->motion = MOTION_BEFORE_TRAIL_AT_PLAYER;
-		this->owner->RunCallback(10, (int)&this->owner->position);
+		this->owner->RunCallback(10, &this->owner->position);
 	}
 	this->ReactToBodyHit();
 }
@@ -902,7 +902,7 @@ void CTrailWalker::StartTrailAtPlayer() {
 		this->state = STATE_EXTEND_TRAIL_TO_PLAYER;
 		this->motion = MOTION_EXTEND_TRAIL_TO_PLAYER;
 		this->owner->flags |= 0x8000000;
-		this->owner->RunCallback(0xC, (int)&this->owner->position);
+		this->owner->RunCallback(0xC, &this->owner->position);
 	}
 	this->ReactToBodyHit();
 }
@@ -948,7 +948,7 @@ void CTrailWalker::ExtendTrailToPlayer() {
 	this->counter = 0;
 	this->DeleteEffects();
 	this->owner->StopSoundHandle(&this->handle);
-	this->owner->RunCallback(0x27, (int)&this->owner->position);
+	this->owner->RunCallback(0x27, &this->owner->position);
 }
 
 // Address: 0x000D4150
@@ -1146,7 +1146,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 		this->counter = 0;
 		this->owner->GiveBackCount(1);
 		this->pointReleasePending = 1;
-		this->owner->RunCallback(0x11, (int)&this->owner->position);
+		this->owner->RunCallback(0x11, &this->owner->position);
 	} else {
 		AddManagerPoint(this->owner->kind, &this->owner->position);
 	}
@@ -1415,7 +1415,7 @@ found:
 	this->owner->flags &= 0xF9FF7FFF;
 	this->owner->flags |= 0x1000000;
 	this->DeleteEffects();
-	this->owner->RunCallback(0x10, (int)&this->owner->position);
+	this->owner->RunCallback(0x10, &this->owner->position);
 }
 
 // Address: 0x000D36A0
@@ -1453,7 +1453,7 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 	if (this->owner->IsSoundHandlePlaying(this->handle)) {
 		this->owner->PlaySoundAt(this->handle, &this->points[this->count + 1]);
 	} else {
-		this->handle = this->owner->RunCallback(0x26, (int)&this->points[this->count + 1]);
+		this->handle = this->owner->RunCallback(0x26, &this->points[this->count + 1]);
 	}
 	if ((UINT)++this->count >= 0x12B) {
 		this->count = 0x12B;
@@ -1483,7 +1483,7 @@ void CTrailWalker::ShortenTrail(UINT count) {
 		if (this->owner->IsSoundHandlePlaying(this->handle)) {
 			this->owner->PlaySoundAt(this->handle, &this->points[this->count + 1]);
 		} else {
-			this->handle = this->owner->RunCallback(0x26, (int)&this->points[this->count + 1]);
+			this->handle = this->owner->RunCallback(0x26, &this->points[this->count + 1]);
 		}
 		if ((UINT)this->count < 1) {
 			this->count = 1;

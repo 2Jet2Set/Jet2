@@ -138,7 +138,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // Status: matching
 // The sound for an event of the owner (the callback that CreateFlock stores in
 // it): the events 10 and 16 pick one of a few at random.
-int __cdecl FlockEventSound(int event, int position) {
+int __cdecl FlockEventSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(3);
 	int id;
 	switch (event) {
@@ -176,7 +176,7 @@ int __cdecl FlockEventSound(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // State tables in the original data (not defined here).

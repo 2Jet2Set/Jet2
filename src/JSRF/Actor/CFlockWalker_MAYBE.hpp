@@ -21,7 +21,7 @@ struct CFlockWalker_MAYBE : CPathEnemy {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl FlockEventSound(int event, int position);
+int __cdecl FlockEventSound(int event, D3DVECTOR * position);
 
 // Makes the flock of a mission object
 void CreateFlock(CFlock * owner);

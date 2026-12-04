@@ -20,7 +20,7 @@ from CPointWalker.
 #include "../Stage/CSysTagManager.hpp" // CEffectManager, g_lpTagManager
 #include "../Player/Motion.hpp"
 
-int __cdecl PlayKindSound(UINT id, D3DVECTOR * position);
+int __cdecl PlayKindSound(int id, D3DVECTOR * position);
 
 // What the object reads of the file FileGet(eFILETYPE_ENEMY, 9, 0, 0) returns
 struct BouncingWalkerFile {

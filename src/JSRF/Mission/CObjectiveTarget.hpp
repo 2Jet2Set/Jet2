@@ -80,7 +80,7 @@ struct CMemberDrawer : CMissionComponent_MAYBE {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayObjectiveSound(int eventId, int position);
+int __cdecl PlayObjectiveSound(int eventId, D3DVECTOR * position);
 
 // Makes the group of a mission object
 void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record);

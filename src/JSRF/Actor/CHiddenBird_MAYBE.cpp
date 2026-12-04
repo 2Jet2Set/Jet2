@@ -139,7 +139,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // Status: matching
 // The sound for an event of the owner (the callback that MakeHiddenBirds_MAYBE stores in
 // it): the events 10 and 16 pick one of a few at random.
-int __cdecl PlayHiddenBirdSound_MAYBE(int event, int soundPosition) {
+int __cdecl PlayHiddenBirdSound_MAYBE(int event, D3DVECTOR * soundPosition) {
 	int sound = g_missionGeometry->GetSoundGroup(5);
 	int id;
 	switch (event) {
@@ -188,7 +188,7 @@ int __cdecl PlayHiddenBirdSound_MAYBE(int event, int soundPosition) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)soundPosition);
+	return g_missionPlayer->RequestSound(sound, id, soundPosition);
 }
 
 // State tables, defined with the object's data.
@@ -317,8 +317,8 @@ void CHiddenBird_MAYBE::HandleContacts() {
 			this->model = (EnemyModel *)file->models[1];
 			this->flags &= ~0x1000;
 			this->hitState_MAYBE = 0;
-			this->owner->RunCallback(0x10, (int)&left);
-			this->owner->RunCallback(0x13, (int)&left);
+			this->owner->RunCallback(0x10, &left);
+			this->owner->RunCallback(0x13, &left);
 			PopMatrix();
 			return;
 		}

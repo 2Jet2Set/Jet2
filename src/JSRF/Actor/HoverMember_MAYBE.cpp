@@ -30,7 +30,7 @@ extern HoverDelays g_hoverDelays;
 // Status: matching
 // The sound for an event of the owner (the callback that MakeHoverMembers stores
 // in it): the events 10 and 16 pick one of a few at random.
-int __cdecl HoverEventSound(int event, int position) {
+int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(3);
 	int id;
 	switch (event) {
@@ -66,7 +66,7 @@ int __cdecl HoverEventSound(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000F5E70
@@ -190,7 +190,7 @@ void CHoverMember_MAYBE::Exec1Default() {
 			this->RemoveFromPath();
 			this->counter = 0;
 			this->pointHeld = 1;
-			this->owner->RunCallback(0x11, (int)&this->position);
+			this->owner->RunCallback(0x11, &this->position);
 		} else {
 			AddManagerPoint(this->owner->kind, &this->position);
 		}
@@ -396,7 +396,7 @@ void CHoverMember_MAYBE::State2() {
 	if (DistanceXZ(&this->position.x, &g_missionPlayer->playerPosition.x) <= 150.0f) {
 		this->state = 3;
 		this->animState = 1;
-		this->owner->RunCallback(10, (int)&this->position);
+		this->owner->RunCallback(10, &this->position);
 	}
 	this->BounceOffStage();
 }
@@ -412,11 +412,11 @@ void CHoverMember_MAYBE::State3() {
 		if (distance <= 100.0f) {
 			this->state = 5;
 			this->animState = 3;
-			this->owner->RunCallback(0xC, (int)&this->position);
+			this->owner->RunCallback(0xC, &this->position);
 		} else if (distance <= 150.0f) {
 			this->state = 4;
 			this->animState = 2;
-			this->owner->RunCallback(0xC, (int)&this->position);
+			this->owner->RunCallback(0xC, &this->position);
 		} else {
 			this->state = 6;
 			this->animState = 4;
@@ -678,7 +678,7 @@ void CHoverMember_MAYBE::BounceOffStage() {
 					if (effects != NULL) {
 						effects->CreateEffect(0x24, &vertex, NULL);
 					}
-					this->owner->RunCallback(0x10, (int)&vertex);
+					this->owner->RunCallback(0x10, &vertex);
 					PopMatrix();
 					this->SetSoundsPlaying(FALSE);
 					return;
@@ -881,12 +881,12 @@ inline void CHoverMember_MAYBE::SetSoundsPlaying(BOOL playing) {
 		if (this->owner->IsSoundHandlePlaying(this->hoverSound_MAYBE)) {
 			this->owner->PlaySoundAt(this->hoverSound_MAYBE, &this->position);
 		} else {
-			this->hoverSound_MAYBE = this->owner->RunCallback(4, (int)&this->position);
+			this->hoverSound_MAYBE = this->owner->RunCallback(4, &this->position);
 		}
 		if (this->owner->IsSoundHandlePlaying(this->throwSound_MAYBE)) {
 			this->owner->PlaySoundAt(this->throwSound_MAYBE, &this->position);
 		} else {
-			this->throwSound_MAYBE = this->owner->RunCallback(5, (int)&this->position);
+			this->throwSound_MAYBE = this->owner->RunCallback(5, &this->position);
 		}
 	} else {
 		if (this->owner->IsSoundHandlePlaying(this->hoverSound_MAYBE)) {

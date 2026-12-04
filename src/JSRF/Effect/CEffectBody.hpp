@@ -75,7 +75,7 @@ struct CEffectBody : CMissionComponent_MAYBE {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayEffectSequenceSound(int event, int position);
+int __cdecl PlayEffectSequenceSound(int event, D3DVECTOR * position);
 
 // Makes the object and its state machine for a mission object
 void __cdecl MakeEffectSequence(CFlock * owner);

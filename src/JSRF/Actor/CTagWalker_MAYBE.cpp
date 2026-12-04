@@ -261,7 +261,7 @@ static D3DVECTOR g_tagWalkerEffectDirections[2] = {
 // Status: matching
 // The sound for an event of the owner (the callback that the factory stores
 // in it): the event 17 picks one of a few at random.
-int __cdecl RequestTagWalkerSound_MAYBE(int event, int position) {
+int __cdecl RequestTagWalkerSound_MAYBE(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(8);
 	int id;
 	switch (event) {
@@ -298,7 +298,7 @@ int __cdecl RequestTagWalkerSound_MAYBE(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000EDC30
@@ -701,7 +701,7 @@ void CTagWalker_MAYBE::ThrowAtPlayer() {
 					TransformVertex(&to.x, &g_tagWalkerThrowPoints[1].x);
 					vSub(&to, &from);
 					SpawnThrownObject(NULL, &from, &to, 2);
-					this->owner->RunCallback(0x25, (int)&from);
+					this->owner->RunCallback(0x25, &from);
 					PopMatrix();
 					this->repeatsLeft--;
 					if (this->repeatsLeft == 0) {
@@ -1041,7 +1041,7 @@ void CTagWalker_MAYBE::TurnHeadToPlayer() {
 		if (this->owner->IsSoundHandlePlaying(this->handles[2])) {
 			this->owner->PlaySoundAt(this->handles[2], &this->owner->position);
 		} else {
-			this->handles[2] = this->owner->RunCallback(0x28, (int)&this->owner->position);
+			this->handles[2] = this->owner->RunCallback(0x28, &this->owner->position);
 		}
 	} else {
 		this->owner->StopSoundHandle(&this->handles[2]);
@@ -1071,13 +1071,13 @@ void CTagWalker_MAYBE::SetSecondModelSounds(int enabled) {
 		if (this->owner->IsSoundHandlePlaying(this->chargeSound_MAYBE)) {
 			this->owner->PlaySoundAt(this->chargeSound_MAYBE, &this->place);
 		} else {
-			this->chargeSound_MAYBE = this->owner->RunCallback(4, (int)&this->place);
+			this->chargeSound_MAYBE = this->owner->RunCallback(4, &this->place);
 		}
 		if (this->owner->IsSoundHandlePlaying(this->fireSound_MAYBE)) {
 			this->owner->PlaySoundAt(this->fireSound_MAYBE, &this->place);
 			return;
 		}
-		this->fireSound_MAYBE = this->owner->RunCallback(5, (int)&this->place);
+		this->fireSound_MAYBE = this->owner->RunCallback(5, &this->place);
 	} else {
 		if (this->owner->IsSoundHandlePlaying(this->chargeSound_MAYBE)) {
 			this->owner->StopSoundHandle(&this->chargeSound_MAYBE);
@@ -1258,14 +1258,14 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 				if (this->owner->IsSoundHandlePlaying(this->handles[1])) {
 					this->owner->PlaySoundAt(this->handles[1], &this->owner->position);
 				} else {
-					this->handles[1] = this->owner->RunCallback(0, (int)&this->owner->position);
+					this->handles[1] = this->owner->RunCallback(0, &this->owner->position);
 				}
 			} else {
 				this->owner->StopSoundHandle(&this->handles[1]);
 				if (this->owner->IsSoundHandlePlaying(this->handles[0])) {
 					this->owner->PlaySoundAt(this->handles[0], &this->owner->position);
 				} else {
-					this->handles[0] = this->owner->RunCallback(0, (int)&this->owner->position);
+					this->handles[0] = this->owner->RunCallback(0, &this->owner->position);
 				}
 			}
 		} else {
@@ -1332,7 +1332,7 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 						} while (n != 0);
 						PopMatrix();
 					}
-					this->owner->RunCallback(0x29, (int)&this->owner->position);
+					this->owner->RunCallback(0x29, &this->owner->position);
 				}
 			} else if (g_missionGeometry->UpdateTag((UINT *)&this->tags[2], &this->secondGlowTo_MAYBE, &this->secondGlowFrom_MAYBE)) {
 				this->clip = this->animations->entries[10];
@@ -1343,7 +1343,7 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 				this->stage = 3;
 				this->timer = 0x7FFFFFFF;
 				this->pointHeld = 1;
-				this->owner->RunCallback(0x11, (int)&this->place);
+				this->owner->RunCallback(0x11, &this->place);
 			}
 		}
 		AddManagerPoint(this->owner->kind, &this->owner->position);

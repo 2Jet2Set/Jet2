@@ -125,7 +125,7 @@ struct CThrowingWalker : CPointWalker {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl RequestThrowingWalkerSound(int event, int point);
+int __cdecl RequestThrowingWalkerSound(int event, D3DVECTOR * point);
 
 // Makes the machine of a mission object
 void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record);

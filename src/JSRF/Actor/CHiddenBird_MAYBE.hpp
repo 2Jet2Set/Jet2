@@ -26,7 +26,7 @@ struct CHiddenBird_MAYBE : CPathEnemy {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayHiddenBirdSound_MAYBE(int event, int soundPosition);
+int __cdecl PlayHiddenBirdSound_MAYBE(int event, D3DVECTOR * soundPosition);
 
 // Makes the flock of a mission object
 void MakeHiddenBirds_MAYBE(CFlock * owner);

@@ -190,7 +190,7 @@ struct CHoverMember_MAYBE : CActBase, CPathNode {
 };
 
 // The sound for an event of the owner (stored in it by the factory 0x000F6930)
-int __cdecl HoverEventSound(int event, int position);
+int __cdecl HoverEventSound(int event, D3DVECTOR * position);
 
 // Makes the objects of a mission object
 void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record);

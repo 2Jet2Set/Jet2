@@ -91,8 +91,8 @@ static D3DVECTOR g_trailStartOffset = { 0.17f, -6.5f, -1.07f };
 // The sound for an event of the owner (the callback that MakeAnimMachine stores in
 // it): the events 9, 10, 12, 14 and 16 pick one of a few at random. Every case sets
 // the kind and the test is `kind != -1`, as RequestBounceSound.
-int __cdecl PlayEventSound(int event, int soundPosition) {
-	D3DVECTOR * position = (D3DVECTOR *)soundPosition;
+int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition) {
+	D3DVECTOR * position = soundPosition;
 	int sound = g_missionGeometry->GetSoundGroup(10);
 	int kind;
 	switch (event) {
@@ -592,7 +592,7 @@ void CStopWalker_MAYBE::Update() {
 		if (this->owner->IsSoundHandlePlaying(this->handle)) {
 			this->owner->PlaySoundAt(this->handle, &this->owner->position);
 		} else {
-			this->handle = this->owner->RunCallback(0, (int)&this->owner->position);
+			this->handle = this->owner->RunCallback(0, &this->owner->position);
 		}
 	} else {
 		this->owner->StopSoundHandle(&this->handle);
@@ -620,7 +620,7 @@ void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 			if (effects != NULL) {
 				effects->DeleteEffect(this->effectHandle);
 			}
-			this->owner->RunCallback(0x11, (int)&this->owner->position);
+			this->owner->RunCallback(0x11, &this->owner->position);
 		} else {
 			AddManagerPoint(this->owner->kind, &this->owner->position);
 		}
@@ -731,7 +731,7 @@ void CStopWalker_MAYBE::State1() {
 			D3DVECTOR difference;
 			vDiff(&difference, this->owner->target, &point);
 			this->turn = ATan(difference.y, FSqrt(difference.x * difference.x + difference.z * difference.z));
-			this->owner->RunCallback(10, (int)&this->owner->position);
+			this->owner->RunCallback(10, &this->owner->position);
 		}
 	}
 	this->PushOutOfContact();
@@ -761,8 +761,8 @@ void CStopWalker_MAYBE::State2() {
 			effects->RestartEffect(this->effectHandle, 1);
 		}
 		this->trailOn = 1;
-		this->owner->RunCallback(0xC, (int)&this->owner->position);
-		this->owner->RunCallback(0x19, (int)&a);
+		this->owner->RunCallback(0xC, &this->owner->position);
+		this->owner->RunCallback(0x19, &a);
 	}
 	this->PushOutOfContact();
 }
@@ -897,7 +897,7 @@ found:
 		action->Stop();
 		this->trailAction = -1;
 	}
-	this->owner->RunCallback(0x10, (int)&this->owner->position);
+	this->owner->RunCallback(0x10, &this->owner->position);
 }
 
 // Address: 0x000D9390

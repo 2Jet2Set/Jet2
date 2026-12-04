@@ -162,7 +162,7 @@ struct CStopWalker_MAYBE : CMissionComponent_MAYBE {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayEventSound(int event, int soundPosition);
+int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition);
 
 // Makes the machine of a mission object
 void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record);

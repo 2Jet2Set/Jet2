@@ -18,7 +18,7 @@ extern WalkerParams g_bouncingParams;
 // Status: matching
 // Plays the sound of a kind (the ids 0x1B-0x22) at a position; -1 for any
 // other id.
-int __cdecl PlayKindSound(UINT id, D3DVECTOR * position) {
+int __cdecl PlayKindSound(int id, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(9);
 	UINT kind;
 	switch (id) {
@@ -286,7 +286,7 @@ void CBouncingWalker::State6() {
 	this->counter = 0;
 	this->owner->speed = 0;
 	this->owner->StopSoundHandle(&this->handle);
-	this->owner->RunCallback(0x20, (int)&this->owner->position);
+	this->owner->RunCallback(0x20, &this->owner->position);
 	g_missionGeometry->ShowTextOverlay();
 }
 
@@ -298,7 +298,7 @@ void CBouncingWalker::State7() {
 		this->state = 8;
 		this->owner->flags |= 0x1000000;
 		this->owner->flags |= 0x20;
-		this->owner->RunCallback(0x21, (int)&this->owner->position);
+		this->owner->RunCallback(0x21, &this->owner->position);
 	}
 }
 
@@ -321,7 +321,7 @@ void CBouncingWalker::State8() {
 		RotateZ(*(int *)&this->owner->angles.z);
 		SpawnFadingModel(1);
 		PopMatrix();
-		this->owner->RunCallback(0x22, (int)&this->owner->position);
+		this->owner->RunCallback(0x22, &this->owner->position);
 	}
 }
 
@@ -440,7 +440,7 @@ void CBouncingWalker::SettleOnFloor() {
 					if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->PlaySoundAt(this->sounds[i], at);
 					} else {
-						this->sounds[i] = this->owner->RunCallback(0x1F, (int)at);
+						this->sounds[i] = this->owner->RunCallback(0x1F, at);
 					}
 					n++;
 				} else {
@@ -708,7 +708,7 @@ void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	object->walker = (CMissionMachine_MAYBE *)machine;
 	object->first = NULL;
 	object->m_ActFlag = (eACTFLAG)0x4010;
-	object->callback = (int (__cdecl *)(int, int))PlayKindSound;
+	object->callback = PlayKindSound;
 }
 
 

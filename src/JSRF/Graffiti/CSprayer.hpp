@@ -153,7 +153,7 @@ extern SprayerState g_sprayerPhases[7];
 // Called by the states with a place (0x000EB160), and the sound callback that
 // the factory stores in the owner (0x000EB750)
 void __cdecl MakeSprayRing(CFlock * object, D3DVECTOR * position);
-int __cdecl RequestSpraySound(UINT id, D3DVECTOR * position);
+int __cdecl RequestSpraySound(int id, D3DVECTOR * position);
 
 // The factory (0x000EAC20): makes the component of a mission object
 void __cdecl MakeSprayer(CFlock * object, MissionRecord * record);

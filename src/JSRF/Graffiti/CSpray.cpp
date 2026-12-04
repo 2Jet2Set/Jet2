@@ -14,7 +14,7 @@ model.
 // Status: matching
 // The sound callback of the component: the event picks the kind of the effect
 // (the sound is the one of the owner table, 0x22 for the first event).
-int __cdecl RequestSpraySound(UINT id, D3DVECTOR * position) {
+int __cdecl RequestSpraySound(int id, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0xC);
 	UINT kind;
 	switch (id) {

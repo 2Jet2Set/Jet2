@@ -89,7 +89,7 @@ struct CFlock : CActBase {
 	DWORD     unused_0xDC;       // 0xDC
 	CFlock * chainPrev;  // 0xE0, the object before this one in a chain
 	CFlock * chainNext;  // 0xE4, the object after
-	int       (__cdecl * callback)(int event, int position); // 0xE8, the sound and event callback of the kind
+	int       (__cdecl * callback)(int event, D3DVECTOR * position); // 0xE8, the sound and event callback of the kind
 
 	CFlock(CActBase * lpParent, eACTID ActID, eACTFLAG Flags);
 	virtual ~CFlock();                               // 0x000C6150, scalar deleting destructor 0x000C6670
@@ -103,7 +103,7 @@ struct CFlock : CActBase {
 	BOOL StartRoute();
 	int  UpdateRoute();
 	void GiveBackCount(int count);
-	int  RunCallback(int event, int position);
+	int  RunCallback(int event, D3DVECTOR * position);
 	void StopSoundHandle(int * handle);
 	BOOL IsSoundHandlePlaying(int handle);
 	void PlaySoundAt(int sound, D3DVECTOR * position);

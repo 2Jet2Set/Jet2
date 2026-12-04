@@ -67,7 +67,7 @@ CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG F
 // Status: matching
 // The sound for an event of the owner (the callback that MakeObjectiveGroup stores
 // in it).
-int __cdecl PlayObjectiveSound(int eventId, int position) {
+int __cdecl PlayObjectiveSound(int eventId, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0xF);
 	int id;
 	switch (eventId) {
@@ -84,7 +84,7 @@ int __cdecl PlayObjectiveSound(int eventId, int position) {
 		return -1;
 	}
 	if (id != -1) {
-		return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+		return g_missionPlayer->RequestSound(sound, id, position);
 	}
 	return -1;
 }
@@ -174,7 +174,7 @@ void CObjectiveTarget::State2() {
 	if (effects != NULL) {
 		effects->CreateEffect(0x45, &effect, NULL);
 	}
-	this->owner->RunCallback(3, (int)&effect);
+	this->owner->RunCallback(3, &effect);
 }
 
 // Address: 0x000E79C0

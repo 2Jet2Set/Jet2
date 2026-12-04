@@ -148,7 +148,7 @@ typedef void (CPathThrower_MAYBE::*PathThrowerState)();
 extern PathThrowerState g_pathThrowerStates[];
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayGroupSound(int event, int position);
+int __cdecl PlayGroupSound(int event, D3DVECTOR * position);
 
 // Makes the group of a mission object
 void __cdecl MakePathGroup(CFlock * owner, PathRecords * record);

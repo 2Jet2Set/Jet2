@@ -150,7 +150,7 @@ struct CTagWalker_MAYBE : CPointWalker {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl RequestTagWalkerSound_MAYBE(int event, int position);
+int __cdecl RequestTagWalkerSound_MAYBE(int event, D3DVECTOR * position);
 
 // Makes the machine of a mission object
 void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record);

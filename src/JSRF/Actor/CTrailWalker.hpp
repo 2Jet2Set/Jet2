@@ -24,7 +24,7 @@ void  __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
 
 // The callback that the factory hands to the owner (0xE8 of the mission object):
 // the sound for an event of the owner
-int __cdecl RequestEventSound(int event, int position);
+int __cdecl RequestEventSound(int event, D3DVECTOR * position);
 
 // The factory: makes the component of a mission object (0x000D39C0)
 struct MissionRecord;

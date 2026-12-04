@@ -73,7 +73,7 @@ void CBouncingWalker::State2() {
 	if (this->owner->IsSoundHandlePlaying(this->handle)) {
 		this->owner->PlaySoundAt(this->handle, &this->owner->position);
 	} else {
-		this->handle = this->owner->RunCallback(0x1E, (int)&this->owner->position);
+		this->handle = this->owner->RunCallback(0x1E, &this->owner->position);
 	}
 }
 

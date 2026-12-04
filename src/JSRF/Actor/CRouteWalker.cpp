@@ -111,11 +111,11 @@ void CRouteWalker::Update() {
 			if (this->handle != -1) {
 				this->owner->PlaySoundAt(this->handle, &this->owner->position);
 			} else if (count > 3) {
-				this->handle = this->owner->RunCallback(2, (int)&this->owner->position);
+				this->handle = this->owner->RunCallback(2, &this->owner->position);
 			} else if (count > 1) {
-				this->handle = this->owner->RunCallback(1, (int)&this->owner->position);
+				this->handle = this->owner->RunCallback(1, &this->owner->position);
 			} else {
-				this->handle = this->owner->RunCallback(0, (int)&this->owner->position);
+				this->handle = this->owner->RunCallback(0, &this->owner->position);
 			}
 		} else {
 			count = 0;
@@ -179,7 +179,7 @@ void CRouteWalker::WaitForPath() {
 			node->flags &= ~1;
 		}
 		this->state = 2;
-		this->owner->RunCallback(8, (int)&this->owner->position);
+		this->owner->RunCallback(8, &this->owner->position);
 	}
 }
 

@@ -157,7 +157,7 @@ void CFlock::GiveBackCount(int count) {
 
 // Address: 0x000C5B10
 // Status: matching
-int CFlock::RunCallback(int event, int position) {
+int CFlock::RunCallback(int event, D3DVECTOR * position) {
 	if (this->callback != NULL) {
 		return this->callback(event, position);
 	}

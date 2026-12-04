@@ -88,13 +88,13 @@ void CChaseWalker_MAYBE::LateUpdate_MAYBE() {
 		AddManagerPoint(this->owner->kind, &this->owner->position);
 		if (this->tagGlowFrom_MAYBE > 0.7f && this->tagStage < 3) {
 			this->tagStage++;
-			this->soundHandle = this->owner->RunCallback(0x47, (int)&this->owner->position);
+			this->soundHandle = this->owner->RunCallback(0x47, &this->owner->position);
 		} else if (this->tagGlowFrom_MAYBE > 0.4f && this->tagStage < 2) {
 			this->tagStage++;
-			this->owner->RunCallback(0x48, (int)&this->owner->position);
+			this->owner->RunCallback(0x48, &this->owner->position);
 		} else if (this->tagGlowFrom_MAYBE > 0.1f && this->tagStage < 1) {
 			this->tagStage++;
-			this->owner->RunCallback(0x47, (int)&this->owner->position);
+			this->owner->RunCallback(0x47, &this->owner->position);
 		}
 	}
 	if (this->point != -1) {
@@ -444,7 +444,7 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 				if (manager) {
 					this->headEffect_MAYBE = manager->CreateEffect(0x57, &place, NULL);
 				}
-				this->owner->RunCallback(0x45, (int)&place);
+				this->owner->RunCallback(0x45, &place);
 				return TRUE;
 			}
 			if (this->mode == 2) {
@@ -458,7 +458,7 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 				if (manager) {
 					this->headEffect_MAYBE = manager->CreateEffect(0x58, &place, NULL);
 				}
-				this->owner->RunCallback(0x46, (int)&place);
+				this->owner->RunCallback(0x46, &place);
 			}
 			return TRUE;
 		}
@@ -736,7 +736,7 @@ CChaseWalker_MAYBE::~CChaseWalker_MAYBE() {
 void CChaseWalker_MAYBE::Update() {
 	if (this->owner->position.y - 15.0f < g_missionPlayer->playerPosition.y) {
 		if (!(this->owner->flags & 0x1000000)) {
-			this->owner->RunCallback(8, (int)&this->owner->position);
+			this->owner->RunCallback(8, &this->owner->position);
 			this->owner->flags |= 0x1000000;
 		}
 	} else {
@@ -900,7 +900,7 @@ void CChaseWalker_MAYBE::State5() {
 			this->handEffectB_MAYBE = manager->CreateEffect(0x54, &place, NULL);
 		}
 		PopMatrix();
-		this->owner->RunCallback(0x44, (int)&this->owner->position);
+		this->owner->RunCallback(0x44, &this->owner->position);
 	}
 	this->ReactToBoostTouch();
 }
@@ -928,7 +928,7 @@ void CChaseWalker_MAYBE::State7() {
 		if (manager) {
 			this->handEffectA_MAYBE = manager->CreateEffect(0x55, &place, NULL);
 		}
-		this->owner->RunCallback(0x40, (int)&place);
+		this->owner->RunCallback(0x40, &place);
 	}
 	this->ReactToBoostTouch();
 }
@@ -964,7 +964,7 @@ void CChaseWalker_MAYBE::State8() {
 		if (manager) {
 			this->handEffectA_MAYBE = manager->CreateEffect(0x56, &place, NULL);
 		}
-		this->owner->RunCallback(0x43, (int)&this->owner->position);
+		this->owner->RunCallback(0x43, &this->owner->position);
 	} else {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
 		if (manager) {
@@ -1047,7 +1047,7 @@ void CChaseWalker_MAYBE::State11() {
 		this->state = 0xC;
 		this->animationState = 8;
 		this->counter = 0;
-		this->owner->RunCallback(0x41, (int)&this->owner->position);
+		this->owner->RunCallback(0x41, &this->owner->position);
 	}
 	this->ReactToBoostTouch();
 }
@@ -1071,7 +1071,7 @@ void CChaseWalker_MAYBE::State12() {
 		TransformVertex(&place.x, NULL);
 		PopMatrix();
 		this->flickerId = (eACTID)MakeFlickerEffect(this->owner, &place);
-		this->owner->RunCallback(0x42, (int)&this->owner->position);
+		this->owner->RunCallback(0x42, &this->owner->position);
 	} else {
 		this->ReactToBoostTouch();
 	}
@@ -1197,7 +1197,7 @@ void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record) {
 	object->position = data->position;
 	*(DWORD *)&object->angles.y = *(DWORD *)&data->target.x;
 	object->walker = (CMissionMachine_MAYBE *)machine;
-	object->callback = (int (__cdecl *)(int, int))PlaySoundForKind;
+	object->callback = PlaySoundForKind;
 }
 
 // Address: 0x000CFA70

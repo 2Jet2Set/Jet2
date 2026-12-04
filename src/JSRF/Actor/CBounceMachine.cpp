@@ -116,8 +116,8 @@ BounceMachineState g_bounceStates[38] = {
 // it): the events 9, 12 and 16 pick one of a few at random. Every case sets
 // the kind (VC7 copies the tail into the constant cases with the kind in ecx);
 // the test is `kind != -1` so that the -1 return goes last (as RequestEventSound).
-int __cdecl RequestBounceSound(int event, int origin) {
-	D3DVECTOR * position = (D3DVECTOR *)origin;
+int __cdecl RequestBounceSound(int event, D3DVECTOR * origin) {
+	D3DVECTOR * position = origin;
 	int sound = g_missionGeometry->GetSoundGroup(1);
 	int kind;
 	switch (event) {
@@ -289,7 +289,7 @@ void CBounceMachine::Update() {
 			if (this->owner->IsSoundHandlePlaying(this->handle)) {
 				this->owner->PlaySoundAt(this->handle, &this->owner->position);
 			} else {
-				this->handle = this->owner->RunCallback(0, (int)&this->owner->position);
+				this->handle = this->owner->RunCallback(0, &this->owner->position);
 			}
 		}
 	}
@@ -318,7 +318,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 			this->animationNumber = 0x16;
 			this->owner->GiveBackCount(1);
 			this->pointHeld_MAYBE = 1;
-			this->owner->RunCallback(0x11, (int)&this->owner->position);
+			this->owner->RunCallback(0x11, &this->owner->position);
 		}
 		if (this->point != -1) {
 			D3DVECTOR vertex;
@@ -594,7 +594,7 @@ void CBounceMachine::State4() {
 			this->state = 7;
 			this->owner->target = &g_missionPlayer->playerPosition;
 			this->owner->flags |= 0x1000000;
-			this->owner->RunCallback(8, (int)&this->owner->position);
+			this->owner->RunCallback(8, &this->owner->position);
 		}
 	}
 	this->ResolveGroundContact();
@@ -617,7 +617,7 @@ void CBounceMachine::PatrolRoute() {
 			this->state = 7;
 			this->owner->target = &g_missionPlayer->playerPosition;
 			this->owner->flags |= 0x1000000;
-			this->owner->RunCallback(8, (int)&this->owner->position);
+			this->owner->RunCallback(8, &this->owner->position);
 		}
 	}
 	this->ResolveGroundContact();
@@ -637,7 +637,7 @@ void CBounceMachine::FollowToPoint() {
 		this->state = 7;
 		this->owner->target = &g_missionPlayer->playerPosition;
 		this->owner->flags |= 0x1000000;
-		this->owner->RunCallback(8, (int)&this->owner->position);
+		this->owner->RunCallback(8, &this->owner->position);
 	}
 	this->ResolveGroundContact();
 }
@@ -682,7 +682,7 @@ void CBounceMachine::State8() {
 // State 9.
 void CBounceMachine::State9() {
 	if (this->owner->timer == 0) {
-		this->owner->RunCallback(0xC, (int)&this->owner->position);
+		this->owner->RunCallback(0xC, &this->owner->position);
 		this->owner->timer = 1;
 		this->throwsLeft = g_bounceHelperParams.throws;
 		this->animationNumber = 3;
@@ -733,11 +733,11 @@ void CBounceMachine::ChasePlayer() {
 					target.y = target.y + 30.0f;
 					vDiff(&target, &target, &vertex);
 					SpawnThrownObject(this->owner, &vertex, &target, 3);
-					this->owner->RunCallback(0x18, (int)&vertex);
+					this->owner->RunCallback(0x18, &vertex);
 				} else {
 					vDiff(&target, &target, &vertex);
 					SpawnThrownObject(this->owner, &vertex, &target, 3);
-					this->owner->RunCallback(0x19, (int)&vertex);
+					this->owner->RunCallback(0x19, &vertex);
 				}
 				this->owner->flags &= 0x9FFFFFFF;
 				this->animPhase = 0;
@@ -832,7 +832,7 @@ void CBounceMachine::State14() {
 	this->owner->target = &g_missionPlayer->playerPosition;
 	this->owner->flags &= 0xFDFDFFFD;
 	this->owner->timer = 0;
-	this->owner->RunCallback(0xF, (int)&this->owner->position);
+	this->owner->RunCallback(0xF, &this->owner->position);
 	this->state = 0xF;
 	this->animationNumber = 0x15;
 	this->ResolveGroundContact();
@@ -1180,7 +1180,7 @@ void CBounceMachine::BounceOffWall() {
 		vAddProd(&this->position, &this->push, *depth + 1.0f);
 		this->owner->flags &= 0xF7FF7FF9;
 		this->owner->flags |= 0xA00000;
-		this->owner->RunCallback(0x10, (int)&this->owner->position);
+		this->owner->RunCallback(0x10, &this->owner->position);
 		this->hits++;
 		if (this->hits >= 10) {
 			this->state = 0x1F;
@@ -1251,7 +1251,7 @@ found:
 	g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->push);
 	this->owner->flags &= ~0x8000;
 	this->owner->flags |= 0x200000;
-	this->owner->RunCallback(0x10, (int)&this->owner->position);
+	this->owner->RunCallback(0x10, &this->owner->position);
 }
 
 // Address: 0x000DDB30

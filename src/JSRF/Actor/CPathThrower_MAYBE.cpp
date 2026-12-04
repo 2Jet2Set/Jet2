@@ -108,7 +108,7 @@ static D3DVECTOR g_shortRailPoints[2] = {
 // Status: matching
 // The sound for an event of the owner (the callback that MakePathGroup stores
 // in it).
-int __cdecl PlayGroupSound(int event, int position) {
+int __cdecl PlayGroupSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0x10);
 	int id;
 	switch (event) {
@@ -135,7 +135,7 @@ int __cdecl PlayGroupSound(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000E45D0
@@ -378,7 +378,7 @@ void CPathThrower_MAYBE::EnterAimAtPlayer() {
 	this->cylinderQuery.collider->parts->radius = 15.0f;
 	this->counter = 0xC;
 	this->state = 2;
-	this->owner->RunCallback(0xC, (int)&this->position);
+	this->owner->RunCallback(0xC, &this->position);
 }
 
 // Address: 0x000E3E00
@@ -402,7 +402,7 @@ void CPathThrower_MAYBE::EnterFinished() {
 	this->finishBlend = 0.0f;
 	PoseTreeAtTime(this->models[0]->meshes, this->startPose, 0, this->pose, 0.0f);
 	this->owner->StopSoundHandle(&this->sound);
-	this->owner->RunCallback(0x11, (int)&this->position);
+	this->owner->RunCallback(0x11, &this->position);
 	g_missionGeometry->ShowTextOverlay();
 }
 
@@ -561,7 +561,7 @@ void CPathThrower_MAYBE::ThrowAtPlayer() {
 	if (this->owner->IsSoundHandlePlaying(this->sound2)) {
 		this->owner->PlaySoundAt(this->sound2, &this->position);
 	} else {
-		this->sound2 = this->owner->RunCallback(0x25, (int)&this->owner->position);
+		this->sound2 = this->owner->RunCallback(0x25, &this->owner->position);
 	}
 }
 
@@ -585,7 +585,7 @@ int CPathThrower_MAYBE::TurnToTarget() {
 	if (this->owner->IsSoundHandlePlaying(this->sound)) {
 		this->owner->PlaySoundAt(this->sound, &here);
 	} else {
-		this->sound = this->owner->RunCallback(0x14, (int)&here);
+		this->sound = this->owner->RunCallback(0x14, &here);
 	}
 	TransposeMatrix();
 	TransformNormal(&direction.x, &direction.x);

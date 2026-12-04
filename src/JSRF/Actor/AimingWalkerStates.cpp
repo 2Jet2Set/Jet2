@@ -62,7 +62,7 @@ void CAimingWalker::Animate_MAYBE() {
 			this->owner->StopSoundHandle(&this->effectsB[1]);
 		}
 		if (!this->owner->IsSoundHandlePlaying(this->effectsB[0])) {
-			this->effectsB[0] = this->owner->RunCallback(0x24, (int)&this->owner->position);
+			this->effectsB[0] = this->owner->RunCallback(0x24, &this->owner->position);
 		} else {
 			this->owner->PlaySoundAt(this->effectsB[0], &this->owner->position);
 		}
@@ -74,7 +74,7 @@ void CAimingWalker::Animate_MAYBE() {
 	if (this->owner->IsSoundHandlePlaying(this->effectsB[1])) {
 		this->owner->PlaySoundAt(this->effectsB[1], &this->owner->position);
 	} else {
-		this->effectsB[1] = this->owner->RunCallback(0x23, (int)&this->owner->position);
+		this->effectsB[1] = this->owner->RunCallback(0x23, &this->owner->position);
 	}
 }
 

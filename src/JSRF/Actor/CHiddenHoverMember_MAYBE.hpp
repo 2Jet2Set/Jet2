@@ -24,7 +24,7 @@ struct CHiddenHoverMember_MAYBE : CHoverMember_MAYBE {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayObjectsSound(int event, int position);
+int __cdecl PlayObjectsSound(int event, D3DVECTOR * position);
 
 // Makes the objects of a mission object
 void __cdecl MakeObjectChain(CFlock * owner, HoverRecords * record);

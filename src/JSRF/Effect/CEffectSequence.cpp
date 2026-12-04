@@ -324,7 +324,7 @@ void CEffectSequence::PlaceEffect(int index, BOOL create) {
 	if (this->owner->IsSoundHandlePlaying(this->sounds2[index])) {
 		this->owner->PlaySoundAt(this->sounds2[index], &position);
 	} else {
-		this->sounds2[index] = this->owner->RunCallback(0x3B, (int)&position);
+		this->sounds2[index] = this->owner->RunCallback(0x3B, &position);
 	}
 }
 
@@ -350,7 +350,7 @@ void CEffectSequence::Shoot(int index) {
 		effects->CreateEffect(0x53, &position, &direction);
 	}
 	PopMatrix();
-	this->owner->RunCallback(0x3E, (int)&position);
+	this->owner->RunCallback(0x3E, &position);
 }
 
 // Address: 0x000F25E0
@@ -376,7 +376,7 @@ void CEffectSequence::MoveEffects() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 				this->owner->PlaySoundAt(this->sounds[i], &position);
 			} else {
-				this->sounds[i] = this->owner->RunCallback(0x3A, (int)&position);
+				this->sounds[i] = this->owner->RunCallback(0x3A, &position);
 			}
 		}
 	}
@@ -463,7 +463,7 @@ void CEffectSequence::Exec0() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds3[i])) {
 				this->owner->PlaySoundAt(this->sounds3[i], &position);
 			} else {
-				this->sounds3[i] = this->owner->RunCallback(0x3C, (int)&position);
+				this->sounds3[i] = this->owner->RunCallback(0x3C, &position);
 			}
 			if (this->kinds2[i] == 1) {
 				if (addModOrClamp(this->body->clips2[i], &this->body->frames2[i], 0.5f, TRUE)) {
@@ -833,7 +833,7 @@ void CEffectSequence::SetAnimationKind(int index, BOOL finish) {
 			this->body->model->LoadMeshMatrix(g_animationParts[index]);
 			TransformVertex(&position.x, &g_animationSoundPlace.x);
 			PopMatrix();
-			this->owner->RunCallback(0x3D, (int)&position);
+			this->owner->RunCallback(0x3D, &position);
 		}
 	} else if (this->kinds2[index] != 0) {
 		this->body->clips2[index] = this->body->animations->entries[index + 10];

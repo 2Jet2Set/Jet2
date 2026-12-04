@@ -257,7 +257,7 @@ void CSprayer::State6() {
 		D3DVECTOR place = this->owner->position;
 		place.y += 5.0f;
 		MakeSprayRing(this->owner, &place);
-		this->owner->RunCallback(0x36, (int)&place);
+		this->owner->RunCallback(0x36, &place);
 		if (++this->marksDropped >= 3) {
 			this->state = 4;
 		}
@@ -394,7 +394,7 @@ void CSprayer::FollowMarks() {
 					if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->StopSoundHandle(&this->sounds[i]);
 					}
-					this->sounds[i] = this->owner->RunCallback(0x2F, (int)&corner);
+					this->sounds[i] = this->owner->RunCallback(0x2F, &corner);
 				}
 				effects->SetDirection(this->handles[i], &corner);
 			} else {
@@ -404,7 +404,7 @@ void CSprayer::FollowMarks() {
 					if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->StopSoundHandle(&this->sounds[i]);
 					}
-					this->sounds[i] = this->owner->RunCallback(0x2E, (int)&corner);
+					this->sounds[i] = this->owner->RunCallback(0x2E, &corner);
 				}
 				if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 					this->owner->PlaySoundAt(this->sounds[i], &corner);
@@ -413,7 +413,7 @@ void CSprayer::FollowMarks() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds[4 + i])) {
 				this->owner->PlaySoundAt(this->sounds[4 + i], &corner);
 			} else {
-				this->sounds[4 + i] = this->owner->RunCallback(0x30, (int)&corner);
+				this->sounds[4 + i] = this->owner->RunCallback(0x30, &corner);
 			}
 		}
 		D3DVECTOR top = { 0.0f, 44.2253f, 6.3819f };
@@ -435,7 +435,7 @@ void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 	machine->points = (D3DVECTOR *)record->data;
 	machine->count = record->count;
 	object->walker = (CMissionMachine_MAYBE *)machine;
-	object->callback = (int (__cdecl *)(int, int))RequestSpraySound;
+	object->callback = RequestSpraySound;
 }
 
 // Address: 0x000EA3B0
@@ -619,7 +619,7 @@ void CSprayer::State3() {
 		if (effects != NULL) {
 			this->effects[4] = effects->CreateEffect(0x3E, &marks[4], NULL);
 		}
-		this->handle = this->owner->RunCallback(0x35, (int)&marks[0]);
+		this->handle = this->owner->RunCallback(0x35, &marks[0]);
 	}
 }
 
@@ -694,7 +694,7 @@ void CSprayer::State5() {
 			}
 		}
 		this->owner->StopSoundHandle(&this->handle);
-		this->owner->RunCallback(0x36, (int)&place);
+		this->owner->RunCallback(0x36, &place);
 	}
 }
 

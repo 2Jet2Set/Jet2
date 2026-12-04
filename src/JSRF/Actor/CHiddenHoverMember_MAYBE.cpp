@@ -95,7 +95,7 @@ inline void CHoverMember_MAYBE::DrawListUncoveredPause(unsigned phase) {
 // Status: matching
 // The sound for an event of the owner (the callback that MakeObjectChain stores
 // in it): the events 10 and 16 pick one of a few at random.
-int __cdecl PlayObjectsSound(int event, int position) {
+int __cdecl PlayObjectsSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(5);
 	int id;
 	switch (event) {
@@ -141,7 +141,7 @@ int __cdecl PlayObjectsSound(int event, int position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)position);
+	return g_missionPlayer->RequestSound(sound, id, position);
 }
 
 // Address: 0x000E2BF0
@@ -233,8 +233,8 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 				this->model = (EnemyModel *)file->models[3];
 				this->flags &= ~0x1000;
 				this->hidden_MAYBE = 0;
-				this->owner->RunCallback(0x10, (int)&side);
-				this->owner->RunCallback(0x13, (int)&side);
+				this->owner->RunCallback(0x10, &side);
+				this->owner->RunCallback(0x13, &side);
 				PopMatrix();
 				return;
 			}

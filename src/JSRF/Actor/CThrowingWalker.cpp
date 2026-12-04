@@ -21,8 +21,8 @@ extern ThrowingWalkerRecord g_shotRecord;
 // Status: matching
 // The sound for an event of the owner (the callback that MakeThrowingWalker stores in
 // it).
-int __cdecl RequestThrowingWalkerSound(int event, int point) {
-	D3DVECTOR * position = (D3DVECTOR *)point;
+int __cdecl RequestThrowingWalkerSound(int event, D3DVECTOR * point) {
+	D3DVECTOR * position = point;
 	int sound = g_missionGeometry->GetSoundGroup(7);
 	int kind;
 	switch (event) {
@@ -296,7 +296,7 @@ void CThrowingWalker::State5() {
 	if (this->handleB != 0) {
 		this->owner->StopSoundHandle(&this->handleB);
 	}
-	this->owner->RunCallback(3, (int)&this->owner->position);
+	this->owner->RunCallback(3, &this->owner->position);
 	g_missionGeometry->ShowTextOverlay();
 }
 

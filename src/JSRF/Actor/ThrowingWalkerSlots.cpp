@@ -146,7 +146,7 @@ void CThrowingWalker::Animate_MAYBE() {
 		if (this->owner->IsSoundHandlePlaying(this->handleA)) {
 			this->owner->PlaySoundAt(this->handleA, &this->owner->position);
 		} else {
-			this->handleA = this->owner->RunCallback(0x24, (int)&this->owner->position);
+			this->handleA = this->owner->RunCallback(0x24, &this->owner->position);
 		}
 		PopMatrix();
 		return;
@@ -180,7 +180,7 @@ void CThrowingWalker::Animate_MAYBE() {
 	if (this->owner->IsSoundHandlePlaying(this->handleB)) {
 		this->owner->PlaySoundAt(this->handleB, &this->owner->position);
 	} else {
-		this->handleB = this->owner->RunCallback(0x23, (int)&this->owner->position);
+		this->handleB = this->owner->RunCallback(0x23, &this->owner->position);
 	}
 	PopMatrix();
 }
@@ -251,7 +251,7 @@ void CThrowingWalker::State10() {
 		TransformVertex(&vertex.x, &g_shotPlaces[this->table].x);
 		TransformNormal(&normal.x, &normal.x);
 		SpawnThrownShot(&vertex, &normal, this->owner->m_ActID);
-		this->owner->RunCallback(0x25, (int)&vertex);
+		this->owner->RunCallback(0x25, &vertex);
 		PopMatrix();
 		this->table++;
 		if (this->table >= 4) {

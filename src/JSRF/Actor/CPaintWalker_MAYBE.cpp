@@ -19,7 +19,7 @@ earlier than in CBouncingWalker, and 0x100 is another frame).
 // Status: matching
 // Plays the sound of a kind (the ids 0x1B-0x22) at a position; -1 for any
 // other id.
-int __cdecl RequestWalkerSound(UINT id, D3DVECTOR * position) {
+int __cdecl RequestWalkerSound(int id, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(2);
 	UINT kind;
 	switch (id) {
@@ -383,7 +383,7 @@ inline void CPaintWalker_MAYBE::State2() {
 	if (this->owner->IsSoundHandlePlaying(this->sound)) {
 		this->owner->PlaySoundAt(this->sound, &this->owner->position);
 	} else {
-		this->sound = this->owner->RunCallback(0x1E, (int)&this->owner->position);
+		this->sound = this->owner->RunCallback(0x1E, &this->owner->position);
 	}
 }
 
@@ -428,7 +428,7 @@ void CPaintWalker_MAYBE::BlowUp() {
 		RotateZ(*(int *)&this->owner->angles.z);
 		SpawnFadingModel(5);
 		PopMatrix();
-		this->owner->RunCallback(0x22, (int)&this->owner->position);
+		this->owner->RunCallback(0x22, &this->owner->position);
 	}
 }
 
@@ -547,7 +547,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 					if (this->owner->IsSoundHandlePlaying(this->cornerSounds[i])) {
 						this->owner->PlaySoundAt(this->cornerSounds[i], at);
 					} else {
-						this->cornerSounds[i] = this->owner->RunCallback(0x1F, (int)at);
+						this->cornerSounds[i] = this->owner->RunCallback(0x1F, at);
 					}
 					n++;
 				} else {
@@ -783,7 +783,7 @@ void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record) {
 	object->walker = (CMissionMachine_MAYBE *)machine;
 	object->first = NULL;
 	object->m_ActFlag = (eACTFLAG)0x5010;
-	object->callback = (int (__cdecl *)(int, int))RequestWalkerSound;
+	object->callback = RequestWalkerSound;
 }
 
 // Address: 0x000E91E0

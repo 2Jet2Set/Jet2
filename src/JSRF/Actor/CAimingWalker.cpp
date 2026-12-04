@@ -102,8 +102,8 @@ static int g_throwEffectIds[2] = { 0x2D, 0x2E };
 // Status: matching
 // The sound for an event of the owner (the callback that the factory stores in
 // it).
-int __cdecl PlayMachineSound(int event, int soundPosition) {
-	D3DVECTOR * position = (D3DVECTOR *)soundPosition;
+int __cdecl PlayMachineSound(int event, D3DVECTOR * soundPosition) {
+	D3DVECTOR * position = soundPosition;
 	int sound = g_missionGeometry->GetSoundGroup(6);
 	int kind;
 	switch (event) {
@@ -465,12 +465,12 @@ void CAimingWalker::State11() {
 	if (this->owner->IsSoundHandlePlaying(this->handleA)) {
 		this->owner->PlaySoundAt(this->handleA, &this->owner->position);
 	} else {
-		this->handleA = this->owner->RunCallback(4, (int)&this->owner->position);
+		this->handleA = this->owner->RunCallback(4, &this->owner->position);
 	}
 	if (this->owner->IsSoundHandlePlaying(this->handleB)) {
 		this->owner->PlaySoundAt(this->handleB, &g_missionPlayer->playerPosition);
 	} else {
-		this->handleB = this->owner->RunCallback(5, (int)&g_missionPlayer->playerPosition);
+		this->handleB = this->owner->RunCallback(5, &g_missionPlayer->playerPosition);
 	}
 }
 

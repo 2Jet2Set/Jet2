@@ -138,7 +138,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // Status: matching
 // The sound for an event of the owner (the callback that MakeBirdRoute stores in
 // it): the events 8, 16 and 17 pick one of a few at random.
-int __cdecl PlayBirdSound(int event, int soundPosition) {
+int __cdecl PlayBirdSound(int event, D3DVECTOR * soundPosition) {
 	int sound = g_missionGeometry->GetSoundGroup(0);
 	int id;
 	switch (event) {
@@ -172,7 +172,7 @@ int __cdecl PlayBirdSound(int event, int soundPosition) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, (D3DVECTOR *)soundPosition);
+	return g_missionPlayer->RequestSound(sound, id, soundPosition);
 }
 
 // State tables in the original data (not defined here).

@@ -12,7 +12,7 @@ from 0xE8, derived from CPointWalker.
 
 // The sound callback that the factory stores in the owner (0x000E7EC0), the
 // counterpart of PlayKindSound
-int __cdecl RequestWalkerSound(UINT id, D3DVECTOR * position);
+int __cdecl RequestWalkerSound(int id, D3DVECTOR * position);
 
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 

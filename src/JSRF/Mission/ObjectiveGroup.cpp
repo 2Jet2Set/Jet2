@@ -12,7 +12,7 @@ void CObjectiveTarget::Exec1Default() {
 	if (this->state == 1) {
 		if (this->body.results != NULL) {
 			this->state = 2;
-			this->owner->RunCallback(0x11, (int)&this->position);
+			this->owner->RunCallback(0x11, &this->position);
 		}
 		AddManagerPoint(this->owner->kind, &this->position);
 	}

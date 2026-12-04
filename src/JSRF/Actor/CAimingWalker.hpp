@@ -134,7 +134,7 @@ struct CAimingWalker : CPointWalker {
 };
 
 // The sound for an event of the owner (stored in it by the factory)
-int __cdecl PlayMachineSound(int event, int soundPosition);
+int __cdecl PlayMachineSound(int event, D3DVECTOR * soundPosition);
 
 // Makes the machine of a mission object
 void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record);
