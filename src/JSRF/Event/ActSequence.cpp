@@ -166,9 +166,9 @@ void CActSequence::Exec0Event() {
 // Status: matching
 void CActSequence::Init() {
 	// create CFullScreenView as our child if it doesn't exist yet
-	CActBase* lpAct = g_lpActMan->GetAction((eACTID)0x1289); // TODO: add to eACTID
+	CActBase* lpAct = g_lpActMan->GetAction(eACTID_FULLSCREENVIEW);
 	if (!lpAct) {
-		new CFullScreenView(this, (eACTID)0x1289,
+		new CFullScreenView(this, eACTID_FULLSCREENVIEW,
 			(eACTFLAG)(eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING | eACTFLAG_CAMERA));
 	}
 
@@ -192,7 +192,7 @@ void CActSequence::Init() {
 	if (FileCheck(eFILETYPE_MARKFONTORDEFAULT, 0)) {
 		// create the text renderer
 		if (!g_lpActMan->GetAction(eACTID_TEXTRENDERER)) {
-			new CTextRenderer(g_lpActMan->GetAction((eACTID)0x1289), eACTID_TEXTRENDERER, (eACTFLAG)0x100);
+			new CTextRenderer(g_lpActMan->GetAction(eACTID_FULLSCREENVIEW), eACTID_TEXTRENDERER, (eACTFLAG)0x100);
 		}
 
 		// check save integrity
@@ -220,7 +220,7 @@ void CActSequence::LoadSprNorm() {
 // Address: 0x0007C020
 // Status: matching
 void CActSequence::WaitLoadSprNorm() {
-	CActBase* lpAct = g_lpActMan->GetAction((eACTID)0x12b0); // TODO: add to eACTID
+	CActBase* lpAct = g_lpActMan->GetAction(eACTID_MESSAGEBOX);
 	if (!lpAct) {
 		FileFree(eFILETYPE_SPRNORM, 0);
 		m_NextMethod = eSEQUENCE_StartBuildCache;
@@ -237,7 +237,7 @@ void CActSequence::StartBuildCache() {
 // Address: 0x0007C070
 // Status: matching
 void CActSequence::WaitDestructAct0x1() {
-	CActBase* lpAct = g_lpActMan->GetAction((eACTID)1); // TODO: add to eACTID
+	CActBase* lpAct = g_lpActMan->GetAction(eACTID_STARTUP_MAYBE);
 	if (!lpAct) {
 		m_NextMethod = eSEQUENCE_SwitchOnGlobal0x5;
 	}

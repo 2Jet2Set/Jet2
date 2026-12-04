@@ -121,7 +121,7 @@ CMotionTrailStrip::CMotionTrailStrip(CMotionTrail * owner, D3DVECTOR * direction
 	g_pMGameGLInterface->CreateBuffers(0x142, 0x4B0, 0, 0, &this->buffer);
 	float inverse[4];
 	vInverse((D3DVECTOR *)inverse, direction);
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->handle = manager->CreateEffect(0x83, &this->points[0], (D3DVECTOR *)inverse);
 	}
@@ -166,7 +166,7 @@ void CMotionTrailStrip::UpdateStrip() {
 // Address: 0x000D0530
 // Status: matching
 int MakeTrailEffect(CActBase * parent, D3DVECTOR * position) {
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (ActID >= 0) {
 		new CMotionTrail(parent, (eACTID)ActID, (eACTFLAG)0x800, position);
 		return ActID;
@@ -213,7 +213,7 @@ void CMotionTrail::Exec0Default() {
 // Status: matching
 CMotionTrailStrip::~CMotionTrailStrip() {
 	if (this->handle >= 0) {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			manager->DeleteEffect(this->handle);
 		}
@@ -336,7 +336,7 @@ void CMotionTrailStrip::ExtendTrail() {
 	D3DVECTOR * next = &(this->points[frames] = this->points[frames - 1]);
 	vAddProd(next, &this->direction, 1.6203704f);
 	vInverse(&toEnd, &this->direction);
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		if (next != NULL) {
 			manager->SetDirection(this->handle, next);

@@ -87,7 +87,7 @@ void CProgress::DrawListDefault(unsigned phase) {
 // Status: matching
 void CProgress::Exec0UncoveredPause() {
 	if ((this->flags & PROGRESS_UNCOVERED) != 0) {
-		if (g_lpActMan->GetAction((eACTID)0x12B0) != NULL) {
+		if (g_lpActMan->GetAction(eACTID_MESSAGEBOX) != NULL) {
 			addModOrClamp(this->frames, &this->frame, 0.5f, FALSE);
 			return;
 		}
@@ -157,7 +157,7 @@ void CProgress::Hide() {
 		}
 		g_lpActMan->SetDrawMode(eDRAWMODE_YES);
 		this->flags &= ~PROGRESS_PAUSED;
-		if (g_lpActMan->GetAction((eACTID)0x12B0) == NULL) {
+		if (g_lpActMan->GetAction(eACTID_MESSAGEBOX) == NULL) {
 			SetFadeStartColour(0xFF000000);
 			SetFadeEndColour(0, 0.016666668f);
 			return;

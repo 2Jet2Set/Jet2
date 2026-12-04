@@ -21,7 +21,7 @@ CAnimationSet::CAnimationSet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	for (int i = 0; i < 4; i++) {
 		this->frames[i] = 0.0f;
 	}
-	CActBase * manager = g_lpActMan->GetAction((eACTID)0xE8);
+	CActBase * manager = g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->sound = ((CEffectManager *)manager)->CreateEffect(0x82, &g_animationSetPoint, NULL);
 	}
@@ -65,7 +65,7 @@ inline void CAnimationSet::DrawListUncoveredPause(unsigned phase) {
 // Address: 0x000E3690
 // Status: matching
 void MakeAnimationSet(CActBase * lpParent) {
-	new CAnimationSet(lpParent, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)8);
+	new CAnimationSet(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)8);
 }
 
 // Address: 0x000E3700

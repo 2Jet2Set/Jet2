@@ -183,7 +183,7 @@ GrindPathHit * CRailSlider::NearestPathHit(GrindPathHits * hits) {
 // Status: matching
 void __cdecl MakeRailSlider(D3DVECTOR * position, D3DVECTOR * direction) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
-	int id = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
 		new CRailSlider(mission, (eACTID)id, (eACTFLAG)0x100, position, direction);
 	}

@@ -37,7 +37,7 @@ CSoundTrail::CSoundTrail(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 	up.x = 0.0f;
 	up.y = 1.0f;
 	up.z = 0.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x48, position, &up);
 	}
@@ -85,7 +85,7 @@ void CSoundTrail::AddTrailPoint() {
 			normal = ((TrailObjectHit *)hit)->normal;
 		}
 		this->points[this->head].position = point;
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x48, &point, &normal);
 			where = &point;
@@ -98,7 +98,7 @@ void CSoundTrail::AddTrailPoint() {
 		normal.y = 1.0f;
 		normal.z = 0.0f;
 		this->points[this->head].position = *where;
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x48, where, &normal);
 		}

@@ -403,7 +403,7 @@ void CMessageBox::setMessage(char * msg, int timeout, UINT flags, int controller
 // Quality: stand-in (the action id is a number cast to the enum)
 // TRUE when no message box exists.
 BOOL IsMessageBoxAbsent() {
-	return g_lpActMan->GetAction((eACTID)0x12B0) == NULL;
+	return g_lpActMan->GetAction(eACTID_MESSAGEBOX) == NULL;
 }
 
 // Address: 0x0006F1B0

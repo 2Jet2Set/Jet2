@@ -249,7 +249,7 @@ int PickContact(SegmentHits * list, void * * out) {
 // follow it); kind 7, 0x15 and 0x16 make nothing. Kinds 0xF, 0x10, 0x13 and 0x14
 // call functions instead of making a class (0x10 a folded empty body).
 eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID, int reserved1, int reserved2) {
-	eACTID id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
+	eACTID id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
 	switch (spawn->kind) {
 	case 0xD:
 		new CMotionStageObject(parent, id, (eACTFLAG)0x200010, &spawn->placement);
@@ -303,7 +303,7 @@ eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID
 // Address: 0x000BA290
 // Status: matching
 eACTID MakeStageObjects(CActBase * lpParent, UINT kind, void * placements, UINT count) {
-	eACTID id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
+	eACTID id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
 	switch (kind) {
 	case 0:
 		new CFallingStageObjects(lpParent, id, (eACTFLAG)0x200008, (StageObjectPlacement *)placements, count);

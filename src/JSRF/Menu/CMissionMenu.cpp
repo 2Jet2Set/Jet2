@@ -118,8 +118,8 @@ void CMissionMenu::Exec0Default() {
 	case 0: {
 		this->stateFrames = 0;
 		if ((this->flags & 0x8000000) && g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) == 1) {
-			if (g_lpActMan->GetAction((eACTID)0x1164) == NULL) {
-				new CScreenBars(this, (eACTID)0x1164, (eACTFLAG)0x100, 0, 4.0f, 0);
+			if (g_lpActMan->GetAction(eACTID_SCREENBARS) == NULL) {
+				new CScreenBars(this, eACTID_SCREENBARS, (eACTFLAG)0x100, 0, 4.0f, 0);
 			}
 			SetBarsTarget(2);
 			SetBarsFrames(1.0f);
@@ -256,7 +256,7 @@ inline void CMissionMenu::DrawListCoveredPause(unsigned phase) {
 // the actor id and +0xA8), like CClearScreen's ReportToMissionManager.
 void CMissionMenu::ReportToMissionManager() {
 	if (!(this->menuFlags & 0x20000000)) {
-		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 		if (child != NULL) {
 			child->SetPadAction(this->m_ActID, this->pad);
 			child->ConfirmPad(this->m_ActID, this->pad);
@@ -344,7 +344,7 @@ void CMissionMenu::CloseFromOwner() {
 // menu if that did not happen yet and undoes the call of
 // SetMenuOpen the constructor makes.
 CMissionMenu::~CMissionMenu() {
-	CActBase * act = g_lpActMan->GetAction((eACTID)0x1164);
+	CActBase * act = g_lpActMan->GetAction(eACTID_SCREENBARS);
 	if (act != NULL) {
 		act->SetDelete(act);
 		act->SetDeleteChild(act->m_lpChild);

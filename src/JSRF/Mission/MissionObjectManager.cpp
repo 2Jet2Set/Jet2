@@ -151,7 +151,7 @@ int CMissionObjectManager::CreateEffectList(CActBase * lpParent, BYTE * table) {
 	if (g_playerSnapshot == NULL) {
 		g_playerSnapshot = new CPlayerSnapshot;
 	}
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX);
 	new CEffectList(lpParent, (eACTID)ActID, eACTFLAG_NONE, table);
 	return ActID;
 }
@@ -280,7 +280,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 	if (record->data == NULL) {
 		return -1;
 	}
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX);
 	CFlock * object = new CFlock(lpParent, (eACTID)ActID, eACTFLAG_NONE);
 	if (g_missionPlayer == NULL) {
 		g_missionPlayer = new MissionPlayerState;

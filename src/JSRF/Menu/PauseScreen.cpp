@@ -79,7 +79,7 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 			this->playerCount++;
 		}
 	}
-	child1163 = (PauseManagerView *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	child1163 = (PauseManagerView *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	this->mapObjectCnt = child1163->mapObjectCnt;
 	if (this->mapObjectCnt != 0) {
 		this->mapObjects = (MapObject *)operator new(this->mapObjectCnt * 0x10);
@@ -309,13 +309,13 @@ void CPauseScreen::SetToggleChild(int kind, BOOL create) {
 		switch (kind) {
 		case 0:
 			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPauseMap(g_lpActMan->GetAction(eACTID_MISSION), this->children[1], (eACTFLAG)0x10003);
 			}
 			break;
 		case 1:
 			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPinPanel(g_lpActMan->GetAction(eACTID_MISSION), this->children[2], (eACTFLAG)0x10003);
 			}
 			break;
@@ -365,7 +365,7 @@ void CPauseScreen::SetStageChild(int page, DWORD stageFlags, BOOL create) {
 				}
 			}
 		}
-		this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CPausePage(this, this->children[4], (eACTFLAG)0x10003, page, stageFlags);
 	} else {
 		if (g_lpActMan->GetAction(this->children[4]) != NULL) {
@@ -421,7 +421,7 @@ void SetMenuFlag(int kind, BOOL set) {
 // Address: 0x00078080
 // Status: matching
 void CreateUncoveredPause(CActBase * lpParent) {
-	new CUncoveredPauseMenu(lpParent, (eACTID)0x1167, (eACTFLAG)0x10003, 1);
+	new CUncoveredPauseMenu(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 1);
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 }
 
@@ -517,7 +517,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 		if (create) {
 			this->SetToggleChild(this->toggle, TRUE);
 			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				if (this->mode != 2) {
 					new CSoulCounters(this, this->children[0], (eACTFLAG)0x100);
 				} else {
@@ -525,7 +525,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 				}
 			}
 			if (this->children[3] == 0 && this->pauseOptions != NULL && this->pauseOptions->pauseMarquee != NULL) {
-				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CScrollingText(this, this->children[3], (eACTFLAG)0x100, 5.0f, 50.0f, 2.0f, this->pauseOptions->pauseMarquee);
 			}
 		} else {
@@ -555,7 +555,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 	case 1:
 		if (create) {
 			if (this->children[5] == 0) {
-				this->children[5] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->children[5] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CCharacterPortraits(this, this->children[5], (eACTFLAG)0x100);
 			}
 		} else {

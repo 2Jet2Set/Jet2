@@ -20,7 +20,7 @@ inline void CSparks::Exec1Event() {
 }
 
 inline void CSparks::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
@@ -104,7 +104,7 @@ CSparks::CSparks(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectP
 					self->objects[i].collider.parts->sphere.w = self->objects[i].data.colliderRadius;
 				}
 				self->objects[i].collider.partCnt = 1;
-				CActBase * mission = g_lpActMan->GetAction((eACTID)0xEB);
+				CActBase * mission = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 				if (self->objects[i].data.modelKey == 0x43E || self->objects[i].data.modelKey == 0xC71) {
 					StageObjectSpawn spawn;
 					spawn.placement = self->objects[i].placement;
@@ -216,7 +216,7 @@ void CSparks::Exec0Default() {
 			this->objects[i].position.y = this->objects[i].velocity.y + this->objects[i].position.y;
 			this->objects[i].position.z = this->objects[i].velocity.z + this->objects[i].position.z;
 			if (this->objects[i].trailEffectHandle != -1) {
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					D3DVECTOR direction;
 					PushMatrix();
@@ -259,7 +259,7 @@ void CSparks::Exec0Default() {
 				this->objects[i].velocity.x = forward.x * 0.1f;
 				this->objects[i].velocity.z = forward.z * 0.1f;
 				if (this->objects[i].trailEffectHandle != -1) {
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						effects->StopEmission(this->objects[i].trailEffectHandle);
 						this->objects[i].trailEffectHandle = -1;
@@ -494,7 +494,7 @@ void CSparks::Exec1Default() {
 									RotateCoord(this->objects[i].angles, 0);
 									TransformVertex(&direction.x, &this->objects[i].data.trailDirection.x);
 									PopMatrix();
-									CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+									CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 									if (effects != NULL) {
 										this->objects[i].trailEffectHandle = effects->CreateEffect(this->objects[i].data.trailEffect, &direction, NULL);
 									}

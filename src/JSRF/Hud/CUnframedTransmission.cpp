@@ -258,7 +258,7 @@ void CUnframedTransmission::Exec0Default() {
 		}
 		if (this->text != NULL) {
 			this->flags |= 0x20000000;
-			this->messageBox = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->messageBox = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_unframedBoxPosition[0], g_unframedBoxPosition[1], 0xFFFFFF, this->text, 2, 0, 0, 0x20000000);
 			new CCharacterIcon(this, (eACTID)-1, (eACTFLAG)0x100, 0x13);
 		}

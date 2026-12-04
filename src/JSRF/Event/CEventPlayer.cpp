@@ -75,10 +75,10 @@ void CEventPlayer::LoadEvent() {
 	if (sounds->count > 0) {
 		RestartVoiceStream(FALSE, *sounds->list);
 	}
-	CActBase * display = g_lpActMan->GetAction((eACTID)0x1164);
+	CActBase * display = g_lpActMan->GetAction(eACTID_SCREENBARS);
 	if (this->data->lineCounts[this->data->language] != NULL) {
 		if (this->data->showBars != 0 && display == NULL) {
-			new CScreenBars(g_lpActMan->GetAction(eACTID_MISSION), (eACTID)0x1164, (eACTFLAG)4, 0, 1.5f, 0);
+			new CScreenBars(g_lpActMan->GetAction(eACTID_MISSION), eACTID_SCREENBARS, (eACTFLAG)4, 0, 1.5f, 0);
 			SetBarsFrames(30.0f);
 			SetBarsTarget(1);
 		}
@@ -87,7 +87,7 @@ void CEventPlayer::LoadEvent() {
 			this->lineWait = 0;
 		}
 	} else if (display == NULL) {
-		new CScreenBars(g_lpActMan->GetAction(eACTID_MISSION), (eACTID)0x1164, (eACTFLAG)4, 0, 1.5f, 0);
+		new CScreenBars(g_lpActMan->GetAction(eACTID_MISSION), eACTID_SCREENBARS, (eACTFLAG)4, 0, 1.5f, 0);
 		SetBarsFrames(30.0f);
 		SetBarsTarget(1);
 	}
@@ -104,7 +104,7 @@ void CEventPlayer::LoadEvent() {
 	}
 	camera->SetUseFrom(this->data->useFrom);
 	if (this->data->keepOtherUseFrom_MAYBE == 0) {
-		CEventCamera * other = (CEventCamera *)g_lpActMan->GetAction((eACTID)0xEB);
+		CEventCamera * other = (CEventCamera *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (other != NULL) {
 			other->SetUseFrom(0);
 		}
@@ -279,14 +279,14 @@ void CEventPlayer::endEvent_MAYBE() {
 	CActBase * display;
 	if (this->data->lineCounts[this->data->language] != NULL) {
 		if (this->data->showBars != 0) {
-			display = g_lpActMan->GetAction((eACTID)0x1164);
+			display = g_lpActMan->GetAction(eACTID_SCREENBARS);
 			if (display != NULL) {
 				display->SetDelete(display);
 				display->SetDeleteChild(display->m_lpChild);
 			}
 		}
 	} else {
-		display = g_lpActMan->GetAction((eACTID)0x1164);
+		display = g_lpActMan->GetAction(eACTID_SCREENBARS);
 		if (display != NULL) {
 			display->SetDelete(display);
 			display->SetDeleteChild(display->m_lpChild);
@@ -1735,7 +1735,7 @@ void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 // the next key is marked so.
 void CEventPlayer::PlaceEventCamera() {
 	D3DVECTOR none = { 0.0f, 0.0f, 0.0f };
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction((eACTID)0x1DDC);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	camera->SetDrawChildren(1);
 	int pathId;
 	D3DVECTOR position;
@@ -2074,7 +2074,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 // duration.
 void CEventPlayer::StartScreenFades() {
 	EventFades * fades = &this->data->fades;
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction((eACTID)0x1DDC);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	for (UINT i = 0; i < fades->count; i++) {
 		if (this->frame == fades->frames[i]) {
 			float speed = 1.0f / (float)fades->durations[i];
@@ -2400,7 +2400,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 // light of the region the camera is in).
 void CEventPlayer::SetDrawStates() {
 	EventData * data = this->data;
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction((eACTID)0x1DDC);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	if (data != NULL) {
 		D3DVECTOR * position = (D3DVECTOR *)camera->cameraPosition;
 		int handle = g_stageRegions.FindRegion(position, this->regionHandle);
@@ -2491,7 +2491,7 @@ void CEventPlayer::SortDepths(int mode, int first, int last) {
 // actors with what each made (the animation buffer, the player model and the
 // two owned players), then the event file if it was loaded for this event.
 CEventPlayer::~CEventPlayer() {
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction((eACTID)0x1DDC);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	if (camera != NULL) {
 		camera->SetColour(0);
 		camera->StartColourFade(0, 1.0f);

@@ -936,7 +936,7 @@ int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	playDrownSound_MAYBE();
-	CEffectManager * mission = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * mission = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (mission != NULL) {
 		mission->CreateEffect(0x18, &this->deathWarpHit, NULL);
 	}

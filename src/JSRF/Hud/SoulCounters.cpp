@@ -166,7 +166,7 @@ void CMissionMap::DrawListDefault(unsigned pass) {
 // Status: matching
 // Loads the sprites of the soul counters; closes itself when the 0x1167 object is gone.
 CSoulCounters::CSoulCounters(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner == NULL) {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
@@ -227,7 +227,7 @@ CSoulCounters::~CSoulCounters() {
 void CSoulCounters::Exec0CoveredPause() {
     this->timer = this->timer - 0.016666668f;
     if (this->timer <= 0.0f) this->timer = 1.0f;
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner != NULL) {
         if (this->page != owner->GetPageSelection(0)) {
             this->page = owner->GetPageSelection(0);
@@ -247,7 +247,7 @@ void CSoulCounters::Exec0CoveredPause() {
 // Quality: stand-in (the light settings copied through a made-up direction type cast back to LightSettings)
 // Draws the soul counters, the stage sprites tinted by the page, and the texts.
 void CSoulCounters::DrawListCoveredPause(unsigned pass) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     switch (pass) {
     case 0:
     case 8: {

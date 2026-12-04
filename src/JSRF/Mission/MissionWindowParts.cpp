@@ -95,58 +95,58 @@ void CMissionWindow::Exec0Default() {
 void CMissionWindow::SetParts(UINT mask, int enabled) {
 	if (enabled != 0) {
 		if ((mask & 0x2000000) != 0 && this->parts[0] == eACTID_NOTINDEXED) {
-			this->parts[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CFillBar(this, this->parts[0], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x80000000) != 0 && this->parts[1] == eACTID_NOTINDEXED) {
-			this->parts[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CTickGauge(this, this->parts[1], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x200) != 0 && this->parts[2] == eACTID_NOTINDEXED) {
-			this->parts[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CTargetSprite(this, this->parts[2], (eACTFLAG)0x100);
 		}
 		if ((mask & 0x4000000) != 0 && this->parts[4] == eACTID_NOTINDEXED) {
-			this->parts[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CCanCounter(this, this->parts[4], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x1000000) != 0) {
 			if (this->parts[5] == eACTID_NOTINDEXED) {
-				this->parts[5] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->parts[5] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPlayerSprite(this, this->parts[5], (eACTFLAG)0x100, this->m_ActID, 0);
 			}
 			this->playerSpriteFlags |= 0x80000000;
 		}
 		if ((mask & 0x40000000) != 0 && this->parts[6] == eACTID_NOTINDEXED) {
-			this->parts[6] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[6] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CScoreCounter(this, this->parts[6], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x80000) != 0 && this->parts[7] == eACTID_NOTINDEXED) {
-			this->parts[7] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[7] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CEffectModel(this, this->parts[7], (eACTFLAG)0x100, 8, NULL, 0x58000000, 0xFFFFFFFF);
 		}
 		if ((mask & 0x20000) != 0 && (this->partFlags & 0x20000) != 0 && this->parts[8] == eACTID_NOTINDEXED) {
-			this->parts[8] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[8] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CEffectModel(this, this->parts[8], (eACTFLAG)0x100, 9, NULL, 0x58000000, 0xFFFFFFFF);
 		}
 		if ((mask & 0x800000) != 0 && this->parts[10] == eACTID_NOTINDEXED) {
-			this->parts[10] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[10] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CSlotGlyphs_MAYBE(this, this->parts[10], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x10000) != 0 && this->parts[11] == eACTID_NOTINDEXED) {
-			this->parts[11] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[11] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CSummaryGlyphs_MAYBE(this, this->parts[11], (eACTFLAG)0x100, this->m_ActID);
 		}
 		if ((mask & 0x2000) != 0) {
 			if (this->parts[13] == eACTID_NOTINDEXED) {
-				this->parts[13] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->parts[13] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPlayerSprite(this, this->parts[13], (eACTFLAG)0x100, this->m_ActID, 1);
 			}
 			this->playerSpriteFlags |= 0x40000000;
 		}
 		if ((mask & 0x1000) != 0) {
 			if (this->parts[14] == eACTID_NOTINDEXED) {
-				this->parts[14] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+				this->parts[14] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPlayerSprite(this, this->parts[14], (eACTFLAG)0x100, this->m_ActID, 2);
 			}
 			this->playerSpriteFlags |= 0x20000000;
@@ -155,7 +155,7 @@ void CMissionWindow::SetParts(UINT mask, int enabled) {
 			SetWindowEffectPart(this->m_ActID, 0, 1);
 		}
 		if ((mask & 0x8000000) != 0 && this->parts[3] == eACTID_NOTINDEXED) {
-			this->parts[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->parts[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CEntryPictures(this, this->parts[3], (eACTFLAG)0x100, this->m_ActID);
 		}
 	} else {
@@ -236,7 +236,7 @@ void CMissionWindow::SetParts(UINT mask, int enabled) {
 void CMissionWindow::CloseWindow() {
 	this->partFlags = 0;
 	SetParts(-1, 0);
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->ClearObjectsIfReady();
 	}
@@ -254,7 +254,7 @@ void CMissionWindow::CloseWindow() {
 // windows too; the others keep the id of the screen at 0x8C.
 void CMissionWindow::ShowClearScreen(eCLEARTYPE ClearType) {
 	CActBase * parent = this;
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (this->parts[18] != eACTID_NOTINDEXED) {
 		if (this->shownKind == ClearType) {
 			return;
@@ -277,7 +277,7 @@ void CMissionWindow::ShowClearScreen(eCLEARTYPE ClearType) {
 	CloseWindow();
 	manager->ReleaseActor(0);
 	this->windowFlags &= 0x7FFFFFFF;
-	eACTID id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x11E6, (eACTID)0x11F6);
+	eACTID id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONWINDOWITEM_MAYBE_MIN, eACTID_MISSIONWINDOWITEM_MAYBE_MAX);
 	UINT flags;
 	switch (ClearType) {
 	case 1:
@@ -379,7 +379,7 @@ void CMissionWindow::ShowClearScreen(eCLEARTYPE ClearType) {
 	}
 	this->lastClearType_MAYBE = ClearType;
 	if ((flags & 0x8000) != 0) {
-		manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+		manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 		manager->SetPadAction(this->parts[18], this->pad);
 	}
 	new CClearScreen(parent, id, (eACTFLAG)0x100, this->m_ActID, flags);
@@ -445,13 +445,13 @@ void CMissionWindow::ShowMenu(int kind) {
 	this->shownKind = kind;
 	CloseWindow();
 	this->windowFlags &= 0xAFFFFFFF;
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->ReleaseActor(0);
 	}
 	this->parts[19] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_UNKNOWN_0x11F7_MIN, eACTID_UNKNOWN_0x11F7_MAX);
 	if ((flags & 0x4000000) != 0) {
-		manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+		manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 		manager->SetPadAction(this->parts[19], this->pad);
 	}
 	new CMissionMenu(this, this->parts[19], (eACTFLAG)0x100, this->m_ActID, flags);

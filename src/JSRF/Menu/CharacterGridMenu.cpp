@@ -271,7 +271,7 @@ void CCharacterGrid::InitMenu() {
 		}
 	}
 	for (UINT i = 0; i < 4; i++) {
-		this->cursorIds[i] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x128B, (eACTID)0x12AB);
+		this->cursorIds[i] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
 		if (this->hasPad[i] != 0) {
 			new CGridCursor(this, this->cursorIds[i], (eACTFLAG)0x100, i, this->cursorCell[i], TRUE);
 		} else {

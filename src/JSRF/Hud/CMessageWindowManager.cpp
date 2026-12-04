@@ -76,7 +76,7 @@ CMessageWindowManager::~CMessageWindowManager() {
 // (CFramedTransmission) or the one without (CUnframedTransmission).
 void CMessageWindowManager::ShowTransmission(int row, int character, UINT secondRow, BOOL notInStory) {
 	if (this->windows[6] == (eACTID)-1) {
-		this->windows[6] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->windows[6] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		if (notInStory == 1) {
 			new CFramedTransmission(this, this->windows[6], (eACTFLAG)0x100, (CActBase **)6, row, character, secondRow);
 		} else {
@@ -157,7 +157,7 @@ void CMessageWindowManager::UpdateFirstWindow(int iconCharacter) {
 			this->pending[0] = -1;
 			return;
 		}
-		this->windows[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->windows[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CMessageWindow(this, this->windows[0], (eACTFLAG)0x100, (CActBase **)0, this->entries[0].iconCharacter, this->entries[0].charDelay, this->entries[0].text, this->entries[0].canSkip, this->entries[0].choices);
 		this->pending[0] = -1;
 		if (this->entries[0].text != NULL) {
@@ -175,7 +175,7 @@ void CMessageWindowManager::WindowEnded(int kind) {
 		this->windows[kind] = (eACTID)-1;
 		return;
 	}
-	this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+	this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 	new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, (CActBase **)kind, this->entries[kind].iconCharacter, this->entries[kind].charDelay, this->entries[kind].text, this->entries[kind].canSkip, this->entries[kind].choices);
 	this->pending[kind] = -1;
 	if (this->entries[kind].text != NULL) {
@@ -320,7 +320,7 @@ void CMessageWindowManager::ShowKindMessage(int kind, int iconCharacter, UINT ch
 		}
 	}
 	if (this->windows[kind] == (eACTID)-1) {
-		this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, (CActBase **)kind, iconCharacter, charDelay, str, canSkip, choices);
 	} else {
 		this->pending[kind] = kind;

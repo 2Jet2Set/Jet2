@@ -44,7 +44,7 @@ static ColliderSpherePart g_touchSphereShort2 = { { 0.0f, 0.0f, 0.0f, 20.0f }, {
 // Starts effect 0x21 at the position, lasts 120 frames and plays sound 0x22.
 CTouchTriggerLong::CTouchTriggerLong(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position)
 	: CTouchTrigger(lpParent, ActID, Flags) {
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->handle = manager->CreateEffect(0x21, position, NULL);
 	}
@@ -65,7 +65,7 @@ CTouchTriggerLong::CTouchTriggerLong(CActBase * lpParent, eACTID ActID, eACTFLAG
 // Effect 0x20, 60 frames, no sound.
 CTouchTriggerShort::CTouchTriggerShort(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position)
 	: CTouchTrigger(lpParent, ActID, Flags) {
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->handle = manager->CreateEffect(0x20, position, NULL);
 	}
@@ -85,7 +85,7 @@ CTouchTriggerShort::CTouchTriggerShort(CActBase * lpParent, eACTID ActID, eACTFL
 // Effect 0x23, 120 frames and sound 0x22.
 CTouchTriggerLong2::CTouchTriggerLong2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position)
 	: CTouchTrigger(lpParent, ActID, Flags) {
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->handle = manager->CreateEffect(0x23, position, NULL);
 	}
@@ -106,7 +106,7 @@ CTouchTriggerLong2::CTouchTriggerLong2(CActBase * lpParent, eACTID ActID, eACTFL
 // Effect 0x22, 60 frames, no sound.
 CTouchTriggerShort2::CTouchTriggerShort2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position)
 	: CTouchTrigger(lpParent, ActID, Flags) {
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		this->handle = manager->CreateEffect(0x22, position, NULL);
 	}

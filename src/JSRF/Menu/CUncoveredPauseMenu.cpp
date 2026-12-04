@@ -73,7 +73,7 @@ CUncoveredPauseMenu::CUncoveredPauseMenu(CActBase * lpParent, eACTID ActID, eACT
 	g_lpActMan->SetGlobal(eGLOBAL_EXITMISSION_MAYBE, 0);
 	g_lpActMan->SetGlobal((eGLOBAL)0x19C, 0);
 	g_lpActMan->SetGlobal((eGLOBAL)0x19D, 0);
-	child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (child != NULL) {
 		child->SetChoicesOpen(1);
 	}
@@ -127,7 +127,7 @@ CUncoveredPauseMenu::CUncoveredPauseMenu(CActBase * lpParent, eACTID ActID, eACT
 CUncoveredPauseMenu::~CUncoveredPauseMenu() {
 	CMissionOverlay * child;
 	g_lpActMan->setUncoveredPauseNextFrame(FALSE);
-	child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (child != NULL) {
 		child->SetChoicesOpen(0);
 	}

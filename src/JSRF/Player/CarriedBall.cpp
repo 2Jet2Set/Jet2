@@ -21,7 +21,7 @@ void CCarriedBall::Reset() {
 	this->controllerIndex = -1;
 	this->team = -1;
 	if (g_lpActMan != NULL) {
-		CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+		CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 		if (action != NULL) {
 			action->SetRestPosition(&this->position);
 		}
@@ -33,7 +33,7 @@ void CCarriedBall::Reset() {
 // Turns the object on and makes the action with id 0x50.
 void CCarriedBall::Activate() {
 	this->active = 1;
-	CreateBall(NULL, (eACTID)0x50);
+	CreateBall(NULL, eACTID_BALL);
 }
 
 // Address: 0x000149D0
@@ -79,7 +79,7 @@ BOOL CCarriedBall::GetPosition(D3DVECTOR * out) {
 // Moves the object to a point and tells the action with id 0x50.
 void CCarriedBall::SetPosition(D3DVECTOR * position) {
 	this->position = *position;
-	CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+	CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 	if (action != NULL) {
 		action->SetRestPosition(position);
 	}
@@ -108,7 +108,7 @@ BOOL CCarriedBall::PickUp(int controllerIndex, int team) {
 		if (state != NULL) {
 			CActBase * player = g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
-				CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+				CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 				if (action != NULL) {
 					action->PlaceAt(player->m_ActID, &this->position);
 					return TRUE;
@@ -130,7 +130,7 @@ BOOL CCarriedBall::PickUp(int controllerIndex, int team) {
 						this->carrierStartSection = player->racePathMember->section;
 						this->section = player->racePathMember->section;
 						this->progress = 0;
-						CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+						CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 						if (action != NULL) {
 							action->PlaceAt(player->m_ActID, &this->position);
 						}
@@ -201,7 +201,7 @@ BOOL CCarriedBall::GetCarrierAfterLap(int * controllerIndex, int * team) {
 // drops it for) a team mate (mode is 0 and receiverIndex is a player of the same
 // team) the object goes to that player, otherwise it is let go.
 int CCarriedBall::ThrowBall(UINT controllerIndex, int receiverIndex, D3DVECTOR * position, D3DVECTOR * direction, D3DVECTOR * previousPosition, int mode) {
-	CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+	CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 	if (this->state != 2 || action == NULL || controllerIndex != this->controllerIndex) {
 		return 0;
 	}
@@ -258,7 +258,7 @@ void CCarriedBall::MoveToSection(int section) {
 
 // Ends the action with id 0x50.
 inline CCarriedBall::~CCarriedBall() {
-	CActBase * action = g_lpActMan->GetAction((eACTID)0x50);
+	CActBase * action = g_lpActMan->GetAction(eACTID_BALL);
 	if (action != NULL) {
 		action->SetDelete(action);
 		action->SetDeleteChild(action->m_lpChild);

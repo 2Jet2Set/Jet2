@@ -83,7 +83,7 @@ void CPlacedModel::Exec1Default() {
 		point = *(D3DVECTOR *)((BYTE *)this->query.collider->parts + hit->part * 0x24);
 		vAddProd(&point, &hit->direction, *(float *)((BYTE *)this->query.collider->parts + hit->part * 0x24 + 0xC));
 		if (this->counter <= 0) {
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->CreateEffect(0x44, &point, NULL);
 			}
@@ -131,7 +131,7 @@ void __cdecl MakePlacements(CActBase * parent, PlacementList * list) {
 	UINT i;
 	EffectPlacement * placement = list->placements;
 	for (i = 0; i < list->count; i++, placement++) {
-		new CPlacedModel(parent, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x100, placement);
+		new CPlacedModel(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, placement);
 	}
 }
 

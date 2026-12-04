@@ -147,7 +147,7 @@ CPlayerEffects::CPlayerEffects(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 // Address: 0x000948F0
 // Status: matching
 CPlayerEffects::~CPlayerEffects() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		RELEASE(0);
 		RELEASE(1);
@@ -191,7 +191,7 @@ CPlayerEffects::~CPlayerEffects() {
 // Status: matching
 // Quality: stand-in (the ground point read as a D3DVECTOR through a cast over three int members)
 void CPlayerEffects::Exec1Default() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player == NULL) {
 		return;
@@ -342,7 +342,7 @@ CWindEffect::CWindEffect(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : 
 // Address: 0x00095FF0
 // Status: matching
 CWindEffect::~CWindEffect() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL && this->playing != 0) {
 		effects->StopEmission(this->handle);
 		this->playing = 0;
@@ -399,7 +399,7 @@ void CWindEffect::Exec1Default() {
 	RotateY(player->someAngleXZ + 0x8000);
 	TransformNormal(&direction.x, &up.x);
 	PopMatrix();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		if (id != 0) {
 			if (this->kind == id) {
@@ -487,7 +487,7 @@ extern BYTE g_ribbonFrameFlags[2][0x1C];
 // Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbon::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	for (UINT i = 0; i < 2; i++) {
 		for (UINT j = 0; j < 2; j++) {
 			(&this->current[i].a)[j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
@@ -573,7 +573,7 @@ CSkateRibbon::~CSkateRibbon() {
 		while (this->buffers[i]->Release() != 0) {
 		}
 	}
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 2; i++) {
 			for (int j = 0; j < 2; j++) {
@@ -735,7 +735,7 @@ CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, 
 // Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbonAlt_MAYBE::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	for (UINT i = 0; i < 2; i++) {
 		for (UINT j = 0; j < 2; j++) {
 			(&this->current[i].a)[j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
@@ -820,7 +820,7 @@ CSkateRibbonAlt_MAYBE::~CSkateRibbonAlt_MAYBE() {
 		while (this->buffers[i]->Release() != 0) {
 		}
 	}
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 2; i++) {
 			for (int j = 0; j < 2; j++) {
@@ -1084,7 +1084,7 @@ inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
 // Status: matching
 // Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	this->type = type;
 	if (player != NULL && effects != NULL) {
@@ -1104,7 +1104,7 @@ CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 // Address: 0x00097250
 // Status: matching
 CPickupEffect::~CPickupEffect() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL && this->handle >= 0) {
 		effects->StopEmission(this->handle);
 	}
@@ -1114,7 +1114,7 @@ CPickupEffect::~CPickupEffect() {
 // Status: matching
 // Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 void CPickupEffect::Exec0Default() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player != NULL && effects != NULL) {
 		if (effects->IsOver(this->handle) == 1) {

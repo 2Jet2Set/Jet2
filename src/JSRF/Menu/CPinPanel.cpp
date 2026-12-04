@@ -10,7 +10,7 @@ CPinPanel, 0x00113700-0x00113C20.
 // Loads the panel and mark sprites that the owner flagged. Both loops are indexed: written
 // as pointer walks, VC7 merges the flag pointer with the mark pointer.
 CPinPanel::CPinPanel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawBase(lpParent, ActID, ActFlag) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner == NULL) {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
@@ -63,7 +63,7 @@ CPinPanel::~CPinPanel() {
 // Quality: stand-in (a test of this against NULL written out around the delete)
 // Runs the fade (0 to 1.5 and back) and closes itself when the 0x1167 object is gone.
 void CPinPanel::Exec0CoveredPause() {
-    if (g_lpActMan->GetAction((eACTID)0x1167) == NULL && this != NULL) {
+    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
     }
@@ -102,7 +102,7 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
     g_pMGameGLInterface->setViewport(&rect);
     g_pMGameGLInterface->SetProjection(0x3555, 1.0f, 4000.0f);
     g_lpActMan->DrawChildren();
-    if (g_lpActMan->GetAction((eACTID)0x1167) != NULL) {
+    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) != NULL) {
         switch (pass) {
         case 0:
         case 8:
@@ -158,7 +158,7 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
 // Not in the original bytes of this object: the linker folded it into
 // CPauseMap::Exec0Default (0x00113CD0) and the vtable points there.
 void CPinPanel::Exec0Default() {
-    if (g_lpActMan->GetAction((eACTID)0x1167) == NULL && this != NULL) {
+    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
     }

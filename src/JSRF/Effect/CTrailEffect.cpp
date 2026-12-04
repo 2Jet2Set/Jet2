@@ -77,7 +77,7 @@ void CTrailEffect::SetNextEffect(D3DVECTOR * a, D3DVECTOR * b) {
 // next one, which starts as a copy.
 void CTrailEffect::EmitEffect() {
 	if (this->toggle != 0) {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			this->effects[this->head].handle = manager->CreateEffect(0x46, &this->effects[this->head].position, &this->effects[this->head].velocity);
 		}
@@ -99,7 +99,7 @@ void CTrailEffect::UpdateEffects() {
 	UINT index = this->tail;
 	if (index != this->head) {
 		do {
-			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager != NULL && manager->IsOver(this->effects[index].handle) == 0) {
 				vAddProd(&this->effects[index].position, &this->effects[index].velocity, 2.0f);
 				index++;
@@ -115,7 +115,7 @@ void CTrailEffect::UpdateEffects() {
 			}
 		} while (index != this->head);
 	}
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager == NULL || manager->IsOver(this->effects[this->head].handle) != 0) {
 		this->flags |= 1;
 	}
@@ -181,7 +181,7 @@ void CTrailEffect::TestLastSegment() {
 				this->flags |= 2;
 			}
 			if (this->tail != this->head) {
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					effects->DeleteEffect(this->effects[this->tail].handle);
 				}
@@ -199,8 +199,8 @@ void CTrailEffect::TestLastSegment() {
 // Makes the action under the mission object and hands it two points; -1 when
 // there is no free id.
 int __cdecl MakeTrailAction(D3DVECTOR * a, D3DVECTOR * b) {
-	CActBase * mission = g_lpActMan->GetAction((eACTID)9);
-	int id = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
+	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
 		CTrailEffect * action = new CTrailEffect(mission, (eACTID)id, (eACTFLAG)0);
 		if (action != NULL) {

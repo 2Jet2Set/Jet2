@@ -28,7 +28,7 @@ void ShowMessageWithResponses(int kind, int iconCharacter, UINT charDelay, char 
 // Address: 0x000FEB00
 // Status: matching
 void SetManagerObjects(int kinds, DWORD unused, int make) {
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->SetObjects(kinds, unused, make);
 	}
@@ -37,7 +37,7 @@ void SetManagerObjects(int kinds, DWORD unused, int make) {
 // Address: 0x000FEB30
 // Status: matching
 void SetManagerKinds(UINT kinds, int on) {
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->SetKinds(kinds, on);
 	}
@@ -46,7 +46,7 @@ void SetManagerKinds(UINT kinds, int on) {
 // Address: 0x000FEB60
 // Status: matching
 void ShowOverlay2Sub(eOVERLAY2 Type, UINT unused1, UINT unused2, int unused3) {
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->ShowOverlay2(Type, unused1, unused2, unused3);
 	}
@@ -57,17 +57,17 @@ void ShowOverlay2Sub(eOVERLAY2 Type, UINT unused1, UINT unused2, int unused3) {
 // Makes the action 0x1168 (the pause window) as a child of the drawing child
 // 0x1163 and covers the pause for the next frame.
 void MakePauseWindow(int kind_MAYBE) {
-	CActBase * manager = g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CActBase * manager = g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		g_lpActMan->setCoveredPauseNextFrame(TRUE);
-		new CPauseWindow(manager, (eACTID)0x1168, (eACTFLAG)0x100, kind_MAYBE, 0);
+		new CPauseWindow(manager, eACTID_PAUSEWINDOW, (eACTFLAG)0x100, kind_MAYBE, 0);
 	}
 }
 
 // Address: 0x000FEC10
 // Status: matching
 DWORD uncoveredPauseClosed_MAYBE() {
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		return manager->pauseWindowClosed;
 	}
@@ -77,7 +77,7 @@ DWORD uncoveredPauseClosed_MAYBE() {
 // Address: 0x000FEC30
 // Status: matching
 void AddManagerPoint(int pointId_MAYBE, D3DVECTOR * position) {
-	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+	CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	if (manager != NULL) {
 		manager->AddPoint(pointId_MAYBE, position);
 	}

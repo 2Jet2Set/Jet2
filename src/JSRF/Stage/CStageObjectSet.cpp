@@ -257,7 +257,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 							this->items[i].childActions[k] = MakeStageObjects(this, type, spawns, childCount);
 						} else {
 							for (UINT k = 0; k < made; k++) {
-								this->items[i].childActions[k] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
+								this->items[i].childActions[k] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
 								new CStageHitObject(this, this->items[i].childActions[k], (eACTFLAG)0x200010, &spawns[k]);
 							}
 						}
@@ -287,7 +287,7 @@ CStageObjectSet::~CStageObjectSet() {
 						}
 					}
 				}
-				CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+				CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (tags != NULL) {
 					for (int k = 0; k < 16; k++) {
 						if (this->items[i].handles[k] != -1) {
@@ -528,7 +528,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 		this->items[index].touching_MAYBE = 0;
 		this->items[index].state = 3;
 		if (this->items[index].record.effectKey != -1) {
-			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (tags != NULL) {
 				switch (this->items[index].record.modelKey) {
 				case 0xC1B:
@@ -600,7 +600,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 			g_collisionManager.registerObjectCollisions(&this->items[index].collisionEntry);
 		}
 		if (this->items[index].record.effectKey != -1) {
-			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (this->items[index].motion != NULL && tags != NULL) {
 				D3DVECTOR v;
 				v.x = 0.0f;
@@ -743,7 +743,7 @@ inline void CStageObjectSet::Exec0Event() {
 }
 
 inline void CStageObjectSet::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}

@@ -41,7 +41,7 @@ struct CCarriedBall {
 		this->controllerIndex = -1;
 		this->team = -1;
 		if (g_lpActMan != NULL) {
-			CBall * action = (CBall *)g_lpActMan->GetAction((eACTID)0x50);
+			CBall * action = (CBall *)g_lpActMan->GetAction(eACTID_BALL);
 			if (action != NULL) {
 				action->SetRestPosition(&this->position);
 			}

@@ -113,7 +113,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		for (int i = 0; i < 16; i++) {
 			this->childActions[i] = (eACTID)0;
 		}
-		CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+		CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (act != NULL) {
 			StageChildSpawn spawn;
 			spawn.placement = *placement;
@@ -179,7 +179,7 @@ inline void CStageHitObject::Exec1Event() {
 }
 
 inline void CStageHitObject::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}

@@ -93,7 +93,7 @@ CStageParentObject::CStageParentObject(CActBase * lpParent, eACTID ActID, eACTFL
 			this->count7 = 0;
 			this->madeActionIDs_MAYBE = (DWORD *)operator new(3 * sizeof(DWORD));
 			memset(this->madeActionIDs_MAYBE, 0, 3 * sizeof(DWORD));
-			CActBase * mission = g_lpActMan->GetAction((eACTID)0xEB);
+			CActBase * mission = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 			this->entries = (ChildEntry *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 6, this->data.entriesKey);
 			UINT i;
 			for (i = 0; i < this->data.entryCount; i++) {
@@ -235,7 +235,7 @@ CStageParentObject::~CStageParentObject() {
 
 // Slot 6: folded into the identical body at 0x000AE660 (CClothStageObject)
 inline void CStageParentObject::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}

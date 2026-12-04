@@ -532,11 +532,11 @@ void CTagWalker_MAYBE::State0() {
 	this->timer = 0;
 	this->clip = this->animations->entries[7];
 	this->frame = 0.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		this->effects[0] = effects->CreateEffect(0x2C, NULL, NULL);
 	}
-	effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		this->effects[1] = effects->CreateEffect(0x2C, NULL, NULL);
 	}
@@ -1122,7 +1122,7 @@ CTagWalker_MAYBE::~CTagWalker_MAYBE() {
 	if (this->owner->IsSoundHandlePlaying(this->fireSound_MAYBE)) {
 		this->owner->StopSoundHandle(&this->fireSound_MAYBE);
 	}
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->DeleteEffect(this->effects[0]);
 		effects->DeleteEffect(this->effects[1]);
@@ -1243,12 +1243,12 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 	if (!(this->owner->flags & 0x2000000)) {
 		float vertex[4];
 		TransformVertex(vertex, &g_tagWalkerEffectDirections[0].x);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->SetDirection(this->effects[0], (D3DVECTOR *)vertex);
 		}
 		TransformVertex(vertex, &g_tagWalkerEffectDirections[1].x);
-		effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->SetDirection(this->effects[1], (D3DVECTOR *)vertex);
 		}
@@ -1274,11 +1274,11 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 		}
 		PopMatrix();
 	} else {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->DeleteEffect(this->effects[0]);
 		}
-		effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->DeleteEffect(this->effects[1]);
 		}
@@ -1312,7 +1312,7 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 					this->state = 3;
 					this->stage = 3;
 					this->timer = 0x7FFFFFFF;
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						D3DVECTOR4 vertex;
 						PushMatrix();
@@ -1439,7 +1439,7 @@ void CTagWalker_MAYBE::ShootAtPlayer() {
 					target.y = target.y + 5.0f;
 					vSub(&target, &muzzle);
 					SpawnThrownObject(NULL, &muzzle, &target, 0);
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						TransformVertex(&target.x, &g_tagWalkerMuzzlePoints[1].x);
 						vSub(&target, &muzzle);

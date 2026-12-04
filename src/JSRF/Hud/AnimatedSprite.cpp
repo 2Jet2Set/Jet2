@@ -31,7 +31,7 @@ CAnimatedSprite::CAnimatedSprite(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 // Status: matching
 // Lets go of the action 0x1163, which holds this one.
 CAnimatedSprite::~CAnimatedSprite() {
-	CMissionOverlay * holder = (CMissionOverlay *)g_lpActMan->GetAction((eACTID)0x1163);
+	CMissionOverlay * holder = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	holder->children[3] = eACTID_ACTSEQUENCE;
 }
 

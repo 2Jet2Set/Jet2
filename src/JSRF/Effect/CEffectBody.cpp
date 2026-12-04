@@ -324,7 +324,7 @@ void CEffectBody::LateUpdate_MAYBE() {
 				if (g_missionGeometry->UpdateTag(tag, (float *)&this->tagWords[i], (float *)&tag[4])) {
 					this->model->LoadMeshMatrix(g_tagParts[i]);
 					TransformVertex(&place.x, &v[i].x);
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						effects->CreateEffect(0x22, &place, NULL);
 					}
@@ -562,7 +562,7 @@ void CEffectBody::DrawWhenGivenUp() {
 	TranslateZ(-250.0f);
 	TransformVertex(&this->owner->position.x, NULL);
 	PopMatrix();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		if (this->sparkEffects[0] != 0) {
 			for (int i = 0; i < 4; i++) {
@@ -645,7 +645,7 @@ CEffectBody::~CEffectBody() {
 	this->owner->StopSoundHandle(&this->handles[0]);
 	this->owner->StopSoundHandle(&this->handles[1]);
 	this->owner->StopSoundHandle(&this->handles[2]);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			effects->DeleteEffect(this->sparkEffects[i]);
@@ -694,7 +694,7 @@ void CEffectBody::Update() {
 	this->model->LoadMeshMatrix(0x15);
 	TransformVertex(&ends[1].x, &ends[1].x);
 	vSubScaleAdd(&this->owner->position, &ends[0], &ends[1], 0.5f);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		this->model->LoadMeshMatrix(0);
 		D3DVECTOR * v = g_sparkPlaces;

@@ -158,5 +158,5 @@ inline CPlace::~CPlace() {
 // Address: 0x000DAC20
 // Status: matching
 void __cdecl MakePlaceList(CActBase * parent, MissionRecord * record) {
-	new CPlaceList(parent, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0, record);
+	new CPlaceList(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0, record);
 }

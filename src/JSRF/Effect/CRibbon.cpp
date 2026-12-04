@@ -184,7 +184,7 @@ void CRibbon::AddPoint(D3DVECTOR * point) {
 // Status: matching
 int __cdecl CreateRibbon(D3DVECTOR * point) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
-	int id = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
 		new CRibbon(mission, (eACTID)id, (eACTFLAG)0x1000, point);
 		return id;

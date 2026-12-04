@@ -20,7 +20,7 @@ The class shares its drawing with CMissionMap (MissionMap), the map of a running
 
 #ifndef JSRF_EACTID_UNKNOWN_0x1167
 #define JSRF_EACTID_UNKNOWN_0x1167
-const eACTID eACTID_UNKNOWN_0x1167 = (eACTID)0x1167;   // the 0x1167 object (CPauseScreen)
+const eACTID eACTID_UNKNOWN_0x1167 = eACTID_PAUSESCREEN;   // the 0x1167 object (CPauseScreen)
 #endif
 
 #include "CPauseScreen.hpp"

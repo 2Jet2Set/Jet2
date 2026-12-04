@@ -87,7 +87,7 @@ CStageScores::CStageScores(CActBase * parent, eACTID ActID, eACTFLAG ActFlag) :
 	this->frame = 0.0f;
 	memset(this->children, 0, sizeof(this->children));
 	for (i = 0; i < 5; i++) {
-		this->children[i] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x128B, (eACTID)0x12AB);
+		this->children[i] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
 		new CBestScoreRow(this, this->children[i], (eACTFLAG)0x100, i + 1, menu->PageSelection(6),
 			menu->ItemId(menu->PageSelection(6) + 8, this->cell));
 	}
@@ -160,7 +160,7 @@ void CStageScores::Exec0Default() {
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[i] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x128B, (eACTID)0x12AB);
+				this->children[i] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
 				new CBestScoreRow(this, this->children[i], (eACTFLAG)0x100, i + 1, menu->PageSelection(6),
 					menu->ItemId(menu->PageSelection(6) + 8, this->cell));
 			}

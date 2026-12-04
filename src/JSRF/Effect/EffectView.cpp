@@ -191,7 +191,7 @@ void ReleaseEffects(int id) {
 		}
 	}
 	g_effectFileStates[id].loaded = FALSE;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) effects->waitingForFile = 1;
 }
 
@@ -273,7 +273,7 @@ void FileManager::freeEffect(UINT id) {
 		ReleaseWavInfo(eSFXFILE_SE_STG01_2);
 		ReleaseEffects(id);
 		ReleaseEffects(6);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) effects->waitingForFile = 1;
 	}
 }

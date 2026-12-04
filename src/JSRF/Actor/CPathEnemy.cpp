@@ -776,7 +776,7 @@ void CPathEnemy::Tagged_MAYBE() {
 		TransformVertex(&vertex.x, NULL);
 		PopMatrix();
 		vertex.y = this->position.y + 1.0f;
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			manager->CreateEffect(0x26, &vertex, NULL);
 		}
@@ -817,7 +817,7 @@ void CPathEnemy::FallAway_MAYBE() {
 		TransformVertex(&vertex.x, NULL);
 		PopMatrix();
 		vertex.y = this->position.y + 1.0f;
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			manager->CreateEffect(0x26, &vertex, NULL);
 		}
@@ -985,7 +985,7 @@ void CPathEnemy::HandleContacts() {
 			this->model->Animate(this->pose1, 0.0f);
 			this->model->LoadMeshMatrix(8);
 			TransformVertex(&forward.x, NULL);
-			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager != NULL) {
 				manager->CreateEffect(0x24, &forward, NULL);
 			}

@@ -183,18 +183,18 @@ BOOL CFlagListAllocated::TakeFlag(int controllerIndex, int team, UINT flagIndex)
 // Deletes the running flag list, if any, and spawns a new one under the
 // mission. The first parameter is only passed on as the parent.
 void SpawnFlags(CActBase * mssn, OffCnt * lpFlagList) {
-	CActBase * old = g_lpActMan->GetAction((eACTID)0x19B5);
+	CActBase * old = g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (old != NULL) {
 		old->SetDelete(old);
 		old->SetDeleteChild(old->m_lpChild);
 	}
-	new CFlagListAllocated(mssn, (eACTID)0x19B5, eACTFLAG_NONE, lpFlagList);
+	new CFlagListAllocated(mssn, eACTID_FLAGLIST, eACTFLAG_NONE, lpFlagList);
 }
 
 // Address: 0x0003BE60
 // Status: matching
 void DeleteFlagList() {
-	CActBase * lpAct = g_lpActMan->GetAction((eACTID)0x19B5);
+	CActBase * lpAct = g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (lpAct != NULL) {
 		lpAct->SetDelete(lpAct);
 		lpAct->SetDeleteChild(lpAct->m_lpChild);
@@ -204,7 +204,7 @@ void DeleteFlagList() {
 // Address: 0x0003BE90
 // Status: matching
 BOOL GiveActiveFlag(UINT controllerIndex, int team, UINT flagIndex) {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		return list->TakeFlag(controllerIndex, team, flagIndex);
 	}
@@ -215,7 +215,7 @@ BOOL GiveActiveFlag(UINT controllerIndex, int team, UINT flagIndex) {
 // Status: matching
 // Number of flags the player has taken
 UINT PlayerFlagCount(UINT controllerIndex) {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		UINT n = 0;
 		for (UINT i = 0; i < list->count; i++) {
@@ -232,7 +232,7 @@ UINT PlayerFlagCount(UINT controllerIndex) {
 // Status: matching
 // Number of flags the team has taken
 UINT TeamFlagCount(UINT team) {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		UINT n = 0;
 		for (UINT i = 0; i < list->count; i++) {
@@ -249,7 +249,7 @@ UINT TeamFlagCount(UINT team) {
 // Status: matching
 // Position of the flag whose turn it is
 BOOL CurrentFlagPosition(D3DVECTOR * out) {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL && list->nextFlag < list->count && out != NULL) {
 		*out = list->flags[list->nextFlag].position;
 		return TRUE;
@@ -261,7 +261,7 @@ BOOL CurrentFlagPosition(D3DVECTOR * out) {
 // Status: matching
 // Number of flags taken, -1 without a list
 int FlagsTaken() {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		return list->nextFlag;
 	}
@@ -272,7 +272,7 @@ int FlagsTaken() {
 // Status: matching
 // Whether every flag is taken
 BOOL AllFlagsTaken() {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		return list->nextFlag >= list->count;
 	}
@@ -283,7 +283,7 @@ BOOL AllFlagsTaken() {
 // Status: matching
 // Number of flags left, -1 without a list
 int FlagsLeft() {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		return list->count - list->nextFlag;
 	}
@@ -294,7 +294,7 @@ int FlagsLeft() {
 // Status: matching
 // Controller that took flag number index, -1 without a list
 int FlagTaker(UINT index) {
-	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction((eACTID)0x19B5);
+	CFlagListAllocated * list = (CFlagListAllocated *)g_lpActMan->GetAction(eACTID_FLAGLIST);
 	if (list != NULL) {
 		return list->flags[index].controllerIndex;
 	}

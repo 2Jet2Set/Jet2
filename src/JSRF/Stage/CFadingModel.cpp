@@ -28,7 +28,7 @@ CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UI
 	this->kind = kind;
 	StoreMatrix(this->matrix);
 	memset(this->handles, 0, sizeof(this->handles));
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		D3DVECTOR4 position;
 		TransformVertex(&position.x, NULL);
@@ -69,7 +69,7 @@ void CFadingModel::Exec0Default() {
 		this->SetDeleteChild(this->m_lpChild);
 	}
 	if (this->handles[0] != 0) {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			this->progress->Animate(this->animation, this->frame);
 			switch (this->kind) {

@@ -198,7 +198,7 @@ void MakeFlock(CFlock * owner) {
 	RotateX(angles[0]);
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < (UINT)owner->memberCount; i++) {
-		CFlockMember * bird = new CFlockMember(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0);
+		CFlockMember * bird = new CFlockMember(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0);
 		bird->params = (EnemyParams *)walk;
 		bird->AddToPath(prev, owner, i);
 		prev = bird;
@@ -332,7 +332,7 @@ void CFlockMember::HandleContacts() {
 				vNormalized(&this->direction, &this->direction);
 				speed = g_missionPlayer->playerSpeed;
 			}
-			CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)0x2C);
+			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 			BOOL boosting = player != NULL && player->boostTimer > 0;
 			if (!boosting) {
 				if (this->hitState_MAYBE == 0 && this->TryPickUpPlayer()) {
@@ -369,7 +369,7 @@ void CFlockMember::HandleContacts() {
 			this->model->Animate(this->pose1, 0.0f);
 			this->model->LoadMeshMatrix(8);
 			TransformVertex(&left.x, NULL);
-			CEffectManager * sounds = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * sounds = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (sounds != NULL) {
 				sounds->CreateEffect(0x27, &left, NULL);
 			}

@@ -77,7 +77,7 @@ CStageHitEffect::CStageHitEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 
 // Folded into the identical body at 0x000AE660.
 inline void CStageHitEffect::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
@@ -88,7 +88,7 @@ inline void CStageHitEffect::DrawListEvent(unsigned phase) {
 // Lets the manager 0xE8 drop the effects and the collision manager the
 // collision object.
 CStageHitEffect::~CStageHitEffect() {
-	CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
 	}
@@ -144,7 +144,7 @@ void CStageHitEffect::Exec0Default() {
 		this->depth = 0.0f;
 		this->alpha = 0xFF;
 		if (this->data.effectKey2 != -1) {
-			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (tags != NULL) {
 				this->effect2 = tags->CreateEffect(this->data.effectKey2, &this->position, NULL);
 			}
@@ -205,7 +205,7 @@ inline void CStageHitEffect::Exec0Event() {
 // Pass-through spin on the result list: the original loops forever on a
 // result whose type is neither 0 nor 1.
 void CStageHitEffect::Exec1Default() {
-	CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * tags = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	switch (this->state) {
 	case 1:
 		if (this->drawn != 0 && this->visible != 0) {

@@ -25,7 +25,7 @@ CVersusTagSelect::CVersusTagSelect(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
 	this->state = 0;
-	new CVersusTagCamera(this, (eACTID)0x1DE6, (eACTFLAG)1);
+	new CVersusTagCamera(this, eACTID_GRAFFITICAMERA, (eACTFLAG)1);
 	LightSettings part;
 	g_lightStack.CopyDefaultPart(&part);
 	part.fogEnable = 0;
@@ -206,7 +206,7 @@ void CVersusTagSelect::StartSelection() {
 // 9 the request to reconnect the pad of the first player whose pad is missing (the text comes in
 // Japanese, English and French; there is none in the other languages).
 void CVersusTagSelect::DrawListDefault(unsigned phase) {
-	CVersusMenu * menu = (CVersusMenu *)g_lpActMan->GetAction((eACTID)0x1DEB);
+	CVersusMenu * menu = (CVersusMenu *)g_lpActMan->GetAction(eACTID_VSMENU_MAYBE);
 	if (menu->ShownPage() != 3 || phase != 9) {
 		return;
 	}

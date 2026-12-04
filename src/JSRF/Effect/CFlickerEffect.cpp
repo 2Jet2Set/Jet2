@@ -116,7 +116,7 @@ void CFlickerEffect::DrawListDefault(unsigned phase) {
 // Address: 0x000D09E0
 // Status: matching
 int MakeFlickerEffect(CActBase * parent, D3DVECTOR * position) {
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (ActID >= 0) {
 		new CFlickerEffect(parent, (eACTID)ActID, (eACTFLAG)0x1000, position);
 	}

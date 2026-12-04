@@ -74,7 +74,7 @@ CGraffitiMenu::CGraffitiMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 			this->layers[i][j].id = -1;
 		}
 	}
-	new CGraffitiCamera(this, (eACTID)0x1DE6, (eACTFLAG)1);
+	new CGraffitiCamera(this, eACTID_GRAFFITICAMERA, (eACTFLAG)1);
 	if (g_textureOps[0] != 2) {
 		g_textureOps[0] = 2;
 		g_pMGameGLInterface->setTextureOps(0, 2);
@@ -350,8 +350,8 @@ int CGraffitiMenu::GetStickY() {
 void CGraffitiMenu::DrawListDefault(unsigned phase) {
 	int i;
 	DWORD material;
-	g_lpActMan->GetAction((eACTID)0x1DE3);
-	g_lpActMan->GetAction((eACTID)0x1DE6);
+	g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
+	g_lpActMan->GetAction(eACTID_GRAFFITICAMERA);
 	if (phase != 9) {
 		return;
 	}
@@ -591,18 +591,18 @@ void CGraffitiMenu::Exec0Default() {
 			this->state = 5;
 			switch (this->cursor) {
 			case 0:
-				new CGraffitiEditor(this, (eACTID)0x1DE3, (eACTFLAG)0x300);
-				this->childId = (eACTID)0x1DE3;
+				new CGraffitiEditor(this, eACTID_GRAFFITIEDITOR, (eACTFLAG)0x300);
+				this->childId = eACTID_GRAFFITIEDITOR;
 				this->wallShown[9] = 1;
 				return;
 			case 1:
-				new CGraffitiTagSelect(this, (eACTID)0x1DE4, (eACTFLAG)0x300);
+				new CGraffitiTagSelect(this, eACTID_GRAFFITITAGSELECT, (eACTFLAG)0x300);
 				this->wallShown[10] = 1;
-				this->childId = (eACTID)0x1DE4;
+				this->childId = eACTID_GRAFFITITAGSELECT;
 				return;
 			case 2:
-				new CGraffitiTagBoard(this, (eACTID)0x1DE5, (eACTFLAG)0x300);
-				this->childId = (eACTID)0x1DE5;
+				new CGraffitiTagBoard(this, eACTID_GRAFFITITAGBOARD, (eACTFLAG)0x300);
+				this->childId = eACTID_GRAFFITITAGBOARD;
 				this->wallShown[11] = 1;
 				return;
 			}
@@ -631,8 +631,8 @@ void CGraffitiMenu::Exec0Default() {
 		}
 		break;
 	case 6:
-		new CGraffitiTagSelect(this, (eACTID)0x1DE4, (eACTFLAG)0x300);
-		this->childId = (eACTID)0x1DE4;
+		new CGraffitiTagSelect(this, eACTID_GRAFFITITAGSELECT, (eACTFLAG)0x300);
+		this->childId = eACTID_GRAFFITITAGSELECT;
 		this->state = 7;
 		return;
 	case 7:

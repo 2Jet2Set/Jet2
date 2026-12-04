@@ -1157,7 +1157,7 @@ void CEffectManager::Exec0Default() {
 // Address: 0x00060B10
 // Status: matching
 void __cdecl SetEffectDirection(int handle, D3DVECTOR * direction) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->SetDirection(handle, direction);
 	}
@@ -1172,7 +1172,7 @@ inline void CEffectManager::Exec0FreezeCam() {
 // Address: 0x00060B40
 // Status: matching
 void __cdecl SetEffectNormal(int handle, D3DVECTOR * direction) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->SetNormal(handle, direction);
 	}
@@ -1181,7 +1181,7 @@ void __cdecl SetEffectNormal(int handle, D3DVECTOR * direction) {
 // Address: 0x00060B70
 // Status: matching
 void __cdecl StopEffectEmission(int handle) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->StopEmission(handle);
 	}
@@ -1190,7 +1190,7 @@ void __cdecl StopEffectEmission(int handle) {
 // Address: 0x00060BA0
 // Status: matching
 void __cdecl EndEffect(int handle) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->DeleteEffect(handle);
 	}
@@ -1222,7 +1222,7 @@ static int DirectionYaw(D3DVECTOR * direction) {
 // Address: 0x00060C60
 // Status: matching
 void __cdecl EndEffectGroup(int group) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->DeleteGroup(group);
 	}
@@ -1231,7 +1231,7 @@ void __cdecl EndEffectGroup(int group) {
 // Address: 0x00060C90
 // Status: matching
 void __cdecl EndAllEffects() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects) {
 		effects->DeleteChildren();
 	}
@@ -1349,7 +1349,7 @@ int CEffectManager::MakeQuadSystemKind84(ParticleParams * settings, D3DVECTOR * 
 // Makes the effect of the kind 0x84 from outside (the action 0xE8 is found first);
 // returns the number of its system, 0 when there is no action.
 int __cdecl MakeQuadSystemKind84FromAction(ParticleParams * settings, D3DVECTOR * position, D3DVECTOR * normal) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (!effects) {
 		return 0;
 	}
@@ -1634,7 +1634,7 @@ int CParticleSystem::EmitParticle() {
 // per 60 / emitRate frames when that is under one per frame) and deletes the
 // system when it has made them all and the last is gone.
 void CParticleSystem::Exec0Default() {
-	if (!FileCheck(eFILETYPE_EFFECT, ((CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8))->effectFile)) {
+	if (!FileCheck(eFILETYPE_EFFECT, ((CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER))->effectFile)) {
 		return;
 	}
 	if (!FileCheck(eFILETYPE_EFFECT, 6)) {
@@ -2628,7 +2628,7 @@ int CEffectManager::CreateEffectTurned(eACTID id, int kind, D3DVECTOR * position
 // Makes an effect of a kind without a parent action (the action 0xE8 is
 // found first).
 int __cdecl MakeEffect(int kind, D3DVECTOR * position, int * angles) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (!effects) {
 		return 0;
 	}
@@ -2639,7 +2639,7 @@ int __cdecl MakeEffect(int kind, D3DVECTOR * position, int * angles) {
 // Status: matching
 // The same with the parent action given.
 int __cdecl MakeEffectOn(eACTID id, int kind, D3DVECTOR * position, int * angles) {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (!effects) {
 		return 0;
 	}

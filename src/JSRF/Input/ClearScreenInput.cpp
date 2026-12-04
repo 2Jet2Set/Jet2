@@ -26,10 +26,10 @@ void CClearScreen::UpdateChildren() {
 			a->StartSpriteFade();
 		}
 	} else if (this->options & 0x800000) {
-		this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CClearSprites(this, this->childIds[0], (eACTFLAG)0x300, this->timeRank, 0);
 	} else if (this->options & 0x20000) {
-		this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CClearSprites(this, this->childIds[0], (eACTFLAG)0x300, this->scoreRank, 0);
 	}
 	if (this->childIds[1] != 0) {
@@ -38,10 +38,10 @@ void CClearScreen::UpdateChildren() {
 			b->FinishRows();
 		}
 	} else if (this->options & 0x400) {
-		this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CResultCounters(this, this->childIds[1], (eACTFLAG)0x300, 0, 0);
 	} else if (this->options & 0x200) {
-		this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		new CResultCounters(this, this->childIds[1], (eACTFLAG)0x300, 1, 0);
 	}
 }

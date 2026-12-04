@@ -17,7 +17,7 @@ CGraffitiTagBoard, 0x00121980-0x00121F10.
 // the board (10 to 12). The flags of the menu are set again every frame.
 void CGraffitiTagBoard::Exec0Default() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
-	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction((eACTID)0x1DE3);
+	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 	menu->secondPointerX = -24.0f;
 	menu->secondPointerY = 5.4f;
 	menu->secondPointerZ = 100.0f;
@@ -194,7 +194,7 @@ void CGraffitiTagBoard::DrawListDefault(unsigned phase) {
 		return;
 	}
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
-	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction((eACTID)0x1DE3);
+	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 	D3DCOLOR colour;
 	if (menu->alpha >= 1.0f) {
 		colour = 0xFFFFFFFF;

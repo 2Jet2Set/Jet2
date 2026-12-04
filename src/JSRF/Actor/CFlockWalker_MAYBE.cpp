@@ -257,7 +257,7 @@ void CreateFlock(CFlock * owner) {
 	RotateX(angles[0]);
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < (UINT)owner->memberCount; i++) {
-		CFlockWalker_MAYBE * bird = new CFlockWalker_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0);
+		CFlockWalker_MAYBE * bird = new CFlockWalker_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0);
 		bird->params = (EnemyParams *)walk;
 		bird->AddToPath(prev, owner, i);
 		prev = bird;

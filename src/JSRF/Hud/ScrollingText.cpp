@@ -31,7 +31,7 @@ CScrollingText::~CScrollingText() {
 // Removes the line when the mission menu is gone or closing, else scrolls it from
 // the right edge to the left like CMarquee.
 void CScrollingText::Exec0CoveredPause() {
-	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (menu == NULL) {
 		if (this != NULL) {
 			this->SetDelete(this);
@@ -62,7 +62,7 @@ void CScrollingText::Exec0CoveredPause() {
 // Address: 0x00115EE0
 // Status: matching
 void CScrollingText::Exec0Default() {
-	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (menu == NULL) {
 		if (this != NULL) {
 			this->SetDelete(this);

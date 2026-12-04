@@ -30,7 +30,7 @@ CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	EnemyModel * model = this->models[3];
 	model->tagGlowFrom_MAYBE = 300.0f;
 	model->tagGlowTo_MAYBE = 1.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		D3DVECTOR vertex;
 		PushIdentityMatrix();
@@ -49,7 +49,7 @@ CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 // Address: 0x000F0A40
 // Status: matching
 CGlowProp_MAYBE::~CGlowProp_MAYBE() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->DeleteEffect(this->effects[1]);
 		effects->DeleteEffect(this->effects[0]);
@@ -112,7 +112,7 @@ inline void CGlowProp_MAYBE::DrawListUncoveredPause(unsigned phase) {
 void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, GlowPropRecords * record) {
 	GlowPropRecord * entry = record->entries;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		new CGlowProp_MAYBE(lpParent, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x8010, entry);
+		new CGlowProp_MAYBE(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x8010, entry);
 	}
 }
 

@@ -109,7 +109,7 @@ void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param) {
 	UINT i;
 	EffectPlacement * placement = param->placements;
 	for (i = 0; i < param->count; i++, placement++) {
-		new CPlacedEffect(parent, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x9010, placement);
+		new CPlacedEffect(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x9010, placement);
 	}
 }
 

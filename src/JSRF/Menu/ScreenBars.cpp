@@ -208,7 +208,7 @@ void CScreenBars::SetBarVertices() {
 	}
 }
 
-#define BARS() ((CScreenBars *)g_lpActMan->GetAction((eACTID)0x1164))
+#define BARS() ((CScreenBars *)g_lpActMan->GetAction(eACTID_SCREENBARS))
 
 // Address: 0x000F78C0
 // Status: matching

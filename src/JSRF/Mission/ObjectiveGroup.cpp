@@ -45,7 +45,7 @@ void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record) {
 	DWORD objective = entry->flags / 10;
 	for (UINT i = 0; i < record->count; i++, entry++, objective++) {
 		if (!g_SaveData.GetMiscObjective(objective)) {
-			CObjectiveTarget * member = new CObjectiveTarget(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0, entry, objective);
+			CObjectiveTarget * member = new CObjectiveTarget(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0, entry, objective);
 			// The original does not test the new member for NULL before it takes the path node.
 			CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 			node->AddToPath(prev, owner, i);

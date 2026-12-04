@@ -13,7 +13,7 @@ constructor), whose Exec0Default has no versus menu test.
 #include "../Effect/LightStack.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-#define BARS() ((CScreenBars *)g_lpActMan->GetAction((eACTID)0x1164))
+#define BARS() ((CScreenBars *)g_lpActMan->GetAction(eACTID_SCREENBARS))
 
 // The graphics interface's vtable is read again at every call.
 
@@ -23,7 +23,7 @@ constructor), whose Exec0Default has no versus menu test.
 // frames. The original looks the action up again for each store.
 void __cdecl OpenBars(float frames) {
 	if (BARS() == NULL) {
-		new CScreenBars((CActBase *)g_lpActMan->GetAction((eACTID)0x1163), (eACTID)0x1164, (eACTFLAG)0x100, 0, 1.5f, 0);
+		new CScreenBars((CActBase *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY), eACTID_SCREENBARS, (eACTFLAG)0x100, 0, 1.5f, 0);
 	}
 	CScreenBars * bars = BARS();
 	if (bars != NULL) {

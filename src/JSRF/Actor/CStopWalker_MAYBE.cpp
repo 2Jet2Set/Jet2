@@ -546,7 +546,7 @@ CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 // Address: 0x000D8CA0
 // Status: matching
 CStopWalker_MAYBE::~CStopWalker_MAYBE() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->DeleteEffect(this->effectHandle);
 	}
@@ -616,7 +616,7 @@ void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 				this->trailAction = -1;
 			}
 			this->pointHeld = 1;
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->DeleteEffect(this->effectHandle);
 			}
@@ -638,7 +638,7 @@ void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 			D3DVECTOR a;
 			D3DVECTOR b;
 			this->LocateMeshPoint(&a, &b);
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->SetDirection(this->effectHandle, &a);
 				effects->SetNormal(this->effectHandle, &b);
@@ -669,7 +669,7 @@ void CStopWalker_MAYBE::State0() {
 	this->fadeLevel = 1.0f;
 	this->current = 0;
 	this->ChooseNextPoint();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		this->effectHandle = effects->CreateEffect(0x47, NULL, NULL);
 	}
@@ -756,7 +756,7 @@ void CStopWalker_MAYBE::State2() {
 			old->SetDeleteChild(old->m_lpChild);
 		}
 		this->trailAction = MakeTrailAction(&a, &b);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->RestartEffect(this->effectHandle, 1);
 		}
@@ -781,7 +781,7 @@ void CStopWalker_MAYBE::State3() {
 		return;
 	}
 	if (this->trailOn != 0) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->RestartEffect(this->effectHandle, 0);
 		}

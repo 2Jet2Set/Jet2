@@ -725,7 +725,7 @@ void CMysteryTapeCollectView::DrawListFreezeCam(unsigned phase) {
 // Spawns an CCollectible on the next free action ID in the range
 // 0x15B4..0x19B4, as spawnPickupList does. Returns the ID. The parameters follow the constructor call.
 int SpawnMysteryTape(CActBase * parent, MysteryTapePlacement * param) {
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x15B4, (eACTID)0x19B4);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if (ActID >= 0) {
 		new CCollectible(parent, (eACTID)ActID, eACTFLAG_NONE, param);
 	}
@@ -753,7 +753,7 @@ int SpawnMysteryTape(CActBase * parent, MysteryTapePlacement * param) {
 // Spawns a PickupList on the next free action ID in the range 0x15B4..0x19B4.
 // Returns the ID, or eACTID_NOTINDEXED if none is free.
 eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList) {
-	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x15B4, (eACTID)0x19B4);
+	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if ((int)ActID >= 0) {
 		new PickupList(parent, ActID, eACTFLAG_NONE, pickupList);
 	}
@@ -767,7 +767,7 @@ eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList) {
 // parameter is the mission, taken as its base CActBase because CMission is not
 // declared yet.
 int SpawnSoul(CActBase * mssn, GraffitiSoul * soul) {
-	int ActID = g_lpActMan->GetFreeActionID((eACTID)0x15B4, (eACTID)0x19B4);
+	int ActID = g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if (ActID >= 0) {
 		new CSpawnedGraffitiSoul(mssn, (eACTID)ActID, eACTFLAG_NONE, soul);
 	}

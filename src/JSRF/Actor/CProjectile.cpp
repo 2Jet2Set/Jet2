@@ -103,7 +103,7 @@ void CProjectile::Exec0Default() {
 		g_collisionManager.setupSphereCollider(this->blastQuery.collider, &g_blastCollider);
 		PopMatrix();
 		{
-			CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (child != NULL) {
 				child->CreateEffect(0x14, &this->prevPosition, NULL);
 			}

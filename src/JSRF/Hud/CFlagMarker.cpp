@@ -53,7 +53,7 @@ CFlagMarker::CFlagMarker(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->state = 0;
 	this->spare2_MAYBE = 0;
 	this->effectDone = 0;
-	this->effectId = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+	this->effectId = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 	switch (this->mode) {
 	case 0:
 		this->sprite = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x78);

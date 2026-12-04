@@ -732,7 +732,7 @@ void CGraffitiMenu::DrawLayer() {
 	keys[1] = 0;
 	keys[2] = 0;
 	float matrix[16];
-	g_lpActMan->GetAction((eACTID)0x1DE6);
+	g_lpActMan->GetAction(eACTID_GRAFFITICAMERA);
 	if (g_cursorBlinkFalling == 0) {
 		g_cursorBlinkLevel -= 8;
 		if (g_cursorBlinkLevel <= 0x60) {

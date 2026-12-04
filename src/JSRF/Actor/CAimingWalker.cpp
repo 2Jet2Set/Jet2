@@ -360,7 +360,7 @@ void CAimingWalker::State6() {
 	SpawnFadingModel(3);
 	PopMatrix();
 	MakeMissionObject(NULL, &this->owner->position, 2);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x2F, &this->owner->position, NULL);
 	}
@@ -425,7 +425,7 @@ void CAimingWalker::State11() {
 	TransformVertex(&to.x, &g_throwEnds[1].x);
 	vSub(&to, &from);
 	PopMatrix();
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (UINT i = 0; i < 2; i++) {
 			if (this->effectsA[i] >= 0) {
@@ -478,7 +478,7 @@ void CAimingWalker::State11() {
 // Status: matching
 // State 3 of the mode: stops the effects and waits to start again.
 void CAimingWalker::WaitToRestart() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 2; i++) {
 			if (this->effectsA[i] >= 0) {

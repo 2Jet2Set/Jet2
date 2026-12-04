@@ -96,7 +96,7 @@ CBouncingWalker::~CBouncingWalker() {
 	for (int i = 0; i < 4; i++) {
 		this->owner->StopSoundHandle(&this->sounds[i]);
 		if (this->handles[i] != 0) {
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->DeleteEffect(this->handles[i]);
 			}
@@ -278,7 +278,7 @@ void CBouncingWalker::State4() {
 // Address: 0x000D6AE0
 // Status: matching
 void CBouncingWalker::State6() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x36, &this->owner->position, NULL);
 	}
@@ -308,7 +308,7 @@ void CBouncingWalker::State7() {
 void CBouncingWalker::State8() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x38, &this->owner->position, NULL);
 		}
@@ -427,12 +427,12 @@ void CBouncingWalker::SettleOnFloor() {
 						at = &((SegmentObjectHit *)found)->tri.point;
 					}
 					if (this->handles[i] >= 0) {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL && at != NULL) {
 							effects->SetDirection(this->handles[i], at);
 						}
 					} else {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL) {
 							this->handles[i] = effects->CreateEffect(0x35, at, NULL);
 						}
@@ -445,7 +445,7 @@ void CBouncingWalker::SettleOnFloor() {
 					n++;
 				} else {
 					if (this->handles[i] >= 0) {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL) {
 							effects->DeleteEffect(this->handles[i]);
 						}
@@ -464,7 +464,7 @@ void CBouncingWalker::SettleOnFloor() {
 				this->footFallSpeed[i] = -2.3148148f;
 			}
 			if (this->handles[i] >= 0) {
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					effects->DeleteEffect(this->handles[i]);
 				}

@@ -120,7 +120,7 @@ void CChaseWalker_MAYBE::LateUpdate_MAYBE() {
 		TransformVertex(&place.x, &g_headOffset_MAYBE.x);
 		TransformNormal(&direction.x, &direction.x);
 		PopMatrix();
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->SetDirection(this->headEffect_MAYBE, &place);
 			manager->SetNormal(this->headEffect_MAYBE, &direction);
@@ -266,14 +266,14 @@ void CChaseWalker_MAYBE::State6() {
 	this->parts[0]->LoadMeshMatrix(0xF);
 	TranslateY(-5.0f);
 	TransformVertex(&place.x, NULL);
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->SetDirection(this->handEffectA_MAYBE, &place);
 	}
 	this->parts[0]->LoadMeshMatrix(0x13);
 	TranslateY(-5.0f);
 	TransformVertex(&place.x, NULL);
-	manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->SetDirection(this->handEffectB_MAYBE, &place);
 	}
@@ -294,7 +294,7 @@ void CChaseWalker_MAYBE::State13() {
 		if (this->counter > 0xB4) {
 			this->mode = 0;
 			if (this->headEffect_MAYBE >= 0) {
-				CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (manager) {
 					manager->DeleteEffect(this->headEffect_MAYBE);
 				}
@@ -360,7 +360,7 @@ void CChaseWalker_MAYBE::States18And26() {
 // State 27: stops the effect and goes to state 28.
 void CChaseWalker_MAYBE::State27() {
 	this->state = 0x1C;
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->DeleteEffect(this->headEffect_MAYBE);
 	}
@@ -429,18 +429,18 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 			this->parts[0]->LoadMeshMatrix(8);
 			TransformVertex(&place.x, &g_headOffset_MAYBE.x);
 			PopMatrix();
-			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager) {
 				manager->CreateEffect(0x7F, &place, NULL);
 			}
 			if (this->mode == 1) {
 				if (this->headEffect_MAYBE >= 0) {
-					manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (manager) {
 						manager->DeleteEffect(this->headEffect_MAYBE);
 					}
 				}
-				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (manager) {
 					this->headEffect_MAYBE = manager->CreateEffect(0x57, &place, NULL);
 				}
@@ -449,12 +449,12 @@ BOOL CChaseWalker_MAYBE::ReactToBoostTouch() {
 			}
 			if (this->mode == 2) {
 				if (this->headEffect_MAYBE >= 0) {
-					manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (manager) {
 						manager->DeleteEffect(this->headEffect_MAYBE);
 					}
 				}
-				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (manager) {
 					this->headEffect_MAYBE = manager->CreateEffect(0x58, &place, NULL);
 				}
@@ -702,7 +702,7 @@ ChaseWalkerState_MAYBE g_chaseWalkerStates_MAYBE[29] = {
 CChaseWalker_MAYBE::~CChaseWalker_MAYBE() {
 	this->owner->StopSoundHandle(&this->soundHandle);
 	if (this->headEffect_MAYBE >= 0) {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->DeleteEffect(this->headEffect_MAYBE);
 		}
@@ -888,14 +888,14 @@ void CChaseWalker_MAYBE::State5() {
 		this->parts[0]->LoadMeshMatrix(0xF);
 		TranslateY(-5.0f);
 		TransformVertex(&place.x, NULL);
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			this->handEffectA_MAYBE = manager->CreateEffect(0x54, &place, NULL);
 		}
 		this->parts[0]->LoadMeshMatrix(0x13);
 		TranslateY(-5.0f);
 		TransformVertex(&place.x, NULL);
-		manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			this->handEffectB_MAYBE = manager->CreateEffect(0x54, &place, NULL);
 		}
@@ -924,7 +924,7 @@ void CChaseWalker_MAYBE::State7() {
 		this->parts[0]->LoadMeshMatrix(0xB);
 		TransformVertex(&place.x, &g_effectOffset_MAYBE.x);
 		PopMatrix();
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			this->handEffectA_MAYBE = manager->CreateEffect(0x55, &place, NULL);
 		}
@@ -960,13 +960,13 @@ void CChaseWalker_MAYBE::State8() {
 		if (trail) {
 			trail->SetEndpoints(&place, &g_missionPlayer->olderPositionCopy);
 		}
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			this->handEffectA_MAYBE = manager->CreateEffect(0x56, &place, NULL);
 		}
 		this->owner->RunCallback(0x43, &this->owner->position);
 	} else {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->SetDirection(this->handEffectA_MAYBE, &place);
 		}
@@ -991,7 +991,7 @@ void CChaseWalker_MAYBE::State9() {
 		this->parts[0]->Animate(this->pose1, 0.0f);
 		this->parts[0]->LoadMeshMatrix(0xB);
 		TransformVertex(&place.x, &g_effectOffset_MAYBE.x);
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->SetDirection(this->handEffectA_MAYBE, &place);
 		}
@@ -1013,7 +1013,7 @@ void CChaseWalker_MAYBE::State9() {
 			trail->RequestStop();
 			this->trailId = -1;
 		}
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->DeleteEffect(this->handEffectA_MAYBE);
 		}

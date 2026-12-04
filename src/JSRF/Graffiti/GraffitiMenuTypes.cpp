@@ -127,7 +127,7 @@ void PictureThread() {
 // The editor pointer shares its stack slot with the CreateThread thread id.
 void CGraffitiTagSelect::Exec0Default() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
-	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction((eACTID)0x1DE3);
+	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 	CGraffitiMenu * page;
 	int result;
 	int choice;
@@ -1056,7 +1056,7 @@ void CGraffitiTagSelect::DrawListDefault(unsigned phase) {
 				this->showBackHint = 1;
 				if (menu->screen == 7) {
 					menu->listShown[0x79] = 1;
-					CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction((eACTID)0x1DE3);
+					CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 					g_pMGameGLInterface->SetDepthBias(-9.0f);
 					editor->DrawListModels(0);
 					g_pMGameGLInterface->SetDepthBias(0.0f);
@@ -1165,7 +1165,7 @@ inline float brushCentreY(CGraffitiMenu * menu) {
 void CGraffitiTagSelect::DrawScene() {
 	UINT keys[2] = { 1, 0 };
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
-	CGraffitiCamera * camera = (CGraffitiCamera *)g_lpActMan->GetAction((eACTID)0x1DE6);
+	CGraffitiCamera * camera = (CGraffitiCamera *)g_lpActMan->GetAction(eACTID_GRAFFITICAMERA);
 	if (g_pulseRising == 0) {
 		g_pulseAlpha -= 8;
 		if (g_pulseAlpha <= 0x60) {
@@ -1592,7 +1592,7 @@ void CGraffitiTagSelect::DrawKeyboardModels(float alpha) {
 // to 11).
 void CGraffitiTagSelect::DrawCurrentPage() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
-	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction((eACTID)0x1DE3);
+	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 	editor->ShowUsedParts();
 	ITEM(menu, 0x325F) = 1;
 	ITEM(menu, 0x3274) = 1;

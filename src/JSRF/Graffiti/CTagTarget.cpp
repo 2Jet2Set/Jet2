@@ -109,7 +109,7 @@ CTagTarget::CTagTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, TagTar
 // Status: matching
 CTagTarget::~CTagTarget() {
 	if (this->effect != -1) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->DeleteEffect(this->effect);
 		}
@@ -159,7 +159,7 @@ void CTagTarget::Exec1Default() {
 			if (this->kind == 2) {
 				D3DVECTOR place = this->position;
 				place.y += 21.0f;
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					this->effect = effects->CreateEffect(0x7E, &place, NULL);
 				}
@@ -234,7 +234,7 @@ void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record) {
 	TagTargetRecord * entry = record->entries;
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CTagTarget * member = new CTagTarget(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x100, entry, i);
+		CTagTarget * member = new CTagTarget(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry, i);
 		// The original does not test the new member for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);

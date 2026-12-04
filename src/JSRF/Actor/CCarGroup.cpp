@@ -122,7 +122,7 @@ int CCarGroup::AddCar(UINT flags, UINT id, float startDistance, float speed) {
 	CarSpec carSpec = table[index];
 	carSpec.flags |= flags;
 	carSpec.speed = speed;
-	int actId = g_lpActMan->GetFreeActionID((eACTID)0x10F9, (eACTID)0x115D);
+	int actId = g_lpActMan->GetFreeActionID(eACTID_CARGROUP_MIN, eACTID_CARGROUP_MAX);
 	new CTrackCar(this, (eACTID)actId, (eACTFLAG)0x200100, &carSpec, startDistance);
 	this->cars[slot] = (eACTID)actId;
 	this->carCount++;
@@ -139,7 +139,7 @@ void CCarGroup::SpawnGroupCars(int replaceCars) {
 		if (this->group.carIds[n] != -1) {
 			int slot = this->FindFreeCar();
 			if (slot != -1) {
-				int actId = g_lpActMan->GetFreeActionID((eACTID)0x10F9, (eACTID)0x115D);
+				int actId = g_lpActMan->GetFreeActionID(eACTID_CARGROUP_MIN, eACTID_CARGROUP_MAX);
 				this->AddCar(0, this->group.carIds[n], this->group.carSpeeds[n], 1.0f);
 				this->cars[slot] = (eACTID)actId;
 				this->carCount++;
@@ -409,7 +409,7 @@ CCarGroup::~CCarGroup() {
 	for (int i = 0; i < 10; i++) {
 		this->DeleteCar(i);
 	}
-	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action != NULL) {
 		action->ForgetAction(this->m_ActID);
 	}

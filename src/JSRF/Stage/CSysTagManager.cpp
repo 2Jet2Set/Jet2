@@ -476,7 +476,7 @@ Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT s
 Tag::~Tag() {
 	g_lpTagManager.RemoveTag(this->managerTagId);
 	if (this->effectHandle >= 0) {
-		CEffectManager * act = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * act = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (act != NULL) {
 			act->StopEmission(this->effectHandle);
 		}
@@ -535,7 +535,7 @@ void Tag::Exec0Default() {
 			}
 		}
 		if (tag->matrixEffect_MAYBE != 0 && tag->active == 0 && tag->transformedMatrix != NULL) {
-			CEffectManager * act = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * act = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (act != NULL) {
 				D3DVECTOR position;
 				D3DVECTOR normal;
@@ -815,7 +815,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				this->tags[i].actID = actID;
 				break;
 			case 1: {
-				CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+				CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 				if (act != NULL) {
 					UINT value = ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData;
 					this->tags[i].kind = 1;
@@ -825,7 +825,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				break;
 			}
 			case 2: {
-				CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+				CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 				if (act != NULL) {
 					UINT value = ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData;
 					this->tags[i].kind = 2;

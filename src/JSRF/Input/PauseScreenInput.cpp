@@ -22,18 +22,18 @@ BOOL SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId) {
 	flags = g_lpActMan->GetGlobal((eGLOBAL)0x1B3);
 	if (flags & 0x80000000) {
 		if (flags & 1) {
-			new CPauseScreen(lpParent, (eACTID)0x1167, (eACTFLAG)0x10003, 1, missionId);
+			new CPauseScreen(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 1, missionId);
 		} else {
-			new CPauseScreen(lpParent, (eACTID)0x1167, (eACTFLAG)0x10003, 0, missionId);
+			new CPauseScreen(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 0, missionId);
 		}
 		g_lpActMan->setCoveredPauseNextFrame(TRUE);
 		return TRUE;
 	} else if (flags & 0x40000000) {
-		new CPauseScreen(lpParent, (eACTID)0x1167, (eACTFLAG)0x10003, 2, missionId);
+		new CPauseScreen(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 2, missionId);
 		g_lpActMan->setCoveredPauseNextFrame(TRUE);
 		return TRUE;
 	} else if (flags & 0x20000000) {
-		new CUncoveredPauseMenu(lpParent, (eACTID)0x1167, (eACTFLAG)0x10003, 0);
+		new CUncoveredPauseMenu(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 0);
 		g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 		return TRUE;
 	}

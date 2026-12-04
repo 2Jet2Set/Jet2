@@ -19,7 +19,7 @@ extern char * g_backLineTexts[5];
 
 // Inline: the body of 0x00113CD0 (slot 1), which another object holds
 inline void CCharacterPortraits::Exec0Default() {
-	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (menu == NULL && this != NULL) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -32,7 +32,7 @@ inline void CCharacterPortraits::Exec0Default() {
 // one for every character item that is enabled or set (the id of the item picks the file).
 CCharacterPortraits::CCharacterPortraits(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
-	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (owner == NULL) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -74,7 +74,7 @@ CCharacterPortraits::~CCharacterPortraits() {
 // Removes the overlay with its menu; steps the portrait cursor animation and the
 // blend of the highlighted portrait, which reverses at both ends.
 void CCharacterPortraits::Exec0CoveredPause() {
-	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (menu == NULL && this != NULL) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -118,7 +118,7 @@ void CCharacterPortraits::Exec0CoveredPause() {
 // the original negative multipliers followed by fadd, rather than VC7's
 // positive multipliers followed by fsubr. The width of the label is measured with the id written inline.
 void CCharacterPortraits::DrawListCoveredPause(unsigned pass) {
-	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+	CPauseScreen * menu = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	switch (pass) {
 	case 0:
 	case 8: {

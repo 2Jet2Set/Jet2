@@ -273,7 +273,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.acrossFirst_MAYBE = 0.0f;
 	param.alphaEnd = 0.98f;
 	param.acrossSecond_MAYBE = 0.98f;
-	this->ballRibbon = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x51, (eACTID)0xD1);
+	this->ballRibbon = (eACTID)g_lpActMan->GetFreeActionID(eACTID_BALLRIBBON_MIN, eACTID_BALLRIBBON_MAX);
 	MakeRibbon(this, this->ballRibbon, (TrailParam *)&param);
 
 	memset(&param, 0, sizeof(param));
@@ -289,7 +289,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.acrossFirst_MAYBE = 0.0f;
 	param.alphaEnd = 0.98f;
 	param.acrossSecond_MAYBE = 0.98f;
-	this->ribbonA = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x51, (eACTID)0xD1);
+	this->ribbonA = (eACTID)g_lpActMan->GetFreeActionID(eACTID_BALLRIBBON_MIN, eACTID_BALLRIBBON_MAX);
 	MakeRibbon(this, this->ribbonA, (TrailParam *)&param);
 
 	memset(&param, 0, sizeof(param));
@@ -305,7 +305,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.acrossFirst_MAYBE = 0.0f;
 	param.alphaEnd = 0.98f;
 	param.acrossSecond_MAYBE = 0.98f;
-	this->ribbonB = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x51, (eACTID)0xD1);
+	this->ribbonB = (eACTID)g_lpActMan->GetFreeActionID(eACTID_BALLRIBBON_MIN, eACTID_BALLRIBBON_MAX);
 	MakeRibbon(this, this->ribbonB, (TrailParam *)&param);
 
 	CRibbonTrail * effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ballRibbon);
@@ -742,13 +742,13 @@ void CPlayer::Exec1Default() {
 	if (this->talking != 0) {
 		if (this->talkCharacter != this->talkTrigger[4]) {
 			this->talking = 0;
-			CActBase * view = g_lpActMan->GetAction((eACTID)0x1DDE);
+			CActBase * view = g_lpActMan->GetAction(eACTID_TALKEVENT);
 			if (view != NULL) {
 				view->SetDelete(view);
 				view->SetDeleteChild(view->m_lpChild);
 			}
 		}
-		if (g_lpActMan->GetAction((eACTID)0x1DDE) == NULL) {
+		if (g_lpActMan->GetAction(eACTID_TALKEVENT) == NULL) {
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL) {
 				TalkCharacterNode * talk = g_talkRegistry.FindTalkCharacter(this->talkCharacter);
@@ -767,7 +767,7 @@ void CPlayer::Exec1Default() {
 			this->talkCharacter = this->talkTrigger[4];
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL) {
-				new CTalkEvent(this, (eACTID)0x1DDE, (eACTFLAG)0x10, talk->event, -1,
+				new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, talk->event, -1,
 					(float *)((TalkCharacter *)mission->missionBin->talkCharacters.offset.p)[talk->index].matrix, NULL);
 				TalkCharLive * live = (TalkCharLive *)g_lpActMan->GetAction(mission->talkCharactersAllocated[talk->index]);
 				if (live != NULL) {
@@ -2123,7 +2123,7 @@ void CPlayer::CreateUpEffect() {
 	RotateZ(this->angleZ);
 	TransformNormal((float *)&dir, up);
 	PopMatrix();
-	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (child != NULL) {
 		child->CreateEffect(1, &this->position, &dir);
 	}

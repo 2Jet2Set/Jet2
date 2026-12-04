@@ -318,7 +318,7 @@ BOOL CTalkEvent::AdvanceLine() {
 // Builds the two camera matrices: at the player and at the matrix position,
 // both turned to face along the line between them.
 void CTalkEvent::BuildCameraMatrices(float * matrix) {
-	CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)0x2C);
+	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	D3DVECTOR target;
 	PushMatrix();
 	LoadMatrix(matrix);
@@ -357,7 +357,7 @@ void CTalkEvent::BuildCameraMatrices(float * matrix) {
 // original store order.
 void CTalkEvent::PlaceCamera(int matrixIndex) {
 	float roll = 0.0f;
-	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction((eACTID)0x4C);
+	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(eACTID_PLAYERCAMERA_MIN);
 	PushMatrix();
 	int k;
 	if (this->mode <= 1) {

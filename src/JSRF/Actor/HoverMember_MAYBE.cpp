@@ -674,7 +674,7 @@ void CHoverMember_MAYBE::BounceOffStage() {
 					this->model->Animate(this->currentPose, 0.0f);
 					this->model->LoadMeshMatrix(9);
 					TransformVertex(&vertex.x, NULL);
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						effects->CreateEffect(0x24, &vertex, NULL);
 					}
@@ -724,7 +724,7 @@ void CHoverMember_MAYBE::ThrowFromModel(BOOL aimAtPlayer) {
 		direction.y = player.y / FSqrt(player.x * player.x + player.z * player.z);
 	}
 	SpawnThrownObject(NULL, &point, &direction, 0);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x1D, &point, NULL);
 	}
@@ -907,7 +907,7 @@ void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {
 	HoverRecord * entry = record->records;
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CHoverMember_MAYBE * member = new CHoverMember_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x100, entry);
+		CHoverMember_MAYBE * member = new CHoverMember_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry);
 		// The original does not test the new object for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);

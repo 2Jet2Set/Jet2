@@ -1042,7 +1042,7 @@ void CBounceMachine::State30() {
 		TransformVertex(&vertex.x, NULL);
 		PopMatrix();
 		vertex.y = this->owner->position.y + 1.0f;
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x26, &vertex, NULL);
 		}
@@ -1088,7 +1088,7 @@ void CBounceMachine::State32() {
 		TransformVertex(&vertex.x, NULL);
 		PopMatrix();
 		vertex.y = this->owner->position.y + 1.0f;
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x26, &vertex, NULL);
 		}

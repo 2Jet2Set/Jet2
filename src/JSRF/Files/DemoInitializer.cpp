@@ -162,7 +162,7 @@ void DemoInitializer::Exec0Default() {
 				act->SetDelete(act);
 				act->SetDeleteChild(act->m_lpChild);
 			}
-			act = g_lpActMan->GetAction(eACTID_UNKNOWN_0x3);
+			act = g_lpActMan->GetAction(eACTID_DEMOCAMERA);
 			if (act != NULL) {
 				act->SetDelete(act);
 				act->SetDeleteChild(act->m_lpChild);
@@ -185,12 +185,12 @@ void DemoInitializer::Exec0Default() {
 			MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 			setupMssnFromBin(TRUE);
 		}
-		new CDemoCamera(this, (eACTID)3, (eACTFLAG)1, this->file->entries[this->index].cameraEntries, this->file->entries[this->index].cameraCount);
+		new CDemoCamera(this, eACTID_DEMOCAMERA, (eACTFLAG)1, this->file->entries[this->index].cameraEntries, this->file->entries[this->index].cameraCount);
 		if (this->first) {
 			if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) {
-				new CEndingPicturesParent(this, (eACTID)0x1DED, (eACTFLAG)0x10003);
+				new CEndingPicturesParent(this, eACTID_ENDINGPICTURESPARENT, (eACTFLAG)0x10003);
 			} else if (g_lpActMan->GetGlobal((eGLOBAL)9) == 0) {
-				new CTitleScreenHost(this, (eACTID)0x1DD8, (eACTFLAG)0x10003);
+				new CTitleScreenHost(this, eACTID_TITLESCREENHOST, (eACTFLAG)0x10003);
 			}
 			this->first = FALSE;
 		}

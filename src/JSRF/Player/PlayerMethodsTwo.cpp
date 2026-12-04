@@ -1277,7 +1277,7 @@ int CPlayer::SprayAnimation(D3DVECTOR * target) {
 // Status: matching
 // Reports a paint event at a point to the mission manager child 0xE8.
 void CPlayer::ReportPaint(D3DVECTOR * position) {
-	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (child != NULL) {
 		child->CreateEffect(0xC, position, NULL);
 	}
@@ -2920,7 +2920,7 @@ void CPlayer::spray_MAYBE() {
 					tag->rivalOwners |= (this->team & 7) << shift;
 					new SprayTagTimer(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->someTagID, &tag->frontTagState);
 					D3DVECTOR * markPoint = &tag->marks[best].position;
-					CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (child != NULL) {
 						child->CreateEffect(0xC, markPoint, NULL);
 					}

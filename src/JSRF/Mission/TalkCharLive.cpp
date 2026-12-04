@@ -171,7 +171,7 @@ void TalkCharLive::SetTalking(D3DVECTOR * target, BOOL talking) {
 // Makes a TalkCharLive under the mission with a free action id in
 // 0x1DB7-0x1DD7; returns the id (negative if none).
 int newTalkCharLive(CMission * mssn, TalkCharacter * talkChar, UINT talkCharIndex, UINT talkEvent) {
-	int id = g_lpActMan->GetFreeActionID((eACTID)0x1DB7, (eACTID)0x1DD7);
+	int id = g_lpActMan->GetFreeActionID(eACTID_TALKCHAR_MIN, eACTID_TALKCHAR_MAX);
 	if (id >= 0) {
 		new TalkCharLive(mssn, (eACTID)id, (eACTFLAG)0, talkChar, talkCharIndex, talkEvent);
 	}

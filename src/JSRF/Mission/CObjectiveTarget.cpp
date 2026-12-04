@@ -170,7 +170,7 @@ void CObjectiveTarget::State2() {
 	PopMatrix();
 	D3DVECTOR effect = this->position;
 	effect.y += 10.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x45, &effect, NULL);
 	}

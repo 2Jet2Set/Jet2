@@ -29,7 +29,7 @@ BOOL PauseAllSounds(int paused);
 // it, and leaves the output block uninitialized if no mission fills it.
 CPauseWindow::CPauseWindow(CActBase * parent, eACTID id, eACTFLAG flags, int confirmFlags, int extra_MAYBE) :
     CActBase(parent, id, flags) {
-    CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+    CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
     if (manager != NULL) manager->pauseWindowClosed = 0;
     this->confirmFlags = confirmFlags;
     this->extra_MAYBE = extra_MAYBE;
@@ -64,7 +64,7 @@ CPauseWindow::CPauseWindow(CActBase * parent, eACTID id, eACTFLAG flags, int con
     this->counterAnim = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0x12);
     this->counterFrame = 0.0f;
     this->background = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x80);
-    this->childId = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+    this->childId = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
     new CMissionMap(g_lpActMan->GetAction(eACTID_MISSION), this->childId, (eACTFLAG)0x10003, stage);
     if (this->settings->pauseMarquee != NULL) {
         new CMarquee(this, eACTID_NOTINDEXED, (eACTFLAG)0x100, 5.0f, 48.0f, 2.0f, this->settings->pauseMarquee);
@@ -119,7 +119,7 @@ void CPauseWindow::Exec0Default() {
     case 4: {
         CMissionMap * child = (CMissionMap *)g_lpActMan->GetAction(this->childId);
         if (child != NULL) child->SetState(2);
-        CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+        CMissionOverlay * manager = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
         if (manager != NULL) manager->pauseWindowClosed = 1;
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);

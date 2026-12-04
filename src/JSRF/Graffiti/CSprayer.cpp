@@ -77,7 +77,7 @@ void CSprayer::LateUpdate_MAYBE() {
 			this->state = 8;
 			this->releasePoint_MAYBE = 1;
 			this->counter = 0;
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				if (this->handles[0] != 0) {
 					for (int i = 0; i < 4; i++) {
@@ -232,7 +232,7 @@ void CSprayer::State0() {
 	this->owner->flags = 0;
 	memset(this->markUp, 0, sizeof(this->markUp));
 	memset(this->placeEffects, 0, sizeof(this->placeEffects));
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			this->handles[i] = effects->CreateEffect(0x3B, NULL, NULL);
@@ -285,7 +285,7 @@ void CSprayer::State8() {
 // State 9: starts the three effects at the places of the model.
 void CSprayer::State9() {
 	if (++this->counter > 5) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			PushMatrix();
 			SetTranslateTransformedCoord(&this->owner->position.x);
@@ -379,7 +379,7 @@ void CSprayer::GetMarkPositions(D3DVECTOR out[5]) {
 // that is less than three units above the mission object starts the spray,
 // one that is higher stops it.
 void CSprayer::FollowMarks() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		PushMatrix();
 		for (UINT i = 0; i < 4; i++) {
@@ -519,7 +519,7 @@ SprayerState g_sprayerStates[11] = {
 // Address: 0x000EA570
 // Status: matching
 CSprayer::~CSprayer() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		if (this->handles[0] != 0) {
 			for (int i = 0; i < 4; i++) {
@@ -599,23 +599,23 @@ void CSprayer::State3() {
 		this->round = 0;
 		this->counter = 0;
 		this->GetMarkPositions(marks);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			this->effects[0] = effects->CreateEffect(0x3F, &marks[0], NULL);
 		}
-		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			this->effects[1] = effects->CreateEffect(0x3E, &marks[1], NULL);
 		}
-		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			this->effects[2] = effects->CreateEffect(0x3E, &marks[2], NULL);
 		}
-		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			this->effects[3] = effects->CreateEffect(0x3E, &marks[3], NULL);
 		}
-		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			this->effects[4] = effects->CreateEffect(0x3E, &marks[4], NULL);
 		}
@@ -630,23 +630,23 @@ void CSprayer::State3() {
 void CSprayer::State4() {
 	D3DVECTOR marks[5];
 	this->GetMarkPositions(marks);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->SetDirection(this->effects[0], &marks[0]);
 	}
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->SetDirection(this->effects[1], &marks[1]);
 	}
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->SetDirection(this->effects[2], &marks[2]);
 	}
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->SetDirection(this->effects[3], &marks[3]);
 	}
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->SetDirection(this->effects[4], &marks[4]);
 	}
@@ -657,7 +657,7 @@ void CSprayer::State4() {
 			D3DVECTOR top = { 0.0f, -1.0f, 0.0f };
 			D3DVECTOR place;
 			this->GetMarkPosition(&place);
-			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->CreateEffect(0x40, &place, &top);
 				return;
@@ -682,13 +682,13 @@ void CSprayer::State5() {
 		this->counter = 0;
 		this->markTimer = 0;
 		this->marksDropped = 1;
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x41, &place, NULL);
 		}
 		if (++this->round < 5) {
 			this->GetMarkPosition(&place);
-			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				this->effects[0] = effects->CreateEffect(0x3F, &place, NULL);
 			}

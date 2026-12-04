@@ -72,7 +72,7 @@ inline void CThrownObject::DrawListUncoveredPause(unsigned phase) {
 // Folded into 0x000C5380 (slot 0x44) and 0x000C5270 (slots 0x48).
 void CThrownKind0::OnHit() {
 	if (this->hit != 0) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x1F, &this->position, &this->hitNormal);
 		}
@@ -192,7 +192,7 @@ void CThrownObject::DrawListDefault(unsigned phase) {
 CThrownKind0::CThrownKind0(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = (*(Progress ***)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))[3];
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x1D, position, direction);
 	}
@@ -216,7 +216,7 @@ inline void CThrownKind0::DrawModel() {
 CThrownKind1::CThrownKind1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = (*(Progress ***)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))[1];
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x2D, position, direction);
 	}
@@ -227,7 +227,7 @@ CThrownKind1::CThrownKind1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 // Slot 0x44 of 0x1CDEB0 and 0x1CDF00 (the surviving copy).
 inline void CThrownKind1::OnHit() {
 	if (this->hit != 0) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x1F, &this->position, &this->hitNormal);
 		}
@@ -245,7 +245,7 @@ CThrownKind2::CThrownKind2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 	this->model = (*(Progress ***)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))[2];
 	this->framesLeft = 300;
 	this->cylinder->parts->radius = 2.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x2A, position, direction);
 	}
@@ -276,13 +276,13 @@ inline void CThrownKind2::OnHit() {
 CThrownKind3::CThrownKind3(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = (*(Progress ***)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))[1];
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x28, position, direction);
 	}
 	D3DVECTOR behind = *position;
 	vAddProd(&behind, direction, -2.0f);
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x29, &behind, NULL);
 	}
@@ -299,7 +299,7 @@ inline void CThrownKind3::Advance() {
 // Status: matching
 inline void CThrownKind3::OnHit() {
 	if (this->hit != 0) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x1F, &this->position, &this->hitNormal);
 		}

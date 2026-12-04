@@ -55,14 +55,14 @@ int CSoundSources::SortSourcesByDistance() {
 void CSoundSources::Exec0Default() {
 	CActBase * camera = g_lpActMan->GetAction(eACTID_PLAYERCAMERA_MIN);
 	if (camera != NULL && this->count != 0) {
-		eACTID id = (eACTID)0x11E6;
+		eACTID id = eACTID_MISSIONWINDOWITEM_MAYBE_MIN;
 		do {
 			if (g_lpActMan->GetAction(id) != NULL) {
 				goto stop;
 			}
 			id = (eACTID)(id + 1);
 		} while ((UINT)id <= 0x11F6);
-		id = (eACTID)0x11F7;
+		id = eACTID_UNKNOWN_0x11F7_MIN;
 		do {
 			if (g_lpActMan->GetAction(id) != NULL) {
 				goto stop;

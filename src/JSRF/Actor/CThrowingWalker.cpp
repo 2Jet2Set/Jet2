@@ -91,7 +91,7 @@ CThrowingWalker::CThrowingWalker(CFlock * owner) {
 CThrowingWalker::~CThrowingWalker() {
 	this->owner->StopSoundHandle(&this->handleB);
 	this->owner->StopSoundHandle(&this->handleA);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 2; i++) {
 			if (this->effectsA[i] >= 0) {
@@ -283,7 +283,7 @@ void CThrowingWalker::State5() {
 	SpawnFadingModel(2);
 	PopMatrix();
 	MakeMissionObject(NULL, &this->owner->position, 2);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x32, &this->owner->position, NULL);
 	}

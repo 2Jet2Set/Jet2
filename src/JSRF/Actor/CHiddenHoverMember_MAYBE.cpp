@@ -206,7 +206,7 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 				this->moveDirection.y = 0.0f;
 				vNormalized(&this->moveDirection, &this->moveDirection);
 			}
-			CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)0x2C);
+			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 			if (player != NULL && player->boostTimer > 0) {
 				D3DVECTOR side;
 				this->owner->speed = 0;
@@ -222,7 +222,7 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 				this->model->Animate(this->currentPose, 0.0f);
 				this->model->LoadMeshMatrix(9);
 				TransformVertex(&side.x, NULL);
-				CEffectManager * sounds = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+				CEffectManager * sounds = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (sounds != NULL) {
 					sounds->CreateEffect(0x27, &side, NULL);
 				}
@@ -254,7 +254,7 @@ void __cdecl MakeObjectChain(CFlock * owner, HoverRecords * record) {
 	HoverRecord * entry = record->records;
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CHiddenHoverMember_MAYBE * member = new CHiddenHoverMember_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x100, entry);
+		CHiddenHoverMember_MAYBE * member = new CHiddenHoverMember_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry);
 		// The original does not test the new object for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);

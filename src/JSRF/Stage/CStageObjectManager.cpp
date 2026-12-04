@@ -79,7 +79,7 @@ int CStageObjectManager::AddCarSet(UINT id, int makeCars) {
 	int result = 0;
 	for (int slot = 0; slot < 20; slot++) {
 		if (this->children[slot] == 0) {
-			result = g_lpActMan->GetFreeActionID((eACTID)0x10EE, (eACTID)0x10F8);
+			result = g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECTSET_MAYBE_MIN, eACTID_STAGEOBJECTSET_MAYBE_MAX);
 			this->children[slot] = (eACTID)result;
 			StageObjectPlacement placement;
 			placement.position.x = 0.0f;
@@ -217,7 +217,7 @@ CStageSpawnGroup::~CStageSpawnGroup() {
 void CStageSpawnGroup::MakeObjectsOfKind(UINT kind, StageObjectPlacement * placements, UINT count) {
 	eACTID id;
 	for (UINT i = 0; i < count; i++) {
-		id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
+		id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
 		switch (kind) {
 		case 0xD:
 			new CMotionStageObject(this, id, (eACTFLAG)0x200010, &placements[i]);
@@ -273,7 +273,7 @@ void CStageSpawnGroup::MakeObjectsOfKind(UINT kind, StageObjectPlacement * place
 // Makes the action (a free id between 0xEC and 0x10EC) that creates the
 // objects for a list of spawn records. The caller is CMission::runNonblockingCmd.
 eACTID CStageObjectManager::MakeSpawnAction(StageObjectSpawn * spawns, UINT count) {
-	eACTID id = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0xEC, (eACTID)0x10EC);
+	eACTID id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
 	new CStageSpawnGroup(this, id, (eACTFLAG)0, spawns, count);
 	return id;
 }

@@ -40,7 +40,7 @@ extern DWORD g_dwJetFlagScoresPerStage[6][7];
 // actor id and padId) and remembers it in statusFlags.
 void CClearScreen::ReportToMissionManager() {
 	if (!(this->statusFlags & 0x20000000)) {
-		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 		if (child != NULL) {
 			child->SetPadAction(this->m_ActID, this->padId);
 			child->ConfirmPad(this->m_ActID, this->padId);
@@ -151,7 +151,7 @@ UINT CClearScreen::NextState(UINT current) {
 					old->SetDeleteChild(old->m_lpChild);
 				}
 			}
-			this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CResultCounters(this, this->childIds[1], (eACTFLAG)0x300, 1, 0);
 			state = 0xD;
 		} else if (this->options & 0x200) {
@@ -162,7 +162,7 @@ UINT CClearScreen::NextState(UINT current) {
 					old->SetDeleteChild(old->m_lpChild);
 				}
 			}
-			this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->childIds[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CResultCounters(this, this->childIds[1], (eACTFLAG)0x300, 0, 0);
 			state = 0xE;
 		} else {
@@ -229,7 +229,7 @@ UINT CClearScreen::NextState(UINT current) {
 					old->SetDeleteChild(old->m_lpChild);
 				}
 			}
-			this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CClearSprites(this, this->childIds[0], (eACTFLAG)0x300, this->timeRank, 1);
 			state = 0xB;
 		} else {
@@ -325,7 +325,7 @@ UINT CClearScreen::NextState(UINT current) {
 					old->SetDeleteChild(old->m_lpChild);
 				}
 			}
-			this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			this->childIds[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CClearSprites(this, this->childIds[0], (eACTFLAG)0x300, this->scoreRank, 1);
 			state = 0xC;
 		} else {
@@ -624,13 +624,13 @@ CClearScreen::CClearScreen(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, eA
 	}
 	if ((this->options & 0x40000000)
 		&& g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) == 1
-		&& g_lpActMan->GetAction((eACTID)0x1164) == NULL) {
-		new CScreenBars(this, (eACTID)0x1164, (eACTFLAG)0x100, 0, 4.0f, 0);
+		&& g_lpActMan->GetAction(eACTID_SCREENBARS) == NULL) {
+		new CScreenBars(this, eACTID_SCREENBARS, (eACTFLAG)0x100, 0, 4.0f, 0);
 	}
 	if (this->options & 0x40000) {
 		new CTotalCounter(this, eACTID_NOTINDEXED, (eACTFLAG)0x100, 2, this->totalScore, 1, &this->childReady);
 	}
-	this->clockId = g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+	this->clockId = g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 	if (!(this->options & 0x1000)) {
 		DWORD flag = 0;
 		if (this->options & 0x800) {
@@ -661,7 +661,7 @@ CClearScreen::~CClearScreen() {
 		owner->ForgetPart(0x12);
 		owner->windowFlags |= 0x80000000;
 	}
-	CActBase * act = g_lpActMan->GetAction((eACTID)0x1164);
+	CActBase * act = g_lpActMan->GetAction(eACTID_SCREENBARS);
 	if (act != NULL) {
 		act->SetDelete(act);
 		act->SetDeleteChild(act->m_lpChild);
@@ -676,7 +676,7 @@ CClearScreen::~CClearScreen() {
 		}
 	}
 	if ((this->options & 0x8000) && !(this->statusFlags & 0x20000000)) {
-		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1163);
+		CMissionOverlay * child = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 		if (child != NULL) {
 			child->SetPadAction(this->m_ActID, this->padId);
 			child->ConfirmPad(this->m_ActID, this->padId);

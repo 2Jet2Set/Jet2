@@ -261,7 +261,7 @@ void CClothStageObject::DrawListDefault(unsigned phase) {
 // (CFallingStageObjects, CSparks, CSwingDoors_MAYBE and others). Draws only without
 // the action of eACTID 0xEB or while its member 0xA4 is set.
 inline void CClothStageObject::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}

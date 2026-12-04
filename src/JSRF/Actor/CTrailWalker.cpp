@@ -317,7 +317,7 @@ void CTrailWalker::ResolveCollisions() {
 				UINT flags = this->owner->flags;
 				if (flags & 0x2000000) {
 					this->owner->flags = flags | 0x4000000;
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						effects->CreateEffect(0x4A, &this->hitPoint, NULL);
 					}
@@ -531,17 +531,17 @@ void CTrailWalker::CreateEffects() {
 	}
 	D3DVECTOR vertex;
 	TransformVertex(&vertex.x, &g_effectPoints[0].x);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x49, &vertex, NULL);
 	}
 	TransformVertex(&vertex.x, &g_effectPoints[1].x);
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x49, &vertex, NULL);
 	}
 	TransformVertex(&vertex.x, &g_effectPoints[2].x);
-	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x49, &vertex, NULL);
 	}
@@ -550,7 +550,7 @@ void CTrailWalker::CreateEffects() {
 // Address: 0x000D27A0
 // Status: matching
 void CTrailWalker::DeleteEffects() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			if (this->handles[i] >= 0) {

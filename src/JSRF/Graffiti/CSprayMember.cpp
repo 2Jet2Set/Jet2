@@ -150,7 +150,7 @@ void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {
 	DWORD * entry = record->entries;
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CSprayMember * member = new CSprayMember(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x9004, entry);
+		CSprayMember * member = new CSprayMember(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x9004, entry);
 		// The original does not test the new member for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);
@@ -175,7 +175,7 @@ SprayMemberState g_sprayMemberStates[8] = {
 // Address: 0x000EBD60
 // Status: matching
 CSprayMember::~CSprayMember() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			effects->DeleteEffect(this->markEffects[i]);
@@ -316,7 +316,7 @@ void CSprayMember::State0() {
 	this->frame13_MAYBE = 0.0f;
 	this->frame6_MAYBE = 0.0f;
 	this->frame = 0.0f;
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			this->markEffects[i] = effects->CreateEffect(0x3B, NULL, NULL);
@@ -364,7 +364,7 @@ void CSprayMember::State2() {
 		TransformVertex(&place.x, &g_sprayStartOffset.x);
 		PopMatrix();
 		SpawnPieces(&place, this->column, this->index);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x3D, &place, NULL);
 		}
@@ -420,7 +420,7 @@ void CSprayMember::State5() {
 		this->flags |= 0x2000;
 		this->RemoveFromPath();
 		this->model = this->models[6];
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			for (int i = 0; i < 4; i++) {
 				effects->DeleteEffect(this->markEffects[i]);
@@ -494,7 +494,7 @@ void CSprayMember::UpdateKinds() {
 // keep the spray, the kinds 2 and 3 stop it (the kinds 1 and 3 start the
 // change).
 void CSprayMember::FollowMarks() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects == NULL) {
 		return;
 	}

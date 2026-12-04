@@ -173,7 +173,7 @@ void CSprayRing::PlaceColliderSpheres() {
 // Status: matching
 // Makes the action at a place, with the ID that the manager gives it.
 void __cdecl MakeSprayRing(CFlock * object, D3DVECTOR * position) {
-	int id = g_lpActMan->GetFreeActionID((eACTID)0x13B3, (eACTID)0x15B3);
+	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
 		new CSprayRing(object, (eACTID)id, (eACTFLAG)0x800, position);
 	}

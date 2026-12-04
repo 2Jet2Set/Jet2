@@ -14,7 +14,7 @@ function, with the scalar deleting destructor.
 // Status: matching
 CTitleScreenHost::CTitleScreenHost(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CDrawBase(lpParent, ActID, ActFlag) {
-	new CTitleScreen(this, (eACTID)0x1DD9, (eACTFLAG)0x80);
+	new CTitleScreen(this, eACTID_TITLESCREEN, (eACTFLAG)0x80);
 }
 
 // Address: 0x0007E010

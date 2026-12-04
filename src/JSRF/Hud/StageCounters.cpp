@@ -9,7 +9,7 @@ CStageCounters, 0x00113040-0x001136E0.
 // Status: matching
 // Loads the sprites of the stage counters; closes itself when the 0x1167 object is gone.
 CStageCounters::CStageCounters(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner == NULL) {
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
@@ -67,7 +67,7 @@ CStageCounters::~CStageCounters() {
 void CStageCounters::Exec0CoveredPause() {
     this->timer = this->timer + 0.016666668f;
     if (this->timer >= 0.5f) this->timer = 0.0f;
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner != NULL) {
         if (this->page != owner->GetPageSelection(0)) {
             this->page = owner->GetPageSelection(0);
@@ -89,7 +89,7 @@ void CStageCounters::Exec0CoveredPause() {
 // Quality: stand-in (the sprite's alpha reached by indexing the sprite as floats at the byte offset 0x58)
 // Draws the stage counters, the two tinted sprites for the current page and the texts.
 void CStageCounters::DrawListCoveredPause(unsigned pass) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction((eACTID)0x1167);
+    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     switch (pass) {
     case 0:
     case 8: {

@@ -1227,7 +1227,7 @@ CMission::~CMission() {
 	}
 	FreeBinData();
 	g_stageRegions.setFirstMember(NULL);
-	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (child != NULL) {
 		child->FreeSingletons();
 	}
@@ -1412,7 +1412,7 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 		g_lpActMan->SetGlobal(eGLOBAL_EXITMISSION_MAYBE, 0);
 		((StageBin *)stageFile)->SetExtraTextures();
 		g_CarriedBall.Reset();
-		new CStageObjectManager(this, (eACTID)0xEB, (eACTFLAG)0, -1);
+		new CStageObjectManager(this, eACTID_STAGEOBJECTMANAGER, (eACTFLAG)0, -1);
 		UINT * dst = profKModeSettings;
 		dst[0] = g_profKModeSettings[layout->professorKMode][0];
 		dst[1] = g_profKModeSettings[layout->professorKMode][1];
@@ -1627,7 +1627,7 @@ void CMission::WaitStage1() {
 // Status: matching
 // Plays the event of the blocking command (id 0x1DDB) and waits for it (state 0x13).
 void CMission::playEvent_1() {
-	new Event(this, (eACTID)0x1DDB, (eACTFLAG)0x20, currentBlockingCmd->args[0].i);
+	new Event(this, eACTID_EVENT, (eACTFLAG)0x20, currentBlockingCmd->args[0].i);
 	setManyPlayerStateFieldsToOne();
 	nextSwitcherFunction = 0x13;
 }
@@ -1741,7 +1741,7 @@ void CMission::playTalkEvent_1() {
 		PopMatrix();
 		state->TurnTowards(&translation, 7, 0);
 	}
-	new CTalkEvent(this, (eACTID)0x1DDE, (eACTFLAG)0x10, currentBlockingCmd->args[0].i,
+	new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, currentBlockingCmd->args[0].i,
 		((TalkCharacter *)((BYTE *)missionBin->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter)))->event,
 		(float *)((BYTE *)missionBin->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8),
 		yesNoResponses);
@@ -1762,7 +1762,7 @@ void CMission::playTalkEvent_2() {
 		nextSwitcherFunction = 0x20;
 		return;
 	}
-	if (g_lpActMan->GetAction((eACTID)0x1DDE) == NULL) {
+	if (g_lpActMan->GetAction(eACTID_TALKEVENT) == NULL) {
 		g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p, currentBlockingCmd->header.writes.count);
 		nextSwitcherFunction = returnSwitcherFunction;
 		TalkCharLive * talk = (TalkCharLive *)g_lpActMan->GetAction(
@@ -2575,12 +2575,12 @@ void CMission::LeaveAfterFade() {
 // Ends the character select: deletes the two preview children (0x12AD, 0x12AE),
 // tells the selection (0x12AC) which character the command names and resumes.
 void CMission::EndCharacterSelect() {
-	CActBase * child = g_lpActMan->GetAction((eACTID)0x12AD);
+	CActBase * child = g_lpActMan->GetAction(eACTID_CHARPREVIEWTEXTURE);
 	if (child != NULL) {
 		child->SetDelete(child);
 		child->SetDeleteChild(child->m_lpChild);
 	}
-	child = g_lpActMan->GetAction((eACTID)0x12AE);
+	child = g_lpActMan->GetAction(eACTID_CHARPREVIEWVIEW);
 	if (child != NULL) {
 		child->SetDelete(child);
 		child->SetDeleteChild(child->m_lpChild);
@@ -2836,7 +2836,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case CMD_LISTENENEMIESTAGGED_MAYBE: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
@@ -2852,7 +2852,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 11: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL) {
 				UINT group;
 				for (group = 0; group < layout->enemyGroupLists_MAYBE.count; group++) {
@@ -2876,7 +2876,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 12: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL) {
 				int first;
 				int second;
@@ -2888,7 +2888,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENENEMIESDEFEATED: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
@@ -2904,7 +2904,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENSPECIALCHALLENGE: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL) {
 				UINT group;
 				for (group = 0; group < layout->enemyGroupLists_MAYBE.count; group++) {
@@ -2928,7 +2928,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 15: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
@@ -3054,7 +3054,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case CMD_LISTENENEMIESKNOCKEDOVER_MAYBE: {
-			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
@@ -4411,7 +4411,7 @@ inline BOOL CMission::charInPlay(UINT charId) {
 
 // The manager of the actions that missions make by key.
 inline MissionManagerChildEB * actionManager() {
-	return (MissionManagerChildEB *)g_lpActMan->GetAction((eACTID)0xEB);
+	return (MissionManagerChildEB *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 }
 
 // Address: 0x0004C1A0
@@ -4439,7 +4439,7 @@ void CMission::WaitDestructChild3() {
 // Tears the mission down: cleans up child 0x12B1 of the mission manager, makes
 // the stage object of the stage file and frees the resource list.
 void CMission::TearDown() {
-	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction((eACTID)0x12B1);
+	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (child != NULL) {
 		child->InitSingletons();
 	}
@@ -4458,7 +4458,7 @@ void CMission::TearDown() {
 // does not use this; the linker folded its body into the free function of the
 // same name), deletes the action and unlinks the node.
 void CMission::RemoveListEntry(eACTID key) {
-	CActBase * manager = g_lpActMan->GetAction((eACTID)0xEB);
+	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (manager != NULL) {
 		for (MissionActNode * node = actNodes; node != NULL; node = node->next) {
 			if (node->key == (int)key) {
@@ -4487,7 +4487,7 @@ void CMission::RemoveListEntry(eACTID key) {
 // drop it, deletes the action and frees the node. 0x4CEB0 ends with a tail jump
 // to this.
 void CMission::ClearList() {
-	CActBase * manager = g_lpActMan->GetAction((eACTID)0xEB);
+	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	MissionActNode * node = actNodes;
 	if (node != NULL) {
 		do {
@@ -5137,7 +5137,7 @@ void CMission::FillMissionStats(MissionStats * out) {
 	if (out != NULL) {
 		out->totalTags = g_lpTagManager.getTotalTagCount();
 		out->finishedTags = g_lpTagManager.getFinishedTagCount(FALSE);
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			manager->GetCounts(&out->objectsDefeated, &out->objectsTotal);
 			out->extraCount_MAYBE = 0;
@@ -6118,12 +6118,12 @@ CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	self->needsToResetSomeGlobals = 0;
 	new CPlayerSlots(this, eACTID_MISSIONMANAGERCHILD_0xB, eFLAGLIST_MISSION);
 	new CLightingAction(this, eACTID_MISSIONMANAGERCHILD_0xE7, (eACTFLAG)0);
-	new CEffectManager(this, eACTID_MISSIONMANAGERCHILD_0xE8, (eACTFLAG)0x20, 1);
+	new CEffectManager(this, eACTID_EFFECTMANAGER, (eACTFLAG)0x20, 1);
 	new CMessageWindowManager(this, eACTID_MISSIONMANAGERCHILD_0x1165,
 		(eACTFLAG)(eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING | eACTFLAG_CAMERA));
-	new CMissionOverlay(this, eACTID_MISSIONMANAGERCHILD_0x1163,
+	new CMissionOverlay(this, eACTID_MISSIONOVERLAY,
 		(eACTFLAG)(eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING | eACTFLAG_CAMERA));
-	new CMissionObjectManager(this, eACTID_MISSIONMANAGERCHILD_0x12B1, (eACTFLAG)0);
+	new CMissionObjectManager(this, eACTID_MISSIONOBJECTMANAGER, (eACTFLAG)0);
 	new CVoiceQueue(this, eACTID_MISSIONMANAGERCHILD_0xE9, (eACTFLAG)0);
 	new CSoundSources(this, eACTID_MISSIONMANAGERCHILD_0xEA, (eACTFLAG)0);
 	self->missionActID = 9;
@@ -7440,7 +7440,7 @@ void CharPreviewView::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 0x14: {
 		g_pMGameGLInterface->setViewport(NULL);
-		CharPreviewTexture * preview = (CharPreviewTexture *)g_lpActMan->GetAction((eACTID)0x12AD);
+		CharPreviewTexture * preview = (CharPreviewTexture *)g_lpActMan->GetAction(eACTID_CHARPREVIEWTEXTURE);
 		if (preview != NULL) {
 			g_pMGameGLInterface->SetAddressMode(0, FALSE);
 			if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(preview->fromActMan)) {
@@ -9102,7 +9102,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 96: {
-		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (manager != NULL) {
 			if (stationaryCarsListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++) {
@@ -9125,7 +9125,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 97: {
-		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (manager != NULL) {
 			if (stationaryCarsListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++) {
@@ -9144,7 +9144,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case CMD_SPAWNOBJECTS: {
-		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (manager != NULL) {
 			ActIdList * list = &objectListsAllocated[cmd->args[0].i];
 			if (list->items != NULL) {
@@ -9168,7 +9168,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 99: {
-		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction((eACTID)0xEB);
+		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (manager != NULL) {
 			if (objectListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < objectListsAllocated[cmd->args[0].i].count; i++) {
@@ -9211,7 +9211,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SPAWNPEDESTRIANS: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			if (pedestrianListsAllocated[cmd->args[0].i] != 0) {
 				CActBase * act = g_lpActMan->GetAction((eACTID)pedestrianListsAllocated[cmd->args[0].i]);
@@ -9464,7 +9464,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		}
 		return;
 	case 160: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			manager->SetGraph((BoxGraph *)((BYTE *)layout->enemyPaths_MAYBE.offset.p + calls[index].args[0].i * 12));
 		}
@@ -9472,7 +9472,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 161: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			manager->SetGraph(NULL);
 		}
@@ -9480,7 +9480,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case CMD_SPAWNENEMYGROUP: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			ActIdList * list = &enemyGroupListsAllocated[cmd->args[0].i];
 			if (list->items != NULL) {
@@ -9510,7 +9510,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 163: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
@@ -9522,7 +9522,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case 170: {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
@@ -9697,8 +9697,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 209:
-		new CharPreviewTexture(this, (eACTID)0x12AD, eACTFLAG_CAMERA);
-		new CharPreviewView(this, (eACTID)0x12AE, eACTFLAG_CAMERA);
+		new CharPreviewTexture(this, eACTID_CHARPREVIEWTEXTURE, eACTFLAG_CAMERA);
+		new CharPreviewView(this, eACTID_CHARPREVIEWVIEW, eACTFLAG_CAMERA);
 		WriteListenerFlags(cmd);
 		break;
 	case 210:
@@ -9956,7 +9956,7 @@ void CMission::RunCmds() {
 	}
 	if (getSomeController_MAYBE(&activeController) || FindPressedController(&activeController)) {
 		if ((layout->missionFlags[1] & 0x38000000) && playerFieldsSet == 0) {
-			if (g_lpActMan->GetAction((eACTID)0x1167) == NULL) {
+			if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL) {
 				nextSwitcherFunction = 0x6D;
 			}
 		}

@@ -18,7 +18,7 @@ CScatterEffectFx_MAYBE::CScatterEffectFx_MAYBE(BYTE * record)
 // Address: 0x000C2030
 // Status: matching
 CScatterEffectFx_MAYBE::~CScatterEffectFx_MAYBE() {
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		manager->DeleteEffect(this->handle);
 	}
@@ -43,7 +43,7 @@ void CScatterEffectFx_MAYBE::State5() {
 	this->animation = g_playerSnapshot->sharedAnimations[3];
 	this->speed = 0.6944444f;
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &this->direction.x);
-	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		int effect = (this->kind == 0x21) + 0x5C;
 		PaddedVector inverse;
@@ -64,7 +64,7 @@ void CScatterEffectFx_MAYBE::State6() {
 	if (!(this->flags & 1)) {
 		this->state = 0;
 		if (this->handle != -1) {
-			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager != NULL) {
 				manager->DeleteEffect(this->handle);
 				this->handle = -1;
@@ -81,7 +81,7 @@ void CScatterEffectFx_MAYBE::State6() {
 	this->position.z = this->direction.z * this->speed + this->position.z;
 	this->StepFrame(this->animation, &this->frame);
 	if (this->handle != -1) {
-		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
 			manager->SetDirection(this->handle, &this->position);
 			PaddedVector inverse;

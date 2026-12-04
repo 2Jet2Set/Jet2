@@ -119,7 +119,7 @@ void CThrowingWalker::Animate_MAYBE() {
 		g_missionGeometry->RefreshTagPosition(this->tag);
 	}
 	if (this->state != 2) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			D3DVECTOR normal;
 			normal.x = 0.0f;
@@ -151,7 +151,7 @@ void CThrowingWalker::Animate_MAYBE() {
 		PopMatrix();
 		return;
 	}
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		D3DVECTOR normal;
 		normal.x = 0.0f;

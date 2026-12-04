@@ -183,7 +183,7 @@ CPaintWalker_MAYBE::~CPaintWalker_MAYBE() {
 	for (int i = 0; i < 4; i++) {
 		this->owner->StopSoundHandle(&this->cornerSounds[i]);
 		if (this->cornerEffects[i] != 0) {
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				effects->DeleteEffect(this->cornerEffects[i]);
 			}
@@ -415,7 +415,7 @@ void CPaintWalker_MAYBE::SlideAway() {
 void CPaintWalker_MAYBE::BlowUp() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			effects->CreateEffect(0x37, &this->owner->position, NULL);
 		}
@@ -534,12 +534,12 @@ void CPaintWalker_MAYBE::SettleCorners() {
 						at = &((SegmentObjectHit *)found)->tri.point;
 					}
 					if (this->cornerEffects[i] >= 0) {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL && at != NULL) {
 							effects->SetDirection(this->cornerEffects[i], at);
 						}
 					} else {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL) {
 							this->cornerEffects[i] = effects->CreateEffect(0x35, at, NULL);
 						}
@@ -552,7 +552,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 					n++;
 				} else {
 					if (this->cornerEffects[i] >= 0) {
-						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL) {
 							effects->DeleteEffect(this->cornerEffects[i]);
 						}
@@ -570,7 +570,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 				this->cornerFalls[i] = -2.3148148f;
 			}
 			if (this->cornerEffects[i] >= 0) {
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					effects->DeleteEffect(this->cornerEffects[i]);
 				}

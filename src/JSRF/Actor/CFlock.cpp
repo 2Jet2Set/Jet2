@@ -145,7 +145,7 @@ int CFlock::UpdateRoute() {
 // Status: matching
 // Gives back a number of the objects that the mission counts.
 void CFlock::GiveBackCount(int count) {
-	CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction((eACTID)0x12B1);
+	CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (manager != NULL) {
 		manager->AddToCount(count);
 	}
@@ -373,7 +373,7 @@ void CPathNode::RemoveFromPath() {
 			this->next->prev = NULL;
 		}
 	}
-	CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction((eACTID)0x12B1);
+	CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (manager != NULL) {
 		manager->AddToCount(1);
 	}
@@ -403,7 +403,7 @@ CFlock::~CFlock() {
 	}
 	UINT count = this->memberCount;
 	if (count > 0) {
-		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction((eACTID)0x12B1);
+		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			manager->AddToCount(count);
 		}

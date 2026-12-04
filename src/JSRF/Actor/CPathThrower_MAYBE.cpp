@@ -712,7 +712,7 @@ void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {
 	owner->m_ActFlag = (eACTFLAG)0x400;
 	owner->callback = PlayGroupSound;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CPathThrower_MAYBE * member = new CPathThrower_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x12B2, (eACTID)0x13B2), (eACTFLAG)0x1100, entry);
+		CPathThrower_MAYBE * member = new CPathThrower_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x1100, entry);
 		// The original does not test the new member for NULL before it takes the path node.
 		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
 		node->AddToPath(prev, owner, i);

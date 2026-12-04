@@ -16,7 +16,7 @@ itself when that object is gone.
 
 #ifndef JSRF_EACTID_UNKNOWN_0x1167
 #define JSRF_EACTID_UNKNOWN_0x1167
-const eACTID eACTID_UNKNOWN_0x1167 = (eACTID)0x1167;   // the 0x1167 object (CPauseScreen)
+const eACTID eACTID_UNKNOWN_0x1167 = eACTID_PAUSESCREEN;   // the 0x1167 object (CPauseScreen)
 #endif
 
 // The texts of the pause menu by language: six strings per page (the title, then five lines)

@@ -24,36 +24,36 @@ ClearObjectsIfReady and SetKinds.
 void CMissionOverlay::SetObjects(int kinds, DWORD unused, int make) {
 	if (make != 0) {
 		if ((kinds & 0x80000000) && this->children[0] == eACTID_ACTSEQUENCE) {
-			this->children[0] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+			this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CMissionClock(this, this->children[0], (eACTFLAG)0x100, 0, 2, 0, this->m_ActID, 0);
 		}
 		if ((kinds & 0x40000000) && this->children[1] == eACTID_ACTSEQUENCE) {
-			this->children[1] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+			this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CMissionClock(this, this->children[1], (eACTFLAG)0x100, 0, 3, 0, this->m_ActID, 0);
 		}
 		if (kinds & 0x6600000) {
 			this->SetPlayerGlobals();
 			if (this->children[4] == eACTID_ACTSEQUENCE) {
-				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CPlayerBadges(this, this->children[4], (eACTFLAG)0x100, this->m_ActID);
 			}
 		}
 		if (kinds & 0x1100000) {
 			this->SetPlayerGlobals();
 			if (this->children[4] == eACTID_ACTSEQUENCE) {
-				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CLapMarkers(this, this->children[4], (eACTFLAG)0x100, this->m_ActID);
 			}
 		}
 		if (kinds & 0x880000) {
 			this->SetPlayerGlobals();
 			if (this->children[4] == eACTID_ACTSEQUENCE) {
-				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 				new CRaceMarkers(this, this->children[4], (eACTFLAG)0x100, this->m_ActID);
 			}
 		}
 		if ((kinds & 2) && this->children[3] == eACTID_ACTSEQUENCE) {
-			this->children[3] = (eACTID)g_lpActMan->GetFreeActionID((eACTID)0x1208, (eACTID)0x1288);
+			this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CAnimatedSprite(g_lpActMan->GetAction(eACTID_MISSION), this->children[3], (eACTFLAG)4);
 		}
 		if (kinds & 0x20000000) {

@@ -345,7 +345,7 @@ void CEffectSequence::Shoot(int index) {
 	TransformNormal(&direction.x, &direction.x);
 	MakeRailSlider(&position, &direction);
 	TransformVertex(&position.x, &g_shotEffectPlace.x);
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x53, &position, &direction);
 	}
@@ -358,7 +358,7 @@ void CEffectSequence::Shoot(int index) {
 // Moves the three effects of every kind that runs to their places and the sound
 // of the kind with them.
 void CEffectSequence::MoveEffects() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects == NULL) {
 		return;
 	}
@@ -413,7 +413,7 @@ CEffectSequence::CEffectSequence(CFlock * owner) {
 // state to a resting one when the owner is far away (more than 300) and not done.
 void CEffectSequence::Exec0() {
 	if (this->owner->flags & 0x2000) {
-		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			for (int i = 0; i < 4; i++) {
 				for (int j = 0; j < 3; j++) {
@@ -440,7 +440,7 @@ void CEffectSequence::Exec0() {
 					this->body->clips[i] = NULL;
 					this->body->frames[i] = 0.0f;
 					this->kinds[i] = 0;
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
 						effects->DeleteEffect(this->effects[i * 3]);
 						effects->DeleteEffect(this->effects[i * 3 + 1]);
@@ -709,7 +709,7 @@ void CEffectSequence::State30() {
 // Address: 0x000F2770
 // Status: matching
 CEffectSequence::~CEffectSequence() {
-	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
 			for (int j = 0; j < 3; j++) {
@@ -796,7 +796,7 @@ inline void CEffectSequence::SetEffectKind(int index, BOOL finish) {
 				this->body->frames[index] = 0.0f;
 			}
 			this->kinds[index] = 1;
-			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction((eACTID)0xE8);
+			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
 				this->effects[index * 3] = effects->CreateEffect(0x4F, NULL, NULL);
 				this->effects[index * 3 + 1] = effects->CreateEffect(0x50, NULL, NULL);

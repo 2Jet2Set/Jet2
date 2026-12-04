@@ -284,7 +284,7 @@ void CMissionClock::SetTimeFromCounter() {
 	if (g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) > 1) {
 		this->yOffset = 40.0f;
 	}
-	CActBase * counter = g_lpActMan->GetAction((eACTID)9);
+	CActBase * counter = g_lpActMan->GetAction(eACTID_MISSION);
 	if (counter != NULL) {
 		this->time = (float)*(UINT *)((BYTE *)counter + 0x1048) * 0.016666668f;
 	} else {

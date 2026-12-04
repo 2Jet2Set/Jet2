@@ -77,7 +77,7 @@ void CMessageWindow::Exec0Default() {
 	case 1:
 		this->state = 2;
 		this->flags |= 0x20000000;
-		this->messageBox = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+		this->messageBox = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		switch (this->row) {
 		case 0:
 			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
@@ -197,7 +197,7 @@ void CMessageWindowOwner::SetSpriteChild(int enabled) {
 		place.y = g_messageBoxPlaces[window->row][1] * -0.1f - 5.0f;
 		place.z = 0.0f;
 		if (window->spriteChild == 0) {
-			window->spriteChild = g_lpActMan->GetFreeActionID(eACTID_MSSNMGRCHILD0x1163CHILD_MIN, eACTID_MSSNMGRCHILD0x1163CHILD_MAX);
+			window->spriteChild = g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 			new CSpriteChild(window, (eACTID)window->spriteChild, (eACTFLAG)0x100, 0, -1, 0x69, 0x11, &place, NULL, NULL, NULL, 0.0f, 0);
 		}
 	} else {

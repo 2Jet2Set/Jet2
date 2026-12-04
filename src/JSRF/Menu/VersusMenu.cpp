@@ -16,10 +16,10 @@ CVersusMenu::CVersusMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
 	g_lpActMan->SetGlobal((eGLOBAL)0x1BB, 1);
-	new CVersusCamera(this, (eACTID)0x1DEC, (eACTFLAG)1);
-	new CVersusModeSelect(this, (eACTID)0x1DE9, (eACTFLAG)0x200);
-	new CCharacterGrid(this, (eACTID)0x128A, (eACTFLAG)0x200, 1);
-	new CVersusTagSelect(this, (eACTID)0x1DE7, (eACTFLAG)0x200);
+	new CVersusCamera(this, eACTID_VERSUSCAMERA, (eACTFLAG)1);
+	new CVersusModeSelect(this, eACTID_VERSUSMODESELECT, (eACTFLAG)0x200);
+	new CCharacterGrid(this, eACTID_ROBOYMENUFULL, (eACTFLAG)0x200, 1);
+	new CVersusTagSelect(this, eACTID_VERSUSTAGSELECT, (eACTFLAG)0x200);
 	LightSettings part;
 	g_lightStack.CopyDefaultPart(&part);
 	part.diffuseVertexData2 = 0xFFFFFF;

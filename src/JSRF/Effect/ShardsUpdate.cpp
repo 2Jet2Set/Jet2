@@ -130,7 +130,7 @@ void CShards::Exec0Default() {
 			this->objects[i].query.mask = 0xFFFF;
 			g_collisionManager.addQuery(&this->objects[i].query, -1);
 			if (this->objects[i].data.trailEffect != -1) {
-				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
 					D3DVECTOR direction;
 					PushMatrix();
@@ -241,7 +241,7 @@ void CShards::Exec1Default() {
 					this->objects[i].velocity.y = 0.0f;
 					this->objects[i].velocity.z = 0.0f;
 					this->objects[i].flags |= 0x80000000;
-					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL && this->objects[i].trailEffectHandle != -1) {
 						effects->StopEmission(this->objects[i].trailEffectHandle);
 					}
@@ -283,7 +283,7 @@ void CShards::Exec1Default() {
 							}
 							if (this->objects[i].data.flags & 0x80000000) {
 								this->objects[i].flags |= 0x80000000;
-								CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+								CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 								this->objects[i].impactEffectHandle_MAYBE = effects->CreateEffect(this->objects[i].data.impactEffect, &this->objects[i].position, NULL);
 								this->objects[i].state = 4;
 							} else {
@@ -294,7 +294,7 @@ void CShards::Exec1Default() {
 									RotateCoord(this->objects[i].angles, 0);
 									TransformVertex(&direction.x, &this->objects[i].data.trailDirection.x);
 									PopMatrix();
-									CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+									CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 									if (effects != NULL) {
 										this->objects[i].trailEffectHandle = effects->CreateEffect(this->objects[i].data.trailEffect, &direction, NULL);
 									}
@@ -393,7 +393,7 @@ inline void CShards::Exec1Event() {
 }
 
 inline void CShards::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
+	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->drawEnabled_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
