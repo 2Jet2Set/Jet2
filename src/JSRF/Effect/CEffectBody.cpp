@@ -59,7 +59,7 @@ static TagData g_leftTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -11.052032f, 33.810177f, -66.90617f },
-	{ { (UINT)&g_leftTagMark }, 1 },
+	{ { &g_leftTagMark }, 1 },
 	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -102,7 +102,7 @@ static TagData g_rightTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 11.052f, 33.810177f, -66.90617f },
-	{ { (UINT)&g_rightTagMark }, 1 },
+	{ { &g_rightTagMark }, 1 },
 	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -145,7 +145,7 @@ static TagData g_leftTag2 = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -10.9918f, 33.81023f, -69.27284f },
-	{ { (UINT)&g_leftTagMark2 }, 1 },
+	{ { &g_leftTagMark2 }, 1 },
 	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -188,7 +188,7 @@ static TagData g_rightTag2 = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 10.9918f, 33.81023f, -69.27284f },
-	{ { (UINT)&g_rightTagMark2 }, 1 },
+	{ { &g_rightTagMark2 }, 1 },
 	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
 };
 

@@ -60,7 +60,7 @@ static TagData g_routeTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.06456f, 0.015944f },
-	{ { (UINT)&g_routeTagMark }, 1 },
+	{ { &g_routeTagMark }, 1 },
 	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
 };
 

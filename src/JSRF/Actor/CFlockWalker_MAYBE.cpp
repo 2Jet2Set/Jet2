@@ -50,7 +50,7 @@ static TagData g_walkerTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.055166f, 0.0f },
-	{ { (UINT)&g_walkerTagMark }, 1 },
+	{ { &g_walkerTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

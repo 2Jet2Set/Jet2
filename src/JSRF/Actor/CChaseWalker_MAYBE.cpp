@@ -652,7 +652,7 @@ CChaseWalker_MAYBE::CChaseWalker_MAYBE(CFlock * owner) {
 extern float g_routeBoxVectors_MAYBE[42];
 
 // Address: 0x00216480
-TagData g_chaseTag_MAYBE = { { { { -30.0f, -18.226965f, -39.858143f }, { -30.0f, 21.773045f, -39.858143f }, { 30.0f, 21.773045f, -39.858143f }, { 30.0f, -18.226965f, -39.858143f }, { -30.0f, -18.226965f, 0.141845f }, { 30.0f, -18.226965f, -39.858143f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f } } }, { 0.0f, 12.080169f, -2.320136f }, { { (UINT)g_routeBoxVectors_MAYBE }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_chaseTag_MAYBE = { { { { -30.0f, -18.226965f, -39.858143f }, { -30.0f, 21.773045f, -39.858143f }, { 30.0f, 21.773045f, -39.858143f }, { 30.0f, -18.226965f, -39.858143f }, { -30.0f, -18.226965f, 0.141845f }, { 30.0f, -18.226965f, -39.858143f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f } } }, { 0.0f, 12.080169f, -2.320136f }, { { g_routeBoxVectors_MAYBE }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00216538
 ColliderSpherePart g_bodySphereParts[2] = {

@@ -60,7 +60,7 @@ static TagData g_bounceTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.71777f, 0.016741f },
-	{ { (UINT)&g_bounceTagMark }, 1 },
+	{ { &g_bounceTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

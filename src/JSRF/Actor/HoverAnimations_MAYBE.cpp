@@ -52,7 +52,7 @@ TagData g_hoverTagData = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.0551662f, 0.0f },
-	{ { (UINT)&g_hoverTagMark }, 1 },
+	{ { &g_hoverTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

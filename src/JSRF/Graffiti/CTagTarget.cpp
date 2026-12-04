@@ -52,7 +52,7 @@ static TagData g_targetTag = {
 		{ 1.0f, 0.0f, 0.0f }
 	} },
 	{ 0.0f, 23.0f, 0.0f },
-	{ { (UINT)&g_targetMark }, 1 },
+	{ { &g_targetMark }, 1 },
 	(eTAGTYPE)1, 0, { 0 }, { 0 }, { 0 }
 };
 

@@ -64,7 +64,7 @@ static TagData g_tagWalkerRightTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 9.624187f, 31.096062f, 0.0f },
-	{ { (UINT)&g_tagWalkerRightMark }, 1 },
+	{ { &g_tagWalkerRightMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -107,7 +107,7 @@ static TagData g_tagWalkerLeftTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -9.624187f, 31.096062f, 0.0f },
-	{ { (UINT)&g_tagWalkerLeftMark }, 1 },
+	{ { &g_tagWalkerLeftMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -150,7 +150,7 @@ static TagData g_tagWalkerBodyTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.067516f, 0.0f },
-	{ { (UINT)&g_tagWalkerBodyMark }, 1 },
+	{ { &g_tagWalkerBodyMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

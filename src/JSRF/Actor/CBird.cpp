@@ -50,7 +50,7 @@ static TagData g_birdTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.067516f, 0.0f },
-	{ { (UINT)&g_birdTagMark }, 1 },
+	{ { &g_birdTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

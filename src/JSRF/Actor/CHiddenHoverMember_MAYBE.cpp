@@ -56,7 +56,7 @@ static TagData g_hoverMemberTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 26.996f, 0.0f },
-	{ { (UINT)&g_hoverMemberTagMark }, 1 },
+	{ { &g_hoverMemberTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

@@ -51,7 +51,7 @@ static TagData g_manikinTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.067516f, 0.0f },
-	{ { (UINT)&g_manikinTagMark }, 1 },
+	{ { &g_manikinTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

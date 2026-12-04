@@ -53,7 +53,7 @@ static TagData g_pathThrowerTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 3.2e-05f, 12.066109f, -3.690448f },
-	{ { (UINT)&g_pathThrowerTagMark }, 1 },
+	{ { &g_pathThrowerTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

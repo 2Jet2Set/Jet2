@@ -54,7 +54,7 @@ static TagData g_throwTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 28.0260086f, 0.0f },
-	{ { (UINT)&g_throwTagMark }, 1 },
+	{ { &g_throwTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

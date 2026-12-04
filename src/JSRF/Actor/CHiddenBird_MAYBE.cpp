@@ -51,7 +51,7 @@ static TagData g_hiddenBirdTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 26.996f, 0.0f },
-	{ { (UINT)&g_hiddenBirdTagMark }, 1 },
+	{ { &g_hiddenBirdTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

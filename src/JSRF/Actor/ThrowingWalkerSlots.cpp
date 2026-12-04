@@ -51,7 +51,7 @@ TagData g_shotTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 26.0f, 0.0f },
-	{ { (UINT)&g_shotTagMark }, 1 },
+	{ { &g_shotTagMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 

@@ -23,8 +23,8 @@ enum eRESTYPE {
 };
 
 union OffPtr {
-	UINT   o;
 	void * p;
+	UINT   o;
 };
 
 struct OffCnt {

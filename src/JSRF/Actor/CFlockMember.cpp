@@ -56,7 +56,7 @@ static TagData g_flockTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.06456f, 0.015944f },
-	{ { (UINT)&g_flockTagMark }, 1 },
+	{ { &g_flockTagMark }, 1 },
 	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
 };
 
