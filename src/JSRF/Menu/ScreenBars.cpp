@@ -57,6 +57,7 @@ CScreenBars::~CScreenBars() {
 // Address: 0x000F7540
 // Status: matching
 // Quality: stand-in (gotos over the arrival block shape the two skips)
+// Quality: stand-in (the next state (1 or 3) is computed from the flag bit as the compiler's branch-free select)
 // The bars slide: the state 0 starts, the state 1 waits for a new place
 // (target) and works out the step, the state 2 moves the four inner
 // vertices until they arrive, the state 3 deletes the action. The arrival

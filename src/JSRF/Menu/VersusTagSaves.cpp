@@ -6,10 +6,12 @@ CVersusTagSelect, 0x00135310-0x00136270.
 #include "CVersusTagCamera.hpp"
 #include "../Input/PadHost.hpp"
 
+// Layout: stand-in (the menu is cast to CCharacterGrid for its sound)
 #define SOUND(menu) ((CCharacterGrid *)(menu))
 
 // Address: 0x00135310
 // Status: matching
+// Quality: stand-in (the digits are computed in the compiler's arithmetic (a sum times -10, a mask of 0xF))
 // Draws the number of the tag a player has picked on the player's row: "No." and the number in
 // three digits without the leading zeros, or dashes when there is none. The row is computed in two
 // statements (the add of 100 then follows the test of the soul, as in the original), and the tens are
@@ -377,6 +379,7 @@ void CVersusTagSelect::StepPlayer(int player) {
 
 // Address: 0x00135D00
 // Status: matching
+// Quality: stand-in (the digits are computed in the compiler's arithmetic, with two locals that only order it)
 // Names the save game of the tag in `slot`: GRAFFITI and the number slot + 1 in three digits (the WCHAR name
 // g_vsSaveGameName that XCreateSaveGame takes). The same function as CGraffitiMenu::MakeSaveName (GraffitiTagSave)
 // for the other action, without the copy of the number. The first argument is not used.
@@ -417,6 +420,7 @@ void CVersusTagSelect::WriteSaveName(BOOL large, int slot) {
 
 // Address: 0x00135DF0
 // Status: matching
+// Quality: stand-in (the file name is appended in a loop of one pass, and the header is a word array read through byte casts)
 // The file name is appended inside a counted loop of one iteration: VC7 removes the loop but forms the
 // strcpy destination as (length - src) + path (sub, sub, lea) only in a loop body; written plainly it is
 // (path + length) - src (lea, sub). What the loop ran over is not known (docs/compiler.md).
@@ -512,6 +516,7 @@ close:
 
 // Address: 0x00136070
 // Status: matching
+// Quality: stand-in (the file name is appended in a loop of one pass, and the header is a word array read through byte casts)
 // The file name is appended in a one-iteration loop, as in ReadTagFile.
 // Reads only the header and the first signature of the tag in `slot` (no pixels), as ReadTagFile does
 // for the hard disk. On success the slot is marked loaded and takes the size of the tag.
@@ -677,6 +682,7 @@ TagDimensions g_tagDimensions[5] = {
 char * g_versusSaveFileName = "\\save.dat";
 
 // Address: 0x0022C8D8
+// Layout: stand-in (the table of five sizes runs on over the words that follow it)
 UINT g_tagPixelBytes[29] = { 0x800, 0x800, 0xc00, 0x1000, 0x2000, 0, 0x800, 0x10000, 0x8000, 0x4000, 0x800, 0x10000, 0x8000, 0x4000, 0xc00, 0x80000, 0x40000, 0x20000, 0x1000, 0x80000, 0x40000, 0x20000, 0x2000, 0x100000, 0x80000, 0x40000, 0x1c5c54, 0, 0xffffffff };
 
 // Address: 0x0022C94C
@@ -693,6 +699,7 @@ VsRect g_vsTagRects[5] = {
 };
 
 // Address: 0x0022C9B0
+// Layout: stand-in (the rectangles of g_vsTagRects declared again as three arrays split after their first two words)
 float g_tagFirstX_MAYBE[1] = {
 	55.0f
 };

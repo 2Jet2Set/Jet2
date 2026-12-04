@@ -14,6 +14,7 @@ and the scalar deleting destructor 0x00139B30 follow).
 
 // Address: 0x00139970
 // Status: matching
+// Quality: stand-in (the five choices are cleared by indexing past the first of them)
 // The five choices (0x4C-0x5C, adjacent words) and the four players are cleared by loops: VC7 unrolls them
 // completely, each through a fresh zero register (xor edx,edx / xor eax,eax), where single stores reuse the
 // zero kept in edi.
@@ -128,6 +129,7 @@ void CVersusModeSelect::MergePadButtons() {
 
 // Address: 0x00138070
 // Status: matching
+// Quality: stand-in (the quads are walked with a pointer and a countdown)
 // Makes the 0x3A quad objects, once.
 void CVersusModeSelect::MakeButtonQuads() {
 	if (this->created == 0) {
@@ -142,6 +144,7 @@ void CVersusModeSelect::MakeButtonQuads() {
 
 // Address: 0x001380C0
 // Status: matching
+// Quality: stand-in (the quads are walked with a pointer and a countdown)
 // Releases them.
 void CVersusModeSelect::ReleaseButtonQuads() {
 	CQuadBatch ** p = this->quads;
@@ -157,6 +160,7 @@ void CVersusModeSelect::ReleaseButtonQuads() {
 
 // Address: 0x00138100
 // Status: matching
+// Quality: stand-in (the rectangles are written through an int pointer to their second word, stepped by five words)
 // Lays out the rectangles of the 28 buttons of the page: 2 and 5 across the top, 3 and 3 and 3 on the
 // right, 4 and 4 below and 4 along the bottom, each as wide as a step less 0x25 (0x29 and 0x5E steps).
 void CVersusModeSelect::LayoutButtons() {
@@ -688,6 +692,7 @@ void CVersusModeSelect::DrawBackdrop(float z) {
 
 // Address: 0x00138C80
 // Status: matching
+// Quality: stand-in (the buttons and their quads are walked with two pointers and a countdown, and a goto skips to their step)
 // Draws the outline of each of the 28 buttons that is lit (look 1 in the pulse colour, 2 in red, 6 in
 // teal): a line from the top left to the bottom right corner, in the quad of the button (30 on).
 void CVersusModeSelect::DrawButtonOutlines(float z) {
@@ -735,6 +740,7 @@ next:
 
 // Address: 0x00138DC0
 // Status: matching
+// Quality: stand-in (the buttons and their quads are walked with two pointers and a countdown, and a goto skips to their step)
 // Draws the buttons that are greyed out or shaded (looks 3, 4 and 5): a rectangle taken in by 2 on each
 // side for the looks 4 and 5, in teal (3), black with some alpha (4) or teal with some alpha (5).
 void CVersusModeSelect::DrawButtonShades(float z) {
@@ -1002,6 +1008,7 @@ void CVersusModeSelect::StepModePulse() {
 
 // Address: 0x001395F0
 // Status: matching
+// Quality: stand-in (the four start globals are set again in a default case that returns, for the registers)
 // Hands the choices to the versus game through the globals: 0x1B6 the entry of choiceGlobals for the
 // choice 0x50, 0x1B5 the kind, 0x1B9 the number of players (kind 1: 2 or 3, else the count 0x58), 0x1B7
 // the row of g_vsModeGames that holds these choices (from 1), 0x1B8 the count, 0x1BA the set of
@@ -1016,6 +1023,7 @@ void CVersusModeSelect::SetGameGlobals() {
 	// Address: 0x0022DAF8
 	// Symbol: ?choiceGlobals@?1??SetGameGlobals@CVersusModeSelect@@QAEXXZ@4PAKA
 	// By the choice 0x50
+	// Layout: stand-in (the table runs on over the words of the string "MARK:adxt_obj" that follows it)
 	static DWORD choiceGlobals[10] = { 0, 1, 2, 3, 4, 1, 0x4b52414d, 0x7864613a, 0x626f5f74, 0x6a };
 	// Address: 0x0022DAE0
 	// Symbol: ?cursorSets@?1??SetGameGlobals@CVersusModeSelect@@QAEXXZ@4PAKA
