@@ -11,6 +11,17 @@ others by offset.
 #define CSYSTAGMANAGER_HPP
 
 #include "../Event/Action.hpp"
+
+// A point looked up against the tags by CSysTagManager::calledDuringExec
+// (0x1C bytes); queued with AddTagQuery
+struct TagQuery {
+	D3DVECTOR      position; // 0x00
+	DWORD          tagID;    // 0x0C, set to the tag that contains the point
+	DWORD          found;    // 0x10, set when the point is inside a tag's second volume
+	DWORD          ownerActID; // compared with CSysTagManagerChild::ownerActID
+	TagQuery * next;     // 0x18
+};
+
 #include "../Files/SaveData.hpp"
 #include "../Player/CPlayer.hpp" // Progress
 #include <xtl.h>
@@ -63,16 +74,6 @@ struct TagData {
 	OffPtr        pointsAndNormal;     // 0x50 bytes: five vertices and a normal
 	OffPtr        secondVolume;     // 0x90 bytes: a volume
 	OffPtr        matrix;     // 0x40 bytes: a matrix
-};
-
-// A point looked up against the tags by CSysTagManager::calledDuringExec
-// (0x1C bytes); queued with AddTagQuery
-struct TagQuery {
-	D3DVECTOR      position; // 0x00
-	DWORD          tagID;    // 0x0C, set to the tag that contains the point
-	DWORD          found;    // 0x10, set when the point is inside a tag's second volume
-	DWORD          ownerActID; // compared with CSysTagManagerChild::ownerActID
-	TagQuery * next;     // 0x18
 };
 
 // A tag as CSysTagManager keeps it (0x1D0 bytes). It is allocated with room after it for the

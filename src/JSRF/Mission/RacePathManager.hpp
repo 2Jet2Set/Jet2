@@ -608,7 +608,7 @@ struct StageBin {
 // CTalkRegistry (0x14 bytes, no vtable) at 0x0020C750: talk
 // characters and the trigger regions tested against them
 struct TalkTrigger {
-	BYTE              bounds[0x0C];
+	D3DVECTOR         position;
 	int               index;
 	int               character;   // 0x10
 	int               characterIndex;

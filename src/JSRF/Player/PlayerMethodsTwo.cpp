@@ -1014,7 +1014,6 @@ void CPlayer::PushOut(D3DVECTOR * out, CollisionContact * contacts, UINT count, 
 
 // Address: 0x00089A60
 // Status: matching
-// Quality: stand-in (the cylinder query passed through a cast over its first loose member)
 // Places the player's cylinder collider and queues its query.
 void CPlayer::QueueCylinder() {
 	PushMatrix();
@@ -1023,7 +1022,7 @@ void CPlayer::QueueCylinder() {
 	RotateZ(this->someAngleXY);
 	RotateY(this->someAngleXZ + 0x8000);
 	g_collisionManager.setupCylinderCollider(this->colliderCylinder1, this->colliderCylinderTemplate);
-	g_collisionManager.addColliderCylinderQuery((ColliderCylinderQuery *)&this->cylinderMask1);
+	g_collisionManager.addColliderCylinderQuery(&this->cylinderQuery);
 	PopMatrix();
 }
 
@@ -1034,7 +1033,7 @@ void CPlayer::QueueCylinder() {
 // and any other bit 1; no contact gives 0.
 UINT CPlayer::SphereContactKind() {
 	UINT mask = 0;
-	ColliderResult * contact = (ColliderResult *)this->sphereContacts;
+	ColliderResult * contact = this->sphereQuery.results;
 	if (contact != NULL) {
 		do {
 			if ((contact->otherType == 1 || contact->otherType == 10) && contact->otherVariant_MAYBE != 2) {
@@ -1069,7 +1068,7 @@ UINT CPlayer::SphereContactKind() {
 // Whether the cylinder query has a stage contact (types 1 and 10).
 BOOL CPlayer::CylinderHitsStage() {
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->cylinderContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->cylinderQuery.results; contact != NULL; contact = contact->next) {
 		if ((contact->otherType == 1 || contact->otherType == 10) && contact->otherVariant_MAYBE != 2) {
 			return TRUE;
 		}
@@ -1082,7 +1081,7 @@ BOOL CPlayer::CylinderHitsStage() {
 // SphereContactKind for the contacts of type 0.
 UINT CPlayer::SphereContactKind0() {
 	UINT mask = 0;
-	ColliderResult * contact = (ColliderResult *)this->sphereContacts;
+	ColliderResult * contact = this->sphereQuery.results;
 	if (contact != NULL) {
 		do {
 			if (contact->otherType == 0) {
@@ -1114,15 +1113,14 @@ UINT CPlayer::SphereContactKind0() {
 
 // Address: 0x00089C10
 // Status: matching
-// Quality: stand-in (the tag query passed through a cast over its first loose member)
 // Queues the player's position for the tag lookup (0x2B4-0x2CF is an
 // TagQuery: the position, the tag found, and the id of the player).
 void CPlayer::QueueTagLookup() {
-	this->tagQueryPos.x = this->position.x;
-	this->tagQueryPos.y = this->position.y;
-	this->tagQueryPos.z = this->position.z;
-	this->tagQueryPlayer = this->m_ActID;
-	g_lpTagManager.AddTagQuery((TagQuery *)&this->tagQueryPos);
+	this->tagQuery.position.x = this->position.x;
+	this->tagQuery.position.y = this->position.y;
+	this->tagQuery.position.z = this->position.z;
+	this->tagQuery.ownerActID = this->m_ActID;
+	g_lpTagManager.AddTagQuery(&this->tagQuery);
 }
 
 // Address: 0x00089C50
@@ -1354,28 +1352,26 @@ int CPlayer::FollowTagOutline(int yaw) {
 
 // Address: 0x0008A4A0
 // Status: matching
-// Quality: stand-in (the talk trigger written and passed through casts over an int array)
 // Updates the talk trigger at the player (0x2E8, an TalkTrigger whose
 // bounds start with the position) and tests it against the talk
 // characters; cleared when the player cannot talk.
 void CPlayer::UpdateTalkTrigger(int talkFlag_MAYBE) {
 	if (this->movementStateInSomeRange()) {
-		((D3DVECTOR *)this->talkTrigger)->x = this->position.x;
-		((D3DVECTOR *)this->talkTrigger)->y = this->position.y;
-		((D3DVECTOR *)this->talkTrigger)->z = this->position.z;
+		this->talkTrigger.position.x = this->position.x;
+		this->talkTrigger.position.y = this->position.y;
+		this->talkTrigger.position.z = this->position.z;
 		if (this->getInputMask_MAYBE() & 0x40000) {
-			g_talkRegistry.AddTalkTrigger((TalkTrigger *)this->talkTrigger, 1, this->talking, talkFlag_MAYBE, this->talkCharacter);
+			g_talkRegistry.AddTalkTrigger(&this->talkTrigger, 1, this->talking, talkFlag_MAYBE, this->talkCharacter);
 		} else {
-			g_talkRegistry.AddTalkTrigger((TalkTrigger *)this->talkTrigger, 0, this->talking, talkFlag_MAYBE, this->talkCharacter);
+			g_talkRegistry.AddTalkTrigger(&this->talkTrigger, 0, this->talking, talkFlag_MAYBE, this->talkCharacter);
 		}
 	} else {
-		memset(this->talkTrigger, 0, sizeof(this->talkTrigger));
+		memset(&this->talkTrigger, 0, sizeof(this->talkTrigger));
 	}
 }
 
 // Address: 0x0008A530
 // Status: matching
-// Quality: stand-in (the sphere query passed through a cast over its first loose member)
 // Sets up the player's sphere query: the id of each part (player, controller
 // and state), and what the player can pick up.
 void CPlayer::SetupSphereQuery() {
@@ -1389,37 +1385,37 @@ void CPlayer::SetupSphereQuery() {
 	} else {
 		id = (this->team << 8 | this->controllerIndex) << 16;
 	}
-	this->sphereQueryMask1 = 1;
+	this->sphereQuery.mask1 = 1;
 	for (UINT i = 0; i < this->colliderSphere1->partCnt; i++) {
 		this->colliderSphere1->parts[i].type = 0;
 		this->colliderSphere1->parts[i].subtype = g_sphereColliderPartIds[i] | id;
 	}
-	this->sphereQueryMask2 = 0x17F3;
+	this->sphereQuery.mask2 = 0x17F3;
 	if (!this->StateInSomeRange()) {
-		this->sphereQueryMask1 |= 0x820000;
-		this->sphereQueryMask2 |= 0x1040000;
+		this->sphereQuery.mask1 |= 0x820000;
+		this->sphereQuery.mask2 |= 0x1040000;
 	}
 	if (this->cans < this->cansMax) {
-		this->sphereQueryMask1 |= 0x2000;
-		this->sphereQueryMask2 |= 0x4000;
+		this->sphereQuery.mask1 |= 0x2000;
+		this->sphereQuery.mask2 |= 0x4000;
 	}
 	if (this->stamina < this->staminaMax) {
-		this->sphereQueryMask1 |= 0x8000;
-		this->sphereQueryMask2 |= 0x10000;
+		this->sphereQuery.mask1 |= 0x8000;
+		this->sphereQuery.mask2 |= 0x10000;
 	}
 	if (this->heldItem < ITEM_BOOSTDASH && this->heldItem != ITEM_BALL) {
-		this->sphereQueryMask1 |= 0x80000;
-		this->sphereQueryMask2 |= 0x100000;
+		this->sphereQuery.mask1 |= 0x80000;
+		this->sphereQuery.mask2 |= 0x100000;
 	}
-	this->sphereQueryMask1 |= 0x200000;
-	this->sphereQueryMask2 |= 0x400000;
+	this->sphereQuery.mask1 |= 0x200000;
+	this->sphereQuery.mask2 |= 0x400000;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateX(this->someAngleYZ);
 	RotateZ(this->someAngleXY);
 	RotateY(this->someAngleXZ);
 	g_collisionManager.setupSphereCollider(this->colliderSphere1, this->colliderSphereTemplate);
-	g_collisionManager.addColliderSphereQuery((ColliderSphereQuery *)&this->sphereQueryMask1);
+	g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 	PopMatrix();
 }
 
@@ -1668,7 +1664,6 @@ int CPlayer::rollVsItem() {
 
 // Address: 0x0008AEB0
 // Status: matching
-// Quality: stand-in (the lock-on query passed through a cast over its first loose member)
 // Registers the lock-on query (0x328-0x393, a PointQuery of
 // g_pointRegistry): from the camera along its view, or from above the
 // player along his heading when he has no camera. The statement order of the
@@ -1680,76 +1675,76 @@ void CPlayer::QueueLockOn() {
 	if (state->cutsceneActive_MAYBE == 0) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (camera != NULL) {
-			this->lockOnQuery = camera->trackingCameraPos;
+			this->lockOnQuery.position = camera->trackingCameraPos;
 			dir.x = camera->fpCameraPos.x - camera->trackingCameraPos.x;
 			dir.y = camera->fpCameraPos.y - camera->trackingCameraPos.y;
 			dir.z = camera->fpCameraPos.z - camera->trackingCameraPos.z;
 			vNormalized(&dir, &dir);
-			this->lockOnDirection = dir;
-			this->lockOnAngle = camera->finalFov;
-			this->lockOnMaxDistance1_MAYBE = this->lockOnMaxDistance0_MAYBE = 350.0f;
-			this->lockOnHeightBelow = this->lockOnHeightAbove = 80.0f;
-			this->lockOnLocked_MAYBE = this->lockedOn_MAYBE;
-			this->lockOnMinDistance = 0;
-			this->lockOnFrom = this->position;
+			this->lockOnQuery.direction = dir;
+			this->lockOnQuery.angle = camera->finalFov;
+			this->lockOnQuery.maxDistance[1] = this->lockOnQuery.maxDistance[0] = 350.0f;
+			this->lockOnQuery.heightBelow = this->lockOnQuery.heightAbove = 80.0f;
+			this->lockOnQuery.chained_MAYBE = this->lockedOn_MAYBE;
+			this->lockOnQuery.minDistance = 0;
+			this->lockOnQuery.segmentStart = this->position;
 			dir.x = 0.0f;
 			dir.y = 0.0f;
 			dir.z = 1.0f;
 			PushIdentityMatrix();
 			RotateY(this->angleY);
-			TransformNormal(&this->lockOnHeading.x, &dir.x);
+			TransformNormal(&this->lockOnQuery.segmentEnd.x, &dir.x);
 			PopMatrix();
-			this->lockOnHitID_MAYBE = this->cameraActID;
-			this->lockOnOwnerID = this->m_ActID;
-			this->lockOnTeam = this->team;
-			this->lockOnTypeMask = 6;
+			this->lockOnQuery.value = this->cameraActID;
+			this->lockOnQuery.excludeOwner = this->m_ActID;
+			this->lockOnQuery.queryTeam = this->team;
+			this->lockOnQuery.typeMask = 6;
 			switch (this->heldItem) {
 			case ITEM_BOMB1:
 			case ITEM_BOMB2:
 			case ITEM_BOMB3:
-				this->lockOnTypeMask = 7;
-				this->lockOnHoldsBall_MAYBE = 0;
+				this->lockOnQuery.typeMask = 7;
+				this->lockOnQuery.teamMode_MAYBE = 0;
 				break;
 			case ITEM_BALL:
-				this->lockOnHoldsBall_MAYBE = 1;
-				this->lockOnTypeMask = 7;
+				this->lockOnQuery.teamMode_MAYBE = 1;
+				this->lockOnQuery.typeMask = 7;
 				break;
 			default:
 				if (this->cansGreaterOrEqual(this->stats->cansToBoost)) {
-					this->lockOnTypeMask |= 1;
-					this->lockOnHoldsBall_MAYBE = 0;
+					this->lockOnQuery.typeMask |= 1;
+					this->lockOnQuery.teamMode_MAYBE = 0;
 				}
 				break;
 			}
-			g_pointRegistry.AddQuery((PointQuery *)&this->lockOnQuery);
+			g_pointRegistry.AddQuery(&this->lockOnQuery);
 		} else {
-			this->lockOnQuery = this->position;
-			this->lockOnFrom = this->position;
-			this->lockOnQuery.y += 12.0f;
+			this->lockOnQuery.position = this->position;
+			this->lockOnQuery.segmentStart = this->position;
+			this->lockOnQuery.position.y += 12.0f;
 			dir.x = 0.0f;
 			dir.y = 0.0f;
 			dir.z = 1.0f;
 			PushIdentityMatrix();
 			RotateY(this->angleY);
-			TransformNormal(&this->lockOnDirection.x, &dir.x);
-			TransformNormal(&this->lockOnHeading.x, &dir.x);
+			TransformNormal(&this->lockOnQuery.direction.x, &dir.x);
+			TransformNormal(&this->lockOnQuery.segmentEnd.x, &dir.x);
 			PopMatrix();
-			this->lockOnMaxDistance1_MAYBE = this->lockOnMaxDistance0_MAYBE = 350.0f;
-			this->lockOnHeightBelow = this->lockOnHeightAbove = 80.0f;
-			this->lockOnLocked_MAYBE = this->lockedOn_MAYBE;
-			this->lockOnAngle = 0x3555;
-			this->lockOnMinDistance = 0;
-			this->lockOnHitID_MAYBE = this->cameraActID;
-			this->lockOnOwnerID = this->m_ActID;
-			this->lockOnTeam = this->team;
+			this->lockOnQuery.maxDistance[1] = this->lockOnQuery.maxDistance[0] = 350.0f;
+			this->lockOnQuery.heightBelow = this->lockOnQuery.heightAbove = 80.0f;
+			this->lockOnQuery.chained_MAYBE = this->lockedOn_MAYBE;
+			this->lockOnQuery.angle = 0x3555;
+			this->lockOnQuery.minDistance = 0;
+			this->lockOnQuery.value = this->cameraActID;
+			this->lockOnQuery.excludeOwner = this->m_ActID;
+			this->lockOnQuery.queryTeam = this->team;
 			if (this->heldItem == ITEM_BALL) {
-				this->lockOnTypeMask |= 1;
-				this->lockOnHoldsBall_MAYBE = 1;
+				this->lockOnQuery.typeMask |= 1;
+				this->lockOnQuery.teamMode_MAYBE = 1;
 			} else {
-				this->lockOnHoldsBall_MAYBE = 0;
-				this->lockOnTypeMask |= 1;
+				this->lockOnQuery.teamMode_MAYBE = 0;
+				this->lockOnQuery.typeMask |= 1;
 			}
-			g_pointRegistry.AddQuery((PointQuery *)&this->lockOnQuery);
+			g_pointRegistry.AddQuery(&this->lockOnQuery);
 		}
 	}
 }
@@ -1767,7 +1762,7 @@ void CPlayer::TakeLockOn() {
 		return;
 	}
 	if (g_lpActMan->GetAction(this->cameraActID) != NULL) {
-		this->lockOnPointId = this->lockOnResult;
+		this->lockOnPointId = this->lockOnQuery.result;
 		if (this->lockOnPointId != -1) {
 			point = g_pointRegistry.FindPoint(this->lockOnPointId);
 			if (point != NULL) {
@@ -1798,7 +1793,7 @@ void CPlayer::TakeLockOn() {
 			this->cameraMode = CAMMODE_DEFAULT;
 		}
 	} else {
-		if (this->lockOnPointId == this->lockOnResult && this->lockOnPointId != -1 &&
+		if (this->lockOnPointId == this->lockOnQuery.result && this->lockOnPointId != -1 &&
 		    (point = g_pointRegistry.FindPoint(this->lockOnPointId)) != NULL) {
 			this->lockonCamPos = point->position;
 			if (point->team != this->team) {
@@ -1809,7 +1804,7 @@ void CPlayer::TakeLockOn() {
 		} else {
 			this->lockOnFrames = 0;
 		}
-		this->lockOnPointId = this->lockOnResult;
+		this->lockOnPointId = this->lockOnQuery.result;
 	}
 	this->targeted = 0;
 	point = g_pointRegistry.FindPoint(this->ownLockOnPoint);
@@ -2710,7 +2705,7 @@ void CPlayer::spray_MAYBE() {
 	if (this->sprayDelay > 0) {
 		this->sprayDelay--;
 	}
-	if (this->talkTrigger[7] == 0 && this->talking == 0) {
+	if (this->talkTrigger.entered_MAYBE == 0 && this->talking == 0) {
 		if ((this->getInputMask_MAYBE() & 4) || this->sprayHeldLong || this->autoskateSpraying_MAYBE) {
 			wantSpray = TRUE;
 			if (this->sprayDelay == 0) {
@@ -2729,7 +2724,7 @@ void CPlayer::spray_MAYBE() {
 	} else {
 		this->outlineTagId = -1;
 	}
-	tag = g_lpTagManager.FindTag(this->someTagID);
+	tag = g_lpTagManager.FindTag(this->tagQuery.tagID);
 	if (tag != NULL) {
 		if (this->parentStateIsFour() && this->autoskateNoTag_MAYBE) {
 			this->autoskateNoTag_MAYBE = 0;
@@ -2857,7 +2852,7 @@ void CPlayer::spray_MAYBE() {
 						tag->frontTagState |= (this->controllerIndex & 7);
 						if (tag->stamina <= 0.0f) {
 							tag->stamina = 0.0f;
-							new SprayTagTimer(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->someTagID, &tag->frontTagState);
+							new SprayTagTimer(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->tagQuery.tagID, &tag->frontTagState);
 							this->PlayShoutVoice_MAYBE();
 							this->PlayTagFinished();
 						}
@@ -2913,7 +2908,7 @@ void CPlayer::spray_MAYBE() {
 					tag->frontTagState |= (this->controllerIndex & 7) << shift;
 					tag->rivalOwners &= ~(7 << shift);
 					tag->rivalOwners |= (this->team & 7) << shift;
-					new SprayTagTimer(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->someTagID, &tag->frontTagState);
+					new SprayTagTimer(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->tagQuery.tagID, &tag->frontTagState);
 					D3DVECTOR * markPoint = &tag->marks[best].position;
 					CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (child != NULL) {
@@ -3003,7 +2998,7 @@ void CPlayer::spray_MAYBE() {
 	}
 	if (inTag) {
 		if (sprayed) {
-			this->sprayTagId = this->someTagID;
+			this->sprayTagId = this->tagQuery.tagID;
 		}
 	} else {
 		this->sprayTagId = -1;
@@ -3050,7 +3045,7 @@ int CPlayer::TakeStageContact(int * animation, float * speed, float scale) {
 	float push = 0.0f;
 	int result = 1;
 	ColliderResult * best = NULL;
-	ColliderResult * contact = (ColliderResult *)this->sphereContacts;
+	ColliderResult * contact = this->sphereQuery.results;
 	if (contact != NULL) {
 		do {
 			if (contact->otherType == 0) {

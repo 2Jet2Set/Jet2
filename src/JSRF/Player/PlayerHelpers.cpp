@@ -147,7 +147,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->boxRegionMember = (BoxRegionMember *)g_BoxRegionManager.AddMember();
 	this->boxRegionMember->regionData_MAYBE = 0;
 	this->boxRegionMember->regionState_MAYBE = 0;
-	this->talkTrigger[3] = 0;
+	this->talkTrigger.index = 0;
 	this->routeSectionMember = (void *)g_routeSectionManager.AddMember(this->controllerIndex, this->team);
 	this->exitNameRegionMember = g_ExitNameRegionManager.AddMember();
 	this->racePathMember = g_RacePathManager.addMember(1);
@@ -162,17 +162,17 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->ownLockOnPoint = g_pointRegistry.AddMember(0, FALSE, this->m_ActID, this->team);
 	new PointDrawAction(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->ownLockOnPoint);
 
-	this->colliderSphere2 = this->colliderSphere1 = g_collisionManager.createColliderSphere(this->colliderSphereTemplate);
+	this->sphereQuery.collider = this->colliderSphere1 = g_collisionManager.createColliderSphere(this->colliderSphereTemplate);
 	this->colliderCylinderTemplate = &g_PlayerColliderCylinderTemplate;
 	ColliderCylinder * cylinder = g_collisionManager.createColliderCylinder(&g_PlayerColliderCylinderTemplate);
 	this->contactController = -1;
 	this->contactTeam = -1;
 	this->colliderCylinder1 = cylinder;
-	this->colliderCylinder2 = cylinder;
-	this->cylinderMask1 = 0x800;
-	this->cylinderMask2 = 0x402;
-	memset(&this->tagQueryPos, 0, 0x1C);
-	memset(this->talkTrigger, 0, sizeof(this->talkTrigger));
+	this->cylinderQuery.collider = cylinder;
+	this->cylinderQuery.mask1 = 0x800;
+	this->cylinderQuery.mask2 = 0x402;
+	memset(&this->tagQuery, 0, sizeof(this->tagQuery));
+	memset(&this->talkTrigger, 0, sizeof(this->talkTrigger));
 	this->tagOverlayShown = 0;
 	this->markOverlayShown = 0;
 	this->moveLoopKind = 0;
@@ -608,7 +608,7 @@ void CPlayer::Exec1Default() {
 
 	if (this->talkPrompt != 0) {
 		if (this->movementStateInSomeRange()) {
-			if (this->talkTrigger[6] == 0) {
+			if (this->talkTrigger.touched_MAYBE == 0) {
 				this->talkPrompt = 0;
 				cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 				if (cam != NULL) {
@@ -622,7 +622,7 @@ void CPlayer::Exec1Default() {
 				SetWindowParts(cam->textOverlayID_MAYBE, 0x2000, FALSE);
 			}
 		}
-	} else if (this->movementStateInSomeRange() && this->talkTrigger[6] != 0) {
+	} else if (this->movementStateInSomeRange() && this->talkTrigger.touched_MAYBE != 0) {
 		this->talkPrompt = 1;
 		cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
@@ -716,7 +716,7 @@ void CPlayer::Exec1Default() {
 		}
 	}
 
-	if (this->tagQueryFound != 0 && this->controllerIndex == 0) {
+	if (this->tagQuery.found != 0 && this->controllerIndex == 0) {
 		if (this->tagMenuShown == 0) {
 			this->tagMenuShown = 1;
 			SetMenuFlag(1, TRUE);
@@ -724,7 +724,7 @@ void CPlayer::Exec1Default() {
 			if (cam != NULL) {
 				SetWindowParts(cam->textOverlayID_MAYBE, 0x1000, TRUE);
 			}
-			CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->someTagID);
+			CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->tagQuery.tagID);
 			if (tag != NULL) {
 				g_lpActMan->SetGlobal(eGLOBAL_SPAWNPOSINDEXALSO_MAYBE, tag->tagIndex);
 			}
@@ -740,7 +740,7 @@ void CPlayer::Exec1Default() {
 	}
 
 	if (this->talking != 0) {
-		if (this->talkCharacter != this->talkTrigger[4]) {
+		if (this->talkCharacter != this->talkTrigger.character) {
 			this->talking = 0;
 			CActBase * view = g_lpActMan->GetAction(eACTID_TALKEVENT);
 			if (view != NULL) {
@@ -760,11 +760,11 @@ void CPlayer::Exec1Default() {
 				}
 			}
 		}
-	} else if (this->talkTrigger[8] != 0) {
-		TalkCharacterNode * talk = g_talkRegistry.FindTalkCharacter(this->talkTrigger[4]);
+	} else if (this->talkTrigger.noEvent_MAYBE != 0) {
+		TalkCharacterNode * talk = g_talkRegistry.FindTalkCharacter(this->talkTrigger.character);
 		if (talk != NULL) {
 			this->talking = 1;
-			this->talkCharacter = this->talkTrigger[4];
+			this->talkCharacter = this->talkTrigger.character;
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL) {
 				new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, talk->event, -1,

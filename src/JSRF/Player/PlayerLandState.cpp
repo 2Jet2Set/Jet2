@@ -296,7 +296,7 @@ int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	this->contactController = -1;
 	this->contactTeam = -1;
 	for (UINT i = 0; i < 8; i++) {
-		for (ColliderResult * c = (ColliderResult *)this->sphereContacts; c != NULL; c = c->next) {
+		for (ColliderResult * c = this->sphereQuery.results; c != NULL; c = c->next) {
 			UINT kind = g_contactTypeOrder[i];
 			if (c->otherType != kind) {
 				continue;

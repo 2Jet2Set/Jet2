@@ -20,6 +20,9 @@ same way PickupList does.
 #include "../Stage/CSysDeathWarpManager.hpp"
 #include "../Stage/ExitNameRegionManager.hpp"
 #include "../Stage/PlaneRegionManager.hpp"
+#include "../Stage/CSysTagManager.hpp"
+#include "../Stage/CPointRegistry.hpp"
+#include "../Mission/RacePathManager.hpp"
 
 struct ComboList;
 struct TrianglePlane;
@@ -315,19 +318,9 @@ struct CPlayer : CPlayerBase {
 	CollisionQuery stageQuery; // 0x1C0, the stage around the player (radius stageQueryRadius)
 	CollisionQuery wallQuery; // 0x204, around wallPoint
 	ColliderSphere * colliderSphere1; // 0x248
-	// Layout: stand-in (a ColliderSphereQuery declared as loose members and passed through a cast over the first)
-	UINT      sphereQueryMask1; // 0x24C, the sphere query (0x24C-0x26F): its masks
-	UINT      sphereQueryMask2; // 0x250
-	ColliderSphere * colliderSphere2; // 0x254
-	void *    sphereContacts; // 0x258
-	BYTE      pad_0x25C[0x270 - 0x25C];
+	ColliderSphereQuery sphereQuery; // 0x24C
 	ColliderCylinder * colliderCylinder1; // 0x270
-	// Layout: stand-in (a ColliderCylinderQuery declared as loose members and passed through a cast over the first)
-	int       cylinderMask1; // 0x274
-	int       cylinderMask2; // 0x278
-	ColliderCylinder * colliderCylinder2; // 0x27C
-	CollisionTreeNode *    cylinderContacts; // 0x280, contacts of the cylinder query at 0x274
-	BYTE      pad_0x284[0x298 - 0x284];
+	ColliderCylinderQuery cylinderQuery; // 0x274
 	int       contactController; // 0x298
 	int       contactTeam; // 0x29C
 	// Layout: stand-in (the parameter block declared as an int pointer and read through a view)
@@ -337,42 +330,17 @@ struct CPlayer : CPlayerBase {
 	BYTE *    somePlayerFile1; // 0x2A8, current player file 6 + 0x1E0
 	ColliderSphere * colliderSphereTemplate; // 0x2AC
 	ColliderCylinder * colliderCylinderTemplate; // 0x2B0
-	// Layout: stand-in (a TagQuery declared as loose members and passed through a cast over the first)
-	D3DVECTOR tagQueryPos; // 0x2B4
-	UINT      someTagID; // 0x2C0
-	int       tagQueryFound; // 0x2C4
-	eACTID    tagQueryPlayer; // 0x2C8
-	BYTE      pad_0x2CC[0x2D0 - 0x2CC];
+	TagQuery  tagQuery; // 0x2B4
 	struct PortalMember * portalMember; // 0x2D0
 	struct PlaneRegionMember * planeRegionMember; // 0x2D4
 	struct BoxRegionMember * boxRegionMember; // 0x2D8
 	int       talking; // 0x2DC
 	int       talkCharacter; // 0x2E0
 	int       talkPrompt; // 0x2E4
-	// Layout: stand-in (a TalkTrigger declared as an int array and read through casts)
-	int       talkTrigger[14]; // 0x2E8
+	TalkTrigger talkTrigger; // 0x2E8
 	void *    routeSectionMember; // 0x320
 	int       ownLockOnPoint; // 0x324
-	// Layout: stand-in (a PointQuery declared as loose members and passed through a cast over the first)
-	D3DVECTOR lockOnQuery; // 0x328
-	D3DVECTOR lockOnDirection; // 0x334
-	D3DVECTOR lockOnFrom; // 0x340
-	D3DVECTOR lockOnHeading; // 0x34C
-	int       lockOnAngle; // 0x358
-	int       lockOnMinDistance; // 0x35C
-	float     lockOnMaxDistance0_MAYBE; // 0x360
-	float     lockOnMaxDistance1_MAYBE; // 0x364
-	BYTE      pad_0x368[0x36C - 0x368];
-	float     lockOnHeightAbove; // 0x36C
-	float     lockOnHeightBelow; // 0x370
-	int       lockOnLocked_MAYBE; // 0x374
-	eACTID    lockOnHitID_MAYBE; // 0x378
-	eACTID    lockOnOwnerID; // 0x37C
-	int       lockOnResult; // 0x380, result of the lock-on query at 0x328
-	UINT      lockOnTypeMask; // 0x384
-	int       lockOnHoldsBall_MAYBE; // 0x388
-	int       lockOnTeam; // 0x38C
-	BYTE      pad_0x390[0x394 - 0x390];
+	PointQuery lockOnQuery; // 0x328
 	struct ExitNameMember * exitNameRegionMember; // 0x394
 	int       exitNameShown; // 0x398
 	int       exitNameFrames_MAYBE; // 0x39C

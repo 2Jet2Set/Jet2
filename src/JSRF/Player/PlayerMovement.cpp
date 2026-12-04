@@ -13,7 +13,7 @@ int CPlayer::FindDeepestContactType1(int * side, float * length) {
 	ColliderResult * deepest = NULL;
 	int result = 3;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 1) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
@@ -45,7 +45,7 @@ int CPlayer::FindDeepestContactType4(int * side, float * length) {
 	float longest = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 4) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
@@ -74,7 +74,7 @@ int CPlayer::FindDeepestContactType5(int * side, float * length) {
 	float longest = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 5) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
@@ -102,7 +102,7 @@ int CPlayer::FindDeepestContactType9(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 9) {
 			if (depth < contact->depth) {
 				deepest = contact;
@@ -126,7 +126,7 @@ int CPlayer::FindDeepestContactType6(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 6) {
 			if (depth < contact->depth) {
 				deepest = contact;
@@ -150,7 +150,7 @@ int CPlayer::FindDeepestContactType7(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 7) {
 			if (depth < contact->depth) {
 				deepest = contact;
@@ -174,7 +174,7 @@ int CPlayer::FindDeepestContactType8(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		if (contact->otherType == 8) {
 			if (depth < contact->depth) {
 				deepest = contact;
@@ -203,7 +203,7 @@ void CPlayer::TakePickups() {
 	UINT count = 0;
 	UINT ids[20];
 	ColliderResult * contact;
-	for (contact = (ColliderResult *)this->sphereContacts; contact != NULL; contact = contact->next) {
+	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		UINT type = contact->otherType;
 		switch (type) {
 		case 0xE:
