@@ -15,6 +15,7 @@ frame. The design is that of CSysCameraRegionManager (CSysCameraRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
+// Layout: stand-in (the 0x90-byte volume as an array of bytes; TagVolume is the real type)
 struct ExitNameVolume {
 	BYTE box[0x90]; // six points then six normals (TagVolume in CSysTagManager.hpp)
 };
@@ -33,6 +34,7 @@ struct ExitNameRegionSource {
 struct ExitNameRegion {
 	ExitNameVolume volume;   // 0x00, what the members are tested against
 	DWORD              name;     // 0x90
+	// Layout: stand-in (the region's values declared twice in a union, as a vector and as three words, for two spellings of the copies)
 	// Copied to the member one dword at a time from the source
 	union {
 		D3DVECTOR      nameParams_MAYBE; // 0x94, what SetWindowEffectState gets with the name

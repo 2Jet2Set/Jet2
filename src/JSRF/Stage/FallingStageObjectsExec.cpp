@@ -16,6 +16,7 @@ destructor (which waits for the destructor).
 struct PlayerStats;
 extern PlayerStats defaultStats_MAYBE;
 // Two vertex tables inside the block that the player's default stats open
+// Layout: stand-in (two vertex tables reached at byte offsets into the player's default stats)
 #define g_jumpCurvePoints ((BYTE *)&defaultStats_MAYBE + 0x1E0)
 #define g_spareBlendCurvePoints_MAYBE ((BYTE *)&defaultStats_MAYBE + 0x2B0)
 
@@ -64,6 +65,7 @@ void CPlayer::ReleaseObjectSets() {
 
 // Address: 0x000A87E0
 // Status: matching
+// Quality: stand-in (local copies of this and of the arguments, which emit no code, order the stores)
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
 // no code of their own. Which arguments need a copy differs between the three sibling constructors.
@@ -158,6 +160,7 @@ CFallingStageObjects::~CFallingStageObjects() {
 
 // Address: 0x000A9830
 // Status: matching
+// Quality: stand-in (the state (1 or 5) is computed from the flag bits as the compiler's branch-free select)
 // Moves the objects: sets them up in state 0, lets them fall and bounce in
 // state 3 (rotating them with their speed) until they stop, and queues
 // their collision queries.

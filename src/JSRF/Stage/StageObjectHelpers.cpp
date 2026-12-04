@@ -31,6 +31,7 @@ int AddTurn(int angle, int delta) {
 
 // Address: 0x000B99E0
 // Status: matching
+// Quality: stand-in (the two sides are an array, negated twice, for the order of the x87 loads)
 // Looks in the contacts of a sphere query for the first one with the type 0 or
 // 1 (a contact with the stage) and makes the hit record from it: the normal
 // as the direction (its length, which must be above 0.5, is the strength), the
@@ -651,6 +652,7 @@ int IsNestedSetModel(UINT modelKey) {
 // Address: 0x000BAA30
 // Status: matching
 // Quality: stand-in (x ? x : x copy, see note)
+// Quality: stand-in (case 4 is placed inside the else of the default so the two share the store)
 // Sets up the model slot `index` of a set from a table of flag words: the mode
 // of the set picks the function that maps the index to the flags (modes 1 to
 // 3; the others a fixed word). Bit 31 selects the first of two ways to start

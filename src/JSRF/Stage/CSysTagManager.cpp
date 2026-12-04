@@ -36,6 +36,7 @@ inline CSysTagManager::~CSysTagManager() {
 
 // Address: 0x0003EE90
 // Status: matching
+// Quality: stand-in (the sizes of the marks and of the copied blocks are numbers where sizeof belongs (0x160, 0x90 a TagVolume, 0x40 a matrix))
 // Copies a tag record of the mission file into a new CSysTagManagerChild with
 // room for its marks, adds it to the lists and returns its id.
 // The order of the field stores is the original's: VC7 schedules the loads of
@@ -383,6 +384,7 @@ void CSysTagManager::calledDuringExec() {
 
 // Address: 0x0003EA80
 // Status: matching
+// Quality: stand-in (the points and the normal are reached at byte offsets 0xC and 0x3C)
 void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 	TagData * data = tag->data;
 	TransformVolume((D3DVECTOR *)&tag->volume, (D3DVECTOR *)&data->volume);
@@ -412,6 +414,7 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 
 // Address: 0x0003F4E0
 // Status: matching
+// Quality: stand-in (the texture word and the reference count beside it are handed over as a BatchTexture by a cast, the texture pointer held as UINT)
 Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) :
 	CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x84);
@@ -604,6 +607,7 @@ void Tag::DrawListEvent(unsigned phase) {
 
 // Address: 0x0003EBC0
 // Status: matching
+// Quality: stand-in (the views are stepped through a pointer to their actID by 0xF words)
 void Tag::RegisterView() {
 	UINT count = this->viewCount;
 	UINT i = 0;
@@ -690,6 +694,7 @@ void Tag::UpdateViews() {
 
 // Address: 0x0003F9E0
 // Status: matching
+// Quality: stand-in (a mark's fade is compared with 1.0 through its bits)
 // Draws the paint on the tag (phase 6): first the mission data record with
 // the state of every mark, then the model of the tag for the marks of every
 // camera view.
@@ -789,6 +794,7 @@ void Tag::DrawPaint(UINT phase) {
 
 // Address: 0x00040330
 // Status: matching
+// Quality: stand-in (the entries are reached by a byte offset stepped by 0xC and cast at each use, and the list is passed as a CMission)
 TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->missionID = mssnID;

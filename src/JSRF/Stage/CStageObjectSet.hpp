@@ -77,6 +77,7 @@ struct StageItem {
 	float                 depth;       // its depth, becomes m_fZ
 	float                 matrix[16];      // 0x1B8
 	eACTID                childActions[16]; // 0x1F8, the actions made for the children
+	// Layout: stand-in (the collision file's pointer held as a word and cast at each use)
 	DWORD                 collisionFile;       // collision file, then the action the factory returned
 	ObjectCollisionNode * collisionObject;     // its collision object
 	ObjectCollisionEntry collisionEntry;    // registered each frame with CSysColiManager

@@ -829,6 +829,7 @@ void CSysColiManager::RemoveNode(ObjectCollisionNode * node) {
 
 // Address: 0x00017940
 // Status: matching
+// Quality: stand-in (the float is copied through DWORD casts)
 // Adds a point (up to four) to the node of an object.
 // CPlayer's 0x8F044 converts the last argument from integer to float; its
 // bits are forwarded here with integer moves, without an x87 load/store.
@@ -861,6 +862,7 @@ ObjectGrindPathNode * CSysColiManager::FindGrindPathNode(UINT id) {
 
 // Address: 0x000179E0
 // Status: matching
+// Quality: stand-in (the hit is a row of ints with its two floats stored through int casts)
 // Adds a hit (up to four) to the node of an object.
 // CPlayer's call at 0x904BB identifies the two float fields and the final BOOL.
 // The flat record stores their bits directly, as the original integer moves do.
@@ -2235,6 +2237,7 @@ void CSysColiManager::TransformRail(UINT id) {
 
 // Address: 0x0001B5C0
 // Status: matching
+// Quality: stand-in (a local copy of the result array taken for one of the three vertex copies)
 // Slots: t, found and i at function scope (their use counts put t in the dead
 // candidates slot and the triangle offset in a frame slot, as in the original);
 // plane block-scope per loop; the stage loop takes its triangle pointer only
@@ -2430,6 +2433,7 @@ objectHit:
 
 // Address: 0x0001BE50
 // Status: matching
+// Quality: stand-in (the depth and its candidate are one two-element array, and one of the copied distance tests is written the other way round)
 // Keep the scratch depths together: depths[0] is the deepest accepted contact,
 // depths[1] the next candidate. This array preserves the original address-operand
 // order. Plane and segment pointers belong to their individual loops so their
@@ -2972,6 +2976,7 @@ void CSysColiManager::TestQueryPairs() {
 
 // Address: 0x0001D7B0
 // Status: matching
+// Quality: stand-in (the node's position, angles and scale are read as words 0, 3 and 6 of its header through casts)
 // Poses the collision tree of an object: every node's matrix (translation,
 // rotation, scale) is applied around the block of the node and its children.
 // The callers pass the manager in
@@ -2990,6 +2995,7 @@ void CSysColiManager::PoseCollisionTree(ObjectModelNode * node) {
 
 // Address: 0x0001D810
 // Status: matching
+// Quality: stand-in (0x48 is three rail nodes)
 // Makes the rail of an object from a file section: the node, a copy of the
 // untransformed nodes and room for the two transformed sets, then links it
 // into its bucket (by id) and the list of all rails and transforms it once

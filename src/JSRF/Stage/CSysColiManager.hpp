@@ -105,6 +105,7 @@ struct StageCollisionQueryResult {
 
 // The first 0x20 bytes of a SurfaceTriangle, which the sweep (TraceSweptSphere) copies
 // and moves to the end of the sweep
+// Layout: stand-in (a view of the head of SurfaceTriangle cast over it; RailPlane declares the same plane again)
 struct PlaneHead {
 	D3DVECTOR4 point;
 	D3DVECTOR4 normal;
@@ -142,6 +143,7 @@ struct SegmentStageHit {
 // frame, then the hit record of the previous one (whose plane was hit), and the
 // object. CPlayer reads the record as tri, 0xAC0B0 member by member; neither
 // compiles to the original with the other's spelling.
+// Layout: stand-in (the previous triangle's hit is declared twice in a union, as SegmentStageHit and as loose fields, for two spellings of its reads)
 struct SegmentObjectHit {
 	D3DVECTOR vertices[3];        // 0x00
 	union {
@@ -325,6 +327,7 @@ struct CollisionTreeSource {
 	D3DVECTOR * triangles;    // 0x08, 12 bytes each
 	UINT        triangleCnt;  // 0x0C
 };
+// Layout: stand-in (ObjectCollisionModel and ObjectModelNode declared again for the copy (with CollisionTreeCopy), the bounds as bytes)
 struct CollisionTreeBlock {
 	BYTE        bounds[0x18]; // 0x00
 	UINT        frame;        // 0x18
@@ -456,6 +459,7 @@ struct RelocData {
 	UINT   vertexCnt;   // 0x04
 	BYTE * triangles;   // 0x08
 };
+// Layout: stand-in (the collision tree node declared again with its header as padding)
 struct RelocNode {
 	BYTE            pad_0x00[0x24];
 	RelocData * data;  // 0x24

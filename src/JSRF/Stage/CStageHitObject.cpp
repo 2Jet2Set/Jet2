@@ -691,6 +691,7 @@ void CStageHitObject::ResolveContact() {
 
 // Address: 0x000B97E0
 // Status: matching
+// Quality: stand-in (the state (3 or 7) is computed from the flag bits as the compiler's branch-free select)
 void CStageHitObject::ReboundFromContact() {
 	switch (this->state) {
 	case 1:
