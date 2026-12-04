@@ -45,11 +45,10 @@ code generation, so each function depends only on its unit.
   scalar deleting destructor is generated with the vtable, so the functions before a `??_G` would reference that vtable;
   for 63 of 310 `??_G` they do not (`??_GCActRoot` at 0x131D0 would lie before 0x12C10).
 - `// CompileFlags:` in a unit's first 20 lines is the unit's whole flag set, so it must say `/Gy` itself.
-- Structure packing is 4 in the game and 8 in MUSASHI. The game gets it from the `#pragma pack(4)` that
-  `JSRF/Event/Action.hpp` leaves open for everything behind it: without it 457 objects change. It stands for a `/Zp4`
-  of the game's project, which one flag set for all C++ cannot say. MUSASHI is not `/Zp4`: CStreamSound keeps 8-byte
-  members on 8-byte boundaries beside the 4-byte packed LockRegion, so the `#pragma pack(push, 4)` around its stream
-  and file structures is the library's own.
+- Structure packing is 4 in the game and 8 in MUSASHI. The game's project adds `/Zp4` (`flags_game`) to every C and
+  C++ unit under `src/JSRF`, whatever `// CompileFlags:` says: without it 457 objects change. MUSASHI is not `/Zp4`:
+  CStreamSound keeps 8-byte members on 8-byte boundaries beside the 4-byte packed LockRegion, so the
+  `#pragma pack(push, 4)` around its stream and file structures is the library's own.
 
 No global flag is missing. `match.py --all-claims --extra-flags FLAG` appends one flag to every unit and verifies every
 claim (from PowerShell, or with `MSYS_NO_PATHCONV=1`: Git Bash turns `/G5` into a path). Matching claims broken: `/Os`

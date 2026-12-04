@@ -96,6 +96,8 @@ WARN_FLAGS = ['/W3', '/wd4103']
 DEFAULT_FLAGS = {'.cpp': paths.CONFIG['compiler']['flags_cpp'].split(),
                  '.c': paths.CONFIG['compiler']['flags_c'].split(),
                  '.asm': ['/c', '/coff', '/Cx']}
+# What the game's project adds to every C and C++ unit under src/JSRF, whatever else the unit sets.
+GAME_FLAGS = paths.CONFIG['compiler']['flags_game'].split()
 # Absolute symbols the CRT defines; a relocation against them carries the value itself.
 KNOWN_ABSOLUTE = {'__tls_array': 4, '__except_list': 0}
 DATA_START = 0x18CB40   # below this an address note means code
@@ -128,6 +130,8 @@ def collect_units(src, patterns):
         head = '\n'.join(text.splitlines()[:20])
         m = FLAGS.search(head)
         flags = m.group(1).split() if m else list(DEFAULT_FLAGS[path.suffix.lower()])
+        if rel.startswith('JSRF/') and path.suffix.lower() != '.asm':
+            flags += GAME_FLAGS
         h = PCH.search(head)
         units.append({'file': path, 'rel': rel, 'flags': flags, 'pch': h.group(1) if h else None, 'text': text,
                       'xbe': bool(XBE_INCLUDE.search(head)), 'claims': parse_claims(text, rel)})

@@ -7,6 +7,7 @@
     "dir": ".local/xdk/4361/vc7",
     "cl_sha256": "483e00c47bb08d699475a642bcff15b5b2036350b31c540e88a506baf101da11",
     "flags_cpp": "/Ogityb1 /GF /GX /Gy",
+    "flags_game": "/Zp4",
     "flags_c": "/O1giy /Gy"
   },
   "assembler": {

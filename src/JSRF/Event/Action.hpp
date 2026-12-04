@@ -392,7 +392,6 @@ enum eGLOBAL {
 };
 
 // Layout: stand-in (a pack pragma opened ahead of CActMan and never closed, so it packs every struct declared after this header)
-#pragma pack(4)
 struct CActMan {
 	char         unknown0x4[4];
 	unsigned     m_musashiWindow;
