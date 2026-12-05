@@ -98,7 +98,6 @@ void FileManager::freeProgress(UINT id) {
 
 // Address: 0x00033920
 // Status: matching
-// Quality: stand-in (the file's first entry at a bare + 0x10)
 // Builds the objects of Progress.dat: the sections 0 to 2 each make a Progress (flag
 // 0x40 set, drawn through the model interface), the section 3 is copied and its
 // offsets relocated; an empty section leaves a null.
@@ -108,7 +107,7 @@ void FileManager::freeProgress(UINT id) {
 // swaps the registers of i and this.
 void FileManager::BuildProgressObjects(void * fileBuf) {
 	BYTE * file = (BYTE *)fileBuf;
-	FileSectionEntry * next = (FileSectionEntry *)(file + 0x10);
+	FileSectionEntry * next = &((FileSection *)file)->first;
 	for (UINT i = 0; i < ((FileSection *)file)->count; i++) {
 		FileSectionEntry * entry = next;
 		next = (FileSectionEntry *)(file + entry->next);
@@ -117,7 +116,7 @@ void FileManager::BuildProgressObjects(void * fileBuf) {
 		case 1:
 		case 2:
 			if (entry->size > 0) {
-				FileSectionEntry * data = (FileSectionEntry *)(file + entry->offset + 0x10);
+				FileSectionEntry * data = &((FileSection *)(file + entry->offset))->first;
 				RelocateModels(file + entry->offset, data);
 				this->progressObjects[i] = new Progress;
 				this->progressObjects[i]->flags &= ~0x40;

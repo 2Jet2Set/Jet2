@@ -102,14 +102,14 @@ void FileManager::MakeTitleBinTables(void * fileBuf) {
 
 // Address: 0x00039070
 // Status: matching
-// Quality: stand-in (the file's first entry at a bare + 0x10)
 // A FileManager method (it uses ecx).
 // The entries are walked as in 0x38F10 (entry++ over the section header); the one section
 // variable is reused for the second section.
 // Makes the tables of the sections of the title .dat file: the textures
 // (0xFFFFFFFF when a section has no data) and the models.
 void FileManager::MakeTitleDatTables(void * fileBuf) {
-	FileSectionEntry * fileEntry = (FileSectionEntry *)((BYTE *)fileBuf + 0x10);
+	FileSection * file = (FileSection *)fileBuf;
+	FileSectionEntry * fileEntry = &file->first;
 	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)fileBuf + fileEntry->offset);
 	FileSectionEntry * secondEntry = (FileSectionEntry *)((BYTE *)fileBuf + fileEntry->next);
 	FileSection * section = (FileSection *)entry;

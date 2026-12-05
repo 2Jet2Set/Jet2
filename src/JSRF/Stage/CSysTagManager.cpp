@@ -36,7 +36,6 @@ inline CSysTagManager::~CSysTagManager() {
 
 // Address: 0x0003EE90
 // Status: matching
-// Quality: stand-in (the sizes of the marks and of the copied blocks are numbers where sizeof belongs (0x160, 0x90 a TagVolume, 0x40 a matrix))
 // Copies a tag record of the mission file into a new CSysTagManagerChild with
 // room for its marks, adds it to the lists and returns its id.
 // The order of the field stores is the original's: VC7 schedules the loads of
@@ -44,15 +43,15 @@ inline CSysTagManager::~CSysTagManager() {
 // and it also decides the register assignment of the copy above (binData
 // reloaded from its slot, cursor in ebp).
 UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tagID_MAYBE, BOOL excludeFromTagProgress, float gStamina, DWORD kind, DWORD ownerActID, DWORD team) {
-	UINT size = binData->marks.count * 0x160 + sizeof(CSysTagManagerChild);
+	UINT size = binData->marks.count * (sizeof(TagMarkSource) + sizeof(TagMark)) + sizeof(CSysTagManagerChild);
 	if (binData->pointsAndNormal.p != NULL) {
-		size += 0xA0;
+		size += sizeof(TagPointBlock) * 2;
 	}
 	if (binData->secondVolume.p != NULL) {
-		size += 0x120;
+		size += sizeof(TagVolume) * 2;
 	}
 	if (binData->matrix.p != NULL) {
-		size += 0x80;
+		size += sizeof(D3DMATRIX) * 2;
 	}
 	CSysTagManagerChild * tag = (CSysTagManagerChild *)operator new(size);
 	memset(tag, 0, size);
@@ -70,18 +69,18 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 	BYTE * cursor = (BYTE *)(copy->marks.count * sizeof(TagMarkSource) + (UINT)copy->marks.offset.p);
 	if (binData->pointsAndNormal.p != NULL) {
 		copy->pointsAndNormal.p = cursor;
-		memcpy(cursor, binData->pointsAndNormal.p, 0x50);
-		cursor += 0x50;
+		memcpy(cursor, binData->pointsAndNormal.p, sizeof(TagPointBlock));
+		cursor += sizeof(TagPointBlock);
 	}
 	if (binData->secondVolume.p != NULL) {
 		copy->secondVolume.p = cursor;
-		memcpy(cursor, binData->secondVolume.p, 0x90);
-		cursor += 0x90;
+		memcpy(cursor, binData->secondVolume.p, sizeof(TagVolume));
+		cursor += sizeof(TagVolume);
 	}
 	if (binData->matrix.p != NULL) {
 		copy->matrix.p = cursor;
-		memcpy(cursor, binData->matrix.p, 0x40);
-		cursor += 0x40;
+		memcpy(cursor, binData->matrix.p, sizeof(D3DMATRIX));
+		cursor += sizeof(D3DMATRIX);
 	}
 	tag->marks = (TagMark *)cursor;
 	tag->stageID = stageId;
@@ -789,7 +788,7 @@ void Tag::DrawPaint(UINT phase) {
 
 // Address: 0x00040330
 // Status: matching
-// Quality: stand-in (the entries are reached by a byte offset stepped by 0xC and cast at each use, and the list is passed as a CMission)
+// Quality: stand-in (the list is passed as a CMission)
 TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->missionID = mssnID;

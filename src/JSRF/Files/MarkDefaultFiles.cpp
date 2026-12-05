@@ -16,12 +16,11 @@ char * g_markDefaultFileNames[4] = {
 
 // Address: 0x0002CFC0
 // Status: matching
-// Quality: stand-in (the global's id is a number cast to the enum)
 BOOL FileManager::initMarkDefault(UINT id) {
 	this->markDefaultState = 0;
 	this->markDefaultDone = FALSE;
 	this->markDefaultIndex = id;
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1C5) != 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE) != 0) {
 		this->markDefaultDone = TRUE;
 		this->markDefaultState = 4;
 	}
@@ -43,12 +42,11 @@ void * FileManager::getMarkDefault(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002D040
 // Status: matching
-// Quality: stand-in (the global's id is a number cast to the enum)
 void FileManager::freeMarkDefault(UINT id) {
 	this->markDefaultDone = FALSE;
 	g_textureSlots.ReleaseTexture(0x102);
 	g_textureSlots.ReleaseTexture(0x103);
-	g_lpActMan->SetGlobal((eGLOBAL)0x1C5, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE, 0);
 }
 
 // Address: 0x0002D080
@@ -107,7 +105,7 @@ BOOL FileManager::readMarkDefault() {
 		this->markDefaultDone = TRUE;
 		return TRUE;
 	case 4:
-		g_lpActMan->SetGlobal((eGLOBAL)0x1C5, 1);
+		g_lpActMan->SetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE, 1);
 		this->markDefaultDone = TRUE;
 		return TRUE;
 	}

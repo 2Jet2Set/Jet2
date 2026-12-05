@@ -8,7 +8,6 @@ image though readEnemy is not held back: so freeEnemy and the initializers are t
 #include "../Event/ActSequence.hpp"
 #include "../Core/CTextureSlots.hpp"
 
-// Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 
 
 // Address: 0x00027CD0
@@ -58,13 +57,16 @@ static UINT ChooseStage1Operation(UINT flags, Progress * progress) {
 
 // Address: 0x00027D40
 // Status: matching
-// Quality: stand-in (the state written as the mask arithmetic of a compiled conditional)
 // Starts the read of an enemy: the table of initializers prepares it (its
 // sections are read by the loaders that follow).
 BOOL FileManager::initEnemy(UINT id) {
 	EnemyReader & reader = this->enemyReader;
 	reader.enemyId = id;
-	reader.state = (g_EnemySoundFileMap[id] != -1) - 1 & 2;
+	if (g_EnemySoundFileMap[id] == -1) {
+		reader.state = 2;
+	} else {
+		reader.state = 0;
+	}
 	(this->*enemyInitializers[id])();
 	return TRUE;
 }
@@ -169,7 +171,7 @@ void FileManager::ReadEnemySections(void * file) {
 
 // Address: 0x00027F70
 // Status: matching
-// Quality: stand-in (one flag byte read through a BYTE cast)
+// Quality: stand-in (the shader index written as the bit arithmetic of the flags, `(f & 0x100 | 0x200) >> 8`)
 // One section pointer serves both sections (`section = (BYTE *)item++;`, see ReadEnemySections):
 // the model section then shares the texture section's stack slot as in the original. The
 // texture keys are `new DWORD[count]`: with operator new(count * 4) VC7 loads the file into
@@ -231,7 +233,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						shaded->flags &= ~4;
 						shaded->flags |= this->enemyReader.modelFlags[i] & 4;
 						f = this->enemyReader.modelFlags[i];
-						if (!((BYTE)f & 0x80)) {
+						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
 							f = (f & 0x100 | 0x200) >> 8;
@@ -246,7 +248,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						shaded->flags &= ~4;
 						shaded->flags |= this->enemyReader.modelFlags[i] & 4;
 						f = this->enemyReader.modelFlags[i];
-						if (!((BYTE)f & 0x80)) {
+						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
 							f = (f & 0x100 | 0x200) >> 8;
@@ -263,7 +265,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						record->models[i]->flags &= ~4;
 						record->models[i]->flags |= this->enemyReader.modelFlags[i] & 4;
 						f = this->enemyReader.modelFlags[i];
-						if (!((BYTE)f & 0x80)) {
+						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
 							f = (f & 0x100 | 0x200) >> 8;
@@ -282,7 +284,7 @@ void FileManager::ReadEnemyModels(void * file) {
 					record->models[i]->flags |= this->enemyReader.modelFlags[i] >> 0xB & 8;
 					record->models[i]->flags &= ~0x10;
 					record->models[i]->flags |= (this->enemyReader.modelFlags[i] & 2) << 3;
-					if (!(((BYTE *)&this->enemyReader.modelFlags[i])[2] & 1)) {
+					if ((this->enemyReader.modelFlags[i] >> 16 & 1) == 0) {
 						record->models[i]->stage1Key = TextureKeyForKind(0);
 					} else {
 						record->models[i]->stage1Key = TextureKeyForKind(1);

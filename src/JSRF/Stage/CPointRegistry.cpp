@@ -117,8 +117,8 @@ void CPointRegistry::clearFieldsInSomeLinkedList() {
 
 // Address: 0x0006DBE0
 // Status: matching
-// Quality: stand-in (the original never uses ebp and has no aligned frame, which is what naming an aligned global
-// gives; nothing of that reference is left in the code, so which global and in what statement is not known)
+// Quality: stand-in (the unused pointer to the aligned g_scratchPad adds the word the frame needs: without it the
+// frame is 4 bytes short, and no other word-sized local of the function was found that gives it)
 // The two segment points belong to the whole function, so the copy into
 // them stores each word before it loads the next; the bucket of the result
 // is a local, which loads this ahead of it.

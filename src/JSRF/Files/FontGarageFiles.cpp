@@ -32,7 +32,6 @@ BOOL FileManager::initMarkFontOrDefault(UINT id) {
 
 // Address: 0x0002BFF0
 // Status: matching
-// Quality: stand-in (an inner test whose two arms return the same value, kept for the branch form)
 // Whether the Mark fonts are loaded. The inner test of id (the bound of getMarkFontOrDefault) has two
 // identical arms: VC7 drops it only when it merges the identical returns, after the point
 // where a plain `if (loaded) return TRUE; return FALSE;` (every spelling) becomes setne, so it
@@ -170,7 +169,7 @@ void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002C360
 // Status: matching
-// Quality: stand-in (one-case switches on i and on the id where an if is meant, and the first entry of each file reached at the raw offset 0x10)
+// Quality: stand-in (the model 0xD test as a one-case switch on i, where an if is meant: the if folds i to 13 in its body)
 // The order of the section and entry assignments in the states that start a section
 // decides which of the two (uninitialized on direct entry, sharing the home [esp+0x10])
 // gets which register: entry first except in states 20 and 23, as in readCarObj. The
@@ -210,7 +209,7 @@ BOOL FileManager::readGarage() {
 	case 2:
 		if (this->CacheHeldFile()) {
 			RelocateSection((FileSection *)reader.file);
-			reader.entry = (FileSectionEntry *)((BYTE *)reader.file + 0x10);
+			reader.entry = &((FileSection *)reader.file)->first;
 			reader.state = 4;
 		}
 		break;
@@ -306,7 +305,7 @@ BOOL FileManager::readGarage() {
 	case 0xE:
 		if (this->CacheHeldFile()) {
 			RelocateSection((FileSection *)reader.file);
-			reader.entry = (FileSectionEntry *)((BYTE *)reader.file + 0x10);
+			reader.entry = &((FileSection *)reader.file)->first;
 			reader.state = 0x10;
 		}
 		break;

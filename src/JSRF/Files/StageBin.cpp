@@ -734,13 +734,10 @@ StageBin::~StageBin() {
 
 // Address: 0x0006B390
 // Status: matching
-// Quality: stand-in (the same Create call written in both arms of a test of the mode, to keep the dead test, and the texture record's words read at raw offsets)
-// The original tests mode (a dead test eax, eax) before the call to
-// Create: the call is written in both arms of a test of mode, and VC7
-// merges the identical arms and leaves the test. The record fields are read
-// in the order model, extra, textureCount, mode (which gives the original's
-// registers and stack slots), the record is stepped past its terminating 0
-// after the loop, and the header pointer is a local named before the node.
+// The test of mode is kept with the same Create call in both arms: VC7 merges
+// identical arms and drops the test otherwise. The record fields are read in
+// the order model, extra, textureCount, mode, which gives the original's
+// registers and stack slots.
 // Loads model set modelSet from its records: each creates (or adds a
 // reference to) a model; the set keeps the list of its models.
 void StageBin::LoadModelSet(UINT modelSet, UINT * record) {

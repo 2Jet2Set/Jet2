@@ -62,8 +62,7 @@ struct CSysBoxRegionManager {
 	int                   used;         // 0x18, hits in the buffer so far
 
 	// Inline: the scalar deleting destructor 0x00066B80 releases the buffer
-	// Layout: stand-in (0x320 is a hundred hits)
-	CSysBoxRegionManager() : regions(NULL), regionsTail(&regions), members(NULL), membersTail(&members), buffer((AreaHit *)operator new(0x320)), used(0) { }
+	CSysBoxRegionManager() : regions(NULL), regionsTail(&regions), members(NULL), membersTail(&members), buffer((AreaHit *)operator new(sizeof(AreaHit) * 100)), used(0) { }
 	virtual ~CSysBoxRegionManager();
 
 	BoxArea * AddBoxRegion(AreaSource * source);

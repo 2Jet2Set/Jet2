@@ -12,13 +12,17 @@ void RelocateSection(FileSection * file);
 
 // Address: 0x00026170
 // Status: matching
-// Quality: stand-in (a goto from the state switch to a label behind it)
 BOOL FileManager::readCacheTableEntry() {
 	switch (this->cacheTableEntryReadState) {
 	case 0:
-		break;
+		this->cacheTableEntryReadState = this->BeginReadFromPath((char *)this->currentFileId, &this->cacheTableEntryBuf) ? 1 : 3;
 	case 1:
-		goto held;
+		if (!this->CacheHeldFile()) {
+			return FALSE;
+		}
+		this->cacheTableEntryReadDone = TRUE;
+		this->cacheTableEntryReadState = 2;
+		return TRUE;
 	case 2:
 		return TRUE;
 	case 3:
@@ -28,14 +32,6 @@ BOOL FileManager::readCacheTableEntry() {
 	default:
 		return FALSE;
 	}
-	this->cacheTableEntryReadState = this->BeginReadFromPath((char *)this->currentFileId, &this->cacheTableEntryBuf) ? 1 : 3;
-held:
-	if (!this->CacheHeldFile()) {
-		return FALSE;
-	}
-	this->cacheTableEntryReadDone = TRUE;
-	this->cacheTableEntryReadState = 2;
-	return TRUE;
 }
 
 // Address: 0x00026200
@@ -76,7 +72,6 @@ void FileManager::freeCacheTableEntry(UINT id) {
 
 // Address: 0x000262B0
 // Status: matching
-// Quality: stand-in (each path offset relocated through a pointer local cast over the entry)
 // Reads Cache<counter>.tbl and turns its offsets into pointers. A switch over the
 // state with the blocks in the original's order (2, then 0 falling into 1); the
 // success of BeginReadFromPath as the then-branch puts the failure after the final
@@ -129,7 +124,7 @@ SCacheTable * FileManager::getCacheTable(int id, UINT y, UINT z) {
 
 // Address: 0x000263C0
 // Status: matching
-// Quality: stand-in (each path offset relocated through a pointer local cast over the entry)
+// Quality: stand-in (the loop reads the count and paths of the void buffer through a cast on each pass, where the typed local would be used)
 // Reads DmCache<counter>.tbl the same way (the same table layout as SCacheTable).
 BOOL FileManager::readDmCacheTable() {
 	char pathBuf[260];
@@ -303,7 +298,6 @@ void * FileManager::getCarObj(UINT id, UINT y, UINT z) {
 
 // Address: 0x00026780
 // Status: matching
-// Quality: stand-in (the first entry of each file reached at the raw offset 0x10)
 // Reads CarObj<id>.bin and CarObj<id>.dat of the car objects: a state machine
 // of one step per call (the state is the member of the reader). Every section
 // of the files becomes a table in the car object; the sections of the .dat
@@ -344,7 +338,7 @@ BOOL FileManager::readCarObj() {
 	binHeld:
 		if (this->CacheHeldFile()) {
 			RelocateSection((FileSection *)reader.file);
-			reader.entry = (FileSectionEntry *)((BYTE *)reader.file + 0x10);
+			reader.entry = &((FileSection *)reader.file)->first;
 			reader.state = 4;
 		}
 		break;
@@ -547,7 +541,7 @@ BOOL FileManager::readCarObj() {
 	datHeld:
 		if (this->CacheHeldFile()) {
 			RelocateSection((FileSection *)reader.file);
-			reader.entry = (FileSectionEntry *)((BYTE *)reader.file + 0x10);
+			reader.entry = &((FileSection *)reader.file)->first;
 			reader.state = 0x1F;
 		}
 		break;
@@ -944,7 +938,6 @@ void FileManager::KeepPlayDemo(void * file) {
 
 // Address: 0x00027B00
 // Status: matching
-// Quality: stand-in (gotos from the state switch into the arms of the nested tests below it)
 // Reads the ending files: playdemo01.dat, then the texture file of the
 // language. The language switch has no default: the path is then unset.
 BOOL FileManager::readEnding() {
@@ -963,44 +956,40 @@ BOOL FileManager::readEnding() {
 		this->KeepPlayDemo(this->ending.file);
 		this->ending.state = 2;
 	case 2:
-		break;
+		switch (g_Language.Get()) {
+		case eLANGUAGE_JA:
+			wsprintf(path, "A:\\Media\\Ending\\tex_Jpn.dat");
+			break;
+		case eLANGUAGE_EN:
+			wsprintf(path, "A:\\Media\\Ending\\tex_Eng.dat");
+			break;
+		case eLANGUAGE_FR:
+			wsprintf(path, "A:\\Media\\Ending\\tex_Frn.dat");
+			break;
+		case eLANGUAGE_DE:
+			wsprintf(path, "A:\\Media\\Ending\\tex_Ger.dat");
+			break;
+		case eLANGUAGE_ES:
+			wsprintf(path, "A:\\Media\\Ending\\tex_Spa.dat");
+			break;
+		}
+		if (!this->BeginReadFromPath(path, &this->ending.texFile)) {
+			return FALSE;
+		}
+		this->ending.state = 3;
 	case 3:
-		goto texHeld;
+		if (!this->CacheHeldFile()) {
+			return FALSE;
+		}
+		this->MakeTexHandles(this->ending.texFile);
+		VirtualFree(this->ending.texFile, 0, MEM_RELEASE);
+		this->ending.state = 4;
 	case 4:
-		goto done;
+		this->ending.read = TRUE;
+		return TRUE;
 	default:
 		return FALSE;
 	}
-	switch (g_Language.Get()) {
-	case eLANGUAGE_JA:
-		wsprintf(path, "A:\\Media\\Ending\\tex_Jpn.dat");
-		break;
-	case eLANGUAGE_EN:
-		wsprintf(path, "A:\\Media\\Ending\\tex_Eng.dat");
-		break;
-	case eLANGUAGE_FR:
-		wsprintf(path, "A:\\Media\\Ending\\tex_Frn.dat");
-		break;
-	case eLANGUAGE_DE:
-		wsprintf(path, "A:\\Media\\Ending\\tex_Ger.dat");
-		break;
-	case eLANGUAGE_ES:
-		wsprintf(path, "A:\\Media\\Ending\\tex_Spa.dat");
-		break;
-	}
-	if (this->BeginReadFromPath(path, &this->ending.texFile)) {
-		this->ending.state = 3;
-	texHeld:
-		if (this->CacheHeldFile()) {
-			this->MakeTexHandles(this->ending.texFile);
-			VirtualFree(this->ending.texFile, 0, MEM_RELEASE);
-			this->ending.state = 4;
-		done:
-			this->ending.read = TRUE;
-			return TRUE;
-		}
-	}
-	return FALSE;
 }
 
 // The enemy records: the FileManager table at 0x278 (24 of 0x30 bytes), laid out like the

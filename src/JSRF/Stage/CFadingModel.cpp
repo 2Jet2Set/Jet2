@@ -8,21 +8,29 @@ that make them (0x000C4B70, 0x000C4BE0).
 #include "CFadingModel.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
+#include "../Effect/CMotionTrail.hpp" // EnemyFile
 
 struct SegmentHits;
 
+// The enemy file of the fading models: the table of models at 0x00 and the
+// table of animations at 0x18
+struct FadingModelFile {
+	Progress ** models;      // 0x00
+	BYTE        pad_0x04[0x14];
+	Motion **   animations;  // 0x18
+};
+
 // Address: 0x000C4510
 // Status: matching
-// Quality: stand-in (the enemy file is read as a table of untyped pointers, indexed 0 and 6)
 // Takes the model and the animation of the kind from the enemy file and, if
 // the mission manager (action 0xE8) exists, starts the effect of the kind at
 // the position of the matrix; kinds 2 and 3 start four and two more effects
 // that follow the model.
 CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT kind)
 	: CActBase(lpParent, ActID, Flags) {
-	void ** file = (void **)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
-	this->progress = ((Progress **)file[0])[g_fadingModelModels[kind]];
-	this->animation = (Motion *)((short **)file[6])[g_fadingModelAnimations[kind]];
+	FadingModelFile * file = (FadingModelFile *)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
+	this->progress = file->models[g_fadingModelModels[kind]];
+	this->animation = file->animations[g_fadingModelAnimations[kind]];
 	this->frame = 0.0f;
 	this->fade = 1.0f;
 	this->kind = kind;
@@ -133,12 +141,12 @@ inline void CFadingModel::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4850
 // Status: matching
-// Quality: stand-in (the model comes through a chain of casts over the enemy file)
 // A particle at the position that moves along the direction (turned a
 // quarter either way by the parity of the position).
 CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, float heading_MAYBE)
 	: CActBase(lpParent, ActID, Flags) {
-	this->model = ((Progress **)(*(void ***)FileGet(eFILETYPE_ENEMY, 5, 0, 0)))[4];
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
+	this->model = file->models[4];
 	this->position = *position;
 	this->tilt_MAYBE = 0;
 	this->spin_MAYBE = 0;
@@ -217,17 +225,18 @@ inline void CBouncingParticle::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4A90
 // Status: matching
-// Quality: stand-in (the hit is a private view of two different contact records, read by padded offsets)
 // Pushes the particle out of the contact and reflects its movement at the
 // normal, losing 30% of its speed.
-void CBouncingParticle::BounceOff(BounceHit * hit, BOOL stage) {
+void CBouncingParticle::BounceOff(void * hit, BOOL stage) {
 	D3DVECTOR * normal;
 	if (stage) {
-		vAdd(&this->position, &hit->stagePush);
-		normal = &hit->stageNormal;
+		SegmentStageHit * stageHit = (SegmentStageHit *)hit;
+		vAdd(&this->position, &stageHit->offset);
+		normal = &stageHit->normal;
 	} else {
-		vAdd(&this->position, &hit->objectPush);
-		normal = &hit->objectNormal;
+		SegmentObjectHit * objectHit = (SegmentObjectHit *)hit;
+		vAdd(&this->position, &objectHit->offset);
+		normal = &objectHit->normal;
 	}
 	D3DVECTOR direction = this->velocity;
 	direction.x = direction.x * this->speed;
@@ -268,10 +277,10 @@ void CBouncingParticle::Exec1Default() {
 		if (g_collisionManager.TraceSphere(&this->query.results, &this->position, 4.0f, &probe, 0xFFFF, -1)) {
 			int kind = g_collisionManager.NearestContact(&probe, &hit);
 			if (kind == 0) {
-				this->BounceOff((BounceHit *)hit, TRUE);
+				this->BounceOff(hit, TRUE);
 				this->bounced = 1;
 			} else {
-				this->BounceOff((BounceHit *)hit, FALSE);
+				this->BounceOff(hit, FALSE);
 				this->bounced = 1;
 			}
 		}

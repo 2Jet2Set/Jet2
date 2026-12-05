@@ -33,7 +33,6 @@ FileCheck, which take the other scratch register for their first value.
 
 void freeCurrentFile();
 void RelocateSection(FileSection * file);
-// Layout: stand-in (the enemy records are a DWORD array viewed as records through a cast)
 
 // Address: 0x000252E0
 // Status: matching
@@ -104,7 +103,6 @@ BOOL FileManager::QueueFile(eFILETYPE FileType, UINT dwFileId) {
 
 // Address: 0x00025400
 // Status: matching
-// Quality: stand-in (the path copies written out as byte loops storing through the difference of the two buffers, the compiled form of strcpy)
 // Finishes the read BeginReadFromPath started. A file that came from the disc
 // is written to the Z: drive (to a ~ file first, which stays until the copy is
 // done), so the next read finds it there.
@@ -117,13 +115,7 @@ BOOL FileManager::CacheHeldFile() {
 				if (this->pathFileShouldBeCached != 0) {
 					char * thisPath = this->pathFileName;
 					*thisPath = 'Z';
-					char * src = thisPath;
-					char c;
-					do {
-						c = *src;
-						src[pathBuf - thisPath] = c;
-						src++;
-					} while (c != '\0');
+					strcpy(pathBuf, thisPath);
 					strcat(pathBuf, "~");
 					HANDLE file = CreateFile(pathBuf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80, NULL);
 					this->file = file;
@@ -145,14 +137,7 @@ BOOL FileManager::CacheHeldFile() {
 				}
 			}
 			if (this->tempFileExists != 0) {
-				char * thisPath = this->pathFileName;
-				int diff = pathBuf - thisPath;
-				char c;
-				do {
-					c = *thisPath;
-					thisPath[diff] = c;
-					thisPath++;
-				} while (c != '\0');
+				strcpy(pathBuf, this->pathFileName);
 				strcat(pathBuf, "~");
 				DeleteFile(pathBuf);
 				this->tempFileExists = 0;
@@ -173,7 +158,6 @@ BOOL FileManager::CacheHeldFile() {
 
 // Address: 0x000255C0
 // Status: matching
-// Quality: stand-in (the path copy written out as a byte loop storing through the difference of the two buffers, the compiled form of strcpy)
 // Gives up the read: closes the file and deletes the Z: file and its ~ file.
 void FileManager::AbandonRead() {
 	char pathBuf[260];
@@ -181,13 +165,7 @@ void FileManager::AbandonRead() {
 		CloseHandle(this->file);
 		if (this->tempFileExists != 0) {
 			char * fname = this->pathFileName;
-			char * src = fname;
-			char c;
-			do {
-				c = *src;
-				src[pathBuf - fname] = c;
-				src++;
-			} while (c != '\0');
+			strcpy(pathBuf, fname);
 			strcat(pathBuf, "~");
 			DeleteFile(fname);
 			DeleteFile(pathBuf);
@@ -199,17 +177,10 @@ void FileManager::AbandonRead() {
 
 // Address: 0x00025640
 // Status: matching
-// Quality: stand-in (the path copy written out as a byte loop storing through the difference of the two buffers, the compiled form of strcpy)
 // Makes a directory on the Z: drive from a D: (or A:) path.
 BOOL FileManager::CacheCreateDirectory(char * lpcPath) {
 	char pathNameCache[260];
-	int diff = pathNameCache - lpcPath;
-	char c;
-	do {
-		c = *lpcPath;
-		lpcPath[diff] = c;
-		lpcPath++;
-	} while (c != '\0');
+	strcpy(pathNameCache, lpcPath);
 	pathNameCache[0] = 'Z';
 	return CreateDirectory(pathNameCache, NULL);
 }
@@ -285,18 +256,11 @@ UINT GetReadAttempts() {
 	return fileManager->readAttempts;
 }
 
-// Makes the Z: copy of a D: or A: directory path (the inlined loop of the
-// constructor, the literal is indexed directly).
-// Layout: stand-in (a second copy of CacheCreateDirectory with the copy loop written out, used beside the method in the same constructor)
+// Makes the Z: copy of a D: or A: directory path and creates it, for the
+// directories the constructor caches.
 inline void makeCacheDirectory(const char * path) {
 	char pathBuf[260];
-	int i = 0;
-	char c;
-	do {
-		c = path[i];
-		pathBuf[i] = c;
-		i++;
-	} while (c != '\0');
+	strcpy(pathBuf, path);
 	pathBuf[0] = 'Z';
 	CreateDirectory(pathBuf, NULL);
 }

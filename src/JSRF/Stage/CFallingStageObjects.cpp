@@ -10,11 +10,10 @@ constructor, and ends the object.
 
 // Address: 0x000A82D0
 // Status: matching
-// Quality: stand-in (the slot is cleared by a count of ten words where its size is meant)
 CPlayerSlots::CPlayerSlots(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags)
 	: CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	for (int i = 0; i < 32; i++) {
-		memset(&this->arr[i], 0, 10 * sizeof(DWORD));
+		memset(&this->arr[i], 0, sizeof(PlayerSetup));
 		memset(&this->perPlayer[i], 0, sizeof(SomePerPlayerObjMember));
 		memset(&this->perPlayer[i + 32], 0, sizeof(SomePerPlayerObjMember));
 		this->arr[i].member = &this->perPlayer[i];
@@ -29,7 +28,6 @@ CPlayerSlots::~CPlayerSlots() {
 
 // Address: 0x000A8370
 // Status: matching
-// Quality: stand-in (the globals of the second loop are reached by adding 0x141 and 0x21 to an action id)
 // Index-based loops reproduce the hoisted, biased pointers (+0x4c) of the
 // original; the store order of controller, reserved_MAYBE and charId_MAYBE picks that
 // bias. The id of the second loop steps with the loop (a recomputed id gives a
@@ -89,8 +87,8 @@ void CPlayerSlots::Exec0Default() {
 	if (players >= 2 && players <= 3) {
 		eACTID id = eACTID_SOMEPLAYERSTATE_MIN;
 		for (UINT k = 0; k < 4; k++) {
-			SomePerPlayerObjMember * src = (SomePerPlayerObjMember *)g_lpActMan->GetGlobal((eGLOBAL)(id + 0x141));
-			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(id + 0x21));
+			SomePerPlayerObjMember * src = (SomePerPlayerObjMember *)g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + k));
+			UINT charId = g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_ALSO_MAYBE + k));
 			if (src != NULL && charId != (UINT)-1) {
 				CActBase * mission;
 				if (g_lpActMan->GetAction(id) == NULL && (mission = g_lpActMan->GetAction(eACTID_MISSION)) != NULL && IsMissionSetUp()) {

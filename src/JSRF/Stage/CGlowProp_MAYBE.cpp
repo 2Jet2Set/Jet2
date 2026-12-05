@@ -18,7 +18,7 @@ static D3DVECTOR g_glowPropNearPoint = { 0.0f, 236.0f, -30.0f };
 
 // Address: 0x000F08E0
 // Status: matching
-CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, GlowPropRecord * record)
+CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
 	this->angles = record->angles;
@@ -109,8 +109,8 @@ inline void CGlowProp_MAYBE::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000F0C30
 // Status: matching
-void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, GlowPropRecords * record) {
-	GlowPropRecord * entry = record->entries;
+void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, PlacementList * record) {
+	PlacementRecord * entry = record->placements;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		new CGlowProp_MAYBE(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x8010, entry);
 	}

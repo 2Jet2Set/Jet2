@@ -48,9 +48,8 @@ CFileLoader::~CFileLoader() {
 
 // Address: 0x0007E180
 // Status: matching
-// Quality: stand-in (a test of this against NULL, folded away, keeps the two copies of the delete apart)
-// The test of this is folded away, but the break it leaves keeps the last copy of the delete after the switch and
-// stops the two copies merging.
+// The tests of this against NULL are folded away; the break keeps the last copy of the delete after the switch
+// apart from the copy in case 2.
 void CFileLoader::Exec0Default() {
 	switch (this->loadState) {
 	case 0:
@@ -74,8 +73,8 @@ void CFileLoader::Exec0Default() {
 			return;
 		}
 		if (this != NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+			this->SetDelete(this);
+			this->SetDeleteChild(this->m_lpChild);
 			return;
 		}
 		break;
@@ -83,9 +82,9 @@ void CFileLoader::Exec0Default() {
 		return;
 	}
 	if (this != NULL) {
-			this->SetDelete(this);
+		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
-		}
+	}
 }
 
 // Address: 0x0007E260

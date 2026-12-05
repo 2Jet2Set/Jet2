@@ -78,7 +78,7 @@ void CSysExitNameRegionManager::calledDuringExec() {
 			if (someVecsDirectionCheck((D3DVECTOR *)member, (D3DVECTOR *)region)) {
 				member->active = TRUE;
 				member->name = region->name;
-				member->nameParams_MAYBE = region->nameParams_MAYBE;
+				member->nameParams_MAYBE = *(D3DVECTOR *)&region->nameParam0_MAYBE;
 				break;
 			}
 			if (member->active) {

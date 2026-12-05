@@ -385,6 +385,7 @@ enum eGLOBAL {
 	eGLOBAL_SOMECHARID                     = 428,
 
 	eGLOBAL_SAVELOADERR                    = 434,
+	eGLOBAL_MARKDEFAULTLOADED_MAYBE        = 453,
 
 	eGLOBAL_ISENDING                       = 459,
 	eGLOBAL_TITLEMENUSELECTION             = 460,

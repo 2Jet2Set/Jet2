@@ -27,7 +27,6 @@ inline CSysRouteSectionManager::CSysRouteSectionManager() : regions(NULL), regio
 
 // Address: 0x00065CB0
 // Status: matching
-// Quality: stand-in (pointer locals for two of the corners, each used once, order the loads)
 // Adds a region made of the sections that the source lists. The low word of a source's kind says what it holds and the
 // top bit that it is inverted. Kind 0 gives the eight points of a box (two planes per quad), kinds 1 and 2 a volume; the
 // two volume cases are written twice, as in the original, and the original counts the sections with the parameter id
@@ -55,10 +54,8 @@ SectionRegion * CSysRouteSectionManager::AddSectionRegion(SectionSource * source
 			break;
 		case 0: {
 			D3DVECTOR * p = (D3DVECTOR *)sources[id].data;
-			D3DVECTOR * d = &p[3];
-			MakeTriangle((float *)&region->sections[id].planes[0], (float *)&p[0], (float *)d, (float *)&p[2]);
-			D3DVECTOR * b = &p[1];
-			MakeTriangle((float *)&region->sections[id].planes[1], (float *)&p[0], (float *)&p[2], (float *)b);
+			MakeTriangle((float *)&region->sections[id].planes[0], (float *)&p[0], (float *)&p[3], (float *)&p[2]);
+			MakeTriangle((float *)&region->sections[id].planes[1], (float *)&p[0], (float *)&p[2], (float *)&p[1]);
 			MakeTriangle((float *)&region->sections[id].planes[2], (float *)&p[4], (float *)&p[7], (float *)&p[6]);
 			MakeTriangle((float *)&region->sections[id].planes[3], (float *)&p[4], (float *)&p[6], (float *)&p[5]);
 			break;

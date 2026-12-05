@@ -3,8 +3,8 @@ The object 0x000BAC20-0x000BB4B7: the methods of CStageObjectManager
 (vtable 0x001CD9E0), two helpers, and the action CStageSpawnGroup (vtable
 0x001CDA20). The destructors 0x000BAC20 and 0x000BAE00 are
 empty (vtable store and a jump to ~CActBase); the scalar deleting destructors
-are generated with the vtables. DeleteCarGroupCars and AddCarToGroup are free functions that
-reach an CCarGroup by its action ID; they follow the class's methods.
+are generated with the vtables. DeleteCarGroupCars and AddCarToGroup reach a CCarGroup by its
+action ID and follow the class's other methods.
 
 Order. Each class is written constructor, destructor, members. Both constructors
 call a member defined behind them (the inline ClearChildren and MakeObjectsOfKind),
@@ -71,9 +71,8 @@ eACTID CStageObjectManager::SpawnFromRecord(UINT * record, UINT stageID, UINT un
 
 // Address: 0x000BAC60
 // Status: matching
-// Quality: stand-in (a stage object placement is filled in and handed over as a car group's spec by a cast)
 // Makes an CCarGroup (a set of cars on a track) for the id in the
-// first free one of the 20 slots; the placement it is given has the position
+// first free one of the 20 slots; the spec it is given has the position
 // and the angles zero and the scale one.
 int CStageObjectManager::AddCarSet(UINT id, int makeCars) {
 	int result = 0;
@@ -81,18 +80,18 @@ int CStageObjectManager::AddCarSet(UINT id, int makeCars) {
 		if (this->children[slot] == 0) {
 			result = g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECTSET_MAYBE_MIN, eACTID_STAGEOBJECTSET_MAYBE_MAX);
 			this->children[slot] = (eACTID)result;
-			StageObjectPlacement placement;
-			placement.position.x = 0.0f;
-			placement.position.y = 0.0f;
-			placement.position.z = 0.0f;
-			placement.angles[0] = 0;
-			placement.angles[1] = 0;
-			placement.angles[2] = 0;
-			placement.scale[0] = 1.0f;
-			placement.scale[1] = 1.0f;
-			placement.scale[2] = 1.0f;
-			placement.id = id;
-			new CCarGroup(this, (eACTID)result, (eACTFLAG)4, (CarGroupSpec *)&placement, makeCars);
+			CarGroupSpec spec;
+			spec.position.x = 0.0f;
+			spec.position.y = 0.0f;
+			spec.position.z = 0.0f;
+			spec.angles[0] = 0;
+			spec.angles[1] = 0;
+			spec.angles[2] = 0;
+			spec.scale[0] = 1.0f;
+			spec.scale[1] = 1.0f;
+			spec.scale[2] = 1.0f;
+			spec.id = id;
+			new CCarGroup(this, (eACTID)result, (eACTFLAG)4, &spec, makeCars);
 			break;
 		}
 	}
@@ -113,11 +112,8 @@ void CStageObjectManager::ForgetAction(eACTID ActID) {
 
 // Address: 0x000BAD80
 // Status: matching
-// Quality: stand-in (a stdcall free function where the callers have a member of the manager)
-// Symbol: ?DeleteCarGroupCars@@YGXW4eACTID@@@Z
-// A folded body: CMission calls the identical thiscall member of the manager
-// class (CMission), which the linker folded into this function.
-void __stdcall DeleteCarGroupCars(eACTID ActID) {
+// Deletes the cars of the CCarGroup with this action ID, unless it has no track.
+void CStageObjectManager::DeleteCarGroupCars(eACTID ActID) {
 	CCarGroup * owner = (CCarGroup *)g_lpActMan->GetAction(ActID);
 	if (owner != NULL && !(owner->flags & 0x80000000)) {
 		owner->DeleteAllCars();
@@ -126,11 +122,8 @@ void __stdcall DeleteCarGroupCars(eACTID ActID) {
 
 // Address: 0x000BADB0
 // Status: matching
-// Quality: stand-in (a stdcall free function where the callers have a member of the manager)
-// Symbol: ?AddCarToGroup@@YGHW4eACTID@@IIMM@Z
-// A folded body: CMission calls the identical thiscall member of the manager
-// class (CMission), which the linker folded into this function.
-int __stdcall AddCarToGroup(eACTID ActID, UINT flags, UINT id, float startDistance, float speed) {
+// Makes a car for the CCarGroup with this action ID; 0 without one.
+int CStageObjectManager::AddCarToGroup(eACTID ActID, UINT flags, UINT id, float startDistance, float speed) {
 	int result = 0;
 	CCarGroup * owner = (CCarGroup *)g_lpActMan->GetAction(ActID);
 	if (owner != NULL && !(owner->flags & 0x80000000)) {

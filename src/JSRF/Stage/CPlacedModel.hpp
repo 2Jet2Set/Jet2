@@ -15,11 +15,11 @@ animation with a collision sphere and an object collision.
 #include "../Player/CPlayer.hpp" // ColliderSphere, ColliderSphereQuery
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Player/Motion.hpp"
+#include "../Actor/CFlock.hpp" // Angles
 
 
 // What the effect reads of the file FileGet(eFILETYPE_ENEMY, 0x11, 0, 0)
 // returns
-// Layout: stand-in (a padded view of the enemy file's header, declared again for this reader)
 struct PlacedModelFile {
 	Progress * *  models;       // 0x00
 	BYTE          pad_0x04[0x14];
@@ -28,32 +28,24 @@ struct PlacedModelFile {
 	CollisionTreeNode * *      collisions;   // 0x20
 };
 
-// The angles of the effect (for RotateCoord)
-struct EffectAngles {
-	int x;
-	int y;
-	int z;
-};
-
-// A placement of the effect (0x1C bytes)
-struct EffectPlacement {
+// A placement of the effect or of a glow prop (0x1C bytes)
+struct PlacementRecord {
 	D3DVECTOR position;     // 0x00
-	EffectAngles angles; // 0x0C
+	Angles angles; // 0x0C
 	DWORD     unused_0x18;
 };
 
-// What the factory reads of its parameters
-// Layout: stand-in (a padded view of the record list, the same shape as GlowPropRecords)
+// What the factories read of their parameters
 struct PlacementList {
 	BYTE                    pad_0x00[0x0C];
 	UINT                    count;       // 0x0C
-	EffectPlacement * placements;  // 0x10
+	PlacementRecord * placements;  // 0x10
 };
 
 // The effect (0xA0 bytes)
 struct CPlacedModel : CActBase {
 	D3DVECTOR                position;    // 0x44
-	EffectAngles       angles;      // 0x50
+	Angles       angles;      // 0x50
 	BYTE                     pad_0x5C[4];
 	int                      counter;     // 0x60
 	Progress *               model;       // 0x64
@@ -63,7 +55,7 @@ struct CPlacedModel : CActBase {
 	ObjectCollisionEntry objectCollision; // 0x74
 	ColliderSphereQuery      query;       // 0x7C, the collider is at 0x84
 
-	CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, EffectPlacement * placement);
+	CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement);
 	virtual ~CPlacedModel();                                // 0x000D5FA0, scalar deleting destructor 0x000D62A0
 	virtual void Exec0Default();                            // 0x000D6020
 	virtual void Exec1Default();                            // 0x000D6090

@@ -218,7 +218,7 @@ CDemoCamera::~CDemoCamera() {
 
 // Address: 0x0007AF90
 // Status: matching
-// Quality: stand-in (the player's members reached at raw offsets 0x8D4, 0xCA4 and 0xCC0, and the camera blocks passed as float and DWORD arrays)
+// Quality: stand-in (the camera blocks passed as float and DWORD arrays)
 // The empty-looking test of flag 8 holds an inline `nop` (the original has
 // test/je over a single nop). The __asm block is also why `this` lives in a
 // stack slot reloaded at every use and the flags are cleared only after the
@@ -235,7 +235,7 @@ CDemoCamera::~CDemoCamera() {
 // the average position of the players they select.
 #define ENTRY (((DemoCamEntry *)this->entries)[this->entry])
 #define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
-#define PLAYER_POS(act) ((float *)((BYTE *)(act) + 0xCA4))
+#define PLAYER_POS(act) (&((CPlayer *)(act))->position.x)
 void CDemoCamera::Exec0Default() {
 	DemoCameraPose camera;
 	float sum[3];
@@ -263,14 +263,14 @@ void CDemoCamera::Exec0Default() {
 		if (manager) {
 			CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, ENTRY.mode));
 			if (player) {
-				CActBase * target = g_lpActMan->GetAction(*(eACTID *)((BYTE *)player + 0x8D4));
+				CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 				if (target) {
 					if (ENTRY.flags & 1) SetTranslateTransformedCoord(PLAYER_POS(target));
 					if (ENTRY.flags & 2) g_lpActMan->EnableSomeExtraDrawListCode();
 					if (ENTRY.flags & 8) {
 						__asm nop
 					}
-					if (ENTRY.flags & 4) RotateY(*(int *)((BYTE *)target + 0xCC0));
+					if (ENTRY.flags & 4) RotateY(((CPlayer *)target)->angleY);
 					followedOk = TRUE;
 				}
 			}
@@ -322,7 +322,7 @@ void CDemoCamera::Exec0Default() {
 			if (ENTRY.flags & 0x10) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 0));
 				if (player) {
-					CActBase * target = g_lpActMan->GetAction(*(eACTID *)((BYTE *)player + 0x8D4));
+					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						sum[0] = PLAYER_POS(target)[0];
 						sum[1] = PLAYER_POS(target)[1];
@@ -335,7 +335,7 @@ void CDemoCamera::Exec0Default() {
 			if (ENTRY.flags & 0x20) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 1));
 				if (player) {
-					CActBase * target = g_lpActMan->GetAction(*(eACTID *)((BYTE *)player + 0x8D4));
+					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
 						mask |= 0x20;
@@ -348,7 +348,7 @@ void CDemoCamera::Exec0Default() {
 			if (ENTRY.flags & 0x40) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 2));
 				if (player) {
-					CActBase * target = g_lpActMan->GetAction(*(eACTID *)((BYTE *)player + 0x8D4));
+					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
 						mask |= 0x40;
@@ -361,7 +361,7 @@ void CDemoCamera::Exec0Default() {
 			if (ENTRY.flags & 0x80) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 3));
 				if (player) {
-					CActBase * target = g_lpActMan->GetAction(*(eACTID *)((BYTE *)player + 0x8D4));
+					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
 						mask |= 0x80;

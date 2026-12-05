@@ -599,9 +599,10 @@ void CStageHitObject::UpdateSimple() {
 // Status: matching
 // Quality: stand-in (a float local read once only changes the order of two later loads)
 // The float local inY (read once, in the bounce of velocity.y) only renumbers
-// VC7's temporaries: without it the friction products at the end of state 3
-// load data.friction before velocity.x/z (`fld [esi+0x244]`), where the
-// original loads the velocity first.
+// VC7's temporaries. Without it the first load of the bounce is the field at
+// 0x244 where the original loads 0x368 first. With the friction products taken
+// through a float local each, that load matches and the first difference is
+// the product, which the original multiplies by the friction field in memory.
 // In state 1 the first touching contact of the stage sets the speed from its
 // normal (clamped to 2.0) and the object goes to state 3; in state 3 a
 // contact with the stage bounces the object off the plane of the triangle.
@@ -690,7 +691,6 @@ void CStageHitObject::ResolveContact() {
 
 // Address: 0x000B97E0
 // Status: matching
-// Quality: stand-in (the state (3 or 7) is computed from the flag bits as the compiler's branch-free select)
 void CStageHitObject::ReboundFromContact() {
 	switch (this->state) {
 	case 1:
@@ -727,7 +727,11 @@ void CStageHitObject::ReboundFromContact() {
 					if (!(this->flags & 0x40000000)) {
 						this->shown = this->model2;
 					}
-					this->state = (this->data.flags & 0x800000 | 0x600000) >> 21;
+					if (this->data.flags & 0x800000) {
+						this->state = 7;
+					} else {
+						this->state = 3;
+					}
 					if (this->data.effect != -1) {
 						this->soundHandle = PlayObjectSound(this->fileIndex, 0, this->data.effect, &this->position, this->soundHandle);
 					}

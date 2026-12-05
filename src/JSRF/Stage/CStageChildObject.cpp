@@ -9,12 +9,6 @@ Object 0x000B7170-0x000B822D: the action CStageChildObject (vtable 0x001CD950).
 
 // Address: 0x000B7170
 // Status: matching
-// Quality: stand-in (a float local assigned for each angle in turn only delays the multiply)
-// The base angles go through the float local `degrees`: written directly,
-// VC7 issues the first `fmul` by 182.04445 before popping the FileGet
-// arguments and stores baseAngles[0] after loading the next angle (as in
-// Exec0Default 0xB7870). A loop instead of the three statements puts the first
-// fld after the stores.
 // Copies the placement and the record it selects, and makes the model, its
 // motions and a collision sphere. Without a placement or a model the action
 // deletes itself.
@@ -101,14 +95,6 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 
 // Address: 0x000B7870
 // Status: matching
-// Quality: stand-in (float locals for the angle and the spin rate are there for the order of the loads)
-// The float local `degrees` in the set-up loop of state 0 is load-bearing: it
-// both delays the `fmul` by 182.04445 behind the scale load and, by renumbering
-// VC7's temporaries, gives the velocity + position sums of state 3 the
-// original's operand order (x: v+p, y: v+p, z: p+v), which no spelling of the
-// sums themselves changes. Also needed: a counted loop for the parent's angles
-// (keeps VC7 from reusing the incremented frame counter), a float local
-// between the two constants of the spin, and FAbs before Cos.
 // The states: 0 sets the object up at its placement; 1 waits until the
 // parent was hit and then follows it (2, for the record's frame count) or goes
 // off at once (3); 3 lets the object fall and turn towards rest, and when it
@@ -295,13 +281,6 @@ void CStageChildObject::Exec0Default() {
 
 // Address: 0x000B7FE0
 // Status: matching
-// Quality: stand-in (the same call stands in both arms of the frame test to keep a branch)
-// State 1 calls InheritParentMotion in both arms of the frame test: VC7 merges the two
-// calls (hoisting `mov ecx, esi` above the `ja`) and keeps a real branch, where
-// one call after the if/else lets it turn the two state stores into a
-// branch-free select, which also takes ebx and moves its push into the
-// prologue (the original pushes ebx only around the reflection block). The
-// unsigned `<= 0` gives the original's `ja`; `== 0` gives `jne`.
 // In state 1 the object waits for the parent to be hit (bit 31 of the
 // parent's flags) and then starts (2 or 3). In state 3 a contact with the
 // stage or with something solid pushes the object out of it, bounces it off

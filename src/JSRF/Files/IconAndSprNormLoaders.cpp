@@ -475,7 +475,6 @@ BOOL FileManager::initSprNorm(UINT id) {
 
 // Address: 0x00034830
 // Status: matching
-// Quality: stand-in (an inner test whose two arms return the same value, kept for the branch form)
 // Check of the SprNorm files: whether they are loaded.
 // The original tests and branches (test; je; mov eax, 1; ret; xor eax, eax; ret) where every
 // single test compiles to setne. The inner test on id with two identical returns gives it
@@ -512,7 +511,7 @@ void * FileManager::getSprNorm(UINT id, UINT y, UINT z) {
 
 // Address: 0x000348A0
 // Status: matching
-// Quality: stand-in (a dead test of the state with a goto into its block, the table allocated and cleared by the number 0x28, not by sizeof, and a cast written twice)
+// Quality: stand-in (a dead test of the state with a goto into its block)
 // The test in state 0x14 is dead, and keeps the zero of the store from being hoisted to the switch head.
 // Reader of the SprNorm files (D:\Media\Disp\SprNorm<language>.bin and .dat, or the plain
 // SprNorm.bin and .dat for the other languages): the .bin holds the sprite data, one entry
@@ -537,8 +536,8 @@ BOOL FileManager::readSprNorm() {
 		if (this->sprNormLoaded != NULL) {
 			this->sprNormReadState = 0x14;
 		} else {
-			this->sprNormPending = (SprNormFiles *)operator new(0x28);
-			memset(this->sprNormPending, 0, 0x28);
+			this->sprNormPending = (SprNormFiles *)operator new(sizeof(SprNormFiles));
+			memset(this->sprNormPending, 0, sizeof(SprNormFiles));
 			this->sprNormReadState = 1;
 		}
 		break;
@@ -687,7 +686,7 @@ BOOL FileManager::readSprNorm() {
 			}
 			sized = (FileSectionEntry *)sized->next;
 		}
-		g_drawFactory->CreateEntryList(total, 0, (CBufferEntryList * *)(CBufferEntryList **)&this->sprNormPending->device);
+		g_drawFactory->CreateEntryList(total, 0, (CBufferEntryList **)&this->sprNormPending->device);
 		for (UINT i = 0; i < section->count; i++) {
 			if (entry->size != 0) {
 				void * nodes = (void *)(entry->offset + 0x10);

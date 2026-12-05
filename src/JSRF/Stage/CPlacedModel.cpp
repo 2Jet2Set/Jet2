@@ -22,7 +22,7 @@ static ColliderSphere g_placedModelSphere = { g_placedModelSpheres, 6, { 0.0f, 3
 
 // Address: 0x000D5E60
 // Status: matching
-CPlacedModel::CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, EffectPlacement * placement)
+CPlacedModel::CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = placement->position;
 	this->angles = placement->angles;
@@ -127,7 +127,7 @@ void CPlacedModel::DrawListFreezeCam(unsigned phase) {
 // Makes an effect for each placement of the record.
 void __cdecl MakePlacements(CActBase * parent, PlacementList * list) {
 	UINT i;
-	EffectPlacement * placement = list->placements;
+	PlacementRecord * placement = list->placements;
 	for (i = 0; i < list->count; i++, placement++) {
 		new CPlacedModel(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, placement);
 	}

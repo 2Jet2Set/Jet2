@@ -84,7 +84,6 @@ LoadedSharedAnims * FileManager::GetLoadedSharedAnims(UINT id) {
 
 // Address: 0x00031560
 // Status: matching
-// Quality: stand-in (the motion data taken at a bare + 8 past its entry, and the table bounds as bare numbers)
 // Relocates the animations file (D:\Media\Player\<size>.bin) of a size class: four
 // sections, each a table of entries (the offsets in the entries become
 // pointers): the first and the fourth hold one block (kept at 0x530 and 0x534
@@ -165,7 +164,6 @@ void FileManager::ParseSharedAnims(void * buf, LoadedSharedAnims * anims) {
 
 // Address: 0x00031750
 // Status: matching
-// Quality: stand-in (the motion data taken at a bare + 8 past its entry, and the table bounds as bare numbers)
 // Relocates the .bin of a player (D:\Media\Player\<name>.bin): the same four
 // sections as the animations file, kept at 0x640, 0x644, 0x11C and 0x648 of the
 // record; the first and the fourth sections are laid out as in the animations

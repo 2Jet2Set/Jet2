@@ -428,9 +428,6 @@ char ** g_saveFileItemNames[5] = { g_memoryUnitNamesJapanese, g_memoryUnitNamesE
 int g_memoryUnitSlots_MAYBE[8][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 2, 0 }, { 2, 1 }, { 3, 0 }, { 3, 1 } };
 
 // The texture keys of a Progress being created live in the scratch pad.
-// Layout: stand-in (the scratch pad reached through a cast macro)
-#define TEXTURE_KEYS ((ProgressTextureKey *)&g_scratchPad)
-
 // Address: 0x00047160
 // Status: matching
 // Quality: stand-in (texture records stepped by a bare 0x14 through a byte pointer)
@@ -447,12 +444,12 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 		for (UINT j = 0; j < textureCount; j++) {
 			UINT k;
 			for (k = 0; k < keyCount; k++) {
-				if (texture == TEXTURE_KEYS[k].texture) {
+				if (texture == ((ProgressTextureKey *)&g_scratchPad)[k].texture) {
 					goto found;
 				}
 			}
-			TEXTURE_KEYS[keyCount].texture = texture;
-			TEXTURE_KEYS[keyCount].key = CreateGLHandle(texture);
+			((ProgressTextureKey *)&g_scratchPad)[keyCount].texture = texture;
+			((ProgressTextureKey *)&g_scratchPad)[keyCount].key = CreateGLHandle(texture);
 			keyCount++;
 		found:
 			texture += 0x14;
@@ -461,7 +458,7 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 	if (keyCount > 0) {
 		this->textureKeys = new DWORD[keyCount];
 		this->textureKeyCount = keyCount;
-		ProgressTextureKey * key = TEXTURE_KEYS;
+		ProgressTextureKey * key = (ProgressTextureKey *)&g_scratchPad;
 		for (UINT i = 0; i < keyCount; i++, key++) {
 			this->textureKeys[i] = key->key;
 		}
@@ -470,7 +467,7 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 
 // Address: 0x00047230
 // Status: matching
-// Quality: stand-in (texture records indexed by a bare 0x14, and the part sphere copied as four DWORDs into a bare 0x10 allocation)
+// Quality: stand-in (texture records indexed by a bare 0x14 through a byte pointer)
 // Copies the parts of a node into its mesh with the texture keys collected by
 // CollectTextures; a node without parts gets one covering the whole model.
 void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
@@ -480,8 +477,8 @@ void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
 		mesh->parts->texture = -1;
 		if (node->textures != NULL) {
 			for (UINT i = 0; i < this->textureKeyCount; i++) {
-				if (node->textures == TEXTURE_KEYS[i].texture) {
-					mesh->parts->texture = TEXTURE_KEYS[i].key;
+				if (node->textures == ((ProgressTextureKey *)&g_scratchPad)[i].texture) {
+					mesh->parts->texture = ((ProgressTextureKey *)&g_scratchPad)[i].key;
 				}
 			}
 		}
@@ -513,19 +510,15 @@ void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
 			if (node->textures != NULL) {
 				BYTE * texture = node->textures + part->texture * 0x14;
 				for (UINT j = 0; j < this->textureKeyCount; j++) {
-					if (texture == TEXTURE_KEYS[j].texture) {
-						mesh->parts[i].texture = TEXTURE_KEYS[j].key;
+					if (texture == ((ProgressTextureKey *)&g_scratchPad)[j].texture) {
+						mesh->parts[i].texture = ((ProgressTextureKey *)&g_scratchPad)[j].key;
 					}
 				}
 			}
 			if (part->partSphere != NULL) {
-				DWORD * copy = (DWORD *)operator new(0x10);
+				D3DVECTOR4 * copy = (D3DVECTOR4 *)operator new(sizeof(D3DVECTOR4));
 				mesh->parts[i].partSphere = copy;
-				DWORD * source = (DWORD *)part->partSphere;
-				copy[0] = source[0];
-				copy[1] = source[1];
-				copy[2] = source[2];
-				copy[3] = source[3];
+				*copy = *(D3DVECTOR4 *)part->partSphere;
 			}
 		}
 	} else {
@@ -862,7 +855,7 @@ void Progress::DrawMeshesAt(ProgressMatrix * matrices, int function) {
 
 // Address: 0x00047C30
 // Status: matching
-// Quality: stand-in (the translation row copied as DWORDs through casts)
+// Quality: stand-in (the translation row copied as four words through casts; float assignments and a D3DVECTOR4 copy give other code)
 // As DrawFlat with the matrices given and the draw function at 0x64.
 void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 	ProgressMesh * meshes = this->meshes;
@@ -884,10 +877,10 @@ void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 		if (meshes->colouredEntry != 0) {
 			LoadMatrix(matrices[i].m);
 			float t[4];
-			t[0] = matrices[i].m[12];
-			t[1] = matrices[i].m[13];
+			((DWORD *)t)[0] = ((DWORD *)matrices[i].m)[12];
+			((DWORD *)t)[1] = ((DWORD *)matrices[i].m)[13];
 			((DWORD *)t)[2] = ((DWORD *)matrices[i].m)[14];
-			t[3] = matrices[i].m[15];
+			((DWORD *)t)[3] = ((DWORD *)matrices[i].m)[15];
 			t[2] += this->height;
 			SetTranslate(t);
 			(this->*drawEntry)(meshes->colouredEntry);
@@ -1237,7 +1230,7 @@ void Progress::DrawMode0(Motion * anim, float frame) {
 
 // Address: 0x00048690
 // Status: matching
-// Quality: stand-in (the colour copied as DWORDs through casts)
+// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 1: unlit, texture stage 1 from stage1Key with the operation
 // stage1Operation and constant colour stage1Colour (alpha raised by stage1AlphaOffset), through
 // the device or, with flag 0x40, the vertex shader context at CMusashi 0x530.
@@ -1339,7 +1332,7 @@ void Progress::DrawMode2(Motion * anim, float frame) {
 
 // Address: 0x000489E0
 // Status: matching
-// Quality: stand-in (the colour copied as DWORDs through casts)
+// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 3 and 4: through a vertex shader context of shaderIndex (4 with
 // texture stage 1 for kind 4, else 8 when lit, else 0), each part of
 // secondMesh with its material colour and texture.
@@ -1424,7 +1417,6 @@ void Progress::DrawMode3(Motion * anim, float frame) {
 
 // Address: 0x00048DB0
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast)
 // Draw table 5: each part of secondMesh through a vertex shader context of
 // shaderIndex picked by its material (CMGameGL slot 0x1BC): the low nibble of
 // byte 6 selects the pass (0 blended, 1-4 and 5 with texture stage 1, 6
@@ -1454,7 +1446,7 @@ void Progress::DrawMode5(Motion * anim, float frame) {
 			DWORD material[5];
 			g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
 			BOOL stage1 = FALSE;
-			UINT bits = ((BYTE *)material)[6];
+			UINT bits = (material[1] >> 16) & 0xFF;
 			UINT mode = bits & 0xF;
 			UINT blend = bits >> 4 & 0xF;
 			float uv[8] = {
@@ -1684,7 +1676,7 @@ void Progress::DrawAtMode0(Progress * other) {
 
 // Address: 0x000498B0
 // Status: matching
-// Quality: stand-in (the colour copied as DWORDs through casts)
+// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 2 entry 1: as DrawMode1 at the matrices of another Progress
 // (vertex shader context at CMusashi 0x524).
 void Progress::DrawAtMode1(Progress * other) {
@@ -1757,7 +1749,7 @@ void Progress::DrawAtMode2(Progress * other) {
 
 // Address: 0x00049B20
 // Status: matching
-// Quality: stand-in (the colour copied as DWORDs through casts)
+// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 2 entries 3 and 4: as DrawMode3 at the matrix of another
 // Progress, without the matrix constants.
 void Progress::DrawAtMode3(Progress * other) {
@@ -1831,7 +1823,6 @@ void Progress::DrawAtMode3(Progress * other) {
 
 // Address: 0x00049E80
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast)
 // Draw table 2 entry 5: as DrawMode5 at the matrix of another Progress,
 // without the matrix constants. The body runs to 0x0004A694.
 void Progress::DrawAtMode5(Progress * other) {
@@ -1849,7 +1840,7 @@ void Progress::DrawAtMode5(Progress * other) {
 			DWORD material[5];
 			g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
 			BOOL stage1 = FALSE;
-			UINT bits = ((BYTE *)material)[6];
+			UINT bits = (material[1] >> 16) & 0xFF;
 			UINT mode = bits & 0xF;
 			UINT blend = bits >> 4 & 0xF;
 			float uv[8] = {

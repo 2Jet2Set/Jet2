@@ -11,23 +11,10 @@ plays two animations and is drawn with the parts of its model posed.
 #include "../Effect/FlyingPiece.hpp" // RotateCoord
 #include "../Event/Action.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
-
-// Where the action stands and how it is turned (0x1C bytes)
-struct GlowPropRecord {
-	D3DVECTOR  position;   // 0x00
-	Angles angles;     // 0x0C
-	UINT       unused_0x18;
-};
-// Layout: stand-in (a padded view of the record list, the same shape as PlacementList)
-struct GlowPropRecords {
-	BYTE                 pad_0x00[0x0C];
-	UINT                 count;     // 0x0C
-	GlowPropRecord * entries;   // 0x10
-};
+#include "CPlacedModel.hpp" // PlacementRecord, PlacementList
 
 // What the action reads of the file FileGet(eFILETYPE_ENEMY, 0x15, 0, 0)
 // returns: the models at 0x00 and the table of the animations at 0x18
-// Layout: stand-in (a padded view of the enemy file's header, declared again for this reader)
 struct GlowPropFile {
 	EnemyModel * *  models;       // 0x00
 	BYTE                   pad_0x04[0x14];
@@ -43,7 +30,7 @@ struct CGlowProp_MAYBE : CActBase {
 	float                   frames[2];   // 0x68
 	int                     effects[2];  // 0x70, handles of CEffectManager::CreateEffect
 
-	CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, GlowPropRecord * record);   // 0x000F08E0
+	CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * record);   // 0x000F08E0
 	virtual ~CGlowProp_MAYBE();                                // 0x000F0A40, scalar deleting destructor 0x000F0CD0
 	virtual void Exec0Default();                            // 0x000F0AC0
 	virtual void DrawListDefault(unsigned phase);         // 0x000F0B00

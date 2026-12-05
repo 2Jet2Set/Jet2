@@ -236,11 +236,10 @@ DWORD CSaveData::GetSpawnPosIndex() {
 
 // Address: 0x00039CB0
 // Status: matching
-// Quality: stand-in (the global's id is a bare 0x151 added to the character and cast to the enum)
 void CSaveData::UnlockCharacter(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20) {
 		m_SaveData.m_dwUnlockedChars |= 1 << CharId;
-		g_lpActMan->SetGlobal((eGLOBAL)(CharId + 0x151), 0xffffffff);
+		g_lpActMan->SetGlobal((eGLOBAL)(CharId + eGLOBAL_SOMESTAMINA_BASE), 0xffffffff);
 	}
 }
 
@@ -726,15 +725,13 @@ void CSaveData::IncreasePlaytime() {
 
 // Address: 0x0003A910
 // Status: matching
-// Quality: stand-in (the key's size written 0x50 beside a sizeof)
 DWORD CSaveData::GetSaveDataSize() {
-	// 0x50 byte key + 0x3508 actual save data + 0x8 extra (why extra?)
-	return 0x50 + sizeof this->m_SaveData + 0x8;
+	// The key, the save data, and 8 more bytes (why extra?)
+	return sizeof(SSaveKey) + sizeof this->m_SaveData + 0x8;
 }
 
 // Address: 0x0003A920
 // Status: matching
-// Quality: stand-in (the checksum compared through byte offsets stepped by four, the scratch pad indexed as bytes, and the data size a bare 0x3510)
 // The bit permutation is a loop (unrolled by VC7, computed in 32 bits before the bounds
 // check, with key.m_ucBit[7..4] hoisted to stack temporaries); written as one expression
 // it is sunk into the if and narrowed to byte operations.
@@ -775,20 +772,18 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 		for (UINT k = 0; k < 8; k++) {
 			dwOut = (dwOut << 1) | (dwRotated >> key.m_ucBit[7 - k] & 1);
 		}
-		if (dwDest < 0x3510) {
-			((BYTE *)&g_scratchPad)[dwDest] = (BYTE)dwOut;
+		if (dwDest < sizeof(sdData) + 8) {
+			g_scratchPad.whole[dwDest] = (BYTE)dwOut;
 		}
 		i++;
-	} while (i < 0x3510);
+	} while (i < sizeof(sdData) + 8);
 
 	// Verify against key
-	i = 0;
-	do {
-		if (*(DWORD *)((BYTE *)adwChecksum + i) != *(DWORD *)((BYTE *)&key + i)) {
+	for (i = 0; i < 8; i++) {
+		if (adwChecksum[i] != key.m_dwChecksum[i]) {
 			return TRUE;
 		}
-		i += 4;
-	} while (i < 0x20);
+	}
 
 	// Load in from scratch space
 	m_SaveData = g_scratchPad.saveData;
@@ -805,7 +800,6 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 
 // Address: 0x0003AB60
 // Status: matching
-// Quality: stand-in (the data size written as a bare 0x3510)
 void CSaveData::Encode(void * lpvOutSaveData) {
 	UINT i;
 	BYTE * lpbData = (BYTE *)lpvOutSaveData + sizeof(SSaveKey);
@@ -853,7 +847,7 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 		UINT dwLane = i & 7;
 		UINT dwSource = key.m_ucLane[dwLane] + (i >> 3) * 8;
 		UINT dwByte;
-		if (dwSource < 0x3510) {
+		if (dwSource < sizeof(sdData) + 8) {
 			dwByte = *((BYTE *)&m_SaveData + dwSource);
 		} else {
 			dwByte = 0;
@@ -886,7 +880,7 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 
 		lpbData[i] = (BYTE)dwRotated;
 		i++;
-	} while (i < 0x3510);
+	} while (i < sizeof(sdData) + 8);
 
 	// Write out the key up front
 	*(SSaveKey *)lpvOutSaveData = key;

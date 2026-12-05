@@ -305,7 +305,7 @@ void * FileManager::getEvent(UINT id, UINT y, UINT z) {
 
 // Address: 0x00028C60
 // Status: matching
-// Quality: stand-in (three of the count tests go through BOOL locals, for the operand order of one strcpy; the actors sized by the number 300, not by sizeof, and the speeds written through a UINT cast)
+// Quality: stand-in (three of the count tests go through BOOL locals, for the operand order of one strcpy; the speeds written through a UINT cast)
 // Builds the scene of an event (EventInfo) from the contents of its .dat file: a header
 // (duration, the actors), then for each actor the tables of paths, animations, follows
 // and other tracks, and after the actors the tables of the scene itself and the names
@@ -330,8 +330,8 @@ static void parseEventDatScene_LTCG(UINT * fileBuf, EventInfo * eventInfo, eLANG
 	eventInfo->unusedA_MAYBE = *filePos++;
 	eventInfo->keepOtherUseFrom_MAYBE = *filePos++;
 	eventInfo->actorCnt = *filePos++;
-	eventInfo->actors = (Actor *)operator new(eventInfo->actorCnt * 300);
-	memset(eventInfo->actors, 0, eventInfo->actorCnt * 300);
+	eventInfo->actors = (Actor *)operator new(eventInfo->actorCnt * sizeof(Actor));
+	memset(eventInfo->actors, 0, eventInfo->actorCnt * sizeof(Actor));
 	for (i = 0; i < eventInfo->actorCnt; i++) {
 		Actor * actor = &eventInfo->actors[i];
 		actor->type_MAYBE = *filePos++;
@@ -795,7 +795,6 @@ static void parseEventDatDialogue_LTCG(EventInfo * info, UINT * file, eLANGUAGE 
 
 // Address: 0x0002A2B0
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets, and a size written as 0x78)
 // Only model kind 1 consumes a record from this section. Each model reserves 30
 // Progress slots; the first slot is populated here and animated copies come later.
 static void parseEventDatModels(EventInfo * info, void * file) {
@@ -805,17 +804,17 @@ static void parseEventDatModels(EventInfo * info, void * file) {
 		info->parts = (Progress ***)operator new(info->kindCnt * 4);
 		memset(info->parts, 0, info->kindCnt * 4);
 		for (int i = 0; i < (int)info->kindCnt; i++) {
-			info->parts[i] = (Progress **)operator new(0x78);
-			memset(info->parts[i], 0, 0x78);
+			info->parts[i] = (Progress **)operator new(30 * sizeof(Progress *));
+			memset(info->parts[i], 0, 30 * sizeof(Progress *));
 		}
 		file = (BYTE *)file + 0x10;
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (int i = 0; i < (int)info->kindCnt; i++) {
 			((UINT *)info->moverFlags)[i] = 1;
 			if (info->updateFlags[i] == 1) {
 				FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x20);
-				RelocateModels((BYTE *)entry - 0x10, entry);
+			entry += 2;
+				RelocateModels((BYTE *)(entry - 1), entry);
 				info->partCount[i]++;
 				if (info->shaderMode_MAYBE[i] == 0) {
 					info->parts[i][0] = new Progress;
@@ -846,19 +845,18 @@ static void parseEventDatModels(EventInfo * info, void * file) {
 
 // Address: 0x0002A500
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 // Based on the matched Progress section readers at 0x2E350 and 0x2E630.
 static void parseEventDatSection09(EventInfo * info, void * file) {
 	if (info->kindCnt != 0) {
 		info->extraParts = (CSkinProgress **)operator new(info->kindCnt * 4);
 		memset(info->extraParts, 0, info->kindCnt * 4);
 		file = (BYTE *)file + 0x10;
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (int i = 0; i < (int)info->kindCnt; i++) {
 			if (info->hasExtraPart[i] != 0 && info->updateFlags[i] == 1) {
 				FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x20);
-				RelocateModels((BYTE *)entry - 0x10, entry);
+			entry += 2;
+				RelocateModels((BYTE *)(entry - 1), entry);
 				info->extraParts[i] = new CSkinProgress;
 				info->extraParts[i]->flags &= ~2;
 				info->extraParts[i]->flags |= 2;
@@ -871,7 +869,6 @@ static void parseEventDatSection09(EventInfo * info, void * file) {
 
 // Address: 0x0002A640
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 // The original mistakenly clears the section-08 table, using its count, after
 // allocating any of the three tables here. Preserve that store and its order.
 // The switch has no default: for another kind models is left uninitialized (an
@@ -888,11 +885,11 @@ static void parseEventDatSection050607(EventInfo * info, void * file, int kind) 
 		case 1: models = info->lookModels[1] = (Progress **)operator new(info->lookModelCnts[kind] * 4); memset(info->clothModels, 0, info->clothCnt * 4); break;
 		case 0: models = info->lookModels[0] = (Progress **)operator new(info->lookModelCnts[kind] * 4); memset(info->clothModels, 0, info->clothCnt * 4); break;
 		}
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (UINT i = 0; i < info->lookModelCnts[kind]; i++) {
 			FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x20);
-			RelocateModels((BYTE *)entry - 0x10, entry);
+			entry += 2;
+			RelocateModels((BYTE *)(entry - 1), entry);
 			models[i] = new Progress;
 			models[i]->flags &= ~2;
 			models[i]->flags |= 2;
@@ -908,7 +905,6 @@ static void parseEventDatSection050607(EventInfo * info, void * file, int kind) 
 
 // Address: 0x0002A7D0
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 // The second memset targets +0xA8 again in the original, leaving +0xAC uncleared.
 static void parseEventDatSection08(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
@@ -918,11 +914,11 @@ static void parseEventDatSection08(EventInfo * info, void * file) {
 		memset(info->clothModels, 0, info->clothCnt * 4);
 		info->clothGrids = (CClothGrid_MAYBE **)operator new(info->clothCnt * 4);
 		memset(info->clothModels, 0, info->clothCnt * 4);
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (UINT i = 0; i < info->clothCnt; i++) {
 			FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x20);
-			RelocateModels((BYTE *)entry - 0x10, entry);
+			entry += 2;
+			RelocateModels((BYTE *)(entry - 1), entry);
 			info->clothModels[i] = new Progress;
 			Progress * model = info->clothModels[i];
 			model->flags &= ~2;
@@ -939,15 +935,14 @@ static void parseEventDatSection08(EventInfo * info, void * file) {
 
 // Address: 0x0002A940
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void parseEventDatTextures(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
-	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+	FileSectionEntry * entry = &((FileSection *)file)->first;
 	info->textureCnt = ((FileSection *)file)->count;
 	if (info->textureCnt > 0) {
 		info->textures = (DWORD *)operator new(info->textureCnt * 4);
 		for (UINT i = 0; i < info->textureCnt; i++) {
-			info->textures[i] = g_textureSlots.ParseTexture((BYTE *)entry + 0x10);
+			info->textures[i] = g_textureSlots.ParseTexture((BYTE *)(entry + 1));
 			entry = (FileSectionEntry *)((BYTE *)file + entry->next);
 		}
 	}
@@ -955,13 +950,12 @@ static void parseEventDatTextures(EventInfo * info, void * file) {
 
 // Address: 0x0002A9B0
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindPartModelData(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
-	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->kindCnt; i++) {
 		if (info->updateFlags[i] == 1) {
-			info->modelData[i] = (UINT *)((BYTE *)entry + 0x10);
+			info->modelData[i] = (UINT *)((BYTE *)(entry + 1));
 			info->parts[i][0]->partTextures = info->modelData[i];
 			entry = (FileSectionEntry *)((BYTE *)file + entry->next);
 		}
@@ -970,26 +964,24 @@ static void BindPartModelData(EventInfo * info, void * file) {
 
 // Address: 0x0002AA10
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindClothModelData(void * file, EventInfo * info) {
 	file = (BYTE *)file + 0x10;
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
 	for (UINT i = 0; i < section->count; i++) {
-		info->clothModels[i]->partTextures = (UINT *)((BYTE *)entry + 0x10);
+		info->clothModels[i]->partTextures = (UINT *)((BYTE *)(entry + 1));
 		entry = (FileSectionEntry *)((BYTE *)file + entry->next);
 	}
 }
 
 // Address: 0x0002AA40
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindSectionSlots(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
-	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->resourceFileCnt + info->extraResourceCnt_MAYBE; i++) {
 		if (info->resourceFetched_MAYBE[i] == 0) {
-			info->resources[i] = (BYTE *)entry + 0x10;
+			info->resources[i] = (BYTE *)(entry + 1);
 			RelocateEntries(info->resources[i]);
 			entry = (FileSectionEntry *)((BYTE *)file + entry->next);
 		}
@@ -998,7 +990,7 @@ static void BindSectionSlots(EventInfo * info, void * file) {
 
 // Address: 0x0002AAA0
 // Status: matching
-// Quality: stand-in (the cloth records reached as binData + 0x1648 + i * 0x250, and the winds copied through (&x)[j])
+// Quality: stand-in (the winds copied through (&x)[j])
 // The wind vectors are copied by a three-step loop that VC7 unrolls (the
 // interleaved order of the copies and the zero stores after the last one come
 // from it; written-out stores schedule the zeros earlier).
@@ -1009,7 +1001,7 @@ static void ConfigureSecondaryModels(EventInfo * info) {
 			CClothGrid_MAYBE * owned = new CClothGrid_MAYBE((Progress *)info->clothModels[i]);
 			info->clothGrids[i] = owned;
 			owned->MakeGrid();
-			PlayerPartSettings * record = (PlayerPartSettings *)((BYTE *)info->binData + 0x1648 + i * 0x250);
+			PlayerPartSettings * record = (PlayerPartSettings *)((BYTE *)info->binData + 0x1648 + i * sizeof(PlayerPartSettings));
 			if (record->shown != 0) {
 				owned->gravity = record->gravity;
 				owned->velocityScale = record->velocityScale;
@@ -1043,20 +1035,20 @@ UINT findInEventMappingArray(UINT targetId) {
 
 // Address: 0x0002ABF0
 // Status: matching
-// Quality: stand-in (the effect record's size written as 0x66C, and entries reached by raw byte offsets)
+// Quality: stand-in (entries reached by raw byte offsets)
 static void parseEventDatEffects(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCnt = ((FileSection *)file)->count;
 	if (info->effectFileCnt > 0) {
 		info->effectFiles = (EventEffectList *)operator new(info->effectFileCnt * 8);
 		memset(info->effectFiles, 0, info->effectFileCnt * 8);
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (UINT i = 0; i < info->effectFileCnt; i++) {
 			FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
-			info->effectFiles[i].head = (EventEffect *)operator new(0x66C);
+			entry++;
+			info->effectFiles[i].head = (EventEffect *)operator new(sizeof(EventEffect));
 			EventEffect * effect = info->effectFiles[i].head;
-			memset(effect, 0, 0x66C);
+			memset(effect, 0, sizeof(EventEffect));
 			CopyEffectRecords((FileSection *)((BYTE *)entry + 0x40), (EffectRecord *)effect);
 			FileSectionEntry * sub = (FileSectionEntry *)((BYTE *)entry + *(UINT *)((BYTE *)entry + 0x14));
 			AssignEffectTextures((EffectRecord *)effect, (FileSection *)sub);
@@ -1068,17 +1060,16 @@ static void parseEventDatEffects(EventInfo * info, void * file) {
 
 // Address: 0x0002ACE0
 // Status: matching
-// Quality: stand-in (sections and entries reached by raw byte offsets)
 static void BindEventEffects(EventInfo * info, void * file) {
 	file = (BYTE *)file + 0x10;
 	info->effectFileCnt = ((FileSection *)file)->count;
 	if (info->effectFileCnt > 0) {
-		FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+		FileSectionEntry * entry = &((FileSection *)file)->first;
 		for (UINT i = 0; i < info->effectFileCnt; i++) {
 			FileSectionEntry * cur = entry;
-			entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
+			entry++;
 			EventEffect * effect = info->effectFiles[i].head;
-			FileSectionEntry * sub = (FileSectionEntry *)((BYTE *)entry + 0x10);
+			FileSectionEntry * sub = (FileSectionEntry *)((BYTE *)(entry + 1));
 			BindEffectModels((EffectRecord *)effect, (FileSection *)sub);
 			BindEffectSprites((EffectRecord *)effect, (FileSection *)((BYTE *)entry + sub->next));
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -1088,10 +1079,10 @@ static void BindEventEffects(EventInfo * info, void * file) {
 
 // The model data of one of the three kinds of secondary models (the same three as
 // parseEventDatSection050607, in the .bin): each model takes the data of its entry.
-// Quality: stand-in (entries reached by raw byte offsets, and the model table chosen by a switch over the index)
+// Quality: stand-in (the model table chosen by a switch over the index)
 static inline void attachModelData(EventInfo * info, void * file, int kind) {
 	file = (BYTE *)file + 0x10;
-	FileSectionEntry * entry = (FileSectionEntry *)((BYTE *)file + 0x10);
+	FileSectionEntry * entry = &((FileSection *)file)->first;
 	for (UINT i = 0; i < info->lookModelCnts[kind]; i++) {
 		FileSectionEntry * cur = entry;
 		entry++;
@@ -1202,7 +1193,7 @@ BOOL FileManager::readEvent() {
 			part += 0x10;
 			FileSectionEntry * entry = (FileSectionEntry *)(part + 0x10);
 			for (int i = 0; i < (int)info->sceneAnimationCnt; i++) {
-				info->sceneAnimations[i] = (BYTE *)entry + 0x10;
+				info->sceneAnimations[i] = (BYTE *)(entry + 1);
 				info->sceneAnimations[i] = (BYTE *)info->sceneAnimations[i] + 8;
 				RelocateCameraMotion(info->sceneAnimations[i]);
 				entry = (FileSectionEntry *)(part + entry->next);

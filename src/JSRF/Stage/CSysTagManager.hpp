@@ -192,6 +192,10 @@ struct CStageObjectManager : CActBase {
 	~CStageObjectManager();
 	eACTID SpawnFromRecord(UINT * record, UINT stageID, UINT unused, int unused2);
 	void   ForgetAction(eACTID ActID);
+	// Deletes the cars of the CCarGroup with this action ID, unless it has no track
+	void   DeleteCarGroupCars(eACTID ActID);
+	// Makes a car for the CCarGroup with this action ID (CCarGroup::AddCar); 0 without one
+	int    AddCarToGroup(eACTID ActID, UINT flags, UINT id, float startDistance, float speed);
 	// Makes an CCarGroup (CStageObjectManager) in the first free slot; returns its action ID or 0
 	int    AddCarSet(UINT id, int makeCars);
 	// Makes one object per spawn record (CStageObjectManager); this is the parent of the objects

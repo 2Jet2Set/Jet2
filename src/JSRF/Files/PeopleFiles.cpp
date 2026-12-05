@@ -8,22 +8,6 @@ The object after FileManager: the order the compiler emits FileManager in ends t
 #include "../Sound/TrtSoundXbox.hpp"
 
 extern char * g_peopleFileNames[2]; // the People file names, indexed by id
-// Layout: stand-in (fourteen declarations of FileManager.cpp's data and FormatGraffitiName that nothing in this file uses)
-extern char * g_markDefaultFileNames[4]; // the format strings of readMarkDefault (pointers to the paths)
-extern DWORD playerTagIDsPerChapter[11][4][5];
-extern void * g_customTagFileBuf;
-extern unsigned short g_graffitiSaveName[16];
-extern char * g_combinedImageFileNames[4];
-extern char * g_chapterPressFileNames[11];
-extern char * g_chapterPressAltFileNames_MAYBE[11];
-extern UINT g_defaultTagIds[4][5];
-extern char * g_MarkPressTextFilenames[150];
-extern char * g_tagTextureFileNames[4];
-extern char * g_tagSaveFileName;
-extern UINT g_tagFileLayouts[5][4];
-extern UINT g_tagDwordCounts[5];
-extern UINT g_tagRects[5][4];
-void FormatGraffitiName(int index);
 
 // Address: 0x00030D00
 // Status: matching
@@ -50,11 +34,10 @@ void * FileManager::getPeople(UINT id, UINT y, UINT z) {
 
 // Address: 0x00030D70
 // Status: matching
-// Quality: stand-in (the section taken as an entry pointer, copied and stepped over its own header, and the counter zeroed in two of the three cases)
+// Quality: stand-in (the section taken as an entry pointer, copied and stepped over its own header)
 // Source forms the bytes depend on: the section is reached as an entry pointer and
 // stepped over its 16-byte header with e++ (the original computes file + offset once
-// and copies it before the step); j is set to 0 inside cases 2 and 1 rather than at
-// the top of the loop, which lets VC7 keep the zero in ebp for case 0 as well.
+// and copies it before the step).
 // Relocates the .bin of the People record in use: three sections, each a
 // table of pointers to the contents of its entries (the second and the third
 // are relocated with RelocateEntries). The cases are in descending order in the
@@ -63,7 +46,6 @@ void FileManager::RelocatePeopleBin(FileSection * file) {
 	PeopleRecord * rec = &this->peopleRecords[this->peopleId];
 	FileSectionEntry * entry = &file->first;
 	UINT i = 0;
-	UINT j = 0;
 	FileSection * section;
 	FileSectionEntry * e;
 	if (file->count > 0) {
@@ -77,18 +59,14 @@ void FileManager::RelocatePeopleBin(FileSection * file) {
 				rec->extraCount_MAYBE = section->count;
 				if (rec->extraCount_MAYBE > 0) {
 					rec->extras_MAYBE = (void **)operator new(rec->extraCount_MAYBE * 4);
-					j = 0;
-					if (rec->extraCount_MAYBE > 0) {
-						do {
-							if (e->size > 0) {
-								rec->extras_MAYBE[j] = (BYTE *)section + e->offset;
-								RelocateEntries(rec->extras_MAYBE[j]);
-							} else {
-								rec->extras_MAYBE[j] = NULL;
-							}
-							e = (FileSectionEntry *)((BYTE *)section + e->next);
-							j++;
-						} while (j < rec->extraCount_MAYBE);
+					for (UINT j = 0; j < rec->extraCount_MAYBE; j++) {
+						if (e->size > 0) {
+							rec->extras_MAYBE[j] = (BYTE *)section + e->offset;
+							RelocateEntries(rec->extras_MAYBE[j]);
+						} else {
+							rec->extras_MAYBE[j] = NULL;
+						}
+						e = (FileSectionEntry *)((BYTE *)section + e->next);
 					}
 				} else {
 					rec->extras_MAYBE = NULL;
@@ -98,18 +76,14 @@ void FileManager::RelocatePeopleBin(FileSection * file) {
 				rec->animationCount = section->count;
 				if (rec->animationCount > 0) {
 					rec->animations = (void **)operator new(rec->animationCount * 4);
-					j = 0;
-					if (rec->animationCount > 0) {
-						do {
-							if (e->size > 0) {
-								rec->animations[j] = (BYTE *)section + e->offset;
-								RelocateEntries(rec->animations[j]);
-							} else {
-								rec->animations[j] = NULL;
-							}
-							e = (FileSectionEntry *)((BYTE *)section + e->next);
-							j++;
-						} while (j < rec->animationCount);
+					for (UINT j = 0; j < rec->animationCount; j++) {
+						if (e->size > 0) {
+							rec->animations[j] = (BYTE *)section + e->offset;
+							RelocateEntries(rec->animations[j]);
+						} else {
+							rec->animations[j] = NULL;
+						}
+						e = (FileSectionEntry *)((BYTE *)section + e->next);
 					}
 				} else {
 					rec->animations = NULL;
@@ -119,17 +93,13 @@ void FileManager::RelocatePeopleBin(FileSection * file) {
 				rec->modelDataCount = section->count;
 				if (rec->modelDataCount > 0) {
 					rec->modelData = (UINT **)operator new(rec->modelDataCount * 4);
-					UINT k = 0;
-					if (rec->modelDataCount > 0) {
-						do {
-							if (e->size > 0) {
-								rec->modelData[k] = (UINT *)((BYTE *)section + e->offset);
-							} else {
-								rec->modelData[k] = NULL;
-							}
-							e = (FileSectionEntry *)((BYTE *)section + e->next);
-							k++;
-						} while (k < rec->modelDataCount);
+					for (UINT k = 0; k < rec->modelDataCount; k++) {
+						if (e->size > 0) {
+							rec->modelData[k] = (UINT *)((BYTE *)section + e->offset);
+						} else {
+							rec->modelData[k] = NULL;
+						}
+						e = (FileSectionEntry *)((BYTE *)section + e->next);
 					}
 				} else {
 					rec->modelData = NULL;
@@ -296,7 +266,6 @@ BOOL FileManager::readPeople() {
 
 // Address: 0x00031360
 // Status: matching
-// Quality: stand-in (the two fixed-count loops written as countdowns with the decrement between the statements)
 // Frees the People record id: the sound effects, the models, the texture keys,
 // the table of the first section and the .bin. The two loops in front step
 // 18 and 40 times over the same member (the original source indexed a
@@ -305,18 +274,14 @@ void FileManager::freePeople(UINT id) {
 	PeopleRecord * rec = &this->peopleRecords[id];
 	rec->present = FALSE;
 	ReleaseWavInfo(eSFXFILE_SE_PPLE);
-	UINT n = 0x12;
-	do {
+	for (UINT i = 0; i < 0x12; i++) {
 		operator delete(rec->extras_MAYBE);
-		n--;
 		rec->extras_MAYBE = NULL;
-	} while (n != 0);
-	n = 0x28;
-	do {
+	}
+	for (UINT i = 0; i < 0x28; i++) {
 		operator delete(rec->animations);
-		n--;
 		rec->animations = NULL;
-	} while (n != 0);
+	}
 	if (rec->models != NULL) {
 		for (UINT i = 0; i < rec->modelCount; i++) {
 			if (rec->models[i] != NULL) {

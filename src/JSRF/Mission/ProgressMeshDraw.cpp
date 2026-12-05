@@ -102,7 +102,6 @@ void DrawMesh0(Progress * progress, ProgressMesh * mesh) {
 
 // Address: 0x0005BF00
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast)
 // Mesh function 3: as DrawMesh6 through the device of the Progress (slots
 // 0x30, 0x38, 0x34 and 0x58) instead of vertex shader contexts. A material
 // of 0xFFFFFF or 0xFF0000 is drawn plainly (lit when Progress::flags has
@@ -119,7 +118,7 @@ void DrawMesh3(Progress * progress, ProgressMesh * mesh) {
 		for (UINT i = 0; i < mesh->partCount; i++, part++) {
 			DWORD material[5];
 			g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
-			UINT bits = ((BYTE *)material)[6];
+			UINT bits = material[1] >> 16 & 0xFF;
 			UINT mode = bits & 0xF;
 			UINT blend = bits >> 4 & 0xF;
 			float params[4];
@@ -403,7 +402,6 @@ void DrawMesh5(Progress * progress, ProgressMesh * mesh) {
 
 // Address: 0x0005CB90
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast)
 // Mesh function 6: as Progress::DrawMode5 (draw table 5) for one mesh: each
 // part through a vertex shader context picked by its material (CMGameGL slot
 // 0x1BC) from the nine contexts at CMusashi 0x520, the low nibble of byte 6
@@ -421,7 +419,7 @@ void DrawMesh6(Progress * progress, ProgressMesh * mesh) {
 			DWORD material[5];
 			g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
 			BOOL stage1 = FALSE;
-			UINT bits = ((BYTE *)material)[6];
+			UINT bits = material[1] >> 16 & 0xFF;
 			UINT mode = bits & 0xF;
 			UINT blend = bits >> 4 & 0xF;
 			float uv[8] = {

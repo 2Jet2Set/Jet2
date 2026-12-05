@@ -40,12 +40,11 @@ static FlyingModelDraw g_flyingModelDraws[2] = {
 
 // Address: 0x00100F40
 // Status: matching
-// Quality: stand-in (six words from the buffer member on are cleared by count, across a pad)
 // Makes the model modelKind (1-4, kind 4 has a second model) of the type type for the owner
 // ownerId; throwAngle is the angle of the throw.
 CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int type, int modelKind, float throwAngle) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->buffer, 0, 6 * sizeof(DWORD));
+	memset(&this->buffer, 0, sizeof(this->buffer) + sizeof(this->spare_MAYBE));
 	this->model = NULL;
 	this->animation = NULL;
 	this->animFrame = 0.0f;
@@ -141,10 +140,9 @@ void CFlyingModel::DrawListDefault(unsigned phase) {
 
 // Address: 0x001011B0
 // Status: matching
-// Quality: stand-in (0x40 is four curve points)
 // Type 0 starts: the four points of the curve and where the model starts.
 void CFlyingModel::AllocCurvePoints() {
-	this->points = (CurvePoint *)AllocAligned16(0x40);
+	this->points = (CurvePoint *)AllocAligned16(4 * sizeof(CurvePoint));
 	this->offset.x = -32.0f;
 	this->offset.y = 24.0f;
 	this->offset.z = 0.0f;
@@ -280,7 +278,6 @@ void CFlyingModel::CheckAlive() {
 
 // Address: 0x00101600
 // Status: matching
-// Quality: stand-in (the aligned local is a float array with a declspec, and the stride 0x10 is the size of a curve point)
 // point is the aligned local: the cosine and sine of the throw are a pair that
 // shares its place, and the 16 bytes above them are the padding of that
 // alignment. screen belongs to the whole function, so point does not share its
@@ -341,15 +338,15 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 			}
 			case 3:
 				if (this->model != NULL) {
-					__declspec(align(16)) float point[3];
+					__declspec(align(16)) D3DVECTOR point;
 					float matrix[16];
-					this->curve->GetPoint((D3DVECTOR *)point, this->t);
+					this->curve->GetPoint(&point, this->t);
 					g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 4000.0f);
 					PushIdentityMatrix();
 					SetTranslateTransformedCoord(&this->offset.x);
-					origin[0] = point[0] * 0.1f;
-					origin[2] = point[2];
-					origin[1] = point[1] * -0.1f;
+					origin[0] = point.x * 0.1f;
+					origin[2] = point.z;
+					origin[1] = point.y * -0.1f;
 					SetTranslateTransformedCoord(origin);
 					SetTranslateTransformedCoord(&this->model->meshes->sphere.x);
 					RotateX(this->angle);

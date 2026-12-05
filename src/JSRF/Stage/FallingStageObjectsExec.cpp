@@ -160,7 +160,6 @@ CFallingStageObjects::~CFallingStageObjects() {
 
 // Address: 0x000A9830
 // Status: matching
-// Quality: stand-in (the state (1 or 5) is computed from the flag bits as the compiler's branch-free select)
 // Moves the objects: sets them up in state 0, lets them fall and bounce in
 // state 3 (rotating them with their speed) until they stop, and queues
 // their collision queries.
@@ -168,7 +167,7 @@ void CFallingStageObjects::Exec0Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		switch (this->objects[i].state) {
 		case 0:
-			this->objects[i].state = ((this->objects[i].data.flags & 0x8000000) | 0x2000000) >> 25;
+			this->objects[i].state = (this->objects[i].data.flags & 0x8000000) ? 5 : 1;
 			for (int j = 0; j < 3; j++) {
 				this->objects[i].angles[j] = 0;
 				this->objects[i].scale[j] = this->objects[i].placement.scale[j];

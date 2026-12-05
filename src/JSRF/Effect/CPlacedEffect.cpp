@@ -9,7 +9,7 @@ bytes) and the factory that makes one per placement (0x000DB780).
 
 // Address: 0x000DB3E0
 // Status: matching
-CPlacedEffect::CPlacedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, EffectPlacement * placement)
+CPlacedEffect::CPlacedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = placement->position;
 	this->angles = placement->angles;
@@ -105,7 +105,7 @@ void CPlacedEffect::DrawListFreezeCam(unsigned phase) {
 // Makes an effect for each placement of the record.
 void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param) {
 	UINT i;
-	EffectPlacement * placement = param->placements;
+	PlacementRecord * placement = param->placements;
 	for (i = 0; i < param->count; i++, placement++) {
 		new CPlacedEffect(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x9010, placement);
 	}

@@ -67,7 +67,6 @@ void CSysBoxRegionManager::RemoveMember(void * memberToRemove) {
 
 // Address: 0x00066AB0
 // Status: matching
-// Quality: stand-in (the member is an untyped pointer written through a vector cast)
 // Symbol: ?SetMemberPosition@CSysBoxRegionManager@@QAEXPAXPAU_D3DVECTOR@@@Z
 // Sets a member's position. Also called on g_ExitNameRegionManager
 // (CPlayer::Exec0Default); does not use this.

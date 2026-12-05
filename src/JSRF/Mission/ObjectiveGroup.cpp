@@ -35,7 +35,6 @@ void CObjectiveTarget::LoopIdle() {
 
 // Address: 0x000E7D70
 // Status: matching
-// Quality: stand-in (the path-node base reached by a byte offset of sizeof(CActBase), and the machine stored through a cast to an unrelated class)
 // The vtable of the machine has the scalar deleting destructor in slot 4, folded into 0x000CD890.
 // Makes the machine of the group and a member for each record whose
 // objective is not done, and hands the owner the sound callback.
@@ -47,9 +46,8 @@ void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record) {
 		if (!g_SaveData.GetMiscObjective(objective)) {
 			CObjectiveTarget * member = new CObjectiveTarget(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0, entry, objective);
 			// The original does not test the new member for NULL before it takes the path node.
-			CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
-			node->AddToPath(prev, owner, i);
-			prev = node;
+			member->AddToPath(prev, owner, i);
+			prev = member;
 		}
 	}
 	owner->callback = PlayObjectiveSound;

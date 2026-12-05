@@ -8,6 +8,7 @@ destructor).
 #include "MissionClock.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
+#include "CMission.hpp"
 
 // Address: 0x0010E8F0
 // Status: matching
@@ -276,16 +277,15 @@ void CMissionClock::SetTimeFromTotal() {
 
 // Address: 0x0010F410
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Time of the kinds 2 and 3: the frames that action 9 counts, in seconds (0 without it). Kind 2
 // shows it red up to 30 seconds.
 void CMissionClock::SetTimeFromCounter() {
 	if (g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) > 1) {
 		this->yOffset = 40.0f;
 	}
-	CActBase * counter = g_lpActMan->GetAction(eACTID_MISSION);
+	CMission * counter = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (counter != NULL) {
-		this->time = (float)*(UINT *)((BYTE *)counter + 0x1048) * (1.0f / 60.0f);
+		this->time = (float)counter->m_dwOnscreenTimerFrames * (1.0f / 60.0f);
 	} else {
 		this->time = 0.0f;
 	}

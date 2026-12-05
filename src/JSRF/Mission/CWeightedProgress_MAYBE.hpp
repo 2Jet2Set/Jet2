@@ -38,10 +38,10 @@ struct CWeightedProgress_MAYBE : Progress {
 // A Progress with a second texture and two constants (vtable 0x001CA5CC, 0x8C
 // bytes)
 struct CLayeredProgress_MAYBE : Progress {
-	DWORD constantW0_MAYBE; // w of pixel constant 0
-	DWORD constantW1_MAYBE; // w of pixel constant 1
-	DWORD extraY_MAYBE;
-	DWORD extraW_MAYBE;
+	float constantW0_MAYBE; // w of pixel constant 0
+	float constantW1_MAYBE; // w of pixel constant 1
+	float extraY_MAYBE;
+	float extraW_MAYBE;
 	DWORD stage23Key;    // texture key of stage 2 and 3
 	DWORD stage3Mode_MAYBE; // 1 uses stage 3
 

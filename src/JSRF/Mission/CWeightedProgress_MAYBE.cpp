@@ -69,9 +69,9 @@ CWeightedProgress_MAYBE::CWeightedProgress_MAYBE() {
 
 // Address: 0x00040590
 // Status: matching
-// Quality: stand-in (volatile, see note)
-// The node is read from its parameter slot both times, which a volatile cast stands in for; ours otherwise keeps it in a
-// register across the loop. The loops step i at different points, as the original's registers need.
+// Quality: stand-in (volatile reads of the node parameter)
+// A plain read of node->model puts model in edi where the original has it in esi, with this in edi and the first
+// loop shifted; the volatile reads keep the node parameter in memory at both uses and give the original's registers.
 // Creates the device buffer of a mesh from a node's model and fills the pass
 // and weight of every vertex, then finishes the mesh like Progress does.
 void CWeightedProgress_MAYBE::CreateMesh(CMGameGL * gl, ProgressNode * node, ProgressMesh * mesh) {
@@ -199,9 +199,8 @@ void CWeightedProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices) {
 
 // Address: 0x00040B10
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast)
 // Draws each part of the model with the vertex shader of its pass (the low
-// nibble of byte 6 of its material, as Progress::DrawMode5 does) and the
+// nibble of bits 16 to 23 of its material's second word) and the
 // pixel shader of its blend.
 void CWeightedProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices) {
 	UINT i;
@@ -219,7 +218,7 @@ void CWeightedProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices) {
 	for (i = 0; i < this->secondMesh->partCount; i++, part++) {
 		DWORD material[5];
 		g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
-		UINT bits = ((BYTE *)material)[6];
+		UINT bits = (material[1] >> 16) & 0xFF;
 		UINT mode = bits & 0xF;
 		UINT blend = bits >> 4 & 0xF;
 		float uv[8] = {
@@ -498,7 +497,6 @@ CLayeredProgress_MAYBE::CLayeredProgress_MAYBE() {
 
 // Address: 0x00041700
 // Status: matching
-// Quality: stand-in (float constants written as DWORD bit patterns through casts)
 // Draws every part of the model with the vertex shader of its pass and the
 // pixel shader of the lighting (as CWeightedProgress_MAYBE::DrawPartsWithMatrices), with a third
 // texture stage.
@@ -537,8 +535,8 @@ void CLayeredProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices, Pr
 	if (vertex->SelectShader() >= 0) {
 		if (pixel->SelectPixelShader() >= 0) {
 			D3DVECTOR4 extra;
-			*(DWORD *)&extra.y = this->extraY_MAYBE;
-			*(DWORD *)&extra.w = this->extraW_MAYBE;
+			extra.y = this->extraY_MAYBE;
+			extra.w = this->extraW_MAYBE;
 			extra.x = 0.0f;
 			extra.z = 0.0f;
 			D3DVECTOR4 colour = this->stage1Colour;
@@ -549,14 +547,14 @@ void CLayeredProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices, Pr
 			vertex->SetShaderConstant(6, NULL, 0x30);
 			vertex->SetShaderConstant(7, NULL, 3);
 			float values[8];
-			*(DWORD *)&values[3] = this->constantW0_MAYBE;
+			values[3] = this->constantW0_MAYBE;
 			values[0] = 0.0f;
 			values[1] = 0.0f;
 			values[2] = 0.0f;
 			values[4] = 0.0f;
 			values[5] = 0.0f;
 			values[6] = 0.0f;
-			*(DWORD *)&values[7] = this->constantW1_MAYBE;
+			values[7] = this->constantW1_MAYBE;
 			pixel->SetPixelShaderConstant(0, values, 2);
 			PushMatrix();
 			for (UINT i = 0; i < this->matrixCount; i++) {
@@ -611,7 +609,6 @@ void CLayeredProgress_MAYBE::DrawPartsWithMatrices(ProgressMatrix * matrices, Pr
 
 // Address: 0x00041BF0
 // Status: matching
-// Quality: stand-in (the material words read as bytes through a cast, and float constants written as DWORD bit patterns)
 // As CWeightedProgress_MAYBE::DrawPartsByMaterial with a third texture stage; the pixel shader
 // constants are set for every part.
 void CLayeredProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices, Progress * other) {
@@ -634,7 +631,7 @@ void CLayeredProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices, Prog
 	for (i = 0; i < this->secondMesh->partCount; i++, part++) {
 		DWORD material[5];
 		g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
-		UINT bits = ((BYTE *)material)[6];
+		UINT bits = (material[1] >> 16) & 0xFF;
 		UINT mode = bits & 0xF;
 		UINT blend = bits >> 4 & 0xF;
 		float uv[8] = {
@@ -760,9 +757,9 @@ void CLayeredProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices, Prog
 			if (!constantsSet) {
 				D3DVECTOR4 extra;
 				extra.x = 0.0f;
-				*(DWORD *)&extra.y = this->extraY_MAYBE;
+				extra.y = this->extraY_MAYBE;
 				extra.z = 0.0f;
-				*(DWORD *)&extra.w = this->extraW_MAYBE;
+				extra.w = this->extraW_MAYBE;
 				vertex->SetShaderConstant(0, &g_layeredMaterialConstants, 1);
 				vertex->SetShaderConstant(4, &extra, 1);
 				vertex->SetShaderConstant(6, NULL, 0x30);
@@ -779,14 +776,14 @@ void CLayeredProgress_MAYBE::DrawPartsByMaterial(ProgressMatrix * matrices, Prog
 			vertex->SetShaderConstant(2, uv, 2);
 			if (pixel->SelectPixelShader() >= 0) {
 				float values[8];
-				*(DWORD *)&values[3] = this->constantW0_MAYBE;
+				values[3] = this->constantW0_MAYBE;
 				values[0] = 0.0f;
 				values[1] = 0.0f;
 				values[2] = 0.0f;
 				values[4] = 0.0f;
 				values[5] = 0.0f;
 				values[6] = 0.0f;
-				*(DWORD *)&values[7] = this->constantW1_MAYBE;
+				values[7] = this->constantW1_MAYBE;
 				pixel->SetPixelShaderConstant(0, values, 2);
 				this->entryList->DrawEntryRange(this->secondMesh->entry, part->triangles, part->firstIndex);
 				g_objectCount++;

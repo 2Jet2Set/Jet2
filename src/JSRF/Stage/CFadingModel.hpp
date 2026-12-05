@@ -73,7 +73,7 @@ struct CBouncingParticle : CActBase {
 	virtual void DrawListFreezeCam(unsigned phase);      // inline, folded into 0x000B3DE0
 	virtual void DrawListUncoveredPause(unsigned phase); // inline, folded into 0x000B3DE0
 
-	void BounceOff(BounceHit * hit, BOOL stage);
+	void BounceOff(void * hit, BOOL stage);
 };
 
 void SpawnFadingModel(UINT kind);

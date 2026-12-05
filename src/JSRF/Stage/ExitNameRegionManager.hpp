@@ -35,12 +35,9 @@ struct ExitNameRegionSource {
 struct ExitNameRegion {
 	ExitNameVolume volume;   // 0x00, what the members are tested against
 	DWORD              name;     // 0x90
-	// Layout: stand-in (the region's values declared twice in a union, as a vector and as three words, for two spellings of the copies)
-	// Copied to the member one dword at a time from the source
-	union {
-		D3DVECTOR      nameParams_MAYBE; // 0x94, what SetWindowEffectState gets with the name
-		struct { DWORD nameParam0_MAYBE; DWORD nameParam1_MAYBE; DWORD nameParam2_MAYBE; };
-	};
+	DWORD              nameParam0_MAYBE; // 0x94
+	DWORD              nameParam1_MAYBE; // 0x98
+	DWORD              nameParam2_MAYBE; // 0x9C
 	ExitNameRegion * * prevNext; // 0xA0
 	ExitNameRegion *   next;     // 0xA4
 };

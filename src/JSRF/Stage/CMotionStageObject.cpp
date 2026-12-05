@@ -281,7 +281,6 @@ void CMotionStageObject::Exec0Default() {
 
 // Address: 0x000B3970
 // Status: matching
-// Quality: stand-in (the contact's flags are a byte at 0x24, and the stage results are stepped by 0x108)
 // States 3 and 5 break to the shared reset of drawn/visible (VC7 copies
 // it into both paths); a return with its own copy splits the zero register
 // and loads the first result count. The two rotation calls and the two FAbs
@@ -306,13 +305,13 @@ void CMotionStageObject::Exec1Default() {
 				} else {
 					SegmentStageHit * contact = (SegmentStageHit *)found;
 					this->position.x = contact->offset.x + this->position.x;
-					if (((BYTE *)contact)[0x24] & 3) {
+					if (contact->flags & 3) {
 						this->position.y = FAbs(contact->offset.y) + this->position.y;
 					}
 					this->position.z = contact->offset.z + this->position.z;
 				}
 				for (UINT i = 0; i < this->query.results.stageResultCnt; i++) {
-					if (((BYTE *)this->query.results.stageResults)[0x24 + i * 0x108] & 3) {
+					if (this->query.results.stageResults[i].flags & 3) {
 						this->velocity.x = 0.0f;
 						this->velocity.y = 0.0f;
 						this->velocity.z = 0.0f;

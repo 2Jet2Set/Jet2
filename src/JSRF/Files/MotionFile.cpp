@@ -5,10 +5,30 @@ The object after Timer: the order the compiler emits Timer in ends there.
 #include <string.h>
 #include "../Hud/Timer.hpp"
 #include "../Event/CFadeManager.hpp"
-#include "Files.hpp"
+#include "FileManager.hpp"
 #include "../Input/PadHost.hpp"
 
 extern UINT g_glHandleRefs[0x1000];
+// One entry of EntryFile (0x10 bytes); the three offsets follow its first dword
+struct EntryRecord {
+	DWORD unused_0x00;
+	DWORD offset[3];
+};
+
+// A file relocated by RelocateEntries: its entries are at the offset in +4
+struct EntryFile {
+	BYTE          unused_0x00;
+	BYTE          count;      // 0x01
+	WORD          unused_0x02;
+	EntryRecord * entries;    // 0x04, an offset until relocated
+};
+
+// One entry of a model's entries (0x20 bytes); its last dword is an offset
+struct RelocEntry {
+	DWORD   pad_0x00[7];
+	DWORD   offset;   // 0x1C, -1 or 0xCDCDCDCD when unset
+};
+
 // One model of a loaded file relocated by RelocateModels (0x80 bytes)
 struct RelocModel {
 	DWORD * header;   // its first and fifth dwords are offsets too
@@ -17,21 +37,21 @@ struct RelocModel {
 	DWORD   ptr60_MAYBE;
 	DWORD   ptr64_MAYBE;
 	DWORD   pad_0x68[2];
-	BYTE *  entries;   // entryCount entries of 0x20 bytes
+	RelocEntry * entries;   // entryCount entries of 0x20 bytes
 	UINT    entryCount;
 	DWORD   pad_0x78[2];
 };
 
 // Address: 0x0006E970
 // Status: matching
-// Quality: stand-in (the file's fields reached by raw offset and index)
 // Turns the offsets of table's models (count at +4) at models into
 // pointers; offsets -1 and 0xCDCDCDCD (unset) in the 0x20-byte entries become
 // null.
 void __stdcall RelocateModels(void * table, void * models) {
 	DWORD base = (DWORD)models;
 	RelocModel * model = (RelocModel *)models;
-	for (UINT i = 0; i < ((UINT *)table)[1]; model++, i++) {
+	FileSection * section = (FileSection *)table;
+	for (UINT i = 0; i < section->count; model++, i++) {
 		if (model->header != NULL) {
 			DWORD * header = (DWORD *)((DWORD)model->header + base);
 			model->header = header;
@@ -48,9 +68,9 @@ void __stdcall RelocateModels(void * table, void * models) {
 			model->ptr64_MAYBE += base;
 		}
 		if (model->entries != NULL) {
-			model->entries += base;
+			model->entries = (RelocEntry *)((DWORD)model->entries + base);
 			for (UINT j = 0; j < model->entryCount; j++) {
-				DWORD * offset = (DWORD *)(model->entries + j * 0x20 + 0x1C);
+				DWORD * offset = &model->entries[j].offset;
 				if (*offset == 0xFFFFFFFF) {
 					*offset = 0;
 				} else if (*offset == 0xCDCDCDCD) {
@@ -65,18 +85,17 @@ void __stdcall RelocateModels(void * table, void * models) {
 
 // Address: 0x0006EA40
 // Status: matching
-// Quality: stand-in (the file's fields reached by raw offset and index)
 // Relocates a file whose byte 1 counts 16-byte entries at the offset in +4;
 // each entry holds three offsets after its first dword.
 void __stdcall RelocateEntries(void * data) {
-	BYTE * file = (BYTE *)data;
+	EntryFile * file = (EntryFile *)data;
 	DWORD base = (DWORD)file;
-	DWORD * entry = (DWORD *)(*(DWORD *)(file + 4) + base);
-	*(DWORD **)(file + 4) = entry;
-	for (UINT i = 0; i < file[1]; i++, entry += 4) {
-		entry[1] += base;
-		entry[2] += base;
-		entry[3] += base;
+	EntryRecord * entry = (EntryRecord *)((DWORD)file->entries + base);
+	file->entries = entry;
+	for (UINT i = 0; i < file->count; i++, entry++) {
+		entry->offset[0] += base;
+		entry->offset[1] += base;
+		entry->offset[2] += base;
 	}
 }
 
@@ -191,7 +210,6 @@ void __stdcall FreeAligned16(void * block) {
 
 // Address: 0x0006F200
 // Status: matching
-// Quality: stand-in (the ids of FileGet are bare numbers)
 // Copies the message; unless flag 0x80000 is set, takes the box sprites. The
 // screen fades to 0xAA000000 without them.
 CMessageBox::CMessageBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, char * message, int timeout, UINT flags, int controller) :

@@ -73,7 +73,7 @@ struct CFlyingModel : CActBase {
 	eACTID           ownerId;       // 0x134, constructor argument 4
 	BYTE             pad_0x138[0x18C - 0x138];
 	void *           buffer;        // 0x18C, freed by the destructor
-	DWORD            pad_0x190[5];
+	DWORD            spare_MAYBE[5];  // 0x190
 
 	CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int type, int modelKind, float throwAngle);   // 0x00100F40
 	virtual ~CFlyingModel();                                       // 0x00101100, scalar deleting destructor 0x00101BC0
