@@ -443,7 +443,9 @@ of the first partition and has to keep its key, so the stand-ins behind SseHelpe
   the two `Direct3D::Check` methods don't matter there.
   d3d8.h's D3DDevice_SetRenderState and D3DDevice_SetTextureStageState give MGameGL's state setters byte for byte, but
   their 4361 copies (36 and 11 relocations) join the top of the list and move keepers across the image, so MGameGL writes
-  the setters out.
+  the setters out. One D3DDevice_SetRenderState copy with the last stand-in of `fold_MGameGL.h` taken out for it still
+  leaves 7% of the image's bytes wrong: the copies need the fold solved again around them. Defining `D3DINLINE` as a
+  plain `__forceinline` doesn't help, since the copy stays (public) and the unit's code moves.
 
 To check a model against the real thing, break Link.Exe at the `qsort` in 0x4487D0 and read the array before and
 after. A `/verbose` link lists each fold with the survivor first, and names a folded `??_G` by its `??_E` alias.

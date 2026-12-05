@@ -3111,13 +3111,13 @@ HRESULT __stdcall CMGameGL::EnablePointSprites(float pointSize) {
 
 // Address: 0x001510D0
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand, and 1.0 is written as its bits 0x3F800000)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 HRESULT __stdcall CMGameGL::ResetStage3() {
 	D3DDevice_SetTexture(3, 0);
 	D3D__TextureState[3][D3DTSS_COLOROP] = D3DTOP_DISABLE;
 	D3D__TextureState[3][D3DTSS_ALPHAOP] = D3DTOP_DISABLE;
 	D3D__DirtyFlags |= D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_POINTPARAMS;
-	D3D__RenderState[D3DRS_POINTSIZE] = 0x3F800000;
+	*(float *)&D3D__RenderState[D3DRS_POINTSIZE] = 1.0f;
 	D3D__RenderState[D3DRS_POINTSPRITEENABLE] = FALSE;
 	D3D__RenderState[D3DRS_POINTSCALEENABLE] = FALSE;
 	return 0;

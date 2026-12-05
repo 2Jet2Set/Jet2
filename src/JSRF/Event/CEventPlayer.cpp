@@ -939,7 +939,6 @@ void CEventPlayer::AdvanceFile10Animation(UINT entity) {
 
 // Address: 0x0001FFF0
 // Status: matching
-// Quality: stand-in (the kind's byte offset in a local, added to both tables through casts, shares one shift)
 // Draws the two owned parts of an actor (made by MakeOwnedParts) in the pose
 // of its resource, one at each of two points of the stage, and advances
 // the four animations of file 0x14 into file14Frames.
@@ -948,9 +947,8 @@ void CEventPlayer::DrawOwnedParts(UINT entity) {
 	EventData * data = this->data;
 	EventEnemyFile * file = NULL;
 	file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x14, 0, 0);
-	UINT offset = actor->record->kind * sizeof(int);
-	if (*(int *)((BYTE *)data->moverFlags + offset) != 0) {
-		Progress * progress = (Progress *)(*(EventResource **)((BYTE *)data->parts + offset))->object[2];
+	if (data->moverFlags[actor->record->kind] != 0) {
+		Progress * progress = (Progress *)data->parts[actor->record->kind]->object[2];
 		if (actor->resource != -1) {
 			D3DVECTOR4 point;
 			PushMatrix();
@@ -1345,11 +1343,10 @@ void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020A90
 // Status: matching
-// Quality: stand-in (a pointer local for one store keeps the store ahead of the vtable load)
-// The scale store goes through a float pointer local so that VC7 keeps it
-// before the vtable load of SetAnimation. In the animation loop the frame and
-// the part locals (both needed) give the original [eax + esi] order of the
-// list[i] load.
+// The shader value is set in a loop of one, the four-value loop of DrawMover18
+// cut down: its counter is the one the animation loop reuses, which keeps the
+// store ahead of the vtable load of SetAnimation and gives the [eax + esi]
+// order of the list[i] load.
 // With enemy file 0x14 (none is needed to do anything in state 8): state 8
 // sets up the third part with three more attached, draws the owned parts of
 // the actor and animates the four objects of the file from file14Frames; states
@@ -1362,8 +1359,9 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 	switch ((UINT)state) {
 	case 8: {
 		EventResourceObject * object = data->parts[kind]->object[2];
-		float * scale = object->shaderValues;
-		scale[0] = 2.0f;
+		for (int i = 0; i < 1; i++) {
+			object->shaderValues[i] = 2.0f;
+		}
 		object->shaderFlags_MAYBE = 0x102;
 		if (animation != 0) {
 			object->SetAnimation(animation, frame);
@@ -1382,9 +1380,7 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 			LoadMatrix(this->matrix);
 			SetTranslateTransformedCoord(g_file14Position_MAYBE);
 			for (int i = 0; i < 4; i++) {
-				float frame = this->file14Frames[i];
-				EventResourceObject * part = file->objects[i];
-				part->SetAnimation((Motion *)file->list[i], frame);
+				file->objects[i]->SetAnimation((Motion *)file->list[i], this->file14Frames[i]);
 			}
 			PopMatrix();
 		}
@@ -1912,7 +1908,6 @@ int CEventPlayer::StepSubtitles() {
 
 // Address: 0x00021B20
 // Status: matching
-// Quality: stand-in (the kind's byte offset in a local, added to both tables through casts, shares one shift)
 // The point is declared at function scope: VC7 then keeps the load of the
 // cue position below its memset, as the original does (a block-scope array
 // lets it hoist the load above the zeroing).
@@ -1939,9 +1934,8 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 			actor->soundHandles[i] = -1;
 		}
 		if (entity >= 2) {
-			UINT offset = actor->record->kind * sizeof(int);
-			if (*(int *)((BYTE *)this->data->moverFlags + offset) != 0) {
-				Progress * progress = (Progress *)(*(EventResource **)((BYTE *)this->data->parts + offset))->object[0];
+			if (this->data->moverFlags[actor->record->kind] != 0) {
+				Progress * progress = (Progress *)this->data->parts[actor->record->kind]->object[0];
 				PushIdentityMatrix();
 				SetTranslateTransformedCoord(&actor->position.x);
 				RotateY(actor->heading + actor->turn);

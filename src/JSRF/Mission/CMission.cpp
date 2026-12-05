@@ -6474,7 +6474,6 @@ void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 
 // Address: 0x0004F9A0
 // Status: matching
-// Quality: stand-in (case 0xB reads keyIntIndices past the end of keyStringIndices; indexing both by player bases the walk on keyIntIndices)
 // Debug display of the key editor (steps 0xB and 0x11): one line per player
 // with the character's key data and the key number being picked.
 void CMissionManager::DrawListDefault(unsigned phase) {
@@ -6512,7 +6511,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 	case 0xB: {
 		UINT player = 0;
 		UINT y = 0x78;
-		UINT * strIndices = mgr->keyStringIndices;
 		do {
 			g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
@@ -6522,12 +6520,11 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			} else {
 				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			}
-			UINT strIndex = strIndices[0];
-			if (strIndex > 0) {
-				if (strIndices[4] != 0) {
-					wsprintf(buf, "Key Data(%s) %d", keyStrings[strIndex], strIndices[4]);
+			if (mgr->keyStringIndices[player] > 0) {
+				if (mgr->keyIntIndices[player] != 0) {
+					wsprintf(buf, "Key Data(%s) %d", keyStrings[mgr->keyStringIndices[player]], mgr->keyIntIndices[player]);
 				} else {
-					wsprintf(buf, "Get Key Data(%s)", keyStrings[strIndex]);
+					wsprintf(buf, "Get Key Data(%s)", keyStrings[mgr->keyStringIndices[player]]);
 				}
 			} else {
 				wsprintf(buf, "Nothing");
@@ -6535,7 +6532,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			g_lpTimesNewRoman->drawFormat(400, y, buf);
 			y += 0x14;
 			player++;
-			strIndices++;
 		} while (y < 200);
 		g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 		break;

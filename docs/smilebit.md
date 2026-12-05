@@ -427,7 +427,9 @@ function returns after it.
   allowance is used up. So where the original has the body at a later call too, the body was written out there:
   BlendVector's fourth blend in MoveAlongBlendedTrack, the player lookups of CMission::runListenerCmds, and freeParticle
   in CParticleSystem::Exec0Default. The helper still needs one call that it expands, or its own copy is gone, and the
-  linker's sort of identical functions counts that copy. An inline helper's arguments pass through stack slots (0x44F00, CLensFlare::ComputeFlareColours), and a
+  linker's sort of identical functions counts that copy. For the same reason a forced helper isn't a macro: SetTexture
+  in BatchDrawRecord::DrawBatch and SetDeletePart in the mission window give the function's bytes as macros, and the
+  image loses the place of every later function, because their out-of-line copies are gone. An inline helper's arguments pass through stack slots (0x44F00, CLensFlare::ComputeFlareColours), and a
   struct temporary aligned to 4 in the frame is a helper's by-value parameter.
 - Code that repeats a function of the same object is that function, defined `inline` in the `.cpp` and called. The
   compiler expands some calls and keeps the body for the others: deleteActionChild in the five recursiveExec1
