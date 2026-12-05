@@ -201,6 +201,10 @@ void CTitleScreen::PulsePressStart() {
 // Address: 0x0007DBD0
 // Status: matching
 // Quality: stand-in (the stick loops leave through gotos into the arms of the button tests)
+// The menu reads naturally as `if (any pad holds 0x1000 || AnyStickUp()) {...} else if (... 0x2000 ||
+// AnyStickDown()) {...} else if (any pad pressed 5) {...} else {...}` with the two stick loops as static inline
+// searches returning TRUE on a hit: that gives this function's bytes, but the two helpers are also emitted out of
+// line, and two more COMDATs move the fold's keepers across the image (the stand-ins would need solving again).
 void CTitleScreen::RunTitleMenu() {
 	this->menuFrames++;
 	if (!(g_inputs[0].heldButtonMask & 0x1000) && !(g_inputs[1].heldButtonMask & 0x1000) &&

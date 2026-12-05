@@ -52,7 +52,6 @@ CTotalCounter::~CTotalCounter() {
 
 // Address: 0x00110890
 // Status: matching
-// Quality: stand-in (the blanking loop walks a pointer through next and compares it with cursor[-7], reaching into shown)
 void CTotalCounter::Exec0Default() {
 	CClearScreen *parent = (CClearScreen *)this->m_lpParent;
 	switch (this->state) {
@@ -87,8 +86,7 @@ void CTotalCounter::Exec0Default() {
 				this->cycles++;
 			}
 			WriteDigits(0,7,this->shown,this->current);
-			int *next = this->next;
-			WriteDigits(0,7,next,(this->current+1)%10);
+			WriteDigits(0,7,this->next,(this->current+1)%10);
 			if (this->cycles > 0 && this->shown[this->digit] == this->digits[this->digit]) {
 				this->digit--;
 				if (this->digit < 0) {
@@ -102,22 +100,23 @@ void CTotalCounter::Exec0Default() {
 				this->shown[n] = this->digits[n];
 				this->next[n] = this->digits[n];
 			}
-			int *cursor = next;
-			for (int n=7;n!=0;n--,cursor++) {
-				if (*cursor == cursor[-7]) *cursor = -1;
+			for (int n=0;n<7;n++) {
+				if (this->next[n] == this->shown[n]) {
+					this->next[n] = -1;
+				}
 			}
 		}
 		break;
 	case 3:
 		break;
-	case 4: {
+	case 4:
 		WriteDigits(this->value,7,this->shown,0);
-		int *next = this->next;
-		for (int n=7;n!=0;n--,next++) *next = -1;
+		for (int n=0;n<7;n++) {
+			this->next[n] = -1;
+		}
 		parent->revealFlags |= 0x10000;
 		this->state = 3;
 		break;
-	}
 	}
 	if (parent->revealFlags & 0x40000000) this->state = 4;
 }

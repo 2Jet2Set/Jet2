@@ -12,16 +12,15 @@ image though readEnemy is not held back: so freeEnemy and the initializers are t
 
 // Address: 0x00027CD0
 // Status: matching
-// Quality: stand-in (the first test through a BOOL local and the 0x2000 case written out as a third copy of the first branch, for the argument registers)
+// Quality: stand-in (the 0x2000 case written out as a third copy of the first branch, for the argument registers)
 // VC7 gives a static function register arguments, chosen from its body: the original takes the
-// flags in eax and the Progress in ecx. That needs the test of 0x41 through a BOOL local and the
-// 0x2000 case written out as a third copy of the first branch (with `result = 4` before the
-// stores); one `0x41 || 0x2000` test swaps the registers.
+// flags in eax and the Progress in ecx. That needs the 0x2000 case written out as a third copy of
+// the first branch (with `result = 4` before the stores); one `0x41 || 0x2000` test swaps the
+// registers.
 // The texture stage 1 operation of a model from the flags of its record.
 static UINT ChooseStage1Operation(UINT flags, Progress * progress) {
 	UINT result;
-	BOOL first = (flags & 0x41) != 0;
-	if (first) {
+	if (flags & 0x41) {
 		if ((flags & 0x800) != 0) {
 			result = 5;
 		} else if ((flags & 0x200) != 0) {

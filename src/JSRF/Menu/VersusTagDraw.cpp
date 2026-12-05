@@ -26,24 +26,22 @@ int CVersusTagSelect::ReadHardDiskTags(int unit) {
 
 // Address: 0x00136350
 // Status: matching
-// Quality: stand-in (the header's first byte and the pixels are read through casts; the surface is held as a pointer to its table slot and the locked pointer copied to a second local, for the registers)
 // Reads the tag in `slot` from the unit `index` and copies its pixels (16 bits, the width and height of the
 // size of the tag) into the surface `surface` of the slot and size, locked for the copy. Returns 1 when read.
 // The locked pointer is copied to a local that is not address-taken, so that the loops keep it in a register.
 int CVersusTagSelect::CopyTagToSurface(int surface, int index, int slot) {
 	if (this->ReadTag(index, slot) == 1) {
-		UINT kind = *(BYTE *)g_vsTagHeader;
-		CSurfaceBase ** entry = &g_tagSurfaces[surface * 5 + kind];
-		WORD * locked;
-		(*entry)->Lock((void **)&locked, 0, 0);
-		WORD * pixels = locked;
+		UINT kind = g_vsTagHeader[0];
+		void * locked;
+		g_tagSurfaces[surface * 5 + kind]->Lock(&locked, 0, 0);
+		WORD * pixels = (WORD *)locked;
 		int n = 0;
 		for (UINT row = 0; row < g_tagDimensions[kind].rows; row++) {
 			for (UINT col = 0; col < g_tagDimensions[kind].cols; col++) {
 				pixels[g_tagSurfaceWidths[kind] * row + col] = ((WORD *)g_tagPixels)[n++];
 			}
 		}
-		(*entry)->Unlock();
+		g_tagSurfaces[surface * 5 + kind]->Unlock();
 		return 1;
 	}
 	return 0;

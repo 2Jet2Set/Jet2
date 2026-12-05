@@ -112,7 +112,6 @@ void CSaveSlots::Exec0Default() {
 
 // Address: 0x0011DD10
 // Status: matching
-// Quality: stand-in (the tint call is written in both arms of the test on a BOOL local, for the registers)
 // The slot draw is written in each arm of the cursor test; in one place ahead of the test the loop index takes ebp and this
 // goes elsewhere.
 // Draws the pictures of the three slots (the one under the cursor lit, the others dimmed, an
@@ -157,8 +156,7 @@ void CSaveSlots::DrawListDefault(unsigned phase) {
 				if (this->selected == i) {
 					this->slots[i]->Draw(0, 0);
 				} else {
-					BOOL available = menu->IsItemEnabled(1, i);
-					if (available) {
+					if (menu->IsItemEnabled(1, i)) {
 						this->slots[i]->SetPartColour(0xFF646464);
 						this->slots[i]->Draw(0, 0);
 					} else {

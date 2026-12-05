@@ -94,9 +94,7 @@ void CResultCounters::ResetRows() {
 
 // Address: 0x0010FFD0
 // Status: matching
-// Quality: stand-in (the blanking loop walks a pointer compared with cursor[-2])
-// The digit step clears slide and counter before incrementing current, and the blanking loop walks
-// a copy of next (next itself stays in the dead argument's slot), as in CTotalCounter::Exec0Default.
+// The digit step clears slide and counter before incrementing current.
 // Original defect: digits[digit] is read before checking whether digit is negative;
 // preserve this order and the resulting read of the preceding field.
 void CResultCounters::StepRow(int row) {
@@ -113,8 +111,7 @@ void CResultCounters::StepRow(int row) {
 			}
 			WriteDigits(this->rows[row].current,2,this->rows[row].shown,this->rows[row].current);
 			int digit = (this->rows[row].current + 1) % 10;
-			int * next = this->rows[row].next;
-			WriteDigits(digit,2,next,digit);
+			WriteDigits(digit,2,this->rows[row].next,digit);
 			if (this->rows[row].cycles > 0 && this->rows[row].current == this->rows[row].digits[this->rows[row].digit]) {
 				if (this->rows[row].digit < 0) {
 					this->rows[row].digit = 0;
@@ -127,9 +124,10 @@ void CResultCounters::StepRow(int row) {
 				this->rows[row].shown[n] = this->rows[row].digits[n];
 				this->rows[row].next[n] = this->rows[row].digits[n];
 			}
-			int * cursor = next;
-			for (int n=2;n!=0;n--,cursor++) {
-				if (*cursor == cursor[-2]) *cursor = -1;
+			for (int n=0;n<2;n++) {
+				if (this->rows[row].next[n] == this->rows[row].shown[n]) {
+					this->rows[row].next[n] = -1;
+				}
 			}
 		}
 	}
