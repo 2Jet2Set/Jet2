@@ -292,17 +292,16 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 }
 
 // out = from * (1 - t) + to * t. Not a function of the original image: VC7
-// expands it at every call. The cast gives the `to` product the weight that
-// makes VC7 evaluate it first, as the original does.
+// expands it at every call. The parentheses give the `to` product the weight
+// that makes VC7 evaluate it first, as the original does.
 inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float t) {
-	out->x = (float)(to->x * t) + (1.0f - t) * from->x;
-	out->y = (float)(to->y * t) + (1.0f - t) * from->y;
-	out->z = (float)(to->z * t) + (1.0f - t) * from->z;
+	out->x = (to->x * t) + (1.0f - t) * from->x;
+	out->y = (to->y * t) + (1.0f - t) * from->y;
+	out->z = (to->z * t) + (1.0f - t) * from->z;
 }
 
 // Address: 0x000B4A70
 // Status: matching
-// Quality: stand-in (float products cast to float only to weigh the evaluation order, through BlendVector and in the fourth blend written out in place)
 // The arguments of the heading are in parentheses, as in MoveAlongTrack. The same steps as MoveAlongTrack
 // on two lanes, blended by rearBlend (here) and frontBlend (one step ahead).
 // What the original needed: the two lanes' points as one array (its 24-byte
@@ -356,9 +355,9 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 		}
 		this->PointOnTrack(lane, child->lookAhead + child->distance, &p[0]);
 		this->PointOnTrack(other, child->lookAhead + child->distance, &p[1]);
-		b.x = (float)(p[1].x * fade) + (1.0f - fade) * p[0].x;
-		b.y = (float)(p[1].y * fade) + (1.0f - fade) * p[0].y;
-		b.z = (float)(p[1].z * fade) + (1.0f - fade) * p[0].z;
+		b.x = (p[1].x * fade) + (1.0f - fade) * p[0].x;
+		b.y = (p[1].y * fade) + (1.0f - fade) * p[0].y;
+		b.z = (p[1].z * fade) + (1.0f - fade) * p[0].z;
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;

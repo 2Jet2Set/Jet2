@@ -198,6 +198,11 @@ function returns after it.
 - Two outcomes are often told apart by a flag and a second test rather than a `goto`. The flag is set where the query
   hits, then tested: `if (!found) {...} else {...}` (0x861A0), or `BOOL keep = TRUE; switch (...) {...} if (!keep) ...`
   (0xA71A0). 0x1626C0 sets flags `half` and `hat` in a chain and tests them behind it; 0xE6F70 and 0xF1480 do the same.
+  Searches tried one after another set the flag on a hit and guard the next with `if (!found)`, and one block behind
+  them acts on it; the compiler threads the flag into jumps that look like `goto found` into that block (0x8A1D0). A
+  flag of call results is `BOOL rail = FALSE; if (A()) rail = TRUE; else if (B()) rail = TRUE;`: assigned from a call
+  (`rail = B()`, `rail = A() || B()`) it is compared with the zero register (`cmp eax, ebx`) where the original tests
+  eax, and the blocks move (0x8B3E0).
 - A shared tail is written out in each case or state instead of being reached with `goto` (CClearScreen 0x72C00,
   0x73C20, 0xAB740, 0x100BB0). The compiler merges the copies itself.
 - The same call or store is often written in each branch where one after the join would do. The compiler merges them

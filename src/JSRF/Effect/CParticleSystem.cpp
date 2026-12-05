@@ -1604,18 +1604,17 @@ int CParticleSystem::EmitParticle() {
 
 // Address: 0x00062F50
 // Status: matching
-// Quality: stand-in (casts to float on float sums that have no code, there only to order the x87 operands)
 // The wall blocks read this->previousPositions[i] and this->previousRadii[i] directly:
 // a pointer local (`float * low = &this->previousRadii[i]`) makes VC7 form i * 4
 // as a common subexpression, and every index of the loop becomes `shl` plus
 // [base + reg] instead of [base + i*4]; a float local for the previous z
 // pushes it with fld/fstp. With those gone, the x87 operand order of the
 // drift loops, the size and the wind sums follows VC7's numbering of the
-// whole body, not the source order: the `(float)` casts on the size product
-// and on the x and y partial sums (no code) are what puts every pair in the
+// whole body, not the source order: the parentheses around the size product
+// and around the x and y partial sums are what put every pair in the
 // original's order (the z sum, the drift loops and the angle loop are right
-// without one; a cast on z, or the speed pointer in the second drift loop,
-// flips another pair). `direction` stays at function scope (the frame of 0x2C);
+// without them; parentheses on z, or the speed pointer in the second drift
+// loop, flip another pair). `direction` stays at function scope (the frame of 0x2C);
 // `gap > -0.01f` and `bounce > -1.0f` (written `-0.01f < gap` VC7 swaps the
 // compare); the per-second test as `>= 1.0f` with the loop first.
 // The two plain loops over directionTurn and rotation must be do/while (a for
@@ -1726,10 +1725,10 @@ void CParticleSystem::Exec0Default() {
 				p->trailNext = 0;
 			}
 		}
-		float value = (float)((this->params.kind == 0 ? this->params.sizes[0] : ParticleCoord(i, 0)) * 0.5f) * this->params.sizeScale;
+		float value = ((this->params.kind == 0 ? this->params.sizes[0] : ParticleCoord(i, 0)) * 0.5f) * this->params.sizeScale;
 		p->radius = value;
-		p->position.y = (float)(this->windFactors[i] * this->params.wind[1] + p->velocity.y) + p->position.y;
-		p->position.x = (float)(this->windFactors[i] * this->params.wind[0] + p->velocity.x) + p->position.x;
+		p->position.y = (this->windFactors[i] * this->params.wind[1] + p->velocity.y) + p->position.y;
+		p->position.x = (this->windFactors[i] * this->params.wind[0] + p->velocity.x) + p->position.x;
 		p->position.z = this->windFactors[i] * this->params.wind[2] + p->velocity.z + p->position.z;
 		if (this->params.collide) {
 			float margin = value + 0.001f;

@@ -1532,7 +1532,6 @@ void CPlayer::PathPointAt(D3DVECTOR * out, D3DVECTOR * from, GrindPathNode * poi
 
 // Address: 0x00082FB0
 // Status: matching
-// Quality: stand-in (casts of float products to float that only schedule the moved planes)
 // Push-out vector of three contacts. Contacts with nearly parallel normals
 // (within 10 degrees) are reduced to two for PushOut2; if two contact
 // planes intersect, they are merged into one plane in contacts[1]; with three
@@ -1546,8 +1545,8 @@ void CPlayer::PathPointAt(D3DVECTOR * out, D3DVECTOR * from, GrindPathNode * poi
 // call gives the original's layout but edx for &line01; `if (!c)` around the
 // rest also cross-jumps the first two early calls. vNorm is written in each
 // depth branch (VC7 hoists lea ecx, &plane.normal above the depth test and
-// merges the tails). The moved planes cast their depth products as in
-// PushOut2 (schedule).
+// merges the tails). The moved planes put their depth products in
+// parentheses as in PushOut2 (schedule).
 void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 	CollisionPlane plane;
 	float depth;
@@ -1677,20 +1676,20 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 		return;
 	}
 	moved0 = contacts[0].plane;
-	moved0.point.x -= (float)(moved0.normal.x * contacts[0].depth);
-	moved0.point.y -= (float)(moved0.normal.y * contacts[0].depth);
-	moved0.point.z -= (float)(moved0.normal.z * contacts[0].depth);
+	moved0.point.x -= (moved0.normal.x * contacts[0].depth);
+	moved0.point.y -= (moved0.normal.y * contacts[0].depth);
+	moved0.point.z -= (moved0.normal.z * contacts[0].depth);
 	moved0.distance = vDot(&moved0.point, &moved0.normal);
 	moved1 = contacts[1].plane;
-	moved1.point.x -= (float)(moved1.normal.x * contacts[1].depth);
-	moved1.point.y -= (float)(moved1.normal.y * contacts[1].depth);
-	moved1.point.z -= (float)(moved1.normal.z * contacts[1].depth);
+	moved1.point.x -= (moved1.normal.x * contacts[1].depth);
+	moved1.point.y -= (moved1.normal.y * contacts[1].depth);
+	moved1.point.z -= (moved1.normal.z * contacts[1].depth);
 	moved1.distance = vDot(&moved1.point, &moved1.normal);
 	IntersectPlanes((float *)&movedLine, (float *)&moved0, (float *)&moved1);
 	moved2 = contacts[2].plane;
-	moved2.point.x -= (float)(moved2.normal.x * contacts[2].depth);
-	moved2.point.y -= (float)(moved2.normal.y * contacts[2].depth);
-	moved2.point.z -= (float)(moved2.normal.z * contacts[2].depth);
+	moved2.point.x -= (moved2.normal.x * contacts[2].depth);
+	moved2.point.y -= (moved2.normal.y * contacts[2].depth);
+	moved2.point.z -= (moved2.normal.z * contacts[2].depth);
 	moved2.distance = vDot(&moved2.point, &moved2.normal);
 	// IntersectLinePlane reads the start and direction of the line and the
 	// plane's first 0x20 bytes, which these types share.
@@ -2319,13 +2318,10 @@ void CPlayer::ContactPush(D3DVECTOR * out, CollisionContact * contact) {
 
 // Address: 0x0007F140
 // Status: matching
-// Quality: stand-in (casts of float products to float that only schedule the moved planes)
-// The (float) casts of the depth products (no code) give the original's
-// schedule: push ebp and the vDot argument leas of each moved plane go into
-// the x component. Uncast, VC7 issues the x component without filling and
-// they land one component later (family 6, product casts; in a scratch
-// copy the cast on the x product alone already moves them). Same in
-// PushOut3.
+// The depth products in parentheses give the original's schedule: push ebp
+// and the vDot argument leas of each moved plane go into the x component.
+// Without them VC7 issues the x component without filling and they land one
+// component later (family 6, product casts). Same in PushOut3.
 // Push-out vector of two contacts: half the sum of their pushes when the
 // normals are within 30 degrees, else from the intersection of the two
 // contact planes moved by their depths.
@@ -2344,14 +2340,14 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 	D3DVECTOR p1;
 	D3DVECTOR p2;
 	moved1 = contacts[0].plane;
-	moved1.point.x -= (float)(moved1.normal.x * contacts[0].depth);
-	moved1.point.y -= (float)(moved1.normal.y * contacts[0].depth);
-	moved1.point.z -= (float)(moved1.normal.z * contacts[0].depth);
+	moved1.point.x -= (moved1.normal.x * contacts[0].depth);
+	moved1.point.y -= (moved1.normal.y * contacts[0].depth);
+	moved1.point.z -= (moved1.normal.z * contacts[0].depth);
 	moved1.distance = vDot(&moved1.point, &moved1.normal);
 	moved2 = contacts[1].plane;
-	moved2.point.x -= (float)(moved2.normal.x * contacts[1].depth);
-	moved2.point.y -= (float)(moved2.normal.y * contacts[1].depth);
-	moved2.point.z -= (float)(moved2.normal.z * contacts[1].depth);
+	moved2.point.x -= (moved2.normal.x * contacts[1].depth);
+	moved2.point.y -= (moved2.normal.y * contacts[1].depth);
+	moved2.point.z -= (moved2.normal.z * contacts[1].depth);
 	moved2.distance = vDot(&moved2.point, &moved2.normal);
 	IntersectPlanes((float *)&line1, (float *)&contacts[0].plane, (float *)&contacts[1].plane);
 	IntersectPlanes((float *)&line2, (float *)&moved1, (float *)&moved2);
@@ -2363,13 +2359,13 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 
 // Address: 0x0007F340
 // Status: matching
-// Quality: stand-in (the sum zeroed through DWORD casts and a float product cast to float that only orders the loads)
+// Quality: stand-in (the sum zeroed through DWORD casts)
 // The if/else with the zero case last gives the original's test (jbe) and
 // frame. The sum is zeroed through integer stores (the original stores edx,
 // the zero of the count test, and loads sum.y back onto the FPU; float zeros
 // or memset give fld 0.0 or a second zero register), and copied to out per
-// component (sum.x and sum.y stay on the FPU). The (float) cast of the y
-// product (no code) makes the remainder loop load depth before normal.y as
+// component (sum.x and sum.y stay on the FPU). The y product in parentheses
+// makes the remainder loop load depth before normal.y as
 // the original does: VC7 orders commutative operands by tree weight, not by
 // source order (docs/compiler.md, commutative operand order).
 // Sum of the pushes (normal times depth) of count contacts.
@@ -2381,7 +2377,7 @@ void CPlayer::SumPushes(D3DVECTOR * out, CollisionContact * contacts, UINT count
 		*(DWORD *)&sum.z = 0;
 		for (UINT i = 0; i < count; i++) {
 			sum.x += contacts[i].plane.normal.x * contacts[i].depth;
-			sum.y += (float)(contacts[i].plane.normal.y * contacts[i].depth);
+			sum.y += (contacts[i].plane.normal.y * contacts[i].depth);
 			sum.z += contacts[i].plane.normal.z * contacts[i].depth;
 		}
 		out->x = sum.x;

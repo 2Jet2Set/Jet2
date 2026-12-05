@@ -831,8 +831,12 @@ after the pushes of a call.
   difference ignores edits at the difference itself, try a float local used once at each earlier read.
 - **Negative constants.** `(float)(x * -K) + C` keeps the negative literal and an `fadd`, while the product uncast, or a
   cast around the whole sum, gives a positive literal and `fsubr` (0x115A40, measured on eight controlled functions,
-  with products of variable sign unaffected). A float product local does the same. The cast also places the fill
-  around a call's argument set-up (`p.x -= (float)(n.x * depth)`, 0x7F140, 0x82FB0).
+  with products of variable sign unaffected). A float product local does the same. Parentheses around the product of
+  a compound assignment, with no cast, place the fill around a call's argument set-up (`p.x -= (n.x * depth)`,
+  0x7F140, 0x82FB0) and order its loads (`sum.y += (n.y * depth)`, 0x7F340): try them wherever a `(float)` cast on a
+  float product only schedules.
+- **Constant chains.** `x * K1 * K2` folds the two constants into one `fmul`; `(x * K1) * K2` keeps both, as the
+  original does for the grind settings of the player's effects (`grindSetting`, 0x94AB0).
 - **Compares.** A compare with the member first (`this->x < t`) keeps `t` in its slot. `x < c` gives `test ah, 5; jp`,
   and `<=` or `>=` give `test ah, 0x41`. `!(v.y < 0.0f)` is `test ah, 5; jnp` (0x18920), and `radius*radius >= sum` is
   `test ah, 0x41; jnp` (0xC42E0). A float member tested for equality with a constant, `this->blend != 1.0f`, is an

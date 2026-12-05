@@ -597,12 +597,9 @@ void CStageHitObject::UpdateSimple() {
 
 // Address: 0x000B94B0
 // Status: matching
-// Quality: stand-in (a float local read once only changes the order of two later loads)
-// The float local inY (read once, in the bounce of velocity.y) only renumbers
-// VC7's temporaries. Without it the first load of the bounce is the field at
-// 0x244 where the original loads 0x368 first. With the friction products taken
-// through a float local each, that load matches and the first difference is
-// the product, which the original multiplies by the friction field in memory.
+// The product of the bounce of velocity.y is in parentheses: without them the
+// first load of the bounce is the field at 0x244 where the original loads
+// 0x368 first.
 // In state 1 the first touching contact of the stage sets the speed from its
 // normal (clamped to 2.0) and the object goes to state 3; in state 3 a
 // contact with the stage bounces the object off the plane of the triangle.
@@ -629,8 +626,7 @@ void CStageHitObject::ResolveContact() {
 						in.z = contact->point.z + this->velocity.z;
 						DistanceToPlane((float *)&out, (float *)&in, (float *)&plane);
 						this->velocity.x = ((out.x - in.x) * 1.5f + in.x) - contact->point.x;
-						float inY = in.y;
-						this->velocity.y = ((out.y - inY) * (1.5f - this->data.gravity) + in.y) - contact->point.y;
+						this->velocity.y = (((out.y - in.y) * (1.5f - this->data.gravity)) + in.y) - contact->point.y;
 						this->velocity.z = ((out.z - in.z) * 1.5f + in.z) - contact->point.z;
 					}
 					this->position.x = contact->offset.x + this->position.x;

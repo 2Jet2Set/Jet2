@@ -483,7 +483,6 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -654,47 +653,58 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			probeOffset.z = 0.0f;
 			TransformVertex(&points[2].x, &probeOffset.x);
 			PopMatrix();
+			BOOL wall = FALSE;
 			if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[1], &probe, 0x20, -1)) {
 				this->wallOnNegativeX = 0;
-			} else {
-				if (!g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[2], &probe, 0x20, -1)) goto wallDone;
+				wall = TRUE;
+			} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[2], &probe, 0x20, -1)) {
 				this->wallOnNegativeX = 1;
+				wall = TRUE;
 			}
-			void * hit;
-			if (g_collisionManager.NearestContact(&probe, &hit)) {
-				SegmentObjectHit * object = (SegmentObjectHit *)hit;
-				offset = object->tri.point;
-				vertical = object->tri.normal;
-				this->surfaceAttribute = object->tri.attribute;
-				MakePlane((float *)&this->surfacePlane, (float *)&object->vertices[0], (float *)&object->tri.vertices[1], (float *)&object->tri.vertices[2]);
-			} else {
-				SegmentStageHit * tri = (SegmentStageHit *)hit;
-				offset = tri->point;
-				vertical = tri->normal;
-				this->surfaceAttribute = tri->attribute;
-				MakePlane((float *)&this->surfacePlane, (float *)&tri->vertices[0], (float *)&tri->vertices[1], (float *)&tri->vertices[2]);
+			if (wall) {
+				void * hit;
+				if (g_collisionManager.NearestContact(&probe, &hit)) {
+					SegmentObjectHit * object = (SegmentObjectHit *)hit;
+					offset = object->tri.point;
+					vertical = object->tri.normal;
+					this->surfaceAttribute = object->tri.attribute;
+					MakePlane((float *)&this->surfacePlane, (float *)&object->vertices[0], (float *)&object->tri.vertices[1], (float *)&object->tri.vertices[2]);
+				} else {
+					SegmentStageHit * tri = (SegmentStageHit *)hit;
+					offset = tri->point;
+					vertical = tri->normal;
+					this->surfaceAttribute = tri->attribute;
+					MakePlane((float *)&this->surfacePlane, (float *)&tri->vertices[0], (float *)&tri->vertices[1], (float *)&tri->vertices[2]);
+				}
+				vertical.y = 0.0f;
+				vNormalized(&vertical, &vertical);
+				wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x; // +0x138
+				wallPos.y = vertical.y * this->stats->move[this->invincible].wallProbe[1] + offset.y;
+				wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
+				BOOL take = TRUE;
+				if (this->lastWallPlane != 0 && vDot(&this->lastWallPlane->normal, &this->surfacePlane.normal) > 0.0f) {
+					if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) {
+						take = FALSE;
+					} else {
+						delta.x = offset.x - projection.x;
+						delta.y = offset.y - projection.y;
+						delta.z = offset.z - projection.z;
+						if (vDot(&delta, &this->lastWallPlane->normal) < 0.0f) {
+							take = FALSE;
+						}
+					}
+				}
+				if (take) {
+					this->angleY = heading;
+					this->savedPitch = this->pitch;
+					result = 3;
+					pos = wallPos;
+					this->wallPlane_MAYBE = this->surfacePlane;
+					this->lastWallPlane = &this->wallPlane_MAYBE;
+				}
 			}
-			vertical.y = 0.0f;
-			vNormalized(&vertical, &vertical);
-			wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x; // +0x138
-			wallPos.y = vertical.y * this->stats->move[this->invincible].wallProbe[1] + offset.y;
-			wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
-			if (this->lastWallPlane != 0 && vDot(&this->lastWallPlane->normal, &this->surfacePlane.normal) > 0.0f) {
-				if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) goto wallDone;
-				delta.x = offset.x - projection.x;
-				delta.y = offset.y - projection.y;
-				delta.z = offset.z - projection.z;
-				if (vDot(&delta, &this->lastWallPlane->normal) < 0.0f) goto wallDone;
-			}
-			this->angleY = heading;
-			this->savedPitch = this->pitch;
-			result = 3;
-			pos = wallPos;
-			this->wallPlane_MAYBE = this->surfacePlane;
-			this->lastWallPlane = &this->wallPlane_MAYBE;
 		}
 	}
-wallDone:
 	this->bodyPoint5 = pos;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&pos.x);
@@ -716,7 +726,7 @@ wallDone:
 
 // Address: 0x0008FE10
 // Status: matching
-// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, and gotos that only shape the code)
+// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots)
 // Advances along a grind rail, updating its tangent, normal and body points.
 // PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {
@@ -771,8 +781,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 		int index;
 		if (this->railForward != 0) {
 			index = this->railSegment;
-			if (index <= 0) goto railDone;
-			{
+			if (index > 0) {
 				this->PathPointIndex(&rail.a, points, index - 1, count);
 				this->PathPointIndex(&rail.b, points, index, count);
 				length = vDist(&rail.a, &rail.b);
@@ -816,11 +825,13 @@ int CPlayer::AdvanceGrind(int * angle) {
 					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, this->railT, TRUE);
 					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
+				if (index <= 0 || index >= count) {
+					result = 0;
+				}
 			}
 		} else {
 			index = this->railSegment;
-			if (index >= count) goto railDone;
-			{
+			if (index < count) {
 				this->PathPointIndex(&rail.a, points, index - 1, count);
 				this->PathPointIndex(&rail.b, points, index, count);
 				length = vDist(&rail.a, &rail.b);
@@ -864,13 +875,12 @@ int CPlayer::AdvanceGrind(int * angle) {
 					this->PlaceOnPath(&rail.next, &this->railDirection, points, count, index, this->railT, FALSE);
 					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
+				if (index <= 0 || index >= count) {
+					result = 0;
+				}
 			}
 		}
-		if (index <= 0 || index >= count) {
-			result = 0;
-		}
 	}
-railDone:
 	rail.up.x = 0.0f;
 	rail.up.y = 1.0f;
 	rail.up.z = 0.0f;
@@ -910,3 +920,4 @@ railDone:
 }
 
 extern D3DVECTOR g_bodyPoint6Offset_MAYBE;
+
