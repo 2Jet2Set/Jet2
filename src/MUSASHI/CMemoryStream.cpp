@@ -444,12 +444,11 @@ HRESULT __stdcall CMemoryStream::ReadToMemory(void * dest, DWORD size, DWORD * d
 
 // Address: 0x001756E0
 // Status: matching
-// Quality: stand-in (the low word of the destination's position is read through a pointer cast in the loop and by a plain cast behind it, to steer the order of the add)
 // The same read into another stream: writes the data at its current position, then the fill bytes
 // of the silent ranges over the parts they cover, and pads to the block alignment. Written like
 // 0x001754C0 (conditional-expression clipping, begin()/end() loop, operand order of the
-// original); `written` is zeroed before the position is asked for, and the seek offset reads the
-// low word of the position through memory (*(DWORD *)&destStart): with a cast VC7 adds the
+// original); `written` is zeroed before the position is asked for, and the seeks read the low
+// word of the position through its LowPart: with a cast of the whole position VC7 adds the
 // position first.
 HRESULT __stdcall CMemoryStream::ReadToStream(IMemoryStream * dest, DWORD size, DWORD * done, DWORD limit) {
 	if (limit > 0) {
@@ -460,9 +459,9 @@ HRESULT __stdcall CMemoryStream::ReadToStream(IMemoryStream * dest, DWORD size, 
 		if (limit >= this->length - this->position) {
 			limit = (DWORD)this->length - (DWORD)this->position;
 		}
-		ULONGLONG destStart;
+		ULARGE_INTEGER destStart;
 		DWORD written = 0;
-		dest->GetPosition(&destStart);
+		dest->GetPosition(&destStart.QuadPart);
 		dest->WriteData(this->data + (DWORD)this->position, limit, &written, 0);
 		ULONGLONG start = this->position;
 		ULONGLONG stop = limit + this->position;
@@ -471,12 +470,12 @@ HRESULT __stdcall CMemoryStream::ReadToStream(IMemoryStream * dest, DWORD size, 
 				ULONGLONG from = start < it->start.QuadPart ? it->start.QuadPart : start;
 				ULONGLONG to = stop > it->end.QuadPart ? it->end.QuadPart : stop;
 				if (from < to) {
-					dest->Seek(*(DWORD *)&destStart + ((DWORD)from - (DWORD)start), 0);
+					dest->Seek(destStart.LowPart + ((DWORD)from - (DWORD)start), 0);
 					dest->WriteData(&it->fill, (DWORD)to - (DWORD)from, NULL, XMO_FILL);
 				}
 			}
 		}
-		dest->Seek((DWORD)destStart + limit, 0);
+		dest->Seek(destStart.LowPart + limit, 0);
 		this->position += limit;
 		base += limit;
 		if (this->blockAlign != 0 && base % this->blockAlign != 0) {

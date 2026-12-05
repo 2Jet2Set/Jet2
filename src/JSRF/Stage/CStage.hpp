@@ -9,7 +9,6 @@ collision manager and draws the stage through the methods of the file object.
 #define CSTAGE_HPP
 
 #include "../Event/Action.hpp"
-#include "../Files/SaveData.hpp"
 #include "../Mission/RacePathManager.hpp" // StageBin
 
 

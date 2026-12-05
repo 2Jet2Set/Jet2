@@ -93,7 +93,9 @@ header included.
 
 A helper that gives the bytes as plain `inline` is declared that way. The ones marked `__forceinline` don't, and no
 habit of the game explains forcing, so the original was likely a macro, a loop, or the body written out in a shape not
-yet found ([Macros and inline helpers](smilebit.md#macros-and-inline-helpers)). `copyBlockBack` is one of 16 `static
+yet found ([Macros and inline helpers](smilebit.md#macros-and-inline-helpers)). A macro is ruled out where the helper's
+out-of-line copy counts in the fold: CBatchBuffer's `SetTexture` written as a macro gives the function's bytes, but
+the missing COMDAT moves the keepers of the whole image, so the original had an inline function there. `copyBlockBack` is one of 16 `static
 __forceinline` helpers. MUSASHI's wrappers of the 3D sound calls are forced where the SDK's `dsound.h` has `__inline`.
 `__declspec(noinline)` keeps one call each in cri_cvfs.c (`toUpperStr`) and in D3D's mphal.cpp.
 

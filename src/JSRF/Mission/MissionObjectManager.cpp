@@ -20,11 +20,9 @@ void CMissionObjectManager::Exec0Default() {
 
 // Address: 0x000C0490
 // Status: matching
-// Quality: stand-in (a call to a made-up function standing for a folded empty body)
-// The empty method (folded into 0x00011C90) of the same class as 0x000C1050.
 void CMissionObjectManager::Exec1Default() {
 	if (g_missionPlayer != NULL) {
-		LTCG::Nop0Arg(g_missionPlayer);
+		g_missionPlayer->Exec1_MAYBE();
 	}
 }
 

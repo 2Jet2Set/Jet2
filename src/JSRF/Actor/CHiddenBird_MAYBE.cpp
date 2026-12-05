@@ -342,7 +342,7 @@ void MakeHiddenBirds_MAYBE(CFlock * owner) {
 	walk->owner = owner;
 	state->owner = owner;
 	state->params = &g_hiddenBirdStateParams;
-	g_hiddenBirdStateParams.curveStep_MAYBE = &walk->params->curveStep;
+	g_hiddenBirdStateParams.hopFrames = &walk->params->hopFrames;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_hiddenBirdFormations[owner->memberCount - 1];
@@ -357,7 +357,7 @@ void MakeHiddenBirds_MAYBE(CFlock * owner) {
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < (UINT)owner->memberCount; i++) {
 		CHiddenBird_MAYBE * bird = new CHiddenBird_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0);
-		bird->params = (EnemyParams *)walk;
+		bird->walker = walk;
 		bird->AddToPath(prev, owner, i);
 		prev = bird;
 		TransformVertex(&prev->position.x, &owner->formation[i].x);

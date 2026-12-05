@@ -17,7 +17,7 @@ struct MissionStateParams {
 	int     interval_MAYBE;   // 0x04
 	int     limit_MAYBE;   // 0x08
 	float   maxDistance_MAYBE;   // 0x0C
-	UINT *  curveStep_MAYBE;   // 0x10
+	int *   hopFrames;   // 0x10
 };
 
 // The record of the helper CFlockChain_MAYBE (0x24 bytes, g_bounceHelperParams)

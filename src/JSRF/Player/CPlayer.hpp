@@ -1405,6 +1405,7 @@ struct GraffitiSoulList {
 	void RemoveNode(UINT id);
 	UINT Add(GraffitiSoul * soul);
 	void Erase(GraffitiSoulNode * node);
+	GraffitiSoulNode * GetHead(); // the body is Language::Get's, folded with it
 };
 
 // Action class with vtable 0x001CA6C8: an object at a position that stays

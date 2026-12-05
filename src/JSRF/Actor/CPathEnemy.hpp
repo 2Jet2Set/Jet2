@@ -49,39 +49,7 @@ struct AnimationTable {
 	Motion * entries[0x28];
 };
 
-// What the object reads of its parameters: a record at 0x30
-struct EnemyConfig {
-	BYTE  pad_0x00[4];
-	float walkSpeed;     // 0x04
-	float chaseSpeed_MAYBE;  // 0x08, the target speed when the mission has flag 2
-	float catchUpSpeed_MAYBE;  // 0x0C, added to the target when far away
-	float accel;
-	float decel;
-	BYTE  pad_0x18[4];
-	float stopDistance;
-	float nearDistance;
-	BYTE  pad_0x24[4];
-	float farRadius;
-	float nearRadius;
-	float visibleFrom;
-	float visibleTo;
-	float visibleFade;
-	float gravity;
-	float maxFallSpeed;
-	float hopDistance;
-	int   hopFrames;
-	int   turnRate;
-	int   turnAccel;
-	BYTE  pad_0x54[4];
-	int   pauseFrames_MAYBE;   // 0x58, the frames a pause state waits
-};
-// Layout: stand-in (a padded view of the route walker that is stored here through a cast)
-struct EnemyParams {
-	BYTE            pad_0x00[4];
-	CFlock *  mission;  // 0x04
-	BYTE            pad_0x08[0x28];
-	EnemyConfig * config; // 0x30
-};
+struct CRouteWalker;
 
 struct CPathEnemy;
 typedef void (CPathEnemy::*PathEnemyState)();
@@ -142,7 +110,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	D3DVECTOR4    sweepTo;     // 0x1E8, a sphere: centre and radius
 	CollisionQuery queries[6];   // 0x1F8, 0x44 bytes each
 	ColliderSphereQuery bodyQuery;   // 0x390, the body sphere of the object
-	EnemyParams * params;   // 0x3B4
+	CRouteWalker * walker;   // 0x3B4, the walk of the flock
 	int           tag;           // 0x3B8, in g_lpTagManager, -1 for none
 	float         tagGlowFrom_MAYBE;     // 0x3BC
 	float         tagGlowTo_MAYBE;     // 0x3C0

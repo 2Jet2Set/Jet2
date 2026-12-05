@@ -846,7 +846,6 @@ void CTagWalker_MAYBE::PoseCollision() {
 
 // Address: 0x000EF0E0
 // Status: matching
-// Quality: stand-in (the halves are copied from diff before they are scaled, the scaling written as a product at the declaration does not match)
 // The probes of the four floors: each probe asks the collision manager for the contacts
 // of its box (the corners, 8 above and 0 below), takes the height of the nearest contact
 // below the corner as the place of the foot (footHeights) or, without one, lets the foot fall
@@ -925,11 +924,10 @@ void CTagWalker_MAYBE::FollowFloor() {
 		} else if (onFloor[1]) {
 			feet[0].y = feet[1].y + diff;
 		} else {
-			float half = diff;
 			float middle = (feet[0].y + feet[1].y) * 0.5f;
-			half *= 0.5f;
-			feet[0].y = middle + half;
-			feet[1].y = middle - half;
+			diff *= 0.5f;
+			feet[0].y = middle + diff;
+			feet[1].y = middle - diff;
 		}
 	} else if (onFloor[0] && onFloor[1]) {
 		float diff = feet[0].y - feet[1].y;
@@ -938,11 +936,10 @@ void CTagWalker_MAYBE::FollowFloor() {
 		} else if (onFloor[3]) {
 			feet[2].y = diff + feet[3].y;
 		} else {
-			float half = diff;
 			float middle = (feet[3].y + feet[2].y) * 0.5f;
-			half *= 0.5f;
-			feet[2].y = middle + half;
-			feet[3].y = middle - half;
+			diff *= 0.5f;
+			feet[2].y = middle + diff;
+			feet[3].y = middle - diff;
 		}
 	} else if (!onFloor[2] && !onFloor[3]) {
 		if (!onFloor[0] && !onFloor[1]) {
@@ -965,11 +962,10 @@ void CTagWalker_MAYBE::FollowFloor() {
 		} else if (onFloor[1]) {
 			feet[0].y = diff + feet[1].y;
 		} else {
-			float half = diff;
 			float middle = (feet[0].y + feet[1].y) * 0.5f;
-			half *= 0.5f;
-			feet[0].y = middle + half;
-			feet[1].y = middle - half;
+			diff *= 0.5f;
+			feet[0].y = middle + diff;
+			feet[1].y = middle - diff;
 		}
 	}
 	vSubScaleAdd(&back, &feet[2], &feet[3], 0.5f);

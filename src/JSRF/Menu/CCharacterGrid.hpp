@@ -70,6 +70,7 @@ struct CCharacterGrid : CDrawBase {
 	void GetCellTexMatrix(int cell, float * out);
 	void GetCellVTexMatrix(int cell, float * out);
 	void SetPlayerPick(int player, int cell, DWORD picked);
+	void SetState(DWORD state);   // the body is CRoboyMenuFull's, folded with it
 	int MoveCursor(int player, int cell, int direction);
 	int MoveCursorDir0(int player, int cell, UINT flags);
 	int MoveCursorDir1(int player, int cell, UINT flags);

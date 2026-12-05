@@ -16,10 +16,7 @@ struct PadState {
 	int   hat;           // 0x20
 	DWORD pad_0x24[3];
 	int   buttonsA;      // 0x30
-	union {
-		int  buttonsB;   // 0x34
-		BYTE analog[4];  // two are the triggers: [2] left, [3] right
-	};
+	int   buttonsB;      // 0x34, bytes 2 and 3 the left and right triggers
 	int   buttonsC;      // 0x38
 	DWORD pad_0x3C[29];
 };

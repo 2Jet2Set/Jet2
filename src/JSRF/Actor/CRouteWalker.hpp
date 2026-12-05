@@ -37,10 +37,10 @@ struct RouteWalkerParams {
 	float goneDistance;   // 0x38, the distance at which it is gone
 	float fallStep;   // 0x3C
 	float maxFallSpeed;   // 0x40
-	float slideDistance_MAYBE;   // 0x44
-	UINT  curveStep;   // 0x48, the step of the curve
+	float hopDistance;   // 0x44, the distance of a hop
+	int   hopFrames;   // 0x48, the frames of a hop, and how far ahead the curve of the player is read
 	int   turnStep;   // 0x4C, the step of the turn
-	int   turnStepFine_MAYBE;   // 0x50
+	int   turnAccel;   // 0x50, the step of the turn speed
 	int   idleFrames_MAYBE;   // 0x54
 	int   stateFrames;   // 0x58, the frames of a state
 };

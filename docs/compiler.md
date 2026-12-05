@@ -875,7 +875,8 @@ computes in. A later pass narrows the operation without deciding again.
 - **Narrowing.** A later pass narrows a 16-bit operation to a byte when only its low byte is used (a mask with 0xff or
   a byte read), and widens every other one to 32 bits while keeping the operation, so a subtraction chosen at 16 bits
   stays one and its load loses the `movzx`. It follows the compiler's temporaries only; a value passed through a named
-  local is widened.
+  local is widened. A byte of a 32-bit member taken by shift and mask, `(pad->buttonsB >> 16) & 0xFF`, becomes a byte
+  load and a mask, `mov cl, [eax+2]; and ecx, 0xff`, where a `BYTE` member gives `movzx` (0x659C0).
 - **Shifts by 8.** A 16-bit `<< 8` into an unsigned destination is `xor r, r; mov rh, rl`, and into a signed one it is a
   multiply by 0x100 that needs sixteen bits, `movzx r16, byte ptr; sub r32, 0x80; shl r32, 8`. So
   `Uint16 *dst; dst[i] = (Uint16)((src[i] - 0x80) << 8);` is `mov dl, [src]; sub dl, 0x80; xor ebx, ebx; mov bh, dl;
@@ -1193,6 +1194,10 @@ loop or the reverse, an extra counter in a stack slot, or a test at the top. Wri
 - A loop left unrotated (test at the top, `jmp` back at the bottom) where every `int` form rotates is an always-true
   test of an unsigned variable, `for (n = 0; n >= 0; n++)`, folded only after the loop's shape is decided (0x1437B0,
   0x5DC90).
+- A `goto` from one arm into the tail of another, where the shared tail is the end of a loop body, is `continue` in a
+  `for` whose step clause holds the increments: the arm that skips the tail `continue`s, and the tail is written once
+  (0x139F40, `for (index = 0, shift = 0; shift < 0x20; index++, shift += 8)`). Writing the tail in both arms instead
+  leaves the cross-jumped copy with its own loads.
 - A `for` with a `break` tested after it keeps an outer loop unrotated (0x52350). A loop that tests its list at the top,
   again behind the step, and reads it a third time for the body is `while (list[i] >= 0) { ...; i++; if (count >= K)
   break; }` with the list read through `this` each time (0xC0050), whereas

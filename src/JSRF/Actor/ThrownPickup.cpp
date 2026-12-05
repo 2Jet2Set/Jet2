@@ -67,15 +67,16 @@ void CThrownPickup::Bounce() {
 		void * record;
 		if (g_collisionManager.TraceSphere(&this->query.results, &this->center, this->radius, &probe, 0xFFFF, -1)) {
 			int kind = g_collisionManager.NearestContact(&probe, &record);
-			BounceHit * hit = (BounceHit *)record;
 			if (kind == 0) {
+				SegmentStageHit * hit = (SegmentStageHit *)record;
 				vProd(&this->velocity, &this->velocity, 0.7f);
-				vAddProd(&this->velocity, &hit->stageNormal, vDot(&this->velocity, &hit->stageNormal) * -2.0f);
-				vAdd(&this->position, &hit->stagePush);
+				vAddProd(&this->velocity, &hit->normal, vDot(&this->velocity, &hit->normal) * -2.0f);
+				vAdd(&this->position, &hit->offset);
 			} else {
+				SegmentObjectHit * hit = (SegmentObjectHit *)record;
 				vProd(&this->velocity, &this->velocity, 0.7f);
-				vAddProd(&this->velocity, &hit->objectNormal, vDot(&this->velocity, &hit->objectNormal) * -2.0f);
-				vAdd(&this->position, &hit->objectPush);
+				vAddProd(&this->velocity, &hit->normal, vDot(&this->velocity, &hit->normal) * -2.0f);
+				vAdd(&this->position, &hit->offset);
 			}
 			touched = TRUE;
 			this->bounces++;

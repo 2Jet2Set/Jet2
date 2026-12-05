@@ -138,7 +138,6 @@ struct ParticleFrames {
 };
 
 // What a slot of this->particles points at (0x88 bytes; only the fields used here)
-// Layout: stand-in (the compiler's padding written as a member, and the size held by a typedef check)
 struct Particle {
 	D3DVECTOR position;
 	D3DVECTOR direction;
@@ -160,7 +159,6 @@ struct Particle {
 	USHORT trailNext;        // next slot of the trail
 	USHORT trailCount;        // slots of the trail in use
 	USHORT frameLength;        // frame length, 0: the frame does not advance
-	BYTE   pad_0x82[2];
 	float  frame;        // the frame
 	Particle(D3DVECTOR pos, D3DVECTOR dir, float speed) {
 		memset(this, 0, sizeof(Particle));
@@ -172,7 +170,6 @@ struct Particle {
 		this->velocity.z = speed * this->direction.z;
 	}
 };
-typedef char Particle_size_check[sizeof(Particle) == 0x88 ? 1 : -1];
 
 // The settings the system copies in (0x66C bytes; SetParams gets them by
 // value). Offsets are relative to the start of the block; this + 0x17C. The

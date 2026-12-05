@@ -25,9 +25,8 @@ which makes a CStageSpawnGroup.
 
 // Address: 0x000BB1A0
 // Status: matching
-// Quality: stand-in (the empty function it calls is an overload in an invented namespace)
 // The manager of the stage objects. It seeds the second random number
-// generator; without debugMode_MAYBE it calls LTCG::Nop0Arg.
+// generator; without debugMode_MAYBE it calls an empty function.
 CStageObjectManager::CStageObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BOOL debugMode_MAYBE)
 	: CActBase(lpParent, ActID, Flags) {
 	this->ClearChildren();
@@ -35,7 +34,7 @@ CStageObjectManager::CStageObjectManager(CActBase * lpParent, eACTID ActID, eACT
 	this->ready_MAYBE = 1;
 	g_stageObjectRng.seed(0x416C);
 	if (debugMode_MAYBE == 0) {
-		LTCG::Nop0Arg(this);
+		StageObjectManagerCreated_MAYBE(this);
 	}
 	this->spawnCount = 0;
 	this->spawnTotal_MAYBE = 0;
@@ -199,7 +198,6 @@ CStageSpawnGroup::~CStageSpawnGroup() {
 
 // Address: 0x000BAE10
 // Status: matching
-// Quality: stand-in (the empty function of kind 0x10 is an overload in an invented namespace)
 // A counted loop indexing the placements: walking the argument or a copy of it moves the load of the
 // pointer and rotates the frame slots.
 // Makes the actions of one kind for a list of placements, one action per
@@ -244,7 +242,7 @@ void CStageSpawnGroup::MakeObjectsOfKind(UINT kind, StageObjectPlacement * place
 			MakeEffect(placements[i].id, (D3DVECTOR *)&placements[i], placements[i].angles);
 			break;
 		case 0x10:
-			LTCG::Nop0Arg((void *)placements[i].id, &placements[i]);
+			MakeStageLight_MAYBE(placements[i].id, (D3DVECTOR *)&placements[i]);
 			break;
 		case 0x12:
 			new CPlayerMarker(this, id, (eACTFLAG)0x200100, &placements[i]);

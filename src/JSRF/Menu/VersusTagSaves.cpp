@@ -6,9 +6,6 @@ CVersusTagSelect, 0x00135310-0x00136270.
 #include "CVersusTagCamera.hpp"
 #include "../Input/PadHost.hpp"
 
-// Layout: stand-in (the menu is cast to CCharacterGrid for its sound)
-#define SOUND(menu) ((CCharacterGrid *)(menu))
-
 // Address: 0x00135310
 // Status: matching
 // Quality: stand-in (a number below 10 has its ones masked with 0xF, which is not needed for its value; writing it plainly moves a string literal)
@@ -86,20 +83,20 @@ void CVersusTagSelect::ReadKindRowInput(int player) {
 					this->repeat[player].left = 0x14;
 				}
 				p->state = 1;
-				SOUND(this)->PlayMenuSound(3);
+				this->PlayMenuSound(3);
 				return;
 			}
 			if (this->repeat[player].right > 0x19) {
 				this->repeat[player].right = 0x14;
 			}
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 			p->state = 4;
 			return;
 		}
 		if (this->repeat[player].up > 0x19) {
 			this->repeat[player].up = 0x14;
 		}
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		row = set + 1;
 		entry++;
 		if (entry > 9) {
@@ -112,7 +109,7 @@ void CVersusTagSelect::ReadKindRowInput(int player) {
 		if (this->repeat[player].down > 0x19) {
 			this->repeat[player].down = 0x14;
 		}
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		row = set + 1;
 		entry--;
 		if (entry < 0) {
@@ -139,17 +136,17 @@ void CVersusTagSelect::ReadFirstMenuInput(int player) {
 				this->repeat[player].left = 0x14;
 			}
 			this->players[player].state = 4;
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		} else {
 			if (this->repeat[player].right > 0x19) {
 				this->repeat[player].right = 0x14;
 			}
 			this->players[player].state = 2;
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		}
 	} else {
 		this->players[player].state = 6;
-		SOUND(this)->PlayMenuSound(0);
+		this->PlayMenuSound(0);
 	}
 }
 
@@ -238,13 +235,13 @@ void CVersusTagSelect::ReadTagListInput(int player) {
 			this->repeat[player].down = 0x14;
 		}
 		direction = 1;
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 	} else if ((mask & 0x1000) || this->repeat[player].up > 0x19) {
 		if (this->repeat[player].up > 0x19) {
 			this->repeat[player].up = 0x14;
 		}
 		direction = 2;
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 	}
 	if (direction != 0) {
 		UINT type = p->type;
@@ -302,7 +299,7 @@ void CVersusTagSelect::ReadTagListInput(int player) {
 			if (this->repeat[player].left > 0x19) {
 				this->repeat[player].left = 0x14;
 			}
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 			p->state = 2;
 			return;
 		}
@@ -310,7 +307,7 @@ void CVersusTagSelect::ReadTagListInput(int player) {
 			this->repeat[player].right = 0x14;
 		}
 		p->state = 1;
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 	}
 }
 
@@ -682,8 +679,19 @@ TagDimensions g_tagDimensions[5] = {
 char * g_versusSaveFileName = "\\save.dat";
 
 // Address: 0x0022C8D8
-// Layout: stand-in (the table of five sizes runs on over the words that follow it)
-UINT g_tagPixelBytes[29] = { 0x800, 0x800, 0xc00, 0x1000, 0x2000, 0, 0x800, 0x10000, 0x8000, 0x4000, 0x800, 0x10000, 0x8000, 0x4000, 0xc00, 0x80000, 0x40000, 0x20000, 0x1000, 0x80000, 0x40000, 0x20000, 0x2000, 0x100000, 0x80000, 0x40000, 0x1c5c54, 0, 0xffffffff };
+UINT g_tagPixelBytes[6] = { 0x800, 0x800, 0xc00, 0x1000, 0x2000, 0 };
+
+// Address: 0x0022C8F0
+UINT g_tagLevelBytes_MAYBE[5][4] = {
+	{ 0x800, 0x10000, 0x8000, 0x4000 },
+	{ 0x800, 0x10000, 0x8000, 0x4000 },
+	{ 0xc00, 0x80000, 0x40000, 0x20000 },
+	{ 0x1000, 0x80000, 0x40000, 0x20000 },
+	{ 0x2000, 0x100000, 0x80000, 0x40000 }
+};
+
+// Address: 0x0022C940
+TagSaveFile_MAYBE g_tagSaveFile_MAYBE = { "\\save.dat", 0, INVALID_HANDLE_VALUE };
 
 // Address: 0x0022C94C
 UINT g_tagTextureSizes[5] = { 0x20, 0x20, 0x40, 0x40, 0x80 };
@@ -699,19 +707,12 @@ VsRect g_vsTagRects[5] = {
 };
 
 // Address: 0x0022C9B0
-// Layout: stand-in (the rectangles of g_vsTagRects declared again as three arrays split after their first two words)
-float g_tagFirstX_MAYBE[1] = {
-	55.0f
-};
-
-// Address: 0x0022C9B4
-float g_tagFirstY_MAYBE[1] = { 42.0f };
-
-// Address: 0x0022C9B8
-float g_tagCornerList_MAYBE[18] = {
-	64.0f, 51.0f, 135.0f, 42.0f, 144.0f, 51.0f, 216.0f, 42.0f,
-	224.0f, 51.0f, 310.0f, 42.0f, 319.0f, 51.0f, 421.0f, 42.0f,
-	430.0f, 51.0f
+VsRect g_vsTagRectsCopy_MAYBE[5] = {
+	{ 55.0f, 42.0f, 64.0f, 51.0f },
+	{ 135.0f, 42.0f, 144.0f, 51.0f },
+	{ 216.0f, 42.0f, 224.0f, 51.0f },
+	{ 310.0f, 42.0f, 319.0f, 51.0f },
+	{ 421.0f, 42.0f, 430.0f, 51.0f }
 };
 
 // Address: 0x0025C328

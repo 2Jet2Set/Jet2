@@ -397,6 +397,9 @@ ADXT ADXT_Create(Sint32 maxnch, void *work, Sint32 worksize)
 	return adxt;
 }
 
+// Address: 0x0022DB10
+Char8 adxt_obj_mark[] = "MARK:adxt_obj";
+
 // Address: 0x0025ED30
 Sint32 adxt_time_mode = 0;
 

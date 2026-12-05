@@ -327,7 +327,7 @@ struct QuadDesc {
 void __fastcall BuildQuadVertices(DWORD * dest, const QuadDesc * desc, const BYTE * memory);   // 0x0015C280
 
 #include "CQuadBuffer.hpp"
-HRESULT __stdcall CreateBuffers(CQuadBuffer * self, UINT count, UINT blocks, DWORD flags);   // 0x001591C0
+HRESULT __stdcall CreateBuffers(CQuadBuffer * self, DWORD count, UINT blocks, DWORD flags);   // 0x001591C0
 void __stdcall FreeBuffers(CQuadBuffer * self);                                            // 0x001592D0
 
 #include "CBufferEntryList.hpp"

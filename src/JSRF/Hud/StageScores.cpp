@@ -91,7 +91,7 @@ CStageScores::CStageScores(CActBase * parent, eACTID ActID, eACTFLAG ActFlag) :
 		new CBestScoreRow(this, this->children[i], (eACTFLAG)0x100, i + 1, menu->PageSelection(6),
 			menu->ItemId(menu->PageSelection(6) + 8, this->cell));
 	}
-	if (((LanguageGetter *)&g_SaveData)->GetFirstDWORDMember() == 9 && this->IsStageComplete()) {
+	if (g_SaveData.GetReturnChapterNo() == 9 && this->IsStageComplete()) {
 		int stage = menu->ItemId(this->page + 8, this->cell);
 		if (!g_SaveData.IsCharacterUnlocked(someCharIdArray[g_iStageToCharIdArrayIndex[stage]])) {
 			g_SaveData.UnlockCharacter(someCharIdArray[g_iStageToCharIdArrayIndex[stage]]);

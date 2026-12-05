@@ -39,7 +39,6 @@ static D3DVECTOR g_trailAxis = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x000E69E0
 // Status: matching
-// Quality: stand-in (an int angle array copied through D3DVECTOR casts)
 // Initializes the thrown object and fills its trail with the transformed place.
 // VC7 lowers the loop assigning the same local vector to every entry to one
 // explicit vector store followed by a forward, overlapping rep-movsd copy.
@@ -53,7 +52,7 @@ CThrownShot::CThrownShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 	this->direction = *direction;
 	this->speed = 0.0f;
 	g_missionGeometry->TurnTowards(this->angles, direction, 0x8000);
-	*(D3DVECTOR *)this->segmentAngles = *(D3DVECTOR *)this->angles;
+	memcpy(this->segmentAngles, this->angles, sizeof(this->angles));
 	this->state = 0;
 	this->contactFlags = 0;
 	this->counter = 0;

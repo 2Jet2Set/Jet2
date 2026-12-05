@@ -25,9 +25,7 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x000AD4B0
 // Status: matching
-// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
-// The collision and next words of the entry are cleared by a memset of 8 bytes: that is the pointer copy and
-// fresh zero of the original, and two fewer zero uses keep the -1 out of a register for the whole function.
+// The entry is cleared by a memset: two fewer zero uses keep the -1 out of a register for the whole function.
 CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec * spec, float startDistance)
 	: CActBase(lpParent, ActID, Flags) {
 	if (spec == NULL) {
@@ -61,9 +59,9 @@ CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec 
 		this->model = (Progress *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 2, this->spec.id);
 		if (this->model != NULL) {
 			this->model->drawMode = 5;
-			CarMeshNode * front = FindNthMesh(this->model->meshes, 1);
-			CarMeshNode * rear = FindNthMesh(this->model->meshes, 3);
-			this->length = FAbs(rear->translation.z - front->translation.z);
+			ProgressMesh * front = FindNthMesh(this->model->meshes, 1);
+			ProgressMesh * rear = FindNthMesh(this->model->meshes, 3);
+			this->length = FAbs(rear->nodeMatrix.m[2] - front->nodeMatrix.m[2]);
 		}
 		if (this->model == NULL) {
 			this->SetDelete(this);
@@ -73,7 +71,7 @@ CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec 
 				this->tiltedModel_MAYBE = (Progress *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 3, this->spec.id);
 			}
 			ObjectCollisionEntry * entry = &this->collisionEntry;
-			memset(&entry->collision, 0, 8);
+			memset(entry, 0, sizeof(*entry));
 			this->collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 5, this->spec.id);
 			if (this->collisionFile != NULL) {
 				this->collisionObject = g_collisionManager.MakeObject(this->collisionFile, -1);
@@ -343,25 +341,25 @@ void CTrackCar::DrawListDefault(unsigned phase) {
 				PushMatrix();
 				LoadMatrix(this->matrix);
 				StoreMatrix(this->model->matrices[0].m);
-				CarMeshNode * node = FindNthMesh(this->model->meshes, 2);
+				ProgressMesh * node = FindNthMesh(this->model->meshes, 2);
 				PushMatrix();
-				SetTranslateTransformedCoord(&node->translation.x);
+				SetTranslateTransformedCoord(node->nodeMatrix.m);
 				RotateCoord(this->prevPartAngles[0], 0);
-				TranslateTransformed(&node->translation.x);
+				TranslateTransformed(node->nodeMatrix.m);
 				StoreMatrix(this->model->matrices[2].m);
 				PopMatrix();
 				node = FindNthMesh(this->model->meshes, 1);
 				PushMatrix();
-				SetTranslateTransformedCoord(&node->translation.x);
+				SetTranslateTransformedCoord(node->nodeMatrix.m);
 				RotateCoord(this->prevPartAngles[0], 0);
-				TranslateTransformed(&node->translation.x);
+				TranslateTransformed(node->nodeMatrix.m);
 				StoreMatrix(this->model->matrices[1].m);
 				PopMatrix();
 				node = FindNthMesh(this->model->meshes, 3);
 				PushMatrix();
-				SetTranslateTransformedCoord(&node->translation.x);
+				SetTranslateTransformedCoord(node->nodeMatrix.m);
 				RotateX(this->prevPartAngles[0][0]);
-				TranslateTransformed(&node->translation.x);
+				TranslateTransformed(node->nodeMatrix.m);
 				StoreMatrix(this->model->matrices[3].m);
 				PopMatrix();
 				PushMatrix();

@@ -24,17 +24,6 @@ extern int g_fadingModelAnimations[6];  // index of the animation in the file
 extern int g_fadingModelModels[6];  // index of the model in the file
 extern int g_fadingModelFiles[6];  // the file (FileGet type 5)
 
-// The part of a hit record that the bouncing particle reads
-// Layout: stand-in (a padded view over the stage and object contact records, which have types of their own)
-struct BounceHit {
-	BYTE      pad_0x00[0x3C];
-	D3DVECTOR stagePush;    // 0x3C
-	D3DVECTOR stageNormal;  // 0x48
-	BYTE      pad_0x54[0xC];
-	D3DVECTOR objectPush;   // 0x60
-	D3DVECTOR objectNormal; // 0x6C
-};
-
 // The action with vtable 0x001CDDE0 (0xA8 bytes)
 struct CFadingModel : CActBase {
 	Progress * progress;     // 0x44

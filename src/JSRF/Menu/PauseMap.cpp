@@ -153,7 +153,6 @@ void CPauseMap::DrawTagMarkers() {
 
 // Address: 0x00113E00
 // Status: matching
-// Quality: stand-in (the talk registry is cast to a getter class to read its first word)
 // Draws sprite 7 at every placement of every talk character.
 void CPauseMap::DrawTalkMarkers() {
 	for (TalkCharacterNode * character = g_talkRegistry.GetCharacters(); character != NULL; character = character->next) {
@@ -179,10 +178,9 @@ int CPauseMap::HeadingBetween(float * from, float * to) {
 
 // Address: 0x00113E90
 // Status: matching
-// Quality: stand-in (the soul list is cast to Language to call its getter)
 // Draws sprite 5 at every soul that has spawned and not been collected.
 void CPauseMap::DrawSoulMarkers() {
-	for (GraffitiSoulNode * soul = (GraffitiSoulNode *)((Language *)&g_graffitiSoulList)->Get(); soul != NULL; soul = soul->next) {
+	for (GraffitiSoulNode * soul = g_graffitiSoulList.GetHead(); soul != NULL; soul = soul->next) {
 		if (g_SaveData.IsSoulSpawnedUncollected(soul->soul.soulId_MAYBE)) {
 			PushMatrix();
 			SetTranslateTransformed(soul->soul.position_MAYBE.x * 0.01f, soul->soul.position_MAYBE.y * 0.01f, soul->soul.position_MAYBE.z * 0.01f);

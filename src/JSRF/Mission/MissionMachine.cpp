@@ -126,7 +126,7 @@ void CFlockState_MAYBE::State4() {
 // The point on the curve through the three last positions of the player
 // that the first parameter of the node's path selects (a quadratic).
 void CFlockState_MAYBE::PointOnCurve(D3DVECTOR * out) {
-	UINT t = *this->params->curveStep_MAYBE;
+	UINT t = *this->params->hopFrames;
 	D3DVECTOR a;
 	D3DVECTOR b;
 	D3DVECTOR c;

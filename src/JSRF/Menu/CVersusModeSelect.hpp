@@ -20,10 +20,15 @@ struct CVersusModeSelect : CActBase {
 	UINT             mode;                 // 0x44, 0-4: what is picked now
 	UINT             buttons;              // 0x48, the pad buttons (all four pads merged by MergePadButtons)
 	UINT             kind;             // 0x4C
-	UINT             choice;             // 0x50
-	UINT             stage;             // 0x54
-	UINT             playerCount;             // 0x58
-	UINT             cursor;             // 0x5C
+	union {                                // the picks of modes 1 to 4, cleared together when the kind changes
+		struct {
+			UINT choice;                   // 0x50
+			UINT stage;                    // 0x54
+			UINT playerCount;              // 0x58
+			UINT cursor;                   // 0x5C
+		};
+		UINT picks[4];
+	};
 	UINT             stageMask;             // 0x60, the bits of the entries that can be picked
 	int              padWaitKind_MAYBE;             // 0x64
 	VsModeButton rects[28];            // 0x68

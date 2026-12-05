@@ -171,21 +171,35 @@ extern const IID GUID_Button;
 extern const IID GUID_Slider;
 extern const IID GUID_YAxis;
 extern const IID GUID_XAxis;
+// DIOBJECTDATAFORMAT: 0x10 bytes.
+struct DIObjectDataFormat {
+	const GUID * pguid;
+	DWORD dwOfs;
+	DWORD dwType;
+	DWORD dwFlags;
+};
 // Address: 0x0022EAA8
-// Layout: stand-in (the object formats are a DWORD table with pointers cast to words, where an array of their struct belongs)
-DWORD g_joystickObjectFormats[68] = {
-	(DWORD)&GUID_XAxis, 0, 3, 0, (DWORD)&GUID_YAxis, 4, 0x103, 0,
-	(DWORD)&GUID_Slider, 0x18, 0x203, 0, (DWORD)&GUID_Slider, 0x1c, 0x303, 0,
-	(DWORD)&GUID_Button, 0x30, 0xc, 0, (DWORD)&GUID_Button, 0x31, 0x10c, 0,
-	(DWORD)&GUID_Button, 0x32, 0x20c, 0, (DWORD)&GUID_Button, 0x33, 0x30c, 0,
-	(DWORD)&GUID_Button, 0x34, 0x40c, 0, (DWORD)&GUID_Button, 0x35, 0x50c, 0,
-	(DWORD)&GUID_Button, 0x36, 0x60c, 0, (DWORD)&GUID_Button, 0x37, 0x70c, 0,
-	(DWORD)&GUID_Button, 0x38, 0x80c, 0, (DWORD)&GUID_Button, 0x39, 0x90c, 0,
-	(DWORD)&GUID_Button, 0x3a, 0xa0c, 0, (DWORD)&GUID_Button, 0x3b, 0xb0c, 0,
-	(DWORD)&GUID_Button, 0x20, 0x10, 0
+DIObjectDataFormat g_joystickObjectFormats[17] = {
+	{ &GUID_XAxis, 0, 3, 0 },
+	{ &GUID_YAxis, 4, 0x103, 0 },
+	{ &GUID_Slider, 0x18, 0x203, 0 },
+	{ &GUID_Slider, 0x1c, 0x303, 0 },
+	{ &GUID_Button, 0x30, 0xc, 0 },
+	{ &GUID_Button, 0x31, 0x10c, 0 },
+	{ &GUID_Button, 0x32, 0x20c, 0 },
+	{ &GUID_Button, 0x33, 0x30c, 0 },
+	{ &GUID_Button, 0x34, 0x40c, 0 },
+	{ &GUID_Button, 0x35, 0x50c, 0 },
+	{ &GUID_Button, 0x36, 0x60c, 0 },
+	{ &GUID_Button, 0x37, 0x70c, 0 },
+	{ &GUID_Button, 0x38, 0x80c, 0 },
+	{ &GUID_Button, 0x39, 0x90c, 0 },
+	{ &GUID_Button, 0x3a, 0xa0c, 0 },
+	{ &GUID_Button, 0x3b, 0xb0c, 0 },
+	{ &GUID_Button, 0x20, 0x10, 0 }
 };
 
 extern const DIDataFormat g_joystickDataFormat;
 // Address: 0x001E2188
-const DIDataFormat g_joystickDataFormat = { 0x18, 0x10, 1, 0x50, 0x11, &g_joystickObjectFormats };
+const DIDataFormat g_joystickDataFormat = { 0x18, 0x10, 1, 0x50, 0x11, g_joystickObjectFormats };
 

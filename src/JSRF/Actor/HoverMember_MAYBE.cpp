@@ -889,7 +889,6 @@ inline void CHoverMember_MAYBE::SetSoundsPlaying(BOOL playing) {
 
 // Address: 0x000F6930
 // Status: matching
-// Quality: stand-in (the path node of the new object is reached by adding sizeof(CActBase) to a byte pointer, which keeps the NULL test of a base conversion out)
 // Makes an object for each record of the mission object and hands the owner
 // the sound callback.
 void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {
@@ -897,10 +896,8 @@ void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		CHoverMember_MAYBE * member = new CHoverMember_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry);
-		// The original does not test the new object for NULL before it takes the path node.
-		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
-		node->AddToPath(prev, owner, i);
-		prev = node;
+		member->AddToPath(prev, owner, i);
+		prev = member;
 	}
 	owner->callback = HoverEventSound;
 }

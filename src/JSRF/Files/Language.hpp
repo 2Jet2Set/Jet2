@@ -28,6 +28,7 @@ struct Language {
 	}
 	~Language();
 	eLANGUAGE Get(); // 0x00043700 (a folded getter, see CPlayer)
+	UINT GetId_MAYBE(); // the body is CCarriedBall::GetFirstDWORDMember's, folded with it
 };
 extern Language g_Language;
 

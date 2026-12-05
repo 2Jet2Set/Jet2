@@ -22,7 +22,6 @@ VersusModeSelect.hpp): the four handlers of the pick modes 0 to 3, which Exec0De
 
 // Address: 0x00139B50
 // Status: matching
-// Quality: stand-in (four members cleared by pointer arithmetic from the first)
 // Mode 0 (the kind of game): a button of the cancel kind (0xA) goes back to state 3 (the page closes), the
 // stick (0x40 or 0x80) switches the kind, a button of the pick kind (0x5) moves on to mode 1. The
 // buttons of the four pads are merged first.
@@ -42,9 +41,8 @@ void CVersusModeSelect::ReadKindInput() {
 		}
 	} else {
 		this->kind = (this->kind == 0);
-		UINT * choice = &this->choice;
 		for (int i = 0; i < 4; i++) {
-			choice[i] = 0;
+			this->picks[i] = 0;
 		}
 		CTrtSoundXbox * sound = (CTrtSoundXbox *)g_lpActMan->GetAction(eACTID_SOUNDMANAGER);
 		if (sound != NULL) {
@@ -174,16 +172,15 @@ void CVersusModeSelect::ReadStageInput() {
 
 // Address: 0x00139F40
 // Status: matching
-// Quality: stand-in (a goto into an else body that only shapes the code)
 // Modes 3 and 4 (the players join): for each of the four players, a player whose pad is gone is taken
 // out; a cancel button takes the player out (or, for a player who has not joined, goes back to mode 2); a
 // pick button of a player who has not joined puts the player in, up to the number of players the choice
 // allows (5 and the sound 5 when it is full). The page moves to mode 3 when too few remain and to mode 4
 // when enough have joined.
 void CVersusModeSelect::ReadJoinInput() {
-	int index = 0;
-	UINT shift = 0;
-	do {
+	int index;
+	UINT shift;
+	for (index = 0, shift = 0; shift < 0x20; index++, shift += 8) {
 		if (this->players[index] != 0 && this->pads[index] == 0) {
 			this->players[index] = 0;
 			this->playerCount--;
@@ -215,30 +212,26 @@ void CVersusModeSelect::ReadJoinInput() {
 			this->secondPlayer = -1;
 			PLAY_MENU_SOUND(2);
 		} else if (((this->buttons >> shift) & 5) && this->players[index] == 0) {
-			if (this->kind == 0 && this->stage < 6) {
-				goto join;
-			}
-			if (this->playerCount == 2) {
-				PLAY_MENU_SOUND(5);
-			} else {
+			if (this->kind != 0 || this->stage >= 6) {
+				if (this->playerCount == 2) {
+					PLAY_MENU_SOUND(5);
+					continue;
+				}
 				if (this->firstPlayer == -1) {
 					this->firstPlayer = index;
 				} else {
 					this->secondPlayer = index;
 				}
-join:
-				this->players[index] = 1;
-				this->playerCount++;
-				if ((this->kind == 0 && this->playerCount >= 2) ||
-					(this->kind == 1 && this->choice == 1)) {
-					this->mode = 4;
-				}
-				PLAY_MENU_SOUND(4);
 			}
+			this->players[index] = 1;
+			this->playerCount++;
+			if ((this->kind == 0 && this->playerCount >= 2) ||
+				(this->kind == 1 && this->choice == 1)) {
+				this->mode = 4;
+			}
+			PLAY_MENU_SOUND(4);
 		}
-		index++;
-		shift += 8;
-	} while (shift < 0x20);
+	}
 }
 
 // Address: 0x0013A140

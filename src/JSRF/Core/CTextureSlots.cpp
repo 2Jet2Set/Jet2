@@ -12,15 +12,7 @@ Free, the inline members at the end of the file: they follow in source order.
 #include "../Stage/CPointRegistry.hpp"
 #include "CTextureSlots.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
-
-// Texture description handed to CMGameGL (vtable slot 0x38)
-// Layout: stand-in (a second declaration of the texture description, passed to LoadTexture as TextureDesc through casts)
-struct TextureHeader {
-	void * data;
-	UINT   width;
-	UINT   flags;
-	UINT   levels;
-};
+#include "../../MUSASHI/MGameGL.hpp"
 
 // Address: 0x0006E000
 // Status: matching
@@ -116,7 +108,7 @@ int CTextureSlots::getTexIndex(UINT key) {
 DWORD CTextureSlots::ParseTexture(void * texData) {
 	UINT key = *(UINT *)texData;
 	UINT bucket = key & 0xFF;
-	TextureHeader * header = (TextureHeader *)((BYTE *)texData + 0x10);
+	TextureDesc * header = (TextureDesc *)((BYTE *)texData + 0x10);
 	TextureSlot * node;
 	for (node = this->buckets[bucket]; node != NULL; node = node->next) {
 		if (node->key == key) {
@@ -132,12 +124,12 @@ DWORD CTextureSlots::ParseTexture(void * texData) {
 		}
 		this->freeCount--;
 		this->Link(node, key, bucket);
-		TextureHeader desc = *header;
+		TextureDesc desc = *header;
 		desc.data = header + 1;
 		desc.flags |= 0x1000000;
 		if ((desc.flags & 0x400) && desc.levels > 0) {
 			for (UINT level = desc.levels - 1; level > 0; level--) {
-				if ((desc.width >> level) >= 4) {
+				if ((desc.dimensions >> level) >= 4) {
 					desc.levels = level + 1;
 					break;
 				}
@@ -151,7 +143,7 @@ DWORD CTextureSlots::ParseTexture(void * texData) {
 		}
 		if (slot < 500) {
 			this->slotUsed[slot] = TRUE;
-			g_pMGameGLInterface->LoadTexture(slot, (TextureDesc *)&desc);
+			g_pMGameGLInterface->LoadTexture(slot, &desc);
 		}
 		node->slot = slot;
 	}
@@ -188,8 +180,8 @@ UINT CTextureSlots::CreateDepthBufferKey_MAYBE(UINT size) {
 		}
 		this->freeCount--;
 		this->Link(node, key, bucket);
-		TextureHeader desc;
-		desc.width = size;
+		TextureDesc desc;
+		desc.dimensions = size;
 		desc.data = NULL;
 		desc.flags = 0x21002;
 		desc.levels = 0;
@@ -201,7 +193,7 @@ UINT CTextureSlots::CreateDepthBufferKey_MAYBE(UINT size) {
 		}
 		if (slot < 500) {
 			this->slotUsed[slot] = TRUE;
-			g_pMGameGLInterface->LoadTexture(slot, (TextureDesc *)&desc);
+			g_pMGameGLInterface->LoadTexture(slot, &desc);
 		}
 		node->slot = slot;
 	}
@@ -235,8 +227,8 @@ UINT CTextureSlots::CreateRenderTargetKey(UINT size) {
 		}
 		this->freeCount--;
 		this->Link(node, key, bucket);
-		TextureHeader desc;
-		desc.width = size;
+		TextureDesc desc;
+		desc.dimensions = size;
 		desc.data = NULL;
 		desc.flags = 0x20806;
 		desc.levels = 0;
@@ -248,7 +240,7 @@ UINT CTextureSlots::CreateRenderTargetKey(UINT size) {
 		}
 		if (slot < 500) {
 			this->slotUsed[slot] = TRUE;
-			g_pMGameGLInterface->LoadTexture(slot, (TextureDesc *)&desc);
+			g_pMGameGLInterface->LoadTexture(slot, &desc);
 		}
 		node->slot = slot;
 	}
@@ -306,12 +298,12 @@ UINT CTextureSlots::LoadFixedKeyTexture(int index, UINT texture) {
 		}
 	}
 load:
-	TextureHeader desc;
+	TextureDesc desc;
 	desc.data = (void *)texture;
-	desc.width = 0x400;
+	desc.dimensions = 0x400;
 	desc.flags = 0x1000206;
 	desc.levels = 0;
-	g_pMGameGLInterface->LoadTexture(node->slot, (TextureDesc *)&desc);
+	g_pMGameGLInterface->LoadTexture(node->slot, &desc);
 	return key;
 }
 

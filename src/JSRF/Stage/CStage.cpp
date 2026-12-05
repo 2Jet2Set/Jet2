@@ -31,16 +31,12 @@ CStage::~CStage() {
 
 // Address: 0x00074C70
 // Status: matching
-// Quality: stand-in (the stage file is cast to two unrelated classes to call their getters, whose bodies its own share)
-// Registers the stage file's collisions (its dword at +8, read by the folded
-// getter GetSecondDWORDMember) and grind paths (its dword at +0xC, read
-// by the folded getter CSaveData::GetSpawnPosIndex, called
-// through that class here) with the
-// collision manager, then calls AddTextureAnimations on the file.
+// Registers the stage file's collisions and grind paths with the collision
+// manager, then calls AddTextureAnimations on the file.
 void CStage::Exec0Default() {
 	this->collisions.header = (Collisions *)this->stageFile->GetCollisions();
 	g_collisionManager.registerStageCollisions(&this->collisions);
-	this->grindPaths.header = (GrindPathGroup * *)((CSaveData *)this->stageFile)->GetSpawnPosIndex();
+	this->grindPaths.header = (GrindPathGroup * *)this->stageFile->GetRails();
 	g_collisionManager.registerStageGrindPath(&this->grindPaths);
 	this->stageFile->AddTextureAnimations();
 }

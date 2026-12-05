@@ -757,110 +757,69 @@ StageItemUpdate g_itemUpdateMethods[2] = {
 	&CStageObjectSet::UpdateKind1Item
 };
 
-struct CFlock;
-void MakeFlockBirds_MAYBE(CFlock * owner);
-struct CActBase;
 struct PlacementList;
-void __cdecl MakePlacements(CActBase * parent, PlacementList * param);
-struct CActBase;
-struct PlacementList;
-void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param);
-struct CActBase;
-struct PlacementList;
-void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, PlacementList * record);
-struct CActBase;
-struct MissionRecord;
-void __cdecl MakePlaceList(CActBase * parent, MissionRecord * record);
-struct CActBase;
-void MakeAnimationSet(CActBase * lpParent);
-struct CFlock;
 struct ObjectiveGroupRecord;
-void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record);
-struct CFlock;
 struct SprayMemberRecords;
-void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record);
-struct CFlock;
 struct TagTargetRecords;
-void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record);
-struct CFlock;
 struct HoverRecords;
-void __cdecl MakeObjectChain(CFlock * owner, HoverRecords * record);
-struct CFlock;
-struct HoverRecords;
-void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeComponent(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeWalker(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeManikin(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeSprayer(CFlock * object, MissionRecord * record);
-struct CFlock;
-struct MissionRecord;
-void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record);
-struct CFlock;
 struct PathRecords;
+void MakeFlockBirds_MAYBE(CFlock * owner);
+void __cdecl MakePlacements(CActBase * parent, PlacementList * param);
+void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param);
+void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, PlacementList * record);
+void __cdecl MakePlaceList(CActBase * parent, MissionRecord * record);
+void MakeAnimationSet(CActBase * lpParent);
+void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record);
+void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record);
+void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record);
+void __cdecl MakeObjectChain(CFlock * owner, HoverRecords * record);
+void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record);
+void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record);
+void __cdecl MakeComponent(CFlock * object, MissionRecord * record);
+void __cdecl MakeWalker(CFlock * object, MissionRecord * record);
+void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record);
+void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record);
+void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record);
+void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record);
+void __cdecl MakeManikin(CFlock * object, MissionRecord * record);
+void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record);
+void __cdecl MakeSprayer(CFlock * object, MissionRecord * record);
+void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record);
 void __cdecl MakePathGroup(CFlock * owner, PathRecords * record);
-struct CFlock;
 void MakeFlock(CFlock * owner);
-struct CFlock;
 void MakeBirdRoute(CFlock * owner);
-struct CFlock;
 void MakeHiddenBirds_MAYBE(CFlock * owner);
-struct CFlock;
 void CreateFlock(CFlock * owner);
-struct CFlock;
 void __cdecl MakeEffectSequence(CFlock * owner);
+
+// The makers of the mission objects by kind; the ones that take other records are cast to the common type
+// Layout: stand-in (the mission's table, defined in this file)
 // Address: 0x00215D68
-// Layout: stand-in (the mission's table of makers defined here, every entry cast, with their prototypes repeated above it)
 MissionSpawnFunc g_missionSpawnFuncs[28] = {
 	(MissionSpawnFunc)MakeBirdRoute,
-	(MissionSpawnFunc)MakeBounceMachine,
-	(MissionSpawnFunc)MakePaintWalker_MAYBE,
+	MakeBounceMachine,
+	MakePaintWalker_MAYBE,
 	(MissionSpawnFunc)CreateFlock,
 	(MissionSpawnFunc)MakeFlock,
 	(MissionSpawnFunc)MakeHiddenBirds_MAYBE,
-	(MissionSpawnFunc)MakeAimingWalker,
-	(MissionSpawnFunc)MakeThrowingWalker,
-	(MissionSpawnFunc)MakeTagWalker_MAYBE,
-	(MissionSpawnFunc)MakeWalker,
-	(MissionSpawnFunc)MakeAnimMachine,
-	(MissionSpawnFunc)MakeComponent,
-	(MissionSpawnFunc)MakeSprayer,
+	MakeAimingWalker,
+	MakeThrowingWalker,
+	MakeTagWalker_MAYBE,
+	MakeWalker,
+	MakeAnimMachine,
+	MakeComponent,
+	MakeSprayer,
 	(MissionSpawnFunc)MakeEffectSequence,
 	0,
 	(MissionSpawnFunc)MakeObjectiveGroup,
 	(MissionSpawnFunc)MakePathGroup,
 	(MissionSpawnFunc)MakePlacements,
 	(MissionSpawnFunc)MakePlaceList,
-	(MissionSpawnFunc)MakeStateMachine,
+	MakeStateMachine,
 	(MissionSpawnFunc)MakeAnimationSet,
 	(MissionSpawnFunc)MakeGlowProps_MAYBE,
 	(MissionSpawnFunc)MakeTagTargets,
-	(MissionSpawnFunc)MakeManikin,
+	MakeManikin,
 	(MissionSpawnFunc)MakeHoverMembers,
 	(MissionSpawnFunc)MakeObjectChain,
 	(MissionSpawnFunc)MakePlacedEffects,

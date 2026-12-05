@@ -9,8 +9,8 @@
 #include "../Menu/CharacterGridMenu.hpp"
 #include "../Hud/CSpriteChild.hpp"
 #include "RacePathManager.hpp"   // g_talkRegistry, TalkCharacterNode
-#include "../Menu/Opening.hpp"   // LanguageGetter
 #include "../Hud/CFlagMarker.hpp"   // CurrentFlagPosition
+#include "../Files/Language.hpp"
 
 // FillPauseSummary's block: the mission's pause options, from the 0x114 dword of its output
 #include "MissionStats.hpp"

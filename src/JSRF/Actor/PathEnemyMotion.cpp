@@ -14,6 +14,7 @@ destructor of its own in this file: 0x000C87B0 is the compiler's.
 
 #include <string.h>
 #include "CPathEnemy.hpp"
+#include "CRouteWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
 // Address: 0x002162F8
@@ -231,9 +232,9 @@ float CPathEnemy::MoveForward() {
 	float y = this->drawPosition.y;
 	this->drawPosition.y = y + this->verticalSpeed;
 	this->drawPosition.z = forward.z * this->speed + this->drawPosition.z;
-	EnemyConfig * config = this->params->config;
-	this->verticalSpeed = this->verticalSpeed - config->gravity;
-	float limit = -this->params->config->maxFallSpeed;
+	RouteWalkerParams * config = this->walker->params;
+	this->verticalSpeed = this->verticalSpeed - config->fallStep;
+	float limit = -this->walker->params->maxFallSpeed;
 	if (this->verticalSpeed < limit) {
 		this->verticalSpeed = limit;
 	}
@@ -246,10 +247,10 @@ void CPathEnemy::FaceTarget() {
 	int * angles = &this->angles.x;
 	this->prevHeading = angles[1];
 	if (!(this->flags & 2)) {
-		CFlock * mission = this->params->mission;
+		CFlock * mission = this->walker->owner;
 		if (!(mission->flags & 2)) {
-			*angles = g_missionGeometry->MoveAngleTowards(*angles, mission->angles.x, this->params->config->turnRate);
-			angles[1] = g_missionGeometry->MoveAngleTowards(angles[1], this->params->mission->angles.y, this->params->config->turnRate);
+			*angles = g_missionGeometry->MoveAngleTowards(*angles, mission->angles.x, this->walker->params->turnStep);
+			angles[1] = g_missionGeometry->MoveAngleTowards(angles[1], this->walker->owner->angles.y, this->walker->params->turnStep);
 			return;
 		}
 	}
@@ -257,14 +258,14 @@ void CPathEnemy::FaceTarget() {
 	direction.x = g_missionPlayer->playerPosition.x - this->position.x;
 	direction.y = g_missionPlayer->playerPosition.y - this->position.y;
 	direction.z = g_missionPlayer->playerPosition.z - this->position.z;
-	g_missionGeometry->TurnTowards(angles, &direction, this->params->config->turnRate);
+	g_missionGeometry->TurnTowards(angles, &direction, this->walker->params->turnStep);
 }
 
 // Address: 0x000C9E40
 // Status: matching
 void CPathEnemy::ApproachSpeed(float targetSpeed) {
-	EnemyConfig * config = this->params->config;
-	float accel = config->accel;
+	RouteWalkerParams * config = this->walker->params;
+	float accel = config->accelStep;
 	if (this->flags & 0x10) {
 		targetSpeed = config->walkSpeed + config->walkSpeed;
 		accel = accel * 4.0f;
@@ -275,7 +276,7 @@ void CPathEnemy::ApproachSpeed(float targetSpeed) {
 			this->speed = targetSpeed;
 		}
 	} else if (this->speed > targetSpeed) {
-		this->speed = this->speed - config->decel;
+		this->speed = this->speed - config->decelStep;
 	}
 }
 
@@ -286,7 +287,7 @@ void CPathEnemy::ApproachSpeed(float targetSpeed) {
 // The offsets from the node (this is the node at 0x44 in the original) come out
 // the same as the plain method's.
 void CPathEnemy::RemoveFromPath() {
-	CFlockState_MAYBE * machine = (CFlockState_MAYBE *)this->params->mission->flockState_MAYBE;
+	CFlockState_MAYBE * machine = (CFlockState_MAYBE *)this->walker->owner->flockState_MAYBE;
 	if (machine->current == this) {
 		machine->current = this->next;
 	}
@@ -305,7 +306,7 @@ void CPathEnemy::RemoveFromPath() {
 void CPathEnemy::AimAtWanderPoint() {
 	D3DVECTOR target = this->wanderCentre_MAYBE;
 	D3DVECTOR direction;
-	if (this->params->mission->flags & 0x400) {
+	if (this->walker->owner->flags & 0x400) {
 		target.x = (g_missionPlayer->random->get() * 40.0f - 20.0f) + target.x;
 		float z = g_missionPlayer->random->get() * 40.0f - 20.0f + target.z;
 		direction.y = 0.0f;
@@ -313,19 +314,19 @@ void CPathEnemy::AimAtWanderPoint() {
 		direction.z = z - this->drawPosition.z;
 		float squares = direction.x * direction.x + direction.z * direction.z;
 		float length = FSqrt(squares);
-		this->speed = length / (float)this->params->config->hopFrames;
+		this->speed = length / (float)this->walker->params->hopFrames;
 		g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x71C);
 	} else {
 		direction.y = 0.0f;
 		direction.x = target.x - this->drawPosition.x;
 		direction.z = target.z - this->drawPosition.z;
-		this->speed = this->params->config->hopDistance / (float)this->params->config->hopFrames;
+		this->speed = this->walker->params->hopDistance / (float)this->walker->params->hopFrames;
 		g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x2AAA);
 	}
 	if (this->speed > 1.8518518f) {
 		this->speed = 1.85185182f;
 	}
-	this->verticalSpeed = (float)this->params->config->hopFrames * this->params->config->gravity * 0.5f + this->fall;
+	this->verticalSpeed = (float)this->walker->params->hopFrames * this->walker->params->fallStep * 0.5f + this->fall;
 }
 
 // Address: 0x000CA070
@@ -431,13 +432,13 @@ float CPathEnemy::WalkPath() {
 	FlatDiff(&direction, &this->origin, &this->drawPosition);
 	float distance = direction.x * direction.x + direction.z * direction.z;
 	distance = FSqrt(distance);
-	EnemyParams * params = this->params;
-	EnemyConfig * config = params->config;
-	if (distance < config->nearDistance) {
-		float speed = params->mission->speed;
+	CRouteWalker * walker = this->walker;
+	RouteWalkerParams * config = walker->params;
+	if (distance < config->followDistance_MAYBE) {
+		float speed = walker->owner->speed;
 		float * range = &this->arriveDistance;
 		if (distance < *range) {
-			*range = config->nearRadius;
+			*range = config->arriveDistanceNear_MAYBE;
 			this->speed = speed;
 			distance = distance - 1.0f;
 			if (distance < 0.0f) {
@@ -448,9 +449,9 @@ float CPathEnemy::WalkPath() {
 			}
 			FlatDiff(&direction, &g_missionPlayer->playerPosition, &this->drawPosition);
 		} else {
-			*range = config->farRadius;
+			*range = config->arriveDistance_MAYBE;
 			if (speed < this->speed) {
-				this->speed = this->speed - params->config->decel;
+				this->speed = this->speed - walker->params->decelStep;
 				if (this->speed < 0.0f) {
 					this->speed = 0.0f;
 				}
@@ -459,20 +460,20 @@ float CPathEnemy::WalkPath() {
 			}
 		}
 	} else if (!(this->flags & 0x80)) {
-		this->arriveDistance = config->farRadius;
+		this->arriveDistance = config->arriveDistance_MAYBE;
 		float target;
-		if (params->mission->flags & 2) {
-			target = params->config->chaseSpeed_MAYBE;
+		if (walker->owner->flags & 2) {
+			target = walker->params->chaseSpeed;
 		} else {
-			target = params->config->walkSpeed;
+			target = walker->params->walkSpeed;
 		}
-		float faster = target + params->config->catchUpSpeed_MAYBE;
-		if (faster < distance - params->config->stopDistance) {
+		float faster = target + walker->params->chainBoost_MAYBE;
+		if (faster < distance - walker->params->holdDistance_MAYBE) {
 			target = faster;
 		}
 		this->ApproachSpeed(target);
 	}
-	if (distance < this->params->config->stopDistance) {
+	if (distance < this->walker->params->holdDistance_MAYBE) {
 		this->flags |= 0x40;
 	}
 	Angles angles;
@@ -495,9 +496,9 @@ float CPathEnemy::WalkPath() {
 		if (this->turnSpeed > turn) {
 			this->turnSpeed = turn;
 		} else {
-			this->turnSpeed = g_missionGeometry->MoveAngleTowards(this->turnSpeed, turn, this->params->config->turnAccel);
-			if (this->turnSpeed > this->params->config->turnRate) {
-				this->turnSpeed = this->params->config->turnRate;
+			this->turnSpeed = g_missionGeometry->MoveAngleTowards(this->turnSpeed, turn, this->walker->params->turnAccel);
+			if (this->turnSpeed > this->walker->params->turnStep) {
+				this->turnSpeed = this->walker->params->turnStep;
 			}
 		}
 		angles.y = g_missionGeometry->MoveAngleTowards(angles.y, heading, this->turnSpeed);
@@ -551,9 +552,9 @@ void CPathEnemy::PlaceFeet() {
 		}
 		feet[i] = *source;
 		feet[i].y = feet[i].y + this->footFall[i];
-		this->footFall[i] = this->footFall[i] - this->params->config->gravity;
-		if (this->footFall[i] > this->params->config->maxFallSpeed) {
-			this->footFall[i] = this->params->config->maxFallSpeed;
+		this->footFall[i] = this->footFall[i] - this->walker->params->fallStep;
+		if (this->footFall[i] > this->walker->params->maxFallSpeed) {
+			this->footFall[i] = this->walker->params->maxFallSpeed;
 		}
 	}
 	vSubScaleAdd(&middle, &feet[0], &feet[1], 0.5f);
@@ -633,8 +634,8 @@ void CPathEnemy::MoveToDrawPosition() {
 			if (!(flags & 0x200000) && this->fall > 0.0f) {
 				this->fall = 0.0f;
 			}
-			this->fall = this->fall - this->params->config->gravity;
-			float limit = -this->params->config->maxFallSpeed;
+			this->fall = this->fall - this->walker->params->fallStep;
+			float limit = -this->walker->params->maxFallSpeed;
 			if (this->fall < limit) {
 				this->fall = limit;
 			}
@@ -672,7 +673,7 @@ void CPathEnemy::UpdateAnimation() {
 		this->usePose2 = 1;
 	}
 	(this->*this->animationStates[animationState])();
-	if (!(this->flags & 0x40000) || this->params->mission->kind == 10) {
+	if (!(this->flags & 0x40000) || this->walker->owner->kind == 10) {
 		Motion * pose;
 		if (this->usePose2 != 0) {
 			pose = this->pose2;
@@ -794,7 +795,7 @@ void CPathEnemy::Walk_MAYBE() {
 // Address: 0x000CB130
 // Status: matching
 void CPathEnemy::Hop_MAYBE() {
-	float ratio = (float)this->animation->frames / (float)this->params->config->hopFrames;
+	float ratio = (float)this->animation->frames / (float)this->walker->params->hopFrames;
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[18];
 		this->frame = 0.0f;

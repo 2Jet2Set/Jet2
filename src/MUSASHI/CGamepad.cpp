@@ -715,7 +715,6 @@ HRESULT __stdcall CGamepad::QueryInterface(const IID * riid, void * * out) {
 
 // Address: 0x00167D60
 // Status: matching
-// Quality: stand-in (one memset runs over state and previousState together)
 CGamepad::CGamepad(IUnknown * outer)
  : outer(outer), refCnt(1), hinst_MAYBE(0), version_MAYBE(0), handle(NULL), manager(NULL), port(0), objectCount(0), objects(NULL), eventHandle(NULL), lastResult(DIERR_NOTINITIALIZED) {
 	if (this->outer != NULL) {

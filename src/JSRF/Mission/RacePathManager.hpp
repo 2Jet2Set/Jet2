@@ -590,6 +590,7 @@ struct StageBin {
 	StageBinFile *    fileBuf;           // 0xC48
 
 	StageCollisions * GetCollisions();   // the body is CCarriedBall::GetSecondDWORDMember's, folded with it
+	StageRails * GetRails();             // the body is CSaveData::GetSpawnPosIndex's, folded with it
 
 	StageBin(void * stgBinBuf);
 	virtual ~StageBin();

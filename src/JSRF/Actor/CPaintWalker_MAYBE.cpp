@@ -464,8 +464,8 @@ void CPaintWalker_MAYBE::QueueCollision() {
 	}
 }
 
-// The copy of a corner raised by its fall speed in SettleCorners: the inline
-// form evaluates the speed before the copy, as the original does.
+// The copy of a corner raised by its fall speed in SettleCorners, which evaluates the speed before the copy. The
+// object keeps its 48-byte body as a COMDAT that nothing calls, and the fold of the whole image needs that entry.
 inline void RaisedCopy(D3DVECTOR * dst, D3DVECTOR * src, float dy) {
 	*dst = *src;
 	dst->y += dy;
@@ -473,10 +473,9 @@ inline void RaisedCopy(D3DVECTOR * dst, D3DVECTOR * src, float dy) {
 
 // Address: 0x000E89C0
 // Status: matching
-// Quality: stand-in (an inline helper that exists only to order the fall speed load before the copy)
 // In the tails that level a pair of corners the half is computed before the middle, as in CBouncingWalker::SettleOnFloor.
 // The corner in the air loads its fall speed before the copy (fld [speed] ahead of the dword moves, then fadd
-// [corner.y]): only an inline helper taking the speed as a float parameter gives that (RaisedCopy).
+// [corner.y]), through RaisedCopy.
 // Slot 9's move: settles the four corners below the object on the floor that
 // the queries found (each corner keeps its own fall speed at 0xA8 while it is
 // in the air), plays the effect and the sound of a corner that touches,

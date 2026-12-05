@@ -28,7 +28,6 @@ extern int g_texIndexPerStage[4];
 
 // Address: 0x0007E6A0
 // Status: matching
-// Quality: stand-in (g_Language is cast to a class made up for the call, to reach the folded getter under another name)
 Opening::Opening(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	this->logoDisplayState = 0;
@@ -36,7 +35,7 @@ Opening::Opening(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	this->skipAttempted = 0;
 	this->cacheCounterSet = 0;
 	this->language = g_Language.Get();
-	this->adxLogoBufIndex = ((LanguageGetter *)&g_Language)->GetFirstDWORDMember();
+	this->adxLogoBufIndex = g_Language.GetId_MAYBE();
 	this->creditsTexKey = (int)FileGet(eFILETYPE_LOGO, 0, 0, 0);
 	this->legalTexKey = (int)FileGet(eFILETYPE_LOGO, 1, 0, 0);
 	((CDrawFactory *)g_drawFactory)->createChild(1, 0, &this->quads);

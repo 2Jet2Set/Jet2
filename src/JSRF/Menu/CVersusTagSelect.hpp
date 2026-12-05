@@ -98,6 +98,7 @@ struct CVersusTagSelect : CActBase {
 	void MakeTagSurfaces();
 	void ReleaseTagSurfaces();
 	void DrawSizeBars(int player);
+	void PlayMenuSound(UINT soundId);   // the body is CCharacterGrid's, folded with it
 	void DrawPlayerBar(int player);
 	void DrawBackground();
 	void DrawTitleFrame();

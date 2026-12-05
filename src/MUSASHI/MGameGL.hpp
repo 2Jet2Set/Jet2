@@ -72,7 +72,7 @@ struct TextureDesc {
 		DWORD dimensions; // 0x04, both (the font stores them in one go)
 	};
 	DWORD  flags;     // 0x08 bits 0-3 the format, 0x400 levels given, 0x8000 volume, 0x800 render target, 0x1000 depth buffer, 0x1000000 and 0x2000000 where the data comes from, 0xF000000 the kind of texture
-	int    levels;    // 0x0C
+	UINT   levels;    // 0x0C
 };
 
 // The state of a copy into or out of the swizzled layout of a texture (0x0014EA40, UnswizzleTexels): the size, one

@@ -13,11 +13,14 @@ EXTERNDEF ?Clear@@YAXIW4eCLEARTYPE@@@Z:NEAR
 EXTERNDEF ?DrawListDefault@CActBase@@UAEXI@Z:NEAR
 EXTERNDEF ?Exec0Default@CActBase@@UAEXXZ:NEAR
 EXTERNDEF ?PlayMenuSound@CCharacterGrid@@QAEXI@Z:NEAR
+EXTERNDEF ?SetState@CRoboyMenuFull@@QAEXK@Z:NEAR
+EXTERNDEF ?Get@Language@@QAE?AW4eLANGUAGE@@XZ:NEAR
 EXTERNDEF ?setColour@CLightingAction@@QAEXK@Z:NEAR
 EXTERNDEF ?DeleteCarGroupCars@CStageObjectManager@@QAEXW4eACTID@@@Z:NEAR
 EXTERNDEF ?AddCarToGroup@CStageObjectManager@@QAEHW4eACTID@@IIMM@Z:NEAR
 EXTERNDEF ?GetFirstDWORDMember@CCarriedBall@@QAEKXZ:NEAR
 EXTERNDEF ?GetSecondDWORDMember@CCarriedBall@@QAEKXZ:NEAR
+EXTERNDEF ?GetSpawnPosIndex@CSaveData@@QAEKXZ:NEAR
 EXTERNDEF ?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z:NEAR
 EXTERNDEF ?_CallMemberFunction0@@YGXPAX0@Z:NEAR
 EXTERNDEF ?methodReturn0@CPlayer@@QAEHXZ:NEAR
@@ -38,6 +41,9 @@ ALIAS <?Clear@@YAXII@Z> = <?Clear@@YAXIW4eCLEARTYPE@@@Z>
 ALIAS <?Nop0Arg@CGraffitiMenu@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?PlayMenuSound@CGraffitiMenu@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
 ALIAS <?PlayMenuSound@CVersusModeSelect@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
+ALIAS <?PlayMenuSound@CVersusTagSelect@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
+ALIAS <?SetState@CCharacterGrid@@QAEXK@Z> = <?SetState@CRoboyMenuFull@@QAEXK@Z>
+ALIAS <?GetHead@GraffitiSoulList@@QAEPAUGraffitiSoulNode@@XZ> = <?Get@Language@@QAE?AW4eLANGUAGE@@XZ>
 ALIAS <?SetState@CGridCursor@@QAEXI@Z> = <?setColour@CLightingAction@@QAEXK@Z>
 ; Layout: stand-in (two members of the stage object manager named a second time as members of the class CMission casts the manager to)
 ALIAS <?DeleteCarGroupCars@MissionManagerChildEB@@QAEXW4eACTID@@@Z> = <?DeleteCarGroupCars@CStageObjectManager@@QAEXW4eACTID@@@Z>
@@ -45,12 +51,14 @@ ALIAS <?AddCarToGroup@MissionManagerChildEB@@QAEXW4eACTID@@KKKK@Z> = <?AddCarToG
 ; Layout: stand-in (assign named on the constructor from a C string, for a string type of our own)
 ALIAS <?assign@string@std@@QAEPAU12@PBD@Z> = <??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z>
 ALIAS <?GetCharacters@CTalkRegistry@@QAEPAUTalkCharacterNode@@XZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
-ALIAS <?GetFirstDWORDMember@LanguageGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
+ALIAS <?GetId_MAYBE@Language@@QAEIXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetCollisions@StageBin@@QAEPAUStageCollisions@@XZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
+ALIAS <?GetRails@StageBin@@QAEPAUStageRails@@XZ> = <?GetSpawnPosIndex@CSaveData@@QAEKXZ>
+ALIAS <?Exec1_MAYBE@MissionPlayerState@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?LTCG_Nop0Arg@@YAXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
-ALIAS <?Nop0Arg@LTCG@@YAXPAX0@Z> = <?Exec0Default@CActBase@@UAEXXZ>
-ALIAS <?Nop0Arg@LTCG@@YAXPAX@Z> = <?Exec0Default@CActBase@@UAEXXZ>
+ALIAS <?StageObjectManagerCreated_MAYBE@@YAXPAUCStageObjectManager@@@Z> = <?Exec0Default@CActBase@@UAEXXZ>
+ALIAS <?MakeStageLight_MAYBE@@YAXIPAU_D3DVECTOR@@@Z> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@YIXPAX@Z> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop1Arg@LTCG@@SGXPAX@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
 ALIAS <?Nop3Arg@CXboxSaveManager@@QAEXHHPAD@Z> = <?DrawShadowVolume@CMeshList@@UAGXPAUMeshEntry@@M@Z>

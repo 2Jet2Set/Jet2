@@ -13,6 +13,7 @@ the one run when it is set; g_ballResolveStates is run by Exec1Default.
 #include "Ball.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Files/Files.hpp"
+#include "../Effect/CRibbonTrail.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
 void  __fastcall vAddProd(D3DVECTOR * u, D3DVECTOR * v, float a);
@@ -31,16 +32,7 @@ extern ColliderSphere g_ballCollider;
 extern BallParams   g_ballParams;
 extern BallParams   g_ballRiseParams;
 extern BallParams   g_ballHighLaunchParams;
-// The first members of a TrailParam, all the ball's ribbon sets
-// Layout: stand-in (the global is 0x18 bytes, shorter than TrailParam; MakeRibbon's copy reads its texKey from g_ballRibbonFile_MAYBE, the next global)
-struct BallRibbonParam {
-	D3DVECTOR position;
-	float     width;
-	UINT      maxPoints;
-	DWORD     colour;
-};
-extern BallRibbonParam g_ballRibbonParam;
-extern void *         g_ballRibbonFile_MAYBE;
+extern TrailParam g_ballRibbonParam;
 
 // Address: 0x000850C0
 // Status: matching
@@ -124,9 +116,9 @@ CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	this->sphereQuery.mask1 = 0x1000;
 	this->sphereQuery.mask2 = 1;
 	this->sphereQuery.resultCnt = 0;
-	g_ballRibbonFile_MAYBE = FileGet(eFILETYPE_MISC, 0, 0, 2);
+	g_ballRibbonParam.texKey = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 2);
 	this->ribbonId = g_lpActMan->GetFreeActionID(eACTID_BALLRIBBON_MIN, eACTID_BALLRIBBON_MAX);
-	MakeRibbon(this, (eACTID)this->ribbonId, (TrailParam *)&g_ballRibbonParam);
+	MakeRibbon(this, (eACTID)this->ribbonId, &g_ballRibbonParam);
 }
 
 // Address: 0x00086180
@@ -596,15 +588,7 @@ BallParams g_ballRiseParams = { 3.2407408f, 1.6666666f, 0.027777778f, 0x444, 0.7
 BallParams g_ballHighLaunchParams = { 1.8518518f, 3.3333333f, 0.027777778f, 0x444, 0.7f };
 
 // Address: 0x0020D99C
-BallRibbonParam g_ballRibbonParam = { { 0, 0, 0 }, 1.0f, 30, 0xFFFFFFFF };
-
-// Address: 0x0020D9B4
-void * g_ballRibbonFile_MAYBE = (void *)0xffffffff;
-
-// Address: 0x0020D9B8
-float g_ribbonEdgeValues_MAYBE[4] = {
-	0.0f, 0.0f, 0.98f, 1.0f
-};
+TrailParam g_ballRibbonParam = { { 0, 0, 0 }, 1.0f, 30, 0xFFFFFFFF, 0xFFFFFFFF, 0.0f, 0.0f, 0.98f, 1.0f };
 
 // Address: 0x0020D9C8
 BallStateFunc g_ballEnterStates[5] = {

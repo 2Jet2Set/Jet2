@@ -78,7 +78,7 @@ static D3DVECTOR g_sphereOffset = { 0.0f, 1.9f, -6.5f };
 // Address: 0x00218AD8
 static D3DVECTOR g_muzzleOffset = { -6.6f, -0.84f, -13.9f };
 // Address: 0x00218AE4
-static D3DVECTOR4 g_drawSphereTemplate = { 0.0f, 0.0f, 0.0f, 300.0f };
+D3DVECTOR4 g_drawSphereTemplate = { 0.0f, 0.0f, 0.0f, 300.0f };
 
 // The points that the two collision objects of a member are moved to
 // Address: 0x00218AF4
@@ -159,10 +159,9 @@ CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFL
 	PathThrowerFile * file = (PathThrowerFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
 	this->models = file->models;
 	this->sphere = this->models[0]->secondMesh->sphere;
-	// Quality: stand-in (the sphere template copied through a void pointer cast only to hide the static from the alias analysis)
-	// The four words of g_drawSphereTemplate are read through a cast: the data is static here, and VC7 would otherwise move the loads
-	// above the stores of the point before, as it may not when the data could alias them.
-	this->drawSphere = *(D3DVECTOR4 *)(void *)&g_drawSphereTemplate;
+	// g_drawSphereTemplate is a global: VC7 would move the loads of a static above the stores of the point before, as it
+	// may not when the data could alias them.
+	this->drawSphere = g_drawSphereTemplate;
 	this->file = file->animation;
 	this->secondFrame_MAYBE = 0.0f;
 	this->pose = NewAnimation(this->file->entries[0], 1);

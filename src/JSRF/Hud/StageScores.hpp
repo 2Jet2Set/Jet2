@@ -13,8 +13,8 @@ test runs are done. The class is in CStageScores.hpp.
 #include "../Menu/CCharacterGridTypes.hpp"   // CharacterGridMenu.hpp (Progress, Motion)
 #include "../Menu/CUncoveredPauseMenu.hpp"   // RacePathManager.hpp (Progress), TextStringWidth, drawTextEx
 #include "CTextBox.hpp"   // drawText
-#include "../Menu/Opening.hpp"   // LanguageGetter
 #include "../../MUSASHI/MMatrix.hpp"
+#include "../Files/Language.hpp"
 
 #include "../Menu/CRoboyMenuFull.hpp"
 

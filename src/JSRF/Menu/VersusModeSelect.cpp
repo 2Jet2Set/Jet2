@@ -154,92 +154,59 @@ void CVersusModeSelect::ReleaseButtonQuads() {
 
 // Address: 0x00138100
 // Status: matching
-// Quality: stand-in (the rectangles are written through an int pointer to their second word, stepped by five words)
 // Lays out the rectangles of the 28 buttons of the page: 2 and 5 across the top, 3 and 3 and 3 on the
 // right, 4 and 4 below and 4 along the bottom, each as wide as a step less 0x25 (0x29 and 0x5E steps).
 void CVersusModeSelect::LayoutButtons() {
 	UINT x;
-	int * p;
-	x = 0x68;
-	p = &this->rects[0].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x4A;
-		p[2] = 0x6F;
-		x += 0x25;
-		p += 5;
-	} while (x < 0xB2);
-	x = 0x68;
-	p = &this->rects[2].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0xAF;
-		p[2] = 0xD4;
-		x += 0x25;
-		p += 5;
-	} while (x < 0x121);
-	x = 0x135;
-	p = &this->rects[7].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x108;
-		p[2] = 0x12D;
-		x += 0x29;
-		p += 5;
-	} while (x < 0x1B0);
-	x = 0x135;
-	p = &this->rects[10].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x130;
-		p[2] = 0x155;
-		x += 0x29;
-		p += 5;
-	} while (x < 0x1B0);
-	x = 0x1AF;
-	p = &this->rects[13].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x130;
-		p[2] = 0x155;
-		x += 0x29;
-		p += 5;
-	} while (x < 0x22A);
-	x = 0x68;
-	p = &this->rects[16].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x115;
-		p[2] = 0x13A;
-		x += 0x25;
-		p += 5;
-	} while (x < 0xFC);
-	x = 0x68;
-	p = &this->rects[20].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x25;
-		p[0] = 0x115;
-		p[2] = 0x13A;
-		x += 0x25;
-		p += 5;
-	} while (x < 0xFC);
-	x = 0x99;
-	p = &this->rects[24].y0;
-	do {
-		p[1] = x;
-		p[-1] = x - 0x55;
-		p[0] = 0x160;
-		p[2] = 0x1B2;
-		x += 0x5E;
-		p += 5;
-	} while (x < 0x211);
+	int i;
+	for (x = 0x68, i = 0; x < 0xB2; x += 0x25, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x4A;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x6F;
+	}
+	for (x = 0x68, i = 2; x < 0x121; x += 0x25, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0xAF;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0xD4;
+	}
+	for (x = 0x135, i = 7; x < 0x1B0; x += 0x29, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x108;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x12D;
+	}
+	for (x = 0x135, i = 10; x < 0x1B0; x += 0x29, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x130;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x155;
+	}
+	for (x = 0x1AF, i = 13; x < 0x22A; x += 0x29, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x130;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x155;
+	}
+	for (x = 0x68, i = 16; x < 0xFC; x += 0x25, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x115;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x13A;
+	}
+	for (x = 0x68, i = 20; x < 0xFC; x += 0x25, i++) {
+		this->rects[i].x0 = x - 0x25;
+		this->rects[i].y0 = 0x115;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x13A;
+	}
+	for (x = 0x99, i = 24; x < 0x211; x += 0x5E, i++) {
+		this->rects[i].x0 = x - 0x55;
+		this->rects[i].y0 = 0x160;
+		this->rects[i].x1 = x;
+		this->rects[i].y1 = 0x1B2;
+	}
 }
 
 // Address: 0x00138290
@@ -1008,8 +975,7 @@ void CVersusModeSelect::SetGameGlobals() {
 	// Address: 0x0022DAF8
 	// Symbol: ?choiceGlobals@?1??SetGameGlobals@CVersusModeSelect@@QAEXXZ@4PAKA
 	// By the choice 0x50
-	// Layout: stand-in (the table runs on over the words of the string "MARK:adxt_obj" that follows it)
-	static DWORD choiceGlobals[10] = { 0, 1, 2, 3, 4, 1, 0x4b52414d, 0x7864613a, 0x626f5f74, 0x6a };
+	static DWORD choiceGlobals[6] = { 0, 1, 2, 3, 4, 1 };
 	// Address: 0x0022DAE0
 	// Symbol: ?cursorSets@?1??SetGameGlobals@CVersusModeSelect@@QAEXXZ@4PAKA
 	// By the kind * 4 + 0x5C

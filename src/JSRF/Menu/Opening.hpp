@@ -16,13 +16,6 @@ COM views it needs.
 struct CDrawFactory;
 extern CDrawFactory * g_drawFactory;
 
-// The folded body LTCG::GetFirstDWORDMember (0x000149D0, mov eax,
-// [ecx]) called on g_Language (Language::Get is another copy of it)
-// Layout: stand-in (a class made up to call the folded getter on g_Language under another name)
-struct LanguageGetter {
-	DWORD GetFirstDWORDMember();
-};
-
 // The start logos (size 0xBC)
 struct Opening : CDrawBase {
 	UINT                 logoDisplayState;         // 0x98, logo = state / 3, step = state % 3

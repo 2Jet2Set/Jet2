@@ -60,6 +60,7 @@ struct MissionPlayerState {
 	MissionPlayerState();                                                       // 0x000C0E00
 	~MissionPlayerState();                                                      // 0x000C0EB0
 	void SetHeading();
+	void Exec1_MAYBE();                                                         // empty, folded into 0x00011C90
 	void PlayRequests();
 	UINT GetEntry(int sound);
 	void UpdateFromPlayer();

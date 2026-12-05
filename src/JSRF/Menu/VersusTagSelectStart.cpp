@@ -20,7 +20,6 @@ function would come out last named first.
 
 // Address: 0x001346F0
 // Status: matching
-// Quality: stand-in (the byte table of loaded tags is cleared as 0x46 words through a cast)
 CVersusTagSelect::CVersusTagSelect(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
@@ -54,9 +53,8 @@ CVersusTagSelect::CVersusTagSelect(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->pulse = 0.0f;
 	this->highlightFading = 0;
 	this->pulseRate = 1.0f;
-	DWORD * loadedWords = (DWORD *)this->loaded;
-	for (int i = 0; i < 0x46; i++) {
-		loadedWords[i] = 0;
+	for (int i = 0; i < 0x118; i++) {
+		this->loaded[i] = 0;
 	}
 }
 
@@ -106,7 +104,6 @@ int CVersusTagSelect::HasAllPads() {
 
 // Address: 0x00134970
 // Status: matching
-// Quality: stand-in (the byte table is cleared as 0x46 words through a cast)
 // Reads the pads again and clears the table of the tags in use; finds the first tag of the table
 // that was read (loaded) and starts every player without a pick.
 void CVersusTagSelect::ResetPicks() {
@@ -114,9 +111,8 @@ void CVersusTagSelect::ResetPicks() {
 	for (int j = 0; j < 8; j++) {
 		this->usedTags_MAYBE[j] = 0;
 	}
-	DWORD * loadedWords = (DWORD *)this->loaded;
-	for (int j = 0; j < 0x46; j++) {
-		loadedWords[j] = 0;
+	for (int k = 0; k < 0x118; k++) {
+		this->loaded[k] = 0;
 	}
 	this->hasLoadedTags_MAYBE = this->ReadHardDiskTags(8);
 	int i = 0;

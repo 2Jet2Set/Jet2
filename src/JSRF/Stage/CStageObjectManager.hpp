@@ -18,12 +18,9 @@ spawn records, and the constructors of classes that are not recovered yet
 #include "../Actor/CKnockableObject.hpp" // CKnockableObject
 #include "../../MUSASHI/MMatrix.hpp"
 
-// Folded empty functions (0x00011C90) that the original still calls with arguments
-// Layout: stand-in (two overloads invented for one empty function that is called with different arguments)
-namespace LTCG {
-	void Nop0Arg(void * object);
-	void Nop0Arg(void * id, void * placement);
-}
+// Empty in this build, folded into the empty body at 0x00011C90
+void StageObjectManagerCreated_MAYBE(CStageObjectManager * manager);
+void MakeStageLight_MAYBE(UINT id, D3DVECTOR * position);
 
 // Unnamed functions that MakeObjectsOfKind calls for some kinds (cdecl)
 int __cdecl MakeEffect(int kind, D3DVECTOR * position, int * angles);

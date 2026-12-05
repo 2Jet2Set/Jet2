@@ -10,14 +10,13 @@
 
 // Address: 0x00111DF0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Each angle of the table is read into a float local ahead of its conversion: the copy leaves no code, but an entry
 // in the compiler's list, and with the three of them the first 81 entries, which are scheduled together, end at the
 // store of the map, so its test stays behind it.
 // Loads the map of the stage, its pins and (for kind 4 maps) the route.
 CMissionMap::CMissionMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD stageId) : CDrawBase(lpParent, ActID, ActFlag) {
     this->stageId = stageId;
-    this->file = *(WORD *)((BYTE *)&this->stageId + 2);
+    this->file = ((WORD *)&this->stageId)[1];
     UINT stage16 = this->stageId & 0xFFFF;
     this->stageNumber = StageIndex(stageId);
     this->map = NULL;

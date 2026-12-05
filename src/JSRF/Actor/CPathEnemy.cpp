@@ -18,6 +18,7 @@ slots 27 and 38 into 0x000C7CD0, 32 and 36 into 0x000C7DB0. Slot 15 is folded in
 
 #include <string.h>
 #include "CPathEnemy.hpp"
+#include "CRouteWalker.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
@@ -203,7 +204,7 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
+			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
 			PopMatrix();
@@ -264,7 +265,7 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
+			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			PopMatrix();
 			return;
@@ -322,7 +323,7 @@ void CPathEnemy::Reset() {
 	this->angles.x = 0;
 	this->state = 1;
 	this->animation_state = this->lastAnimationState = 6;
-	this->arriveDistance = this->params->config->farRadius;
+	this->arriveDistance = this->walker->params->arriveDistance_MAYBE;
 	this->turnSpeed = 0;
 	this->fall = 0.0f;
 	this->speed = 0.0f;
@@ -468,7 +469,7 @@ void CPathEnemy::GetUp_MAYBE() {
 // Status: matching
 void CPathEnemy::ReturnToPath_MAYBE() {
 	float distance = this->WalkPath();
-	if (distance <= this->params->config->nearDistance || this->counter++ > 600) {
+	if (distance <= this->walker->params->followDistance_MAYBE || this->counter++ > 600) {
 		this->flags &= 0x7FFFFFFD;
 		this->state = 3;
 		this->counter = 0;
@@ -523,7 +524,7 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 // Address: 0x000C7CF0
 // Status: matching
 void CPathEnemy::PauseForward_MAYBE() {
-	if (++this->counter > this->params->config->pauseFrames_MAYBE) {
+	if (++this->counter > this->walker->params->stateFrames) {
 		UINT flags = this->flags | 0x1000000;
 		this->state = 0xD;
 		this->animation_state = 0xB;
@@ -597,7 +598,7 @@ inline void CPathEnemy::LandRight_MAYBE() {
 // Address: 0x000C7DD0
 // Status: matching
 void CPathEnemy::PauseBackward_MAYBE() {
-	if (++this->counter > this->params->config->pauseFrames_MAYBE) {
+	if (++this->counter > this->walker->params->stateFrames) {
 		UINT flags = this->flags | 0x1000000;
 		this->state = 0x12;
 		this->animation_state = 0xF;

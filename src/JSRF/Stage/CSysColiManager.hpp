@@ -11,6 +11,7 @@ The object runs from 0x00016040 to 0x1DA1B.
 #include <stddef.h>
 #include <xtl.h>
 #include "../../MUSASHI/MMatrix.hpp"
+#include "../../MUSASHI/CollisionPlane.hpp"
 
 // Layouts of the CSysColiManager data types
 struct AABB {
@@ -81,11 +82,6 @@ struct ObjectCollisionEntry {
 	ObjectCollisionEntry * next;
 };
 
-struct SurfaceTriangle {
-	D3DVECTOR4 point;  // 0x00, with the distance term in w
-	D3DVECTOR4 normal; // 0x10
-	D3DVECTOR4 cornerPointers; // 0x20, MakeTriangle keeps the second and third corner here
-};
 struct LineSegment {
 	D3DVECTOR4 from;
 	D3DVECTOR4 direction;
@@ -99,16 +95,8 @@ struct StageCollisionQueryResult {
 	UINT            attribute;           // 0x28, the high nibble of the triangle flags
 	AABB            bounds;              // 0x2C
 	UINT            planeMade;           // 0x44, never set
-	SurfaceTriangle trianglePlane;       // 0x48
+	TrianglePlane   trianglePlane;       // 0x48
 	LineSegment     triangleSegments[3]; // 0x78
-};
-
-// The first 0x20 bytes of a SurfaceTriangle, which the sweep (TraceSweptSphere) copies
-// and moves to the end of the sweep
-// Layout: stand-in (a view of the head of SurfaceTriangle cast over it; RailPlane declares the same plane again)
-struct PlaneHead {
-	D3DVECTOR4 point;
-	D3DVECTOR4 normal;
 };
 
 struct ObjectGrindPathEntry;
@@ -123,7 +111,7 @@ struct ObjectCollisionTriangle {
 	AABB            bounds;       // 0x54
 	int             objectId;     // 0x6C
 	UINT            planeMade;    // 0x70, 1 once the plane is made
-	SurfaceTriangle plane;        // 0x74
+	TrianglePlane   plane;        // 0x74
 	LineSegment     segments[3];  // 0xA4
 };
 

@@ -37,19 +37,14 @@ void __cdecl initInputs_MAYBE(void) {
 
 // Address: 0x000659C0
 // Status: matching
-// Quality: stand-in (the triggers read through a WORD cast over a button word, and locals declared in an order that only places registers)
 // The old held and start masks are read into locals ahead of the five button statements (held first); the edges and the
-// new masks are made from them, and the entry's down mask is stored last.
-// Found: the two triggers are read as one word, the left its low byte (`mov cl, [eax+2]; and ecx, 0xff` for a
-// word masked to a byte, where a byte read gives movzx) and the right the high one; the button words are declared
-// c, b, a behind the pointer to them, and the counter ahead of the pad pointer, which gives b and c
-// their registers and a its place on the stack.
+// new masks are made from them, and the entry's down mask is stored last. The triggers are bytes 2 and 3 of the second
+// button word; the button words declared c, b, a give b and c their registers and a its place on the stack.
 void __stdcall readInput(void) {
 	g_lpMusashi->ReadControllers();
 	UINT i = 0;
 	do {
 		PadState * pad = &g_lpMusashi->controllers[i];
-		WORD * analog = (WORD *)&pad->buttonsB;
 		int c = pad->buttonsC;
 		int b = pad->buttonsB;
 		int a = pad->buttonsA;
@@ -83,8 +78,8 @@ void __stdcall readInput(void) {
 		g_inputs[i].rStickX2 = (float)pad->rStickX * 0.0001f;
 		g_inputs[i].rStickY1 = (float)pad->rStickY * 0.0001f;
 		g_inputs[i].rStickY2 = (float)pad->rStickY * 0.0001f;
-		g_inputs[i].lTrigger = (float)(analog[1] & 0xFF) * (1.0f / 255.0f);
-		g_inputs[i].rTrigger = (float)(analog[1] >> 8) * (1.0f / 255.0f);
+		g_inputs[i].lTrigger = (float)((pad->buttonsB >> 16) & 0xFF) * (1.0f / 255.0f);
+		g_inputs[i].rTrigger = (float)((pad->buttonsB >> 24) & 0xFF) * (1.0f / 255.0f);
 		g_inputs[i].lStickAngle = xyToAngle(g_inputs[i].lStickX, -g_inputs[i].lStickY);
 		float magnitude = FSqrt(g_inputs[i].lStickX * g_inputs[i].lStickX + g_inputs[i].lStickY * g_inputs[i].lStickY) / FSqrt(2.0f);
 		if (magnitude < 0.25f) {

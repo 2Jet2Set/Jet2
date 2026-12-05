@@ -69,9 +69,9 @@ CWeightedProgress_MAYBE::CWeightedProgress_MAYBE() {
 
 // Address: 0x00040590
 // Status: matching
-// Quality: stand-in (volatile reads of the node parameter)
+// Quality: stand-in (a volatile read of the node parameter)
 // A plain read of node->model puts model in edi where the original has it in esi, with this in edi and the first
-// loop shifted; the volatile reads keep the node parameter in memory at both uses and give the original's registers.
+// loop shifted; the volatile read gives the original's registers.
 // Creates the device buffer of a mesh from a node's model and fills the pass
 // and weight of every vertex, then finishes the mesh like Progress does.
 void CWeightedProgress_MAYBE::CreateMesh(CMGameGL * gl, ProgressNode * node, ProgressMesh * mesh) {
@@ -99,7 +99,7 @@ void CWeightedProgress_MAYBE::CreateMesh(CMGameGL * gl, ProgressNode * node, Pro
 			src++;
 		}
 	}
-	this->CopyParts(*(ProgressNode * volatile *)&node, mesh);
+	this->CopyParts(node, mesh);
 }
 
 // Address: 0x000406D0

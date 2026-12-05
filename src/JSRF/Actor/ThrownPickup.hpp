@@ -10,7 +10,7 @@ them.
 #include "../Player/CPlayer.hpp" // PickupList, MissionBinPickup, OffCnt
 #include "../Mission/CMissionGeometry.hpp" // vProd, vAddProd
 #include "../Player/PlayerHelpers.hpp" // vAdd, vSum, vDot
-#include "ThrownObject.hpp" // BounceHit
+#include "ThrownObject.hpp" // CollisionQuery
 #include "../../MUSASHI/MMatrix.hpp"
 
 eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList);

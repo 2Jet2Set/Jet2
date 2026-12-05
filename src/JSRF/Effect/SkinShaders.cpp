@@ -651,19 +651,14 @@ DWORD g_bigProgram08[162] = {
 };
 
 // Address: 0x001FDF30
-DWORD g_bigProgram04[52] = {
+DWORD g_bigProgram04[158] = {
 	0x272078, 0, 0x4c041b, 0x800186c, 0x2c200ff8, 0, 0x3ac201b, 0x2436106c,
 	0x3070e81c, 0, 0xed601b, 0x836186c, 0x28300ffa, 0, 0xed801b, 0x836186c,
 	0x24300ffa, 0, 0xeda01b, 0x836186c, 0x22300ffa, 0, 0xedc01b, 0x836186c,
 	0x21300ffa, 0, 0xad661b, 0x836186c, 0x28400ffa, 0, 0xad861b, 0x836186c,
 	0x24400ffa, 0, 0xada61b, 0x836186c, 0x22400ffa, 0, 0x3a00855, 0x2436106c,
 	0x2070c84c, 0, 0xed601b, 0x836186c, 0x28500ffa, 0, 0xed801b, 0x836186c,
-	0x24500ffa, 0, 0xeda01b, 0x836186c
-};
-
-// Address: 0x001FE000
-// Layout: stand-in (the tail of g_bigProgram04 (its header counts 158 words) declared as an array of its own)
-DWORD g_unusedProgram0_MAYBE[106] = {
+	0x24500ffa, 0, 0xeda01b, 0x836186c,
 	0x22500ffa, 0, 0xedc01b, 0x836186c, 0x21500ffa, 0, 0xad661b, 0x836186c,
 	0x28600ffa, 0, 0xad861b, 0x836186c, 0x24600ffa, 0, 0xada61b, 0x836186c,
 	0x22600ffa, 0, 0x40021b, 0x3400106c, 0x2f700ff8, 0, 0x40021b, 0x4400106c,
@@ -2987,7 +2982,7 @@ void * g_plainPrograms_MAYBE[9] = {
 
 extern DWORD g_bigProgram00[150];
 extern DWORD g_bigProgram08[162];
-extern DWORD g_bigProgram04[52];
+extern DWORD g_bigProgram04[158];
 extern DWORD g_bigProgram05[158];
 extern DWORD g_bigProgram01[158];
 extern DWORD g_bigProgram07[162];

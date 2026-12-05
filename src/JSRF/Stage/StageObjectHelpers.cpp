@@ -11,7 +11,7 @@ CStageObjectManager.hpp and CBouncingStageObjects.hpp.
 
 #include <string.h>
 #include "StageObjectHelpers.hpp"
-#include "CStageObjectManager.hpp" // the constructors of the classes not recovered yet, LTCG::Nop0Arg, AddSoundSource, QueueVoiceLine
+#include "CStageObjectManager.hpp" // the constructors of the classes not recovered yet, MakeStageLight_MAYBE, AddSoundSource, QueueVoiceLine
 #include "CMotionStageObject.hpp" // CMotionStageObject
 #include "CStageHitObject.hpp" // CStageHitObject
 #include "CAnimatedStageObject.hpp" // CAnimatedStageObject
@@ -282,7 +282,7 @@ eACTID SpawnStageObject(CActBase * parent, StageObjectSpawn * spawn, int stageID
 		MakeEffectOn(id, spawn->placement.id, (D3DVECTOR *)&spawn->placement, spawn->placement.angles);
 		break;
 	case 0x10:
-		LTCG::Nop0Arg((void *)spawn->placement.id, &spawn->placement);
+		MakeStageLight_MAYBE(spawn->placement.id, (D3DVECTOR *)&spawn->placement);
 		break;
 	case 0x11:
 		new CClothStageObject(parent, id, (eACTFLAG)0x200010, &spawn->placement);
@@ -329,22 +329,22 @@ eACTID MakeStageObjects(CActBase * lpParent, UINT kind, void * placements, UINT 
 
 // Address: 0x000BA4C0
 // Status: matching
-CarMeshNode * FindNthMesh(ProgressMesh * meshes, int index) {
+ProgressMesh * FindNthMesh(ProgressMesh * meshes, int index) {
 	if (index == 0) {
-		return (CarMeshNode *)meshes;
+		return meshes;
 	}
 	index--;
 	ProgressMesh * found;
 	if (meshes->child != NULL) {
 		found = NthMesh(meshes->child, &index);
 		if (found != NULL) {
-			return (CarMeshNode *)found;
+			return found;
 		}
 	}
 	if (meshes->sibling != NULL) {
 		found = NthMesh(meshes->sibling, &index);
 		if (found != NULL) {
-			return (CarMeshNode *)found;
+			return found;
 		}
 	}
 	return NULL;
@@ -651,8 +651,6 @@ int IsNestedSetModel(UINT modelKey) {
 
 // Address: 0x000BAA30
 // Status: matching
-// Quality: stand-in (x ? x : x copy, see note)
-// Quality: stand-in (case 4 is placed inside the else of the default so the two share the store)
 // Sets up the model slot `index` of a set from a table of flag words: the mode
 // of the set picks the function that maps the index to the flags (modes 1 to
 // 3; the others a fixed word). Bit 31 selects the first of two ways to start
@@ -660,36 +658,32 @@ int IsNestedSetModel(UINT modelKey) {
 // default of the four floats, bits 8 to 11 a fresh handle for the slot and
 // bits 4 to 7 one of the four values of the set. The statics SlotBitsKind1,
 // SlotBitsKind2 and SlotBitsKind3 take the index in eax.
-// The default case repeats the test of index so that it threads: A2000800, A0000800
-// and 20000800 come out in that order. A parameter read in the arms of a jump table
-// is reloaded from its home in each arm; the original keeps it in ecx, so it is a local
-// with its own web. `index ? index : index` is a stand-in for whatever gave the
-// original a local that copy propagation could not remove: a plain copy is propagated
-// away and gives the reloads back.
 void SetupModelSlot(StageObjFile * file, UINT index, ProgressNode * nodes) {
-	UINT slot = index ? index : index;
 	UINT bits;
 	switch (file->kind) {
 	case 1:
-		bits = SlotBitsKind1(slot);
+		bits = SlotBitsKind1(index);
 		break;
 	case 2:
-		bits = SlotBitsKind2(slot);
+		bits = SlotBitsKind2(index);
 		break;
 	case 3:
-		bits = SlotBitsKind3(slot);
+		bits = SlotBitsKind3(index);
+		break;
+	case 4:
+		bits = 0x20000800;
 		break;
 	default:
-		if (slot > 2 && slot == 3) {
+		if (index > 2 && index == 3) {
 			bits = 0xA2000800;
-		} else if (slot <= 2) {
+		} else if (index <= 2) {
 			bits = 0xA0000800;
 		} else {
-	case 4:
 			bits = 0x20000800;
 		}
+		break;
 	}
-	Progress * entry = file->models[slot];
+	Progress * entry = file->models[index];
 	if (bits & 0x80000000) {
 		entry->flags |= 2;
 		if ((bits & 0x2000000) == 0) {

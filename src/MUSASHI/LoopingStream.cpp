@@ -84,7 +84,6 @@ HRESULT __stdcall CLoopingStream::GetName(char * name, DWORD size) {
 
 // Address: 0x00177420
 // Status: matching
-// Quality: stand-in (the window is cast to StreamDesc for the call)
 // Slot 10: sets the description. A description of size 0x10 (the window) goes to the windowed
 // stream as it is; one of size 0x28 sets the loop members of this stream for the flags that
 // are set and hands the window part on.
@@ -128,7 +127,6 @@ HRESULT __stdcall CLoopingStream::SetDescription(StreamDesc * desc) {
 
 // Address: 0x001774F0
 // Status: matching
-// Quality: stand-in (the window is cast to StreamDesc for the call)
 // Slot 11: gets the description (see slot 10). The window comes from the windowed stream; a
 // loop end of 0 is reported as the window end.
 HRESULT __stdcall CLoopingStream::GetDescription(StreamDesc * desc) {
@@ -209,7 +207,6 @@ HRESULT __stdcall CLoopingStream::QueryInterface(const IID * riid, void * * ppvO
 
 // Address: 0x00177690
 // Status: matching
-// Quality: stand-in (the window is cast to StreamDesc for the call)
 // The range end is a conditional
 // expression (the nonzero end is the fall-through), the clamps are written `position < start ?
 // start : position` and `readEnd > end ? end : readEnd` (the order of the 64 bit jumps follows
@@ -263,7 +260,6 @@ HRESULT __stdcall CLoopingStream::ReadWithoutLoop(void * buffer, DWORD size, DWO
 
 // Address: 0x00177870
 // Status: matching
-// Quality: stand-in (the window is cast to StreamDesc for the call)
 // One result and one return: any return inside the wrapped-stream test pushes ebx at entry
 // (the original pushes it after the test). A failed position read goes to the loop condition
 // (nested `if (hr >= 0)`, not `break`), which puts the condition after the return. The pad test

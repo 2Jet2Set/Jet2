@@ -1597,12 +1597,11 @@ HRESULT __stdcall CQuadBuffer::QueryInterface(const IID * riid, void * * ppvObje
 
 // Address: 0x001591C0
 // Status: matching
-// Quality: stand-in (the old protection is written into the dead parameter count through a cast, for the frame)
 // The old protection that VirtualProtect returns is written into `count` itself, which is dead by then:
 // the original's frame has one local (the vertex buffer) and the store goes to count's slot.
 // Makes the vertex buffer of `count` quads (four vertices of 0x18 bytes, all cleared) and the
 // system memory copy of `blocks` blocks of 0x60 bytes (read-only), and registers the object.
-HRESULT __stdcall CreateBuffers(CQuadBuffer * self, UINT count, UINT blocks, DWORD flags) {
+HRESULT __stdcall CreateBuffers(CQuadBuffer * self, DWORD count, UINT blocks, DWORD flags) {
 	UINT size = blocks * 0x60;
 	HRESULT res;
 	BYTE * mem = (BYTE *)VirtualAlloc(NULL, size, 0x3000, 4);
@@ -1622,7 +1621,7 @@ HRESULT __stdcall CreateBuffers(CQuadBuffer * self, UINT count, UINT blocks, DWO
 			self->mem = mem;
 			self->memCount = blocks;
 			count = 0;
-			VirtualProtect(mem, size, 2, (DWORD *)&count);
+			VirtualProtect(mem, size, 2, &count);
 			AddToRegistry(&self->buffer, self);
 			return 0;
 		}
