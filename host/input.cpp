@@ -123,16 +123,21 @@ DWORD __stdcall XInputPoll(HANDLE) { return ERROR_SUCCESS; }
 
 static DWORD PadState(HANDLE device, XPadState * out);
 
-// JSRF_INPUT="start@20,a@24,up@30+5": presses for testing, at a time in seconds, held 0.2 s or the time after '+'.
+double HostGameSeconds();               // host/device.cpp
+double HostTestTime(const char * text);
+
+// JSRF_INPUT="start@20,a@24,up@30+5,a@p2": presses for testing, at a time in seconds of the game's clock ("p2": two
+// seconds after play begins), held 0.1 s or the time after '+'.
 static void Scripted(XPad & pad) {
 	static const char * script = getenv("JSRF_INPUT");
 	if (!script) return;
-	static DWORD start = GetTickCount();
-	double now = (GetTickCount() - start) / 1000.0;
+	double now = HostGameSeconds();
 	for (const char * p = script; p && *p; p = strchr(p, ','), p = p ? p + 1 : p) {
-		char name[16];
-		double at = 0, held = 0.2;
-		if (sscanf(p, "%15[a-z]@%lf+%lf", name, &at, &held) < 2 || now < at || now > at + held) continue;
+		char name[16], time[16];
+		double held = 0.1;
+		if (sscanf(p, "%15[a-z]@%15[p0-9.]+%lf", name, time, &held) < 2) continue;
+		double at = HostTestTime(time);
+		if (now < at || now > at + held) continue;
 		static const char * analog[8] = { "a", "b", "x", "y", "black", "white", "lt", "rt" };
 		for (int i = 0; i < 8; i++)
 			if (!strcmp(name, analog[i])) pad.analog[i] = 255;

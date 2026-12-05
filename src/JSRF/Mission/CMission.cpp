@@ -3475,7 +3475,8 @@ int CMission::startBlockingCall() {
 				break;
 			}
 			case 0xF9:
-				if (g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
+				// HostAutoSkip: a test skips it (host/start.cpp)
+				if (HostAutoSkip() || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 					CmdArg args[16];
 					args[0].i = 0;
 					args[1].i = 1;
@@ -4366,15 +4367,13 @@ void CMission::TearDown() {
 // Address: 0x0004C2A0
 // Status: matching
 // Removes the entry with the given key from the list of actions: asks the
-// manager action 0xEB to drop it (DeleteCarGroupCars is a member of its class that
-// does not use this; the linker folded its body into the free function of the
-// same name), deletes the action and unlinks the node.
+// stage object manager to drop its cars, deletes the action and unlinks the node.
 void CMission::RemoveListEntry(eACTID key) {
 	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (manager != NULL) {
 		for (MissionActNode * node = actNodes; node != NULL; node = node->next) {
 			if (node->key == (int)key) {
-				((MissionManagerChildEB *)manager)->DeleteCarGroupCars(node->actID);
+				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
 				CActBase * act = g_lpActMan->GetAction(node->actID);
 				if (act != NULL) {
 					act->SetDelete(act);
@@ -4405,7 +4404,7 @@ void CMission::ClearList() {
 		do {
 			MissionActNode * next = node->next;
 			if (manager != NULL) {
-				((MissionManagerChildEB *)manager)->DeleteCarGroupCars(node->actID);
+				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
 			}
 			CActBase * act = g_lpActMan->GetAction(node->actID);
 			if (act != NULL) {
@@ -5339,23 +5338,23 @@ void CResourceManager::FreeCharacter_MAYBE(UINT * keepIds, UINT idCount) {
 
 // Mission bin offsets to pointers. The bin stores every pointer as an offset
 // from its start; a zero offset stays zero.
-static inline void RebasePtr(MissionBin * bin, BinTagEntry * & field) {
+static inline void RebasePtr(MissionBin * bin, BinTagEntry * __ptr32 & field) {   // port: the bin's fields are 32-bit pointers (x64)
 	field = (BinTagEntry *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBin * bin, BinPedestrian * & field) {
+static inline void RebasePtr(MissionBin * bin, BinPedestrian * __ptr32 & field) {   // port: the bin's fields are 32-bit pointers (x64)
 	field = (BinPedestrian *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBin * bin, BinChallenge * & field) {
+static inline void RebasePtr(MissionBin * bin, BinChallenge * __ptr32 & field) {   // port: the bin's fields are 32-bit pointers (x64)
 	field = (BinChallenge *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBin * bin, void * & field) {
+static inline void RebasePtr(MissionBin * bin, void * __ptr32 & field) {   // port: the bin's fields are 32-bit pointers (x64)
 	field = (void *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBin * bin, char * & field) {
+static inline void RebasePtr(MissionBin * bin, char * __ptr32 & field) {   // port: the bin's fields are 32-bit pointers (x64)
 	field = (char *)((BYTE *)bin + (UINT)field);
 }
 
@@ -5369,13 +5368,13 @@ static inline void RebaseOff(MissionBin * bin, OffPtr & field) {
 #define RebaseIfSet(bin, field) 	do { 		UINT off_ = *(UINT *)&(field); 		if (off_ > 0) { 			*(UINT *)&(field) = (UINT)(bin) + off_; 		} 	} while (0)
 
 // The same for a field that the original tests and adds to in memory
-static inline void RebaseIfSetDirect(MissionBin * bin, void * & field) {
+static inline void RebaseIfSetDirect(MissionBin * bin, void * __ptr32 & field) {   // port: a 32-bit field (x64)
 	if ((UINT)field > 0) {
 		RebasePtr(bin, field);
 	}
 }
 
-static inline void RebaseIfSetDirect(MissionBin * bin, char * & field) {
+static inline void RebaseIfSetDirect(MissionBin * bin, char * __ptr32 & field) {   // port: a 32-bit field (x64)
 	if ((UINT)field > 0) {
 		RebasePtr(bin, field);
 	}

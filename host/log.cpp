@@ -63,11 +63,62 @@ static void Describe(void * address) {
 	symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
 	symbol->MaxNameLen = 511;
 	DWORD64 offset = 0;
+	char module[MAX_PATH] = "?";
+	HMODULE handle = nullptr;
+	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                       (const char *)address, &handle)) {
+		GetModuleFileNameA(handle, module, MAX_PATH);
+		if (const char * slash = strrchr(module, '\\')) memmove(module, slash + 1, strlen(slash));
+	}
 	if (SymFromAddr(process, (DWORD64)(DWORD_PTR)address, &offset, symbol))
-		HostLog("  %p %s+0x%llx", address, symbol->Name, offset);
+		HostLog("  %p %s!%s+0x%llx", address, module, symbol->Name, offset);
 	else
-		HostLog("  %p", address);
+		HostLog("  %p %s", address, module);
 }
+
+#if defined(_M_X64)
+// The return addresses of the context's frames, by the unwind data of x64 (no symbol handler, which can wait on a
+// lock the stuck thread holds).
+static int Frames(CONTEXT context, DWORD64 * out, int most) {
+	int n = 0;
+	while (n < most && context.Rip) {
+		out[n++] = context.Rip;
+		DWORD64 base = 0;
+		RUNTIME_FUNCTION * function = RtlLookupFunctionEntry(context.Rip, &base, nullptr);
+		if (!function) {
+			// a leaf: the return address is at the stack pointer
+			if (!ReadProcessMemory(GetCurrentProcess(), (void *)context.Rsp, &context.Rip, 8, nullptr)) break;
+			context.Rsp += 8;
+			continue;
+		}
+		void * data = nullptr;
+		DWORD64 frame = 0;
+		RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context, &data, &frame, nullptr);
+	}
+	return n;
+}
+#define CONTEXT_IP(c) (c).Rip
+#define CONTEXT_SP(c) (c).Rsp
+#else
+// x86 (jsrf_x86.exe): the instruction pointer, then the values on the stack that point into the executable's code,
+// the likely return addresses (VC7's game code keeps no frame pointer to follow).
+static int Frames(CONTEXT context, DWORD64 * out, int most) {
+	int n = 0;
+	out[n++] = context.Eip;
+	HMODULE module = GetModuleHandleA(nullptr);
+	IMAGE_NT_HEADERS * nt = (IMAGE_NT_HEADERS *)((char *)module + ((IMAGE_DOS_HEADER *)module)->e_lfanew);
+	DWORD low = (DWORD)module + nt->OptionalHeader.BaseOfCode, high = low + nt->OptionalHeader.SizeOfCode;
+	DWORD * sp = (DWORD *)context.Esp;
+	for (int i = 0; i < 4096 && n < most; i++) {
+		DWORD value;
+		if (!ReadProcessMemory(GetCurrentProcess(), sp + i, &value, 4, nullptr)) break;
+		if (value >= low && value < high) out[n++] = value;
+	}
+	return n;
+}
+#define CONTEXT_IP(c) (c).Eip
+#define CONTEXT_SP(c) (c).Esp
+#endif
 
 static void Walk(const CONTEXT & context) {
 	HANDLE process = GetCurrentProcess();
@@ -77,21 +128,10 @@ static void Walk(const CONTEXT & context) {
 		SymInitialize(process, nullptr, TRUE);
 		symbols = true;
 	}
-	Describe((void *)context.Eip);
-	HostLog(" stack:");
-	DWORD * sp = (DWORD *)context.Esp;
-	HMODULE module = GetModuleHandleA(nullptr);
-	IMAGE_NT_HEADERS * nt = (IMAGE_NT_HEADERS *)((char *)module + ((IMAGE_DOS_HEADER *)module)->e_lfanew);
-	DWORD low = (DWORD)module + nt->OptionalHeader.BaseOfCode, high = low + nt->OptionalHeader.SizeOfCode;
-	int shown = 0;
-	for (int i = 0; i < 4096 && shown < 24; i++) {
-		DWORD value;
-		if (!ReadProcessMemory(process, sp + i, &value, 4, nullptr)) break;
-		if (value >= low && value < high) {
-			Describe((void *)value);
-			shown++;
-		}
-	}
+	DWORD64 frames[32];
+	int n = Frames(context, frames, 32);
+	HostLog(" frames:");
+	for (int i = 0; i < n; i++) Describe((void *)frames[i]);
 }
 
 // Where the thread is, when it has stopped presenting.
@@ -100,34 +140,17 @@ void HostDumpThread(void * thread) {
 	context.ContextFlags = CONTEXT_FULL;
 	SuspendThread(thread);
 	bool got = GetThreadContext(thread, &context) != 0;
+	DWORD64 frames[24];
+	int n = got ? Frames(context, frames, 24) : 0;
 	ResumeThread(thread);
 	if (!got) {
 		HostLog("  no context (%lu)", GetLastError());
 		return;
 	}
-	// raw addresses, for the map: the symbol handler can wait on a lock the stuck thread holds
-	HostLog("  eip %08lx esp %08lx ebp %08lx eax %08lx ecx %08lx", context.Eip, context.Esp, context.Ebp, context.Eax, context.Ecx);
-	HMODULE module = GetModuleHandleA(nullptr);
-	IMAGE_NT_HEADERS * nt = (IMAGE_NT_HEADERS *)((char *)module + ((IMAGE_DOS_HEADER *)module)->e_lfanew);
-	DWORD low = (DWORD)module + nt->OptionalHeader.BaseOfCode, high = low + nt->OptionalHeader.SizeOfCode;
+	// raw addresses, for the map
+	HostLog("  ip %016llx sp %016llx", (DWORD64)CONTEXT_IP(context), (DWORD64)CONTEXT_SP(context));
 	HostLog(" frames:");
-	DWORD frame = context.Ebp;
-	for (int i = 0; i < 16 && frame; i++) {
-		DWORD pair[2];
-		if (!ReadProcessMemory(GetCurrentProcess(), (void *)frame, pair, 8, nullptr) || pair[0] <= frame) break;
-		HostLog("  %08lx", pair[1]);
-		frame = pair[0];
-	}
-	HostLog(" stack:");
-	DWORD * sp = (DWORD *)context.Esp;
-	for (int i = 0, shown = 0; i < 4096 && shown < 24; i++) {
-		DWORD value;
-		if (!ReadProcessMemory(GetCurrentProcess(), sp + i, &value, 4, nullptr)) break;
-		if (value >= low && value < high) {
-			HostLog("  %08lx", value);
-			shown++;
-		}
-	}
+	for (int i = 0; i < n; i++) HostLog("  %016llx", frames[i]);
 }
 
 // Every thread but the caller, with its suspend count.
@@ -160,8 +183,13 @@ static LONG WINAPI Crash(EXCEPTION_POINTERS * info) {
 	CONTEXT context = *info->ContextRecord;
 	HostLog("CRASH %08lx at %p, access %p", record->ExceptionCode, record->ExceptionAddress,
 	        record->NumberParameters > 1 ? (void *)record->ExceptionInformation[1] : nullptr);
+#if defined(_M_X64)
+	HostLog("  rax=%llx rbx=%llx rcx=%llx rdx=%llx rsi=%llx rdi=%llx rbp=%llx rsp=%llx", context.Rax,
+	        context.Rbx, context.Rcx, context.Rdx, context.Rsi, context.Rdi, context.Rbp, context.Rsp);
+#else
 	HostLog("  eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx ebp=%08lx esp=%08lx", context.Eax,
 	        context.Ebx, context.Ecx, context.Edx, context.Esi, context.Edi, context.Ebp, context.Esp);
+#endif
 	Walk(context);
 	return EXCEPTION_EXECUTE_HANDLER;
 }
