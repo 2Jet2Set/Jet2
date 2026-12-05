@@ -5,7 +5,7 @@ struct HostOptions {
 	int width = 1920, height = 1080;
 	bool widescreen = true;
 	bool fullscreen = false;
-	int logic = 60;             // ticks of the game's logic a second: 60 as on the Xbox, 120, 180 or 240 (JSRF/Core/TickRate)
+	int logic = 60;             // ticks of the game's logic a second: 60 as on the Xbox, 120 or 240 (JSRF/Core/TickRate)
 	bool freeLook = true;       // the right stick turns the camera about the player (JSRF/Event/PlayerCameraModes)
 	// Authentic mode (jsrf.ini "authentic=1", the launcher's Authentic, jsrf_x86.exe): the game as the Xbox ran it, to
 	// play it so and to tell what the port changes. The picture is drawn at 640x480 and 4:3, the logic runs at 60 Hz,
