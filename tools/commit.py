@@ -39,7 +39,7 @@ def progress(n):
     """The README's progress table, from truth.py's numbers."""
     rows = [('Objects finished', f"{n['finished']} of {n['objects']} ({100 * n['finished'] / n['objects']:.1f}%)"),
             ('Functions matched', f"{n['matched']:,} of {n['functions']:,} ({100 * n['matched'] / n['functions']:.1f}%)"),
-            ('Fakematched functions', f"{n['faked']}"),
+            ('AI slop functions', f"{n['faked']}"),
             ('Other fake layout', f"{n['fake_layout']}"),
             ('Linked XBE bytes matched', f"{n['right']:,} of {n['total']:,} ({100 * n['right'] / n['total']:.1f}%)")]
     return ''.join(f'| {label} | {value} |\n' for label, value in [('', 'Now'), ('---', '---:'), *rows])

@@ -11,19 +11,19 @@ back into the USA Xbox XBE byte for byte, down to the same SHA-256 as the retail
 Why Jet2: The build path is sitting in the header:
 `D:\Jet2\Src\JetData\Jet2___Xbox_X_BOX_ReleasePresent\Jet2.exe`, 28 January 2002.
 
-Shoutout KeybadeBlox and co, for their JSRF research and getting the decomp started. Their repo is [JSRF-Decompilation](https://codeberg.org/KeybadeBlox/JSRF-Decompilation), they don't want AI slop in it.
+Shoutout KeybadeBlox and co, for their JSRF research and getting the decomp started. Their repo is [JSRF-Decompilation](https://codeberg.org/KeybadeBlox/JSRF-Decompilation), they don't want my AI slop in it.
 
 <!-- progress: written by tools/commit.py -->
 |  | Now |
 | --- | ---: |
 | Objects finished | 822 of 822 (100.0%) |
 | Functions matched | 7,735 of 7,735 (100.0%) |
-| Fakematched functions | 655 |
+| AI slop functions | 655 |
 | Other fake layout | 541 |
 | Linked XBE bytes matched | 1,750,261 of 1,750,261 (100.0%) |
 <!-- /progress -->
 
-The two fake rows count what isn't real source yet. A fakematched function gives the right bytes, but from code
+The two fake rows count what isn't real source yet. An AI slop function gives the right bytes, but from code
 nobody would have written, like a `volatile` that only forces a load. Fake layout is code or data that's only there to
 put something at the right address. Every one is marked in the source and waiting for its real form.
 
