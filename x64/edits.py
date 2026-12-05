@@ -322,4 +322,138 @@ HOOKS = {
         ('\t\t\tSuspendThread(this->thread);\n\t\t\treturn S_OK;',
          '\t\t\tHostSuspendThread(this->thread);\n\t\t\treturn S_OK;'),
     ],
+    # The error of a stream that recovers by itself is set and cleared again in the same check, which on one core
+    # nothing saw between; on several the game's thread reads it there (CTrtADXStreamManagerXbox::Exec0Default) and
+    # shows the damaged disc screen. The check works on a copy and stores what it ends with.
+    'CRI/adx_tsvr.c': [
+        ('''void ADXT_ExecErrChk(ADXT adxt)
+{
+	Sint32 stat = adxt->stat;
+	if (stat == 3 && adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != stat) {
+		Sint32 pos = ADXB_GetLpStartOfst(adxt->sjd);
+		if (adxt->edecpos == pos) {
+			adxt->edeccnt++;
+			if (adxt->edeccnt > adxt->svrfreq * 5)
+				adxt->ercode = -2;
+		} else {
+			adxt->edeccnt = 0;
+		}
+		adxt->edecpos = pos;
+		if (adxt->ercode != 0) {
+			if (adxt->autorcvr == 1 || adxt->autorcvr == 2)
+				ADXT_Stop(adxt);
+			if (adxt->autorcvr != 0) {
+				adxt->ercode = 0;
+				adxt->edeccnt = 0;
+			}
+		}
+	} else {
+		adxt->edeccnt = 0;
+		if (stat < 1 || stat > 3)
+			goto clear;
+	}
+	if (adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3) {
+		if (adxt->sji != 0 && adxt->sji->vtbl->GetNumData(adxt->sji, 1) >= 0x40)
+			goto clear;
+		adxt->eshrtcnt++;
+		if (stat == 3) {
+			if (adxt->eshrtcnt > adxt->svrfreq * 5)
+				adxt->ercode = -1;
+		} else {
+			if (adxt->eshrtcnt > adxt->svrfreq * 20)
+				adxt->ercode = -1;
+		}
+		if (adxt->ercode != 0) {
+			if (adxt->autorcvr == 1)
+				ADXT_Stop(adxt);
+			else if (adxt->autorcvr == 2)
+				adxt_RcvrReplay(adxt);
+			if (adxt->autorcvr != 0) {
+				adxt->ercode = 0;
+				goto clear;
+			}
+		}
+	} else {
+clear:
+		adxt->eshrtcnt = 0;
+	}
+	if (adxt->stm != 0 && ADXT_GetStat(adxt->stm) == 4) {
+		if (adxt->autorcvr == 1)
+			ADXT_Stop(adxt);
+		else if (adxt->autorcvr == 2)
+			adxt_RcvrReplay(adxt);
+		if (adxt->autorcvr != 0) {
+			adxt->ercode = 0;
+			adxt->eshrtcnt = 0;
+		}
+	}
+}
+''',
+         '''void ADXT_ExecErrChk(ADXT adxt)
+{
+	Sint32 stat = adxt->stat;
+	Sint32 ercode0 = adxt->ercode, ercode = ercode0;
+	if (stat == 3 && adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != stat) {
+		Sint32 pos = ADXB_GetLpStartOfst(adxt->sjd);
+		if (adxt->edecpos == pos) {
+			adxt->edeccnt++;
+			if (adxt->edeccnt > adxt->svrfreq * 5)
+				ercode = -2;
+		} else {
+			adxt->edeccnt = 0;
+		}
+		adxt->edecpos = pos;
+		if (ercode != 0) {
+			if (adxt->autorcvr == 1 || adxt->autorcvr == 2)
+				ADXT_Stop(adxt);
+			if (adxt->autorcvr != 0) {
+				ercode = 0;
+				adxt->edeccnt = 0;
+			}
+		}
+	} else {
+		adxt->edeccnt = 0;
+		if (stat < 1 || stat > 3)
+			goto clear;
+	}
+	if (adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3) {
+		if (adxt->sji != 0 && adxt->sji->vtbl->GetNumData(adxt->sji, 1) >= 0x40)
+			goto clear;
+		adxt->eshrtcnt++;
+		if (stat == 3) {
+			if (adxt->eshrtcnt > adxt->svrfreq * 5)
+				ercode = -1;
+		} else {
+			if (adxt->eshrtcnt > adxt->svrfreq * 20)
+				ercode = -1;
+		}
+		if (ercode != 0) {
+			if (adxt->autorcvr == 1)
+				ADXT_Stop(adxt);
+			else if (adxt->autorcvr == 2)
+				adxt_RcvrReplay(adxt);
+			if (adxt->autorcvr != 0) {
+				ercode = 0;
+				goto clear;
+			}
+		}
+	} else {
+clear:
+		adxt->eshrtcnt = 0;
+	}
+	if (adxt->stm != 0 && ADXT_GetStat(adxt->stm) == 4) {
+		if (adxt->autorcvr == 1)
+			ADXT_Stop(adxt);
+		else if (adxt->autorcvr == 2)
+			adxt_RcvrReplay(adxt);
+		if (adxt->autorcvr != 0) {
+			ercode = 0;
+			adxt->eshrtcnt = 0;
+		}
+	}
+	if (ercode != ercode0)
+		adxt->ercode = ercode;
+}
+'''),
+    ],
 }
