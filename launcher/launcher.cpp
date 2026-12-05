@@ -19,15 +19,18 @@
 #pragma comment(lib, "shell32.lib")
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
-enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO, ID_FREELOOK,
-       ID_PLAY, ID_AUTHENTIC, ID_MODERN };
+enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_FREELOOK,
+       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
-// Where to start: the title, or the first mission (chapter, mission) set in each stage, the stages in the order of the
-// game's own table of their names; mission N of chapter C is Media\Mission\mssnCCNN.bin, whose first word is the stage.
+// Where to start: the intros (the whole boot, as the Xbox's), the title screen, or the first mission (chapter, mission)
+// set in each stage, the stages in the order of the game's own table of their names; mission N of chapter C is
+// Media\Mission\mssnCCNN.bin, whose first word is the stage.
 struct Start { const wchar_t * name; int chapter, mission; };
+enum { START_INTROS, START_TITLE, START_STAGES };
 static const Start s_starts[] = {
+	{ L"Intros", 0, 0 },
 	{ L"Title screen", 0, 0 },
 	{ L"Garage", 1, 0 },
 	{ L"Shibuya Terminal", 1, 20 },
@@ -50,18 +53,20 @@ static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"
 // the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
 static const int s_logics[] = { 60, 120, 240 };
 
+// the draw distances offered, in percent of the original's; 0 is unlimited: nothing on the map is left out for being far
+static const int s_draws[] = { 100, 150, 200, 300, 500, 1000, 0 };
+
 struct Options {
 	int width = 0, height = 0;
 	bool fullscreen = false, freeLook = true;
-	int logic = 60, start = 0, character = 0;
-	bool noIntro = false;
+	int logic = 60, start = START_INTROS, character = 0, draw = 100;
 	bool authentic = false;   // the game as the Xbox ran it: jsrf_x86.exe, 640x480, 4:3, 60 Hz (host/video.h)
 	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook, s_authentic, s_modern, s_modeText;
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -77,6 +82,7 @@ static Options Read() {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"r");
 	if (!file) return o;
 	char line[128];
+	int noIntro = -1;   // an older launcher's "Skip intro" (its start had the title first, and no intros entry)
 	while (fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
@@ -89,9 +95,10 @@ static Options Read() {
 		else if (!strcmp(line, "fullscreen")) o.fullscreen = value != 0;
 		else if (!strcmp(line, "interpolate") || !strcmp(line, "fps")) { /* smooth motion, removed */ }
 		else if (!strcmp(line, "logic")) o.logic = value;
+		else if (!strcmp(line, "drawdistance")) o.draw = value;
 		else if (!strcmp(line, "start")) o.start = value;
 		else if (!strcmp(line, "character")) o.character = value;
-		else if (!strcmp(line, "nointro")) o.noIntro = value != 0;
+		else if (!strcmp(line, "nointro")) noIntro = value != 0;
 		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
 		else if (!strcmp(line, "authentic")) o.authentic = value != 0;
 		else {
@@ -100,15 +107,16 @@ static Options Read() {
 		}
 	}
 	fclose(file);
+	if (noIntro >= 0) o.start = o.start > 0 ? o.start + 1 : noIntro ? START_TITLE : START_INTROS;
 	return o;
 }
 
 static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
-	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nstart=%d\n"
-	              "character=%d\nnointro=%d\nfreelook=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
-	        o.start, o.character, o.noIntro, o.freeLook, o.authentic);
+	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\ndrawdistance=%d\nstart=%d\n"
+	              "character=%d\nfreelook=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
+	        o.draw, o.start, o.character, o.freeLook, o.authentic);
 	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
@@ -299,7 +307,7 @@ static DWORD WINAPI UnpackThread(void * parameter) {
 }
 
 static void ShowReady() {
-	SetWindowTextW(s_status, HaveGame() ? L"Ready to play."
+	SetWindowTextW(s_status, HaveGame() ? L""
 	                                    : L"Put your Jet Set Radio Future ISO in this folder, or drop it on this window.");
 }
 
@@ -329,24 +337,22 @@ static void Play(HWND window) {
 	o.height = s_modes[pick].second;
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.logic = s_logics[SendMessageW(s_logic, CB_GETCURSEL, 0, 0)];
+	o.draw = s_draws[SendMessageW(s_draw, TBM_GETPOS, 0, 0)];
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
-	o.noIntro = SendMessageW(s_noIntro, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.authentic = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	if (!Write(o)) {
 		MessageBoxW(window, L"Could not write jsrf.ini.", L"Jet Set Radio Future", MB_ICONERROR);
 		return;
 	}
-	if (o.start > 0) {
+	if (o.start >= START_STAGES) {
 		wchar_t value[32];
 		swprintf(value, 32, L"%d,%d,%d", s_starts[o.start].chapter, s_starts[o.start].mission, o.character);
 		SetEnvironmentVariableW(L"JSRF_START", value);
 	} else {
-		SetEnvironmentVariableW(L"JSRF_START", nullptr);
+		SetEnvironmentVariableW(L"JSRF_START", o.start == START_TITLE ? L"title" : nullptr);
 	}
-	// Authentic plays the intro, as the Xbox did
-	SetEnvironmentVariableW(L"JSRF_NOINTRO", o.noIntro && !o.authentic ? L"1" : nullptr);
 	std::wstring name = o.authentic ? L"jsrf_x86.exe" : L"jsrf.exe";
 	std::wstring exe = s_folder + name;
 	STARTUPINFOW si = { sizeof si };
@@ -367,7 +373,17 @@ static void ShowAuthentic() {
 	SetWindowTextW(s_modeText, modern
 		? L"x64 port: any resolution, up to 240 Hz, freelook."
 		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
-	for (HWND c : { s_resolution, s_freeLook, s_logic, s_noIntro }) EnableWindow(c, modern);
+	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw }) EnableWindow(c, modern);
+}
+
+// The draw distance's slider position as text
+static void ShowDraw() {
+	int draw = s_draws[SendMessageW(s_draw, TBM_GETPOS, 0, 0)];
+	wchar_t text[32];
+	if (draw == 0) wcscpy(text, L"Unlimited");
+	else if (draw == 100) wcscpy(text, L"1x (original)");
+	else swprintf(text, 32, L"%gx", draw / 100.0);
+	SetWindowTextW(s_drawText, text);
 }
 
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -376,8 +392,11 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		if (LOWORD(wparam) == ID_PLAY || LOWORD(wparam) == IDOK) Play(window);
 		else if (LOWORD(wparam) == IDCANCEL) DestroyWindow(window);
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
-			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
+			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) >= START_STAGES);
 		else if (LOWORD(wparam) == ID_AUTHENTIC || LOWORD(wparam) == ID_MODERN) ShowAuthentic();
+		return 0;
+	case WM_HSCROLL:
+		if ((HWND)lparam == s_draw) ShowDraw();
 		return 0;
 	case WM_DROPFILES: {
 		wchar_t path[MAX_PATH];
@@ -442,7 +461,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(370) };
+	RECT rect = { 0, 0, px(360), px(376) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -466,16 +485,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 164, 224, 300, ID_LOGIC);
 	control(L"STATIC", L"Logic ticks per second, one frame each. Game speed is unchanged.", 0,
 	        120, 192, 224, 34, 0);
-	control(L"STATIC", L"Start in", 0, 16, 239, 100, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 236, 224, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 273, 100, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 270, 224, 300, ID_CHARACTER);
-	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 302, 224, 20, ID_NOINTRO);
-	s_status = control(L"STATIC", nullptr, 0, 16, 330, 236, 36, 0);
-	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 335, 236, 20, 0);
+	control(L"STATIC", L"Draw distance", 0, 16, 239, 100, 20, 0);
+	s_draw = control(TRACKBAR_CLASSW, nullptr, TBS_AUTOTICKS | WS_TABSTOP, 114, 236, 140, 26, ID_DRAW);
+	s_drawText = control(L"STATIC", nullptr, 0, 258, 239, 86, 20, 0);
+	control(L"STATIC", L"Start in", 0, 16, 273, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 270, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 307, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 304, 224, 300, ID_CHARACTER);
+	s_status = control(L"STATIC", nullptr, 0, 16, 336, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 341, 236, 20, 0);
 	ShowWindow(s_progress, SW_HIDE);
 	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
-	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 332, 80, 26, ID_PLAY);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 338, 80, 26, ID_PLAY);
 	DragAcceptFiles(window, TRUE);
 	ShowReady();
 
@@ -498,13 +519,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		if (s_logics[i] == o.logic) logic = i;
 	}
 	SendMessageW(s_logic, CB_SETCURSEL, logic, 0);
+	int draws = (int)(sizeof s_draws / sizeof *s_draws), draw = 0;
+	for (int i = 0; i < draws; i++) if (s_draws[i] == o.draw) draw = i;
+	SendMessageW(s_draw, TBM_SETRANGE, TRUE, MAKELPARAM(0, draws - 1));
+	SendMessageW(s_draw, TBM_SETPOS, TRUE, draw);
+	ShowDraw();
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
 	for (const wchar_t * name : s_characters) SendMessageW(s_character, CB_ADDSTRING, 0, (LPARAM)name);
 	int starts = (int)(sizeof s_starts / sizeof *s_starts), characters = (int)(sizeof s_characters / sizeof *s_characters);
 	SendMessageW(s_start, CB_SETCURSEL, o.start >= 0 && o.start < starts ? o.start : 0, 0);
 	SendMessageW(s_character, CB_SETCURSEL, o.character >= 0 && o.character < characters ? o.character : 0, 0);
-	EnableWindow(s_character, o.start > 0);
-	SendMessageW(s_noIntro, BM_SETCHECK, o.noIntro ? BST_CHECKED : BST_UNCHECKED, 0);
+	EnableWindow(s_character, o.start >= START_STAGES);
 	SendMessageW(o.authentic ? s_authentic : s_modern, BM_SETCHECK, BST_CHECKED, 0);
 	ShowAuthentic();
 
