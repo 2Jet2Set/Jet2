@@ -1688,13 +1688,14 @@ struct PixelConstants {
 	float fogColour[4], textureFactor[4], alphaReference[4];
 	float textureScale[4][4];
 	float bumpMatrix[4][4], bumpLuminance[4][4];
+	float sharpen[4];   // per stage, 1 where the texture's edges are drawn sharp (see Flat2D)
 };
 
 // The state of one draw.
 struct DrawRecord {
 	ComPtr<ID3D11RenderTargetView> colour;
 	ComPtr<ID3D11DepthStencilView> depth;
-	ComPtr<ID3D11ShaderResourceView> views[4];
+	ComPtr<ID3D11ShaderResourceView> views[8];   // the stages' textures, then their sharp 2D masks
 	ComPtr<ID3D11Texture2D> copyTo, copyFrom;   // a target sampled while drawn to is sampled from a copy made first
 	D3D11_VIEWPORT viewport;
 	D3D11_RECT scissor;
@@ -2000,16 +2001,66 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	}
 }
 
+// Sharp 2D (not in Authentic): the text, icons and other pictures of the 2D keep sharp edges at any resolution. Their
+// textures are small, so stretched over a large window bilinear filtering blurs every edge over many pixels. Where the
+// four texels around a pixel make an edge between two colours (the texels in between, the edge's own anti-aliasing,
+// lying between them), the pixel shader draws the edge where the filtering puts its middle, one pixel wide, each side
+// in the texture's own colour; elsewhere (gradients, pictures) it filters as before (host/shaders.cpp, Sharp). The 2D
+// is the flat draws facing the screen: transformed vertices, or fixed function ones of one w.
+static bool s_flat2D;
+static bool Flat2D(uint16_t attributes, UINT count) {
+	static const bool off = getenv("JSRF_SHARP") && !atoi(getenv("JSRF_SHARP"));   // JSRF_SHARP=0: filtered as before
+	if (off || g_options.authentic || !count || !(attributes & 1)) return false;
+	VertexShaderObject * object = CurrentProgramObject();
+	bool programmed = object && !object->program.empty();
+	if (programmed && count > 64) return false;   // a vertex program is run here for each vertex: only small draws
+	int at[16];
+	UINT floats = 0;
+	for (int i = 0; i < 16; i++) {
+		at[i] = attributes & (1 << i) ? (int)floats : -1;
+		if (at[i] >= 0) floats += 4;
+	}
+	bool transformed = !object && (s_vertexHandle & 0xE) == 4;
+	static float c[192][4];
+	XMatrix all;
+	if (programmed) {
+		memcpy(c, s_constants, sizeof c);
+		if (!(s_constantMode & 0x10)) {
+			float scale[4] = { s_viewport.Width * 0.5f, s_viewport.Height * -0.5f, s_viewport.MaxZ - s_viewport.MinZ, 0 };
+			float offset[4] = { s_viewport.X + s_viewport.Width * 0.5f, s_viewport.Y + s_viewport.Height * 0.5f, s_viewport.MinZ, 0 };
+			memcpy(c[58], scale, 16);
+			memcpy(c[59], offset, 16);
+		}
+	} else if (!transformed) all = Multiply(Multiply(s_transforms[TS_WORLD], s_transforms[TS_VIEW]), s_transforms[TS_PROJECTION]);
+	float first = 0;
+	for (UINT n = 0; n < count; n++) {
+		const float * vertex = s_fetched.data() + (size_t)n * floats;
+		const float * p = vertex + at[0];
+		float w;
+		if (transformed) w = p[3];
+		else if (programmed) {
+			float v[16][4], pos[4];
+			for (int i = 0; i < 16; i++) memcpy(v[i], at[i] >= 0 ? vertex + at[i] : s_vertexData[i], 16);
+			RunVertexProgram(object->program.data(), (UINT)object->program.size() / 4, v, c, pos);
+			w = pos[3];
+		} else w = p[0] * all.m[0][3] + p[1] * all.m[1][3] + p[2] * all.m[2][3] + all.m[3][3];
+		if (n == 0) first = w;
+		else if (fabsf(w - first) > fabsf(first) * 1e-4f + 1e-6f) return false;
+	}
+	return true;
+}
+
 static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	const DWORD * rs = D3D__RenderState;
 	Bound b = CurrentTargets();
 
 	// textures first: a target that is both drawn to and sampled is sampled from a copy
-	ID3D11ShaderResourceView * views[4] = {};
+	ID3D11ShaderResourceView * views[8] = {};
 	int dimensions[4] = {};
 	float scales[4][2] = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 } };
 	bool smooth[4] = {};
 	float blur[4][2] = {};   // the blur's step on the texture, 0 for none (textureScale.zw in the pixel shader)
+	float sharpen[4] = {};
 	for (int i = 0; i < 4; i++) {
 		XPixelContainer * t = s_textures[i];
 		if (!t) continue;
@@ -2055,11 +2106,15 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 			dimensions[i] = texture.dimension;
 			scales[i][0] = texture.scaleU;
 			scales[i][1] = texture.scaleV;
+			// JSRF_SHARP=2: tinted, green where sharp, red where a picture (host/shaders.cpp, Sharp)
+			static const float mode = getenv("JSRF_SHARP") && atoi(getenv("JSRF_SHARP")) == 2 ? 2.0f : 1.0f;
+			if (s_flat2D && texture.dimension == 2 && D3D__TextureState[i][TSS_MAGFILTER] >= 2 && (views[4 + i] = HostTextureMask(t)))
+				sharpen[i] = mode;
 		}
 	}
 	r.colour = b.colour->colour;
 	r.depth = b.depth;
-	for (int i = 0; i < 4; i++) r.views[i] = views[i];
+	for (int i = 0; i < 8; i++) r.views[i] = views[i];
 	r.viewport = { 0, 0, (float)b.colour->hostWidth, (float)b.colour->hostHeight, 0, 1 };
 	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
 	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
@@ -2209,6 +2264,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		pc.textureScale[i][1] = scales[i][1];
 		pc.textureScale[i][2] = blur[i][0];
 		pc.textureScale[i][3] = blur[i][1];
+		pc.sharpen[i] = sharpen[i];
 		const DWORD * t = D3D__TextureState[i];
 		pc.bumpMatrix[i][0] = AsFloat(t[TSS_BUMPENVMAT00]);
 		pc.bumpMatrix[i][1] = AsFloat(t[TSS_BUMPENVMAT10]);
@@ -2449,12 +2505,13 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 // Draws a record with its vertices (one float4 an attribute) and indices.
 static void Execute(const DrawRecord & r, const float * vertices, const uint32_t * indices, UINT indexCount) {
 	if (r.copyTo) s_context->CopyResource(r.copyTo.Get(), r.copyFrom.Get());
-	ID3D11ShaderResourceView * nothing[4] = {};
-	s_context->PSSetShaderResources(0, 4, nothing);
+	ID3D11ShaderResourceView * nothing[8] = {};
+	s_context->PSSetShaderResources(0, 8, nothing);
 	ID3D11RenderTargetView * colour = r.colour.Get();
 	s_context->OMSetRenderTargets(1, &colour, r.depth.Get());
-	ID3D11ShaderResourceView * views[4] = { r.views[0].Get(), r.views[1].Get(), r.views[2].Get(), r.views[3].Get() };
-	s_context->PSSetShaderResources(0, 4, views);
+	ID3D11ShaderResourceView * views[8];
+	for (int i = 0; i < 8; i++) views[i] = r.views[i].Get();
+	s_context->PSSetShaderResources(0, 8, views);
 	s_context->RSSetViewports(1, &r.viewport);
 	s_context->RSSetScissorRects(1, &r.scissor);
 
@@ -2496,6 +2553,7 @@ static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT 
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
 	Place place = PlaceOf(attributes, vertexCount);
+	s_flat2D = Flat2D(attributes, vertexCount);
 	// a picture extended to the edges is drawn three times: in the middle, then over each bar
 	Place passes[3] = { place, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
 	int count = place == PLACE_EXTEND ? 3 : 1;
