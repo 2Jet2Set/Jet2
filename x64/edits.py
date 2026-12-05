@@ -316,4 +316,10 @@ HOOKS = {
         ('\t\tCopyVector16((float *)out, (const float *)this->keys);',
          '\t\tstatic const __declspec(align(16)) float origin[4] = { 0 };\n\t\tCopyVector16((float *)out, origin);'),
     ],
+    # Suspend stops the thread where it is, which can be inside the heap (host/threads.cpp HostSuspendThread)
+    'MUSASHI/CAlertableThread.hpp': [
+        ('#include "CEventGroup.hpp"\n', '#include "CEventGroup.hpp"\nextern "C" void __stdcall HostSuspendThread(HANDLE thread);   // host/threads.cpp\n'),
+        ('\t\t\tSuspendThread(this->thread);\n\t\t\treturn S_OK;',
+         '\t\t\tHostSuspendThread(this->thread);\n\t\t\treturn S_OK;'),
+    ],
 }
