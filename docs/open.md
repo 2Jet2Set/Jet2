@@ -187,11 +187,11 @@ writes, or a function the link drops.
 
 ## The DSP programs
 
-DirectSound carries two programs for the sound chip's signal processors, and the tree has neither as source.
+DirectSound carries two programs for the sound chip's signal processors, and both are DSP56300 assembly in
+`src/XDK/DSound`, one file per table, assembled by `tools/dsp56k.py` and checked word for word by the gate.
 
 - **The Dolby Digital encoder,** for the encode processor: eight tables in `DOLBY` (0x27E080 to 0x284DB8), 6,987
-  words. `epdsp.cpp` defines them, and the build writes their words from the user's XBE
-  ([The link](building.md#the-link)), so the tree holds none of them.
+  words, defined in `epdsp.cpp`.
 
   | Table | Words | Lies in the scratch memory at |
   | --- | --- | --- |
@@ -200,29 +200,19 @@ DirectSound carries two programs for the sound chip's signal processors, and the
   | AC3Dolby1 to AC3Dolby6 | 691, 2,116, 1,618, 1,747, 125, 138 | word 0x300 on, one behind the other |
 
   The loader's table of the programs is at word 0x100. The encoder's configuration (24 words) and a heap of 8,192
-  words follow the last program.
-- **`DefaultExec`,** the global processor's default program: 371 words in `gpdsp.cpp` (0x1BA0A0 to 0x1BA66C), written
-  as numbers.
+  words follow the last program. Each of the six programs opens with a four-word header: `D01B40`, its length in
+  words, a word with its number on top (`010160`, then `020150` to `060150`), and a word that makes the program's words
+  sum to zero. The configuration words 0xBC1 to 0xBC3 choose program 1 (Dolby Surround), programs 2 to 4 (the AC-3
+  encode) and program 5 or 6 (the downmix).
+- **`DefaultExec`,** the global processor's default program: 371 words in `gpdsp.cpp` (0x1BA0A0 to 0x1BA66C).
 
-Both are plain DSP56300 machine code, with one instruction word in the low 24 bits of each 32-bit word and no
-scrambling: the encoder's commonest words are long subroutine calls (`0BF080`), returns (`00000C`) and immediate loads
-(`60F400`, `56F400`). Each of the six programs opens with a four-word header: `D01B40`, its length in words, a word with
-its number on top (`010160`, then `020150` to `060150`), and a word that looks like a checksum. Their authors wrote them
-in the processor's assembly, and that is what the tree should hold:
+Each 32-bit word holds one 24-bit instruction word in its low bits. The original uses the long form of an operand in
+many places where the short one would fit, and the source says so with `>`.
 
-- The source: one assembly file per table, in Motorola's syntax, with the code told apart from the coefficient tables
-  and the three memory spaces (P, X and Y) worked out. The AC-3 encoder is a published standard, so its stages
-  (transform, exponents, bit allocation, mantissas, CRC) can be named from what they compute.
-- An assembler for it in `tools/`, and the gate comparing its words with the image's. Assembly gives one or two words
-  per instruction, so the only choices are the short and long forms of an operand, which the source states.
-- The assembled tables are then what `epdsp.cpp` and `gpdsp.cpp` include.
-- Putting the encoder's source in the tree changes what the tree holds: today the firmware is read from the user's XBE
-  and is no part of the repository. That is a decision for the repository's owner before the work starts.
-
-Until then, two things in `epdsp.cpp` stand for the files the original included. Each table's definition gives its
-length (`AC3Dolby1[0x2B3]`), which the build needs to cut the words out of the XBE, where the original's were most
-likely unsized. And the words come from a file of bare numbers, where the original's header most likely held the whole
-array. `config/false-references.tsv` lists both programs, because many of their words read as addresses in the image.
+What is open is the names. The labels are still numbered (`Sub0339`), and the stages of the AC-3 encoder can be
+named from what they compute, since AC-3 is a published standard (ATSC A/52): the transform, exponent extraction and
+strategy, bit allocation, mantissa quantisation, frame packing and the CRC, and the coefficient tables behind them.
+`config/false-references.tsv` lists both programs, because many of their words read as addresses in the image.
 
 ## The library files against the libraries' objects
 

@@ -1,9 +1,9 @@
 // CompileFlags: /O1giy /Ob1 /GF /Gz /Gy
-// Include: xbe
+// Include: dsp
 /* Copyright (C) 2000 Microsoft Corporation. All Rights Reserved.
    DirectSound encode processor manager, checked
    against the 4134 XBE. The Dolby Digital encoder firmware is eight tables of words for the
-   encode processor, each in a file of its own that the build writes from the XBE. The
+   encode processor, each assembled from a DSP56300 source of its own beside this file. The
    tables are the file's own and its functions stand in the order of the library object's
    line records. */
 #include "segments.h"
@@ -22,49 +22,49 @@ using namespace DirectSound;
 #pragma const_seg("DOLBY")
 // The encoder's image: the super executive, the loader and the six programs.
 // Address: 0x0027E080
-const ULONG AC3SuperExec[200] =
+const ULONG AC3SuperExec[] =
 {
 #include "AC3SuperExec.h"
 };
 
 // Address: 0x0027E3A0
-const ULONG AC3Loader[352] =
+const ULONG AC3Loader[] =
 {
 #include "AC3Loader.h"
 };
 
 // Address: 0x0027E920
-const ULONG AC3Dolby1[0x2B3] =
+const ULONG AC3Dolby1[] =
 {
 #include "AC3Dolby1.h"
 };
 
 // Address: 0x0027F3F0
-const ULONG AC3Dolby2[0x844] =
+const ULONG AC3Dolby2[] =
 {
 #include "AC3Dolby2.h"
 };
 
 // Address: 0x00281500
-const ULONG AC3Dolby3[0x652] =
+const ULONG AC3Dolby3[] =
 {
 #include "AC3Dolby3.h"
 };
 
 // Address: 0x00282E48
-const ULONG AC3Dolby4[0x6D3] =
+const ULONG AC3Dolby4[] =
 {
 #include "AC3Dolby4.h"
 };
 
 // Address: 0x00284998
-const ULONG AC3Dolby5[0x7D] =
+const ULONG AC3Dolby5[] =
 {
 #include "AC3Dolby5.h"
 };
 
 // Address: 0x00284B90
-const ULONG AC3Dolby6[0x8A] =
+const ULONG AC3Dolby6[] =
 {
 #include "AC3Dolby6.h"
 };

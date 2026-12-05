@@ -86,6 +86,31 @@ def test_variant_span():
     assert src[start:end] == 'int f() {\n    return 1;\n}\n\n'
 
 
+def test_dsp56k_round_trip():
+    # every word of the two DSP programs disassembles to text that assembles to the same words
+    import struct
+    import dsp56k
+    from binary import Image
+    image = Image()
+    for address, count in ((0x27E080, 6987), (0x1BA0A0, 371)):
+        words = [w & 0xFFFFFF for w in struct.unpack(f'<{count}I', bytes(image.read(address, 4 * count)))]
+        for pc, got, text in dsp56k.listing(words):
+            if not text.startswith('dc '):
+                assert dsp56k.assemble(text, pc)[0] == got, (hex(pc), text)
+
+
+def test_dsp56k_labels():
+    import dsp56k
+    # a branch takes its short form until its label is too far away, and a local label belongs to the label before it
+    with tempfile.TemporaryDirectory() as td:
+        src = Path(td) / 'p.asm'
+        src.write_text('\torg\tp:$100\nStart\tbra\t_far\n_near\tdo\t#3,_near\n\tdc\t' + ','.join(['0'] * 300)
+                       + '\n_far\tjsr\t>Start\n\tbne\t_near\nNext\n_near\trts\n', encoding='utf-8')
+        words = dsp56k.Program(src).assemble()
+    assert words[:2] == [0x0D10C0, 304] and words[2:4] == [0x060380, 0x101]
+    assert words[304:306] == [0x0BF080, 0x100] and words[306:308] == [0x0D1042, (0x102 - 0x232) & 0xFFFFFF]
+
+
 def test_no_dates_in_source():
     # comments say why, not when
     found = []

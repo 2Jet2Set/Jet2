@@ -7,10 +7,10 @@ override with a `// CompileFlags: ...` comment in its first 20 lines). JSRF was 
 without link-time code generation, so each function's bytes depend only on its own
 translation unit; the link only says what lies where.
 
-A unit with `// Include: xbe` in its first 20 lines includes tables of words that are no part of the tree: the
-build writes each from the user's XBE into the folder `xbe` of the build drive, which the compiler gets as an
-include directory. A table is named by the `#include` in the braces of an array's definition; its words are the
-XBE's at the `// Address:` above that definition, as many as the definition declares.
+A unit with `// Include: dsp` in its first 20 lines includes programs for the audio processor's DSPs: an
+`#include "NAME.h"` in the braces of an array's definition names the DSP56300 source NAME.asm beside the unit, which
+tools/dsp56k.py assembles into the folder `dsp` of the build drive, and the compiler gets that folder as an include
+directory. Such a source is no unit of its own.
 
 A .asm unit is code that was assembly in the original (CRT string routines and the like).
 It is assembled with MASM (paths.ML, `ml /c /coff /Cx`) into a COFF object and verified
@@ -88,6 +88,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 import coff  # noqa: E402
 import link  # noqa: E402
+import dsp56k  # noqa: E402
 from binary import Image  # noqa: E402
 
 ROOT = paths.ROOT
@@ -107,8 +108,8 @@ DEFINES = re.compile(r'((?:\w+::)*~?\w+)\s*\(')   # the name a definition gives,
 SYMBOL = re.compile(r'^[ \t]*(?://|;)[ \t]*Symbol:[ \t]*(\S+)', re.M)
 FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
 PCH = re.compile(r'^[ \t]*//[ \t]*Pch:[ \t]*(\S+)[ \t]*$', re.M)   # a header compiled first, as a precompiled header
-XBE_INCLUDE = re.compile(r'^[ \t]*//[ \t]*Include:[ \t]*xbe[ \t]*$', re.M)   # the unit includes tables written from the XBE
-XBE_TABLE = re.compile(r'^//[ \t]*Address:[ \t]*(0x[0-9A-Fa-f]+)[ \t]*\n[^\n;={]*\[(\w+)\][ \t]*=\s*\{\s*#include[ \t]+"([\w.]+)"\s*\};', re.M)
+DSP_INCLUDE = re.compile(r'^[ \t]*//[ \t]*Include:[ \t]*dsp[ \t]*$', re.M)   # the unit includes assembled DSP programs
+DSP_TABLE = re.compile(r'=\s*\{\s*#include[ \t]+"(\w+)\.h"\s*\};')
 PADDING = (0xCC, 0x90)
 MAX_DATA_COMPARE = 4096
 MAX_DEPTH = 16   # throw info -> copy constructors -> unwind data reaches depth 9
@@ -120,12 +121,28 @@ class ToolError(Exception):
 
 # --- units and claims ---------------------------------------------------------------
 
+def dsp_sources(folder):
+    """The DSP56300 sources in a folder: those a unit beside them includes assembled."""
+    out = set()
+    for path in sorted(list(folder.glob('*.cpp')) + list(folder.glob('*.c'))):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        if DSP_INCLUDE.search('\n'.join(text.splitlines()[:20])):
+            out |= {folder / f'{name}.asm' for name in DSP_TABLE.findall(text)}
+    return out
+
+
 def collect_units(src, patterns):
     units = []
+    dsp = {}
     for path in sorted(list(src.rglob('*.cpp')) + list(src.rglob('*.c')) + list(src.rglob('*.asm'))):
         rel = path.relative_to(src).as_posix()
         if patterns and not any(p in rel for p in patterns):
             continue
+        if path.suffix.lower() == '.asm':
+            if path.parent not in dsp:
+                dsp[path.parent] = dsp_sources(path.parent)
+            if path in dsp[path.parent]:
+                continue
         text = path.read_text(encoding='utf-8', errors='replace')
         head = '\n'.join(text.splitlines()[:20])
         m = FLAGS.search(head)
@@ -134,7 +151,7 @@ def collect_units(src, patterns):
             flags += GAME_FLAGS
         h = PCH.search(head)
         units.append({'file': path, 'rel': rel, 'flags': flags, 'pch': h.group(1) if h else None, 'text': text,
-                      'xbe': bool(XBE_INCLUDE.search(head)), 'claims': parse_claims(text, rel)})
+                      'dsp': bool(DSP_INCLUDE.search(head)), 'claims': parse_claims(text, rel)})
     return units
 
 
@@ -366,17 +383,18 @@ def run_ml(args, cwd):
     return result.returncode, result.stdout + result.stderr
 
 
-def xbe_tables(unit):
-    """Writes the tables a unit with `// Include: xbe` includes, each the words of the user's XBE at the address its
-    definition claims, eight to a line. Returns the files."""
-    where = paths.BUILD / 'drive' / 'xbe'
+def dsp_tables(unit):
+    """Assembles the DSP programs a unit with `// Include: dsp` includes, each into NAME.h, eight words to a line.
+    Returns the files."""
+    where = paths.BUILD / 'drive' / 'dsp'
     where.mkdir(parents=True, exist_ok=True)
-    image = Image()
     out = []
-    for address, count, name in XBE_TABLE.findall(unit['text'].replace('\r\n', '\n')):
-        words = struct.unpack(f'<{int(count, 0)}I', bytes(image.read(int(address, 16), 4 * int(count, 0))))
-        text = ''.join(' '.join(f'0x{w:08X},' for w in words[i:i + 8]) + '\n' for i in range(0, len(words), 8))
-        path = where / name
+    for name in DSP_TABLE.findall(unit['text']):
+        try:
+            text = dsp56k.c_items(dsp56k.Program(unit['file'].parent / f'{name}.asm').assemble())
+        except dsp56k.AsmError as e:
+            raise ToolError(f'{unit["rel"]}: {e}') from None
+        path = where / f'{name}.h'
         if not path.is_file() or path.read_text(encoding='ascii') != text:
             path.write_text(text, encoding='ascii', newline='\n')
         out.append(path)
@@ -415,8 +433,8 @@ def compile_units(units, src, out, cache):
         vc = 'masm' if is_asm else paths.VC7
         if vc not in tool_fps:
             tool_fps[vc] = _tool_fingerprint(None if is_asm else vc, is_asm)
-        if unit.get('xbe'):
-            unit['tables'] = xbe_tables(unit)
+        if unit.get('dsp'):
+            unit['tables'] = dsp_tables(unit)
         key =_unit_key(unit, tool_fps[vc], header_fp)
         cached = cache / key[:2] / (key + '.obj')
         log = cached.with_suffix('.log')
@@ -432,8 +450,8 @@ def compile_units(units, src, out, cache):
         else:
             code, text, pre = pch_flags(unit, vc)
             if code == 0:
-                if unit.get('xbe'):
-                    pre = [*pre, '/I' + build_drive() + '\\xbe']
+                if unit.get('dsp'):
+                    pre = [*pre, '/I' + build_drive() + '\\dsp']
                 flags = ['/nologo', '/c', *WARN_FLAGS, *unit['flags'], *pre, f'/Fo{obj}', drive_path(unit['file'])]
                 code, text = run_cl(flags, unit['file'].parent, vc)
         text = '\n'.join(l for l in text.splitlines() if l.strip() != unit['file'].name)

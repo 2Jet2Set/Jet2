@@ -14,6 +14,7 @@ byte identity."""
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -182,7 +183,7 @@ def check_template_scopes():
 
 def main():
     check_loaded_data()
-    check_xbe_tables()
+    check_dsp_tables()
     check_template_scopes()
     check_good_and_bad()
     check_overloads()
@@ -197,14 +198,18 @@ def main():
     return 0
 
 
-def check_xbe_tables():
-    # A table the build writes is an include between the braces of a claimed, sized definition.
-    directive = '// Include: xbe\n'
-    tables = ('// Address: 0x0027E080\nextern const ULONG AC3SuperExec[200] =\n{\n#include "AC3SuperExec.h"\n};\n\n'
-              '// Address: 0x0027E3A0\nextern const ULONG AC3Loader[0x160] =\n{\n#include "AC3Loader.h"\n};\n'
+def check_dsp_tables():
+    # A DSP program is an include between the braces of a definition, named for its source beside the unit.
+    directive = '// Include: dsp\n'
+    tables = ('// Address: 0x0027E080\nextern const ULONG AC3SuperExec[] =\n{\n#include "AC3SuperExec.h"\n};\n\n'
               'static const float f[] =\n{\n#include "table.flt"\n};\n')
-    assert match.XBE_INCLUDE.search(directive + tables) and not match.XBE_INCLUDE.search(tables)
-    assert match.XBE_TABLE.findall(tables) == [('0x0027E080', '200', 'AC3SuperExec.h'), ('0x0027E3A0', '0x160', 'AC3Loader.h')]
+    assert match.DSP_INCLUDE.search(directive + tables) and not match.DSP_INCLUDE.search(tables)
+    assert match.DSP_TABLE.findall(tables) == ['AC3SuperExec']
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        (folder / 'a.cpp').write_text(directive + tables, encoding='utf-8')
+        (folder / 'b.cpp').write_text('const ULONG b[] =\n{\n#include "Other.h"\n};\n', encoding='utf-8')
+        assert match.dsp_sources(folder) == {folder / 'AC3SuperExec.asm'}
 
 
 def check_loaded_data():

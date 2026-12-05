@@ -285,12 +285,13 @@ objects gave the linker, which is open ([The release link](open.md#the-release-l
   discardable, each class in the order its sections were first seen, so `.tls` lies behind `DOLBY` and `INIT` whichever
   object brings thread data first. The image builder keeps the block's size in the TLS directory and leaves the section
   out of the XBE.
-- **The Dolby firmware** is an input to the build and no part of the tree. `epdsp.cpp` defines its eight tables (the
+- **The DSP programs** are DSP56300 assembly in the tree. `epdsp.cpp` defines the Dolby encoder's eight tables (the
   super executive, the loader and the six programs) in `DOLBY`, ahead of the encoder's configuration, as the 4361
-  library's epdsp.obj holds them. Each table includes its words between its braces from a file of its own. A unit with
-  `// Include: xbe` in its first 20 lines gets those files from the build: `match.xbe_tables` writes each one from the
-  user's XBE (the words at the `// Address:` above the definition, as many as it declares) into the folder `xbe` of the
-  build drive, which that unit's compile gets as an include directory. The compiler aligns each table on 8 bytes.
+  library's epdsp.obj holds them, and `gpdsp.cpp` defines the global processor's `DefaultExec`. Each table includes its
+  words between its braces from `NAME.h`. A unit with `// Include: dsp` in its first 20 lines has those files made by
+  the build: `tools/dsp56k.py` assembles `NAME.asm`, which lies beside the unit, into the folder `dsp` of the build
+  drive, and that unit's compile gets the folder as an include directory. The sources are no units of their own. The
+  compiler aligns each table on 8 bytes.
 - **Duplicate definitions are errors.** There is no `/force`. If a name is left undefined, a stub object gives it a
   dword so the link can finish; `truth.py` reports it and `commit.py` refuses it.
 
