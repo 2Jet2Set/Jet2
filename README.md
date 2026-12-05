@@ -27,6 +27,11 @@ borderless: the monitor stays at its desktop resolution and the picture fills it
 **Update rate** is how often the game updates and draws each second (60, 120, 180 or 240); the game runs at the same
 speed at every one. **Start in** goes straight into a stage as any character.
 
+**Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
+none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
+widescreen), drawn at 640x480 and 4:3 at 60 Hz, intro included. Fullscreen scales the picture to the screen. It is
+also the reference for telling whether the port changes how the game plays.
+
 In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
 screen's **Settings** entry, under **Save → Settings → Change Settings** in the garage, and on the pause screen with
 **Y**. Music shuffle plays a random song from the chapter's music, or from all of it, and moves to the next song when
@@ -64,15 +69,32 @@ build copies them to `.local`:
     python build.py --xdk "C:\Program Files\Microsoft Xbox SDK" --masm C:\ml\ml.exe
 
 After that `python build.py` is enough. It compiles Jet2's game, MUSASHI and CRI source, with the port's own versions
-of some of its files from `src/` laid over it, and the host layer in `host/`, and writes `jsrf.exe` and `launcher.exe`
-to the repository root, laid out like a release: put the ISO or a `game` folder beside them and run the launcher. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
+of some of its files from `src/` laid over it, and the host layer in `host/`, and writes `jsrf.exe` (x64),
+`jsrf_x86.exe` (the Authentic mode: Jet2's code compiled by VC7 as on the Xbox, `tools/build_x86.py`; `--no-x86` leaves
+it out) and `launcher.exe` to the repository root, laid out like a release: put the ISO or a `game` folder beside them and run the launcher. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
 `jsrf.log`.
 
 The game reads its files from `JSRF_DATA` if set, else from `game` beside the executable.
 
-For testing, `sh run.sh SECONDS SHOT_EVERY "start@12,a@20"` runs the game with scripted button presses and saves
-screenshots. These environment variables help too:
+For testing, `python tools/test.py` runs a short test straight into a mission, at the real speed and muted, and
+reports what the game logged:
 
+    python tools/test.py                              Dogenzaka Hill as Beat, 5 s of play
+    python tools/test.py 1,0,6 --shots 1              the Garage as Yoyo, a screenshot a second
+    python tools/test.py 1,10,0 --input "up@p0+4,a@p2"
+    python tools/test.py sweep                        every stage of the story, 5 s of play each, 12 at a time
+    python tools/test.py sweep --authentic            the same with jsrf_x86.exe in Authentic mode
+
+It skips the logos, the event scenes and the text boxes that wait for a press, and the game exits by itself after
+`--for` seconds of play. `a@p2` presses A two seconds after play begins, `up@p0+4` holds up for four. A test has its
+own settings (a 640x480 window) and save folder in `build/test`, so `jsrf.ini` and `save` are left alone. `--exe` runs
+another build against the same tests, `--authentic` the Authentic mode, `--sound` with sound, `--fast` as fast as the
+machine goes (quicker, but the sound falls behind the game). It exits 1 when the game crashed, hung or did not exit.
+The variables it sets can be used on their own too:
+
+- `JSRF_FAST=1` runs without waiting for the clock; `JSRF_AUTO=1` skips the event scenes and text boxes;
+  `JSRF_EXIT=p8,60` exits 8 s after play begins or at 60 s, whichever comes first; `JSRF_SHOT=n` saves a screenshot
+  every n seconds; `JSRF_INPUT` the presses; `JSRF_INI` and `JSRF_SAVE` the settings file and save folder.
 - `JSRF_NOINTRO=1` boots past the logos to the title.
 - `JSRF_START=chapter,mission,character` goes straight into a mission: `1,0,6` is the Garage, `1,10,0` Dogenzaka
   Hill as Beat (see `host/start.cpp`).

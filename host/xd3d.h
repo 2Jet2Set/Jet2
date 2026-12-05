@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include <string>
 
+// The XDK's D3D8Types.h packs its structures by 4, and on x64 the game's units are compiled packed by 4: the
+// structures the game and the host share (pointers after 4-byte fields) are laid out the same here.
+#pragma pack(push, 4)
+
 struct XResource {
 	DWORD Common;
 	DWORD Data;
@@ -58,6 +62,8 @@ struct XPresentParameters {
 	DWORD AutoDepthStencilFormat, Flags;
 	UINT RefreshRate, PresentationInterval;
 };
+
+#pragma pack(pop)
 
 // Render states (D3DRENDERSTATETYPE).
 enum {

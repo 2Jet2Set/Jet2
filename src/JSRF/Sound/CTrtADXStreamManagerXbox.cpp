@@ -9,6 +9,8 @@ The ADX stream manager: music, voice lines and effects on CRI ADX streams.
 #include "../Files/Language.hpp"
 #include "../Files/SaveData.hpp"
 
+extern "C" int HostFast(void);   // host/device.cpp: a test runs faster than the clock (JSRF_FAST)
+
 extern ePLAYERCHARID someCharIdArray[24];
 extern char ** charNames[5];
 
@@ -755,8 +757,13 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 	for (int i = 0; i < 4; i++) {
 		Sint32 err = ADXT_GetErrCode(this->handles[i]);
 		if (err != 0) {
+			// port: the reason the disc error is shown, in jsrf.log. A test that runs faster than the sound plays
+			// (JSRF_FAST) sees a stream wait for room in the sound's buffer for five seconds of its ticks (error -2);
+			// it is logged, and the game goes on.
+			extern void HostLog(const char * format, ...);
+			if (this->errorCode != err) HostLog("ADX stream %d: error %d%s", i, err, HostFast() ? " (fast: ignored)" : ", the disc error is shown");
 			this->errorCode = err;
-			ShowProblemWithDisc();
+			if (!HostFast()) ShowProblemWithDisc();
 		}
 	}
 }

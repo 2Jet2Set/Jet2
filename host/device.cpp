@@ -576,7 +576,10 @@ static void ReportFrameEnd(ID3D11Texture2D * texture) {
 	fprintf(s_report, "\n-- the draws of frame %ld: place, x and y on the 640x480 picture (-1: 3D, not placed)\n", s_reportFrame);
 }
 
-// JSRF_SHOT=n saves the picture every n seconds as shotNNN.bmp.
+double HostGameSeconds();
+static bool s_shotNow;   // a shot is wanted of this frame (the last one, at JSRF_EXIT)
+
+// JSRF_SHOT=n saves the picture every n seconds of the game's clock as shotNNN.bmp.
 static void Screenshot(ID3D11Texture2D * texture) {
 	ReportFrameEnd(texture);
 	static double every = -1, next;
@@ -586,8 +589,9 @@ static void Screenshot(ID3D11Texture2D * texture) {
 		every = value ? atof(value) : 0;
 		next = every;
 	}
-	if (!every || Seconds() < next) return;
-	next = Seconds() + every;
+	if (!s_shotNow && (!every || HostGameSeconds() < next)) return;
+	s_shotNow = false;
+	if (every) next = HostGameSeconds() + every;
 	D3D11_TEXTURE2D_DESC desc;
 	texture->GetDesc(&desc);
 	desc.Usage = D3D11_USAGE_STAGING;
@@ -691,6 +695,48 @@ static void CopyToWindow() {
 }
 
 
+// ---- testing (tools/test.py) ----------------------------------------------------------------------------------------
+// The game's clock: its ticks so far over the tick rate. Scripted input, screenshots and the exit go by it, so a test
+// does the same at any speed, and a load the game waits through does not move its presses.
+// JSRF_FAST=1: no frame waits for its time, and the game runs as fast as the machine does.
+// JSRF_EXIT=s: the game exits at s seconds of its clock (or s after play begins, as "p5").
+static unsigned long s_ticks;
+static bool s_ticked;   // HostSkipDraw counted this frame's tick (the port's ActMan); without it (Jet2's, jsrf_x86.exe) Present does
+static double s_playStart = -1;   // the game's clock when play first began (HostPlaying), -1 before
+static const bool s_fast = getenv("JSRF_FAST") && atoi(getenv("JSRF_FAST"));
+
+double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
+extern "C" int HostFast(void) { return s_fast; }
+
+// The time a test names, as the game's clock: "12" or "p3" (three seconds after play begins). Not yet: a huge time.
+double HostTestTime(const char * text) {
+	if (*text != 'p') return atof(text);
+	return s_playStart < 0 ? 1e30 : s_playStart + atof(text + 1);
+}
+
+static void TestFrame() {
+	if (s_playStart < 0 && !s_menu) {
+		s_playStart = HostGameSeconds();
+		HostLog("play at %.2f s", s_playStart);
+	}
+	// JSRF_EXIT="p8,60": at whichever of the times comes first
+	static const char * exitAt = getenv("JSRF_EXIT");
+	static bool lastShot;
+	bool due = false;
+	for (const char * p = exitAt; p && *p; p = strchr(p, ','), p = p ? p + 1 : p)
+		due |= HostGameSeconds() >= HostTestTime(p);
+	if (due) {
+		// with shots, the next frame is the last one shot
+		if (getenv("JSRF_SHOT") && !lastShot) {
+			lastShot = s_shotNow = true;
+			return;
+		}
+		HostLog("exit at %.2f s (JSRF_EXIT)", HostGameSeconds());
+		fflush(nullptr);
+		TerminateProcess(GetCurrentProcess(), 0);
+	}
+}
+
 static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last
 
 // Whether the game should run this tick's logic without drawing it: when the frames fall more than a tick behind (the
@@ -698,7 +744,9 @@ static double s_next;   // when the next frame of the game is due on the screen:
 // or the game itself slows down with the frame rate. At least 30 frames a second are drawn.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
-	if (!s_device) return 0;
+	s_ticks++;
+	s_ticked = true;
+	if (!s_device || s_fast || g_options.authentic) return 0;
 	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
 	if (now > s_next + period && skipped + 1 < g_options.logic / 30) {
 		s_next += period;   // the tick Present would have counted
@@ -707,6 +755,33 @@ extern "C" int HostSkipDraw(void) {
 	}
 	skipped = 0;
 	return 0;
+}
+
+// The window's title, twice a second: the frames a second over the last half second, the 1% lows (the frame rate of
+// the slowest one in a hundred of the last two seconds' frames), the size the game is drawn at and its update rate.
+static void WindowTitle(double now, double interval) {
+	static std::vector<double> intervals;   // of the last two seconds, oldest first
+	static std::vector<double> times;
+	static double lastTitle;
+	intervals.push_back(interval);
+	times.push_back(now);
+	size_t old = 0;
+	while (old < times.size() && times[old] < now - 2) old++;
+	intervals.erase(intervals.begin(), intervals.begin() + old);
+	times.erase(times.begin(), times.begin() + old);
+	if (now - lastTitle < 0.5 || !g_window) return;
+	lastTitle = now;
+	size_t recent = 0;
+	for (double t : times) recent += t >= now - 0.5;
+	std::vector<double> sorted = intervals;
+	size_t slowest = sorted.size() / 100;
+	std::nth_element(sorted.begin(), sorted.begin() + slowest, sorted.end(), std::greater<double>());
+	double low = sorted[slowest] > 0 ? 1 / sorted[slowest] : 0;
+	Target * back = ColourTarget(s_backSurface);
+	char title[160];
+	snprintf(title, sizeof title, "Jet2 - %.0f fps (1%% low %.0f) - %ux%u - %d Hz update", recent / 0.5, low,
+	         back->hostWidth, back->hostHeight, g_options.logic);
+	SetWindowTextA(g_window, title);
 }
 
 static void Present() {
@@ -718,15 +793,26 @@ static void Present() {
 	CopyToWindow();
 	Screenshot(back->texture);
 	s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
-	WaitUntil(next);
+	if (!s_fast) WaitUntil(next);
 	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
 	// a frame a tick of the game's logic, at the same pace the Xbox's 59.94 Hz has to 60
 	next += 1.0 / (REFRESH * g_options.logic / 60);
 	s_swapCount = s_swapCount + 1;
+	if (s_fast) {
+		// a blank a frame, as the game's waits for one count them (CActMan::IdleSub)
+		s_vblankCount = s_vblankCount + 1;
+		if (auto callback = s_vblankCallback) {
+			XVBlankData data = { s_vblankCount, s_swapCount, 0 };
+			callback(&data);
+		}
+	}
 	HostTextureFrame();
 	HostWatchFrame();
 	HostSkipToMission();
 	s_menu = !HostPlaying();
+	if (!s_ticked) s_ticks++;
+	s_ticked = false;
+	TestFrame();
 	HostPumpMessages();
 	ApplyDisplaySettings();
 	// a frame that took longer than two refreshes, and what it spent its time on
@@ -735,6 +821,7 @@ static void Present() {
 		HostLog("hitch %.1f ms (game %.1f): %u shaders queued, texture hash %.1f ms, texture create %.1f ms x%u",
 		        (now - lastFrame) * 1000, (now - lastPresent) * 1000, g_spentCount[SPENT_COMPILE],
 		        g_spent[SPENT_HASH] * 1000, g_spent[SPENT_CREATE] * 1000, g_spentCount[SPENT_CREATE]);
+	if (lastFrame) WindowTitle(now, now - lastFrame);
 	lastFrame = now;
 	double took = lastPresent ? now - lastPresent : 0;   // the game's work since the last Present
 	lastPresent = Seconds();
@@ -981,7 +1068,7 @@ void __stdcall D3DDevice_Swap(DWORD flags) {
 
 void __stdcall D3DDevice_SetVerticalBlankCallback(void(__cdecl * callback)(XVBlankData *)) { s_vblankCallback = callback; }
 
-void __stdcall D3DDevice_BlockUntilVerticalBlank() { WaitUntil((floor(Seconds() * REFRESH) + 1) / REFRESH); }
+void __stdcall D3DDevice_BlockUntilVerticalBlank() { if (!s_fast) WaitUntil((floor(Seconds() * REFRESH) + 1) / REFRESH); }
 
 void __stdcall D3DDevice_GetRasterStatus(XRasterStatus * status) {
 	double phase = Seconds() * REFRESH;
@@ -1760,7 +1847,7 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 	}
 }
 
-static ID3D11SamplerState * Sampler(int stage) {
+static ID3D11SamplerState * Sampler(int stage, bool smooth) {
 	const DWORD * t = D3D__TextureState[stage];
 	auto address = [](DWORD v) {
 		switch (v) {
@@ -1771,7 +1858,7 @@ static ID3D11SamplerState * Sampler(int stage) {
 		}
 	};
 	D3D11_SAMPLER_DESC desc = {};
-	bool minLinear = t[TSS_MINFILTER] >= 2, magLinear = t[TSS_MAGFILTER] >= 2, mipLinear = t[TSS_MIPFILTER] >= 2;
+	bool minLinear = smooth || t[TSS_MINFILTER] >= 2, magLinear = smooth || t[TSS_MAGFILTER] >= 2, mipLinear = t[TSS_MIPFILTER] >= 2;
 	desc.Filter = D3D11_ENCODE_BASIC_FILTER(minLinear ? 1 : 0, magLinear ? 1 : 0, mipLinear ? 1 : 0, 0);
 	if (t[TSS_MINFILTER] == 3) desc.Filter = D3D11_FILTER_ANISOTROPIC;
 	desc.AddressU = address(t[TSS_ADDRESSU]);
@@ -1795,13 +1882,10 @@ static ID3D11SamplerState * Sampler(int stage) {
 // PLACE_EXTEND, a picture across the whole width outside play: in the middle, its outer columns drawn out over the bars
 // at the sides (PLACE_BAR_LEFT and _RIGHT), so a menu's backdrop reaches the edges while what is drawn on it lines up.
 enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT, PLACE_EXTEND, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
-// In play, a 2D draw keeps to a side only inside the HUD's zones (see PlaceOf).
-static const float HUD_LEFT = 256.0f, HUD_LEFT_BOTTOM = 300.0f;                       // the HUD's zones on 640x480
-static const float HUD_TOP = 120.0f, HUD_BOTTOM = 400.0f, HUD_BOTTOM_RIGHT = 384.0f;
-static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
-static const float PANEL_WIDTH = 128.0f, PANEL_HEIGHT = 40.0f;   // the least a panel that text is drawn on covers
+// In play, only the HUD keeps to a side (see PlaceOf).
 static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
 static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // the extent of the last draw placed, for a dump
+static float s_placeW;   // the w of the last draw placed, for a dump   // the last draw placed is 2D: in the middle, it is cut at the 4:3 picture's edges
 
 static const char * PlaceName(int place) {
 	static const char * names[] = { "middle", "stretch", "left", "right", "extend", "bar-left", "bar-right" };
@@ -1826,6 +1910,8 @@ static void out(const char * format, ...) {
 // Fills in everything but the vertices. attributes: what the vertices supply; place: where widescreen puts the draw.
 // JSRF_DUMP=n: the state of every draw of that frame in the log, and each shader once as dumpNNN.hlsl. F12: the same in
 // the report of the next frame (see ReportFrameEnd), without the shaders.
+extern "C" int HostCurrentDrawAction(void ** vtable);   // src/JSRF/Event/HostGlue.cpp
+
 static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed, uint16_t attributes,
                      const uint32_t * pixelKey, const VertexConstants & vc, Place place) {
 	static long frame = [] { const char * v = getenv("JSRF_DUMP"); return v ? atol(v) : -1; }();
@@ -1853,6 +1939,9 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 		ps = save(PixelSource(pixelKey, PIXEL_KEY_SIZE));
 	}
 	const DWORD * rs = D3D__RenderState;
+	void * vtable;
+	int action = HostCurrentDrawAction(&vtable);
+	out("action %x vtable %p w %g", action, vtable, s_placeW);
 	out("draw %s vs%d ps%d place %s x %.0f-%.0f y %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
 	        program ? "prog" : "fixed", vs, ps, PlaceName(place), s_placeLow, s_placeHigh, s_placeTop, s_placeBottom, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
 	        pixelKey[7] & 0xFF, rs[RS_LIGHTING], rs[RS_AMBIENT], rs[RS_TEXTUREFACTOR]);
@@ -1919,6 +2008,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	ID3D11ShaderResourceView * views[4] = {};
 	int dimensions[4] = {};
 	float scales[4][2] = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 } };
+	bool smooth[4] = {};
+	float blur[4][2] = {};   // the blur's step on the texture, 0 for none (textureScale.zw in the pixel shader)
 	for (int i = 0; i < 4; i++) {
 		XPixelContainer * t = s_textures[i];
 		if (!t) continue;
@@ -1945,6 +2036,15 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 				if (info.linear) {
 					scales[i][0] = 1.0f / info.width;
 					scales[i][1] = 1.0f / info.height;
+				}
+				// a picture of the scene is filtered, and one much smaller than the screen (the boost's 128x128 ghost of
+				// the frame before, stretched over the screen) is blurred too, where point sampling drew it in blocks
+				if (s_sceneTargets.count(t->Data) && !g_options.authentic) {
+					smooth[i] = true;
+					if (info.width * 2 <= s_guestWidth) {
+						blur[i][0] = 1.0f / target->hostWidth;
+						blur[i][1] = 1.0f / target->hostHeight;
+					}
 				}
 				continue;
 			}
@@ -2104,6 +2204,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	for (int i = 0; i < 4; i++) {
 		pc.textureScale[i][0] = scales[i][0];
 		pc.textureScale[i][1] = scales[i][1];
+		pc.textureScale[i][2] = blur[i][0];
+		pc.textureScale[i][3] = blur[i][1];
 		const DWORD * t = D3D__TextureState[i];
 		pc.bumpMatrix[i][0] = AsFloat(t[TSS_BUMPENVMAT00]);
 		pc.bumpMatrix[i][1] = AsFloat(t[TSS_BUMPENVMAT10]);
@@ -2118,7 +2220,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	r.vertexShader = vertex.shader;
 	r.layout = vertex.layout;
 	r.pixelShader = pixel;
-	for (int i = 0; i < 4; i++) r.samplers[i] = Sampler(i);
+	for (int i = 0; i < 4; i++) r.samplers[i] = Sampler(i, smooth[i]);
 	FixedState(b.depth != nullptr, r);
 	r.transformed = transformed;
 	r.programmed = programmed;
@@ -2243,17 +2345,29 @@ template <class F> static D3D11_PRIMITIVE_TOPOLOGY Expand(DWORD type, UINT count
 }
 
 
-// Where widescreen puts a draw of the vertices in s_fetched. Only 2D draws move: those of transformed vertices, and
-// those whose w is the same for every vertex, a flat picture facing the screen (the game leaves the depth test on for
-// its 2D, so that cannot tell). One that covers the whole width is stretched; in play, one inside the HUD's zones keeps
-// to its edge of the window; the rest stays in the middle.
+// Where widescreen puts a 2D draw. Only the HUD of play moves to the window's edges, known by the game's action that
+// draws it (HostHudSide), each part to the edge on its side of the 4:3 picture. A single quad of one colour across the width (a fade, an event scene's bars) or the
+// boost's picture of the scene over the whole screen (a flat 3D quad unprojected to the viewport's corners) is
+// stretched to the window's. Everything else, menus, message boxes, text, stays 4:3 in the middle,
+// as it is drawn: what the game draws beyond the 4:3 picture's edges shows in the bars.
+extern "C" int HostHudSide(void);   // src/JSRF/Event/HostGlue.cpp
+
+// How far text at x on the 640x480 picture moves, handed to the text renderer by a part of the HUD (the renderer draws
+// it later, in the middle, with all the text): as far as the part's own pictures, on the picture before it is
+// narrowed. 0 for any other text.
+extern "C" float HostHudTextShift(float x) {
+	if (s_menu || s_wideScale >= 1.0f || !ColourTarget(s_renderTarget)->wide) return 0;
+	int side = HostHudSide();
+	if (side == 2) side = x < 320 ? -1 : 1;
+	return side * 320.0f * (1 - s_wideScale) / s_wideScale;
+}
 static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeLow = s_placeHigh = s_placeTop = s_placeBottom = -1;
-	// a HUD is a few quads drawn over the picture: not many vertices, not added to it as a glow, on the screen itself
-	const DWORD * rs = D3D__RenderState;
-	if (s_wideScale >= 1.0f || !count || count > HUD_VERTICES || (rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 1) ||
-	    !ColourTarget(s_renderTarget)->wide)
-		return PLACE_MIDDLE;
+	if (s_wideScale >= 1.0f || !count || !ColourTarget(s_renderTarget)->wide) return PLACE_MIDDLE;
+	// the HUD keeps to its side, the rest is looked at only for a few quads: those across the screen may be stretched
+	int hud = s_menu ? 0 : HostHudSide();
+	if (hud == -1 || hud == 1) return hud < 0 ? PLACE_LEFT : PLACE_RIGHT;
+	if (!hud && count > 24) return PLACE_MIDDLE;   // a few quads: the bars of an event scene are two in one draw
 	UINT floats = 0;
 	int at[16];
 	for (int i = 0; i < 16; i++) {
@@ -2301,6 +2415,7 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 			x = s_viewport.X + (cx / (w ? w : 1) + 1) * s_viewport.Width * 0.5f;
 			y = s_viewport.Y + (1 - cy / (w ? w : 1)) * s_viewport.Height * 0.5f;
 		}
+		// a flat picture facing the screen has the same w at every corner
 		if (n == 0) first = w;
 		else if (fabsf(w - first) > fabsf(first) * 1e-4f) return PLACE_MIDDLE;
 		low = std::min(low, x);
@@ -2308,41 +2423,24 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 		top = std::min(top, y);
 		bottom = std::max(bottom, y);
 	}
-	float width = (float)XDecodeTexture(s_renderTarget).width;
+	XTextureInfo target = XDecodeTexture(s_renderTarget);
 	s_placeLow = low;
 	s_placeHigh = high;
 	s_placeTop = top;
 	s_placeBottom = bottom;
-	// across the whole width: stretched to the window's. Flat 3D too: the boost lays its picture of the scene over the
-	// screen with a quad unprojected to the viewport's corners
-	if (low <= (transformed ? 1.0f : 2.0f) && high >= width - 2.0f) return s_menu ? PLACE_EXTEND : PLACE_STRETCH;
-	if (s_menu) return PLACE_MIDDLE;
-	// a draw that comes to a single point covers nothing: neither HUD nor panel, nor anything for one to be near
-	if (high - low < 1.0f || bottom - top < 1.0f) return PLACE_MIDDLE;
-	// The HUD of play, and nothing else, keeps to the edges, picked out by where it sits on the 640x480 picture: the
-	// upper left (the score, the trick score and combo, above the message box's portrait at 345), along the top on the
-	// right (the health and the cans) and the bottom right (the boost meter, below the message box, which ends at 400).
-	// Everything else, the message box, its portrait and text, stays 4:3.
-	float height = (float)XDecodeTexture(s_renderTarget).height;
-	float sx = width / 640.0f, sy = height / 480.0f;
-	// What lies on a panel drawn before it this frame stays on it: the speaker's name and the words of a message box
-	// at the top sit in the upper left zone, and went to the edge without their bubble.
-	struct Panel { float low, high, top, bottom; };
-	static Panel panels[8];
-	static int panelCount;
-	static DWORD panelFrame;
-	if (panelFrame != s_swapCount) panelFrame = s_swapCount, panelCount = 0;
-	for (int i = 0; i < panelCount; i++) {
-		const Panel & p = panels[i];
-		if (low >= p.low - 2 * sx && high <= p.high + 2 * sx && top >= p.top - 2 * sy && bottom <= p.bottom + 2 * sy)
-			return PLACE_MIDDLE;
-	}
-	if (high <= HUD_LEFT * sx && bottom <= HUD_LEFT_BOTTOM * sy) return PLACE_LEFT;
-	if (bottom <= HUD_TOP * sy && low >= width * 0.5f) return PLACE_RIGHT;
-	if (top >= HUD_BOTTOM * sy && low >= HUD_BOTTOM_RIGHT * sx) return PLACE_RIGHT;
-	if (high - low >= PANEL_WIDTH * sx && bottom - top >= PANEL_HEIGHT * sy && panelCount < 8)
-		panels[panelCount++] = { low, high, top, bottom };
-	return PLACE_MIDDLE;
+	s_placeW = first;
+	// a part of the HUD that goes to the side it is drawn on
+	if (hud) return (low + high) * 0.5f < target.width * 0.5f ? PLACE_LEFT : PLACE_RIGHT;
+	float edge = transformed ? 1.0f : 2.0f;
+	bool across = low <= edge && high >= target.width - edge;
+	bool whole = across && top <= edge && bottom >= target.height - edge;
+	// a quad of one colour across the width (a fade, the bars of an event scene) is stretched to the window's, and the
+	// boost's picture of the scene over the whole screen; a picture of the game's own (a menu's backdrop, a strip of
+	// text) keeps its proportions
+	// (a texture left set on a stage that is disabled is not drawn: one colour all the same)
+	XPixelContainer * t = D3D__TextureState[0][TSS_COLOROP] > 1 ? s_textures[0] : nullptr;
+	if (!t) return across ? PLACE_STRETCH : PLACE_MIDDLE;
+	return whole && s_sceneTargets.count(t->Data) ? PLACE_STRETCH : PLACE_MIDDLE;
 }
 
 // Draws a record with its vertices (one float4 an attribute) and indices.

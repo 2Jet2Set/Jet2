@@ -40,7 +40,7 @@ VCVARS = VS / r'VC\Auxiliary\Build\vcvarsall.bat'
 
 
 def msvc_env():
-    out = subprocess.run(f'"{VCVARS}" x86 >nul && set', shell=True, capture_output=True, text=True).stdout
+    out = subprocess.run(f'"{VCVARS}" x64 >nul && set', shell=True, capture_output=True, text=True, cwd='C:/').stdout
     env = dict(l.split('=', 1) for l in out.splitlines() if '=' in l)
     for name in ('LINK', 'CL'):
         env.pop(name, None)
@@ -75,16 +75,155 @@ def setup_masm(path):
 
 def check_tools():
     """The compiler and assembler are the builds Jet2 pins."""
-    pinned = json.loads((JET2 / 'config/project.json').read_text())
-    cl = VC7 / 'CL.Exe'
-    if not cl.exists() or not XDK_INCLUDE.is_dir():
+    if not (XDK_INCLUDE / 'XTL.h').exists():
         sys.exit('The XDK 4361 is not set up: run python build.py --xdk "PATH OF YOUR XDK"')
-    if hashlib.sha256(cl.read_bytes()).hexdigest() != pinned['compiler']['cl_sha256']:
-        sys.exit(f'{cl} is not cl 13.00.9254.1 of the XDK 4361')
-    if not ML.exists():
-        sys.exit('MASM 6.15 is not set up: run python build.py --masm "PATH OF ml.exe"')
-    if hashlib.sha256(ML.read_bytes()).hexdigest() != pinned['assembler']['ml_sha256']:
-        sys.exit(f'{ML} is not Macro Assembler 6.15.8803')
+
+
+# The functions that write a pointer through an argument and are done with it when they return: a 32-bit member's
+# address is passed to them through OUTP (ptr32.h). A function that keeps the address (FileManager::BeginReadFromPath)
+# is not one of them; it takes a 32-bit pointer's address instead (x64/edits.py).
+X64_OUT_FUNCTIONS = [
+    'createChild', 'CreateEntryList', 'CreateBuffers', 'MakeNamedEvent', 'MakeCubicCurve', 'MakeLinearCurve',
+    'CreatePixelShader', 'CreateQuadBuffer', 'LockVertices', 'Lock', 'OpenStream', 'OpenWave', 'GetFormat',
+    'D3DDevice_GetBackBuffer', 'D3DDevice_GetDepthStencilSurface', 'CreateSurface', 'CreateManager',
+    'CreateInputWrapperManager', 'StartAlertableThread', 'BuildTree', 'StageHitFromContacts', 'ContactSide',
+    'RetainEffectBin', 'LoadEffects', 'NearestContact', 'FindFarthestContact', 'QueryInterface',
+    'CreateVertexShader', 'CreateMemStreamFromBuffer', 'Direct3D_CreateDevice',
+]
+# The functions that keep the address to write through later: they take a `void * __ptr32 *` (x64/edits.py), and
+# their arguments are passed through P32P (ptr32.h).
+X64_KEEP_FUNCTIONS = ['BeginReadFromPath']
+DOUBLE_CAST = re.compile(r'\(\s*((?:const\s+|unsigned\s+|struct\s+)?[A-Za-z_][\w:]*(?:\s*\*(?:\s*(?:const|volatile)\b)*){2,})\s*\)\s*&(?!&)')
+SOURCE_SUFFIXES = {'.c', '.cpp', '.h', '.hpp', '.inl'}
+# Mechanical changes to every source of build/src for x64, each (regex, replacement), where one rule says it for
+# every file it fits: what is particular to one file is in src/.
+X64_REWRITES = [
+    # a layout's size check holds for the x86 build: x64 widens the pointers of a structure the game alone makes
+    (re.compile(r'^[ \t]*typedef char \w+\[.*\? 1 : -1\];.*$', re.M), r'/* x64: \g<0> */'),
+    # operator new takes a size_t, which x64 widens
+    (re.compile(r'\boperator new\(unsigned(?: int)?\b'), r'operator new(size_t'),
+    (re.compile(r'__asm nop\b'), r'__nop();'),
+    # a second interface's vtable pointer follows the first: its this is a pointer further on
+    (re.compile(r'\(char \*\)this - 4\)'), r'(char *)this - sizeof(void *))'),
+    # the current library's list iterator holds its node as _Ptr
+    (re.compile(r'\._Mynode\(\)'), r'._Ptr'),
+]
+
+
+X64_FUNCS = PORT / 'x64'
+SIGNATURE = re.compile(r'^(?=[A-Za-z_])(?:__declspec\([^()]*\)|[^;(){}=\n#/])*?([A-Za-z_~][\w:~]*)\s*\((?:[^;{}()]|\([^;{}()]*\))*\)\s*'
+                       r'(?:const\s*)?\{', re.M)
+
+
+def functions(text):
+    """The top-level function definitions of a C or C++ text: (name, start, end) of each, from its signature's line
+    to its closing brace. Braces in comments, strings and characters are not counted."""
+    out = []
+    pos = 0
+    while True:
+        m = SIGNATURE.search(text, pos)
+        if not m:
+            return out
+        depth, i = 0, m.end() - 1
+        while i < len(text):
+            c = text[i]
+            if text.startswith('//', i):
+                i = text.find('\n', i)
+                continue
+            if text.startswith('/*', i):
+                i = text.find('*/', i) + 2
+                continue
+            if c in '"\'':
+                j = i + 1
+                while text[j] != c:
+                    j += 2 if text[j] == '\\' else 1
+                i = j + 1
+                continue
+            depth += {'{': 1, '}': -1}.get(c, 0)
+            i += 1
+            if depth == 0:
+                break
+        out.append((m.group(1), m.start(), i))
+        pos = i
+
+
+def replace_asm_functions(rel, text):
+    """Each function of Jet2's text with x86 inline assembly in it is replaced by the function of the same name in
+    x64/<rel>, the port's C for it: the rest of the file stays Jet2's."""
+    if '__asm' not in text:
+        return text
+    port = X64_FUNCS / rel
+    if not port.exists():
+        return text
+    own = port.read_text(encoding='latin-1')
+    asm = [(name, start, end) for name, start, end in functions(text) if '__asm' in text[start:end]]
+    wanted = {name for name, _, _ in asm}
+    mine = {}
+    prologue, last = [], 0
+    for name, start, end in functions(own):
+        if name in wanted:
+            mine.setdefault(name, []).append(own[start:end])
+            prologue.append(own[last:start])
+            last = end
+    # what else the port's file has (its includes and helpers) goes ahead of Jet2's first function
+    prologue = ''.join(prologue) + own[last:]
+    used = {}
+    out, last = [], 0
+    for name, start, end in asm:
+        bodies = mine.get(name, [])
+        k = used.get(name, 0)
+        if k >= len(bodies):
+            sys.exit(f'x64/{rel} has no {name} (#{k + 1}) for the assembly of Jet2\'s')
+        used[name] = k + 1
+        out += [text[last:start], bodies[k]]
+        last = end
+    out.append(text[last:])
+    text = ''.join(out)
+    m = SIGNATURE.search(text)
+    at = text.rfind('\n', 0, m.start()) + 1 if m else len(text)
+    return text[:at] + prologue + text[at:]
+
+
+def x64_edits():
+    """x64/edits.py's EDITS, for Jet2's files, and x64/ptr32_fixes.py's FIXES, for whichever of Jet2's and src/'s
+    is built: ({path: [(old, new), ...]}, {path: [...]})."""
+    scope = {}
+    text = (X64_FUNCS / 'edits.py').read_text(encoding='utf-8')
+    keys = re.findall(r"^    '([^']+)': \[", text, re.M)
+    if len(keys) != len(set(keys)):
+        sys.exit(f'x64/edits.py names a file twice: {sorted(k for k in keys if keys.count(k) > 1)}')
+    exec(compile(text, 'x64/edits.py', 'exec'), scope)
+    fixes = {}
+    if (X64_FUNCS / 'ptr32_fixes.py').exists():
+        exec(compile((X64_FUNCS / 'ptr32_fixes.py').read_text(encoding='utf-8'), 'x64/ptr32_fixes.py', 'exec'), fixes)
+    edits = dict(scope['EDITS'])
+    for rel, hooks in scope.get('HOOKS', {}).items():
+        edits[rel] = [*edits.get(rel, ()), *hooks]
+    return edits, fixes.get('FIXES', {})
+
+
+sys.path.insert(0, str(PORT / 'tools'))
+from x64rewrite import ptr32_members, out_arguments, deref_casts
+
+
+def x64_rewrite(rel, text, edits, fixes={}):
+    for old, new in [*edits.get(rel, ()), *fixes.get(rel, ())]:
+        n = text.count(old)
+        if n != 1:
+            sys.exit(f'x64/edits.py: {rel} has {n} of {old!r}, not one')
+        text = text.replace(old, new)
+    text = replace_asm_functions(rel, text)
+    if rel.startswith(('JSRF/', 'MUSASHI/', 'CRI/')):
+        text = ptr32_members(text)
+        if not rel.endswith(('.c', '.h')):
+            text = deref_casts(text)
+            # (T **)&x: checked, as a 32-bit member's address cannot be one (ptr32.h)
+            text = DOUBLE_CAST.sub(r'PPCAST<\1>() * &', text)
+            text = out_arguments(text, X64_OUT_FUNCTIONS)
+            text = out_arguments(text, X64_KEEP_FUNCTIONS, keep=True)
+    for pattern, replacement in X64_REWRITES:
+        text = pattern.sub(replacement, text)
+    return text
 
 
 def sync_shadow():
@@ -96,6 +235,7 @@ def sync_shadow():
     skip = [x for x in os.environ.get('PORT_SKIP', '').split(',') if x]
     overlaid = {rel for rel in overlaid if not any(rel.startswith(x) for x in skip)}
     wanted = set()
+    edits, fixes = x64_edits()
     for base in (JET2 / 'src', OVERLAY):
         if not base.exists():
             continue
@@ -107,10 +247,13 @@ def sync_shadow():
                 continue
             wanted.add(rel)
             to = SHADOW / rel
-            if to.exists() and to.read_bytes() == path.read_bytes():
+            data = path.read_bytes()
+            if path.suffix in SOURCE_SUFFIXES:
+                data = x64_rewrite(rel, data.decode('latin-1'), edits if base != OVERLAY else {}, fixes).encode('latin-1')
+            if to.exists() and to.read_bytes() == data:
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, to)
+            to.write_bytes(data)
     for path in list(SHADOW.rglob('*')):
         if path.is_file() and path.relative_to(SHADOW).as_posix() not in wanted:
             path.unlink()
@@ -127,17 +270,72 @@ def closure(path, seen):
     return seen
 
 
+XDK64 = BUILD / 'xdk64'
+# The XDK's headers know the x86 and IA64 only: x64 takes their 64-bit paths. Each is (file, old, new).
+XDK64_PATCHES = [
+    ('WinNT.h', r'#elif defined\(_M_IA64\)(\s*//\s*// IA64 has native 64-bit operations)',
+     r'#elif defined(_M_IA64) || defined(_M_AMD64)\1'),
+    # the Interlocked functions are the compiler's intrinsics, which x64 declares at volatile long
+    ('WinBase.h', r'#ifndef _NTOS_(\s*WINBASEAPI\s*LONG\s*WINAPI\s*InterlockedIncrement)',
+     r'#if defined(_M_AMD64)\n#include <intrin.h>\n#define InterlockedExchangePointer _InterlockedExchangePointer\n'
+     r'#define InterlockedCompareExchangePointer _InterlockedCompareExchangePointer\n#elif !defined(_NTOS_)\1'),
+]
+
+
+def xdk64_headers():
+    """build/xdk64: the XDK's headers with XDK64_PATCHES applied. The standard C and C++ headers are the current
+    compiler's, searched before these."""
+    texts = {}
+    for path in XDK_INCLUDE.iterdir():
+        if path.is_file():
+            texts[path.name] = path.read_bytes().decode('latin-1')
+    for name, old, new in XDK64_PATCHES:
+        texts[name], n = re.subn(old, new, texts[name], count=1)
+        if not n:
+            sys.exit(f'xdk64: {name} has no {old[:40]!r}')
+    XDK64.mkdir(parents=True, exist_ok=True)
+    for name, text in texts.items():
+        to = XDK64 / name
+        data = text.encode('latin-1')
+        if not to.exists() or to.read_bytes() != data:
+            to.write_bytes(data)
+
+
+def x64_flags(flags):
+    """VC7's flags of a unit, for the current compiler."""
+    out = []
+    for f in flags:
+        if f in ('/GX',):
+            out.append('/EHsc')
+        elif re.fullmatch(r'/O[gityb12]+', f):
+            out.append('/O1' if '1' in f and 'b' not in f else '/O2')
+            m = re.search(r'b(\d)', f)
+            if m:
+                out.append(f'/Ob{m.group(1)}')
+        else:
+            out.append(f)
+    return out
+
+
+# VC7's language for the current compiler: wchar_t a typedef, the old for scope, string literals as char *
+X64_CL = ['/Zc:wchar_t-', '/Zc:forScope-', '/permissive', '/GS-', '/Zc:threadSafeInit-', '/Z7', '/D_CRT_SECURE_NO_WARNINGS',
+          '/wd4311', '/wd4312', '/wd4302', '/wd4267', '/wd4244', '/wd4996']
+
+
 def compile_game(env):
     """Compiles every game, MUSASHI and CRI unit of build/src, C and C++ by VC7 and assembly by MASM, each with its
     own flags. An object is kept while its unit, the files it includes and its flags are unchanged. Returns the
     objects, in the order of their paths."""
     out = BUILD / 'obj'
     out.mkdir(exist_ok=True)
-    vc7_env = dict(os.environ, INCLUDE=str(XDK_INCLUDE), TMP=str(out), TEMP=str(out))
-    for name in ('CL', '_CL_'):
-        vc7_env.pop(name, None)
+    xdk64_headers()
+    include = [p for p in env['INCLUDE'].split(';') if p and not re.search(r'[\\/](um|shared|winrt|cppwinrt)[\\/]?$', p)]
+    # x64/include: the port's own headers for x64 (ptr32.h), searched first
+    cl_env = dict(env, INCLUDE=';'.join([str(X64_FUNCS / 'include')] + include + [str(XDK64)]), TMP=str(out), TEMP=str(out))
+    own_headers = b''.join(f.read_bytes() for f in sorted((X64_FUNCS / 'include').glob('*')))
+    CL = shutil.which('cl', path=next(v for k, v in env.items() if k.upper() == 'PATH'))
     COMPILER = json.loads((JET2 / 'config/project.json').read_text())['compiler']
-    units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c', '.asm')
+    units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c')
                    and u.relative_to(SHADOW).as_posix().startswith(UNITS))
 
     def build(unit):
@@ -145,12 +343,14 @@ def compile_game(env):
         text = unit.read_text(encoding='utf-8', errors='replace')
         m = COMPILE_FLAGS.search('\n'.join(text.splitlines()[:20]))
         default = {'.cpp': COMPILER['flags_cpp'], '.c': COMPILER['flags_c'], '.asm': '/c /coff /Cx'}[unit.suffix]
-        flags = (m.group(1) if m else default).split()
-        # Jet2's game project packs its structures by 4 (flags_game), whatever the unit's own flags say
-        if rel.startswith('JSRF/') and unit.suffix != '.asm':
-            flags += COMPILER['flags_game'].split()
+        flags = x64_flags((m.group(1) if m else default).split())
+        # Jet2's game project packs its structures by 4 (flags_game), whatever the unit's own flags say. On x64 the
+        # libraries are packed the same: their structures hold pointers, and the game's units and theirs share them
+        flags += COMPILER['flags_game'].split()
+        flags += ['/FIptr32.h']
         files = {unit.resolve()} if unit.suffix == '.asm' else closure(unit.resolve(), set())
-        digest = hashlib.sha256(json.dumps([str(ML if unit.suffix == '.asm' else VC7), *flags]).encode())
+        digest = hashlib.sha256(json.dumps([CL, *flags]).encode())
+        digest.update(own_headers)
         for f in sorted(files):
             digest.update(str(f.relative_to(SHADOW.resolve())).encode()); digest.update(f.read_bytes())
         obj = out / (rel.replace('/', '__') + '.obj')
@@ -163,8 +363,8 @@ def compile_game(env):
                                env=dict(os.environ, TMP=str(out), TEMP=str(out)), capture_output=True, text=True,
                                errors='replace')
         else:
-            r = subprocess.run([str(VC7 / 'CL.Exe'), '/nologo', '/c', '/W3', '/wd4103', *flags, f'/Fo{obj}', str(unit)],
-                               cwd=unit.parent, env=vc7_env, capture_output=True, text=True, errors='replace')
+            r = subprocess.run([CL, '/nologo', '/c', '/W3', '/wd4103', *X64_CL, *flags, f'/Fo{obj}', str(unit)],
+                               cwd=unit.parent, env=cl_env, capture_output=True, text=True, errors='replace')
         if r.returncode:
             obj.unlink(missing_ok=True)
             return f'{rel}:\n{r.stdout[-3000:]}', False
@@ -175,7 +375,8 @@ def compile_game(env):
         results = list(pool.map(build, units))
     failed = [r for r, _ in results if isinstance(r, str)]
     if failed:
-        sys.exit('\n'.join(failed))
+        (BUILD / 'errors.txt').write_text('\n'.join(failed))
+        sys.exit(f'{len(failed)} of {len(units)} units failed: build/errors.txt')
     built = sum(1 for _, b in results if b)
     print(f'{len(units)} units, {built} compiled')
     return [str(r) for r, _ in results]
@@ -191,25 +392,80 @@ def stub_args(name):
     return 0
 
 
+def undecorate(name):
+    """The signature a decorated name stands for, without calling conventions and x64's __ptr64: the same
+    function's x86 and x64 names give the same text."""
+    import ctypes
+    buf = ctypes.create_string_buffer(2048)
+    if not ctypes.windll.dbghelp.UnDecorateSymbolName(name.encode(), buf, 2048, 0):
+        return name
+    text = buf.value.decode()
+    text = re.sub(r'\b(__cdecl|__stdcall|__fastcall|__thiscall|__ptr64)\b', '', text)
+    return re.sub(r'\s+', ' ', text).replace(' ,', ',').replace(' )', ')').strip()
+
+
+def x64_aliases(missing):
+    """Jet2's JSRF/aliases.asm names one function body by several x86 names. Each name x64 misses is given, by
+    /alternatename, the x64 name of the body its alias names: the two matched by their undecorated signatures,
+    the body's found in the names the objects define (the link map's)."""
+    text = (SHADOW / 'JSRF/aliases.asm').read_text(encoding='latin-1')
+    pairs = re.findall(r'^ALIAS\s*<([^>]+)>\s*=\s*<([^>]+)>', text, re.M)
+    by_sig = {undecorate(m): m for m in missing}
+    defined = {}
+    mapfile = BUILD / 'jsrf.map'
+    if mapfile.exists():
+        for m in re.finditer(r'^\s*[0-9a-f]{4}:[0-9a-f]+\s+(\S+)', mapfile.read_text(errors='replace'), re.M):
+            defined.setdefault(undecorate(m.group(1)), m.group(1))
+    out = []
+    for alias, target in pairs:
+        # a C name loses x86's underscore
+        sig_a = alias[1:] if alias.startswith('_') else undecorate(alias)
+        sig_t = undecorate(target)
+        a = by_sig.get(sig_a)
+        t = defined.get(sig_t)
+        if a and t:
+            out.append((a, t))
+    return out
+
+
+def commons_obj(env):
+    """CRI's commons, defined in Jet2 by data_00269A40.asm for the x86 layout: here C arrays of twice the size,
+    room for the pointers x64 widens. The C units only declare them."""
+    text = (SHADOW / 'CRI/data_00269A40.asm').read_text(encoding='latin-1')
+    lines = ['/* CRI\'s commons (Jet2\'s CRI/data_00269A40.asm), at twice their x86 size for the pointers x64 widens */']
+    for name, size in re.findall(r'^COMM\s+NEAR\s+_(\w+):BYTE:(\d+)', text, re.M):
+        lines.append(f'__declspec(align(16)) char {name}[{int(size) * 2}];')
+    src = BUILD / 'commons.c'
+    src.write_text('\n'.join(lines) + '\n')
+    obj = BUILD / 'commons.obj'
+    r = run(env, ['cl', '/nologo', '/c', f'/Fo{obj}', str(src)])
+    if r.returncode:
+        sys.exit(r.stdout[-3000:])
+    return obj
+
+
 def write_stubs(names):
-    lines = ['.686', '.model flat', 'extern _HostStubCalled@4:near']
+    """autostubs.asm (ml64): each missing function reports its first call and returns 0."""
+    lines = ['extern HostStubCalled:proc']
     data, code = [], []
     for i, n in enumerate(sorted(names)):
         raw = n.encode() + b'\0'
         for k in range(0, len(raw), 16):
             data.append((f's{i} ' if k == 0 else '    ') + 'db ' + ','.join(f'0{b:x}h' for b in raw[k:k + 16]))
-        code += [f'public {n}', f'{n} label near', f' push offset s{i}', ' call _HostStubCalled@4', ' xor eax, eax',
-                 f' ret {stub_args(n)}']
+        code += [f'public {n}', f'{n} proc', ' sub rsp, 40', f' lea rcx, s{i}', ' call HostStubCalled', ' add rsp, 40',
+                 ' xor eax, eax', ' ret', f'{n} endp']
     src = BUILD / 'autostubs.asm'
     src.write_text('\n'.join(lines + ['.data'] + data + ['.code'] + code + ['end']) + '\n')
     return src
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Builds jsrf.exe and launcher.exe in the repository root, beside game, as in a release.')
+    parser = argparse.ArgumentParser(description='Builds jsrf.exe, jsrf_x86.exe and launcher.exe in the repository root, beside game, as in a release.')
     parser.add_argument('--xdk', help='the XDK 4361 installation, copied to .local/xdk the first time')
     parser.add_argument('--masm', help='ml.exe of MASM 6.15.8803, copied to .local/masm the first time')
+    parser.add_argument('--no-x86', action='store_true', help='leave out jsrf_x86.exe, the build of the Authentic mode')
     args = parser.parse_args()
+    build_x86_too = not args.no_x86
     if args.xdk:
         setup_xdk(args.xdk)
     if args.masm:
@@ -217,6 +473,7 @@ def main():
     check_tools()
     env = msvc_env()
     BUILD.mkdir(exist_ok=True)
+    (BUILD / 'errors.txt').unlink(missing_ok=True)
     overlaid = sync_shadow()
     if overlaid:
         print(f'{len(overlaid)} files of src/')
@@ -226,7 +483,7 @@ def main():
     for src in sorted(HOST.glob('*.cpp')):
         obj = BUILD / (src.stem + '.obj')
         if not obj.exists() or obj.stat().st_mtime < max(src.stat().st_mtime, headers):
-            r = run(env, ['cl', '/nologo', '/c', '/O2', '/MT', '/EHsc', '/W3', '/Zi', '/std:c++20', '/arch:SSE2',
+            r = run(env, ['cl', '/nologo', '/c', '/O2', '/MT', '/EHsc', '/W3', '/Zi', '/std:c++20', 
                           '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', f'/Fo{obj}',
                           f'/Fd{BUILD / "host.pdb"}', str(src)])
             if r.returncode:
@@ -236,15 +493,18 @@ def main():
         hosts.append(str(obj))
     for src in sorted(HOST.glob('*.asm')):
         obj = BUILD / (src.stem + '_asm.obj')
-        r = run(env, ['ml', '/nologo', '/c', '/coff', '/Cx', f'/Fo{obj}', str(src)], cwd=BUILD)
+        r = run(env, ['ml64', '/nologo', '/c', '/Cx', f'/Fo{obj}', str(src)], cwd=BUILD)
         if r.returncode:
             sys.exit(r.stdout[-3000:])
         hosts.append(str(obj))
     libs = ['libcmt.lib', 'libcpmt.lib', 'libvcruntime.lib', 'libucrt.lib', 'legacy_stdio_definitions.lib',
             'kernel32.lib', 'user32.lib', 'gdi32.lib', 'ole32.lib', 'winmm.lib', 'd3d11.lib', 'dxgi.lib',
             'd3dcompiler.lib', 'ntdll.lib', 'xaudio2.lib', 'dbghelp.lib', 'advapi32.lib', 'windowscodecs.lib']
-    args = ['/nologo', '/machine:x86', '/subsystem:console', '/safeseh:no', '/incremental:no', '/force:multiple',
-            '/largeaddressaware', '/dynamicbase:no', '/debug', *[f'/nodefaultlib:{n}' for n in ('libc.lib', 'libcp.lib', 'xapilib.lib', 'xboxkrnl.lib',
+    # every address below 2 GB: the game keeps pointers in 32-bit fields (/largeaddressaware:no, the image low).
+    # Windows then loads kernel32 low too, where a console's control thread (started at kernel32's usual address)
+    # finds nothing: the game has no console (/subsystem:windows), and its log is jsrf.log and redirected output
+    args = ['/nologo', '/machine:x64', '/subsystem:windows', '/entry:mainCRTStartup', '/incremental:no', '/force:multiple',
+            '/largeaddressaware:no', '/dynamicbase:no', '/base:0x400000', '/debug', *[f'/nodefaultlib:{n}' for n in ('libc.lib', 'libcp.lib', 'xapilib.lib', 'xboxkrnl.lib',
             'd3d8.lib', 'd3dx8.lib', 'dsound.lib', 'xgraphics.lib', 'xbdm.lib', 'uuid.lib', 'oldnames.lib')], '/ignore:4006,4088,4075,4099,4217,4286', '/nxcompat:no',
             f'/out:{PORT / "jsrf.exe"}', f'/pdb:{PORT / "jsrf.pdb"}', f'/map:{BUILD / "jsrf.map"}', *hosts, *objs, *libs]
 
@@ -254,15 +514,27 @@ def main():
         return run(env, ['link', '@' + str(rsp)], cwd=BUILD)
 
     stubs_obj = BUILD / 'autostubs.obj'
-    r = link([])
-    missing = set()
-    for line in r.stdout.splitlines():
-        m = re.search(r'unresolved external symbol (?:"[^"]*" \((\S+?)\)|(\S+))(?: referenced|$)', line)
-        if m:
-            missing.add(m.group(1) or m.group(2))
+
+    def unresolved(r):
+        missing = set()
+        for line in r.stdout.splitlines():
+            m = re.search(r'unresolved external symbol (?:"[^"]*" \((\S+?)\)|(\S+))(?: referenced|$)', line)
+            if m:
+                missing.add(m.group(1) or m.group(2))
+        return missing
+
+    args.append(str(commons_obj(env)))
+    # a first link writes the map the aliases are found in, whatever it misses
+    r = link(['/force:unresolved'])
+    missing = unresolved(r)
+    alternates = x64_aliases(missing)
+    if alternates:
+        args.extend(f'/alternatename:{a}={b}' for a, b in alternates)
+        r = link([])
+        missing = unresolved(r)
     if missing:
         src = write_stubs(missing)
-        a = run(env, ['ml', '/nologo', '/c', '/coff', '/Cx', f'/Fo{stubs_obj}', str(src)], cwd=BUILD)
+        a = run(env, ['ml64', '/nologo', '/c', '/Cx', f'/Fo{stubs_obj}', str(src)], cwd=BUILD)
         if a.returncode:
             sys.exit(a.stdout[-3000:])
         r = link([str(stubs_obj)])
@@ -277,6 +549,10 @@ def main():
                   '/manifest:embed', 'user32.lib', 'gdi32.lib'])
     if r.returncode:
         sys.exit(r.stdout[-3000:])
+    # jsrf_x86.exe: the game as Jet2 builds it, for the launcher's Authentic mode (tools/build_x86.py)
+    if build_x86_too:
+        import build_x86
+        build_x86.build(sys.modules[__name__])
 
 
 if __name__ == '__main__':

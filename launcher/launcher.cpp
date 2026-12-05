@@ -1,5 +1,5 @@
 // launcher.exe: picks the resolution, freelook, fullscreen and update rate, writes them to jsrf.ini and starts
-// jsrf.exe beside it, at the title or straight in a stage (JSRF_START, see host/start.cpp). The first time, it unpacks
+// jsrf.exe beside it (or jsrf_x86.exe, the Authentic mode), at the title or straight in a stage (JSRF_START, see host/start.cpp). The first time, it unpacks
 // the player's disc image into the game folder beside it, which host/files.cpp reads as the disc.
 #include <windows.h>
 #include <commctrl.h>
@@ -20,7 +20,7 @@
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
 enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO, ID_FREELOOK,
-       ID_PLAY };
+       ID_PLAY, ID_AUTHENTIC };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
@@ -55,12 +55,13 @@ struct Options {
 	bool fullscreen = false, freeLook = true;
 	int logic = 60, start = 0, character = 0;
 	bool noIntro = false;
+	bool authentic = false;   // the game as the Xbox ran it: jsrf_x86.exe, 640x480, 4:3, 60 Hz (host/video.h)
 	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook;
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook, s_authentic;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -92,6 +93,7 @@ static Options Read() {
 		else if (!strcmp(line, "character")) o.character = value;
 		else if (!strcmp(line, "nointro")) o.noIntro = value != 0;
 		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
+		else if (!strcmp(line, "authentic")) o.authentic = value != 0;
 		else {
 			if (whole.empty() || whole.back() != '\n') whole += '\n';
 			o.others.push_back(whole);
@@ -105,8 +107,8 @@ static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nstart=%d\n"
-	              "character=%d\nnointro=%d\nfreelook=%d\n", o.width, o.height, o.fullscreen, o.logic,
-	        o.start, o.character, o.noIntro, o.freeLook);
+	              "character=%d\nnointro=%d\nfreelook=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
+	        o.start, o.character, o.noIntro, o.freeLook, o.authentic);
 	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
@@ -331,6 +333,7 @@ static void Play(HWND window) {
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
 	o.noIntro = SendMessageW(s_noIntro, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	o.authentic = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	if (!Write(o)) {
 		MessageBoxW(window, L"Could not write jsrf.ini.", L"Jet Set Radio Future", MB_ICONERROR);
 		return;
@@ -342,17 +345,25 @@ static void Play(HWND window) {
 	} else {
 		SetEnvironmentVariableW(L"JSRF_START", nullptr);
 	}
-	SetEnvironmentVariableW(L"JSRF_NOINTRO", o.noIntro ? L"1" : nullptr);
-	std::wstring exe = s_folder + L"jsrf.exe";
+	// Authentic plays the intro, as the Xbox did
+	SetEnvironmentVariableW(L"JSRF_NOINTRO", o.noIntro && !o.authentic ? L"1" : nullptr);
+	std::wstring name = o.authentic ? L"jsrf_x86.exe" : L"jsrf.exe";
+	std::wstring exe = s_folder + name;
 	STARTUPINFOW si = { sizeof si };
 	PROCESS_INFORMATION pi;
 	if (!CreateProcessW(exe.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, s_folder.c_str(), &si, &pi)) {
-		MessageBoxW(window, L"Could not start jsrf.exe.", L"Jet Set Radio Future", MB_ICONERROR);
+		MessageBoxW(window, (L"Could not start " + name + L".").c_str(), L"Jet Set Radio Future", MB_ICONERROR);
 		return;
 	}
 	CloseHandle(pi.hThread);
 	CloseHandle(pi.hProcess);
 	DestroyWindow(window);
+}
+
+// Authentic fixes the resolution, the update rate, the camera and the intro: their controls are greyed while it is on
+static void ShowAuthentic() {
+	BOOL modern = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) != BST_CHECKED;
+	for (HWND c : { s_resolution, s_freeLook, s_logic, s_noIntro }) EnableWindow(c, modern);
 }
 
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -362,6 +373,7 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		else if (LOWORD(wparam) == IDCANCEL) DestroyWindow(window);
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
 			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
+		else if (LOWORD(wparam) == ID_AUTHENTIC) ShowAuthentic();
 		return 0;
 	case WM_DROPFILES: {
 		wchar_t path[MAX_PATH];
@@ -426,7 +438,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(314) };
+	RECT rect = { 0, 0, px(360), px(370) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -438,24 +450,27 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
 		return c;
 	};
-	control(L"STATIC", L"Resolution", 0, 16, 19, 100, 20, 0);
-	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 16, 224, 300, ID_RESOLUTION);
-	s_freeLook = control(L"BUTTON", L"Freelook (right stick camera)", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 50, 224, 20, ID_FREELOOK);
-	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 74, 224, 20, ID_FULLSCREEN);
-	control(L"STATIC", L"Update rate", 0, 16, 111, 100, 20, 0);
-	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 108, 224, 300, ID_LOGIC);
-	control(L"STATIC", L"How often the game updates and draws each second; it runs at the same speed at every one.", 0,
-	        120, 136, 224, 34, 0);
-	control(L"STATIC", L"Start in", 0, 16, 183, 100, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 180, 224, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 217, 100, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 214, 224, 300, ID_CHARACTER);
-	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 246, 224, 20, ID_NOINTRO);
-	s_status = control(L"STATIC", nullptr, 0, 16, 274, 236, 36, 0);
-	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 279, 236, 20, 0);
+	s_authentic = control(L"BUTTON", L"Authentic", BS_AUTOCHECKBOX | WS_TABSTOP, 16, 14, 328, 20, ID_AUTHENTIC);
+	control(L"STATIC", L"Original x86 code at 640x480, game logic tied to the framerate (60 Hz cap).", 0,
+	        36, 34, 308, 32, 0);
+	control(L"STATIC", L"Resolution", 0, 16, 75, 100, 20, 0);
+	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 72, 224, 300, ID_RESOLUTION);
+	s_freeLook = control(L"BUTTON", L"Freelook (right stick camera)", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 106, 224, 20, ID_FREELOOK);
+	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 130, 224, 20, ID_FULLSCREEN);
+	control(L"STATIC", L"Update rate", 0, 16, 167, 100, 20, 0);
+	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 164, 224, 300, ID_LOGIC);
+	control(L"STATIC", L"Frames per second. Game speed stays the same.", 0,
+	        120, 192, 224, 34, 0);
+	control(L"STATIC", L"Start in", 0, 16, 239, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 236, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 273, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 270, 224, 300, ID_CHARACTER);
+	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 302, 224, 20, ID_NOINTRO);
+	s_status = control(L"STATIC", nullptr, 0, 16, 330, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 335, 236, 20, 0);
 	ShowWindow(s_progress, SW_HIDE);
 	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
-	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 276, 80, 26, ID_PLAY);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 332, 80, 26, ID_PLAY);
 	DragAcceptFiles(window, TRUE);
 	ShowReady();
 
@@ -485,6 +500,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	SendMessageW(s_character, CB_SETCURSEL, o.character >= 0 && o.character < characters ? o.character : 0, 0);
 	EnableWindow(s_character, o.start > 0);
 	SendMessageW(s_noIntro, BM_SETCHECK, o.noIntro ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_authentic, BM_SETCHECK, o.authentic ? BST_CHECKED : BST_UNCHECKED, 0);
+	ShowAuthentic();
 
 	ShowWindow(window, show);
 	MSG message;
