@@ -55,12 +55,6 @@ D3DVECTOR g_pausePositionsSpanish[6] = {
 	{ 32.0f, -19.37172f, -8.860849f }
 };
 
-// Layout: stand-in (externs of the five tables behind their definitions)
-extern D3DVECTOR g_pausePositionsJapanese[6];
-extern D3DVECTOR g_pausePositionsEnglish[6];
-extern D3DVECTOR g_pausePositionsFrench[6];
-extern D3DVECTOR g_pausePositionsGerman[6];
-extern D3DVECTOR g_pausePositionsSpanish[6];
 // Address: 0x00222688
 D3DVECTOR * g_pausePositions[5] = {
 	g_pausePositionsJapanese,

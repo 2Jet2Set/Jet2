@@ -239,6 +239,3 @@ ScreenVertex g_fadeQuad[2] = {
 	{ 0.0f, 0.0f, 0xffffffff, 0.0f, 0.0f, 0.0f },
 	{ 640.0f, 480.0f, 0xffffffff, 0.0f, 1.0f, 1.0f }
 };
-
-// Layout: stand-in (an extern repeated at the end of the file, behind its uses)
-extern CQuadBatch * g_quadBatch;

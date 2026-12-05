@@ -997,28 +997,3 @@ int CActMan::Idle() {
 		}
 	} else return -1;
 }
-
-// Layout: stand-in (externs repeated at the end of the file, behind every use; g_spareBuffer_MAYBE among them is not used here)
-extern BOOL g_alphaBlendEnabled;
-
-extern UINT g_objectCount;
-
-extern int g_texIndexPerStage[4];
-
-extern CMGameGLFont * g_lpTimesNewRoman;
-
-extern CMGameGL * g_pMGameGLInterface;
-
-extern GraphicsCOMChild * g_graphicsCOMChild;
-
-extern CMusashi * g_lpMusashi;
-
-extern DWORD g_specularEnable;
-
-extern BOOL g_fogEnable;
-
-extern int g_texIndex;
-
-extern BYTE g_spareBuffer_MAYBE[0x20];
-
-extern BOOL g_lighting;
