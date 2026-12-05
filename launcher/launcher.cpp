@@ -20,7 +20,7 @@
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
 enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO, ID_FREELOOK,
-       ID_PLAY, ID_AUTHENTIC };
+       ID_PLAY, ID_AUTHENTIC, ID_MODERN };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
@@ -61,7 +61,7 @@ struct Options {
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook, s_authentic;
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook, s_authentic, s_modern, s_modeText;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -360,9 +360,13 @@ static void Play(HWND window) {
 	DestroyWindow(window);
 }
 
-// Authentic fixes the resolution, the update rate, the camera and the intro: their controls are greyed while it is on
+// The mode's description; Authentic fixes the resolution, the update rate, the camera and the intro: their controls are
+// greyed while it is chosen
 static void ShowAuthentic() {
 	BOOL modern = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) != BST_CHECKED;
+	SetWindowTextW(s_modeText, modern
+		? L"x64 port: any resolution, widescreen, up to 240 Hz, freelook."
+		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
 	for (HWND c : { s_resolution, s_freeLook, s_logic, s_noIntro }) EnableWindow(c, modern);
 }
 
@@ -373,7 +377,7 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		else if (LOWORD(wparam) == IDCANCEL) DestroyWindow(window);
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
 			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
-		else if (LOWORD(wparam) == ID_AUTHENTIC) ShowAuthentic();
+		else if (LOWORD(wparam) == ID_AUTHENTIC || LOWORD(wparam) == ID_MODERN) ShowAuthentic();
 		return 0;
 	case WM_DROPFILES: {
 		wchar_t path[MAX_PATH];
@@ -450,9 +454,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
 		return c;
 	};
-	s_authentic = control(L"BUTTON", L"Authentic", BS_AUTOCHECKBOX | WS_TABSTOP, 16, 14, 328, 20, ID_AUTHENTIC);
-	control(L"STATIC", L"Original x86 code at 640x480, game logic tied to the framerate (60 Hz cap).", 0,
-	        36, 34, 308, 32, 0);
+	control(L"STATIC", L"Mode", 0, 16, 17, 100, 20, 0);
+	s_modern = control(L"BUTTON", L"Modern", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 120, 14, 100, 20, ID_MODERN);
+	s_authentic = control(L"BUTTON", L"Authentic", BS_AUTORADIOBUTTON, 224, 14, 120, 20, ID_AUTHENTIC);
+	s_modeText = control(L"STATIC", nullptr, 0, 120, 36, 224, 32, 0);
 	control(L"STATIC", L"Resolution", 0, 16, 75, 100, 20, 0);
 	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 72, 224, 300, ID_RESOLUTION);
 	s_freeLook = control(L"BUTTON", L"Freelook (right stick camera)", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 106, 224, 20, ID_FREELOOK);
@@ -500,7 +505,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	SendMessageW(s_character, CB_SETCURSEL, o.character >= 0 && o.character < characters ? o.character : 0, 0);
 	EnableWindow(s_character, o.start > 0);
 	SendMessageW(s_noIntro, BM_SETCHECK, o.noIntro ? BST_CHECKED : BST_UNCHECKED, 0);
-	SendMessageW(s_authentic, BM_SETCHECK, o.authentic ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(o.authentic ? s_authentic : s_modern, BM_SETCHECK, BST_CHECKED, 0);
 	ShowAuthentic();
 
 	ShowWindow(window, show);
