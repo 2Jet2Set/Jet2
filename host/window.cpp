@@ -105,6 +105,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
 		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 240 ? value : 60;
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
+		else if (!strcmp(line, "drawdistance")) g_options.drawDistance = value >= 0 ? value : 100;
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 	}
 	if (file) fclose(file);
@@ -119,7 +120,28 @@ static void ReadOptions() {
 		g_options.widescreen = false;
 		g_options.logic = 60;
 		g_options.freeLook = false;
+		g_options.drawDistance = 100;
 	}
+}
+
+// The draw distance, for the game's culling: the factor its distances are multiplied by, 1 as on the Xbox; 0 when
+// unlimited, where nothing is left out for being far.
+extern "C" float HostDrawDistance(void) {
+	ReadOptions();
+	static bool logged;
+	if (!logged) {
+		logged = true;
+		if (g_options.drawDistance) HostLog("draw distance %d%%", g_options.drawDistance);
+		else HostLog("draw distance unlimited");
+	}
+	return g_options.drawDistance / 100.0f;
+}
+
+// The far plane's and the fog's share of the draw distance: the same factor, but at most 5, as the far plane of 5000 times
+// 5 already reaches across the largest stage (21427 units across, an event stage; 16432 the largest one played)
+float HostFarScale() {
+	float f = HostDrawDistance();
+	return f == 0.0f || f > 5.0f ? 5.0f : f < 1.0f ? 1.0f : f;
 }
 
 // The tick rate of the game's logic, for JSRF/Core/TickRate.cpp.

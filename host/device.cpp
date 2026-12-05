@@ -2198,9 +2198,12 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	Unpack(rs[RS_FOGCOLOR], pc.fogColour);
 	Unpack(rs[RS_TEXTUREFACTOR], pc.textureFactor);
 	pc.alphaReference[0] = (float)(rs[RS_ALPHAREF] & 255);
-	pc.alphaReference[1] = AsFloat(rs[RS_FOGSTART]);
-	pc.alphaReference[2] = AsFloat(rs[RS_FOGEND]);
-	pc.alphaReference[3] = AsFloat(rs[RS_FOGDENSITY]);
+	// fog keeps its look as the far plane is moved out with the draw distance (HostFarScale): it begins and ends as much
+	// further, and thins as much
+	static const float fogScale = HostFarScale();
+	pc.alphaReference[1] = AsFloat(rs[RS_FOGSTART]) * fogScale;
+	pc.alphaReference[2] = AsFloat(rs[RS_FOGEND]) * fogScale;
+	pc.alphaReference[3] = AsFloat(rs[RS_FOGDENSITY]) / fogScale;
 	for (int i = 0; i < 4; i++) {
 		pc.textureScale[i][0] = scales[i][0];
 		pc.textureScale[i][1] = scales[i][1];
