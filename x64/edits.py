@@ -465,4 +465,10 @@ clear:
         ('Inputs g_activeControllerInput_MAYBE = { 0 };\n',
          '// g_activeControllerInput_MAYBE: host/globals.asm, right after g_inputs\n'),
     ],
+    # A save signed by an Xbox or xemu is not refused for its signature (host/files.cpp HostSignatureCompare): every
+    # memcmp of these is of a stored signature and a computed one.
+    'JSRF/Mission/Progress.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '#include "../../MUSASHI/CMGameGL.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    'JSRF/Menu/VersusTagSaves.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    'JSRF/Files/FileManager.cpp': [('#include "Language.hpp"\n', '#include "Language.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
 }
