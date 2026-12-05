@@ -38,7 +38,7 @@ struct CLinearCurve : ICurve, CurveBase {
 	virtual void    __stdcall SelectSegment(int segment);                               // 0x0015F4A0 slot 5
 	virtual void    __stdcall ReplaceKeys(void * points, UINT stride, UINT count);   // 0x0015F450 slot 6
 	virtual void    __stdcall InterpolateSegment(float * out, float t);                      // 0x0015F4C0 slot 7
-	virtual void    __stdcall GetPoint(D3DVECTOR * out, float t);                   // 0x0015F4E0 slot 8
+	virtual void    __stdcall GetPoint(D3DVECTOR4 * out, float t);                   // 0x0015F4E0 slot 8
 
 	CLinearCurve();                                                                    // 0x0015F190
 	void __stdcall DecrementCurveCount();                                                     // 0x0015F3C0 (called by Release)
@@ -59,7 +59,7 @@ struct CCubicCurveBase : ICurve, CurveBase {
 	virtual void    __stdcall SelectSegment(int segment);                               // 0x0015F730 slot 5
 	virtual void    __stdcall ReplaceKeys(void * points, UINT stride, UINT count) { SetKeys(points, stride, count); }   // 0x0015F450 slot 6
 	virtual void    __stdcall InterpolateSegment(float * out, float t);                      // 0x0015F750 slot 7
-	virtual void    __stdcall GetPoint(D3DVECTOR * out, float t) { }                // 0x00157F30 slot 8
+	virtual void    __stdcall GetPoint(D3DVECTOR4 * out, float t) { }                // 0x00157F30 slot 8
 
 	CCubicCurveBase();                                                                    // 0x0015F1C0
 };
@@ -68,7 +68,7 @@ struct CCubicCurve : CCubicCurveBase {
 	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject);   // 0x0015F800 slot 0
 	virtual ULONG   __stdcall Release();                                               // 0x0015F360 slot 2
 	virtual HRESULT __stdcall Initialize(void * points, UINT stride, UINT count);   // 0x0015F860 slot 3
-	virtual void    __stdcall GetPoint(D3DVECTOR * out, float t);                   // 0x0015F770 slot 8
+	virtual void    __stdcall GetPoint(D3DVECTOR4 * out, float t);                   // 0x0015F770 slot 8
 
 	CCubicCurve();                                                                    // 0x0015F280
 	void    __stdcall ReleaseWeights();                                                  // 0x0015F9A0 (called by Release)

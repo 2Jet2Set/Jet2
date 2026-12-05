@@ -441,7 +441,7 @@ void CPlayer::AnimateMovement() {
 		return;
 	}
 	case 1: {
-		__declspec(align(16)) D3DVECTOR point;
+		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -524,7 +524,7 @@ void CPlayer::AnimateMovementLean() {
 		this->animationFlags = GetAnimationFlags(anim);
 		break;
 	case 1: {
-		__declspec(align(16)) D3DVECTOR point;
+		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -907,7 +907,7 @@ void CPlayer::UpdatePose() {
 		}
 	} else {
 		if (this->blendWeight < 1.0f) {
-			__declspec(align(16)) D3DVECTOR point;
+			__declspec(align(16)) D3DVECTOR4 point;
 			float weight;
 			switch (STATE_AT(this, this->currentAnimation)->blendKind) {
 			case 0:

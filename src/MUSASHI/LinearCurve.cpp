@@ -12,6 +12,7 @@ derived constructor stores the vtable pointer after it.
 
 #include "CManagerFactory.hpp"
 #include "CEventGroup.hpp"
+#include "MMatrix.hpp" // D3DVECTOR4
 
 #pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement)
 
@@ -128,7 +129,7 @@ void __stdcall CLinearCurve::InterpolateSegment(float * out, float t) {
 }
 
 // Copies the position of a key (its first three floats).
-static inline void CopyKey(D3DVECTOR * out, const BYTE * key) {
+static inline void CopyKey(D3DVECTOR4 * out, const BYTE * key) {
 	const D3DVECTOR * k = (const D3DVECTOR *)key;
 	out->x = k->x;
 	out->y = k->y;
@@ -141,7 +142,7 @@ static inline void CopyKey(D3DVECTOR * out, const BYTE * key) {
 // copied in place, VC7 assigns other registers to the t == 0 exit.
 // Position on the whole curve for t in 0..1: the two ends are keys, in between the segment and
 // the fraction come from t * scale.
-void __stdcall CLinearCurve::GetPoint(D3DVECTOR * out, float t) {
+void __stdcall CLinearCurve::GetPoint(D3DVECTOR4 * out, float t) {
 	if (t != 0.0f) {
 		if (t != 1.0f) {
 			float position = t * this->scale;
@@ -326,7 +327,7 @@ void __stdcall CCubicCurveBase::InterpolateSegment(float * out, float t) {
 // Status: matching
 // The cubic counterpart of the linear curve's slot 8. At t = 0 the original hands the descriptor itself
 // (not its first key) to the 16 byte copy.
-void __stdcall CCubicCurve::GetPoint(D3DVECTOR * out, float t) {
+void __stdcall CCubicCurve::GetPoint(D3DVECTOR4 * out, float t) {
 	if (t != 0.0f) {
 		if (t != 1.0f) {
 			float position = t * this->scale;

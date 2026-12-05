@@ -7,6 +7,8 @@ segments of it and points on it. Both curve classes have its slots in this order
 
 #include <xtl.h>
 
+struct D3DVECTOR4; // MMatrix.hpp
+
 // The descriptor of the key table (this->keys of a curve object).
 struct CurveKeys {
 	float *  weights;    // 0x00 cubic curves only: 256 sets of four weights, 16 bytes each
@@ -51,7 +53,7 @@ struct __declspec(novtable) ICurve {
 	virtual void    __stdcall SelectSegment(int segment) = 0;                              // selects a segment
 	virtual void    __stdcall ReplaceKeys(void * points, UINT stride, UINT count) = 0;
 	virtual void    __stdcall InterpolateSegment(float * out, float t) = 0;                     // a point of the segment
-	virtual void    __stdcall GetPoint(D3DVECTOR * out, float t) = 0;                 // a point of the whole curve
+	virtual void    __stdcall GetPoint(D3DVECTOR4 * out, float t) = 0;                 // a point of the whole curve
 
 	ICurve() { }
 };

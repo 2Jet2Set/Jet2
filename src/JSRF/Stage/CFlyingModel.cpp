@@ -338,7 +338,7 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 			}
 			case 3:
 				if (this->model != NULL) {
-					__declspec(align(16)) D3DVECTOR point;
+					__declspec(align(16)) D3DVECTOR4 point;
 					float matrix[16];
 					this->curve->GetPoint(&point, this->t);
 					g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 4000.0f);
