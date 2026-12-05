@@ -94,9 +94,8 @@ static void ReadOptions() {
 	if (read) return;
 	read = true;
 	FILE * file = fopen(IniPath(), "r");
-	if (!file) return;
 	char line[128];
-	while (fgets(line, sizeof line, file)) {
+	while (file && fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
 		*equals = 0;
@@ -108,7 +107,12 @@ static void ReadOptions() {
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 	}
-	fclose(file);
+	if (file) fclose(file);
+#ifndef _WIN64
+	// jsrf_x86.exe is the Authentic mode whatever the file says: Jet2's code has no tick rate of its own, so at 240 it
+	// would run four times as fast
+	g_options.authentic = true;
+#endif
 	if (g_options.authentic) {
 		g_options.width = 640;
 		g_options.height = 480;
