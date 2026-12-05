@@ -230,11 +230,8 @@ CMotionTrailStrip::~CMotionTrailStrip() {
 
 // Address: 0x000CFCE0
 // Status: matching
-// Quality: stand-in (the closing pair's floats copied as DWORDs through casts)
 // Draws the strip: a ribbon of two vertices per point (and a closing pair),
-// written in the scratch pad and copied into the buffer. The closing pair
-// copies its position a word at a time: the vertex pointer is read again for
-// each word, which one struct assignment does not do.
+// written in the scratch pad and copied into the buffer.
 void CMotionTrailStrip::DrawStrip() {
 	MotionTrailVertex * vertex = (MotionTrailVertex *)&g_scratchPad;
 	DWORD colour = ((int)(this->owner->alpha * 255.0f) << 24) | 0xFFFFFF;
@@ -278,16 +275,12 @@ void CMotionTrailStrip::DrawStrip() {
 			if (i < this->owner->frames - 1) {
 				previous = current;
 			} else {
-				*(DWORD *)&vertex->position.x = *(DWORD *)&current.x;
-				*(DWORD *)&vertex->position.y = *(DWORD *)&current.y;
-				*(DWORD *)&vertex->position.z = *(DWORD *)&current.z;
+				vCopy(&vertex->position, &current);
 				vertex->u = u;
 				vertex->v = 0.0f;
 				vertex->colour = colour;
 				vertex++;
-				*(DWORD *)&vertex->position.x = *(DWORD *)&current.x;
-				*(DWORD *)&vertex->position.y = *(DWORD *)&current.y;
-				*(DWORD *)&vertex->position.z = *(DWORD *)&current.z;
+				vCopy(&vertex->position, &current);
 				vertex->u = u;
 				vertex->v = 1.0f;
 				vertex->colour = colour;

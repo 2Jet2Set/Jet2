@@ -83,4 +83,10 @@ int         __fastcall clamp(int x, int min, int max);
 float       __cdecl  FSat(float x, float min, float max);
 void        __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v);
 
+// Copies a vector as three words, so that it never passes through the x87 stack
+#define vCopy(out, v) \
+	(((DWORD *)(out))[0] = ((DWORD *)(v))[0], \
+	 ((DWORD *)(out))[1] = ((DWORD *)(v))[1], \
+	 ((DWORD *)(out))[2] = ((DWORD *)(v))[2])
+
 #endif

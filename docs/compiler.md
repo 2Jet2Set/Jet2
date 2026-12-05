@@ -1154,8 +1154,8 @@ pushes, an early `lea`, or two neighbours swapped far down a run of straight cod
   the stores; declared for the whole function, each store precedes the next load. `int bucket = best & 0xFF;` as a
   local is made behind the table base's load, and written in the subscript it is made ahead of it. A struct local at the
   top of a loop body changes the order of copies (0x22AF0).
-- Floats copied as words (`*(DWORD *)&a.x = *(DWORD *)&b.x;`) aren't float uses, and their stores mix with the x87 code
-  behind them (0x15520). `volatile` stores keep source order and prevent `rep stosd` (the XDK's push-buffer pointer is a
+- Floats copied as words (`vCopy`, docs/smilebit.md) aren't float uses, and their stores mix with the x87 code behind
+  them (0x15520): the copy isn't carried into the arithmetic after it, which reads the destination from memory. `volatile` stores keep source order and prevent `rep stosd` (the XDK's push-buffer pointer is a
   `volatile DWORD *`). A pointer view for a store that may alias keeps a load next to its ALU operation (0x4BF70).
 - A copy of three ints as an unrolled `for` schedules differently from three statements (0x83F50, 0x836F0). A run of
   stores starts with the member read from a local structure (0x14F340).

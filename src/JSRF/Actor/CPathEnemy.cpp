@@ -1060,8 +1060,6 @@ void CPathEnemy::BounceLeft() {
 
 // Address: 0x000C8500
 // Status: matching
-// Quality: stand-in (the y copy is stored through DWORD views: a float copy of position.y is carried into the sum after it, which the original does not do)
-// The closing stores are in the order that gives the original's schedule.
 BOOL CPathEnemy::TryPickUpPlayer() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (player != NULL && g_missionGeometry->IsPlayerReachable()) {
@@ -1078,10 +1076,8 @@ BOOL CPathEnemy::TryPickUpPlayer() {
 				this->speed = 0.0f;
 				g_pointRegistry.SetPointEnabled(this->point, 0);
 				this->queries[1].mask |= 0x41B;
-				this->sweepTo.x = this->position.x;
-				*(DWORD *)&this->sweepTo.y = *(DWORD *)&this->position.y;
-				this->sweepTo.y = this->sweepTo.w + this->sweepTo.y;
-				this->sweepTo.z = this->position.z;
+				vCopy(&this->sweepTo, &this->position);
+				this->sweepTo.y += this->sweepTo.w;
 				return TRUE;
 			}
 		}

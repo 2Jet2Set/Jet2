@@ -328,10 +328,15 @@ function returns after it.
 - File data is walked by the offsets the file holds: `T * item = (T *)(base + off); S * section = (S *)item++;`
   (FileTypeReaders). Neighbouring fields are indexed as an array, `(&item.a)[j]` (0xB6ED0, PlayerFileLoaders), and a
   float array is copied as a struct, `*(D3DVECTOR *)arr = *p` (0x55DD0).
-- In CounterWindow and DigitCounter, floats are copied between vertices as raw dwords, `*(DWORD *)&a = *(DWORD *)&b`,
-  each as its own statement in the original's store order. The quads of the mission clock are plain copies. A
-  `D3DVECTOR` is copied field by field where the original has pairs of `mov`, and by struct assignment where it copies
-  through a pointer.
+- The quads of the counters and the mission clock copy their floats as plain assignments. A `D3DVECTOR` is copied
+  field by field where the original has pairs of `mov`, and by struct assignment where it copies through a pointer.
+- `vCopy(out, v)` (MMath.hpp) is a macro that copies a vector as three words, `((DWORD *)(out))[0] =
+  ((DWORD *)(v))[0]` and so on, x, y, z. Its sign is three integer `mov` pairs, each word loaded from its own address,
+  ahead of x87 code that reads the copy back from memory: `vCopy(&this->sweepTo, &this->position);
+  this->sweepTo.y += this->sweepTo.w;` (0xC8500), and the same in 0x15520, 0xCFCE0 and 0x8A1D0. Field by field, the
+  compiler carries the float into the arithmetic (`fadd [source]`); a struct assignment copies through a `lea`; and
+  an inline function holding the same three statements schedules the code around it differently (0xC8500), so it is a
+  macro.
 - COM methods are `__stdcall`. MUSASHI's matrix stack is `__fastcall` (PopMatrix, PushMatrix 0x11EAF0). VC7 flushes
   deferred argument pops before a `__fastcall` call and not before a `__cdecl` one, which is how the convention shows.
 - A caller that tests `al` after a helper returning BOOL converts the result to BYTE at the call (IsSameIID, 0x176170).

@@ -136,12 +136,12 @@ void CClothGrid_MAYBE::PlaceNodesOnMeshes() {
 
 // Address: 0x00015520
 // Status: matching
-// Quality: stand-in (__declspec(align(32)) on a local only to shape the frame, and up copied as three DWORDs through casts)
+// Quality: stand-in (__declspec(align(32)) on a local only to shape the frame)
 // delta is the local that aligns the frame: with its 16 bytes the locals stay
 // under the size from which the compiler sorts them by use, and the padding
 // below rotation is what its alignment leaves. Each row loop has its own
-// column. up is copied as three words, which leaves the first float use of
-// its members to the tests (z, then x and y).
+// column. vCopy leaves the first float use of up's members to the tests (z,
+// then x and y).
 // One step of the nodes. First every mesh puts its node at the anchor it has
 // now (and, if the object was just placed, the node there too). Then, unless
 // it was just placed: the node of each row's first column stays on its
@@ -204,9 +204,7 @@ void CClothGrid_MAYBE::StepNodes() {
 					TransformNormal(&side.x, &node->normal.x);
 				} else {
 					D3DVECTOR4 up;
-					*(DWORD *)&up.x = *(DWORD *)&node->up.x;
-					*(DWORD *)&up.y = *(DWORD *)&node->up.y;
-					*(DWORD *)&up.z = *(DWORD *)&node->up.z;
+					vCopy(&up, &node->up);
 					if (up.z != 0.0f) {
 						side.x = 1.0f;
 						side.y = 1.0f;

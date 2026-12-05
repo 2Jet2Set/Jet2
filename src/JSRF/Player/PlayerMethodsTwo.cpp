@@ -1279,12 +1279,11 @@ void CPlayer::ReportPaint(D3DVECTOR * position) {
 
 // Address: 0x0008A1D0
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts, and a goto into an if body that only shapes the code)
+// Quality: stand-in (a goto into an if body that only shapes the code)
 // Turns the heading to run along the tag being sprayed when the player's
 // vertical plane through its normal crosses the tag outline (an edge, or the
 // first or last edge on the right side); returns the new heading, or yaw.
-// The point above the player is copied from the position as raw dwords, as
-// in the original. The two points of the plane and the edge with the offset
+// The two points of the plane and the edge with the offset
 // of the hit from its start are arrays: as separate vectors VC7 orders their
 // stack slots by use (the copied point lowest, the side point above line),
 // the arrays keep the original's slots. Each found path computes the angle
@@ -1311,9 +1310,7 @@ int CPlayer::FollowTagOutline(int yaw) {
 			return yaw;
 		}
 		vSum(&planePoint[0], &this->position, &this->tagOutline->normal);
-		*(DWORD *)&planePoint[1].x = *(DWORD *)&this->position.x;
-		*(DWORD *)&planePoint[1].y = *(DWORD *)&this->position.y;
-		*(DWORD *)&planePoint[1].z = *(DWORD *)&this->position.z;
+		vCopy(&planePoint[1], &this->position);
 		planePoint[1].y += 50.0f;
 		MakePlane((float *)&plane, (float *)&this->position, (float *)&planePoint[0], (float *)&planePoint[1]);
 		for (UINT i = 0; i < 4; i++) {
