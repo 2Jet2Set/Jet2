@@ -106,6 +106,9 @@ EDITS = {
     # its upper half being zero below 2 GB
     'MUSASHI/DeviceLights.cpp': [
         ('	g_worldMatrixPtr = this->m_lplpMMatrixCurrentMatrix;', '	g_worldMatrixPtr = (float * *)this->m_lplpMMatrixCurrentMatrix;'),
+        # the draw distance (src/JSRF/Core/DrawDistance.hpp): the far plane, of the picture and of the visibility tests
+        ('#include "fold_DeviceLights.h"\n', '#include "fold_DeviceLights.h"\n#include "../JSRF/Core/DrawDistance.hpp"\n'),
+        ('	this->nearZ = nearZ;\n	this->fieldOfView = angle;', '	farZ *= DrawFarScale();\n	this->nearZ = nearZ;\n	this->fieldOfView = angle;'),
     ],
     'JSRF/Files/EventFiles.cpp': [
         ('	if (info->lookModelCnts[kind] > 0) {\n		Progress ** models;', '	if (info->lookModelCnts[kind] > 0) {\n		Progress * __ptr32 * models;'),
@@ -159,6 +162,99 @@ EDITS = {
     'MUSASHI/CurveBase.hpp': [
         # the key descriptor is all pointers: at a 32-byte boundary it needs 31 bytes and its own size
         ('BYTE       keyBuffer[0x40];', 'BYTE       keyBuffer[0x20 + sizeof(CurveKeys)];'),
+    ],
+
+    # The draw distance (src/JSRF/Core/DrawDistance.hpp): every distance past which something is left out or faded,
+    # times DrawScale(), 1 as on the Xbox. The far plane is MUSASHI/DeviceLights.cpp's above (DrawFarScale), fog
+    # host/device.cpp's.
+    # What decides by distance in play (an enemy off screen, 0x1000000; an effect sequence at rest past 300) is left.
+    # The stage's visibility regions (what can be seen from where, not distances): all of them at Unlimited alone
+    'JSRF/Files/StageBin.cpp': [
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
+        ('			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount) {\n',
+         '			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount && DrawAll()) {\n'
+         '				for (int b = 0; b < 8; b++) this->visible[b] = 0xFFFFFFFF;\n'
+         '				return;\n'
+         '			}\n'
+         '			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount) {\n'),
+    ],
+    # stage objects, cars, doors, shards, sparks: whole to 400, faded to 500
+    'JSRF/Stage/StageObjectHelpers.cpp': [
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
+        ('		if (*out <= 400.0f) {', '		if (*out <= 400.0f * DrawScale()) {'),
+        ('		if (*out < 500.0f) {', '		if (*out < 500.0f * DrawScale()) {'),
+        ('		if (*out > 500.0f) {', '		if (*out > 500.0f * DrawScale()) {'),
+        ('	float fade = 1.0f - (value - 400.0f) * 0.01f;', '	float fade = 1.0f - (value - 400.0f * DrawScale()) * (0.01f / DrawScale());'),
+    ],
+    # walkers, cops, enemies, birds, objective targets: their near, fade and far (the outline goes at the fade)
+    'JSRF/Mission/CMissionGeometry.cpp': [
+        ('#include "CMissionGeometry.hpp"\n', '#include "CMissionGeometry.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('	float depth = position->z;\n	if (!(depth > farLimit)',
+         '	float depth = position->z;\n	nearLimit *= DrawScale();\n	fadeStart *= DrawScale();\n	farLimit *= DrawScale();\n	if (!(depth > farLimit)'),
+    ],
+    # pickups, graffiti souls, tapes: faded from 450 to 500
+    'JSRF/Player/CPlayer.cpp': [
+        ('#include "CPlayer.hpp"\n', '#include "CPlayer.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('	if (!(v.z > 500.0f)) {', '	if (!(v.z > 500.0f * DrawScale())) {'),
+        ('			if (v.z < 450.0f) {', '			if (v.z < 450.0f * DrawScale()) {'),
+        ('			*out = (500.0f - v.z) * 0.02f;', '			*out = (500.0f * DrawScale() - v.z) * (0.02f / DrawScale());'),
+    ],
+    # flags: faded from 300 to 400
+    'JSRF/Files/CFlagListAllocated.cpp': [
+        ('#include "CFlagListAllocated.hpp"\n', '#include "CFlagListAllocated.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('	if (!(v.z > 400.0f)) {', '	if (!(v.z > 400.0f * DrawScale())) {'),
+        ('			if (v.z < 300.0f) {', '			if (v.z < 300.0f * DrawScale()) {'),
+        ('			*out = (400.0f - v.z) * 0.01f;', '			*out = (400.0f * DrawScale() - v.z) * (0.01f / DrawScale());'),
+    ],
+    # scattered litter and the like: faded from 300 to 400
+    'JSRF/Effect/ScatterEffect.cpp': [
+        ('#include "CScatterEffect_MAYBE.hpp"\n', '#include "CScatterEffect_MAYBE.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('			object->alphaOverride = (400.0f - this->cameraDistance) * 0.01f;',
+         '			object->alphaOverride = (400.0f * DrawScale() - this->cameraDistance) * (0.01f / DrawScale());'),
+        ('	if (depth < 400.0f) {', '	if (depth < 400.0f * DrawScale()) {'),
+        ('				if (this->cameraDistance < 300.0f) {', '				if (this->cameraDistance < 300.0f * DrawScale()) {'),
+    ],
+    # the effect elements run and draw to 400, their second pass to 50
+    'JSRF/Effect/CEffectList.cpp': [
+        ('#include "CEffectList.hpp"\n', '#include "CEffectList.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('		if (element->cameraDistance < 400.0f) {', '		if (element->cameraDistance < 400.0f * DrawScale()) {'),
+        ('		if (element->cameraDistance <= 400.0f && ', '		if (element->cameraDistance <= 400.0f * DrawScale() && '),
+        ('element->cameraDistance <= 50.0f) {', 'element->cameraDistance <= 50.0f * DrawScale()) {'),
+    ],
+    # particles: faded from 800 to 1200
+    'JSRF/Effect/CParticleSystem.cpp': [
+        ('#include "../Musashi.hpp"\n', '#include "../Musashi.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('	this->fadeNear = 800.0f;\n	this->fadeFar = 1200.0f;', '	this->fadeNear = 800.0f * DrawScale();\n	this->fadeFar = 1200.0f * DrawScale();'),
+    ],
+    # sprayers' outlines to 600 (Draw's first, then DrawEvent_MAYBE's, the one left)
+    'JSRF/Graffiti/CSprayer.cpp': [
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
+        ('void CSprayer::Draw(unsigned phase) {\n\tSetTranslateTransformedCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
+         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+         '\t\tTransformVertex(&this->position4.x, &model->secondMesh->sphere.x);\n\t\tif (this->position4.z < 600.0f) {',
+         'void CSprayer::Draw(unsigned phase) {\n\tSetTranslateTransformedCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
+         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+         '\t\tTransformVertex(&this->position4.x, &model->secondMesh->sphere.x);\n\t\tif (this->position4.z < 600.0f * DrawScale()) {'),
+        ('\t\tif (this->position4.z < 600.0f) {', '\t\tif (this->position4.z < 600.0f * DrawScale()) {'),
+    ],
+    'JSRF/Graffiti/CSprayMember.cpp': [
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
+        ('void CSprayMember::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+         '\t\tmodel->Animate(this->pose, 0.0f);\n\t\tmodel->LoadMeshMatrix(0);\n'
+         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f) {',
+         'void CSprayMember::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+         '\t\tmodel->Animate(this->pose, 0.0f);\n\t\tmodel->LoadMeshMatrix(0);\n'
+         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f * DrawScale()) {'),
+        ('\t\tif (this->sphere.z < 600.0f) {', '\t\tif (this->sphere.z < 600.0f * DrawScale()) {'),
+    ],
+    # graffiti tags' marks spread out within 200
+    'JSRF/Stage/CSysTagManager.cpp': [
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
+        ('			if (view->distance < 200.0f) {', '			if (view->distance < 200.0f * DrawScale()) {'),
+    ],
+    'JSRF/Actor/CStageCarObject.cpp': [
+        ('#include "CStageCarObject.hpp"\n', '#include "CStageCarObject.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('					if (dist < 200.0f) {', '					if (dist < 200.0f * DrawScale()) {'),
     ],
 }
 
