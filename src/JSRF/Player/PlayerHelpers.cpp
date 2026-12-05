@@ -616,6 +616,9 @@ void CPlayer::Exec1Default() {
 		runs = PlayerTickBegin(this->movementState);
 	}
 	float step = g_playerStep;
+	if (PlayerTickOf(this)->skated != 0) {
+		PlayerTickOf(this)->skated--;
+	}
 	if (runs) {
 		this->TakeLockOn();
 		this->UpdatePose();

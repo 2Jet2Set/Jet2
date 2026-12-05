@@ -43,6 +43,10 @@ PlayerTickState * PlayerTickOf(const CPlayer * player) {
 	return s;
 }
 
+BOOL PlayerTickRailWait(const CPlayer * player) {
+	return PlayerTickOf(player)->skateSteps < 0.999f;
+}
+
 // pending holds the presses of the ticks since the last 60 Hz frame and of that frame's own
 void PlayerTickPresses(const CPlayer * player, UINT mask) {
 	PlayerTickState * s = PlayerTickOf(player);

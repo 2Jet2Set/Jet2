@@ -1890,7 +1890,8 @@ int CPlayer::FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR *
 	TransformVertex(&points[3].x, &this->somePlayerFile1[0].x);
 	PopMatrix();
 	result = 0;
-	if (vDist(&points[0], &points[3]) > 0.0f && this->halfpipeSkating_MAYBE == 0 && this->skipRailSearch_MAYBE == 0) {
+	if (vDist(&points[0], &points[3]) > 0.0f && this->halfpipeSkating_MAYBE == 0 && this->skipRailSearch_MAYBE == 0
+	    && !(this->movementState <= 1 && PlayerTickRailWait(this))) {
 		if (this->movementState == 5) {
 			D3DVECTOR delta;
 			delta.x = points[3].x - points[0].x;
