@@ -218,6 +218,7 @@ struct CMGameGL {
 	void    freeFromSomeTextureArray(UINT index);                            // 0x0014F640
 	HRESULT ResetLighting(void * unused);                                    // 0x0014FC20
 	void    ClearLight();                                                  // 0x0014FD70
+	void    ReleaseStateBlocks_MAYBE();                                    // empty in this build, folded with CActBase's empty Exec
 	HRESULT FreeMaterial(UINT index);                                        // 0x00150BB0
 	HRESULT AllocMaterials(MGLCLASS * params);                                      // 0x00150EE0
 	HRESULT __stdcall resetDiffuseVertexData();                              // 0x00151130
@@ -227,6 +228,7 @@ struct CMGameGL {
 	void    setSomeGlobals();                                                // 0x00153A90
 	HRESULT UpdateProjection();                                                  // 0x00153EC0
 	void    SetDefaultViewport(MGLCLASS * params);                                    // 0x001541E0
+	void    ReleaseCaches_MAYBE();                                                    // 0x001564A0
 
 	// the code after this object
 	DWORD FormatFromIndex(DWORD format, BOOL flag);                             // 0x00154900

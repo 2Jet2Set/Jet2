@@ -44,9 +44,6 @@ HRESULT __stdcall PackDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * cont
 unsigned int * __stdcall MMath_ExportLibrary();
 #include "MMatrix.hpp"
 struct SMVersion * __stdcall MMatrix_ExportLibrary();
-void __fastcall nop(CMGameGL * self);
-// Layout: stand-in (a made-up class whose empty methods stand for folded empty bodies)
-struct LTCG { void Nop0Arg(); static void __stdcall Nop1Arg(void * unused); };
 float __cdecl fmax(float a, float b);
 float __cdecl FloatPow(float x, float exponent);
 void __fastcall vProd(D3DVECTOR * out, D3DVECTOR * vector, float scalar);

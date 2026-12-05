@@ -151,10 +151,9 @@ DWORD VertexFormat::GetVertexSize(DWORD format) {
 
 // Address: 0x001564A0
 // Status: matching
-// Quality: stand-in (the graphics object is cast to a made-up class for its empty method)
-// A tail call to the shared empty method.
-void __fastcall nop(CMGameGL * self) {
-	((LTCG *)self)->Nop0Arg();
+// A tail call to the empty member.
+void CMGameGL::ReleaseCaches_MAYBE() {
+	this->ReleaseStateBlocks_MAYBE();
 }
 
 // The initialization parameters as far as the original reads them (MGLCLASS has 0x38 bytes)

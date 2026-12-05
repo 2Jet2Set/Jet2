@@ -41,7 +41,7 @@ void CVersusModeSelect::ReadKindInput() {
 		}
 	} else {
 		this->kind = (this->kind == 0);
-		for (int i = 0; i < 4; i++) {
+		for (int i = 1; i < 5; i++) {
 			this->picks[i] = 0;
 		}
 		CTrtSoundXbox * sound = (CTrtSoundXbox *)g_lpActMan->GetAction(eACTID_SOUNDMANAGER);

@@ -5,8 +5,8 @@ conventions: written here as naked fastcall functions. Part of the object that b
 has the evidence for its edges.
 The registry (0x00159E20/0x00159E90/0x00159F30, the globals 0x00265120/0x00265124) and the globals
 0x00265110-0x0026511C belong to the CDrawFactory object: CDrawFactory::Setup sets them up with eight steps, in which
-only the first (the registry) and the third (InitShadowLight) are code; the others are folded stubs (CMGameGL::return0,
-LTCG::Nop1Arg) and CDrawFactory::Shutdown undoes them in reverse.
+only the first (the registry) and the third (InitShadowLight) are code, the others empty in this build, and
+CDrawFactory::Shutdown undoes them in reverse.
 Identical exits that VC7 cross-jumps keep the copy written first when every arm returns itself (AppendQuads,
 WriteQuad). A lock result that a later test reads again is compared with the zero register (`cmp eax, edi`), a result
 tested once with `test eax, eax`.
@@ -90,49 +90,47 @@ HRESULT __stdcall SetGraphicsObject(void * node, CMGameGL * graphics, CDrawFacto
 	return res;
 }
 
-// The calls below are bodies the linker folded: `Setup` initializes eight things of this
-// part in turn (the first is the registry, the second, fourth to eighth are a stub returning 0,
-// the third InitShadowLight) and on failure undoes the one that failed and the ones before it, the
-// reverse for Shutdown. The stubs are CMGameGL::return0 (0x0014D080, taking one argument)
-// and the cleanups LTCG::Nop1Arg (0x00011C80) wherever the original did nothing.
+// `Setup` initializes eight parts in turn (the registry, part 2, InitShadowLight, parts 4 to 8) and on
+// failure undoes the one that failed and the ones before it, the reverse for Shutdown. Parts 2 and 4 to 8
+// are empty in this build: the linker folded their setups into CMGameGL::return0 (0x0014D080) and their
+// cleanups into the empty body at 0x00011C80.
 
 // Address: 0x0015A020
 // Status: matching
-// Quality: stand-in (the factory is cast to CMGameGL and to a made-up LTCG class only to call folded stubs for the steps that do nothing)
 HRESULT __stdcall CDrawFactory::Setup(CMGameGL * graphics) {
 	HRESULT res;
 	if (graphics != NULL) {
 		res = SetGraphicsObject(&this->refCnt, graphics, this);
 		if (res >= 0) {
-			res = ((CMGameGL *)this)->CMGameGL::return0();
+			res = InitDrawPart2_MAYBE(this);
 			if (res >= 0) {
 				res = InitShadowLight(this);
 				if (res >= 0) {
-					res = ((CMGameGL *)this)->CMGameGL::return0();
+					res = InitDrawPart4_MAYBE(this);
 					if (res >= 0) {
-						res = ((CMGameGL *)this)->CMGameGL::return0();
+						res = InitDrawPart5_MAYBE(this);
 						if (res >= 0) {
-							res = ((CMGameGL *)this)->CMGameGL::return0();
+							res = InitDrawPart6_MAYBE(this);
 							if (res >= 0) {
-								res = ((CMGameGL *)this)->CMGameGL::return0();
+								res = InitDrawPart7_MAYBE(this);
 								if (res >= 0) {
-									res = ((CMGameGL *)this)->CMGameGL::return0();
+									res = InitDrawPart8_MAYBE(this);
 									if (res >= 0) {
 										return 0;
 									}
-									LTCG::Nop1Arg(this);
+									ReleaseDrawPart8_MAYBE(this);
 								}
-								LTCG::Nop1Arg(this);
+								ReleaseDrawPart7_MAYBE(this);
 							}
-							LTCG::Nop1Arg(this);
+							ReleaseDrawPart6_MAYBE(this);
 						}
-						LTCG::Nop1Arg(this);
+						ReleaseDrawPart5_MAYBE(this);
 					}
-					LTCG::Nop1Arg(this);
+					ReleaseDrawPart4_MAYBE(this);
 				}
 				ReleaseShadowShader(this);
 			}
-			LTCG::Nop1Arg(this);
+			ReleaseDrawPart2_MAYBE(this);
 		}
 		ReleaseRegistry(&this->refCnt);
 		g_drawGraphics = NULL;
@@ -146,15 +144,14 @@ HRESULT __stdcall CDrawFactory::Setup(CMGameGL * graphics) {
 
 // Address: 0x0015A110
 // Status: matching
-// Quality: stand-in (the steps that do nothing are calls of a made-up LTCG class's folded stub)
 void __stdcall CDrawFactory::Shutdown() {
-	LTCG::Nop1Arg(this);
-	LTCG::Nop1Arg(this);
-	LTCG::Nop1Arg(this);
-	LTCG::Nop1Arg(this);
-	LTCG::Nop1Arg(this);
+	ReleaseDrawPart8_MAYBE(this);
+	ReleaseDrawPart7_MAYBE(this);
+	ReleaseDrawPart6_MAYBE(this);
+	ReleaseDrawPart5_MAYBE(this);
+	ReleaseDrawPart4_MAYBE(this);
 	ReleaseShadowShader(this);
-	LTCG::Nop1Arg(this);
+	ReleaseDrawPart2_MAYBE(this);
 	ReleaseRegistry(&this->refCnt);
 	g_drawGraphics = NULL;
 	g_setupDrawFactory = NULL;

@@ -359,6 +359,18 @@ void __fastcall CopyGlyphColours(float * dest, const BYTE * indices, const float
 // The set-up and shut-down steps of the CDrawFactory object that lie in the next range, and the
 // folded empty function the original calls for the others.
 HRESULT __stdcall InitShadowLight(CDrawFactory * self);                                           // 0x0015AA70
+HRESULT __stdcall InitDrawPart2_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+HRESULT __stdcall InitDrawPart4_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+HRESULT __stdcall InitDrawPart5_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+HRESULT __stdcall InitDrawPart6_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+HRESULT __stdcall InitDrawPart7_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+HRESULT __stdcall InitDrawPart8_MAYBE(CDrawFactory * self);   // empty in this build: CMGameGL::return0, folded
+void __stdcall ReleaseDrawPart2_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
+void __stdcall ReleaseDrawPart4_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
+void __stdcall ReleaseDrawPart5_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
+void __stdcall ReleaseDrawPart6_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
+void __stdcall ReleaseDrawPart7_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
+void __stdcall ReleaseDrawPart8_MAYBE(CDrawFactory * self);   // empty in this build: folded with CActBase::DrawListDefault
 void __stdcall ReleaseShadowShader(CDrawFactory * self);                                              // 0x0015AAB0
 HRESULT CreateShadowVolumeShader(CMGameGL * graphics);                                                    // 0x0015AE80 (cdecl)
 void ReleaseShadowVolumeShader();                                                                         // 0x0015AFF0
@@ -423,6 +435,5 @@ extern const DWORD g_absMaskWriteOutlineEdges;
 extern const float g_halfWriteOutlineEdges;
 extern const DWORD g_absMaskWriteOutlineEdgesAdvance;
 extern const float g_halfWriteOutlineEdgesAdvance;
-// LTCG::Nop1Arg (0x00011C80) is declared in GraphicsInitialize.hpp.
 
 #endif

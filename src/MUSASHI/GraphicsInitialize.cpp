@@ -447,13 +447,12 @@ HRESULT CMGameGL::RemoveResource(void * object) {
 
 // Address: 0x00154FD0
 // Status: matching
-// Quality: stand-in (the graphics object is cast to a made-up class for its empty method)
 HRESULT CMGameGL::ReleaseDevice() {
 	setGammaRamp();
 	this->ClearVertexShaderHandle();
 	this->ClearLight();
-	((LTCG *)this)->Nop0Arg();
-	nop(this);
+	this->ReleaseStateBlocks_MAYBE();
+	this->ReleaseCaches_MAYBE();
 	this->ReleaseResources();
 	this->FreeMaterialSlots();
 	this->freeSomeTextureArray();

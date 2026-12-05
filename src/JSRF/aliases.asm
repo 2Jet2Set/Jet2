@@ -26,8 +26,12 @@ EXTERNDEF ?_CallMemberFunction0@@YGXPAX0@Z:NEAR
 EXTERNDEF ?methodReturn0@CPlayer@@QAEHXZ:NEAR
 EXTERNDEF ?methodReturnTrue@FileManager@@QAEHI@Z:NEAR
 EXTERNDEF ?resetDiffuseVertexData@CMGameGL@@QAGJXZ:NEAR
+EXTERNDEF ?return0@CMGameGL@@UAGJXZ:NEAR
 EXTERNDEF ?MakeEntry@CMeshList@@UAGPAUMeshEntry@@PBUMeshDescription@@@Z:NEAR
 EXTERNDEF ?DrawShadowVolume@CMeshList@@UAGXPAUMeshEntry@@M@Z:NEAR
+EXTERNDEF ?SetMemberLine@CSysPortalManager@@QAEXPAUPortalMember@@PAU_D3DVECTOR@@1@Z:NEAR
+EXTERNDEF ?SetMemberPosition@CSysBoxRegionManager@@QAEXPAXPAU_D3DVECTOR@@@Z:NEAR
+EXTERNDEF ?SetMemberSegment@CSysPlaneRegionManager@@QAEXPAXPAU_D3DVECTOR@@1@Z:NEAR
 EXTERNDEF __imp__RtlEnterCriticalSection@4:NEAR
 EXTERNDEF __imp__RtlInitializeCriticalSection@4:NEAR
 EXTERNDEF __imp__RtlLeaveCriticalSection@4:NEAR
@@ -43,6 +47,10 @@ ALIAS <?PlayMenuSound@CGraffitiMenu@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@
 ALIAS <?PlayMenuSound@CVersusModeSelect@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
 ALIAS <?PlayMenuSound@CVersusTagSelect@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
 ALIAS <?SetState@CCharacterGrid@@QAEXK@Z> = <?SetState@CRoboyMenuFull@@QAEXK@Z>
+ALIAS <?SetMemberLine@CSysTeleporterManager@@QAEXPAUTeleporterMember@@PAU_D3DVECTOR@@1@Z> = <?SetMemberLine@CSysPortalManager@@QAEXPAUPortalMember@@PAU_D3DVECTOR@@1@Z>
+ALIAS <?SetMemberLine@CSysDeathWarpManager@@QAEXPAUDeathWarpMember@@PAU_D3DVECTOR@@1@Z> = <?SetMemberLine@CSysPortalManager@@QAEXPAUPortalMember@@PAU_D3DVECTOR@@1@Z>
+ALIAS <?SetMemberPosition@CSysExitNameRegionManager@@QAEXPAUExitNameMember@@PAU_D3DVECTOR@@@Z> = <?SetMemberPosition@CSysBoxRegionManager@@QAEXPAXPAU_D3DVECTOR@@@Z>
+ALIAS <?SetMemberSegment@CSysRacePathManager@@QAEXPAUCSysRacePathManagerMember@@PAU_D3DVECTOR@@1@Z> = <?SetMemberSegment@CSysPlaneRegionManager@@QAEXPAXPAU_D3DVECTOR@@1@Z>
 ALIAS <?GetHead@GraffitiSoulList@@QAEPAUGraffitiSoulNode@@XZ> = <?Get@Language@@QAE?AW4eLANGUAGE@@XZ>
 ALIAS <?SetState@CGridCursor@@QAEXI@Z> = <?setColour@CLightingAction@@QAEXK@Z>
 ; Layout: stand-in (two members of the stage object manager named a second time as members of the class CMission casts the manager to)
@@ -56,11 +64,22 @@ ALIAS <?GetCollisions@StageBin@@QAEPAUStageCollisions@@XZ> = <?GetSecondDWORDMem
 ALIAS <?GetRails@StageBin@@QAEPAUStageRails@@XZ> = <?GetSpawnPosIndex@CSaveData@@QAEKXZ>
 ALIAS <?Exec1_MAYBE@MissionPlayerState@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?LTCG_Nop0Arg@@YAXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
-ALIAS <?Nop0Arg@LTCG@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
+ALIAS <?ReleaseStateBlocks_MAYBE@CMGameGL@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?StageObjectManagerCreated_MAYBE@@YAXPAUCStageObjectManager@@@Z> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?MakeStageLight_MAYBE@@YAXIPAU_D3DVECTOR@@@Z> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@YIXPAX@Z> = <?Exec0Default@CActBase@@UAEXXZ>
-ALIAS <?Nop1Arg@LTCG@@SGXPAX@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?InitDrawPart2_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?InitDrawPart4_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?InitDrawPart5_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?InitDrawPart6_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?InitDrawPart7_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?InitDrawPart8_MAYBE@@YGJPAUCDrawFactory@@@Z> = <?return0@CMGameGL@@UAGJXZ>
+ALIAS <?ReleaseDrawPart2_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?ReleaseDrawPart4_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?ReleaseDrawPart5_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?ReleaseDrawPart6_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?ReleaseDrawPart7_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
+ALIAS <?ReleaseDrawPart8_MAYBE@@YGXPAUCDrawFactory@@@Z> = <?DrawListDefault@CActBase@@UAEXI@Z>
 ALIAS <?Nop3Arg@CXboxSaveManager@@QAEXHHPAD@Z> = <?DrawShadowVolume@CMeshList@@UAGXPAUMeshEntry@@M@Z>
 ALIAS <?QueryInterface@CInputClassFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z>
 ALIAS <?QueryInterface@CSoundFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z>

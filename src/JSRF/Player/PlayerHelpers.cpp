@@ -375,7 +375,6 @@ inline void CPlayer::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x00080340
 // Status: matching
-// Quality: stand-in (methods of one manager class called on unrelated managers through casts, for folded bodies)
 // Counts down the boost, follows portals (moving every stored position by the
 // portal's offset), updates the region members, the histories stickMagnitudeHistory and
 // stickAngleHistory, and the timers, and runs the exec function of the movement state.
@@ -458,7 +457,7 @@ void CPlayer::Exec0Default() {
 
 	g_PortalManager.SetMemberLine(this->portalMember, &this->lastPosition, &this->position);
 	if (this->teleported == 0) {
-		((CSysPortalManager *)&g_TeleporterManager)->SetMemberLine((PortalMember *)this->teleporterMember, &this->lastPosition, &this->position);
+		g_TeleporterManager.SetMemberLine(this->teleporterMember, &this->lastPosition, &this->position);
 	}
 	if (this->deathWarpMember->crossed) {
 		this->deathWarpId = this->deathWarpMember->id;
@@ -480,12 +479,12 @@ void CPlayer::Exec0Default() {
 			break;
 		}
 	}
-	((CSysPortalManager *)&g_DeathWarpManager)->SetMemberLine((PortalMember *)this->deathWarpMember, &this->lastPosition, &this->position);
+	g_DeathWarpManager.SetMemberLine(this->deathWarpMember, &this->lastPosition, &this->position);
 	g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 0, 0);
 	g_PlaneRegionManager.SetMemberSegment(this->planeRegionMember, &this->lastPosition, &this->position);
 	g_BoxRegionManager.SetMemberPosition(this->boxRegionMember, &this->position);
-	((CSysBoxRegionManager *)&g_ExitNameRegionManager)->SetMemberPosition(this->exitNameRegionMember, &this->position);
-	((CSysPlaneRegionManager *)&g_RacePathManager)->SetMemberSegment(this->racePathMember, &this->lastPosition, &this->position);
+	g_ExitNameRegionManager.SetMemberPosition(this->exitNameRegionMember, &this->position);
+	g_RacePathManager.SetMemberSegment(this->racePathMember, &this->lastPosition, &this->position);
 	g_CameraRegionManager.SetMemberPosition(this->cameraRegionMember, &this->position);
 	g_routeSectionManager.MoveMember(this->routeSectionMember, &this->lastPosition, &this->position);
 	g_pointRegistry.SetPointPosition(this->ownLockOnPoint, &this->attachPointsWorld[11]);

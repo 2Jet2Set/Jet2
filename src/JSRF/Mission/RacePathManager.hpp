@@ -91,6 +91,8 @@ struct CSysRacePathManager {
 	void RemoveMember(CSysRacePathManagerMember * member);
 	void calledDuringExec();
 	int  getLapLength_MAYBE();
+	// The body is CSysPlaneRegionManager::SetMemberSegment's, folded with it
+	void SetMemberSegment(CSysRacePathManagerMember * member, D3DVECTOR * previous, D3DVECTOR * position);
 };
 extern CSysRacePathManager g_RacePathManager;
 

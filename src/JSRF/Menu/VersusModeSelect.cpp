@@ -14,7 +14,6 @@ and the scalar deleting destructor 0x00139B30 follow).
 
 // Address: 0x00139970
 // Status: matching
-// Quality: stand-in (the five choices are cleared by indexing past the first of them)
 // The five choices (0x4C-0x5C, adjacent words) and the four players are cleared by loops: VC7 unrolls them
 // completely, each through a fresh zero register (xor edx,edx / xor eax,eax), where single stores reuse the
 // zero kept in edi.
@@ -49,7 +48,7 @@ CVersusModeSelect::CVersusModeSelect(CActBase * lpParent, eACTID ActID, eACTFLAG
 	this->colour[1] = 100;
 	this->colour[0] = 100;
 	for (int i = 0; i < 5; i++) {
-		(&this->kind)[i] = 0;
+		this->picks[i] = 0;
 	}
 	this->LayoutButtons();
 	this->repeatDelay = 0;

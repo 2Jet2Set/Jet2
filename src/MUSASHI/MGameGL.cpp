@@ -51,7 +51,7 @@ struct CImageSurface : CSurfaceBase {
 
 	virtual ULONG   __stdcall Release();                                                          // 0x00152AE0
 	virtual HRESULT __stdcall Lock(void * * bits, int * pitch, DWORD flags);                  // 0x00152740
-	virtual void    __stdcall Unlock();                                                         // 0x00011C80 (LTCG::Nop1Arg, the same body)
+	virtual void    __stdcall Unlock();                                                         // 0x00011C80 (the empty body of one argument)
 	virtual HRESULT __stdcall CopyTo(CSurface * dest, POINT * destPoint, RECT * srcRect);   // 0x00152780
 	virtual HRESULT __stdcall Fill(DWORD value);                                              // 0x001525D0
 };
@@ -81,7 +81,7 @@ struct CBackBuffer : CSurfaceBase {
 
 	virtual ULONG   __stdcall Release();                                                          // 0x00152B60
 	virtual HRESULT __stdcall Lock(void * * bits, int * pitch, DWORD flags);                  // 0x001526D0 (the same body)
-	virtual void    __stdcall Unlock();                                                         // 0x00011C80 (LTCG::Nop1Arg, the same body)
+	virtual void    __stdcall Unlock();                                                         // 0x00011C80 (the empty body of one argument)
 	virtual HRESULT __stdcall Fill(DWORD value);                                              // 0x001504B0 (the same body)
 	HRESULT ViewBackBuffer();                                                                       // 0x00152A60
 };
@@ -1044,7 +1044,7 @@ ULONG __stdcall CSurface::AddRef() {
 	return ++this->refCount;
 }
 
-// The back buffer's unlock does nothing: folded into LTCG::Nop1Arg (0x00011C80).
+// The back buffer's unlock does nothing: folded into the empty body at 0x00011C80.
 void __stdcall CBackBuffer::Unlock() {
 }
 
@@ -2835,7 +2835,7 @@ static BOOL IsSameMaterial(DWORD * a, DWORD * b, UINT flags) {
 	return FALSE;
 }
 
-// The image surface's unlock does nothing: folded into LTCG::Nop1Arg (0x00011C80).
+// The image surface's unlock does nothing: folded into the empty body at 0x00011C80.
 void __stdcall CImageSurface::Unlock() {
 }
 
