@@ -1079,7 +1079,6 @@ inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
 
 // Address: 0x00097190
 // Status: matching
-// Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -1087,7 +1086,7 @@ CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 	if (player != NULL && effects != NULL) {
 		this->point = point;
 		if (type == 0x12) {
-			this->handle = effects->CreateEffect(0x12, &player->attachPointsWorld[point], (D3DVECTOR *)&player->upDirection);
+			this->handle = effects->CreateEffect(0x12, &player->attachPointsWorld[point], &player->upDirection);
 		} else {
 			this->handle = effects->CreateEffect(type, &player->attachPointsWorld[point], NULL);
 		}
@@ -1109,7 +1108,6 @@ CPickupEffect::~CPickupEffect() {
 
 // Address: 0x000972C0
 // Status: matching
-// Quality: stand-in (the up vector read as a D3DVECTOR through a cast over a float member)
 void CPickupEffect::Exec0Default() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -1120,7 +1118,7 @@ void CPickupEffect::Exec0Default() {
 		} else {
 			effects->SetDirection(this->handle, &player->attachPointsWorld[this->point]);
 			if (this->type == 0x12) {
-				effects->SetNormal(this->handle, (D3DVECTOR *)&player->upDirection);
+				effects->SetNormal(this->handle, &player->upDirection);
 			}
 		}
 	}

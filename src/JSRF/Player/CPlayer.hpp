@@ -718,10 +718,7 @@ struct CPlayer : CPlayerBase {
 	float     maxSkateSpeed; // 0xCD8
 	float     someSpeed; // 0xCDC
 	D3DVECTOR attachPointsWorld[21]; // 0xCE0, moved with the player through portals
-	// Layout: stand-in (a D3DVECTOR declared as one float and a pad, read through casts)
-	float     upDirection; // 0xDDC
-	BYTE      pad_0xDE0[0xDE4 - 0xDE0];
-	float     speedMagnitude; // 0xDE4
+	D3DVECTOR upDirection; // 0xDDC, the up axis of attach point 11
 	D3DVECTOR moveVector; // 0xDE8
 	float     moveLength; // 0xDF4
 	float     streakIntensity_MAYBE; // 0xDF8
