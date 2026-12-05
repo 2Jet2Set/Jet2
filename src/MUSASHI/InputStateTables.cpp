@@ -7,19 +7,18 @@ The object after Controller: the order the compiler emits Controller in ends the
 
 // Address: 0x001652E0
 // Status: matching
-// Quality: stand-in (the interface is pushed through a reference cast to CInputDevice *&)
 // Slot 4: adds a device (with a reference of its own) to the vector of devices unless it is there
 // already (then 1).
-HRESULT __stdcall CController::AddDevice(IUnknown * device) {
+HRESULT __stdcall CController::AddDevice(CInputDevice * device) {
 	if (this->initialized != 0) {
 		if (device != NULL) {
 			for (DeviceVector::iterator p = this->devices.begin(); p != this->devices.end(); ++p) {
-				if ((IUnknown *)*p == device) {
+				if (*p == device) {
 					return S_FALSE;
 				}
 			}
 			device->AddRef();
-			this->devices.push_back((CInputDevice * &)device);
+			this->devices.push_back(device);
 			return S_OK;
 		}
 		return E_INVALIDARG;

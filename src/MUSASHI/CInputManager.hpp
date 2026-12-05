@@ -26,7 +26,7 @@ struct CInputManager : IInputManager {
 	virtual HRESULT __stdcall FindDevice(void * key, UINT kindAndIndex, IInputDevice * * out);    // slot 6
 	virtual HRESULT __stdcall RemoveDevice(IUnknown * device);                                      // slot 7
 	virtual HRESULT __stdcall CreateController(void * entry, DWORD * out);                              // slot 8
-	virtual HRESULT __stdcall AddObject(IUnknown * device);                                      // slot 9
+	virtual HRESULT __stdcall AddObject(CController * controller);                                   // slot 9
 	virtual HRESULT __stdcall GetObjectAt(UINT index, IUnknown * * out);                           // slot 10
 	virtual HRESULT __stdcall RemoveObject(IUnknown * object);                                      // slot 11
 	virtual HRESULT __stdcall ShowControlPanel();                                                       // slot 12

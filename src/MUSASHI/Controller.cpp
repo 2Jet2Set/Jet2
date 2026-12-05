@@ -605,7 +605,7 @@ HRESULT __stdcall CController::Configure(IUnknown * source, ControllerInit * ini
 			this->records.resize(init->controllers);
 			hr = 1;
 			for (UINT group = 0; group < init->groupCount; group++) {
-				IUnknown * device;
+				CInputDevice * device;
 				ControllerGroup * g = &init->groups[group];
 				hr = ((CInputManager *)source)->FindDevice((void *)g->key, g->kindAndIndex, (IInputDevice * *)&device);
 				if (hr >= 0) {

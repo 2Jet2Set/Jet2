@@ -15,6 +15,7 @@ struct DeviceObjectView;
 struct DIDeviceCaps;
 struct DIDataFormat;
 struct ControllerSetup;
+struct CController;
 
 // What GetTrackerInfo hands out: the type of the device, the size of the state and of the
 // second buffer, and the arrays of the tracker.
@@ -69,7 +70,7 @@ struct __declspec(novtable) IInputManager {
 	virtual HRESULT __stdcall FindDevice(void * key, UINT kindAndIndex, IInputDevice * * out) = 0;   // slot 6: a device
 	virtual HRESULT __stdcall RemoveDevice(IUnknown * device) = 0;
 	virtual HRESULT __stdcall CreateController(void * entry, DWORD * out) = 0;
-	virtual HRESULT __stdcall AddObject(IUnknown * device) = 0;
+	virtual HRESULT __stdcall AddObject(CController * controller) = 0;
 	virtual HRESULT __stdcall GetObjectAt(UINT index, IUnknown * * out) = 0;
 	virtual HRESULT __stdcall RemoveObject(IUnknown * object) = 0;
 	virtual HRESULT __stdcall ShowControlPanel() = 0;

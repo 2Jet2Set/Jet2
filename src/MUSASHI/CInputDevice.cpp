@@ -983,21 +983,18 @@ CInputDevice::CInputDevice(IUnknown * owner)
 
 // Address: 0x00163820
 // Status: matching
-// Quality: stand-in (the wrapper is copied to a second variable inside a bare block, only to share the stack slot of the new expression)
 // Enumeration callback: creates the device-object wrapper and retains successful objects.
-// `kept` (address-taken for push_back) lives in an inner block: VC7 then gives it the stack slot
-// of the new-expression temporary, as the original does; at function scope it gets its own.
+// `kept`, the pointer push_back takes by reference, is declared after `hr`: VC7 then gives it the stack slot
+// of the new-expression temporary, as the original does.
 BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevice * device) {
- CDeviceObject * wrapper = new CDeviceObject(NULL);
  HRESULT hr;
- {
-  DeviceObjectView * kept = (DeviceObjectView *)wrapper;
-  if (wrapper == NULL) hr = E_OUTOFMEMORY;
-  else {
-   hr = wrapper->SetDescription(object);
-   if (hr >= 0) device->objects.push_back(kept);
-   else wrapper->Release();
-  }
+ CDeviceObject * wrapper = new CDeviceObject(NULL);
+ DeviceObjectView * kept = (DeviceObjectView *)wrapper;
+ if (wrapper == NULL) hr = E_OUTOFMEMORY;
+ else {
+  hr = wrapper->SetDescription(object);
+  if (hr >= 0) device->objects.push_back(kept);
+  else wrapper->Release();
  }
  return hr >= 0;
 }

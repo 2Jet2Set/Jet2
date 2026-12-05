@@ -18,7 +18,7 @@ struct CController {
 	virtual ULONG   __stdcall AddRef() { return _InterlockedIncrement((long *)&refCnt); }
 	virtual ULONG   __stdcall Release();                                                           // 0x00163B90
 	virtual HRESULT __stdcall Configure(IUnknown * source, ControllerInit * init);          // 0x00165130
-	virtual HRESULT __stdcall AddDevice(IUnknown * device);                                     // 0x001652E0
+	virtual HRESULT __stdcall AddDevice(CInputDevice * device);                                  // 0x001652E0
 	virtual HRESULT __stdcall GetDevice(DWORD key, UINT kindAndIndex, CInputDevice * * out);    // 0x00164080
 	virtual HRESULT __stdcall RemoveDevice(CInputDevice * device);                                 // 0x00164900
 	virtual HRESULT __stdcall CreateItem(ControllerItemDescription * entry, IUnknown ** out);                    // 0x00163BC0

@@ -683,13 +683,12 @@ LONG g_inputServerLocks_MAYBE = 0;
 
 // Address: 0x00161890
 // Status: matching
-// Quality: stand-in (the interface is pushed through a reference cast to CController *&)
-// Adds a device to the second list, taking a reference.
-HRESULT __stdcall CInputManager::AddObject(IUnknown * device) {
+// Adds a controller to the second list, taking a reference.
+HRESULT __stdcall CInputManager::AddObject(CController * controller) {
 	if (this->directInput != NULL) {
-		if (device != NULL) {
-			device->AddRef();
-			this->controllers.push_back((CController * &)device);
+		if (controller != NULL) {
+			controller->AddRef();
+			this->controllers.push_back(controller);
 			return S_OK;
 		}
 		return E_INVALIDARG;

@@ -510,7 +510,10 @@ functions. The game holds MUSASHI's objects through novtable interfaces.
   function order. `_Insert_n` is instantiated where `push_back` is called, so a split between the two is a wrong object
   boundary.
 - A controller's devices are a `vector<CInputDevice *>` and the input manager's `controllers` a
-  `vector<CController *>`. A manager's
+  `vector<CController *>`, and the methods that add to them take that element type (`AddDevice(CInputDevice *)`,
+  `AddObject(CController *)`): `push_back` of the parameter itself pushes the address of its stack slot, where a
+  converted pointer goes through a temporary. A converted pointer that is pushed is a local declared after `hr`, which
+  then shares the slot of the `new` temporary (AddDeviceObject, 0x163820). A manager's
   sounds and a sound object's media share `vector<CSoundBuffer *>`, or their code wouldn't fold. The two range lists
   are `SilentRange` and `FillRange`, and the sound object's streams and a chunk's children have element types of their
   own.
