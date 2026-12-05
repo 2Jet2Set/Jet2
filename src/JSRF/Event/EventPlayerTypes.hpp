@@ -137,7 +137,7 @@ struct EventEntity {
 	float                   effectFrame;    // a random value up to 15, set when made
 	UINT                    mover;       // 0x68, index in g_loadMovers and g_updateMovers
 	float                   blend;       // 0x6C, weight of the second of two resources that play together
-	void *                  blendedPose;    // made by NewAnimation from the first resource
+	Motion *                blendedPose;    // made by NewAnimation from the first resource
 	struct CClothGrid_MAYBE * firstGrid;   // made by MakeOwnedParts
 	struct CClothGrid_MAYBE * secondGrid;
 	int                     blinkFrames;    // a countdown

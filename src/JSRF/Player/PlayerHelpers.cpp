@@ -2827,7 +2827,7 @@ void CPlayer::EnterEvent() {
 
 // Address: 0x0007FFB0
 // Status: matching
-void CPlayer::SetEventPose(int pose, float blendSeconds, float frame) {
+void CPlayer::SetEventPose(Motion * pose, float blendSeconds, float frame) {
 	this->eventFrame = frame;
 	this->eventAnimation = 0xC3;
 	this->transitionSeconds = blendSeconds;
@@ -2836,7 +2836,7 @@ void CPlayer::SetEventPose(int pose, float blendSeconds, float frame) {
 	} else {
 		this->transitionWeight = 1.0f;
 	}
-	this->eventPose = (Motion *)pose;
+	this->eventPose = pose;
 }
 
 // Address: 0x00080010
@@ -2954,7 +2954,7 @@ void CPlayerHolder::PlayAnimation(int animation) {
 
 // Address: 0x00080110
 // Status: matching
-void CPlayerHolder::SetPose(int pose, float blendSeconds, float frame) {
+void CPlayerHolder::SetPose(Motion * pose, float blendSeconds, float frame) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);

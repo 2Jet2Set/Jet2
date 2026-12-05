@@ -11,6 +11,7 @@ with id +0x08. Its destructor is defined in PlayerHelpers.cpp. */
 
 struct TalkCharRecord;
 struct PlayerModel;
+struct Motion;
 
 struct CPlayerHolder {
 	TalkCharRecord * record;  // 0x04
@@ -21,7 +22,7 @@ struct CPlayerHolder {
 	virtual ~CPlayerHolder();   // expanded into the scalar deleting destructor (0x00084160)
 
 	void     PlayAnimation(int animation);
-	void     SetPose(int pose, float blendSeconds, float frame);
+	void     SetPose(Motion * pose, float blendSeconds, float frame);
 	void     SetPartModels(int model0, int model1, int model2);
 	void     SetReplacementModels(PlayerModel * model0, PlayerModel * model1, PlayerModel * model2);
 	int      IsAnimationDone();

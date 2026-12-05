@@ -2314,7 +2314,6 @@ void CEventPlayer::StepModelState(UINT entityIndex) {
 
 // Address: 0x00022530
 // Status: matching
-// Quality: stand-in (the player file's mesh read at the raw offset 8 through casts, and the pose pointers passed as int)
 // Steps an actor that plays a player model: places the model (PlacePlayerAt)
 // by the position and the angles of the actor, then plays the player
 // animation, blended from two resources when the actor has two, or the voice
@@ -2335,20 +2334,20 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 		actor->player->PlacePlayerAt(&actor->position, angles, actor->speed, 0.0f);
 		if (actor->resource >= 0) {
 			if (actor->secondResource < 0) {
-				actor->player->SetPose((int)this->data->resources[actor->resource], 0.0f, actor->resourceFrame);
+				actor->player->SetPose((Motion *)this->data->resources[actor->resource], 0.0f, actor->resourceFrame);
 				return;
 			}
-			void * file;
+			Progress * file;
 			if (FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0) != NULL) {
-				file = FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0);
+				file = (Progress *)FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0);
 			} else if (FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0) != NULL) {
-				file = FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0);
+				file = (Progress *)FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0);
 			}
 			if (file != NULL) {
-				PoseTreeBlend(*(ProgressMesh **)((BYTE *)file + 8), (Motion *)actor->blendedPose, 0,
+				PoseTreeBlend(file->meshes, actor->blendedPose, 0,
 					(Motion *)this->data->resources[actor->secondResource], actor->secondResourceFrame,
 					(Motion *)this->data->resources[actor->resource], actor->resourceFrame, 1.0f - actor->blend);
-				actor->player->SetPose((int)actor->blendedPose, 0.0f, 0);
+				actor->player->SetPose(actor->blendedPose, 0.0f, 0);
 				return;
 			}
 		} else if (actor->voiceHold_MAYBE < 0) {

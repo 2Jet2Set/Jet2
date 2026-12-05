@@ -934,7 +934,7 @@ struct CPlayer : CPlayerBase {
 	void  setQuantities(int cans, int staminaPercent, int item);
 	void  SaveStart();
 	void  EnterEvent();
-	void  SetEventPose(int pose, float blendSeconds, float frame);
+	void  SetEventPose(Motion * pose, float blendSeconds, float frame);
 	int   HasAnimationFinished();
 	void  DrawPlayer(unsigned phase);
 	struct PlayerModel * model(UINT index) { return this->currentPlayerFiles[index]; }
