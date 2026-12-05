@@ -196,7 +196,6 @@ int __cdecl MenuSelection_MAYBE(UINT textOverlayID_MAYBE) {
 
 // Address: 0x00106FF0
 // Status: matching
-// Quality: stand-in (a point pointer passed on as an int)
 // Points the window of the player playerId (0x4C-0x4F) at the point key of g_pointRegistry:
 // operation picks the call (0 with the point, 1 and 2 with a flag, 3 without).
 void __cdecl UpdatePlayerWindowSprite(UINT playerId, UINT key, UINT operation) {
@@ -209,7 +208,7 @@ void __cdecl UpdatePlayerWindowSprite(UINT playerId, UINT key, UINT operation) {
 				if (point != NULL) {
 					switch (operation) {
 					case 0:
-						window->AddSprite(key, (int)point, FALSE);
+						window->AddSprite(key, (D3DVECTOR *)point, FALSE);
 						break;
 					case 1:
 						window->SetSpriteSpeed(key, TRUE, FALSE);
@@ -236,7 +235,7 @@ void __cdecl UpdateWindowSprite(UINT ActID, UINT key, int point, UINT operation)
 		if (window != NULL) {
 			switch (operation) {
 			case 0:
-				window->AddSprite(key, point, TRUE);
+				window->AddSprite(key, (D3DVECTOR *)point, TRUE);
 				break;
 			case 1:
 				window->SetSpriteSpeed(key, TRUE, TRUE);

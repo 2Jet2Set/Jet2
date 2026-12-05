@@ -144,7 +144,6 @@ CPauseWindow::~CPauseWindow() {
 
 // Address: 0x00111320
 // Status: matching
-// Quality: stand-in (the sprite's alpha override is reached by raw offset 0x58)
 // Draws the frame and animated sprites in passes 0/8; pass 7 sets its depth.
 // The two material outputs are separate DWORDs (an 8-byte array forces an 8-aligned frame) and the
 // saved sprite value is a float (kept in a stack slot shared with them, not in esi).
@@ -180,10 +179,10 @@ void CPauseWindow::DrawListDefault(unsigned pass) {
             PushMatrix();
             SetTranslateTransformed(9.0f, -19.0f, 0.0f);
             Scale(0.5f, 0.5f, 1.0f);
-            float saved = ((float *)this->introSprite)[22];
-            ((float *)this->introSprite)[22] = -1.0f;
+            float saved = this->introSprite->alphaOverride;
+            this->introSprite->alphaOverride = -1.0f;
             this->introSprite->Draw(this->introAnim, this->introFrame);
-            ((float *)this->introSprite)[22] = saved;
+            this->introSprite->alphaOverride = saved;
             PopMatrix();
         }
         g_lightStack.PopPart();

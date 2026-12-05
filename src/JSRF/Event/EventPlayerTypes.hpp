@@ -95,20 +95,12 @@ struct EventEntityRecord {
 	int *    fovValues;       // 0xB8, in degrees
 	UINT *   fovKeys;         // 0xBC
 	int *    fovEased;        // 0xC0
-	union {
-		// Layout: stand-in (the first member of the cue block named a second time through a union)
-		UINT            cueCount;   // count of the sound cues (and of the entries of EventEntity::soundHandles)
-		EventCues   cues;       // 0xC4
-	};
+	EventCues cues;       // 0xC4, count of the sound cues (and of the entries of EventEntity::soundHandles)
 	UINT     lookCount;       // 0xE8, changes of the look values of the actor
 	UINT *   lookFrame;       // 0xEC
 	UINT *   lookSlot;        // 0xF0, index in EventEntity::look
 	int *    lookValue;       // 0xF4
-	union {
-		// Layout: stand-in (the first member of the effect block named a second time through a union)
-		UINT            effectCueCount;   // count of the entries of EventEntity::effectHandles
-		EventEffects effects;   // 0xF8
-	};
+	EventEffects effects;   // 0xF8, count of the entries of EventEntity::effectHandles
 	DWORD    unused_0x118;
 	UINT     voiceCount;      // 0x11C, voice lines of the player model
 	UINT *   voiceStart;      // 0x120, event frame each starts on
@@ -293,9 +285,9 @@ struct EventData {
 	EventResource ** parts;   // 0x9C, by resource
 	EventResourceObject ** extraParts;   // 0xA0, by kind
 	BYTE    pad_0xA4[0xBC - 0xA4];
-	int *   firstLookModels;         // 0xBC, by look: values of the first slot, from 4 on
-	int *   secondLookModels;         // 0xC0, second slot
-	int *   thirdLookModels;         // 0xC4, third slot
+	struct PlayerModel * * firstLookModels;         // 0xBC, by look: values of the first slot, from 4 on
+	struct PlayerModel * * secondLookModels;         // 0xC0, second slot
+	struct PlayerModel * * thirdLookModels;         // 0xC4, third slot
 	BYTE    pad_0xC8[0xD0 - 0xC8];
 	void ** sceneAnimations;         // 0xD0, by resource: the animation file
 	BYTE    pad_0xD4[0xE8 - 0xD4];
@@ -475,9 +467,7 @@ struct TeleporterManagerData {
 #include "../Player/CPlayerHolder.hpp"
 
 // Look indices of the player to the values its model takes (4 each), in .data
-extern int g_eyeParts[4];
-extern int g_mouthParts_MAYBE[4];
-extern int g_headParts_MAYBE[4];
+extern int g_lookParts_MAYBE[3][4];
 
 BOOL StopSound(int handle);
 // Style of a subtitle line to the text box it uses (.rdata)

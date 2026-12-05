@@ -1366,7 +1366,7 @@ void CTrailWalker::ReactToBodyHit() {
 found:
 	int mode = *(int *)&this->points[0].y;
 	if (mode == 0) {
-		g_missionGeometry->ReflectContact(&this->hitDirection, (ColliderResult *)hit, 0.0f, 1.0f);
+		g_missionGeometry->ReflectContact(&this->hitDirection, hit, 0.0f, 1.0f);
 		if (this->hitDirection.x != 0.0f || this->hitDirection.z != 0.0f) {
 			this->hitDirection.y = 0.0f;
 			vNormalized(&this->hitDirection, &this->hitDirection);

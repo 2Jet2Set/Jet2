@@ -20,8 +20,8 @@ inline void CSparks::Exec1Event() {
 }
 
 inline void CSparks::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->drawEnabled_MAYBE != 0) {
+	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+	if (action == NULL || action->ready_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
 }

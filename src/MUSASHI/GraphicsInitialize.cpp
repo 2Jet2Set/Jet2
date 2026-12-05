@@ -509,7 +509,7 @@ DWORD __stdcall CMGameGL::getManyThings(UINT type, void * outOrIndex) {
 	D3DSurface * surface = NULL;
 	D3DVECTOR4 doubled;
 	switch (type) {
-	case 0: return g_direct3D;
+	case 0: return (DWORD)g_direct3D;
 	case 1: D3DDevice_AddRef(); return g_device;
 	case 2:
 		D3DDevice_GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &surface);
@@ -554,7 +554,7 @@ HRESULT __stdcall CMGameGL::Initialize(MGLCLASS * params) {
 		if (recreating == 0) {
 			result = this->InitializeLibraries(params);
 			if (result < 0) goto failed;
-			g_direct3D = (DWORD)Direct3DCreate8(0);
+			g_direct3D = Direct3DCreate8(0);
 			result = 0x80004005;
 			g_gameGL = this;
 			this->backBufferFormat = this->FindDisplayFormat(params);
@@ -632,7 +632,7 @@ DWORD g_device = 0;
 CMGameGL * g_gameGL = 0;
 
 // Address: 0x002650DC
-DWORD g_direct3D = 0;
+IDirect3D8 * g_direct3D = NULL;
 
 // Address: 0x002650E0
 DWORD g_recreating = 0;

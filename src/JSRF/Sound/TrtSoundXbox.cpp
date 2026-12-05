@@ -149,7 +149,7 @@ BOOL CTrtSoundXbox::StopBankSound(UINT id, UINT index) {
 
 // Address: 0x00117FC0
 // Status: matching
-// Quality: stand-in (a goto over the default front, and the position copied to listener as DWORDs through casts)
+// Quality: stand-in (a goto over the default front)
 // Sets up the listener from the player camera (action id 0x4C): the position, and the front
 // as the normalized difference of the target and the position (0, 0, 1 when the camera does
 // not exist or the vectors coincide).
@@ -170,18 +170,15 @@ void CTrtSoundXbox::SetListenerFromCamera() {
 	}
 	this->listener3D.vOrientFront.z = 1.0f;
 done:
-	DWORD x = *(DWORD *)&this->listener3D.vPosition.x;
-	DWORD y = *(DWORD *)&this->listener3D.vPosition.y;
-	DWORD z = *(DWORD *)&this->listener3D.vPosition.z;
 	this->listener3D.vOrientTop.y = 1.0f;
-	*(DWORD *)&this->listener.x = x;
-	*(DWORD *)&this->listener.y = y;
-	*(DWORD *)&this->listener.z = z;
+	this->listener.x = this->listener3D.vPosition.x;
+	this->listener.y = this->listener3D.vPosition.y;
+	this->listener.z = this->listener3D.vPosition.z;
 }
 
 // Address: 0x00118090
 // Status: matching
-// Quality: stand-in (a goto over the default front, and the position copied to listener as DWORDs through casts)
+// Quality: stand-in (a goto over the default front)
 // SetListenerFromCamera for the camera of the event (action id 0x1DDC).
 void CTrtSoundXbox::SetListenerFromEvent() {
 	CDrawBase * camera = (CDrawBase *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -200,13 +197,10 @@ void CTrtSoundXbox::SetListenerFromEvent() {
 	}
 	this->listener3D.vOrientFront.z = 1.0f;
 done:
-	DWORD x = *(DWORD *)&this->listener3D.vPosition.x;
-	DWORD y = *(DWORD *)&this->listener3D.vPosition.y;
-	DWORD z = *(DWORD *)&this->listener3D.vPosition.z;
 	this->listener3D.vOrientTop.y = 1.0f;
-	*(DWORD *)&this->listener.x = x;
-	*(DWORD *)&this->listener.y = y;
-	*(DWORD *)&this->listener.z = z;
+	this->listener.x = this->listener3D.vPosition.x;
+	this->listener.y = this->listener3D.vPosition.y;
+	this->listener.z = this->listener3D.vPosition.z;
 }
 
 // Address: 0x00118170

@@ -568,23 +568,6 @@ CController::CController(IUnknown * owner)
  _InterlockedIncrement(&g_inputObjectCount);
 }
 
-// The caller's description of the controllers (0x114 bytes): the count of controllers, the name
-// and the groups of inputs wanted, each a list of item descriptions (CControllerItem.hpp).
-struct ControllerGroup {
-	DWORD unused_0x00;
-	DWORD key;           // the first argument of slot 6 of the device source
-	DWORD kindAndIndex;           // the second
-	UINT  itemCount;          // 0x0C
-	ControllerItemDescription * items; // 0x10 itemCount descriptions
-};
-struct ControllerInit {
-	DWORD dwSize;             // 0x114
-	int   controllers;        // 0x04
-	UINT  groupCount;         // 0x08
-	ControllerGroup * groups;   // 0x0C
-	char  name[0x104];        // 0x10
-};
-
 // Address: 0x00165090
 // Status: matching
 // Slot 8: adds an item (with a reference of its own) to the list at the back.

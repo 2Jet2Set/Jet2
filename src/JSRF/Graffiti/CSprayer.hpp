@@ -8,7 +8,7 @@ and a helper object, derived from CMissionComponent_MAYBE.
 #ifndef CSPRAYER_HPP
 #define CSPRAYER_HPP
 
-#include "../Actor/CPathEnemy.hpp" // EnemyModel, EnemyContact, AddManagerPoint
+#include "../Actor/CPathEnemy.hpp" // EnemyModel, ColliderResult, AddManagerPoint
 #include "../Actor/CRouteWalker.hpp" // CMissionComponent_MAYBE, CFlock
 #include "../Mission/MissionObjectManager.hpp" // MissionRecord, g_missionPlayer, g_missionGeometry
 #include "../Stage/CSysTagManager.hpp" // CEffectManager

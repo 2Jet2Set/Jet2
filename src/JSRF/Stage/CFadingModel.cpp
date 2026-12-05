@@ -133,7 +133,7 @@ inline void CFadingModel::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4850
 // Status: matching
-// Quality: stand-in (the model comes through a chain of casts over the enemy file, and the heading is stored through a float cast of an int member)
+// Quality: stand-in (the model comes through a chain of casts over the enemy file)
 // A particle at the position that moves along the direction (turned a
 // quarter either way by the parity of the position).
 CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, float heading_MAYBE)
@@ -142,7 +142,7 @@ CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG
 	this->position = *position;
 	this->tilt_MAYBE = 0;
 	this->spin_MAYBE = 0;
-	*(float *)&this->heading_MAYBE = heading_MAYBE;
+	this->heading_MAYBE = heading_MAYBE;
 	this->speed = 0.46296296f;
 	this->gravity = 0.8333333f;
 	this->life = 1.0f;
@@ -188,7 +188,7 @@ void CBouncingParticle::Exec0Default() {
 void CBouncingParticle::DrawListDefault(unsigned phase) {
 	if (this->life > 0.0f) {
 		SetTranslateTransformedCoord(&this->position.x);
-		RotateY(this->heading_MAYBE);
+		RotateY(*(int *)&this->heading_MAYBE);
 		RotateY(this->spin_MAYBE);
 		RotateY(this->tilt_MAYBE);
 		switch (phase) {

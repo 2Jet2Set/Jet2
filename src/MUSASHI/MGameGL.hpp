@@ -91,7 +91,7 @@ extern MaterialSlot * g_materialSlots;           // the material slots; g_materi
 extern UINT           g_materialSlotCount;           // their number
 extern DWORD          g_caps[53];
 extern DWORD          g_device;
-extern DWORD          g_direct3D;
+extern IDirect3D8 *      g_direct3D;
 extern D3DCOLOR       g_clearColour;          // 0x00264C14
 extern DWORD          g_selectedShader_MAYBE;           // the vertex shader handle set last (cleared by the shader calls)
 extern DWORD          g_currentShader_MAYBE;           // its copy
@@ -169,7 +169,7 @@ struct CWrappedBuffer : CBufferBase {
 	// Layout: stand-in (the graphics object is taken as a void pointer and its counters reached at the raw offset 4)
 	CWrappedBuffer(void * graphics) {
 		if (graphics != NULL) {
-			g_perfCounters = (BYTE *)graphics + 4;
+			g_perfCounters = (SGraphicsPerformanceCounters *)((BYTE *)graphics + 4);
 		}
 	}
 	~CWrappedBuffer() {}

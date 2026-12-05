@@ -4358,7 +4358,7 @@ extern DWORD g_device;
 
 extern CMGameGL * g_gameGL;
 
-extern DWORD g_direct3D;
+extern IDirect3D8 * g_direct3D;
 
 extern float g_someMin;
 // Address: 0x0022E6AC

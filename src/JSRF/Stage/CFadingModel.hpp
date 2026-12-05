@@ -57,7 +57,7 @@ struct CBouncingParticle : CActBase {
 	D3DVECTOR      position;   // 0x44
 	D3DVECTOR      velocity;   // 0x50
 	int            spin_MAYBE;   // 0x5C, angles for the draw
-	int            heading_MAYBE;   // 0x60
+	float          heading_MAYBE;   // 0x60
 	int            tilt_MAYBE;   // 0x64
 	float          speed;      // 0x68
 	float          gravity;    // 0x6C

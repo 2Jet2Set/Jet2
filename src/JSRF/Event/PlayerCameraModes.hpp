@@ -142,16 +142,4 @@ struct ScreenQuadVertex {
 	float v_MAYBE;  // 0x14
 };
 
-// The vertices the fade passes use (the quad at 0x00215458 has 0x1C bytes a
-// vertex, the one at 0x002154C8 and the overlay at 0x00215740 have 0x18)
-struct BoostQuadVertexView {
-	float x;
-	float y;
-	float z;
-	float u0;
-	float v0;
-	float u1;
-	float v1;
-};
-
 #endif

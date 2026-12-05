@@ -118,7 +118,7 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 		tag->marks[i].paintState3_MAYBE = 0;
 	}
 	if (binData->pointsAndNormal.p != NULL) {
-		tag->transformedPoints = cursor;
+		tag->transformedPoints = (TagPointBlock *)cursor;
 		cursor += 0x50;
 	}
 	if (binData->secondVolume.p != NULL) {
@@ -384,7 +384,6 @@ void CSysTagManager::calledDuringExec() {
 
 // Address: 0x0003EA80
 // Status: matching
-// Quality: stand-in (the points and the normal are reached at byte offsets 0xC and 0x3C)
 void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 	TagData * data = tag->data;
 	TransformVolume((D3DVECTOR *)&tag->volume, (D3DVECTOR *)&data->volume);
@@ -394,12 +393,12 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 		TransformVertex(&tag->marks[i].cameraPosition.x, &((TagMarkSource *)data->marks.offset.p)[i].cameraPosition.x);
 	}
 	if (tag->transformedPoints != NULL) {
-		UINT offset = 0;
+		UINT i = 0;
 		do {
-			TransformVertex((float *)((BYTE *)tag->transformedPoints + offset), (float *)((BYTE *)data->pointsAndNormal.p + offset));
-			offset += 0xC;
-		} while (offset < 0x3C);
-		TransformNormal((float *)((BYTE *)tag->transformedPoints + 0x3C), (float *)((BYTE *)data->pointsAndNormal.p + 0x3C));
+			TransformVertex(&tag->transformedPoints->points[i].x, &((TagPointBlock *)data->pointsAndNormal.p)->points[i].x);
+			i++;
+		} while (i < 5);
+		TransformNormal(&tag->transformedPoints->normal.x, &((TagPointBlock *)data->pointsAndNormal.p)->normal.x);
 	}
 	if (tag->secondVolume != NULL) {
 		TransformVolume((D3DVECTOR *)tag->secondVolume, (D3DVECTOR *)((TagVolume *)data->secondVolume.p));

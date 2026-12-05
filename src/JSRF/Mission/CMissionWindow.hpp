@@ -137,7 +137,7 @@ struct CMissionWindow : CActBase {
 	int  IsClearScreenGone();
 	int  MenuClosedEntry();
 	void CloseClearAndMenu();
-	void AddSprite(UINT key, int point, BOOL kind);
+	void AddSprite(UINT key, D3DVECTOR * point, BOOL kind);
 	void RemoveSprites(UINT key, BOOL kind);
 	void SetSpriteSpeed(UINT key, BOOL pace, BOOL kind);
 	int  IsSpriteOn(UINT id);

@@ -258,12 +258,12 @@ void CHiddenBird_MAYBE::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR left;
 	D3DVECTOR side;
-	for (EnemyContact * hit = this->hits; hit != NULL; hit = hit->next) {
-		if (hit->kind == 0) {
+	for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+		if (hit->otherType == 0) {
 			if (this->owner->flags & 1) {
 				this->owner->flags |= 0x800;
 			}
-			g_missionGeometry->ReflectContact(&this->direction, (ColliderResult *)hit, 0.1f, 1.0f);
+			g_missionGeometry->ReflectContact(&this->direction, hit, 0.1f, 1.0f);
 			if (this->direction.x != 0.0f || this->direction.z != 0.0f) {
 				this->direction.y = 0.0f;
 				vNormalized(&this->direction, &this->direction);
@@ -322,7 +322,7 @@ void CHiddenBird_MAYBE::HandleContacts() {
 			PopMatrix();
 			return;
 		}
-		if (hit->kind == 1) {
+		if (hit->otherType == 1) {
 			vProd(&this->direction, &hit->normal, hit->depth * -0.5f);
 			this->drawPosition.x += this->direction.x;
 			this->drawPosition.z += this->direction.z;

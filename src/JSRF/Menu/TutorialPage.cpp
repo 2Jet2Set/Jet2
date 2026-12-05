@@ -73,7 +73,6 @@ CTutorialPage::CTutorialPage(CActBase * parent, eACTID index, UINT bitfieldValue
 
 // Address: 0x0011D740
 // Status: matching
-// Quality: stand-in (the sprite's alpha override is reached by raw offset 0x58)
 void CTutorialPage::DrawListDefault(unsigned pass) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (pass) {
@@ -123,11 +122,11 @@ void CTutorialPage::DrawListDefault(unsigned pass) {
 					Scale(scale, scale, 0.0f);
 				}
 				if (this->flash < 1.0f) {
-					((float *)this->sprites[pick])[22] = this->flash;
+					this->sprites[pick]->alphaOverride = this->flash;
 				}
 				this->sprites[pick]->Draw(NULL, 0.0f);
 				if (this->flash < 1.0f) {
-					((float *)this->sprites[pick])[22] = -1.0f;
+					this->sprites[pick]->alphaOverride = -1.0f;
 				}
 				PopMatrix();
 			}

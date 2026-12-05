@@ -335,8 +335,8 @@ void CPathEnemy::AimAtWanderPoint() {
 void CPathEnemy::MarkGroundHit() {
 	UINT flags = this->flags;
 	if (!(flags & 4)) {
-		for (EnemyContact * hit = this->hits; hit != NULL; hit = hit->next) {
-			if (hit->kind == 0) {
+		for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+			if (hit->otherType == 0) {
 				this->flags = flags | 4;
 				return;
 			}

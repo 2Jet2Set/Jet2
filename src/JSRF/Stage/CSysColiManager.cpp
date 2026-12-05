@@ -861,20 +861,17 @@ ObjectGrindPathNode * CSysColiManager::FindGrindPathNode(UINT id) {
 
 // Address: 0x000179E0
 // Status: matching
-// Quality: stand-in (the hit is a row of ints with its two floats stored through int casts)
 // Adds a hit (up to four) to the node of an object.
-// CPlayer's call at 0x904BB identifies the two float fields and the final BOOL.
-// The flat record stores their bits directly, as the original integer moves do.
-void CSysColiManager::AddHit(UINT id, int a, int b, float c, float d, BOOL e) {
+void CSysColiManager::AddHit(UINT id, int actId, int segment, float t, float radius, BOOL forward) {
 	for (ObjectGrindPathNode * node = (ObjectGrindPathNode *)this->objectGrindPathLists[id & 0xFF]; node != NULL; node = node->bucketNext) {
 		if (node->id == id) {
 			if (node->hitCnt < 4) {
-				int * hit = node->hits[node->hitCnt];
-				hit[0] = a;
-				hit[1] = b;
-				hit[2] = *(int *)&c;
-				hit[3] = *(int *)&d;
-				hit[4] = e;
+				ObjectGrindPathNodeHit * hit = &node->hits[node->hitCnt];
+				hit->actId = actId;
+				hit->segment = segment;
+				hit->t = t;
+				hit->radius = radius;
+				hit->forward = forward;
 				node->hitCnt++;
 			}
 			return;

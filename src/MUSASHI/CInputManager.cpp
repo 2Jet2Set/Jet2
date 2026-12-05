@@ -6,6 +6,7 @@ twice; the code folds and each second exception table stays in the image, ahead 
 
 #include "fold_CInputManager.h"
 #include "CManagerFactory.hpp"
+#include "ControllerItemTypes.hpp"
 
 // SameIID: the pointers, then 16 bytes (the compiler expands the comparison to repe cmpsd)
 static inline bool SameIID(const IID * a, const IID * b);
@@ -822,7 +823,7 @@ HRESULT __stdcall CInputManager::CreateControllers(ControllerSetup * setup) {
 				}
 			}
 			for (UINT i = 0; i < setup->count; i++) {
-				hr = this->CreateController(setup->entries + i * 0x114, (DWORD *)&this->controllers[i]);
+				hr = this->CreateController(&setup->entries[i],(DWORD *)&this->controllers[i]);
 				if (hr < 0) {
 					break;
 				}

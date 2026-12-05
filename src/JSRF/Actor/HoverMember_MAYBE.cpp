@@ -650,9 +650,9 @@ void CHoverMember_MAYBE::State18() {
 // turns to the new direction and starts the hit effects and sounds; with
 // nothing to bounce off it clears the bit 0x800000 of the flags.
 void CHoverMember_MAYBE::BounceOffStage() {
-	for (EnemyContact * hit = (EnemyContact *)this->sphereQuery.results; hit != NULL; hit = hit->next) {
-		if (hit->kind == 0) {
-			g_missionGeometry->ReflectContact(&this->moveDirection, (ColliderResult *)hit, 0.0f, 1.0f);
+	for (ColliderResult * hit = this->sphereQuery.results; hit != NULL; hit = hit->next) {
+		if (hit->otherType == 0) {
+			g_missionGeometry->ReflectContact(&this->moveDirection, hit, 0.0f, 1.0f);
 			if (this->moveDirection.x != 0.0f || this->moveDirection.z != 0.0f) {
 				this->moveDirection.y = 0.0f;
 				vNormalized(&this->moveDirection, &this->moveDirection);

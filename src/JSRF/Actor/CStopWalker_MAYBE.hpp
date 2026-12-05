@@ -21,16 +21,6 @@ Motion * NewAnimation(Motion * anim, UINT frames);
 // The action CTrailEffect that MakeTrailAction makes is declared in CTrailEffect.hpp
 int __cdecl MakeTrailAction(D3DVECTOR * a, D3DVECTOR * b);
 
-// A contact of the collider (the list that the query leaves in its results)
-// Layout: stand-in (a padded view of the collider result, cast to and from ColliderResult)
-struct ColliderContact {
-	UINT                  kind;      // 0x00, 0 for the contacts that push the owner
-	BYTE                  pad_0x04[0x24];
-	float                 depth;     // 0x28
-	D3DVECTOR             normal;    // 0x2C
-	ColliderContact * next;      // 0x38
-};
-
 // A point of the list that the machine follows (0x18 bytes)
 struct RoutePoint {
 	D3DVECTOR   position; // 0x00

@@ -14,6 +14,7 @@ places it among the methods.
 #include "../Mission/CMission.hpp" // CPlayerSlots
 #include "../Player/CPlayer.hpp" // CPlayerInput, CPlayer, ColliderSphere
 #include "../Effect/CLensFlare.hpp" // AABB, CollisionQuery
+#include "CSysTagManager.hpp" // CStageObjectManager
 #include "../../MUSASHI/MMatrix.hpp"
 
 // Record of the stage object file (FileGet type 6, kind 5, 0x40 bytes) that
@@ -97,13 +98,6 @@ struct CFallingStageObjects : CActBase {
 	BOOL CheckAtRest(UINT index);
 	void SetFlags(UINT index, UINT which, UINT mask, BOOL set);
 	void Throw(UINT index, UINT unused, D3DVECTOR * direction);
-};
-
-// The action of eACTID 0xEB, as far as the inline event functions read it
-// Layout: stand-in (a padded view of the stage object manager for one member)
-struct StageObjectManagerView : CActBase {
-	BYTE  pad_0x44[0xA4 - 0x44];
-	DWORD drawEnabled_MAYBE;
 };
 
 #include "../../MUSASHI/CurveBase.hpp"

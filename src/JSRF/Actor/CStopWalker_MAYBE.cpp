@@ -849,19 +849,19 @@ void CStopWalker_MAYBE::State6() {
 // Pushes the owner out of the contact of the collider (or, when it hits a wall
 // at speed, turns it into the state of a fall).
 void CStopWalker_MAYBE::PushOutOfContact() {
-	ColliderContact * contact = (ColliderContact *)this->sphereQuery.results;
+	ColliderResult * contact = this->sphereQuery.results;
 	if (contact == NULL) {
 		return;
 	}
 	do {
-		if (contact->kind == 0) {
+		if (contact->otherType == 0) {
 			goto found;
 		}
 		contact = contact->next;
 	} while (contact != NULL);
 	return;
 found:
-	g_missionGeometry->ReflectContact(&this->direction, (ColliderResult *)contact, 0.0f, 1.0f);
+	g_missionGeometry->ReflectContact(&this->direction, contact, 0.0f, 1.0f);
 	if (this->direction.x == 0.0f && this->direction.z == 0.0f) {
 		goto push;
 	}

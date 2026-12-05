@@ -858,12 +858,12 @@ void CPathEnemy::Vanish_MAYBE() {
 // Address: 0x000C8D30
 // Status: matching
 void CPathEnemy::Bounce() {
-	EnemyContact * hit = this->hits;
+	ColliderResult * hit = this->hits;
 	if (hit == NULL) {
 		return;
 	}
 	for (; hit != NULL; hit = hit->next) {
-		if (hit->kind == 9) {
+		if (hit->otherType == 9) {
 			goto found;
 		}
 	}
@@ -875,7 +875,7 @@ found:
 	vInverse(direction, &hit->normal);
 	this->direction.y = 0.0f;
 	if (this->direction.x == 0.0f && this->direction.z == 0.0f) {
-		vInverse(direction, &hit->point);
+		vInverse(direction, &hit->selfOffset);
 	} else {
 		vNormalized(direction, direction);
 	}
@@ -922,13 +922,13 @@ void CPathEnemy::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR forward;
 	D3DVECTOR cross;
-	for (EnemyContact * hit = this->hits; hit != NULL; hit = hit->next) {
-		if (hit->kind == 0) {
+	for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+		if (hit->otherType == 0) {
 			CFlock * owner = this->owner;
 			if (owner->flags & 1) {
 				owner->flags |= 0x800;
 			}
-			g_missionGeometry->ReflectContact(&this->direction, (ColliderResult *)hit, 0.1f, 1.0f);
+			g_missionGeometry->ReflectContact(&this->direction, hit, 0.1f, 1.0f);
 			if (this->direction.x != 0.0f || this->direction.z != 0.0f) {
 				this->direction.y = 0.0f;
 				vNormalized(&this->direction, &this->direction);
@@ -946,12 +946,12 @@ void CPathEnemy::HandleContacts() {
 			this->drawPosition.z = this->direction.z + this->drawPosition.z;
 			break;
 		}
-		if (hit->kind == 1) {
+		if (hit->otherType == 1) {
 			vProd(&this->direction, &hit->normal, hit->depth * -0.5f);
 			this->drawPosition.x = this->drawPosition.x + this->direction.x;
 			this->drawPosition.z = this->direction.z + this->drawPosition.z;
-		} else if (hit->kind == 2) {
-			g_missionGeometry->ReflectContact(&this->direction, (ColliderResult *)hit, 0.5f, 0.5f);
+		} else if (hit->otherType == 2) {
+			g_missionGeometry->ReflectContact(&this->direction, hit, 0.5f, 0.5f);
 			if (this->direction.x != 0.0f || this->direction.y != 0.0f || this->direction.z != 0.0f) {
 				speed = vNormalizedEx(&this->direction, &this->direction);
 			}

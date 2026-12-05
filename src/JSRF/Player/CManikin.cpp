@@ -341,7 +341,7 @@ void CManikin::Animation12() {
 // The knock from ahead: the speed and the rise by the rates of the hit (state 2
 // below 1.1574074f, state 3 above it) and the heading toward the velocity. Only
 // the second can happen: the caller picks this path for speeds above 1.3888888f.
-void CManikin::TurnAhead(EnemyContact * hit) {
+void CManikin::TurnAhead(ColliderResult * hit) {
 	int angles[3];
 	if (this->owner->speed < 1.1574074f) {
 		this->owner->speed = this->owner->speed * 0.7f;
@@ -361,7 +361,7 @@ void CManikin::TurnAhead(EnemyContact * hit) {
 
 // Address: 0x000E5B20
 // Status: matching
-void CManikin::TurnBehind(EnemyContact * hit) {
+void CManikin::TurnBehind(ColliderResult * hit) {
 	int angles[3];
 	D3DVECTOR inverse;
 	if (this->owner->speed < 1.1574074f) {
@@ -383,7 +383,7 @@ void CManikin::TurnBehind(EnemyContact * hit) {
 
 // Address: 0x000E5BC0
 // Status: matching
-void CManikin::TurnSideBehind(EnemyContact * hit) {
+void CManikin::TurnSideBehind(ColliderResult * hit) {
 	int angles[3];
 	D3DVECTOR inverse;
 	if (this->owner->speed < 1.1574074f) {
@@ -403,7 +403,7 @@ void CManikin::TurnSideBehind(EnemyContact * hit) {
 
 // Address: 0x000E5C50
 // Status: matching
-void CManikin::TurnSideAhead(EnemyContact * hit) {
+void CManikin::TurnSideAhead(ColliderResult * hit) {
 	int angles[3];
 	if (this->owner->speed < 1.1574074f) {
 		this->owner->speed = this->owner->speed * 0.7f;
@@ -740,9 +740,9 @@ void CManikin::KnockSideAhead() {
 // the velocity is the slide along it, and the state is picked from the turn
 // it makes with the heading of the object.
 void CManikin::ReactToContact() {
-	EnemyContact * hit = (EnemyContact *)this->body.results;
+	ColliderResult * hit = this->body.results;
 	while (hit != NULL) {
-		if (hit->kind == 0) {
+		if (hit->otherType == 0) {
 			break;
 		}
 		hit = hit->next;
@@ -750,7 +750,7 @@ void CManikin::ReactToContact() {
 	if (hit == NULL) {
 		return;
 	}
-	g_missionGeometry->ReflectContact(&this->velocity, (ColliderResult *)hit, 0.0f, 1.0f);
+	g_missionGeometry->ReflectContact(&this->velocity, hit, 0.0f, 1.0f);
 	BOOL slide = TRUE;
 	float speed;
 	D3DVECTOR forward;

@@ -11,8 +11,8 @@ between the methods, and the scalar deleting destructor last.
 
 // Slot 6: folded into the identical body at 0x000AE660 (CClothStageObject)
 void CSwingDoors_MAYBE::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->drawEnabled_MAYBE != 0) {
+	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+	if (action == NULL || action->ready_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
 }

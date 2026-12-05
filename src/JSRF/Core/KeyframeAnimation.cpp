@@ -445,14 +445,11 @@ void SampleCameraAnim(const CameraBlock * in, CameraAnim * anim, float frame, Ca
 
 // Address: 0x0005DF50
 // Status: matching
-// Quality: stand-in (the stepped frame copied as a DWORD through casts)
-// The stepped frame is copied to *frame as a dword through its stack slot
-// (fstp, mov eax, mov [ecx]), and each branch converts the frame count itself.
 // Advances frame by step. Without clamp it wraps into 0 to frames and returns
 // FALSE. With clamp it stops at the last frame or at 0 and returns TRUE then.
 BOOL AdvanceFrame(CameraAnim * anim, float * frame, float step, BOOL clamp) {
 	step += *frame;
-	*(DWORD *)frame = *(DWORD *)&step;
+	*frame = step;
 	if (clamp == 0) {
 		float length = (float)anim->frames;
 		if (step >= length) {

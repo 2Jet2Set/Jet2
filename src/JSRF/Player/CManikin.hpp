@@ -9,7 +9,7 @@ object (0xD4).
 #ifndef CMANIKIN_HPP
 #define CMANIKIN_HPP
 
-#include "../Actor/CPathEnemy.hpp" // EnemyModel, EnemyContact, AddManagerPoint
+#include "../Actor/CPathEnemy.hpp" // EnemyModel, ColliderResult, AddManagerPoint
 #include "../Actor/CRouteWalker.hpp" // CMissionComponent_MAYBE, CFlock
 #include "../Mission/MissionObjectManager.hpp" // MissionRecord, g_missionPlayer, g_missionGeometry
 #include "../Stage/CSysTagManager.hpp" // g_lpTagManager, TagData
@@ -83,10 +83,10 @@ struct CManikin : CMissionComponent_MAYBE {
 	void Animation11();
 	void Animation12();
 	// The turns that pick the state from the contact (0x000E6590)
-	void TurnAhead(EnemyContact * hit);
-	void TurnBehind(EnemyContact * hit);
-	void TurnSideBehind(EnemyContact * hit);
-	void TurnSideAhead(EnemyContact * hit);
+	void TurnAhead(ColliderResult * hit);
+	void TurnBehind(ColliderResult * hit);
+	void TurnSideBehind(ColliderResult * hit);
+	void TurnSideAhead(ColliderResult * hit);
 	void QueueQueries();
 	BOOL PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position);
 	void KnockAheadSlow();

@@ -169,7 +169,7 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 
 // Address: 0x00155A60
 // Status: matching
-// Quality: stand-in (the allocation's flags and size are numbers where GPTR and the size of the capability block are plainly meant, and the Direct3D object is kept in a DWORD)
+// Quality: stand-in (the allocation's flags and size are numbers where GPTR and the size of the capability block are plainly meant)
 // The block has a single exit (`result != NULL ? result : -1`) and the library-in-use return is
 // a separate `return -1` after it. Merged returns (an early `if (...) return -1`, or a shared
 // final `return -1`) make VC7 push edi before the first branch instead of inside the block.
@@ -179,14 +179,14 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 MGLCaps * __stdcall CMGameGL::getCapabilities(DWORD unused) {
 	if (g_direct3D == 0) {
 		MGLCaps * result = NULL;
-		g_direct3D = (DWORD)Direct3DCreate8(0);
+		g_direct3D = Direct3DCreate8(0);
 		if (g_direct3D != 0) {
 			UINT count = 0;
-			EnumerateDisplayModes((void *)g_direct3D, CountDisplayMode, &count);
+			EnumerateDisplayModes(g_direct3D, CountDisplayMode, &count);
 			if (count != 0) {
 				MGLCaps * caps = (MGLCaps *)GlobalAlloc(0x40, count * 4 + 0xDC);
 				if (caps != NULL) {
-					EnumerateDisplayModes((void *)g_direct3D, PackDisplayMode, caps->modes);
+					EnumerateDisplayModes(g_direct3D, PackDisplayMode, caps->modes);
 					caps->modeCount = count;
 					if (Direct3D_GetDeviceCaps(0, D3DDEVTYPE_HAL, caps) >= 0) result = caps;
 					else GlobalFree(caps);
@@ -202,8 +202,6 @@ MGLCaps * __stdcall CMGameGL::getCapabilities(DWORD unused) {
 // The vtable slots below are members of CBufferBase, the base of the three buffer classes
 // (0x001E10E8, 0x001E1150, 0x001E11B8). g_perfCounters points at the performance counters
 // of the graphics object (frameTriangleCnt, then the count of draw calls).
-// Layout: stand-in (a cast macro over an untyped pointer that plainly has the counters' type)
-#define MGL_COUNTERS ((SGraphicsPerformanceCounters *)g_perfCounters)
 
 // Address: 0x00155B20
 // Status: matching
@@ -231,8 +229,8 @@ HRESULT __stdcall CBufferBase::SelectVertexShader() {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferStrip() {
 	UINT triangles = this->vertexCount - 2;
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_TRIANGLESTRIP, 0, triangles + 2);
 	return 0;
 }
@@ -241,8 +239,8 @@ HRESULT __stdcall CBufferBase::DrawBufferStrip() {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferTriangles() {
 	UINT triangles = this->vertexCount / 3;
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_TRIANGLELIST, 0, triangles * 3);
 	return 0;
 }
@@ -250,8 +248,8 @@ HRESULT __stdcall CBufferBase::DrawBufferTriangles() {
 // Address: 0x00155C00
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawTriangleStrip(UINT triangles) {
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_TRIANGLESTRIP, 0, triangles + 2);
 	return 0;
 }
@@ -259,8 +257,8 @@ HRESULT __stdcall CBufferBase::DrawTriangleStrip(UINT triangles) {
 // Address: 0x00155C30
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawTriangleList(UINT triangles) {
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_TRIANGLELIST, 0, triangles * 3);
 	return 0;
 }
@@ -268,8 +266,8 @@ HRESULT __stdcall CBufferBase::DrawTriangleList(UINT triangles) {
 // Address: 0x00155C70
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferQuads() {
-	MGL_COUNTERS->frameTriangleCnt += this->vertexCount >> 2;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += this->vertexCount >> 2;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_QUADLIST, 0, this->vertexCount);
 	return 0;
 }
@@ -277,8 +275,8 @@ HRESULT __stdcall CBufferBase::DrawBufferQuads() {
 // Address: 0x00155CB0
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawQuadList(UINT quads) {
-	MGL_COUNTERS->frameTriangleCnt += quads;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += quads;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_QUADLIST, 0, quads * 4);
 	return 0;
 }
@@ -287,8 +285,8 @@ HRESULT __stdcall CBufferBase::DrawQuadList(UINT quads) {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferLineStrip() {
 	UINT lines = this->vertexCount - 1;
-	MGL_COUNTERS->frameTriangleCnt += lines;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += lines;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_LINESTRIP, 0, lines + 1);
 	return 0;
 }
@@ -297,8 +295,8 @@ HRESULT __stdcall CBufferBase::DrawBufferLineStrip() {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferLines() {
 	UINT lines = this->vertexCount >> 1;
-	MGL_COUNTERS->frameTriangleCnt += lines;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += lines;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_LINELIST, 0, lines * 2);
 	return 0;
 }
@@ -307,8 +305,8 @@ HRESULT __stdcall CBufferBase::DrawBufferLines() {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferPoints() {
 	UINT points = this->vertexCount;
-	MGL_COUNTERS->frameTriangleCnt += points;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += points;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_POINTLIST, 0, points);
 	return 0;
 }
@@ -316,8 +314,8 @@ HRESULT __stdcall CBufferBase::DrawBufferPoints() {
 // Address: 0x00155DA0
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawLineStrip(UINT lines) {
-	MGL_COUNTERS->frameTriangleCnt += lines;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += lines;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_LINESTRIP, 0, lines + 1);
 	return 0;
 }
@@ -325,8 +323,8 @@ HRESULT __stdcall CBufferBase::DrawLineStrip(UINT lines) {
 // Address: 0x00155DD0
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawLineList(UINT lines) {
-	MGL_COUNTERS->frameTriangleCnt += lines;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += lines;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_LINELIST, 0, lines * 2);
 	return 0;
 }
@@ -334,8 +332,8 @@ HRESULT __stdcall CBufferBase::DrawLineList(UINT lines) {
 // Address: 0x00155E00
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawPointList(UINT points) {
-	MGL_COUNTERS->frameTriangleCnt += points;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += points;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_DrawVertices(D3DPT_POINTLIST, 0, points);
 	return 0;
 }
@@ -381,8 +379,8 @@ DWORD __stdcall CBufferBase::GetBufferProperty(UINT query) {
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferIndexedTriangles() {
 	UINT triangles = this->triangleCount;
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLELIST, triangles * 3, MGL_INDEX_DATA);
 	return 0;
@@ -391,8 +389,8 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedTriangles() {
 // Address: 0x00155F40
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawIndexedTriangleList(UINT triangles, UINT firstIndex) {
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLELIST, triangles * 3, MGL_INDEX_DATA + firstIndex);
 	return 0;
@@ -402,8 +400,8 @@ HRESULT __stdcall CBufferBase::DrawIndexedTriangleList(UINT triangles, UINT firs
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawBufferIndexedStrip() {
 	UINT triangles = this->indexCount - 2;
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLESTRIP, triangles + 2, MGL_INDEX_DATA);
 	return 0;
@@ -412,8 +410,8 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedStrip() {
 // Address: 0x00155FE0
 // Status: matching
 HRESULT __stdcall CBufferBase::DrawIndexedTriangleStrip(UINT triangles, UINT firstIndex) {
-	MGL_COUNTERS->frameTriangleCnt += triangles;
-	MGL_COUNTERS->drawCallCount++;
+	g_perfCounters->frameTriangleCnt += triangles;
+	g_perfCounters->drawCallCount++;
 	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLESTRIP, triangles + 2, MGL_INDEX_DATA + firstIndex);
 	return 0;
@@ -545,7 +543,7 @@ CapBit g_cullCapBits[3] = {
 	{ 0x10, 0 }
 };
 
-// The performance counters the buffer classes count into (MGL_COUNTERS); their constructors set it to
+// The performance counters the buffer classes count into (g_perfCounters); their constructors set it to
 // (argument + 4).
 // Address: 0x002650EC
-void * g_perfCounters;
+SGraphicsPerformanceCounters * g_perfCounters;

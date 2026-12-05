@@ -68,7 +68,6 @@ CStageListPage::CStageListPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 
 // Address: 0x0011C750
 // Status: matching
-// Quality: stand-in (the sprite's alpha override is reached by raw offset 0x58)
 void CStageListPage::DrawListDefault(unsigned pass) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (pass) {
@@ -116,11 +115,11 @@ void CStageListPage::DrawListDefault(unsigned pass) {
 				TranslateTransformed(&(this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
 			}
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = this->flash;
+				this->sprites[this->selected]->alphaOverride = this->flash;
 			}
 			this->sprites[this->selected]->Draw(NULL, 0.0f);
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = -1.0f;
+				this->sprites[this->selected]->alphaOverride = -1.0f;
 			}
 			PopMatrix();
 		}

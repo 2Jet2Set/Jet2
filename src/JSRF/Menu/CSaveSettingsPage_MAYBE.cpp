@@ -66,7 +66,6 @@ CSaveSettingsPage_MAYBE::CSaveSettingsPage_MAYBE(CActBase * lpParent, eACTID Act
 
 // Address: 0x0011FEB0
 // Status: matching
-// Quality: stand-in (the fade of a sprite is stored through a float view of the sprite at byte 0x58)
 // Draws the background, the frame and the two sprites, the selected one pulsing and lit, with the lighting
 // of the menu on, and the hint text of the selected page; pass 7 only resets the depth offset.
 void CSaveSettingsPage_MAYBE::DrawListDefault(unsigned phase) {
@@ -117,11 +116,11 @@ void CSaveSettingsPage_MAYBE::DrawListDefault(unsigned phase) {
 				TranslateTransformed(&this->sprites[this->selected]->meshes->nodeMatrix.m[0]);
 			}
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = this->flash;
+				this->sprites[this->selected]->alphaOverride = this->flash;
 			}
 			this->sprites[this->selected]->Draw(NULL, 0.0f);
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = -1.0f;
+				this->sprites[this->selected]->alphaOverride = -1.0f;
 			}
 			PopMatrix();
 		}

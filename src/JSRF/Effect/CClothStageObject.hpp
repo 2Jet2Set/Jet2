@@ -8,7 +8,7 @@ CClothGrid_MAYBE made for that model and a collision sphere.
 #define CCLOTHSTAGEOBJECT_HPP
 
 #include "CShards.hpp" // Progress, RotateCoord, TestModelVisible
-#include "../Stage/CFallingStageObjects.hpp" // StageObjectPlacement, ColliderResult, StageObjectManagerView
+#include "../Stage/CFallingStageObjects.hpp" // StageObjectPlacement, ColliderResult, CStageObjectManager
 #include "../Player/CPlayer.hpp" // ColliderSphere, ColliderSphereQuery, CClothGrid_MAYBE
 #include "../../MUSASHI/MMatrix.hpp"
 

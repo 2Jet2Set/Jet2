@@ -7,8 +7,9 @@ The vertex and index buffer objects of the graphics object (MGameGL.cpp, Graphic
 
 #include <xtl.h>
 #include <stddef.h>
+#include "SGraphicsPerformanceCounters.hpp"
 
-extern void * g_perfCounters;   // set to (argument + 4) by the constructors of the buffer classes
+extern SGraphicsPerformanceCounters * g_perfCounters;   // set to (argument + 4) by the constructors of the buffer classes
 
 // Vertex/index buffer objects. Vtable 0x001E10E8 (26 slots): the base of the two helper classes,
 // the reference count at 0x20, the buffers at 0x04 and 0x08. The virtual methods are declared in
@@ -65,7 +66,7 @@ struct CVertexBuffer : CBufferBase {
 	// Quality: stand-in (the graphics object's counters are reached as its address plus 4 through an untyped pointer)
 	CVertexBuffer(void * graphics) {
 		if (graphics != NULL) {
-			g_perfCounters = (BYTE *)graphics + 4;
+			g_perfCounters = (SGraphicsPerformanceCounters *)((BYTE *)graphics + 4);
 		}
 	}
 	~CVertexBuffer() {}

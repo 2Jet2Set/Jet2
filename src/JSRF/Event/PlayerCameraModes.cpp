@@ -32,8 +32,6 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 #define EASE_OUT(t) (1.0f - (1.0f - (t)) * (1.0f - (t)))
 
 
-// Layout: stand-in (a second view of the boost quad vertices cast over their real type)
-#define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern __declspec(align(8)) ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
 // Layout: stand-in (the fade quad reached one vertex into a three-vertex array declared over the data before it)
@@ -191,19 +189,19 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 		if (player->boostTimer > 0 && (getMissionFlags5Inverted() & 0x80) != 0 && player->movementStateInSomeRange()) {
 			if (this->boostFrame == 1) {
 				PushIdentityMatrix();
-				QUAD1C[0].x = (float)viewport->x1;
-				QUAD1C[0].y = (float)this->m_Viewport.y1;
-				QUAD1C[1].x = (float)this->m_Viewport.x2;
-				QUAD1C[1].y = (float)this->m_Viewport.y1;
-				QUAD1C[2].x = (float)viewport->x1;
-				QUAD1C[2].y = (float)this->m_Viewport.y2;
-				QUAD1C[3].x = (float)this->m_Viewport.x2;
-				QUAD1C[3].y = (float)this->m_Viewport.y2;
+				g_boostQuadVertices[0].x = (float)viewport->x1;
+				g_boostQuadVertices[0].y = (float)this->m_Viewport.y1;
+				g_boostQuadVertices[1].x = (float)this->m_Viewport.x2;
+				g_boostQuadVertices[1].y = (float)this->m_Viewport.y1;
+				g_boostQuadVertices[2].x = (float)viewport->x1;
+				g_boostQuadVertices[2].y = (float)this->m_Viewport.y2;
+				g_boostQuadVertices[3].x = (float)this->m_Viewport.x2;
+				g_boostQuadVertices[3].y = (float)this->m_Viewport.y2;
 				g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[0].x, &QUAD1C[0].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[1].x, &QUAD1C[1].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[2].x, &QUAD1C[2].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[3].x, &QUAD1C[3].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[0].x, &g_boostQuadVertices[0].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[1].x, &g_boostQuadVertices[1].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[2].x, &g_boostQuadVertices[2].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[3].x, &g_boostQuadVertices[3].x, 2.45f);
 				PopMatrix();
 				g_boostBlendVertices[0].x = (float)viewport->x1;
 				g_boostBlendVertices[0].y = (float)this->m_Viewport.y1;
@@ -219,14 +217,14 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			if (this->boostAlpha > 0x3C) {
 				this->boostFade = this->boostFade + 0.0018f;
 			}
-			QUAD1C[0].u0 = this->boostFade;
-			QUAD1C[0].v0 = this->boostFade;
-			QUAD1C[1].u0 = 1.0f - this->boostFade;
-			QUAD1C[1].v0 = this->boostFade;
-			QUAD1C[2].u0 = this->boostFade;
-			QUAD1C[2].v0 = 1.0f - this->boostFade;
-			QUAD1C[3].u0 = 1.0f - this->boostFade;
-			QUAD1C[3].v0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[0].u0 = this->boostFade;
+			g_boostQuadVertices[0].v0 = this->boostFade;
+			g_boostQuadVertices[1].u0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[1].v0 = this->boostFade;
+			g_boostQuadVertices[2].u0 = this->boostFade;
+			g_boostQuadVertices[2].v0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[3].u0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[3].v0 = 1.0f - this->boostFade;
 			this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
 			PushIdentityMatrix();
 			if (g_lighting != 0) {

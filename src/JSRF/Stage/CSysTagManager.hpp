@@ -47,6 +47,13 @@ struct TagVolume {
 	D3DVECTOR normals[6]; // 0x48
 };
 
+// The five points and the normal of a tag (0x50 bytes)
+struct TagPointBlock {
+	D3DVECTOR points[5]; // 0x00
+	D3DVECTOR normal;    // 0x3C
+	BYTE      pad_0x48[8];
+};
+
 // One mark of a tag as stored in the mission file (0xA8 bytes)
 struct TagMarkSource {
 	TagVolume volume;
@@ -105,7 +112,7 @@ struct CSysTagManagerChild {
 	DWORD                    ownerActID;             // the action that made the tag
 	UINT                     somePlayerIndex;        // 0xEC
 	UINT                     graffitiWarsOwner;      // 0xF0
-	void *                   transformedPoints;         // transformed copy of bin.pointsAndNormal
+	TagPointBlock *          transformedPoints;         // transformed copy of bin.pointsAndNormal
 	TagVolume *          secondVolume;             // transformed copy of bin.secondVolume
 	float *                  transformedMatrix;        // transformed copy of bin.matrix
 	CSysTagManagerChild * *  prevByID;               // 0x100, hash chain of CSysTagManager::byID

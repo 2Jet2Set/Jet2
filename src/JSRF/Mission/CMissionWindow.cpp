@@ -291,12 +291,11 @@ void CMissionWindow::CloseClearAndMenu() {
 
 // Address: 0x00107C00
 // Status: matching
-// Quality: stand-in (a point pointer passed as an int)
 // Makes a sprite (a CPopupSprite) of the given kind for the given key that follows the point
 // (a D3DVECTOR, or 0 for the camera target of the player), unless the list has one for that
 // kind and key already. The list is searched from the end for that sprite and for a free place; the
 // last free place found (the lowest) is taken. The kind 1 is tinted.
-void CMissionWindow::AddSprite(UINT key, int point, BOOL kind) {
+void CMissionWindow::AddSprite(UINT key, D3DVECTOR * point, BOOL kind) {
 	int free = -1;
 	BOOL found = FALSE;
 	DWORD colour = 0;
@@ -319,7 +318,7 @@ void CMissionWindow::AddSprite(UINT key, int point, BOOL kind) {
 	if (!found && free != -1) {
 		this->sprites[free].kind = kind;
 		this->sprites[free].id = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONWINDOWSPRITE_MIN, eACTID_MISSIONWINDOWSPRITE_MAX);
-		new CPopupSprite(this, this->sprites[free].id, (eACTFLAG)0x100, this->m_ActID, (D3DVECTOR *)point, colour);
+		new CPopupSprite(this, this->sprites[free].id, (eACTFLAG)0x100, this->m_ActID, point, colour);
 		this->sprites[free].param = key;
 	}
 }

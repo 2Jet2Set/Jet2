@@ -397,6 +397,15 @@ struct ObjectCollisionNode {
 	ObjectCollisionNode *    next;       // 0x6C
 };
 
+// A hit a rail node keeps for the player's grind (20 bytes)
+struct ObjectGrindPathNodeHit {
+	int   actId;    // 0x00
+	int   segment;  // 0x04
+	float t;        // 0x08, how far along the segment
+	float radius;   // 0x0C
+	BOOL  forward;  // 0x10
+};
+
 // A node of objectGrindPathLists (by id & 0xFF): the rail of an object
 struct ObjectGrindPathNode {
 	GrindPathNode *       source;     // 0x00, the untransformed nodes
@@ -408,7 +417,7 @@ struct ObjectGrindPathNode {
 	int                   objectId;   // 0x30, -1 for none
 	int                   active;     // 0x34
 	UINT                  id;         // 0x38
-	int                   hits[4][5]; // 0x3C
+	ObjectGrindPathNodeHit hits[4];   // 0x3C
 	UINT                  hitCnt;     // 0x8C
 	ObjectGrindPathNode * * bucketPrev; // 0x90
 	ObjectGrindPathNode * bucketNext; // 0x94
@@ -544,7 +553,7 @@ struct CSysColiManager {
 	void RemoveNode(ObjectCollisionNode * node);
 	void AddPoint(UINT id, int a, D3DVECTOR * v, float b);
 	ObjectGrindPathNode * FindGrindPathNode(UINT id);
-	void AddHit(UINT id, int a, int b, float c, float d, BOOL e);
+	void AddHit(UINT id, int actId, int segment, float t, float radius, BOOL forward);
 	void SegmentBounds(AABB * out, D3DVECTOR * a, D3DVECTOR * b);
 	void SegmentBoundsGrown(AABB * out, D3DVECTOR * a, D3DVECTOR * b, float extent);
 	void TriangleBounds(AABB * out, D3DVECTOR * a, D3DVECTOR * b, D3DVECTOR * c);

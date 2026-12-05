@@ -80,17 +80,6 @@ struct EnemyParams {
 	EnemyConfig * config; // 0x30
 };
 
-// A contact of the collider (list at 0x39C of the object), as the movement states read it
-// Layout: stand-in (a padded view of the collider result, cast to and from ColliderResult)
-struct EnemyContact {
-	int             kind;       // 0x00, 0, 1, 2 or 9
-	BYTE            pad_0x04[0x18];
-	D3DVECTOR       point;   // 0x1C
-	float           depth;   // 0x28
-	D3DVECTOR       normal;   // 0x2C
-	EnemyContact * next;     // 0x38
-};
-
 struct CPathEnemy;
 typedef void (CPathEnemy::*PathEnemyState)();
 
@@ -153,7 +142,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	int           bodyMask1;     // 0x390
 	int           bodyMask2;     // 0x394
 	ColliderSphere * collider;   // 0x398
-	EnemyContact * hits;      // 0x39C
+	ColliderResult * hits;      // 0x39C
 	BYTE          pad_0x3A0[0x14];
 	EnemyParams * params;   // 0x3B4
 	int           tag;           // 0x3B8, in g_lpTagManager, -1 for none

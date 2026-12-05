@@ -10,7 +10,7 @@ the methods (0x000B1290-0x000B2D3F, with the scalar deleting destructor at
 #ifndef CMOTIONSTAGEOBJECTS_HPP
 #define CMOTIONSTAGEOBJECTS_HPP
 
-#include "CStageParentObject.hpp" // ColliderBox, Progress, StageObjectPlacement, StageObjectManagerView
+#include "CStageParentObject.hpp" // ColliderBox, Progress, StageObjectPlacement, CStageObjectManager
 #include "../Actor/CSwingDoors_MAYBE.hpp" // Motion
 #include "../../MUSASHI/MMatrix.hpp"
 

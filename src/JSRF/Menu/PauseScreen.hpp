@@ -46,22 +46,6 @@ BOOL PauseAllSounds(int paused);
 void PauseThirdADXTrack(int paused);
 void showReconnectNAndStartMessage1(UINT controllerId);
 
-// Views of objects read by the constructor (by offset)
-// Layout: stand-in (a view laid over the mission by offset)
-struct PauseMissionView : CActBase {   // id 9
-	BYTE  pad_0x44[0x104C - 0x44];
-	union {
-		DWORD stageId;                // 0x104C
-		WORD  stageIdWords[2];
-	};
-};
-// Layout: stand-in (a view laid over the manager by offset; its map objects are a byte area)
-struct PauseManagerView : CActBase { // id 0x1163
-	BYTE  pad_0x44[0x14C - 0x44];
-	BYTE  mapObjectData[0xD4C - 0x14C];   // mapObjectCnt entries of 0x10 bytes
-	UINT  mapObjectCnt;
-};
-
 // Children (constructors thiscall)
 #include "../Hud/CSoulCounters.hpp"
 #include "../Hud/CStageCounters.hpp"

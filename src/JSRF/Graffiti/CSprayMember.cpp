@@ -117,15 +117,15 @@ void CSprayMember::Exec0Default() {
 
 // Address: 0x000ECE70
 // Status: matching
-// Quality: stand-in (the four fractions are copied as a D3DVECTOR4 and compared through float casts)
 void CSprayMember::Exec1Default() {
 	if (!(this->flags & 0x4000000)) {
 		this->UpdateKinds();
 		float * current = this->tagFraction;
-		D3DVECTOR4 before = *(D3DVECTOR4 *)current;
+		float before[4];
+		memcpy(before, current, sizeof(before));
 		UINT done = this->CountPaintedTags(&this->owner->flags);
 		for (UINT i = 0; i < 4; i++, current++) {
-			if (((float *)&before)[i] != *current) {
+			if (before[i] != *current) {
 				this->flags |= 0x2000000;
 				break;
 			}

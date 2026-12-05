@@ -95,11 +95,11 @@ void CEventPlayer::LoadEvent() {
 	camera->SetTo(&to);
 	camera->SetDrawChildren(0);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
-		if (this->entities[i]->record->effectCueCount != 0) {
-			this->entities[i]->effectHandles = new int[this->entities[i]->record->effectCueCount];
+		if (this->entities[i]->record->effects.count != 0) {
+			this->entities[i]->effectHandles = new int[this->entities[i]->record->effects.count];
 		}
-		if (this->entities[i]->record->cueCount != 0) {
-			this->entities[i]->soundHandles = new int[this->entities[i]->record->cueCount];
+		if (this->entities[i]->record->cues.count != 0) {
+			this->entities[i]->soundHandles = new int[this->entities[i]->record->cues.count];
 		}
 	}
 	camera->SetUseFrom(this->data->useFrom);
@@ -253,7 +253,7 @@ void CEventPlayer::endEvent_MAYBE() {
 	g_SaveData.SetEventSeen(this->data->eventId);
 	FadeStream(0, 0, 1.0f, 0x3C);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
-		for (UINT j = 0; j < this->entities[i]->record->effectCueCount; j++) {
+		for (UINT j = 0; j < this->entities[i]->record->effects.count; j++) {
 			int handle = this->entities[i]->effectHandles[j];
 			if (handle > 0) {
 				EndEffect(handle);
@@ -1992,11 +1992,9 @@ void CEventPlayer::UpdateSoundList() {
 
 // Address: 0x00021D90
 // Status: matching
-// Quality: stand-in (the three eye tables declared apart and read as one int[3][4] through a cast, and the model values held as int and cast to PlayerModel pointers)
 // The look values are handled by loops over the three slots: the clamp loop (`<= 2`, not unrolled) and the table
 // loop (`< 3`, unrolled; VC7 keeps look.value[0] and [1] in ecx/edx, refreshes them after the clamp store and
-// leaves [2] in memory). The three tables at 0x1EBDCC are one int[3][4]; the header declares them as three int[4],
-// hence the cast. The model values are one zeroed array (memset gives xor eax, eax; mov edi, eax; mov edx, eax).
+// leaves [2] in memory). The model values are one zeroed array (memset gives xor eax, eax; mov edi, eax; mov edx, eax).
 // Looks of an actor (the three values of look): applies the changes
 // that start on this frame; for the players of update 2 it then hands the
 // values to the player as indices of the tables (the first is the
@@ -2034,11 +2032,11 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 	}
 	for (i = 0; i < 3; i++) {
 		if (look.value[i] >= 0) {
-			look.value[i] = ((int (*)[4])g_eyeParts)[i][look.value[i]];   // g_eyeParts[3][4]
+			look.value[i] = g_lookParts_MAYBE[i][look.value[i]];
 		}
 	}
 	actor->player->SetPartModels(look.value[0], look.value[1], look.value[2]);
-	int values[3];
+	struct PlayerModel * values[3];
 	memset(values, 0, sizeof(values));
 	if (actor->look.value[0] >= 4) {
 		values[0] = this->data->firstLookModels[actor->look.value[0] - 4];
@@ -2049,7 +2047,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 	if (actor->look.value[2] >= 4) {
 		values[2] = this->data->thirdLookModels[actor->look.value[2] - 4];
 	}
-	actor->player->SetReplacementModels((PlayerModel *)values[0], (PlayerModel *)values[1], (PlayerModel *)values[2]);
+	actor->player->SetReplacementModels(values[0], values[1], values[2]);
 }
 
 // Address: 0x00021F30
@@ -2870,30 +2868,22 @@ DrawMoverFn g_drawMovers[27] = {
 };
 
 // Address: 0x001EBDCC
-// Layout: stand-in (one int[3][4] table of the eye, mouth and head parts declared as three int[4] arrays)
-int g_eyeParts[4] = { 1, 2, 3, 4 };
-
-// Address: 0x001EBDDC
-int g_mouthParts_MAYBE[4] = {
-	5, 6, 7, 8
-};
-
-// Address: 0x001EBDEC
-int g_headParts_MAYBE[4] = {
-	9, 0xa, 0xb, 0xc
+int g_lookParts_MAYBE[3][4] = {
+	{ 1, 2, 3, 4 },
+	{ 5, 6, 7, 8 },
+	{ 9, 0xa, 0xb, 0xc }
 };
 
 // Address: 0x001EBE00
-// Layout: stand-in (the bank names held as DWORDs through casts of string pointers)
-DWORD g_soundBanks[57] = {
-	(DWORD)"SOUND_BANK_PLAYER_CMN_1P", (DWORD)"SOUND_BANK_PLAYER_CMN_2P", (DWORD)"SOUND_BANK_PLAYER_CMN_3P", (DWORD)"SOUND_BANK_PLAYER_CMN_4P", (DWORD)"SOUND_BANK_PLAYER_1P", (DWORD)"SOUND_BANK_PLAYER_2P", (DWORD)"SOUND_BANK_PLAYER_3P", (DWORD)"SOUND_BANK_PLAYER_4P",
-	(DWORD)"SOUND_BANK_SYSTEM", (DWORD)"SOUND_BANK_DJK", (DWORD)"SOUND_BANK_PLAYER_CMN", (DWORD)"SOUND_BANK_PLAYER_BEAT", (DWORD)"SOUND_BANK_PLAYER_GUM", (DWORD)"SOUND_BANK_PLAYER_CORN", (DWORD)"SOUND_BANK_PLAYER_COMBO", (DWORD)"SOUND_BANK_PLAYER_BOOGIE",
-	(DWORD)"SOUND_BANK_PLAYER_GARAM", (DWORD)"SOUND_BANK_PLAYER_RHYTH", (DWORD)"SOUND_BANK_PLAYER_CUBE", (DWORD)"SOUND_BANK_PLAYER_YOYO", (DWORD)"SOUND_BANK_PLAYER_SODA", (DWORD)"SOUND_BANK_PLAYER_CLUTCH", (DWORD)"SOUND_BANK_PLAYER_JAZZ", (DWORD)"SOUND_BANK_PLAYER_PJAM",
-	(DWORD)"SOUND_BANK_PLAYER_RAPID99", (DWORD)"SOUND_BANK_PLAYER_IMMORTALS", (DWORD)"SOUND_BANK_PLAYER_NOISETANK", (DWORD)"SOUND_BANK_PLAYER_LSHOCKERS", (DWORD)"SOUND_BANK_PLAYER_DRIDERS", (DWORD)"SOUND_BANK_PLAYER_ZEROBEAT", (DWORD)"SOUND_BANK_PLAYER_ROBOY", (DWORD)"SOUND_BANK_PLAYER_POTS",
-	(DWORD)"SOUND_BANK_PLAYER_GOUJI", (DWORD)"SOUND_BANK_PLAYER_AKUMU", (DWORD)"SOUND_BANK_ENEMY_CMN", (DWORD)"SOUND_BANK_ENEMY_POLICE", (DWORD)"SOUND_BANK_ENEMY_SEARCHLIGHT", (DWORD)"SOUND_BANK_ENEMY_HAYASHI_GUN", (DWORD)"SOUND_BANK_ENEMY_HAYASHI_BLADE", (DWORD)"SOUND_BANK_ENEMY_ARMY",
-	(DWORD)"SOUND_BANK_ENEMY_CAR", (DWORD)"SOUND_BANK_ENEMY_HELI", (DWORD)"SOUND_BANK_ENEMY_HARRIER", (DWORD)"SOUND_BANK_ENEMY_TANK", (DWORD)"SOUND_BANK_ENEMY_ROBO", (DWORD)"SOUND_BANK_ENEMY_NOISETANK", (DWORD)"SOUND_BANK_ENEMY_FIREKAIJIN", (DWORD)"SOUND_BANK_ENEMY_ARMKAIJIN",
-	(DWORD)"SOUND_BANK_ENEMY_TRAIN", (DWORD)"SOUND_BANK_ENEMY_BOSS", (DWORD)"SOUND_BANK_PEOPLE", (DWORD)"SOUND_BANK_STAGE00", (DWORD)"SOUND_BANK_STAGE01", (DWORD)"SOUND_BANK_STAGE02", (DWORD)"SOUND_BANK_STAGE03", (DWORD)"SOUND_BANK_STAGE04",
-	(DWORD)"SOUND_BANK_GARAGE"
+char * g_soundBanks[57] = {
+	"SOUND_BANK_PLAYER_CMN_1P", "SOUND_BANK_PLAYER_CMN_2P", "SOUND_BANK_PLAYER_CMN_3P", "SOUND_BANK_PLAYER_CMN_4P", "SOUND_BANK_PLAYER_1P", "SOUND_BANK_PLAYER_2P", "SOUND_BANK_PLAYER_3P", "SOUND_BANK_PLAYER_4P",
+	"SOUND_BANK_SYSTEM", "SOUND_BANK_DJK", "SOUND_BANK_PLAYER_CMN", "SOUND_BANK_PLAYER_BEAT", "SOUND_BANK_PLAYER_GUM", "SOUND_BANK_PLAYER_CORN", "SOUND_BANK_PLAYER_COMBO", "SOUND_BANK_PLAYER_BOOGIE",
+	"SOUND_BANK_PLAYER_GARAM", "SOUND_BANK_PLAYER_RHYTH", "SOUND_BANK_PLAYER_CUBE", "SOUND_BANK_PLAYER_YOYO", "SOUND_BANK_PLAYER_SODA", "SOUND_BANK_PLAYER_CLUTCH", "SOUND_BANK_PLAYER_JAZZ", "SOUND_BANK_PLAYER_PJAM",
+	"SOUND_BANK_PLAYER_RAPID99", "SOUND_BANK_PLAYER_IMMORTALS", "SOUND_BANK_PLAYER_NOISETANK", "SOUND_BANK_PLAYER_LSHOCKERS", "SOUND_BANK_PLAYER_DRIDERS", "SOUND_BANK_PLAYER_ZEROBEAT", "SOUND_BANK_PLAYER_ROBOY", "SOUND_BANK_PLAYER_POTS",
+	"SOUND_BANK_PLAYER_GOUJI", "SOUND_BANK_PLAYER_AKUMU", "SOUND_BANK_ENEMY_CMN", "SOUND_BANK_ENEMY_POLICE", "SOUND_BANK_ENEMY_SEARCHLIGHT", "SOUND_BANK_ENEMY_HAYASHI_GUN", "SOUND_BANK_ENEMY_HAYASHI_BLADE", "SOUND_BANK_ENEMY_ARMY",
+	"SOUND_BANK_ENEMY_CAR", "SOUND_BANK_ENEMY_HELI", "SOUND_BANK_ENEMY_HARRIER", "SOUND_BANK_ENEMY_TANK", "SOUND_BANK_ENEMY_ROBO", "SOUND_BANK_ENEMY_NOISETANK", "SOUND_BANK_ENEMY_FIREKAIJIN", "SOUND_BANK_ENEMY_ARMKAIJIN",
+	"SOUND_BANK_ENEMY_TRAIN", "SOUND_BANK_ENEMY_BOSS", "SOUND_BANK_PEOPLE", "SOUND_BANK_STAGE00", "SOUND_BANK_STAGE01", "SOUND_BANK_STAGE02", "SOUND_BANK_STAGE03", "SOUND_BANK_STAGE04",
+	"SOUND_BANK_GARAGE"
 };
 
 // Address: 0x001EBEE4

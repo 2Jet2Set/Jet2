@@ -97,7 +97,7 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 
 // Address: 0x0011CF10
 // Status: matching
-// Quality: stand-in (a float of the sprite is written by raw offset 0x58; two values are ints read as floats)
+// Quality: stand-in (two values are ints read as floats)
 void COptionsPage::DrawListDefault(unsigned pass) {
 	switch (pass) {
 	case 0:
@@ -142,11 +142,11 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 				TranslateTransformed(&(this->sprites[this->selected])->meshes->sphere.x);
 			}
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = this->flash;
+				this->sprites[this->selected]->alphaOverride = this->flash;
 			}
 			this->sprites[this->selected]->Draw(NULL, 0.0f);
 			if (this->flash < 1.0f) {
-				((float *)this->sprites[this->selected])[22] = -1.0f;
+				this->sprites[this->selected]->alphaOverride = -1.0f;
 			}
 			PopMatrix();
 		}

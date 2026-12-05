@@ -10,17 +10,18 @@ helpers and input handlers, its creator SpawnMenuFromFlags and two globals
 #include "../Event/CFadeManager.hpp"
 #include "../Input/PadHost.hpp"
 #include "../Player/CPlayer.hpp"
+#include "../Mission/CMission.hpp"
+#include "../Mission/CMissionOverlay.hpp"
 
 // Address: 0x00078520
 // Status: matching
-// Quality: stand-in (the mission and the manager are read through view structs laid over them; the size of a map object is the number 0x10)
 // GetHeldSoulsInStage reads the mission's stage id without the NULL check
 // made above (as in the original).
 CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mode, DWORD missionId) : CDrawBase(lpParent, ActID, ActFlag) {
 	LightSettings light;
 	MissionStats out;
-	PauseMissionView * mission;
-	PauseManagerView * child1163;
+	CMission * mission;
+	CMissionOverlay * child1163;
 	int i;
 	UINT n;
 
@@ -52,10 +53,10 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->timers[4].count = -1;
 	this->timers[5].count = -1;
 	this->returnMissionId_MAYBE = missionId;
-	mission = (PauseMissionView *)g_lpActMan->GetAction(eACTID_MISSION);
+	mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
 		this->stageId = mission->stageId;
-		this->file = mission->stageIdWords[1];
+		this->file = (mission->stageId >> 16);
 		this->variant = mission->stageId & 0xFFFF;
 	} else {
 		this->stageId = 0;
@@ -80,11 +81,11 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 			this->playerCount++;
 		}
 	}
-	child1163 = (PauseManagerView *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
-	this->mapObjectCnt = child1163->mapObjectCnt;
+	child1163 = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
+	this->mapObjectCnt = child1163->pointCount;
 	if (this->mapObjectCnt != 0) {
-		this->mapObjects = (MapObject *)operator new(this->mapObjectCnt * 0x10);
-		memcpy(this->mapObjects, child1163->mapObjectData, this->mapObjectCnt * 0x10);
+		this->mapObjects = (MapObject *)operator new(this->mapObjectCnt * sizeof(MapObject));
+		memcpy(this->mapObjects, child1163->points, this->mapObjectCnt * sizeof(MapObject));
 	} else {
 		this->mapObjects = NULL;
 	}

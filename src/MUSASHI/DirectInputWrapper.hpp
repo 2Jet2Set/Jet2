@@ -207,11 +207,11 @@ struct IDirectInput8 {
 };
 
 // A description of the controllers wanted: 0xC bytes, followed by the entries of 0x114 bytes.
-// Layout: stand-in (the entries held as bytes and reached at a stride of 0x114, where a pointer to the entry type belongs)
+struct ControllerInit;
 struct ControllerSetup {
 	DWORD size;      // 0x0C
 	UINT  count;     // 0x04
-	BYTE * entries;  // 0x08 count entries of 0x114 bytes
+	ControllerInit * entries;  // 0x08 count entries of 0x114 bytes
 };
 
 #include "CInputManager.hpp"

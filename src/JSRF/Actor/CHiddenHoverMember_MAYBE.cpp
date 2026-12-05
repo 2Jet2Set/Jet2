@@ -188,7 +188,7 @@ void CHiddenHoverMember_MAYBE::State0() {
 
 // Address: 0x000E2D60
 // Status: matching
-// Quality: stand-in (the results cast to EnemyContact and back to ColliderResult, and an integer angle passed as a float through a cast)
+// Quality: stand-in (an integer angle passed as a float through a cast)
 // Slot 35: while hidden, looks for the contact of the collider that comes
 // from the player (kind 0) and, when the player is boosting, throws the
 // object away from it: like CHiddenBird_MAYBE::HandleContacts.
@@ -197,10 +197,10 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 		CHoverMember_MAYBE::BounceOffStage();
 		return;
 	}
-	EnemyContact * hit = (EnemyContact *)this->sphereQuery.results;
+	ColliderResult * hit = this->sphereQuery.results;
 	while (hit != NULL) {
-		if (hit->kind == 0) {
-			g_missionGeometry->ReflectContact(&this->moveDirection, (ColliderResult *)hit, 0.1f, 1.0f);
+		if (hit->otherType == 0) {
+			g_missionGeometry->ReflectContact(&this->moveDirection, hit, 0.1f, 1.0f);
 			if (this->moveDirection.x != 0.0f || this->moveDirection.z != 0.0f) {
 				this->moveDirection.y = 0.0f;
 				vNormalized(&this->moveDirection, &this->moveDirection);

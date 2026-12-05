@@ -357,15 +357,14 @@ StageBin * FileManager::getStage_MAYBE1(UINT stageId, UINT y, UINT z) {
 
 // Address: 0x00036110
 // Status: matching
-// Quality: stand-in (the stage file's header read as indexed words)
 // Begins the remaining groups of an already resident stage.
 BOOL FileManager::initStage_MAYBE2(UINT stageId) {
 	for (StagePtrs * p = this->stages; p != NULL; p = p->next) {
 		if (p->stageId == stageId) {
 			if (p->stageBin->IsGroupLoaded(1)) return FALSE;
 			this->stgBinLoadState = 0; this->stageId = stageId;
-			this->stageNextModelSet = ((UINT *)p->stageBin->fileBuf)[8];
-			this->stageModelSetEnd = ((UINT *)p->stageBin->fileBuf)[9]; this->stagePtrs = p;
+			this->stageNextModelSet = p->stageBin->fileBuf->groupModelSets[1];
+			this->stageModelSetEnd = p->stageBin->fileBuf->groupModelSets[2]; this->stagePtrs = p;
 			return TRUE;
 		}
 	}
@@ -405,7 +404,6 @@ void FileManager::makeStagePath(char * dst, char * suffix) {
 
 // Address: 0x00036280
 // Status: matching
-// Quality: stand-in (the stage file's header read as indexed words)
 // Each successful operation falls through into the next read step in the same
 // frame. The stage .bin stays resident; textures take ownership of t.bin.
 BOOL FileManager::readStage_MAYBE1() {
@@ -436,8 +434,8 @@ BOOL FileManager::readStage_MAYBE1() {
 		this->stagePtrs->stageBin->LoadExtraModels(this->stageFileBuf);
 		VirtualFree(this->stageFileBuf, 0, 0x8000); this->stageFileBuf = NULL;
 		this->stgBinLoadState = 6;
-		this->stageNextModelSet = ((UINT *)this->stagePtrs->stageBin->fileBuf)[7];
-		this->stageModelSetEnd = ((UINT *)this->stagePtrs->stageBin->fileBuf)[8];
+		this->stageNextModelSet = this->stagePtrs->stageBin->fileBuf->groupModelSets[0];
+		this->stageModelSetEnd = this->stagePtrs->stageBin->fileBuf->groupModelSets[1];
 	case 6:
 		if (this->stageNextModelSet < this->stageModelSetEnd) {
 			makeStagePath(path, ""); wsprintf(path, "%s%02d.dat", path, this->stageNextModelSet);
