@@ -11,7 +11,6 @@ types, symbols and globals): `config/truth.json` holds the last commit's numbers
 The README's progress table is written from the same numbers.
 A trade that is right, such as reopening a function that only matched under a wrong definition order, goes through
 with --worse and its reason, which the message then carries.
-The commit message ends with truth.py's line, which is what the project is measured by.
 A change to documents alone (`.md` files) is committed at once, without any of that.
 A commit holds a lock shared by every checkout of the tree and starts from origin/main, so worktrees can commit side by
 side: each one's gate measures the tree it pushes. Where origin/main changed the same lines as the checkout, it stops
@@ -147,14 +146,14 @@ def main():
         return 1
     if args.check:
         return 0
-    line = truth.stdout.strip().splitlines()[-1]
+    message = args.message
     if worse:
-        line += '\nWorse: ' + '; '.join(f'{label} {was} -> {is_now}' for label, was, is_now in worse) + f'. {args.worse}'
+        message += '\n\nWorse: ' + '; '.join(f'{label} {was} -> {is_now}' for label, was, is_now in worse) + f'. {args.worse}'
     BASELINE.write_text(json.dumps(now, indent=1) + '\n', encoding='utf-8')
     README.write_text(re.sub(r'(<!-- progress[^>]*-->\n).*?(<!-- /progress -->)',
                              lambda m: m.group(1) + progress(now) + m.group(2),
                              README.read_text(encoding='utf-8'), flags=re.S), encoding='utf-8', newline='\n')
-    return publish(f'{args.message}\n\n{line}')
+    return publish(message)
 
 
 if __name__ == '__main__':
