@@ -365,7 +365,7 @@ static void Play(HWND window) {
 static void ShowAuthentic() {
 	BOOL modern = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) != BST_CHECKED;
 	SetWindowTextW(s_modeText, modern
-		? L"x64 port: any resolution, widescreen, up to 240 Hz, freelook."
+		? L"x64 port: any resolution, up to 240 Hz, freelook."
 		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
 	for (HWND c : { s_resolution, s_freeLook, s_logic, s_noIntro }) EnableWindow(c, modern);
 }
