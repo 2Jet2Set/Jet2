@@ -261,8 +261,10 @@ EDITS = {
 # The port's own hooks in Jet2's sources, for both builds (x64 and tools/build_x86.py): what a test needs.
 HOOKS = {
     # The port's test hook, host/start.cpp: with JSRF_AUTO=1 the event scenes end at once and the text boxes that a
-    # press moves on are moved on, as if A were pressed each tick (tools/test.py).
-    'JSRF/Input/PadHost.hpp': [('extern int g_controllerReconnected_MAYBE;', 'extern int g_controllerReconnected_MAYBE;\nextern "C" int HostAutoSkip(void);')],
+    # press moves on are moved on, as if A were pressed each tick (tools/test.py). The scenes also end when start is held
+    # (HostSkipEvent: the x64 build's hold to skip; Authentic's host keeps to the original's press).
+    'JSRF/Input/PadHost.hpp': [('extern int g_controllerReconnected_MAYBE;',
+                                'extern int g_controllerReconnected_MAYBE;\nextern "C" int HostAutoSkip(void);\nextern "C" int HostSkipEvent(int startHeld);')],
     # A test that runs faster than the sound plays (JSRF_FAST) sees an ADX stream wait five seconds of its ticks for
     # room (error -2): the disc error is not shown for it (the x64 build has this in its own CTrtADXStreamManagerXbox)
     'JSRF/Sound/CTrtADXStreamManagerXbox.cpp': [
@@ -272,11 +274,11 @@ HOOKS = {
     # (the x64 build has this one in its own src/JSRF/Mission/CMission.cpp; Jet2's is the x86 build's)
     'JSRF/Mission/CMission.cpp': [
         ('				if (g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {',
-         '				if (HostAutoSkip() || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
+         '				if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
     ],
     'JSRF/Event/CEventPlayer.cpp': [
         ('		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {',
-         '		if (HostAutoSkip() || g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
+         '		if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
     ],
     'JSRF/Hud/CTextBox.cpp': [
         ('''		if (this->canSkip != 0
