@@ -41,3 +41,48 @@ extern "C" HANDLE __stdcall HostCreateThread(SECURITY_ATTRIBUTES * security, SIZ
 	}
 	return thread;
 }
+
+namespace {
+
+// A thread of CAlertableThread parks itself, at the APC of its alertable wait: it holds no lock there.
+void CALLBACK Park(ULONG_PTR parked) {
+	SetEvent((HANDLE)parked);
+	SuspendThread(GetCurrentThread());
+}
+
+}  // namespace
+
+// CAlertableThread::Suspend (MUSASHI/CAlertableThread.hpp, x64/edits.py HOOKS). The Xbox suspends the thread wherever
+// it is; here it can be inside the heap (its wait makes a vector each time round), and with it suspended there every
+// allocation of the other threads waits for it, for good when the game does not resume it (CFileStream with the flag
+// 0x80). The thread suspends itself instead, at its next alertable wait, and this returns when it has: once the
+// step of its callback it is in has ended, at once while it waits. Suspended already, it is counted again, as
+// SuspendThread does.
+extern "C" void __stdcall HostSuspendThread(HANDLE thread) {
+	DWORD count = SuspendThread(thread);
+	if (count == (DWORD)-1) return;
+	if (count > 0) return;   // parked by an earlier call: one more to resume, as on the Xbox
+	ResumeThread(thread);
+	if (GetThreadId(thread) == GetCurrentThreadId()) {
+		SuspendThread(thread);
+		return;
+	}
+	HANDLE parked = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+	if (!parked || !QueueUserAPC(Park, thread, (ULONG_PTR)parked)) {
+		if (parked) CloseHandle(parked);
+		SuspendThread(thread);
+		return;
+	}
+	HANDLE handles[2] = { parked, thread };   // the thread ending ends the wait too
+	if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0) {
+		// past SetEvent it holds no lock: wait until it has stopped itself
+		for (;;) {
+			DWORD c = SuspendThread(thread);
+			if (c == (DWORD)-1) break;
+			ResumeThread(thread);
+			if (c >= 1) break;
+			Sleep(0);
+		}
+	}
+	CloseHandle(parked);
+}
