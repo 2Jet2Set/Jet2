@@ -21,9 +21,16 @@ keyboard.
 
 ## Settings
 
-The launcher sets the resolution, widescreen, fullscreen, smooth motion and a frame limit, and whether to skip the
-intro. In widescreen the 3D fills the window and the HUD stays at its edges. **Logic update rate** is experimental: it changes how often the game updates each second, not how fast it
-runs. **Start in** goes straight into a stage as any character.
+The launcher sets the resolution, fullscreen, freelook and the update rate, and whether to skip the intro. The game
+keeps the picture's proportions at the selected resolution and moves the HUD to the screen edges. Fullscreen is
+borderless: the monitor stays at its desktop resolution and the picture fills it, so switching is instant.
+**Update rate** is how often the game updates and draws each second (60, 120, 180 or 240); the game runs at the same
+speed at every one. **Start in** goes straight into a stage as any character.
+
+In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
+screen's **Settings** entry, under **Save → Settings → Change Settings** in the garage, and on the pause screen with
+**Y**. Music shuffle plays a random song from the chapter's music, or from all of it, and moves to the next song when
+one ends.
 
 Your saves are kept in the `save` folder.
 
@@ -71,3 +78,7 @@ screenshots. These environment variables help too:
   Hill as Beat (see `host/start.cpp`).
 - `JSRF_DUMP=<frame>` logs every draw in that frame, with its shaders.
 - `JSRF_VIEW=t0|t1|v0|v1` draws only one input of the texture stages.
+- `JSRF_REPORT=s1,s2,...` saves an F12 report at those seconds after start.
+- `JSRF_PROFILE=1` samples where the game spends its time and writes `profile.txt` every five seconds (past the first
+  `JSRF_PROFILE_SKIP` seconds, 15 by default); `python tools/profile.py profile.txt 40` names the busiest functions
+  from `build/jsrf.map`.

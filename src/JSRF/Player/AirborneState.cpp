@@ -3,8 +3,9 @@ A separate object: functions of PlayerAirState call forward into it, and a funct
 */
 
 #include "PlayerAirState.hpp"
+#include "PlayerStateTables.hpp" // PlayerStateEntry
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
-#include "PlayerGrindView.hpp" // HALFPIPE
+#include "PlayerGrindView.hpp" // ATan
 #include "PlayerTick.hpp"
 
 // Address: 0x00099CA0
@@ -76,15 +77,15 @@ void CPlayer::SetJumpCurve(float distance, UINT riseFrames, UINT fallFrames) {
 	for (UINT i = 0; i < riseFrames; i++) {
 		rise += i + 1;
 	}
-	AIR(this)->riseStep = distance / rise;
-	this->someSpeed = riseFrames * AIR(this)->riseStep;
+	this->riseStep = distance / rise;
+	this->someSpeed = riseFrames * this->riseStep;
 	UINT fall = 0;
 	for (UINT j = 0; j < fallFrames; j++) {
 		fall += j + 1;
 	}
-	AIR(this)->fallStep = distance / fall;
-	AIR(this)->riseFrames = riseFrames + fallFrames;
-	AIR(this)->phaseFrame = 0;
+	this->fallStep = distance / fall;
+	this->riseFrames = riseFrames + fallFrames;
+	this->phaseFrame = 0;
 }
 
 // Address: 0x00099E20
@@ -94,19 +95,20 @@ void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 	for (UINT i = 0; i < fallFrames; i++) {
 		fall += i + 1;
 	}
-	AIR(this)->fallStep = ((AirStats *)this->stats)->jumpDistance / fall;
+	this->fallStep = this->stats->jumpDistance / fall;
 	this->someSpeed = 0.0f;
 }
 
 // Sets someSpeed to the vertical difference of the curve between two frames
 // Address: 0x00099E70
 // Status: matching
+// Quality: stand-in (the curve points held as aligned D3DVECTOR4 and passed as D3DVECTOR through casts)
 void CPlayer::SetCurveSpeed() {
-	float step = 1.0f / AIR(this)->riseFrames;
-	__declspec(align(16)) float points[2][4];
-	this->jumpCurve->GetPoint((D3DVECTOR *)points[0], (UINT)(AIR(this)->phaseFrame - 1) * step);
-	this->jumpCurve->GetPoint((D3DVECTOR *)points[1], AIR(this)->phaseFrame * step);
-	this->someSpeed = points[1][1] - points[0][1];
+	float step = 1.0f / this->riseFrames;
+	__declspec(align(16)) D3DVECTOR4 points[2];
+	this->jumpCurve->GetPoint((D3DVECTOR *)&points[0], (UINT)(this->phaseFrame - 1) * step);
+	this->jumpCurve->GetPoint((D3DVECTOR *)&points[1], this->phaseFrame * step);
+	this->someSpeed = points[1].y - points[0].y;
 }
 
 // Starts the landing animation chosen by the height of the fall
@@ -114,7 +116,7 @@ void CPlayer::SetCurveSpeed() {
 // Status: matching
 void CPlayer::StartLanding() {
 	int state;
-	switch (AIR(this)->airState) {
+	switch (this->airState) {
 	case 2:
 		state = 8;
 		break;
@@ -125,7 +127,7 @@ void CPlayer::StartLanding() {
 		state = 10;
 		break;
 	default: {
-		float drop = AIR(this)->airTop - this->position.y;
+		float drop = this->airTop - this->position.y;
 		if (drop < 5.0f) {
 			state = 1;
 		} else if (drop < 20.0f) {
@@ -138,7 +140,7 @@ void CPlayer::StartLanding() {
 		break;
 	}
 	}
-	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 7, 0);
+	g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 7, 0);
 	NextState(state);
 }
 
@@ -149,46 +151,36 @@ void CPlayer::StartLanding() {
 // Address: 0x00099FC0
 // Status: matching
 void CPlayer::SetAirTurn() {
-	int turn = (int)this->slopeAngle;
+	int turn = this->slopeAngle;
 	this->angleX = 0;
 	this->angleZ = 0;
 	if (turn > 0) {
 		if (this->speedForwards < 0.0f) {
-			AIR(this)->pitch = 0;
+			this->pitch = 0;
 			return;
 		}
-		AIR(this)->pitch = turn;
+		this->pitch = turn;
 		return;
 	}
-	if (*(UINT *)&this->surfaceFlags & 0x2000) {
-		AIR(this)->pitch = -turn;
+	if (this->surfaceFlags & 0x2000) {
+		this->pitch = -turn;
 		return;
 	}
 	if (!(this->speedForwards < 0.0f)) {
-		AIR(this)->pitch = 0;
+		this->pitch = 0;
 		return;
 	}
-	AIR(this)->pitch = turn;
+	this->pitch = turn;
 }
 
-// The copies of the two loaded floats and the int flag are not meaningful; they are what makes the
-// compiler load the stats limit first in the sum (fld s->airAccel; fadd speedForwards).
-// Plain source gives the operands the other way round.
 // Address: 0x0009A030
 // Status: matching
 void CPlayer::AccelerateWhileHeld() {
-	float heldRaw = StickMagnitude();
-	float speedRaw = this->speedForwards;
-	AirStats * s;
-	float heldCopy = heldRaw;
-	float speedCopy = speedRaw;
-	float held = heldCopy;
-	s = (AirStats *)this->stats;
-	int slower = speedCopy < s->airAccel;
-	if (slower && held > 0.2f) {
-		this->speedForwards = s->airAccel + this->speedForwards;
-		if (s->airAccel < this->speedForwards) {
-			this->speedForwards = s->airAccel;
+	float held = StickMagnitude();
+	if (this->speedForwards < this->stats->airAccel && held > 0.2f) {
+		this->speedForwards += this->stats->airAccel;
+		if (this->stats->airAccel < this->speedForwards) {
+			this->speedForwards = this->stats->airAccel;
 		}
 	}
 }
@@ -202,7 +194,7 @@ void CPlayer::TurnToStick() {
 		if (this->tagOutline) {
 			direction = FollowTagOutline(this->angleY);
 		}
-		PlayerParams * params = (PlayerParams *)this->params;
+		PlayerParams * params = this->params;
 		int diff = (int)(AngleDiff(direction, this->angleY) * params->turnScale);
 		int size = diff < 0 ? -diff : diff;
 		if (size < params->turnLimit) {
@@ -245,8 +237,8 @@ void CPlayer::UpdateAir() {
 	}
 	BOOL yTrick = FALSE;
 	BOOL xTrick = FALSE;
-	if (g_playerFrame && this->comboList && parentStateIsFour() && AIR(this)->airComboTimer >= AIR(this)->minAirComboTime_MAYBE) {
-		ComboList * list = (ComboList *)this->comboList;
+	if (g_playerFrame && this->comboList && parentStateIsFour() && this->airComboTimer >= this->minAirComboTime_MAYBE) {
+		ComboList * list = this->comboList;
 		if ((UINT)this->comboIndex < list->count) {
 			if (list->values[this->comboIndex] != 0) {
 				xTrick = TRUE;
@@ -256,179 +248,179 @@ void CPlayer::UpdateAir() {
 			this->comboIndex++;
 		}
 	}
-	if (((getInputMask_MAYBE() & 0x100000) || yTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
-		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x100000) || yTrick) && this->consecutiveAirTricks_MAYBE) {
+		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
-			AIR(this)->consecutiveAirTricks_MAYBE = 0;
+			this->consecutiveAirTricks_MAYBE = 0;
 		} else {
-			this->currentAnimation = AIR(this)->airAnim;
-			AIR(this)->airAnim = NextYTrickAnimation();
-			this->requestedAnimation = AIR(this)->airAnim;
-			ShowAnimationPopup(AIR(this)->airAnim);
+			this->currentAnimation = this->airAnim;
+			this->airAnim = NextYTrickAnimation();
+			this->requestedAnimation = this->airAnim;
+			ShowAnimationPopup(this->airAnim);
 			airScore(2);
 			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
 			playLongVoice();
-			AIR(this)->airComboTimer = 0;
-			AIR(this)->minAirComboTime_MAYBE = 0x2D;
-			AIR(this)->maxAirComboTime_MAYBE = 0x44;
-			AIR(this)->airAnim = 0x6A;
+			this->airComboTimer = 0;
+			this->minAirComboTime_MAYBE = 0x2D;
+			this->maxAirComboTime_MAYBE = 0x44;
+			this->airAnim = 0x6A;
 			this->airXTricks++;
 			this->airTricks++;
 		}
 	}
-	if (((getInputMask_MAYBE() & 0x80000) || xTrick) && AIR(this)->consecutiveAirTricks_MAYBE) {
-		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x80000) || xTrick) && this->consecutiveAirTricks_MAYBE) {
+		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
-			AIR(this)->consecutiveAirTricks_MAYBE = 0;
+			this->consecutiveAirTricks_MAYBE = 0;
 		} else {
-			this->currentAnimation = AIR(this)->airAnim;
-			AIR(this)->airAnim = NextXTrickAnimation();
-			this->requestedAnimation = AIR(this)->airAnim;
-			ShowAnimationPopup(AIR(this)->airAnim);
+			this->currentAnimation = this->airAnim;
+			this->airAnim = NextXTrickAnimation();
+			this->requestedAnimation = this->airAnim;
+			ShowAnimationPopup(this->airAnim);
 			airScore(3);
 			playLongVoice();
-			AIR(this)->airComboTimer = 0;
-			AIR(this)->minAirComboTime_MAYBE = 0x3E;
-			AIR(this)->maxAirComboTime_MAYBE = 0x57;
+			this->airComboTimer = 0;
+			this->minAirComboTime_MAYBE = 0x3E;
+			this->maxAirComboTime_MAYBE = 0x57;
 			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
-			AIR(this)->airAnim = 0x6A;
+			this->airAnim = 0x6A;
 			this->airYTricks++;
 			this->airTricks++;
 		}
 	}
 	if (this->airTrickPlaying_MAYBE && g_playerFrame) {
-		if (++AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+		if (++this->airComboTimer > this->maxAirComboTime_MAYBE) {
 			this->airTrickPlaying_MAYBE = 0;
 			stop = TRUE;
 		}
 	}
-	if (AIR(this)->airTrickQueued_MAYBE && this->animationDone) {
-		AIR(this)->airTrickQueued_MAYBE = 0;
+	if (this->airTrickQueued_MAYBE && this->animationDone) {
+		this->airTrickQueued_MAYBE = 0;
 		this->requestedAnimation = 0x7E;
 		stop = TRUE;
 	}
 	// The rise follows the jump curve frame by frame (the steps of a frame are shared by its ticks, MoveAirborne);
 	// the fall gains its speed tick by tick
-	switch (AIR(this)->airPhase) {
+	switch (this->airPhase) {
 	case 0:
 		if (!g_playerFrame) {
 			break;
 		}
-		AIR(this)->airFrames++;
-		AIR(this)->phaseFrame++;
-		if (!AIR(this)->jumpHeld && !this->airTrickPlaying_MAYBE && AIR(this)->airFrames >= ((AirStats *)this->stats)->minRiseFrames) {
+		this->airFrames++;
+		this->phaseFrame++;
+		if (!this->jumpHeld && !this->airTrickPlaying_MAYBE && this->airFrames >= this->stats->minRiseFrames) {
 			if (this->someSpeed > 0.0f) {
 				this->someSpeed = 0.0f;
 			}
-			AIR(this)->phaseFrame = AIR(this)->riseFrames;
+			this->phaseFrame = this->riseFrames;
 		} else {
 			SetCurveSpeed();
 		}
-		if (CountSetEntries() && AIR(this)->airFrames > ((AirStats *)this->stats)->airCutFrames_MAYBE) {
+		if (CountSetEntries() && this->airFrames > this->stats->airCutFrames_MAYBE) {
 			if (this->someSpeed > 0.0f) {
 				this->someSpeed = 0.0f;
 			}
-			AIR(this)->phaseFrame = AIR(this)->riseFrames;
+			this->phaseFrame = this->riseFrames;
 		}
 		if (this->someSpeed < 0.0f) {
-			AIR(this)->pitch = 0;
+			this->pitch = 0;
 		}
-		if (AIR(this)->phaseFrame < AIR(this)->riseFrames) {
+		if (this->phaseFrame < this->riseFrames) {
 			break;
 		}
 	case 1:
-		AIR(this)->airPhase = 2;
-		AIR(this)->pitch = 0;
+		this->airPhase = 2;
+		this->pitch = 0;
 		break;
 	case 2:
-		this->someSpeed = this->someSpeed - AIR(this)->fallStep * g_playerStep;
-		AIR(this)->pitch = 0;
+		this->someSpeed = this->someSpeed - this->fallStep * g_playerStep;
+		this->pitch = 0;
 		break;
 	}
-	switch (AIR(this)->airState) {
+	switch (this->airState) {
 	case 0:
-		if (this->airTrickPlaying_MAYBE || AIR(this)->airTrickQueued_MAYBE || (!this->animationDone && AIR(this)->airPhase != 2)) {
+		if (this->airTrickPlaying_MAYBE || this->airTrickQueued_MAYBE || (!this->animationDone && this->airPhase != 2)) {
 			break;
 		}
-		switch (AIR(this)->airAnim) {
+		switch (this->airAnim) {
 		case 0x6D:
-			AIR(this)->airAnim = 0x6E;
+			this->airAnim = 0x6E;
 			break;
 		case 0x70:
-			AIR(this)->airAnim = 0x71;
+			this->airAnim = 0x71;
 			break;
 		case 0x73:
-			AIR(this)->airAnim = 0x74;
+			this->airAnim = 0x74;
 			break;
 		case 0x13:
-			AIR(this)->airAnim = 0x14;
+			this->airAnim = 0x14;
 			break;
 		case 0x1E:
-			AIR(this)->airAnim = 0x1F;
+			this->airAnim = 0x1F;
 			break;
 		case 0x26:
-			AIR(this)->airAnim = 0x27;
+			this->airAnim = 0x27;
 			break;
 		case 0x2E:
-			AIR(this)->airAnim = 0x2F;
+			this->airAnim = 0x2F;
 			break;
 		case 0x36:
-			AIR(this)->airAnim = 0x37;
+			this->airAnim = 0x37;
 			break;
 		case 0x3E:
-			AIR(this)->airAnim = 0x3F;
+			this->airAnim = 0x3F;
 			break;
 		case 0x46:
-			AIR(this)->airAnim = 0x47;
+			this->airAnim = 0x47;
 			break;
 		case 0x4A:
-			AIR(this)->airAnim = 0x4B;
+			this->airAnim = 0x4B;
 			break;
 		case 0x4E:
-			AIR(this)->airAnim = 0x4F;
+			this->airAnim = 0x4F;
 			break;
 		case 0x6A:
-			AIR(this)->airAnim = 0x6B;
+			this->airAnim = 0x6B;
 			break;
 		default:
-			AIR(this)->airAnim = 0x6B;
+			this->airAnim = 0x6B;
 			break;
 		}
 		if (!stop) {
-			this->requestedAnimation = AIR(this)->airAnim;
+			this->requestedAnimation = this->airAnim;
 		}
-		AIR(this)->airState = 1;
-		AIR(this)->airStartY = this->position.y;
+		this->airState = 1;
+		this->airStartY = this->position.y;
 		break;
 	case 1:
-		if (AIR(this)->airStartY - this->position.y > 25.0f) {
+		if (this->airStartY - this->position.y > 25.0f) {
 			this->requestedAnimation = 0x7E;
-			AIR(this)->airStartY = this->position.y;
-			AIR(this)->airState = 2;
+			this->airStartY = this->position.y;
+			this->airState = 2;
 		}
 		break;
 	case 2:
-		if (AIR(this)->airStartY - this->position.y > 200.0f) {
+		if (this->airStartY - this->position.y > 200.0f) {
 			this->requestedAnimation = 0x9C;
-			AIR(this)->airStartY = this->position.y;
-			AIR(this)->airState = 3;
+			this->airStartY = this->position.y;
+			this->airState = 3;
 			StartLoopSound();
 		}
 		break;
 	case 3:
-		if (AIR(this)->airStartY - this->position.y > 125.0f) {
+		if (this->airStartY - this->position.y > 125.0f) {
 			this->requestedAnimation = 0x80;
-			AIR(this)->airState = 4;
-			AIR(this)->airStartY = this->position.y;
+			this->airState = 4;
+			this->airStartY = this->position.y;
 		}
 		break;
 	}
-	float limit = -((AirStats *)this->stats)->maxFallSpeed;
+	float limit = -this->stats->maxFallSpeed;
 	if (this->someSpeed < limit) {
 		this->someSpeed = limit;
 	}
-	if (this->position.y > AIR(this)->airTop) {
-		AIR(this)->airTop = this->position.y;
+	if (this->position.y > this->airTop) {
+		this->airTop = this->position.y;
 	}
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {
@@ -454,7 +446,7 @@ void CPlayer::UpdateAir() {
 			TransformNormal(&local.x, &to.x);
 			PopMatrix();
 			int angle = ATan(local.x, local.z);
-			this->angleY = TurnAngle(this->angleY, angle, (int)(((AirStats *)this->stats)->move[this->invincible].cornering * g_playerStep));
+			this->angleY = TurnAngle(this->angleY, angle, (int)(this->stats->move[this->invincible].cornering * g_playerStep));
 		} else if (StickMagnitude() > 0.5f) {
 			UINT direction = StickAngle();
 			if (this->tagOutline) {
@@ -462,7 +454,7 @@ void CPlayer::UpdateAir() {
 			}
 			int diff = AngleDiff(direction, this->angleY);
 			int size = diff < 0 ? -diff : diff;
-			AirStats * s = (AirStats *)this->stats;
+			PlayerStats * s = this->stats;
 			int brake = s->move[this->invincible].brakeAngle;
 			if (size < brake) {
 				if (this->speedForwards < s->airAccel) {
@@ -501,166 +493,166 @@ void CPlayer::UpdateAir() {
 // Address: 0x0009AA70
 // Status: matching
 void CPlayer::jumpSub_MAYBE(UINT flags) {
-	AIR(this)->airTop = this->position.y;
+	this->airTop = this->position.y;
 	this->bodyPoint5 = this->position;
 	this->angleX = 0;
 	this->angleZ = 0;
-	AIR(this)->pitch = 0;
-	AIR(this)->jumpHeld = 0;
-	AIR(this)->airFrames = 0;
+	this->pitch = 0;
+	this->jumpHeld = 0;
+	this->airFrames = 0;
 	this->airTrickPlaying_MAYBE = 0;
-	AIR(this)->airTrickFlag_MAYBE = 0;
-	AIR(this)->airTrickCount_MAYBE = 0;
+	this->airTrickFlag_MAYBE = 0;
+	this->airTrickCount_MAYBE = 0;
 	this->grindMaskFlag_MAYBE = 0;
 	this->stageMaskFlag_MAYBE = 0;
 	this->bodyPoint6 = this->position;
-	AIR(this)->airTrickQueued_MAYBE = 0;
-	AIR(this)->consecutiveAirTricks_MAYBE = 0;
-	AIR(this)->airComboTimer = 0;
-	AIR(this)->minAirComboTime_MAYBE = 0;
-	AIR(this)->maxAirComboTime_MAYBE = 0;
+	this->airTrickQueued_MAYBE = 0;
+	this->consecutiveAirTricks_MAYBE = 0;
+	this->airComboTimer = 0;
+	this->minAirComboTime_MAYBE = 0;
+	this->maxAirComboTime_MAYBE = 0;
 	if (flags & 1) {
-		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 6, 0);
+		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 6, 0);
 		float speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
-		if (speed > ((AirStats *)this->stats)->move[0].trickJumpThresh && (flags & 0x20)) {
-			AIR(this)->consecutiveAirTricks_MAYBE = 1;
-			AIR(this)->airAnim = NextJumpTrickAnimation();
-			AIR(this)->minAirComboTime_MAYBE = 0x2D;
-			AIR(this)->maxAirComboTime_MAYBE = 0x44;
-			ShowAnimationPopup(AIR(this)->airAnim);
+		if (speed > this->stats->move[0].trickJumpThresh && (flags & 0x20)) {
+			this->consecutiveAirTricks_MAYBE = 1;
+			this->airAnim = NextJumpTrickAnimation();
+			this->minAirComboTime_MAYBE = 0x2D;
+			this->maxAirComboTime_MAYBE = 0x44;
+			ShowAnimationPopup(this->airAnim);
 			airScore(1);
-			int frames = (int)EntryAnimationFrames(GetStateEntry(AIR(this)->airAnim)[3]);
-			SetJumpCurve(((AirStats *)this->stats)->jumpDistance, frames / 2, frames / 2);
+			int frames = (int)EntryAnimationFrames(GetStateEntry(this->airAnim)->firstAnimation);
+			SetJumpCurve(this->stats->jumpDistance, frames / 2, frames / 2);
 			this->speedForwards = g_airTrickSpeedFactor * this->speedForwards;
 			this->airTrickPlaying_MAYBE = 1;
-			this->requestedAnimation = AIR(this)->airAnim;
-			AIR(this)->airAnim = 0x6A;
+			this->requestedAnimation = this->airAnim;
+			this->airAnim = 0x6A;
 			playLongVoice();
-			AIR(this)->consecutiveAirTricks_MAYBE = 1;
-			g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 3, 0);
+			this->consecutiveAirTricks_MAYBE = 1;
+			g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 3, 0);
 		} else {
 			switch (this->currentAnimation) {
 			case 0x18:
 			case 0x19:
 			case 0x1A:
 			case 0x1B:
-				AIR(this)->airAnim = 0x1D;
+				this->airAnim = 0x1D;
 				break;
 			case 0x20:
 			case 0x21:
 			case 0x22:
 			case 0x23:
-				AIR(this)->airAnim = 0x25;
+				this->airAnim = 0x25;
 				break;
 			case 0x28:
 			case 0x29:
 			case 0x2A:
 			case 0x2B:
-				AIR(this)->airAnim = 0x2D;
+				this->airAnim = 0x2D;
 				break;
 			case 0x30:
 			case 0x31:
 			case 0x32:
 			case 0x33:
-				AIR(this)->airAnim = 0x35;
+				this->airAnim = 0x35;
 				break;
 			case 0x38:
 			case 0x39:
 			case 0x3A:
 			case 0x3B:
-				AIR(this)->airAnim = 0x3D;
+				this->airAnim = 0x3D;
 				break;
 			case 0x40:
 			case 0x41:
 			case 0x42:
 			case 0x43:
-				AIR(this)->airAnim = 0x45;
+				this->airAnim = 0x45;
 				break;
 			case 0x48:
-				AIR(this)->airAnim = 0x49;
+				this->airAnim = 0x49;
 				break;
 			case 0x4C:
-				AIR(this)->airAnim = 0x4D;
+				this->airAnim = 0x4D;
 				break;
 			default:
 				speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
 				if (speed > 0.6944444f) {
-					AIR(this)->airAnim = 0x6A;
+					this->airAnim = 0x6A;
 				} else {
 					speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
 					if (speed > 0.46296296f) {
-						AIR(this)->airAnim = 0x6D;
+						this->airAnim = 0x6D;
 					} else {
 						speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
 						if (speed > 0.0f) {
-							AIR(this)->airAnim = 0x70;
+							this->airAnim = 0x70;
 						} else {
-							AIR(this)->airAnim = 0x73;
+							this->airAnim = 0x73;
 						}
 					}
 				}
 				break;
 			}
-			this->requestedAnimation = AIR(this)->airAnim;
-			SetJumpCurve(((AirStats *)this->stats)->jumpDistance, (int)((float)((AirStats *)this->stats)->jumpFrames * ((AirStats *)this->stats)->riseShare), (int)((1.0f - ((AirStats *)this->stats)->riseShare) * (float)((AirStats *)this->stats)->jumpFrames));
+			this->requestedAnimation = this->airAnim;
+			SetJumpCurve(this->stats->jumpDistance, (int)((float)this->stats->jumpFrames * this->stats->riseShare), (int)((1.0f - this->stats->riseShare) * (float)this->stats->jumpFrames));
 			playShortVoice();
 		}
-		AIR(this)->jumpHeld = 1;
-		AIR(this)->airPhase = 0;
-		AIR(this)->airState = 0;
+		this->jumpHeld = 1;
+		this->airPhase = 0;
+		this->airState = 0;
 	}
 	if (flags & 2) {
-		AirStats * s = (AirStats *)this->stats;
+		PlayerStats * s = this->stats;
 		SetFallCurve(s->jumpDistance, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
-		AIR(this)->airPhase = 1;
-		AIR(this)->airState = 1;
-		AIR(this)->airFrames = 0x24;
-		AIR(this)->airAnim = 0x7E;
+		this->airPhase = 1;
+		this->airState = 1;
+		this->airFrames = 0x24;
+		this->airAnim = 0x7E;
 		this->requestedAnimation = 0x7E;
 	}
 	if (flags & 4) {
-		AIR(this)->airState = 1;
-		AirStats * s = (AirStats *)this->stats;
-		AIR(this)->airPhase = 2;
+		this->airState = 1;
+		PlayerStats * s = this->stats;
+		this->airPhase = 2;
 		SetFallCurve(s->jumpDistance, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
 		this->requestedAnimation = 0xA0;
 	}
 	if (flags & 0x10) {
 		vAdd(&this->position, &this->railPoint);
-		AIR(this)->airTrickQueued_MAYBE = 1;
-		AirStats * s = (AirStats *)this->stats;
-		AIR(this)->airPhase = 2;
-		AIR(this)->airState = 0;
+		this->airTrickQueued_MAYBE = 1;
+		PlayerStats * s = this->stats;
+		this->airPhase = 2;
+		this->airState = 0;
 		SetFallCurve(s->jumpDistance, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
-		AIR(this)->pitch = 0;
+		this->pitch = 0;
 		if (IsMirrored() != this->railMirrored_MAYBE) {
-			AIR(this)->airAnim = 0x77;
+			this->airAnim = 0x77;
 			this->backflipCount_MAYBE++;
 		} else {
-			AIR(this)->airAnim = 0x76;
+			this->airAnim = 0x76;
 		}
 		this->angleY = this->grindYaw;
 		this->speedForwards = this->speedForwards * 0.5f;
 		this->someAngleYZ = 0;
 		this->someAngleXY = 0;
 		this->someAngleXZ = this->grindYaw;
-		this->requestedAnimation = AIR(this)->airAnim;
+		this->requestedAnimation = this->airAnim;
 		playShortVoice();
 	}
 	if (flags & 0x2000) {
 		if (this->speedForwards < 0.0f) {
-			if ((int)this->slopeAngle < -((PlayerParams *)this->params)->slopeLimit) {
-				AIR(this)->airTrickFlag_MAYBE = 1;
+			if (this->slopeAngle < -this->params->slopeLimit) {
+				this->airTrickFlag_MAYBE = 1;
 			}
-		} else if ((int)this->slopeAngle > ((PlayerParams *)this->params)->slopeLimit) {
-			AIR(this)->airTrickFlag_MAYBE = 1;
+		} else if (this->slopeAngle > this->params->slopeLimit) {
+			this->airTrickFlag_MAYBE = 1;
 		}
 		if (this->verticalGrind) {
-			AIR(this)->pitch = 0;
+			this->pitch = 0;
 			this->angleY = this->grindYaw;
-			AirStats * s = (AirStats *)this->stats;
+			PlayerStats * s = this->stats;
 			SetFallCurve(s->jumpDistance, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
-			AIR(this)->airPhase = 2;
+			this->airPhase = 2;
 		}
 	}
 	if (flags & 0x10000) {
@@ -679,13 +671,13 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 		TurnToStick();
 	}
 	if (flags & 0x4000) {
-		AIR(this)->pitch = this->savedPitch;
+		this->pitch = this->savedPitch;
 	}
 	this->bodyPoint5 = this->position;
 	this->bodyPoint6 = this->position;
-	AIR(this)->railSearchY_MAYBE = this->position.y;
-	HALFPIPE(this)->triangleOffset = HALFPIPE(this)->triangleMoveX;
-	HALFPIPE(this)->triangleOffset.y = 0;
+	this->railSearchY_MAYBE = this->position.y;
+	this->triangleOffset = this->triangleMove;
+	this->triangleOffset.y = 0;
 }
 
 // Address: 0x0009B190
@@ -699,9 +691,9 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 	StopLoopSound();
 	this->layersDisabled = 0;
 	this->movementState = MOVESTATE_AIR;
-	this->comboList = (int)&g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
+	this->comboList = &g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
 	this->comboIndex = 0;
-	if (AIR(this)->airState == 0) {
+	if (this->airState == 0) {
 		if (this->jumpCountDelay > 0) {
 			this->jumpCount++;
 		}
@@ -715,8 +707,8 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 // Address: 0x0009B240
 // Status: matching
 void CPlayer::UpdateAirFrame() {
-	if (AIR(this)->jumpHeld != 0) {
-		AIR(this)->jumpHeld = getInputMask_MAYBE() & 1;
+	if (this->jumpHeld != 0) {
+		this->jumpHeld = getInputMask_MAYBE() & 1;
 	}
 	UpdateAir();
 	AddStageQuery();

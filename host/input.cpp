@@ -146,7 +146,10 @@ static void Scripted(XPad & pad) {
 		if (!strcmp(name, "ddown")) pad.buttons |= 2;
 		if (!strcmp(name, "dleft")) pad.buttons |= 4;
 		if (!strcmp(name, "dright")) pad.buttons |= 8;
-		if (!strcmp(name, "look")) pad.rx = 32767;
+		if (!strcmp(name, "look") || !strcmp(name, "lookright")) pad.rx = 32767;
+		if (!strcmp(name, "lookleft")) pad.rx = -32767;
+		if (!strcmp(name, "lookup")) pad.ry = 32767;
+		if (!strcmp(name, "lookdown")) pad.ry = -32767;
 	}
 }
 
@@ -163,14 +166,15 @@ DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
 }
 
 DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
-	// XINPUT_FEEDBACK: status, event, 58 reserved bytes, then the two motors' speeds
-	*(DWORD *)feedback = ERROR_SUCCESS;
+	// XINPUT_FEEDBACK's header occupies 68 bytes on the Xbox build; the two motor words follow it.
 	DWORD port = (DWORD)device - 1;
-	if (port < 4 && s_connected[port] && s_setState) {
-		XINPUT_VIBRATION v = { *(WORD *)(feedback + 66), *(WORD *)(feedback + 68) };
-		s_setState(port, &v);
+	DWORD result = ERROR_DEVICE_NOT_CONNECTED;
+	if (port < 4 && s_setState) {
+		XINPUT_VIBRATION v = { *(WORD *)(feedback + 68), *(WORD *)(feedback + 70) };
+		result = s_setState(port, &v);
 	}
-	return ERROR_SUCCESS;
+	*(DWORD *)feedback = result;
+	return result;
 }
 
 }

@@ -11,6 +11,7 @@
 extern void SVM_Lock(void);
 extern void SVM_Unlock(void);
 extern int __stdcall GetThreadPriority(void *thread);
+// Layout: stand-in (a made-up local function standing in for the SDK's GetCurrentThread)
 static void *GetCurrentThread(void)
 {
 	return (void *)-2;

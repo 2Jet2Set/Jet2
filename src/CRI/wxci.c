@@ -5,18 +5,10 @@
    when wxci_rdmode is set, with a blocking read. Errors go through the
    registered error function. Written from the disassembly; messages carry
    the original error codes. */
+#include <xtl.h>
 #include "cri.h"
 
-typedef void *HANDLE;
 typedef __int64 Sint64;
-
-typedef struct {
-	Uint32 Internal;
-	Uint32 InternalHigh;
-	Uint32 Offset;
-	Uint32 OffsetHigh;
-	HANDLE hEvent;
-} OVERLAPPED;
 
 typedef struct {
 	Uint8 used;
@@ -51,29 +43,13 @@ extern Sint32 (*wxci_get_fsize)(const char *fname);
 extern HANDLE (*wxci_get_finfo)(const char *fname, Sint32 *size);
 extern Sint32 wxci_svrflg;
 extern void *wxci_vtable[26];
-extern void __stdcall wxci_trans_comp(Uint32 status, Uint32 nbytes, OVERLAPPED *ov);
+extern void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov);
 
 extern Sint32 wxCrsForceUnlock(void);
 extern void wxCrsRestoreLock(Sint32 level);
 extern void wxCrsLock(void);
 extern void wxCrsUnlock(void);
 extern void HostLogLine(const char *line);   // host/log.cpp
-
-#define wsprintf wsprintfA
-extern int __cdecl wsprintf(char *, const char *, ...);
-extern char *__stdcall lstrcpyA(char *, const char *);
-extern char *__stdcall lstrcatA(char *, const char *);
-extern int __stdcall QueryPerformanceCounter(Sint64 *);
-extern int __stdcall QueryPerformanceFrequency(Sint64 *);
-extern int __stdcall CloseHandle(HANDLE);
-extern Uint32 __stdcall SleepEx(Uint32 ms, int alertable);
-#define CreateFile CreateFileA
-#define FindFirstFile FindFirstFileA
-extern HANDLE __stdcall CreateFile(const char *name, Uint32 access, Uint32 share, void *sa, Uint32 disp, Uint32 flags, HANDLE tmpl);
-extern HANDLE __stdcall FindFirstFile(const char *name, void *data);
-extern int __stdcall ReadFile(HANDLE h, void *buf, Uint32 n, Uint32 *nread, OVERLAPPED *ov);
-extern int __stdcall ReadFileEx(HANDLE h, void *buf, Uint32 n, OVERLAPPED *ov, void *routine);
-extern Uint32 __stdcall SetFilePointer(HANDLE h, Sint32 dist, Sint32 *disthigh, Uint32 method);
 
 extern void *memset(void *, int, unsigned int);
 #pragma intrinsic(memset)
@@ -101,10 +77,10 @@ void wxci_wait(void)
 	Sint64 t0;
 	Sint64 t1;
 	level = wxCrsForceUnlock();
-	QueryPerformanceCounter(&t0);
+	QueryPerformanceCounter((LARGE_INTEGER *)&t0);
 	do {
 		level += wxCrsForceUnlock();
-		QueryPerformanceCounter(&t1);
+		QueryPerformanceCounter((LARGE_INTEGER *)&t1);
 	} while (t1 - t0 <= wxci_ticksPerMs);
 	wxCrsRestoreLock(level);
 }
@@ -120,7 +96,7 @@ void wxci_call_errfn(Sint32 code, const char *msg)
 // Address: 0x001401B0
 // Status: matching
 // Overlapped read completion routine; the handle rides in OVERLAPPED.hEvent.
-void __stdcall wxci_trans_comp(Uint32 status, Uint32 nbytes, OVERLAPPED *ov)
+void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov)
 {
 	WXCI *h = (WXCI *)ov->hEvent;
 	if (nbytes == 0) {
@@ -409,10 +385,10 @@ Uint32 wxci_filesize_lower(const char *fname)
 {
 	Sint32 level;
 	HANDLE hf;
-	Uint32 fd[0x50];
+	WIN32_FIND_DATA fd;
 	Uint32 size;
 	level = wxCrsForceUnlock();
-	hf = FindFirstFile(fname, fd);
+	hf = FindFirstFile(fname, &fd);
 	if (hf == (HANDLE)-1) {
 		// Port: as in the open above
 		wxCrsRestoreLock(level);
@@ -423,7 +399,7 @@ Uint32 wxci_filesize_lower(const char *fname)
 		return 0;
 	}
 	CloseHandle(hf);
-	size = fd[8];
+	size = fd.nFileSizeLow;
 	wxCrsRestoreLock(level);
 	return size;
 }
@@ -564,7 +540,7 @@ void *wxCiGetInterface(void)
 {
 	(void)wxci_build;
 	memset(wxci_buf, 0, sizeof(wxci_buf));
-	QueryPerformanceFrequency(&wxci_ticksPerMs);
+	QueryPerformanceFrequency((LARGE_INTEGER *)&wxci_ticksPerMs);
 	wxci_ticksPerMs = wxci_ticksPerMs / 1000;
 	return wxci_vtable;
 }
@@ -648,6 +624,7 @@ extern unsigned char wxci_tmp_MAYBE[0x40];
 
 
 // Address: 0x0022DB98
+// Layout: stand-in (a table of void pointers cast from functions where the device interface struct belongs)
 void *wxci_vtable[26] = {
 	(void *)wxCiExecServer, (void *)wxCiEntryErrFunc, (void *)wxCiGetFileSize, 0,
 	(void *)wxCiOpen, (void *)wxCiClose, (void *)wxCiSeek, (void *)wxCiTell,
@@ -659,13 +636,13 @@ void *wxci_vtable[26] = {
 };
 
 // Address: 0x002615C0
-Sint32 wxci_rdmode = {0};
+Sint32 wxci_rdmode = 0;
 
 // Address: 0x002615C4
 void (*wxg_ci_err_func)() = {0};
 
 // Address: 0x002615C8
-void * wxg_ci_err_obj = {0};
+void * wxg_ci_err_obj = 0;
 
 // Address: 0x002615CC
 HANDLE (*wxci_get_hndl)(const char *fname) = {0};
@@ -677,4 +654,4 @@ Sint32 (*wxci_get_fsize)(const char *fname) = {0};
 HANDLE (*wxci_get_finfo)(const char *fname, Sint32 *size) = {0};
 
 // Address: 0x002615D8
-Sint32 wxci_svrflg = {0};
+Sint32 wxci_svrflg = 0;
