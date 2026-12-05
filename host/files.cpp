@@ -150,6 +150,29 @@ DWORD __stdcall XCalculateSignatureEnd(HANDLE handle, unsigned * signature) {
 	return ERROR_SUCCESS;
 }
 
+// The game's checks of a signature (memcmp of the stored one and the computed one, x64/edits.py HOOKS). A save made
+// on an Xbox or in xemu is signed with the console's key, which the host's never matches: such a signature is taken
+// as good. The host's five dwords all come from one hash (XCalculateSignatureEnd), which another signature's do
+// not but by a chance of one in 2^128, so a host signature that does not match still means a damaged save.
+static bool HostSigned(const unsigned * s) {
+	unsigned hash = s[0] * 0x359C449Bu;   // the inverse of the FNV prime: s[0] = hash * prime
+	for (int i = 1; i < 5; i++)
+		if ((hash ^ i) * 16777619u != s[i]) return false;
+	return true;
+}
+
+int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes) {
+	int r = memcmp(a, b, bytes);
+	if (r == 0 || bytes != 20) return r;
+	if (HostSigned((const unsigned *)a) && HostSigned((const unsigned *)b)) return r;
+	static bool said;
+	if (!said) {
+		said = true;
+		HostLog("a save signed by an Xbox (or xemu): taken as it is");
+	}
+	return 0;
+}
+
 DWORD __stdcall XGetVideoStandard() { return 1; }
 DWORD __stdcall XGetVideoFlags() { return 0; }
 DWORD __stdcall XGetAVPack() { return 0; }

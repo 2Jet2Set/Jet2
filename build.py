@@ -189,9 +189,11 @@ def x64_edits():
     is built: ({path: [(old, new), ...]}, {path: [...]})."""
     scope = {}
     text = (X64_FUNCS / 'edits.py').read_text(encoding='utf-8')
-    keys = re.findall(r"^    '([^']+)': \[", text, re.M)
-    if len(keys) != len(set(keys)):
-        sys.exit(f'x64/edits.py names a file twice: {sorted(k for k in keys if keys.count(k) > 1)}')
+    # a file named twice in one of the dicts would keep only its second list (a file may be in both)
+    for part in re.split(r'^HOOKS = \{', text, flags=re.M):
+        keys = re.findall(r"^    '([^']+)': \[", part, re.M)
+        if len(keys) != len(set(keys)):
+            sys.exit(f'x64/edits.py names a file twice: {sorted(k for k in keys if keys.count(k) > 1)}')
     exec(compile(text, 'x64/edits.py', 'exec'), scope)
     fixes = {}
     if (X64_FUNCS / 'ptr32_fixes.py').exists():
