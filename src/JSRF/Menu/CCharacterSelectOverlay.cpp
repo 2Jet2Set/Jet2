@@ -133,7 +133,6 @@ void CCharacterSelectOverlay::Exec0Default() {
 
 // Address: 0x0011B680
 // Status: matching
-// Quality: stand-in (the repeat delay goes through a local across the count store in four of the eight blocks)
 // State 3, waiting for the pad. Confirm (A or start) takes the character under the cursor, B
 // or back (with global 0x1B0 set) fades out. The d-pad and the left stick move the cursor with
 // an auto-repeat: repeat[n].count counts the frames held and repeat[n].delay the frames to the

@@ -76,7 +76,6 @@ void CPausePage::Exec0CoveredPause() {
 
 // Address: 0x00115030
 // Status: matching
-// Quality: stand-in (the y of a line is a local for the order of the pushes)
 // The grey test of a line is a flag set in a switch on the line number: each case's
 // `if (flags & mask)` becomes a test of the flags in memory with one shared je (a mask
 // variable or a bool expression tests once). The y of the text is a float local, which

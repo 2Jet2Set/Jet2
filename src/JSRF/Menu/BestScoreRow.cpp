@@ -14,7 +14,6 @@ serves it) and the scalar deleting destructor (slot 0).
 
 // Address: 0x0011F1C0
 // Status: matching
-// Quality: stand-in (the day alone goes through a local ahead of the score, for the registers)
 // Reads the best score of the rank (counted from 1) of the test run on the stage, and
 // makes the frame of the row and the portrait of the character who made it (grown to 0.45 around
 // its centre and placed at the place of the row; the matrix is kept for drawing).

@@ -96,13 +96,12 @@ HRESULT __stdcall CSoundBuffer::GetStateFlags(DWORD * flags) {
 
 // Address: 0x0016B810
 // Status: matching
-// Quality: stand-in (the record is a DWORD array with its size checked as the number 0x10, where a struct belongs)
 // Slot 4: fills a 0x10 byte record with the value at +0x24.
-HRESULT __stdcall CSoundBuffer::GetBufferInfo(DWORD * info) {
-	if (info != NULL && info[0] == 0x10) {
-		info[1] = 0;
-		info[2] = this->bufferDesc.dwBufferBytes;
-		info[3] = 0;
+HRESULT __stdcall CSoundBuffer::GetBufferInfo(BufferInfo * info) {
+	if (info != NULL && info->size == sizeof(BufferInfo)) {
+		info->reserved1_MAYBE = 0;
+		info->bufferBytes = this->bufferDesc.dwBufferBytes;
+		info->reserved2_MAYBE = 0;
 		return S_OK;
 	}
 	return E_INVALIDARG;
@@ -235,15 +234,13 @@ HRESULT __stdcall CSoundBuffer::GetNotifyDescription(DWORD a) {
 
 // Address: 0x0016B9F0
 // Status: matching
-// Quality: stand-in (the 64-bit length is written as two DWORD halves through a cast)
 // Slot 28: the length of the data in bytes (flag 1) or milliseconds.
 HRESULT __stdcall CSoundBuffer::GetLength(LONGLONG * length, BYTE flags) {
 	HRESULT hr;
 	if (this->directSoundBuffer != NULL) {
 		if (length != NULL) {
 			if ((flags & 1) != 0) {
-				((DWORD *)length)[0] = this->endPosition - this->startPosition;
-				((DWORD *)length)[1] = 0;
+				*length = (ULONGLONG)(this->endPosition - this->startPosition);
 			} else {
 				*length = (LONGLONG)((ULONGLONG)(this->endPosition - this->startPosition) * 1000) / (LONGLONG)this->format->nAvgBytesPerSec;
 			}

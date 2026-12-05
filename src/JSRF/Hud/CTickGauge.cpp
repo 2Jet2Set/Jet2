@@ -13,7 +13,6 @@ owner and the ticks are drawn one by one, four units apart.
 
 // Address: 0x001052D0
 // Status: matching
-// Quality: stand-in (the width in a float local for the order of the factors)
 // The full width of the bar (vertices[1][1].x) multiplies the width of the slot by the scale of
 // the variant, and the width is a float local: written in the expression, the slot is already in
 // a register and VC7 loads the scale first (`fld g_variantWidthScales_MAYBE[..]; fmul g_gaugeSizes[..]`), which

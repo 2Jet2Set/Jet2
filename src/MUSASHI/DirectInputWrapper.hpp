@@ -41,6 +41,13 @@ void __cdecl operator delete(void *) throw();
 
 #define DIERR_OBJECTNOTFOUND    0x800710D8L
 
+#define DIDEVTYPE_MOUSE         2
+#define DIDEVTYPE_KEYBOARD      3
+#define DIDEVTYPE_JOYSTICK      4
+#define DI8DEVTYPE_MOUSE        0x12
+#define DI8DEVTYPE_KEYBOARD     0x13
+#define DI8DEVTYPE_JOYSTICK     0x14
+
 struct CInputManager;
 struct CInputDevice;
 

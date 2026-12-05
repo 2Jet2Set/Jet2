@@ -277,6 +277,14 @@ struct SoundDesc {
 
 extern const IID IID_SoundObject;   // the interface id of the sound objects
 
+// What slot 4 fills (0x10 bytes).
+struct BufferInfo {
+	DWORD size;              // 0x00 0x10
+	DWORD reserved1_MAYBE;   // 0x04
+	DWORD bufferBytes;       // 0x08
+	DWORD reserved2_MAYBE;   // 0x0C
+};
+
 struct CSoundBuffer {
 	// Slot 0 QueryInterface: one body for both sound objects (the same code as CStreamSound's
 	// 0x00170170, defined in CStreamSound.cpp), written inline here.
@@ -297,7 +305,7 @@ struct CSoundBuffer {
 	virtual ULONG __stdcall AddRef() { return _InterlockedIncrement((long *)&refCount); }   // slot 1, the shared body 0x00177FE0
 	virtual ULONG __stdcall Release();                            // slot 2
 	virtual HRESULT __stdcall InitFromDesc(SoundDesc * desc);      // slot 3
-	virtual HRESULT __stdcall GetBufferInfo(DWORD * info);              // slot 4
+	virtual HRESULT __stdcall GetBufferInfo(BufferInfo * info);              // slot 4
 	virtual HRESULT __stdcall MakeCopy(CSoundBuffer * * out);      // slot 5
 	virtual HRESULT __stdcall FillParams(SoundParameters * params);  // slot 6
 	virtual HRESULT __stdcall ApplyParams(DWORD * a);                 // slot 7

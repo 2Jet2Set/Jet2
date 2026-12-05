@@ -138,11 +138,10 @@ BOOL CPlayer::IsMirrored() {
 // last path gives the original's lea ecx / mov eax, ecx.
 // Address: 0x000A0370
 // Status: matching
-// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::PickComboAnimation() {
 	this->grindComboSide = (this->grindComboSide - 1) & 1;
 	if ((this->mirrored != 0 && (stateEntry(this, this->currentAnimation)->flags & 0x20) == 0) || (stateEntry(this, this->currentAnimation)->flags & 8) != 0) {
-		int value = ((int *)this->somePlayerFile2)[this->grindComboSide + 4];
+		int value = this->somePlayerFile2[this->grindComboSide + 4];
 		this->grindComboStep = value;
 		return g_comboStartAnimations_MAYBE[value];
 	}
@@ -153,7 +152,6 @@ int CPlayer::PickComboAnimation() {
 
 // Address: 0x000A0400
 // Status: matching
-// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::ToggleMirrorAnimation() {
 	if (this->mirrored != 0) {
 		this->mirrored = 0;
@@ -169,14 +167,13 @@ int CPlayer::ToggleMirrorAnimation() {
 		return g_mirroredComboAnimations_MAYBE[this->grindComboStep];
 	}
 	this->currentAnimation = 0;
-	int value = ((int *)this->somePlayerFile2)[this->grindComboSide + 2];
+	int value = this->somePlayerFile2[this->grindComboSide + 2];
 	this->grindComboStep = value;
 	return g_comboSideAnimations_MAYBE[this->grindComboSide + value * 2];
 }
 
 // Address: 0x000A0490
 // Status: matching
-// Quality: stand-in (the character file read as ints at bare indices through a cast)
 int CPlayer::AdvanceComboAnimation() {
 	if (this->currentAnimation != 0x48 && this->currentAnimation != 0x4C) {
 		this->grindComboStep = this->grindComboStep + 1;
@@ -185,7 +182,7 @@ int CPlayer::AdvanceComboAnimation() {
 		}
 		return g_comboFollowAnimations_MAYBE[this->grindComboStep];
 	}
-	int value = ((int *)this->somePlayerFile2)[this->grindComboSide];
+	int value = this->somePlayerFile2[this->grindComboSide];
 	this->grindComboStep = value;
 	return g_comboSideAnimations_MAYBE[this->grindComboSide + value * 2];
 }
@@ -229,19 +226,18 @@ int CPlayer::NextXTrickAnimation() {
 // put it after both arms).
 // Address: 0x000A0580
 // Status: matching
-// Quality: stand-in (rows stepped by a bare 0x30 and read at raw offsets, and a float copied as a DWORD through casts)
 void CPlayer::LoadStateValues() {
 	UINT i = 0;
 	do {
 		if (g_comboPathAnimations_MAYBE[i] == (UINT)this->currentAnimation) {
 			if (this->mirrored != 0) {
-				BYTE * entry = this->comboPathRows_MAYBE + i * 0x30;
-				*(DWORD *)&this->pathStep = *(DWORD *)(entry + 0x20);
-				this->pathLookahead = ABS(*(float *)(entry + 0x2C) - *(float *)(entry + 0x20));
+				ComboPathRow * row = &this->comboPathRows_MAYBE[i];
+				this->pathStep = row->values[8];
+				this->pathLookahead = ABS(row->values[11] - row->values[8]);
 			} else {
-				BYTE * entry = this->comboPathRows_MAYBE + i * 0x30;
-				*(DWORD *)&this->pathStep = *(DWORD *)(entry + 8);
-				this->pathLookahead = ABS(*(float *)(entry + 0x14) - *(float *)(entry + 8));
+				ComboPathRow * row = &this->comboPathRows_MAYBE[i];
+				this->pathStep = row->values[2];
+				this->pathLookahead = ABS(row->values[5] - row->values[2]);
 			}
 			return;
 		}

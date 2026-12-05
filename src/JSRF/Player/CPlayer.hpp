@@ -395,18 +395,20 @@ struct PlayerParams {
 struct ColliderCylinder;
 struct CSysRacePathManagerMember;
 
+struct ComboPathRow {
+	float values[12];
+};
+
 struct CPlayer : CPlayerBase {
 	// Layout: stand-in (attach point records declared as a byte pointer and read at raw offsets)
 	BYTE *    attachPoints; // 0x4C, current player file 6 + 0x1328
 	// Layout: stand-in (four-byte records per animation declared as a byte pointer and read at raw offsets)
 	BYTE *    animationParts; // 0x50, current player file 6 + 0xB58
 	struct PlayerPart * parts; // 0x54, current player file 6 + 0x1648, ten parts
-	// Layout: stand-in (a block of the character file declared as void and read as ints at bare indices)
-	void *    somePlayerFile2; // 0x58
+	int *     somePlayerFile2; // 0x58, combo starts of the player file 7
 	void *    popupTable;
 	D3DVECTOR * backTagCorners; // 0x60, current player file 7 + 0x240
-	// Layout: stand-in (0x30-byte rows declared as a byte pointer and read at raw offsets)
-	BYTE *    comboPathRows_MAYBE; // 0x64, current player file 7 + 0x300
+	ComboPathRow * comboPathRows_MAYBE; // 0x64, current player file 7 + 0x300
 	// Layout: stand-in (the flag lists and their count declared as a byte pointer and read through casts at raw offsets)
 	BYTE *    frameFlagLists; // 0x68, current player file 7 + 0x900
 	int       randomSeed; // 0x6C

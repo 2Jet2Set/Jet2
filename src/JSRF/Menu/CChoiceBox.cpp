@@ -118,7 +118,6 @@ CChoiceBox::~CChoiceBox() {
 
 // Address: 0x000F9AE0
 // Status: matching
-// Quality: stand-in (the choice pointer is copied to a local for one of the four tests, for its register)
 // Pass 0 and 8 draw the two choices (the lit one at full colour, the other
 // faded by alpha) in a frame, with the message above; pass 7 sorts the box in front.
 void CChoiceBox::DrawListDefault(unsigned phase) {

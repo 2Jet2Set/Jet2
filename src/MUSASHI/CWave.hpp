@@ -36,13 +36,13 @@ extern const IID IID_CRiffChunk;     // the interface id of the chunk (CRiffChun
 extern const IID IID_CRiffFile;     // the interface id of the file reader (CRiffFile)
 extern const IID IID_IFileStream;     // a second interface id of the file reader and the wave
 
-// Layout: stand-in (the chunk ids as hex numbers where the four characters are plainly what was typed)
-#define FOURCC_RIFF 0x46464952
-#define FOURCC_WAVE 0x45564157
-#define FOURCC_fmt  0x20746D66
-#define FOURCC_data 0x61746164
-#define FOURCC_smpl 0x6C706D73
-#define FOURCC_LIST 0x5453494C
+#define MAKEFOURCC(a, b, c, d) ((DWORD)(BYTE)(a) | ((DWORD)(BYTE)(b) << 8) | ((DWORD)(BYTE)(c) << 16) | ((DWORD)(BYTE)(d) << 24))
+#define FOURCC_RIFF MAKEFOURCC('R', 'I', 'F', 'F')
+#define FOURCC_WAVE MAKEFOURCC('W', 'A', 'V', 'E')
+#define FOURCC_fmt  MAKEFOURCC('f', 'm', 't', ' ')
+#define FOURCC_data MAKEFOURCC('d', 'a', 't', 'a')
+#define FOURCC_smpl MAKEFOURCC('s', 'm', 'p', 'l')
+#define FOURCC_LIST MAKEFOURCC('L', 'I', 'S', 'T')
 
 // The header of a chunk (0x14 bytes at +0x18 of the chunk, as getinfo hands it out).
 struct ChunkInfo {

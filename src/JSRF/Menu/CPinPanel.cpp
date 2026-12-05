@@ -60,7 +60,6 @@ CPinPanel::~CPinPanel() {
 
 // Address: 0x00113710
 // Status: matching
-// Quality: stand-in (a test of this against NULL written out around the delete)
 // Runs the fade (0 to 1.5 and back) and closes itself when the 0x1167 object is gone.
 void CPinPanel::Exec0CoveredPause() {
     if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {

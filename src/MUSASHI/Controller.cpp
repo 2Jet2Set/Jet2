@@ -22,11 +22,10 @@ ULONG __stdcall CController::Release() {
 
 // Address: 0x00163BC0
 // Status: matching
-// Quality: stand-in (the description's controller index is read as word 1 of the record through a cast where the member has a name)
 // Creates a list entry for a valid controller index and hands out its initial reference.
 HRESULT __stdcall CController::CreateItem(ControllerItemDescription * entry, IUnknown ** out) {
  if (this->initialized != 0) {
-  if (out != NULL && entry != NULL && ((DWORD *)entry)[1] < (UINT)this->controllerCount) {
+  if (out != NULL && entry != NULL && (UINT)entry->controller < (UINT)this->controllerCount) {
    CControllerItem * item = new CControllerItem(NULL);
    if (item == NULL) return E_OUTOFMEMORY;
    HRESULT hr = item->SetDescription(entry);
@@ -158,7 +157,7 @@ HRESULT __stdcall CController::FindDeviceByProductId(IID * guid, BYTE index, CIn
 
 // Address: 0x00163FD0
 // Status: matching
-// Quality: stand-in (the device types are numbers where the SDK names them, and two gotos jump over the last test)
+// Quality: stand-in (two gotos jump over the last test)
 // The same by the type of the device (the low byte of the device type): 0 any, 2 and 3 the
 // mouse and the keyboard (0x12, 0x13), 4 any joystick type (0x14 and above), else the number.
 HRESULT __stdcall CController::FindDeviceByType(UINT type, BYTE index, CInputDevice * * out) {
@@ -169,12 +168,12 @@ HRESULT __stdcall CController::FindDeviceByType(UINT type, BYTE index, CInputDev
 		CInputDevice * device = *it;
 		if (device != NULL) {
 			if (type != 0) {
-				if (type == 2) {
-					if ((BYTE)device->info.caps.dwDevType == 0x12) goto matched;
-				} else if (type == 3) {
-					if ((BYTE)device->info.caps.dwDevType == 0x13) goto matched;
-				} else if (type == 4) {
-					if ((BYTE)device->info.caps.dwDevType >= 0x14) goto matched;
+				if (type == DIDEVTYPE_MOUSE) {
+					if ((BYTE)device->info.caps.dwDevType == DI8DEVTYPE_MOUSE) goto matched;
+				} else if (type == DIDEVTYPE_KEYBOARD) {
+					if ((BYTE)device->info.caps.dwDevType == DI8DEVTYPE_KEYBOARD) goto matched;
+				} else if (type == DIDEVTYPE_JOYSTICK) {
+					if ((BYTE)device->info.caps.dwDevType >= DI8DEVTYPE_JOYSTICK) goto matched;
 				}
 				if ((BYTE)device->info.caps.dwDevType != type) continue;
 			}
@@ -589,7 +588,6 @@ HRESULT __stdcall CController::AddItem(CControllerItem * item) {
 
 // Address: 0x00165130
 // Status: matching
-// Quality: stand-in (the description's size and the stride of the item descriptions are numbers where sizeof is plainly meant, and an empty else stands at the end)
 // One result and one return (the failures break out, the undo follows the loop): that puts source in edi after the
 // already-initialized test.
 // Slot 3, Initialize: takes the device source and the description of the controllers, makes
@@ -600,7 +598,7 @@ HRESULT __stdcall CController::Configure(IUnknown * source, ControllerInit * ini
 	if (this->initialized != 0) {
 		hr = CO_E_ALREADYINITIALIZED;
 	} else {
-		if (source != NULL && init != NULL && init->dwSize == 0x114) {
+		if (source != NULL && init != NULL && init->dwSize == sizeof(ControllerInit)) {
 			this->initialized = (DWORD)source;
 			this->controllerCount = init->controllers;
 			lstrcpyA((char *)this->name, init->name);
@@ -644,7 +642,6 @@ HRESULT __stdcall CController::Configure(IUnknown * source, ControllerInit * ini
 				this->RemoveItem(NULL);
 				this->RemoveDevice(NULL);
 				this->initialized = 0;
-			} else {
 			}
 		} else {
 			hr = E_INVALIDARG;

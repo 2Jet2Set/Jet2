@@ -86,9 +86,9 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->parts = (PlayerPart *)((BYTE *)stats + 0x1648);
 	BYTE * file7 = (BYTE *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 7, 0);
 	this->popupTable = file7 + 0x40;
-	this->somePlayerFile2 = file7;
+	this->somePlayerFile2 = (int *)file7;
 	this->backTagCorners = (D3DVECTOR *)(file7 + 0x240);
-	this->comboPathRows_MAYBE = file7 + 0x300;
+	this->comboPathRows_MAYBE = (ComboPathRow *)(file7 + 0x300);
 	this->frameFlagLists = file7 + 0x900;
 	this->attachCurrentPlayerFiles_MAYBE(slot->charId_MAYBE);
 
