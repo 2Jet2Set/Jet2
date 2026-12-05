@@ -29,9 +29,13 @@ runs at the same speed at every one. **Draw distance** multiplies every distance
 or fades them (1x is the original's); **Unlimited** leaves nothing out for being far. **Start in** plays the intros as
 the Xbox did, goes past them to the title screen, or goes straight into a stage as any character.
 
+Text and icons stay sharp at any resolution: where the game's small 2D pictures have an edge between two flat
+colours (letters, buttons, icons, outlines), it is drawn crisp in the picture's own colours instead of blurred by the
+stretch. Pictures such as the portraits, the static and gradients are drawn as before.
+
 **Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
 none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
-widescreen, the draw distance, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
+widescreen, the draw distance, sharp 2D, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
 also the reference for telling whether the port changes how the game plays.
 
 In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title

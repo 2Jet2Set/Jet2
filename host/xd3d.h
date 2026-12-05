@@ -122,6 +122,7 @@ struct HostTexture {
 	int dimension;          // 2, 3, or 6 for a cube
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
+ID3D11ShaderResourceView * HostTextureMask(const XPixelContainer * texture);   // sharp 2D: graphics 1, pictures 0
 void HostTextureTouched(DWORD data);
 void HostTextureFrame();
 void HostTextureInit(ID3D11Device * device, ID3D11DeviceContext * context);
