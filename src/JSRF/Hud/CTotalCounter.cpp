@@ -15,11 +15,10 @@ extern float g_totalDigitY[11];
 
 // Address: 0x00110710
 // Status: matching
-// Quality: stand-in (the done flag typed void * and cleared through a DWORD cast)
-CTotalCounter::CTotalCounter(CActBase *parent,eACTID id,eACTFLAG flags,UINT kind,UINT value,UINT column,void *doneFlag) : CActBase(parent,id,flags) {
+CTotalCounter::CTotalCounter(CActBase *parent,eACTID id,eACTFLAG flags,UINT kind,UINT value,UINT column,DWORD *doneFlag) : CActBase(parent,id,flags) {
 	this->doneFlag_MAYBE = doneFlag;
 	this->quad = NULL;
-	*(DWORD *)doneFlag = 0;
+	*doneFlag = 0;
 	this->kind_MAYBE = kind;
 	this->column_MAYBE = column;
 	switch (column) {

@@ -77,19 +77,19 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->params = &g_playerParams;
 
 	PlayerStats * stats = (PlayerStats *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 6, 0);
-	this->somePlayerFile1 = (BYTE *)stats + 0x1E0;
+	this->somePlayerFile1 = (D3DVECTOR *)((BYTE *)stats + 0x1E0);
 	this->colliderSphereTemplate = (ColliderSphere *)((BYTE *)stats + 0xB40);
 	this->statsBack_MAYBE = stats;
 	this->stats = stats;
-	this->animationParts = (BYTE *)stats + 0xB58;
-	this->attachPoints = (BYTE *)stats + 0x1328;
+	this->animationParts = (AnimationPartRecord *)((BYTE *)stats + 0xB58);
+	this->attachPoints = (AttachPoint *)((BYTE *)stats + 0x1328);
 	this->parts = (PlayerPart *)((BYTE *)stats + 0x1648);
 	BYTE * file7 = (BYTE *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 7, 0);
 	this->popupTable = file7 + 0x40;
 	this->somePlayerFile2 = (int *)file7;
 	this->backTagCorners = (D3DVECTOR *)(file7 + 0x240);
 	this->comboPathRows_MAYBE = (ComboPathRow *)(file7 + 0x300);
-	this->frameFlagLists = file7 + 0x900;
+	this->frameFlagLists = (FrameFlagLists *)(file7 + 0x900);
 	this->attachCurrentPlayerFiles_MAYBE(slot->charId_MAYBE);
 
 	this->frameCounter = 0;
@@ -262,9 +262,9 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	// Three effects: at a point of the character file, and at the middle of
 	// two pairs of points of it (scaled by half their distance)
 	PlayerRibbonParam param;
-	D3DVECTOR4 * points = (D3DVECTOR4 *)this->attachPoints;
+	AttachPoint * points = this->attachPoints;
 	memset(&param, 0, sizeof(param));
-	param.position = *(D3DVECTOR *)&points[19];
+	param.position = points[19].position;
 	param.width = 1.0f;
 	param.maxPoints = 30;
 	param.colour = -1;
@@ -277,11 +277,11 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	MakeRibbon(this, this->ballRibbon, (TrailParam *)&param);
 
 	memset(&param, 0, sizeof(param));
-	points = (D3DVECTOR4 *)this->attachPoints;
-	param.position.x = (points[15].x + points[16].x) * 0.5f;
-	param.position.y = (points[15].y + points[16].y) * 0.5f;
-	param.position.z = (points[15].z + points[16].z) * 0.5f;
-	param.width = vDist((D3DVECTOR *)&points[15], (D3DVECTOR *)&points[16]) * 0.5f;
+	points = this->attachPoints;
+	param.position.x = (points[15].position.x + points[16].position.x) * 0.5f;
+	param.position.y = (points[15].position.y + points[16].position.y) * 0.5f;
+	param.position.z = (points[15].position.z + points[16].position.z) * 0.5f;
+	param.width = vDist(&points[15].position, &points[16].position) * 0.5f;
 	param.maxPoints = 30;
 	param.colour = -1;
 	param.texFile = FileGet(eFILETYPE_CURRENT_PLAYER, this->charID, 5, 0);
@@ -293,11 +293,11 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	MakeRibbon(this, this->ribbonA, (TrailParam *)&param);
 
 	memset(&param, 0, sizeof(param));
-	points = (D3DVECTOR4 *)this->attachPoints;
-	param.position.x = (points[17].x + points[18].x) * 0.5f;
-	param.position.y = (points[17].y + points[18].y) * 0.5f;
-	param.position.z = (points[17].z + points[18].z) * 0.5f;
-	param.width = vDist((D3DVECTOR *)&points[17], (D3DVECTOR *)&points[18]) * 0.5f;
+	points = this->attachPoints;
+	param.position.x = (points[17].position.x + points[18].position.x) * 0.5f;
+	param.position.y = (points[17].position.y + points[18].position.y) * 0.5f;
+	param.position.z = (points[17].position.z + points[18].position.z) * 0.5f;
+	param.width = vDist(&points[17].position, &points[18].position) * 0.5f;
 	param.maxPoints = 30;
 	param.colour = -1;
 	param.texFile = FileGet(eFILETYPE_CURRENT_PLAYER, this->charID, 5, 0);
@@ -945,7 +945,6 @@ void CPlayer::Exec1Default() {
 
 // Address: 0x00081860
 // Status: matching
-// Quality: stand-in (the attach point indices and offset read through raw byte offsets into attachPoints)
 // Draws the player for draw phase 5 (the model with its parts, the owned
 // models, the ball and the shadow-like model of shadowModel), 13
 // (the three effects at bones of the model) and 15 and 16. The effect scale
@@ -1149,8 +1148,8 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			}
 			if (this->throwPending == 0 && this->heldItem == ITEM_BALL) {
 				PushMatrix();
-				this->model(0)->LoadMeshMatrix(*(UINT *)(this->attachPoints + 0x13C));
-				SetTranslateTransformedCoord((float *)(this->attachPoints + 0x130));
+				this->model(0)->LoadMeshMatrix(this->attachPoints[19].mesh);
+				SetTranslateTransformedCoord((float *)&this->attachPoints[19].position);
 				((Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0xF))->Draw(NULL, 0.0f);
 				PopMatrix();
 			}
@@ -1212,7 +1211,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				CRibbonTrail * effect;
 				if (this->ballRibbonOn) {
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(*(UINT *)(this->attachPoints + 0x13C));
+					this->model(0)->LoadMeshMatrix(this->attachPoints[19].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ballRibbon);
 					if (effect != NULL) {
 						effect->AddPoint();
@@ -1221,14 +1220,14 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				}
 				if (this->ribbonsOn) {
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(*(UINT *)(this->attachPoints + 0xFC));
+					this->model(0)->LoadMeshMatrix(this->attachPoints[15].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ribbonA);
 					if (effect != NULL) {
 						effect->AddPoint();
 					}
 					PopMatrix();
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(*(UINT *)(this->attachPoints + 0x11C));
+					this->model(0)->LoadMeshMatrix(this->attachPoints[17].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ribbonB);
 					if (effect != NULL) {
 						effect->AddPoint();
@@ -1784,11 +1783,11 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
-	TransformVertex((float *)&this->bodyPoints[0], (float *)(this->somePlayerFile1 + 0x24));
-	TransformVertex((float *)&this->bodyPoints[1], (float *)(this->somePlayerFile1 + 0x30));
-	TransformVertex((float *)&this->bodyPoints[2], (float *)(this->somePlayerFile1 + 0x3C));
-	TransformVertex((float *)&this->bodyPoints[3], (float *)(this->somePlayerFile1 + 0x48));
-	TransformVertex((float *)&this->bodyPoints[4], (float *)(this->somePlayerFile1 + 0x54));
+	TransformVertex((float *)&this->bodyPoints[0], &this->somePlayerFile1[3].x);
+	TransformVertex((float *)&this->bodyPoints[1], &this->somePlayerFile1[4].x);
+	TransformVertex((float *)&this->bodyPoints[2], &this->somePlayerFile1[5].x);
+	TransformVertex((float *)&this->bodyPoints[3], &this->somePlayerFile1[6].x);
+	TransformVertex((float *)&this->bodyPoints[4], &this->somePlayerFile1[7].x);
 	PopMatrix();
 	this->hasSprayCan = 0;
 	this->sprayCanFrames = 0;

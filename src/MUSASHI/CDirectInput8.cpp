@@ -157,16 +157,13 @@ CDirectInput8::CDirectInput8(IUnknown * outer)
 
 // Address: 0x00166B50
 // Status: matching
-// Quality: stand-in (the gamepads are walked with a pointer and a countdown where a plain loop belongs)
 // Lets go of the gamepads and the outer object and counts the object down.
 CDirectInput8::~CDirectInput8() {
-	CGamepad * * p = this->gamepads;
-	for (int i = 4; i != 0; i--) {
-		if (*p != NULL) {
-			(*p)->Release();
-			*p = NULL;
+	for (int i = 0; i < 4; i++) {
+		if (this->gamepads[i] != NULL) {
+			this->gamepads[i]->Release();
+			this->gamepads[i] = NULL;
 		}
-		p++;
 	}
 	if (this->outer != NULL) {
 		this->outer->Release();

@@ -254,7 +254,6 @@ HRESULT __stdcall CStreamSound::GetNotifyDescription(NotifyDescription * descrip
 
 // Address: 0x001700D0
 // Status: matching
-// Quality: stand-in (the 64-bit length is written as two DWORD halves through a cast)
 // Slot 28: the length of the source in bytes (flag 1) or milliseconds.
 HRESULT __stdcall CStreamSound::GetLength(LONGLONG * length, BYTE flags) {
 	HRESULT hr;
@@ -265,8 +264,7 @@ HRESULT __stdcall CStreamSound::GetLength(LONGLONG * length, BYTE flags) {
 			hr = this->stream->vtbl->GetFormat(this->stream, NULL, NULL, &bytes);
 			if (hr >= 0) {
 				if ((flags & 1) != 0) {
-					((DWORD *)length)[0] = bytes;
-					((DWORD *)length)[1] = 0;
+					*length = bytes;
 				} else {
 					*length = (LONGLONG)((ULONGLONG)bytes * 1000) / (LONGLONG)this->format->nAvgBytesPerSec;
 				}
@@ -300,7 +298,7 @@ HRESULT __stdcall CStreamSound::QueryInterface(const IID * riid, void * * ppvObj
 
 // Address: 0x00170200
 // Status: matching
-// Quality: stand-in (the sizes are the numbers 0x48, 0x4C and 0x354 where sizeof belongs, and the stream's request is a DWORD array where its struct belongs)
+// Quality: stand-in (the stream's request is a DWORD array where its struct belongs)
 // Slot 6: fills a request (0x48 bytes) from the state of the object, the counterpart of
 // CSoundBuffer's slot 6 (0x0016BAE0; see there for the flags). Differences: only the 0x4C byte
 // 3D block (+0x78), kept when the object has +0x14, answers the flags 0x7F8; the positions
@@ -310,7 +308,7 @@ HRESULT __stdcall CStreamSound::QueryInterface(const IID * riid, void * * ppvObj
 HRESULT __stdcall CStreamSound::GetParameters(SoundParameters * params) {
 	HRESULT hr;
 	if (this->directSoundBuffer != NULL) {
-		if (params != NULL && params->size == 0x48) {
+		if (params != NULL && params->size == sizeof(SoundParameters)) {
 			hr = S_OK;
 			if ((params->flags & 1) != 0) {
 				hr = E_NOTIMPL;
@@ -326,7 +324,7 @@ HRESULT __stdcall CStreamSound::GetParameters(SoundParameters * params) {
 				Buffer3DBlock * block = (Buffer3DBlock *)params->block3D;
 				if ((flags & 0x7F8) == 0x7F8) {
 					*block = this->block3D;
-				} else if (block != NULL && block->size == 0x4C) {
+				} else if (block != NULL && block->size == sizeof(Buffer3DBlock)) {
 					if ((flags & 8) != 0) {
 						block->position = this->block3D.position;
 					}
@@ -457,7 +455,7 @@ HRESULT __stdcall CStreamSound::GetParameters(SoundParameters * params) {
 			}
 			if ((params->flags & 0x20000) != 0) {
 				EffectBlock * effects = params->effects;
-				if (effects != NULL && effects->size == 0x354) {
+				if (effects != NULL && effects->size == sizeof(EffectBlock)) {
 					effects->mixBinCount = this->mixBins.dwMixBinCount;
 					effects->mixBinVolumes = (DWORD)this->mixBins.lpMixBinVolumePairs;
 					if ((effects->flags & 0x80000000) != 0) {

@@ -15,14 +15,13 @@ HRESULT __stdcall CountDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * con
 
 // Address: 0x00155500
 // Status: matching
-// Quality: stand-in (the display format is the number 0x1E where the D3DFORMAT name is plainly meant)
 // Callback of EnumerateDisplayModes that packs a display mode into one word: width, height, and 0x20 for
 // the format 0x1E (otherwise 0x10). The original writes every mode to the same word, ignoring
 // the index (a defect of the original; getCapabilities passes the first slot of the list).
 HRESULT __stdcall PackDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * context) {
 	DWORD value = (mode->Height & 0xFFF) | (mode->Width << 12);
 	value <<= 8;
-	if (mode->Format == 0x1E) *(DWORD *)context = value | 0x20;
+	if (mode->Format == D3DFMT_LIN_X8R8G8B8) *(DWORD *)context = value | 0x20;
 	else *(DWORD *)context = value | 0x10;
 	return 0;
 }
@@ -36,7 +35,6 @@ void __stdcall CMGameGL::releaseSomething(void * allocation) {
 
 // Address: 0x00155560
 // Status: matching
-// Quality: stand-in (the capability bits are tested by shift counts and by bytes of the words through casts where the SDK's D3D*CAPS names are plainly meant)
 // Asks whether the device capabilities (caps, from getCapabilities) support the Direct3D value
 // `value` of the kind `query`; other queries return a capability itself.
 UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
@@ -52,18 +50,18 @@ UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
 				}
 			}
 			break;
-		case 1: return (caps->Caps2 >> 0x11) & 1;
-		case 2: return ((BYTE *)&caps->DevCaps)[2] & 1;
-		case 3: return ((BYTE *)&caps->DevCaps)[3] & 1;
+		case 1: return (caps->Caps2 & D3DCAPS2_FULLSCREENGAMMA) != 0;
+		case 2: return (caps->DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) != 0;
+		case 3: return (caps->DevCaps & D3DDEVCAPS_NPATCHES) != 0;
 		case 0xB:
 			for (i = 0; i < 3; i++) {
 				if (value == g_cullCapBits[i].value) return (g_cullCapBits[i].mask & caps->PrimitiveMiscCaps) != 0;
 			}
 			return 0;
-		case 7: return (caps->PrimitiveMiscCaps >> 1) & 1;
-		case 4: return caps->RasterCaps & 1;
-		case 5: return (caps->RasterCaps >> 8) & 1;
-		case 6: return (caps->RasterCaps >> 0x12) & 1;
+		case 7: return (caps->PrimitiveMiscCaps & D3DPMISCCAPS_MASKZ) != 0;
+		case 4: return caps->RasterCaps & D3DPRASTERCAPS_DITHER;
+		case 5: return (caps->RasterCaps & D3DPRASTERCAPS_FOGTABLE) != 0;
+		case 6: return (caps->RasterCaps & D3DPRASTERCAPS_WBUFFER) != 0;
 		case 8:
 			for (i = 0; i < 8; i++) {
 				if (value == g_compareCapBits[i].value) return (g_compareCapBits[i].mask & caps->ZCmpCaps) != 0;
@@ -77,28 +75,28 @@ UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
 				if (value == g_blendCapBits[i].value) return (g_blendCapBits[i].mask & flags) != 0;
 			}
 			return 0;
-		case 0xC: return (caps->TextureCaps >> 2) & 1;
-		case 0xD: return (caps->TextureCaps >> 0xB) & 1;
-		case 0xE: return (caps->TextureCaps >> 0xE) & 1;
-		case 0xF: return (caps->TextureCaps >> 0xD) & 1;
-		case 0x24: return (caps->TextureCaps >> 10) & 1;
-		case 0x10: return (caps->TextureFilterCaps >> 0x19) & 1;
-		case 0x11: return ((BYTE *)&caps->TextureFilterCaps)[2] & 1;
+		case 0xC: return (caps->TextureCaps & D3DPTEXTURECAPS_ALPHA) != 0;
+		case 0xD: return (caps->TextureCaps & D3DPTEXTURECAPS_CUBEMAP) != 0;
+		case 0xE: return (caps->TextureCaps & D3DPTEXTURECAPS_MIPMAP) != 0;
+		case 0xF: return (caps->TextureCaps & D3DPTEXTURECAPS_VOLUMEMAP) != 0;
+		case 0x24: return (caps->TextureCaps & D3DPTEXTURECAPS_PROJECTED) != 0;
+		case 0x10: return (caps->TextureFilterCaps & D3DPTFILTERCAPS_MAGFLINEAR) != 0;
+		case 0x11: return (caps->TextureFilterCaps & D3DPTFILTERCAPS_MIPFPOINT) != 0;
 		case 0x2E:
 			for (i = 0; i < 4; i++) {
 				if (value == g_textureFilterCapBits[i].value) return (g_textureFilterCapBits[i].mask & caps->TextureFilterCaps) != 0;
 			}
 			return 0;
-		case 0x12: return (caps->TextureFilterCaps >> 0x11) & 1;
-		case 0x27: return (caps->VolumeTextureFilterCaps >> 0x19) & 1;
-		case 0x28: return ((BYTE *)&caps->VolumeTextureFilterCaps)[2] & 1;
-		case 0x29: return (caps->VolumeTextureFilterCaps >> 0x11) & 1;
+		case 0x12: return (caps->TextureFilterCaps & D3DPTFILTERCAPS_MIPFLINEAR) != 0;
+		case 0x27: return (caps->VolumeTextureFilterCaps & D3DPTFILTERCAPS_MAGFLINEAR) != 0;
+		case 0x28: return (caps->VolumeTextureFilterCaps & D3DPTFILTERCAPS_MIPFPOINT) != 0;
+		case 0x29: return (caps->VolumeTextureFilterCaps & D3DPTFILTERCAPS_MIPFLINEAR) != 0;
 		case 0x13:
 		case 0x26:
 			if (query == 0x13) {
 				flags = caps->TextureAddressCaps;
 				DWORD mode = value & 0x300;
-				if ((mode == 0x100 || mode == 0x200) && (flags & 0x10) == 0) return 0;
+				if ((mode == 0x100 || mode == 0x200) && (flags & D3DPTADDRESSCAPS_INDEPENDENTUV) == 0) return 0;
 			} else {
 				flags = caps->VolumeTextureAddressCaps;
 			}
@@ -126,7 +124,7 @@ UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
 		case 0x19: return caps->MaxActiveLights;
 		case 0x1C: return caps->MaxPrimitiveCount;
 		case 0x1D: return caps->MaxVertexIndex;
-		case 0x1E: return (caps->VertexProcessingCaps >> 6) & 1;
+		case 0x1E: return (caps->VertexProcessingCaps & D3DVTXPCAPS_TWEENING) != 0;
 		case 0x1F:
 			if (caps->MaxPointSize > 1.0f) return 1;
 			break;
@@ -134,10 +132,10 @@ UINT __stdcall CMGameGL::QueryCaps(D3DCAPS8 * caps, UINT query, UINT value) {
 		case 0x21: return caps->MaxStreamStride;
 		case 0x22: return caps->VertexShaderVersion & 0xFFFF;
 		case 0x23: return caps->PixelShaderVersion & 0xFFFF;
-		case 0x2A: return caps->VertexProcessingCaps & 8;
-		case 0x2B: return caps->VertexProcessingCaps & 0x10;
-		case 0x2C: return caps->VertexProcessingCaps & 2;
-		case 0x2D: return caps->VertexProcessingCaps & 1;
+		case 0x2A: return caps->VertexProcessingCaps & D3DVTXPCAPS_DIRECTIONALLIGHTS;
+		case 0x2B: return caps->VertexProcessingCaps & D3DVTXPCAPS_POSITIONALLIGHTS;
+		case 0x2C: return caps->VertexProcessingCaps & D3DVTXPCAPS_MATERIALSOURCE7;
+		case 0x2D: return caps->VertexProcessingCaps & D3DVTXPCAPS_TEXGEN;
 		}
 	}
 	return 0;

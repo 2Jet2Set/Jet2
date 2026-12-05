@@ -158,11 +158,10 @@ void CPlayer::Blink() {
 
 // Address: 0x0009D030
 // Status: matching
-// Quality: stand-in (the state entry read at bare indices, as a float through a cast)
 void CPlayer::PoseTableAnimation() {
-	int animation = GetStateEntry(this->currentAnimation)[3];
+	int animation = GetStateEntry(this->currentAnimation)->firstAnimation;
 	float * frame = &this->animationFrame;
-	addModOrClamp(EntryAnimation(animation, 0), frame, ((float *)GetStateEntry(this->currentAnimation))[1], FALSE);
+	addModOrClamp(EntryAnimation(animation, 0), frame, GetStateEntry(this->currentAnimation)->firstStep, FALSE);
 	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(animation, 0), *frame);
 	this->poseAnimation = animation;
 	this->animationFlags = GetAnimationFlags(animation);
@@ -170,10 +169,9 @@ void CPlayer::PoseTableAnimation() {
 
 // Address: 0x0009D0C0
 // Status: matching
-// Quality: stand-in (the state entry read at a bare index as a float through a cast)
 void CPlayer::PoseSlopeBlend() {
 	if (this->mirrored != 0) {
-		addModOrClamp(EntryAnimation(0x4C, 0), &this->animationFrame, ((float *)GetStateEntry(this->currentAnimation))[1], FALSE);
+		addModOrClamp(EntryAnimation(0x4C, 0), &this->animationFrame, GetStateEntry(this->currentAnimation)->firstStep, FALSE);
 		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(0x4C, 0), this->animationFrame);
 		this->poseAnimation = 0x4C;
 		this->animationFlags = 0;
@@ -199,7 +197,7 @@ void CPlayer::PoseSlopeBlend() {
 	if (difference <= 0.06) {
 		this->slopeBlend = target;
 	}
-	addModOrClamp(EntryAnimation(0xE, 0), &this->animationFrame, ((float *)GetStateEntry(this->currentAnimation))[1], FALSE);
+	addModOrClamp(EntryAnimation(0xE, 0), &this->animationFrame, GetStateEntry(this->currentAnimation)->firstStep, FALSE);
 	PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(0xE, 0), this->animationFrame, EntryAnimation(0xF, 0), this->animationFrame, this->slopeBlend);
 	this->poseAnimation = 0xE;
 	this->animationFlags = 0;
@@ -412,8 +410,7 @@ void CPlayer::PlayOneShotAnimation() {
 }
 
 // The entry of the table of the player's movement states for the current state (currentAnimation)
-// Layout: stand-in (the state entry reached by casting the int pointer GetStateEntry returns)
-#define STATE_ENTRY(player) ((PlayerStateEntry *)(player)->GetStateEntry((player)->currentAnimation))
+#define STATE_ENTRY(player) ((player)->GetStateEntry((player)->currentAnimation))
 
 // Animation state of the movement table entry (currentAnimation): 0 plays the first animation of the
 // entry and starts the blend, 1 blends into the following one with the curve of blendCurve,
@@ -428,7 +425,7 @@ void CPlayer::PlayOneShotAnimation() {
 // and `next >= 0` is the then-branch.
 // Address: 0x0009DC60
 // Status: matching
-// Quality: stand-in (the state entry reached through the STATE_ENTRY cast, and a local point aligned by declspec and passed as a vector through a cast)
+// Quality: stand-in (a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovement() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -500,7 +497,7 @@ void CPlayer::AnimateMovement() {
 // spilled there (stored at [esp + 0x1c] before the switch), as in the original.
 // Address: 0x0009DF80
 // Status: matching
-// Quality: stand-in (the state entry reached through the STATE_ENTRY cast, and a local point aligned by declspec and passed as a vector through a cast)
+// Quality: stand-in (a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovementLean() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -602,7 +599,6 @@ void CPlayer::AnimateMovementLean() {
 // the following animation (state 1) or into scratchPoseB (state 0), then both poses into currentPose.
 // Address: 0x0009E5A0
 // Status: matching
-// Quality: stand-in (the state entry reached through the STATE_ENTRY cast)
 void CPlayer::AnimateMovementNoLoop() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -665,18 +661,7 @@ void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 }
 
 // The entry of the movement table for a state
-// Layout: stand-in (the state entry reached by casting the int pointer GetStateEntry returns)
-#define STATE_AT(player, id) ((PlayerStateEntry *)(player)->GetStateEntry(id))
-
-// Sets of animation flag bytes of the frames (the list at CPlayer::frameFlagLists, 16 bytes each,
-// the count at 0x1F0 of the list): the four bytes of a frame give the three models
-// of partModels and flags for animationFlags
-struct PlayerFlagList {
-	int    animation;
-	BYTE * flags;
-	UINT   count;
-	int    unused_0x0C;
-};
+#define STATE_AT(player, id) ((player)->GetStateEntry(id))
 
 // A bone of a part of parts (0x20 bytes, eight from 0x50 in the 0x250 bytes of the part)
 struct PlayerPartBone {
@@ -729,7 +714,7 @@ struct PlayerPartPose {
 // GetStateEntry and loads animationSpeed after it, and both jump into the fmul [eax + 4] of the
 // lean path. The curve kind is a switch and the frame flags test has `animation >= 0`
 // as the then-branch (the original's block order).
-// The flag list loop is a `for` that indexes the list at frameFlagLists in the body: VC7 reloads
+// The flag list loop is a `for` that indexes the lists of frameFlagLists in the body: VC7 reloads
 // frameFlagLists for the bottom test and starts its pointer after the guard; a walking pointer
 // in a do/while hoists &count instead, and that also cost the second half its ebx zero.
 // The parts of parts are indexed through a struct view (PART), the owners walked by a
@@ -749,7 +734,7 @@ struct PlayerPartPose {
 // `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
-// Quality: stand-in (members reached by raw byte offsets and read as other types through casts, the state entry and parts through cast views, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
+// Quality: stand-in (members reached by raw byte offsets and read as other types through casts, the parts through a cast view, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;
@@ -970,19 +955,19 @@ void CPlayer::UpdatePose() {
 	// The model values and flags of the animation
 	int animation = this->poseAnimation;
 	if (animation >= 0) {
-		BYTE * frameFlags = this->animationParts + animation * 4;
-		this->partModels[0] = frameFlags[0];
-		this->partModels[1] = frameFlags[1];
-		this->partModels[2] = frameFlags[2];
-		this->animationFlags = this->animationFlags | frameFlags[3];
+		AnimationPartRecord * frameFlags = &this->animationParts[animation];
+		this->partModels[0] = frameFlags->models[0];
+		this->partModels[1] = frameFlags->models[1];
+		this->partModels[2] = frameFlags->models[2];
+		this->animationFlags = this->animationFlags | frameFlags->flags;
 	} else {
 		this->partModels[0] = 1;
 		this->partModels[1] = 5;
 		this->partModels[2] = 9;
 	}
 	int sequence = this->EntryAnimationIndex(animation);
-	for (UINT i = 0; i < *(UINT *)(this->frameFlagLists + 0x1F0); i++) {
-		PlayerFlagList * list = &((PlayerFlagList *)this->frameFlagLists)[i];
+	for (UINT i = 0; i < this->frameFlagLists->count; i++) {
+		PlayerFlagList * list = &this->frameFlagLists->lists[i];
 		if (list->animation == sequence) {
 			UINT frame = (UINT)this->animationFrame;
 			if (frame < list->count) {
@@ -1027,17 +1012,17 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		if (this->actionWeight > 0.0f) {
-			BYTE * frameFlags = this->animationParts + this->actionAnimation * 4;
-			if (frameFlags[0] != 1) {
-				modelA = frameFlags[0];
+			AnimationPartRecord * frameFlags = &this->animationParts[this->actionAnimation];
+			if (frameFlags->models[0] != 1) {
+				modelA = frameFlags->models[0];
 			}
-			if (frameFlags[1] != 5) {
-				modelB = frameFlags[1];
+			if (frameFlags->models[1] != 5) {
+				modelB = frameFlags->models[1];
 			}
-			if (frameFlags[2] != 9) {
-				modelC = frameFlags[2];
+			if (frameFlags->models[2] != 9) {
+				modelC = frameFlags->models[2];
 			}
-			flags = frameFlags[3];
+			flags = frameFlags->flags;
 			if (IsAnimationOnce(this->actionAnimation) == 0) {
 				addModOrClamp(EntryAnimation(this->actionAnimation, 0), &this->actionFrame, 0.5f, FALSE);
 			} else {
@@ -1049,17 +1034,17 @@ void CPlayer::UpdatePose() {
 		}
 		if (this->sprayPlaying != 0 || this->sprayWeight > 0.0f) {
 			if (this->sprayPlaying != 0) {
-				BYTE * frameFlags = this->animationParts + this->sprayAnimation * 4;
-				if (frameFlags[0] != 1) {
-					modelA = frameFlags[0];
+				AnimationPartRecord * frameFlags = &this->animationParts[this->sprayAnimation];
+				if (frameFlags->models[0] != 1) {
+					modelA = frameFlags->models[0];
 				}
-				if (frameFlags[1] != 5) {
-					modelB = frameFlags[1];
+				if (frameFlags->models[1] != 5) {
+					modelB = frameFlags->models[1];
 				}
-				if (frameFlags[2] != 9) {
-					modelC = frameFlags[2];
+				if (frameFlags->models[2] != 9) {
+					modelC = frameFlags->models[2];
 				}
-				flags = flags | frameFlags[3];
+				flags = flags | frameFlags->flags;
 				if (this->sprayingBigTag_MAYBE != 0) {
 					this->animationFlags = this->animationFlags | 0x40;
 				} else {
@@ -1097,17 +1082,17 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		if (this->layerWeight > 0.0f) {
-			BYTE * frameFlags = this->animationParts + this->layerAnimation * 4;
-			if (frameFlags[0] != 1) {
-				modelA = frameFlags[0];
+			AnimationPartRecord * frameFlags = &this->animationParts[this->layerAnimation];
+			if (frameFlags->models[0] != 1) {
+				modelA = frameFlags->models[0];
 			}
-			if (frameFlags[1] != 5) {
-				modelB = frameFlags[1];
+			if (frameFlags->models[1] != 5) {
+				modelB = frameFlags->models[1];
 			}
-			if (frameFlags[2] != 9) {
-				modelC = frameFlags[2];
+			if (frameFlags->models[2] != 9) {
+				modelC = frameFlags->models[2];
 			}
-			flags = flags | frameFlags[3];
+			flags = flags | frameFlags->flags;
 			if (IsAnimationOnce(this->layerAnimation) == 0) {
 				addModOrClamp(EntryAnimation(this->layerAnimation, 0), &this->layerFrame, 0.5f, FALSE);
 			} else {
@@ -1129,17 +1114,16 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		if (this->holdLayerWeight > 0.0f) {
-			BYTE * frameFlags = this->animationParts;
-			if (frameFlags[0x3BC] != 1) {
-				modelA = frameFlags[0x3BC];
+			if (this->animationParts[0xEF].models[0] != 1) {
+				modelA = this->animationParts[0xEF].models[0];
 			}
-			if (frameFlags[0x3BD] != 5) {
-				modelB = frameFlags[0x3BD];
+			if (this->animationParts[0xEF].models[1] != 5) {
+				modelB = this->animationParts[0xEF].models[1];
 			}
-			if (frameFlags[0x3BE] != 9) {
-				modelC = frameFlags[0x3BE];
+			if (this->animationParts[0xEF].models[2] != 9) {
+				modelC = this->animationParts[0xEF].models[2];
 			}
-			flags = flags | frameFlags[0x3BF];
+			flags = flags | this->animationParts[0xEF].flags;
 			addModOrClamp(EntryAnimation(0xEF, 0), &this->holdLayerFrame, 0.5f, FALSE);
 			PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->pose, 0.0f);
 			PoseTree(this->currentPlayerFiles[0]->meshes, this->scratchPoseA, 0, this->scratchPoseA, 0, EntryAnimation(0xEF, 0), this->holdLayerFrame);
@@ -1154,17 +1138,17 @@ void CPlayer::UpdatePose() {
 			case 0xC6:
 				break;
 			default: {
-				BYTE * frameFlags = this->animationParts + this->carryAnimation * 4;
-				if (frameFlags[0] != 1) {
-					modelA = frameFlags[0];
+				AnimationPartRecord * frameFlags = &this->animationParts[this->carryAnimation];
+				if (frameFlags->models[0] != 1) {
+					modelA = frameFlags->models[0];
 				}
-				if (frameFlags[1] != 5) {
-					modelB = frameFlags[1];
+				if (frameFlags->models[1] != 5) {
+					modelB = frameFlags->models[1];
 				}
-				if (frameFlags[2] != 9) {
-					modelC = frameFlags[2];
+				if (frameFlags->models[2] != 9) {
+					modelC = frameFlags->models[2];
 				}
-				flags = flags | frameFlags[3];
+				flags = flags | frameFlags->flags;
 				if (IsAnimationOnce(this->carryAnimation) == 0) {
 					addModOrClamp(EntryAnimation(this->carryAnimation, 0), (float *)&this->carryFrame, 0.5f, FALSE);
 				} else if (addModOrClamp(EntryAnimation(this->carryAnimation, 0), (float *)&this->carryFrame, 0.5f, TRUE)) {
@@ -1244,8 +1228,8 @@ void CPlayer::UpdatePose() {
 	do {
 		PushIdentityMatrix();
 		UINT offset = point * 16;
-		this->currentPlayerFiles[0]->LoadMeshMatrix(*(UINT *)(this->attachPoints + offset + 0xC));
-		TransformVertex((float *)&this->attachPointsWorld[point], (float *)(this->attachPoints + point * 16));
+		this->currentPlayerFiles[0]->LoadMeshMatrix(*(UINT *)((BYTE *)this->attachPoints + offset + 0xC));
+		TransformVertex((float *)&this->attachPointsWorld[point], (float *)((BYTE *)this->attachPoints + point * 16));
 		if (point == 0xB) {
 			float up[3];
 			up[0] = 0.0f;

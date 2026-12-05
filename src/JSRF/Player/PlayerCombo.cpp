@@ -5,6 +5,7 @@ score popups of the tricks.
 */
 
 #include "PlayerCombo.hpp"
+#include "PlayerStateTables.hpp" // PlayerStateEntry
 #include "../../MUSASHI/MMath.hpp"
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
@@ -420,7 +421,7 @@ void CPlayer::PlayProfKGotGraffitiSoul() {
 // Address: 0x0009BF70
 // Status: matching
 void CPlayer::ShowPopup(int animation, int position_MAYBE) {
-	int row = this->GetStateEntry(animation)[10];
+	int row = this->GetStateEntry(animation)->popupRow;
 	if (row != -1) {
 		UINT value;
 		if (this->mirrored != 0) {
@@ -469,7 +470,7 @@ void CPlayer::IncrementGrindScore(UINT trickType_MAYBE) {
 // Address: 0x0009C0C0
 // Status: matching
 void CPlayer::ShowAnimationPopup(int animation) {
-	int row = this->GetStateEntry(animation)[10];
+	int row = this->GetStateEntry(animation)->popupRow;
 	if (row != -1) {
 		UINT value;
 		if (this->mirrored != 0) {

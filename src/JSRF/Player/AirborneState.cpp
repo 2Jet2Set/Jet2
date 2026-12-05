@@ -3,6 +3,7 @@ A separate object: functions of PlayerAirState call forward into it, and a funct
 */
 
 #include "PlayerAirState.hpp"
+#include "PlayerStateTables.hpp" // PlayerStateEntry
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
 #include "PlayerGrindView.hpp" // ATan
 
@@ -523,7 +524,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 			this->maxAirComboTime_MAYBE = 0x44;
 			ShowAnimationPopup(this->airAnim);
 			airScore(1);
-			int frames = (int)EntryAnimationFrames(GetStateEntry(this->airAnim)[3]);
+			int frames = (int)EntryAnimationFrames(GetStateEntry(this->airAnim)->firstAnimation);
 			SetJumpCurve(this->stats->jumpDistance, frames / 2, frames / 2);
 			this->speedForwards = g_airTrickSpeedFactor * this->speedForwards;
 			this->airTrickPlaying_MAYBE = 1;

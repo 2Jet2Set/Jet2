@@ -349,9 +349,9 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused) {
 	D3DVECTOR points[3];
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&point->x);
-	TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0xA8));
-	TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0xB4));
-	TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0xC0));
+	TransformVertex(&points[0].x, &this->somePlayerFile1[14].x);
+	TransformVertex(&points[1].x, &this->somePlayerFile1[15].x);
+	TransformVertex(&points[2].x, &this->somePlayerFile1[16].x);
 	PopMatrix();
 	if (vDist(from, &points[0]) > 0.0f &&
 	    g_collisionManager.FindRails(&this->stageQuery.results, from, &points[0], this->stats->move[this->invincible].railSearchRadius, &hits, NULL, 0, 0x23, -1)) {
@@ -1875,15 +1875,15 @@ int CPlayer::FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR *
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
 	RotateY(angles[1]);
-	TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x00));
-	TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x0C));
-	TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x18));
+	TransformVertex(&points[0].x, &this->somePlayerFile1[0].x);
+	TransformVertex(&points[1].x, &this->somePlayerFile1[1].x);
+	TransformVertex(&points[2].x, &this->somePlayerFile1[2].x);
 	if (this->speedForwards >= 0.0f) {
 		SetTranslateTransformed(0.0f, 0.0f, this->stats->move[this->invincible].stepDistance + this->speedForwards);
 	} else {
 		SetTranslateTransformed(0.0f, 0.0f, this->speedForwards - this->stats->move[this->invincible].stepDistance);
 	}
-	TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x00));
+	TransformVertex(&points[3].x, &this->somePlayerFile1[0].x);
 	PopMatrix();
 	result = 0;
 	if (vDist(&points[0], &points[3]) > 0.0f && this->halfpipeSkating_MAYBE == 0 && this->skipRailSearch_MAYBE == 0) {
@@ -2039,11 +2039,11 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
 	RotateY(angles[1]);
-	TransformVertex(&this->bodyPoints[0].x, (float *)(this->somePlayerFile1 + 0x24));
-	TransformVertex(&this->bodyPoints[1].x, (float *)(this->somePlayerFile1 + 0x30));
-	TransformVertex(&this->bodyPoints[2].x, (float *)(this->somePlayerFile1 + 0x3C));
-	TransformVertex(&this->bodyPoints[3].x, (float *)(this->somePlayerFile1 + 0x48));
-	TransformVertex(&this->bodyPoints[4].x, (float *)(this->somePlayerFile1 + 0x54));
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[3].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[4].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[5].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[6].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[7].x);
 	found = FALSE;
 	for (i = 0; i < 8; i++) {
 		if (found) {
@@ -2064,14 +2064,14 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 		} else {
 			TranslateZ(this->stats->move[this->invincible].stepDistance);
 		}
-		TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x00));
-		TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x0C));
-		TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x18));
-		TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x24));
-		TransformVertex(&points[4].x, (float *)(this->somePlayerFile1 + 0x30));
-		TransformVertex(&points[5].x, (float *)(this->somePlayerFile1 + 0x3C));
-		TransformVertex(&points[6].x, (float *)(this->somePlayerFile1 + 0x48));
-		TransformVertex(&points[7].x, (float *)(this->somePlayerFile1 + 0x54));
+		TransformVertex(&points[0].x, &this->somePlayerFile1[0].x);
+		TransformVertex(&points[1].x, &this->somePlayerFile1[1].x);
+		TransformVertex(&points[2].x, &this->somePlayerFile1[2].x);
+		TransformVertex(&points[3].x, &this->somePlayerFile1[3].x);
+		TransformVertex(&points[4].x, &this->somePlayerFile1[4].x);
+		TransformVertex(&points[5].x, &this->somePlayerFile1[5].x);
+		TransformVertex(&points[6].x, &this->somePlayerFile1[6].x);
+		TransformVertex(&points[7].x, &this->somePlayerFile1[7].x);
 		if (!g_collisionManager.TraceSegment(&this->stageQuery.results, &points[1], &points[2], &probe, 0x200, -1)) {
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(&points[0].x);
@@ -2218,9 +2218,9 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
 	RotateY(angles[1]);
-	TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0xA8));
-	TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0xB4));
-	TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0xC0));
+	TransformVertex(&points[0].x, &this->somePlayerFile1[14].x);
+	TransformVertex(&points[1].x, &this->somePlayerFile1[15].x);
+	TransformVertex(&points[2].x, &this->somePlayerFile1[16].x);
 	PopMatrix();
 	if (vDist(from, &points[0]) > 0.0f &&
 	    g_collisionManager.FindRails(&this->stageQuery.results, from, &points[0], this->stats->move[this->invincible].railSearchRadius, &hits, NULL, 0, 0x33, -1)) {

@@ -36,9 +36,9 @@ int CPlayer::MoveWallRide(int * out) {
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->angleY);
 	RotateX(-this->savedPitch);
-	TransformVertex(&body.x, (float *)(this->somePlayerFile1 + 0x108));
+	TransformVertex(&body.x, &this->somePlayerFile1[22].x);
 	SetTranslateTransformed(0.0f, 0.0f, this->speedForwards);
-	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x108));
+	TransformVertex(&next.x, &this->somePlayerFile1[22].x);
 	PopMatrix();
 	this->triangleMove.x = 0.0f;
 	this->triangleMove.y = 0.0f;
@@ -53,7 +53,7 @@ int CPlayer::MoveWallRide(int * out) {
 		SetTranslateTransformedCoord(&pos.x);
 		RotateY(this->angleY);
 		RotateX(-this->savedPitch);
-		SetTranslateTransformedCoord((float *)(this->somePlayerFile1 + 0x108));
+		SetTranslateTransformedCoord(&this->somePlayerFile1[22].x);
 		TransformVertex(&ray[0].x, NULL);
 		side[0] = this->stats->move[this->invincible].wallProbe[0];
 		side[1] = 0.0f;
@@ -89,11 +89,11 @@ int CPlayer::MoveWallRide(int * out) {
 			SetTranslateTransformedCoord(&pos.x);
 			RotateY(heading);
 			RotateX(-this->savedPitch);
-			TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x114));
-			TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x120));
-			TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x12C));
-			TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x138));
-			TransformVertex(&points[4].x, (float *)(this->somePlayerFile1 + 0x144));
+			TransformVertex(&points[0].x, &this->somePlayerFile1[23].x);
+			TransformVertex(&points[1].x, &this->somePlayerFile1[24].x);
+			TransformVertex(&points[2].x, &this->somePlayerFile1[25].x);
+			TransformVertex(&points[3].x, &this->somePlayerFile1[26].x);
+			TransformVertex(&points[4].x, &this->somePlayerFile1[27].x);
 			PopMatrix();
 			UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, 2.0f);
 			count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, 0x1124, 2.0f);
@@ -130,13 +130,13 @@ finish:
 	SetTranslateTransformedCoord(&pos.x);
 	RotateY(this->angleY);
 	RotateX(-this->savedPitch);
-	SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x108), -*(float *)(this->somePlayerFile1 + 0x10C), -*(float *)(this->somePlayerFile1 + 0x110));
+	SetTranslateTransformed(-this->somePlayerFile1[22].x, -this->somePlayerFile1[22].y, -this->somePlayerFile1[22].z);
 	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, (float *)(this->somePlayerFile1 + 0x114));
-	TransformVertex(&this->bodyPoints[1].x, (float *)(this->somePlayerFile1 + 0x120));
-	TransformVertex(&this->bodyPoints[2].x, (float *)(this->somePlayerFile1 + 0x12C));
-	TransformVertex(&this->bodyPoints[3].x, (float *)(this->somePlayerFile1 + 0x138));
-	TransformVertex(&this->bodyPoints[4].x, (float *)(this->somePlayerFile1 + 0x144));
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[23].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[24].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[25].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[26].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[27].x);
 	PopMatrix();
 	return result;
 }
@@ -175,7 +175,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 			RotateX(this->angleX);
 			RotateZ(this->angleZ);
 			RotateY(this->angleY);
-			TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
+			TransformVertex(&next.x, &this->somePlayerFile1[8].x);
 			PopMatrix();
 			goto moved;
 		}
@@ -194,7 +194,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
-	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
+	TransformVertex(&next.x, &this->somePlayerFile1[8].x);
 	PopMatrix();
 moved:
 	this->triangleMove.x = 0.0f;
@@ -226,12 +226,12 @@ moved:
 		RotateX(this->angleX);
 		RotateZ(this->angleZ);
 		RotateY(this->angleY);
-		SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x60), -*(float *)(this->somePlayerFile1 + 0x64), -*(float *)(this->somePlayerFile1 + 0x68));
-		TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x6C));
-		TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x78));
-		TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x84));
-		TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x90));
-		TransformVertex(&points[4].x, (float *)(this->somePlayerFile1 + 0x9C));
+		SetTranslateTransformed(-this->somePlayerFile1[8].x, -this->somePlayerFile1[8].y, -this->somePlayerFile1[8].z);
+		TransformVertex(&points[0].x, &this->somePlayerFile1[9].x);
+		TransformVertex(&points[1].x, &this->somePlayerFile1[10].x);
+		TransformVertex(&points[2].x, &this->somePlayerFile1[11].x);
+		TransformVertex(&points[3].x, &this->somePlayerFile1[12].x);
+		TransformVertex(&points[4].x, &this->somePlayerFile1[13].x);
 		PopMatrix();
 		UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, this->stats->move[this->invincible].stepDistance);
 		count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
@@ -268,13 +268,13 @@ moved:
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
 	TransformVertex(&this->bodyPoint6.x, &g_bodyPoint6Offset_MAYBE.x);
-	SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x60), -*(float *)(this->somePlayerFile1 + 0x64), -*(float *)(this->somePlayerFile1 + 0x68));
+	SetTranslateTransformed(-this->somePlayerFile1[8].x, -this->somePlayerFile1[8].y, -this->somePlayerFile1[8].z);
 	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, (float *)(this->somePlayerFile1 + 0x6C));
-	TransformVertex(&this->bodyPoints[1].x, (float *)(this->somePlayerFile1 + 0x78));
-	TransformVertex(&this->bodyPoints[2].x, (float *)(this->somePlayerFile1 + 0x84));
-	TransformVertex(&this->bodyPoints[3].x, (float *)(this->somePlayerFile1 + 0x90));
-	TransformVertex(&this->bodyPoints[4].x, (float *)(this->somePlayerFile1 + 0x9C));
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[9].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[10].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[11].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[12].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[13].x);
 	PopMatrix();
 	this->grindMaskFlag_MAYBE = 0;
 	this->stageMaskFlag_MAYBE = 0;

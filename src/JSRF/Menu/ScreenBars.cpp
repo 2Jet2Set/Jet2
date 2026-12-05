@@ -56,7 +56,6 @@ CScreenBars::~CScreenBars() {
 // Address: 0x000F7540
 // Status: matching
 // Quality: stand-in (gotos over the arrival block shape the two skips)
-// Quality: stand-in (the next state (1 or 3) is computed from the flag bit as the compiler's branch-free select)
 // The bars slide: the state 0 starts, the state 1 waits for a new place
 // (target) and works out the step, the state 2 moves the four inner
 // vertices until they arrive, the state 3 deletes the action. The arrival
@@ -108,7 +107,7 @@ void CScreenBars::Exec0Default() {
 		this->top[3].y = this->moveEnd;
 		this->bottom[0].y = 480.0f - this->moveEnd;
 		this->bottom[1].y = 480.0f - this->moveEnd;
-		this->state = (this->closeFlags | 0x40000000) >> 30;
+		this->state = (this->closeFlags & 0x80000000) ? 3 : 1;
 		this->lastTarget = this->target;
 	moving:
 		{

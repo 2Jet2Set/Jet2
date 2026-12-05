@@ -3,6 +3,7 @@ A separate object: functions of PlayerLandState call forward into it, and a func
 */
 
 #include "PlayerLandState.hpp"
+#include "PlayerStateTables.hpp" // PlayerStateEntry
 #include "../../MUSASHI/MMath.hpp"
 
 // The cases of the first switch pick the hit reaction (PlayReactionVoice0 and
@@ -189,8 +190,8 @@ int CPlayer::ReverseRamLayerA4
 	this->hitRecoverFrames = 0x78;
 	this->speedForwards = this->speedForwards * -1.0f;
 	this->skipRailSearch_MAYBE = 1;
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dropBall();
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
 	return 0;
@@ -204,8 +205,8 @@ int CPlayer::ReverseRamLayerA5
 	this->hitRecoverFrames = 0x78;
 	this->speedForwards = this->speedForwards * -1.0f;
 	this->skipRailSearch_MAYBE = 1;
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dropBall();
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
 	return 0;
@@ -222,8 +223,8 @@ int CPlayer::ReverseLightContact
 // Status: matching
 int CPlayer::LayerHitA4
 () {
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	return 0;
 }
 
@@ -231,8 +232,8 @@ int CPlayer::LayerHitA4
 // Status: matching
 int CPlayer::LayerHitA5
 () {
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	return 0;
 }
 
@@ -296,8 +297,8 @@ int CPlayer::DropBallReverseHalfHeavy
 // Status: matching
 int CPlayer::DropBallLayerA4
 () {
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dropBall();
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 1);
 	return 0;
@@ -307,8 +308,8 @@ int CPlayer::DropBallLayerA4
 // Status: matching
 int CPlayer::DropBallLayerA5
 () {
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dropBall();
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 1);
 	return 0;
@@ -334,8 +335,8 @@ int CPlayer::RamReverseHeavy
 // Status: matching
 int CPlayer::RamLayerA4
 () {
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
 	return 0;
 }
@@ -344,8 +345,8 @@ int CPlayer::RamLayerA4
 // Status: matching
 int CPlayer::RamLayerA5
 () {
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
 	return 0;
 }
@@ -708,8 +709,8 @@ int CPlayer::RamHitA3
 // Status: matching
 int CPlayer::RamLayerA4Slow
 () {
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	this->LoseSpeed();
 	PassBall(this->contactController, this->contactTeam);
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
@@ -720,8 +721,8 @@ int CPlayer::RamLayerA4Slow
 // Status: matching
 int CPlayer::RamLayerA5Slow
 () {
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	this->LoseSpeed();
 	PassBall(this->contactController, this->contactTeam);
 	dealDamage_MAYBE(this->stats->damageRam, 0, 1, 0);
@@ -745,8 +746,8 @@ int CPlayer::RamHitA94
 // Status: matching
 int CPlayer::RamLayerA4Pass
 () {
-	int * a = GetStateEntry(0xA4);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA4);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	this->ramTimer = 0x3C;
 	this->ramSpeed = this->speedForwards;
 	PassBall(this->contactController, this->contactTeam);
@@ -758,8 +759,8 @@ int CPlayer::RamLayerA4Pass
 // Status: matching
 int CPlayer::RamLayerA5Pass
 () {
-	int * a = GetStateEntry(0xA5);
-	SetLayerAnimation(a[3], (int)EntryAnimationFrames(a[3]));
+	PlayerStateEntry * a = GetStateEntry(0xA5);
+	SetLayerAnimation(a->firstAnimation, (int)EntryAnimationFrames(a->firstAnimation));
 	this->ramTimer = 0x3C;
 	this->ramSpeed = this->speedForwards;
 	PassBall(this->contactController, this->contactTeam);

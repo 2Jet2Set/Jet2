@@ -21,12 +21,11 @@ static inline PlayerStateEntry * stateEntry(CPlayer * player, int id) {
 
 // Address: 0x000A0120
 // Status: matching
-// Quality: stand-in (the entry returned as an int pointer through casts)
-int * CPlayer::GetStateEntry(int animationId) {
+PlayerStateEntry * CPlayer::GetStateEntry(int animationId) {
 	if (this->mirrored != 0) {
-		return (int *)&g_playerStateEntries[animationId].mirrored;
+		return &g_playerStateEntries[animationId].mirrored;
 	}
-	return (int *)&g_playerStateEntries[animationId].normal;
+	return &g_playerStateEntries[animationId].normal;
 }
 
 // The animation of the table entry for the tired or the fresh player (ignoreTired forces the

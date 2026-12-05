@@ -395,22 +395,44 @@ struct PlayerParams {
 struct ColliderCylinder;
 struct CSysRacePathManagerMember;
 
+struct AnimationPartRecord {
+	BYTE models[3];
+	BYTE flags;
+};
+
+// Sets of animation flag bytes of the frames: the four bytes of a frame give the three models
+// of partModels and flags for animationFlags
+struct PlayerFlagList {
+	int    animation;
+	BYTE * flags;
+	UINT   count;
+	int    unused_0x0C;
+};
+
+struct FrameFlagLists {
+	PlayerFlagList lists[31];
+	UINT           count;
+};
+
+// A point of the character file on a mesh of the model
+struct AttachPoint {
+	D3DVECTOR position;
+	UINT      mesh;
+};
+
 struct ComboPathRow {
 	float values[12];
 };
 
 struct CPlayer : CPlayerBase {
-	// Layout: stand-in (attach point records declared as a byte pointer and read at raw offsets)
-	BYTE *    attachPoints; // 0x4C, current player file 6 + 0x1328
-	// Layout: stand-in (four-byte records per animation declared as a byte pointer and read at raw offsets)
-	BYTE *    animationParts; // 0x50, current player file 6 + 0xB58
+	struct AttachPoint * attachPoints; // 0x4C, current player file 6 + 0x1328
+	struct AnimationPartRecord * animationParts; // 0x50, current player file 6 + 0xB58
 	struct PlayerPart * parts; // 0x54, current player file 6 + 0x1648, ten parts
 	int *     somePlayerFile2; // 0x58, combo starts of the player file 7
 	void *    popupTable;
 	D3DVECTOR * backTagCorners; // 0x60, current player file 7 + 0x240
 	ComboPathRow * comboPathRows_MAYBE; // 0x64, current player file 7 + 0x300
-	// Layout: stand-in (the flag lists and their count declared as a byte pointer and read through casts at raw offsets)
-	BYTE *    frameFlagLists; // 0x68, current player file 7 + 0x900
+	struct FrameFlagLists * frameFlagLists; // 0x68, current player file 7 + 0x900
 	int       randomSeed; // 0x6C
 	struct ICurve * jumpCurve; // 0x70, made by CreateObjectSets with 13 entries, released by ReleaseObjectSets
 	int       jumpCurveCount; // 0x74
@@ -450,8 +472,7 @@ struct CPlayer : CPlayerBase {
 	int       contactTeam; // 0x29C
 	PlayerParams * params; // 0x2A0
 	PlayerStats * statsBack_MAYBE; // 0x2A4
-	// Layout: stand-in (a block of the character file declared as a byte pointer and read at raw offsets)
-	BYTE *    somePlayerFile1; // 0x2A8, current player file 6 + 0x1E0
+	D3DVECTOR * somePlayerFile1; // 0x2A8, current player file 6 + 0x1E0
 	ColliderSphere * colliderSphereTemplate; // 0x2AC
 	ColliderCylinder * colliderCylinderTemplate; // 0x2B0
 	TagQuery  tagQuery; // 0x2B4
@@ -1142,7 +1163,7 @@ struct CPlayer : CPlayerBase {
 	void PlayTrickFail();
 	void StartLoopSound();
 	int NextJumpTrickAnimation();
-	int * GetStateEntry(int animationId);
+	struct PlayerStateEntry * GetStateEntry(int animationId);
 	int EntryAnimationIndex(int animationId);
 	int StartTiredLoop();
 	void FollowLoopSound();

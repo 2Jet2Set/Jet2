@@ -16,7 +16,7 @@ struct CTotalCounter : CActBase {
     UINT state;              // 0x128
     UINT counter;            // 0x12C
     float slide;             // 0x130
-    void * doneFlag_MAYBE;        // constructor argument 7, first dword cleared
+    DWORD * doneFlag_MAYBE;       // constructor argument 7, first dword cleared
     UINT kind_MAYBE;          // constructor argument 4
     UINT column_MAYBE;          // constructor argument 6
     float xOffset;           // 0x140, 140 when argument 6 is 1
@@ -25,7 +25,7 @@ struct CTotalCounter : CActBase {
     int cycles;              // 0x14C
     int digitCount;          // 0x150
     BYTE pad_0x154[0x164-0x154];
-    CTotalCounter(CActBase *,eACTID,eACTFLAG,UINT,UINT,UINT,void *);
+    CTotalCounter(CActBase *,eACTID,eACTFLAG,UINT,UINT,UINT,DWORD *);
     virtual ~CTotalCounter();
     virtual void Exec0Default();
     virtual void DrawListDefault(unsigned);

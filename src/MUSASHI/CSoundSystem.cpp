@@ -269,7 +269,7 @@ HRESULT __stdcall CSoundSystem::GetCaps(DSCAPS * caps) {
 	if (this->directSound != NULL) {
 		if (caps != NULL) {
 			IDirectSound_Compact(this->directSound);
-			memset(caps, 0, 16);
+			memset(caps, 0, sizeof(DSCAPS));
 			LPDIRECTSOUND sound = this->directSound;
 			return IDirectSound_GetCaps(sound, caps);
 		}

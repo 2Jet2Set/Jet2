@@ -583,12 +583,11 @@ void __stdcall CQuadBatch::SetScale(float scale, float depthStep) {
 
 // Address: 0x00157C50
 // Status: matching
-// Quality: stand-in (the size of the vertices is written as the shift quads << 7 where four vertices of sizeof(QuadVertexRec) belong)
 // Clears the vertices of the quads in use.
 void __stdcall CQuadBatch::ClearVertices() {
 	BYTE * vertices = NULL;
 	if (this->buffer->LockVertices(&vertices, 0) >= 0) {
-		memset(vertices, 0, this->quads << 7);
+		memset(vertices, 0, this->quads * 4 * sizeof(QuadVertexRec));
 		this->buffer->UnlockVertices();
 	}
 }
@@ -1426,12 +1425,11 @@ HRESULT __stdcall CVectorBuffer::WriteVectors(const void * source, UINT rows, in
 
 // Address: 0x00158E80
 // Status: matching
-// Quality: stand-in (the size of the vectors is written as the shift count << 4 where sizeof belongs)
 // Clears the vectors.
 void __stdcall CVectorBuffer::Clear() {
 	BYTE * data = NULL;
 	if (this->buffer->LockVertices(&data, 0) >= 0) {
-		memset(data, 0, this->count << 4);
+		memset(data, 0, this->count * sizeof(D3DVECTOR4));
 		this->buffer->UnlockVertices();
 	}
 }
