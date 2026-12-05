@@ -55,8 +55,8 @@ HRESULT __stdcall CDeviceLights::GetLightProperty(UINT index, UINT what, DWORD *
 		*(float *)&out[2] = light->Position.z;
 		return 0;
 	case 1:
-		out[0] = this->sub.scalePack((D3DVECTOR *)&light->Diffuse);
-		out[1] = this->sub.scalePack((D3DVECTOR *)&light->Specular);
+		out[0] = this->scalePack((D3DVECTOR *)&light->Diffuse);
+		out[1] = this->scalePack((D3DVECTOR *)&light->Specular);
 		return 0;
 	case 4: {
 		float attenuation = light->Attenuation2;
@@ -65,8 +65,8 @@ HRESULT __stdcall CDeviceLights::GetLightProperty(UINT index, UINT what, DWORD *
 		return 0;
 	}
 	case 0xFFFFFFFF:
-		out[0] = this->sub.scalePack((D3DVECTOR *)&light->Diffuse);
-		out[1] = this->sub.scalePack((D3DVECTOR *)&light->Specular);
+		out[0] = this->scalePack((D3DVECTOR *)&light->Diffuse);
+		out[1] = this->scalePack((D3DVECTOR *)&light->Specular);
 		*(float *)&out[2] = light->Position.x;
 		*(float *)&out[3] = light->Position.y;
 		*(float *)&out[4] = light->Position.z;

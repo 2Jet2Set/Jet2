@@ -27,41 +27,38 @@ struct SoundObject;
 struct SoundParameters;
 struct SoundSetup;
 
-// The vtable of the sound objects (only the slots called here are typed).
-// Layout: stand-in (a hand-made vtable of the sound objects, cast over CSoundBuffer and CStreamSound where their interface class belongs)
-struct SoundObjectVtbl {
-	HRESULT (__stdcall * QueryInterface)(SoundObject * self, const IID * riid, void * * ppvObject);
-	ULONG   (__stdcall * AddRef)(SoundObject * self);                 // 0x04
-	ULONG   (__stdcall * Release)(SoundObject * self);                // 0x08
-	HRESULT (__stdcall * InitFromDesc)(SoundObject * self, void * record);   // 0x0C initializes from a creation record
-	void *  unused_0x10;
-	HRESULT (__stdcall * MakeCopy)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * FillParams)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * ApplyParams)(SoundObject * self, SoundParameters * params);
-	HRESULT (__stdcall * UpdatePlayback)(SoundObject * self);
-	HRESULT (__stdcall * GetStateFlags)(SoundObject * self, DWORD * a);
-	HRESULT (__stdcall * StartPlaying)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * StopPlayback)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * SetPosition)(SoundObject * self, DWORD a, DWORD b);
-	HRESULT (__stdcall * SetVolumeRange)(SoundObject * self, DWORD a, DWORD b);
-	HRESULT (__stdcall * CreateParts)(SoundObject * self);
-	HRESULT (__stdcall * Reset)(SoundObject * self);
-	HRESULT (__stdcall * SetFormat)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * GetFormat)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * NotImplemented_MAYBE)(SoundObject * self, DWORD a);   // 0x48 the stub of the sound objects (E_NOTIMPL, CSoundBuffer slot 18)
-	HRESULT (__stdcall * SetPaused)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * GetPosition)(SoundObject * self, DWORD a, DWORD b);
-	HRESULT (__stdcall * AddBlock)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * AddQueueEntry)(SoundObject * self, DWORD a, DWORD b);
-	HRESULT (__stdcall * StartQueueEntry)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * GetCurrentBlock)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * SetCurrentBlock)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * SetNotifyDescription)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * GetNotifyDescription)(SoundObject * self, DWORD a);
-	HRESULT (__stdcall * GetLength)(SoundObject * self, DWORD a, DWORD b);
-};
+// The interface of the sound objects, CSoundBuffer and CStreamSound (only the slots called here are typed).
+// Layout: stand-in (CSoundBuffer and CStreamSound are cast to it where they would derive from it)
 struct SoundObject {
-	const SoundObjectVtbl * vtbl;
+	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
+	virtual ULONG __stdcall AddRef() = 0;                 // 0x04
+	virtual ULONG __stdcall Release() = 0;                // 0x08
+	virtual HRESULT __stdcall InitFromDesc(void * record) = 0;   // 0x0C initializes from a creation record
+	virtual void __stdcall unusedSlot_0x10() = 0;
+	virtual HRESULT __stdcall MakeCopy(DWORD a) = 0;
+	virtual HRESULT __stdcall FillParams(DWORD a) = 0;
+	virtual HRESULT __stdcall ApplyParams(SoundParameters * params) = 0;
+	virtual HRESULT __stdcall UpdatePlayback() = 0;
+	virtual HRESULT __stdcall GetStateFlags(DWORD * a) = 0;
+	virtual HRESULT __stdcall StartPlaying(DWORD a) = 0;
+	virtual HRESULT __stdcall StopPlayback(DWORD a) = 0;
+	virtual HRESULT __stdcall SetPosition(DWORD a, DWORD b) = 0;
+	virtual HRESULT __stdcall SetVolumeRange(DWORD a, DWORD b) = 0;
+	virtual HRESULT __stdcall CreateParts() = 0;
+	virtual HRESULT __stdcall Reset() = 0;
+	virtual HRESULT __stdcall SetFormat(DWORD a) = 0;
+	virtual HRESULT __stdcall GetFormat(DWORD a) = 0;
+	virtual HRESULT __stdcall NotImplemented_MAYBE(DWORD a) = 0;   // 0x48 the stub of the sound objects (E_NOTIMPL, CSoundBuffer slot 18)
+	virtual HRESULT __stdcall SetPaused(DWORD a) = 0;
+	virtual HRESULT __stdcall GetPosition(DWORD a, DWORD b) = 0;
+	virtual HRESULT __stdcall AddBlock(DWORD a) = 0;
+	virtual HRESULT __stdcall AddQueueEntry(DWORD a, DWORD b) = 0;
+	virtual HRESULT __stdcall StartQueueEntry(DWORD a) = 0;
+	virtual HRESULT __stdcall GetCurrentBlock(DWORD a) = 0;
+	virtual HRESULT __stdcall SetCurrentBlock(DWORD a) = 0;
+	virtual HRESULT __stdcall SetNotifyDescription(DWORD a) = 0;
+	virtual HRESULT __stdcall GetNotifyDescription(DWORD a) = 0;
+	virtual HRESULT __stdcall GetLength(DWORD a, DWORD b) = 0;
 };
 
 // The description of a sound object handed to the manager's slot 5

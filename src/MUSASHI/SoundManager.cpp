@@ -36,7 +36,7 @@ ULONG __stdcall CSoundManager::Release() {
 // Status: matching
 HRESULT __stdcall CSoundManager::MakeCopy(SoundObject * item, DWORD out) {
 	if (item != NULL) {
-		return item->vtbl->MakeCopy(item, out);
+		return item->MakeCopy(out);
 	}
 	return E_INVALIDARG;
 }
@@ -123,11 +123,11 @@ HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {
 			if (flags & 0x4) {
 				SoundObject * item;
 				if (this->GetSound(desc->source, &item) >= 0) {
-					item->vtbl->AddRef(item);
+					item->AddRef();
 					record.flags |= 0x8000;
 					record.formatOrSource_MAYBE = (DWORD)item;
 					if (item != NULL) {
-						item->vtbl->Release(item);
+						item->Release();
 					}
 				}
 			}
@@ -135,12 +135,12 @@ HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {
 				SoundObject * existing;
 				hr = this->GetSound(desc->index, &existing);
 				if (hr >= 0) {
-					hr = existing->vtbl->AddBlock(existing, (DWORD)&record);
+					hr = existing->AddBlock((DWORD)&record);
 					if (hr >= 0 && !(desc->flags & 0x80000000)) {
-						hr = existing->vtbl->CreateParts(existing);
+						hr = existing->CreateParts();
 					}
 					if (existing != NULL) {
-						existing->vtbl->Release(existing);
+						existing->Release();
 					}
 				}
 			} else {
@@ -153,10 +153,10 @@ HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {
 				if (object == NULL) {
 					hr = E_OUTOFMEMORY;
 				} else {
-					hr = object->vtbl->InitFromDesc(object, &record);
+					hr = object->InitFromDesc(&record);
 					if (hr >= 0) {
 						if (!(desc->flags & 0x80000000)) {
-							hr = object->vtbl->CreateParts(object);
+							hr = object->CreateParts();
 						}
 						if (hr >= 0) {
 							hr = this->EnterSound(desc->index, (IUnknown *)object);
@@ -165,7 +165,7 @@ HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {
 							}
 						}
 					}
-					object->vtbl->Release(object);
+					object->Release();
 				}
 			}
 		}
@@ -183,9 +183,9 @@ HRESULT __stdcall CSoundManager::FillParams(DWORD index, DWORD params) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->FillParams(item, params);
+			hr = item->FillParams(params);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -206,9 +206,9 @@ HRESULT __stdcall CSoundManager::GetStateFlags(DWORD index, DWORD * flags) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetStateFlags(item, flags);
+			hr = item->GetStateFlags(flags);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -225,9 +225,9 @@ HRESULT __stdcall CSoundManager::GetPosition(DWORD index, DWORD position, DWORD 
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetPosition(item, position, flags);
+			hr = item->GetPosition(position, flags);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -244,9 +244,9 @@ HRESULT __stdcall CSoundManager::GetFormat(DWORD index, DWORD format) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetFormat(item, format);
+			hr = item->GetFormat(format);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -263,9 +263,9 @@ HRESULT __stdcall CSoundManager::AddBlock(DWORD index, DWORD desc) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->AddBlock(item, desc);
+			hr = item->AddBlock(desc);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -282,9 +282,9 @@ HRESULT __stdcall CSoundManager::AddQueueEntry(DWORD index, DWORD offset, DWORD 
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->AddQueueEntry(item, offset, flags);
+			hr = item->AddQueueEntry(offset, flags);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -301,9 +301,9 @@ HRESULT __stdcall CSoundManager::StartQueueEntry(DWORD index, DWORD entry) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->StartQueueEntry(item, entry);
+			hr = item->StartQueueEntry(entry);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -320,9 +320,9 @@ HRESULT __stdcall CSoundManager::GetCurrentBlock(DWORD index, DWORD block) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetCurrentBlock(item, block);
+			hr = item->GetCurrentBlock(block);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -339,9 +339,9 @@ HRESULT __stdcall CSoundManager::SetCurrentBlock(DWORD index, DWORD block) {
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->SetCurrentBlock(item, block);
+			hr = item->SetCurrentBlock(block);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -358,9 +358,9 @@ HRESULT __stdcall CSoundManager::SetNotifyDescription(DWORD index, DWORD descrip
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->SetNotifyDescription(item, description);
+			hr = item->SetNotifyDescription(description);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -377,9 +377,9 @@ HRESULT __stdcall CSoundManager::GetNotifyDescription(DWORD index, DWORD descrip
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetNotifyDescription(item, description);
+			hr = item->GetNotifyDescription(description);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -396,9 +396,9 @@ HRESULT __stdcall CSoundManager::GetLength(DWORD index, DWORD length, DWORD flag
 		SoundObject * item;
 		hr = this->GetSound(index, &item);
 		if (hr >= 0) {
-			hr = item->vtbl->GetLength(item, length, flags);
+			hr = item->GetLength(length, flags);
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 			}
 		}
 	} else {
@@ -478,7 +478,7 @@ HRESULT __stdcall CSoundManager::GetSound(UINT index, SoundObject * * out) {
 			if (index < this->sounds.size()) {
 				SoundObject * item = (SoundObject *)*(this->sounds.begin() + index);
 				if (item != NULL) {
-					item->vtbl->AddRef(item);
+					item->AddRef();
 					*out = item;
 					return S_OK;
 				}
@@ -504,7 +504,7 @@ HRESULT __stdcall CSoundManager::ApplyParamsToGroup(UINT group, SoundParameters 
 		SoundObjectVector * sounds = &this->groups[group];
 		for (SoundObjectVector::iterator it = sounds->begin(); it != this->groups[group].end(); ++it) {
 			SoundObject * item = (SoundObject *)*it;
-			item->vtbl->ApplyParams(item, params);
+			item->ApplyParams(params);
 		}
 		hr = S_OK;
 	} else {
@@ -523,7 +523,7 @@ HRESULT __stdcall CSoundManager::UpdatePlayback() {
 		for (SoundObjectVector::iterator it = this->sounds.begin(); it != this->sounds.end(); ++it) {
 			SoundObject * item = (SoundObject *)*it;
 			if (item != NULL) {
-				hr = item->vtbl->UpdatePlayback(item);
+				hr = item->UpdatePlayback();
 			}
 		}
 	} else {
@@ -541,7 +541,7 @@ HRESULT __stdcall CSoundManager::ApplyParams(int index, SoundParameters * params
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->ApplyParams(sound, params);
+					sound->ApplyParams(params);
 				}
 			}
 			hr = S_OK;
@@ -549,9 +549,9 @@ HRESULT __stdcall CSoundManager::ApplyParams(int index, SoundParameters * params
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->ApplyParams(item, params);
+				hr = item->ApplyParams(params);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -570,7 +570,7 @@ HRESULT __stdcall CSoundManager::StartPlaying(int index, DWORD flags) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->StartPlaying(sound, flags);
+					sound->StartPlaying(flags);
 				}
 			}
 			hr = S_OK;
@@ -578,9 +578,9 @@ HRESULT __stdcall CSoundManager::StartPlaying(int index, DWORD flags) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->StartPlaying(item, flags);
+				hr = item->StartPlaying(flags);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -599,7 +599,7 @@ HRESULT __stdcall CSoundManager::StopPlayback(int index, DWORD flags) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->StopPlayback(sound, flags);
+					sound->StopPlayback(flags);
 				}
 			}
 			hr = S_OK;
@@ -607,9 +607,9 @@ HRESULT __stdcall CSoundManager::StopPlayback(int index, DWORD flags) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->StopPlayback(item, flags);
+				hr = item->StopPlayback(flags);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -628,7 +628,7 @@ HRESULT __stdcall CSoundManager::SetPosition(int index, DWORD ms, DWORD origin) 
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->SetPosition(sound, ms, origin);
+					sound->SetPosition(ms, origin);
 				}
 			}
 			hr = S_OK;
@@ -636,9 +636,9 @@ HRESULT __stdcall CSoundManager::SetPosition(int index, DWORD ms, DWORD origin) 
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->SetPosition(item, ms, origin);
+				hr = item->SetPosition(ms, origin);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -657,7 +657,7 @@ HRESULT __stdcall CSoundManager::SetVolumeRange(int index, DWORD minVolume, DWOR
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->SetVolumeRange(sound, minVolume, maxVolume);
+					sound->SetVolumeRange(minVolume, maxVolume);
 				}
 			}
 			hr = S_OK;
@@ -665,9 +665,9 @@ HRESULT __stdcall CSoundManager::SetVolumeRange(int index, DWORD minVolume, DWOR
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->SetVolumeRange(item, minVolume, maxVolume);
+				hr = item->SetVolumeRange(minVolume, maxVolume);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -686,7 +686,7 @@ HRESULT __stdcall CSoundManager::CreateParts(int index) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->CreateParts(sound);
+					sound->CreateParts();
 				}
 			}
 			hr = S_OK;
@@ -694,9 +694,9 @@ HRESULT __stdcall CSoundManager::CreateParts(int index) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->CreateParts(item);
+				hr = item->CreateParts();
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -715,7 +715,7 @@ HRESULT __stdcall CSoundManager::Reset(int index) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->Reset(sound);
+					sound->Reset();
 				}
 			}
 			hr = S_OK;
@@ -723,9 +723,9 @@ HRESULT __stdcall CSoundManager::Reset(int index) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->Reset(item);
+				hr = item->Reset();
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -744,7 +744,7 @@ HRESULT __stdcall CSoundManager::SetFormat(int index, DWORD format) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->SetFormat(sound, format);
+					sound->SetFormat(format);
 				}
 			}
 			hr = S_OK;
@@ -752,9 +752,9 @@ HRESULT __stdcall CSoundManager::SetFormat(int index, DWORD format) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->SetFormat(item, format);
+				hr = item->SetFormat(format);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -774,7 +774,7 @@ HRESULT __stdcall CSoundManager::CallNotImplemented_MAYBE(int index, DWORD value
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->NotImplemented_MAYBE(sound, value);
+					sound->NotImplemented_MAYBE(value);
 				}
 			}
 			hr = S_OK;
@@ -782,9 +782,9 @@ HRESULT __stdcall CSoundManager::CallNotImplemented_MAYBE(int index, DWORD value
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->NotImplemented_MAYBE(item, value);
+				hr = item->NotImplemented_MAYBE(value);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}
@@ -803,7 +803,7 @@ HRESULT __stdcall CSoundManager::SetPaused(int index, DWORD paused) {
 			for (SoundObjectVector::iterator it = this->sounds.begin() + 1; it != this->sounds.end(); ) {
 				SoundObject * sound = (SoundObject *)*it++;
 				if (sound != NULL) {
-					sound->vtbl->SetPaused(sound, paused);
+					sound->SetPaused(paused);
 				}
 			}
 			hr = S_OK;
@@ -811,9 +811,9 @@ HRESULT __stdcall CSoundManager::SetPaused(int index, DWORD paused) {
 			SoundObject * item;
 			hr = this->GetSound(index, &item);
 			if (hr >= 0) {
-				hr = item->vtbl->SetPaused(item, paused);
+				hr = item->SetPaused(paused);
 				if (item != NULL) {
-					item->vtbl->Release(item);
+					item->Release();
 				}
 			}
 		}

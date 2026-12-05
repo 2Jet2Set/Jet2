@@ -21,8 +21,8 @@ struct CPixelShader;
 struct TextureDesc;
 struct ViewDesc;
 
-// Members of a helper class of the library (0x00156xxx) that ignore this: called on the
-// object at offset 4 of the graphics object or of a buffer object.
+// Members of a helper class of the library (0x00156xxx) that ignore this: an empty base of the
+// light object (at offset 4, behind the vtable), and called on offset 4 of the graphics object.
 struct CColourPacker {
 	DWORD PackColour(D3DVECTOR4 * v);                 // 0x00156050
 	DWORD scalePack(D3DVECTOR * v);                     // 0x001560C0

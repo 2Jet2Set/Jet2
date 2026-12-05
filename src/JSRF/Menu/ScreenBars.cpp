@@ -55,14 +55,9 @@ CScreenBars::~CScreenBars() {
 
 // Address: 0x000F7540
 // Status: matching
-// Quality: stand-in (gotos over the arrival block shape the two skips)
 // The bars slide: the state 0 starts, the state 1 waits for a new place
 // (target) and works out the step, the state 2 moves the four inner
-// vertices until they arrive, the state 3 deletes the action. The arrival
-// test is the original's: the two skips (the step is negative and the bar is
-// not yet at the limit, or the step is not and it is past it) jump over the
-// arrival block, which the goto reproduces; a nested if with the block
-// written twice is not merged by VC7.
+// vertices until they arrive, the state 3 deletes the action.
 void CScreenBars::Exec0Default() {
 	switch (this->state) {
 	case 0:
@@ -91,33 +86,34 @@ void CScreenBars::Exec0Default() {
 			}
 		}
 		break;
-	case 2:
+	case 2: {
 		this->top[2].y = this->top[2].y - this->step;
 		this->top[3].y = this->top[3].y - this->step;
 		this->bottom[0].y = this->step + this->bottom[0].y;
 		this->bottom[1].y = this->step + this->bottom[1].y;
+		BOOL arrived = FALSE;
 		if (this->step < 0.0f) {
-			if (!(this->top[2].y >= this->moveEnd)) {
-				goto moving;
+			if (this->top[2].y >= this->moveEnd) {
+				arrived = TRUE;
 			}
-		} else if (!(this->top[2].y <= this->moveEnd)) {
-			goto moving;
+		} else if (this->top[2].y <= this->moveEnd) {
+			arrived = TRUE;
 		}
-		this->top[2].y = this->moveEnd;
-		this->top[3].y = this->moveEnd;
-		this->bottom[0].y = 480.0f - this->moveEnd;
-		this->bottom[1].y = 480.0f - this->moveEnd;
-		this->state = (this->closeFlags & 0x80000000) ? 3 : 1;
-		this->lastTarget = this->target;
-	moving:
-		{
-			DWORD alpha = (DWORD)rint(this->alpha * 255.0f) << 24;
-			for (int i = 0; i < 4; i++) {
-				this->top[i].diffuse = alpha;
-				this->bottom[i].diffuse = alpha;
-			}
+		if (arrived) {
+			this->top[2].y = this->moveEnd;
+			this->top[3].y = this->moveEnd;
+			this->bottom[0].y = 480.0f - this->moveEnd;
+			this->bottom[1].y = 480.0f - this->moveEnd;
+			this->state = (this->closeFlags & 0x80000000) ? 3 : 1;
+			this->lastTarget = this->target;
+		}
+		DWORD alpha = (DWORD)rint(this->alpha * 255.0f) << 24;
+		for (int i = 0; i < 4; i++) {
+			this->top[i].diffuse = alpha;
+			this->bottom[i].diffuse = alpha;
 		}
 		break;
+	}
 	case 3:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);

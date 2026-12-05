@@ -169,7 +169,7 @@ HRESULT __stdcall CSoundSystem::CopySoundItem(UINT managerIndex, UINT itemIndex,
 				}
 			}
 			if (item != NULL) {
-				item->vtbl->Release(item);
+				item->Release();
 				item = NULL;
 			}
 		}

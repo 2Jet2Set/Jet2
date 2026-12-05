@@ -22,7 +22,6 @@ BOOL PauseAllSounds(int paused);
 
 // Address: 0x00110EE0
 // Status: matching
-// Quality: stand-in (the file number is read as the high word of the mission's stage id through a WORD cast)
 // Builds the window and its labels, then enables its lighting and background.
 // The label's fourth argument is 5.0f (push 0x40A00000): CMarquee's 0x48 is a float.
 // The original dereferences the mission output's settings pointer before testing
@@ -51,7 +50,7 @@ CPauseWindow::CPauseWindow(CActBase * parent, eACTID id, eACTFLAG flags, int con
     DWORD stage;
     if (mission != NULL) {
         stage = ((CMission *)mission)->stageId;
-        this->file = ((WORD *)&((CMission *)mission)->stageId)[1];
+        this->file = (((CMission *)mission)->stageId >> 16) & 0xFFFF;
         this->variant = ((CMission *)mission)->stageId & 0xFFFF;
     } else {
         stage = 0;

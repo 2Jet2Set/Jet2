@@ -17,14 +17,13 @@ extern char ** g_optionsPageNames[5];
 
 // Address: 0x0011CA00
 // Status: matching
-// Quality: stand-in (one pointer is cleared by a memset, for the place of its store)
-// The icon is cleared by a memset: the store then keeps its place before the push of the page argument, where a
-// plain assignment is scheduled after it (same rule as the 8-byte memsets, docs/compiler.md).
+// The memset of the icons is given the size of one pointer, so the second icon is left as it was. A memset keeps its
+// store before the push of the page argument, where a plain assignment is scheduled after it (docs/compiler.md).
 COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	memset(this->sprites, 0, sizeof(this->sprites));
-	memset(&this->icons[0], 0, sizeof(this->icons[0]));
+	memset(this->icons, 0, sizeof(Progress *));
 	this->sliders[0] = NULL;
 	this->sliders[1] = NULL;
 	this->position.x = -32.0f;

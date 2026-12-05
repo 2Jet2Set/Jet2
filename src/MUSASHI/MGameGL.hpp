@@ -234,12 +234,8 @@ struct LightDesc {
 
 // The light object: vtable 0x001E12F8, created by CMGameGL::CreateLights. Its methods work on
 // the light table. The virtual methods are declared in slot order (the compiler emits the vtable).
-struct CDeviceLights {
-	union {
-		ULONG         refCount;     // 0x04
-		// Layout: stand-in (a made-up member laid over the count in a union, only to call the packing helpers on it)
-		CColourPacker sub;          // the packing helpers are called on it
-	};
+struct CDeviceLights : CColourPacker {
+	ULONG         refCount;     // 0x04
 
 	CDeviceLights() : refCount(0) {}
 	~CDeviceLights() {}

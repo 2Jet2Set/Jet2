@@ -886,6 +886,11 @@ computes in. A later pass narrows the operation without deciding again.
   reads the member and the load is hoisted (0x1746E0). A signed index in a strength-reduced pointer step gives
   `add reg, -N` where an unsigned one gives `sub reg, N`, and giving two switch arms different index types keeps the
   compiler from merging them.
+- **Halves of a word in memory.** `(m >> 16) & 0xFFFF` of a 32-bit member is `movzx r, word ptr [m+2]`, where `m >> 16`
+  and `HIWORD(m)` are a load and `shr` (0x110EE0). `m & 0xFFFF` stays a load and an `and`.
+- **Byte loops.** A loop that clears a byte array of a size that is a multiple of four is `rep stosd` with the count in
+  words, as a word loop is (0x1346F0). Where a `memset` puts its `lea edi` behind the `xor eax, eax`, the loop puts it
+  in front.
 - **Bytes into words.** `*str & 0xFF | c << 8` gives `movzx cx, byte ptr [ecx]; mov ch, al`, and `(BYTE)*str` gives
   `xor edx, edx; mov dh, al; mov dl, [ecx]`.
 - **One bit picked as a value.** A value chosen by one bit of a member, written as an if/else of two constants, is made
