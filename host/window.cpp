@@ -95,6 +95,7 @@ static void ReadOptions() {
 	read = true;
 	FILE * file = fopen(IniPath(), "r");
 	char line[128];
+	int percent = -1;
 	while (file && fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
@@ -105,10 +106,20 @@ static void ReadOptions() {
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
 		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 240 ? value : 60;
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
-		else if (!strcmp(line, "drawdistance")) g_options.drawDistance = value >= 0 ? value : 100;
+		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
+		else if (!strcmp(line, "objectdistance")) g_options.objectDistance = value;
+		else if (!strcmp(line, "visibilitylist")) g_options.visibilityList = value != 0;
+		else if (!strcmp(line, "drawdistance")) percent = value;   // v0.3's: percent of the original, 0 unlimited
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
+		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
 	}
 	if (file) fclose(file);
+	if (percent >= 0) {   // v0.3's one distance: the objects' and the far plane's
+		g_options.objectDistance = percent ? percent * 5 : 22000;
+		g_options.drawDistance = percent ? percent * 50 : 22000;
+	}
+	g_options.drawDistance = std::clamp(g_options.drawDistance, 5000, 22000);
+	g_options.objectDistance = std::clamp(g_options.objectDistance, 500, 22000);
 #ifndef _WIN64
 	// jsrf_x86.exe is the Authentic mode whatever the file says: Jet2's code has no tick rate of its own, so at 240 it
 	// would run four times as fast
@@ -120,28 +131,37 @@ static void ReadOptions() {
 		g_options.widescreen = false;
 		g_options.logic = 60;
 		g_options.freeLook = false;
-		g_options.drawDistance = 100;
+		g_options.drawDistance = 5000;
+		g_options.objectDistance = 500;
+		g_options.visibilityList = true;
+		g_options.noFog = false;
 	}
 }
 
-// The draw distance, for the game's culling: the factor its distances are multiplied by, 1 as on the Xbox; 0 when
-// unlimited, where nothing is left out for being far.
+// The object draw distance, for the game's culling: the factor its distances are multiplied by, the units over the
+// original's 500 (where the stage's objects are gone), 1 as on the Xbox, up to 44.
 extern "C" float HostDrawDistance(void) {
 	ReadOptions();
 	static bool logged;
 	if (!logged) {
 		logged = true;
-		if (g_options.drawDistance) HostLog("draw distance %d%%", g_options.drawDistance);
-		else HostLog("draw distance unlimited");
+		HostLog("draw distance %d, objects %d, visibility list %d, fog %d", g_options.drawDistance, g_options.objectDistance,
+		        g_options.visibilityList, !g_options.noFog);
 	}
-	return g_options.drawDistance / 100.0f;
+	return g_options.objectDistance / 500.0f;
 }
 
-// The far plane's and the fog's share of the draw distance: the same factor, but at most 5, as the far plane of 5000 times
-// 5 already reaches across the largest stage (21427 units across, an event stage; 16432 the largest one played)
+// The draw distance, the far plane's factor of the original's 5000: up to 22000, past the largest stage (21427 units
+// across, an event stage; 16432 the largest one played)
 float HostFarScale() {
-	float f = HostDrawDistance();
-	return f == 0.0f || f > 5.0f ? 5.0f : f < 1.0f ? 1.0f : f;
+	ReadOptions();
+	return g_options.drawDistance / 5000.0f;
+}
+
+// Whether the stage's visibility lists decide which of it is drawn (JSRF/Core/DrawDistance.hpp, DrawAll)
+extern "C" int HostVisibilityList(void) {
+	ReadOptions();
+	return g_options.visibilityList;
 }
 
 // The tick rate of the game's logic, for JSRF/Core/TickRate.cpp.

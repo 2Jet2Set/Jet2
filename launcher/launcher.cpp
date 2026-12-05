@@ -20,7 +20,7 @@
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
 enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_FREELOOK,
-       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW };
+       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW, ID_NOFOG, ID_OBJECTS, ID_VISIBILITY };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
@@ -53,20 +53,31 @@ static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"
 // the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
 static const int s_logics[] = { 60, 120, 240 };
 
-// the draw distances offered, in percent of the original's; 0 is unlimited: nothing on the map is left out for being far
-static const int s_draws[] = { 100, 150, 200, 300, 500, 1000, 0 };
+// the distances offered, in units, the original's first: the draw distance (the far plane, past which nothing is drawn) and
+// the object draw distance
+static const int s_draws[] = { 5000, 10000, 15000, 22000 };
+static const int s_objects[] = { 500, 1000, 2000, 5000, 10000, 22000 };
+static const int DRAWS = (int)(sizeof s_draws / sizeof *s_draws), OBJECTS = (int)(sizeof s_objects / sizeof *s_objects);
 
 struct Options {
 	int width = 0, height = 0;
-	bool fullscreen = false, freeLook = true;
-	int logic = 60, start = START_INTROS, character = 0, draw = 100;
+	bool fullscreen = false, freeLook = true, noFog = false, visibilityList = true;
+	int logic = 60, start = START_INTROS, character = 0, draw = 5000, objects = 500;
 	bool authentic = false;   // the game as the Xbox ran it: jsrf_x86.exe, 640x480, 4:3, 60 Hz (host/video.h)
 	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText;
+
+// The settings Authentic fixes, as the controls have them (indices into s_modes, s_logics, s_draws and s_objects)
+struct ModernSettings {
+	int resolution = 0, logic = 0, draw = 0, objects = 0;
+	bool freeLook = false, noFog = false, visibilityList = true;
+};
+static ModernSettings s_modernSettings;   // Modern's, kept while Authentic is chosen
+static ModernSettings ShownSettings();
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText, s_noFog, s_objectSlider, s_objectsText, s_visibility;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -82,6 +93,7 @@ static Options Read() {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"r");
 	if (!file) return o;
 	char line[128];
+	int percent = -1;
 	int noIntro = -1;   // an older launcher's "Skip intro" (its start had the title first, and no intros entry)
 	while (fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
@@ -95,11 +107,15 @@ static Options Read() {
 		else if (!strcmp(line, "fullscreen")) o.fullscreen = value != 0;
 		else if (!strcmp(line, "interpolate") || !strcmp(line, "fps")) { /* smooth motion, removed */ }
 		else if (!strcmp(line, "logic")) o.logic = value;
-		else if (!strcmp(line, "drawdistance")) o.draw = value;
+		else if (!strcmp(line, "farplane")) o.draw = value;
+		else if (!strcmp(line, "objectdistance")) o.objects = value;
+		else if (!strcmp(line, "visibilitylist")) o.visibilityList = value != 0;
+		else if (!strcmp(line, "drawdistance")) percent = value;   // v0.3's: percent of the original, 0 unlimited
 		else if (!strcmp(line, "start")) o.start = value;
 		else if (!strcmp(line, "character")) o.character = value;
 		else if (!strcmp(line, "nointro")) noIntro = value != 0;
 		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
+		else if (!strcmp(line, "nofog")) o.noFog = value != 0;
 		else if (!strcmp(line, "authentic")) o.authentic = value != 0;
 		else {
 			if (whole.empty() || whole.back() != '\n') whole += '\n';
@@ -107,6 +123,16 @@ static Options Read() {
 		}
 	}
 	fclose(file);
+	if (percent >= 0) {   // v0.3's one distance: the objects' and the far plane's
+		o.objects = percent ? percent * 5 : 22000;
+		o.draw = percent ? percent * 50 : 22000;
+	}
+	// a distance between those offered takes the one below it
+	int draw = o.draw, objects = o.objects;
+	o.draw = s_draws[0];
+	for (int d : s_draws) if (d <= draw) o.draw = d;
+	o.objects = s_objects[0];
+	for (int d : s_objects) if (d <= objects) o.objects = d;
 	if (noIntro >= 0) o.start = o.start > 0 ? o.start + 1 : noIntro ? START_TITLE : START_INTROS;
 	return o;
 }
@@ -114,9 +140,9 @@ static Options Read() {
 static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
-	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\ndrawdistance=%d\nstart=%d\n"
-	              "character=%d\nfreelook=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
-	        o.draw, o.start, o.character, o.freeLook, o.authentic);
+	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nvisibilitylist=%d\nstart=%d\n"
+	              "character=%d\nfreelook=%d\nnofog=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
+	        o.draw, o.objects, o.visibilityList, o.start, o.character, o.freeLook, o.noFog, o.authentic);
 	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
@@ -129,6 +155,7 @@ static void FindModes() {
 		if (mode.dmPelsWidth >= 640 && mode.dmPelsHeight >= 480)
 			s_modes.push_back({ (int)mode.dmPelsWidth, (int)mode.dmPelsHeight });
 	s_modes.push_back({ GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) });
+	s_modes.push_back({ 640, 480 });   // Authentic's
 	std::sort(s_modes.begin(), s_modes.end());
 	s_modes.erase(std::unique(s_modes.begin(), s_modes.end()), s_modes.end());
 }
@@ -324,6 +351,18 @@ static void StartUnpack(HWND window, const std::wstring & disc, bool play) {
 	if (thread) CloseHandle(thread);
 }
 
+static ModernSettings ShownSettings() {
+	ModernSettings m;
+	m.resolution = (int)SendMessageW(s_resolution, CB_GETCURSEL, 0, 0);
+	m.logic = (int)SendMessageW(s_logic, CB_GETCURSEL, 0, 0);
+	m.draw = (int)SendMessageW(s_draw, TBM_GETPOS, 0, 0);
+	m.objects = (int)SendMessageW(s_objectSlider, TBM_GETPOS, 0, 0);
+	m.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	m.noFog = SendMessageW(s_noFog, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	m.visibilityList = SendMessageW(s_visibility, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	return m;
+}
+
 static void Play(HWND window) {
 	if (!HaveGame()) {
 		std::wstring disc = FindDisc();
@@ -332,16 +371,19 @@ static void Play(HWND window) {
 		return;
 	}
 	Options o = Read();
-	int pick = (int)SendMessageW(s_resolution, CB_GETCURSEL, 0, 0);
-	o.width = s_modes[pick].first;
-	o.height = s_modes[pick].second;
+	o.authentic = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	ModernSettings m = o.authentic ? s_modernSettings : ShownSettings();
+	o.width = s_modes[m.resolution].first;
+	o.height = s_modes[m.resolution].second;
+	o.logic = s_logics[m.logic];
+	o.draw = s_draws[m.draw];
+	o.objects = s_objects[m.objects];
+	o.freeLook = m.freeLook;
+	o.noFog = m.noFog;
+	o.visibilityList = m.visibilityList;
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
-	o.logic = s_logics[SendMessageW(s_logic, CB_GETCURSEL, 0, 0)];
-	o.draw = s_draws[SendMessageW(s_draw, TBM_GETPOS, 0, 0)];
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
-	o.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
-	o.authentic = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	if (!Write(o)) {
 		MessageBoxW(window, L"Could not write jsrf.ini.", L"Jet Set Radio Future", MB_ICONERROR);
 		return;
@@ -366,24 +408,51 @@ static void Play(HWND window) {
 	DestroyWindow(window);
 }
 
-// The mode's description; Authentic fixes the resolution, the update rate, the camera and the intro: their controls are
-// greyed while it is chosen
+// The mode's description; Authentic fixes the resolution, the update rate, the camera, the distances, the fog and the
+// visibility list: their controls show the original's, greyed, while it is chosen, and choosing Modern again brings back
+// what they were
+static void ShowDraw();
+
+static void SetSettings(const ModernSettings & m) {
+	SendMessageW(s_resolution, CB_SETCURSEL, m.resolution, 0);
+	SendMessageW(s_logic, CB_SETCURSEL, m.logic, 0);
+	SendMessageW(s_draw, TBM_SETPOS, TRUE, m.draw);
+	SendMessageW(s_objectSlider, TBM_SETPOS, TRUE, m.objects);
+	SendMessageW(s_freeLook, BM_SETCHECK, m.freeLook ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_noFog, BM_SETCHECK, m.noFog ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_visibility, BM_SETCHECK, m.visibilityList ? BST_CHECKED : BST_UNCHECKED, 0);
+	ShowDraw();
+}
+
 static void ShowAuthentic() {
-	BOOL modern = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) != BST_CHECKED;
-	SetWindowTextW(s_modeText, modern
+	static bool showing;   // the controls show Authentic's settings
+	bool authentic = SendMessageW(s_authentic, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	if (authentic && !showing) {
+		s_modernSettings = ShownSettings();
+		ModernSettings original = {};
+		for (size_t i = 0; i < s_modes.size(); i++)
+			if (s_modes[i].first == 640 && s_modes[i].second == 480) original.resolution = (int)i;
+		original.visibilityList = true;
+		SetSettings(original);
+	} else if (!authentic && showing) {
+		SetSettings(s_modernSettings);
+	}
+	showing = authentic;
+	SetWindowTextW(s_modeText, !authentic
 		? L"x64 port: any resolution, up to 240 Hz, freelook."
 		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
-	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw }) EnableWindow(c, modern);
+	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw, s_objectSlider, s_noFog, s_visibility }) EnableWindow(c, !authentic);
 }
 
 // The draw distance's slider position as text
 static void ShowDraw() {
-	int draw = s_draws[SendMessageW(s_draw, TBM_GETPOS, 0, 0)];
 	wchar_t text[32];
-	if (draw == 0) wcscpy(text, L"Unlimited");
-	else if (draw == 100) wcscpy(text, L"1x (original)");
-	else swprintf(text, 32, L"%gx", draw / 100.0);
+	int draw = s_draws[SendMessageW(s_draw, TBM_GETPOS, 0, 0)];
+	swprintf(text, 32, draw == s_draws[0] ? L"%d (original)" : L"%d", draw);
 	SetWindowTextW(s_drawText, text);
+	int objects = s_objects[SendMessageW(s_objectSlider, TBM_GETPOS, 0, 0)];
+	swprintf(text, 32, objects == s_objects[0] ? L"%d (original)" : L"%d", objects);
+	SetWindowTextW(s_objectsText, text);
 }
 
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -396,7 +465,7 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 		else if (LOWORD(wparam) == ID_AUTHENTIC || LOWORD(wparam) == ID_MODERN) ShowAuthentic();
 		return 0;
 	case WM_HSCROLL:
-		if ((HWND)lparam == s_draw) ShowDraw();
+		if ((HWND)lparam == s_draw || (HWND)lparam == s_objectSlider) ShowDraw();
 		return 0;
 	case WM_DROPFILES: {
 		wchar_t path[MAX_PATH];
@@ -461,7 +530,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(376) };
+	RECT rect = { 0, 0, px(360), px(436) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -488,15 +557,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	control(L"STATIC", L"Draw distance", 0, 16, 239, 100, 20, 0);
 	s_draw = control(TRACKBAR_CLASSW, nullptr, TBS_AUTOTICKS | WS_TABSTOP, 114, 236, 140, 26, ID_DRAW);
 	s_drawText = control(L"STATIC", nullptr, 0, 258, 239, 86, 20, 0);
-	control(L"STATIC", L"Start in", 0, 16, 273, 100, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 270, 224, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 307, 100, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 304, 224, 300, ID_CHARACTER);
-	s_status = control(L"STATIC", nullptr, 0, 16, 336, 236, 36, 0);
-	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 341, 236, 20, 0);
+	control(L"STATIC", L"Object draw distance", 0, 16, 267, 100, 30, 0);
+	s_objectSlider = control(TRACKBAR_CLASSW, nullptr, TBS_AUTOTICKS | WS_TABSTOP, 114, 270, 140, 26, ID_OBJECTS);
+	s_objectsText = control(L"STATIC", nullptr, 0, 258, 273, 86, 20, 0);
+	s_noFog = control(L"BUTTON", L"No fog", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 302, 84, 20, ID_NOFOG);
+	s_visibility = control(L"BUTTON", L"Use visibility list", BS_AUTOCHECKBOX | WS_TABSTOP, 208, 302, 136, 20, ID_VISIBILITY);
+	control(L"STATIC", L"Start in", 0, 16, 333, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 330, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 367, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 364, 224, 300, ID_CHARACTER);
+	s_status = control(L"STATIC", nullptr, 0, 16, 396, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 401, 236, 20, 0);
 	ShowWindow(s_progress, SW_HIDE);
 	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
-	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 338, 80, 26, ID_PLAY);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 398, 80, 26, ID_PLAY);
 	DragAcceptFiles(window, TRUE);
 	ShowReady();
 
@@ -511,6 +585,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	SendMessageW(s_resolution, CB_SETCURSEL, pick, 0);
 	SendMessageW(s_fullscreen, BM_SETCHECK, o.fullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_freeLook, BM_SETCHECK, o.freeLook ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_noFog, BM_SETCHECK, o.noFog ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_visibility, BM_SETCHECK, o.visibilityList ? BST_CHECKED : BST_UNCHECKED, 0);
 	int logic = 0;
 	for (int i = 0; i < (int)(sizeof s_logics / sizeof *s_logics); i++) {
 		wchar_t text[32];
@@ -519,10 +595,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		if (s_logics[i] == o.logic) logic = i;
 	}
 	SendMessageW(s_logic, CB_SETCURSEL, logic, 0);
-	int draws = (int)(sizeof s_draws / sizeof *s_draws), draw = 0;
-	for (int i = 0; i < draws; i++) if (s_draws[i] == o.draw) draw = i;
-	SendMessageW(s_draw, TBM_SETRANGE, TRUE, MAKELPARAM(0, draws - 1));
+	int draw = 0;
+	for (int i = 0; i < DRAWS; i++) if (s_draws[i] == o.draw) draw = i;
+	SendMessageW(s_draw, TBM_SETRANGE, TRUE, MAKELPARAM(0, DRAWS - 1));
 	SendMessageW(s_draw, TBM_SETPOS, TRUE, draw);
+	int objects = 0;
+	for (int i = 0; i < OBJECTS; i++) if (s_objects[i] == o.objects) objects = i;
+	SendMessageW(s_objectSlider, TBM_SETRANGE, TRUE, MAKELPARAM(0, OBJECTS - 1));
+	SendMessageW(s_objectSlider, TBM_SETPOS, TRUE, objects);
 	ShowDraw();
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
 	for (const wchar_t * name : s_characters) SendMessageW(s_character, CB_ADDSTRING, 0, (LPARAM)name);

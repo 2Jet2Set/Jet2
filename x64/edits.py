@@ -168,15 +168,19 @@ EDITS = {
     # times DrawScale(), 1 as on the Xbox. The far plane is MUSASHI/DeviceLights.cpp's above (DrawFarScale), fog
     # host/device.cpp's.
     # What decides by distance in play (an enemy off screen, 0x1000000; an effect sequence at rest past 300) is left.
-    # The stage's visibility regions (what can be seen from where, not distances): all of them at Unlimited alone
+    # The stage's visibility regions (what can be seen from where, not a distance): the stage's lists, made for the
+    # original's reach and wrong in places even at it, are drawn as they are until DrawAll(), then every region; the game's
+    # logic keeps to the lists (g_regionsInSight, for a stage car's collision and sound); with the camera in no region (an
+    # event shot from far away shows no stage), none, as the original
     'JSRF/Files/StageBin.cpp': [
-        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
-        ('			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount) {\n',
-         '			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount && DrawAll()) {\n'
-         '				for (int b = 0; b < 8; b++) this->visible[b] = 0xFFFFFFFF;\n'
-         '				return;\n'
-         '			}\n'
-         '			if (j < ((StageVisual *)this->visuals->regions.p)[i].subCount) {\n'),
+        ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\n'),
+        ('\t\tthis->visible[b] = 0;\n', '\t\tthis->visible[b] = 0;\n\t\tg_regionsInSight[b] = 0;\n'),
+        ('\t\t\t\t\tthis->visible[id >> 5] |= 1 << (id & 0x1F);\n\t\t\t\t}\n\t\t\t\treturn;\n',
+         '\t\t\t\t\tthis->visible[id >> 5] |= 1 << (id & 0x1F);\n\t\t\t\t}\n'
+         '\t\t\t\tfor (int b = 0; b < 8; b++) g_regionsInSight[b] = this->visible[b];\n'
+         '\t\t\t\tif (DrawAll())\n'
+         '\t\t\t\t\tfor (int b = 0; b < 8; b++) this->visible[b] = 0xFFFFFFFF;\n'
+         '\t\t\t\treturn;\n'),
     ],
     # stage objects, cars, doors, shards, sparks: whole to 400, faded to 500
     'JSRF/Stage/StageObjectHelpers.cpp': [
@@ -253,8 +257,12 @@ EDITS = {
         ('			if (view->distance < 200.0f) {', '			if (view->distance < 200.0f * DrawScale()) {'),
     ],
     'JSRF/Actor/CStageCarObject.cpp': [
-        ('#include "CStageCarObject.hpp"\n', '#include "CStageCarObject.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+        ('#include "CStageCarObject.hpp"\n', '#include "CStageCarObject.hpp"\n#include "../Core/DrawDistance.hpp"\n'
+                                             'extern unsigned g_regionsInSight[8];   // JSRF/Files/StageBin.cpp\n'),
         ('					if (dist < 200.0f) {', '					if (dist < 200.0f * DrawScale()) {'),
+        # its collision and sound go by the stage's own lists, as the original, whatever is drawn
+        ('	case 1:\n		if (this->handle != -1 && g_stageRegions.IsRegionMarked(this->handle)) {',
+         '	case 1:\n		if (this->handle != -1 && (g_regionsInSight[this->handle >> 5] >> (this->handle & 31) & 1)) {'),
     ],
 }
 
