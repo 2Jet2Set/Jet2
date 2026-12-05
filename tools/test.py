@@ -114,7 +114,7 @@ def main():
                     help="the launcher's Authentic mode: jsrf_x86.exe (unless --exe), 640x480, 4:3, 60 Hz")
     ap.add_argument('--sound', action='store_true', help='with sound (muted by default)')
     ap.add_argument('--no-auto', action='store_true', help='do not skip event scenes and text boxes')
-    ap.add_argument('--logic', type=int, default=60, help='the tick rate: 60, 120, 180 or 240')
+    ap.add_argument('--logic', type=int, default=60, help='the tick rate: 60, 120 or 240')
     ap.add_argument('--size', default='640x480', help='the window, WIDTHxHEIGHT')
     ap.add_argument('--save', help='a save folder to start with (copied), instead of none')
     ap.add_argument('--timeout', type=float, default=60, help='wall seconds before a run is stopped (default 60)')
