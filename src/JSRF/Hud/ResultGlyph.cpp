@@ -3,6 +3,7 @@ The object after CResultCounters: the order the compiler emits CResultCounters i
 */
 
 #include "CounterWindow.hpp"
+#include "CTextRenderer.hpp"
 #include "CResultCounters.hpp"
 #include "../Mission/CRaceMarkers.hpp"
 #include "../Stage/CSysTagManager.hpp"
@@ -11,13 +12,6 @@ extern char ** charNames[5];
 UINT PlayerFlagCount(UINT playerIndex);
 void FillTextGlyph(char * str, struct TextGlyph * out);
 extern D3DRECT g_resultViewports[];
-// Layout: stand-in (a padded view of TextGlyph, cast back to it at each call)
-struct ResultGlyph {
-	DWORD pad_0x00[4];
-	float width, height;
-	float u0, v0, u1, v1;
-	DWORD pad_0x28[2];
-};
 extern float g_resultDigitX[2];
 extern float g_resultRowY[4];
 
@@ -74,7 +68,7 @@ void CResultCounters::Exec0Default() {
 // glyph record is 0x30 bytes and glyph/text are function-scope locals.
 void CResultCounters::DrawListDefault(unsigned phase) {
 	D3DRECT viewport = {0,0,640,480};
-	ResultGlyph glyph;
+	TextGlyph glyph;
 	char text[3];
 	switch (phase) {
 	case 0:
@@ -98,7 +92,7 @@ void CResultCounters::DrawListDefault(unsigned phase) {
 							text[2] = 0;
 							text[0] = (char)((unsigned short)code >> 8);
 							text[1] = (char)code;
-							FillTextGlyph(text,(TextGlyph *)&glyph);
+							FillTextGlyph(text, &glyph);
 							this->vertices[0].x = g_resultDigitX[n];
 							this->vertices[0].y = g_resultRowY[i];
 							this->vertices[1].x = glyph.width + this->vertices[0].x;
@@ -121,7 +115,7 @@ void CResultCounters::DrawListDefault(unsigned phase) {
 							text[2] = 0;
 							text[0] = (char)((unsigned short)code >> 8);
 							text[1] = (char)code;
-							FillTextGlyph(text,(TextGlyph *)&glyph);
+							FillTextGlyph(text, &glyph);
 							this->vertices[0].x = g_resultDigitX[n];
 							this->vertices[0].y = g_resultRowY[i] - this->rows[i].slide;
 							this->vertices[1].x = glyph.width + this->vertices[0].x;
@@ -145,7 +139,7 @@ void CResultCounters::DrawListDefault(unsigned phase) {
 								short code = (char)next - 0x7DB1;
 								text[0] = (char)((unsigned short)code >> 8);
 								text[1] = (char)code;
-								FillTextGlyph(text,(TextGlyph *)&glyph);
+								FillTextGlyph(text, &glyph);
 								this->vertices[0].x = g_resultDigitX[n];
 								this->vertices[0].y = (glyph.height + g_resultRowY[i]) - this->rows[i].slide;
 							this->vertices[1].x = glyph.width + this->vertices[0].x;

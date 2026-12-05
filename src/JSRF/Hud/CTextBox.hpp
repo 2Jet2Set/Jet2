@@ -17,7 +17,7 @@ struct TextLine {
 	int   kind;          // 0x100, 0 for a line, 1 a choice, 2 a name, 3 a wait, 4 the end
 	int   next;          // 0x104, lines to the next line
 	int   nextOther;     // 0x108, lines to the line of the other choice
-	DWORD x;
+	float x;
 	float y;
 };
 
@@ -27,22 +27,12 @@ extern ePLAYERCHARID someCharIdArray[24];
 // Width of the game text, string helpers (cdecl)
 UINT printableStrLen(char * text);
 float TextStringWidth(float scale, char * text);
-int ReadMissionTable(void * object, int index);
+int ReadMissionTable(int row, int index);
 void WriteDigits(UINT value, UINT digits, int * out, int fill);
 int rint(float x);
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 
 struct CChoiceBox;
-
-// What the message box reads of its owner (the action that created it, found by
-// getParentAction): a word of flag bits at 0x80, and a function at 0x000FDDF0
-// Layout: stand-in (CMessageWindow seen through a pad, its row typed void *)
-struct CMessageWindowOwner : CActBase {
-	UINT pad_0x44[0x0E];
-	void * tableObject_MAYBE;   // 0x7C, the object ReadMissionTable reads a row for
-	UINT flags;   // 0x80: 0x20000000 start, 0x10000000 shown, 0x08000000 close, 0x04000000 next, 0x03000000 last
-	void SetSpriteChild(int enabled);
-};
 
 struct CTextBox : CActBase {
 	UINT               flags;       // flag bits: 0x80000000 a line is done
@@ -65,14 +55,13 @@ struct CTextBox : CActBase {
 	int                choice;         // 0x184, its answer
 	UINT               choiceIndex;      // number of the choice
 	int *              choices;        // 0x18C, answers collected, constructor argument
-	// Layout: stand-in (the place of the box, floats held as UINT (and as a DWORD in each line) and read back through float casts)
-	UINT               x;
-	UINT               y;
+	float              x;
+	float              y;
 	UINT               unused_0x198;
 	int                fade;           // 0x19C, 255 at first
 	UINT               canSkip;        // 0x1A0, constructor argument
 
-	CTextBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT x, UINT y, UINT colour, char * text, UINT delay, UINT canSkip, int * choices, UINT style);   // 0x000F96A0
+	CTextBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, float x, float y, UINT colour, char * text, UINT delay, UINT canSkip, int * choices, UINT style);   // 0x000F96A0
 	virtual ~CTextBox();                                       // 0x000F80C0, scalar deleting destructor 0x000F8AF0
 	virtual void Exec0Default();                                   // 0x000F8B10
 	virtual void DrawListDefault(unsigned phase);                // 0x000F8130

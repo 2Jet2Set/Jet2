@@ -14,6 +14,7 @@ the curve, 8 floats per player and camera count; read, not written, here).
 #include "CFlyingModel.hpp"
 #include "../Files/Files.hpp"
 #include "../Player/CPlayer.hpp"
+#include "../Event/PlayerCamera.hpp"
 
 // The state functions of the two types: start, Exec0, Exec1, draw
 // Address: 0x0021FF98
@@ -291,7 +292,7 @@ void CFlyingModel::CheckAlive() {
 void CFlyingModel::DrawCurve(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner->partFlags & 0x400000) {
-		HudCameraView * camera = (HudCameraView *)g_lpActMan->GetAction(owner->cameraId);
+		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(owner->cameraId);
 		float origin[3];
 		float screen[2];
 		origin[0] = 0.0f;
@@ -310,8 +311,8 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 					return;
 				}
 				PushIdentityMatrix();
-				g_pMGameGLInterface->SetProjection(camera->projection, 1.0f, 4000.0f);
-				LookAt(camera->position, camera->target, camera->angle);
+				g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
+				LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
 				SetTranslateTransformedCoord((float *)&((CPlayer *)parent)->attachPointsWorld[3]);
 				TransformVertex(&this->position.x, origin);
 				g_pMGameGLInterface->projectHomogeneous(screen, &this->position);

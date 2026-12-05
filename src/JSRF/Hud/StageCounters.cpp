@@ -86,7 +86,6 @@ void CStageCounters::Exec0CoveredPause() {
 
 // Address: 0x001133A0
 // Status: matching
-// Quality: stand-in (the sprite's alpha reached by indexing the sprite as floats at the byte offset 0x58)
 // Draws the stage counters, the two tinted sprites for the current page and the texts.
 void CStageCounters::DrawListCoveredPause(unsigned pass) {
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
@@ -118,10 +117,10 @@ void CStageCounters::DrawListCoveredPause(unsigned pass) {
             PushMatrix();
             SetTranslateTransformed(9.0f, -19.0f, 0.0f);
             Scale(0.5f, 0.5f, 1.0f);
-            float saved = ((float *)this->introSprite)[22];
-            ((float *)this->introSprite)[22] = -1.0f;
+            float saved = this->introSprite->alphaOverride;
+            this->introSprite->alphaOverride = -1.0f;
             this->introSprite->Draw(this->introAnim, this->introFrame);
-            ((float *)this->introSprite)[22] = saved;
+            this->introSprite->alphaOverride = saved;
             PopMatrix();
         }
         if (owner->toggle == 0 && StageIndex(owner->stageId) != 2 && StageIndex(owner->stageId) != 7) {

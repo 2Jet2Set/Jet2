@@ -9,7 +9,7 @@ far the target is (a relative of CPlayerSprite, CPlayerSprite). It has no Exec0D
 #define TARGETSPRITE_HPP
 
 #include "NumberCounter.hpp"   // the quad object, the tables of glyphs
-#include "CPlayerSprite.hpp"   // HudCameraView, the sprite types, FileGet
+#include "CPlayerSprite.hpp"   // the sprite types, FileGet
 #include "../Mission/CTalkEvent.hpp"   // PlayerCamera
 
 struct CTargetSprite : CActBase {

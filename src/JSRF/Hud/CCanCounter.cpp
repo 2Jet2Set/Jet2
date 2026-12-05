@@ -124,12 +124,9 @@ void CCanCounter::Exec0Default() {
 
 // Address: 0x0010DC60
 // Status: matching
-// Quality: stand-in (two corners of the digit copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw while the window shows its cans (bit 26 of its word at 0x16AC): the two
 // digits from the quad object, then the can sprite tinted red when empty, white when below the limit and
 // green when full, scaled when there is more than one camera. Pass 2 and 7 sort the counter in front.
-// Copy the left-hand Y before the lower X: VC7 schedules these integer copies
-// around the x87 stores and preserves the original coordinate registers.
 void CCanCounter::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (phase) {
@@ -156,9 +153,9 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 					for (int i = 0; i < 2; i++) {
 						this->vertices[0].x = (float)i * 16.0f + g_canCounterPlaces[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_canCounterX;
 						this->vertices[0].y = g_canCounterY + g_canCounterPlaces[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-						*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
-						*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
+						this->vertices[1].y = this->vertices[0].y;
+						this->vertices[2].x = this->vertices[0].x;
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[2].y;

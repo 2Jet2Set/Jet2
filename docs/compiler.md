@@ -846,6 +846,10 @@ after the pushes of a call.
   same code. Declaring both doubles ahead of the stores, or making `x` the double, gives the copies in the wrong order,
   spilled, or turns the constants into qwords. A float copy is propagated away, and a double passed through an inline
   helper's parameters folds back to float.
+- **Quad corners.** Plain float copies between corners (`v[1].y = v[0].y`) become integer `mov`s or x87 `fst`s
+  depending on which corner the statement order finishes first, so a copy that comes out on the wrong side is fixed by
+  ordering the corners, not by casting. Corner by corner, x then y (`v[1].x`, `v[1].y`, `v[2].x`, `v[2].y`, `v[3].x`,
+  `v[3].y`), gives the integer copies of `v[2].x` and `v[1].y` scheduled ahead of the `fstp` of `v[0].y` (0x10DC60).
 - **Arrays of differences.** `fxch; fmul; fxch; fmul; fsubp` with four differences kept on the stack comes from
   `float offset[2][2]` assigned `p[1].x`, `p[1].z`, `p[0].x`, `p[0].z` in that order (0xAD3A0, no stores). Assigned in
   another order, the differences are still staged on the stack but the `fxch` and `fmul` operands change, and scalar

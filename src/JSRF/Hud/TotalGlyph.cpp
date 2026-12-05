@@ -4,14 +4,9 @@ The object after CTotalCounter: the order the compiler emits CTotalCounter in en
 
 #include "CTotalCounter.hpp"
 #include "CounterWindow.hpp"
+#include "CTextRenderer.hpp"
 #include "../Mission/CTalkEvent.hpp"
 void FillTextGlyph(char * str, struct TextGlyph * out);
-// Layout: stand-in (a padded view of TextGlyph, cast back to it at each call)
-struct TotalGlyph {
-	DWORD pad_0x00[4];
-	float width,height,u0,v0,u1,v1;
-	DWORD pad_0x28[2];
-};
 extern D3DRECT g_totalViewports[4];
 extern float g_totalDigitX[7];
 extern float g_totalDigitY[11];
@@ -24,7 +19,7 @@ extern float g_totalDigitY[11];
 // (block-scope text reuses the argument's slot) and the glyph record is 0x30 bytes.
 void CTotalCounter::DrawListDefault(unsigned phase) {
 	PlayerCamera *camera = (PlayerCamera *)this->m_lpParent->m_lpParent->m_lpParent;
-	TotalGlyph glyph;
+	TextGlyph glyph;
 	char text[3];
 	if (this->state < 2) return;
 	camera->SetViewportRect(&g_totalViewports[camera->GetPlayerCursor()]);
@@ -46,7 +41,7 @@ void CTotalCounter::DrawListDefault(unsigned phase) {
 					text[2] = 0;
 					text[0] = (char)((unsigned short)code>>8);
 					text[1] = (char)code;
-					FillTextGlyph(text,(TextGlyph *)&glyph);
+					FillTextGlyph(text, &glyph);
 					this->vertices[0].x = this->xOffset + g_totalDigitX[n];
 					this->vertices[0].y = g_totalDigitY[camera->GetPlayerCursor()];
 					this->vertices[1].x = glyph.width + this->vertices[0].x;
@@ -69,7 +64,7 @@ void CTotalCounter::DrawListDefault(unsigned phase) {
 					text[2] = 0;
 					text[0] = (char)((unsigned short)code>>8);
 					text[1] = (char)code;
-					FillTextGlyph(text,(TextGlyph *)&glyph);
+					FillTextGlyph(text, &glyph);
 					this->vertices[0].x = this->xOffset + g_totalDigitX[n];
 					this->vertices[0].y = g_totalDigitY[camera->GetPlayerCursor()] - this->slide;
 					this->vertices[1].x = glyph.width + this->vertices[0].x;
@@ -93,7 +88,7 @@ void CTotalCounter::DrawListDefault(unsigned phase) {
 						text[2] = 0;
 						text[0] = (char)((unsigned short)code>>8);
 						text[1] = (char)code;
-						FillTextGlyph(text,(TextGlyph *)&glyph);
+						FillTextGlyph(text, &glyph);
 						this->vertices[0].x = this->xOffset + g_totalDigitX[n];
 						this->vertices[0].y = (glyph.height + g_totalDigitY[camera->GetPlayerCursor()]) - this->slide;
 						this->vertices[1].x = glyph.width + this->vertices[0].x;

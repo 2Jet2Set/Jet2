@@ -14,23 +14,6 @@ extern D3DVECTOR g_defaultPosition_MAYBE;
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
-// The view of the camera of the owner's player that the aim reads (the object whose
-// id is at CMissionWindow::cameraId): the eye and the point it looks at, and its
-// parent, which holds the position of the player
-// Layout: stand-in (the player seen as a pad up to its position at 0xCA4)
-struct PlayerView : CActBase {
-	BYTE  pad_0x44[0xCA4 - 0x44];
-	float position[3];   // 0xCA4
-};
-// Layout: stand-in (the camera seen as a pad up to its eye at 0x1E4)
-struct AimCameraView : CActBase {
-	BYTE  pad_0x44[0x1E4 - 0x44];
-	float eye[2];        // 0x1E4, x and the height
-	float eyeZ;          // 0x1EC
-	float look[2];       // 0x1F0
-	float lookZ;         // 0x1F8
-};
-
 int  __cdecl CurrentFlagPosition(D3DVECTOR * out);
 float __fastcall vNorm(D3DVECTOR * v);
 int  __cdecl ATan(float x, float y);

@@ -11,6 +11,7 @@ down and wait, and the constructor waits for the layout, one pass more.
 
 #include <string.h>
 #include "CTextBox.hpp"
+#include "CMessageWindow.hpp"
 #include "../Menu/CChoiceBox.hpp"
 #include "../Files/SaveData.hpp"
 #include "../Files/Language.hpp"
@@ -19,7 +20,7 @@ down and wait, and the constructor waits for the layout, one pass more.
 // Address: 0x000F96A0
 // Status: matching
 // Needs the rows of the destructor 0x000F80C0 and slot 3 0x000F8130 (other part of the object) for the vtable.
-CTextBox::CTextBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT x, UINT y, UINT colour, char * text, UINT delay, UINT canSkip, int * choices, UINT style)
+CTextBox::CTextBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, float x, float y, UINT colour, char * text, UINT delay, UINT canSkip, int * choices, UINT style)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->style = style;
 	UINT length = printableStrLen(text);
@@ -76,7 +77,7 @@ CTextBox::~CTextBox() {
 // then moves on (AdvanceLine); 6 waits for the box with two choices and takes
 // the line of its answer; 7 fades the box out, 8 deletes it.
 void CTextBox::Exec0Default() {
-	CMessageWindowOwner * owner = (CMessageWindowOwner *)this->getParentAction();
+	CMessageWindow * owner = (CMessageWindow *)this->getParentAction();
 	switch (this->state) {
 	case 0:
 		this->choiceIndex = 0;
@@ -384,15 +385,14 @@ void CTextBox::LayOutLines() {
 
 // Address: 0x000F8130
 // Status: matching
-// Quality: stand-in (x and y kept as UINT and passed as floats through casts)
 // Draws the letters shown so far (states 2 to 7), at the place of the line.
 void CTextBox::DrawListDefault(unsigned phase) {
 	if (this->state >= 2 && this->state <= 7) {
 		D3DCOLOR colour = (this->fade << 24) | this->colour;
 		if (!(this->style & 0x40000000)) {
-			drawText(*(float *)&this->x, *(float *)&this->y, 1.1f, colour, 1.0f, 1.0f, this->buffer);
+			drawText(this->x, this->y, 1.1f, colour, 1.0f, 1.0f, this->buffer);
 		} else {
-			drawText(*(float *)&this->x, this->lines[this->line].y, 1.1f, colour, 1.0f, 1.0f, this->buffer);
+			drawText(this->x, this->lines[this->line].y, 1.1f, colour, 1.0f, 1.0f, this->buffer);
 		}
 	}
 }
@@ -634,18 +634,18 @@ int CTextBox::FindCharacterLine(int line) {
 
 // Address: 0x000F87D0
 // Status: matching
-// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1, and the owner read through a view of another class)
+// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1)
 // The Japanese letter is a WORD (`movsx ax`, the high byte stored from ah); an int letter with
 // `>> 8` adds a sar and spilled the language. digitCount is declared before count (order of the
 // two xor).
 // Writes a number as digits (two-byte letters in Japanese) and returns their count.
 int CTextBox::WriteNumber(int index, char * out) {
 	int digits[10];
-	CActBase * owner = this->m_lpParent;
+	CMessageWindow * owner = (CMessageWindow *)this->m_lpParent;
 	int digitCount = 0;
 	int count = 0;
 	eLANGUAGE lang = g_Language.Get();
-	int value = ReadMissionTable(((CMessageWindowOwner *)owner)->tableObject_MAYBE, index);
+	int value = ReadMissionTable(owner->row, index);
 	if (value < 0) {
 		if (lang == eLANGUAGE_JA) {
 			out[0] = 5;
@@ -723,7 +723,7 @@ int CTextBox::WriteSoulsLeft(char * code, char * out) {
 // Moves on to the next line of the message: ends it, or starts the line (a
 // text line, a line chosen by character) or the box with two choices.
 void CTextBox::AdvanceLine() {
-	CMessageWindowOwner * owner = (CMessageWindowOwner *)this->getParentAction();
+	CMessageWindow * owner = (CMessageWindow *)this->getParentAction();
 	UINT next = this->nextLine;
 	if (this->lines[next].kind == 4 || next > this->lineCount) {
 		this->state = 7;

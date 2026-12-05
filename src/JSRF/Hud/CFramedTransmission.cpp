@@ -21,7 +21,7 @@ static DJKTransmissionInfo * g_transmissionTable;
 
 // Address: 0x000FAB60
 // Status: matching
-CFramedTransmission::CFramedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int row, int characterIndex, UINT secondRow)
+CFramedTransmission::CFramedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int row, int characterIndex, UINT secondRow)
 	: CMessageWindow(lpParent, ActID, ActFlag, kind, characterIndex, 0, "test$r", NULL, NULL) {
 	StopThirdADXTrack();
 	this->row = row;

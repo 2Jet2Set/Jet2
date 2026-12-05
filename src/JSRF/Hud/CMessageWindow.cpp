@@ -21,12 +21,11 @@ static float g_messageBoxPlaces[6][2] = {
 
 // Address: 0x000FD870
 // Status: matching
-// Quality: stand-in (the kind arrives as a CActBase ** and is cast to int)
 // Keeps a copy of the text, makes the sprite of the kind (0: the window
 // with an extra action, 1: the other sprite) and clears the state.
-CMessageWindow::CMessageWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int iconCharacter, UINT charDelay, char * str, BOOL canSkip, int * choices)
+CMessageWindow::CMessageWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int iconCharacter, UINT charDelay, char * str, BOOL canSkip, int * choices)
 	: CActBase(lpParent, ActID, ActFlag) {
-	this->row = (int)kind;
+	this->row = kind;
 	this->iconCharacter = iconCharacter;
 	this->text = NULL;
 	UINT length = printableStrLen(str);
@@ -66,7 +65,6 @@ CMessageWindow::~CMessageWindow() {
 
 // Address: 0x000FDA20
 // Status: matching
-// Quality: stand-in (the box's place taken from the float table through UINT casts)
 // State 1 makes the message box of the kind row (the position and the style
 // differ by kind), 2 waits for its flags, 3 asks for the next one, 4 waits for it
 // to end, 5 tells the creator and deletes the window.
@@ -80,22 +78,22 @@ void CMessageWindow::Exec0Default() {
 		this->messageBox = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		switch (this->row) {
 		case 0:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
 			break;
 		case 1:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0, this->text, this->charDelay, this->canSkip, this->choices, 0);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0, this->text, this->charDelay, this->canSkip, this->choices, 0);
 			break;
 		case 2:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0xC0000000);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0xC0000000);
 			break;
 		case 3:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
 			break;
 		case 4:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0);
 			break;
 		case 5:
-			new CTextBox(this, this->messageBox, (eACTFLAG)4, ((UINT *)g_messageBoxPlaces[this->row])[0], ((UINT *)g_messageBoxPlaces[this->row])[1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0x80000000);
+			new CTextBox(this, this->messageBox, (eACTFLAG)4, g_messageBoxPlaces[this->row][0], g_messageBoxPlaces[this->row][1], 0xFFFFFF, this->text, this->charDelay, this->canSkip, this->choices, 0x80000000);
 			break;
 		}
 		break;
@@ -185,30 +183,26 @@ void CMessageWindow::RequestNextLine() {
 
 // Address: 0x000FDDF0
 // Status: matching
-// Quality: stand-in (this cast to CMessageWindow in a method of another class)
 // Makes (enabled nonzero) or removes the sprite child (CSpriteChild) of the window.
-// A method of CMessageWindowOwner: the message box reads its
-// owner (the window) through getParentAction. The fields are those of CMessageWindow.
-void CMessageWindowOwner::SetSpriteChild(int enabled) {
-	CMessageWindow * window = (CMessageWindow *)this;
+void CMessageWindow::SetSpriteChild(int enabled) {
 	if (enabled != 0) {
 		D3DVECTOR place;
 		place.x = 53.0f;
-		place.y = g_messageBoxPlaces[window->row][1] * -0.1f - 5.0f;
+		place.y = g_messageBoxPlaces[this->row][1] * -0.1f - 5.0f;
 		place.z = 0.0f;
-		if (window->spriteChild == 0) {
-			window->spriteChild = g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-			new CSpriteChild(window, (eACTID)window->spriteChild, (eACTFLAG)0x100, 0, -1, 0x69, 0x11, &place, NULL, NULL, NULL, 0.0f, 0);
+		if (this->spriteChild == 0) {
+			this->spriteChild = g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+			new CSpriteChild(this, (eACTID)this->spriteChild, (eACTFLAG)0x100, 0, -1, 0x69, 0x11, &place, NULL, NULL, NULL, 0.0f, 0);
 		}
 	} else {
-		if (window->spriteChild != eACTID_ACTSEQUENCE) {
-			CActBase * child = g_lpActMan->GetAction((eACTID)window->spriteChild);
+		if (this->spriteChild != eACTID_ACTSEQUENCE) {
+			CActBase * child = g_lpActMan->GetAction((eACTID)this->spriteChild);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
 		}
-		window->spriteChild = 0;
+		this->spriteChild = 0;
 	}
 }
 

@@ -11,7 +11,7 @@ box (CTextBox) of the kind given in row and waits for its flags.
 
 #include "../Event/Action.hpp"
 #include "../Menu/CUncoveredPauseMenu.hpp" // Progress, g_defaultPosition_MAYBE
-#include "CTextBox.hpp" // CTextBox, CMessageWindowOwner, printableStrLen
+#include "CTextBox.hpp" // CTextBox, printableStrLen
 #include "CMessageWindowManager.hpp" // CMessageWindowManager
 #include "../Menu/CCharacterIcon.hpp" // CCharacterIcon, made by the constructor for the type 0
 #include "../../MUSASHI/MMatrix.hpp"
@@ -33,7 +33,7 @@ struct CMessageWindow : CActBase {
 	eACTID            messageBox;   // 0x88, id of the message box
 	int               iconCharacter; // constructor argument 5, the character of the icon
 
-	CMessageWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int iconCharacter, UINT charDelay, char * str, BOOL canSkip, int * choices);   // 0x000FD870
+	CMessageWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int iconCharacter, UINT charDelay, char * str, BOOL canSkip, int * choices);   // 0x000FD870
 	virtual ~CMessageWindow();                                       // 0x000FD9B0, scalar deleting destructor 0x000FDF10
 	virtual void Exec0Default();                                   // 0x000FDA20
 	virtual void DrawListDefault(unsigned phase);                // 0x000FDCD0
@@ -48,6 +48,7 @@ struct CMessageWindow : CActBase {
 	void DrawListUncoveredPause(unsigned phase) { DrawListDefault(phase); }
 
 	void RequestNextLine();
+	void SetSpriteChild(int enabled);
 };
 
 #endif

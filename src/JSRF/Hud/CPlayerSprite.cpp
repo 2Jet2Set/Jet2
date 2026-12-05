@@ -13,6 +13,8 @@ the sound unit (SetMenuFlag) when it runs.
 */
 
 #include "CPlayerSprite.hpp"
+#include "../Event/PlayerCamera.hpp"
+#include "../Player/CPlayer.hpp"
 #include "../Files/Files.hpp"
 
 // The state functions of the three kinds
@@ -73,7 +75,7 @@ CPlayerSprite::CPlayerSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 // passes 2 and 7 sort the action in front.
 void CPlayerSprite::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	HudCameraView * camera = (HudCameraView *)g_lpActMan->GetAction(owner->cameraId);
+	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(owner->cameraId);
 	if ((camera == NULL || camera->mode != 0xE) && (this->kind != 0 || (UINT)owner->GetPlayerWord(5) > 0)) {
 		switch (phase) {
 		case 0:
@@ -86,8 +88,8 @@ void CPlayerSprite::DrawListDefault(unsigned phase) {
 				if (parent != NULL) {
 					float position[3];
 					PushIdentityMatrix();
-					g_pMGameGLInterface->SetProjection(camera->projection, 1.0f, 4000.0f);
-					LookAt(camera->position, camera->target, camera->angle);
+					g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
+					LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
 					TransformVertex(position, (float *)((BYTE *)parent + 0xCF8));
 					if (position[2] > 1.0f) {
 						front = TRUE;
@@ -202,7 +204,7 @@ void CPlayerSprite::PlaceSprite(float * out) {
 
 // Address: 0x001008E0
 // Status: matching
-// Quality: stand-in (the parent's value read at the raw offset 0xFC0, and the wait of state 1 written out again in state 0)
+// Quality: stand-in (the wait of state 1 written out again in state 0)
 // State 0 has the wait of state 1 written out behind its own stores: the
 // copy merges with state 5's end from the store of the state on, and its
 // load of the target's id takes a scratch register ahead of state 2, which
@@ -221,7 +223,7 @@ void CPlayerSprite::State0() {
 		if (owner->playerSpriteFlags & 0x80000000) {
 			CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 			if (parent != NULL) {
-				int pick = *(int *)((BYTE *)parent + 0xFC0);
+				int pick = ((CPlayer *)parent)->lockOnTagValue_MAYBE;
 				if (pick == 5) {
 					pick = 2;
 				}
@@ -243,7 +245,7 @@ void CPlayerSprite::State0() {
 		}
 		CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 		if (parent != NULL) {
-			int pick = *(int *)((BYTE *)parent + 0xFC0);
+			int pick = ((CPlayer *)parent)->lockOnTagValue_MAYBE;
 			if (pick == 5) {
 				pick = 2;
 			}
@@ -254,7 +256,7 @@ void CPlayerSprite::State0() {
 	case 3: {
 		CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 		if (parent != NULL) {
-			int pick = *(int *)((BYTE *)parent + 0xFC0);
+			int pick = ((CPlayer *)parent)->lockOnTagValue_MAYBE;
 			if (pick == 5) {
 				pick = 2;
 			}
@@ -276,7 +278,7 @@ void CPlayerSprite::State0() {
 		if (owner->playerSpriteFlags & 0x80000000) {
 			CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 			if (parent != NULL) {
-				int pick = *(int *)((BYTE *)parent + 0xFC0);
+				int pick = ((CPlayer *)parent)->lockOnTagValue_MAYBE;
 				if (pick == 5) {
 					pick = 2;
 				}

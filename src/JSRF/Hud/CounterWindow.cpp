@@ -149,7 +149,7 @@ void CCounterWindow::Exec0Default() {
 
 // Address: 0x000FFFD0
 // Status: matching
-// Quality: stand-in (corners of the glyphs copied through DWORD casts, and the row read through a table viewed one float along)
+// Quality: stand-in (corners of the glyphs copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the numbers as glyph quads (the owner must show the
 // window: bit 0x100 of its word at 0x16AC) and the label; passes 2 and 7 sort
 // the action in front. The original copies the y of the row, the x of the glyph
@@ -193,7 +193,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 								this->vertices[2].colour = colour;
 								this->vertices[3].colour = colour;
 								this->vertices[0].x = g_firstNumberGlyphs[i].x - (g_firstNumberGlyphs[0].x + g_thirdNumberGlyphs[5].x + 16.0f) * (1.0f - this->slide);
-								*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_textRowYs_MAYBE[this->kind][0];
+								*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_textRowPositions_MAYBE[this->kind][1];
 								this->vertices[1].x = this->vertices[0].x + 16.0f;
 								*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
 								*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
@@ -216,7 +216,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 								this->vertices[2].colour = colour;
 								this->vertices[3].colour = colour;
 								this->vertices[0].x = g_secondNumberGlyphs[i].x - (g_firstNumberGlyphs[0].x + g_thirdNumberGlyphs[5].x + 16.0f) * (1.0f - this->slide);
-								*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_textRowYs_MAYBE[this->kind][0];
+								*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_textRowPositions_MAYBE[this->kind][1];
 								this->vertices[1].x = this->vertices[0].x + 16.0f;
 								*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
 								*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
@@ -242,7 +242,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 									this->vertices[2].colour = colour2;
 									this->vertices[3].colour = colour2;
 									*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_thirdNumberGlyphs[i].x;
-									this->vertices[0].y = g_textRowYs_MAYBE[this->kind][0] + 28.0f;
+									this->vertices[0].y = g_textRowPositions_MAYBE[this->kind][1] + 28.0f;
 									*(DWORD *)&this->vertices[1].y = *(DWORD *)&this->vertices[0].y;
 									*(DWORD *)&this->vertices[2].x = *(DWORD *)&this->vertices[0].x;
 									this->vertices[1].x = this->vertices[0].x + 16.0f;
@@ -266,7 +266,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 						this->quad->DrawQuads(this->saved);
 					}
 					drawText(115.0f - (g_firstNumberGlyphs[0].x + g_thirdNumberGlyphs[5].x + 16.0f) * (1.0f - this->slide),
-					         g_textRowYs_MAYBE[this->kind][0], 1.1f, colour, 0.7f, 0.7f, "\x82\x77");
+					         g_textRowPositions_MAYBE[this->kind][1], 1.1f, colour, 0.7f, 0.7f, "\x82\x77");
 					if (g_alphaBlendEnabled != blend) {
 						g_alphaBlendEnabled = blend;
 						g_pMGameGLInterface->setAlphaBlendEnabled(blend);

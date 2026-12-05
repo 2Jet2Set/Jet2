@@ -102,7 +102,6 @@ void CNumberPair::Exec0Default() {
 
 // Address: 0x001040B0
 // Status: matching
-// Quality: stand-in (corners of the digits copied through DWORD casts)
 // Passes 0, 3, 5 and 8 draw the digits of the two numbers as glyph quads and the label;
 // passes 2 and 7 sort the action in front. The two numbers use two glyph tables
 // (g_hudSlotGlyphs, g_hudDigitGlyphs) and two sizes (25x27, 16x19).
@@ -160,8 +159,8 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[1].colour = colour;
 						this->vertices[2].colour = colour;
 						this->vertices[3].colour = colour;
-						*(DWORD *)&this->vertices[0].x = *(DWORD *)&g_numberPairPlaces[2 + i][0];
-						*(DWORD *)&this->vertices[0].y = *(DWORD *)&g_numberPairPlaces[2 + i][1];
+						this->vertices[0].x = g_numberPairPlaces[2 + i][0];
+						this->vertices[0].y = g_numberPairPlaces[2 + i][1];
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
 						this->vertices[1].y = this->vertices[0].y;
 						this->vertices[2].x = this->vertices[0].x;

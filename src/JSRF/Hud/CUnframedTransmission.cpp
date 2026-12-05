@@ -14,10 +14,9 @@ static of this object.
 #include "../Sound/TrtSoundXbox.hpp"
 
 // The length of a string, as the original inlines it (the end is formed from the start + 1)
-// The place of the message box (150.0f and 346.0f as words)
+// The place of the message box
 // Address: 0x0021FD78
-// Layout: stand-in (two floats written as hex words, to pass them where the box takes UINT)
-static UINT g_unframedBoxPosition[2] = { 0x43160000, 0x43AD0000 };
+static float g_unframedBoxPosition[2] = { 150.0f, 346.0f };
 
 // Address: 0x0021FD80
 float g_unusedBoxPlaces[10] = {
@@ -33,7 +32,7 @@ static DJKTransmissionInfo * g_transmissionRows = 0;
 // row is the row of the transmission table, characterIndex the number of the character
 // (ePLAYERCHARID by someCharIdMapping) and secondRow the row of the second text of a
 // type 3.
-CUnframedTransmission::CUnframedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int row, int characterIndex, UINT secondRow)
+CUnframedTransmission::CUnframedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int row, int characterIndex, UINT secondRow)
 	: CMessageWindow(lpParent, ActID, ActFlag, kind, characterIndex, 0, "test$r", NULL, NULL) {
 	StopThirdADXTrack();
 	this->row = row;

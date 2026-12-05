@@ -5,7 +5,6 @@ and its destructor).
 */
 
 #include "AnimatedSprite.hpp"
-#include "../Menu/Opening.hpp" // LanguageGetter
 #include "../Mission/CMissionOverlay.hpp"
 
 // The object at 0x001EB938
@@ -48,11 +47,10 @@ void CAnimatedSprite::Exec0Default() {
 
 // Address: 0x000F73D0
 // Status: matching
-// Quality: stand-in (g_CarriedBall read through another class's getter by a cast)
 // Draws the sprite at the point that g_CarriedBall gives (pass 0 only), lit
 // from the front.
 void CAnimatedSprite::DrawListDefault(unsigned phase) {
-	if (((LanguageGetter *)&g_CarriedBall)->GetFirstDWORDMember() != 0 && phase == 0) {
+	if (g_CarriedBall.GetFirstDWORDMember() != 0 && phase == 0) {
 		if (g_CarriedBall.GetPosition(&this->position) && this->sprite != NULL) {
 			LightSettings light = *g_lightStack.ptrIntoArray1;
 			light.lightDirection1.x = 0.0f;

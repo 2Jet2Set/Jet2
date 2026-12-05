@@ -114,7 +114,6 @@ void CDigitCounter::Exec0Default() {
 
 // Address: 0x00101F20
 // Status: matching
-// Quality: stand-in (the row read through a table viewed one float along)
 // Passes 0, 3, 5 and 8 draw the four digits as glyph quads (the owner must show the
 // counter: bit 0x20000000 of its word at 0x16AC) and the label; passes 2 and 7 sort
 // the action in front. As in CCounterWindow the original copies the y of the row, the
@@ -149,7 +148,7 @@ void CDigitCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].colour = colour;
 						this->vertices[3].colour = colour;
 						this->vertices[0].x = g_hudSlotPositions_MAYBE[i][0] - (g_labelFrameWidth + 19.0f) * (1.0f - this->slide);
-						this->vertices[0].y = g_textRowYs_MAYBE[this->kind][0];
+						this->vertices[0].y = g_textRowPositions_MAYBE[this->kind][1];
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
 						this->vertices[1].y = this->vertices[0].y;
 						this->vertices[2].x = this->vertices[0].x;
@@ -171,7 +170,7 @@ void CDigitCounter::DrawListDefault(unsigned phase) {
 					this->frame[2].colour = colour;
 					this->frame[3].colour = colour;
 					this->frame[0].x = g_plateGlyphs_MAYBE[7].u1 - (g_labelFrameWidth + 19.0f) * (1.0f - this->slide);
-					this->frame[0].y = g_textRowYs_MAYBE[this->kind][0];
+					this->frame[0].y = g_textRowPositions_MAYBE[this->kind][1];
 					this->frame[1].x = g_labelFrameWidth + this->frame[0].x;
 					this->frame[1].y = this->frame[0].y;
 					this->frame[2].x = this->frame[0].x;

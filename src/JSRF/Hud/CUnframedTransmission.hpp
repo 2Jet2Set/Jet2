@@ -37,7 +37,7 @@ struct CUnframedTransmission : CMessageWindow {
 	UINT                nextSecondRow;  // 0xDC
 	int                 sound;          // 0xE0, the sound queued by playSound
 
-	CUnframedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int row, int characterIndex, UINT secondRow);   // 0x000FB870
+	CUnframedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int row, int characterIndex, UINT secondRow);   // 0x000FB870
 	virtual ~CUnframedTransmission();                                       // 0x000FB300, scalar deleting destructor 0x000FB9D0
 	virtual void Exec0Default();                                   // 0x000FB9F0
 	virtual void DrawListDefault(unsigned phase);                // 0x000FB380

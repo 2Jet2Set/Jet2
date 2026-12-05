@@ -9,7 +9,7 @@ CPlayerSprite (CPlayerSprite) and CTargetSprite (TargetSprite).
 #ifndef POPUPSPRITE_HPP
 #define POPUPSPRITE_HPP
 
-#include "CPlayerSprite.hpp"   // HudCameraView, the sprite types, FileGet
+#include "CPlayerSprite.hpp"   // the sprite types, FileGet
 
 // The owner of the windows 0x115E-0x1162 is the class CMissionWindow (vtable 0x001D2020, CMissionWindow.hpp)
 

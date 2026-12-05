@@ -63,7 +63,7 @@ struct CFramedTransmission : CMessageWindow {
 	UINT                nextSecondRow;        // 0xF8
 	UINT                unused_0xFC;       // not used (the creator allocates 0x100 bytes)
 
-	CFramedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CActBase ** kind, int row, int characterIndex, UINT secondRow);   // 0x000FAB60
+	CFramedTransmission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, int row, int characterIndex, UINT secondRow);   // 0x000FAB60
 	virtual ~CFramedTransmission();                                       // 0x000FA500, scalar deleting destructor 0x000FAD80
 	virtual void Exec0Default();                                   // 0x000FADA0
 	virtual void DrawListDefault(unsigned phase);                // 0x000FA580

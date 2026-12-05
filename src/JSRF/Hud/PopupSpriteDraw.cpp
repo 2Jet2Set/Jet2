@@ -12,10 +12,11 @@ shared with CPlayerSprite; 0.45f and 0.03f at 0x001D2018 and 0x001D201C).
 
 #include "PopupSprite.hpp"
 #include "../Effect/LightStack.hpp"
+#include "../Event/PlayerCamera.hpp"
 
 // Address: 0x001068E0
 // Status: matching
-// Quality: stand-in (the sprite's alpha and its texture reached through raw byte offsets 0x58, 0xC, 0xC and 0x30)
+// Quality: stand-in (the sprite's texture reached through raw byte offsets 0xC, 0xC and 0x30)
 // Passes 0, 3, 5 and 8 draw the sprite at the projected point when it is in front of the camera,
 // while the owner shows it (bit 0x40000 of its word at 0x16AC) or the flags ask for it (bit 30);
 // the tint is applied to the material of its texture while it is drawn. Passes 2 and 7 sort the
@@ -23,7 +24,7 @@ shared with CPlayerSprite; 0.45f and 0.03f at 0x001D2018 and 0x001D201C).
 // has the window.
 void CPopupSprite::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	HudCameraView * camera = (HudCameraView *)g_lpActMan->GetAction(owner->cameraId);
+	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(owner->cameraId);
 	if (this->state != 6) {
 		switch (phase) {
 		case 0:
@@ -39,8 +40,8 @@ void CPopupSprite::DrawListDefault(unsigned phase) {
 					BOOL front = FALSE;
 					float position[3];
 					PushIdentityMatrix();
-					g_pMGameGLInterface->SetProjection(camera->projection, 1.0f, 4000.0f);
-					LookAt(camera->position, camera->target, camera->angle);
+					g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
+					LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
 					TransformVertex(position, &this->position.x);
 					if (position[2] > 1.0f) {
 						front = TRUE;
@@ -66,11 +67,11 @@ void CPopupSprite::DrawListDefault(unsigned phase) {
 						SetTranslateTransformedCoord(position);
 						Scale(this->scale, this->scale, 1.0f);
 						if (this->alpha > 0.0f) {
-							*(float *)((BYTE *)this->sprite + 0x58) = this->alpha;
+							this->sprite->alphaOverride = this->alpha;
 							g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->sprite + 0xC) + 0xC) + 0x30), 1, this->colour);
 							this->sprite->Draw(this->animation, this->frame);
 							g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->sprite + 0xC) + 0xC) + 0x30), 1, 0xFFFFD600);
-							*(float *)((BYTE *)this->sprite + 0x58) = -1.0f;
+							this->sprite->alphaOverride = -1.0f;
 						}
 						g_lightStack.PopPart();
 						PopMatrix();

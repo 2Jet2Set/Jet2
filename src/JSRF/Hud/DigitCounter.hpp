@@ -18,8 +18,6 @@ extern HudGlyph g_plateGlyphs_MAYBE[];
 extern float g_labelFrameWidth;
 extern float g_labelFrameHeight;
 extern float g_textRowPositions_MAYBE[45][2];
-// Layout: stand-in (a macro that views the table shifted by one float and cast to rows, to read its second column)
-#define g_textRowYs_MAYBE ((float (*)[2])((float *)g_textRowPositions_MAYBE + 1)) // the second column of the same table
 
 struct CDigitCounter : CActBase {
 	CQuadBatch *   quad;            // 0x44, g_drawFactory slot 0x24
@@ -30,7 +28,7 @@ struct CDigitCounter : CActBase {
 	MenuVertex  vertices[4];     // 0xC0, one glyph
 	int             texIndex;        // 0x120, FileGet(eFILETYPE_SPRNORM, 0, 0, 0)
 	UINT            saved;           // 0x124, state of the quad object
-	int             kind;            // 0x128, the row of g_textRowYs_MAYBE
+	int             kind;            // 0x128, the row of g_textRowPositions_MAYBE
 	UINT            state;           // 0x12C
 	UINT            counter;         // 0x130
 	float           alpha;           // 0x134

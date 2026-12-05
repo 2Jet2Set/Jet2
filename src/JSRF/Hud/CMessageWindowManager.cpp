@@ -78,9 +78,9 @@ void CMessageWindowManager::ShowTransmission(int row, int character, UINT second
 	if (this->windows[6] == (eACTID)-1) {
 		this->windows[6] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 		if (notInStory == 1) {
-			new CFramedTransmission(this, this->windows[6], (eACTFLAG)0x100, (CActBase **)6, row, character, secondRow);
+			new CFramedTransmission(this, this->windows[6], (eACTFLAG)0x100, 6, row, character, secondRow);
 		} else {
-			new CUnframedTransmission(this, this->windows[6], (eACTFLAG)0x100, (CActBase **)6, row, character, secondRow);
+			new CUnframedTransmission(this, this->windows[6], (eACTFLAG)0x100, 6, row, character, secondRow);
 		}
 	} else {
 		DJKTransmissionInfo * rows = g_djkTransmissionInfo[g_Language.Get()];
@@ -176,7 +176,7 @@ void CMessageWindowManager::WindowEnded(int kind) {
 		return;
 	}
 	this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-	new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, (CActBase **)kind, this->entries[kind].iconCharacter, this->entries[kind].charDelay, this->entries[kind].text, this->entries[kind].canSkip, this->entries[kind].choices);
+	new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, kind, this->entries[kind].iconCharacter, this->entries[kind].charDelay, this->entries[kind].text, this->entries[kind].canSkip, this->entries[kind].choices);
 	this->pending[kind] = -1;
 	if (this->entries[kind].text != NULL) {
 		delete this->entries[kind].text;
@@ -282,14 +282,12 @@ int GetWindowState(int kind) {
 
 // Address: 0x000FE650
 // Status: matching
-// Quality: stand-in (the row arrives as a void * and the table is indexed flat through casts)
-// A word of the table at 0x184 of the action (declared by the message box with the
-// type of its owner for the first argument: the row is (object << 4) + index).
-int ReadMissionTable(void * object, int index) {
+// A word of the table at 0x184 of the action: the row is (row << 4) + index.
+int ReadMissionTable(int row, int index) {
 	int result = 0;
 	CMessageWindowManager * manager = (CMessageWindowManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0x1165);
 	if (manager != NULL) {
-		result = ((int *)manager->missionTable)[((int)object << 4) + index];
+		result = manager->missionTable[row][index];
 	}
 	return result;
 }
@@ -321,7 +319,7 @@ void CMessageWindowManager::ShowKindMessage(int kind, int iconCharacter, UINT ch
 	}
 	if (this->windows[kind] == (eACTID)-1) {
 		this->windows[kind] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-		new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, (CActBase **)kind, iconCharacter, charDelay, str, canSkip, choices);
+		new CMessageWindow(this, this->windows[kind], (eACTFLAG)0x100, kind, iconCharacter, charDelay, str, canSkip, choices);
 	} else {
 		this->pending[kind] = kind;
 		this->entries[kind].iconCharacter = iconCharacter;

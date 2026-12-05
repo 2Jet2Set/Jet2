@@ -9,7 +9,8 @@ owner's flag bit 0x20000000 (2), fading out (3, 4), and ending (5, 7).
 
 #include "CFlagMarker.hpp"
 #include "../Files/Files.hpp"
-
+#include "../Event/PlayerCamera.hpp"
+#include "../Player/CPlayer.hpp"
 // Address: 0x001022C0
 // Status: matching
 // Makes the model (mode 0: the effect 0x78 of the kind effectKind; mode 1: 0x79 with the
@@ -201,15 +202,15 @@ void CFlagMarker::DrawListDefault(unsigned phase) {
 void CFlagMarker::FaceCamera() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
-		AimCameraView * camera = (AimCameraView *)g_lpActMan->GetAction(owner->cameraId);
+		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(owner->cameraId);
 		if (camera != NULL && camera->m_lpParent != NULL) {
-			PlayerView * parent = (PlayerView *)camera->m_lpParent;
+			CPlayer * parent = (CPlayer *)camera->m_lpParent;
 			D3DVECTOR delta;
-			delta.x = this->target.x - parent->position[0];
-			delta.y = this->target.y - parent->position[1];
-			delta.z = this->target.z - parent->position[2];
+			delta.x = this->target.x - parent->position.x;
+			delta.y = this->target.y - parent->position.y;
+			delta.z = this->target.z - parent->position.z;
 			this->angleY = ATan(delta.x, delta.z);
-			this->angleY -= ATan(camera->look[0] - camera->eye[0], camera->lookZ - camera->eyeZ);
+			this->angleY -= ATan(camera->target.x - camera->pos.x, camera->target.z - camera->pos.z);
 			if (this->mode == 1) {
 				D3DVECTOR flat;
 				flat.x = delta.x;

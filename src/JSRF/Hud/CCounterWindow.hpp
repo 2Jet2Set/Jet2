@@ -21,7 +21,7 @@ struct CCounterWindow : CActBase {
 	MenuVertex  vertices[4];    // 0xA0, one glyph
 	int             texIndex;       // 0x100, FileGet(eFILETYPE_SPRNORM, 0, 0, 0)
 	UINT            saved;          // 0x104, state of the quad object
-	int             kind;           // 0x108, constructor argument 4: the row of g_textRowYs_MAYBE
+	int             kind;           // 0x108, constructor argument 4: the row of g_textRowPositions_MAYBE
 	UINT            state;          // 0x10C
 	UINT            counter;        // 0x110
 	float           alpha;          // 0x114

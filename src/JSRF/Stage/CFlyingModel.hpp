@@ -12,7 +12,7 @@ the type.
 
 #include <string.h>
 #include "../Menu/CClearScreen.hpp"   // CMissionWindow, and EffectModel.hpp (Progress)
-#include "../Hud/CPlayerSprite.hpp"   // HudCameraView
+#include "../Hud/CPlayerSprite.hpp"
 
 float __fastcall Sin(int x);
 float __fastcall Cos(int x);
