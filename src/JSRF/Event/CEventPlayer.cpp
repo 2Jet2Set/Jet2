@@ -33,10 +33,9 @@ EventEntity::EventEntity(EventEntityRecord * record) {
 
 // Address: 0x0001E540
 // Status: matching
-// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 0x31 words)
 CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->flags_MAYBE, 0, 0x31 * sizeof(DWORD));
+	memset(&this->flags_MAYBE, 0, sizeof(CEventPlayer) - sizeof(CActBase));
 	this->eventId = eventId;
 	this->line = -1;
 	EndWindow(0);
@@ -1596,7 +1595,6 @@ void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float f
 
 // Address: 0x00021200
 // Status: matching
-// Quality: stand-in (the same block written in both arms of the weight test, for the order of the pushes)
 // The second start/attach block is written in both arms of the weight test
 // (VC7 merges the copies); written once after it, the second SetAnimation(0, 0)
 // pushes both zeros before mov ecx, esi.

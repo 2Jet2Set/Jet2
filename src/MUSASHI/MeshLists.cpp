@@ -99,7 +99,7 @@ HRESULT CreateShadowVolumeShader(CMGameGL * graphics) {
 		0x00000000, 0x0647401B, 0xC4361BFF, 0x1078E800,
 		0x00000000, 0x0087601B, 0xC400286C, 0x3070E801
 	};
-	return graphics->CreateVertexShader(0x12, program, 1, (CVertexShader * *)&g_shadowVolumeShader);
+	return graphics->CreateVertexShader(0x12, program, 1, &g_shadowVolumeShader);
 }
 
 // Address: 0x0015AFF0
@@ -107,7 +107,7 @@ HRESULT CreateShadowVolumeShader(CMGameGL * graphics) {
 // Releases the shader object (until its count is zero).
 void ReleaseShadowVolumeShader() {
 	if (g_shadowVolumeShader != NULL) {
-		while (g_shadowVolumeShader->vtbl->Release(g_shadowVolumeShader) != 0) {}
+		while (g_shadowVolumeShader->Release() != 0) {}
 		g_shadowVolumeShader = NULL;
 	}
 }
@@ -159,7 +159,7 @@ static void CopyVertexLayout(const DWORD * source, DWORD * dest, DWORD flags) {
 
 // Address: 0x0015B0B0
 // Status: matching
-// Quality: stand-in (the entries are a BYTE pointer cast to ShapeEntry at each use, the vertex size is the number 0x18 where sizeof belongs, and the lock results go through hr only for the registers)
+// Quality: stand-in (the index pointer is declared in a bare block only to share the spilled entry's frame word)
 // The two lock results go through `hr`, which the release test after the locks reads: that makes VC7
 // compare them with the zero register (`cmp eax, edi`) and keeps the NULL entry of the release path in
 // a register (`mov ebx, edi`) for the shared `return entry`. The index pointer has its own block, so it
@@ -232,13 +232,12 @@ void __stdcall CShapeList::FreeEntry(MeshEntry * entry) {
 
 // Address: 0x0015B240
 // Status: matching
-// Quality: stand-in (the entry is cast to a second layout, ShapeEntry, where its own type belongs)
 void __stdcall CShapeList::DrawShadowVolume(MeshEntry * entry, float scale) {
-	if (g_shadowVolumeShader->vtbl->Begin(g_shadowVolumeShader) >= 0) {
-		g_shadowVolumeShader->vtbl->SetConstant(g_shadowVolumeShader, 0, NULL, 1);
-		g_shadowVolumeShader->vtbl->SetConstant(g_shadowVolumeShader, 4, NULL, 0x50);
+	if (g_shadowVolumeShader->SelectShader() >= 0) {
+		g_shadowVolumeShader->SetShaderConstant(0, NULL, 1);
+		g_shadowVolumeShader->SetShaderConstant(4, NULL, 0x50);
 		g_shadowScaleConstant[1] = scale;
-		g_shadowVolumeShader->vtbl->SetConstant(g_shadowVolumeShader, 5, g_shadowScaleConstant, 1);
+		g_shadowVolumeShader->SetShaderConstant(5, g_shadowScaleConstant, 1);
 		ShapeEntry * e = (ShapeEntry *)entry;
 		CVertexBuffer * buffer = e->buffer;
 		e->lastScale = scale;
@@ -249,13 +248,12 @@ void __stdcall CShapeList::DrawShadowVolume(MeshEntry * entry, float scale) {
 			buffer->SetStreamSource(0);
 			buffer->DrawBufferIndexedTriangles();
 		}
-		g_shadowVolumeShader->vtbl->End(g_shadowVolumeShader);
+		g_shadowVolumeShader->ClearShaderHandle();
 	}
 }
 
 // Address: 0x0015B2E0
 // Status: matching
-// Quality: stand-in (the entry is cast to a second layout, ShapeEntry, where its own type belongs)
 // Draws the entry again with the scale of its last draw.
 void __stdcall CShapeList::RedrawShadowVolume(MeshEntry * entry) {
 	this->DrawShadowVolume(entry, ((ShapeEntry *)entry)->lastScale);
@@ -382,15 +380,13 @@ void __stdcall CVertexDrawBuffer::DrawList(UINT vertexCount) {
 
 // Address: 0x0015B570
 // Status: matching
-// Quality: stand-in (`locked` is a DWORD pointer, so the floats are written through a cast)
 // Appends a vector to the locked vertices.
 HRESULT __stdcall CVertexDrawBuffer::AppendVector(const DWORD * vector) {
-	float * dest = (float *)this->locked;
-	const float * src = (const float *)vector;
-	dest[0] = src[0];
-	dest[1] = src[1];
-	dest[2] = src[2];
-	dest[3] = src[3];
+	DWORD * dest = this->locked;
+	dest[0] = vector[0];
+	dest[1] = vector[1];
+	dest[2] = vector[2];
+	dest[3] = vector[3];
 	this->appendCount++;
 	this->locked += 4;
 	return 0;
@@ -1399,7 +1395,6 @@ L15C410:
 
 // Address: 0x0015C5D0
 // Status: matching
-// Quality: stand-in (the quad's vertex words are counted with the number 0x18 where sizeof belongs)
 // Adds one quad to the locked vertices.
 HRESULT __stdcall CQuadBuffer::AddQuad(const QuadDesc * desc) {
 	this->used++;
@@ -1410,7 +1405,6 @@ HRESULT __stdcall CQuadBuffer::AddQuad(const QuadDesc * desc) {
 
 // Address: 0x0015C600
 // Status: matching
-// Quality: stand-in (the quad's vertex words are counted with the number 0x18 where sizeof belongs)
 // Locks the vertices and fills them with `count` quads, `stride` bytes apart in `desc`.
 HRESULT __stdcall CQuadBuffer::FillQuads(const QuadDesc * desc, UINT count, UINT stride) {
 	DWORD * vertices = NULL;
@@ -1469,7 +1463,7 @@ static inline BufferEntry * freeEntry(CBufferEntryList * self) {
 
 // Address: 0x0015C730
 // Status: matching
-// Quality: stand-in (the index lock reuses the vertex pointer through a cast, locals are declared and split only to place their stack slots, and a failed allocation jumps to the release by goto)
+// Quality: stand-in (locals are declared and split into blocks only to place their stack slots)
 // The free entry comes from the inline freeEntry (keeps the `cmp eax, ebp` NULL test of the original) and
 // indexTotal is declared with vertexTotal (its home is written only before the totals loop). The memory
 // block comes from AllocateZeroed (the original tests the pointer twice) and the index lock reuses
@@ -2331,16 +2325,6 @@ HRESULT __stdcall WriteBlendedVertices(CBufferEntryList * self, float * destBuff
 	return 0;
 }
 
-// The description WrapBuffers reads: the vertex and index memory of the list with their counts.
-struct WrapDescription {
-	DWORD vertexMemory;
-	DWORD format;
-	UINT vertexCount;
-	DWORD indexMemory;
-	UINT indexCount;
-	DWORD reserved;
-};
-
 // Address: 0x0015D950
 // Status: matching
 // Makes the vertex buffer for a mesh: without the high bit of `flags` the plain buffer of slot 0xD8, with
@@ -2356,12 +2340,11 @@ HRESULT CBufferEntryList::MakeMeshBuffer(const MeshDescription * mesh, DWORD for
 	description.indexMemory = this->indexMemory;
 	description.indexCount = mesh->indexCount;
 	description.reserved = 0;
-	return g_drawGraphics->WrapBuffers((DWORD)&description, (CWrappedBuffer * *)out);
+	return g_drawGraphics->WrapBuffers(&description, (CWrappedBuffer * *)out);
 }
 
 // Address: 0x0015D9E0
 // Status: matching
-// Quality: stand-in (the index lock reuses the vertex pointer through a cast, and a failed allocation jumps to the release by goto)
 // As in MakeEntryFromMesh: the free entry comes from the inline freeEntry and the index lock reuses `data` without
 // clearing it. The entry keeps `wide` (bit 8 of `flags`) at +0x14, like MakeEntryFromMesh does.
 // Makes a list entry from a mesh: finds a free entry, makes the vertex buffer and fills it with the vertices
@@ -2541,7 +2524,6 @@ static void CopyRepeatedFloats(UINT count, UINT period, const DWORD * source, DW
 
 // Address: 0x0015DCE0
 // Status: matching
-// Quality: stand-in (the float vertices are copied as DWORD words, the destination is a DWORD pointer)
 // The check of the destination layout is the inline expansion of CheckLayout, the mesh's is the call.
 // The loop walks a copy of `destBuffer`, so the counter takes the parameter's slot. Skip counts are
 // if/else chains (a switch gives a compare tree); each next set pointer is formed before `dest`
@@ -2951,7 +2933,6 @@ HRESULT __stdcall ConvertMeshVertices(CBufferEntryList * self, DWORD * destBuffe
 
 // Address: 0x0015E8D0
 // Status: matching
-// Quality: stand-in (the index lock reuses the vertex pointer through a cast)
 // The free entry comes from the inline freeEntry (its NULL return keeps the `test esi, esi` after the search),
 // and the index lock reuses `data` without clearing it again (the original's frame has no slot for a separate
 // index pointer and stores no NULL before the second lock).
@@ -3108,4 +3089,4 @@ float * g_lightVector = 0;
 float g_lightVectorStorage[8] = { 0 };
 
 // Address: 0x0026514C
-ShaderObject * g_shadowVolumeShader = 0;
+CVertexShader * g_shadowVolumeShader = 0;

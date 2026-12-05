@@ -61,14 +61,11 @@ int CPlayer::EntryAnimationIndex(int animationId) {
 
 // Address: 0x000A01F0
 // Status: matching
-// Quality: stand-in (a goto that only shapes the code)
 Motion * CPlayer::EntryAnimationVariant(int animationId, int variant) {
-	int index;
 	switch (variant) {
 	case 1:
-		index = g_playerAnimEntries[animationId].leanRightFileIndex;
-		if (index >= 0) {
-			goto done;
+		if (g_playerAnimEntries[animationId].leanRightFileIndex >= 0) {
+			return this->animationFiles[g_playerAnimEntries[animationId].leanRightFileIndex];
 		}
 		break;
 	case 2:
@@ -77,9 +74,7 @@ Motion * CPlayer::EntryAnimationVariant(int animationId, int variant) {
 		}
 		break;
 	}
-	index = g_playerAnimEntries[animationId].fileIndex;
-done:
-	return this->animationFiles[index];
+	return this->animationFiles[g_playerAnimEntries[animationId].fileIndex];
 }
 
 // Address: 0x000A0240
@@ -99,16 +94,15 @@ UINT CPlayer::GetAnimationFlags(int animationId) {
 // index.
 // Address: 0x000A0280
 // Status: matching
-// Quality: stand-in (the frame count read at a bare index through a short cast of the animation)
 float CPlayer::EntryAnimationFrames(int animationId) {
-	short * animation;
+	Motion * animation;
 	int index;
 	if ((this->stamina < this->stats->tiredStamina || this->tiredTimer > 0) && (index = g_playerAnimEntries[animationId].tiredFileIndex) >= 0) {
-		animation = (short *)this->animationFiles[index];
+		animation = this->animationFiles[index];
 	} else {
-		animation = (short *)this->animationFiles[g_playerAnimEntries[animationId].fileIndex];
+		animation = this->animationFiles[g_playerAnimEntries[animationId].fileIndex];
 	}
-	float frames = (float)animation[1];
+	float frames = (float)animation->frames;
 	return frames + frames;
 }
 

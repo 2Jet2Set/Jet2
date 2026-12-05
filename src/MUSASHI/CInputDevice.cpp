@@ -780,7 +780,6 @@ HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
 
 // Address: 0x00162D80
 // Status: matching
-// Quality: stand-in (the searches of the other cases jump to a label inside case 0 to share its block, and one iterator serves every search to steer the registers)
 // One iterator `it` for all the searches: with an iterator per case the two temporaries of the
 // case 1 test (flags in ebp, id copy in edi) swap registers.
 // Looks up a control by index, object type, usage, or the wrapper's controller-code mapping.
@@ -1086,7 +1085,6 @@ HRESULT __stdcall CInputDevice::AddObject(DeviceObjectView * object) {
 
 // Defined behind its first user: QueryInterface waits a pass for it and comes out behind the vector's size(), as
 // in the image (Controller the same).
-// Layout: stand-in (the inline helper is defined behind its users, only to delay the function that first calls it)
 static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }

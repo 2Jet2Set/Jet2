@@ -112,7 +112,6 @@ inline void CGizaProgress_MAYBE::MakeWholeBuffer(ProgressNode * node, ProgressMe
 
 // Address: 0x0003D830
 // Status: matching
-// Quality: stand-in (an initializer written only to be overwritten, and the material read as bytes of a DWORD array)
 // Draws each part of +0x0C through a vertex shader context of the rows at
 // CMusashi 0x378 as Progress::DrawMode5 does (the pass and blend come from
 // the material byte of the part's texture, with the same switch), at the
@@ -125,9 +124,7 @@ void CGizaProgress_MAYBE::DrawPartsByMaterial(Progress * other) {
 		g_lighting = FALSE;
 		g_pMGameGLInterface->setLighting(FALSE);
 	}
-	// The initializer's value is overwritten; it is what makes the compiler load
-	// y first and clear the unlisted elements before the stores.
-	float tint[4] = { this->tint.y };
+	float tint[4] = { 0.0f };
 	tint[0] = this->tint.x;
 	tint[1] = this->tint.y;
 	tint[2] = this->tint.z;
@@ -145,7 +142,7 @@ void CGizaProgress_MAYBE::DrawPartsByMaterial(Progress * other) {
 		DWORD material[5];
 		g_pMGameGLInterface->GetMaterialPart(part->texture, 0x20, material);
 		BOOL stage1 = FALSE;
-		UINT bits = ((BYTE *)material)[6];
+		UINT bits = material[1] >> 16 & 0xFF;
 		UINT mode = bits & 0xF;
 		UINT blend = bits >> 4 & 0xF;
 		float uv[8] = {

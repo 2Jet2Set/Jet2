@@ -15,7 +15,7 @@ CPlayer methods 0x00090640-0x000947E0.
 // across the call without merging the probe results into a temporary.
 // Address: 0x00090640
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file, and gotos that only shape the code)
+// Quality: stand-in (gotos that only shape the code)
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -82,7 +82,7 @@ int CPlayer::MoveWallRide(int * out) {
 				this->surfaceAttribute = ((SegmentStageHit *)hit)->attribute;
 				MakePlane((float *)&this->surfacePlane, (float *)&((SegmentStageHit *)hit)->vertices[0], (float *)&((SegmentStageHit *)hit)->vertices[1], (float *)&((SegmentStageHit *)hit)->vertices[2]);
 			}
-			heading = this->HeadingOnPlane((TrianglePlane *)&this->surfacePlane);
+			heading = this->HeadingOnPlane(&this->surfacePlane);
 			normal.y = 0.0f;
 			vNormalized(&normal, &normal);
 			PushIdentityMatrix();
@@ -143,7 +143,7 @@ finish:
 
 // Address: 0x00090CA0
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file, and a goto that only shapes the code)
+// Quality: stand-in (a goto that only shapes the code)
 // Airborne/ground variant of MoveWallRide that also keeps the step on the ground (wallQueryOn set: MoveAlongWall
 // gives the ground point below) and tests the move against the rails and walls (FindRail, FindWall,
 // HitStageDefault). The original calls FindWall with pos before pos is assigned (an uninitialized read); that is
@@ -183,7 +183,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 	}
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	SetTranslateTransformedCoord((float *)&this->triangleOffset);
+	SetTranslateTransformedCoord(&this->triangleOffset.x);
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->wallHeading);
 	SetTranslateTransformed(0.0f, this->someSpeed, this->speedForwards);
@@ -604,7 +604,6 @@ void CPlayer::UpdateTagFrame() {
 
 // Address: 0x00091AC0
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdateDrown() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -645,7 +644,6 @@ void CPlayer::WaitForNextState() {
 
 // Address: 0x00091C30
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdatePitRespawn() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -676,7 +674,6 @@ void CPlayer::UpdatePitRespawn() {
 
 // Address: 0x00091D70
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdatePit() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -912,7 +909,6 @@ int CPlayer::FallSlowedAnim99() {
 // The player at 0x10DC: where the respawn puts it (position and angles)
 // Address: 0x00092580
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -941,7 +937,6 @@ int CPlayer::Drown() {
 
 // Address: 0x00092690
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -961,7 +956,6 @@ int CPlayer::EnterPitRespawn() {
 
 // Address: 0x00092750
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;

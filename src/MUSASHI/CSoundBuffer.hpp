@@ -156,8 +156,7 @@ struct EffectBlock {
 	DWORD    size;          // 0x000 0x354
 	DWORD    flags;         // 0x004
 	DWORD    effectIndex;   // 0x008 the effect index of the DirectSound
-	DWORD    mixBinCount;   // 0x00C
-	DWORD    mixBinVolumes; // 0x010 the pointer to the mix bin volume pairs
+	DSMIXBINS mixBins;      // 0x00C
 	DWORD    effectParams1_MAYBE[2];    // 0x014 (offset 0x20, 8 bytes)
 	DWORD    effectParams2_MAYBE[2];    // 0x01C (offset 0x28, 8 bytes)
 	DWORD    effectParams4_MAYBE[11];   // 0x024 (offset 0x1C, 0x2C bytes)
@@ -182,21 +181,9 @@ struct EffectBlock {
 // local to this object.
 typedef std::vector<SoundBlock> SoundBlockVector;
 
-// The inner object at +0x960 (only the slots called here are typed).
-struct SoundNotifier;
-// Layout: stand-in (a hand-made vtable with padded slots where the notifier's interface class belongs)
-struct SoundNotifierVtbl {
-	void * pad_0x00[2];
-	ULONG (__stdcall * Release)(SoundNotifier * self);
-	void * SetWatchedObject;
-	HRESULT (__stdcall * CheckPoints)(SoundNotifier * self);
-	HRESULT (__stdcall * ClearLastPosition)(SoundNotifier * self);
-	HRESULT (__stdcall * SetDescription)(SoundNotifier * self, DWORD a);
-	HRESULT (__stdcall * GetDescription)(SoundNotifier * self, DWORD a);
-};
-struct SoundNotifier {
-	const SoundNotifierVtbl * vtbl;
-};
+// The position notifier at +0x960 and what it is told (CStreamSound.hpp).
+struct CPositionNotifier;
+struct NotifyDescription;
 
 // The list of streams at +0x4C8.
 struct CSoundBuffer;
@@ -286,8 +273,8 @@ struct CSoundBuffer {
 	virtual HRESULT __stdcall StartQueueEntry(DWORD a);                   // slot 23
 	virtual HRESULT __stdcall GetCurrentBlock(UINT * out);                // slot 24
 	virtual HRESULT __stdcall SetCurrentBlock(UINT index);                // slot 25
-	virtual HRESULT __stdcall SetNotifyDescription(DWORD a);                   // slot 26 forwards to the inner object
-	virtual HRESULT __stdcall GetNotifyDescription(DWORD a);                   // slot 27 forwards to the inner object
+	virtual HRESULT __stdcall SetNotifyDescription(const NotifyDescription * description);                   // slot 26 forwards to the inner object
+	virtual HRESULT __stdcall GetNotifyDescription(NotifyDescription * description);                   // slot 27 forwards to the inner object
 	virtual HRESULT __stdcall GetLength(LONGLONG * length, BYTE flags);   // slot 28
 	virtual ~CSoundBuffer();                                           // slot 29: 0x0016EB70 scalar deleting destructor
 	CSoundBuffer(IUnknown * owner);                                    // 0x0016F020
@@ -380,7 +367,7 @@ struct CSoundBuffer {
 	DSMIXBINS        descMixBins;       // 0x504 the mix bins of the buffer description
 	EffectBlock      effects;           // 0x50C the effect block kept (0x354 bytes)
 	DSMIXBINVOLUMEPAIR mixBinVolumePairs[32];   // 0x860
-	SoundNotifier *  inner;             // 0x960
+	CPositionNotifier * inner;          // 0x960
 	void *           bufferData;        // 0x964 the data of the buffer
 	DWORD            bufferBytes;       // 0x968 its size
 	DWORD            options_MAYBE;     // 0x96C flags of the object (0x10000 uses the mix bins)

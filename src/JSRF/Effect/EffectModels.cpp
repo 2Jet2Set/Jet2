@@ -8,34 +8,31 @@ EH block is distinct from the following object's EH block at 0x1870D6.
 
 // Address: 0x00036880
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Copies each fixed-size record, allocating the linked successors.
 FileSection * CopyEffectRecords(FileSection * file, EffectRecord * record) {
-	file = (FileSection *)((DWORD *)file + 1);
-	UINT count = *(UINT *)file;
-	file = (FileSection *)((DWORD *)file + 1);
+	DWORD * p = (DWORD *)file + 1;
+	UINT count = *p++;
 	for (UINT i = 0; i < count; i++) {
-		file = (FileSection *)((DWORD *)file + 1);
-		memcpy(record, file, 0x66C);
-		file = (FileSection *)((BYTE *)file + 0x66C);
+		p++;
+		memcpy(record, p, sizeof(EffectRecord));
+		p = (DWORD *)((BYTE *)p + sizeof(EffectRecord));
 		if (i < count - 1) {
-			record->next = (EffectRecord *)operator new(0x66C);
+			record->next = new EffectRecord;
 			record = record->next;
 		}
 	}
-	return file;
+	return (FileSection *)p;
 }
 
 // Address: 0x00036900
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Assigns the texture of each section to the records referring to its index.
 void AssignEffectTextures(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
 	FileSectionEntry * entry = &file->first;
 	for (UINT i = 0; i < file->count; i++) {
 		FileSectionEntry * previous = entry;
-		entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
+		entry++;
 		for (EffectRecord * p = records; p != NULL; p = p->next) {
 			if (p->textureIndex == i) p->texture = g_textureSlots.ParseTexture(entry);
 		}
@@ -45,7 +42,6 @@ void AssignEffectTextures(EffectRecord * records, FileSection * file) {
 
 // Address: 0x00036970
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Creates the Progress model for records that refer to each model section.
 // Each section is a 0x10-byte entry, a 0x10-byte model header and the nodes: the
 // cursor itself is stepped to the nodes (entry += 2; VC7 then keeps one register

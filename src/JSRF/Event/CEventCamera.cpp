@@ -14,10 +14,9 @@ the vtable after the rest of the object (with the scalar deleting destructor
 
 // Address: 0x00024150
 // Status: matching
-// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 0x19 words)
 CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CDrawBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, 0x19 * sizeof(DWORD));
+	memset(&this->reserved_MAYBE, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
 	this->fov = 0x3555;
 	new CSunFlareSpawner(this, eACTID_NOTINDEXED, (eACTFLAG)0, 0x64);
 	PauseAllSounds(1);
@@ -159,7 +158,6 @@ void CEventCamera::Exec1Event() {
 
 // Address: 0x00023F20
 // Status: matching
-// Quality: stand-in (pointer locals to from and to used beside the members themselves, for the registers)
 void CEventCamera::DrawListEvent(unsigned phase) {
 	D3DVECTOR farAway = { 100000.0f, 100000.0f, 100000.0f };
 	switch (phase) {
@@ -190,16 +188,14 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 		}
 		break;
 	case 0x13: {
-		D3DVECTOR * to = &this->to;
-		D3DVECTOR * from = &this->from;
 		if (this->to.x == this->from.x && this->to.y == this->from.y && this->to.z == this->from.z) {
-			to->x += 1.0f;
+			this->to.x += 1.0f;
 		}
 		g_pMGameGLInterface->setViewport(&g_viewports[this->viewport]);
 		g_pMGameGLInterface->SetProjection(this->fov, 1.5f, 5000.0f);
-		LookAt(&from->x, &to->x, this->angle);
+		LookAt(&this->from.x, &this->to.x, this->angle);
 		if (this->useFrom) {
-			g_stageRegions.UpdateVisibleRegions(from);
+			g_stageRegions.UpdateVisibleRegions(&this->from);
 		} else {
 			g_stageRegions.UpdateVisibleRegions(&farAway);
 		}
@@ -223,19 +219,18 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 // the constructor.
 
 // Address: 0x001EBF20
-// Layout: stand-in (the screen sizes 640, 480 and their halves and thirds written in hex)
 D3DRECT g_viewports[12] = {
-	{ 0, 0, 0x280, 0x1e0 },
-	{ 0, 0, 0x280, 0x1e0 },
-	{ 0, 0, 0x280, 0xf0 },
-	{ 0, 0xf0, 0x280, 0x1e0 },
-	{ 0, 0, 0x280, 0xa0 },
-	{ 0, 0xa0, 0x280, 0x140 },
-	{ 0, 0x140, 0x280, 0x1e0 },
-	{ 0, 0, 0x140, 0xf0 },
-	{ 0x140, 0, 0x280, 0xf0 },
-	{ 0, 0xf0, 0x140, 0x1e0 },
-	{ 0x140, 0xf0, 0x280, 0x1e0 },
+	{ 0, 0, 640, 480 },
+	{ 0, 0, 640, 480 },
+	{ 0, 0, 640, 240 },
+	{ 0, 240, 640, 480 },
+	{ 0, 0, 640, 160 },
+	{ 0, 160, 640, 320 },
+	{ 0, 320, 640, 480 },
+	{ 0, 0, 320, 240 },
+	{ 320, 0, 640, 240 },
+	{ 0, 240, 320, 480 },
+	{ 320, 240, 640, 480 },
 	{ 0, 0, 0, 0 }
 };
 

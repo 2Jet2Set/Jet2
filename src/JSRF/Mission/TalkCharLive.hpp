@@ -19,7 +19,7 @@ struct TalkCharRecord {
 	DWORD     startFlags_MAYBE;
 	DWORD     speedAtStart;
 	D3DVECTOR position;  // 0x0C, of the entry's matrix
-	D3DVECTOR startAngles;  // MatrixAngles of the entry's matrix
+	int       startAngles[3]; // MatrixAngles of the entry's matrix
 	DWORD     movementState;  // 0x18
 	DWORD     flags_MAYBE;
 	DWORD     link_MAYBE;
@@ -49,6 +49,6 @@ int newTalkCharLive(struct CMission * mssn, TalkCharacter * talkChar, UINT talkC
 
 // Fills a vector from the current matrix (one stack argument, caller
 // cleans)
-void MatrixAngles(D3DVECTOR * angles);
+void MatrixAngles(int * angles);
 
 #endif

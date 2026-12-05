@@ -10,9 +10,27 @@ order.
 #include "../Core/CTextureSlots.hpp"
 #include "../Input/PadHost.hpp"
 
-// The cursor quads and the surface of the colour picker.
+// The quad of the glyph of the tool
 // Address: 0x00258FA8
-ColourPickerQuads g_colourPicker = {0};
+GraffitiVertex g_pickerGlyphQuad[4] = {0};
+
+// The surface the colour picker is painted into and the quad of the cursor box (its last two vertices also
+// place the palette)
+// Address: 0x00259008
+// Layout: stand-in (the surface and the cursor quad as one struct: alone, the quad is aligned on 8, and the original has it at 0x0025900C right behind the surface)
+struct ColourPickerCursor {
+	CSurfaceBase * surface;
+	GraffitiVertex quad[4];
+};
+ColourPickerCursor g_pickerCursor = {0};
+
+// The quad of the frame of the picked colour
+// Address: 0x00259070
+GraffitiVertex g_pickerColourQuad[4] = {0};
+
+// The quad buffer that draws them
+// Address: 0x002590D0
+CQuadBatch * g_pickerQuads = NULL;
 
 // Address: 0x0012B530
 // Status: matching
@@ -21,15 +39,15 @@ ColourPickerQuads g_colourPicker = {0};
 // five 24 by 24 glyphs at (0, 200) and the 20 by 20 frame at (200, 50) around the picked colour.
 void CGraffitiMenu::CreateColourPicker() {
 	BYTE * locked;
-	if (g_drawFactory->createChild(4, 0, &g_colourPicker.quads) < 0) {
-		g_colourPicker.quads = NULL;
+	if (g_drawFactory->createChild(4, 0, &g_pickerQuads) < 0) {
+		g_pickerQuads = NULL;
 	}
 	g_pMGameGLInterface->SetAddressMode(0, 0);
 	this->keyD = g_textureSlots.CreateRenderTargetKey(0x100);
 	g_pMGameGLInterface->SetAddressMode(0, 1);
-	g_pMGameGLInterface->CreateSurface(0, 0, g_textureSlots.getTexIndex(this->keyD), 2, (CSurface **)&g_colourPicker.surface);
-	g_colourPicker.surface->Fill(0xFFFFFFFF);
-	g_colourPicker.surface->Lock((void **)&locked, 0, 0);
+	g_pMGameGLInterface->CreateSurface(0, 0, g_textureSlots.getTexIndex(this->keyD), 2, (CSurface **)&g_pickerCursor.surface);
+	g_pickerCursor.surface->Fill(0xFFFFFFFF);
+	g_pickerCursor.surface->Lock((void **)&locked, 0, 0);
 	this->pixels = locked;
 	UINT colour = 0;
 	for (UINT row = 0; row < 8; row++) {
@@ -99,23 +117,23 @@ void CGraffitiMenu::CreateColourPicker() {
 		}
 	}
 	this->pickerBlink = 0;
-	g_colourPicker.surface->Unlock();
+	g_pickerCursor.surface->Unlock();
 }
 
 // Address: 0x0012BDA0
 // Status: matching
 // Releases the cursor of the colour picker and frees its texture and surface.
 void CGraffitiMenu::FreeColourPicker() {
-	if (g_colourPicker.quads != NULL) {
-		g_colourPicker.quads->Release();
-		g_colourPicker.quads = NULL;
+	if (g_pickerQuads != NULL) {
+		g_pickerQuads->Release();
+		g_pickerQuads = NULL;
 	}
 	if (this->keyD != 0xFFFFFFFF) {
 		g_textureSlots.ReleaseTexture(this->keyD);
 	}
-	if (g_colourPicker.surface != NULL) {
-		operator delete(g_colourPicker.surface);
-		g_colourPicker.surface = NULL;
+	if (g_pickerCursor.surface != NULL) {
+		operator delete(g_pickerCursor.surface);
+		g_pickerCursor.surface = NULL;
 	}
 }
 
@@ -123,14 +141,13 @@ void CGraffitiMenu::FreeColourPicker() {
 // Status: matching
 // Clears the cursor, the texture key and the surface of the colour picker.
 void CGraffitiMenu::ClearColourPicker() {
-	g_colourPicker.quads = NULL;
+	g_pickerQuads = NULL;
 	this->keyD = 0xFFFFFFFF;
-	g_colourPicker.surface = NULL;
+	g_pickerCursor.surface = NULL;
 }
 
 // Address: 0x0012BE10
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Steps the colour picker with the direction buttons: each button counts the frames it is held and
 // repeats after 25 frames; the picker is 16 columns of shades by 8 rows, and the colour is read from
 // the table at its position.
@@ -156,7 +173,7 @@ void CGraffitiMenu::InputColourPicker() {
 		this->holdRight = 0;
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) || this->holdLeft > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdLeft > 25) {
 			this->holdLeft = 20;
 		}
@@ -166,7 +183,7 @@ void CGraffitiMenu::InputColourPicker() {
 		}
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || this->holdRight > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdRight > 25) {
 			this->holdRight = 20;
 		}
@@ -176,7 +193,7 @@ void CGraffitiMenu::InputColourPicker() {
 		}
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) || this->holdUp > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdUp > 25) {
 			this->holdUp = 20;
 		}
@@ -186,7 +203,7 @@ void CGraffitiMenu::InputColourPicker() {
 		}
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) || this->holdDown > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdDown > 25) {
 			this->holdDown = 20;
 		}
@@ -212,7 +229,7 @@ void CGraffitiMenu::InputColourPicker() {
 void CGraffitiMenu::DrawColourPickerCursor() {
 	BYTE * locked;
 	UINT offset;
-	g_colourPicker.surface->Lock((void **)&locked, 0, 0);
+	g_pickerCursor.surface->Lock((void **)&locked, 0, 0);
 	this->pixels = locked;
 	for (UINT y = 0; y < 10; y++) {
 		for (UINT x = 0; x < 10; x++) {
@@ -246,7 +263,7 @@ void CGraffitiMenu::DrawColourPickerCursor() {
 			}
 		}
 	}
-	g_colourPicker.surface->Unlock();
+	g_pickerCursor.surface->Unlock();
 	if (++this->pickerBlink > 0x24) {
 		this->pickerBlink = 0;
 	}
@@ -262,12 +279,12 @@ void CGraffitiMenu::DrawColourPickerCursor() {
 // step, the glyph of the tool and the 20 by 20 frame of the picked colour.
 void CGraffitiMenu::DrawColourPicker() {
 	DrawColourPickerCursor();
-	if (g_colourPicker.quads->BeginBatch() >= 0) {
+	if (g_pickerQuads->BeginBatch() >= 0) {
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->keyD)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->keyD);
 			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->keyD));
 		}
-		GraffitiVertex * pair = &g_colourPicker.b[2];
+		GraffitiVertex * pair = &g_pickerCursor.quad[2];
 		pair[0].x = 420.0f;
 		pair[0].y = 358.0f;
 		pair[0].colour = -1;
@@ -280,89 +297,89 @@ void CGraffitiMenu::DrawColourPicker() {
 		pair[1].specular_MAYBE = 0;
 		pair[1].u = 160.0f;
 		pair[1].v = 80.0f;
-		g_colourPicker.quads->SetScale(2.0f, -0.1f);
-		g_colourPicker.quads->WriteQuad(pair, 1);
-		g_colourPicker.b[0].x = (this->pickerColumn * 10.0f) + 420.0f;
-		g_colourPicker.b[0].y = (this->pickerRow * 10.0f) + 358.0f;
-		g_colourPicker.b[0].colour = -1;
-		g_colourPicker.b[0].specular_MAYBE = -1;
-		g_colourPicker.b[0].u = 200.0f;
-		g_colourPicker.b[0].v = 0.0f;
-		g_colourPicker.b[1].x = (this->pickerColumn * 10.0f) + 430.0f;
-		g_colourPicker.b[1].y = (this->pickerRow * 10.0f) + 358.0f;
-		g_colourPicker.b[1].colour = -1;
-		g_colourPicker.b[1].specular_MAYBE = -1;
-		g_colourPicker.b[1].u = 210.0f;
-		g_colourPicker.b[1].v = 0.0f;
-		g_colourPicker.b[2].x = (this->pickerColumn * 10.0f) + 420.0f;
-		g_colourPicker.b[2].y = (this->pickerRow * 10.0f) + 368.0f;
-		g_colourPicker.b[2].colour = -1;
-		g_colourPicker.b[2].specular_MAYBE = -1;
-		g_colourPicker.b[2].u = 200.0f;
-		g_colourPicker.b[2].v = 10.0f;
-		g_colourPicker.b[3].x = (this->pickerColumn * 10.0f) + 430.0f;
-		g_colourPicker.b[3].y = (this->pickerRow * 10.0f) + 368.0f;
-		g_colourPicker.b[3].colour = -1;
-		g_colourPicker.b[3].specular_MAYBE = -1;
-		g_colourPicker.b[3].u = 210.0f;
-		g_colourPicker.b[3].v = 10.0f;
-		g_colourPicker.quads->SetScale(2.0f, -0.1f);
-		g_colourPicker.quads->WriteQuad(g_colourPicker.b, 0);
-		g_colourPicker.a[0].x = 390.0f;
-		g_colourPicker.a[0].y = 404.0f;
-		g_colourPicker.a[0].colour = -1;
-		g_colourPicker.a[0].specular_MAYBE = 0;
-		g_colourPicker.a[0].u = (float)(this->tool * 24);
-		g_colourPicker.a[0].v = 200.0f;
-		g_colourPicker.a[1].x = 414.0f;
-		g_colourPicker.a[1].y = 404.0f;
-		g_colourPicker.a[1].colour = -1;
-		g_colourPicker.a[1].specular_MAYBE = 0;
-		g_colourPicker.a[1].u = (float)(this->tool * 24) + 24.0f;
-		g_colourPicker.a[1].v = 200.0f;
-		g_colourPicker.a[2].x = 390.0f;
-		g_colourPicker.a[2].y = 428.0f;
-		g_colourPicker.a[2].colour = -1;
-		g_colourPicker.a[2].specular_MAYBE = 0;
-		g_colourPicker.a[2].u = (float)(this->tool * 24);
-		g_colourPicker.a[2].v = 224.0f;
-		g_colourPicker.a[3].x = 414.0f;
-		g_colourPicker.a[3].y = 428.0f;
-		g_colourPicker.a[3].colour = -1;
-		g_colourPicker.a[3].specular_MAYBE = 0;
-		g_colourPicker.a[3].u = (float)(this->tool * 24) + 24.0f;
-		g_colourPicker.a[3].v = 224.0f;
-		g_colourPicker.quads->SetScale(2.0f, -0.1f);
-		g_colourPicker.quads->WriteQuad(g_colourPicker.a, 0);
-		g_colourPicker.c[0].x = 394.0f;
-		g_colourPicker.c[0].y = 364.0f;
-		g_colourPicker.c[0].colour = -1;
-		g_colourPicker.c[0].specular_MAYBE = 0;
-		g_colourPicker.c[0].u = 200.0f;
-		g_colourPicker.c[0].v = 50.0f;
-		g_colourPicker.c[1].x = 414.0f;
-		g_colourPicker.c[1].y = 364.0f;
-		g_colourPicker.c[1].colour = -1;
-		g_colourPicker.c[1].specular_MAYBE = 0;
-		g_colourPicker.c[1].u = 220.0f;
-		g_colourPicker.c[1].v = 50.0f;
-		g_colourPicker.c[2].x = 394.0f;
-		g_colourPicker.c[2].y = 384.0f;
-		g_colourPicker.c[2].colour = -1;
-		g_colourPicker.c[2].specular_MAYBE = 0;
-		g_colourPicker.c[2].u = 200.0f;
-		g_colourPicker.c[2].v = 70.0f;
-		g_colourPicker.c[3].x = 414.0f;
-		g_colourPicker.c[3].y = 384.0f;
-		g_colourPicker.c[3].colour = -1;
-		g_colourPicker.c[3].specular_MAYBE = 0;
-		g_colourPicker.c[3].u = 220.0f;
-		g_colourPicker.c[3].v = 70.0f;
-		g_colourPicker.quads->SetScale(2.0f, -0.1f);
-		g_colourPicker.quads->WriteQuad(g_colourPicker.c, 0);
-		g_colourPicker.quads->EndBatch();
+		g_pickerQuads->SetScale(2.0f, -0.1f);
+		g_pickerQuads->WriteQuad(pair, 1);
+		g_pickerCursor.quad[0].x = (this->pickerColumn * 10.0f) + 420.0f;
+		g_pickerCursor.quad[0].y = (this->pickerRow * 10.0f) + 358.0f;
+		g_pickerCursor.quad[0].colour = -1;
+		g_pickerCursor.quad[0].specular_MAYBE = -1;
+		g_pickerCursor.quad[0].u = 200.0f;
+		g_pickerCursor.quad[0].v = 0.0f;
+		g_pickerCursor.quad[1].x = (this->pickerColumn * 10.0f) + 430.0f;
+		g_pickerCursor.quad[1].y = (this->pickerRow * 10.0f) + 358.0f;
+		g_pickerCursor.quad[1].colour = -1;
+		g_pickerCursor.quad[1].specular_MAYBE = -1;
+		g_pickerCursor.quad[1].u = 210.0f;
+		g_pickerCursor.quad[1].v = 0.0f;
+		g_pickerCursor.quad[2].x = (this->pickerColumn * 10.0f) + 420.0f;
+		g_pickerCursor.quad[2].y = (this->pickerRow * 10.0f) + 368.0f;
+		g_pickerCursor.quad[2].colour = -1;
+		g_pickerCursor.quad[2].specular_MAYBE = -1;
+		g_pickerCursor.quad[2].u = 200.0f;
+		g_pickerCursor.quad[2].v = 10.0f;
+		g_pickerCursor.quad[3].x = (this->pickerColumn * 10.0f) + 430.0f;
+		g_pickerCursor.quad[3].y = (this->pickerRow * 10.0f) + 368.0f;
+		g_pickerCursor.quad[3].colour = -1;
+		g_pickerCursor.quad[3].specular_MAYBE = -1;
+		g_pickerCursor.quad[3].u = 210.0f;
+		g_pickerCursor.quad[3].v = 10.0f;
+		g_pickerQuads->SetScale(2.0f, -0.1f);
+		g_pickerQuads->WriteQuad(g_pickerCursor.quad, 0);
+		g_pickerGlyphQuad[0].x = 390.0f;
+		g_pickerGlyphQuad[0].y = 404.0f;
+		g_pickerGlyphQuad[0].colour = -1;
+		g_pickerGlyphQuad[0].specular_MAYBE = 0;
+		g_pickerGlyphQuad[0].u = (float)(this->tool * 24);
+		g_pickerGlyphQuad[0].v = 200.0f;
+		g_pickerGlyphQuad[1].x = 414.0f;
+		g_pickerGlyphQuad[1].y = 404.0f;
+		g_pickerGlyphQuad[1].colour = -1;
+		g_pickerGlyphQuad[1].specular_MAYBE = 0;
+		g_pickerGlyphQuad[1].u = (float)(this->tool * 24) + 24.0f;
+		g_pickerGlyphQuad[1].v = 200.0f;
+		g_pickerGlyphQuad[2].x = 390.0f;
+		g_pickerGlyphQuad[2].y = 428.0f;
+		g_pickerGlyphQuad[2].colour = -1;
+		g_pickerGlyphQuad[2].specular_MAYBE = 0;
+		g_pickerGlyphQuad[2].u = (float)(this->tool * 24);
+		g_pickerGlyphQuad[2].v = 224.0f;
+		g_pickerGlyphQuad[3].x = 414.0f;
+		g_pickerGlyphQuad[3].y = 428.0f;
+		g_pickerGlyphQuad[3].colour = -1;
+		g_pickerGlyphQuad[3].specular_MAYBE = 0;
+		g_pickerGlyphQuad[3].u = (float)(this->tool * 24) + 24.0f;
+		g_pickerGlyphQuad[3].v = 224.0f;
+		g_pickerQuads->SetScale(2.0f, -0.1f);
+		g_pickerQuads->WriteQuad(g_pickerGlyphQuad, 0);
+		g_pickerColourQuad[0].x = 394.0f;
+		g_pickerColourQuad[0].y = 364.0f;
+		g_pickerColourQuad[0].colour = -1;
+		g_pickerColourQuad[0].specular_MAYBE = 0;
+		g_pickerColourQuad[0].u = 200.0f;
+		g_pickerColourQuad[0].v = 50.0f;
+		g_pickerColourQuad[1].x = 414.0f;
+		g_pickerColourQuad[1].y = 364.0f;
+		g_pickerColourQuad[1].colour = -1;
+		g_pickerColourQuad[1].specular_MAYBE = 0;
+		g_pickerColourQuad[1].u = 220.0f;
+		g_pickerColourQuad[1].v = 50.0f;
+		g_pickerColourQuad[2].x = 394.0f;
+		g_pickerColourQuad[2].y = 384.0f;
+		g_pickerColourQuad[2].colour = -1;
+		g_pickerColourQuad[2].specular_MAYBE = 0;
+		g_pickerColourQuad[2].u = 200.0f;
+		g_pickerColourQuad[2].v = 70.0f;
+		g_pickerColourQuad[3].x = 414.0f;
+		g_pickerColourQuad[3].y = 384.0f;
+		g_pickerColourQuad[3].colour = -1;
+		g_pickerColourQuad[3].specular_MAYBE = 0;
+		g_pickerColourQuad[3].u = 220.0f;
+		g_pickerColourQuad[3].v = 70.0f;
+		g_pickerQuads->SetScale(2.0f, -0.1f);
+		g_pickerQuads->WriteQuad(g_pickerColourQuad, 0);
+		g_pickerQuads->EndBatch();
 	}
-	g_colourPicker.quads->DrawQuads(-1);
+	g_pickerQuads->DrawQuads(-1);
 }
 
 extern BYTE g_pickerColours[384];

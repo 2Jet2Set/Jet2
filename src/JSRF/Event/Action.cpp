@@ -1073,10 +1073,9 @@ CDrawBase::CDrawBase(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 
 // Address: 0x000121E0
 // Status: matching
-// Quality: stand-in (two separate members cleared by one memset sized as the sum of their sizes; they are one array or struct)
-// The two members are cleared with the memset intrinsic (lea of the range,
+// The members are cleared with the memset intrinsic (lea of the range,
 // then dword stores through it), not by member stores.
 CPlayerBase::CPlayerBase(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->unknown0x44, 0, sizeof(this->unknown0x44) + sizeof(this->unknown0x48));
+	memset(&this->unknown0x44, 0, sizeof(CPlayerBase) - sizeof(CActBase));
 }

@@ -6,7 +6,6 @@ Object 0x000C3860-0x000C3B5F: the action CEffectList (vtable 0x001CDD60).
 
 // Address: 0x000C3860
 // Status: matching
-// Quality: stand-in (the 20-byte records walked as a BYTE pointer with bare offsets where their struct belongs)
 // Makes an element for each 20-byte record of the table (until a record that
 // starts with 0xFF, or a kind above 0x30) and links them in order. Records
 // with a second byte of 0x28 or more are skipped. Kinds 0x21 and 0x22 are the
@@ -19,20 +18,21 @@ CEffectList::CEffectList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BYTE
 	EffectElement * last;
 	g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	this->first = NULL;
-	if (table[0] == 0xFF) {
+	EffectRecordHead * record = (EffectRecordHead *)table;
+	if (record->kind == 0xFF) {
 		return;
 	}
 	BYTE next;
 	do {
-		if (table[0] >= 0x31) {
+		if (record->kind >= 0x31) {
 			break;
 		}
-		if (table[1] < 0x28) {
+		if (record->variant < 0x28) {
 			EffectElement * element;
-			if (table[0] == 0x21 || table[0] == 0x22) {
-				element = new CScatterEffectFx_MAYBE(table);
+			if (record->kind == 0x21 || record->kind == 0x22) {
+				element = new CScatterEffectFx_MAYBE((BYTE *)record);
 			} else {
-				element = new CScatterEffectPlain_MAYBE(table);
+				element = new CScatterEffectPlain_MAYBE((BYTE *)record);
 			}
 			if (this->first != NULL) {
 				last->next = element;
@@ -41,8 +41,8 @@ CEffectList::CEffectList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BYTE
 			}
 			last = element;
 		}
-		next = table[0x14];
-		table += 0x14;
+		next = record[1].kind;
+		record++;
 	} while (next != 0xFF);
 }
 

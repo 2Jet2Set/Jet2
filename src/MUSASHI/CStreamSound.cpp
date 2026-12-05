@@ -455,8 +455,8 @@ HRESULT __stdcall CStreamSound::GetParameters(SoundParameters * params) {
 			if ((params->flags & 0x20000) != 0) {
 				EffectBlock * effects = params->effects;
 				if (effects != NULL && effects->size == sizeof(EffectBlock)) {
-					effects->mixBinCount = this->mixBins.dwMixBinCount;
-					effects->mixBinVolumes = (DWORD)this->mixBins.lpMixBinVolumePairs;
+					effects->mixBins.dwMixBinCount = this->mixBins.dwMixBinCount;
+					effects->mixBins.lpMixBinVolumePairs = this->mixBins.lpMixBinVolumePairs;
 					if ((effects->flags & 0x80000000) != 0) {
 						effects->flags = this->effectHeader[1];
 					}

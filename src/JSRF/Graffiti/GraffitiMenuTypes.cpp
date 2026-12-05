@@ -13,14 +13,6 @@ and GraffitiMenuPages.cpp.
 #include "../Files/Language.hpp"
 #include "../Input/PadHost.hpp"
 
-// The marks of the entries on the menu, by offset in the menu
-// Layout: stand-in (the menu's flags indexed by differences of member offsets)
-#define MARK(menu, offset) ((menu)->modelShown[(offset) - 0x2E9C])
-
-// The models of the menu that the pages show or hide, by offset in the menu
-// Layout: stand-in (the menu's flags indexed by differences of member offsets, past the end of the array named)
-#define ITEM(menu, offset) ((menu)->keyboardShown[(offset) - 0x319C])
-
 // Address: 0x00128FD0
 // Status: matching
 // Takes the selected tags of the menu; when the menu has a picture (hasPicture) it also puts the menu on the
@@ -106,7 +98,6 @@ void PictureThread() {
 
 // Address: 0x00129180
 // Status: matching
-// Quality: stand-in (the menu's flags indexed by member offsets through MARK and ITEM, the menu cast to CCharacterGrid for its sound, and returns and tails written out per case for the block order)
 // The timer of state 4 is stepped in its test (`if ((menu->cameraFrame += 1.0f) > 299.0f)`). In state 3 the return to
 // the board (boardState and the tag's selection) is written in both arms of the cancel test; written once behind them,
 // the dispatch's 5 took edi where the original keeps the 2 of the mode switch. In the fade of state 8, steps 2 and 1
@@ -154,21 +145,21 @@ void CGraffitiTagSelect::Exec0Default() {
 	for (int key = 0; key < 70; key++) {
 		menu->keyboardShown[key] = 0;
 	}
-	memset(&ITEM(menu, 0x31E2), 0, 12);
-	memset(&ITEM(menu, 0x31EE), 0, 137);
-	ITEM(menu, 0x31E2) = 1;
-	MARK(menu, 0x2E9C) = 0;
-	ITEM(menu, 0x31E3) = 1;
-	ITEM(menu, 0x31E2 + g_wallByVariant[menu->variant]) = 1;
+	memset(&menu->wallShown[0x00], 0, 12);
+	memset(&menu->listShown[0x00], 0, 137);
+	menu->wallShown[0x00] = 1;
+	menu->modelShown[0x00] = 0;
+	menu->wallShown[0x01] = 1;
+	menu->wallShown[g_wallByVariant[menu->variant]] = 1;
 	switch (menu->cursorMode) {
 	case 3:
-		MARK(menu, 0x2EB1) = 1;
+		menu->modelShown[0x15] = 1;
 		break;
 	case 2:
-		MARK(menu, 0x2EAF) = 1;
+		menu->modelShown[0x13] = 1;
 		break;
 	case 1:
-		MARK(menu, 0x2EB0) = 1;
+		menu->modelShown[0x14] = 1;
 		break;
 	}
 	if (menu->screen != 3 || menu->zoomAnimation == 0) {
@@ -220,7 +211,7 @@ void CGraffitiTagSelect::Exec0Default() {
 			if (menu->cameraFrame > 30.0f && menu->padState == 0 && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 				menu->cameraFrame = 298.0f;
 				menu->skipCamera = 1;
-				SOUND(menu)->PlayMenuSound(0);
+				menu->PlayMenuSound(0);
 			}
 			if (menu->padState != 0) {
 				menu->cameraFrame = 299.0f;
@@ -269,7 +260,7 @@ void CGraffitiTagSelect::Exec0Default() {
 		case 6:
 			if (!(g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA) {
-					SOUND(menu)->PlayMenuSound(2);
+					menu->PlayMenuSound(2);
 					LD_LAUNCH_DASHBOARD launch;
 					launch.dwReason = 2;
 					launch.dwContext = 0;
@@ -279,7 +270,7 @@ void CGraffitiTagSelect::Exec0Default() {
 				}
 				return;
 			}
-			SOUND(menu)->PlayMenuSound(0);
+			menu->PlayMenuSound(0);
 			menu->phase = 0;
 			this->ShowList();
 			this->pageOffset_MAYBE = 0;
@@ -313,23 +304,23 @@ void CGraffitiTagSelect::Exec0Default() {
 		menu->cursorMode = 0;
 		switch (menu->mode) {
 		case 4:
-			ITEM(menu, 0x31F8) = 1;
-			ITEM(menu, 0x31EE) = 1;
-			ITEM(menu, 0x31EF) = 1;
+			menu->listShown[0x0A] = 1;
+			menu->listShown[0x00] = 1;
+			menu->listShown[0x01] = 1;
 			break;
 		case 3:
-			MARK(menu, 0x2EEE) = 1;
-			MARK(menu, 0x2EEF) = 1;
-			MARK(menu, 0x2F1B) = 1;
-			MARK(menu, 0x2ED9) = 1;
+			menu->modelShown[0x52] = 1;
+			menu->modelShown[0x53] = 1;
+			menu->modelShown[0x7F] = 1;
+			menu->modelShown[0x3D] = 1;
 			menu->rangeSize_MAYBE = g_partsRangeSizes[this->tagSize];
 			break;
 		case 2:
 			if (menu->padState == 0) {
 				menu->StepEditor();
 			}
-			MARK(menu, 0x2EAD) = 1;
-			MARK(menu, 0x2EAE) = 1;
+			menu->modelShown[0x11] = 1;
+			menu->modelShown[0x12] = 1;
 			break;
 		}
 		menu->screen = 0x11;
@@ -346,9 +337,9 @@ void CGraffitiTagSelect::Exec0Default() {
 		menu->cursorMode = 0;
 		switch (menu->mode) {
 		case 4:
-			ITEM(menu, 0x31F8) = 1;
-			ITEM(menu, 0x31EE) = 1;
-			ITEM(menu, 0x31EF) = 1;
+			menu->listShown[0x0A] = 1;
+			menu->listShown[0x00] = 1;
+			menu->listShown[0x01] = 1;
 			menu->tagType = 5;
 			switch (menu->boardState) {
 			case -1:
@@ -446,7 +437,7 @@ void CGraffitiTagSelect::Exec0Default() {
 			case 8:
 			case 9:
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
-					SOUND(menu)->PlayMenuSound(0);
+					menu->PlayMenuSound(0);
 					menu->boardState = 3;
 				}
 				break;
@@ -483,11 +474,11 @@ void CGraffitiTagSelect::Exec0Default() {
 				}
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
 					menu->pageBoxEntry = 0;
-					SOUND(menu)->PlayMenuSound(3);
+					menu->PlayMenuSound(3);
 				}
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
 					menu->pageBoxEntry = 1;
-					SOUND(menu)->PlayMenuSound(3);
+					menu->PlayMenuSound(3);
 				}
 				if (menu->pageBoxEntry < 0 || menu->pageBoxEntry > 1) {
 					menu->pageBoxEntry = 1;
@@ -495,14 +486,14 @@ void CGraffitiTagSelect::Exec0Default() {
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
 					if (menu->pageBoxEntry == 0) {
 						choice = 1;
-						SOUND(menu)->PlayMenuSound(0);
+						menu->PlayMenuSound(0);
 					} else {
 						choice = -1;
-						SOUND(menu)->PlayMenuSound(2);
+						menu->PlayMenuSound(2);
 					}
 				}
 				if (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA) {
-					SOUND(menu)->PlayMenuSound(2);
+					menu->PlayMenuSound(2);
 					menu->boardState = this->pickedSize == -1 ? 0 : 11;
 					menu->tags[0].selected[this->pickedSize] = this->previousTag;
 				} else {
@@ -534,21 +525,21 @@ void CGraffitiTagSelect::Exec0Default() {
 			}
 			break;
 		case 3:
-			MARK(menu, 0x2EEE) = 1;
-			MARK(menu, 0x2EEF) = 1;
+			menu->modelShown[0x52] = 1;
+			menu->modelShown[0x53] = 1;
 			if (menu->screen == 9) {
-				MARK(menu, 0x2F1A) = 1;
+				menu->modelShown[0x7E] = 1;
 			} else if (menu->screen == 13) {
-				MARK(menu, 0x2F1B) = 1;
+				menu->modelShown[0x7F] = 1;
 			} else if (menu->screen != 8) {
-				MARK(menu, 0x2F19) = 1;
+				menu->modelShown[0x7D] = 1;
 			}
-			MARK(menu, 0x2ED9) = 1;
+			menu->modelShown[0x3D] = 1;
 			menu->rangeSize_MAYBE = g_partsRangeSizes[this->tagSize];
 			break;
 		case 2:
-			MARK(menu, 0x2EAD) = 1;
-			MARK(menu, 0x2EAE) = 1;
+			menu->modelShown[0x11] = 1;
+			menu->modelShown[0x12] = 1;
 			break;
 		}
 		if (menu->padState == 0) {
@@ -557,7 +548,7 @@ void CGraffitiTagSelect::Exec0Default() {
 			    (menu->screen != 3 || menu->zoomAnimation == 0) &&
 			    (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA)) {
 				this->ShowList();
-				SOUND(menu)->PlayMenuSound(2);
+				menu->PlayMenuSound(2);
 				return;
 			}
 		}
@@ -610,10 +601,10 @@ screen:
 		break;
 	case 7:
 		if (menu->phase == 1) {
-			MARK(menu, 0x2EBC) = 1;
-			MARK(menu, 0x2EC0) = 1;
-			MARK(menu, 0x2EBF) = 1;
-			MARK(menu, 0x2EBA) = 1;
+			menu->modelShown[0x20] = 1;
+			menu->modelShown[0x24] = 1;
+			menu->modelShown[0x23] = 1;
+			menu->modelShown[0x1E] = 1;
 			if (getSomeUnknownAllocated_0x6Field()) {
 				this->SetDelete(this);
 				this->SetDeleteChild(this->m_lpChild);
@@ -715,7 +706,7 @@ screen:
 			menu->InputColourPicker();
 			menu->cursorMode = 1;
 		}
-		MARK(menu, 0x2EB2) = 1;
+		menu->modelShown[0x16] = 1;
 		return;
 	case 2:
 		if (menu->padState == 0) {
@@ -724,9 +715,9 @@ screen:
 		}
 		return;
 	case 3:
-		MARK(menu, 0x2ED5) = 1;
-		MARK(menu, 0x2ED7) = 1;
-		MARK(menu, 0x2ED8) = 1;
+		menu->modelShown[0x39] = 1;
+		menu->modelShown[0x3B] = 1;
+		menu->modelShown[0x3C] = 1;
 		menu->motion[0x3C] = 0;
 		menu->frame[0x3C] = (float)menu->sizeIndex;
 		if (menu->zoomAnimation != 0) {
@@ -747,7 +738,7 @@ screen:
 		}
 		if (menu->padState == 0) {
 			if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) && menu->sizeIndex > 0) {
-				SOUND(menu)->PlayMenuSound(3);
+				menu->PlayMenuSound(3);
 				menu->zoomAnimation = 2;
 				menu->scrollX *= 0.5f;
 				menu->sizeIndex--;
@@ -758,7 +749,7 @@ screen:
 				menu->lastBrushY *= 0.5f;
 			}
 			if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) && menu->sizeIndex < 2) {
-				SOUND(menu)->PlayMenuSound(3);
+				menu->PlayMenuSound(3);
 				menu->zoomAnimation = 1;
 				menu->brushX += menu->brushX;
 				menu->sizeIndex++;
@@ -788,7 +779,7 @@ screen:
 		if (menu->padState != 0 || !(g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 			return;
 		}
-		SOUND(menu)->PlayMenuSound(0);
+		menu->PlayMenuSound(0);
 		break;
 	default:
 		return;
@@ -799,7 +790,6 @@ back:
 
 // Address: 0x00127FD0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of the page that lists the entries of the menu (the first eight in the mode 2, eight more in the
 // mode 3): up and down move the cursor (held for a while they repeat), A or start choose the entry, B goes
 // back to the list of the mode 2.
@@ -825,7 +815,7 @@ void CGraffitiTagSelect::ReadEntryInput() {
 		menu->holdRight = 0;
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) || menu->holdLeft > 0x19) {
-		SOUND(menu)->PlayMenuSound(3);
+		menu->PlayMenuSound(3);
 		if (menu->holdLeft > 0x19) {
 			menu->holdLeft = 0x14;
 		}
@@ -834,7 +824,7 @@ void CGraffitiTagSelect::ReadEntryInput() {
 		}
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || menu->holdRight > 0x19) {
-		SOUND(menu)->PlayMenuSound(3);
+		menu->PlayMenuSound(3);
 		if (menu->holdRight > 0x19) {
 			menu->holdRight = 0x14;
 		}
@@ -847,7 +837,7 @@ void CGraffitiTagSelect::ReadEntryInput() {
 	}
 	if (!(g_activeControllerInput_MAYBE.pressedButtonMask & 0x0A)) {
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x05) {
-		SOUND(menu)->PlayMenuSound(0);
+		menu->PlayMenuSound(0);
 		WORD base = 0;
 		if (menu->mode == 3) {
 			base = 8;
@@ -908,7 +898,7 @@ void CGraffitiTagSelect::ReadEntryInput() {
 		if (menu->mode == 3) {
 			menu->mode = 2;
 			this->cursor = this->mainCursor;
-			SOUND(menu)->PlayMenuSound(2);
+			menu->PlayMenuSound(2);
 			return;
 		}
 		this->state = 3;
@@ -917,13 +907,12 @@ void CGraffitiTagSelect::ReadEntryInput() {
 		menu->scroll = -482.0f;
 		menu->phase = 0;
 		menu->boxEntry = 1;
-		SOUND(menu)->PlayMenuSound(2);
+		menu->PlayMenuSound(2);
 	}
 }
 
 // Address: 0x001282C0
 // Status: matching
-// Quality: stand-in (the menu's flags indexed by member offsets through MARK)
 // Marks the entries of the page that can be chosen and the one under the cursor (the mark after the pair
 // of the chosen entry is set, the mark of the entry itself cleared).
 void CGraffitiTagSelect::MarkChoosableEntries() {
@@ -931,83 +920,83 @@ void CGraffitiTagSelect::MarkChoosableEntries() {
 	switch (menu->mode) {
 	case 3: {
 		int entry = g_mainEntryScreens[8 + this->cursor];
-		MARK(menu, 0x2EEE) = 1;
-		MARK(menu, 0x2EEF) = 1;
-		MARK(menu, 0x2ED9) = 1;
-		MARK(menu, 0x2EDC) = 1;
-		MARK(menu, 0x2EDE) = 1;
-		MARK(menu, 0x2EE0) = 1;
-		MARK(menu, 0x2EE2) = 1;
-		MARK(menu, 0x2EE6) = 1;
-		MARK(menu, 0x2EE8) = 1;
-		MARK(menu, 0x2EEC) = 1;
-		MARK(menu, 0x2EEA) = 1;
+		menu->modelShown[0x52] = 1;
+		menu->modelShown[0x53] = 1;
+		menu->modelShown[0x3D] = 1;
+		menu->modelShown[0x40] = 1;
+		menu->modelShown[0x42] = 1;
+		menu->modelShown[0x44] = 1;
+		menu->modelShown[0x46] = 1;
+		menu->modelShown[0x4A] = 1;
+		menu->modelShown[0x4C] = 1;
+		menu->modelShown[0x50] = 1;
+		menu->modelShown[0x4E] = 1;
 		if (entry == 8) {
-			MARK(menu, 0x2EE3) = 1;
-			MARK(menu, 0x2EE2) = 0;
+			menu->modelShown[0x47] = 1;
+			menu->modelShown[0x46] = 0;
 		} else if (entry == 9) {
-			MARK(menu, 0x2EDD) = 1;
-			MARK(menu, 0x2EDC) = 0;
+			menu->modelShown[0x41] = 1;
+			menu->modelShown[0x40] = 0;
 		} else if (entry == 0xD) {
-			MARK(menu, 0x2EDF) = 1;
-			MARK(menu, 0x2EDE) = 0;
+			menu->modelShown[0x43] = 1;
+			menu->modelShown[0x42] = 0;
 		} else if (entry == 0xE) {
-			MARK(menu, 0x2EE1) = 1;
-			MARK(menu, 0x2EE0) = 0;
+			menu->modelShown[0x45] = 1;
+			menu->modelShown[0x44] = 0;
 		} else if (entry == 0xC) {
-			MARK(menu, 0x2EE7) = 1;
-			MARK(menu, 0x2EE6) = 0;
+			menu->modelShown[0x4B] = 1;
+			menu->modelShown[0x4A] = 0;
 		} else if (entry == 0xB) {
-			MARK(menu, 0x2EE9) = 1;
-			MARK(menu, 0x2EE8) = 0;
+			menu->modelShown[0x4D] = 1;
+			menu->modelShown[0x4C] = 0;
 		} else if (entry == 0xA) {
-			MARK(menu, 0x2EED) = 1;
-			MARK(menu, 0x2EEC) = 0;
+			menu->modelShown[0x51] = 1;
+			menu->modelShown[0x50] = 0;
 		} else if (entry == 0xF) {
-			MARK(menu, 0x2EEB) = 1;
-			MARK(menu, 0x2EEA) = 0;
+			menu->modelShown[0x4F] = 1;
+			menu->modelShown[0x4E] = 0;
 		}
-		MARK(menu, 0x2E9D) = 1;
-		MARK(menu, 0x2E9F) = 1;
-		MARK(menu, 0x2EA1) = 1;
-		MARK(menu, 0x2EA3) = 1;
-		MARK(menu, 0x2EA5) = 1;
-		MARK(menu, 0x2EA7) = 1;
-		MARK(menu, 0x2EA9) = 1;
-		MARK(menu, 0x2EAC) = 1;
+		menu->modelShown[0x01] = 1;
+		menu->modelShown[0x03] = 1;
+		menu->modelShown[0x05] = 1;
+		menu->modelShown[0x07] = 1;
+		menu->modelShown[0x09] = 1;
+		menu->modelShown[0x0B] = 1;
+		menu->modelShown[0x0D] = 1;
+		menu->modelShown[0x10] = 1;
 		break;
 	}
 	case 2: {
 		int entry = g_mainEntryScreens[this->cursor];
-		MARK(menu, 0x2E9F) = 1;
-		MARK(menu, 0x2EA1) = 1;
-		MARK(menu, 0x2EA3) = 1;
-		MARK(menu, 0x2EA5) = 1;
-		MARK(menu, 0x2EA7) = 1;
-		MARK(menu, 0x2EA9) = 1;
-		MARK(menu, 0x2EAB) = 1;
+		menu->modelShown[0x03] = 1;
+		menu->modelShown[0x05] = 1;
+		menu->modelShown[0x07] = 1;
+		menu->modelShown[0x09] = 1;
+		menu->modelShown[0x0B] = 1;
+		menu->modelShown[0x0D] = 1;
+		menu->modelShown[0x0F] = 1;
 		if (this->state != 3 || menu->screen != 7) {
 			if (entry == 0) {
-				MARK(menu, 0x2E9F) = 0;
-				MARK(menu, 0x2EA0) = 1;
+				menu->modelShown[0x03] = 0;
+				menu->modelShown[0x04] = 1;
 			} else if (entry == 1) {
-				MARK(menu, 0x2EA9) = 0;
-				MARK(menu, 0x2EAA) = 1;
+				menu->modelShown[0x0D] = 0;
+				menu->modelShown[0x0E] = 1;
 			} else if (entry == 2) {
-				MARK(menu, 0x2EA3) = 0;
-				MARK(menu, 0x2EA4) = 1;
+				menu->modelShown[0x07] = 0;
+				menu->modelShown[0x08] = 1;
 			} else if (entry == 3) {
-				MARK(menu, 0x2EA5) = 0;
-				MARK(menu, 0x2EA6) = 1;
+				menu->modelShown[0x09] = 0;
+				menu->modelShown[0x0A] = 1;
 			} else if (entry == 4) {
-				MARK(menu, 0x2EA1) = 0;
-				MARK(menu, 0x2EA2) = 1;
+				menu->modelShown[0x05] = 0;
+				menu->modelShown[0x06] = 1;
 			} else if (entry == 5) {
-				MARK(menu, 0x2EAB) = 0;
-				MARK(menu, 0x2EAC) = 1;
+				menu->modelShown[0x0F] = 0;
+				menu->modelShown[0x10] = 1;
 			} else if (entry == 6) {
-				MARK(menu, 0x2EA8) = 1;
-				MARK(menu, 0x2EA7) = 0;
+				menu->modelShown[0x0C] = 1;
+				menu->modelShown[0x0B] = 0;
 			}
 		}
 		break;
@@ -1147,7 +1136,6 @@ inline float brushCentreY(CGraffitiMenu * menu) {
 
 // Address: 0x0012A640
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // The colour calls take their model from a local loaded before the test (`model`): VC7 then loads
 // models[i] into ecx ahead of the branch, the colour arguments are pushed in each arm and both arms share
 // one call (cases 1..0xF and 0x40.. share it across the cases too, and their slot 5 calls stay apart from
@@ -1295,7 +1283,7 @@ void CGraffitiTagSelect::DrawScene() {
 				menu->models[i]->drawMode = 0;
 				if (i == 0x14) {
 					if (menu->still == 0x4BF) {
-						((CCharacterGrid *)menu)->PlayMenuSound(7);
+						menu->PlayMenuSound(7);
 					}
 					if (menu->still >= 0x4B0 && menu->sprayDelay == 0) {
 						menu->models[0x14]->Draw(menu->motionDat[1], g_cursorMotionFrame_MAYBE);
@@ -1586,7 +1574,6 @@ void CGraffitiTagSelect::DrawKeyboardModels(float alpha) {
 
 // Address: 0x00128820
 // Status: matching
-// Quality: stand-in (the menu's flags indexed by member offsets through MARK and ITEM)
 // Draws the page of the menu that is current: shows the models that belong to it, puts the camera on its
 // place, draws the editor behind it and the line of hints at the bottom (several of them in the states 0, 3, 6
 // to 11).
@@ -1594,21 +1581,21 @@ void CGraffitiTagSelect::DrawCurrentPage() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	CGraffitiEditor * editor = (CGraffitiEditor *)g_lpActMan->GetAction(eACTID_GRAFFITIEDITOR);
 	editor->ShowUsedParts();
-	ITEM(menu, 0x325F) = 1;
-	ITEM(menu, 0x3274) = 1;
-	ITEM(menu, 0x3275) = 1;
+	menu->listShown[0x71] = 1;
+	menu->listShown[0x86] = 1;
+	menu->listShown[0x87] = 1;
 	if (menu->driveSlot >= 8) {
-		ITEM(menu, 0x3260) = 1;
-		ITEM(menu, 0x31F5) = 1;
-		ITEM(menu, 0x325D) = 1;
-		ITEM(menu, 0x31F6) = 1;
-		ITEM(menu, 0x3263) = 1;
-		ITEM(menu, 0x3264) = 1;
+		menu->listShown[0x72] = 1;
+		menu->listShown[0x07] = 1;
+		menu->listShown[0x6F] = 1;
+		menu->listShown[0x08] = 1;
+		menu->listShown[0x75] = 1;
+		menu->listShown[0x76] = 1;
 	}
 	if (menu->boardState == 6 || (menu->boardState > 6 && menu->boardState <= 9)) {
-		ITEM(menu, 0x3267) = 1;
+		menu->listShown[0x79] = 1;
 	} else {
-		ITEM(menu, 0x3269) = 1;
+		menu->listShown[0x7B] = 1;
 	}
 	menu->secondPointerX = -24.0f;
 	menu->secondPointerY = 5.4f;
@@ -1618,7 +1605,7 @@ void CGraffitiTagSelect::DrawCurrentPage() {
 		menu->padState == 0) {
 		drawTextEx(90.0f, 173.0f, 1.0f, 0xFFFFFFFF, 0.8f, 0.8f, g_backHintTexts[g_Language.Get()][0]);
 	}
-	LTCG::Nop0Arg(menu);
+	menu->Nop0Arg();
 	menu->DrawCellNumber();
 	switch (menu->boardState) {
 	case 0:
@@ -1668,14 +1655,14 @@ void CGraffitiTagSelect::DrawCurrentPage() {
 		}
 	case 1:
 		menu->HidePageModels();
-		MARK(menu, 0x2EBC) = 1;
-		MARK(menu, 0x2EC0) = 1;
+		menu->modelShown[0x20] = 1;
+		menu->modelShown[0x24] = 1;
 		if (menu->pageBoxEntry == 0) {
-			MARK(menu, 0x2EBF) = 1;
-			MARK(menu, 0x2EBA) = 1;
+			menu->modelShown[0x23] = 1;
+			menu->modelShown[0x1E] = 1;
 		} else {
-			MARK(menu, 0x2EBE) = 1;
-			MARK(menu, 0x2EBB) = 1;
+			menu->modelShown[0x22] = 1;
+			menu->modelShown[0x1F] = 1;
 		}
 		menu->DrawPageModels();
 		if (menu->slotGood[menu->cellIndex] != 0) {
@@ -1749,7 +1736,6 @@ void CGraffitiTagSelect::RenderLitParts() {
 
 // Address: 0x00128DA0
 // Status: matching
-// Quality: stand-in (the menu's flags indexed by member offsets through MARK)
 // The rectangle at function scope as in RenderLitParts. The marks are byte loops, which VC7 turns into dword
 // stores at fixed offsets; memset addresses the range through a register first.
 // The same without lighting and without the frame; then shows the parts that the state of the menu asks
@@ -1790,7 +1776,7 @@ void CGraffitiTagSelect::RenderUnlitParts() {
 	switch (menu->screen) {
 	case 8:
 		for (int i = 0; i < 15; i++) {
-			MARK(menu, 0x2F09 + i) = 1;
+			menu->modelShown[0x6D + i] = 1;
 		}
 		break;
 	case 9:
@@ -1800,7 +1786,7 @@ void CGraffitiTagSelect::RenderUnlitParts() {
 	case 14:
 	case 15:
 		for (int k = 0; k < 15; k++) {
-			MARK(menu, 0x2EFA + k) = 1;
+			menu->modelShown[0x5E + k] = 1;
 		}
 		break;
 	}

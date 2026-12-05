@@ -13,14 +13,6 @@ collider.
 #include "../Mission/MissionObjectManager.hpp" // g_missionGeometry
 #include "../../MUSASHI/MMatrix.hpp"
 
-// What SampleBonePose writes for an animation frame (only the scale at 0x18 is
-// used; the size is that of the original's stack frame)
-struct BoneSample {
-	float pad_0x00[6];
-	float scale;       // 0x18
-	float pad_0x1C[2];
-};
-
 BOOL SampleBonePose(struct Motion * anim, float frame, UINT bone, struct AnimPose * out);
 
 // The effect (0x98 bytes)

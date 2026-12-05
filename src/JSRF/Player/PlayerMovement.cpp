@@ -359,7 +359,6 @@ void CPlayer::TakePickups() {
 
 // Address: 0x0008EAA0
 // Status: matching
-// Quality: stand-in (members passed through casts to other types, and raw byte offsets into the character file)
 // Moves the player one step (speedForwards along its heading, plus the push
 // out of the stage) and resolves the contacts of the five body points; on a
 // contact *angle gets the heading to take (from from, or from the new
@@ -403,14 +402,14 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	angles[1] = this->angleY;
 	angles[2] = this->angleZ;
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0 || this->stageQuery.results.stageGrindPathResultCnt > 0 || this->stageQuery.results.objectGrindPathResultCnt > 0) {
-		TrianglePlane * plane;
+		CollisionPlane * plane;
 		result = this->FindRailOrWallAhead(&pos, angles, &body, &this->groundPlane);
 		if (result != 0) {
 			if (result == 2) {
 				this->position = pos;
 				return 2;
 			}
-			plane = (TrianglePlane *)&this->groundPlane;
+			plane = &this->groundPlane;
 		} else {
 			plane = NULL;
 			result = 0;
@@ -484,7 +483,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file, and gotos that only shape the code)
+// Quality: stand-in (gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -513,7 +512,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	UINT contactCount = 0;
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
-	SetTranslateTransformedCoord((float *)&this->triangleOffset);
+	SetTranslateTransformedCoord(&this->triangleOffset.x);
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->angleY);
 	RotateX(-this->pitch);
@@ -529,8 +528,8 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	this->stagePushZ = 0;
 	pos = next;
 	if (this->skipRailSearch_MAYBE == 0) {
-		if (this->FindRailAhead(&pos, (int)&this->angleX, &this->bodyPoint5) ||
-		    this->FindRailAhead(&pos, (int)&this->angleX, &this->bodyPoint6)) {
+		if (this->FindRailAhead(&pos, &this->angleX, &this->bodyPoint5) ||
+		    this->FindRailAhead(&pos, &this->angleX, &this->bodyPoint6)) {
 			return 2;
 		}
 	}
@@ -634,7 +633,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 		}
 	}
 	if ((contacts[0].flags & 0x20) && contactCount > 0 && this->skipRailSearch_MAYBE == 0) {
-		int heading = this->HeadingOnPlane((TrianglePlane *)&contacts[0].plane);
+		int heading = this->HeadingOnPlane(&contacts[0].plane);
 		int difference = AngleDiff(this->angleY, heading);
 		int limit = this->params->railHeadingLimit;
 		if (difference < limit && difference > -limit) {
@@ -680,19 +679,19 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x; // +0x138
 			wallPos.y = vertical.y * this->stats->move[this->invincible].wallProbe[1] + offset.y;
 			wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
-			if (this->lastWallPlane != 0 && vDot(&(this->lastWallPlane)->normal, &(&this->surfacePlane)->normal) > 0.0f) {
+			if (this->lastWallPlane != 0 && vDot(&this->lastWallPlane->normal, &this->surfacePlane.normal) > 0.0f) {
 				if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) goto wallDone;
 				delta.x = offset.x - projection.x;
 				delta.y = offset.y - projection.y;
 				delta.z = offset.z - projection.z;
-				if (vDot(&delta, &(this->lastWallPlane)->normal) < 0.0f) goto wallDone;
+				if (vDot(&delta, &this->lastWallPlane->normal) < 0.0f) goto wallDone;
 			}
 			this->angleY = heading;
 			this->savedPitch = this->pitch;
 			result = 3;
 			pos = wallPos;
 			this->wallPlane_MAYBE = this->surfacePlane;
-			this->lastWallPlane = (TrianglePlane *)&this->wallPlane_MAYBE;
+			this->lastWallPlane = &this->wallPlane_MAYBE;
 		}
 	}
 wallDone:
@@ -701,7 +700,7 @@ wallDone:
 	SetTranslateTransformedCoord(&pos.x);
 	RotateY(this->angleY);
 	RotateX(-this->pitch);
-	TransformVertex(&this->bodyPoint6.x, (float *)&g_bodyPoint6Offset_MAYBE);
+	TransformVertex(&this->bodyPoint6.x, &g_bodyPoint6Offset_MAYBE.x);
 	SetTranslateTransformed(-this->somePlayerFile1[8].x, -this->somePlayerFile1[8].y, -this->somePlayerFile1[8].z);
 	TransformVertex(&this->position.x, NULL);
 	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[9].x);
@@ -717,7 +716,7 @@ wallDone:
 
 // Address: 0x0008FE10
 // Status: matching
-// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, raw byte offsets into the character file, and gotos that only shape the code)
+// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots, and gotos that only shape the code)
 // Advances along a grind rail, updating its tangent, normal and body points.
 // PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {

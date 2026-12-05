@@ -19,12 +19,13 @@ GraffitiMenu.hpp keeps as DWORD are floats or counters here).
 #include <string.h>
 #include "../Event/Action.hpp"
 #include "../Files/SaveData.hpp"
-#include "../Menu/CharacterGridMenu.hpp"   // CCharacterGrid::PlayMenuSound (plays a sound), CTrtSoundXbox, drawTextEx
+#include "../Menu/CharacterGridMenu.hpp"   // CTrtSoundXbox, drawTextEx
 #include "../Effect/CLensFlare.hpp"   // Progress, LightStack
 #include "../Mission/RacePathManager.hpp"   // g_lighting, g_alphaBlendEnabled, g_texIndexPerStage, rint
 #include "../Core/CBatchBuffer.hpp"   // g_textureOps
 #include "GraffitiCamera.hpp"   // CGraffitiCamera (the camera of the menu scene)
 #include "../../MUSASHI/MMatrix.hpp"
+#include "../../MUSASHI/MGameGL.hpp"   // TextureDesc
 #include <xtl.h>
 #include "../Event/CFadeManager.hpp"
 #include "Graffiti.hpp"   // the surfaces, quads and tags of the graffiti code
@@ -36,42 +37,12 @@ GraffitiMenu.hpp keeps as DWORD are floats or counters here).
 void SetFadeEndColour(DWORD packed, float fSpeed);
 float TextStringWidth(float scale, char * text);
 
-// The menu plays its sounds through CCharacterGrid::PlayMenuSound
-// Layout: stand-in (the menu cast to CCharacterGrid, a class it is not, for its sound)
-#define SOUND(menu) ((CCharacterGrid *)(menu))
 UINT Random();
-
-// Layout: stand-in (a made-up function standing for a folded empty body)
-namespace LTCG {
-	void __fastcall Nop0Arg(void * unused);
-}
 
 // ---------------------------------------------------------------------------------------------
 // Graphics
 
-// What the lock of a surface (Graffiti.hpp) hands back
-// Layout: stand-in (a second layout of TextureDesc, cast to it where it is passed)
-struct SurfaceLock {
-	void * pixels;
-	UINT   pitch;
-	UINT   format;
-	UINT   flags_MAYBE;
-};
-
 // The vertex buffers of quads that g_drawFactory makes with its slot at 0x24 (Graffiti.hpp)
-
-// The quads of the frame of a page with the buffer that draws them (the vertex buffer of the colour
-// picker's cursor), and the surface the colour picker is drawn into (0x00258FA8-0x002590D3)
-// Layout: stand-in (the colour picker's globals gathered in one struct with an unused word, for their order in .bss)
-struct ColourPickerQuads {
-	GraffitiVertex a[4];            // 0x00
-	CSurfaceBase * surface;      // 0x60
-	GraffitiVertex b[4];            // 0x64
-	DWORD unused_0xC4;
-	GraffitiVertex c[4];            // 0xC8
-	CQuadBatch * quads;          // 0x128
-};
-extern ColourPickerQuads g_colourPicker;
 
 // The quad buffers of the editor: one per size index, the frame of the picture, the picture, the cursor,
 // the grain (0x25C300-0x25C320)

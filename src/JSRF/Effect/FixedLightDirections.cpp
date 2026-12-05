@@ -1,5 +1,3 @@
-// CompileFlags: /Ogityb2 /GF /GX /Gy
-// Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
 /* Aims the light at the two fixed directions of this object. */
 #include <string.h>
 #include "CLensFlare.hpp"

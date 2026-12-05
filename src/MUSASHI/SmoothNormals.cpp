@@ -14,7 +14,7 @@ static inline BOOL SameIID(const IID * a, const IID * b) {
 
 // Address: 0x0015EB70
 // Status: matching
-// Quality: stand-in (the float sums are zeroed through DWORD casts, and the scaling call is written in both arms only for the merge)
+// Quality: stand-in (the float sums are zeroed through DWORD casts)
 // The scaling call is written in both arms of each coordinate test (VC7 merges the arms from the `fsub`
 // on; a float local for the difference goes through memory), the bias is added to each rint result before
 // the packing (the original's nested shifts), `meshFlags & 0x80` gives the jns, and the work is nested

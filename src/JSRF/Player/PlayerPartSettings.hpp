@@ -31,28 +31,5 @@ BOOL PoseTreeBlend(ProgressMesh * root, Motion * dst, int frame, Motion * a, flo
 void PoseTree(ProgressMesh * root, Motion * dst, int frame, Motion * a, float timeA, Motion * b, float timeB);
 void operator_delete_wrapper(void * ptr);
 
-// The part of one of the ten entries of CPlayer::parts (PlayerPart, 0x250
-// bytes) that attachCurrentPlayerFiles_MAYBE copies into the part's
-// CClothGrid_MAYBE; the numbers are the offsets in the entry
-// Layout: stand-in (a third view of the 0x250-byte part entry beside PlayerPart and PlayerPartPose)
-struct PlayerPartSettings {
-	float gravity;
-	float velocityScale;
-	float anchorPull;
-	float windStrength;
-	float firstWindX;
-	float firstWindY;
-	float firstWindZ;
-	DWORD unused_0x1C;
-	float lastWindX;
-	float lastWindY;
-	float lastWindZ;
-	DWORD unused_0x2C;
-	float modelHeight;   // the height of the part's model
-	DWORD unused_0x34;
-	BOOL  shown; // 0x38
-	float wobbleStrength;
-	BYTE  pad_0x40[0x250 - 0x40];
-};
 
 #endif

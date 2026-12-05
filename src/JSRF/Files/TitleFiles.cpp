@@ -3,6 +3,7 @@ The title files of FileManager and the table of their names by language, whose s
 the title paths in the image.
 */
 #include "../Effect/EffectView.hpp"
+#include "FileTypeReaders.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "Language.hpp"
 
@@ -168,20 +169,20 @@ void FileManager::KeepTitlePlayDemo(void * fileBuf) {
 	this->playdemo.charId1 = demo[3];
 	this->playdemo.charId2 = demo[4];
 	this->playdemo.charId3 = demo[5];
-	this->playdemo.entries = (PlaydemoEntry *)(demo + 6);
+	this->playdemo.entries = (EndingEntry *)(demo + 6);
 	for (UINT i = 0; i < this->playdemo.count; i++) {
 		for (UINT k = 0; k < 4; k++) {
-			if (this->playdemo.entries[i].parts[k] != NULL) {
-				this->playdemo.entries[i].parts[k] = (PlaydemoPart *)((BYTE *)this->playdemo.entries[i].parts[k] + (UINT)demo);
-				this->playdemo.entries[i].parts[k]->dataPointer = &this->playdemo.entries[i].parts[k]->data;
+			if (this->playdemo.entries[i].players[k] != NULL) {
+				this->playdemo.entries[i].players[k] = (EndingPlayer *)((BYTE *)this->playdemo.entries[i].players[k] + (UINT)demo);
+				this->playdemo.entries[i].players[k]->trailer = &this->playdemo.entries[i].players[k]->trailerStart;
 			}
 		}
-		if (this->playdemo.entries[i].textures != NULL) {
-			this->playdemo.entries[i].textures = (PlaydemoTexture *)((BYTE *)this->playdemo.entries[i].textures + (UINT)demo);
-			for (UINT t = 0; t < this->playdemo.entries[i].textureCount; t++) {
-				if (this->playdemo.entries[i].textures[t].cameraMotion != NULL) {
-					this->playdemo.entries[i].textures[t].cameraMotion = (BYTE *)this->playdemo.entries[i].textures[t].cameraMotion + (UINT)demo;
-					RelocateCameraMotion(this->playdemo.entries[i].textures[t].cameraMotion);
+		if (this->playdemo.entries[i].cameras != NULL) {
+			this->playdemo.entries[i].cameras = (EndingCamera *)((BYTE *)this->playdemo.entries[i].cameras + (UINT)demo);
+			for (UINT t = 0; t < this->playdemo.entries[i].cameraCount; t++) {
+				if (this->playdemo.entries[i].cameras[t].keys != NULL) {
+					this->playdemo.entries[i].cameras[t].keys = (BYTE *)this->playdemo.entries[i].cameras[t].keys + (UINT)demo;
+					RelocateCameraMotion(this->playdemo.entries[i].cameras[t].keys);
 				}
 			}
 		}

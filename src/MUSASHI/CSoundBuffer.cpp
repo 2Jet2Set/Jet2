@@ -215,9 +215,9 @@ HRESULT __stdcall CSoundBuffer::GetCurrentBlock(UINT * out) {
 // Address: 0x0016B9B0
 // Status: matching
 // Slot 26: forwards to slot 6 of the inner object.
-HRESULT __stdcall CSoundBuffer::SetNotifyDescription(DWORD a) {
+HRESULT __stdcall CSoundBuffer::SetNotifyDescription(const NotifyDescription * description) {
 	if (this->inner != NULL) {
-		return this->inner->vtbl->SetDescription(this->inner, a);
+		return this->inner->SetDescription(description);
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -225,9 +225,9 @@ HRESULT __stdcall CSoundBuffer::SetNotifyDescription(DWORD a) {
 // Address: 0x0016B9D0
 // Status: matching
 // Slot 27: forwards to slot 7 of the inner object.
-HRESULT __stdcall CSoundBuffer::GetNotifyDescription(DWORD a) {
+HRESULT __stdcall CSoundBuffer::GetNotifyDescription(NotifyDescription * description) {
 	if (this->inner != NULL) {
-		return this->inner->vtbl->GetDescription(this->inner, a);
+		return this->inner->GetDescription(description);
 	}
 	return CO_E_NOTINITIALIZED;
 }

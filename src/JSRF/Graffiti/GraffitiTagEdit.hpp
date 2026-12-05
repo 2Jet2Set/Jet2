@@ -79,8 +79,8 @@ extern char * tagNames_ja[140];
 extern char * tagNames_en[140];
 // Texts of the editor by language: [7] and [8] are the messages of the saving states
 extern char ** g_pageCaptionRows[5];
-// The default tag of each size (0, 0x1C, 0x38, 0x54, 0x70)
-extern int g_defaultTags[5];
+// The default tag of each size by player (the first player's are 0, 0x1C, 0x38, 0x54, 0x70)
+extern int g_defaultTags[4][5];
 // The sizes of the five tag files and of the buffers g_tagBufferSS to g_tagBufferXL
 extern DWORD g_tagBufferSizes[5];
 // The five tag files (0x30 bytes each; only the path is used here)

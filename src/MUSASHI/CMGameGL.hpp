@@ -28,6 +28,16 @@ struct CColourPacker {
 	DWORD scalePack(D3DVECTOR * v);                     // 0x001560C0
 };
 
+// The description WrapBuffers reads: the vertex and index memory with their counts.
+struct WrapDescription {
+	DWORD vertexMemory;
+	DWORD format;
+	UINT vertexCount;
+	DWORD indexMemory;
+	UINT indexCount;
+	DWORD reserved;
+};
+
 // 0xE4 bytes. The global 0x002650D8 holds the one instance. The virtual methods are declared
 // in the order of the vtable 0x001E0F00 (121 slots), so the compiler emits it. Slots that the
 // original fills with the body of another slot or of another object (the stubs 0x0014D080,
@@ -197,7 +207,7 @@ struct CMGameGL {
 	virtual HRESULT __stdcall EnableLight(BOOL enable);                        // 0x1CC 0x0014FDA0
 	virtual UINT    __stdcall TextureDataSize(TextureDesc * desc);             // 0x1D0 0x0014E600
 	virtual HRESULT __stdcall setShaderConstantMode(DWORD mode);                // 0x1D4 0x0014D9D0
-	virtual HRESULT __stdcall WrapBuffers(DWORD bufferDesc, struct CWrappedBuffer * * out);   // 0x1D8 0x0014D8E0
+	virtual HRESULT __stdcall WrapBuffers(WrapDescription * desc, struct CWrappedBuffer * * out);   // 0x1D8 0x0014D8E0
 	virtual HRESULT __stdcall SwapBuffers(UINT * out, DWORD unused);          // 0x1DC 0x0014D110
 	virtual void    __stdcall swapFinish();                                     // 0x1E0 0x0014D0D0
 
@@ -209,7 +219,7 @@ struct CMGameGL {
 	HRESULT ResetLighting(void * unused);                                    // 0x0014FC20
 	void    ClearLight();                                                  // 0x0014FD70
 	HRESULT FreeMaterial(UINT index);                                        // 0x00150BB0
-	HRESULT AllocMaterials(BYTE * createParams);                                    // 0x00150EE0
+	HRESULT AllocMaterials(MGLCLASS * params);                                      // 0x00150EE0
 	HRESULT __stdcall resetDiffuseVertexData();                              // 0x00151130
 	// Layout: stand-in (a second declaration of one function with another signature, for one caller's push)
 	HRESULT resetDiffuseVertexData(MGLCLASS * params);                       // 0x00151130, as SetDefaultState calls it: this in ecx and the object it initializes on the stack; the body ignores both

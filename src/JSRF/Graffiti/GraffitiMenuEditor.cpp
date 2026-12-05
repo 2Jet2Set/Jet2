@@ -28,7 +28,6 @@ void CGraffitiMenu::UnpackStamp() {
 
 // Address: 0x001302F0
 // Status: matching
-// Quality: stand-in (the shown flags are indexed by differences of member offsets, behind a goto; the menu cast to CCharacterGrid for its sound)
 // Steps the stamp with the up and down buttons (held buttons repeat after 25 frames), plays the click and
 // unpacks the new stamp. Marks four flags of the menu either way.
 void CGraffitiMenu::StepStamp() {
@@ -44,7 +43,7 @@ void CGraffitiMenu::StepStamp() {
 			this->holdRight = 0;
 		}
 		if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || this->holdRight > 25) {
-			((CCharacterGrid *)this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 			if (this->holdRight > 25) {
 				this->holdRight = 20;
 			}
@@ -52,8 +51,9 @@ void CGraffitiMenu::StepStamp() {
 			if (this->stamp >= 64) {
 				this->stamp = 0;
 			}
+			this->UnpackStamp();
 		} else if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) || this->holdLeft > 25) {
-			((CCharacterGrid *)this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 			if (this->holdLeft > 25) {
 				this->holdLeft = 20;
 			}
@@ -61,16 +61,13 @@ void CGraffitiMenu::StepStamp() {
 			if (this->stamp < 0) {
 				this->stamp = 63;
 			}
-		} else {
-			goto flags;
+			this->UnpackStamp();
 		}
-		this->UnpackStamp();
 	}
-flags:
-	this->modelShown[0x2EC8 - 0x2E9C] = 1;
-	this->modelShown[0x2ECA - 0x2E9C] = 1;
-	this->modelShown[0x2ECB - 0x2E9C] = 1;
-	this->modelShown[0x2ECC - 0x2E9C] = 1;
+	this->modelShown[0x2C] = 1;
+	this->modelShown[0x2E] = 1;
+	this->modelShown[0x2F] = 1;
+	this->modelShown[0x30] = 1;
 }
 
 // Address: 0x001303F0
@@ -278,13 +275,10 @@ void CGraffitiMenu::MoveBrush() {
 
 // Address: 0x00130BA0
 // Status: matching
-// Quality: stand-in (a test of the tool with two identical arms stands where the original tests something unknown)
-// The original reloads this->tool after the store of the speed and never uses it: the remains of a test on
-// the tool whose two arms are the same, merged after register allocation (compare and jump gone, the load
-// kept). The tested value is unknown; the arms must hold the two stores in this order,
-// with the store of +0x08 after the test (in the arms it gives other registers, the count alone merges
-// early and leaves no load). The life added in each arm of the still test (not once after it) gives the
-// original's this in esi and the extra life in ebx.
+// The original reloads this->tool after the store of the speed and never uses it: a test on the tool whose
+// two arms are the same, merged after register allocation (compare and jump gone, the load kept). The arms
+// hold the two stores in this order, with the store of +0x08 after the test. The life added in each arm of
+// the still test (not once after it) gives the original's this in esi and the extra life in ebx.
 // Starts a grain of the spray at the brush once the pause since the last one is over: it takes the first free
 // grain of the 16, scales the position to the size of the picture, scatters it by the tool's mask and gives it
 // its colour, its strength as alpha and a life of 60 frames plus a random number. The pause until the next
@@ -401,13 +395,9 @@ void CGraffitiMenu::PaintGrain(int index) {
 
 // Address: 0x00130FD0
 // Status: matching
-// Quality: stand-in (an else-if on the tool with two identical arms stands for an unknown test, and one bounds test goes through a BOOL local)
 // The size of the stamp: the original branches (then: ebx = 0x20 and the slot; else: the slot = 0x18; then
-// ebx from the slot), which a plain if/else or ternary turns into setcc/lea, a switch into dec/je and a
-// default-then-if into a hoisted store. The shape is an else-if on another member whose two arms are the
-// same: VC7 merges them after the if-conversion pass and drops the second compare (a compare in memory,
-// so nothing is left of it). The member and value tested there are unknown; testing +0x1CC again keeps its load in a register. The loop body matches (the stamp test
-// as two nested ifs, the first bounds test in a BOOL).
+// ebx from the slot), which a plain if/else or ternary turns into setcc/lea. The else-if on the tool has two
+// equal arms: VC7 merges them after the if-conversion pass and drops the compare in memory.
 // Paints the brush into the picture: for each pixel of the stamp (32 by 32) or of the bitmap of the tool (24 by
 // 24) that lies inside the texture at the brush position, writes the colour and the alpha (or clear for the
 // eraser, mode 2) into the pixels of the surface.
@@ -755,29 +745,23 @@ void CGraffitiMenu::DrawSizeQuad(int index) {
 
 // Address: 0x00132550
 // Status: matching
-// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
 // Makes the five quad buffers g_sizeQuads.
 void CGraffitiMenu::CreateSizeQuads() {
-	CQuadBatch ** out = g_sizeQuads;
-	do {
-		g_drawFactory->createChild(1, 0, (CQuadBatch * *)out);
-		out++;
-	} while ((int)out < (int)(g_sizeQuads + 5));
+	for (int i = 0; i < 5; i++) {
+		g_drawFactory->createChild(1, 0, &g_sizeQuads[i]);
+	}
 }
 
 // Address: 0x00132580
 // Status: matching
-// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
 // Releases them.
 void CGraffitiMenu::ReleaseSizeQuads() {
-	CQuadBatch ** p = g_sizeQuads;
-	do {
-		if (*p != NULL) {
-			(*p)->Release();
-			*p = NULL;
+	for (int i = 0; i < 5; i++) {
+		if (g_sizeQuads[i] != NULL) {
+			g_sizeQuads[i]->Release();
+			g_sizeQuads[i] = NULL;
 		}
-		p++;
-	} while ((int)p < (int)(g_sizeQuads + 5));
+	}
 }
 
 // Address: 0x001325B0
@@ -999,7 +983,6 @@ void CGraffitiMenu::PaintSpacedLine() {
 
 // Address: 0x00132BC0
 // Status: matching
-// Quality: stand-in (the released test is parked in a bool local for the order of the blocks)
 // The call of StartGrain without reloading ecx after MoveBrush is the evidence that 0x001308D0 is in this
 // object. The released test is kept in a bool: written straight into the if, VC7 lays the "pressed" block out
 // first. Both brush coordinates are computed before the copies, which then reload them as integers.

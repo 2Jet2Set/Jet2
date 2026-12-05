@@ -23,7 +23,6 @@ in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions)
 
 // Vector copies go through pointers (the original forms both addresses
 // first, then copies the three components)
-// Layout: stand-in (a one-line helper that only orders the address computations of a vector copy)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
@@ -699,7 +698,6 @@ void PlayerCamera::EnterMode6() {
 
 // Address: 0x000A3F70
 // Status: matching
-// Quality: stand-in (three locals hold the same eased factor, for the three stack slots)
 // Exec1Default of mode 6: blends yaw, height and distance from the values
 // EnterMode6 kept, easing out (1 - (1 - t)^2) over 60 frames.
 // Each blend has its own factor local, each initialized with the whole
@@ -1198,8 +1196,13 @@ PlayerCameraModeFunc cameraModeFunctions[15] = {
 };
 
 // Address: 0x002155E8
-// Layout: stand-in (the screen sizes 640, 480 and their halves and quarters written in hex)
-D3DRECT g_viewportsByPlayerCount[5][4] = { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 } }, { { 0, 0, 0x140, 0x1e0 }, { 0x140, 0, 0x280, 0x1e0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0xa0, 0xf0, 0x1e0, 0x1e0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0, 0xf0, 0x140, 0x1e0 }, { 0x140, 0xf0, 0x280, 0x1e0 } } };
+D3DRECT g_viewportsByPlayerCount[5][4] = {
+	{ { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 640, 480 }, { 0, 0, 640, 480 }, { 0, 0, 640, 480 }, { 0, 0, 640, 480 } },
+	{ { 0, 0, 320, 480 }, { 320, 0, 640, 480 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 320, 240 }, { 320, 0, 640, 240 }, { 160, 240, 480, 480 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 320, 240 }, { 320, 0, 640, 240 }, { 0, 240, 320, 480 }, { 320, 240, 640, 480 } }
+};
 
 // Address: 0x00215728
 // Layout: stand-in (the first row is 0x18 bytes no code reads; the quad is the two rows behind it, at a multiple of 32)

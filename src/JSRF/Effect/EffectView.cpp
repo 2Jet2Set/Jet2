@@ -20,14 +20,13 @@ void SetupModelSlot(StageObjFile * file, UINT index, ProgressNode * nodes);
 
 // Address: 0x00036AF0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Binds model data to every record with the section's model index.
 void BindEffectModels(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
 	FileSectionEntry * entry = &file->first;
 	for (UINT i = 0; i < file->count; i++) {
 		FileSectionEntry * previous = entry;
-		entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
+		entry++;
 		for (EffectRecord * p = records; p != NULL; p = p->next) if (p->modelIndex == i) p->model->partTextures = (UINT *)((BYTE *)entry);
 		entry = (FileSectionEntry *)((BYTE *)file + previous->next);
 	}
@@ -35,14 +34,13 @@ void BindEffectModels(EffectRecord * records, FileSection * file) {
 
 // Address: 0x00036B50
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Relocates and binds the sprite section of each effect record.
 void BindEffectSprites(EffectRecord * records, FileSection * file) {
 	file = (FileSection *)((BYTE *)file + 0x10);
 	FileSectionEntry * entry = &file->first;
 	for (UINT i = 0; i < file->count; i++) {
 		FileSectionEntry * previous = entry;
-		entry = (FileSectionEntry *)((BYTE *)entry + 0x10);
+		entry++;
 		RelocateEntries((BYTE *)entry);
 		for (EffectRecord * p = records; p != NULL; p = p->next) if (p->modelIndex == i) p->sprites = (BYTE *)entry;
 		entry = (FileSectionEntry *)((BYTE *)file + previous->next);
@@ -85,7 +83,6 @@ static inline BOOL createRecord(int index, FileSectionEntry * data, EffectRecord
 
 // Address: 0x00036C20
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Loads shared effect records and increments their reference counts. The file
 // buffer is always freed, even when this effect id was already loaded.
 void LoadEffects(int id, void ** buf) {
@@ -134,7 +131,6 @@ void LoadEffects(int id, void ** buf) {
 
 // Address: 0x00036E60
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Retains the .bin and binds its model and sprite data to the shared records.
 void RetainEffectBin(int id, void ** buf) {
 	if (g_effectFileStates[id].loaded) { VirtualFree(*buf, 0, 0x8000); *buf = NULL; return; }
@@ -197,7 +193,6 @@ void ReleaseEffects(int id) {
 
 // Address: 0x000370A0
 // Status: matching
-// Quality: stand-in (the file chosen by ((id != 5) - 1 & 0x13) + 6)
 // Reads the effect files one step per call: the shared effect file 6 (or 25
 // for the id 5), then the file of the id, then the common sound effect file.
 BOOL FileManager::readEffect() {
@@ -205,7 +200,7 @@ BOOL FileManager::readEffect() {
 	case 0:
 		if (g_effectFileStates[6].loaded) goto loaded6;
 		{
-			int file = ((this->effectId != 5) - 1 & 0x13) + 6;
+			int file = this->effectId == 5 ? 25 : 6;
 			if (this->BeginReadFromPath(EffectFilePath(file, 0), (void **)&this->effectFileBuf)) this->effectState = 1;
 		}
 		break;
@@ -214,7 +209,7 @@ BOOL FileManager::readEffect() {
 		break;
 	case 2:
 		if (g_effectPaths[6][1] != 0) {
-			int file = ((this->effectId != 5) - 1 & 0x13) + 6;
+			int file = this->effectId == 5 ? 25 : 6;
 			if (this->BeginReadFromPath(EffectFilePath(file, 1), (void **)&this->effectFileBuf)) this->effectState = 3;
 		}
 		break;
@@ -331,7 +326,6 @@ void * FileManager::getStageObj(UINT kind, UINT y, UINT z) {
 
 // Address: 0x00037550
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Reads StgObj<n><m>.bin and .dat of one stage object file, one step per call:
 // every section becomes a table in the object (the .bin sections are relocated
 // where they need it, the .dat sections are the textures and the models, which

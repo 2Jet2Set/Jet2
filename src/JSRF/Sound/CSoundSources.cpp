@@ -10,9 +10,8 @@ The child 0xE9 starts at its constructor 0x001179F0 (CVoiceQueue.cpp).
 
 // Address: 0x001174D0
 // Status: matching
-// Quality: stand-in (the size cleared is the number 0x3CC, a sizeof of the members)
 CSoundSources::CSoundSources(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, 0x3CC);
+	memset(&this->reserved_MAYBE, 0, sizeof(CSoundSources) - sizeof(CActBase));
 	this->playingId = -1;
 }
 
@@ -24,7 +23,6 @@ CSoundSources::~CSoundSources() {
 
 // Address: 0x00117820
 // Status: matching
-// Quality: stand-in (a second counter always equal to i indexes the arrays, and the camera is read through a cast to CDrawBase)
 // Measures the distance of every source to the camera and sorts the numbers by it;
 // returns 0 when there is no camera. The arrays are indexed by the running count n (equal to i), which
 // gives the original induction pointer (order, with distances at -0x78) and store order.
@@ -48,28 +46,32 @@ int CSoundSources::SortSourcesByDistance() {
 
 // Address: 0x001178B0
 // Status: matching
-// Quality: stand-in (gotos from the two menu loops into the block of the sort test, for one copy of the stop)
 // Plays the sound of the nearest source while the camera is near it: full volume up to its
 // near distance, falling to silence at its far distance. Stops it when a mission menu
 // (the actions 0x11E6-0x1207) exists or no source is near.
 void CSoundSources::Exec0Default() {
 	CActBase * camera = g_lpActMan->GetAction(eACTID_PLAYERCAMERA_MIN);
 	if (camera != NULL && this->count != 0) {
-		eACTID id = eACTID_MISSIONWINDOWITEM_MAYBE_MIN;
-		do {
+		BOOL menu = FALSE;
+		eACTID id;
+		for (id = eACTID_MISSIONWINDOWITEM_MAYBE_MIN; (UINT)id <= 0x11F6; id = (eACTID)(id + 1)) {
 			if (g_lpActMan->GetAction(id) != NULL) {
-				goto stop;
+				menu = TRUE;
+				break;
 			}
-			id = (eACTID)(id + 1);
-		} while ((UINT)id <= 0x11F6);
-		id = eACTID_UNKNOWN_0x11F7_MIN;
-		do {
-			if (g_lpActMan->GetAction(id) != NULL) {
-				goto stop;
+		}
+		if (!menu) {
+			for (id = eACTID_UNKNOWN_0x11F7_MIN; (UINT)id <= 0x1207; id = (eACTID)(id + 1)) {
+				if (g_lpActMan->GetAction(id) != NULL) {
+					menu = TRUE;
+					break;
+				}
 			}
-			id = (eACTID)(id + 1);
-		} while ((UINT)id <= 0x1207);
-		if (this->SortSourcesByDistance()) {
+		}
+		if (menu) {
+			StopEffectStream();
+			this->playingId = -1;
+		} else if (this->SortSourcesByDistance()) {
 			float distance = this->distances[0];
 			SoundSource * source = &this->sources[this->order[0]];
 			float volume;
@@ -86,11 +88,10 @@ void CSoundSources::Exec0Default() {
 			if (volume > 0.0f) {
 				PlayStreamEffect(source->soundId);
 				this->playingId = source->soundId;
-				return;
+			} else {
+				StopEffectStream();
+				this->playingId = -1;
 			}
-stop:
-			StopEffectStream();
-			this->playingId = -1;
 		}
 	}
 }

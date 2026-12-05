@@ -16,7 +16,6 @@ inline BOOL IsRegionVisible(CStageRegions * regions, int id) {
 
 // Address: 0x0006C360
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Lists the sorted objects (type 1) of the visible regions by depth (radix
 // sort on the float bits) and returns the nearest depth.
 float StageBin::ListSorted() {
@@ -127,7 +126,6 @@ void CTalkRegistry::ClearTriggers() {
 
 // Address: 0x0006C6E0
 // Status: matching
-// Quality: stand-in (gotos into the bodies of if blocks that only shape the code)
 // Tests every trigger against every talk character's regions.
 void CTalkRegistry::calledDuringExec() {
 	for (TalkCharacterNode * character = this->characters; character != NULL; character = character->next) {
@@ -138,15 +136,14 @@ void CTalkRegistry::calledDuringExec() {
 				if (trigger->characterId == character->id) {
 					if (character->character.boundsOnly_MAYBE) {
 						if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
-							goto matched;
+							hit = TRUE;
 						}
 					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds2)) {
-						goto matched;
+						hit = TRUE;
 					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds) && !trigger->exclusive_MAYBE) {
-						goto matched;
+						hit = TRUE;
 					}
 					if (hit) {
-					matched:
 						trigger->character = character->id;
 						trigger->characterIndex = character->index;
 						break;
@@ -156,10 +153,10 @@ void CTalkRegistry::calledDuringExec() {
 				if (trigger->entering_MAYBE) {
 					if (character->character.boundsOnly_MAYBE) {
 						if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
-							goto entered;
+							hit = TRUE;
 						}
 					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds2)) {
-						goto entered;
+						hit = TRUE;
 					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
 						if (trigger->exclusive_MAYBE) {
 							hit = TRUE;
@@ -168,7 +165,6 @@ void CTalkRegistry::calledDuringExec() {
 					}
 				}
 				if (hit) {
-				entered:
 					trigger->entered_MAYBE = TRUE;
 					trigger->character = character->id;
 					trigger->characterIndex = character->index;

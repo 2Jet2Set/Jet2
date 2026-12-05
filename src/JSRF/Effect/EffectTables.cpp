@@ -10,7 +10,6 @@ own data comes out; EffectModels and EffectView follow.
 
 // Address: 0x00036760
 // Status: matching
-// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // Sets up effect directories and clears the shared ownership tables. The
 // 25-entry table is cleared by a counted loop (memset gives the wrong
 // register order for rep stosd).
@@ -20,16 +19,16 @@ void FileManager::SetupEffectDirectories() {
 	CacheCreateDirectory("D:\\Media\\Effect\\");
 	CacheCreateDirectory("D:\\Media\\Sounds\\");
 	CacheCreateDirectory("D:\\Media\\Sounds\\SE\\");
-	memset(g_effectSharedRecords, 0, 200); memset(g_effectFileStates, 0, 400);
+	memset(g_effectSharedRecords, 0, sizeof(g_effectSharedRecords)); memset(g_effectFileStates, 0, sizeof(g_effectFileStates));
 }
 
 // Address: 0x000367C0
 // Status: matching
 BOOL FileManager::initEffect(UINT id) {
-	((DWORD *)this)[1454] = id;
-	if (g_effectFileStates[id].loaded) { ((DWORD *)this)[1452] = 0xE; return TRUE; }
-	((DWORD *)this)[0x16C0 / 4 + id] = 1;
-	((DWORD *)this)[1455] = 0; ((DWORD *)this)[1452] = 0;
+	this->effectId = id;
+	if (g_effectFileStates[id].loaded) { this->effectState = 0xE; return TRUE; }
+	this->effectQueued[id] = 1;
+	this->effectSubState_MAYBE = 0; this->effectState = 0;
 	g_effectReadState_MAYBE = 7; return TRUE;
 }
 
@@ -39,11 +38,10 @@ BOOL FileManager::checkEffect(UINT id) { return g_effectFileStates[id].loaded; }
 
 // Address: 0x00036830
 // Status: matching
-// Quality: stand-in (an EffectFileState read as an array of DWORDs through a cast)
 void * FileManager::getEffect(UINT id, UINT y, UINT z) {
 	switch (y) {
 	case 0: return g_effectSharedRecords[g_effectRecordIds[id][z]].records;
-	case 1: return (void *)((DWORD *)&g_effectFileStates[id])[z];
+	case 1: return (void *)g_effectFileStates[id].textures[z];
 	}
 	return NULL;
 }

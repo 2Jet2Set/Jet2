@@ -99,13 +99,13 @@ void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 // Sets someSpeed to the vertical difference of the curve between two frames
 // Address: 0x00099E70
 // Status: matching
-// Quality: stand-in (the points held as aligned float arrays cast to D3DVECTOR)
+// Quality: stand-in (the curve points held as aligned D3DVECTOR4 and passed as D3DVECTOR through casts)
 void CPlayer::SetCurveSpeed() {
 	float step = 1.0f / this->riseFrames;
-	__declspec(align(16)) float points[2][4];
-	this->jumpCurve->GetPoint((D3DVECTOR *)points[0], (UINT)(this->phaseFrame - 1) * step);
-	this->jumpCurve->GetPoint((D3DVECTOR *)points[1], this->phaseFrame * step);
-	this->someSpeed = points[1][1] - points[0][1];
+	__declspec(align(16)) D3DVECTOR4 points[2];
+	this->jumpCurve->GetPoint((D3DVECTOR *)&points[0], (UINT)(this->phaseFrame - 1) * step);
+	this->jumpCurve->GetPoint((D3DVECTOR *)&points[1], this->phaseFrame * step);
+	this->someSpeed = points[1].y - points[0].y;
 }
 
 // Starts the landing animation chosen by the height of the fall
@@ -137,7 +137,7 @@ void CPlayer::StartLanding() {
 		break;
 	}
 	}
-	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 7, 0);
+	g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 7, 0);
 	NextState(state);
 }
 
@@ -170,25 +170,14 @@ void CPlayer::SetAirTurn() {
 	this->pitch = turn;
 }
 
-// The copies of the two loaded floats and the int flag are not meaningful; they are what makes the
-// compiler load the stats limit first in the sum (fld s->airAccel; fadd speedForwards).
-// Plain source gives the operands the other way round.
 // Address: 0x0009A030
 // Status: matching
-// Quality: stand-in (dead copies of the loaded floats that only order the operands)
 void CPlayer::AccelerateWhileHeld() {
-	float heldRaw = StickMagnitude();
-	float speedRaw = this->speedForwards;
-	PlayerStats * s;
-	float heldCopy = heldRaw;
-	float speedCopy = speedRaw;
-	float held = heldCopy;
-	s = this->stats;
-	int slower = speedCopy < s->airAccel;
-	if (slower && held > 0.2f) {
-		this->speedForwards = s->airAccel + this->speedForwards;
-		if (s->airAccel < this->speedForwards) {
-			this->speedForwards = s->airAccel;
+	float held = StickMagnitude();
+	if (this->speedForwards < this->stats->airAccel && held > 0.2f) {
+		this->speedForwards += this->stats->airAccel;
+		if (this->stats->airAccel < this->speedForwards) {
+			this->speedForwards = this->stats->airAccel;
 		}
 	}
 }
@@ -515,7 +504,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	this->minAirComboTime_MAYBE = 0;
 	this->maxAirComboTime_MAYBE = 0;
 	if (flags & 1) {
-		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 6, 0);
+		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 6, 0);
 		float speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
 		if (speed > this->stats->move[0].trickJumpThresh && (flags & 0x20)) {
 			this->consecutiveAirTricks_MAYBE = 1;
@@ -532,7 +521,7 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 			this->airAnim = 0x6A;
 			playLongVoice();
 			this->consecutiveAirTricks_MAYBE = 1;
-			g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 3, 0);
+			g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 3, 0);
 		} else {
 			switch (this->currentAnimation) {
 			case 0x18:

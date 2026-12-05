@@ -17,7 +17,7 @@ called with ecx = the action, so they are members.
 
 // A pair of a bank id and a sound id: the voice lines
 struct BankSound {
-	UINT id;
+	int  id;
 	UINT index;
 };
 extern BankSound g_voiceLineSounds[];

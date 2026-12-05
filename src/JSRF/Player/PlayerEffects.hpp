@@ -67,7 +67,7 @@ struct RibbonVertex {
 };
 
 struct CSkateRibbon : CActBase {
-	RibbonSegment  current[2];       // 0x44, per side the two points of the player now
+	D3DVECTOR      current[2][2];    // 0x44, per side the two points of the player now
 	CVertexBuffer * buffers[2];       // 0x74, one per side
 	RibbonSegment  segments[2][120]; // 0x7C
 	int                alphas[2][120][2]; // 0x16FC, per sample the alpha of a and b
@@ -103,7 +103,7 @@ struct CFadingRibbon : CActBase {
 };
 
 struct CSkateRibbonAlt_MAYBE : CActBase {
-	RibbonSegment  current[2];       // 0x44, per side the two points of the player now
+	D3DVECTOR      current[2][2];    // 0x44, per side the two points of the player now
 	CVertexBuffer * buffers[2];       // 0x74, one per side
 	RibbonSegment  segments[2][120]; // 0x7C
 	int                alphas[2][120][2]; // 0x16FC, per sample the alpha of a and b

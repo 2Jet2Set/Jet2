@@ -23,6 +23,15 @@ struct PlayerAngles {
 };
 
 // The destructor is the only virtual function: the vtable has one slot
+// The header of the people file (FileGet(eFILETYPE_PEOPLE, 0, 0, 0))
+struct PeopleFileHeader {
+	Progress ** objects;             // 0x00
+	BYTE        pad_0x04[0x18 - 0x04];
+	short **    variantAnimations;   // 0x18
+	DWORD       unused_0x1C;
+	short **    sharedAnimations;    // 0x20
+};
+
 struct CPlayerSnapshot {
 	virtual ~CPlayerSnapshot();                         // 0x000C3D70
 	UINT             count;         // 0x04, players found

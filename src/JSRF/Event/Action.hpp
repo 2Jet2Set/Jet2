@@ -298,7 +298,7 @@ struct SDrawFuncArgs {
 	int      arg1;
 	int      arg2;
 };
-extern SDrawFuncArgs drawFuncArgs[15]; // the draw passes CActMan::drawMany runs per camera
+extern SDrawFuncArgs drawFuncArgs[14]; // the draw passes CActMan::drawMany runs per camera
 
 // Base class of objects serving as the head of a tree of objects to draw
 // recursively
@@ -392,7 +392,6 @@ enum eGLOBAL {
 	eGLOBAL_CNT                            = 461
 };
 
-// Layout: stand-in (a pack pragma opened ahead of CActMan and never closed, so it packs every struct declared after this header)
 struct CActMan {
 	char         unknown0x4[4];
 	unsigned     m_musashiWindow;

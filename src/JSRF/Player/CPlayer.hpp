@@ -25,9 +25,9 @@ same way PickupList does.
 #include "../Mission/RacePathManager.hpp"
 struct TeleporterMember;
 struct SectionRegion;
+struct ChallengeMember;
 
 struct ComboList;
-struct TrianglePlane;
 struct GrindPath;
 struct ObjectGrindPathNode;
 
@@ -509,7 +509,7 @@ struct CPlayer : CPlayerBase {
 	D3DVECTOR startPosition; // 0x404, position saved by SaveStart
 	int       startAngles[3]; // 0x410, angles saved by SaveStart
 	int       startSection; // 0x41C, race section saved by SaveStart
-	void *    challengeRegionMember; // 0x420
+	ChallengeMember * challengeRegionMember; // 0x420
 	int       ballRibbonOn; // 0x424
 	eACTID    ballRibbon; // 0x428
 	int       ribbonsOn; // 0x42C
@@ -524,7 +524,7 @@ struct CPlayer : CPlayerBase {
 	int       tagMenuShown; // 0x458
 	int       markOverlayShown; // 0x45C
 	int       markOverlayId; // 0x460
-	struct TagOutline * tagOutline; // 0x464, outline of the tag being sprayed
+	struct TagPointBlock * tagOutline; // 0x464, outline of the tag being sprayed (its transformed points)
 	int       outlineTagId; // 0x468
 	struct TagData * backTag; // 0x46C, the tag on the player's back
 	int       bumped; // 0x470
@@ -641,13 +641,13 @@ struct CPlayer : CPlayerBase {
 	ObjectGrindPathNode *   railObjectPath; // 0xB60, the rail ground on (object)
 	UINT      wallrideTimer; // 0xB64
 	int       savedPitch; // 0xB68
-	TrianglePlane * lastWallPlane; // 0xB6C
+	CollisionPlane * lastWallPlane; // 0xB6C
 	CollisionPlane wallPlane_MAYBE; // 0xB70
 	float     contactRatio; // 0xB90
 	int       handplantHeld; // 0xB94
 	int       halfpipeSkating_MAYBE; // 0xB98
 	int       handplantPhase; // 0xB9C
-	int       handplantFrames; // 0xBA0
+	UINT      handplantFrames; // 0xBA0
 	int       handplantAngleY; // 0xBA4
 	int       lastAngleFromUp; // 0xBA8
 	int       pipeBackHeading; // 0xBAC
@@ -895,8 +895,8 @@ struct CPlayer : CPlayerBase {
 	void  PathNormalIndex(D3DVECTOR * out, GrindPathNode * points, int index, int count);
 	int   Yaw(D3DVECTOR * v);
 	int   Elevation(D3DVECTOR * v);
-	BOOL  IsSamePlane(struct TrianglePlane * a, struct TrianglePlane * b, D3DVECTOR * points);
-	BOOL  AllBehindPlane(struct TrianglePlane * plane, D3DVECTOR * points, UINT count);
+	BOOL  IsSamePlane(CollisionPlane * a, CollisionPlane * b, D3DVECTOR * points);
+	BOOL  AllBehindPlane(CollisionPlane * plane, D3DVECTOR * points, UINT count);
 	void  ContactPush(D3DVECTOR * out, struct CollisionContact * contact);
 	void  PushOut2(D3DVECTOR * out, struct CollisionContact * contacts);
 	void  SumPushes(D3DVECTOR * out, struct CollisionContact * contacts, UINT count);
@@ -905,7 +905,7 @@ struct CPlayer : CPlayerBase {
 	void  CreateUpEffect();
 	void  SetCameraFade_MAYBE(UINT colour, float step);
 	UINT  ParentNodeFlags();
-	int   HeadingOnPlane(struct TrianglePlane * plane);
+	int   HeadingOnPlane(CollisionPlane * plane);
 	BOOL  MoveStateInSomeRange();
 	BOOL  movementStateInSomeRange();
 	BOOL  StateInSomeRange();
@@ -955,12 +955,12 @@ struct CPlayer : CPlayerBase {
 	void  AddStageQueries();
 	BOOL  FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE);
 	BOOL  FindWall(D3DVECTOR * point, D3DVECTOR * from);
-	BOOL  FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int unused);
+	BOOL  FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int * angles);
 	BOOL  HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * from);
 	void  MapBetweenTriangles(D3DVECTOR * out, D3DVECTOR * a, D3DVECTOR * b, D3DVECTOR * p);
 	int   TriangleTurn(D3DVECTOR * a, D3DVECTOR * b, int * angles);
 	UINT  DropSteepContacts(struct CollisionContact * contacts, UINT count);
-	void  PushOut(D3DVECTOR * out, struct CollisionContact * contacts, UINT count, struct TrianglePlane * plane);
+	void  PushOut(D3DVECTOR * out, struct CollisionContact * contacts, UINT count, CollisionPlane * plane);
 	void  QueueCylinder();
 	UINT  SphereContactKind();
 	BOOL  CylinderHitsStage();
@@ -995,7 +995,7 @@ struct CPlayer : CPlayerBase {
 	UINT  SweepBody(D3DVECTOR * from, D3DVECTOR * to, struct CollisionContact * contacts, UINT count, UINT mask, float radius);
 	int   FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR * from, struct CollisionPlane * plane);
 	void  FindFreePlace(D3DVECTOR * position, int * angles);
-	BOOL  FindRailAhead(D3DVECTOR * point, int unused, D3DVECTOR * from);
+	BOOL  FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from);
 	BOOL  FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles);
 	BOOL  LandOnGrindSurface();
 	int   MoveAlongWall(D3DVECTOR * out);

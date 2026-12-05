@@ -191,7 +191,6 @@ void CGraffitiEditor::DrawListDefault(unsigned phase) {
 
 // Address: 0x00125100
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the default tag read twice and the tail written out per case)
 // The editor: loads the five selected tags (state 0x16), opens with the camera (0x14, 0x15),
 // lets the player pick a tag of a size (3, the tags of the save data) or a custom one (the
 // pages of slotGood), loads it (0xC-0xE) and edits it (4), then saves the five tags to their
@@ -241,8 +240,8 @@ void CGraffitiEditor::Exec0Default() {
 				int found = menu->LoadCustomTag(TRUE, menu->tags[0].selected[menu->variant]);
 				this->loading = TRUE;
 				if (found == 0) {
-					int tag = g_defaultTags[0];
-					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0]);
+					int tag = g_defaultTags[0][0];
+					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0][0]);
 					menu->tags[0].custom[0] = FALSE;
 					menu->tags[0].selected[0] = tag;
 					this->loading = FALSE;
@@ -265,8 +264,8 @@ void CGraffitiEditor::Exec0Default() {
 				int found = menu->LoadCustomTag(TRUE, menu->tags[0].selected[menu->variant]);
 				this->loading = TRUE;
 				if (found == 0) {
-					int tag = g_defaultTags[1];
-					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[1]);
+					int tag = g_defaultTags[0][1];
+					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0][1]);
 					menu->tags[0].custom[1] = FALSE;
 					menu->tags[0].selected[1] = tag;
 					this->loading = FALSE;
@@ -288,8 +287,8 @@ void CGraffitiEditor::Exec0Default() {
 				int found = menu->LoadCustomTag(TRUE, menu->tags[0].selected[menu->variant]);
 				this->loading = TRUE;
 				if (found == 0) {
-					int tag = g_defaultTags[2];
-					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[2]);
+					int tag = g_defaultTags[0][2];
+					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0][2]);
 					menu->tags[0].custom[2] = FALSE;
 					menu->tags[0].selected[2] = tag;
 					this->loading = FALSE;
@@ -311,8 +310,8 @@ void CGraffitiEditor::Exec0Default() {
 				int found = menu->LoadCustomTag(TRUE, menu->tags[0].selected[menu->variant]);
 				this->loading = TRUE;
 				if (found == 0) {
-					int tag = g_defaultTags[3];
-					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[3]);
+					int tag = g_defaultTags[0][3];
+					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0][3]);
 					menu->tags[0].custom[3] = FALSE;
 					menu->tags[0].selected[3] = tag;
 					this->loading = FALSE;
@@ -334,8 +333,8 @@ void CGraffitiEditor::Exec0Default() {
 				int found = menu->LoadCustomTag(TRUE, menu->tags[0].selected[menu->variant]);
 				this->loading = TRUE;
 				if (found == 0) {
-					int tag = g_defaultTags[4];
-					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[4]);
+					int tag = g_defaultTags[0][4];
+					FileQueue(eFILETYPE_MARKTEX, g_defaultTags[0][4]);
 					menu->tags[0].custom[4] = FALSE;
 					menu->tags[0].selected[4] = tag;
 					this->loading = FALSE;
@@ -381,7 +380,7 @@ void CGraffitiEditor::Exec0Default() {
 			if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
 				menu->cameraFrame = 298.0f;
 				menu->skipCamera = 1;
-				((CCharacterGrid *)menu)->PlayMenuSound(0);
+				menu->PlayMenuSound(0);
 			}
 		}
 		if (menu->padState != 0) {
@@ -510,7 +509,7 @@ void CGraffitiEditor::Exec0Default() {
 	}
 	case 0x12:
 		if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
-			((CCharacterGrid *)menu)->PlayMenuSound(0);
+			menu->PlayMenuSound(0);
 			this->state = 0x11;
 		}
 		break;
@@ -660,4 +659,4 @@ void CGraffitiEditor::Exec0Default() {
 	this->ShowListEntries();
 }
 
-extern int g_defaultTags[5];
+extern int g_defaultTags[4][5];

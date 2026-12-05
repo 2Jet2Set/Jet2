@@ -15,7 +15,6 @@ void CSoundTrail::Exec1Default() {
 
 // Address: 0x000DA710
 // Status: matching
-// Quality: stand-in (the point stored into the part's sphere through a cast to D3DVECTOR)
 // Registers the points near the player as colliders, and while the trail is
 // laid takes the next point and tests the segment from it, turned by a random
 // angle and 40 units long, against the stage.

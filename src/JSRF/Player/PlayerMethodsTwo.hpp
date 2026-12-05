@@ -26,14 +26,6 @@ int xyToAngle(float x, float y);
 // stack)
 // A race line from two points, the other way round than MakeSegment (cdecl)
 
-// The outline of a tag (TagData::+0xAC, 0x50 bytes: five vertices and a
-// normal), as CPlayer::tagOutline points to it while spraying
-struct TagOutline {
-	D3DVECTOR points[5]; // 0x00
-	D3DVECTOR normal;    // 0x3C
-	DWORD     pad_0x48[2];
-};
-
 // The id bits of the parts of the player's sphere collider (g_sphereColliderPartIds)
 extern UINT g_sphereColliderPartIds[];
 

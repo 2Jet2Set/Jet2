@@ -16,7 +16,6 @@ static ColliderSphere g_flickerSphere = { &g_flickerSpherePart, 1, { 0.0f, 0.0f,
 
 // Address: 0x000D0680
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0x13, 0, 0);
 	this->model1 = file->models[14];
@@ -29,7 +28,7 @@ CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 	this->fade = 1.0f;
 	this->index = 0;
 	this->angle = 0;
-	*(DWORD *)&g_flickerSphere.bounds.w = *(DWORD *)((BYTE *)this->model1->secondMesh + 0x60);
+	g_flickerSphere.bounds.w = this->model1->secondMesh->sphere.w;
 	this->query.collider = g_collisionManager.createColliderSphere(&g_flickerSphere);
 	this->query.mask1 = 0x40;
 	this->query.mask2 = 1;
@@ -51,7 +50,6 @@ CFlickerEffect::~CFlickerEffect() {
 
 // Address: 0x000D0800
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Plays the animation, flickers the texture of the second model and keeps the
 // collider at the radius that the scale gives while the effect is bright.
 void CFlickerEffect::Exec0Default() {
@@ -59,9 +57,9 @@ void CFlickerEffect::Exec0Default() {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	}
-	BoneSample out;
-	SampleBonePose(this->animation, this->frame, 0, (AnimPose *)&out);
-	this->scale = out.scale;
+	AnimPose out;
+	SampleBonePose(this->animation, this->frame, 0, &out);
+	this->scale = out.scale.x;
 	if ((float)this->animation->frames - 15.0f <= this->frame) {
 		this->fade -= (1.0f / 30.0f);
 	}

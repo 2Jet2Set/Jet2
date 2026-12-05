@@ -268,7 +268,6 @@ void CPlayer::UpdateGrindFrame() {
 // written as one || condition the block goes to the end of the function.
 // Address: 0x000982B0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 int CPlayer::UpdateGrind() {
 	if (this->dead != 0) {
 		this->skipRailSearch_MAYBE = 1;
@@ -414,7 +413,7 @@ done:
 	} else {
 		this->grindTrickFrames_MAYBE = 12;
 	}
-	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 1, this->speedForwards);
+	g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 1, this->speedForwards);
 	return 1;
 }
 

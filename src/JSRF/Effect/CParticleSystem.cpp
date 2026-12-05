@@ -69,7 +69,6 @@ static inline void setEndParams(CParticleSystem * system, ParticleParams params)
 
 // Address: 0x00060CB0
 // Status: matching
-// Quality: stand-in (the derived part cleared with a bare 0x1558 - 0x44 where sizeof belongs)
 // Both sets of settings go through one 0x66C stack temporary: the by-value
 // parameter of an inline helper (setStartParams, setEndParams). A block-scope
 // copy gives the same code but is 8-byte aligned in the frame, which moves
@@ -79,7 +78,7 @@ static inline void setEndParams(CParticleSystem * system, ParticleParams params)
 // The settings are changed: kind 1 becomes kind 2. The count of particles is
 // capped at what the settings need at most.
 CParticleSystem::CParticleSystem(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, ParticleParams * settings, ParticleParams * endSettings, int size) : CActBase(lpParent, ActID, ActFlag) {
-	memset(&reserved_MAYBE, 0, 0x1558 - 0x44);
+	memset(&reserved_MAYBE, 0, sizeof *this - sizeof(CActBase));
 	int count = settings->count;
 	params.count = count;
 	int needed = ((settings->trailLength + 1) * settings->life * settings->emitRate) / 60 + 1;
@@ -422,7 +421,6 @@ void CParticleSystem::CollectVisible() {
 
 // Address: 0x0005F6B0
 // Status: matching
-// Quality: stand-in (the arrays allocated and cleared with bare element sizes (4, 12, 16, 0x90, 32, 0x50) where sizeof belongs)
 // Gives the system its number and allocates the arrays of its particles,
 // zeroed; which arrays there are depends on the way the quads are drawn
 // (kind 0 and 1 also make the CMGameGL buffer at 0x48).
@@ -436,36 +434,36 @@ void CParticleSystem::Allocate() {
 	if (id < 0) {
 		g_systemCounter = 0;
 	}
-	this->particles = (Particle * *)operator new(this->params.count * 4);
-	memset(this->particles, 0, this->params.count * 4);
-	this->previousPositions = (D3DVECTOR *)operator new(this->params.count * 12);
-	memset(this->previousPositions, 0, this->params.count * 12);
-	this->previousRadii = (float *)operator new(this->params.count * 4);
-	memset(this->previousRadii, 0, this->params.count * 4);
+	this->particles = (Particle * *)operator new(this->params.count * sizeof(Particle *));
+	memset(this->particles, 0, this->params.count * sizeof(Particle *));
+	this->previousPositions = (D3DVECTOR *)operator new(this->params.count * sizeof(D3DVECTOR));
+	memset(this->previousPositions, 0, this->params.count * sizeof(D3DVECTOR));
+	this->previousRadii = (float *)operator new(this->params.count * sizeof(float));
+	memset(this->previousRadii, 0, this->params.count * sizeof(float));
 	switch (this->params.kind) {
 	case 0:
 		g_pMGameGLInterface->CreateBuffers(0x42, this->params.count, 0, 0, &this->vertexBuffer);
-		this->points = (PointVertex *)operator new(this->params.count * 16);
-		memset(this->points, 0, this->params.count * 16);
+		this->points = (PointVertex *)operator new(this->params.count * sizeof(PointVertex));
+		memset(this->points, 0, this->params.count * sizeof(PointVertex));
 		break;
 	case 1:
 		g_pMGameGLInterface->CreateBuffers(0x142, this->params.count * 6, 0, 0, &this->vertexBuffer);
-		this->triangleVertices = (TriangleVertex *)operator new(this->params.count * 0x90);
-		memset(this->triangleVertices, 0, this->params.count * 0x90);
+		this->triangleVertices = (TriangleVertex *)operator new(this->params.count * 6 * sizeof(TriangleVertex));
+		memset(this->triangleVertices, 0, this->params.count * 6 * sizeof(TriangleVertex));
 		break;
 	case 2:
-		this->quadVertices = (QuadVertex *)operator new(this->params.count * 32);
-		memset(this->quadVertices, 0, this->params.count * 32);
-		this->quadCorners = (QuadCorner *)operator new(this->params.count * 0x50);
+		this->quadVertices = (QuadVertex *)operator new(this->params.count * sizeof(QuadVertex));
+		memset(this->quadVertices, 0, this->params.count * sizeof(QuadVertex));
+		this->quadCorners = (QuadCorner *)operator new(this->params.count * 4 * sizeof(QuadCorner));
 		break;
 	}
-	this->sortKeys = (float *)operator new(this->params.count * 4);
-	memset(this->sortKeys, 0, this->params.count * 4);
-	this->sortOrder = (int *)operator new(this->params.count * 4);
-	memset(this->sortOrder, 0, this->params.count * 4);
-	this->windFactors = (float *)operator new(this->params.count * 4);
-	memset(this->windFactors, 0, this->params.count * 4);
-	this->coordOffsets = (float *)operator new(this->params.count * 12);
+	this->sortKeys = (float *)operator new(this->params.count * sizeof(float));
+	memset(this->sortKeys, 0, this->params.count * sizeof(float));
+	this->sortOrder = (int *)operator new(this->params.count * sizeof(int));
+	memset(this->sortOrder, 0, this->params.count * sizeof(int));
+	this->windFactors = (float *)operator new(this->params.count * sizeof(float));
+	memset(this->windFactors, 0, this->params.count * sizeof(float));
+	this->coordOffsets = (float *)operator new(this->params.count * sizeof(D3DVECTOR));
 	this->baseFrames = (BYTE *)operator new(this->params.count);
 	memset(this->baseFrames, 0, this->params.count);
 	this->fadeNear = 800.0f;
@@ -639,7 +637,6 @@ void CParticleSystem::Exec0FreezeCam() {
 
 // Address: 0x0005FDB0
 // Status: matching
-// Quality: stand-in (a zero written as (0.0f * -1.0f) for its sign, where the other cases show result.z * -1.0f)
 // Returns by value (hidden result pointer first). A vector perpendicular to (a, b, c) in the plane of two of its non-zero
 // components, normalized.
 D3DVECTOR CParticleSystem::Perpendicular(D3DVECTOR v) {
@@ -657,7 +654,7 @@ D3DVECTOR CParticleSystem::Perpendicular(D3DVECTOR v) {
 		result.z = v.x / v.z * -1.0f;
 	} else if (v.x != 0.0f) {
 		result.y = 1.0f;
-		result.x = v.y / v.x * (0.0f * -1.0f); // the literal -0.0f: VC7 folds a written -0.0f to +0.0
+		result.x = v.y / v.x * (result.z * -1.0f); // result.z is still 0 here: a product with -0.0
 		result.z = 0.0f;
 	}
 	vNormalized(&result, &result);
@@ -1108,7 +1105,6 @@ void CEffectManager::SetBlend(int handle, float factor) {
 
 // Address: 0x00060A40
 // Status: matching
-// Quality: stand-in (the sizes of the system and its arrays as bare numbers (0x1558, 0xB5, 12, 0x10, 0x18, 0x70) where sizeof belongs)
 // One result and one return: returns from the cases move the result to ecx and
 // the count load ahead of the division.
 // The size of the system the settings make: the object, a part per particle
@@ -1120,16 +1116,16 @@ int CEffectManager::SystemSize(ParticleParams * settings) {
 	if ((int)settings->count < n) {
 		n = settings->count;
 	}
-	int size = n * 0xB5 + 0x1558 + settings->trailLength * 12;
+	int size = n * (sizeof(Particle *) + sizeof(Particle) + 2 * sizeof(D3DVECTOR) + 3 * sizeof(float) + sizeof(int) + sizeof(BYTE)) + sizeof(CParticleSystem) + settings->trailLength * sizeof(D3DVECTOR);
 	switch (settings->kind) {
 	case 0:
-		size += n * 0x10;
+		size += n * sizeof(PointVertex);
 		break;
 	case 1:
-		size += n * 0x18;
+		size += n * sizeof(TriangleVertex);
 		break;
 	case 2:
-		size += n * 0x70;
+		size += n * (sizeof(QuadVertex) + 4 * sizeof(QuadCorner));
 		break;
 	}
 	return size;
@@ -1411,7 +1407,6 @@ CParticleSystem::~CParticleSystem() {
 
 // Address: 0x00062520
 // Status: matching
-// Quality: stand-in (the particle's angles written through raw byte offsets 0x38 to 0x40, and the trail size as a bare 12)
 // Two vDist calls, one per branch, let VC7 hoist the shared `lea ecx` of the
 // position above the test (one call with a selected pointer loads it last).
 // vNormalized is written at the end of each of the three branches: VC7 merges
@@ -1549,7 +1544,7 @@ int CParticleSystem::EmitParticle() {
 		this->particles[index]->life = this->params.life;
 	}
 	if (this->particles[index]->trailLength > 0) {
-		this->particles[index]->trail = (D3DVECTOR *)operator new(this->particles[index]->trailLength * 12);
+		this->particles[index]->trail = (D3DVECTOR *)operator new(this->particles[index]->trailLength * sizeof(D3DVECTOR));
 		for (int i = 0; i < this->particles[index]->trailLength; i++) {
 			this->particles[index]->trail[i] = position;
 		}
@@ -1567,15 +1562,15 @@ int CParticleSystem::EmitParticle() {
 			this->baseFrames[index] = 0;
 		}
 	}
-	for (int offset = 0x38; offset <= 0x40; offset += 4) {
+	for (int i = 0; i <= 2; i++) {
 		if (this->params.randomAngle != 0) {
 			g_particleRandom = (USHORT)(int)(g_fRng.get() * 360.0f);
 			if (g_particleRandom >= 0x168) {
 				g_particleRandom = 0x167;
 			}
-			*(float *)((BYTE *)this->particles[index] + offset) = (float)g_particleRandom;
+			this->particles[index]->angles[i] = (float)g_particleRandom;
 		} else {
-			*(float *)((BYTE *)this->particles[index] + offset) = 0.0f;
+			this->particles[index]->angles[i] = 0.0f;
 		}
 	}
 	for (int i = 0; i < 3; i++) {
@@ -1827,7 +1822,6 @@ void CParticleSystem::Exec0Default() {
 
 // Address: 0x00063760
 // Status: matching
-// Quality: stand-in (a doubled cast (BYTE * *)(BYTE * *) and the copy size as a bare n * 16)
 // The ring-buffer slot is an if/else (ternary) on `t + trailNext`, which puts
 // the trail length in ecx for the whole loop body; the first trail loop
 // multiplies by `t + 1`, which VC7 strength-reduces to its own counter
@@ -1909,8 +1903,8 @@ void CParticleSystem::DrawKind0() {
 				}
 			}
 		}
-		this->vertexBuffer->LockVertices((BYTE * *)(BYTE * *)&data, 0x20);
-		memcpy(data, this->points, n * 16);
+		this->vertexBuffer->LockVertices((BYTE * *)&data, 0x20);
+		memcpy(data, this->points, n * sizeof(PointVertex));
 		this->vertexBuffer->UnlockVertices();
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);
@@ -1943,7 +1937,6 @@ static inline void setTrailVertex(CParticleSystem * system, int n, D3DVECTOR * p
 
 // Address: 0x00063BA0
 // Status: matching
-// Quality: stand-in (the vertex stride passed as a bare 0x20 where sizeof belongs)
 // Both trail branches share the colour temporary. Keeping it outside the
 // branches lets the compiler reuse its integer-conversion stack slot; a
 // separate temporary in each loop allocates different slots.
@@ -2041,7 +2034,7 @@ void CParticleSystem::DrawKind1() {
 			}
 		}
 		g_effectQuads->RefillCopy((const DWORD *)this->quadCorners, n);
-		g_effectQuads->FillQuads((const QuadDesc *)this->quadVertices, n, 0x20);
+		g_effectQuads->FillQuads((const QuadDesc *)this->quadVertices, n, sizeof(QuadVertex));
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);
 			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->params.textureKey));
@@ -2052,7 +2045,6 @@ void CParticleSystem::DrawKind1() {
 
 // Address: 0x00064170
 // Status: matching
-// Quality: stand-in (the particle passed as its position through a cast, and the copy size as a bare n * 0x90)
 // The frame: `size` has three floats (one per axis of ParticleCoord) though
 // two are filled; one `point` serves both trail loops; the trail counter is
 // set to 0 in each branch; the first trail loop multiplies by `j + 1` (VC7's
@@ -2135,9 +2127,9 @@ void CParticleSystem::DrawKind2() {
 				ScaleY(size[1]);
 				TransformNormal(&corners[2].x, &g_unitQuadOffsets[2].x);
 				TransformNormal(&corners[3].x, &g_unitQuadOffsets[3].x);
-				MakeQuadFromAxes(this->triangleVertices + n * 6, (D3DVECTOR *)p, corners, colour);
+				MakeQuadFromAxes(this->triangleVertices + n * 6, &p->position, corners, colour);
 			} else {
-				MakeQuad(this->triangleVertices + n * 6, (D3DVECTOR *)p, t, size[0], size[1], colour);
+				MakeQuad(this->triangleVertices + n * 6, &p->position, t, size[0], size[1], colour);
 			}
 			if (this->params.frameColumns) {
 				SetTriangles(n, index);
@@ -2208,7 +2200,7 @@ void CParticleSystem::DrawKind2() {
 		PopMatrix();
 		float * data;
 		this->vertexBuffer->LockVertices((BYTE * *)&data, 0x20);
-		memcpy(data, this->triangleVertices, n * 0x90);
+		memcpy(data, this->triangleVertices, n * 6 * sizeof(TriangleVertex));
 		this->vertexBuffer->UnlockVertices();
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);

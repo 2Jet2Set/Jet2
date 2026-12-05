@@ -5,7 +5,7 @@ FileManager's enemy free function and the event file readers.
 #include <string.h>
 #include "FileTypeReaders.hpp"
 #include "../Event/ActSequence.hpp"
-#include "../Player/PlayerPartSettings.hpp"   // PlayerPartSettings
+#include "../Player/PlayerPartSettings.hpp"   // PlayerPart
 #include "../Core/CTextureSlots.hpp"
 
 void freeCurrentFile();
@@ -1001,7 +1001,7 @@ static void ConfigureSecondaryModels(EventInfo * info) {
 			CClothGrid_MAYBE * owned = new CClothGrid_MAYBE((Progress *)info->clothModels[i]);
 			info->clothGrids[i] = owned;
 			owned->MakeGrid();
-			PlayerPartSettings * record = (PlayerPartSettings *)((BYTE *)info->binData + 0x1648 + i * sizeof(PlayerPartSettings));
+			PlayerPart * record = (PlayerPart *)((BYTE *)info->binData + 0x1648 + i * sizeof(PlayerPart));
 			if (record->shown != 0) {
 				owned->gravity = record->gravity;
 				owned->velocityScale = record->velocityScale;

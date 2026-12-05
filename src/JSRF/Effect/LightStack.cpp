@@ -1,8 +1,4 @@
-// CompileFlags: /Ogityb2 /GF /GX /Gy
-// Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
 /* JSRF Decompilation: JSRF/Effect/LightStack.cpp
-This object alone is built with /Ob2 (docs/building.md): it is what inlines ~Progress into the scalar deleting
-destructor and keeps the out-of-line copy, and every other function here is the same under it.
 Object 0x00044940-0x0004A694: the sun lens-flare action
 CLensFlare and CSunFlareSpawner, which creates it; LightStack, the stack
 of light settings; CXboxSaveManager, the memory-unit save file code; Progress

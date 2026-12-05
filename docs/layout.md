@@ -439,6 +439,9 @@ of the first partition and has to keep its key, so the stand-ins behind SseHelpe
   and their places count. With d3d8.h's two buffer methods and two texture releases at the top of MGameGL's list, the
   image's keepers move in five other places, so the unit has copies of its own further down (a stand-in). The places of
   the two `Direct3D::Check` methods don't matter there.
+  d3d8.h's D3DDevice_SetRenderState and D3DDevice_SetTextureStageState give MGameGL's state setters byte for byte, but
+  their 4361 copies (36 and 11 relocations) join the top of the list and move keepers across the image, so MGameGL writes
+  the setters out.
 
 To check a model against the real thing, break Link.Exe at the `qsort` in 0x4487D0 and read the array before and
 after. A `/verbose` link lists each fold with the survivor first, and names a folded `??_G` by its `??_E` alias.
@@ -584,7 +587,9 @@ data note is read from the `data` rows of `match.py UNIT --json`.
   `= { 0 }`, `static` ones too) keeps definition order. A class with a constructor can't take one, and a global made by
   a dynamic initializer comes behind its object's explicit zeros. Two zeroed `BYTE x[22]` lie 24 bytes apart, and the
   two 16-character save names, into which the code writes 12 characters each, lie 0x20 apart with the next word 0x20
-  behind the second. A global with only an empty destructor gets no `.data`.
+  behind the second. A zeroed array starts on 8 even when its elements need 4, so four bytes between two arrays are
+  alignment, and an array that starts 4 bytes behind a word is in one struct with it (the colour picker's cursor,
+  0x259008). A global with only an empty destructor gets no `.data`.
 - Under a precompiled header (`/Yu`), plain definitions come out in reverse definition order whatever their names, with
   0x40-byte tables still on 8 (D3D's globals.cpp and vshader.cpp, with `// Pch: segments.h`; [Flags](building.md#flags)).
 - A static places its object's `.bss`, up to the next object's static or alignment. MUSASHI's block from 0x264C14 is

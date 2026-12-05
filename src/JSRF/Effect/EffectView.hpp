@@ -128,25 +128,4 @@ extern char * g_titleFileNames[6];
 extern char * logoFilenames[6];
 UINT getTalkEventMappingIndex(UINT id);
 
-// The entries of the playdemo file (the same layout as EndingEntry of
-// FileTypeReaders.hpp, which cannot be included here)
-// Layout: stand-in (a second copy of EndingEntry's layout under other names, made because the header cannot be included)
-struct PlaydemoPart {
-	BYTE   pad_0x00[0x2C];
-	void * dataPointer;  // set to &data
-	BYTE   pad_0x30[4];
-	BYTE   data;
-};
-struct PlaydemoTexture {
-	BYTE   pad_0x00[0xC];
-	void * cameraMotion;  // an offset, then a pointer, relocated by RelocateCameraMotion
-	BYTE   pad_0x10[0x30 - 0x10];
-};
-struct PlaydemoEntry {
-	BYTE   pad_0x00[4];
-	PlaydemoPart *    parts[4];     // 0x04
-	PlaydemoTexture * textures;     // 0x14
-	UINT                  textureCount; // 0x18
-};
-
 #endif

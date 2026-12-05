@@ -16,10 +16,16 @@ enum Channel {
 	CHANNEL_ALL = 4
 };
 
+// A working copy of one channel of the ramp and the channel it was taken from.
+struct RampCopy {
+	BYTE * channel;
+	BYTE   entries[256];
+};
+
 struct GraphicsCOMChild {
 	D3DGAMMARAMP       gammaRamp1;          // 0x004
 	D3DGAMMARAMP       gammaRamp2;          // 0x304
-	BYTE *             allocatedSomething;  // 0x604
+	RampCopy *         allocatedSomething;  // 0x604
 	ULONG              refCnt;              // 0x608
 	static const IID   iid;                 // 0x001E1350
 

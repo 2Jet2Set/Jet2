@@ -327,6 +327,7 @@ struct CGraffitiMenu : CActBase {
 
 	// More members of the objects 0x00120420, 0x00122240 and 0x00126AC0
 	void Nop0Arg();   // the shared empty body
+	void PlayMenuSound(UINT soundId);   // plays sound soundId (kind 8); the body is CCharacterGrid's, folded with it
 	void DrawListEntries(int index);
 	void DrawRowQuad(int index, D3DCOLOR colour);
 	void CopyFilePicture(int layer);

@@ -66,7 +66,6 @@ CSoundTrail::~CSoundTrail() {
 
 // Address: 0x000DA3E0
 // Status: matching
-// Quality: stand-in (where is set to the same address in both arms of the effects test)
 // Puts the next point of the trail where the segment hits the stage (or at its
 // end), makes the effect there and moves the sound.
 void CSoundTrail::AddTrailPoint() {
@@ -123,7 +122,6 @@ void CSoundTrail::AddTrailPoint() {
 
 // Address: 0x000DA5B0
 // Status: matching
-// Quality: stand-in (the step of the index is written out in both arms of each state test)
 // tail and head are plain member reads: VC7 merges the repeated reads itself into ebx and ebp, and leaves the reads at the
 // bottom of the loops alone. With locals for them it folds the copy of the index into the first test.
 // Picks the point of the trail with the lowest state (the oldest wins a tie)

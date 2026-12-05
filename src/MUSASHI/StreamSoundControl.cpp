@@ -185,11 +185,11 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 			if ((params->flags & 0x20000) != 0) {
 				const EffectBlock * effects = params->effects;
 				if (effects != NULL && effects->size == sizeof(EffectBlock)) {
-					if (this->directSoundBuffer != NULL && effects->mixBinCount != 0) {
+					if (this->directSoundBuffer != NULL && effects->mixBins.dwMixBinCount != 0) {
 						DSMIXBINS * bins = &this->mixBins;
-						bins->dwMixBinCount = effects->mixBinCount;
-						for (UINT n = 0; n < effects->mixBinCount; n++) {
-							((DSMIXBINVOLUMEPAIR *)this->mixBins.lpMixBinVolumePairs)[n] = ((DSMIXBINVOLUMEPAIR *)effects->mixBinVolumes)[n];
+						bins->dwMixBinCount = effects->mixBins.dwMixBinCount;
+						for (UINT n = 0; n < effects->mixBins.dwMixBinCount; n++) {
+							((DSMIXBINVOLUMEPAIR *)this->mixBins.lpMixBinVolumePairs)[n] = effects->mixBins.lpMixBinVolumePairs[n];
 						}
 						this->directSoundBuffer->SetMixBins(bins);
 					}

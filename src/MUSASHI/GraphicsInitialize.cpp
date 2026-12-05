@@ -561,7 +561,7 @@ HRESULT __stdcall CMGameGL::Initialize(MGLCLASS * params) {
 			if (this->depthStencilFormat == (DWORD)-1) goto failed;
 			result = this->AllocTextureArrays(params, this->backBufferFormat);
 			if (result < 0) goto failed;
-			result = this->AllocMaterials((BYTE *)params);
+			result = this->AllocMaterials(params);
 			if (result < 0) goto failed;
 			result = this->CreateOrResetDevice(params, TRUE);
 			if (result < 0) goto failed;

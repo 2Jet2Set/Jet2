@@ -13,7 +13,6 @@ include Action.hpp (see its header).
 
 // Address: 0x00024700
 // Status: matching
-// Quality: stand-in (each channel reached through pointer locals into (&colour.x)[i], a vector indexed as an array)
 // Moves the start colour towards the end colour by the speed each frame and
 // keeps the packed colour for DrawListDefault; m_bDontFade is set once all
 // four channels have arrived.

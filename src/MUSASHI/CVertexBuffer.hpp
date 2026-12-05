@@ -32,6 +32,8 @@ struct CBufferBase {
 	~CBufferBase() {}
 	// Layout: stand-in (an uncalled member whose delete places the deleting destructor)
 	void Delete_MAYBE() { delete this; } // never called; places the deleting destructor
+	void CallDestructor();                                                       // 0x0014D4B0
+	void ReleaseBuffers();                                                       // 0x0014D5F0
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x00 0x0014D490
 	virtual ULONG   __stdcall AddRef();                                         // 0x04 0x0014D4A0

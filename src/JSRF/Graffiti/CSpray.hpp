@@ -11,15 +11,7 @@ CSpray (declared in CSprayer.hpp), with the data they read.
 #include "../Stage/CSysTagManager.hpp" // TagData, g_lpTagManager
 #include "../Actor/CTrailWalker.hpp"
 #include "../Player/PlayerMethodsTwo.hpp" // ObjectGrindPathNode
-
-// The model of the helper poses as CSpray::SetPosePaint sets it: four
-// floats at 0x74 and four words at 0x88 (the entries are picked by g_sprayPoseSlots)
-// Layout: stand-in (a view cast over the model for two of its arrays)
-struct SprayPoseProgress : Progress {
-	float paintLevels[4];
-	DWORD unused_0x84;
-	float glowLevels[4];
-};
+#include "../Mission/CWeightedProgress_MAYBE.hpp" // the model of the helper
 
 // Tag records of the four marks (kind 0 uses all four, kind 1 the first three)
 extern TagData     g_sprayTagMiddle;

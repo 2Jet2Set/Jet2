@@ -193,7 +193,6 @@ BOOL CCarriedBall::GetCarrierAfterLap(int * controllerIndex, int * team) {
 
 // Address: 0x00014CE0
 // Status: matching
-// Quality: stand-in (the throw kinds read out of drawFuncArgs through its fields and pointer arithmetic)
 // The state store is written in each release arm. VC7 merges the copies
 // after allocating registers; sharing it in the source instead swaps the
 // action and carrier registers (edi and ebx).
@@ -218,15 +217,15 @@ int CCarriedBall::ThrowBall(UINT controllerIndex, int receiverIndex, D3DVECTOR *
 		if (receiverState != NULL) {
 			CPlayer * receiver = (CPlayer *)g_lpActMan->GetAction(receiverState->childActID);
 			if (receiver != NULL && carrier->team == receiver->team) {
-				action->Throw(drawFuncArgs[14].flagFilterAny, position, direction, previousPosition, receiver->m_ActID);
+				action->Throw(g_ballThrowKinds_MAYBE[0], position, direction, previousPosition, receiver->m_ActID);
 				this->state = 1;
 				return 1;
 			}
 		}
-		action->Throw(drawFuncArgs[14].arg1, position, direction, previousPosition, eACTID_NOTINDEXED);
+		action->Throw(g_ballThrowKinds_MAYBE[1], position, direction, previousPosition, eACTID_NOTINDEXED);
 		this->state = 0;
 	} else {
-		action->Throw((&drawFuncArgs[14].flagFilterAny)[mode], position, direction, previousPosition, eACTID_NOTINDEXED);
+		action->Throw(g_ballThrowKinds_MAYBE[mode], position, direction, previousPosition, eACTID_NOTINDEXED);
 		this->state = 0;
 	}
 	this->team = -1;

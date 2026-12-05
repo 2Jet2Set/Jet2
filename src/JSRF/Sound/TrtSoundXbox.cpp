@@ -149,7 +149,6 @@ BOOL CTrtSoundXbox::StopBankSound(UINT id, UINT index) {
 
 // Address: 0x00117FC0
 // Status: matching
-// Quality: stand-in (a goto over the default front)
 // Sets up the listener from the player camera (action id 0x4C): the position, and the front
 // as the normalized difference of the target and the position (0, 0, 1 when the camera does
 // not exist or the vectors coincide).
@@ -165,11 +164,12 @@ void CTrtSoundXbox::SetListenerFromCamera() {
 		vDiff(&diff, (D3DVECTOR *)camera->cameraTarget, (D3DVECTOR *)camera->cameraPosition);
 		if (vNormalizedEx(&diff, &diff) > 0.0f) {
 			this->listener3D.vOrientFront = diff;
-			goto done;
+		} else {
+			this->listener3D.vOrientFront.z = 1.0f;
 		}
+	} else {
+		this->listener3D.vOrientFront.z = 1.0f;
 	}
-	this->listener3D.vOrientFront.z = 1.0f;
-done:
 	this->listener3D.vOrientTop.y = 1.0f;
 	this->listener.x = this->listener3D.vPosition.x;
 	this->listener.y = this->listener3D.vPosition.y;
@@ -178,7 +178,6 @@ done:
 
 // Address: 0x00118090
 // Status: matching
-// Quality: stand-in (a goto over the default front)
 // SetListenerFromCamera for the camera of the event (action id 0x1DDC).
 void CTrtSoundXbox::SetListenerFromEvent() {
 	CDrawBase * camera = (CDrawBase *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -192,11 +191,12 @@ void CTrtSoundXbox::SetListenerFromEvent() {
 		vDiff(&diff, (D3DVECTOR *)camera->cameraTarget, (D3DVECTOR *)camera->cameraPosition);
 		if (vNormalizedEx(&diff, &diff) > 0.0f) {
 			this->listener3D.vOrientFront = diff;
-			goto done;
+		} else {
+			this->listener3D.vOrientFront.z = 1.0f;
 		}
+	} else {
+		this->listener3D.vOrientFront.z = 1.0f;
 	}
-	this->listener3D.vOrientFront.z = 1.0f;
-done:
 	this->listener3D.vOrientTop.y = 1.0f;
 	this->listener.x = this->listener3D.vPosition.x;
 	this->listener.y = this->listener3D.vPosition.y;
@@ -205,7 +205,7 @@ done:
 
 // Address: 0x00118170
 // Status: matching
-// Quality: stand-in (the listener stored in both arms and the test of major as a one-case switch, for registers; the stage's major read through a WORD cast)
+// Quality: stand-in (the test of major as a one-case switch, for registers; the stage's major read through a WORD cast)
 // Switches the reverb of every bank between none and the sewer pipe preset (the I3DL2
 // presets NOREVERB and SEWERPIPE) when the mission stage is the sewers (major 2, minor 1
 // or 3), and gives the listener to the sound device.
@@ -486,7 +486,7 @@ UINT FindFreeSoundCopy(UINT id, UINT index) {
 
 // Address: 0x001188C0
 // Status: matching
-// Quality: stand-in (the search of FindWavInfo typed out around the whole body with a test that cannot fail, and delete written as a destructor call and operator delete)
+// Quality: stand-in (the search of FindWavInfo typed out around the whole body with a test that cannot fail)
 // Releases a use of the bank `id` (copy 0: one of its copies, else the bank): when the last
 // copy goes, the voice object and the device's bank are freed and the record is removed from
 // the list of banks.
@@ -515,8 +515,7 @@ BOOL CTrtSoundXbox::ReleaseWavInfo(UINT id, int copy) {
 			WavInfo * wav = this->wavInfoArrs[i];
 			WavInfo ** slot = &this->wavInfoArrs[i];
 			if (wav != NULL) {
-				wav->~WavInfo();
-				operator delete(wav);
+				delete wav;
 			}
 			*slot = NULL;
 			if ((int)i < (int)this->wavInfoArrCount - 1) {

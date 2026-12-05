@@ -48,7 +48,7 @@ TalkCharLive::TalkCharLive(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 			PushIdentityMatrix();
 			LoadMatrix(talkChar->entries[i].matrix);
 			TransformVertex((float *)&this->records[i].position, NULL);
-			MatrixAngles(&this->records[i].startAngles);
+			MatrixAngles(this->records[i].startAngles);
 			PopMatrix();
 			this->records[i].movementState = 0x18;
 			this->records[i].flags_MAYBE = 0;

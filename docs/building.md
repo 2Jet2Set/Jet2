@@ -114,13 +114,13 @@ that object's flag.
 
 Some objects have flags of their own:
 
-- **`/Ob2` in seven game units.** `/Ob2` lets the compiler expand any function it likes, inline or not. CLensFlare,
-  LightStack, FixedLightDirections and Progress lie together and keep all 87 of their claims under `/Ob2`, and
-  Progress's `??_G` at 0x4A6C0 matches only with it. ScatterEffect expands an empty destructor into `??_G` and still
+- **`/Ob2` in four game units.** `/Ob2` lets the compiler expand any function it likes, inline or not. Progress's
+  `??_G` at 0x4A6C0 matches only with it; CLensFlare, LightStack and FixedLightDirections, which lie beside it, build
+  with the project's flags. ScatterEffect expands an empty destructor into `??_G` and still
   keeps the destructor's own copy in the object (0xC2470), which only happens under `/Ob2`. FRNG's constructor is
   expanded into the initializer of its global, which then folds into zero storage
-  ([`.bss` and commons](layout.md#bss-and-commons)). PlayerHelpers is the seventh. A game is normally built with one
-  set of flags for the whole project, so each of these seven carries a stand-in mark until something explains it.
+  ([`.bss` and commons](layout.md#bss-and-commons)). PlayerHelpers is the fourth. A game is normally built with one
+  set of flags for the whole project, so each of these four carries a stand-in mark until something explains it.
 - **`/Ob2` in 16 MUSASHI units:** InputManagerFactory and the input, sound and stream objects from DeviceObject on.
   Under `/Ob2` a plain destructor is expanded inside the scalar deleting destructor and leaves no copy of its own.
   CInputTracker, CGamepad, CWindowedStream, CInputClassFactory, SoundSystemFactory and StreamFactory need exactly that

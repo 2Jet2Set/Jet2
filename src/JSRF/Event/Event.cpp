@@ -16,10 +16,9 @@ because the scalar deleting destructor at 0x000243D0 comes after them.
 
 // Address: 0x00024240
 // Status: matching
-// Quality: stand-in (the members cleared by a memset from the first of them with a counted size of 8 words)
 Event::Event(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, 8 * sizeof(DWORD));
+	memset(&this->reserved_MAYBE, 0, sizeof(Event) - sizeof(CActBase));
 	g_lpActMan->setEventNextFrame(TRUE);
 	new CEventCamera(this, eACTID_EVENTCHILD1, eACTFLAG_CAMERA, eventId);
 	this->eventId = eventId;

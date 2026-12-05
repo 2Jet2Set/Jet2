@@ -142,7 +142,6 @@ CSparks::~CSparks() {
 
 // Address: 0x000AB740
 // Status: matching
-// Quality: stand-in (the first state picked by shifting flag bits, ((flags & 0x10000000))
 // Moves the sparks: state 0 sets one up (and falls through into state 1),
 // 1 waits for the collision queries, 3 lets it fall and spin until it comes
 // to rest, 8 lets it slide to a stop; states 3 and 8 then queue their
@@ -159,7 +158,7 @@ void CSparks::Exec0Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		switch (this->objects[i].state) {
 		case 0:
-			this->objects[i].state = ((this->objects[i].data.flags & 0x10000000) | 0x4000000) >> 26;
+			this->objects[i].state = (this->objects[i].data.flags & 0x10000000) ? 5 : 1;
 			for (int j = 0; j < 3; j++) {
 				if (!(this->objects[i].data.flags & 0x20000000)) {
 					this->objects[i].angles[j] = this->objects[i].placement.angles[j];

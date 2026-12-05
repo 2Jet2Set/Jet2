@@ -89,7 +89,6 @@ HRESULT __stdcall CreateDrawFactory(CMGameGL * graphics, CDrawFactory * * out) {
 
 // Address: 0x00156E70
 // Status: matching
-// Quality: stand-in (the lock's result is tested a second time right behind its own block, only to change the compare the compiler makes)
 // The lock result is kept in `res` and tested again after the fill to choose the return: a result that is
 // read twice is compared with the zero register (`cmp eax, edi`) as in the original, where a single
 // test of the call gives `test eax, eax`. The second test folds away.
@@ -107,7 +106,7 @@ HRESULT __stdcall InitQuad(CQuad * self, int textureIndex, UINT size, DWORD unus
 		desc.levels = 0;
 		HRESULT hr = g_drawGraphics->LoadTexture(textureIndex, &desc);
 		if (hr >= 0) {
-			TextureView * view = NULL;
+			CSurfaceBase * view = NULL;
 			hr = g_drawGraphics->CreateSurface(0, 0, textureIndex, 2, (CSurface * *)&view);
 			if (hr >= 0) {
 				CVertexBuffer * buffer = NULL;
@@ -134,7 +133,7 @@ HRESULT __stdcall InitQuad(CQuad * self, int textureIndex, UINT size, DWORD unus
 						self->surface = view;
 						self->textureIndex = textureIndex;
 						self->size = (float)size;
-						view->vtbl->SetLevel_MAYBE(view, 0);
+						view->Fill(0);
 						AddToRegistry(self->storage, self);
 					}
 					if (res >= 0) {
@@ -237,15 +236,15 @@ HRESULT __stdcall CQuad::SetQuadDepth(DWORD color, float depth) {
 
 // Address: 0x001572D0
 // Status: matching
-// Asks the view of the texture for its two dimensions.
-HRESULT __stdcall CQuad::GetSurfaceSize() {
-	return this->surface->vtbl->GetSize(this->surface, &this->textureWidth, &this->textureHeight, 0);
+// Locks the surface of the texture for DrawString.
+HRESULT __stdcall CQuad::LockSurface() {
+	return this->surface->Lock(&this->bits, &this->pitch, 0);
 }
 
 // Address: 0x00157300
 // Status: matching
-HRESULT __stdcall CQuad::UnlockSurface() {
-	return this->surface->vtbl->Unlock(this->surface);
+void __stdcall CQuad::UnlockSurface() {
+	this->surface->Unlock();
 }
 
 // Address: 0x00157320
@@ -363,8 +362,8 @@ CQuad::CQuad() {
 	this->bitRows = (BYTE *)(((DWORD)this + 0x13) & 0xFFFFFFF0);
 	this->data = NULL;
 	this->count = 0;
-	this->textureWidth = 0;
-	this->textureHeight = 0;
+	this->bits = NULL;
+	this->pitch = 0;
 	this->inverted = 0;
 	this->refCnt = 0;
 }
@@ -1654,39 +1653,57 @@ HRESULT __stdcall CDrawBuffer::QueryInterface(const IID * riid, void * * ppvObje
 	return 0x8000FFFF;
 }
 
+// A point of the records RefillCopy reads: position and texture coordinates.
+struct QuadPoint {
+	float x;
+	float y;
+	float z;
+	float u;
+	float v;
+};
+// A vertex of the quad buffer's memory copy: a point and one word that refilling leaves alone.
+struct QuadCopyVertex {
+	float x;
+	float y;
+	float z;
+	float u;
+	float v;
+	DWORD extra;
+};
+
 // Address: 0x00159330
 // Status: matching
-// Quality: stand-in (the records are copied word by word through DWORD indexes and a cast to rows of 20 words, where the two record types belong)
-// Refills the system memory copy from `count` source records of 0x50 bytes (the copy's records
-// are 0x60 bytes; the fields that lie between stay as they were).
+// Refills the system memory copy from `count` source records of four points (the copy's records
+// are four vertices of 0x18 bytes). The third and fourth
+// points change places: the source is in quad order, the copy in strip order.
 HRESULT __stdcall CQuadBuffer::RefillCopy(const DWORD * source, UINT count) {
 	DWORD old = 0;
 	VirtualProtect(this->mem, this->memCount * 0x60, 4, &old);
-	DWORD * dest = (DWORD *)this->mem;
-	const DWORD (* src)[20] = (const DWORD (*)[20])source;
+	QuadCopyVertex * dest = (QuadCopyVertex *)this->mem;
+	const QuadPoint * src = (const QuadPoint *)source;
 	for (UINT i = 0; i < count; i++) {
-		dest[0x00] = (*src)[0x00];
-		dest[0x01] = (*src)[0x01];
-		dest[0x02] = (*src)[0x02];
-		dest[0x03] = (*src)[0x03];
-		dest[0x04] = (*src)[0x04];
-		dest[0x06] = (*src)[0x05];
-		dest[0x07] = (*src)[0x06];
-		dest[0x08] = (*src)[0x07];
-		dest[0x09] = (*src)[0x08];
-		dest[0x0A] = (*src)[0x09];
-		dest[0x0C] = (*src)[0x0F];
-		dest[0x0D] = (*src)[0x10];
-		dest[0x0E] = (*src)[0x11];
-		dest[0x0F] = (*src)[0x12];
-		dest[0x10] = (*src)[0x13];
-		dest[0x12] = (*src)[0x0A];
-		dest[0x13] = (*src)[0x0B];
-		dest[0x14] = (*src)[0x0C];
-		dest[0x15] = (*src)[0x0D];
-		dest[0x16] = (*src)[0x0E];
-		dest += 24;
-		src++;
+		dest[0].x = src[0].x;
+		dest[0].y = src[0].y;
+		dest[0].z = src[0].z;
+		dest[0].u = src[0].u;
+		dest[0].v = src[0].v;
+		dest[1].x = src[1].x;
+		dest[1].y = src[1].y;
+		dest[1].z = src[1].z;
+		dest[1].u = src[1].u;
+		dest[1].v = src[1].v;
+		dest[2].x = src[3].x;
+		dest[2].y = src[3].y;
+		dest[2].z = src[3].z;
+		dest[2].u = src[3].u;
+		dest[2].v = src[3].v;
+		dest[3].x = src[2].x;
+		dest[3].y = src[2].y;
+		dest[3].z = src[2].z;
+		dest[3].u = src[2].u;
+		dest[3].v = src[2].v;
+		dest += 4;
+		src += 4;
 	}
 	DWORD protection = 0;
 	VirtualProtect(this->mem, this->memCount * 0x60, 2, &protection);
@@ -2131,9 +2148,9 @@ void __stdcall ReleaseRegistry(void * node) {
 	if (g_registryCapacity != 0) {
 		for (UINT i = 0; i < g_registryCapacity; i++) {
 			if (g_registry[i] != NULL) {
-				RegisteredObject * object;
+				IUnknown * object;
 				do {
-					object = (RegisteredObject *)g_registry[i];
+					object = (IUnknown *)g_registry[i];
 				} while (object->Release() != 0);
 				g_registry[i] = NULL;
 			}

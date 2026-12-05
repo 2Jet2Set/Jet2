@@ -8,7 +8,7 @@ runtime's initializer tables that /merge:.CRT=.data puts ahead of it (their word
 
 // Address: 0x001EB880
 // Layout: stand-in (the flags written as numbers cast to eACTFLAG where the enumerators would stand)
-SDrawFuncArgs drawFuncArgs[15] = {
+SDrawFuncArgs drawFuncArgs[14] = {
 	{ (eACTFLAG)4, 0, -1 },
 	{ (eACTFLAG)8, 1, -1 },
 	{ (eACTFLAG)0x10, 2, 3 },
@@ -22,8 +22,13 @@ SDrawFuncArgs drawFuncArgs[15] = {
 	{ (eACTFLAG)0x400, 0xa, -1 },
 	{ (eACTFLAG)0x800, 0xb, -1 },
 	{ (eACTFLAG)0x1000, 0xc, 0xd },
-	{ (eACTFLAG)0x2000, 0xe, -1 },
-	{ (eACTFLAG)1, 2, 3 }
+	{ (eACTFLAG)0x2000, 0xe, -1 }
+};
+
+// Address: 0x001EB928
+// The kinds of throw CCarriedBall::ThrowBall passes to CBall::Throw: to a team mate, then by mode
+int g_ballThrowKinds_MAYBE[3] = {
+	1, 2, 3
 };
 
 // Address: 0x001EB934

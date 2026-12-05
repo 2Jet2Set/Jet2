@@ -7,12 +7,20 @@ g_lpTimesNewRoman. */
 
 #include <xtl.h>
 
+// One character of the font, from ' ' on: the texture coordinates of its corner and its width.
+struct FontGlyph {
+	float u;
+	float v;
+	float width;
+	DWORD spare;
+};
+
 // The bitmap font: vtable 0x001E1248. The virtual methods are declared in slot order (the
 // compiler emits the vtable); AddRef is the shared body 0x0014D4A0 (CBufferBase::AddRef, the
 // count is at 0x20 in both), defined in MGameGL.cpp.
 struct CMGameGLFont {
 	D3DVECTOR4         rgba;                // 0x04
-	BYTE *             glyphs;              // 0x14
+	FontGlyph *        glyphs;              // 0x14, 96 of them
 	int                textureIndex;        // 0x18
 	float              scale;               // 0x1C
 	ULONG              refCnt;              // 0x20
@@ -31,7 +39,7 @@ struct CMGameGLFont {
 	virtual void    __stdcall drawPaddedHex(int x, int y, UINT val);             // 0x00151A00
 	virtual void    __stdcall drawUnknown(int x, int y, float val);              // 0x00151A30
 	virtual void    __cdecl   drawFormat(int x, int y, char * fmt, ...);         // 0x00151A90
-	HRESULT BuildFont(BYTE * dest, int index, BYTE * data);          // 0x001516D0
+	HRESULT BuildFont(FontGlyph * dest, int index, BYTE * data);     // 0x001516D0
 	int     Initialize(int index, char * source, int mode);              // 0x00151B00
 };
 

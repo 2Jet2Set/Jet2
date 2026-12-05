@@ -143,7 +143,6 @@ struct GarageRecord;
 struct LoadedCharacter;
 struct LoadedSharedAnims;
 struct MapRecord;
-struct PlaydemoEntry;
 struct Progress;
 struct SprNormFiles;
 struct StageObjFile;
@@ -159,7 +158,7 @@ struct PlaydemoFiles {
 	DWORD  charId1;
 	DWORD  charId2;
 	DWORD  charId3;
-	PlaydemoEntry * entries; // 0x1794
+	EndingEntry * entries; // 0x1794
 	void * file;                // 0x1798, playdemoNN.dat
 };
 

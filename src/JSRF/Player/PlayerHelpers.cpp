@@ -341,7 +341,7 @@ CPlayer::~CPlayer() {
 	g_RacePathManager.RemoveMember(this->racePathMember);
 	g_CameraRegionManager.RemoveCameraMember(this->cameraRegionMember);
 	g_DeathWarpManager.UnlinkMember(this->deathWarpMember);
-	g_ChallengeRegionManager.RemoveMember((ChallengeMember *)this->challengeRegionMember);
+	g_ChallengeRegionManager.RemoveMember(this->challengeRegionMember);
 	g_routeSectionManager.RemoveMember(this->routeSectionMember);
 	g_pointRegistry.RemovePoint(this->ownLockOnPoint);
 	this->ReleaseObjectSets();
@@ -482,7 +482,7 @@ void CPlayer::Exec0Default() {
 		}
 	}
 	((CSysPortalManager *)&g_DeathWarpManager)->SetMemberLine((PortalMember *)this->deathWarpMember, &this->lastPosition, &this->position);
-	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 0, 0);
+	g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 0, 0);
 	g_PlaneRegionManager.SetMemberSegment(this->planeRegionMember, &this->lastPosition, &this->position);
 	g_BoxRegionManager.SetMemberPosition(this->boxRegionMember, &this->position);
 	((CSysBoxRegionManager *)&g_ExitNameRegionManager)->SetMemberPosition(this->exitNameRegionMember, &this->position);
@@ -1721,7 +1721,7 @@ BOOL CPlayer::IsOnHalfpipe() {
 
 // Address: 0x000836F0
 // Status: matching
-// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
+// Quality: stand-in (the angles copied through pointer arithmetic across int members)
 // Resets the player's state and places it at the start given by member.
 // The angles are copied in a loop over the three ints (unrolled by the
 // compiler): as six assignments, lea edi, [esi+0xCA4] is scheduled six
@@ -1779,15 +1779,15 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->verticalGrind = 0;
 	this->grindYaw = 0;
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)&this->position);
+	SetTranslateTransformedCoord(&this->position.x);
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
-	TransformVertex((float *)&this->bodyPoints[0], &this->somePlayerFile1[3].x);
-	TransformVertex((float *)&this->bodyPoints[1], &this->somePlayerFile1[4].x);
-	TransformVertex((float *)&this->bodyPoints[2], &this->somePlayerFile1[5].x);
-	TransformVertex((float *)&this->bodyPoints[3], &this->somePlayerFile1[6].x);
-	TransformVertex((float *)&this->bodyPoints[4], &this->somePlayerFile1[7].x);
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[3].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[4].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[5].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[6].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[7].x);
 	PopMatrix();
 	this->hasSprayCan = 0;
 	this->sprayCanFrames = 0;
@@ -2045,7 +2045,7 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 
 // Address: 0x00083F50
 // Status: matching
-// Quality: stand-in (the angles reached by pointer arithmetic across int members and as a D3DVECTOR through a cast)
+// Quality: stand-in (the angles copied through pointer arithmetic across int members)
 // The some* angles are copied in a loop over the three ints (unrolled by the
 // compiler): written as three assignments, a struct copy or an inline helper,
 // pop edi is scheduled before the stores instead of after them.
@@ -2055,12 +2055,12 @@ void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float sti
 	this->someSpeed = 0.0f;
 	this->stickLean = stickLean;
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)position);
+	SetTranslateTransformedCoord(&position->x);
 	RotateX(angles[0]);
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
-	TransformVertex((float *)&this->position, NULL);
-	MatrixAngles((D3DVECTOR *)&this->angleX);
+	TransformVertex(&this->position.x, NULL);
+	MatrixAngles(&this->angleX);
 	PopMatrix();
 	for (int i = 0; i < 3; i++) {
 		(&this->someAngleYZ)[i] = (&this->angleX)[i];
@@ -2271,7 +2271,7 @@ inline int CPlayer::Elevation(D3DVECTOR * v) {
 // Status: matching
 // Heading from the point of the plane to its projection of the point one unit
 // ahead of the origin along the player's heading.
-int CPlayer::HeadingOnPlane(TrianglePlane * plane) {
+int CPlayer::HeadingOnPlane(CollisionPlane * plane) {
 	D3DVECTOR p;
 	D3DVECTOR out;
 	p.x = plane->point.x - Sin(this->angleY);
@@ -2285,7 +2285,7 @@ int CPlayer::HeadingOnPlane(TrianglePlane * plane) {
 // Status: matching
 // Whether two planes are nearly parallel and one of three points lies within
 // 0.1 of the first.
-BOOL CPlayer::IsSamePlane(TrianglePlane * a, TrianglePlane * b, D3DVECTOR * points) {
+BOOL CPlayer::IsSamePlane(CollisionPlane * a, CollisionPlane * b, D3DVECTOR * points) {
 	if (vDot(&a->normal, &b->normal) < 0.985f) {
 		return FALSE;
 	}
@@ -2300,7 +2300,7 @@ BOOL CPlayer::IsSamePlane(TrianglePlane * a, TrianglePlane * b, D3DVECTOR * poin
 // Address: 0x0007F0A0
 // Status: matching
 // Whether no point lies more than 0.01 in front of the plane.
-BOOL CPlayer::AllBehindPlane(TrianglePlane * plane, D3DVECTOR * points, UINT count) {
+BOOL CPlayer::AllBehindPlane(CollisionPlane * plane, D3DVECTOR * points, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		D3DVECTOR d;
 		vDiff(&d, &points[i], &plane->point);
@@ -2589,7 +2589,6 @@ void CPlayer::SmoothStick(int stick, float limit) {
 
 // Address: 0x0007F9B0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The seed is advanced by a factor of 0x103; the result also mixes in the
 // bits of speedForwards and the frame counter.
 UINT CPlayer::playerRNG(UINT maxNonInclusive) {
@@ -2895,7 +2894,7 @@ CPlayerHolder::CPlayerHolder(UINT charId, D3DVECTOR * position, int * angles, in
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
 	TransformVertex((float *)&this->record->position, NULL);
-	MatrixAngles(&this->record->startAngles);
+	MatrixAngles(this->record->startAngles);
 	PopMatrix();
 	this->record->movementState = 0x1B;
 	this->record->flags_MAYBE = 0;
@@ -3010,11 +3009,8 @@ int CPlayerHolder::IsAnimationDone() {
 
 // Address: 0x00080230
 // Status: matching
-// Quality: stand-in (the angles written as ints through a cast of the D3DVECTOR parameter)
-// Rotation angles (X, Y, Z) of the current matrix. The argument is a vector
-// (TalkCharLive passes one); it receives three ints.
-void MatrixAngles(D3DVECTOR * out) {
-	int * angles = (int *)out;
+// Rotation angles (X, Y, Z) of the current matrix.
+void MatrixAngles(int * angles) {
 	float up[3];
 	float ahead[3];
 	D3DVECTOR y;

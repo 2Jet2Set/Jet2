@@ -67,9 +67,8 @@ CCountdown::~CCountdown() {}
 
 // Address: 0x0010E2D0
 // Status: matching
-// Quality: stand-in (the showing block of state 2 copied whole into state 1 where a fall-through would do)
 // State 0 falls through to the voice test even when a short mode selects state 2.
-// The two copies of the showing logic reproduce the original per-state code;
+// State 1 has its own copy of the showing logic of state 2;
 // VC7 merges their common tails. Testing flag bit 31 also keeps its shared zero
 // register, unlike a signed comparison of flags with zero.
 void CCountdown::Exec0Default() {

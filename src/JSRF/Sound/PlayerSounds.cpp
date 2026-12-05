@@ -460,7 +460,7 @@ void CPlayer::UpdateWallrideFrame() {
 
 // Address: 0x000A2700
 // Status: matching
-// Quality: stand-in (the speed passed as its bit pattern through an int cast, and steps typed as 0.011022927f and 0.025720164f)
+// Quality: stand-in (steps typed as 0.011022927f and 0.025720164f, which are 1/90.72 and 1/38.88)
 int CPlayer::UpdateWallride() {
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {
@@ -484,7 +484,7 @@ int CPlayer::UpdateWallride() {
 			ClampSpeed();
 			this->wallrideTimer--;
 		}
-		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 2, this->speedForwards);
+		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 2, this->speedForwards);
 	}
 	return 1;
 }

@@ -12,6 +12,7 @@ EXTERNDEF ??1?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@XZ
 EXTERNDEF ?Clear@@YAXIW4eCLEARTYPE@@@Z:NEAR
 EXTERNDEF ?DrawListDefault@CActBase@@UAEXI@Z:NEAR
 EXTERNDEF ?Exec0Default@CActBase@@UAEXXZ:NEAR
+EXTERNDEF ?PlayMenuSound@CCharacterGrid@@QAEXI@Z:NEAR
 EXTERNDEF ?setColour@CLightingAction@@QAEXK@Z:NEAR
 EXTERNDEF ?DeleteCarGroupCars@CStageObjectManager@@QAEXW4eACTID@@@Z:NEAR
 EXTERNDEF ?AddCarToGroup@CStageObjectManager@@QAEHW4eACTID@@IIMM@Z:NEAR
@@ -35,17 +36,15 @@ ALIAS <??1BatchDrawRecord@@QAE@XZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ; Layout: stand-in (one function declared with two signatures)
 ALIAS <?Clear@@YAXII@Z> = <?Clear@@YAXIW4eCLEARTYPE@@@Z>
 ALIAS <?Nop0Arg@CGraffitiMenu@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
+ALIAS <?PlayMenuSound@CGraffitiMenu@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
 ALIAS <?SetState@CGridCursor@@QAEXI@Z> = <?setColour@CLightingAction@@QAEXK@Z>
 ; Layout: stand-in (two members of the stage object manager named a second time as members of the class CMission casts the manager to)
 ALIAS <?DeleteCarGroupCars@MissionManagerChildEB@@QAEXW4eACTID@@@Z> = <?DeleteCarGroupCars@CStageObjectManager@@QAEXW4eACTID@@@Z>
 ALIAS <?AddCarToGroup@MissionManagerChildEB@@QAEXW4eACTID@@KKKK@Z> = <?AddCarToGroup@CStageObjectManager@@QAEHW4eACTID@@IIMM@Z>
 ; Layout: stand-in (assign named on the constructor from a C string, for a string type of our own)
 ALIAS <?assign@string@std@@QAEPAU12@PBD@Z> = <??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z>
-ALIAS <?GetFirstDWORDMember@CarriedBallView@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetFirstDWORDMember@DWORDGetters@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetFirstDWORDMember@LanguageGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
-ALIAS <?GetFirstDWORDMember@SaveDataFoldedGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
-ALIAS <?GetSecondDWORDMember@CarriedBallView@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetSecondDWORDMember@DWORDGetters@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?LTCG_Nop0Arg@@YAXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>

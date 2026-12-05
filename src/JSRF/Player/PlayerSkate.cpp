@@ -283,7 +283,7 @@ int CPlayer::SkateStepAfterContact_MAYBE() {
 
 // Address: 0x000A0F10
 // Status: matching
-// Quality: stand-in (members passed as vectors through casts, and gotos that only shape the code)
+// Quality: stand-in (gotos that only shape the code)
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;

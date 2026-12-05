@@ -33,10 +33,9 @@ CGraffitiCamera::~CGraffitiCamera() {
 
 // Address: 0x00120180
 // Status: matching
-// Quality: stand-in (LookAt written in both arms and the target through a pointer local, for the registers)
 // LookAt is written in each projection arm: VC7 assigns this/target/menu to
-// esi/edi/ebx before merging the common calls. One source call after the
-// if/else instead rotates these registers despite the same final call order.
+// esi/edi/ebx before merging the common calls, which one call after the
+// if/else rotates.
 // Sets the lights and the projection for the view of the graffiti menu (the nearer one in its states 4 and
 // 8), puts the camera on its eye and draws the children.
 void CGraffitiCamera::DrawListDefault(unsigned phase) {
@@ -95,6 +94,3 @@ void CGraffitiCamera::SetFarViewCamera() {
 // CGraffitiCamera::`scalar_deleting_destructor', generated with the vtable.
 
 extern D3DRECT g_graffitiViewport;
-
-
-extern DWORD g_viewportTable_MAYBE[9];

@@ -202,17 +202,17 @@ again:
 
 // Address: 0x0015A1C0
 // Status: matching
-// Quality: stand-in (the destination is a member typed and named as a width and cast to a pointer, and the colour is read at a raw offset of the table)
+// Quality: stand-in (the colour is read at a raw offset of the table)
 // Draws the glyphs of the zero terminated string `text` (24 by 24 pixel bitmaps of three bytes
 // per row, the glyph table `data` has 0x48 bytes for each) at the pixel (x, y) of the surface in
 // 16 bit colour. Without the flag in inverted each row of eight pixels is looked up in the
 // table of colours (CopyGlyphColours); with it the set pixels get the colour at +0x1e of that table.
 // The result of the original is not defined (the register keeps the last character).
 void __stdcall CQuad::DrawString(int x, int y, const WORD * text) {
-	BYTE * dest = (BYTE *)this->textureWidth + this->textureHeight * y + x * 2;
+	BYTE * dest = (BYTE *)this->bits + this->pitch * y + x * 2;
 	if (this->inverted == 0) {
 		while (*text != 0) {
-			CopyGlyphColours((float *)dest, (const BYTE *)this->data + *text * 0x48, (const float *)this->bitRows, this->textureHeight);
+			CopyGlyphColours((float *)dest, (const BYTE *)this->data + *text * 0x48, (const float *)this->bitRows, this->pitch);
 			text++;
 			dest += 0x30;
 		}
@@ -257,7 +257,7 @@ void __stdcall CQuad::DrawString(int x, int y, const WORD * text) {
 				if (b & 0x02) p[22] = color;
 				if (b & 0x01) p[23] = color;
 			}
-			row += this->textureHeight;
+			row += this->pitch;
 			bits += 3;
 		}
 		text++;

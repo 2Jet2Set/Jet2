@@ -7,6 +7,17 @@ Teleporters and the members tested against them (global g_TeleporterManager).
 
 #include <xtl.h>
 
+// What CMission::runNonblockingCmd hands over (0x60 bytes): the four corners
+// of the gate, then the run behind it
+struct TeleporterSource {
+	D3DVECTOR corners[4];   // 0x00
+	D3DVECTOR start;        // 0x30
+	D3DVECTOR end;          // 0x3C
+	DWORD     pad_0x48[2];
+	D3DVECTOR cameraPosition; // 0x50, the player camera after the teleport
+	DWORD     unused_0x5C;
+};
+
 struct CSysTeleporterManager {
 	void *  regions;      // 0x04
 	void ** regionsTail;  // 0x08

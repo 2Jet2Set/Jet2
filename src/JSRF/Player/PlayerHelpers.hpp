@@ -180,13 +180,39 @@ struct PlayerModel : Progress {
 	D3DVECTOR shadowDirection; // 0x84, direction of the shadow model (shadowModel)
 };
 
-// One of the ten parts in the current player file (0x250 bytes)
+// A bone of a part (0x20 bytes, eight from 0x50 in the part)
+struct PlayerPartBone {
+	float position[3];
+	float radius_MAYBE;
+	UINT  node;
+	BOOL  enabled;
+	BYTE  pad_0x18[8];
+};
+
+// One of the ten parts in the current player file (0x250 bytes): the settings
+// attachCurrentPlayerFiles_MAYBE copies into the part's CClothGrid_MAYBE, and
+// the bones of its collision spheres
 struct PlayerPart {
-	BYTE pad_0x00[0x38];
-	BOOL shown; // 0x38
-	DWORD unused_0x3C;
-	BOOL lit;   // 0x40, uses the player's colour values
-	BYTE pad_0x44[0x250 - 0x44];
+	float gravity;
+	float velocityScale;
+	float anchorPull;
+	float windStrength;
+	float firstWindX;
+	float firstWindY;
+	float firstWindZ;
+	DWORD unused_0x1C;
+	float lastWindX;
+	float lastWindY;
+	float lastWindZ;
+	DWORD unused_0x2C;
+	float modelHeight;      // the height of the part's model
+	UINT  node;             // 0x34
+	BOOL  shown;            // 0x38
+	float wobbleStrength;   // 0x3C
+	BOOL  lit;              // 0x40, uses the player's colour values
+	BYTE  pad_0x44[0x50 - 0x44];
+	PlayerPartBone bones[8]; // 0x50
+	BYTE  pad_0x150[0x250 - 0x150];
 };
 
 extern ColliderCylinder g_PlayerColliderCylinderTemplate;

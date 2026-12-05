@@ -99,7 +99,6 @@ void CPlayer::ContinueHalfpipeSkate() {
 
 // Address: 0x00099590
 // Status: matching
-// Quality: stand-in (the frame count compared through a cast to double)
 void CPlayer::UpdateHandplant() {
 	int first;
 	int second;
@@ -115,9 +114,9 @@ void CPlayer::UpdateHandplant() {
 		}
 		break;
 	case 1: {
-		int frames = this->handplantFrames - 1;
+		UINT frames = this->handplantFrames - 1;
 		this->handplantFrames = frames;
-		if (frames == 0 || (this->handplantHeld == 0 && (double)(UINT)frames < 174.0)) {
+		if (frames == 0 || (this->handplantHeld == 0 && frames < 174.0)) {
 			this->requestedAnimation = 0x7A;
 			this->handplantPhase = 2;
 		}

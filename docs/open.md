@@ -81,7 +81,8 @@ Most of the marks are about types rather than code. The code's bytes are right, 
 to a view struct, a raw byte offset or a float zeroed as a DWORD, because the class the original used isn't written
 yet. The files that reach the file manager's, the stage managers' or the player's members this way, and the menus cast
 to `CCharacterGrid`, are the largest groups. Each one goes when the real class is written and the code compiles the
-same through it.
+same through it. A cast made only to call a member whose body ignores `this` goes when the caller's class declares the
+member itself and aliases.asm names the body the fold kept, as `CGraffitiMenu::PlayMenuSound` does.
 
 The library units, and some of the game's files, write out types, macros, prototypes and constants of the SDK's
 headers, or of their library's own, in the file. In the game and MUSASHI, d3d8.h's state setters are also expanded by

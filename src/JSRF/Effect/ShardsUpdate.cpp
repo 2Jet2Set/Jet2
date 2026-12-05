@@ -215,7 +215,6 @@ void CShards::Exec0Default() {
 
 // Address: 0x000AAB90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Lets the shards react to what they touched: in state 1 the first contact
 // of a hit gives a shard its speed, in state 3 a stage hit stops it and
 // retires it.
@@ -226,7 +225,7 @@ void CShards::Exec1Default() {
 		case 3:
 			if (this->objects[i].query.results.stageResultCnt > 0 || this->objects[i].query.results.objectResultCnt > 0) {
 				if (g_collisionManager.TraceSphere(&this->objects[i].query.results, &this->objects[i].previous, this->objects[i].collider.parts->sphere.w, &this->objects[i].traceHits, 0xFFFF, -1)) {
-					if (g_collisionManager.NearestContact(&this->objects[i].traceHits, (void * *)&found)) {
+					if (g_collisionManager.NearestContact(&this->objects[i].traceHits, &found)) {
 						SegmentObjectHit * contact = (SegmentObjectHit *)found;
 						this->objects[i].position.x = contact->tri.offset.x + this->objects[i].position.x;
 						this->objects[i].position.y = contact->tri.offset.y + this->objects[i].position.y;

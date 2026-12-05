@@ -13,7 +13,6 @@ CGraffitiTagBoard (vtable 0x001D9118, its constructor and destructor) that prepa
 #include "../Mission/RacePathManager.hpp" // g_lighting, g_alphaBlendEnabled, g_texIndexPerStage, rint (Progress)
 #include "../Core/CBatchBuffer.hpp" // g_textureOps
 #include "../../MUSASHI/MMatrix.hpp"
-#include "../Menu/CharacterGridMenu.hpp" // CCharacterGrid::PlayMenuSound (plays a sound)
 #include "Graffiti.hpp"   // the surfaces, quads and tags of the graffiti code
 
 // The vertex buffers of the quads (Graffiti.hpp)
@@ -45,12 +44,6 @@ extern GraffitiSize  g_filePictureSizes[];
 
 // The graffiti editor action (vtable 0x001DA2C0, GraffitiTagEdit.hpp), the object eACTID 0x1DE3
 #include "CGraffitiEditor.hpp"
-
-// The shared empty body 0x00011C90, called with the menu in ecx
-// Layout: stand-in (a made-up function standing for a folded empty body)
-namespace LTCG {
-	void __fastcall Nop0Arg(void * unused);
-}
 
 void SetFadeEndColour(DWORD packed, float fSpeed);
 int  getSomeUnknownAllocated_0x6Field();

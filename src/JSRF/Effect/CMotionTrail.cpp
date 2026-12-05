@@ -303,9 +303,6 @@ void CMotionTrailStrip::DrawStrip() {
 
 // Address: 0x000CFFE0
 // Status: matching
-// Quality: stand-in (the address of an assignment taken into a pointer to keep a null test)
-// VC7 treats a pointer it has dereferenced as non-null and drops a later test of it, so the copy is one expression and
-// the store goes through the address temporary (mov eax,ebx): that keeps test ebx,ebx.
 // Extends the trail by a point (1.62 along the direction), turning the
 // direction toward the end of the effect first.
 void CMotionTrailStrip::ExtendTrail() {
@@ -326,7 +323,8 @@ void CMotionTrailStrip::ExtendTrail() {
 			PopMatrix();
 		}
 	}
-	D3DVECTOR * next = &(this->points[frames] = this->points[frames - 1]);
+	this->points[frames] = this->points[frames - 1];
+	D3DVECTOR * next = &this->points[frames];
 	vAddProd(next, &this->direction, 1.6203704f);
 	vInverse(&toEnd, &this->direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);

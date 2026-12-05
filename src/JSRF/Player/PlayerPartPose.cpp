@@ -39,14 +39,13 @@ void PointDrawAction::DrawListDefault(unsigned phase) {
 // 0xD8 (0xDA when the character has none) that the skating states play
 // (pose, currentPose, previousPose and the scratch poses up to 0x9BC) and puts the first of
 // them on the model.
-// The settings view is evaluated for each field: stores through *slot can alias
+#define PART_AT(offset) ((PlayerPart *)((BYTE *)this->parts + (offset)))
+// Each field reads the part through this->parts again: stores through *slot can alias
 // the player's part pointer, so the original reloads parts after each store.
 // Caching that pointer changes both those loads and register allocation throughout.
-// Layout: stand-in (the part settings reached through a byte offset cast instead of an index into a typed array)
-#define PART_SETTINGS(offset) ((PlayerPartSettings *)((BYTE *)this->parts + (offset)))
 // Address: 0x0009CC40
 // Status: matching
-// Quality: stand-in (the part settings stepped by a bare 0x250 through a byte offset cast, and a pose pointer stored through a cast over a byte array)
+// Quality: stand-in (the parts stepped by their size through a byte offset cast)
 void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	UINT i = 0;
 	PlayerModel ** file = this->currentPlayerFiles;
@@ -66,21 +65,21 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 			*slot = new CClothGrid_MAYBE(model);
 			if (*slot != NULL) {
 				(*slot)->MakeGrid();
-				if (PART_SETTINGS(i)->shown != 0) {
-					(*slot)->gravity = PART_SETTINGS(i)->gravity;
-					(*slot)->velocityScale = PART_SETTINGS(i)->velocityScale;
-					(*slot)->anchorPull = PART_SETTINGS(i)->anchorPull;
-					(*slot)->windStrength = PART_SETTINGS(i)->windStrength;
-					(*slot)->winds[0].x = PART_SETTINGS(i)->firstWindX;
-					(*slot)->winds[0].y = PART_SETTINGS(i)->firstWindY;
-					(*slot)->winds[0].z = PART_SETTINGS(i)->firstWindZ;
+				if (PART_AT(i)->shown != 0) {
+					(*slot)->gravity = PART_AT(i)->gravity;
+					(*slot)->velocityScale = PART_AT(i)->velocityScale;
+					(*slot)->anchorPull = PART_AT(i)->anchorPull;
+					(*slot)->windStrength = PART_AT(i)->windStrength;
+					(*slot)->winds[0].x = PART_AT(i)->firstWindX;
+					(*slot)->winds[0].y = PART_AT(i)->firstWindY;
+					(*slot)->winds[0].z = PART_AT(i)->firstWindZ;
 					(*slot)->winds[0].w = 0.0f;
-					(*slot)->winds[1].x = PART_SETTINGS(i)->lastWindX;
-					(*slot)->winds[1].y = PART_SETTINGS(i)->lastWindY;
-					(*slot)->winds[1].z = PART_SETTINGS(i)->lastWindZ;
+					(*slot)->winds[1].x = PART_AT(i)->lastWindX;
+					(*slot)->winds[1].y = PART_AT(i)->lastWindY;
+					(*slot)->winds[1].z = PART_AT(i)->lastWindZ;
 					(*slot)->winds[1].w = 0.0f;
-					(*slot)->wobbleStrength = PART_SETTINGS(i)->wobbleStrength;
-					model->height = PART_SETTINGS(i)->modelHeight;
+					(*slot)->wobbleStrength = PART_AT(i)->wobbleStrength;
+					model->height = PART_AT(i)->modelHeight;
 					(*slot)->PlaceNodesOnMeshes();
 				}
 			}
@@ -88,9 +87,9 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 			*slot = NULL;
 		}
 		part++;
-		i += 0x250;
+		i += sizeof(PlayerPart);
 		slot++;
-	} while (i < 0x1720);
+	} while (i < 10 * sizeof(PlayerPart));
 	i = 0;
 	Motion * * many = this->animationFiles;
 	do {
@@ -123,11 +122,11 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	this->scratchPoseD_MAYBE = NewAnimation(animation, 1);
 	PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->scratchPoseD_MAYBE, 0, animation, 0.0f);
 }
+#undef PART_AT
 
 // Frees the poses that attachCurrentPlayerFiles_MAYBE made.
 // Address: 0x0009CF70
 // Status: matching
-// Quality: stand-in (a pose pointer read through a cast over a byte array)
 void CPlayer::FreePoses() {
 	operator_delete_wrapper(this->pose);
 	operator_delete_wrapper(this->currentPose);
@@ -425,7 +424,6 @@ void CPlayer::PlayOneShotAnimation() {
 // and `next >= 0` is the then-branch.
 // Address: 0x0009DC60
 // Status: matching
-// Quality: stand-in (a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovement() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -443,7 +441,7 @@ void CPlayer::AnimateMovement() {
 		return;
 	}
 	case 1: {
-		__declspec(align(16)) float point[3];
+		__declspec(align(16)) D3DVECTOR point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -451,8 +449,8 @@ void CPlayer::AnimateMovement() {
 			blend = this->blendProgress;
 			break;
 		case 2:
-			this->blendCurve->GetPoint((D3DVECTOR *)point, this->blendProgress);
-			blend = point[1];
+			this->blendCurve->GetPoint(&point, this->blendProgress);
+			blend = point.y;
 			break;
 		}
 		PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(anim, 0), this->blendFromFrame, EntryAnimation(next, 0), 0.0f, blend);
@@ -497,7 +495,6 @@ void CPlayer::AnimateMovement() {
 // spilled there (stored at [esp + 0x1c] before the switch), as in the original.
 // Address: 0x0009DF80
 // Status: matching
-// Quality: stand-in (a local point aligned by declspec and passed as a vector through a cast)
 void CPlayer::AnimateMovementLean() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -527,7 +524,7 @@ void CPlayer::AnimateMovementLean() {
 		this->animationFlags = GetAnimationFlags(anim);
 		break;
 	case 1: {
-		__declspec(align(16)) float point[3];
+		__declspec(align(16)) D3DVECTOR point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -535,8 +532,8 @@ void CPlayer::AnimateMovementLean() {
 			blend = this->blendProgress;
 			break;
 		case 2:
-			this->blendCurve->GetPoint((D3DVECTOR *)point, this->blendProgress);
-			blend = point[1];
+			this->blendCurve->GetPoint(&point, this->blendProgress);
+			blend = point.y;
 			break;
 		}
 		if (this->steerFactor > 0.0f) {
@@ -663,29 +660,6 @@ void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 // The entry of the movement table for a state
 #define STATE_AT(player, id) ((player)->GetStateEntry(id))
 
-// A bone of a part of parts (0x20 bytes, eight from 0x50 in the 0x250 bytes of the part)
-struct PlayerPartBone {
-	float position[3];
-	float radius_MAYBE;
-	UINT  node;
-	BOOL  enabled;
-	BYTE  pad_0x18[8];
-};
-
-// The pose view of a part of parts (0x250 bytes; PlayerPart has the same size)
-// Layout: stand-in (a second padded view of the 0x250-byte part entry beside PlayerPart and PlayerPartSettings)
-struct PlayerPartPose {
-	BYTE               pad_0x00[0x34];
-	UINT               node;  // 0x34
-	BOOL               shown; // 0x38
-	BYTE               pad_0x3C[0x14];
-	PlayerPartBone bones[8]; // 0x50
-	BYTE               pad_0x150[0x100];
-};
-
-// Layout: stand-in (the parts reached by casting the parts pointer to a padded view)
-#define PART(i) ((PlayerPartPose *)this->parts + (i))
-
 // Graphics settings of the trail of the player (GST_GIZA_*, eGRAPHICSSETTINGTYPE)
 #define GIZA(x) g_graphicsSettings.getGraphicsSetting((eGRAPHICSSETTINGTYPE)(x))
 
@@ -717,7 +691,7 @@ struct PlayerPartPose {
 // The flag list loop is a `for` that indexes the lists of frameFlagLists in the body: VC7 reloads
 // frameFlagLists for the bottom test and starts its pointer after the guard; a walking pointer
 // in a do/while hoists &count instead, and that also cost the second half its ebx zero.
-// The parts of parts are indexed through a struct view (PART), the owners walked by a
+// The parts of parts are indexed, the owners walked by a
 // pointer. Several tests are written in the original's block order (sprayingBigTag_MAYBE != 0, the
 // sound handle cases, the stamina case written twice so VC7 cross-jumps the
 // StartTiredLoop call, `speedForwards < thresh` first); the handle is reread from the member
@@ -734,7 +708,7 @@ struct PlayerPartPose {
 // `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
-// Quality: stand-in (members reached by raw byte offsets and read as other types through casts, the parts through a cast view, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
+// Quality: stand-in (the attach points reached by raw byte offsets, the carry frame and up direction read through casts, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;
@@ -933,7 +907,7 @@ void CPlayer::UpdatePose() {
 		}
 	} else {
 		if (this->blendWeight < 1.0f) {
-			__declspec(align(16)) float point[3];
+			__declspec(align(16)) D3DVECTOR point;
 			float weight;
 			switch (STATE_AT(this, this->currentAnimation)->blendKind) {
 			case 0:
@@ -941,8 +915,8 @@ void CPlayer::UpdatePose() {
 				weight = this->blendWeight;
 				break;
 			case 2:
-				this->blendCurve->GetPoint((D3DVECTOR *)point, this->blendWeight);
-				weight = point[1];
+				this->blendCurve->GetPoint(&point, this->blendWeight);
+				weight = point.y;
 				break;
 			}
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->previousPose, 0.0f, this->currentPose, 0.0f, weight);
@@ -1179,7 +1153,7 @@ void CPlayer::UpdatePose() {
 
 	// The sounds of the movement flags
 	if (this->animationFlags & 3) {
-		UINT id = *(WORD *)((BYTE *)&this->railFlags + 2);
+		UINT id = (UINT)this->railFlags >> 16;
 		if (this->moveLoopSound < 0) {
 			this->moveLoopSound = this->PlayMoveLoop(id);
 			this->moveLoopKind = id;
@@ -1218,7 +1192,7 @@ void CPlayer::UpdatePose() {
 
 	// The pose is drawn once to place the bones, then the points of the player follow them
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)&this->position);
+	SetTranslateTransformedCoord(&this->position.x);
 	RotateX(this->someAngleYZ);
 	RotateZ(this->someAngleXY);
 	RotateY(this->someAngleXZ + 0x8000);
@@ -1304,17 +1278,17 @@ void CPlayer::UpdatePose() {
 	// Places the parts of parts on their owners (eight points, then the node of the part)
 	PushMatrix();
 	for (UINT part = 0; part < 10; part++) {
-		if (this->partObjects[part] != 0 && PART(part)->shown != 0) {
+		if (this->partObjects[part] != 0 && this->parts[part].shown != 0) {
 			for (UINT bone = 0; bone < 8; bone++) {
-				if (PART(part)->bones[bone].enabled != 0) {
+				if (this->parts[part].bones[bone].enabled != 0) {
 					float vertex[4];
-					((Progress *)this->currentPlayerFiles[this->modelIndex])->LoadMeshMatrix(PART(part)->bones[bone].node);
-					TransformVertex(vertex, PART(part)->bones[bone].position);
-					vertex[3] = PART(part)->bones[bone].radius_MAYBE;
+					this->currentPlayerFiles[this->modelIndex]->LoadMeshMatrix(this->parts[part].bones[bone].node);
+					TransformVertex(vertex, this->parts[part].bones[bone].position);
+					vertex[3] = this->parts[part].bones[bone].radius_MAYBE;
 					this->partObjects[part]->AddVector(vertex);
 				}
 			}
-			((Progress *)this->currentPlayerFiles[this->modelIndex])->LoadMeshMatrix(PART(part)->node);
+			this->currentPlayerFiles[this->modelIndex]->LoadMeshMatrix(this->parts[part].node);
 			this->partObjects[part]->StepNodes();
 		}
 	}

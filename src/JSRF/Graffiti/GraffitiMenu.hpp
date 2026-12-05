@@ -20,7 +20,7 @@ FileManager.hpp and GraffitiMenuPictures.hpp have partial views of it; this head
 #include "../Event/ActSequence.hpp"
 #include "../Mission/RacePathManager.hpp"   // Progress (CLensFlare.hpp), g_texIndexPerStage, rint, getSomeUnknownAllocated_0x6Field
 #include "../Core/CBatchBuffer.hpp"   // g_textureOps
-#include "../Menu/CharacterGridMenu.hpp"   // CCharacterGrid::PlayMenuSound, CTrtSoundXbox::PlaySound, drawTextEx
+#include "../Menu/CharacterGridMenu.hpp"   // CTrtSoundXbox::PlaySound, drawTextEx
 #include "../../MUSASHI/MMatrix.hpp"
 #include <xtl.h>
 #include "Graffiti.hpp"   // the surfaces, quads and tags of the graffiti code

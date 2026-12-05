@@ -495,6 +495,7 @@ struct CopSpawnData {
 	D3DVECTOR cameraPos2;   // 0x10
 	DWORD     unused_0x1C;
 	D3DVECTOR position;     // 0x20
+	BYTE      unused_0x2C[0x40 - 0x2C];
 };
 
 // The camera view shown when cops spawn (id 0x1DDF, vtable 0x001C45C8, 0xD8

@@ -58,25 +58,23 @@ void CGraffitiMenu::FreeTextures() {
 
 // Address: 0x001205A0
 // Status: matching
-// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
-// Makes the five quad buffers of the row. The loop bound is compared as a signed integer.
+// Makes the five quad buffers of the row.
 void CGraffitiMenu::CreateRowQuads() {
-	for (CQuadBatch ** quads = g_rowQuads; (int)quads < (int)(g_rowQuads + 5); quads++) {
-		if (g_drawFactory->createChild(1, 0, (CQuadBatch * *)quads) < 0) {
-			*quads = NULL;
+	for (int i = 0; i < 5; i++) {
+		if (g_drawFactory->createChild(1, 0, &g_rowQuads[i]) < 0) {
+			g_rowQuads[i] = NULL;
 		}
 	}
 }
 
 // Address: 0x001205D0
 // Status: matching
-// Quality: stand-in (the loop runs on a pointer compared with the end of the array through int casts)
 // Releases the five quad buffers of the row.
 void CGraffitiMenu::ReleaseRowQuads() {
-	for (CQuadBatch ** quads = g_rowQuads; (int)quads < (int)(g_rowQuads + 5); quads++) {
-		if (*quads != NULL) {
-			(*quads)->Release();
-			*quads = NULL;
+	for (int i = 0; i < 5; i++) {
+		if (g_rowQuads[i] != NULL) {
+			g_rowQuads[i]->Release();
+			g_rowQuads[i] = NULL;
 		}
 	}
 }
@@ -595,13 +593,12 @@ extern D3DRECT g_graffitiViewport;
 // Address: 0x00225B18
 D3DRECT g_graffitiViewport = { 0, 0, 0x280, 0x1e0 };
 
-extern DWORD g_viewportTable_MAYBE[9];
 // Address: 0x00225B28
-// Layout: stand-in (the viewport rectangle and the start of a table of sizes, two things as one table of words)
-DWORD g_viewportTable_MAYBE[9] = {
-	0, 0, 0x280, 0x1e0, 0x80, 0x80, 0x200, 0x200,
-	0x400
-};
+D3DRECT g_graffitiViewportB_MAYBE = { 0, 0, 0x280, 0x1e0 };
+
+// The widths of the textures of the five sizes; no code reads this copy or the three behind it
+// Address: 0x00225B38
+UINT g_textureWidthsA_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 
 
 // Address: 0x00225B4C
@@ -614,23 +611,19 @@ GraffitiSize g_tagPictureSizes[5] = {
 };
 
 // Address: 0x00225B74
-// Layout: stand-in (the last two entries are the integers 0x80 and 0x200 of the data behind it, written as denormal floats)
-GraffitiPos g_picturePositions[7] = {
+GraffitiPos g_picturePositions[5] = {
 	{ 896.0f, 0.0f },
 	{ 896.0f, 128.0f },
 	{ 512.0f, 0.0f },
 	{ 0.0f, 0.0f },
-	{ 0.0f, 256.0f },
-	{ 1.79366e-43f, 1.79366e-43f },
-	{ 7.17465e-43f, 7.17465e-43f }
+	{ 0.0f, 256.0f }
 };
 
+// Address: 0x00225B9C
+UINT g_textureWidthsB_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 
-// Address: 0x00225BAC
-// Layout: stand-in (the end of a table of sizes that starts in g_picturePositions, and a copy of it, as one table of words)
-DWORD g_pictureSizeTable_MAYBE[6] = {
-	0x400, 0x80, 0x80, 0x200, 0x200, 0x400
-};
+// Address: 0x00225BB0
+UINT g_textureWidthsC_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 
 
 // Address: 0x00225BC4
@@ -685,34 +678,45 @@ float g_textQuadHeights[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
 float g_textQuadTexWidths[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
 
 // Address: 0x00225CF4
-// Layout: stand-in (15 entries where the code reads 5: the tables behind it run on in this one)
-float g_textQuadTexHeights[15] = {
-	128.0f, 128.0f, 256.0f, 256.0f, 256.0f, 128.0f, 128.0f, 384.0f,
-	512.0f, 1024.0f, 128.0f, 128.0f, 256.0f, 256.0f, 256.0f
-};
+float g_textQuadTexHeights[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
+
+// Two more copies of the widths and heights of the text quads, which no code reads
+// Address: 0x00225D08
+float g_textQuadWidthsB_MAYBE[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
+
+// Address: 0x00225D1C
+float g_textQuadHeightsB_MAYBE[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
 
 // Address: 0x00225D30
-// Layout: stand-in (the text quad sizes again and five rectangles as one flat table of floats)
-float g_textRectTable_MAYBE[30] = {
-	128.0f, 128.0f, 384.0f, 512.0f, 1024.0f, 128.0f,
-	128.0f, 256.0f, 256.0f, 256.0f, 896.0f, 0.0f,
-	1024.0f, 128.0f, 896.0f, 128.0f, 1024.0f, 256.0f,
-	512.0f, 0.0f, 896.0f, 256.0f, 0.0f, 0.0f,
-	512.0f, 256.0f, 0.0f, 256.0f, 1024.0f, 256.0f
+float g_textQuadWidthsC_MAYBE[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
+
+// Address: 0x00225D44
+float g_textQuadHeightsC_MAYBE[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
+
+// The rectangles of the five pictures in the texture (left, top, right, bottom), which no code reads
+// Address: 0x00225D58
+float g_pictureRects_MAYBE[5][4] = {
+	{ 896.0f, 0.0f, 1024.0f, 128.0f },
+	{ 896.0f, 128.0f, 1024.0f, 256.0f },
+	{ 512.0f, 0.0f, 896.0f, 256.0f },
+	{ 0.0f, 0.0f, 512.0f, 256.0f },
+	{ 0.0f, 256.0f, 1024.0f, 256.0f }
 };
 
 // Address: 0x00225DA8
-// Layout: stand-in (8 entries where the code reads 5: the data behind it runs on in this table)
-GraffitiSize g_filePictureSizes[8] = {
+GraffitiSize g_filePictureSizes[5] = {
 	{ 0x80, 0x80 },
 	{ 0x80, 0x80 },
 	{ 0x180, 0x100 },
 	{ 0x200, 0x100 },
-	{ 0x400, 0x100 },
-	{ 0x80, 0x80 },
-	{ 0x200, 0x200 },
-	{ 0x400, -1 }
+	{ 0x400, 0x100 }
 };
+
+// Address: 0x00225DD0
+UINT g_textureWidthsD_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
+
+// Address: 0x00225DE4
+int g_spareIndexB_MAYBE = -1;
 
 
 extern char * g_tagBoardHintsJapanese[2];

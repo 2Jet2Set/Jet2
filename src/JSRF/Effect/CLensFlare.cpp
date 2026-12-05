@@ -1,8 +1,4 @@
-// CompileFlags: /Ogityb2 /GF /GX /Gy
-// Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
 /* JSRF Decompilation: JSRF/Effect/CLensFlare.cpp
-This object alone is built with /Ob2 (docs/building.md): it is what inlines ~Progress into the scalar deleting
-destructor and keeps the out-of-line copy, and every other function here is the same under it.
 Object 0x00044940-0x0004A694: the sun lens-flare action
 CLensFlare and CSunFlareSpawner, which creates it; LightStack, the stack
 of light settings; CXboxSaveManager, the memory-unit save file code; Progress
@@ -33,6 +29,8 @@ written once as an inline helper.
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/CDrawFactory.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
+#include "../Event/PlayerCamera.hpp"
+#include "../Event/CEventCamera.hpp"
 
 float __fastcall Cos(int x);
 float FSqrt(float x);
@@ -229,13 +227,12 @@ inline void CLensFlare::Exec1UncoveredPause() {
 
 // Address: 0x00046340
 // Status: matching
-// Quality: stand-in (the parent's camera position reached as &parent[1])
 // Places the sun along the light direction unless the constructor fixed it,
 // and computes how directly the camera looks at it.
 void CLensFlare::UpdateSunPosition() {
 	CActBase * parent = this->getParentAction();
 	if (parent != NULL) {
-		D3DVECTOR * camera = (D3DVECTOR *)&parent[1];
+		D3DVECTOR * camera = (D3DVECTOR *)((CDrawBase *)parent)->cameraPosition;
 		this->cameraPosition.x = camera->x;
 		this->cameraPosition.y = camera->y;
 		this->cameraPosition.z = camera->z;
@@ -504,27 +501,8 @@ void CLensFlare::WriteQuad(int index, D3DVECTOR * position, D3DCOLOR colour, flo
 	v->v      = 0.0f;
 }
 
-// The parent's camera as DrawListDefault reads it.
-// Layout: stand-in (a view of the parent camera action padded up to the three members read)
-struct FlareParentCamera : CActBase {
-	BYTE      pad_0x44[0x20C - 0x44];
-	D3DVECTOR from;  // 0x20C
-	D3DVECTOR to;    // 0x218
-	int       angle; // 0x224
-};
-
-// The parent's camera as DrawListEvent reads it (an event camera).
-// Layout: stand-in (a view of the event camera action padded up to the three members read)
-struct FlareParentEventCamera : CActBase {
-	BYTE      pad_0x44[0xD8 - 0x44];
-	D3DVECTOR from;  // 0xD8
-	D3DVECTOR to;    // 0xE4
-	int       angle; // 0xF0
-};
-
 // Address: 0x00045220
 // Status: matching
-// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // Drawing style 0: the sun as one point sprite per layer, in screen space;
 // or, when the position is fixed, one sprite at the sun relative to the
 // camera.
@@ -553,11 +531,11 @@ void CLensFlare::DrawPointSprites() {
 			this->quadBuffer->DrawQuads(1);
 		}
 	} else {
-		FlareParentCamera * camera = (FlareParentCamera *)this->getParentAction();
+		PlayerCamera * camera = (PlayerCamera *)this->getParentAction();
 		position = this->sunPosition;
-		position.x += camera->from.x;
-		position.y += camera->from.y;
-		position.z += camera->from.z;
+		position.x += camera->trackingCameraPos.x;
+		position.y += camera->trackingCameraPos.y;
+		position.z += camera->trackingCameraPos.z;
 		DrawPoint(0, &position, 0xFFFFFFFF, this->settings.size, 0);
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex((UINT)this->layer1Texture)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex((UINT)this->layer1Texture);
@@ -742,19 +720,18 @@ void CLensFlare::Exec1Event() {
 
 // Address: 0x00045DC0
 // Status: matching
-// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // Builds the view matrix from the parent's camera, projects the sun and draws
 // the flare with additive blending. Draw lists 2, 7 and 12 only set the sort
 // depth.
 void CLensFlare::DrawListDefault(unsigned drawPass) {
-	FlareParentCamera * camera = (FlareParentCamera *)this->getParentAction();
+	PlayerCamera * camera = (PlayerCamera *)this->getParentAction();
 	if (drawPass == 2 || drawPass == 7 || drawPass == 12) {
 		this->m_fZ = 9.0f;
 		return;
 	}
 	if (!this->fixedView) {
 		PushIdentityMatrix();
-		LookAt(&camera->from.x, &camera->to.x, camera->angle);
+		LookAt(&camera->trackingCameraPos.x, &camera->fpCameraPos.x, camera->finalRoll);
 		StoreMatrix(this->viewMatrix);
 		PopMatrix();
 		if (this->state == 0) {
@@ -806,11 +783,10 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 
 // Address: 0x00045FB0
 // Status: matching
-// Quality: stand-in (the parent's camera read through a view struct cast over the parent action)
 // As DrawListDefault, with the event camera; the render states are only set
 // when the camera is live.
 void CLensFlare::DrawListEvent(unsigned drawPass) {
-	FlareParentEventCamera * camera = (FlareParentEventCamera *)this->getParentAction();
+	CEventCamera * camera = (CEventCamera *)this->getParentAction();
 	if (drawPass == 2 || drawPass == 7 || drawPass == 12) {
 		this->m_fZ = 9.0f;
 		return;

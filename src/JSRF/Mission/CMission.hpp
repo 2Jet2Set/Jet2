@@ -231,7 +231,7 @@ struct MissionBin {
 	OffCnt copSpawnCameras;          // 0xFC
 	OffCnt flagLists;                // 0x104
 	OffCnt mysteryTapes;             // 0x10C
-	OffCnt deathBalls;               // 0x114
+	OffCnt deathBalls;               // 0x114, BinDeathBall
 	OffCnt characterPreviewLists;    // 0x11C
 	BYTE   pad_0x124[0x174 - 0x124];
 	OffCnt immediateCmds;            // 0x174
@@ -354,6 +354,11 @@ struct BinPathPart {         // 8 bytes: kind 0 points at a segment, 1 at a segm
 struct BinPlayerPath {       // 0x10 bytes
 	OffCnt parts;                // BinPathPart
 	OffCnt entries;             // entries of 8 bytes with an offset at +4
+};
+
+struct BinDeathBall {        // 0x10 bytes
+	D3DVECTOR position;
+	DWORD     unused_0x0C;
 };
 
 struct BinRecording {
@@ -798,7 +803,7 @@ struct CMissionChild1Child1 : CActBase {
 	Progress * effect;      // 0x68
 	D3DVECTOR                position;     // 0x6C
 	CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-	                     D3DVECTOR * startPos, float * startDir, float * startAngles);
+	                     D3DVECTOR * startPos, float * startDir, int * startAngles);
 	virtual ~CMissionChild1Child1();
 	void Exec0Event();
 	void DrawListEvent(unsigned phase);
@@ -921,13 +926,6 @@ namespace missionSteps {
 struct MissionManagerChildEB : CActBase {
 	void DeleteCarGroupCars(eACTID actID);
 	void AddCarToGroup(eACTID actID, DWORD carCount, DWORD carKind, DWORD spacingX_MAYBE, DWORD spacingZ_MAYBE);
-};
-
-// The folded body GetFirstDWORDMember (0x000149D0, mov eax,
-// [ecx]) called on g_SaveData
-// Layout: stand-in (a class made up to call a folded getter on g_SaveData)
-struct SaveDataFoldedGetter {
-	DWORD GetFirstDWORDMember();
 };
 
 void resetSomeGlobals();

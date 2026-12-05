@@ -504,20 +504,17 @@ DWORD g_saveBlockSizes_MAYBE[6] = {
 	0x80, 0x80, 0x200, 0x200, 0x400, 0
 };
 
+// The default tag of each size, by player
 // Address: 0x002273B8
-int g_defaultTags[5] = { 0, 0x1c, 0x38, 0x54, 0x70 };
-
-// Address: 0x002273CC
-// Layout: stand-in (the first word of the default tags of the second player, which run on in the table behind it)
-DWORD g_saveVersion_MAYBE[1] = { 1 };
-
-// Address: 0x002273D0
-// Layout: stand-in (the default tags of players 2 to 4, three rows of five from 0x002273CC, and a string pointer as one table of words)
-DWORD g_saveFileEntries_MAYBE[15] = {
-	0x1d, 0x39, 0x55, 0x71, 2, 0x1e,
-	0x3a, 0x56, 0x72, 3, 0x1f, 0x3b,
-	0x57, 0x73, (DWORD)"\\save.dat"
+int g_defaultTags[4][5] = {
+	{ 0, 0x1c, 0x38, 0x54, 0x70 },
+	{ 1, 0x1d, 0x39, 0x55, 0x71 },
+	{ 2, 0x1e, 0x3a, 0x56, 0x72 },
+	{ 3, 0x1f, 0x3b, 0x57, 0x73 }
 };
+
+// Address: 0x00227408
+char * g_saveFileName_MAYBE = "\\save.dat";
 
 // Address: 0x0022740C
 DWORD g_tagBufferSizes[5] = {

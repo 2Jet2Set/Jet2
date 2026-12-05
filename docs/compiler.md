@@ -917,7 +917,9 @@ computes in. A later pass narrows the operation without deciding again.
   call (0x176170).
 - **Base pointers.** A base pointer pushed as the first stack argument with no null test is the `this` of a
   `__stdcall` member of that base, while a function taking the base pointer gets the derived-to-base null test
-  (0x15F0F0).
+  (0x15F0F0). A second base of a new object reached with no null test is a call of the base's member on the object,
+  `member->AddToPath(prev, owner, i); prev = member;`: the call proves the pointer and the assignment behind it is not
+  tested either (0xECF50, 0xEDA30).
 - **Two tests returning the same value** are two `if`s rather than one `||` when the code behind them differs and the
   tests don't. In AIFF_GetInfo (0x144210), only the two `if`s read the top byte of the swapped FORM size from the word's
   stack image (`movzx eax, byte ptr [esp+0x13]`); with `||` it is reloaded and shifted (`mov eax, [esp+0x10];
@@ -1249,6 +1251,8 @@ use where the original keeps `step * size` in a callee-saved register.
   difference of two constant addresses (a stack array against `this->member`) is rebuilt by a `lea` that never folds
   back (`lea edx, [esp + ecx - 0x2fc]`). Indexing every array by the counter avoids the question (0xEF0E0).
 - `int` counters are reduced where `UINT` ones aren't: with `int`, the row test of 0x1387A0 becomes a pointer compare.
+  A pointer over a global array tested against its end with `jl` is `for (int i = 0; i < n; i++)` on `array[i]`: the
+  reduced pointer keeps the counter's signed compare (0x1205A0, 0x132550).
   `test r, r; jbe` before a countdown is `for (UINT i = 0; i < n; i++)` with n in a local (0x138290).
 - A multiplier `(float)(t + 1)` gets a counter of its own (0x63760). `switch (i - 1)` is the reduced slot starting at
   -1 (readMap, 0x35640). Records walked by byte offset through a struct view give `[idx + base + k]` and inner loops

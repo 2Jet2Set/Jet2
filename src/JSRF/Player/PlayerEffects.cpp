@@ -483,15 +483,14 @@ extern BYTE g_ribbonFrameFlags[2][0x1C];
 // leaves its samples to a new CFadingRibbon, which fades them out.
 // Address: 0x000973D0
 // Status: matching
-// Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbon::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	for (UINT i = 0; i < 2; i++) {
 		for (UINT j = 0; j < 2; j++) {
-			(&this->current[i].a)[j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
-			(&this->current[i].a)[j].y = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].y;
-			(&this->current[i].a)[j].z = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].z;
+			this->current[i][j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
+			this->current[i][j].y = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].y;
+			this->current[i][j].z = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].z;
 		}
 	}
 	for (UINT i = 0; i < 2; i++) {
@@ -505,11 +504,11 @@ void CSkateRibbon::Exec1Default() {
 				this->alphas[i][k][1] = this->alphas[i][k - 1][1];
 			}
 			D3DVECTOR projected;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i].a, (float *)plane);
+			DistanceToPlane((float *)&projected, (float *)&this->current[i][0], (float *)plane);
 			this->segments[i][0].a.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].a.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].a.z = plane->normal.z * 0.5f + projected.z;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i].b, (float *)plane);
+			DistanceToPlane((float *)&projected, (float *)&this->current[i][1], (float *)plane);
 			this->segments[i][0].b.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].b.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].b.z = plane->normal.z * 0.5f + projected.z;
@@ -731,15 +730,14 @@ CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, 
 // leaves its samples to a new CFadingRibbonAlt_MAYBE, which fades them out.
 // Address: 0x00097870
 // Status: matching
-// Quality: stand-in (the two points of a side reached by pointer arithmetic across the members a and b)
 void CSkateRibbonAlt_MAYBE::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	for (UINT i = 0; i < 2; i++) {
 		for (UINT j = 0; j < 2; j++) {
-			(&this->current[i].a)[j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
-			(&this->current[i].a)[j].y = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].y;
-			(&this->current[i].a)[j].z = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].z;
+			this->current[i][j].x = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].x;
+			this->current[i][j].y = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].y;
+			this->current[i][j].z = player->attachPointsWorld[g_ribbonAttachIndices[i][j]].z;
 		}
 	}
 	for (UINT i = 0; i < 2; i++) {
@@ -752,11 +750,11 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 				this->alphas[i][k][1] = this->alphas[i][k - 1][1];
 			}
 			D3DVECTOR projected;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i].a, (float *)plane);
+			DistanceToPlane((float *)&projected, (float *)&this->current[i][0], (float *)plane);
 			this->segments[i][0].a.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].a.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].a.z = plane->normal.z * 0.5f + projected.z;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i].b, (float *)plane);
+			DistanceToPlane((float *)&projected, (float *)&this->current[i][1], (float *)plane);
 			this->segments[i][0].b.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].b.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].b.z = plane->normal.z * 0.5f + projected.z;

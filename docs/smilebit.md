@@ -188,9 +188,13 @@ The game's code returns early: `if (x == NULL) return;`, `if (count >= 0x100) re
 own. A BOOL function often opens with `if (active != 1) return FALSE;` (0x732D0). A loop is left with `break`, and the
 function returns after it.
 
-- A search is a counted `for` that jumps out on a hit:
-  `for (n = 0; n < count; n++) if (a[n] == v) { x = n; goto found; } x = 0; found:` (PlaceSelectedPlayer). A test after
-  a search loop reads the member bound again, as in `if (painted < tag->GMarkCnt)` (0x111900).
+- A search is a counted `for` that returns on a hit, `for (i = 0; i < count; i++) if (a[i] == v) return i; return 0;`.
+  Expanded inline it leaves its hit path out of line behind the fallback store, the shape of a `goto found` past
+  `x = 0`: PlaceSelectedPlayer and IsSelectedAnimationDone expand FindSelectedSlot (0x4FC40). A test after a search
+  loop reads the member bound again, as in `if (painted < tag->GMarkCnt)` (0x111900).
+- A label inside an `if` body that several tests `goto` is a flag: each test sets `hit = TRUE` and the block is
+  `if (hit) {...; break;}` (CTalkRegistry::calledDuringExec, 0x6C6E0); the compiler threads the flag back into
+  the jumps.
 - Two outcomes are often told apart by a flag and a second test rather than a `goto`. The flag is set where the query
   hits, then tested: `if (!found) {...} else {...}` (0x861A0), or `BOOL keep = TRUE; switch (...) {...} if (!keep) ...`
   (0xA71A0). 0x1626C0 sets flags `half` and `hat` in a chain and tests them behind it; 0xE6F70 and 0xF1480 do the same.

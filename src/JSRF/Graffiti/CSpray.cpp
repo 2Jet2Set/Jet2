@@ -208,14 +208,13 @@ UINT CSpray::CountPaintedTags(UINT * flags) {
 
 // Address: 0x000EBC60
 // Status: matching
-// Quality: stand-in (the model cast to an invented view of it)
-// Gives the entries of the pose of the model the paint of each spray and the
+// Gives the passes of the weighted model the paint of each spray and the
 // amount that goes with it.
 void CSpray::SetPosePaint(Progress * model) {
-	SprayPoseProgress * pose = (SprayPoseProgress *)model;
+	CWeightedProgress_MAYBE * weighted = (CWeightedProgress_MAYBE *)model;
 	for (int i = 0; i < 4; i++) {
-		pose->paintLevels[g_sprayPoseSlots[i]] = this->tagFraction[i] * 2.0f;
-		pose->glowLevels[g_sprayPoseSlots[i]] = this->tagGlowTo_MAYBE[i];
+		weighted->passScale_MAYBE[g_sprayPoseSlots[i]] = this->tagFraction[i] * 2.0f;
+		weighted->passBias_MAYBE[g_sprayPoseSlots[i]] = this->tagGlowTo_MAYBE[i];
 	}
 }
 
@@ -237,60 +236,28 @@ void CSpray::DrawTags(Progress * model) {
 	PopMatrix();
 }
 
-extern float g_sprayMarkMiddle[42];
+extern TagMarkSource g_sprayMarkMiddle;
 
 // Address: 0x00219448
-TagData g_sprayTagMiddle = { { { { -30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, 5.47256f }, { -30.0f, -15.94448f, 5.47256f }, { 30.0f, -15.94448f, -34.52748f }, { -30.0f, 24.862598f, -34.52748f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, 13.4682f, -9.30176f }, { { g_sprayMarkMiddle }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_sprayTagMiddle = { { { { -30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, 5.47256f }, { -30.0f, -15.94448f, 5.47256f }, { 30.0f, -15.94448f, -34.52748f }, { -30.0f, 24.862598f, -34.52748f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, 13.4682f, -9.30176f }, { { &g_sprayMarkMiddle }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00219500
-// Layout: stand-in (the mark's points, normals and centres, a TagMarkSource, written as 42 floats)
-float g_sprayMarkPosX[42] = {
-	48.491917f, 40.092487f, 39.031826f, 48.491917f, 40.092487f, -40.274067f,
-	0.146149f, 40.092487f, -40.27406f, 0.146155f, 40.092487f, 39.03183f,
-	48.491917f, -10.355431f, 39.031826f, 48.491917f, 40.092487f, -40.274067f,
-	0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f,
-	0.0f, 0.0f, -1.0f, -1.0f, 0.0f, 0.0f,
-	0.0f, -1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-	19.026804f, 10.325953f, -1.88296f, 13.710104f, 5.556253f, -4.121576f
-};
+TagMarkSource g_sprayMarkPosX = { { { { 48.491917f, 40.092487f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f }, { 0.146149f, 40.092487f, -40.27406f }, { 0.146155f, 40.092487f, 39.03183f }, { 48.491917f, -10.355431f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f } }, { { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 19.026804f, 10.325953f, -1.88296f }, { 13.710104f, 5.556253f, -4.121576f } };
 
 // Address: 0x002195A8
-TagData g_sprayTagPosX = { { { { 48.491917f, 40.092487f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f }, { 0.146149f, 40.092487f, -40.27406f }, { 0.146155f, 40.092487f, 39.03183f }, { 48.491917f, -10.355431f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f } }, { { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 19.026804f, 10.325953f, -1.88296f }, { { g_sprayMarkPosX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_sprayTagPosX = { { { { 48.491917f, 40.092487f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f }, { 0.146149f, 40.092487f, -40.27406f }, { 0.146155f, 40.092487f, 39.03183f }, { 48.491917f, -10.355431f, 39.031826f }, { 48.491917f, 40.092487f, -40.274067f } }, { { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 19.026804f, 10.325953f, -1.88296f }, { { &g_sprayMarkPosX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00219660
-// Layout: stand-in (the mark's points, normals and centres, a TagMarkSource, written as 42 floats)
-float g_sprayMarkNegX[42] = {
-	-48.49191f, -10.355431f, 39.03183f, -48.491924f, -10.355431f, -40.27406f,
-	-0.146155f, -10.355431f, -40.27406f, -0.146152f, -10.355431f, 39.03183f,
-	-48.491924f, -10.355431f, -40.27406f, -48.49191f, 40.092487f, 39.03183f,
-	0.0f, 0.0f, 1.0f, -1.0f, 0.0f, 0.0f,
-	0.0f, 0.0f, -1.0f, 1.0f, 0.0f, 0.0f,
-	0.0f, -1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-	-19.026846f, 10.325953f, -1.88296f, -13.710131f, 5.556253f, -4.121576f
-};
+TagMarkSource g_sprayMarkNegX = { { { { -48.49191f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -0.146155f, -10.355431f, -40.27406f }, { -0.146152f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -48.49191f, 40.092487f, 39.03183f } }, { { 0.0f, 0.0f, 1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { -19.026846f, 10.325953f, -1.88296f }, { -13.710131f, 5.556253f, -4.121576f } };
 
 // Address: 0x00219708
-TagData g_sprayTagNegX = { { { { -48.49191f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -0.146155f, -10.355431f, -40.27406f }, { -0.146152f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -48.49191f, 40.092487f, 39.03183f } }, { { 0.0f, 0.0f, 1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { -19.026846f, 10.325953f, -1.88296f }, { { g_sprayMarkNegX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_sprayTagNegX = { { { { -48.49191f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -0.146155f, -10.355431f, -40.27406f }, { -0.146152f, -10.355431f, 39.03183f }, { -48.491924f, -10.355431f, -40.27406f }, { -48.49191f, 40.092487f, 39.03183f } }, { { 0.0f, 0.0f, 1.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { -19.026846f, 10.325953f, -1.88296f }, { { &g_sprayMarkNegX }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x002197C0
-// Layout: stand-in (the bottom mark's 42 floats defined as two arrays, head and tail)
-float g_sprayMarkBottomHead[16] = {
-	-20.05734f, -94.56024f, -18.21924f, 19.908901f, -94.56024f, -18.21924f,
-	19.908901f, -94.56024f, 18.6644f, -20.05734f, -94.56024f, 18.6644f,
-	19.908901f, -94.56024f, -18.21924f, -20.05734f
-};
-
-// Address: 0x00219800
-float g_sprayMarkBottomTail[26] = {
-	-6.30176f, -18.21924f, -1.0f, 0.0f, 0.0f, 0.0f,
-	0.0f, -1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-	0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f,
-	1.0f, 0.0f, 0.00138f, -14.984079f, 0.07584f, 0.00138f,
-	-6.42904f, 0.07584f
-};
+TagMarkSource g_sprayMarkBottom = { { { { -20.05734f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, 18.6644f }, { -20.05734f, -94.56024f, 18.6644f }, { 19.908901f, -94.56024f, -18.21924f }, { -20.05734f, -6.30176f, -18.21924f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, -14.984079f, 0.07584f }, { 0.00138f, -6.42904f, 0.07584f } };
 
 // Address: 0x00219868
-TagData g_sprayTagBottom = { { { { -20.05734f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, 18.6644f }, { -20.05734f, -94.56024f, 18.6644f }, { 19.908901f, -94.56024f, -18.21924f }, { -20.05734f, -6.30176f, -18.21924f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, -14.984079f, 0.07584f }, { { g_sprayMarkBottomHead }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_sprayTagBottom = { { { { -20.05734f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, -18.21924f }, { 19.908901f, -94.56024f, 18.6644f }, { -20.05734f, -94.56024f, 18.6644f }, { 19.908901f, -94.56024f, -18.21924f }, { -20.05734f, -6.30176f, -18.21924f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.00138f, -14.984079f, 0.07584f }, { { &g_sprayMarkBottom }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00219920
 D3DVECTOR g_sprayRailPoints0[12] = {
@@ -309,26 +276,18 @@ D3DVECTOR g_sprayRailPoints0[12] = {
 };
 
 // Address: 0x002199B0
-D3DVECTOR g_sprayRailPoints1[6] = {
+D3DVECTOR g_sprayRailPoints1[11] = {
 	{ -10.62f, -37.4771f, 2.2303f },
 	{ -2.0955f, -0.7875f, -1.7774f },
 	{ -12.5869f, 30.1163f, 3.6309f },
 	{ -1.8221f, 2.4669f, -1.9798f },
 	{ -24.4852f, -0.1702f, 11.464f },
-	{ -27.7624f, -0.1702f, 0.0411f }
-};
-
-// Address: 0x002199F8
-// Layout: stand-in (list 1 has 11 points: the last five are these two float arrays behind g_sprayRailPoints1)
-float g_sprayRailPoints1Tail[2] = {
-	-24.4852f, -0.1702f
-};
-
-// Address: 0x00219A00
-float g_sprayRailPoints1Tail2[14] = {
-	-11.464f, -1.8221f, 2.4669f, 1.9798f, -12.5869f, 30.1163f,
-	-3.6309f, -2.0955f, -0.7875f, 1.7774f, -10.62f, -37.4771f,
-	-2.2303f, 0.0f
+	{ -27.7624f, -0.1702f, 0.0411f },
+	{ -24.4852f, -0.1702f, -11.464f },
+	{ -1.8221f, 2.4669f, 1.9798f },
+	{ -12.5869f, 30.1163f, -3.6309f },
+	{ -2.0955f, -0.7875f, 1.7774f },
+	{ -10.62f, -37.4771f, -2.2303f }
 };
 
 // Address: 0x00219A38
@@ -392,7 +351,7 @@ D3DVECTOR g_sprayRailPoints5[21] = {
 };
 
 extern D3DVECTOR g_sprayRailPoints0[12];
-extern D3DVECTOR g_sprayRailPoints1[6];
+extern D3DVECTOR g_sprayRailPoints1[11];
 extern D3DVECTOR g_sprayRailPoints2[6];
 extern D3DVECTOR g_sprayRailPoints3[6];
 extern D3DVECTOR g_sprayRailPoints4[11];

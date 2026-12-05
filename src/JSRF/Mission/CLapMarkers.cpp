@@ -8,13 +8,14 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x0010B740
 // Status: matching
-// Quality: stand-in (the ActID and ActFlag arguments reused as the two counters of the kind loop)
 // The choice between the two kind loops is a second switch (cases 5 and 6, default), as in
 // CPlayerBadges: an if on the same value lets VC7 thread the slot switch's cases past the test.
 // Sets the slot of each marker by the kind of game (global 0x1BA), then the kind of each marker:
 // from the characters of the players (kinds 5 and 6) or from globals 0x1BC-0x1BF.
 CLapMarkers::CLapMarkers(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
+	UINT players;
+	UINT empty;
 	this->ownerId = ownerId;
 	for (int i = 0; i < 4; i++) {
 		this->sprites[i] = NULL;
@@ -64,12 +65,12 @@ CLapMarkers::CLapMarkers(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	switch (this->gameKind_MAYBE) {
 	case 5:
 	case 6:
-		ActFlag = (eACTFLAG)0;
-		ActID = (eACTID)0;
+		players = 0;
+		empty = 0;
 		for (int i = 0; i < 4; i++) {
 			int character = (int)g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + i));
 			if (character >= 0) {
-				switch (ActFlag) {
+				switch (players) {
 				case 1:
 					this->kinds[i] = 2;
 					break;
@@ -83,14 +84,14 @@ CLapMarkers::CLapMarkers(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 					this->kinds[i] = 1;
 					break;
 				}
-				ActFlag = (eACTFLAG)(ActFlag + 1);
+				players++;
 			} else {
-				if (this->gameKind_MAYBE == 5 && (UINT)ActID > 0) {
+				if (this->gameKind_MAYBE == 5 && empty > 0) {
 					this->kinds[i] = 0;
 				} else {
 					this->kinds[i] = 5;
 				}
-				ActID = (eACTID)(ActID + 1);
+				empty++;
 			}
 		}
 		break;
@@ -134,7 +135,6 @@ CLapMarkers::~CLapMarkers() {}
 
 // Address: 0x0010BA50
 // Status: matching
-// Quality: stand-in (a second counter run down beside the index, and the race player read through a cast to CPlayer)
 // Phase 0 counts the players that have a character (all the controllers with the same flag of the
 // mission, or the cameras allocated) and, once every marker has one, moves the used markers to the
 // front and goes to phase 1; phase 1 makes the plates and the icons; phase 2 follows
@@ -156,7 +156,7 @@ void CLapMarkers::Exec0Default() {
 					} else if (player->racePathMember->lap >= (int)this->laps) {
 						this->progress[i] = 1.0f;
 					} else {
-						this->progress[i] = (float)(((CPlayer *)player)->lap * lapLength + section) / this->raceLength;
+						this->progress[i] = (float)(player->lap * lapLength + section) / this->raceLength;
 					}
 				}
 			}
@@ -165,7 +165,7 @@ void CLapMarkers::Exec0Default() {
 		break;
 	}
 	case 1: {
-		for (int i = 0, n = 4; n != 0; n--, i++) {
+		for (int i = 0; i < 4; i++) {
 			switch (this->kinds[i]) {
 			case 1:
 				this->sprites[i] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x88);

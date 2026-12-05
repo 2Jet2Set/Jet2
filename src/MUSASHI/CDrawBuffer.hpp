@@ -49,19 +49,7 @@ extern __declspec(align(32)) float g_textureTransform[16];
 // The vertex buffer object that slot 0xD8 of the graphics object makes (the vtable of
 // CVertexBuffer in MGameGL.hpp: +0x10 is LockVertices, the lock; +0x14 the unlock).
 struct CVertexBuffer;
-// The view of a texture that slot 0xE8 makes.
-struct TextureView;
-// Layout: stand-in (a hand-made vtable with padded slots for the surface, which the code reaches by casting a CSurface)
-struct TextureViewVtbl {
-	void * pad_0x00[4];
-	HRESULT (__stdcall * GetSize)(TextureView * self, DWORD * width, DWORD * height, DWORD unused);     // 0x10
-	HRESULT (__stdcall * Unlock)(TextureView * self);                                                      // 0x14
-	void * unused_0x18;
-	HRESULT (__stdcall * SetLevel_MAYBE)(TextureView * self, UINT level);                                        // 0x1C
-};
-struct TextureView {
-	const TextureViewVtbl * vtbl;
-};
+#include "CSurface.hpp"
 
 // One of the four vertices of a quad (the vertex buffer InitQuad and the draw functions
 // fill: screen position, depth and reciprocal w from the graphics object, diffuse colour,
@@ -97,8 +85,8 @@ struct CQuad {
 	virtual void __stdcall FreeRecords();                                            // 0x00157960
 	virtual HRESULT __stdcall FillBitRowTable(DWORD color, DWORD inverted);               // 0x00157100
 	virtual HRESULT __stdcall SetQuadDepth(DWORD color, float depth);                 // 0x001571E0
-	virtual HRESULT __stdcall GetSurfaceSize();                                         // 0x001572D0
-	virtual HRESULT __stdcall UnlockSurface();                                         // 0x00157300
+	virtual HRESULT __stdcall LockSurface();                                         // 0x001572D0
+	virtual void __stdcall UnlockSurface();                                         // 0x00157300
 	virtual void __stdcall DrawString(int x, int y, const WORD * text);                    // 0x0015A1C0
 	virtual HRESULT __stdcall DrawQuad(const RECT * dest, const RECT * source);   // 0x00157320
 	virtual HRESULT __stdcall DrawQuadAt(int x, int y, const RECT * source);        // 0x001574C0
@@ -110,14 +98,14 @@ struct CQuad {
 
 	BYTE storage[0x1010];                           // 0x04, registered with AddToRegistry, unregistered with RemoveFromRegistry
 	CVertexBuffer * vertexBuffer;           // 0x1014
-	TextureView * surface;                       // 0x1018, the view of the texture
+	CSurfaceBase * surface;                       // 0x1018, the surface of the texture
 	int textureIndex;                                // 0x101C
 	float size;                                      // 0x1020
 	BYTE * bitRows;                               // 0x1024, 0x10 aligned inside storage: 256 rows of eight words
 	void * data;                                     // 0x1028
 	int count;                                       // 0x102C
-	DWORD textureWidth;                                // 0x1030, written by the view's slot 0x10
-	DWORD textureHeight;                                // 0x1034
+	void * bits;                                // 0x1030, the locked surface (LockSurface)
+	int pitch;                                // 0x1034
 	DWORD inverted;                                // 0x1038, bit 0 of FillBitRowTable's last argument
 	ULONG refCnt;                                    // 0x103C
 };
@@ -314,14 +302,6 @@ struct CPointSpriteVectorBuffer : CVectorBuffer {
 	inline void Delete_MAYBE(); // never called; places the deleting destructor
 };
 
-// A COM object as the registry sees it (all that is used is Release).
-// Layout: stand-in (IUnknown declared again under another name for the registry's casts)
-struct RegisteredObject {
-	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
-	virtual ULONG __stdcall AddRef() = 0;
-	virtual ULONG __stdcall Release() = 0;
-};
-
 // VirtualProtect (0x00145A99), not in the headers.
 
 // The IIDs of the two classes below.
@@ -386,22 +366,11 @@ void ReleaseShadowVolumeShader();                                               
 // The shadow volume code (the lists of vtable 0x001E1498 and 0x001E14B8): the light vector (a
 // 16 byte aligned vector inside g_lightVectorStorage, set by InitShadowLight and SetLightVector) and the
 // object that g_shadowVolumeShader holds (made by CreateShadowVolumeShader with a table of a header word and ten instructions of
-// four words; slot 3 of its vtable is the begin and slot 4 the end of the drawing with it).
+// four words).
 extern float * g_lightVector;
 extern float g_lightVectorStorage[8];
-struct ShaderObject;
-// Layout: stand-in (a hand-made vtable with padded slots where the shader's interface class belongs)
-struct ShaderObjectVtbl {
-	void * pad_0x00[2];                                                                          // 0x00
-	ULONG   (__stdcall * Release)(ShaderObject * self);                                      // 0x08
-	HRESULT (__stdcall * Begin)(ShaderObject * self);                                     // 0x0C
-	void    (__stdcall * End)(ShaderObject * self);                                     // 0x10
-	void    (__stdcall * SetConstant)(ShaderObject * self, DWORD constant, const void * data, DWORD count);   // 0x14
-};
-struct ShaderObject {
-	const ShaderObjectVtbl * vtbl;
-};
-extern ShaderObject * g_shadowVolumeShader;
+#include "CVertexShader.hpp"
+extern CVertexShader * g_shadowVolumeShader;
 extern UINT g_mxcsr;   // the SSE control/status word InitKeys stores
 // The constants CShapeList::DrawShadowVolume hands to the shader object: the second float is the scale of the
 // drawn list entry. Aligned, which gives that function its frame pointer.

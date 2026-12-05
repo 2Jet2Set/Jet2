@@ -41,7 +41,6 @@ static float g_listMotionFrame = 0.0f;
 
 // Address: 0x0012C9D0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of a two-entry box (0 yes, 1 no): left and right pick the entry, A or start confirm it (1 for
 // the first entry, -1 for the second) and B or back cancel (-1); returns 0 while nothing is chosen. A lost
 // controller (padState) blocks the input. Shows the models of the box.
@@ -50,11 +49,11 @@ int CGraffitiMenu::InputYesNo() {
 	if (this->padState == 0) {
 		if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
 			this->pageBoxEntry = 0;
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		}
 		if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
 			this->pageBoxEntry = 1;
-			SOUND(this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		}
 		if (this->pageBoxEntry < 0 || this->pageBoxEntry > 1) {
 			this->pageBoxEntry = 1;
@@ -62,15 +61,15 @@ int CGraffitiMenu::InputYesNo() {
 		if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
 			if (this->pageBoxEntry == 0) {
 				result = 1;
-				SOUND(this)->PlayMenuSound(0);
+				this->PlayMenuSound(0);
 			} else {
 				result = -1;
-				SOUND(this)->PlayMenuSound(2);
+				this->PlayMenuSound(2);
 			}
 		}
 		if (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA) {
 			result = -1;
-			SOUND(this)->PlayMenuSound(2);
+			this->PlayMenuSound(2);
 		}
 	}
 	this->modelShown[0x27] = 1;
@@ -87,17 +86,16 @@ int CGraffitiMenu::InputYesNo() {
 
 // Address: 0x0012CAA0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The same input as InputYesNo without the models and without the check of the controller.
 int CGraffitiMenu::InputYesNoBare() {
 	int result = 0;
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
 		this->pageBoxEntry = 0;
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 	}
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
 		this->pageBoxEntry = 1;
-		SOUND(this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 	}
 	if (this->pageBoxEntry < 0 || this->pageBoxEntry > 1) {
 		this->pageBoxEntry = 1;
@@ -105,15 +103,15 @@ int CGraffitiMenu::InputYesNoBare() {
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
 		if (this->pageBoxEntry == 0) {
 			result = 1;
-			SOUND(this)->PlayMenuSound(0);
+			this->PlayMenuSound(0);
 		} else {
 			result = -1;
-			SOUND(this)->PlayMenuSound(2);
+			this->PlayMenuSound(2);
 		}
 	}
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA) {
 		result = -1;
-		SOUND(this)->PlayMenuSound(2);
+		this->PlayMenuSound(2);
 	}
 	return result;
 }
@@ -799,7 +797,6 @@ BOOL CGraffitiMenu::CheckHardDiskSpace(int tagSize) {
 
 // Address: 0x0012DFC0
 // Status: matching
-// Quality: stand-in (the texture description built in a second layout of TextureDesc and cast to it)
 // The first loop is `rgba[k + n]` with k = i * 4: VC7 makes one pointer and runtime differences from it, with the
 // second reference as the base, so alpha is written twice (if/else) to be that base, and VC7 turns the if/else into
 // sete; dec; and. The tiles start at row * 0x80, col * 0x80 and row * 0x20: VC7 makes its own counters of the three
@@ -835,12 +832,12 @@ int CGraffitiMenu::CompressPicture(UINT size) {
 							tile[k++] = ((DWORD *)rgba)[g_pictureWidths[size] * y + x];
 						}
 					}
-					SurfaceLock desc;
-					desc.pixels = tile;
-					desc.pitch = 0x80;
-					desc.format = 0x3000106;
-					desc.flags_MAYBE = 0;
-					g_pMGameGLInterface->LoadTexture((UINT)out, (TextureDesc *)&desc);
+					TextureDesc desc;
+					desc.data = tile;
+					desc.dimensions = 0x80;
+					desc.flags = 0x3000106;
+					desc.levels = 0;
+					g_pMGameGLInterface->LoadTexture((UINT)out, &desc);
 					k = 0;
 					DWORD * tiles = (DWORD *)g_compressedTiles;
 					for (UINT y = row * 0x20; y < row * 0x20 + 0x20; y++) {
@@ -1171,7 +1168,6 @@ int CGraffitiMenu::StartScan(UINT slot) {
 
 // Address: 0x0012F2F0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid through a macro for its sound)
 // The input of the list of five entries: up and down (held for 0x19 frames they repeat every 5 frames) move
 // the selection with a sound and wrap around; the models of the selected entry are shown. A or start confirm
 // (returns 1), B or back cancel (returns -1); 0 while nothing is chosen. A lost controller (padState) blocks
@@ -1205,14 +1201,14 @@ int CGraffitiTagSelect::InputTagSize() {
 				menu->holdLeft = 0x14;
 			}
 			selected--;
-			SOUND(menu)->PlayMenuSound(3);
+			menu->PlayMenuSound(3);
 		}
 		if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || menu->holdRight > 0x19) {
 			if (menu->holdRight > 0x19) {
 				menu->holdRight = 0x14;
 			}
 			selected++;
-			SOUND(menu)->PlayMenuSound(3);
+			menu->PlayMenuSound(3);
 		}
 		if (selected > 4) {
 			selected = 0;
@@ -1251,11 +1247,11 @@ int CGraffitiTagSelect::InputTagSize() {
 	if (menu->padState == 0) {
 		if (!(g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 			if (g_activeControllerInput_MAYBE.pressedButtonMask & 0xA) {
-				SOUND(menu)->PlayMenuSound(2);
+				menu->PlayMenuSound(2);
 				return -1;
 			}
 		} else {
-			SOUND(menu)->PlayMenuSound(0);
+			menu->PlayMenuSound(0);
 			return 1;
 		}
 	}

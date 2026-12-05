@@ -228,17 +228,14 @@ inline void CTagTarget::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000EDA30
 // Status: matching
-// Quality: stand-in (the path node is reached by adding sizeof(CActBase) to the member, which leaves out the NULL test of a cast to the base)
 // Makes a member for each entry of the record and links them into a path.
 void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record) {
 	TagTargetRecord * entry = record->entries;
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		CTagTarget * member = new CTagTarget(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry, i);
-		// The original does not test the new member for NULL before it takes the path node.
-		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
-		node->AddToPath(prev, owner, i);
-		prev = node;
+		member->AddToPath(prev, owner, i);
+		prev = member;
 	}
 	FileGet(eFILETYPE_ENEMY, 0x16, 0, 0);
 }

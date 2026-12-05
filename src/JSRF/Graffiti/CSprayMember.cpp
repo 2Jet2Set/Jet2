@@ -142,7 +142,6 @@ void CSprayMember::Exec1Default() {
 
 // Address: 0x000ECF50
 // Status: matching
-// Quality: stand-in (the path node is reached by adding sizeof(CActBase) to the member, which leaves out the NULL test of a cast to the base)
 // Makes a member for each entry of the record, links them into a path and
 // hands the owner the sound callback.
 void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {
@@ -150,11 +149,9 @@ void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {
 	CPathNode * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		CSprayMember * member = new CSprayMember(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x9004, entry);
-		// The original does not test the new member for NULL before it takes the path node.
-		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
-		node->AddToPath(prev, owner, i);
+		member->AddToPath(prev, owner, i);
 		owner->callback = RequestSpraySound;
-		prev = node;
+		prev = member;
 	}
 }
 

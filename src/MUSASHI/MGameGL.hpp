@@ -39,6 +39,26 @@ struct MaterialSlot {
 	DWORD        pad_0x48[2];
 };
 
+// The explicit colour and alpha operations of a stage, which CMGameGL::setTextureOps takes in
+// place of a preset number.
+struct TextureOpSetting {
+	DWORD colorArg1;
+	DWORD colorArg2;
+	DWORD colorOp;
+	DWORD alphaArg1;
+	DWORD alphaArg2;
+	DWORD alphaOp;
+};
+
+// A material as packed colours, as CMGameGL::StoreMaterial and SetMaterialPart take it.
+struct PackedMaterial {
+	DWORD diffuse;
+	DWORD specular;
+	DWORD ambient;
+	DWORD emissive;
+	float power;
+};
+
 // One entry of the table of depth buffers that are tiled: the surface, its size (width and
 // height), its format and how many users it has.
 struct TiledSurface {
@@ -158,18 +178,15 @@ int        __fastcall clamp(int x, int min, int max);                       // 0
 // Library functions
 DWORD ReadBytes(HANDLE hFile, void * lpBuffer, DWORD nNumberOfBytesToRead);   // 0x00024340, reads from the file
 
-namespace D3D8 { extern DWORD D3D_g_DeferredRenderState[]; }    // 0x0019E228
-
 	extern "C" void __stdcall D3DDevice_GetTexture2(DWORD Stage, D3DBaseTexture * * ppTexture);
 
 #include "CVertexBuffer.hpp"
 
 // Vtable 0x001E11B8: QueryInterface 0x0014D450, Release 0x0014D7A0. Wraps buffers in memory.
 struct CWrappedBuffer : CBufferBase {
-	// Layout: stand-in (the graphics object is taken as a void pointer and its counters reached at the raw offset 4)
-	CWrappedBuffer(void * graphics) {
+	CWrappedBuffer(CMGameGL * graphics) {
 		if (graphics != NULL) {
-			g_perfCounters = (SGraphicsPerformanceCounters *)((BYTE *)graphics + 4);
+			g_perfCounters = &graphics->perfCounters;
 		}
 	}
 	~CWrappedBuffer() {}
@@ -178,19 +195,12 @@ struct CWrappedBuffer : CBufferBase {
 
 	virtual HRESULT __stdcall QueryInterface(IID * riid, void * * ppvObject);   // 0x0014D450
 	virtual ULONG   __stdcall Release();                                        // 0x0014D7A0
-	HRESULT WrapBuffers(DWORD bufferDesc);                                        // 0x0014D640
+	HRESULT WrapBuffers(WrapDescription * desc);                                  // 0x0014D640
 };
 
 extern const IID g_iidVertexShader;      // the IID of CVertexShader
 extern const IID g_iidWrappedBuffer;      // the IID of CWrappedBuffer
 extern const IID g_iidVertexBuffer;      // the IID of CVertexBuffer
-
-// 0x0014D4B0 and 0x0014D5F0: thiscall members of the base class (the destructor and the
-// release of the buffers), called with the object in ecx; declared fastcall, which passes ecx
-// and no stack arguments for the first.
-// Layout: stand-in (members of the base class declared as fastcall free functions on a void pointer)
-void __fastcall CallDestructor(void * self);
-void __fastcall ReleaseBuffers(void * self);
 
 #include "CVertexShader.hpp"
 

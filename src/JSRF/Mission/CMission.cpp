@@ -35,6 +35,7 @@ constructor.
 #include <string.h>
 #include "../Stage/CSysTagManager.hpp"
 #include "CMission.hpp"
+#include "../Event/EventPlayerTypes.hpp"  // CopSpawnData
 #include "CProgress.hpp"
 #include "../Player/CPlayer.hpp"  // CPlayerInput, CPlayer
 #include "CTalkEvent.hpp"  // PlayerCamera
@@ -107,8 +108,6 @@ void  ClearSoundSources();
 BOOL  SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId);
 UINT  PlayerFlagCount(UINT playerIndex);
 void  Clear(UINT ActID, UINT clearType);
-struct CopSpawnData;
-int   createCopSpawnView(CActBase * mssn, CopSpawnData * mssnData);
 void  SetFadeEndColour(DWORD packed, float fSpeed);
 void  SetFadeStartColour(DWORD packed);
 void __cdecl MakeWindowCounter(UINT ActID, int part, int count, int total, int extra_MAYBE);
@@ -694,12 +693,11 @@ void CMission::WaitForMusic() {
 
 // Address: 0x0004B5B0
 // Status: matching
-// Quality: stand-in (the cop spawn camera found by a bare 0x40 stride over a byte pointer)
 // Creates the cop spawn view for the command's entry of the bin's cop spawn
 // cameras (0x40 bytes each).
 void CMission::MakeCopSpawnView() {
 	copSpawnViewActID = createCopSpawnView(this,
-		(CopSpawnData *)((BYTE *)layout->copSpawnCameras.offset.p + currentBlockingCmd->args[0].i * 0x40));
+		&((CopSpawnData *)layout->copSpawnCameras.offset.p)[currentBlockingCmd->args[0].i]);
 	nextSwitcherFunction = 0x39;
 }
 
@@ -735,7 +733,6 @@ void CMission::ShowRoboyMenu() {
 
 // Address: 0x0004B6A0
 // Status: matching
-// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Ranks the players of the mission by a score from PlayerFlagCount per team
 // (twin of RankByTags, which ranks by tag count): when every present player
 // is on a different team, the best score gets rank 1 and the following ones
@@ -837,7 +834,7 @@ void CMission::RankByFlags() {
 				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 				SomePerPlayerObjMember * member = &perPlayer[index];
 				*member = child->perPlayer[index];
-				void * path = (BYTE *)layout->playerPaths.offset.p + currentBlockingCmd->args[2].i * 16;
+				void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 				member->state = 4;
 				member->inputRecord = NULL;
 				member->path = path;
@@ -948,7 +945,6 @@ void CMission::WaitForMusic4() {
 
 // Address: 0x0004BB40
 // Status: matching
-// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Ranks the players of the mission by their tag count per team (twin of
 // RankByFlags, which ranks by a score from PlayerFlagCount): when every present player
 // is on a different team, the best score gets rank 1 and the following ones
@@ -1047,7 +1043,7 @@ void CMission::RankByTags() {
 				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 				SomePerPlayerObjMember * member = &perPlayer[index];
 				*member = child->perPlayer[index];
-				void * path = (BYTE *)layout->playerPaths.offset.p + currentBlockingCmd->args[2].i * 16;
+				void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 				member->state = 4;
 				member->inputRecord = NULL;
 				member->path = path;
@@ -1129,8 +1125,7 @@ void CMission::endTestRun_2() {
 
 // Address: 0x0004BF70
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
-// The state is stored through the DWORD view (`dst[0] = 0xA`, after the entry
+// The state is stored through the block pointer (`member->state = 0xA`, after the entry
 // address): a store that may alias the bin keeps the base load next to the add,
 // which VC7 then folds (`add ebx,[ecx+0x3c]`); `includesPosAndAngles.state = 0xA`
 // lets the load move above the store and stay unfolded.
@@ -1143,15 +1138,11 @@ void CMission::endTestRun_3() {
 	CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 	includesPosAndAngles = child->perPlayer[0];
 	if (coordIndex >= 0) {
-		DWORD * src = (DWORD *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
-		DWORD * dst = (DWORD *)&includesPosAndAngles;
-		dst[0] = 0xA; // state
-		dst[3] = src[2];
-		dst[4] = src[3];
-		dst[5] = src[4];
-		dst[6] = src[5];
-		dst[7] = src[6];
-		dst[8] = src[7];
+		Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
+		SomePerPlayerObjMember * member = &includesPosAndAngles;
+		member->state = 0xA;
+		vCopy(&member->startPosMaybe, &coord->startPos);
+		vCopy(&member->startAngleX, coord->startAngles);
 	}
 	g_lpActMan->SetGlobal(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER, (DWORD)&includesPosAndAngles);
 	g_lpActMan->SetGlobal(eGLOBAL_ENDPOS, 0);
@@ -1258,7 +1249,6 @@ CMission::~CMission() {
 
 // Address: 0x00051780
 // Status: matching
-// Quality: stand-in (the tables sized by bare element sizes (count * 4, count * 8))
 // The resource record and the portal are indexed through the bin at each use,
 // `((Resource *)layout->resources.offset.p)[i].resType`: VC7 forms the record
 // address once (lea) for both reads, where a pointer or type local folds the
@@ -1315,98 +1305,98 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 		SetManagerKinds(layout->missionFlags[1], 1);
 		void * table;
 		if (layout->portals_MAYBE.count > 0) {
-			table = operator new(layout->portals_MAYBE.count * 4);
+			table = operator new(layout->portals_MAYBE.count * sizeof(DWORD));
 			portalsAllocated = (DWORD *)table;
-			memset(table, 0, layout->portals_MAYBE.count * 4);
+			memset(table, 0, layout->portals_MAYBE.count * sizeof(DWORD));
 			for (UINT i = 0; i < layout->portals_MAYBE.count; i++) {
 				portalsAllocated[i] = (DWORD)g_PortalManager.AddPortal(&((RaceSectionSource *)layout->portals_MAYBE.offset.p)[i],
 					&((RaceSectionSource *)layout->portals_MAYBE.offset.p)[i].position);
 			}
 		}
 		if (layout->planeRegions.count > 0) {
-			table = operator new(layout->planeRegions.count * 4);
+			table = operator new(layout->planeRegions.count * sizeof(DWORD));
 			planeRegionsAllocated = (DWORD *)table;
-			memset(table, 0, layout->planeRegions.count * 4);
+			memset(table, 0, layout->planeRegions.count * sizeof(DWORD));
 		}
 		if (layout->boxRegionLists.count > 0) {
-			table = operator new(layout->boxRegionLists.count * 4);
+			table = operator new(layout->boxRegionLists.count * sizeof(DWORD));
 			boxRegionListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->boxRegionLists.count * 4);
+			memset(table, 0, layout->boxRegionLists.count * sizeof(DWORD));
 		}
 		if (layout->exitNameRegions.count > 0) {
-			table = operator new(layout->exitNameRegions.count * 4);
+			table = operator new(layout->exitNameRegions.count * sizeof(DWORD));
 			exitNameRegionsAllocated = (DWORD *)table;
-			memset(table, 0, layout->exitNameRegions.count * 4);
+			memset(table, 0, layout->exitNameRegions.count * sizeof(DWORD));
 		}
 		if (layout->racePathLists.count > 0) {
-			table = operator new(layout->racePathLists.count * 4);
+			table = operator new(layout->racePathLists.count * sizeof(DWORD));
 			racePathListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->racePathLists.count * 4);
+			memset(table, 0, layout->racePathLists.count * sizeof(DWORD));
 		}
 		if (layout->cameraRegions.count > 0) {
-			table = operator new(layout->cameraRegions.count * 4);
+			table = operator new(layout->cameraRegions.count * sizeof(DWORD));
 			cameraRegionsAllocated = (DWORD *)table;
-			memset(table, 0, layout->cameraRegions.count * 4);
+			memset(table, 0, layout->cameraRegions.count * sizeof(DWORD));
 		}
 		if (layout->deathWarps.count > 0) {
-			table = operator new(layout->deathWarps.count * 4);
+			table = operator new(layout->deathWarps.count * sizeof(DWORD));
 			deathWarpsAllocated = (DWORD *)table;
-			memset(table, 0, layout->deathWarps.count * 4);
+			memset(table, 0, layout->deathWarps.count * sizeof(DWORD));
 		}
 		if (layout->teleporters.count > 0) {
-			table = operator new(layout->teleporters.count * 4);
+			table = operator new(layout->teleporters.count * sizeof(DWORD));
 			teleportersAllocated = (DWORD *)table;
-			memset(table, 0, layout->teleporters.count * 4);
+			memset(table, 0, layout->teleporters.count * sizeof(DWORD));
 		}
 		if (layout->challengeRegionLists.count != 0) {
-			table = operator new(layout->challengeRegionLists.count * 4);
+			table = operator new(layout->challengeRegionLists.count * sizeof(DWORD));
 			challengeRegionListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->challengeRegionLists.count * 4);
+			memset(table, 0, layout->challengeRegionLists.count * sizeof(DWORD));
 		}
 		if (layout->enemyGroupLists_MAYBE.count != 0) {
-			table = operator new(layout->enemyGroupLists_MAYBE.count * 8);
+			table = operator new(layout->enemyGroupLists_MAYBE.count * sizeof(ActIdList));
 			enemyGroupListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->enemyGroupLists_MAYBE.count * 8);
+			memset(table, 0, layout->enemyGroupLists_MAYBE.count * sizeof(ActIdList));
 		}
 		if (layout->objectLists.count != 0) {
-			table = operator new(layout->objectLists.count * 8);
+			table = operator new(layout->objectLists.count * sizeof(ActIdList));
 			objectListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->objectLists.count * 8);
+			memset(table, 0, layout->objectLists.count * sizeof(ActIdList));
 		}
 		if (layout->stationaryCarsLists.count != 0) {
-			table = operator new(layout->stationaryCarsLists.count * 8);
+			table = operator new(layout->stationaryCarsLists.count * sizeof(ActIdList));
 			stationaryCarsListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->stationaryCarsLists.count * 8);
+			memset(table, 0, layout->stationaryCarsLists.count * sizeof(ActIdList));
 		}
 		if (layout->pickupLists.count != 0) {
-			table = operator new(layout->pickupLists.count * 4);
+			table = operator new(layout->pickupLists.count * sizeof(DWORD));
 			pickupListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->pickupLists.count * 4);
+			memset(table, 0, layout->pickupLists.count * sizeof(DWORD));
 		}
 		if (layout->graffitiSouls.count != 0) {
-			table = operator new(layout->graffitiSouls.count * 4);
+			table = operator new(layout->graffitiSouls.count * sizeof(DWORD));
 			graffitiSoulsAllocated = (DWORD *)table;
-			memset(table, 0, layout->graffitiSouls.count * 4);
+			memset(table, 0, layout->graffitiSouls.count * sizeof(DWORD));
 		}
 		if (layout->tagLists.count != 0) {
-			table = operator new(layout->tagLists.count * 4);
+			table = operator new(layout->tagLists.count * sizeof(eACTID));
 			tagListActIDs = (eACTID *)table;
-			memset(table, 0, layout->tagLists.count * 4);
+			memset(table, 0, layout->tagLists.count * sizeof(eACTID));
 		}
 		if (layout->talkCharacters.count != 0) {
-			table = operator new(layout->talkCharacters.count * 4);
+			table = operator new(layout->talkCharacters.count * sizeof(eACTID));
 			talkCharactersAllocated = (eACTID *)table;
-			memset(table, 0, layout->talkCharacters.count * 4);
+			memset(table, 0, layout->talkCharacters.count * sizeof(eACTID));
 		}
 		if (layout->pedestrianLists.count != 0) {
-			table = operator new(layout->pedestrianLists.count * 4);
+			table = operator new(layout->pedestrianLists.count * sizeof(DWORD));
 			pedestrianListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->pedestrianLists.count * 4);
+			memset(table, 0, layout->pedestrianLists.count * sizeof(DWORD));
 		}
 		if (layout->mysteryTapes.count != 0) {
-			table = operator new(layout->mysteryTapes.count * 4);
+			table = operator new(layout->mysteryTapes.count * sizeof(DWORD));
 			mysteryTapesAllocated = (DWORD *)table;
-			memset(table, 0, layout->mysteryTapes.count * 4);
+			memset(table, 0, layout->mysteryTapes.count * sizeof(DWORD));
 		}
 		g_lpActMan->SetGlobal((eGLOBAL)0x19F, layout->global19FValue_MAYBE);
 		g_lpActMan->SetGlobal(eGLOBAL_EXITMISSION_MAYBE, 0);
@@ -1668,7 +1658,6 @@ void CMission::gameOverIfDeadOrLost_3() {
 
 // Address: 0x00052640
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Victory dance, last step: gives the command's player the destination of the
 // coordinates entry in argument 1 as its block, hands it the onscreen timer
 // and shows the camera's overlay.
@@ -1684,14 +1673,8 @@ void CMission::victoryDance_5() {
 		if (coordIndex >= 0) {
 			Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 			member->state = 0xA;
-			DWORD * src = (DWORD *)coord;
-			DWORD * dst = (DWORD *)member;
-			dst[3] = src[2];
-			dst[4] = src[3];
-			dst[5] = src[4];
-			dst[6] = src[5];
-			dst[7] = src[6];
-			dst[8] = src[7];
+			vCopy(&member->startPosMaybe, &coord->startPos);
+			vCopy(&member->startAngleX, coord->startAngles);
 		}
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1711,7 +1694,6 @@ void CMission::victoryDance_5() {
 
 // Address: 0x00052780
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Talk event, first step: clears the talk globals 0x193-0x197, stands the
 // first player at the talk character (the character's live action learns the
 // player's position, the player faces the character's matrix) and starts the
@@ -1736,14 +1718,14 @@ void CMission::playTalkEvent_1() {
 		}
 		D3DVECTOR translation;
 		PushMatrix();
-		LoadMatrix((float *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8));
+		LoadMatrix((float *)((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix);
 		TransformVertex(&translation.x, NULL);
 		PopMatrix();
 		state->TurnTowards(&translation, 7, 0);
 	}
 	new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, currentBlockingCmd->args[0].i,
-		((TalkCharacter *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter)))->event,
-		(float *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8),
+		((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].event,
+		(float *)((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix,
 		yesNoResponses);
 	OpenBars(0);
 	setManyPlayerStateFieldsToOne();
@@ -1785,7 +1767,6 @@ void CMission::playTalkEvent_2() {
 
 // Address: 0x00052A50
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 1: a player whose character is among the ones in play gets
 // the destination of the coordinates entry in argument 0 and the win overlay;
 // the others are put in state 0xC and have their overlay answered.
@@ -1814,14 +1795,8 @@ void CMission::ResultsStep1() {
 				if (coordIndex >= 0) {
 					Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 					member->state = 0xA;
-					DWORD * src = (DWORD *)coord;
-					DWORD * dst = (DWORD *)member;
-					dst[3] = src[2];
-					dst[4] = src[3];
-					dst[5] = src[4];
-					dst[6] = src[5];
-					dst[7] = src[6];
-					dst[8] = src[7];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1886,7 +1861,6 @@ void CMission::setPauseOpts_1() {
 
 // Address: 0x00052D10
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 2: counts the players with a character and the distinct
 // characters among them (the list stores the position, not the character:
 // an original defect), then as ResultsStep1, except that the coordinates entry
@@ -1944,14 +1918,8 @@ void CMission::ResultsStep2() {
 				if (coordIndex >= 0) {
 					Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 					member->state = 0xA;
-					DWORD * src = (DWORD *)coord;
-					DWORD * dst = (DWORD *)member;
-					dst[3] = src[2];
-					dst[4] = src[3];
-					dst[5] = src[4];
-					dst[6] = src[5];
-					dst[7] = src[6];
-					dst[8] = src[7];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2022,7 +1990,6 @@ void CMission::WaitForOverlayAnswer() {
 
 // Address: 0x000530A0
 // Status: matching
-// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Sends each player in state 0 along the command's path (argument 2) and,
 // for the characters in play, shows the overlay (the same one whatever the
 // number of players: both branches of the original read the same field).
@@ -2049,7 +2016,7 @@ void CMission::SendPlayersAlongPath() {
 		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 		SomePerPlayerObjMember * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		void * path = (BYTE *)layout->playerPaths.offset.p + currentBlockingCmd->args[2].i * 16;
+		void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 		member->state = 4;
 		member->inputRecord = NULL;
 		member->path = path;
@@ -2073,7 +2040,6 @@ void CMission::SendPlayersAlongPath() {
 
 // Address: 0x00053270
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // As ResultsStep2 without the counts: the overlay of a player in play is 0x14,
 // of the others it is answered with 0xB.
 void CMission::PlaceResultPlayers() {
@@ -2103,14 +2069,8 @@ void CMission::PlaceResultPlayers() {
 				if (coordIndex >= 0) {
 					Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 					member->state = 0xA;
-					DWORD * src = (DWORD *)coord;
-					DWORD * dst = (DWORD *)member;
-					dst[3] = src[2];
-					dst[4] = src[3];
-					dst[5] = src[4];
-					dst[6] = src[5];
-					dst[7] = src[6];
-					dst[8] = src[7];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2133,7 +2093,6 @@ void CMission::PlaceResultPlayers() {
 
 // Address: 0x00053480
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 3: as PlaceResultPlayers after a first pass that looks up each
 // player's character and discards it.
 void CMission::ResultsStep3() {
@@ -2175,14 +2134,8 @@ void CMission::ResultsStep3() {
 				if (coordIndex >= 0) {
 					Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 					member->state = 0xA;
-					DWORD * src = (DWORD *)coord;
-					DWORD * dst = (DWORD *)member;
-					dst[3] = src[2];
-					dst[4] = src[3];
-					dst[5] = src[4];
-					dst[6] = src[5];
-					dst[7] = src[6];
-					dst[8] = src[7];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2205,7 +2158,6 @@ void CMission::ResultsStep3() {
 
 // Address: 0x00053700
 // Status: matching
-// Quality: stand-in (the coordinates copied into the player block as DWORDs by index)
 // Results, step 4: as ResultsStep2 (the counts decide the overlay), then state 0x57.
 void CMission::ResultsStep4() {
 	UINT withChild = 0;
@@ -2259,14 +2211,8 @@ void CMission::ResultsStep4() {
 				if (coordIndex >= 0) {
 					Coordinates * coord = (Coordinates *)(coordIndex * sizeof(Coordinates) + layout->coordinates.offset.o);
 					member->state = 0xA;
-					DWORD * src = (DWORD *)coord;
-					DWORD * dst = (DWORD *)member;
-					dst[3] = src[2];
-					dst[4] = src[3];
-					dst[5] = src[4];
-					dst[6] = src[5];
-					dst[7] = src[6];
-					dst[8] = src[7];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2378,7 +2324,6 @@ void CMission::exitNoNewMission_2() {
 
 // Address: 0x00053B40
 // Status: matching
-// Quality: stand-in (the chapter read through a getter view cast over g_SaveData)
 // Exit, next chapter: advances the chapter and clears the mission's state
 // flags and the clutch timer. After chapter 9 it fades out and hands over to
 // director function 0x34 (state 0x66); otherwise the next mission is the
@@ -2387,14 +2332,14 @@ void CMission::exitNextChapter() {
 	g_SaveData.IncreaseChapter();
 	g_SaveData.ClearStateFlags(1);
 	g_SaveData.ResetTimer(eTIMER_CLUTCH);
-	if (((SaveDataFoldedGetter *)&g_SaveData)->GetFirstDWORDMember() == 9) {
+	if (g_SaveData.GetReturnChapterNo() == 9) {
 		SetFadeEndColour(0xFF000000, 1.0f / 60.0f);
 		g_lpActMan->SetGlobal(eGLOBAL_NEXTMISSIONDIGITS34, 0xFFFFFFFF);
 		g_lpActMan->SetGlobal((eGLOBAL)0x199, 0x34);
 		nextSwitcherFunction = 0x66;
 		return;
 	}
-	g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, ((SaveDataFoldedGetter *)&g_SaveData)->GetFirstDWORDMember());
+	g_lpActMan->SetGlobal(eGLOBAL_CHAPTER, g_SaveData.GetReturnChapterNo());
 	g_lpActMan->SetGlobal(eGLOBAL_NEXTMISSIONDIGITS34, 0x60);
 	if (this != NULL) {
 		SetDelete(this);
@@ -2698,35 +2643,10 @@ void CMission::SpawnPlayer() {
 	nextSwitcherFunction = 0x74;
 }
 
-// The plane and box regions the mission allocated, as the listener commands
-// read them (only the lists they look through are named).
-struct PlaneCrossing {              // 12 bytes
-	DWORD unused_0x00;
-	DWORD unused_0x04;
-	UINT  playerSlot_MAYBE;                     // compared with the command's first argument
-};
-// Layout: stand-in (a view of the plane region padded up to the members the listener commands read)
-struct ListenPlaneRegion {
-	BYTE               pad_0x00[0x68];
-	PlaneCrossing * crossings;      // 0x68
-	UINT               crossingCount;   // 0x6C
-};
-struct BoxEntry {                   // 8 bytes
-	int kind;                           // 0 for the entries the commands look for
-	int id;                             // compared with the command's first argument
-};
-// Layout: stand-in (a view of the box region padded up to the members the listener commands read)
-struct ListenBoxRegion {
-	BYTE           pad_0x00[0x10];
-	BoxEntry * entries;             // 0x10
-	UINT           entryCount;          // 0x14
-};
-
 BOOL AllFlagsTaken();
 
 // Address: 0x00056990
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Runs the listener commands of the mission bin: each one whose flag conditions
 // hold is tested against the game (a timer, a player's score, the enemies, the
 // tags, the regions, the players' actions...) and writes its flags when the
@@ -2767,10 +2687,10 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENPLAYERPASSEDPLANE: {
-			ListenPlaneRegion * region = (ListenPlaneRegion *)planeRegionsAllocated[cmd->args[2].i];
-			if (region != NULL && region->crossingCount != 0) {
-				for (UINT j = 0; j < region->crossingCount; j++) {
-					if (region->crossings[j].playerSlot_MAYBE == (UINT)cmd->args[0].i) {
+			PlaneRegion * region = (PlaneRegion *)planeRegionsAllocated[cmd->args[2].i];
+			if (region != NULL && region->hitCount != 0) {
+				for (UINT j = 0; j < region->hitCount; j++) {
+					if (region->hits[j].controllerIndex == (UINT)cmd->args[0].i) {
 						WriteListenerFlags(cmd);
 						break;
 					}
@@ -2998,8 +2918,8 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		case 24:
 			if (boxRegionListsAllocated[cmd->args[1].i] != 0) {
-				for (UINT j = 0; j < ((ListenBoxRegion *)boxRegionListsAllocated[cmd->args[1].i])->entryCount; j++) {
-					BoxEntry * entry = &((ListenBoxRegion *)boxRegionListsAllocated[cmd->args[1].i])->entries[j];
+				for (UINT j = 0; j < ((BoxArea *)boxRegionListsAllocated[cmd->args[1].i])->hitCount; j++) {
+					AreaHit * entry = &((BoxArea *)boxRegionListsAllocated[cmd->args[1].i])->hits[j];
 					if (entry->kind == 0 && entry->id == cmd->args[0].i) {
 						WriteListenerFlags(cmd);
 					}
@@ -3007,15 +2927,15 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case 25: {
-			ListenBoxRegion * box = (ListenBoxRegion *)boxRegionListsAllocated[cmd->args[1].i];
+			BoxArea * box = (BoxArea *)boxRegionListsAllocated[cmd->args[1].i];
 			if (box != NULL) {
 				UINT j;
-				for (j = 0; j < ((ListenBoxRegion *)boxRegionListsAllocated[cmd->args[1].i])->entryCount; j++) {
-					if (box->entries[j].kind == 0 && box->entries[j].id == cmd->args[0].i) {
+				for (j = 0; j < ((BoxArea *)boxRegionListsAllocated[cmd->args[1].i])->hitCount; j++) {
+					if (box->hits[j].kind == 0 && box->hits[j].id == cmd->args[0].i) {
 						break;
 					}
 				}
-				if (j >= ((ListenBoxRegion *)boxRegionListsAllocated[cmd->args[1].i])->entryCount) {
+				if (j >= ((BoxArea *)boxRegionListsAllocated[cmd->args[1].i])->hitCount) {
 					WriteListenerFlags(cmd);
 				}
 			}
@@ -3726,7 +3646,6 @@ void CMission::SetListEntry(int key, DWORD carCount, DWORD carKind, DWORD spacin
 
 // Address: 0x00054150
 // Status: matching
-// Quality: stand-in (the player path found by a bare 16-byte stride over a byte pointer)
 // Race laps: counts each player's laps (clamped to lapCount; the lap before
 // the last shows overlay 2), puts the finishing order into the players' place
 // numbers, and when a player has done all its laps stores the finish time,
@@ -3848,7 +3767,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 						CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 						SomePerPlayerObjMember * member = &perPlayer[i];
 						*member = child->perPlayer[i];
-						void * path = (BYTE *)layout->playerPaths.offset.p + dwPathIndex * 16;
+						void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[dwPathIndex];
 						member->state = 4;
 						member->inputRecord = NULL;
 						member->path = path;
@@ -3881,7 +3800,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 					CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 					SomePerPlayerObjMember * member = &perPlayer[slot];
 					*member = child->perPlayer[slot];
-					void * path = (BYTE *)layout->playerPaths.offset.p + dwPathIndex * 16;
+					void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[dwPathIndex];
 					member->state = 4;
 					member->inputRecord = NULL;
 					member->path = path;
@@ -3906,13 +3825,6 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 	return FALSE;
 }
 
-// The folded bodies GetFirstDWORDMember / GetSecondDWORDMember
-// (0x000149D0 / 0x000149E0), called on g_CarriedBall
-// Layout: stand-in (a second class over g_CarriedBall that only names two folded getters)
-struct CarriedBallView {
-	DWORD GetFirstDWORDMember();
-	DWORD GetSecondDWORDMember();
-};
 int FlagsLeft();
 int  FlagsTaken();
 int FlagTaker(UINT index);
@@ -3935,7 +3847,6 @@ static __inline int RaceProgress(CPlayer * player) {
 
 // Address: 0x00054750
 // Status: matching
-// Quality: stand-in (g_CarriedBall read through a view class cast over it, and conditions repeated as (A && x) || (A && y) only to keep a test)
 // Professor K's commentary during a mission, one pass per frame: the team
 // changing, the controller's team for the ball, new players taking a seat
 // (seatedCount of them, listed in seatedPlayers), and the milestones of the
@@ -3949,9 +3860,9 @@ static __inline int RaceProgress(CPlayer * player) {
 // 0x400) stands behind the nested graffiti and tag tests, not inside them.
 // The ball's player is its own address-taken local in the ball block.
 // The bit-7 tests are `mov al,[m]; test al,al; jns/js` in the original: a
-// BOOL local for the setting bit gives that. The conditions repeat
-// transmissionActive == 0 in the form (A && x) || (A && y) because the compiler only
-// keeps the second test of the original in that form.
+// BOOL local for the setting bit gives that. Each setting test is written
+// out whole, transmissionActive == 0 with its track's bit, also where two are
+// joined by ||: the compiler keeps the second transmissionActive test.
 void CMission::UpdateProfKCommentary() {
 	int ballTeam;
 	UINT team = FlagsLeft();
@@ -3976,7 +3887,7 @@ void CMission::UpdateProfKCommentary() {
 			}
 		}
 	}
-	if (((CarriedBallView *)&g_CarriedBall)->GetFirstDWORDMember() != 0) {
+	if (g_CarriedBall.GetFirstDWORDMember() != 0) {
 		int ballPlayer;
 		int newTeam = -1;
 		if (g_CarriedBall.GetCarrier(&ballPlayer, &ballTeam)) {
@@ -3984,7 +3895,7 @@ void CMission::UpdateProfKCommentary() {
 		}
 		if (lastBallTeam != newTeam) {
 			if (newTeam == -1) {
-				if (((CarriedBallView *)&g_CarriedBall)->GetSecondDWORDMember() == 0
+				if (g_CarriedBall.GetSecondDWORDMember() == 0
 					&& (IsPlayerSettingOn(0, 4) || IsPlayerSettingOn(3, 4))) {
 					playProfKClipForPlayer_MAYBE(0xAC, 0, 0);
 				}
@@ -3997,7 +3908,7 @@ void CMission::UpdateProfKCommentary() {
 				}
 			}
 		}
-		ballState_MAYBE = ((CarriedBallView *)&g_CarriedBall)->GetSecondDWORDMember();
+		ballState_MAYBE = g_CarriedBall.GetSecondDWORDMember();
 		if (ballState_MAYBE != 1) {
 			lastBallTeam = newTeam;
 		}
@@ -4512,7 +4423,6 @@ void CMission::ClearList() {
 
 // Address: 0x0004C400
 // Status: matching
-// Quality: stand-in (the list ends jump by goto to the stop labels so that the flag writes merge as the original's)
 // The end of a list (a type-4 command reached in mode 1) writes the new
 // command's flags itself and jumps to the stop of mode 0, rather than falling
 // into the mode 3 write: VC7 then merges the two writes after register
@@ -6418,7 +6328,6 @@ void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * man
 
 // Address: 0x000556D0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Mission manager switch case 0xE: when no mission exists, hands each active
 // player's block to a fresh allocation, stores them as globals and creates the
 // mission from the chapter and mission digits.
@@ -6434,12 +6343,12 @@ void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * mana
 			if (mgr->keyStringIndices[i] > 0) {
 				if (mgr->keyIntIndices[i] == 0) {
 					SomePerPlayerObjMember * block =
-						(SomePerPlayerObjMember *)VirtualAlloc(NULL, 0x20034, 0x3000, 4);
+						(SomePerPlayerObjMember *)VirtualAlloc(NULL, sizeof(SomePerPlayerObjMember) + 0x20000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 					mgr->playerBlocks[i] = block;
 					*block = child->perPlayer[i];
 					block->state = 2;
 					block->recordOffset = 0;
-					block->inputRecord = (DWORD *)((BYTE *)mgr->playerBlocks[i] + 0x34);
+					block->inputRecord = (DWORD *)((SomePerPlayerObjMember *)mgr->playerBlocks[i] + 1);
 					block->path = NULL;
 				}
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), (DWORD)mgr->playerBlocks[i]);
@@ -6566,7 +6475,7 @@ void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 
 // Address: 0x0004F9A0
 // Status: matching
-// Quality: stand-in (the next array read past the end of keyIntIndices)
+// Quality: stand-in (case 0xB reads keyIntIndices past the end of keyStringIndices; indexing both by player bases the walk on keyIntIndices)
 // Debug display of the key editor (steps 0xB and 0x11): one line per player
 // with the character's key data and the key number being picked.
 void CMissionManager::DrawListDefault(unsigned phase) {
@@ -6576,7 +6485,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 	case 0x11: {
 		UINT player = 0;
 		UINT y = 0x78;
-		UINT * intIndices = mgr->keyIntIndices;
 		do {
 			g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
@@ -6586,9 +6494,9 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			} else {
 				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			}
-			if (intIndices[4] != 0) {
-				if (intIndices[0] != 0) {
-					wsprintf(buf, "Key%02d", intIndices[0]);
+			if (mgr->keyEditable[player] != 0) {
+				if (mgr->keyIntIndices[player] != 0) {
+					wsprintf(buf, "Key%02d", mgr->keyIntIndices[player]);
 				} else {
 					wsprintf(buf, "Cancel");
 				}
@@ -6598,7 +6506,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			g_lpTimesNewRoman->drawFormat(400, y, buf);
 			y += 0x14;
 			player++;
-			intIndices++;
 		} while (y < 200);
 		g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 		break;
@@ -6639,7 +6546,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 
 // Address: 0x00058240
 // Status: matching
-// Quality: stand-in (the tables sized by a bare element size (charCount * 4))
 // Counts the unlocked characters of the list, makes the tables for them
 // (the character index of each, and three that start at -1), and selects the
 // slot of the character in global 0xD (player 1's), or slot 0. Inline: it is
@@ -6659,19 +6565,19 @@ inline CCharacterSelect::CCharacterSelect(CActBase * lpParent, eACTID ActID, eAC
 			charCount++;
 		}
 	}
-	someIndices = (UINT *)operator new(charCount * 4);
+	someIndices = (UINT *)operator new(charCount * sizeof(UINT));
 	UINT n = 0;
 	for (i = 0; i < charPreviews->count; i++) {
 		if (g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)((CharPreview *)charPreviews->offset.p)[i].charId)) {
 			someIndices[n++] = i;
 		}
 	}
-	initializedToAllNegOne1 = (int *)operator new(charCount * 4);
+	initializedToAllNegOne1 = (int *)operator new(charCount * sizeof(int));
 	for (i = 0; i < charCount; i++) {
 		initializedToAllNegOne1[i] = -1;
 	}
-	initializedToAllNegOne2 = (int *)operator new(charCount * 4);
-	initializedToAllNegOne3 = (int *)operator new(charCount * 4);
+	initializedToAllNegOne2 = (int *)operator new(charCount * sizeof(int));
+	initializedToAllNegOne3 = (int *)operator new(charCount * sizeof(int));
 	for (i = 0; i < charCount; i++) {
 		initializedToAllNegOne2[i] = -1;
 		initializedToAllNegOne3[i] = -1;
@@ -6827,28 +6733,14 @@ void CCharacterSelect::RebuildSlotTables(int slot) {
 
 // Address: 0x00055A80
 // Status: matching
-// Quality: stand-in (a goto past the fallback that only places the hit path, and the start position copied as six DWORDs)
-// The search is a plain loop whose hit jumps past the fallback (the original
-// stores 0 only on the not-found path, and its hit path is out of line at the
-// end); i is declared before selected, which orders their stack slots. The
-// draw child's constructor is inlined (/Ob1).
+// The draw child's constructor is inlined (/Ob1), as is FindSelectedSlot.
 // Finds the slot of the selected character, deletes the player objects of the
 // other slots, copies the selected slot's start and end positions from the
 // coordinates of the mission bin entry entry into the per-player block and
 // the globals, then creates the selection screen's draw child.
 void CCharacterSelect::PlaceSelectedPlayer(int entry) {
 	UINT i;
-	UINT selected;
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
-	// The search falls back to slot 0 when no slot holds the character.
-	for (UINT n = 0; n < charCount; n++) {
-		if (someIndices[n] == charId) {
-			selected = n;
-			goto found;
-		}
-	}
-	selected = 0;
-found:
+	UINT selected = FindSelectedSlot();
 	for (i = 0; i < charCount; i++) {
 		if (initializedToAllNegOne2[i] < 0) {
 			continue;
@@ -6871,15 +6763,8 @@ found:
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				// start position and angles, copied as six raw dwords
-				DWORD * src = (DWORD *)&coord->startPos;
-				DWORD * dst = (DWORD *)&member->startPosMaybe;
-				dst[0] = src[0];
-				dst[1] = src[1];
-				dst[2] = src[2];
-				dst[3] = src[3];
-				dst[4] = src[4];
-				dst[5] = src[5];
+				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
 			}
@@ -6907,8 +6792,9 @@ found:
 // Address: 0x0004FC40
 // Status: matching
 // Index of the character in the selection list that matches the global
-// SOMECHARID, or 0 when it is not in the list.
-UINT CCharacterSelect::FindSelectedSlot() {
+// SOMECHARID, or 0 when it is not in the list. Inline: PlaceSelectedPlayer and
+// IsSelectedAnimationDone take its body.
+inline UINT CCharacterSelect::FindSelectedSlot() {
 	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
 	for (UINT i = 0; i < charCount; i++) {
 		if (someIndices[i] == charId) {
@@ -6920,7 +6806,6 @@ UINT CCharacterSelect::FindSelectedSlot() {
 
 // Address: 0x0004FC80
 // Status: matching
-// Quality: stand-in (the start position copied as six DWORDs, and the preview read through a byte offset)
 // Gives the first free player slot (4 to 31) the preview `preview` of the
 // selection: copies the child 0xB's block for the slot into the character
 // select's own, fills in the start (and end) coordinates of the preview's mission
@@ -6934,13 +6819,13 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 		if (g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER)) != 0) {
 			continue;
 		}
-		UINT previewOffset = someIndices[preview] * sizeof(CharPreview);
-		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), ((CharPreview *)((BYTE *)charPreviews->offset.p + previewOffset))->charId);
+		UINT index = someIndices[preview];
+		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), ((CharPreview *)charPreviews->offset.p)[index].charId);
 		CPlayerSlots * child =
 			(CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 		SomePerPlayerObjMember * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		int coordIndex = ((CharPreview *)((BYTE *)charPreviews->offset.p + previewOffset))->coordIndex;
+		int coordIndex = ((CharPreview *)charPreviews->offset.p)[index].coordIndex;
 		D3DVECTOR * endPosition = NULL;
 		member->state = 4;
 		member->startFlags_MAYBE = 0;
@@ -6950,15 +6835,8 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				// start position and angles, copied as six raw dwords
-				DWORD * src = (DWORD *)&coord->startPos;
-				DWORD * dst = (DWORD *)&member->startPosMaybe;
-				dst[0] = src[0];
-				dst[1] = src[1];
-				dst[2] = src[2];
-				dst[3] = src[3];
-				dst[4] = src[4];
-				dst[5] = src[5];
+				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
 			}
@@ -6986,7 +6864,6 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 
 // Address: 0x0004FE50
 // Status: matching
-// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer)
 // TRUE when the character resources of the selection slot slot and the four
 // slots after it and the four before it (all wrapping) are loaded.
 // Written like its siblings CollectPendingChars and FreeCharsOutsideWindow (members read at
@@ -6995,7 +6872,7 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 	UINT i;
 	for (i = 0; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(slot + i) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
 			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
@@ -7007,7 +6884,7 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 		}
 	}
 	for (i = 1; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(charCount * 9 - i + slot) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
 			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
@@ -7023,7 +6900,6 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 
 // Address: 0x0004FF00
 // Status: matching
-// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer)
 // Collects, without duplicates, the character resources of the selection slot
 // slot, the four slots after it and the four before it (all wrapping) that
 // are not loaded yet into pendingChars. Returns how many there are.
@@ -7032,7 +6908,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 	UINT i = 0;
 	UINT * out = pendingChars;
 	for (; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(slot + i) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -7056,7 +6932,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 		out++;
 	}
 	for (i = 1, out = &pendingChars[n]; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(charCount * 9 - i + slot) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -7084,7 +6960,6 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 
 // Address: 0x00050010
 // Status: matching
-// Quality: stand-in (the character id read as the first DWORD of a preview through a byte pointer, and the list passed on as an int)
 // Lists, without duplicates, the character resources of the selection slot
 // slot, the four slots after it and the four before it (all wrapping) in
 // pendingChars and frees the loaded characters that are not among them.
@@ -7093,7 +6968,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 	UINT i = 0;
 	UINT * out = pendingChars;
 	for (; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(slot + i) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -7108,7 +6983,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 		out++;
 	}
 	for (i = 1, out = &pendingChars[n]; i < 5; i++) {
-		DWORD resId = *(DWORD *)((BYTE *)charPreviews->offset.p + someIndices[(charCount * 9 - i + slot) % charCount] * sizeof(CharPreview));
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -7127,21 +7002,11 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 
 // Address: 0x000500F0
 // Status: matching
-// Quality: stand-in (a goto past the fallback that only places the hit path)
 // Whether the player that the selected character's player action links to (through its
 // +0x8D4 action id) has finished its animation (CPlayer::HasAnimationFinished returns
 // animationDone); 0 when there is none.
 int CCharacterSelect::IsSelectedAnimationDone() {
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
-	UINT selected;
-	for (UINT n = 0; n < charCount; n++) {
-		if (someIndices[n] == charId) {
-			selected = n;
-			goto found;
-		}
-	}
-	selected = 0;
-found:
+	UINT selected = FindSelectedSlot();
 	if (initializedToAllNegOne2[selected] >= 0) {
 		CActBase * player = g_lpActMan->GetAction((eACTID)(initializedToAllNegOne2[selected] + eACTID_SOMEPLAYERSTATE_MIN));
 		if (player != NULL) {
@@ -7393,13 +7258,13 @@ void CharPreviewView::Exec1Default() {
 
 // Address: 0x00050690
 // Status: matching
-// Quality: stand-in (a static quad declared __declspec(align(32)) to keep a frame pointer)
 // Pass 0x14 draws the preview texture of CharPreviewTexture as a full screen
 // rectangle; pass 0x13 draws the children from the camera.
 void CharPreviewView::DrawListDefault(unsigned phase) {
 	// Address: 0x001FA080
 	// Symbol: ?previewQuad@?1??DrawListDefault@CharPreviewView@@UAEXI@Z@4PAUMenuVertex@@A
-	// A screen quad. Aligned: the function keeps a frame pointer for it.
+	// A screen quad, aligned to a cache line (32 bytes, as its address shows); the alignment
+	// also gives the function a frame pointer.
 	static __declspec(align(32)) MenuVertex previewQuad[4] = {
 		{ 350.0f, 40.0f, 0xFFFFFFFF, 0, 0.0f, 0.0f },
 		{ 585.0f, 40.0f, 0xFFFFFFFF, 0, 256.0f, 0.0f },
@@ -7552,7 +7417,6 @@ CMissionChild1::~CMissionChild1() {
 
 // Address: 0x00055DD0
 // Status: matching
-// Quality: stand-in (a float array filled through a cast to D3DVECTOR)
 // The first copy of pos into the local position is a struct copy into the
 // float array (`*(D3DVECTOR *)position = *pos`: pointer in ecx, the last load
 // reusing it); member-wise stores load through eax/ecx/edx, and a D3DVECTOR
@@ -7589,7 +7453,7 @@ void CMissionChild1::Exec0Event() {
 					RotateY(subject->angles[1] + 0x8000);
 					TransformNormal(direction, forward);
 					PopMatrix();
-					new CMissionChild1Child1(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, (float *)subject->angles);
+					new CMissionChild1Child1(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, subject->angles);
 				}
 			}
 			standIn->PlayAnimation(0xC0);
@@ -7613,9 +7477,8 @@ void CMissionChild1::Exec0Event() {
 
 // Address: 0x00050BD0
 // Status: matching
-// Quality: stand-in (float arrays copied through casts to D3DVECTOR, and angles passed as floats and read back as ints)
 CMissionChild1Child1::CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-                                           D3DVECTOR * startPos, float * startDir, float * startAngles)
+                                           D3DVECTOR * startPos, float * startDir, int * startAngles)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
 	position = *startPos;
@@ -7623,9 +7486,9 @@ CMissionChild1Child1::CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eA
 	spin[0] = 0;
 	spin[1] = 0;
 	spin[2] = 0;
-	angles[0] = ((int *)startAngles)[0];
-	angles[1] = ((int *)startAngles)[1];
-	angles[2] = ((int *)startAngles)[2];
+	angles[0] = startAngles[0];
+	angles[1] = startAngles[1];
+	angles[2] = startAngles[2];
 	effect = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0);
 }
 
@@ -8336,7 +8199,6 @@ void showOverlay2(CmdArg * args);
 
 // Address: 0x000585E0
 // Status: matching
-// Quality: stand-in (the bin's lists indexed through byte offsets with bare element sizes, and start positions copied as six DWORDs)
 // Runs one nonblocking command (the immediate commands that do not block use it
 // too) when its flag conditions hold. First the loader commands (opcodes 0x2C to
 // 0x39) queue their file when nothing is being read and remember themselves as the
@@ -8595,14 +8457,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					switch (coord->type) {
 					case COORDTYPE_START:
 					case COORDTYPE_STARTDEST: {
-						DWORD * src = (DWORD *)&coord->startPos;
-						DWORD * dst = (DWORD *)&member->startPosMaybe;
-						dst[0] = src[0];
-						dst[1] = src[1];
-						dst[2] = src[2];
-						dst[3] = src[3];
-						dst[4] = src[4];
-						dst[5] = src[5];
+						vCopy(&member->startPosMaybe, &coord->startPos);
+						vCopy(&member->startAngleX, coord->startAngles);
 						break;
 					}
 					}
@@ -8667,14 +8523,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 							switch (coord->type) {
 							case COORDTYPE_START:
 							case COORDTYPE_STARTDEST: {
-								DWORD * src = (DWORD *)&coord->startPos;
-								DWORD * dst = (DWORD *)&freeMember->startPosMaybe;
-								dst[0] = src[0];
-								dst[1] = src[1];
-								dst[2] = src[2];
-								dst[3] = src[3];
-								dst[4] = src[4];
-								dst[5] = src[5];
+								vCopy(&freeMember->startPosMaybe, &coord->startPos);
+								vCopy(&freeMember->startAngleX, coord->startAngles);
 								break;
 							}
 							}
@@ -8686,7 +8536,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 						}
 						freeMember->movementState = 0;
 						freeMember->inputRecord = NULL;
-						freeMember->path = (BYTE *)layout->playerPaths.offset.p + preview->pathIndex * 16;
+						freeMember->path = &((BinPlayerPath *)layout->playerPaths.offset.p)[preview->pathIndex];
 						freeChild->perPlayer[freeSlot] = *freeMember;
 						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), (DWORD)freeMember);
 						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + eGLOBAL_ENDPOS), (DWORD)freeEndPosition);
@@ -8731,14 +8581,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				DWORD * src = (DWORD *)&coord->startPos;
-				DWORD * dst = (DWORD *)&member->startPosMaybe;
-				dst[0] = src[0];
-				dst[1] = src[1];
-				dst[2] = src[2];
-				dst[3] = src[3];
-				dst[4] = src[4];
-				dst[5] = src[5];
+				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
 			}
@@ -8784,14 +8628,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				DWORD * src = (DWORD *)&coord->startPos;
-				DWORD * dst = (DWORD *)&member->startPosMaybe;
-				dst[0] = src[0];
-				dst[1] = src[1];
-				dst[2] = src[2];
-				dst[3] = src[3];
-				dst[4] = src[4];
-				dst[5] = src[5];
+				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
 			}
@@ -8832,14 +8670,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				switch (coord->type) {
 				case COORDTYPE_START:
 				case COORDTYPE_STARTDEST: {
-					DWORD * src = (DWORD *)&coord->startPos;
-					DWORD * dst = (DWORD *)&member->startPosMaybe;
-					dst[0] = src[0];
-					dst[1] = src[1];
-					dst[2] = src[2];
-					dst[3] = src[3];
-					dst[4] = src[4];
-					dst[5] = src[5];
+					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startAngleX, coord->startAngles);
 					break;
 				}
 				}
@@ -8880,14 +8712,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				DWORD * src = (DWORD *)&coord->startPos;
-				DWORD * dst = (DWORD *)&member->startPosMaybe;
-				dst[0] = src[0];
-				dst[1] = src[1];
-				dst[2] = src[2];
-				dst[3] = src[3];
-				dst[4] = src[4];
-				dst[5] = src[5];
+				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
 			}
@@ -8924,7 +8750,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
 		SomePerPlayerObjMember * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		void * path = (BYTE *)layout->playerPaths.offset.p + calls[index].args[1].i * 16;
+		void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[calls[index].args[1].i];
 		member->state = 4;
 		member->inputRecord = NULL;
 		member->path = path;
@@ -8998,9 +8824,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	case CMD_SHOWCHARSELECT_MAYBE: {
 		new CCharacterSelect(this, eACTID_CHARACTERSELECT, (eACTFLAG)0,
-			(OffCnt *)((BYTE *)layout->characterPreviewLists.offset.p + cmd->args[0].i * 8),
+			&((OffCnt *)layout->characterPreviewLists.offset.p)[cmd->args[0].i],
 			(Coordinates *)layout->coordinates.offset.p,
-			(BYTE *)layout->playerPaths.offset.p + cmd->args[1].i * 16, (BYTE *)layout->playerPaths.offset.p + cmd->args[2].i * 16, (BYTE *)layout->playerPaths.offset.p + cmd->args[3].i * 16);
+			&((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[1].i], &((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[2].i], &((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[3].i]);
 		WriteListenerFlags(cmd);
 		break;
 	}
@@ -9038,7 +8864,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_PlaneRegionManager.freePlaneRegion((void *)planeRegionsAllocated[cmd->args[0].i]);
 		}
 		planeRegionsAllocated[cmd->args[0].i] = (DWORD)g_PlaneRegionManager.AddPlaneRegion(
-			(PlaneRegionSource *)((BYTE *)layout->planeRegions.offset.p + cmd->args[0].i * 0x30));
+			&((PlaneRegionSource *)layout->planeRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 93:
@@ -9056,7 +8882,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		pickupListsAllocated[cmd->args[0].i] = spawnPickupList(this, (OffCnt *)((BYTE *)layout->pickupLists.offset.p + cmd->args[0].i * 8));
+		pickupListsAllocated[cmd->args[0].i] = spawnPickupList(this, &((OffCnt *)layout->pickupLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	}
@@ -9085,9 +8911,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				}
 			} else {
 				stationaryCarsListsAllocated[cmd->args[0].i].count = ((ActIdList *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].count;
-				stationaryCarsListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(stationaryCarsListsAllocated[cmd->args[0].i].count * 4);
+				stationaryCarsListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(stationaryCarsListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			UINT * records = ((UINT * *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i * 2];
+			UINT * records = (UINT *)((OffCnt *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].offset.p;
 			for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++, records += 12) {
 				stationaryCarsListsAllocated[cmd->args[0].i].items[i] = manager->SpawnFromRecord(records, 0, 0xFFFFFFFF, -1);
 			}
@@ -9128,9 +8954,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				}
 			} else {
 				list->count = 1;
-				objectListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(objectListsAllocated[cmd->args[0].i].count * 4);
+				objectListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(objectListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			StageObjectSpawn * spawns = ((StageObjectSpawn * *)layout->objectLists.offset.p)[cmd->args[0].i * 2];
+			StageObjectSpawn * spawns = (StageObjectSpawn *)((OffCnt *)layout->objectLists.offset.p)[cmd->args[0].i].offset.p;
 			for (UINT i = 0; i < objectListsAllocated[cmd->args[0].i].count; i++) {
 				objectListsAllocated[cmd->args[0].i].items[i] = manager->MakeSpawnAction(spawns, ((OffCnt *)layout->objectLists.offset.p)[cmd->args[0].i].count);
 			}
@@ -9167,7 +8993,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			talkCharactersAllocated[cmd->args[0].i] = (eACTID)0;
 		}
 		talkCharactersAllocated[cmd->args[0].i] = (eACTID)newTalkCharLive(this,
-			(TalkCharacter *)((BYTE *)layout->talkCharacters.offset.p + cmd->args[0].i * 0x170), cmd->args[0].i, cmd->args[1].i);
+			&((TalkCharacter *)layout->talkCharacters.offset.p)[cmd->args[0].i], cmd->args[0].i, cmd->args[1].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_REMOVETALKCHARACTER:
@@ -9191,7 +9017,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					act->SetDeleteChild(act->m_lpChild);
 				}
 			}
-			pedestrianListsAllocated[cmd->args[0].i] = manager->CreateEffectList(this, ((BYTE * *)layout->pedestrianLists.offset.p)[cmd->args[0].i * 2]);
+			pedestrianListsAllocated[cmd->args[0].i] = manager->CreateEffectList(this, (BYTE *)((OffCnt *)layout->pedestrianLists.offset.p)[cmd->args[0].i].offset.p);
 		}
 		WriteListenerFlags(cmd);
 		break;
@@ -9212,7 +9038,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_CameraRegionManager.freeCameraRegion((void *)cameraRegionsAllocated[cmd->args[0].i]);
 		}
 		cameraRegionsAllocated[cmd->args[0].i] = (DWORD)g_CameraRegionManager.AddCameraRegion(
-			(CameraRegionSource *)((BYTE *)layout->cameraRegions.offset.p + cmd->args[0].i * 0xCC));
+			&((CameraRegionSource *)layout->cameraRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 105:
@@ -9227,7 +9053,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_ChallengeRegionManager.freeChallengeRegion((ChallengeRegion *)challengeRegionListsAllocated[cmd->args[0].i]);
 		}
 		challengeRegionListsAllocated[cmd->args[0].i] = (DWORD)g_ChallengeRegionManager.AddRegion(
-			(ChallengeSteps *)((BYTE *)layout->challengeRegionLists.offset.p + cmd->args[0].i * 8));
+			&((ChallengeSteps *)layout->challengeRegionLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 107:
@@ -9242,7 +9068,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_DeathWarpManager.freeDeathWarp((void *)deathWarpsAllocated[cmd->args[0].i]);
 		}
 		deathWarpsAllocated[cmd->args[0].i] = (DWORD)g_DeathWarpManager.AddDeathWarp(
-			(DeathWarpSource *)((BYTE *)layout->deathWarps.offset.p + cmd->args[0].i * 0x30));
+			&((DeathWarpSource *)layout->deathWarps.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 109:
@@ -9260,7 +9086,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		graffitiSoulsAllocated[cmd->args[0].i] = SpawnSoul(this, (GraffitiSoul *)((BYTE *)layout->graffitiSouls.offset.p + cmd->args[0].i * 0x30));
+		graffitiSoulsAllocated[cmd->args[0].i] = SpawnSoul(this, &((GraffitiSoul *)layout->graffitiSouls.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 111:
@@ -9279,7 +9105,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_BoxRegionManager.freeBoxRegion((unsigned *)boxRegionListsAllocated[cmd->args[0].i]);
 		}
 		boxRegionListsAllocated[cmd->args[0].i] = (DWORD)g_BoxRegionManager.AddBoxRegion(
-			(AreaSource *)((BYTE *)layout->boxRegionLists.offset.p + cmd->args[0].i * 8));
+			&((AreaSource *)layout->boxRegionLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 113:
@@ -9294,7 +9120,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_ExitNameRegionManager.freeExitNameRegion((void *)exitNameRegionsAllocated[cmd->args[0].i]);
 		}
 		exitNameRegionsAllocated[cmd->args[0].i] = (DWORD)g_ExitNameRegionManager.AddRegion(
-			(BYTE *)layout->exitNameRegions.offset.p + cmd->args[0].i * 0xA0);
+			&((ExitNameRegionSource *)layout->exitNameRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 115:
@@ -9309,7 +9135,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_RacePathManager.freeRacePath((RacePath *)racePathListsAllocated[cmd->args[0].i]);
 		}
 		racePathListsAllocated[cmd->args[0].i] = (DWORD)g_RacePathManager.AddRacePath(
-			(RacePathSource *)((BYTE *)layout->racePathLists.offset.p + cmd->args[0].i * 8), cmd->args[1].i);
+			&((RacePathSource *)layout->racePathLists.offset.p)[cmd->args[0].i], cmd->args[1].i);
 		WriteListenerFlags(cmd);
 		break;
 	case 117:
@@ -9327,7 +9153,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		mysteryTapesAllocated[cmd->args[0].i] = SpawnMysteryTape(this, (MysteryTapePlacement *)((BYTE *)layout->mysteryTapes.offset.p + cmd->args[0].i * 0x10));
+		mysteryTapesAllocated[cmd->args[0].i] = SpawnMysteryTape(this, &((MysteryTapePlacement *)layout->mysteryTapes.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 119:
@@ -9342,7 +9168,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SPAWNFLAGS:
-		SpawnFlags(this, (OffCnt *)((BYTE *)layout->flagLists.offset.p + calls[index].args[0].i * 8));
+		SpawnFlags(this, &((OffCnt *)layout->flagLists.offset.p)[calls[index].args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 121:
@@ -9351,7 +9177,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	case 122:
 		g_CarriedBall.Activate();
-		g_CarriedBall.SetPosition((D3DVECTOR *)((BYTE *)layout->deathBalls.offset.p + calls[index].args[0].i * 0x10));
+		g_CarriedBall.SetPosition(&((BinDeathBall *)layout->deathBalls.offset.p)[calls[index].args[0].i].position);
 		WriteListenerFlags(cmd);
 		break;
 	case 124:
@@ -9359,7 +9185,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_TeleporterManager.freeTeleporter((void *)teleportersAllocated[cmd->args[0].i]);
 		}
 		teleportersAllocated[cmd->args[0].i] = (DWORD)g_TeleporterManager.AddTeleporter(
-			(BYTE *)layout->teleporters.offset.p + cmd->args[0].i * 0x60);
+			&((TeleporterSource *)layout->teleporters.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 125:
@@ -9372,7 +9198,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case CMD_SPAWNTAGS:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				(OffCnt *)((BYTE *)layout->tagLists.offset.p + cmd->args[0].i * 8));
+				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
 		}
 		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 1);
 		WriteListenerFlags(cmd);
@@ -9380,7 +9206,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case 133:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				(OffCnt *)((BYTE *)layout->tagLists.offset.p + cmd->args[0].i * 8));
+				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
 		}
 		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 0);
 		WriteListenerFlags(cmd);
@@ -9388,7 +9214,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case 134:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				(OffCnt *)((BYTE *)layout->tagLists.offset.p + cmd->args[0].i * 8));
+				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
 		}
 		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 2);
 		WriteListenerFlags(cmd);
@@ -9437,7 +9263,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case 160: {
 		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
-			manager->SetGraph((BoxGraph *)((BYTE *)layout->enemyPaths_MAYBE.offset.p + calls[index].args[0].i * 12));
+			manager->SetGraph(&((BoxGraph *)layout->enemyPaths_MAYBE.offset.p)[calls[index].args[0].i]);
 		}
 		WriteListenerFlags(cmd);
 		break;
@@ -9456,7 +9282,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			ActIdList * list = &enemyGroupListsAllocated[cmd->args[0].i];
 			if (list->items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
-					CActBase * act = g_lpActMan->GetAction(((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i]);
+					CActBase * act = g_lpActMan->GetAction(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
 					if (act != NULL) {
 						act->SetDelete(act);
 						act->SetDeleteChild(act->m_lpChild);
@@ -9464,16 +9290,16 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				}
 			} else {
 				list->count = ((ActIdList *)layout->enemyGroupLists_MAYBE.offset.p)[cmd->args[0].i].count;
-				enemyGroupListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(enemyGroupListsAllocated[cmd->args[0].i].count * 4);
+				enemyGroupListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(enemyGroupListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
 			OffCnt * group = &((OffCnt *)layout->enemyGroupLists_MAYBE.offset.p)[cmd->args[0].i];
 			for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
 				if (cmd->args[1].i != 0) {
-					((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i] = (eACTID)manager->SpawnMissionObject(this,
-						(MissionRecord *)((BYTE *)layout->enemies.offset.p + ((int *)group->offset.p)[i] * 0x14), 1);
+					enemyGroupListsAllocated[cmd->args[0].i].items[i] = (eACTID)manager->SpawnMissionObject(this,
+						&((MissionRecord *)layout->enemies.offset.p)[((int *)group->offset.p)[i]], 1);
 				} else {
-					((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i] = (eACTID)manager->SpawnMissionObject(this,
-						(MissionRecord *)((BYTE *)layout->enemies.offset.p + ((int *)group->offset.p)[i] * 0x14), 0);
+					enemyGroupListsAllocated[cmd->args[0].i].items[i] = (eACTID)manager->SpawnMissionObject(this,
+						&((MissionRecord *)layout->enemies.offset.p)[((int *)group->offset.p)[i]], 0);
 				}
 			}
 		}
@@ -9485,7 +9311,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		if (manager != NULL) {
 			if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
-					manager->ForcePlayerInRegion(((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i]);
+					manager->ForcePlayerInRegion(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
 				}
 			}
 		}
@@ -9497,7 +9323,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		if (manager != NULL) {
 			if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
-					manager->StopRoute_MAYBE(((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i]);
+					manager->StopRoute_MAYBE(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
 				}
 			}
 		}
@@ -9507,7 +9333,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case CMD_DESPAWNENEMYGROUP:
 		if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 			for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
-				CActBase * act = g_lpActMan->GetAction(((ActIdList *)((BYTE *)enemyGroupListsAllocated + cmd->args[0].i * 8))->items[i]);
+				CActBase * act = g_lpActMan->GetAction(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
 				if (act != NULL) {
 					act->SetDelete(act);
 					act->SetDeleteChild(act->m_lpChild);

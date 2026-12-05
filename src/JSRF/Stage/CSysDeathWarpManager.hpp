@@ -30,6 +30,7 @@ struct DeathWarpSource {
 	D3DVECTOR              position;    // 0x10, copied to member->warpPosition
 	DWORD                  section;     // 0x1C, race section a member takes
 	DWORD                  angles[3];   // 0x20, copied to member->angles
+	DWORD                  unused_0x2C;
 };
 
 // A region (0x30 bytes, followed by two planes per section)

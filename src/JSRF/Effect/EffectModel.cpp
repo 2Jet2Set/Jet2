@@ -14,6 +14,7 @@ Data: 0x0021FDA8-0x0021FDC7 (the tables of the states), 0x0021FDD0-0x0021FEBF
 */
 
 #include "../Menu/CClearScreen.hpp" // CMissionWindow, and EffectModel.hpp
+#include "../Menu/CMissionMenu.hpp"
 #include "../Files/Files.hpp"
 #include "LightStack.hpp"
 
@@ -49,7 +50,6 @@ static D3DVECTOR g_effectDrawOffsets[20] = {
 
 // Address: 0x000FBFD0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Makes the action of the kind `kind`. `done` is an integer of the creator that
 // the action sets to 1 when it is done.
 CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT kind, void * done, UINT flags, UINT delay) :
@@ -101,9 +101,9 @@ CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 		if (this->flags & 0x08000000) {
 			owner = this->getParentAction();
 		} else if (this->flags & 0x04000000) {
-			owner = g_lpActMan->GetAction(*(eACTID *)((BYTE *)this->getParentAction() + 0xB8));
+			owner = g_lpActMan->GetAction(((CClearScreen *)this->getParentAction())->ownerId);
 		} else if (this->flags & 0x02000000) {
-			owner = g_lpActMan->GetAction(*(eACTID *)((BYTE *)this->getParentAction() + 0xB0));
+			owner = g_lpActMan->GetAction(((CMissionMenu *)this->getParentAction())->creatorId);
 		} else {
 			owner = NULL;
 		}
@@ -116,7 +116,6 @@ CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 
 // Address: 0x000FC1A0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Lets go of the owner that the flags name (the one that the constructor asked for the place).
 // The release is written in each branch; VC7 merges the three copies into one tail that
 // sets ecx before the push. One call after the chain pushes first.
@@ -129,12 +128,12 @@ CEffectModel::~CEffectModel() {
 				owner->ForgetPart(0x10);
 			}
 		} else if (this->flags & 0x04000000) {
-			owner = (CMissionWindow *)g_lpActMan->GetAction(*(eACTID *)((BYTE *)this->getParentAction() + 0xB8));
+			owner = (CMissionWindow *)g_lpActMan->GetAction(((CClearScreen *)this->getParentAction())->ownerId);
 			if (owner != NULL) {
 				owner->ForgetPart(0x10);
 			}
 		} else if (this->flags & 0x02000000) {
-			owner = (CMissionWindow *)g_lpActMan->GetAction(*(eACTID *)((BYTE *)this->getParentAction() + 0xB0));
+			owner = (CMissionWindow *)g_lpActMan->GetAction(((CMissionMenu *)this->getParentAction())->creatorId);
 			if (owner != NULL) {
 				owner->ForgetPart(0x10);
 			}

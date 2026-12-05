@@ -437,8 +437,8 @@ ULONG __stdcall CBufferBase::AddRef() {
 // An out of line copy of the destructor of the base class (it stores the base vtable), called by
 // the Release slots with the object in ecx. The failure paths of CreateBuffers and WrapBuffers
 // inline the same destructor, so it is not the declared (inline) destructor itself.
-void __fastcall CallDestructor(void * self) {
-	((CBufferBase *)self)->~CBufferBase();
+void CBufferBase::CallDestructor() {
+	this->~CBufferBase();
 }
 
 // Layout: stand-in (d3d8.h's D3DDevice::CreateVertexBuffer and CreateIndexBuffer, with its two texture releases
@@ -519,59 +519,56 @@ HRESULT CVertexBuffer::CreateBuffers(DWORD format, UINT vertexCount, UINT indexC
 // Quality: stand-in (the buffer is copied to a local only to fix the register of the argument)
 // Releases both buffers (until the device has dropped the last reference) and unregisters the
 // object.
-void __fastcall ReleaseBuffers(void * self) {
-	CBufferBase * object = (CBufferBase *)self;
+void CBufferBase::ReleaseBuffers() {
 	ULONG refs;
-	if (object->vertexBuffer != 0) {
+	if (this->vertexBuffer != 0) {
 		do {
 			// The local copy fixes the register the argument is loaded into.
-			void * buffer = object->vertexBuffer;
+			void * buffer = this->vertexBuffer;
 			refs = D3DResource_Release((D3DResource *)buffer);
 		} while (refs != 0);
-		object->vertexBuffer = 0;
+		this->vertexBuffer = 0;
 	}
-	if (object->indexBuffer != 0) {
+	if (this->indexBuffer != 0) {
 		do {
-			refs = D3DResource_Release((D3DResource *)object->indexBuffer);
+			refs = D3DResource_Release((D3DResource *)this->indexBuffer);
 		} while (refs != 0);
-		object->indexBuffer = 0;
+		this->indexBuffer = 0;
 	}
-	g_gameGL->RemoveResource(object);
+	g_gameGL->RemoveResource(this);
 }
 
 // Address: 0x0014D640
 // Status: matching
-// Quality: stand-in (the description is a DWORD passed and read as a word array where its struct belongs, the headers are allocated with the number 0xC where new of the type belongs, and the buffer member is cast to a made-up VertexDeclaration for the size)
-// Wraps buffers that already exist in memory: desc is { vertex data, vertex format, vertex
-// count, index data, index count }.
-HRESULT CWrappedBuffer::WrapBuffers(DWORD bufferDesc) {
-	DWORD * desc = (DWORD *)bufferDesc;
-	if ((desc[0] == 0 || desc[2] == 0) && (desc[3] == 0 || desc[4] == 0)) {
+// Quality: stand-in (the buffer member is cast to a made-up VertexDeclaration for the size)
+// Wraps buffers that already exist in memory.
+HRESULT CWrappedBuffer::WrapBuffers(WrapDescription * desc) {
+	if ((desc->vertexMemory == 0 || desc->vertexCount == 0) && (desc->indexMemory == 0 || desc->indexCount == 0)) {
 		return 0x80070057;
 	}
 	HRESULT res = 0;
-	if (desc[2] != 0) {
-		this->vertexFormat = desc[1];
-		this->vertexSize = ((VertexDeclaration *)&this->vertexBuffer)->GetVertexSize(desc[1]);
-		D3DVertexBuffer * vertexBuffer = (D3DVertexBuffer *)operator new(0xC);
+	if (desc->vertexCount != 0) {
+		this->vertexFormat = desc->format;
+		this->vertexSize = ((VertexDeclaration *)&this->vertexBuffer)->GetVertexSize(desc->format);
+		D3DVertexBuffer * vertexBuffer = new D3DVertexBuffer;
 		if (vertexBuffer != 0) {
 			XGSetVertexBufferHeader(0, 0, 0xFFFFFFFF, D3DPOOL_DEFAULT, vertexBuffer, 0);
-			D3DResource_Register(vertexBuffer, (PVOID)desc[0]);
+			D3DResource_Register(vertexBuffer, (PVOID)desc->vertexMemory);
 			this->vertexBuffer = vertexBuffer;
-			this->vertexCount = desc[2];
+			this->vertexCount = desc->vertexCount;
 		} else {
 			res = 0x80004005;
 		}
 	}
-	if (desc[4] != 0) {
-		D3DIndexBuffer * indexBuffer = (D3DIndexBuffer *)operator new(0xC);
+	if (desc->indexCount != 0) {
+		D3DIndexBuffer * indexBuffer = new D3DIndexBuffer;
 		if (indexBuffer != 0) {
 			XGSetIndexBufferHeader(0, 0, D3DFMT_UNKNOWN, D3DPOOL_DEFAULT, indexBuffer, 0);
-			indexBuffer->Data = desc[3];
+			indexBuffer->Data = desc->indexMemory;
 			indexBuffer->D3DResource::Lock = 0;
 			this->indexBuffer = indexBuffer;
-			this->indexCount = desc[4];
-			this->triangleCount = desc[4] / 3;
+			this->indexCount = desc->indexCount;
+			this->triangleCount = desc->indexCount / 3;
 		} else {
 			res = 0x80004005;
 		}
@@ -581,11 +578,11 @@ HRESULT CWrappedBuffer::WrapBuffers(DWORD bufferDesc) {
 		return 0;
 	}
 	if (this->vertexBuffer != 0) {
-		delete (BYTE *)this->vertexBuffer;
+		delete this->vertexBuffer;
 		this->vertexBuffer = 0;
 	}
 	if (this->indexBuffer != 0) {
-		delete (BYTE *)this->indexBuffer;
+		delete this->indexBuffer;
 		this->indexBuffer = 0;
 	}
 	return res;
@@ -600,8 +597,8 @@ extern const IID g_iidVertexBuffer;
 // Status: matching
 ULONG __stdcall CVertexBuffer::Release() {
 	if (--this->refCount == 0) {
-		ReleaseBuffers(this);
-		CallDestructor(this);
+		this->ReleaseBuffers();
+		this->CallDestructor();
 		operator delete(this);
 		return 0;
 	}
@@ -613,15 +610,15 @@ ULONG __stdcall CVertexBuffer::Release() {
 ULONG __stdcall CWrappedBuffer::Release() {
 	if (--this->refCount == 0) {
 		if (this->vertexBuffer != NULL) {
-			delete (BYTE *)this->vertexBuffer;
+			delete this->vertexBuffer;
 			this->vertexBuffer = NULL;
 		}
 		if (this->indexBuffer != NULL) {
-			delete (BYTE *)this->indexBuffer;
+			delete this->indexBuffer;
 			this->indexBuffer = NULL;
 		}
 		g_gameGL->RemoveResource(this);
-		CallDestructor(this);
+		this->CallDestructor();
 		operator delete(this);
 		return 0;
 	}
@@ -657,13 +654,13 @@ HRESULT __stdcall CMGameGL::CreateBuffers(DWORD format, UINT vertexCount, UINT i
 // Address: 0x0014D8E0
 // Status: matching
 // The same for the second helper class (IID 0x001E13B0), initialized with one argument.
-HRESULT __stdcall CMGameGL::WrapBuffers(DWORD bufferDesc, CWrappedBuffer * * out) {
+HRESULT __stdcall CMGameGL::WrapBuffers(WrapDescription * desc, CWrappedBuffer * * out) {
 	CWrappedBuffer * obj = new CWrappedBuffer(this);
 	HRESULT hr;
 	if (obj != NULL) {
 		hr = obj->QueryInterface((IID *)&g_iidWrappedBuffer, (void * *)&obj);
 		if (hr >= 0) {
-			hr = obj->WrapBuffers(bufferDesc);
+			hr = obj->WrapBuffers(desc);
 			if (hr >= 0) {
 				*out = obj;
 				return 0;
@@ -801,7 +798,6 @@ __asm {
 
 // Scratch for the shader constants (four vectors at 0x00264C60, and the material products
 // after them). Aligned, which gives SetShaderConstant its frame pointer.
-// Layout: stand-in (an alignment declared on the extern alone, only to give a user its frame pointer)
 extern __declspec(align(32)) float g_shaderConstants[16];
 
 // Address: 0x0014DB40
@@ -1056,7 +1052,6 @@ void __stdcall CBackBuffer::Unlock() {
 
 // Address: 0x0014E2F0
 // Status: matching
-// Quality: stand-in (the parameters are reused as temporaries through casts, and every failure is routed through one result only to lay out the join)
 // Every failure is a result that flows into the one join (`hr >= 0`), the file-open failure and
 // the unknown mode included: the compiler then lays the join out after the mode 1 arm (mode 2
 // jumps back into it), copies the flush/close into each memory arm and turns the two constant
@@ -1064,7 +1059,7 @@ void __stdcall CBackBuffer::Unlock() {
 // after the mode 2 arm and swaps the registers of hr and the memory.
 // Loads the shader: mode 1 takes the microcode at the given address, mode 2 reads it from the file
 // of that name (bits 8-11 of the mode give the declaration count). The result is registered with
-// the device. Reuses the slots of its arguments for the temporaries.
+// the device.
 HRESULT CVertexShader::LoadShader(DWORD declaration, DWORD * function, DWORD mode) {
 	HRESULT hr;
 	this->declaration = declaration;
@@ -1079,10 +1074,10 @@ HRESULT CVertexShader::LoadShader(DWORD declaration, DWORD * function, DWORD mod
 		mode &= 0xFFFFF0FF;
 	}
 	if (mode == 1) {
-		declaration = this->declaration;
-		hr = this->CreateVertexShader(&declaration, function);
+		DWORD handle = this->declaration;
+		hr = this->CreateVertexShader(&handle, function);
 		if (hr >= 0) {
-			this->sub.handle = declaration;
+			this->sub.handle = handle;
 		}
 	} else if (mode == 2) {
 		HANDLE hFile = CreateFile((LPCSTR)function, 0x80000000, 0, NULL, 3, 0x80, NULL);
@@ -1091,10 +1086,10 @@ HRESULT CVertexShader::LoadShader(DWORD declaration, DWORD * function, DWORD mod
 			void * mem = GlobalAlloc(0x40, size);
 			if (mem != NULL) {
 				ReadBytes(hFile, mem, size);
-				function = (DWORD *)this->declaration;
-				hr = this->CreateVertexShader((DWORD *)&function, (DWORD *)mem);
+				DWORD handle = this->declaration;
+				hr = this->CreateVertexShader(&handle, (DWORD *)mem);
 				if (hr >= 0) {
-					this->sub.handle = (DWORD)function;
+					this->sub.handle = handle;
 				}
 				GlobalFree(mem);
 			} else {
@@ -1292,7 +1287,6 @@ UINT __stdcall CMGameGL::TextureDataSize(TextureDesc * desc) {
 
 // Address: 0x0014E730
 // Status: matching
-// Quality: stand-in (the compressed formats jump past their tests by goto)
 // The layout follows the shape of the source: the 0x9C test is a guard whose `else` holds the
 // two table lookups and the final return (this puts the width failure return right after the
 // first test, as the original, where separate ifs or nesting the guard did not); the 0x4000
@@ -1396,23 +1390,19 @@ HRESULT CMGameGL::ChooseTextureFormats(DWORD slot, TextureDesc * desc, int * mem
 					return 0x80070057;
 				}
 				*surfaceFormat = 0xE;
-			} else {
-				BYTE supported;
-				if (flags & 0x80000) {
-					supported = g_textureFormatSupported[0xA];
-				} else if (flags & 0x100000) {
-					supported = g_textureFormatSupported[0xB];
-				} else {
-					goto done;
+			} else if (flags & 0x80000) {
+				if (!g_textureFormatSupported[0xA]) {
+					return 0x80070057;
 				}
-				if (!supported) {
+				*surfaceFormat = 0xF;
+			} else if (flags & 0x100000) {
+				if (!g_textureFormatSupported[0xB]) {
 					return 0x80070057;
 				}
 				*surfaceFormat = 0xF;
 			}
 		}
 	}
-done:
 	if (flags & 0x4000) {
 		if (this->bumpMapSupported == 0) {
 			return 0x80070057;
@@ -1638,16 +1628,13 @@ int g_swizzleFormatPairs[7][2] = {
 	{ 3, 0x1C }, { 5, 0x11 }, { 2, 0x10 }, { 4, 0x1D }, { 7, 0x1E }, { 6, 0x12 }, { 0, 0x13 }
 };
 // Address: 0x0022E644
-// The default bump environment matrix, as the DWORD values the device takes.
-// Layout: stand-in (floats written as their bits in a DWORD array)
-DWORD g_defaultBumpEnvMatrix[4] = { 0x3F800000, 0, 0, 0x3F800000 };
+// The default bump environment matrix.
+float g_defaultBumpEnvMatrix[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
 // Address: 0x0022E654
 DWORD g_textureFilterModes_MAYBE[5] = { 1, 2, 0, 0, 5 };
 // Address: 0x0022E668
-// A material slot that is not in use: white diffuse, everything else zero (the values of a
-// D3DMATERIAL8; a D3DMATERIAL8 object would be aligned to 8 and leave a gap before it).
-// Layout: stand-in (a float array where a D3DMATERIAL8 belongs)
-float g_defaultMaterial[17] = { 1.0f, 1.0f, 1.0f, 1.0f };
+// A material slot that is not in use: white diffuse, everything else zero.
+D3DMATERIAL8 g_defaultMaterial = { { 1.0f, 1.0f, 1.0f, 1.0f } };
 
 // Address: 0x0014EE50
 // Status: matching
@@ -1842,7 +1829,7 @@ static inline DWORD findFreeTile(D3DTILE * tile) {
 
 // Address: 0x0014F340
 // Status: matching
-// Quality: stand-in (the back buffer's description is reused as a tile through a cast, and the tile flags are chosen by a branch-free mask)
+// Quality: stand-in (the back buffer's description is reused as a tile through a cast)
 // A static function of CMGameGL::LoadTexture (registers for the sizes). Creates a depth buffer
 // surface of the given size and format in tiled memory (or finds one in the table of the
 // device, counting a user), registering a tile of the video memory after the highest tile in
@@ -1904,9 +1891,9 @@ static HRESULT CreateDepthSurface(UINT width, UINT height, UINT format, D3DSurfa
 				}
 			}
 			memset(&newTile, 0, sizeof newTile);
-			newTile.Flags = ((format == 0x30) - 1 & 0x4000000) | 0x80000001;
+			newTile.Flags = D3DTILE_FLAGS_ZBUFFER | D3DTILE_FLAGS_ZCOMPRESS | ((format == D3DFMT_LIN_D16) ? D3DTILE_FLAGS_Z16BITS : D3DTILE_FLAGS_Z32BITS);
 			if (doubled) {
-				newTile.Flags &= 0x7FFFFFFF;
+				newTile.Flags &= ~D3DTILE_FLAGS_ZCOMPRESS;
 			}
 			newTile.Pitch = frontDesc.Size / frontDesc.Height;
 			newTile.Size = frontDesc.Size;
@@ -2172,8 +2159,8 @@ HRESULT CMGameGL::ResetLighting(void * unused) {
 	g_ambient.z = 0.0f;
 	D3DDevice_SetLight(0, &g_sceneLight);
 	D3DDevice_LightEnable(0, TRUE);
-	D3D__DirtyFlags |= 0x1000;
-	D3D8::D3D_g_DeferredRenderState[23] = 0;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS;
+	D3D__RenderState[D3DRS_AMBIENT] = 0;
 	return 0;
 }
 
@@ -2184,8 +2171,8 @@ HRESULT CMGameGL::ResetLighting(void * unused) {
 // sinks it below the rep stosd as an immediate 0 (written after the memset it reuses eax and
 // the memset setup changes order).
 void CMGameGL::ClearLight() {
-	D3D__DirtyFlags |= 0x1200;
-	D3D8::D3D_g_DeferredRenderState[10] = 0;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS | D3DDIRTYFLAG_TRANSFORM;
+	D3D__RenderState[D3DRS_LIGHTING] = FALSE;
 	memset(&g_sceneLight, 0, 0xA8);
 }
 
@@ -2199,8 +2186,8 @@ HRESULT __stdcall CMGameGL::EnableLight(BOOL enable) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 void __stdcall CMGameGL::setAmbient(D3DCOLOR colour) {
-	D3D__DirtyFlags |= 0x1000;
-	D3D8::D3D_g_DeferredRenderState[23] = colour;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS;
+	D3D__RenderState[D3DRS_AMBIENT] = colour;
 	unpack3((D3DVECTOR *)&g_ambient, colour);
 }
 
@@ -2245,29 +2232,31 @@ HRESULT __stdcall CMGameGL::SetBumpEnvMatrix(DWORD stage, DWORD * matrix) {
 		D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT11, matrix[3]);
 		return 0;
 	}
-	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT00, g_defaultBumpEnvMatrix[0]);
-	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT01, g_defaultBumpEnvMatrix[1]);
-	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT10, g_defaultBumpEnvMatrix[2]);
-	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT11, g_defaultBumpEnvMatrix[3]);
+	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT00, *(DWORD *)&g_defaultBumpEnvMatrix[0]);
+	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT01, *(DWORD *)&g_defaultBumpEnvMatrix[1]);
+	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT10, *(DWORD *)&g_defaultBumpEnvMatrix[2]);
+	D3DDevice_SetTextureState_BumpEnv(stage, D3DTSS_BUMPENVMAT11, *(DWORD *)&g_defaultBumpEnvMatrix[3]);
 	return 0;
 }
 
-// Sets one texture stage state directly and marks it dirty (the colour operation, state 0xC,
-// also selects which combiner flags; the flag values are the device's). The flags are updated
-// before the store: in the other order the compiler merges the updates into one `or [mem]`.
+// Sets one texture stage state directly and marks it dirty, as d3d8.h's inline
+// D3DDevice_SetTextureStageState does. That inline gives the same bytes in every caller, but the
+// copy the compiler leaves of it at the top of the unit moves the fold's keepers (docs/layout.md,
+// "The fold"), as do d3d8.h's D3DDevice_SetRenderState and any static helper more or less: the
+// state setters of this file are written out. The flags are updated before the store: in the other
+// order the compiler merges the updates into one `or [mem]`.
 // Layout: stand-in (a made-up copy of the SDK's texture state setter, for the registers)
 static inline void setTextureState(UINT stage, DWORD state, DWORD value) {
-	if (state == 0xC) {
-		D3D__DirtyFlags |= ((value < 0x19) ? 0xFFFFBFF1 : 0) + 0x480F;
+	if (state == D3DTSS_COLOROP) {
+		D3D__DirtyFlags |= (value < D3DTOP_BUMPENVMAP) ? D3DDIRTYFLAG_COMBINERS : (D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_SHADER_STAGE_PROGRAM | D3DDIRTYFLAG_TEXTURE_STATE);
 	} else {
-		D3D__DirtyFlags |= 0x800;
+		D3D__DirtyFlags |= D3DDIRTYFLAG_COMBINERS;
 	}
 	D3D__TextureState[stage][state] = value;
 }
 
 // Address: 0x0014FEF0
 // Status: matching
-// Quality: stand-in (the explicit settings are read as a DWORD array cast from the setting, where their struct belongs)
 // Every state goes through setTextureState (flag update first, then the store): written out as
 // plain stores with one |= per case the compiler emits `or [mem]` and merges the cases differently;
 // with the helper it keeps the flags in a register and shares the common tails as the original.
@@ -2275,85 +2264,85 @@ static inline void setTextureState(UINT stage, DWORD state, DWORD value) {
 // pointer to six explicit settings. Writes the texture state of the device directly and marks it
 // dirty.
 HRESULT __stdcall CMGameGL::setTextureOps(UINT stage, DWORD setting) {
-	DWORD op1 = (stage != 0);
+	DWORD arg = stage ? D3DTA_CURRENT : D3DTA_DIFFUSE;
 	switch (setting) {
 	case 0:
-		setTextureState(stage, 0xC, 1);
-		setTextureState(stage, 0x10, 1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 		return 0;
 	case 1:
-		setTextureState(stage, 0xC, 4);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 3);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_MODULATE);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 2:
-		setTextureState(stage, 0xC, 4);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 4);
-		setTextureState(stage, 0x12, 2);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_MODULATE);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+		setTextureState(stage, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 3:
-		setTextureState(stage, 0xC, 7);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 3);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_ADD);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 4:
-		setTextureState(stage, 0xC, 7);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 7);
-		setTextureState(stage, 0x12, 2);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_ADD);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_ADD);
+		setTextureState(stage, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 5:
-		setTextureState(stage, 0xC, 2);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0x10, 2);
-		setTextureState(stage, 0x12, 2);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+		setTextureState(stage, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 		return 0;
 	case 6:
-		setTextureState(stage, 0xC, 0xE);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 3);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_BLENDTEXTUREALPHA);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 7:
-		setTextureState(stage, 0xC, 0x1A);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 3);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_BUMPENVMAPLUMINANCE);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 8:
-		setTextureState(stage, 0xC, 0xF);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 3);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_BLENDFACTORALPHA);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	case 9:
-		setTextureState(stage, 0xC, 0xF);
-		setTextureState(stage, 0xE, 2);
-		setTextureState(stage, 0xF, op1);
-		setTextureState(stage, 0x10, 0xF);
-		setTextureState(stage, 0x12, 2);
-		setTextureState(stage, 0x13, op1);
+		setTextureState(stage, D3DTSS_COLOROP, D3DTOP_BLENDFACTORALPHA);
+		setTextureState(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_COLORARG2, arg);
+		setTextureState(stage, D3DTSS_ALPHAOP, D3DTOP_BLENDFACTORALPHA);
+		setTextureState(stage, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+		setTextureState(stage, D3DTSS_ALPHAARG2, arg);
 		return 0;
 	default: {
-		DWORD * s = (DWORD *)setting;
-		setTextureState(stage, 0xC, s[2]);
-		setTextureState(stage, 0xE, s[0]);
-		setTextureState(stage, 0xF, s[1]);
-		setTextureState(stage, 0x10, s[5]);
-		setTextureState(stage, 0x12, s[3]);
-		setTextureState(stage, 0x13, s[4]);
+		TextureOpSetting * ops = (TextureOpSetting *)setting;
+		setTextureState(stage, D3DTSS_COLOROP, ops->colorOp);
+		setTextureState(stage, D3DTSS_COLORARG1, ops->colorArg1);
+		setTextureState(stage, D3DTSS_COLORARG2, ops->colorArg2);
+		setTextureState(stage, D3DTSS_ALPHAOP, ops->alphaOp);
+		setTextureState(stage, D3DTSS_ALPHAARG1, ops->alphaArg1);
+		setTextureState(stage, D3DTSS_ALPHAARG2, ops->alphaArg2);
 		return 0;
 	}
 	}
@@ -2363,8 +2352,8 @@ HRESULT __stdcall CMGameGL::setTextureOps(UINT stage, DWORD setting) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetTexCoordGen(DWORD stage, DWORD value) {
-	D3D__DirtyFlags |= 0x400;
-	D3D__TextureState[stage][0x15] = value & 0xFFFF;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_TRANSFORM;
+	D3D__TextureState[stage][D3DTSS_TEXTURETRANSFORMFLAGS] = value & 0xFFFF;
 	D3DDevice_SetTextureState_TexCoordIndex(stage, value & 0xFFFF0000);
 	return 0;
 }
@@ -2372,7 +2361,7 @@ HRESULT __stdcall CMGameGL::SetTexCoordGen(DWORD stage, DWORD value) {
 /// Sets one of the texture states below 0xC (marked dirty per stage), as the XDK setter does.
 // Layout: stand-in (a made-up copy of the SDK's texture state setter)
 static inline void setStageState(DWORD stage, DWORD type, DWORD value) {
-	D3D__DirtyFlags |= 1 << stage;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
 	D3D__TextureState[stage][type] = value;
 }
 
@@ -2412,9 +2401,9 @@ HRESULT __stdcall CMGameGL::SetAddressMode(UINT stage, UINT value) {
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetTextureFilter(UINT stage, UINT value) {
 	if (value < 5) {
-		D3D__TextureState[stage][3] = g_textureFilterModes_MAYBE[value];
-		D3D__DirtyFlags |= 1 << stage;
-		D3D__TextureState[stage][4] = (value != 0) + 1;
+		D3D__TextureState[stage][D3DTSS_MAGFILTER] = g_textureFilterModes_MAYBE[value];
+		D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
+		D3D__TextureState[stage][D3DTSS_MINFILTER] = value ? D3DTEXF_LINEAR : D3DTEXF_POINT;
 		return 0;
 	}
 	return 0x80070057;
@@ -2424,8 +2413,8 @@ HRESULT __stdcall CMGameGL::SetTextureFilter(UINT stage, UINT value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetMipFilterPoint(UINT stage, BOOL value) {
-	D3D__DirtyFlags |= 1 << stage;
-	D3D__TextureState[stage][5] = (value != 0);
+	D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
+	D3D__TextureState[stage][D3DTSS_MIPFILTER] = value ? D3DTEXF_POINT : D3DTEXF_NONE;
 	return 0;
 }
 
@@ -2433,17 +2422,17 @@ HRESULT __stdcall CMGameGL::SetMipFilterPoint(UINT stage, BOOL value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetMipFilterLinear(UINT stage, BOOL value) {
-	D3D__DirtyFlags |= 1 << stage;
-	D3D__TextureState[stage][5] = value ? 2 : 0;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
+	D3D__TextureState[stage][D3DTSS_MIPFILTER] = value ? D3DTEXF_LINEAR : D3DTEXF_NONE;
 	return 0;
 }
 
 // Address: 0x001502C0
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, and the float is stored through a DWORD cast)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setMipMapLODBias(UINT stage, float value) {
-	D3D__DirtyFlags |= 1 << stage;
-	D3D__TextureState[stage][6] = *(DWORD *)&value;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
+	D3D__TextureState[stage][D3DTSS_MIPMAPLODBIAS] = *(DWORD *)&value;
 	return 0;
 }
 
@@ -2453,34 +2442,34 @@ HRESULT __stdcall CMGameGL::setMipMapLODBias(UINT stage, float value) {
 // Sets one texture stage state: the common ones are written to the device state and marked
 // dirty, the others go through the device functions.
 HRESULT __stdcall CMGameGL::SetTextureState(DWORD stage, int type, DWORD value) {
-	if (type < 0xC) {
-		D3D__DirtyFlags |= 1 << stage;
+	if (type < D3DTSS_DEFERRED_TEXTURE_STATE_MAX) {
+		D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
 		D3D__TextureState[stage][type] = value;
 		return 0;
 	}
-	if (type == 0xC) {
-		D3D__DirtyFlags |= ((value < 0x19) ? 0xFFFFBFF1 : 0) + 0x480F;
-		D3D__TextureState[stage][0xC] = value;
+	if (type == D3DTSS_COLOROP) {
+		D3D__DirtyFlags |= (value < D3DTOP_BUMPENVMAP) ? D3DDIRTYFLAG_COMBINERS : (D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_SHADER_STAGE_PROGRAM | D3DDIRTYFLAG_TEXTURE_STATE);
+		D3D__TextureState[stage][D3DTSS_COLOROP] = value;
 		return 0;
 	}
-	if (type < 0x16) {
+	if (type < D3DTSS_DEFERRED_MAX) {
 		D3D__DirtyFlags |= D3DDIRTYFROMTEXTURESTATE[type];
 		D3D__TextureState[stage][type] = value;
 		return 0;
 	}
-	if (type == 0x1C) {
+	if (type == D3DTSS_TEXCOORDINDEX) {
 		D3DDevice_SetTextureState_TexCoordIndex(stage, value);
 		return 0;
 	}
-	if (type == 0x1D) {
+	if (type == D3DTSS_BORDERCOLOR) {
 		D3DDevice_SetTextureState_BorderColor(stage, value);
 		return 0;
 	}
-	if (type == 0x1E) {
+	if (type == D3DTSS_COLORKEYCOLOR) {
 		D3DDevice_SetTextureState_ColorKeyColor(stage, value);
 		return 0;
 	}
-	if (type <= 0x1B) {
+	if (type <= D3DTSS_BUMPENVLOFFSET) {
 		D3DDevice_SetTextureState_BumpEnv(stage, (D3DTEXTURESTAGESTATETYPE)type, value);
 	}
 	return 0;
@@ -2558,134 +2547,133 @@ HRESULT __stdcall CMGameGL::SetNormalizeNormals(DWORD value) {
 
 // Address: 0x001504D0
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, by the state's number)
-// Sets a render state by its D3DRENDERSTATETYPE number: the simple ones (below 0x52) and the
-// deferred ones (below 0x75) are stored in the device state, the rest have their own
-// device functions.
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
+// Sets a render state by its D3DRENDERSTATETYPE number: the simple and the deferred ones are
+// stored in the device state, the rest have their own device functions.
 HRESULT __stdcall CMGameGL::setRenderState(int state, DWORD val) {
-	if (state < 0x52) {
+	if (state < D3DRS_SIMPLE_MAX) {
 		D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[state], val);
 		D3D__RenderState[state] = val;
 		return 0;
 	}
-	if (state < 0x75) {
-		D3D__DirtyFlags |= D3DDIRTYFROMRENDERSTATE[state - 0x52];
+	if (state < D3DRS_DEFERRED_MAX) {
+		D3D__DirtyFlags |= D3DDIRTYFROMRENDERSTATE[state - D3DRS_SIMPLE_MAX];
 		D3D__RenderState[state] = val;
 		return 0;
 	}
-	if (state == 0x75) {
+	if (state == D3DRS_PSTEXTUREMODES) {
 		D3DDevice_SetRenderState_PSTextureModes(val);
 		return 0;
 	}
-	if (state == 0x76) {
+	if (state == D3DRS_VERTEXBLEND) {
 		D3DDevice_SetRenderState_VertexBlend(val);
 		return 0;
 	}
-	if (state == 0x77) {
+	if (state == D3DRS_FOGCOLOR) {
 		D3DDevice_SetRenderState_FogColor(val);
 		return 0;
 	}
-	if (state == 0x78) {
+	if (state == D3DRS_FILLMODE) {
 		D3DDevice_SetRenderState_FillMode(val);
 		return 0;
 	}
-	if (state == 0x79) {
+	if (state == D3DRS_BACKFILLMODE) {
 		D3DDevice_SetRenderState_BackFillMode(val);
 		return 0;
 	}
-	if (state == 0x7A) {
+	if (state == D3DRS_TWOSIDEDLIGHTING) {
 		D3DDevice_SetRenderState_TwoSidedLighting(val);
 		return 0;
 	}
-	if (state == 0x7B) {
+	if (state == D3DRS_NORMALIZENORMALS) {
 		D3DDevice_SetRenderState_NormalizeNormals(val);
 		return 0;
 	}
-	if (state == 0x7C) {
+	if (state == D3DRS_ZENABLE) {
 		D3DDevice_SetRenderState_ZEnable(val);
 		return 0;
 	}
-	if (state == 0x7D) {
+	if (state == D3DRS_STENCILENABLE) {
 		D3DDevice_SetRenderState_StencilEnable(val);
 		return 0;
 	}
-	if (state == 0x7E) {
+	if (state == D3DRS_STENCILFAIL) {
 		D3DDevice_SetRenderState_StencilFail(val);
 		return 0;
 	}
-	if (state == 0x80) {
+	if (state == D3DRS_CULLMODE) {
 		D3DDevice_SetRenderState_CullMode(val);
 		return 0;
 	}
-	if (state == 0x7F) {
+	if (state == D3DRS_FRONTFACE) {
 		D3DDevice_SetRenderState_FrontFace(val);
 		return 0;
 	}
-	if (state == 0x81) {
+	if (state == D3DRS_TEXTUREFACTOR) {
 		D3DDevice_SetRenderState_TextureFactor(val);
 		return 0;
 	}
-	if (state == 0x82) {
+	if (state == D3DRS_ZBIAS) {
 		D3DDevice_SetRenderState_ZBias(val);
 		return 0;
 	}
-	if (state == 0x83) {
+	if (state == D3DRS_LOGICOP) {
 		D3DDevice_SetRenderState_LogicOp(val);
 		return 0;
 	}
-	if (state == 0x84) {
+	if (state == D3DRS_EDGEANTIALIAS) {
 		D3DDevice_SetRenderState_EdgeAntiAlias(val);
 		return 0;
 	}
-	if (state == 0x85) {
+	if (state == D3DRS_MULTISAMPLEANTIALIAS) {
 		D3DDevice_SetRenderState_MultiSampleAntiAlias(val);
 		return 0;
 	}
-	if (state == 0x86) {
+	if (state == D3DRS_MULTISAMPLEMASK) {
 		D3DDevice_SetRenderState_MultiSampleMask(val);
 		return 0;
 	}
-	if (state == 0x87) {
+	if (state == D3DRS_MULTISAMPLEMODE) {
 		D3DDevice_SetRenderState_MultiSampleMode(val);
 		return 0;
 	}
-	if (state == 0x88) {
+	if (state == D3DRS_MULTISAMPLERENDERTARGETMODE) {
 		D3DDevice_SetRenderState_MultiSampleRenderTargetMode(val);
 		return 0;
 	}
-	if (state == 0x89) {
+	if (state == D3DRS_SHADOWFUNC) {
 		D3DDevice_SetRenderState_ShadowFunc(val);
 		return 0;
 	}
-	if (state == 0x8A) {
+	if (state == D3DRS_LINEWIDTH) {
 		D3DDevice_SetRenderState_LineWidth(val);
 		return 0;
 	}
-	if (state == 0x8B) {
+	if (state == D3DRS_DXT1NOISEENABLE) {
 		D3DDevice_SetRenderState_Dxt1NoiseEnable(val);
 		return 0;
 	}
-	if (state == 0x8C) {
+	if (state == D3DRS_YUVENABLE) {
 		D3DDevice_SetRenderState_YuvEnable(val);
 		return 0;
 	}
-	if (state == 0x8D) {
+	if (state == D3DRS_OCCLUSIONCULLENABLE) {
 		D3DDevice_SetRenderState_OcclusionCullEnable(val);
 		return 0;
 	}
-	if (state == 0x8E) {
+	if (state == D3DRS_STENCILCULLENABLE) {
 		D3DDevice_SetRenderState_StencilCullEnable(val);
 		return 0;
 	}
-	if (state == 0x8F) {
+	if (state == D3DRS_ROPZCMPALWAYSREAD) {
 		D3DDevice_SetRenderState_RopZCmpAlwaysRead(val);
 		return 0;
 	}
-	if (state == 0x90) {
+	if (state == D3DRS_ROPZREAD) {
 		D3DDevice_SetRenderState_RopZRead(val);
 		return 0;
 	}
-	if (state == 0x91) {
+	if (state == D3DRS_DONOTCULLUNCOMPRESSED) {
 		D3DDevice_SetRenderState_DoNotCullUncompressed(val);
 	}
 	return 0;
@@ -2700,11 +2688,11 @@ HRESULT __stdcall CMGameGL::getRenderState(int state, DWORD * out) {
 
 // Address: 0x001507E0
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetSmoothShading(BOOL value) {
-	DWORD v = (value != 0) + 0x1D00;
-	D3DDevice_SetRenderState_Simple(0x4037C, v);
-	D3D__RenderState[66] = v;
+	DWORD v = value ? D3DSHADE_GOURAUD : D3DSHADE_FLAT;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SHADEMODE], v);
+	D3D__RenderState[D3DRS_SHADEMODE] = v;
 	return 0;
 }
 
@@ -2715,10 +2703,10 @@ HRESULT __stdcall CMGameGL::NotSupportedAlt_MAYBE(DWORD unused) {
 
 // Address: 0x00150810
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetDitherEnable(DWORD value) {
-	D3DDevice_SetRenderState_Simple(0x40310, value);
-	D3D__RenderState[65] = value;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DITHERENABLE], value);
+	D3D__RenderState[D3DRS_DITHERENABLE] = value;
 	return 0;
 }
 
@@ -2726,8 +2714,8 @@ HRESULT __stdcall CMGameGL::SetDitherEnable(DWORD value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setSpecularEnable(BOOL value) {
-	D3D__DirtyFlags |= 0x3000;
-	D3D8::D3D_g_DeferredRenderState[11] = value;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS | D3DDIRTYFLAG_SPECFOG_COMBINER;
+	D3D__RenderState[D3DRS_SPECULARENABLE] = value;
 	return 0;
 }
 
@@ -2735,8 +2723,8 @@ HRESULT __stdcall CMGameGL::setSpecularEnable(BOOL value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setLighting(BOOL value) {
-	D3D__DirtyFlags |= 0x1200;
-	D3D8::D3D_g_DeferredRenderState[10] = value;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS | D3DDIRTYFLAG_TRANSFORM;
+	D3D__RenderState[D3DRS_LIGHTING] = value;
 	return 0;
 }
 
@@ -2744,55 +2732,55 @@ HRESULT __stdcall CMGameGL::setLighting(BOOL value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetColorVertex(DWORD value) {
-	D3D__DirtyFlags |= 0x1000;
-	D3D8::D3D_g_DeferredRenderState[13] = value;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS;
+	D3D__RenderState[D3DRS_COLORVERTEX] = value;
 	return 0;
 }
 
 // Address: 0x00150890
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setAlphaBlendEnabled(BOOL value) {
-	D3DDevice_SetRenderState_Simple(0x40304, value);
-	D3D__RenderState[59] = value;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ALPHABLENDENABLE], value);
+	D3D__RenderState[D3DRS_ALPHABLENDENABLE] = value;
 	return 0;
 }
 
 // Address: 0x001508B0
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded numbers)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetBlendFunc(DWORD src, DWORD dst) {
-	D3DDevice_SetRenderState_Simple(0x40344, src);
-	D3D__RenderState[62] = src;
-	D3DDevice_SetRenderState_Simple(0x40348, dst);
-	D3D__RenderState[63] = dst;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], src);
+	D3D__RenderState[D3DRS_SRCBLEND] = src;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], dst);
+	D3D__RenderState[D3DRS_DESTBLEND] = dst;
 	return 0;
 }
 
 // Address: 0x001508F0
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetAlphaTestEnable(DWORD value) {
-	D3DDevice_SetRenderState_Simple(0x40300, value);
-	D3D__RenderState[60] = value;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ALPHATESTENABLE], value);
+	D3D__RenderState[D3DRS_ALPHATESTENABLE] = value;
 	return 0;
 }
 
 // Address: 0x00150910
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetDepthWriteEnable(DWORD value) {
-	D3DDevice_SetRenderState_Simple(0x4035C, value);
-	D3D__RenderState[64] = value;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], value);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = value;
 	return 0;
 }
 
 // Address: 0x00150930
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, with its encoded number)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetDepthFunc(DWORD value) {
-	D3DDevice_SetRenderState_Simple(0x40354, value);
-	D3D__RenderState[57] = value;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZFUNC], value);
+	D3D__RenderState[D3DRS_ZFUNC] = value;
 	return 0;
 }
 
@@ -2800,25 +2788,25 @@ HRESULT __stdcall CMGameGL::SetDepthFunc(DWORD value) {
 // Status: matching
 // Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::setFogEnable(BOOL value) {
-	D3D__DirtyFlags |= 0x2000;
-	D3D8::D3D_g_DeferredRenderState[0] = value;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_SPECFOG_COMBINER;
+	D3D__RenderState[D3DRS_FOGENABLE] = value;
 	return 0;
 }
 
 // Address: 0x00150970
 // Status: matching
-// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array, and the density is stored through a DWORD cast)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 HRESULT __stdcall CMGameGL::SetFogTable(DWORD start, DWORD end, float density) {
 	if (density != 0.0f) {
-		D3D8::D3D_g_DeferredRenderState[2] = start;
-		D3D__DirtyFlags |= 0x2000;
-		D3D8::D3D_g_DeferredRenderState[3] = end;
-		D3D8::D3D_g_DeferredRenderState[1] = 3;
-		D3D8::D3D_g_DeferredRenderState[4] = *(DWORD *)&density;
+		D3D__RenderState[D3DRS_FOGSTART] = start;
+		D3D__DirtyFlags |= D3DDIRTYFLAG_SPECFOG_COMBINER;
+		D3D__RenderState[D3DRS_FOGEND] = end;
+		D3D__RenderState[D3DRS_FOGTABLEMODE] = D3DFOG_LINEAR;
+		D3D__RenderState[D3DRS_FOGDENSITY] = *(DWORD *)&density;
 		return 0;
 	}
-	D3D__DirtyFlags |= 0x2000;
-	D3D8::D3D_g_DeferredRenderState[1] = 0;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_SPECFOG_COMBINER;
+	D3D__RenderState[D3DRS_FOGTABLEMODE] = D3DFOG_NONE;
 	return 0;
 }
 
@@ -2855,7 +2843,6 @@ void __stdcall CImageSurface::Unlock() {
 
 // Address: 0x00150A70
 // Status: matching
-// Quality: stand-in (the packed colours are read through UINT casts of a float pointer where their struct belongs)
 // Stores a material in a slot and makes it the one in use through setMaterial. The material is
 // given as the packed colours (diffuse, specular, ambient, emissive, then the power) or, with
 // bit 8 of the flags, as a D3DMATERIAL8. With bit 0 or 1 of the flags an identical material
@@ -2867,11 +2854,12 @@ UINT __stdcall CMGameGL::StoreMaterial(UINT index, float * data, UINT flags) {
 		if (flags & 0x100) {
 			material = *(D3DMATERIAL8 *)data;
 		} else {
-			unpack4((D3DVECTOR4 *)&material.Diffuse, ((UINT *)data)[0]);
-			unpack3((D3DVECTOR *)&material.Ambient, ((UINT *)data)[2]);
-			unpack3((D3DVECTOR *)&material.Specular, ((UINT *)data)[1]);
-			unpack3((D3DVECTOR *)&material.Emissive, ((UINT *)data)[3]);
-			material.Power = data[4];
+			PackedMaterial * packed = (PackedMaterial *)data;
+			unpack4((D3DVECTOR4 *)&material.Diffuse, packed->diffuse);
+			unpack3((D3DVECTOR *)&material.Ambient, packed->ambient);
+			unpack3((D3DVECTOR *)&material.Specular, packed->specular);
+			unpack3((D3DVECTOR *)&material.Emissive, packed->emissive);
+			material.Power = packed->power;
 		}
 		if (flags & 3) {
 			for (i = 0; i < g_materialSlotCount; i++) {
@@ -2900,7 +2888,7 @@ UINT __stdcall CMGameGL::StoreMaterial(UINT index, float * data, UINT flags) {
 // Frees a material slot.
 HRESULT CMGameGL::FreeMaterial(UINT index) {
 	if (index < g_materialSlotCount) {
-		g_materialSlots[index].material = *(D3DMATERIAL8 *)g_defaultMaterial;
+		g_materialSlots[index].material = g_defaultMaterial;
 		g_materialSlots[index].inUse = 0;
 		return 0;
 	}
@@ -2914,7 +2902,7 @@ HRESULT __stdcall CMGameGL::FreeMaterials(int index) {
 	if (index == -1) {
 		for (UINT i = 0; i < g_materialSlotCount; i++) {
 			if (i < g_materialSlotCount) {
-				g_materialSlots[i].material = *(D3DMATERIAL8 *)g_defaultMaterial;
+				g_materialSlots[i].material = g_defaultMaterial;
 				g_materialSlots[i].inUse = 0;
 			}
 		}
@@ -2935,7 +2923,6 @@ int __stdcall CMGameGL::setMaterial(UINT index) {
 
 // Address: 0x00150CA0
 // Status: matching
-// Quality: stand-in (the power is written through a UINT cast and read through a float cast of a packed word)
 // Sets one part of a material slot (what: 1 diffuse, 2 specular, 4 ambient, 8 emissive, 0x10 the
 // power, 0x20 all of them from packed colours, 0x100 all of them from a D3DMATERIAL8). The data
 // is a packed colour, the power, or a pointer.
@@ -2955,15 +2942,15 @@ HRESULT __stdcall CMGameGL::SetMaterialPart(int index, UINT what, UINT data) {
 		unpack3((D3DVECTOR *)&slot->material.Emissive, data);
 		return 0;
 	case 0x10:
-		*(UINT *)&slot->material.Power = data;
+		slot->material.Power = *(float *)&data;
 		return 0;
 	case 0x20: {
-		UINT * packed = (UINT *)data;
-		unpack4((D3DVECTOR4 *)&slot->material.Diffuse, packed[0]);
-		unpack3((D3DVECTOR *)&slot->material.Ambient, packed[2]);
-		unpack3((D3DVECTOR *)&slot->material.Specular, packed[1]);
-		unpack3((D3DVECTOR *)&slot->material.Emissive, packed[3]);
-		slot->material.Power = *(float *)&packed[4];
+		PackedMaterial * packed = (PackedMaterial *)data;
+		unpack4((D3DVECTOR4 *)&slot->material.Diffuse, packed->diffuse);
+		unpack3((D3DVECTOR *)&slot->material.Ambient, packed->ambient);
+		unpack3((D3DVECTOR *)&slot->material.Specular, packed->specular);
+		unpack3((D3DVECTOR *)&slot->material.Emissive, packed->emissive);
+		slot->material.Power = packed->power;
 		return 0;
 	}
 	case 0x100:
@@ -2975,42 +2962,36 @@ HRESULT __stdcall CMGameGL::SetMaterialPart(int index, UINT what, UINT data) {
 
 // Address: 0x00150D90
 // Status: matching
-// Quality: stand-in (the slot is walked as a D3DVECTOR4 pointer by count where the material's members belong, the power is read through a DWORD cast, and the size is the number 0x44 where sizeof belongs)
-// The specular and emissive cases advance the pointer as a statement before the call: VC7 then
-// cross-jumps the identical tails (the specular case jumps into the emissive one), as the original
-// does; a goto to a shared tail was duplicated into both cases instead.
 // Reads one property of a material slot: 1 diffuse, 2 specular, 4 ambient, 8 emissive (each
 // packed to a colour), 0x10 the power, 0x20 all five (a colour each plus the power) and 0x100
 // the whole structure.
 HRESULT __stdcall CMGameGL::GetMaterialPart(int index, UINT what, DWORD * out) {
-	D3DVECTOR4 * c = (D3DVECTOR4 *)(g_materialSlots + index);
+	D3DMATERIAL8 * m = &g_materialSlots[index].material;
 	switch (what) {
 	case 4:
-		*out = this->sub.scalePack((D3DVECTOR *)(c + 1));
+		*out = this->sub.scalePack((D3DVECTOR *)&m->Ambient);
 		return 0;
 	case 2:
-		c += 2;
-		*out = this->sub.scalePack((D3DVECTOR *)c);
+		*out = this->sub.scalePack((D3DVECTOR *)&m->Specular);
 		return 0;
 	case 1:
-		*out = this->sub.PackColour(c);
+		*out = this->sub.PackColour((D3DVECTOR4 *)&m->Diffuse);
 		return 0;
 	case 8:
-		c += 3;
-		*out = this->sub.scalePack((D3DVECTOR *)c);
+		*out = this->sub.scalePack((D3DVECTOR *)&m->Emissive);
 		return 0;
 	case 0x100:
-		memcpy(out, c, 0x44);
+		memcpy(out, m, sizeof(D3DMATERIAL8));
 		return 0;
 	case 0x20:
-		out[0] = this->sub.PackColour(c);
-		out[1] = this->sub.scalePack((D3DVECTOR *)(c + 2));
-		out[2] = this->sub.scalePack((D3DVECTOR *)(c + 1));
-		out[3] = this->sub.scalePack((D3DVECTOR *)(c + 3));
-		out[4] = *(DWORD *)(c + 4);
+		out[0] = this->sub.PackColour((D3DVECTOR4 *)&m->Diffuse);
+		out[1] = this->sub.scalePack((D3DVECTOR *)&m->Specular);
+		out[2] = this->sub.scalePack((D3DVECTOR *)&m->Ambient);
+		out[3] = this->sub.scalePack((D3DVECTOR *)&m->Emissive);
+		out[4] = *(DWORD *)&m->Power;
 		return 0;
 	case 0x10:
-		*out = *(DWORD *)(c + 4);
+		*out = *(DWORD *)&m->Power;
 		return 0;
 	}
 	return 0x80070057;
@@ -3029,19 +3010,18 @@ void * __cdecl AllocZeroedMemory(UINT size) {
 
 // Address: 0x00150EE0
 // Status: matching
-// Quality: stand-in (the parameters are a BYTE pointer read at the raw offset 0x2C where MGLCLASS names the count, and the slot size is the number 0x50 where sizeof belongs)
 // Allocates the table of the materials (the count is in the creation parameters) and selects
 // the first slot.
-HRESULT CMGameGL::AllocMaterials(BYTE * createParams) {
+HRESULT CMGameGL::AllocMaterials(MGLCLASS * params) {
 	HRESULT hr;
-	UINT count = *(UINT *)(createParams + 0x2C);
+	UINT count = params->materialCount;
 	if (count != 0) {
-		UINT size = count * 0x50;
+		UINT size = count * sizeof(MaterialSlot);
 		MaterialSlot * table = (MaterialSlot *)VirtualAlloc(0, size, 0x3000, 4);
 		if (table != 0) {
 			memset(table, 0, size);
 			g_materialSlots = table;
-			g_materialSlotCount = *(UINT *)(createParams + 0x2C);
+			g_materialSlotCount = params->materialCount;
 			this->FreeMaterials(-1);
 			hr = 0;
 		} else {
@@ -3086,12 +3066,11 @@ HRESULT __stdcall CMGameGL::NotSupportedNoArgs_MAYBE() {
 	return 0x80004001;
 }
 
-// Sets a deferred render state as the XDK setter does (the flag of these states is 0x100,
-// updated before the store).
+// Sets a deferred render state of the point sprites as the XDK setter does.
 // Layout: stand-in (a made-up copy of the SDK's deferred state setter)
-static inline void setDeferredRenderState(UINT state, DWORD value) {
-	D3D__DirtyFlags |= 0x100;
-	D3D8::D3D_g_DeferredRenderState[state] = value;
+static inline void setDeferredRenderState(D3DRENDERSTATETYPE state, DWORD value) {
+	D3D__DirtyFlags |= D3DDIRTYFLAG_POINTPARAMS;
+	D3D__RenderState[state] = value;
 }
 
 // Folded into 0x00150FD0.
@@ -3115,20 +3094,20 @@ HRESULT __stdcall CMGameGL::EnablePointSprites(float pointSize) {
 	D3DDevice_SetTexture(3, tex);
 	D3DResource_Release((D3DResource *)tex);
 	float h = (float)g_viewport.Height;
-	DWORD colorOp = D3D__TextureState[0][12];
-	D3D__TextureState[3][14] = D3D__TextureState[0][14];
-	D3D__TextureState[3][15] = D3D__TextureState[0][15];
-	D3D__TextureState[3][16] = D3D__TextureState[0][16];
-	D3D__TextureState[3][18] = D3D__TextureState[0][18];
-	D3D__TextureState[3][19] = D3D__TextureState[0][19];
-	D3D__DirtyFlags |= ((colorOp < 0x19 ? 0xFFFFBFF1 : 0) + 0x480F) | 0x900;
-	D3D__TextureState[3][12] = colorOp;
-	D3D8::D3D_g_DeferredRenderState[26] = 1;
+	DWORD colorOp = D3D__TextureState[0][D3DTSS_COLOROP];
+	D3D__TextureState[3][D3DTSS_COLORARG1] = D3D__TextureState[0][D3DTSS_COLORARG1];
+	D3D__TextureState[3][D3DTSS_COLORARG2] = D3D__TextureState[0][D3DTSS_COLORARG2];
+	D3D__TextureState[3][D3DTSS_ALPHAOP] = D3D__TextureState[0][D3DTSS_ALPHAOP];
+	D3D__TextureState[3][D3DTSS_ALPHAARG1] = D3D__TextureState[0][D3DTSS_ALPHAARG1];
+	D3D__TextureState[3][D3DTSS_ALPHAARG2] = D3D__TextureState[0][D3DTSS_ALPHAARG2];
+	D3D__DirtyFlags |= ((colorOp < D3DTOP_BUMPENVMAP) ? D3DDIRTYFLAG_COMBINERS : (D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_SHADER_STAGE_PROGRAM | D3DDIRTYFLAG_TEXTURE_STATE)) | D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_POINTPARAMS;
+	D3D__TextureState[3][D3DTSS_COLOROP] = colorOp;
+	D3D__RenderState[D3DRS_POINTSPRITEENABLE] = TRUE;
 	h = h / this->focalLength;
-	D3D8::D3D_g_DeferredRenderState[27] = 1;
-	D3D8::D3D_g_DeferredRenderState[24] = *(DWORD *)&pointSize;
+	D3D__RenderState[D3DRS_POINTSCALEENABLE] = TRUE;
+	D3D__RenderState[D3DRS_POINTSIZE] = *(DWORD *)&pointSize;
 	float scale = h * h;
-	setDeferredRenderState(30, *(DWORD *)&scale);
+	setDeferredRenderState(D3DRS_POINTSCALE_C, *(DWORD *)&scale);
 	return 0;
 }
 
@@ -3137,12 +3116,12 @@ HRESULT __stdcall CMGameGL::EnablePointSprites(float pointSize) {
 // Quality: stand-in (the SDK's state setters are expanded by hand, and 1.0 is written as its bits 0x3F800000)
 HRESULT __stdcall CMGameGL::ResetStage3() {
 	D3DDevice_SetTexture(3, 0);
-	D3D__TextureState[3][12] = 1;
-	D3D__TextureState[3][16] = 1;
-	D3D__DirtyFlags |= 0x900;
-	D3D8::D3D_g_DeferredRenderState[24] = 0x3F800000;
-	D3D8::D3D_g_DeferredRenderState[26] = 0;
-	D3D8::D3D_g_DeferredRenderState[27] = 0;
+	D3D__TextureState[3][D3DTSS_COLOROP] = D3DTOP_DISABLE;
+	D3D__TextureState[3][D3DTSS_ALPHAOP] = D3DTOP_DISABLE;
+	D3D__DirtyFlags |= D3DDIRTYFLAG_COMBINERS | D3DDIRTYFLAG_POINTPARAMS;
+	D3D__RenderState[D3DRS_POINTSIZE] = 0x3F800000;
+	D3D__RenderState[D3DRS_POINTSPRITEENABLE] = FALSE;
+	D3D__RenderState[D3DRS_POINTSCALEENABLE] = FALSE;
 	return 0;
 }
 
@@ -3187,78 +3166,78 @@ HRESULT __stdcall CMGameGL::EnableStencil() {
 
 // Address: 0x001511B0
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 HRESULT __stdcall CMGameGL::setStencilSettings(DWORD pass, DWORD func, DWORD ref) {
-	D3DDevice_SetRenderState_Simple(0x40368, ref);
-	D3D__RenderState[0x11C / 4] = ref;
-	D3DDevice_SetRenderState_Simple(0x40378, pass);
-	D3D__RenderState[0x114 / 4] = pass;
-	D3DDevice_SetRenderState_Simple(0x40364, func);
-	D3D__RenderState[0x118 / 4] = func;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILREF], ref);
+	D3D__RenderState[D3DRS_STENCILREF] = ref;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], pass);
+	D3D__RenderState[D3DRS_STENCILPASS] = pass;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILFUNC], func);
+	D3D__RenderState[D3DRS_STENCILFUNC] = func;
 	return 0;
 }
 
 // Address: 0x00151200
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 // The preset for ordinary alpha blended drawing: culls according to g_reverseCull and
 // restores the blend, stencil and depth test state.
 HRESULT __stdcall CMGameGL::SetAlphaBlendState() {
 	if (g_reverseCull == 1) {
-		D3DDevice_SetRenderState_Simple(0x40354, 0x206);
-		D3D__RenderState[0xE4 / 4] = 0x206;
+		D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZFUNC], D3DCMP_GREATEREQUAL);
+		D3D__RenderState[D3DRS_ZFUNC] = D3DCMP_GREATEREQUAL;
 		D3DDevice_SetRenderState_CullMode(0x900);
 	} else {
 		D3DDevice_SetRenderState_CullMode(0x901);
 	}
-	D3DDevice_SetRenderState_Simple(0x40304, 1);
-	D3D__RenderState[0xEC / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x40344, 0);
-	D3D__RenderState[0xF8 / 4] = 0;
-	D3DDevice_SetRenderState_Simple(0x40348, 1);
-	D3D__RenderState[0xFC / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x4035C, 0);
-	D3D__RenderState[0x100 / 4] = 0;
-	D3DDevice_SetRenderState_Simple(0x40364, 0x207);
-	D3D__RenderState[0x118 / 4] = 0x207;
-	D3DDevice_SetRenderState_Simple(0x40378, 0x1E02);
-	D3D__RenderState[0x114 / 4] = 0x1E02;
-	D3DDevice_SetRenderState_Simple(0x40368, 1);
-	D3D__RenderState[0x11C / 4] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ALPHABLENDENABLE], TRUE);
+	D3D__RenderState[D3DRS_ALPHABLENDENABLE] = TRUE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], D3DBLEND_ZERO);
+	D3D__RenderState[D3DRS_SRCBLEND] = D3DBLEND_ZERO;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], D3DBLEND_ONE);
+	D3D__RenderState[D3DRS_DESTBLEND] = D3DBLEND_ONE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], FALSE);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = FALSE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILFUNC], D3DCMP_ALWAYS);
+	D3D__RenderState[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], D3DSTENCILOP_INCRSAT);
+	D3D__RenderState[D3DRS_STENCILPASS] = D3DSTENCILOP_INCRSAT;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILREF], 1);
+	D3D__RenderState[D3DRS_STENCILREF] = 1;
 	return 0;
 }
 
 // Address: 0x001512E0
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 HRESULT __stdcall CMGameGL::SetStencilDecrementState() {
-	D3DDevice_SetRenderState_Simple(0x40378, 0x1E03);
-	D3D__RenderState[0x114 / 4] = 0x1E03;
-	D3DDevice_SetRenderState_Simple(0x40368, 1);
-	D3D__RenderState[0x11C / 4] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], D3DSTENCILOP_DECRSAT);
+	D3D__RenderState[D3DRS_STENCILPASS] = D3DSTENCILOP_DECRSAT;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILREF], 1);
+	D3D__RenderState[D3DRS_STENCILREF] = 1;
 	D3DDevice_SetRenderState_CullMode(g_reverseCull == 1 ? 0x901 : 0x900);
 	return 0;
 }
 
 // Address: 0x00151330
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array, and the corners are assigned out of order only to place the locals' stack slots)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays, and the corners are assigned out of order only to place the locals' stack slots)
 // Draws a screen quad (the whole viewport, or the rectangle given) as a triangle strip in the
 // diffuse colour of g_diffuseVertexData with texture coordinates 0..1.
 HRESULT __stdcall CMGameGL::DrawScreenQuad(RECT * rect) {
 	float x1, x2, y2, y1;
-	D3DDevice_SetRenderState_Simple(0x40344, 0x302);
-	D3D__RenderState[0xF8 / 4] = 0x302;
-	D3DDevice_SetRenderState_Simple(0x40348, 0x303);
-	D3D__RenderState[0xFC / 4] = 0x303;
-	D3DDevice_SetRenderState_Simple(0x40378, 0x1E00);
-	D3D__RenderState[0x114 / 4] = 0x1E00;
-	D3DDevice_SetRenderState_Simple(0x40364, 0x203);
-	D3D__RenderState[0x118 / 4] = 0x203;
-	D3DDevice_SetRenderState_Simple(0x40368, 1);
-	D3D__RenderState[0x11C / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x40354, 0x203);
-	D3D__RenderState[0xE4 / 4] = 0x203;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], D3DBLEND_SRCALPHA);
+	D3D__RenderState[D3DRS_SRCBLEND] = D3DBLEND_SRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], D3DBLEND_INVSRCALPHA);
+	D3D__RenderState[D3DRS_DESTBLEND] = D3DBLEND_INVSRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], D3DSTENCILOP_KEEP);
+	D3D__RenderState[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILFUNC], D3DCMP_LESSEQUAL);
+	D3D__RenderState[D3DRS_STENCILFUNC] = D3DCMP_LESSEQUAL;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILREF], 1);
+	D3D__RenderState[D3DRS_STENCILREF] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZFUNC], D3DCMP_LESSEQUAL);
+	D3D__RenderState[D3DRS_ZFUNC] = D3DCMP_LESSEQUAL;
 	D3DDevice_SetRenderState_CullMode(0x901);
 	D3DDevice_SetVertexShader(0x1C4);
 	D3DDevice_Begin(D3DPT_TRIANGLESTRIP);
@@ -3284,91 +3263,90 @@ HRESULT __stdcall CMGameGL::DrawScreenQuad(RECT * rect) {
 	D3DDevice_SetVertexData2f(9, 1.0f, 1.0f);
 	D3DDevice_SetVertexData4f(-1, x2, y2, 0.5f, 0.5f);
 	D3DDevice_End();
-	D3DDevice_SetRenderState_Simple(0x4035C, 1);
-	D3D__RenderState[0x100 / 4] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], TRUE);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = TRUE;
 	D3DDevice_SetRenderState_StencilEnable(0);
 	return 0;
 }
 
 // Address: 0x00151520
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 HRESULT __stdcall CMGameGL::SetStencilReplaceState() {
-	D3DDevice_SetRenderState_Simple(0x40304, 1);
-	D3D__RenderState[0xEC / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x40344, 0);
-	D3D__RenderState[0xF8 / 4] = 0;
-	D3DDevice_SetRenderState_Simple(0x40348, 1);
-	D3D__RenderState[0xFC / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x4035C, 0);
-	D3D__RenderState[0x100 / 4] = 0;
-	D3DDevice_SetRenderState_Simple(0x40378, 0x1E01);
-	D3D__RenderState[0x114 / 4] = 0x1E01;
-	D3DDevice_SetRenderState_Simple(0x40368, 1);
-	D3D__RenderState[0x11C / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x40364, 0x207);
-	D3D__RenderState[0x118 / 4] = 0x207;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ALPHABLENDENABLE], TRUE);
+	D3D__RenderState[D3DRS_ALPHABLENDENABLE] = TRUE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], D3DBLEND_ZERO);
+	D3D__RenderState[D3DRS_SRCBLEND] = D3DBLEND_ZERO;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], D3DBLEND_ONE);
+	D3D__RenderState[D3DRS_DESTBLEND] = D3DBLEND_ONE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], FALSE);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = FALSE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], D3DSTENCILOP_REPLACE);
+	D3D__RenderState[D3DRS_STENCILPASS] = D3DSTENCILOP_REPLACE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILREF], 1);
+	D3D__RenderState[D3DRS_STENCILREF] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILFUNC], D3DCMP_ALWAYS);
+	D3D__RenderState[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
 	return 0;
 }
 
 // Address: 0x001515D0
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
-// Blend preset with a depth function: mode 1 is D3DCMP_LESS... 0x203 (GL_LESS), 2 is 0x204.
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
+// Blend preset with a stencil function: mode 1 is D3DCMP_LESSEQUAL, 2 is D3DCMP_GREATER.
 HRESULT __stdcall CMGameGL::SetTranslucentDepth(int mode) {
 	DWORD func;
 	switch (mode) {
 	case 2:
-		func = 0x204;
+		func = D3DCMP_GREATER;
 		break;
 	case 1:
-		func = 0x203;
+		func = D3DCMP_LESSEQUAL;
 		break;
 	default:
 		return 0x80070057;
 	}
-	D3DDevice_SetRenderState_Simple(0x40344, 0x302);
-	D3D__RenderState[0xF8 / 4] = 0x302;
-	D3DDevice_SetRenderState_Simple(0x40348, 0x303);
-	D3D__RenderState[0xFC / 4] = 0x303;
-	D3DDevice_SetRenderState_Simple(0x4035C, 1);
-	D3D__RenderState[0x100 / 4] = 1;
-	D3DDevice_SetRenderState_Simple(0x40378, 0x1E00);
-	D3D__RenderState[0x114 / 4] = 0x1E00;
-	D3DDevice_SetRenderState_Simple(0x40364, func);
-	D3D__RenderState[0x118 / 4] = func;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], D3DBLEND_SRCALPHA);
+	D3D__RenderState[D3DRS_SRCBLEND] = D3DBLEND_SRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], D3DBLEND_INVSRCALPHA);
+	D3D__RenderState[D3DRS_DESTBLEND] = D3DBLEND_INVSRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], TRUE);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = TRUE;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILPASS], D3DSTENCILOP_KEEP);
+	D3D__RenderState[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_STENCILFUNC], func);
+	D3D__RenderState[D3DRS_STENCILFUNC] = func;
 	return 0;
 }
 
 // Address: 0x00151670
 // Status: matching
-// Quality: stand-in (the SDK's state setters are expanded by hand into encoded numbers and byte offsets of the state array)
+// Quality: stand-in (the SDK's state setters are expanded by hand into the dirty flags and state arrays)
 HRESULT __stdcall CMGameGL::SetTranslucent() {
-	D3DDevice_SetRenderState_Simple(0x40344, 0x302);
-	D3D__RenderState[0xF8 / 4] = 0x302;
-	D3DDevice_SetRenderState_Simple(0x40348, 0x303);
-	D3D__RenderState[0xFC / 4] = 0x303;
-	D3DDevice_SetRenderState_Simple(0x4035C, 1);
-	D3D__RenderState[0x100 / 4] = 1;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_SRCBLEND], D3DBLEND_SRCALPHA);
+	D3D__RenderState[D3DRS_SRCBLEND] = D3DBLEND_SRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_DESTBLEND], D3DBLEND_INVSRCALPHA);
+	D3D__RenderState[D3DRS_DESTBLEND] = D3DBLEND_INVSRCALPHA;
+	D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[D3DRS_ZWRITEENABLE], TRUE);
+	D3D__RenderState[D3DRS_ZWRITEENABLE] = TRUE;
 	D3DDevice_SetRenderState_StencilEnable(0);
 	return 0;
 }
 
 // Address: 0x001516D0
 // Status: matching
-// Quality: stand-in (the rows and columns are countdown loops where plain loops belong, and the glyph table's size is the number 0x600)
 // Builds the glyph table and the texture of the font from the font data: 0x600 bytes of glyph
 // metrics, then a 128x128 bitmap of 2-bit pixels, which is expanded to 8-bit alpha (0, 0x44,
 // 0x88, 0xFF) and handed to the graphics object as the texture of the given index.
-HRESULT CMGameGLFont::BuildFont(BYTE * dest, int index, BYTE * data) {
-	memcpy(dest, data, 0x600);
+HRESULT CMGameGLFont::BuildFont(FontGlyph * dest, int index, BYTE * data) {
+	memcpy(dest, data, 96 * sizeof(FontGlyph));
 	BYTE * mem = (BYTE *)GlobalAlloc(0x40, 0x4020);
 	if (mem != 0) {
 		BYTE * pix = (BYTE *)(((UINT)mem + 0x1F) & 0xFFFFFFE0);
 		BYTE * src = data + 0x600;
 		BYTE * p = pix;
-		for (UINT row = 0x80; row != 0; row--) {
-			for (UINT col = 0x20; col != 0; col--) {
+		for (int row = 0; row < 128; row++) {
+			for (int col = 0; col < 32; col++) {
 				BYTE b = *src++;
 				BYTE v;
 				switch (b >> 6) {
@@ -3423,7 +3401,6 @@ void __stdcall CMGameGLFont::setSomeThings(int fixedScale, DWORD colour) {
 
 // Address: 0x00151840
 // Status: matching
-// Quality: stand-in (the glyph is reached as floats at a raw byte offset of the table where its struct belongs)
 // Draws the text as a list of textured quads at (x, y) in the colour of the font. A glyph is
 // 16 bytes: the texture coordinates (u, v), the width and a spare word.
 void __stdcall CMGameGLFont::draw(int x, int y, char * str) {
@@ -3436,12 +3413,12 @@ void __stdcall CMGameGLFont::draw(int x, int y, char * str) {
 	float y0 = (float)y;
 	float y1 = this->scale * 16.0f + y0;
 	while (*str != 0) {
-		float * g = (float *)(this->glyphs + (*str - 0x20) * 16);
-		float u = g[0];
-		float v = g[1];
-		float x1 = g[2] * this->scale + x0;
+		FontGlyph * g = &this->glyphs[*str - 0x20];
+		float u = g->u;
+		float v = g->v;
+		float x1 = g->width * this->scale + x0;
 		str++;
-		float u1 = g[2] * 0.007874016f + u;
+		float u1 = g->width * 0.007874016f + u;
 		float v1 = v + 0.12598425f;
 		D3DDevice_SetVertexData2f(9, u, v);
 		D3DDevice_SetVertexData4f(-1, x0, y0, 0.01f, 100.0f);
@@ -3517,9 +3494,9 @@ HRESULT __stdcall CMGameGLFont::QueryInterface(IID * riid, void * * ppvObject) {
 // last: a single join (`hr >= 0`) after the mode chain, and the open-failure arm written after the
 // success arm, give that layout.
 int CMGameGLFont::Initialize(int index, char * source, int mode) {
-	BYTE * mem = (BYTE *)VirtualAlloc(0, 0x600, 0x3000, 4);
+	FontGlyph * mem = (FontGlyph *)VirtualAlloc(0, 96 * sizeof(FontGlyph), 0x3000, 4);
 	if (mem != 0) {
-		memset(mem, 0, 0x600);
+		memset(mem, 0, 96 * sizeof(FontGlyph));
 		if (index == -1) {
 			index = g_lenOfSomeTextureArray - 1;
 		}
@@ -3709,33 +3686,31 @@ HRESULT __stdcall GraphicsCOMChild::setGammaRampChannel(float contrast, float lu
 
 // Address: 0x00152060
 // Status: matching
-// Quality: stand-in (the working copy is a block of the number 0x104 with the channel pointer and the entries reached through casts at raw offsets, where its struct belongs)
-// Makes a working copy (a 4 byte pointer to the ramp channel it was taken from, then the 256
-// entries) of the channel 1 (red), 2 (green) or 3 (blue) and returns the entries; the copy is
-// written back by freeSomeMember.
+// Makes a working copy of the channel 1 (red), 2 (green) or 3 (blue) and returns its entries;
+// the copy is written back by freeSomeMember.
 HRESULT __stdcall GraphicsCOMChild::allocateSomeMember(BYTE * * out, UINT channel) {
 	if (this->allocatedSomething == 0) {
 		if (out != 0) {
-			BYTE * mem = (BYTE *)GlobalAlloc(0x40, 0x104);
+			RampCopy * mem = (RampCopy *)GlobalAlloc(0x40, sizeof(RampCopy));
 			if (mem != 0) {
 				this->allocatedSomething = mem;
 				switch (channel) {
 				case 1:
-					*(BYTE * *)mem = this->gammaRamp1.red;
+					mem->channel = this->gammaRamp1.red;
 					break;
 				case 2:
-					*(BYTE * *)mem = this->gammaRamp1.green;
+					mem->channel = this->gammaRamp1.green;
 					break;
 				case 3:
-					*(BYTE * *)mem = this->gammaRamp1.blue;
+					mem->channel = this->gammaRamp1.blue;
 					break;
 				default:
 					GlobalFree(mem);
 					this->allocatedSomething = 0;
 					return 0x80070057;
 				}
-				memcpy(this->allocatedSomething + 4, *(BYTE * *)this->allocatedSomething, 256);
-				*out = this->allocatedSomething + 4;
+				memcpy(this->allocatedSomething->entries, this->allocatedSomething->channel, 256);
+				*out = this->allocatedSomething->entries;
 				return 0;
 			}
 			return 0x8007000E;
@@ -3747,11 +3722,10 @@ HRESULT __stdcall GraphicsCOMChild::allocateSomeMember(BYTE * * out, UINT channe
 
 // Address: 0x00152110
 // Status: matching
-// Quality: stand-in (the working copy's channel pointer and entries are reached through casts at raw offsets, where its struct belongs)
 // Writes the working copy back to its channel and frees it.
 void __stdcall GraphicsCOMChild::freeSomeMember() {
 	if (this->allocatedSomething != 0) {
-		memcpy(*(BYTE * *)this->allocatedSomething, this->allocatedSomething + 4, 256);
+		memcpy(this->allocatedSomething->channel, this->allocatedSomething->entries, 256);
 		GlobalFree(this->allocatedSomething);
 		this->allocatedSomething = 0;
 	}

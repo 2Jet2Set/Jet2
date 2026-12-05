@@ -162,7 +162,6 @@ void CGraffitiMenu::RestoreLayer(int layer) {
 
 // Address: 0x001226B0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the sound number passed as the changed flag)
 // Steps the colour of the selected part with the pad (six colours for the first kind, two for
 // the second), or with selectedPart -2 or -1 the colour of all parts of the first or second kind.
 void CGraffitiMenu::StepPartColour() {
@@ -197,12 +196,12 @@ void CGraffitiMenu::StepPartColour() {
 		if (this->GetStickY() > 0) {
 			changed = TRUE;
 			colour++;
-			((CCharacterGrid *)this)->PlayMenuSound(changed);
+			this->PlayMenuSound(1);
 		}
 		if (this->GetStickY() < 0) {
 			changed = TRUE;
 			colour--;
-			((CCharacterGrid *)this)->PlayMenuSound(changed);
+			this->PlayMenuSound(1);
 		}
 		if (colour < 0) {
 			colour = count - 1;
@@ -298,14 +297,13 @@ void CGraffitiMenu::InputTurn() {
 
 // Address: 0x00122A50
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // On a confirm button: clears the selected part, and resets the layer when no part is left
 // (or when nothing was selected).
 void CGraffitiMenu::ClearPart() {
 	if (!(g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 		return;
 	}
-	((CCharacterGrid *)this)->PlayMenuSound(0);
+	this->PlayMenuSound(0);
 	if (this->selectedPart < 0) {
 		this->ResetLayer();
 		return;
@@ -324,16 +322,15 @@ void CGraffitiMenu::ClearPart() {
 
 // Address: 0x00122AE0
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Steps the pen's size (1 to 7) with the pad.
 void CGraffitiMenu::StepPenSize() {
 	if (this->GetStickY() > 0 && this->pen.size < 7) {
 		this->pen.size++;
-		((CCharacterGrid *)this)->PlayMenuSound(1);
+		this->PlayMenuSound(1);
 	}
 	if (this->GetStickY() < 0 && this->pen.size > 1) {
 		this->pen.size--;
-		((CCharacterGrid *)this)->PlayMenuSound(1);
+		this->PlayMenuSound(1);
 	}
 }
 
@@ -472,7 +469,6 @@ void CGraffitiMenu::InputMove() {
 
 // Address: 0x00123060
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound, the sound number passed as the changed flag)
 // Steps the texture index of the selected part (0 to 0x4F, wrapping) with the pad, or of all parts.
 void CGraffitiMenu::StepPartValue() {
 	int value;
@@ -485,12 +481,12 @@ void CGraffitiMenu::StepPartValue() {
 	if (this->GetStickY() > 0) {
 		changed = TRUE;
 		value++;
-		((CCharacterGrid *)this)->PlayMenuSound(changed);
+		this->PlayMenuSound(1);
 	}
 	if (this->GetStickY() < 0) {
 		changed = TRUE;
 		value--;
-		((CCharacterGrid *)this)->PlayMenuSound(changed);
+		this->PlayMenuSound(1);
 	}
 	if (value >= 0x50) {
 		value = 0;
@@ -512,7 +508,6 @@ void CGraffitiMenu::StepPartValue() {
 
 // Address: 0x00123120
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // Buttons 0x8000 and 0x4000 select the next or previous part (repeating after 25 frames held);
 // below part 0 come -1 and, on screen 9 only, -2. Then shows the model of the selection.
 void CGraffitiMenu::SelectPart() {
@@ -528,7 +523,7 @@ void CGraffitiMenu::SelectPart() {
 		this->holdRight = 0;
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || this->holdRight > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdRight > 25) {
 			this->holdRight = 20;
 		}
@@ -537,7 +532,7 @@ void CGraffitiMenu::SelectPart() {
 		}
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) || this->holdLeft > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		if (this->holdLeft > 25) {
 			this->holdLeft = 20;
 		}
@@ -864,7 +859,6 @@ void CGraffitiMenu::SetStyle(int style) {
 
 // Address: 0x00123C80
 // Status: matching
-// Quality: stand-in (the menu cast to CCharacterGrid for its sound)
 // The keyboard of the tag name: the pad's left and right steps pick the part, the colour of the
 // glyph keyGlyph steps with the other axis, the directions move the cursor (repeating after
 // 25 frames held) and skip the gaps, the back buttons move to the end key, and a confirm button
@@ -936,7 +930,7 @@ int CGraffitiMenu::InputKeyboard() {
 		this->keyboardHoldRight = 0;
 	}
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) || this->keyboardHoldRight > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		this->keyboardColumn++;
 		if (this->keyboardHoldRight > 25) {
 			this->keyboardHoldRight = 20;
@@ -951,7 +945,7 @@ int CGraffitiMenu::InputKeyboard() {
 			this->keyboardColumn++;
 		}
 	} else if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) || this->keyboardHoldLeft > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		this->keyboardColumn--;
 		if (this->keyboardHoldLeft > 25) {
 			this->keyboardHoldLeft = 20;
@@ -966,7 +960,7 @@ int CGraffitiMenu::InputKeyboard() {
 			this->keyboardColumn--;
 		}
 	} else if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) || this->keyboardHoldDown > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		this->keyboardRow++;
 		if (this->keyboardHoldDown > 25) {
 			this->keyboardHoldDown = 20;
@@ -983,7 +977,7 @@ int CGraffitiMenu::InputKeyboard() {
 			}
 		}
 	} else if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) || this->keyboardHoldUp > 25) {
-		((CCharacterGrid *)this)->PlayMenuSound(3);
+		this->PlayMenuSound(3);
 		this->keyboardRow--;
 		if (this->keyboardHoldUp > 25) {
 			this->keyboardHoldUp = 20;
@@ -1017,7 +1011,7 @@ int CGraffitiMenu::InputKeyboard() {
 		if (!(g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 			return 0;
 		}
-		((CCharacterGrid *)this)->PlayMenuSound(1);
+		this->PlayMenuSound(1);
 		code = KEYBOARD_CODE();
 		switch (code) {
 		case -1:
@@ -1076,7 +1070,7 @@ int CGraffitiMenu::InputKeyboard() {
 			this->keyboardPart++;
 		}
 	} else {
-		((CCharacterGrid *)this)->PlayMenuSound(2);
+		this->PlayMenuSound(2);
 		this->keyboardColumn = 17;
 		this->keyboardRow = 3;
 	}

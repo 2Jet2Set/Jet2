@@ -9,17 +9,6 @@ add member, remove member, exec, scalar deleting destructor.
 #include "../../MUSASHI/CollisionPlane.hpp"
 #include "../Event/CEventCamera.hpp"   // CEventCamera
 
-
-// What CMission::runNonblockingCmd hands over (0x60 bytes): the four corners
-// of the gate, then the run behind it (read by offset)
-struct TeleporterSource {
-	D3DVECTOR corners[4];   // 0x00
-	D3DVECTOR start;        // 0x30
-	D3DVECTOR end;          // 0x3C
-	DWORD     pad_0x48[2];
-	D3DVECTOR cameraPosition; // 0x50, the player camera after the teleport
-};
-
 #include "PortalMember.hpp"
 #include "CSysTeleporterManager.hpp"
 
