@@ -444,6 +444,14 @@ function returns after it.
 - Code that repeats a function of the same object is that function, defined `inline` in the `.cpp` and called. The
   compiler expands some calls and keeps the body for the others: deleteActionChild in the five recursiveExec1
   functions, and CPlayer's nine small members at 0x7E830.
+- Several helpers of MUSASHI that are expanded once and also exist out of line, or are forced inline, have natural
+  forms that give their functions' bytes in the unit: CheckMeshLayout as one `static inline` function, whose first
+  call ConvertMeshVertices expands and whose second it calls (0x15DC20); the second vertex loop of
+  CShadowList::MakeEntry with CopyVertex's copy written out by hand (0x158030); FileStream's read with one result and
+  one return (0x1782A0); and DirectSound's own inline methods for the 3D setters of CSoundBuffer and CStreamSound.
+  They change the unreferenced COMDATs the objects hand the linker: CheckMeshLayout alone, and the other three
+  together, move the keepers of [the fold](layout.md#the-fold), so the stand-ins stay until that is made up some
+  other way.
 - A block that matches one arm of a same-object function taking a flag is that function called with a constant:
   `CHoverMember_MAYBE::SetSoundsPlaying(FALSE)` in a destructor, `CEffectSequence::SetEffectKind(x, TRUE)` (0xF2090).
 - An inlined compare loop whose completion leaves the outer loop is a helper returning BOOL, forced inline (0x18920).

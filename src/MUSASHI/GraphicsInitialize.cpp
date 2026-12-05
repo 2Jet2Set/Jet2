@@ -608,7 +608,7 @@ extern const IID g_iidDeviceLights = { 0xA1A51E3F, 0x533D, 0x48C7, { 0x9C, 0xD0,
 const IID CMGameGL::iid = { 0x658fa560, 0x6e06, 0x4ed9, { 0xa5, 0xfc, 0xd5, 0xe4, 0x55, 0x9a, 0x6b, 0x4a } };
 
 // Address: 0x0022E700
-D3DMATRIX g_identityMatrix = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
+__declspec(align(32)) D3DMATRIX g_identityMatrix = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 
 // Address: 0x0022E740
 DWORD g_memoryFormats[16] = { 0xffffffff, 3, 5, 2, 4, 7, 6, 0xc, 0xe, 0xe, 0xf, 0xf, 0x28, 0x27, 0x64, 0 };

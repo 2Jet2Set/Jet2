@@ -6,8 +6,7 @@
 int __cdecl rint(float x);
 
 #include "MGLCLASS.hpp"
-// Aligned: a function that uses it and reads a stack parameter keeps a frame pointer (setTransform)
-// Layout: stand-in (an alignment declared on the extern alone, only to keep a frame pointer in its users)
+// Aligned to 32 bytes, so a function that uses it and reads a stack parameter keeps a frame pointer (setTransform)
 extern __declspec(align(32)) D3DMATRIX g_identityMatrix;
 extern DWORD g_memoryFormats[16];
 extern DWORD g_swizzledFormats[16];
