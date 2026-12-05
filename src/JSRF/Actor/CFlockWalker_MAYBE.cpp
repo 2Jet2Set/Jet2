@@ -242,7 +242,7 @@ void CreateFlock(CFlock * owner) {
 	state->owner = owner;
 	state->params = &g_walkerStateParams;
 	g_walkerStateParams.hopFrames = &walk->params->hopFrames;
-	owner->walker = (CMissionMachine_MAYBE *)walk;
+	owner->walker = walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_walkerFormations[owner->memberCount - 1];
 	owner->first = NULL;

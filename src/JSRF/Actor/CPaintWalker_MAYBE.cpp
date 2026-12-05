@@ -772,7 +772,7 @@ void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record) {
 	machine->params = &g_walkerParams.walk;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->first = NULL;
 	object->m_ActFlag = (eACTFLAG)0x5010;
 	object->callback = RequestWalkerSound;

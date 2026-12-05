@@ -53,7 +53,7 @@ void __cdecl MakeObjectiveGroup(CFlock * owner, ObjectiveGroupRecord * record) {
 	owner->callback = PlayObjectiveSound;
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x100);
 	CMemberDrawer * machine = new CMemberDrawer;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	machine->owner = owner;
 	if (prev == NULL) {
 		owner->flags |= 0x2020;

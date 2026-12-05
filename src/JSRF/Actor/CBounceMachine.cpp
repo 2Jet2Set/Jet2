@@ -179,7 +179,7 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 	machine->count = record->count;
 	helper->owner = owner;
 	helper->params = &g_bounceHelperParams;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	owner->flockState_MAYBE = helper;
 	owner->first = NULL;
 	owner->callback = RequestBounceSound;

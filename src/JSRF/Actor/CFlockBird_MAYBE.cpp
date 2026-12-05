@@ -155,7 +155,6 @@ CFlockBird_MAYBE::~CFlockBird_MAYBE() {
 
 // Address: 0x000E32C0
 // Status: matching
-// Quality: stand-in (the walk stored as the owner's machine through a cast: CRouteWalker and CMissionMachine_MAYBE are separate classes here)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -169,7 +168,7 @@ void MakeFlockBirds_MAYBE(CFlock * owner) {
 	state->owner = owner;
 	state->params = &g_flockBirdStateParams;
 	g_flockBirdStateParams.hopFrames = &walk->params->hopFrames;
-	owner->walker = (CMissionMachine_MAYBE *)walk;
+	owner->walker = walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_flockBirdFormations[owner->memberCount - 1];
 	owner->first = NULL;

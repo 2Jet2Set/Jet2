@@ -505,7 +505,7 @@ void __cdecl MakeManikin(CFlock * object, MissionRecord * record) {
 	CManikin * machine = new CManikin(object);
 	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 4);
 	machine->owner = object;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->first = NULL;
 	MissionRecordData * data = record->data;
 	object->home = data->position;

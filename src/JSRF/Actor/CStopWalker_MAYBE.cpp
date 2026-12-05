@@ -901,7 +901,7 @@ void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record) {
 	machine->owner = owner;
 	machine->points = (RoutePoint *)record->data;
 	machine->count = record->count;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	owner->callback = PlayEventSound;
 }
 

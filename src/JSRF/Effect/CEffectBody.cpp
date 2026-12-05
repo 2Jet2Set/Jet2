@@ -767,7 +767,6 @@ void CEffectBody::Update() {
 
 // Address: 0x000F1FC0
 // Status: matching
-// Quality: stand-in (the body stored in the owner's walker through a cast to the state machine's class)
 // Makes the object and its state machine for a mission object and ends the
 // owner its sound callback.
 void __cdecl MakeEffectSequence(CFlock * owner) {
@@ -777,7 +776,7 @@ void __cdecl MakeEffectSequence(CFlock * owner) {
 	object->owner = owner;
 	machine->owner = owner;
 	machine->body = object;
-	owner->walker = (CMissionMachine_MAYBE *)object;
+	owner->walker = object;
 	owner->flockState_MAYBE = machine;
 	owner->callback = PlayEffectSequenceSound;
 }

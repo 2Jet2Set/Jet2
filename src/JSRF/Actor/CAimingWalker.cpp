@@ -588,7 +588,7 @@ void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record) {
 	machine->record = &g_throwRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	owner->first = NULL;
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
 	owner->callback = PlayMachineSound;

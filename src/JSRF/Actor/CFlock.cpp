@@ -7,6 +7,7 @@ whose two methods lie between its members.
 #include <string.h>
 #include "../Mission/MissionObjectManager.hpp"
 #include "../Mission/MissionMachine.hpp"
+#include "MissionComponent.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
 // Address: 0x000C5830
@@ -33,7 +34,7 @@ CFlock::CFlock(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 void CFlock::Exec0Default() {
 	this->playerDistance = vDist(&this->position, &g_missionPlayer->playerPosition);
 	if (this->walker != NULL) {
-		this->walker->Exec0();
+		this->walker->Update();
 	}
 	if (this->flockState_MAYBE != NULL) {
 		this->flockState_MAYBE->Exec0();
@@ -56,7 +57,7 @@ void CFlock::Exec0Default() {
 // Status: matching
 void CFlock::Exec1Default() {
 	if (this->walker != NULL) {
-		this->walker->Exec1();
+		this->walker->LateUpdate_MAYBE();
 	}
 	if (this->flockState_MAYBE != NULL) {
 		this->flockState_MAYBE->Exec1();
@@ -67,7 +68,7 @@ void CFlock::Exec1Default() {
 // Status: matching
 void CFlock::DrawListDefault(unsigned phase) {
 	if (this->walker != NULL) {
-		this->walker->DrawList(phase);
+		this->walker->Draw(phase);
 	}
 	if (this->flockState_MAYBE != NULL) {
 		this->flockState_MAYBE->DrawList(phase);
@@ -78,7 +79,7 @@ void CFlock::DrawListDefault(unsigned phase) {
 // Status: matching
 void CFlock::DrawListFreezeCam(unsigned phase) {
 	if (this->walker != NULL) {
-		this->walker->DrawListFreezeCam(phase);
+		this->walker->DrawEvent_MAYBE(phase);
 	}
 	if (this->flockState_MAYBE != NULL) {
 		this->flockState_MAYBE->DrawListFreezeCam(phase);

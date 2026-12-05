@@ -425,7 +425,7 @@ void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 	machine->owner = object;
 	machine->points = (D3DVECTOR *)record->data;
 	machine->count = record->count;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->callback = RequestSpraySound;
 }
 

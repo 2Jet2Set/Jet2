@@ -343,7 +343,7 @@ void MakeHiddenBirds_MAYBE(CFlock * owner) {
 	state->owner = owner;
 	state->params = &g_hiddenBirdStateParams;
 	g_hiddenBirdStateParams.hopFrames = &walk->params->hopFrames;
-	owner->walker = (CMissionMachine_MAYBE *)walk;
+	owner->walker = walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_hiddenBirdFormations[owner->memberCount - 1];
 	owner->first = NULL;

@@ -12,6 +12,7 @@ which includes this file.
 #include "../../MUSASHI/MMatrix.hpp"
 
 struct CMissionMachine_MAYBE;
+struct CMissionComponent_MAYBE;
 struct CFlock;
 
 // Three 16-bit angles in 32 bits each, copied as a structure
@@ -90,7 +91,7 @@ struct CFlock : CActBase {
 	D3DVECTOR * formation;     // 0xC8, the places of the members (a table of vectors)
 	MissionRegion * region;       // 0xCC, the record's third word; the region for the tests
 	CPathNode * first;    // 0xD0, the first node of its path
-	CMissionMachine_MAYBE * walker;  // 0xD4, the walk of the object (its state machine)
+	CMissionComponent_MAYBE * walker;  // 0xD4, the walk of the object (its state machine)
 	CMissionMachine_MAYBE * flockState_MAYBE;  // 0xD8, the state machine of the flock, which keeps the current node of the path
 	DWORD     unused_0xDC;       // 0xDC
 	CFlock * chainPrev;  // 0xE0, the object before this one in a chain

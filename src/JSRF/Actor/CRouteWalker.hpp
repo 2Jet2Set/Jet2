@@ -45,18 +45,7 @@ struct RouteWalkerParams {
 	int   stateFrames;   // 0x58, the frames of a state
 };
 
-// The abstract base: slot 0 is pure, 1 to 3 do nothing
-struct CMissionComponent_MAYBE {
-	CMissionComponent_MAYBE() {}
-	virtual void Update() = 0;
-	virtual void LateUpdate_MAYBE();
-	virtual void Draw(unsigned phase) {}
-	virtual void DrawEvent_MAYBE(unsigned phase);
-	virtual ~CMissionComponent_MAYBE();                                       // scalar deleting destructor 0x000CC600
-};
-
-inline CMissionComponent_MAYBE::~CMissionComponent_MAYBE() {
-}
+#include "MissionComponent.hpp"
 
 // Layout: stand-in (the constructor 0x000CC620 comes out one pass late, as the first function to use a constructor
 // the compiler writes does, and nothing it uses leaves code: an empty class between the base and the walk is the

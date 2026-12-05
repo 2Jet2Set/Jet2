@@ -421,7 +421,7 @@ void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record) {
 	machine->record = &g_shotRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	owner->first = NULL;
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
 	owner->callback = RequestThrowingWalkerSound;

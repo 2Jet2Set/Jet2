@@ -1082,7 +1082,7 @@ void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record) {
 	machine->record = &g_tagWalkerThrowRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	owner->first = NULL;
 	owner->m_ActFlag = (eACTFLAG)0x8010;
 	owner->callback = RequestTagWalkerSound_MAYBE;

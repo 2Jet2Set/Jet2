@@ -695,7 +695,7 @@ void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	machine->params = &g_bouncingParams.walk;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->first = NULL;
 	object->m_ActFlag = (eACTFLAG)0x4010;
 	object->callback = PlayKindSound;

@@ -703,7 +703,7 @@ void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {
 	PathRecord * entry = record->records;
 	CPathNode * prev = NULL;
 	CShadowVolumes * machine = new CShadowVolumes;
-	owner->walker = (CMissionMachine_MAYBE *)machine;
+	owner->walker = machine;
 	machine->owner = owner;
 	owner->m_ActFlag = (eACTFLAG)0x400;
 	owner->callback = PlayGroupSound;

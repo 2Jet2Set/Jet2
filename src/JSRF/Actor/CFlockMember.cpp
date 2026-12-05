@@ -171,7 +171,6 @@ int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000D4F40
 // Status: matching
-// Quality: stand-in (the walk stored as the owner's machine through a cast: CRouteWalker and CMissionMachine_MAYBE are separate classes here)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -185,7 +184,7 @@ void MakeFlock(CFlock * owner) {
 	state->owner = owner;
 	state->params = &g_flockStateParams;
 	g_flockStateParams.hopFrames = &walk->params->hopFrames;
-	owner->walker = (CMissionMachine_MAYBE *)walk;
+	owner->walker = walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_flockFormations[owner->memberCount - 1];
 	owner->first = NULL;

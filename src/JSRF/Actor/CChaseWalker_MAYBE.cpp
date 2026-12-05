@@ -1181,7 +1181,7 @@ void __cdecl MakeStateMachine(CFlock * object, MissionRecord * record) {
 	object->home = data->position;
 	object->position = data->position;
 	object->angles.y = data->targetAngles.x;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->callback = PlaySoundForKind;
 }
 

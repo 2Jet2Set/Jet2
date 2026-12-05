@@ -1488,7 +1488,7 @@ void __cdecl MakeComponent(CFlock * object, MissionRecord * record) {
 	machine->owner = object;
 	machine->waypoints = (WalkPoint *)record->data;
 	machine->waypointCount = record->count;
-	object->walker = (CMissionMachine_MAYBE *)machine;
+	object->walker = machine;
 	object->callback = RequestEventSound;
 }
 
