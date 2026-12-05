@@ -278,6 +278,8 @@ pass for their `??_G` and comes out behind getTransform, where the image ends MG
 Every game function is its own COMDAT (`/Gy`), and the link is `/OPT:REF` with its default folding of identical code.
 The linker keeps one copy of each set of identical functions, and the others take its address. Which copy it keeps
 looks arbitrary from outside, but it is fully determined, and this is how Link.Exe 7.00.9290 decides it.
+`tools/icfsim.py` models it over the last link's objects in load order and compares the keepers it predicts with the
+linker's listing; a change that adds or drops a COMDAT can be tried against the model before the fold is solved again.
 
 ### The arrays and the sort
 
