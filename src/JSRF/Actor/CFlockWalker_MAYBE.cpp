@@ -207,7 +207,7 @@ CFlockWalker_MAYBE::CFlockWalker_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
-	this->collider = g_collisionManager.createColliderSphere(&g_walkerBody);
+	this->bodyQuery.collider = g_collisionManager.createColliderSphere(&g_walkerBody);
 	this->colliderTemplate = &g_walkerBody;
 	this->sweepFrom.w = 4.0f;
 	this->sweepTo.w = 4.0f;
@@ -228,7 +228,6 @@ CFlockWalker_MAYBE::~CFlockWalker_MAYBE() {
 
 // Address: 0x000F4A50
 // Status: matching
-// Quality: stand-in (the parameter blocks passed through casts)
 // Makes the flock of a mission object.
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable

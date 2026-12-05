@@ -197,7 +197,6 @@ extern PathEnemyState g_hiddenBirdAnimationStates[];
 
 // Address: 0x000E2260
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 CHiddenBird_MAYBE::CHiddenBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
@@ -212,7 +211,7 @@ CHiddenBird_MAYBE::CHiddenBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG F
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	this->sphere = this->model->secondMesh->sphere;
 	this->typeFlags = g_hiddenBirdFlags_MAYBE;
 	this->states = g_hiddenBirdStates;
 	this->animationStates = g_hiddenBirdAnimationStates;
@@ -220,7 +219,7 @@ CHiddenBird_MAYBE::CHiddenBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG F
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
-	this->collider = g_collisionManager.createColliderSphere(&g_hiddenBirdCollider);
+	this->bodyQuery.collider = g_collisionManager.createColliderSphere(&g_hiddenBirdCollider);
 	this->colliderTemplate = &g_hiddenBirdCollider;
 	this->sweepFrom.w = 4.0f;
 	this->sweepTo.w = 4.0f;
@@ -246,7 +245,7 @@ void CHiddenBird_MAYBE::Reset() {
 
 // Address: 0x000E24B0
 // Status: matching
-// Quality: stand-in (the contact passed as a ColliderResult through a cast, and an integer angle passed as a float through a cast)
+// Quality: stand-in (an integer angle passed as a float through a cast)
 // Same function as CFlockMember::HandleContacts (CFlockMember), written the same way, with the boost test in a BOOL and
 // the first exit as a break; the end differs: this one plays the effect at the mark (SpawnParticle) instead of
 // resetting the model first.
@@ -258,7 +257,7 @@ void CHiddenBird_MAYBE::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR left;
 	D3DVECTOR side;
-	for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+	for (ColliderResult * hit = this->bodyQuery.results; hit != NULL; hit = hit->next) {
 		if (hit->otherType == 0) {
 			if (this->owner->flags & 1) {
 				this->owner->flags |= 0x800;
@@ -332,7 +331,6 @@ void CHiddenBird_MAYBE::HandleContacts() {
 
 // Address: 0x000E27F0
 // Status: matching
-// Quality: stand-in (the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the

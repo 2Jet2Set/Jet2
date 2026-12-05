@@ -187,7 +187,6 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 
 // Address: 0x000DCBC0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 CBounceMachine::CBounceMachine(CFlock * owner) {
 	BounceEnemyFile * file = (BounceEnemyFile *)FileGet(eFILETYPE_ENEMY, 1, 0, 0);
 	this->models = file->models;
@@ -195,7 +194,7 @@ CBounceMachine::CBounceMachine(CFlock * owner) {
 	this->index1 = 4;
 	this->index2 = 6;
 	this->index3 = 0xB;
-	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->vertex = this->models[0]->secondMesh->sphere;
 	this->state = 0;
 	this->lastAnimation = 0;
 	this->animationNumber = 0;
@@ -333,12 +332,11 @@ void CBounceMachine::LateUpdate_MAYBE() {
 
 // Address: 0x000DCFF0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 8:
@@ -351,7 +349,7 @@ void CBounceMachine::Draw(unsigned phase) {
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		BounceParams * params = (BounceParams *)this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
 			this->owner->flags |= 0x40000;
 			PopMatrix();
@@ -410,12 +408,11 @@ void CBounceMachine::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 8:
@@ -423,7 +420,7 @@ void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		BounceParams * params = (BounceParams *)this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
 			PopMatrix();
 			return;
@@ -675,7 +672,6 @@ void CBounceMachine::State8() {
 
 // Address: 0x000DEDC0
 // Status: matching
-// Quality: stand-in (the parameter block read at a bare index through a float cast)
 // State 9.
 void CBounceMachine::State9() {
 	if (this->owner->timer == 0) {
@@ -688,14 +684,13 @@ void CBounceMachine::State9() {
 		this->state = 0xA;
 		this->owner->timer = g_bounceHelperParams.throwWaitFrames_MAYBE;
 	}
-	this->RaiseSpeedToLimit(((float *)this->params)[2]);
+	this->RaiseSpeedToLimit(((BounceParams *)this->params)->approachSpeed_MAYBE);
 	this->StepTowardTarget();
 	this->ResolveGroundContact();
 }
 
 // Address: 0x000DEE50
 // Status: matching
-// Quality: stand-in (the parameter block read at a bare index through a float cast)
 // The end of the state is written on each path that reaches it: at the test
 // of the steps, behind the inner test and in the else of the first. The
 // copies merge, but the one at the steps takes a scratch register for the
@@ -707,7 +702,7 @@ void CBounceMachine::ChasePlayer() {
 	D3DVECTOR vertex = this->owner->position;
 	if (this->owner->flags & 2) {
 		this->owner->flags |= 0x20000;
-		this->RaiseSpeedToLimit(((float *)this->params)[2]);
+		this->RaiseSpeedToLimit(((BounceParams *)this->params)->approachSpeed_MAYBE);
 		float distance = this->StepTowardTarget();
 		if (!(distance > this->params->seeDistance) && g_missionPlayer->playerBox >= 0) {
 			this->ResolveGroundContact();

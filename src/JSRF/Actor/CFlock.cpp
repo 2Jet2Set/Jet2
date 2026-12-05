@@ -114,7 +114,6 @@ BOOL CFlock::StartRoute() {
 
 // Address: 0x000C5A10
 // Status: matching
-// Quality: stand-in (the graph read through a cast over g_graphSearch)
 // Updates the route to the node of the graph that holds the target at
 // +0xA8: 2 when it is outside the graph, 0 when it is in the node that the
 // route starts in, else 1 (the route is made again when the target changed
@@ -129,7 +128,7 @@ int CFlock::UpdateRoute() {
 	if (node == this->startNode) {
 		this->route->node = node;
 		this->route->kind = 0;
-		this->route->point = &(*(BoxGraph **)g_graphSearch)->nodes[node].center;
+		this->route->point = &g_graphSearch->graph->nodes[node].center;
 		this->route->next->node = -1;
 		this->targetNode = node;
 		return 0;

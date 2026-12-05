@@ -130,11 +130,12 @@ void CFlockChain_MAYBE::State2() {
 
 // Address: 0x000C42E0
 // Status: matching
-// Quality: stand-in (the owner member is assigned to itself in the first arm and a local of the same name is declared behind it, to make the second load; an int parameter read as a float through a cast)
+// Quality: stand-in (the limit is an int in the parameter record shared with the other machines, read here as a float through a cast)
 // The test of the top flag stands twice: in the arm without a parent, and again behind that arm for both cases. The
 // path that comes out of the arm with the flag set skips the second test, and the other path's test is why the
 // parent is asked for again under it.
 void CFlockChain_MAYBE::State3() {
+	CFlock * owner = this->owner;
 	UINT flags = owner->flags;
 	if ((flags & 0x10) || (flags & 2) == 0) {
 		this->state = 0;
@@ -163,7 +164,7 @@ void CFlockChain_MAYBE::State3() {
 					return;
 				}
 			}
-			for (CFlock * chain = owner; chain != NULL; chain = chain->chainNext) {
+			for (CFlock * chain = this->owner; chain != NULL; chain = chain->chainNext) {
 				chain->flags &= ~2;
 			}
 			return;
@@ -177,7 +178,6 @@ void CFlockChain_MAYBE::State3() {
 		}
 		return;
 	}
-	CFlock * owner = this->owner;
 	if (owner->pathCount > 0 && this->current != NULL) {
 		this->index++;
 		if (this->index >= this->params->interval_MAYBE) {

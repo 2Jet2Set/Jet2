@@ -251,7 +251,6 @@ void CKnockableObject::Exec0Default() {
 
 // Address: 0x000BFA20
 // Status: matching
-// Quality: stand-in (the flags of the stage results read at raw byte offsets with a magic stride)
 // The lift of state 1 is an if with one FAbs call per branch: a single call over a
 // ternary reserves the argument slot (`push ecx`) after the test against 0.5.
 // The test repeats the one of the condition above (always true here).
@@ -277,7 +276,7 @@ void CKnockableObject::Exec1Default() {
 				this->position.z = ((SegmentStageHit *)found)->offset.z + this->position.z;
 			}
 			for (UINT i = 0; i < this->query.results.stageResultCnt; i++) {
-				if (((BYTE *)this->query.results.stageResults)[0x24 + i * 0x108] & 3) {
+				if (this->query.results.stageResults[i].flags & 3) {
 					this->state = 1;
 				}
 			}

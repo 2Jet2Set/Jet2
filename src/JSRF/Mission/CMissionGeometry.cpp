@@ -4,6 +4,7 @@ Object 0x000C12F0-0x000C200F: the class CMissionGeometry (vtable 0x001CDC58).
 
 #include "CMissionGeometry.hpp"
 #include "../Effect/CScatterEffect_MAYBE.hpp"
+#include "Progress.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
 // Address: 0x000C12F0
@@ -33,19 +34,19 @@ void CMissionGeometry::DirectionFromAngles(int * angles, float * out) {
 // Tells whether a sphere is in view and how visible the object is: 1 up to
 // near, 2 up to fadeStart (full fade), 3 up to farLimit with the fade factor falling
 // from 1 to 0; 0 beyond far or outside the view. The fade is stored in the object.
-int CMissionGeometry::GetVisibility(FadeObject * object, D3DVECTOR4 * position, float nearLimit, float fadeStart, float farLimit) {
+int CMissionGeometry::GetVisibility(Progress * object, D3DVECTOR4 * position, float nearLimit, float fadeStart, float farLimit) {
 	int result;
 	float depth = position->z;
 	if (!(depth > farLimit) && g_pMGameGLInterface->SphereVisibility(position)) {
 		if (depth <= nearLimit) {
 			result = 1;
-			object->fade = 1.0f;
+			object->alphaOverride = 1.0f;
 		} else if (depth < fadeStart) {
 			result = 2;
-			object->fade = 1.0f;
+			object->alphaOverride = 1.0f;
 		} else {
 			result = 3;
-			object->fade = (farLimit - depth) / (farLimit - fadeStart);
+			object->alphaOverride = (farLimit - depth) / (farLimit - fadeStart);
 		}
 	} else {
 		result = 0;

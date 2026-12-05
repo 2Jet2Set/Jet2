@@ -373,7 +373,7 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->fade == 1) {
 			visible = model->flags | 0x10;
@@ -444,7 +444,7 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		RotateZ(this->owner->angles.z);
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->fade == 1) {
 			visible = model->flags | 0x10;
@@ -847,7 +847,7 @@ void CTagWalker_MAYBE::PoseCollision() {
 
 // Address: 0x000EF0E0
 // Status: matching
-// Quality: stand-in (the sum is cleared by a store to x and a memset of 8 bytes at y, and the halves are copied from diff before they are scaled)
+// Quality: stand-in (the halves are copied from diff before they are scaled, the scaling written as a product at the declaration does not match)
 // The probes of the four floors: each probe asks the collision manager for the contacts
 // of its box (the corners, 8 above and 0 below), takes the height of the nearest contact
 // below the corner as the place of the foot (footHeights) or, without one, lets the foot fall
@@ -871,7 +871,7 @@ void CTagWalker_MAYBE::FollowFloor() {
 		return;
 	}
 	sum.x = 0.0f;
-	memset(&sum.y, 0, 8);
+	memset(&sum.y, 0, 2 * sizeof(float));
 	count = 0;
 	for (i = 0; i < 4; i++) {
 		onFloor[i] = 0;

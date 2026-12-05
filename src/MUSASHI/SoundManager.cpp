@@ -43,7 +43,7 @@ HRESULT __stdcall CSoundManager::MakeCopy(SoundObject * item, DWORD out) {
 
 // Address: 0x001695A0
 // Status: matching
-// Quality: stand-in (the record is cleared and sized with the number 0x23C where sizeof belongs, and pointers are passed and stored as DWORD words)
+// Quality: stand-in (the record's object pointers are passed and stored as DWORD words)
 // The two interface pointers are locals of their blocks: the temporary of the `new`s then
 // shares the slot of `item`.
 // Slot 5 of the manager: creates a sound object from a 0x38 byte description (size field 0x38
@@ -61,8 +61,8 @@ HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {
 	if (this->directSound != NULL) {
 		if (desc != NULL && desc->size == 0x38 && (desc->flags & 0x2)) {
 			DWORD flags = desc->flags;
-			memset(&record, 0, 0x23C);
-			record.size = 0x23C;
+			memset(&record, 0, sizeof(record));
+			record.size = sizeof(record);
 			record.directSound = this->directSound;
 			record.flags = 0x80000001;
 			if (flags & 0x1) {
@@ -429,7 +429,7 @@ HRESULT __stdcall CSoundManager::QueryInterface(const IID * riid, void * * out) 
 
 // Address: 0x00169DE0
 // Status: matching
-// Quality: stand-in (the entries are walked at a byte offset stepped by the number 0x38 and cast where an array of SoundCreationEntry belongs)
+// Quality: stand-in (the entries are walked at a byte offset stepped by the number 0x38, cast from BYTE; a walk with an entry pointer moves the zero out of the prologue)
 // One return through a result variable; the counter and the byte offset start together
 // (`i = offset = 0`, which makes VC7 keep the zero in ebp from the prologue and compare with it)
 // and step together in the loop header. The test after the loop is written `0 > hr` (with
@@ -451,7 +451,7 @@ HRESULT __stdcall CSoundManager::InitSounds(LPDIRECTSOUND directSound, SoundSetu
 		IDirectSound_AddRef(directSound);
 		this->directSound = directSound;
 		for (i = offset = 0; i < setup->count; i++, offset += 0x38) {
-			hr = this->CreateSound((SoundCreationEntry *)(setup->entries + offset));
+			hr = this->CreateSound((SoundCreationEntry *)((BYTE *)setup->entries + offset));
 			if (hr < 0) {
 				break;
 			}

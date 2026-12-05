@@ -119,7 +119,6 @@ extern PathEnemyState g_flockBirdStates[30];
 
 // Address: 0x000E30E0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -134,7 +133,7 @@ CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Fla
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x1101;
-	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	this->sphere = this->model->secondMesh->sphere;
 	this->typeFlags = g_flockBirdFlags_MAYBE;
 	this->states = g_flockBirdStates;
 	this->animationStates = g_flockBirdAnimationStates;
@@ -142,7 +141,7 @@ CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Fla
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
-	this->collider = g_collisionManager.createColliderSphere(&g_flockBirdCollider);
+	this->bodyQuery.collider = g_collisionManager.createColliderSphere(&g_flockBirdCollider);
 	this->colliderTemplate = &g_flockBirdCollider;
 	this->sweepFrom.w = 4.0f;
 	this->sweepTo.w = 4.0f;

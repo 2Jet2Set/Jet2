@@ -10,7 +10,6 @@ of blocks (CStreamSound.cpp).
 
 // Address: 0x001710E0
 // Status: matching
-// Quality: stand-in (the stream requests are DWORD arrays filled by word index where their struct belongs, and the sizes are the numbers 0x48, 0x4C and 0x354)
 // The two stores that open the apply path go result first, then the flags of the kept copy; the I3DL2 entries 7 and 8: with either of the
 // mask bits 0x180 the original copies only entry 7 (a defect of the original: entry 8 is copied
 // only when 0x100 is set alone), unlike entries 5 and 6. The rolloff and doppler calls
@@ -31,7 +30,7 @@ of blocks (CStreamSound.cpp).
 HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 	HRESULT hr;
 	if (this->directSoundBuffer != NULL) {
-		if (params != NULL && params->size == 0x48) {
+		if (params != NULL && params->size == sizeof(SoundParameters)) {
 			if ((params->flags & 0x80000000) != 0) {
 				this->pendingParams = *params;
 				this->pendingParams.flags &= 0x7FFFFFFF;
@@ -54,7 +53,7 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 				if ((flags & 0x7F8) == 0x7F8) {
 					this->block3D = *block;
 					hr = this->buffer3D->SetAllParameters((LPCDS3DBUFFER)block, 1);
-				} else if (block == NULL || block->size != 0x4C) {
+				} else if (block == NULL || block->size != sizeof(Buffer3DBlock)) {
 					hr = E_INVALIDARG;
 				} else {
 					if ((flags & 8) != 0) {
@@ -108,36 +107,36 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 				this->fadeStep = params->fadeStep;
 			}
 			if ((params->flags & 0x2000) != 0) {
-				DWORD request[12];
-				memset(request, 0, sizeof(request));
-				request[4] = params->loopCount;
-				request[0] = 0x30;
-				request[1] = 4;
-				hr = this->stream->vtbl->SetParams(this->stream, request);
+				ExtStreamParams request;
+				memset(&request, 0, sizeof(request));
+				request.loopCount = params->loopCount;
+				request.size = sizeof(request);
+				request.flags = 4;
+				hr = this->stream->vtbl->SetParams(this->stream, &request);
 			}
 			if ((params->flags & 0x4000) != 0) {
-				DWORD request[12];
-				memset(request, 0, sizeof(request));
-				request[0] = 0x30;
-				request[1] = 8;
+				ExtStreamParams request;
+				memset(&request, 0, sizeof(request));
+				request.size = sizeof(request);
+				request.flags = 8;
 				if ((params->flags & 0x2000000) != 0) {
-					request[5] = params->loopStart;
+					request.loopStart = params->loopStart;
 				} else {
-					request[5] = this->format->nAvgBytesPerSec * params->loopStart / 1000;
+					request.loopStart = this->format->nAvgBytesPerSec * params->loopStart / 1000;
 				}
-				hr = this->stream->vtbl->SetParams(this->stream, request);
+				hr = this->stream->vtbl->SetParams(this->stream, &request);
 			}
 			if ((params->flags & 0x8000) != 0) {
-				DWORD request[12];
-				memset(request, 0, sizeof(request));
-				request[0] = 0x30;
-				request[1] = 0x10;
+				ExtStreamParams request;
+				memset(&request, 0, sizeof(request));
+				request.size = sizeof(request);
+				request.flags = 0x10;
 				if ((params->flags & 0x2000000) != 0) {
-					request[6] = params->loopEnd;
+					request.loopEnd = params->loopEnd;
 				} else {
-					request[6] = this->format->nAvgBytesPerSec * params->loopEnd / 1000;
+					request.loopEnd = this->format->nAvgBytesPerSec * params->loopEnd / 1000;
 				}
-				hr = this->stream->vtbl->SetParams(this->stream, request);
+				hr = this->stream->vtbl->SetParams(this->stream, &request);
 			}
 			if ((params->flags & 0x10000) != 0 && params->blockKind == 3 && params->blockMask != 0 && params->block != NULL && (this->bufferDesc.dwFlags & 0x10) != 0) {
 				this->pendingParams.blockMask |= params->blockMask;
@@ -185,7 +184,7 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 			}
 			if ((params->flags & 0x20000) != 0) {
 				const EffectBlock * effects = params->effects;
-				if (effects != NULL && effects->size == 0x354) {
+				if (effects != NULL && effects->size == sizeof(EffectBlock)) {
 					if (this->directSoundBuffer != NULL && effects->mixBinCount != 0) {
 						DSMIXBINS * bins = &this->mixBins;
 						bins->dwMixBinCount = effects->mixBinCount;
@@ -322,7 +321,6 @@ HRESULT __stdcall CStreamSound::FillRegion(DWORD index) {
 
 // Address: 0x00171B50
 // Status: matching
-// Quality: stand-in (two stream slots are typed wrong in the vtable and cast to other function types at the call)
 // Slot 8: the update of the object, run on every tick. It first brings the regions up to date
 // (0x0016FD10), then, while the buffer plays: steps the volume level (+0x104) by +0x110 per call
 // towards a fade (+0xFC flag 1 and +0x100 flag 0x10 fade out and then stop or pause; +0xF8 flag
@@ -371,7 +369,7 @@ HRESULT __stdcall CStreamSound::Update() {
 				}
 			}
 		}
-		hr = ((StreamPoll)this->stream->vtbl->Finish)(this->stream);
+		hr = this->stream->vtbl->Finish(this->stream);
 		if (hr == 0) {
 			hr = this->FinishRegion();
 			if (hr >= 0) {
@@ -408,7 +406,7 @@ HRESULT __stdcall CStreamSound::Update() {
 					this->StopPlayback(wait);
 				} else {
 					DWORD flags;
-					((StreamGetFlags)this->stream->vtbl->GetStatus)(this->stream, &flags);
+					this->stream->vtbl->GetStatus(this->stream, &flags);
 					if ((flags & 1) != 0) {
 						this->state |= 0x10;
 					}
@@ -607,7 +605,6 @@ CStreamSound::~CStreamSound() {
 
 // Address: 0x001722F0
 // Status: matching
-// Quality: stand-in (floats are written as their bits and the effect block is cleared with the number 0x354 where sizeof belongs)
 // First difference: the unwind funclet of the list member (the inlined erase, see the header
 // comment of the file).
 CStreamSound::CStreamSound(IUnknown * owner)
@@ -650,7 +647,7 @@ CStreamSound::CStreamSound(IUnknown * owner)
 	this->i3dl2Source[6] = 0;
 	this->i3dl2Source[7] = 0;
 	this->i3dl2Source[8] = 0x3E800000;
-	memset(this->effectHeader, 0, 0x354);
+	memset(this->effectHeader, 0, sizeof(EffectBlock));
 	this->mixBins.dwMixBinCount = 0;
 	this->mixBins.lpMixBinVolumePairs = this->mixBinPairs;
 	memset(this->regions, 0, sizeof(this->regions));

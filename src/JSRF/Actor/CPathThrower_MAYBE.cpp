@@ -140,9 +140,6 @@ int __cdecl PlayGroupSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000E45D0
 // Status: matching
-// Quality: stand-in (the sphere template copied through a void pointer cast only to hide the static from the alias analysis, and the sphere reached by a raw byte offset)
-// The four words of g_drawSphereTemplate are read through a cast: the data is static here, and VC7 would otherwise move the loads
-// above the stores of the point before, as it may not when the data could alias them.
 CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PathRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -161,7 +158,10 @@ CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFL
 	this->cooldown_MAYBE = 0;
 	PathThrowerFile * file = (PathThrowerFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
 	this->models = file->models;
-	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->sphere = this->models[0]->secondMesh->sphere;
+	// Quality: stand-in (the sphere template copied through a void pointer cast only to hide the static from the alias analysis)
+	// The four words of g_drawSphereTemplate are read through a cast: the data is static here, and VC7 would otherwise move the loads
+	// above the stores of the point before, as it may not when the data could alias them.
 	this->drawSphere = *(D3DVECTOR4 *)(void *)&g_drawSphereTemplate;
 	this->file = file->animation;
 	this->secondFrame_MAYBE = 0.0f;
@@ -230,12 +230,11 @@ CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 
 // Address: 0x000E3930
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);
 		this->m_fZ = this->sphere.z;
 		break;
 	case 8: {
@@ -265,7 +264,7 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 		} else {
 			this->flags &= ~0x1000000;
 		}
-		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, &this->sphere, 300.0f, 500.0f, 700.0f);
+		int visible = g_missionGeometry->GetVisibility(model, &this->sphere, 300.0f, 500.0f, 700.0f);
 		if (visible == 0) {
 			return;
 		}
@@ -304,12 +303,11 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x000E3BB0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);
 		this->m_fZ = this->sphere.z;
 		break;
 	case 8: {
@@ -334,7 +332,7 @@ void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 		} else {
 			this->flags &= ~0x1000000;
 		}
-		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, &this->sphere, 300.0f, 500.0f, 700.0f);
+		int visible = g_missionGeometry->GetVisibility(model, &this->sphere, 300.0f, 500.0f, 700.0f);
 		if (visible == 0) {
 			return;
 		}
@@ -700,7 +698,6 @@ int CPathThrower_MAYBE::FindFarthestContact(SegmentHits * hits, void * * best) {
 
 // Address: 0x000E4E10
 // Status: matching
-// Quality: stand-in (the path node of the new member is reached by adding sizeof(CActBase) to a byte pointer, which keeps the NULL test of a base conversion out)
 // Makes the machine of the group and one member for each record, hands the
 // owner the sound callback and links the members into a path.
 void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {
@@ -713,10 +710,8 @@ void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {
 	owner->callback = PlayGroupSound;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		CPathThrower_MAYBE * member = new CPathThrower_MAYBE(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x1100, entry);
-		// The original does not test the new member for NULL before it takes the path node.
-		CPathNode * node = (CPathNode *)((BYTE *)member + sizeof(CActBase));
-		node->AddToPath(prev, owner, i);
-		prev = node;
+		member->AddToPath(prev, owner, i);
+		prev = member;
 	}
 }
 

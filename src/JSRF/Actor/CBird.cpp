@@ -203,7 +203,7 @@ CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
-	this->collider = g_collisionManager.createColliderSphere(&g_birdCollider);
+	this->bodyQuery.collider = g_collisionManager.createColliderSphere(&g_birdCollider);
 	this->colliderTemplate = &g_birdCollider;
 	this->sweepFrom.w = 4.0f;
 	this->sweepTo.w = 4.0f;

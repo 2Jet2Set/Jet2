@@ -107,7 +107,6 @@ void CObjectiveTarget::Exec0Default() {
 
 // Address: 0x000E7790
 // Status: matching
-// Quality: stand-in (the model passed as a padded view struct)
 // Draws the member: places the model, fades it with the distance and animates it.
 void CObjectiveTarget::DrawMember() {
 	SetTranslateTransformedCoord(&this->position.x);
@@ -117,7 +116,7 @@ void CObjectiveTarget::DrawMember() {
 	}
 	g_missionGeometry->UpdatePointSprite(this->pointId);
 	TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
-	int fade = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere, 100.0f, 300.0f, 500.0f);
+	int fade = g_missionGeometry->GetVisibility(this->model, &this->sphere, 100.0f, 300.0f, 500.0f);
 	if (fade == 0) {
 		return;
 	}
@@ -139,7 +138,7 @@ void CObjectiveTarget::DrawMember() {
 
 // Address: 0x000E7890
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern)
+// Quality: stand-in (a float is written as its bit pattern: the callee takes the key as a UINT)
 // State 0: waits until the player is near.
 void CObjectiveTarget::State0() {
 	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphere, 0x43FA0000)) {
@@ -195,7 +194,6 @@ void CObjectiveTarget::DeleteMember() {
 
 // Address: 0x000E7A00
 // Status: matching
-// Quality: stand-in (the member found by subtracting a raw 0x44 from its path node)
 // Draw hook for the passes 7 and 8: the sort key of the owner, and the
 // members of the path.
 void CMemberDrawer::Draw(unsigned phase) {
@@ -206,7 +204,7 @@ void CMemberDrawer::Draw(unsigned phase) {
 	case 8: {
 		CPathNode * first = this->owner->first;
 		if (first != NULL) {
-			CObjectiveTarget * member = (CObjectiveTarget *)((BYTE *)first - 0x44);
+			CObjectiveTarget * member = (CObjectiveTarget *)first;
 			while (member != NULL) {
 				PushMatrix();
 				member->DrawMember();
@@ -214,7 +212,7 @@ void CMemberDrawer::Draw(unsigned phase) {
 				if (member->next == NULL) {
 					break;
 				}
-				member = (CObjectiveTarget *)((BYTE *)member->next - 0x44);
+				member = (CObjectiveTarget *)member->next;
 			}
 		}
 		break;

@@ -71,7 +71,6 @@ int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000F5E70
 // Status: matching
-// Quality: stand-in (the shadow model read through pointer casts)
 CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags, HoverRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	switch (lpParent->kind) {
@@ -231,7 +230,7 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 		}
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
+		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance_MAYBE);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
@@ -285,7 +284,7 @@ void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	case 8:
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
+		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance_MAYBE);
 		if (this->visibility == 0) {
 			PopMatrix();
@@ -371,7 +370,7 @@ void CHoverMember_MAYBE::State0() {
 
 // Address: 0x000F5310
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
+// Quality: stand-in (the hide distance goes to the folded RetNull2Arg as its bits in a UINT view, the declaration the other callers share)
 // Slot 17: back to rest once the hidden object is out of reach.
 void CHoverMember_MAYBE::State1() {
 	if (this->flags & 0x100) {
@@ -612,17 +611,12 @@ void CHoverMember_MAYBE::State17() {
 
 // Address: 0x000F5640
 // Status: matching
-// Quality: stand-in (the fade levels are stored through DWORD views from a DWORD zero local, in both arms, only for the register of the child)
 // Slot 34: fades the object out and deletes it after 44 steps of 4 frames.
-// The level store is written in both arms of the step test; one store of a
-// selected local after it loads the child for SetDeleteChild into eax instead
-// of edx (register rotation).
 void CHoverMember_MAYBE::State18() {
-	DWORD level = 0;
 	if (this->fadeLevel > 0.0f) {
 		this->fadeLevel = this->fadeLevel - 0.0055555557f;
 		if (this->fadeLevel < 0.0f) {
-			*(DWORD *)&this->fadeLevel = level;
+			this->fadeLevel = 0.0f;
 		}
 	}
 	this->counter++;
@@ -631,7 +625,7 @@ void CHoverMember_MAYBE::State18() {
 		if (this->fadeStep & 1) {
 			this->drawFade_MAYBE = this->fadeLevel;
 		} else {
-			*(DWORD *)&this->drawFade_MAYBE = level;
+			this->drawFade_MAYBE = 0.0f;
 		}
 		this->fadeStep++;
 		if (this->fadeStep >= 0x2D) {

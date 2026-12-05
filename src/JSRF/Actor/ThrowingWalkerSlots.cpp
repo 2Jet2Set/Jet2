@@ -103,7 +103,6 @@ ThrowingWalkerState g_shotStates[12] = {
 
 // Address: 0x000DC490
 // Status: matching
-// Quality: stand-in (the other array of effect handles reached by indexing past the ends of one member array)
 // Plays the states of the mode and the effects of the owner.
 void CThrowingWalker::Animate_MAYBE() {
 	(this->*g_shotStates[8 + this->mode])();
@@ -124,7 +123,7 @@ void CThrowingWalker::Animate_MAYBE() {
 			normal.y = -1.0f;
 			normal.z = 0.0f;
 			D3DVECTOR * source = g_shotEffectPlacesA;
-			int * handle = this->effectsA;
+			int * handle = this->effectHandles;
 			for (int count = 2; count != 0; count--, handle++, source++) {
 				D3DVECTOR vertex;
 				TransformVertex(&vertex.x, &source->x);
@@ -156,7 +155,7 @@ void CThrowingWalker::Animate_MAYBE() {
 		normal.y = 0.0f;
 		normal.z = 1.0f;
 		D3DVECTOR * source = g_shotEffectPlacesB;
-		int * handle = this->effectsB;
+		int * handle = this->effectHandles + 2;
 		for (int count = 2; count != 0; count--, handle++, source++) {
 			D3DVECTOR vertex;
 			TransformVertex(&vertex.x, &source->x);

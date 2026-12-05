@@ -32,7 +32,7 @@ extern BallParams   g_ballParams;
 extern BallParams   g_ballRiseParams;
 extern BallParams   g_ballHighLaunchParams;
 // The first members of a TrailParam, all the ball's ribbon sets
-// Layout: stand-in (the first members of TrailParam declared again and passed as one through a cast)
+// Layout: stand-in (the global is 0x18 bytes, shorter than TrailParam; MakeRibbon's copy reads its texKey from g_ballRibbonFile_MAYBE, the next global)
 struct BallRibbonParam {
 	D3DVECTOR position;
 	float     width;
@@ -97,7 +97,6 @@ void CBall::PlaceAt(int unused, D3DVECTOR * position) {
 
 // Address: 0x00085280
 // Status: matching
-// Quality: stand-in (three members cleared by one memset from the first, and the ribbon parameters passed through a cast of a partial struct)
 CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)0x4100;
@@ -266,7 +265,6 @@ void CBall::UpdateColliderQuery() {
 
 // Address: 0x000856D0
 // Status: matching
-// Quality: stand-in (the stage hit read through the StageHit view)
 void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	BOOL plainSurface_MAYBE = TRUE;
 	D3DVECTOR up;
@@ -276,7 +274,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	up.y = 1.0f;
 	up.z = 0;
 	if (isStageHit) {
-		StageHit * hit = (StageHit *)hitInfo;
+		SegmentStageHit * hit = (SegmentStageHit *)hitInfo;
 		this->position = hit->point;
 		vAddProd(&this->position, &hit->normal, 3.6f);
 		normal = hit->normal;

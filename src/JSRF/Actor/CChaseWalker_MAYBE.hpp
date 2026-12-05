@@ -62,7 +62,7 @@ struct CChaseWalker_MAYBE : CMissionComponent_MAYBE {
 	Progress *          overlayPart_MAYBE;     // 0x5C
 	CClothGrid_MAYBE *   cloth1_MAYBE;     // 0x60
 	CClothGrid_MAYBE *   cloth2_MAYBE;     // 0x64
-	EnemyFileAnimation * animation;   // 0x68
+	AnimationTable *     animation;   // 0x68
 	Motion *             firstAnimation;     // 0x6C
 	Motion *      blend;     // 0x70, a second animation to blend with, NULL for none
 	Motion *      overlay;   // 0x74

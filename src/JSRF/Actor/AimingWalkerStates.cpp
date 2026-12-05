@@ -4,13 +4,13 @@ The object after CAimingWalker: the order the compiler emits CAimingWalker in en
 
 #include <string.h>
 #include "CAimingWalker.hpp"
+#include "../Core/KeyframeAnimation.hpp"
 
 
 extern AimingWalkerState g_aimingStates[13];
 
 // Address: 0x000E1450
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose and its angles copied out through a cast, and the blend pose cast through short)
 // Runs the state of the mode (the machine starts the attack when the player is
 // in front of it), then the animation, the collider, the tag and the sounds.
 void CAimingWalker::Animate_MAYBE() {
@@ -34,12 +34,12 @@ void CAimingWalker::Animate_MAYBE() {
 	this->PlayAnimation();
 	PushIdentityMatrix();
 	if (this->owner->flags & 0x1000000) {
-		float place[9];
-		SampleBonePose((Motion *)((short *)this->blend), 0.0f, 0, (AnimPose *)place);
-		this->owner->position.x = place[0];
-		this->owner->position.y = place[1];
-		this->owner->position.z = place[2];
-		this->owner->angles = *(Angles *)&place[3];
+		AnimPose place;
+		SampleBonePose(this->blend, 0.0f, 0, &place);
+		this->owner->position.x = place.translation.x;
+		this->owner->position.y = place.translation.y;
+		this->owner->position.z = place.translation.z;
+		this->owner->angles = *(Angles *)place.rotation;
 	}
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	RotateCoord(&this->owner->angles.x, 0);

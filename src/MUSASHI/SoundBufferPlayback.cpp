@@ -42,7 +42,7 @@ returns the stale argument slot, a non-negative pointer; the callers only test t
 
 // Address: 0x0016F020
 // Status: matching
-// Quality: stand-in (runs of members are cleared with the numbers 0x23C, 0x48 and 0x354, floats are written as their bits, the I3DL2 listener is a DWORD array assigned through a cast, and the mix bins are a DSMIXBINS cast over a member)
+// Quality: stand-in (floats are written as their bits, the I3DL2 listener is a DWORD array assigned through a cast, and the mix bins are a DSMIXBINS cast over a member)
 // The constructor (takes the owner, which it keeps with a reference at +0x04). The members with
 // constructors are the list of streams (+0x4C8), the vector of media objects (+0x4D4), the
 // vector of blocks (+0x4E4) and the queue (+0x4F8): the unwind states 0..3 of the frame.
@@ -60,9 +60,9 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 	}
 	memset(&this->creation, 0, sizeof(this->creation));
 	memset(&this->bufferDesc, 0, sizeof(this->bufferDesc));
-	memset(&this->deferredSize, 0, 0x48);
+	memset(&this->deferredSize, 0, sizeof(SoundParameters));
 	memset(&this->listenerBlock, 0, sizeof(this->listenerBlock));
-	this->listenerBlock.size = 0x40;
+	this->listenerBlock.size = sizeof(Listener3DBlock);
 	this->listenerBlock.orientFront.z = 1.0f;
 	this->listenerBlock.orientTop.y = 1.0f;
 	this->listenerBlock.distanceFactor = 1.0f;
@@ -79,7 +79,7 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 	this->listenerBlock.orientTop.x = 0;
 	this->listenerBlock.orientTop.z = 0;
 	memset(&this->buffer3DBlock, 0, sizeof(this->buffer3DBlock));
-	this->buffer3DBlock.size = 0x4C;
+	this->buffer3DBlock.size = sizeof(Buffer3DBlock);
 	this->buffer3DBlock.position.x = 0;
 	this->buffer3DBlock.position.y = 0;
 	this->buffer3DBlock.position.z = 0;
@@ -110,7 +110,7 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 	this->i3dl2Source[6] = 0;
 	this->i3dl2Source[7] = 0;
 	this->i3dl2Source[8] = 0x3E800000;
-	memset(&this->effects, 0, 0x354);
+	memset(&this->effects, 0, sizeof(EffectBlock));
 	DSMIXBINS * bins = (DSMIXBINS *)&this->effects.mixBinCount;
 	bins->dwMixBinCount = 0;
 	bins->lpMixBinVolumePairs = this->mixBinVolumePairs;
@@ -172,7 +172,7 @@ HRESULT __stdcall CSoundBuffer::TakeSourceReference() {
 
 // Address: 0x0016BAE0
 // Status: matching
-// Quality: stand-in (the sizes are the numbers 0x48, 0x40, 0x4C and 0x354 where sizeof belongs, and the I3DL2 blocks are copied as DWORD arrays by word index where their structs belong)
+// Quality: stand-in (the I3DL2 blocks are copied as DWORD arrays by word index where their structs belong)
 // Slot 6: fills a request (0x48 bytes) from the state of the object; the flags of the request
 // select the parts: 2 the volume, 4 the frequency, 0x7F8 the 3D block it points to (+0x44: the
 // 0x40 byte one when the object keeps +0x14, the 0x4C byte one when it keeps +0x18, each
@@ -184,7 +184,7 @@ HRESULT __stdcall CSoundBuffer::TakeSourceReference() {
 HRESULT __stdcall CSoundBuffer::FillParams(SoundParameters * params) {
 	HRESULT hr;
 	if (this->directSound != NULL) {
-		if (params != NULL && params->size == 0x48) {
+		if (params != NULL && params->size == sizeof(SoundParameters)) {
 			hr = S_OK;
 			if ((params->flags & 1) != 0) {
 				hr = E_NOTIMPL;
@@ -201,7 +201,7 @@ HRESULT __stdcall CSoundBuffer::FillParams(SoundParameters * params) {
 					Listener3DBlock * block = (Listener3DBlock *)params->block3D;
 					if ((flags & 0x1F8) == 0x1F8) {
 						*block = this->listenerBlock;
-					} else if (block != NULL && block->size == 0x40) {
+					} else if (block != NULL && block->size == sizeof(Listener3DBlock)) {
 						if ((flags & 8) != 0) {
 							block->position = this->listenerBlock.position;
 						}
@@ -228,7 +228,7 @@ HRESULT __stdcall CSoundBuffer::FillParams(SoundParameters * params) {
 					Buffer3DBlock * block = (Buffer3DBlock *)params->block3D;
 					if ((flags & 0x7F8) == 0x7F8) {
 						*block = this->buffer3DBlock;
-					} else if (block != NULL && block->size == 0x4C) {
+					} else if (block != NULL && block->size == sizeof(Buffer3DBlock)) {
 						if ((flags & 8) != 0) {
 							block->position = this->buffer3DBlock.position;
 						}
@@ -396,7 +396,7 @@ HRESULT __stdcall CSoundBuffer::FillParams(SoundParameters * params) {
 			}
 			if ((params->flags & 0x20000) != 0) {
 				EffectBlock * effects = params->effects;
-				if (effects != NULL && effects->size == 0x354) {
+				if (effects != NULL && effects->size == sizeof(EffectBlock)) {
 					effects->mixBinCount = this->effects.mixBinCount;
 					effects->mixBinVolumes = this->effects.mixBinVolumes;
 					if ((effects->flags & 0x80000000) != 0) {
@@ -521,7 +521,6 @@ HRESULT __stdcall CSoundBuffer::SetPosition(int ms, int origin) {
 
 // Address: 0x0016C440
 // Status: matching
-// Quality: stand-in (the 64-bit position is written as two DWORD halves through a cast)
 // Slot 20: the play position relative to the start of the data, in bytes (flag 1) or
 // milliseconds.
 HRESULT __stdcall CSoundBuffer::GetPosition(LONGLONG * position, BYTE flags) {
@@ -534,8 +533,7 @@ HRESULT __stdcall CSoundBuffer::GetPosition(LONGLONG * position, BYTE flags) {
 			hr = IDirectSoundBuffer_GetCurrentPosition(buffer, &playCursor, NULL);
 			if (hr >= 0) {
 				if ((flags & 1) != 0) {
-					((DWORD *)position)[0] = playCursor - this->startPosition;
-					((DWORD *)position)[1] = 0;
+					*position = playCursor - this->startPosition;
 				} else {
 					*position = (LONGLONG)((ULONGLONG)(playCursor - this->startPosition) * 1000) / (LONGLONG)this->format->nAvgBytesPerSec;
 				}
@@ -1013,7 +1011,7 @@ HRESULT __stdcall CSoundBuffer::UpdatePlayback() {
 
 // Address: 0x0016D300
 // Status: matching
-// Quality: stand-in (the request comes as a DWORD pointer cast to SoundParameters and is kept by a copy over a run of members, the sizes are numbers where sizeof belongs, and the mix bins are a DSMIXBINS cast over a member)
+// Quality: stand-in (the request comes as a DWORD pointer cast to SoundParameters and is kept by a copy over a run of members, and the mix bins are a DSMIXBINS cast over a member)
 // Slot 7: applies a request of 0x48 bytes (SoundParameters). With the sign bit of the flags the
 // request is only kept (a copy at +0x34, the I3DL2 entries and the 3D block it carries at
 // +0x108/+0x138 and +0x7C/+0xBC); otherwise every part that the flags select is applied: volume
@@ -1038,7 +1036,7 @@ HRESULT __stdcall CSoundBuffer::UpdatePlayback() {
 HRESULT __stdcall CSoundBuffer::ApplyParams(SoundParameters * params) {
 	HRESULT hr;
 	if (this->directSound != NULL) {
-		if (params != NULL && params->size == 0x48) {
+		if (params != NULL && params->size == sizeof(SoundParameters)) {
 			if ((params->flags & 0x80000000) != 0) {
 				*(SoundParameters *)&this->deferredSize = *params;
 				this->deferredFlags &= 0x7FFFFFFF;
@@ -1115,7 +1113,7 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(SoundParameters * params) {
 						if ((flags & 0x7F8) == 0x7F8) {
 							this->buffer3DBlock = *block;
 							hr = IDirectSoundBuffer_SetAllParameters(this->buffer3D, (LPCDS3DBUFFER)block, 1);
-						} else if (block == NULL || block->size != 0x4C) {
+						} else if (block == NULL || block->size != sizeof(Buffer3DBlock)) {
 							hr = E_INVALIDARG;
 						} else {
 							if ((flags & 8) != 0) {
@@ -1305,7 +1303,7 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(SoundParameters * params) {
 				// The effect block (0x354 bytes).
 				if ((params->flags & 0x20000) != 0) {
 					EffectBlock * fx = params->effects;
-					if (fx != NULL && fx->size == 0x354) {
+					if (fx != NULL && fx->size == sizeof(EffectBlock)) {
 						if (this->directSoundBuffer != NULL && fx->mixBinCount != 0) {
 							DSMIXBINS * bins = (DSMIXBINS *)&this->effects.mixBinCount;
 							bins->dwMixBinCount = fx->mixBinCount;
@@ -1619,7 +1617,7 @@ HRESULT __stdcall CSoundBuffer::StopPlayback(DWORD a) {
 
 // Address: 0x0016E5E0
 // Status: matching
-// Quality: stand-in (a run of members is cleared with the number 0x48, and the vector is freed through a pointer local only for the store order)
+// Quality: stand-in (the vector is freed through a pointer local only for the store order)
 // The loop over the streams is written as in 0x0016E040 (the end read again from memory). The
 // vector of media objects is freed through a pointer local, which keeps its three stores ahead
 // of the load of the buffer (with this->media they are scheduled after it).
@@ -1663,7 +1661,7 @@ HRESULT __stdcall CSoundBuffer::Reset() {
 			IDirectSoundBuffer_Release(this->directSoundBuffer);
 			this->directSoundBuffer = NULL;
 		}
-		memset(&this->deferredSize, 0, 0x48);
+		memset(&this->deferredSize, 0, sizeof(SoundParameters));
 		memset(&this->bufferDesc, 0, sizeof(DSBUFFERDESC));
 		this->startFlags = 0;
 		this->stopFlags = 0;
@@ -1889,7 +1887,7 @@ DSMIXBINVOLUMEPAIR g_mixBinVolumePairs[4] = { { 2, 0 }, { 2, 0 }, { 2, 0 }, { 2,
 
 // Address: 0x0016F8F0
 // Status: matching
-// Quality: stand-in (the sizes are numbers where sizeof belongs, a block is a DWORD array, and the request is passed as a DWORD pointer through a cast)
+// Quality: stand-in (a block is a DWORD array, and the request is passed as a DWORD pointer through a cast)
 // The sizes and flags of the request and its blocks are written before the block addresses:
 // with the addresses first VC7 schedules the store of +0x44 ahead of the constant stores.
 // Slot 14: makes the notifier (the inner object at +0x960) and the buffer (CreateBuffer,
@@ -1917,10 +1915,10 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 				memset(&effect, 0, sizeof(effect));
 				memset(block9, 0, sizeof(block9));
 				memset(&params, 0, sizeof(params));
-				block4c.size = 0x4C;
-				effect.size = 0x354;
+				block4c.size = sizeof(Buffer3DBlock);
+				effect.size = sizeof(EffectBlock);
 				effect.flags = 0x80038000;
-				params.size = 0x48;
+				params.size = sizeof(SoundParameters);
 				params.flags = 0x307F8;
 				params.block3D = &block4c;
 				params.effects = &effect;
@@ -1948,7 +1946,7 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 
 // Address: 0x0016FAD0
 // Status: matching
-// Quality: stand-in (the description is copied over the head of the block and over a run of members through casts, the size is the number 0x23C, and the DirectSound and the buffer are kept in DWORD members cast to their interfaces)
+// Quality: stand-in (the DirectSound and the buffer are kept in DWORD members cast to their interfaces)
 // Written with one exit (E_INVALIDARG assigned in the else): with separate returns VC7 sends
 // the "directSound == NULL" skip to the release block's copy of the epilogue instead of the
 // success copy.
@@ -1957,12 +1955,12 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 // buffer through slot 14.
 HRESULT __stdcall CSoundBuffer::InitFromDesc(SoundDesc * desc) {
 	HRESULT hr;
-	if (desc != NULL && desc->size == 0x23C && (desc->flags & 1) != 0 && desc->directSound != NULL) {
+	if (desc != NULL && desc->size == sizeof(SoundDesc) && (desc->flags & 1) != 0 && desc->directSound != NULL) {
 		SoundBlock block;
 		memset(&block, 0, sizeof(block));
-		*(SoundDesc *)&block = *desc;
+		memcpy(&block, desc, sizeof(*desc));
 		this->blocks.push_back(block);
-		*(SoundDesc *)&this->creation.size = *desc;
+		this->creation = *desc;
 		IDirectSound_AddRef((LPDIRECTSOUND)this->creation.directSound);
 		this->directSound = (LPDIRECTSOUND)this->creation.directSound;
 		if ((this->creation.flags & 0x80000000) != 0) {
@@ -1991,7 +1989,7 @@ HRESULT __stdcall CSoundBuffer::InitFromDesc(SoundDesc * desc) {
 
 // Address: 0x0016FBF0
 // Status: matching
-// Quality: stand-in (the description is copied over the head of the block through a cast where a member belongs)
+// Quality: stand-in (the flags are read through a cast of the block)
 // Slot 21: appends a block made from a description to the vector of blocks and, when the
 // description has flags to play it with (+0x234), queues an entry for it (the number of blocks
 // now in the vector and the flags). Without a description the vector is resized to one block
@@ -2000,7 +1998,7 @@ HRESULT __stdcall CSoundBuffer::AddBlock(SoundDesc * desc) {
 	SoundBlock block;
 	if (desc != NULL) {
 		memset(&block, 0, sizeof(block));
-		*(SoundDesc *)&block = *desc;
+		memcpy(&block, desc, sizeof(*desc));
 		this->blocks.push_back(block);
 		DWORD flags = ((SoundDesc *)&block)->defaultStartFlags;
 		if (flags != 0) {

@@ -43,15 +43,6 @@ struct ThrowingWalkerRecord {
 	int   unused_0x20;
 };
 
-// The object collision as the machine reads it
-// Layout: stand-in (a padded view of the object collision node, cast over it)
-struct ThrowingWalkerCollision {
-	BYTE pad_0x00[0x0C];
-	int  kind_MAYBE;   // 0x0C, 0x2C for the one that matters
-	BYTE pad_0x10[0x4C];
-	UINT count;      // 0x5C
-};
-
 struct CThrowingWalker;
 typedef void (CThrowingWalker::*ThrowingWalkerState)();
 
@@ -75,8 +66,7 @@ struct CThrowingWalker : CPointWalker {
 	float                    tagFraction;     // 0x138
 	float                    tagFrame_MAYBE;     // 0x13C
 	int                      point;         // 0x140
-	int                      effectsA[2];   // 0x144
-	int                      effectsB[2];   // 0x14C
+	int                      effectHandles[4]; // 0x144, the first pair and then the second pair
 	int                      handleA;       // 0x154
 	int                      handleB;       // 0x158
 

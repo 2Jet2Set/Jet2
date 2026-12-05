@@ -90,17 +90,14 @@ const DWORD g_mouseOffsets[16] = {
 	8, 0, 0, 0, 0xc, 0x10, 0x14, 0x18
 };
 
-extern const DWORD g_keyboardStateMapping_MAYBE[3];
+extern const StateMapping g_keyboardStateMapping_MAYBE;
 // Address: 0x001E1FC0
-// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
-const DWORD g_keyboardStateMapping_MAYBE[3] = { 0xC, 0x100, (DWORD)g_keyboardOffsets_MAYBE };
+const StateMapping g_keyboardStateMapping_MAYBE = { 0xC, 0x100, g_keyboardOffsets_MAYBE };
 
-extern const DWORD g_joystickStateMapping[3];
+extern const StateMapping g_joystickStateMapping;
 // Address: 0x001E1FCC
-// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
-const DWORD g_joystickStateMapping[3] = { 0xC, 0x50, (DWORD)g_joystickOffsets };
+const StateMapping g_joystickStateMapping = { 0xC, 0x50, g_joystickOffsets };
 
-extern const DWORD g_mouseStateMapping[3];
+extern const StateMapping g_mouseStateMapping;
 // Address: 0x001E1FD8
-// Layout: stand-in (a size, a count and a table pointer cast to a word, held as a DWORD array where a struct belongs)
-const DWORD g_mouseStateMapping[3] = { 0xC, 0x10, (DWORD)g_mouseOffsets };
+const StateMapping g_mouseStateMapping = { 0xC, 0x10, g_mouseOffsets };

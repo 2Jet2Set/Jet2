@@ -146,12 +146,11 @@ int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition) {
 
 // Address: 0x000D7EC0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CStopWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 8:
@@ -163,7 +162,7 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 		EnemyModel * model = this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, 100.0f, 500.0f, 700.0f);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, 100.0f, 500.0f, 700.0f);
 		if (this->fade == 0) {
 			PopMatrix();
 			return;
@@ -204,19 +203,18 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000D8130
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset)
 void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 8:
 		EnemyModel * model = this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, 100.0f, 500.0f, 700.0f);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, 100.0f, 500.0f, 700.0f);
 		if (this->fade == 0) {
 			PopMatrix();
 			return;
@@ -487,13 +485,12 @@ void CStopWalker_MAYBE::LocateMeshPoint(D3DVECTOR * out1, D3DVECTOR * out2) {
 
 // Address: 0x000D8A40
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 	RouteFile * file = (RouteFile *)FileGet(eFILETYPE_ENEMY, 10, 0, 0);
 	this->models = file->models;
 	this->file = file->animations;
 	this->index = 1;
-	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->vertex = this->models[0]->secondMesh->sphere;
 	this->state = 0;
 	this->lastAnimationState = 0;
 	this->animationState = 0;
@@ -843,9 +840,7 @@ void CStopWalker_MAYBE::State6() {
 }
 // Address: 0x000D9220
 // Status: matching
-// Quality: stand-in (the zero direction enters the arm of the slow case by a goto, for the place of the push-out block)
-// The push-out comes first, in the arm of the slow case, and the zero direction jumps into it; written after the
-// test it would follow the fall block. The side of the fall is the sign of cross.y.
+// The side of the fall is the sign of cross.y.
 // Pushes the owner out of the contact of the collider (or, when it hits a wall
 // at speed, turns it into the state of a fall).
 void CStopWalker_MAYBE::PushOutOfContact() {
@@ -862,13 +857,13 @@ void CStopWalker_MAYBE::PushOutOfContact() {
 	return;
 found:
 	g_missionGeometry->ReflectContact(&this->direction, contact, 0.0f, 1.0f);
-	if (this->direction.x == 0.0f && this->direction.z == 0.0f) {
-		goto push;
+	BOOL push = TRUE;
+	if (!(this->direction.x == 0.0f && this->direction.z == 0.0f)) {
+		this->direction.y = 0.0f;
+		vNormalized(&this->direction, &this->direction);
+		push = !(g_missionPlayer->playerSpeed > 1.3888888f);
 	}
-	this->direction.y = 0.0f;
-	vNormalized(&this->direction, &this->direction);
-	if (!(g_missionPlayer->playerSpeed > 1.3888888f)) {
-	push:
+	if (push) {
 		vProd(&this->direction, &contact->normal, -contact->depth);
 		this->position.x = this->direction.x + this->position.x;
 		this->position.z = this->direction.z + this->position.z;
@@ -877,7 +872,7 @@ found:
 	}
 	this->owner->speed = 0.0f;
 	D3DVECTOR cross;
-	vVecProd(&cross, &this->owner->offset,&this->direction);
+	vVecProd(&cross, &this->owner->offset, &this->direction);
 	int state;
 	if (cross.y >= 0.0f) {
 		this->owner->verticalSpeed = 0.9259259f;

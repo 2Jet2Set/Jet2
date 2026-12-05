@@ -150,7 +150,6 @@ void CCarGroup::SpawnGroupCars(int replaceCars) {
 
 // Address: 0x000B4330
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroupSpec * spec, int makeCars)
 	: CActBase(lpParent, ActID, Flags) {
 	if (spec != NULL) {
@@ -180,7 +179,7 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 		for (int i = 0; i < 2; i++) {
 			if (this->group.trackKeys[i] != -1) {
 				this->tracks[i] = (CarTrack *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 0, this->group.trackKeys[i]);
-				this->points[i] = (CarTrackPoint *)((BYTE *)this->tracks[i] + 8);
+				this->points[i] = (CarTrackPoint *)(this->tracks[i] + 1);
 			}
 		}
 		if (this->tracks[0] == NULL) {

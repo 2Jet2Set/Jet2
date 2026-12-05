@@ -46,14 +46,14 @@ CPathEnemy::CPathEnemy(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	memset(&this->queries[2], 0, sizeof(CollisionQuery));
 	this->tag = -1;
 	this->point = -1;
-	this->hits = NULL;
+	this->bodyQuery.results = NULL;
 	this->tagGlowFrom_MAYBE = 0.0f;
 	this->tagGlowTo_MAYBE = 0.0f;
 	this->queries[5].mask = 0x41B;
 	this->queries[4].mask = 0x41B;
 	this->queries[3].mask = 0x41B;
-	this->bodyMask1 = 2;
-	this->bodyMask2 = 0x207;
+	this->bodyQuery.mask1 = 2;
+	this->bodyQuery.mask2 = 0x207;
 	this->queries[2].mask = 0x824;
 }
 
@@ -72,8 +72,8 @@ CPathEnemy::~CPathEnemy() {
 	if (this->tag != -1) {
 		g_lpTagManager.RemoveTag(this->tag);
 	}
-	if (this->collider != NULL) {
-		g_collisionManager.freeCollider(this->collider);
+	if (this->bodyQuery.collider != NULL) {
+		g_collisionManager.freeCollider(this->bodyQuery.collider);
 	}
 	operator_delete_wrapper(this->pose1);
 	operator_delete_wrapper(this->pose2);
@@ -202,7 +202,7 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 		}
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
+		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
@@ -263,7 +263,7 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 		}
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
+		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
 		if (this->visibility == 0) {
 			PopMatrix();
@@ -855,7 +855,7 @@ void CPathEnemy::Vanish_MAYBE() {
 // Address: 0x000C8D30
 // Status: matching
 void CPathEnemy::Bounce() {
-	ColliderResult * hit = this->hits;
+	ColliderResult * hit = this->bodyQuery.results;
 	if (hit == NULL) {
 		return;
 	}
@@ -892,8 +892,8 @@ found:
 		}
 	}
 	this->speed = 1.3888888f;
-	if (hit->depth < 0.0f || hit->depth > this->collider->parts->sphere.w) {
-		hit->depth = this->collider->parts->sphere.w;
+	if (hit->depth < 0.0f || hit->depth > this->bodyQuery.collider->parts->sphere.w) {
+		hit->depth = this->bodyQuery.collider->parts->sphere.w;
 	}
 	vAddProd(&this->drawPosition, direction, hit->depth + 1.0f);
 	this->flags = (this->flags & 0xF8FF7FF9) | 0xA00000;
@@ -919,7 +919,7 @@ void CPathEnemy::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR forward;
 	D3DVECTOR cross;
-	for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+	for (ColliderResult * hit = this->bodyQuery.results; hit != NULL; hit = hit->next) {
 		if (hit->otherType == 0) {
 			CFlock * owner = this->owner;
 			if (owner->flags & 1) {

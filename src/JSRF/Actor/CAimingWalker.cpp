@@ -127,7 +127,6 @@ int __cdecl PlayMachineSound(int event, D3DVECTOR * soundPosition) {
 
 // Address: 0x000E0440
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // The model array is stored in the member and read back: that read is the copy of the pointer in ecx and eax.
 CAimingWalker::CAimingWalker(CFlock * owner) {
 	AimingWalkerFile * file = (AimingWalkerFile *)FileGet(eFILETYPE_ENEMY, 6, 0, 0);
@@ -141,7 +140,7 @@ CAimingWalker::CAimingWalker(CFlock * owner) {
 	this->mode = 0;
 	this->restFrame_MAYBE = 0;
 	this->throwFrame_MAYBE = 0;
-	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[1]->secondMesh + 0x54);
+	this->vertex = this->models[1]->secondMesh->sphere;
 	this->states = (PointWalkerState *)g_aimingStates;
 	this->blend = NewAnimation(this->animations->rest, 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_throwCollider);
@@ -253,7 +252,7 @@ void CAimingWalker::DrawEvent_MAYBE(unsigned phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -292,7 +291,6 @@ void CAimingWalker::State9() {
 
 // Address: 0x000E0A20
 // Status: matching
-// Quality: stand-in (the point's speed read as a float through a cast, and the pose read into a float array cast to AnimPose)
 // Puts the object on its first point, still, and lets it turn.
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
@@ -304,12 +302,12 @@ void CAimingWalker::State0() {
 	} else {
 		this->state = 4;
 		Motion * animation = this->animations->entries[this->pointIndex * 2];
-		float place[9];
-		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, (AnimPose *)place);
-		this->owner->position.x = place[0];
-		this->owner->position.y = place[1];
-		this->owner->position.z = place[2];
-		this->owner->angles.y = *(int *)&place[4];
+		AnimPose place;
+		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
+		this->owner->position.x = place.translation.x;
+		this->owner->position.y = place.translation.y;
+		this->owner->position.z = place.translation.z;
+		this->owner->angles.y = place.rotation[1];
 		this->owner->angles.z = 0;
 		this->owner->angles.x = 0;
 	}
@@ -326,17 +324,16 @@ void CAimingWalker::State0() {
 
 // Address: 0x000E0B30
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose)
 // State 3: plays the animation of the point, then puts the object where it ends.
 void CAimingWalker::State3() {
 	if (addModOrClamp(this->pointAnimation, &this->animationFrame, 0.5f, TRUE)) {
 		Motion * animation = this->pointAnimation;
-		float place[9];
-		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, (AnimPose *)place);
-		this->owner->position.x = place[0];
-		this->owner->position.y = place[1];
-		this->owner->position.z = place[2];
-		this->owner->angles.y = *(int *)&place[4];
+		AnimPose place;
+		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
+		this->owner->position.x = place.translation.x;
+		this->owner->position.y = place.translation.y;
+		this->owner->position.z = place.translation.z;
+		this->owner->angles.y = place.rotation[1];
 		this->owner->angles.z = 0;
 		this->owner->angles.x = 0;
 		this->pointAnimation = NULL;
@@ -552,14 +549,13 @@ void CAimingWalker::TurnHeadToPlayer() {
 
 // Address: 0x000E1240
 // Status: matching
-// Quality: stand-in (the pose read into an array of vectors cast to AnimPose)
 // Whether the player is within the range of the other end of the point's animation.
 BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 	int other = 1 - this->nearest;
 	Motion * animation = this->animations->entries[other + this->pointIndex * 2];
-	D3DVECTOR place[3];
-	SampleBonePose(animation, (float)animation->frames - 1.0f, 0, (AnimPose *)&place[0].x);
-	if (vDist(place, &g_missionPlayer->playerPosition) < this->owner->playerDistance) {
+	AnimPose place;
+	SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
+	if (vDist(&place.translation, &g_missionPlayer->playerPosition) < this->owner->playerDistance) {
 		this->nearest = other;
 		return TRUE;
 	}
@@ -568,17 +564,16 @@ BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 
 // Address: 0x000E12C0
 // Status: matching
-// Quality: stand-in (the pose read into a float array cast to AnimPose)
 // Turns the object toward the heading at the start of the animation of the
 // point by a limited angle; TRUE when it has arrived.
 BOOL CAimingWalker::TurnToStartHeading() {
 	Motion * animation = this->animations->entries[this->nearest + this->pointIndex * 2];
-	float place[9];
-	SampleBonePose(animation, 0.0f, 0, (AnimPose *)place);
-	this->owner->angles.x = g_missionGeometry->MoveAngleTowards(this->owner->angles.x, *(int *)&place[3], this->params->maxTurn);
-	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, *(int *)&place[4], this->params->maxTurn);
-	this->owner->angles.z = g_missionGeometry->MoveAngleTowards(this->owner->angles.z, *(int *)&place[5], this->params->maxTurn);
-	int difference = memcmp(&this->owner->angles.x, &place[3], 12);
+	AnimPose place;
+	SampleBonePose(animation, 0.0f, 0, &place);
+	this->owner->angles.x = g_missionGeometry->MoveAngleTowards(this->owner->angles.x, place.rotation[0], this->params->maxTurn);
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, place.rotation[1], this->params->maxTurn);
+	this->owner->angles.z = g_missionGeometry->MoveAngleTowards(this->owner->angles.z, place.rotation[2], this->params->maxTurn);
+	int difference = memcmp(&this->owner->angles.x, place.rotation, 12);
 	return difference == 0;
 }
 

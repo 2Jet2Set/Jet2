@@ -142,7 +142,7 @@ void CBouncingWalker::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		if (this->fade == 0) {
 			this->owner->flags |= 0x400000;
@@ -185,7 +185,7 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade != 0) {
 			model->tagGlowFrom_MAYBE = this->tagFraction;
 			model->tagGlowTo_MAYBE = this->tagFrame_MAYBE;
@@ -362,16 +362,13 @@ void CBouncingWalker::QueueFootQueries() {
 
 // Address: 0x000D6D80
 // Status: matching
-// Quality: stand-in (the fall speed of a corner read once through a pointer local only to place its load)
 // FindHitWithFlags is an CPointWalker member that ignores this (the original
 // passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
 // computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be
 // mentioned first to give the original's fld st(1); fadd st(1) (see docs/compiler.md).
 // Notes: the found record is copied into a typed local before vSum (the
-// original keeps it in edi across the call); the fall speed of a corner is
-// read through a pointer so that its fld follows the copy of the corner; the
-// direction is cleared with memset, which keeps the zero register inside the
-// branch (three 0.0f stores share it with the later store of 0).
+// original keeps it in edi across the call); the direction is cleared with memset, which keeps the zero register
+// inside the branch (three 0.0f stores share it with the later store of 0).
 // Slot 8's move: settles the four corners below the object on the floor that
 // the queries of QueueFootQueries found (each corner keeps its own fall speed at
 // 0xA8 while it is in the air), plays the effect and the sound of a corner
@@ -452,9 +449,8 @@ void CBouncingWalker::SettleOnFloor() {
 			}
 		}
 		if (!grounded[i]) {
-			float * speed = &this->footFallSpeed[i];
 			feet[i] = this->bounds[4 + i];
-			feet[i].y = feet[i].y + *speed;
+			feet[i].y = feet[i].y + this->footFallSpeed[i];
 			this->footFallSpeed[i] = this->footFallSpeed[i] - this->params->fallStep;
 			if (this->footFallSpeed[i] < -2.3148148f) {
 				this->footFallSpeed[i] = -2.3148148f;
@@ -610,7 +606,6 @@ void CBouncingWalker::SettleOnFloor() {
 // A state of the objects that walk: keeps the object on the line to the
 // player, pushing it along that line with the speed of slot 12 of the object.
 // Folded into the identical method of CPaintWalker_MAYBE (0x000E90A0).
-// Quality: stand-in (the owner's flags are tested through a BYTE view, which forces the byte test)
 void CBouncingWalker::WalkToPlayer() {
 	float distance;
 	D3DVECTOR toPlayer;

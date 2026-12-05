@@ -141,12 +141,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	D3DVECTOR4    sweepFrom;     // 0x1D8, a sphere: centre and radius
 	D3DVECTOR4    sweepTo;     // 0x1E8, a sphere: centre and radius
 	CollisionQuery queries[6];   // 0x1F8, 0x44 bytes each
-	// Layout: stand-in (the members of a ColliderSphereQuery declared one by one and cast back to it at the first)
-	int           bodyMask1;     // 0x390
-	int           bodyMask2;     // 0x394
-	ColliderSphere * collider;   // 0x398
-	ColliderResult * hits;      // 0x39C
-	BYTE          pad_0x3A0[0x14];
+	ColliderSphereQuery bodyQuery;   // 0x390, the body sphere of the object
 	EnemyParams * params;   // 0x3B4
 	int           tag;           // 0x3B8, in g_lpTagManager, -1 for none
 	float         tagGlowFrom_MAYBE;     // 0x3BC

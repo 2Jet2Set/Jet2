@@ -29,12 +29,7 @@ extern float g_unitZ[5];
 // Table read by GetSoundGroup
 extern int g_soundGroupOfKind[];
 
-// Something with a fade factor at 0x58 (the Progress objects of the effects)
-// Layout: stand-in (a padded view cast over Progress to reach one member)
-struct FadeObject {
-	BYTE  pad_0x00[0x58];
-	float fade; // 0x58
-};
+struct Progress;
 
 // A walk along a polyline of points (WalkPath)
 struct PathPoints {
@@ -55,7 +50,7 @@ struct CMissionGeometry {
 	virtual ~CMissionGeometry();                                                // scalar deleting destructor 0x000C1F00
 
 	void  DirectionFromAngles(int * angles, float * out);
-	int   GetVisibility(FadeObject * object, D3DVECTOR4 * position, float nearLimit, float fadeStart, float farLimit);
+	int   GetVisibility(Progress * object,D3DVECTOR4 * position, float nearLimit, float fadeStart, float farLimit);
 	int   AngleBetween(D3DVECTOR * a, D3DVECTOR * b);
 	int   AngleDifference(int from, int to);
 	int   MoveAngleTowards(int angle, int target, int step);

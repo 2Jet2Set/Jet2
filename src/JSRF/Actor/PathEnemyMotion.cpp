@@ -31,7 +31,7 @@ static int g_animationCounterparts[0x28] = { 0, 1, 32, 32, 32, 32, 32, 32, 32, 3
 void CPathEnemy::UpdateCollisionQueries() {
 	UINT flags = this->flags;
 	if (flags & 0x100) {
-		this->hits = NULL;
+		this->bodyQuery.results = NULL;
 	}
 	if (flags & 0x4000100) {
 		this->queries[0].results.objectResultCnt = 0;
@@ -43,26 +43,26 @@ void CPathEnemy::UpdateCollisionQueries() {
 	} else {
 		if ((flags & 0x2200000) && !(flags & 0x1000000) && this->state != 5) {
 			if (this->speed != 0.0f) {
-				g_collisionManager.setupSphereCollider(this->collider, this->colliderTemplate);
+				g_collisionManager.setupSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
 				if (this->flags & 0x200000) {
-					this->bodyMask1 = 4;
-					this->collider->parts[0].type = 2;
-					this->collider->parts[1].type = 2;
+					this->bodyQuery.mask1 = 4;
+					this->bodyQuery.collider->parts[0].type = 2;
+					this->bodyQuery.collider->parts[1].type = 2;
 				} else {
-					this->bodyMask1 = 2;
-					this->collider->parts[0].type = 1;
-					this->collider->parts[1].type = 1;
+					this->bodyQuery.mask1 = 2;
+					this->bodyQuery.collider->parts[0].type = 1;
+					this->bodyQuery.collider->parts[1].type = 1;
 				}
-				g_collisionManager.addColliderSphereQuery((ColliderSphereQuery *)&this->bodyMask1);
+				g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 			} else {
-				this->hits = NULL;
+				this->bodyQuery.results = NULL;
 			}
 		} else {
-			g_collisionManager.setupSphereCollider(this->collider, this->colliderTemplate);
-			this->bodyMask1 = 2;
-			this->collider->parts[0].type = 1;
-			this->collider->parts[1].type = 1;
-			g_collisionManager.addColliderSphereQuery((ColliderSphereQuery *)&this->bodyMask1);
+			g_collisionManager.setupSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
+			this->bodyQuery.mask1 = 2;
+			this->bodyQuery.collider->parts[0].type = 1;
+			this->bodyQuery.collider->parts[1].type = 1;
+			g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 		}
 		if (this->flags & 0x2000000) {
 			D3DVECTOR points[2];
@@ -210,11 +210,11 @@ void CPathEnemy::AddSweepQuery() {
 	points[1].z = this->sweepTo.z;
 	g_collisionManager.makeAABB(&this->queries[1].bounds, points, 2, this->sweepFrom.w);
 	g_collisionManager.addQuery(&this->queries[1], -1);
-	g_collisionManager.setupSphereCollider(this->collider, this->colliderTemplate);
-	this->bodyMask1 = 2;
-	this->collider->parts[0].type = 1;
-	this->collider->parts[1].type = 1;
-	g_collisionManager.addColliderSphereQuery((ColliderSphereQuery *)&this->bodyMask1);
+	g_collisionManager.setupSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
+	this->bodyQuery.mask1 = 2;
+	this->bodyQuery.collider->parts[0].type = 1;
+	this->bodyQuery.collider->parts[1].type = 1;
+	g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 }
 
 // Address: 0x000C9CC0
@@ -335,7 +335,7 @@ void CPathEnemy::AimAtWanderPoint() {
 void CPathEnemy::MarkGroundHit() {
 	UINT flags = this->flags;
 	if (!(flags & 4)) {
-		for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+		for (ColliderResult * hit = this->bodyQuery.results; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
 				this->flags = flags | 4;
 				return;
@@ -657,7 +657,6 @@ void CPathEnemy::MoveToDrawPosition() {
 
 // Address: 0x000CAC10
 // Status: matching
-// Quality: stand-in (the pose held in a void pointer cast back at each call)
 void CPathEnemy::UpdateAnimation() {
 	if (this->flags & 0x100) {
 		return;
@@ -674,19 +673,19 @@ void CPathEnemy::UpdateAnimation() {
 	}
 	(this->*this->animationStates[animationState])();
 	if (!(this->flags & 0x40000) || this->params->mission->kind == 10) {
-		void * pose;
+		Motion * pose;
 		if (this->usePose2 != 0) {
 			pose = this->pose2;
 		} else {
 			pose = this->pose1;
 		}
 		if (this->blendAnimation != 0) {
-			PoseTreeBlend(this->model->meshes, (Motion *)pose, 0, this->animation, this->frame, this->blendAnimation, this->blendFrame, this->blendWeight);
+			PoseTreeBlend(this->model->meshes, pose, 0, this->animation, this->frame, this->blendAnimation, this->blendFrame, this->blendWeight);
 		} else {
-			PoseTreeAtTime(this->model->meshes, (Motion *)pose, 0, this->animation, this->frame);
+			PoseTreeAtTime(this->model->meshes, pose, 0, this->animation, this->frame);
 		}
 		if (this->overlay != NULL) {
-			PoseTree(this->model->meshes, (Motion *)pose, 0, (Motion *)pose, 0, this->overlay, this->overlayFrame);
+			PoseTree(this->model->meshes, pose, 0, pose, 0, this->overlay, this->overlayFrame);
 		}
 		if (this->usePose2 != 0) {
 			PoseTreeBlend(this->model->meshes, this->pose1, 0, this->pose1, 0, this->pose2, 0, 0.33f);

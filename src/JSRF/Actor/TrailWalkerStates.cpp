@@ -38,7 +38,6 @@ static TrailWalkerState g_motionStates[24] = {
 
 // Address: 0x000D5170
 // Status: matching
-// Quality: stand-in (the pose held in a void pointer and cast back at each call)
 // Runs the state (restarting its phase when it changed) and poses the model
 // with the animation, the blend and the overlay.
 void CTrailWalker::UpdateAnimation() {
@@ -53,19 +52,19 @@ void CTrailWalker::UpdateAnimation() {
 		this->blendWeight = 0.0f;
 	}
 	(this->*g_motionStates[this->motion])();
-	void * pose;
+	Motion * pose;
 	if (this->second) {
 		pose = this->pose2;
 	} else {
 		pose = this->pose1;
 	}
 	if (this->blend) {
-		PoseTreeBlend(this->models[0]->meshes, (Motion *)pose, 0, this->animation, this->frame, this->blend, this->blendFrame, this->blendWeight);
+		PoseTreeBlend(this->models[0]->meshes, pose, 0, this->animation, this->frame, this->blend, this->blendFrame, this->blendWeight);
 	} else {
-		PoseTreeAtTime(this->models[0]->meshes, (Motion *)pose, 0, this->animation, this->frame);
+		PoseTreeAtTime(this->models[0]->meshes, pose, 0, this->animation, this->frame);
 	}
 	if (this->overlay) {
-		PoseTree(this->models[0]->meshes, (Motion *)pose, 0, (Motion *)pose, 0, this->overlay, this->overlayFrame);
+		PoseTree(this->models[0]->meshes, pose, 0, pose, 0, this->overlay, this->overlayFrame);
 	}
 	if (this->second) {
 		PoseTreeBlend(this->models[0]->meshes, this->pose1, 0, this->pose1, 0.0f, this->pose2, 0.0f, 0.25f);

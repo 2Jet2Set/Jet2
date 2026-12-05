@@ -81,33 +81,28 @@ HRESULT __stdcall CreateInputObject(const IID * clsid, IUnknown * outer, DWORD c
 
 // Address: 0x00166760
 // Status: matching
-// Quality: stand-in (the result is copied through a second variable, only for the shared exit)
-// One result variable set before the AddRef test gives the original's shared exit.
 // Creates the manager of the input wrapper (class 0x001E2178) for riid and initializes it with
 // instance and version (slot 7); the result is handed out with a reference of its own. The
 // object lives in the stack slot of the argument that holds the result pointer.
 HRESULT __stdcall CreateInputWrapperManager(DWORD instance, DWORD version, const IID * riid, void * * out, IUnknown * outer) {
-	HRESULT result;
+	HRESULT hr;
 	if (out) {
 		IUnknown * object;
-		HRESULT hr = CreateInputObject(&CLSID_DirectInput8, outer, 1, riid, (void * *)&object);
+		hr = CreateInputObject(&CLSID_DirectInput8, outer, 1, riid, (void * *)&object);
 		if (hr >= 0) {
-			HRESULT init = ((IDirectInput8Base *)object)->MakeControllers(instance, version);
-			result = init;
-			if (init >= 0) {
+			hr = ((IDirectInput8Base *)object)->MakeControllers(instance, version);
+			if (hr >= 0) {
 				object->AddRef();
 				*out = object;
 			}
 			if (object != NULL) {
 				object->Release();
 			}
-		} else {
-			result = hr;
 		}
 	} else {
-		result = E_INVALIDARG;
+		hr = E_INVALIDARG;
 	}
-	return result;
+	return hr;
 }
 
 extern const IID CLSID_DirectInput8;

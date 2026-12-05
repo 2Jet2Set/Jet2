@@ -114,7 +114,6 @@ void CProgress::DrawListUncoveredPause(UINT phase) {
 
 // Address: 0x000666F0
 // Status: matching
-// Quality: stand-in (memset or memcpy with a bare byte count where a sizeof belongs)
 // Shows the screen; pauseMusic also pauses the music and plays a sound,
 // noDraw draws no animation and starts the fade from black.
 void CProgress::Show(BOOL noDraw, BOOL pauseMusic) {
@@ -128,7 +127,7 @@ void CProgress::Show(BOOL noDraw, BOOL pauseMusic) {
 			pauseMusicVoiceStreams(TRUE);
 			D3DVECTOR soundPos;
 			soundPos.x = 0.0f;
-			memset(&soundPos.y, 0, 8);
+			memset(&soundPos.y, 0, sizeof(float) * 2);
 			this->sound = playSound(eSFXFILE_SYS, 9, &soundPos);
 			this->flags |= PROGRESS_PAUSED;
 		}

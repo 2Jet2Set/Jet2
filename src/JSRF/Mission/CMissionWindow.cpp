@@ -71,7 +71,6 @@ inline void SetPartMask(CMissionWindow * window, UINT index, UINT mask, BOOL on)
 
 // Address: 0x001074B0
 // Status: matching
-// Quality: stand-in (the bin read as a DWORD array by a raw word index)
 // Selects the controller for the camera and leaves all window parts absent.
 // The parts loop is intentional: memset emits the same fill with its pointer
 // setup and count load reversed. Sprite IDs and lookup keys are reset; their
@@ -472,7 +471,6 @@ extern ePLAYERCHARID someCharIdMapping[24];
 
 // Address: 0x00108080
 // Status: matching
-// Quality: stand-in (a point pointer passed as an int)
 // Closing the old part 9 is the inline copy of CloseHudPart (ClosePart): written out directly,
 // VC7 keeps parts[9] in eax from the test to the GetAction call; the original compares it in
 // memory and reloads it.
@@ -558,7 +556,6 @@ void CMissionWindow::MakeCounter(int kind, int count, int total, int extra_MAYBE
 
 // Address: 0x001084E0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Reads a word of the data of the player (the parent of the camera) by number: the status of the
 // HUD (0-9, 12), a word of the window (10, 11, 13-15) or the character (16). -1 for the others.
 // Selectors 2 and 3 return float bits through eax, not an integer conversion.
@@ -618,7 +615,6 @@ int CMissionWindow::GetPlayerWord(int selector) {
 
 // Address: 0x00108640
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Sets a word of the data of the player by number (the counterpart of GetPlayerWord for 0-12).
 void CMissionWindow::SetPlayerWord(UINT field, int val) {
 	CActBase * camera = g_lpActMan->GetAction(this->cameraId);

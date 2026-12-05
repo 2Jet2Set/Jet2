@@ -16,7 +16,6 @@ extern BOOL g_alphaBlendEnabled;
 
 // Address: 0x0010ABD0
 // Status: matching
-// Quality: stand-in (the ActFlag parameter reused as a counter)
 // Sets the slot of each marker by the kind of game (global 0x1BA), then the kind of each marker:
 // from the characters of the players (kinds 5 and 6) or from globals 0x1BC-0x1BF.
 // Original defect: leaderTeam (+0x124) is not initialized here, although phase 2
@@ -33,12 +32,12 @@ CRaceMarkers::CRaceMarkers(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->versusOption_MAYBE = g_lpActMan->GetGlobal((eGLOBAL)0x1B8);
 	this->gameKind_MAYBE = g_lpActMan->GetGlobal((eGLOBAL)0x1BA);
 	if (this->gameKind_MAYBE >= 5 && this->gameKind_MAYBE <= 6) {
-		ActFlag = (eACTFLAG)0;
+		int present = 0;
 		UINT absent = 0;
 		for (int i = 0; i < 4; i++) {
 			int character = (int)g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + i));
 			if (character >= 0) {
-				switch (ActFlag) {
+				switch (present) {
 				case 1:
 					this->markers[i].kind = 2;
 					break;
@@ -52,7 +51,7 @@ CRaceMarkers::CRaceMarkers(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 					this->markers[i].kind = 1;
 					break;
 				}
-				ActFlag = (eACTFLAG)(ActFlag + 1);
+				present++;
 			} else {
 				if (this->gameKind_MAYBE == 5 && absent > 0) {
 					this->markers[i].kind = 0;
@@ -146,7 +145,6 @@ CRaceMarkers::~CRaceMarkers() {
 
 // Address: 0x0010AF10
 // Status: matching
-// Quality: stand-in (a made-up class cast over g_CarriedBall to call a folded getter)
 // The four marker compares of the ball's team are a loop (fully unrolled by VC7); written out they
 // let the scheduler store the team before the player.
 // Phase 0 counts the players that have a character (all the controllers with the same flag of the
@@ -180,7 +178,7 @@ void CRaceMarkers::Exec0Default() {
 					}
 				}
 			}
-		} else if (((CarriedBallFolded *)&g_CarriedBall)->GetSecondDWORDMember() == 0) {
+		} else if (g_CarriedBall.GetSecondDWORDMember() == 0) {
 			this->leader = -1.0f;
 			this->leaderPlayer = -1;
 			this->leaderTeam = -1;

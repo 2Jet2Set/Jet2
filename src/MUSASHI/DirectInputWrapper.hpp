@@ -89,6 +89,14 @@ struct DIDataFormat {
 	void * rgodf;
 };
 
+// A device's state mapping: the size of the record, the number of offsets and the table of word offsets that
+// PassStateToObjects reads.
+struct StateMapping {
+	DWORD size;
+	DWORD count;
+	const DWORD * offsets;
+};
+
 // The description of a device that the wrapper keeps and hands out (0x28C bytes): a size, the
 // instance, the capabilities and the data format.
 struct DeviceDescription {
@@ -233,7 +241,7 @@ extern const IID GUID_Triangle;
 extern const IID GUID_RampForce;
 extern const IID GUID_ConstantForce;
 extern const DIDataFormat g_joystickDataFormat;   // the data format of the joystick state
-extern const DWORD g_joystickStateMapping[3];           // a description (0xC, 0x50, table) copied to stateMapping
+extern const StateMapping g_joystickStateMapping;       // a description (0xC, 0x50, table) copied to stateMapping
 extern LONG g_inputObjectCount;                      // the number of device objects alive
 
 extern DWORD g_mouseAxisOffsets[3];      // the offsets of the axes of a mouse

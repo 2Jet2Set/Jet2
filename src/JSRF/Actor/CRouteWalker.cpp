@@ -405,15 +405,25 @@ RouteWalkerState g_routeWalkerStates[16] = {
 };
 
 // Address: 0x002163D8
-// Layout: stand-in (a tag mark (six points, six normals and two vectors) declared as a table of floats)
-float g_routeBoxVectors_MAYBE[42] = {
-	-30.0f, -18.226965f, -39.858143f, -30.0f, 21.773045f, -39.858143f,
-	30.0f, 21.773045f, -39.858143f, 30.0f, -18.226965f, -39.858143f,
-	-30.0f, -18.226965f, 0.141845f, 30.0f, -18.226965f, -39.858143f,
-	-1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-	1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
-	0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f,
-	0.0f, 12.080169f, -2.320136f, 0.0f, 3.680262f, -5.760337f
+// The chase tag's mark (0xA8 bytes), read by CChaseWalker's tag record
+TagMarkSource g_chaseTagMark_MAYBE = {
+	{ {
+		{ -30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, -18.226965f, 0.141845f },
+		{ 30.0f, -18.226965f, -39.858143f }
+	}, {
+		{ -1.0f, 0.0f, 0.0f },
+		{ 0.0f, 1.0f, 0.0f },
+		{ 1.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, -1.0f },
+		{ 0.0f, 0.0f, 1.0f },
+		{ 0.0f, -1.0f, 0.0f }
+	} },
+	{ 0.0f, 12.080169f, -2.320136f },
+	{ 0.0f, 3.680262f, -5.760337f }
 };
 
 // Address: 0x000CCAE0
@@ -661,16 +671,10 @@ void CRouteWalker::JoinChain() {
 
 // Address: 0x000CC270
 // Status: matching
-// Quality: stand-in (the two steps and the origin are members of an anonymous union, only so they share stack storage)
-// The query steps and the later transformed origin share the same stack
-// storage. Declaring the steps at entry also preserves the member-copy order.
 // Queues the two collision queries of a frame, a box around the step of the
 // object and a sphere around its position, unless it stands still on the ground.
 void CRouteWalker::QueueCollisionQueries() {
-	union {
-		D3DVECTOR steps[2];
-		D3DVECTOR origin;
-	};
+	D3DVECTOR steps[2];
 	CFlock * owner = this->owner;
 	if (owner->speed == 0.0f && owner->verticalSpeed == 0.0f && !(owner->flags & 0x80)) {
 		this->floor.results.objectResultCnt = 0;
@@ -688,10 +692,10 @@ void CRouteWalker::QueueCollisionQueries() {
 		g_collisionManager.addQuery(&this->floor, -1);
 	}
 	{
-		origin.x = 0.0f;
-		origin.y = 7.0f;
-		origin.z = 0.0f;
-		TransformVertex(&this->center.x, &origin.x);
+		steps[0].x = 0.0f;
+		steps[0].y = 7.0f;
+		steps[0].z = 0.0f;
+		TransformVertex(&this->center.x, &steps[0].x);
 	}
 	g_collisionManager.makeAABB(&this->around.bounds, &this->center, 1, this->radius);
 	g_collisionManager.addQuery(&this->around, -1);

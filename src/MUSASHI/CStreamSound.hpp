@@ -23,10 +23,6 @@ extern const IID IID_CRiffFile;     // the interface id of CRiffFile
 // ---- the position notifier CPositionNotifier (the inner object of CStreamSound) ----
 
 struct CStreamSound;
-// Slots of the stream's vtable that WaveStreamVtbl (CSoundBuffer.hpp) has as plain pointers.
-typedef HRESULT (__stdcall * StreamPoll)(WaveStream * self);                     // slot 16 (+0x40)
-typedef HRESULT (__stdcall * StreamGetFlags)(WaveStream * self, DWORD * out);        // slot 14 (+0x38)
-
 // What the notifier watches for (0x18 bytes): the flags (0x10 the end, 0x20 the loop start,
 // 0x40 and 0x80 the same a little before, 1 the time at +0x08; 2 signals the event, 4 calls
 // the callback with the object, the flags that fired and the context).

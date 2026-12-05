@@ -94,19 +94,17 @@ HRESULT __stdcall CreateLibraryObject(const IID * clsid, IUnknown * outer, DWORD
 
 // Address: 0x00172FA0
 // Status: matching
-// Quality: stand-in (the out pointer and the outer object are declared as a void pointer and a word and cast back to their types)
 // The entry point that makes an object of the library (a copy of CreateInputManager): the object
 // is released again when its initialization fails.
-extern "C" HRESULT __stdcall OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, void * f, DWORD g) {
+extern "C" HRESULT __stdcall OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, WaveStream * * out, IUnknown * outer) {
 	HRESULT hr;
-	IUnknown * * out = (IUnknown * *)f;
 	if (out != NULL) {
-		hr = CreateLibraryObject(&CLSID_SoundLibrary, (IUnknown *)g, 1, &IID_CWave, (void * *)out);
+		hr = CreateLibraryObject(&CLSID_SoundLibrary, outer, 1, &IID_CWave, (void * *)out);
 		if (hr >= 0) {
 			hr = ((CWave *)*out)->OpenWave(a, (DWORD)b, (DWORD)c, d, e);
 			if (hr < 0) {
 				if (*out != NULL) {
-					(*out)->Release();
+					(*out)->vtbl->Release(*out);
 					*out = NULL;
 				}
 			}

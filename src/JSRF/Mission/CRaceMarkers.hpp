@@ -22,12 +22,6 @@ extern UINT charIdToIcon_MAYBE[24];
 
 // The object at 0x001EB938: the player and the team of the ball
 #include "../Player/CCarriedBall.hpp"
-// The folded body GetSecondDWORDMember (0x000149E0), called on the same object
-// Layout: stand-in (a class made up to call a folded getter on g_CarriedBall)
-struct CarriedBallFolded {
-	DWORD GetSecondDWORDMember();
-};
-
 // One marker (0x28 bytes)
 struct RaceMarker {
 	Progress * sprite;      // 0x00, FileGet(eFILETYPE_SPRNORM, 0, 1, 0x88 + kind - 1), the plate

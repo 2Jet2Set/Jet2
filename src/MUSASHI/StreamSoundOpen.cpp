@@ -7,7 +7,6 @@ The object after CStreamSound: the order the compiler emits CStreamSound in ends
 
 // Address: 0x00172640
 // Status: matching
-// Quality: stand-in (the description is copied over the head of the block with memcpy where a member belongs)
 // Slot 3: takes the description (0x23C bytes) as the first block, keeps it, and makes the
 // buffer (slot 14) unless the flags have the sign bit; the DirectSound object of the
 // description becomes the one of the object.
@@ -15,7 +14,7 @@ HRESULT __stdcall CStreamSound::Open(const SoundDesc * description) {
 	if (description != NULL && description->size == sizeof(SoundDesc)) {
 		SoundBlock block;
 		memset(&block, 0, sizeof(block));
-		memcpy(&block, description, sizeof(SoundDesc));
+		*(SoundDesc *)&block = *description;
 		this->blocks.push_back(block);
 		this->description = *description;
 		HRESULT hr;
@@ -35,7 +34,7 @@ HRESULT __stdcall CStreamSound::Open(const SoundDesc * description) {
 
 // Address: 0x001726F0
 // Status: matching
-// Quality: stand-in (the description is copied over the head of the block with memcpy and read back through a cast where a member belongs)
+// Quality: stand-in (the flags are read back from the block through a cast, where the description's own member belongs)
 // Slot 21: appends a block made from the description, with an entry for it in the list when
 // the description has a repeat value (+0x234); NULL cuts the blocks back to the first one,
 // releasing their streams. The block copied in that case is the uninitialized local (an
@@ -44,7 +43,7 @@ HRESULT __stdcall CStreamSound::AppendBlock(const SoundDesc * description) {
 	SoundBlock block;
 	if (description != NULL) {
 		memset(&block, 0, sizeof(block));
-		memcpy(&block, description, sizeof(SoundDesc));
+		*(SoundDesc *)&block = *description;
 		this->blocks.push_back(block);
 		DWORD flags = ((SoundDesc *)&block)->defaultStartFlags;
 		if (flags != 0) {

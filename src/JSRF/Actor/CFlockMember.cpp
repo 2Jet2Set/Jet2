@@ -238,7 +238,7 @@ CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->pose2 = NewAnimation(this->file->entries[0], 1);
 	this->blendPose = NewAnimation(this->file->entries[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->pose1, 0, this->animation, 0.0f);
-	this->collider = g_collisionManager.createColliderSphere(&g_flockSphere);
+	this->bodyQuery.collider = g_collisionManager.createColliderSphere(&g_flockSphere);
 	this->colliderTemplate = &g_flockSphere;
 	this->sweepFrom.w = 4.0f;
 	this->sweepTo.w = 4.0f;
@@ -306,7 +306,6 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 
 // Address: 0x000D4860
 // Status: matching
-// Quality: stand-in (the contact passed as a ColliderResult through a cast)
 // The boost test goes into a BOOL first: tested inline, VC7 lays the boost
 // block in front of the body of the hit of kind 0 with its own epilogues,
 // where the original aligns the loop (mov edi, edi) and puts that body first,
@@ -320,7 +319,7 @@ void CFlockMember::HandleContacts() {
 	float speed = 0.0f;
 	D3DVECTOR left;
 	D3DVECTOR side;
-	for (ColliderResult * hit = this->hits; hit != NULL; hit = hit->next) {
+	for (ColliderResult * hit = this->bodyQuery.results; hit != NULL; hit = hit->next) {
 		if (hit->otherType == 0) {
 			if (this->owner->flags & 1) {
 				this->owner->flags |= 0x800;

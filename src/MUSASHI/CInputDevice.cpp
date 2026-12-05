@@ -723,7 +723,7 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
    DeviceObjectView * object = *it;
    if (object != NULL && object->offset != -1) {
     int offset = object->offset;
-    DWORD entry = *(DWORD *)(this->stateMapping[2] + offset * 4);
+    DWORD entry = this->stateMapping.offsets[offset];
     DWORD value, mapped;
     if ((object->type & 0xC) != 0) {
      mapped = *(DWORD *)(entry + mapping);
@@ -1022,7 +1022,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
   device->vtbl->AddRef(device);
   this->native = device;
   this->info.format = g_joystickDataFormat;
-  memcpy(this->stateMapping, g_joystickStateMapping, sizeof(this->stateMapping));
+  this->stateMapping = g_joystickStateMapping;
   hr = device->vtbl->SetDataFormat(device, &this->info.format);
   if (hr >= 0) {
    hr = GetBufferSize(this->info.caps.dwDevType, &this->cooperativeFlags);

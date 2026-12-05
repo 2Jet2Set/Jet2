@@ -47,7 +47,6 @@ ALIAS <?GetFirstDWORDMember@LanguageGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCar
 ALIAS <?GetFirstDWORDMember@SaveDataFoldedGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetSecondDWORDMember@CarriedBallView@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetSecondDWORDMember@DWORDGetters@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
-ALIAS <?GetSecondDWORDMember@CarriedBallFolded@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?LTCG_Nop0Arg@@YAXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@YAXPAX0@Z> = <?Exec0Default@CActBase@@UAEXXZ>

@@ -63,15 +63,15 @@ int __stdcall LoadEffectsImage(DWORD * soundCOM_MAYBE, char * fpath, UINT * loca
 	if (hr >= 0) {
 		hr = second->QueryDirectSound(&g_directSound8, (void * *)&directSound);
 		if (hr >= 0) {
-			StreamFile * file;
+			IFileStream * file;
 			hr = OpenStream(0, 0, fpath, 0, 4, &file, 0);
 			if (hr >= 0) {
-				DWORD size[2];
-				hr = file->vtbl->GetSize(file, size);
+				ULONGLONG size;
+				hr = file->GetLength(&size);
 				if (hr >= 0) {
-					DWORD length = size[0];
+					DWORD length = (DWORD)size;
 					BYTE * buffer = (BYTE *)operator new[](length);
-					hr = file->vtbl->Read(file, buffer, length, 0, 2);
+					hr = file->Read(buffer, length, 0, 2);
 					if (hr >= 0) {
 						LPDSEFFECTIMAGEDESC desc;
 						hr = IDirectSound_DownloadEffectsImage(directSound, buffer, length, (LPCDSEFFECTIMAGELOC)location, &desc);
@@ -79,7 +79,7 @@ int __stdcall LoadEffectsImage(DWORD * soundCOM_MAYBE, char * fpath, UINT * loca
 					operator delete[](buffer);
 				}
 				if (file != NULL) {
-					file->vtbl->Release(file);
+					file->Release();
 					file = NULL;
 				}
 			}

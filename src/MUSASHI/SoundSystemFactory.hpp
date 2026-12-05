@@ -64,6 +64,9 @@ struct SoundObject {
 	const SoundObjectVtbl * vtbl;
 };
 
+// The description of a sound object handed to the manager's slot 5
+#include "SoundCreationEntry.hpp"
+
 // The description InitSounds is initialized with: its size (0xC), the number of entries and
 // the entries (0x38 bytes each).
 extern const IID g_soundManagerIid;
@@ -71,8 +74,7 @@ extern const IID g_soundManagerIid;
 struct SoundSetup {
 	DWORD size;
 	UINT  count;
-	// Layout: stand-in (the entries are bytes walked by a numbered size where SoundCreationEntry belongs)
-	BYTE * entries;
+	SoundCreationEntry * entries;
 };
 
 // The sound manager (vtable 0x001E3B00, 36 slots). The class has virtual functions in slot order,
@@ -86,13 +88,10 @@ struct SoundSetup {
 // uninitialized copy of the previous object's vectors.
 DWORD * __cdecl CopyPointers(DWORD * from, DWORD * to, DWORD * dest);
 
+// The image names the vector's instantiations CSoundBuffer, so the element type is that class.
 struct CSoundBuffer;
-// Layout: stand-in (the vector holds both kinds of sound object typed as CSoundBuffer, so every use casts its items)
 typedef std::vector<CSoundBuffer *> SoundObjectVector;
 typedef std::vector<SoundObjectVector> SoundGroupList;
-
-// The description of a sound object handed to the manager's slot 5
-#include "SoundCreationEntry.hpp"
 
 // The creation record the manager builds from it for the sound object's slot 3 (0x23C bytes):
 // SoundDesc of CSoundBuffer.hpp (which the sound objects keep), written out here with the
@@ -217,21 +216,9 @@ struct CSoundFactory {
 // allocator at +0); this instance has its own _Xlen, _Insert_n and resize in this object.
 typedef std::vector<CSoundManager *> SoundManagerVector;
 
-// The file object OpenStream opens.
-struct StreamFile;
-// Layout: stand-in (a hand-made vtable of the stream objects with padded slots, cast over a real class where its interface belongs)
-struct StreamFileVtbl {
-	void * pad_0x00[2];
-	ULONG (__stdcall * Release)(StreamFile * self);   // 0x08
-	void * unused_0x0C;
-	HRESULT (__stdcall * Read)(StreamFile * self, void * buffer, DWORD size, DWORD a, DWORD b);   // 0x10 read
-	void * pad_0x14[2];
-	HRESULT (__stdcall * GetSize)(StreamFile * self, DWORD * size);   // 0x1C size (64 bit: low, high)
-};
-struct StreamFile {
-	const StreamFileVtbl * vtbl;
-};
-extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, const char * path, DWORD d, DWORD e, StreamFile * * file, DWORD g);
+// The file object OpenStream opens (IFileStream of CWave.hpp).
+struct IFileStream;
+extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, const char * path, DWORD d, DWORD e, IFileStream * * file, DWORD g);
 int __stdcall LoadEffectsImage(DWORD * soundCOM_MAYBE, char * fpath, UINT * location);
 
 // The sound system is a COM style class with two bases, both pure interfaces without data: the

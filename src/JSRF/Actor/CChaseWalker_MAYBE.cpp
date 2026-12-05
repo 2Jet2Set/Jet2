@@ -574,7 +574,6 @@ void CChaseWalker_MAYBE::StepWithFall() {
 
 // Address: 0x000CE9D0
 // Status: matching
-// Quality: stand-in (cloth members written as floats through casts, and the first motion read through short and void pointer casts)
 // The animation is stored in the member and read back into its local only where the motions start: that read is the
 // copy of the pointer in two registers.
 // Takes the file of the enemy models (FileGet 5, 0x13), makes the two parts
@@ -590,18 +589,18 @@ CChaseWalker_MAYBE::CChaseWalker_MAYBE(CFlock * owner) {
 	this->cloth1_MAYBE = new CClothGrid_MAYBE(this->parts[12]);
 	this->cloth1_MAYBE->MakeGrid();
 	this->cloth1_MAYBE->gravity = 0;
-	*(float *)&this->cloth1_MAYBE->velocityScale = 0.6f;
-	*(float *)&this->cloth1_MAYBE->anchorPull = 0.08f;
+	this->cloth1_MAYBE->velocityScale = 0.6f;
+	this->cloth1_MAYBE->anchorPull = 0.08f;
 	this->cloth1_MAYBE->windStrength = 0;
 	this->cloth1_MAYBE->wobbleStrength = 0;
 	this->cloth2_MAYBE = new CClothGrid_MAYBE(this->parts[13]);
 	this->cloth2_MAYBE->MakeGrid();
 	this->cloth2_MAYBE->gravity = 0;
-	*(float *)&this->cloth2_MAYBE->velocityScale = 0.6f;
-	*(float *)&this->cloth2_MAYBE->anchorPull = 0.04f;
+	this->cloth2_MAYBE->velocityScale = 0.6f;
+	this->cloth2_MAYBE->anchorPull = 0.04f;
 	this->cloth2_MAYBE->windStrength = 0;
 	this->cloth2_MAYBE->wobbleStrength = 0;
-	this->animation = file->animation;
+	this->animation = (AnimationTable *)file->animation;
 	this->state = 0;
 	this->previousAnimationState = 0;
 	this->animationState = 0;
@@ -610,14 +609,14 @@ CChaseWalker_MAYBE::CChaseWalker_MAYBE(CFlock * owner) {
 	this->frame = 0;
 	this->overlayFrame = 0;
 	this->blendFrame = 0;
-	EnemyFileAnimation * animation = this->animation;
-	this->firstAnimation = (Motion *)*(short **)animation;
+	AnimationTable * animation = this->animation;
+	this->firstAnimation = animation->entries[0];
 	this->overlay = 0;
 	this->blend = 0;
 	this->usePose2 = 1;
 	this->sequenceIndex = 0;
-	this->pose1 = NewAnimation((Motion *)*(void **)animation, 1);
-	this->pose2 = NewAnimation((Motion *)*(void **)this->animation, 1);
+	this->pose1 = NewAnimation(animation->entries[0], 1);
+	this->pose2 = NewAnimation(this->animation->entries[0], 1);
 	PoseTreeAtTime(this->parts[0]->meshes, this->pose1, 0, this->firstAnimation, 0.0f);
 	this->body.collider = g_collisionManager.createColliderSphere(&g_bodySphere);
 	this->body.mask1 = 0x10;
@@ -642,10 +641,10 @@ CChaseWalker_MAYBE::CChaseWalker_MAYBE(CFlock * owner) {
 	this->tagStage = 0;
 }
 
-extern float g_routeBoxVectors_MAYBE[42];
+extern TagMarkSource g_chaseTagMark_MAYBE;
 
 // Address: 0x00216480
-TagData g_chaseTag_MAYBE = { { { { -30.0f, -18.226965f, -39.858143f }, { -30.0f, 21.773045f, -39.858143f }, { 30.0f, 21.773045f, -39.858143f }, { 30.0f, -18.226965f, -39.858143f }, { -30.0f, -18.226965f, 0.141845f }, { 30.0f, -18.226965f, -39.858143f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f } } }, { 0.0f, 12.080169f, -2.320136f }, { { g_routeBoxVectors_MAYBE }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_chaseTag_MAYBE = { { { { -30.0f, -18.226965f, -39.858143f }, { -30.0f, 21.773045f, -39.858143f }, { 30.0f, 21.773045f, -39.858143f }, { 30.0f, -18.226965f, -39.858143f }, { -30.0f, -18.226965f, 0.141845f }, { 30.0f, -18.226965f, -39.858143f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f } } }, { 0.0f, 12.080169f, -2.320136f }, { { &g_chaseTagMark_MAYBE }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x00216538
 ColliderSpherePart g_bodySphereParts[2] = {

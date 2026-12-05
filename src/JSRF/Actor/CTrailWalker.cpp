@@ -1180,7 +1180,7 @@ void CTrailWalker::Draw(unsigned phase) {
 		PushMatrix();
 		Rotate(&this->rotation);
 		RotateY(this->owner->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == 0) {
 			PopMatrix();
 		} else {
@@ -1247,7 +1247,7 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 		PushMatrix();
 		Rotate(&this->rotation);
 		RotateY(this->owner->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == 0) {
 			PopMatrix();
 		} else {

@@ -233,7 +233,7 @@ void CPaintWalker_MAYBE::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
@@ -290,7 +290,7 @@ void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -332,7 +332,6 @@ void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000E86F0
 // Status: matching
-// Quality: stand-in (a method of another class called on g_missionGeometry through a cast)
 // Puts the object on its first point, still, and clears the sounds.
 void CPaintWalker_MAYBE::State0() {
 	CPointWalker::State0();
@@ -690,7 +689,6 @@ void CPaintWalker_MAYBE::SettleCorners() {
 
 // Address: 0x000E90A0
 // Status: matching
-// Quality: stand-in (the owner's flags are tested through a BYTE view, which forces the byte test)
 // Symbol: ?WalkToPlayer@CPaintWalker_MAYBE@@QAEXXZ
 // A state of the objects that walk: keeps the object on the line to the
 // player, pushing it along that line with the speed of slot 12 of the object.

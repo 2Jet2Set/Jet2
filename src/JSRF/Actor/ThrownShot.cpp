@@ -372,7 +372,6 @@ void CThrownShot::DrawTrail() {
 
 // Address: 0x000E7260
 // Status: matching
-// Quality: stand-in (the upper half of the roll is cleared by a short store at a byte offset into the int)
 // State 2: turns toward the player, moves along the direction and wobbles
 // (a sine of +0x524 times 20, along the direction turned by +0x528).
 void CThrownShot::MoveTowardPlayer() {
@@ -397,7 +396,7 @@ void CThrownShot::MoveTowardPlayer() {
 	if (this->wobbleAngle >= 0x8000) {
 		this->wobbleAngle = 0;
 		this->wobbleRoll_MAYBE += 0x6000 - (int)(g_fRng.get() * -16384.0f);
-		*(short *)((BYTE *)&this->wobbleRoll_MAYBE + 2) = 0;
+		this->wobbleRoll_MAYBE &= 0xFFFF;
 	}
 	this->wobble = Sin(this->wobbleAngle) * 20.0f;
 	vDiff(&vector, &this->segmentEnd, &this->segmentStart);

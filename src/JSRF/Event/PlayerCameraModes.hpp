@@ -60,8 +60,8 @@ struct BoostQuadVertex {
 extern BoostQuadVertex g_boostQuadVertices[4];
 extern WORD             g_boostQuadIndices[6];
 
-// Hit records of CSysColiManager::NearestContact (the stage hit is StageHit of
-// JSRF/Actor/Ball.hpp, which cannot be included with PlayerHelpers):
+// Hit records of CSysColiManager::NearestContact (the stage hit is SegmentStageHit
+// of JSRF/Stage/CSysColiManager.hpp):
 // the point of a stage hit is at 0x2C, that of an object hit at 0x50
 // Layout: stand-in (padded views of the stage and object hit records standing for their real types)
 struct StageHitPoint {

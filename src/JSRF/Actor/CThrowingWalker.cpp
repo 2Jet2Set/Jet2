@@ -49,7 +49,6 @@ int __cdecl RequestThrowingWalkerSound(int event, D3DVECTOR * point) {
 
 // Address: 0x000DB8F0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 CThrowingWalker::CThrowingWalker(CFlock * owner) {
 	ThrowingWalkerFile * file = (ThrowingWalkerFile *)FileGet(eFILETYPE_ENEMY, 7, 0, 0);
 	this->models = file->models;
@@ -58,7 +57,7 @@ CThrowingWalker::CThrowingWalker(CFlock * owner) {
 	model->tagGlowTo_MAYBE = 3.0f;
 	this->state = 0;
 	this->mode = 0;
-	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->vertex = this->models[0]->secondMesh->sphere;
 	this->states = (PointWalkerState *)g_shotStates;
 	this->collider = g_collisionManager.createColliderSphere(&g_shotCollider);
 	this->shape = &g_shotCollider;
@@ -77,8 +76,8 @@ CThrowingWalker::CThrowingWalker(CFlock * owner) {
 	this->tagFraction = 0.0f;
 	this->tagFrame_MAYBE = 0.0f;
 	for (int i = 0; i < 2; i++) {
-		this->effectsA[i] = -1;
-		this->effectsB[i] = -1;
+		this->effectHandles[i] = -1;
+		this->effectHandles[i + 2] = -1;
 	}
 	this->handleB = -1;
 	this->handleA = -1;
@@ -92,11 +91,11 @@ CThrowingWalker::~CThrowingWalker() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 2; i++) {
-			if (this->effectsA[i] >= 0) {
-				effects->DeleteEffect(this->effectsA[i]);
+			if (this->effectHandles[i] >= 0) {
+				effects->DeleteEffect(this->effectHandles[i]);
 			}
-			if (this->effectsB[i] >= 0) {
-				effects->DeleteEffect(this->effectsB[i]);
+			if (this->effectHandles[i + 2] >= 0) {
+				effects->DeleteEffect(this->effectHandles[i + 2]);
 			}
 		}
 	}
@@ -116,7 +115,6 @@ CThrowingWalker::~CThrowingWalker() {
 
 // Address: 0x000DBBA0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -138,7 +136,7 @@ void CThrowingWalker::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -157,7 +155,7 @@ void CThrowingWalker::Draw(unsigned phase) {
 		break;
 	}
 	case 2:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 0x11:
@@ -173,7 +171,6 @@ void CThrowingWalker::Draw(unsigned phase) {
 
 // Address: 0x000DBD80
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // The test of fades 1 and 2 is held in a BOOL: written directly in the if
 // (else-if chains, the nested form, &&, a reversed test, a temporary for the
 // new flags) the compiler lays the other fade block first; through the BOOL
@@ -190,7 +187,7 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -206,7 +203,7 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 		break;
 	}
 	case 2:
-		TransformVertex(&this->vertex.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->vertex.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->vertex.z;
 		break;
 	case 0x11:
@@ -347,11 +344,11 @@ void CThrowingWalker::State11() {
 // Looks for the part of the object collision that makes the object stop, and
 // registers the collision.
 void CThrowingWalker::UpdateCollision() {
-	ThrowingWalkerCollision * collision = (ThrowingWalkerCollision *)this->objectCollision.collision;
-	int * kind = &collision->kind_MAYBE;
+	ObjectCollisionNode * collision = this->objectCollision.collision;
+	int * kind = &collision->points[0].a;
 	this->owner->flags &= ~0x1000000;
 	UINT i = 0;
-	while (i < ((ThrowingWalkerCollision *)this->objectCollision.collision)->count) {
+	while (i < this->objectCollision.collision->pointCnt) {
 		if (*kind == 0x2C) {
 			this->owner->flags |= 0x1000000;
 			if (this->count > 1) {

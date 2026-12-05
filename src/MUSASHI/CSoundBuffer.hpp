@@ -27,7 +27,8 @@ transport calls forward to.
 extern "C" __int64 __cdecl _allmul(__int64, __int64);
 extern "C" __int64 __cdecl _alldiv(__int64, __int64);
 
-extern "C" HRESULT __stdcall OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, void * f, DWORD g);
+struct WaveStream;
+extern "C" HRESULT __stdcall OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, WaveStream * * f, IUnknown * g);
 #pragma intrinsic(_InterlockedIncrement)
 extern LONG g_libraryObjectCount;              // [.data] the number of the library's objects alive
 #pragma intrinsic(_InterlockedDecrement)
