@@ -17,7 +17,7 @@ VersusTagSelectStart.hpp.
 #include "../Graffiti/Graffiti.hpp"   // the surfaces, quads and tags of the graffiti code
 
 // The header of the save that was read last: the size of the tag, then 'JSRF' (0x10 bytes)
-extern DWORD g_vsTagHeader[4];
+extern BYTE g_vsTagHeader[16];
 // The pixels of the tag that was read last
 extern BYTE g_tagPixels[];
 // The file name of the save inside the save game, and the sizes of the pixel data by tag size
