@@ -213,7 +213,7 @@ void CPauseWindow::WaitForAPress() {
         CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
         if (mission != NULL) {
             BOOL pressed = FALSE;
-            if (((int *)((CMission *)mission)->missionBin)[7] == 0) {
+            if (((CMission *)mission)->layout->multipleControllers == 0) {
                 if ((BYTE)g_activeControllerInput_MAYBE.pressedButtonMask & 4) pressed = TRUE;
                 else if ((BYTE)g_activeControllerInput_MAYBE.pressedButtonMask & 1) pressed = TRUE;
             } else if (((BYTE)g_inputs[0].pressedButtonMask & 5) || ((BYTE)g_inputs[1].pressedButtonMask & 5) ||
@@ -239,7 +239,7 @@ void CPauseWindow::WaitForAPress() {
 BOOL CPauseWindow::CheckReconnect() {
     CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
     if (mission != NULL) {
-        if (((int *)((CMission *)mission)->missionBin)[7] == 0) {
+        if (((CMission *)mission)->layout->multipleControllers == 0) {
             if (g_inputs[g_activeController_MAYBE].connected == 0) {
                 showReconnectNMessage(g_activeController_MAYBE);
                 this->previousState = this->state;

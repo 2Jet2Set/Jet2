@@ -144,7 +144,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->teleporterMember = g_TeleporterManager.AddMember();
 	this->planeRegionMember = g_PlaneRegionManager.AddMember();
 	this->planeRegionMember->controllerIndex = this->controllerIndex;
-	this->boxRegionMember = (BoxRegionMember *)g_BoxRegionManager.AddMember();
+	this->boxRegionMember = g_BoxRegionManager.AddMember();
 	this->boxRegionMember->regionData_MAYBE = 0;
 	this->boxRegionMember->regionState_MAYBE = 0;
 	this->talkTrigger.index = 0;
@@ -768,7 +768,7 @@ void CPlayer::Exec1Default() {
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL) {
 				new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, talk->event, -1,
-					(float *)((TalkCharacter *)mission->missionBin->talkCharacters.offset.p)[talk->index].matrix, NULL);
+					(float *)((TalkCharacter *)mission->layout->talkCharacters.offset.p)[talk->index].matrix, NULL);
 				TalkCharLive * live = (TalkCharLive *)g_lpActMan->GetAction(mission->talkCharactersAllocated[talk->index]);
 				if (live != NULL) {
 					live->SetTalking(&this->position, TRUE);

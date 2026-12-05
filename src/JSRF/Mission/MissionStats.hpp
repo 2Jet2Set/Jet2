@@ -30,8 +30,8 @@ struct MissionStats {
 	int    objectsTotal;   // 0x08, from CMissionObjectManager::GetCounts
 	DWORD  extraCount_MAYBE; // 0x0C, set to 0 by CMission::FillMissionStats
 	int    objectsDefeated; // 0x10, also from GetCounts
-	UINT   itemWeights0[32]; // 0x14, bytes 0x00-0x1F of the bin's playerItemWeights
-	UINT   itemWeights2[32]; // 0x94, bytes 0x20-0x3F
+	UINT   itemWeightsWithCamera[4][8];    // 0x14, by level, bytes 0x00-0x1F of the bin's playerItemWeights
+	UINT   itemWeightsWithoutCamera[4][8]; // 0x94, by level, bytes 0x20-0x3F
 	PauseOptions * pauseOptions; // 0x114, CMission::pauseOptions
 };
 

@@ -195,9 +195,8 @@ struct Cmd {
 	CmdArg    args[16];
 };
 
-// The mission bin as the runner reads it (MissionBin, 0x220 bytes
-// and a body). PlayerHelpers.hpp holds a partial struct MissionBin, and
-// CMission::missionBin keeps that type; the runner reads it through CMission::layout.
+struct MissionBin;
+// The mission bin as the runner reads it (0x220 bytes and a body).
 struct MissionBinLayout {
 	UINT   stageId;                  // 0x00
 	UINT   missionFlags[5];          // 0x04
@@ -485,11 +484,7 @@ struct CMission : CActBase {
 	BOOL   musicIs10;                           // 0x1034, the command's music is id 10
 	DWORD  playerFieldsSet;                    // 0x1038, setManyPlayerStateFieldsToOne ran this frame
 	UINT   activeController;                   // 0x103C
-	union {
-		// Layout: stand-in (one pointer declared as two types, a partial and a full view of the bin)
-		struct MissionBin * missionBin;        // 0x1040, the partial view of PlayerHelpers.hpp
-		MissionBinLayout *  layout;            //   and the full one the runner reads
-	};
+	MissionBinLayout *  layout;            // 0x1040
 	eACTID *  talkCharactersAllocated;         // 0x1044, TalkCharLive per talk character (PlayerHelpers)
 	DWORD  m_dwOnscreenTimerFrames;            // 0x1048
 	UINT   stageId;                            // 0x104C

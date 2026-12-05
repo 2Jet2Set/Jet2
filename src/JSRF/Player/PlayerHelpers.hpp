@@ -173,15 +173,6 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 #include "CCarriedBall.hpp"
 #include "../Actor/CSysTeleporterManager.hpp"
 
-// The mission bin; only the member used here
-// Layout: stand-in (a second padded view of the mission bin beside the one CMission.hpp declares)
-struct MissionBin {
-	BYTE   pad_0x00[0x1C];
-	int    multiPadSession_MAYBE; // 0x1C, nonzero: a choice box reads any pad
-	BYTE   pad_0x20[0xA4 - 0x20];
-	OffCnt talkCharacters; // 0xA4, TalkCharacter
-};
-
 // A model of the current player file: a Progress with four colour values and
 // a direction (0x90 bytes at least)
 struct PlayerModel : Progress {
@@ -196,13 +187,6 @@ struct PlayerPart {
 	DWORD unused_0x3C;
 	BOOL lit;   // 0x40, uses the player's colour values
 	BYTE pad_0x44[0x250 - 0x44];
-};
-
-// Layout: stand-in (a padded view cast over the member the box region manager returns)
-struct BoxRegionMember {
-	BYTE  pad_0x00[0x0C];
-	void * regionData_MAYBE;  // 0x0C
-	void * regionState_MAYBE; // 0x10
 };
 
 extern ColliderCylinder g_PlayerColliderCylinderTemplate;

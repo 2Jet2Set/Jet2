@@ -1635,20 +1635,19 @@ int CPlayer::FlyingContactAnimation(ColliderResult * contact) {
 
 // Address: 0x0008AE00
 // Status: matching
-// Quality: stand-in (the vs. settings read through a padded view passed as MissionStats by a cast)
 // Draws the item of a vs. pickup: weights by the player's level (rank,
 // 1 to 4) from the vs. settings, the second table for a player without a
 // camera; ITEM_INVINCIBILITY when they are all zero.
 int CPlayer::rollVsItem() {
-	VsItemWeights weights;
+	MissionStats weights;
 	int level = this->rank - 1;
 	if (level < 0) {
 		level = 0;
 	} else if (level > 3) {
 		level = 3;
 	}
-	FillPauseSummary((MissionStats *)&weights);
-	UINT * table = this->cameraActID < 0 ? weights.weightsWithoutCamera[level] : weights.weightsWithCamera[level];
+	FillPauseSummary(&weights);
+	UINT * table = this->cameraActID < 0 ? weights.itemWeightsWithoutCamera[level] : weights.itemWeightsWithCamera[level];
 	UINT total = table[0] + table[1] + table[2] + table[3] + table[4] + table[5] + table[6] + table[7];
 	if (total != 0) {
 		UINT roll = this->playerRNG(total);

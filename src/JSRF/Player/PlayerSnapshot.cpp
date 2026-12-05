@@ -36,7 +36,7 @@ void CPlayerSnapshot::CopyPlayers() {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(ActID);
 		if (player != NULL) {
 			this->positions[this->count] = player->position;
-			this->speeds[this->count] = *(DWORD *)&player->speedForwards;
+			this->speeds[this->count] = player->speedForwards;
 			this->angles[this->count] = *(PlayerAngles *)&player->angleX;
 			PushIdentityMatrix();
 			float forward[4];

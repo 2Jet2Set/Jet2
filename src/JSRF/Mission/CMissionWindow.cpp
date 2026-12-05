@@ -99,7 +99,7 @@ CMissionWindow::CMissionWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
     this->controller = g_activeController_MAYBE;
     CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
     // The mission-bin word at 0x1C selects independent controller slots.
-    if (mission != NULL && ((DWORD *)((CMission *)mission)->missionBin)[7] == 1) {
+    if (mission != NULL && ((CMission *)mission)->layout->multipleControllers == 1) {
         CActBase * players = g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
         if (players != NULL) {
             for (int i = 0; i < 32; i++) {

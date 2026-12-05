@@ -27,8 +27,7 @@ struct CPlayerSnapshot {
 	virtual ~CPlayerSnapshot();                         // 0x000C3D70
 	UINT             count;         // 0x04, players found
 	D3DVECTOR        positions[4];  // 0x08
-	// Layout: stand-in (float speeds declared as DWORDs and copied through a cast)
-	DWORD            speeds[4];     // 0x38, the speeds of the players as raw words
+	float            speeds[4];     // 0x38, the speeds of the players
 	PlayerAngles angles[4];     // 0x48
 	float            directions[4][4]; // 0x78, (0, 0, 1) turned by the angles
 	int              angle;         // 0xB8, heading of the direction at g_playerDirection

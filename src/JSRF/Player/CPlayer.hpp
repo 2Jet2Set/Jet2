@@ -231,9 +231,20 @@ struct PlayerMoveStats {
 	float flatSkateSpeed;  // 0x08
 	float skateAccel;      // 0x0C
 	float maxSkateSpeed;   // 0x10
-	BYTE  pad_0x14[0x58 - 0x14];
+	BYTE  pad_0x14[0x18 - 0x14];
+	int   uphillMaxSlope;        // slope above which the speed is cut (ApproachTargetSpeed)
+	float uphillSpeedLoss;
+	int   uphillStartSlope;      // slope above which the speed starts to be cut
+	int   downhillMaxSlope;
+	float downhillSpeedGain;
+	int   downhillStartSlope;
+	BYTE  pad_0x30[0x58 - 0x30];
 	int   angleLimit;        // angle limit (PlayerStats 0x100)
-	BYTE  pad_0x5C[0x88 - 0x5C];
+	float turnBase;
+	float turnSpread;
+	float boostTurnBase;
+	float boostTurnSpread;
+	BYTE  pad_0x6C[0x88 - 0x6C];
 	float stepDistance;    // step distance and contact radius (PlayerStats 0x130)
 	float wallProbe[2]; // two floats: the sideways probe (PlayerStats 0x134) and the wall offset (0x138)
 	float railSearchRadius; // radius of the rail and wall search (PlayerStats 0x13C)
@@ -333,7 +344,7 @@ struct CPlayer : CPlayerBase {
 	TagQuery  tagQuery; // 0x2B4
 	struct PortalMember * portalMember; // 0x2D0
 	struct PlaneRegionMember * planeRegionMember; // 0x2D4
-	struct BoxRegionMember * boxRegionMember; // 0x2D8
+	struct BoxAreaMember * boxRegionMember; // 0x2D8
 	int       talking; // 0x2DC
 	int       talkCharacter; // 0x2E0
 	int       talkPrompt; // 0x2E4

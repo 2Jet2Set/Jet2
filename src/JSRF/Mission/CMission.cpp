@@ -1736,14 +1736,14 @@ void CMission::playTalkEvent_1() {
 		}
 		D3DVECTOR translation;
 		PushMatrix();
-		LoadMatrix((float *)((BYTE *)missionBin->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8));
+		LoadMatrix((float *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8));
 		TransformVertex(&translation.x, NULL);
 		PopMatrix();
 		state->TurnTowards(&translation, 7, 0);
 	}
 	new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, currentBlockingCmd->args[0].i,
-		((TalkCharacter *)((BYTE *)missionBin->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter)))->event,
-		(float *)((BYTE *)missionBin->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8),
+		((TalkCharacter *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter)))->event,
+		(float *)((BYTE *)layout->talkCharacters.offset.p + currentBlockingCmd->args[1].i * sizeof(TalkCharacter) + 8),
 		yesNoResponses);
 	OpenBars(0);
 	setManyPlayerStateFieldsToOne();
@@ -5144,8 +5144,8 @@ void CMission::FillMissionStats(MissionStats * out) {
 		}
 		for (UINT i = 0; i < 4; i++) {
 			for (UINT j = 0; j < 8; j++) {
-				out->itemWeights0[i * 8 + j] = layout->playerItemWeights[i * 8 + j];
-				out->itemWeights2[i * 8 + j] = layout->playerItemWeights[0x20 + i * 8 + j];
+				out->itemWeightsWithCamera[i][j] = layout->playerItemWeights[i * 8 + j];
+				out->itemWeightsWithoutCamera[i][j] = layout->playerItemWeights[0x20 + i * 8 + j];
 			}
 		}
 		out->pauseOptions = &pauseOptions;

@@ -30,31 +30,8 @@ struct PlayerStateEntry {
 	UINT  flags;     // 0x2C: 1, 2, 0x40 turn bookkeeping; 4, 8 mirror the state; 0x10, 0x20 unmirror; 0x100
 };
 
-// PlayerStats displaced by invincible * 0x98 (the movement block the player is using), read at
-// the absolute offsets the code of ApproachTargetSpeed and UpdateSkate uses
-// Layout: stand-in (a padded view cast over PlayerStats at a byte offset for fields the move block should declare)
-struct MoveRowView {
-	BYTE  pad_0x00[0xAC];
-	float boostSpeed;      // 0xAC
-	float flatSkateSpeed;  // 0xB0
-	float skateAccel;      // 0xB4
-	float maxSkateSpeed;   // 0xB8
-	BYTE  pad_0xBC[4];
-	int   uphillMaxSlope;        // slope above which the speed is cut (ApproachTargetSpeed)
-	float uphillSpeedLoss;
-	int   uphillStartSlope;        // slope above which the speed starts to be cut
-	int   downhillMaxSlope;
-	float downhillSpeedGain;
-	int   downhillStartSlope;
-	BYTE  pad_0xD8[0x100 - 0xD8];
-	int   turnLimit;       // angle limit of the turn (the move block's +0x58)
-	float turnBase;
-	float turnSpread;
-	float boostTurnBase;
-	float boostTurnSpread;
-};
-// Layout: stand-in (the move block reached by a byte offset with a bare 0x98 stride instead of indexing stats->move)
-#define MOVEROW(p) ((MoveRowView *)((BYTE *)(p)->stats + (p)->invincible * 0x98))
+// The movement block the player is using (PlayerStats::move[invincible])
+#define MOVEROW(p) (&(p)->stats->move[(p)->invincible])
 
 // Each state has the normal variant and the one for the mirrored player (mirrored)
 struct PlayerStatePair {

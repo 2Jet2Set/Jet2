@@ -313,11 +313,11 @@ void CScatterEffect_MAYBE::TryStart() {
 			this->lastVariant = this->variant;
 			this->TurnToPlayerSide(g_playerSnapshot->angles[this->nearest].y);
 			if (this->variant == 3) {
-				this->speed = *(float *)&g_playerSnapshot->speeds[this->nearest] * 3.5f;
+				this->speed = g_playerSnapshot->speeds[this->nearest] * 3.5f;
 			} else if (this->variant == 4) {
-				this->speed = *(float *)&g_playerSnapshot->speeds[this->nearest] * 3.2f;
+				this->speed = g_playerSnapshot->speeds[this->nearest] * 3.2f;
 			} else {
-				this->speed = *(float *)&g_playerSnapshot->speeds[this->nearest] * 1.1f;
+				this->speed = g_playerSnapshot->speeds[this->nearest] * 1.1f;
 			}
 			if (this->speed < 0.23148148f) {
 				this->speed = 0.23148148f;
@@ -532,9 +532,8 @@ int CScatterEffect_MAYBE::GetVisibility(Progress * object) {
 
 // Address: 0x000C2AA0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 BOOL CScatterEffect_MAYBE::IsTriggered() {
-	float strength = *(float *)&g_playerSnapshot->speeds[this->nearest];
+	float strength = g_playerSnapshot->speeds[this->nearest];
 	if (strength == 0.0f) {
 		return FALSE;
 	}

@@ -139,7 +139,7 @@ int CPlayer::Accelerate() {
 
 // Address: 0x000A0B30
 // Status: matching
-// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, and the parameter block read as floats at a bare index through a cast)
+// Quality: stand-in (the parameter block read as floats at a bare index through a cast)
 // The speed is read into a local for animationSpeed: VC7 then recomputes target -
 // speed there (fld st(1); fsub) instead of keeping the difference of the step
 // in a stack slot.
@@ -286,7 +286,7 @@ int CPlayer::SkateStepAfterContact_MAYBE() {
 
 // Address: 0x000A0F10
 // Status: matching
-// Quality: stand-in (the move block reached through the MOVEROW byte-offset view, the parameter block read at bare indices through casts, members passed as vectors through casts, and gotos that only shape the code)
+// Quality: stand-in (the parameter block read at bare indices through casts, members passed as vectors through casts, and gotos that only shape the code)
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;
@@ -327,7 +327,7 @@ void CPlayer::UpdateSkate() {
 			PopMatrix();
 			target = ATan(local.x, local.z);
 			difference = AngleDiff(target, this->angleY);
-			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, 0x71C);
 			if (!IsTurnOverLimit()) {
 				this->turningAround_MAYBE = 0;
@@ -354,7 +354,7 @@ void CPlayer::UpdateSkate() {
 		PopMatrix();
 		target = ATan(local.x, local.z);
 		difference = AngleDiff(target, this->angleY);
-		SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+		SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 		this->angleY = TurnAngle(this->angleY, target, 0x71C);
 		ApproachTargetSpeed();
 		if (this->animationLocked == 0) {
@@ -480,7 +480,7 @@ void CPlayer::UpdateSkate() {
 				target = FollowTagOutline(this->angleY);
 			}
 			difference = AngleDiff(target, this->angleY);
-			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, (int)(turn * 1820.0f));
 			if (!IsTurnOverLimit()) {
 				this->turningAround_MAYBE = 0;

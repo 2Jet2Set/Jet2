@@ -85,7 +85,7 @@ void CChoiceBox::Exec0Default() {
 		break;
 	case 1:
 		if (!this->ShowMissingPad() && mission != NULL) {
-			if (((CMission *)mission)->missionBin->multiPadSession_MAYBE == 0) {
+			if (((CMission *)mission)->layout->multipleControllers == 0) {
 				this->ReadChoiceInput();
 			} else {
 				this->ReadChoiceAnyPad();
@@ -432,7 +432,7 @@ void CChoiceBox::ReadChoiceInput() {
 BOOL CChoiceBox::ShowMissingPad() {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
-		if (((CMission *)mission)->missionBin->multiPadSession_MAYBE == 0) {
+		if (((CMission *)mission)->layout->multipleControllers == 0) {
 			if (g_inputs[g_activeController_MAYBE].connected == 0) {
 				showReconnectNMessage(g_activeController_MAYBE);
 				this->state = 2;
