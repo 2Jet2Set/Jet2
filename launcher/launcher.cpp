@@ -459,7 +459,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 130, 224, 20, ID_FULLSCREEN);
 	control(L"STATIC", L"Update rate", 0, 16, 167, 100, 20, 0);
 	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 164, 224, 300, ID_LOGIC);
-	control(L"STATIC", L"Frames per second. Game speed stays the same.", 0,
+	control(L"STATIC", L"Logic ticks per second, one frame each. Game speed is unchanged.", 0,
 	        120, 192, 224, 34, 0);
 	control(L"STATIC", L"Start in", 0, 16, 239, 100, 20, 0);
 	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 236, 224, 400, ID_START);
