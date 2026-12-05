@@ -21,6 +21,13 @@ void CPlayer::UpdateSkateMove() {
 	}
 	int kind = FindPriorityContact(&first, &second);
 	angle = 0;
+	// the steps since the skate began, for the rail search of MoveStep (PlayerTickRailWait)
+	PlayerTickState * tick = PlayerTickOf(this);
+	if (tick->skated == 0) {
+		tick->skateSteps = 0.0f;
+	}
+	tick->skateSteps += g_playerStep;
+	tick->skated = 2;
 	int turn = MoveStep(&angle, NULL);
 	if ((UINT)CountSetEntries() >= 3) {
 		EnterDrop();
