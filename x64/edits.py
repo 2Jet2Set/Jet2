@@ -277,7 +277,8 @@ EDITS = {
     ],
 }
 
-# The port's own hooks in Jet2's sources, for both builds (x64 and tools/build_x86.py): what a test needs.
+# The port's own hooks in Jet2's sources, for both builds (x64 and tools/build_x86.py): what a test needs, and the fixes
+# a PC needs whatever the mode (a thing the Xbox, with one core and its own addresses, never ran into).
 HOOKS = {
     # The port's test hook, host/start.cpp: with JSRF_AUTO=1 the event scenes end at once and the text boxes that a
     # press moves on are moved on, as if A were pressed each tick (tools/test.py). The scenes also end when start is held
@@ -306,5 +307,13 @@ HOOKS = {
         ('''			if (g_inputs[0].pressedButtonMask & 4) {
 				this->AdvanceLine();''', '''			if (HostAutoSkip() || (g_inputs[0].pressedButtonMask & 4)) {
 				this->AdvanceLine();'''),
+    ],
+    # The fixes a PC needs in both builds: on the Xbox they could not happen, or did nothing.
+    # A cubic curve's point at 0 is a copy of 16 bytes at its key descriptor (the descriptor's addresses, read as
+    # floats): on the Xbox, whose addresses are below 64 MB, that is 0 to within 1e-36; on a PC an address can be any
+    # float, and the first frame of a jump (AirborneState) or a blend took it as a point. The origin, as the Xbox's.
+    'MUSASHI/LinearCurve.cpp': [
+        ('\t\tCopyVector16((float *)out, (const float *)this->keys);',
+         '\t\tstatic const __declspec(align(16)) float origin[4] = { 0 };\n\t\tCopyVector16((float *)out, origin);'),
     ],
 }
