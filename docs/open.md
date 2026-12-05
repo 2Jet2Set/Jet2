@@ -298,10 +298,11 @@ original had it, a size the code returns can be written as the sum it is (AC3Get
 - **Names.** `_MAYBE` marks a name the code doesn't settle, in identifiers and file names. Each goes when evidence
   settles it.
 - **Aliases.** `src/JSRF/aliases.asm` gives second names to bodies the linker folded, which the units declare
-  separately, each for a reason: the folded getters (GetFirstDWORDMember and GetSecondDWORDMember), the Nop*Arg family
-  and the other one-instruction bodies (IsSphereInView_MAYBE, IsInRange_MAYBE, methodReturn0, `_NoOp`), the QueryInterface
-  copies of the class factories, `_CallMemberFunction0`, the `std::string` and `logic_error` names,
-  DeleteCarGroupCars and AddCarToGroup, Clear, CGridCursor::SetState, resetDiffuseVertexData (its caller pushes an
+  separately, each for a reason: the folded getters (GetFirstDWORDMember and GetSecondDWORDMember), the empty and
+  one-instruction bodies that each caller's class declares as its own member (the managers' SetMember* functions,
+  CDrawFactory's empty parts, CMGameGL::ReleaseStateBlocks_MAYBE, CPathEnemy::CanStand_MAYBE, IsInRange_MAYBE, `_NoOp`),
+  the QueryInterface copies of the class factories, `_CallMemberFunction0`, the `std::string` and `logic_error` names,
+  AddCarToGroup, Clear, CGridCursor::SetState, resetDiffuseVertexData (its caller pushes an
   argument the definition doesn't take), SetWindowEffectState (its third argument runs into
   CMissionWindow::SetEffectPart), and heap.c's Rtl critical section pointers (the `dllimport` form changes
   RtlAllocateHeap). 0x113E90 reaches the graffiti soul list's head through 0x43700, which lies in the list's own object
