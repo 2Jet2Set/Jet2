@@ -10,6 +10,7 @@
 #include <string.h>
 #include <math.h>
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 #ifndef ASM2C_HELPERS
 #define ASM2C_HELPERS
 #define U32(x) ((uint32_t)(uintptr_t)(x))
@@ -719,10 +720,10 @@ void __fastcall LookAt(float *p0, float *p1, int p2) {
 	_mm_store_ss((float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 2u * 4u ) ))), xmm1); // movss [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (2 * 4)], xmm1
 	_mm_store_ss((float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 1u * 4u ) ))), xmm2); // movss [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (1 * 4)], xmm2
 	xmm0 = _mm_add_ss(xmm0, xmm2);                                         // addss xmm0, xmm2
-	xmm0 = _mm_move_ss(xmm0, _mm_rsqrt_ss(xmm0));                          // rsqrtss xmm0, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRsqrtSS(xmm0));                          // rsqrtss xmm0, xmm0
 	ffa = _mm_cvtss_f32(xmm0); ffb = MF((( U32(&g_fThrees) )));            // comiss xmm0, [?g_fThrees@@3QBMB]
 	if (ffa > ffb) goto L_above_ten_thirds;                                // ja above_ten_thirds
-	xmm2 = _mm_move_ss(xmm2, _mm_rcp_ss(xmm0));                            // rcpss xmm2, xmm0
+	xmm2 = _mm_move_ss(xmm2, PiiiRcpSS(xmm0));                            // rcpss xmm2, xmm0
 	xmm1 = _mm_move_ss(xmm1, xmm0);                                        // movss xmm1, xmm0
 	_mm_store_ss((float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))), xmm2); // movss [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)], xmm2
 	xmm0 = _mm_mul_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 2u * 4u ) ))))); // mulss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (2 * 4)]
@@ -746,7 +747,7 @@ void __fastcall LookAt(float *p0, float *p1, int p2) {
 	xmm0 = _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 3u * 4u ) )))); // movss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (3 * 4)]
 	xmm0 = _mm_add_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 2u * 4u ) ))))); // addss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (2 * 4)]
 	xmm0 = _mm_add_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 1u * 4u ) ))))); // addss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (1 * 4)]
-	xmm0 = _mm_move_ss(xmm0, _mm_rsqrt_ss(xmm0));                          // rsqrtss xmm0, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRsqrtSS(xmm0));                          // rsqrtss xmm0, xmm0
 	xmm1 = _mm_move_ss(xmm1, xmm0);                                        // movss xmm1, xmm0
 	xmm0 = _mm_mul_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 1u * 4u ) ))))); // mulss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (1 * 4)]
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)]
@@ -769,8 +770,8 @@ void __fastcall LookAt(float *p0, float *p1, int p2) {
 	goto L_after_sqrt_check;                                               // jmp after_sqrt_check
 L_above_ten_thirds:;
 	xmm1 = _mm_add_ss(xmm1, xmm2);                                         // addss xmm1, xmm2
-	xmm0 = _mm_move_ss(xmm0, _mm_rsqrt_ss(xmm1));                          // rsqrtss xmm0, xmm1
-	xmm2 = _mm_move_ss(xmm2, _mm_rcp_ss(xmm0));                            // rcpss xmm2, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRsqrtSS(xmm1));                          // rsqrtss xmm0, xmm1
+	xmm2 = _mm_move_ss(xmm2, PiiiRcpSS(xmm0));                            // rcpss xmm2, xmm0
 	xmm1 = _mm_move_ss(xmm1, xmm0);                                        // movss xmm1, xmm0
 	_mm_store_ss((float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))), xmm2); // movss [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)], xmm2
 	xmm0 = _mm_mul_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 1u * 4u ) ))))); // mulss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (1 * 4)]
@@ -794,7 +795,7 @@ L_above_ten_thirds:;
 	xmm0 = _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 3u * 4u ) )))); // movss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (3 * 4)]
 	xmm0 = _mm_add_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 2u * 4u ) ))))); // addss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (2 * 4)]
 	xmm0 = _mm_add_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 1u * 4u ) ))))); // addss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (1 * 4)]
-	xmm0 = _mm_move_ss(xmm0, _mm_rsqrt_ss(xmm0));                          // rsqrtss xmm0, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRsqrtSS(xmm0));                          // rsqrtss xmm0, xmm0
 	xmm1 = _mm_move_ss(xmm1, xmm0);                                        // movss xmm1, xmm0
 	xmm0 = _mm_mul_ss(xmm0, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 2u * 4u ) ))))); // mulss xmm0, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (2 * 4)]
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)]
@@ -1121,7 +1122,7 @@ void __cdecl InverseMatrix() {
 	eax = M32((( eax )));                                                  // mov eax, [eax]
 	xmm7 = _mm_setzero_ps();                                               // xorps xmm7, xmm7
 	xmm0 = _mm_loadu_ps((const float *)P((( eax + 0u * 16u ))));           // movaps xmm0, [eax + 0 * 16]
-	xmm1 = _mm_move_ss(xmm1, _mm_rcp_ss(xmm0));                            // rcpss xmm1, xmm0
+	xmm1 = _mm_move_ss(xmm1, PiiiRcpSS(xmm0));                            // rcpss xmm1, xmm0
 	xmm1 = _mm_shuffle_ps(xmm1, xmm1, (0u));                               // shufps xmm1, xmm1, 0
 	xmm0 = _mm_mul_ps(xmm0, xmm1);                                         // mulps xmm0, xmm1
 	xmm0 = _mm_move_ss(xmm0, xmm1);                                        // movss xmm0, xmm1 ; discard multiplication?
@@ -1149,7 +1150,7 @@ void __cdecl InverseMatrix() {
 	_mm_storeu_ps((float *)P((( eax + 3u * 16u ))), xmm1);                 // movaps [eax + 3 * 16], xmm1
 	xmm0 = _mm_loadu_ps((const float *)P((( eax + 1u * 16u ))));           // movaps xmm0, [eax + 1 * 16]
 	xmm0 = _mm_shuffle_ps(xmm0, xmm0, (225u));                             // shufps xmm0, xmm0, 0e1h
-	xmm1 = _mm_move_ss(xmm1, _mm_rcp_ss(xmm0));                            // rcpss xmm1, xmm0
+	xmm1 = _mm_move_ss(xmm1, PiiiRcpSS(xmm0));                            // rcpss xmm1, xmm0
 	xmm1 = _mm_shuffle_ps(xmm1, xmm1, (0u));                               // shufps xmm1, xmm1, 0
 	xmm0 = _mm_mul_ps(xmm0, xmm1);                                         // mulps xmm0, xmm1
 	xmm0 = _mm_move_ss(xmm0, xmm1);                                        // movss xmm0, xmm1 ; discard multiplication?
@@ -1184,7 +1185,7 @@ void __cdecl InverseMatrix() {
 	_mm_storeu_ps((float *)P((( eax + 1u * 16u ))), xmm0);                 // movaps [eax + 1 * 16], xmm0
 	xmm0 = _mm_loadu_ps((const float *)P((( eax + 2u * 16u ))));           // movaps xmm0, [eax + 2 * 16]
 	xmm0 = _mm_shuffle_ps(xmm0, xmm0, (198u));                             // shufps xmm0, xmm0, 0c6h
-	xmm1 = _mm_move_ss(xmm1, _mm_rcp_ss(xmm0));                            // rcpss xmm1, xmm0
+	xmm1 = _mm_move_ss(xmm1, PiiiRcpSS(xmm0));                            // rcpss xmm1, xmm0
 	xmm1 = _mm_shuffle_ps(xmm1, xmm1, (0u));                               // shufps xmm1, xmm1, 0
 	xmm0 = _mm_mul_ps(xmm0, xmm1);                                         // mulps xmm0, xmm1
 	xmm0 = _mm_move_ss(xmm0, xmm1);                                        // movss xmm0, xmm1 ; discard multiplication?

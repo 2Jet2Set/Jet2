@@ -1,7 +1,8 @@
 /* x64 versions of the functions of Jet2's MUSASHI/DeviceLights.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 
-static inline float RcpSS(float x) { return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x))); }
+static inline float RcpSS(float x) { return _mm_cvtss_f32(PiiiRcpSS(_mm_set_ss(x))); }
 
 // Address: 0x00153180
 // Does the sphere (centre and radius) reach into the range of the point light?

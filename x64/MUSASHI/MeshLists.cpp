@@ -7,6 +7,7 @@
 #include <string.h>
 #include <math.h>
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 #ifndef ASM2C_HELPERS
 #define ASM2C_HELPERS
 #define U32(x) ((uint32_t)(uintptr_t)(x))
@@ -1364,7 +1365,7 @@ L_L15D125:;
 	xmm6 = _mm_mul_ss(xmm6, xmm3);                                         // mulss xmm6, xmm3
 	xmm4 = _mm_add_ss(xmm4, xmm5);                                         // addss xmm4, xmm5
 	xmm4 = _mm_add_ss(xmm4, xmm6);                                         // addss xmm4, xmm6
-	xmm4 = _mm_move_ss(xmm4, _mm_rsqrt_ss(xmm4));                          // rsqrtss xmm4, xmm4
+	xmm4 = _mm_move_ss(xmm4, PiiiRsqrtSS(xmm4));                          // rsqrtss xmm4, xmm4
 	xmm1 = _mm_mul_ss(xmm1, xmm4);                                         // mulss xmm1, xmm4
 	xmm2 = _mm_mul_ss(xmm2, xmm4);                                         // mulss xmm2, xmm4
 	xmm3 = _mm_mul_ss(xmm3, xmm4);                                         // mulss xmm3, xmm4

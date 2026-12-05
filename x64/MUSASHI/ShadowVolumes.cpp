@@ -1,5 +1,6 @@
 /* x64 versions of the functions of Jet2's MUSASHI/ShadowVolumes.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 
 // The two triangles that join the edge (a, b) to the same edge on the vertices behind it (index + 1), as the
 // original writes them: the words a | b << 16 and that plus one, then rotated and plus one.
@@ -99,7 +100,7 @@ void __fastcall SetLightVector(const float * vector, const float * matrix, float
 	float x = matrix[0] * vector[0] + matrix[1] * vector[1] + matrix[2] * vector[2];
 	float y = matrix[4] * vector[0] + matrix[5] * vector[1] + matrix[6] * vector[2];
 	float z = matrix[8] * vector[0] + matrix[9] * vector[1] + matrix[10] * vector[2];
-	float s = _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x * x + y * y + z * z))) * length;
+	float s = _mm_cvtss_f32(PiiiRcpSS(_mm_set_ss(x * x + y * y + z * z))) * length;
 	g_lightVector[0] = x * s;
 	g_lightVector[1] = y * s;
 	g_lightVector[2] = z * s;

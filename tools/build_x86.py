@@ -2,7 +2,7 @@
 x64 port changes from what does not). Jet2's game, MUSASHI and CRI are compiled by the XDK's VC7 and MASM 6.15 with
 the flags Jet2 gives each unit, as the Xbox's executable was, with none of the x64 port's rewrites (x64/): its tree
 in build/x86/src is Jet2's with the few of the port's own files of src/ that a PC needs (authentic()) laid over it,
-and the port's hooks (x64/edits.py HOOKS). The host
+and the port's hooks (x64/edits.py HOOKS); its rcpss and rsqrtss give the Pentium III's (piii()). The host
 layer is host/ compiled for x86, with host/x86's assembly. build.py calls build() after the x64 build."""
 import hashlib
 import json
@@ -38,6 +38,39 @@ def run(env, args, **kw):
     return subprocess.run([exe, *args[1:]], env=env, capture_output=True, text=True, errors='replace', **kw)
 
 
+# rcpss and rsqrtss of Jet2's assembly: the Pentium III's estimates, which the CPU's own differ from on an AMD. Each is
+# a call of host/x86/piii.asm (tools/piii_tables.py) with the source's dword on the stack above the destination,
+# saved whole, whose low lane it writes; lea moves esp and keeps the flags, as the instruction does.
+PIII_INSTRUCTION = re.compile(r'^([ \t]*)(rcpss|rsqrtss)[ \t]+(xmm[0-7])[ \t]*,[ \t]*([^;\r\n]*?)[ \t]*(\r?)$', re.M)
+PIII_DECLARATIONS = 'extern "C" void __cdecl PiiiRcpInplace(void); extern "C" void __cdecl PiiiRsqrtInplace(void);   // host/x86/piii.asm\n'
+
+
+def piii(rel, text):
+    asm = rel.endswith('.asm')
+
+    def call(m):
+        pad, op, dest, src, cr = m.groups()
+        name = ('_' if asm else '') + ('PiiiRcpInplace' if op == 'rcpss' else 'PiiiRsqrtInplace')
+        if re.fullmatch(r'xmm[0-7]', src):
+            store = [f'movss dword ptr [esp], {src}']
+        else:
+            # esp is 24 lower when the source is read (the 20 below and eax pushed)
+            src = re.sub(r'\[esp(?:\s*\+\s*(\w+))?\]',
+                         lambda e: f'[esp+{int(e.group(1) or "0", 0) + 24}]', src)
+            store = ['push eax', f'mov eax, {src}', 'mov [esp+4], eax', 'pop eax']
+        lines = ['lea esp, [esp-20]', f'movups [esp+4], {dest}', *store, f'call {name}', f'movups {dest}, [esp+4]',
+                 'lea esp, [esp+20]']
+        return f'{cr}\n'.join(f'{pad}{l}' for l in lines) + cr
+
+    out, n = PIII_INSTRUCTION.subn(call, text)
+    if not n:
+        return text
+    if asm:
+        return re.sub(r'^([ \t]*\.xmm[ \t]*\r?\n)', r'\1\textern _PiiiRcpInplace:near\n\textern _PiiiRsqrtInplace:near\n',
+                      out, count=1, flags=re.M)
+    return PIII_DECLARATIONS + out
+
+
 def hooks(port):
     scope = {}
     exec(compile((port / 'x64/edits.py').read_text(encoding='utf-8'), 'x64/edits.py', 'exec'), scope)
@@ -67,6 +100,8 @@ def sync_shadow(b, shadow):
                         sys.exit(f'x64/edits.py HOOKS: {rel} has {text.count(old)} of {old!r}, not one')
                     text = text.replace(old, new)
                 data = text.encode('latin-1')
+            if base == jet2 and path.suffix in ('.cpp', '.asm') and (b'rcpss' in data or b'rsqrtss' in data):
+                data = piii(rel, data.decode('latin-1')).encode('latin-1')
             to = shadow / rel
             if to.exists() and to.read_bytes() == data:
                 continue
