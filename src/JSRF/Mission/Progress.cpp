@@ -25,7 +25,7 @@ written once as a inline helper.
 #include <string.h>
 #include "../Effect/CLensFlare.hpp"
 #include "../Files/SaveData.hpp"
-#include "../../MUSASHI/MMatrix.hpp"
+#include "../../MUSASHI/MMath.hpp"
 #include "../Effect/LightStack.hpp"
 #include "../CMusashi.hpp"
 #include "../Core/CTextureSlots.hpp"
@@ -853,7 +853,6 @@ void Progress::DrawMeshesAt(ProgressMatrix * matrices, int function) {
 
 // Address: 0x00047C30
 // Status: matching
-// Quality: stand-in (the translation row copied as four words through casts; float assignments and a D3DVECTOR4 copy give other code)
 // As DrawFlat with the matrices given and the draw function at 0x64.
 void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 	ProgressMesh * meshes = this->meshes;
@@ -875,10 +874,7 @@ void Progress::DrawFlatAt(ProgressMatrix * matrices) {
 		if (meshes->colouredEntry != 0) {
 			LoadMatrix(matrices[i].m);
 			float t[4];
-			((DWORD *)t)[0] = ((DWORD *)matrices[i].m)[12];
-			((DWORD *)t)[1] = ((DWORD *)matrices[i].m)[13];
-			((DWORD *)t)[2] = ((DWORD *)matrices[i].m)[14];
-			((DWORD *)t)[3] = ((DWORD *)matrices[i].m)[15];
+			v4Copy(t, &matrices[i].m[12]);
 			t[2] += this->height;
 			SetTranslate(t);
 			(this->*drawEntry)(meshes->colouredEntry);
@@ -1228,7 +1224,6 @@ void Progress::DrawMode0(Motion * anim, float frame) {
 
 // Address: 0x00048690
 // Status: matching
-// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 1: unlit, texture stage 1 from stage1Key with the operation
 // stage1Operation and constant colour stage1Colour (alpha raised by stage1AlphaOffset), through
 // the device or, with flag 0x40, the vertex shader context at CMusashi 0x530.
@@ -1249,10 +1244,7 @@ void Progress::DrawMode1(Motion * anim, float frame) {
 	}
 	g_pMGameGLInterface->SetAddressMode(1, FALSE);
 	float colour[4];
-	((DWORD *)colour)[0] = ((DWORD *)&this->stage1Colour)[0];
-	((DWORD *)colour)[1] = ((DWORD *)&this->stage1Colour)[1];
-	((DWORD *)colour)[2] = ((DWORD *)&this->stage1Colour)[2];
-	((DWORD *)colour)[3] = ((DWORD *)&this->stage1Colour)[3];
+	v4Copy(colour, &this->stage1Colour);
 	colour[3] += this->stage1AlphaOffset;
 	if (!(this->flags & 0x40)) {
 		if (this->entryList->SetTextureTransformKind(1, 4) >= 0) {
@@ -1330,7 +1322,6 @@ void Progress::DrawMode2(Motion * anim, float frame) {
 
 // Address: 0x000489E0
 // Status: matching
-// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 3 and 4: through a vertex shader context of shaderIndex (4 with
 // texture stage 1 for kind 4, else 8 when lit, else 0), each part of
 // secondMesh with its material colour and texture.
@@ -1362,10 +1353,7 @@ void Progress::DrawMode3(Motion * anim, float frame) {
 		}
 		if (context->SelectShader() >= 0) {
 			float colour[4];
-			((DWORD *)colour)[0] = ((DWORD *)&this->stage1Colour)[0];
-			((DWORD *)colour)[1] = ((DWORD *)&this->stage1Colour)[1];
-			((DWORD *)colour)[2] = ((DWORD *)&this->stage1Colour)[2];
-			((DWORD *)colour)[3] = ((DWORD *)&this->stage1Colour)[3];
+			v4Copy(colour, &this->stage1Colour);
 			colour[3] += this->stage1AlphaOffset;
 			context->SetShaderConstant(0, g_colourShaderConstants, 1);
 			context->SetShaderConstant(2, colour, 1);
@@ -1674,7 +1662,6 @@ void Progress::DrawAtMode0(Progress * other) {
 
 // Address: 0x000498B0
 // Status: matching
-// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 2 entry 1: as DrawMode1 at the matrices of another Progress
 // (vertex shader context at CMusashi 0x524).
 void Progress::DrawAtMode1(Progress * other) {
@@ -1692,10 +1679,7 @@ void Progress::DrawAtMode1(Progress * other) {
 	}
 	g_pMGameGLInterface->SetAddressMode(1, FALSE);
 	float colour[4];
-	((DWORD *)colour)[0] = ((DWORD *)&this->stage1Colour)[0];
-	((DWORD *)colour)[1] = ((DWORD *)&this->stage1Colour)[1];
-	((DWORD *)colour)[2] = ((DWORD *)&this->stage1Colour)[2];
-	((DWORD *)colour)[3] = ((DWORD *)&this->stage1Colour)[3];
+	v4Copy(colour, &this->stage1Colour);
 	colour[3] += this->stage1AlphaOffset;
 	if (!(this->flags & 0x40)) {
 		if (this->entryList->SetTextureTransformKind(1, 4) >= 0) {
@@ -1747,7 +1731,6 @@ void Progress::DrawAtMode2(Progress * other) {
 
 // Address: 0x00049B20
 // Status: matching
-// Quality: stand-in (the colour copied as four words through casts; a D3DVECTOR4 copy gives other code)
 // Draw table 2 entries 3 and 4: as DrawMode3 at the matrix of another
 // Progress, without the matrix constants.
 void Progress::DrawAtMode3(Progress * other) {
@@ -1778,10 +1761,7 @@ void Progress::DrawAtMode3(Progress * other) {
 		if (context->SelectShader() >= 0) {
 			ProgressMeshPart * part = this->secondMesh->parts;
 			float colour[4];
-			((DWORD *)colour)[0] = ((DWORD *)&this->stage1Colour)[0];
-			((DWORD *)colour)[1] = ((DWORD *)&this->stage1Colour)[1];
-			((DWORD *)colour)[2] = ((DWORD *)&this->stage1Colour)[2];
-			((DWORD *)colour)[3] = ((DWORD *)&this->stage1Colour)[3];
+			v4Copy(colour, &this->stage1Colour);
 			colour[3] += this->stage1AlphaOffset;
 			context->SetShaderConstant(2, colour, 1);
 			for (UINT j = 0; j < this->secondMesh->partCount; j++) {

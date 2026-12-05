@@ -89,6 +89,9 @@ void        __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v);
 	 ((DWORD *)(out))[1] = ((DWORD *)(v))[1], \
 	 ((DWORD *)(out))[2] = ((DWORD *)(v))[2])
 
+// Copies a four-float vector (a colour, a matrix row) as four words, the same way
+#define v4Copy(out, v) 	(((DWORD *)(out))[0] = ((DWORD *)(v))[0], 	 ((DWORD *)(out))[1] = ((DWORD *)(v))[1], 	 ((DWORD *)(out))[2] = ((DWORD *)(v))[2], 	 ((DWORD *)(out))[3] = ((DWORD *)(v))[3])
+
 // Copies a matrix as sixteen words, the same way
 #define mCopy(out, m) \
 	(((DWORD *)(out))[0] = ((DWORD *)(m))[0], ((DWORD *)(out))[1] = ((DWORD *)(m))[1], \

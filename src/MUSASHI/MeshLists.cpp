@@ -2075,7 +2075,6 @@ void __stdcall CBufferEntryList::InterpolateEntries(BufferEntry * from, BufferEn
 // read of its vtable is free to come ahead of the store that clears `data`, as in the original;
 // read out of the entry inside the function it could, and the store stays in front. `source`
 // advances ahead of `data` in both loops.
-// Quality: stand-in (the float positions and directions are copied as DWORD words at raw byte offsets in countdown loops)
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
 static __forceinline void copyBlockBack(CVertexBuffer * buffer, BufferEntry * entry) {
 	UINT stride = buffer->GetBufferProperty(2);
@@ -2084,7 +2083,7 @@ static __forceinline void copyBlockBack(CVertexBuffer * buffer, BufferEntry * en
 	HRESULT hr = buffer->LockVertices(&data, 0);
 	if (hr >= 0) {
 		DWORD flags = buffer->GetBufferProperty(1);
-		const DWORD * source;
+		const BYTE * source;
 		if (flags & 0x10) {
 			int offset;
 			switch (flags & 0xE) {
@@ -2098,24 +2097,18 @@ static __forceinline void copyBlockBack(CVertexBuffer * buffer, BufferEntry * en
 				offset = 0xC;
 				break;
 			}
-			source = (const DWORD *)entry->data;
+			source = (const BYTE *)entry->data;
 			do {
-				((DWORD *)data)[0] = source[0];
-				((DWORD *)data)[1] = source[1];
-				((DWORD *)data)[2] = source[2];
-				*(DWORD *)(data + offset) = *(const DWORD *)((const BYTE *)source + offset);
-				*(DWORD *)(data + offset + 4) = *(const DWORD *)((const BYTE *)source + offset + 4);
-				*(DWORD *)(data + offset + 8) = *(const DWORD *)((const BYTE *)source + offset + 8);
-				source = (const DWORD *)((const BYTE *)source + stride);
+				vCopy(data, source);
+				vCopy(data + offset, source + offset);
+				source += stride;
 				data += stride;
 			} while (--count != 0);
 		} else {
-			source = (const DWORD *)entry->data;
+			source = (const BYTE *)entry->data;
 			do {
-				((DWORD *)data)[0] = source[0];
-				((DWORD *)data)[1] = source[1];
-				((DWORD *)data)[2] = source[2];
-				source = (const DWORD *)((const BYTE *)source + stride);
+				vCopy(data, source);
+				source += stride;
 				data += stride;
 			} while (--count != 0);
 		}

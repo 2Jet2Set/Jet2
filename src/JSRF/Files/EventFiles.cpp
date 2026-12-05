@@ -193,15 +193,13 @@ void FileManager::SetRoboModelFlags() {
 // is stored as the normal
 struct EnemyVertex {
 	D3DVECTOR position;
-	DWORD     normal[3]; // floats, copied as they are
+	D3DVECTOR normal;
 	float     u;
 	float     v;
 };
-void __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
 
 // Address: 0x00028A80
 // Status: matching
-// Quality: stand-in (the normal is three DWORDs filled through casts of the floats)
 // Replaces the normal of every vertex of the sixth model of the enemy 12 by the
 // normalized horizontal direction of its position.
 void FileManager::SetHorizontalNormals() {
@@ -215,9 +213,7 @@ void FileManager::SetHorizontalNormals() {
 		direction.y = 0.0f;
 		direction.z = vertices->position.z;
 		vNormalized(&direction, &direction);
-		vertices->normal[0] = *(DWORD *)&direction.x;
-		vertices->normal[1] = *(DWORD *)&direction.y;
-		vertices->normal[2] = *(DWORD *)&direction.z;
+		vCopy(&vertices->normal, &direction);
 		i++;
 		vertices++;
 	}
