@@ -780,7 +780,7 @@ void Progress::DrawMeshes(ProgressMesh * mesh, int function) {
 // Address: 0x00047A10
 // Status: matching
 // Draws each mesh that has a second buffer at its matrix, raised by height,
-// unlit and untextured. The translation row is copied as raw dwords: copied
+// unlit and untextured. The translation row is copied as words (v4Copy): copied
 // as floats, VC7 adds the height to the matrix element directly instead of
 // reloading the copy. The mesh pointer steps before the counter.
 void Progress::DrawFlat(ProgressMesh * meshes, ProgressMesh * secondMesh_MAYBE) {
@@ -798,10 +798,7 @@ void Progress::DrawFlat(ProgressMesh * meshes, ProgressMesh * secondMesh_MAYBE) 
 		if (meshes->colouredEntry != 0) {
 			LoadMatrix(this->matrices[i].m);
 			float t[4];
-			t[0] = this->matrices[i].m[12];
-			t[1] = this->matrices[i].m[13];
-			t[2] = this->matrices[i].m[14];
-			t[3] = this->matrices[i].m[15];
+			v4Copy(t, &this->matrices[i].m[12]);
 			t[2] += this->height;
 			SetTranslate(t);
 			this->entryList->DrawBufferEntry(meshes->colouredEntry);
@@ -1227,7 +1224,7 @@ void Progress::DrawMode0(Motion * anim, float frame) {
 // Draw table 1: unlit, texture stage 1 from stage1Key with the operation
 // stage1Operation and constant colour stage1Colour (alpha raised by stage1AlphaOffset), through
 // the device or, with flag 0x40, the vertex shader context at CMusashi 0x530.
-// The colour is copied as raw dwords (as in the other draw functions): copied
+// The colour is copied as words with v4Copy (as in the other draw functions): copied
 // as floats, VC7 adds stage1AlphaOffset to stage1Colour.w directly instead of to the copy.
 void Progress::DrawMode1(Motion * anim, float frame) {
 	if (g_lighting != FALSE) {

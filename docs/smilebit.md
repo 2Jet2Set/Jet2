@@ -340,7 +340,10 @@ function returns after it.
   this->sweepTo.y += this->sweepTo.w;` (0xC8500), and the same in 0x15520, 0xCFCE0 and 0x8A1D0. Field by field, the
   compiler carries the float into the arithmetic (`fadd [source]`); a struct assignment copies through a `lea`; and
   an inline function holding the same three statements schedules the code around it differently (0xC8500), so it is a
-  macro.
+  macro. Its siblings copy four words, `v4Copy` (a colour or a matrix row: Progress's draw modes, 0x48690), and
+  sixteen, `mCopy` (a matrix: DeviceLights). Wherever the original copies floats as integer words with the address
+  re-read before each store (the stores may alias the pointer they go through: 0x28A80 writes through a locked vertex
+  pointer), one of the three gives it; a vertex buffer of runtime stride takes them on byte pointers (0x15D2E0).
 - COM methods are `__stdcall`. MUSASHI's matrix stack is `__fastcall` (PopMatrix, PushMatrix 0x11EAF0). VC7 flushes
   deferred argument pops before a `__fastcall` call and not before a `__cdecl` one, which is how the convention shows.
 - A caller that tests `al` after a helper returning BOOL converts the result to BYTE at the call (IsSameIID, 0x176170).
