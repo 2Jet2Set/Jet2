@@ -11,7 +11,7 @@ struct LightSettings {
 	BOOL      partLights;        // set by LightStack::ApplyPartLights
 	D3DCOLOR  lightColour;     // 0x04
 	D3DCOLOR  ambient;         // 0x08
-	DWORD     regionValue_MAYBE;
+	float     regionValue_MAYBE;
 	D3DVECTOR lightDirection1; // 0x10
 	DWORD     unused_0x1C;
 	D3DVECTOR rotationDirection;        // direction the light rotation is built from

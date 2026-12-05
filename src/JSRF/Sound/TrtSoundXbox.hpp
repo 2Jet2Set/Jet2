@@ -62,7 +62,7 @@ extern const struct tWAVEFORMATEX g_pcmStereo22050_16;   // PCM, 2 channels, 220
 
 // Global wrappers: find the sound manager (action id 4) and call it
 extern char g_soundEffectFilepathBuf[];
-extern char * g_pczSoundEffectFilenames[114];   // 57 per language, the Japanese ones second
+extern char * g_pczSoundEffectFilenames[2][57];   // one row per language, the Japanese one second
 char * makeSoundEffectFilepath(int id);
 BOOL   StopSoundOfBank(UINT id, UINT index);
 BOOL   StopSound(int handle);

@@ -15,9 +15,10 @@ frame. The design is that of CSysCameraRegionManager (CSysCameraRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
-// Layout: stand-in (the 0x90-byte volume as an array of bytes; TagVolume is the real type)
+// The same six planes as TagVolume in CSysTagManager.hpp (0x90 bytes)
 struct ExitNameVolume {
-	BYTE box[0x90]; // six points then six normals (TagVolume in CSysTagManager.hpp)
+	D3DVECTOR points[6];  // 0x00
+	D3DVECTOR normals[6]; // 0x48
 };
 
 // What CMission::runNonblockingCmd hands over (0xA0 bytes): the volume, then

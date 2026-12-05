@@ -453,6 +453,10 @@ struct LightZone {     // 0x80 bytes
 	float     scale;       // 0x74, 1 / (outer - inner)
 	DWORD     pad_0x78[2];
 };
+// A sub-region of a visual region (0x90 bytes), tested like the region
+struct StageSubRegion {
+	BYTE      bounds[0x90];
+};
 // A visual region of the stage (0x154 bytes)
 struct StageVisual {
 	BYTE      bounds[0x90];   // 0x00, tested with someVecsDirectionCheck
@@ -640,8 +644,7 @@ struct TalkCharacter {
 };
 // A talk character in the list of CTalkRegistry (0x190 bytes)
 struct TalkCharacterNode {
-	// Layout: stand-in (a TalkEntry list held as void *)
-	void *                entries;      // 0x00, copy of character.entries (TalkEntry)
+	TalkEntry *           entries;      // 0x00, copy of character.entries
 	UINT                  entryCount;   // 0x04
 	TalkCharacter         character;    // 0x08
 	int                   id;           // 0x178

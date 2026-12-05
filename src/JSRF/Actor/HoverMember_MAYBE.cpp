@@ -94,7 +94,7 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->animState = 0;
 	this->animPhase = 0;
 	this->animation = this->file->entries[15];
-	this->turnFrame = 0;
+	this->turnFrame = 0.0f;
 	this->frame = 0.0f;
 	this->turnPoseTime = 0;
 	this->blendFromFrame = 0.0f;
@@ -350,7 +350,7 @@ void CHoverMember_MAYBE::State0() {
 	this->frame = 0.0f;
 	this->turnPoseTime = 0;
 	this->blendFromFrame = 0.0f;
-	this->turnFrame = 0;
+	this->turnFrame = 0.0f;
 	this->fall = 0.0f;
 	this->speed = 0.0f;
 	this->pickupSpawned = 0;

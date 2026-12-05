@@ -23,21 +23,6 @@ struct BarVertex {
 
 #include "../../MUSASHI/CQuadBatch.hpp"
 
-// Slot 9 of the vtable of g_drawFactory: makes the child
-// Layout: stand-in (an interface of nine nameless slots made up to call the draw factory's createChild)
-struct QuadBatchMaker {
-	virtual void __stdcall UnusedSlot_0x00() = 0;
-	virtual void __stdcall UnusedSlot_0x04() = 0;
-	virtual void __stdcall UnusedSlot_0x08() = 0;
-	virtual void __stdcall UnusedSlot_0x0C() = 0;
-	virtual void __stdcall UnusedSlot_0x10() = 0;
-	virtual void __stdcall UnusedSlot_0x14() = 0;
-	virtual void __stdcall UnusedSlot_0x18() = 0;
-	virtual void __stdcall UnusedSlot_0x1C() = 0;
-	virtual void __stdcall UnusedSlot_0x20() = 0;
-	virtual HRESULT __stdcall CreateChild(UINT quads, UINT unused, CQuadBatch * * out) = 0;
-};
-
 struct CScreenBars : CActBase {
 	UINT                 closeFlags;       // 0x44, constructor argument; bit 31 deletes the action after the bars have moved
 	CQuadBatch *  child;          // 0x48

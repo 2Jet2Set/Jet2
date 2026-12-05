@@ -90,13 +90,13 @@ void CRouteWalker::Update() {
 	RotateY(this->owner->angles.y + 0x8000);
 	int i = 0;
 	for (node = this->owner->first; node != NULL; node = node->next) {
-		TransformVertex(&node->origin.x, &((D3DVECTOR *)this->owner->formation)[i].x);
+		TransformVertex(&node->origin.x, &this->owner->formation[i].x);
 		if (node->flags & 0x40) {
 			count++;
 		}
 		i++;
 	}
-	TransformVertex(&this->owner->followPoint.x,&((D3DVECTOR *)this->owner->formation)[this->owner->memberCount].x);
+	TransformVertex(&this->owner->followPoint.x,&this->owner->formation[this->owner->memberCount].x);
 	PopMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->owner->angles.y + 0x8000);

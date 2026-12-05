@@ -58,7 +58,7 @@ struct CResourceManager {
 	void FreeResource(eRESTYPE resType, DWORD dwResId);
 	void FreeUnusedResources(Resource* lpResources, UINT count);
 	void FreeAllResources();
-	void FreeCharacter_MAYBE(int keepIds, UINT idCount);
+	void FreeCharacter_MAYBE(UINT * keepIds, UINT idCount);
 };
 
 extern CResourceManager g_ResourceManager;

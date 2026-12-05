@@ -56,13 +56,13 @@ void CPlayerSnapshot::CopyPlayers() {
 
 // Address: 0x000C3CF0
 // Status: matching
-// The heading of the direction that g_playerDirection holds, in 16-bit angles.
+// The heading of the direction that g_lightStack.ptrIntoArray1 holds, in 16-bit angles.
 void CPlayerSnapshot::SetAngleFromDirection() {
-	if (g_playerDirection->z != 0.0f) {
-		this->angle = ATan(g_playerDirection->x, g_playerDirection->z) + 0x8000;
-	} else if (g_playerDirection->x > 0.0f) {
+	if (g_lightStack.ptrIntoArray1->rotationDirection.z != 0.0f) {
+		this->angle = ATan(g_lightStack.ptrIntoArray1->rotationDirection.x, g_lightStack.ptrIntoArray1->rotationDirection.z) + 0x8000;
+	} else if (g_lightStack.ptrIntoArray1->rotationDirection.x > 0.0f) {
 		this->angle = -0x4000;
-	} else if (g_playerDirection->x < 0.0f) {
+	} else if (g_lightStack.ptrIntoArray1->rotationDirection.x < 0.0f) {
 		this->angle = 0x4000;
 	} else {
 		this->angle = 0;

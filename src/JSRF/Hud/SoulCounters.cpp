@@ -129,7 +129,7 @@ void CMissionMap::DrawListDefault(unsigned pass) {
             SetTranslateTransformedCoord(&this->position.x);
             RotateCoord(this->angles, 0);
             LookAt(&this->target.x, &zero.x, 0);
-            LightSettings light = *(LightSettings *)g_playerDirection;
+            LightSettings light = *g_lightStack.ptrIntoArray1;
             light.lightDirection1.x = 0.0f;
             light.lightDirection1.y = 0.0f;
             light.lightDirection1.z = 1.0f;
@@ -254,7 +254,7 @@ void CSoulCounters::DrawListCoveredPause(unsigned pass) {
         int alpha = rint(this->timer * 255.0f);
         PushIdentityMatrix();
         SetTranslateTransformedCoord(&this->position.x);
-        LightSettings light = *(LightSettings *)g_playerDirection;
+        LightSettings light = *g_lightStack.ptrIntoArray1;
         light.lightDirection1.x = 0.0f;
         light.lightDirection1.y = 0.0f;
         light.lightDirection1.z = 1.0f;

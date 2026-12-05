@@ -113,15 +113,14 @@ struct CHoverMember_MAYBE : CActBase, CPathNode {
 	Motion *       savedPose;      // 0x150
 	float                frame;          // 0x154
 	float                blendFromFrame;      // 0x158, the frame of blendFrom
-	// Layout: stand-in (float members declared as ints and handed on through float pointer casts)
-	int                  turnPoseTime;      // 0x15C
+	float                turnPoseTime;      // 0x15C
 	float                blendWeight;      // 0x160, the blend
 	BYTE                 pad_0x164[4];
 	int                  animState;      // 0x168
 	int                  lastAnimState;      // 0x16C
 	int                  animPhase;      // 0x170
 	int                  blendingFromSecond;      // 0x174, 1 while it blends from the second pose
-	int                  turnFrame;      // 0x178
+	float                turnFrame;      // 0x178
 	ColliderSphere *     collider;       // 0x17C
 	ColliderSphere *     colliderTemplate;      // 0x180, the template of the collider
 	CollisionQuery       query;          // 0x184

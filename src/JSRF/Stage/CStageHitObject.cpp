@@ -10,7 +10,6 @@ Object 0x000B8230-0x000B99CC: the action CStageHitObject (vtable 0x001CD998).
 
 // Address: 0x000B8230
 // Status: matching
-// Quality: stand-in (the model's matrix count is read as word 7 of the model)
 // Copies the placement and the record it selects, and makes the models,
 // motions and the collider (a sphere, or a box when the record has one). It
 // then makes the actions the record lists as children. Without a placement
@@ -96,7 +95,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		}
 		if (this->data.motionKey != -1 && this->data.motion2Key != -1) {
 			// The second argument is a member of the model that is not declared
-			this->blend = NewAnimation(this->motions[0], ((int *)this->shown)[7]);
+			this->blend = NewAnimation(this->motions[0], this->shown->matrixCount);
 		}
 		this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
 		this->collider.parts->type = 3;

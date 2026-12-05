@@ -146,7 +146,7 @@ int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition) {
 
 // Address: 0x000D7EC0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CStopWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -183,8 +183,8 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 		if (this->owner->flags & 0x8000) {
 			g_missionGeometry->DrawTagProgress(this->tag);
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
-		*(DWORD *)&model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+		model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 		model->alphaOverride = this->fadeAlpha * model->alphaOverride;
 		model->stage1AlphaOffset = this->light;
 		model->Draw(this->pose1, 0.0f);
@@ -204,7 +204,7 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000D8130
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and floats copied as DWORDs through casts)
+// Quality: stand-in (the sphere reached by a raw byte offset)
 void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -233,8 +233,8 @@ void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 			model->flags &= ~0x10;
 			this->models[this->index]->flags &= ~0x10;
 		}
-		*(DWORD *)&model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
-		*(DWORD *)&model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
+		model->tagGlowFrom_MAYBE = this->tagGlowFrom_MAYBE;
+		model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
 		model->alphaOverride = this->fadeAlpha * model->alphaOverride;
 		model->stage1AlphaOffset = this->light;
 		model->Draw(0, 0);
@@ -530,8 +530,8 @@ CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 		this->point = -1;
 	}
 	this->pointHeld = 0;
-	this->tagGlowFrom_MAYBE = 0;
-	this->tagGlowTo_MAYBE = 0;
+	this->tagGlowFrom_MAYBE = 0.0f;
+	this->tagGlowTo_MAYBE = 0.0f;
 	RouteFile * overlay = (RouteFile *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
 	if (overlay != NULL) {
 		this->overlay = overlay->models[0];
@@ -602,7 +602,7 @@ void CStopWalker_MAYBE::Update() {
 void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 	this->DropToGround();
 	if (!(this->owner->flags & 0x2000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, (float *)&this->tagGlowTo_MAYBE, (float *)&this->tagGlowFrom_MAYBE)) {
+		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagGlowTo_MAYBE, &this->tagGlowFrom_MAYBE)) {
 			this->owner->flags |= 0x2000;
 			this->owner->flags &= ~0x1008000;
 			this->state = 11;

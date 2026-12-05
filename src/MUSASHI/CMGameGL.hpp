@@ -7,10 +7,10 @@ The graphics object of MUSASHI (MGameGL.hpp): the game calls it through g_pMGame
 #include <xtl.h>
 #include "SGraphicsPerformanceCounters.hpp"
 #include "MMatrix.hpp"
+#include "MGLCLASS.hpp"
 
 struct CMGameGLFont;
 struct GraphicsCOMChild;
-struct MGLCLASS;
 struct MGLCaps;
 struct CVertexBuffer;
 struct CWrappedBuffer;
@@ -71,8 +71,7 @@ struct CMGameGL {
 	DWORD                          volumeTextureSupported; // 0x9C, TextureCaps has VOLUMEMAP
 	DWORD                          projectedTextureSupported; // 0xA0, TextureCaps has PROJECTED
 	DWORD                          tableFogSupported;      // 0xA4, RasterCaps has FOGTABLE
-	// Layout: stand-in (the saved parameters are a DWORD array where an MGLCLASS member belongs)
-	DWORD                          savedParams[14];        // 0xA8, a copy of the MGLCLASS given to Initialize or SetDisplayMode
+	MGLCLASS                       savedParams;            // 0xA8, a copy of the MGLCLASS given to Initialize or SetDisplayMode
 	ULONG                          refCnt;                 // 0xE0
 
 	CMGameGL() throw();

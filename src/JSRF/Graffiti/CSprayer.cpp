@@ -98,7 +98,6 @@ void CSprayer::LateUpdate_MAYBE() {
 
 // Address: 0x000E97F0
 // Status: matching
-// Quality: stand-in (a field of the second mesh read at a raw offset)
 // Slot 2: poses the model at the place and turn of the mission object and
 // draws it in the pass 0, takes its distance in the pass 12, and draws the
 // other models in the passes 13, 17 and 18.
@@ -110,7 +109,7 @@ void CSprayer::Draw(unsigned phase) {
 	switch (phase) {
 	case 0: {
 		Progress * model = this->model;
-		TransformVertex(&this->position4.x, (float *)((BYTE *)model->secondMesh + 0x54));
+		TransformVertex(&this->position4.x, &model->secondMesh->sphere.x);
 		if (this->position4.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {
@@ -158,7 +157,6 @@ void CSprayer::Draw(unsigned phase) {
 
 // Address: 0x000E9A40
 // Status: matching
-// Quality: stand-in (a field of the second mesh read at a raw offset)
 // Slot 3: as slot 2 without the helper, the mark and the effects of the
 // spray.
 void CSprayer::DrawEvent_MAYBE(unsigned phase) {
@@ -169,7 +167,7 @@ void CSprayer::DrawEvent_MAYBE(unsigned phase) {
 	switch (phase) {
 	case 0: {
 		Progress * model = this->model;
-		TransformVertex(&this->position4.x, (float *)((BYTE *)model->secondMesh + 0x54));
+		TransformVertex(&this->position4.x, &model->secondMesh->sphere.x);
 		if (this->position4.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {
@@ -433,7 +431,6 @@ void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 
 // Address: 0x000EA3B0
 // Status: matching
-// Quality: stand-in (a field of the second mesh read at a raw offset)
 CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	SprayerFile * file = (SprayerFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
 	this->models = file->models;
@@ -445,7 +442,7 @@ CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	this->state = 0;
 	this->phase = 0;
 	this->counter = 0;
-	this->position4 = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	this->position4 = this->model->secondMesh->sphere;
 	this->motion = this->animations[0x12];
 	this->overlayMotion_MAYBE = NULL;
 	this->blendMotion = NULL;

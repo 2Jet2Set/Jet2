@@ -290,7 +290,6 @@ void CStageRegions::setFirstMember(StageVisuals * visuals) {
 
 // Address: 0x0006A970
 // Status: matching
-// Quality: stand-in (the sub-regions reached at a byte stride of 0x90 through casts, not as an array of their struct)
 // Finds the region of position and marks the regions visible from it.
 void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 	for (int b = 0; b < 8; b++) {
@@ -303,7 +302,7 @@ void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 		if (someVecsDirectionCheck(position, (D3DVECTOR *)(&((StageVisual *)this->visuals->regions.p)[i]))) {
 			UINT j;
 			for (j = 0; j < ((StageVisual *)this->visuals->regions.p)[i].subCount; j++) {
-				if (someVecsDirectionCheck(position, (D3DVECTOR *)((BYTE *)((StageVisual *)this->visuals->regions.p)[i].subs.p + j * 0x90))) {
+				if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)((StageVisual *)this->visuals->regions.p)[i].subs.p)[j])) {
 					break;
 				}
 			}
@@ -324,7 +323,6 @@ void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 
 // Address: 0x0006AAA0
 // Status: matching
-// Quality: stand-in (the sub-regions reached at a byte stride of 0x90 through casts, not as an array of their struct)
 // The region containing position, trying hint first; -1 if none.
 int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 	if (this->visuals != NULL) {
@@ -332,7 +330,7 @@ int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 		if (hint >= 0 && hint < (int)this->visuals->count &&
 		    someVecsDirectionCheck(position, (D3DVECTOR *)(&REGIONS(this->visuals)[hint]))) {
 			for (j = 0; j < REGIONS(this->visuals)[hint].subCount; j++) {
-				if (someVecsDirectionCheck(position, (D3DVECTOR *)((BYTE *)REGIONS(this->visuals)[hint].subs.p + j * 0x90))) {
+				if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)REGIONS(this->visuals)[hint].subs.p)[j])) {
 					break;
 				}
 			}
@@ -343,7 +341,7 @@ int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 		for (UINT i = 0; i < this->visuals->count; i++) {
 			if (someVecsDirectionCheck(position, (D3DVECTOR *)(&REGIONS(this->visuals)[i]))) {
 				for (j = 0; j < REGIONS(this->visuals)[i].subCount; j++) {
-					if (someVecsDirectionCheck(position, (D3DVECTOR *)((BYTE *)REGIONS(this->visuals)[i].subs.p + j * 0x90))) {
+					if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)REGIONS(this->visuals)[i].subs.p)[j])) {
 						break;
 					}
 				}
@@ -427,7 +425,7 @@ inline CStageRegions::~CStageRegions() {
 
 // Address: 0x0006BBA0
 // Status: matching
-// Quality: stand-in (a float member held as a DWORD and written through float casts, and a direction copied as a D3DVECTOR4 through casts)
+// Quality: stand-in (a direction copied as a D3DVECTOR4 through casts)
 // The light settings at position: from its region, blended by the region's
 // zones, or g_defaultLightSettings outside every region.
 void CStageRegions::GetLightSettings(D3DVECTOR * position, LightSettings * out) {
@@ -512,7 +510,7 @@ void CStageRegions::GetLightSettings(D3DVECTOR * position, LightSettings * out) 
 	out->lightDirection1.x = REGIONS(this->visuals)[region].direction2.x;
 	out->lightDirection1.y = REGIONS(this->visuals)[region].direction2.y;
 	out->lightDirection1.z = REGIONS(this->visuals)[region].direction2.z;
-	out->regionValue_MAYBE = *(DWORD *)&REGIONS(this->visuals)[region].value;
+	out->regionValue_MAYBE = REGIONS(this->visuals)[region].value;
 	float light[3];
 	float ambient[3];
 	light[0] = ((REGIONS(this->visuals)[region].lightColour >> 16) & 0xFF) * (1.0f / 255.0f);
@@ -528,7 +526,7 @@ void CStageRegions::GetLightSettings(D3DVECTOR * position, LightSettings * out) 
 			out->lightDirection1.x = zone->direction.x;
 			out->lightDirection1.y = zone->direction.y;
 			out->lightDirection1.z = zone->direction.z;
-			*(float *)&out->regionValue_MAYBE = zone->value;
+			out->regionValue_MAYBE = zone->value;
 			light[0] = zone->colour[0];
 			light[1] = zone->colour[1];
 			light[2] = zone->colour[2];
@@ -543,7 +541,7 @@ void CStageRegions::GetLightSettings(D3DVECTOR * position, LightSettings * out) 
 			out->lightDirection1.y = (zone->direction2.y - zone->direction.y) * t + zone->direction.y;
 			out->lightDirection1.z = (zone->direction2.z - zone->direction.z) * t + zone->direction.z;
 			vNormalized(&out->lightDirection1, &out->lightDirection1);
-			*(float *)&out->regionValue_MAYBE = (zone->value2 - zone->value) * t + zone->value;
+			out->regionValue_MAYBE = (zone->value2 - zone->value) * t + zone->value;
 			light[0] = (zone->colour2[0] - zone->colour[0]) * t + zone->colour[0];
 			light[1] = (zone->colour2[1] - zone->colour[1]) * t + zone->colour[1];
 			light[2] = (zone->colour2[2] - zone->colour[2]) * t + zone->colour[2];

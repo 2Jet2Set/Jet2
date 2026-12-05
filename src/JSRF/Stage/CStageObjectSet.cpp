@@ -873,9 +873,8 @@ MissionSpawnFunc g_missionSpawnFuncs[28] = {
 };
 
 // Address: 0x00215DD8
-// Layout: stand-in (a function's address in a table of one word)
-DWORD g_eventCallbacks_MAYBE[1] = {
-	(DWORD)MakeFlockBirds_MAYBE
+void (__cdecl * g_eventCallbacks_MAYBE[1])(CFlock * owner) = {
+	MakeFlockBirds_MAYBE
 };
 
 extern float g_unitZ[5];

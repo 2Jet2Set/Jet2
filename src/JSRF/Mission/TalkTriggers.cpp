@@ -66,7 +66,7 @@ int CTalkRegistry::AddTalkCharacter(TalkCharacter * talkChar, int talkCharIndex,
 	TalkCharacterNode * character = (TalkCharacterNode *)operator new(sizeof(TalkCharacterNode));
 	memset(character, 0, sizeof(TalkCharacterNode));
 	character->character = *talkChar;
-	character->entries = operator new(talkChar->entryCount * sizeof(TalkEntry));
+	character->entries = (TalkEntry *)operator new(talkChar->entryCount * sizeof(TalkEntry));
 	character->entryCount = talkChar->entryCount;
 	memcpy(character->entries, talkChar->entries, talkChar->entryCount * sizeof(TalkEntry));
 	character->index = talkCharIndex;

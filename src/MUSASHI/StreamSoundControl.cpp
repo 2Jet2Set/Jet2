@@ -310,7 +310,7 @@ HRESULT __stdcall CStreamSound::FillRegion(DWORD index) {
 				if ((this->state & 0x10) != 0) {
 					flags = 2;
 				}
-				hr = this->stream->vtbl->Read(this->stream, (void *)this->lockedData, locked, &this->bytesRead, flags);
+				hr = this->stream->vtbl->Read(this->stream, this->lockedData, locked, &this->bytesRead, flags);
 				this->state |= 4;
 				if (hr >= 0) {
 					this->FinishRegion();

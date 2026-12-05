@@ -145,8 +145,7 @@ extern float g_stampTexTransform[7];    // the transform of the spray can model;
 struct StampOffset { float u; float v; };
 extern StampOffset g_stampOffsets[];
 
-// The frame of the picture of a tag by size index * 5 + variant (0x2C bytes); g_pictureSizes is the same
-// table from its width
+// The frame of the picture of a tag by size index * 5 + variant (0x2C bytes)
 struct PictureFrame {
 	float left;        // 0x00
 	float top;         // 0x04
@@ -161,14 +160,6 @@ struct PictureFrame {
 	float height;      // 0x28, also the bottom edge
 };
 extern PictureFrame g_pictureFrames[15];
-// The size of the picture of each variant of the menu (0x2C bytes each)
-struct PictureSize {
-	float width;     // 0x00
-	float height;    // 0x04
-	BYTE  pad_0x08[0x2C - 0x08];
-};
-// Layout: stand-in (a padded view cast over g_pictureFrames from its width member)
-#define g_pictureSizes ((PictureSize *)&g_pictureFrames[0].width)
 
 // The texture rectangle of a size, by variant (0x10 bytes)
 struct MenuQuadUV {

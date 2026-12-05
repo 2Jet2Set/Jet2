@@ -124,7 +124,7 @@ void CHoverMember_MAYBE::UpdateAnimation() {
 		PoseTreeAtTime(this->model->meshes, pose, 0, this->animation, this->frame);
 	}
 	if (this->turnAnim != NULL) {
-		PoseTree(this->model->meshes, pose, 0, pose, 0, this->turnAnim, *(float *)&this->turnPoseTime);
+		PoseTree(this->model->meshes, pose, 0, pose, 0, this->turnAnim, this->turnPoseTime);
 	}
 	if (this->blendingFromSecond) {
 		PoseTreeBlend(this->model->meshes, this->currentPose, 0, this->currentPose, 0.0f, this->secondPose, 0.0f, 0.33f);
@@ -173,7 +173,6 @@ void CHoverMember_MAYBE::AnimationState2() {
 
 // Address: 0x000F6C90
 // Status: matching
-// Quality: stand-in (the turn frame handed on through a float pointer cast)
 // Slot 39: the animation 42, with a second one (49 or 50) laid over it when
 // the heading of the object turns.
 void CHoverMember_MAYBE::AnimationState3() {
@@ -192,7 +191,7 @@ void CHoverMember_MAYBE::AnimationState3() {
 			this->turnAnim = this->file->entries[49];
 		}
 		this->turnPoseTime = this->turnFrame;
-		addModOrClamp(this->turnAnim, (float *)&this->turnFrame, 0.5f, FALSE);
+		addModOrClamp(this->turnAnim, &this->turnFrame, 0.5f, FALSE);
 	} else {
 		this->turnAnim = NULL;
 	}

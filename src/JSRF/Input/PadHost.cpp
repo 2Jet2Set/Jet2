@@ -37,20 +37,18 @@ void __cdecl initInputs_MAYBE(void) {
 
 // Address: 0x000659C0
 // Status: matching
-// Quality: stand-in (CMusashi read through the PadHost view, the pads stepped by a byte offset through a cast, the triggers read through a WORD cast over a button word, and locals declared in an order that only places registers)
+// Quality: stand-in (the triggers read through a WORD cast over a button word, and locals declared in an order that only places registers)
 // The old held and start masks are read into locals ahead of the five button statements (held first); the edges and the
 // new masks are made from them, and the entry's down mask is stored last.
 // Found: the two triggers are read as one word, the left its low byte (`mov cl, [eax+2]; and ecx, 0xff` for a
 // word masked to a byte, where a byte read gives movzx) and the right the high one; the button words are declared
-// c, b, a behind the pointer to them, and the counter and the pad host ahead of the offset, which gives b and c
-// their registers, a its place on the stack and the pad's addresses with the offset first.
+// c, b, a behind the pointer to them, and the counter ahead of the pad pointer, which gives b and c
+// their registers and a its place on the stack.
 void __stdcall readInput(void) {
 	g_lpMusashi->ReadControllers();
 	UINT i = 0;
-	PadHost * host = (PadHost *)g_lpMusashi;
-	int controllerOffset = 0;
 	do {
-		PadState * pad = (PadState *)((BYTE *)host->pads + controllerOffset);
+		PadState * pad = &g_lpMusashi->controllers[i];
 		WORD * analog = (WORD *)&pad->buttonsB;
 		int c = pad->buttonsC;
 		int b = pad->buttonsB;
@@ -97,9 +95,7 @@ void __stdcall readInput(void) {
 			magnitude = (magnitude - 0.25f) * 2.2222223f;
 		}
 		g_inputs[i].lStickMagnitude = magnitude;
-		host = (PadHost *)g_lpMusashi;
-		controllerOffset += sizeof(PadState);
-		g_inputs[i].connected = (host->connectedMask & (1 << i)) >> i;
+		g_inputs[i].connected = (g_lpMusashi->connectedMask & (1 << i)) >> i;
 		i++;
 	} while (i < 4);
 	g_activeControllerInput_MAYBE = g_inputs[g_activeController_MAYBE];

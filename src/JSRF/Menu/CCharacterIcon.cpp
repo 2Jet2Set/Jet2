@@ -5,6 +5,7 @@ slots, 0x70 bytes; the exception handler 0x00189808 serves its constructor).
 
 #include "CCharacterIcon.hpp"
 #include "../Files/Files.hpp"
+#include "../Hud/CMessageWindow.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
 
 // Address: 0x000FF8E0
@@ -23,7 +24,7 @@ CCharacterIcon::CCharacterIcon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	this->sprite = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 2);
 	this->icon = (Progress *)FileGet(eFILETYPE_CHARICON, this->character, 0, 0);
 	this->animation = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0x14);
-	((IconOwner *)this->m_lpParent)->flags |= 0x40000000;
+	((CMessageWindow *)this->m_lpParent)->flags |= 0x40000000;
 }
 
 // Address: 0x000FF9B0
@@ -37,7 +38,7 @@ CCharacterIcon::~CCharacterIcon() {
 // window asks for the icon to go (bit 31 of its flags), 4 clears the bit that shows
 // it and 5 deletes the action.
 void CCharacterIcon::Exec0Default() {
-	IconOwner * owner = (IconOwner *)this->m_lpParent;
+	CMessageWindow * owner = (CMessageWindow *)this->m_lpParent;
 	switch (this->state) {
 	case 0:
 		this->state = 0;

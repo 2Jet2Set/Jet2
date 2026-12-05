@@ -13,13 +13,6 @@ reads from CMusashi once per frame (g_inputs).
 // The state of one pad as CMusashi keeps it
 #include "PadState.hpp"
 
-// CMusashi as readInput uses it
-// Layout: stand-in (a padded view cast over CMusashi for its pads)
-struct PadHost {
-	BYTE         pad_0x00[0x14];
-	PadState pads[4];       // 0x14
-	DWORD        connectedMask; // 0x2D4
-};
 
 // Pad state, one per controller at 0x00251DE0 (stride 0x40)
 // Pad state, one per controller at 0x00251DE0 (stride 0x40)

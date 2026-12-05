@@ -885,7 +885,7 @@ struct CMissionChild3Child1 : CActBase {
 	D3DVECTOR                 position;    // 0x80
 
 	CMissionChild3Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-	                     D3DVECTOR * startPos, DWORD * parentPos, int * rotation);
+	                     D3DVECTOR * startPos, D3DVECTOR * parentPos, int * rotation);
 	virtual ~CMissionChild3Child1();
 	void Exec0Event();
 	void DrawListEvent(unsigned phase);

@@ -1222,8 +1222,8 @@ void CGraffitiTagSelect::DrawScene() {
 				if (menu->sizeIndex == 2) {
 					y = y * 0.25f;
 				}
-				x = x - g_pictureSizes[menu->variant].width * 0.5f;
-				y = y - g_pictureSizes[menu->variant].height * 0.5f;
+				x = x - g_pictureFrames[menu->variant].width * 0.5f;
+				y = y - g_pictureFrames[menu->variant].height * 0.5f;
 			}
 		}
 		x = x * g_pictureScales[menu->variant].x;
@@ -1720,8 +1720,8 @@ void CGraffitiTagSelect::RenderLitParts() {
 	if (g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(menu->keyB)) >= 0) {
 		rect.x1 = 0;
 		rect.y1 = 0;
-		rect.x2 = (int)g_pictureSizes[menu->variant].width;
-		rect.y2 = (int)g_pictureSizes[menu->variant].height;
+		rect.x2 = (int)g_pictureFrames[menu->variant].width;
+		rect.y2 = (int)g_pictureFrames[menu->variant].height;
 		g_pMGameGLInterface->setViewport(&rect);
 		g_pMGameGLInterface->setClearColour(0);
 		g_pMGameGLInterface->clear(0xFFFFFFFF);
@@ -1768,8 +1768,8 @@ void CGraffitiTagSelect::RenderUnlitParts() {
 	if (g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(menu->keyB)) >= 0) {
 		rect.x1 = 0;
 		rect.y1 = 0;
-		rect.x2 = (int)g_pictureSizes[menu->variant].width;
-		rect.y2 = (int)g_pictureSizes[menu->variant].height;
+		rect.x2 = (int)g_pictureFrames[menu->variant].width;
+		rect.y2 = (int)g_pictureFrames[menu->variant].height;
 		g_pMGameGLInterface->setViewport(&rect);
 		g_pMGameGLInterface->setClearColour(0);
 		g_pMGameGLInterface->clear(0xFFFFFFFF);

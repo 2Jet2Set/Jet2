@@ -382,7 +382,6 @@ void CTrtSoundXbox::Exec0Event() {
 
 // Address: 0x00118650
 // Status: matching
-// Quality: stand-in (the names indexed as language * 57 + id in one flat table)
 // The path of a sound effect file: the directory and the file name of the language (the
 // Japanese names come second in the table).
 char * makeSoundEffectFilepath(int id) {
@@ -390,7 +389,7 @@ char * makeSoundEffectFilepath(int id) {
 	if (g_Language.Get() == eLANGUAGE_JA) {
 		language = 1;
 	}
-	wsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language * 57 + id]);
+	wsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);
 	return g_soundEffectFilepathBuf;
 }
 
@@ -538,8 +537,7 @@ BOOL CTrtSoundXbox::ReleaseWavInfo(UINT id, int copy) {
 }
 
 // Address: 0x002227D0
-// Layout: stand-in (one flat table of 114 names where the code reads two rows of 57, one per language)
-char * g_pczSoundEffectFilenames[114] = {
+char * g_pczSoundEffectFilenames[2][57] = {
 	0,
 	0,
 	0,
@@ -1299,9 +1297,8 @@ UINT g_bank10AltSoundIds[2][4] = { { 3, 0x1e, 0x1f, 0x20 }, { 4, 0x21, 0x22, 0x2
 char * g_soundEffectDir = "D:\\Media\\Sounds\\SE\\";
 
 // Address: 0x00224FE4
-// Layout: stand-in (five string pointers held as DWORDs through casts)
-DWORD g_soundEffectDirTable_MAYBE[5] = {
-	(DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\", (DWORD)"D:\\Media\\Sounds\\SE\\"
+char * g_soundEffectDirTable_MAYBE[5] = {
+	"D:\\Media\\Sounds\\SE\\", "D:\\Media\\Sounds\\SE\\", "D:\\Media\\Sounds\\SE\\", "D:\\Media\\Sounds\\SE\\", "D:\\Media\\Sounds\\SE\\"
 };
 
 // Address: 0x002589F8

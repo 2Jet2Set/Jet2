@@ -14,7 +14,7 @@ the group (CShadowVolumes, its methods follow 0x000E5030).
 #include "CRouteWalker.hpp" // CMissionComponent_MAYBE
 #include "../Effect/CLensFlare.hpp" // CQuadBatch, Progress
 #include "../Mission/RacePathManager.hpp" // g_lighting, g_alphaBlendEnabled
-#include "../Player/PlayerSnapshot.hpp" // g_playerDirection
+#include "../Player/PlayerSnapshot.hpp" // g_lightStack.ptrIntoArray1
 #include "../../MUSASHI/MMatrix.hpp"
 
 void __cdecl AddManagerPoint(int pointId_MAYBE, D3DVECTOR * position);

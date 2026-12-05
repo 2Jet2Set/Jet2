@@ -41,13 +41,13 @@ MissionPlayerState::~MissionPlayerState() {
 
 // Address: 0x000C0EF0
 // Status: matching
-// The heading of the direction at g_playerDirection, a half turn on.
+// The heading of the direction at g_lightStack.ptrIntoArray1, a half turn on.
 void MissionPlayerState::SetHeading() {
-	if (g_playerDirection->z != 0.0f) {
-		this->angle = ATan(g_playerDirection->x, g_playerDirection->z) + 0x8000;
-	} else if (g_playerDirection->x > 0.0f) {
+	if (g_lightStack.ptrIntoArray1->rotationDirection.z != 0.0f) {
+		this->angle = ATan(g_lightStack.ptrIntoArray1->rotationDirection.x, g_lightStack.ptrIntoArray1->rotationDirection.z) + 0x8000;
+	} else if (g_lightStack.ptrIntoArray1->rotationDirection.x > 0.0f) {
 		this->angle = -0x4000;
-	} else if (g_playerDirection->x < 0.0f) {
+	} else if (g_lightStack.ptrIntoArray1->rotationDirection.x < 0.0f) {
 		this->angle = 0x4000;
 	} else {
 		this->angle = 0;

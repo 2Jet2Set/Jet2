@@ -140,7 +140,7 @@ CMGameGL::CMGameGL() throw() {
 	this->projectedTextureSupported = 0;
 	this->tableFogSupported = 0;
 	this->maxStreams = 1;
-	memset(this->savedParams, 0, sizeof this->savedParams);
+	memset(&this->savedParams, 0, sizeof this->savedParams);
 	this->refCnt = 0;
 }
 

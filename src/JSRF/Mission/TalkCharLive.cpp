@@ -111,7 +111,7 @@ void TalkCharLive::StartTalk(D3DVECTOR * target) {
 			for (UINT i = 0; i < this->count; i++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->actIds[i]);
 				if (state != NULL) {
-					state->TurnTowards(target, 9, (((TalkEntry *)character->entries)[i].stateArgs_MAYBE >> 16) + 1);
+					state->TurnTowards(target, 9, ((character->entries[i].stateArgs_MAYBE >> 16) + 1));
 				}
 			}
 			return;
@@ -129,7 +129,7 @@ void TalkCharLive::StopTalk() {
 			for (UINT i = 0; i < this->count; i++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->actIds[i]);
 				if (state != NULL) {
-					state->setTwoFields(8, (((TalkEntry *)character->entries)[i].stateArgs_MAYBE & 0xFFFF) + 6);
+					state->setTwoFields(8, ((character->entries[i].stateArgs_MAYBE & 0xFFFF) + 6));
 				}
 			}
 			return;
@@ -150,14 +150,14 @@ void TalkCharLive::SetTalking(D3DVECTOR * target, BOOL talking) {
 				for (i = 0; i < this->count; i++) {
 					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->actIds[i]);
 					if (state != NULL) {
-						state->TurnTowards(target, 9, (((TalkEntry *)character->entries)[i].stateArgs_MAYBE >> 16) + 1);
+						state->TurnTowards(target, 9, ((character->entries[i].stateArgs_MAYBE >> 16) + 1));
 					}
 				}
 			} else {
 				for (i = 0; i < this->count; i++) {
 					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->actIds[i]);
 					if (state != NULL) {
-						state->setTwoFields(8, (((TalkEntry *)character->entries)[i].stateArgs_MAYBE & 0xFFFF) + 6);
+						state->setTwoFields(8, ((character->entries[i].stateArgs_MAYBE & 0xFFFF) + 6));
 					}
 				}
 			}

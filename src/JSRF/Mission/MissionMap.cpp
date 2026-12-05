@@ -119,23 +119,20 @@ void CMissionMap::DrawTagMarkers() {
 
 // Address: 0x00111A00
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Draws the sprite of every entry of every talk character at its matrix.
 void CMissionMap::DrawTalkMarkers() {
     for (TalkCharacterNode * character = (TalkCharacterNode *)((LanguageGetter *)&g_talkRegistry)->GetFirstDWORDMember();
          character != NULL; character = character->next) {
         UINT i = 0;
         if (character->entryCount > 0) {
-            int offset = 0;
             do {
                 PushMatrix();
                 Scale(0.01f, 0.01f, 0.01f);
-                MultiMatrix((float *)((BYTE *)character->entries + 8 + offset));
+                MultiMatrix(character->entries[i].matrix);
                 Scale(this->scale, this->scale, this->scale);
                 if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
                 PopMatrix();
                 i++;
-                offset += 0x48;
             } while (i < character->entryCount);
         }
     }

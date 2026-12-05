@@ -25,8 +25,6 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
 
-// Layout: stand-in (a padded view cast over the boost quad vertices)
-#define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
 // Layout: stand-in (a quad reached by pointer arithmetic one vertex into another array)
@@ -418,7 +416,6 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 
 // Address: 0x000A76E0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Reads the input of the frame (pad, autoskate, computer route, replay)
 // by state, records or replays it, and hands it to the player: the stick
 // angle and magnitude, the buttons and the newly pressed buttons.
@@ -454,17 +451,17 @@ void CPlayerInput::Exec0Default() {
 		}
 		if (this->cutsceneActive_MAYBE == 0 && this->inputSkipped_MAYBE == 0) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-			if (player != NULL && player->teleporterMember != NULL && ((TeleporterMember *)player->teleporterMember)->crossed != 0 && player->teleported == 0) {
-				CopyVector(&this->autoskateTarget, &((TeleporterMember *)player->teleporterMember)->end);
-				this->playerMember->startPosMaybe.x = ((TeleporterMember *)player->teleporterMember)->start.x;
-				this->playerMember->startPosMaybe.y = ((TeleporterMember *)player->teleporterMember)->start.y;
-				this->playerMember->startPosMaybe.z = ((TeleporterMember *)player->teleporterMember)->start.z;
+			if (player != NULL && player->teleporterMember != NULL && player->teleporterMember->crossed != 0 && player->teleported == 0) {
+				CopyVector(&this->autoskateTarget, &player->teleporterMember->end);
+				this->playerMember->startPosMaybe.x = player->teleporterMember->start.x;
+				this->playerMember->startPosMaybe.y = player->teleporterMember->start.y;
+				this->playerMember->startPosMaybe.z = player->teleporterMember->start.z;
 				this->playerMember->startAngleX = 0;
 				this->playerMember->startAngleMaybe = xyToAngle(this->autoskateTarget.x - this->playerMember->startPosMaybe.x, this->autoskateTarget.z - this->playerMember->startPosMaybe.z);
 				this->playerMember->startAngleZ = 0;
 				player->ResetAtStart(this->playerMember, this->willPlayVictoryDance);
 				player->teleported = 1;
-				player->teleportCameraPosition = ((TeleporterMember *)player->teleporterMember)->cameraPosition;
+				player->teleportCameraPosition = player->teleporterMember->cameraPosition;
 				this->state = 5;
 			}
 			switch (this->state) {
@@ -1058,11 +1055,10 @@ BOOL CPlayerInput::IsInGoalNode(PathGraph * graph) {
 
 // Address: 0x000A6950
 // Status: matching
-// Quality: stand-in (an index array passed as an int and cast back to a pointer)
 // Inline: also expanded in FindPath and FillComputerInput.
-inline BOOL CPlayerInput::IsSectionBlocked(int sectionIndices, int sectionCount) {
+inline BOOL CPlayerInput::IsSectionBlocked(int * sectionIndices, int sectionCount) {
 	if (this->sectionRegion != NULL) {
-		return !g_routeSectionManager.IsSectionPassable((SectionRegion *)this->sectionRegion, (int *)sectionIndices, sectionCount);
+		return !g_routeSectionManager.IsSectionPassable(this->sectionRegion, sectionIndices, sectionCount);
 	}
 	return TRUE;
 }

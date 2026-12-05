@@ -16,9 +16,8 @@ extern void * g_perfCounters;   // set to (argument + 4) by the constructors of 
 // (GraphicsInitialize). The slots 2, 5 and 7 hold the stub 0x0014D080 (CMGameGL::return0), defined
 // in MGameGL.cpp with that body: Release of the base, and the two unlocks.
 struct CBufferBase {
-	// Layout: stand-in (the two Direct3D buffers are untyped pointers, cast at every use)
-	void *       vertexBuffer;      // 0x04
-	void *       indexBuffer;       // 0x08
+	D3DVertexBuffer * vertexBuffer; // 0x04
+	D3DIndexBuffer * indexBuffer;   // 0x08
 	DWORD        vertexFormat;      // 0x0C
 	DWORD        vertexSize;        // 0x10, the bytes of one vertex
 	UINT         vertexCount;       // 0x14

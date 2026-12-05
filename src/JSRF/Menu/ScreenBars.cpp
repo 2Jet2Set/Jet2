@@ -10,7 +10,6 @@ id 0x1164.
 
 // Address: 0x000F7990
 // Status: matching
-// Quality: stand-in (g_drawFactory is cast to an interface made up for one call)
 CScreenBars::CScreenBars(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int target, float scale, UINT closeFlags) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->closeFlags = closeFlags;
@@ -22,7 +21,7 @@ CScreenBars::CScreenBars(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, in
 	this->spare_MAYBE = 0;
 	this->child = NULL;
 	this->alpha = 1.0f;
-	if (((QuadBatchMaker *)g_drawFactory)->CreateChild(2, 0, &this->child) < 0) {
+	if (g_drawFactory->createChild(2, 0, &this->child) < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		this->child = NULL;

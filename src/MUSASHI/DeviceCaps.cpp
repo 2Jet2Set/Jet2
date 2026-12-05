@@ -208,7 +208,7 @@ MGLCaps * __stdcall CMGameGL::getCapabilities(DWORD unused) {
 // Address: 0x00155B20
 // Status: matching
 HRESULT __stdcall CBufferBase::SetStreamSource(UINT stream) {
-	D3DDevice_SetStreamSource(stream, (D3DVertexBuffer *)this->vertexBuffer, this->vertexSize);
+	D3DDevice_SetStreamSource(stream, this->vertexBuffer, this->vertexSize);
 	return 0;
 }
 
@@ -344,7 +344,7 @@ HRESULT __stdcall CBufferBase::DrawPointList(UINT points) {
 // Status: matching
 // Locks the whole vertex buffer.
 HRESULT __stdcall CBufferBase::LockVertices(BYTE * * data, DWORD flags) {
-	D3DVertexBuffer_Lock((D3DVertexBuffer *)this->vertexBuffer, 0, 0, data, flags);
+	D3DVertexBuffer_Lock(this->vertexBuffer, 0, 0, data, flags);
 	return 0;
 }
 
@@ -383,7 +383,7 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedTriangles() {
 	UINT triangles = this->triangleCount;
 	MGL_COUNTERS->frameTriangleCnt += triangles;
 	MGL_COUNTERS->drawCallCount++;
-	D3DDevice_SetIndices((D3DIndexBuffer *)this->indexBuffer, 0);
+	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLELIST, triangles * 3, MGL_INDEX_DATA);
 	return 0;
 }
@@ -393,7 +393,7 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedTriangles() {
 HRESULT __stdcall CBufferBase::DrawIndexedTriangleList(UINT triangles, UINT firstIndex) {
 	MGL_COUNTERS->frameTriangleCnt += triangles;
 	MGL_COUNTERS->drawCallCount++;
-	D3DDevice_SetIndices((D3DIndexBuffer *)this->indexBuffer, 0);
+	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLELIST, triangles * 3, MGL_INDEX_DATA + firstIndex);
 	return 0;
 }
@@ -404,7 +404,7 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedStrip() {
 	UINT triangles = this->indexCount - 2;
 	MGL_COUNTERS->frameTriangleCnt += triangles;
 	MGL_COUNTERS->drawCallCount++;
-	D3DDevice_SetIndices((D3DIndexBuffer *)this->indexBuffer, 0);
+	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLESTRIP, triangles + 2, MGL_INDEX_DATA);
 	return 0;
 }
@@ -414,7 +414,7 @@ HRESULT __stdcall CBufferBase::DrawBufferIndexedStrip() {
 HRESULT __stdcall CBufferBase::DrawIndexedTriangleStrip(UINT triangles, UINT firstIndex) {
 	MGL_COUNTERS->frameTriangleCnt += triangles;
 	MGL_COUNTERS->drawCallCount++;
-	D3DDevice_SetIndices((D3DIndexBuffer *)this->indexBuffer, 0);
+	D3DDevice_SetIndices(this->indexBuffer, 0);
 	D3DDevice_DrawIndexedVertices(D3DPT_TRIANGLESTRIP, triangles + 2, MGL_INDEX_DATA + firstIndex);
 	return 0;
 }
@@ -423,7 +423,7 @@ HRESULT __stdcall CBufferBase::DrawIndexedTriangleStrip(UINT triangles, UINT fir
 // Status: matching
 // The data pointer of the index buffer; the third argument is not used.
 HRESULT __stdcall CBufferBase::GetIndexData(WORD * * data, DWORD unused) {
-	*data = (WORD *)((D3DIndexBuffer *)this->indexBuffer)->Data;
+	*data = (WORD *)this->indexBuffer->Data;
 	return 0;
 }
 

@@ -334,7 +334,7 @@ HRESULT CMGameGL::StoreParams(MGLCLASS * params) {
 	this->window = params->window;
 	this->viewportWidth = params->width;
 	SetRect(&this->viewportCorners, 0, 0, this->viewportWidth, this->viewportHeight = params->height);
-	memcpy(this->savedParams, params, sizeof(*params));
+	memcpy(&this->savedParams, params, sizeof(*params));
 	return 0;
 }
 
@@ -474,7 +474,7 @@ HRESULT CMGameGL::ReleaseDevice() {
 // Status: matching
 HRESULT __stdcall CMGameGL::SetDisplayMode(MGLCLASS * params, BOOL recreate) {
 	if (params != NULL) {
-	MGLCLASS state = *(MGLCLASS *)this->savedParams;
+	MGLCLASS state = this->savedParams;
 	state.width = params->width;
 	state.height = params->height;
 	state.colorBits = params->colorBits;
@@ -549,7 +549,7 @@ HRESULT __stdcall CMGameGL::Initialize(MGLCLASS * params) {
 		this->viewportWidth = params->width;
 		SetRect(&this->viewportCorners, 0, 0, this->viewportWidth, this->viewportHeight = params->height);
 		DWORD recreating = g_recreating;
-		memcpy(this->savedParams, params, sizeof(*params));
+		memcpy(&this->savedParams, params, sizeof(*params));
 		HRESULT result = 0x80004005;
 		if (recreating == 0) {
 			result = this->InitializeLibraries(params);

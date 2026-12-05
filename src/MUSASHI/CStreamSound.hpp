@@ -155,8 +155,7 @@ struct CStreamSound {
 	DWORD            playStart_MAYBE;
 	DWORD            playEnd_MAYBE;
 	DWORD            regionSize;         // the size of a region
-	// Layout: stand-in (the locked pointer is kept in a DWORD and cast at each use)
-	DWORD            lockedData;         // the locked pointer
+	BYTE *           lockedData;         // the locked pointer
 	DWORD            lockedSize;         // the locked size
 	WaveStream * stream;           // 0x12C the stream played
 	DWORD            lockedOffset_MAYBE;

@@ -171,7 +171,7 @@ int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000D4F40
 // Status: matching
-// Quality: stand-in (the formation held as a DWORD and indexed by byte arithmetic, and the parameter blocks passed through casts)
+// Quality: stand-in (the parameter blocks passed through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -187,7 +187,7 @@ void MakeFlock(CFlock * owner) {
 	g_flockStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
-	owner->formation = (DWORD)g_flockFormations[owner->memberCount - 1];
+	owner->formation = g_flockFormations[owner->memberCount - 1];
 	owner->first = NULL;
 	owner->callback = PlayFlockSound;
 	int * angles = &owner->angles.x;
@@ -202,7 +202,7 @@ void MakeFlock(CFlock * owner) {
 		bird->params = (EnemyParams *)walk;
 		bird->AddToPath(prev, owner, i);
 		prev = bird;
-		TransformVertex(&prev->position.x, (float *)(owner->formation + i * sizeof(D3DVECTOR)));
+		TransformVertex(&prev->position.x, &owner->formation[i].x);
 		bird->drawPosition = prev->position;
 		prev->origin = prev->position;
 		prev->angles = owner->angles;

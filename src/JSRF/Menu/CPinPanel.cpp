@@ -111,7 +111,7 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
             SetTranslateTransformedCoord(&this->eye.x);
             RotateCoord(this->angles, 0);
             LookAt(&this->target.x, origin, 0);
-            LightSettings light = *(LightSettings *)g_playerDirection;
+            LightSettings light = *g_lightStack.ptrIntoArray1;
             light.lightDirection1.x = 0.0f;
             light.lightDirection1.y = 0.0f;
             light.lightDirection1.z = 1.0f;

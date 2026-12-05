@@ -141,7 +141,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	}
 
 	this->portalMember = g_PortalManager.AddMember();
-	this->teleporterMember = g_TeleporterManager.AddMember();
+	this->teleporterMember = (TeleporterMember *)g_TeleporterManager.AddMember();
 	this->planeRegionMember = g_PlaneRegionManager.AddMember();
 	this->planeRegionMember->controllerIndex = this->controllerIndex;
 	this->boxRegionMember = g_BoxRegionManager.AddMember();

@@ -91,18 +91,14 @@ haveAnims:
 
 // Address: 0x000332F0
 // Status: matching
-// Quality: stand-in (the pending player's copies read at the raw offset 0x50 through an integer cast of the pointer)
 // Free function of eFILETYPE_PLAYER: drops the reads in progress as 0x32790 does, then
 // the player that was asked for with this id (the initializer set `requested`): a
 // player that is current stays loaded and loses the request, any other is released:
 // the reference on the shared animations (freed with the last one), the .bin, the
 // texture keys, the copies and models of the .dat, and the users of the sound
 // effect files.
-// The copy of the pending player is read as `k * 4 + (UINT)player + 0x50`: with the
-// index in front the address is [index + base - 0x34] as in the original (the member
-// form gives [base + index - 0x34]); the loop over the texture keys and the search
-// for the player are written the way VC7 compiles to the original (a for loop, and
-// the next pointer read before the test).
+// The loop over the texture keys and the search for the player are written the way
+// VC7 compiles to the original (a for loop, and the next pointer read before the test).
 void FileManager::freePlayer(UINT id) {
 	if (this->pendingSharedAnims != NULL) {
 		void * buf = this->pendingSharedAnims->buf;
@@ -148,7 +144,7 @@ void FileManager::freePlayer(UINT id) {
 			}
 		}
 		for (UINT k = 0; k < 13; k++) {
-			void * copy = *(void **)(k * 4 + (UINT)this->pendingCharacter + 0x50);
+			void * copy = this->pendingCharacter->section0Copies[k];
 			if (copy != NULL) {
 				operator delete(copy);
 			}

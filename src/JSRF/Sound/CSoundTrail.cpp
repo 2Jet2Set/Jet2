@@ -78,11 +78,11 @@ void CSoundTrail::AddTrailPoint() {
 	if ((this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) &&
 	    g_collisionManager.TraceSegment(&this->query.results, &this->segmentFrom, &this->segmentTo, &probe, 0xFFFF, -1)) {
 		if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
-			point = ((TrailStageHit *)hit)->point;
-			normal = ((TrailStageHit *)hit)->normal;
+			point = ((SegmentStageHit *)hit)->point;
+			normal = ((SegmentStageHit *)hit)->normal;
 		} else {
-			point = ((TrailObjectHit *)hit)->point;
-			normal = ((TrailObjectHit *)hit)->normal;
+			point = ((SegmentObjectHit *)hit)->point;
+			normal = ((SegmentObjectHit *)hit)->normal;
 		}
 		this->points[this->head].position = point;
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);

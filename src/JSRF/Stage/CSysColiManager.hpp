@@ -327,9 +327,9 @@ struct CollisionTreeSource {
 	D3DVECTOR * triangles;    // 0x08, 12 bytes each
 	UINT        triangleCnt;  // 0x0C
 };
-// Layout: stand-in (ObjectCollisionModel and ObjectModelNode declared again for the copy (with CollisionTreeCopy), the bounds as bytes)
+// Layout: stand-in (ObjectCollisionModel and ObjectModelNode declared again for the copy (with CollisionTreeCopy))
 struct CollisionTreeBlock {
-	BYTE        bounds[0x18]; // 0x00
+	AABB        bounds;       // 0x00
 	UINT        frame;        // 0x18
 	D3DVECTOR * source;       // 0x1C, the untransformed vertices
 	D3DVECTOR * verticesA;    // 0x20

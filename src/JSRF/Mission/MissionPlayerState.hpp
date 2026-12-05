@@ -13,7 +13,7 @@ object and lies before the range of this file.
 #include "../Effect/CLensFlare.hpp" // Progress
 #include "../Player/PlayerHelpers.hpp" // vDist, IsSoundPlaying, SetSoundPosition3D
 #include "../Stage/GraphSearch.hpp" // GraphSearch
-#include "../Player/PlayerSnapshot.hpp" // DirectionSource, g_playerDirection
+#include "../Player/PlayerSnapshot.hpp" // LightStack
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Player/Motion.hpp"
 
@@ -50,7 +50,7 @@ struct MissionPlayerState {
 	float          playerSpeed;       // forward speed of the player
 	D3DVECTOR      moveVector;
 	float          moveLength;
-	int            angle;          // 0xC8, heading of the direction at g_playerDirection
+	int            angle;          // 0xC8, heading of the direction at g_lightStack.ptrIntoArray1
 	void *         tagModel;       // 0xCC, a Progress (FileGet type 0xB kind 1 entry 6)
 	Motion *        tagMotion;       // FileGet type 0xB kind 4 entry 4
 	float          tagFrame;       // frame for addModOrClamp

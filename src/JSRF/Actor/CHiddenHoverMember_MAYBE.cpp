@@ -163,9 +163,9 @@ void CHiddenHoverMember_MAYBE::State0() {
 	this->blendFrom = 0;
 	this->turnAnim = 0;
 	this->frame = 0.0f;
-	this->turnPoseTime = 0;
+	this->turnPoseTime = 0.0f;
 	this->blendFromFrame = 0;
-	this->turnFrame = 0;
+	this->turnFrame = 0.0f;
 	this->fall = 0.0f;
 	this->speed = 0.0f;
 	this->pickupSpawned = 0;

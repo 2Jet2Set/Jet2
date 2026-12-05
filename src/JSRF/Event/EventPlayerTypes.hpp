@@ -496,7 +496,7 @@ BOOL SetSoundPosition3D(int handle, D3DVECTOR * position);
 extern float g_sphereOffsetMesh2_MAYBE[3];
 extern float g_sphereOffsetMesh1_MAYBE[9];
 extern float g_file14Position_MAYBE[3];
-#include "../Input/DirectionSource.hpp"
+#include "../Effect/LightStack.hpp"
 
 // Mission data of a cop spawn (read by offset)
 struct CopSpawnData {

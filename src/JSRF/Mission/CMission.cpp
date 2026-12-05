@@ -5405,17 +5405,15 @@ void CResourceManager::FreeAllResources() {
 
 // Address: 0x0004DAE0
 // Status: matching
-// Quality: stand-in (the list of ids passed as an int and cast back to a pointer)
 // Frees the loaded characters that are not among the idCount ids at keepIds.
-void CResourceManager::FreeCharacter_MAYBE(int keepIds, UINT idCount) {
-	DWORD * ids = (DWORD *)keepIds;
+void CResourceManager::FreeCharacter_MAYBE(UINT * keepIds, UINT idCount) {
 	ResourceNode * node = m_lpFront;
 	while (node != NULL) {
 		ResourceNode * next = node->lpNext;
 		if (node->resType == eRESTYPE_CHARACTER) {
 			UINT k;
 			for (k = 0; k < idCount; k++) {
-				if (node->dwResId == ids[k]) {
+				if (node->dwResId == keepIds[k]) {
 					break;
 				}
 			}
@@ -7124,7 +7122,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 		n++;
 		out++;
 	}
-	g_ResourceManager.FreeCharacter_MAYBE((int)pendingChars, n);
+	g_ResourceManager.FreeCharacter_MAYBE(pendingChars, n);
 }
 
 // Address: 0x000500F0
@@ -7863,7 +7861,7 @@ CMissionChild3::CMissionChild3(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 	RotateZ(rotation[2]);
 	TransformVertex((float *)&world, flightStart);
 	PopMatrix();
-	new CMissionChild3Child1(this, childActID, eACTFLAG_NONE, &world, (DWORD *)this->pos, rotation);
+	new CMissionChild3Child1(this, childActID, eACTFLAG_NONE, &world, this->pos, rotation);
 }
 
 // Address: 0x000511B0
@@ -7906,13 +7904,12 @@ void CMissionChild3::Exec0Event() {
 
 // Address: 0x00051210
 // Status: matching
-// Quality: stand-in (a position passed as a DWORD pointer and read back through a cast to D3DVECTOR)
 CMissionChild3Child1::CMissionChild3Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-                                           D3DVECTOR * startPos, DWORD * parentPos, int * rotation)
+                                           D3DVECTOR * startPos, D3DVECTOR * parentPos, int * rotation)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
 	start = *startPos;
-	target = *(D3DVECTOR *)parentPos;
+	target = *parentPos;
 	t = 0.0f;
 	duration = 76.0f;
 	spin[0] = 0;

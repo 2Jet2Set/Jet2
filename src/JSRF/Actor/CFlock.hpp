@@ -76,8 +76,7 @@ struct CFlock : CActBase {
 	RouteStep * route;       // 0xBC, the route (a ring of RouteStep made by MakeStepRing)
 	DWORD     unused_0xC0;
 	RouteStep * routeBuffer;       // 0xC4, the same ring (freed by the destructor)
-	// Layout: stand-in (a pointer to a table of vectors held as a DWORD and indexed by byte arithmetic)
-	DWORD     formation;     // 0xC8, the places of the members (a table of vectors)
+	D3DVECTOR * formation;     // 0xC8, the places of the members (a table of vectors)
 	// Layout: stand-in (a pointer to the region held as an int and read through float casts)
 	int       region;       // 0xCC, the record's third word; the region (4 corners of 3 floats) for the tests
 	CPathNode * first;    // 0xD0, the first node of its path

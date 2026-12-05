@@ -570,13 +570,12 @@ CController::CController(IUnknown * owner)
 
 // The caller's description of the controllers (0x114 bytes): the count of controllers, the name
 // and the groups of inputs wanted, each a list of item descriptions (CControllerItem.hpp).
-// Layout: stand-in (the items are typed as bytes where they are item descriptions)
 struct ControllerGroup {
 	DWORD unused_0x00;
 	DWORD key;           // the first argument of slot 6 of the device source
 	DWORD kindAndIndex;           // the second
 	UINT  itemCount;          // 0x0C
-	BYTE * items;             // 0x10 itemCount descriptions of 0x5C bytes
+	ControllerItemDescription * items; // 0x10 itemCount descriptions
 };
 struct ControllerInit {
 	DWORD dwSize;             // 0x114
@@ -637,7 +636,7 @@ HRESULT __stdcall CController::Configure(IUnknown * source, ControllerInit * ini
 					if (hr == 0) {
 						for (UINT n = 0; n < g->itemCount; n++) {
 							IUnknown * item;
-							hr = this->CreateItem((ControllerItemDescription *)(g->items + n * 0x5C), &item);
+							hr = this->CreateItem(g->items + n, &item);
 							if (hr < 0) {
 								break;
 							}

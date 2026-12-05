@@ -643,7 +643,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 					}
 					this->bytesToRead -= this->bytesRead;
 					DWORD done = this->lockedSize - this->bytesToRead;
-					BYTE * dest = (BYTE *)this->lockedData + this->lockedSize - this->bytesToRead;
+					BYTE * dest = this->lockedData + this->lockedSize - this->bytesToRead;
 					if (done % this->format->nBlockAlign != 0) {
 						DWORD info[12];     // what the stream reports: size 0x30, the byte at +0x20 is the silence value
 						memset(info, 0, sizeof(info));
@@ -665,7 +665,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 						}
 					}
 				}
-				hr = this->directSoundBuffer->Unlock((void *)this->lockedData, this->lockedSize, NULL, 0);
+				hr = this->directSoundBuffer->Unlock(this->lockedData, this->lockedSize, NULL, 0);
 				if (hr >= 0) {
 					this->lockedData = 0;
 					this->lockedSize = 0;

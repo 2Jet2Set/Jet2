@@ -95,7 +95,7 @@ struct PathNode {
 	BYTE      pad_0xA0[0xAC - 0xA0];
 	float     stickMagnitude; // 0xAC, 0 to 1
 	UINT      flags;          // 0xB0, copied to CPlayerInput::nodeFlags
-	int       sectionIndices; // 0xB4, arguments of IsSectionBlocked
+	int       * sectionIndices; // 0xB4, arguments of IsSectionBlocked
 	int       sectionCount;   // 0xB8
 	UINT *    neighbours;     // 0xBC
 	UINT      neighbourCount; // 0xC0
@@ -107,7 +107,7 @@ struct PathGraph {
 	BYTE           pad_0x08[0x10 - 0x08];
 	PathNode *     nodes;          // 0x10
 	UINT           nodeCount;      // 0x14
-	int            sectionIndices; // 0x18, arguments of IsSectionBlocked
+	int            * sectionIndices; // 0x18, arguments of IsSectionBlocked
 	int            sectionCount;   // 0x1C
 };
 struct RouteTarget {

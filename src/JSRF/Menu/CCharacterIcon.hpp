@@ -17,14 +17,6 @@ include this header instead.
 
 #include "../Mission/Progress.hpp"
 #include "../Player/Motion.hpp"
-// The message window that made it: only its flag word is used (0x40000000: the icon
-// is shown, 0x80000000: asks for it to go away)
-// Layout: stand-in (a view of the message window, padded up to its flag word)
-struct IconOwner : CActBase {
-	BYTE pad_0x44[0x80 - 0x44];
-	UINT flags;   // 0x80
-};
-
 extern D3DVECTOR g_defaultPosition_MAYBE;
 extern BOOL g_alphaBlendEnabled;
 

@@ -105,9 +105,8 @@ struct CStopWalker_MAYBE : CMissionComponent_MAYBE {
 	BYTE                pad_0x1A8[0x0C];
 	float               sphereRadius_MAYBE;   // 0x1B4
 	int                 tag;         // 0x1B8, -1 for none
-	// Layout: stand-in (float members declared as DWORDs and handed on through float pointer casts)
-	DWORD               tagGlowFrom_MAYBE;   // 0x1BC
-	DWORD               tagGlowTo_MAYBE;   // 0x1C0
+	float               tagGlowFrom_MAYBE;   // 0x1BC
+	float               tagGlowTo_MAYBE;   // 0x1C0
 	int                 point;       // 0x1C4
 	int                 pointHeld;   // 0x1C8
 	int                 handle;      // 0x1CC, the sound that RunCallback started, -1 for none

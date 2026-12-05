@@ -50,7 +50,7 @@ static ScreenVertex g_darkenScreenCorners[4] = {
 
 // Address: 0x000E5030
 // Status: matching
-// Quality: stand-in (the node's containing object found by subtracting a raw 0x44, and g_playerDirection read as LightSettings through a cast)
+// Quality: stand-in (the node's containing object found by subtracting a raw 0x44)
 // Draw hook for the pass 10: darkens the screen with stencil volumes of the
 // objects of the owner.
 void CShadowVolumes::Draw(unsigned phase) {
@@ -69,7 +69,7 @@ void CShadowVolumes::Draw(unsigned phase) {
 			g_alphaBlendEnabled = 1;
 			g_pMGameGLInterface->setAlphaBlendEnabled(1);
 		}
-		LightSettings light = *(LightSettings *)g_playerDirection;
+		LightSettings light = *g_lightStack.ptrIntoArray1;
 		g_lightStack.PushPart();
 		g_pMGameGLInterface->setStencilEnable(1);
 		g_pMGameGLInterface->SetDepthWriteEnable(0);

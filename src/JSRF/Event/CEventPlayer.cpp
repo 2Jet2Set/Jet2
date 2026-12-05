@@ -1004,7 +1004,7 @@ void CEventPlayer::AdvanceFile2Animation(UINT entity) {
 // while it clears its animation.
 void CEventPlayer::DrawFacingObject() {
 	EventPartFile * file = (EventPartFile *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
-	DirectionSource * source = g_playerDirection;
+	LightSettings * source = g_lightStack.ptrIntoArray1;
 	if (file == NULL) {
 		return;
 	}
@@ -1013,11 +1013,11 @@ void CEventPlayer::DrawFacingObject() {
 		return;
 	}
 	int angle;
-	if (source->z != 0.0f) {
-		angle = ATan(source->x, source->z) + 0x8000;
-	} else if (source->x > 0.0f) {
+	if (source->rotationDirection.z != 0.0f) {
+		angle = ATan(source->rotationDirection.x, source->rotationDirection.z) + 0x8000;
+	} else if (source->rotationDirection.x > 0.0f) {
 		angle = -0x4000;
-	} else if (source->x < 0.0f) {
+	} else if (source->rotationDirection.x < 0.0f) {
 		angle = 0x4000;
 	} else {
 		angle = 0;

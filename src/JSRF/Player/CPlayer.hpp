@@ -23,6 +23,8 @@ same way PickupList does.
 #include "../Stage/CSysTagManager.hpp"
 #include "../Stage/CPointRegistry.hpp"
 #include "../Mission/RacePathManager.hpp"
+struct TeleporterMember;
+struct SectionRegion;
 
 struct ComboList;
 struct TrianglePlane;
@@ -100,7 +102,7 @@ struct CPlayerInput : CActBase {
 	UINT   keepYawFrames;         // 0x6C, frames the camera keeps its angle
 	struct Route * route;         // 0x70, route of a computer player (state 4)
 	struct RouteEntry * routeEntry; // 0x74, its active entry
-	void * sectionRegion;         // 0x78, handle of g_routeSectionManager (the sections the route blocks)
+	SectionRegion * sectionRegion; // 0x78, handle of g_routeSectionManager (the sections the route blocks)
 	DWORD  willPlayVictoryDance;  // 0x7C, from the player slot, handed to CPlayer::ResetAtStart
 	int    pathGraph;             // 0x80, graph of the path searched, -1 for none
 	int    pathFirstNode;         // 0x84, first node of the path
@@ -142,7 +144,7 @@ struct CPlayerInput : CActBase {
 	BOOL IsOnPath(struct PathGraph * graph);
 	BOOL SearchGraph(struct PathGraph * graph, struct PathNode * node, D3DVECTOR * from, UINT * path, UINT depth, float length, D3DVECTOR * to, float * best, int graphIndex);
 	BOOL IsInGoalNode(struct PathGraph * graph);
-	BOOL IsSectionBlocked(int sectionIndices, int sectionCount);
+	BOOL IsSectionBlocked(int * sectionIndices, int sectionCount);
 	BOOL IsPathStillValid(struct RouteTarget * target);
 	BOOL FindPath(struct RouteTarget * target, D3DVECTOR * from, D3DVECTOR * to);
 	BOOL FindPathToTarget(struct RouteTarget * target);
@@ -628,7 +630,7 @@ struct CPlayer : CPlayerBase {
 	D3DVECTOR cameraRegionPosition; // 0xED0
 	int       cameraRegionSettings[8]; // 0xEDC
 	float     cameraRegionDuration; // 0xEFC
-	void *    teleporterMember; // 0xF00
+	TeleporterMember * teleporterMember; // 0xF00
 	int       teleported; // 0xF04
 	D3DVECTOR teleportCameraPosition; // 0xF08
 	BOOL      willPlayVictoryDance; // 0xF14
