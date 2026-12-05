@@ -89,4 +89,15 @@ void        __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v);
 	 ((DWORD *)(out))[1] = ((DWORD *)(v))[1], \
 	 ((DWORD *)(out))[2] = ((DWORD *)(v))[2])
 
+// Copies a matrix as sixteen words, the same way
+#define mCopy(out, m) \
+	(((DWORD *)(out))[0] = ((DWORD *)(m))[0], ((DWORD *)(out))[1] = ((DWORD *)(m))[1], \
+	 ((DWORD *)(out))[2] = ((DWORD *)(m))[2], ((DWORD *)(out))[3] = ((DWORD *)(m))[3], \
+	 ((DWORD *)(out))[4] = ((DWORD *)(m))[4], ((DWORD *)(out))[5] = ((DWORD *)(m))[5], \
+	 ((DWORD *)(out))[6] = ((DWORD *)(m))[6], ((DWORD *)(out))[7] = ((DWORD *)(m))[7], \
+	 ((DWORD *)(out))[8] = ((DWORD *)(m))[8], ((DWORD *)(out))[9] = ((DWORD *)(m))[9], \
+	 ((DWORD *)(out))[10] = ((DWORD *)(m))[10], ((DWORD *)(out))[11] = ((DWORD *)(m))[11], \
+	 ((DWORD *)(out))[12] = ((DWORD *)(m))[12], ((DWORD *)(out))[13] = ((DWORD *)(m))[13], \
+	 ((DWORD *)(out))[14] = ((DWORD *)(m))[14], ((DWORD *)(out))[15] = ((DWORD *)(m))[15])
+
 #endif

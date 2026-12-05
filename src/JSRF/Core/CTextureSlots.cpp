@@ -99,16 +99,23 @@ int CTextureSlots::getTexIndex(UINT key) {
 // Status: matching
 // CTextureSlots::`scalar_deleting_destructor', generated with the global.
 
+// A texture record of the files: the key, then the description, then the data
+struct TextureRecord {
+	UINT        key;
+	DWORD       reserved_MAYBE[3];
+	TextureDesc desc;   // 0x10
+};
+
 // Address: 0x0006E1C0
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // Takes a reference to the texture of a texture record (key, then a 16-byte
 // description at +0x10 and the data at +0x20): a known key gains a reference,
 // a new one gets a node and a slot that CMGameGL loads. Returns the key.
 DWORD CTextureSlots::ParseTexture(void * texData) {
-	UINT key = *(UINT *)texData;
+	TextureRecord * record = (TextureRecord *)texData;
+	UINT key = record->key;
 	UINT bucket = key & 0xFF;
-	TextureDesc * header = (TextureDesc *)((BYTE *)texData + 0x10);
+	TextureDesc * header = &record->desc;
 	TextureSlot * node;
 	for (node = this->buckets[bucket]; node != NULL; node = node->next) {
 		if (node->key == key) {

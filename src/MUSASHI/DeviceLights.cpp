@@ -896,7 +896,6 @@ HRESULT __stdcall CMGameGL::setViewport(D3DRECT * region) {
 
 // Address: 0x00153EC0
 // Status: matching
-// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 // Fills in the projection matrix from the aspect of the viewport, the tangent of the half field of
 // view and the depth range, keeps a copy and hands it to the device.
 HRESULT CMGameGL::UpdateProjection() {
@@ -905,23 +904,7 @@ HRESULT CMGameGL::UpdateProjection() {
 	g_projectionBuffer._33 = q;
 	g_projectionBuffer._34 = this->halfFovTangent;
 	g_projectionBuffer._43 = this->depthBias - q * this->nearZ;
-	// copied a DWORD at a time (a structure assignment compiles to rep movsd)
-	((DWORD *)&g_projectionMatrix)[0] = ((DWORD *)&g_projectionBuffer)[0];
-	((DWORD *)&g_projectionMatrix)[1] = ((DWORD *)&g_projectionBuffer)[1];
-	((DWORD *)&g_projectionMatrix)[2] = ((DWORD *)&g_projectionBuffer)[2];
-	((DWORD *)&g_projectionMatrix)[3] = ((DWORD *)&g_projectionBuffer)[3];
-	((DWORD *)&g_projectionMatrix)[4] = ((DWORD *)&g_projectionBuffer)[4];
-	((DWORD *)&g_projectionMatrix)[5] = ((DWORD *)&g_projectionBuffer)[5];
-	((DWORD *)&g_projectionMatrix)[6] = ((DWORD *)&g_projectionBuffer)[6];
-	((DWORD *)&g_projectionMatrix)[7] = ((DWORD *)&g_projectionBuffer)[7];
-	((DWORD *)&g_projectionMatrix)[8] = ((DWORD *)&g_projectionBuffer)[8];
-	((DWORD *)&g_projectionMatrix)[9] = ((DWORD *)&g_projectionBuffer)[9];
-	((DWORD *)&g_projectionMatrix)[10] = ((DWORD *)&g_projectionBuffer)[10];
-	((DWORD *)&g_projectionMatrix)[11] = ((DWORD *)&g_projectionBuffer)[11];
-	((DWORD *)&g_projectionMatrix)[12] = ((DWORD *)&g_projectionBuffer)[12];
-	((DWORD *)&g_projectionMatrix)[13] = ((DWORD *)&g_projectionBuffer)[13];
-	((DWORD *)&g_projectionMatrix)[14] = ((DWORD *)&g_projectionBuffer)[14];
-	((DWORD *)&g_projectionMatrix)[15] = ((DWORD *)&g_projectionBuffer)[15];
+	mCopy(&g_projectionMatrix, &g_projectionBuffer);
 	D3DDevice_SetTransform(D3DTS_PROJECTION, &g_projectionBuffer);
 	return 0;
 }
@@ -1085,30 +1068,13 @@ __asm {
 
 // Address: 0x001542A0
 // Status: matching
-// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 // Slot 0x68: reads a transform of the device (the projection from the copy kept here), transposed
 // on request.
 UINT __stdcall CMGameGL::getTransform(UINT type, D3DMATRIX * out, BOOL transposed) {
 	if (type != 1) {
 		D3DDevice_GetTransform((D3DTRANSFORMSTATETYPE)type, out);
 	} else {
-		// copied a DWORD at a time, as in UpdateProjection
-		((DWORD *)out)[0] = ((DWORD *)&g_projectionMatrix)[0];
-		((DWORD *)out)[1] = ((DWORD *)&g_projectionMatrix)[1];
-		((DWORD *)out)[2] = ((DWORD *)&g_projectionMatrix)[2];
-		((DWORD *)out)[3] = ((DWORD *)&g_projectionMatrix)[3];
-		((DWORD *)out)[4] = ((DWORD *)&g_projectionMatrix)[4];
-		((DWORD *)out)[5] = ((DWORD *)&g_projectionMatrix)[5];
-		((DWORD *)out)[6] = ((DWORD *)&g_projectionMatrix)[6];
-		((DWORD *)out)[7] = ((DWORD *)&g_projectionMatrix)[7];
-		((DWORD *)out)[8] = ((DWORD *)&g_projectionMatrix)[8];
-		((DWORD *)out)[9] = ((DWORD *)&g_projectionMatrix)[9];
-		((DWORD *)out)[10] = ((DWORD *)&g_projectionMatrix)[10];
-		((DWORD *)out)[11] = ((DWORD *)&g_projectionMatrix)[11];
-		((DWORD *)out)[12] = ((DWORD *)&g_projectionMatrix)[12];
-		((DWORD *)out)[13] = ((DWORD *)&g_projectionMatrix)[13];
-		((DWORD *)out)[14] = ((DWORD *)&g_projectionMatrix)[14];
-		((DWORD *)out)[15] = ((DWORD *)&g_projectionMatrix)[15];
+		mCopy(out, &g_projectionMatrix);
 	}
 	if (transposed) {
 		transpose(out);
