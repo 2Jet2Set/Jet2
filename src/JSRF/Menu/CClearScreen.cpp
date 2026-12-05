@@ -393,9 +393,9 @@ BOOL CClearScreen::IsOnlyPlayerCounted(int clearType, int playerId) {
 	for (int player = 0; player < 4; player++) {
 		ClearPlayerState * state = (ClearPlayerState *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + player));
 		if (state != NULL) {
-			ClearPlayer * p = (ClearPlayer *)g_lpActMan->GetAction(state->playerObjectId);
+			CPlayer * p = (CPlayer *)g_lpActMan->GetAction(state->playerObjectId);
 			if (p != NULL) {
-				ids[player] = p->playerId_MAYBE;
+				ids[player] = p->charID;
 				switch (clearType) {
 				case 5:
 					counts[player] = g_lpTagManager.countTagsByPlayer(player, 0);
@@ -429,7 +429,7 @@ BOOL CClearScreen::IsOnlyPlayerCounted(int clearType, int playerId) {
 // Index of the stage in the test-run table (clear types 9 and above); also
 // stores the stage id of the mission.
 DWORD CClearScreen::FindStageIndex() {
-	ClearMission * mssn = (ClearMission *)g_lpActMan->GetAction(eACTID_MISSION);
+	CMission * mssn = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mssn != NULL) {
 		this->stageId = mssn->stageId;
 		if (this->clearType >= 9) {
@@ -646,7 +646,7 @@ CClearScreen::CClearScreen(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, eA
 		this->childIds[i] = (eACTID)0;
 	}
 	this->stageIndex = 0;
-	ClearMission * mssn = (ClearMission *)g_lpActMan->GetAction(eACTID_MISSION);
+	CMission * mssn = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mssn != NULL) {
 		this->stageIndex = StageIndex(mssn->stageId);
 	}

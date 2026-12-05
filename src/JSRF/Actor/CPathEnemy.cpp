@@ -312,7 +312,7 @@ void CPathEnemy::Reset() {
 	this->queries[0].results.objectResultCnt = 0;
 	this->queries[0].results.stageResultCnt = 0;
 	this->animationPhase = 0;
-	this->blendAnimation = 0;
+	this->blendAnimation = NULL;
 	this->overlay = 0;
 	this->frame = 0.0f;
 	this->overlayFrame = 0.0f;

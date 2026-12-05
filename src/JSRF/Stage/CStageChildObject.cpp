@@ -457,7 +457,6 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 
 // Address: 0x000B76A0
 // Status: matching
-// Quality: stand-in (the parent's turn is declared as words and read through float casts)
 // Starts the object off with the velocity of the parent: the parent's own
 // speed along a direction turned from -z by the angles in its record, and
 // places it at the parent turned by the object's own offset and angles.
@@ -477,9 +476,9 @@ void CStageChildObject::InheritParentMotion() {
 	RotateCoord(owner->angles, 0);
 	ScaleCoord(owner->scale);
 	PushMatrix();
-	turn[0] = (int)(*(float *)&owner->data.turn[0] * 182.04445f);
-	turn[1] = (int)(*(float *)&owner->data.turn[1] * 182.04445f);
-	turn[2] = (int)(*(float *)&owner->data.turn[2] * 182.04445f);
+	turn[0] = (int)(owner->data.turn[0] * 182.04445f);
+	turn[1] = (int)(owner->data.turn[1] * 182.04445f);
+	turn[2] = (int)(owner->data.turn[2] * 182.04445f);
 	RotateCoord(turn, 0);
 	TransformVertex(&direction.x, &direction.x);
 	vNormalized(&direction, &direction);

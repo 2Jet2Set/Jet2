@@ -72,16 +72,15 @@ void CPlacedModel::Exec0Default() {
 
 // Address: 0x000D6090
 // Status: matching
-// Quality: stand-in (the touched part is reached by part * 0x24 and + 0xC through byte casts)
 // When something touched the collider, makes an effect and a sound at the
 // point of the touched sphere that the contact direction moves out of it.
 void CPlacedModel::Exec1Default() {
 	D3DVECTOR point;  // declared ahead of the hit pointer: fixes the stack layout and registers
-	ColliderHit * hit = (ColliderHit *)this->query.results;
+	ColliderResult * hit = this->query.results;
 	if (hit != NULL) {
 		// The sphere of a part is its first four floats; a part has nine.
-		point = *(D3DVECTOR *)((BYTE *)this->query.collider->parts + hit->part * 0x24);
-		vAddProd(&point, &hit->direction, *(float *)((BYTE *)this->query.collider->parts + hit->part * 0x24 + 0xC));
+		point = *(D3DVECTOR *)&this->query.collider->parts[hit->selfSubtype].sphere;
+		vAddProd(&point, &hit->normal, this->query.collider->parts[hit->selfSubtype].sphere.w);
 		if (this->counter <= 0) {
 			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {

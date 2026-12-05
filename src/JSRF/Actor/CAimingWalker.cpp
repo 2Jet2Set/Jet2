@@ -143,7 +143,7 @@ CAimingWalker::CAimingWalker(CFlock * owner) {
 	this->throwFrame_MAYBE = 0;
 	this->vertex = *(D3DVECTOR4 *)((BYTE *)this->models[1]->secondMesh + 0x54);
 	this->states = (PointWalkerState *)g_aimingStates;
-	this->blend = NewAnimation((Motion *)this->animations->rest, 1);
+	this->blend = NewAnimation(this->animations->rest, 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_throwCollider);
 	this->shape = &g_throwCollider;
 	this->sphereQuery.mask1 = 2;

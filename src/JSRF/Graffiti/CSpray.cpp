@@ -188,7 +188,6 @@ void CSpray::RefreshTags(Progress * model) {
 
 // Address: 0x000EBBF0
 // Status: matching
-// Quality: stand-in (the paint fractions are floats kept in DWORD members and read through casts)
 // Asks which of the four tags are painted over; returns how many are and
 // sets the flag 0x10000 when the paint adds up to the amount that the kind
 // needs.
@@ -196,10 +195,10 @@ UINT CSpray::CountPaintedTags(UINT * flags) {
 	UINT count = 0;
 	float total = 0.0f;
 	for (int i = 0; i < 4; i++) {
-		if (g_missionGeometry->UpdateTag(&this->tags[i], (float *)&this->tagGlowTo_MAYBE[i], (float *)&this->tagFraction[i])) {
+		if (g_missionGeometry->UpdateTag(&this->tags[i], &this->tagGlowTo_MAYBE[i], &this->tagFraction[i])) {
 			count++;
 		}
-		total += *(float *)&this->tagFraction[i];
+		total += this->tagFraction[i];
 	}
 	if (total >= g_sprayPaintNeeded[this->sprayKind]) {
 		*flags |= 0x10000;
@@ -209,13 +208,13 @@ UINT CSpray::CountPaintedTags(UINT * flags) {
 
 // Address: 0x000EBC60
 // Status: matching
-// Quality: stand-in (the model cast to an invented view of it, and the fractions read through float casts)
+// Quality: stand-in (the model cast to an invented view of it)
 // Gives the entries of the pose of the model the paint of each spray and the
 // amount that goes with it.
 void CSpray::SetPosePaint(Progress * model) {
 	SprayPoseProgress * pose = (SprayPoseProgress *)model;
 	for (int i = 0; i < 4; i++) {
-		pose->paintLevels[g_sprayPoseSlots[i]] = *(float *)&this->tagFraction[i] * 2.0f;
+		pose->paintLevels[g_sprayPoseSlots[i]] = this->tagFraction[i] * 2.0f;
 		pose->glowLevels[g_sprayPoseSlots[i]] = this->tagGlowTo_MAYBE[i];
 	}
 }

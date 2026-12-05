@@ -1318,7 +1318,6 @@ void CGraffitiTagSelect::DrawNumber(int number, float x, float y) {
 
 // Address: 0x0012F600
 // Status: matching
-// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts)
 // The page and pad tests form one && condition. This lets the failed pad test branch past the final
 // memory compare; the compare is not split into a load and a test around the epilogue pops.
 // The camera and light are function-scope locals (their stack slots do not overlap).
@@ -1330,13 +1329,13 @@ void CGraffitiTagSelect::DrawTagList() {
 	// Symbol: ?blocksNeeded@?1??DrawTagList@CGraffitiTagSelect@@QAEXXZ@4PAIA
 	// The blocks of memory a tag of each size needs; in .data behind the digits of DrawNumber.
 	static UINT blocksNeeded[5] = { 0xb, 0xb, 0x3c, 0x3c, 0x74 };
-	GraffitiCameraBlock camera;
+	CameraBlock camera;
 	LightSettings light;
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	if (menu->phase == 4) {
-		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, (CameraBlock *)&camera);
+		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
 		g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
-		LookAt(camera.from, camera.to, camera.angle);
+		LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 	}
 	menu->listShown[0xA] = 1;
 	menu->listShown[0] = 1;

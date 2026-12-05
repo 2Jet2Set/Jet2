@@ -668,7 +668,7 @@ void CPathEnemy::UpdateAnimation() {
 		this->lastAnimationState = animationState;
 		this->blendFrame = 0.0f;
 		this->frame = 0.0f;
-		this->blendAnimation = 0;
+		this->blendAnimation = NULL;
 		this->overlay = NULL;
 		this->usePose2 = 1;
 	}
@@ -681,7 +681,7 @@ void CPathEnemy::UpdateAnimation() {
 			pose = this->pose1;
 		}
 		if (this->blendAnimation != 0) {
-			PoseTreeBlend(this->model->meshes, (Motion *)pose, 0, this->animation, this->frame, (Motion *)this->blendAnimation, this->blendFrame, this->blendWeight);
+			PoseTreeBlend(this->model->meshes, (Motion *)pose, 0, this->animation, this->frame, this->blendAnimation, this->blendFrame, this->blendWeight);
 		} else {
 			PoseTreeAtTime(this->model->meshes, (Motion *)pose, 0, this->animation, this->frame);
 		}
@@ -714,12 +714,12 @@ void CPathEnemy::Stand_MAYBE() {
 		this->blendWeight = this->blendLeft = 0.8f;
 		this->frame = 0.0f;
 		this->blendFrame = 0.0f;
-		this->blendAnimation = (int)this->blendPose;
+		this->blendAnimation = this->blendPose;
 		this->animationPhase++;
 		return;
 	}
 	if (this->blendLeft <= 0.0f) {
-		this->blendAnimation = 0;
+		this->blendAnimation = NULL;
 		addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
 	} else {
 		this->blendLeft = this->blendLeft - 0.2f;
@@ -754,7 +754,7 @@ void CPathEnemy::Walk_MAYBE() {
 		this->blendFrame = 0.0f;
 		this->nearness = 0.0f;
 		this->frame = this->secondFrame;
-		this->blendAnimation = (int)this->blendPose;
+		this->blendAnimation = this->blendPose;
 		this->animationPhase++;
 		return;
 	}
@@ -773,7 +773,7 @@ void CPathEnemy::Walk_MAYBE() {
 		addModOrClamp(this->animation, &this->secondFrame, 0.35f, FALSE);
 	} else {
 		this->animation = this->file->entries[39];
-		this->blendAnimation = (int)this->file->entries[14];
+		this->blendAnimation = this->file->entries[14];
 		this->blendFrame = this->frame = this->secondFrame;
 		closeness = closeness * 1.44f;
 		if (closeness > 1.0f) {
@@ -1055,7 +1055,7 @@ void CPathEnemy::GrabPlayer_MAYBE() {
 		}
 		this->frame = 0.0f;
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
-		this->blendAnimation = (int)this->blendPose;
+		this->blendAnimation = this->blendPose;
 		this->blendFrame = 0.0f;
 		this->blendWeight = 0.8f;
 		this->usePose2 = 0;

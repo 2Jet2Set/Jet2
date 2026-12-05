@@ -31,7 +31,7 @@ struct StageHitRecord {
 	float     friction;       // 0x1C, fraction of the speed lost per contact
 	float     spinSpeedZ;       // below this speed along z the object settles its first turn
 	float     spinSpeedX;       // the same along x
-	DWORD     turn[3];
+	float     turn[3];        // 0x28, degrees
 	float     rest[3];        // 0x34, the angle (degrees) the three axes turn back to
 	D3DVECTOR corners[8];     // 0x40, the model's box (the object's depth is taken from them)
 	int       children[16];  // 0xA0, ids of further stage objects this one makes, -1 for none

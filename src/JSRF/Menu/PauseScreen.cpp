@@ -9,10 +9,11 @@ helpers and input handlers, its creator SpawnMenuFromFlags and two globals
 #include "PauseScreen.hpp"
 #include "../Event/CFadeManager.hpp"
 #include "../Input/PadHost.hpp"
+#include "../Player/CPlayer.hpp"
 
 // Address: 0x00078520
 // Status: matching
-// Quality: stand-in (the mission, the players and the manager are read through view structs laid over them; the size of a map object is the number 0x10)
+// Quality: stand-in (the mission and the manager are read through view structs laid over them; the size of a map object is the number 0x10)
 // GetHeldSoulsInStage reads the mission's stage id without the NULL check
 // made above (as in the original).
 CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mode, DWORD missionId) : CDrawBase(lpParent, ActID, ActFlag) {
@@ -67,15 +68,15 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->flags = 0;
 	this->playerCount = 0;
 	for (n = eACTID_PLAYER_MIN; n <= eACTID_PLAYER_MAX; n++) {
-		PausePlayerView * player = (PausePlayerView *)g_lpActMan->GetAction((eACTID)n);
+		CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)n);
 		if (player != NULL) {
 			if (n == eACTID_PLAYER_MIN) {
-				this->players[this->playerCount].charId = player->charId;
+				this->players[this->playerCount].charId = player->charID;
 			} else {
 				this->players[this->playerCount].charId = -1;
 			}
 			this->players[this->playerCount].position = player->position;
-			this->players[this->playerCount].angle = player->angle;
+			this->players[this->playerCount].angle = player->angleY;
 			this->playerCount++;
 		}
 	}

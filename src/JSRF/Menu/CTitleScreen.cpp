@@ -63,8 +63,7 @@ static void (CTitleScreen::*g_titleStateDraws[])() = {
 // interface (-5.0) and twelve bytes that no code in this object reads
 static D3DVECTOR g_titleEye = { 32.0f, -24.0f, -3900.0f };
 static D3DVECTOR g_titleTarget = { 32.0f, -24.0f, 0.0f };
-// Layout: stand-in (two floats as bit patterns in a word array, read back through a float cast)
-static DWORD g_titleDepthBias[4] = { 0xC0A00000, 0, 0, 0xC2480000 };
+static float g_titleDepthBias[4] = { -5.0f, 0.0f, 0.0f, -50.0f };
 
 // Address: 0x0007D5D0
 // Status: matching
@@ -410,7 +409,7 @@ BOOL CTitleScreen::UpdateControllerConnections() {
 
 // The view of the title screen.
 inline void CTitleScreen::SetView() {
-	g_pMGameGLInterface->SetDepthBias(*(float *)&g_titleDepthBias[0]); // raw dword, passed as the float slot argument
+	g_pMGameGLInterface->SetDepthBias(g_titleDepthBias[0]);
 	g_pMGameGLInterface->SetProjection(0xB6, 1.0f, 4000.0f);
 	LookAt((float *)&g_titleEye, (float *)&g_titleTarget, 0);
 }

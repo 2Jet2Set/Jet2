@@ -485,7 +485,7 @@ int CPlayer::UpdateWallride() {
 			ClampSpeed();
 			this->wallrideTimer--;
 		}
-		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 2, *(int *)&this->speedForwards);
+		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 2, this->speedForwards);
 	}
 	return 1;
 }

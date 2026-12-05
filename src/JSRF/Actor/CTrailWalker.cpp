@@ -1395,7 +1395,7 @@ found:
 	}
 	this->owner->speed = 0;
 	D3DVECTOR side;
-	vVecProd(&side, (D3DVECTOR *)this->owner->offset, &this->hitDirection);
+	vVecProd(&side, &this->owner->offset, &this->hitDirection);
 	if (side.y >= 0.0f) {
 		this->owner->verticalSpeed = 0.92592591f;
 		this->state = STATE_KNOCKED_DOWN_A;

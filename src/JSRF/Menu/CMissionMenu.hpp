@@ -15,22 +15,15 @@ operator new call.
 
 #include "CClearScreen.hpp"
 #include "CChoiceBox.hpp" // CChoiceBox
-
-// Counter and limit of one repeating input, ten of them at +0x44: the count
-// starts at 0 and the limit at 15; each repeat lowers the limit by one down
-// to 10
-// Layout: stand-in (RepeatTimer under a second name)
-struct RepeatCounter {
-	int count;
-	int limit;
-};
+#include "../Hud/RepeatTimer.hpp" // RepeatTimer, a button that repeats when held
 
 // Objects created by CMissionMenu
 #include "MissionMenuLabels.hpp"
 
 // The menu (vtable 0x001CCC58)
 struct CMissionMenu : CActBase {
-	RepeatCounter repeats[10]; // 0: d-pad up, 1: d-pad down, 4: stick up, 5: stick down
+	// Count starts at 0 and delay at 15, each repeat lowers the delay by one down to 10
+	RepeatTimer repeats[10]; // 0: d-pad up, 1: d-pad down, 4: stick up, 5: stick down
 	UINT   state;        // state of the state machine (0-5)
 	UINT   stateFrames;  // frame counter of the state
 	DWORD  flags;        // flag bits, from the constructor argument

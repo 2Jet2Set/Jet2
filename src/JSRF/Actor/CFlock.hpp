@@ -52,6 +52,8 @@ struct CPathNode {
 
 // The mission object (vtable 0x001CDFF0, 0xEC bytes); only the fields that the
 // functions of this object use are named
+struct RouteStep;
+
 struct CFlock : CActBase {
 	D3DVECTOR position;       // 0x44, the place of the object; it starts at home (0x80)
 	Angles    angles;       // 0x50, the heading (three angles); it starts at homeAngles (0x8C)
@@ -61,8 +63,7 @@ struct CFlock : CActBase {
 	DWORD     timer;       // 0x68, a frame counter of the states
 	int       pathCount;       // 0x6C, a count of path nodes
 	float     playerDistance;       // 0x70, the distance to the player
-	// Layout: stand-in (a vector declared as bytes)
-	BYTE      offset[0xC];   // 0x74, a vector: the walker's offset from the object
+	D3DVECTOR offset;       // 0x74, the walker's offset from the object
 	D3DVECTOR home;       // 0x80, the place the object was made at
 	Angles    homeAngles;       // 0x8C, the heading the object was made with
 	int       memberCount;       // 0x98, a count taken from the record, at most 5 for the default kind
@@ -70,14 +71,11 @@ struct CFlock : CActBase {
 	int       regionKind;       // 0xA0, the index of the test of the region in g_regionTests
 	UINT      flags;          // 0xA4, 0x10, 0x20, 0x800, 0x2000, 0x10000 are tested
 	D3DVECTOR * target;     // 0xA8, the point the walk goes toward (the player, or the follow point of the object before)
-	// Layout: stand-in (a vector declared as bytes)
-	BYTE      followPoint[0xC];   // 0xAC, a vector: where the object after this one in the chain follows
+	D3DVECTOR followPoint;   // 0xAC, where the object after this one in the chain follows
 	int       targetNode;       // 0xB8, -1; the node of the graph that the route ends in
-	// Layout: stand-in (a pointer to the route held as an int and read through casts)
-	int       route;       // 0xBC, the route (a ring of RouteStep made by MakeStepRing)
+	RouteStep * route;       // 0xBC, the route (a ring of RouteStep made by MakeStepRing)
 	DWORD     unused_0xC0;
-	// Layout: stand-in (a pointer held as an int and freed through a cast)
-	int       routeBuffer;       // 0xC4, the same ring (freed by the destructor)
+	RouteStep * routeBuffer;       // 0xC4, the same ring (freed by the destructor)
 	// Layout: stand-in (a pointer to a table of vectors held as a DWORD and indexed by byte arithmetic)
 	DWORD     formation;     // 0xC8, the places of the members (a table of vectors)
 	// Layout: stand-in (a pointer to the region held as an int and read through float casts)
@@ -109,7 +107,7 @@ struct CFlock : CActBase {
 	BOOL IsInQuadRegion(D3DVECTOR * point);
 	BOOL IsInSectorRegion(D3DVECTOR * point);
 	BOOL IsInCircleRegion(D3DVECTOR * point);
-	int  MakeStepRing(int count);
+	RouteStep * MakeStepRing(int count);
 	BOOL IntersectLines(D3DVECTOR * out, float * a, float * b);
 	BOOL HasCrossedRegion(D3DVECTOR * point);
 	BOOL HasCrossedRegionOneWay(D3DVECTOR * point);

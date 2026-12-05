@@ -61,8 +61,6 @@ static D3DVECTOR g_sprayMarkPoints[5] = {
 	{ 7.1928f, -13.2478f, 4.896f }
 };
 
-// Layout: stand-in (the owner's angle vector read as ints through a cast)
-
 // Address: 0x000E96E0
 // Status: matching
 // Slot 1: puts the mission object at the place of the component and, when the
@@ -465,10 +463,10 @@ CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	this->entry.collision = this->collision;
 	this->MakeRails();
 	this->RegisterTags(owner->m_ActID);
-	this->tagFraction[1] = 0;
-	this->tagFraction[0] = 0;
-	this->tagGlowTo_MAYBE[1] = 0;
-	this->tagGlowTo_MAYBE[0] = 0;
+	this->tagFraction[1] = 0.0f;
+	this->tagFraction[0] = 0.0f;
+	this->tagGlowTo_MAYBE[1] = 0.0f;
+	this->tagGlowTo_MAYBE[0] = 0.0f;
 	this->point = g_pointRegistry.AddMember(1, FALSE, -1, -1);
 	this->releasePoint_MAYBE = 0;
 }

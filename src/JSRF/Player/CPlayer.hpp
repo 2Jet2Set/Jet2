@@ -516,8 +516,8 @@ struct CPlayer : CPlayerBase {
 	int       handplantFrames; // 0xBA0
 	int       handplantAngleY; // 0xBA4
 	BYTE      pad_0xBA8[0xBB4 - 0xBA8];
-	int       railSpeed_MAYBE; // 0xBB4
-	int       railBaseSpeed_MAYBE; // 0xBB8
+	float     railSpeed_MAYBE; // 0xBB4
+	float     railBaseSpeed_MAYBE; // 0xBB8
 	int       halfpipeFrame_MAYBE; // 0xBBC
 	int       halfpipeMinSpeed_MAYBE; // 0xBC0
 	int       halfpipeTurn_MAYBE; // 0xBC4
@@ -1251,7 +1251,9 @@ struct CameraBlock {
 	D3DVECTOR direction; // copied to CDrawBase::cameraTarget
 	DWORD     roll;  // 0x3555 on input, copied to CDrawBase::cameraRoll
 	DWORD     fov;  // copied to CDrawBase::cameraFov
-	DWORD     pad_0x20[8];
+	float     nearZ; // 0x20, SetProjection's near plane
+	float     farZ;  // 0x24, SetProjection's far plane
+	DWORD     pad_0x28[6];
 };
 
 // List of graffiti souls spawned by CSpawnedGraffitiSoul, at 0x001F9138: nodes are

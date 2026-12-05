@@ -77,7 +77,6 @@ void CSysBoxRegionManager::SetMemberPosition(void * member, D3DVECTOR * position
 
 // Address: 0x00066AD0
 // Status: matching
-// Quality: stand-in (the volume is found by byte arithmetic on the array, and the member is passed as a vector by a cast)
 // Gives every region the hits of this frame: the members that are inside one
 // of its volumes. Original defect: the count of hits so far (used) is the
 // number of all hits, so a region's hits start in the buffer after those of
@@ -91,7 +90,7 @@ void CSysBoxRegionManager::calledDuringExec0Default() {
 		for (; member != NULL; member = member->next) {
 			UINT i;
 			for (i = 0; i < region->count; i++) {
-				if (someVecsDirectionCheck((D3DVECTOR *)member, (D3DVECTOR *)((BYTE *)region->volumes + i * sizeof(AreaVolume)))) {
+				if (someVecsDirectionCheck(&member->position, region->volumes[i].vectors)) {
 					break;
 				}
 			}

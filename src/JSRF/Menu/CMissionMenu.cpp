@@ -34,7 +34,7 @@ char * g_continueTexts[6] = {
 // The parent (the class CClearScreen calls CMissionWindow) is asked twice
 // through CloseHudPart and gives the player (+0xA4), a value (+0xA8) and a
 // count (+0xAC); without a parent they are 0, -1 and 1. All ten repeat
-// counters start at 0 with the limit 15 (the two stick counters at -1: idle).
+// counters start at 0 with the delay 15 (the two stick counters at -1: idle).
 // Of the ten entries only the first two are enabled, and the cursor starts on
 // entry 1 when bit 0 or bit 2 of the flags is set. The tests of the flag word
 // have to be two single-bit tests: one test of both bits gets a different
@@ -59,7 +59,7 @@ CMissionMenu::CMissionMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->cursor = 0;
 	for (int i = 0; i < 10; i++) {
 		this->repeats[i].count = 0;
-		this->repeats[i].limit = 15;
+		this->repeats[i].delay = 15;
 	}
 	this->repeats[4].count = -1;
 	this->repeats[5].count = -1;
@@ -393,69 +393,69 @@ void CMissionMenu::PollPad() {
 			this->CursorUp();
 		}
 		if (g_inputs[this->controller].heldButtonMask & 0x1000) {
-			if (++this->repeats[0].count > this->repeats[0].limit) {
+			if (++this->repeats[0].count > this->repeats[0].delay) {
 				this->CursorUp();
-				int lim = this->repeats[0].limit - 1;
+				int lim = this->repeats[0].delay - 1;
 				this->repeats[0].count = 0;
-				this->repeats[0].limit = lim;
-				if (this->repeats[0].limit < 10) {
-					this->repeats[0].limit = 10;
+				this->repeats[0].delay = lim;
+				if (this->repeats[0].delay < 10) {
+					this->repeats[0].delay = 10;
 				}
 			}
 		} else {
 			this->repeats[0].count = 0;
-			this->repeats[0].limit = 15;
+			this->repeats[0].delay = 15;
 		}
 		if (g_inputs[this->controller].lStickY <= -0.5f) {
 			if (this->repeats[4].count == -1) {
 				this->repeats[4].count = 0;
 				this->CursorUp();
-			} else if (++this->repeats[4].count > this->repeats[4].limit) {
+			} else if (++this->repeats[4].count > this->repeats[4].delay) {
 				this->CursorUp();
-				int lim = this->repeats[4].limit - 1;
+				int lim = this->repeats[4].delay - 1;
 				this->repeats[4].count = 0;
-				this->repeats[4].limit = lim;
-				if (this->repeats[4].limit < 10) {
-					this->repeats[4].limit = 10;
+				this->repeats[4].delay = lim;
+				if (this->repeats[4].delay < 10) {
+					this->repeats[4].delay = 10;
 				}
 			}
 		} else {
 			this->repeats[4].count = -1;
-			this->repeats[4].limit = 15;
+			this->repeats[4].delay = 15;
 		}
 		if (g_inputs[this->controller].pressedButtonMask & 0x2000) {
 			this->CursorDown();
 		}
 		if (g_inputs[this->controller].heldButtonMask & 0x2000) {
-			if (++this->repeats[1].count > this->repeats[1].limit) {
+			if (++this->repeats[1].count > this->repeats[1].delay) {
 				this->CursorDown();
-				int lim = this->repeats[1].limit - 1;
+				int lim = this->repeats[1].delay - 1;
 				this->repeats[1].count = 0;
-				this->repeats[1].limit = lim;
-				if (this->repeats[1].limit < 10) {
-					this->repeats[1].limit = 10;
+				this->repeats[1].delay = lim;
+				if (this->repeats[1].delay < 10) {
+					this->repeats[1].delay = 10;
 				}
 			}
 		} else {
 			this->repeats[1].count = 0;
-			this->repeats[1].limit = 15;
+			this->repeats[1].delay = 15;
 		}
 		if (g_inputs[this->controller].lStickY >= 0.5f) {
 			if (this->repeats[5].count == -1) {
 				this->repeats[5].count = 0;
 				this->CursorDown();
-			} else if (++this->repeats[5].count > this->repeats[5].limit) {
+			} else if (++this->repeats[5].count > this->repeats[5].delay) {
 				this->CursorDown();
-				int lim = this->repeats[5].limit - 1;
+				int lim = this->repeats[5].delay - 1;
 				this->repeats[5].count = 0;
-				this->repeats[5].limit = lim;
-				if (this->repeats[5].limit < 10) {
-					this->repeats[5].limit = 10;
+				this->repeats[5].delay = lim;
+				if (this->repeats[5].delay < 10) {
+					this->repeats[5].delay = 10;
 				}
 			}
 		} else {
 			this->repeats[5].count = -1;
-			this->repeats[5].limit = 15;
+			this->repeats[5].delay = 15;
 		}
 	}
 }

@@ -20,8 +20,8 @@ struct Language {
 	eLANGUAGE id;   // 0x0: what Get returns
 	int videoMode;   // 0x4: 2 on PAL at 50Hz, else 0
 	int reserved_MAYBE;   // 0x8, only zeroed
-	// Quality: stand-in (the English language is written as (eLANGUAGE)1 and the PAL 60Hz flag as 0x40)
-	Language() : id((eLANGUAGE)1), reserved_MAYBE(0) {
+	// Quality: stand-in (the PAL 60Hz flag as 0x40)
+	Language() : id(eLANGUAGE_EN), reserved_MAYBE(0) {
 		this->videoMode = g_videoModeByStandard[XGetVideoStandard()];
 		if (this->videoMode == 2 && (XGetVideoFlags() & 0x40)) {
 			this->videoMode = 0;

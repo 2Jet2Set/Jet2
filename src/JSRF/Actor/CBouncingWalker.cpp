@@ -61,7 +61,7 @@ CBouncingWalker::CBouncingWalker(CFlock * owner) {
 	this->models[0]->stage1Key = 0x299D7657;
 	this->models[2]->stage1Key = 0x299D7657;
 	this->state = 0;
-	this->walkFrame = 0;
+	this->walkFrame = 0.0f;
 	this->position4 = this->models[0]->secondMesh->sphere;
 	this->states = g_bouncingStates;
 	this->pose = NewAnimation(this->animations[0], 1);

@@ -667,10 +667,20 @@ struct CMission : CActBase {
 	void RunTransition();
 };
 
-// The mission manager (0xB0 bytes): CMissionManager keeps its fields opaque.
+// The mission manager (0xB0 bytes)
 struct CMissionManager : CActBase {
-	// Layout: stand-in (an opaque array that only sizes the manager; its fields live in a separate view struct)
-	UINT unknown[27];
+	UINT   execSwitchValue;       // 0x44
+	BOOL   titleFileLoaded;       // 0x48, the title file FileFree'd by the destructor
+	BOOL   needsToResetSomeGlobals; // 0x4C
+	DWORD  missionActID;          // 0x50
+	UINT   highlightedPlayer;     // 0x54
+	UINT   decrementHeldFrames;   // 0x58, frames the left/right key has been held
+	UINT   incrementHeldFrames;   // 0x5C
+	UINT   keyStringIndices[4];   // 0x60
+	UINT   keyIntIndices[4];      // 0x70 (the code compares them unsigned)
+	DWORD  keyEditable[4];        // 0x80
+	void * playerBlocks[4];       // 0x90, per-player allocations
+	float * keyDataEnd_MAYBE[4];  // 0xA0
 
 	virtual ~CMissionManager();
 	void Exec0Default();
@@ -682,24 +692,6 @@ struct CMissionManager : CActBase {
 	void Exec0FreezeCam()      { Exec0Default(); }
 
 	CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);
-};
-
-// The mission manager's fields (0xB0 bytes with the same layout).
-// The methods are CMissionManager's own; they reach the fields through this view.
-// Layout: stand-in (a second declaration of the manager's layout, cast over it)
-struct MissionManagerFields : CActBase {
-	UINT   execSwitchValue;       // 0x44
-	BOOL   titleFileLoaded;       // 0x48, the title file FileFree'd by the destructor
-	BOOL   needsToResetSomeGlobals; // 0x4C
-	DWORD  missionActID;
-	UINT   highlightedPlayer;     // 0x54
-	UINT   decrementHeldFrames;   // 0x58, frames the left/right key has been held
-	UINT   incrementHeldFrames;   // 0x5C
-	UINT   keyStringIndices[4];   // 0x60
-	UINT   keyIntIndices[4];      // 0x70 (the code compares them unsigned)
-	DWORD  keyEditable[4];
-	void * playerBlocks[4];           // per-player allocations
-	float * keyDataEnd_MAYBE[4];
 };
 
 // Mission character selection screen

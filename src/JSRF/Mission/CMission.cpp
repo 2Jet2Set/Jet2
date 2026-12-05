@@ -2443,14 +2443,13 @@ void CMission::CreateNextMission() {
 
 // Address: 0x00053CD0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Waits until the next mission has finished loading (setupProgress 2), lets
 // the manager reset the globals and ends this mission.
 void CMission::WaitNextMission() {
 	CMission * next = nextMission();
 	if (next != NULL && next->setupProgress >= 2) {
 		g_lpActMan->SetGlobal((eGLOBAL)10, 1);
-		MissionManagerFields * mgr = (MissionManagerFields *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
+		CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 		mgr->needsToResetSomeGlobals = 1;
 		g_lpActMan->setCoveredPauseNextFrame(FALSE);
 		if (this != NULL) {
@@ -5272,7 +5271,7 @@ void CMission::setManyPlayerStateFieldsToOne() {
 
 inline CResourceManager::CResourceManager() {
 	m_lpFront = 0;
-	m_lpBack = (ResourceNode *)&m_lpFront;
+	m_lpBack = &m_lpFront;
 }
 
 inline CResourceManager::~CResourceManager() {
@@ -5292,9 +5291,9 @@ inline void CResourceManager::CreateResource(eRESTYPE resType, DWORD dwResId) {
 	node->resType = resType;
 	node->dwResId = dwResId;
 	// m_lpBack and lpPrevious hold the address of the link to patch
-	*(ResourceNode **)m_lpBack = node;
+	*m_lpBack = node;
 	node->lpPrevious = m_lpBack;
-	m_lpBack = (ResourceNode *)&node->lpNext;
+	m_lpBack = &node->lpNext;
 	node->lpNext = NULL;
 }
 
@@ -5311,7 +5310,7 @@ void CResourceManager::FreeResource(eRESTYPE resType, DWORD dwResId) {
 			}
 		}
 		FileFree((eFILETYPE)node->resType, node->dwResId);
-		*(ResourceNode **)node->lpPrevious = node->lpNext;
+		*node->lpPrevious = node->lpNext;
 		ResourceNode * next = node->lpNext;
 		if (next != NULL) {
 			next->lpPrevious = node->lpPrevious;
@@ -5400,7 +5399,7 @@ void CResourceManager::FreeAllResources() {
 		delete node;
 		node = next;
 	}
-	m_lpBack = (ResourceNode *)&m_lpFront;
+	m_lpBack = &m_lpFront;
 	m_lpFront = NULL;
 }
 
@@ -5846,11 +5845,10 @@ void resolveMissionBinPtrs(MissionBin * mssn) {
 
 // Address: 0x0004E930
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Creates the mission (action 9) under the mission manager and records the id
 // in the manager's field 0x50.
 void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse) {
-	MissionManagerFields * mgr = (MissionManagerFields *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
+	CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 	if (mgr != NULL) {
 		new CMission(mgr, eACTID_MISSION, (eACTFLAG)0, chapter, idDigits34, alwaysFalse);
 		mgr->missionActID = eACTID_MISSION;
@@ -5859,10 +5857,9 @@ void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse) {
 
 // Address: 0x0004E9B0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // MissionCreate for the next mission (action 0xA).
 void __cdecl createMission(UINT chapter, UINT mssnDigits34, BOOL alwaysFalse) {
-	MissionManagerFields * mgr = (MissionManagerFields *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
+	CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 	if (mgr != NULL) {
 		new CMission(mgr, eACTID_NEXTMISSION, (eACTFLAG)0, chapter, mssnDigits34, alwaysFalse);
 		mgr->missionActID = eACTID_NEXTMISSION;
@@ -6022,7 +6019,7 @@ struct MissionKeyEditorFields {
 // pick the player, and the button pair 0x4000 and 0x8000 steps that player's
 // key number down and up (0..99): once on the press, then on every frame after
 // 15 frames of holding.
-static inline void MoveKeyHighlight(MissionManagerFields * mgr) {
+static inline void MoveKeyHighlight(CMissionManager * mgr) {
 	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) != 0 && mgr->highlightedPlayer > 0) {
 		mgr->decrementHeldFrames = 0;
 		mgr->incrementHeldFrames = 0;
@@ -6049,7 +6046,7 @@ static inline void MoveKeyHighlight(MissionKeyEditorFields * mgr) {
 }
 
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline void EditKeyNumber(MissionManagerFields * mgr, UINT player, BOOL active) {
+static __forceinline void EditKeyNumber(CMissionManager * mgr, UINT player, BOOL active) {
 	if (active && mgr->highlightedPlayer == player) {
 		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) != 0) {
 			if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) != 0)
@@ -6106,16 +6103,14 @@ static inline void DeleteManager(CMissionManager * self) {
 
 // Address: 0x0004ECD0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Makes the manager's eight children (the per-player state block, lighting,
 // effects, the two drawing children, the mission record and two more), then
 // picks the first step from global 0xB (0 loading, 1 title demo, 2 debug
 // key editor) and clears the per-player allocations and their globals.
 CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag)
 	: CActBase(lpParent, ActID, ActFlag) {
-	MissionManagerFields * self = (MissionManagerFields *)this;
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20000);
-	self->needsToResetSomeGlobals = 0;
+	this->needsToResetSomeGlobals = 0;
 	new CPlayerSlots(this, eACTID_MISSIONMANAGERCHILD_0xB, eFLAGLIST_MISSION);
 	new CLightingAction(this, eACTID_MISSIONMANAGERCHILD_0xE7, (eACTFLAG)0);
 	new CEffectManager(this, eACTID_EFFECTMANAGER, (eACTFLAG)0x20, 1);
@@ -6126,37 +6121,35 @@ CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	new CMissionObjectManager(this, eACTID_MISSIONOBJECTMANAGER, (eACTFLAG)0);
 	new CVoiceQueue(this, eACTID_MISSIONMANAGERCHILD_0xE9, (eACTFLAG)0);
 	new CSoundSources(this, eACTID_MISSIONMANAGERCHILD_0xEA, (eACTFLAG)0);
-	self->missionActID = 9;
+	this->missionActID = 9;
 	switch (g_lpActMan->GetGlobal((eGLOBAL)0xB)) {
 	case 0:
-		self->execSwitchValue = 0;
+		this->execSwitchValue = 0;
 		break;
 	case 1:
-		self->execSwitchValue = 0x12;
+		this->execSwitchValue = 0x12;
 		break;
 	case 2:
-		self->execSwitchValue = 10;
+		this->execSwitchValue = 10;
 		break;
 	}
-	self->titleFileLoaded = 0;
+	this->titleFileLoaded = 0;
 	for (UINT i = 0; i < 4; i++) {
-		self->playerBlocks[i] = NULL;
+		this->playerBlocks[i] = NULL;
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), 0);
 	}
 }
 
 // Address: 0x0004EF00
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Frees the per-player allocations and the title file.
 CMissionManager::~CMissionManager() {
-	MissionManagerFields * self = (MissionManagerFields *)this;
 	for (UINT i = 0; i < 4; i++) {
-		if (self->playerBlocks[i] != NULL) {
-			VirtualFree(self->playerBlocks[i], 0, 0x8000);
+		if (this->playerBlocks[i] != NULL) {
+			VirtualFree(this->playerBlocks[i], 0, 0x8000);
 		}
 	}
-	if (self->titleFileLoaded != 0) {
+	if (this->titleFileLoaded != 0) {
 		FileFree(eFILETYPE_TITLE, 0);
 	}
 }
@@ -6166,11 +6159,10 @@ extern void (__fastcall * stepTable[21])(CMissionManager *);
 
 // Address: 0x0004EF90
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Runs the step the manager is in: a jump table of 21 steps. The linker
 // folded the identical steps 1 and 3 (and the table holds the one body twice).
 void CMissionManager::Exec0Default() {
-	UINT step = ((MissionManagerFields *)this)->execSwitchValue;
+	UINT step = execSwitchValue;
 	if (step < 0x15) {
 		stepTable[step](this);
 	}
@@ -6178,10 +6170,9 @@ void CMissionManager::Exec0Default() {
 
 // Address: 0x0004EFA0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0: starts loading the first mission.
 void __fastcall missionSteps::loadFirstMission(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 	if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING) != 0) {
 		g_lpProgress->Show(1, 0);
@@ -6194,11 +6185,10 @@ void __fastcall missionSteps::loadFirstMission(CMissionManager * manager) {
 
 // Address: 0x00055590
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 1: waits until the mission has finished its
 // loading phase, finishes setup and retires the loading screen.
 void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
 		if (mgr->needsToResetSomeGlobals != 0) {
@@ -6218,10 +6208,9 @@ void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
 
 // Address: 0x0004F010
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 2: loads the next mission (the existing one has been destroyed).
 void __fastcall missionSteps::loadNextMission(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_NEXTMISSIONDIGITS34), FALSE);
 	g_lpProgress->Show(0, 1);
 	mgr->execSwitchValue = 3;
@@ -6229,10 +6218,9 @@ void __fastcall missionSteps::loadNextMission(CMissionManager * manager) {
 
 // Address: 0x0004F060
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 4: once the old mission is gone, shows the loading screen.
 void __fastcall missionSteps::waitOldMissionGone(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		if (g_lpActMan->GetGlobal((eGLOBAL)10) != 0) {
 			g_lpProgress->Show(1, 0);
@@ -6246,21 +6234,19 @@ void __fastcall missionSteps::waitOldMissionGone(CMissionManager * manager) {
 
 // Address: 0x0004F0B0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 5: waits for the new mission to finish loading.
 void __fastcall missionSteps::waitNextMissionLoad(CMissionManager * manager) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
-		((MissionManagerFields *)manager)->execSwitchValue = 6;
+		manager->execSwitchValue = 6;
 	}
 }
 
 // Address: 0x00055600
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 6: replaces the old mission with the next one.
 void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	g_lpActMan->SwapActID(eACTID_MISSION, eACTID_NEXTMISSION);
 	if (mgr->needsToResetSomeGlobals != 0) {
 		resetSomeGlobals();
@@ -6278,13 +6264,12 @@ void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
 
 // Address: 0x0004F0E0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 7: the mission runs. Once it is gone, either ends the manager (no
 // next mission), reloads the shared textures first (next mission 0x60, the
 // chapter intro) or goes on to load the next mission; while a replacement
 // exists, waits for the old one to go.
 void __fastcall missionSteps::runMission(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	CMission * next = (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
 	if (mission != NULL) {
@@ -6313,12 +6298,11 @@ void __fastcall missionSteps::runMission(CMissionManager * manager) {
 
 // Address: 0x0004F180
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 8: queues the pressor texture file once the file reads are idle.
 void __fastcall missionSteps::queuePressorTexture(CMissionManager * manager) {
 	if (!IsReadPending()) {
 		if (FileQueue(eFILETYPE_MARKPRESSORTEX, 2)) {
-			((MissionManagerFields *)manager)->execSwitchValue = 9;
+			manager->execSwitchValue = 9;
 			g_lpProgress->Show(0, 1);
 		}
 	}
@@ -6326,21 +6310,19 @@ void __fastcall missionSteps::queuePressorTexture(CMissionManager * manager) {
 
 // Address: 0x0004F1C0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 9: waits for the pressor texture file.
 void __fastcall missionSteps::waitPressorTexture(CMissionManager * manager) {
 	if (FileCheck(eFILETYPE_MARKPRESSORTEX, 2)) {
-		((MissionManagerFields *)manager)->execSwitchValue = 2;
+		manager->execSwitchValue = 2;
 	}
 }
 
 // Address: 0x0004F1E0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xA (debug key editor, apparently unused): starts the editor on the
 // four players' characters.
 void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	mgr->keyStringIndices[0] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1) + 1;
 	mgr->keyStringIndices[1] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P2) + 1;
 	mgr->keyStringIndices[2] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P3) + 1;
@@ -6357,14 +6339,13 @@ void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manage
 
 // Address: 0x0004F250
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xB (debug key editor, apparently unused): the pad picks one of the four
 // players and steps the number of the key file (D:\KeyNN.dat) up and down;
 // pressing the third button reads the four key files into allocations and
 // hands them to the globals, then goes on to create the mission (step 0xC). A
 // missing file frees everything again and stays in the editor.
 void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	MoveKeyHighlight(mgr);
 	EditKeyNumber(mgr, 0, mgr->keyStringIndices[0] > 0);
 	EditKeyNumber(mgr, 1, mgr->keyStringIndices[1] > 0);
@@ -6411,19 +6392,17 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 
 // Address: 0x0004F570
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xC: creates the mission once the key files are in.
 void __fastcall missionSteps::createKeyEditorMission_MAYBE(CMissionManager * manager) {
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
-	((MissionManagerFields *)manager)->execSwitchValue = 0xD;
+	manager->execSwitchValue = 0xD;
 }
 
 // Address: 0x00055670
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Mission manager switch case 0xD.
 void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
 		if (mgr->needsToResetSomeGlobals != 0) {
@@ -6446,7 +6425,7 @@ void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * man
 // player's block to a fresh allocation, stores them as globals and creates the
 // mission from the chapter and mission digits.
 void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		for (UINT i = 0; i < 4; i++) {
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SPAWNPOSINDEX_BASE + i), 0xFFFFFFFF);
@@ -6481,24 +6460,22 @@ void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * mana
 
 // Address: 0x0004F5B0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0xF: waits for the mission to end.
 void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * manager) {
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
-		((MissionManagerFields *)manager)->execSwitchValue = 0x10;
+		manager->execSwitchValue = 0x10;
 	}
 }
 
 // Address: 0x0004F5D0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x10: once the mission is gone, marks which players the editor can
 // save (a character set and no key file loaded for it), points each marked
 // player's saved range at the block of the mission manager's child 0xB,
 // restarts the block (state 1, offset 0x34) and removes the manager's first
 // child.
 void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	for (UINT i = 0; i < 4; i++) {
 		if (mgr->keyStringIndices[i] <= 0 || mgr->keyIntIndices[i] != 0) {
 			mgr->keyEditable[i] = 0;
@@ -6528,7 +6505,6 @@ void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
 
 // Address: 0x0004F670
 // Status: matching
-// Quality: stand-in (the manager's fields reached through a view struct placed at a byte offset of sizeof(CActBase))
 // Step 0x11: the same key editor after the mission, for the players marked by
 // step 0x10; the third button writes each marked player's allocation (up to
 // the saved range) to D:\KeyNN.dat and ends the manager. The separate field
@@ -6560,21 +6536,19 @@ void __fastcall missionSteps::runKeySave_MAYBE(CMissionManager * manager) {
 
 // Address: 0x0004F8E0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x12 (title demo): queues the title file once the file reads are idle.
 void __fastcall missionSteps::queueTitleFile(CMissionManager * manager) {
 	if (!IsReadPending()) {
 		FileQueue(eFILETYPE_TITLE, 0);
-		((MissionManagerFields *)manager)->execSwitchValue = 0x13;
+		manager->execSwitchValue = 0x13;
 	}
 }
 
 // Address: 0x0004F900
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it)
 // Step 0x13: when the title file has loaded, starts the demo.
 void __fastcall missionSteps::startTitleDemo(CMissionManager * manager) {
-	MissionManagerFields * mgr = (MissionManagerFields *)manager;
+	CMissionManager * mgr = manager;
 	if (FileCheck(eFILETYPE_TITLE, 0)) {
 		mgr->titleFileLoaded = 1;
 		new DemoInitializer(manager, eACTID_DEMOINITIALIZER, (eACTFLAG)0, 0);
@@ -6594,11 +6568,11 @@ void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 
 // Address: 0x0004F9A0
 // Status: matching
-// Quality: stand-in (the manager's members reached through a view struct cast over it, and the next array read past the end of keyIntIndices)
+// Quality: stand-in (the next array read past the end of keyIntIndices)
 // Debug display of the key editor (steps 0xB and 0x11): one line per player
 // with the character's key data and the key number being picked.
 void CMissionManager::DrawListDefault(unsigned phase) {
-	MissionManagerFields * mgr = (MissionManagerFields *)this;
+	CMissionManager * mgr = this;
 	char buf[1024];
 	switch (mgr->execSwitchValue) {
 	case 0x11: {

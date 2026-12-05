@@ -191,7 +191,7 @@ void __stdcall FreeAligned16(void * block) {
 
 // Address: 0x0006F200
 // Status: matching
-// Quality: stand-in (the file type and the ids of FileGet are bare numbers cast to the enum)
+// Quality: stand-in (the ids of FileGet are bare numbers)
 // Copies the message; unless flag 0x80000 is set, takes the box sprites. The
 // screen fades to 0xAA000000 without them.
 CMessageBox::CMessageBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, char * message, int timeout, UINT flags, int controller) :
@@ -214,10 +214,10 @@ CMessageBox::CMessageBox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, ch
 	this->state = 0;
 	this->timer = 0;
 	if (!(flags & 0x80000)) {
-		this->sprites[0] = (Progress *)FileGet((eFILETYPE)10, 0, 1, 0xFA);
-		this->sprites[1] = (Progress *)FileGet((eFILETYPE)10, 0, 1, 0x69);
-		this->sprites[2] = (Progress *)FileGet((eFILETYPE)10, 0, 1, 0x6A);
-		this->anim = (Motion *)FileGet((eFILETYPE)10, 0, 2, 0x11);
+		this->sprites[0] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0xFA);
+		this->sprites[1] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x69);
+		this->sprites[2] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x6A);
+		this->anim = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0x11);
 		this->frame = 0.0f;
 	}
 	if (this->sprites[0] == NULL) {

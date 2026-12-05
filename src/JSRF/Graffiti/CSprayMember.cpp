@@ -83,10 +83,10 @@ CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DW
 		this->kinds[i] = 0;
 	}
 	this->RegisterTags(this->m_ActID);
-	this->tagFraction[1] = 0;
-	this->tagFraction[0] = 0;
-	this->CSpray::tagGlowTo_MAYBE[1] = 0;
-	this->CSpray::tagGlowTo_MAYBE[0] = 0;
+	this->tagFraction[1] = 0.0f;
+	this->tagFraction[0] = 0.0f;
+	this->CSpray::tagGlowTo_MAYBE[1] = 0.0f;
+	this->CSpray::tagGlowTo_MAYBE[0] = 0.0f;
 	this->pointSprite = g_pointRegistry.AddMember(1, FALSE, -1, -1);
 	this->pointHeld = 0;
 }
@@ -121,7 +121,7 @@ void CSprayMember::Exec0Default() {
 void CSprayMember::Exec1Default() {
 	if (!(this->flags & 0x4000000)) {
 		this->UpdateKinds();
-		float * current = (float *)this->tagFraction;
+		float * current = this->tagFraction;
 		D3DVECTOR4 before = *(D3DVECTOR4 *)current;
 		UINT done = this->CountPaintedTags(&this->owner->flags);
 		for (UINT i = 0; i < 4; i++, current++) {

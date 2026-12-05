@@ -16,9 +16,9 @@ that of CSysPlaneRegionManager (PlaneRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
-// Layout: stand-in (the 0x90-byte volume as an array of bytes; SectionVolume is the same thing again)
+// A volume (0x90 bytes): twelve vectors
 struct AreaVolume {
-	BYTE pad_0x00[0x90];
+	D3DVECTOR vectors[12];
 };
 
 // What CMission::runNonblockingCmd hands over: the volumes and their number

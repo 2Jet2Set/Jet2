@@ -380,8 +380,8 @@ BOOL CStopWalker_MAYBE::WalkToPoint() {
 		}
 	}
 	this->TurnToPoint();
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, (float *)this->owner->offset);
-	vAddProd(&this->position, (D3DVECTOR *)this->owner->offset, this->owner->speed);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->owner->offset.x);
+	vAddProd(&this->position, &this->owner->offset,this->owner->speed);
 	this->position.y = this->owner->verticalSpeed + this->position.y;
 	if (distance > 15.0f) {
 		return FALSE;
@@ -454,9 +454,9 @@ void CStopWalker_MAYBE::DropToGround() {
 		}
 	}
 	if (onGround) {
-		vDiff((D3DVECTOR *)this->owner->offset, &this->position, &this->owner->position);
+		vDiff(&this->owner->offset,&this->position, &this->owner->position);
 		if (!(this->owner->flags & 0x1000000)) {
-			this->owner->verticalSpeed = ((D3DVECTOR *)this->owner->offset)->y;
+			this->owner->verticalSpeed = this->owner->offset.y;
 		}
 		this->owner->flags &= ~0x80;
 	} else {
@@ -877,7 +877,7 @@ found:
 	}
 	this->owner->speed = 0.0f;
 	D3DVECTOR cross;
-	vVecProd(&cross, (D3DVECTOR *)this->owner->offset, &this->direction);
+	vVecProd(&cross, &this->owner->offset,&this->direction);
 	int state;
 	if (cross.y >= 0.0f) {
 		this->owner->verticalSpeed = 0.9259259f;

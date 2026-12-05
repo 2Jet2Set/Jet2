@@ -6,6 +6,7 @@ camera on the z axis), the constructor and the scalar deleting destructor (slot 
 */
 
 #include "GraffitiCamera.hpp"
+#include "CGraffitiMenu.hpp"
 #include "../Effect/LightStack.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
 
@@ -32,14 +33,14 @@ CGraffitiCamera::~CGraffitiCamera() {
 
 // Address: 0x00120180
 // Status: matching
-// Quality: stand-in (LookAt written in both arms and the target through a pointer local, for the registers; the menu read through a second declaration of it)
+// Quality: stand-in (LookAt written in both arms and the target through a pointer local, for the registers)
 // LookAt is written in each projection arm: VC7 assigns this/target/menu to
 // esi/edi/ebx before merging the common calls. One source call after the
 // if/else instead rotates these registers despite the same final call order.
 // Sets the lights and the projection for the view of the graffiti menu (the nearer one in its states 4 and
 // 8), puts the camera on its eye and draws the children.
 void CGraffitiCamera::DrawListDefault(unsigned phase) {
-	CGraffitiMenuView * menu = (CGraffitiMenuView *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	D3DVECTOR * target = &this->target;
 	g_lightStack.LoadLightSettings(target);
 	LightSettings light;

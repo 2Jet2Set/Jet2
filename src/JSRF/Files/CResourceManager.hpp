@@ -44,14 +44,12 @@ struct ResourceNode {
 	eRESTYPE       resType;
 	DWORD          dwResId;
 	ResourceNode * lpNext;
-	// Layout: stand-in (the address of the previous link held as a node pointer and cast back to a link at each use)
-	ResourceNode * lpPrevious;
+	ResourceNode ** lpPrevious;
 };
 
 struct CResourceManager {
 	ResourceNode* m_lpFront;
-	// Layout: stand-in (the address of the last link held as a node pointer and cast back to a link at each use)
-	ResourceNode* m_lpBack;
+	ResourceNode** m_lpBack;
 
 	CResourceManager();
 	virtual ~CResourceManager();

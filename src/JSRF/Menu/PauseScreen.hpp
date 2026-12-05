@@ -55,15 +55,6 @@ struct PauseMissionView : CActBase {   // id 9
 		WORD  stageIdWords[2];
 	};
 };
-// Layout: stand-in (a view laid over the player by offset)
-struct PausePlayerView : CActBase {    // ids 0x2C-0x4B
-	BYTE      pad_0x44[0xCA4 - 0x44];
-	D3DVECTOR position;              // position
-	BYTE      pad_0xCB0[0xCC0 - 0xCB0];
-	DWORD     angle;
-	BYTE      pad_0xCC4[0xFBC - 0xCC4];
-	int       charId;              // character id
-};
 // Layout: stand-in (a view laid over the manager by offset; its map objects are a byte area)
 struct PauseManagerView : CActBase { // id 0x1163
 	BYTE  pad_0x44[0x14C - 0x44];

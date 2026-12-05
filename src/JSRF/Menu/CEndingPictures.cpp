@@ -265,9 +265,8 @@ void CEndingPictures::DrawListDefault(unsigned phase) {
 UINT g_playerPadGlobalIds[4] = { 0x1bc, 0x1bd, 0x1be, 0x1bf };
 
 // Address: 0x0020CE20
-// Layout: stand-in (two rectangles as eight words)
-DWORD g_screenRects_MAYBE[8] = {
-	0, 0, 0x280, 0x1e0, 0, 0, 0x280, 0x1e0
+D3DRECT g_screenRects_MAYBE[2] = {
+	{ 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }
 };
 
 // Address: 0x002577D8

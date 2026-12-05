@@ -37,7 +37,6 @@ void CBouncingWalker::Animate_MAYBE() {
 
 // Address: 0x000D7880
 // Status: matching
-// Quality: stand-in (a float written through a cast over a member declared with another type)
 void CBouncingWalker::Settle_MAYBE() {
 	this->SettleOnFloor();
 	if (!(this->owner->flags & 0x2000)) {
@@ -54,7 +53,7 @@ void CBouncingWalker::Settle_MAYBE() {
 			place.y += 10.0f;
 			g_pointRegistry.SetPointPosition(this->point, &place);
 		}
-		*(float *)&this->lastSpeed_MAYBE = this->owner->speed;
+		this->lastSpeed_MAYBE = this->owner->speed;
 	}
 }
 

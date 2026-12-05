@@ -8,7 +8,6 @@ A separate object: functions of PlayerGrindView call forward into it, and a func
 
 // Address: 0x000992D0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLanding, float speed) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_DEFAULT;
@@ -25,7 +24,7 @@ void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLand
 	this->requestedAnimation = 9;
 	if (fromLanding != 0) {
 		HALFPIPE(this)->halfpipeSkating_MAYBE = 0;
-		HALFPIPE(this)->railSpeed_MAYBE = *(int *)&this->speedForwards;
+		HALFPIPE(this)->railSpeed_MAYBE = this->speedForwards;
 	}
 	if (createEffect != 0) {
 		CreateUpEffect();

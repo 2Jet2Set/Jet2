@@ -57,14 +57,12 @@ struct CBouncingWalker : CPointWalker {
 	BYTE                    pad_0xCC[4];
 	D3DVECTOR4              position4;      // 0xD0, the model's place in view space
 	int                     fade;           // 0xE0, how visible the model is (GetVisibility)
-	// Layout: stand-in (a float declared as bytes and read through casts)
-	BYTE                    lastSpeed_MAYBE[4];
+	float                   lastSpeed_MAYBE;    // 0xE4
 	float                   fallStartY;       // 0xE8
 	Progress * *            models;         // 0xEC
 	Motion * *               animations;     // 0xF0
 	Motion *                  pose;           // 0xF4
-	// Layout: stand-in (a float frame declared as a DWORD and read through casts)
-	DWORD                   walkFrame;       // 0xF8
+	float                   walkFrame;       // 0xF8
 	float                   speedBlend_MAYBE;       // 0xFC
 	float                   turnBlend_MAYBE;      // 0x100
 	ColliderSphere *        collider;       // 0x104

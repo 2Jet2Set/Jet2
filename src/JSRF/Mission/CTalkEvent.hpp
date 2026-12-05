@@ -31,8 +31,7 @@ struct TalkEventFile {
 	int * *             lineDelays[5];    // 0x84, frames per line and part
 	DWORD               charDelay;        // 0x98, passed to ShowMessageWithResponses
 	DWORD               pairUnused[2];    // 0x9C
-	// Layout: stand-in (string pointers held as DWORDs)
-	DWORD *             lineStrings;      // 0xA4, copied per line to the action
+	char * *            lineStrings;      // 0xA4, copied per line to the action
 	TalkEventAnim *     anims[4];         // 0xA8
 	CameraBlock *   animInputs[4];    // 0xB8
 	int                 roll;             // 0xC8, 1, 2 or 3: camera roll
@@ -58,8 +57,7 @@ struct CTalkEvent : CActBase {
 	int                 state;          // 0x58
 	TalkEventFile *     file;           // 0x5C
 	UINT                count;          // 0x60, lines
-	// Layout: stand-in (string pointers held as DWORDs)
-	DWORD *             lineStrings;    // 0x64, per line, from file->lineStrings
+	char * *            lineStrings;    // 0x64, per line, from file->lineStrings
 	int                 line;           // 0x68
 	int                 part;           // 0x6C, part of the line
 	int *               texts;          // 0x70, file->textIds[0]

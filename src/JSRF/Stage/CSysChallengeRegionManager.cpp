@@ -17,7 +17,6 @@ defined (inline destructor), as for g_DeathWarpManager.
 
 // Address: 0x00015130
 // Status: matching
-// Quality: stand-in (the step's volumes are untyped pointers, cast at every test)
 // Moves every member through the steps of every region. A region's record of
 // a member is made when the member is first tested against it and stays until
 // the region is freed. A step needs the member (position inside the volumes
@@ -40,7 +39,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 				ChallengeStep * step = &region->data->steps[progress->step];
 				switch (step->kind) {
 				case 0:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 1) {
 							progress->amount = member->amount + progress->amount;
 							if (progress->amount >= step->amount) {
@@ -49,7 +48,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 								progress->time = 0.0f;
 							}
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -57,7 +56,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 1:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 1) {
 							progress->time = progress->time + (1.0f / 60.0f);
 							if (progress->time >= step->seconds) {
@@ -66,7 +65,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 								progress->time = 0.0f;
 							}
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -74,7 +73,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 2:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 2) {
 							progress->amount = member->amount + progress->amount;
 							if (progress->amount >= step->amount) {
@@ -83,7 +82,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 								progress->time = 0.0f;
 							}
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -91,7 +90,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 3:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 2) {
 							progress->time = progress->time + (1.0f / 60.0f);
 							if (progress->time >= step->seconds) {
@@ -100,7 +99,7 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 								progress->time = 0.0f;
 							}
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -108,13 +107,13 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 4:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 3) {
 							progress->step++;
 							progress->amount = 0.0f;
 							progress->time = 0.0f;
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -122,13 +121,13 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 5:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 4) {
 							progress->step++;
 							progress->amount = 0.0f;
 							progress->time = 0.0f;
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -136,13 +135,13 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 6:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 5) {
 							progress->step++;
 							progress->amount = 0.0f;
 							progress->time = 0.0f;
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -150,13 +149,13 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 7:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 6) {
 							progress->step++;
 							progress->amount = 0.0f;
 							progress->time = 0.0f;
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -164,13 +163,13 @@ void CSysChallengeRegionManager::calledDuringExec0Default() {
 					}
 					break;
 				case 8:
-					if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->volumes, step->volumeCount)) {
+					if (this->IsInsideVolumes(&member->position, step->volumes, step->volumeCount)) {
 						if (member->state == 7) {
 							progress->step++;
 							progress->amount = 0.0f;
 							progress->time = 0.0f;
 						}
-					} else if (this->IsInsideVolumes(&member->position, (D3DVECTOR *)step->failVolumes, step->failCount)) {
+					} else if (this->IsInsideVolumes(&member->position, step->failVolumes, step->failCount)) {
 						progress->failed = TRUE;
 						progress->step = 0;
 						progress->amount = 0.0f;
@@ -260,12 +259,11 @@ void CSysChallengeRegionManager::RemoveMember(ChallengeMember * member) {
 
 // Address: 0x00015010
 // Status: matching
-// Quality: stand-in (the amount arrives as an int and is stored through an int cast of the float member)
 // Where the member is, what it is doing and how much it has gathered.
-void CSysChallengeRegionManager::SetMemberState(ChallengeMember * member, D3DVECTOR * position, int state, int amount) {
+void CSysChallengeRegionManager::SetMemberState(ChallengeMember * member, D3DVECTOR * position, int state, float amount) {
 	member->position = *position;
 	member->state = state;
-	*(int *)&member->amount = amount;
+	member->amount = amount;
 }
 
 // Address: 0x00015040

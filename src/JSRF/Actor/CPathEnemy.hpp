@@ -36,7 +36,7 @@ BOOL __fastcall methodReturn0(void * self);
 // The model: a Progress with three more fields
 struct EnemyModel : Progress {
 	float tagGlowFrom_MAYBE;
-	DWORD tagGlowMid_MAYBE;
+	float tagGlowMid_MAYBE;
 	float tagGlowTo_MAYBE;
 };
 
@@ -129,8 +129,7 @@ struct CPathEnemy : CActBase, CPathNode {
 	EnemyModel * extraModel_MAYBE; // 0x188
 	AnimationTable * file;        // 0x18C
 	Motion *       animation;     // 0x190
-	// Layout: stand-in (an animation pointer held as an int and cast in and out)
-	int           blendAnimation;     // 0x194
+	Motion *       blendAnimation;     // 0x194
 	Motion *       overlay;     // 0x198
 	Motion *       pose1;     // 0x19C
 	Motion *        pose2;     // 0x1A0

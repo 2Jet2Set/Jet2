@@ -19,11 +19,11 @@ CFlock::CFlock(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->first = NULL;
 	this->walker = NULL;
 	this->flockState_MAYBE = NULL;
-	this->routeBuffer = 0;
-	this->route = 0;
+	this->routeBuffer = NULL;
+	this->route = NULL;
 	this->flags = 0;
 	this->callback = NULL;
-	memset(this->offset, 0, sizeof(this->offset));
+	memset(&this->offset, 0, sizeof(this->offset));
 }
 
 // Address: 0x000C58A0
@@ -107,14 +107,14 @@ BOOL CFlock::IsPlayerInRegion() {
 // Starts the route in the node of the graph that holds the object.
 BOOL CFlock::StartRoute() {
 	int node = g_graphSearch->FindContainingBox(&this->position.x);
-	((RouteStep *)this->route)->node = node;
+	this->route->node = node;
 	this->startNode = node;
 	return node >= 0;
 }
 
 // Address: 0x000C5A10
 // Status: matching
-// Quality: stand-in (the route held as an int and read through RouteStep casts, and the graph read through a cast over g_graphSearch)
+// Quality: stand-in (the graph read through a cast over g_graphSearch)
 // Updates the route to the node of the graph that holds the target at
 // +0xA8: 2 when it is outside the graph, 0 when it is in the node that the
 // route starts in, else 1 (the route is made again when the target changed
@@ -122,20 +122,20 @@ BOOL CFlock::StartRoute() {
 int CFlock::UpdateRoute() {
 	int node = g_graphSearch->FindContainingBox(&this->target->x);
 	if (node < 0) {
-		((RouteStep *)this->route)->node = -1;
+		this->route->node = -1;
 		this->targetNode = node;
 		return 2;
 	}
 	if (node == this->startNode) {
-		((RouteStep *)this->route)->node = node;
-		((RouteStep *)this->route)->kind = 0;
-		((RouteStep *)this->route)->point = &(*(BoxGraph **)g_graphSearch)->nodes[node].center;
-		((RouteStep *)this->route)->next->node = -1;
+		this->route->node = node;
+		this->route->kind = 0;
+		this->route->point = &(*(BoxGraph **)g_graphSearch)->nodes[node].center;
+		this->route->next->node = -1;
 		this->targetNode = node;
 		return 0;
 	}
-	if (this->targetNode != node || ((RouteStep *)this->route)->node < 0) {
-		g_graphSearch->FindRoute((RouteStep *)this->route, this->startNode, node);
+	if (this->targetNode != node || this->route->node < 0) {
+		g_graphSearch->FindRoute(this->route, this->startNode, node);
 	}
 	this->targetNode = node;
 	return 1;
@@ -273,7 +273,7 @@ BOOL CFlock::IsInCircleRegion(D3DVECTOR * point) {
 // Address: 0x000C5EA0
 // Status: matching
 // Makes a ring of count steps of a route, all ending the route (-1).
-int CFlock::MakeStepRing(int count) {
+RouteStep * CFlock::MakeStepRing(int count) {
 	RouteStep * first = (RouteStep *)operator new(count << 4);
 	UINT remaining = count - 1;
 	RouteStep * step = first;
@@ -284,7 +284,7 @@ int CFlock::MakeStepRing(int count) {
 	}
 	step->node = -1;
 	step->next = first;
-	return (int)first;
+	return first;
 }
 
 // Address: 0x000C5EE0
@@ -398,8 +398,8 @@ CFlock::~CFlock() {
 		this->walker = NULL;
 	}
 	if (this->routeBuffer != 0) {
-		delete (void *)this->routeBuffer;
-		this->routeBuffer = 0;
+		delete this->routeBuffer;
+		this->routeBuffer = NULL;
 	}
 	UINT count = this->memberCount;
 	if (count > 0) {

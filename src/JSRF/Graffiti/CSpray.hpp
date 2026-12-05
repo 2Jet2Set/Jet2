@@ -18,7 +18,7 @@ CSpray (declared in CSprayer.hpp), with the data they read.
 struct SprayPoseProgress : Progress {
 	float paintLevels[4];
 	DWORD unused_0x84;
-	DWORD glowLevels[4];
+	float glowLevels[4];
 };
 
 // Tag records of the four marks (kind 0 uses all four, kind 1 the first three)

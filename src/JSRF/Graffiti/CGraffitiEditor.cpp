@@ -39,7 +39,6 @@ void CGraffitiEditor::ShowListEntries() {
 
 // Address: 0x00124BD0
 // Status: matching
-// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts)
 // Draws the editor in pass 4: the off-screen layers of the tag (state 4), the list models
 // (DrawListModels, with the opening camera in state 0x14), the parts and the texts.
 void CGraffitiEditor::DrawListDefault(unsigned phase) {
@@ -109,10 +108,10 @@ void CGraffitiEditor::DrawListDefault(unsigned phase) {
 	g_pMGameGLInterface->SetAddressMode(0, TRUE);
 	g_pMGameGLInterface->setViewport(NULL);
 	if (this->state == 0x14) {
-		GraffitiCameraBlock camera;
-		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, (CameraBlock *)&camera);
+		CameraBlock camera;
+		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
 		g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
-		LookAt(camera.from, camera.to, camera.angle);
+		LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 	}
 	if (g_pMGameGLInterface->return0() < 0) {
 		return;

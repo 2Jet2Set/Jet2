@@ -78,9 +78,8 @@ char * g_effectPaths[25] = {
 };
 
 // Address: 0x001EE794
-// Layout: stand-in (a string pointer held as a DWORD in a one-entry array)
-DWORD g_effectPathPtcl00_MAYBE[1] = {
-	(DWORD)"D:\\Media\\Effect\\ptcl00"
+char * g_effectPathPtcl00_MAYBE[1] = {
+	"D:\\Media\\Effect\\ptcl00"
 };
 
 // Address: 0x001EE798

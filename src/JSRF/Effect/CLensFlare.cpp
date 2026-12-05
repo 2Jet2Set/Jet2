@@ -25,6 +25,7 @@ written once as an inline helper.
 #include <string.h>
 #include "CLensFlare.hpp"
 #include "../Files/SaveData.hpp"
+#include "../Mission/CMission.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "LightStack.hpp"
 #include "../Stage/CStageRegions.hpp"
@@ -876,7 +877,6 @@ void CLensFlare::DrawListFreezeCam(unsigned drawPass) {
 
 // Address: 0x000461B0
 // Status: matching
-// Quality: stand-in (the mission's stage number read through a view struct cast over the mission)
 // Creates the sun flare for the stages that have one, when the mission flags
 // allow it. The constructor takes a fourth argument (ret 0x10) it does not
 // use.
@@ -884,7 +884,7 @@ CSunFlareSpawner::CSunFlareSpawner(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	CActBase(lpParent, ActID, ActFlag) {
 	DWORD stageIdMinor = 0;
 	DWORD stageIdMajor = 0;
-	CMissionStage * mssn = (CMissionStage *)g_lpActMan->GetAction(eACTID_MISSION);
+	CMission * mssn = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (getMissionFlags5Inverted() & 0x400) {
 		if (mssn != NULL) {
 			stageIdMajor = (mssn->stageId >> 16) & 0xFFFF;

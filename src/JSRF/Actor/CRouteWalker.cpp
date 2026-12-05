@@ -96,7 +96,7 @@ void CRouteWalker::Update() {
 		}
 		i++;
 	}
-	TransformVertex((float *)this->owner->followPoint, &((D3DVECTOR *)this->owner->formation)[this->owner->memberCount].x);
+	TransformVertex(&this->owner->followPoint.x,&((D3DVECTOR *)this->owner->formation)[this->owner->memberCount].x);
 	PopMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->owner->angles.y + 0x8000);
@@ -560,8 +560,8 @@ void CRouteWalker::PlaceOnFloor() {
 			this->PushAwayFromContacts();
 		}
 		if (onGround) {
-			vDiff((D3DVECTOR *)this->owner->offset, &this->position, &this->owner->position);
-			this->owner->verticalSpeed = ((D3DVECTOR *)this->owner->offset)->y;
+			vDiff(&this->owner->offset,&this->position, &this->owner->position);
+			this->owner->verticalSpeed = this->owner->offset.y;
 			this->owner->flags &= ~0x80;
 		} else {
 			if (this->owner->verticalSpeed > 0.0f) {
@@ -587,7 +587,7 @@ void CRouteWalker::PlaceOnFloor() {
 // position stores and change the scheduling of the heading copy.
 BOOL CRouteWalker::WalkRoute() {
 	CFlock * owner = this->owner;
-	RouteStep * route = (RouteStep *)owner->route;
+	RouteStep * route = owner->route;
 	D3DVECTOR * target = route->point;
 	if (route->node < 0) {
 		return FALSE;
@@ -609,11 +609,11 @@ BOOL CRouteWalker::WalkRoute() {
 	}
 	if (owner->speed * owner->speed >= distance) {
 		this->owner->startNode = route->node;
-		this->owner->route = (int)route->next;
-		if (((RouteStep *)this->owner->route)->node < 0) {
+		this->owner->route = route->next;
+		if (this->owner->route->node < 0) {
 			owner->speed = 0.0f;
 		}
-		RouteStep * next = (RouteStep *)this->owner->route;
+		RouteStep * next = this->owner->route;
 		if (next->kind == 4) {
 			return FALSE;
 		}
@@ -656,7 +656,7 @@ void CRouteWalker::JoinChain() {
 	}
 	first->chainNext = second;
 	second->chainPrev = first;
-	second->target = (D3DVECTOR *)first->followPoint;
+	second->target = &first->followPoint;
 }
 
 // Address: 0x000CC270

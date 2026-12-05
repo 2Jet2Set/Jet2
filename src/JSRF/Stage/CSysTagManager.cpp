@@ -414,7 +414,6 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 
 // Address: 0x0003F4E0
 // Status: matching
-// Quality: stand-in (the texture word and the reference count beside it are handed over as a BatchTexture by a cast, the texture pointer held as UINT)
 Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) :
 	CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x84);
@@ -438,22 +437,22 @@ Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT s
 	this->mssnDatData1 = (TagMssnDat1 *)FileGet((eFILETYPE)0x1D, this->mssnID, 0, this->binData->idInMssnDat);
 	this->mssnDatData2 = (BatchDrawRecord *)FileGet((eFILETYPE)0x1D, this->mssnID, 1, this->binData->idInMssnDat);
 	if (this->mssnDatData1 != NULL) {
-		this->textureRefCount = 1;
+		this->texture.count = 1;
 		switch (this->mssnDatData1->type) {
 		case 0:
 		case 1:
 		case 2:
 		case 3:
-			this->miscFile8 = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 0x101);
+			this->texture.key = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 0x101);
 			break;
 		case 4:
-			this->miscFile8 = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 0x100);
+			this->texture.key = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 0x100);
 			break;
 		case 5:
-			this->miscFile8 = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 1);
+			this->texture.key = (UINT)FileGet(eFILETYPE_MISC, 0, 0, 1);
 			break;
 		}		if (this->mssnDatData2 != NULL) {
-			this->mssnDatData2->texture = (BatchTexture *)&this->textureRefCount;
+			this->mssnDatData2->texture = &this->texture;
 		}
 	}
 	CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->managerTagId);
@@ -607,14 +606,12 @@ void Tag::DrawListEvent(unsigned phase) {
 
 // Address: 0x0003EBC0
 // Status: matching
-// Quality: stand-in (the views are stepped through a pointer to their actID by 0xF words)
 void Tag::RegisterView() {
 	UINT count = this->viewCount;
 	UINT i = 0;
 	if (count > 0) {
-		eACTID * actID = &this->views[0].actID;
-		for (; i < this->viewCount; i++, actID += 0xF) {
-			if (*actID == g_lpActMan->m_CurrentDrawActID) {
+		for (; i < this->viewCount; i++) {
+			if (this->views[i].actID == g_lpActMan->m_CurrentDrawActID) {
 				TagView * view = &this->views[i];
 				if (view != NULL) {
 					view->distance = vDist((D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition, &this->binData->position);
@@ -694,7 +691,6 @@ void Tag::UpdateViews() {
 
 // Address: 0x0003F9E0
 // Status: matching
-// Quality: stand-in (a mark's fade is compared with 1.0 through its bits)
 // Draws the paint on the tag (phase 6): first the mission data record with
 // the state of every mark, then the model of the tag for the marks of every
 // camera view.
@@ -771,7 +767,7 @@ void Tag::DrawPaint(UINT phase) {
 				} else {
 					UINT painted = 0;
 					for (UINT j = 0; j < tag->GMarkCnt; j++) {
-						if (*(DWORD *)&view->marks[j] == 0x3F800000) {
+						if (view->marks[j] == 1.0f) {
 							painted++;
 						}
 					}

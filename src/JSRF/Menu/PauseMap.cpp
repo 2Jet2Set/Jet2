@@ -182,10 +182,10 @@ int CPauseMap::HeadingBetween(float * from, float * to) {
 // Quality: stand-in (the soul list is cast to Language to call its getter)
 // Draws sprite 5 at every soul that has spawned and not been collected.
 void CPauseMap::DrawSoulMarkers() {
-	for (SoulRecord * soul = (SoulRecord *)(UINT)((Language *)&g_graffitiSoulList)->Get(); soul != NULL; soul = soul->next) {
-		if (g_SaveData.IsSoulSpawnedUncollected(soul->soulId)) {
+	for (GraffitiSoulNode * soul = (GraffitiSoulNode *)(UINT)((Language *)&g_graffitiSoulList)->Get(); soul != NULL; soul = soul->next) {
+		if (g_SaveData.IsSoulSpawnedUncollected(soul->soul.soulId_MAYBE)) {
 			PushMatrix();
-			SetTranslateTransformed(soul->position.x * 0.01f, soul->position.y * 0.01f, soul->position.z * 0.01f);
+			SetTranslateTransformed(soul->soul.position_MAYBE.x * 0.01f, soul->soul.position_MAYBE.y * 0.01f, soul->soul.position_MAYBE.z * 0.01f);
 			Scale(this->scale, this->scale, this->scale);
 			if (this->sprites[5] != NULL) this->sprites[5]->Draw(NULL, 0.0f);
 			PopMatrix();

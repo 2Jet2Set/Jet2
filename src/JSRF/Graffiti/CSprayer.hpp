@@ -28,9 +28,8 @@ struct CSpray {
 	int   sounds[8];       // 0x18, two groups of four sound handles
 	int   handle;          // 0x38, a sound handle
 	UINT  tags[4];         // 0x3C, the ids of the tags that RegisterTags registers
-	// Layout: stand-in (floats declared as DWORD, read and written through casts)
-	DWORD tagFraction[4];
-	DWORD tagGlowTo_MAYBE[4];
+	float tagFraction[4];
+	float tagGlowTo_MAYBE[4];
 
 	CSpray(DWORD kind);                    // 0x000EB830
 	void MakeRails();

@@ -66,7 +66,6 @@ static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f,
 
 // Address: 0x000E5450
 // Status: matching
-// Quality: stand-in (a float written through a cast over a member of another type)
 // Slot 2: poses the model at the place and turn of the mission object, runs
 // the animation and puts the tag where the player can see it.
 void CManikin::Draw(unsigned phase) {
@@ -75,7 +74,7 @@ void CManikin::Draw(unsigned phase) {
 		RotateY(this->heading + 0x8000);
 		this->model->tagGlowFrom_MAYBE = this->tagFraction;
 		this->model->tagGlowTo_MAYBE = this->tagGlowTo_MAYBE;
-		*(float *)&this->model->stage1AlphaOffset = this->light;
+		this->model->stage1AlphaOffset = this->light;
 		this->model->Draw(this->clip, this->frame);
 		g_missionGeometry->UpdatePointSprite(this->point);
 		if (!(this->owner->flags & 0x2000) && (this->owner->flags & 0x8000)) {

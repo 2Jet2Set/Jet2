@@ -15,14 +15,14 @@ void CAimingWalker::PlayAnimation() {
 	if (!(this->owner->flags & 0x100)) {
 		float * frame = &this->restFrame_MAYBE;
 		if (this->pointAnimation == NULL) {
-			PoseTreeAtTime(this->models[0]->meshes, this->blend, 0, (Motion *)this->animations->rest, *frame);
+			PoseTreeAtTime(this->models[0]->meshes, this->blend, 0, this->animations->rest, *frame);
 		} else {
-			PoseTree(this->models[0]->meshes, this->blend, 0, this->pointAnimation, this->animationFrame, (Motion *)this->animations->rest, *frame);
+			PoseTree(this->models[0]->meshes, this->blend, 0, this->pointAnimation, this->animationFrame, this->animations->rest, *frame);
 		}
-		addModOrClamp((Motion *)this->animations->rest, frame, 0.5f, FALSE);
+		addModOrClamp(this->animations->rest, frame, 0.5f, FALSE);
 		if (this->owner->flags & 0x2000000) {
-			PoseTree(this->models[0]->meshes, this->blend, 0, this->blend, 0, (Motion *)this->animations->throwAnim, this->throwFrame_MAYBE);
-			addModOrClamp((Motion *)this->animations->throwAnim, &this->throwFrame_MAYBE, 0.5f, FALSE);
+			PoseTree(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->throwAnim, this->throwFrame_MAYBE);
+			addModOrClamp(this->animations->throwAnim, &this->throwFrame_MAYBE, 0.5f, FALSE);
 		}
 		int hold = this->neckPitch_MAYBE;
 		if (hold > 0) {
@@ -30,7 +30,7 @@ void CAimingWalker::PlayAnimation() {
 			if (weight > 1.0f) {
 				weight = 1.0f;
 			}
-			PoseTree(this->models[0]->meshes, this->blend, 0, this->blend, 0, (Motion *)this->animations->headAnim, weight);
+			PoseTree(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->headAnim, weight);
 		}
 	}
 }

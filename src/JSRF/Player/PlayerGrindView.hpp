@@ -120,7 +120,7 @@ struct PlayerHalfpipeView {
 	int   lastAngleFromUp;       // 0xBA8
 	int   pipeBackHeading;       // 0xBAC
 	int   pipeTurnSide_MAYBE;       // 0xBB0, 1 or 2
-	int   railSpeed_MAYBE;       // 0xBB4, a copy of the forward speed
+	float railSpeed_MAYBE;       // 0xBB4, a copy of the forward speed
 	float railBaseSpeed_MAYBE;       // 0xBB8
 	int   halfpipeFrame_MAYBE;       // 0xBBC
 	float halfpipeMinSpeed_MAYBE;       // 0xBC0

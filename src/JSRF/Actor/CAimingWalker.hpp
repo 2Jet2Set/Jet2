@@ -28,11 +28,10 @@ struct AimingWalkerFile {
 };
 
 // The animations: one that is played at rest and a table of pairs
-// Layout: stand-in (animations declared as short pointers and read through casts to Motion)
 struct ThrowAnimations {
-	short * rest;          // 0x00
-	short * throwAnim;      // 0x04, the throw
-	short * headAnim;      // 0x08, the head
+	Motion * rest;          // 0x00
+	Motion * throwAnim;      // 0x04, the throw
+	Motion * headAnim;      // 0x08, the head
 	BYTE    pad_0x0C[0x8];
 	Motion * entries[1];    // 0x14, two for each point
 };

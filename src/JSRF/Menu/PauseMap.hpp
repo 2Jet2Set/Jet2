@@ -33,13 +33,6 @@ extern D3DVECTOR g_stageCameraAngles[];
 extern int g_stagePathCounts[];
 
 extern CCarriedBall g_CarriedBall;
-// Layout: stand-in (a padded view of GraffitiSoulNode, which CPlayer.hpp declares)
-struct SoulRecord {
-	D3DVECTOR       position;   // 0x00, in hundredths
-	DWORD           soulId;     // 0x0C
-	BYTE            pad_0x10[0x38 - 0x10];
-	SoulRecord * next;      // 0x38
-};
 extern struct GraffitiSoulList g_graffitiSoulList;
 #include "../Core/DWORDGetters.hpp"
 int __cdecl CurrentFlagPosition(D3DVECTOR * out);

@@ -24,8 +24,7 @@ struct CPaintWalker_MAYBE : CPointWalker {
 	BYTE                    pad_0xCC[4];
 	D3DVECTOR4              position4;      // 0xD0, the model's place in view space
 	int                     fade;           // 0xE0
-	// Layout: stand-in (a float speed declared as a DWORD and read through casts)
-	DWORD                   lastSpeed;       // 0xE4, the speed of the owner in the last frame
+	float                   lastSpeed;       // 0xE4, the speed of the owner in the last frame
 	Progress * *            models;         // 0xE8
 	Motion * *               animations;     // 0xEC
 	Motion *                  pose;           // 0xF0

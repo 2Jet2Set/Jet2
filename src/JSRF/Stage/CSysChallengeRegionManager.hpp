@@ -21,9 +21,9 @@ struct ChallengeStep {
 	float  amount;        // 0x04, amount to gather (kinds 0 and 2)
 	float  seconds;       // 0x08, seconds to stay (kinds 1 and 3)
 	DWORD  unused_0x0C;
-	void * volumes;      // 0x10, the volumes that count (0x90 bytes each)
+	D3DVECTOR * volumes; // 0x10, the volumes that count (0x90 bytes each)
 	UINT   volumeCount;  // 0x14
-	void * failVolumes;  // 0x18, entering one of these restarts the challenge
+	D3DVECTOR * failVolumes;  // 0x18, entering one of these restarts the challenge
 	UINT   failCount;    // 0x1C
 };
 struct ChallengeSteps {
@@ -72,7 +72,7 @@ struct CSysChallengeRegionManager {
 	void freeChallengeRegion(ChallengeRegion * region);
 	ChallengeMember * AddMember(UINT controllerIndex);
 	void RemoveMember(ChallengeMember * member);
-	void SetMemberState(ChallengeMember * member, D3DVECTOR * position, int state, int amount);
+	void SetMemberState(ChallengeMember * member, D3DVECTOR * position, int state, float amount);
 	BOOL IsInsideVolumes(D3DVECTOR * point, D3DVECTOR * volumes, UINT count);
 	UINT IsRegionDone(ChallengeRegion * region, UINT controllerIndex);
 	void ClearRegionDone(ChallengeRegion * region, UINT controllerIndex);

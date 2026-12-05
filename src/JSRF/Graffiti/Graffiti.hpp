@@ -65,16 +65,4 @@ struct GraffitiPen {
 	int size;        // 0x0C, 1 to 7, 3 after a reset: the index of the projection angle and depth of DrawPart
 };
 
-// The camera that SampleCameraAnim reads from a path at a frame (0x40 bytes)
-// Layout: stand-in (a second layout of CameraBlock, cast to it where it is filled)
-struct GraffitiCameraBlock {
-	float from[3];
-	float to[3];
-	int   angle;     // 0x18, the roll of LookAt
-	UINT  fov;       // 0x1C, the angle of SetProjection (graphics slot 0x7C)
-	float nearZ;     // 0x20
-	float farZ;      // 0x24
-	DWORD pad_0x28[6];
-};
-
 #endif

@@ -185,7 +185,7 @@ void CGraffitiTagBoard::Exec0Default() {
 
 // Address: 0x00121F10
 // Status: matching
-// Quality: stand-in (the camera is sampled into a second layout of CameraBlock through casts, and the empty member is called as LTCG::Nop0Arg(menu))
+// Quality: stand-in (the empty member is called as LTCG::Nop0Arg(menu))
 // In pass 9: draws the tag board of the menu between the two render calls of the graphics
 // interface: the picked tag (state 8) or the one being shown (6, 7), the camera of the first
 // screen (2), the hints, and the message of a missing pad.
@@ -233,11 +233,11 @@ void CGraffitiTagBoard::DrawListDefault(unsigned phase) {
 		g_pMGameGLInterface->SetAddressMode(1, TRUE);
 		g_pMGameGLInterface->setViewport(NULL);
 		if (this->state == 2) {
-			GraffitiCameraBlock camera;
+			CameraBlock camera;
 			// The frame is passed as the bits of the float counter.
-			SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, (CameraBlock *)&camera);
+			SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
 			g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
-			LookAt(camera.from, camera.to, camera.angle);
+			LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 		}
 		if (this->state == 2) {
 			editor->DrawListModels(TRUE);

@@ -182,7 +182,7 @@ void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) 
 		object->memberCount = 0;
 		object->flags |= 0x20;
 	}
-	int value = object->MakeStepRing(100);
+	RouteStep * value = object->MakeStepRing(100);
 	object->route = value;
 	object->routeBuffer = value;
 	object->StartRoute();
@@ -211,7 +211,7 @@ void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord 
 	object->homeAngles.y = value;
 	object->angles.y = value;
 	object->memberCount = 1;
-	int handle = object->MakeStepRing(100);
+	RouteStep * handle = object->MakeStepRing(100);
 	object->route = handle;
 	object->routeBuffer = handle;
 	object->StartRoute();

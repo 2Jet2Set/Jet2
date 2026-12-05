@@ -416,7 +416,7 @@ done:
 	} else {
 		this->grindTrickFrames_MAYBE = 12;
 	}
-	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 1, *(int *)&this->speedForwards);
+	g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 1, this->speedForwards);
 	return 1;
 }
 

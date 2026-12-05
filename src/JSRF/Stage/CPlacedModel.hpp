@@ -50,15 +50,6 @@ struct PlacementList {
 	EffectPlacement * placements;  // 0x10
 };
 
-// What the effect reads of a result of its collider query (ColliderResult)
-// Layout: stand-in (a padded view of ColliderResult for two members)
-struct ColliderHit {
-	BYTE      pad_0x00[0x18];
-	UINT      part;      // 0x18, the sphere that was touched
-	BYTE      pad_0x1C[0x10];
-	D3DVECTOR direction; // 0x2C
-};
-
 // The effect (0xA0 bytes)
 struct CPlacedModel : CActBase {
 	D3DVECTOR                position;    // 0x44

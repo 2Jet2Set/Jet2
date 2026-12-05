@@ -105,10 +105,10 @@ void CBouncingWalker::UpdateAnimations() {
 		return;
 	}
 	float step = this->owner->speed * 0.16f;
-	addModOrClamp(this->animations[0], (float *)&this->walkFrame, step, FALSE);
-	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], *(float *)&this->walkFrame);
+	addModOrClamp(this->animations[0], &this->walkFrame, step, FALSE);
+	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->walkFrame);
 	if (this->state == 4) {
-		float change = this->owner->speed - *(float *)&this->lastSpeed_MAYBE;
+		float change = this->owner->speed - this->lastSpeed_MAYBE;
 		if (change != 0.0f || *(DWORD *)&this->speedBlend_MAYBE != 0x3F800000) {
 			if (change > 0.11111111f) {
 				change = 0.11111111f;

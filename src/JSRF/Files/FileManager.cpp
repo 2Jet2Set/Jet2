@@ -1658,13 +1658,12 @@ void FileManager::ReadMisc(FileSection * file, MiscFiles * misc) {
 
 // Address: 0x00030120
 // Status: matching
-// Quality: stand-in (the file buffer passed as the table itself cast to void **, where its first member is meant)
 // Reads D:\Media\Misc\Misc.bin into the table being built, relocates it,
 // reads Misc.dat, fills the table from it and makes it the table in use.
 BOOL FileManager::readMisc() {
 	switch (this->miscReadState) {
 	case 0:
-		if (!this->BeginReadFromPath("D:\\Media\\Misc\\Misc.bin",(void **)this->miscFilesLoading)) {
+		if (!this->BeginReadFromPath("D:\\Media\\Misc\\Misc.bin",&this->miscFilesLoading->fileBuf)) {
 			return FALSE;
 		}
 		this->miscReadState = 1;

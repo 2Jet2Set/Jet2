@@ -29,6 +29,7 @@ struct TagQuery {
 #include "CSysChallengeRegionManager.hpp"
 #include "CSysRouteSectionManager.hpp"
 #include "../Effect/CEffectManager.hpp"
+#include "../Core/CBatchBuffer.hpp"
 
 // Declared again here (RacePathManager.hpp has them too) so that units whose
 // headers define CDrawFactory differently can include this header.
@@ -217,8 +218,7 @@ struct Tag : CActBase {
 	Progress *  miscFiles[6];  // FileGet(eFILETYPE_MISC, 0, 1, 6..10 and 8)
 	void *            miscFile7;    // 0x7C, FileGet(eFILETYPE_MISC, 0, 4, 4)
 	float             miscFile7Frame;// animation frame of miscFile7
-	UINT              textureRefCount;// texture reference (count) of the draw record
-	UINT              miscFile8;    // 0x88, its key: FileGet(eFILETYPE_MISC, 0, 0, 0x101, 0x100 or 1)
+	BatchTexture      texture;      // 0x84, the draw record's texture; key: FileGet(eFILETYPE_MISC, 0, 0, 0x101, 0x100 or 1)
 	TagMssnDat1 *     mssnDatData1; // 0x8C, FileGet(0x1D, mssnID, 0, idInMssnDat)
 	BatchDrawRecord *   mssnDatData2; // 0x90, FileGet(0x1D, mssnID, 1, idInMssnDat)
 	TagView       views[4];     // 0x94

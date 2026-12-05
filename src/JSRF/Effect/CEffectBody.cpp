@@ -357,7 +357,6 @@ void CEffectBody::LateUpdate_MAYBE() {
 
 // Address: 0x000F0F70
 // Status: matching
-// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else)
 // Slot 2: poses the models with the scales and the words (the second model,
 // or the third one when the owner is given up, with the animations 20 and
 // 21), then draws the tags and the sound point at the owner's place.
@@ -367,7 +366,7 @@ void CEffectBody::Draw(unsigned phase) {
 		if (!(this->owner->flags & 0x2000)) {
 			this->model2->tagGlowFrom_MAYBE = scale;
 			this->model2->poseWords[0] = this->tagWords[0];
-			*(float *)&this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
+			this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
 			this->model2->poseWords[1] = this->tagWords[1];
 			this->model2->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
 			this->model2->poseWords[2] = this->tagWords[2];
@@ -392,7 +391,7 @@ void CEffectBody::Draw(unsigned phase) {
 		}
 		this->model3->tagGlowFrom_MAYBE = scale;
 		this->model3->poseWords[0] = this->tagWords[0];
-		*(float *)&this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
+		this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
 		this->model3->poseWords[1] = this->tagWords[1];
 		this->model3->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
 		this->model3->poseWords[2] = this->tagWords[2];
@@ -405,7 +404,6 @@ void CEffectBody::Draw(unsigned phase) {
 
 // Address: 0x000F1170
 // Status: matching
-// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else)
 // Slot 3: as slot 2, but only poses.
 void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 	if (phase == 0) {
@@ -413,7 +411,7 @@ void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 		if (!(this->owner->flags & 0x2000)) {
 			this->model2->tagGlowFrom_MAYBE = scale;
 			this->model2->poseWords[0] = this->tagWords[0];
-			*(float *)&this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
+			this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
 			this->model2->poseWords[1] = this->tagWords[1];
 			this->model2->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
 			this->model2->poseWords[2] = this->tagWords[2];
@@ -425,7 +423,7 @@ void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 		}
 		this->model3->tagGlowFrom_MAYBE = scale;
 		this->model3->poseWords[0] = this->tagWords[0];
-		*(float *)&this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
+		this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
 		this->model3->poseWords[1] = this->tagWords[1];
 		this->model3->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
 		this->model3->poseWords[2] = this->tagWords[2];

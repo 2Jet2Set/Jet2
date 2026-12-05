@@ -213,7 +213,7 @@ void CTalkEvent::LoadEventFile() {
 	this->file = file;
 	this->count = file->lineCount[file->variant];
 	if (this->count != 0) {
-		this->lineStrings = (DWORD *)operator new(this->count * sizeof(DWORD));
+		this->lineStrings = (char * *)operator new(this->count * sizeof(char *));
 		for (UINT i = 0; i < this->count; i++) {
 			this->lineStrings[i] = file->lineStrings[i];
 		}
@@ -231,7 +231,6 @@ void CTalkEvent::LoadEventFile() {
 
 // Address: 0x0006D0E0
 // Status: matching
-// Quality: stand-in (a line string held as a DWORD and cast back to a pointer)
 // Advances the lines: waits startWait frames first; when the speaker is done
 // (state 0) shows the next line with the speaker's name and starts its voice;
 // while it talks (state 1 or 3) without a camera, counts down the parts.
@@ -284,7 +283,7 @@ BOOL CTalkEvent::AdvanceLine() {
 				}
 			}
 		}
-		ShowMessageWithResponses(next, this->texts[this->line], file->charDelay, (char *)this->lineStrings[this->line], this->mode >= 0, this->responses);
+		ShowMessageWithResponses(next, this->texts[this->line], file->charDelay, this->lineStrings[this->line], this->mode >= 0, this->responses);
 		int j;
 		for (j = 0; j < 6; j++) {
 			if (g_talkSpeakers[j] == next) {
