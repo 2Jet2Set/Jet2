@@ -87,11 +87,11 @@ CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eA
 		this->vertices[3][0].x = g_slotOffsets[0][0] + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[3][0].y = g_slotOffsets[0][1] + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 		this->vertices[3][1].x = g_slotSizes[0][0] + this->vertices[3][0].x;
-		*(DWORD *)&this->vertices[3][1].y = *(DWORD *)&this->vertices[3][0].y;
-		*(DWORD *)&this->vertices[3][2].x = *(DWORD *)&this->vertices[3][0].x;
+		this->vertices[3][1].y = this->vertices[3][0].y;
+		this->vertices[3][2].x = this->vertices[3][0].x;
 		this->vertices[3][2].y = g_slotSizes[0][1] + this->vertices[3][0].y;
-		*(DWORD *)&this->vertices[3][3].x = *(DWORD *)&this->vertices[3][1].x;
-		*(DWORD *)&this->vertices[3][3].y = *(DWORD *)&this->vertices[3][2].y;
+		this->vertices[3][3].x = this->vertices[3][1].x;
+		this->vertices[3][3].y = this->vertices[3][2].y;
 		this->vertices[3][0].u = g_plateGlyphs_MAYBE[0].u0;
 		this->vertices[3][0].v = g_plateGlyphs_MAYBE[0].v0;
 		this->vertices[3][1].u = g_plateGlyphs_MAYBE[0].u1;
