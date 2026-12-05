@@ -271,7 +271,6 @@ HRESULT __stdcall CInputManager::FindDeviceByProductId(const IID * guid, BYTE in
 
 // Address: 0x00160310
 // Status: matching
-// Quality: stand-in (the type tests jump to a label inside the loop, where one condition belongs)
 // The index-th device of a type (the same code as FindDeviceByType): 0 any, 2 and 3 the mouse and
 // the keyboard (0x12, 0x13), 4 any joystick type (0x14 and above), else the number.
 HRESULT __stdcall CInputManager::FindDeviceByType(UINT type, BYTE index, IInputDevice * * out) {
@@ -280,18 +279,7 @@ HRESULT __stdcall CInputManager::FindDeviceByType(UINT type, BYTE index, IInputD
 	*out = NULL;
 	for (std::vector<DevicePtr>::iterator device = this->devices.begin(); device != this->devices.end(); ++device) {
 		CInputDevice * object = *device;
-		if (object != NULL) {
-			if (type != 0) {
-				if (type == 2) {
-					if ((BYTE)object->info.caps.dwDevType == 0x12) goto matched;
-				} else if (type == 3) {
-					if ((BYTE)object->info.caps.dwDevType == 0x13) goto matched;
-				} else if (type == 4) {
-					if ((BYTE)object->info.caps.dwDevType >= 0x14) goto matched;
-				}
-				if ((BYTE)object->info.caps.dwDevType != type) continue;
-			}
-matched:
+		if (object != NULL && (type == 0 || (type == 2 && (BYTE)object->info.caps.dwDevType == 0x12) || (type == 3 && (BYTE)object->info.caps.dwDevType == 0x13) || (type == 4 && (BYTE)object->info.caps.dwDevType >= 0x14) || (BYTE)object->info.caps.dwDevType == type)) {
 			if (n == index) {
 				object->AddRef();
 				*out = object;
@@ -387,7 +375,6 @@ HRESULT __stdcall ReadObjects(CInputManager * con, UINT * count) {
 
 // Address: 0x00160550
 // Status: matching
-// Quality: stand-in (the type tests jump to a label inside the loop, where one condition belongs)
 // Slot 13 of the manager: the number of devices of a type.
 HRESULT __stdcall CInputManager::CountDevicesOfType(UINT type, UINT * count) {
 	if (this->directInput != NULL) {
@@ -398,16 +385,7 @@ HRESULT __stdcall CInputManager::CountDevicesOfType(UINT type, UINT * count) {
 				std::vector<DevicePtr>::iterator last = this->devices.end();
 				for (; device != last; ++device) {
 					CInputDevice * object = *device;
-					if (object != NULL) {
-						if (type == 2) {
-							if ((BYTE)object->info.caps.dwDevType == 0x12) goto counted;
-						} else if (type == 3) {
-							if ((BYTE)object->info.caps.dwDevType == 0x13) goto counted;
-						} else if (type == 4) {
-							if ((BYTE)object->info.caps.dwDevType >= 0x14) goto counted;
-						}
-						if ((BYTE)object->info.caps.dwDevType != type) continue;
-counted:
+					if (object != NULL && ((type == 2 && (BYTE)object->info.caps.dwDevType == 0x12) || (type == 3 && (BYTE)object->info.caps.dwDevType == 0x13) || (type == 4 && (BYTE)object->info.caps.dwDevType >= 0x14) || (BYTE)object->info.caps.dwDevType == type)) {
 						n++;
 					}
 				}

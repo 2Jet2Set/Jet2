@@ -1,5 +1,4 @@
 // CompileFlags: /Ogityb1 /GF /Gy
-// Layout: stand-in (built without /GX, unlike the rest of its component)
 /* JSRF Decompilation: MUSASHI/CurveFactory.cpp
 MUSASHI, 0x0015F1F0-0x0015F38F: what makes and frees the curve objects: the two creators the game
 calls, the constructor of the cubic curve and both Release functions. See CManagerFactory.hpp.

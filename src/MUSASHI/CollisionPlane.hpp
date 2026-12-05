@@ -22,10 +22,12 @@ struct TrianglePlane : CollisionPlane {
 	DWORD     pad_0x28[2];
 };
 
-// The line where two planes meet (0x20 bytes, filled by IntersectPlanes)
-// Layout: stand-in (eight unnamed words for a record whose members are not worked out)
+// The line where two planes meet (0x20 bytes, filled by IntersectPlanes): a point and a direction
 struct PlaneLine {
-	DWORD unk[8];
+	D3DVECTOR point;     // 0x00
+	DWORD     unused_0x0C;
+	D3DVECTOR direction; // 0x10
+	DWORD     unused_0x1C;
 };
 
 // A segment (0x30 bytes): the start, the direction and the end

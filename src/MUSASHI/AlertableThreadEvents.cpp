@@ -4,15 +4,6 @@ The object after CAlertableThread: the order the compiler emits CAlertableThread
 
 #include "CAlertableThread.hpp"
 
-// Releases the event group a pointer points at and clears the pointer.
-// Layout: stand-in (an inline helper nothing in the file calls)
-static inline void SafeRelease(void * * pointer) {
-	if (*pointer != NULL) {
-		((CEventGroup *)*pointer)->Release();
-		*pointer = NULL;
-	}
-}
-
 // Address: 0x0017BE70
 // Status: matching
 // Slot 6: removes an event, or, with none, all the events of the user (from index 2 on); wakes the

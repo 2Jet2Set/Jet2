@@ -90,7 +90,6 @@ HRESULT __stdcall CreateDrawFactory(CMGameGL * graphics, CDrawFactory * * out) {
 // Address: 0x00156E70
 // Status: matching
 // Quality: stand-in (the lock's result is tested a second time right behind its own block, only to change the compare the compiler makes)
-// Quality: stand-in (the vertices are written through a float pointer with the colour words cast to DWORD, where QuadVertexRec is the vertex)
 // The lock result is kept in `res` and tested again after the fill to choose the return: a result that is
 // read twice is compared with the zero register (`cmp eax, edi`) as in the original, where a single
 // test of the call gives `test eax, eax`. The second test folds away.
@@ -114,21 +113,21 @@ HRESULT __stdcall InitQuad(CQuad * self, int textureIndex, UINT size, DWORD unus
 				CVertexBuffer * buffer = NULL;
 				hr = g_drawGraphics->CreateBuffers(0x1C4, 4, 0, 0, &buffer);
 				if (hr >= 0) {
-					float * vertex = NULL;
+					QuadVertexRec * vertex = NULL;
 					HRESULT res = buffer->LockVertices((BYTE * *)&vertex, 0);
 					if (res >= 0) {
 						float z = g_drawGraphics->ProjectDepth(1.0f);
 						float w = g_drawGraphics->ProjectRhw(1.0f);
 						for (UINT i = 0; i < 4; i++) {
-							vertex[0] = (i & 1) ? 0.0f : (float)size;
-							vertex[1] = (i & 2) ? 0.0f : (float)size;
-							vertex[2] = z;
-							vertex[3] = w;
-							*(DWORD *)&vertex[4] = 0xFFFFFFFF;
-							*(DWORD *)&vertex[5] = 0;
-							vertex[6] = (i & 1) ? 0.0f : (float)size;
-							vertex[7] = (i & 2) ? 0.0f : (float)size;
-							vertex += 8;
+							vertex->x = (i & 1) ? 0.0f : (float)size;
+							vertex->y = (i & 2) ? 0.0f : (float)size;
+							vertex->z = z;
+							vertex->w = w;
+							vertex->color = 0xFFFFFFFF;
+							vertex->reserved = 0;
+							vertex->u = (i & 1) ? 0.0f : (float)size;
+							vertex->v = (i & 2) ? 0.0f : (float)size;
+							vertex++;
 						}
 						buffer->UnlockVertices();
 						self->vertexBuffer = buffer;
@@ -1104,7 +1103,6 @@ void __stdcall CDrawBuffer::SetScale(float scale, DWORD unused) {
 
 // Address: 0x00158810
 // Status: matching
-// Quality: stand-in (the default state's floats are written as their bit patterns)
 // Sets the current state (eight words) from `state`, or to the default (0, 0, 1, 0, 0, 1, 1, 1).
 void __stdcall CDrawBuffer::SetState(const DWORD * state, DWORD flags) {
 	if (state != NULL) {
@@ -1359,15 +1357,13 @@ UINT __stdcall CVectorBuffer::EndAppend() {
 
 // Address: 0x00158DB0
 // Status: matching
-// Quality: stand-in (the vector is copied as four words through a local pointer, where a struct copy belongs, for the registers)
-// Appends a vector to the locked vectors. Four word copies through a local pointer give the
-// original's register assignment (the struct copy puts the cursor in edx).
+// Appends a vector to the locked vectors.
 HRESULT __stdcall CVectorBuffer::AppendVector(const DWORD * vector) {
-	DWORD * dest = (DWORD *)this->cursor;
-	dest[0] = vector[0];
-	dest[1] = vector[1];
-	dest[2] = vector[2];
-	dest[3] = vector[3];
+	DwordVector4 * dest = this->cursor;
+	dest->x = vector[0];
+	dest->y = vector[1];
+	dest->z = vector[2];
+	dest->w = vector[3];
 	this->used++;
 	this->cursor++;
 	return 0;
@@ -1898,7 +1894,6 @@ HRESULT __stdcall CBufferEntryList::ResetTextureTransform(UINT stage) {
 
 // Address: 0x00159890
 // Status: matching
-// Quality: stand-in (each case makes the call and returns on its own, where one call after the switch belongs, for the cross-jumps)
 // Every case hands the matrix over and returns itself (no `break` to one call after the switch): VC7 then
 // cross-jumps the identical endings the original's way (case 3 back into the m[1]/m[3] copies of case 1, the
 // others to the call after case 7). With `break` the endings merge forwards into case 3.

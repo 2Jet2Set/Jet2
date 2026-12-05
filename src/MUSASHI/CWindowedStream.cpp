@@ -14,7 +14,6 @@ behind it and ahead of the constructor.
 
 // Address: 0x00176D30
 // Status: matching
-// Quality: stand-in (the new CAsyncFile is cast to CBufferedFile, an unrelated class with the same slots)
 // Slot 3: makes the wrapped stream (a 0x158 byte object, outer object none) and opens it with
 // the path; the window becomes the whole file (start 0, end the length of the stream). A stream
 // that is already open counts as success (the window is still taken). A failure drops the
@@ -23,7 +22,7 @@ HRESULT __stdcall CWindowedStream::Open(const char * path) {
 	if (this->inner != NULL) {
 		return CO_E_ALREADYINITIALIZED;
 	}
-	this->inner = (CBufferedFile *)new CAsyncFile(NULL);
+	this->inner = new CAsyncFile(NULL);
 	if (this->inner == NULL) {
 		return E_OUTOFMEMORY;
 	}

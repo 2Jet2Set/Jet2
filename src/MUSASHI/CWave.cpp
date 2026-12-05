@@ -13,8 +13,6 @@ in a std::list.
 #include "CWave.hpp"
 
 HRESULT __stdcall BuildChunkTree(CRiffFile * reader);
-// Layout: stand-in (a declaration written here with unnamed words for parameters; the function's own header gives it)
-extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, IFileStream * * out, DWORD f);
 
 // ---- the file reader CRiffFile ----
 

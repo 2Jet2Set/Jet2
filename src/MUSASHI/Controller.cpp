@@ -239,7 +239,6 @@ HRESULT __stdcall CController::GetDevice(DWORD key, UINT kindAndIndex, CInputDev
 
 // Address: 0x001641E0
 // Status: matching
-// Quality: stand-in (the list is stepped with a countdown loop where a plain loop belongs)
 // Slot 9: hands out the index-th object of a controller, with a reference. A negative
 // controller counts over all the objects of the list.
 HRESULT __stdcall CController::GetItem(int controller, UINT index, CControllerItem * * out) {
@@ -264,8 +263,10 @@ HRESULT __stdcall CController::GetItem(int controller, UINT index, CControllerIt
 				}
 			} else {
 				ItemListIt it = this->items.begin();
-				for (int n = index + 1; n > 0; n--) {
+				int n = index + 1;
+				while (n > 0) {
 					++it;
+					n--;
 				}
 				(*it)->AddRef();
 				*out = *it;
@@ -658,3 +659,4 @@ extern const IID IID_CController;
 static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }
+

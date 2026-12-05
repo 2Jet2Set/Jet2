@@ -46,7 +46,7 @@ struct CMeshList {
 	void __stdcall FreeEntries();                                                    // 0x00157FC0
 
 	ULONG refCnt;                                    // 0x04
-	// Layout: stand-in (the entries held as bytes and reached at a stride of 20 through casts, where MeshEntry * belongs)
+	// Layout: stand-in (the base serves both lists, MeshEntry records of 0x14 bytes in CShadowList and ShapeEntry records of 0x10 in CShapeList, so the entries are bytes here and cast at each use)
 	BYTE * entries;                                  // 0x08, count entries of 0x14 bytes
 	UINT count;                                      // 0x0C
 };

@@ -15,7 +15,8 @@ claimed here.
 
 // Address: 0x001772C0
 // Status: matching
-// Quality: stand-in (the failure test is kept in an int local only to shape the branch)
+// Quality: stand-in (the failure test is kept in an int local only to shape the branch; the same test
+// as a direct condition puts the success return in another place)
 // Slot 3: makes the windowed stream (no outer object) and opens it with the path. The stream
 // that is already open counts as success. A failure drops the stream again. The unwind
 // handler is at 0x0018AABB.
@@ -83,17 +84,17 @@ HRESULT __stdcall CLoopingStream::GetName(char * name, DWORD size) {
 
 // Address: 0x00177420
 // Status: matching
-// Quality: stand-in (the sizes are the numbers 0x10 and 0x28 where sizeof belongs, and the window is cast to StreamDesc for the call)
+// Quality: stand-in (the window is cast to StreamDesc for the call)
 // Slot 10: sets the description. A description of size 0x10 (the window) goes to the windowed
 // stream as it is; one of size 0x28 sets the loop members of this stream for the flags that
 // are set and hands the window part on.
 HRESULT __stdcall CLoopingStream::SetDescription(StreamDesc * desc) {
 	if (this->inner != NULL) {
 		if (desc != NULL) {
-			if (desc->size == 0x10) {
+			if (desc->size == sizeof(WindowDesc)) {
 				return this->inner->SetWindow(desc);
 			}
-			if (desc->size == 0x28) {
+			if (desc->size == sizeof(StreamDesc)) {
 				if (desc->flags & 4) {
 					this->maxLoops = desc->maxLoops;
 				}
@@ -113,7 +114,7 @@ HRESULT __stdcall CLoopingStream::SetDescription(StreamDesc * desc) {
 					this->align = desc->align;
 				}
 				WindowDesc window;
-				window.size = 0x10;
+				window.size = sizeof(WindowDesc);
 				window.flags = desc->flags;
 				window.windowStart = desc->windowStart;
 				window.windowEnd = desc->windowEnd;
@@ -127,16 +128,16 @@ HRESULT __stdcall CLoopingStream::SetDescription(StreamDesc * desc) {
 
 // Address: 0x001774F0
 // Status: matching
-// Quality: stand-in (the sizes are the numbers 0x10 and 0x28 where sizeof belongs, and the window is cast to StreamDesc for the call)
+// Quality: stand-in (the window is cast to StreamDesc for the call)
 // Slot 11: gets the description (see slot 10). The window comes from the windowed stream; a
 // loop end of 0 is reported as the window end.
 HRESULT __stdcall CLoopingStream::GetDescription(StreamDesc * desc) {
 	HRESULT hr;
 	if (this->inner != NULL) {
-		if (desc != NULL && (desc->size == 0x10 || desc->size == 0x28)) {
+		if (desc != NULL && (desc->size == sizeof(WindowDesc) || desc->size == sizeof(StreamDesc))) {
 			WindowDesc window;
 			memset(&window, 0, sizeof(window));
-			window.size = 0x10;
+			window.size = sizeof(WindowDesc);
 			window.flags = 3;
 			hr = this->inner->GetWindow((StreamDesc *)&window);
 			if (hr >= 0) {
@@ -208,7 +209,7 @@ HRESULT __stdcall CLoopingStream::QueryInterface(const IID * riid, void * * ppvO
 
 // Address: 0x00177690
 // Status: matching
-// Quality: stand-in (the size is the number 0x10 where sizeof belongs, and the window is cast to StreamDesc for the call)
+// Quality: stand-in (the window is cast to StreamDesc for the call)
 // The range end is a conditional
 // expression (the nonzero end is the fall-through), the clamps are written `position < start ?
 // start : position` and `readEnd > end ? end : readEnd` (the order of the 64 bit jumps follows
@@ -222,7 +223,7 @@ HRESULT __stdcall CLoopingStream::ReadWithoutLoop(void * buffer, DWORD size, DWO
 	if (this->inner != NULL) {
 		WindowDesc window;
 		memset(&window, 0, sizeof(window));
-		window.size = 0x10;
+		window.size = sizeof(WindowDesc);
 		window.flags = 2;
 		hr = this->inner->GetWindow((StreamDesc *)&window);
 		if (hr >= 0) {
@@ -262,7 +263,7 @@ HRESULT __stdcall CLoopingStream::ReadWithoutLoop(void * buffer, DWORD size, DWO
 
 // Address: 0x00177870
 // Status: matching
-// Quality: stand-in (the size is the number 0x10 where sizeof belongs, and the window is cast to StreamDesc for the call)
+// Quality: stand-in (the window is cast to StreamDesc for the call)
 // One result and one return: any return inside the wrapped-stream test pushes ebx at entry
 // (the original pushes it after the test). A failed position read goes to the loop condition
 // (nested `if (hr >= 0)`, not `break`), which puts the condition after the return. The pad test
@@ -288,7 +289,7 @@ HRESULT __stdcall CLoopingStream::Read(void * buffer, DWORD size, DWORD * done, 
 			if (flags & 4) {
 				WindowDesc window;
 				memset(&window, 0, sizeof(window));
-				window.size = 0x10;
+				window.size = sizeof(WindowDesc);
 				window.flags = 2;
 				hr = this->inner->GetWindow((StreamDesc *)&window);
 				if (hr >= 0) {
@@ -433,9 +434,9 @@ HRESULT __stdcall CLoopingStream::AddRange(FillRange * range) {
 // Address: 0x00177E40
 // Status: matching
 // Quality: stand-in (the node's start is saved in a union local only to keep a register live)
-// The node's start is saved in a union by QuadPart and copied whole into the node's end. With the cut read straight
-// from the node, the low half of range->end kept the test's register into the rest; with the saved start live from
-// the top of the split, the low half is cut there and read again for the rest, as in the original.
+// The node's start is saved in a union by QuadPart and copied whole into the node's end. Without
+// the saved start the list's iterator takes another register; with struct copies of the ranges
+// the arguments of the node allocator are in another order.
 // Slot 13: removes a range from the list. No range empties the list (and fails). Every stored
 // range that the removed one covers goes; one that covers it (from inside, on both sides) is
 // cut at its start and the rest, a node from its old end to the removed end, is linked in

@@ -16,21 +16,9 @@ folds) and the destructor are its own.
 #define ASYNCFILE_HPP
 
 #include "CBufferedFile.hpp"
+#include "CEventGroup.hpp"
 
-// The event object (made by MakeNamedEvent); only the slots used here.
-// Layout: stand-in (a second declaration of CEventGroup's slots, with other names and argument types)
-struct __declspec(novtable) IEventGroup {
-	virtual HRESULT __stdcall QueryInterface(const IID * riid, void * * ppvObject) = 0;
-	virtual ULONG __stdcall AddRef() = 0;
-	virtual ULONG __stdcall Release() = 0;
-	virtual HRESULT __stdcall MakeEvent_MAYBE() = 0;
-	virtual HRESULT __stdcall GetEvent_MAYBE() = 0;
-	virtual HRESULT __stdcall Wait(DWORD timeout, DWORD b) = 0;     // 0x14 wait
-	virtual HRESULT __stdcall SetEventTree(DWORD a) = 0;                    // 0x18 set
-	virtual HRESULT __stdcall ResetEventTree(DWORD a) = 0;                    // 0x1C reset
-};
-
-extern "C" HRESULT __stdcall MakeNamedEvent(DWORD a, DWORD b, DWORD c, DWORD d, IEventGroup * * out, DWORD e);
+extern "C" HRESULT __stdcall MakeNamedEvent(DWORD a, DWORD b, DWORD c, DWORD d, CEventGroup * * out, DWORD e);
 extern char g_failedFileName[];        // [.data] the name of the file that could not be opened
 
 #include "CAsyncFile.hpp"

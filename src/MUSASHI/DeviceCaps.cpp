@@ -167,7 +167,6 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 
 // Address: 0x00155A60
 // Status: matching
-// Quality: stand-in (the allocation's flags and size are numbers where GPTR and the size of the capability block are plainly meant)
 // The block has a single exit (`result != NULL ? result : -1`) and the library-in-use return is
 // a separate `return -1` after it. Merged returns (an early `if (...) return -1`, or a shared
 // final `return -1`) make VC7 push edi before the first branch instead of inside the block.
@@ -182,7 +181,7 @@ MGLCaps * __stdcall CMGameGL::getCapabilities(DWORD unused) {
 			UINT count = 0;
 			EnumerateDisplayModes(g_direct3D, CountDisplayMode, &count);
 			if (count != 0) {
-				MGLCaps * caps = (MGLCaps *)GlobalAlloc(0x40, count * 4 + 0xDC);
+				MGLCaps * caps = (MGLCaps *)GlobalAlloc(GPTR, count * 4 + sizeof(MGLCaps));
 				if (caps != NULL) {
 					EnumerateDisplayModes(g_direct3D, PackDisplayMode, caps->modes);
 					caps->modeCount = count;
@@ -445,100 +444,96 @@ DWORD CColourPacker::scalePack(D3DVECTOR * v) {
 }
 
 // Address: 0x0022E7C0
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_textureOpCapBits[26] = {
-	{ 0x40, 7 },
-	{ 0x80, 8 },
-	{ 0x100, 9 },
-	{ 0x400, 0xb },
-	{ 0x8000, 0xd },
-	{ 0x800, 0xc },
-	{ 0x2000, 0xf },
-	{ 0x1000, 0xe },
-	{ 0x4000, 0x10 },
-	{ 0x200000, 0x19 },
-	{ 0x400000, 0x1a },
-	{ 1, 1 },
-	{ 0x800000, 0x16 },
-	{ 0x2000000, 0x18 },
-	{ 8, 4 },
-	{ 0x10, 5 },
-	{ 0x20, 6 },
-	{ 0x20000, 0x12 },
-	{ 0x40000, 0x13 },
-	{ 0x80000, 0x14 },
-	{ 0x100000, 0x15 },
-	{ 0x1000000, 0x17 },
-	{ 0x10000, 0x11 },
-	{ 2, 2 },
-	{ 4, 3 },
-	{ 0x200, 0xa }
+	{ D3DTEXOPCAPS_ADD, D3DTOP_ADD },
+	{ D3DTEXOPCAPS_ADDSIGNED, D3DTOP_ADDSIGNED },
+	{ D3DTEXOPCAPS_ADDSIGNED2X, D3DTOP_ADDSIGNED2X },
+	{ D3DTEXOPCAPS_ADDSMOOTH, D3DTOP_ADDSMOOTH },
+	{ D3DTEXOPCAPS_BLENDCURRENTALPHA, D3DTOP_BLENDCURRENTALPHA },
+	{ D3DTEXOPCAPS_BLENDDIFFUSEALPHA, D3DTOP_BLENDDIFFUSEALPHA },
+	{ D3DTEXOPCAPS_BLENDFACTORALPHA, D3DTOP_BLENDFACTORALPHA },
+	{ D3DTEXOPCAPS_BLENDTEXTUREALPHA, D3DTOP_BLENDTEXTUREALPHA },
+	{ D3DTEXOPCAPS_BLENDTEXTUREALPHAPM, D3DTOP_BLENDTEXTUREALPHAPM },
+	{ D3DTEXOPCAPS_BUMPENVMAP, D3DTOP_BUMPENVMAP },
+	{ D3DTEXOPCAPS_BUMPENVMAPLUMINANCE, D3DTOP_BUMPENVMAPLUMINANCE },
+	{ D3DTEXOPCAPS_DISABLE, D3DTOP_DISABLE },
+	{ D3DTEXOPCAPS_DOTPRODUCT3, D3DTOP_DOTPRODUCT3 },
+	{ D3DTEXOPCAPS_LERP, D3DTOP_LERP },
+	{ D3DTEXOPCAPS_MODULATE, D3DTOP_MODULATE },
+	{ D3DTEXOPCAPS_MODULATE2X, D3DTOP_MODULATE2X },
+	{ D3DTEXOPCAPS_MODULATE4X, D3DTOP_MODULATE4X },
+	{ D3DTEXOPCAPS_MODULATEALPHA_ADDCOLOR, D3DTOP_MODULATEALPHA_ADDCOLOR },
+	{ D3DTEXOPCAPS_MODULATECOLOR_ADDALPHA, D3DTOP_MODULATECOLOR_ADDALPHA },
+	{ D3DTEXOPCAPS_MODULATEINVALPHA_ADDCOLOR, D3DTOP_MODULATEINVALPHA_ADDCOLOR },
+	{ D3DTEXOPCAPS_MODULATEINVCOLOR_ADDALPHA, D3DTOP_MODULATEINVCOLOR_ADDALPHA },
+	{ D3DTEXOPCAPS_MULTIPLYADD, D3DTOP_MULTIPLYADD },
+	{ D3DTEXOPCAPS_PREMODULATE, D3DTOP_PREMODULATE },
+	{ D3DTEXOPCAPS_SELECTARG1, D3DTOP_SELECTARG1 },
+	{ D3DTEXOPCAPS_SELECTARG2, D3DTOP_SELECTARG2 },
+	{ D3DTEXOPCAPS_SUBTRACT, D3DTOP_SUBTRACT }
 };
 
 // Address: 0x0022E890
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_stencilOpCapBits[8] = {
-	{ 1, 0x1e00 },
-	{ 2, 0 },
-	{ 4, 0x1e01 },
-	{ 8, 0x1e02 },
-	{ 0x10, 0x1e03 },
-	{ 0x20, 0x150a },
-	{ 0x40, 0x8507 },
-	{ 0x80, 0x8508 }
+	{ D3DSTENCILCAPS_KEEP, D3DSTENCILOP_KEEP },
+	{ D3DSTENCILCAPS_ZERO, D3DSTENCILOP_ZERO },
+	{ D3DSTENCILCAPS_REPLACE, D3DSTENCILOP_REPLACE },
+	{ D3DSTENCILCAPS_INCRSAT, D3DSTENCILOP_INCRSAT },
+	{ D3DSTENCILCAPS_DECRSAT, D3DSTENCILOP_DECRSAT },
+	{ D3DSTENCILCAPS_INVERT, D3DSTENCILOP_INVERT },
+	{ D3DSTENCILCAPS_INCR, D3DSTENCILOP_INCR },
+	{ D3DSTENCILCAPS_DECR, D3DSTENCILOP_DECR }
 };
 
 // Address: 0x0022E8D0
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
+// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_addressCapBits[3] = {
-	{ 4, 0 },
-	{ 1, 1 },
-	{ 2, 2 }
+	{ D3DPTADDRESSCAPS_CLAMP, 0 },
+	{ D3DPTADDRESSCAPS_WRAP, 1 },
+	{ D3DPTADDRESSCAPS_MIRROR, 2 }
 };
 
 // Address: 0x0022E8E8
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
+// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_textureFilterCapBits[4] = {
-	{ 0x1000000, 0 },
-	{ 0x2000000, 1 },
-	{ 0x8000000, 3 },
-	{ 0x10000000, 4 }
+	{ D3DPTFILTERCAPS_MAGFPOINT, 0 },
+	{ D3DPTFILTERCAPS_MAGFLINEAR, 1 },
+	{ D3DPTFILTERCAPS_MAGFAFLATCUBIC, 3 },
+	{ D3DPTFILTERCAPS_MAGFGAUSSIANCUBIC, 4 }
 };
 
 // Address: 0x0022E908
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_blendCapBits[10] = {
-	{ 1, 0 },
-	{ 2, 1 },
-	{ 4, 0x300 },
-	{ 8, 0x301 },
-	{ 0x10, 0x302 },
-	{ 0x20, 0x303 },
-	{ 0x100, 0x306 },
-	{ 0x200, 0x307 },
-	{ 0x40, 0x304 },
-	{ 0x80, 0x305 }
+	{ D3DPBLENDCAPS_ZERO, D3DBLEND_ZERO },
+	{ D3DPBLENDCAPS_ONE, D3DBLEND_ONE },
+	{ D3DPBLENDCAPS_SRCCOLOR, D3DBLEND_SRCCOLOR },
+	{ D3DPBLENDCAPS_INVSRCCOLOR, D3DBLEND_INVSRCCOLOR },
+	{ D3DPBLENDCAPS_SRCALPHA, D3DBLEND_SRCALPHA },
+	{ D3DPBLENDCAPS_INVSRCALPHA, D3DBLEND_INVSRCALPHA },
+	{ D3DPBLENDCAPS_DESTCOLOR, D3DBLEND_DESTCOLOR },
+	{ D3DPBLENDCAPS_INVDESTCOLOR, D3DBLEND_INVDESTCOLOR },
+	{ D3DPBLENDCAPS_DESTALPHA, D3DBLEND_DESTALPHA },
+	{ D3DPBLENDCAPS_INVDESTALPHA, D3DBLEND_INVDESTALPHA }
 };
 
 // Address: 0x0022E958
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
 CapBit g_compareCapBits[8] = {
-	{ 0x80, 0x207 },
-	{ 4, 0x202 },
-	{ 0x10, 0x204 },
-	{ 0x40, 0x206 },
-	{ 2, 0x201 },
-	{ 8, 0x203 },
-	{ 1, 0x200 },
-	{ 0x20, 0x205 }
+	{ D3DPCMPCAPS_ALWAYS, D3DCMP_ALWAYS },
+	{ D3DPCMPCAPS_EQUAL, D3DCMP_EQUAL },
+	{ D3DPCMPCAPS_GREATER, D3DCMP_GREATER },
+	{ D3DPCMPCAPS_GREATEREQUAL, D3DCMP_GREATEREQUAL },
+	{ D3DPCMPCAPS_LESS, D3DCMP_LESS },
+	{ D3DPCMPCAPS_LESSEQUAL, D3DCMP_LESSEQUAL },
+	{ D3DPCMPCAPS_NEVER, D3DCMP_NEVER },
+	{ D3DPCMPCAPS_NOTEQUAL, D3DCMP_NOTEQUAL }
 };
 
 // Address: 0x0022E998
-// Layout: stand-in (the capability bits and Direct3D values are numbers where the SDK's names are plainly what was typed)
+// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_cullCapBits[3] = {
-	{ 0x40, 1 },
-	{ 0x20, 2 },
-	{ 0x10, 0 }
+	{ D3DPMISCCAPS_CULLCCW, 1 },
+	{ D3DPMISCCAPS_CULLCW, 2 },
+	{ D3DPMISCCAPS_CULLNONE, 0 }
 };
 
 // The performance counters the buffer classes count into (g_perfCounters); their constructors set it to

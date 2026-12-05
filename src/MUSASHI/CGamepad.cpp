@@ -62,7 +62,6 @@ ULONG __stdcall CGamepad::Release() {
 
 // Address: 0x00166CD0
 // Status: matching
-// Quality: stand-in (the objects are walked at a byte offset through a cast in a do-while with its own counter, where this->objects[n] belongs)
 // One result and one return, with the end of the failure path written in both arms. The rest of what the original needs: the
 // subtype as a DWORD with `(WORD)((BYTE)subtype << 8) | 0x80` for the type, one lstrcpyA per
 // case (cross-jumped), default case last, GUID_NULL copied for guidFFDriver, `& 0x80` for the
@@ -175,16 +174,12 @@ HRESULT __stdcall CGamepad::OpenDevice() {
 				}
 				this->objectCount = 0x11;
 				this->objects = g_gamepadObjects;
-				UINT n = 0;
-				int offset = 0;
-				do {
-					const DIDeviceObjectInstance * object = (const DIDeviceObjectInstance *)((const BYTE *)this->objects + offset);
+				for (UINT n = 0; n < this->objectCount; n++) {
+					const DIDeviceObjectInstance * object = &this->objects[n];
 					if ((BYTE)object->dwType == 3) {
 						this->axes[(WORD)(object->dwType >> 8)].object = object;
 					}
-					n++;
-					offset += sizeof(DIDeviceObjectInstance);
-				} while (n < this->objectCount);
+				}
 				hr = S_OK;
 			} else {
 				HRESULT ret = HRESULT_FROM_WIN32(error);

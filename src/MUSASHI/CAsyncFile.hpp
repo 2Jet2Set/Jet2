@@ -8,10 +8,7 @@ read. The windowed stream (CWindowedStream) makes one for the stream it wraps. *
 
 #include "CBufferedFile.hpp"
 
-// Layout: stand-in (a second spelling of E_INVALIDARG for this class's folded copies)
-#define E_INVALIDARG_ 0x80070057L
-
-struct IEventGroup;
+struct CEventGroup;
 
 #pragma pack(push, 4)
 // The interface of CAsyncFile: its virtual members without the destructor.
@@ -68,7 +65,7 @@ struct CAsyncFile : public IAsyncFile {
 	Offset64 blockEnd;   // 0x30
 	char path[0x104];        // 0x38
 	DWORD transferred;       // 0x13C bytes delivered by the last overlapped read
-	IEventGroup * event;      // 0x140
+	CEventGroup * event;      // 0x140
 	OVERLAPPED overlapped;   // 0x144
 };
 #pragma pack(pop)

@@ -262,7 +262,6 @@ DWORD __stdcall AlertableEventThreadProc(void * param) {
 
 // Address: 0x0017BC70
 // Status: matching
-// Quality: stand-in (the result is copied into made and back, and the first event's result has a variable of its own, to steer the registers)
 // One result and one return, with the release at the end of the callback block written in both arms: VC7 merges them.
 // Slot 3: starts the thread. The events are the one that ends it (0), the one that wakes it up (1)
 // and `extra` as the first of the user (2). The event +0x3C is made first. A failure releases
@@ -276,8 +275,8 @@ HRESULT __stdcall CAlertableThread::StartThread(void * extra, AlertCallback call
 			void * * slot = (void * *)&this->lock;
 			void * stop;
 			void * update;
-			HRESULT made = MakeNamedEvent(0, 1, 1, 0, slot, NULL);
-			if (made >= 0) {
+			hr = MakeNamedEvent(0, 1, 1, 0, slot, NULL);
+			if (hr >= 0) {
 				hr = MakeNamedEvent(0, 1, 0, 0, &stop, NULL);
 				if (hr >= 0) {
 					hr = MakeNamedEvent(0, 0, 0, 0, &update, NULL);
@@ -314,10 +313,6 @@ HRESULT __stdcall CAlertableThread::StartThread(void * extra, AlertCallback call
 				if (hr < 0) {
 					SafeRelease(slot);
 				}
-				made = hr;
-				hr = made;
-			} else {
-				hr = made;
 			}
 		} else {
 			hr = E_INVALIDARG;

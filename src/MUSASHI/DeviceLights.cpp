@@ -40,7 +40,6 @@ HRESULT __stdcall CDeviceLights::FreeLights(int index) {
 
 // Address: 0x00152E90
 // Status: matching
-// Quality: stand-in (the floats are copied out through DWORD casts, and the attenuation and range are read into locals only to order the loads)
 // Slot 0x18: reads a property of a light: 1 the colours (packed), 2 the position, 3 the range, 4 the
 // attenuation, 5 the direction, -1 all of them (the layout of LightDesc). The attenuation
 // and the range are read into locals: the original loads Attenuation2 first and the range once.
@@ -51,9 +50,9 @@ HRESULT __stdcall CDeviceLights::GetLightProperty(UINT index, UINT what, DWORD *
 		*(float *)out = light->Range;
 		return 0;
 	case 2:
-		out[0] = *(DWORD *)&light->Position.x;
-		out[1] = *(DWORD *)&light->Position.y;
-		out[2] = *(DWORD *)&light->Position.z;
+		*(float *)&out[0] = light->Position.x;
+		*(float *)&out[1] = light->Position.y;
+		*(float *)&out[2] = light->Position.z;
 		return 0;
 	case 1:
 		out[0] = this->sub.scalePack((D3DVECTOR *)&light->Diffuse);
@@ -68,10 +67,10 @@ HRESULT __stdcall CDeviceLights::GetLightProperty(UINT index, UINT what, DWORD *
 	case 0xFFFFFFFF:
 		out[0] = this->sub.scalePack((D3DVECTOR *)&light->Diffuse);
 		out[1] = this->sub.scalePack((D3DVECTOR *)&light->Specular);
-		out[2] = *(DWORD *)&light->Position.x;
-		out[3] = *(DWORD *)&light->Position.y;
-		out[4] = *(DWORD *)&light->Position.z;
-		out[5] = *(DWORD *)&light->Range;
+		*(float *)&out[2] = light->Position.x;
+		*(float *)&out[3] = light->Position.y;
+		*(float *)&out[4] = light->Position.z;
+		*(float *)&out[5] = light->Range;
 		{
 			float attenuation = light->Attenuation2;
 			float range = light->Range;
@@ -79,9 +78,9 @@ HRESULT __stdcall CDeviceLights::GetLightProperty(UINT index, UINT what, DWORD *
 		}
 		return 0;
 	case 5:
-		out[0] = *(DWORD *)&light->Direction.x;
-		out[1] = *(DWORD *)&light->Direction.y;
-		out[2] = *(DWORD *)&light->Direction.z;
+		*(float *)&out[0] = light->Direction.x;
+		*(float *)&out[1] = light->Direction.y;
+		*(float *)&out[2] = light->Direction.z;
 		break;
 	}
 	return 0;
@@ -267,7 +266,6 @@ HRESULT __stdcall CDeviceLights::AllocLightTable(UINT count) {
 
 // Address: 0x001533D0
 // Status: matching
-// Quality: stand-in (the attenuation and range are read into locals only to order the loads)
 // Slot 0x0C: sets a light of the table from a description (a point light, or a directional one
 // with flag 0x100; the position is kept in the direction too) and switches it on or off.
 HRESULT __stdcall CDeviceLights::SetLightFromDesc(UINT index, LightDesc * desc, BOOL enable) {
@@ -311,21 +309,21 @@ HRESULT __stdcall CDeviceLights::SetLightFromDesc(UINT index, LightDesc * desc, 
 
 // Address: 0x00153520
 // Status: matching
-// Quality: stand-in (the argument word is stored into the float through a DWORD cast and reread as a float through a cast, and the attenuation and range are read into locals only to order the loads)
 // Slot 0x14: sets a property of a light (what as in GetLightProperty; 2 and 5 both set the position
 // and the direction) and hands it to the device.
 HRESULT __stdcall CDeviceLights::SetLightProperty(UINT index, UINT what, DWORD data) {
 	D3DLIGHT8 * light = &g_lightTable[index].light;
 	switch (what) {
 	case 3:
-		*(DWORD *)&light->Range = data;
+		light->Range = *(float *)&data;
 		break;
 	case 1:
 		unpack3Scaled((D3DVECTOR *)&light->Diffuse, ((DWORD *)data)[0]);
 		unpack3Scaled((D3DVECTOR *)&light->Specular, ((DWORD *)data)[1]);
 		break;
 	case 4: {
-		light->Attenuation2 = ReciprocalEstimate(light->Range * light->Range * *(float *)&data);
+		float attenuation = *(float *)&data;
+		light->Attenuation2 = ReciprocalEstimate(light->Range * light->Range * attenuation);
 		break;
 	}
 	case 0xFFFFFFFF: {
@@ -444,7 +442,6 @@ HRESULT __stdcall CPixelShader::QueryInterface(IID * riid, void * * ppvObject) {
 
 // Address: 0x00153800
 // Status: matching
-// Quality: stand-in (the tag is the number 0x30425350 where 'PSB0' is plainly what was typed)
 // A result variable in the success branch (no return there) puts the xor of the result before
 // the store through out, as in the original. The bad-tag failure returns directly: inlined in
 // LoadPixelShader it then leaves through the shared E_FAIL exit (both spellings match here).
@@ -1044,14 +1041,13 @@ __asm {
 
 // Address: 0x001541E0
 // Status: matching
-// Quality: stand-in (the creation parameters are a DWORD array read by index where MGLCLASS belongs)
 // Sets the default viewport (the size given at 0x08 and 0x0C of the creation parameters) and the
 // default projection (field of view 0x4000, depth 0.5 to 500).
-void CMGameGL::SetDefaultViewport(DWORD * params) {
+void CMGameGL::SetDefaultViewport(MGLCLASS * params) {
 	g_viewport.X = 0;
 	g_viewport.Y = 0;
-	g_viewport.Width = params[2];
-	g_viewport.Height = params[3];
+	g_viewport.Width = params->width;
+	g_viewport.Height = params->height;
 	g_viewport.MinZ = 0.0f;
 	g_viewport.MaxZ = 1.0f;
 	this->depthBias = 0.0f;

@@ -216,7 +216,7 @@ struct CMGameGL {
 	HRESULT SaveGammaRamp(MGLCLASS * params);                                 // 0x00152170
 	void    setSomeGlobals();                                                // 0x00153A90
 	HRESULT UpdateProjection();                                                  // 0x00153EC0
-	void    SetDefaultViewport(DWORD * params);                                    // 0x001541E0
+	void    SetDefaultViewport(MGLCLASS * params);                                    // 0x001541E0
 
 	// the code after this object
 	DWORD FormatFromIndex(DWORD format, BOOL flag);                             // 0x00154900

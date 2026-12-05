@@ -12,6 +12,7 @@ a memory stream.
 #include "fold_FileStream.h"
 #include <string.h>
 #include "FileStream.hpp"
+#include "CWave.hpp"
 
 // Address: 0x00177FE0
 // Symbol: ?AddRef@CFileStream@@UAGKXZ
@@ -259,7 +260,6 @@ HRESULT __stdcall CFileStream::GetName(char * name, DWORD size) {
 
 // Address: 0x00178420
 // Status: matching
-// Quality: stand-in (the description is cast to StreamParams and its extra members are reached as words 10 and 11 through a DWORD cast where ExtStreamParams names them, and the sizes are numbers where sizeof belongs)
 // The 0x30 byte path ends in one return through `hr` and stores copy.size before silence:
 // with a return in each branch the compiler hoists the load of the memory stream pointer above
 // the copy.
@@ -279,13 +279,12 @@ HRESULT __stdcall CFileStream::SetParameters(ExtStreamParams * desc) {
 			return this->fileStream->SetDescription(desc);
 		}
 		if (params->size == 0x30) {
-			DWORD * words = (DWORD *)desc;
 			StreamParams copy;
 			if (params->flags & 0x100) {
-				this->chunkSize = words[10];
+				this->chunkSize = desc->chunkSize;
 			}
 			if (params->flags & 0x200) {
-				this->period = words[11];
+				this->period = desc->period;
 			}
 			copy.flags = params->flags;
 			copy.readStart_MAYBE = params->readStart_MAYBE;
@@ -294,7 +293,7 @@ HRESULT __stdcall CFileStream::SetParameters(ExtStreamParams * desc) {
 			copy.loopStart = params->loopStart;
 			copy.loopEnd = params->loopEnd;
 			copy.loopIndex = params->loopIndex;
-			copy.size = 0x28;
+			copy.size = sizeof(StreamParams);
 			copy.silence = params->silence;
 			copy.blockAlign = params->blockAlign;
 			IMemoryStream * stream = this->memStream;
@@ -312,7 +311,6 @@ HRESULT __stdcall CFileStream::SetParameters(ExtStreamParams * desc) {
 
 // Address: 0x00178520
 // Status: matching
-// Quality: stand-in (the description is cast to StreamParams and its extra members are reached as words 10 and 11 through a DWORD cast where ExtStreamParams names them, the sizes are numbers where sizeof belongs, and the result is copied through a second variable)
 // Single exit through `result` with the call as a conditional expression: written with early
 // returns, the scheduler orders the copy back of the members differently.
 // Slot 11, get parameters: asks the inner stream for the 0x28 byte form and hands the members
@@ -329,11 +327,10 @@ HRESULT __stdcall CFileStream::GetParameters(ExtStreamParams * desc) {
 			StreamParams local;
 			memset(&local, 0, sizeof(local));
 			local.flags = params->flags;
-			local.size = 0x28;
-			HRESULT hr = this->memStream != NULL ? this->memStream->GetStreamParams(&local)
+			local.size = sizeof(StreamParams);
+			result = this->memStream != NULL ? this->memStream->GetStreamParams(&local)
 				: this->fileStream->GetDescription((ExtStreamParams *)&local);
-			result = hr;
-			if (hr >= 0) {
+			if (result >= 0) {
 				params->readStart_MAYBE = local.readStart_MAYBE;
 				params->limit = local.limit;
 				params->loopCount = local.loopCount;
@@ -342,12 +339,11 @@ HRESULT __stdcall CFileStream::GetParameters(ExtStreamParams * desc) {
 				params->loopIndex = local.loopIndex;
 				params->silence = local.silence;
 				params->blockAlign = local.blockAlign;
-				DWORD * words = (DWORD *)desc;
 				if (params->flags & 0x100) {
-					words[10] = this->chunkSize;
+					desc->chunkSize = this->chunkSize;
 				}
 				if (params->flags & 0x200) {
-					words[11] = this->period;
+					desc->period = this->period;
 				}
 			}
 		}

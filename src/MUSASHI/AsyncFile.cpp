@@ -239,7 +239,7 @@ HRESULT __stdcall CAsyncFile::Read(void * buffer, DWORD count, DWORD * done, DWO
 				}
 			}
 		} else {
-			hr = E_INVALIDARG_;
+			hr = E_INVALIDARG;
 		}
 	} else {
 		hr = CO_E_NOTINITIALIZED;
@@ -266,7 +266,7 @@ HRESULT __stdcall CAsyncFile::Seek(int offset, DWORD origin) {
 			this->position.value = this->size.value + (LONGLONG)offset;
 			return 0;
 		}
-		return E_INVALIDARG_;
+		return E_INVALIDARG;
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -293,7 +293,7 @@ HRESULT __stdcall CAsyncFile::GetLength(ULONGLONG * length) {
 			*length = this->size.value;
 			return 0;
 		}
-		return E_INVALIDARG_;
+		return E_INVALIDARG;
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -305,7 +305,7 @@ HRESULT __stdcall CAsyncFile::SetLength(ULONGLONG * length) {
 			this->size.value = *length;
 			return 0;
 		}
-		return E_INVALIDARG_;
+		return E_INVALIDARG;
 	}
 	return CO_E_NOTINITIALIZED;
 }

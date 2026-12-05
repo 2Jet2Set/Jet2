@@ -773,9 +773,8 @@ unsigned int * __stdcall MMath_ExportLibrary() {
 
 // Address: 0x0014CB20
 // Status: matching
-// Quality: stand-in (the version's second half is read as a WORD through a cast where its member belongs)
 unsigned int __stdcall MMath_ImportLibrary(SMMathExport * lib) {
-	if (*((WORD *)&lib->version + 1) == 0) {
+	if (lib->version.m_wVersionMinor == 0) {
 		if (lib->version.m_cVersionMajor == 2) {
 			if (lib->m_lpSinCosTable != 0) {
 				s_lpSinCosTable = lib->m_lpSinCosTable;

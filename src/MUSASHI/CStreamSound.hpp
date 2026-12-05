@@ -184,7 +184,7 @@ struct CStreamSound {
 	DWORD            effect40Params[2];
 	DWORD            effect80Params[30];
 	DWORD            effect100Params[94];
-	RawVec3         effect200Vec;
+	Vec3         effect200Vec;
 	DWORD            effect400Params[5];
 	DWORD            effect800Params[5];
 	DWORD            effect1000Params[13];

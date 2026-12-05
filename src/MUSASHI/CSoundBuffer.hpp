@@ -36,13 +36,6 @@ extern DSMIXBINVOLUMEPAIR g_mixBinVolumePairs[4]; // [.data] the mix bin volume 
 // The description of the buffer to make, kept at +0x1C
 #include <xtl.h>
 
-// Layout: stand-in (floats held as DWORDs, so the 3D blocks are copied as bit patterns)
-struct RawVec3 {
-	DWORD x;
-	DWORD y;
-	DWORD z;
-};
-
 // The stream a block reads from (a DirectSound media object: the slots called here).
 struct WaveStream;
 // Layout: stand-in (a hand-made vtable with padded slots where the stream's interface class belongs)
@@ -57,8 +50,8 @@ struct WaveStreamVtbl {
 	HRESULT (__stdcall * GetLength)(WaveStream * self, unsigned __int64 * out);
 	void (__stdcall * unusedSlot_0x20)(WaveStream * self);
 	HRESULT (__stdcall * unusedSlot_0x24)(WaveStream * self, DWORD * out);
-	HRESULT (__stdcall * SetParams)(WaveStream * self, DWORD * request);   // sets what the request holds
-	HRESULT (__stdcall * GetParams)(WaveStream * self, DWORD * request);   // fills the request
+	HRESULT (__stdcall * SetParams)(WaveStream * self, void * request);   // sets what the request holds
+	HRESULT (__stdcall * GetParams)(WaveStream * self, void * request);   // fills the request
 	void * pad_0x30[2];
 	HRESULT (__stdcall * GetStatus)(WaveStream * self, DWORD * out);
 	HRESULT (__stdcall * Poll)(WaveStream * self, DWORD a);
@@ -95,94 +88,59 @@ struct SoundBlock {
 	template<class T> void operator delete(void *, T *) {}
 };
 
-// The first 3D block of the object (+0x15C, 0x40 bytes), and the one it hands out.
-struct Listener3DBlock {
-	DWORD    size;          // 0x00 0x40
-	RawVec3  position;      // 0x04
-	RawVec3  velocity;      // 0x10
-	RawVec3  orientFront;   // 0x1C
-	RawVec3  orientTop;     // 0x28
-	DWORD    distanceFactor;   // 0x34
-	DWORD    rolloffFactor;    // 0x38
-	DWORD    dopplerFactor;    // 0x3C
-};
-
-// The second 3D block of the object (+0x19C, 0x4C bytes).
-struct Buffer3DBlock {
-	DWORD    size;          // 0x00 0x4C
-	RawVec3  position;      // 0x04
-	RawVec3  velocity;      // 0x10
-	DWORD    insideConeAngle;    // 0x1C
-	DWORD    outsideConeAngle;   // 0x20
-	RawVec3  coneOrientation;    // 0x24
-	DWORD    coneOutsideVolume;  // 0x30
-	DWORD    minDistance;        // 0x34
-	DWORD    maxDistance;        // 0x38
-	DWORD    mode;               // 0x3C
-	DWORD    distanceFactor;     // 0x40
-	DWORD    rolloffFactor;      // 0x44
-	DWORD    dopplerFactor;      // 0x48
-};
-
-// The 3D block of a buffer with the float members the DirectSound calls take (Buffer3DBlock has
-// their bit patterns).
+// A 3D vector of the DirectSound blocks.
 struct Vec3 {
 	float x;
 	float y;
 	float z;
 };
-// Layout: stand-in (a second layout of Buffer3DBlock with float members, cast over it)
-struct Buffer3DBlockF {
-	DWORD     size;
-	Vec3 position;
-	Vec3 velocity;
-	float     insideConeAngle;
-	float     outsideConeAngle;
-	Vec3 coneOrientation;
-	LONG      coneOutsideVolume;
-	float     minDistance;
-	float     maxDistance;
-	DWORD     mode;
-	float     distanceFactor;
-	float     rolloffFactor;
-	float     dopplerFactor;
+
+// The first 3D block of the object (+0x15C, 0x40 bytes), and the one it hands out: DS3DLISTENER.
+struct Listener3DBlock {
+	DWORD    size;          // 0x00 0x40
+	Vec3     position;      // 0x04
+	Vec3     velocity;      // 0x10
+	Vec3     orientFront;   // 0x1C
+	Vec3     orientTop;     // 0x28
+	float    distanceFactor;   // 0x34
+	float    rolloffFactor;    // 0x38
+	float    dopplerFactor;    // 0x3C
 };
 
-// The 3D block of the listener with the float members (Listener3DBlock has their bit patterns).
-// Layout: stand-in (a second layout of Listener3DBlock with float members, cast over it)
-struct Listener3DBlockF {
-	DWORD     size;
-	Vec3 position;
-	Vec3 velocity;
-	Vec3 orientFront;
-	Vec3 orientTop;
-	float     distanceFactor;
-	float     rolloffFactor;
-	float     dopplerFactor;
+// The second 3D block of the object (+0x19C, 0x4C bytes): DS3DBUFFER.
+struct Buffer3DBlock {
+	DWORD    size;          // 0x00 0x4C
+	Vec3     position;      // 0x04
+	Vec3     velocity;      // 0x10
+	DWORD    insideConeAngle;    // 0x1C
+	DWORD    outsideConeAngle;   // 0x20
+	Vec3     coneOrientation;    // 0x24
+	LONG     coneOutsideVolume;  // 0x30
+	float    minDistance;        // 0x34
+	float    maxDistance;        // 0x38
+	DWORD    mode;               // 0x3C
+	float    distanceFactor;     // 0x40
+	float    rolloffFactor;      // 0x44
+	float    dopplerFactor;      // 0x48
 };
 
-// The SDK's inline wrappers of the 3D calls: their float parameters are locals of the inlined
-// body, which is what gives the original its stack temporaries (docs/compiler.md). Where the
-// original pushes a register copy and stores the temporary after the pushes (the distance
-// calls and the listener factors), the wrapper copies its parameter into a second local.
-// Quality: stand-in (three wrappers forced inline; the SDK's own are __inline)
+// The SDK's inline wrappers of the 3D calls, expanded here (docs/compiler.md).
+// Quality: stand-in (forced inline; the SDK's own wrappers are __inline)
 __forceinline HRESULT SetBufferPosition(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetPosition(buffer, x, y, z, apply); }
 __forceinline HRESULT SetBufferVelocity(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetVelocity(buffer, x, y, z, apply); }
 __forceinline HRESULT SetBufferConeOrientation(LPDIRECTSOUNDBUFFER buffer, float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetConeOrientation(buffer, x, y, z, apply); }
-// Quality: stand-in (the three wrappers copy their parameter into a second local, only to store the temporary behind the pushes)
-inline HRESULT SetBufferMinDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { float value = distance; return IDirectSoundBuffer_SetMinDistance(buffer, value, apply); }
-inline HRESULT SetBufferMaxDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { float value = distance; return IDirectSoundBuffer_SetMaxDistance(buffer, value, apply); }
-inline HRESULT SetBufferDistanceFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { float value = factor; return IDirectSoundBuffer_SetDistanceFactor(buffer, value, apply); }
-inline HRESULT SetBufferRolloffFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { return IDirectSoundBuffer_SetRolloffFactor(buffer, factor, apply); }
-inline HRESULT SetBufferDopplerFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { return IDirectSoundBuffer_SetDopplerFactor(buffer, factor, apply); }
-// Quality: stand-in (three wrappers forced inline; the SDK's own are __inline)
+__forceinline HRESULT SetBufferMinDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { return IDirectSoundBuffer_SetMinDistance(buffer, distance, apply); }
+__forceinline HRESULT SetBufferMaxDistance(LPDIRECTSOUNDBUFFER buffer, float distance, DWORD apply) { return IDirectSoundBuffer_SetMaxDistance(buffer, distance, apply); }
+__forceinline HRESULT SetBufferDistanceFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { return IDirectSoundBuffer_SetDistanceFactor(buffer, factor, apply); }
+__forceinline HRESULT SetBufferRolloffFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { return IDirectSoundBuffer_SetRolloffFactor(buffer, factor, apply); }
+__forceinline HRESULT SetBufferDopplerFactor(LPDIRECTSOUNDBUFFER buffer, float factor, DWORD apply) { return IDirectSoundBuffer_SetDopplerFactor(buffer, factor, apply); }
+// Quality: stand-in (forced inline; the SDK's own wrappers are __inline)
 __forceinline HRESULT SetListenerPosition(LPDIRECTSOUND dsound, float x, float y, float z, DWORD apply) { return IDirectSound_SetPosition(dsound, x, y, z, apply); }
 __forceinline HRESULT SetListenerVelocity(LPDIRECTSOUND dsound, float x, float y, float z, DWORD apply) { return IDirectSound_SetVelocity(dsound, x, y, z, apply); }
 __forceinline HRESULT SetListenerOrientation(LPDIRECTSOUND dsound, float xFront, float yFront, float zFront, float xTop, float yTop, float zTop, DWORD apply) { return IDirectSound_SetOrientation(dsound, xFront, yFront, zFront, xTop, yTop, zTop, apply); }
-// Quality: stand-in (the three wrappers copy their parameter into a second local, only to store the temporary behind the pushes)
-inline HRESULT SetListenerDistanceFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetDistanceFactor(dsound, value, apply); }
-inline HRESULT SetListenerRolloffFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetRolloffFactor(dsound, value, apply); }
-inline HRESULT SetListenerDopplerFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { float value = factor; return IDirectSound_SetDopplerFactor(dsound, value, apply); }
+__forceinline HRESULT SetListenerDistanceFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { return IDirectSound_SetDistanceFactor(dsound, factor, apply); }
+__forceinline HRESULT SetListenerRolloffFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { return IDirectSound_SetRolloffFactor(dsound, factor, apply); }
+__forceinline HRESULT SetListenerDopplerFactor(LPDIRECTSOUND dsound, float factor, DWORD apply) { return IDirectSound_SetDopplerFactor(dsound, factor, apply); }
 
 // Quality: stand-in (forced inline; the SDK's own wrapper is __inline)
 __forceinline HRESULT SetBufferConeAngles(LPDIRECTSOUNDBUFFER buffer, DWORD inside, DWORD outside, DWORD apply) { return IDirectSoundBuffer_SetConeAngles(buffer, inside, outside, apply); }
@@ -208,7 +166,7 @@ struct EffectBlock {
 	DWORD    effectParams40_MAYBE[2];   // 0x060 (offset 0x28, 8 bytes)
 	DWORD    effectParams80_MAYBE[30];  // 0x068 (offset 0x48, 0x78 bytes)
 	DWORD    effectParams100_MAYBE[94]; // 0x0E0 (offset 0xA8, 0x178 bytes)
-	RawVec3  effectVector_MAYBE;        // 0x258 (offset 0x1C, 0xC bytes)
+	Vec3  effectVector_MAYBE;        // 0x258 (offset 0x1C, 0xC bytes)
 	DWORD    effectParams400_MAYBE[5];  // 0x264 (offset 0x1C, 0x14 bytes)
 	DWORD    effectParams800_MAYBE[5];  // 0x278 (offset 0x24, 0x14 bytes)
 	DWORD    effectParams1000_MAYBE[13]; // 0x28C (offset 0x30, 0x34 bytes)
@@ -308,7 +266,7 @@ struct CSoundBuffer {
 	virtual HRESULT __stdcall GetBufferInfo(BufferInfo * info);              // slot 4
 	virtual HRESULT __stdcall MakeCopy(CSoundBuffer * * out);      // slot 5
 	virtual HRESULT __stdcall FillParams(SoundParameters * params);  // slot 6
-	virtual HRESULT __stdcall ApplyParams(DWORD * a);                 // slot 7
+	virtual HRESULT __stdcall ApplyParams(SoundParameters * params);               // slot 7
 	virtual HRESULT __stdcall UpdatePlayback();                          // slot 8
 	virtual HRESULT __stdcall GetStateFlags(DWORD * flags);             // slot 9
 	virtual HRESULT __stdcall StartPlaying(DWORD a);                   // slot 10
@@ -375,19 +333,19 @@ struct CSoundBuffer {
 	LPDIRECTSOUND       listener;          // 0x14 the listener, kept with a reference for its 3D block
 	LPDIRECTSOUNDBUFFER buffer3D;          // 0x18 the buffer, kept with a reference for its 3D block
 	DSBUFFERDESC     bufferDesc;        // 0x1C
-	// Layout: stand-in (the kept request split into words and bytes, where a SoundParameters member belongs)
+	// Layout: stand-in (the request copy at +0x34 is 0x48 bytes and overlaps the I3DL2 mask, block and block3D members, so it is kept as raw bytes)
 	DWORD            deferredSize;      // 0x34 the copy of the last request (SoundParameters, 0x48 bytes)
 	DWORD            deferredFlags;     // 0x38 the flags of the copy (sign bit: only kept)
 	BYTE             deferredTail[0x30];   // 0x3C the rest of the copy of the last request
 	DWORD            i3dl2Mask;         // 0x6C the mask of the I3DL2 entries received
-	DWORD *          i3dl2Block;        // 0x70 the block of I3DL2 entries kept (i3dl2ListenerCopy or i3dl2SourceCopy)
+	void *           i3dl2Block;        // 0x70 the block of I3DL2 entries kept (i3dl2ListenerCopy or i3dl2SourceCopy)
 	DWORD            unused_0x74;
-	DWORD *          block3D;           // 0x78 the 3D block kept (listenerCopy or buffer3DCopy)
-	// Layout: stand-in (the kept 3D and I3DL2 blocks are DWORD arrays where the block types belong)
-	DWORD            listenerCopy[16];  // 0x7C copy of the 3D block of the listener
-	DWORD            buffer3DCopy[19];  // 0xBC copy of the 3D block of a buffer
-	DWORD            i3dl2ListenerCopy[12];   // 0x108
-	DWORD            i3dl2SourceCopy[9];      // 0x138
+	void *           block3D;           // 0x78 the 3D block kept (listenerCopy or buffer3DCopy)
+	// Layout: stand-in (the I3DL2 settings are DWORD arrays copied by index, where DSI3DL2LISTENER and DSI3DL2BUFFER belong)
+	Listener3DBlock  listenerCopy;     // 0x7C copy of the 3D block of the listener
+	Buffer3DBlock    buffer3DCopy;     // 0xBC copy of the 3D block of a buffer
+	DSI3DL2LISTENER  i3dl2ListenerCopy;   // 0x108
+	DSI3DL2BUFFER   i3dl2SourceCopy;      // 0x138
 	Listener3DBlock  listenerBlock;     // 0x15C
 	Buffer3DBlock    buffer3DBlock;     // 0x19C
 	DWORD            i3dl2Listener[12]; // 0x1E8 the listener's I3DL2 settings
@@ -412,19 +370,7 @@ struct CSoundBuffer {
 	DWORD            reserved_MAYBE;    // 0x280 cleared with the state and never read
 	DWORD            stateFlags;          // 0x284 bits 1, 4 and 8 are the ones slot 9 reports
 	DWORD            lastPosition;      // 0x288 the last position set
-	// Layout: stand-in (the description split into members, where a SoundDesc member belongs)
-	DWORD            creationSize;      // 0x28C the description the object was made from (SoundDesc, 0x23C bytes)
-	DWORD            creationFlags;     // 0x290 the flags the object was made with
-	LPDIRECTSOUND    creationDirectSound;   // 0x294
-	DWORD            creationBufferOrFlags_MAYBE;   // 0x298 a buffer (flag 0x2000) or DSBUFFERDESC flags (flag 2)
-	CSoundBuffer *   creationSource;    // 0x29C the object it is made from (flag 0x8000)
-	DWORD            creationStartOrSize_MAYBE;     // 0x2A0
-	DWORD            creationEnd;       // 0x2A4
-	BYTE             creationRest_MAYBE[0x210];     // 0x2A8 the rest of the description
-	WAVEFORMATEX *   creationFormat;    // 0x4B8
-	DWORD            unused_0x4BC;
-	DWORD            defaultStartFlags; // 0x4C0 the flags that slot 10 adds for the flag 0x20
-	DWORD            mediaCount;        // 0x4C4 the number of media objects the object makes
+	SoundDesc        creation;          // 0x28C the description the object was made from
 	StreamList       streams;           // 0x4C8 the list of streams
 	SoundObjectVector media;             // 0x4D4 the vector of media objects (the sound objects made by slot 5)
 	SoundBlockVector blocks;            // 0x4E4

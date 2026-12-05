@@ -186,7 +186,7 @@ static inline void setTextureState(DWORD stage, DWORD type, DWORD value) {
 
 // Address: 0x001564B0
 // Status: matching
-// Quality: stand-in (the render and texture states are written into the device's arrays by number, the SDK setters' bodies expanded by hand, and the result is chosen by a branch-free mask)
+// Quality: stand-in (the render and texture states are written into the device's arrays by number, and the SDK setters' bodies are expanded by hand)
 // Puts the device into its default state: depth test (params->depthEnabled enables it), no blending,
 // no fog, no lighting, stencil off (on and always passing when params->stencilBuffer is set), the
 // four texture stages with their default operations, and every transform reset through the
@@ -318,7 +318,10 @@ HRESULT CMGameGL::SetDefaultState(MGLCLASS * params) {
 	this->setTransform(0, NULL);
 	this->setTransform(1, NULL);
 	HRESULT result = this->resetDiffuseVertexData(params);
-	return result & ((result >= 0) - 1);
+	if (result < 0) {
+		return result;
+	}
+	return 0;
 }
 
 // Address: 0x001569A0

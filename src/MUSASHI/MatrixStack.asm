@@ -8,8 +8,8 @@
 MMATRIX segment para public 'CODE'
 	assume ds:flat
 
-; Layout: stand-in (`fill N` where the original assembler had ALIGN 16)
-; The gaps of ALIGN 16 as the assembler of the time filled them; this one fills long gaps differently.
+; Layout: stand-in (ml pads an ALIGN 16 gap with lea nops; the original assembler jumped over the gap)
+; The macro writes the gap bytes the original assembler emitted: a short jmp over the gap, then nops.
 fill macro n
 	if n eq 1
 	db 90h

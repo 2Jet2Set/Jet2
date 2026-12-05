@@ -263,9 +263,8 @@ void CMGameGL::freeSomeTextureArray() {
 
 // Address: 0x00154BB0
 // Status: matching
-// Quality: stand-in (the status local is aligned to 8 by a declspec, only for the frame)
 void __stdcall CMGameGL::WaitForVBlank(UINT mode) {
-	__declspec(align(8)) D3DRASTER_STATUS status;
+	D3DRASTER_STATUS status;
 	if (mode != 2) {
 		do { D3DDevice_GetRasterStatus(&status); } while ((UINT)status.InVBlank == mode);
 		return;
@@ -340,14 +339,13 @@ HRESULT CMGameGL::StoreParams(MGLCLASS * params) {
 
 // Address: 0x00154D70
 // Status: matching
-// Quality: stand-in (the matrix library's member is reached as word 1 of the export through a cast where SMMatrixExport names it)
 HRESULT __stdcall CMGameGL::ImportLibrary(UINT which, void * library) {
 	switch (which) {
 	case 1: return MMath_ImportLibrary((SMMathExport *)library);
 	case 2: {
 		HRESULT result = MMatrix_ImportLibrary((SMMatrixExport *)library);
 		if (result >= 0) {
-			this->m_lplpMMatrixCurrentMatrix = ((float ***)library)[1];
+			this->m_lplpMMatrixCurrentMatrix = ((SMMatrixExport *)library)->m_lplpCurrentMatrix;
 			this->setSomeGlobals();
 		}
 		return result;
@@ -494,7 +492,7 @@ HRESULT __stdcall CMGameGL::SetDisplayMode(MGLCLASS * params, BOOL recreate) {
 		this->depthStencilFormat = this->FindDepthFormat(&state, this->backBufferFormat, &this->includeStencilForClearing);
 		if (this->depthStencilFormat != (DWORD)-1) {
 			result = this->CreateOrResetDevice(&state, FALSE);
-			if (result >= 0) this->SetDefaultViewport((DWORD *)&state);
+			if (result >= 0) this->SetDefaultViewport(&state);
 		}
 	}
 	return result;
@@ -571,7 +569,7 @@ HRESULT __stdcall CMGameGL::Initialize(MGLCLASS * params) {
 			if (result < 0) goto failed;
 			result = this->SetDefaultState(params);
 			if (result < 0) goto failed;
-			this->SetDefaultViewport((DWORD *)params);
+			this->SetDefaultViewport(params);
 			this->ResetLighting(params);
 			this->ResetSelectedShader_MAYBE(params);
 			this->SaveGammaRamp(params);

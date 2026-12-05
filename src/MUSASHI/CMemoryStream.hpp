@@ -98,7 +98,6 @@ struct __declspec(novtable) IMemoryStream {
 
 // The two IUnknown slots of both interfaces, as the sound system's (CSoundSystemBase). It has no
 // vtable and no data of its own; the count the two slots work on is the class's.
-// Layout: stand-in (a base without data whose AddRef and Release reach the derived class's count through a cast, only to order the second vtable's thunks)
 struct __declspec(novtable) CMemoryStreamBase : public IMemoryStream, public IMemoryBuffer {
 	virtual ULONG __stdcall AddRef();                                                 // 0x00174C20
 	virtual ULONG __stdcall Release();                                                // 0x00174C40

@@ -21,14 +21,12 @@ fold needs them to come out.
 #define CWAVE_HPP
 
 #include <string.h>
+#include <new>
 #include "ClassFactory.hpp"
 #include "Controller.hpp"
 #include "CMemoryStream.hpp"
 
 #pragma intrinsic(_InterlockedIncrement, _InterlockedDecrement)
-
-// Layout: stand-in (a declaration by hand of what the compiler's own header declares)
-void * __cdecl operator new(size_t);
 
 extern LONG g_riffObjectCount;          // [.data] the number of reader, wave and chunk objects alive
 extern const IID IID_CWave;     // the interface id of the wave (CWave)
@@ -57,7 +55,9 @@ struct ChunkInfo {
 struct ExtStreamParams {
 	DWORD size;          // 0x00 0x30
 	DWORD flags;         // 0x04
-	DWORD pad_0x08[3];
+	DWORD readStart_MAYBE;   // 0x08
+	DWORD limit;         // 0x0C
+	DWORD loopCount;     // 0x10
 	DWORD loopStart;     // 0x14
 	DWORD loopEnd;       // 0x18
 	DWORD unused_0x1C;
@@ -206,8 +206,9 @@ struct CWave {
 	DWORD dataLength;                  // 0x14
 	DWORD dataOffset;                  // 0x18
 	BYTE  silence;                     // 0x1C the byte that fills silence (0x80 for 8 bit PCM)
-	// Layout: stand-in (padding that only brings the class to the size its maker allocates; the members there are not known)
-	BYTE  pad_0x1D[0x28 - 0x1D];       // CreateWave allocates 0x28 bytes
+	// Layout: stand-in (two words nothing here reads; they bring the class to the 0x28 bytes CreateWave allocates)
+	DWORD unused_0x20;                 // 0x20
+	DWORD unused_0x24;                 // 0x24
 };
 
 extern LONG g_memStreamLockCount;          // [.data] the number of locks of the class factory CMemoryStreamFactory

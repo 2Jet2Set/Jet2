@@ -21,9 +21,14 @@ extern D3DVECTOR4* g_lpMMatrix1Vector;
 extern float** g_lpMMatrixLookAt;
 
 struct SMVersion { // This should probably be in a more general MUSASHI header
-	char unused;
-	char m_cVersionMajor;
-	char m_cVersionMinor;
+	union {
+		DWORD m_dwVersion;
+		struct {
+			char unused;
+			char m_cVersionMajor;
+			WORD m_wVersionMinor;
+		};
+	};
 };
 
 struct SMMatrixExport {

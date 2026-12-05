@@ -298,7 +298,6 @@ HRESULT __stdcall CStreamSound::QueryInterface(const IID * riid, void * * ppvObj
 
 // Address: 0x00170200
 // Status: matching
-// Quality: stand-in (the stream's request is a DWORD array where its struct belongs)
 // Slot 6: fills a request (0x48 bytes) from the state of the object, the counterpart of
 // CSoundBuffer's slot 6 (0x0016BAE0; see there for the flags). Differences: only the 0x4C byte
 // 3D block (+0x78), kept when the object has +0x14, answers the flags 0x7F8; the positions
@@ -365,34 +364,34 @@ HRESULT __stdcall CStreamSound::GetParameters(SoundParameters * params) {
 			if ((flags & 0x1000) != 0) {
 				params->fadeStep = this->fadeStep;
 			}
-			DWORD request[12];
+			ExtStreamParams request;
 			if ((flags & 0x2000) != 0) {
-				memset(request, 0, sizeof(request));
-				request[0] = 0x30;
-				request[1] = 4;
-				this->stream->vtbl->GetParams(this->stream, request);
-				params->loopCount = request[4];
+				memset(&request, 0, sizeof(request));
+				request.size = sizeof(request);
+				request.flags = 4;
+				this->stream->vtbl->GetParams(this->stream, &request);
+				params->loopCount = request.loopCount;
 			}
 			if ((params->flags & 0x4000) != 0) {
-				memset(request, 0, sizeof(request));
-				request[0] = 0x30;
-				request[1] = 8;
-				this->stream->vtbl->GetParams(this->stream, request);
-				DWORD value = request[5];
+				memset(&request, 0, sizeof(request));
+				request.size = sizeof(request);
+				request.flags = 8;
+				this->stream->vtbl->GetParams(this->stream, &request);
+				DWORD value = request.loopStart;
 				if ((params->flags & 0x2000000) == 0) {
 					value = value * 1000 / this->format->nAvgBytesPerSec;
 				}
 				params->loopStart = value;
 			}
 			if ((params->flags & 0x8000) != 0) {
-				memset(request, 0, sizeof(request));
-				request[0] = 0x30;
-				request[1] = 0x10;
-				this->stream->vtbl->GetParams(this->stream, request);
+				memset(&request, 0, sizeof(request));
+				request.size = sizeof(request);
+				request.flags = 0x10;
+				this->stream->vtbl->GetParams(this->stream, &request);
 				if ((params->flags & 0x2000000) != 0) {
-					params->loopEnd = request[6];
+					params->loopEnd = request.loopEnd;
 				} else {
-					params->loopEnd = request[6] * 1000 / this->format->nAvgBytesPerSec;
+					params->loopEnd = request.loopEnd * 1000 / this->format->nAvgBytesPerSec;
 				}
 			}
 			if ((params->flags & 0x1000000) != 0) {
@@ -608,7 +607,6 @@ HRESULT __stdcall CStreamSound::GetPlayPosition(LONGLONG * position, DWORD flags
 
 // Address: 0x00170A50
 // Status: matching
-// Quality: stand-in (the stream's report is a DWORD array whose silence byte is read through a cast, where its struct belongs)
 // The destination is made from the members again, block + size - rest, beside `done = size - rest`; written
 // `block + done` the byte count and the destination trade ebx and ebp through the whole function. The status of
 // GetStatus is its own local (it shares the stack slot of the read flags, which then stay in memory), every arm
@@ -643,13 +641,13 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 					DWORD done = this->lockedSize - this->bytesToRead;
 					BYTE * dest = this->lockedData + this->lockedSize - this->bytesToRead;
 					if (done % this->format->nBlockAlign != 0) {
-						DWORD info[12];     // what the stream reports: size 0x30, the byte at +0x20 is the silence value
-						memset(info, 0, sizeof(info));
-						info[0] = sizeof(info);
-						info[1] = 0x20;
-						this->stream->vtbl->GetParams(this->stream, info);
+						ExtStreamParams info;
+						memset(&info, 0, sizeof(info));
+						info.size = sizeof(info);
+						info.flags = 0x20;
+						this->stream->vtbl->GetParams(this->stream, &info);
 						while (done < this->lockedSize && done % this->format->nBlockAlign != 0) {
-							*dest = *(BYTE *)&info[8];
+							*dest = info.silence;
 							dest++;
 							done++;
 							this->bytesToRead--;
@@ -658,7 +656,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 					if (this->bytesToRead != 0) {
 						hr = this->stream->vtbl->Read(this->stream, dest, this->bytesToRead, &this->bytesRead, flags);
 						if (hr == 0x8000000A) {
-							// Quality: stand-in (the read's result is used again on the way out, which folds to S_OK; what the original wrote there is not known)
+							// Quality: stand-in (the read's result is returned through a conditional, which folds to S_OK; a plain return S_OK loads the rest into another register)
 							return hr == 0x8000000A ? S_OK : hr;
 						}
 					}
@@ -682,9 +680,7 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 
 // Address: 0x00170C50
 // Status: matching
-// Quality: stand-in (the buffer is copied to a local before the last call, only to steer the register)
-// The buffer for the last call goes through a local (void *), which makes the compiler load it
-// into the dead object register as the original does.
+// Quality: stand-in (the buffer for the last call goes through a local, which the original keeps in the register of the dead object pointer; a direct member argument loads another register)
 // Slot 11: stops the object (flag 1: only fades, through the volume level kept at +0x104).
 // The regions are flushed first (0x00170A50); when that fails the object is marked 0x60.
 HRESULT __stdcall CStreamSound::StopPlayback(DWORD flags) {
@@ -725,10 +721,10 @@ HRESULT __stdcall CStreamSound::SetNextBlock(UINT index) {
 
 // Address: 0x00170D60
 // Status: matching
-// Quality: stand-in (the stream's requests are DWORD arrays where their struct belongs, and the interfaces are copied to locals before the calls, only to order the loads)
+// Quality: stand-in (the DirectSound object and the buffer go through locals before the calls, only to order the loads)
 // The region size reads the format through this->format although the local holds it: through
 // the local the operands of the 32x32 multiply load the other way round.
-// The DirectSound object and buffer go through void * locals, which gives
+// The DirectSound object and buffer go through locals, which gives
 // the original load order for CreateSoundBuffer and SetCurrentPosition.
 // Makes the buffer: opens the stream of every block (OpenWave by the kind of the block:
 // 0xC memory, 0x1E0 a file region, else a file by name) and moves it to its start, takes the
@@ -750,12 +746,12 @@ HRESULT __stdcall CStreamSound::CreateBuffer() {
 		if (hr < 0) {
 			break;
 		}
-		DWORD info[12];
-		memset(info, 0, sizeof(info));
-		info[10] = 0;
-		info[0] = sizeof(info);
-		info[1] = 0x100;
-		block->stream->vtbl->SetParams(block->stream, info);
+		ExtStreamParams info;
+		memset(&info, 0, sizeof(info));
+		info.chunkSize = 0;
+		info.size = sizeof(info);
+		info.flags = 0x100;
+		block->stream->vtbl->SetParams(block->stream, &info);
 		DWORD start;
 		block->stream->vtbl->GetFormat(block->stream, NULL, &start, NULL);
 		block->stream->vtbl->Seek(block->stream, start, 0);
@@ -770,15 +766,15 @@ HRESULT __stdcall CStreamSound::CreateBuffer() {
 		this->regionSize = (DWORD)((ULONGLONG)this->format->nAvgBytesPerSec * this->description.regionLength / 1000);
 		if (format->wFormatTag == 0x69) {
 			this->regionSize = this->regionSize / format->nBlockAlign * format->nBlockAlign;
-			DWORD info[12];
-			memset(info, 0, sizeof(info));
-			info[0] = sizeof(info);
-			info[1] = 8;
-			this->stream->vtbl->GetParams(this->stream, info);
-			if (info[5] == 0) {
-				info[5] = start;
-				info[1] = 8;
-				this->stream->vtbl->SetParams(this->stream, info);
+			ExtStreamParams info;
+			memset(&info, 0, sizeof(info));
+			info.size = sizeof(info);
+			info.flags = 8;
+			this->stream->vtbl->GetParams(this->stream, &info);
+			if (info.loopStart == 0) {
+				info.loopStart = start;
+				info.flags = 8;
+				this->stream->vtbl->SetParams(this->stream, &info);
 			}
 			this->stream->vtbl->Seek(this->stream, start, 0);
 		} else {

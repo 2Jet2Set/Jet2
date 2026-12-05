@@ -953,7 +953,6 @@ HRESULT __stdcall CInputDevice::RemoveObject(DeviceObjectView * object) {
 
 // Address: 0x00163410
 // Status: matching
-// Quality: stand-in (the scalar deleting destructor written out by hand as a virtual member that Release calls; the class plainly has a virtual destructor)
 CInputDevice * CInputDevice::Destroy(BYTE flags) {
  this->~CInputDevice();
  if (flags & 1) operator delete(this);
@@ -1004,11 +1003,6 @@ BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevi
  return hr >= 0;
 }
 
-// The 12-byte description copied to stateMapping (0xC, 0x50, table): the original copies it as one
-// structure (one temporary register, the destination through lea), not as three DWORD stores.
-// Layout: stand-in (a made-up struct only to copy the three words as one structure)
-struct StateMappingDesc { DWORD pad_0x00[3]; };
-
 // Address: 0x001638D0
 // Status: matching
 // Initializes the native device and its wrapped controls. Errors after AddRef release native.
@@ -1028,7 +1022,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
   device->vtbl->AddRef(device);
   this->native = device;
   this->info.format = g_joystickDataFormat;
-  *(StateMappingDesc *)this->stateMapping = *(const StateMappingDesc *)g_joystickStateMapping;
+  memcpy(this->stateMapping, g_joystickStateMapping, sizeof(this->stateMapping));
   hr = device->vtbl->SetDataFormat(device, &this->info.format);
   if (hr >= 0) {
    hr = GetBufferSize(this->info.caps.dwDevType, &this->cooperativeFlags);

@@ -51,7 +51,6 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 			DWORD flags = params->flags;
 			if ((flags & 0x7F8) != 0 && this->buffer3D != NULL) {
 				Buffer3DBlock * block = (Buffer3DBlock *)params->block3D;
-				const Buffer3DBlockF * fblock = (const Buffer3DBlockF *)block;
 				if ((flags & 0x7F8) == 0x7F8) {
 					this->block3D = *block;
 					hr = this->buffer3D->SetAllParameters((LPCDS3DBUFFER)block, 1);
@@ -60,11 +59,11 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 				} else {
 					if ((flags & 8) != 0) {
 						this->block3D.position = block->position;
-						hr = SetBufferPosition(this->buffer3D, fblock->position.x, fblock->position.y, fblock->position.z, 1);
+						hr = SetBufferPosition(this->buffer3D, block->position.x, block->position.y, block->position.z, 1);
 					}
 					if ((params->flags & 0x10) != 0) {
 						this->block3D.velocity = block->velocity;
-						hr = SetBufferVelocity(this->buffer3D, fblock->velocity.x, fblock->velocity.y, fblock->velocity.z, 1);
+						hr = SetBufferVelocity(this->buffer3D, block->velocity.x, block->velocity.y, block->velocity.z, 1);
 					}
 					if ((params->flags & 0x20) != 0) {
 						this->block3D.insideConeAngle = block->insideConeAngle;
@@ -73,7 +72,7 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 					}
 					if ((params->flags & 0x40) != 0) {
 						this->block3D.coneOrientation = block->coneOrientation;
-						hr = SetBufferConeOrientation(this->buffer3D, fblock->coneOrientation.x, fblock->coneOrientation.y, fblock->coneOrientation.z, 1);
+						hr = SetBufferConeOrientation(this->buffer3D, block->coneOrientation.x, block->coneOrientation.y, block->coneOrientation.z, 1);
 					}
 					if ((params->flags & 0x80) != 0) {
 						this->block3D.coneOutsideVolume = block->coneOutsideVolume;
@@ -81,11 +80,11 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 					}
 					if ((params->flags & 0x100) != 0) {
 						this->block3D.minDistance = block->minDistance;
-						hr = SetBufferMinDistance(this->buffer3D, fblock->minDistance, 1);
+						hr = SetBufferMinDistance(this->buffer3D, block->minDistance, 1);
 					}
 					if ((params->flags & 0x200) != 0) {
 						this->block3D.maxDistance = block->maxDistance;
-						hr = SetBufferMaxDistance(this->buffer3D, fblock->maxDistance, 1);
+						hr = SetBufferMaxDistance(this->buffer3D, block->maxDistance, 1);
 					}
 					if ((params->flags & 0x400) != 0) {
 						this->block3D.mode = block->mode;
@@ -93,15 +92,15 @@ HRESULT __stdcall CStreamSound::SetParameters(const SoundParameters * params) {
 					}
 					if ((params->flags & 0x40) != 0) {
 						this->block3D.distanceFactor = block->distanceFactor;
-						hr = SetBufferDistanceFactor(this->buffer3D, fblock->distanceFactor, 1);
+						hr = SetBufferDistanceFactor(this->buffer3D, block->distanceFactor, 1);
 					}
 					if ((params->flags & 0x80) != 0) {
 						this->block3D.rolloffFactor = block->rolloffFactor;
-						hr = SetBufferRolloffFactor(this->buffer3D, fblock->rolloffFactor, 1);
+						hr = SetBufferRolloffFactor(this->buffer3D, block->rolloffFactor, 1);
 					}
 					if ((params->flags & 0x100) != 0) {
 						this->block3D.dopplerFactor = block->dopplerFactor;
-						hr = SetBufferDopplerFactor(this->buffer3D, fblock->dopplerFactor, 1);
+						hr = SetBufferDopplerFactor(this->buffer3D, block->dopplerFactor, 1);
 					}
 				}
 			}
@@ -636,10 +635,10 @@ CStreamSound::CStreamSound(IUnknown * owner)
 	this->block3D.outsideConeAngle = 0x168;
 	this->block3D.coneOrientation.x = 0;
 	this->block3D.coneOrientation.y = 0;
-	this->block3D.coneOrientation.z = 0x3F800000;
-	this->block3D.maxDistance = 0x4E6E6B28;
+	this->block3D.coneOrientation.z = 1.0f;
+	this->block3D.maxDistance = 1000000000.0f;
 	this->block3D.coneOutsideVolume = 0;
-	this->block3D.minDistance = 0x3F800000;
+	this->block3D.minDistance = 1.0f;
 	this->block3D.mode = 0;
 	memset(this->i3dl2Source, 0, sizeof(this->i3dl2Source));
 	this->i3dl2Source[0] = 0;

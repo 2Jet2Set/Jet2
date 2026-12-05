@@ -264,11 +264,10 @@ void __stdcall CShapeList::RedrawShadowVolume(MeshEntry * entry) {
 
 // Address: 0x0015B300
 // Status: matching
-// Quality: stand-in (the entry size is the number 16 where sizeof belongs)
 // Allocates `count` entries of 0x10 bytes and registers the object.
 HRESULT __stdcall AllocateEntries(CShapeList * self, UINT count, DWORD unused) {
 	if (count != 0) {
-		UINT size = count * 16;
+		UINT size = count * sizeof(ShapeEntry);
 		BYTE * buffer = (BYTE *)VirtualAlloc(NULL, size, 0x3000, 4);
 		if (buffer != NULL) {
 			memset(buffer, 0, size);
@@ -284,12 +283,11 @@ HRESULT __stdcall AllocateEntries(CShapeList * self, UINT count, DWORD unused) {
 
 // Address: 0x0015B370
 // Status: matching
-// Quality: stand-in (the entries are reached at raw byte offsets of i * 16 where their array belongs)
 // Lets the object clear every entry, frees them and unregisters the object.
 void __stdcall CShapeList::ReleaseEntries() {
 	if (this->entries != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
-			this->FreeEntry((MeshEntry *)(this->entries + i * 16));
+			this->FreeEntry((MeshEntry *)&((ShapeEntry *)this->entries)[i]);
 		}
 		VirtualFree(this->entries, 0, 0x8000);
 		this->entries = NULL;
@@ -384,14 +382,15 @@ void __stdcall CVertexDrawBuffer::DrawList(UINT vertexCount) {
 
 // Address: 0x0015B570
 // Status: matching
-// Quality: stand-in (the float vector is copied as DWORD words through a local pointer, for the registers)
+// Quality: stand-in (`locked` is a DWORD pointer, so the floats are written through a cast)
 // Appends a vector to the locked vertices.
 HRESULT __stdcall CVertexDrawBuffer::AppendVector(const DWORD * vector) {
-	DWORD * dest = this->locked;
-	dest[0] = vector[0];
-	dest[1] = vector[1];
-	dest[2] = vector[2];
-	dest[3] = vector[3];
+	float * dest = (float *)this->locked;
+	const float * src = (const float *)vector;
+	dest[0] = src[0];
+	dest[1] = src[1];
+	dest[2] = src[2];
+	dest[3] = src[3];
 	this->appendCount++;
 	this->locked += 4;
 	return 0;
@@ -2332,23 +2331,32 @@ HRESULT __stdcall WriteBlendedVertices(CBufferEntryList * self, float * destBuff
 	return 0;
 }
 
+// The description WrapBuffers reads: the vertex and index memory of the list with their counts.
+struct WrapDescription {
+	DWORD vertexMemory;
+	DWORD format;
+	UINT vertexCount;
+	DWORD indexMemory;
+	UINT indexCount;
+	DWORD reserved;
+};
+
 // Address: 0x0015D950
 // Status: matching
-// Quality: stand-in (the buffer description is a DWORD array where its struct belongs)
 // Makes the vertex buffer for a mesh: without the high bit of `flags` the plain buffer of slot 0xD8, with
 // it slot 0x1D8 with a description that carries the two texture stage words of the list.
 HRESULT CBufferEntryList::MakeMeshBuffer(const MeshDescription * mesh, DWORD format, DWORD bufferFlags, int flags, CVertexBuffer * * out) {
 	if (!((DWORD)flags & 0x80000000)) {
 		return g_drawGraphics->CreateBuffers(format, mesh->vertexCount, mesh->indexCount, bufferFlags, (CVertexBuffer * *)out);
 	}
-	DWORD description[6];
-	description[0] = this->vertexMemory;
-	description[1] = format;
-	description[2] = mesh->vertexCount;
-	description[3] = this->indexMemory;
-	description[4] = mesh->indexCount;
-	description[5] = 0;
-	return g_drawGraphics->WrapBuffers((DWORD)description, (CWrappedBuffer * *)out);
+	WrapDescription description;
+	description.vertexMemory = this->vertexMemory;
+	description.format = format;
+	description.vertexCount = mesh->vertexCount;
+	description.indexMemory = this->indexMemory;
+	description.indexCount = mesh->indexCount;
+	description.reserved = 0;
+	return g_drawGraphics->WrapBuffers((DWORD)&description, (CWrappedBuffer * *)out);
 }
 
 // Address: 0x0015D9E0
@@ -2533,7 +2541,7 @@ static void CopyRepeatedFloats(UINT count, UINT period, const DWORD * source, DW
 
 // Address: 0x0015DCE0
 // Status: matching
-// Quality: stand-in (the float vertices are copied as DWORD words, with 1.0 written as its bits 0x3F800000)
+// Quality: stand-in (the float vertices are copied as DWORD words, the destination is a DWORD pointer)
 // The check of the destination layout is the inline expansion of CheckLayout, the mesh's is the call.
 // The loop walks a copy of `destBuffer`, so the counter takes the parameter's slot. Skip counts are
 // if/else chains (a switch gives a compare tree); each next set pointer is formed before `dest`
@@ -2670,7 +2678,7 @@ HRESULT __stdcall ConvertMeshVertices(CBufferEntryList * self, DWORD * destBuffe
 					} else {
 						dest[0] = 0;
 						dest[1] = 0;
-						dest[2] = 0x3F800000;
+						((float *)dest)[2] = 1.0f;
 						dest += 3;
 					}
 				} else if (srcNormal) {

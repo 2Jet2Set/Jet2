@@ -58,16 +58,16 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 	if (this->owner != NULL) {
 		this->owner->AddRef();
 	}
-	memset(&this->creationSize, 0, 0x23C);
+	memset(&this->creation, 0, sizeof(this->creation));
 	memset(&this->bufferDesc, 0, sizeof(this->bufferDesc));
 	memset(&this->deferredSize, 0, 0x48);
 	memset(&this->listenerBlock, 0, sizeof(this->listenerBlock));
 	this->listenerBlock.size = 0x40;
-	this->listenerBlock.orientFront.z = 0x3F800000;
-	this->listenerBlock.orientTop.y = 0x3F800000;
-	this->listenerBlock.distanceFactor = 0x3F800000;
-	this->listenerBlock.rolloffFactor = 0x3F800000;
-	this->listenerBlock.dopplerFactor = 0x3F800000;
+	this->listenerBlock.orientFront.z = 1.0f;
+	this->listenerBlock.orientTop.y = 1.0f;
+	this->listenerBlock.distanceFactor = 1.0f;
+	this->listenerBlock.rolloffFactor = 1.0f;
+	this->listenerBlock.dopplerFactor = 1.0f;
 	this->listenerBlock.position.x = 0;
 	this->listenerBlock.position.y = 0;
 	this->listenerBlock.position.z = 0;
@@ -90,14 +90,14 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 	this->buffer3DBlock.outsideConeAngle = 0x168;
 	this->buffer3DBlock.coneOrientation.x = 0;
 	this->buffer3DBlock.coneOrientation.y = 0;
-	this->buffer3DBlock.coneOrientation.z = 0x3F800000;
-	this->buffer3DBlock.maxDistance = 0x4E6E6B28;
+	this->buffer3DBlock.coneOrientation.z = 1.0f;
+	this->buffer3DBlock.maxDistance = 1000000000.0f;
 	this->buffer3DBlock.coneOutsideVolume = 0;
-	this->buffer3DBlock.minDistance = 0x3F800000;
+	this->buffer3DBlock.minDistance = 1.0f;
 	this->buffer3DBlock.mode = 0;
-	this->buffer3DBlock.distanceFactor = 0x3F800000;
-	this->buffer3DBlock.rolloffFactor = 0x3F800000;
-	this->buffer3DBlock.dopplerFactor = 0x3F800000;
+	this->buffer3DBlock.distanceFactor = 1.0f;
+	this->buffer3DBlock.rolloffFactor = 1.0f;
+	this->buffer3DBlock.dopplerFactor = 1.0f;
 	DSI3DL2LISTENER listener = { -1000, -100, 0.0f, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100.0f, 100.0f, 5000.0f };
 	*(DSI3DL2LISTENER *)this->i3dl2Listener = listener;
 	memset(this->i3dl2Source, 0, sizeof(this->i3dl2Source));
@@ -129,13 +129,13 @@ CSoundBuffer::CSoundBuffer(IUnknown * owner)
 // before the load of the owner.
 CSoundBuffer::~CSoundBuffer() {
 	this->CSoundBuffer::Reset();
-	if ((this->creationFlags & 0x2000) != 0 && this->creationBufferOrFlags_MAYBE != 0) {
-		IDirectSoundBuffer_Release((LPDIRECTSOUNDBUFFER)this->creationBufferOrFlags_MAYBE);
-		this->creationBufferOrFlags_MAYBE = 0;
+	if ((this->creation.flags & 0x2000) != 0 && this->creation.bufferOrFlags_MAYBE != 0) {
+		IDirectSoundBuffer_Release((LPDIRECTSOUNDBUFFER)this->creation.bufferOrFlags_MAYBE);
+		this->creation.bufferOrFlags_MAYBE = 0;
 	}
-	if ((this->creationFlags & 0x8000) != 0 && this->creationSource != NULL) {
-		this->creationSource->Release();
-		this->creationSource = NULL;
+	if ((this->creation.flags & 0x8000) != 0 && this->creation.object != NULL) {
+		this->creation.object->Release();
+		this->creation.object = NULL;
 	}
 	if (this->directSound != NULL) {
 		IDirectSound_Release(this->directSound);
@@ -632,24 +632,24 @@ HRESULT __stdcall CSoundBuffer::SetCurrentBlock(UINT index) {
 // released again when a step after its creation fails.
 HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 	HRESULT hr;
-	if ((this->creationFlags & 0x2000) != 0) {
-		((IDirectSoundBuffer *)this->creationBufferOrFlags_MAYBE)->AddRef();
-		this->directSoundBuffer = (LPDIRECTSOUNDBUFFER)this->creationBufferOrFlags_MAYBE;
+	if ((this->creation.flags & 0x2000) != 0) {
+		((IDirectSoundBuffer *)this->creation.bufferOrFlags_MAYBE)->AddRef();
+		this->directSoundBuffer = (LPDIRECTSOUNDBUFFER)this->creation.bufferOrFlags_MAYBE;
 		hr = S_OK;
-	} else if ((this->creationFlags & 0x8000) != 0) {
+	} else if ((this->creation.flags & 0x8000) != 0) {
 		WAVEFORMATEX * format;
-		hr = this->creationSource->GetFormat(&format);
+		hr = this->creation.object->GetFormat(&format);
 		if (hr >= 0) {
-			CSoundBuffer * source = this->creationSource;
-			if ((this->creationFlags & 0x40000000) != 0) {
+			CSoundBuffer * source = this->creation.object;
+			if ((this->creation.flags & 0x40000000) != 0) {
 				this->bufferData = source->bufferData;
 				this->bufferBytes = source->bufferBytes;
 				memset(&this->bufferDesc, 0, sizeof(DSBUFFERDESC));
 				this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);
 				this->bufferDesc.dwBufferBytes = 0;
 				this->bufferDesc.lpwfxFormat = format;
-				if ((this->creationFlags & 2) != 0) {
-					this->bufferDesc.dwFlags = this->creationBufferOrFlags_MAYBE;
+				if ((this->creation.flags & 2) != 0) {
+					this->bufferDesc.dwFlags = this->creation.bufferOrFlags_MAYBE;
 				}
 				if ((this->options_MAYBE & 0x10000) != 0 && (this->bufferDesc.dwFlags & 0x10) == 0) {
 					this->descMixBins.dwMixBinCount = 2;
@@ -661,13 +661,13 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 					this->SetFormat(format);
 					hr = this->directSoundBuffer->SetBufferData(this->bufferData, this->bufferBytes);
 					if (hr >= 0) {
-						if ((this->creationFlags & 0x10000) != 0) {
-							this->startPosition = this->creationStartOrSize_MAYBE;
+						if ((this->creation.flags & 0x10000) != 0) {
+							this->startPosition = this->creation.startOrSize_MAYBE;
 						} else {
 							this->startPosition = 0;
 						}
-						if ((this->creationFlags & 0x20000) != 0) {
-							this->endPosition = this->creationEnd;
+						if ((this->creation.flags & 0x20000) != 0) {
+							this->endPosition = this->creation.endPosition;
 						} else {
 							this->endPosition = this->bufferBytes;
 						}
@@ -676,7 +676,7 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 						DWORD info[6];
 						memset(info, 0, sizeof(info));
 						info[0] = 0x18;
-						this->creationSource->GetNotifyDescription((DWORD)info);
+						this->creation.object->GetNotifyDescription((DWORD)info);
 						this->inner->vtbl->SetDescription(this->inner, (DWORD)info);
 						hr = this->directSoundBuffer->SetCurrentPosition(this->startPosition);
 					}
@@ -686,7 +686,7 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 					}
 				}
 			} else {
-				LPDIRECTSOUNDBUFFER sourceBuffer = this->creationSource->directSoundBuffer;
+				LPDIRECTSOUNDBUFFER sourceBuffer = this->creation.object->directSoundBuffer;
 				void * sourceData;
 				DWORD sourceBytes;
 				hr = sourceBuffer->Lock(0, 0, &sourceData, &sourceBytes, NULL, NULL, 2);
@@ -695,8 +695,8 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 					this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);
 					this->bufferDesc.dwBufferBytes = sourceBytes;
 					this->bufferDesc.lpwfxFormat = format;
-					if ((this->creationFlags & 2) != 0) {
-						this->bufferDesc.dwFlags = this->creationBufferOrFlags_MAYBE;
+					if ((this->creation.flags & 2) != 0) {
+						this->bufferDesc.dwFlags = this->creation.bufferOrFlags_MAYBE;
 					}
 					if ((this->options_MAYBE & 0x10000) != 0 && (this->bufferDesc.dwFlags & 0x10) == 0) {
 						this->descMixBins.dwMixBinCount = 2;
@@ -713,13 +713,13 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 							memcpy(destData, sourceData, bytes);
 							result = this->directSoundBuffer->Unlock(destData, destBytes, NULL, 0);
 							if (result >= 0) {
-								if ((this->creationFlags & 0x10000) != 0) {
-									this->startPosition = this->creationStartOrSize_MAYBE;
+								if ((this->creation.flags & 0x10000) != 0) {
+									this->startPosition = this->creation.startOrSize_MAYBE;
 								} else {
 									this->startPosition = 0;
 								}
-								if ((this->creationFlags & 0x20000) != 0) {
-									this->endPosition = this->creationEnd;
+								if ((this->creation.flags & 0x20000) != 0) {
+									this->endPosition = this->creation.endPosition;
 								} else {
 									this->endPosition = sourceBytes;
 								}
@@ -728,7 +728,7 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 								DWORD info[6];
 								memset(info, 0, sizeof(info));
 								info[0] = 0x18;
-								this->creationSource->GetNotifyDescription((DWORD)info);
+								this->creation.object->GetNotifyDescription((DWORD)info);
 								this->inner->vtbl->SetDescription(this->inner, (DWORD)info);
 								result = this->directSoundBuffer->SetCurrentPosition(this->startPosition);
 							}
@@ -742,7 +742,7 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 				}
 			}
 		}
-	} else if ((this->creationFlags & 0x7EC) != 0) {
+	} else if ((this->creation.flags & 0x7EC) != 0) {
 		UINT total = 0;
 		SoundBlockVector::iterator block;
 		for (block = this->blocks.begin(); block != this->blocks.end(); ++block) {
@@ -807,8 +807,8 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 			this->bufferDesc.dwBufferBytes = 0;
 			this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);
 			this->bufferDesc.lpwfxFormat = first->format;
-			if ((this->creationFlags & 2) != 0) {
-				this->bufferDesc.dwFlags = this->creationBufferOrFlags_MAYBE;
+			if ((this->creation.flags & 2) != 0) {
+				this->bufferDesc.dwFlags = this->creation.bufferOrFlags_MAYBE;
 			}
 			if ((this->options_MAYBE & 0x10000) != 0 && (this->bufferDesc.dwFlags & 0x10) == 0) {
 				this->descMixBins.dwMixBinCount = 2;
@@ -842,23 +842,23 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 				block->stream = NULL;
 			}
 		}
-	} else if ((this->creationFlags & 2) != 0 && (this->creationBufferOrFlags_MAYBE & 1) != 0) {
+	} else if ((this->creation.flags & 2) != 0 && (this->creation.bufferOrFlags_MAYBE & 1) != 0) {
 		hr = S_OK;
-		this->bufferDesc.dwFlags = this->creationBufferOrFlags_MAYBE;
-		if ((this->creationFlags & 0x800) != 0) {
-			hr = this->SetFormat(this->creationFormat);
+		this->bufferDesc.dwFlags = this->creation.bufferOrFlags_MAYBE;
+		if ((this->creation.flags & 0x800) != 0) {
+			hr = this->SetFormat(this->creation.format);
 		}
-	} else if ((this->creationFlags & 0xC02) != 0) {
+	} else if ((this->creation.flags & 0xC02) != 0) {
 		memset(&this->bufferDesc, 0, sizeof(DSBUFFERDESC));
 		this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);
-		if ((this->creationFlags & 2) != 0) {
-			this->bufferDesc.dwFlags = this->creationBufferOrFlags_MAYBE;
+		if ((this->creation.flags & 2) != 0) {
+			this->bufferDesc.dwFlags = this->creation.bufferOrFlags_MAYBE;
 		}
-		if ((this->creationFlags & 0x400) != 0) {
-			this->bufferDesc.dwBufferBytes = this->creationStartOrSize_MAYBE;
+		if ((this->creation.flags & 0x400) != 0) {
+			this->bufferDesc.dwBufferBytes = this->creation.startOrSize_MAYBE;
 		}
-		if ((this->creationFlags & 0x800) != 0) {
-			this->bufferDesc.lpwfxFormat = this->creationFormat;
+		if ((this->creation.flags & 0x800) != 0) {
+			this->bufferDesc.lpwfxFormat = this->creation.format;
 		}
 		if ((this->options_MAYBE & 0x10000) != 0 && (this->bufferDesc.dwFlags & 0x10) == 0) {
 			this->descMixBins.dwMixBinCount = 2;
@@ -1035,8 +1035,7 @@ HRESULT __stdcall CSoundBuffer::UpdatePlayback() {
 // temporaries; the I3DL2 listener flags carry the mask bit 0x40000000; the two-DWORD effect
 // parameters are memcpy'd (a DWORD * view keeps the DirectSound load after the stores); the
 // stream walk uses the list's inline begin() (the first test reloads the head).
-HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
-	SoundParameters * params = (SoundParameters *)a;
+HRESULT __stdcall CSoundBuffer::ApplyParams(SoundParameters * params) {
 	HRESULT hr;
 	if (this->directSound != NULL) {
 		if (params != NULL && params->size == 0x48) {
@@ -1045,20 +1044,20 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 				this->deferredFlags &= 0x7FFFFFFF;
 				if ((params->flags & 0x10000) != 0) {
 					if ((params->blockMask & 0x40000000) != 0) {
-						memcpy(this->i3dl2ListenerCopy, params->block, sizeof(this->i3dl2ListenerCopy));
-						this->i3dl2Block = this->i3dl2ListenerCopy;
+						memcpy(&this->i3dl2ListenerCopy, params->block, sizeof(this->i3dl2ListenerCopy));
+						this->i3dl2Block = &this->i3dl2ListenerCopy;
 					} else {
-						memcpy(this->i3dl2SourceCopy, params->block, sizeof(this->i3dl2SourceCopy));
-						this->i3dl2Block = this->i3dl2SourceCopy;
+						memcpy(&this->i3dl2SourceCopy, params->block, sizeof(this->i3dl2SourceCopy));
+						this->i3dl2Block = &this->i3dl2SourceCopy;
 					}
 				}
 				if ((params->flags & 0x7F8) != 0) {
 					if (this->listener != NULL) {
-						memcpy(this->listenerCopy, params->block3D, sizeof(this->listenerCopy));
-						this->block3D = this->listenerCopy;
+						memcpy(&this->listenerCopy, params->block3D, sizeof(this->listenerCopy));
+						this->block3D = &this->listenerCopy;
 					} else if (this->buffer3D != NULL) {
-						memcpy(this->buffer3DCopy, params->block3D, sizeof(this->buffer3DCopy));
-						this->block3D = this->buffer3DCopy;
+						memcpy(&this->buffer3DCopy, params->block3D, sizeof(this->buffer3DCopy));
+						this->block3D = &this->buffer3DCopy;
 					}
 				}
 				hr = S_OK;
@@ -1079,7 +1078,6 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 					if (this->listener != NULL) {
 						// The 3D block of the listener (0x40 bytes).
 						Listener3DBlock * block = (Listener3DBlock *)params->block3D;
-						const Listener3DBlockF * fblock = (const Listener3DBlockF *)block;
 						if ((flags & 0x1F8) == 0x1F8) {
 							this->listenerBlock = *block;
 							hr = IDirectSound_SetAllParameters(this->listener, (LPCDS3DLISTENER)block, 1);
@@ -1088,33 +1086,32 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 						} else {
 							if ((flags & 8) != 0) {
 								this->listenerBlock.position = block->position;
-								hr = SetListenerPosition(this->listener, fblock->position.x, fblock->position.y, fblock->position.z, 1);
+								hr = SetListenerPosition(this->listener, block->position.x, block->position.y, block->position.z, 1);
 							}
 							if ((params->flags & 0x10) != 0) {
 								this->listenerBlock.velocity = block->velocity;
-								hr = SetListenerVelocity(this->listener, fblock->velocity.x, fblock->velocity.y, fblock->velocity.z, 1);
+								hr = SetListenerVelocity(this->listener, block->velocity.x, block->velocity.y, block->velocity.z, 1);
 							}
 							if ((params->flags & 0x20) != 0) {
 								this->listenerBlock.orientFront = block->orientFront;
-								hr = SetListenerOrientation(this->listener, fblock->orientFront.x, fblock->orientFront.y, fblock->orientFront.z, fblock->orientTop.x, fblock->orientTop.y, fblock->orientTop.z, 1);
+								hr = SetListenerOrientation(this->listener, block->orientFront.x, block->orientFront.y, block->orientFront.z, block->orientTop.x, block->orientTop.y, block->orientTop.z, 1);
 							}
 							if ((params->flags & 0x40) != 0) {
 								this->listenerBlock.distanceFactor = block->distanceFactor;
-								hr = SetListenerDistanceFactor(this->listener, fblock->distanceFactor, 1);
+								hr = SetListenerDistanceFactor(this->listener, block->distanceFactor, 1);
 							}
 							if ((params->flags & 0x80) != 0) {
 								this->listenerBlock.rolloffFactor = block->rolloffFactor;
-								hr = SetListenerRolloffFactor(this->listener, fblock->rolloffFactor, 1);
+								hr = SetListenerRolloffFactor(this->listener, block->rolloffFactor, 1);
 							}
 							if ((params->flags & 0x100) != 0) {
 								this->listenerBlock.dopplerFactor = block->dopplerFactor;
-								hr = SetListenerDopplerFactor(this->listener, fblock->dopplerFactor, 1);
+								hr = SetListenerDopplerFactor(this->listener, block->dopplerFactor, 1);
 							}
 						}
 					} else if (this->buffer3D != NULL) {
 						// The 3D block of a buffer (0x4C bytes).
 						Buffer3DBlock * block = (Buffer3DBlock *)params->block3D;
-						const Buffer3DBlockF * fblock = (const Buffer3DBlockF *)block;
 						if ((flags & 0x7F8) == 0x7F8) {
 							this->buffer3DBlock = *block;
 							hr = IDirectSoundBuffer_SetAllParameters(this->buffer3D, (LPCDS3DBUFFER)block, 1);
@@ -1123,11 +1120,11 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 						} else {
 							if ((flags & 8) != 0) {
 								this->buffer3DBlock.position = block->position;
-								hr = SetBufferPosition(this->buffer3D, fblock->position.x, fblock->position.y, fblock->position.z, 1);
+								hr = SetBufferPosition(this->buffer3D, block->position.x, block->position.y, block->position.z, 1);
 							}
 							if ((params->flags & 0x10) != 0) {
 								this->buffer3DBlock.velocity = block->velocity;
-								hr = SetBufferVelocity(this->buffer3D, fblock->velocity.x, fblock->velocity.y, fblock->velocity.z, 1);
+								hr = SetBufferVelocity(this->buffer3D, block->velocity.x, block->velocity.y, block->velocity.z, 1);
 							}
 							if ((params->flags & 0x20) != 0) {
 								this->buffer3DBlock.insideConeAngle = block->insideConeAngle;
@@ -1136,7 +1133,7 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 							}
 							if ((params->flags & 0x40) != 0) {
 								this->buffer3DBlock.coneOrientation = block->coneOrientation;
-								hr = SetBufferConeOrientation(this->buffer3D, fblock->coneOrientation.x, fblock->coneOrientation.y, fblock->coneOrientation.z, 1);
+								hr = SetBufferConeOrientation(this->buffer3D, block->coneOrientation.x, block->coneOrientation.y, block->coneOrientation.z, 1);
 							}
 							if ((params->flags & 0x80) != 0) {
 								this->buffer3DBlock.coneOutsideVolume = block->coneOutsideVolume;
@@ -1144,11 +1141,11 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 							}
 							if ((params->flags & 0x100) != 0) {
 								this->buffer3DBlock.minDistance = block->minDistance;
-								hr = SetBufferMinDistance(this->buffer3D, fblock->minDistance, 1);
+								hr = SetBufferMinDistance(this->buffer3D, block->minDistance, 1);
 							}
 							if ((params->flags & 0x200) != 0) {
 								this->buffer3DBlock.maxDistance = block->maxDistance;
-								hr = SetBufferMaxDistance(this->buffer3D, fblock->maxDistance, 1);
+								hr = SetBufferMaxDistance(this->buffer3D, block->maxDistance, 1);
 							}
 							if ((params->flags & 0x400) != 0) {
 								this->buffer3DBlock.mode = block->mode;
@@ -1156,15 +1153,15 @@ HRESULT __stdcall CSoundBuffer::ApplyParams(DWORD * a) {
 							}
 							if ((params->flags & 0x40) != 0) {
 								this->buffer3DBlock.distanceFactor = block->distanceFactor;
-								hr = SetBufferDistanceFactor(this->buffer3D, fblock->distanceFactor, 1);
+								hr = SetBufferDistanceFactor(this->buffer3D, block->distanceFactor, 1);
 							}
 							if ((params->flags & 0x80) != 0) {
 								this->buffer3DBlock.rolloffFactor = block->rolloffFactor;
-								hr = SetBufferRolloffFactor(this->buffer3D, fblock->rolloffFactor, 1);
+								hr = SetBufferRolloffFactor(this->buffer3D, block->rolloffFactor, 1);
 							}
 							if ((params->flags & 0x100) != 0) {
 								this->buffer3DBlock.dopplerFactor = block->dopplerFactor;
-								hr = SetBufferDopplerFactor(this->buffer3D, fblock->dopplerFactor, 1);
+								hr = SetBufferDopplerFactor(this->buffer3D, block->dopplerFactor, 1);
 							}
 						}
 					}
@@ -1685,7 +1682,7 @@ HRESULT __stdcall CSoundBuffer::Reset() {
 		this->lastPosition = 0;
 		this->queue.clear();
 		this->queuePosition = 0;
-		if ((this->creationFlags & 0x40000000) == 0) {
+		if ((this->creation.flags & 0x40000000) == 0) {
 			if (this->bufferData != NULL) {
 				HeapFree(GetProcessHeap(), 0, this->bufferData);
 				this->bufferData = NULL;
@@ -1738,8 +1735,8 @@ HRESULT __stdcall CSoundBuffer::MakeCopy(CSoundBuffer * * out) {
 		desc.size = sizeof desc;
 		desc.flags = 0xC0038003;
 		desc.directSound = this->directSound;
-		desc.bufferOrFlags_MAYBE = this->creationBufferOrFlags_MAYBE;
-		desc.defaultStartFlags = this->defaultStartFlags;
+		desc.bufferOrFlags_MAYBE = this->creation.bufferOrFlags_MAYBE;
+		desc.defaultStartFlags = this->creation.defaultStartFlags;
 		desc.startOrSize_MAYBE = this->startPosition;
 		desc.object = this;
 		desc.endPosition = this->endPosition;
@@ -1772,7 +1769,7 @@ HRESULT __stdcall CSoundBuffer::StartPlaying(DWORD a) {
 	HRESULT hr = S_OK;
 	if (this->directSoundBuffer != NULL) {
 		if ((a & 0x20) != 0) {
-			a = (this->defaultStartFlags | a) & ~0x20;
+			a = (this->creation.defaultStartFlags | a) & ~0x20;
 		}
 		if ((a & 0x10) == 0 || ((a & 0x80) != 0 && this->media.size() == 0)) {
 			this->startFlags = a;
@@ -1911,7 +1908,7 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 	if (hr >= 0) {
 		HRESULT made = this->TakeSourceReference();
 		if (made >= 0) {
-			if ((this->creationFlags & 0x8000) != 0) {
+			if ((this->creation.flags & 0x8000) != 0) {
 				SoundParameters params;
 				DWORD block9[9];
 				Buffer3DBlock block4c;
@@ -1930,16 +1927,16 @@ HRESULT __stdcall CSoundBuffer::CreateParts() {
 				params.block = block9;
 				params.blockMask = 0x1FF;
 				params.blockKind = 3;
-				this->creationSource->FillParams(&params);
-				this->ApplyParams((DWORD *)&params);
-			} else if ((this->defaultStartFlags & 0x10) != 0) {
-				this->media.resize(this->mediaCount);
-				if (this->mediaCount > 0) {
+				this->creation.object->FillParams(&params);
+				this->ApplyParams(&params);
+			} else if ((this->creation.defaultStartFlags & 0x10) != 0) {
+				this->media.resize(this->creation.mediaCount);
+				if (this->creation.mediaCount > 0) {
 					UINT i = 0;
 					do {
 						hr = this->MakeCopy(&this->media[i]);
 						i++;
-					} while (i < this->mediaCount);
+					} while (i < this->creation.mediaCount);
 					return hr;
 				}
 			}
@@ -1965,21 +1962,21 @@ HRESULT __stdcall CSoundBuffer::InitFromDesc(SoundDesc * desc) {
 		memset(&block, 0, sizeof(block));
 		*(SoundDesc *)&block = *desc;
 		this->blocks.push_back(block);
-		*(SoundDesc *)&this->creationSize = *desc;
-		IDirectSound_AddRef((LPDIRECTSOUND)this->creationDirectSound);
-		this->directSound = (LPDIRECTSOUND)this->creationDirectSound;
-		if ((this->creationFlags & 0x80000000) != 0) {
+		*(SoundDesc *)&this->creation.size = *desc;
+		IDirectSound_AddRef((LPDIRECTSOUND)this->creation.directSound);
+		this->directSound = (LPDIRECTSOUND)this->creation.directSound;
+		if ((this->creation.flags & 0x80000000) != 0) {
 			hr = S_OK;
 		} else {
 			hr = this->CreateParts();
 		}
 		if (hr >= 0) {
-			if ((this->creationFlags & 0x2000) != 0 && this->creationBufferOrFlags_MAYBE != 0) {
-				IDirectSoundBuffer_AddRef((LPDIRECTSOUNDBUFFER)this->creationBufferOrFlags_MAYBE);
+			if ((this->creation.flags & 0x2000) != 0 && this->creation.bufferOrFlags_MAYBE != 0) {
+				IDirectSoundBuffer_AddRef((LPDIRECTSOUNDBUFFER)this->creation.bufferOrFlags_MAYBE);
 			}
-			if ((this->creationFlags & 0x8000) != 0) {
-				if (this->creationSource != NULL) {
-					this->creationSource->AddRef();
+			if ((this->creation.flags & 0x8000) != 0) {
+				if (this->creation.object != NULL) {
+					this->creation.object->AddRef();
 				}
 			}
 		} else if (this->directSound != NULL) {

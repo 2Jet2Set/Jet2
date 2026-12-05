@@ -70,7 +70,7 @@ struct CWindowedStream {
 
 	IUnknown * outer;        // 0x04
 	ULONG refCnt;            // 0x08
-	CBufferedFile * inner;    // 0x0C the wrapped stream
+	CAsyncFile * inner;      // 0x0C the wrapped stream
 	DWORD start;             // 0x10 the window start
 	DWORD end;               // 0x14 the window end
 };
