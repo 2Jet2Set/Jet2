@@ -3475,8 +3475,8 @@ int CMission::startBlockingCall() {
 				break;
 			}
 			case 0xF9:
-				// HostAutoSkip: a test skips it (host/start.cpp)
-				if (HostAutoSkip() || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
+				// HostSkipEvent: a test, or start held, skips it (host/start.cpp)
+				if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 					CmdArg args[16];
 					args[0].i = 0;
 					args[1].i = 1;

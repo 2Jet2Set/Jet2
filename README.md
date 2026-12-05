@@ -31,13 +31,16 @@ the Xbox did, goes past them to the title screen, or goes straight into a stage 
 
 **Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
 none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
-widescreen, the draw distance), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
+widescreen, the draw distance, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
 also the reference for telling whether the port changes how the game plays.
 
 In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
 screen's **Settings** entry, under **Save → Settings → Change Settings** in the garage, and on the pause screen with
 **Y**. Music shuffle plays a random song from the chapter's music, or from all of it, and moves to the next song when
 one ends.
+
+Holding **Start** for a second skips a cutscene, seen before or not; a ring round START fills as it is held. A
+press still skips one already seen, as on the Xbox.
 
 Your saves are kept in the `save` folder.
 

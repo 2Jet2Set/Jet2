@@ -11,6 +11,7 @@ The exact source order is not unique, only its result is checked.
 */
 
 #include <stddef.h>
+#include <math.h>
 #include "Action.hpp"
 #include "../Core/TickRate.hpp"
 #include "ActSequence.hpp"
@@ -49,6 +50,62 @@ extern DWORD g_textureOps[4];
 
 // Empty in this build (the empty body at 0x00011C90)
 void DrawDebugExtras_MAYBE();
+
+// port: hold start to skip (host/start.cpp HostSkipPrompt): while start is held in a scene, a ring at the bottom right of
+// the 640x480 picture fills round from the top, the label beside it; the label is given to the text renderer before the
+// frame is drawn (it draws its text with the frame), the ring is drawn over the frame
+extern "C" float HostSkipPrompt(float * fill);
+void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
+struct SkipVertex { float x, y, z, rhw; D3DCOLOR colour; };
+static const float SKIP_X = 596.0f, SKIP_Y = 436.0f, SKIP_OUTER = 18.0f, SKIP_INNER = 14.0f;
+
+static void SkipPromptText() {
+	float fill;
+	float alpha = HostSkipPrompt(&fill);
+	if (alpha <= 0.0f) return;
+	drawText(SKIP_X - 128.0f, SKIP_Y - 9.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, "Hold to skip");
+	drawText(SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.35f, 0.35f, "START");
+}
+
+// An arc of the ring from `from` to `to` (0 to 1 round from the top, clockwise), drawn both ways round so neither
+// winding is culled
+static void SkipArc(float from, float to, D3DCOLOR colour) {
+	SkipVertex v[2 * 64 + 2];
+	int segments = (int)((to - from) * 64.0f + 0.999f);
+	if (segments < 1) return;
+	for (int side = 0; side < 2; side++) {
+		for (int i = 0; i <= segments; i++) {
+			float a = (from + (to - from) * i / segments) * 6.2831853f - 1.5707963f;
+			float c = cosf(a), s = sinf(a);
+			SkipVertex outer = { SKIP_X + c * SKIP_OUTER, SKIP_Y + s * SKIP_OUTER, 0.0f, 1.0f, colour };
+			SkipVertex inner = { SKIP_X + c * SKIP_INNER, SKIP_Y + s * SKIP_INNER, 0.0f, 1.0f, colour };
+			v[2 * i + side] = outer;
+			v[2 * i + 1 - side] = inner;
+		}
+		g_pMGameGLInterface->DrawTriangleStrip(v, 2 * segments + 2);
+	}
+}
+
+static void SkipPromptRing() {
+	float fill;
+	float alpha = HostSkipPrompt(&fill);
+	if (alpha <= 0.0f) return;
+	for (UINT stage = 0; stage < 4; stage++) {
+		if (g_texIndexPerStage[stage] != -1) {
+			g_texIndexPerStage[stage] = -1;
+			g_pMGameGLInterface->setTextureByIndex(stage, -1);
+		}
+	}
+	if (g_alphaBlendEnabled != TRUE) {
+		g_alphaBlendEnabled = TRUE;
+		g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
+	}
+	g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+	g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE, sizeof(SkipVertex));
+	DWORD a = (DWORD)(alpha * 255.0f);
+	SkipArc(0.0f, 1.0f, ((a * 0x50 / 255) << 24) | 0x000000);
+	SkipArc(0.0f, fill, (a << 24) | 0xFFFFFF);
+}
 
 // Address: 0x00012210
 // Status: matching
@@ -902,7 +959,11 @@ void CActMan::draw() {
 	g_pMGameGLInterface->setTexCoordIndex(2, 2);
 	g_pMGameGLInterface->setTexCoordIndex(3, 3);
 
-	if (!this->m_bSkipDraw) this->drawSub();
+	if (!this->m_bSkipDraw) {
+		SkipPromptText();
+		this->drawSub();
+		SkipPromptRing();
+	}
 
 	g_pMGameGLInterface->getPerfCounters(&this->m_PerfCounters);
 	QueryPerformanceCounter(&end);
