@@ -1,10 +1,11 @@
 /* x64 versions of the functions of Jet2's MUSASHI/SseHelpers.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp):
-the same SSE operations, with rcpss and rsqrtss kept as estimates. */
+the same SSE operations, with rcpss and rsqrtss the Pentium III's estimates (piii.h). */
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 #include <math.h>
 
-static inline float RcpSS(float x) { return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x))); }
-static inline float RsqrtSS(float x) { return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x))); }
+static inline float RcpSS(float x) { return _mm_cvtss_f32(PiiiRcpSS(_mm_set_ss(x))); }
+static inline float RsqrtSS(float x) { return _mm_cvtss_f32(PiiiRsqrtSS(_mm_set_ss(x))); }
 
 // Address: 0x00186950
 // out = u * v, component by component.
