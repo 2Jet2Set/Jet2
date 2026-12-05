@@ -136,6 +136,7 @@ def compile_game(env):
     vc7_env = dict(os.environ, INCLUDE=str(XDK_INCLUDE), TMP=str(out), TEMP=str(out))
     for name in ('CL', '_CL_'):
         vc7_env.pop(name, None)
+    COMPILER = json.loads((JET2 / 'config/project.json').read_text())['compiler']
     units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c', '.asm')
                    and u.relative_to(SHADOW).as_posix().startswith(UNITS))
 
@@ -143,8 +144,11 @@ def compile_game(env):
         rel = unit.relative_to(SHADOW).as_posix()
         text = unit.read_text(encoding='utf-8', errors='replace')
         m = COMPILE_FLAGS.search('\n'.join(text.splitlines()[:20]))
-        default = {'.cpp': '/Ogityb1 /GF /GX /Gy', '.c': '/O1giy /Gy', '.asm': '/c /coff /Cx'}[unit.suffix]
+        default = {'.cpp': COMPILER['flags_cpp'], '.c': COMPILER['flags_c'], '.asm': '/c /coff /Cx'}[unit.suffix]
         flags = (m.group(1) if m else default).split()
+        # Jet2's game project packs its structures by 4 (flags_game), whatever the unit's own flags say
+        if rel.startswith('JSRF/') and unit.suffix != '.asm':
+            flags += COMPILER['flags_game'].split()
         files = {unit.resolve()} if unit.suffix == '.asm' else closure(unit.resolve(), set())
         digest = hashlib.sha256(json.dumps([str(ML if unit.suffix == '.asm' else VC7), *flags]).encode())
         for f in sorted(files):

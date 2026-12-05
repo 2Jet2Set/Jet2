@@ -17,6 +17,7 @@ in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions)
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Player/PlayerTick.hpp"
+#include "../Input/PadHost.hpp"
 
 // Evaluates x twice, as the original does (EnterMode7 calls AngleDiff
 // again for the result)
@@ -32,9 +33,9 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 #define EASE_OUT(t) (1.0f - (1.0f - (t)) * (1.0f - (t)))
 
 
-#define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern __declspec(align(8)) ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
+// Layout: stand-in (the fade quad reached one vertex into a three-vertex array declared over the data before it)
 #define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
 extern float g_boostBumpMatrix[];
 
@@ -46,7 +47,6 @@ extern int   g_texIndex;
 extern int   g_texIndexPerStage[4];
 
 extern CQuadBatch * g_quadBatch;
-#define OVERLAY_COM ((CQuadBatch *)g_quadBatch)
 
 
 
@@ -81,7 +81,7 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	this->quadMesh.stride = sizeof(BoostQuadVertex);
 	this->quadMesh.indices = g_boostQuadIndices;
 	this->quadMesh.indexCount = 6;
-	this->drawInterface_MAYBE = (CDrawFactory *)g_drawFactory;
+	this->drawInterface_MAYBE = g_drawFactory;
 	this->drawInterface_MAYBE->CreateEntryList(1, 0, &this->quadList);
 	this->drawInterface_MAYBE->createChild(1, 0, &this->quadDrawer_MAYBE);
 	this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
@@ -191,19 +191,19 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 		if (player->boostTimer > 0 && (getMissionFlags5Inverted() & 0x80) != 0 && player->movementStateInSomeRange()) {
 			if (this->boostFrame == 1) {
 				PushIdentityMatrix();
-				QUAD1C[0].x = (float)viewport->x1;
-				QUAD1C[0].y = (float)this->m_Viewport.y1;
-				QUAD1C[1].x = (float)this->m_Viewport.x2;
-				QUAD1C[1].y = (float)this->m_Viewport.y1;
-				QUAD1C[2].x = (float)viewport->x1;
-				QUAD1C[2].y = (float)this->m_Viewport.y2;
-				QUAD1C[3].x = (float)this->m_Viewport.x2;
-				QUAD1C[3].y = (float)this->m_Viewport.y2;
+				g_boostQuadVertices[0].x = (float)viewport->x1;
+				g_boostQuadVertices[0].y = (float)this->m_Viewport.y1;
+				g_boostQuadVertices[1].x = (float)this->m_Viewport.x2;
+				g_boostQuadVertices[1].y = (float)this->m_Viewport.y1;
+				g_boostQuadVertices[2].x = (float)viewport->x1;
+				g_boostQuadVertices[2].y = (float)this->m_Viewport.y2;
+				g_boostQuadVertices[3].x = (float)this->m_Viewport.x2;
+				g_boostQuadVertices[3].y = (float)this->m_Viewport.y2;
 				g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[0].x, &QUAD1C[0].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[1].x, &QUAD1C[1].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[2].x, &QUAD1C[2].x, 2.45f);
-				g_pMGameGLInterface->UnprojectHomogeneous(&QUAD1C[3].x, &QUAD1C[3].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[0].x, &g_boostQuadVertices[0].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[1].x, &g_boostQuadVertices[1].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[2].x, &g_boostQuadVertices[2].x, 2.45f);
+				g_pMGameGLInterface->UnprojectHomogeneous(&g_boostQuadVertices[3].x, &g_boostQuadVertices[3].x, 2.45f);
 				PopMatrix();
 				g_boostBlendVertices[0].x = (float)viewport->x1;
 				g_boostBlendVertices[0].y = (float)this->m_Viewport.y1;
@@ -219,14 +219,14 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			if (this->boostAlpha > 0x3C) {
 				this->boostFade = this->boostFade + 0.0018f;
 			}
-			QUAD1C[0].u0 = this->boostFade;
-			QUAD1C[0].v0 = this->boostFade;
-			QUAD1C[1].u0 = 1.0f - this->boostFade;
-			QUAD1C[1].v0 = this->boostFade;
-			QUAD1C[2].u0 = this->boostFade;
-			QUAD1C[2].v0 = 1.0f - this->boostFade;
-			QUAD1C[3].u0 = 1.0f - this->boostFade;
-			QUAD1C[3].v0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[0].u0 = this->boostFade;
+			g_boostQuadVertices[0].v0 = this->boostFade;
+			g_boostQuadVertices[1].u0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[1].v0 = this->boostFade;
+			g_boostQuadVertices[2].u0 = this->boostFade;
+			g_boostQuadVertices[2].v0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[3].u0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[3].v0 = 1.0f - this->boostFade;
 			this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
 			PushIdentityMatrix();
 			if (g_lighting != 0) {
@@ -338,9 +338,9 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_texIndexPerStage[1] = -1;
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
-			OVERLAY_COM->SetScale(2.0f, 0);
-			OVERLAY_COM->DrawQuad(g_fadeOverlayQuad, 1);
-			OVERLAY_COM->SetScale(5.0f, 0);
+			g_quadBatch->SetScale(2.0f, 0);
+			g_quadBatch->DrawQuad(g_fadeOverlayQuad, 1);
+			g_quadBatch->SetScale(5.0f, 0);
 			if (g_alphaBlendEnabled != blend) {
 				g_alphaBlendEnabled = blend;
 				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
@@ -383,6 +383,74 @@ void PlayerCamera::PlaceBehindPlayer(D3DVECTOR * eye, D3DVECTOR * target) {
 	this->fov = 0x3555;
 }
 
+extern "C" int HostFreeLook(void);   // host/window.cpp
+
+// Port: free look. The right stick turns the chase camera about the player and tilts it up and down. The turn moves
+// the eye itself, not the point it eases towards (it closes only a part of the way a tick, which turned the camera at
+// a tenth of the speed and lost to the pull behind the player while skating), and stays: the chase camera keeps the
+// eye on the line to where it was, and so trails behind the player again as it moves on. The tilt eases back to level
+// a second after the stick is let go. One a screen (viewportIndex), as cameras are per player.
+static const float FREE_LOOK_DEAD_ZONE = 0.2f;
+static const int FREE_LOOK_YAW_RATE = 0x1C0;     // a 60 Hz frame at full tilt of the stick: some 150 degrees a second
+static const int FREE_LOOK_PITCH_RATE = 0x120;
+static const int FREE_LOOK_PITCH_UP = -0x0C00;   // below the usual height, looking up: some 17 degrees
+static const int FREE_LOOK_PITCH_DOWN = 0x2000;  // above it, looking down: 45 degrees
+struct FreeLook {
+	int pitch;      // added to the eye's elevation; positive raises it
+	float idle;     // 60 Hz frames since the stick last tilted it
+};
+static FreeLook s_freeLook[4];
+
+// The right stick of the camera's player: its own dead zone, round, and a curve that leaves small tilts fine. Angles
+// grow turning right (the left stick's xyToAngle), so x turns the view the way it points; MUSASHI gives y with down
+// positive, which raises the eye to look down.
+static void FreeLookStick(PlayerCamera * camera, float * x, float * y) {
+	*x = *y = 0.0f;
+	CPlayerInput * state = (CPlayerInput *)camera->getParentAction()->m_lpParent;
+	if (state == NULL || state->controller < 0 || state->controller >= 8) return;
+	UINT pad = someControllerMapping[state->controller];
+	// Controller 4 means "active controller"; its mapping is resolved this way by rumble too.
+	if (pad == 4) pad = g_activeController_MAYBE;
+	if (pad >= 4) return;
+	float sx = g_inputs[pad].rStickX2, sy = g_inputs[pad].rStickY1;
+	float m = (float)sqrt(sx * sx + sy * sy);
+	if (m < FREE_LOOK_DEAD_ZONE) return;
+	float t = (m - FREE_LOOK_DEAD_ZONE) / (1.0f - FREE_LOOK_DEAD_ZONE);
+	if (t > 1.0f) t = 1.0f;
+	t = 0.4f * t + 0.6f * t * t;
+	*x = sx / m * t;
+	*y = sy / m * t;
+}
+
+// Turns the eye (camera->pos) about the player by the stick, and gives the tilt to add to it.
+static int FreeLookTurn(PlayerCamera * camera, const D3DVECTOR * centre) {
+	FreeLook & look = s_freeLook[camera->viewportIndex & 3];
+	if (!HostFreeLook()) {
+		look.pitch = 0;
+		return 0;
+	}
+	float x, y;
+	FreeLookStick(camera, &x, &y);
+	if (x != 0.0f) {
+		float dx = camera->pos.x - centre->x, dz = camera->pos.z - centre->z;
+		float length = (float)sqrt(dx * dx + dz * dz);
+		if (length > 0.001f) {
+			int angle = ATan(dx, dz) + (int)(x * FREE_LOOK_YAW_RATE * g_tickStep);
+			camera->pos.x = Sin(angle) * length + centre->x;
+			camera->pos.z = Cos(angle) * length + centre->z;
+		}
+	}
+	if (y != 0.0f) {
+		look.pitch += (int)(y * FREE_LOOK_PITCH_RATE * g_tickStep);
+		if (look.pitch < FREE_LOOK_PITCH_UP) look.pitch = FREE_LOOK_PITCH_UP;
+		if (look.pitch > FREE_LOOK_PITCH_DOWN) look.pitch = FREE_LOOK_PITCH_DOWN;
+		look.idle = 0.0f;
+	} else if ((look.idle += g_tickStep) > 60.0f) {
+		look.pitch = TurnAngle(look.pitch, 0, (int)(0x80 * g_tickStep));
+	}
+	return look.pitch;
+}
+
 // The chase camera: like ChaseCamera, but the eye is placed on the line from
 // the player to the old eye, 33 to 38 away, and rises with the player.
 // Address: 0x000A3360
@@ -401,6 +469,8 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	} else {
 		baseY = player->groundY;
 	}
+	// free look: the stick turns the eye about the player and tilts it, keeping its distance
+	int pitch = FreeLookTurn(this, &player->position);
 	dist = DistanceXZ(&this->pos.x, &player->position.x);
 	if (dist > 38.0f) {
 		dist = 38.0f;
@@ -411,16 +481,22 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	dir.y = 0.0f;
 	dir.z = this->pos.z - player->position.z;
 	vNormalized(&dir, &dir);
-	newEye.x = dir.x * dist + player->position.x;
-	newEye.z = dir.z * dist + player->position.z;
-	newTarget.x = newEye.x - dir.x * 38.0f;
-	newTarget.z = newEye.z - dir.z * 38.0f;
+	float rise = 0.0f, across = dist;
+	if (pitch != 0) {
+		rise = Sin(pitch) * dist;
+		across = Cos(pitch) * dist;
+	}
+	newEye.x = dir.x * across + player->position.x;
+	newEye.z = dir.z * across + player->position.z;
+	newTarget.x = dir.x * (dist - 38.0f) + player->position.x;
+	newTarget.z = dir.z * (dist - 38.0f) + player->position.z;
 	offset.y = player->position.y - (player->groundY + 20.0f);
 	if (offset.y > 0.0f) {
 		offset.y = offset.y + 18.0f;
 	} else {
 		offset.y = 18.0f;
 	}
+	offset.y += rise;
 	offset.x = 0.0f;
 	offset.z = 0.0f;
 	PushMatrix();
@@ -470,7 +546,7 @@ void PlayerCamera::WallCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	if (player->verticalGrind != 0) {
 		RotateY(player->grindYaw);
 		D3DVECTOR offset = g_verticalGrindEyeOffset;
-		offset.y = (int)player->slopeAngle < 0 ? 35.0f : -20.0f;
+		offset.y = player->slopeAngle < 0 ? 35.0f : -20.0f;
 		offset.x = player->railSide != 0 ? 15.0f : -15.0f;
 		TransformVertex(&behind.x, &offset.x);
 		TransformVertex(&target->x, &g_verticalGrindTargetOffset.x);
@@ -683,7 +759,7 @@ void PlayerCamera::EnterMode6() {
 	SetTranslateTransformedCoord(&player->position.x);
 	RotateX(player->angleX);
 	RotateZ(player->angleZ);
-	RotateY(*(int *)&player->halfpipeAirYaws[4] + 0x8000);
+	RotateY(player->halfpipeAirYaws[1] + 0x8000);
 	TransformVertex(&p.x, &g_halfpipeAirEyeOffset.x);
 	PopMatrix();
 	from.x = this->trackingCameraPos.x - player->position.x;
@@ -1039,16 +1115,15 @@ void PlayerCamera::SetViewportRect(D3DRECT * viewport) {
 
 // Address: 0x000A4C30
 // Status: matching
-// Starts a fade to the colour (A8R8G8B8) with the step per frame. The step
-// is a float (the constructor sets 1/60); CPlayer::SetCameraFade_MAYBE forwards it
-// as an int, so its bits are stored.
-void PlayerCamera::SetFade_MAYBE(UINT colour, int step) {
+// Starts a fade to the colour (A8R8G8B8) with the step per frame (the
+// constructor sets 1/60).
+void PlayerCamera::SetFade_MAYBE(UINT colour, float step) {
 	this->fadeDone = 0;
 	this->fadeTarget[0] = (colour >> 24) * (1.0f / 255.0f);
 	this->fadeTarget[1] = ((colour >> 16) & 0xFF) * (1.0f / 255.0f);
 	this->fadeTarget[2] = ((colour >> 8) & 0xFF) * (1.0f / 255.0f);
 	this->fadeTarget[3] = (colour & 0xFF) * (1.0f / 255.0f);
-	*(int *)&this->fadeStep = step;
+	this->fadeStep = step;
 }
 
 // Address: 0x000A4CF0
@@ -1200,9 +1275,16 @@ PlayerCameraModeFunc cameraModeFunctions[15] = {
 };
 
 // Address: 0x002155E8
-D3DRECT g_viewportsByPlayerCount[5][4] = { { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 }, { 0, 0, 0x280, 0x1e0 } }, { { 0, 0, 0x140, 0x1e0 }, { 0x140, 0, 0x280, 0x1e0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0xa0, 0xf0, 0x1e0, 0x1e0 }, { 0, 0, 0, 0 } }, { { 0, 0, 0x140, 0xf0 }, { 0x140, 0, 0x280, 0xf0 }, { 0, 0xf0, 0x140, 0x1e0 }, { 0x140, 0xf0, 0x280, 0x1e0 } } };
+D3DRECT g_viewportsByPlayerCount[5][4] = {
+	{ { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 640, 480 }, { 0, 0, 640, 480 }, { 0, 0, 640, 480 }, { 0, 0, 640, 480 } },
+	{ { 0, 0, 320, 480 }, { 320, 0, 640, 480 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 320, 240 }, { 320, 0, 640, 240 }, { 160, 240, 480, 480 }, { 0, 0, 0, 0 } },
+	{ { 0, 0, 320, 240 }, { 320, 0, 640, 240 }, { 0, 240, 320, 480 }, { 320, 240, 640, 480 } }
+};
 
 // Address: 0x00215728
+// Layout: stand-in (the first row is 0x18 bytes no code reads; the quad is the two rows behind it, at a multiple of 32)
 ScreenQuadVertex g_fadeOverlayVertices[3] = {
 	{ 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f },
 	{ 0.0f, 0.0f, 0xFFFFFFFF, 0.0f, 0.0f, 0.0f },

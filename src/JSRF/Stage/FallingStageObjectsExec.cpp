@@ -16,6 +16,7 @@ destructor (which waits for the destructor).
 struct PlayerStats;
 extern PlayerStats defaultStats_MAYBE;
 // Two vertex tables inside the block that the player's default stats open
+// Layout: stand-in (two vertex tables reached at byte offsets into the player's default stats)
 #define g_jumpCurvePoints ((BYTE *)&defaultStats_MAYBE + 0x1E0)
 #define g_spareBlendCurvePoints_MAYBE ((BYTE *)&defaultStats_MAYBE + 0x2B0)
 // The blend curve's points, which MakeCubicCurve needs 16-byte aligned. VC7 ignores __declspec(align) on a variable
@@ -36,8 +37,8 @@ void CFallingStageObjects::Exec1Event() {
 }
 
 void CFallingStageObjects::DrawListEvent(unsigned phase) {
-	StageObjectManagerView * action = (StageObjectManagerView *)g_lpActMan->GetAction((eACTID)0xEB);
-	if (action == NULL || action->drawEnabled_MAYBE != 0) {
+	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+	if (action == NULL || action->ready_MAYBE != 0) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -68,6 +69,7 @@ void CPlayer::ReleaseObjectSets() {
 
 // Address: 0x000A87E0
 // Status: matching
+// Quality: stand-in (local copies of this and of the arguments, which emit no code, order the stores)
 // Local copies of this and of the arguments the body uses set the [induction + array] order of the
 // zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
 // no code of their own. Which arguments need a copy differs between the three sibling constructors.
@@ -169,7 +171,7 @@ void CFallingStageObjects::Exec0Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		switch (this->objects[i].state) {
 		case 0:
-			this->objects[i].state = ((this->objects[i].data.flags & 0x8000000) | 0x2000000) >> 25;
+			this->objects[i].state = (this->objects[i].data.flags & 0x8000000) ? 5 : 1;
 			for (int j = 0; j < 3; j++) {
 				this->objects[i].angles[j] = 0;
 				this->objects[i].scale[j] = this->objects[i].placement.scale[j];
@@ -488,7 +490,7 @@ void CFallingStageObjects::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
 					StoreMatrix(this->objects[i].matrix);
-					this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x8000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn_MAYBE = 1;
@@ -515,7 +517,7 @@ void CFallingStageObjects::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].placement.angles, 0);
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible((Progress *)this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x8000000) {
 						if (this->objects[i].state == 3) {
 							if (this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {

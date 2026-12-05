@@ -357,7 +357,7 @@ void CPlayer::wallride(int entryKind_MAYBE) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_WALLRIDE;
 	}
-	this->wallrideTimer = this->params[0x2D];
+	this->wallrideTimer = this->params->wallrideTime;
 	this->someSpeed = 0.0f;
 	this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
 	this->requestedAnimation = (this->wallOnNegativeX != 0 ? -5 : 0) + 0x55;
@@ -440,12 +440,12 @@ int CPlayer::StartGrind() {
 // Address: 0x000A2680
 // Status: matching
 void CPlayer::ClampSpeed() {
-	float * file = (float *)this->params;
-	if (this->speedForwards > file[0x20]) {
-		this->speedForwards = file[0x20];
+	PlayerParams * params = this->params;
+	if (this->speedForwards > params->speedLimit) {
+		this->speedForwards = params->speedLimit;
 	}
-	if (-file[0x20] > this->speedForwards) {
-		this->speedForwards = -file[0x20];
+	if (-params->speedLimit > this->speedForwards) {
+		this->speedForwards = -params->speedLimit;
 	}
 }
 
@@ -466,9 +466,9 @@ void CPlayer::UpdateWallrideFrame() {
 int CPlayer::UpdateWallride() {
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {
-			this->speedForwards += 0.011022927f * g_playerStep;
+			this->speedForwards += 1.0f / 90.72f * g_playerStep;
 		} else {
-			this->speedForwards -= 0.025720164f * g_playerStep;
+			this->speedForwards -= 1.0f / 38.88f * g_playerStep;
 		}
 		if (this->speedForwards < this->ramSpeed) {
 			this->ramTimer = 0;
@@ -489,7 +489,7 @@ int CPlayer::UpdateWallride() {
 			}
 		}
 		if (g_playerFrame) {
-			g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 2, *(int *)&this->speedForwards);
+			g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 2, this->speedForwards);
 		}
 	}
 	return 1;

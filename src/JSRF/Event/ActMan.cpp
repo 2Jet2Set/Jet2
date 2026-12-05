@@ -63,9 +63,9 @@ CActMan::CActMan(unsigned * instance, unsigned window) {
 	initInputs_MAYBE();
 
 	// setup members
-	this->m_lpCamRoot = (CDrawBase *)0x0;
+	this->m_lpCamRoot = 0x0;
 	this->m_lplpCamPtr = &this->m_lpCamRoot;
-	this->m_lpDrawRoot = (CActBase *)0x0;
+	this->m_lpDrawRoot = 0x0;
 	this->m_lplpDrawPtr = &this->m_lpDrawRoot;
 	this->m_bUseFallbackBgColor = 0;
 	this->m_BgColorFallback = 0;
@@ -219,6 +219,7 @@ static inline void setAlphaBlendOn() {
 	}
 }
 
+// Quality: stand-in (an inline copy of the test in CActMan::drawOne, the manager passed as a parameter)
 static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	     if (lpMan->m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
 	else if (lpMan->m_bEvent         ) lpAct->DrawListEvent(phase);
@@ -228,6 +229,7 @@ static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned ph
 }
 
 // sortDrawList expanded in place (drawSub)
+// Quality: stand-in (an inline copy of CActMan::sortDrawList, the manager passed as a parameter)
 static inline void sortDrawListInline(CActMan * lpMan) {
 	lpMan->SortListSub(0x00);
 	lpMan->SortListSub(0x08);
@@ -236,12 +238,14 @@ static inline void sortDrawListInline(CActMan * lpMan) {
 }
 
 // drawOne expanded in place (drawSub)
+// Quality: stand-in (an inline copy of CActMan::drawOne, the manager passed as a parameter)
 static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	drawListByMode(lpMan, lpAct, phase);
 	if (lpMan->m_bDrawChildren) StoreMatrix(lpMan->m_mParentMatrix);
 }
 
 // drawTree1 written out in place
+// Quality: stand-in (an inline copy of CActMan::drawTree1, the manager passed as a parameter)
 static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -252,6 +256,7 @@ static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	else                               lpAct->drawTreeDefault1();
 }
 
+// Quality: stand-in (an inline copy of drawTree1ByMode for the second tree pass, the manager passed as a parameter)
 static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -263,6 +268,7 @@ static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 }
 
 // The draw-list walk of drawListSub without its filter selection
+// Quality: stand-in (an inline copy of the walk in CActMan::drawListSub, the manager passed as a parameter)
 static inline void drawManyByMode(
 	CActMan * lpMan,
 	eACTFLAG  flagFilterAny1,
@@ -287,6 +293,7 @@ static inline void drawManyByMode(
 
 // Address: 0x00012C80
 // Status: matching
+// Quality: stand-in (the draw-list walk through an inline copy of drawListSub)
 // Runs the 14 draw passes of drawFuncArgs over the draw list for the current
 // camera. Passes with flag bits 0xC000 are stencil passes (probably shadows):
 // lighting off, drawn with arg1 and then, after +0x190, with arg2, and
@@ -369,12 +376,12 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			if (drawFuncArgs[i].flagFilterAny & 0x4000) {
 				if (g_lightBasePtr->diffuseVertexData1 == g_lightBasePtr->diffuseVertexData2 &&
 				           g_lightBasePtr->specular1_MAYBE == g_lightBasePtr->specular2_MAYBE) {
-					int all[4];
-					all[0] = -1;
-					all[2] = -1;
-					all[1] = -1;
-					all[3] = -1;
-					g_pMGameGLInterface->DrawScreenQuad((RECT *)all);
+					RECT all;
+					all.left   = -1;
+					all.right  = -1;
+					all.top    = -1;
+					all.bottom = -1;
+					g_pMGameGLInterface->DrawScreenQuad(&all);
 					g_pMGameGLInterface->setStencilEnable(TRUE);
 					g_pMGameGLInterface->setStencilSettings(0, 0x207, 1);
 				} else {
@@ -740,9 +747,10 @@ CActRoot::~CActRoot() {
 
 // Address: 0x000131F0
 // Status: matching
-// Register notes: the camera loops test m_pCurrentDraw (a while loop, even
-// inside the phase 1 guard); phases 3 and 4 advance through lpCam, which gives
-// the original's `mov ecx,[eax+k]; mov eax,ecx` tail copies. drawOne and
+// Quality: stand-in (drawOne, drawTree1 and sortDrawList through inline copies)
+// The camera loops test m_pCurrentDraw (a while loop, even inside the phase 1
+// guard). As inline members, drawOne, drawTree1 and sortDrawList would be compiled behind
+// their first caller and move in the order of the object. drawOne and
 // sortDrawList are expanded through inline helpers with their own
 // parameters (sortDrawListInline(g_lpActMan) gives `mov ecx,[g]; mov edi,ecx`).
 // Draws the camera list in four phases:
@@ -839,8 +847,7 @@ void CActMan::drawSub() {
 			drawOneInline(this, this->m_pCurrentDraw, 0x14);
 			if (this->m_bDrawChildren) drawTree1ByMode(this, this->m_pCurrentDraw->m_lpChild);
 		}
-		lpCam = (CDrawBase *)this->m_pCurrentDraw->m_lpDrawNext;
-		this->m_pCurrentDraw = lpCam;
+		this->m_pCurrentDraw = (CDrawBase *)this->m_pCurrentDraw->m_lpDrawNext;
 	}
 
 	// Collect the cameras kept out of phases 2 and 3 and sort them by
@@ -871,8 +878,7 @@ void CActMan::drawSub() {
 			g_fogEnable = FALSE;
 			g_pMGameGLInterface->setFogEnable(FALSE);
 		}
-		lpCam = (CDrawBase *)g_lpActMan->m_lpDrawSortRoot;
-		this->m_pCurrentDraw = lpCam;
+		this->m_pCurrentDraw = (CDrawBase *)g_lpActMan->m_lpDrawSortRoot;
 		while (this->m_pCurrentDraw != NULL) {
 			this->m_CurrentDrawActID     = this->m_pCurrentDraw->m_ActID;
 			this->m_CurrentDrawSomeActID = this->m_pCurrentDraw->m_SomeActID;
@@ -888,8 +894,7 @@ void CActMan::drawSub() {
 				this->drawOne(this->m_pCurrentDraw, 0x14);
 				if (this->m_bDrawChildren) this->drawTree1(this->m_pCurrentDraw->m_lpChild);
 			}
-			lpCam = (CDrawBase *)this->m_pCurrentDraw->m_lpZSort;
-			this->m_pCurrentDraw = lpCam;
+			this->m_pCurrentDraw = (CDrawBase *)this->m_pCurrentDraw->m_lpZSort;
 		}
 		if (g_fogEnable != bFog) {
 			g_fogEnable = bFog;
@@ -1060,6 +1065,7 @@ int CActMan::Idle() {
 	} else return -1;
 }
 
+// Layout: stand-in (externs repeated at the end of the file, behind every use; g_spareBuffer_MAYBE among them is not used here)
 extern BOOL g_alphaBlendEnabled;
 
 extern UINT g_objectCount;

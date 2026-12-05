@@ -17,14 +17,14 @@ void CPlayer::SteerTowardsPipe(int turnRate) {
 // Address: 0x000987A0
 // Status: matching
 void CPlayer::ApproachContactRatio() {
-	float ratio = (float)(int)this->slopeAngle;
-	if ((int)this->slopeAngle < 0) {
+	float ratio = (float)this->slopeAngle;
+	if (this->slopeAngle < 0) {
 		ratio = ratio * -6.1035156e-05f;
 	} else {
 		ratio = ratio * 6.1035156e-05f;
 	}
 	ratio = fmin(ratio, 1.0f);
-	GRIND(this)->contactRatio = Approach(GRIND(this)->contactRatio, ratio, 0.016666668f * g_playerStep);
+	this->contactRatio = Approach(this->contactRatio, ratio, (1.0f / 60.0f) * g_playerStep);
 }
 
 // Moves the rail speed (railSpeed_MAYBE) toward the target from the stick, the
@@ -39,23 +39,23 @@ void CPlayer::UpdateRailSpeed() {
 	float target = StickMagnitude();
 	float limit;
 	if (this->boostTimer > 0) {
-		target = target * SPEEDP(this)->boostRailSpeedScale + SPEEDP(this)->boostRailSpeedBase;
+		target = target * this->params->boostRailSpeedScale + this->params->boostRailSpeedBase;
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
-		target = target * SPEEDP(this)->railSpeedScale + SPEEDP(this)->railSpeedBase;
+		target = target * this->params->railSpeedScale + this->params->railSpeedBase;
 		limit = this->stats->move[this->invincible].maxSkateSpeed;
 	}
-	float rail = (target - GRIND(this)->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel * g_playerStep + GRIND(this)->railSpeed_MAYBE;
-	GRIND(this)->railSpeed_MAYBE = rail;
+	float rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel * g_playerStep + this->railSpeed_MAYBE;
+	this->railSpeed_MAYBE = rail;
 	if (limit == 0.0f) {
 		if (rail < 0.0f) {
 			rail = -rail;
 		}
 		if (rail < this->stats->move[this->invincible].skateAccel) {
-			GRIND(this)->railSpeed_MAYBE = 0;
+			this->railSpeed_MAYBE = 0;
 		}
 	}
-	this->speedForwards = GRIND(this)->railBaseSpeed_MAYBE + GRIND(this)->railSpeed_MAYBE;
+	this->speedForwards = this->railBaseSpeed_MAYBE + this->railSpeed_MAYBE;
 	if (this->boostTimer == 0) {
 		if (this->speedForwards > limit) {
 			this->speedForwards = limit;
@@ -71,7 +71,7 @@ void CPlayer::UpdateRailSpeed() {
 void CPlayer::SaveHandplantAngles() {
 	this->handplantAngleX = this->angleX;
 	this->handplantAngleZ = this->angleZ;
-	GRIND(this)->handplantHeading_MAYBE = this->downHeading;
+	this->handplantHeading_MAYBE = this->downHeading;
 	this->handplantFacing = this->downHeading + 0x8000;
 	this->handplantAngleY = this->downHeading - AngleDiff(this->downHeading, this->angleY);
 }
@@ -79,17 +79,17 @@ void CPlayer::SaveHandplantAngles() {
 // Address: 0x00098970
 // Status: matching
 void CPlayer::SetPipeTurnLimit() {
-	GRIND(this)->pipeTurnSide_MAYBE = 0;
+	this->pipeTurnSide_MAYBE = 0;
 	if (this->angleFromUp > 0x1555) {
 		int back = this->downHeading + 0x8000;
-		GRIND(this)->pipeBackHeading = back;
+		this->pipeBackHeading = back;
 		int diff = AngleDiff(this->angleY, back);
 		if (diff < -0x222) {
-			GRIND(this)->pipeTurnSide_MAYBE = 1;
+			this->pipeTurnSide_MAYBE = 1;
 			return;
 		}
 		if (diff > 0x222) {
-			GRIND(this)->pipeTurnSide_MAYBE = 2;
+			this->pipeTurnSide_MAYBE = 2;
 		}
 	}
 }
@@ -102,9 +102,9 @@ void CPlayer::HalfpipeAirTricks() {
 	if (StickMagnitude() != 0.0f) {
 		float turn;
 		if (this->boostTimer > 0) {
-			turn = (1.0f - ABS(this->speedForwards) / PIPETURN(this)->boostSpeed) * PIPETURN(this)->pipeBoostTurnSpread + PIPETURN(this)->pipeBoostTurnBase;
+			turn = (1.0f - ABS(this->speedForwards) / this->stats->move[this->invincible].boostSpeed) * this->stats->move[this->invincible].pipeBoostTurnSpread + this->stats->move[this->invincible].pipeBoostTurnBase;
 		} else {
-			turn = (1.0f - ABS(this->speedForwards) / PIPETURN(this)->maxSkateSpeed) * PIPETURN(this)->pipeTurnSpread + PIPETURN(this)->pipeTurnBase;
+			turn = (1.0f - ABS(this->speedForwards) / this->stats->move[this->invincible].maxSkateSpeed) * this->stats->move[this->invincible].pipeTurnSpread + this->stats->move[this->invincible].pipeTurnBase;
 		}
 		int yaw = StickAngle();
 		if (this->tagOutline != NULL) {
@@ -125,29 +125,29 @@ void CPlayer::HalfpipeAirTricks() {
 			int target = ATan(heading.x, heading.z);
 			this->angleY = TurnAngle(this->angleY, target, (int)(turn * 1820.0f * g_playerStep));
 		}
-		int diff = AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+		int diff = AngleDiff(this->angleY, this->downHeading);
 		if (diff < 0) {
-			diff = -AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+			diff = -AngleDiff(this->angleY, this->downHeading);
 		} else {
-			diff = AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+			diff = AngleDiff(this->angleY, this->downHeading);
 		}
 		if (diff > 0x4000) {
-			switch (HALFPIPE(this)->pipeTurnSide_MAYBE) {
+			switch (this->pipeTurnSide_MAYBE) {
 			case 1:
-				if (AngleDiff(this->angleY, HALFPIPE(this)->pipeBackHeading) > 0) {
-					this->angleY = HALFPIPE(this)->pipeBackHeading + 0x222;
+				if (AngleDiff(this->angleY, this->pipeBackHeading) > 0) {
+					this->angleY = this->pipeBackHeading + 0x222;
 				}
 				break;
 			case 2:
-				if (AngleDiff(this->angleY, HALFPIPE(this)->pipeBackHeading) < 0) {
-					this->angleY = HALFPIPE(this)->pipeBackHeading - 0x222;
+				if (AngleDiff(this->angleY, this->pipeBackHeading) < 0) {
+					this->angleY = this->pipeBackHeading - 0x222;
 				}
 				break;
 			}
 		}
 	}
 	if (g_playerFrame) {
-		HALFPIPE(this)->halfpipeFrame_MAYBE = (UINT)(HALFPIPE(this)->halfpipeFrame_MAYBE + 1) % 0x78;
+		this->halfpipeFrame_MAYBE = (UINT)(this->halfpipeFrame_MAYBE + 1) % 0x78;
 	}
 }
 
@@ -249,65 +249,65 @@ void CPlayer::UpdateAirTricks() {
 	}
 	BOOL hit = FALSE;
 	BOOL miss = FALSE;
-	if (g_playerFrame && HALFPIPE(this)->comboList != NULL && parentStateIsFour() && AIR(this)->airComboTimer >= AIR(this)->minAirComboTime_MAYBE) {
-		ComboList * list = HALFPIPE(this)->comboList;
-		UINT index = HALFPIPE(this)->comboIndex;
+	if (g_playerFrame && this->comboList != NULL && parentStateIsFour() && this->airComboTimer >= this->minAirComboTime_MAYBE) {
+		ComboList * list = this->comboList;
+		UINT index = this->comboIndex;
 		if (index < list->count) {
 			if (list->values[index] != 0) {
 				hit = TRUE;
 			} else {
 				miss = TRUE;
 			}
-			HALFPIPE(this)->comboIndex = index + 1;
+			this->comboIndex = index + 1;
 		}
 	}
-	if (((getInputMask_MAYBE() & 0x100000) || miss) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
-		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x100000) || miss) && this->consecutiveAirTricks_MAYBE != 0) {
+		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
-			AIR(this)->consecutiveAirTricks_MAYBE = 0;
+			this->consecutiveAirTricks_MAYBE = 0;
 		} else {
-			this->currentAnimation = AIR(this)->airAnim;
+			this->currentAnimation = this->airAnim;
 			int node = NextYTrickAnimation();
-			AIR(this)->airAnim = node;
+			this->airAnim = node;
 			this->requestedAnimation = node;
 			ShowAnimationPopup(node);
 			airScore(2);
 			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
 			playLongVoice();
-			AIR(this)->airComboTimer = 0;
-			AIR(this)->minAirComboTime_MAYBE = 0x2D;
-			AIR(this)->maxAirComboTime_MAYBE = 0x44;
-			AIR(this)->airAnim = 0x6A;
+			this->airComboTimer = 0;
+			this->minAirComboTime_MAYBE = 0x2D;
+			this->maxAirComboTime_MAYBE = 0x44;
+			this->airAnim = 0x6A;
 			this->airXTricks++;
 			this->airTricks++;
 		}
 	}
-	if (((getInputMask_MAYBE() & 0x80000) || hit) && AIR(this)->consecutiveAirTricks_MAYBE != 0) {
-		if (AIR(this)->airComboTimer < AIR(this)->minAirComboTime_MAYBE || AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+	if (((getInputMask_MAYBE() & 0x80000) || hit) && this->consecutiveAirTricks_MAYBE != 0) {
+		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
 			PlayTrickFail();
-			AIR(this)->consecutiveAirTricks_MAYBE = 0;
+			this->consecutiveAirTricks_MAYBE = 0;
 		} else {
-			this->currentAnimation = AIR(this)->airAnim;
+			this->currentAnimation = this->airAnim;
 			int node = NextXTrickAnimation();
-			AIR(this)->airAnim = node;
+			this->airAnim = node;
 			this->requestedAnimation = node;
 			ShowAnimationPopup(node);
 			airScore(3);
 			playLongVoice();
-			AIR(this)->airComboTimer = 0;
-			AIR(this)->minAirComboTime_MAYBE = 0x3E;
-			AIR(this)->maxAirComboTime_MAYBE = 0x57;
+			this->airComboTimer = 0;
+			this->minAirComboTime_MAYBE = 0x3E;
+			this->maxAirComboTime_MAYBE = 0x57;
 			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
-			AIR(this)->airAnim = 0x6A;
+			this->airAnim = 0x6A;
 			this->airYTricks++;
 			this->airTricks++;
 		}
 	}
-	if (this->airTrickPlaying_MAYBE != 0 && g_playerFrame && ++AIR(this)->airComboTimer > AIR(this)->maxAirComboTime_MAYBE) {
+	if (this->airTrickPlaying_MAYBE != 0 && g_playerFrame && ++this->airComboTimer > this->maxAirComboTime_MAYBE) {
 		this->airTrickPlaying_MAYBE = 0;
 		expired = TRUE;
 	}
-	switch (AIR(this)->airState) {
+	switch (this->airState) {
 	case 0:
 		if (this->animationDone == 0 || this->airTrickPlaying_MAYBE != 0) {
 			break;
@@ -315,51 +315,51 @@ void CPlayer::UpdateAirTricks() {
 		if (!expired) {
 			this->requestedAnimation = 0x7E;
 		}
-		AIR(this)->airState = 1;
-		AIR(this)->airStartY = this->position.y;
+		this->airState = 1;
+		this->airStartY = this->position.y;
 		break;
 	case 1:
-		if (AIR(this)->airStartY - this->position.y > 25.0f) {
+		if (this->airStartY - this->position.y > 25.0f) {
 			this->requestedAnimation = 0x7E;
-			AIR(this)->airStartY = this->position.y;
-			AIR(this)->airState = 2;
+			this->airStartY = this->position.y;
+			this->airState = 2;
 		}
 		break;
 	case 2:
-		if (AIR(this)->airStartY - this->position.y > 200.0f) {
-			AIR(this)->airStartY = this->position.y;
+		if (this->airStartY - this->position.y > 200.0f) {
+			this->airStartY = this->position.y;
 			this->requestedAnimation = 0x9C;
-			AIR(this)->airState = 3;
+			this->airState = 3;
 			StartLoopSound();
 		}
 		break;
 	case 3:
-		if (AIR(this)->airStartY - this->position.y > 125.0f) {
+		if (this->airStartY - this->position.y > 125.0f) {
 			this->requestedAnimation = 0x80;
-			AIR(this)->airState = 4;
-			AIR(this)->airStartY = this->position.y;
+			this->airState = 4;
+			this->airStartY = this->position.y;
 		}
 		break;
 	}
-	this->someSpeed = this->someSpeed - AIR(this)->fallStep * g_playerStep;
-	float fastest = -((AirStats *)this->stats)->maxFallSpeed;
+	this->someSpeed = this->someSpeed - this->fallStep * g_playerStep;
+	float fastest = -this->stats->maxFallSpeed;
 	if (this->someSpeed < fastest) {
 		this->someSpeed = fastest;
 	}
-	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < HALFPIPE(this)->halfpipeMinSpeed_MAYBE) {
-		int turn = AngleDiff(HALFPIPE(this)->airStartAngle, HALFPIPE(this)->airTargetAngle);
-		this->angleY = (int)(turn * HALFPIPE(this)->airTurnBlend) + HALFPIPE(this)->airStartAngle;
-		HALFPIPE(this)->airTurnBlend = HALFPIPE(this)->airTurnBlend + 0.016666668f * g_playerStep;
-		if (HALFPIPE(this)->airTurnBlend > 1.0f) {
-			HALFPIPE(this)->airTurnBlend = 1.0f;
+	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < this->halfpipeMinSpeed_MAYBE) {
+		int turn = AngleDiff(this->halfpipeAirYaws[0], this->halfpipeAirYaws[1]);
+		this->angleY = (int)(turn * this->airTurnBlend) + this->halfpipeAirYaws[0];
+		this->airTurnBlend = this->airTurnBlend + (1.0f / 60.0f) * g_playerStep;
+		if (this->airTurnBlend > 1.0f) {
+			this->airTurnBlend = 1.0f;
 		}
 	}
-	fastest = -((AirStats *)this->stats)->maxFallSpeed;
+	fastest = -this->stats->maxFallSpeed;
 	if (this->someSpeed < fastest) {
 		this->someSpeed = fastest;
 	}
-	if (this->position.y > AIR(this)->airTop) {
-		AIR(this)->airTop = this->position.y;
+	if (this->position.y > this->airTop) {
+		this->airTop = this->position.y;
 	}
 }
 
