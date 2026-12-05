@@ -11,7 +11,7 @@ jsrf.ini nor the saves beside jsrf.exe are touched. By default it:
 
 - runs at the real speed (--fast runs as fast as the machine does, JSRF_FAST: quicker, but the sound and the
   streams then fall behind the game, and ADX's errors are ignored);
-- skips the logos, the event scenes and the text boxes that wait for a press (JSRF_NOINTRO, JSRF_AUTO);
+- skips the logos, the event scenes and the text boxes that wait for a press (JSRF_START, JSRF_AUTO);
 - exits by itself --for seconds after play begins (JSRF_EXIT=pN; for 'title' and 'boot', after N seconds), or at
   --limit seconds of the game's clock if play never begins.
 
@@ -45,10 +45,10 @@ def run(where, out, a):
 
     env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'))
     env.setdefault('JSRF_DATA', str(ROOT / 'game'))
-    for name in ('JSRF_START', 'JSRF_NOINTRO', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_EXIT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
+    for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_EXIT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
         env.pop(name, None)
     if where == 'title':
-        env['JSRF_NOINTRO'] = '1'
+        env['JSRF_START'] = 'title'
         env['JSRF_EXIT'] = f'{a.duration:g}'
     elif where == 'boot':
         env['JSRF_EXIT'] = f'{a.duration:g}'

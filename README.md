@@ -21,15 +21,17 @@ keyboard.
 
 ## Settings
 
-The launcher sets the resolution, fullscreen, freelook and the update rate, and whether to skip the intro. The game
+The launcher sets the mode, the resolution, fullscreen, freelook, the update rate, the draw distance and where to start. The game
 keeps the picture's proportions at the selected resolution and moves the HUD to the screen edges. Fullscreen is
 borderless: the monitor stays at its desktop resolution and the picture fills it, so switching is instant.
-**Update rate** is how often the game updates and draws each second (60, 120, 180 or 240); the game runs at the same
-speed at every one. **Start in** goes straight into a stage as any character.
+**Update rate** is how many times a second the game's logic ticks, a frame drawn for each (60, 120 or 240); the game
+runs at the same speed at every one. **Draw distance** multiplies every distance past which the game leaves things out
+or fades them (1x is the original's); **Unlimited** leaves nothing out for being far. **Start in** plays the intros as
+the Xbox did, goes past them to the title screen, or goes straight into a stage as any character.
 
 **Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
 none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
-widescreen), drawn at 640x480 and 4:3 at 60 Hz, intro included. Fullscreen scales the picture to the screen. It is
+widescreen, the draw distance), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
 also the reference for telling whether the port changes how the game plays.
 
 In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
@@ -95,7 +97,7 @@ The variables it sets can be used on their own too:
 - `JSRF_FAST=1` runs without waiting for the clock; `JSRF_AUTO=1` skips the event scenes and text boxes;
   `JSRF_EXIT=p8,60` exits 8 s after play begins or at 60 s, whichever comes first; `JSRF_SHOT=n` saves a screenshot
   every n seconds; `JSRF_INPUT` the presses; `JSRF_INI` and `JSRF_SAVE` the settings file and save folder.
-- `JSRF_NOINTRO=1` boots past the logos to the title.
+- `JSRF_START=title` boots past the logos to the title screen.
 - `JSRF_START=chapter,mission,character` goes straight into a mission: `1,0,6` is the Garage, `1,10,0` Dogenzaka
   Hill as Beat (see `host/start.cpp`).
 - `JSRF_DUMP=<frame>` logs every draw in that frame, with its shaders.
