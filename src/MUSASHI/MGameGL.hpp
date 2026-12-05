@@ -92,6 +92,15 @@ struct SwizzleCursor {
 	SwizzleCursor(UINT width, UINT height, UINT depth);   // 0x0014EA40, the constructor
 };
 
+// The light of the scene and the values derived from it, cleared as one block.
+struct SceneLighting {
+	D3DLIGHT8     light;            // 0x00
+	D3DVECTOR4    direction;        // 0x68 the directions of the two lights (each a shader constant)
+	D3DVECTOR4    halfVector_MAYBE; // 0x78
+	D3DCOLORVALUE diffuse;          // 0x88
+	D3DVECTOR4    ambient;          // 0x98
+};
+
 // [.bss] device state of the graphics object (0x0014CDB0 clears it)
 extern BYTE           g_textureFormatSupported[22];       // which texture formats the device supports (16 used)
 extern int            g_swizzleFormatPairs[7][2];     // [.data] format conversion pairs
@@ -107,11 +116,7 @@ extern IDirect3D8 *      g_direct3D;
 extern D3DCOLOR       g_clearColour;          // 0x00264C14
 extern DWORD          g_selectedShader_MAYBE;           // the vertex shader handle set last (cleared by the shader calls)
 extern DWORD          g_currentShader_MAYBE;           // its copy
-extern D3DLIGHT8      g_sceneLight;             // 0x00264CA0
-extern D3DVECTOR4     g_lightDirection;           // the directions of the two lights (each a shader constant)
-extern D3DVECTOR4     g_lightHalfVector_MAYBE;
-extern D3DCOLORVALUE  g_diffuseLightRGB;      // 0x00264D28
-extern D3DVECTOR4     g_ambient;              // 0x00264D38
+extern SceneLighting  g_sceneLighting;             // 0x00264CA0
 extern D3DMATERIAL8 * g_material;             // 0x00264D48
 extern D3DVECTOR4     g_diffuseVertexData;    // 0x00264D54
 extern BOOL           g_reverseCull;          // 0x00264D64

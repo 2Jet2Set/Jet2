@@ -116,7 +116,7 @@ HRESULT VertexDeclaration::WriteVertexDeclaration(DWORD format, DWORD * out, DWO
 // Status: matching
 // The size in bytes of a vertex of the flexible vertex format (the layout WriteVertexDeclaration
 // describes); 0x80070057 for an invalid position type.
-DWORD VertexDeclaration::GetVertexSize(DWORD format) {
+DWORD VertexFormat::GetVertexSize(DWORD format) {
 	DWORD size;
 	switch (format & 0xE) {
 	case 2: size = 3; break;

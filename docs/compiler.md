@@ -920,7 +920,9 @@ computes in. A later pass narrows the operation without deciding again.
   `__stdcall` member of that base, while a function taking the base pointer gets the derived-to-base null test
   (0x15F0F0). A second base of a new object reached with no null test is a call of the base's member on the object,
   `member->AddToPath(prev, owner, i); prev = member;`: the call proves the pointer and the assignment behind it is not
-  tested either (0xECF50, 0xEDA30).
+  tested either (0xECF50, 0xEDA30). A member called with `this + 4` on a class whose vtable it introduces, where 4 is
+  its first member, is the member of an empty base: the compiler places that base behind the vtable and the first
+  member on it (VertexFormat under CBufferBase, 0x14D4C0).
 - **Two tests returning the same value** are two `if`s rather than one `||` when the code behind them differs and the
   tests don't. In AIFF_GetInfo (0x144210), only the two `if`s read the top byte of the swapped FORM size from the word's
   stack image (`movzx eax, byte ptr [esp+0x13]`); with `||` it is reloaded and shifted (`mov eax, [esp+0x10];

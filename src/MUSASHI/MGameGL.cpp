@@ -453,7 +453,7 @@ inline HRESULT __stdcall MCreateIndexBuffer(UINT Length, DWORD Usage, D3DFORMAT 
 
 // Address: 0x0014D4C0
 // Status: matching
-// Quality: stand-in (the usage is built in one variable and copied to a second only for the registers, and the buffer member is cast to a made-up VertexDeclaration for the size)
+// Quality: stand-in (the usage is built in one variable and copied to a second only for the registers)
 // The guard on the counts wraps the body with the failure return last: the original jumps to
 // that return at the end after the pushes. The usage is built in one variable (flagsUsage, eax)
 // and copied into the one the buffers use (usage, ebx), which gives the original's mov ebx, eax
@@ -476,7 +476,7 @@ HRESULT CVertexBuffer::CreateBuffers(DWORD format, UINT vertexCount, UINT indexC
 		HRESULT res = 0x80004005;
 		if (vertexCount != 0) {
 			this->vertexFormat = format;
-			this->vertexSize = ((VertexDeclaration *)&this->vertexBuffer)->GetVertexSize(format);
+			this->vertexSize = this->GetVertexSize(format);
 			if ((format & 0xE) == 4) {
 				usage = 0;
 			}
@@ -539,7 +539,6 @@ void CBufferBase::ReleaseBuffers() {
 
 // Address: 0x0014D640
 // Status: matching
-// Quality: stand-in (the buffer member is cast to a made-up VertexDeclaration for the size)
 // Wraps buffers that already exist in memory.
 HRESULT CWrappedBuffer::WrapBuffers(WrapDescription * desc) {
 	if ((desc->vertexMemory == 0 || desc->vertexCount == 0) && (desc->indexMemory == 0 || desc->indexCount == 0)) {
@@ -548,7 +547,7 @@ HRESULT CWrappedBuffer::WrapBuffers(WrapDescription * desc) {
 	HRESULT res = 0;
 	if (desc->vertexCount != 0) {
 		this->vertexFormat = desc->format;
-		this->vertexSize = ((VertexDeclaration *)&this->vertexBuffer)->GetVertexSize(desc->format);
+		this->vertexSize = this->GetVertexSize(desc->format);
 		D3DVertexBuffer * vertexBuffer = new D3DVertexBuffer;
 		if (vertexBuffer != 0) {
 			XGSetVertexBufferHeader(0, 0, 0xFFFFFFFF, D3DPOOL_DEFAULT, vertexBuffer, 0);
@@ -862,36 +861,36 @@ HRESULT __stdcall CVertexShader::SetShaderConstant(INT Register, const void * pC
 			D3DVECTOR * light;
 			switch (mode) {
 			case 0x20:
-				D3DDevice_SetVertexShaderConstant(Register, &g_diffuseLightRGB, 1);
-				D3DDevice_SetVertexShaderConstant(Register + 1, &g_ambient, 1);
-				TransformDirection((D3DVECTOR *)g_shaderConstants, (D3DVECTOR *)&g_lightDirection, *g_gameGL->m_lplpMMatrixCurrentMatrix);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.diffuse, 1);
+				D3DDevice_SetVertexShaderConstant(Register + 1, &g_sceneLighting.ambient, 1);
+				TransformDirection((D3DVECTOR *)g_shaderConstants, (D3DVECTOR *)&g_sceneLighting.direction, *g_gameGL->m_lplpMMatrixCurrentMatrix);
 				D3DDevice_SetVertexShaderConstant(Register + 2, g_shaderConstants, 1);
-				TransformDirection((D3DVECTOR *)g_shaderConstants, (D3DVECTOR *)&g_lightHalfVector_MAYBE, *g_gameGL->m_lplpMMatrixCurrentMatrix);
+				TransformDirection((D3DVECTOR *)g_shaderConstants, (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE, *g_gameGL->m_lplpMMatrixCurrentMatrix);
 				D3DDevice_SetVertexShaderConstant(Register + 3, g_shaderConstants, 1);
 				return 0;
 			case 0x50:
-				light = (D3DVECTOR *)&g_lightDirection;
+				light = (D3DVECTOR *)&g_sceneLighting.direction;
 				break;
 			case 0x60:
-				light = (D3DVECTOR *)&g_lightHalfVector_MAYBE;
+				light = (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE;
 				break;
 			case 0x70:
-				D3DDevice_SetVertexShaderConstant(Register, &g_diffuseLightRGB, 1);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.diffuse, 1);
 				return 0;
 			case 0x80:
-				D3DDevice_SetVertexShaderConstant(Register, &g_ambient, 1);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.ambient, 1);
 				return 0;
 			case 0x30:
-				D3DDevice_SetVertexShaderConstant(Register, &g_lightDirection, 1);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.direction, 1);
 				return 0;
 			case 0x40:
-				D3DDevice_SetVertexShaderConstant(Register, &g_lightHalfVector_MAYBE, 1);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.halfVector_MAYBE, 1);
 				return 0;
 			case 0x10:
-				D3DDevice_SetVertexShaderConstant(Register, &g_diffuseLightRGB, 1);
-				D3DDevice_SetVertexShaderConstant(Register + 1, &g_ambient, 1);
-				D3DDevice_SetVertexShaderConstant(Register + 2, &g_lightDirection, 1);
-				D3DDevice_SetVertexShaderConstant(Register + 3, &g_lightHalfVector_MAYBE, 1);
+				D3DDevice_SetVertexShaderConstant(Register, &g_sceneLighting.diffuse, 1);
+				D3DDevice_SetVertexShaderConstant(Register + 1, &g_sceneLighting.ambient, 1);
+				D3DDevice_SetVertexShaderConstant(Register + 2, &g_sceneLighting.direction, 1);
+				D3DDevice_SetVertexShaderConstant(Register + 3, &g_sceneLighting.halfVector_MAYBE, 1);
 				return 0;
 			default:
 				return 0x80070057;
@@ -903,10 +902,10 @@ HRESULT __stdcall CVertexShader::SetShaderConstant(INT Register, const void * pC
 			switch (mode) {
 			case 0x200: {
 				D3DMATERIAL8 * u = g_material;
-				ElementMulAdd(g_shaderConstants, (float *)&g_ambient, (float *)&u->Ambient, (float *)&u->Emissive);
-				elementMul((D3DVECTOR *)&g_shaderConstants[4], (D3DVECTOR *)u, (D3DVECTOR *)&g_sceneLight.Diffuse);
+				ElementMulAdd(g_shaderConstants, (float *)&g_sceneLighting.ambient, (float *)&u->Ambient, (float *)&u->Emissive);
+				elementMul((D3DVECTOR *)&g_shaderConstants[4], (D3DVECTOR *)u, (D3DVECTOR *)&g_sceneLighting.light.Diffuse);
 				g_shaderConstants[7] = u->Diffuse.a;
-				elementMul((D3DVECTOR *)&g_shaderConstants[8], (D3DVECTOR *)&u->Specular, (D3DVECTOR *)&g_sceneLight.Specular);
+				elementMul((D3DVECTOR *)&g_shaderConstants[8], (D3DVECTOR *)&u->Specular, (D3DVECTOR *)&g_sceneLighting.light.Specular);
 				g_shaderConstants[12] = u->Power;
 				g_shaderConstants[13] = ((float *)u)[0x11];
 				g_shaderConstants[14] = ((float *)u)[0x12];
@@ -2072,91 +2071,91 @@ HRESULT __stdcall CMGameGL::LoadTexture(UINT slot, TextureDesc * desc) {
 // Status: matching
 // Sets the direction and the colour of the one light of the device.
 HRESULT __stdcall CMGameGL::SetLight(D3DVECTOR * direction, D3DCOLOR colour) {
-	g_sceneLight.Direction.x = direction->x;
-	g_sceneLight.Direction.y = direction->y;
-	g_sceneLight.Direction.z = direction->z;
-	vNormalized(&g_sceneLight.Direction, &g_sceneLight.Direction);
-	g_lightDirection.x = g_sceneLight.Direction.x;
-	g_lightDirection.y = g_sceneLight.Direction.y;
-	g_lightDirection.z = g_sceneLight.Direction.z;
-	g_lightHalfVector_MAYBE.x = g_sceneLight.Direction.x;
-	g_lightHalfVector_MAYBE.y = g_sceneLight.Direction.y;
-	g_lightHalfVector_MAYBE.z = g_sceneLight.Direction.z + 1.0f;
-	vNormalized((D3DVECTOR *)&g_lightHalfVector_MAYBE, (D3DVECTOR *)&g_lightHalfVector_MAYBE);
-	unpack3Scaled((D3DVECTOR *)&g_sceneLight.Diffuse, colour);
-	unpack3((D3DVECTOR *)&g_sceneLight.Specular, colour);
-	g_diffuseLightRGB.r = g_sceneLight.Diffuse.r;
-	g_diffuseLightRGB.g = g_sceneLight.Diffuse.g;
-	g_diffuseLightRGB.b = g_sceneLight.Diffuse.b;
-	D3DDevice_SetLight(0, &g_sceneLight);
+	g_sceneLighting.light.Direction.x = direction->x;
+	g_sceneLighting.light.Direction.y = direction->y;
+	g_sceneLighting.light.Direction.z = direction->z;
+	vNormalized(&g_sceneLighting.light.Direction, &g_sceneLighting.light.Direction);
+	g_sceneLighting.direction.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.direction.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.direction.z = g_sceneLighting.light.Direction.z;
+	g_sceneLighting.halfVector_MAYBE.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.halfVector_MAYBE.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.halfVector_MAYBE.z = g_sceneLighting.light.Direction.z + 1.0f;
+	vNormalized((D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE, (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE);
+	unpack3Scaled((D3DVECTOR *)&g_sceneLighting.light.Diffuse, colour);
+	unpack3((D3DVECTOR *)&g_sceneLighting.light.Specular, colour);
+	g_sceneLighting.diffuse.r = g_sceneLighting.light.Diffuse.r;
+	g_sceneLighting.diffuse.g = g_sceneLighting.light.Diffuse.g;
+	g_sceneLighting.diffuse.b = g_sceneLighting.light.Diffuse.b;
+	D3DDevice_SetLight(0, &g_sceneLighting.light);
 	return D3DDevice_LightEnable(0, colour != 0);
 }
 
 // Address: 0x0014FB20
 // Status: matching
 HRESULT __stdcall CMGameGL::setLightDirection(D3DVECTOR * direction) {
-	g_sceneLight.Direction.x = direction->x;
-	g_sceneLight.Direction.y = direction->y;
-	g_sceneLight.Direction.z = direction->z;
-	vNormalized(&g_sceneLight.Direction, &g_sceneLight.Direction);
-	g_lightDirection.x = g_sceneLight.Direction.x;
-	g_lightDirection.y = g_sceneLight.Direction.y;
-	g_lightDirection.z = g_sceneLight.Direction.z;
-	g_lightHalfVector_MAYBE.x = g_sceneLight.Direction.x;
-	g_lightHalfVector_MAYBE.y = g_sceneLight.Direction.y;
-	g_lightHalfVector_MAYBE.z = g_sceneLight.Direction.z + 1.0f;
-	vNormalized((D3DVECTOR *)&g_lightHalfVector_MAYBE, (D3DVECTOR *)&g_lightHalfVector_MAYBE);
-	return D3DDevice_SetLight(0, &g_sceneLight);
+	g_sceneLighting.light.Direction.x = direction->x;
+	g_sceneLighting.light.Direction.y = direction->y;
+	g_sceneLighting.light.Direction.z = direction->z;
+	vNormalized(&g_sceneLighting.light.Direction, &g_sceneLighting.light.Direction);
+	g_sceneLighting.direction.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.direction.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.direction.z = g_sceneLighting.light.Direction.z;
+	g_sceneLighting.halfVector_MAYBE.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.halfVector_MAYBE.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.halfVector_MAYBE.z = g_sceneLighting.light.Direction.z + 1.0f;
+	vNormalized((D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE, (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE);
+	return D3DDevice_SetLight(0, &g_sceneLighting.light);
 }
 
 // Address: 0x0014FBB0
 // Status: matching
 HRESULT __stdcall CMGameGL::setLightColour(D3DCOLOR colour) {
-	unpack3Scaled((D3DVECTOR *)&g_sceneLight.Diffuse, colour);
-	unpack3((D3DVECTOR *)&g_sceneLight.Specular, colour);
-	g_diffuseLightRGB.r = g_sceneLight.Diffuse.r;
-	g_diffuseLightRGB.g = g_sceneLight.Diffuse.g;
-	g_diffuseLightRGB.b = g_sceneLight.Diffuse.b;
-	D3DDevice_SetLight(0, &g_sceneLight);
+	unpack3Scaled((D3DVECTOR *)&g_sceneLighting.light.Diffuse, colour);
+	unpack3((D3DVECTOR *)&g_sceneLighting.light.Specular, colour);
+	g_sceneLighting.diffuse.r = g_sceneLighting.light.Diffuse.r;
+	g_sceneLighting.diffuse.g = g_sceneLighting.light.Diffuse.g;
+	g_sceneLighting.diffuse.b = g_sceneLighting.light.Diffuse.b;
+	D3DDevice_SetLight(0, &g_sceneLighting.light);
 	return D3DDevice_LightEnable(0, colour != 0);
 }
 
 // Address: 0x0014FC20
 // Status: matching
-// Quality: stand-in (the light is cleared with the number 0xA8, which runs past D3DLIGHT8 into its neighbours, and the SDK's state setter is expanded by hand into its dirty flags and state array)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 // Resets the lighting: one white directional light (direction (1, -1, 1)), no ambient. The
 // state block cleared first is the light and the values derived from it.
 HRESULT CMGameGL::ResetLighting(void * unused) {
-	memset(&g_sceneLight, 0, 0xA8);
-	g_sceneLight.Type = D3DLIGHT_DIRECTIONAL;
-	g_sceneLight.Diffuse.r = 1.0f;
-	g_sceneLight.Diffuse.g = 1.0f;
-	g_sceneLight.Diffuse.b = 1.0f;
-	g_sceneLight.Specular.r = 1.0f;
-	g_sceneLight.Specular.g = 1.0f;
-	g_sceneLight.Specular.b = 1.0f;
-	g_sceneLight.Ambient.r = 0.0f;
-	g_sceneLight.Ambient.g = 0.0f;
-	g_sceneLight.Ambient.b = 0.0f;
-	g_sceneLight.Attenuation0 = 1.0f;
-	g_sceneLight.Direction.x = 1.0f;
-	g_sceneLight.Direction.y = -1.0f;
-	g_sceneLight.Direction.z = 1.0f;
-	vNormalized(&g_sceneLight.Direction, &g_sceneLight.Direction);
-	g_lightDirection.x = g_sceneLight.Direction.x;
-	g_lightDirection.y = g_sceneLight.Direction.y;
-	g_lightDirection.z = g_sceneLight.Direction.z;
-	g_lightHalfVector_MAYBE.x = g_sceneLight.Direction.x;
-	g_lightHalfVector_MAYBE.y = g_sceneLight.Direction.y;
-	g_lightHalfVector_MAYBE.z = g_sceneLight.Direction.z + 1.0f;
-	vNormalized((D3DVECTOR *)&g_lightHalfVector_MAYBE, (D3DVECTOR *)&g_lightHalfVector_MAYBE);
-	g_diffuseLightRGB.r = 1.0f;
-	g_diffuseLightRGB.g = 1.0f;
-	g_diffuseLightRGB.b = 1.0f;
-	g_ambient.x = 0.0f;
-	g_ambient.y = 0.0f;
-	g_ambient.z = 0.0f;
-	D3DDevice_SetLight(0, &g_sceneLight);
+	memset(&g_sceneLighting, 0, sizeof(g_sceneLighting));
+	g_sceneLighting.light.Type = D3DLIGHT_DIRECTIONAL;
+	g_sceneLighting.light.Diffuse.r = 1.0f;
+	g_sceneLighting.light.Diffuse.g = 1.0f;
+	g_sceneLighting.light.Diffuse.b = 1.0f;
+	g_sceneLighting.light.Specular.r = 1.0f;
+	g_sceneLighting.light.Specular.g = 1.0f;
+	g_sceneLighting.light.Specular.b = 1.0f;
+	g_sceneLighting.light.Ambient.r = 0.0f;
+	g_sceneLighting.light.Ambient.g = 0.0f;
+	g_sceneLighting.light.Ambient.b = 0.0f;
+	g_sceneLighting.light.Attenuation0 = 1.0f;
+	g_sceneLighting.light.Direction.x = 1.0f;
+	g_sceneLighting.light.Direction.y = -1.0f;
+	g_sceneLighting.light.Direction.z = 1.0f;
+	vNormalized(&g_sceneLighting.light.Direction, &g_sceneLighting.light.Direction);
+	g_sceneLighting.direction.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.direction.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.direction.z = g_sceneLighting.light.Direction.z;
+	g_sceneLighting.halfVector_MAYBE.x = g_sceneLighting.light.Direction.x;
+	g_sceneLighting.halfVector_MAYBE.y = g_sceneLighting.light.Direction.y;
+	g_sceneLighting.halfVector_MAYBE.z = g_sceneLighting.light.Direction.z + 1.0f;
+	vNormalized((D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE, (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE);
+	g_sceneLighting.diffuse.r = 1.0f;
+	g_sceneLighting.diffuse.g = 1.0f;
+	g_sceneLighting.diffuse.b = 1.0f;
+	g_sceneLighting.ambient.x = 0.0f;
+	g_sceneLighting.ambient.y = 0.0f;
+	g_sceneLighting.ambient.z = 0.0f;
+	D3DDevice_SetLight(0, &g_sceneLighting.light);
 	D3DDevice_LightEnable(0, TRUE);
 	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS;
 	D3D__RenderState[D3DRS_AMBIENT] = 0;
@@ -2165,14 +2164,14 @@ HRESULT CMGameGL::ResetLighting(void * unused) {
 
 // Address: 0x0014FD70
 // Status: matching
-// Quality: stand-in (the light is cleared with the number 0xA8, which runs past D3DLIGHT8 into its neighbours, and the SDK's state setter is expanded by hand into its dirty flags and state array)
+// Quality: stand-in (the SDK's state setter is expanded by hand into its dirty flags and state array)
 // Resets the light. The store of the deferred state comes first in the source: the compiler
 // sinks it below the rep stosd as an immediate 0 (written after the memset it reuses eax and
 // the memset setup changes order).
 void CMGameGL::ClearLight() {
 	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS | D3DDIRTYFLAG_TRANSFORM;
 	D3D__RenderState[D3DRS_LIGHTING] = FALSE;
-	memset(&g_sceneLight, 0, 0xA8);
+	memset(&g_sceneLighting, 0, sizeof(g_sceneLighting));
 }
 
 // Address: 0x0014FDA0
@@ -2187,7 +2186,7 @@ HRESULT __stdcall CMGameGL::EnableLight(BOOL enable) {
 void __stdcall CMGameGL::setAmbient(D3DCOLOR colour) {
 	D3D__DirtyFlags |= D3DDIRTYFLAG_LIGHTS;
 	D3D__RenderState[D3DRS_AMBIENT] = colour;
-	unpack3((D3DVECTOR *)&g_ambient, colour);
+	unpack3((D3DVECTOR *)&g_sceneLighting.ambient, colour);
 }
 
 // Address: 0x0014FDE0
@@ -4313,9 +4312,7 @@ HRESULT __stdcall CMGameGL::CreateSurface(UINT width, UINT height, DWORD format,
 	return hr;
 }
 
-extern D3DVECTOR4 g_lightDirection;
-
-extern D3DVECTOR4 g_lightHalfVector_MAYBE;
+extern SceneLighting g_sceneLighting;
 
 extern MaterialSlot * g_materialSlots;
 
@@ -4341,10 +4338,6 @@ float g_someMax = 500.0f;
 
 extern D3DCOLOR g_clearColour;
 
-extern D3DCOLORVALUE g_diffuseLightRGB;
-
-extern D3DVECTOR4 g_ambient;
-
 extern D3DMATERIAL8 * g_material;
 
 extern D3DVECTOR4 g_diffuseVertexData;
@@ -4362,7 +4355,5 @@ extern D3DTexture * * g_someTextureArray;
 extern D3DSurface * * g_someStencilArray;
 
 extern UINT g_lenOfSomeTextureArray;
-
-extern D3DLIGHT8 g_sceneLight;
 
 extern TiledSurface g_tiles[8];

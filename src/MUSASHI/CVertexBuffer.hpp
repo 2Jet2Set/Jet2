@@ -9,6 +9,7 @@ The vertex and index buffer objects of the graphics object (MGameGL.cpp, Graphic
 #include <stddef.h>
 #include "SGraphicsPerformanceCounters.hpp"
 #include "CMGameGL.hpp"
+#include "VertexFormat.hpp"
 
 extern SGraphicsPerformanceCounters * g_perfCounters;   // set to the graphics object's counters by the constructors of the buffer classes
 
@@ -17,7 +18,7 @@ extern SGraphicsPerformanceCounters * g_perfCounters;   // set to the graphics o
 // slot order (the compiler emits the vtable); slots 3-25 are the shared slots of the next object
 // (GraphicsInitialize). The slots 2, 5 and 7 hold the stub 0x0014D080 (CMGameGL::return0), defined
 // in MGameGL.cpp with that body: Release of the base, and the two unlocks.
-struct CBufferBase {
+struct CBufferBase : VertexFormat {
 	D3DVertexBuffer * vertexBuffer; // 0x04
 	D3DIndexBuffer * indexBuffer;   // 0x08
 	DWORD        vertexFormat;      // 0x0C

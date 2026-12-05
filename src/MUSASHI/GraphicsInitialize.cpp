@@ -103,13 +103,13 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 		float alpha;
 		TransformNormal(&lighting.direction.x, normal);
 		vNormalized((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&lighting.direction);
-		*(D3DVECTOR *)&lighting.ambient = *(D3DVECTOR *)&g_ambient;
-		elementMul((D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&g_sceneLight.Ambient);
-		float diffuseScale = fmax(-vDot((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&g_lightDirection), 0.0f);
-		float specularScale = fmax(-vDot((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&g_lightHalfVector_MAYBE), 0.0f);
-		vProd((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&g_sceneLight.Diffuse, diffuseScale);
+		*(D3DVECTOR *)&lighting.ambient = *(D3DVECTOR *)&g_sceneLighting.ambient;
+		elementMul((D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&g_sceneLighting.light.Ambient);
+		float diffuseScale = fmax(-vDot((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&g_sceneLighting.direction), 0.0f);
+		float specularScale = fmax(-vDot((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE), 0.0f);
+		vProd((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&g_sceneLighting.light.Diffuse, diffuseScale);
 		if (colours != NULL) {
-			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLight.Specular, specularScale);
+			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLighting.light.Specular, specularScale);
 			unpack4(&lighting.colour, colours[0]);
 			unpack3((D3DVECTOR *)&lighting.work, colours[1]);
 			alpha = lighting.colour.w;
@@ -119,7 +119,7 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 			vSum((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&lighting.ambient);
 		} else {
 			D3DMATERIAL8 * material = g_material;
-			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLight.Specular, FloatPow(specularScale, material->Power));
+			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLighting.light.Specular, FloatPow(specularScale, material->Power));
 			alpha = material->Diffuse.a;
 			elementMul((D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&material->Ambient);
 			elementMul((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&material->Diffuse);
@@ -523,12 +523,12 @@ DWORD __stdcall CMGameGL::getManyThings(UINT type, void * outOrIndex) {
 			return (DWORD)texture;
 		}
 		break;
-	case 5: if (outOrIndex != NULL) *(D3DLIGHT8 *)outOrIndex = g_sceneLight; return (DWORD)&g_sceneLight;
+	case 5: if (outOrIndex != NULL) *(D3DLIGHT8 *)outOrIndex = g_sceneLighting.light; return (DWORD)&g_sceneLighting.light;
 	case 6: if (outOrIndex != NULL) *(D3DMATERIAL8 *)outOrIndex = *g_material; return (DWORD)g_material;
-	case 7: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_lightDirection; return (DWORD)&g_lightDirection;
-	case 8: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_lightHalfVector_MAYBE; return (DWORD)&g_lightHalfVector_MAYBE;
-	case 9: return this->sub.scalePack((D3DVECTOR *)&g_diffuseLightRGB);
-	case 10: vProd((D3DVECTOR *)&doubled, (D3DVECTOR *)&g_ambient, 2.0f); return this->sub.scalePack((D3DVECTOR *)&doubled);
+	case 7: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction; return (DWORD)&g_sceneLighting.direction;
+	case 8: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE; return (DWORD)&g_sceneLighting.halfVector_MAYBE;
+	case 9: return this->sub.scalePack((D3DVECTOR *)&g_sceneLighting.diffuse);
+	case 10: vProd((D3DVECTOR *)&doubled, (D3DVECTOR *)&g_sceneLighting.ambient, 2.0f); return this->sub.scalePack((D3DVECTOR *)&doubled);
 	case 11: *(float *)outOrIndex = this->nearZ; break;
 	case 12: *(float *)outOrIndex = this->farZ; break;
 	case 13: *(float *)outOrIndex = this->focalLength; break;

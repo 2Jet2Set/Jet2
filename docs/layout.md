@@ -536,7 +536,8 @@ data note is read from the `data` rows of `match.py UNIT --json`.
 - A constant or string comes out with its first user, and a vtable with the first function that stores it, so vtables
   among constants show where constructors and destructors compiled. A class defined ahead of the code puts its vtable
   ahead of all of it, classes in definition order (MGameGL.cpp includes the surface classes' header where they stand,
-  and CPixelShader has a header of its own so that it follows CDeviceLights). Under `/Ob2` a plain destructor stores the
+  and CPixelShader has a header of its own so that it follows CDeviceLights; VertexFormat, a base of the buffers and of
+  the shader's declaration, has one so that the buffer classes stay ahead of CVertexShader). Under `/Ob2` a plain destructor stores the
   vtable at its own place (CPlayerHolder's vtable). A compiler-written `novtable` base constructor delays the derived
   vtable, so give the base an empty constructor and destructor.
 - Global data comes out last definition first, with each initializer's strings last first, ahead of the functions'

@@ -6,14 +6,14 @@ The shader objects of the graphics object (MGameGL.cpp): vertex shaders (CVertex
 #define CVERTEXSHADER_HPP
 
 #include <xtl.h>
+#include "VertexFormat.hpp"
 
 // An object at offset 4 of the shader (its first field is the shader handle): the members called
 // on it ignore this.
-struct VertexDeclaration {
+struct VertexDeclaration : VertexFormat {
 	DWORD handle;
 	VertexDeclaration() : handle(0) {}
 	HRESULT WriteVertexDeclaration(DWORD format, DWORD * out, DWORD streams);   // 0x00156190
-	DWORD   GetVertexSize(DWORD format);                                   // 0x001563A0
 };
 
 // Vtable 0x001E1220 (a vertex shader), created by CreateVertexShader (CMGameGL slot 0xDC). The device

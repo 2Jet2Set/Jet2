@@ -570,15 +570,7 @@ float g_shaderProduct[16] = { 0 };
 // Address: 0x00264C60
 __declspec(align(32)) float g_shaderConstants[16] = { 0 };
 // Address: 0x00264CA0
-D3DLIGHT8 g_sceneLight = { (D3DLIGHTTYPE)0 };
-// Address: 0x00264D08
-D3DVECTOR4 g_lightDirection = { 0 };
-// Address: 0x00264D18
-D3DVECTOR4 g_lightHalfVector_MAYBE = { 0 };
-// Address: 0x00264D28
-D3DCOLORVALUE g_diffuseLightRGB = { 0 };
-// Address: 0x00264D38
-D3DVECTOR4 g_ambient = { 0 };
+SceneLighting g_sceneLighting = { { (D3DLIGHTTYPE)0 } };
 // Address: 0x00264D48
 D3DMATERIAL8 * g_material = 0;
 // Address: 0x00264D4C
