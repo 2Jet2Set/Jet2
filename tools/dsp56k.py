@@ -564,8 +564,8 @@ def dec_rnd(f, ctx):
 
 
 def enc_rnd(f, text, ctx):
-    m = re.fullmatch(r'\(r([0-7])\s*([-+])(.+)\)', text.lower())
-    if not m or m.group(3) in REG6_IN or m.group(3).startswith('>'):
+    m = re.fullmatch(r'\(r([0-7])\s*([-+])(.+)\)', text, re.IGNORECASE)
+    if not m or m.group(3).lower() in REG6_IN or m.group(3).startswith('>'):
         return None
     v = value_of(m.group(2) + m.group(3), ctx) or 0
     if not fits_signed(v, 7):
@@ -583,8 +583,8 @@ def dec_rnl(f, ctx):
 
 
 def enc_rnl(f, text, ctx):
-    m = re.fullmatch(r'\(r([0-7])\s*([-+])(>?)(.+)\)', text.lower())
-    if not m or m.group(4) in REG6_IN:
+    m = re.fullmatch(r'\(r([0-7])\s*([-+])(>?)(.+)\)', text, re.IGNORECASE)
+    if not m or m.group(4).lower() in REG6_IN:
         return None
     v = value_of(m.group(2) + m.group(4), ctx) or 0
     ctx.ext = v & 0xFFFFFF

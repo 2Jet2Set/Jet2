@@ -1,23 +1,51 @@
-Sub0180	equ	$180
+; Program 4, the third pass: it quantises the mantissas and packs the block into the frame (the sync
+; information and BSI on the first block, the auxiliary bits and crc2 on the last), keeps the CRCs and sends the
+; words to the output.
+
+	include	'AC3Encoder.inc'
+
+Syncword	equ	$0
+Bit	equ	$1
+Count3	equ	$2		; mantissas waiting in each group
+Count5	equ	$3
+Count11	equ	$4
+Pending3	equ	$5
+Pending5	equ	$8
+Pending11	equ	$B
+Slot3	equ	$D		; where each group's word goes
+Slot5	equ	$E
+Slot11	equ	$F
+Zero	equ	$10
+Result	equ	$11
+Field	equ	$1E
+Preamble	equ	$1F
+BlockArg	equ	$FB
+SavedBlock	equ	$FD
+SavedWords	equ	$FE
+SavedOutput	equ	$FF
+Mantissas	equ	$100
+LfeMantissas	equ	$489
+Baps	equ	$7B0
+
 	org	p:$300
-	dc	$D01B40		; add x0,a x0,x:(r3)+ y:(r4)+n4,y0
-	dc	$0006D3
-	dc	$040150		; lua (r1+5),r0
-	dc	$0FC6ED		; jsnr $6ED
-Entry0304
-	move    x0,x:$FB
+	dc	$D01B40		; a program
+	dc	$0006D3		; its length in words
+	dc	$040150		; program 4
+	dc	$0FC6ED		; makes the words sum to zero
+PackingPass
+	move    x0,x:BlockArg
 	tst     b
-	beq     L030A
-	bsr     Sub09C8
-L030A
-	bsr     Sub0976
-	move    x:$FB,b
-	tst     b               #>$1F,r0
-	bne     L0322
+	beq     _load
+	bsr     AllocFrame
+_load
+	bsr     LoadMantissas
+	move    x:BlockArg,b
+	tst     b               #>Preamble,r0
+	bne     _carry
 	move    #$0,x0
-	move    x0,x:$B4F
-	move    x0,x:$B50
-	move    #$F87200,x0
+	move    x0,x:CarryOn_MAYBE
+	move    x0,x:CarryWord_MAYBE
+	move    #$F87200,x0		; the IEC 61937 burst preamble: Pa, Pb, Pc (AC-3) and Pd
 	move    x0,x:(r0)+
 	move    #$4E1F00,x0
 	move    x0,x:(r0)+
@@ -25,149 +53,149 @@ L030A
 	move    x0,x:(r0)+
 	move    #>$500000,x0
 	move    x0,x:(r0)+
-L0322
-	move    x:$B4F,a
-	tst     a               x:$B50,x0
-	beq     L0328
+_carry
+	move    x:CarryOn_MAYBE,a
+	tst     a               x:CarryWord_MAYBE,x0
+	beq     _pack
 	move    x0,x:(r0)+
-L0328
+_pack
 	move    #$10,b
-	bsr     Sub04D0
+	bsr     PackBlock
 	move    #>$0,x0
 	cmp     x0,a
-L032F
-	bgt     L032F
+_hang
+	bgt     _hang
 	move    (r0)+
 	move    x:(r0)+,a
-	move    x:$FB,b
+	move    x:BlockArg,b
 	tst     b               #$4,x0
 	add     x0,a            ifeq
-	move    x:$B4F,b
+	move    x:CarryOn_MAYBE,b
 	tst     b               #$1,x0
 	add     x0,a            ifne
 	move    #$0,x0
 	move    #$0,x1
-	move    #>$1F,r0
-	brclr   #0,a1,L0347
+	move    #>Preamble,r0
+	brclr   #0,a1,_keep
 	bclr    #0,a1
 	move    a1,n0
 	move    #$1,x0
 	move    x:(r0+n0),x1
-L0347
-	move    x0,x:$B4F
-	move    x1,x:$B50
+_keep
+	move    x0,x:CarryOn_MAYBE
+	move    x1,x:CarryWord_MAYBE
 	move    a1,x0
-	move    x:$FB,a
-	bsr     Sub0984
+	move    x:BlockArg,a
+	bsr     SendBlock
 	rts
-Dead0351
+PackRawFields
 	tfr     x1,a            #$10,y0
 	move    n0,y1
-	dor     n1,L035F
+	dor     n1,_done
 	sub     y1,b            x:(r1)+,a0
-	bgt     L035E
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L035E
+_fits
 	asl     y1,a,a
-L035F
+_done
 	move    a1,x1
 	rts
-Sub0361
+PackRawField
 	tfr     x1,a            #$10,y0
 	move    n0,y1
 	sub     y1,b            x:(r1)+,a0
-	bgt     L036C
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L036C
+_fits
 	asl     y1,a,a
 	move    a1,x1
 	rts
-Sub036F
+PackFieldsX
 	move    #$10,y0
 	move    n0,y1
-	dor     n1,L0380
+	dor     n1,_done
 	move    x:(r1)+,a
 	asr     y1,a,a
 	sub     y1,b            x1,a1
-	bgt     L037E
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L037E
+_fits
 	asl     y1,a,a
 	move    a1,x1
-L0380
+_done
 	rts
-Sub0381
+PackFieldsY
 	move    #$10,y0
 	move    n0,y1
-	dor     n1,L0392
+	dor     n1,_done
 	move    y:(r1)+,a
 	asr     y1,a,a
 	sub     y1,b            x1,a1
-	bgt     L0390
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L0390
+_fits
 	asl     y1,a,a
 	move    a1,x1
-L0392
+_done
 	rts
-Sub0393
+PackFieldX
 	move    #$10,y0
 	move    n0,y1
 	move    x:(r1)+,a
 	asr     y1,a,a
 	sub     y1,b            x1,a1
-	bgt     L03A0
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L03A0
+_fits
 	asl     y1,a,a
 	move    a1,x1
 	rts
-Sub03A3
+PackFieldY
 	move    #$10,y0
 	move    n0,y1
 	move    y:(r1)+,a
 	asr     y1,a,a
 	sub     y1,b            x1,a1
-	bgt     L03B0
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L03B0
+_fits
 	asl     y1,a,a
 	move    a1,x1
 	rts
-Sub03B3
-	move    #$D12,r1
+UpdateCrc
+	move    #CrcTable,r1
 	move    #$FF,y0
-	dor     n0,L03C6
+	dor     n0,_done
 	asr     #8,b,a
 	and     y0,a
 	move    x:(r0)+,b0
@@ -181,16 +209,16 @@ Sub03B3
 	asl     #8,b,b
 	move    y:(r1+n1),x0
 	eor     x0,b
-L03C6
+_done
 	lsl     #8,b
 	move    b1,a
 	asr     #8,a,b
 	rts
-Sub03CA
-	clr     b               #$E12,r1
+UpdateCrcBackward
+	clr     b               #CrcReverseTable,r1
 	move    #$FF,y0
 	move    (r0)+n0
-	dor     n0,L03DD
+	dor     n0,_done
 	and     y0,b            b1,a
 	move    x:-(r0),x0
 	move    b1,n1
@@ -203,228 +231,232 @@ Sub03CA
 	lsr     #8,b
 	move    y:(r1+n1),x0
 	eor     x0,b
-L03DD
+_done
 	lsl     #8,b
 	move    b1,a
 	asr     #8,a,b
 	rts
-	dc	Sub0479
-	dc	Sub03FA
-	dc	Sub0417
-	dc	Sub0434
-	dc	Sub043B
-	dc	Sub0454
-	dc	Sub045B
-	dc	Sub045E
-	dc	Sub0461
-	dc	Sub0464
-	dc	Sub0467
-	dc	Sub046A
-	dc	Sub046D
-	dc	Sub0470
-	dc	Sub0473
-	dc	Sub0476
-Sub03F1
-	move    #$3E1,n4
-	dor     n0,L047A
+; The quantizer of each bap
+Quantizers
+	dc	StoreMantissa
+	dc	QuantizeBap1
+	dc	QuantizeBap2
+	dc	QuantizeBap3
+	dc	QuantizeBap4
+	dc	QuantizeBap5
+	dc	QuantizeBap6
+	dc	QuantizeBap7
+	dc	QuantizeBap8
+	dc	QuantizeBap9
+	dc	QuantizeBap10
+	dc	QuantizeBap11
+	dc	QuantizeBap12
+	dc	QuantizeBap13
+	dc	QuantizeBap14
+	dc	QuantizeBap15
+QuantizeMantissas
+	move    #Quantizers,n4
+	dor     n0,QuantizeLoopEnd
 	move    x:(r5)+,r4
 	move    x:(r0),a
 	movem   p:(r4+n4),r6
 	move    a1,x1
 	jmp     (r6)
-Sub03FA
+QuantizeBap1
 	move    #$3,x0
-	mpy     x1,x0,a         #>$5,r2
-	add     x0,a            x:>$2,n2
+	mpy     x1,x0,a         #>Pending3,r2
+	add     x0,a            x:>Count3,n2
 	asr     a               n2,b
 	tst     b               #$1,n1
 	move    a1,x:(r2+n2)
-	bne     L0407
-	move    r0,x:>$D
-	bra     L0414
-L0407
-	move    #$D0A,r6
+	bne     _group
+	move    r0,x:>Slot3
+	bra     _next
+_group
+	move    #Group3,r6
 	move    n1,x0
 	cmp     x0,b            #$2,n1
-	beq     L0414
+	beq     _next
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
 	mac     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$D,r6
+	mac     y0,x0,a         x:>Slot3,r6
 	asl     #18,a,a
 	move    #$0,n1
 	move    a0,x:(r6)
-L0414
-	clr     a               n1,x:>$2
-	bra     Sub0479
-Sub0417
+_next
+	clr     a               n1,x:>Count3
+	bra     StoreMantissa
+QuantizeBap2
 	move    #$5,x0
-	mpy     x1,x0,a         #>$8,r2
-	add     x0,a            x:>$3,n2
+	mpy     x1,x0,a         #>Pending5,r2
+	add     x0,a            x:>Count5,n2
 	asr     a               n2,b
 	tst     b               #$1,n1
 	move    a1,x:(r2+n2)
-	bne     L0424
-	move    r0,x:>$E
-	bra     L0431
-L0424
-	move    #$D0D,r6
+	bne     _group
+	move    r0,x:>Slot5
+	bra     _next
+_group
+	move    #Group5,r6
 	move    n1,x0
 	cmp     x0,b            #$2,n1
-	beq     L0431
+	beq     _next
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
 	mac     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$E,r6
+	mac     y0,x0,a         x:>Slot5,r6
 	asl     #16,a,a
 	move    #$0,n1
 	move    a0,x:(r6)
-L0431
-	clr     a               n1,x:>$3
-	bra     Sub0479
-Sub0434
+_next
+	clr     a               n1,x:>Count5
+	bra     StoreMantissa
+QuantizeBap3
 	move    #$7,x0
 	mpy     x1,x0,a
 	add     x0,a
 	asl     #28,a,a
 	asr     #8,a,a
-	bra     Sub0479
-Sub043B
+	bra     StoreMantissa
+QuantizeBap4
 	move    #$B,x0
-	mpy     x1,x0,a         #>$B,r2
-	add     x0,a            x:>$4,n2
+	mpy     x1,x0,a         #>Pending11,r2
+	add     x0,a            x:>Count11,n2
 	asr     a               n2,b
 	tst     b               #$1,n1
-	move    #$D10,r6
+	move    #Group11,r6
 	move    a1,x:(r2+n2)
-	bne     L044A
-	move    r0,x:>$F
-	bra     L0451
-L044A
+	bne     _group
+	move    r0,x:>Slot11
+	bra     _next
+_group
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$F,r6
+	mac     y0,x0,a         x:>Slot11,r6
 	asl     #16,a,a
 	move    #$0,n1
 	move    a0,x:(r6)
-L0451
-	clr     a               n1,x:>$4
-	bra     Sub0479
-Sub0454
+_next
+	clr     a               n1,x:>Count11
+	bra     StoreMantissa
+QuantizeBap5
 	move    #$F,x0
 	mpy     x1,x0,a
 	add     x0,a
 	asl     #27,a,a
 	asr     #8,a,a
-	bra     Sub0479
-Sub045B
+	bra     StoreMantissa
+QuantizeBap6
 	move    #>$40000,a
-	bra     L0478
-Sub045E
+	bra     RoundMantissa
+QuantizeBap7
 	move    #>$20000,a
-	bra     L0478
-Sub0461
+	bra     RoundMantissa
+QuantizeBap8
 	move    #>$10000,a
-	bra     L0478
-Sub0464
+	bra     RoundMantissa
+QuantizeBap9
 	move    #$8000,a
-	bra     L0478
-Sub0467
+	bra     RoundMantissa
+QuantizeBap10
 	move    #$4000,a
-	bra     L0478
-Sub046A
+	bra     RoundMantissa
+QuantizeBap11
 	move    #$2000,a
-	bra     L0478
-Sub046D
+	bra     RoundMantissa
+QuantizeBap12
 	move    #$1000,a
-	bra     L0478
-Sub0470
+	bra     RoundMantissa
+QuantizeBap13
 	move    #$800,a
-	bra     L0478
-Sub0473
+	bra     RoundMantissa
+QuantizeBap14
 	move    #$400,a
-	bra     L0478
-Sub0476
+	bra     RoundMantissa
+QuantizeBap15
 	move    #$100,a
-L0478
+RoundMantissa
 	add     x1,a
-Sub0479
+StoreMantissa
 	move    a,x:(r0)+
-L047A
+QuantizeLoopEnd
 	rts
-	dc	Sub04C6
-	dc	Sub04B2
-	dc	Sub04A8
-	dc	Sub04BB
-	dc	Sub049E
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-	dc	Sub04BB
-Sub048B
-	move    x:$B55,r2
-	movec   x:$B47,m2
-	move    x:$B56,a
-	move    x:$B57,x1
+; The packer of each bap: the grouped ones pack a word for every two or three mantissas
+Packers
+	dc	NextMantissa
+	dc	PackBap1
+	dc	PackBap2
+	dc	PackMantissa
+	dc	PackBap4
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+	dc	PackMantissa
+PackMantissas
+	move    x:PackPtr,r2
+	movec   x:OutputModifier,m2
+	move    x:PackWord,a
+	move    x:PackRoom,x1
 	move    #$10,y0
-	move    #$47B,n4
-	dor     n0,L04C7
+	move    #Packers,n4
+	dor     n0,PackLoopEnd
 	move    x:(r5)+,r4
 	movem   p:(r4+n4),r6
-	move    y:(r4+3322),y1
+	move    y:(r4+BapBits),y1
 	jmp     (r6)
-Sub049E
-	move    x:>$4,b
+PackBap4
+	move    x:>Count11,b
 	sub     #$1,b
-	move    b1,x:>$4
-	bne     Sub04C6
+	move    b1,x:>Count11
+	bne     NextMantissa
 	move    #$2,n1
-	move    n1,x:>$4
-	bra     Sub04BB
-Sub04A8
-	move    x:>$3,b
+	move    n1,x:>Count11
+	bra     PackMantissa
+PackBap2
+	move    x:>Count5,b
 	sub     #$1,b
-	move    b1,x:>$3
-	bne     Sub04C6
+	move    b1,x:>Count5
+	bne     NextMantissa
 	move    #$3,n1
-	move    n1,x:>$3
-	bra     Sub04BB
-Sub04B2
-	move    x:>$2,b
+	move    n1,x:>Count5
+	bra     PackMantissa
+PackBap1
+	move    x:>Count3,b
 	sub     #$1,b
-	move    b1,x:>$2
-	bne     Sub04C6
+	move    b1,x:>Count3
+	bne     NextMantissa
 	move    #$3,n1
-	move    n1,x:>$2
-Sub04BB
+	move    n1,x:>Count3
+PackMantissa
 	tfr     x1,b
 	sub     y1,b            x:(r0),a0
-	bgt     L04C4
+	bgt     _fits
 	add     y1,b            b,x0
 	asl     b1,a,a
 	lsl     #8,a
 	tfr     x0,b            b,x0
 	add     y0,b            a1,x:(r2)+
 	asr     x0,a,a
-L04C4
+_fits
 	asl     y1,a,a
 	move    b1,x1
-Sub04C6
+NextMantissa
 	move    (r0)+
-L04C7
-	move    a1,x:$B56
-	move    x1,x:$B57
-	move    r2,x:$B55
+PackLoopEnd
+	move    a1,x:PackWord
+	move    x1,x:PackRoom
+	move    r2,x:PackPtr
 	movec   #$FFFF,m2
 	rts
-Sub04D0
+PackBlock
 	movec   #$FFFFFF,m0
 	movec   m0,m1
 	movec   m0,m2
@@ -434,81 +466,81 @@ Sub04D0
 	andi    #$F3,mr
 	move    #>$0,x0
 	cmp     x0,b
-	beq     L04E7
+	beq     _init
 	move    #$10,x0
 	cmp     x0,b
-	beq     >L04EE
+	beq     >_block
 	move    #$0,r0
 	move    #>$0,a
 	move    #$FFFFFF,b
 	rts
-L04E7
+_init
 	clr     a
 	move    #$0,r0
 	move    #>$0,a
-	move    #$608,b
+	move    #$608,b		; the words of state the encoder needs
 	rts
-L04EE
-	move    x:$B96,a
+_block
+	move    x:Error,a
 	tst     a
-	bgt     L0529
-	move    r0,x:$B45
-	move    r0,x:$B55
-	move    #$7B0,x1
-	move    x1,x:$B72
-	move    x:$B40,a
+	bgt     _result
+	move    r0,x:OutputBuffer
+	move    r0,x:PackPtr
+	move    #Baps,x1
+	move    x1,x:BapPtr
+	move    x:Block,a
 	tst     a               #$0,x0
-	bne     L0506
-	move    x0,x:$B56
-	move    x0,x:$B57
-	move    x0,x:$B9D
-	bsr     >Sub0590
-L0506
-	bsr     Sub062F
-	bsr     Sub06A6
-	bsr     Sub0870
-	move    x:$B40,a
+	bne     _audblk
+	move    x0,x:PackWord
+	move    x0,x:PackRoom
+	move    x0,x:FrameBits
+	bsr     >PackSyncAndBsi
+_audblk
+	bsr     QuantizeAll
+	bsr     PackAudioBlock
+	bsr     PackAllMantissas
+	move    x:Block,a
 	cmp     #$5,a
-	bne     L0512
-	bsr     Sub08A3
-L0512
-	move    x:$B55,a
-	move    x:$B45,x0
+	bne     _crc
+	bsr     PackFrameEnd
+_crc
+	move    x:PackPtr,a
+	move    x:OutputBuffer,x0
 	sub     x0,a
-	move    a1,x:$B58
-	bsr     Sub08E9
-	move    x:$B40,a
+	move    a1,x:BlockWords
+	bsr     UpdateFrameCrc
+	move    x:Block,a
 	cmp     #$5,a
-	beq     L0529
-	move    x:$B58,x0
+	beq     _result
+	move    x:BlockWords,x0
 	move    #$10,x1
-	mpy     x1,x0,a         x:$B9D,x0
+	mpy     x1,x0,a         x:FrameBits,x0
 	asl     #23,a,a
 	add     x0,a
-	move    a,x:$B9D
-L0529
-	bsr     >Sub0531
+	move    a,x:FrameBits
+_result
+	bsr     >DescribeResult_MAYBE
 	rts
-Dead052C
+SetZeroWord_MAYBE
 	move    #$100,x0
-	move    x0,x:>$10
+	move    x0,x:>Zero
 	rts
-Sub0531
-	move    x:$B96,a
+DescribeResult_MAYBE
+	move    x:Error,a
 	tst     a
-	ble     L053B
-	clr     a               x:$B45,x0
-	move    x0,x:$B55
-	move    a1,x:$B9A
-L053B
-	move    #>$11,r0
+	ble     _fill
+	clr     a               x:OutputBuffer,x0
+	move    x0,x:PackPtr
+	move    a1,x:FrameWords
+_fill
+	move    #>Result,r0
 	move    #$D,x0
 	move    x0,x:(r0)+
-	move    x:$B55,a
-	move    x:$B45,x0
+	move    x:PackPtr,a
+	move    x:OutputBuffer,x0
 	sub     x0,a
 	move    a1,x:(r0)+
-	move    x:$B55,x0
+	move    x:PackPtr,x0
 	move    x0,x:(r0)+
 	move    #$0,x0
 	move    x0,x:(r0)+
@@ -516,8 +548,8 @@ L053B
 	move    x0,x:(r0)+
 	move    x0,x:(r0)+
 	clr     a               #$9,x0
-	move    x0,x:>$1E
-	move    x:>$1E,x0
+	move    x0,x:>Field
+	move    x:>Field,x0
 	insert  #$4018,x0,a
 	move    a1,x:(r0)+
 	move    #$0,x0
@@ -532,30 +564,30 @@ L053B
 	move    b1,x0
 	insert  #$8018,x0,a
 	move    a1,x:(r0)+
-	clr     a               x:$B7D,b
+	clr     a               x:Acmod,b
 	tst     b               #$80,x1
-	bne     L0570
+	bne     _second
 	clr     b
 	asr     #16,b,b
 	add     x1,b
 	move    b1,x0
 	insert  #$8020,x0,a
-L0570
+_second
 	clr     b
 	asr     #16,b,b
 	add     x1,b
 	move    b1,x0
 	insert  #$8018,x0,a
 	move    a1,x:(r0)+
-	clr     a               x:$B7D,b
+	clr     a               x:Acmod,b
 	tst     b
-	bne     L0581
+	bne     _third
 	clr     b
 	asr     #16,b,b
 	add     x1,b
 	move    b1,x0
 	insert  #$8020,x0,a
-L0581
+_third
 	asr     #16,b,b
 	add     x1,b
 	move    b1,x0
@@ -563,843 +595,843 @@ L0581
 	move    a1,x:(r0)+
 	clr     a
 	move    a1,x:(r0)+
-	move    #>$11,r0
-	move    x:$B96,a
+	move    #>Result,r0
+	move    x:Error,a
 	move    #$608,b
 	rts
-Sub0590
-	move    x:$B45,r2
-	movec   x:$B47,m2
+PackSyncAndBsi
+	move    x:OutputBuffer,r2
+	movec   x:OutputModifier,m2
 	move    #$10,b
 	move    #$0,x1
-	move    #$B77,x0
-	move    x0,x:>$0
+	move    #$B77,x0		; the sync word
+	move    x0,x:>Syncword
 	move    #>$0,x0
-	move    x0,x:$B54
-	move    #>$0,r1
+	move    x0,x:Crc1Field
+	move    #>Syncword,r1
 	move    #$10,n0
-	jsr     Sub0393
-	move    #$B54,r1
+	jsr     PackFieldX
+	move    #Crc1Field,r1
 	move    #$10,n0
-	jsr     Sub0393
-	move    #$B7B,r1
+	jsr     PackFieldX
+	move    #Fscod,r1
 	move    #$2,n0
-	jsr     Sub0393
-	move    #$B7C,r1
+	jsr     PackFieldX
+	move    #Frmsizecod,r1
 	move    #$6,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$4,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$5,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$3,n0
-	jsr     Sub0393
-	move    #$B7D,r1
+	jsr     PackFieldX
+	move    #Acmod,r1
 	move    #$3,n0
-	jsr     Sub0393
-	move    x:$B7D,a
+	jsr     PackFieldX
+	move    x:Acmod,a
 	cmp     #$1,a
-	beq     L05CE
+	beq     _surmixlev
 	and     #$1,a
-	beq     L05CE
+	beq     _surmixlev
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
-L05CE
-	move    x:$B7D,a
+	jsr     PackFieldX
+_surmixlev
+	move    x:Acmod,a
 	and     #$4,a
-	beq     L05D9
+	beq     _dsurmod
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
-L05D9
-	move    x:$B7D,a
+	jsr     PackFieldX
+_dsurmod
+	move    x:Acmod,a
 	cmp     #$2,a
-	bne     L05E1
-	move    #$B4E,r1
+	bne     _lfeon
+	move    #Dsurmod,r1
 	move    #$2,n0
-	jsr     Sub0393
-L05E1
-	move    #$B7E,r1
+	jsr     PackFieldX
+_lfeon
+	move    #Lfeon,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    #$B49,r1
+	jsr     PackFieldX
+	move    #Dialnorm,r1
 	move    #$5,n0
-	jsr     Sub0393
-	move    #$B4C,r1
+	jsr     PackFieldX
+	move    #Compre,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    x:$B4C,a
+	jsr     PackFieldX
+	move    x:Compre,a
 	tst     a
-	beq     L05F5
-	move    #$B4D,r1
+	beq     _flags
+	move    #Compr,r1
 	move    #$8,n0
-	jsr     Sub0393
-L05F5
+	jsr     PackFieldX
+_flags
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$0,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$1,a0
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	clr     a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	clr     a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	clr     a
-	move    a0,x:>$1E
-	move    #>$1E,r1
+	move    a0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    x1,x:$B56
-	move    b,x:$B57
-	move    r2,x:$B55
+	jsr     PackFieldX
+	move    x1,x:PackWord
+	move    b,x:PackRoom
+	move    r2,x:PackPtr
 	movec   #$FFFF,m2
 	rts
-Sub062F
+QuantizeAll
 	clr     a
-	move    a,x:>$2
-	move    a,x:>$3
-	move    a,x:>$4
+	move    a,x:>Count3
+	move    a,x:>Count5
+	move    a,x:>Count11
 	move    #$0,r6
-	move    x:$B97,x0
-	dor     x0,L0657
-	move    #$BA5,a
+	move    x:Nfchans,x0
+	dor     x0,_lfe
+	move    #Endmant,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r0
 	move    x:(r0),n0
 	move    r6,x0
 	move    #$B5,y0
-	mpy     y0,x0,a         #$100,x0
+	mpy     y0,x0,a         #Mantissas,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    r6,x0
 	move    #$B5,y0
-	mpy     y0,x0,a         x:$B72,x0
+	mpy     y0,x0,a         x:BapPtr,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r5
-	move    r6,x:$B41
-	jsr     Sub03F1
-	move    x:$B41,r6
+	move    r6,x:Channel
+	jsr     QuantizeMantissas
+	move    x:Channel,r6
 	move    (r6)+
-L0657
-	move    x:$B7E,a
+_lfe
+	move    x:Lfeon,a
 	tst     a
-	beq     L0661
+	beq     _flush3
 	move    #$7,n0
-	move    #$489,r0
-	move    #$B39,r5
-	jsr     Sub03F1
-L0661
-	move    x:>$2,b
+	move    #LfeMantissas,r0
+	move    #LfeBap,r5
+	jsr     QuantizeMantissas
+_flush3
+	move    x:>Count3,b
 	tst     b
-	beq     L0678
-	move    #>$5,r2
-	move    #$D0A,r6
+	beq     _flush5
+	move    #>Pending3,r2
+	move    #Group3,r6
 	move    r2,a
 	add     b,a             #$1,x0
 	sub     #$3,b
 	neg     b               a,r0
-	dor     b1,L0671
+	dor     b1,_group3
 	move    x0,x:(r0)+
-L0671
+_group3
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
 	mac     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$D,r6
+	mac     y0,x0,a         x:>Slot3,r6
 	asl     #18,a,a
 	move    a0,x:(r6)
-L0678
-	move    x:>$3,b
+_flush5
+	move    x:>Count5,b
 	tst     b
-	beq     L068F
-	move    #>$8,r2
-	move    #$D0D,r6
+	beq     _flush11
+	move    #>Pending5,r2
+	move    #Group5,r6
 	move    r2,a
 	add     b,a             #$2,x0
 	sub     #$3,b
 	neg     b               a,r0
-	dor     b1,L0688
+	dor     b1,_group5
 	move    x0,x:(r0)+
-L0688
+_group5
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
 	mac     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$E,r6
+	mac     y0,x0,a         x:>Slot5,r6
 	asl     #16,a,a
 	move    a0,x:(r6)
-L068F
-	move    x:>$4,b
+_flush11
+	move    x:>Count11,b
 	tst     b
-	beq     L06A5
-	move    #>$B,r2
-	move    #$D10,r6
+	beq     _done
+	move    #>Pending11,r2
+	move    #Group11,r6
 	move    r2,a
 	add     b,a             #$5,x0
 	sub     #$2,b
 	neg     b               a,r0
-	dor     b1,L069F
+	dor     b1,_group11
 	move    x0,x:(r0)+
-L069F
+_group11
 	move    x:(r2)+,x0      y:(r6)+,y0
 	mpy     y0,x0,a         x:(r2)+,x0      y:(r6)+,y0
-	mac     y0,x0,a         x:>$F,r6
+	mac     y0,x0,a         x:>Slot11,r6
 	asl     #16,a,a
 	move    a0,x:(r6)
-L06A5
+_done
 	rts
-Sub06A6
-	move    x:$B55,r2
-	movec   x:$B47,m2
-	move    x:$B57,b
-	move    x:$B56,x1
-	move    #$B7F,r1
-	move    x:$B97,n1
+PackAudioBlock
+	move    x:PackPtr,r2
+	movec   x:OutputModifier,m2
+	move    x:PackRoom,b
+	move    x:PackWord,x1
+	move    #Blksw,r1
+	move    x:Nfchans,n1
 	move    #$1,n0
-	jsr     Sub036F
-	move    #$B84,r1
-	move    x:$B97,n1
+	jsr     PackFieldsX
+	move    #Dithflag,r1
+	move    x:Nfchans,n1
 	move    #$1,n0
-	jsr     Sub036F
-	move    #$B4A,r1
+	jsr     PackFieldsX
+	move    #Dynrnge,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    x:$B4A,a
+	jsr     PackFieldX
+	move    x:Dynrnge,a
 	tst     a
-	beq     L06C6
-	move    #$B4B,r1
+	beq     _cplstre
+	move    #Dynrng,r1
 	move    #$8,n0
-	jsr     Sub0393
-L06C6
+	jsr     PackFieldX
+_cplstre
 	clr     a
-	move    a,x:>$1E
-	move    #$B89,r1
+	move    a,x:>Field
+	move    #Cplstre,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    x:-(r1),a
 	tst     a
-	beq     L06D4
-	move    #>$1E,r1
+	beq     _rematrix
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
-L06D4
-	move    x:$B7D,a
+	jsr     PackFieldX
+_rematrix
+	move    x:Acmod,a
 	cmp     #>$2,a
-	bne     L06EA
+	bne     _expstr
 	move    #$10,x0
-	move    x0,x:>$1E
-	move    x:$B40,a
+	move    x0,x:>Field
+	move    x:Block,a
 	tst     a
-	bne     L06E6
-	move    #>$1E,r1
+	bne     _rematflg
+	move    #>Field,r1
 	move    #$5,n0
-	jsr     Sub0393
-	bra     L06EA
-L06E6
-	move    #>$1E,r1
+	jsr     PackFieldX
+	bra     _expstr
+_rematflg
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
-L06EA
-	move    #$B8A,r1
-	move    x:$B97,n1
+	jsr     PackFieldX
+_expstr
+	move    #Chexpstr,r1
+	move    x:Nfchans,n1
 	move    #$2,n0
-	jsr     Sub036F
-	move    x:$B7E,a
+	jsr     PackFieldsX
+	move    x:Lfeon,a
 	tst     a
-	beq     L06F8
-	move    #$B8F,r1
+	beq     _chbwcod
+	move    #Lfeexpstr,r1
 	move    #$1,n0
-	jsr     Sub0393
-L06F8
+	jsr     PackFieldX
+_chbwcod
 	move    #$0,r6
-	move    x:$B97,x0
-	dor     x0,L070D
-	move    #$B8A,a
+	move    x:Nfchans,x0
+	dor     x0,_exponents
+	move    #Chexpstr,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r1
 	move    x:(r1),a
 	tst     a
-	beq     L070C
-	move    #$BA0,a
+	beq     _nextChbwcod
+	move    #Chbwcod,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r1
 	move    #$6,n0
-	jsr     Sub0393
-L070C
+	jsr     PackFieldX
+_nextChbwcod
 	move    (r6)+
-L070D
+_exponents
 	move    #$0,r6
-	move    x:$B97,x0
-	dor     x0,L0734
-	move    #$B8A,a
+	move    x:Nfchans,x0
+	dor     x0,_lfeExps
+	move    #Chexpstr,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r1
 	move    x:(r1),a
 	tst     a
-	beq     L0733
+	beq     _nextExps
 	move    r6,x0
 	move    #$1F,y0
-	mpy     y0,x0,a         #>$0,x0
+	mpy     y0,x0,a         #>ExpGroups,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
 	move    #$4,n0
-	jsr     Sub03A3
-	move    #$B91,a
+	jsr     PackFieldY
+	move    #Ngrps,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r0
 	move    x:(r0),n1
 	move    #$7,n0
-	jsr     Sub0381
-	move    #$B61,a
+	jsr     PackFieldsY
+	move    #Gainrng,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r1
 	move    #$2,n0
-	jsr     Sub0393
-L0733
+	jsr     PackFieldX
+_nextExps
 	move    (r6)+
-L0734
-	move    x:$B7E,a
+_lfeExps
+	move    x:Lfeon,a
 	tst     a
-	beq     L0743
-	move    x:$B8F,a
+	beq     _baie
+	move    x:Lfeexpstr,a
 	tst     a
-	beq     L0743
-	move    #>$9B,r1
+	beq     _baie
+	move    #>LfeExpGroups,r1
 	move    #$4,n0
-	jsr     Sub03A3
+	jsr     PackFieldY
 	move    #$2,n1
 	move    #$7,n0
-	jsr     Sub0381
-L0743
-	move    #$B90,r1
+	jsr     PackFieldsY
+_baie
+	move    #Baie,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    x:-(r1),a
 	tst     a
-	beq     L0772
+	beq     _snroffste
 	move    #$2,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$1,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$1,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$2,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$2,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$7,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$3,n0
-	jsr     Sub0393
-L0772
-	move    #$B6F,r1
+	jsr     PackFieldX
+_snroffste
+	move    #Snroffste,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    x:-(r1),a
 	tst     a
-	beq     L07A2
-	move    #$B73,r1
+	beq     _deltbaie
+	move    #Csnroffst,r1
 	move    #$6,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$0,r6
-	move    x:$B97,x0
-	dor     x0,L0792
-	move    #$B74,a
+	move    x:Nfchans,x0
+	dor     x0,_lfeSnr
+	move    #Fsnroffst,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r1
 	move    #$4,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$4,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$3,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    (r6)+
-L0792
-	move    x:$B7E,a
+_lfeSnr
+	move    x:Lfeon,a
 	tst     a
-	beq     L07A2
-	move    #$B79,r1
+	beq     _deltbaie
+	move    #LfeFsnroffst,r1
 	move    #$4,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$4,a
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$3,n0
-	jsr     Sub0393
-L07A2
-	clr     a               #>$1E,r1
+	jsr     PackFieldX
+_deltbaie
+	clr     a               #>Field,r1
 	move    a,x:(r1)
 	move    #$1,n0
-	jsr     Sub0393
-	bra     L07A8
-L07A8
-	move    x:$B40,a
+	jsr     PackFieldX
+	bra     _skip
+_skip
+	move    x:Block,a
 	cmp     #$3,a
-	bne     L07E0
+	bne     _skiple
 	move    r2,a
-	move    x:$B45,x0
+	move    x:OutputBuffer,x0
 	sub     x0,a            #$10,y0
 	move    a,y1
 	move    b,a
 	neg     a               #$10,x0
 	add     x0,a
 	move    a,x0
-	mpy     y1,y0,a         x:$B9D,y1
+	mpy     y1,y0,a         x:FrameBits,y1
 	asl     #23,a,a
 	add     x0,a
-	add     y1,a            x:$B67,x0
+	add     y1,a            x:Skipl,x0
 	tfr     x0,a            a,y1
 	asl     #3,a,a
-	move    x:$B9E,a        a,y0
-	sub     y0,a            x:$B7A,x0
+	move    x:Crc1Bits,a        a,y0
+	sub     y0,a            x:MantissaBits,x0
 	sub     x0,a
 	sub     y1,a
 	tst     a
-	ble     L07E0
+	ble     _skiple
 	add     #$7,a
-	move    x:$B67,x0
+	move    x:Skipl,x0
 	asr     #3,a,a
 	tfr     x0,a            a,x0
 	add     x0,a
-	move    a,x:$B67
+	move    a,x:Skipl
 	cmp     #$1FF,a
-	ble     L07D3
+	ble     _grow
 	rts
-L07D3
-	move    x:$B71,a
+_grow
+	move    x:SideBits_MAYBE,a
 	tfr     x0,a            a,x0
 	asl     #3,a,a
 	tfr     x0,a            a,x0
 	add     x0,a
-	move    a,x:$B71
-	move    #$B6C,r0
+	move    a,x:SideBits_MAYBE
+	move    #BlockBits+4,r0
 	move    x:(r0),a
 	sub     x0,a
 	move    a,x:(r0)
-L07E0
-	move    #$B66,r1
+_skiple
+	move    #Skiple,r1
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    x:-(r1),a
 	tst     a
-	beq     L0867
-	move    #$B67,r1
+	beq     _done
+	move    #Skipl,r1
 	move    #$9,n0
-	jsr     Sub0393
-	move    x:$B70,a
+	jsr     PackFieldX
+	move    x:SideBytes_MAYBE,a
 	tst     a
-	ble     L084D
+	ble     _noSide
 	move    #$1,x0
-	move    x0,x:$B5B
-	clr     a               #>$1E,r1
+	move    x0,x:SkipCount
+	clr     a               #>Field,r1
 	move    a,x:(r1)
 	move    #$1,n0
-	jsr     Sub0393
+	jsr     PackFieldX
 	move    #$0,x0
-	move    x0,x:>$1E
-	move    #>$1E,r1
+	move    x0,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    x:$B5B,a
+	jsr     PackFieldX
+	move    x:SkipCount,a
 	add     #$1,a
-	move    a,x:$B5B
-	move    x:$B40,a
+	move    a,x:SkipCount
+	move    x:Block,a
 	cmp     #$3,a
-	bne     L0828
+	bne     _fill
 	move    #$0,x0
-	move    x0,x:>$1E
+	move    x0,x:>Field
 	move    b,a
 	cmp     #$10,a
-	beq     L0818
-	move    x:$B5B,x0
+	beq     _crc1Words
+	move    x:SkipCount,x0
 	add     x0,a
 	move    b,x0
-	move    a,x:$B5B
-	move    #>$1E,r1
+	move    a,x:SkipCount
+	move    #>Field,r1
 	move    x0,n0
-	jsr     Sub0393
-L0818
+	jsr     PackFieldX
+_crc1Words
 	move    r2,a
-	move    a,x:$B59
-	move    #>$1E,r1
+	move    a,x:Crc1Ptr_MAYBE
+	move    #>Field,r1
 	move    #$10,n0
-	jsr     Sub0393
-	move    #>$1E,r1
+	jsr     PackFieldX
+	move    #>Field,r1
 	move    #$10,n0
-	jsr     Sub0393
-	move    x:$B5B,a
+	jsr     PackFieldX
+	move    x:SkipCount,a
 	add     #$20,a
-	move    a,x:$B5B
-L0828
+	move    a,x:SkipCount
+_fill
 	move    #$0,x0
-	move    x0,x:>$1E
-	move    x:$B70,a
+	move    x0,x:>Field
+	move    x:SideBytes_MAYBE,a
 	asl     #3,a,a
-	move    x:$B5B,x0
+	move    x:SkipCount,x0
 	sub     x0,a
 	asr     #3,a,a
-	dor     a1,L083D
-	move    #>$1E,r1
+	dor     a1,_rest
+	move    #>Field,r1
 	move    #$8,n0
-	jsr     Sub0393
-	move    x:$B5B,a
+	jsr     PackFieldX
+	move    x:SkipCount,a
 	add     #$8,a
-	move    a,x:$B5B
-L083D
-	move    x:$B70,a
+	move    a,x:SkipCount
+_rest
+	move    x:SideBytes_MAYBE,a
 	asl     #3,a,a
-	move    x:$B5B,x0
+	move    x:SkipCount,x0
 	sub     x0,a
-	move    #>$1E,r1
+	move    #>Field,r1
 	move    a1,n0
-	jsr     Sub0393
-	move    x:$B67,a
-	move    x:$B70,x0
+	jsr     PackFieldX
+	move    x:Skipl,a
+	move    x:SideBytes_MAYBE,x0
 	sub     x0,a
-	bra     L085B
-L084D
-	move    x:$B67,a
+	bra     _pad
+_noSide
+	move    x:Skipl,a
 	tst     a               #$0,a
-	ble     L085B
+	ble     _pad
 	move    #$0,x0
-	move    x0,x:>$1E
-	move    #>$1E,r1
+	move    x0,x:>Field
+	move    #>Field,r1
 	move    #$8,n0
-	jsr     Sub0393
-	move    x:$B67,a
+	jsr     PackFieldX
+	move    x:Skipl,a
 	sub     #$1,a
-L085B
+_pad
 	tst     a
-	beq     L0867
-	dor     a1,L0867
+	beq     _done
+	dor     a1,_done
 	clr     a
-	move    a,x:>$10
-	move    #>$10,r1
+	move    a,x:>Zero
+	move    #>Zero,r1
 	move    #$8,n0
-	jsr     Sub0361
+	jsr     PackRawField
 	nop
-L0867
-	move    x1,x:$B56
-	move    b,x:$B57
-	move    r2,x:$B55
+_done
+	move    x1,x:PackWord
+	move    b,x:PackRoom
+	move    r2,x:PackPtr
 	movec   #$FFFF,m2
 	rts
-Sub0870
+PackAllMantissas
 	move    #$1,n1
-	move    n1,x:>$2
-	move    n1,x:>$3
-	move    n1,x:>$4
+	move    n1,x:>Count3
+	move    n1,x:>Count5
+	move    n1,x:>Count11
 	move    #$0,r6
-	move    x:$B97,x0
-	dor     x0,L0898
-	move    #$BA5,a
+	move    x:Nfchans,x0
+	dor     x0,_lfe
+	move    #Endmant,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r0
 	move    x:(r0),n0
 	move    r6,x0
 	move    #$B5,y0
-	mpy     y0,x0,a         #$100,x0
+	mpy     y0,x0,a         #Mantissas,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    r6,x0
 	move    #$B5,y0
-	mpy     y0,x0,a         x:$B72,x0
+	mpy     y0,x0,a         x:BapPtr,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r5
-	move    r6,x:$B41
-	jsr     Sub048B
-	move    x:$B41,r6
+	move    r6,x:Channel
+	jsr     PackMantissas
+	move    x:Channel,r6
 	move    (r6)+
-L0898
-	move    x:$B7E,a
+_lfe
+	move    x:Lfeon,a
 	tst     a
-	beq     L08A2
+	beq     _done
 	move    #$7,n0
-	move    #$489,r0
-	move    #$B39,r5
-	jsr     Sub048B
-L08A2
+	move    #LfeMantissas,r0
+	move    #LfeBap,r5
+	jsr     PackMantissas
+_done
 	rts
-Sub08A3
-	move    x:$B55,r2
-	movec   x:$B47,m2
-	move    x:$B57,b
-	move    x:$B56,x1
+PackFrameEnd
+	move    x:PackPtr,r2
+	movec   x:OutputModifier,m2
+	move    x:PackRoom,b
+	move    x:PackWord,x1
 	move    #$0,x0
-	move    x0,x:>$1E
-L08AE
-	move    x:$B6E,a
+	move    x0,x:>Field
+_aux
+	move    x:AuxBits_MAYBE,a
 	cmp     #$10,a
-	blt     L08BA
+	blt     _auxRest
 	sub     #$10,a
-	move    a1,x:$B6E
-	move    #>$1E,r1
+	move    a1,x:AuxBits_MAYBE
+	move    #>Field,r1
 	move    #$10,n0
-	jsr     Sub0393
-	bra     L08AE
-L08BA
+	jsr     PackFieldX
+	bra     _aux
+_auxRest
 	tst     a
-	beq     L08C0
-	move    #>$1E,r1
+	beq     _crc2
+	move    #>Field,r1
 	move    a1,n0
-	jsr     Sub0393
-L08C0
+	jsr     PackFieldX
+_crc2
 	clr     a
-	move    a,x:>$1
-	move    a,x:>$1E
-	move    #>$1E,r1
+	move    a,x:>Bit
+	move    a,x:>Field
+	move    #>Field,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    #>$1,r1
+	jsr     PackFieldX
+	move    #>Bit,r1
 	move    #$1,n0
-	jsr     Sub0393
-	move    #>$1E,r1
+	jsr     PackFieldX
+	move    #>Field,r1
 	move    #$10,n0
-	jsr     Sub0393
-	move    x1,x:$B56
-	move    b,x:$B57
-	move    r2,x:$B55
+	jsr     PackFieldX
+	move    x1,x:PackWord
+	move    b,x:PackRoom
+	move    r2,x:PackPtr
 	movec   #$FFFF,m2
-	move    x:$B55,a
-	move    x:$B45,x0
+	move    x:PackPtr,a
+	move    x:OutputBuffer,x0
 	sub     x0,a
 	move    a,x0
 	move    #$10,x1
 	mpy     x1,x0,a
 	asl     #23,a,a
-	move    x:$B9D,x0
+	move    x:FrameBits,x0
 	add     x0,a
-	move    a,x:$B9D
+	move    a,x:FrameBits
 	rts
-Sub08E9
-	move    x:$B40,a
+UpdateFrameCrc
+	move    x:Block,a
 	cmp     #$0,a
-	bne     L08FC
-	move    x:$B45,r0
+	bne     _block1
+	move    x:OutputBuffer,r0
 	move    (r0)+
-	movec   x:$B47,m0
-	move    x:$B58,a
+	movec   x:OutputModifier,m0
+	move    x:BlockWords,a
 	sub     #$1,a
 	clr     b               a,n0
-	jsr     Sub03B3
-	move    b1,x:$B5A
+	jsr     UpdateCrc
+	move    b1,x:Crc
 	movec   #$FFFF,m0
-	bra     L0975
-L08FC
+	bra     _done
+_block1
 	cmp     #$1,a
-	beq     L0900
+	beq     _middle
 	cmp     #$2,a
-	bne     L090E
-L0900
-	move    x:$B45,r0
-	movec   x:$B47,m0
-	clr     b               x:$B58,n0
-	move    x:$B5A,b1
-	jsr     Sub03B3
-	move    b1,x:$B5A
+	bne     _block3
+_middle
+	move    x:OutputBuffer,r0
+	movec   x:OutputModifier,m0
+	clr     b               x:BlockWords,n0
+	move    x:Crc,b1
+	jsr     UpdateCrc
+	move    b1,x:Crc
 	movec   #$FFFF,m0
-	bra     L0975
-L090E
+	bra     _done
+_block3
 	cmp     #$3,a
-	bne     L0951
-	move    x:$B59,a
-	move    x:$B45,x0
+	bne     _block4
+	move    x:Crc1Ptr_MAYBE,a
+	move    x:OutputBuffer,x0
 	sub     x0,a
 	add     #$1,a
 	move    a,n0
 	move    x0,r0
-	movec   x:$B47,m0
-	move    x:$B5A,b1
-	jsr     Sub03B3
+	movec   x:OutputModifier,m0
+	move    x:Crc,b1
+	jsr     UpdateCrc
 	lsl     #8,b
-	move    x:$B59,r1
+	move    x:Crc1Ptr_MAYBE,r1
 	move    b1,x:(r1)
 	asr     #8,b,b
-	move    x:$B9D,x0
+	move    x:FrameBits,x0
 	move    #$80000,x1
 	mpy     x1,x0,a
-	move    x:$B9B,x0
+	move    x:Crc1Words,x0
 	tfr     x0,a            a,x0
 	sub     x0,a
 	move    n0,x0
 	sub     x0,a
 	move    x0,n2
 	move    a,n0
-	move    x:$B59,a
+	move    x:Crc1Ptr_MAYBE,a
 	add     #$1,a
 	move    a,r0
-	jsr     Sub03CA
-	move    x:$B59,a
+	jsr     UpdateCrcBackward
+	move    x:Crc1Ptr_MAYBE,a
 	add     #$1,a
 	move    a,r0
 	lsl     #8,b
 	move    b1,x:(r0)
 	asr     #8,b,b
-	move    x:$B55,a
-	move    x:$B45,x0
+	move    x:PackPtr,a
+	move    x:OutputBuffer,x0
 	sub     x0,a
 	move    n2,x0
 	sub     x0,a
 	move    n0,x0
 	sub     x0,a
 	move    a,n0
-	move    x:$B45,a
+	move    x:OutputBuffer,a
 	add     x0,a
 	move    n2,x0
 	add     x0,a
 	move    a,r0
 	clr     b
-	jsr     Sub03B3
-	move    b1,x:$B5A
+	jsr     UpdateCrc
+	move    b1,x:Crc
 	movec   #$FFFF,m0
-	bra     L0975
-L0951
+	bra     _done
+_block4
 	cmp     #$4,a
-	bne     L0961
-	movec   x:$B47,m0
-	move    x:$B45,r0
-	move    x:$B58,n0
-	move    x:$B5A,b
-	jsr     Sub03B3
-	move    b1,x:$B5A
+	bne     _block5
+	movec   x:OutputModifier,m0
+	move    x:OutputBuffer,r0
+	move    x:BlockWords,n0
+	move    x:Crc,b
+	jsr     UpdateCrc
+	move    b1,x:Crc
 	movec   #$FFFF,m0
-	bra     L0975
-L0961
+	bra     _done
+_block5
 	cmp     #$5,a
-	bne     L0975
-	movec   x:$B47,m0
-	move    x:$B45,r0
-	move    x:$B58,n0
-	move    x:$B5A,b
-	jsr     Sub03B3
-	move    x:$B55,a
+	bne     _done
+	movec   x:OutputModifier,m0
+	move    x:OutputBuffer,r0
+	move    x:BlockWords,n0
+	move    x:Crc,b
+	jsr     UpdateCrc
+	move    x:PackPtr,a
 	sub     #$1,a
 	move    a,r0
 	lsl     #8,b
 	move    b1,x:(r0)
 	asr     #8,b,b
 	movec   #$FFFF,m0
-L0975
+_done
 	rts
-Sub0976
+LoadMantissas
 	move    #$12,a
 	move    #$1,b
 	move    #$390,n0
 	move    #$0,n1
-	move    #$100,r0
-	jsr     >Sub0180
+	move    #Mantissas,r0
+	jsr     >Loader
 	tst     a
-L0982
-	bne     L0982
+_hang
+	bne     _hang
 	rts
-Sub0984
-	move    a1,x:$FD
-	move    x0,x:$FE
-	move    r0,x:$FF
+SendBlock
+	move    a1,x:SavedBlock
+	move    x0,x:SavedWords
+	move    r0,x:SavedOutput
 	tst     a
-	bne     L099B
+	bne     _offset
 	move    #$C,a
 	move    #$5DA,n0
 	move    #$0,n1
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0994
-	bne     L0994
-	move    x:$FD,a
-	move    x:$FF,r0
-	move    x:$FE,x0
-L099B
+_padFailed
+	bne     _padFailed
+	move    x:SavedBlock,a
+	move    x:SavedOutput,r0
+	move    x:SavedWords,x0
+_offset
 	tst     a               #$5DA,x1
-	bne     L09A0
-	move    x1,x:$B48
-L09A0
+	bne     _send
+	move    x1,x:OutputOffset
+_send
 	move    x0,n0
-	move    x:$B48,a
+	move    x:OutputOffset,a
 	add     x0,a            a1,n1
-	move    a1,x:$B48
+	move    a1,x:OutputOffset
 	move    #$9,a
 	move    #$2,b
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L09AD
-	bne     L09AD
-	move    x:$FD,a
+_sendFailed
+	bne     _sendFailed
+	move    x:SavedBlock,a
 	cmp     #$5,a
-	bne     L09BA
+	bne     _save
 	move    #$C,a
 	move    #$122,n0
 	move    #$ADE,n1
-	jsr     >Sub0180
-L09BA
+	jsr     >Loader
+_save
 	move    #$16,a
 	move    #$2,b
 	move    #$0,n1
 	move    #>$80,n0
-	move    #$B40,r0
-	jsr     >Sub0180
+	move    #Block,r0
+	jsr     >Loader
 	tst     a
-L09C6
-	bne     L09C6
+_saveFailed
+	bne     _saveFailed
 	rts
-Sub09C8
+AllocFrame
 	move    #$16,a
 	move    #>$0,b
 	move    #>$80,n0
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L09D1
-	bne     L09D1
+_hang
+	bne     _hang
 	rts

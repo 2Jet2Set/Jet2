@@ -209,9 +209,23 @@ DirectSound carries two programs for the sound chip's signal processors, and bot
 Each 32-bit word holds one 24-bit instruction word in its low bits. The original uses the long form of an operand in
 many places where the short one would fit, and the source says so with `>`.
 
-What is open is the names. The labels are still numbered (`Sub0339`), and the stages of the AC-3 encoder can be
-named from what they compute, since AC-3 is a published standard (ATSC A/52): the transform, exponent extraction and
-strategy, bit allocation, mantissa quantisation, frame packing and the CRC, and the coefficient tables behind them.
+The sources name what the code does. The executives' frame loops, the loader's commands and DMA nodes and the
+processors' registers have names; the AC-3 encoder's stages are named after A/52 wherever the standard names them.
+Program 2 filters the input, detects transients, windows and transforms each channel (pre-twiddle, FFT,
+post-twiddle) and extracts the exponents and their strategy; program 3 groups the exponents and runs the bit
+allocation (the masking curve, the bap tables, the search for the SNR offset); program 4 quantises the mantissas,
+packs the frame and keeps both CRCs. Program 1 matrixes the channels into Dolby Surround through cascades of
+second-order filters, and programs 5 and 6 mix down to mono and stereo. Two include files hold what several programs
+share: `AC3Config.inc` the configuration's words by offset (the `DOLBY_CONFIG_TABLE` of `epdsp.cpp`), and
+`AC3Encoder.inc` the AC-3 passes' frame state in X memory and the constant tables they read from Y memory (the
+window, the transforms' twiddles, A/52's bit-allocation tables, the CRC tables). No program in the image loads
+those tables, so their names come from how the code reads them.
+
+The names ending `_MAYBE` are guesses: the timer registers and an interrupt enable, the Dolby Surround filters'
+rate code, the frame sizes table, and a few of the frame's state words (the output's size, the carried word, the
+auxiliary and side-information counts, where crc1 goes). The local labels inside a stage follow its control flow;
+program 2's exponent limiter, transient detector and FFT are the ones whose inner steps are named least closely.
+The DMA nodes of `DefaultExec` are still filled by numbered word offsets.
 `config/false-references.tsv` lists both programs, because many of their words read as addresses in the image.
 
 ## The library files against the libraries' objects

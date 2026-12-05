@@ -290,8 +290,9 @@ objects gave the linker, which is open ([The release link](open.md#the-release-l
   library's epdsp.obj holds them, and `gpdsp.cpp` defines the global processor's `DefaultExec`. Each table includes its
   words between its braces from `NAME.h`. A unit with `// Include: dsp` in its first 20 lines has those files made by
   the build: `tools/dsp56k.py` assembles `NAME.asm`, which lies beside the unit, into the folder `dsp` of the build
-  drive, and that unit's compile gets the folder as an include directory. The sources are no units of their own. The
-  compiler aligns each table on 8 bytes.
+  drive, and that unit's compile gets the folder as an include directory. The sources are no units of their own; what
+  several of them share is in `.inc` files beside them, which they `include`. The compiler aligns each table on 8
+  bytes.
 - **Duplicate definitions are errors.** There is no `/force`. If a name is left undefined, a stub object gives it a
   dword so the link can finish; `truth.py` reports it and `commit.py` refuses it.
 

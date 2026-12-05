@@ -1,130 +1,178 @@
-Sub0180	equ	$180
+; Program 2, the AC-3 encoder's first pass. For each coded channel of the block it reads the input, runs the
+; DC and bandwidth filters, detects transients (which pick the two short transforms over the long one), windows
+; the block with the previous one and transforms it (pre-twiddle, FFT, post-twiddle), then extracts the
+; exponents and chooses their strategy. The coefficients and exponents go to the scratch memory for the next
+; passes.
+
+	include	'AC3Encoder.inc'
+
+Coefs	equ	$180
+LfeCoefs	equ	$235
+LowpassOn	equ	$23D
+LfeLowpassOn	equ	$23E
+DcFilterOn	equ	$23F
+Bandwidth	equ	$240
+Exps	equ	$241
+LfeExps	equ	$2F6
+Samples	equ	$2FD
+Spectrum	equ	$3FD
+SpectrumEnd	equ	$4FC
+DcState	equ	$4FD
+LfeState	equ	$509
+LfeHistory	equ	$519
+BandwidthState	equ	$521
+BandwidthHistory	equ	$55D
+TransientState	equ	$57B
+PrevBlksw	equ	$5A3
+PrevPeak	equ	$5A8
+Segments	equ	$5AE
+PrevEnergy	equ	$608
+PrevAttack	equ	$60D
+Overlap	equ	$612
+Initialised	equ	$912
+InputIndex	equ	$913
+Peak	equ	$914
+Energy	equ	$91A
+Attack	equ	$926
+ShortBlocks	equ	$92B
+Descriptor	equ	$92C
+DsurmodWord	equ	$941
+ChannelOrder_MAYBE	equ	$947
+Inputs	equ	$94D
+InModifiers	equ	$953
+InSteps	equ	$959
+BlockArg	equ	$95F
+CodedChannel	equ	$960
+CodedCount	equ	$961
+ConfigPtr	equ	$962
+SavedChannel	equ	$963
+
 	org	p:$300
-	dc	$D01B40		; add x0,a x0,x:(r3)+ y:(r4)+n4,y0
-	dc	$000844
-	dc	$020150
-	dc	$72E809		; tfr a,b x:(r0+n0),n2
-Entry0304
-	move    x0,x:$95F
-	move    r0,x:$962
+	dc	$D01B40		; a program
+	dc	$000844		; its length in words
+	dc	$020150		; program 2
+	dc	$72E809		; makes the words sum to zero
+AnalysisPass
+	move    x0,x:BlockArg
+	move    r0,x:ConfigPtr
 	tst     b
-	beq     L0310
-	bsr     Sub0389
-	bsr     Sub0AC5
-	bsr     Sub0AFA
-	bra     L0314
-L0310
-	bsr     Sub0AD0
-	bsr     Sub0AEC
-L0314
-	bsr     Sub038D
-	move    x:$962,r2
-	move    #$FC2,r0
-	move    x:(r2+5),n0
+	beq     _restore
+	bsr     InitEncoder
+	bsr     AllocState
+	bsr     AllocSpectra
+	bra     _setup
+_restore
+	bsr     LoadState
+	bsr     LoadFrame
+_setup
+	bsr     BuildDescriptor
+	move    x:ConfigPtr,r2
+	move    #ChannelCounts,r0
+	move    x:(r2+CfgAcmod),n0
 	move    #$0,x0
-	move    x0,x:$960
+	move    x0,x:CodedChannel
 	move    y:(r0+n0),a
-	move    x:(r2+6),b
+	move    x:(r2+CfgLfeon),b
 	tst     b
-	beq     L0323
+	beq     _count
 	add     #$1,a
-L0323
-	move    a1,x:$961
-L0325
-	move    x:$960,x0
-	bsr     Sub03D9
-	bsr     Sub0339
-	move    x:$960,x0
-	bsr     Sub0B0F
-	move    x:$960,a
+_count
+	move    a1,x:CodedCount
+_channel
+	move    x:CodedChannel,x0
+	bsr     ReadChannel
+	bsr     RunEncoder
+	move    x:CodedChannel,x0
+	bsr     SaveChannel
+	move    x:CodedChannel,a
 	add     #$1,a
-	move    x:$961,x0
-	move    a1,x:$960
+	move    x:CodedCount,x0
+	move    a1,x:CodedChannel
 	cmp     x0,a
-	blt     L0325
-	bsr     Sub0ADE
+	blt     _channel
+	bsr     SaveState
 	rts
-Sub0339
-	move    x:$960,a
-	move    x:$95F,x0
+RunEncoder
+	move    x:CodedChannel,a
+	move    x:BlockArg,x0
 	insert  #$8020,x0,a
-	move    a1,x:$93D
-	move    x:$960,a
+	move    a1,x:Descriptor+17
+	move    x:CodedChannel,a
 	tst     a
-	bne     L037E
-	move    x:$962,r2
-	move    #$94D,r0
+	bne     _call
+	move    x:ConfigPtr,r2
+	move    #Inputs,r0
 	move    #$80,x0
-	dor     #$6,L034E
+	dor     #$6,_fields
 	move    x0,x:(r0)+
-L034E
-	move    x:(r2+5),a
-	move    x:(r2+6),x0
+_fields
+	move    x:(r2+CfgAcmod),a
+	move    x:(r2+CfgLfeon),x0
 	insert  #$101B,x0,a
-	move    a1,x:$930
+	move    a1,x:Descriptor+4
 	clr     a               #$12,x0
 	insert  #$5021,x0,a
-	move    a1,x:$934
-	move    x:(r2+8),a
-	move    x:(r2+11),x0
+	move    a1,x:Descriptor+8
+	move    x:(r2+CfgBandwidth),a
+	move    x:(r2+CfgDcFilter),x0
 	insert  #$1021,x0,a
-	move    x:(r2+10),x0
+	move    x:(r2+CfgLfeLowpass),x0
 	insert  #$1022,x0,a
-	move    x:(r2+9),x0
+	move    x:(r2+CfgLowpass),x0
 	insert  #$1023,x0,a
-	move    a1,x:$935
+	move    a1,x:Descriptor+9
 	clr     a
-	move    x:(r2+18),x0
+	move    x:(r2+CfgDsurmod),x0
 	insert  #$201A,x0,a
-	move    a1,x:$941
-	move    x:(r2+7),x0
-	move    x0,x:$942
+	move    a1,x:DsurmodWord
+	move    x:(r2+CfgDialnorm),x0
+	move    x0,x:DsurmodWord+1
 	clr     a
-	move    x:(r2+14),x0
+	move    x:(r2+CfgCompre),x0
 	insert  #$1018,x0,a
-	move    x:(r2+12),x0
+	move    x:(r2+CfgDynrnge),x0
 	insert  #$1019,x0,a
-	move    a1,x:$93E
-	move    x:(r2+15),x0
-	move    x0,x:$940
-	move    x:(r2+13),x0
-	move    x0,x:$93F
-L037E
-	clr     a               #$92C,r0
+	move    a1,x:Descriptor+18
+	move    x:(r2+CfgCompr),x0
+	move    x0,x:Descriptor+20
+	move    x:(r2+CfgDynrng),x0
+	move    x0,x:Descriptor+19
+_call
+	clr     a               #Descriptor,r0
 	move    #$10,b
-	bsr     Sub062B
+	bsr     EncodeBlock
 	move    #>$0,x0
 	cmp     x0,a
-L0387
-	bgt     L0387
+_hang
+	bgt     _hang
 	rts
-Sub0389
+InitEncoder
 	clr     b               #$0,r0
-	bsr     Sub062B
+	bsr     EncodeBlock
 	rts
-Sub038D
+BuildDescriptor
 	move    #$15,x0
-	move    x0,x:$92C
-	move    #$94D,x0
-	move    x0,x:$92D
-	move    #$959,x0
-	move    x0,x:$92E
-	move    #$953,x0
-	move    x0,x:$92F
+	move    x0,x:Descriptor
+	move    #Inputs,x0
+	move    x0,x:Descriptor+1
+	move    #InSteps,x0
+	move    x0,x:Descriptor+2
+	move    #InModifiers,x0
+	move    x0,x:Descriptor+3
 	move    #$FFFF,x0
-	move    x0,x:$933
-	move    #$941,x0
-	move    x0,x:$936
+	move    x0,x:Descriptor+7
+	move    #DsurmodWord,x0
+	move    x0,x:Descriptor+10
 	move    #$0,x0
-	move    x0,x:$931
-	move    x0,x:$932
-	move    x0,x:$937
-	move    x0,x:$938
-	move    x0,x:$939
-	move    x0,x:$93A
-	move    x0,x:$93B
-	move    x0,x:$93C
-	move    #$947,r0
+	move    x0,x:Descriptor+5
+	move    x0,x:Descriptor+6
+	move    x0,x:Descriptor+11
+	move    x0,x:Descriptor+12
+	move    x0,x:Descriptor+13
+	move    x0,x:Descriptor+14
+	move    x0,x:Descriptor+15
+	move    x0,x:Descriptor+16
+	move    #ChannelOrder_MAYBE,r0
 	move    #>$0,x0
 	move    x0,x:(r0)+
 	move    #$2,x0
@@ -137,23 +185,23 @@ Sub038D
 	move    x0,x:(r0)+
 	move    #$5,x0
 	move    x0,x:(r0)+
-	move    #$959,r0
+	move    #InSteps,r0
 	move    #$1,x0
-	dor     #$6,L03D1
+	dor     #$6,_modifiers
 	move    x0,x:(r0)+
-L03D1
-	move    #$953,r0
+_modifiers
+	move    #InModifiers,r0
 	move    #$FFFF,x0
-	dor     #$6,L03D8
+	dor     #$6,_done
 	move    x0,x:(r0)+
-L03D8
+_done
 	rts
-Sub03D9
-	move    x:$962,r2
+ReadChannel
+	move    x:ConfigPtr,r2
 	move    #$3,x1
-	move    x:(r2+5),y0
+	move    x:(r2+CfgAcmod),y0
 	mpy     x1,y0,a
-	move    #$F92,r2
+	move    #ChannelMap,r2
 	move    a0,a
 	add     x0,a
 	move    #>$80,r0
@@ -161,12 +209,12 @@ Sub03D9
 	move    #$100,n0
 	move    #$7,a
 	move    y:(r2+n2),n1
-	jsr     Sub0180
+	jsr     Loader
 	tst     a
-L03ED
-	bne     L03ED
+_hang
+	bne     _hang
 	rts
-Sub03EF
+Fft
 	move    n0,a0
 	dec     a
 	movec   a0,m0
@@ -183,7 +231,7 @@ Sub03EF
 	move    y:(r0),b
 	move    y:(r1),y1
 	add     y1,b            y:(r0),a
-	dor     n0,L0409
+	dor     n0,_second
 	rnd     b               x:(r1)+,x1
 	subl    b,a
 	move    x:(r0),b        b,y:(r4)
@@ -192,7 +240,7 @@ Sub03EF
 	subl    b,a
 	move    b,x:(r4)+       y:(r0),b
 	add     y1,b            a,x:(r5)+       y:(r0),a
-L0409
+_second
 	move    n0,a
 	asr     a               r1,r0
 	move    a1,n0
@@ -202,7 +250,7 @@ L0409
 	move    y:(r0),b
 	move    y:(r1),y1
 	add     y1,b            y:(r0),a
-	dor     n0,L041C
+	dor     n0,_third
 	rnd     b               x:(r1)+,x1
 	subl    b,a
 	move    x:(r0),b        b,y:(r4)
@@ -211,7 +259,7 @@ L0409
 	subl    b,a
 	move    b,x:(r4)+       y:(r0),b
 	add     y1,b            a,x:(r5)+       y:(r0),a
-L041C
+_third
 	move    r1,r0
 	move    r0,r4
 	lua     (r0)+n0,r1
@@ -219,7 +267,7 @@ L041C
 	move    y:(r0),b
 	move    x:(r1),x1
 	sub     x1,b            y:(r0),a
-	dor     n0,L042D
+	dor     n0,_stages
 	rnd     b               y:(r1)+,y1
 	subl    b,a
 	move    x:(r0),b        b,y:(r4)
@@ -228,16 +276,16 @@ L041C
 	subl    b,a
 	move    b,x:(r4)+       y:(r0),b
 	sub     x1,b            a,x:(r5)+       y:(r0),a
-L042D
+_stages
 	move    n0,a
 	asr     a               #$2,n2
 	move    r1,r0
 	move    a1,n1
-L0431
+_stage
 	move    r0,r1
 	move    n1,r2
 	move    r0,r4
-	move    #$F52,r6
+	move    #FftTwiddles,r6
 	move    (r1)+n1
 	move    r1,r5
 	lua     (r2)+,n0
@@ -249,15 +297,15 @@ L0431
 	move    y:(r6)+,x0
 	mac     -x1,x0,b        y:(r1)+,y1
 	macr    -y1,y0,b        y:(r0),a
-	dor     n2,L0462
-	dor     r2,L044B
+	dor     n2,_nextStage
+	dor     r2,_groups
 	subl    b,a             x:(r0),b        b,y:(r4)
 	mac     -x1,y0,b        x:(r1),x1
 	macr    x0,y1,b         x:(r0)+,a       a,y:(r5)
 	subl    b,a             b,x:(r4)+       y:(r0),b
 	mac     -x1,x0,b        y:(r1)+,y1
 	macr    -y1,y0,b        a,x:(r5)+       y:(r0),a
-L044B
+_groups
 	move    (r1)+n1
 	subl    b,a             x:(r0),b        b,y:(r4)
 	mac     -x1,y0,b        x:(r0)+n0,a     a,y:(r5)
@@ -265,14 +313,14 @@ L044B
 	subl    b,a             b,x:(r4)+n4     y:(r0),b
 	mac     x1,y0,b         y:(r1)+,y1
 	macr    -x0,y1,b        a,x:(r5)+n5     y:(r0),a
-	dor     r2,L045A
+	dor     r2,_lastGroup
 	subl    b,a             x:(r0),b        b,y:(r4)
 	mac     -x1,x0,b        x:(r1),x1
 	macr    -y1,y0,b        x:(r0)+,a       a,y:(r5)
 	subl    b,a             b,x:(r4)+       y:(r0),b
 	mac     x1,y0,b         y:(r1)+,y1
 	macr    -x0,y1,b        a,x:(r5)+       y:(r0),a
-L045A
+_lastGroup
 	move    (r1)+n1
 	subl    b,a             x:(r0),b        b,y:(r4)
 	mac     -x1,x0,b        x:(r0)+n0,a     a,y:(r5)
@@ -281,18 +329,18 @@ L045A
 	subl    b,a             b,x:(r4)+n4     y:(r0),b
 	mac     -x1,x0,b        y:(r1)+,y1
 	macr    -y1,y0,b        a,x:(r5)+n5     y:(r0),a
-L0462
+_nextStage
 	move    n1,b
 	asr     b               n2,a
 	asl     a
 	move    b1,n1
 	move    a1,n2
-	brclr   #0,b1,L0431
+	brclr   #0,b1,_stage
 	move    #$2,n0
 	move    r0,r4
 	move    n0,n4
 	move    n2,r2
-	move    #$F52,r6
+	move    #FftTwiddles,r6
 	lua     (r0)+,r1
 	move    n0,n1
 	move    r1,r5
@@ -308,7 +356,7 @@ L0462
 	mac     -x1,y0,b        x:(r0)+n0,a     a,y:(r5)
 	macr    x0,y1,b         x:(r1),x1
 	subl    b,a             b,x:(r4)+n4     y:(r0),b
-	dor     r2,L048F
+	dor     r2,_lastPair
 	mac     x1,y0,b         y:(r1)+n1,y1
 	macr    -x0,y1,b        a,x:(r5)+n5     y:(r0),a
 	subl    b,a
@@ -324,7 +372,7 @@ L0462
 	mac     -x1,y0,b        x:(r0)+n0,a     a,y:(r5)
 	macr    x0,y1,b         x:(r1),x1
 	subl    b,a             b,x:(r4)+n4     y:(r0),b
-L048F
+_lastPair
 	mac     x1,y0,b         y:(r1)+n1,y1
 	macr    -x0,y1,b        a,x:(r5)+n5     y:(r0),a
 	subl    b,a
@@ -339,13 +387,13 @@ L048F
 	movec   m0,m5
 	andi    #$F3,mr
 	rts
-Sub049E
+FilterCascade
 	move    #$FFFFFE,n1
 	move    #$FFFFFC,n5
 	move    r4,r6
-	dor     n2,L04BE
+	dor     n2,_done
 	move    x:(r1)+,x0      y:(r5)+,y0
-	dor     n6,L04B1
+	dor     n6,_last
 	mpy     -y0,x0,a        x:(r1),x1
 	mac     -y0,x0,a        x0,x:(r1)+      y:(r5)+,y0
 	mac     -x1,y0,a        x:(r0)+n0,x0    y:(r5)+,y0
@@ -355,7 +403,7 @@ Sub049E
 	macr    y0,x0,a         x1,x:(r1)+n1
 	move    a,x0            y:(r5)+,y0
 	move    x0,x:(r4)+n4
-L04B1
+_last
 	mpy     -y0,x0,a        x:(r1),x1
 	mac     -y0,x0,a        x0,x:(r1)+      y:(r5)+,y0
 	mac     -x1,y0,a        x:(r0)+n0,x0    y:(r5)+,y0
@@ -369,17 +417,17 @@ L04B1
 	move    r4,r0
 	move    n4,n0
 	movec   m4,m0
-L04BE
+_done
 	rts
-Sub04BF
+FilterCascadeWide
 	move    #$FFFFFE,n1
 	move    #$FFFFFC,n5
 	move    r4,r6
-	dor     n2,L04E6
+	dor     n2,_done
 	move    x:(r2)+,b
 	move    x:(r2)-,b0
 	move    x:(r1)+,x0      y:(r5)+,y0
-	dor     n6,L04D5
+	dor     n6,_last
 	mpy     -y0,x0,a        x:(r1),x1
 	mac     -y0,x0,a        x0,x:(r1)+      y:(r5)+,y0
 	mac     -x1,y0,a        x:(r0)+n0,x0    y:(r5)+,y0
@@ -390,7 +438,7 @@ Sub04BF
 	add     b,a
 	tfr     a,b             a,x0            y:(r5)+,y0
 	sub     x0,b            x0,x:(r4)+n4
-L04D5
+_last
 	mpy     -y0,x0,a        x:(r1),x1
 	mac     -y0,x0,a        x0,x:(r1)+      y:(r5)+,y0
 	mac     -x1,y0,a        x:(r0)+n0,x0    y:(r5)+,y0
@@ -408,43 +456,43 @@ L04D5
 	move    r4,r0
 	move    n4,n0
 	movec   m4,m0
-L04E6
+_done
 	rts
-Sub04E7
+DcFilter
 	move    x:(r0)+n0,x0
 	mpy     x1,x0,a
 	sub     b,a             x:(r0)+n0,x0
 	rnd     a
-	dor     n6,L04F1
+	dor     n6,_last
 	mpy     x1,x0,a         a,x:(r4)+n4     a,y0
 	mac     y1,y0,b         x:(r0)+n0,x0
 	sub     b,a
 	rnd     a
-L04F1
+_last
 	move    a,x:(r4)        a,y0
 	mac     y1,y0,b
 	rts
-Sub04F4
+ScaleInput
 	clr     a               x:(r0)+n0,y0
 	mpyr    x1,y0,a
-	dor     n6,L04FA
+	dor     n6,_last
 	move    x:(r0)+n0,y0
 	mpyr    x1,y0,a         a,x:(r4)+n4
-L04FA
+_last
 	move    a,x:(r4)
 	rts
-Sub04FC
+WindowAndFold
 	move    #$40,n1
 	move    n1,n5
 	move    (r1)+n1
 	move    (r5)+n5
 	lua     (r1)-,r2
 	lua     (r5)-,r6
-	dor     n1,L0507
+	dor     n1,_fold
 	move    x:(r1)+,y0
 	move    x:(r2)-,x0      y0,y:(r5)+
 	move    x0,x:(r6)-
-L0507
+_fold
 	move    #$FF,n0
 	move    n0,n4
 	move    (r1)-n1
@@ -460,12 +508,12 @@ L0507
 	macr    y1,x1,a
 	mpy     x0,y1,b         a,x:(r1)+
 	macr    x1,y0,b         x:(r0)+n0,x0    y:(r4)+n4,y0
-	dor     #$3F,L051E
+	dor     #$3F,_second
 	mpy     -y0,x0,a        x:(r2)+n2,x1    y:(r6)+n6,y1
 	macr    y1,x1,a         b,x:(r5)+
 	mpy     x0,y1,b         a,x:(r1)+
 	macr    x1,y0,b         x:(r0)+n0,x0    y:(r4)+n4,y0
-L051E
+_second
 	move    b,x:(r5)+
 	move    (r0)-n0
 	move    (r4)-n4
@@ -488,31 +536,31 @@ L051E
 	macr    y1,x1,a
 	mpy     x0,y1,b         a,x:-(r1)
 	macr    x1,y0,b         x:(r0)+n0,x0    y:(r4)+n4,y0
-	dor     #$3F,L053C
+	dor     #$3F,_done
 	mpy     -y0,x0,a        x:(r2)+n2,x1    y:(r6)+n6,y1
 	macr    y1,x1,a         b,y:-(r5)
 	mpy     x0,y1,b         a,x:-(r1)
 	macr    x1,y0,b         x:(r0)+n0,x0    y:(r4)+n4,y0
-L053C
+_done
 	move    b,y:-(r5)
 	rts
-Sub053E
+PreTwiddleLong
 	move    x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x0,y1,b         y:(r0)+,y0
 	macr    x1,y0,b
 	mpy     y1,y0,a         b,y:(r4)
-	dor     n2,L054A
+	dor     n2,_last
 	macr    -x1,x0,a        x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x0,y1,b         y:(r0)+,y0
 	macr    x1,y0,b         a,x:(r4)+
 	mpy     y1,y0,a         b,y:(r4)
-L054A
+_last
 	macr    -x1,x0,a
 	move    a,x:(r4)+
 	rts
-Sub054D
+PreTwiddleShort
 	move    x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x0,y1,b         y:(r1),y0
@@ -522,7 +570,7 @@ Sub054D
 	mpy     x0,y1,b         b,y:(r4)
 	macr    x1,y0,b         a,x:(r4)+
 	mpy     y1,y0,a         b,y:(r5)
-	dor     n2,L0561
+	dor     n2,_last
 	macr    -x1,x0,a        x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x0,y1,b         y:(r1),y0
@@ -532,27 +580,27 @@ Sub054D
 	mpy     x0,y1,b         b,y:(r4)
 	macr    x1,y0,b         a,x:(r4)+
 	mpy     y1,y0,a         b,y:(r5)
-L0561
+_last
 	macr    -x1,x0,a
 	move    a,x:(r5)+
 	rts
-Sub0564
+PostTwiddleLong
 	move    x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x1,x0,b         y:(r0)+n0,y0
 	macr    y1,y0,b
 	mpy     x1,y0,a         b,x:(r5)+n5
-	dor     n2,L0570
+	dor     n2,_last
 	macr    -x0,y1,a        x:(r0),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x1,x0,b         y:(r0)+n0,y0
 	macr    y1,y0,b         a,x:(r4)+n4
 	mpy     x1,y0,a         b,x:(r5)+n5
-L0570
+_last
 	macr    -x0,y1,a
 	move    a,x:(r4)+n4
 	rts
-Sub0573
+PostTwiddleShort
 	move    x:(r1),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x1,x0,b         y:(r1),y0
@@ -563,7 +611,7 @@ Sub0573
 	macr    x1,x0,b         a,x:(r4)+
 	mpy     x1,y0,a         x:(r1)+n1,x0
 	macr    -x0,y1,a        b,x:(r5)+n5
-	dor     n2,L0589
+	dor     n2,_last
 	move    x:(r1),x0       y:(r6)+,y1
 	move    y:(r2)+,x1
 	mpy     x1,x0,b         y:(r1),y0
@@ -574,165 +622,167 @@ Sub0573
 	macr    x1,x0,b         a,x:(r4)+
 	mpy     x1,y0,a         x:(r1)+n1,x0
 	macr    -x0,y1,a        b,x:(r5)+n5
-L0589
+_last
 	move    a,x:(r4)+n4
 	rts
-Sub058B
+ExtractExponents
 	move    x:(r0)+,a
-	dor     n1,L0594
+	dor     n1,_done
 	clb     a,b
 	neg     b
 	tst     a               n5,x0
 	teq     x0,b
 	move    x:(r0)+,a
 	move    b,x:(r1)+
-L0594
+_done
 	move    (r0)-
 	rts
-Sub0596
+LimitExponents
 	move    #$1,y0
 	move    n5,a
 	cmp     y0,a            r1,r5
-	beq     L05A7
+	beq     _cap
 	move    r5,r4
-	dor     n4,L05A6
+	dor     n4,_grouped
 	move    #$7FFFFF,a
-	dor     n5,L05A5
+	dor     n5,_maximum
 	move    x:(r4)+,x0
 	cmp     x0,a
 	tgt     x0,a
-L05A5
+_maximum
 	move    a1,x:(r5)+n5
-L05A6
+_grouped
 	move    r1,r5
-L05A7
+_cap
 	move    n2,b
 	tst     b               x:(r2),a
-	bne     L05AF
+	bne     _offset
 	move    #$F,x0
 	cmp     x0,a
 	tgt     x0,a
 	move    a1,x:(r2)
-L05AF
+_offset
 	move    a1,x1
-	dor     n4,L05B5
+	dor     n4,_limit
 	move    x:(r5),a
 	sub     x1,a            a1,x1
 	move    a1,x:(r5)+n5
-L05B5
+_limit
 	move    r1,r5
 	tfr     y0,b            n4,y1
 	move    #$2,x1
-L05B9
+_up
 	move    x:(r5),a
 	cmp     x1,a            #$FFFFFE,x1
-	bgt     L05D3
+	bgt     _lower
 	cmp     x1,a            #$2,x1
-	blt     L05D0
+	blt     _back
 	add     y0,b            (r5)+n5
 	cmp     y1,b
-	bgt     L05EF
-	blt     L05B9
-L05C4
+	bgt     _restore
+	blt     _up
+_down
 	move    x:(r5),a
 	cmp     x1,a            #$FFFFFE,x1
-	bgt     L05DA
+	bgt     _lowerNext
 	cmp     x1,a            #$2,x1
-	blt     L05D0
+	blt     _back
 	add     y0,b            (r5)+n5
 	cmp     y1,b
-	bgt     L05EF
-	blt     L05B9
-	beq     L05C4
-L05D0
+	bgt     _restore
+	blt     _up
+	beq     _down
+_back
 	sub     y0,b            (r5)-n5
-	beq     L05DE
+	beq     _first
 	move    x:(r5),a
-L05D3
+_lower
 	sub     y0,a
 	move    a1,x:(r5)+n5
 	move    x:(r5),a
 	add     y0,a            #$2,x1
 	move    a1,x:(r5)-n5
-	bra     L05B9
-L05DA
+	bra     _up
+_lowerNext
 	sub     y0,a            #$2,x1
 	move    a1,x:(r5)
-	bra     L05C4
-L05DE
+	bra     _down
+_first
 	move    n2,a
 	tst     a               (r5)+n5
-	beq     L05E7
+	beq     _raise
 	move    x:(r2),a
 	sub     y0,a
 	move    a1,x:(r2)
 	move    x:(r5),a
 	add     y0,a
 	move    a1,x:(r5)
-L05E7
+_raise
 	move    x:(r2),a
 	sub     y0,a
 	move    a1,x:(r2)
 	move    x:(r5),a
 	add     y0,a            #$2,x1
 	add     y0,b            a1,x:(r5)
-	bra     L05B9
-L05EF
+	bra     _up
+_restore
 	move    r1,r5
 	move    x:(r2),x1
-	dor     n4,L05F7
+	dor     n4,_spread
 	move    x:(r5),a
 	add     x1,a
 	move    a1,x1
 	move    a1,x:(r5)+n5
-L05F7
+_spread
 	move    n5,a
 	cmp     y0,a            r1,r5
-	beq     L0602
+	beq     _done
 	move    r5,r4
-	dor     n4,L0602
+	dor     n4,_done
 	move    x:(r5)+n5,x0
-	dor     n5,L0601
+	dor     n5,_copy
 	move    x0,x:(r4)+
-L0601
+_copy
 	nop
-L0602
+_done
 	rts
-Sub0603
-	move    x:$B41,x0
-	move    x:$B97,a
+NormalizeMantissas
+	move    x:Channel,x0
+	move    x:Nfchans,a
 	cmp     x0,a
-	beq     L061B
+	beq     _lfe
 	move    x0,r6
-	move    #$180,r0
-	move    #$241,r1
-	move    #$BA5,a
+	move    #Coefs,r0
+	move    #Exps,r1
+	move    #Endmant,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r2
 	move    x:(r2),n1
-	dor     n1,L061A
+	dor     n1,_full
 	move    x:(r1)+,x0
 	move    x:(r0),a
 	asl     x0,a,a
 	move    a1,x:(r0)+
-L061A
-	bra     L062A
-L061B
-	move    x:$B7E,a
+_full
+	bra     _done
+_lfe
+	move    x:Lfeon,a
 	tst     a
-	beq     L062A
-	move    #$235,r0
-	move    #$2F6,r1
+	beq     _done
+	move    #LfeCoefs,r0
+	move    #LfeExps,r1
 	move    #$7,n1
-	dor     n1,L062A
+	dor     n1,_done
 	move    x:(r1)+,x0
 	move    x:(r0),a
 	asl     x0,a,a
 	move    a1,x:(r0)+
-L062A
+_done
 	rts
-Sub062B
+; The encoder's entry: b 0 sets it up, b $10 encodes a block of the channel the descriptor at r0 names.
+; It answers in a, b and r0.
+EncodeBlock
 	movec   #$FFFFFF,m0
 	movec   m0,m1
 	movec   m0,m2
@@ -742,268 +792,268 @@ Sub062B
 	andi    #$F3,mr
 	move    #>$0,x0
 	cmp     x0,b
-	beq     L0642
+	beq     _init
 	move    #$10,x0
 	cmp     x0,b
-	beq     >L064B
+	beq     >_block
 	move    #$0,r0
 	move    #>$0,a
 	move    #$FFFFFF,b
 	rts
-L0642
+_init
 	clr     a
-	move    a,x:$912
+	move    a,x:Initialised
 	move    #$0,r0
 	move    #>$0,a
-	move    #$608,b
+	move    #$608,b		; the words of state the encoder needs
 	rts
-L064B
-	bsr     Sub0687
-	bsr     >Sub06E2
-	move    x:$B96,a
+_block
+	bsr     ReadParams
+	bsr     >CheckParams
+	move    x:Error,a
 	tst     a
-	bgt     L0684
-	bsr     >Sub0716
-	move    x:$B96,a
+	bgt     _done
+	bsr     >SetupFrame
+	move    x:Error,a
 	tst     a
-	bgt     L0684
-	bsr     Sub07C6
-	bsr     Sub080B
-	bsr     Sub0850
+	bgt     _done
+	bsr     CopyInput
+	bsr     LowpassInput
+	bsr     MeasureBlock
 	move    #$0,x0
-	move    x0,x:$92B
-	move    x:$B41,a
-	move    x:$B97,x0
+	move    x0,x:ShortBlocks
+	move    x:Channel,a
+	move    x:Nfchans,x0
 	cmp     x0,a
-	beq     L066F
-	bsr     Sub07AD
-	bsr     Sub0884
-	move    b1,x:$92B
-	bsr     Sub0970
-L066F
-	bsr     Sub098A
-	bsr     Sub099B
-	bsr     Sub09F8
-	bsr     Sub09B6
-	move    x:$B41,a
+	beq     _transform
+	bsr     ComputeGainrng
+	bsr     DetectTransient
+	move    b1,x:ShortBlocks
+	bsr     SetBlksw
+_transform
+	bsr     WindowBlock
+	bsr     PreTwiddle
+	bsr     Transform
+	bsr     PostTwiddle
+	move    x:Channel,a
 	tst     a
-	bseq    Sub0AA6
-	bsr     Sub0A0A
-	bsr     Sub0A39
-	bsr     Sub0A56
-	bsr     >Sub0603
-L0684
+	bseq    SetBandwidth
+	bsr     ChooseStrategies
+	bsr     GetExponents
+	bsr     CodeExponents
+	bsr     >NormalizeMantissas
+_done
 	clr     a
 	clr     b               a0,r0
 	rts
-Sub0687
+ReadParams
 	move    (r0)+
 	move    x:(r0)+,x0
-	move    x0,x:$B42
+	move    x0,x:InputList
 	move    x:(r0)+,x0
-	move    x0,x:$B43
+	move    x0,x:InputSteps
 	move    x:(r0)+,x0
-	move    x0,x:$B44
+	move    x0,x:InputModifiers
 	move    x:(r0)+,b
 	extractu #$2024,b,a
-	move    a0,x:$B7B
+	move    a0,x:Fscod
 	extractu #$101B,b,a
-	move    a0,x:$B7E
+	move    a0,x:Lfeon
 	extractu #$3018,b,a
-	move    a0,x:$B7D
+	move    a0,x:Acmod
 	move    x:(r0)+,x0
-	move    x0,x:$B45
+	move    x0,x:OutputBuffer
 	move    x:(r0)+,x0
-	move    x0,x:$B46
+	move    x0,x:OutputSize_MAYBE
 	move    x:(r0)+,x0
-	move    x0,x:$B47
+	move    x0,x:OutputModifier
 	move    x:(r0)+,b
 	extractu #$6020,b,a
-	move    a0,x:$B7C
+	move    a0,x:Frmsizecod
 	move    x:(r0)+,b
 	extractu #$1023,b,a
-	move    a0,x:$23D
+	move    a0,x:LowpassOn
 	extractu #$1022,b,a
-	move    a0,x:$23E
+	move    a0,x:LfeLowpassOn
 	extractu #$1021,b,a
-	move    a0,x:$23F
+	move    a0,x:DcFilterOn
 	extractu #$4018,b,a
-	move    a0,x:$240
+	move    a0,x:Bandwidth
 	move    x:(r0)+,r1
 	move    #$6,n0
 	move    (r0)+n0
 	move    x:(r1)+,b
 	extractu #$201A,b,a
-	move    a0,x:$B4E
+	move    a0,x:Dsurmod
 	move    x:(r1)+,b
 	and     #$1F,b
-	move    b,x:$B49
+	move    b,x:Dialnorm
 	move    x:(r0)+,b
 	extractu #$8018,b,a
-	move    a0,x:$B41
+	move    a0,x:Channel
 	extractu #$8020,b,a
-	move    a0,x:$B40
+	move    a0,x:Block
 	move    x:(r0)+,b
 	extractu #$1018,b,a
-	move    a0,x:$B4C
+	move    a0,x:Compre
 	extractu #$1019,b,a
-	move    a0,x:$B4A
+	move    a0,x:Dynrnge
 	move    x:(r0)+,b
-	move    b,x:$B4B
+	move    b,x:Dynrng
 	move    x:(r0),b
-	move    b,x:$B4D
+	move    b,x:Compr
 	rts
-Sub06E2
+CheckParams
 	move    #>$0,x0
-	move    x0,x:$B96
-	move    x:$240,a
+	move    x0,x:Error
+	move    x:Bandwidth,a
 	move    #$9,x0
 	cmp     x0,a
 	tfr     x0,a            ifgt
-	move    a1,x:$240
-	move    x:$B49,a
+	move    a1,x:Bandwidth
+	move    x:Dialnorm,a
 	move    #$1F,x0
 	cmp     x0,a            #>$0,x1
 	tfr     x0,a            ifgt
 	cmp     x1,a
 	tfr     x1,a            iflt
-	move    a1,x:$B49
-	move    x:$B7D,a
+	move    a1,x:Dialnorm
+	move    x:Acmod,a
 	move    #$7,x0
 	cmp     x0,a            #$6,x1
-	beq     L0713
+	beq     _valid
 	cmp     x1,a            #$3,x0
-	beq     L0713
+	beq     _valid
 	cmp     x0,a            #$2,x1
-	beq     L0713
+	beq     _valid
 	cmp     x1,a            #$4,x0
-	beq     L0713
+	beq     _valid
 	cmp     x0,a            #$5,x1
-	beq     L0713
+	beq     _valid
 	cmp     x1,a            #$1,x0
-	beq     L0713
+	beq     _valid
 	move    #$2,x0
-	move    x0,x:$B96
-L0713
-	move    a1,x:$B7D
+	move    x0,x:Error
+_valid
+	move    a1,x:Acmod
 	rts
-Sub0716
-	move    x:$912,a
+SetupFrame		; marks the state set up
+	move    x:Initialised,a
 	move    #$20765,x0
 	cmp     x0,a
-	bne     L0721
-	move    x:$B40,a
+	bne     _reset
+	move    x:Block,a
 	tst     a
-	beq     L075D
+	beq     _frame
 	rts
-L0721
-	clr     a               #$4FD,r0
-	dor     #$6,L0727
+_reset
+	clr     a               #DcState,r0
+	dor     #$6,_prevPeak
 	move    a1,x:(r0)+
 	move    a1,x:(r0)+
-L0727
-	clr     a               #$5A8,r0
-	dor     #$5,L072C
+_prevPeak
+	clr     a               #PrevPeak,r0
+	dor     #$5,_transient
 	move    a1,x:(r0)+
-L072C
-	clr     a               #$57B,r0
-	dor     #$28,L0731
+_transient
+	clr     a               #TransientState,r0
+	dor     #$28,_segments
 	move    a1,x:(r0)+
-L0731
-	clr     a               #$5AE,r0
-	dor     #$5A,L0736
+_segments
+	clr     a               #Segments,r0
+	dor     #$5A,_energy
 	move    a1,x:(r0)+
-L0736
-	clr     a               #$608,r0
-	dor     #$5,L073B
+_energy
+	clr     a               #PrevEnergy,r0
+	dor     #$5,_attack
 	move    a1,x:(r0)+
-L073B
-	clr     a               #$60D,r0
-	dor     #$5,L0740
+_attack
+	clr     a               #PrevAttack,r0
+	dor     #$5,_lfe
 	move    a1,x:(r0)+
-L0740
-	clr     a               #$509,r0
-	dor     #$10,L0745
+_lfe
+	clr     a               #LfeState,r0
+	dor     #$10,_lfeHistory
 	move    a1,x:(r0)+
-L0745
-	clr     a               #$519,r0
-	dor     #$8,L074A
+_lfeHistory
+	clr     a               #LfeHistory,r0
+	dor     #$8,_bandwidth
 	move    a1,x:(r0)+
-L074A
-	clr     a               #$521,r0
-	dor     #$3C,L074F
+_bandwidth
+	clr     a               #BandwidthState,r0
+	dor     #$3C,_bandwidthHistory
 	move    a1,x:(r0)+
-L074F
-	clr     a               #$55D,r0
-	dor     #$1E,L0754
+_bandwidthHistory
+	clr     a               #BandwidthHistory,r0
+	dor     #$1E,_overlap
 	move    a1,x:(r0)+
-L0754
-	clr     a               #$612,r0
-	dor     #$300,L0759
+_overlap
+	clr     a               #Overlap,r0
+	dor     #$300,_mark
 	move    a1,x:(r0)+
-L0759
+_mark
 	move    #$20765,x0
-	move    x0,x:$912
-L075D
+	move    x0,x:Initialised
+_frame
 	move    #>$0,x0
-	move    x0,x:$B96
-	move    #$FC2,r1
-	move    x:$B7D,n1
-	move    x:$B7E,x0
+	move    x0,x:Error
+	move    #ChannelCounts,r1
+	move    x:Acmod,n1
+	move    x:Lfeon,x0
 	move    y:(r1+n1),a
-	add     x0,a            a1,x:$B97
-	move    a1,x:$B98
-	clr     b               x:$B97,x0
+	add     x0,a            a1,x:Nfchans
+	move    a1,x:Nchans
+	clr     b               x:Nfchans,x0
 	clr     a               #$5,b1
 	cmp     x0,b            #$2,a1
-	blt     L07AA
-	clr     b               x:$B98,x0
+	blt     _bad
+	clr     b               x:Nchans,x0
 	clr     a               #$6,b1
 	cmp     x0,b            #$2,a1
-	blt     L07AA
-	move    x:$B7C,a
+	blt     _bad
+	move    x:Frmsizecod,a
 	lsr     a
-	move    a1,x:$B99
-	clr     b               x:$B7B,x0
+	move    a1,x:BitrateIndex
+	clr     b               x:Fscod,x0
 	clr     a               #$3,b1
 	cmp     x0,b            #$4,a1
-	blt     L07AA
-	clr     b               x:$B99,x0
+	blt     _bad
+	clr     b               x:BitrateIndex,x0
 	clr     a               #$13,b1
 	cmp     x0,b            #$3,a1
-	blt     L07AA
-	move    x:$B7C,a
+	blt     _bad
+	move    x:Frmsizecod,a
 	sub     #>$24,a
 	move    a,n2
-	move    x:$B7B,x0
+	move    x:Fscod,x0
 	move    #$6,y0
 	mpy     y0,x0,a         n2,x0
 	asl     #23,a,a
-	add     x0,a            #$F4C,x0
+	add     x0,a            #FrameSizes_MAYBE,x0
 	add     x0,a
 	move    a1,r1
 	move    y:(r1),a
 	asr     a               a,b
 	asr     a               a1,x0
 	asr     a
-	add     x0,a            b,x:$B9A
+	add     x0,a            b,x:FrameWords
 	move    a1,x1
 	sub     x1,b            b,x0
 	move    #$8,y0
 	mpy     y0,x0,a         b1,y1
-	mpy     x1,y0,b         a0,x:$B9D
-	move    x1,x:$B9B
-	mpy     y1,y0,a         b0,x:$B9E
-	move    y1,x:$B9C
-	move    a0,x:$B9F
-	bra     L07AC
-L07AA
-	move    a1,x:$B96
-L07AC
+	mpy     x1,y0,b         a0,x:FrameBits
+	move    x1,x:Crc1Words
+	mpy     y1,y0,a         b0,x:Crc1Bits
+	move    y1,x:RestWords
+	move    a0,x:RestBits
+	bra     _done
+_bad
+	move    a1,x:Error
+_done
 	rts
-Sub07AD
-	move    #$914,a
-	move    x:$B41,x0
+ComputeGainrng
+	move    #Peak,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r1
 	move    x:(r1),a
@@ -1015,30 +1065,30 @@ Sub07AD
 	teq     x1,b
 	cmp     x1,b
 	tgt     x1,b
-	move    #$B61,a
-	move    x:$B41,x0
+	move    #Gainrng,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    b1,x:(r0)
 	rts
-Sub07C6
-	move    x:$B7D,x0
+CopyInput
+	move    x:Acmod,x0
 	move    #$6,y0
-	mpy     y0,x0,a         x:$B41,x0
+	mpy     y0,x0,a         x:Channel,x0
 	asl     #23,a,a
-	add     x0,a            #$F92,x0
+	add     x0,a            #ChannelMap,x0
 	add     x0,a
 	move    a1,r4
-	move    x:$B44,a
+	move    x:InputModifiers,a
 	move    y:(r4),x0
 	add     x0,a
 	move    a1,r1
 	movec   x:(r1),m0
-	move    x:$B42,a
+	move    x:InputList,a
 	move    y:(r4),x0
 	add     x0,a
 	move    a1,r1
-	move    x:$B43,a
+	move    x:InputSteps,a
 	move    y:(r4),x0
 	add     x0,a
 	move    a1,r2
@@ -1055,159 +1105,159 @@ Sub07C6
 	add     x0,a
 	move    a1,r0
 	move    x:(r2),n0
-	move    #$2FD,r4
+	move    #Samples,r4
 	move    #$1,n4
 	move    #$FF,n6
 	move    #$3FF7CF,x1
-	move    x:$23F,a
+	move    x:DcFilterOn,a
 	tst     a
-	beq     L0807
-	move    x:$B41,a
-	asl     a               #$4FD,x0
+	beq     _scale
+	move    x:Channel,a
+	asl     a               #DcState,x0
 	add     x0,a
 	move    a1,r1
 	move    #$347,y1
 	move    x:(r1)+,b
 	move    x:(r1)-,b0
-	jsr     Sub04E7
+	jsr     DcFilter
 	move    b1,x:(r1)+
 	move    b0,x:(r1)
-	bra     L0808
-L0807
-	jsr     Sub04F4
-L0808
+	bra     _done
+_scale
+	jsr     ScaleInput
+_done
 	movec   #$FFFF,m0
 	rts
-Sub080B
-	move    x:$B41,a
-	move    x:$B97,x0
+LowpassInput
+	move    x:Channel,a
+	move    x:Nfchans,x0
 	cmp     x0,a
-	beq     L083D
-	move    x:$23D,a
+	beq     _lfe
+	move    x:LowpassOn,a
 	tst     a
-	beq     L084F
-	move    #$2FD,r0
+	beq     _done
+	move    #Samples,r0
 	move    r0,r4
 	move    #$1,n0
 	move    n0,n4
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$C,y0
-	mpy     y0,x0,a         #$521,x0
+	mpy     y0,x0,a         #BandwidthState,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$6,y0
-	mpy     y0,x0,a         #$55D,x0
+	mpy     y0,x0,a         #BandwidthHistory,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r2
-	move    x:$240,a
+	move    x:Bandwidth,a
 	sub     #>$7,a
 	move    a,n2
 	move    n2,x0
 	move    #$F,y0
-	mpy     y0,x0,a         #$814,x0
+	mpy     y0,x0,a         #BandwidthFilters,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r5
 	move    #$3,n2
 	move    #$FF,n6
-	jsr     Sub049E
-	bra     L084F
-L083D
-	move    x:$23E,a
+	jsr     FilterCascade
+	bra     _done
+_lfe
+	move    x:LfeLowpassOn,a
 	tst     a
-	beq     L084F
-	move    #$2FD,r0
+	beq     _done
+	move    #Samples,r0
 	move    r0,r4
 	move    #$1,n0
 	move    n0,n4
-	move    #$509,r1
-	move    #$519,r2
-	move    #$800,r5
+	move    #LfeState,r1
+	move    #LfeHistory,r2
+	move    #LfeFilter,r5
 	move    #$4,n2
 	move    #$FF,n6
-	jsr     Sub04BF
-L084F
+	jsr     FilterCascadeWide
+_done
 	rts
-Sub0850
-	move    x:$B7D,x0
+MeasureBlock
+	move    x:Acmod,x0
 	move    #$6,y0
-	mpy     y0,x0,a         x:$B41,x0
+	mpy     y0,x0,a         x:Channel,x0
 	asl     #23,a,a
-	add     x0,a            #$F92,x0
+	add     x0,a            #ChannelMap,x0
 	add     x0,a
 	move    a1,r1
 	move    y:(r1),x0
-	move    x0,x:$913
-	move    #$2FD,r1
+	move    x0,x:InputIndex
+	move    #Samples,r1
 	clr     a
 	clr     b               x:(r1)+,x0
-	dor     #$100,L0867
+	dor     #$100,_peak
 	cmpm    x0,a
 	tlt     x0,a
 	mac     x0,x0,b         x:(r1)+,x0
-L0867
-	move    #$5A8,r0
-	move    x:$B41,n0
+_peak
+	move    #PrevPeak,r0
+	move    x:Channel,n0
 	asl     a
 	abs     a               x:(r0+n0),x0
 	cmpm    x0,a            a,x:(r0+n0)
 	tlt     x0,a
 	move    a,y1
-	move    #$914,a
-	move    x:$B41,x0
+	move    #Peak,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    y1,x:(r0)
 	asr     #8,b,b
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$2,y0
-	mpy     y0,x0,a         #$91A,x0
+	mpy     y0,x0,a         #Energy,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    b1,x:(r0)+
 	move    b0,x:(r0)
 	rts
-Sub0884
-	move    #$2FD,r0
-	move    #$3FD,r4
+DetectTransient
+	move    #Samples,r0
+	move    #Spectrum,r4
 	move    #$1,n0
 	move    n0,n4
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$8,y0
-	mpy     y0,x0,a         #$57B,x0
+	mpy     y0,x0,a         #TransientState,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
-	move    #$8A2,r5
+	move    #TransientFilter,r5
 	move    #$2,n2
 	move    #$FF,n6
-	jsr     Sub049E
-	move    x:$B41,x0
+	jsr     FilterCascade
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    #$E,n0
-	move    #$3FD,r1
+	move    #Spectrum,r1
 	move    (r0)+n0
-	dor     #$4,L08AF
+	dor     #$4,_halves
 	clr     a
-	dor     #$40,L08AD
+	dor     #$40,_segment
 	move    x:(r1)+,x0
 	cmpm    x0,a
 	tlt     x0,a
-L08AD
+_segment
 	abs     a
 	move    a,x:(r0)+
-L08AF
-	move    x:$B41,x0
+_halves
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
@@ -1215,46 +1265,46 @@ L08AF
 	move    #$2,b
 	move    (r0)+n0
 	move    #$6,n0
-	dor     #$2,L08C9
+	dor     #$2,_ratios
 	move    r0,r1
 	lua     (r0)+n0,r2
-	dor     b1,L08C8
+	dor     b1,_pair
 	move    x:(r2)+,x0
 	move    x:(r2)+,a
 	cmp     x0,a
 	tlt     x0,a
 	move    a,x:(r1)+
-L08C8
+_pair
 	asr     b               (r0)-n0
-L08C9
-	move    x:$B41,x0
+_ratios
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    #$6,n0
-	move    #$8AF,r2
+	move    #TransientLevels_MAYBE,r2
 	move    #$2,n1
 	clr     b               #$1,x1
 	move    x1,y0
-	dor     #$3,L08E7
+	dor     #$3,_energy
 	move    r0,r1
 	move    y:(r2)+,y1
 	move    (r1)+n1
 	move    x:(r1)-,x0
-	dor     y0,L08E4
+	dor     y0,_ratioNext
 	mpy     x0,y1,a         x:(r1)+n1,x0
 	cmp     x0,a            x:(r1)-,x0
 	tgt     x1,b
-L08E4
+_ratioNext
 	move    y0,a
 	asl     a               (r0)+n0
 	move    a1,y0
-L08E7
-	move    x:$B41,x0
+_energy
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
@@ -1263,14 +1313,14 @@ L08E7
 	move    x:(r0+n0),a
 	cmp     x0,a
 	clr     b               iflt
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$2,y0
-	mpy     y0,x0,a         #$91A,x0
+	mpy     y0,x0,a         #Energy,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
-	move    #$608,a
-	move    x:$B41,x0
+	move    #PrevEnergy,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    x:(r1),x0
@@ -1278,38 +1328,38 @@ L08E7
 	mpy     y0,x0,a         x:(r0),x0
 	cmp     x0,a
 	clr     b               iflt
-	move    #$926,a
-	move    x:$B41,x0
+	move    #Attack,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    b1,x:(r0)
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    #$6,n0
-	move    #$8AC,r2
+	move    #TransientRatios_MAYBE,r2
 	move    #$2,n1
 	clr     b               x1,y0
-	dor     #$3,L092E
+	dor     #$3,_attack
 	move    r0,r1
 	move    y:(r2)+,y1
 	move    (r1)+n1
 	move    x:(r1)-,x0
-	dor     y0,L092B
+	dor     y0,_levelNext
 	mpy     x0,y1,a         x:(r1)+n1,x0
 	cmp     x0,a            x:(r1)-,x0
 	tgt     x1,b
-L092B
+_levelNext
 	move    y0,a
 	asl     a               (r0)+n0
 	move    a1,y0
-L092E
-	move    x:$B41,x0
+_attack
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
@@ -1318,14 +1368,14 @@ L092E
 	move    x:(r0+n0),a
 	cmp     x0,a
 	clr     b               iflt
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$2,y0
-	mpy     y0,x0,a         #$91A,x0
+	mpy     y0,x0,a         #Energy,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
-	move    #$608,a
-	move    x:$B41,x0
+	move    #PrevEnergy,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    x:(r1),x0
@@ -1333,20 +1383,20 @@ L092E
 	mpy     y0,x0,a         x:(r0),y0
 	cmp     y0,a            x0,x:(r0)
 	clr     b               iflt
-	move    #$B7F,a
-	move    x:$B41,x0
+	move    #Blksw,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
 	move    b1,x:(r0)
-	move    x:$B41,x0
+	move    x:Channel,x0
 	move    #$12,y0
-	mpy     y0,x0,a         #$5AE,x0
+	mpy     y0,x0,a         #Segments,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r0
 	move    #$6,n0
 	move    x1,a
-	dor     #$3,L096F
+	dor     #$3,_done
 	move    r0,r1
 	move    a1,n1
 	move    r0,r2
@@ -1356,19 +1406,19 @@ L092E
 	move    x:(r1)+,x0
 	move    x0,x:(r2)+
 	asl     a               (r0)+n0
-L096F
+_done
 	rts
-Sub0970
-	move    #$B7F,a
-	move    x:$B41,x0
+SetBlksw
+	move    #Blksw,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
-	move    #$60D,a
-	move    x:$B41,x0
+	move    #PrevAttack,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r1
-	move    #$B84,a
-	move    x:$B41,x0
+	move    #Dithflag,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r2
 	clr     b               x:(r0),x0
@@ -1378,203 +1428,203 @@ Sub0970
 	move    b,x:(r2)
 	move    x0,x:(r1)
 	rts
-Sub098A
-	move    #$2FD,r0
-	move    x:$B41,x0
+WindowBlock
+	move    #Samples,r0
+	move    x:Channel,x0
 	move    #$80,y0
-	mpy     y0,x0,a         #$612,x0
+	mpy     y0,x0,a         #Overlap,x0
 	asl     #23,a,a
 	add     x0,a
 	move    a1,r1
-	move    #$8B2,r4
+	move    #Window,r4
 	move    #>$0,r5
-	jsr     Sub04FC
+	jsr     WindowAndFold
 	rts
-Sub099B
-	move    x:$92B,a
+PreTwiddle
+	move    x:ShortBlocks,a
 	tst     a
-	beq     L09AC
+	beq     _long
 	move    #>$0,r0
 	move    #>$40,r1
 	move    r0,r4
 	move    r1,r5
-	move    #$AB2,r2
-	move    #$AF2,r6
+	move    #ShortCos,r2
+	move    #ShortSin,r6
 	move    #$3F,n2
-	jsr     Sub054D
-	bra     L09B5
-L09AC
+	jsr     PreTwiddleShort
+	bra     _done
+_long
 	move    #>$0,r0
 	move    r0,r4
-	move    #$9B2,r2
-	move    #$A32,r6
+	move    #LongCos,r2
+	move    #LongSin,r6
 	move    #$7F,n2
-	jsr     Sub053E
-L09B5
+	jsr     PreTwiddleLong
+_done
 	rts
-Sub09B6
+PostTwiddle
 	movec   #$0,m0
 	movec   m0,m1
-	move    x:$92B,a
+	move    x:ShortBlocks,a
 	tst     a
-	beq     L09D0
+	beq     _long
 	move    #>$0,r0
 	move    #>$40,r1
-	move    #$3FD,r4
-	move    #$4FC,r5
-	move    #$AB2,r2
-	move    #$AF2,r6
+	move    #Spectrum,r4
+	move    #SpectrumEnd,r5
+	move    #ShortCos,r2
+	move    #ShortSin,r6
 	move    #$20,n0
 	move    n0,n1
 	move    #$3F,n2
 	move    #$3,n4
 	move    #$FFFFFD,n5
-	jsr     Sub0573
-	bra     L09E0
-L09D0
+	jsr     PostTwiddleShort
+	bra     _copy
+_long
 	move    #>$0,r0
-	move    #$3FD,r4
-	move    #$4FC,r5
-	move    #$9B2,r2
-	move    #$A32,r6
+	move    #Spectrum,r4
+	move    #SpectrumEnd,r5
+	move    #LongCos,r2
+	move    #LongSin,r6
 	move    #$40,n0
 	move    #$7F,n2
 	move    #$2,n4
 	move    #$FFFFFE,n5
-	jsr     Sub0564
-L09E0
+	jsr     PostTwiddleLong
+_copy
 	movec   #$FFFF,m0
 	movec   m0,m1
-	move    x:$B41,a
-	move    x:$B97,x0
-	cmp     x0,a            #$3FD,r0
-	beq     L09F1
-	move    #$180,r1
-	dor     #$B5,L09F0
+	move    x:Channel,a
+	move    x:Nfchans,x0
+	cmp     x0,a            #Spectrum,r0
+	beq     _lfe
+	move    #Coefs,r1
+	dor     #$B5,_full
 	move    x:(r0)+,x0
 	move    x0,x:(r1)+
-L09F0
-	bra     L09F7
-L09F1
-	move    #$235,r1
-	dor     #$7,L09F7
+_full
+	bra     _done
+_lfe
+	move    #LfeCoefs,r1
+	dor     #$7,_done
 	move    x:(r0)+,x0
 	move    x0,x:(r1)+
-L09F7
+_done
 	rts
-Sub09F8
-	move    x:$92B,a
+Transform
+	move    x:ShortBlocks,a
 	tst     a
-	beq     L0A05
+	beq     _long
 	move    #>$0,r0
 	move    #$40,n0
-	jsr     Sub03EF
+	jsr     Fft
 	move    #>$40,r0
 	move    #$40,n0
-	jsr     Sub03EF
-	bra     L0A09
-L0A05
+	jsr     Fft
+	bra     _done
+_long
 	move    #>$0,r0
 	move    #$80,n0
-	jsr     Sub03EF
-L0A09
+	jsr     Fft
+_done
 	rts
-Sub0A0A
-	move    x:$B97,a
-	move    x:$B41,x0
+ChooseStrategies
+	move    x:Nfchans,a
+	move    x:Channel,x0
 	cmp     x0,a            #$1,x1
-	beq     L0A13
-	bsr     Sub0A1E
-	bra     L0A15
-L0A13
-	move    x1,x:$B8F
-L0A15
-	move    #$B7F,r0
-	move    #$5A3,r1
-	dor     #$5,L0A1D
+	beq     _lfe
+	bsr     ChooseExpstr
+	bra     _keep
+_lfe
+	move    x1,x:Lfeexpstr
+_keep
+	move    #Blksw,r0
+	move    #PrevBlksw,r1
+	dor     #$5,_done
 	move    x:(r0)+,x0
 	move    x0,x:(r1)+
-L0A1D
+_done
 	rts
-Sub0A1E
+ChooseExpstr
 	move    #$3,b0
-	move    x:$B41,n0
-	move    #$B7F,r0
+	move    x:Channel,n0
+	move    #Blksw,r0
 	move    x:(r0+n0),a
 	cmp     #$1,a
-	beq     L0A35
-	move    #$926,r0
+	beq     _store
+	move    #Attack,r0
 	move    x:(r0+n0),a
 	cmp     #$1,a
-	beq     L0A35
-	move    x:$B40,a
+	beq     _store
+	move    x:Block,a
 	cmp     #$0,a
-	beq     L0A34
-	move    #$5A3,r0
+	beq     _d25
+	move    #PrevBlksw,r0
 	move    x:(r0+n0),a
 	cmp     #$1,a
-	beq     L0A35
-L0A34
+	beq     _store
+_d25
 	move    #$2,b0
-L0A35
-	move    #$B8A,r0
+_store
+	move    #Chexpstr,r0
 	move    b0,x:(r0+n0)
 	rts
-Sub0A39
+GetExponents
 	move    #$18,n5
-	move    x:$B41,x0
-	move    x:$B97,a
-	cmp     x0,a            #$180,r0
-	beq     L0A4C
+	move    x:Channel,x0
+	move    x:Nfchans,a
+	cmp     x0,a            #Coefs,r0
+	beq     _lfe
 	move    x0,r6
-	move    #$241,r1
-	move    #$BA5,a
+	move    #Exps,r1
+	move    #Endmant,a
 	move    r6,x0
 	add     x0,a
 	move    a1,r2
 	move    x:(r2),n1
-	jsr     Sub058B
-	bra     L0A55
-L0A4C
-	move    x:$B7E,a
-	tst     a               #$235,r0
-	beq     L0A55
-	move    #$2F6,r1
+	jsr     ExtractExponents
+	bra     _done
+_lfe
+	move    x:Lfeon,a
+	tst     a               #LfeCoefs,r0
+	beq     _done
+	move    #LfeExps,r1
 	move    #$7,n1
-	jsr     Sub058B
-L0A55
+	jsr     ExtractExponents
+_done
 	rts
-Sub0A56
-	move    x:$B41,x0
-	move    x:$B97,a
-	cmp     x0,a            #$241,r1
-	beq     L0A95
-	move    #$B8A,a
-	move    x:$B41,x0
+CodeExponents
+	move    x:Channel,x0
+	move    x:Nfchans,a
+	cmp     x0,a            #Exps,r1
+	beq     _lfe
+	move    #Chexpstr,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
-	move    #$BA5,a
-	move    x:$B41,x0
+	move    #Endmant,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r2
 	move    x:(r0),a
 	move    x:(r2),n1
 	move    a1,r4
 	move    r1,r6
-	move    #$B5C,a
-	move    x:$B41,x0
+	move    #NumExps,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r0
-	move    #$B91,a
-	move    x:$B41,x0
+	move    #Ngrps,a
+	move    x:Channel,x0
 	add     x0,a
 	move    a1,r2
 	move    n1,a
 	sub     #$1,a
-	move    y:(r4+3862),x0
+	move    y:(r4+GroupFactors_MAYBE),x0
 	move    a1,x1
 	mpyr    -x1,x0,b        #$1,y1
-	move    y:(r4+3858),x0
+	move    y:(r4+GroupSizes),x0
 	move    b,y0
 	mpy     y0,x0,a         x0,n5
 	asl     #23,a,a
@@ -1591,25 +1641,25 @@ Sub0A56
 	move    r1,r2
 	move    (r1)+
 	move    #$0,n2
-	jsr     Sub0596
-	bra     L0AA5
-L0A95
-	move    x:$B7E,a
-	tst     a               #$B8F,r0
-	beq     L0AA5
-	move    #$2F6,r1
+	jsr     LimitExponents
+	bra     _done
+_lfe
+	move    x:Lfeon,a
+	tst     a               #Lfeexpstr,r0
+	beq     _done
+	move    #LfeExps,r1
 	move    #$7,n1
 	move    r1,r6
 	move    r1,r2
 	move    (r1)+
 	move    #$0,n2
 	move    #$6,n4
-	move    y:$F13,n5
-	jsr     Sub0596
-L0AA5
+	move    y:GroupSizes+1,n5
+	jsr     LimitExponents
+_done
 	rts
-Sub0AA6
-	move    x:$240,a
+SetBandwidth
+	move    x:Bandwidth,a
 	asl     #2,a,a
 	move    a,y1
 	move    #$3,y0
@@ -1617,118 +1667,118 @@ Sub0AA6
 	asl     #23,a,a
 	add     #$49,a
 	move    a,y0
-	move    #$BA0,r1
-	move    #$BA5,r2
-	move    x:$B97,x1
-	dor     x1,L0ABB
+	move    #Chbwcod,r1
+	move    #Endmant,r2
+	move    x:Nfchans,x1
+	dor     x1,_baie
 	move    y1,x:(r1)+
 	move    y0,x:(r2)+
-L0ABB
+_baie
 	move    #$1,b
-	move    x:$B40,a
+	move    x:Block,a
 	tst     a
-	beq     L0AC2
+	beq     _store
 	clr     b
-L0AC2
-	move    b,x:$B90
+_store
+	move    b,x:Baie
 	rts
-Sub0AC5
+AllocState
 	move    #$F,a
 	move    #>$0,b
 	move    #$416,n0
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0ACE
-	bne     L0ACE
+_hang
+	bne     _hang
 	rts
-Sub0AD0
+LoadState
 	move    #$F,a
 	move    #$1,b
-	move    #$4FD,r0
+	move    #DcState,r0
 	move    #$416,n0
 	move    #$0,n1
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0ADC
-	bne     L0ADC
+_hang
+	bne     _hang
 	rts
-Sub0ADE
+SaveState
 	move    #$F,a
 	move    #$2,b
-	move    #$4FD,r0
+	move    #DcState,r0
 	move    #$416,n0
 	move    #$0,n1
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0AEA
-	bne     L0AEA
+_hang
+	bne     _hang
 	rts
-Sub0AEC
+LoadFrame
 	move    #$16,a
 	move    #$1,b
 	move    #$0,n1
 	move    #>$80,n0
-	move    #$B40,r0
-	jsr     >Sub0180
+	move    #Block,r0
+	jsr     >Loader
 	tst     a
-L0AF8
-	bne     L0AF8
+_hang
+	bne     _hang
 	rts
-Sub0AFA
+AllocSpectra
 	move    #$12,a
 	move    #>$0,b
 	move    #$390,n0
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0B03
-	bne     L0B03
+_coefsFailed
+	bne     _coefsFailed
 	move    #$13,a
 	move    #>$0,b
 	move    #$390,n0
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0B0D
-	bne     L0B0D
+_expsFailed
+	bne     _expsFailed
 	rts
-Sub0B0F
-	move    x0,x:$963
-	move    x:$B97,a
+SaveChannel
+	move    x0,x:SavedChannel
+	move    x:Nfchans,a
 	cmp     x0,a
-	bne     L0B1B
+	bne     _fullCoefs
 	move    #$389,n1
 	move    #$7,n0
-	move    #$235,r0
-	bra     L0B21
-L0B1B
+	move    #LfeCoefs,r0
+	bra     _storeCoefs
+_fullCoefs
 	move    #$B5,y0
 	mpy     y0,x0,a         y0,n0
-	asr     a               #$180,r0
+	asr     a               #Coefs,r0
 	move    a0,n1
-L0B21
+_storeCoefs
 	move    #$12,a
 	move    #$2,b
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0B28
-	bne     L0B28
-	move    x:$963,x0
-	move    x:$B97,a
+_coefsFailed
+	bne     _coefsFailed
+	move    x:SavedChannel,x0
+	move    x:Nfchans,a
 	cmp     x0,a
-	bne     L0B35
+	bne     _fullExps
 	move    #$389,n1
 	move    #$7,n0
-	move    #$2F6,r0
-	bra     L0B3B
-L0B35
+	move    #LfeExps,r0
+	bra     _storeExps
+_fullExps
 	move    #$B5,y0
 	mpy     y0,x0,a         y0,n0
-	asr     a               #$241,r0
+	asr     a               #Exps,r0
 	move    a0,n1
-L0B3B
+_storeExps
 	move    #$13,a
 	move    #$2,b
-	jsr     >Sub0180
+	jsr     >Loader
 	tst     a
-L0B42
-	bne     L0B42
+_expsFailed
+	bne     _expsFailed
 	rts
