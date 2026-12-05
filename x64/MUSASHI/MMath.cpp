@@ -1,11 +1,12 @@
 /* x64 versions of the functions of Jet2's MUSASHI/MMath.cpp written in x86 assembly. build.py puts each in place
 of Jet2's function of the same name, and what is before them here ahead of Jet2's first function. They do the same
-SSE operations (rsqrtss and rcpss stay estimates, cvtss2si rounds by the MXCSR), and the x87 ones in double. */
+SSE operations (rsqrtss and rcpss give the Pentium III's estimates, piii.h; cvtss2si rounds by the MXCSR), and the x87 ones in double. */
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 #include <math.h>
 
-static inline float Rsqrt(float x) { return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x))); }
-static inline float Rcp(float x) { return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x))); }
+static inline float Rsqrt(float x) { return _mm_cvtss_f32(PiiiRsqrtSS(_mm_set_ss(x))); }
+static inline float Rcp(float x) { return _mm_cvtss_f32(PiiiRcpSS(_mm_set_ss(x))); }
 static inline int RoundSS(float x) { return _mm_cvtss_si32(_mm_set_ss(x)); }
 static inline float Result(float x) { g_floatResults[0] = x; return x; }
 

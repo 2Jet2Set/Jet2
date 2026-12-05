@@ -7,6 +7,7 @@
 #include <string.h>
 #include <math.h>
 #include <intrin.h>
+#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
 #ifndef ASM2C_HELPERS
 #define ASM2C_HELPERS
 #define U32(x) ((uint32_t)(uintptr_t)(x))
@@ -188,7 +189,7 @@ void __cdecl MakeSegment(float *out, float *start, float *end) {
 	xmm6 = _mm_mul_ss(xmm6, xmm6);                                         // mulss xmm6, xmm6
 	xmm4 = _mm_add_ss(xmm4, xmm5);                                         // addss xmm4, xmm5
 	xmm4 = _mm_add_ss(xmm4, xmm6);                                         // addss xmm4, xmm6
-	xmm4 = _mm_move_ss(xmm4, _mm_rsqrt_ss(xmm4));                          // rsqrtss xmm4, xmm4
+	xmm4 = _mm_move_ss(xmm4, PiiiRsqrtSS(xmm4));                          // rsqrtss xmm4, xmm4
 	xmm0 = _mm_mul_ss(xmm0, xmm4);                                         // mulss xmm0, xmm4
 	xmm1 = _mm_mul_ss(xmm1, xmm4);                                         // mulss xmm1, xmm4
 	xmm2 = _mm_mul_ss(xmm2, xmm4);                                         // mulss xmm2, xmm4
@@ -559,7 +560,7 @@ void __cdecl MakePlane(float *out, float *vertexA, float *vertexB, float *vertex
 	xmm2 = _mm_mul_ss(xmm2, xmm2);                                         // mulss xmm2, xmm2
 	xmm0 = _mm_add_ss(xmm0, xmm1);                                         // addss xmm0, xmm1
 	xmm0 = _mm_add_ss(xmm0, xmm2);                                         // addss xmm0, xmm2
-	xmm0 = _mm_move_ss(xmm0, _mm_rsqrt_ss(xmm0));                          // rsqrtss xmm0, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRsqrtSS(xmm0));                          // rsqrtss xmm0, xmm0
 	xmm4 = _mm_mul_ss(xmm4, xmm0);                                         // mulss xmm4, xmm0
 	xmm5 = _mm_mul_ss(xmm5, xmm0);                                         // mulss xmm5, xmm0
 	xmm6 = _mm_mul_ss(xmm6, xmm0);                                         // mulss xmm6, xmm0
@@ -782,7 +783,7 @@ BOOL __fastcall IntersectLinePlane(float *out, float *line, float *plane) {
 	xmm7 = _mm_setzero_ps();                                               // xorps xmm7, xmm7
 	ffa = _mm_cvtss_f32(xmm0); ffb = _mm_cvtss_f32(xmm7);                  // comiss xmm0, xmm7
 	if (!(ffa < ffb || ffa > ffb)) goto L_L_14C1B0;                        // je L_14C1B0
-	xmm0 = _mm_move_ss(xmm0, _mm_rcp_ss(xmm0));                            // rcpss xmm0, xmm0
+	xmm0 = _mm_move_ss(xmm0, PiiiRcpSS(xmm0));                            // rcpss xmm0, xmm0
 	xmm4 = _mm_mul_ss(xmm4, _mm_load_ss((const float *)P((( edx )))));     // mulss xmm4, dword ptr [edx]
 	xmm5 = _mm_mul_ss(xmm5, _mm_load_ss((const float *)P((( edx + 4u ))))); // mulss xmm5, dword ptr [edx+4]
 	xmm6 = _mm_mul_ss(xmm6, _mm_load_ss((const float *)P((( edx + 8u ))))); // mulss xmm6, dword ptr [edx+8]
@@ -845,7 +846,7 @@ void __cdecl MakeLine(float *out, float *start, float *end) {
 	xmm6 = _mm_mul_ss(xmm6, xmm6);                                         // mulss xmm6, xmm6
 	xmm4 = _mm_add_ss(xmm4, xmm5);                                         // addss xmm4, xmm5
 	xmm4 = _mm_add_ss(xmm4, xmm6);                                         // addss xmm4, xmm6
-	xmm4 = _mm_move_ss(xmm4, _mm_rsqrt_ss(xmm4));                          // rsqrtss xmm4, xmm4
+	xmm4 = _mm_move_ss(xmm4, PiiiRsqrtSS(xmm4));                          // rsqrtss xmm4, xmm4
 	xmm0 = _mm_mul_ss(xmm0, xmm4);                                         // mulss xmm0, xmm4
 	xmm1 = _mm_mul_ss(xmm1, xmm4);                                         // mulss xmm1, xmm4
 	xmm2 = _mm_mul_ss(xmm2, xmm4);                                         // mulss xmm2, xmm4
