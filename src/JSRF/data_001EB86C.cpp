@@ -32,7 +32,4 @@ int g_ballThrowKinds_MAYBE[3] = {
 };
 
 // Address: 0x001EB934
-// Layout: stand-in (one word held as an array of one DWORD)
-DWORD g_defaultActFlag_MAYBE[1] = {
-	4
-};
+DWORD g_defaultActFlag_MAYBE = 4;

@@ -112,7 +112,7 @@ extern char * g_airTrickNamesFrench[76];
 
 extern char * g_airTrickNamesGerman[76];
 
-extern char * g_airTrickNamesSpanish[24];
+extern char * g_airTrickNamesSpanish[75];
 
 extern char * g_grindTrickNamesJapanese[70];
 

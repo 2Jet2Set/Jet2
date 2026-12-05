@@ -205,7 +205,7 @@ void CTrtSoundXbox::SetListenerFromEvent() {
 
 // Address: 0x00118170
 // Status: matching
-// Quality: stand-in (the test of major as a one-case switch, for registers; the stage's major read through a WORD cast)
+// Quality: stand-in (the test of major as a one-case switch, for registers)
 // Switches the reverb of every bank between none and the sewer pipe preset (the I3DL2
 // presets NOREVERB and SEWERPIPE) when the mission stage is the sewers (major 2, minor 1
 // or 3), and gives the listener to the sound device.
@@ -226,7 +226,7 @@ void CTrtSoundXbox::SwitchReverb() {
 	settings.size = sizeof(settings);
 	if (mission != NULL) {
 		minor = ((CMission *)mission)->stageId & 0xFFFF;
-		major = ((WORD *)&((CMission *)mission)->stageId)[1];
+		major = (((CMission *)mission)->stageId >> 16) & 0xFFFF;
 	}
 	switch (major) {
 	case 2:

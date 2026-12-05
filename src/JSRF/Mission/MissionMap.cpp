@@ -16,7 +16,7 @@
 // Loads the map of the stage, its pins and (for kind 4 maps) the route.
 CMissionMap::CMissionMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD stageId) : CDrawBase(lpParent, ActID, ActFlag) {
     this->stageId = stageId;
-    this->file = ((WORD *)&this->stageId)[1];
+    this->file = (this->stageId >> 16) & 0xFFFF;
     UINT stage16 = this->stageId & 0xFFFF;
     this->stageNumber = StageIndex(stageId);
     this->map = NULL;

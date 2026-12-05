@@ -14,7 +14,7 @@ extern char * g_airTrickNamesJapanese[76];
 extern char * g_airTrickNamesEnglish[76];
 extern char * g_airTrickNamesFrench[76];
 extern char * g_airTrickNamesGerman[76];
-extern char * g_airTrickNamesSpanish[24];
+extern char * g_airTrickNamesSpanish[75];
 
 // Address: 0x0021C9E0
 char * g_airTrickNamesJapanese[76] = {
@@ -337,7 +337,7 @@ char * g_airTrickNamesGerman[76] = {
 };
 
 // Address: 0x0021CEA0
-char * g_airTrickNamesSpanish[24] = {
+char * g_airTrickNamesSpanish[75] = {
 	"Frontflip",
 	"Backflip",
 	"360",
@@ -361,20 +361,58 @@ char * g_airTrickNamesSpanish[24] = {
 	"Cross Rocket 360",
 	"Corkscrew",
 	"Mute Corkscrew",
-	"Safety Mute Corkscrew"
-};
-
-// The rest of the Spanish air table above (its first 24 rows), as DWORDs
-// Address: 0x0021CF00
-// Layout: stand-in (rows 24 to 74 of the Spanish table held as a DWORD array of its own, the strings cast to DWORD)
-DWORD g_airTrickNamesSpanishTail[51] = {
-	(DWORD)"Stale Mute Corkscrew", (DWORD)"Bio", (DWORD)"Mute Bio", (DWORD)"Safety Mute Bio", (DWORD)"Judo Bio", (DWORD)"LK Bio", (DWORD)"Mute Flatspin 360", (DWORD)"Safety Mute Flatspin 360",
-	(DWORD)"360", (DWORD)"Mute 360", (DWORD)"Safety Mute 360", (DWORD)"Flying Fish 360", (DWORD)"Misty", (DWORD)"Misty", (DWORD)"Backflip 180", (DWORD)"540",
-	(DWORD)"900", (DWORD)"1260", (DWORD)"LK 180", (DWORD)"Abstract 540", (DWORD)"Stalefish 180", (DWORD)"Shifty 180", (DWORD)"LK Backflip 180", (DWORD)"Method Backflip 180",
-	(DWORD)"Rocket 180", (DWORD)"Karate 180", (DWORD)"Method 540", (DWORD)"Mute 180", (DWORD)"Near Mute 180", (DWORD)"Stale Mute 180", (DWORD)"Safety Mute 180", (DWORD)"Budnik Mute 180",
-	(DWORD)"Stale Judo 180", (DWORD)"Cross Rocket 180", (DWORD)"Corkscrew", (DWORD)"Mute Corkscrew", (DWORD)"Safety Mute Corkscrew", (DWORD)"Stale Mute Corkscrew", (DWORD)"Bio", (DWORD)"Mute Bio",
-	(DWORD)"Safety Mute Bio", (DWORD)"Judo Bio", (DWORD)"LK Bio", (DWORD)"Mute Flatspin 540", (DWORD)"Safety Mute Flatspin 540", (DWORD)"540", (DWORD)"540", (DWORD)"Mute 540",
-	(DWORD)"Safety Mute 540", (DWORD)"Flying Fish 180", (DWORD)"Misty"
+	"Safety Mute Corkscrew",
+	"Stale Mute Corkscrew",
+	"Bio",
+	"Mute Bio",
+	"Safety Mute Bio",
+	"Judo Bio",
+	"LK Bio",
+	"Mute Flatspin 360",
+	"Safety Mute Flatspin 360",
+	"360",
+	"Mute 360",
+	"Safety Mute 360",
+	"Flying Fish 360",
+	"Misty",
+	"Misty",
+	"Backflip 180",
+	"540",
+	"900",
+	"1260",
+	"LK 180",
+	"Abstract 540",
+	"Stalefish 180",
+	"Shifty 180",
+	"LK Backflip 180",
+	"Method Backflip 180",
+	"Rocket 180",
+	"Karate 180",
+	"Method 540",
+	"Mute 180",
+	"Near Mute 180",
+	"Stale Mute 180",
+	"Safety Mute 180",
+	"Budnik Mute 180",
+	"Stale Judo 180",
+	"Cross Rocket 180",
+	"Corkscrew",
+	"Mute Corkscrew",
+	"Safety Mute Corkscrew",
+	"Stale Mute Corkscrew",
+	"Bio",
+	"Mute Bio",
+	"Safety Mute Bio",
+	"Judo Bio",
+	"LK Bio",
+	"Mute Flatspin 540",
+	"Safety Mute Flatspin 540",
+	"540",
+	"540",
+	"Mute 540",
+	"Safety Mute 540",
+	"Flying Fish 180",
+	"Misty"
 };
 
 // Address: 0x0021CFCC

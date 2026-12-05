@@ -658,13 +658,8 @@ char * pageCaptions_es[9] = {
 };
 
 // Address: 0x002280AC
-// Layout: stand-in (the Italian captions split in two, the first held as an array of one DWORD)
-DWORD pageCaptions_it_first[1] = {
-	(DWORD)"Graffito minuscolo"
-};
-
-// Address: 0x002280B0
-char * pageCaptions_it_rest[8] = {
+char * pageCaptions_it[9] = {
+	"Graffito minuscolo",
 	"Graffito piccolo",
 	"Graffito medio",
 	"Graffito grande",
@@ -676,16 +671,11 @@ char * pageCaptions_it_rest[8] = {
 };
 
 // Address: 0x002280D0
-char ** g_pageCaptionRows[5] = {
+char ** g_pageCaptionRows[6] = {
 	pageCaptions_ja,
 	pageCaptions_en,
 	pageCaptions_fr,
 	pageCaptions_de,
-	pageCaptions_es
-};
-
-// Address: 0x002280E4
-// Layout: stand-in (the sixth row of g_pageCaptionRows held as an array of one DWORD behind it)
-DWORD pageCaptions_it_row[1] = {
-	(DWORD)pageCaptions_it_first
+	pageCaptions_es,
+	pageCaptions_it
 };
