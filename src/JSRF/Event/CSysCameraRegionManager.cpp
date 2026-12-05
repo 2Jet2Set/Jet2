@@ -17,7 +17,7 @@ CameraRegion * CSysCameraRegionManager::AddCameraRegion(CameraRegionSource * sou
 	region->cameraPosition.x = source->cameraPosition.x;
 	region->cameraPosition.y = source->cameraPosition.y;
 	region->cameraPosition.z = source->cameraPosition.z;
-	region->settings = source->settings;
+	region->plane = source->plane;
 	region->duration = source->duration;
 	region->next = NULL;
 	*this->regionsTail = region;
@@ -85,7 +85,7 @@ void CSysCameraRegionManager::calledDuringExec() {
 				member->active = TRUE;
 				member->mode = region->mode;
 				member->cameraPosition = region->cameraPosition;
-				member->settings = region->settings;
+				member->plane = region->plane;
 				member->duration = region->duration;
 				break;
 			}

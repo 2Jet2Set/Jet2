@@ -11,6 +11,7 @@ The design is that of CSysChallengeRegionManager (CSysChallengeRegionManager).
 
 #include <stddef.h>
 #include <xtl.h>
+#include "../../MUSASHI/CollisionPlane.hpp"
 
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
@@ -18,10 +19,6 @@ BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 // A volume (0x90 bytes): six plane points, then the six plane normals
 struct CameraVolume {
 	D3DVECTOR vectors[12];
-};
-// Layout: stand-in (eight untyped words standing for the camera values a region carries)
-struct CameraSettings {
-	DWORD values[8];
 };
 
 // What CMission::runNonblockingCmd hands over: the volume, then the values the
@@ -32,7 +29,7 @@ struct CameraRegionSource {
 	float            duration; // 0x94
 	BYTE             pad_0x98[0xA0 - 0x98];
 	D3DVECTOR        cameraPosition; // 0xA0
-	CameraSettings settings;   // 0xAC
+	CollisionPlane   plane;    // 0xAC, the plane the camera of mode 1 keeps to
 };
 
 // A camera region (0xCC bytes)
@@ -40,7 +37,7 @@ struct CameraRegion {
 	CameraVolume volume;       // 0x00, what the members are tested against
 	DWORD            mode;     // 0x90
 	D3DVECTOR        cameraPosition; // 0x94, copied as a vector to the member
-	CameraSettings settings;   // 0xA0
+	CollisionPlane   plane;    // 0xA0
 	float            duration; // 0xC0
 	CameraRegion * * prevNext; // 0xC4
 	CameraRegion *   next;     // 0xC8
@@ -53,7 +50,7 @@ struct CameraRegionMember {
 	BOOL             active;       // 0x0C, inside a region
 	DWORD            mode;         // 0x10, mode of the region the member is in
 	D3DVECTOR        cameraPosition; // 0x14, the camera position of the region
-	CameraSettings settings;   // 0x20
+	CollisionPlane   plane;    // 0x20
 	float            duration; // 0x40
 	CameraRegionMember * * prevNext; // 0x44
 	CameraRegionMember *   next;     // 0x48

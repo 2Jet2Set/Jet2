@@ -705,7 +705,7 @@ void CPlayer::Exec1Default() {
 			if (this->cameraRegionActive == 0) {
 				this->cameraRegionMode = region->mode;
 				this->cameraRegionPosition = region->cameraPosition;
-				memcpy(this->cameraRegionSettings, &region->settings, sizeof(this->cameraRegionSettings));
+				memcpy(this->cameraRegionSettings, &region->plane, sizeof(this->cameraRegionSettings));
 				this->cameraRegionDuration = region->duration;
 				this->cameraRegionActive = 1;
 			}
