@@ -89,6 +89,12 @@ void        __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v);
 	 ((DWORD *)(out))[1] = ((DWORD *)(v))[1], \
 	 ((DWORD *)(out))[2] = ((DWORD *)(v))[2])
 
+// Clears a vector as three words, the same way
+#define vZero(v) \
+	(((DWORD *)(v))[0] = 0, \
+	 ((DWORD *)(v))[1] = 0, \
+	 ((DWORD *)(v))[2] = 0)
+
 // Copies a four-float vector (a colour, a matrix row) as four words, the same way
 #define v4Copy(out, v) \
 	(((DWORD *)(out))[0] = ((DWORD *)(v))[0], \

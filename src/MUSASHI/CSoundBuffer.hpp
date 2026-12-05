@@ -64,19 +64,42 @@ struct WaveStream {
 	const WaveStreamVtbl * vtbl;
 };
 
-// A block of the vector at +0x4E4 (0x254 bytes): one source of the sound, with its stream.
-struct SoundBlock {
-	DWORD            size;
-	DWORD            flags;                    // 0x04 flags: 0xC memory, 0x1E0 and the rest by kind
-	DWORD            directSound;              // 0x08
-	DWORD            bufferOrFlags_MAYBE;      // 0x0C
-	DWORD            source;                   // 0x10 a file name, a memory pointer or a start, by kind
-	DWORD            sourceStart_MAYBE;        // 0x14
-	DWORD            sourceEnd_MAYBE;          // 0x18
-	WORD             sourceFlags_MAYBE;        // 0x1C
-	WORD             unused_0x1E;
-	BYTE             pad_0x20[0xF4];
-	BYTE             secondName_MAYBE[0x128];  // 0x114
+struct CSoundBuffer;
+
+// What a sound object is made from (0x23C bytes): kept at +0x28C of CSoundBuffer (+0x134 of
+// the stream object CStreamSound, CStreamSound.hpp) and as the first part of every block of
+// their vectors. The words from 0x10 are read one way by the sound objects and another by the
+// streams, which open their source by the kind of the block.
+struct SoundDesc {
+	DWORD          size;         // 0x000 0x23C
+	DWORD          flags;        // 0x004 the flags the object was made with; a block's: 0xC memory, 0x1E0 and the rest by kind
+	LPDIRECTSOUND  directSound;  // 0x008
+	DWORD          bufferOrFlags_MAYBE;   // 0x00C a buffer (flag 0x2000) or the flags of the DSBUFFERDESC (flag 2)
+	union {
+		struct {
+			CSoundBuffer * object;          // 0x010 the object it is made from (flag 0x8000)
+			DWORD          startOrSize_MAYBE;   // 0x014 the start (flag 0x10000) or the size of the buffer (flag 0x400)
+			DWORD          endPosition;     // 0x018 the end (flag 0x20000)
+		};
+		struct {
+			DWORD          source;          // 0x010 a file name, a memory pointer or a start, by kind
+			DWORD          sourceStart_MAYBE;   // 0x014
+			DWORD          sourceEnd_MAYBE;     // 0x018
+			WORD           sourceFlags_MAYBE;   // 0x01C
+		};
+	};
+	BYTE           pad_0x20[0xF4];
+	BYTE           secondName_MAYBE[0x104];   // 0x114
+	DWORD          regionLength; // 0x218 the length of a region of a stream object, in milliseconds
+	DWORD          region_MAYBE[4];   // 0x21C
+	WAVEFORMATEX * format;       // 0x22C
+	DWORD          unused_0x230;
+	DWORD          defaultStartFlags; // 0x234 the flags that slot 10 adds for its flag 0x20
+	DWORD          mediaCount;   // 0x238 the number of media objects the object makes
+};
+
+// A block of the vector at +0x4E4 (0x254 bytes): one source of the sound, a copy of its description, with its stream.
+struct SoundBlock : SoundDesc {
 	WaveStream *     stream;                   // 0x23C
 	DWORD            startPosition;            // 0x240
 	DWORD            endPosition;              // 0x244
@@ -200,26 +223,6 @@ struct QueueEntry {
 typedef std::list<QueueEntry> QueueList;
 
 struct CSoundBuffer;
-
-// What a sound object is made from (0x23C bytes): kept at +0x28C of CSoundBuffer (+0x134 of
-// the stream object CStreamSound, CStreamSound.hpp) and as the first part of every block of
-// their vectors.
-struct SoundDesc {
-	DWORD          size;         // 0x000 0x23C
-	DWORD          flags;        // 0x004 the flags the object was made with
-	LPDIRECTSOUND  directSound;  // 0x008
-	DWORD          bufferOrFlags_MAYBE;   // 0x00C a buffer (flag 0x2000) or the flags of the DSBUFFERDESC (flag 2)
-	CSoundBuffer * object;       // 0x010 the object it is made from (flag 0x8000)
-	DWORD          startOrSize_MAYBE;     // 0x014 the start (flag 0x10000) or the size of the buffer (flag 0x400)
-	DWORD          endPosition;  // 0x018 the end (flag 0x20000)
-	BYTE           pad_0x1C[0x1FC];
-	DWORD          regionLength; // 0x218 the length of a region of a stream object, in milliseconds
-	DWORD          region_MAYBE[4];   // 0x21C
-	WAVEFORMATEX * format;       // 0x22C
-	DWORD          unused_0x230;
-	DWORD          defaultStartFlags; // 0x234 the flags that slot 10 adds for its flag 0x20
-	DWORD          mediaCount;   // 0x238 the number of media objects the object makes
-};
 
 extern const IID IID_SoundObject;   // the interface id of the sound objects
 

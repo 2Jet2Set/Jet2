@@ -34,7 +34,6 @@ HRESULT __stdcall CStreamSound::Open(const SoundDesc * description) {
 
 // Address: 0x001726F0
 // Status: matching
-// Quality: stand-in (the flags are read back from the block through a cast, where the description's own member belongs)
 // Slot 21: appends a block made from the description, with an entry for it in the list when
 // the description has a repeat value (+0x234); NULL cuts the blocks back to the first one,
 // releasing their streams. The block copied in that case is the uninitialized local (an
@@ -45,7 +44,7 @@ HRESULT __stdcall CStreamSound::AppendBlock(const SoundDesc * description) {
 		memset(&block, 0, sizeof(block));
 		*(SoundDesc *)&block = *description;
 		this->blocks.push_back(block);
-		DWORD flags = ((SoundDesc *)&block)->defaultStartFlags;
+		DWORD flags = block.defaultStartFlags;
 		if (flags != 0) {
 			int index = this->blocks.size() - 1;
 			QueueEntry entry = { index, flags };

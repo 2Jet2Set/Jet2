@@ -349,6 +349,8 @@ function returns after it.
   sixteen, `mCopy` (a matrix: DeviceLights). Wherever the original copies floats as integer words with the address
   re-read before each store (the stores may alias the pointer they go through: 0x28A80 writes through a locked vertex
   pointer), one of the three gives it; a vertex buffer of runtime stride takes them on byte pointers (0x15D2E0).
+  `vZero(v)` clears a vector the same way, three integer stores of a register that holds zero, where `0.0f` stores
+  immediates and `memset` takes a zero register of its own (WriteSmoothNormals' sums, 0x15EB70).
 - COM methods are `__stdcall`. MUSASHI's matrix stack is `__fastcall` (PopMatrix, PushMatrix 0x11EAF0). VC7 flushes
   deferred argument pops before a `__fastcall` call and not before a `__cdecl` one, which is how the convention shows.
 - A caller that tests `al` after a helper returning BOOL converts the result to BYTE at the call (IsSameIID, 0x176170).
@@ -385,7 +387,10 @@ function returns after it.
 - The game reaches Direct3D through the inline methods of `d3d8.h` (`Direct3D::CheckDeviceFormat`,
   `CheckDepthStencilMatch`, the deferred render state setter: 0x1549A0, 0x14F720, 0x1564B0) and DirectSound through the
   XDK's inline C++ methods (`buffer->Play(...)`, 0x16F4B0, 0x16CFF0). Calling the flat functions directly lays the code
-  out differently.
+  out differently: the method's `this` is a copy of the member, which the compiler keeps in the register of a dead
+  pointer, where a flat call loads the member into a register of its own (`this->directSoundBuffer->Stop();
+  return this->directSoundBuffer->SetCurrentPosition(0);`, 0x170C50, and CreateSoundBuffer in 0x170D60). A local
+  copy of the interface ahead of a flat call is the sign of a method call.
 
 ## Floats
 

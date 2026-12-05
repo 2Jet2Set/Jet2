@@ -14,11 +14,10 @@ static inline BOOL SameIID(const IID * a, const IID * b) {
 
 // Address: 0x0015EB70
 // Status: matching
-// Quality: stand-in (the float sums are zeroed through DWORD casts)
 // The scaling call is written in both arms of each coordinate test (VC7 merges the arms from the `fsub`
 // on; a float local for the difference goes through memory), the bias is added to each rint result before
 // the packing (the original's nested shifts), `meshFlags & 0x80` gives the jns, and the work is nested
-// under `res >= 0`. The sums are zeroed through integer stores (as in CPlayer::SumPushes: float zeros
+// under `res >= 0`. The sums are zeroed with vZero (float zeros
 // give immediates, memset a zero register per call), each triangle loop has its own counter, and the
 // corners are read as tri[0..2] with no local for the first index: together these let the zero register
 // live from the NULL tests through the sums and counters, spill the lock result at once, push the fourth
@@ -81,13 +80,9 @@ HRESULT __stdcall WriteSmoothNormals(void * unused, CVertexBuffer * buffer, DWOR
 		if (mesh->vertexCount > 0) {
 			do {
 				PaddedVector sum0;
-				*(DWORD *)&sum0.x = 0;
-				*(DWORD *)&sum0.y = 0;
-				*(DWORD *)&sum0.z = 0;
+				vZero(&sum0);
 				PaddedVector sum1;
-				*(DWORD *)&sum1.x = 0;
-				*(DWORD *)&sum1.y = 0;
-				*(DWORD *)&sum1.z = 0;
+				vZero(&sum1);
 				if (mesh->primitiveKind == 1) {
 					for (UINT i = 0; i < mesh->indexCount - 2; i++) {
 						PaddedVector t;

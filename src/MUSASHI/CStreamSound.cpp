@@ -680,7 +680,6 @@ HRESULT __stdcall CStreamSound::FinishRegion() {
 
 // Address: 0x00170C50
 // Status: matching
-// Quality: stand-in (the buffer for the last call goes through a local, which the original keeps in the register of the dead object pointer; a direct member argument loads another register)
 // Slot 11: stops the object (flag 1: only fades, through the volume level kept at +0x104).
 // The regions are flushed first (0x00170A50); when that fails the object is marked 0x60.
 HRESULT __stdcall CStreamSound::StopPlayback(DWORD flags) {
@@ -698,9 +697,8 @@ HRESULT __stdcall CStreamSound::StopPlayback(DWORD flags) {
 			this->startFlags = 0;
 			this->pausedState = 0;
 			this->lastCursor = 0;
-			IDirectSoundBuffer_Stop(this->directSoundBuffer);
-			LPDIRECTSOUNDBUFFER buffer = this->directSoundBuffer;
-			return IDirectSoundBuffer_SetCurrentPosition(buffer, 0);
+			this->directSoundBuffer->Stop();
+			return this->directSoundBuffer->SetCurrentPosition(0);
 		}
 		this->state = (this->state & ~3) | 0x60;
 		return hr;
@@ -721,11 +719,8 @@ HRESULT __stdcall CStreamSound::SetNextBlock(UINT index) {
 
 // Address: 0x00170D60
 // Status: matching
-// Quality: stand-in (the DirectSound object and the buffer go through locals before the calls, only to order the loads)
 // The region size reads the format through this->format although the local holds it: through
 // the local the operands of the 32x32 multiply load the other way round.
-// The DirectSound object and buffer go through locals, which gives
-// the original load order for CreateSoundBuffer and SetCurrentPosition.
 // Makes the buffer: opens the stream of every block (OpenWave by the kind of the block:
 // 0xC memory, 0x1E0 a file region, else a file by name) and moves it to its start, takes the
 // stream of the first block as the current one, sizes a region from the length in
@@ -790,11 +785,9 @@ HRESULT __stdcall CStreamSound::CreateBuffer() {
 			this->defaultMixBins_MAYBE.lpMixBinVolumePairs = &g_mixBinVolumePairs[2];
 			this->bufferDesc.lpMixBins = &this->defaultMixBins_MAYBE;
 		}
-		LPDIRECTSOUND sound = this->directSound;
-		hr = IDirectSound_CreateSoundBuffer(sound, &this->bufferDesc, &this->directSoundBuffer, NULL);
+		hr = this->directSound->CreateSoundBuffer(&this->bufferDesc, &this->directSoundBuffer, NULL);
 		if (hr >= 0) {
-			LPDIRECTSOUNDBUFFER buffer = this->directSoundBuffer;
-			hr = buffer->SetCurrentPosition(0);
+			hr = this->directSoundBuffer->SetCurrentPosition(0);
 			if (hr >= 0) {
 				return hr;
 			}

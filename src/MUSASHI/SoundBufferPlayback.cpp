@@ -1982,7 +1982,6 @@ HRESULT __stdcall CSoundBuffer::InitFromDesc(SoundDesc * desc) {
 
 // Address: 0x0016FBF0
 // Status: matching
-// Quality: stand-in (the flags are read through a cast of the block)
 // Slot 21: appends a block made from a description to the vector of blocks and, when the
 // description has flags to play it with (+0x234), queues an entry for it (the number of blocks
 // now in the vector and the flags). Without a description the vector is resized to one block
@@ -1993,7 +1992,7 @@ HRESULT __stdcall CSoundBuffer::AddBlock(SoundDesc * desc) {
 		memset(&block, 0, sizeof(block));
 		memcpy(&block, desc, sizeof(*desc));
 		this->blocks.push_back(block);
-		DWORD flags = ((SoundDesc *)&block)->defaultStartFlags;
+		DWORD flags = block.defaultStartFlags;
 		if (flags != 0) {
 			QueueEntry entry;
 			entry.index = this->blocks.size();
