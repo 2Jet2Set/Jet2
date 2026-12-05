@@ -36,7 +36,7 @@ def run(where, out, a):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     w, h = a.size.split('x')
-    (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\nfreelook=1\ndrawdistance={a.draw}\n'
+    (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\nfreelook=1\nfarplane={a.draw}\nobjectdistance={a.objects}\nvisibilitylist={int(not a.novis)}\nnofog={int(a.nofog)}\n'
                                   + ('authentic=1\n' if a.authentic else ''))
     if a.save:
         shutil.copytree(a.save, out / 'save')
@@ -115,7 +115,10 @@ def main():
     ap.add_argument('--sound', action='store_true', help='with sound (muted by default)')
     ap.add_argument('--no-auto', action='store_true', help='do not skip event scenes and text boxes')
     ap.add_argument('--logic', type=int, default=60, help='the tick rate: 60, 120 or 240')
-    ap.add_argument('--draw', type=int, default=100, help='the draw distance, in percent of the original (100); 0 unlimited')
+    ap.add_argument('--draw', type=int, default=5000, help='the draw distance (the far plane) in units: 5000 (the original) to 22000')
+    ap.add_argument('--objects', type=int, default=500, help='the object draw distance in units: 500 (the original) to 22000')
+    ap.add_argument('--novis', action='store_true', help="the launcher's Use visibility list off")
+    ap.add_argument('--nofog', action='store_true', help="the launcher's No fog")
     ap.add_argument('--size', default='640x480', help='the window, WIDTHxHEIGHT')
     ap.add_argument('--save', help='a save folder to start with (copied), instead of none')
     ap.add_argument('--timeout', type=float, default=60, help='wall seconds before a run is stopped (default 60)')
