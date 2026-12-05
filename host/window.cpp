@@ -2,11 +2,55 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
+#include <vector>
 #include "host.h"
 
 HostOptions g_options;
 HWND g_window;
 volatile bool g_dumpRequested;
+
+void HostResizeWindow();
+
+// The monitor the game's window is on (the primary one before there is a window).
+static RECT MonitorRect() {
+	POINT point = { 0, 0 };
+	HMONITOR monitor = g_window ? MonitorFromWindow(g_window, MONITOR_DEFAULTTONEAREST)
+	                            : MonitorFromPoint(point, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFO info = { sizeof info };
+	if (!GetMonitorInfoA(monitor, &info))
+		return { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+	return info.rcMonitor;
+}
+
+void HostMonitorSize(int & width, int & height) {
+	RECT r = MonitorRect();
+	width = r.right - r.left;
+	height = r.bottom - r.top;
+}
+
+static void FitWindowedResolution() {
+	if (g_options.fullscreen) return;
+	POINT point = { 0, 0 };
+	HMONITOR monitor = g_window ? MonitorFromWindow(g_window, MONITOR_DEFAULTTONEAREST)
+	                            : MonitorFromPoint(point, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFO info = { sizeof info };
+	if (!GetMonitorInfoA(monitor, &info)) return;
+	RECT work = info.rcWork;
+	RECT frame = { 0, 0, 0, 0 };
+	AdjustWindowRect(&frame, WS_OVERLAPPEDWINDOW, FALSE);
+	int maxWidth = work.right - work.left - (frame.right - frame.left);
+	int maxHeight = work.bottom - work.top - (frame.bottom - frame.top);
+	if (maxWidth < 640 || maxHeight < 480) return;
+	float scale = 1.0f;
+	if (g_options.width > maxWidth) scale = (float)maxWidth / g_options.width;
+	if (g_options.height > maxHeight && (float)maxHeight / g_options.height < scale)
+		scale = (float)maxHeight / g_options.height;
+	if (scale < 1.0f) {
+		g_options.width = std::max(640, (int)(g_options.width * scale));
+		g_options.height = std::max(480, (int)(g_options.height * scale));
+	}
+}
 
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 	switch (message) {
@@ -29,7 +73,7 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 	return DefWindowProcA(window, message, wparam, lparam);
 }
 
-// jsrf.ini beside the executable: width, height, widescreen, fullscreen, interpolate, fps, logic, one "name=value" a
+// jsrf.ini beside the executable: width, height, fullscreen, logic, freelook, one "name=value" a
 // line. Read once, by whichever needs it first.
 static void ReadOptions() {
 	static bool read;
@@ -48,11 +92,9 @@ static void ReadOptions() {
 		int value = atoi(equals + 1);
 		if (!strcmp(line, "width")) g_options.width = value;
 		else if (!strcmp(line, "height")) g_options.height = value;
-		else if (!strcmp(line, "widescreen")) g_options.widescreen = value != 0;
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
-		else if (!strcmp(line, "interpolate")) g_options.interpolate = value != 0;
-		else if (!strcmp(line, "fps")) g_options.fps = value;
 		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 180 || value == 240 ? value : 60;
+		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
 	}
 	fclose(file);
 }
@@ -63,28 +105,109 @@ extern "C" int HostTickRate(void) {
 	return g_options.logic;
 }
 
+// Whether the right stick turns the camera in play, for JSRF/Event/PlayerCameraModes.cpp.
+extern "C" int HostFreeLook(void) {
+	ReadOptions();
+	return g_options.freeLook;
+}
+
 void HostCreateWindow() {
 	SetProcessDPIAware();
 	ReadOptions();
+	FitWindowedResolution();
 	WNDCLASSA wc = {};
 	wc.lpfnWndProc = WindowProc;
 	wc.hInstance = GetModuleHandleA(nullptr);
 	wc.lpszClassName = "jsrf";
 	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
 	RegisterClassA(&wc);
-	DWORD style = WS_OVERLAPPEDWINDOW;
-	int x = CW_USEDEFAULT, y = CW_USEDEFAULT;
-	if (g_options.fullscreen) {
-		style = WS_POPUP;
-		x = y = 0;
-		g_options.width = GetSystemMetrics(SM_CXSCREEN);
-		g_options.height = GetSystemMetrics(SM_CYSCREEN);
-	}
-	RECT rect = { 0, 0, g_options.width, g_options.height };
-	AdjustWindowRect(&rect, style, FALSE);
-	g_window = CreateWindowA("jsrf", "Jet Set Radio Future", style | WS_VISIBLE, x, y, rect.right - rect.left,
-	                         rect.bottom - rect.top, nullptr, nullptr, wc.hInstance, nullptr);
+	g_window = CreateWindowA("jsrf", "Jet Set Radio Future", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480,
+	                         nullptr, nullptr, wc.hInstance, nullptr);
+	HostResizeWindow();
+	ShowWindow(g_window, SW_SHOW);
 }
+
+// The window for the options: in fullscreen a borderless one over the whole monitor (host/device.cpp scales the picture
+// into it), else one of the resolution chosen, in the middle of the monitor.
+void HostResizeWindow() {
+	FitWindowedResolution();
+	DWORD style = g_options.fullscreen ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+	SetWindowLongPtrA(g_window, GWL_STYLE, style | (IsWindowVisible(g_window) ? WS_VISIBLE : 0));
+	RECT monitor = MonitorRect();
+	RECT rect = monitor;
+	if (!g_options.fullscreen) {
+		rect = { 0, 0, g_options.width, g_options.height };
+		AdjustWindowRect(&rect, style, FALSE);
+		int w = rect.right - rect.left, h = rect.bottom - rect.top;
+		rect.left = monitor.left + (monitor.right - monitor.left - w) / 2;
+		rect.top = std::max(monitor.top, monitor.top + (monitor.bottom - monitor.top - h) / 2);
+		rect.right = rect.left + w;
+		rect.bottom = rect.top + h;
+	}
+	SetWindowPos(g_window, g_options.fullscreen ? HWND_TOP : nullptr, rect.left, rect.top, rect.right - rect.left,
+	             rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | (g_options.fullscreen ? 0 : SWP_NOZORDER));
+}
+
+void HostSaveDisplayOptions() {
+	char path[MAX_PATH];
+	GetModuleFileNameA(nullptr, path, MAX_PATH);
+	char * slash = strrchr(path, '\\');
+	if (slash) strcpy(slash + 1, "jsrf.ini");
+	FILE * input = fopen(path, "r");
+	char lines[64][128];
+	int count = 0;
+	if (input) {
+		while (count < 64 && fgets(lines[count], sizeof lines[count], input)) count++;
+		fclose(input);
+	}
+	FILE * output = fopen(path, "w");
+	if (!output) return;
+	bool widthWritten = false, heightWritten = false, fullscreenWritten = false;
+	for (int i = 0; i < count; i++) {
+		if (!strncmp(lines[i], "width=", 6)) {
+			fprintf(output, "width=%d\n", g_options.width);
+			widthWritten = true;
+		} else if (!strncmp(lines[i], "height=", 7)) {
+			fprintf(output, "height=%d\n", g_options.height);
+			heightWritten = true;
+		} else if (!strncmp(lines[i], "fullscreen=", 11)) {
+			fprintf(output, "fullscreen=%d\n", g_options.fullscreen ? 1 : 0);
+			fullscreenWritten = true;
+		} else {
+			fputs(lines[i], output);
+		}
+	}
+	if (!widthWritten) fprintf(output, "width=%d\n", g_options.width);
+	if (!heightWritten) fprintf(output, "height=%d\n", g_options.height);
+	if (!fullscreenWritten) fprintf(output, "fullscreen=%d\n", g_options.fullscreen ? 1 : 0);
+	fclose(output);
+}
+
+extern "C" void HostCycleResolution(int direction) {
+	std::vector<std::pair<int, int>> modes;
+	DEVMODEA mode = { sizeof mode };
+	for (DWORD i = 0; EnumDisplaySettingsA(nullptr, i, &mode); i++) {
+		if (mode.dmPelsWidth >= 640 && mode.dmPelsHeight >= 480)
+			modes.push_back({ (int)mode.dmPelsWidth, (int)mode.dmPelsHeight });
+	}
+	if (modes.empty()) return;
+	std::sort(modes.begin(), modes.end());
+	modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
+	int current = 0;
+	for (int i = 0; i < (int)modes.size(); i++) {
+		if (modes[i].first == g_options.width && modes[i].second == g_options.height) current = i;
+	}
+	current = (current + (direction < 0 ? (int)modes.size() - 1 : 1)) % (int)modes.size();
+	HostApplyDisplaySettings(modes[current].first, modes[current].second, g_options.fullscreen);
+}
+
+extern "C" void HostToggleFullscreen() {
+	HostApplyDisplaySettings(g_options.width, g_options.height, !g_options.fullscreen);
+}
+
+extern "C" int HostDisplayWidth() { return g_options.width; }
+extern "C" int HostDisplayHeight() { return g_options.height; }
+extern "C" int HostIsFullscreen() { return g_options.fullscreen ? 1 : 0; }
 
 void HostPumpMessages() {
 	MSG message;

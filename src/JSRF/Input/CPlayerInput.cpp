@@ -22,13 +22,14 @@ follow in source order.
 
 // Vector copies go through pointers (the original forms both addresses
 // first, then copies the three components)
+// Layout: stand-in (a one-line helper that only orders the address computations of a vector copy)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
 
-#define QUAD1C ((BoostQuadVertexView *)g_boostQuadVertices)
 extern ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
+// Layout: stand-in (a quad reached by pointer arithmetic one vertex into another array)
 #define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
 extern float g_boostBumpMatrix[];
 
@@ -463,17 +464,17 @@ void CPlayerInput::Exec0Default() {
 		}
 		if (this->cutsceneActive_MAYBE == 0 && this->inputSkipped_MAYBE == 0) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-			if (g_tick60 && player != NULL && player->teleporterMember != NULL && ((TeleporterMember *)player->teleporterMember)->crossed != 0 && player->teleported == 0) {
-				CopyVector(&this->autoskateTarget, &((TeleporterMember *)player->teleporterMember)->end);
-				this->playerMember->startPosMaybe.x = ((TeleporterMember *)player->teleporterMember)->start.x;
-				this->playerMember->startPosMaybe.y = ((TeleporterMember *)player->teleporterMember)->start.y;
-				this->playerMember->startPosMaybe.z = ((TeleporterMember *)player->teleporterMember)->start.z;
+			if (g_tick60 && player != NULL && player->teleporterMember != NULL && player->teleporterMember->crossed != 0 && player->teleported == 0) {
+				CopyVector(&this->autoskateTarget, &player->teleporterMember->end);
+				this->playerMember->startPosMaybe.x = player->teleporterMember->start.x;
+				this->playerMember->startPosMaybe.y = player->teleporterMember->start.y;
+				this->playerMember->startPosMaybe.z = player->teleporterMember->start.z;
 				this->playerMember->startAngleX = 0;
 				this->playerMember->startAngleMaybe = xyToAngle(this->autoskateTarget.x - this->playerMember->startPosMaybe.x, this->autoskateTarget.z - this->playerMember->startPosMaybe.z);
 				this->playerMember->startAngleZ = 0;
 				player->ResetAtStart(this->playerMember, this->willPlayVictoryDance);
 				player->teleported = 1;
-				player->teleportCameraPosition = ((TeleporterMember *)player->teleporterMember)->cameraPosition;
+				player->teleportCameraPosition = player->teleporterMember->cameraPosition;
 				this->state = 5;
 			}
 			switch (this->state) {
@@ -763,12 +764,12 @@ void CPlayerInput::Exec0Default() {
 		case 11:
 		case 13:
 		case 15:
-			this->playerMember->startPosMaybe.x = *(float *)&player->respawnPositionX;
-			this->playerMember->startPosMaybe.y = *(float *)&player->respawnPositionY;
-			this->playerMember->startPosMaybe.z = *(float *)&player->respawnPositionZ;
-			this->playerMember->startAngleX = player->respawnAngleX;
-			this->playerMember->startAngleMaybe = player->respawnAngleY;
-			this->playerMember->startAngleZ = player->respawnAngleZ;
+			this->playerMember->startPosMaybe.x = player->respawnPosition.x;
+			this->playerMember->startPosMaybe.y = player->respawnPosition.y;
+			this->playerMember->startPosMaybe.z = player->respawnPosition.z;
+			this->playerMember->startAngleX = player->respawnAngles[0];
+			this->playerMember->startAngleMaybe = player->respawnAngles[1];
+			this->playerMember->startAngleZ = player->respawnAngles[2];
 			break;
 		default:
 			this->playerMember->startPosMaybe.x = player->position.x;
@@ -1072,9 +1073,9 @@ BOOL CPlayerInput::IsInGoalNode(PathGraph * graph) {
 // Address: 0x000A6950
 // Status: matching
 // Inline: also expanded in FindPath and FillComputerInput.
-inline BOOL CPlayerInput::IsSectionBlocked(int sectionIndices, int sectionCount) {
+inline BOOL CPlayerInput::IsSectionBlocked(int * sectionIndices, int sectionCount) {
 	if (this->sectionRegion != NULL) {
-		return !g_routeSectionManager.IsSectionPassable((SectionRegion *)this->sectionRegion, (int *)sectionIndices, sectionCount);
+		return !g_routeSectionManager.IsSectionPassable(this->sectionRegion, sectionIndices, sectionCount);
 	}
 	return TRUE;
 }

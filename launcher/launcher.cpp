@@ -1,4 +1,4 @@
-// launcher.exe: picks the resolution, widescreen, fullscreen and smooth motion, writes them to jsrf.ini and starts
+// launcher.exe: picks the resolution, freelook, fullscreen and update rate, writes them to jsrf.ini and starts
 // jsrf.exe beside it, at the title or straight in a stage (JSRF_START, see host/start.cpp). The first time, it unpacks
 // the player's disc image into the game folder beside it, which host/files.cpp reads as the disc.
 #include <windows.h>
@@ -19,7 +19,7 @@
 #pragma comment(lib, "shell32.lib")
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
-enum { ID_RESOLUTION = 100, ID_WIDESCREEN, ID_FULLSCREEN, ID_INTERPOLATE, ID_FPS, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO,
+enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_NOINTRO, ID_FREELOOK,
        ID_PLAY };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
@@ -47,21 +47,20 @@ static const Start s_starts[] = {
 };
 static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"Rhyth", L"Soda", L"Yoyo" };
 
-// the frame limits offered for smooth motion, 0 for none
-static const int s_limits[] = { 0, 60, 120, 144, 165, 240 };
 // the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
 static const int s_logics[] = { 60, 120, 180, 240 };
 
 struct Options {
 	int width = 0, height = 0;
-	bool widescreen = true, fullscreen = false, interpolate = false;
-	int fps = 0, logic = 60, start = 0, character = 0;
+	bool fullscreen = false, freeLook = true;
+	int logic = 60, start = 0, character = 0;
 	bool noIntro = false;
+	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
 
 static std::wstring s_folder;
 static std::vector<std::pair<int, int>> s_modes;
-static HWND s_resolution, s_widescreen, s_fullscreen, s_interpolate, s_fps, s_logic, s_start, s_character, s_noIntro;
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_noIntro, s_freeLook;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -80,18 +79,23 @@ static Options Read() {
 	while (fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
+		std::string whole = line;
 		*equals = 0;
 		int value = atoi(equals + 1);
 		if (!strcmp(line, "width")) o.width = value;
 		else if (!strcmp(line, "height")) o.height = value;
-		else if (!strcmp(line, "widescreen")) o.widescreen = value != 0;
+		else if (!strcmp(line, "widescreen")) { /* old setting; the picture now follows the selected resolution */ }
 		else if (!strcmp(line, "fullscreen")) o.fullscreen = value != 0;
-		else if (!strcmp(line, "interpolate")) o.interpolate = value != 0;
-		else if (!strcmp(line, "fps")) o.fps = value;
+		else if (!strcmp(line, "interpolate") || !strcmp(line, "fps")) { /* smooth motion, removed */ }
 		else if (!strcmp(line, "logic")) o.logic = value;
 		else if (!strcmp(line, "start")) o.start = value;
 		else if (!strcmp(line, "character")) o.character = value;
 		else if (!strcmp(line, "nointro")) o.noIntro = value != 0;
+		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
+		else {
+			if (whole.empty() || whole.back() != '\n') whole += '\n';
+			o.others.push_back(whole);
+		}
 	}
 	fclose(file);
 	return o;
@@ -100,9 +104,10 @@ static Options Read() {
 static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
-	fprintf(file, "width=%d\nheight=%d\nwidescreen=%d\nfullscreen=%d\ninterpolate=%d\nfps=%d\nlogic=%d\nstart=%d\n"
-	              "character=%d\nnointro=%d\n", o.width, o.height, o.widescreen, o.fullscreen, o.interpolate, o.fps, o.logic,
-	        o.start, o.character, o.noIntro);
+	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nstart=%d\n"
+	              "character=%d\nnointro=%d\nfreelook=%d\n", o.width, o.height, o.fullscreen, o.logic,
+	        o.start, o.character, o.noIntro, o.freeLook);
+	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
 }
@@ -316,18 +321,16 @@ static void Play(HWND window) {
 		if (!disc.empty()) StartUnpack(window, disc, true);
 		return;
 	}
-	Options o;
+	Options o = Read();
 	int pick = (int)SendMessageW(s_resolution, CB_GETCURSEL, 0, 0);
 	o.width = s_modes[pick].first;
 	o.height = s_modes[pick].second;
-	o.widescreen = SendMessageW(s_widescreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
-	o.interpolate = SendMessageW(s_interpolate, BM_GETCHECK, 0, 0) == BST_CHECKED;
-	o.fps = s_limits[SendMessageW(s_fps, CB_GETCURSEL, 0, 0)];
 	o.logic = s_logics[SendMessageW(s_logic, CB_GETCURSEL, 0, 0)];
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
 	o.noIntro = SendMessageW(s_noIntro, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	o.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	if (!Write(o)) {
 		MessageBoxW(window, L"Could not write jsrf.ini.", L"Jet Set Radio Future", MB_ICONERROR);
 		return;
@@ -352,24 +355,11 @@ static void Play(HWND window) {
 	DestroyWindow(window);
 }
 
-// Smooth motion draws between updates at 60 Hz; at a higher logic rate every frame is an update and it has nothing to do.
-static void ShowSmoothMotion() {
-	bool original = SendMessageW(s_logic, CB_GETCURSEL, 0, 0) == 0;
-	EnableWindow(s_interpolate, original);
-	SetWindowTextW(s_interpolate, original ? L"Smooth motion" : L"Smooth motion (not needed above 60 Hz)");
-	EnableWindow(s_fps, original && SendMessageW(s_interpolate, BM_GETCHECK, 0, 0) == BST_CHECKED);
-}
-
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 	switch (message) {
 	case WM_COMMAND:
 		if (LOWORD(wparam) == ID_PLAY || LOWORD(wparam) == IDOK) Play(window);
 		else if (LOWORD(wparam) == IDCANCEL) DestroyWindow(window);
-		else if (LOWORD(wparam) == ID_FULLSCREEN)
-			// fullscreen covers the whole display at its own size
-			EnableWindow(s_resolution, SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) != BST_CHECKED);
-		else if (LOWORD(wparam) == ID_INTERPOLATE || (LOWORD(wparam) == ID_LOGIC && HIWORD(wparam) == CBN_SELCHANGE))
-			ShowSmoothMotion();
 		else if (LOWORD(wparam) == ID_START && HIWORD(wparam) == CBN_SELCHANGE)
 			EnableWindow(s_character, SendMessageW(s_start, CB_GETCURSEL, 0, 0) > 0);
 		return 0;
@@ -436,7 +426,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(366) };
+	RECT rect = { 0, 0, px(360), px(314) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -450,25 +440,22 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	};
 	control(L"STATIC", L"Resolution", 0, 16, 19, 100, 20, 0);
 	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 16, 224, 300, ID_RESOLUTION);
-	s_widescreen = control(L"BUTTON", L"Widescreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 50, 224, 20, ID_WIDESCREEN);
+	s_freeLook = control(L"BUTTON", L"Freelook (right stick camera)", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 50, 224, 20, ID_FREELOOK);
 	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 74, 224, 20, ID_FULLSCREEN);
-	s_interpolate = control(L"BUTTON", L"Smooth motion", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 98, 224, 20, ID_INTERPOLATE);
-	control(L"STATIC", L"Frame limit", 0, 16, 129, 100, 20, 0);
-	s_fps = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 126, 224, 300, ID_FPS);
-	control(L"STATIC", L"Logic update rate", 0, 16, 163, 100, 20, 0);
-	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 160, 224, 300, ID_LOGIC);
-	control(L"STATIC", L"Experimental. How often the game updates each second; it runs at the same speed.", 0, 120, 188,
-	        224, 34, 0);
-	control(L"STATIC", L"Start in", 0, 16, 235, 100, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 232, 224, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 269, 100, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 266, 224, 300, ID_CHARACTER);
-	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 298, 224, 20, ID_NOINTRO);
-	s_status = control(L"STATIC", nullptr, 0, 16, 326, 236, 36, 0);
-	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 331, 236, 20, 0);
+	control(L"STATIC", L"Update rate", 0, 16, 111, 100, 20, 0);
+	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 108, 224, 300, ID_LOGIC);
+	control(L"STATIC", L"How often the game updates and draws each second; it runs at the same speed at every one.", 0,
+	        120, 136, 224, 34, 0);
+	control(L"STATIC", L"Start in", 0, 16, 183, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 180, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 217, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 214, 224, 300, ID_CHARACTER);
+	s_noIntro = control(L"BUTTON", L"Skip intro", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 246, 224, 20, ID_NOINTRO);
+	s_status = control(L"STATIC", nullptr, 0, 16, 274, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 279, 236, 20, 0);
 	ShowWindow(s_progress, SW_HIDE);
 	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
-	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 328, 80, 26, ID_PLAY);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 276, 80, 26, ID_PLAY);
 	DragAcceptFiles(window, TRUE);
 	ShowReady();
 
@@ -481,18 +468,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		if (s_modes[i].first <= o.width && s_modes[i].second <= o.height) pick = (int)i;
 	}
 	SendMessageW(s_resolution, CB_SETCURSEL, pick, 0);
-	SendMessageW(s_widescreen, BM_SETCHECK, o.widescreen ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_fullscreen, BM_SETCHECK, o.fullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
-	EnableWindow(s_resolution, !o.fullscreen);
-	int limit = 0;
-	for (int i = 0; i < (int)(sizeof s_limits / sizeof *s_limits); i++) {
-		wchar_t text[32];
-		if (s_limits[i]) swprintf(text, 32, L"%d fps", s_limits[i]);
-		else wcscpy(text, L"None");
-		SendMessageW(s_fps, CB_ADDSTRING, 0, (LPARAM)text);
-		if (s_limits[i] == o.fps) limit = i;
-	}
-	SendMessageW(s_fps, CB_SETCURSEL, limit, 0);
+	SendMessageW(s_freeLook, BM_SETCHECK, o.freeLook ? BST_CHECKED : BST_UNCHECKED, 0);
 	int logic = 0;
 	for (int i = 0; i < (int)(sizeof s_logics / sizeof *s_logics); i++) {
 		wchar_t text[32];
@@ -501,8 +478,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 		if (s_logics[i] == o.logic) logic = i;
 	}
 	SendMessageW(s_logic, CB_SETCURSEL, logic, 0);
-	SendMessageW(s_interpolate, BM_SETCHECK, o.interpolate ? BST_CHECKED : BST_UNCHECKED, 0);
-	ShowSmoothMotion();
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
 	for (const wchar_t * name : s_characters) SendMessageW(s_character, CB_ADDSTRING, 0, (LPARAM)name);
 	int starts = (int)(sizeof s_starts / sizeof *s_starts), characters = (int)(sizeof s_characters / sizeof *s_characters);

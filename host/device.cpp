@@ -78,31 +78,30 @@ static XMaterial s_material;
 static float s_bump[4][6];
 static const DWORD * s_pixelShader;       // the D3DPIXELSHADERDEF of the shader selected
 
-// With interpolation the game's frame is kept as a list of commands, not drawn: a draw is a DrawRecord, everything
-// else that touches the context in a frame (clears, copies between targets) a function. Present then replays it as
-// often as the display takes frames, blending each draw with its pair in the frame before.
-struct DrawRecord;
-struct Command {
-	std::unique_ptr<DrawRecord> draw;
-	std::function<void()> run;
-};
-static bool s_recording;                       // interpolating: the game's commands are kept, not run
-static std::vector<Command> s_frame, s_previous;
-
-static void Record(std::function<void()> run) {
-	if (s_recording) s_frame.push_back({ nullptr, std::move(run) });
-	else run();
-}
+// What touches the context outside a draw (clears, copies between targets) runs at once.
+template <class F> static void Record(F && run) { run(); }
 
 static void Check(HRESULT hr, const char * what) {
 	if (FAILED(hr)) HostFatal("%s failed: %08lx", what, hr);
 }
 
+extern "C" void * HostWatchAlloc(SIZE_T bytes);   // host/watch.cpp
+extern "C" bool HostWatchFree(void * base);
+void HostWatchFrame();
+
+// The memory of textures and buffers. Blocks of 8 KB and more are write-watched, page aligned (64 KB, Windows's
+// granularity), so the textures in them are hashed only when written; smaller ones are cheap to hash.
 static void * ContiguousAlloc(size_t bytes, size_t alignment = 4096) {
+	if (bytes >= 8192 && alignment <= 65536)
+		if (void * memory = HostWatchAlloc(bytes)) return memory;
 	void * memory = _aligned_malloc(bytes ? bytes : 1, alignment < 16 ? 16 : alignment);
 	if (!memory) HostFatal("out of memory (%zu bytes)", bytes);
 	memset(memory, 0, bytes);
 	return memory;
+}
+
+static void ContiguousFree(void * memory) {
+	if (!HostWatchFree(memory)) _aligned_free(memory);
 }
 
 static void ForgetTargets(DWORD data) {
@@ -269,7 +268,7 @@ ULONG __stdcall D3DResource_Release(XResource * r) {
 		if (host->memory) {
 			ForgetTargets((DWORD)host->memory);
 			s_sceneTargets.erase((DWORD)host->memory);
-			_aligned_free(host->memory);
+			ContiguousFree(host->memory);
 		}
 		XHostResource * parent = host->parent;
 		host->magic = 0;
@@ -302,7 +301,7 @@ void * __stdcall D3D_AllocContiguousMemory(DWORD bytes, DWORD alignment) { retur
 
 void __stdcall D3D_FreeContiguousMemory(void * memory) {
 	ForgetTargets((DWORD)memory);
-	_aligned_free(memory);
+	ContiguousFree(memory);
 }
 
 HRESULT __stdcall D3DDevice_CreateTexture(UINT width, UINT height, UINT levels, DWORD usage, DWORD format, DWORD, XHostResource ** out) {
@@ -543,6 +542,13 @@ static void ReportFrameEnd(ID3D11Texture2D * texture) {
 		HostLog("report saved: %ls.png and .txt", s_reportPath);
 		MessageBeep(MB_OK);
 	}
+	// JSRF_REPORT=s1,s2,...: reports at those seconds after start, as F12 would, for testing
+	if (const char * at = getenv("JSRF_REPORT")) {
+		static int done;
+		int index = 0;
+		for (const char * p = at; p; p = strchr(p, ','), p = p ? p + 1 : p, index++)
+			if (index == done && Seconds() >= atof(p)) { g_dumpRequested = true; done++; break; }
+	}
 	if (!g_dumpRequested || s_report) return;
 	g_dumpRequested = false;
 	wchar_t folder[MAX_PATH];
@@ -561,9 +567,9 @@ static void ReportFrameEnd(ID3D11Texture2D * texture) {
 	GetLocalTime(&now);
 	fprintf(s_report, "Jet2PC report, %04d-%02d-%02d %02d:%02d:%02d, frame %ld\n", now.wYear, now.wMonth, now.wDay, now.wHour,
 	        now.wMinute, now.wSecond, s_reportFrame);
-	fprintf(s_report, "window %dx%d%s, widescreen %d (2D scale %.4f), logic %d Hz, smooth motion %d, frame limit %d\n",
+	fprintf(s_report, "window %dx%d%s, widescreen %d (2D scale %.4f), logic %d Hz, \n",
 	        g_options.width, g_options.height, g_options.fullscreen ? " fullscreen" : "", g_options.widescreen, s_wideScale,
-	        g_options.logic, g_options.interpolate, g_options.fps);
+	        g_options.logic);
 	fprintf(s_report, "in play (the HUD keeps to the edges): %s\n", s_menu ? "no, 2D stays 4:3" : "yes");
 	fprintf(s_report, "\n-- the last lines logged\n");
 	HostRecentLog(s_report);
@@ -626,36 +632,73 @@ static unsigned __stdcall Watchdog(void *) {
 	return 0;
 }
 
+// ---- fullscreen ----------------------------------------------------------------------------------------------------
+// Fullscreen is a borderless window over the whole monitor; the display keeps its mode and the swap chain is the same
+// one as in a window, so switching changes nothing but sizes. The swap chain's buffers have the monitor's proportions
+// around the game's picture, which they hold in the middle at the resolution chosen, and Windows scales them to the
+// monitor (DXGI_SCALING_STRETCH): the picture fills it as far as its proportions allow, without being distorted.
+
+void HostResizeWindow();
+void HostSaveDisplayOptions();
+void HostMonitorSize(int & width, int & height);   // host/window.cpp
+static void ApplyDisplaySettings();
+
+static UINT SwapChainFlags() { return s_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0; }
+
+static void OutputSize(UINT & width, UINT & height) {
+	width = (UINT)g_options.width;
+	height = (UINT)g_options.height;
+	if (!g_options.fullscreen) return;
+	int mw, mh;
+	HostMonitorSize(mw, mh);
+	if (mw <= 0 || mh <= 0) return;
+	if ((double)mw / mh > (double)width / height) width = (UINT)((double)height * mw / mh + 0.5);
+	else height = (UINT)((double)width * mh / mw + 0.5);
+}
+static UINT OutputWidth() { UINT w, h; OutputSize(w, h); return w; }
+static UINT OutputHeight() { UINT w, h; OutputSize(w, h); return h; }
+
+// The swap chain's buffers to the output size, after the resolution or fullscreen changed.
+static void ResizeSwapBuffers() {
+	s_context->OMSetRenderTargets(0, nullptr, nullptr);
+	s_context->ClearState();
+	s_context->Flush();
+	if (s_swapTarget) s_swapTarget->Release(), s_swapTarget = nullptr;
+	if (s_swapBuffer) s_swapBuffer->Release(), s_swapBuffer = nullptr;
+	HRESULT hr = s_swapChain->ResizeBuffers(0, OutputWidth(), OutputHeight(), DXGI_FORMAT_UNKNOWN, SwapChainFlags());
+	if (FAILED(hr)) HostLog("display: ResizeBuffers failed (%08lx)", (unsigned long)hr);
+	s_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&s_swapBuffer);
+	s_device->CreateRenderTargetView(s_swapBuffer, nullptr, &s_swapTarget);
+}
+
 // The back buffer into the window's, in the middle when their sizes differ.
 static void CopyToWindow() {
 	Target * back = ColourTarget(s_backSurface);
 	ID3D11RenderTargetView * none = nullptr;
 	s_context->OMSetRenderTargets(1, &none, nullptr);
-	if (back->hostWidth == (UINT)g_options.width && back->hostHeight == (UINT)g_options.height) {
+	UINT outputWidth = OutputWidth(), outputHeight = OutputHeight();
+	if (back->hostWidth == outputWidth && back->hostHeight == outputHeight) {
 		s_context->CopyResource(s_swapBuffer, back->texture);
 	} else {
 		float black[4] = { 0, 0, 0, 1 };
 		s_context->ClearRenderTargetView(s_swapTarget, black);
-		int x = (g_options.width - (int)back->hostWidth) / 2, y = (g_options.height - (int)back->hostHeight) / 2;
-		s_context->CopySubresourceRegion(s_swapBuffer, 0, std::max(x, 0), std::max(y, 0), 0, back->texture, 0, nullptr);
+		UINT width = std::min(back->hostWidth, outputWidth), height = std::min(back->hostHeight, outputHeight);
+		UINT srcX = (back->hostWidth - width) / 2, srcY = (back->hostHeight - height) / 2;
+		UINT dstX = (outputWidth - width) / 2, dstY = (outputHeight - height) / 2;
+		D3D11_BOX box = { srcX, srcY, 0, srcX + width, srcY + height, 1 };
+		s_context->CopySubresourceRegion(s_swapBuffer, 0, dstX, dstY, 0, back->texture, 0, &box);
 	}
 }
 
-static unsigned s_drawn;   // frames shown, the game's and those between them
-static double s_betweenTime;   // the time the frames between took, and how many, for the fps line
-static unsigned s_betweenCount;
-
-static void DrawBetween(double next);
 
 static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last
 
 // Whether the game should run this tick's logic without drawing it: when the frames fall more than a tick behind (the
 // GPU or the draws cannot keep up with the tick rate), the logic keeps to its clock and frames are left out instead,
-// or the game itself slows down with the frame rate. At least 30 frames a second are drawn. Interpolating at 60, the
-// frames between keep the pace (DrawBetween).
+// or the game itself slows down with the frame rate. At least 30 frames a second are drawn.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
-	if (s_recording || !s_device) return 0;
+	if (!s_device) return 0;
 	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
 	if (now > s_next + period && skipped + 1 < g_options.logic / 30) {
 		s_next += period;   // the tick Present would have counted
@@ -671,24 +714,21 @@ static void Present() {
 	double & next = s_next;
 	double now = Seconds();
 	if (next < now - 0.1) next = now;
-	if (s_recording) {
-		DrawBetween(next);
-	} else {
-		Target * back = ColourTarget(s_backSurface);
-		CopyToWindow();
-		Screenshot(back->texture);
-		s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
-		WaitUntil(next);
-		s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
-		s_drawn++;
-	}
+	Target * back = ColourTarget(s_backSurface);
+	CopyToWindow();
+	Screenshot(back->texture);
+	s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
+	WaitUntil(next);
+	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
 	// a frame a tick of the game's logic, at the same pace the Xbox's 59.94 Hz has to 60
 	next += 1.0 / (REFRESH * g_options.logic / 60);
 	s_swapCount = s_swapCount + 1;
 	HostTextureFrame();
+	HostWatchFrame();
 	HostSkipToMission();
 	s_menu = !HostPlaying();
 	HostPumpMessages();
+	ApplyDisplaySettings();
 	// a frame that took longer than two refreshes, and what it spent its time on
 	static double lastFrame, lastPresent;
 	if (lastFrame && now - lastFrame > 2.0 / REFRESH)
@@ -696,24 +736,24 @@ static void Present() {
 		        (now - lastFrame) * 1000, (now - lastPresent) * 1000, g_spentCount[SPENT_COMPILE],
 		        g_spent[SPENT_HASH] * 1000, g_spent[SPENT_CREATE] * 1000, g_spentCount[SPENT_CREATE]);
 	lastFrame = now;
+	double took = lastPresent ? now - lastPresent : 0;   // the game's work since the last Present
 	lastPresent = Seconds();
 	memset(g_spent, 0, sizeof g_spent);
 	memset(g_spentCount, 0, sizeof g_spentCount);
 	static unsigned frames;
-	static double last;
+	static double last, work, worst;   // the time the game and its draws took a frame, from Present to Present
 	frames++;
+	work += took;
+	worst = std::max(worst, took);
 	if (now - last >= 2) {
-		if (s_recording)
-			HostLog("%.1f fps, %.1f shown, a frame between takes %.1f ms", frames / (now - last), s_drawn / (now - last),
-			        s_betweenCount ? s_betweenTime / s_betweenCount * 1000 : 0.0);
-		else HostLog("%.1f fps", frames / (now - last));
-		s_betweenTime = 0;
-		s_betweenCount = 0;
+		HostLog("%.1f fps, work %.2f ms a frame, at most %.2f", frames / (now - last), work / frames * 1000, worst * 1000);
+		work = worst = 0;
 		frames = 0;
-		s_drawn = 0;
 		last = now;
 	}
 }
+
+void HostProfileStart(HANDLE gameThread);   // host/profile.cpp
 
 static void InitDevice() {
 	if (s_device) return;
@@ -729,32 +769,23 @@ static void InitDevice() {
 	IDXGIAdapter * adapter;
 	IDXGIFactory2 * factory;
 	s_device->QueryInterface(__uuidof(IDXGIDevice), (void **)&dxgi);
-	// at more ticks than 60 every tick is drawn: nothing to draw between
-	s_recording = g_options.interpolate && g_options.logic == 60;
-	if (s_recording) {
-		// one frame queued at most: the time a frame between takes includes the GPU's, so the last ends on time
-		IDXGIDevice1 * dxgi1;
-		if (SUCCEEDED(dxgi->QueryInterface(__uuidof(IDXGIDevice1), (void **)&dxgi1))) {
-			dxgi1->SetMaximumFrameLatency(1);
-			dxgi1->Release();
-		}
-	}
 	dxgi->GetAdapter(&adapter);
 	adapter->GetParent(__uuidof(IDXGIFactory2), (void **)&factory);
 	IDXGIFactory5 * factory5 = nullptr;
 	BOOL tearing = FALSE;
 	if (SUCCEEDED(factory->QueryInterface(__uuidof(IDXGIFactory5), (void **)&factory5)))
 		factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tearing, sizeof tearing);
+	// with a variable refresh display or none, frames leave when they are done (fullscreen is a window too)
 	s_tearing = tearing != 0;
 	DXGI_SWAP_CHAIN_DESC1 desc = {};
-	desc.Width = g_options.width;
-	desc.Height = g_options.height;
+	desc.Width = OutputWidth();
+	desc.Height = OutputHeight();
 	desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 	desc.SampleDesc.Count = 1;
 	desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 	desc.BufferCount = 2;
 	desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-	desc.Flags = s_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+	desc.Flags = SwapChainFlags();
 	Check(factory->CreateSwapChainForHwnd(s_device, g_window, &desc, nullptr, nullptr, &s_swapChain), "swap chain");
 	factory->MakeWindowAssociation(g_window, DXGI_MWA_NO_ALT_ENTER);
 	s_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&s_swapBuffer);
@@ -764,11 +795,10 @@ static void InitDevice() {
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_gameThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 	s_lastPresent = GetTickCount();
 	_beginthreadex(nullptr, 0, Watchdog, nullptr, 0, nullptr);
+	HostProfileStart(s_gameThread);
 }
 
-static void ResetSizes(const XPresentParameters * pp) {
-	s_guestWidth = pp->BackBufferWidth ? pp->BackBufferWidth : 640;
-	s_guestHeight = pp->BackBufferHeight ? pp->BackBufferHeight : 480;
+static void UpdateBackBufferSize() {
 	if (g_options.widescreen) {
 		s_backWidth = g_options.width;
 		s_backHeight = g_options.height;
@@ -779,6 +809,12 @@ static void ResetSizes(const XPresentParameters * pp) {
 		s_backHeight = std::min(g_options.height, g_options.width * 3 / 4);
 		s_wideScale = 1.0f;
 	}
+}
+
+static void ResetSizes(const XPresentParameters * pp) {
+	s_guestWidth = pp->BackBufferWidth ? pp->BackBufferWidth : 640;
+	s_guestHeight = pp->BackBufferHeight ? pp->BackBufferHeight : 480;
+	UpdateBackBufferSize();
 	DWORD colourFormat = 0x12;
 	if (!s_backSurface) {
 		s_backSurface = NewTexture(XCOMMON_SURFACE, s_guestWidth, s_guestHeight, 1, 1, colourFormat);
@@ -790,6 +826,30 @@ static void ResetSizes(const XPresentParameters * pp) {
 	D3DResource_AddRef((XResource *)s_renderTarget);   // the device's own references (see D3DDevice_SetRenderTarget)
 	D3DResource_AddRef((XResource *)s_depthStencil);
 	s_viewport = { 0, 0, s_guestWidth, s_guestHeight, 0, 1 };
+}
+
+// The menu's resolution and fullscreen (JSRF/Input/RoboyMenuInput.cpp) change them during the game's frame, while its
+// back buffer is drawn to; they are made at the end of it, after it is shown (ApplyDisplaySettings).
+static struct { bool pending; int width, height; bool fullscreen; } s_display;
+
+extern "C" void HostApplyDisplaySettings(int width, int height, bool fullscreen) {
+	if (width < 640 || height < 480) return;
+	s_display = { true, width, height, fullscreen };
+}
+
+static void ApplyDisplaySettings() {
+	if (!s_display.pending || !s_swapChain) return;
+	s_display.pending = false;
+	g_options.width = s_display.width;
+	g_options.height = s_display.height;
+	g_options.fullscreen = s_display.fullscreen;
+	HostResizeWindow();
+	UpdateBackBufferSize();
+	ForgetTargets(s_backSurface->Data);
+	ForgetTargets(s_frontSurface->Data);
+	ResizeSwapBuffers();
+	HostSaveDisplayOptions();
+	HostLog("display %dx%d%s", g_options.width, g_options.height, g_options.fullscreen ? ", fullscreen" : "");
 }
 
 
@@ -1383,8 +1443,8 @@ static ID3DBlob * Compile(const std::string & source, const char * profile) {
 // Shaders compile on worker threads, so a new one never holds up a frame: until it is ready its draws are skipped.
 // The device is free threaded; the maps are shared under s_shaderLock.
 static SRWLOCK s_shaderLock = SRWLOCK_INIT;
-static std::map<std::string, VertexVariant> s_vertexShaders;
-static std::map<std::string, ID3D11PixelShader *> s_pixelShaders;
+static std::unordered_map<std::string, VertexVariant> s_vertexShaders;
+static std::unordered_map<std::string, ID3D11PixelShader *> s_pixelShaders;
 static std::vector<std::function<void()>> s_compileJobs;
 static CONDITION_VARIABLE s_compileReady = CONDITION_VARIABLE_INIT;
 
@@ -1452,7 +1512,8 @@ static VertexVariant VertexShaderFor(const std::string & key, uint16_t attribute
 }
 
 static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
-	std::string name((const char *)key, PIXEL_KEY_SIZE * 4);
+	static std::string name;
+	name.assign((const char *)key, PIXEL_KEY_SIZE * 4);
 	AcquireSRWLockExclusive(&s_shaderLock);
 	auto it = s_pixelShaders.find(name);
 	if (it != s_pixelShaders.end()) {
@@ -1462,7 +1523,7 @@ static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
 	}
 	s_pixelShaders[name] = nullptr;
 	std::string source = PixelSource(key, PIXEL_KEY_SIZE);
-	QueueCompile([name, source] {
+	QueueCompile([name = name, source] {
 		ID3DBlob * code = Compile(source, "ps_5_0");
 		if (!code) return;
 		ID3D11PixelShader * shader = nullptr;
@@ -1542,7 +1603,7 @@ struct PixelConstants {
 	float bumpMatrix[4][4], bumpLuminance[4][4];
 };
 
-// One draw with everything it needs, so that it can be drawn again after the game has moved on.
+// The state of one draw.
 struct DrawRecord {
 	ComPtr<ID3D11RenderTargetView> colour;
 	ComPtr<ID3D11DepthStencilView> depth;
@@ -1564,11 +1625,8 @@ struct DrawRecord {
 	bool transformed, positions;                // 2D vertices; attribute 0, the position, is the first of each vertex
 	bool programmed;
 	bool used[192];                             // the constants its program reads
-	std::vector<float> vertices;                // one float4 an attribute
 	UINT stride, vertexCount;                   // bytes a vertex
-	std::vector<uint32_t> indices;
 	D3D11_PRIMITIVE_TOPOLOGY topology;
-	uint64_t key;                               // what pairs it with its draw in the frame before
 };
 
 static void Unpack(DWORD colour, float * out) {
@@ -1640,6 +1698,15 @@ static D3D11_STENCIL_OP StencilOp(DWORD v) {
 
 template <class T> static std::string Bytes(const T & value) { return std::string((const char *)&value, sizeof value); }
 
+// The slot of a state object made from a description, in a cache keyed by its bytes. The key is built in a buffer kept
+// for it, so a lookup of one already made allocates nothing; this runs for every draw.
+template <class T, class S> static S *& StateSlot(std::unordered_map<std::string, S *> & states, const T & desc) {
+	static std::string key;
+	key.assign((const char *)&desc, sizeof desc);
+	auto it = states.find(key);
+	return it != states.end() ? it->second : states[key];
+}
+
 static void FixedState(bool hasDepth, DrawRecord & r) {
 	const DWORD * rs = D3D__RenderState;
 	{
@@ -1653,8 +1720,8 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 		t.BlendOp = t.BlendOpAlpha = BlendOp(rs[RS_BLENDOP]);
 		DWORD mask = rs[RS_COLORWRITEENABLE];
 		t.RenderTargetWriteMask = (mask & (1 << 16) ? 1 : 0) | (mask & (1 << 8) ? 2 : 0) | (mask & 1 ? 4 : 0) | (mask & (1 << 24) ? 8 : 0);
-		static std::map<std::string, ID3D11BlendState *> states;
-		ID3D11BlendState *& state = states[Bytes(desc)];
+		static std::unordered_map<std::string, ID3D11BlendState *> states;
+		ID3D11BlendState *& state = StateSlot(states, desc);
 		if (!state) s_device->CreateBlendState(&desc, &state);
 		r.blend = state;
 		Unpack(rs[RS_BLENDCOLOR], r.blendFactor);
@@ -1673,8 +1740,8 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 		desc.FrontFace.StencilPassOp = StencilOp(rs[RS_STENCILPASS]);
 		desc.FrontFace.StencilFunc = Compare(rs[RS_STENCILFUNC]);
 		desc.BackFace = desc.FrontFace;
-		static std::map<std::string, ID3D11DepthStencilState *> states;
-		ID3D11DepthStencilState *& state = states[Bytes(desc)];
+		static std::unordered_map<std::string, ID3D11DepthStencilState *> states;
+		ID3D11DepthStencilState *& state = StateSlot(states, desc);
 		if (!state) s_device->CreateDepthStencilState(&desc, &state);
 		r.depthState = state;
 		r.stencilRef = rs[RS_STENCILREF] & 255;
@@ -1686,8 +1753,8 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 		desc.DepthClipEnable = TRUE;
 		desc.ScissorEnable = TRUE;
 		desc.DepthBias = -(INT)rs[RS_ZBIAS] * 16;
-		static std::map<std::string, ID3D11RasterizerState *> states;
-		ID3D11RasterizerState *& state = states[Bytes(desc)];
+		static std::unordered_map<std::string, ID3D11RasterizerState *> states;
+		ID3D11RasterizerState *& state = StateSlot(states, desc);
 		if (!state) s_device->CreateRasterizerState(&desc, &state);
 		r.raster = state;
 	}
@@ -1716,8 +1783,8 @@ static ID3D11SamplerState * Sampler(int stage) {
 	desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
 	Unpack(t[TSS_BORDERCOLOR], desc.BorderColor);
 	desc.MaxLOD = t[TSS_MIPFILTER] == 0 ? 0 : D3D11_FLOAT32_MAX;
-	static std::map<std::string, ID3D11SamplerState *> states;
-	ID3D11SamplerState *& state = states[Bytes(desc)];
+	static std::unordered_map<std::string, ID3D11SamplerState *> states;
+	ID3D11SamplerState *& state = StateSlot(states, desc);
 	if (!state) s_device->CreateSamplerState(&desc, &state);
 	return state;
 }
@@ -1732,6 +1799,7 @@ enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_LEFT, PLACE_RIGHT, PLACE_EXTEND,
 static const float HUD_LEFT = 256.0f, HUD_LEFT_BOTTOM = 300.0f;                       // the HUD's zones on 640x480
 static const float HUD_TOP = 120.0f, HUD_BOTTOM = 400.0f, HUD_BOTTOM_RIGHT = 384.0f;
 static const UINT HUD_VERTICES = 256;   // the most a draw of the HUD has
+static const float PANEL_WIDTH = 128.0f, PANEL_HEIGHT = 40.0f;   // the least a panel that text is drawn on covers
 static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
 static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // the extent of the last draw placed, for a dump
 
@@ -1739,6 +1807,9 @@ static const char * PlaceName(int place) {
 	static const char * names[] = { "middle", "stretch", "left", "right", "extend", "bar-left", "bar-right" };
 	return place >= 0 && place < (int)(sizeof names / sizeof *names) ? names[place] : "?";
 }
+
+static std::vector<float> s_fetched;      // the vertices of the draw, one float4 an attribute
+static std::vector<uint32_t> s_expanded;   // its indices, as lists
 
 // A line of a dump: to the open report (F12) or to the log (JSRF_DUMP).
 static bool s_dumpToReport;
@@ -1788,6 +1859,42 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	XTextureInfo target = XDecodeTexture(s_renderTarget);
 	out("  target %p %ux%u viewport %u %u %u %u z %g-%g", s_renderTarget ? s_renderTarget->Data : 0, target.width,
 	        target.height, s_viewport.X, s_viewport.Y, s_viewport.Width, s_viewport.Height, s_viewport.MinZ, s_viewport.MaxZ);
+	{
+		// the state that decides how it lands: blending, the tests, the texture stages and what each samples, and the
+		// first vertex as the game gave it
+		out("  blend %u %x %x op %x | alpha test %u %x ref %u | z %u %x write %u | stencil %u %x ref %u pass %x | cull %x | write mask %x | combiners %s",
+		        rs[RS_ALPHABLENDENABLE], rs[RS_SRCBLEND], rs[RS_DESTBLEND], rs[RS_BLENDOP], rs[RS_ALPHATESTENABLE],
+		        rs[RS_ALPHAFUNC], rs[RS_ALPHAREF], rs[RS_ZENABLE], rs[RS_ZFUNC], rs[RS_ZWRITEENABLE], rs[RS_STENCILENABLE],
+		        rs[RS_STENCILFUNC], rs[RS_STENCILREF], rs[RS_STENCILPASS], rs[RS_CULLMODE], rs[RS_COLORWRITEENABLE],
+		        s_pixelShader ? "yes" : "no");
+		for (int i = 0; i < 4; i++) {
+			const XPixelContainer * t = s_textures[i];
+			const DWORD * ts = D3D__TextureState[i];
+			if (!t && ts[TSS_COLOROP] <= 1) continue;
+			XTextureInfo info = t ? XDecodeTexture(t) : XTextureInfo{};
+			auto it = t ? s_colourTargets.find(t->Data) : s_colourTargets.end();
+			char what[96] = "none";
+			if (t && it != s_colourTargets.end())
+				snprintf(what, sizeof what, "render target %ux%u (drawn at %ux%u%s)", it->second->width, it->second->height,
+				         it->second->hostWidth, it->second->hostHeight, it->second->wide ? ", widened" : "");
+			else if (t)
+				snprintf(what, sizeof what, "texture %ux%u format %x%s", info.width, info.height, info.format, info.linear ? " linear" : "");
+			out("  stage %d %s | colour %u %x %x alpha %u %x %x | address %u %u | coordinates %x transform %x | bump %g %g %g %g",
+			        i, what, ts[TSS_COLOROP], ts[TSS_COLORARG1], ts[TSS_COLORARG2], ts[TSS_ALPHAOP], ts[TSS_ALPHAARG1],
+			        ts[TSS_ALPHAARG2], ts[TSS_ADDRESSU], ts[TSS_ADDRESSV], ts[TSS_TEXCOORDINDEX], ts[TSS_TEXTURETRANSFORMFLAGS],
+			        AsFloat(ts[TSS_BUMPENVMAT00]), AsFloat(ts[TSS_BUMPENVMAT01]), AsFloat(ts[TSS_BUMPENVMAT10]), AsFloat(ts[TSS_BUMPENVMAT11]));
+		}
+		std::string line = "  vertex 0:";
+		const float * v = s_fetched.data();
+		for (int i = 0; i < 16 && !s_fetched.empty(); i++) {
+			if (!(attributes & (1 << i))) continue;
+			char part[96];
+			snprintf(part, sizeof part, " v%d %g %g %g %g", i, v[0], v[1], v[2], v[3]);
+			line += part;
+			v += 4;
+		}
+		out("%s", line.c_str());
+	}
 	if (program) {
 		for (int i = 0; i < 96; i++)
 			if (vc.c[i][0] || vc.c[i][1] || vc.c[i][2] || vc.c[i][3])
@@ -1905,7 +2012,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	memcpy(vc.defaults, s_vertexData, sizeof vc.defaults);
 
 	uint32_t fixed[4] = {};
-	std::string key;
+	static std::string key;   // kept, so it is not allocated a draw
 	if (programmed) {
 		memcpy(vc.c, s_constants, sizeof vc.c);
 		if (!(s_constantMode & 0x10)) {
@@ -1916,8 +2023,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 			memcpy(vc.c[59], offset, 16);
 		}
 		key.assign("p");
-		key += Bytes(object->id);
-		key += Bytes(attributes);
+		key.append((const char *)&object->id, sizeof object->id);
+		key.append((const char *)&attributes, sizeof attributes);
 	} else {
 		if (transformed) {
 			fixed[0] = FIXED_TRANSFORMED;
@@ -1971,7 +2078,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		}
 		key.assign("f");
 		key.append((const char *)fixed, sizeof fixed);
-		key += Bytes(attributes);
+		key.append((const char *)&attributes, sizeof attributes);
 	}
 	VertexVariant vertex = VertexShaderFor(key, attributes, programmed ? object : nullptr, fixed);
 	if (!vertex.shader) return false;
@@ -2020,88 +2127,121 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	return true;
 }
 
-// One attribute of count vertices to four floats each; out advances stride floats a vertex.
+// One attribute of count vertices to four floats each; out advances stride floats a vertex. A loop for each format, as
+// this runs for every vertex of every draw.
 static void FetchAttribute(const BYTE * source, UINT sourceStride, BYTE type, float * out, UINT stride, UINT count) {
 	int n = type >> 4;
-	for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
-		float x = 0, y = 0, z = 0, w = 1;
-		float * v[4] = { &x, &y, &z, &w };
-		switch (type & 15) {
-		case 2:
-			if (type == 0x72) {
-				x = ((const float *)source)[0];
-				y = ((const float *)source)[1];
-				w = ((const float *)source)[2];
-			} else {
-				for (int k = 0; k < n && k < 4; k++) *v[k] = ((const float *)source)[k];
+	if (n > 4) n = 4;
+	switch (type & 15) {
+	case 2:
+		if (type == 0x72) {
+			for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
+				const float * f = (const float *)source;
+				out[0] = f[0]; out[1] = f[1]; out[2] = 0; out[3] = f[2];
 			}
-			break;
-		case 0: {
+		} else if (n == 3) {
+			for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
+				const float * f = (const float *)source;
+				out[0] = f[0]; out[1] = f[1]; out[2] = f[2]; out[3] = 1;
+			}
+		} else if (n == 2) {
+			for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
+				const float * f = (const float *)source;
+				out[0] = f[0]; out[1] = f[1]; out[2] = 0; out[3] = 1;
+			}
+		} else if (n == 4) {
+			for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) memcpy(out, source, 16);
+		} else {
+			for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
+				const float * f = (const float *)source;
+				out[0] = n > 0 ? f[0] : 0; out[1] = 0; out[2] = 0; out[3] = 1;
+			}
+		}
+		return;
+	case 0:
+		for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
 			DWORD c = *(const DWORD *)source;
-			x = ((c >> 16) & 255) * (1.0f / 255);
-			y = ((c >> 8) & 255) * (1.0f / 255);
-			z = (c & 255) * (1.0f / 255);
-			w = (c >> 24) * (1.0f / 255);
-			break;
+			out[0] = ((c >> 16) & 255) * (1.0f / 255);
+			out[1] = ((c >> 8) & 255) * (1.0f / 255);
+			out[2] = (c & 255) * (1.0f / 255);
+			out[3] = (c >> 24) * (1.0f / 255);
 		}
-		case 1:
-			for (int k = 0; k < n && k < 4; k++) *v[k] = std::max(((const SHORT *)source)[k] * (1.0f / 32767), -1.0f);
-			break;
-		case 5:
-			for (int k = 0; k < n && k < 4; k++) *v[k] = ((const SHORT *)source)[k];
-			break;
-		case 4:
-			for (int k = 0; k < n && k < 4; k++) *v[k] = source[k] * (1.0f / 255);
-			break;
-		case 6: {
+		return;
+	case 1:
+	case 5:
+	case 4: {
+		// up to four signed shorts, normalised (1) or not (5), or unsigned bytes normalised (4)
+		int kind = type & 15;
+		for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
+			float v[4] = { 0, 0, 0, 1 };
+			for (int k = 0; k < n; k++)
+				v[k] = kind == 1 ? std::max(((const SHORT *)source)[k] * (1.0f / 32767), -1.0f)
+				     : kind == 5 ? (float)((const SHORT *)source)[k] : source[k] * (1.0f / 255);
+			out[0] = v[0]; out[1] = v[1]; out[2] = v[2]; out[3] = v[3];
+		}
+		return;
+	}
+	case 6:
+		for (UINT i = 0; i < count; i++, source += sourceStride, out += stride) {
 			int32_t p = *(const int32_t *)source;
-			x = (float)(p << 21 >> 21) * (1.0f / 1023);
-			y = (float)(p << 10 >> 21) * (1.0f / 1023);
-			z = (float)(p >> 22) * (1.0f / 511);
-			break;
+			out[0] = (float)(p << 21 >> 21) * (1.0f / 1023);
+			out[1] = (float)(p << 10 >> 21) * (1.0f / 1023);
+			out[2] = (float)(p >> 22) * (1.0f / 511);
+			out[3] = 1;
 		}
-		}
-		out[0] = x;
-		out[1] = y;
-		out[2] = z;
-		out[3] = w;
+		return;
+	default:
+		for (UINT i = 0; i < count; i++, out += stride) { out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 1; }
+		return;
 	}
 }
 
 // Turns what D3D11 has no topology for into lists: index(i) is the vertex the i-th of the draw names.
 template <class F> static D3D11_PRIMITIVE_TOPOLOGY Expand(DWORD type, UINT count, std::vector<uint32_t> & out, F index) {
-	out.clear();
+	// sized once and written through a pointer: this runs for every draw
+	auto room = [&](size_t n) { out.resize(n); return out.data(); };
 	switch (type) {
-	case 1: case 2: case 4: case 5: case 6:
-		for (UINT i = 0; i < count; i++) out.push_back(index(i));
+	case 1: case 2: case 4: case 5: case 6: {
+		uint32_t * o = room(count);
+		for (UINT i = 0; i < count; i++) o[i] = index(i);
 		return type == 1 ? D3D11_PRIMITIVE_TOPOLOGY_POINTLIST : type == 2 ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST
 			: type == 4 ? D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP : type == 5 ? D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
 			: D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
-	case 3:
-		for (UINT i = 0; i < count; i++) out.push_back(index(i));
-		if (count) out.push_back(index(0));
+	}
+	case 3: {
+		uint32_t * o = room(count ? count + 1 : 0);
+		for (UINT i = 0; i < count; i++) o[i] = index(i);
+		if (count) o[count] = index(0);
 		return D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP;
-	case 7: case 10:
-		for (UINT i = 2; i < count; i++) { out.push_back(index(0)); out.push_back(index(i - 1)); out.push_back(index(i)); }
+	}
+	case 7: case 10: {
+		uint32_t * o = room(count > 2 ? (size_t)(count - 2) * 3 : 0);
+		for (UINT i = 2; i < count; i++, o += 3) { o[0] = index(0); o[1] = index(i - 1); o[2] = index(i); }
 		break;
-	case 8:
-		for (UINT i = 0; i + 3 < count; i += 4) {
-			out.push_back(index(i)); out.push_back(index(i + 1)); out.push_back(index(i + 2));
-			out.push_back(index(i)); out.push_back(index(i + 2)); out.push_back(index(i + 3));
+	}
+	case 8: {
+		uint32_t * o = room((size_t)(count / 4) * 6);
+		for (UINT i = 0; i + 3 < count; i += 4, o += 6) {
+			o[0] = index(i); o[1] = index(i + 1); o[2] = index(i + 2);
+			o[3] = index(i); o[4] = index(i + 2); o[5] = index(i + 3);
 		}
 		break;
-	case 9:
-		for (UINT i = 0; i + 3 < count; i += 2) {
-			out.push_back(index(i)); out.push_back(index(i + 1)); out.push_back(index(i + 2));
-			out.push_back(index(i + 2)); out.push_back(index(i + 1)); out.push_back(index(i + 3));
+	}
+	case 9: {
+		uint32_t * o = room(count >= 4 ? (size_t)((count - 2) / 2) * 6 : 0);
+		for (UINT i = 0; i + 3 < count; i += 2, o += 6) {
+			o[0] = index(i); o[1] = index(i + 1); o[2] = index(i + 2);
+			o[3] = index(i + 2); o[4] = index(i + 1); o[5] = index(i + 3);
 		}
+		break;
+	}
+	default:
+		out.clear();
 		break;
 	}
 	return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 }
 
-static std::vector<float> s_fetched;
-static std::vector<uint32_t> s_expanded;
 
 // Where widescreen puts a draw of the vertices in s_fetched. Only 2D draws move: those of transformed vertices, and
 // those whose w is the same for every vertex, a flat picture facing the screen (the game leaves the depth test on for
@@ -2185,67 +2325,28 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	// Everything else, the message box, its portrait and text, stays 4:3.
 	float height = (float)XDecodeTexture(s_renderTarget).height;
 	float sx = width / 640.0f, sy = height / 480.0f;
+	// What lies on a panel drawn before it this frame stays on it: the speaker's name and the words of a message box
+	// at the top sit in the upper left zone, and went to the edge without their bubble.
+	struct Panel { float low, high, top, bottom; };
+	static Panel panels[8];
+	static int panelCount;
+	static DWORD panelFrame;
+	if (panelFrame != s_swapCount) panelFrame = s_swapCount, panelCount = 0;
+	for (int i = 0; i < panelCount; i++) {
+		const Panel & p = panels[i];
+		if (low >= p.low - 2 * sx && high <= p.high + 2 * sx && top >= p.top - 2 * sy && bottom <= p.bottom + 2 * sy)
+			return PLACE_MIDDLE;
+	}
 	if (high <= HUD_LEFT * sx && bottom <= HUD_LEFT_BOTTOM * sy) return PLACE_LEFT;
 	if (bottom <= HUD_TOP * sy && low >= width * 0.5f) return PLACE_RIGHT;
 	if (top >= HUD_BOTTOM * sy && low >= HUD_BOTTOM_RIGHT * sx) return PLACE_RIGHT;
+	if (high - low >= PANEL_WIDTH * sx && bottom - top >= PANEL_HEIGHT * sy && panelCount < 8)
+		panels[panelCount++] = { low, high, top, bottom };
 	return PLACE_MIDDLE;
 }
 
-// The constants of a draw t of the way from the frame before (a) to this one (b). A register (four floats) that
-// changed by more than half its size has not moved but been replaced: a camera cut, a teleport, a colour switched.
-// When most of what changed was replaced the draw is taken as it is now, since a matrix half way between two unrelated
-// ones is nothing; otherwise the replaced registers are taken as they are now and the rest move. At 60 frames a second
-// a rotation would have to turn some 30 degrees in one frame to count as replaced. Only what the draw reads counts:
-// its program's constants, or the fixed function's matrices, material and lights; the rest is left from other draws.
-// false: take b as it is.
-static bool BlendConstants(VertexConstants & out, const VertexConstants & a, const VertexConstants & b, float t,
-                           const DrawRecord & r) {
-	const UINT count = sizeof(VertexConstants) / 16;
-	const UINT asIsFrom = offsetof(VertexConstants, screen) / 16, asIsTo = offsetof(VertexConstants, worldViewProjection) / 16;
-	const float(*from)[4] = (const float(*)[4]) & a, (*to)[4] = (const float(*)[4]) & b;
-	float(*result)[4] = (float(*)[4]) & out;
-	static bool replaced[count];
-	UINT changed = 0, jumps = 0;
-	for (UINT i = 0; i < count; i++) {
-		replaced[i] = true;
-		if (i >= asIsFrom && i < asIsTo) continue;   // the screen, the viewport and the attributes' defaults
-		if (r.programmed ? i >= asIsFrom || !r.used[i] : i < asIsFrom) continue;
-		replaced[i] = false;
-		float difference = 0, size = 0;
-		for (int k = 0; k < 4; k++) {
-			difference = std::max(difference, fabsf(to[i][k] - from[i][k]));
-			size = std::max(size, std::max(fabsf(to[i][k]), fabsf(from[i][k])));
-		}
-		if (difference == 0) continue;
-		changed++;
-		if (difference > size * 0.5f + 1e-3f || !(difference == difference)) {
-			replaced[i] = true;
-			jumps++;
-		}
-	}
-	if (!changed || jumps * 2 > changed) return false;
-	for (UINT i = 0; i < count; i++)
-		for (int k = 0; k < 4; k++)
-			result[i][k] = replaced[i] ? to[i][k] : from[i][k] + (to[i][k] - from[i][k]) * t;
-	return true;
-}
-
-// The positions of a draw's 2D vertices t of the way from the frame before; none move when one jumps further than
-// HUD text scrolls in a frame.
-static const float JUMP_PIXELS = 64.0f;
-
-static bool BlendPositions(float * out, const float * from, const float * to, UINT floats, UINT count, float t) {
-	for (UINT n = 0; n < count; n++)
-		if (fabsf(to[n * floats] - from[n * floats]) > JUMP_PIXELS || fabsf(to[n * floats + 1] - from[n * floats + 1]) > JUMP_PIXELS)
-			return false;
-	memcpy(out, to, (size_t)floats * count * 4);
-	for (UINT n = 0; n < count; n++)
-		for (int k = 0; k < 4; k++) out[n * floats + k] = from[n * floats + k] + (to[n * floats + k] - from[n * floats + k]) * t;
-	return true;
-}
-
-// Draws a record; from, when there is one, is its pair in the frame before, and t how far towards this one to draw.
-static void Execute(const DrawRecord & r, const DrawRecord * from, float t) {
+// Draws a record with its vertices (one float4 an attribute) and indices.
+static void Execute(const DrawRecord & r, const float * vertices, const uint32_t * indices, UINT indexCount) {
 	if (r.copyTo) s_context->CopyResource(r.copyTo.Get(), r.copyFrom.Get());
 	ID3D11ShaderResourceView * nothing[4] = {};
 	s_context->PSSetShaderResources(0, 4, nothing);
@@ -2257,8 +2358,6 @@ static void Execute(const DrawRecord & r, const DrawRecord * from, float t) {
 	s_context->RSSetScissorRects(1, &r.scissor);
 
 	const VertexConstants * vc = &r.vc;
-	static VertexConstants blended;
-	if (from && BlendConstants(blended, from->vc, r.vc, t, r)) vc = &blended;
 	static ID3D11Buffer * vertexBuffer, * pixelBuffer;
 	ID3D11Buffer * v = ConstantBuffer(vertexBuffer, vc, sizeof *vc);
 	ID3D11Buffer * p = ConstantBuffer(pixelBuffer, &r.pc, sizeof r.pc);
@@ -2274,45 +2373,22 @@ static void Execute(const DrawRecord & r, const DrawRecord * from, float t) {
 
 	UINT stride = r.stride, offset = 0;
 	if (stride) {
-		const float * vertices = r.vertices.data();
-		static std::vector<float> moved;
-		if (from && r.transformed && r.positions && from->vertices.size() == r.vertices.size()) {
-			moved.resize(r.vertices.size());
-			if (BlendPositions(moved.data(), from->vertices.data(), vertices, stride / 4, r.vertexCount, t)) vertices = moved.data();
-		}
 		void * out = s_vertexRing.Take(r.vertexCount * stride, 16, offset);
 		memcpy(out, vertices, r.vertexCount * stride);
 		s_vertexRing.Done();
 		s_context->IASetVertexBuffers(0, 1, &s_vertexRing.buffer, &stride, &offset);
 	}
 	UINT indexOffset;
-	void * i = s_indexRing.Take((UINT)r.indices.size() * 4, 4, indexOffset);
-	memcpy(i, r.indices.data(), r.indices.size() * 4);
+	void * i = s_indexRing.Take(indexCount * 4, 4, indexOffset);
+	memcpy(i, indices, (size_t)indexCount * 4);
 	s_indexRing.Done();
 	s_context->IASetIndexBuffer(s_indexRing.buffer, DXGI_FORMAT_R32_UINT, indexOffset);
 	s_context->IASetPrimitiveTopology(r.topology);
-	s_context->DrawIndexed((UINT)r.indices.size(), 0, 0);
-}
-
-static uint64_t KeyOf(const DrawRecord & r) {
-	uint64_t h = 14695981039346656037ull;
-	auto mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
-	mix((uintptr_t)r.vertexShader);
-	mix((uintptr_t)r.pixelShader);
-	mix((uintptr_t)r.colour.Get());
-	// the viewport tells the cameras of a target apart: a menu draws the stage once behind its panels and again from
-	// a panel's own camera, and a draw of one must not move towards the other's
-	mix((uint64_t)(uint32_t)r.scissor.left << 32 | (uint32_t)r.scissor.top);
-	mix((uint64_t)(uint32_t)r.scissor.right << 32 | (uint32_t)r.scissor.bottom);
-	for (int i = 0; i < 4; i++) mix((uintptr_t)r.views[i].Get());
-	mix(r.vertexCount);
-	mix(r.indices.size());
-	mix(r.topology);
-	return h;
+	s_context->DrawIndexed(indexCount, 0, 0);
 }
 
 // Draws vertices already converted (s_fetched, one float4 per attribute) through the indices in s_expanded, or keeps
-// them for Present when interpolating.
+// draws them.
 static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT vertexCount) {
 	if (s_expanded.empty() || !vertexCount) return;
 	UINT width = 0;
@@ -2323,85 +2399,16 @@ static void Submit(D3D11_PRIMITIVE_TOPOLOGY topology, uint16_t attributes, UINT 
 	Place passes[3] = { place, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
 	int count = place == PLACE_EXTEND ? 3 : 1;
 	for (int i = 0; i < count; i++) {
-		static DrawRecord now;
-		std::unique_ptr<DrawRecord> kept = s_recording ? std::make_unique<DrawRecord>() : nullptr;
-		DrawRecord & r = kept ? *kept : now;
+		static DrawRecord r;
 		r.copyTo.Reset();
 		r.copyFrom.Reset();
 		if (!Prepare(attributes, passes[i], r)) return;
 		r.positions = (attributes & 1) != 0;
 		r.stride = width * 4;
 		r.vertexCount = vertexCount;
-		r.vertices.assign(s_fetched.begin(), s_fetched.begin() + (size_t)width * vertexCount);
-		r.indices = s_expanded;
 		r.topology = topology;
-		if (!kept) {
-			Execute(r, nullptr, 1);
-			continue;
-		}
-		r.key = KeyOf(r);
-		s_frame.push_back({ std::move(kept), nullptr });
+		Execute(r, s_fetched.data(), s_expanded.data(), (UINT)s_expanded.size());
 	}
-}
-
-// Runs the frame's commands, each draw t of the way from its pair in pairs (null: as it is).
-static void Replay(const std::vector<const DrawRecord *> & pairs, float t) {
-	for (size_t i = 0; i < s_frame.size(); i++) {
-		const Command & c = s_frame[i];
-		if (c.draw) Execute(*c.draw, pairs.empty() ? nullptr : pairs[i], t);
-		else c.run();
-	}
-}
-
-// Interpolating: shows frames between the last frame and this one until it is due (next), then this one as it is.
-// A frame drawn at time s stands t = 1 - (next - s) * REFRESH of the way from the last frame, which was due one
-// refresh before next: the game's frames are seen when they would have been, with the moves between them filled in.
-// While the game makes its next frame nothing new is shown.
-static void DrawBetween(double next) {
-	// the k-th draw with a key in this frame pairs with the k-th with that key in the last
-	std::unordered_map<uint64_t, std::vector<const DrawRecord *>> earlier;
-	for (const Command & c : s_previous)
-		if (c.draw) earlier[c.draw->key].push_back(c.draw.get());
-	std::unordered_map<uint64_t, size_t> seen;
-	std::vector<const DrawRecord *> pairs(s_frame.size());
-	for (size_t i = 0; i < s_frame.size(); i++) {
-		if (!s_frame[i].draw) continue;
-		uint64_t key = s_frame[i].draw->key;
-		size_t k = seen[key]++;
-		auto it = earlier.find(key);
-		if (it != earlier.end() && k < it->second.size()) pairs[i] = it->second[k];
-	}
-	// how long a frame between takes, kept so the last one ends on time; when there was no room for one it shrinks
-	// again, or one slow frame would stop them for good
-	static double cost = 0.004;
-	bool any = false;
-	for (;;) {
-		double start = Seconds();
-		if (start + cost * 1.25 >= next) break;
-		any = true;
-		float t = std::clamp((float)(1 - (next - start) * REFRESH), 0.0f, 1.0f);
-		Replay(pairs, t);
-		CopyToWindow();
-		s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
-		s_drawn++;
-		double took = Seconds() - start;
-		cost = cost * 0.5 + took * 0.5;
-		s_betweenTime += took;
-		s_betweenCount++;
-		if (g_options.fps > 0) WaitUntil(std::min(next - cost * 1.25, start + 1.0 / g_options.fps));
-	}
-	if (!any) cost *= 0.8;
-	// the frame as it is, which the next frame's draws may sample and the front buffer keeps
-	Replay({}, 1);
-	Target * back = ColourTarget(s_backSurface);
-	CopyToWindow();
-	Screenshot(back->texture);
-	s_context->CopyResource(ColourTarget(s_frontSurface)->texture, back->texture);
-	WaitUntil(next);
-	s_swapChain->Present(0, s_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
-	s_drawn++;
-	s_previous.swap(s_frame);
-	s_frame.clear();
 }
 
 // Fetches vertices [first, first + count) of the layout; up/upStride: the memory of a Draw*UP call.

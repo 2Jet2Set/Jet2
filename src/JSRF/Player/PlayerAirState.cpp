@@ -7,7 +7,6 @@ handlers around them react to the landing, to the contacts and to the
 
 #include "PlayerAirState.hpp"
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
-#include "PlayerGrindView.hpp" // HALFPIPE
 #include "PlayerTick.hpp"
 
 // Address: 0x00099AA0
@@ -16,8 +15,8 @@ int CPlayer::ResolveLanding() {
 	if (IsOnHalfpipe()) {
 		this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
 		float speed = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
-		PlayerParams * params = (PlayerParams *)this->params;
-		speed = speed - params->landingLoss_MAYBE - params->landingLossExtra_MAYBE;
+		PlayerParams * params = this->params;
+		speed = speed - params->railSpeedBase - params->boostRailSpeedScale;
 		if (speed < 0.0f) {
 			speed = 0.0f;
 		}
@@ -41,6 +40,7 @@ void CPlayer::UpdateHalfpipeSkateFrame() {
 
 // Address: 0x00099B80
 // Status: matching
+// Quality: stand-in (a goto into another case that only shapes the code)
 void CPlayer::UpdateHalfpipeSkateState() {
 	int first;
 	int second;
@@ -61,7 +61,7 @@ void CPlayer::UpdateHalfpipeSkateState() {
 		break;
 	case 1:
 		if (getInputMask_MAYBE() & 0x10000) {
-			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && (int)this->slopeAngle > 0x238E) {
+			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
 				goto halfpipe;
 			}
 			jump_MAYBE(0);
@@ -73,7 +73,7 @@ void CPlayer::UpdateHalfpipeSkateState() {
 		}
 		break;
 	case 0:
-		if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && (int)this->slopeAngle > 0x238E) {
+		if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
 		halfpipe:
 			halfpipeAir();
 		} else {

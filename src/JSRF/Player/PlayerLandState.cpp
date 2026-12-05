@@ -16,6 +16,7 @@ CPlayer methods 0x00090640-0x000947E0.
 // across the call without merging the probe results into a temporary.
 // Address: 0x00090640
 // Status: matching
+// Quality: stand-in (gotos that only shape the code)
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -31,7 +32,7 @@ int CPlayer::MoveWallRide(int * out) {
 	D3DVECTOR body;
 	CollisionContact contacts[20];
 	// the speed and the move of the ground under the player are a frame's: this step takes its share
-	D3DVECTOR carried = *(D3DVECTOR *)&this->triangleMoveX;
+	D3DVECTOR carried = this->triangleMove;
 	carried.x *= g_playerStep;
 	carried.y *= g_playerStep;
 	carried.z *= g_playerStep;
@@ -41,13 +42,13 @@ int CPlayer::MoveWallRide(int * out) {
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->angleY);
 	RotateX(-this->savedPitch);
-	TransformVertex(&body.x, (float *)(this->somePlayerFile1 + 0x108));
+	TransformVertex(&body.x, &this->somePlayerFile1[22].x);
 	SetTranslateTransformed(0.0f, 0.0f, this->speedForwards * g_playerStep);
-	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x108));
+	TransformVertex(&next.x, &this->somePlayerFile1[22].x);
 	PopMatrix();
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -58,13 +59,13 @@ int CPlayer::MoveWallRide(int * out) {
 		SetTranslateTransformedCoord(&pos.x);
 		RotateY(this->angleY);
 		RotateX(-this->savedPitch);
-		SetTranslateTransformedCoord((float *)(this->somePlayerFile1 + 0x108));
+		SetTranslateTransformedCoord(&this->somePlayerFile1[22].x);
 		TransformVertex(&ray[0].x, NULL);
-		side[0] = ((MoveStatsSide *)&this->stats->move[this->invincible])->sideRadius;
+		side[0] = this->stats->move[this->invincible].wallProbe[0];
 		side[1] = 0.0f;
 		side[2] = 0.0f;
 		TransformVertex(&ray[1].x, side);
-		side[0] = -((MoveStatsSide *)&this->stats->move[this->invincible])->sideRadius;
+		side[0] = -this->stats->move[this->invincible].wallProbe[0];
 		side[1] = 0.0f;
 		side[2] = 0.0f;
 		TransformVertex(&ray[2].x, side);
@@ -87,18 +88,18 @@ int CPlayer::MoveWallRide(int * out) {
 				this->surfaceAttribute = ((SegmentStageHit *)hit)->attribute;
 				MakePlane((float *)&this->surfacePlane, (float *)&((SegmentStageHit *)hit)->vertices[0], (float *)&((SegmentStageHit *)hit)->vertices[1], (float *)&((SegmentStageHit *)hit)->vertices[2]);
 			}
-			heading = this->HeadingOnPlane((TrianglePlane *)&this->surfacePlane);
+			heading = this->HeadingOnPlane(&this->surfacePlane);
 			normal.y = 0.0f;
 			vNormalized(&normal, &normal);
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(&pos.x);
 			RotateY(heading);
 			RotateX(-this->savedPitch);
-			TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x114));
-			TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x120));
-			TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x12C));
-			TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x138));
-			TransformVertex(&points[4].x, (float *)(this->somePlayerFile1 + 0x144));
+			TransformVertex(&points[0].x, &this->somePlayerFile1[23].x);
+			TransformVertex(&points[1].x, &this->somePlayerFile1[24].x);
+			TransformVertex(&points[2].x, &this->somePlayerFile1[25].x);
+			TransformVertex(&points[3].x, &this->somePlayerFile1[26].x);
+			TransformVertex(&points[4].x, &this->somePlayerFile1[27].x);
 			PopMatrix();
 			UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, 2.0f);
 			count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, 0x1124, 2.0f);
@@ -135,19 +136,20 @@ finish:
 	SetTranslateTransformedCoord(&pos.x);
 	RotateY(this->angleY);
 	RotateX(-this->savedPitch);
-	SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x108), -*(float *)(this->somePlayerFile1 + 0x10C), -*(float *)(this->somePlayerFile1 + 0x110));
+	SetTranslateTransformed(-this->somePlayerFile1[22].x, -this->somePlayerFile1[22].y, -this->somePlayerFile1[22].z);
 	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, (float *)(this->somePlayerFile1 + 0x114));
-	TransformVertex(&this->bodyPoints[1].x, (float *)(this->somePlayerFile1 + 0x120));
-	TransformVertex(&this->bodyPoints[2].x, (float *)(this->somePlayerFile1 + 0x12C));
-	TransformVertex(&this->bodyPoints[3].x, (float *)(this->somePlayerFile1 + 0x138));
-	TransformVertex(&this->bodyPoints[4].x, (float *)(this->somePlayerFile1 + 0x144));
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[23].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[24].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[25].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[26].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[27].x);
 	PopMatrix();
 	return result;
 }
 
 // Address: 0x00090CA0
 // Status: matching
+// Quality: stand-in (a goto that only shapes the code)
 // Airborne/ground variant of MoveWallRide that also keeps the step on the ground (wallQueryOn set: MoveAlongWall
 // gives the ground point below) and tests the move against the rails and walls (FindRail, FindWall,
 // HitStageDefault). The original calls FindWall with pos before pos is assigned (an uninitialized read); that is
@@ -180,7 +182,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 			RotateX(this->angleX);
 			RotateZ(this->angleZ);
 			RotateY(this->angleY);
-			TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
+			TransformVertex(&next.x, &this->somePlayerFile1[8].x);
 			PopMatrix();
 			goto moved;
 		}
@@ -204,12 +206,12 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
-	TransformVertex(&next.x, (float *)(this->somePlayerFile1 + 0x60));
+	TransformVertex(&next.x, &this->somePlayerFile1[8].x);
 	PopMatrix();
 moved:
-	this->triangleMoveX = 0;
-	this->triangleMoveY = 0;
-	this->triangleMoveZ = 0;
+	this->triangleMove.x = 0.0f;
+	this->triangleMove.y = 0.0f;
+	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
 	this->stagePushX = 0;
 	this->stagePushY = 0;
@@ -236,12 +238,12 @@ moved:
 		RotateX(this->angleX);
 		RotateZ(this->angleZ);
 		RotateY(this->angleY);
-		SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x60), -*(float *)(this->somePlayerFile1 + 0x64), -*(float *)(this->somePlayerFile1 + 0x68));
-		TransformVertex(&points[0].x, (float *)(this->somePlayerFile1 + 0x6C));
-		TransformVertex(&points[1].x, (float *)(this->somePlayerFile1 + 0x78));
-		TransformVertex(&points[2].x, (float *)(this->somePlayerFile1 + 0x84));
-		TransformVertex(&points[3].x, (float *)(this->somePlayerFile1 + 0x90));
-		TransformVertex(&points[4].x, (float *)(this->somePlayerFile1 + 0x9C));
+		SetTranslateTransformed(-this->somePlayerFile1[8].x, -this->somePlayerFile1[8].y, -this->somePlayerFile1[8].z);
+		TransformVertex(&points[0].x, &this->somePlayerFile1[9].x);
+		TransformVertex(&points[1].x, &this->somePlayerFile1[10].x);
+		TransformVertex(&points[2].x, &this->somePlayerFile1[11].x);
+		TransformVertex(&points[3].x, &this->somePlayerFile1[12].x);
+		TransformVertex(&points[4].x, &this->somePlayerFile1[13].x);
 		PopMatrix();
 		UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, this->stats->move[this->invincible].stepDistance);
 		count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
@@ -278,13 +280,13 @@ moved:
 	RotateZ(this->angleZ);
 	RotateY(this->angleY);
 	TransformVertex(&this->bodyPoint6.x, &g_bodyPoint6Offset_MAYBE.x);
-	SetTranslateTransformed(-*(float *)(this->somePlayerFile1 + 0x60), -*(float *)(this->somePlayerFile1 + 0x64), -*(float *)(this->somePlayerFile1 + 0x68));
+	SetTranslateTransformed(-this->somePlayerFile1[8].x, -this->somePlayerFile1[8].y, -this->somePlayerFile1[8].z);
 	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, (float *)(this->somePlayerFile1 + 0x6C));
-	TransformVertex(&this->bodyPoints[1].x, (float *)(this->somePlayerFile1 + 0x78));
-	TransformVertex(&this->bodyPoints[2].x, (float *)(this->somePlayerFile1 + 0x84));
-	TransformVertex(&this->bodyPoints[3].x, (float *)(this->somePlayerFile1 + 0x90));
-	TransformVertex(&this->bodyPoints[4].x, (float *)(this->somePlayerFile1 + 0x9C));
+	TransformVertex(&this->bodyPoints[0].x, &this->somePlayerFile1[9].x);
+	TransformVertex(&this->bodyPoints[1].x, &this->somePlayerFile1[10].x);
+	TransformVertex(&this->bodyPoints[2].x, &this->somePlayerFile1[11].x);
+	TransformVertex(&this->bodyPoints[3].x, &this->somePlayerFile1[12].x);
+	TransformVertex(&this->bodyPoints[4].x, &this->somePlayerFile1[13].x);
 	PopMatrix();
 	this->grindMaskFlag_MAYBE = 0;
 	this->stageMaskFlag_MAYBE = 0;
@@ -305,7 +307,7 @@ int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	this->contactController = -1;
 	this->contactTeam = -1;
 	for (UINT i = 0; i < 8; i++) {
-		for (ColliderResult * c = (ColliderResult *)this->sphereContacts; c != NULL; c = c->next) {
+		for (ColliderResult * c = this->sphereQuery.results; c != NULL; c = c->next) {
 			UINT kind = g_contactTypeOrder[i];
 			if (c->otherType != kind) {
 				continue;
@@ -519,8 +521,8 @@ void CPlayer::AirTurn3(int direction) {
 // Address: 0x000918F0
 // Status: matching
 void CPlayer::ApplyFallStep() {
-	this->someSpeed -= LANDV(this)->fallStep * g_playerStep;
-	float limit = -LAND(this)->fallLimit;
+	this->someSpeed -= this->fallStep * g_playerStep;
+	float limit = -this->stats->fallLimit;
 	if (this->someSpeed < limit) {
 		this->someSpeed = limit;
 	}
@@ -529,7 +531,7 @@ void CPlayer::ApplyFallStep() {
 // Address: 0x00091930
 // Status: matching
 void CPlayer::EnterLightHit() {
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = HasStateFlag100_MAYBE() ? 0x98 : 0x9B;
@@ -545,13 +547,13 @@ void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 	for (UINT i = 0; i < riseFrames; i++) {
 		rise += i + 1;
 	}
-	LANDV(this)->riseStep = distance / rise;
-	this->someSpeed = riseFrames * LANDV(this)->riseStep;
+	this->riseStep = distance / rise;
+	this->someSpeed = riseFrames * this->riseStep;
 	UINT fall = 0;
 	for (UINT j = 0; j < fallFrames; j++) {
 		fall += j + 1;
 	}
-	LANDV(this)->fallStep = distance / fall;
+	this->fallStep = distance / fall;
 }
 
 // Address: 0x00091A10
@@ -561,7 +563,7 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 	for (UINT i = 0; i < fallFrames; i++) {
 		fall += i + 1;
 	}
-	LANDV(this)->fallStep = distance / fall;
+	this->fallStep = distance / fall;
 	this->someSpeed = 0.0f;
 }
 
@@ -571,35 +573,35 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 // written out: VC7 then computes the speed compare once and keeps a zero in
 // esi, where the ternary forms give setcc code.
 void CPlayer::SetPitchFromSlope() {
-	int contact = (int)this->slopeAngle;
+	int contact = this->slopeAngle;
 	this->angleX = 0;
 	this->angleZ = 0;
 	if (this->groundObjectHeld_MAYBE != 0) {
 		if (contact <= 0) {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			} else {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			}
 		} else {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			} else {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			}
 		}
 	} else {
 		if (contact > 0) {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			} else {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			}
 		} else {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			} else {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			}
 		}
 	}
@@ -630,14 +632,14 @@ void CPlayer::UpdateDrown() {
 		state->playerMember->startAngleZ = this->deathWarpAngleZ;
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->deathWarpSection;
+			this->racePathMember->section = this->deathWarpSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9E;
 		this->movementState = 0xC;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
@@ -670,14 +672,14 @@ void CPlayer::UpdatePitRespawn() {
 		state->playerMember->startAngleZ = this->startAngles[2];
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->startSection;
+			this->racePathMember->section = this->startSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;
 		this->movementState = 0xE;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
@@ -700,14 +702,14 @@ void CPlayer::UpdatePit() {
 		state->playerMember->startAngleZ = this->deathWarpAngleZ;
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
-			((PlayerProgress *)this->racePathMember)->section = this->deathWarpSection;
+			this->racePathMember->section = this->deathWarpSection;
 		}
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;
 		this->movementState = 0x10;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
@@ -715,7 +717,7 @@ void CPlayer::UpdatePit() {
 // Status: matching
 int CPlayer::ReverseLightHit() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
+	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
 	this->skipRailSearch_MAYBE = 1;
 	this->speedForwards = this->speedForwards * -1.0f;
 	ApplyDeceleration();
@@ -729,14 +731,14 @@ int CPlayer::ReverseLightHit() {
 // Status: matching
 int CPlayer::ReverseHitDamaged() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
+	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
 	this->skipRailSearch_MAYBE = 1;
 	this->speedForwards = this->speedForwards * -1.0f;
 	ApplyDeceleration();
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = 0x95;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
@@ -745,14 +747,14 @@ int CPlayer::ReverseHitDamaged() {
 int CPlayer::ReverseHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.3f;
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
@@ -761,14 +763,14 @@ int CPlayer::ReverseHeavyHit() {
 int CPlayer::ReverseHalfHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.5f;
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
@@ -779,10 +781,10 @@ int CPlayer::StartBackwardJump() {
 	this->speedForwards = -0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	VECV(this)->to = VECV(this)->from;
-	LANDV(this)->pitch = 0;
+	this->triangleOffset = this->triangleMove;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
 	this->triangleOffset.y = 0;
@@ -793,7 +795,7 @@ int CPlayer::StartBackwardJump() {
 // Status: matching
 int CPlayer::ReverseLightHitAnim95() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
+	this->deceleration = this->speedForwards / this->params->decelDivisor;
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -806,7 +808,7 @@ int CPlayer::ReverseLightHitAnim95() {
 // Status: matching
 int CPlayer::ReverseLightHitAnim91() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
+	this->deceleration = this->speedForwards / this->params->decelDivisor;
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -822,10 +824,10 @@ int CPlayer::StartForwardJump() {
 	this->speedForwards = 0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	VECV(this)->to = VECV(this)->from;
-	LANDV(this)->pitch = 0;
+	this->triangleOffset = this->triangleMove;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	this->triangleOffset.y = 0;
@@ -836,7 +838,7 @@ int CPlayer::StartForwardJump() {
 // Status: matching
 int CPlayer::LightHitBrakeAnim94() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -848,7 +850,7 @@ int CPlayer::LightHitBrakeAnim94() {
 // Status: matching
 int CPlayer::LightHitBrakeAnim92() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -863,9 +865,9 @@ int CPlayer::StartBackwardJumpPlain_MAYBE() {
 	this->speedForwards = -0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
 	return 1;
@@ -878,9 +880,9 @@ int CPlayer::FallSlowedAnim95() {
 	this->cameraMode = 3;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x95;
 	return 1;
@@ -893,8 +895,8 @@ int CPlayer::StartForwardJumpPlain_MAYBE() {
 	this->speedForwards = 0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
-	LANDV(this)->pitch = 0;
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	return 1;
@@ -907,9 +909,9 @@ int CPlayer::FallSlowedAnim99() {
 	this->cameraMode = 3;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	return 1;
@@ -922,12 +924,12 @@ int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	playDrownSound_MAYBE();
-	CEffectManager * mission = (CEffectManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE8);
+	CEffectManager * mission = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (mission != NULL) {
 		mission->CreateEffect(0x18, &this->deathWarpHit, NULL);
 	}
 	this->requestedAnimation = 0x9D;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	float x = this->deathWarpHit.x;
 	this->position.x = x;
 	float z = this->deathWarpHit.z;
@@ -937,10 +939,10 @@ int CPlayer::Drown() {
 	this->respawnStepY = (this->position.y - this->lastPosition.y) * 0.3f;
 	this->respawnStepZ = (z - this->lastPosition.z) * 0.5f;
 	PlayProfKDrown();
-	VEC10(this)->saved = this->deathWarpPosition;
-	VEC10(this)->angles[0] = this->deathWarpAngleX;
-	VEC10(this)->angles[1] = this->deathWarpAngleY;
-	VEC10(this)->angles[2] = this->deathWarpAngleZ;
+	this->respawnPosition = this->deathWarpPosition;
+	this->respawnAngles[0] = this->deathWarpAngleX;
+	this->respawnAngles[1] = this->deathWarpAngleY;
+	this->respawnAngles[2] = this->deathWarpAngleZ;
 	return 1;
 }
 
@@ -950,16 +952,16 @@ int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	this->requestedAnimation = 0x80;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	this->respawnStepX = this->position.x - this->lastPosition.x;
 	this->movementState = 13;
 	this->respawnStepY = this->position.y - this->lastPosition.y;
 	this->respawnStepZ = this->position.z - this->lastPosition.z;
 	PlayProfKPit();
-	VEC10(this)->saved = this->startPosition;
-	VEC10(this)->angles[0] = this->startAngles[0];
-	VEC10(this)->angles[1] = this->startAngles[1];
-	VEC10(this)->angles[2] = this->startAngles[2];
+	this->respawnPosition = this->startPosition;
+	this->respawnAngles[0] = this->startAngles[0];
+	this->respawnAngles[1] = this->startAngles[1];
+	this->respawnAngles[2] = this->startAngles[2];
 	return 1;
 }
 
@@ -969,16 +971,16 @@ int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	this->requestedAnimation = 0x80;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	this->respawnStepX = this->position.x - this->lastPosition.x;
 	this->movementState = 15;
 	this->respawnStepY = this->position.y - this->lastPosition.y;
 	this->respawnStepZ = this->position.z - this->lastPosition.z;
 	PlayProfKPit();
-	VEC10(this)->saved = this->deathWarpPosition;
-	VEC10(this)->angles[0] = this->deathWarpAngleX;
-	VEC10(this)->angles[1] = this->deathWarpAngleY;
-	VEC10(this)->angles[2] = this->deathWarpAngleZ;
+	this->respawnPosition = this->deathWarpPosition;
+	this->respawnAngles[0] = this->deathWarpAngleX;
+	this->respawnAngles[1] = this->deathWarpAngleY;
+	this->respawnAngles[2] = this->deathWarpAngleZ;
 	return 1;
 }
 
@@ -1037,9 +1039,9 @@ void CPlayer::PassBall(int controllerIndex, int team) {
 // Address: 0x000929A0
 // Status: matching
 void CPlayer::EnterHeavyHit() {
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = HasStateFlag100_MAYBE() ? 0x97 : 0x9A;
 }
@@ -1048,13 +1050,13 @@ void CPlayer::EnterHeavyHit() {
 // Status: matching
 int CPlayer::DamageThrowsBall() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
 	ApplyDeceleration();
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = 0x81;
-	dealDamage_MAYBE(LAND(this)->damageC, 3, 2, 1);
+	dealDamage_MAYBE(this->stats->damageFall, 3, 2, 1);
 	ThrowHeldBall();
 	return 1;
 }
@@ -1091,7 +1093,7 @@ void CPlayer::DispatchDamage(int kind, float hitSpeed) {
 			(this->*g_damageSlowSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092C10
@@ -1122,7 +1124,7 @@ void CPlayer::DispatchContact(int kind, float hitSpeed) {
 			(this->*g_contactSlowSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Preserve the selected handler result while refreshing the contact timer.
@@ -1145,7 +1147,7 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 			result = (this->*g_resultNotFastSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 
 	return result;
 }
@@ -1154,7 +1156,7 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 // Status: matching
 int CPlayer::ResetBoost(int animation, int hitSpeed) {
 	this->boostTimer = 0;
-	this->speedForwards = MOVE2(this)->resetSpeed;
+	this->speedForwards = this->params->speedLimit;
 	return 0;
 }
 
@@ -1162,7 +1164,7 @@ int CPlayer::ResetBoost(int animation, int hitSpeed) {
 // Status: matching
 void CPlayer::GrindTimedContact_MAYBE(int animation, int hitSpeed) {
 	(this->*g_grindTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092E90
@@ -1188,11 +1190,11 @@ void CPlayer::EnterDrop() {
 	}
 	this->movementState = MOVESTATE_DROP;
 	this->cameraMode = CAMMODE_DEFAULT;
-	this->dropFrames = DMG(this)->dropTime * 60.0f;
+	this->dropFrames = this->stats->dropTime * 60.0f;
 	this->speedForwards = this->speedForwards * 0.5f;
-	this->deceleration = -(this->speedForwards / MOVE2(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->dropFade_MAYBE = 1.0f;
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 	this->requestedAnimation = 0xA6;
 }
 
@@ -1209,7 +1211,7 @@ int CPlayer::ResetBoostToFlatSkate(int animation, int hitSpeed) {
 void CPlayer::GroundTimedContact_MAYBE(int animation, int hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	(this->*g_groundTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092FC0
@@ -1217,7 +1219,7 @@ void CPlayer::GroundTimedContact_MAYBE(int animation, int hitSpeed) {
 void CPlayer::AirTimedContact_MAYBE(int animation, int hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	(this->*g_airTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x0020DADC

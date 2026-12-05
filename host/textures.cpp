@@ -1,9 +1,12 @@
 // Xbox texture layouts, and D3D11 textures made from them. A texture's memory belongs to the game, which may rewrite
-// it at any time: each one in use is hashed once a frame and uploaded again when it changed.
+// it at any time: each one in use is looked at once a frame (hashed, unless its memory is watched and was not written)
+// and uploaded again when it changed.
 #include "xd3d.h"
 #include <unordered_map>
 #include <vector>
 #include "host.h"
+
+int HostWatchChanged(const void * data, SIZE_T bytes, uint32_t & seen);   // watch.cpp
 
 static ID3D11Device * s_device;
 static ID3D11DeviceContext * s_context;
@@ -197,6 +200,7 @@ struct CacheEntry {
 	ID3D11Resource * resource = nullptr;
 	ID3D11ShaderResourceView * view = nullptr;
 	uint64_t hash = 0;
+	uint32_t written = 0;   // the generation of its pages last seen (HostWatchChanged)
 	unsigned checked = 0;
 	unsigned used = 0;
 };
@@ -204,7 +208,7 @@ static std::unordered_map<CacheKey, CacheEntry, CacheHash> s_cache;
 
 void HostTextureTouched(DWORD data) {
 	for (auto & [key, entry] : s_cache)
-		if (key.data == data) entry.checked = 0;
+		if (key.data == data) entry.checked = 0, entry.written = ~0u;   // hashed again, written or not
 }
 
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
@@ -304,25 +308,30 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	CacheKey key = { texture->Data, texture->Format & ~3u, texture->Size };
 	CacheEntry & entry = s_cache[key];
 	if (entry.checked != s_frame) {
+		entry.checked = s_frame;
 		const uint8_t * data = (const uint8_t *)texture->Data;
 		UINT bytes = XTextureBytes(info);
-		if (IsBadReadPtr(data, bytes)) return false;
-		double start = HostSeconds();
-		uint64_t hash = Hash(data, bytes, info.format);
-		g_spent[SPENT_HASH] += HostSeconds() - start;
-		if (!entry.view || hash != entry.hash) {
-			if (entry.view) entry.view->Release();
-			if (entry.resource) entry.resource->Release();
-			entry.view = nullptr;
-			entry.resource = nullptr;
-			start = HostSeconds();
-			bool made = Create(info, data, entry);
-			g_spent[SPENT_CREATE] += HostSeconds() - start;
-			g_spentCount[SPENT_CREATE]++;
-			if (!made) return false;
-			entry.hash = hash;
+		// in watched memory with none of its pages written since it was last looked at, it is the same; the writes
+		// are taken before it is read, so one during the read is seen next time
+		int written = HostWatchChanged(data, bytes, entry.written);
+		if (!entry.view || written != 0) {
+			if (IsBadReadPtr(data, bytes)) return false;
+			double start = HostSeconds();
+			uint64_t hash = Hash(data, bytes, info.format);
+			g_spent[SPENT_HASH] += HostSeconds() - start;
+			if (!entry.view || hash != entry.hash) {
+				if (entry.view) entry.view->Release();
+				if (entry.resource) entry.resource->Release();
+				entry.view = nullptr;
+				entry.resource = nullptr;
+				start = HostSeconds();
+				bool made = Create(info, data, entry);
+				g_spent[SPENT_CREATE] += HostSeconds() - start;
+				g_spentCount[SPENT_CREATE]++;
+				if (!made) return false;
+				entry.hash = hash;
+			}
 		}
-		entry.checked = s_frame;
 	}
 	if (!entry.view) return false;
 	out.view = entry.view;

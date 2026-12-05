@@ -43,11 +43,24 @@ struct Header {
 	unsigned mark;
 };
 constexpr unsigned MARK = 0x31366C41;
+constexpr unsigned MARK_WATCHED = 0x57366C41;   // a block of its own, write-watched (watch.cpp)
+constexpr size_t LARGE = 256 * 1024;   // smaller ones come and go too often for a block each
+
+extern "C" void * HostWatchAlloc(unsigned long bytes);
+extern "C" bool HostWatchFree(void * base);
 
 extern "C" {
 
 void * __cdecl malloc(size_t bytes) {
 	if (bytes > 0x7FFF0000) return nullptr;
+	// large blocks, the files the game loads its textures from among them, are watched for writes
+	if (bytes >= LARGE) {
+		if (char * raw = (char *)HostWatchAlloc((unsigned long)(bytes + 16))) {
+			char * p = raw + 16;
+			((Header *)p)[-1] = { raw, bytes, MARK_WATCHED };
+			return p;
+		}
+	}
 	char * raw = (char *)HeapAlloc(GetProcessHeap(), 8 /* zeroed */, bytes + sizeof(Header) + 16);
 	if (!raw) return nullptr;
 	char * p = (char *)(((size_t)raw + sizeof(Header) + 15) & ~(size_t)15);
@@ -58,6 +71,11 @@ void * __cdecl malloc(size_t bytes) {
 void __cdecl free(void * p) {
 	if (!p) return;
 	Header * header = (Header *)p - 1;
+	if (header->mark == MARK_WATCHED) {
+		header->mark = 0;
+		HostWatchFree(header->raw);
+		return;
+	}
 	if (header->mark != MARK) {
 		HeapFree(GetProcessHeap(), 0, p);
 		return;
@@ -79,7 +97,7 @@ void * __cdecl realloc(void * p, size_t bytes) {
 	return q;
 }
 
-size_t __cdecl _msize(void * p) { return p ? ((Header *)p - 1)->bytes : 0; }
+size_t __cdecl _msize(void * p) { return p ? ((Header *)p - 1)->bytes : 0; }   // either kind
 
 }
 

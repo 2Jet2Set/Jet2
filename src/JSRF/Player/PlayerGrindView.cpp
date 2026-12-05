@@ -88,7 +88,7 @@ int CPlayer::BumpOffRail() {
 }
 
 // Changes the forward speed by a step that depends on the boost and on the
-// contact angle slopeAngle (steps and limits from the SpeedParams block at params):
+// contact angle slopeAngle (steps and limits from params):
 // with a boost the step is six times downAccel towards the boost speed; below
 // -slopeLimit and above slopeLimit the step grows with the angle up to
 // downFullSlope and upFullSlope;
@@ -103,11 +103,11 @@ void CPlayer::ChangeSpeed() {
 	float limit;
 	float step;
 	if (this->boostTimer > 0) {
-		step = SPEEDP(this)->downAccel * 6.0f;
+		step = this->params->downAccel * 6.0f;
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
-		SpeedParams * params = SPEEDP(this);
-		int contact = (int)this->slopeAngle;
+		PlayerParams * params = this->params;
+		int contact = this->slopeAngle;
 		if (contact < -params->slopeLimit) {
 			if (contact < -params->downFullSlope) {
 				step = params->downAccel;
@@ -178,7 +178,7 @@ void CPlayer::ChangeSpeed() {
 // Address: 0x00098090
 // Status: matching
 float CPlayer::SteerFactor() {
-	int contact = (int)this->slopeAngle;
+	int contact = this->slopeAngle;
 	if (contact < -0x38E) {
 		if (contact < -0x4000) {
 			return -1.0f;
@@ -212,7 +212,7 @@ void CPlayer::grind(int startKind_MAYBE) {
 		}
 		this->lastWallPlane = 0;
 		this->grindTrickFrames_MAYBE = 12;
-		this->speedForwards = GRINDSTATS(this)->grindWallrideStartSpeedMultiplier * this->speedForwards;
+		this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
 		if (this->speedForwards < 0.9259259f && this->speedForwards >= 0.0f) {
 			this->speedForwards = 0.9259259f;
 		}
@@ -222,13 +222,13 @@ void CPlayer::grind(int startKind_MAYBE) {
 		int node = PickComboAnimation();
 		this->requestedAnimation = node;
 		this->steerFactor = SteerFactor();
-		GRIND(this)->trickBoostStep = 0.0077160494f;
-		GRIND(this)->trickBoostFrames = 0;
-		GRIND(this)->trickWindowOpen_MAYBE = 0;
-		GRIND(this)->trickWindowStart = 0;
-		GRIND(this)->trickWindowEnd = 0;
-		GRIND(this)->trickWindowTimeout = 60;
-		GRIND(this)->grindComboTimer = 60;
+		this->trickBoostStep = 0.0077160494f;
+		this->trickBoostFrames = 0;
+		this->trickWindowOpen_MAYBE = 0;
+		this->trickWindowStart = 0;
+		this->trickWindowEnd = 0;
+		this->trickWindowTimeout = 60;
+		this->grindComboTimer = 60;
 		this->sliding = 0;
 		this->movementState = MOVESTATE_GRIND;
 		resetCombo_MAYBE();
@@ -324,27 +324,27 @@ int CPlayer::UpdateGrind() {
 	if (turn < 0) {
 		turn = -turn;
 	}
-	if (turn > SPEEDP(this)->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > 0.9259259f && StateInSomeRange() == 0) {
-		this->speedForwards -= SPEEDP(this)->turnBrakeStep * g_playerStep;
+	if (turn > this->params->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > 0.9259259f && StateInSomeRange() == 0) {
+		this->speedForwards -= this->params->turnBrakeStep * g_playerStep;
 		this->grindBraking = 1;
 		this->grindBraked = 1;
-		if (GRIND(this)->trickBoostFrames > 0) {
-			GRIND(this)->trickBoostFrames = 0;
+		if (this->trickBoostFrames > 0) {
+			this->trickBoostFrames = 0;
 		}
 	}
-	if (GRIND(this)->trickBoostFrames > 0) {
+	if (this->trickBoostFrames > 0) {
 		if (g_playerFrame) {
-			GRIND(this)->trickBoostFrames--;
+			this->trickBoostFrames--;
 		}
-		this->speedForwards = GRIND(this)->trickBoostStep * g_playerStep + this->speedForwards;
+		this->speedForwards = this->trickBoostStep * g_playerStep + this->speedForwards;
 	}
-	UINT timer = g_playerFrame ? ++GRIND(this)->grindComboTimer : GRIND(this)->grindComboTimer;
-	if (timer > GRIND(this)->trickWindowTimeout && GRIND(this)->trickWindowOpen_MAYBE != 0) {
-		GRIND(this)->trickWindowOpen_MAYBE = 0;
+	UINT timer = g_playerFrame ? ++this->grindComboTimer : this->grindComboTimer;
+	if (timer > this->trickWindowTimeout && this->trickWindowOpen_MAYBE != 0) {
+		this->trickWindowOpen_MAYBE = 0;
 	}
 	BOOL xTrick = FALSE;
 	BOOL yTrick = FALSE;
-	if (g_playerFrame && this->autoskateSprayHeld_MAYBE != 0 && timer > GRIND(this)->trickWindowStart) {
+	if (g_playerFrame && this->autoskateSprayHeld_MAYBE != 0 && timer > this->trickWindowStart) {
 		if (playerRNG(10) < 5) {
 			xTrick = TRUE;
 		} else {
@@ -352,49 +352,49 @@ int CPlayer::UpdateGrind() {
 		}
 	}
 	if ((getInputMask_MAYBE() & 0x80000) || yTrick) {
-		if (GRIND(this)->trickWindowOpen_MAYBE == 0) {
-			timer = GRIND(this)->grindComboTimer;
-			if ((timer >= GRIND(this)->trickWindowStart && timer <= GRIND(this)->trickWindowEnd) || timer > GRIND(this)->trickWindowTimeout) {
+		if (this->trickWindowOpen_MAYBE == 0) {
+			timer = this->grindComboTimer;
+			if ((timer >= this->trickWindowStart && timer <= this->trickWindowEnd) || timer > this->trickWindowTimeout) {
 				int node = ToggleMirrorAnimation();
 				this->requestedAnimation = node;
 				ShowPopup(node, 2);
 				IncrementGrindScore(3);
-				GRIND(this)->trickBoostFrames += 30;
-				GRIND(this)->trickWindowStart = 0x1A;
-				GRIND(this)->trickWindowEnd = 0x30;
+				this->trickBoostFrames += 30;
+				this->trickWindowStart = 0x1A;
+				this->trickWindowEnd = 0x30;
 				PlayGrindTrick();
 				playShortVoice();
 				this->consecutiveGrindYTricks++;
 				this->consecutiveGrindXTricks = 0;
-				GRIND(this)->grindComboTimer = 0;
+				this->grindComboTimer = 0;
 				IncrementGrindCombo();
 				goto done;
 			}
-			GRIND(this)->trickWindowOpen_MAYBE = 1;
+			this->trickWindowOpen_MAYBE = 1;
 		}
 	} else {
 		if (!(getInputMask_MAYBE() & 0x100000) && !xTrick) {
 			goto done;
 		}
-		if (GRIND(this)->trickWindowOpen_MAYBE == 0) {
-			timer = GRIND(this)->grindComboTimer;
-			if ((timer >= GRIND(this)->trickWindowStart && timer <= GRIND(this)->trickWindowEnd) || timer > GRIND(this)->trickWindowTimeout) {
+		if (this->trickWindowOpen_MAYBE == 0) {
+			timer = this->grindComboTimer;
+			if ((timer >= this->trickWindowStart && timer <= this->trickWindowEnd) || timer > this->trickWindowTimeout) {
 				int node = AdvanceComboAnimation();
 				this->requestedAnimation = node;
 				ShowPopup(node, 2);
 				IncrementGrindScore(2);
-				GRIND(this)->trickBoostFrames += 30;
-				GRIND(this)->trickWindowStart = 0x14;
-				GRIND(this)->trickWindowEnd = 0x29;
+				this->trickBoostFrames += 30;
+				this->trickWindowStart = 0x14;
+				this->trickWindowEnd = 0x29;
 				PlayGrindTrick();
 				playShortVoice();
 				this->consecutiveGrindXTricks++;
 				this->consecutiveGrindYTricks = 0;
-				GRIND(this)->grindComboTimer = 0;
+				this->grindComboTimer = 0;
 				IncrementGrindCombo();
 				goto done;
 			}
-			GRIND(this)->trickWindowOpen_MAYBE = 1;
+			this->trickWindowOpen_MAYBE = 1;
 		}
 	}
 	PlayTrickFail();
@@ -403,7 +403,7 @@ int CPlayer::UpdateGrind() {
 	this->consecutiveGrindXTricks = 0;
 	this->consecutiveGrindYTricks = 0;
 	this->grindComboCount = 0;
-	GRIND(this)->grindComboTimer = 0;
+	this->grindComboTimer = 0;
 done:
 	useItem(1);
 	ChangeSpeed();
@@ -423,7 +423,7 @@ done:
 		this->grindTrickFrames_MAYBE = 12;
 	}
 	if (g_playerFrame) {
-		g_ChallengeRegionManager.SetMemberState((ChallengeMember *)this->challengeRegionMember, &this->position, 1, *(int *)&this->speedForwards);
+		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 1, this->speedForwards);
 	}
 	return 1;
 }

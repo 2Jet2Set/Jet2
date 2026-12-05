@@ -711,11 +711,22 @@ static void TextureStages(std::string & s, const uint32_t * key) {
 		if (key[4 + stage] & 0x100) Add(s, "\tif (t%d.a == 0) discard;\n", stage);
 	}
 	s += "\tfloat4 current = v0, temporary = 0;\n";
+	// As the Xbox's runtime builds its combiners (XDK/D3D/combiner.cpp, CombinerInput): a half of a stage (colour or
+	// alpha) that reads the texture of a stage without one selects the current colour instead, the diffuse in stage 0.
+	// White in its place drew the cars' shadow meshes white, their second stage left reading a texture taken away.
+	auto readsMissing = [&](int stage, uint32_t op, const uint32_t * args) {
+		if (key[4 + stage] & 0xFF) return false;
+		if (op == 14 || op == 16) return true;   // blended by the texture's alpha
+		bool use0 = op == 23 || op == 24, use1 = op != 3, use2 = op != 2 && op != 17;
+		auto texture = [](uint32_t a) { return (a & 0xF) == 2; };
+		return (use0 && texture(args[0])) || (use1 && texture(args[1])) || (use2 && texture(args[2]));
+	};
 	for (int stage = 0; stage < 4; stage++) {
 		const uint32_t * k = key + 8 + 9 * stage;
 		if (!k[0]) break;
-		std::string colour = StageOp(k[0], StageArgument(k[1], stage), StageArgument(k[2], stage), StageArgument(k[3], stage), stage);
-		std::string alpha = k[4] <= 1 ? std::string("current")
+		std::string colour = readsMissing(stage, k[0], k + 1) ? std::string("current")
+			: StageOp(k[0], StageArgument(k[1], stage), StageArgument(k[2], stage), StageArgument(k[3], stage), stage);
+		std::string alpha = k[4] <= 1 || readsMissing(stage, k[4], k + 5) ? std::string("current")
 			: StageOp(k[4], StageArgument(k[5], stage), StageArgument(k[6], stage), StageArgument(k[7], stage), stage);
 		const char * target = (k[8] & 0xF) == 5 ? "temporary" : "current";
 		Add(s, "\t{\n\t\tfloat4 colour = %s;\n\t\tfloat4 alpha = %s;\n\t\t%s = saturate(float4(colour.rgb, alpha.a));\n\t}\n",

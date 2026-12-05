@@ -7,14 +7,6 @@ The object after PlayerStateTables: the order the compiler emits PlayerStateTabl
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-// The variant GetStateEntry gives, where the original inlines it
-static inline PlayerStateEntry * stateEntry(CPlayer * player, int id) {
-	if (player->mirrored != 0) {
-		return &g_playerStateEntries[id].mirrored;
-	}
-	return &g_playerStateEntries[id].normal;
-}
-
 // Address: 0x000A07C0
 // Status: matching
 void CPlayer::UpdateSkateMove() {
@@ -109,8 +101,8 @@ int CPlayer::UpdateSkateState(int variant_MAYBE) {
 				this->angleY = ATan(local.x, local.z);
 			}
 		} else if (this->stickFlicked != 0 && this->dashCooldown == 0) {
-			this->dashTimer = this->params[0x41];
-			this->dashCooldown = this->params[0x41];
+			this->dashTimer = this->params->dashTime;
+			this->dashCooldown = this->params->dashTime;
 		}
 	} else {
 		useItem(0);
@@ -167,7 +159,7 @@ void CPlayer::ApproachTargetSpeed() {
 	} else {
 		target = MOVEROW(this)->flatSkateSpeed;
 	}
-	int slope = (int)this->slopeAngle;
+	int slope = this->slopeAngle;
 	UINT boost = this->boostTimer;
 	if (boost > 0) {
 		target = MOVEROW(this)->boostSpeed;
@@ -208,7 +200,7 @@ void CPlayer::ApproachTargetSpeed() {
 		}
 	} else if (this->dashTimer > 0) {
 		if (step > 0.0f) {
-			step = step * ((float *)this->params)[0x42];
+			step = step * this->params->dashAccelScale;
 		}
 	}
 	float speed = step * g_playerStep + this->speedForwards;
@@ -246,26 +238,26 @@ void CPlayer::StartBraking() {
 	this->brakeAnimationActive_MAYBE = 0;
 	this->braking = 1;
 	if (this->speedForwards <= 0.0f) {
-		this->deceleration = -(this->speedForwards / ((float *)this->params)[0x10]);
+		this->deceleration = -(this->speedForwards / this->params->brakeReverseDecelDivisor);
 		this->requestedAnimation = 0x12;
 		return;
 	}
-	float * file = (float *)this->params;
-	if (this->speedForwards < file[0xE]) {
-		this->deceleration = -(this->speedForwards / file[0xF]);
+	PlayerParams * params = this->params;
+	if (this->speedForwards < params->brakeSlowSpeed) {
+		this->deceleration = -(this->speedForwards / params->brakeSlowDecelDivisor);
 		this->requestedAnimation = 0xF;
 		return;
 	}
-	if (this->speedForwards < file[0xC]) {
-		this->deceleration = -(this->speedForwards / file[0xD]);
+	if (this->speedForwards < params->brakeMidSpeed) {
+		this->deceleration = -(this->speedForwards / params->brakeMidDecelDivisor);
 		this->requestedAnimation = 0xE;
 		return;
 	}
 	float quotient;
-	if (this->speedForwards < file[0xA]) {
-		quotient = this->speedForwards / file[0xB];
+	if (this->speedForwards < params->brakeFastSpeed) {
+		quotient = this->speedForwards / params->brakeFastDecelDivisor;
 	} else {
-		quotient = this->speedForwards / file[9];
+		quotient = this->speedForwards / params->brakeDecelDivisor;
 	}
 	this->deceleration = -quotient;
 	this->requestedAnimation = 0x10;
@@ -296,6 +288,7 @@ int CPlayer::SkateStepAfterContact_MAYBE() {
 
 // Address: 0x000A0F10
 // Status: matching
+// Quality: stand-in (gotos that only shape the code)
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;
@@ -336,7 +329,7 @@ void CPlayer::UpdateSkate() {
 			PopMatrix();
 			target = ATan(local.x, local.z);
 			difference = AngleDiff(target, this->angleY);
-			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, (int)(0x71C * g_playerStep));
 			if (!IsTurnOverLimit()) {
 				this->turningAround_MAYBE = 0;
@@ -363,7 +356,7 @@ void CPlayer::UpdateSkate() {
 		PopMatrix();
 		target = ATan(local.x, local.z);
 		difference = AngleDiff(target, this->angleY);
-		SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+		SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 		this->angleY = TurnAngle(this->angleY, target, (int)(0x71C * g_playerStep));
 		ApproachTargetSpeed();
 		if (this->animationLocked == 0) {
@@ -470,13 +463,13 @@ void CPlayer::UpdateSkate() {
 					this->sliding = 0;
 				}
 			}
-		} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > ((float *)this->params)[5]) {
+		} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > this->params->slideMinSpeed) {
 			this->boostTimer = 0;
 			this->sliding = 1;
 			this->stickReleased = 0;
 			this->skateLean = 0.0f;
-			this->speedForwards = this->speedForwards - ((float *)this->params)[7];
-			this->deceleration = -(this->speedForwards / ((float *)this->params)[6]);
+			this->speedForwards = this->speedForwards - this->params->slideSpeedLoss;
+			this->deceleration = -(this->speedForwards / this->params->slideDecelDivisor);
 			this->requestedAnimation = 0x83;
 			this->animationLocked = 0;
 			PlaySlideSound_MAYBE();
@@ -489,7 +482,7 @@ void CPlayer::UpdateSkate() {
 				target = FollowTagOutline(this->angleY);
 			}
 			difference = AngleDiff(target, this->angleY);
-			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->turnLimit);
+			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, (int)(turn * 1820.0f * g_playerStep));
 			if (!IsTurnOverLimit()) {
 				this->turningAround_MAYBE = 0;
@@ -549,13 +542,13 @@ void CPlayer::UpdateSkate() {
 		if (this->speedForwards <= 0.23148148f || IsActionButtonHeld_MAYBE() != 0 || this->autoskateNoTag_MAYBE != 0) {
 			this->sliding = 0;
 		}
-	} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > ((float *)this->params)[5]) {
+	} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > this->params->slideMinSpeed) {
 		this->boostTimer = 0;
 		this->sliding = 1;
 		this->stickReleased = 0;
 		this->skateLean = 0.0f;
-		this->speedForwards = this->speedForwards - ((float *)this->params)[7];
-		this->deceleration = -(this->speedForwards / ((float *)this->params)[6]);
+		this->speedForwards = this->speedForwards - this->params->slideSpeedLoss;
+		this->deceleration = -(this->speedForwards / this->params->slideDecelDivisor);
 		this->requestedAnimation = 0x83;
 		this->animationLocked = 0;
 		PlaySlideSound_MAYBE();
@@ -579,17 +572,17 @@ void CPlayer::UpdateSkate() {
 				if (g_playerFrame) {
 					this->idleTimer++;
 				}
-				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm((D3DVECTOR *)&this->triangleMoveX) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
+				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm(&this->triangleMove) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
 					this->standingIdle_MAYBE = 1;
 				}
 			}
 			if (this->animationLocked == 0) {
 				if (this->heldItem == ITEM_BALL) {
-					this->requestedAnimation = this->idleTimer < (UINT)this->params[0x13] ? 0xB9 : 0xBA;
-				} else if (this->idleTimer < (UINT)this->params[0x13]) {
+					this->requestedAnimation = this->idleTimer < (UINT)this->params->idleTime ? 0xB9 : 0xBA;
+				} else if (this->idleTimer < (UINT)this->params->idleTime) {
 					this->requestedAnimation = 0;
 				} else {
-					this->requestedAnimation = this->idleTimer < (UINT)this->params[0x14] ? 2 : 3;
+					this->requestedAnimation = this->idleTimer < (UINT)this->params->longIdleTime ? 2 : 3;
 				}
 				if (g_playerFrame) {
 					PlayProfKLongIdle();
@@ -598,18 +591,18 @@ void CPlayer::UpdateSkate() {
 		}
 	}
 	if (this->surfaceFlags & 0x10) {
-		float * file = (float *)this->params;
+		PlayerParams * params = this->params;
 		float limit;
 		if (this->slideSlopeAngle >= 0) {
-			if (this->speedForwards > file[0x1E]) {
-				this->speedForwards = file[0x1E];
+			if (this->speedForwards > params->slideUpSpeedLimit) {
+				this->speedForwards = params->slideUpSpeedLimit;
 			}
-			limit = file[0x1E];
+			limit = params->slideUpSpeedLimit;
 		} else {
-			if (this->speedForwards > file[0x1F]) {
-				this->speedForwards = file[0x1F];
+			if (this->speedForwards > params->slideDownSpeedLimit) {
+				this->speedForwards = params->slideDownSpeedLimit;
 			}
-			limit = file[0x1F];
+			limit = params->slideDownSpeedLimit;
 		}
 		if (-limit > this->speedForwards) {
 			this->speedForwards = -limit;

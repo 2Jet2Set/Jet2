@@ -3,25 +3,13 @@
    library. Four worker threads (safe, vsync x2, middleware idle) plus the
    lock level that raises the calling thread's priority. Written from the
    disassembly with the SDK 1.13 ADXM_TPRM layout. */
+#include <xtl.h>
+#include "fold_adx_mwin.h"
 #include "cri_ext.h"
 
-typedef void *HANDLE;
 typedef struct { int prio_lock, prio_safe, prio_vsync, prio_main, prio_mwidle; } ADXM_TPRM;
 
-extern int __stdcall GetThreadPriority(HANDLE thread);
-extern int __stdcall SetThreadPriority(HANDLE thread, int priority);
-extern int __stdcall SetThreadPriorityBoost(HANDLE thread, int disable);
-extern unsigned int __stdcall ResumeThread(HANDLE thread);
-extern unsigned int __stdcall SuspendThread(HANDLE thread);
-extern __declspec(noreturn) void __stdcall ExitThread(unsigned int code);
-extern HANDLE __stdcall CreateThread(void *attr, unsigned int stack, void *proc, void *param,
-                                     unsigned int flags, unsigned int *id);
-extern void __stdcall D3DDevice_BlockUntilVerticalBlank(void);
-extern void __stdcall InitializeCriticalSection(void *section);
-extern void __stdcall EnterCriticalSection(void *section);
-extern void __stdcall LeaveCriticalSection(void *section);
-extern unsigned int __stdcall GetCurrentThreadId(void);
-static __declspec(align(8)) unsigned char adxm_lock_section[24];   // a CRITICAL_SECTION (port)
+static CRITICAL_SECTION adxm_lock_section;   // (port)
 volatile unsigned int adxm_lock_owner;   // the thread holding the lock, for wxCrsForceUnlock (port)
 extern void HostLogLine(const char *line);   // host/log.cpp
 
@@ -78,7 +66,7 @@ void adxm_unlock(void);
 void adxm_lock(void)
 {
 	int prio;
-	EnterCriticalSection(adxm_lock_section);
+	EnterCriticalSection(&adxm_lock_section);
 	if (adxm_lock_level == 0) {
 		prio = GetThreadPriority((HANDLE)-2);
 		SetThreadPriority((HANDLE)-2, adxm_save_tprm.prio_lock);
@@ -107,7 +95,7 @@ void adxm_unlock(void)
 		SuspendThread(adxm_safe_thrdhn);
 		SetThreadPriority((HANDLE)-2, adxm_cur_prio);
 	}
-	LeaveCriticalSection(adxm_lock_section);
+	LeaveCriticalSection(&adxm_lock_section);
 }
 
 // Address: 0x0013B110
@@ -206,7 +194,7 @@ void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
 		adxm_mwidle_loop = 0;
 		adxm_mwidle_exit = 0;
 		svm_reset_variable();
-		InitializeCriticalSection(adxm_lock_section);
+		InitializeCriticalSection(&adxm_lock_section);
 		SVM_SetCbLock(adxm_lock, 0);
 		SVM_SetCbUnlock(adxm_unlock, 0);
 		if (tprm == 0) {
@@ -241,59 +229,59 @@ void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
 }
 
 // Address: 0x0025EF88
-Sint32 adxm_init_level = {0};
+Sint32 adxm_init_level = 0;
 
 // Address: 0x0025EF8C
 ADXM_TPRM adxm_save_tprm = {0};
 
 // Address: 0x0025EFA0
-Sint32 adxm_lock_level = {0};
+Sint32 adxm_lock_level = 0;
 
 // Address: 0x0025EFA4
-volatile Sint32 adxm_goto_border_flag = {0};
+volatile Sint32 adxm_goto_border_flag = 0;
 
 // Address: 0x0025EFA8
-volatile Sint32 adxm_safe_cnt = {0};
+volatile Sint32 adxm_safe_cnt = 0;
 
 // Address: 0x0025EFAC
-volatile Sint32 adxm_vsync_cnt = {0};
+volatile Sint32 adxm_vsync_cnt = 0;
 
 // Address: 0x0025EFB0
-volatile Sint32 adxm_mwidle_cnt = {0};
+volatile Sint32 adxm_mwidle_cnt = 0;
 
 // Address: 0x0025EFB4
-Sint32 adxm_mwidle_exec_flag_MAYBE = {0};
+Sint32 adxm_mwidle_exec_flag_MAYBE = 0;
 
 // Address: 0x0025EFB8
 void (*adxm_mwidle_sleep_cb)(void *obj) = 0;
 
 
 // Address: 0x0025EFBC
-void * adxm_mwidle_sleep_obj = {0};
+void * adxm_mwidle_sleep_obj = 0;
 
 // Address: 0x0025EFC0
-volatile Sint32 adxm_safe_loop = {0};
+volatile Sint32 adxm_safe_loop = 0;
 
 // Address: 0x0025EFC4
-volatile Sint32 adxm_safe_exit = {0};
+volatile Sint32 adxm_safe_exit = 0;
 
 // Address: 0x0025EFC8
-volatile Sint32 adxm_vsync_loop = {0};
+volatile Sint32 adxm_vsync_loop = 0;
 
 // Address: 0x0025EFCC
-volatile Sint32 adxm_vsync_exit = {0};
+volatile Sint32 adxm_vsync_exit = 0;
 
 // Address: 0x0025EFD0
-volatile Sint32 adxm_vsync_loop2_MAYBE = {0};
+volatile Sint32 adxm_vsync_loop2_MAYBE = 0;
 
 // Address: 0x0025EFD4
-volatile Sint32 adxm_vsync_exit2_MAYBE = {0};
+volatile Sint32 adxm_vsync_exit2_MAYBE = 0;
 
 // Address: 0x0025EFD8
-volatile Sint32 adxm_mwidle_loop = {0};
+volatile Sint32 adxm_mwidle_loop = 0;
 
 // Address: 0x0025EFDC
-volatile Sint32 adxm_mwidle_exit = {0};
+volatile Sint32 adxm_mwidle_exit = 0;
 
 
 

@@ -13,6 +13,18 @@ void * __stdcall HostCreateThread(void *, unsigned long, void *, void *, unsigne
 unsigned long __stdcall HostInputGetState(void *, void *);
 unsigned long __stdcall HostInputGetCapabilities(void *, void *);
 unsigned long __stdcall HostInputSetState(void *, void *);
+void * __stdcall HostVirtualAlloc(void *, unsigned long, unsigned long, unsigned long);
+int __stdcall HostVirtualFree(void *, unsigned long, unsigned long);
+void * __stdcall HostHeapAlloc(void *, unsigned long, unsigned long);
+int __stdcall HostHeapFree(void *, unsigned long, void *);
+
+// The game's large blocks are write-watched (watch.cpp), so its textures are hashed only when written.
+void * __stdcall VirtualAlloc(void * address, unsigned long bytes, unsigned long type, unsigned long protect) {
+	return HostVirtualAlloc(address, bytes, type, protect);
+}
+int __stdcall VirtualFree(void * address, unsigned long bytes, unsigned long type) { return HostVirtualFree(address, bytes, type); }
+void * __stdcall HeapAlloc(void * heap, unsigned long flags, unsigned long bytes) { return HostHeapAlloc(heap, flags, bytes); }
+int __stdcall HeapFree(void * heap, unsigned long flags, void * p) { return HostHeapFree(heap, flags, p); }
 
 void * __stdcall CreateThread(void * security, unsigned long stack, void * routine, void * parameter, unsigned long flags,
                               unsigned long * id) {
