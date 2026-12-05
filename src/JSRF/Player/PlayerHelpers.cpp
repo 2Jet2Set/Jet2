@@ -2131,7 +2131,7 @@ void CPlayer::CreateUpEffect() {
 
 // Address: 0x0007EB90
 // Status: matching
-void CPlayer::SetCameraFade_MAYBE(UINT colour, int step) {
+void CPlayer::SetCameraFade_MAYBE(UINT colour, float step) {
 	PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 	if (cam != NULL) {
 		cam->SetFade_MAYBE(colour, step);

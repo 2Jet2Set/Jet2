@@ -76,7 +76,7 @@ DWORD __cdecl StageIndex(DWORD dwStageId) {
 // Address: 0x000F7C50
 // Status: matching
 CSpriteChild::CSpriteChild(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, UINT fileIndex, UINT spriteIndex,
-	int animIndex, D3DVECTOR * offset, D3DVECTOR * rotation, D3DVECTOR * scale, SpriteSource * spriteSource,
+	int animIndex, D3DVECTOR * offset, int * rotation, D3DVECTOR * scale, SpriteSource * spriteSource,
 	float depth, int flags) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->flags = flags;
@@ -94,13 +94,13 @@ CSpriteChild::CSpriteChild(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 		this->offset.z = 0.0f;
 	}
 	if (rotation != NULL) {
-		this->rotation.x = rotation->x;
-		this->rotation.y = rotation->y;
-		this->rotation.z = rotation->z;
+		this->rotation[0] = rotation[0];
+		this->rotation[1] = rotation[1];
+		this->rotation[2] = rotation[2];
 	} else {
-		this->rotation.x = 0.0f;
-		this->rotation.y = 0.0f;
-		this->rotation.z = 0.0f;
+		this->rotation[0] = 0;
+		this->rotation[1] = 0;
+		this->rotation[2] = 0;
 	}
 	if (scale != NULL) {
 		this->scale.x = scale->x;
@@ -184,7 +184,6 @@ void CSpriteChild::Exec0Default() {
 
 // Address: 0x000F7F00
 // Status: matching
-// Quality: stand-in (the rotation, kept as a D3DVECTOR, passed as angles through an int cast)
 void CSpriteChild::DrawListDefault(unsigned state) {
 	switch (state) {
 	case 0: case 3: case 5: case 8:
@@ -204,7 +203,7 @@ void CSpriteChild::DrawListDefault(unsigned state) {
 		}
 		SetTranslateTransformedCoord(&this->position.x);
 		SetTranslateTransformedCoord(&this->offset.x);
-		RotateCoord((int *)&this->rotation, 0);
+		RotateCoord(this->rotation, 0);
 		ScaleCoord(&this->scale.x);
 		if (this->sprite != NULL) {
 			if (this->hasTextureTransform != 0) {

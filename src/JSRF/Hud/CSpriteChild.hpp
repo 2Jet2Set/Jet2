@@ -18,8 +18,7 @@ struct CSpriteChild : CActBase {
 	D3DVECTOR        position;     // g_defaultPosition_MAYBE
 	DWORD            pad_0x58[2];
 	D3DVECTOR        offset;
-	// Layout: stand-in (three int angles typed as a D3DVECTOR and cast back to int at the draw)
-	D3DVECTOR        rotation;
+	int              rotation[3];
 	D3DVECTOR        scale;
 	float            depth;
 	DWORD            kind;
@@ -36,7 +35,7 @@ struct CSpriteChild : CActBase {
 	BOOL             hasTextureTransform;
 
 	CSpriteChild(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, UINT fileIndex, UINT spriteIndex,
-		int animIndex, D3DVECTOR * offset, D3DVECTOR * rotation, D3DVECTOR * scale, SpriteSource * spriteSource,
+		int animIndex, D3DVECTOR * offset, int * rotation, D3DVECTOR * scale, SpriteSource * spriteSource,
 		float depth, int flags);   // 0x000F7C50
 	virtual ~CSpriteChild();                                       // 0x000F7E80, scalar deleting destructor 0x000F80A0
 	virtual void Exec0Default();                                   // 0x000F7E90

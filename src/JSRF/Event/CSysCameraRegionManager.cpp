@@ -9,15 +9,14 @@ CSysCameraRegionManager.hpp.
 
 // Address: 0x00039920
 // Status: matching
-// Quality: stand-in (the camera position copied a word at a time through a union of the vector with three DWORDs)
 // Adds a region (copies what the mission command gives).
 CameraRegion * CSysCameraRegionManager::AddCameraRegion(CameraRegionSource * source) {
 	CameraRegion * region = (CameraRegion *)operator new(sizeof(CameraRegion));
 	region->volume = source->volume;
 	region->mode = source->mode;
-	region->cameraPositionBits[0] = source->cameraPositionBits[0];
-	region->cameraPositionBits[1] = source->cameraPositionBits[1];
-	region->cameraPositionBits[2] = source->cameraPositionBits[2];
+	region->cameraPosition.x = source->cameraPosition.x;
+	region->cameraPosition.y = source->cameraPosition.y;
+	region->cameraPosition.z = source->cameraPosition.z;
 	region->settings = source->settings;
 	region->duration = source->duration;
 	region->next = NULL;

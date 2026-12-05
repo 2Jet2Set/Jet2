@@ -773,7 +773,7 @@ struct CPlayer : CPlayerBase {
 	void  PushOut3(D3DVECTOR * out, struct CollisionContact * contacts);
 	BOOL  FaceAlong(D3DVECTOR * dir, D3DVECTOR * alt, BOOL flipped, BOOL altWhenVertical);
 	void  CreateUpEffect();
-	void  SetCameraFade_MAYBE(UINT colour, int step);
+	void  SetCameraFade_MAYBE(UINT colour, float step);
 	UINT  ParentNodeFlags();
 	int   HeadingOnPlane(struct TrianglePlane * plane);
 	BOOL  MoveStateInSomeRange();

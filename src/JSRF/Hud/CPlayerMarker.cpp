@@ -42,7 +42,7 @@ struct MarkVertex {
 
 // Address: 0x000BEA80
 // Status: matching
-// Quality: stand-in (three texture keys copied through a D3DVECTOR cast, and the box template held as a DWORD and cast back to a ColliderBoxPart pointer)
+// Quality: stand-in (three texture keys copied through a D3DVECTOR cast)
 // Defined first on purpose; see the unit header. Copies the placement and the
 // record it selects, and makes the model, the collision object (registered
 // once) and, for the records of kind 1, the boxes that follow the object,
@@ -154,7 +154,7 @@ CPlayerMarker::CPlayerMarker(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 				ColliderBox * box = &this->boxes[0];
 				ColliderBoxQuery * query = &this->boxQueries[0];
 				do {
-					this->boxPart = (DWORD)FileGet(eFILETYPE_STAGEOBJ, g_markFileIndex, 7, index + g_markRecord.boxKey);
+					this->boxPart = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, g_markFileIndex, 7, index + g_markRecord.boxKey);
 					box->parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
 					box->parts->type = 3;
 					box->parts->subtype = 0;
@@ -163,7 +163,7 @@ CPlayerMarker::CPlayerMarker(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 					SetTranslateTransformedCoord(&this->position.x);
 					RotateCoord(this->angles, 0);
 					for (int i = 0; i < 8; i++) {
-						TransformVertex(&box->parts->corners[i].x, &((ColliderBoxPart *)this->boxPart)->corners[i].x);
+						TransformVertex(&box->parts->corners[i].x, &this->boxPart->corners[i].x);
 					}
 					PopMatrix();
 					box->parts->centre = offset;

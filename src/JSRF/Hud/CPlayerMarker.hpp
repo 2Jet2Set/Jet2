@@ -87,8 +87,7 @@ struct CPlayerMarker : CActBase {
 	CollisionTreeNode *                   collisionTree;     // collision file (FileGet kind 4)
 	ObjectCollisionNode *  collisionObject;     // its collision object
 	ObjectCollisionEntry collisionEntry;     // registered each frame with CSysColiManager
-	// Layout: stand-in (a pointer to the box template held as a DWORD)
-	DWORD                    boxPart;
+	ColliderBoxPart *        boxPart;
 	ColliderBoxQuery         boxQueries[6]; // 0x18C
 	ColliderBox          boxes[6];      // 0x264
 	int                      boxCount;     // boxes in use

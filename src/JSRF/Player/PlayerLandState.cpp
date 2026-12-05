@@ -632,7 +632,7 @@ void CPlayer::UpdateDrown() {
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9E;
 		this->movementState = 0xC;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
 		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
 	}
@@ -673,7 +673,7 @@ void CPlayer::UpdatePitRespawn() {
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;
 		this->movementState = 0xE;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
 		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
 	}
@@ -704,7 +704,7 @@ void CPlayer::UpdatePit() {
 		this->cameraMode = 3;
 		this->requestedAnimation = 0x9F;
 		this->movementState = 0x10;
-		SetCameraFade_MAYBE(0, 0x3C888889); // 1/60 as a float
+		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
 		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
 	}
@@ -941,7 +941,7 @@ int CPlayer::Drown() {
 		mission->CreateEffect(0x18, &this->deathWarpHit, NULL);
 	}
 	this->requestedAnimation = 0x9D;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	float x = this->deathWarpHit.x;
 	this->position.x = x;
 	float z = this->deathWarpHit.z;
@@ -965,7 +965,7 @@ int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	this->requestedAnimation = 0x80;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	this->respawnStepX = this->position.x - this->lastPosition.x;
 	this->movementState = 13;
 	this->respawnStepY = this->position.y - this->lastPosition.y;
@@ -985,7 +985,7 @@ int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
 	this->requestedAnimation = 0x80;
-	SetCameraFade_MAYBE(0xFF000000, 0x3C888889); // 1/60 as a float
+	SetCameraFade_MAYBE(0xFF000000, 1.0f / 60.0f);
 	this->respawnStepX = this->position.x - this->lastPosition.x;
 	this->movementState = 15;
 	this->respawnStepY = this->position.y - this->lastPosition.y;

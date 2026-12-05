@@ -136,9 +136,8 @@ struct EventEntity {
 	int                     roll;
 	int                     pitch;
 	int                     heading;
-	// Layout: stand-in (the effect and sound handle arrays typed void *, allocated as floats and read through int casts)
-	void *                  effectHandles;    // allocated by the loader
-	void *                  soundHandles;    // allocated by the loader
+	int *                   effectHandles;    // allocated by the loader
+	int *                   soundHandles;    // allocated by the loader
 	int                     resource;    // index of the resource, -1 none
 	int                     secondResource;    // index of the second resource, -1 none
 	float                   resourceFrame;
@@ -181,7 +180,8 @@ struct EventResourceObject {
 	virtual void UnusedSlot4() = 0;
 	virtual void SetAnimation(Motion * animation, float frame) = 0;   // slot 5 (0x14); NULL, 0 clears it
 	virtual void Attach(EventResourceObject * owner) = 0;      // slot 6 (0x18)
-	BYTE  pad_0x04[0x24 - 0x04];
+	BYTE  pad_0x04[0x20 - 0x04];
+	struct ProgressMatrix * matrices;   // 0x20, one per mesh
 	DWORD flags;       // 0x24, bit 0x10 set for the parts that are not drawn
 	BYTE  pad_0x28[0x34 - 0x28];
 	float alpha;
@@ -291,8 +291,7 @@ struct EventData {
 	char ** names;            // 0x94, by resource: the file name
 	int *   partCount;        // 0x98, by kind: the number of parts
 	EventResource ** parts;   // 0x9C, by resource
-	// Layout: stand-in (pointers to part objects held as ints)
-	int *   extraParts;         // 0xA0, by kind
+	EventResourceObject ** extraParts;   // 0xA0, by kind
 	BYTE    pad_0xA4[0xBC - 0xA4];
 	int *   firstLookModels;         // 0xBC, by look: values of the first slot, from 4 on
 	int *   secondLookModels;         // 0xC0, second slot
@@ -338,7 +337,9 @@ struct CEventPlayer : CActBase {
 	float            file14Frames[4]; // 0xCC, frames of the four animations of enemy file 0x14 (DrawOwnedParts)
 	EventData *  data;         // 0xDC
 	EventEntity ** entities;   // 0xE0
-	DWORD            sceneValues[5];  // set by SampleScene from the scene animation
+	D3DVECTOR        sceneTarget;    // 0xE4, set by SampleScene from the scene animation
+	DWORD            sceneRoll;
+	DWORD            sceneFov;
 	DWORD            sceneFlags;     // flags of the scene segment
 	int              pageCountdown; // 0xFC, frames left on the page showing
 	int              lineWait;     // 0x100, frames to wait before the next line

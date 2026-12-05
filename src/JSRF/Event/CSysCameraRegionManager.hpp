@@ -31,7 +31,7 @@ struct CameraRegionSource {
 	DWORD            mode;     // 0x90
 	float            duration; // 0x94
 	BYTE             pad_0x98[0xA0 - 0x98];
-	DWORD            cameraPositionBits[3]; // 0xA0, the position one dword at a time
+	D3DVECTOR        cameraPosition; // 0xA0
 	CameraSettings settings;   // 0xAC
 };
 
@@ -39,12 +39,7 @@ struct CameraRegionSource {
 struct CameraRegion {
 	CameraVolume volume;       // 0x00, what the members are tested against
 	DWORD            mode;     // 0x90
-	// Copied as a vector to the member, one dword at a time from the source
-	// Layout: stand-in (a union so that the position is copied a word at a time)
-	union {
-		D3DVECTOR    cameraPosition;      // 0x94
-		DWORD        cameraPositionBits[3];
-	};
+	D3DVECTOR        cameraPosition; // 0x94, copied as a vector to the member
 	CameraSettings settings;   // 0xA0
 	float            duration; // 0xC0
 	CameraRegion * * prevNext; // 0xC4

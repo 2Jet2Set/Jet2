@@ -85,7 +85,7 @@ struct PlayerCamera : CDrawBase {
 	virtual void DrawListFreezeCam(unsigned);         // inline, folded into the empty Nop1Arg
 	virtual void DrawListUncoveredPause(unsigned);    // inline, folded into 0x000B3DE0
 
-	void SetFade_MAYBE(UINT colour, int step);
+	void SetFade_MAYBE(UINT colour, float step);
 	static void SetOverlaySprayCans(eACTID overlay, int cans); // cdecl, shows the can count
 
 	// Defined in JSRF/PlayerCameraModes (camera modes and their helpers)

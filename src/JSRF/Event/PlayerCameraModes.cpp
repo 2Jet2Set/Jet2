@@ -1040,17 +1040,15 @@ void PlayerCamera::SetViewportRect(D3DRECT * viewport) {
 
 // Address: 0x000A4C30
 // Status: matching
-// Quality: stand-in (the float step taken as an int and stored through an int cast of the member)
-// Starts a fade to the colour (A8R8G8B8) with the step per frame. The step
-// is a float (the constructor sets 1/60); CPlayer::SetCameraFade_MAYBE forwards it
-// as an int, so its bits are stored.
-void PlayerCamera::SetFade_MAYBE(UINT colour, int step) {
+// Starts a fade to the colour (A8R8G8B8) with the step per frame (the
+// constructor sets 1/60).
+void PlayerCamera::SetFade_MAYBE(UINT colour, float step) {
 	this->fadeDone = 0;
 	this->fadeTarget[0] = (colour >> 24) * (1.0f / 255.0f);
 	this->fadeTarget[1] = ((colour >> 16) & 0xFF) * (1.0f / 255.0f);
 	this->fadeTarget[2] = ((colour >> 8) & 0xFF) * (1.0f / 255.0f);
 	this->fadeTarget[3] = (colour & 0xFF) * (1.0f / 255.0f);
-	*(int *)&this->fadeStep = step;
+	this->fadeStep = step;
 }
 
 // Address: 0x000A4CF0

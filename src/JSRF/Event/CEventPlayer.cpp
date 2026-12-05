@@ -96,10 +96,10 @@ void CEventPlayer::LoadEvent() {
 	camera->SetDrawChildren(0);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
 		if (this->entities[i]->record->effectCueCount != 0) {
-			this->entities[i]->effectHandles = new float[this->entities[i]->record->effectCueCount];
+			this->entities[i]->effectHandles = new int[this->entities[i]->record->effectCueCount];
 		}
 		if (this->entities[i]->record->cueCount != 0) {
-			this->entities[i]->soundHandles = new float[this->entities[i]->record->cueCount];
+			this->entities[i]->soundHandles = new int[this->entities[i]->record->cueCount];
 		}
 	}
 	camera->SetUseFrom(this->data->useFrom);
@@ -254,7 +254,7 @@ void CEventPlayer::endEvent_MAYBE() {
 	FadeStream(0, 0, 1.0f, 0x3C);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
 		for (UINT j = 0; j < this->entities[i]->record->effectCueCount; j++) {
-			int handle = ((int *)this->entities[i]->effectHandles)[j];
+			int handle = this->entities[i]->effectHandles[j];
 			if (handle > 0) {
 				EndEffect(handle);
 			}
@@ -418,7 +418,6 @@ int CEventPlayer::FindResources(int entity, UINT frame, int * out) {
 
 // Address: 0x0001EDD0
 // Status: matching
-// Quality: stand-in (the animation's result declared as a padded local struct and the matrix passed through a CameraBlock cast, beside the real CameraBlock type)
 // Samples a scene segment of an actor: plays the scene animation at the
 // segment's frame, turned by the segment's angle and placed at its position
 // (or at the position of another actor), and keeps the five values the
@@ -431,13 +430,8 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 	DWORD value;
 	D3DVECTOR parentPosition;
 	D3DVECTOR parentDirection;
-	// The animation fills 64 bytes; the position and five values come first
-	struct {
-		D3DVECTOR position;
-		DWORD     values[5];
-		BYTE      pad_0x20[0x40 - 0x20];
-	} result;
-	float matrix[16];
+	CameraBlock result;
+	CameraBlock in;
 	D3DVECTOR * origin;
 	UINT parent = record->sceneParent[index];
 	if (parent == 0) {
@@ -452,11 +446,11 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 		origin = &record->scenePosition[index];
 	}
 	SetTranslateTransformedCoord(&origin->x);
-	memset(matrix, 0, sizeof(matrix));
+	memset(&in, 0, sizeof(in));
 	RotateY((int)(record->sceneAngle[index].y * (65536.0f / 360.0f)));
-	SampleCameraAnim((const CameraBlock *)matrix, (CameraAnim *)this->data->sceneAnimations[index],
+	SampleCameraAnim(&in, (CameraAnim *)this->data->sceneAnimations[index],
 	             (float)record->sceneFrame[index] + ((float)frame - (float)record->sceneStart[index]) * record->sceneSpeed[index] * 0.5f,
-	             (CameraBlock *)&result);
+	             &result);
 	PopMatrix();
 	if ((this->sceneFlags & 2) != 0) {
 		out->x = result.position.x;
@@ -465,11 +459,11 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 	} else if (this->SampleActor(entity, frame, out, &pathId, &parentDirection, &value, 0) == 0) {
 		*out = record->scenePosition[index];
 	}
-	this->sceneValues[0] = result.values[0];
-	this->sceneValues[1] = result.values[1];
-	this->sceneValues[2] = result.values[2];
-	this->sceneValues[3] = result.values[3];
-	this->sceneValues[4] = result.values[4];
+	this->sceneTarget.x = result.direction.x;
+	this->sceneTarget.y = result.direction.y;
+	this->sceneTarget.z = result.direction.z;
+	this->sceneRoll = result.roll;
+	this->sceneFov = result.fov;
 }
 
 // Address: 0x0001EFC0
@@ -758,7 +752,7 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 			if (data->hasExtraPart[kind] == 0) {
 				break;
 			}
-			data->extraParts[kind] = (int)FileGet(eFILETYPE_CURRENT_PLAYER, id, 1, 0);
+			data->extraParts[kind] = (EventResourceObject *)FileGet(eFILETYPE_CURRENT_PLAYER, id, 1, 0);
 		} else if (FileGet(eFILETYPE_PLAYER, id, 0, 0) != NULL) {
 			for (int j = 0; j < data->partCount[kind]; j++) {
 				data->parts[kind]->object[j] = (EventResourceObject *)FileGet(eFILETYPE_PLAYER, id, 0, j);
@@ -766,7 +760,7 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 			if (data->hasExtraPart[kind] == 0) {
 				break;
 			}
-			data->extraParts[kind] = (int)FileGet(eFILETYPE_PLAYER, id, 1, 0);
+			data->extraParts[kind] = (EventResourceObject *)FileGet(eFILETYPE_PLAYER, id, 1, 0);
 		} else {
 			data->moverFlags[kind] = 0;
 		}
@@ -782,7 +776,7 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 				data->parts[kind]->object[j] = file->list[j];
 			}
 			if (data->hasExtraPart[kind] != 0 && source->shownPart >= 0) {
-				data->extraParts[kind] = (int)file->list[source->shownPart];
+				data->extraParts[kind] = file->list[source->shownPart];
 			}
 		} else {
 			data->moverFlags[kind] = 0;
@@ -798,7 +792,7 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 				data->parts[kind]->object[j] = file->list[j];
 			}
 			if (data->hasExtraPart[kind] != 0 && source->shownPart >= 0) {
-				data->extraParts[kind] = (int)file->list[source->shownPart];
+				data->extraParts[kind] = file->list[source->shownPart];
 			}
 			data->parts[kind]->object[0] = file->list[6];
 		} else {
@@ -1005,7 +999,6 @@ void CEventPlayer::AdvanceFile2Animation(UINT entity) {
 
 // Address: 0x000201C0
 // Status: matching
-// Quality: stand-in (the first entry of the file's list read through a pointer-to-pointer cast)
 // Draws the first object of enemy file 0x12 turned to the direction of the
 // player source (the heading from its x and z), with additive blending
 // while it clears its animation.
@@ -1015,7 +1008,7 @@ void CEventPlayer::DrawFacingObject() {
 	if (file == NULL) {
 		return;
 	}
-	EventResourceObject * object = *(EventResourceObject **)file->list;
+	EventResourceObject * object = file->list[0];
 	if (object == NULL) {
 		return;
 	}
@@ -1204,7 +1197,7 @@ void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float 
 	case 15:
 	case 16:
 		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = (EventResourceObject *)data->extraParts[kind];
+			EventResourceObject * extra = data->extraParts[kind];
 			if (extra != NULL) {
 				extra->SetAnimation(0, 0);
 			}
@@ -1230,7 +1223,6 @@ void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animat
 
 // Address: 0x00020760
 // Status: matching
-// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // Sets up the first part by state (8, 13, 15 and 16; needs enemy file 12):
 // state 8 starts the animation and weights the four values 2 or 0 by the
 // kind; state 13 draws the first part again with additive blending and
@@ -1266,7 +1258,7 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 		data->parts[kind]->object[2]->Attach(object);
 		g_pMGameGLInterface->SetCullMode(0);
 		((Progress *)object)->Animate(animation, frame);
-		LoadMatrix((float *)((DWORD *)object)[8]);
+		LoadMatrix(object->matrices->m);
 		data->parts[kind]->object[4]->SetAnimation((Motion *)file->list[19], actor->effectFrame);
 		g_pMGameGLInterface->SetCullMode(1);
 		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
@@ -1274,7 +1266,7 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 	case 15:
 	case 16:
 		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = (EventResourceObject *)data->extraParts[kind];
+			EventResourceObject * extra = data->extraParts[kind];
 			if (extra != NULL) {
 				extra->Attach(object);
 			}
@@ -1402,7 +1394,7 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 	case 15:
 	case 16:
 		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = (EventResourceObject *)data->extraParts[kind];
+			EventResourceObject * extra = data->extraParts[kind];
 			if (extra != NULL) {
 				extra->SetAnimation(0, 0);
 			}
@@ -1451,7 +1443,7 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 	case 15:
 	case 16:
 		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = (EventResourceObject *)data->extraParts[kind];
+			EventResourceObject * extra = data->extraParts[kind];
 			if (extra != NULL) {
 				extra->SetAnimation(0, 0);
 			}
@@ -1462,7 +1454,6 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020D70
 // Status: matching
-// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // Clears the draw flag of the first part and sets it up by state: 8 starts
 // the animation; 13 draws it again with the blend of enemy file 2; 15 and 16
 // move the second part up and show it.
@@ -1487,7 +1478,7 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 			g_pMGameGLInterface->SetCullMode(0);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			((Progress *)object)->Animate(animation, frame);
-			LoadMatrix((float *)((DWORD *)object)[8]);
+			LoadMatrix(object->matrices->m);
 			effect->SetAnimation((Motion *)file->list[4], actor->effectFrame);
 			g_pMGameGLInterface->SetCullMode(1);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
@@ -1510,7 +1501,6 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020F10
 // Status: matching
-// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // When the actor is in the given state: the animation of the first part;
 // in state 13 also the blend of enemy file 0x11 (its fourth object).
 void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float frame) {
@@ -1531,7 +1521,7 @@ void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float 
 			g_pMGameGLInterface->SetCullMode(0);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			((Progress *)object)->Animate(animation, frame);
-			LoadMatrix((float *)((DWORD *)object)[8]);
+			LoadMatrix(object->matrices->m);
 			effect->SetAnimation((Motion *)file->list[1], actor->effectFrame);
 			g_pMGameGLInterface->SetCullMode(1);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
@@ -1541,7 +1531,6 @@ void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float 
 
 // Address: 0x00021010
 // Status: matching
-// Quality: stand-in (the part's matrix read as the ninth DWORD of the object through casts)
 // As DrawMover25 with enemy file 0x10 (its fifth object, animation 3).
 void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
@@ -1561,7 +1550,7 @@ void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float 
 			g_pMGameGLInterface->SetCullMode(0);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			((Progress *)object)->Animate(animation, frame);
-			LoadMatrix((float *)((DWORD *)object)[8]);
+			LoadMatrix(object->matrices->m);
 			effect->SetAnimation((Motion *)file->list[2], actor->effectFrame);
 			g_pMGameGLInterface->SetCullMode(1);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
@@ -1621,7 +1610,7 @@ void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, f
 	if (actor->drawPhase == state) {
 		UINT kind = actor->record->kind;
 		if (data->drawMode_MAYBE[kind] == 4) {
-			EventResourceObject * extra = (EventResourceObject *)data->extraParts[kind];
+			EventResourceObject * extra = data->extraParts[kind];
 			extra->SetAnimation(0, 0);
 			return;
 		}
@@ -1722,7 +1711,6 @@ void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 
 // Address: 0x000214C0
 // Status: matching
-// Quality: stand-in (the camera target read from the DWORD scene values through a D3DVECTOR cast)
 // The curve lookups are written as in StepActors (see there); the next
 // key's value is the result when the two keys share a frame. The position of
 // the second actor is passed by two calls in an if/else (VC7 shares their
@@ -1744,7 +1732,7 @@ void CEventPlayer::PlaceEventCamera() {
 	int kind = this->SampleActor(0, this->frame, &position, &pathId, &direction, &value, 1);
 	camera->SetFrom(&position);
 	if (kind == 2 && (this->sceneFlags & 4) != 0) {
-		camera->SetAngle(this->sceneValues[3]);
+		camera->SetAngle(this->sceneRoll);
 	} else {
 		EventEntityRecord * record = this->entities[0]->record;
 		float frame = (float)this->frame;
@@ -1780,7 +1768,7 @@ void CEventPlayer::PlaceEventCamera() {
 		camera->SetAngle(angle);
 	}
 	if (kind == 2 && (this->sceneFlags & 8) != 0) {
-		camera->SetTo((D3DVECTOR *)this->sceneValues);
+		camera->SetTo(&this->sceneTarget);
 	} else {
 		if (this->SampleActor(1, this->frame, &position, &pathId, &direction, &value, 0) != 0) {
 			camera->SetTo(&position);
@@ -1789,7 +1777,7 @@ void CEventPlayer::PlaceEventCamera() {
 		}
 	}
 	if (kind == 2 && (this->sceneFlags & 1) != 0) {
-		camera->SetFov(this->sceneValues[4]);
+		camera->SetFov(this->sceneFov);
 		return;
 	}
 	EventEntityRecord * record = this->entities[0]->record;
@@ -1945,12 +1933,12 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 			if (sound == 0x39) {
 				sound = this->data->eventId + 100;
 			}
-			((int *)actor->soundHandles)[i] = playSound(sound, cues->volume[i], NULL);
+			actor->soundHandles[i] = playSound(sound, cues->volume[i], NULL);
 		}
 		UINT stop = cues->stop[i];
 		if (stop != 0 && stop == this->frame) {
-			StopSound(((int *)actor->soundHandles)[i]);
-			((int *)actor->soundHandles)[i] = -1;
+			StopSound(actor->soundHandles[i]);
+			actor->soundHandles[i] = -1;
 		}
 		if (entity >= 2) {
 			UINT offset = actor->record->kind * sizeof(int);
@@ -1974,11 +1962,11 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 				memset(point, 0, sizeof(point));
 				SetTranslateTransformedCoord(&cues->position[i].x);
 				TransformVertex(point, NULL);
-				SetSoundPosition3D(((int *)actor->soundHandles)[i], (D3DVECTOR *)point);
+				SetSoundPosition3D(actor->soundHandles[i], (D3DVECTOR *)point);
 				PopMatrix();
 			}
 		} else {
-			SetSoundPosition3D(((int *)actor->soundHandles)[i], &cues->position[i]);
+			SetSoundPosition3D(actor->soundHandles[i], &cues->position[i]);
 		}
 	}
 }
@@ -2113,10 +2101,10 @@ void CEventPlayer::RunEffectCues(UINT entity) {
 	float point[3];
 	for (UINT i = 0; i < effects->count; i++) {
 		if (effects->start[i] == this->frame) {
-			((int *)actor->effectHandles)[i] = MakeQuadSystemKind84FromAction((ParticleParams *)this->data->effectFiles[effects->kind[i]].file, 0, 0);
+			actor->effectHandles[i] = MakeQuadSystemKind84FromAction((ParticleParams *)this->data->effectFiles[effects->kind[i]].file, 0, 0);
 		}
 		if (effects->stop[i] == this->frame) {
-			StopEffectEmission(((int *)actor->effectHandles)[i]);
+			StopEffectEmission(actor->effectHandles[i]);
 		}
 		if (entity >= 2) {
 			Progress * progress = (Progress *)this->data->parts[actor->record->kind]->object[0];
@@ -2139,14 +2127,14 @@ void CEventPlayer::RunEffectCues(UINT entity) {
 				memset(point, 0, sizeof(point));
 				SetTranslateTransformedCoord(&effects->position[i].x);
 				TransformVertex(point, NULL);
-				SetEffectDirection(((int *)actor->effectHandles)[i], (D3DVECTOR *)point);
+				SetEffectDirection(actor->effectHandles[i], (D3DVECTOR *)point);
 				TransformNormal(point, &effects->direction[i].x);
-				SetEffectNormal(((int *)actor->effectHandles)[i], (D3DVECTOR *)point);
+				SetEffectNormal(actor->effectHandles[i], (D3DVECTOR *)point);
 				PopMatrix();
 			}
 		} else {
-			SetEffectDirection(((int *)actor->effectHandles)[i], &effects->position[i]);
-			SetEffectNormal(((int *)actor->effectHandles)[i], &effects->direction[i]);
+			SetEffectDirection(actor->effectHandles[i], &effects->position[i]);
+			SetEffectNormal(actor->effectHandles[i], &effects->direction[i]);
 		}
 	}
 }
