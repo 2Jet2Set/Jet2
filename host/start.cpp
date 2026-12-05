@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host.h"
+#include "video.h"
 
 struct CActBase;
 enum eGLOBAL {};
@@ -70,6 +71,53 @@ bool HostPlaying() {
 	for (unsigned id = 0x4C; id <= 0x4F; id++)
 		if (g_lpActMan->GetAction((eACTID)id)) return true;
 	return false;
+}
+
+// Hold start to skip: a scene the game would let a press skip only once seen (CEventPlayer, the mission's event command
+// 0xF9) is skipped by holding start for HOLD seconds of the game's clock, seen or not; src/JSRF/Event/ActMan.cpp draws
+// the prompt (HostSkipPrompt). The scenes ask every frame they play, with whether start is held; every ask in the frame
+// the hold completes is told to skip, and a new hold needs start let go first. Authentic keeps the original's press.
+double HostGameSeconds();   // host/device.cpp
+extern "C" int HostAutoSkip(void);
+static const double HOLD = 1.0;
+static double s_skipAsked = -1, s_holdFrom = -1, s_skipAt = -1, s_letGo = -1, s_fill;
+static bool s_waitRelease;
+
+extern "C" int HostSkipEvent(int startHeld) {
+	if (HostAutoSkip()) return 1;
+	if (g_options.authentic) return 0;
+	double now = HostGameSeconds();
+	s_skipAsked = now;
+	if (now == s_skipAt) return 1;
+	if (!startHeld) {
+		if (s_holdFrom >= 0) s_letGo = now;
+		s_holdFrom = -1;
+		s_waitRelease = false;
+		return 0;
+	}
+	if (s_waitRelease) return 0;
+	if (s_holdFrom < 0) s_holdFrom = now;
+	s_fill = (now - s_holdFrom) / HOLD;
+	if (s_fill < 1.0) return 0;
+	s_skipAt = now;
+	s_holdFrom = -1;
+	s_letGo = now;
+	s_waitRelease = true;
+	return 1;
+}
+
+// The prompt: its opacity (0 when no scene asks or start is not held; fading for a fifth of a second after it is let
+// go or the scene is skipped), and in *fill how far round the circle has got
+extern "C" float HostSkipPrompt(float * fill) {
+	double now = HostGameSeconds();
+	if (s_skipAsked < 0 || now - s_skipAsked > 0.1) return 0.0f;
+	if (s_holdFrom >= 0) {
+		*fill = (float)(s_fill < 1.0 ? s_fill : 1.0);
+		return 1.0f;
+	}
+	double fade = s_letGo < 0 ? 1.0 : (now - s_letGo) / 0.2;
+	*fill = s_letGo == s_skipAt ? 1.0f : (float)s_fill;
+	return fade < 1.0 ? (float)(1.0 - fade) : 0.0f;
 }
 
 // JSRF_AUTO=1, for tests: the event scenes end as they begin and the text boxes move on by themselves, where the game
