@@ -34,22 +34,6 @@ extern PlayerMethod        g_airTurn1Handlers[8];
 extern PlayerMethod        g_airTurn2Handlers[8];
 extern PlayerMethod        g_airTurn3Handlers[8];
 
-// PlayerStats fields the landing and damage handlers read (the block is
-// PlayerStats; CPlayer.hpp does not name them yet)
-// Layout: stand-in (a padded view cast over PlayerStats for fields the stats struct should declare)
-struct LandStats {
-	BYTE  pad_0x00[0x40];
-	int   damageC;     // 0x40, damage of DamageThrowsBall
-	int   damageA;     // 0x44, damage of the harder landings
-	int   damageB;     // 0x48, damage of the stage fall
-	BYTE  pad_0x4C[0x6C - 0x4C];
-	float fallLimit;   // 0x6C, largest fall speed (negated by ApplyFallStep)
-	BYTE  pad_0x70[0x90 - 0x70];
-	float landDistance; // 0x90
-	UINT  landFrames;   // 0x94
-};
-#define LAND(p) ((LandStats *)(p)->stats)
-
 // What CPlayer::params points to as these handlers read it
 // Layout: stand-in (a padded view cast over params for fields of the parameter block)
 struct MoveParams {
@@ -58,35 +42,6 @@ struct MoveParams {
 	float reverseDecelDivisor_MAYBE; // 0xF4, divisor of the reverse and hit stops
 };
 #define MOVE(p) ((MoveParams *)(p)->params)
-
-// Air fields of CPlayer (0xAB8-0xAC0) with the types the code uses
-// Layout: stand-in (a padded view cast over CPlayer to give its members other types)
-struct PlayerLandView {
-	BYTE  pad_0x00[0xAB8];
-	float riseStep;    // 0xAB8
-	float fallStep;    // 0xABC
-	int   pitch;   // 0xAC0
-};
-#define LANDV(p) ((PlayerLandView *)(p))
-
-// Two vectors of CPlayer (0x190 and 0x1A0; CPlayer declares them as ints)
-// Layout: stand-in (a padded view cast over CPlayer to read int members as vectors)
-struct PlayerVecView {
-	BYTE      pad_0x00[0x190];
-	D3DVECTOR from;    // 0x190
-	BYTE      pad_0x19C[4];
-	D3DVECTOR to;      // 0x1A0
-};
-#define VECV(p) ((PlayerVecView *)(p))
-
-// Saved position and angles at 0x10DC (CPlayer declares them as ints)
-// Layout: stand-in (a padded view cast over CPlayer to read int members as a vector and angles)
-struct PlayerSavedView {
-	BYTE      pad_0x00[0x10DC];
-	D3DVECTOR saved;     // 0x10DC
-	int       angles[3]; // 0x10E8
-};
-#define VEC10(p) ((PlayerSavedView *)(p))
 
 // Kinds of contact (ColliderResult::type) FindPriorityContact looks for, in order
 extern UINT g_contactTypeOrder[8];
@@ -102,38 +57,6 @@ struct BoostMoveParams {
 	float decelDivisor; // 0xF0
 };
 #define MOVE2(p) ((BoostMoveParams *)(p)->params)
-
-// PlayerStats fields of the damage handlers
-// Layout: stand-in (a padded view cast over PlayerStats for fields the stats struct should declare)
-struct DamageStats {
-	BYTE  pad_0x00[0x14];
-	float dropTime;      // 0x14, drop time of EnterDrop
-	float dropRate;      // 0x18, crawl drop rate
-	float dropRateHeld;  // 0x1C, crawl drop rate with the button held
-	BYTE  pad_0x20[0x2C - 0x20];
-	int   damageMisc;     // 0x2C
-	int   damageFence;    // 0x30
-	int   damageFire;     // 0x34
-	int   damageGun;      // 0x38
-	int   damageExplosion; // 0x3C
-};
-#define DMG(p) ((DamageStats *)(p)->stats)
-
-// The rest of the PlayerStats movement block that SteerCrawl reads (the block
-// of PlayerMoveStats chosen by CPlayer::invincible)
-// Layout: stand-in (a padded view cast over the move block for a field it should declare)
-struct MoveStatsSide {
-	BYTE  pad_0x00[0x8C];
-	float sideRadius;  // 0x8C (PlayerStats 0x134), contact radius of the side probes
-};
-// Layout: stand-in (a padded view cast over the move block for fields it should declare)
-struct SteerMoveStats {
-	BYTE  pad_0x00[0x58];
-	int   turnLimit_MAYBE; // 0x58, angle limit
-	float crawlTurnBase_MAYBE; // 0x5C, crawl turn step base
-	float crawlTurnRange_MAYBE; // 0x60, crawl turn step range
-};
-#define MOVEST(p) ((SteerMoveStats *)&(p)->stats->move[(p)->invincible])
 
 // The state handler tables of DispatchDamage and its relatives: 42 tables of 12
 // handlers, 0x20DC3C-0x20E41B, one per state, chosen by speed class, the table

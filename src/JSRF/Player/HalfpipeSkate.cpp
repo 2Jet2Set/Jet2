@@ -53,25 +53,25 @@ void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLand
 // one block. The target angle in a local is what orders the loads.
 // Address: 0x000993D0
 // Status: matching
-// Quality: stand-in (the fields reached through the PlayerHalfpipeView and PIPEROW casts over the player)
+// Quality: stand-in (the fields reached through the PlayerHalfpipeView cast over the player)
 void CPlayer::ChooseHalfpipeAction() {
 	if (HALFPIPE(this)->lastAngleFromUp != this->angleFromUp) {
 		SetPipeTurnLimit();
 		HALFPIPE(this)->lastAngleFromUp = this->angleFromUp;
 	}
-	if (this->angleFromUp > PIPEROW(this)->sharpAngle) {
-		if (!(this->speedForwards < PIPEROW(this)->sharpMinSpeed) && StickMagnitude() != 0.0f) {
+	if (this->angleFromUp > this->stats->move[this->invincible].sharpAngle) {
+		if (!(this->speedForwards < this->stats->move[this->invincible].sharpMinSpeed) && StickMagnitude() != 0.0f) {
 			HalfpipeAirTricks();
 		} else {
 			int target = HALFPIPE(this)->downHeading;
-			this->angleY = TurnAngle(this->angleY, target, PIPEROW(this)->sharpTurnRate / 60);
+			this->angleY = TurnAngle(this->angleY, target, this->stats->move[this->invincible].sharpTurnRate / 60);
 		}
 		HALFPIPE(this)->halfpipeFrame_MAYBE = 0x77;
-	} else if (this->angleFromUp > PIPEROW(this)->steerAngle) {
-		if (!(this->speedForwards < PIPEROW(this)->steerMinSpeed) && StickMagnitude() != 0.0f) {
+	} else if (this->angleFromUp > this->stats->move[this->invincible].steerAngle) {
+		if (!(this->speedForwards < this->stats->move[this->invincible].steerMinSpeed) && StickMagnitude() != 0.0f) {
 			HalfpipeAirTricks();
 		} else {
-			SteerTowardsPipe(PIPEROW(this)->steerRate);
+			SteerTowardsPipe(this->stats->move[this->invincible].steerRate);
 		}
 		HALFPIPE(this)->halfpipeFrame_MAYBE = 0x77;
 	} else {
@@ -137,17 +137,17 @@ void CPlayer::UpdateHandplant() {
 
 // Address: 0x000996A0
 // Status: matching
-// Quality: stand-in (the PlayerAirView, PlayerHalfpipeView and PipeStatsView casts over the player and its stats)
+// Quality: stand-in (the PlayerHalfpipeView cast over the player)
 void CPlayer::halfpipeAir() {
 	D3DVECTOR forward;
 	D3DVECTOR velocity;
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_HALFPIPEAIR;
 	}
-	PipeStatsView * s = (PipeStatsView *)this->stats;
+	PlayerStats * s = this->stats;
 	SetFallCurve(s->jumpDistance, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
-	AIR(this)->fallStep = AIR(this)->fallStep * 0.6f;
-	HALFPIPE(this)->halfpipeMinSpeed_MAYBE = AIR(this)->fallStep * 30.0f;
+	this->fallStep = this->fallStep * 0.6f;
+	HALFPIPE(this)->halfpipeMinSpeed_MAYBE = this->fallStep * 30.0f;
 	PushIdentityMatrix();
 	RotateX(this->angleX);
 	RotateZ(this->angleZ);
@@ -162,29 +162,29 @@ void CPlayer::halfpipeAir() {
 		this->someSpeed = 3.0092592f;
 	}
 	this->airTrickPlaying_MAYBE = 0;
-	AIR(this)->consecutiveAirTricks_MAYBE = 0;
-	AIR(this)->airComboTimer = 0;
-	AIR(this)->minAirComboTime_MAYBE = 0;
-	AIR(this)->maxAirComboTime_MAYBE = 0;
+	this->consecutiveAirTricks_MAYBE = 0;
+	this->airComboTimer = 0;
+	this->minAirComboTime_MAYBE = 0;
+	this->maxAirComboTime_MAYBE = 0;
 	if (this->someSpeed < HALFPIPE(this)->halfpipeMinSpeed_MAYBE) {
 		this->someSpeed = HALFPIPE(this)->halfpipeMinSpeed_MAYBE;
-		AIR(this)->airAnim = 0x6A;
-	} else if (this->someSpeed < ((PipeStatsView *)this->stats)->airTrickSpeed) {
-		AIR(this)->airAnim = 0x6A;
+		this->airAnim = 0x6A;
+	} else if (this->someSpeed < this->stats->airTrickSpeed) {
+		this->airAnim = 0x6A;
 	} else {
 		this->airTrickPlaying_MAYBE = 1;
-		AIR(this)->airAnim = NextJumpTrickAnimation();
-		AIR(this)->minAirComboTime_MAYBE = 0x2D;
-		AIR(this)->maxAirComboTime_MAYBE = 0x44;
-		ShowAnimationPopup(AIR(this)->airAnim);
+		this->airAnim = NextJumpTrickAnimation();
+		this->minAirComboTime_MAYBE = 0x2D;
+		this->maxAirComboTime_MAYBE = 0x44;
+		ShowAnimationPopup(this->airAnim);
 		airScore(1);
 		this->halfpipeAirCount++;
-		AIR(this)->consecutiveAirTricks_MAYBE = 1;
+		this->consecutiveAirTricks_MAYBE = 1;
 		if (HALFPIPE(this)->maxAirSpeed < this->speedForwards) {
 			HALFPIPE(this)->maxAirSpeed = this->speedForwards;
 		}
 	}
-	this->requestedAnimation = AIR(this)->airAnim;
+	this->requestedAnimation = this->airAnim;
 	HALFPIPE(this)->airStartAngle = this->angleY;
 	HALFPIPE(this)->halfpipeTurn_MAYBE.x = velocity.x;
 	HALFPIPE(this)->halfpipeTurn_MAYBE.y = 0;
@@ -202,11 +202,11 @@ void CPlayer::halfpipeAir() {
 	} else {
 		HALFPIPE(this)->wallHeading = heading - 0x4000;
 	}
-	AIR(this)->railSearchY_MAYBE = this->position.y;
+	this->railSearchY_MAYBE = this->position.y;
 	HALFPIPE(this)->triangleOffset = this->triangleMove;
 	HALFPIPE(this)->bodyPoint5 = this->position;
 	HALFPIPE(this)->bodyPoint6 = this->position;
-	AIR(this)->jumpHeld = 1;
+	this->jumpHeld = 1;
 	HALFPIPE(this)->triangleOffset.y = 0;
 	HALFPIPE(this)->airTurnBlend = 0;
 	HALFPIPE(this)->wallQueryOn = 0;
@@ -215,7 +215,7 @@ void CPlayer::halfpipeAir() {
 	this->movementState = MOVESTATE_PIPEAIR;
 	HALFPIPE(this)->comboList = &g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
 	HALFPIPE(this)->comboIndex = 0;
-	AIR(this)->airState = 0;
+	this->airState = 0;
 	if (this->jumpCountDelay > 0) {
 		this->jumpCount++;
 	}

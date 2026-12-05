@@ -61,41 +61,6 @@ struct SpeedParams {
 };
 #define SPEEDP(p) ((SpeedParams *)(p)->params)
 
-// What CPlayer::stats points to as CPlayer::grind reads it (the factor of the
-// speed at the start of a grind or wallride)
-// Layout: stand-in (a padded view cast over PlayerStats)
-struct GrindStatsView {
-	BYTE  pad_0x00[0x64];
-	float grindWallrideStartSpeedMultiplier; // 0x64
-};
-#define GRINDSTATS(p) ((GrindStatsView *)(p)->stats)
-
-// CPlayer members of the grind (0xB3C-0x1158) with the types the code uses;
-// CPlayer declares them with other types. Reached through the player's
-// address so that the code is unchanged.
-// Layout: stand-in (a padded view cast over CPlayer for fields CPlayer declares with other types)
-struct PlayerGrindView {
-	BYTE  pad_0x00[0xB3C];
-	int   trickWindowOpen_MAYBE;       // 0xB3C
-	UINT  grindComboTimer; // 0xB40
-	UINT  trickWindowStart;       // 0xB44, first frame of the trick window
-	UINT  trickWindowEnd;       // 0xB48, last frame of the trick window
-	UINT  trickWindowTimeout;       // 0xB4C
-	UINT  trickBoostFrames;       // 0xB50
-	float trickBoostStep;       // 0xB54
-	BYTE  pad_0xB58[0xB90 - 0xB58];
-	float contactRatio;       // 0xB90
-	BYTE  pad_0xB94[0xBAC - 0xB94];
-	int   pipeBackHeading;       // 0xBAC
-	int   pipeTurnSide_MAYBE;       // 0xBB0
-	float railSpeed_MAYBE;       // 0xBB4
-	float railBaseSpeed_MAYBE;       // 0xBB8
-	UINT  unused_0xBBC;       // 0xBBC
-	BYTE  pad_0xBC0[0x1158 - 0xBC0];
-	int   handplantHeading_MAYBE;      // 0x1158
-};
-#define GRIND(p) ((PlayerGrindView *)(p))
-
 // The air combo and halfpipe fields of CPlayer (0xA68-0x1164) with the types
 // the code uses; CPlayer declares them with other types. The combo list
 // (0xA68) points into g_comboLists.
@@ -142,50 +107,7 @@ struct PlayerHalfpipeView {
 	int   airStartAngle;      // 0x1160
 	int   airTargetAngle;      // 0x1164
 };
-// PlayerStats displaced by invincible * 0x98 as HalfpipeAirTricks reads it (the
-// scale and offset of the turn per speed; with and without the boost)
-// Layout: stand-in (a padded view over PlayerStats placed by a bare 0x98 stride)
-struct PipeTurnView {
-	BYTE  pad_0x00[0xAC];
-	float boostSpeed;      // 0xAC
-	BYTE  pad_0xB0[0xB8 - 0xB0];
-	float maxSkateSpeed;   // 0xB8
-	BYTE  pad_0xBC[0x114 - 0xBC];
-	float pipeTurnBase;       // 0x114
-	float pipeTurnSpread;       // 0x118
-	float pipeBoostTurnBase;       // 0x11C
-	float pipeBoostTurnSpread;       // 0x120
-};
-#define PIPETURN(p) ((PipeTurnView *)((BYTE *)(p)->stats + (p)->invincible * 0x98))
-
 #define HALFPIPE(p) ((PlayerHalfpipeView *)(p))
-
-// PlayerStats as halfpipeAir reads it (the speed at which an air trick starts)
-// Layout: stand-in (a padded view cast over PlayerStats)
-struct PipeStatsView {
-	BYTE  pad_0x00[0x5C];
-	float jumpDistance;        // 0x5C
-	UINT  jumpFrames;        // 0x60
-	BYTE  pad_0x64[0x78 - 0x64];
-	float riseShare;        // 0x78
-	BYTE  pad_0x7C[0x98 - 0x7C];
-	float airTrickSpeed;        // 0x98
-};
-
-// PlayerStats displaced by invincible * 0x98 as the halfpipe skating code reads
-// it (the turn thresholds by the angle of the pipe)
-// Layout: stand-in (a padded view over PlayerStats placed by a bare 0x98 stride)
-struct PipeRowView {
-	BYTE  pad_0x00[0xD8];
-	int   steerAngle;        // 0xD8, angle beyond which the player turns
-	float steerMinSpeed;        // 0xDC
-	int   steerRate;        // 0xE0
-	BYTE  pad_0xE4[4];
-	int   sharpAngle;        // 0xE8, angle beyond which the turn is sharp
-	float sharpMinSpeed;        // 0xEC
-	int   sharpTurnRate;        // 0xF0
-};
-#define PIPEROW(p) ((PipeRowView *)((BYTE *)(p)->stats + (p)->invincible * 0x98))
 
 int __cdecl ATan(float a, float b);
 

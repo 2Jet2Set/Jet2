@@ -107,7 +107,7 @@ void CPlayer::UpdateDrop() {
 // update and test of the member keep the value on the FPU (fst).
 // Address: 0x000932E0
 // Status: matching
-// Quality: stand-in (the DamageStats and SteerMoveStats views over the stats, and the gauge lowered through a pointer temporary that only orders the store)
+// Quality: stand-in (the gauge lowered through a pointer temporary that only orders the store)
 void CPlayer::SteerCrawl() {
 	int first;
 	int second;
@@ -117,11 +117,11 @@ void CPlayer::SteerCrawl() {
 	MoveStep(&angle, NULL);
 	ClearOverlayState();
 	if (StickMagnitude() > 0.5f && this->animationLocked == 0) {
-		float step = (1.0f - FAbs(this->speedForwards) / this->stats->move[this->invincible].maxSkateSpeed) * MOVEST(this)->crawlTurnRange_MAYBE + MOVEST(this)->crawlTurnBase_MAYBE;
+		float step = (1.0f - FAbs(this->speedForwards) / this->stats->move[this->invincible].maxSkateSpeed) * this->stats->move[this->invincible].turnSpread + this->stats->move[this->invincible].turnBase;
 		this->speedForwards = 0.23148148f;
 		int turn = AngleDiff(StickAngle(), this->angleY);
 		int size = turn < 0 ? -turn : turn;
-		SmoothStick(turn, (float)size / MOVEST(this)->turnLimit_MAYBE);
+		SmoothStick(turn, (float)size / this->stats->move[this->invincible].angleLimit);
 		this->angleY = TurnAngle(this->angleY, StickAngle(), (int)(step * 1820.0f));
 		this->requestedAnimation = 0xA8;
 	} else {
@@ -130,9 +130,9 @@ void CPlayer::SteerCrawl() {
 	}
 	float rate;
 	if (getInputMask_MAYBE() & 0x10000) {
-		rate = DMG(this)->dropRateHeld;
+		rate = this->stats->dropRateHeld;
 	} else {
-		rate = DMG(this)->dropRate;
+		rate = this->stats->dropRate;
 	}
 	float * gauge = &this->dropFrames;
 	*gauge -= rate * 60.0f;
@@ -513,81 +513,74 @@ int CPlayer::TiredBackJumpPlain
 
 // Address: 0x00093DE0
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitRandomA4A5
 () {
 	UINT roll = playerRNG(100);
 	this->speedForwards = this->speedForwards * 0.5f;
 	this->requestedAnimation = roll < 0x32 ? 0xA4 : 0xA5;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093E40
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA4
 () {
 	this->requestedAnimation = 0xA4;
 	this->speedForwards = this->speedForwards * 0.5f;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093E80
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA5
 () {
 	this->requestedAnimation = 0xA5;
 	this->speedForwards = this->speedForwards * 0.5f;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093EC0
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitRandomA1A2
 () {
 	UINT roll = playerRNG(100);
 	this->requestedAnimation = roll < 0x32 ? 0xA1 : 0xA2;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093F00
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA1
 () {
 	this->requestedAnimation = 0xA1;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093F30
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::GunHitA2
 () {
 	this->requestedAnimation = 0xA2;
 	this->animationLocked = 1;
-	dealDamage_MAYBE(DMG(this)->damageGun, 0, 5, 1);
+	dealDamage_MAYBE(this->stats->damageGun, 0, 5, 1);
 	return 0;
 }
 
 // Address: 0x00093F60
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::MiscContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageMisc, 2, 2, 1);
 	this->angleY = this->contactAngle;
 	PlayReactionVoice2();
 	(this->*g_miscContactHandlers[kind])();
@@ -595,30 +588,27 @@ void CPlayer::MiscContact(int kind, int unused) {
 
 // Address: 0x00093FB0
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageMisc1(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageMisc, 2, 2, 1);
 	this->angleY = this->contactAngle;
 	(this->*g_damageMisc1Handlers[kind])();
 }
 
 // Address: 0x00094000
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::ExplosionContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageExplosion, 2, 5, 1);
+	dealDamage_MAYBE(this->stats->damageExplosion, 2, 5, 1);
 	this->angleY = this->contactAngle;
 	(this->*g_explosionContactHandlers[kind])();
 }
 
 // Address: 0x00094050
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageExplosion(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageExplosion, 2, 5, 1);
+	dealDamage_MAYBE(this->stats->damageExplosion, 2, 5, 1);
 	this->angleY = this->contactAngle;
 	(this->*g_damageExplosionHandlers[kind])();
 }
@@ -674,31 +664,28 @@ int CPlayer::damageCop_MAYBE(int kind, float hitSpeed) {
 
 // Address: 0x000941F0
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::FenceContact(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageFence, 2, 4, 1);
+	dealDamage_MAYBE(this->stats->damageFence, 2, 4, 1);
 	this->angleY = this->contactAngle;
 	(this->*g_fenceContactHandlers[kind])();
 }
 
 // Address: 0x00094240
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 void CPlayer::damageMisc2(int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageMisc, 2, 4, 1);
+	dealDamage_MAYBE(this->stats->damageMisc, 2, 4, 1);
 	this->angleY = this->contactAngle;
 	(this->*g_damageMisc2Handlers[kind])();
 }
 
 // Address: 0x00094290
 // Status: matching
-// Quality: stand-in (the damage read through the DamageStats view cast over the stats)
 int CPlayer::damageFire
 (int kind, int unused) {
 	this->cameraMode = CAMMODE_DEFAULT;
-	dealDamage_MAYBE(DMG(this)->damageFire, 4, 3, 1);
+	dealDamage_MAYBE(this->stats->damageFire, 4, 3, 1);
 	this->contactTimer_MAYBE = 0xB4;
 	SetLayerAnimation(0xEE, 0xB4);
 	return 0;

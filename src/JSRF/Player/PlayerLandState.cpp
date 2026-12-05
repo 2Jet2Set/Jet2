@@ -15,7 +15,7 @@ CPlayer methods 0x00090640-0x000947E0.
 // across the call without merging the probe results into a temporary.
 // Address: 0x00090640
 // Status: matching
-// Quality: stand-in (the MoveStatsSide view, raw byte offsets into the character file, and gotos that only shape the code)
+// Quality: stand-in (raw byte offsets into the character file, and gotos that only shape the code)
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -55,11 +55,11 @@ int CPlayer::MoveWallRide(int * out) {
 		RotateX(-this->savedPitch);
 		SetTranslateTransformedCoord((float *)(this->somePlayerFile1 + 0x108));
 		TransformVertex(&ray[0].x, NULL);
-		side[0] = ((MoveStatsSide *)&this->stats->move[this->invincible])->sideRadius;
+		side[0] = this->stats->move[this->invincible].wallProbe[0];
 		side[1] = 0.0f;
 		side[2] = 0.0f;
 		TransformVertex(&ray[1].x, side);
-		side[0] = -((MoveStatsSide *)&this->stats->move[this->invincible])->sideRadius;
+		side[0] = -this->stats->move[this->invincible].wallProbe[0];
 		side[1] = 0.0f;
 		side[2] = 0.0f;
 		TransformVertex(&ray[2].x, side);
@@ -509,10 +509,9 @@ void CPlayer::AirTurn3(int direction) {
 
 // Address: 0x000918F0
 // Status: matching
-// Quality: stand-in (the fall step and limit read through the LANDV and LAND view casts)
 void CPlayer::ApplyFallStep() {
-	this->someSpeed -= LANDV(this)->fallStep;
-	float limit = -LAND(this)->fallLimit;
+	this->someSpeed -= this->fallStep;
+	float limit = -this->stats->fallLimit;
 	if (this->someSpeed < limit) {
 		this->someSpeed = limit;
 	}
@@ -533,36 +532,33 @@ void CPlayer::EnterLightHit() {
 // the steps add up to the distance over n frames (1 + 2 + ... + n).
 // Address: 0x00091980
 // Status: matching
-// Quality: stand-in (the steps written through the LANDV view cast over the player)
 void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 	UINT rise = 0;
 	for (UINT i = 0; i < riseFrames; i++) {
 		rise += i + 1;
 	}
-	LANDV(this)->riseStep = distance / rise;
-	this->someSpeed = riseFrames * LANDV(this)->riseStep;
+	this->riseStep = distance / rise;
+	this->someSpeed = riseFrames * this->riseStep;
 	UINT fall = 0;
 	for (UINT j = 0; j < fallFrames; j++) {
 		fall += j + 1;
 	}
-	LANDV(this)->fallStep = distance / fall;
+	this->fallStep = distance / fall;
 }
 
 // Address: 0x00091A10
 // Status: matching
-// Quality: stand-in (the step written through the LANDV view cast over the player)
 void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 	UINT fall = 0;
 	for (UINT i = 0; i < fallFrames; i++) {
 		fall += i + 1;
 	}
-	LANDV(this)->fallStep = distance / fall;
+	this->fallStep = distance / fall;
 	this->someSpeed = 0.0f;
 }
 
 // Address: 0x00091A60
 // Status: matching
-// Quality: stand-in (the pitch written through the LANDV view cast)
 // One leaf per combination of the contact sign and the sign of the speed,
 // written out: VC7 then computes the speed compare once and keeps a zero in
 // esi, where the ternary forms give setcc code.
@@ -573,29 +569,29 @@ void CPlayer::SetPitchFromSlope() {
 	if (this->groundObjectHeld_MAYBE != 0) {
 		if (contact <= 0) {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			} else {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			}
 		} else {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			} else {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			}
 		}
 	} else {
 		if (contact > 0) {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			} else {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			}
 		} else {
 			if (this->speedForwards < 0.0f) {
-				LANDV(this)->pitch = contact;
+				this->pitch = contact;
 			} else {
-				LANDV(this)->pitch = 0;
+				this->pitch = 0;
 			}
 		}
 	}
@@ -609,7 +605,7 @@ void CPlayer::UpdateTagFrame() {
 
 // Address: 0x00091AC0
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
+// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdateDrown() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -634,7 +630,7 @@ void CPlayer::UpdateDrown() {
 		this->movementState = 0xC;
 		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
@@ -650,7 +646,7 @@ void CPlayer::WaitForNextState() {
 
 // Address: 0x00091C30
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
+// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdatePitRespawn() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -675,13 +671,13 @@ void CPlayer::UpdatePitRespawn() {
 		this->movementState = 0xE;
 		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
 // Address: 0x00091D70
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the damage read through the LAND view cast)
+// Quality: stand-in (a float written as its bit pattern)
 void CPlayer::UpdatePit() {
 	this->position.x += this->respawnStepX;
 	this->position.y += this->respawnStepY;
@@ -706,13 +702,13 @@ void CPlayer::UpdatePit() {
 		this->movementState = 0x10;
 		SetCameraFade_MAYBE(0, 1.0f / 60.0f);
 		StopLoopSound();
-		dealDamage_MAYBE(LAND(this)->damageB, -1, 0, 0);
+		dealDamage_MAYBE(this->stats->damageStageFall, -1, 0, 0);
 	}
 }
 
 // Address: 0x00091EB0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHit() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
@@ -727,7 +723,7 @@ int CPlayer::ReverseLightHit() {
 
 // Address: 0x00091F30
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHitDamaged() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
@@ -737,56 +733,55 @@ int CPlayer::ReverseHitDamaged() {
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = 0x95;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
 // Address: 0x00091FC0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.3f;
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
 // Address: 0x00092060
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHalfHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.5f;
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
-	dealDamage_MAYBE(LAND(this)->damageA, 2, 2, 1);
+	dealDamage_MAYBE(this->stats->damageHardLanding, 2, 2, 1);
 	return 1;
 }
 
 // Address: 0x00092100
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartBackwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	VECV(this)->to = VECV(this)->from;
-	LANDV(this)->pitch = 0;
+	this->triangleOffset = this->triangleMove;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
 	this->triangleOffset.y = 0;
@@ -795,7 +790,7 @@ int CPlayer::StartBackwardJump() {
 
 // Address: 0x000921A0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHitAnim95() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
@@ -809,7 +804,7 @@ int CPlayer::ReverseLightHitAnim95() {
 
 // Address: 0x00092200
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHitAnim91() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
@@ -823,16 +818,15 @@ int CPlayer::ReverseLightHitAnim91() {
 
 // Address: 0x00092260
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartForwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	VECV(this)->to = VECV(this)->from;
-	LANDV(this)->pitch = 0;
+	this->triangleOffset = this->triangleMove;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	this->triangleOffset.y = 0;
@@ -841,7 +835,7 @@ int CPlayer::StartForwardJump() {
 
 // Address: 0x00092300
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::LightHitBrakeAnim94() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
@@ -854,7 +848,7 @@ int CPlayer::LightHitBrakeAnim94() {
 
 // Address: 0x00092350
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::LightHitBrakeAnim92() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
@@ -867,15 +861,14 @@ int CPlayer::LightHitBrakeAnim92() {
 
 // Address: 0x000923A0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartBackwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x96;
 	return 1;
@@ -883,15 +876,14 @@ int CPlayer::StartBackwardJumpPlain_MAYBE() {
 
 // Address: 0x00092410
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::FallSlowedAnim95() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x95;
 	return 1;
@@ -899,14 +891,13 @@ int CPlayer::FallSlowedAnim95() {
 
 // Address: 0x00092490
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::StartForwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetJumpSteps(LAND(this)->landDistance, LAND(this)->landFrames >> 1, LAND(this)->landFrames >> 1);
-	LANDV(this)->pitch = 0;
+	SetJumpSteps(this->stats->landDistance, this->stats->landFrames >> 1, this->stats->landFrames >> 1);
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	return 1;
@@ -914,15 +905,14 @@ int CPlayer::StartForwardJumpPlain_MAYBE() {
 
 // Address: 0x00092500
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 int CPlayer::FallSlowedAnim99() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
 	this->deceleration = 0.0f;
 	this->skipRailSearch_MAYBE = 1;
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = 0x99;
 	return 1;
@@ -931,7 +921,7 @@ int CPlayer::FallSlowedAnim99() {
 // The player at 0x10DC: where the respawn puts it (position and angles)
 // Address: 0x00092580
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
+// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -951,16 +941,16 @@ int CPlayer::Drown() {
 	this->respawnStepY = (this->position.y - this->lastPosition.y) * 0.3f;
 	this->respawnStepZ = (z - this->lastPosition.z) * 0.5f;
 	PlayProfKDrown();
-	VEC10(this)->saved = this->deathWarpPosition;
-	VEC10(this)->angles[0] = this->deathWarpAngleX;
-	VEC10(this)->angles[1] = this->deathWarpAngleY;
-	VEC10(this)->angles[2] = this->deathWarpAngleZ;
+	this->respawnPosition = this->deathWarpPosition;
+	this->respawnAngles[0] = this->deathWarpAngleX;
+	this->respawnAngles[1] = this->deathWarpAngleY;
+	this->respawnAngles[2] = this->deathWarpAngleZ;
 	return 1;
 }
 
 // Address: 0x00092690
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
+// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -971,16 +961,16 @@ int CPlayer::EnterPitRespawn() {
 	this->respawnStepY = this->position.y - this->lastPosition.y;
 	this->respawnStepZ = this->position.z - this->lastPosition.z;
 	PlayProfKPit();
-	VEC10(this)->saved = this->startPosition;
-	VEC10(this)->angles[0] = this->startAngles[0];
-	VEC10(this)->angles[1] = this->startAngles[1];
-	VEC10(this)->angles[2] = this->startAngles[2];
+	this->respawnPosition = this->startPosition;
+	this->respawnAngles[0] = this->startAngles[0];
+	this->respawnAngles[1] = this->startAngles[1];
+	this->respawnAngles[2] = this->startAngles[2];
 	return 1;
 }
 
 // Address: 0x00092750
 // Status: matching
-// Quality: stand-in (a float written as its bit pattern, and the saved place written through the VEC10 view cast)
+// Quality: stand-in (a float written as its bit pattern)
 int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -991,10 +981,10 @@ int CPlayer::PitFall() {
 	this->respawnStepY = this->position.y - this->lastPosition.y;
 	this->respawnStepZ = this->position.z - this->lastPosition.z;
 	PlayProfKPit();
-	VEC10(this)->saved = this->deathWarpPosition;
-	VEC10(this)->angles[0] = this->deathWarpAngleX;
-	VEC10(this)->angles[1] = this->deathWarpAngleY;
-	VEC10(this)->angles[2] = this->deathWarpAngleZ;
+	this->respawnPosition = this->deathWarpPosition;
+	this->respawnAngles[0] = this->deathWarpAngleX;
+	this->respawnAngles[1] = this->deathWarpAngleY;
+	this->respawnAngles[2] = this->deathWarpAngleZ;
 	return 1;
 }
 
@@ -1052,18 +1042,17 @@ void CPlayer::PassBall(int controllerIndex, int team) {
 
 // Address: 0x000929A0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
 void CPlayer::EnterHeavyHit() {
-	SetFallStep(LAND(this)->landDistance, LAND(this)->landFrames >> 1);
+	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
-	LANDV(this)->pitch = 0;
+	this->pitch = 0;
 	this->movementState = 10;
 	this->requestedAnimation = HasStateFlag100_MAYBE() ? 0x97 : 0x9A;
 }
 
 // Address: 0x00092A00
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::DamageThrowsBall() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
@@ -1072,7 +1061,7 @@ int CPlayer::DamageThrowsBall() {
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = 0x81;
-	dealDamage_MAYBE(LAND(this)->damageC, 3, 2, 1);
+	dealDamage_MAYBE(this->stats->damageFall, 3, 2, 1);
 	ThrowHeldBall();
 	return 1;
 }
@@ -1170,7 +1159,7 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 
 // Address: 0x00092E40
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ResetBoost(int animation, int hitSpeed) {
 	this->boostTimer = 0;
 	this->speedForwards = MOVE2(this)->resetSpeed;
@@ -1200,7 +1189,7 @@ void CPlayer::AirGunContact(int animation, int hitSpeed) {
 
 // Address: 0x00092ED0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE, LAND and LANDV view casts over params, the stats and the player)
+// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 void CPlayer::EnterDrop() {
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
 		die(0x16);
@@ -1208,7 +1197,7 @@ void CPlayer::EnterDrop() {
 	}
 	this->movementState = MOVESTATE_DROP;
 	this->cameraMode = CAMMODE_DEFAULT;
-	this->dropFrames = DMG(this)->dropTime * 60.0f;
+	this->dropFrames = this->stats->dropTime * 60.0f;
 	this->speedForwards = this->speedForwards * 0.5f;
 	this->deceleration = -(this->speedForwards / MOVE2(this)->decelDivisor);
 	this->dropFade_MAYBE = 1.0f;

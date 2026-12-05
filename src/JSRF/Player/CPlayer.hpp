@@ -240,13 +240,26 @@ struct PlayerMoveStats {
 	int   downhillMaxSlope;
 	float downhillSpeedGain;
 	int   downhillStartSlope;
-	BYTE  pad_0x30[0x58 - 0x30];
+	int   steerAngle;      // angle of the pipe beyond which the player turns
+	float steerMinSpeed;
+	int   steerRate;
+	BYTE  pad_0x3C[0x40 - 0x3C];
+	int   sharpAngle;      // angle of the pipe beyond which the turn is sharp
+	float sharpMinSpeed;
+	int   sharpTurnRate;
+	BYTE  pad_0x4C[0x58 - 0x4C];
 	int   angleLimit;        // angle limit (PlayerStats 0x100)
 	float turnBase;
 	float turnSpread;
 	float boostTurnBase;
 	float boostTurnSpread;
-	BYTE  pad_0x6C[0x88 - 0x6C];
+	float pipeTurnBase;    // turn step of the halfpipe skating
+	float pipeTurnSpread;
+	float pipeBoostTurnBase;
+	float pipeBoostTurnSpread;
+	int   turnDeadZone;    // angle limit in the air
+	int   cornering;       // turn per frame in the air
+	int   brakeAngle;      // angle beyond which the player brakes in the air
 	float stepDistance;    // step distance and contact radius (PlayerStats 0x130)
 	float wallProbe[2]; // two floats: the sideways probe (PlayerStats 0x134) and the wall offset (0x138)
 	float railSearchRadius; // radius of the rail and wall search (PlayerStats 0x13C)
@@ -260,19 +273,40 @@ struct PlayerStats {
 	float               voiceSeconds_MAYBE;
 	int                 maxCans;       // 0x0C
 	float               sprayDelay;    // 0x10
-	BYTE                pad_0x14[0x20 - 0x14];
+	float               dropTime;      // 0x14, drop time of EnterDrop
+	float               dropRate;      // 0x18, crawl drop rate
+	float               dropRateHeld;  // 0x1C, crawl drop rate with the button held
 	int                 tiredStamina;  // 0x20
 	int                 damageRam;     // 0x24
 	int                 damageCopHold; // 0x28
-	BYTE                pad_0x2C[0x40 - 0x2C];
-	int                 damageFall;    // 0x40
-	BYTE                pad_0x44[0x4C - 0x44];
+	int                 damageMisc;    // 0x2C
+	int                 damageFence;   // 0x30
+	int                 damageFire;    // 0x34
+	int                 damageGun;     // 0x38
+	int                 damageExplosion; // 0x3C
+	int                 damageFall;    // 0x40, also the damage of DamageThrowsBall
+	int                 damageHardLanding; // 0x44, damage of the harder landings
+	int                 damageStageFall; // 0x48, damage of the stage fall
 	int                 cansToBoost;   // 0x4C
 	BYTE                pad_0x50[0x54 - 0x50];
 	float               fastTopSpeed_MAYBE;      // 0x54, top speed while CountSetEntries is nonzero
-	BYTE                pad_0x58[0x64 - 0x58];
+	BYTE                pad_0x58[0x5C - 0x58];
+	float               jumpDistance;  // 0x5C, distance of the jump
+	UINT                jumpFrames;    // 0x60
 	float               grindWallrideStartSpeedMultiplier; // 0x64
-	BYTE                pad_0x68[0xA8 - 0x68];
+	BYTE                pad_0x68[0x6C - 0x68];
+	float               fallLimit;     // 0x6C, largest fall speed of ApplyFallStep
+	BYTE                pad_0x70[0x78 - 0x70];
+	float               riseShare;     // 0x78
+	int                 minRiseFrames; // 0x7C, frames before the rise may stop
+	float               maxFallSpeed;  // 0x80, largest fall speed
+	float               airAccel;      // 0x84, speed gained in the air
+	float               airBrake;      // 0x88, speed lost in the air
+	int                 airCutFrames_MAYBE; // 0x8C
+	float               landDistance;  // 0x90
+	UINT                landFrames;    // 0x94
+	float               airTrickSpeed; // 0x98
+	BYTE                pad_0x9C[0xA8 - 0x9C];
 	PlayerMoveStats move[2];       // 0xA8
 	BYTE                pad_0x1D8[0x1DC - 0x1D8];
 	float               gStamina;      // 0x1DC
@@ -475,12 +509,12 @@ struct CPlayer : CPlayerBase {
 	int       trickIndex; // 0xAC8
 	int       airTrickCount_MAYBE; // 0xACC
 	int       airTrickQueued_MAYBE; // 0xAD0
-	int       riseFrames; // 0xAD4
-	int       phaseFrame; // 0xAD8
+	UINT      riseFrames; // 0xAD4
+	UINT      phaseFrame; // 0xAD8
 	int       consecutiveAirTricks_MAYBE; // 0xADC
 	UINT      airComboTimer; // 0xAE0
-	int       minAirComboTime_MAYBE; // 0xAE4
-	int       maxAirComboTime_MAYBE; // 0xAE8
+	UINT      minAirComboTime_MAYBE; // 0xAE4
+	UINT      maxAirComboTime_MAYBE; // 0xAE8
 	int       railFound; // 0xAEC
 	int       railObjectId; // 0xAF0
 	int       railSegment; // 0xAF4
@@ -499,10 +533,10 @@ struct CPlayer : CPlayerBase {
 	int       stageMaskFlag_MAYBE; // 0xB38
 	int       trickWindowOpen_MAYBE; // 0xB3C
 	UINT      grindComboTimer; // 0xB40
-	int       trickWindowStart; // 0xB44
-	int       trickWindowEnd; // 0xB48
-	int       trickWindowTimeout; // 0xB4C
-	int       trickBoostFrames; // 0xB50
+	UINT      trickWindowStart; // 0xB44
+	UINT      trickWindowEnd; // 0xB48
+	UINT      trickWindowTimeout; // 0xB4C
+	UINT      trickBoostFrames; // 0xB50
 	float     trickBoostStep; // 0xB54
 	int       railFlags; // 0xB58
 	GrindPath *             railPath; // 0xB5C, the rail ground on (stage)
@@ -517,7 +551,9 @@ struct CPlayer : CPlayerBase {
 	int       handplantPhase; // 0xB9C
 	int       handplantFrames; // 0xBA0
 	int       handplantAngleY; // 0xBA4
-	BYTE      pad_0xBA8[0xBB4 - 0xBA8];
+	int       lastAngleFromUp; // 0xBA8
+	int       pipeBackHeading; // 0xBAC
+	int       pipeTurnSide_MAYBE; // 0xBB0, 1 or 2
 	float     railSpeed_MAYBE; // 0xBB4
 	float     railBaseSpeed_MAYBE; // 0xBB8
 	int       halfpipeFrame_MAYBE; // 0xBBC
@@ -710,12 +746,8 @@ struct CPlayer : CPlayerBase {
 	int       airTricks; // 0x10D0
 	UINT      airComboCount; // 0x10D4
 	int       introRequested_MAYBE; // 0x10D8
-	float      respawnPositionX; // 0x10DC, saved when the player drowns or falls, where the respawn puts him (a float)
-	float      respawnPositionY; // 0x10E0, saved when the player drowns or falls, where the respawn puts him (a float)
-	float      respawnPositionZ; // 0x10E4, saved when the player drowns or falls, where the respawn puts him (a float)
-	int       respawnAngleX; // 0x10E8, saved when the player drowns or falls
-	int       respawnAngleY; // 0x10EC, saved when the player drowns or falls
-	int       respawnAngleZ; // 0x10F0, saved when the player drowns or falls
+	D3DVECTOR respawnPosition; // 0x10DC, saved when the player drowns or falls, where the respawn puts him
+	int       respawnAngles[3]; // 0x10E8, saved when the player drowns or falls
 	int       eventAnimation; // 0x10F4
 	Motion * eventPose; // 0x10F8
 	float     eventFrame; // 0x10FC, the frame of eventPose
@@ -737,7 +769,7 @@ struct CPlayer : CPlayerBase {
 	int       surfaceAttribute; // 0x114C
 	int       handplantAngleX; // 0x1150
 	int       handplantAngleZ; // 0x1154
-	BYTE      pad_0x1158[0x115C - 0x1158];
+	int       handplantHeading_MAYBE; // 0x1158
 	UINT      handplantFacing; // 0x115C, the yaw the player turns to for a handplant (downHeading + 0x8000)
 	int       halfpipeAirYaws[2]; // 0x1160, two angles: the yaw of the halfpipe air jump when it started and the one to turn to
 	BOOL      invincible; // 0x1168
