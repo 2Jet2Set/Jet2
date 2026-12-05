@@ -104,7 +104,7 @@ static void ReadOptions() {
 		if (!strcmp(line, "width")) g_options.width = value;
 		else if (!strcmp(line, "height")) g_options.height = value;
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
-		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 180 || value == 240 ? value : 60;
+		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 240 ? value : 60;
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 	}

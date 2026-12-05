@@ -48,7 +48,7 @@ static const Start s_starts[] = {
 static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"Rhyth", L"Soda", L"Yoyo" };
 
 // the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
-static const int s_logics[] = { 60, 120, 180, 240 };
+static const int s_logics[] = { 60, 120, 240 };
 
 struct Options {
 	int width = 0, height = 0;

@@ -1,6 +1,6 @@
 /* JSRF PC port: JSRF/Core/TickRate.hpp
 The rate the game's logic runs at. The Xbox game steps once a frame at 60 Hz and counts everything in those frames; the
-port steps g_tickRate times a second (60, 120, 180 or 240; the game runs at the same speed), each tick g_tickStep of
+port steps g_tickRate times a second (60, 120 or 240; the game runs at the same speed), each tick g_tickStep of
 such a frame.
 
 A system made to run at the tick rate scales what moves continuously by g_tickStep (positions, speeds, angles,

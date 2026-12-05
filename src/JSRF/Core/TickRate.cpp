@@ -22,7 +22,7 @@ static BOOL s_entered;
 
 void TickRateBegin() {
 	int rate = HostTickRate();
-	if (rate != 120 && rate != 180 && rate != 240) rate = 60;
+	if (rate != 120 && rate != 240) rate = 60;
 	g_tickRate = rate;
 	g_tickStep = 60.0f / rate;
 	UINT per = rate / 60;
