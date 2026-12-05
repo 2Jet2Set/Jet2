@@ -264,6 +264,17 @@ EDITS = {
         ('	case 1:\n		if (this->handle != -1 && g_stageRegions.IsRegionMarked(this->handle)) {',
          '	case 1:\n		if (this->handle != -1 && (g_regionsInSight[this->handle >> 5] >> (this->handle & 31) & 1)) {'),
     ],
+    # Yoyo and NT 3000 (YoyoB) share one voice file, pv_yoyo.dat (both 0x13), counted by character: when NT 3000 goes
+    # (after the chapter 7 garage) the bank goes with him and Yoyo is silent, and NT 3000 speaks with Yoyo's voice.
+    # Every release has NT 3000's own, pv_yoyob.dat: it is file 57, past the table (Authentic keeps the original's).
+    'JSRF/Files/PlayerFileLoaders.cpp': [
+        ('UINT g_PlayerSoundFileMap[24] = { 0xb, 0xd, 0xc, 0xe, 0x11, 0x14, 0x13, 0x13,',
+         'UINT g_PlayerSoundFileMap[24] = { 0xb, 0xd, 0xc, 0xe, 0x11, 0x14, 0x13, 57,'),
+    ],
+    'JSRF/Sound/TrtSoundXbox.cpp': [
+        ('\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);',
+         '\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, id == 57 ? "pv_yoyob.dat" : g_pczSoundEffectFilenames[language][id]);'),
+    ],
 }
 
 # The port's own hooks in Jet2's sources, for both builds (x64 and tools/build_x86.py): what a test needs.
