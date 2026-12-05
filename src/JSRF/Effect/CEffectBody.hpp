@@ -12,14 +12,6 @@ abstract CMissionComponent_MAYBE. Its factory also makes the state machine CEffe
 
 #include "../Actor/CTagWalker_MAYBE.hpp" // CMissionComponent_MAYBE, g_missionPlayer, g_missionGeometry, EnemyModel, AnimationTable, ColliderSphereQuery, ObjectCollisionEntry
 
-// A model with the words that the object poses it with (the scales at 0x74 to
-// 0x80 and the words at 0x88 to 0x94)
-struct EffectBodyModel : EnemyModel {
-	float tagGlowLast_MAYBE;
-	DWORD unused_0x84;
-	DWORD poseWords[4];  // 0x88
-};
-
 // What the object reads of the file FileGet(eFILETYPE_ENEMY, 0xD, 0, 0)
 // returns
 struct EffectBodyFile {
@@ -39,9 +31,9 @@ struct CEffectBody : CMissionComponent_MAYBE {
 	int trailEffects[4];   // 0x54
 	int tagEffects[4];   // 0x64
 	int                      trailStopped;      // 0x74
-	EffectBodyModel *      model;         // 0x78
-	EffectBodyModel *      model2;        // 0x7C
-	EffectBodyModel *      model3;        // 0x80, posed instead of model2 once the owner is given up
+	EnemyModel *           model;         // 0x78
+	EnemyModel *           model2;        // 0x7C
+	EnemyModel *           model3;        // 0x80, posed instead of model2 once the owner is given up
 	AnimationTable *           animations;    // 0x84
 	Motion *                  clips[4];      // 0x88
 	Motion *                  clips2[2];     // 0x98
@@ -56,7 +48,7 @@ struct CEffectBody : CMissionComponent_MAYBE {
 	ObjectCollisionEntry entry;         // 0x164
 	UINT                     tags[4];       // 0x16C
 	float                    scales[4];     // 0x17C
-	DWORD                    tagWords[4];  // 0x18C
+	float                    tagWords[4];  // 0x18C
 	int                      point;         // 0x19C
 	int                      handles[3];    // 0x1A0
 

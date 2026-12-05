@@ -15,7 +15,6 @@ EXTERNDEF ?Exec0Default@CActBase@@UAEXXZ:NEAR
 EXTERNDEF ?setColour@CLightingAction@@QAEXK@Z:NEAR
 EXTERNDEF ?DeleteCarGroupCars@@YGXW4eACTID@@@Z:NEAR
 EXTERNDEF ?AddCarToGroup@@YGHW4eACTID@@IIMM@Z:NEAR
-EXTERNDEF ?SetWindowEffectState@@YAXIIHH@Z:NEAR
 EXTERNDEF ?GetFirstDWORDMember@CCarriedBall@@QAEKXZ:NEAR
 EXTERNDEF ?GetSecondDWORDMember@CCarriedBall@@QAEKXZ:NEAR
 EXTERNDEF ?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z:NEAR
@@ -37,10 +36,9 @@ ALIAS <??1BatchDrawRecord@@QAE@XZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Clear@@YAXII@Z> = <?Clear@@YAXIW4eCLEARTYPE@@@Z>
 ALIAS <?Nop0Arg@CGraffitiMenu@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?SetState@CGridCursor@@QAEXI@Z> = <?setColour@CLightingAction@@QAEXK@Z>
-; Layout: stand-in (three free functions declared a second time with other types, two as members of a class)
+; Layout: stand-in (two free functions declared a second time as members of a class)
 ALIAS <?DeleteCarGroupCars@MissionManagerChildEB@@QAEXW4eACTID@@@Z> = <?DeleteCarGroupCars@@YGXW4eACTID@@@Z>
 ALIAS <?AddCarToGroup@MissionManagerChildEB@@QAEXW4eACTID@@KKKK@Z> = <?AddCarToGroup@@YGHW4eACTID@@IIMM@Z>
-ALIAS <?SetWindowEffectState@@YAXW4eACTID@@HPAXH@Z> = <?SetWindowEffectState@@YAXIIHH@Z>
 ; Layout: stand-in (assign named on the constructor from a C string, for a string type of our own)
 ALIAS <?assign@string@std@@QAEPAU12@PBD@Z> = <??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z>
 ALIAS <?GetFirstDWORDMember@CarriedBallView@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>

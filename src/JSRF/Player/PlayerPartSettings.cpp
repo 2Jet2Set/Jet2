@@ -147,7 +147,7 @@ void CPlayer::lose() {
 // ebp = 0 on the loop break edge.
 // Address: 0x0009C690
 // Status: matching
-// Quality: stand-in (gotos to one exit and into an if body, and a local copy of a member, that only shape the code, and the parameter block read at a bare index)
+// Quality: stand-in (gotos to one exit and into an if body, and a local copy of a member, that only shape the code)
 int CPlayer::useItem(int fromButton) {
 	int started = 0;
 	RegisteredPoint * point;
@@ -169,7 +169,7 @@ int CPlayer::useItem(int fromButton) {
 			goto done;
 		}
 		subtractCans(this->stats->cansToBoost);
-		this->boostTimer = this->params[8];
+		this->boostTimer = this->params->boostTime;
 		started = 1;
 		this->sliding = 0;
 		this->braking = 0;

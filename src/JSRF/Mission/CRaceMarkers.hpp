@@ -14,31 +14,8 @@ length), laid out by the number of players. A relative of CPlayerBadges
 #include "../Effect/EffectModel.hpp"   // Progress, Progress, Motion, FileGet, the matrix functions
 #include "RacePathManager.hpp"   // g_RacePathManager, CSysRacePathManagerMember
 
-// The races: what this unit reads of the objects it reaches by id
-// Layout: stand-in (a padded view of the mission bin)
-struct RaceMissionBin {
-	BYTE pad_0x00[0x1C];
-	int  multipleControllers;   // 0x1C
-};
-// Layout: stand-in (a padded view cast over CMission)
-struct RaceMission : CActBase {
-	BYTE           pad_0x44[0x1040 - 0x44];
-	RaceMissionBin *  missionBin;   // 0x1040
-};
-// Layout: stand-in (a padded view cast over the player state)
-struct RacePlayerState : CActBase {
-	BYTE   pad_0x44[0x8D4 - 0x44];
-	eACTID playerId;            // 0x8D4, the player object of the state
-};
-// Layout: stand-in (a padded view cast over the player)
-struct RacePlayer : CActBase {
-	BYTE                         pad_0x44[0xC9C - 0x44];
-	UINT                         controllerIndex;   // 0xC9C
-	BYTE                         pad_0xCA0[0xFBC - 0xCA0];
-	int                          charID;            // 0xFBC, index of someCharIdMapping
-	BYTE                         pad_0xFC0[0x101C - 0xFC0];
-	CSysRacePathManagerMember *  pathMember;        // 0x101C
-};
+#include "CMission.hpp"   // CMission, MissionBinLayout
+#include "../Player/CPlayer.hpp"   // CPlayer, CPlayerInput (the player state)
 extern ePLAYERCHARID someCharIdMapping[24];
 // Icons of the characters by character id
 extern UINT charIdToIcon_MAYBE[24];

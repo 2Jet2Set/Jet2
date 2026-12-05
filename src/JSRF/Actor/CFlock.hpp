@@ -21,6 +21,18 @@ struct Angles {
 	int z;
 };
 
+// The region of a mission object in its stage data, read by the test of its
+// regionKind (g_regionTests), each in its own shape
+union MissionRegion {
+	D3DVECTOR corners[4];   // IsInQuadRegion: four corners around the object
+	struct {
+		int   angle;        // IsInSectorRegion: the widest angle from the heading
+		float radius;
+	} sector;
+	float     radius;       // IsInCircleRegion
+	D3DVECTOR segment[2];   // HasCrossedRegion, HasCrossedRegionOneWay: the line to cross
+};
+
 // A node of the path of a mission object (vtable 0x001CE1B8, 0x78 bytes).
 // Offsets are from the start of the node. Slot 0 links the node to its owner,
 // slot 1 unlinks it; derived node classes (0x001CE1C0, 0x001CE1C8, where it
@@ -32,8 +44,7 @@ struct CPathNode {
 	float         fall;            // 0x20, added to the height every frame
 	D3DVECTOR     wanderCentre_MAYBE;        // 0x24
 	float         distance;        // 0x30, to the player
-	D3DVECTOR     sphereCentre;        // 0x34
-	int           sphereRadius;        // 0x40
+	D3DVECTOR4    sphere;        // 0x34, the centre and radius of the model's bounding sphere
 	float         light;        // 0x44
 	int           soundHandle;        // 0x48
 	UINT          flags;           // 0x4C, 2, 0x40 and 0x80000000 are tested
@@ -77,8 +88,7 @@ struct CFlock : CActBase {
 	DWORD     unused_0xC0;
 	RouteStep * routeBuffer;       // 0xC4, the same ring (freed by the destructor)
 	D3DVECTOR * formation;     // 0xC8, the places of the members (a table of vectors)
-	// Layout: stand-in (a pointer to the region held as an int and read through float casts)
-	int       region;       // 0xCC, the record's third word; the region (4 corners of 3 floats) for the tests
+	MissionRegion * region;       // 0xCC, the record's third word; the region for the tests
 	CPathNode * first;    // 0xD0, the first node of its path
 	CMissionMachine_MAYBE * walker;  // 0xD4, the walk of the object (its state machine)
 	CMissionMachine_MAYBE * flockState_MAYBE;  // 0xD8, the state machine of the flock, which keeps the current node of the path

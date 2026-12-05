@@ -10,7 +10,6 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 
 // Address: 0x000E93C0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The step is a float local, as in CBouncingWalker::UpdateAnimations: written into
 // the call, it leaves lea edi, [esi+0xF4] below the fstp.
 // Plays the animations of the walk and the turn, blended by how fast the
@@ -23,8 +22,8 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 	float step = this->owner->speed * 0.16f;
 	addModOrClamp(this->animations[0], &this->frame, step, FALSE);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->frame);
-	float change = this->owner->speed - *(float *)&this->lastSpeed;
-	if (change != 0.0f || *(DWORD *)&this->moveBlend != 0x3F800000) {
+	float change = this->owner->speed - this->lastSpeed;
+	if (change != 0.0f || this->moveBlend != 1.0f) {
 		if (change > 0.11111111f) {
 			change = 0.11111111f;
 		} else if (change < -0.11111111f) {
@@ -48,7 +47,7 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->moveBlend);
 	}
 	int turn = g_missionGeometry->AngleDifference(this->owner->angles.y, this->turn);
-	if (turn != 0 || *(DWORD *)&this->turnBlend != 0x3F800000) {
+	if (turn != 0 || this->turnBlend != 1.0f) {
 		int limit = this->params->maxTurn >> 1;
 		if (turn > limit || turn < -limit) {
 			turn = (turn > limit) ? limit : -limit;

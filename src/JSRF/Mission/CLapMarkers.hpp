@@ -10,7 +10,7 @@ markers), and the progress is counted in laps of the whole race.
 #ifndef CLAPMARKERS_HPP
 #define CLAPMARKERS_HPP
 
-#include "CRaceMarkers.hpp"   // RaceMission, RacePlayerState, RacePlayer, someCharIdMapping, charIdToIcon_MAYBE
+#include "CRaceMarkers.hpp"   // CMission, CPlayerInput, CPlayer, someCharIdMapping, charIdToIcon_MAYBE
 
 // Limits x to min..max (fastcall, 0x0014CC60)
 int __fastcall clamp(int x, int min, int max);

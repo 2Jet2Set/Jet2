@@ -411,8 +411,8 @@ FileManager::FileManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : 
 	memset(&this->tagFile, 0, 3 * sizeof(DWORD)); // tagFile, tagDone, multiplayer
 	memset(&this->markDefaultFile, 0, 3 * sizeof(DWORD)); // markDefaultFile, markDefaultDone, markDefaultIndex
 	makeCacheDirectory("Z:\\Media\\Mark\\DEFAULT\\");
-	memset(this->file27Handles_MAYBE, 0, sizeof(this->file27Handles_MAYBE));
-	memset(this->file28Handles_MAYBE, 0, sizeof(this->file28Handles_MAYBE));
+	memset(&this->file27File, 0, 3 * sizeof(DWORD)); // file27File, file27Done, file27Index
+	memset(&this->file28File, 0, 3 * sizeof(DWORD)); // file28File, file28Done, file28Index
 	this->cacheTableEntryReadDone = 0;
 	this->cacheTableEntryBuf = NULL;
 	this->cacheTableFileBuf = NULL;

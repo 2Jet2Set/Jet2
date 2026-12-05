@@ -52,6 +52,8 @@ UncoveredPause.
 - A constructor that stores the base's vtable, constructs a sub-object and only then stores its own vtable has that
   sub-object as a second base class rather than a member. CSprayer is
   `struct CSprayer : CMissionComponent_MAYBE, SprayerFields, CSpray`. Members are constructed after the vtable store.
+- A path node turned back into its object, `p ? p - 0x44 : 0`, is `static_cast<CPathThrower_MAYBE *>(node)` from the
+  CPathNode base that follows CActBase; a pointer already tested gives the bare subtraction (0xE5030).
 - A class that declares no destructor gets an implicit one. `~CDrawBase` (0x121D0) is nothing but `jmp ~CActBase`, and
   derived destructors call `~CActBase` directly. An empty destructor written by hand would store a vtable first.
 - Empty virtual members are written inline. The linker folds all of them into one shared no-op at 0x11C90, which can

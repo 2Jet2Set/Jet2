@@ -11,6 +11,8 @@ virtual functions are in the object 0x00126AC0, the members in the objects 0x001
 #include "Graffiti.hpp"   // the surfaces, quads and tags of the graffiti code
 
 struct Progress;
+struct CameraBlock;
+struct CameraAnim;
 
 // A grain of the spray (0x1C bytes, 16 at 0xBE0); the first byte is set while it is alive. ResetEditing
 // clears them and TickSlots counts down their delays.
@@ -186,18 +188,18 @@ struct CGraffitiMenu : CActBase {
 	int                   yesNoBoxEntry;               // 0x1134
 	int                   pageBoxEntry;               // 0x1138
 	DWORD                 thirdBoxEntry_MAYBE;      // 0x113C
-	BYTE                  pad_0x1140[0x1708 - 0x1140];
+	UINT *                font1Keys[370];           // 0x1140, font1.bin: texture key lists of the glyphs
 	Progress *            font1Progress[370];       // 0x1708, font1.dat: the glyphs
 	Progress *            font1Progress2[370];      // 0x1CD0, the glyphs again, drawn over the selected part
-	BYTE                  pad_0x2298[0x2498 - 0x2298];
+	UINT *                modelKeys[128];           // 0x2298, model.bin: texture key lists of the models
 	Progress *            models[128];              // 0x2498, model.dat
 	Motion *  motionDat[5];             // 0x2698
 	UINT *                keyboardKeysA[70];        // 0x26AC, texture key lists of the keyboard models
 	UINT *                keyboardKeysB[70];        // 0x27C4, the same, highlighted
 	Progress *            keyboard[70];             // 0x28DC, the models of the keyboard
-	BYTE                  pad_0x29F4[0x2A24 - 0x29F4];
+	UINT *                wallKeys[12];             // 0x29F4, wall.bin
 	Progress *            wallProgress[12];         // 0x2A24
-	BYTE                  pad_0x2A54[0x2C78 - 0x2A54];
+	UINT *                listKeys[137];            // 0x2A54, List.bin
 	Progress *            listProgress[137];        // 0x2C78
 	BYTE                  modelShown[128];          // 0x2E9C, set for the models drawn this frame
 	float                 frame[128];               // 0x2F1C, the frame of the motion of each model; 0 for none
@@ -210,8 +212,8 @@ struct CGraffitiMenu : CActBase {
 	GraffitiTags      tags[4];                  // 0x4088
 	DWORD                 savedSelected[4];            // 0x4128
 	DWORD                 savedCustom[4];            // 0x4138
-	void *                cameraDat0;               // 0x4148, the path of the camera
-	void *                cameraDat1;               // 0x414C
+	CameraBlock *         cameraDat0;               // 0x4148, the path of the camera
+	CameraAnim *          cameraDat1;               // 0x414C
 	float                 cameraFrame;               // 0x4150, the frame of the camera; frames of the first screen, up to 299
 	BYTE                  skipCamera;               // 0x4154, set to skip it
 	BYTE                  pad_0x4155[0x4158 - 0x4155];

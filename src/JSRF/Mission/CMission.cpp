@@ -1273,7 +1273,7 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 	// Symbol: ?g_profKModeSettings@?1??setupFromBin@CMission@@QAEIH@Z@4PAY03IA
 	static UINT g_profKModeSettings[13][4] = { { 0, 0, 0, 0 }, { 0x200, 0x3ff, 0, 0 }, { 0, 0xe0, 0, 0 }, { 0xa9, 0xe0, 0, 0 }, { 0x148, 0xe0, 0, 0 }, { 0xe, 0xe0, 0, 0 }, { 0x10, 0xe0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0x3908 }, { 0, 0, 0, 0x489 }, { 0, 0, 0, 0x268 }, { 0, 0, 0, 0x18 }, { 0, 0, 0, 0xe } };
 	if (loadBin != 0) {
-		layout = (MissionBinLayout *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
+		layout = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
 		stageId = layout->stageId;
 		stageFile = FileGet(eFILETYPE_STAGE1, layout->stageId, 0, 0);
 		resources = (Resource *)operator new((layout->resources.count + 9) * sizeof(Resource));
@@ -1503,7 +1503,7 @@ void CMission::Exec0UncoveredPause() {
 void CMission::WaitMssnBin() {
 	if (FileCheck(eFILETYPE_MISSIONBIN, missionId)) {
 		g_ResourceManager.CreateResource((eRESTYPE)0, missionId);
-		layout = (MissionBinLayout *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
+		layout = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
 		stageId = layout->stageId;
 		setupProgress = 1;
 		nextSwitcherFunction = (someCtorArg != 0) ? 2 : 3;
@@ -3160,7 +3160,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				if ((UINT)player->halfpipeAirCount < (UINT)(int)cmd->args[2].f) {
 					continue;
 				}
-				if (!(cmd->args[4].f * 0.04628333f <= *(float *)&player->maxAirSpeed)) {
+				if (!(cmd->args[4].f * 0.04628333f <= player->maxAirSpeed)) {
 					continue;
 				}
 				break;
@@ -5427,27 +5427,27 @@ void CResourceManager::FreeCharacter_MAYBE(UINT * keepIds, UINT idCount) {
 
 // Mission bin offsets to pointers. The bin stores every pointer as an offset
 // from its start; a zero offset stays zero.
-static inline void RebasePtr(MissionBinLayout * bin, BinTagEntry * & field) {
+static inline void RebasePtr(MissionBin * bin, BinTagEntry * & field) {
 	field = (BinTagEntry *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBinLayout * bin, BinPedestrian * & field) {
+static inline void RebasePtr(MissionBin * bin, BinPedestrian * & field) {
 	field = (BinPedestrian *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBinLayout * bin, BinChallenge * & field) {
+static inline void RebasePtr(MissionBin * bin, BinChallenge * & field) {
 	field = (BinChallenge *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBinLayout * bin, void * & field) {
+static inline void RebasePtr(MissionBin * bin, void * & field) {
 	field = (void *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebasePtr(MissionBinLayout * bin, char * & field) {
+static inline void RebasePtr(MissionBin * bin, char * & field) {
 	field = (char *)((BYTE *)bin + (UINT)field);
 }
 
-static inline void RebaseOff(MissionBinLayout * bin, OffPtr & field) {
+static inline void RebaseOff(MissionBin * bin, OffPtr & field) {
 	field.p = (BYTE *)bin + field.o;
 }
 
@@ -5457,13 +5457,13 @@ static inline void RebaseOff(MissionBinLayout * bin, OffPtr & field) {
 #define RebaseIfSet(bin, field) 	do { 		UINT off_ = *(UINT *)&(field); 		if (off_ > 0) { 			*(UINT *)&(field) = (UINT)(bin) + off_; 		} 	} while (0)
 
 // The same for a field that the original tests and adds to in memory
-static inline void RebaseIfSetDirect(MissionBinLayout * bin, void * & field) {
+static inline void RebaseIfSetDirect(MissionBin * bin, void * & field) {
 	if ((UINT)field > 0) {
 		RebasePtr(bin, field);
 	}
 }
 
-static inline void RebaseIfSetDirect(MissionBinLayout * bin, char * & field) {
+static inline void RebaseIfSetDirect(MissionBin * bin, char * & field) {
 	if ((UINT)field > 0) {
 		RebasePtr(bin, field);
 	}
@@ -5471,7 +5471,7 @@ static inline void RebaseIfSetDirect(MissionBinLayout * bin, char * & field) {
 
 // The seven arguments of the opcodes 0xBE-0xC0, 0xE8-0xEA and 0xEF are offsets
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline void ResolveCmdArgs(MissionBinLayout * bin, int opcode, CmdArg * args) {
+static __forceinline void ResolveCmdArgs(MissionBin * bin, int opcode, CmdArg * args) {
 	switch (opcode) {
 	case 0xBE: case 0xBF: case 0xC0:
 	case 0xE8: case 0xE9: case 0xEA:
@@ -5487,7 +5487,7 @@ static __forceinline void ResolveCmdArgs(MissionBinLayout * bin, int opcode, Cmd
 }
 
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline void ResolveCmdList(MissionBinLayout * bin, OffCnt & header) {
+static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {
 	if (header.offset.p > 0) {
 		RebaseOff(bin, header.offset);
 		for (UINT i = 0; i < header.count; i++) {
@@ -5501,7 +5501,7 @@ static __forceinline void ResolveCmdList(MissionBinLayout * bin, OffCnt & header
 
 // Points of a player path segment: the offsets are cleared when the count is zero
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
-static __forceinline void ResolvePathSegment(MissionBinLayout * bin, BinPathSegment * seg) {
+static __forceinline void ResolvePathSegment(MissionBin * bin, BinPathSegment * seg) {
 	if (seg->points.count > 0) {
 		seg->points.offset.p = (BYTE *)bin + seg->points.offset.o;
 		for (UINT k = 0; k < seg->points.count; k++) {
@@ -5538,7 +5538,7 @@ struct BinPathEntry {
 #define PATH_PART(i, j) (((BinPathPart *)PLAYER_PATH(i).parts.offset.p)[j])
 
 // A list whose entries are an offset and a count; the offset is rebased when set
-static inline void ResolvePtrCountList(MissionBinLayout * bin, OffCnt & header, UINT & i) {
+static inline void ResolvePtrCountList(MissionBin * bin, OffCnt & header, UINT & i) {
 	void * off = header.offset.p;
 	if ((UINT)off > 0) {
 		header.offset.p = (BYTE *)bin + (UINT)off;
@@ -5572,7 +5572,7 @@ static inline void ResolvePtrCountList(MissionBinLayout * bin, OffCnt & header, 
 // Segment points rebase through a direct expression so that the count stays in
 // a register for the loop test.
 void resolveMissionBinPtrs(MissionBin * mssn) {
-	MissionBinLayout * bin = (MissionBinLayout *)mssn;
+	MissionBin * bin = mssn;
 	UINT i, j, k;
 	void * off;
 
@@ -6892,7 +6892,7 @@ found:
 			member->path = NULL;
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), (DWORD)member);
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), (DWORD)endPos);
-			CActBase * linked = g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+			CActBase * linked = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 			if (linked != NULL) {
 				((CPlayer *)linked)->PlaySelectVoice();
 			}
@@ -7145,7 +7145,7 @@ found:
 	if (initializedToAllNegOne2[selected] >= 0) {
 		CActBase * player = g_lpActMan->GetAction((eACTID)(initializedToAllNegOne2[selected] + eACTID_SOMEPLAYERSTATE_MIN));
 		if (player != NULL) {
-			CPlayer * linked = (CPlayer *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+			CPlayer * linked = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 			if (linked != NULL) {
 				return linked->HasAnimationFinished();
 			}
@@ -7234,7 +7234,7 @@ void CharPreviewTexture::Exec0Default() {
 		if (player == NULL) {
 			continue;
 		}
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject == NULL) {
 			continue;
 		}
@@ -7288,7 +7288,7 @@ void CharPreviewView::Exec0Default() {
 		if (player == NULL) {
 			continue;
 		}
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject == NULL) {
 			continue;
 		}
@@ -7381,7 +7381,7 @@ void CharPreviewView::Exec1Default() {
 		if (player == NULL) {
 			continue;
 		}
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject == NULL || subject->pose_MAYBE == NULL) {
 			continue;
 		}
@@ -7481,7 +7481,7 @@ void CCharacterSelect_child::Exec0Default() {
 		if (player == NULL) {
 			continue;
 		}
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject == NULL) {
 			continue;
 		}
@@ -7577,7 +7577,7 @@ void CMissionChild1::Exec0Event() {
 			float forward[3]   = { 0.0f, 1.3888888f, 0.0f };
 			CActBase * owner = g_lpActMan->GetAction(standIn->stateID);
 			if (owner != NULL) {
-				CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)owner)->linkedActID);
+				CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)owner)->childActID);
 				if (subject != NULL) {
 					position[0] = subject->position.x;
 					position[1] = subject->position.y;
@@ -7676,7 +7676,7 @@ void CMissionChild1Child2::DrawListEvent(unsigned phase) {
 	CMissionChild1 * parent = (CMissionChild1 *)getParentAction();
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(subject->origin);
@@ -7938,7 +7938,7 @@ void CMissionChild3Child1::Exec0Event() {
 	D3DVECTOR goal = target;
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			SetTranslateTransformedCoord(subject->origin);
 			RotateX(subject->angles[0]);
@@ -7993,7 +7993,7 @@ void CMissionChild3Child2::Exec1Event() {
 	CMissionChild3 * parent = (CMissionChild3 *)getParentAction();
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
-		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CMissionChild1Target *)player)->linkedActID);
+		CMissionChild1Subject * subject = (CMissionChild1Subject *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			cameraActive = 1;
 			PushIdentityMatrix();

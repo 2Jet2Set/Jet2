@@ -7,17 +7,15 @@ handlers around them react to the landing, to the contacts and to the
 
 #include "PlayerAirState.hpp"
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
-#include "PlayerGrindView.hpp" // HALFPIPE
 
 // Address: 0x00099AA0
 // Status: matching
-// Quality: stand-in (the parameters read through the PlayerParams view over an int pointer)
 int CPlayer::ResolveLanding() {
 	if (IsOnHalfpipe()) {
 		this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
 		float speed = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
-		PlayerParams * params = (PlayerParams *)this->params;
-		speed = speed - params->landingLoss_MAYBE - params->landingLossExtra_MAYBE;
+		PlayerParams * params = this->params;
+		speed = speed - params->railSpeedBase - params->boostRailSpeedScale;
 		if (speed < 0.0f) {
 			speed = 0.0f;
 		}

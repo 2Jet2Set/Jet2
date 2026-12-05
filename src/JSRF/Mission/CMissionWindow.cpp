@@ -480,7 +480,7 @@ extern ePLAYERCHARID someCharIdMapping[24];
 // index 9, whose entry is kept in 0x16A8 so that the same entry is not made again; 1 the
 // part with the index 15), at the given point (a D3DVECTOR, or 0). Closing the part 9 before it
 // is made again goes through CEffectModel::SetState (the original mixes the two classes up).
-void CMissionWindow::SetEffectPart(int kind, UINT entry, int point, int enabled) {
+void CMissionWindow::SetEffectPart(int kind, UINT entry, D3DVECTOR * point, int enabled) {
 	if (enabled != 0) {
 		switch (kind) {
 		case 0:
@@ -491,7 +491,7 @@ void CMissionWindow::SetEffectPart(int kind, UINT entry, int point, int enabled)
 				ClosePart(this, 9, 6);
 			}
 			this->parts[9] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-			new CFlagMarker(this, this->parts[9], (eACTFLAG)0x100, this->m_ActID, 0, entry + 15, (D3DVECTOR *)point);
+			new CFlagMarker(this, this->parts[9], (eACTFLAG)0x100, this->m_ActID, 0, entry + 15, point);
 			this->effectEntry = entry;
 			break;
 		case 1:
@@ -502,7 +502,7 @@ void CMissionWindow::SetEffectPart(int kind, UINT entry, int point, int enabled)
 				}
 			}
 			this->parts[15] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-			new CFlagMarker(this, this->parts[15], (eACTFLAG)0x100, this->m_ActID, 1, entry, (D3DVECTOR *)point);
+			new CFlagMarker(this, this->parts[15], (eACTFLAG)0x100, this->m_ActID, 1, entry, point);
 			break;
 		}
 	} else {
@@ -566,7 +566,7 @@ void CMissionWindow::MakeCounter(int kind, int count, int total, int extra_MAYBE
 int CMissionWindow::GetPlayerWord(int selector) {
 	CActBase * camera = g_lpActMan->GetAction(this->cameraId);
 	if (camera != NULL) {
-		PlayerHudView * player = (PlayerHudView *)camera->m_lpParent;
+		CPlayer * player = (CPlayer *)camera->m_lpParent;
 		if (player != NULL) {
 			switch (selector) {
 			case 0:
@@ -574,11 +574,11 @@ int CMissionWindow::GetPlayerWord(int selector) {
 			case 1:
 				return player->stamina;
 			case 2: {
-				float v = *(float *)&player->maxSkateSpeed;
+				float v = player->maxSkateSpeed;
 				return *(int *)&v;
 			}
 			case 3: {
-				float v = *(float *)&player->speedForwards;
+				float v = player->speedForwards;
 				return *(int *)&v;
 			}
 			case 4:
@@ -588,7 +588,7 @@ int CMissionWindow::GetPlayerWord(int selector) {
 			case 6:
 				return player->score;
 			case 7:
-				return player->onscreenTimer_MAYBE;
+				return player->m_dwSomeOnscreenTimerTimestamp_MAYBE;
 			case 8:
 				return player->rank;
 			case 9:
@@ -618,12 +618,12 @@ int CMissionWindow::GetPlayerWord(int selector) {
 
 // Address: 0x00108640
 // Status: matching
-// Quality: stand-in (the player's members reached through a view struct cast over it)
+// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Sets a word of the data of the player by number (the counterpart of GetPlayerWord for 0-12).
 void CMissionWindow::SetPlayerWord(UINT field, int val) {
 	CActBase * camera = g_lpActMan->GetAction(this->cameraId);
 	if (camera != NULL) {
-		PlayerHudView * player = (PlayerHudView *)camera->m_lpParent;
+		CPlayer * player = (CPlayer *)camera->m_lpParent;
 		if (player != NULL) {
 			switch (field) {
 			case 0:
@@ -633,10 +633,10 @@ void CMissionWindow::SetPlayerWord(UINT field, int val) {
 				player->stamina = val;
 				return;
 			case 2:
-				player->maxSkateSpeed = val;
+				*(int *)&player->maxSkateSpeed = val;
 				return;
 			case 3:
-				player->speedForwards = val;
+				*(int *)&player->speedForwards = val;
 				return;
 			case 4:
 				player->cansMax = val;
@@ -648,7 +648,7 @@ void CMissionWindow::SetPlayerWord(UINT field, int val) {
 				player->score = val;
 				return;
 			case 7:
-				player->onscreenTimer_MAYBE = val;
+				player->m_dwSomeOnscreenTimerTimestamp_MAYBE = val;
 				return;
 			case 8:
 				player->rank = val;

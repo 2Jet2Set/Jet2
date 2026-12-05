@@ -137,12 +137,12 @@ void CTalkRegistry::calledDuringExec() {
 			if (trigger->matchId_MAYBE) {
 				if (trigger->characterId == character->id) {
 					if (character->character.boundsOnly_MAYBE) {
-						if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds)) {
+						if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
 							goto matched;
 						}
-					} else if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds2)) {
+					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds2)) {
 						goto matched;
-					} else if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds) && !trigger->exclusive_MAYBE) {
+					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds) && !trigger->exclusive_MAYBE) {
 						goto matched;
 					}
 					if (hit) {
@@ -155,12 +155,12 @@ void CTalkRegistry::calledDuringExec() {
 			} else {
 				if (trigger->entering_MAYBE) {
 					if (character->character.boundsOnly_MAYBE) {
-						if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds)) {
+						if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
 							goto entered;
 						}
-					} else if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds2)) {
+					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds2)) {
 						goto entered;
-					} else if (someVecsDirectionCheck((D3DVECTOR *)trigger, (D3DVECTOR *)character->character.bounds)) {
+					} else if (someVecsDirectionCheck(&trigger->position, character->character.bounds)) {
 						if (trigger->exclusive_MAYBE) {
 							hit = TRUE;
 						}

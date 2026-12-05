@@ -316,6 +316,82 @@ struct PlayerStats {
 // Default parameters (0x002158B0), see CPlayer::restoreStats
 extern PlayerStats defaultStats_MAYBE;
 
+// The tuning of the player's movement, timers and speeds (g_playerParams)
+struct PlayerParams {
+	int   invulnerableTime; // 0x00, frames of invulnerability after a hit
+	int   copHoldTime; // 0x04, frames a cop holds the player
+	int   flashTime_MAYBE; // 0x08
+	float slideSpeed_MAYBE; // 0x0C
+	float slideTime_MAYBE; // 0x10
+	float slideMinSpeed; // 0x14, forward speed above which the action button starts a slide
+	float slideDecelDivisor; // 0x18, divisor of the speed kept as the deceleration of a slide
+	float slideSpeedLoss; // 0x1C, forward speed lost when a slide starts
+	int   boostTime; // 0x20, frames of a boost
+	float brakeDecelDivisor; // 0x24, divisor of the speed kept as the deceleration of the braking from full speed
+	float brakeFastSpeed; // 0x28, below it the braking is from a fast speed
+	float brakeFastDecelDivisor; // 0x2C
+	float brakeMidSpeed; // 0x30
+	float brakeMidDecelDivisor; // 0x34
+	float brakeSlowSpeed; // 0x38
+	float brakeSlowDecelDivisor; // 0x3C
+	float brakeReverseDecelDivisor; // 0x40, the same when braking from a backward speed
+	float idleSpeed_MAYBE; // 0x44
+	float idleSlowSpeed_MAYBE; // 0x48
+	int   idleTime; // 0x4C, frames before the first idle animation
+	int   longIdleTime; // 0x50, frames before the second
+	int   groundTurnStep_MAYBE; // 0x54
+	int   groundTurnLimit_MAYBE; // 0x58
+	float groundTurnScale_MAYBE; // 0x5C
+	int   turnStep; // 0x60, the turn toward the stick of TurnToStick
+	int   turnLimit; // 0x64
+	float turnScale; // 0x68
+	int   grindTurnStep_MAYBE; // 0x6C
+	int   grindTurnLimit_MAYBE; // 0x70
+	float grindTurnScale_MAYBE; // 0x74
+	float slideUpSpeedLimit; // 0x78, speed limit on a slide surface sloping up
+	float slideDownSpeedLimit; // 0x7C, the same sloping down
+	float speedLimit; // 0x80, speed limit; the forward speed set by ResetBoost
+	float downSpeedLimit; // 0x84, speed limit on the downhill side (contact below -slopeLimit)
+	int   slopeLimit; // 0x88
+	float brakeStep; // 0x8C
+	float slowSpeed; // 0x90
+	float slowStep; // 0x94
+	int   downFullSlope; // 0x98
+	float downAccel; // 0x9C
+	int   upFullSlope; // 0xA0
+	float upBrake; // 0xA4
+	float turnBrakeSpeed_MAYBE; // 0xA8
+	int   turnBrakeAngle; // 0xAC
+	float turnBrakeStep; // 0xB0
+	int   wallrideTime; // 0xB4, frames of a wallride
+	float wallrideHeight_MAYBE; // 0xB8
+	float wallrideGravity_MAYBE; // 0xBC
+	float wallrideSpeed_MAYBE; // 0xC0
+	int   wallrideTurnStep_MAYBE; // 0xC4
+	int   wallrideTurnLimit_MAYBE; // 0xC8
+	float wallrideTurnScale_MAYBE; // 0xCC
+	float hopSpeed_MAYBE; // 0xD0
+	float hopMinSpeed_MAYBE; // 0xD4
+	float airSpeed_MAYBE; // 0xD8
+	int   airTurnStep_MAYBE; // 0xDC
+	int   airTurnLimit_MAYBE; // 0xE0
+	float airTurnScale_MAYBE; // 0xE4
+	float airBrake_MAYBE; // 0xE8
+	float airMaxSpeed_MAYBE; // 0xEC
+	float decelDivisor; // 0xF0, divisor of the speed kept as deceleration
+	float reverseDecelDivisor_MAYBE; // 0xF4, divisor of the reverse and hit stops
+	int   railHeadingLimit; // 0xF8, largest angle between the heading and a rail met on the ground
+	int   railTurnStep_MAYBE; // 0xFC
+	int   railTurnLimit_MAYBE; // 0x100
+	int   dashTime; // 0x104, frames of a dash and of its cooldown
+	float dashAccelScale; // 0x108, factor of the acceleration during a dash
+	float railSpeedBase; // 0x10C
+	float boostRailSpeedScale; // 0x110
+	float boostRailSpeedBase; // 0x114
+	float railSpeedScale; // 0x118
+	int   canStamina; // 0x11C, stamina a red can gives
+};
+
 struct ColliderCylinder;
 struct CSysRacePathManagerMember;
 
@@ -370,8 +446,7 @@ struct CPlayer : CPlayerBase {
 	ColliderCylinderQuery cylinderQuery; // 0x274
 	int       contactController; // 0x298
 	int       contactTeam; // 0x29C
-	// Layout: stand-in (the parameter block declared as an int pointer and read through a view)
-	int *     params; // 0x2A0
+	PlayerParams * params; // 0x2A0
 	PlayerStats * statsBack_MAYBE; // 0x2A4
 	// Layout: stand-in (a block of the character file declared as a byte pointer and read at raw offsets)
 	BYTE *    somePlayerFile1; // 0x2A8, current player file 6 + 0x1E0
@@ -557,12 +632,10 @@ struct CPlayer : CPlayerBase {
 	float     railSpeed_MAYBE; // 0xBB4
 	float     railBaseSpeed_MAYBE; // 0xBB8
 	int       halfpipeFrame_MAYBE; // 0xBBC
-	int       halfpipeMinSpeed_MAYBE; // 0xBC0
-	int       halfpipeTurn_MAYBE; // 0xBC4
-	int       halfpipeLanded_MAYBE; // 0xBC8
-	int       halfpipeFlag_MAYBE; // 0xBCC
+	float     halfpipeMinSpeed_MAYBE; // 0xBC0
+	D3DVECTOR halfpipeTurn_MAYBE; // 0xBC4
 	int       wallHeading; // 0xBD0
-	int       airTurnBlend; // 0xBD4
+	float     airTurnBlend; // 0xBD4
 	int       wallQueryOn; // 0xBD8
 	int       wallFound; // 0xBDC
 	int       wallObjectId; // 0xBE0
@@ -734,7 +807,7 @@ struct CPlayer : CPlayerBase {
 	int       consecutiveGrindXTricks; // 0x10A0
 	int       consecutiveGrindYTricks; // 0x10A4
 	int       halfpipeAirCount; // 0x10A8
-	int       maxAirSpeed; // 0x10AC
+	float     maxAirSpeed; // 0x10AC
 	int       handplantCount_MAYBE; // 0x10B0
 	int       backflipCount_MAYBE; // 0x10B4
 	int       airXTricks; // 0x10B8

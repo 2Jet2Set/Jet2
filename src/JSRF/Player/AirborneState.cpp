@@ -4,7 +4,7 @@ A separate object: functions of PlayerAirState call forward into it, and a funct
 
 #include "PlayerAirState.hpp"
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
-#include "PlayerGrindView.hpp" // HALFPIPE
+#include "PlayerGrindView.hpp" // ATan
 
 // Address: 0x00099CA0
 // Status: matching
@@ -195,14 +195,13 @@ void CPlayer::AccelerateWhileHeld() {
 // Turns towards the direction held, by at most the step of the parameters
 // Address: 0x0009A090
 // Status: matching
-// Quality: stand-in (the parameters read through the PlayerParams view over an int pointer)
 void CPlayer::TurnToStick() {
 	if (StickMagnitude() > 0.5f) {
 		UINT direction = StickAngle();
 		if (this->tagOutline) {
 			direction = FollowTagOutline(this->angleY);
 		}
-		PlayerParams * params = (PlayerParams *)this->params;
+		PlayerParams * params = this->params;
 		int diff = (int)(AngleDiff(direction, this->angleY) * params->turnScale);
 		int size = diff < 0 ? -diff : diff;
 		if (size < params->turnLimit) {
@@ -495,7 +494,6 @@ void CPlayer::UpdateAir() {
 // SetFallCurve takes the float at stats 0x5C as it is (no conversion).
 // Address: 0x0009AA70
 // Status: matching
-// Quality: stand-in (the PlayerHalfpipeView and PlayerParams views over the player and params)
 void CPlayer::jumpSub_MAYBE(UINT flags) {
 	this->airTop = this->position.y;
 	this->bodyPoint5 = this->position;
@@ -645,10 +643,10 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	}
 	if (flags & 0x2000) {
 		if (this->speedForwards < 0.0f) {
-			if (this->slopeAngle < -((PlayerParams *)this->params)->slopeLimit) {
+			if (this->slopeAngle < -this->params->slopeLimit) {
 				this->airTrickFlag_MAYBE = 1;
 			}
-		} else if (this->slopeAngle > ((PlayerParams *)this->params)->slopeLimit) {
+		} else if (this->slopeAngle > this->params->slopeLimit) {
 			this->airTrickFlag_MAYBE = 1;
 		}
 		if (this->verticalGrind) {
@@ -680,8 +678,8 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 	this->bodyPoint5 = this->position;
 	this->bodyPoint6 = this->position;
 	this->railSearchY_MAYBE = this->position.y;
-	HALFPIPE(this)->triangleOffset = this->triangleMove;
-	HALFPIPE(this)->triangleOffset.y = 0;
+	this->triangleOffset = this->triangleMove;
+	this->triangleOffset.y = 0;
 }
 
 // Address: 0x0009B190

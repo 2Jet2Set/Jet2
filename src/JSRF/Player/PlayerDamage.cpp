@@ -69,10 +69,10 @@ void CPlayer::dealDamage_MAYBE(UINT damage, int reaction, UINT idOfSomethingToCr
 				this->stamina = 0;
 				this->dead = 1;
 			} else {
-				this->flashTimer = *this->params;
+				this->flashTimer = this->params->invulnerableTime;
 			}
 		}
-		this->invulnerableTimer = *this->params;
+		this->invulnerableTimer = this->params->invulnerableTime;
 	}
 }
 
@@ -87,7 +87,7 @@ void CPlayer::UpdateDrop() {
 	MoveStep(&angle, NULL);
 	ClearOverlayState();
 	if (this->animationDone != 0) {
-		this->invulnerableTimer = *this->params;
+		this->invulnerableTimer = this->params->invulnerableTime;
 		this->movementState = MOVESTATE_CRAWL;
 		return;
 	}
@@ -627,11 +627,11 @@ int CPlayer::SlowCopContact(int kind, float hitSpeed) {
 	}
 	if (hitSpeed > 0.6944444f) {
 		int result = (this->*g_slowCopMidHandlers[kind])();
-		this->invulnerableTimer = *this->params;
+		this->invulnerableTimer = this->params->invulnerableTime;
 		return result;
 	}
 	int result = (this->*g_slowCopSoftHandlers[kind])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 	return result;
 }
 
@@ -654,11 +654,11 @@ int CPlayer::damageCop_MAYBE(int kind, float hitSpeed) {
 	}
 	if (hitSpeed > 0.23148148f) {
 		int result = (this->*g_damageCopMidHandlers[kind])();
-		this->invulnerableTimer = *this->params;
+		this->invulnerableTimer = this->params->invulnerableTime;
 		return result;
 	}
 	int result = (this->*g_damageCopSoftHandlers[kind])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 	return result;
 }
 
@@ -837,9 +837,8 @@ int CPlayer::TiredRamHitA94() {
 // Same copy of the speed as TiredRamHitA3, here between the two timers.
 // Address: 0x00094780
 // Status: matching
-// Quality: stand-in (the speed read through the BoostMoveParams view cast over the int pointer params)
 int CPlayer::ResetRamTired() {
-	this->speedForwards = MOVE2(this)->resetSpeed;
+	this->speedForwards = this->params->speedLimit;
 	this->ramTimer = 0x3C;
 	this->ramSpeed = this->speedForwards;
 	this->tiredTimer = 0xB4;

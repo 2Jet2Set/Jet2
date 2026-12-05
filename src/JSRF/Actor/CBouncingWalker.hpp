@@ -31,22 +31,10 @@ struct BouncingWalkerFile {
 	CollisionTreeNode * *      collisions;   // 0x20
 };
 
-// What the object reads of its parameters (0x30 bytes, g_bouncingParams); the base
-// reads the first words as PointWalkParams
-// Layout: stand-in (a second declaration of the point walker parameters, cast to and from PointWalkParams)
+// The parameters of the walk and one more word (0x30 bytes, g_bouncingParams)
 struct WalkerParams {
-	float speedUpStep;   // 0x00, the step up of the speed
-	float speedDownStep;   // 0x04, the step down
-	float fallStep;   // 0x08, the fall of one frame
-	float showDistance;   // 0x0C, the distance at which the model shows
-	float fadeDistance;   // 0x10, the distance at which it fades
-	float goneDistance;   // 0x14, the distance at which it is gone
-	float reachDistance;   // 0x18, the distance at which a point is reached
-	int   fastestTurn;   // 0x1C, the fastest turn
-	float unused_0x20;   // 0x20
-	int   turnStep;   // 0x24, the step of the turn
-	float routeDistance;   // 0x28, the distance at which the object is near the route
-	DWORD unused_0x2C;   // 0x2C
+	PointWalkParams walk;          // 0x00
+	DWORD           unused_0x2C;   // 0x2C
 };
 
 struct CBouncingWalker : CPointWalker {

@@ -54,7 +54,7 @@ TagData g_shotTag = {
 };
 
 // Address: 0x00217668
-ThrowingWalkerParams g_shotParams = {
+PointWalkParams g_shotParams = {
 	0.055555556f, 2.7777777f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0xAAA, 1.3333334f, 0x10, 350.0f
 };
 

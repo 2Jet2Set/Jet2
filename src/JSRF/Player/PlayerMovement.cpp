@@ -194,7 +194,7 @@ int CPlayer::FindDeepestContactType8(int * side, float * length) {
 
 // Address: 0x0008E5A0
 // Status: matching
-// Quality: stand-in (the kind stored through a pointer temporary only to keep the stores in order, and the parameter block read at a bare index)
+// Quality: stand-in (the kind stored through a pointer temporary only to keep the stores in order)
 // Takes what the sphere query met: pickups (each id once per frame, at most
 // 20), souls, tapes, the ball and the objects of GiveActiveFlag.
 // The kind goes through a pointer in the r < 10 branches: VC7 then keeps the stores in order in each arm, where it would
@@ -258,7 +258,7 @@ void CPlayer::TakePickups() {
 				case 2: // red cans
 				case 3:
 					if (this->stamina < this->staminaMax) {
-						this->stamina += this->params[0x47];
+						this->stamina += this->params->canStamina;
 						if (this->stamina > this->staminaMax) {
 							this->stamina = this->staminaMax;
 						}
@@ -484,7 +484,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 
 // Address: 0x0008F070
 // Status: matching
-// Quality: stand-in (raw byte offsets into the character file and the parameter block, and gotos that only shape the code)
+// Quality: stand-in (raw byte offsets into the character file, and gotos that only shape the code)
 // Movement while airborne: sweep the five body points, resolve a ceiling
 // contact without lowering the proposed position, then test for a wall ride.
 // The original tests contacts[0].flags before checking contactCount, even if
@@ -636,7 +636,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	if ((contacts[0].flags & 0x20) && contactCount > 0 && this->skipRailSearch_MAYBE == 0) {
 		int heading = this->HeadingOnPlane((TrianglePlane *)&contacts[0].plane);
 		int difference = AngleDiff(this->angleY, heading);
-		int limit = *(int *)&this->params[0x3E]; // player file 6 + 0xF8
+		int limit = this->params->railHeadingLimit;
 		if (difference < limit && difference > -limit) {
 			// The original computes and discards this angle.
 			ATan(contacts[0].plane.point.x, contacts[0].plane.point.z);

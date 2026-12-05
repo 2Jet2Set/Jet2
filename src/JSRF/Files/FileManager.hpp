@@ -19,6 +19,7 @@ and by offset otherwise.
 #include "Language.hpp"
 #include "Files.hpp"
 #include "../Mission/CGizaProgress_MAYBE.hpp"
+#include "../Mission/CMission.hpp" // MissionBin
 
 // File sections ///////////////////////////////////////////////////////////////
 
@@ -41,45 +42,7 @@ struct FileSection {
 	FileSectionEntry first; // 0x10
 };
 
-// Graffiti menu ///////////////////////////////////////////////////////////////
-
-// The part of CGraffitiMenu (the object with the id
-// eACTID_GRAFFITIMENU) that the Mark loaders fill: pointers into the loaded
-// files and the objects built from them. Only the members written here are
-// named, by offset.
-// Layout: stand-in (a second declaration of CGraffitiMenu, with only the loaders' members and pads sized as differences of offsets)
-struct GraffitiMenuFiles : CActBase {
-	BYTE      pad_0x44[0x49C - 0x44];
-	DWORD     textureHandles77[80]; // tex_xxx.dat: texture handles of the entries 0x77 to 0xC6
-	DWORD     textureHandles27[80]; // those of the entries 0x27 to 0x76
-	DWORD     textureHandlesMisc_MAYBE[14];
-	DWORD     textureHandleEntry1A; // those of the entries 0x1A, 0xD, 0x25 and 1 (in that order)
-	DWORD     textureHandleEntryD;
-	DWORD     textureHandleEntry25;
-	DWORD     textureHandleEntry1;
-	DWORD     textureHandlesOther[80]; // those of the other entries
-	BYTE      pad_0x8A4[0x1140 - 0x8A4];
-	void *    font1Models[370];   // 0x1140, font1.bin
-	Progress * font1Progress[370]; // 0x1708, font1.dat
-	Progress * font1Progress2[370]; // 0x1CD0
-	void *    modelBin[128];      // 0x2298, model.bin (SetModelBins)
-	Progress * modelProgress[128]; // 0x2498, model.dat (BuildModelProgress)
-	void *    motionDat[5];       // 0x2698
-	void *    keyboard1Bin[70];   // 0x26AC
-	void *    keyboard2Bin[70];   // 0x27C4
-	Progress * keyboard1Progress[70]; // 0x28DC, keyboard1.dat (BuildKeyboard1Progress)
-	void *    wallBin[12];        // 0x29F4, wall.bin (SetWallBins)
-	Progress * wallProgress[12];  // 0x2A24, wall.dat (BuildWallProgress)
-	void *    listBin[137];       // 0x2A54, List.bin (SetListBins)
-	Progress * listProgress[137]; // 0x2C78, List.dat (BuildListProgress)
-	BYTE      pad_0x2E9C[0x4148 - 0x2E9C];
-	float *   cameraDat0;         // 0x4148
-	void *    cameraDat1;         // 0x414C
-};
-
 // Mission files ///////////////////////////////////////////////////////////////
-
-struct MissionBin;
 
 // A mission file read by FileManager (0x10 bytes)
 struct LoadedMissionBin {
@@ -87,13 +50,6 @@ struct LoadedMissionBin {
 	MissionBin *        buf;
 	LoadedMissionBin ** ptrToNextOfPrev;
 	LoadedMissionBin *  next;
-};
-
-// The mission file, only the member the data reader needs
-// Layout: stand-in (a view of MissionBin that is one pad and the member at 0x21C)
-struct MissionBinCount {
-	BYTE pad_0x00[0x21C];
-	UINT count; // 0x21C, the number of records of the mission data
 };
 
 // A record of the mission data file (D:\Media\Mission\mssnCCNN.dat): the first
@@ -466,9 +422,13 @@ struct FileManager : CActBase {
 	BOOL                     markDefaultIndex;
 	UINT                     markDefaultState;                   // its read state
 	BYTE pad_0x18BC[0x18C0 - 0x18BC];
-	DWORD file27Handles_MAYBE[3]; // 0x18C0
+	void * file27File; // 0x18C0, the file types 27 and 28 have no reader: these stay zero
+	BOOL file27Done;
+	UINT file27Index;
 	BYTE pad_0x18CC[0x18DC - 0x18CC];
-	DWORD file28Handles_MAYBE[3]; // 0x18DC
+	void * file28File; // 0x18DC
+	BOOL file28Done;
+	UINT file28Index;
 	BYTE pad_0x18E8[0x18F4 - 0x18E8];
 	BOOL cacheTableEntryReadDone; // 0x18F4
 	UINT cacheTableEntryReadState; // 0x18F8

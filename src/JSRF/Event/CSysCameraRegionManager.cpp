@@ -75,14 +75,13 @@ void CSysCameraRegionManager::SetMemberPosition(void * member, D3DVECTOR * posit
 
 // Address: 0x00039A80
 // Status: matching
-// Quality: stand-in (the member and the region passed through casts to D3DVECTOR * where their first members are meant)
 // Finds, for every member, the first region it is inside and takes that
 // region's camera values.
 void CSysCameraRegionManager::calledDuringExec() {
 	for (CameraRegionMember * member = this->members; member != NULL; member = member->next) {
 		member->active = FALSE;
 		for (CameraRegion * region = this->regions; region != NULL; region = region->next) {
-			if (someVecsDirectionCheck((D3DVECTOR *)member, (D3DVECTOR *)region)) {
+			if (someVecsDirectionCheck(&member->position, region->volume.vectors)) {
 				member->active = TRUE;
 				member->mode = region->mode;
 				member->cameraPosition = region->cameraPosition;

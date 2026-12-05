@@ -216,7 +216,6 @@ extern PathEnemyState g_flockAnimationStates[30];
 
 // Address: 0x000D4590
 // Status: matching
-// Quality: stand-in (the sphere copied through a cast to D3DVECTOR4)
 CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 4, 0, 0);
@@ -231,7 +230,7 @@ CFlockMember::CFlockMember(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
+	this->sphere = this->model->secondMesh->sphere;
 	this->typeFlags = g_flockFlags_MAYBE;
 	this->states = g_flockStates;
 	this->animationStates = g_flockAnimationStates;

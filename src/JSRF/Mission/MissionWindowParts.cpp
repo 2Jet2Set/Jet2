@@ -152,7 +152,7 @@ void CMissionWindow::SetParts(UINT mask, int enabled) {
 			this->playerSpriteFlags |= 0x20000000;
 		}
 		if ((mask & 0x800) != 0) {
-			SetWindowEffectPart(this->m_ActID, 0, 1);
+			SetWindowEffectPart(this->m_ActID, NULL, 1);
 		}
 		if ((mask & 0x8000000) != 0 && this->parts[3] == eACTID_NOTINDEXED) {
 			this->parts[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
@@ -470,7 +470,7 @@ void CMissionWindow::SetSprayCans(UINT cans) {
 	}
 	CActBase * camera = g_lpActMan->GetAction(this->cameraId);
 	if (camera != NULL && camera->m_lpParent != NULL) {
-		((PlayerHudView *)camera->m_lpParent)->cans = cans;
+		((CPlayer *)camera->m_lpParent)->cans = cans;
 	}
 }
 

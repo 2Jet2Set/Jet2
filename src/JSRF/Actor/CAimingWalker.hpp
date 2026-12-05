@@ -36,22 +36,6 @@ struct ThrowAnimations {
 	Motion * entries[1];    // 0x14, two for each point
 };
 
-// What the machine reads of its parameters (0x2C bytes, g_throwParams)
-// Layout: stand-in (a second declaration of the walker parameters, cast to and from PointWalkParams)
-struct AimingWalkerParams {
-	float unused_0x00;
-	float unused_0x04;
-	float unused_0x08;
-	float showDistance;   // 0x0C, the distance at which the model shows
-	float fadeDistance;   // 0x10, the distance at which it fades
-	float goneDistance;   // 0x14, the distance at which it is gone
-	float reachDistance;   // 0x18, the distance at which a point is reached
-	int   turnRate;   // 0x1C, the fastest turn
-	float unused_0x20;
-	int   turnStep;   // 0x24, the step of the turn
-	float unused_0x28;
-};
-
 // The timings and the range of the attack (0x24 bytes, g_throwRecord)
 struct AimingWalkerRecord {
 	int   waitFrames;   // 0x00, frames to wait after the attacks

@@ -235,7 +235,7 @@ void CGraffitiTagBoard::DrawListDefault(unsigned phase) {
 		if (this->state == 2) {
 			CameraBlock camera;
 			// The frame is passed as the bits of the float counter.
-			SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
+			SampleCameraAnim(menu->cameraDat0, menu->cameraDat1, menu->cameraFrame, &camera);
 			g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
 			LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 		}

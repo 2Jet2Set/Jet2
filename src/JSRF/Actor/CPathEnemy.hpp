@@ -33,11 +33,14 @@ float __fastcall DistanceSquaredXZ(D3DVECTOR * from, D3DVECTOR * to);
 // Layout: stand-in (a made-up free function standing for a folded method body, called with this through a void pointer)
 BOOL __fastcall methodReturn0(void * self);
 
-// The model: a Progress with three more fields
+// The model: a Progress with more fields
 struct EnemyModel : Progress {
-	float tagGlowFrom_MAYBE;
-	float tagGlowMid_MAYBE;
-	float tagGlowTo_MAYBE;
+	float tagGlowFrom_MAYBE;   // 0x74
+	float tagGlowMid_MAYBE;    // 0x78
+	float tagGlowTo_MAYBE;     // 0x7C
+	float tagGlowLast_MAYBE;   // 0x80
+	DWORD unused_0x84;
+	float tagPaint[4];         // 0x88, the paint of the tags on the model
 };
 
 // The file entry of the animations: a table of animation pointers (the index

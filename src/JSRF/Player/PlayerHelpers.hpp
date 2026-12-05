@@ -91,7 +91,7 @@ struct ModelNode {
 
 // Text overlay helpers of the player camera (cdecl)
 void __cdecl SetWindowParts(UINT ActID, UINT parts, int show);
-void __cdecl UpdateWindowSprite(UINT ActID, UINT sprite, int slot_MAYBE, UINT mode_MAYBE);
+void __cdecl UpdateWindowSprite(UINT ActID, UINT key, D3DVECTOR * point, UINT operation);
 
 // Action class with vtable 0x001CD048 (made by CPlayer::spray_MAYBE): counts
 // down from 60 frames, then copies two values into a tag of g_lpTagManager
@@ -162,7 +162,7 @@ extern MovementStateFunc g_movementStateFuncs2[28];
 extern UINT g_exec1BoneIndices[3];
 
 // Overlay helpers (cdecl)
-void SetWindowEffectState(eACTID overlay, int name, void * nameParams, BOOL show);
+void __cdecl SetWindowEffectState(UINT ActID, UINT entry, D3DVECTOR * point, int on);
 void __cdecl FadeWindowPictures(UINT ActID, int show);
 BOOL __cdecl IsWindowPictureFadeDone(UINT ActID);
 // Defined in JSRF/PauseScreen (declared there too)
@@ -190,6 +190,6 @@ struct PlayerPart {
 };
 
 extern ColliderCylinder g_PlayerColliderCylinderTemplate;
-extern int g_playerParams[];
+extern PlayerParams g_playerParams;
 
 #endif

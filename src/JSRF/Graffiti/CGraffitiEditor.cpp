@@ -109,7 +109,7 @@ void CGraffitiEditor::DrawListDefault(unsigned phase) {
 	g_pMGameGLInterface->setViewport(NULL);
 	if (this->state == 0x14) {
 		CameraBlock camera;
-		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
+		SampleCameraAnim(menu->cameraDat0, menu->cameraDat1, menu->cameraFrame, &camera);
 		g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
 		LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 	}

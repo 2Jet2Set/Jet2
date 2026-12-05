@@ -34,29 +34,9 @@ extern PlayerMethod        g_airTurn1Handlers[8];
 extern PlayerMethod        g_airTurn2Handlers[8];
 extern PlayerMethod        g_airTurn3Handlers[8];
 
-// What CPlayer::params points to as these handlers read it
-// Layout: stand-in (a padded view cast over params for fields of the parameter block)
-struct MoveParams {
-	BYTE  pad_0x00[0xF0];
-	float decelDivisor; // 0xF0, divisor of the speed kept as deceleration
-	float reverseDecelDivisor_MAYBE; // 0xF4, divisor of the reverse and hit stops
-};
-#define MOVE(p) ((MoveParams *)(p)->params)
-
 // Kinds of contact (ColliderResult::type) FindPriorityContact looks for, in order
 extern UINT g_contactTypeOrder[8];
 
-
-// What CPlayer::params points to as ResetBoost and EnterDrop read it (more of
-// MoveParams; kept apart so the earlier view stays as it is)
-// Layout: stand-in (a second padded view cast over params beside MoveParams)
-struct BoostMoveParams {
-	BYTE  pad_0x00[0x80];
-	float resetSpeed;  // 0x80, forward speed set by ResetBoost
-	BYTE  pad_0x84[0xF0 - 0x84];
-	float decelDivisor; // 0xF0
-};
-#define MOVE2(p) ((BoostMoveParams *)(p)->params)
 
 // The state handler tables of DispatchDamage and its relatives: 42 tables of 12
 // handlers, 0x20DC3C-0x20E41B, one per state, chosen by speed class, the table

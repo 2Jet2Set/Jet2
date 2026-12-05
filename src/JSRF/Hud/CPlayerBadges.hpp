@@ -20,7 +20,7 @@ int __fastcall clamp(int x, int min, int max);
 // Icons of the characters by character id
 extern UINT charIdToIcon_MAYBE[24];
 
-// The mission, the race state and the player records it reads (RaceMission, RacePlayerState, RacePlayer)
+// The mission, the race state and the player records it reads (CMission, CPlayerInput, CPlayer)
 #include "../Mission/CRaceMarkers.hpp"
 extern ePLAYERCHARID someCharIdMapping[24];
 // A sprite file by offset: the texture of its mesh

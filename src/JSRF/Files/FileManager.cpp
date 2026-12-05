@@ -29,6 +29,8 @@ the copy loop of ReadCustomTagFile keeps it in a register only then.
 
 #include <string.h>
 #include "FileManager.hpp"
+#include "../Graffiti/CGraffitiMenu.hpp"
+#include "../Player/CPlayer.hpp" // CameraBlock
 #include "../Core/CTextureSlots.hpp"
 #include "Language.hpp"
 
@@ -570,7 +572,7 @@ void * FileManager::getMark(UINT id, UINT y, UINT z) {
 // Status: matching
 // Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildListProgress(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
@@ -603,17 +605,17 @@ void FileManager::BuildListProgress(void * file) {
 // Address: 0x0002E2F0
 // Status: matching
 void FileManager::SetListBins(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
 	UINT i = 0;
 	FileSectionEntry * entry = &section->first;
 	if (section->count > 0) {
-		void ** out = menu->listBin;
+		UINT ** out = menu->listKeys;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -630,11 +632,11 @@ void FileManager::SetListBins(void * file) {
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
 void FileManager::BuildModelProgress(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	UINT i = 0;
 	if (((FileSection *)file)->count > 0) {
-		Progress ** out = menu->modelProgress;
+		Progress ** out = menu->models;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -662,17 +664,17 @@ void FileManager::BuildModelProgress(void * file) {
 // Address: 0x0002E460
 // Status: matching
 void FileManager::SetModelBins(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
 	UINT i = 0;
 	FileSectionEntry * entry = &section->first;
 	if (section->count > 0) {
-		void ** out = menu->modelBin;
+		UINT ** out = menu->modelKeys;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -689,7 +691,7 @@ void FileManager::SetModelBins(void * file) {
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
 void FileManager::BuildWallProgress(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	UINT i = 0;
 	if (((FileSection *)file)->count > 0) {
@@ -721,17 +723,17 @@ void FileManager::BuildWallProgress(void * file) {
 // Address: 0x0002E5D0
 // Status: matching
 void FileManager::SetWallBins(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
 	UINT i = 0;
 	FileSectionEntry * entry = &section->first;
 	if (section->count > 0) {
-		void ** out = menu->wallBin;
+		UINT ** out = menu->wallKeys;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -745,12 +747,12 @@ void FileManager::SetWallBins(void * file) {
 // Status: matching
 // Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildKeyboard1Progress(void * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
 	UINT i = 0;
 	if (section->count > 0) {
-		Progress ** out = menu->keyboard1Progress;
+		Progress ** out = menu->keyboard;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -776,16 +778,16 @@ void FileManager::BuildKeyboard1Progress(void * file) {
 // Address: 0x0002E740
 // Status: matching
 void FileManager::SetKeyboard1Bins(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSectionEntry * entry = &file->first;
 	if (file->count > 0) {
-		void ** out = menu->keyboard1Bin;
+		UINT ** out = menu->keyboardKeysA;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -798,16 +800,16 @@ void FileManager::SetKeyboard1Bins(FileSection * file) {
 // Address: 0x0002E7A0
 // Status: matching
 void FileManager::SetKeyboard2Bins(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSectionEntry * entry = &file->first;
 	if (file->count > 0) {
-		void ** out = menu->keyboard2Bin;
+		UINT ** out = menu->keyboardKeysB;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -821,7 +823,7 @@ void FileManager::SetKeyboard2Bins(FileSection * file) {
 // Status: matching
 // Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildFont1Progress(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &file->first;
 	UINT i = 0;
 	if (file->count > 0) {
@@ -857,16 +859,16 @@ void FileManager::BuildFont1Progress(FileSection * file) {
 // Address: 0x0002E970
 // Status: matching
 void FileManager::SetFont1Models(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSectionEntry * entry = &file->first;
 	if (file->count > 0) {
-		void ** out = menu->font1Models;
+		UINT ** out = menu->font1Keys;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				*out = (BYTE *)file + cur->offset;
+				*out = (UINT *)((BYTE *)file + cur->offset);
 			} else {
 				*out = NULL;
 			}
@@ -882,49 +884,49 @@ void FileManager::SetFont1Models(FileSection * file) {
 // and three arrays (the entries 0x27-0x76, 0x77-0xC6 and the rest). The
 // declaration order of the three array cursors decides which one keeps ebp.
 void FileManager::ParseMarkTextures(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &file->first;
-	menu->textureHandleEntry1 = -1;
-	menu->textureHandleEntry1A = -1;
-	menu->textureHandleEntryD = -1;
-	menu->textureHandleEntry25 = -1;
+	menu->textures4[3] = -1;
+	menu->textures4[0] = -1;
+	menu->textures4[1] = -1;
+	menu->textures4[2] = -1;
 	for (UINT n = 0; n < 80; n++) {
-		menu->textureHandles27[n] = -1;
-		menu->textureHandles77[n] = -1;
+		menu->textures2[n] = -1;
+		menu->textures1[n] = -1;
 	}
 	for (UINT n = 0; n < 14; n++) {
-		menu->textureHandlesMisc_MAYBE[n] = -1;
+		menu->textures3[n] = -1;
 	}
 	for (UINT n = 0; n < 80; n++) {
-		menu->textureHandlesOther[n] = -1;
+		menu->textures5[n] = -1;
 	}
 	UINT i = 0;
 	if (file->count > 0) {
-		DWORD * out764 = menu->textureHandlesOther;
-		DWORD * out5DC = menu->textureHandles27;
-		DWORD * out49C = menu->textureHandles77;
+		UINT * out764 = menu->textures5;
+		UINT * out5DC = menu->textures2;
+		UINT * out49C = menu->textures1;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			switch (i) {
 			case 1:
 				if (cur->size > 0) {
-					menu->textureHandleEntry1 = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
+					menu->textures4[3] = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
 				}
 				break;
 			case 0x1A:
 				if (cur->size > 0) {
-					menu->textureHandleEntry1A = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
+					menu->textures4[0] = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
 				}
 				break;
 			case 0xD:
 				if (cur->size > 0) {
-					menu->textureHandleEntryD = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
+					menu->textures4[1] = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
 				}
 				break;
 			case 0x25:
 				if (cur->size > 0) {
-					menu->textureHandleEntry25 = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
+					menu->textures4[2] = g_textureSlots.ParseTexture((BYTE *)file + cur->offset);
 				}
 				break;
 			default:
@@ -949,16 +951,16 @@ void FileManager::ParseMarkTextures(FileSection * file) {
 // Address: 0x0002EBE0
 // Status: matching
 void FileManager::SetMotionDat(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSectionEntry * entry = &file->first;
 	if (file->count > 0) {
-		void ** out = menu->motionDat;
+		Motion ** out = menu->motionDat;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
 			if (cur->size > 0) {
-				void * data = (BYTE *)file + cur->offset;
+				Motion * data = (Motion *)((BYTE *)file + cur->offset);
 				*out = data;
 				RelocateEntries(data);
 			} else {
@@ -972,9 +974,8 @@ void FileManager::SetMotionDat(FileSection * file) {
 
 // Address: 0x0002EC50
 // Status: matching
-// Quality: stand-in (the camera record is a float array indexed by number)
 void FileManager::SetCameraDat(FileSection * file) {
-	GraffitiMenuFiles * menu = (GraffitiMenuFiles *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
+	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSectionEntry * entry = &file->first;
 	if (file->count > 0) {
@@ -984,18 +985,18 @@ void FileManager::SetCameraDat(FileSection * file) {
 			switch (i) {
 			case 0:
 				if (cur->size > 0) {
-					menu->cameraDat0 = (float *)((BYTE *)file + cur->offset + 8);
-					menu->cameraDat0[2] *= -1.0f;
-					menu->cameraDat0[5] *= -1.0f;
-					menu->cameraDat0[8] *= -1.0f;
-					menu->cameraDat0[9] *= -1.0f;
+					menu->cameraDat0 = (CameraBlock *)((BYTE *)file + cur->offset + 8);
+					menu->cameraDat0->position.z *= -1.0f;
+					menu->cameraDat0->direction.z *= -1.0f;
+					menu->cameraDat0->nearZ *= -1.0f;
+					menu->cameraDat0->farZ *= -1.0f;
 				} else {
 					menu->cameraDat0 = NULL;
 				}
 				break;
 			case 1:
 				if (cur->size > 0) {
-					menu->cameraDat1 = (BYTE *)file + cur->offset + 8;
+					menu->cameraDat1 = (CameraAnim *)((BYTE *)file + cur->offset + 8);
 					RelocateCameraMotion(menu->cameraDat1);
 				} else {
 					menu->cameraDat1 = NULL;
@@ -1863,9 +1864,9 @@ BOOL FileManager::initMissionDat(UINT id) {
 	this->missionDatFile = NULL;
 	this->missionDatReading = (LoadedMissionDat *)operator new(sizeof(LoadedMissionDat));
 	memset(this->missionDatReading, 0, sizeof(LoadedMissionDat));
-	MissionBinCount * bin = (MissionBinCount *)FileGet(eFILETYPE_MISSIONBIN, id, 0, 0);
+	MissionBin * bin = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, id, 0, 0);
 	if (bin != NULL) {
-		this->missionDatReading->count = bin->count;
+		this->missionDatReading->count = bin->totalTags;
 		return TRUE;
 	}
 	return FALSE;

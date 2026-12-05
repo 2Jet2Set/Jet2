@@ -181,7 +181,6 @@ extern PathEnemyState g_birdAnimationStates[];
 
 // Address: 0x000E1C10
 // Status: matching
-// Quality: stand-in (the sphere copied through a cast to D3DVECTOR4)
 CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CPathEnemy(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
@@ -196,7 +195,7 @@ CBird::CBird(CFlock * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
+	this->sphere = this->model->secondMesh->sphere;
 	this->typeFlags = g_birdFlags_MAYBE;
 	this->states = g_birdStates;
 	this->animationStates = g_birdAnimationStates;

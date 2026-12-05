@@ -835,7 +835,8 @@ after the pushes of a call.
   around a call's argument set-up (`p.x -= (float)(n.x * depth)`, 0x7F140, 0x82FB0).
 - **Compares.** A compare with the member first (`this->x < t`) keeps `t` in its slot. `x < c` gives `test ah, 5; jp`,
   and `<=` or `>=` give `test ah, 0x41`. `!(v.y < 0.0f)` is `test ah, 5; jnp` (0x18920), and `radius*radius >= sum` is
-  `test ah, 0x41; jnp` (0xC42E0).
+  `test ah, 0x41; jnp` (0xC42E0). A float member tested for equality with a constant, `this->blend != 1.0f`, is an
+  integer `cmp dword [mem], 0x3F800000` with no x87 code (0xD79E0, 0xE93C0).
 - **Divisions.** Divisions by one float local become one reciprocal, and the divisor written out at each use keeps the
   `fdiv`s (0x1EFC0). A numerator in a local loads first, where a memory operand gives `fdivr`. A float argument pushed
   with `fld` and `fstp` comes from a float local.

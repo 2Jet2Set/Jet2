@@ -54,32 +54,6 @@ struct QueuedModel {
 	DWORD    unused_0x50;
 };
 
-// The parent of the camera of the player, the object that keeps the player's data for the HUD
-// (reached through the camera's parent pointer; SetPlayerWord sets its words and GetPlayerWord
-// reads them; only the words the window uses are named, by offset)
-// Layout: stand-in (a padded view cast over the player to reach its HUD words)
-struct PlayerHudView : CActBase {
-	BYTE   pad_0x44[0xCD4 - 0x44];
-	DWORD  speedForwards;
-	DWORD  maxSkateSpeed;
-	BYTE   pad_0xCDC[0xF98 - 0xCDC];
-	DWORD  stamina;
-	DWORD  staminaMax;
-	int    cans;      // the number of spray cans (SetSprayCans)
-	DWORD  cansMax;
-	DWORD  score;
-	DWORD  lockOnTimer_MAYBE;
-	DWORD  lockOnHoldFrames_MAYBE;
-	DWORD  heldItem;      // -1 when not set
-	DWORD  unused_0xFB8;
-	int    charID;      // index into someCharIdMapping
-	DWORD  unused_0xFC0;
-	DWORD  rank;
-	int    lap;      // stored and read back as value - 1 and + 1
-	DWORD  unused_0xFCC;
-	DWORD  onscreenTimer_MAYBE;
-};
-
 struct CMissionWindow : CActBase {
 	// The ids of the parts it made, -1 when absent (set and cleared by SetParts, the others
 	// by the MakeFlaggedPart and SetEffectPart/MakeCounter families):
@@ -149,7 +123,7 @@ struct CMissionWindow : CActBase {
 	BOOL IsPictureFadeDone();
 	void CloseHudPart(int index, int state);
 	void SetHudPartMask(UINT partIndex, UINT maskBits, BOOL enabled);
-	void SetEffectPart(int kind, UINT entry, int point, int enabled);
+	void SetEffectPart(int kind, UINT entry, D3DVECTOR * point, int enabled);
 	void MakeCounter(int kind, int count, int total, int extra_MAYBE);
 	int  GetPlayerWord(int selector);
 	void SetPlayerWord(UINT field, int val);

@@ -146,14 +146,14 @@ void CLapMarkers::Exec0Default() {
 	case 2: {
 		int lapLength = g_RacePathManager.getLapLength_MAYBE();
 		for (int i = 0; i < 4; i++) {
-			RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(this->players[i] + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(this->players[i] + eACTID_SOMEPLAYERSTATE_MIN));
 			if (state != NULL) {
-				RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
-				if (player != NULL && player->pathMember != NULL) {
-					int section = clamp(player->pathMember->section, 0, lapLength);
-					if (player->pathMember->lap < 0) {
+				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
+				if (player != NULL && player->racePathMember != NULL) {
+					int section = clamp(player->racePathMember->section, 0, lapLength);
+					if (player->racePathMember->lap < 0) {
 						this->progress[i] = 0.0f;
-					} else if (player->pathMember->lap >= (int)this->laps) {
+					} else if (player->racePathMember->lap >= (int)this->laps) {
 						this->progress[i] = 1.0f;
 					} else {
 						this->progress[i] = (float)(((CPlayer *)player)->lap * lapLength + section) / this->raceLength;
@@ -213,8 +213,8 @@ void CLapMarkers::Exec0Default() {
 		break;
 	}
 	case 0: {
-		RaceMission * mission = (RaceMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		if (mission != NULL && (multiple = mission->missionBin->multipleControllers) != 0) {
+		CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
+		if (mission != NULL && (multiple = mission->layout->multipleControllers) != 0) {
 			switch ((int)this->gameKind_MAYBE) {
 			case 5:
 				this->playerCount = 2;
@@ -230,9 +230,9 @@ void CLapMarkers::Exec0Default() {
 			this->playerCount = 4;
 		}
 		for (int i = 0; i < 4; i++) {
-			RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
 			if (state != NULL) {
-				RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
+				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL) {
 					this->characters[i] = someCharIdMapping[player->charID];
 					this->players[i] = player->controllerIndex;

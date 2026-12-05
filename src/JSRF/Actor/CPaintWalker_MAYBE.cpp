@@ -232,7 +232,7 @@ void CPaintWalker_MAYBE::Draw(unsigned phase) {
 			this->pointHeld = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		WalkerParams * params = (WalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		BOOL shown = this->fade == 1 || this->fade == 2;
@@ -289,7 +289,7 @@ void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		WalkerParams * params = (WalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
@@ -352,7 +352,7 @@ void CPaintWalker_MAYBE::State0() {
 // method of CBouncingWalker at 0x000D6A00 (the fields it reads are the same in
 // both objects), so it was a COMDAT, i.e. inline.
 inline void CPaintWalker_MAYBE::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&((WalkerParams *)this->params)->goneDistance)) {
+	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&this->params->goneDistance)) {
 		this->owner->flags &= ~0x101;
 		if (this->count <= 2) {
 			this->state = 5;
@@ -516,8 +516,8 @@ void CPaintWalker_MAYBE::SettleCorners() {
 					} else {
 						this->cornerFalls[i] = 0.0f;
 					}
-					if (this->cornerFalls[i] > ((WalkerParams *)this->params)->fallStep) {
-						this->cornerFalls[i] = ((WalkerParams *)this->params)->fallStep;
+					if (this->cornerFalls[i] > this->params->fallStep) {
+						this->cornerFalls[i] = this->params->fallStep;
 					}
 				}
 				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, 0x2C);
@@ -560,7 +560,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 		if (!grounded[i]) {
 			D3DVECTOR * corner = &this->bounds[4 + i];
 			RaisedCopy(&feet[i], corner, this->cornerFalls[i]);
-			this->cornerFalls[i] = this->cornerFalls[i] - ((WalkerParams *)this->params)->fallStep;
+			this->cornerFalls[i] = this->cornerFalls[i] - this->params->fallStep;
 			if (this->cornerFalls[i] < -2.3148148f) {
 				this->cornerFalls[i] = -2.3148148f;
 			}
@@ -724,7 +724,7 @@ BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 			nearest = i;
 		}
 	}
-	float reach = ((WalkerParams *)this->params)->routeDistance;
+	float reach = this->params->routeDistance;
 	if (best < reach * reach) {
 		return TRUE;
 	}
@@ -738,7 +738,7 @@ BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 	}
 	SegmentRecord segment;
 	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[before].position);
-	if (((WalkerParams *)this->params)->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
+	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
 		IsPointBetween((float *)&segment, (float *)&hit)) {
 		return TRUE;
 	}
@@ -749,7 +749,7 @@ BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 	}
 	UINT after = nearest < this->count - 1 ? nearest + 1 : 0;
 	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[after].position);
-	if (((WalkerParams *)this->params)->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
+	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
 		IsPointBetween((float *)&segment, (float *)&hit)) {
 		return TRUE;
 	}
@@ -772,7 +772,7 @@ BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record) {
 	CPaintWalker_MAYBE * machine = new CPaintWalker_MAYBE(object);
 	machine->owner = object;
-	machine->params = (PointWalkParams *)&g_walkerParams;
+	machine->params = &g_walkerParams.walk;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
 	object->walker = (CMissionMachine_MAYBE *)machine;

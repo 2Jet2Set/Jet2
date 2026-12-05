@@ -15,9 +15,9 @@ The design is that of CSysChallengeRegionManager (CSysChallengeRegionManager).
 // Whether a point is inside a volume (0x90 bytes each; CSysTagManager.hpp)
 BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
 
-// Layout: stand-in (0x90 opaque bytes standing for the volume type the region test takes)
+// A volume (0x90 bytes): six plane points, then the six plane normals
 struct CameraVolume {
-	BYTE pad_0x00[0x90];
+	D3DVECTOR vectors[12];
 };
 // Layout: stand-in (eight untyped words standing for the camera values a region carries)
 struct CameraSettings {

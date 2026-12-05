@@ -134,7 +134,7 @@ CFlockBird_MAYBE::CFlockBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Fla
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x1101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
 	this->typeFlags = g_flockBirdFlags_MAYBE;
 	this->states = g_flockBirdStates;
 	this->animationStates = g_flockBirdAnimationStates;

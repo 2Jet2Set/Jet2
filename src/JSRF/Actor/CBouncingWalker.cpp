@@ -141,7 +141,7 @@ void CBouncingWalker::Draw(unsigned phase) {
 			this->pointHeld = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		WalkerParams * params = (WalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		if (this->fade == 0) {
@@ -184,7 +184,7 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		WalkerParams * params = (WalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->position4, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade != 0) {
 			model->tagGlowFrom_MAYBE = this->tagFraction;
@@ -238,7 +238,7 @@ void CBouncingWalker::State0() {
 // loaded between the pushes as in the original. count <= 2 (not < 3) gives
 // the shared constant 2 in eax.
 void CBouncingWalker::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&((WalkerParams *)this->params)->goneDistance)) {
+	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&this->params->goneDistance)) {
 		this->owner->flags &= ~0x101;
 		if (this->count <= 2) {
 			this->state = 5;
@@ -410,8 +410,8 @@ void CBouncingWalker::SettleOnFloor() {
 					} else {
 						this->footFallSpeed[i] = 0.0f;
 					}
-					if (this->footFallSpeed[i] > ((WalkerParams *)this->params)->fallStep) {
-						this->footFallSpeed[i] = ((WalkerParams *)this->params)->fallStep;
+					if (this->footFallSpeed[i] > this->params->fallStep) {
+						this->footFallSpeed[i] = this->params->fallStep;
 					}
 				}
 				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, 0x2C);
@@ -455,7 +455,7 @@ void CBouncingWalker::SettleOnFloor() {
 			float * speed = &this->footFallSpeed[i];
 			feet[i] = this->bounds[4 + i];
 			feet[i].y = feet[i].y + *speed;
-			this->footFallSpeed[i] = this->footFallSpeed[i] - ((WalkerParams *)this->params)->fallStep;
+			this->footFallSpeed[i] = this->footFallSpeed[i] - this->params->fallStep;
 			if (this->footFallSpeed[i] < -2.3148148f) {
 				this->footFallSpeed[i] = -2.3148148f;
 			}
@@ -650,7 +650,7 @@ BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 			nearest = i;
 		}
 	}
-	float reach = ((WalkerParams *)this->params)->routeDistance;
+	float reach = this->params->routeDistance;
 	if (best < reach * reach) {
 		return TRUE;
 	}
@@ -664,7 +664,7 @@ BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 	}
 	SegmentRecord segment;
 	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[before].position);
-	if (((WalkerParams *)this->params)->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
+	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
 		IsPointBetween((float *)&segment, (float *)&hit)) {
 		return TRUE;
 	}
@@ -675,7 +675,7 @@ BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 	}
 	UINT after = nearest < this->count - 1 ? nearest + 1 : 0;
 	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[after].position);
-	if (((WalkerParams *)this->params)->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
+	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
 		IsPointBetween((float *)&segment, (float *)&hit)) {
 		return TRUE;
 	}
@@ -698,7 +698,7 @@ BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	CBouncingWalker * machine = new CBouncingWalker(object);
 	machine->owner = object;
-	machine->params = (PointWalkParams *)&g_bouncingParams;
+	machine->params = &g_bouncingParams.walk;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
 	object->walker = (CMissionMachine_MAYBE *)machine;

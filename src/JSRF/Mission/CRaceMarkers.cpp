@@ -146,7 +146,7 @@ CRaceMarkers::~CRaceMarkers() {
 
 // Address: 0x0010AF10
 // Status: matching
-// Quality: stand-in (the mission, player states and players reached through padded view structs, and a made-up class cast over g_CarriedBall to call a folded getter)
+// Quality: stand-in (a made-up class cast over g_CarriedBall to call a folded getter)
 // The four marker compares of the ball's team are a loop (fully unrolled by VC7); written out they
 // let the scheduler store the team before the player.
 // Phase 0 counts the players that have a character (all the controllers with the same flag of the
@@ -160,11 +160,11 @@ void CRaceMarkers::Exec0Default() {
 	case 2: {
 		int lapLength = g_RacePathManager.getLapLength_MAYBE();
 		for (int i = 0; i < 4; i++) {
-			RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(this->markers[i].player + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(this->markers[i].player + eACTID_SOMEPLAYERSTATE_MIN));
 			if (state != NULL) {
-				RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
-				if (player != NULL && player->pathMember != NULL) {
-					this->markers[i].progress = (float)player->pathMember->section / lapLength;
+				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
+				if (player != NULL && player->racePathMember != NULL) {
+					this->markers[i].progress = (float)player->racePathMember->section / lapLength;
 				}
 			}
 		}
@@ -236,8 +236,8 @@ void CRaceMarkers::Exec0Default() {
 		break;
 	}
 	case 0: {
-		RaceMission * mission = (RaceMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		if (mission != NULL && (multiple = mission->missionBin->multipleControllers) != 0) {
+		CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
+		if (mission != NULL && (multiple = mission->layout->multipleControllers) != 0) {
 			switch (this->gameKind_MAYBE) {
 			case 5:
 				this->players = 2;
@@ -253,9 +253,9 @@ void CRaceMarkers::Exec0Default() {
 			this->players = 4;
 		}
 		for (int i = 0; i < 4; i++) {
-			RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
 			if (state != NULL) {
-				RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
+				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL) {
 					this->markers[i].character = someCharIdMapping[player->charID];
 					this->markers[i].player = player->controllerIndex;

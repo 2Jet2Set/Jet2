@@ -182,8 +182,8 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8:
 		if (this->pointHeld != 0) {
@@ -202,7 +202,7 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 		}
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre,
+		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
 			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
@@ -253,8 +253,8 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8:
 		PushMatrix();
@@ -263,7 +263,7 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 		}
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre,
+		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
 			this->params->config->visibleFrom, this->params->config->visibleTo, this->params->config->visibleFade);
 		if (this->visibility == 0) {
 			PopMatrix();

@@ -159,7 +159,7 @@ void CRouteWalker::WaitForPath() {
 	if (this->owner->flags & 0x100) {
 		node = this->owner->first;
 		while (node != NULL) {
-			if (((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&node->sphereCentre, this->params->checkKey_MAYBE)) {
+			if (((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&node->sphere, this->params->checkKey_MAYBE)) {
 				return;
 			}
 			node = node->next;

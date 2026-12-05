@@ -227,8 +227,8 @@ void CPlayerBadges::Exec0Default() {
 			this->phase = 2;
 		break;
 	case 0:
-		RaceMission * mission = (RaceMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		if (mission != NULL && (multiple = mission->missionBin->multipleControllers) != 0) {
+		CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
+		if (mission != NULL && (multiple = mission->layout->multipleControllers) != 0) {
 			switch (this->gameKind_MAYBE) {
 			case 5:
 				this->players = 2;
@@ -244,9 +244,9 @@ void CPlayerBadges::Exec0Default() {
 			this->players = 4;
 		}
 		for (int i = 0; i < 4; i++) {
-			RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
 			if (state != NULL) {
-				RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
+				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL) {
 					this->badges[i].character = someCharIdMapping[player->charID];
 					this->badges[i].player = player->controllerIndex;

@@ -14,15 +14,6 @@ The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
 #include "../Core/KeyframeAnimation.hpp"
 
 
-// What the machine reads of the second model
-// Layout: stand-in (a padded view of the model with more fields, cast over the models)
-struct TagWalkerModel : EnemyModel {
-	DWORD unused_0x80;
-	DWORD unused_0x84;
-	DWORD tagPaint0_MAYBE;
-	DWORD tagPaint1_MAYBE;
-};
-
 // Address: 0x0021A308
 static TagMarkSource g_tagWalkerRightMark = {
 	{ {
@@ -153,7 +144,7 @@ static TagData g_tagWalkerBodyTag = {
 };
 
 // Address: 0x0021A728
-static TagWalkerParams g_tagWalkerParams = {
+static PointWalkParams g_tagWalkerParams = {
 	0.055555556f, 2.3148148f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0x88, 1.3333334f, 5, 300.0f
 };
 
@@ -353,8 +344,8 @@ CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 	this->tagGlows[1] = 0.0f;
 	this->tagGlows[0] = 0.0f;
 	this->secondGlowTo_MAYBE = 0.0f;
-	this->tagPaint[1] = 0;
-	this->tagPaint[0] = 0;
+	this->tagPaint[1] = 0.0f;
+	this->tagPaint[0] = 0.0f;
 	this->pointHeld = 0;
 	this->handles[2] = -1;
 	this->handles[1] = -1;
@@ -363,7 +354,6 @@ CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 
 // Address: 0x000EDF40
 // Status: matching
-// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else, on a padded view of the model)
 void CTagWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -381,8 +371,8 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 			this->point = -1;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		TagWalkerModel * model = (TagWalkerModel *)this->models[0];
-		TagWalkerParams * params = (TagWalkerParams *)this->params;
+		EnemyModel * model = this->models[0];
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->fade == 1) {
@@ -402,13 +392,13 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 			g_missionGeometry->DrawTagProgress(this->tags[1]);
 		}
 		model->tagGlowFrom_MAYBE = this->tagGlows[0] + this->tagGlows[0];
-		*(float *)&model->tagGlowMid_MAYBE = this->tagGlows[1] + this->tagGlows[1];
-		model->tagPaint0_MAYBE = this->tagPaint[0];
-		model->tagPaint1_MAYBE = this->tagPaint[1];
+		model->tagGlowMid_MAYBE = this->tagGlows[1] + this->tagGlows[1];
+		model->tagPaint[0] = this->tagPaint[0];
+		model->tagPaint[1] = this->tagPaint[1];
 		model->stage1AlphaOffset = this->light;
 		model->Draw(this->pose, 0.0f);
 		if (this->owner->flags & 0x2000000) {
-			TagWalkerModel * second = (TagWalkerModel *)this->models[1];
+			EnemyModel * second = this->models[1];
 			PopMatrix();
 			PushMatrix();
 			SetTranslateTransformedCoord(&this->place.x);
@@ -441,7 +431,6 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 
 // Address: 0x000EE220
 // Status: matching
-// Quality: stand-in (tagGlowMid_MAYBE stored through a cast to float, the member typed as something else, on a padded view of the model)
 void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -453,8 +442,8 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		TagWalkerModel * model = (TagWalkerModel *)this->models[0];
-		TagWalkerParams * params = (TagWalkerParams *)this->params;
+		EnemyModel * model = this->models[0];
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->fade == 1) {
@@ -474,13 +463,13 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 			g_missionGeometry->DrawTagProgress(this->tags[1]);
 		}
 		model->tagGlowFrom_MAYBE = this->tagGlows[0] + this->tagGlows[0];
-		*(float *)&model->tagGlowMid_MAYBE = this->tagGlows[1] + this->tagGlows[1];
-		model->tagPaint0_MAYBE = this->tagPaint[0];
-		model->tagPaint1_MAYBE = this->tagPaint[1];
+		model->tagGlowMid_MAYBE = this->tagGlows[1] + this->tagGlows[1];
+		model->tagPaint[0] = this->tagPaint[0];
+		model->tagPaint[1] = this->tagPaint[1];
 		model->stage1AlphaOffset = this->light;
 		model->Draw(0, 0);
 		if (this->owner->flags & 0x2000000) {
-			TagWalkerModel * second = (TagWalkerModel *)this->models[1];
+			EnemyModel * second = this->models[1];
 			PopMatrix();
 			PushMatrix();
 			SetTranslateTransformedCoord(&this->place.x);
@@ -545,7 +534,7 @@ void CTagWalker_MAYBE::State0() {
 // Status: matching
 // Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTagWalker_MAYBE::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->vertex, *(UINT *)&((TagWalkerParams *)this->params)->goneDistance)) {
+	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->vertex, *(UINT *)&this->params->goneDistance)) {
 		this->owner->flags &= 0xFFFFFEFE;
 		this->state = this->count > 2 ? 2 : 4;
 		if (this->point != -1) {
@@ -903,8 +892,8 @@ void CTagWalker_MAYBE::FollowFloor() {
 				}
 				this->footHeights[i] = height;
 				onFloor[i] = 1;
-				if (height > ((TagWalkerParams *)this->params)->fallStep) {
-					this->footHeights[i] = ((TagWalkerParams *)this->params)->fallStep;
+				if (height > this->params->fallStep) {
+					this->footHeights[i] = this->params->fallStep;
 				}
 			}
 			second = this->FindHitWithFlags(&lists, &found, 0x24);
@@ -920,7 +909,7 @@ void CTagWalker_MAYBE::FollowFloor() {
 		if (onFloor[i] == 0) {
 			feet[i] = this->corners[i + 4];
 			feet[i].y += this->footHeights[i];
-			this->footHeights[i] = this->footHeights[i] - ((TagWalkerParams *)this->params)->fallStep;
+			this->footHeights[i] = this->footHeights[i] - this->params->fallStep;
 			if (this->footHeights[i] < -2.3148148f) {
 				this->footHeights[i] = -2.3148148f;
 			}
@@ -1004,7 +993,7 @@ void CTagWalker_MAYBE::FollowFloor() {
 		this->owner->verticalSpeed = -2.3148148f;
 	}
 	this->owner->position = this->position;
-	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, ((TagWalkerParams *)this->params)->fastestTurn);
+	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, this->params->maxTurn);
 	vDiff(&slope, &feet[2], &feet[3]);
 	PushIdentityMatrix();
 	RotateX(-this->owner->angles.x);
@@ -1094,7 +1083,7 @@ void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record) {
 	owner->flags |= 0x4000;
 	CTagWalker_MAYBE * machine = new CTagWalker_MAYBE(owner);
 	machine->owner = owner;
-	machine->params = (PointWalkParams *)&g_tagWalkerParams;
+	machine->params = &g_tagWalkerParams;
 	machine->record = &g_tagWalkerThrowRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;
@@ -1299,10 +1288,10 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 		if (flags & 0x4000) {
 			if (!(flags & 0x2000000)) {
 				UINT touched = 0;
-				if (g_missionGeometry->UpdateTag((UINT *)&this->tags[0], (float *)&this->tagPaint[0], &this->tagGlows[0])) {
+				if (g_missionGeometry->UpdateTag((UINT *)&this->tags[0], &this->tagPaint[0], &this->tagGlows[0])) {
 					touched = 1;
 				}
-				if (g_missionGeometry->UpdateTag((UINT *)&this->tags[1], (float *)&this->tagPaint[1], &this->tagGlows[1])) {
+				if (g_missionGeometry->UpdateTag((UINT *)&this->tags[1], &this->tagPaint[1], &this->tagGlows[1])) {
 					touched++;
 				}
 				if (touched >= 2) {

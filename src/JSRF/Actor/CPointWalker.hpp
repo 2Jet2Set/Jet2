@@ -22,15 +22,20 @@ struct WalkPoint {
 	DWORD     heading;   // 0x14, 0x50 of the object is taken from the first
 };
 
-// What the walk reads of its parameters
+// The parameters of a walk (0x2C bytes), shared by the walkers that derive
+// from CPointWalker
 struct PointWalkParams {
-	float accel;   // 0x00, the step up of the speed
-	float decel;   // 0x04, the step down
-	BYTE  pad_0x08[0x10];
+	float accel;           // 0x00, the step up of the speed
+	float decel;           // 0x04, the step down
+	float fallStep;        // 0x08, the fall of one frame
+	float showDistance;    // 0x0C, the distance at which the model shows
+	float fadeDistance;    // 0x10, the distance at which it fades
+	float goneDistance;    // 0x14, the distance at which it is gone
 	float reachDistance;   // 0x18, the distance at which a point is reached
-	int   maxTurn;   // 0x1C, the fastest turn
-	BYTE  pad_0x20[4];
-	int   turnStep;   // 0x24, the step of the turn
+	int   maxTurn;         // 0x1C, the fastest turn
+	float unused_0x20;     // 0x20
+	int   turnStep;        // 0x24, the step of the turn
+	float routeDistance;   // 0x28, the distance at which the object is near the route
 };
 
 struct CPointWalker;

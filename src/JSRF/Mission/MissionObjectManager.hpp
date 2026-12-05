@@ -31,7 +31,7 @@ struct MissionRecordData {
 struct MissionRecord {
 	UINT                    kind;      // 0x00
 	int                     testIndex;
-	int                     region_MAYBE;
+	MissionRegion *         region;
 	int                     count;
 	MissionRecordData * data;      // 0x10
 };

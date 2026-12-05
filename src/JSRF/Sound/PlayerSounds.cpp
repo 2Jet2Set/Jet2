@@ -356,7 +356,7 @@ void CPlayer::wallride(int entryKind_MAYBE) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_WALLRIDE;
 	}
-	this->wallrideTimer = this->params[0x2D];
+	this->wallrideTimer = this->params->wallrideTime;
 	this->someSpeed = 0.0f;
 	this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
 	this->requestedAnimation = (this->wallOnNegativeX != 0 ? -5 : 0) + 0x55;
@@ -436,14 +436,13 @@ int CPlayer::StartGrind() {
 
 // Address: 0x000A2680
 // Status: matching
-// Quality: stand-in (the parameters read as a float array through a cast, by bare index)
 void CPlayer::ClampSpeed() {
-	float * file = (float *)this->params;
-	if (this->speedForwards > file[0x20]) {
-		this->speedForwards = file[0x20];
+	PlayerParams * params = this->params;
+	if (this->speedForwards > params->speedLimit) {
+		this->speedForwards = params->speedLimit;
 	}
-	if (-file[0x20] > this->speedForwards) {
-		this->speedForwards = -file[0x20];
+	if (-params->speedLimit > this->speedForwards) {
+		this->speedForwards = -params->speedLimit;
 	}
 }
 

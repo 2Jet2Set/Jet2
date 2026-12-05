@@ -288,7 +288,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 	object->flags = 0x101;
 	object->kind = record->kind;
 	object->regionKind = record->testIndex;
-	object->region = record->region_MAYBE;
+	object->region = record->region;
 	object->targetNode = -1;
 	if (flagged_MAYBE != 0) {
 		object->flags = 0x4101;

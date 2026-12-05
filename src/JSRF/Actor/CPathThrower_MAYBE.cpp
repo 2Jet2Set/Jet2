@@ -161,7 +161,7 @@ CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFL
 	this->cooldown_MAYBE = 0;
 	PathThrowerFile * file = (PathThrowerFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
 	this->models = file->models;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
 	this->drawSphere = *(D3DVECTOR4 *)(void *)&g_drawSphereTemplate;
 	this->file = file->animation;
 	this->secondFrame_MAYBE = 0.0f;
@@ -235,8 +235,8 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8: {
 		if (this->pointHeld != 0) {
@@ -265,7 +265,7 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 		} else {
 			this->flags &= ~0x1000000;
 		}
-		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, (D3DVECTOR4 *)&this->sphereCentre, 300.0f, 500.0f, 700.0f);
+		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, &this->sphere, 300.0f, 500.0f, 700.0f);
 		if (visible == 0) {
 			return;
 		}
@@ -309,8 +309,8 @@ void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8: {
 		RotateY(this->angles.y + 0x8000);
@@ -334,7 +334,7 @@ void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 		} else {
 			this->flags &= ~0x1000000;
 		}
-		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, (D3DVECTOR4 *)&this->sphereCentre, 300.0f, 500.0f, 700.0f);
+		int visible = g_missionGeometry->GetVisibility((FadeObject *)model, &this->sphere, 300.0f, 500.0f, 700.0f);
 		if (visible == 0) {
 			return;
 		}

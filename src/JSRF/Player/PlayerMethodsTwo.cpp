@@ -2769,12 +2769,12 @@ void CPlayer::spray_MAYBE() {
 				if (this->markOverlayShown) {
 					if (overlay != this->markOverlayId) {
 						if (camera != NULL) {
-							UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+							UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 						}
 						if (best != -1) {
 							this->markOverlayId = overlay;
 							if (camera != NULL) {
-								UpdateWindowSprite(camera->textOverlayID_MAYBE, overlay, (int)&tag->marks[best].position, 0);
+								UpdateWindowSprite(camera->textOverlayID_MAYBE, overlay, &tag->marks[best].position, 0);
 							}
 						} else {
 							this->markOverlayShown = 0;
@@ -2787,7 +2787,7 @@ void CPlayer::spray_MAYBE() {
 					}
 					this->markOverlayId = overlay;
 					if (camera != NULL) {
-						UpdateWindowSprite(camera->textOverlayID_MAYBE, overlay, (int)&tag->marks[best].position, 0);
+						UpdateWindowSprite(camera->textOverlayID_MAYBE, overlay, &tag->marks[best].position, 0);
 					}
 					this->markOverlayShown = 1;
 				}
@@ -2797,7 +2797,7 @@ void CPlayer::spray_MAYBE() {
 			} else if (this->markOverlayShown) {
 				this->markOverlayShown = 0;
 				if (camera != NULL) {
-					UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+					UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 				}
 			}
 		done:
@@ -2820,7 +2820,7 @@ void CPlayer::spray_MAYBE() {
 			if (this->markOverlayShown) {
 				this->markOverlayShown = 0;
 				if (camera != NULL) {
-					UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+					UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 				}
 			}
 			this->outlineTagId = -1;
@@ -2944,7 +2944,7 @@ void CPlayer::spray_MAYBE() {
 					PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 					if (camera != NULL && this->markOverlayShown) {
 						this->markOverlayShown = 0;
-						UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+						UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 					}
 					for (i = 0; i < tag->GMarkCnt; i++) {
 						if (((tag->frontTagState >> (i * 3)) & 7) == 7) {
@@ -2990,7 +2990,7 @@ void CPlayer::spray_MAYBE() {
 		if (this->markOverlayShown) {
 			this->markOverlayShown = 0;
 			if (camera != NULL) {
-				UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+				UpdateWindowSprite(camera->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 			}
 		}
 		this->outlineTagId = -1;

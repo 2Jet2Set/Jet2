@@ -519,9 +519,8 @@ void CPlayer::ApplyFallStep() {
 
 // Address: 0x00091930
 // Status: matching
-// Quality: stand-in (the divisor read through the MOVE view cast over params)
 void CPlayer::EnterLightHit() {
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
 	this->requestedAnimation = HasStateFlag100_MAYBE() ? 0x98 : 0x9B;
@@ -708,10 +707,9 @@ void CPlayer::UpdatePit() {
 
 // Address: 0x00091EB0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHit() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
+	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
 	this->skipRailSearch_MAYBE = 1;
 	this->speedForwards = this->speedForwards * -1.0f;
 	ApplyDeceleration();
@@ -723,10 +721,9 @@ int CPlayer::ReverseLightHit() {
 
 // Address: 0x00091F30
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHitDamaged() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE;
+	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
 	this->skipRailSearch_MAYBE = 1;
 	this->speedForwards = this->speedForwards * -1.0f;
 	ApplyDeceleration();
@@ -739,11 +736,10 @@ int CPlayer::ReverseHitDamaged() {
 
 // Address: 0x00091FC0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.3f;
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
 	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
@@ -756,11 +752,10 @@ int CPlayer::ReverseHeavyHit() {
 
 // Address: 0x00092060
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseHalfHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.5f;
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
 	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
@@ -790,10 +785,9 @@ int CPlayer::StartBackwardJump() {
 
 // Address: 0x000921A0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHitAnim95() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
+	this->deceleration = this->speedForwards / this->params->decelDivisor;
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -804,10 +798,9 @@ int CPlayer::ReverseLightHitAnim95() {
 
 // Address: 0x00092200
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ReverseLightHitAnim91() {
 	this->cameraMode = 3;
-	this->deceleration = this->speedForwards / MOVE(this)->decelDivisor;
+	this->deceleration = this->speedForwards / this->params->decelDivisor;
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -835,10 +828,9 @@ int CPlayer::StartForwardJump() {
 
 // Address: 0x00092300
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::LightHitBrakeAnim94() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -848,10 +840,9 @@ int CPlayer::LightHitBrakeAnim94() {
 
 // Address: 0x00092350
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::LightHitBrakeAnim92() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->skipRailSearch_MAYBE = 1;
 	this->movementState = 9;
 	this->contactFlag_MAYBE = 0;
@@ -1052,10 +1043,9 @@ void CPlayer::EnterHeavyHit() {
 
 // Address: 0x00092A00
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::DamageThrowsBall() {
 	this->cameraMode = 3;
-	this->deceleration = -(this->speedForwards / MOVE(this)->reverseDecelDivisor_MAYBE);
+	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
 	this->skipRailSearch_MAYBE = 1;
 	ApplyDeceleration();
 	this->movementState = 9;
@@ -1098,7 +1088,7 @@ void CPlayer::DispatchDamage(int kind, float hitSpeed) {
 			(this->*g_damageSlowSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092C10
@@ -1129,7 +1119,7 @@ void CPlayer::DispatchContact(int kind, float hitSpeed) {
 			(this->*g_contactSlowSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Preserve the selected handler result while refreshing the contact timer.
@@ -1152,17 +1142,16 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 			result = (this->*g_resultNotFastSoftHandlers[kind])();
 		}
 	}
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 
 	return result;
 }
 
 // Address: 0x00092E40
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 int CPlayer::ResetBoost(int animation, int hitSpeed) {
 	this->boostTimer = 0;
-	this->speedForwards = MOVE2(this)->resetSpeed;
+	this->speedForwards = this->params->speedLimit;
 	return 0;
 }
 
@@ -1170,7 +1159,7 @@ int CPlayer::ResetBoost(int animation, int hitSpeed) {
 // Status: matching
 void CPlayer::GrindTimedContact_MAYBE(int animation, int hitSpeed) {
 	(this->*g_grindTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092E90
@@ -1189,7 +1178,6 @@ void CPlayer::AirGunContact(int animation, int hitSpeed) {
 
 // Address: 0x00092ED0
 // Status: matching
-// Quality: stand-in (the parameters and fields reached through the MOVE view cast over params)
 void CPlayer::EnterDrop() {
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
 		die(0x16);
@@ -1199,9 +1187,9 @@ void CPlayer::EnterDrop() {
 	this->cameraMode = CAMMODE_DEFAULT;
 	this->dropFrames = this->stats->dropTime * 60.0f;
 	this->speedForwards = this->speedForwards * 0.5f;
-	this->deceleration = -(this->speedForwards / MOVE2(this)->decelDivisor);
+	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->dropFade_MAYBE = 1.0f;
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 	this->requestedAnimation = 0xA6;
 }
 
@@ -1218,7 +1206,7 @@ int CPlayer::ResetBoostToFlatSkate(int animation, int hitSpeed) {
 void CPlayer::GroundTimedContact_MAYBE(int animation, int hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	(this->*g_groundTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x00092FC0
@@ -1226,7 +1214,7 @@ void CPlayer::GroundTimedContact_MAYBE(int animation, int hitSpeed) {
 void CPlayer::AirTimedContact_MAYBE(int animation, int hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	(this->*g_airTimedHandlers[animation])();
-	this->invulnerableTimer = *this->params;
+	this->invulnerableTimer = this->params->invulnerableTime;
 }
 
 // Address: 0x0020DADC

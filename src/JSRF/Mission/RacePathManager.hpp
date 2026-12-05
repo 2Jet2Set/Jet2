@@ -455,11 +455,11 @@ struct LightZone {     // 0x80 bytes
 };
 // A sub-region of a visual region (0x90 bytes), tested like the region
 struct StageSubRegion {
-	BYTE      bounds[0x90];
+	D3DVECTOR bounds[12];
 };
 // A visual region of the stage (0x154 bytes)
 struct StageVisual {
-	BYTE      bounds[0x90];   // 0x00, tested with someVecsDirectionCheck
+	D3DVECTOR bounds[12];     // 0x00, tested with someVecsDirectionCheck
 	OffPtr    subs;           // 0x90, 0x90 bytes each
 	UINT      subCount;       // 0x94
 	OffPtr    visible;        // 0x98, UINT[]: regions visible from here
@@ -636,9 +636,8 @@ struct TalkCharacter {
 	BOOL  boundsOnly_MAYBE;
 	int   event;        // -1: no event
 	BYTE  matrix[0x40];
-	BYTE  bounds[0x90];    // 0x48
-	BYTE  bounds2[0x88];   // 0xD8
-	BYTE   pad_0x160[0x08];
+	D3DVECTOR bounds[12];  // 0x48
+	D3DVECTOR bounds2[12]; // 0xD8
 	TalkEntry * entries;
 	UINT   entryCount;
 };

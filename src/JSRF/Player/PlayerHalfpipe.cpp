@@ -34,15 +34,14 @@ void CPlayer::ApproachContactRatio() {
 // index above the branch.
 // Address: 0x00098800
 // Status: matching
-// Quality: stand-in (the SpeedParams cast over params)
 void CPlayer::UpdateRailSpeed() {
 	float target = StickMagnitude();
 	float limit;
 	if (this->boostTimer > 0) {
-		target = target * SPEEDP(this)->boostRailSpeedScale + SPEEDP(this)->boostRailSpeedBase;
+		target = target * this->params->boostRailSpeedScale + this->params->boostRailSpeedBase;
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
-		target = target * SPEEDP(this)->railSpeedScale + SPEEDP(this)->railSpeedBase;
+		target = target * this->params->railSpeedScale + this->params->railSpeedBase;
 		limit = this->stats->move[this->invincible].maxSkateSpeed;
 	}
 	float rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel + this->railSpeed_MAYBE;
@@ -98,7 +97,6 @@ void CPlayer::SetPipeTurnLimit() {
 // falls with the speed, and keeps the angle within 0x4000 of the pipe's.
 // Address: 0x000989D0
 // Status: matching
-// Quality: stand-in (the PlayerHalfpipeView cast over the player)
 void CPlayer::HalfpipeAirTricks() {
 	if (StickMagnitude() != 0.0f) {
 		float turn;
@@ -126,28 +124,28 @@ void CPlayer::HalfpipeAirTricks() {
 			int target = ATan(heading.x, heading.z);
 			this->angleY = TurnAngle(this->angleY, target, (int)(turn * 1820.0f));
 		}
-		int diff = AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+		int diff = AngleDiff(this->angleY, this->downHeading);
 		if (diff < 0) {
-			diff = -AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+			diff = -AngleDiff(this->angleY, this->downHeading);
 		} else {
-			diff = AngleDiff(this->angleY, HALFPIPE(this)->downHeading);
+			diff = AngleDiff(this->angleY, this->downHeading);
 		}
 		if (diff > 0x4000) {
-			switch (HALFPIPE(this)->pipeTurnSide_MAYBE) {
+			switch (this->pipeTurnSide_MAYBE) {
 			case 1:
-				if (AngleDiff(this->angleY, HALFPIPE(this)->pipeBackHeading) > 0) {
-					this->angleY = HALFPIPE(this)->pipeBackHeading + 0x222;
+				if (AngleDiff(this->angleY, this->pipeBackHeading) > 0) {
+					this->angleY = this->pipeBackHeading + 0x222;
 				}
 				break;
 			case 2:
-				if (AngleDiff(this->angleY, HALFPIPE(this)->pipeBackHeading) < 0) {
-					this->angleY = HALFPIPE(this)->pipeBackHeading - 0x222;
+				if (AngleDiff(this->angleY, this->pipeBackHeading) < 0) {
+					this->angleY = this->pipeBackHeading - 0x222;
 				}
 				break;
 			}
 		}
 	}
-	HALFPIPE(this)->halfpipeFrame_MAYBE = (UINT)(HALFPIPE(this)->halfpipeFrame_MAYBE + 1) % 0x78;
+	this->halfpipeFrame_MAYBE = (UINT)(this->halfpipeFrame_MAYBE + 1) % 0x78;
 }
 
 // Address: 0x00098C20
@@ -239,7 +237,6 @@ int CPlayer::StartGrindAtVerticalSpeed() {
 // height lost since airStartY.
 // Address: 0x00098DF0
 // Status: matching
-// Quality: stand-in (the PlayerHalfpipeView cast over the player)
 void CPlayer::UpdateAirTricks() {
 	BOOL expired = FALSE;
 	if (this->airTrickPlaying_MAYBE != 0 && this->animationDone != 0) {
@@ -247,16 +244,16 @@ void CPlayer::UpdateAirTricks() {
 	}
 	BOOL hit = FALSE;
 	BOOL miss = FALSE;
-	if (HALFPIPE(this)->comboList != NULL && parentStateIsFour() && this->airComboTimer >= this->minAirComboTime_MAYBE) {
-		ComboList * list = HALFPIPE(this)->comboList;
-		UINT index = HALFPIPE(this)->comboIndex;
+	if (this->comboList != NULL && parentStateIsFour() && this->airComboTimer >= this->minAirComboTime_MAYBE) {
+		ComboList * list = this->comboList;
+		UINT index = this->comboIndex;
 		if (index < list->count) {
 			if (list->values[index] != 0) {
 				hit = TRUE;
 			} else {
 				miss = TRUE;
 			}
-			HALFPIPE(this)->comboIndex = index + 1;
+			this->comboIndex = index + 1;
 		}
 	}
 	if (((getInputMask_MAYBE() & 0x100000) || miss) && this->consecutiveAirTricks_MAYBE != 0) {
@@ -344,12 +341,12 @@ void CPlayer::UpdateAirTricks() {
 	if (this->someSpeed < fastest) {
 		this->someSpeed = fastest;
 	}
-	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < HALFPIPE(this)->halfpipeMinSpeed_MAYBE) {
-		int turn = AngleDiff(HALFPIPE(this)->airStartAngle, HALFPIPE(this)->airTargetAngle);
-		this->angleY = (int)(turn * HALFPIPE(this)->airTurnBlend) + HALFPIPE(this)->airStartAngle;
-		HALFPIPE(this)->airTurnBlend = HALFPIPE(this)->airTurnBlend + (1.0f / 60.0f);
-		if (HALFPIPE(this)->airTurnBlend > 1.0f) {
-			HALFPIPE(this)->airTurnBlend = 1.0f;
+	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < this->halfpipeMinSpeed_MAYBE) {
+		int turn = AngleDiff(this->halfpipeAirYaws[0], this->halfpipeAirYaws[1]);
+		this->angleY = (int)(turn * this->airTurnBlend) + this->halfpipeAirYaws[0];
+		this->airTurnBlend = this->airTurnBlend + (1.0f / 60.0f);
+		if (this->airTurnBlend > 1.0f) {
+			this->airTurnBlend = 1.0f;
 		}
 	}
 	fastest = -this->stats->maxFallSpeed;

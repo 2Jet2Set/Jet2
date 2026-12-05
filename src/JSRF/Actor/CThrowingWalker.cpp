@@ -13,7 +13,7 @@ its factory 0x000DC3D0 stores in the owner, and the factory.
 extern ThrowingWalkerState g_shotStates[12];
 extern ColliderSphere g_shotCollider;
 extern TagData g_shotTag;
-extern ThrowingWalkerParams g_shotParams;
+extern PointWalkParams g_shotParams;
 extern ThrowingWalkerRecord g_shotRecord;
 // Address: 0x000DB840
 // Status: matching
@@ -137,7 +137,7 @@ void CThrowingWalker::Draw(unsigned phase) {
 			this->pointHeld = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		ThrowingWalkerParams * params = (ThrowingWalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
@@ -189,7 +189,7 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		ThrowingWalkerParams * params = (ThrowingWalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
@@ -420,7 +420,7 @@ BOOL CThrowingWalker::IsPlayerInAttackRange() {
 void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record) {
 	CThrowingWalker * machine = new CThrowingWalker(owner);
 	machine->owner = owner;
-	machine->params = (PointWalkParams *)&g_shotParams;
+	machine->params = &g_shotParams;
 	machine->record = &g_shotRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;

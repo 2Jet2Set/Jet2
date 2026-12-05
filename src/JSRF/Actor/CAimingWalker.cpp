@@ -57,7 +57,7 @@ static TagData g_throwTag = {
 };
 
 // Address: 0x00217D10
-static AimingWalkerParams g_throwParams = {
+static PointWalkParams g_throwParams = {
 	0.027777778f, 0.027777778f, 0.027777778f, 300.0f, 700.0f, 1000.0f, 30.0f, 0x16C, 1.3333334f, 5, 250.0f
 };
 
@@ -252,7 +252,7 @@ void CAimingWalker::DrawEvent_MAYBE(unsigned phase) {
 	switch (phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
-		AimingWalkerParams * params = (AimingWalkerParams *)this->params;
+		PointWalkParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility((FadeObject *)model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->fade == 1 || this->fade == 2;
 		if (shown) {
@@ -589,7 +589,7 @@ BOOL CAimingWalker::TurnToStartHeading() {
 void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record) {
 	CAimingWalker * machine = new CAimingWalker(owner);
 	machine->owner = owner;
-	machine->params = (PointWalkParams *)&g_throwParams;
+	machine->params = &g_throwParams;
 	machine->record = &g_throwRecord;
 	machine->count = record->count;
 	machine->points = (WalkPoint *)record->data;

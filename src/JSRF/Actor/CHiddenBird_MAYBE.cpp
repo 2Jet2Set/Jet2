@@ -212,7 +212,7 @@ CHiddenBird_MAYBE::CHiddenBird_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG F
 	this->blendFrame = 0.0f;
 	this->state = 0;
 	this->flags |= 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
+	this->sphere = *(D3DVECTOR4 *)((BYTE *)this->model->secondMesh + 0x54);
 	this->typeFlags = g_hiddenBirdFlags_MAYBE;
 	this->states = g_hiddenBirdStates;
 	this->animationStates = g_hiddenBirdAnimationStates;

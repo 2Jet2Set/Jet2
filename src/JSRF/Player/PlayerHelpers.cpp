@@ -74,7 +74,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->team = slot->team;
 	this->charID = slot->charId_MAYBE;
 	this->cameraActID = slot->cameraActID;
-	this->params = g_playerParams;
+	this->params = &g_playerParams;
 
 	PlayerStats * stats = (PlayerStats *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 6, 0);
 	this->somePlayerFile1 = (BYTE *)stats + 0x1E0;
@@ -783,7 +783,7 @@ void CPlayer::Exec1Default() {
 
 	if (this->invulnerableTimer > 0) {
 		if (--this->invulnerableTimer == 0 && this->CountSetEntries() != 0) {
-			this->copHoldTimer = this->params[1];
+			this->copHoldTimer = this->params->copHoldTime;
 		}
 	} else if (this->CountSetEntries() != 0 && this->copHoldTimer > 0 && --this->copHoldTimer == 0) {
 		this->dealDamage_MAYBE(this->stats->damageCopHold, 1, 1, 1);
@@ -1954,12 +1954,12 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	this->railSpeed_MAYBE = 0;
 	this->railBaseSpeed_MAYBE = 0;
 	this->halfpipeFrame_MAYBE = 0;
-	this->halfpipeMinSpeed_MAYBE = 0;
-	this->halfpipeTurn_MAYBE = 0;
-	this->halfpipeLanded_MAYBE = 0;
-	this->halfpipeFlag_MAYBE = 0;
+	this->halfpipeMinSpeed_MAYBE = 0.0f;
+	this->halfpipeTurn_MAYBE.x = 0.0f;
+	this->halfpipeTurn_MAYBE.y = 0.0f;
+	this->halfpipeTurn_MAYBE.z = 0.0f;
 	this->wallHeading = 0;
-	this->airTurnBlend = 0;
+	this->airTurnBlend = 0.0f;
 	this->wallQueryOn = 0;
 	this->wallFound = 0;
 	this->wallObjectId = 0;
@@ -2736,7 +2736,7 @@ void CPlayer::ClearOverlayState() {
 	if (this->markOverlayShown != 0) {
 		this->markOverlayShown = 0;
 		if (cam != NULL) {
-			UpdateWindowSprite(cam->textOverlayID_MAYBE, this->markOverlayId, 0, 3);
+			UpdateWindowSprite(cam->textOverlayID_MAYBE, this->markOverlayId, NULL, 3);
 		}
 	}
 }
@@ -2766,7 +2766,7 @@ void CPlayer::resetActionCounters() {
 	this->consecutiveGrindXTricks = 0;
 	this->consecutiveGrindYTricks = 0;
 	this->halfpipeAirCount = 0;
-	this->maxAirSpeed = 0;
+	this->maxAirSpeed = 0.0f;
 	this->handplantCount_MAYBE = 0;
 	this->backflipCount_MAYBE = 0;
 	this->airXTricks = 0;
@@ -3106,7 +3106,7 @@ MovementStateFunc g_movementStateFuncs2[28] = {
 // Address: 0x0020D918
 UINT g_exec1BoneIndices[3] = { 0xc, 7, 0x10 };
 
-extern int g_playerParams[72];
+extern PlayerParams g_playerParams;
 
 extern PlayerStats defaultStats_MAYBE;
 

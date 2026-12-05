@@ -14,8 +14,8 @@ window.
 
 void __cdecl SetWindowPartFlags(UINT ActID, UINT mask, int on);
 void __cdecl SetWindowParts(UINT ActID, UINT mask, int make);
-void __cdecl SetWindowEffectState(UINT ActID, UINT entry, int point, int on);
-void __cdecl SetWindowEffectPart(UINT ActID, int point, int on);
+void __cdecl SetWindowEffectState(UINT ActID, UINT entry, D3DVECTOR * point, int on);
+void __cdecl SetWindowEffectPart(UINT ActID, D3DVECTOR * point, int on);
 void __cdecl MakeWindowCounter(UINT ActID, int part, int count, int total, int extra_MAYBE);
 void __cdecl SetWindowMissionFigures(UINT ActID, UINT mode);
 void __cdecl SetWindowValues_MAYBE(UINT ActID, UINT type, int first, int second, int third);
@@ -24,7 +24,7 @@ void __cdecl ShowWindowMenu(UINT ActID, int kind);
 int  __cdecl IsWindowClearScreenGone(UINT ActID);
 int  __cdecl MenuSelection_MAYBE(UINT textOverlayID_MAYBE);
 void __cdecl UpdatePlayerWindowSprite(UINT playerId, UINT key, UINT operation);
-void __cdecl UpdateWindowSprite(UINT ActID, UINT key, int point, UINT operation);
+void __cdecl UpdateWindowSprite(UINT ActID, UINT key, D3DVECTOR * point, UINT operation);
 void __cdecl StartWindowCanAnimation(UINT ActID);
 void __cdecl UseCanPowerUp(UINT ActID, int count);
 void __cdecl MakeWindowThrowOrFall(UINT ActID, int type, int modelKind, float throwAngle);

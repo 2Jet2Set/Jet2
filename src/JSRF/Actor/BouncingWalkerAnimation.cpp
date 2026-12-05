@@ -92,7 +92,6 @@ extern PointWalkerState g_bouncingStates[];
 
 // Address: 0x000D79E0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // The step is a float local: written into the call, it leaves lea edi,
 // [esi+0xF8] below the fstp. The constants (0.16, 9.0, +-0.111) are at
 // 0x001CE628-0x001CE638, after -2.3148148 of SettleOnFloor at 0x001CE624.
@@ -109,7 +108,7 @@ void CBouncingWalker::UpdateAnimations() {
 	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->walkFrame);
 	if (this->state == 4) {
 		float change = this->owner->speed - this->lastSpeed_MAYBE;
-		if (change != 0.0f || *(DWORD *)&this->speedBlend_MAYBE != 0x3F800000) {
+		if (change != 0.0f || this->speedBlend_MAYBE != 1.0f) {
 			if (change > 0.11111111f) {
 				change = 0.11111111f;
 			} else if (change < -0.11111111f) {
@@ -136,7 +135,7 @@ void CBouncingWalker::UpdateAnimations() {
 		this->speedBlend_MAYBE = 1.0f;
 	}
 	int turn = g_missionGeometry->AngleDifference(this->owner->angles.y, this->lastYaw_MAYBE);
-	if (turn != 0 || *(DWORD *)&this->turnBlend_MAYBE != 0x3F800000) {
+	if (turn != 0 || this->turnBlend_MAYBE != 1.0f) {
 		int limit = this->params->maxTurn >> 1;
 		if (turn > limit || turn < -limit) {
 			turn = (turn > limit) ? limit : -limit;

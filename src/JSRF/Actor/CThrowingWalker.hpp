@@ -30,23 +30,6 @@ struct ThrowingWalkerFile {
 	CollisionTreeNode * *               collisions;   // 0x20
 };
 
-// What the machine reads of its parameters (0x2C bytes, g_shotParams); the
-// base reads the first words as PointWalkParams
-// Layout: stand-in (a second declaration of PointWalkParams, cast from the base's pointer)
-struct ThrowingWalkerParams {
-	float speedUpStep;   // 0x00, the step up of the speed
-	float speedDownStep;   // 0x04, the step down
-	float unused_0x08;   // 0x08
-	float showDistance;   // 0x0C, the distance at which the model shows
-	float fadeDistance;   // 0x10, the distance at which it fades
-	float goneDistance;   // 0x14, the distance at which it is gone
-	float reachDistance;   // 0x18, the distance at which a point is reached
-	int   fastestTurn;   // 0x1C, the fastest turn
-	float unused_0x20;   // 0x20
-	int   turnStep;   // 0x24, the step of the turn
-	float unused_0x28;   // 0x28
-};
-
 // The timings and the range of the attack (0x24 bytes, g_shotRecord)
 struct ThrowingWalkerRecord {
 	int   rearmFrames_MAYBE;   // 0x00, frames of the countdown once the player is out of range

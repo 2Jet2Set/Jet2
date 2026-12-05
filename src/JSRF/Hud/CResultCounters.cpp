@@ -31,9 +31,9 @@ CResultCounters::CResultCounters(CActBase * parent, eACTID id, eACTFLAG flags, U
 	this->counter = 0;
 	this->count = 0;
 	for (int i=0;i<4;i++) {
-		RacePlayerState * state = (RacePlayerState *)g_lpActMan->GetAction((eACTID)(i+eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i+eACTID_SOMEPLAYERSTATE_MIN));
 		if (state != NULL) {
-			RacePlayer * player = (RacePlayer *)g_lpActMan->GetAction(state->playerId);
+			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
 				this->rows[this->count].character = player->charID;
 				switch (this->kind) {

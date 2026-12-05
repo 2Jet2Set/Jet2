@@ -47,7 +47,7 @@ void CPaintWalker_MAYBE::Settle_MAYBE() {
 			place.y += 10.0f;
 			g_pointRegistry.SetPointPosition(this->point, &place);
 		}
-		*(float *)&this->lastSpeed = this->owner->speed;
+		this->lastSpeed = this->owner->speed;
 	}
 }
 

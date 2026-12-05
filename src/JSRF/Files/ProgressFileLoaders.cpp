@@ -21,38 +21,34 @@ BOOL FileManager::methodReturnTrue(UINT id) {
 
 // Address: 0x00033810
 // Status: matching
-// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Check of the file type 27.
 BOOL FileManager::CheckFile27(UINT id) {
-	return this->file27Handles_MAYBE[1];
+	return this->file27Done;
 }
 
 // Address: 0x00033820
 // Status: matching
-// Quality: stand-in (the type's loaded flag is the second word of a member array)
-// Getter of the file type 27: its members, once it is set.
+// Getter of the file type 27: the address of its members, once it is set.
 void * FileManager::GetFile27(UINT id, UINT y, UINT z) {
-	if (this->file27Handles_MAYBE[1] != 0) {
-		return this->file27Handles_MAYBE;
+	if (this->file27Done) {
+		return &this->file27File;
 	}
 	return NULL;
 }
 
 // Address: 0x00033840
 // Status: matching
-// Quality: stand-in (the type's loaded flag is the second word of a member array)
 // Check of the file type 28.
 BOOL FileManager::CheckFile28(UINT id) {
-	return this->file28Handles_MAYBE[1];
+	return this->file28Done;
 }
 
 // Address: 0x00033850
 // Status: matching
-// Quality: stand-in (the type's loaded flag is the second word of a member array)
-// Getter of the file type 28: its members, once it is set.
+// Getter of the file type 28: the address of its members, once it is set.
 void * FileManager::GetFile28(UINT id, UINT y, UINT z) {
-	if (this->file28Handles_MAYBE[1] != 0) {
-		return this->file28Handles_MAYBE;
+	if (this->file28Done) {
+		return &this->file28File;
 	}
 	return NULL;
 }

@@ -1333,7 +1333,7 @@ void CGraffitiTagSelect::DrawTagList() {
 	LightSettings light;
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	if (menu->phase == 4) {
-		SampleCameraAnim((const CameraBlock *)menu->cameraDat0, (CameraAnim *)menu->cameraDat1, menu->cameraFrame, &camera);
+		SampleCameraAnim(menu->cameraDat0, menu->cameraDat1, menu->cameraFrame, &camera);
 		g_pMGameGLInterface->SetProjection(camera.fov, camera.nearZ, camera.farZ);
 		LookAt(&camera.position.x, &camera.direction.x, camera.roll);
 	}

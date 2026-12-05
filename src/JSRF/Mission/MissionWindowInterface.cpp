@@ -38,7 +38,7 @@ void __cdecl SetWindowParts(UINT ActID, UINT mask, int make) {
 // Sets (on != 0) or clears the state of the window, with the entry (below 0x17: the
 // window itself, otherwise through SetWindowParts and bit 0x80000), and tells the window about
 // the flags 0x20000000 and 0x10000000 of its word at 0x1700.
-void __cdecl SetWindowEffectState(UINT ActID, UINT entry, int point, int on) {
+void __cdecl SetWindowEffectState(UINT ActID, UINT entry, D3DVECTOR * point, int on) {
 	if (ActID >= 0x115E && ActID <= 0x1162) {
 		CMissionWindow * window = (CMissionWindow *)g_lpActMan->GetAction((eACTID)ActID);
 		if (on != 0) {
@@ -68,7 +68,7 @@ void __cdecl SetWindowEffectState(UINT ActID, UINT entry, int point, int on) {
 
 // Address: 0x00106D00
 // Status: matching
-void __cdecl SetWindowEffectPart(UINT ActID, int point, int on) {
+void __cdecl SetWindowEffectPart(UINT ActID, D3DVECTOR * point, int on) {
 	if (ActID >= 0x115E && ActID <= 0x1162) {
 		CMissionWindow * window = (CMissionWindow *)g_lpActMan->GetAction((eACTID)ActID);
 		if (window != NULL) {
@@ -229,13 +229,13 @@ void __cdecl UpdatePlayerWindowSprite(UINT playerId, UINT key, UINT operation) {
 // Address: 0x001070A0
 // Status: matching
 // The same four calls as UpdatePlayerWindowSprite, with a point given by the caller and the flag set.
-void __cdecl UpdateWindowSprite(UINT ActID, UINT key, int point, UINT operation) {
+void __cdecl UpdateWindowSprite(UINT ActID, UINT key, D3DVECTOR * point, UINT operation) {
 	if (ActID >= 0x115E && ActID <= 0x1162) {
 		CMissionWindow * window = (CMissionWindow *)g_lpActMan->GetAction((eACTID)ActID);
 		if (window != NULL) {
 			switch (operation) {
 			case 0:
-				window->AddSprite(key, (D3DVECTOR *)point, TRUE);
+				window->AddSprite(key, point, TRUE);
 				break;
 			case 1:
 				window->SetSpriteSpeed(key, TRUE, TRUE);

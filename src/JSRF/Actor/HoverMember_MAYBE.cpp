@@ -71,7 +71,7 @@ int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000F5E70
 // Status: matching
-// Quality: stand-in (the sphere copied through a D3DVECTOR4 cast, and the shadow model read through pointer casts)
+// Quality: stand-in (the shadow model read through pointer casts)
 CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags, HoverRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	switch (lpParent->kind) {
@@ -100,7 +100,7 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 	this->blendFromFrame = 0.0f;
 	this->state = 0;
 	this->flags = 0x101;
-	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
+	this->sphere = this->model->secondMesh->sphere;
 	this->currentPose = NewAnimation(this->file->entries[0], 1);
 	this->secondPose = NewAnimation(this->file->entries[0], 1);
 	this->savedPose = NewAnimation(this->file->entries[0], 1);
@@ -216,8 +216,8 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8:
 		if (this->pointHeld != 0) {
@@ -231,7 +231,7 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 		}
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre,
+		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
 			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance_MAYBE);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
@@ -279,13 +279,13 @@ void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
 	case 7:
-		TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
-		this->m_fZ = this->sphereCentre.z;
+		TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
+		this->m_fZ = this->sphere.z;
 		break;
 	case 8:
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
-		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre,
+		this->visibility = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere,
 			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance_MAYBE);
 		if (this->visibility == 0) {
 			PopMatrix();
@@ -375,7 +375,7 @@ void CHoverMember_MAYBE::State0() {
 // Slot 17: back to rest once the hidden object is out of reach.
 void CHoverMember_MAYBE::State1() {
 	if (this->flags & 0x100) {
-		if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphereCentre, *(UINT *)&this->config->hideDistance_MAYBE)) {
+		if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphere, *(UINT *)&this->config->hideDistance_MAYBE)) {
 			this->flags &= ~0x101;
 			if (this->point != -1) {
 				g_pointRegistry.SetPointEnabled(this->point, TRUE);

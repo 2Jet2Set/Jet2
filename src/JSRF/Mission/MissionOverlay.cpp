@@ -209,13 +209,12 @@ void CMissionOverlay::AddPoint(UINT kind, D3DVECTOR * position) {
 
 // Address: 0x000FF100
 // Status: matching
-// Quality: stand-in (the mission and its bin reached through padded view structs)
 // With one controller, sets the globals of the players from the vs. settings
 // of the mission: kind 4 or 7 of the first word of the block FillPauseSummary fills.
 // Does not read this.
 void CMissionOverlay::SetPlayerGlobals() {
-	CMissionView * mission = (CMissionView *)g_lpActMan->GetAction(eACTID_MISSION);
-	if (mission != NULL && mission->missionBin->multipleControllers == 0) {
+	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
+	if (mission != NULL && mission->layout->multipleControllers == 0) {
 		MissionStats out;
 		FillPauseSummary(&out);
 		if (out.pauseOptions != NULL) {

@@ -21,7 +21,6 @@ static ColliderSphere g_objectiveSphere = { g_objectiveSphereParts, 2, { 0.0f, 9
 
 // Address: 0x000E7A60
 // Status: matching
-// Quality: stand-in (a member written through a cast to D3DVECTOR4)
 CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, ObjectiveMember * record, UINT index)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -31,7 +30,7 @@ CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG F
 	this->index = index;
 	ObjectiveFile * file = (ObjectiveFile *)FileGet(eFILETYPE_ENEMY, 0xF, 0, 0);
 	this->model = (EnemyModel *)file->models[0];
-	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
+	this->sphere = this->model->secondMesh->sphere;
 	if (!(record->flags & 1)) {
 		this->animation = file->animations[0];
 	} else {
@@ -117,8 +116,8 @@ void CObjectiveTarget::DrawMember() {
 		this->releasePoint_MAYBE = 0;
 	}
 	g_missionGeometry->UpdatePointSprite(this->pointId);
-	TransformVertex(&this->sphereCentre.x, &this->model->secondMesh->sphere.x);
-	int fade = g_missionGeometry->GetVisibility((FadeObject *)this->model, (D3DVECTOR4 *)&this->sphereCentre, 100.0f, 300.0f, 500.0f);
+	TransformVertex(&this->sphere.x, &this->model->secondMesh->sphere.x);
+	int fade = g_missionGeometry->GetVisibility((FadeObject *)this->model, &this->sphere, 100.0f, 300.0f, 500.0f);
 	if (fade == 0) {
 		return;
 	}
@@ -143,7 +142,7 @@ void CObjectiveTarget::DrawMember() {
 // Quality: stand-in (a float is written as its bit pattern)
 // State 0: waits until the player is near.
 void CObjectiveTarget::State0() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphereCentre, 0x43FA0000)) {
+	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphere, 0x43FA0000)) {
 		this->flags &= ~0x100;
 		if (this->pointId != -1) {
 			g_pointRegistry.SetPointEnabled(this->pointId, TRUE);

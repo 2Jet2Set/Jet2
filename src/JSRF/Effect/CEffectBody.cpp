@@ -321,7 +321,7 @@ void CEffectBody::LateUpdate_MAYBE() {
 		for (UINT i = 0; i < 4; i++) {
 			UINT * tag = &this->tags[i];
 			if (*tag != -1) {
-				if (g_missionGeometry->UpdateTag(tag, (float *)&this->tagWords[i], (float *)&tag[4])) {
+				if (g_missionGeometry->UpdateTag(tag, &this->tagWords[i], (float *)&tag[4])) {
 					this->model->LoadMeshMatrix(g_tagParts[i]);
 					TransformVertex(&place.x, &v[i].x);
 					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -365,13 +365,13 @@ void CEffectBody::Draw(unsigned phase) {
 		float scale = this->scales[0] + this->scales[0];
 		if (!(this->owner->flags & 0x2000)) {
 			this->model2->tagGlowFrom_MAYBE = scale;
-			this->model2->poseWords[0] = this->tagWords[0];
+			this->model2->tagPaint[0] = this->tagWords[0];
 			this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
-			this->model2->poseWords[1] = this->tagWords[1];
+			this->model2->tagPaint[1] = this->tagWords[1];
 			this->model2->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
-			this->model2->poseWords[2] = this->tagWords[2];
+			this->model2->tagPaint[2] = this->tagWords[2];
 			this->model2->tagGlowLast_MAYBE = this->scales[3] + this->scales[3];
-			this->model2->poseWords[3] = this->tagWords[3];
+			this->model2->tagPaint[3] = this->tagWords[3];
 			this->model->Draw(this->pose, 0.0f);
 			this->model2->Draw(this->pose2, 0.0f);
 			PushMatrix();
@@ -390,13 +390,13 @@ void CEffectBody::Draw(unsigned phase) {
 			return;
 		}
 		this->model3->tagGlowFrom_MAYBE = scale;
-		this->model3->poseWords[0] = this->tagWords[0];
+		this->model3->tagPaint[0] = this->tagWords[0];
 		this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
-		this->model3->poseWords[1] = this->tagWords[1];
+		this->model3->tagPaint[1] = this->tagWords[1];
 		this->model3->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
-		this->model3->poseWords[2] = this->tagWords[2];
+		this->model3->tagPaint[2] = this->tagWords[2];
 		this->model3->tagGlowLast_MAYBE = this->scales[3] + this->scales[3];
-		this->model3->poseWords[3] = this->tagWords[3];
+		this->model3->tagPaint[3] = this->tagWords[3];
 		this->model->Draw(this->animations->entries[0x14], 0.0f);
 		this->model3->Draw(this->animations->entries[0x15], 0.0f);
 	}
@@ -410,25 +410,25 @@ void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 		float scale = this->scales[0] + this->scales[0];
 		if (!(this->owner->flags & 0x2000)) {
 			this->model2->tagGlowFrom_MAYBE = scale;
-			this->model2->poseWords[0] = this->tagWords[0];
+			this->model2->tagPaint[0] = this->tagWords[0];
 			this->model2->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
-			this->model2->poseWords[1] = this->tagWords[1];
+			this->model2->tagPaint[1] = this->tagWords[1];
 			this->model2->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
-			this->model2->poseWords[2] = this->tagWords[2];
+			this->model2->tagPaint[2] = this->tagWords[2];
 			this->model2->tagGlowLast_MAYBE = this->scales[3] + this->scales[3];
-			this->model2->poseWords[3] = this->tagWords[3];
+			this->model2->tagPaint[3] = this->tagWords[3];
 			this->model->Draw(this->pose, 0.0f);
 			this->model2->Draw(0, 0);
 			return;
 		}
 		this->model3->tagGlowFrom_MAYBE = scale;
-		this->model3->poseWords[0] = this->tagWords[0];
+		this->model3->tagPaint[0] = this->tagWords[0];
 		this->model3->tagGlowMid_MAYBE = this->scales[1] + this->scales[1];
-		this->model3->poseWords[1] = this->tagWords[1];
+		this->model3->tagPaint[1] = this->tagWords[1];
 		this->model3->tagGlowTo_MAYBE = this->scales[2] + this->scales[2];
-		this->model3->poseWords[2] = this->tagWords[2];
+		this->model3->tagPaint[2] = this->tagWords[2];
 		this->model3->tagGlowLast_MAYBE = this->scales[3] + this->scales[3];
-		this->model3->poseWords[3] = this->tagWords[3];
+		this->model3->tagPaint[3] = this->tagWords[3];
 		this->model->Draw(this->animations->entries[0x14], 0.0f);
 		this->model3->Draw(this->animations->entries[0x15], 0.0f);
 	}
@@ -599,9 +599,9 @@ CEffectBody::CEffectBody(CFlock * owner) {
 	memset(this->trailEffects, 0, sizeof(this->trailEffects));
 	memset(this->tagEffects, 0, sizeof(this->tagEffects));
 	this->trailStopped = 0;
-	this->model = (EffectBodyModel *)file->models[0];
-	this->model2 = (EffectBodyModel *)file->models[1];
-	this->model3 = (EffectBodyModel *)file->models[4];
+	this->model = file->models[0];
+	this->model2 = file->models[1];
+	this->model3 = file->models[4];
 	this->animations = file->animations;
 	memset(this->clips, 0, sizeof(this->clips));
 	memset(this->clips2, 0, sizeof(this->clips2));

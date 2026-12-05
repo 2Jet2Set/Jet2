@@ -192,13 +192,12 @@ BOOL CFlock::IsSoundHandlePlaying(int handle) {
 
 // Address: 0x000C5B90
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Whether a point is inside the quadrilateral of the region (four corners of
 // three floats each, turned by the heading of the object around the object):
 // the three cross products of the corners seen from the point (the Y of the
 // product) of one of its two triangles all have one sign.
 BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
-	float * region = (float *)this->region;
+	MissionRegion * region = this->region;
 	D3DVECTOR corners[3];
 	D3DVECTOR products[3];
 	D3DVECTOR transformed[4];
@@ -208,10 +207,10 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->angles.y);
-	TransformVertex(&transformed[0].x, region);
-	TransformVertex(&transformed[1].x, region + 3);
-	TransformVertex(&transformed[2].x, region + 6);
-	TransformVertex(&transformed[3].x, region + 9);
+	TransformVertex(&transformed[0].x, &region->corners[0].x);
+	TransformVertex(&transformed[1].x, &region->corners[1].x);
+	TransformVertex(&transformed[2].x, &region->corners[2].x);
+	TransformVertex(&transformed[3].x, &region->corners[3].x);
 	PopMatrix();
 	corners[0].x = transformed[0].x - point->x;
 	corners[0].z = transformed[0].z - point->z;
@@ -239,32 +238,31 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 
 // Address: 0x000C5DB0
 // Status: matching
-// Quality: stand-in (the region held as an int and read through float and int casts)
 // Whether a point is in the circle of the region (its radius is the second
 // float) and no further from the heading of the object than the angle in the
 // first word.
 BOOL CFlock::IsInSectorRegion(D3DVECTOR * point) {
-	float * region = (float *)this->region;
+	MissionRegion * region = this->region;
 	D3DVECTOR direction;
 	D3DVECTOR delta;
 	delta.x = point->x - this->position.x;
 	delta.y = 0.0f;
 	delta.z = point->z - this->position.z;
-	if (delta.z * delta.z + delta.x * delta.x > region[1] * region[1]) {
+	if (delta.z * delta.z + delta.x * delta.x > region->sector.radius * region->sector.radius) {
 		return FALSE;
 	}
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &direction.x);
-	return *(int *)region >= g_missionGeometry->AngleBetween(&delta, &direction);
+	return region->sector.angle >= g_missionGeometry->AngleBetween(&delta, &direction);
 }
 
 // Address: 0x000C5E50
 // Status: matching
 // Whether a point is in the circle of the region around the object.
 BOOL CFlock::IsInCircleRegion(D3DVECTOR * point) {
-	float * region = (float *)this->region;
+	MissionRegion * region = this->region;
 	float dx = point->x - this->position.x;
 	float dz = point->z - this->position.z;
-	if (dz * dz + dx * dx > region[0] * region[0]) {
+	if (dz * dz + dx * dx > region->radius * region->radius) {
 		return FALSE;
 	}
 	return TRUE;
@@ -451,35 +449,35 @@ BOOL CFlock::HasCrossedRegion(D3DVECTOR * point) {
 	D3DVECTOR movement[2];
 	movement[0] = g_missionPlayer->prevPosition;
 	movement[1] = *point;
-	float * region = (float *)this->region;
-	if (this->IntersectLines(&crossing, &movement[0].x, region)) {
-		if (region[0] < region[3]) {
-			if (crossing.x < region[0]) {
+	MissionRegion * region = this->region;
+	if (this->IntersectLines(&crossing, &movement[0].x, &region->segment[0].x)) {
+		if (region->segment[0].x < region->segment[1].x) {
+			if (crossing.x < region->segment[0].x) {
 				return FALSE;
 			}
-			if (region[3] < crossing.x) {
+			if (region->segment[1].x < crossing.x) {
 				return FALSE;
 			}
 		} else {
-			if (crossing.x < region[3]) {
+			if (crossing.x < region->segment[1].x) {
 				return FALSE;
 			}
-			if (region[0] < crossing.x) {
+			if (region->segment[0].x < crossing.x) {
 				return FALSE;
 			}
 		}
-		if (region[2] < region[5]) {
-			if (crossing.z < region[2]) {
+		if (region->segment[0].z < region->segment[1].z) {
+			if (crossing.z < region->segment[0].z) {
 				return FALSE;
 			}
-			if (region[5] < crossing.z) {
+			if (region->segment[1].z < crossing.z) {
 				return FALSE;
 			}
 		} else {
-			if (crossing.z < region[5]) {
+			if (crossing.z < region->segment[1].z) {
 				return FALSE;
 			}
-			if (region[2] < crossing.z) {
+			if (region->segment[0].z < crossing.z) {
 				return FALSE;
 			}
 		}
@@ -531,37 +529,37 @@ BOOL CFlock::HasCrossedRegionOneWay(D3DVECTOR * point) {
 	D3DVECTOR movement[2];
 	movement[0] = g_missionPlayer->prevPosition;
 	movement[1] = *point;
-	float * region = (float *)this->region;
-	if (!this->IntersectLines(&crossing, &movement[0].x, region)) {
+	MissionRegion * region = this->region;
+	if (!this->IntersectLines(&crossing, &movement[0].x, &region->segment[0].x)) {
 		return FALSE;
 	}
-	if (region[0] < region[3]) {
-		if (crossing.x < region[0]) {
+	if (region->segment[0].x < region->segment[1].x) {
+		if (crossing.x < region->segment[0].x) {
 			return FALSE;
 		}
-		if (region[3] < crossing.x) {
+		if (region->segment[1].x < crossing.x) {
 			return FALSE;
 		}
 	} else {
-		if (crossing.x < region[3]) {
+		if (crossing.x < region->segment[1].x) {
 			return FALSE;
 		}
-		if (region[0] < crossing.x) {
+		if (region->segment[0].x < crossing.x) {
 			return FALSE;
 		}
 	}
-	if (region[2] < region[5]) {
-		if (crossing.z < region[2]) {
+	if (region->segment[0].z < region->segment[1].z) {
+		if (crossing.z < region->segment[0].z) {
 			return FALSE;
 		}
-		if (region[5] < crossing.z) {
+		if (region->segment[1].z < crossing.z) {
 			return FALSE;
 		}
 	} else {
-		if (crossing.z < region[5]) {
+		if (crossing.z < region->segment[1].z) {
 			return FALSE;
 		}
-		if (region[2] < crossing.z) {
+		if (region->segment[0].z < crossing.z) {
 			return FALSE;
 		}
 	}
@@ -595,9 +593,9 @@ BOOL CFlock::HasCrossedRegionOneWay(D3DVECTOR * point) {
 			return FALSE;
 		}
 	}
-	regionDirection.x = region[3] - region[0];
+	regionDirection.x = region->segment[1].x - region->segment[0].x;
 	regionDirection.y = 0.0f;
-	regionDirection.z = region[5] - region[2];
+	regionDirection.z = region->segment[1].z - region->segment[0].z;
 	movementDirection.x = movement[1].x - movement[0].x;
 	movementDirection.y = 0.0f;
 	movementDirection.z = movement[1].z - movement[0].z;

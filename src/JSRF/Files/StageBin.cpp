@@ -299,10 +299,10 @@ void CStageRegions::UpdateVisibleRegions(D3DVECTOR * position) {
 		return;
 	}
 	for (UINT i = 0; i < this->visuals->count; i++) {
-		if (someVecsDirectionCheck(position, (D3DVECTOR *)(&((StageVisual *)this->visuals->regions.p)[i]))) {
+		if (someVecsDirectionCheck(position, ((StageVisual *)this->visuals->regions.p)[i].bounds)) {
 			UINT j;
 			for (j = 0; j < ((StageVisual *)this->visuals->regions.p)[i].subCount; j++) {
-				if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)((StageVisual *)this->visuals->regions.p)[i].subs.p)[j])) {
+				if (someVecsDirectionCheck(position, ((StageSubRegion *)((StageVisual *)this->visuals->regions.p)[i].subs.p)[j].bounds)) {
 					break;
 				}
 			}
@@ -328,9 +328,9 @@ int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 	if (this->visuals != NULL) {
 		UINT j;
 		if (hint >= 0 && hint < (int)this->visuals->count &&
-		    someVecsDirectionCheck(position, (D3DVECTOR *)(&REGIONS(this->visuals)[hint]))) {
+		    someVecsDirectionCheck(position, REGIONS(this->visuals)[hint].bounds)) {
 			for (j = 0; j < REGIONS(this->visuals)[hint].subCount; j++) {
-				if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)REGIONS(this->visuals)[hint].subs.p)[j])) {
+				if (someVecsDirectionCheck(position, ((StageSubRegion *)REGIONS(this->visuals)[hint].subs.p)[j].bounds)) {
 					break;
 				}
 			}
@@ -339,9 +339,9 @@ int CStageRegions::FindRegion(D3DVECTOR * position, int hint) {
 			}
 		}
 		for (UINT i = 0; i < this->visuals->count; i++) {
-			if (someVecsDirectionCheck(position, (D3DVECTOR *)(&REGIONS(this->visuals)[i]))) {
+			if (someVecsDirectionCheck(position, REGIONS(this->visuals)[i].bounds)) {
 				for (j = 0; j < REGIONS(this->visuals)[i].subCount; j++) {
-					if (someVecsDirectionCheck(position, (D3DVECTOR *)&((StageSubRegion *)REGIONS(this->visuals)[i].subs.p)[j])) {
+					if (someVecsDirectionCheck(position, ((StageSubRegion *)REGIONS(this->visuals)[i].subs.p)[j].bounds)) {
 						break;
 					}
 				}

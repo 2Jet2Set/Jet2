@@ -46,7 +46,6 @@ static D3DVECTOR g_markQueryOffsets[4] = {
 
 // Address: 0x000ECB50
 // Status: matching
-// Quality: stand-in (the sphere centre is written through a D3DVECTOR4 cast)
 CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD * record_MAYBE)
 	: CActBase(lpParent, ActID, Flags), CSpray(1) {
 	SprayMemberFile * file = (SprayMemberFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
@@ -59,7 +58,7 @@ CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DW
 	this->flags = 0;
 	this->state = 0;
 	this->counter = 0;
-	*(D3DVECTOR4 *)&this->sphereCentre = this->model->secondMesh->sphere;
+	this->sphere = this->model->secondMesh->sphere;
 	this->index = 0;
 	this->animation = this->file->entries[8];
 	this->animation2 = NULL;
@@ -206,8 +205,8 @@ void CSprayMember::DrawListDefault(unsigned phase) {
 		Progress * model = this->model;
 		model->Animate(this->pose, 0.0f);
 		model->LoadMeshMatrix(0);
-		TransformVertex(&this->sphereCentre.x, &this->models[0]->secondMesh->sphere.x);
-		if (this->sphereCentre.z < 600.0f) {
+		TransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);
+		if (this->sphere.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {
 			model->flags &= ~0x10;
@@ -243,7 +242,7 @@ void CSprayMember::DrawListDefault(unsigned phase) {
 		}
 		break;
 	case 0xC:
-		this->m_fZ = this->sphereCentre.z;
+		this->m_fZ = this->sphere.z;
 		break;
 	case 0x11:
 	case 0x12:
@@ -260,8 +259,8 @@ void CSprayMember::DrawListFreezeCam(unsigned phase) {
 		Progress * model = this->model;
 		model->Animate(this->pose, 0.0f);
 		model->LoadMeshMatrix(0);
-		TransformVertex(&this->sphereCentre.x, &this->models[0]->secondMesh->sphere.x);
-		if (this->sphereCentre.z < 600.0f) {
+		TransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);
+		if (this->sphere.z < 600.0f) {
 			model->flags |= 0x10;
 		} else {
 			model->flags &= ~0x10;
@@ -289,7 +288,7 @@ void CSprayMember::DrawListFreezeCam(unsigned phase) {
 		}
 		break;
 	case 7:
-		this->m_fZ = this->sphereCentre.z;
+		this->m_fZ = this->sphere.z;
 		break;
 	case 0x11:
 	case 0x12:

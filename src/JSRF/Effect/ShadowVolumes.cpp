@@ -50,7 +50,6 @@ static ScreenVertex g_darkenScreenCorners[4] = {
 
 // Address: 0x000E5030
 // Status: matching
-// Quality: stand-in (the node's containing object found by subtracting a raw 0x44)
 // Draw hook for the pass 10: darkens the screen with stencil volumes of the
 // objects of the owner.
 void CShadowVolumes::Draw(unsigned phase) {
@@ -58,7 +57,7 @@ void CShadowVolumes::Draw(unsigned phase) {
 		this->buffer->SetScale(1.0f, 1.0f);
 		this->buffer->AppendQuads(g_darkenScreenCorners, 1, 0);
 		CPathNode * first = this->owner->first;
-		ShadowObject * node = first ? (ShadowObject *)((BYTE *)first - 0x44) : NULL;
+		CPathThrower_MAYBE * node = static_cast<CPathThrower_MAYBE *>(first);
 		CActBase * player = g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 		BOOL blend = g_alphaBlendEnabled;
 		if (g_lighting != 0) {
@@ -80,16 +79,16 @@ void CShadowVolumes::Draw(unsigned phase) {
 				g_pMGameGLInterface->SetDepthFunc(0x206);
 				PushMatrix();
 				LoadMatrix(node->matrix);
-				ScaleZ(node->scale);
+				ScaleZ(node->length);
 				g_pMGameGLInterface->SetCullMode(2);
 				g_pMGameGLInterface->setStencilSettings(0x1E02, 0x207, 1);
-				node->body->model->Draw(0, 0);
+				node->models[3]->Draw(0, 0);
 				g_pMGameGLInterface->SetCullMode(1);
 				g_pMGameGLInterface->setStencilSettings(0x1E03, 0x207, 1);
-				node->body->model->Draw(0, 0);
+				node->models[3]->Draw(0, 0);
 				PopMatrix();
-				if (node->kind == 2) {
-					TransformNormal(&light.lightDirection2.x, &node->direction.x);
+				if (node->state == 2) {
+					TransformNormal(&light.lightDirection2.x, &node->normal.x);
 					g_lightStack.SetPart(&light);
 					g_lightStack.ApplyPartLights(TRUE);
 					g_pMGameGLInterface->SetCullMode(2);
@@ -107,7 +106,7 @@ void CShadowVolumes::Draw(unsigned phase) {
 			if (node->next == 0) {
 				break;
 			}
-			node = (ShadowObject *)(node->next - 0x44);
+			node = static_cast<CPathThrower_MAYBE *>(node->next);
 		}
 		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 		g_pMGameGLInterface->SetDepthWriteEnable(1);

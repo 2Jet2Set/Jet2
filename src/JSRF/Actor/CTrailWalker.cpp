@@ -742,13 +742,13 @@ void CTrailWalker::AdvanceStage() {
 
 // Address: 0x000D3B30
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point, the waypoint reached by a raw stride of 0x18, and the target assigned by a comma expression inside the condition only for the register its address forms in)
+// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point, and the target assigned by a comma expression inside the condition only for the register its address forms in)
 // The target is assigned inside the condition: a plain argument expression or a
 // local initialized up front forms the address in edx, not eax.
 void CTrailWalker::WaitForTurn() {
 	D3DVECTOR * target;
 	if (*(int *)&this->points[0].y == 1
-	    || (target = (D3DVECTOR *)(this->waypoints + this->waypointIndex * 0x18), this->TurnTo(target, 0x222))) {
+	    || (target = &this->waypoints[this->waypointIndex].position, this->TurnTo(target, 0x222))) {
 		this->state = STATE_START_TRAIL;
 		this->motion = MOTION_BEFORE_TRAIL;
 	}
@@ -780,9 +780,9 @@ void CTrailWalker::StartTrail() {
 
 // Address: 0x000D3C50
 // Status: matching
-// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point, and the waypoint reached by a raw stride of 0x18)
+// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point)
 void CTrailWalker::ExtendTrail() {
-	D3DVECTOR * target = (D3DVECTOR *)(this->waypoints + this->waypointIndex * 0x18);
+	D3DVECTOR * target = &this->waypoints[this->waypointIndex].position;
 	CFlock * owner = this->owner;
 	if (!(owner->flags & 0x4000000)) {
 		switch (this->AddTrailPoint(target, 0)) {
@@ -1497,7 +1497,7 @@ void __cdecl MakeComponent(CFlock * object, MissionRecord * record) {
 	CTrailWalker * machine = new CTrailWalker(object);
 	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 0x100);
 	machine->owner = object;
-	machine->waypoints = (DWORD)record->data;
+	machine->waypoints = (WalkPoint *)record->data;
 	machine->waypointCount = record->count;
 	object->walker = (CMissionMachine_MAYBE *)machine;
 	object->callback = RequestEventSound;

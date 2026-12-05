@@ -85,7 +85,7 @@ int CPlayer::BumpOffRail() {
 }
 
 // Changes the forward speed by a step that depends on the boost and on the
-// contact angle slopeAngle (steps and limits from the SpeedParams block at params):
+// contact angle slopeAngle (steps and limits from params):
 // with a boost the step is six times downAccel towards the boost speed; below
 // -slopeLimit and above slopeLimit the step grows with the angle up to
 // downFullSlope and upFullSlope;
@@ -96,15 +96,14 @@ int CPlayer::BumpOffRail() {
 // that order keeps the local in memory as the original does.
 // Address: 0x00097DC0
 // Status: matching
-// Quality: stand-in (the SpeedParams view cast over params)
 void CPlayer::ChangeSpeed() {
 	float limit;
 	float step;
 	if (this->boostTimer > 0) {
-		step = SPEEDP(this)->downAccel * 6.0f;
+		step = this->params->downAccel * 6.0f;
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
-		SpeedParams * params = SPEEDP(this);
+		PlayerParams * params = this->params;
 		int contact = this->slopeAngle;
 		if (contact < -params->slopeLimit) {
 			if (contact < -params->downFullSlope) {
@@ -321,8 +320,8 @@ int CPlayer::UpdateGrind() {
 	if (turn < 0) {
 		turn = -turn;
 	}
-	if (turn > SPEEDP(this)->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > 0.9259259f && StateInSomeRange() == 0) {
-		this->speedForwards -= SPEEDP(this)->turnBrakeStep;
+	if (turn > this->params->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > 0.9259259f && StateInSomeRange() == 0) {
+		this->speedForwards -= this->params->turnBrakeStep;
 		this->grindBraking = 1;
 		this->grindBraked = 1;
 		if (this->trickBoostFrames > 0) {
