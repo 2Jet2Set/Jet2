@@ -353,7 +353,7 @@ void CRoboyMenuFull::FillMusicItems() {
 
 // Address: 0x000756E0
 // Status: matching
-// Quality: stand-in (a copy of this in a local is used for the items and this for the file; the last run is indexed through a pointer sum)
+// Quality: stand-in (a copy of this in a local is used for the items and this for the file)
 // Items of page 6 and pages 8 to 11 (only in chapter 9): one flag per stage
 // for "all souls held", then the four pages from the four runs of file
 // records; an item whose stage is complete is enabled and enables item 5 of
@@ -417,11 +417,11 @@ void CRoboyMenuFull::FillStageItems() {
 			}
 		}
 		for (i = 0; i < 7; i++) {
-			self->items[11][i].id = (this->file + 32)[i].stageIndex;
-			self->items[11][i].page = (this->file + 32)[i].page;
+			self->items[11][i].id = this->file[i + 32].stageIndex;
+			self->items[11][i].page = this->file[i + 32].page;
 			self->items[11][i].enabled = FALSE;
-			self->items[11][i].value = (this->file + 32)[i].value;
-			if (complete[(this->file + 32)[i].stageIndex] == TRUE) {
+			self->items[11][i].value = this->file[i + 32].value;
+			if (complete[this->file[i + 32].stageIndex] == TRUE) {
 				self->items[11][i].enabled = TRUE;
 				self->items[0][5].enabled = TRUE;
 				self->items[6][3].enabled = TRUE;

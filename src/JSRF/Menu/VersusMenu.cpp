@@ -11,7 +11,6 @@ CVersusTagSelect (the tags), resets the lighting and sets the default tags of th
 
 // Address: 0x00137570
 // Status: matching
-// Quality: stand-in (the loop over the default tags is written as a walked pointer and a countdown)
 CVersusMenu::CVersusMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x200);
@@ -40,19 +39,11 @@ CVersusMenu::CVersusMenu(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	this->shownPage = 0;
 	this->previousPage = 0;
 	this->requestedPage = 0;
-	DWORD player = 0;
-	DWORD * tag = g_dwDefaultVsTagIDs;
-	int remaining = 4;
-	do {
-		UINT type = 0;
-		do {
-			g_SaveData.SetSelectedTag(player, (eTAGTYPE)type, *tag, 1);
-			type++;
-			tag++;
-		} while (type < 5);
-		player++;
-		remaining--;
-	} while (remaining != 0);
+	for (DWORD player = 0; player < 4; player++) {
+		for (UINT type = 0; type < 5; type++) {
+			g_SaveData.SetSelectedTag(player, (eTAGTYPE)type, g_dwDefaultVsTagIDs[player * 5 + type], 1);
+		}
+	}
 }
 
 // Address: 0x00137930
@@ -90,7 +81,6 @@ void CVersusMenu::Exec0Default() {
 
 // Address: 0x001377C0
 // Status: matching
-// Quality: stand-in (the loops over the players walk a pointer and the global's number by hand)
 // When the menu is left from the pages 5 and 6 (global 0x1BA), puts the characters of the players that picked
 // one (non-negative) in the first places of the character globals 13-16 and clears the others.
 CVersusMenu::~CVersusMenu() {

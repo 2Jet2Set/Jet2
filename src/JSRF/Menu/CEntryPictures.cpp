@@ -18,7 +18,6 @@ int rint(float x);
 
 // Address: 0x00109900
 // Status: matching
-// Quality: stand-in (the last loop is a down-counter beside a walking pointer)
 // Loads the twelve entry models and clears flag 8. Every texture of every mesh
 // gets colour 0xFFFFFF through the graphics interface. Selectors 12 and the player
 // index come from the owning window.
@@ -50,13 +49,12 @@ CEntryPictures::CEntryPictures(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	this->models[11] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x47);
 	this->models[8] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x45);
 	this->models[9] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x46);
-	Progress ** model = this->models;
-	for (int count = 12; count != 0; count--, model++) {
-		if (*model != NULL) {
-			(*model)->flags &= ~8;
-			for (UINT i = 0; i < (*model)->matrixCount; i++) {
-				for (UINT j = 0; j < (*model)->meshes[i].partCount; j++) {
-					g_pMGameGLInterface->SetMaterialPart((*model)->meshes[i].parts[j].texture, 4, 0xFFFFFF);
+	for (UINT n = 0; n < 12; n++) {
+		if (this->models[n] != NULL) {
+			this->models[n]->flags &= ~8;
+			for (UINT i = 0; i < this->models[n]->matrixCount; i++) {
+				for (UINT j = 0; j < this->models[n]->meshes[i].partCount; j++) {
+					g_pMGameGLInterface->SetMaterialPart(this->models[n]->meshes[i].parts[j].texture, 4, 0xFFFFFF);
 				}
 			}
 		}
@@ -169,7 +167,6 @@ CEntryPictures::~CEntryPictures() {
 
 // Address: 0x00109B70
 // Status: matching
-// Quality: stand-in (the screen offset is read by byte offset from the second column of a table of another shape)
 // Passes 0, 3, 5 and 8 draw the models of the entry, while the owner shows its window (bit
 // 0x8000000 of its word at 0x16AC): the last one (0x70) and the one in turn, each tinted by its
 // alpha and scaled around its own origin, and in states 3 and 4 a second, bigger and fainter
@@ -201,7 +198,7 @@ void CEntryPictures::DrawListDefault(unsigned phase) {
 			g_lightStack.SetPart(&light);
 			g_lightStack.ApplyPartLights(FALSE);
 			if (this->scale > 1.0f) {
-				SetTranslateTransformedCoord((float *)((BYTE *)g_textRowYs_MAYBE + 0x74 + (this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4) * 12));
+				SetTranslateTransformedCoord(&g_textRowPositions_MAYBE[15][0] + (this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4) * 3);
 			}
 			if (this->current >= 0 || this->state == 8) {
 				if (this->models[11] != NULL) {

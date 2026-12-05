@@ -129,14 +129,11 @@ void CVersusModeSelect::MergePadButtons() {
 
 // Address: 0x00138070
 // Status: matching
-// Quality: stand-in (the quads are walked with a pointer and a countdown)
 // Makes the 0x3A quad objects, once.
 void CVersusModeSelect::MakeButtonQuads() {
 	if (this->created == 0) {
-		CQuadBatch ** out = this->quads;
-		for (int i = 0x3A; i != 0; i--) {
-			g_drawFactory->createChild(1, 0, (CQuadBatch * *)out);
-			out++;
+		for (int i = 0; i < 0x3A; i++) {
+			g_drawFactory->createChild(1, 0, (CQuadBatch * *)&this->quads[i]);
 		}
 		this->created = 1;
 	}
@@ -144,16 +141,13 @@ void CVersusModeSelect::MakeButtonQuads() {
 
 // Address: 0x001380C0
 // Status: matching
-// Quality: stand-in (the quads are walked with a pointer and a countdown)
 // Releases them.
 void CVersusModeSelect::ReleaseButtonQuads() {
-	CQuadBatch ** p = this->quads;
-	for (int i = 0x3A; i != 0; i--) {
-		if (*p != NULL) {
-			(*p)->Release();
-			*p = NULL;
+	for (int i = 0; i < 0x3A; i++) {
+		if (this->quads[i] != NULL) {
+			this->quads[i]->Release();
+			this->quads[i] = NULL;
 		}
-		p++;
 	}
 	this->created = 0;
 }
@@ -692,13 +686,12 @@ void CVersusModeSelect::DrawBackdrop(float z) {
 
 // Address: 0x00138C80
 // Status: matching
-// Quality: stand-in (the buttons and their quads are walked with two pointers and a countdown, and a goto skips to their step)
 // Draws the outline of each of the 28 buttons that is lit (look 1 in the pulse colour, 2 in red, 6 in
 // teal): a line from the top left to the bottom right corner, in the quad of the button (30 on).
 void CVersusModeSelect::DrawButtonOutlines(float z) {
 	CQuadBatch ** quad = &this->quads[30];
 	VsModeButton * rect = this->rects;
-	for (int i = 0x1C; i != 0; i--) {
+	for (int i = 0x1C; i != 0; i--, quad++, rect++) {
 		D3DCOLOR colour;
 		switch (rect->look) {
 		case 6:
@@ -711,7 +704,7 @@ void CVersusModeSelect::DrawButtonOutlines(float z) {
 			colour = (((0xFFFFFF00 | this->colour[1]) << 8 | this->colour[2]) << 8) | this->colour[3];
 			break;
 		default:
-			goto next;
+			continue;
 		}
 		if ((*quad)->BeginBatch() >= 0) {
 			if (g_texIndexPerStage[0] != -1) {
@@ -732,21 +725,17 @@ void CVersusModeSelect::DrawButtonOutlines(float z) {
 			(*quad)->EndBatch();
 		}
 		(*quad)->DrawQuads(1);
-next:
-		quad++;
-		rect++;
 	}
 }
 
 // Address: 0x00138DC0
 // Status: matching
-// Quality: stand-in (the buttons and their quads are walked with two pointers and a countdown, and a goto skips to their step)
 // Draws the buttons that are greyed out or shaded (looks 3, 4 and 5): a rectangle taken in by 2 on each
 // side for the looks 4 and 5, in teal (3), black with some alpha (4) or teal with some alpha (5).
 void CVersusModeSelect::DrawButtonShades(float z) {
 	CQuadBatch ** quad = &this->quads[30];
 	VsModeButton * rect = this->rects;
-	for (int i = 0x1C; i != 0; i--) {
+	for (int i = 0x1C; i != 0; i--, quad++, rect++) {
 		D3DCOLOR colour;
 		float inset;
 		switch (rect->look) {
@@ -763,7 +752,7 @@ void CVersusModeSelect::DrawButtonShades(float z) {
 			inset = 0.0f;
 			break;
 		default:
-			goto next;
+			continue;
 		}
 		if ((*quad)->BeginBatch() >= 0) {
 			if (g_texIndexPerStage[0] != -1) {
@@ -784,9 +773,6 @@ void CVersusModeSelect::DrawButtonShades(float z) {
 			(*quad)->EndBatch();
 		}
 		(*quad)->DrawQuads(1);
-next:
-		quad++;
-		rect++;
 	}
 }
 
@@ -1008,7 +994,6 @@ void CVersusModeSelect::StepModePulse() {
 
 // Address: 0x001395F0
 // Status: matching
-// Quality: stand-in (the four start globals are set again in a default case that returns, for the registers)
 // Hands the choices to the versus game through the globals: 0x1B6 the entry of choiceGlobals for the
 // choice 0x50, 0x1B5 the kind, 0x1B9 the number of players (kind 1: 2 or 3, else the count 0x58), 0x1B7
 // the row of g_vsModeGames that holds these choices (from 1), 0x1B8 the count, 0x1BA the set of

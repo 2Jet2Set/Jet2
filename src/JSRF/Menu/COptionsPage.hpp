@@ -10,8 +10,10 @@ struct COptionsPage : CActBase {
 	DWORD            unused_0x44;
 	int              selected;      // the menu's page 13 selection, PageSelection(13)
 	int              previous;      // same, the one that is shown
-	int              values[3];     // 0x50, ItemValue(13, i); the first is the highlighted icon, the others are
-	                                //       read as floats (frames) by DrawListDefault
+	union {                  // 0x50, ItemValue(13, i); the first is the highlighted icon, the others are
+		int   value;         //       the frames of the sliders, read as floats by DrawListDefault
+		float fValue;
+	}                values[3];
 	int              shown[3];      // 0x5C, the values that were last shown (a change plays a sound)
 	Progress * background;    // 0x68, FileGet(eFILETYPE_GARAGE, 0, 2, 0x37)
 	Progress * sprites[3];    // 0x6C, FileGet(eFILETYPE_GARAGE, 0, 2, 0x3A - i)

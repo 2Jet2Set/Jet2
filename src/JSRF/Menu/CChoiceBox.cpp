@@ -424,7 +424,7 @@ void CChoiceBox::ReadChoiceInput() {
 
 // Address: 0x000FA390
 // Status: matching
-// Quality: stand-in (the loop ends on the address of the active pad's flag, not on the fourth pad)
+// Quality: stand-in (the loop ends on the address of the active pad's flag, not on the fourth pad; the indexed loop changes the call site)
 // Looks for a pad that is needed but not connected: the active one, or (when the mission flags a
 // multi-pad session) any with a positive global 0x1BC + n. Shows the reconnect message and moves the
 // box to state 2.

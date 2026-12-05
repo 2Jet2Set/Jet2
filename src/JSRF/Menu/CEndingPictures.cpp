@@ -99,12 +99,9 @@ void CEndingPictures::Exec0Default() {
 
 // Address: 0x00072370
 // Status: matching
-// Quality: stand-in (the loop is a down-counter beside a walking pointer, cast to its own type)
 void CEndingPictures::CreateQuads() {
-	CQuadBatch ** out = g_endingPictureQuads;
-	for (int n = 10; n != 0; n--) {
-		g_drawFactory->createChild(1, 0, (CQuadBatch * *)out);
-		out++;
+	for (UINT i = 0; i < 10; i++) {
+		g_drawFactory->createChild(1, 0, &g_endingPictureQuads[i]);
 	}
 	g_drawFactory->createChild(1, 0, &g_endingFadeQuad);
 }

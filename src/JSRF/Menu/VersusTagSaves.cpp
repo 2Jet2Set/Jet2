@@ -11,7 +11,7 @@ CVersusTagSelect, 0x00135310-0x00136270.
 
 // Address: 0x00135310
 // Status: matching
-// Quality: stand-in (the digits are computed in the compiler's arithmetic (a sum times -10, a mask of 0xF))
+// Quality: stand-in (a number below 10 has its ones masked with 0xF, which is not needed for its value; writing it plainly moves a string literal)
 // Draws the number of the tag a player has picked on the player's row: "No." and the number in
 // three digits without the leading zeros, or dashes when there is none. The row is computed in two
 // statements (the add of 100 then follows the test of the soul, as in the original), and the tens are
@@ -30,7 +30,7 @@ void CVersusTagSelect::DrawTagNumber(int player) {
 	if (number >= 100) {
 		hundreds = number / 100;
 		tens = (number - hundreds * 100) / 10;
-		ones = number + (tens + hundreds * 10) * -10;
+		ones = number - hundreds * 100 - tens * 10;
 	} else {
 		hundreds = 0;
 		if (number >= 10) {

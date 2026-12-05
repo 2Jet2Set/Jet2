@@ -335,7 +335,6 @@ void CTitleScreen::DeleteDemoWhenReady() {
 
 // Address: 0x0007D890
 // Status: matching
-// Quality: stand-in (inline on a function that is emitted, for its place)
 inline void CTitleScreen::DrawAnimationFrame() {
 	this->titleSprites->sprites[3]->Draw(*this->animation, this->animFrame);
 }
@@ -369,7 +368,6 @@ void CTitleScreen::DrawAnimationAtStart() {
 
 // Address: 0x0007D8F0
 // Status: matching
-// Quality: stand-in (inline on a function that is emitted, for its place)
 inline void CTitleScreen::DrawPressStart() {
 	this->titleSprites->sprites[2]->Draw(NULL, 0);
 }

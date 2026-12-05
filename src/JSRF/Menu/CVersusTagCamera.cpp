@@ -69,7 +69,4 @@ void CVersusTagCamera::InitView() {
 D3DRECT g_versusViewport = { 0, 0, 0x280, 0x1e0 };
 
 // Address: 0x0022C704
-// Layout: stand-in (five words: a rectangle and one more word, typed as neither)
-DWORD g_screenRect_MAYBE[5] = {
-	0, 0, 0x280, 0x1e0, 0
-};
+D3DRECT g_screenRect = { 0, 0, 0x280, 0x1e0 };

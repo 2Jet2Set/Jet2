@@ -15,7 +15,6 @@ Exec0Default compute the same corners.
 
 // Address: 0x00102920
 // Status: matching
-// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Makes the strips for the owner ownerId (a player object). Without a quad
 // object (g_drawFactory refuses) the action deletes itself.
 CSlotGlyphs_MAYBE::CSlotGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
@@ -42,20 +41,20 @@ CSlotGlyphs_MAYBE::CSlotGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG
 		}
 		this->vertices[0][0].x = g_windowOriginX + g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[0][0].y = g_windowOriginY + g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
 		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[1][0].x = g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_slotOffsets[this->slot][0];
 		this->vertices[1][0].y = g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_slotOffsets[this->slot][1];
 		this->vertices[1][1].x = g_slotSizes[this->slot][0] + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_slotSizes[this->slot][1] + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].x = this->vertices[1][1].x;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 	}
 }
 
@@ -70,7 +69,6 @@ CSlotGlyphs_MAYBE::~CSlotGlyphs_MAYBE() {
 
 // Address: 0x00102BF0
 // Status: matching
-// Quality: stand-in (corners of the strips copied through DWORD casts, the phase stored between the last two)
 // Follows the slot of the owner. Phase 0 and 1 put the strips at the place of the
 // window (as the constructor does), phase 3 deletes the action.
 void CSlotGlyphs_MAYBE::Exec0Default() {
@@ -85,21 +83,21 @@ void CSlotGlyphs_MAYBE::Exec0Default() {
 	case 1:
 		this->vertices[0][0].x = g_windowOriginX + g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[0][0].y = g_windowOriginY + g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
 		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[1][0].x = g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_slotOffsets[this->slot][0];
 		this->vertices[1][0].y = g_cameraLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_slotOffsets[this->slot][1];
 		this->vertices[1][1].x = g_slotSizes[this->slot][0] + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_slotSizes[this->slot][1] + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
+		this->vertices[1][3].x = this->vertices[1][1].x;
 		this->phase = 2;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 		break;
 	case 3:
 		this->SetDelete(this);

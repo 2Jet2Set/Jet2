@@ -36,7 +36,7 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	this->selected = page;
 	this->previous = page;
 	for (int i = 0; i < 3; i++) {
-		this->shown[i] = this->values[i] = menu->ItemValue(13, i);
+		this->shown[i] = this->values[i].value = menu->ItemValue(13, i);
 	}
 	this->sprites[0] = (Progress *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3A);
 	if (this->sprites[0] != NULL) {
@@ -97,7 +97,6 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 
 // Address: 0x0011CF10
 // Status: matching
-// Quality: stand-in (two values are ints read as floats)
 void COptionsPage::DrawListDefault(unsigned pass) {
 	switch (pass) {
 	case 0:
@@ -153,7 +152,7 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 		this->sprites[this->selected]->Draw(NULL, 0.0f);
 		for (int i = 0; i < 2; i++) {
 			if (this->icons[i] != NULL) {
-				if (i != this->values[0]) {
+				if (i != this->values[0].value) {
 					this->DrawSpriteTinted(this->icons[i], 1.0f);
 				} else {
 					this->icons[i]->Draw(NULL, 0.0f);
@@ -161,10 +160,10 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 			}
 		}
 		if (this->sliders[0] != NULL) {
-			this->sliders[0]->Draw(this->sliderAnim, *(float *)&this->values[1] + *(float *)&this->values[1]);
+			this->sliders[0]->Draw(this->sliderAnim, this->values[1].fValue + this->values[1].fValue);
 		}
 		if (this->sliders[1] != NULL) {
-			this->sliders[1]->Draw(this->sliderAnim, *(float *)&this->values[2] + *(float *)&this->values[2]);
+			this->sliders[1]->Draw(this->sliderAnim, this->values[2].fValue + this->values[2].fValue);
 		}
 		PopMatrix();
 		g_lightStack.PopPart();
@@ -195,7 +194,7 @@ void COptionsPage::Exec0Default() {
 		this->state = 3;
 		this->previous = this->selected = menu->PageSelection(13);
 		for (int i = 0; i < 3; i++) {
-			this->shown[i] = this->values[i] = menu->ItemValue(13, i);
+			this->shown[i] = this->values[i].value = menu->ItemValue(13, i);
 		}
 		this->animFrame = 0.0f;
 		this->flash = 0.5f;
@@ -208,10 +207,10 @@ void COptionsPage::Exec0Default() {
 		this->step = 1.0f;
 	}
 	for (int i = 0; i < 3; i++) {
-		this->values[i] = menu->ItemValue(13, i);
-		if (this->values[i] != this->shown[i]) {
+		this->values[i].value = menu->ItemValue(13, i);
+		if (this->values[i].value != this->shown[i]) {
 			playSound(eSFXFILE_SYS, 8, NULL);
-			this->shown[i] = this->values[i];
+			this->shown[i] = this->values[i].value;
 		}
 	}
 	if (this->anim != NULL) {

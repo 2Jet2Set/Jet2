@@ -94,10 +94,8 @@ CKnockableObject::~CKnockableObject() {
 
 // Address: 0x000BF3B0
 // Status: matching
-// Quality: stand-in (the bits of the float local are copied to previous.z through DWORD views, which keeps the z speed in a stack slot)
-// The z speed of state 4 goes through a float local whose bits are copied to
-// previous.z (the original keeps it in a stack slot; plain float stores do
-// not give that).
+// The z speed of state 4 goes through a float local; previous.z takes it
+// last, after the x and y copies, which is the order the original's stores use.
 // State 0 sets the object up at its placement and goes on as state 1, which
 // blends the motion in and queues the collision sphere once the object was
 // drawn and is visible; the first frame it moves on to state 4. State 3
@@ -226,9 +224,9 @@ void CKnockableObject::Exec0Default() {
 		this->position.y = this->position.y + this->velocity.y;
 		vz = vz + this->position.z;
 		this->position.z = vz;
-		*(DWORD *)&this->previous.z = *(DWORD *)&vz;
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
+		this->previous.z = vz;
 		g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->radius);
 		g_collisionManager.addQuery(&this->query, -1);
 		this->collider.parts->sphere.x = this->previous.x;

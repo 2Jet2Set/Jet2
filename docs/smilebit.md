@@ -328,9 +328,10 @@ function returns after it.
 - File data is walked by the offsets the file holds: `T * item = (T *)(base + off); S * section = (S *)item++;`
   (FileTypeReaders). Neighbouring fields are indexed as an array, `(&item.a)[j]` (0xB6ED0, PlayerFileLoaders), and a
   float array is copied as a struct, `*(D3DVECTOR *)arr = *p` (0x55DD0).
-- Floats are copied between vertices as raw dwords, `*(DWORD *)&a = *(DWORD *)&b`, each as its own statement in the
-  original's store order (CounterWindow, DigitCounter). A `D3DVECTOR` is copied field by field where the original has
-  pairs of `mov`, and by struct assignment where it copies through a pointer.
+- In CounterWindow and DigitCounter, floats are copied between vertices as raw dwords, `*(DWORD *)&a = *(DWORD *)&b`,
+  each as its own statement in the original's store order. The quads of the mission clock are plain copies. A
+  `D3DVECTOR` is copied field by field where the original has pairs of `mov`, and by struct assignment where it copies
+  through a pointer.
 - COM methods are `__stdcall`. MUSASHI's matrix stack is `__fastcall` (PopMatrix, PushMatrix 0x11EAF0). VC7 flushes
   deferred argument pops before a `__fastcall` call and not before a `__cdecl` one, which is how the convention shows.
 - A caller that tests `al` after a helper returning BOOL converts the result to BYTE at the call (IsSameIID, 0x176170).

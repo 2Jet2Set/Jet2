@@ -173,17 +173,16 @@ SXboxSaveInfoHeader * CSaveMenu::GetHeader(int item) {
 
 // Address: 0x00067A40
 // Status: matching
-// Quality: stand-in (the header's size is the number 0x4C and the keys start at that raw offset; the VirtualAlloc flags are numbers)
 // (Re)allocates the save file buffer: source 0 reads the file from the
 // memory unit, 1 starts an empty one.
 BOOL CSaveMenu::AllocSaveFile(int source) {
 	DWORD size = g_SaveData.GetSaveDataSize();
-	DWORD total = size * 3 + 0x4C;
+	DWORD total = size * 3 + sizeof(SaveFile);
 	if (this->m_lpvSaveData != NULL) {
 		VirtualFree(this->m_lpvSaveData, 0, MEM_RELEASE);
 	}
 	int i;
-	SaveFile * data = (SaveFile *)VirtualAlloc(NULL, total, 0x3000, 4);
+	SaveFile * data = (SaveFile *)VirtualAlloc(NULL, total, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	this->m_lpvSaveData = data;
 	if (data == NULL) {
 		return FALSE;
@@ -191,7 +190,7 @@ BOOL CSaveMenu::AllocSaveFile(int source) {
 	switch (source) {
 	case 1:
 		memset(data, 0, total);
-		this->keys[0] = (BYTE *)this->m_lpvSaveData + 0x4C;
+		this->keys[0] = (BYTE *)this->m_lpvSaveData + sizeof(SaveFile);
 		for (i = 1; i < 3; i++) {
 			this->keys[i] = this->keys[i - 1] + size;
 		}
@@ -207,7 +206,7 @@ BOOL CSaveMenu::AllocSaveFile(int source) {
 		if (!g_XboxSaveManager.CreateSave('U', data, (DWORD)g_saveFileName)) {
 			return FALSE;
 		}
-		this->keys[0] = (BYTE *)this->m_lpvSaveData + 0x4C;
+		this->keys[0] = (BYTE *)this->m_lpvSaveData + sizeof(SaveFile);
 		for (i = 1; i < 3; i++) {
 			this->keys[i] = this->keys[i - 1] + size;
 		}

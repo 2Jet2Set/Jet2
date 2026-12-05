@@ -88,7 +88,6 @@ void CMissionClock::Exec0Default() {
 
 // Address: 0x0010EC10
 // Status: matching
-// Quality: stand-in (float vertex coordinates copied as DWORDs through casts)
 // Passes 0, 3, 5 and 8 draw the clock: minutes and seconds as two glyph quads each, the
 // hundredths as two and the label twice (the second one at the offset of the second glyph pair),
 // at the origin of the window of the owner's player when bit 31 of flags is set. The kinds 1 and 4
@@ -216,12 +215,12 @@ void CMissionClock::DrawListDefault(unsigned phase) {
 				do {
 					this->glyph[0].x = origin[0] + g_glyphPositions3_MAYBE[i + this->type * 2][0];
 					this->glyph[0].y = origin[1] + g_glyphPositions3_MAYBE[i + this->type * 2][1];
-					*(DWORD *)&this->glyph[1].y = *(DWORD *)&this->glyph[0].y;
-					*(DWORD *)&this->glyph[2].x = *(DWORD *)&this->glyph[0].x;
 					float right = this->glyph[0].x + 16.0f;
 					this->glyph[1].x = right;
 					float bottom = this->glyph[0].y + 19.0f;
 					this->glyph[2].y = bottom;
+					this->glyph[1].y = this->glyph[0].y;
+					this->glyph[2].x = this->glyph[0].x;
 					this->glyph[3].x = right;
 					this->glyph[3].y = bottom;
 					this->glyph[0].u = g_hudDigitGlyphs[*digit].u0;
@@ -241,13 +240,13 @@ void CMissionClock::DrawListDefault(unsigned phase) {
 					this->label[0].x = origin[0] + g_labelPositions_MAYBE[i + this->type * 2][0];
 					this->label[0].y = origin[1] + g_labelPositions_MAYBE[i + this->type * 2][1];
 					float width = g_gaugeSizes[2][0];
-					*(DWORD *)&this->label[1].y = *(DWORD *)&this->label[0].y;
-					*(DWORD *)&this->label[2].x = *(DWORD *)&this->label[0].x;
 					this->label[1].x = width + this->label[0].x;
+					this->label[1].y = this->label[0].y;
+					this->label[2].x = this->label[0].x;
 					float height = g_gaugeSizes[2][1];
-					*(DWORD *)&this->label[3].x = *(DWORD *)&this->label[1].x;
 					this->label[2].y = height + this->label[0].y;
-					*(DWORD *)&this->label[3].y = *(DWORD *)&this->label[2].y;
+					this->label[3].x = this->label[1].x;
+					this->label[3].y = this->label[2].y;
 					this->quad->WriteQuad(this->label, FALSE);
 					i++;
 				} while (i < 2);

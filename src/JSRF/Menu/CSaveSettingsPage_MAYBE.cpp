@@ -195,10 +195,8 @@ void CSaveSettingsPage_MAYBE::Exec0Default() {
 
 // Address: 0x0011FD60
 // Status: matching
-// Quality: stand-in (the four channels sit in an int array for the size of the frame)
-// The channels go into an int array: its two extra dwords of frame (sub esp, 0x14) and its stores keep the
-// index in ebp without folding the address of the sprite, as the original does; four int locals gave a
-// 0xC frame and the folded address. The same array matches CMainPage::DrawSpriteLit.
+// The channels are an int array: the frame is 0x14 bytes and the sprite's address is not folded, as in the
+// original.
 // Draws sprite index lit up: red moves toward 0 and green and blue toward 255 by amount, then restores the tint.
 void CSaveSettingsPage_MAYBE::DrawSpriteLit(int index, float amount) {
 	if (this->sprites[index] != NULL) {

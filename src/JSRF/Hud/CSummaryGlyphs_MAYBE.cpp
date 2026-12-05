@@ -13,7 +13,6 @@ same object and are written by whoever takes the range from 0x001035C0.
 
 // Address: 0x00103040
 // Status: matching
-// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Makes the four strips (the frame, the two glyph strips and the digits) at the place of the
 // window of the player's camera layout. Without a quad object the action deletes itself.
 CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
@@ -47,17 +46,17 @@ CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eA
 		}
 		this->vertices[0][0].x = g_frameOriginX + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[0][0].y = g_frameOriginY + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
 		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[2][0].x = g_glyphOriginX + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[2][0].y = g_glyphOriginY + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[2][1].y = *(DWORD *)&this->vertices[2][0].y;
-		*(DWORD *)&this->vertices[2][2].x = *(DWORD *)&this->vertices[2][0].x;
 		this->vertices[2][1].x = this->vertices[2][0].x + 16.0f;
+		this->vertices[2][1].y = this->vertices[2][0].y;
+		this->vertices[2][2].x = this->vertices[2][0].x;
 		this->vertices[2][2].y = this->vertices[2][0].y + 19.0f;
 		this->vertices[2][3].x = this->vertices[2][1].x;
 		this->vertices[2][3].y = this->vertices[2][2].y;
@@ -72,11 +71,11 @@ CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eA
 		this->vertices[1][0].x = g_platePosX_MAYBE + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[1][0].y = g_platePosY_MAYBE + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 		this->vertices[1][1].x = g_plateWidth_MAYBE + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_plateHeight_MAYBE + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].x = this->vertices[1][1].x;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 		this->vertices[1][0].u = g_iconGlyph_MAYBE.u0;
 		this->vertices[1][0].v = g_iconGlyph_MAYBE.v0;
 		this->vertices[1][1].u = g_iconGlyph_MAYBE.u1;
@@ -115,7 +114,6 @@ CSummaryGlyphs_MAYBE::~CSummaryGlyphs_MAYBE() {
 
 // Address: 0x001035C0
 // Status: matching
-// Quality: stand-in (corners of the strips copied through DWORD casts)
 // Follows the slot of the owner. Phase 0 reads the glyph again, phases 0 and 1 put the four
 // strips at the place of the window (as the constructor does), phase 3 deletes the action.
 void CSummaryGlyphs_MAYBE::Exec0Default() {
@@ -144,17 +142,17 @@ void CSummaryGlyphs_MAYBE::Exec0Default() {
 	case 1:
 		this->vertices[0][0].x = g_frameOriginX + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[0][0].y = g_frameOriginY + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[0][1].y = *(DWORD *)&this->vertices[0][0].y;
-		*(DWORD *)&this->vertices[0][2].x = *(DWORD *)&this->vertices[0][0].x;
 		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
+		this->vertices[0][1].y = this->vertices[0][0].y;
+		this->vertices[0][2].x = this->vertices[0][0].x;
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
 		this->vertices[2][0].x = g_glyphOriginX + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[2][0].y = g_glyphOriginY + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
-		*(DWORD *)&this->vertices[2][1].y = *(DWORD *)&this->vertices[2][0].y;
-		*(DWORD *)&this->vertices[2][2].x = *(DWORD *)&this->vertices[2][0].x;
 		this->vertices[2][1].x = this->vertices[2][0].x + 16.0f;
+		this->vertices[2][1].y = this->vertices[2][0].y;
+		this->vertices[2][2].x = this->vertices[2][0].x;
 		this->vertices[2][2].y = this->vertices[2][0].y + 19.0f;
 		this->vertices[2][3].x = this->vertices[2][1].x;
 		this->vertices[2][3].y = this->vertices[2][2].y;
@@ -169,11 +167,11 @@ void CSummaryGlyphs_MAYBE::Exec0Default() {
 		this->vertices[1][0].x = g_platePosX_MAYBE + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[1][0].y = g_platePosY_MAYBE + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 		this->vertices[1][1].x = g_plateWidth_MAYBE + this->vertices[1][0].x;
-		*(DWORD *)&this->vertices[1][1].y = *(DWORD *)&this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][2].x = *(DWORD *)&this->vertices[1][0].x;
+		this->vertices[1][1].y = this->vertices[1][0].y;
+		this->vertices[1][2].x = this->vertices[1][0].x;
 		this->vertices[1][2].y = g_plateHeight_MAYBE + this->vertices[1][0].y;
-		*(DWORD *)&this->vertices[1][3].x = *(DWORD *)&this->vertices[1][1].x;
-		*(DWORD *)&this->vertices[1][3].y = *(DWORD *)&this->vertices[1][2].y;
+		this->vertices[1][3].x = this->vertices[1][1].x;
+		this->vertices[1][3].y = this->vertices[1][2].y;
 		this->vertices[1][0].u = g_iconGlyph_MAYBE.u0;
 		this->vertices[1][0].v = g_iconGlyph_MAYBE.v0;
 		this->vertices[1][1].u = g_iconGlyph_MAYBE.u1;
@@ -185,11 +183,11 @@ void CSummaryGlyphs_MAYBE::Exec0Default() {
 		this->vertices[3][0].x = g_slotOffsets[0][0] + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 		this->vertices[3][0].y = g_slotOffsets[0][1] + g_summaryLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 		this->vertices[3][1].x = g_slotSizes[0][0] + this->vertices[3][0].x;
-		*(DWORD *)&this->vertices[3][1].y = *(DWORD *)&this->vertices[3][0].y;
-		*(DWORD *)&this->vertices[3][2].x = *(DWORD *)&this->vertices[3][0].x;
+		this->vertices[3][1].y = this->vertices[3][0].y;
+		this->vertices[3][2].x = this->vertices[3][0].x;
 		this->vertices[3][2].y = g_slotSizes[0][1] + this->vertices[3][0].y;
-		*(DWORD *)&this->vertices[3][3].x = *(DWORD *)&this->vertices[3][1].x;
-		*(DWORD *)&this->vertices[3][3].y = *(DWORD *)&this->vertices[3][2].y;
+		this->vertices[3][3].x = this->vertices[3][1].x;
+		this->vertices[3][3].y = this->vertices[3][2].y;
 		this->vertices[3][0].u = g_plateGlyphs_MAYBE[0].u0;
 		this->vertices[3][0].v = g_plateGlyphs_MAYBE[0].v0;
 		this->vertices[3][1].u = g_plateGlyphs_MAYBE[0].u1;

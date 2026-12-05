@@ -66,7 +66,6 @@ int CVersusTagSelect::IsBackPressed_MAYBE() {
 
 // Address: 0x00134F00
 // Status: matching
-// Quality: stand-in (the test of the second player is two arms where the other three are one)
 // Slot 1. The steps of the choice (the state, 0 to 0xB): 0 and 1 wait for the versus menu to be in
 // state 3; 2 reads the colours and the pads and starts the choice; 4 starts it again; 5 lets the
 // players pick (pads lost: 9, which waits for them) until every player is done (state 5 or 6),
@@ -120,9 +119,7 @@ void CVersusTagSelect::Exec0Default() {
 			if (this->players[0].state == 6 || this->players[0].state == 5) {
 				count = 1;
 			}
-			if (this->players[1].state == 6) {
-				count++;
-			} else if (this->players[1].state == 5) {
+			if (this->players[1].state == 6 || this->players[1].state == 5) {
 				count++;
 			}
 			if (this->players[2].state == 6 || this->players[2].state == 5) {

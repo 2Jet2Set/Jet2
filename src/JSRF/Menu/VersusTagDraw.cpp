@@ -51,7 +51,6 @@ int CVersusTagSelect::CopyTagToSurface(int surface, int index, int slot) {
 
 // Address: 0x00136410
 // Status: matching
-// Quality: stand-in (the second loop walks a pointer into the selected numbers and reaches the custom ones at index -6, with a byte-step counter as its end test)
 // Puts the tags that the players have picked into the save data: first moves the tags of the first player
 // that has a controller (global 0x1C0 + index) to the first place when the global 0x1B5 is 1, then sets for
 // each player and size the selected tag, a custom one or the default one of the size (28 per size from the
@@ -79,27 +78,19 @@ int CVersusTagSelect::SavePicks() {
 			}
 		}
 	}
-	DWORD player = 0;
-	int * row = this->tags[0].selected;
-	do {
+	for (DWORD player = 0; player < 4; player++) {
 		eTAGTYPE type = eTAGTYPE_SS;
-		UINT offset = 0;
-		int * selected = row;
-		do {
-			if (selected[-6] >= 0) {
-				g_SaveData.SetSelectedTag(player, type, *selected, 1);
+		for (UINT size = 0; size < 5; size++) {
+			if (this->tags[player].custom[size] >= 0) {
+				g_SaveData.SetSelectedTag(player, type, this->tags[player].selected[size], 1);
 				g_SaveData.SetCustomTagSelected(player, type, 1, 1);
 			} else {
-				g_SaveData.SetSelectedTag(player, type, *selected + offset, 1);
+				g_SaveData.SetSelectedTag(player, type, this->tags[player].selected[size] + size * 0x1C, 1);
 				g_SaveData.SetCustomTagSelected(player, type, 0, 1);
 			}
-			offset += 0x1C;
 			type = (eTAGTYPE)(type + eTAGTYPE_S);
-			selected++;
-		} while (offset < 0x8C);
-		player++;
-		row += 12;
-	} while (player < 4);
+		}
+	}
 	if (g_pickBuffer_MAYBE != NULL) {
 		operator delete(g_pickBuffer_MAYBE);
 		g_pickBuffer_MAYBE = NULL;
@@ -523,7 +514,6 @@ void CVersusTagSelect::DrawTags(int player) {
 
 // Address: 0x00137250
 // Status: matching
-// Quality: stand-in (gotos out of both arms shape the turn of the pulse)
 // Steps the pulse of the highlight by a frame (1/30 of its rate; at 0 or 1 it turns), sets the colour from it
 // (red down from 100 by up to 100, green and blue up from 100 by up to 155) and moves the alpha of the other
 // highlight between 100 and 255 in steps of 5.
@@ -532,18 +522,14 @@ void CVersusTagSelect::StepPulse() {
 	if (this->pulseRate > 0.0f) {
 		if (this->pulse >= 1.0f) {
 			this->pulse = 1.0f;
-		} else {
-			goto colours;
+			this->pulseRate = this->pulseRate * -1.0f;
 		}
 	} else {
 		if (this->pulse <= 0.0f) {
 			this->pulse = 0.0f;
-		} else {
-			goto colours;
+			this->pulseRate = this->pulseRate * -1.0f;
 		}
 	}
-	this->pulseRate = this->pulseRate * -1.0f;
-colours:
 	this->pulseRed = (BYTE)(rint(this->pulse * -100.0f) + 100.0f);
 	this->pulseGreen = (BYTE)(rint(this->pulse * 155.0f) + 100.0f);
 	this->pulseBlue = (BYTE)(rint(this->pulse * 155.0f) + 100.0f);

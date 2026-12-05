@@ -80,7 +80,6 @@ void CPinPanel::Exec0CoveredPause() {
 
 // Address: 0x001137B0
 // Status: matching
-// Quality: stand-in (the marks are reached as panel[23] from a pointer walking the panels in a down-counted loop, and the light is read through a cast of another global)
 // Draws the panels of the pins that the owner flagged, each with its mark projected on top.
 void CPinPanel::DrawListCoveredPause(unsigned pass) {
     float origin[3];
@@ -120,22 +119,20 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
             g_lightStack.PushPart();
             g_lightStack.SetPart(&light);
             g_lightStack.ApplyPartLights(FALSE);
-            Progress ** panel = this->panels;
-            for (int i = 23; i != 0; i--) {
-                if (*panel != NULL) (*panel)->Draw(NULL, 0.0f);
-                if (panel[23] != NULL) {
+            for (UINT i = 0; i < 23; i++) {
+                if (this->panels[i] != NULL) this->panels[i]->Draw(NULL, 0.0f);
+                if (this->marks[i] != NULL) {
                     PushMatrix();
-                    TransformVertex(&projected.x, (float *)&((Progress *)*panel)->meshes->nodeMatrix);
+                    TransformVertex(&projected.x, (float *)&this->panels[i]->meshes->nodeMatrix);
                     g_pMGameGLInterface->projectHomogeneous(screen, &projected);
                     PopMatrix();
                     PushIdentityMatrix();
                     SetTranslateTransformedCoord(&this->offset.x);
                     TranslateX(screen[0] * 0.1f);
                     TranslateY(screen[1] * -0.1f);
-                    panel[23]->Draw(NULL, 0.0f);
+                    this->marks[i]->Draw(NULL, 0.0f);
                     PopMatrix();
                 }
-                panel++;
             }
             g_lightStack.PopPart();
             PopMatrix();

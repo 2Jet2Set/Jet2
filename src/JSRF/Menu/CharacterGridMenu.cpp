@@ -1228,7 +1228,6 @@ void CSprite::Exec0Default() {
 
 // Address: 0x00070C90
 // Status: matching
-// Quality: stand-in (the rotation is declared as floats and cast to the ints it holds)
 void CSprite::DrawListDefault(unsigned state) {
 	switch (state) {
 	case 0: case 3: case 5: case 8:

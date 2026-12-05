@@ -205,7 +205,6 @@ void CPauseWindow::DrawListDefault(unsigned pass) {
 
 // Address: 0x001115C0
 // Status: matching
-// Quality: stand-in (a word of the mission file is read by index through an int cast; the button masks are cast to BYTE)
 // Accepts the active controller, or any controller in a multi-pad mission.
 void CPauseWindow::WaitForAPress() {
     if (this->state == 1) {
@@ -213,10 +212,10 @@ void CPauseWindow::WaitForAPress() {
         if (mission != NULL) {
             BOOL pressed = FALSE;
             if (((CMission *)mission)->layout->multipleControllers == 0) {
-                if ((BYTE)g_activeControllerInput_MAYBE.pressedButtonMask & 4) pressed = TRUE;
-                else if ((BYTE)g_activeControllerInput_MAYBE.pressedButtonMask & 1) pressed = TRUE;
-            } else if (((BYTE)g_inputs[0].pressedButtonMask & 5) || ((BYTE)g_inputs[1].pressedButtonMask & 5) ||
-                       ((BYTE)g_inputs[2].pressedButtonMask & 5) || ((BYTE)g_inputs[3].pressedButtonMask & 5)) pressed = TRUE;
+                if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) pressed = TRUE;
+                else if (g_activeControllerInput_MAYBE.pressedButtonMask & 1) pressed = TRUE;
+            } else if ((g_inputs[0].pressedButtonMask & 5) || (g_inputs[1].pressedButtonMask & 5) ||
+                       (g_inputs[2].pressedButtonMask & 5) || (g_inputs[3].pressedButtonMask & 5)) pressed = TRUE;
             if (pressed) {
                 playSound(eSFXFILE_SYS, 0, NULL);
                 if ((this->confirmFlags & 0x80000000) == 0) {
@@ -233,7 +232,6 @@ void CPauseWindow::WaitForAPress() {
 
 // Address: 0x001116E0
 // Status: matching
-// Quality: stand-in (the loop over the pads walks a pointer to the connected flag by 0x10 and ends on an address compare)
 // Reuses the reconnect check of the yes/no box, saving this window's state.
 BOOL CPauseWindow::CheckReconnect() {
     CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);

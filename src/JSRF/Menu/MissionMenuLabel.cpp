@@ -5,6 +5,7 @@ exception handler 0x00189CCB serves its constructor).
 */
 
 #include "MissionMenuLabel.hpp"
+#include "CMissionMenu.hpp"
 #include "../Files/Files.hpp"
 #include "../Files/Language.hpp"
 
@@ -14,7 +15,7 @@ exception handler 0x00189CCB serves its constructor).
 // FillPauseSummary points at. The block is not made without a mission and then not read.
 MissionMenuLabel::MissionMenuLabel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
-	MissionMenuView * owner = (MissionMenuView *)this->getParentAction();
+	CMissionMenu * owner = (CMissionMenu *)this->getParentAction();
 	this->message = 0;
 	if (g_lpActMan->GetAction(eACTID_MISSION) != NULL) {
 		MissionStats out;
@@ -31,7 +32,7 @@ MissionMenuLabel::MissionMenuLabel(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->position.z = g_defaultPosition_MAYBE.z;
 	this->unusedA_MAYBE = 0;
 	this->unusedB_MAYBE = 0;
-	this->shownMode = owner->mode;
+	this->shownMode = owner->cursor;
 	this->timer = 0.0f;
 	this->sprite0 = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 4);
 	this->sprite1 = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 7);
@@ -52,9 +53,9 @@ void MissionMenuLabel::Exec0Default() {
 	if (this->timer >= 0.5f) {
 		this->timer = 0.0f;
 	}
-	MissionMenuView * owner = (MissionMenuView *)this->getParentAction();
-	if (owner != NULL && this->shownMode != owner->mode) {
-		this->shownMode = owner->mode;
+	CMissionMenu * owner = (CMissionMenu *)this->getParentAction();
+	if (owner != NULL && this->shownMode != owner->cursor) {
+		this->shownMode = owner->cursor;
 		this->timer = 0.0f;
 	}
 }
@@ -70,7 +71,7 @@ inline void MissionMenuLabel::Exec0Event() {
 // mode below them; pass 7 sorts the action in front. The text of the modes 9 to 12 of the
 // mission block is the third one while the parent is in mode 0.
 void MissionMenuLabel::DrawListDefault(unsigned phase) {
-	MissionMenuView * owner = (MissionMenuView *)this->getParentAction();
+	CMissionMenu * owner = (CMissionMenu *)this->getParentAction();
 	switch (phase) {
 	case 0:
 	case 8: {
@@ -82,36 +83,36 @@ void MissionMenuLabel::DrawListDefault(unsigned phase) {
 			this->sprite0->Draw(NULL, 0.0f);
 		}
 		if (this->sprite2 != NULL) {
-			if (owner->mode == 0) {
+			if (owner->cursor == 0) {
 				this->sprite2->SetPartColour(alpha | 0xFFFFFF00);
 			}
 			this->sprite2->Draw(NULL, 0.0f);
-			if (owner->mode == 0) {
+			if (owner->cursor == 0) {
 				this->sprite2->SetPartColour(0xFFFFFFFF);
 			}
 		}
 		if (this->sprite1 != NULL) {
-			if (owner->mode == 1) {
+			if (owner->cursor == 1) {
 				this->sprite1->SetPartColour(alpha | 0xFFFFFF00);
 			}
 			this->sprite1->Draw(NULL, 0.0f);
-			if (owner->mode == 1) {
+			if (owner->cursor == 1) {
 				this->sprite1->SetPartColour(0xFFFFFFFF);
 			}
 		}
 		PopMatrix();
 		g_pMGameGLInterface->SetDepthBias(0.0f);
 		if (this->message >= 9 && this->message <= 12) {
-			if (owner->mode == 0) {
+			if (owner->cursor == 0) {
 				float width = TextStringWidth(0.8f, g_modeTextsByLanguage[g_Language.Get()][2]);
 				drawText(580.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.8f, 0.8f, g_modeTextsByLanguage[g_Language.Get()][2]);
 			} else {
-				float width = TextStringWidth(0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->mode]);
-				drawText(580.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.8f, 0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->mode]);
+				float width = TextStringWidth(0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->cursor]);
+				drawText(580.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.8f, 0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->cursor]);
 			}
 		} else {
-			float width = TextStringWidth(0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->mode]);
-			drawText(580.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.8f, 0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->mode]);
+			float width = TextStringWidth(0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->cursor]);
+			drawText(580.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.8f, 0.8f, g_modeTextsByLanguage[g_Language.Get()][owner->cursor]);
 		}
 		break;
 	}

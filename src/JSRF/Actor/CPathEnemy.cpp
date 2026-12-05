@@ -826,12 +826,9 @@ void CPathEnemy::FallAway_MAYBE() {
 
 // Address: 0x000C8300
 // Status: matching
-// Quality: stand-in (the fade is stored through DWORD views from a DWORD zero local, in both arms, only for the registers of the calls behind it)
-// The scale store is written in both arms of the step test (as in
-// CHoverMember_MAYBE::State18); one store of a selected local after the test
+// The fade is set in both arms of the step test; one store after the test
 // shifts the registers of the vtable load and of SetDeleteChild's argument.
 void CPathEnemy::Vanish_MAYBE() {
-	DWORD scale = 0;
 	if (this->fadeTime > 0.0f) {
 		this->fadeTime -= 1.0f / 180.0f;
 		if (this->fadeTime < 0.0f) {
@@ -843,7 +840,7 @@ void CPathEnemy::Vanish_MAYBE() {
 		if (this->blinkCount & 1) {
 			this->fade = this->fadeTime;
 		} else {
-			*(DWORD *)&this->fade = scale;
+			this->fade = 0.0f;
 		}
 		this->blinkCount++;
 		if ((UINT)this->blinkCount >= 0x2D) {
@@ -1063,7 +1060,7 @@ void CPathEnemy::BounceLeft() {
 
 // Address: 0x000C8500
 // Status: matching
-// Quality: stand-in (floats copied as DWORDs through casts)
+// Quality: stand-in (the y copy is stored through DWORD views: a float copy of position.y is carried into the sum after it, which the original does not do)
 // The closing stores are in the order that gives the original's schedule.
 BOOL CPathEnemy::TryPickUpPlayer() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
@@ -1081,10 +1078,10 @@ BOOL CPathEnemy::TryPickUpPlayer() {
 				this->speed = 0.0f;
 				g_pointRegistry.SetPointEnabled(this->point, 0);
 				this->queries[1].mask |= 0x41B;
-				*(DWORD *)&this->sweepTo.x = *(DWORD *)&this->position.x;
+				this->sweepTo.x = this->position.x;
 				*(DWORD *)&this->sweepTo.y = *(DWORD *)&this->position.y;
 				this->sweepTo.y = this->sweepTo.w + this->sweepTo.y;
-				*(DWORD *)&this->sweepTo.z = *(DWORD *)&this->position.z;
+				this->sweepTo.z = this->position.z;
 				return TRUE;
 			}
 		}

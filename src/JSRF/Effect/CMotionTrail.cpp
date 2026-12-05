@@ -230,7 +230,7 @@ CMotionTrailStrip::~CMotionTrailStrip() {
 
 // Address: 0x000CFCE0
 // Status: matching
-// Quality: stand-in (the closing pair's floats copied as DWORDs through casts, and the byte count as a bare number)
+// Quality: stand-in (the closing pair's floats copied as DWORDs through casts)
 // Draws the strip: a ribbon of two vertices per point (and a closing pair),
 // written in the scratch pad and copied into the buffer. The closing pair
 // copies its position a word at a time: the vertex pointer is read again for
@@ -297,7 +297,7 @@ void CMotionTrailStrip::DrawStrip() {
 		} while (i < this->owner->frames);
 	}
 	if (this->buffer->LockVertices((BYTE * *)&vertex, 0) >= 0) {
-		memcpy(vertex, &g_scratchPad, this->owner->frames * 0x30);
+		memcpy(vertex, &g_scratchPad, this->owner->frames * sizeof(MotionTrailVertex) * 2);
 		this->buffer->UnlockVertices();
 	}
 	PushIdentityMatrix();
