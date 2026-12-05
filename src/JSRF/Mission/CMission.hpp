@@ -924,7 +924,6 @@ namespace missionSteps {
 
 // The manager action 0xEB that RemoveListEntry asks to drop an entry.
 struct MissionManagerChildEB : CActBase {
-	void DeleteCarGroupCars(eACTID actID);
 	void AddCarToGroup(eACTID actID, DWORD carCount, DWORD carKind, DWORD spacingX_MAYBE, DWORD spacingZ_MAYBE);
 };
 

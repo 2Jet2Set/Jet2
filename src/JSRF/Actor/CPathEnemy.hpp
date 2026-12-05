@@ -30,8 +30,6 @@ BOOL PoseTreeBlend(ProgressMesh * root, Motion * dst, int frame, Motion * a, flo
 void PoseTree(ProgressMesh * root, Motion * dst, int frame, Motion * a, float timeA, Motion * b, float timeB);
 int rint(float x);
 float __fastcall DistanceSquaredXZ(D3DVECTOR * from, D3DVECTOR * to);
-// Layout: stand-in (a made-up free function standing for a folded method body, called with this through a void pointer)
-BOOL __fastcall methodReturn0(void * self);
 
 // The model: a Progress with more fields
 struct EnemyModel : Progress {
@@ -209,6 +207,8 @@ struct CPathEnemy : CActBase, CPathNode {
 	void  PlaceFeet();
 	void  MoveToDrawPosition();
 	void  UpdateAnimation();
+	void  AnimateIdle_MAYBE();   // empty in this build, folded with CActBase's empty Exec
+	BOOL  CanStand_MAYBE();      // FALSE in this build, folded with CPlayer::methodReturn0
 };
 
 #endif

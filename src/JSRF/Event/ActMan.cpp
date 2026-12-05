@@ -46,8 +46,8 @@ extern DWORD g_textureOps[4];
 // The debug font (CMGameGLFont, MUSASHI/MGameGL.hpp)
 #include "../../MUSASHI/CMGameGLFont.hpp"
 
-// LTCG::Nop0Arg (0x00011C90): an empty function
-void LTCG_Nop0Arg();
+// Empty in this build (the empty body at 0x00011C90)
+void DrawDebugExtras_MAYBE();
 
 // Address: 0x00012210
 // Status: matching
@@ -971,7 +971,7 @@ void CActMan::IdleSub() {
 					g_textureOps[0] = 2;
 					g_pMGameGLInterface->setTextureOps(0, 2);
 				}
-				LTCG_Nop0Arg();
+				DrawDebugExtras_MAYBE();
 				g_pMGameGLInterface->ReturnZeroAlt();
 			}
 		}

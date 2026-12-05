@@ -92,7 +92,7 @@ void CPathEnemy::Exec0Default() {
 	(this->*this->states[this->state])();
 	this->UpdateAnimation();
 	if (this->animation_state != 4) {
-		LTCG::Nop0Arg(this);
+		this->AnimateIdle_MAYBE();
 	}
 	if (this->slot >= 0 && this->state != 0x17) {
 		this->slot = -1;
@@ -449,7 +449,7 @@ void CPathEnemy::AwaitLanding_MAYBE() {
 void CPathEnemy::GetUp_MAYBE() {
 	this->drawPosition.y = this->fall + this->drawPosition.y;
 	if (!(this->flags & 0x10)) {
-		if (methodReturn0(this)) {
+		if (this->CanStand_MAYBE()) {
 			this->animation_state = 4;
 			this->flags |= 0x2000000;
 			return;

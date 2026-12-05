@@ -4365,15 +4365,13 @@ void CMission::TearDown() {
 // Address: 0x0004C2A0
 // Status: matching
 // Removes the entry with the given key from the list of actions: asks the
-// manager action 0xEB to drop it (DeleteCarGroupCars is a member of its class that
-// does not use this; the linker folded its body into the free function of the
-// same name), deletes the action and unlinks the node.
+// stage object manager to drop its cars, deletes the action and unlinks the node.
 void CMission::RemoveListEntry(eACTID key) {
 	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (manager != NULL) {
 		for (MissionActNode * node = actNodes; node != NULL; node = node->next) {
 			if (node->key == (int)key) {
-				((MissionManagerChildEB *)manager)->DeleteCarGroupCars(node->actID);
+				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
 				CActBase * act = g_lpActMan->GetAction(node->actID);
 				if (act != NULL) {
 					act->SetDelete(act);
@@ -4404,7 +4402,7 @@ void CMission::ClearList() {
 		do {
 			MissionActNode * next = node->next;
 			if (manager != NULL) {
-				((MissionManagerChildEB *)manager)->DeleteCarGroupCars(node->actID);
+				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
 			}
 			CActBase * act = g_lpActMan->GetAction(node->actID);
 			if (act != NULL) {
