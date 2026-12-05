@@ -456,4 +456,13 @@ clear:
 }
 '''),
     ],
+    # A player of controller 4 (someControllerMapping) reads g_inputs[4], which in the Xbox's image is
+    # g_activeControllerInput_MAYBE, right after the array. The two are host/globals.asm's (host/x86/globals.asm's),
+    # one after the other, rather than wherever the compiler puts them.
+    'JSRF/Input/PadHost.cpp': [
+        ('Inputs g_inputs[4] = { 0 };\n',
+         '// g_inputs[4]: host/globals.asm\ntypedef char InputsSize[sizeof(Inputs) == 0x40];   // as the assembly has it\n'),
+        ('Inputs g_activeControllerInput_MAYBE = { 0 };\n',
+         '// g_activeControllerInput_MAYBE: host/globals.asm, right after g_inputs\n'),
+    ],
 }

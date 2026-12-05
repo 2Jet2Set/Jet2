@@ -31,6 +31,16 @@ __imp_RtlEnterCriticalSection	dq HostEnterCriticalSection
 __imp_RtlInitializeCriticalSection	dq HostInitializeCriticalSection
 __imp_RtlLeaveCriticalSection	dq HostLeaveCriticalSection
 
+; the pads' input (JSRF/Input/PadHost.cpp, x64/edits.py HOOKS): g_inputs[4] is read, as the active pad's, which comes
+; right after the array (Inputs is 0x40 bytes)
+PUBLIC ?g_inputs@@3PAUInputs@@A
+PUBLIC ?g_activeControllerInput_MAYBE@@3UInputs@@A
+ALIGN 16
+?g_inputs@@3PAUInputs@@A LABEL BYTE
+	db 256 dup(0)
+?g_activeControllerInput_MAYBE@@3UInputs@@A LABEL BYTE
+	db 64 dup(0)
+
 .code
 RtlEnterCriticalSection PROC
 	jmp HostEnterCriticalSection
