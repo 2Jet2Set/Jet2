@@ -24,7 +24,13 @@ struct PlayerTickState {
 	D3DVECTOR tickFrom;
 	UINT pending;
 	BOOL pendingTaken;  // the 60 Hz frame that saw pending is over
+	UINT skated;        // 2 after a tick that skated, 1 the tick after it: whether the skate goes on
+	float skateSteps;   // of a 60 Hz frame, the steps skated since the skate began
 };
+// Whether skating's rail search waits: at 60 Hz the first search after the skate begins (a landing off a rail, from the
+// air) is a whole frame's step on, so a rail within that step is not met; the ticks before that step is made do not
+// search either, or the end of the rail just left is taken again
+BOOL PlayerTickRailWait(const CPlayer * player);
 PlayerTickState * PlayerTickOf(const CPlayer * player);
 UINT PlayerTickMask(const CPlayer * player, UINT mask);    // the input mask as the running code sees it
 void PlayerTickPresses(const CPlayer * player, UINT mask); // the input mask of this tick, for pending
