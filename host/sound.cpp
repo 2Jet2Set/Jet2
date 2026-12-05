@@ -14,12 +14,17 @@ namespace {
 constexpr int RATE = 48000, FRAMES = 480, BLOCKS = 4;
 constexpr WORD XBOX_ADPCM = 0x0069;
 
+// DSBUFFERDESC as the game has it: its units are packed by 4 (flags_game), so on x64 the format pointer follows the
+// three words directly, where the default packing would put it four bytes further on (and the format was not read:
+// every buffer was mono at 48 kHz, and ADX's music and voices played at a quarter of their speed)
+#pragma pack(push, 4)
 struct BufferDesc {
 	DWORD size, flags, bytes;
 	const WAVEFORMATEX * format;
 	const void * mixBins;
 	DWORD inputMixBin;
 };
+#pragma pack(pop)
 
 struct Buffer {
 	LONG refs = 1;
@@ -146,7 +151,9 @@ unsigned __stdcall MixerThread(void *) {
 	HANDLE done = CreateEventA(nullptr, FALSE, FALSE, nullptr);
 	WAVEFORMATEX format = { WAVE_FORMAT_PCM, 2, RATE, RATE * 4, 4, 16, 0 };
 	HWAVEOUT device = nullptr;
-	bool silent = waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)done, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR;
+	// JSRF_MUTE=1 (tools/test.py): no device, as without one; the mixer still runs at its pace
+	bool muted = getenv("JSRF_MUTE") && atoi(getenv("JSRF_MUTE"));
+	bool silent = muted || waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)done, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR;
 	static SHORT samples[BLOCKS][FRAMES * 2];
 	WAVEHDR headers[BLOCKS] = {};
 	if (!silent)
@@ -208,6 +215,13 @@ HRESULT __stdcall IDirectSound_CreateSoundBuffer(void *, const BufferDesc * desc
 		b->channels = desc->format->nChannels ? desc->format->nChannels : 1;
 		b->rate = desc->format->nSamplesPerSec;
 		b->bits = desc->format->wBitsPerSample;
+		// each kind of buffer once, in the log
+		static std::vector<DWORD> seen;
+		DWORD kind = (DWORD)b->tag << 24 ^ (DWORD)b->channels << 20 ^ (DWORD)b->bits << 14 ^ b->rate;
+		if (std::find(seen.begin(), seen.end(), kind) == seen.end()) {
+			seen.push_back(kind);
+			HostLog("sound buffer: format %u, %u channels, %u Hz, %u bits", b->tag, b->channels, b->rate, b->bits);
+		}
 	}
 	if (desc->bytes) {
 		b->owned.assign(desc->bytes, 0);

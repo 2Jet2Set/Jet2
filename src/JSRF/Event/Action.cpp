@@ -18,6 +18,15 @@ source order is not unique, only its result is checked.
 #include "ActSequence.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 
+// port: the action being drawn, for widescreen's HUD (src/JSRF/Event/HostGlue.cpp, host/device.cpp): set around
+// each action's draw list, and given back when it returns, so a parent drawing after its children is its own again
+CActBase * g_hostDrawAction;
+struct HostDrawScope {
+	CActBase * previous;
+	HostDrawScope(CActBase * action) : previous(g_hostDrawAction) { g_hostDrawAction = action; }
+	~HostDrawScope() { g_hostDrawAction = previous; }
+};
+
 // Address: 0x00012100
 // Status: matching
 // With CActMan::InsertActionExecList defined in this unit the compiler uses
@@ -150,7 +159,7 @@ void CActBase::drawManyDefault(
 				    (lpAct->m_ActFlag & flagFilterAll) == flagFilterAll) {
 					PushMatrix();
 					if ((lpAct->m_ActFlag & flagFilterNone) == 0) {
-						lpAct->DrawListDefault(drawArg1);
+						{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg1); }
 						// The z key is built from the float's bit pattern:
 						// negated for negative z, sign bit set otherwise
 						if (lpAct->m_fZ >= 0.0f) {
@@ -173,10 +182,10 @@ void CActBase::drawManyDefault(
 				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 					PushMatrix();
 					SetTranslateTransformedCoord(lpAct->m_vSomeTranslation);
-					lpAct->DrawListDefault(drawArg2);
+					{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 					PopMatrix();
 				}
-				lpAct->DrawListDefault(drawArg2);
+				{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 				PopMatrix();
 				lpAct = lpAct->m_lpZSort;
 			} while (lpAct != NULL);
@@ -191,10 +200,10 @@ void CActBase::drawManyDefault(
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
 						SetTranslateTransformedCoord(lpAct->m_vSomeTranslation);
-						lpAct->DrawListDefault(drawArg1);
+						{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg1); }
 						PopMatrix();
 					}
-					lpAct->DrawListDefault(drawArg1);
+					{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg1); }
 				}
 				PopMatrix();
 			}
@@ -208,7 +217,7 @@ void CActBase::drawTreeDefault1() {
 	for (CActBase* lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpSiblingNext) {
 		if (!(lpAct->m_ActFlag & eACTFLAG_DRAWTREE2)) {
 			PushMatrix();
-			lpAct->DrawListDefault(0);
+			{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(0); }
 			PopMatrix();
 		}
 
@@ -225,7 +234,7 @@ void CActBase::drawTreeDefault2() {
 	for (CActBase* lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpSiblingNext) {
 		if (lpAct->m_ActFlag & eACTFLAG_DRAWTREE2) {
 			PushMatrix();
-			lpAct->DrawListDefault(0);
+			{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(0); }
 			PopMatrix();
 		}
 

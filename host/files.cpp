@@ -39,7 +39,9 @@ static std::wstring Translate(const char * name) {
 		if (drive == 'D') {
 			base = DataFolder();
 		} else if (drive == 'T' || drive == 'U' || drive == 'Z') {
-			base = ExecutableFolder() + L"save";
+			// JSRF_SAVE: a test's own save folder (tools/test.py), else save beside the executable
+			const char * own = getenv("JSRF_SAVE");
+			base = own ? Widen(own) : ExecutableFolder() + L"save";
 			CreateDirectoryW(base.c_str(), nullptr);
 			base += std::wstring(L"\\") + (wchar_t)drive;
 			CreateDirectoryW(base.c_str(), nullptr);

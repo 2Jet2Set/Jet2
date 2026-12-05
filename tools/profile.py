@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 symbols = []
 for line in (ROOT / 'build/jsrf.map').read_text(errors='replace').splitlines():
-    m = re.match(r'\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+[f ]?\s*(\S*)', line)
+    m = re.match(r'\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8,16})\s+[f ]?\s*(\S*)', line)
     if m and int(m.group(2), 16) >= 0x401000:
         symbols.append((int(m.group(2), 16), m.group(1), m.group(3)))
 symbols.sort()

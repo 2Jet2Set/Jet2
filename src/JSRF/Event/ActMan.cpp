@@ -47,8 +47,8 @@ extern DWORD g_textureOps[4];
 // The debug font (CMGameGLFont, MUSASHI/MGameGL.hpp)
 #include "../../MUSASHI/CMGameGLFont.hpp"
 
-// LTCG::Nop0Arg (0x00011C90): an empty function
-void LTCG_Nop0Arg();
+// Empty in this build (the empty body at 0x00011C90)
+void DrawDebugExtras_MAYBE();
 
 // Address: 0x00012210
 // Status: matching
@@ -184,32 +184,9 @@ void CActMan::ActionExec() {
 	g_timer.calculateElapsedTime(&this->m_ExecPerfCount, startTime, endTime);
 }
 
-// Address: 0x00012580
-// Status: matching
-void CActMan::drawOne(CActBase * lpAct, unsigned phase) {
-	     if (m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
-	else if (m_bEvent         ) lpAct->DrawListEvent(phase);
-	else if (m_bFreezeCam     ) lpAct->DrawListFreezeCam(phase);
-	else if (m_bUncoveredPause) lpAct->DrawListUncoveredPause(phase);
-	else                        lpAct->DrawListDefault(phase);
-
-	if (m_bDrawChildren) {
-		StoreMatrix(m_mParentMatrix);
-	}
-}
-
-// Address: 0x00012C10
-// Status: matching
-void CActMan::Init() {
-	m_lpActExecRoot = NULL;
-	if (m_InitState >= 0) {
-		m_lpActExecRoot = new CActRoot(NULL, eACTID_NOTINDEXED, eACTFLAG_NONE);
-	}
-}
-
-// Inline helpers of drawMany and drawSub (no address: the original expands
-// them in place). Each calls the CActBase draw method for the current game
-// state, with the precedence of drawOne.
+// Inline helpers behind drawOne, drawTree1, sortDrawList and drawListSub,
+// called directly by drawMany and drawSub too (no address of their own). Each
+// calls the CActBase draw method for the current game state.
 
 // Turn alpha blending on through the render state cache
 static inline void setAlphaBlendOn() {
@@ -219,7 +196,6 @@ static inline void setAlphaBlendOn() {
 	}
 }
 
-// Quality: stand-in (an inline copy of the test in CActMan::drawOne, the manager passed as a parameter)
 static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	     if (lpMan->m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
 	else if (lpMan->m_bEvent         ) lpAct->DrawListEvent(phase);
@@ -228,8 +204,6 @@ static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned ph
 	else                               lpAct->DrawListDefault(phase);
 }
 
-// sortDrawList expanded in place (drawSub)
-// Quality: stand-in (an inline copy of CActMan::sortDrawList, the manager passed as a parameter)
 static inline void sortDrawListInline(CActMan * lpMan) {
 	lpMan->SortListSub(0x00);
 	lpMan->SortListSub(0x08);
@@ -237,15 +211,11 @@ static inline void sortDrawListInline(CActMan * lpMan) {
 	lpMan->SortListSub(0x18);
 }
 
-// drawOne expanded in place (drawSub)
-// Quality: stand-in (an inline copy of CActMan::drawOne, the manager passed as a parameter)
 static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
 	drawListByMode(lpMan, lpAct, phase);
 	if (lpMan->m_bDrawChildren) StoreMatrix(lpMan->m_mParentMatrix);
 }
 
-// drawTree1 written out in place
-// Quality: stand-in (an inline copy of CActMan::drawTree1, the manager passed as a parameter)
 static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -256,7 +226,6 @@ static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	else                               lpAct->drawTreeDefault1();
 }
 
-// Quality: stand-in (an inline copy of drawTree1ByMode for the second tree pass, the manager passed as a parameter)
 static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
@@ -267,8 +236,7 @@ static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 	else                               lpAct->drawTreeDefault2();
 }
 
-// The draw-list walk of drawListSub without its filter selection
-// Quality: stand-in (an inline copy of the walk in CActMan::drawListSub, the manager passed as a parameter)
+// The draw-list walk of drawListSub, after its filter selection
 static inline void drawManyByMode(
 	CActMan * lpMan,
 	eACTFLAG  flagFilterAny1,
@@ -289,11 +257,25 @@ static inline void drawManyByMode(
 	else                               head->drawManyDefault       (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
 }
 
+// Address: 0x00012580
+// Status: matching
+void CActMan::drawOne(CActBase * lpAct, unsigned phase) {
+	drawOneInline(this, lpAct, phase);
+}
+
+// Address: 0x00012C10
+// Status: matching
+void CActMan::Init() {
+	m_lpActExecRoot = NULL;
+	if (m_InitState >= 0) {
+		m_lpActExecRoot = new CActRoot(NULL, eACTID_NOTINDEXED, eACTFLAG_NONE);
+	}
+}
+
 // CMGameGL slots drawMany uses that CMGameGL.hpp leaves untyped
 
 // Address: 0x00012C80
 // Status: matching
-// Quality: stand-in (the draw-list walk through an inline copy of drawListSub)
 // Runs the 14 draw passes of drawFuncArgs over the draw list for the current
 // camera. Passes with flag bits 0xC000 are stencil passes (probably shadows):
 // lighting off, drawn with arg1 and then, after +0x190, with arg2, and
@@ -443,26 +425,13 @@ void CActMan::drawListSub(
 		filterAny2 = (eACTFLAG)0x80000;
 	}
 
-	CActBase * head = this->m_lpDrawRoot;
-	if (!head) return;
-
-	     if (m_bCoveredPause  ) head->drawManyCoveredPause  (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
-	else if (m_bEvent         ) head->drawManyEvent         (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
-	else if (m_bFreezeCam     ) head->drawManyFreezeCam     (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
-	else if (m_bUncoveredPause) head->drawManyUncoveredPause(flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
-	else                        head->drawManyDefault       (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
+	drawManyByMode(this, flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, filterNone, filterAny2);
 }
 
 // Address: 0x00012680
 // Status: matching
 void CActMan::drawTree1(CActBase * lpAct) {
-	if (!lpAct) return;
-
-	     if (m_bCoveredPause  ) lpAct->drawTreeCoveredPause1();
-	else if (m_bEvent         ) lpAct->drawTreeEvent1();
-	else if (m_bFreezeCam     ) lpAct->drawTreeFreezeCam1();
-	else if (m_bUncoveredPause) lpAct->drawTreeUncoveredPause1();
-	else                        lpAct->drawTreeDefault1();
+	drawTree1ByMode(this, lpAct);
 }
 
 // Address: 0x000126D0
@@ -555,14 +524,15 @@ void CActMan::InsertDrawList(CActBase * lpAct) {
 		return;
 	}
 
-	CDrawBase*** lplplpDrawPtr = (lpAct->m_ActFlag & eACTFLAG_CAMERA) ?
-		&m_lplpCamPtr : (CDrawBase***)&m_lplpDrawPtr;
+	// port: the links are the 32-bit pointer members of the x64 build (tools/x64rewrite.py)
+	CDrawBase * __ptr32 * __ptr32 * lplplpDrawPtr = (lpAct->m_ActFlag & eACTFLAG_CAMERA) ?
+		&m_lplpCamPtr : (CDrawBase * __ptr32 * __ptr32 *)&m_lplpDrawPtr;
 
-	lpAct->m_lplpDrawBeforePtr = (CActBase**)*lplplpDrawPtr;
+	lpAct->m_lplpDrawBeforePtr = (CActBase * __ptr32 *)*lplplpDrawPtr;
 	**lplplpDrawPtr = (CDrawBase*)lpAct;
-	*lplplpDrawPtr = (CDrawBase**)&lpAct->m_lpDrawNext;
+	*lplplpDrawPtr = (CDrawBase * __ptr32 *)&lpAct->m_lpDrawNext;
 	lpAct->m_lpDrawNext = NULL;
-	lpAct->m_lplplpDrawLastPtr = (CActBase***)lplplpDrawPtr;
+	lpAct->m_lplplpDrawLastPtr = (CActBase * __ptr32 * __ptr32 *)lplplpDrawPtr;
 }
 
 // Address: 0x00012840
@@ -671,10 +641,7 @@ void CActMan::InsertDrawSortList(CActBase * lpAct) {
 // Address: 0x000131A0
 // Status: matching
 void CActMan::sortDrawList() {
-	this->SortListSub(0x00);
-	this->SortListSub(0x08);
-	this->SortListSub(0x10);
-	this->SortListSub(0x18);
+	sortDrawListInline(this);
 }
 
 // Address: 0x00012A20
@@ -697,7 +664,7 @@ void CActMan::SortListSub(DWORD dwSortKeyBitOffset) {
 	while (lpAct != NULL) {
 		unsigned uBin = (lpAct->m_dwZSort >> dwSortKeyBitOffset) & 0xff;
 		*this->m_lplpDrawSortBinPtrs[uBin] = lpAct;
-		CActBase ** lplpNext = &lpAct->m_lpZSort;
+		CActBase * __ptr32 * lplpNext = &lpAct->m_lpZSort;   // port: a 32-bit link (x64)
 		lpAct = *lplpNext;
 		*lplpNext = NULL;
 		this->m_lplpDrawSortBinPtrs[uBin] = lplpNext;
@@ -747,12 +714,9 @@ CActRoot::~CActRoot() {
 
 // Address: 0x000131F0
 // Status: matching
-// Quality: stand-in (drawOne, drawTree1 and sortDrawList through inline copies)
 // The camera loops test m_pCurrentDraw (a while loop, even inside the phase 1
-// guard). As inline members, drawOne, drawTree1 and sortDrawList would be compiled behind
-// their first caller and move in the order of the object. drawOne and
-// sortDrawList are expanded through inline helpers with their own
-// parameters (sortDrawListInline(g_lpActMan) gives `mov ecx,[g]; mov edi,ecx`).
+// guard). The helpers take their own parameters (sortDrawListInline(g_lpActMan)
+// gives `mov ecx,[g]; mov edi,ecx`).
 // Draws the camera list in four phases:
 //  1. cameras flagged eACTFLAG_DRAWFIRST; if any drew children, the render
 //     target is reset to the back buffer and cleared afterwards;
@@ -760,8 +724,7 @@ CActRoot::~CActRoot() {
 //  3. the same cameras again with phase argument 0x14;
 //  4. cameras flagged eACTFLAG_NODRAWPHASE2, sorted by m_dwZSort, fog off;
 // then the plain draw list. Some camera draws call drawOne/drawTree1, others
-// are their inline copies (the original has the calls only at those sites),
-// which is why the two forms appear side by side.
+// the helpers behind them.
 void CActMan::drawSub() {
 	BOOL bDrewFirst = FALSE;
 	CDrawBase * lpCam;
@@ -1036,7 +999,7 @@ void CActMan::IdleSub() {
 					g_textureOps[0] = 2;
 					g_pMGameGLInterface->setTextureOps(0, 2);
 				}
-				LTCG_Nop0Arg();
+				DrawDebugExtras_MAYBE();
 				g_pMGameGLInterface->ReturnZeroAlt();
 			}
 		}
@@ -1064,28 +1027,3 @@ int CActMan::Idle() {
 		}
 	} else return -1;
 }
-
-// Layout: stand-in (externs repeated at the end of the file, behind every use; g_spareBuffer_MAYBE among them is not used here)
-extern BOOL g_alphaBlendEnabled;
-
-extern UINT g_objectCount;
-
-extern int g_texIndexPerStage[4];
-
-extern CMGameGLFont * g_lpTimesNewRoman;
-
-extern CMGameGL * g_pMGameGLInterface;
-
-extern GraphicsCOMChild * g_graphicsCOMChild;
-
-extern CMusashi * g_lpMusashi;
-
-extern DWORD g_specularEnable;
-
-extern BOOL g_fogEnable;
-
-extern int g_texIndex;
-
-extern BYTE g_spareBuffer_MAYBE[0x20];
-
-extern BOOL g_lighting;

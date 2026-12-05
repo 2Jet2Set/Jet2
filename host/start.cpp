@@ -14,11 +14,11 @@ struct CActMan {
 	CActBase * GetAction(eACTID id);
 };
 extern CActMan * g_lpActMan;
+extern "C" int * HostSequenceMethod(CActBase * sequence);   // CActSequence::m_NextMethod (src/JSRF/Event/HostGlue.cpp)
 
 enum {
 	GLOBAL_CHAPTER = 2, GLOBAL_MISSION = 3, GLOBAL_CHARID_P1 = 13, GLOBAL_TITLEMENUSELECTION = 460,
 	SEQUENCE_LOADLOGOS = 6, SEQUENCE_WAITLOGOS = 8, SEQUENCE_HANDLETITLEMENU = 14, SEQUENCE_STORYMISSION = 28,
-	SEQUENCE_METHOD = 0x48,   // CActSequence::m_NextMethod
 };
 
 // Each frame: the logos become New Game from the title, and the mission it is about to create becomes the one asked for;
@@ -30,7 +30,7 @@ void HostSkipToMission() {
 	if ((!value && !noIntro) || step == 2 || !g_lpActMan) return;
 	CActBase * sequence = g_lpActMan->GetAction((eACTID)0);
 	if (!sequence) return;
-	int & method = *(int *)((char *)sequence + SEQUENCE_METHOD);
+	int & method = *HostSequenceMethod(sequence);
 	if (!value) {
 		if (method == SEQUENCE_LOADLOGOS) {
 			method = SEQUENCE_WAITLOGOS;
@@ -70,4 +70,11 @@ bool HostPlaying() {
 	for (unsigned id = 0x4C; id <= 0x4F; id++)
 		if (g_lpActMan->GetAction((eACTID)id)) return true;
 	return false;
+}
+
+// JSRF_AUTO=1, for tests: the event scenes end as they begin and the text boxes move on by themselves, where the game
+// waits for a press (the hooks are x64/edits.py's and src/JSRF/Mission/CMission.cpp's).
+extern "C" int HostAutoSkip(void) {
+	static const bool on = getenv("JSRF_AUTO") && atoi(getenv("JSRF_AUTO"));
+	return on;
 }

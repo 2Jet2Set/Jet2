@@ -481,7 +481,7 @@ cbuffer PSC : register(b1) {
 	float4 fogColor;
 	float4 textureFactor;
 	float4 alphaReference;  // reference, fog start, fog end, fog density
-	float4 textureScale[4];
+	float4 textureScale[4];  // xy: the coordinates' scale; zw: the blur's step, 0 for none
 	float4 bumpMatrix[4];
 	float4 bumpLuminance[4];
 };
@@ -533,9 +533,9 @@ static void TextureFetch(std::string & s, int stage, int dimension, const char *
 	if (dimension == 3 || dimension == 6)
 		Add(s, "texture%d.Sample(sampler%d, (%s).xyz%s)", stage, stage, coordinate, "");
 	else if (projected)
-		Add(s, "texture%d.Sample(sampler%d, (%s).xy / (%s).w * textureScale[%d].xy)", stage, stage, coordinate, coordinate, stage);
+		Add(s, "Fetch%d((%s).xy / (%s).w * textureScale[%d].xy)", stage, coordinate, coordinate, stage);
 	else
-		Add(s, "texture%d.Sample(sampler%d, (%s).xy * textureScale[%d].xy)", stage, stage, coordinate, stage);
+		Add(s, "Fetch%d((%s).xy * textureScale[%d].xy)", stage, coordinate, stage);
 }
 
 static void Combiners(std::string & s, const uint32_t * key) {
@@ -744,6 +744,22 @@ std::string PixelSource(const uint32_t * key, size_t) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
 		Add(s, "%s texture%d : register(t%d);\n", type, i, i);
+		// a 2D fetch, blurred where the host asks (textureScale.zw: a small picture of the scene stretched over the
+		// screen, the boost's ghost of the frame before): the middle and two rings of eight bilinear taps, 1.5 and 3
+		// texels out, weighted as a tent
+		if (dimension != 3 && dimension != 6)
+			Add(s, "float4 Fetch%d(float2 uv) {\n"
+			       "\tfloat2 step = textureScale[%d].zw;\n"
+			       "\tfloat4 sum = texture%d.Sample(sampler%d, uv);\n"
+			       "\tif (step.x == 0) return sum;\n"
+			       "\tsum *= 4;\n"
+			       "\t[unroll] for (int k = 0; k < 8; k++) {\n"
+			       "\t\tfloat a = k * 0.785398, b = a + 0.392699;\n"
+			       "\t\tsum += texture%d.SampleLevel(sampler%d, uv + float2(cos(a), sin(a)) * step * 1.5, 0) * 2;\n"
+			       "\t\tsum += texture%d.SampleLevel(sampler%d, uv + float2(cos(b), sin(b)) * step * 3.0, 0);\n"
+			       "\t}\n"
+			       "\treturn sum / 28;\n"
+			       "}\n", i, i, i, i, i, i, i, i);
 	}
 	s += "float4 main(V2P i) : SV_Target {\n\tfloat4 zero = 0, v0 = i.d0, v1 = i.d1;\n";
 	switch (key[2]) {

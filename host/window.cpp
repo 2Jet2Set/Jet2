@@ -73,16 +73,27 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 	return DefWindowProcA(window, message, wparam, lparam);
 }
 
-// jsrf.ini beside the executable: width, height, fullscreen, logic, freelook, one "name=value" a
-// line. Read once, by whichever needs it first.
+// jsrf.ini beside the executable, or the file JSRF_INI names (a test's own settings, tools/test.py).
+static const char * IniPath() {
+	static char path[MAX_PATH];
+	if (!path[0]) {
+		if (const char * own = getenv("JSRF_INI")) {
+			snprintf(path, sizeof path, "%s", own);
+		} else {
+			GetModuleFileNameA(nullptr, path, MAX_PATH);
+			strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
+		}
+	}
+	return path;
+}
+
+// The settings: width, height, fullscreen, logic, freelook, one "name=value" a line (IniPath). Read once, by
+// whichever needs it first.
 static void ReadOptions() {
 	static bool read;
 	if (read) return;
 	read = true;
-	char path[MAX_PATH];
-	GetModuleFileNameA(nullptr, path, MAX_PATH);
-	strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
-	FILE * file = fopen(path, "r");
+	FILE * file = fopen(IniPath(), "r");
 	if (!file) return;
 	char line[128];
 	while (fgets(line, sizeof line, file)) {
@@ -95,8 +106,16 @@ static void ReadOptions() {
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
 		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 180 || value == 240 ? value : 60;
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
+		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 	}
 	fclose(file);
+	if (g_options.authentic) {
+		g_options.width = 640;
+		g_options.height = 480;
+		g_options.widescreen = false;
+		g_options.logic = 60;
+		g_options.freeLook = false;
+	}
 }
 
 // The tick rate of the game's logic, for JSRF/Core/TickRate.cpp.
@@ -121,7 +140,7 @@ void HostCreateWindow() {
 	wc.lpszClassName = "jsrf";
 	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
 	RegisterClassA(&wc);
-	g_window = CreateWindowA("jsrf", "Jet Set Radio Future", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480,
+	g_window = CreateWindowA("jsrf", "Jet2", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480,
 	                         nullptr, nullptr, wc.hInstance, nullptr);
 	HostResizeWindow();
 	ShowWindow(g_window, SW_SHOW);
@@ -149,10 +168,7 @@ void HostResizeWindow() {
 }
 
 void HostSaveDisplayOptions() {
-	char path[MAX_PATH];
-	GetModuleFileNameA(nullptr, path, MAX_PATH);
-	char * slash = strrchr(path, '\\');
-	if (slash) strcpy(slash + 1, "jsrf.ini");
+	const char * path = IniPath();
 	FILE * input = fopen(path, "r");
 	char lines[64][128];
 	int count = 0;
@@ -162,9 +178,12 @@ void HostSaveDisplayOptions() {
 	}
 	FILE * output = fopen(path, "w");
 	if (!output) return;
-	bool widthWritten = false, heightWritten = false, fullscreenWritten = false;
+	// Authentic's 640x480 is its own: the resolution chosen for the rest stays in the file
+	bool widthWritten = g_options.authentic, heightWritten = g_options.authentic, fullscreenWritten = false;
 	for (int i = 0; i < count; i++) {
-		if (!strncmp(lines[i], "width=", 6)) {
+		if (g_options.authentic && (!strncmp(lines[i], "width=", 6) || !strncmp(lines[i], "height=", 7))) {
+			fputs(lines[i], output);
+		} else if (!strncmp(lines[i], "width=", 6)) {
 			fprintf(output, "width=%d\n", g_options.width);
 			widthWritten = true;
 		} else if (!strncmp(lines[i], "height=", 7)) {

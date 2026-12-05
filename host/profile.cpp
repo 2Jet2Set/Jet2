@@ -22,6 +22,14 @@ static DWORD ReturnInto(const DWORD * stack, DWORD exeEnd) {
 	return 0;
 }
 
+#if defined(_M_X64)
+#define CONTEXT_PC(c) (c).Rip
+#define CONTEXT_STACK(c) (c).Rsp
+#else
+#define CONTEXT_PC(c) (c).Eip
+#define CONTEXT_STACK(c) (c).Esp
+#endif
+
 static unsigned __stdcall Sampler(void *) {
 	const char * skipText = getenv("JSRF_PROFILE_SKIP");
 	DWORD skip = (skipText ? atoi(skipText) : 15) * 1000, start = GetTickCount(), written = start;
@@ -43,11 +51,11 @@ static unsigned __stdcall Sampler(void *) {
 		CONTEXT context = {};
 		context.ContextFlags = CONTEXT_CONTROL;
 		if (GetThreadContext(s_thread, &context)) {
-			counts[context.Eip]++;
+			counts[(DWORD)CONTEXT_PC(context)]++;
 			total++;
 			// outside the executable: the first return address into it on the stack, counted as "caller"
-			if (context.Eip < 0x401000 || context.Eip >= exeEnd) {
-				const DWORD * stack = (const DWORD *)(size_t)context.Esp;
+			if (CONTEXT_PC(context) < 0x401000 || CONTEXT_PC(context) >= exeEnd) {
+				const DWORD * stack = (const DWORD *)(size_t)CONTEXT_STACK(context);   // the low halves of its 8-byte slots: the exe is below 4 GB
 				if (DWORD v = ReturnInto(stack, exeEnd)) callers[v]++;
 			}
 		}

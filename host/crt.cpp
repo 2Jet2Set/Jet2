@@ -46,7 +46,7 @@ constexpr unsigned MARK = 0x31366C41;
 constexpr unsigned MARK_WATCHED = 0x57366C41;   // a block of its own, write-watched (watch.cpp)
 constexpr size_t LARGE = 256 * 1024;   // smaller ones come and go too often for a block each
 
-extern "C" void * HostWatchAlloc(unsigned long bytes);
+extern "C" void * HostWatchAlloc(size_t bytes);
 extern "C" bool HostWatchFree(void * base);
 
 extern "C" {
@@ -55,8 +55,10 @@ void * __cdecl malloc(size_t bytes) {
 	if (bytes > 0x7FFF0000) return nullptr;
 	// large blocks, the files the game loads its textures from among them, are watched for writes
 	if (bytes >= LARGE) {
-		if (char * raw = (char *)HostWatchAlloc((unsigned long)(bytes + 16))) {
-			char * p = raw + 16;
+		// the header's room in front, a multiple of sixteen
+		constexpr size_t FRONT = (sizeof(Header) + 15) & ~(size_t)15;
+		if (char * raw = (char *)HostWatchAlloc(bytes + FRONT)) {
+			char * p = raw + FRONT;
 			((Header *)p)[-1] = { raw, bytes, MARK_WATCHED };
 			return p;
 		}

@@ -49,7 +49,7 @@ void PointDrawAction::DrawListDefault(unsigned phase) {
 // Quality: stand-in (the parts stepped by their size through a byte offset cast)
 void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	UINT i = 0;
-	PlayerModel ** file = this->currentPlayerFiles;
+	PlayerModel * __ptr32 * file = this->currentPlayerFiles;   // port: 32-bit pointers (x64)
 	do {
 		*file = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 0, i);
 		i++;
@@ -59,7 +59,7 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	i = 0;
 	this->overlayModel_MAYBE = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 1, 0);
 	int part = 0;
-	CClothGrid_MAYBE ** slot = &this->partObjects[0];
+	CClothGrid_MAYBE * __ptr32 * slot = &this->partObjects[0];   // port: 32-bit pointers (x64)
 	do {
 		Progress * model = (Progress *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 3, part);
 		if (model != NULL) {
@@ -92,14 +92,14 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 		slot++;
 	} while (i < 10 * sizeof(PlayerPart));
 	i = 0;
-	Motion * * many = this->animationFiles;
+	Motion * __ptr32 * many = this->animationFiles;   // port: 32-bit pointers (x64)
 	do {
 		*many = (Motion *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 4, i);
 		i++;
 		many++;
 	} while (i < 0x149);
 	i = 0;
-	void ** also = this->alsoCurrentPlayerFiles;
+	void * __ptr32 * also = this->alsoCurrentPlayerFiles;   // port: 32-bit pointers (x64)
 	do {
 		*also = FileGet(eFILETYPE_CURRENT_PLAYER, charId, 8, i);
 		i++;
