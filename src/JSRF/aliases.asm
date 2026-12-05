@@ -37,15 +37,16 @@ ALIAS <??1BatchDrawRecord@@QAE@XZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Clear@@YAXII@Z> = <?Clear@@YAXIW4eCLEARTYPE@@@Z>
 ALIAS <?Nop0Arg@CGraffitiMenu@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?PlayMenuSound@CGraffitiMenu@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
+ALIAS <?PlayMenuSound@CVersusModeSelect@@QAEXI@Z> = <?PlayMenuSound@CCharacterGrid@@QAEXI@Z>
 ALIAS <?SetState@CGridCursor@@QAEXI@Z> = <?setColour@CLightingAction@@QAEXK@Z>
 ; Layout: stand-in (two members of the stage object manager named a second time as members of the class CMission casts the manager to)
 ALIAS <?DeleteCarGroupCars@MissionManagerChildEB@@QAEXW4eACTID@@@Z> = <?DeleteCarGroupCars@CStageObjectManager@@QAEXW4eACTID@@@Z>
 ALIAS <?AddCarToGroup@MissionManagerChildEB@@QAEXW4eACTID@@KKKK@Z> = <?AddCarToGroup@CStageObjectManager@@QAEHW4eACTID@@IIMM@Z>
 ; Layout: stand-in (assign named on the constructor from a C string, for a string type of our own)
 ALIAS <?assign@string@std@@QAEPAU12@PBD@Z> = <??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z>
-ALIAS <?GetFirstDWORDMember@DWORDGetters@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
+ALIAS <?GetCharacters@CTalkRegistry@@QAEPAUTalkCharacterNode@@XZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?GetFirstDWORDMember@LanguageGetter@@QAEKXZ> = <?GetFirstDWORDMember@CCarriedBall@@QAEKXZ>
-ALIAS <?GetSecondDWORDMember@DWORDGetters@@QAEKXZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
+ALIAS <?GetCollisions@StageBin@@QAEPAUStageCollisions@@XZ> = <?GetSecondDWORDMember@CCarriedBall@@QAEKXZ>
 ALIAS <?LTCG_Nop0Arg@@YAXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@QAEXXZ> = <?Exec0Default@CActBase@@UAEXXZ>
 ALIAS <?Nop0Arg@LTCG@@YAXPAX0@Z> = <?Exec0Default@CActBase@@UAEXXZ>
@@ -60,13 +61,13 @@ ALIAS <?QueryInterface@CMemoryStreamFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInt
 ALIAS <?QueryInterface@CStreamFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z>
 ALIAS <?QueryInterface@CThreadFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z>
 ALIAS <?QueryInterface@CManagerFactory@@UAGJPBU_GUID@@PAPAX@Z> = <?QueryInterface@CEventFactory@@UAGJPBU_GUID@@PAPAX@Z>
-ALIAS <?RetNull2Arg@ReturnsNull_MAYBE@@QAEIPAXI@Z> = <?MakeEntry@CMeshList@@UAGPAUMeshEntry@@PBUMeshDescription@@@Z>
+ALIAS <?IsSphereInView_MAYBE@CMissionGeometry@@QAEHPAUD3DVECTOR4@@M@Z> = <?MakeEntry@CMeshList@@UAGPAUMeshEntry@@PBUMeshDescription@@@Z>
 ; Layout: stand-in (stdcall names of three and four arguments on the body of two; one body cannot return for all three)
 ALIAS <?_CallMemberFunction0@@YGXPAX00@Z> = <?_CallMemberFunction0@@YGXPAX0@Z>
 ALIAS <?_CallMemberFunction0@@YGXPAX00H@Z> = <?_CallMemberFunction0@@YGXPAX0@Z>
 ; Layout: stand-in (a member function also declared as a __fastcall free function)
 ALIAS <?methodReturn0@@YIHPAX@Z> = <?methodReturn0@CPlayer@@QAEHXZ>
-ALIAS <?methodReturnTrue@ReturnsTrue_MAYBE@@QAEHI@Z> = <?methodReturnTrue@FileManager@@QAEHI@Z>
+ALIAS <?IsInRange_MAYBE@CFlock@@QAEHM@Z> = <?methodReturnTrue@FileManager@@QAEHI@Z>
 ; Layout: stand-in (one function declared with two signatures)
 ALIAS <?resetDiffuseVertexData@CMGameGL@@QAEJPAUMGLCLASS@@@Z> = <?resetDiffuseVertexData@CMGameGL@@QAGJXZ>
 ALIAS <_NoOp> = <?Exec0Default@CActBase@@UAEXXZ>

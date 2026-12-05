@@ -22,6 +22,7 @@ as a function pointer table for the callers in JSRF, which do not include this h
 #include <xgraphics.h>
 #include <stddef.h>
 #include "MMatrix.hpp"
+#include "MeshDescription.hpp"
 
 // What CMGameGL::SetViewDesc (slot 0x80) takes: the viewport and the projection
 struct ViewDesc {
@@ -48,15 +49,6 @@ struct TextureOpSetting {
 	DWORD alphaArg1;
 	DWORD alphaArg2;
 	DWORD alphaOp;
-};
-
-// A material as packed colours, as CMGameGL::StoreMaterial and SetMaterialPart take it.
-struct PackedMaterial {
-	DWORD diffuse;
-	DWORD specular;
-	DWORD ambient;
-	DWORD emissive;
-	float power;
 };
 
 // One entry of the table of depth buffers that are tiled: the surface, its size (width and
@@ -109,7 +101,7 @@ extern UINT           g_lenOfSomeTextureArray; // 0x00264F70
 extern TiledSurface   g_tiles[8];        // 0x00264F78
 extern MaterialSlot * g_materialSlots;           // the material slots; g_material points into them
 extern UINT           g_materialSlotCount;           // their number
-extern DWORD          g_caps[53];
+extern D3DCAPS8       g_caps;
 extern DWORD          g_device;
 extern IDirect3D8 *      g_direct3D;
 extern D3DCOLOR       g_clearColour;          // 0x00264C14

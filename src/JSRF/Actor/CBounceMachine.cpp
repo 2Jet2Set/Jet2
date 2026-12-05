@@ -63,7 +63,7 @@ static TagData g_bounceTag = {
 };
 
 // Address: 0x00217930
-static BounceParams g_bounceParams = {
+static RouteWalkerParams g_bounceParams = {
 	0x12C, 1.388888836f, 1.62037039f, 0.23148148f, 0.023148147f, 0.09259259f, 250.0f, 100.0f, 100.0f, 100.0f, 10.0f, 10.0f,
 	100.0f, 300.0f, 600.0f, 0.05f, 1.388888836f, 100.0f, 60, 0x1555, 0x71C, 0x4650, 0x5A
 };
@@ -174,11 +174,11 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 	CFlockChain_MAYBE * helper = new CFlockChain_MAYBE;
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x100);
 	machine->owner = owner;
-	machine->params = (RouteWalkerParams *)&g_bounceParams;
+	machine->params = &g_bounceParams;
 	machine->points = (D3DVECTOR4 *)record->data;
 	machine->count = record->count;
 	helper->owner = owner;
-	helper->params = (MissionStateParams *)&g_bounceHelperParams;
+	helper->params = &g_bounceHelperParams;
 	owner->walker = (CMissionMachine_MAYBE *)machine;
 	owner->flockState_MAYBE = helper;
 	owner->first = NULL;
@@ -348,7 +348,7 @@ void CBounceMachine::Draw(unsigned phase) {
 		EnemyModel * model = this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
-		BounceParams * params = (BounceParams *)this->params;
+		RouteWalkerParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
 			this->owner->flags |= 0x40000;
@@ -419,7 +419,7 @@ void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 		EnemyModel * model = this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
-		BounceParams * params = (BounceParams *)this->params;
+		RouteWalkerParams * params = this->params;
 		this->fade = g_missionGeometry->GetVisibility(model, &this->vertex, params->showDistance, params->fadeDistance, params->goneDistance);
 		if (this->fade == 0) {
 			PopMatrix();
@@ -508,12 +508,11 @@ void CBounceMachine::PlaceAtStart() {
 
 // Address: 0x000DD7A0
 // Status: matching
-// Quality: stand-in (a method of another class called on g_missionGeometry through a cast)
 // State 1: waits until the nodes of the path no longer wait for the object,
 // then starts walking.
 void CBounceMachine::WaitForPath() {
 	if (this->owner->flags & 0x100) {
-		if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->vertex, this->params->checkKey_MAYBE)) {
+		if (!g_missionGeometry->IsSphereInView_MAYBE(&this->vertex, this->params->goneDistance)) {
 			this->owner->flags &= ~0x100;
 			if (this->point != -1) {
 				g_pointRegistry.SetPointEnabled(this->point, TRUE);
@@ -684,7 +683,7 @@ void CBounceMachine::State9() {
 		this->state = 0xA;
 		this->owner->timer = g_bounceHelperParams.throwWaitFrames_MAYBE;
 	}
-	this->RaiseSpeedToLimit(((BounceParams *)this->params)->approachSpeed_MAYBE);
+	this->RaiseSpeedToLimit(this->params->chaseSpeed);
 	this->StepTowardTarget();
 	this->ResolveGroundContact();
 }
@@ -702,7 +701,7 @@ void CBounceMachine::ChasePlayer() {
 	D3DVECTOR vertex = this->owner->position;
 	if (this->owner->flags & 2) {
 		this->owner->flags |= 0x20000;
-		this->RaiseSpeedToLimit(((BounceParams *)this->params)->approachSpeed_MAYBE);
+		this->RaiseSpeedToLimit(this->params->chaseSpeed);
 		float distance = this->StepTowardTarget();
 		if (!(distance > this->params->seeDistance) && g_missionPlayer->playerBox >= 0) {
 			this->ResolveGroundContact();
@@ -777,7 +776,6 @@ void CBounceMachine::EndChase() {
 
 // Address: 0x000DD830
 // Status: matching
-// Quality: stand-in (a method of another class called on the owner through a cast)
 // State 12. The flag update is written in each branch (VC7 merges the store);
 // a flags local updated in the branches puts the owner in ecx, not eax.
 void CBounceMachine::CheckKey_MAYBE() {
@@ -787,7 +785,7 @@ void CBounceMachine::CheckKey_MAYBE() {
 		this->animationNumber = 1;
 		return;
 	}
-	if (!((ReturnsTrue_MAYBE *)this->owner)->methodReturnTrue(this->params->checkKey_MAYBE)) {
+	if (!this->owner->IsInRange_MAYBE(this->params->goneDistance)) {
 		this->owner->flags |= 0x20;
 	} else {
 		this->owner->flags &= ~0x10;
@@ -889,7 +887,7 @@ void CBounceMachine::States18And29() {
 // State 19.
 void CBounceMachine::State19() {
 	this->counter++;
-	if (this->counter > ((BounceParams *)this->params)->stateFrames) {
+	if (this->counter > this->params->stateFrames) {
 		this->state = 0x14;
 		this->animationNumber = 0xC;
 		this->owner->flags |= 0x8000000;
@@ -957,7 +955,7 @@ void CBounceMachine::States23And27() {
 // State 24.
 void CBounceMachine::State24() {
 	this->counter++;
-	if (this->counter > ((BounceParams *)this->params)->stateFrames) {
+	if (this->counter > this->params->stateFrames) {
 		this->state = 0x19;
 		this->animationNumber = 0x10;
 		this->owner->flags |= 0x8000000;

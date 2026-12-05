@@ -430,13 +430,12 @@ int g_memoryUnitSlots_MAYBE[8][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 
 // The texture keys of a Progress being created live in the scratch pad.
 // Address: 0x00047160
 // Status: matching
-// Quality: stand-in (texture records stepped by a bare 0x14 through a byte pointer)
 // Collects the distinct textures of the nodes with their keys in the scratch
 // pad and keeps the keys. A node with textures but no parts has one.
 void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 	UINT keyCount = 0;
 	for (UINT i = 0; i < count; i++) {
-		BYTE * texture = nodes[i].textures;
+		PackedMaterial * texture = nodes[i].textures;
 		UINT textureCount = nodes[i].textureCount;
 		if (texture != NULL && nodes[i].partCount == 0) {
 			textureCount = 1;
@@ -452,7 +451,7 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 			((ProgressTextureKey *)&g_scratchPad)[keyCount].key = CreateGLHandle(texture);
 			keyCount++;
 		found:
-			texture += 0x14;
+			texture++;
 		}
 	}
 	if (keyCount > 0) {
@@ -467,7 +466,6 @@ void Progress::CollectTextures(ProgressNode * nodes, UINT count) {
 
 // Address: 0x00047230
 // Status: matching
-// Quality: stand-in (texture records indexed by a bare 0x14 through a byte pointer)
 // Copies the parts of a node into its mesh with the texture keys collected by
 // CollectTextures; a node without parts gets one covering the whole model.
 void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
@@ -508,7 +506,7 @@ void Progress::CopyParts(ProgressNode * node, ProgressMesh * mesh) {
 		for (UINT i = 0; i < node->partCount; i++, part++) {
 			mesh->parts[i].texture = -1;
 			if (node->textures != NULL) {
-				BYTE * texture = node->textures + part->texture * 0x14;
+				PackedMaterial * texture = &node->textures[part->texture];
 				for (UINT j = 0; j < this->textureKeyCount; j++) {
 					if (texture == ((ProgressTextureKey *)&g_scratchPad)[j].texture) {
 						mesh->parts[i].texture = ((ProgressTextureKey *)&g_scratchPad)[j].key;

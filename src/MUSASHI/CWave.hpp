@@ -206,7 +206,6 @@ struct CWave {
 	DWORD dataLength;                  // 0x14
 	DWORD dataOffset;                  // 0x18
 	BYTE  silence;                     // 0x1C the byte that fills silence (0x80 for 8 bit PCM)
-	// Layout: stand-in (two words nothing here reads; they bring the class to the 0x28 bytes CreateWave allocates)
 	DWORD unused_0x20;                 // 0x20
 	DWORD unused_0x24;                 // 0x24
 };

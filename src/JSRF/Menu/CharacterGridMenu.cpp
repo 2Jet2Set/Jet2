@@ -695,7 +695,6 @@ BOOL CCharacterGrid::FindUnreadyPlayer(UINT * out) {
 
 // Address: 0x0006FE40
 // Status: matching
-// Quality: stand-in (the language is cast to UINT in the switch, for the layout of its jumps)
 // Draws the frame quad of the menu and the labels of the table g_padPromptLabels
 // that belong to the current language and owner, one line (24 pixels) below
 // the other. The language is compared unsigned (VC7 treats the enum as

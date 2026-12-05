@@ -356,13 +356,11 @@ UINT CClearScreen::NextState(UINT current) {
 
 // Address: 0x000732A0
 // Status: matching
-// Quality: stand-in (a member function written as a __fastcall function over a view of its class)
-// thiscall on any object with a flag word at +0x44 (also called from other
-// objects); declared __fastcall so that ecx is the only argument.
-void __fastcall DeleteActor(DeletableActor * actor) {
-	actor->flags |= 0x40000000;
-	actor->SetDelete(actor);
-	actor->SetDeleteChild(actor->m_lpChild);
+// Called by the mission window that made the screen, to close it with its children.
+void CClearScreen::Close() {
+	this->statusFlags |= 0x40000000;
+	SetDelete(this);
+	SetDeleteChild(this->m_lpChild);
 }
 
 // Address: 0x000732D0
@@ -391,9 +389,9 @@ BOOL CClearScreen::IsOnlyPlayerCounted(int clearType, int playerId) {
 	}
 	int active = 0;
 	for (int player = 0; player < 4; player++) {
-		ClearPlayerState * state = (ClearPlayerState *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + player));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + player));
 		if (state != NULL) {
-			CPlayer * p = (CPlayer *)g_lpActMan->GetAction(state->playerObjectId);
+			CPlayer * p = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (p != NULL) {
 				ids[player] = p->charID;
 				switch (clearType) {
@@ -488,20 +486,20 @@ CClearScreen::CClearScreen(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, eA
 	this->scoreIndex = this->FindStageIndex();
 	int param = 0;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	ClearTarget * target;
-	ClearResults * results;
+	CActBase * camera;
+	CPlayer * player;
 	if (owner != NULL
-		&& (target = (ClearTarget *)g_lpActMan->GetAction(owner->cameraId)) != NULL
-		&& (results = (ClearResults *)target->m_lpParent) != NULL) {
-		this->score = results->score;
-		this->bonus6 = results->bonus6;
-		this->bonus7 = results->bonus7;
-		this->bonus8 = results->bonus8;
-		this->bonus9 = (results->bonus9Flag == -1) ? 0 : 300;
+		&& (camera = g_lpActMan->GetAction(owner->cameraId)) != NULL
+		&& (player = (CPlayer *)camera->m_lpParent) != NULL) {
+		this->score = player->m_dwSomeOnscreenTimerTimestamp_MAYBE;
+		this->bonus6 = player->score;
+		this->bonus7 = player->stamina;
+		this->bonus8 = player->cans;
+		this->bonus9 = (player->heldItem == -1) ? 0 : 300;
 		this->controllerId = owner->controller;
 		this->padId = owner->pad;
-		this->effectBase_MAYBE = results->effectBase_MAYBE;
-		param = results->playerId_MAYBE;
+		this->effectBase_MAYBE = player->rank;
+		param = player->charID;
 	} else {
 		this->score = 0;
 		this->bonus6 = 0xA28;

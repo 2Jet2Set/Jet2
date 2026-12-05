@@ -132,7 +132,6 @@ void * FileManager::getMarkPressOrTex(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002D480
 // Status: matching
-// Quality: stand-in (the letters of the name stored one by one as hex codes, in the order of the original's instructions)
 // The digits are 16-bit (wide characters). The tens digit divides number - number /
 // 100 * 100 rather than reusing the 16-bit hundreds digit: the original computes
 // hundreds * 100 once as an int for tens and again for ones (where it sums
@@ -159,15 +158,15 @@ void FormatGraffitiName(int index) {
 			ones = number & 0xF;
 		}
 	}
-	g_graffitiSaveName[3] = 0x46;
-	g_graffitiSaveName[4] = 0x46;
+	g_graffitiSaveName[0] = 'G';
+	g_graffitiSaveName[1] = 'R';
+	g_graffitiSaveName[2] = 'A';
+	g_graffitiSaveName[3] = 'F';
+	g_graffitiSaveName[4] = 'F';
+	g_graffitiSaveName[5] = 'I';
+	g_graffitiSaveName[6] = 'T';
+	g_graffitiSaveName[7] = 'I';
 	g_graffitiSaveName[8] = hundreds + '0';
-	g_graffitiSaveName[0] = 0x47;
-	g_graffitiSaveName[1] = 0x52;
-	g_graffitiSaveName[2] = 0x41;
-	g_graffitiSaveName[5] = 0x49;
-	g_graffitiSaveName[6] = 0x54;
-	g_graffitiSaveName[7] = 0x49;
 	g_graffitiSaveName[9] = tens + '0';
 	g_graffitiSaveName[10] = ones + '0';
 	g_graffitiSaveName[11] = 0;
@@ -570,14 +569,12 @@ void * FileManager::getMark(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002E1C0
 // Status: matching
-// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildListProgress(void * file) {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	UINT i = 0;
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
 	if (section->count > 0) {
-		Progress ** out = menu->listProgress;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -585,19 +582,18 @@ void FileManager::BuildListProgress(void * file) {
 				FileSection * sub = (FileSection *)(cur->offset + (BYTE *)file);
 				FileSectionEntry * data = (FileSectionEntry *)((BYTE *)file + cur->offset + 0x10);
 				RelocateModels(sub, data);
-				*out = new Progress;
+				menu->listProgress[i] = new Progress;
 				if (i != 0 && i != 2 && i != 3 && i != 4 && i != 5 && i != 6 && (i < 0x19 || i > 0x34)) {
-					(*out)->flags &= ~0x40;
-					(*out)->flags |= 0x40;
-					(*out)->alphaOverride = 1.0f;
+					menu->listProgress[i]->flags &= ~0x40;
+					menu->listProgress[i]->flags |= 0x40;
+					menu->listProgress[i]->alphaOverride = 1.0f;
 				}
-				(*out)->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				(*out)->partTextures = (UINT *)out[-137];
+				menu->listProgress[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->listProgress[i]->partTextures = menu->listKeys[i];
 			} else {
-				*out = NULL;
+				menu->listProgress[i] = NULL;
 			}
 			i++;
-			out++;
 		} while (i < section->count);
 	}
 }
@@ -627,7 +623,6 @@ void FileManager::SetListBins(void * file) {
 
 // Address: 0x0002E350
 // Status: matching
-// Quality: stand-in (the model data is reached by a negative index from another member's array)
 // No section local here: with `FileSection * section = (FileSection *)file` (as
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
@@ -636,7 +631,6 @@ void FileManager::BuildModelProgress(void * file) {
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	UINT i = 0;
 	if (((FileSection *)file)->count > 0) {
-		Progress ** out = menu->models;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -644,19 +638,18 @@ void FileManager::BuildModelProgress(void * file) {
 				FileSection * sub = (FileSection *)(cur->offset + (BYTE *)file);
 				FileSectionEntry * data = (FileSectionEntry *)(cur->offset + (BYTE *)file + 0x10);
 				RelocateModels(sub, data);
-				*out = new Progress;
+				menu->models[i] = new Progress;
 				if (i < 0x5E && i != 0x30) {
-					(*out)->flags &= ~0x40;
-					(*out)->flags |= 0x40;
-					(*out)->alphaOverride = 1.0f;
+					menu->models[i]->flags &= ~0x40;
+					menu->models[i]->flags |= 0x40;
+					menu->models[i]->alphaOverride = 1.0f;
 				}
-				(*out)->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				(*out)->partTextures = (UINT *)out[-128];
+				menu->models[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->models[i]->partTextures = menu->modelKeys[i];
 			} else {
-				*out = NULL;
+				menu->models[i] = NULL;
 			}
 			i++;
-			out++;
 		} while (i < ((FileSection *)file)->count);
 	}
 }
@@ -686,7 +679,6 @@ void FileManager::SetModelBins(void * file) {
 
 // Address: 0x0002E4C0
 // Status: matching
-// Quality: stand-in (the model data is reached by a negative index from another member's array)
 // No section local here: with `FileSection * section = (FileSection *)file` (as
 // in 0x2E1C0) the lea of file + cur->offset swaps to [ebx + edx]; casting file at
 // each use gives the original [edx + ebx] (docs/smilebit.md).
@@ -695,7 +687,6 @@ void FileManager::BuildWallProgress(void * file) {
 	FileSectionEntry * entry = &((FileSection *)file)->first;
 	UINT i = 0;
 	if (((FileSection *)file)->count > 0) {
-		Progress ** out = menu->wallProgress;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -703,19 +694,18 @@ void FileManager::BuildWallProgress(void * file) {
 				FileSection * sub = (FileSection *)(cur->offset + (BYTE *)file);
 				FileSectionEntry * data = (FileSectionEntry *)(cur->offset + (BYTE *)file + 0x10);
 				RelocateModels(sub, data);
-				*out = new Progress;
+				menu->wallProgress[i] = new Progress;
 				if (i == 9 || i == 10 || i == 11) {
-					(*out)->flags &= ~0x40;
-					(*out)->flags |= 0x40;
-					(*out)->alphaOverride = 1.0f;
+					menu->wallProgress[i]->flags &= ~0x40;
+					menu->wallProgress[i]->flags |= 0x40;
+					menu->wallProgress[i]->alphaOverride = 1.0f;
 				}
-				(*out)->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				(*out)->partTextures = (UINT *)out[-12];
+				menu->wallProgress[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->wallProgress[i]->partTextures = menu->wallKeys[i];
 			} else {
-				*out = NULL;
+				menu->wallProgress[i] = NULL;
 			}
 			i++;
-			out++;
 		} while (i < ((FileSection *)file)->count);
 	}
 }
@@ -745,14 +735,12 @@ void FileManager::SetWallBins(void * file) {
 
 // Address: 0x0002E630
 // Status: matching
-// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildKeyboard1Progress(void * file) {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSection * section = (FileSection *)file;
 	FileSectionEntry * entry = &section->first;
 	UINT i = 0;
 	if (section->count > 0) {
-		Progress ** out = menu->keyboard;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -760,17 +748,16 @@ void FileManager::BuildKeyboard1Progress(void * file) {
 				FileSection * sub = (FileSection *)(cur->offset + (BYTE *)file);
 				FileSectionEntry * data = (FileSectionEntry *)((BYTE *)file + cur->offset + 0x10);
 				RelocateModels(sub, data);
-				*out = new Progress;
-				(*out)->flags &= ~0x40;
-				(*out)->flags |= 0x40;
-				(*out)->alphaOverride = 1.0f;
-				(*out)->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				(*out)->partTextures = (UINT *)out[-140];
+				menu->keyboard[i] = new Progress;
+				menu->keyboard[i]->flags &= ~0x40;
+				menu->keyboard[i]->flags |= 0x40;
+				menu->keyboard[i]->alphaOverride = 1.0f;
+				menu->keyboard[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->keyboard[i]->partTextures = menu->keyboardKeysA[i];
 			} else {
-				*out = NULL;
+				menu->keyboard[i] = NULL;
 			}
 			i++;
-			out++;
 		} while (i < section->count);
 	}
 }
@@ -821,13 +808,11 @@ void FileManager::SetKeyboard2Bins(FileSection * file) {
 
 // Address: 0x0002E800
 // Status: matching
-// Quality: stand-in (the model data is reached by a negative index from another member's array)
 void FileManager::BuildFont1Progress(FileSection * file) {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	FileSectionEntry * entry = &file->first;
 	UINT i = 0;
 	if (file->count > 0) {
-		Progress ** out = menu->font1Progress;
 		do {
 			FileSectionEntry * cur = entry;
 			entry = (FileSectionEntry *)((BYTE *)file + cur->next);
@@ -835,23 +820,22 @@ void FileManager::BuildFont1Progress(FileSection * file) {
 				FileSection * section = (FileSection *)((BYTE *)file + cur->offset);
 				FileSectionEntry * data = (FileSectionEntry *)((BYTE *)file + cur->offset + 0x10);
 				RelocateModels(section, data);
-				*out = new Progress;
-				(*out)->flags &= ~0x10;
-				(*out)->flags |= 0x10;
-				(*out)->scale = 0.04f;
-				(*out)->height = 0.08f;
-				(*out)->CreateWithSecondBuffer(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				out[370] = new Progress;
-				out[370]->flags &= ~0x40;
-				out[370]->flags |= 0x40;
-				out[370]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
-				(*out)->partTextures = (UINT *)out[-370];
-				(*out)->flags &= ~1;
+				menu->font1Progress[i] = new Progress;
+				menu->font1Progress[i]->flags &= ~0x10;
+				menu->font1Progress[i]->flags |= 0x10;
+				menu->font1Progress[i]->scale = 0.04f;
+				menu->font1Progress[i]->height = 0.08f;
+				menu->font1Progress[i]->CreateWithSecondBuffer(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->font1Progress2[i] = new Progress;
+				menu->font1Progress2[i]->flags &= ~0x40;
+				menu->font1Progress2[i]->flags |= 0x40;
+				menu->font1Progress2[i]->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
+				menu->font1Progress[i]->partTextures = menu->font1Keys[i];
+				menu->font1Progress[i]->flags &= ~1;
 			} else {
-				*out = NULL;
+				menu->font1Progress[i] = NULL;
 			}
 			i++;
-			out++;
 		} while (i < file->count);
 	}
 }
@@ -1901,7 +1885,6 @@ void * FileManager::getMissionDat(UINT id, UINT y, UINT z) {
 
 // Address: 0x000307A0
 // Status: matching
-// Quality: stand-in (a goto out of the search loop to the code behind it)
 void FileManager::freeMissionBin(UINT fileId) {
 	if (this->pendingMissionBin != NULL) {
 		if (this->pendingMissionBin->buf != NULL) {
@@ -1910,16 +1893,11 @@ void FileManager::freeMissionBin(UINT fileId) {
 		operator delete(this->pendingMissionBin);
 		this->pendingMissionBin = NULL;
 	}
-	LoadedMissionBin * mission = this->missionBins;
+	LoadedMissionBin * mission;
+	for (mission = this->missionBins; mission != NULL; mission = mission->next) {
+		if (mission->id == fileId) break;
+	}
 	if (mission != NULL) {
-		do {
-			if (mission->id == fileId) {
-				goto found;
-			}
-			mission = mission->next;
-		} while (mission != NULL);
-		return;
-	found:
 		if (mission->buf != NULL) {
 			VirtualFree(mission->buf, 0, MEM_RELEASE);
 		}
@@ -2002,7 +1980,6 @@ BOOL FileManager::readMissionDat() {
 
 // Address: 0x00030B30
 // Status: matching
-// Quality: stand-in (a goto out of the search loop to the code behind it)
 // Frees the mission data being read, then the one of the id.
 void FileManager::freeMissionDat(UINT id) {
 	g_batchBuffer.ReleaseMesh();
@@ -2030,16 +2007,11 @@ void FileManager::freeMissionDat(UINT id) {
 		operator delete(this->missionDatReading);
 		this->missionDatReading = NULL;
 	}
-	LoadedMissionDat * dat = this->missionDats;
+	LoadedMissionDat * dat;
+	for (dat = this->missionDats; dat != NULL; dat = dat->next) {
+		if (dat->id == id) break;
+	}
 	if (dat != NULL) {
-		do {
-			if (dat->id == id) {
-				goto found;
-			}
-			dat = dat->next;
-		} while (dat != NULL);
-		return;
-	found:
 		if (dat->tableA != NULL) {
 			for (UINT k = 0; k < dat->count; k++) {
 				if (dat->tableA[k] != NULL) {
@@ -2256,12 +2228,15 @@ char * g_MarkPressTextFilenames[150] = {
 // Address: 0x001EE470
 UINT g_defaultTagIds[4][5] = { { 0, 0x1c, 0x38, 0x54, 0x70 }, { 1, 0x1d, 0x39, 0x55, 0x71 }, { 2, 0x1e, 0x3a, 0x56, 0x72 }, { 3, 0x1f, 0x3b, 0x57, 0x73 } };
 
+// The width and height of each tag size, then a position (x, y) for each; no code reads it
+struct TagLayout_MAYBE {
+	UINT  sizes[5][2];
+	float positions[5][2];
+};
 // Address: 0x001EE4C0
-// Layout: stand-in (one table of words over sizes and floats: 0x44600000 is 896.0f)
-DWORD g_tagLayoutSizes_MAYBE[20] = {
-	0x80, 0x80, 0x80, 0x80, 0x180, 0x100, 0x200, 0x100,
-	0x400, 0x100, 0x44600000, 0, 0x44600000, 0x43000000, 0x44000000, 0,
-	0, 0, 0, 0
+TagLayout_MAYBE g_tagLayout_MAYBE = {
+	{ { 0x80, 0x80 }, { 0x80, 0x80 }, { 0x180, 0x100 }, { 0x200, 0x100 }, { 0x400, 0x100 } },
+	{ { 896.0f, 0.0f }, { 896.0f, 128.0f }, { 512.0f, 0.0f } }
 };
 
 // Address: 0x001EE510

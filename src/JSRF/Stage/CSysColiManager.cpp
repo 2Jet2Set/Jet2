@@ -27,11 +27,7 @@ this. The same holds for PointsBounds, GrowSphere and the other helpers here.
 #include "CSysColiManager.hpp"
 #include "../../MUSASHI/CollisionPlane.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
-
-// The scratch pad (SaveData.hpp has the union)
-union ScratchPad;
-// Layout: stand-in (the scratch pad declared again here, aligned, over an incomplete type)
-extern __declspec(align(32)) ScratchPad g_scratchPad;
+#include "../Files/SaveData.hpp" // g_scratchPad
 
 float __cdecl IntersectPlanes(float * out, float * planeA, float * planeB);
 float __fastcall vNormalizedEx(D3DVECTOR * out, D3DVECTOR * v);
@@ -58,7 +54,7 @@ extern UINT g_boxEdgeCorners[24];
 
 // Address: 0x00016040
 // Status: matching
-// Quality: stand-in (the nine buffer sizes are counts times record sizes written as numbers, and the strides are 0x10 cast to pointers)
+// Quality: stand-in (the nine buffer sizes are counts times record sizes written as numbers)
 // Allocates the result and trace buffers and sets the empty lists.
 CSysColiManager::CSysColiManager() {
 	this->stageCollisionQueryResults = (StageCollisionQueryResult *)operator new(0x60AE0);
@@ -359,7 +355,6 @@ void CSysColiManager::RunQueries() {
 
 // Address: 0x000169D0
 // Status: matching
-// Quality: stand-in (the spheres are float pointers with the radius at [3])
 // Whether two spheres (x, y, z, radius) touch; depth, when given, gets the
 // sum of the radii minus the distance of the centres.
 BOOL CSysColiManager::SpheresTouch(float * sphereA, float * sphereB, float * depth) {
@@ -375,7 +370,6 @@ BOOL CSysColiManager::SpheresTouch(float * sphereA, float * sphereB, float * dep
 
 // Address: 0x00016A30
 // Status: matching
-// Quality: stand-in (the capsule is a float pointer with its tip at + 3 and its radius at [6])
 // Whether a sphere (x, y, z, radius) touches a capsule (two end points, then
 // the radius at +0x18); depth gets the distance to the capsule's axis, or to
 // the nearer end sphere's centre test.
@@ -499,7 +493,6 @@ BOOL CSysColiManager::SphereTouchesBox(float * sphere, D3DVECTOR * corners, floa
 
 // Address: 0x00016DA0
 // Status: matching
-// Quality: stand-in (the capsules are float pointers with the tip at + 3 and the radius at [6])
 // Whether two capsules (two end points, radius at +0x18) touch: the closest
 // points of their axes (DistanceBetweenLines) within the sum of the radii, both on
 // their segments, or else an end sphere of either one touching the other
@@ -723,70 +716,68 @@ BOOL CSysColiManager::BoxesTouch(D3DVECTOR * cornersA, D3DVECTOR * cornersB, flo
 
 // Address: 0x00017670
 // Status: matching
-// Quality: stand-in (the node is nine header words copied one by one, with its links written as words 10 and 11)
 // *cursor is advanced in each branch (the original reloads it for the child
 // link), and the node pointer is taken before the first header store.
-// Copies a tree of collision parts (a node of nine words, the part, its
+// Copies a tree of collision parts (a node with its placement, the part, its
 // children and its siblings) to *cursor, behind each node the part's three
 // vertex arrays and the second array it carries, and advances *cursor.
-void CSysColiManager::CopyCollisionTree(CollisionTreeCopy * * cursor, CollisionTreeNode * src) {
+void CSysColiManager::CopyCollisionTree(ObjectModelNode * * cursor, CollisionTreeNode * src) {
 	if (src != NULL) {
-		UINT * node;
+		ObjectModelNode * node;
 		for (;;) {
-			node = (UINT *)*cursor;
-			(*cursor)->header[0] = src->header[0];
-			(*cursor)->header[1] = src->header[1];
-			(*cursor)->header[2] = src->header[2];
-			(*cursor)->header[3] = src->header[3];
-			(*cursor)->header[4] = src->header[4];
-			(*cursor)->header[5] = src->header[5];
-			(*cursor)->header[6] = src->header[6];
-			(*cursor)->header[7] = src->header[7];
-			(*cursor)->header[8] = src->header[8];
+			node = *cursor;
+			(*cursor)->position.x = src->position.x;
+			(*cursor)->position.y = src->position.y;
+			(*cursor)->position.z = src->position.z;
+			(*cursor)->angles[0] = src->angles[0];
+			(*cursor)->angles[1] = src->angles[1];
+			(*cursor)->angles[2] = src->angles[2];
+			(*cursor)->scale.x = src->scale.x;
+			(*cursor)->scale.y = src->scale.y;
+			(*cursor)->scale.z = src->scale.z;
 			if (src->source != NULL) {
-				(*cursor)->block = (CollisionTreeBlock *)(*cursor + 1);
-				(*cursor)->block->frame = 0;
-				(*cursor)->block->source = (D3DVECTOR *)((BYTE *)(*cursor)->block + 0x34);
-				(*cursor)->block->verticesA = (*cursor)->block->source + src->source->vertexCnt;
-				(*cursor)->block->verticesB = (*cursor)->block->verticesA + src->source->vertexCnt;
-				(*cursor)->block->vertexCnt = src->source->vertexCnt;
-				memcpy((*cursor)->block->source, src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
-				memcpy((*cursor)->block->verticesA, src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
-				memcpy((*cursor)->block->verticesB, src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
-				(*cursor)->block->triangles = (*cursor)->block->verticesB + src->source->vertexCnt;
-				(*cursor)->block->triangleCnt = src->source->triangleCnt;
-				memcpy((*cursor)->block->triangles, src->source->triangles, src->source->triangleCnt * sizeof(D3DVECTOR));
-				*cursor = (CollisionTreeCopy *)((*cursor)->block->triangles + src->source->triangleCnt);
+				(*cursor)->model = (ObjectCollisionModel *)(*cursor + 1);
+				(*cursor)->model->frame = 0;
+				(*cursor)->model->source = (D3DVECTOR *)((*cursor)->model + 1);
+				(*cursor)->model->vertices[0] = (*cursor)->model->source + src->source->vertexCnt;
+				(*cursor)->model->vertices[1] = (*cursor)->model->vertices[0] + src->source->vertexCnt;
+				(*cursor)->model->vertexCnt = src->source->vertexCnt;
+				memcpy((*cursor)->model->source, src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
+				memcpy((*cursor)->model->vertices[0], src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
+				memcpy((*cursor)->model->vertices[1], src->source->vertices, src->source->vertexCnt * sizeof(D3DVECTOR));
+				(*cursor)->model->triangles = (ObjectModelTriangle *)((*cursor)->model->vertices[1] + src->source->vertexCnt);
+				(*cursor)->model->triangleCnt = src->source->triangleCnt;
+				memcpy((*cursor)->model->triangles, src->source->triangles, src->source->triangleCnt * sizeof(ObjectModelTriangle));
+				*cursor = (ObjectModelNode *)((*cursor)->model->triangles + src->source->triangleCnt);
 			} else {
-				(*cursor)->block = NULL;
+				(*cursor)->model = NULL;
 				*cursor = *cursor + 1;
 			}
 			if (src->child != NULL) {
-				node[10] = (UINT)*cursor;
+				node->child = *cursor;
 				CopyCollisionTree(cursor, src->child);
 			} else {
-				node[10] = 0;
+				node->child = NULL;
 			}
 			src = src->next;
 			if (src == NULL) {
 				break;
 			}
-			node[11] = (UINT)*cursor;
+			node->next = *cursor;
 		}
-		node[11] = 0;
+		node->next = NULL;
 	}
 }
 
 // Address: 0x00017860
 // Status: matching
-// Quality: stand-in (0x30 and 0x34 are the sizes of the node and its block)
 // The bytes the copy of CopyCollisionTree takes.
 int CSysColiManager::CollisionTreeSize(CollisionTreeNode * node) {
 	int size = 0;
 	for (; node != NULL; node = node->next) {
-		size += 0x30;
+		size += sizeof(CollisionTreeNode);
 		if (node->source != NULL) {
-			size += 0x34 + (node->source->vertexCnt * 3 + node->source->triangleCnt) * 12;
+			size += sizeof(ObjectCollisionModel) + node->source->vertexCnt * 3 * sizeof(D3DVECTOR) + node->source->triangleCnt * sizeof(ObjectModelTriangle);
 		}
 		size += CollisionTreeSize(node->child);
 	}
@@ -1665,27 +1656,27 @@ void CSysColiManager::freeCollider(void * collider) {
 
 // Address: 0x00019770
 // Status: matching
-// Turns the stored offsets of a loaded tree of nodes (data at 0x24, first child
-// at 0x28, next sibling at 0x2C) into pointers by adding the base.
-void CSysColiManager::RelocateTree(RelocNode * node, int offset) {
+// Turns the stored offsets of a loaded collision tree (each node's part, first
+// child and next sibling, and the part's arrays) into pointers by adding the base.
+void CSysColiManager::RelocateTree(CollisionTreeNode * node, int offset) {
 	while (node != NULL) {
-		if (node->data != NULL) {
-			node->data = (RelocData *)((BYTE *)node->data + offset);
-			if (node->data->vertices != NULL) {
-				node->data->vertices += offset;
+		if (node->source != NULL) {
+			node->source = (CollisionTreeSource *)((BYTE *)node->source + offset);
+			if (node->source->vertices != NULL) {
+				node->source->vertices = (D3DVECTOR *)((BYTE *)node->source->vertices + offset);
 			}
-			if (node->data->triangles != NULL) {
-				node->data->triangles += offset;
+			if (node->source->triangles != NULL) {
+				node->source->triangles = (ObjectModelTriangle *)((BYTE *)node->source->triangles + offset);
 			}
 		}
 		if (node->child != NULL) {
-			node->child = (RelocNode *)((BYTE *)node->child + offset);
+			node->child = (CollisionTreeNode *)((BYTE *)node->child + offset);
 			this->RelocateTree(node->child, offset);
 		}
 		if (node->next == NULL) {
 			break;
 		}
-		node->next = (RelocNode *)((BYTE *)node->next + offset);
+		node->next = (CollisionTreeNode *)((BYTE *)node->next + offset);
 		node = node->next;
 	}
 }
@@ -2972,7 +2963,6 @@ void CSysColiManager::TestQueryPairs() {
 
 // Address: 0x0001D7B0
 // Status: matching
-// Quality: stand-in (the node's position, angles and scale are read as words 0, 3 and 6 of its header through casts)
 // Poses the collision tree of an object: every node's matrix (translation,
 // rotation, scale) is applied around the block of the node and its children.
 // The callers pass the manager in
@@ -2980,9 +2970,9 @@ void CSysColiManager::TestQueryPairs() {
 void CSysColiManager::PoseCollisionTree(ObjectModelNode * node) {
 	for (; node != NULL; node = node->next) {
 		PushMatrix();
-		SetTranslateTransformedCoord((float *)node);
-		RotateCoord((int *)&node->header[3], 0);
-		ScaleCoord((float *)&node->header[6]);
+		SetTranslateTransformedCoord(&node->position.x);
+		RotateCoord(node->angles, 0);
+		ScaleCoord(&node->scale.x);
 		this->TransformModel(node->model);
 		this->PoseCollisionTree(node->child);
 		PopMatrix();
@@ -2991,13 +2981,12 @@ void CSysColiManager::PoseCollisionTree(ObjectModelNode * node) {
 
 // Address: 0x0001D810
 // Status: matching
-// Quality: stand-in (0x48 is three rail nodes)
 // Makes the rail of an object from a file section: the node, a copy of the
 // untransformed nodes and room for the two transformed sets, then links it
 // into its bucket (by id) and the list of all rails and transforms it once
 // for each set. Returns the id.
 UINT CSysColiManager::MakeRail(ObjectGrindPathFile * file, int objectId) {
-	UINT size = file->nodeCnt * 0x48 + sizeof(ObjectGrindPathNode);
+	UINT size = file->nodeCnt * 3 * sizeof(GrindPathNode) + sizeof(ObjectGrindPathNode);
 	ObjectGrindPathNode * rail = (ObjectGrindPathNode *)operator new(size);
 	rail->source = (GrindPathNode *)(rail + 1);
 	memcpy(rail->source, file->nodes, file->nodeCnt * sizeof(GrindPathNode));
@@ -3062,7 +3051,7 @@ ObjectCollisionNode * CSysColiManager::MakeObject(CollisionTreeNode * file, int 
 	*this->objectCollisionsEnd = node;
 	node->prev = (ObjectCollisionNode * *)this->objectCollisionsEnd;
 	this->objectCollisionsEnd = (void * *)&node->next;
-	CollisionTreeCopy * cursor = (CollisionTreeCopy *)node->model;
+	ObjectModelNode * cursor = node->model;
 	this->CopyCollisionTree(&cursor, file);
 	this->PoseCollisionTree(node->model);
 	this->PoseCollisionTree(node->model);

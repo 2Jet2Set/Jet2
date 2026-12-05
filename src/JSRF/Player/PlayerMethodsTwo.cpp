@@ -190,7 +190,6 @@ void CPlayer::AddStageQueries() {
 
 // Address: 0x000876C0
 // Status: matching
-// Quality: stand-in (a goto to the failure return that only shapes the code)
 // Looks for a rail near the segment from from to point (on failure the
 // second search uses segment, which is never set: a defect of the original).
 // Takes the nearest hit: point, rail, segment and direction.
@@ -211,63 +210,59 @@ BOOL CPlayer::FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE)
 	dir.y = 0.0f;
 	PopMatrix();
 	UINT mask = railMode_MAYBE ? 0x37 : 0x17;
-	if (!(vDist(from, point) > 0.0f &&
-	      g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, mask, -1))) {
-		if (!(vDist(&segment[0], &segment[1]) > 0.0f &&
-		      g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, mask, -1))) {
-			goto fail;
-		}
-	}
-	BOOL found = FALSE;
-	float best = 100.0f;
-	UINT i;
-	for (i = 0; i < hits.stageCnt; i++) {
-		if (best > hits.stage[i].distance) {
-			best = hits.stage[i].distance;
-			*point = hits.stage[i].point;
-			this->railPath = hits.stage[i].path;
-			this->railSegment = hits.stage[i].segment;
-			this->railT = hits.stage[i].t;
-			if (this->speedForwards >= 0.0f) {
-				this->railForward = hits.stage[i].forward;
-			} else {
-				this->railForward = hits.stage[i].forward == FALSE;
-			}
-			this->TakeRailSide();
-			found = TRUE;
-			this->railFound = TRUE;
-		}
-	}
-	if (!this->ParentStateIsThree()) {
-		for (i = 0; i < hits.objectCnt; i++) {
-			if (best > hits.object[i].distance) {
-				best = hits.object[i].distance;
-				*point = hits.object[i].point;
-				this->railObjectPath = hits.object[i].rail;
-				this->railSegment = hits.object[i].segment;
-				this->railT = hits.object[i].t;
+	if ((vDist(from, point) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, mask, -1)) ||
+	    (vDist(&segment[0], &segment[1]) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, mask, -1))) {
+		BOOL found = FALSE;
+		float best = 100.0f;
+		UINT i;
+		for (i = 0; i < hits.stageCnt; i++) {
+			if (best > hits.stage[i].distance) {
+				best = hits.stage[i].distance;
+				*point = hits.stage[i].point;
+				this->railPath = hits.stage[i].path;
+				this->railSegment = hits.stage[i].segment;
+				this->railT = hits.stage[i].t;
 				if (this->speedForwards >= 0.0f) {
-					this->railForward = hits.object[i].forward;
+					this->railForward = hits.stage[i].forward;
 				} else {
-					this->railForward = hits.object[i].forward == FALSE;
+					this->railForward = hits.stage[i].forward == FALSE;
 				}
-				this->TakeObjectRailSide();
-				this->railObjectId = hits.object[i].id;
-				this->railFound = FALSE;
+				this->TakeRailSide();
 				found = TRUE;
+				this->railFound = TRUE;
 			}
 		}
+		if (!this->ParentStateIsThree()) {
+			for (i = 0; i < hits.objectCnt; i++) {
+				if (best > hits.object[i].distance) {
+					best = hits.object[i].distance;
+					*point = hits.object[i].point;
+					this->railObjectPath = hits.object[i].rail;
+					this->railSegment = hits.object[i].segment;
+					this->railT = hits.object[i].t;
+					if (this->speedForwards >= 0.0f) {
+						this->railForward = hits.object[i].forward;
+					} else {
+						this->railForward = hits.object[i].forward == FALSE;
+					}
+					this->TakeObjectRailSide();
+					this->railObjectId = hits.object[i].id;
+					this->railFound = FALSE;
+					found = TRUE;
+				}
+			}
+		}
+		if (found) {
+			return TRUE;
+		}
 	}
-	if (found) {
-		return TRUE;
-	}
-fail:
 	return FALSE;
 }
 
 // Address: 0x000879D0
 // Status: matching
-// Quality: stand-in (a goto to the failure return that only shapes the code)
 // FindRail for walls: takes the nearest wall near the segment.
 BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 	float forward[3];
@@ -285,55 +280,52 @@ BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 	TransformNormal(&dir.x, forward);
 	dir.y = 0.0f;
 	PopMatrix();
-	if (!(vDist(from, point) > 0.0f &&
-	      g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, 0x2B, -1))) {
-		if (!(vDist(&segment[0], &segment[1]) > 0.0f &&
-		      g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, 0x2B, -1))) {
-			goto fail;
-		}
-	}
-	BOOL found = FALSE;
-	float best = 100.0f;
-	UINT i;
-	for (i = 0; i < hits.stageCnt; i++) {
-		if (best > hits.stage[i].distance) {
-			best = hits.stage[i].distance;
-			*point = hits.stage[i].point;
-			this->wallPath = hits.stage[i].path;
-			this->wallSegment = hits.stage[i].segment;
-			this->wallT = hits.stage[i].t;
-			if (this->speedForwards >= 0.0f) {
-				this->wallForward = hits.stage[i].forward;
-			} else {
-				this->wallForward = hits.stage[i].forward == FALSE;
-			}
-			this->wallFound = TRUE;
-			found = TRUE;
-		}
-	}
-	if (!this->ParentStateIsThree()) {
-		for (i = 0; i < hits.objectCnt; i++) {
-			if (best > hits.object[i].distance) {
-				best = hits.object[i].distance;
-				*point = hits.object[i].point;
-				this->wallObjectPath = hits.object[i].rail;
-				this->wallSegment = hits.object[i].segment;
-				this->wallT = hits.object[i].t;
+	if ((vDist(from, point) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, 0x2B, -1)) ||
+	    (vDist(&segment[0], &segment[1]) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, 0, 0x2B, -1))) {
+		BOOL found = FALSE;
+		float best = 100.0f;
+		UINT i;
+		for (i = 0; i < hits.stageCnt; i++) {
+			if (best > hits.stage[i].distance) {
+				best = hits.stage[i].distance;
+				*point = hits.stage[i].point;
+				this->wallPath = hits.stage[i].path;
+				this->wallSegment = hits.stage[i].segment;
+				this->wallT = hits.stage[i].t;
 				if (this->speedForwards >= 0.0f) {
-					this->wallForward = hits.object[i].forward;
+					this->wallForward = hits.stage[i].forward;
 				} else {
-					this->wallForward = hits.object[i].forward == FALSE;
+					this->wallForward = hits.stage[i].forward == FALSE;
 				}
-				this->wallObjectId = hits.object[i].id;
-				this->wallFound = FALSE;
+				this->wallFound = TRUE;
 				found = TRUE;
 			}
 		}
+		if (!this->ParentStateIsThree()) {
+			for (i = 0; i < hits.objectCnt; i++) {
+				if (best > hits.object[i].distance) {
+					best = hits.object[i].distance;
+					*point = hits.object[i].point;
+					this->wallObjectPath = hits.object[i].rail;
+					this->wallSegment = hits.object[i].segment;
+					this->wallT = hits.object[i].t;
+					if (this->speedForwards >= 0.0f) {
+						this->wallForward = hits.object[i].forward;
+					} else {
+						this->wallForward = hits.object[i].forward == FALSE;
+					}
+					this->wallObjectId = hits.object[i].id;
+					this->wallFound = FALSE;
+					found = TRUE;
+				}
+			}
+		}
+		if (found) {
+			return TRUE;
+		}
 	}
-	if (found) {
-		return TRUE;
-	}
-fail:
 	return FALSE;
 }
 
@@ -2097,7 +2089,6 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 
 // Address: 0x0008BF30
 // Status: matching
-// Quality: stand-in (a goto to the failure return that only shapes the code)
 // FindRail for a rail ahead of the player: the segment from from to
 // point, both ends moved one step (move[].stepDistance) along the heading in the
 // player's pitch; searches up or down by the player's height against
@@ -2145,57 +2136,54 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from) {
 		up.y = 1.0f;
 	}
 	UINT mask = this->grindMaskFlag_MAYBE ? 0x33 : 0x3F;
-	if (!(vDist(from, point) > 0.0f &&
-	      g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, &up, mask, -1))) {
-		if (!(vDist(&segment[0], &segment[1]) > 0.0f &&
-		      g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, &up, mask, -1))) {
-			goto fail;
-		}
-	}
-	BOOL found = FALSE;
-	float best = 100.0f;
-	UINT i;
-	for (i = 0; i < hits.stageCnt; i++) {
-		if (best > hits.stage[i].distance) {
-			best = hits.stage[i].distance;
-			*point = hits.stage[i].point;
-			this->railPath = hits.stage[i].path;
-			this->railSegment = hits.stage[i].segment;
-			this->railT = hits.stage[i].t;
-			if (this->speedForwards >= 0.0f) {
-				this->railForward = hits.stage[i].forward;
-			} else {
-				this->railForward = hits.stage[i].forward == FALSE;
-			}
-			this->TakeRailSide();
-			found = TRUE;
-			this->railFound = TRUE;
-		}
-	}
-	if (!this->ParentStateIsThree()) {
-		for (i = 0; i < hits.objectCnt; i++) {
-			if (best > hits.object[i].distance) {
-				best = hits.object[i].distance;
-				*point = hits.object[i].point;
-				this->railObjectPath = hits.object[i].rail;
-				this->railSegment = hits.object[i].segment;
-				this->railT = hits.object[i].t;
+	if ((vDist(from, point) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, from, point, this->stats->move[this->invincible].railSearchRadius, &hits, &dir, &up, mask, -1)) ||
+	    (vDist(&segment[0], &segment[1]) > 0.0f &&
+	     g_collisionManager.FindRails(&this->stageQuery.results, &segment[0], &segment[1], this->stats->move[this->invincible].railSearchRadius, &hits, &dir, &up, mask, -1))) {
+		BOOL found = FALSE;
+		float best = 100.0f;
+		UINT i;
+		for (i = 0; i < hits.stageCnt; i++) {
+			if (best > hits.stage[i].distance) {
+				best = hits.stage[i].distance;
+				*point = hits.stage[i].point;
+				this->railPath = hits.stage[i].path;
+				this->railSegment = hits.stage[i].segment;
+				this->railT = hits.stage[i].t;
 				if (this->speedForwards >= 0.0f) {
-					this->railForward = hits.object[i].forward;
+					this->railForward = hits.stage[i].forward;
 				} else {
-					this->railForward = hits.object[i].forward == FALSE;
+					this->railForward = hits.stage[i].forward == FALSE;
 				}
-				this->TakeObjectRailSide();
-				this->railObjectId = hits.object[i].id;
-				this->railFound = FALSE;
+				this->TakeRailSide();
 				found = TRUE;
+				this->railFound = TRUE;
 			}
 		}
+		if (!this->ParentStateIsThree()) {
+			for (i = 0; i < hits.objectCnt; i++) {
+				if (best > hits.object[i].distance) {
+					best = hits.object[i].distance;
+					*point = hits.object[i].point;
+					this->railObjectPath = hits.object[i].rail;
+					this->railSegment = hits.object[i].segment;
+					this->railT = hits.object[i].t;
+					if (this->speedForwards >= 0.0f) {
+						this->railForward = hits.object[i].forward;
+					} else {
+						this->railForward = hits.object[i].forward == FALSE;
+					}
+					this->TakeObjectRailSide();
+					this->railObjectId = hits.object[i].id;
+					this->railFound = FALSE;
+					found = TRUE;
+				}
+			}
+		}
+		if (found) {
+			return TRUE;
+		}
 	}
-	if (found) {
-		return TRUE;
-	}
-fail:
 	return FALSE;
 }
 

@@ -56,13 +56,13 @@ static TagData g_hiddenBirdTag = {
 };
 
 // Address: 0x002182D0
-static FlockRouteParams g_hiddenBirdWalkParams = {
+static RouteWalkerParams g_hiddenBirdWalkParams = {
 	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 3.0f,
 	5.0f, 100.0f, 300.0f, 600.0f, 0.055555556f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x38E, 0, 0xB4
 };
 
 // Address: 0x0021832C
-static FlockStateParams g_hiddenBirdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
+static MissionStateParams g_hiddenBirdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
 
 // The places of the members of a flock of 1 to 5 (one more than the members)
 // Address: 0x00218340
@@ -245,7 +245,6 @@ void CHiddenBird_MAYBE::Reset() {
 
 // Address: 0x000E24B0
 // Status: matching
-// Quality: stand-in (an integer angle passed as a float through a cast)
 // Same function as CFlockMember::HandleContacts (CFlockMember), written the same way, with the boost test in a BOOL and
 // the first exit as a break; the end differs: this one plays the effect at the mark (SpawnParticle) instead of
 // resetting the model first.
@@ -311,7 +310,7 @@ void CHiddenBird_MAYBE::HandleContacts() {
 			}
 			this->model->LoadMeshMatrix(0xB);
 			TransformVertex(&left.x, NULL);
-			SpawnParticle(0, &left, &this->direction, *(float *)&this->angles.y);
+			SpawnParticle(0, &left, &this->direction, this->angles.y);
 			EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
 			this->model = (EnemyModel *)file->models[1];
 			this->flags &= ~0x1000;
@@ -339,11 +338,11 @@ void CHiddenBird_MAYBE::HandleContacts() {
 void MakeHiddenBirds_MAYBE(CFlock * owner) {
 	CRouteWalker * walk = new CRouteWalker;
 	CFlockState_MAYBE * state = new CFlockState_MAYBE;
-	walk->params = (RouteWalkerParams *)&g_hiddenBirdWalkParams;
+	walk->params = &g_hiddenBirdWalkParams;
 	walk->owner = owner;
 	state->owner = owner;
-	state->params = (MissionStateParams *)&g_hiddenBirdStateParams;
-	g_hiddenBirdStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
+	state->params = &g_hiddenBirdStateParams;
+	g_hiddenBirdStateParams.curveStep_MAYBE = &walk->params->curveStep;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_hiddenBirdFormations[owner->memberCount - 1];

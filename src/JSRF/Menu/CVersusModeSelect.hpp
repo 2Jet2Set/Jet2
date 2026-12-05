@@ -75,6 +75,7 @@ struct CVersusModeSelect : CActBase {
 	void ReadStageInput();
 	void ReadJoinInput();
 	int  ReadCursorInput();
+	void PlayMenuSound(UINT soundId);   // plays sound soundId (kind 8); the body is CCharacterGrid's, folded with it
 };
 
 #endif

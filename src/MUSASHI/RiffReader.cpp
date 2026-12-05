@@ -293,9 +293,28 @@ ULONG __stdcall CWave::Release() {
 	return this->refCnt;
 }
 
+// The sampler chunk of a wave file with its first loop (0x3C bytes).
+struct SamplerChunk {
+	DWORD manufacturer;
+	DWORD product;
+	DWORD samplePeriod;
+	DWORD midiUnityNote;
+	DWORD midiPitchFraction;
+	DWORD smpteFormat;
+	DWORD smpteOffset;
+	DWORD sampleLoops;
+	DWORD samplerData;
+	DWORD loopIdentifier;
+	DWORD loopType;
+	DWORD loopStart;
+	DWORD loopEnd;
+	DWORD loopFraction;
+	DWORD loopPlayCount;
+};
+
 // Address: 0x001734B0
 // Status: matching
-// Quality: stand-in (the loop points and the regions share a union local only to size the frame, the sampler chunk is a DWORD array read by word index where its struct belongs, and the sizes are numbers where sizeof belongs)
+// Quality: stand-in (the loop points and the regions share a union local only to size the frame)
 // Opens the file reader on the file, finds the RIFF chunk, checks that it is a WAVE and reads
 // the format chunk (kept in a heap block of at least 0x12 bytes), the position and length of the
 // data chunk and the loop points of the sampler chunk when there is one (turned into byte
@@ -333,11 +352,11 @@ HRESULT __stdcall CWave::OpenWave(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {
 					if (hr >= 0) {
 						hr = fmt->GetInfo(&info);
 						if (hr >= 0) {
-							format = (WAVEFORMATEX *)HeapAlloc(GetProcessHeap(), 0, info.size > 0x12 ? info.size : 0x12);
+							format = (WAVEFORMATEX *)HeapAlloc(GetProcessHeap(), 0, info.size > sizeof(WAVEFORMATEX) ? info.size : sizeof(WAVEFORMATEX));
 							if (format == NULL) {
 								hr = E_OUTOFMEMORY;
 							} else {
-								memset(format, 0, info.size > 0x12 ? info.size : 0x12);
+								memset(format, 0, info.size > sizeof(WAVEFORMATEX) ? info.size : sizeof(WAVEFORMATEX));
 								hr = fmt->Read(format, info.size, NULL, 0);
 								if (hr >= 0) {
 									hr = riff->FindChunk(FOURCC_data, 0, &data);
@@ -349,18 +368,18 @@ HRESULT __stdcall CWave::OpenWave(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {
 											this->dataLength = info.size;
 											this->silence = format->wFormatTag != 1 ? 8 : (format->wBitsPerSample == 8 ? 0x80 : 0);
 											if (riff->FindChunk(FOURCC_smpl, 1, &smpl) >= 0) {
-												if (smpl->GetInfo(&info) >= 0 && info.size == 0x3C) {
-													DWORD sampler[15];
-													if (smpl->Read(sampler, 0x3C, NULL, 0) >= 0) {
+												if (smpl->GetInfo(&info) >= 0 && info.size == sizeof(SamplerChunk)) {
+													SamplerChunk sampler;
+													if (smpl->Read(&sampler, sizeof(sampler), NULL, 0) >= 0) {
 														DWORD bits = this->format->wBitsPerSample * this->format->nChannels;
-														DWORD start = sampler[11] * bits >> 3;
+														DWORD start = sampler.loopStart * bits >> 3;
 														start = start / this->format->nBlockAlign * this->format->nBlockAlign;
-														DWORD end = sampler[12] * bits >> 3;
+														DWORD end = sampler.loopEnd * bits >> 3;
 														end = end / this->format->nBlockAlign * this->format->nBlockAlign;
 														memset(&desc.loop, 0, sizeof(desc.loop));
 														desc.loop.loopStart = this->dataOffset + start;
 														desc.loop.loopEnd = this->dataOffset + end;
-														desc.loop.size = 0x30;
+														desc.loop.size = sizeof(desc.loop);
 														desc.loop.flags = 0x18;
 														this->reader->SetParams(&desc.loop);
 													}
@@ -386,7 +405,7 @@ HRESULT __stdcall CWave::OpenWave(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {
 											ExtStreamParams region;
 											memset(&region, 0, sizeof(region));
 											region.silence = this->silence;
-											region.size = 0x30;
+											region.size = sizeof(region);
 											region.flags = 0xA0;
 											region.blockAlign = 0x800;
 											this->reader->SetParams(&region);

@@ -61,13 +61,13 @@ static TagData g_flockTag = {
 };
 
 // Address: 0x00216BF0
-static FlockRouteParams g_flockWalkParams = {
+static RouteWalkerParams g_flockWalkParams = {
 	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 3.0f,
 	5.0f, 100.0f, 300.0f, 600.0f, 0.06388889f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x38E, 0, 0xB4
 };
 
 // Address: 0x00216C4C
-static FlockStateParams g_flockStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
+static MissionStateParams g_flockStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
 
 // The places of the members of a flock of 1 to 5 (one more than the members)
 // Address: 0x00216C60
@@ -171,7 +171,7 @@ int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 
 // Address: 0x000D4F40
 // Status: matching
-// Quality: stand-in (the parameter blocks passed through casts)
+// Quality: stand-in (the walk stored as the owner's machine and as each member's parameters through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -180,11 +180,11 @@ int __cdecl PlayFlockSound(int event, D3DVECTOR * position) {
 void MakeFlock(CFlock * owner) {
 	CRouteWalker * walk = new CRouteWalker;
 	CFlockState_MAYBE * state = new CFlockState_MAYBE;
-	walk->params = (RouteWalkerParams *)&g_flockWalkParams;
+	walk->params = &g_flockWalkParams;
 	walk->owner = owner;
 	state->owner = owner;
-	state->params = (MissionStateParams *)&g_flockStateParams;
-	g_flockStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
+	state->params = &g_flockStateParams;
+	g_flockStateParams.curveStep_MAYBE = &walk->params->curveStep;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_flockFormations[owner->memberCount - 1];

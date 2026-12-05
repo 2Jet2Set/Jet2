@@ -190,7 +190,7 @@ struct CStageObjectManager : CActBase {
 
 	CStageObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BOOL debugMode_MAYBE);
 	~CStageObjectManager();
-	eACTID SpawnFromRecord(UINT * record, UINT stageID, UINT unused, int unused2);
+	eACTID SpawnFromRecord(StageObjectSpawn * record, UINT stageID, UINT unused, int unused2);
 	void   ForgetAction(eACTID ActID);
 	// Deletes the cars of the CCarGroup with this action ID, unless it has no track
 	void   DeleteCarGroupCars(eACTID ActID);
@@ -284,7 +284,7 @@ struct CMission;
 void TransformVolume(D3DVECTOR * out, D3DVECTOR * in);
 void setFieldForAllTagsInList(eACTID TagListActID, UINT Value);
 void RelocateTagRecord(TagData * record);
-eACTID allocateTag(CMission * mssn, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData);
+eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData);
 eACTID spawnTags(CMission * mssn, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList);
 
 #endif

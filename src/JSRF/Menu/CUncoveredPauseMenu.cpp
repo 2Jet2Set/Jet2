@@ -132,7 +132,6 @@ CUncoveredPauseMenu::~CUncoveredPauseMenu() {
 
 // Address: 0x00079BE0
 // Status: matching
-// Quality: stand-in (the text position is a vector local for the size of the frame, and each string is drawn in both arms of its test)
 // The position is a vector whose y and z fold into constants: that is the 8 unused bytes of the frame (x at frame 0, blend at
 // 0xC). Each string is drawn in both arms of its test, the string read where it is passed: the compiler merges the two
 // draws behind the arms, and the read in the second arm is a temporary that takes its turn of the scratch registers

@@ -436,7 +436,7 @@ struct FileManager : CActBase {
 	UINT cacheTableReadState; // 0x1904, read state of readCacheTable
 	int cacheCounter; // 0x1908
 	BOOL cacheTableRead; // 0x190C
-	void * dmCacheTableBuffer; // 0x1910
+	SCacheTable * dmCacheTableBuffer; // 0x1910
 	UINT dmCacheTableReadState; // 0x1914, read state of readDmCacheTable
 	int dmCacheCounter; // 0x1918
 	BOOL dmCacheTableRead; // 0x191C, dmCacheTableBuffer read
@@ -474,7 +474,7 @@ struct FileManager : CActBase {
 
 	// Defined in FileTypeReaders.cpp
 	BOOL checkDmCacheTable(UINT id);
-	void * getDmCacheTable(UINT id, UINT y, UINT z);
+	SCacheTable * getDmCacheTable(UINT id, UINT y, UINT z);
 	BOOL initCache(int counter);
 	void freeCacheTable(UINT id);
 	BOOL initDmCacheTable(int counter);

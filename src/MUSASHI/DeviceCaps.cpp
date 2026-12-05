@@ -486,7 +486,6 @@ CapBit g_stencilOpCapBits[8] = {
 };
 
 // Address: 0x0022E8D0
-// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_addressCapBits[3] = {
 	{ D3DPTADDRESSCAPS_CLAMP, 0 },
 	{ D3DPTADDRESSCAPS_WRAP, 1 },
@@ -494,7 +493,6 @@ CapBit g_addressCapBits[3] = {
 };
 
 // Address: 0x0022E8E8
-// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_textureFilterCapBits[4] = {
 	{ D3DPTFILTERCAPS_MAGFPOINT, 0 },
 	{ D3DPTFILTERCAPS_MAGFLINEAR, 1 },
@@ -529,7 +527,6 @@ CapBit g_compareCapBits[8] = {
 };
 
 // Address: 0x0022E998
-// Layout: stand-in (the masks are SDK names; the values are not SDK constants)
 CapBit g_cullCapBits[3] = {
 	{ D3DPMISCCAPS_CULLCCW, 1 },
 	{ D3DPMISCCAPS_CULLCW, 2 },

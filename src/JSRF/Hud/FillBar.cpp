@@ -9,7 +9,6 @@ handler 0x00189C48 serves its constructor and its destructor).
 
 // Address: 0x0010CF70
 // Status: matching
-// Quality: stand-in (the owner's words read as floats through pointer casts, and corners copied through DWORD casts)
 // The frame's y copy is a float assignment and its other corners raw copies (each sum before the
 // copy of its result); the outline comes before the fill, whose corners are float assignments
 // (the y values stay on the x87 stack across the texture coordinates).
@@ -117,7 +116,6 @@ CFillBar::~CFillBar() {
 
 // Address: 0x0010D380
 // Status: matching
-// Quality: stand-in (the owner's word read as a float through a pointer cast, and corners copied through DWORD casts)
 // The corners are set one vertex after the other, x before y: the sum for the right side first, then the three raw
 // copies. The copies are of words (plain float copies make the copy of x an fst/fstp where the original reloads it
 // as an integer). The value comes back from GetPlayerWord as the bits of a float; assigning the float local to the
@@ -243,77 +241,44 @@ void CFillBar::DrawListDefault(unsigned phase) {
 // CFillBar::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220D68
-HudCell g_fillBarCells[4] = {
+HudCell g_fillBarCells[39] = {
 	{ 501.0f, 401.0f, { 0.0f, 0.6719f, 0.3438f, 0.7266f }, 86.0f, 14.0f },
 	{ 436.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f },
 	{ 466.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f },
-	{ 496.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f }
-};
-
-
-// Address: 0x00220DE8
-// Layout: stand-in (the rest of the cell table written as float arrays split at arbitrary points)
-float g_fillBarCap_MAYBE[6] = {
-	526.0f, 414.0f, 0.0039f, 0.4609f, 0.1211f, 0.4844f
-};
-
-// Address: 0x00220E00
-// Layout: stand-in (the rest of the cell table written as float arrays split at arbitrary points)
-float g_fillBarTable_MAYBE[192] = {
-	30.0f, 6.0f, 556.0f, 414.0f, 0.0039f, 0.4609f,
-	0.1211f, 0.4844f, 30.0f, 6.0f, 580.0f, 413.0f,
-	0.3477f, 0.6875f, 0.375f, 0.7148f, 7.0f, 7.0f,
-	436.0f, 422.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 441.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f
-};
-
-// Address: 0x00221100
-// Layout: stand-in (the rest of the cell table written as float arrays split at arbitrary points)
-float g_fillBarTable2_MAYBE[64] = {
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f,
-	580.0f, 413.0f, 0.0078f, 0.75f, 0.0273f, 0.8164f,
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f
-};
-
-// Address: 0x00221200
-// Layout: stand-in (the rest of the cell table written as float arrays split at arbitrary points)
-float g_fillBarTable3_MAYBE[18] = {
-	5.0f, 17.0f, 580.0f, 413.0f, 0.0078f, 0.75f,
-	0.0273f, 0.8164f, 5.0f, 17.0f, 580.0f, 413.0f,
-	0.0078f, 0.75f, 0.0273f, 0.8164f, 5.0f, 17.0f
+	{ 496.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f },
+	{ 526.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f },
+	{ 556.0f, 414.0f, { 0.0039f, 0.4609f, 0.1211f, 0.4844f }, 30.0f, 6.0f },
+	{ 580.0f, 413.0f, { 0.3477f, 0.6875f, 0.375f, 0.7148f }, 7.0f, 7.0f },
+	{ 436.0f, 422.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 441.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f },
+	{ 580.0f, 413.0f, { 0.0078f, 0.75f, 0.0273f, 0.8164f }, 5.0f, 17.0f }
 };

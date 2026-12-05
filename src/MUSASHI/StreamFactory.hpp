@@ -57,6 +57,6 @@ HRESULT __stdcall CreateStreamObject(IUnknown * outer, IUnknown * * out);     //
 
 HRESULT __stdcall GetClassFactory(const IID * clsid, const IID * riid, void * * out);
 HRESULT __stdcall CreateInstanceOfClass(const IID * clsid, IUnknown * outer, DWORD context, const IID * riid, void * * out);
-extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, IUnknown * * out, IUnknown * outer);
+extern "C" HRESULT __stdcall OpenStream(DWORD a, const char * directory, const char * name, DWORD size, DWORD flags, IUnknown * * out, IUnknown * outer);
 
 #endif

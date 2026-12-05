@@ -370,11 +370,10 @@ void CHoverMember_MAYBE::State0() {
 
 // Address: 0x000F5310
 // Status: matching
-// Quality: stand-in (the hide distance goes to the folded RetNull2Arg as its bits in a UINT view, the declaration the other callers share)
 // Slot 17: back to rest once the hidden object is out of reach.
 void CHoverMember_MAYBE::State1() {
 	if (this->flags & 0x100) {
-		if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphere, *(UINT *)&this->config->hideDistance_MAYBE)) {
+		if (!g_missionGeometry->IsSphereInView_MAYBE(&this->sphere, this->config->hideDistance_MAYBE)) {
 			this->flags &= ~0x101;
 			if (this->point != -1) {
 				g_pointRegistry.SetPointEnabled(this->point, TRUE);

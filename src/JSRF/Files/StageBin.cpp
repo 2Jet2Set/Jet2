@@ -759,8 +759,8 @@ void StageBin::LoadModelSet(UINT modelSet, UINT * record) {
 			ProgressNode * node = (ProgressNode *)&record[textureCount + 9];
 			RelocateModels(header, node);
 			if (node->textures != NULL) {
-				*(DWORD *)(node->textures + 8) = 0xFFFFFF;
-				*(DWORD *)(node->textures + 0xC) = 0;
+				node->textures->ambient = 0xFFFFFF;
+				node->textures->emissive = 0;
 			}
 			if (kind > 0 && kind <= 4) {
 				this->models[model].progress = new Progress;
@@ -778,8 +778,8 @@ void StageBin::LoadModelSet(UINT modelSet, UINT * record) {
 					this->models[model].progress->drawMode = 2;
 					this->models[model].progress->stage1Key = 0x101;
 				} else {
-					if (node->textures != NULL && *(DWORD *)(node->textures + 4) != 0 &&
-					    *(DWORD *)(node->textures + 4) != 0xFFFFFF && *(DWORD *)(node->textures + 4) != 0xFF0000) {
+					if (node->textures != NULL && node->textures->specular != 0 &&
+					    node->textures->specular != 0xFFFFFF && node->textures->specular != 0xFF0000) {
 						this->models[model].progress->drawMode = 2;
 					} else {
 						this->models[model].progress->drawMode = 6;

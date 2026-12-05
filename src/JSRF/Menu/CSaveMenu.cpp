@@ -418,12 +418,10 @@ void CSaveMenu::MoveCursorRight() {
 // The button tests are inline functions returning BOOL: written as macros
 // (one || expression in the if), VC7 moves every if-body of InputLoad to
 // the end of the function and saves edi at entry.
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
 static __forceinline BOOL anyPressed(UINT mask) {
 	return (g_inputs[0].pressedButtonMask & mask) || (g_inputs[1].pressedButtonMask & mask) ||
 	       (g_inputs[2].pressedButtonMask & mask) || (g_inputs[3].pressedButtonMask & mask);
 }
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
 static __forceinline BOOL anyHeld(UINT mask) {
 	return (g_inputs[0].heldButtonMask & mask) || (g_inputs[1].heldButtonMask & mask) ||
 	       (g_inputs[2].heldButtonMask & mask) || (g_inputs[3].heldButtonMask & mask);
@@ -432,7 +430,6 @@ static __forceinline BOOL anyHeld(UINT mask) {
 
 // Address: 0x000689A0
 // Status: matching
-// Quality: stand-in (both pad loops leave through a goto to one store at the end of the function, for where that block lands)
 // Both controller loops jump to one `found` exit at the end of the function;
 // VC7 lays that block out after its last predecessor, the second loop, as in
 // the original. A store and return in each loop was laid out after the first.

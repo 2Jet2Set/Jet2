@@ -442,11 +442,11 @@ void CStopWalker_MAYBE::DropToGround() {
 		if (g_collisionManager.TraceSegment(&this->floor.results, &from, &to, &probe, 0xFFFF, -1)) {
 			void * hit;
 			if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
-				this->position = ((FloorStageHit *)hit)->point;
-				this->groundNormal = ((FloorStageHit *)hit)->normal;
+				this->position = ((SegmentStageHit *)hit)->point;
+				this->groundNormal = ((SegmentStageHit *)hit)->normal;
 			} else {
-				this->position = ((FloorObjectHit *)hit)->point;
-				this->groundNormal = ((FloorObjectHit *)hit)->normal;
+				this->position = ((SegmentObjectHit *)hit)->point;
+				this->groundNormal = ((SegmentObjectHit *)hit)->normal;
 			}
 			onGround = TRUE;
 		}

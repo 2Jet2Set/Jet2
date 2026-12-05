@@ -77,7 +77,10 @@ struct CTrailWalker : CMissionComponent_MAYBE {
 	float                 blink;                // 0x78, scale of the model while it blinks
 	float                 fade;                 // 0x7C, the scale that blinking falls to
 	int                   trailBone;            // 0x80, the bone that the trail comes out of (0xE or 0x12)
-	D3DVECTOR             points[301];   // 0x84
+	UINT                  stage;                // 0x84, 0 to 3: the turns of the trail since the walker came out
+	int                   surface;              // 0x88, what the trail stopped on: 0 floor, 1 wall, 2 ceiling
+	int                   facingTime;           // 0x8C, the frames the trail stays out before it is drawn back
+	D3DVECTOR             points[300];          // 0x90, the points of the trail; count of them are in use
 	D3DVECTOR             endDirection;         // 0xEA0, direction of the end of the trail
 	D3DVECTOR             startDirection;       // 0xEAC, direction of the start of the trail
 	int                   count;         // 0xEB8
@@ -111,7 +114,7 @@ struct CTrailWalker : CMissionComponent_MAYBE {
 	ColliderSphereQuery   feet;          // 0xFA8
 	D3DVECTOR             bounds[2];     // 0xFCC
 	int                   rail;                 // 0xFE4, the collision object made by MakeRail
-	int                   tag;           // 0xFE8
+	UINT                  tag;           // 0xFE8
 	float                 tagFraction;   // 0xFEC, how far the tag is sprayed (UpdateTag)
 	float                 tagFrame_MAYBE; // 0xFF0, frame of the tag (UpdateTag)
 	int                   pointId;              // 0xFF4, the point registered with g_pointRegistry

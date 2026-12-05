@@ -10,13 +10,13 @@ destructor.
 #include "../Files/Files.hpp"
 
 // Address: 0x00218700
-static FlockRouteParams g_flockBirdWalkParams = {
+static RouteWalkerParams g_flockBirdWalkParams = {
 	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 4.0f,
 	7.0f, 100.0f, 300.0f, 600.0f, 0.05f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x38E, 0, 0xB4
 };
 
 // Address: 0x0021875C
-static FlockStateParams g_flockBirdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
+static MissionStateParams g_flockBirdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
 
 // The places of the members of a flock of 1 to 5 (one more than the members)
 // Address: 0x00218770
@@ -155,7 +155,7 @@ CFlockBird_MAYBE::~CFlockBird_MAYBE() {
 
 // Address: 0x000E32C0
 // Status: matching
-// Quality: stand-in (the parameter blocks passed through casts)
+// Quality: stand-in (the walk stored as the owner's machine and as each member's parameters through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -164,11 +164,11 @@ CFlockBird_MAYBE::~CFlockBird_MAYBE() {
 void MakeFlockBirds_MAYBE(CFlock * owner) {
 	CRouteWalker * walk = new CRouteWalker;
 	CFlockState_MAYBE * state = new CFlockState_MAYBE;
-	walk->params = (RouteWalkerParams *)&g_flockBirdWalkParams;
+	walk->params = &g_flockBirdWalkParams;
 	walk->owner = owner;
 	state->owner = owner;
-	state->params = (MissionStateParams *)&g_flockBirdStateParams;
-	g_flockBirdStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
+	state->params = &g_flockBirdStateParams;
+	g_flockBirdStateParams.curveStep_MAYBE = &walk->params->curveStep;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_flockBirdFormations[owner->memberCount - 1];

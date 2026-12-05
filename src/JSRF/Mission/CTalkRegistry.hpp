@@ -25,6 +25,7 @@ struct CTalkRegistry {
 	BOOL IsTriggerEntered(int trigger, int talkCharIndex);
 	void ClearTriggers();
 	void RemoveTalkCharacter(int id); // defined in TalkCharLive
+	TalkCharacterNode * GetCharacters();   // the body is CCarriedBall::GetFirstDWORDMember's, folded with it
 	CTalkRegistry() : count(1), characters(NULL), charactersTail(&characters), triggers(NULL), triggersTail(NULL) { }
 	~CTalkRegistry() { }
 	void calledDuringExec();

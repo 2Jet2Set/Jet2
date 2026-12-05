@@ -191,7 +191,7 @@ HRESULT __stdcall CBufferEntryList::SetMemory(DWORD vertexData, DWORD indexData)
 // inverted (+0x1038, bit 0).
 HRESULT __stdcall CQuad::FillBitRowTable(DWORD color, DWORD inverted) {
 	WORD pixel = (WORD)(((color >> 9) & 0xFC00) | ((color >> 6) & 0x3E0) | ((color >> 3) & 0x1F) | 0x8000);
-	WORD * row = (WORD *)this->bitRows;
+	WORD * row = this->bitRows[0];
 	for (UINT i = 0; i < 0x100; i++) {
 		row[0] = (i & 0x80) ? pixel : 0;
 		row[1] = (i & 0x40) ? pixel : 0;
@@ -359,7 +359,7 @@ CQuad::CQuad() {
 	this->textureIndex = 0;
 	this->size = 1.0f;
 	memset(this->storage, 0, sizeof(this->storage));
-	this->bitRows = (BYTE *)(((DWORD)this + 0x13) & 0xFFFFFFF0);
+	this->bitRows = (WORD (*)[8])(((DWORD)this + 0x13) & 0xFFFFFFF0);
 	this->data = NULL;
 	this->count = 0;
 	this->bits = NULL;

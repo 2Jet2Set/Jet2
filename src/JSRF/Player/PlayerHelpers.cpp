@@ -59,7 +59,6 @@ typedef char CPlayerSizeCheck[sizeof(CPlayer) == 0x1178 ? 1 : -1];
 
 // Address: 0x00084200
 // Status: matching
-// Quality: stand-in (a member is reached by a raw byte offset)
 // The stamina is set from staminaMax after the other resets (the original's
 // mov edx, [eax]; mov eax, edx); the effect points of file 6 + 0x1328 are
 // 16-byte entries (indexed as D3DVECTOR4), and the effect parameters at

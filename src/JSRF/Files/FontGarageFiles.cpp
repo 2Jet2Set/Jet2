@@ -169,7 +169,6 @@ void * FileManager::getGarage(UINT id, UINT y, UINT z) {
 
 // Address: 0x0002C360
 // Status: matching
-// Quality: stand-in (the model 0xD test as a one-case switch on i, where an if is meant: the if folds i to 13 in its body)
 // The order of the section and entry assignments in the states that start a section
 // decides which of the two (uninitialized on direct entry, sharing the home [esp+0x10])
 // gets which register: entry first except in states 20 and 23, as in readCarObj. The

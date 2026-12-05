@@ -230,7 +230,6 @@ void CBouncingWalker::State0() {
 
 // Address: 0x000D6A00
 // Status: matching
-// Quality: stand-in (a method of another class called on g_missionGeometry through a cast, and a float parameter passed as a UINT through a cast)
 // The parameters are cast in place, not held in a local: with a local
 // pointer the allocator reuses eax for the limit and takes ecx for
 // &position4, so the helper object is loaded after the address; cast in
@@ -238,7 +237,7 @@ void CBouncingWalker::State0() {
 // loaded between the pushes as in the original. count <= 2 (not < 3) gives
 // the shared constant 2 in eax.
 void CBouncingWalker::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&this->params->goneDistance)) {
+	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->position4, this->params->goneDistance)) {
 		this->owner->flags &= ~0x101;
 		if (this->count <= 2) {
 			this->state = 5;

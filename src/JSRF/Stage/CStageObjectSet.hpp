@@ -63,21 +63,17 @@ struct StageItem {
 	Motion *  motion;       // motion
 	float                 frame;           // 0x148, frame of the motion
 	float                 speed;       // its speed
-	Motion *  motionA;       // motions of the model 0x86E
-	Motion *  motionB;
-	float                 frameA;        // 0x158, frame of motionA
-	float                 frameB;        // 0x15C, frame of motionB
-	float                 frameACopy;       // copy of frameA
+	Motion *              motions[2];      // motions of the model 0x86E
+	float                 frames[2];       // 0x158, frame of each motion
+	float                 frameACopy;      // copy of frames[0]
 	DWORD                 unused_0x164;
-	float                 speedA;       // speed of motionA
-	float                 speedB;       // speed of motionB
+	float                 speeds[2];       // speed of each motion
 	float                 poseMatrix[16];   // 0x170, the pose when drawing
 	int                   visibility;       // result of TestModelVisible
 	float                 depth;       // its depth, becomes m_fZ
 	float                 matrix[16];      // 0x1B8
 	eACTID                childActions[16]; // 0x1F8, the actions made for the children
-	// Layout: stand-in (the collision file's pointer held as a word and cast at each use)
-	DWORD                 collisionFile;       // collision file, then the action the factory returned
+	CollisionTreeNode *   collisionFile;       // collision file, then the action the factory returned
 	ObjectCollisionNode * collisionObject;     // its collision object
 	ObjectCollisionEntry collisionEntry;    // registered each frame with CSysColiManager
 };

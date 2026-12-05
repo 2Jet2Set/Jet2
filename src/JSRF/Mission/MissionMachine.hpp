@@ -11,14 +11,26 @@ runs one of the state functions of a table by its state number.
 #include "MissionObjectManager.hpp" // CFlock, CPathNode, MissionPlayerState
 #include "../../MUSASHI/MMatrix.hpp"
 
-// What the state machines read of their parameters (0x18 bytes at least)
+// What the state machines read of their parameters (0x14 bytes)
 struct MissionStateParams {
 	int     frames;   // 0x00, the number of frames
 	int     interval_MAYBE;   // 0x04
 	int     limit_MAYBE;   // 0x08
 	float   maxDistance_MAYBE;   // 0x0C
 	UINT *  curveStep_MAYBE;   // 0x10
-	int     nodeCount_MAYBE;   // 0x14
+};
+
+// The record of the helper CFlockChain_MAYBE (0x24 bytes, g_bounceHelperParams)
+struct BounceHelperRecord {
+	int   stepFrames;   // 0x00, frames
+	int   loopCount_MAYBE;   // 0x04
+	float radius;   // 0x08
+	int   throws;
+	int   windupFrames_MAYBE;
+	int   pathCount;   // 0x14, the nodes of the path the chain walks
+	int   throwWaitFrames_MAYBE;
+	int   fallFrames_MAYBE;
+	int   extra_MAYBE;
 };
 
 // The base: vtable slots 0 and 1 are pure, 2 and 3 do nothing. Its constructor is written: a derived
@@ -55,7 +67,7 @@ struct CFlockChain_MAYBE : CMissionMachine_MAYBE {
 	int                      state;    // 0x08
 	int                      counter;  // 0x0C
 	CPathNode *    current;  // 0x10
-	MissionStateParams * params;   // 0x14
+	BounceHelperRecord * params;   // 0x14
 	int                      index;    // 0x18
 
 	CFlockChain_MAYBE();                                              // 0x000C44D0

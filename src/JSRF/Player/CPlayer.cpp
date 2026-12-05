@@ -66,7 +66,6 @@ inline void Appear(CActBase * act, BOOL * seen, float * fade);
 
 // Address: 0x00043C00
 // Status: matching
-// Quality: stand-in (the first fields of the pickup copied through a cast to MissionBinPickup)
 PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt * pickupList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0xC);
@@ -76,7 +75,7 @@ PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt
 	for (UINT i = 0; i < this->count; i++) {
 		// Position and type are copied as one MissionBinPickup; field-by-field
 		// copies allocate the registers differently.
-		*(MissionBinPickup *)&this->allocatedPickups[i] = ((MissionBinPickup *)pickupList->offset.p)[i];
+		memcpy(&this->allocatedPickups[i], &((MissionBinPickup *)pickupList->offset.p)[i], sizeof(MissionBinPickup));
 
 		this->allocatedPickups[i].regionHandle = g_stageRegions.FindRegion(&this->allocatedPickups[i].position, -1);
 		this->allocatedPickups[i].model0Frame = 0.0f;

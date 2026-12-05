@@ -429,10 +429,7 @@ HRESULT __stdcall CSoundManager::QueryInterface(const IID * riid, void * * out) 
 
 // Address: 0x00169DE0
 // Status: matching
-// Quality: stand-in (the entries are walked at a byte offset stepped by the number 0x38, cast from BYTE; a walk with an entry pointer moves the zero out of the prologue)
-// One return through a result variable; the counter and the byte offset start together
-// (`i = offset = 0`, which makes VC7 keep the zero in ebp from the prologue and compare with it)
-// and step together in the loop header. The test after the loop is written `0 > hr` (with
+// One return through a result variable. The test after the loop is written `0 > hr` (with
 // `hr < 0` VC7 allocates the result differently). The result is uninitialized for a setup without
 // entries (a defect of the original: it is read from the counter's slot, which holds 0).
 // Takes the IDirectSound (with a reference) and creates a sound object for each of the
@@ -442,7 +439,6 @@ HRESULT __stdcall CSoundManager::InitSounds(LPDIRECTSOUND directSound, SoundSetu
 	HRESULT result;
 	HRESULT hr;
 	UINT i;
-	UINT offset;
 	if (this->directSound != NULL) {
 		result = CO_E_ALREADYINITIALIZED;
 	} else if (directSound == NULL || setup == NULL || setup->size != 0xC) {
@@ -450,8 +446,8 @@ HRESULT __stdcall CSoundManager::InitSounds(LPDIRECTSOUND directSound, SoundSetu
 	} else {
 		IDirectSound_AddRef(directSound);
 		this->directSound = directSound;
-		for (i = offset = 0; i < setup->count; i++, offset += 0x38) {
-			hr = this->CreateSound((SoundCreationEntry *)((BYTE *)setup->entries + offset));
+		for (i = 0; i < setup->count; i++) {
+			hr = this->CreateSound(&setup->entries[i]);
 			if (hr < 0) {
 				break;
 			}

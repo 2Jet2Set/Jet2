@@ -460,13 +460,12 @@ void CPlayer::UpdateWallrideFrame() {
 
 // Address: 0x000A2700
 // Status: matching
-// Quality: stand-in (steps typed as 0.011022927f and 0.025720164f, which are 1/90.72 and 1/38.88)
 int CPlayer::UpdateWallride() {
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {
-			this->speedForwards += 0.011022927f;
+			this->speedForwards += 1.0f / 90.72f;
 		} else {
-			this->speedForwards -= 0.025720164f;
+			this->speedForwards -= 1.0f / 38.88f;
 		}
 		if (this->speedForwards < this->ramSpeed) {
 			this->ramTimer = 0;

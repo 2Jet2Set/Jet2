@@ -459,7 +459,7 @@ BOOL FileManager::readStageObj() {
 			do {
 				if (entry->size != 0) {
 					this->stageObjPending->bin3[i] = (void *)entry->offset;
-					g_collisionManager.RelocateTree((RelocNode *)this->stageObjPending->bin3[i], (int)this->stageObjPending->bin3[i]);
+					g_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->bin3[i], (int)this->stageObjPending->bin3[i]);
 				} else {
 					this->stageObjPending->bin3[i] = NULL;
 				}

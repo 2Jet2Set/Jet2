@@ -183,7 +183,6 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 
 // Address: 0x0003CE10
 // Status: matching
-// Quality: stand-in (the two-byte digit formed as glyph - 0x7DB1)
 // '$g': two digits of the number of souls still missing for the number in the string,
 // drawn as glyphs; moves the position back by the width of the glyphs.
 // The Latin digit is a char local: passed inline, the movsx lands in ecx and VC7 cannot
@@ -203,7 +202,7 @@ int CTextRenderer::DrawMissingSouls(char * str) {
 	for (int i = 0; i < 2; i++) {
 		if (glyphs[i] >= 0) {
 			if (g_Language.Get() == eLANGUAGE_JA) {
-				this->AddJapaneseGlyph((WORD)(glyphs[i] - 0x7DB1));
+				this->AddJapaneseGlyph(glyphs[i] + 0x824F);
 				this->positions[this->strIndex][0] = g_fontSheets[0].cellWidth * this->scales[this->strIndex][0] + this->positions[this->strIndex][0];
 				this->positions[this->strIndex][0] = this->positions[this->strIndex][0] - (this->scales[this->strIndex][0] + this->scales[this->strIndex][0]);
 			} else {

@@ -5,7 +5,7 @@ window of the mission manager (the actions 0x115E-0x1162).
 
 #include "CMissionWindow.hpp"
 #include "CTalkEvent.hpp"   // PlayerCamera
-#include "../Menu/CClearScreen.hpp"   // CClearScreen, DeletableActor, CMissionOverlay
+#include "../Menu/CClearScreen.hpp"   // CClearScreen, CMissionOverlay
 #include "../Menu/CMissionMenu.hpp"   // CMissionMenu
 #include "../Hud/PopupSprite.hpp"   // CPopupSprite, CPlayerSprite
 #include "../Menu/CEntryPictures.hpp"   // CEntryPictures
@@ -25,7 +25,6 @@ window of the mission manager (the actions 0x115E-0x1162).
 #include "Countdown.hpp"   // CCountdown
 #include "MissionWindowInterface.hpp"   // SetWindowEffectPart
 
-void __fastcall DeleteActor(DeletableActor * actor);
 
 #include "../Hud/CCounterWindow.hpp"
 #include "../Stage/CPointRegistry.hpp"
@@ -274,7 +273,7 @@ void CMissionWindow::CloseClearAndMenu() {
 	if (this->parts[18] != eACTID_NOTINDEXED) {
 		part = g_lpActMan->GetAction(this->parts[18]);
 		if (part != NULL) {
-			DeleteActor((DeletableActor *)part);
+			((CClearScreen *)part)->Close();
 		}
 		this->parts[18] = eACTID_NOTINDEXED;
 	}

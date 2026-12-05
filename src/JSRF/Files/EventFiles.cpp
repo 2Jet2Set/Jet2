@@ -305,7 +305,7 @@ void * FileManager::getEvent(UINT id, UINT y, UINT z) {
 
 // Address: 0x00028C60
 // Status: matching
-// Quality: stand-in (three of the count tests go through BOOL locals, for the operand order of one strcpy; the speeds written through a UINT cast)
+// Quality: stand-in (three of the count tests go through BOOL locals, for the operand order of one strcpy)
 // Builds the scene of an event (EventInfo) from the contents of its .dat file: a header
 // (duration, the actors), then for each actor the tables of paths, animations, follows
 // and other tracks, and after the actors the tables of the scene itself and the names
@@ -380,7 +380,7 @@ static void parseEventDatScene_LTCG(UINT * fileBuf, EventInfo * eventInfo, eLANG
 			actor->animationLengths[j] = *filePos++;
 			actor->animationRandomStarts[j] = *filePos++;
 			actor->animationUnused_MAYBE[j] = *filePos++;
-			((UINT *)actor->animationSpeeds)[j] = *filePos++;
+			actor->animationSpeeds[j] = *(float *)filePos++;
 		}
 		actor->sceneCnt = *filePos++;
 		if (actor->sceneCnt != 0) {

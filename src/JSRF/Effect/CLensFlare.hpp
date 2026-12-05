@@ -181,7 +181,7 @@ struct ProgressMesh {
 // form a tree through 0x60 and 0x64 and are stored in an array
 struct ProgressNode {
 	MeshDescription *    model;        // 0x00
-	BYTE *                 textures;     // 0x04, 0x14 bytes each
+	PackedMaterial *       textures;     // 0x04
 	DWORD                  unused_0x08;
 	DWORD                  partTextureIndex;
 	D3DVECTOR4             sphere;
@@ -198,7 +198,7 @@ struct ProgressNode {
 // Pairs staged in g_scratchPad while a Progress is created: a texture of
 // the model and its key from CreateGLHandle
 struct ProgressTextureKey {
-	BYTE * texture;
+	PackedMaterial * texture;
 	DWORD  key;
 };
 

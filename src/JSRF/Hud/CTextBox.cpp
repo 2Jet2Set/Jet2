@@ -634,7 +634,6 @@ int CTextBox::FindCharacterLine(int line) {
 
 // Address: 0x000F87D0
 // Status: matching
-// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1)
 // The Japanese letter is a WORD (`movsx ax`, the high byte stored from ah); an int letter with
 // `>> 8` adds a sar and spilled the language. digitCount is declared before count (order of the
 // two xor).
@@ -668,7 +667,7 @@ int CTextBox::WriteNumber(int index, char * out) {
 	}
 	for (int i = digitCount - 1; i >= 0; i--) {
 		if (lang == eLANGUAGE_JA) {
-			WORD code = (short)(char)digits[i] - 0x7DB1;
+			WORD code = (char)digits[i] + 0x824F;
 			out[count] = (char)(code >> 8);
 			count++;
 			out[count] = (char)code;
@@ -682,7 +681,6 @@ int CTextBox::WriteNumber(int index, char * out) {
 
 // Address: 0x000F8890
 // Status: matching
-// Quality: stand-in (the two-byte digit formed as (short)(char)digit - 0x7DB1)
 // `atol(number) - g_SaveData.GetSoulCount()` in one expression: VC7 calls GetSoulCount first,
 // as the original; a souls local before it gave one more saved register.
 // Writes the number of souls still to find ("$g" and two digits of the total) as two digits.
@@ -702,7 +700,7 @@ int CTextBox::WriteSoulsLeft(char * code, char * out) {
 	for (int i = 0; i < 2; i++) {
 		if (digits[i] >= 0) {
 			if (lang == eLANGUAGE_JA) {
-				WORD letter = (short)(char)digits[i] - 0x7DB1;
+				WORD letter = (char)digits[i] + 0x824F;
 				out[count] = (char)(letter >> 8);
 				count++;
 				out[count] = (char)letter;

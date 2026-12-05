@@ -319,38 +319,6 @@ struct ColliderBoxQuery {
 	ColliderBoxQuery * next;
 };
 
-// The tree of collision parts that CopyCollisionTree copies into one block (the
-// copy is a node with its block behind it, children and siblings follow)
-struct CollisionTreeSource {
-	D3DVECTOR * vertices;     // 0x00
-	UINT        vertexCnt;    // 0x04
-	D3DVECTOR * triangles;    // 0x08, 12 bytes each
-	UINT        triangleCnt;  // 0x0C
-};
-// Layout: stand-in (ObjectCollisionModel and ObjectModelNode declared again for the copy (with CollisionTreeCopy))
-struct CollisionTreeBlock {
-	AABB        bounds;       // 0x00
-	UINT        frame;        // 0x18
-	D3DVECTOR * source;       // 0x1C, the untransformed vertices
-	D3DVECTOR * verticesA;    // 0x20
-	D3DVECTOR * verticesB;    // 0x24
-	UINT        vertexCnt;    // 0x28
-	D3DVECTOR * triangles;    // 0x2C
-	UINT        triangleCnt;  // 0x30
-};
-struct CollisionTreeNode {
-	UINT                  header[9];
-	CollisionTreeSource * source; // 0x24
-	CollisionTreeNode *   child;  // 0x28
-	CollisionTreeNode *   next;   // 0x2C
-};
-struct CollisionTreeCopy {
-	UINT                 header[9];
-	CollisionTreeBlock * block; // 0x24
-	CollisionTreeCopy *  child; // 0x28
-	CollisionTreeCopy *  next;  // 0x2C
-};
-
 // a triangle of an object's collision model (12 bytes)
 struct ObjectModelTriangle {
 	UINT vertexAB; // high half: first vertex, low half: second
@@ -358,8 +326,25 @@ struct ObjectModelTriangle {
 	UINT flags;    // low half: material flags
 };
 
-// the block of a node of an object's collision tree (CollisionTreeBlock
-// of CopyCollisionTree): the bounds, the current and previous vertex lists (indexed
+// The tree of collision parts that CopyCollisionTree copies into one block (the
+// copy is a node with its block behind it, children and siblings follow)
+struct CollisionTreeSource {
+	D3DVECTOR * vertices;     // 0x00
+	UINT        vertexCnt;    // 0x04
+	ObjectModelTriangle * triangles; // 0x08
+	UINT        triangleCnt;  // 0x0C
+};
+struct CollisionTreeNode {
+	D3DVECTOR             position;   // 0x00
+	int                   angles[3];  // 0x0C
+	D3DVECTOR             scale;      // 0x18
+	CollisionTreeSource * source; // 0x24
+	CollisionTreeNode *   child;  // 0x28
+	CollisionTreeNode *   next;   // 0x2C
+};
+
+// the block of a node of an object's collision tree (CopyCollisionTree
+// puts it behind the node): the bounds, the current and previous vertex lists (indexed
 // by frame) and the triangles
 struct ObjectCollisionModel {
 	AABB                 bounds;       // 0x00
@@ -371,7 +356,9 @@ struct ObjectCollisionModel {
 	UINT                 triangleCnt;  // 0x30
 };
 struct ObjectModelNode {
-	UINT                  header[9];
+	D3DVECTOR             position;   // 0x00
+	int                   angles[3];  // 0x0C
+	D3DVECTOR             scale;      // 0x18
 	ObjectCollisionModel * model; // 0x24
 	ObjectModelNode *     child;  // 0x28
 	ObjectModelNode *     next;   // 0x2C
@@ -461,21 +448,6 @@ struct GrindPathHits {
 
 struct Motion;
 
-// a tree of loaded collision data whose pointers are stored as offsets
-// (RelocateTree rebases it)
-struct RelocData {
-	BYTE * vertices;    // 0x00
-	UINT   vertexCnt;   // 0x04
-	BYTE * triangles;   // 0x08
-};
-// Layout: stand-in (the collision tree node declared again with its header as padding)
-struct RelocNode {
-	BYTE            pad_0x00[0x24];
-	RelocData * data;  // 0x24
-	RelocNode * child; // 0x28
-	RelocNode * next;  // 0x2C
-};
-
 // The rails of an object file: the nodes (position and normal) and their flags
 struct ObjectGrindPathFile {
 	GrindPathNode * nodes;   // 0x00
@@ -547,7 +519,7 @@ struct CSysColiManager {
 	BOOL CapsulesTouch(float * capsuleA, float * capsuleB, float * depth);
 	BOOL CapsuleTouchesBox(float * capsule, D3DVECTOR * corners, float * depth);
 	BOOL BoxesTouch(D3DVECTOR * cornersA, D3DVECTOR * cornersB, float * depth);
-	void CopyCollisionTree(CollisionTreeCopy * * cursor, CollisionTreeNode * src);
+	void CopyCollisionTree(ObjectModelNode * * cursor, CollisionTreeNode * src);
 	int  CollisionTreeSize(CollisionTreeNode * node);
 	void MoveObjectCollision(ObjectCollisionNode * collision, Motion * motion, float frame);
 	void RemoveNode(ObjectCollisionNode * node);
@@ -574,7 +546,7 @@ struct CSysColiManager {
 	ColliderSphere * createColliderSphere(ColliderSphere * templ);
 	ColliderCylinder * createColliderCylinder(ColliderCylinder * templ);
 	void freeCollider(void * collider);
-	void RelocateTree(RelocNode * node, int offset);
+	void RelocateTree(CollisionTreeNode * node, int offset);
 	void AddIfNonZero(int * target, int delta);
 	void CollectObjectTriangles(CollisionQuery * query, ObjectModelNode * node, UINT collisionId, UINT objectNumber);
 	void SphereVsSphere(ColliderSphereQuery * a, ColliderSphereQuery * b);

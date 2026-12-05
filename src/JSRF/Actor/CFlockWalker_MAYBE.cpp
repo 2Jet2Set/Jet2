@@ -55,13 +55,13 @@ static TagData g_walkerTag = {
 };
 
 // Address: 0x0021B450
-static FlockRouteParams g_walkerParams = {
+static RouteWalkerParams g_walkerParams = {
 	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 3.0f,
 	5.0f, 100.0f, 300.0f, 600.0f, 0.05f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x38E, 0, 0xB4
 };
 
 // Address: 0x0021B4AC
-static FlockStateParams g_walkerStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
+static MissionStateParams g_walkerStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
 
 // The places of the members of a flock of 1 to 5 (one more than the members)
 // Address: 0x0021B4C0
@@ -237,11 +237,11 @@ CFlockWalker_MAYBE::~CFlockWalker_MAYBE() {
 void CreateFlock(CFlock * owner) {
 	CRouteWalker * walk = new CRouteWalker;
 	CFlockState_MAYBE * state = new CFlockState_MAYBE;
-	walk->params = (RouteWalkerParams *)&g_walkerParams;
+	walk->params = &g_walkerParams;
 	walk->owner = owner;
 	state->owner = owner;
-	state->params = (MissionStateParams *)&g_walkerStateParams;
-	g_walkerStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
+	state->params = &g_walkerStateParams;
+	g_walkerStateParams.curveStep_MAYBE = &walk->params->curveStep;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_walkerFormations[owner->memberCount - 1];

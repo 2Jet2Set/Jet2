@@ -129,16 +129,15 @@ HRESULT __stdcall CreateInstanceOfClass(const IID * clsid, IUnknown * outer, DWO
 
 // Address: 0x00176630
 // Status: matching
-// Quality: stand-in (the path arguments are DWORD words cast back to strings)
 // The entry point that makes the object of the interface 0x001E3F44 (the class CFileStream)
 // and initializes it with the five arguments (slot 3); the object is released again when that
 // fails. A copy of OpenWave.
-extern "C" HRESULT __stdcall OpenStream(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, IUnknown * * out, IUnknown * outer) {
+extern "C" HRESULT __stdcall OpenStream(DWORD a, const char * directory, const char * name, DWORD size, DWORD flags, IUnknown * * out, IUnknown * outer) {
 	HRESULT hr;
 	if (out != NULL) {
 		hr = CreateInstanceOfClass(&CLSID_StreamFactory, outer, 1, &IID_IFileStream, (void * *)out);
 		if (hr >= 0) {
-			hr = ((CFileStream *)*out)->Open(a, (const char *)b, (const char *)c, d, e);
+			hr = ((CFileStream *)*out)->Open(a, directory, name, size, flags);
 			if (hr < 0) {
 				if (*out != NULL) {
 					(*out)->Release();

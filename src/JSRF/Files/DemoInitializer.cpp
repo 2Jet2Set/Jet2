@@ -218,7 +218,6 @@ CDemoCamera::~CDemoCamera() {
 
 // Address: 0x0007AF90
 // Status: matching
-// Quality: stand-in (the camera blocks passed as float and DWORD arrays)
 // The empty-looking test of flag 8 holds an inline `nop` (the original has
 // test/je over a single nop). The __asm block is also why `this` lives in a
 // stack slot reloaded at every use and the flags are cleared only after the
@@ -285,25 +284,25 @@ void CDemoCamera::Exec0Default() {
 			float last = (float)(ENTRY.keys->count - 1);
 			if (last <= this->keyTime) this->keyTime = last;
 		}
-		float in[16];
-		in[0] = ENTRY.eye.x;
-		in[1] = ENTRY.eye.y;
-		in[2] = ENTRY.eye.z;
-		in[3] = ENTRY.target.x - ENTRY.eye.x;
-		in[4] = ENTRY.target.y - ENTRY.eye.y;
-		in[5] = ENTRY.target.z - ENTRY.eye.z;
-		*(DWORD *)&in[6] = ENTRY.angle_MAYBE;
-		*(DWORD *)&in[7] = ENTRY.projection_MAYBE;
-		DWORD out[16];
-		SampleCameraAnim((const CameraBlock *)in, (CameraAnim *)ENTRY.keys, this->keyTime, (CameraBlock *)out);
-		camera.eye.x    = *(float *)&out[0];
-		camera.eye.y    = *(float *)&out[1];
-		camera.eye.z    = *(float *)&out[2];
-		camera.target.x = *(float *)&out[3];
-		camera.target.y = *(float *)&out[4];
-		camera.target.z = *(float *)&out[5];
-		camera.projection = out[7];
-		camera.angle = out[6];
+		CameraBlock in;
+		in.position.x = ENTRY.eye.x;
+		in.position.y = ENTRY.eye.y;
+		in.position.z = ENTRY.eye.z;
+		in.direction.x = ENTRY.target.x - ENTRY.eye.x;
+		in.direction.y = ENTRY.target.y - ENTRY.eye.y;
+		in.direction.z = ENTRY.target.z - ENTRY.eye.z;
+		in.roll = ENTRY.angle_MAYBE;
+		in.fov = ENTRY.projection_MAYBE;
+		CameraBlock out;
+		SampleCameraAnim(&in, (CameraAnim *)ENTRY.keys, this->keyTime, &out);
+		camera.eye.x    = out.position.x;
+		camera.eye.y    = out.position.y;
+		camera.eye.z    = out.position.z;
+		camera.target.x = out.direction.x;
+		camera.target.y = out.direction.y;
+		camera.target.z = out.direction.z;
+		camera.projection = out.fov;
+		camera.angle = out.roll;
 		this->keyTime += 0.5f;
 	} else {
 		TransformVertex(&camera.eye.x, &ENTRY.eye.x);

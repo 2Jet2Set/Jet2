@@ -51,10 +51,8 @@ void FileManager::freeMarkDefault(UINT id) {
 
 // Address: 0x0002D080
 // Status: matching
-// Quality: stand-in (a failure label between two cases reached by goto, with the second test turned round for the order of the blocks)
-// The case 2 failure is written `if (ok) {...} else goto failed;`: with
-// `if (!ok) goto failed;` VC7 lays the shared failure block out inline after the
-// case 2 test instead of after case 3.
+// VC7 merges the two failure blocks into one; the case 2 failure written as the
+// else of the read gives the merged block its place after case 3.
 // Reads the two default texture files (the JTX of the Z: Mark\DEFAULT folder), one
 // step at a time like readMark.
 BOOL FileManager::readMarkDefault() {
@@ -67,7 +65,9 @@ BOOL FileManager::readMarkDefault() {
 			wsprintf(path, g_markDefaultFileNames[2]);
 		}
 		if (!this->BeginReadFromPath(path, &this->markDefaultFile)) {
-			goto failed;
+			this->AbandonRead();
+			this->markDefaultDone = TRUE;
+			return TRUE;
 		}
 		this->markDefaultState = 1;
 	}
@@ -88,7 +88,9 @@ BOOL FileManager::readMarkDefault() {
 		if (this->BeginReadFromPath(path, &this->markDefaultFile)) {
 			this->markDefaultState = 3;
 		} else {
-			goto failed;
+			this->AbandonRead();
+			this->markDefaultDone = TRUE;
+			return TRUE;
 		}
 	}
 	case 3:
@@ -100,10 +102,6 @@ BOOL FileManager::readMarkDefault() {
 			return FALSE;
 		}
 		break;
-	failed:
-		this->AbandonRead();
-		this->markDefaultDone = TRUE;
-		return TRUE;
 	case 4:
 		g_lpActMan->SetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE, 1);
 		this->markDefaultDone = TRUE;

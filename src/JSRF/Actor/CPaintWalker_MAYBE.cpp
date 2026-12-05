@@ -351,7 +351,7 @@ void CPaintWalker_MAYBE::State0() {
 // method of CBouncingWalker at 0x000D6A00 (the fields it reads are the same in
 // both objects), so it was a COMDAT, i.e. inline.
 inline void CPaintWalker_MAYBE::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->position4, *(UINT *)&this->params->goneDistance)) {
+	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->position4, this->params->goneDistance)) {
 		this->owner->flags &= ~0x101;
 		if (this->count <= 2) {
 			this->state = 5;

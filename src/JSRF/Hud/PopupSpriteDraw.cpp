@@ -16,7 +16,6 @@ shared with CPlayerSprite; 0.45f and 0.03f at 0x001D2018 and 0x001D201C).
 
 // Address: 0x001068E0
 // Status: matching
-// Quality: stand-in (the sprite's texture reached through raw byte offsets 0xC, 0xC and 0x30)
 // Passes 0, 3, 5 and 8 draw the sprite at the projected point when it is in front of the camera,
 // while the owner shows it (bit 0x40000 of its word at 0x16AC) or the flags ask for it (bit 30);
 // the tint is applied to the material of its texture while it is drawn. Passes 2 and 7 sort the
@@ -68,9 +67,9 @@ void CPopupSprite::DrawListDefault(unsigned phase) {
 						Scale(this->scale, this->scale, 1.0f);
 						if (this->alpha > 0.0f) {
 							this->sprite->alphaOverride = this->alpha;
-							g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->sprite + 0xC) + 0xC) + 0x30), 1, this->colour);
+							g_pMGameGLInterface->SetMaterialPart(this->sprite->secondMesh->parts[1].texture, 1, this->colour);
 							this->sprite->Draw(this->animation, this->frame);
-							g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->sprite + 0xC) + 0xC) + 0x30), 1, 0xFFFFD600);
+							g_pMGameGLInterface->SetMaterialPart(this->sprite->secondMesh->parts[1].texture, 1, 0xFFFFD600);
 							this->sprite->alphaOverride = -1.0f;
 						}
 						g_lightStack.PopPart();

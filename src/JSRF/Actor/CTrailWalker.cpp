@@ -83,12 +83,12 @@ void CTrailWalker::State0() {
 	this->owner->angles = this->owner->homeAngles;
 	this->owner->timer = 0;
 	this->owner->flags = 0;
-	this->points[0].y = 0.0f;
+	this->surface = 0;
 	this->angle = this->owner->angles.y;
 	this->state = STATE_ADVANCE_STAGE;
 	this->pickupsSpawned = 0;
 	this->counter = 0;
-	this->points[0].x = 0.0f;
+	this->stage = 0;
 	this->previous = 0;
 	this->motion = MOTION_WALK;
 	this->trailBone = 0xE;
@@ -161,9 +161,7 @@ void CTrailWalker::FadeOut() {
 
 // Address: 0x000D17F0
 // Status: matching
-// Quality: stand-in (the trail flag is read as an int through a cast over a float of the first point, and enters the arm of the boosting player by a goto, for the order of the two arms)
-// The trail flag jumps into the arm of the mask 2 and the player test falls into it: written with ||, VC7 lays the other
-// arm first. The bounds are copied field by field (the struct copy goes through a pointer), PathBounds is the
+// The hard body is chosen into a flag: written with ||, VC7 lays the arm of the mask 0x10 first. The bounds are copied field by field (the struct copy goes through a pointer), PathBounds is the
 // CSysColiManager method.
 // The collision queries of the frame: a box around the last segment of the
 // trail (states 4 and 14) or around the walk of the owner, the body sphere
@@ -176,19 +174,19 @@ void CTrailWalker::QueryCollisions() {
 	if (state == STATE_EXTEND_TRAIL || state == STATE_EXTEND_TRAIL_TO_PLAYER) {
 		UINT count = this->count;
 		if (count > 1) {
-			this->bounds[0].x = this->points[count - 1].x;
-			this->bounds[0].y = this->points[count - 1].y;
-			this->bounds[0].z = this->points[count - 1].z;
-			this->bounds[1].x = this->points[count].x;
-			this->bounds[1].y = this->points[count].y;
-			this->bounds[1].z = this->points[count].z;
+			this->bounds[0].x = this->points[count - 2].x;
+			this->bounds[0].y = this->points[count - 2].y;
+			this->bounds[0].z = this->points[count - 2].z;
+			this->bounds[1].x = this->points[count - 1].x;
+			this->bounds[1].y = this->points[count - 1].y;
+			this->bounds[1].z = this->points[count - 1].z;
 		} else {
 			this->bounds[0].x = this->owner->position.x;
 			this->bounds[0].y = this->owner->position.y;
 			this->bounds[0].z = this->owner->position.z;
-			this->bounds[1].x = this->points[count].x;
-			this->bounds[1].y = this->points[count].y;
-			this->bounds[1].z = this->points[count].z;
+			this->bounds[1].x = this->points[count - 1].x;
+			this->bounds[1].y = this->points[count - 1].y;
+			this->bounds[1].z = this->points[count - 1].z;
 		}
 		g_collisionManager.makeAABB(&this->query.bounds, this->bounds, 2, 4.0f);
 		g_collisionManager.addQuery(&this->query, -1);
@@ -205,13 +203,14 @@ void CTrailWalker::QueryCollisions() {
 		this->query.results.stageResultCnt = 0;
 	}
 	if (this->owner->playerDistance < 80.0f && !(this->owner->flags & 0x1000000)) {
-		CPlayer * player;
-		if (*(int *)&this->points[0].y != 0) {
-			goto hard;
+		BOOL hard;
+		if (this->surface != 0) {
+			hard = TRUE;
+		} else {
+			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
+			hard = player != NULL && player->boostTimer > 0;
 		}
-		player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
-		if (player != NULL && player->boostTimer > 0) {
-		hard:
+		if (hard) {
 			this->body.mask1 = 2;
 			this->body.collider->parts[0].type = 1;
 			this->body.collider->parts[1].type = 1;
@@ -243,10 +242,10 @@ void CTrailWalker::QueryCollisions() {
 		if (object != NULL) {
 			for (int i = this->walkIndex; i < 300; i++) {
 				if (i < this->count) {
-					object->nodes[0][i].pos = this->points[i + 1];
-					object->nodes[1][i].pos = this->points[i + 1];
+					object->nodes[0][i].pos = this->points[i];
+					object->nodes[1][i].pos = this->points[i];
 				} else {
-					D3DVECTOR point = this->points[this->count];
+					D3DVECTOR point = this->points[this->count - 1];
 					vAddProd(&point, &this->endDirection, (float)(UINT)(i - this->count + 1) * 0.01f);
 					object->nodes[0][i].pos = point;
 					object->nodes[1][i].pos = point;
@@ -255,7 +254,7 @@ void CTrailWalker::QueryCollisions() {
 			D3DVECTOR back;
 			vInverse(&back, &this->startDirection);
 			for (int j = this->walkIndex - 1; j >= 0; j--) {
-				D3DVECTOR point = this->points[this->walkIndex + 1];
+				D3DVECTOR point = this->points[this->walkIndex];
 				vAddProd(&point, &back, (float)j * 0.01f);
 				object->nodes[0][j].pos = point;
 				object->nodes[1][j].pos = point;
@@ -264,7 +263,7 @@ void CTrailWalker::QueryCollisions() {
 			g_collisionManager.SetRailActive(this->rail, TRUE);
 		}
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&this->points[this->count].x);
+		SetTranslateTransformedCoord(&this->points[this->count - 1].x);
 		g_collisionManager.setupSphereCollider(this->feet.collider, &g_trailFootSphere);
 		g_collisionManager.addColliderSphereQuery(&this->feet);
 		PopMatrix();
@@ -298,17 +297,17 @@ void CTrailWalker::ResolveCollisions() {
 				if (g_collisionManager.NearestContact(&hits, &hit) == 0) {
 					SegmentStageHit * stage = (SegmentStageHit *)hit;
 					point = &stage->point;
-					this->points[this->count] = *point;
+					this->points[this->count - 1] = *point;
 					normal = &stage->normal;
-					vAddProd(&this->points[this->count], normal, 5.0f);
+					vAddProd(&this->points[this->count - 1], normal, 5.0f);
 					this->normal = *normal;
 					this->hitPoint = *point;
 				} else {
 					SegmentObjectHit * object = (SegmentObjectHit *)hit;
 					point = &object->tri.point;
-					this->points[this->count] = *point;
+					this->points[this->count - 1] = *point;
 					normal = &object->tri.normal;
-					vAddProd(&this->points[this->count], normal, 5.0f);
+					vAddProd(&this->points[this->count - 1], normal, 5.0f);
 					this->normal = *normal;
 					this->hitPoint = *point;
 				}
@@ -366,7 +365,7 @@ placed:
 		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
-		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
+		TransformVertex(&this->points[0].x, &g_trailOrigin.x);
 		TransformNormal(&this->startDirection.x, &g_trailUp.x);
 		PopMatrix();
 	}
@@ -403,14 +402,14 @@ BOOL CTrailWalker::TurnToward(D3DVECTOR * target, int step, int limit) {
 // Address: 0x000D2220
 // Status: matching
 BOOL CTrailWalker::IsTrailClosed() {
-	if (DistanceXZ(&this->owner->position.x, &this->points[this->count].x) < 4.0f) {
-		float height = this->points[this->count].y - this->owner->position.y;
+	if (DistanceXZ(&this->owner->position.x, &this->points[this->count - 1].x) < 4.0f) {
+		float height = this->points[this->count - 1].y - this->owner->position.y;
 		if (height > -4.0f && height < 20.0f) {
 			return TRUE;
 		}
 	}
 	for (int i = 0; i < this->count - 10; i++) {
-		if (vDist(&this->points[1 + i], &this->points[this->count]) < 2.0f) {
+		if (vDist(&this->points[i], &this->points[this->count - 1]) < 2.0f) {
 			return TRUE;
 		}
 	}
@@ -436,7 +435,7 @@ void CTrailWalker::DrawTrail() {
 	trail->stage1AlphaOffset = this->light;
 	float dot = vDot(&this->startDirection, &g_trailUp);
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->points[1].x);
+	SetTranslateTransformedCoord(&this->points[0].x);
 	if (FAbs(dot) < 0.999f) {
 		vVecProd((D3DVECTOR *)rotation.axis, &g_trailUp, &this->startDirection);
 		vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
@@ -460,7 +459,7 @@ void CTrailWalker::DrawTrail() {
 		for (; k < 20; i++, k++) {
 			D3DVECTOR direction;
 			if (i < (UINT)this->count - 2) {
-				vDiff(&direction, &this->points[i + 2], &this->points[i + 1]);
+				vDiff(&direction, &this->points[i + 1], &this->points[i]);
 			} else {
 				direction.x = this->endDirection.x;
 				direction.y = this->endDirection.y;
@@ -469,7 +468,7 @@ void CTrailWalker::DrawTrail() {
 			vNormalized(&direction, &direction);
 			dot = vDot(&direction, &g_trailUp);
 			PushMatrix();
-			SetTranslateTransformedCoord(&this->points[i + 1].x);
+			SetTranslateTransformedCoord(&this->points[i].x);
 			if (FAbs(dot) < 0.999f) {
 				vVecProd((D3DVECTOR *)rotation.axis, &g_trailUp, &direction);
 				vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
@@ -561,13 +560,12 @@ void CTrailWalker::DeleteEffects() {
 
 // Address: 0x000D27F0
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and the extra model read through void pointer casts)
 CTrailWalker::CTrailWalker(CFlock * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xB, 0, 0);
 	this->models = file->models;
 	this->animations = (Motion * *)file->animation;
 	this->layerIndex_MAYBE = 6;
-	this->boundSphere = *(D3DVECTOR4 *)((BYTE *)this->models[0]->secondMesh + 0x54);
+	this->boundSphere = this->models[0]->secondMesh->sphere;
 	this->state = STATE_0;
 	this->previous = 0;
 	this->motion = MOTION_WALK;
@@ -610,9 +608,9 @@ CTrailWalker::CTrailWalker(CFlock * owner) {
 	this->pointReleasePending = 0;
 	this->tagFraction = 0.0f;
 	this->tagFrame_MAYBE = 0.0f;
-	void * * extra = (void * *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
+	EnemyFile * extra = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
 	if (extra != NULL) {
-		this->extraModel = (Progress *)*(void * *)*extra;
+		this->extraModel = extra->models[0];
 	} else {
 		this->extraModel = NULL;
 	}
@@ -709,19 +707,18 @@ CTrailWalker::~CTrailWalker() {
 
 // Address: 0x000D3A60
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::AdvanceStage() {
 	this->counter++;
 	if (this->counter >= 0x3C) {
-		UINT stage = *(UINT *)&this->points[0].x;
+		UINT stage = this->stage;
 		if (stage != 0) {
 			if (this->owner->playerDistance < 400.0f) {
 				this->state = STATE_WAIT_FOR_FACING;
-				*(int *)&this->points[0].z = 0x168;
+				this->facingTime = 0x168;
 				if (stage < 3) {
-					*(UINT *)&this->points[0].x = stage + 1;
+					this->stage = stage + 1;
 				} else {
-					this->points[0].x = 0.0f;
+					this->stage = 0;
 				}
 				this->counter = 0;
 				if (!(this->owner->flags & 0x10000000)) {
@@ -729,11 +726,11 @@ void CTrailWalker::AdvanceStage() {
 					this->owner->RunCallback(8, &this->owner->position);
 				}
 			} else if (this->counter >= 0x258) {
-				this->points[0].x = 0.0f;
+				this->stage = 0;
 			}
 		} else {
 			this->state = STATE_WAIT_FOR_TURN;
-			*(UINT *)&this->points[0].x = 1;
+			this->stage = 1;
 			this->counter = 0;
 		}
 	}
@@ -742,12 +739,12 @@ void CTrailWalker::AdvanceStage() {
 
 // Address: 0x000D3B30
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point, and the target assigned by a comma expression inside the condition only for the register its address forms in)
+// Quality: stand-in (the target assigned by a comma expression inside the condition only for the register its address forms in)
 // The target is assigned inside the condition: a plain argument expression or a
 // local initialized up front forms the address in edx, not eax.
 void CTrailWalker::WaitForTurn() {
 	D3DVECTOR * target;
-	if (*(int *)&this->points[0].y == 1
+	if (this->surface == 1
 	    || (target = &this->waypoints[this->waypointIndex].position, this->TurnTo(target, 0x222))) {
 		this->state = STATE_START_TRAIL;
 		this->motion = MOTION_BEFORE_TRAIL;
@@ -764,7 +761,7 @@ void CTrailWalker::StartTrail() {
 		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
-		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
+		TransformVertex(&this->points[0].x, &g_trailOrigin.x);
 		TransformNormal(&this->endDirection.x, &g_trailUp.x);
 		this->CreateEffects();
 		PopMatrix();
@@ -780,7 +777,6 @@ void CTrailWalker::StartTrail() {
 
 // Address: 0x000D3C50
 // Status: matching
-// Quality: stand-in (the trail flag written as an int through a cast over a float of the first point)
 void CTrailWalker::ExtendTrail() {
 	D3DVECTOR * target = &this->waypoints[this->waypointIndex].position;
 	CFlock * owner = this->owner;
@@ -801,16 +797,16 @@ void CTrailWalker::ExtendTrail() {
 		this->ReactToBodyHit();
 		return;
 	}
-	this->position = this->points[this->walkIndex + 1];
+	this->position = this->points[this->walkIndex];
 	this->state = STATE_5;
 	this->motion = MOTION_ON_TRAIL;
 	owner->flags &= ~0x6000000;
 	if (this->normal.y > 0.7f) {
-		this->points[0].y = 0.0f;
+		this->surface = 0;
 	} else if (this->normal.y < -0.7f) {
-		*(int *)&this->points[0].y = 2;
+		this->surface = 2;
 	} else {
-		*(int *)&this->points[0].y = 1;
+		this->surface = 1;
 	}
 	this->DeleteEffects();
 	this->owner->StopSoundHandle(&this->handle);
@@ -832,7 +828,7 @@ void CTrailWalker::RetractTrail() {
 void CTrailWalker::ReturnToWalk() {
 	if (this->phase == 2) {
 		this->state = STATE_ADVANCE_STAGE;
-		this->points[0].x = 0.0f;
+		this->stage = 0;
 		this->counter = 0x3C;
 	}
 	this->ReactToBodyHit();
@@ -849,7 +845,7 @@ void CTrailWalker::WalkTrail() {
 	UINT index = this->walkIndex;
 	if (index < (UINT)(this->walkEnd - 1)) {
 		this->walkIndex = ++index;
-		this->position = this->points[index + 1];
+		this->position = this->points[index];
 		this->TurnTo(&this->position, 0x222);
 	} else if (this->phase == 2) {
 		this->position = this->hitPoint;
@@ -870,9 +866,8 @@ void CTrailWalker::WalkTrail() {
 
 // Address: 0x000D3EB0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::WaitForFacing() {
-	if (*(int *)&this->points[0].y == 1 || this->TurnToward(&g_missionPlayer->playerPosition, 0x222, 0x1555)) {
+	if (this->surface == 1 || this->TurnToward(&g_missionPlayer->playerPosition, 0x222, 0x1555)) {
 		this->count = 1;
 		this->walkIndex = 0;
 		this->extendSpeed_MAYBE = 0.0f;
@@ -892,7 +887,7 @@ void CTrailWalker::StartTrailAtPlayer() {
 		RotateY(this->owner->angles.y + 0x8000);
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->trailBone);
-		TransformVertex(&this->points[1].x, &g_trailOrigin.x);
+		TransformVertex(&this->points[0].x, &g_trailOrigin.x);
 		TransformNormal(&this->endDirection.x, &g_trailUp.x);
 		this->CreateEffects();
 		PopMatrix();
@@ -950,10 +945,9 @@ void CTrailWalker::ExtendTrailToPlayer() {
 
 // Address: 0x000D4150
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::WaitForCounter() {
 	this->counter++;
-	if (this->counter > *(int *)&this->points[0].z) {
+	if (this->counter > this->facingTime) {
 		this->state = STATE_RETRACT_TRAIL_SLOWLY;
 		this->motion = MOTION_RETRACT_TRAIL;
 	}
@@ -1000,7 +994,7 @@ void CTrailWalker::RecoverB() {
 	this->position.y += this->owner->verticalSpeed;
 	if (this->motion != MOTION_RECOVER_B) {
 		this->state = STATE_ADVANCE_STAGE;
-		this->points[0].x = 0.0f;
+		this->stage = 0;
 		this->counter = 0x3C;
 		this->owner->flags &= ~0x8000;
 	}
@@ -1014,7 +1008,7 @@ void CTrailWalker::RecoverA() {
 	this->position.y += this->owner->verticalSpeed;
 	if (this->motion != MOTION_RECOVER_A) {
 		this->state = STATE_ADVANCE_STAGE;
-		this->points[0].x = 0.0f;
+		this->stage = 0;
 		this->counter = 0x3C;
 		this->owner->flags &= ~0x8000;
 	}
@@ -1076,7 +1070,7 @@ void CTrailWalker::ThrownUp() {
 	if (!(this->owner->flags & 0x80)) {
 		this->state = STATE_WAIT_THROWN;
 		this->motion = MOTION_LYING_THROWN;
-		this->points[0].y = 0.0f;
+		this->surface = 0;
 		this->owner->flags |= 0x8000;
 		this->owner->speed = 0;
 		this->counter = 0;
@@ -1124,7 +1118,6 @@ void CTrailWalker::Update() {
 
 // Address: 0x000D2C50
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // Slot 1: the trail, then the tag: when the player has sprayed it, the
 // component ends (state 0x1B); the point of the effect follows the model.
 void CTrailWalker::LateUpdate_MAYBE() {
@@ -1132,7 +1125,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 	if (this->owner->flags & 0x2000) {
 		return;
 	}
-	if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagFrame_MAYBE, &this->tagFraction)) {
+	if (g_missionGeometry->UpdateTag(&this->tag, &this->tagFrame_MAYBE, &this->tagFraction)) {
 		this->owner->flags |= 0x2000;
 		this->state = STATE_FADE_OUT;
 		this->motion = MOTION_SPRAYED;
@@ -1159,7 +1152,6 @@ void CTrailWalker::LateUpdate_MAYBE() {
 
 // Address: 0x000D2D80
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and the trail flag read as an int through a cast over a float of the first point)
 // Slot 2: draws the model (pass 8) with its shadow and the extra model, or
 // takes the position of the model in view space (pass 7).
 void CTrailWalker::Draw(unsigned phase) {
@@ -1208,7 +1200,7 @@ void CTrailWalker::Draw(unsigned phase) {
 			this->models[this->layerIndex_MAYBE]->stage1AlphaOffset = this->light;
 			this->models[this->layerIndex_MAYBE]->DrawAt(model);
 			PopMatrix();
-			if (this->extraModel != NULL && *(int *)&this->points[0].y == 0 && this->state != STATE_5 &&
+			if (this->extraModel != NULL && this->surface == 0 && this->state != STATE_5 &&
 				(this->visibility == 2 || this->visibility == 1)) {
 				g_pMGameGLInterface->SetBlendFunc(0x306, 0);
 				RotateY(g_missionPlayer->angle);
@@ -1224,7 +1216,7 @@ void CTrailWalker::Draw(unsigned phase) {
 		break;
 	}
 	case 7:
-		TransformVertex(&this->boundSphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->boundSphere.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->boundSphere.z;
 		break;
 	}
@@ -1232,7 +1224,6 @@ void CTrailWalker::Draw(unsigned phase) {
 
 // Address: 0x000D3040
 // Status: matching
-// Quality: stand-in (the sphere reached by a raw byte offset, and the trail flag read as an int through a cast over a float of the first point)
 // Slot 3: as slot 2 without the sounds, the tag and the pose.
 void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -1272,7 +1263,7 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 			this->models[this->layerIndex_MAYBE]->stage1AlphaOffset = this->light;
 			this->models[this->layerIndex_MAYBE]->DrawAt(model);
 			PopMatrix();
-			if (this->extraModel != NULL && *(int *)&this->points[0].y == 0 && this->state != STATE_5 &&
+			if (this->extraModel != NULL && this->surface == 0 && this->state != STATE_5 &&
 				(this->visibility == 2 || this->visibility == 1)) {
 				g_pMGameGLInterface->SetBlendFunc(0x306, 0);
 				RotateY(g_missionPlayer->angle);
@@ -1288,7 +1279,7 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 		break;
 	}
 	case 7:
-		TransformVertex(&this->boundSphere.x, (float *)((BYTE *)this->models[0]->secondMesh + 0x54));
+		TransformVertex(&this->boundSphere.x, &this->models[0]->secondMesh->sphere.x);
 		this->owner->m_fZ = this->boundSphere.z;
 		break;
 	}
@@ -1296,7 +1287,6 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 
 // Address: 0x000D32A0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // State 5: walks the trail one point a frame, turned to it and tilted to the
 // slope; at the end it stands at 0xED4 and picks the next place (state 10),
 // near the end of a short trail it stops (state 8).
@@ -1316,8 +1306,8 @@ void CTrailWalker::State5() {
 		this->owner->flags &= ~0x8000000;
 		return;
 	}
-	if (*(int *)&this->points[0].y == 0 && (int)(this->count - next) <= 0x18) {
-		this->position = this->points[next + 1];
+	if (this->surface == 0 && (int)(this->count - next) <= 0x18) {
+		this->position = this->points[next];
 		this->TurnTo(&this->position, 0x222);
 		this->rotation.angle = 0;
 		this->state = STATE_WALK_TRAIL;
@@ -1325,7 +1315,7 @@ void CTrailWalker::State5() {
 		this->walkEnd = this->count;
 		return;
 	}
-	this->position = this->points[next + 1];
+	this->position = this->points[next];
 	this->TurnTo(&this->position, 0x222);
 	PushIdentityMatrix();
 	RotateY(this->owner->angles.y + 0x8000);
@@ -1335,7 +1325,7 @@ void CTrailWalker::State5() {
 	TransformNormal(&up.x, &g_trailUp.x);
 	PopMatrix();
 	D3DVECTOR direction;
-	vDiff(&direction, &this->points[this->walkIndex + 1], &this->points[this->walkIndex]);
+	vDiff(&direction, &this->points[this->walkIndex], &this->points[this->walkIndex - 1]);
 	if (vNormalizedEx(&direction, &direction) > 0.0f) {
 		float slope = vDot(&direction, &up);
 		if (FAbs(slope) < 0.999f) {
@@ -1348,7 +1338,6 @@ void CTrailWalker::State5() {
 
 // Address: 0x000D34B0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 // When the body touches the stage: on the trail it bounces off and, if the
 // player boosts, is knocked over to one side (states 0x15 and 0x17); off the
 // trail it is thrown up (state 0x19).
@@ -1364,7 +1353,7 @@ void CTrailWalker::ReactToBodyHit() {
 	}
 	return;
 found:
-	int mode = *(int *)&this->points[0].y;
+	int mode = this->surface;
 	if (mode == 0) {
 		g_missionGeometry->ReflectContact(&this->hitDirection, hit, 0.0f, 1.0f);
 		if (this->hitDirection.x != 0.0f || this->hitDirection.z != 0.0f) {
@@ -1419,7 +1408,7 @@ found:
 // unused is not read.
 int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 	D3DVECTOR direction;
-	vDiff(&direction, target, &this->points[this->count]);
+	vDiff(&direction, target, &this->points[this->count - 1]);
 	float distance = vNormalizedEx(&direction, &direction);
 	if (0.0f < distance) {
 		float cosine = vDot(&direction, &this->endDirection);
@@ -1437,16 +1426,16 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 			vInverse(&this->endDirection, &this->endDirection);
 		}
 	}
-	this->points[this->count + 1] = this->points[this->count];
+	this->points[this->count] = this->points[this->count - 1];
 	this->extendSpeed_MAYBE += 0.027777778f;
 	if (this->extendSpeed_MAYBE > 2.7777777f) {
 		this->extendSpeed_MAYBE = 2.7777777f;
 	}
-	vAddProd(&this->points[this->count + 1], &this->endDirection, 2.7777777f);
+	vAddProd(&this->points[this->count], &this->endDirection, 2.7777777f);
 	if (this->owner->IsSoundHandlePlaying(this->handle)) {
-		this->owner->PlaySoundAt(this->handle, &this->points[this->count + 1]);
+		this->owner->PlaySoundAt(this->handle, &this->points[this->count]);
 	} else {
-		this->handle = this->owner->RunCallback(0x26, &this->points[this->count + 1]);
+		this->handle = this->owner->RunCallback(0x26, &this->points[this->count]);
 	}
 	if ((UINT)++this->count >= 0x12B) {
 		this->count = 0x12B;
@@ -1471,12 +1460,12 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 void CTrailWalker::ShortenTrail(UINT count) {
 	if ((UINT)this->count > this->walkIndex + count) {
 		this->count -= count;
-		vDiff(&this->endDirection, &this->points[this->count + 2], &this->points[this->count + 1]);
+		vDiff(&this->endDirection, &this->points[this->count + 1], &this->points[this->count]);
 		vNormalized(&this->endDirection, &this->endDirection);
 		if (this->owner->IsSoundHandlePlaying(this->handle)) {
-			this->owner->PlaySoundAt(this->handle, &this->points[this->count + 1]);
+			this->owner->PlaySoundAt(this->handle, &this->points[this->count]);
 		} else {
-			this->handle = this->owner->RunCallback(0x26, &this->points[this->count + 1]);
+			this->handle = this->owner->RunCallback(0x26, &this->points[this->count]);
 		}
 		if ((UINT)this->count < 1) {
 			this->count = 1;

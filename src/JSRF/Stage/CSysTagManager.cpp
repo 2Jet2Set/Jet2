@@ -788,7 +788,6 @@ void Tag::DrawPaint(UINT phase) {
 
 // Address: 0x00040330
 // Status: matching
-// Quality: stand-in (the list is passed as a CMission)
 TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->missionID = mssnID;
@@ -805,7 +804,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 			switch (((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->kind) {
 			case 0:
 				this->tags[i].kind = 0;
-				actID = allocateTag((CMission *)this, this->missionID, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, (TagData *)((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData);
+				actID = allocateTag(this, this->missionID, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, (TagData *)((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData);
 				this->tags[i].actID = actID;
 				break;
 			case 1: {
@@ -813,7 +812,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				if (act != NULL) {
 					UINT value = ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData;
 					this->tags[i].kind = 1;
-					actID = act->SpawnFromRecord(&value, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, -1);
+					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, -1);
 					this->tags[i].actID = actID;
 				}
 				break;
@@ -823,7 +822,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				if (act != NULL) {
 					UINT value = ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagData;
 					this->tags[i].kind = 2;
-					actID = act->SpawnFromRecord(&value, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, -1);
+					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, ((MssnBinTag *)((BYTE *)this->mssnBinTagList->offset.p + offset))->tagID_MAYBE, -1);
 					this->tags[i].actID = actID;
 				}
 				break;
@@ -863,9 +862,9 @@ void TagList::setFieldForAllTags(UINT val) {
 
 // Address: 0x0003FE20
 // Status: matching
-eACTID allocateTag(CMission * mssn, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) {
+eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_GENERICMISSIONSTORAGE_MAYBE_MIN, eACTID_GENERICMISSIONSTORAGE_MAYBE_MAX);
-	new Tag((CActBase *)mssn, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagID_MAYBE, binData);
+	new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagID_MAYBE, binData);
 	return ActID;
 }
 

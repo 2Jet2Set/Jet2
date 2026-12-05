@@ -34,7 +34,6 @@ extern int g_stagePathCounts[];
 
 extern CCarriedBall g_CarriedBall;
 extern struct GraffitiSoulList g_graffitiSoulList;
-#include "../Core/DWORDGetters.hpp"
 int __cdecl CurrentFlagPosition(D3DVECTOR * out);
 DWORD __cdecl StageIndex(DWORD dwStageId);
 int __cdecl ATan(float a, float b);

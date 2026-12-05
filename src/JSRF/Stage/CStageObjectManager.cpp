@@ -60,13 +60,11 @@ CStageObjectManager::~CStageObjectManager() {
 
 // Address: 0x000BAC30
 // Status: matching
-// Quality: stand-in (the spawn record arrives as a pointer to words and is cast back)
-// Counts the call and makes the stage object for a spawn record. record
-// points at the record (a placement and its kind, StageObjectSpawn); only the
-// stage ID is handed on, and -1 twice.
-eACTID CStageObjectManager::SpawnFromRecord(UINT * record, UINT stageID, UINT unused, int unused2) {
+// Counts the call and makes the stage object for a spawn record (a placement
+// and its kind); only the stage ID is handed on, and -1 twice.
+eACTID CStageObjectManager::SpawnFromRecord(StageObjectSpawn * record, UINT stageID, UINT unused, int unused2) {
 	this->spawnCount++;
-	return SpawnStageObject(this, (StageObjectSpawn *)record, stageID, -1, -1);
+	return SpawnStageObject(this, record, stageID, -1, -1);
 }
 
 // Address: 0x000BAC60

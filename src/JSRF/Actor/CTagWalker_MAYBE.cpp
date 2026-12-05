@@ -532,9 +532,8 @@ void CTagWalker_MAYBE::State0() {
 
 // Address: 0x000EE5A0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTagWalker_MAYBE::State1() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->vertex, *(UINT *)&this->params->goneDistance)) {
+	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->vertex, this->params->goneDistance)) {
 		this->owner->flags &= 0xFFFFFEFE;
 		this->state = this->count > 2 ? 2 : 4;
 		if (this->point != -1) {

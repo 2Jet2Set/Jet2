@@ -8,11 +8,11 @@ of the files they read.
 
 #include "FileManager.hpp"
 
-// CSysColiManager::RelocateTree (RelocNode * node, int offset) is declared in
+// CSysColiManager::RelocateTree (CollisionTreeNode * node, int offset) is declared in
 // CSysColiManager.hpp, which does not compile together with the headers this one
 // includes (it redefines ColliderSphere and ColliderSphereQuery of
 // CPlayer.hpp and the query types of CLensFlare.hpp). readCarObj calls it from section 3 of the .bin.
-struct RelocNode;
+struct CollisionTreeNode;
 #include "../Stage/CSysTagManager.hpp" // TagData, RelocateTagRecord
 #include "../Mission/CWeightedProgress_MAYBE.hpp" // CWeightedProgress_MAYBE, CLayeredProgress_MAYBE
 
@@ -37,7 +37,7 @@ struct CarObject {
 	UINT          models2Count;     // 0x38
 	void **       table4_MAYBE;     // 0x3C, the table FileGet kind 4 returns; the reader does not fill it
 	UINT          table4Count_MAYBE; // 0x40
-	RelocNode ** colliders;     // 0x44, section 3 of the .bin, relocated by RelocateTree
+	CollisionTreeNode ** colliders;     // 0x44, section 3 of the .bin, relocated by RelocateTree
 	UINT          colliderCount;    // 0x48
 	TagData **    tags;             // 0x4C, section 4 of the .bin, relocated by RelocateTagRecord
 	UINT          tagCount;         // 0x50

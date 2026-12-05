@@ -469,7 +469,9 @@ HRESULT __stdcall CSoundBuffer::FillParams(SoundParameters * params) {
 }
 
 // The tail of slot 12 (0x0016C310): rounds the target down to a block of the format (at least
-// 0x40 bytes), keeps it before the end and moves the play position there.
+// 0x40 bytes), keeps it before the end and moves the play position there. The object keeps an
+// out-of-line copy of it, which the fold counts: the same code written out in the three arms
+// matches SetPosition but moves the fold's keepers.
 // Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
 static __forceinline HRESULT SeekTo(CSoundBuffer * sound, DWORD offset) {
 	UINT align = (sound->format->nBlockAlign > 0x40) ? sound->format->nBlockAlign : 0x40;
@@ -607,7 +609,6 @@ HRESULT __stdcall CSoundBuffer::SetCurrentBlock(UINT index) {
 
 // Address: 0x0016C6A0
 // Status: matching
-// Quality: stand-in (the stream request is a DWORD array read by word index and passed as words where its struct belongs)
 // Stream slot 7 returns a 64-bit length (forwarded at 0x1773E0 to the
 // two-word store in the file object's 0x178E00).
 // This caller compares only its low DWORD with the request's 32-bit end offset;
@@ -769,15 +770,15 @@ HRESULT __stdcall CSoundBuffer::CreateBuffer() {
 			if (hr < 0) {
 				break;
 			}
-			DWORD request[12];
-			memset(request, 0, sizeof(request));
-			request[0] = 0x30;
-			request[1] = 0x18;
-			if (block->stream->vtbl->GetParams(block->stream, request) >= 0) {
-				if (request[5] != 0 || request[6] != (DWORD)size) {
-					block->loopStart = request[5] - start;
-					if (request[6] != (DWORD)size) {
-						block->loopEnd = request[6] - start;
+			ExtStreamParams request;
+			memset(&request, 0, sizeof(request));
+			request.size = sizeof(request);
+			request.flags = 0x18;
+			if (block->stream->vtbl->GetParams(block->stream, &request) >= 0) {
+				if (request.loopStart != 0 || request.loopEnd != (DWORD)size) {
+					block->loopStart = request.loopStart - start;
+					if (request.loopEnd != (DWORD)size) {
+						block->loopEnd = request.loopEnd - start;
 					}
 				}
 			}

@@ -152,14 +152,13 @@ void CRouteWalker::PlaceAtStart() {
 
 // Address: 0x000CBD90
 // Status: matching
-// Quality: stand-in (a method of another class called on the geometry through a cast)
 // State 1: leaves it when the nodes of the path no longer wait for it.
 void CRouteWalker::WaitForPath() {
 	CPathNode * node;
 	if (this->owner->flags & 0x100) {
 		node = this->owner->first;
 		while (node != NULL) {
-			if (((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&node->sphere, this->params->checkKey_MAYBE)) {
+			if (g_missionGeometry->IsSphereInView_MAYBE(&node->sphere, this->params->goneDistance)) {
 				return;
 			}
 			node = node->next;
@@ -341,14 +340,13 @@ void CRouteWalker::EndChase() {
 
 // Address: 0x000CBFC0
 // Status: matching
-// Quality: stand-in (a method of another class called on the owner through a cast)
 void CRouteWalker::CheckKey_MAYBE() {
 	if (this->owner->flags & 0x100) {
 		this->owner->flags |= 0x20;
 		this->state = 12;
 		return;
 	}
-	if (!((ReturnsTrue_MAYBE *)this->owner)->methodReturnTrue(this->params->checkKey_MAYBE)) {
+	if (!this->owner->IsInRange_MAYBE(this->params->goneDistance)) {
 		this->owner->flags |= 0x20;
 		this->state = 12;
 		return;
@@ -554,11 +552,11 @@ void CRouteWalker::PlaceOnFloor() {
 			if (g_collisionManager.TraceSegment(&this->floor.results, &from, &to, &probe, 0xFFFF, -1)) {
 				void * hit;
 				if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
-					this->position = ((FloorStageHit *)hit)->point;
-					this->direction = ((FloorStageHit *)hit)->normal;
+					this->position = ((SegmentStageHit *)hit)->point;
+					this->direction = ((SegmentStageHit *)hit)->normal;
 				} else {
-					this->position = ((FloorObjectHit *)hit)->point;
-					this->direction = ((FloorObjectHit *)hit)->normal;
+					this->position = ((SegmentObjectHit *)hit)->point;
+					this->direction = ((SegmentObjectHit *)hit)->normal;
 				}
 				onGround = TRUE;
 			}

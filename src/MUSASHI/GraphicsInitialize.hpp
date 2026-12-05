@@ -39,9 +39,6 @@ HRESULT __cdecl EnumerateDisplayModes(void * adapter, AdapterModeCallback callba
 HRESULT __stdcall CountDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * context);
 HRESULT __stdcall PackDisplayMode(D3DDISPLAYMODE * mode, UINT index, void * context);
 
-// Layout: stand-in (a hand-made vtable with padded slots, cast over the resource objects where their class belongs)
-struct GraphicsResourceVtbl { void * unusedSlots_0x00[2]; ULONG (__stdcall * Release)(void * self); };
-struct GraphicsResource { GraphicsResourceVtbl * vtable; };
 
 #include "MMath.hpp"
 unsigned int * __stdcall MMath_ExportLibrary();

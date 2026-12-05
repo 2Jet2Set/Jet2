@@ -156,7 +156,7 @@ void CPauseMap::DrawTagMarkers() {
 // Quality: stand-in (the talk registry is cast to a getter class to read its first word)
 // Draws sprite 7 at every placement of every talk character.
 void CPauseMap::DrawTalkMarkers() {
-	for (TalkCharacterNode * character = (TalkCharacterNode *)((DWORDGetters *)&g_talkRegistry)->GetFirstDWORDMember(); character != NULL; character = character->next) {
+	for (TalkCharacterNode * character = g_talkRegistry.GetCharacters(); character != NULL; character = character->next) {
 		for (UINT i = 0; i < character->entryCount; i++) {
 			PushMatrix();
 			Scale(0.01f, 0.01f, 0.01f);

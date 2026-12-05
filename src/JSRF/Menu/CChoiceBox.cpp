@@ -424,7 +424,6 @@ void CChoiceBox::ReadChoiceInput() {
 
 // Address: 0x000FA390
 // Status: matching
-// Quality: stand-in (the loop ends on the address of the active pad's flag, not on the fourth pad; the indexed loop changes the call site)
 // Looks for a pad that is needed but not connected: the active one, or (when the mission flags a
 // multi-pad session) any with a positive global 0x1BC + n. Shows the reconnect message and moves the
 // box to state 2.
@@ -438,17 +437,13 @@ BOOL CChoiceBox::ShowMissingPad() {
 				return TRUE;
 			}
 		} else {
-			UINT n = 0;
-			Inputs * pad = &g_inputs[0];
-			do {
-				if ((int)g_lpActMan->GetGlobal((eGLOBAL)(n + 0x1BC)) > 0 && pad->connected == 0) {
+			for (int n = 0; n < 4; n++) {
+				if ((int)g_lpActMan->GetGlobal((eGLOBAL)(n + 0x1BC)) > 0 && g_inputs[n].connected == 0) {
 					showReconnectNMessage(n);
 					this->state = 2;
 					return TRUE;
 				}
-				pad++;
-				n++;
-			} while ((int)&pad->connected < (int)&g_activeControllerInput_MAYBE.connected);
+			}
 		}
 	}
 	return FALSE;

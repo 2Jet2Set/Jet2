@@ -87,10 +87,10 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 				this->items[i].visible = 1;
 				this->items[i].model = NULL;
 				this->items[i].secondModel = NULL;
-				this->items[i].motionA = NULL;
-				this->items[i].motionB = NULL;
-				this->items[i].frameA = 0.0f;
-				this->items[i].frameB = 0.0f;
+				this->items[i].motions[0] = NULL;
+				this->items[i].motions[1] = NULL;
+				this->items[i].frames[0] = 0.0f;
+				this->items[i].frames[1] = 0.0f;
 				this->items[i].regionHandle = -1;
 				this->items[i].regionValue = 0;
 				for (int k = 0; k < 16; k++) {
@@ -131,13 +131,13 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					break;
 				case 0x86E:
 					this->items[i].kind = 1;
-					this->items[i].motionA = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x827);
-					this->items[i].motionB = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x828);
-					this->items[i].frameA = 0.0f;
-					this->items[i].frameB = 0.0f;
-					this->items[i].speedA = 1.0f;
-					this->items[i].speedB = 1.0f;
-					this->items[i].motion = this->items[i].motionB;
+					this->items[i].motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x827);
+					this->items[i].motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x828);
+					this->items[i].frames[0] = 0.0f;
+					this->items[i].frames[1] = 0.0f;
+					this->items[i].speeds[0] = 1.0f;
+					this->items[i].speeds[1] = 1.0f;
+					this->items[i].motion = this->items[i].motions[1];
 					this->items[i].secondModel = (Progress *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, 0x885);
 					break;
 				case 4:
@@ -146,11 +146,11 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					}
 					break;
 				}
-				this->items[i].collisionFile = 0;
+				this->items[i].collisionFile = NULL;
 				if (this->items[i].record.collisionKey != -1) {
-					this->items[i].collisionFile = (DWORD)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 4, this->items[i].record.collisionKey);
-					if (this->items[i].collisionFile != 0) {
-						this->items[i].collisionObject = g_collisionManager.MakeObject((CollisionTreeNode *)this->items[i].collisionFile, -1);
+					this->items[i].collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 4, this->items[i].record.collisionKey);
+					if (this->items[i].collisionFile != NULL) {
+						this->items[i].collisionObject = g_collisionManager.MakeObject(this->items[i].collisionFile, -1);
 						this->items[i].collisionEntry.collision = this->items[i].collisionObject;
 					}
 				}
@@ -275,7 +275,7 @@ CStageObjectSet::~CStageObjectSet() {
 	if (this->items != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
 			if (this->items[i].active != 0) {
-				if (this->items[i].collisionFile != 0) {
+				if (this->items[i].collisionFile != NULL) {
 					g_collisionManager.RemoveNode(this->items[i].collisionObject);
 				}
 				for (int k = 0; k < 16; k++) {
@@ -366,7 +366,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						SetTranslateTransformedCoord(&this->items[i].translation.x);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
-						this->items[i].model->Animate(this->items[i].motionA, this->items[i].frameACopy);
+						this->items[i].model->Animate(this->items[i].motions[0], this->items[i].frameACopy);
 						PopMatrix();
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
@@ -491,7 +491,7 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 						SetTranslateTransformedCoord(&this->items[i].translation.x);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
-						this->items[i].model->Animate(this->items[i].motionA, this->items[i].frameACopy);
+						this->items[i].model->Animate(this->items[i].motions[0], this->items[i].frameACopy);
 						PopMatrix();
 						PushMatrix();
 						LoadMatrix(this->items[i].model->matrices->m);
@@ -541,7 +541,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 				}
 			}
 		}
-		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != 0) {
+		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL) {
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(&this->items[index].translation.x);
 			RotateCoord(this->items[index].rotation, 0);
@@ -573,7 +573,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 				this->items[index].frame = 0.0f;
 				this->items[index].speed = this->items[index].speed * -1.0f;
 			}
-			if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != 0 && !(this->items[index].record.flags & 0x800000)) {
+			if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL && !(this->items[index].record.flags & 0x800000)) {
 				float next = this->items[index].frame + this->items[index].speed;
 				if (!(this->items[index].record.flags & 0x80000000)) {
 					if (next >= (float)this->items[index].motion->frames) {
@@ -595,7 +595,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 				PopMatrix();
 			}
 		}
-		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != 0) {
+		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL) {
 			g_collisionManager.registerObjectCollisions(&this->items[index].collisionEntry);
 		}
 		if (this->items[index].record.effectKey != -1) {
@@ -684,23 +684,18 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 
 // Address: 0x000B6ED0
 // Status: matching
-// Quality: stand-in (the two frames, speeds and motions are indexed through the address of the first of each pair)
-// The two motions are one loop over the pairs motionA/motionB,
-// frameA/frameB and speedA/speedB: the unrolled loop gives the
-// original's `imul ecx, index, 0x92` with `[eax + ecx*4 + 0x158]` and
-// `[... + 0x15C]` (index * 0x92 + j, scaled by 4).
 // Update of the items of kind 1 (the model 0x86E, table 0x00215D60): runs the
-// two motions of the model at their speeds (frames 0x158/0x15C, speeds
-// speedA/speedB), poses the model at the first and the collision object at
-// the frame frameB held when the call began, and registers it.
+// two motions of the model at their speeds, poses the model at the first and
+// the collision object at the frame the second held when the call began, and
+// registers it.
 void CStageObjectSet::UpdateKind1Item(UINT index) {
-	this->items[index].frameACopy = this->items[index].frameA;
-	this->items[index].frame = this->items[index].frameB;
+	this->items[index].frameACopy = this->items[index].frames[0];
+	this->items[index].frame = this->items[index].frames[1];
 	switch (this->items[index].state) {
 	case 0:
 		this->items[index].frame = 0;
 		this->items[index].state = 3;
-		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != 0) {
+		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL) {
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(&this->items[index].translation.x);
 			RotateCoord(this->items[index].rotation, 0);
@@ -713,9 +708,9 @@ void CStageObjectSet::UpdateKind1Item(UINT index) {
 		this->items[index].regionValue = g_stageRegions.GetRegionValue(&this->items[index].translation, this->items[index].regionHandle);
 	case 3:
 		for (int j = 0; j < 2; j++) {
-			(&this->items[index].frameA)[j] += (&this->items[index].speedA)[j];
-			if ((&this->items[index].frameA)[j] >= (float)(&this->items[index].motionA)[j]->frames - 1.0f) {
-				(&this->items[index].frameA)[j] = 0;
+			this->items[index].frames[j] += this->items[index].speeds[j];
+			if (this->items[index].frames[j] >= (float)this->items[index].motions[j]->frames - 1.0f) {
+				this->items[index].frames[j] = 0;
 			}
 		}
 		break;
@@ -724,7 +719,7 @@ void CStageObjectSet::UpdateKind1Item(UINT index) {
 	SetTranslateTransformedCoord(&this->items[index].translation.x);
 	RotateCoord(this->items[index].rotation, 0);
 	ScaleCoord(this->items[index].placement.scale);
-	this->items[index].model->Animate(this->items[index].motionA, this->items[index].frameACopy);
+	this->items[index].model->Animate(this->items[index].motions[0], this->items[index].frameACopy);
 	LoadMatrix(this->items[index].model->matrices->m);
 	g_collisionManager.MoveObjectCollision(this->items[index].collisionObject, this->items[index].motion, this->items[index].frame);
 	PopMatrix();
@@ -877,7 +872,6 @@ void (__cdecl * g_eventCallbacks_MAYBE[1])(CFlock * owner) = {
 	MakeFlockBirds_MAYBE
 };
 
-extern float g_unitZ[5];
+extern float g_unitZ[4];
 // Address: 0x00215DDC
-// Layout: stand-in (a vector of three in an array of five)
-float g_unitZ[5] = { 0.0f, 0.0f, 1.0f };
+float g_unitZ[4] = { 0.0f, 0.0f, 1.0f, 0.0f };

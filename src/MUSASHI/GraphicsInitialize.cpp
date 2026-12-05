@@ -18,30 +18,28 @@ static UINT g_twoSecondFrameTimer = 0;
 
 // Address: 0x00154360
 // Status: matching
-// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 void CMGameGL::GetTransposedCurrentMatrix(float * out) {
-	((DWORD *)out)[0] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[0];
-	((DWORD *)out)[1] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[1];
-	((DWORD *)out)[2] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[2];
-	((DWORD *)out)[3] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[3];
-	((DWORD *)out)[4] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[4];
-	((DWORD *)out)[5] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[5];
-	((DWORD *)out)[6] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[6];
-	((DWORD *)out)[7] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[7];
-	((DWORD *)out)[8] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[8];
-	((DWORD *)out)[9] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[9];
-	((DWORD *)out)[10] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[10];
-	((DWORD *)out)[11] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[11];
-	((DWORD *)out)[12] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[12];
-	((DWORD *)out)[13] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[13];
-	((DWORD *)out)[14] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[14];
-	((DWORD *)out)[15] = ((DWORD *)*this->m_lplpMMatrixCurrentMatrix)[15];
+	out[0] = (*this->m_lplpMMatrixCurrentMatrix)[0];
+	out[1] = (*this->m_lplpMMatrixCurrentMatrix)[1];
+	out[2] = (*this->m_lplpMMatrixCurrentMatrix)[2];
+	out[3] = (*this->m_lplpMMatrixCurrentMatrix)[3];
+	out[4] = (*this->m_lplpMMatrixCurrentMatrix)[4];
+	out[5] = (*this->m_lplpMMatrixCurrentMatrix)[5];
+	out[6] = (*this->m_lplpMMatrixCurrentMatrix)[6];
+	out[7] = (*this->m_lplpMMatrixCurrentMatrix)[7];
+	out[8] = (*this->m_lplpMMatrixCurrentMatrix)[8];
+	out[9] = (*this->m_lplpMMatrixCurrentMatrix)[9];
+	out[10] = (*this->m_lplpMMatrixCurrentMatrix)[10];
+	out[11] = (*this->m_lplpMMatrixCurrentMatrix)[11];
+	out[12] = (*this->m_lplpMMatrixCurrentMatrix)[12];
+	out[13] = (*this->m_lplpMMatrixCurrentMatrix)[13];
+	out[14] = (*this->m_lplpMMatrixCurrentMatrix)[14];
+	out[15] = (*this->m_lplpMMatrixCurrentMatrix)[15];
 	transpose((D3DMATRIX *)out);
 }
 
 // Address: 0x00154420
 // Status: matching
-// Quality: stand-in (the matrix is copied word by word through DWORD casts where a struct copy belongs)
 UINT __stdcall CMGameGL::setTransform(UINT type, D3DMATRIX * matrix) {
 	if (matrix == (D3DMATRIX *)-1) {
 		D3DDevice_SetTransform((D3DTRANSFORMSTATETYPE)type, (D3DMATRIX *)*this->m_lplpMMatrixCurrentMatrix);
@@ -52,22 +50,22 @@ UINT __stdcall CMGameGL::setTransform(UINT type, D3DMATRIX * matrix) {
 			D3DDevice_SetTransform((D3DTRANSFORMSTATETYPE)type, matrix);
 			return 0;
 		}
-		((DWORD *)&g_projectionMatrix)[0] = ((DWORD *)matrix)[0];
-		((DWORD *)&g_projectionMatrix)[1] = ((DWORD *)matrix)[1];
-		((DWORD *)&g_projectionMatrix)[2] = ((DWORD *)matrix)[2];
-		((DWORD *)&g_projectionMatrix)[3] = ((DWORD *)matrix)[3];
-		((DWORD *)&g_projectionMatrix)[4] = ((DWORD *)matrix)[4];
-		((DWORD *)&g_projectionMatrix)[5] = ((DWORD *)matrix)[5];
-		((DWORD *)&g_projectionMatrix)[6] = ((DWORD *)matrix)[6];
-		((DWORD *)&g_projectionMatrix)[7] = ((DWORD *)matrix)[7];
-		((DWORD *)&g_projectionMatrix)[8] = ((DWORD *)matrix)[8];
-		((DWORD *)&g_projectionMatrix)[9] = ((DWORD *)matrix)[9];
-		((DWORD *)&g_projectionMatrix)[10] = ((DWORD *)matrix)[10];
-		((DWORD *)&g_projectionMatrix)[11] = ((DWORD *)matrix)[11];
-		((DWORD *)&g_projectionMatrix)[12] = ((DWORD *)matrix)[12];
-		((DWORD *)&g_projectionMatrix)[13] = ((DWORD *)matrix)[13];
-		((DWORD *)&g_projectionMatrix)[14] = ((DWORD *)matrix)[14];
-		((DWORD *)&g_projectionMatrix)[15] = ((DWORD *)matrix)[15];
+		g_projectionMatrix._11 = matrix->_11;
+		g_projectionMatrix._12 = matrix->_12;
+		g_projectionMatrix._13 = matrix->_13;
+		g_projectionMatrix._14 = matrix->_14;
+		g_projectionMatrix._21 = matrix->_21;
+		g_projectionMatrix._22 = matrix->_22;
+		g_projectionMatrix._23 = matrix->_23;
+		g_projectionMatrix._24 = matrix->_24;
+		g_projectionMatrix._31 = matrix->_31;
+		g_projectionMatrix._32 = matrix->_32;
+		g_projectionMatrix._33 = matrix->_33;
+		g_projectionMatrix._34 = matrix->_34;
+		g_projectionMatrix._41 = matrix->_41;
+		g_projectionMatrix._42 = matrix->_42;
+		g_projectionMatrix._43 = matrix->_43;
+		g_projectionMatrix._44 = matrix->_44;
 		D3DDevice_SetTransform(D3DTS_PROJECTION, matrix);
 		return 0;
 	}
@@ -90,7 +88,6 @@ UINT __stdcall CMGameGL::setTextureTransform(UINT index, D3DMATRIX * matrix) {
 
 // Address: 0x00154560
 // Status: matching
-// Quality: stand-in (the alpha's bits are carried in the colours pointer through casts)
 // Computes diffuse/specular vertex lighting from the current material or the
 // supplied packed vertex colours, including the enabled point-light list.
 HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position, float * normal, DWORD * colours) {
@@ -103,6 +100,7 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 		D3DVECTOR4 work;
 	} lighting;
 	if (out != NULL && normal != NULL) {
+		float alpha;
 		TransformNormal(&lighting.direction.x, normal);
 		vNormalized((D3DVECTOR *)&lighting.direction, (D3DVECTOR *)&lighting.direction);
 		*(D3DVECTOR *)&lighting.ambient = *(D3DVECTOR *)&g_ambient;
@@ -114,7 +112,7 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLight.Specular, specularScale);
 			unpack4(&lighting.colour, colours[0]);
 			unpack3((D3DVECTOR *)&lighting.work, colours[1]);
-			colours = (DWORD *)*(DWORD *)&lighting.colour.w;
+			alpha = lighting.colour.w;
 			elementMul((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.colour);
 			vSum((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.ambient);
 			elementMul((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&lighting.work);
@@ -122,7 +120,7 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 		} else {
 			D3DMATERIAL8 * material = g_material;
 			vProd((D3DVECTOR *)&lighting.specular, (D3DVECTOR *)&g_sceneLight.Specular, FloatPow(specularScale, material->Power));
-			colours = (DWORD *)*(DWORD *)&material->Diffuse.a;
+			alpha = material->Diffuse.a;
 			elementMul((D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&lighting.ambient, (D3DVECTOR *)&material->Ambient);
 			elementMul((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&material->Diffuse);
 			vSum((D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&lighting.diffuse, (D3DVECTOR *)&material->Emissive);
@@ -148,7 +146,8 @@ HRESULT __stdcall CMGameGL::ComputeVertexLighting(DWORD * out, float * position,
 		lighting.diffuse.x = FSat(lighting.diffuse.x, 0.0f, 1.0f);
 		lighting.diffuse.y = FSat(lighting.diffuse.y, 0.0f, 1.0f);
 		lighting.diffuse.z = FSat(lighting.diffuse.z, 0.0f, 1.0f);
-		lighting.diffuse.w = *(float *)&colours;
+		lighting.diffuse.w = alpha;
+
 		lighting.specular.x = FSat(lighting.specular.x, 0.0f, 1.0f);
 		lighting.specular.y = FSat(lighting.specular.y, 0.0f, 1.0f);
 		lighting.specular.z = FSat(lighting.specular.z, 0.0f, 1.0f);
@@ -393,8 +392,8 @@ void CMGameGL::ReleaseResources() {
 		for (UINT i = 0; i < g_resourceCount; i++) {
 			if (g_resources[i] != NULL) {
 				do {
-					GraphicsResource * resource = (GraphicsResource *)g_resources[i];
-					if (resource->vtable->Release(resource) == 0) break;
+					IUnknown * resource = (IUnknown *)g_resources[i];
+					if (resource->Release() == 0) break;
 				} while (true);
 				g_resources[i] = NULL;
 			}
@@ -621,7 +620,7 @@ DWORD g_swizzledFormats[16] = { 0xffffffff, 0x1c, 0x11, 0x10, 0x1d, 0x1e, 0x12, 
 extern BYTE g_volumeFormatSupported[22];
 
 // Address: 0x00265000
-DWORD g_caps[53] = { 0 };
+D3DCAPS8 g_caps = { (D3DDEVTYPE)0 };
 
 // Address: 0x002650D4
 DWORD g_device = 0;

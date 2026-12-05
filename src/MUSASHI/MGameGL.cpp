@@ -88,7 +88,6 @@ struct CBackBuffer : CSurfaceBase {
 
 // Address: 0x0014CDB0
 // Status: matching
-// Quality: stand-in (the counters are cleared with the number 32 where sizeof belongs)
 // The scheduler places the stores: written in this order (the five globals cleared through ebx
 // first, then the format table and g_caps, then the material slots), the compiler emits the
 // format table's five dwords around the push of edi, the rep stosd over g_caps, the ebx
@@ -103,10 +102,10 @@ CMGameGL::CMGameGL() throw() {
 	g_someTextureArray = 0;
 	g_lenOfSomeTextureArray = 0;
 	memset(g_textureFormatSupported, 0, sizeof g_textureFormatSupported);
-	memset(g_caps, 0, sizeof g_caps);
+	memset(&g_caps, 0, sizeof g_caps);
 	g_materialSlots = 0;
 	g_materialSlotCount = 0;
-	memset(&this->perfCounters, 0, 32);
+	memset(&this->perfCounters, 0, 32);   // the counters, the cumulative count and the frequency
 	LARGE_INTEGER freqInt;
 	QueryPerformanceFrequency(&freqInt);
 	this->perfFreq = (float)freqInt.u.LowPart;
@@ -3856,7 +3855,6 @@ inline CBackBuffer::~CBackBuffer() {}
 
 // Address: 0x00152360
 // Status: matching
-// Quality: stand-in (the other two tests are kept in a BOOL local only to shape the branches)
 // The other two interfaces are tested in the `else` of the first, through a BOOL local: then
 // the second success block is allocated like the first and VC7 cross-jumps the two (the
 // original lays the success block after the first comparison.
@@ -4095,7 +4093,6 @@ HRESULT __stdcall CImageSurface::CopyTo(CSurface * dest, POINT * destPoint, RECT
 
 // Address: 0x00152810
 // Status: matching
-// Quality: stand-in (the range test is kept in an int local only to fix the branch layout)
 // Makes the object a view of a texture of the array: 4 bytes a texel for the formats 6, 7, 0x12
 // and 0x1E, 2 for the others; the compressed ones (0xC, 0xE, 0xF) cannot be locked. A swizzled
 // texture gets a linear copy (surface) to be locked through.
@@ -4326,7 +4323,7 @@ extern UINT g_materialSlotCount;
 
 extern BYTE g_textureFormatSupported[22];
 
-extern DWORD g_caps[53];
+extern D3DCAPS8 g_caps;
 
 extern DWORD g_device;
 

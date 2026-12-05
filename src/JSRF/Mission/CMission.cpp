@@ -43,6 +43,7 @@ constructor.
 #include "MissionObjectManager.hpp"  // CMissionObjectManager
 #include "../Player/PlayerHelpers.hpp"  // the region managers
 #include "../Stage/CStage.hpp"  // CStage
+#include "../Effect/CSparks.hpp"  // StageObjectSpawn
 #include "../Hud/CMessageWindowManager.hpp"  // CMessageWindowManager
 #include "CMissionOverlay.hpp"  // eOVERLAY2
 #include "../../MUSASHI/MMatrix.hpp"
@@ -8913,8 +8914,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				stationaryCarsListsAllocated[cmd->args[0].i].count = ((ActIdList *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].count;
 				stationaryCarsListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(stationaryCarsListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			UINT * records = (UINT *)((OffCnt *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].offset.p;
-			for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++, records += 12) {
+			StageObjectSpawn * records = (StageObjectSpawn *)((OffCnt *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].offset.p;
+			for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++, records++) {
 				stationaryCarsListsAllocated[cmd->args[0].i].items[i] = manager->SpawnFromRecord(records, 0, 0xFFFFFFFF, -1);
 			}
 		}

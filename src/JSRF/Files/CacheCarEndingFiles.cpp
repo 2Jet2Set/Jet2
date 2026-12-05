@@ -124,8 +124,7 @@ SCacheTable * FileManager::getCacheTable(int id, UINT y, UINT z) {
 
 // Address: 0x000263C0
 // Status: matching
-// Quality: stand-in (the loop reads the count and paths of the void buffer through a cast on each pass, where the typed local would be used)
-// Reads DmCache<counter>.tbl the same way (the same table layout as SCacheTable).
+// Reads DmCache<counter>.tbl the same way.
 BOOL FileManager::readDmCacheTable() {
 	char pathBuf[260];
 	switch (this->dmCacheTableReadState) {
@@ -135,7 +134,7 @@ BOOL FileManager::readDmCacheTable() {
 		return FALSE;
 	case 0:
 		wsprintf(pathBuf, "D:\\Media\\Cache\\DmCache%02d.tbl", this->dmCacheCounter);
-		if (this->BeginReadFromPath(pathBuf, &this->dmCacheTableBuffer)) {
+		if (this->BeginReadFromPath(pathBuf, (void **)&this->dmCacheTableBuffer)) {
 			this->dmCacheTableReadState = 1;
 		} else {
 			this->dmCacheTableReadState = 2;
@@ -145,11 +144,11 @@ BOOL FileManager::readDmCacheTable() {
 		if (!this->CacheHeldFile()) {
 			return FALSE;
 		}
-		SCacheTable * table = (SCacheTable *)this->dmCacheTableBuffer;
-		table->paths = (char **)((int)table->paths + (int)table);
-		for (UINT i = 0; i < ((SCacheTable *)this->dmCacheTableBuffer)->count; i++) {
-			UINT * path = (UINT *)&((SCacheTable *)this->dmCacheTableBuffer)->paths[i];
-			*path = *path + (UINT)table;
+		SCacheTable * fbuf = this->dmCacheTableBuffer;
+		fbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);
+		for (UINT i = 0; i < this->dmCacheTableBuffer->count; i++) {
+			UINT * path = (UINT *)&this->dmCacheTableBuffer->paths[i];
+			*path = *path + (UINT)fbuf;
 		}
 		this->dmCacheTableRead = TRUE;
 		return TRUE;
@@ -165,7 +164,7 @@ BOOL FileManager::checkDmCacheTable(UINT id) {
 
 // Address: 0x000264B0
 // Status: matching
-void * FileManager::getDmCacheTable(UINT id, UINT y, UINT z) {
+SCacheTable * FileManager::getDmCacheTable(UINT id, UINT y, UINT z) {
 	if (this->dmCacheTableRead != 0) {
 		return this->dmCacheTableBuffer;
 	}
@@ -428,14 +427,14 @@ BOOL FileManager::readCarObj() {
 		RelocateSection(reader.section);
 		section = reader.section;
 		entry = &section->first;
-		reader.cur->colliders = (RelocNode **)operator new(section->count * 4);
+		reader.cur->colliders = (CollisionTreeNode **)operator new(section->count * 4);
 		reader.state = 0x12;
 	case 0x12:
 		i = 0;
 		if (section->count > 0) {
 			do {
 				if (entry->size != 0) {
-					reader.cur->colliders[i] = (RelocNode *)entry->offset;
+					reader.cur->colliders[i] = (CollisionTreeNode *)entry->offset;
 					g_collisionManager.RelocateTree(reader.cur->colliders[i], (int)reader.cur->colliders[i]);
 				} else {
 					reader.cur->colliders[i] = NULL;

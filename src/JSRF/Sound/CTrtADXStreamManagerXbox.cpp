@@ -233,7 +233,6 @@ void CTrtADXStreamManagerXbox::StepMusicFades() {
 
 // Address: 0x001164F0
 // Status: matching
-// Quality: stand-in (the lookup of a table position typed out twice in place; an inline helper for it adds a COMDAT that moves the fold)
 // The path of a voice line file: its directory depends on the language and on where
 // the file lies in the table (the first 200, the first 400, the rest). The directories are
 // statics of this function: the compiler puts their strings out with it, each table's last
@@ -522,7 +521,6 @@ CTrtADXStreamManagerXbox::~CTrtADXStreamManagerXbox() {
 
 // Address: 0x00116AB0
 // Status: matching
-// Quality: stand-in (the lookup of the voice line typed out in place twice, with a test of the result that cannot fail)
 // Starts the file with this id on the stream of the type: music and effects loop, voice lines do not.
 void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 	int index;
@@ -542,7 +540,8 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		if (id != 1) {
 			do {
 				if (voiceLineMapping[index++].id == -1) {
-					return;
+					index = -1;
+					break;
 				}
 			} while (voiceLineMapping[index].id != id);
 			if (index < 0) {
@@ -566,7 +565,8 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		if (id != 1) {
 			do {
 				if (voiceLineMapping[index++].id == -1) {
-					return;
+					index = -1;
+					break;
 				}
 			} while (voiceLineMapping[index].id != id);
 			if (index < 0) {
@@ -839,7 +839,6 @@ void StartJingle(int id, UINT frames) {
 
 // Address: 0x00117140
 // Status: matching
-// Quality: stand-in (the lookup of the voice line typed out in place, with a test of the result that cannot fail)
 void playVoiceLine(UINT voiceLineId) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
@@ -854,7 +853,8 @@ void playVoiceLine(UINT voiceLineId) {
 		if (voiceLineId != 1) {
 			do {
 				if (voiceLineMapping[index++].id == -1) {
-					return;
+					index = -1;
+					break;
 				}
 			} while (voiceLineMapping[index].id != voiceLineId);
 			if (index < 0) {

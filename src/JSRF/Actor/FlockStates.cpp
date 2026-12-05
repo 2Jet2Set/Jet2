@@ -85,7 +85,7 @@ void CFlockChain_MAYBE::StartAtFirstNode() {
 // Address: 0x000C41F0
 // Status: matching
 void CFlockChain_MAYBE::State1() {
-	if (this->counter >= this->params->frames) {
+	if (this->counter >= this->params->stepFrames) {
 		CFlock * owner = this->owner;
 		if (owner->chainPrev == 0) {
 			UINT flags = owner->flags;
@@ -103,7 +103,7 @@ void CFlockChain_MAYBE::State1() {
 				while (element != NULL) {
 					if (element->flags & 2) {
 						owner->flags = flags & ~2;
-						this->counter = this->params->frames >> 1;
+						this->counter = this->params->stepFrames >> 1;
 						return;
 					}
 					element = element->next;
@@ -120,7 +120,7 @@ void CFlockChain_MAYBE::State1() {
 // Status: matching
 void CFlockChain_MAYBE::State2() {
 	if (this->owner->chainPrev == 0) {
-		this->owner->pathCount = this->params->nodeCount_MAYBE;
+		this->owner->pathCount = this->params->pathCount;
 		this->owner->flags |= 8;
 		this->current = this->owner->first;
 	}
@@ -130,7 +130,6 @@ void CFlockChain_MAYBE::State2() {
 
 // Address: 0x000C42E0
 // Status: matching
-// Quality: stand-in (the limit is an int in the parameter record shared with the other machines, read here as a float through a cast)
 // The test of the top flag stands twice: in the arm without a parent, and again behind that arm for both cases. The
 // path that comes out of the arm with the flag set skips the second test, and the other path's test is why the
 // parent is asked for again under it.
@@ -143,10 +142,10 @@ void CFlockChain_MAYBE::State3() {
 		return;
 	}
 	if (owner->chainPrev == 0) {
-		if (this->counter >= this->params->frames) {
+		if (this->counter >= this->params->stepFrames) {
 			this->counter = 0;
 			owner->flags |= 0x80000000;
-			this->owner->pathCount = this->params->nodeCount_MAYBE;
+			this->owner->pathCount = this->params->pathCount;
 		}
 		owner = this->owner;
 		flags = owner->flags;
@@ -159,7 +158,7 @@ void CFlockChain_MAYBE::State3() {
 			if ((g_missionPlayer->playerBox >= 0 || owner->kind == 8) && (flags & 0x2000) == 0) {
 				float dx = owner->position.x - g_missionPlayer->playerPosition.x;
 				float dz = owner->position.z - g_missionPlayer->playerPosition.z;
-				float radius = *(float *)&this->params->limit_MAYBE;
+				float radius = this->params->radius;
 				if (radius * radius >= dx * dx + dz * dz) {
 					return;
 				}
@@ -173,14 +172,14 @@ void CFlockChain_MAYBE::State3() {
 	if ((flags & 0x80000000) == 0) {
 		this->current = owner->first;
 		if (owner->chainPrev == 0) {
-			owner->pathCount = this->params->nodeCount_MAYBE;
-			this->index = this->params->interval_MAYBE;
+			owner->pathCount = this->params->pathCount;
+			this->index = this->params->loopCount_MAYBE;
 		}
 		return;
 	}
 	if (owner->pathCount > 0 && this->current != NULL) {
 		this->index++;
-		if (this->index >= this->params->interval_MAYBE) {
+		if (this->index >= this->params->loopCount_MAYBE) {
 			this->index = 0;
 			if (this->current->flags & 0x40) {
 				this->current->flags |= 0x80000002;

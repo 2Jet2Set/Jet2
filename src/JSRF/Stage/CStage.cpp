@@ -38,7 +38,7 @@ CStage::~CStage() {
 // through that class here) with the
 // collision manager, then calls AddTextureAnimations on the file.
 void CStage::Exec0Default() {
-	this->collisions.header = (Collisions *)((DWORDGetters *)this->stageFile)->GetSecondDWORDMember();
+	this->collisions.header = (Collisions *)this->stageFile->GetCollisions();
 	g_collisionManager.registerStageCollisions(&this->collisions);
 	this->grindPaths.header = (GrindPathGroup * *)((CSaveData *)this->stageFile)->GetSpawnPosIndex();
 	g_collisionManager.registerStageGrindPath(&this->grindPaths);

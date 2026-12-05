@@ -25,7 +25,7 @@ void __fastcall vSubScaleAdd(D3DVECTOR * out, D3DVECTOR * u, D3DVECTOR * v, floa
 void __cdecl UpdatePlayerWindowSprite(UINT playerId, UINT key, UINT operation);
 
 // Direction (0, 0, 1) that DirectionFromAngles turns by a set of angles
-extern float g_unitZ[5];
+extern float g_unitZ[4];
 // Table read by GetSoundGroup
 extern int g_soundGroupOfKind[];
 
@@ -57,6 +57,7 @@ struct CMissionGeometry {
 	void  ReflectContact(D3DVECTOR * out, ColliderResult * contact, float a, float b);
 	void  TurnToSide(float * direction, int * angles, int halfTurn);
 	BOOL  IsPlayerReachable();
+	BOOL  IsSphereInView_MAYBE(D3DVECTOR4 * sphere, float distance);   // returns FALSE, folded into 0x00157F10
 	BOOL  IsWallFlags_MAYBE(UINT flags);
 	void  UpdatePointSprite(int point);
 	void  ReleasePoint(int * point);

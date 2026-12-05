@@ -57,7 +57,7 @@ struct CBouncingParticle : CActBase {
 	D3DVECTOR      position;   // 0x44
 	D3DVECTOR      velocity;   // 0x50
 	int            spin_MAYBE;   // 0x5C, angles for the draw
-	float          heading_MAYBE;   // 0x60
+	int            heading_MAYBE;   // 0x60
 	int            tilt_MAYBE;   // 0x64
 	float          speed;      // 0x68
 	float          gravity;    // 0x6C
@@ -66,7 +66,7 @@ struct CBouncingParticle : CActBase {
 	Progress *     model;   // 0x78
 	CollisionQuery query;      // 0x7C
 
-	CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, float heading_MAYBE);
+	CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE);
 	virtual void Exec0Default();                           // 0x000C4960
 	virtual void Exec1Default();                           // 0x000C4C60
 	virtual void DrawListDefault(unsigned phase);        // 0x000C4A10
@@ -77,6 +77,6 @@ struct CBouncingParticle : CActBase {
 };
 
 void SpawnFadingModel(UINT kind);
-void SpawnParticle(int kind, D3DVECTOR * position, D3DVECTOR * direction, float heading_MAYBE);
+void SpawnParticle(int kind, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE);
 
 #endif

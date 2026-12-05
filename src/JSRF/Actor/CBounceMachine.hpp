@@ -31,48 +31,6 @@ struct BounceEnemyFile {
 	AnimationTable *         animations;   // 0x18
 };
 
-// What the machine reads of its parameters (0x5C bytes, g_bounceParams); the
-// base reads the first words as RouteWalkerParams
-// Layout: stand-in (a second declaration of the route walker parameters, cast to and from RouteWalkerParams)
-struct BounceParams {
-	int   waitFrames;   // 0x00, the number of frames of the state that waits
-	float targetSpeed;   // 0x04, the speed to reach
-	float approachSpeed_MAYBE;   // 0x08
-	float minSpeed_MAYBE;   // 0x0C
-	float speedStepUp;   // 0x10, the step up of the speed
-	float speedStepDown;   // 0x14, the step down
-	float arriveDistance;   // 0x18
-	float nearDistance_MAYBE;   // 0x1C
-	float reachDistance;   // 0x20, the distance at which a point is reached
-	float farDistance_MAYBE;   // 0x24
-	float stepDistance_MAYBE;   // 0x28
-	float hoverDistance_MAYBE;   // 0x2C
-	float showDistance;   // 0x30, the distance at which the model shows
-	float fadeDistance;   // 0x34, the distance at which it fades
-	float goneDistance;   // 0x38, the distance at which it is gone
-	float bounceFactor_MAYBE;   // 0x3C
-	float bounceSpeed_MAYBE;   // 0x40
-	float slideDistance_MAYBE;   // 0x44
-	int   pauseFrames_MAYBE;   // 0x48
-	int   turnStep;   // 0x4C, the step of the turn
-	int   turnStepFine_MAYBE;   // 0x50
-	int   waitLimit_MAYBE;   // 0x54
-	int   stateFrames;   // 0x58, the frames of a state
-};
-
-// The record of the helper CFlockChain_MAYBE (0x24 bytes, g_bounceHelperParams)
-struct BounceHelperRecord {
-	int   stepFrames;   // 0x00, frames
-	int   loopCount_MAYBE;
-	float radius;   // 0x08
-	int   throws;
-	int   windupFrames_MAYBE;
-	int   flag_MAYBE;
-	int   throwWaitFrames_MAYBE;
-	int   fallFrames_MAYBE;
-	int   extra_MAYBE;
-};
-
 // The object whose four states are at 0x000DF1F0-0x000DF2E0: a point that is
 // shown by a scale (0 to 1) and follows the player's place. Its table is at
 // 0x00217AA8 (entries 34 to 37 of g_bounceStates) and its class is not known (no

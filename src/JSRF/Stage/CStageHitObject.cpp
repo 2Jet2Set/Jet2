@@ -114,13 +114,13 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		}
 		CStageObjectManager * act = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 		if (act != NULL) {
-			StageChildSpawn spawn;
+			StageObjectSpawn spawn;
 			spawn.placement = *placement;
 			spawn.kind = 0x17;
 			for (int k = 0; k < 16; k++) {
 				if (this->data.children[k] != -1) {
 					spawn.placement.id = this->data.children[k];
-					this->childActions[k] = act->SpawnFromRecord((UINT *)&spawn, 0, -1, -1);
+					this->childActions[k] = act->SpawnFromRecord(&spawn, 0, -1, -1);
 					CStageChildObject * child = (CStageChildObject *)g_lpActMan->GetAction(this->childActions[k]);
 					child->SetParent(this->m_ActID);
 					this->childCount++;

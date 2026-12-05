@@ -17,8 +17,8 @@ helpers.
 #include "../Effect/CLensFlare.hpp" // CollisionQuery
 #include "../../MUSASHI/MMatrix.hpp"
 
-// What the movement states read of their parameters (a record of floats and
-// counts; only the words that the functions of this object use are named)
+// What the movement states read of their parameters (0x5C bytes): the walks
+// of the flocks and the bounce machine each keep one record
 struct RouteWalkerParams {
 	int   waitFrames;   // 0x00, the number of frames of the state that waits
 	float walkSpeed;   // 0x04, the speed to reach
@@ -32,85 +32,17 @@ struct RouteWalkerParams {
 	float nearDistance_MAYBE;   // 0x24
 	float arriveDistance_MAYBE;   // 0x28
 	float arriveDistanceNear_MAYBE;   // 0x2C
-	BYTE  pad_0x30[8];
-	UINT  checkKey_MAYBE;   // 0x38
+	float showDistance;   // 0x30, the distance at which the model shows
+	float fadeDistance;   // 0x34, the distance at which it fades
+	float goneDistance;   // 0x38, the distance at which it is gone
 	float fallStep;   // 0x3C
 	float maxFallSpeed;   // 0x40
-	BYTE  curveWords_MAYBE[8];  // 0x44, the word at 0x48 is the step of the curve
+	float slideDistance_MAYBE;   // 0x44
+	UINT  curveStep;   // 0x48, the step of the curve
 	int   turnStep;   // 0x4C, the step of the turn
-	BYTE  pad_0x50[4];
+	int   turnStepFine_MAYBE;   // 0x50
 	int   idleFrames_MAYBE;   // 0x54
-};
-
-// The parameters of the walk of the flock (RouteWalkerParams and one more word)
-// Layout: stand-in (a second declaration of RouteWalkerParams, cast to and from it)
-struct FlockRouteParams {
-	int   waitFrames;
-	float walkSpeed;
-	float chaseSpeed;
-	float chainBoost_MAYBE;
-	float accelStep;
-	float decelStep;
-	float seeDistance;
-	float holdDistance_MAYBE;
-	float followDistance_MAYBE;
-	float nearDistance_MAYBE;
-	float arriveDistance_MAYBE;
-	float arriveDistanceNear_MAYBE;
-	float unused_0x30;
-	float unused_0x34;
-	float checkKey_MAYBE;
-	float fallStep;
-	float maxFallSpeed;
-	float unused_0x44;
-	int   unused_0x48;
-	int   turnStep;
-	int   unused_0x50;
-	int   idleFrames_MAYBE;
-	int   unused_0x58;
-};
-
-// The parameters of the state machine of the flock (MissionStateParams
-// without its last word); the word at 0x10 is set to the walk's 0x48 by the
-// factory
-// Layout: stand-in (a second declaration of MissionStateParams, cast to and from it)
-struct FlockStateParams {
-	int    frames;
-	int    interval_MAYBE;
-	int    limit_MAYBE;
-	float  maxDistance_MAYBE;
-	UINT * curveStep_MAYBE;
-};
-
-// What PlaceOnFloor reads of the contact below the object: the point and the
-// normal of a stage contact (0x2C, 0x48) and of an object contact (0x50, 0x6C)
-// Layout: stand-in (a padded view of SegmentStageHit)
-struct FloorStageHit {
-	BYTE      pad_0x00[0x2C];
-	D3DVECTOR point;     // 0x2C
-	BYTE      pad_0x38[0x48 - 0x38];
-	D3DVECTOR normal;    // 0x48
-};
-// Layout: stand-in (a padded view of SegmentObjectHit)
-struct FloorObjectHit {
-	BYTE      pad_0x00[0x50];
-	D3DVECTOR point;     // 0x50
-	BYTE      pad_0x5C[0x6C - 0x5C];
-	D3DVECTOR normal;    // 0x6C
-};
-
-// The folded body RetNull2Arg (0x00157F10, returns 0), called on the
-// helper object of the stage
-// Layout: stand-in (a made-up class whose method stands for a folded body, called on other objects through casts)
-struct ReturnsNull_MAYBE {
-	UINT RetNull2Arg(void * point, UINT key);
-};
-
-// The folded body methodReturnTrue (0x00033800, returns 1 and drops one
-// argument), called on a mission object
-// Layout: stand-in (a made-up class whose method stands for a folded body, called on other objects through casts)
-struct ReturnsTrue_MAYBE {
-	BOOL methodReturnTrue(UINT key);
+	int   stateFrames;   // 0x58, the frames of a state
 };
 
 // The abstract base: slot 0 is pure, 1 to 3 do nothing

@@ -96,16 +96,15 @@ HRESULT __stdcall CreateThreadInstance(const IID * clsid, IUnknown * outer, DWOR
 
 // Address: 0x0017A940
 // Status: matching
-// Quality: stand-in (the event and the callback arguments are DWORD words cast back to their types)
 // The entry point that makes the object of the interface 0x001E41A8 (the class CAlertableThread) and
 // initializes it with the four arguments (slot 3); the object is released again when that fails.
 // A copy of OpenStream.
-extern "C" HRESULT __stdcall StartAlertableThread(DWORD a, DWORD b, DWORD c, DWORD d, IUnknown * * out, IUnknown * outer) {
+extern "C" HRESULT __stdcall StartAlertableThread(void * extra, AlertCallback callback, DWORD param, DWORD flags, IUnknown * * out, IUnknown * outer) {
 	HRESULT hr;
 	if (out != NULL) {
 		hr = CreateThreadInstance(&CLSID_ThreadFactory, outer, 1, &IID_CAlertableThread, (void * *)out);
 		if (hr >= 0) {
-			hr = ((CAlertableThread *)*out)->StartThread((void *)a, (AlertCallback)b, c, d);
+			hr = ((CAlertableThread *)*out)->StartThread(extra, callback, param, flags);
 			if (hr < 0) {
 				if (*out != NULL) {
 					(*out)->Release();

@@ -157,12 +157,7 @@ void __fastcall nop(CMGameGL * self) {
 	((LTCG *)self)->Nop0Arg();
 }
 
-// The device capabilities in [.bss] (declared as a DWORD array in MGameGL.hpp)
-// Layout: stand-in (the capabilities are a DWORD array cast to D3DCAPS8 where the struct belongs)
-#define caps (*(D3DCAPS8 *)g_caps)
-
 // The initialization parameters as far as the original reads them (MGLCLASS has 0x38 bytes)
-// Layout: stand-in (a second layout of MGLCLASS with two more members, cast over the parameters)
 struct MGLCLASSPushBuffer : MGLCLASS {
 	DWORD pushBufferSize;      // 0x38
 	DWORD pushBufferAlignment; // 0x3C
@@ -220,7 +215,7 @@ HRESULT CMGameGL::SetDefaultState(MGLCLASS * params) {
 	setDeferredRenderState(21, 0);
 	setDeferredRenderState(20, 0);
 	setDeferredRenderState(19, 1);
-	if (caps.VertexProcessingCaps & 2) {
+	if (g_caps.VertexProcessingCaps & 2) {
 		setDeferredRenderState(18, 2);
 	} else {
 		setDeferredRenderState(18, 1);
@@ -270,7 +265,7 @@ HRESULT CMGameGL::SetDefaultState(MGLCLASS * params) {
 	setDeferredRenderState(24, FtoDW(1.0f));
 	if (this->pointSizeSupported != 0) {
 		setDeferredRenderState(25, FtoDW(0.0f));
-		setDeferredRenderState(31, g_caps[44]);
+		setDeferredRenderState(31, FtoDW(g_caps.MaxPointSize));
 		setDeferredRenderState(28, FtoDW(0.0f));
 		setDeferredRenderState(29, FtoDW(0.0f));
 		setDeferredRenderState(30, FtoDW(1.0f));
@@ -326,7 +321,6 @@ HRESULT CMGameGL::SetDefaultState(MGLCLASS * params) {
 
 // Address: 0x001569A0
 // Status: matching
-// Quality: stand-in (the matches jump to one return by goto)
 // The mode is zeroed with memset in the loop and every match leaves through one return of
 // mode.Format (a return in each branch lets VC7 return the constant 0x1E).
 // The pixel format of the display mode with the size of params and a colour depth of 32 bits
@@ -377,7 +371,6 @@ int CMGameGL::FindDepthFormat(MGLCLASS * params, DWORD format, BOOL * stencil) {
 
 // Address: 0x00156AB0
 // Status: matching
-// Quality: stand-in (the width, height and window are copied to locals only to move registers, and the size is the number 0x40 where sizeof belongs)
 // The body sits in `if (hr >= 0) { ... } else return hr;` (an early return lets VC7 push ebp
 // late), the two alignment tests return separately, the width and the height are locals, the
 // interval is stored last and the window handle goes through a local (each moves registers).
@@ -387,24 +380,24 @@ int CMGameGL::FindDepthFormat(MGLCLASS * params, DWORD format, BOOL * stencil) {
 // the depth buffer. Fails with E_INVALIDARG when the push buffer alignment is not a power of two
 // that divides its size.
 HRESULT CMGameGL::CreateOrResetDevice(MGLCLASS * params, BOOL create) {
-	memset(g_caps, 0, sizeof g_caps);
-	HRESULT hr = Direct3D_GetDeviceCaps(0, D3DDEVTYPE_HAL, &caps);
+	memset(&g_caps, 0, sizeof g_caps);
+	HRESULT hr = Direct3D_GetDeviceCaps(0, D3DDEVTYPE_HAL, &g_caps);
 	if (hr >= 0) {
-		if (caps.MaxStreams != 0) {
-			this->maxStreams = caps.MaxStreams;
+		if (g_caps.MaxStreams != 0) {
+			this->maxStreams = g_caps.MaxStreams;
 		} else {
 			this->maxStreams = 1;
 		}
-		if (caps.MaxPointSize > 1.0f) this->pointSizeSupported = 1;
-		if (caps.VertexShaderVersion >= 0xFFFE0100) this->vertexShadersSupported = 1;
-		if (caps.PixelShaderVersion >= 0xFFFF0100) this->pixelShadersSupported = 1;
-		if (caps.MaxVertexBlendMatrixIndex >= 2) this->indexedVertexBlendSupported = 1;
-		if (caps.TextureOpCaps & 0x600000) this->bumpMapSupported = 1;
-		if (caps.TextureCaps & 0x2000) this->volumeTextureSupported = 1;
-		if (caps.TextureCaps & 0x400) this->projectedTextureSupported = 1;
-		if (caps.RasterCaps & 0x100) this->tableFogSupported = 1;
+		if (g_caps.MaxPointSize > 1.0f) this->pointSizeSupported = 1;
+		if (g_caps.VertexShaderVersion >= 0xFFFE0100) this->vertexShadersSupported = 1;
+		if (g_caps.PixelShaderVersion >= 0xFFFF0100) this->pixelShadersSupported = 1;
+		if (g_caps.MaxVertexBlendMatrixIndex >= 2) this->indexedVertexBlendSupported = 1;
+		if (g_caps.TextureOpCaps & 0x600000) this->bumpMapSupported = 1;
+		if (g_caps.TextureCaps & 0x2000) this->volumeTextureSupported = 1;
+		if (g_caps.TextureCaps & 0x400) this->projectedTextureSupported = 1;
+		if (g_caps.RasterCaps & 0x100) this->tableFogSupported = 1;
 		MGLCLASSPushBuffer * init = (MGLCLASSPushBuffer *)params;
-		if (init->size == 0x40) {
+		if (init->size == sizeof(MGLCLASSPushBuffer)) {
 			if ((init->pushBufferAlignment & (init->pushBufferAlignment - 1)) != 0) {
 				return 0x80070057;
 			}

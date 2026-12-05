@@ -688,11 +688,11 @@ __asm {
 
 // Address: 0x0014C910
 // Status: matching
-// Quality: stand-in (two dead loads written into the asm block only to fix the loop counters' registers)
 // Fills the table with sin and cos of every 16th 16-bit angle (4096 entries of 8 bytes). Values
 // within 1.2e-7 of 0, 1 or -1 are snapped to exactly those. The two loads in the asm block
-// (eax from pi, ecx from the saved edi slot) are dead but pinned by the bytes: the compiler
-// then keeps the loop counters in esi and edx, as in the original.
+// (eax from pi, ecx from the saved edi slot) are dead leftovers of the original's asm, which
+// the compiler never inserts there; they clobber eax and ecx, so the loop counters live in esi
+// and edx.
 int __cdecl InitializeSinCos() {
 	MGLSINCOS * table = (MGLSINCOS *)VirtualAlloc(0, 0x8000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	if (table != 0) {

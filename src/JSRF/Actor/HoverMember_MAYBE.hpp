@@ -9,7 +9,6 @@ CHiddenHoverMember_MAYBE), with the sound callback that its factory stores in th
 #define HOVERMEMBER_MAYBE_HPP
 
 #include "CPathEnemy.hpp" // EnemyModel, AnimationTable, EnemyFile, g_missionPlayer, g_missionGeometry
-#include "CRouteWalker.hpp" // ReturnsNull_MAYBE
 #include "../Effect/CMotionTrail.hpp" // EnemyFile
 #include "ThrownObject.hpp" // SpawnThrownObject
 #include "../Player/CPlayer.hpp" // ColliderSphere, ColliderSphereQuery

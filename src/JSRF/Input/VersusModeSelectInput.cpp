@@ -22,7 +22,7 @@ VersusModeSelect.hpp): the four handlers of the pick modes 0 to 3, which Exec0De
 
 // Address: 0x00139B50
 // Status: matching
-// Quality: stand-in (a method of CCharacterGrid called on this through a cast, and four members cleared by pointer arithmetic from the first)
+// Quality: stand-in (four members cleared by pointer arithmetic from the first)
 // Mode 0 (the kind of game): a button of the cancel kind (0xA) goes back to state 3 (the page closes), the
 // stick (0x40 or 0x80) switches the kind, a button of the pick kind (0x5) moves on to mode 1. The
 // buttons of the four pads are merged first.
@@ -38,7 +38,7 @@ void CVersusModeSelect::ReadKindInput() {
 	} else if ((MERGED_PAD_BUTTONS(pressed) & 0x40) == 0 && (MERGED_PAD_BUTTONS(pressed) & 0x80) == 0) {
 		if ((MERGED_PAD_BUTTONS(pressed) & 5) != 0) {
 			this->mode = 1;
-			((CCharacterGrid *)this)->PlayMenuSound(0);
+			this->PlayMenuSound(0);
 		}
 	} else {
 		this->kind = (this->kind == 0);
@@ -55,7 +55,6 @@ void CVersusModeSelect::ReadKindInput() {
 
 // Address: 0x00139C00
 // Status: matching
-// Quality: stand-in (a method of CCharacterGrid called on this through a cast)
 // Mode 1 (the second row): a button of the cancel kind goes back to mode 0, the stick moves the choice
 // (0x50, 0 to 4, wrapping), a button of the pick kind moves on to mode 2 and finds the first entry of
 // the third row that choiceStageMasks allows (the mask 0x60), starting at the one that was selected.
@@ -86,7 +85,7 @@ void CVersusModeSelect::ReadChoiceInput() {
 						this->stage = 0;
 					}
 				}
-				((CCharacterGrid *)this)->PlayMenuSound(0);
+				this->PlayMenuSound(0);
 			}
 			return;
 		}
@@ -96,7 +95,6 @@ void CVersusModeSelect::ReadChoiceInput() {
 
 // Address: 0x00139CF0
 // Status: matching
-// Quality: stand-in (a method of CCharacterGrid called on this through a cast)
 // Mode 2 (the third row, the stage list): a cancel button goes back to mode 1; the buttons 0x10 and 0x20
 // jump between the two halves of the list; the stick moves through the entries the mask allows (wrapping
 // inside 0-2 and 3-8); a pick button joins the first player (or moves on to mode 3 for a single player
@@ -124,7 +122,7 @@ void CVersusModeSelect::ReadStageInput() {
 					this->stage = 8;
 				}
 			}
-			((CCharacterGrid *)this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		} else if (MERGED_PAD_BUTTONS(pressed) & 0x80) {
 			if (this->stage < 8) {
 				if (this->stage == 2) {
@@ -141,13 +139,13 @@ void CVersusModeSelect::ReadStageInput() {
 					this->stage = 3;
 				}
 			}
-			((CCharacterGrid *)this)->PlayMenuSound(3);
+			this->PlayMenuSound(3);
 		} else if ((MERGED_PAD_BUTTONS(pressed) & 5) != 0) {
 			for (int j = 0; j < 4; j++) { this->players[j] = 0; }
 			if (this->kind == 0 || this->choice == 1) {
 				this->playerCount = 0;
 				this->mode = 3;
-				((CCharacterGrid *)this)->PlayMenuSound(0);
+				this->PlayMenuSound(0);
 			} else {
 				int player = 0;
 				this->state = 2;

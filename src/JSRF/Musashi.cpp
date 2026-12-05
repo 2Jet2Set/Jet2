@@ -202,8 +202,3 @@ HRESULT __stdcall MGameGL_Initialize(MGLCLASS * settings, CMGameGL * * out) {
 // Address: 0x0005F330
 // Status: matching
 // CMusashi::`scalar_deleting_destructor', generated with the vtable.
-
-// Layout: stand-in (two externs behind the code that uses them; the header declares both)
-extern IInputManager * g_inputManager;
-
-extern ISoundSystem * g_soundCOM_MAYBE;

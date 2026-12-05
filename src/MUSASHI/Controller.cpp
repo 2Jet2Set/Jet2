@@ -157,7 +157,6 @@ HRESULT __stdcall CController::FindDeviceByProductId(IID * guid, BYTE index, CIn
 
 // Address: 0x00163FD0
 // Status: matching
-// Quality: stand-in (two gotos jump over the last test)
 // The same by the type of the device (the low byte of the device type): 0 any, 2 and 3 the
 // mouse and the keyboard (0x12, 0x13), 4 any joystick type (0x14 and above), else the number.
 HRESULT __stdcall CController::FindDeviceByType(UINT type, BYTE index, CInputDevice * * out) {

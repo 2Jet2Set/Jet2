@@ -73,11 +73,10 @@ void CTrailWalker::UpdateAnimation() {
 
 // Address: 0x000D52A0
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point)
 // Blends in the extra animation while the owner does not face the way the
 // component does, and out when it does.
 void CTrailWalker::UpdateFacingBlend() {
-	if ((*(int *)&this->points[0].y) == 0) {
+	if (this->surface == 0) {
 		if (this->owner->angles.y != this->angle) {
 			this->blendWeight += 0.1f;
 			if (this->blendWeight > 1.0f) {
@@ -120,17 +119,16 @@ void CTrailWalker::StartLoop() {
 
 // Address: 0x000D53C0
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::PlayLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[27];
 				goto overlay;
 			}
 			this->animation = this->animations[26];
 		} else {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[37];
 				goto overlay;
 			}
@@ -143,7 +141,7 @@ overlay:
 		return;
 	}
 	addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
-	if ((*(int *)&this->points[0].y) != 0) {
+	if (this->surface != 0) {
 		addModOrClamp(this->overlay, &this->overlayFrame, 0.5f, FALSE);
 	}
 }
@@ -203,12 +201,11 @@ void CTrailWalker::PlayFall() {
 
 // Address: 0x000D5600
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
-// The mode 0 has no animation: the original reads the uninitialized index.
+// The floor (surface 0) has no animation: the original reads the uninitialized index.
 void CTrailWalker::PlayChosenOnce() {
 	int index;
 	if (this->phase == 0) {
-		switch ((*(int *)&this->points[0].y)) {
+		switch (this->surface) {
 		case 1:
 			index = (this->trailBone != 0x12) * 2 + 3;
 			break;
@@ -228,10 +225,9 @@ void CTrailWalker::PlayChosenOnce() {
 
 // Address: 0x000D56A0
 // Status: matching
-// Quality: stand-in (a member is read or written through a pointer cast to another type)
 void CTrailWalker::StartChosenLoop() {
 	int index;
-	switch ((*(int *)&this->points[0].y)) {
+	switch (this->surface) {
 	case 0:
 		index = 0x2c;
 		this->second = 0;
@@ -250,14 +246,13 @@ void CTrailWalker::StartChosenLoop() {
 
 // Address: 0x000D5710
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point)
 // The animation stores and the phase test are written in both arms and merged by VC7: that keeps the zero in eax for the
 // whole function.
 void CTrailWalker::PlayOnceWithOverlay() {
 	if (this->phase == 0) {
 		Motion * start;
 		if (this->trailBone == 0x12) {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[25];
 				goto overlay;
 			}
@@ -265,7 +260,7 @@ void CTrailWalker::PlayOnceWithOverlay() {
 			this->animation = start;
 			this->frame = 0.0f;
 		} else {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[35];
 				goto overlay;
 			}
@@ -279,7 +274,7 @@ overlay:
 		return;
 	}
 	BOOL done;
-	if ((*(int *)&this->points[0].y) != 0) {
+	if (this->surface != 0) {
 		addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
 		done = addModOrClamp(this->overlay, &this->overlayFrame, 0.5f, TRUE);
 		if (done) {
@@ -295,11 +290,10 @@ overlay:
 
 // Address: 0x000D5800
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::ContinueLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[27];
 				this->phase = 1;
 				return;
@@ -308,7 +302,7 @@ void CTrailWalker::ContinueLooping() {
 			this->phase = 1;
 			return;
 		}
-		if ((*(int *)&this->points[0].y) != 0) {
+		if (this->surface != 0) {
 			this->overlay = this->animations[37];
 			this->phase = 1;
 			return;
@@ -318,25 +312,24 @@ void CTrailWalker::ContinueLooping() {
 		return;
 	}
 	addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
-	if ((*(int *)&this->points[0].y) != 0) {
+	if (this->surface != 0) {
 		addModOrClamp(this->overlay, &this->overlayFrame, 0.5f, FALSE);
 	}
 }
 
 // Address: 0x000D58E0
 // Status: matching
-// Quality: stand-in (the trail flag read as an int through a cast over a float of the first point)
 void CTrailWalker::PlayAfterRetract() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[29];
 			} else {
 				this->animation = this->animations[28];
 				this->frame = 0.0f;
 			}
 		} else {
-			if ((*(int *)&this->points[0].y) != 0) {
+			if (this->surface != 0) {
 				this->overlay = this->animations[39];
 			} else {
 				this->animation = this->animations[38];
@@ -347,7 +340,7 @@ void CTrailWalker::PlayAfterRetract() {
 		this->phase = 1;
 		return;
 	}
-	if ((*(int *)&this->points[0].y) != 0) {
+	if (this->surface != 0) {
 		addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);
 		if (addModOrClamp(this->overlay, &this->overlayFrame, 0.5f, TRUE)) {
 			this->phase = 2;

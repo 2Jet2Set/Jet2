@@ -118,7 +118,7 @@ void FileManager::ReadEnemySections(void * file) {
 					for (UINT i = 0; i < record->extraCount_MAYBE; i++) {
 						if (item->size > 0) {
 							record->extras_MAYBE[i] = (BYTE *)section + item->offset;
-							g_collisionManager.RelocateTree((RelocNode *)record->extras_MAYBE[i], (int)record->extras_MAYBE[i]);
+							g_collisionManager.RelocateTree((CollisionTreeNode *)record->extras_MAYBE[i], (int)record->extras_MAYBE[i]);
 						} else {
 							record->extras_MAYBE[i] = NULL;
 						}
@@ -171,7 +171,6 @@ void FileManager::ReadEnemySections(void * file) {
 
 // Address: 0x00027F70
 // Status: matching
-// Quality: stand-in (the shader index written as the bit arithmetic of the flags, `(f & 0x100 | 0x200) >> 8`)
 // One section pointer serves both sections (`section = (BYTE *)item++;`, see ReadEnemySections):
 // the model section then shares the texture section's stack slot as in the original. The
 // texture keys are `new DWORD[count]`: with operator new(count * 4) VC7 loads the file into
@@ -236,7 +235,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
-							f = (f & 0x100 | 0x200) >> 8;
+							f = f >> 8 & 1 | 2;
 						}
 						shaded->shaderIndex = f;
 						shaded->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
@@ -251,7 +250,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
-							f = (f & 0x100 | 0x200) >> 8;
+							f = f >> 8 & 1 | 2;
 						}
 						shaded->shaderIndex = f;
 						shaded->Create(g_pMGameGLInterface, g_drawFactory, (ProgressNode *)data);
@@ -268,7 +267,7 @@ void FileManager::ReadEnemyModels(void * file) {
 						if ((f & 0x80) == 0) {
 							f = f >> 8 & 1;
 						} else {
-							f = (f & 0x100 | 0x200) >> 8;
+							f = f >> 8 & 1 | 2;
 						}
 						record->models[i]->shaderIndex = f;
 						record->models[i]->flags &= ~0x40;

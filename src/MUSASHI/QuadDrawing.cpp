@@ -66,7 +66,6 @@ HRESULT __stdcall RemoveFromRegistry(void * node, void * self) {
 
 // Address: 0x00159F80
 // Status: matching
-// Quality: stand-in (the libraries' table and matrix pointers are read as word 1 of each export through a cast where their structs name them)
 // Sets up the registry and the globals 0x00265110-0x0026511C from the graphics object (imports
 // the two libraries it offers).
 HRESULT __stdcall SetGraphicsObject(void * node, CMGameGL * graphics, CDrawFactory * com) {
@@ -80,8 +79,8 @@ HRESULT __stdcall SetGraphicsObject(void * node, CMGameGL * graphics, CDrawFacto
 				g_registryCapacity = 0x200;
 				g_drawGraphics = graphics;
 				g_setupDrawFactory = com;
-				g_sinCosTable = ((void * *)graphics->ExportLibrary(1))[1];
-				g_currentMatrixSlot = ((void * *)graphics->ExportLibrary(2))[1];
+				g_sinCosTable = ((SMMathExport *)graphics->ExportLibrary(1))->m_lpSinCosTable;
+				g_currentMatrixSlot = ((SMMatrixExport *)graphics->ExportLibrary(2))->m_lplpCurrentMatrix;
 				return 0;
 			}
 			res = 0x8007000E;
@@ -202,11 +201,10 @@ again:
 
 // Address: 0x0015A1C0
 // Status: matching
-// Quality: stand-in (the colour is read at a raw offset of the table)
 // Draws the glyphs of the zero terminated string `text` (24 by 24 pixel bitmaps of three bytes
 // per row, the glyph table `data` has 0x48 bytes for each) at the pixel (x, y) of the surface in
 // 16 bit colour. Without the flag in inverted each row of eight pixels is looked up in the
-// table of colours (CopyGlyphColours); with it the set pixels get the colour at +0x1e of that table.
+// table of colours (CopyGlyphColours); with it the set pixels get the colour of that table's row 1 (its last pixel).
 // The result of the original is not defined (the register keeps the last character).
 void __stdcall CQuad::DrawString(int x, int y, const WORD * text) {
 	BYTE * dest = (BYTE *)this->bits + this->pitch * y + x * 2;
@@ -218,7 +216,7 @@ void __stdcall CQuad::DrawString(int x, int y, const WORD * text) {
 		}
 		return;
 	}
-	UINT color = *(WORD *)(this->bitRows + 0x1e);
+	UINT color = this->bitRows[1][7];
 	while (*text != 0) {
 		const BYTE * bits = (const BYTE *)this->data + *text * 0x48;
 		BYTE * row = dest;

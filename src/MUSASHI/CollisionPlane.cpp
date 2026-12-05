@@ -44,8 +44,6 @@ unsigned int g_dwRandom = 1;
 
 
 // Address: 0x00264B7C
-// Layout: stand-in (four bytes of the original's .bss that no code reads, between the USB stack's IsrEntryCount
-// and the scratch float; an 8-aligned .bss of this object would place the float there as well)
 DWORD g_scratchDword_MAYBE = 0;
 // Address: 0x00264B80
 float g_scratchFloat = 0;
@@ -846,4 +844,4 @@ L_14C29C:
 
 
 // Address: 0x00264B84
-BYTE g_scratchBytes_MAYBE[0x20] = { 0 }; // Layout: stand-in (bytes no code reads, named for the gap they fill)
+BYTE g_scratchBytes_MAYBE[0x20] = { 0 };

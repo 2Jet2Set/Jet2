@@ -297,7 +297,7 @@ original had it, a size the code returns can be written as the sum it is (AC3Get
   settles it.
 - **Aliases.** `src/JSRF/aliases.asm` gives second names to bodies the linker folded, which the units declare
   separately, each for a reason: the folded getters (GetFirstDWORDMember and GetSecondDWORDMember), the Nop*Arg family
-  and the other one-instruction bodies (RetNull2Arg, methodReturn0, methodReturnTrue, `_NoOp`), the QueryInterface
+  and the other one-instruction bodies (IsSphereInView_MAYBE, IsInRange_MAYBE, methodReturn0, `_NoOp`), the QueryInterface
   copies of the class factories, `_CallMemberFunction0`, the `std::string` and `logic_error` names,
   DeleteCarGroupCars and AddCarToGroup, Clear, CGridCursor::SetState, resetDiffuseVertexData (its caller pushes an
   argument the definition doesn't take), SetWindowEffectState (its third argument runs into

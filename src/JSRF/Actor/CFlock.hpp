@@ -106,6 +106,7 @@ struct CFlock : CActBase {
 	virtual void DrawListUncoveredPause(unsigned phase);  // inline, folded into 0x000B3DE0
 
 	BOOL IsPlayerInRegion();
+	BOOL IsInRange_MAYBE(float distance);   // returns TRUE, folded into 0x00033800
 	BOOL StartRoute();
 	int  UpdateRoute();
 	void GiveBackCount(int count);

@@ -11,7 +11,6 @@ destructor, generated with the vtable.
 
 // Address: 0x000AF090
 // Status: matching
-// Quality: stand-in (a float local assigned for each angle in turn keeps the negations and the order of later stores)
 // Every angle of the loop goes through the float local `degrees`: for the
 // negated ones it keeps fchs (written inline, VC7 folds -x * c into x * -c);
 // for the z angles it renumbers VC7's temporaries so that the stores of

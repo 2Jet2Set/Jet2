@@ -19,11 +19,10 @@ int CPlayerBadges::RemainderOfTen(int number) {
 
 // Address: 0x0010C2B0
 // Status: matching
-// Quality: stand-in (the parameter ActFlag reused as the player counter)
 // The choice between the two badge-type loops is a second switch (cases 5 and 6, default): an if
 // on the same value lets VC7 thread the first switch's cases past the test, which changes the
-// block layout and the registers of the whole function. The player counter reuses the parameter
-// ActFlag (its stack slot); absent players are counted in ebp.
+// block layout and the registers of the whole function. The compiler keeps the player counter in the
+// stack slot of the dead parameter ActFlag; absent players are counted in ebp.
 // Sets the kind of each badge by the kind of game (global 0x1BA), then the type of each badge:
 // from the characters of the players (kinds 5 and 6) or from globals 0x1BC-0x1BF.
 CPlayerBadges::CPlayerBadges(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
@@ -75,12 +74,12 @@ CPlayerBadges::CPlayerBadges(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	switch (this->gameKind_MAYBE) {
 	case 5:
 	case 6: {
-		ActFlag = (eACTFLAG)0;
+		int found = 0;
 		UINT absent = 0;
 		for (int i = 0; i < 4; i++) {
 			int character = (int)g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_CHARID_P1 + i));
 			if (character >= 0) {
-				switch (ActFlag) {
+				switch (found) {
 				case 1:
 					this->badges[i].type = 2;
 					break;
@@ -94,7 +93,7 @@ CPlayerBadges::CPlayerBadges(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 					this->badges[i].type = 1;
 					break;
 				}
-				ActFlag = (eACTFLAG)(ActFlag + 1);
+				found++;
 			} else {
 				if (this->gameKind_MAYBE == 5 && absent > 0) {
 					this->badges[i].type = 0;

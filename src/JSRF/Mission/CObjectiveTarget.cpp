@@ -138,10 +138,9 @@ void CObjectiveTarget::DrawMember() {
 
 // Address: 0x000E7890
 // Status: matching
-// Quality: stand-in (a float is written as its bit pattern: the callee takes the key as a UINT)
 // State 0: waits until the player is near.
 void CObjectiveTarget::State0() {
-	if (!((ReturnsNull_MAYBE *)g_missionGeometry)->RetNull2Arg(&this->sphere, 0x43FA0000)) {
+	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->sphere, 500.0f)) {
 		this->flags &= ~0x100;
 		if (this->pointId != -1) {
 			g_pointRegistry.SetPointEnabled(this->pointId, TRUE);

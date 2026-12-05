@@ -10,7 +10,7 @@ mission object, and the machine of the group (CMemberDrawer).
 
 #include "../Actor/CPathEnemy.hpp" // EnemyModel, Progress, AddManagerPoint
 #include "../Effect/CMotionTrail.hpp" // EnemyFile
-#include "../Actor/CRouteWalker.hpp" // CMissionComponent_MAYBE, ReturnsNull_MAYBE
+#include "../Actor/CRouteWalker.hpp" // CMissionComponent_MAYBE
 #include "../Stage/CFadingModel.hpp" // SpawnFadingModel
 #include "../Player/CPlayer.hpp" // ColliderSphere, ColliderSphereQuery
 #include "../Stage/CSysTagManager.hpp" // CEffectManager

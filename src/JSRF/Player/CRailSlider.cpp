@@ -74,7 +74,6 @@ void CRailSlider::State2() {
 // target; the nearest becomes the rail to follow (a rail record is a walker)
 // Address: 0x000F4570
 // Status: matching
-// Quality: stand-in (the rail hit copied as a RailWalker through a cast)
 BOOL CRailSlider::FindRail() {
 	if (this->railQuery.results.stageGrindPathResultCnt > 0) {
 		D3DVECTOR segment[2];
@@ -85,7 +84,7 @@ BOOL CRailSlider::FindRail() {
 		segment[1].y -= 10.0f;
 		if (g_collisionManager.FindRails(&this->railQuery.results, &segment[0], &segment[1], 0.8f, &hits, NULL, NULL, 0x3F, -1) && hits.stageCnt > 0) {
 			GrindPathHit * nearest = this->NearestPathHit(&hits);
-			this->rail = *(RailWalker *)nearest;
+			memcpy(&this->rail, nearest, sizeof(this->rail));
 			this->position = nearest->point;
 			this->target = nearest->point;
 			return TRUE;

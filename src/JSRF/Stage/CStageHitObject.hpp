@@ -39,13 +39,6 @@ struct StageHitRecord {
 	int       effect;         // 0xEC, effect for PlayObjectSound, -1 for none
 };
 
-// What SpawnFromRecord takes for each child: a placement and a kind
-struct StageChildSpawn {
-	StageObjectPlacement placement;
-	UINT                  kind;      // 0x28
-	UINT                  unused_0x2C;
-};
-
 // The action with vtable 0x001CD998
 struct CStageHitObject : CActBase {
 	int                   counter_MAYBE;

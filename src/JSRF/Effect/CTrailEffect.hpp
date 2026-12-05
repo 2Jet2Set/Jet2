@@ -10,7 +10,7 @@ effects, made by MakeTrailAction and fed by the machine CStopWalker_MAYBE.
 #include "../Mission/MissionPlayerState.hpp" // MissionPlayerState, g_missionPlayer, vDistSquared, CEffectManager
 #include "../Player/CPlayer.hpp" // ColliderSphereQuery
 #include "../Mission/CMissionGeometry.hpp" // vAddProd
-#include "../Actor/CRouteWalker.hpp" // FloorStageHit, FloorObjectHit
+#include "../Stage/CSysColiManager.hpp" // SegmentStageHit, SegmentObjectHit
 
 // One effect of the ring: where it is, how it moves and the handle that
 // CEffectManager::CreateEffect gave (0x1C bytes)

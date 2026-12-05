@@ -101,7 +101,7 @@ struct CQuad {
 	CSurfaceBase * surface;                       // 0x1018, the surface of the texture
 	int textureIndex;                                // 0x101C
 	float size;                                      // 0x1020
-	BYTE * bitRows;                               // 0x1024, 0x10 aligned inside storage: 256 rows of eight words
+	WORD (* bitRows)[8];                          // 0x1024, 0x10 aligned inside storage: 256 rows of eight words
 	void * data;                                     // 0x1028
 	int count;                                       // 0x102C
 	void * bits;                                // 0x1030, the locked surface (LockSurface)

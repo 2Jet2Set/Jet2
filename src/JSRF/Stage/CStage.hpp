@@ -12,7 +12,6 @@ collision manager and draws the stage through the methods of the file object.
 #include "../Files/SaveData.hpp"
 #include "../Mission/RacePathManager.hpp" // StageBin
 
-#include "../Core/DWORDGetters.hpp"
 
 // The stage object (vtable 0x001CCC98)
 struct CStage : CActBase {

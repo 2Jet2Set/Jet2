@@ -24,14 +24,6 @@ struct OverlayPoint {
 	D3DVECTOR position;
 };
 
-// Target of the global function 0x000732A0 (thiscall on any object with a
-// flag word at +0x44)
-// Layout: stand-in (a made-up class for any action with a flag word, cast over the caller's action)
-struct DeletableActor : CActBase {
-	DWORD flags;
-};
-void __fastcall DeleteActor(DeletableActor * actor);
-
 // The drawing child of the mission manager (id 0x1163)
 struct CMissionOverlay : CDrawBase {
 	int            padsReset;        // 1 after the pads were reset

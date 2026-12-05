@@ -121,7 +121,7 @@ void CMissionMap::DrawTagMarkers() {
 // Status: matching
 // Draws the sprite of every entry of every talk character at its matrix.
 void CMissionMap::DrawTalkMarkers() {
-    for (TalkCharacterNode * character = (TalkCharacterNode *)((LanguageGetter *)&g_talkRegistry)->GetFirstDWORDMember();
+    for (TalkCharacterNode * character = g_talkRegistry.GetCharacters();
          character != NULL; character = character->next) {
         UINT i = 0;
         if (character->entryCount > 0) {

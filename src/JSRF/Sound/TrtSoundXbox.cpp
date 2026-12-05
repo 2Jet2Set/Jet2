@@ -486,7 +486,6 @@ UINT FindFreeSoundCopy(UINT id, UINT index) {
 
 // Address: 0x001188C0
 // Status: matching
-// Quality: stand-in (the search of FindWavInfo typed out around the whole body with a test that cannot fail)
 // Releases a use of the bank `id` (copy 0: one of its copies, else the bank): when the last
 // copy goes, the voice object and the device's bank are freed and the record is removed from
 // the list of banks.
@@ -494,37 +493,32 @@ BOOL CTrtSoundXbox::ReleaseWavInfo(UINT id, int copy) {
 	if (this->wavInfoArrCount <= 0) {
 		return FALSE;
 	}
-	UINT i;
-	for (i = 0; i < this->wavInfoArrCount; i++) {
-		if (this->wavInfoArrs[i]->id == id) {
-			if ((int)i < 0) {
-				return FALSE;
+	int i = this->FindWavInfo(id);
+	if (i >= 0) {
+		if (copy == 0) {
+			this->wavInfoArrs[i]->copies--;
+			if ((int)this->wavInfoArrs[i]->copies > 0) {
+				return TRUE;
 			}
-			if (copy == 0) {
-				this->wavInfoArrs[i]->copies--;
-				if ((int)this->wavInfoArrs[i]->copies > 0) {
-					return TRUE;
-				}
-			}
-			if (this->voices[id] == NULL) {
-				return FALSE;
-			}
-			this->voices[id]->Release();
-			this->voices[id] = NULL;
-			g_soundCOM_MAYBE->RemoveManager(id);
-			WavInfo * wav = this->wavInfoArrs[i];
-			WavInfo ** slot = &this->wavInfoArrs[i];
-			if (wav != NULL) {
-				delete wav;
-			}
-			*slot = NULL;
-			if ((int)i < (int)this->wavInfoArrCount - 1) {
-				memcpy(slot, &this->wavInfoArrs[i + 1], (this->wavInfoArrCount - i) * 4 - 4);
-				this->wavInfoArrs[this->wavInfoArrCount - 1] = NULL;
-			}
-			this->wavInfoArrCount--;
-			return TRUE;
 		}
+		if (this->voices[id] == NULL) {
+			return FALSE;
+		}
+		this->voices[id]->Release();
+		this->voices[id] = NULL;
+		g_soundCOM_MAYBE->RemoveManager(id);
+		WavInfo * wav = this->wavInfoArrs[i];
+		WavInfo ** slot = &this->wavInfoArrs[i];
+		if (wav != NULL) {
+			delete wav;
+		}
+		*slot = NULL;
+		if (i < (int)this->wavInfoArrCount - 1) {
+			memcpy(slot, &this->wavInfoArrs[i + 1], (this->wavInfoArrCount - i) * 4 - 4);
+			this->wavInfoArrs[this->wavInfoArrCount - 1] = NULL;
+		}
+		this->wavInfoArrCount--;
+		return TRUE;
 	}
 	return FALSE;
 }

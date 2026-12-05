@@ -17,6 +17,7 @@ The five ids of the objects it makes sit at 0x124-0x134; SetObjects makes them
 #include "Countdown.hpp"
 #include "../Hud/CSummaryGlyphs_MAYBE.hpp"   // MissionStats
 #include "../Input/PadHost.hpp"
+#include "../Menu/CClearScreen.hpp"   // CClearScreen
 
 // Address: 0x000FF230
 // Status: matching
@@ -131,7 +132,7 @@ void CMissionOverlay::ShowOverlay2(eOVERLAY2 Type, UINT unused1, UINT unused2, i
 void CMissionOverlay::ReleaseActor(int keep) {
 	if (keep == 0 && this->children[2] != eACTID_ACTSEQUENCE) {
 		if (g_lpActMan->GetAction(this->children[2]) != NULL) {
-			DeleteActor((DeletableActor *)g_lpActMan->GetAction(this->children[2]));
+			((CClearScreen *)g_lpActMan->GetAction(this->children[2]))->Close();
 		}
 		this->children[2] = eACTID_ACTSEQUENCE;
 	}

@@ -4,7 +4,7 @@ The object after CMissionWindow: the order the compiler emits CMissionWindow in 
 
 #include "CMissionWindow.hpp"
 #include "CTalkEvent.hpp"   // PlayerCamera
-#include "../Menu/CClearScreen.hpp"   // CClearScreen, DeletableActor, CMissionOverlay
+#include "../Menu/CClearScreen.hpp"   // CClearScreen, CMissionOverlay
 #include "../Menu/CMissionMenu.hpp"   // CMissionMenu
 #include "../Hud/PopupSprite.hpp"   // CPopupSprite, CPlayerSprite
 #include "../Menu/CEntryPictures.hpp"   // CEntryPictures
@@ -24,7 +24,6 @@ The object after CMissionWindow: the order the compiler emits CMissionWindow in 
 #include "Countdown.hpp"   // CCountdown
 #include "MissionWindowInterface.hpp"   // SetWindowEffectPart
 
-void __fastcall DeleteActor(DeletableActor * actor);
 
 // Deletes the part with the id in the slot, when the id is set and the part still exists (the id
 // stays).
@@ -261,7 +260,7 @@ void CMissionWindow::ShowClearScreen(eCLEARTYPE ClearType) {
 		}
 		CActBase * clear = g_lpActMan->GetAction(this->parts[18]);
 		if (clear != NULL) {
-			DeleteActor((DeletableActor *)clear);
+			((CClearScreen *)clear)->Close();
 		}
 	}
 	if (this->parts[19] != eACTID_NOTINDEXED) {
@@ -403,7 +402,7 @@ void CMissionWindow::ShowMenu(int kind) {
 	if (this->parts[18] != eACTID_NOTINDEXED) {
 		CActBase * clear = g_lpActMan->GetAction(this->parts[18]);
 		if (clear != NULL) {
-			DeleteActor((DeletableActor *)clear);
+			((CClearScreen *)clear)->Close();
 		}
 	}
 	UINT flags;

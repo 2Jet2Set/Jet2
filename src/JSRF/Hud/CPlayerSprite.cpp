@@ -69,7 +69,6 @@ CPlayerSprite::CPlayerSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 // Address: 0x00100D80
 // Status: matching
-// Quality: stand-in (the parent's point read at the raw offset 0xCF8)
 // Passes 0, 3, 5 and 8 draw the sprite at the projected camera target when the
 // target is in front of the camera and the owner's camera is not in mode 0xE;
 // passes 2 and 7 sort the action in front.
@@ -90,7 +89,7 @@ void CPlayerSprite::DrawListDefault(unsigned phase) {
 					PushIdentityMatrix();
 					g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
 					LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
-					TransformVertex(position, (float *)((BYTE *)parent + 0xCF8));
+					TransformVertex(position, &((CPlayer *)parent)->attachPointsWorld[2].x);
 					if (position[2] > 1.0f) {
 						front = TRUE;
 					}

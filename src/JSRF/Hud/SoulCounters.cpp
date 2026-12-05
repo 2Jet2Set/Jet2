@@ -24,7 +24,6 @@ void CMissionMap::Exec0Default() {
 
 // Address: 0x00112150
 // Status: matching
-// Quality: stand-in (the map objects read at raw byte offsets through float and int casts, beside the MapObject type it also uses)
 // Draws the items of the mission: pins projected to the screen, and lines between pairs of points.
 void CMissionMap::DrawMapItems() {
     float screen[2];
@@ -37,14 +36,13 @@ void CMissionMap::DrawMapItems() {
     if (this->settings != NULL) {
         UINT i = 0;
         if (this->settings->mapObjectCnt > 0) {
-            int offset = 0;
             do {
                 PushMatrix();
-                v[0] = *(float *)((BYTE *)this->settings->mapObjects + offset + 4) * 0.01f;
-                v[1] = *(float *)((BYTE *)this->settings->mapObjects + offset + 8) * 0.01f;
-                v[2] = *(float *)((BYTE *)this->settings->mapObjects + offset + 12) * 0.01f;
+                v[0] = this->settings->mapObjects[i].position.x * 0.01f;
+                v[1] = this->settings->mapObjects[i].position.y * 0.01f;
+                v[2] = this->settings->mapObjects[i].position.z * 0.01f;
                 SetTranslateTransformedCoord(v);
-                switch (*(int *)((BYTE *)this->settings->mapObjects + offset)) {
+                switch (this->settings->mapObjects[i].type) {
                 case 0xC: case 0xD: case 0xE: case 0xF: case 0x10: case 0x11: case 0x12: case 0x13:
                 case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x1A: case 0x1B:
                 case 0x1C: case 0x1D: case 0x1E: case 0x1F: case 0x20: case 0x21: case 0x22: {
@@ -57,7 +55,7 @@ void CMissionMap::DrawMapItems() {
                     TranslateZ(1.0f);
                     g_pMGameGLInterface->SetDepthBias(-25.0f);
                     Scale(1.4f, 1.4f, 0.0f);
-                    Progress * sprite = this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)];
+                    Progress * sprite = this->sprites[this->settings->mapObjects[i].type];
                     if (sprite != NULL) sprite->Draw(NULL, 0.0f);
                     g_pMGameGLInterface->SetDepthBias(0.0f);
                     PopMatrix();
@@ -72,7 +70,7 @@ void CMissionMap::DrawMapItems() {
                     TranslateX(screen[0] * 0.1f);
                     TranslateY(screen[1] * -0.1f);
                     g_pMGameGLInterface->SetDepthBias(-25.0f);
-                    Progress * sprite = this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)];
+                    Progress * sprite = this->sprites[this->settings->mapObjects[i].type];
                     if (sprite != NULL) sprite->Draw(NULL, 0.0f);
                     g_pMGameGLInterface->SetDepthBias(0.0f);
                     PopMatrix();
@@ -80,20 +78,19 @@ void CMissionMap::DrawMapItems() {
                 }
                 case 3: {
                     g_pMGameGLInterface->SetDepthBias(0.0f);
-                    MapObject * item = (MapObject *)((BYTE *)this->settings->mapObjects + offset);
+                    MapObject * item = &this->settings->mapObjects[i];
                     if (item[1].type == 3) {
                         int angle = this->HeadingBetween(&item->position.x, &item[1].position.x);
-                        if (this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)] != NULL) {
+                        if (this->sprites[this->settings->mapObjects[i].type] != NULL) {
                             PushMatrix();
                             RotateY(angle);
-                            this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)]->Draw(NULL, 0.0f);
+                            this->sprites[this->settings->mapObjects[i].type]->Draw(NULL, 0.0f);
                             PopMatrix();
                         }
                         i++;
-                        offset += 0x10;
-                    } else if (this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)] != NULL) {
+                    } else if (this->sprites[this->settings->mapObjects[i].type] != NULL) {
                         PushMatrix();
-                        this->sprites[*(int *)((BYTE *)this->settings->mapObjects + offset)]->Draw(NULL, 0.0f);
+                        this->sprites[this->settings->mapObjects[i].type]->Draw(NULL, 0.0f);
                         PopMatrix();
                     }
                     break;
@@ -101,7 +98,6 @@ void CMissionMap::DrawMapItems() {
                 }
                 PopMatrix();
                 i++;
-                offset += 0x10;
             } while (i < this->settings->mapObjectCnt);
         }
     }

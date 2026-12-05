@@ -173,9 +173,9 @@ void CTrailEffect::TestLastSegment() {
 			if (!(this->flags & 2)) {
 				void * hit;
 				if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
-					this->hit = ((FloorStageHit *)hit)->point;
+					this->hit = ((SegmentStageHit *)hit)->point;
 				} else {
-					this->hit = ((FloorObjectHit *)hit)->point;
+					this->hit = ((SegmentObjectHit *)hit)->point;
 				}
 				MakeTrail(&this->hit, &this->effects[this->tail].velocity);
 				this->flags |= 2;

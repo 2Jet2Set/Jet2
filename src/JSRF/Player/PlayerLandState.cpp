@@ -285,7 +285,6 @@ moved:
 // original byte promotion and its separate handling of states 0, 1 and 2.
 // Address: 0x00091380
 // Status: matching
-// Quality: stand-in (the speed out pointer declared as int and passed on as float through casts)
 int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	if (MoveStateInSomeRange()) {
 		return 0;

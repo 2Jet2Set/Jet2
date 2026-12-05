@@ -8,10 +8,6 @@ The two methods at 0x00072990 and 0x000729B0 are CClearScreen members that sit
 in front of the object boundary (see
 ClearScreenInput.cpp, which defines them).
 
-The classes named unk_<address> take the address of their vtable (of their first
-method for CMissionWindow). The Clear* structs
-are partial views of objects reached through GetAction; only the fields read
-here are named, by offset.
 */
 
 #ifndef CCLEARSCREEN_HPP
@@ -24,38 +20,6 @@ here are named, by offset.
 // of the clear screen); defined in CMissionWindow.hpp
 #include "../Mission/CMissionWindow.hpp"
 #include "../Mission/CMission.hpp"   // CMission, the mission (id 9)
-
-// Object with the id CMissionWindow::cameraId; its parent holds the results
-struct ClearTarget : CActBase {
-};
-
-// Parent of ClearTarget: the results of the run
-// Layout: stand-in (a view of the results object, padded up to the words read here)
-struct ClearResults : CActBase {
-	BYTE  pad_0x44[0xF98 - 0x44];
-	DWORD bonus7;
-	DWORD unused_0xF9C;
-	DWORD bonus8;
-	DWORD unused_0xFA4;
-	DWORD bonus6;
-	DWORD unused_0xFAC;
-	DWORD unused_0xFB0;
-	int   bonus9Flag;
-	DWORD unused_0xFB8;
-	int   playerId_MAYBE;
-	DWORD unused_0xFC0;
-	DWORD effectBase_MAYBE;
-	DWORD unused_0xFC8;
-	DWORD unused_0xFCC;
-	DWORD score;
-};
-
-// A player state object (ids 0xC-0x2B); the id at +0x8D4 names the player object
-// Layout: stand-in (a view of the player state, padded up to the id read here)
-struct ClearPlayerState : CActBase {
-	BYTE   pad_0x44[0x8D4 - 0x44];
-	eACTID playerObjectId;
-};
 
 #include "../Mission/CMissionOverlay.hpp"
 
@@ -112,6 +76,7 @@ struct CClearScreen : CActBase {
 	void UpdateChildren();
 	void ReportToMissionManager();
 	UINT NextState(UINT current);
+	void Close();
 	BOOL IsOnlyPlayerCounted(int clearType, int playerId);
 	DWORD FindStageIndex();
 	void AddPlayerHighScore();

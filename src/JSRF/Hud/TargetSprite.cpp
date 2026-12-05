@@ -11,6 +11,7 @@ while it is drawn at 0.7 or more of the way.
 #include <string.h>
 #include "TargetSprite.hpp"
 #include "../Files/Files.hpp"
+#include "../Player/CPlayer.hpp"
 
 // Address: 0x00104E00
 // Status: matching
@@ -43,10 +44,9 @@ CTargetSprite::CTargetSprite(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 // Address: 0x00105070
 // Status: matching
-// Quality: stand-in (the camera parent's members and the sprite's texture reached through raw byte offsets 0x1020 to 0x1038, 0xC, 0xC and 0x10)
 // Frame 0x14: the 0xFFB40000 tint is a second dword of the `material` array, stored between the
 // two CMGameGL calls. `material` is declared at function scope: declared in the `front` block,
-// the second +0x1B8 call loads [parent+0x1030] before g_pMGameGLInterface and the tint store.
+// the second +0x1B8 call loads parent->lastTagD0_MAYBE before g_pMGameGLInterface and the tint store.
 // Passes 0, 3, 5 and 8 draw the model at the projected camera target when the owner
 // shows it (bit 0x200 of its word at 0x16AC) and the target is in front of the camera;
 // passes 2 and 7 sort the action in front.
@@ -61,14 +61,14 @@ void CTargetSprite::DrawListDefault(unsigned phase) {
 	case 8:
 		if (owner->partFlags & 0x200) {
 			this->player = camera->GetPlayerCursor();
-			CActBase * parent = camera->m_lpParent;
-			if (parent != NULL && *(DWORD *)((BYTE *)parent + 0x1020) != 0) {
+			CPlayer * parent = (CPlayer *)camera->m_lpParent;
+			if (parent != NULL && parent->onExcludedTag != 0) {
 				BOOL front = FALSE;
 				float position[3];
 				PushIdentityMatrix();
 				g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
 				LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
-				TransformVertex(position, (float *)((BYTE *)parent + 0x1024));
+				TransformVertex(position, &parent->excludedTagPoint.x);
 				if (position[2] > 1.0f) {
 					front = TRUE;
 				}
@@ -82,15 +82,15 @@ void CTargetSprite::DrawListDefault(unsigned phase) {
 					this->PlaceSprite(position);
 					position[2] = 0.0f;
 					SetTranslateTransformedCoord(position);
-					float ratio = 1.0f - *(float *)((BYTE *)parent + 0x1034) / *(float *)((BYTE *)parent + 0x1038);
+					float ratio = 1.0f - parent->lastTagStamina_MAYBE / parent->lastTagStaminaMax_MAYBE;
 					if (ratio >= 0.7f) {
-						g_pMGameGLInterface->GetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->files[*(UINT *)((BYTE *)parent + 0x1030)] + 0xC) + 0xC) + 0x10), 1, &material[0]);
+						g_pMGameGLInterface->GetMaterialPart(this->files[parent->lastTagD0_MAYBE]->secondMesh->parts[0].texture, 1, &material[0]);
 						material[1] = 0xFFB40000;
-						g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->files[*(UINT *)((BYTE *)parent + 0x1030)] + 0xC) + 0xC) + 0x10), 1, material[1]);
+						g_pMGameGLInterface->SetMaterialPart(this->files[parent->lastTagD0_MAYBE]->secondMesh->parts[0].texture, 1, material[1]);
 					}
-					this->files[*(UINT *)((BYTE *)parent + 0x1030)]->Draw(this->animation, ratio);
+					this->files[parent->lastTagD0_MAYBE]->Draw(this->animation, ratio);
 					if (ratio >= 0.7f) {
-						g_pMGameGLInterface->SetMaterialPart(*(int *)(*(BYTE **)(*(BYTE **)((BYTE *)this->files[*(UINT *)((BYTE *)parent + 0x1030)] + 0xC) + 0xC) + 0x10), 1, material[0]);
+						g_pMGameGLInterface->SetMaterialPart(this->files[parent->lastTagD0_MAYBE]->secondMesh->parts[0].texture, 1, material[0]);
 					}
 					PopMatrix();
 					g_pMGameGLInterface->SetDepthBias(0.0f);

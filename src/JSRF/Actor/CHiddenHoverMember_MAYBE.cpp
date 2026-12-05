@@ -188,7 +188,6 @@ void CHiddenHoverMember_MAYBE::State0() {
 
 // Address: 0x000E2D60
 // Status: matching
-// Quality: stand-in (an integer angle passed as a float through a cast)
 // Slot 35: while hidden, looks for the contact of the collider that comes
 // from the player (kind 0) and, when the player is boosting, throws the
 // object away from it: like CHiddenBird_MAYBE::HandleContacts.
@@ -227,7 +226,7 @@ void CHiddenHoverMember_MAYBE::BounceOffStage() {
 				}
 				this->model->LoadMeshMatrix(0xB);
 				TransformVertex(&side.x, NULL);
-				SpawnParticle(0, &side, &this->moveDirection, *(float *)&this->angles.y);
+				SpawnParticle(0, &side, &this->moveDirection, this->angles.y);
 				EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
 				this->model = (EnemyModel *)file->models[3];
 				this->flags &= ~0x1000;

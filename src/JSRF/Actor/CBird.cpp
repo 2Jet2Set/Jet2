@@ -55,13 +55,13 @@ static TagData g_birdTag = {
 };
 
 // Address: 0x00217F98
-static FlockRouteParams g_birdWalkParams = {
+static RouteWalkerParams g_birdWalkParams = {
 	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 4.0f,
 	7.0f, 100.0f, 300.0f, 600.0f, 0.05f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x38E, 0, 0x12C
 };
 
 // Address: 0x00217FF4
-static FlockStateParams g_birdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
+static MissionStateParams g_birdStateParams = { 0xF0, 0xB4, 0x258, 200.0f, NULL };
 
 // The places of the members of a flock of 1 to 5 (one more than the members)
 // Address: 0x00218008
@@ -224,7 +224,7 @@ CBird::~CBird() {
 
 // Address: 0x000E1E40
 // Status: matching
-// Quality: stand-in (the parameter blocks passed through casts)
+// Quality: stand-in (the walk stored as the owner's machine and as each member's parameters through casts)
 // The node calls and copies go through the bird and the plain prev pointer:
 // bird->Update (not through a converted node pointer, which loads the vtable
 // after the pushes), prev = bird directly after it (node in ebx), and the
@@ -233,11 +233,11 @@ CBird::~CBird() {
 void MakeBirdRoute(CFlock * owner) {
 	CRouteWalker * walk = new CRouteWalker;
 	CFlockState_MAYBE * state = new CFlockState_MAYBE;
-	walk->params = (RouteWalkerParams *)&g_birdWalkParams;
+	walk->params = &g_birdWalkParams;
 	walk->owner = owner;
 	state->owner = owner;
-	state->params = (MissionStateParams *)&g_birdStateParams;
-	g_birdStateParams.curveStep_MAYBE = (UINT *)&walk->params->curveWords_MAYBE[4];
+	state->params = &g_birdStateParams;
+	g_birdStateParams.curveStep_MAYBE = &walk->params->curveStep;
 	owner->walker = (CMissionMachine_MAYBE *)walk;
 	owner->flockState_MAYBE = state;
 	owner->formation = g_birdFormations[owner->memberCount - 1];
