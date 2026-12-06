@@ -21,7 +21,6 @@ compiles that C++ into a native 64-bit Windows game with a DirectX 11 renderer. 
 - **Hold Start to skip cutscenes**
 - **Xbox controller or keyboard**
 
----
 
 ## Play it in 3 steps
 
