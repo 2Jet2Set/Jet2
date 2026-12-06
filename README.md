@@ -7,7 +7,9 @@ compiles that C++ into a native 64-bit Windows game with a DirectX 11 renderer. 
 
 **[⬇ Download the latest release](https://github.com/2Jet2Set/Jet2PC/releases)** · bring your own ISO · press Play
 
-**[▶ Watch: the original at 60 fps vs Jet2PC at 240 fps](docs/boost-grind-60-vs-240.mp4)** (a boost and a grind, 1/4 speed)
+https://github.com/user-attachments/assets/c224a427-4835-4aa4-8990-719c1f141d5b
+
+*The original game at 60 fps (left) vs Jet2PC at 240 fps (right), 1/4 speed.*
 
 
 ## Features
