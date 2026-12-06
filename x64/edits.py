@@ -391,4 +391,18 @@ HOOKS = {
     'JSRF/Menu/VersusTagSaves.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Files/FileManager.cpp': [('#include "Language.hpp"\n', '#include "Language.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    # The test trace (JSRF_TRACE, host/device.cpp): the first player's state once a 60 Hz frame, to compare the builds
+    # and the update rates with each other: the position, the two speeds, the three angles, the movement state and the
+    # game's random number. 0 while there is no player.
+    'JSRF/Player/CPlayer.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '''#include "../../MUSASHI/CMGameGL.hpp"
+extern "C" int HostPlayerState(float * f, int * i) {
+	if (!g_lpActMan) return 0;
+	CPlayer * p = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
+	if (!p) return 0;
+	f[0] = p->position.x; f[1] = p->position.y; f[2] = p->position.z;
+	f[3] = p->speedForwards; f[4] = p->someSpeed;
+	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
+	return 1;
+}
+''')],
 }

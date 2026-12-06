@@ -27,7 +27,9 @@ void TickRateBegin() {
 	g_tickStep = 60.0f / rate;
 	UINT per = rate / 60;
 	s_tick++;
-	g_tick60 = s_tick % per == 0;
+	// the first tick of each 60 Hz frame runs every action: what the others register (the stage, objects, triggers) and
+	// decide is there for all of the frame's ticks, as on the Xbox, where a frame registers it all before anything moves
+	g_tick60 = s_tick % per == 1 % per;
 }
 
 void TickRateConvert(const void * vtable) {
