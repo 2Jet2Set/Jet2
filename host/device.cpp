@@ -714,9 +714,26 @@ double HostTestTime(const char * text) {
 	return s_playStart < 0 ? 1e30 : s_playStart + atof(text + 1);
 }
 
+// JSRF_TRACE=1: trace.txt has the first player's state (src/JSRF/Event/HostGlue.cpp) at the end of each 60 Hz frame
+// from play on, numbered from the start of play, to compare the builds and the update rates frame by frame
+extern "C" int HostPlayerState(float * f, int * i);
+static void Trace(unsigned long ticks) {
+	static FILE * file = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")) ? fopen("trace.txt", "w") : nullptr;
+	int per = g_options.logic / 60;
+	if (!file || s_playStart < 0 || ticks % per) return;
+	long frame = (long)(ticks / per) - (long)(s_playStart * 60 + 0.5);
+	float f[5];
+	int i[5];
+	if (!HostPlayerState(f, i)) return;
+	fprintf(file, "%ld %.9g %.9g %.9g %.9g %.9g %d %d %d %d %08X\n", frame, f[0], f[1], f[2], f[3], f[4], i[0], i[1],
+	        i[2], i[3], (unsigned)i[4]);
+}
+
 static void TestFrame() {
 	if (s_playStart < 0 && !s_menu) {
-		s_playStart = HostGameSeconds();
+		// at the end of a 60 Hz frame, so that a test's times are on the same ticks at every update rate
+		unsigned long per = g_options.logic / 60;
+		s_playStart = (s_ticks + per - 1) / per * per / (double)g_options.logic;
 		HostLog("play at %.2f s", s_playStart);
 	}
 	// JSRF_EXIT="p8,60": at whichever of the times comes first
@@ -744,6 +761,7 @@ static double s_next;   // when the next frame of the game is due on the screen:
 // or the game itself slows down with the frame rate. At least 30 frames a second are drawn.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
+	Trace(s_ticks);   // the state after the ticks done
 	s_ticks++;
 	s_ticked = true;
 	if (!s_device || s_fast || g_options.authentic) return 0;
@@ -810,7 +828,10 @@ static void Present() {
 	HostWatchFrame();
 	HostSkipToMission();
 	s_menu = !HostPlaying();
-	if (!s_ticked) s_ticks++;
+	if (!s_ticked) {
+		s_ticks++;
+		Trace(s_ticks);
+	}
 	s_ticked = false;
 	TestFrame();
 	HostPumpMessages();

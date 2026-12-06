@@ -17,7 +17,7 @@ struct CActBase;
 
 extern int g_tickRate;      // ticks a second
 extern float g_tickStep;    // of a 60 Hz frame, a tick
-extern BOOL g_tick60;       // this tick ends a 60 Hz frame
+extern BOOL g_tick60;       // this tick starts a 60 Hz frame (and runs every action)
 
 void TickRateBegin();                           // at the start of each tick
 void TickRateConvert(const void * vtable);      // a class whose objects run every tick

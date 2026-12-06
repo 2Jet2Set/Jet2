@@ -978,22 +978,27 @@ void CActMan::IdleSub() {
 	TickRateBegin();
 	// Apply the state changes requested last frame. Each change zeroes the
 	// start button states so the press that caused it is not seen again.
-	if (m_bCoveredPauseNextFrame)     { setStartButtonStatesToZero(); m_bCoveredPause   = TRUE;  }
-	if (m_bNoCoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bCoveredPause   = FALSE; }
-	if (m_bEventNextFrame)            { setStartButtonStatesToZero(); m_bEvent          = TRUE;  }
-	if (m_bNoEventNextFrame)          { setStartButtonStatesToZero(); m_bEvent          = FALSE; }
-	if (m_bFreezeCamNextFrame)        { setStartButtonStatesToZero(); m_bFreezeCam      = TRUE;  }
-	if (m_bNoFreezeCamNextFrame)      { setStartButtonStatesToZero(); m_bFreezeCam      = FALSE; }
-	if (m_bUncoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bUncoveredPause = TRUE;  }
-	if (m_bNoUncoveredPauseNextFrame) { setStartButtonStatesToZero(); m_bUncoveredPause = FALSE; }
-	m_bCoveredPauseNextFrame     = FALSE;
-	m_bNoCoveredPauseNextFrame   = FALSE;
-	m_bEventNextFrame            = FALSE;
-	m_bNoEventNextFrame          = FALSE;
-	m_bFreezeCamNextFrame        = FALSE;
-	m_bNoFreezeCamNextFrame      = FALSE;
-	m_bUncoveredPauseNextFrame   = FALSE;
-	m_bNoUncoveredPauseNextFrame = FALSE;
+	// Above 60 Hz at the start of a 60 Hz frame alone (g_tick60): the ticks of a frame run in one state, as the Xbox's
+	// frame does, and the first one, which runs every action, registers the stage, objects and triggers for that state
+	// before anything moves (a scene ending on another tick left the player without ground until the next frame).
+	if (g_tick60) {
+		if (m_bCoveredPauseNextFrame)     { setStartButtonStatesToZero(); m_bCoveredPause   = TRUE;  }
+		if (m_bNoCoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bCoveredPause   = FALSE; }
+		if (m_bEventNextFrame)            { setStartButtonStatesToZero(); m_bEvent          = TRUE;  }
+		if (m_bNoEventNextFrame)          { setStartButtonStatesToZero(); m_bEvent          = FALSE; }
+		if (m_bFreezeCamNextFrame)        { setStartButtonStatesToZero(); m_bFreezeCam      = TRUE;  }
+		if (m_bNoFreezeCamNextFrame)      { setStartButtonStatesToZero(); m_bFreezeCam      = FALSE; }
+		if (m_bUncoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bUncoveredPause = TRUE;  }
+		if (m_bNoUncoveredPauseNextFrame) { setStartButtonStatesToZero(); m_bUncoveredPause = FALSE; }
+		m_bCoveredPauseNextFrame     = FALSE;
+		m_bNoCoveredPauseNextFrame   = FALSE;
+		m_bEventNextFrame            = FALSE;
+		m_bNoEventNextFrame          = FALSE;
+		m_bFreezeCamNextFrame        = FALSE;
+		m_bNoFreezeCamNextFrame      = FALSE;
+		m_bUncoveredPauseNextFrame   = FALSE;
+		m_bNoUncoveredPauseNextFrame = FALSE;
+	}
 
 	readInput();
 	TickRateInputRead();
