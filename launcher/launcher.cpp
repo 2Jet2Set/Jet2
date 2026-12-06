@@ -20,7 +20,7 @@
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
 enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_FREELOOK,
-       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW, ID_NOFOG, ID_OBJECTS, ID_VISIBILITY };
+       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW, ID_NOFOG, ID_OBJECTS, ID_VISIBILITY, ID_ANISOTROPY };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
@@ -58,11 +58,14 @@ static const int s_logics[] = { 60, 120, 240 };
 static const int s_draws[] = { 5000, 10000, 15000, 22000 };
 static const int s_objects[] = { 500, 1000, 2000, 5000, 10000, 22000 };
 static const int DRAWS = (int)(sizeof s_draws / sizeof *s_draws), OBJECTS = (int)(sizeof s_objects / sizeof *s_objects);
+// the anisotropic filtering offered, 1 (off) the original's
+static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
+static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotropies);
 
 struct Options {
 	int width = 0, height = 0;
 	bool fullscreen = false, freeLook = true, noFog = false, visibilityList = true;
-	int logic = 60, start = START_INTROS, character = 0, draw = 5000, objects = 500;
+	int logic = 60, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
 	bool authentic = false;   // the game as the Xbox ran it: jsrf_x86.exe, 640x480, 4:3, 60 Hz (host/video.h)
 	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
@@ -72,12 +75,12 @@ static std::vector<std::pair<int, int>> s_modes;
 
 // The settings Authentic fixes, as the controls have them (indices into s_modes, s_logics, s_draws and s_objects)
 struct ModernSettings {
-	int resolution = 0, logic = 0, draw = 0, objects = 0;
+	int resolution = 0, logic = 0, draw = 0, objects = 0, anisotropy = 0;
 	bool freeLook = false, noFog = false, visibilityList = true;
 };
 static ModernSettings s_modernSettings;   // Modern's, kept while Authentic is chosen
 static ModernSettings ShownSettings();
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText, s_noFog, s_objectSlider, s_objectsText, s_visibility;
+static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText, s_noFog, s_objectSlider, s_objectsText, s_visibility, s_anisotropy;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -116,6 +119,7 @@ static Options Read() {
 		else if (!strcmp(line, "nointro")) noIntro = value != 0;
 		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
 		else if (!strcmp(line, "nofog")) o.noFog = value != 0;
+		else if (!strcmp(line, "anisotropy")) o.anisotropy = value;
 		else if (!strcmp(line, "authentic")) o.authentic = value != 0;
 		else {
 			if (whole.empty() || whole.back() != '\n') whole += '\n';
@@ -141,8 +145,8 @@ static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nvisibilitylist=%d\nstart=%d\n"
-	              "character=%d\nfreelook=%d\nnofog=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen, o.logic,
-	        o.draw, o.objects, o.visibilityList, o.start, o.character, o.freeLook, o.noFog, o.authentic);
+	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen,
+	        o.logic, o.draw, o.objects, o.visibilityList, o.start, o.character, o.freeLook, o.noFog, o.anisotropy, o.authentic);
 	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
@@ -360,6 +364,7 @@ static ModernSettings ShownSettings() {
 	m.freeLook = SendMessageW(s_freeLook, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	m.noFog = SendMessageW(s_noFog, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	m.visibilityList = SendMessageW(s_visibility, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	m.anisotropy = (int)SendMessageW(s_anisotropy, CB_GETCURSEL, 0, 0);
 	return m;
 }
 
@@ -381,6 +386,7 @@ static void Play(HWND window) {
 	o.freeLook = m.freeLook;
 	o.noFog = m.noFog;
 	o.visibilityList = m.visibilityList;
+	o.anisotropy = s_anisotropies[m.anisotropy];
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
@@ -421,6 +427,7 @@ static void SetSettings(const ModernSettings & m) {
 	SendMessageW(s_freeLook, BM_SETCHECK, m.freeLook ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_noFog, BM_SETCHECK, m.noFog ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_visibility, BM_SETCHECK, m.visibilityList ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_anisotropy, CB_SETCURSEL, m.anisotropy, 0);
 	ShowDraw();
 }
 
@@ -441,7 +448,7 @@ static void ShowAuthentic() {
 	SetWindowTextW(s_modeText, !authentic
 		? L"x64 port: any resolution, up to 240 Hz, freelook."
 		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
-	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw, s_objectSlider, s_noFog, s_visibility }) EnableWindow(c, !authentic);
+	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw, s_objectSlider, s_noFog, s_visibility, s_anisotropy }) EnableWindow(c, !authentic);
 }
 
 // The draw distance's slider position as text
@@ -530,7 +537,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 	RegisterClassW(&wc);
 	DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT rect = { 0, 0, px(360), px(436) };
+	RECT rect = { 0, 0, px(360), px(470) };
 	AdjustWindowRect(&rect, style, FALSE);
 	int w = rect.right - rect.left, h = rect.bottom - rect.top;
 	HWND window = CreateWindowW(wc.lpszClassName, L"Jet Set Radio Future", style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
@@ -562,15 +569,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	s_objectsText = control(L"STATIC", nullptr, 0, 258, 273, 86, 20, 0);
 	s_noFog = control(L"BUTTON", L"No fog", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 302, 84, 20, ID_NOFOG);
 	s_visibility = control(L"BUTTON", L"Use visibility list", BS_AUTOCHECKBOX | WS_TABSTOP, 208, 302, 136, 20, ID_VISIBILITY);
-	control(L"STATIC", L"Start in", 0, 16, 333, 100, 20, 0);
-	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 330, 224, 400, ID_START);
-	control(L"STATIC", L"Character", 0, 16, 367, 100, 20, 0);
-	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 364, 224, 300, ID_CHARACTER);
-	s_status = control(L"STATIC", nullptr, 0, 16, 396, 236, 36, 0);
-	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 401, 236, 20, 0);
+	control(L"STATIC", L"Anisotropic filtering", 0, 16, 327, 100, 30, 0);
+	s_anisotropy = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 330, 224, 300, ID_ANISOTROPY);
+	control(L"STATIC", L"Start in", 0, 16, 367, 100, 20, 0);
+	s_start = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 364, 224, 400, ID_START);
+	control(L"STATIC", L"Character", 0, 16, 401, 100, 20, 0);
+	s_character = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 398, 224, 300, ID_CHARACTER);
+	s_status = control(L"STATIC", nullptr, 0, 16, 430, 236, 36, 0);
+	s_progress = control(PROGRESS_CLASSW, nullptr, 0, 16, 435, 236, 20, 0);
 	ShowWindow(s_progress, SW_HIDE);
 	SendMessageW(s_progress, PBM_SETRANGE32, 0, 1000);
-	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 398, 80, 26, ID_PLAY);
+	s_play = control(L"BUTTON", L"Play", BS_DEFPUSHBUTTON | WS_TABSTOP, 264, 432, 80, 26, ID_PLAY);
 	DragAcceptFiles(window, TRUE);
 	ShowReady();
 
@@ -603,6 +612,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	for (int i = 0; i < OBJECTS; i++) if (s_objects[i] == o.objects) objects = i;
 	SendMessageW(s_objectSlider, TBM_SETRANGE, TRUE, MAKELPARAM(0, OBJECTS - 1));
 	SendMessageW(s_objectSlider, TBM_SETPOS, TRUE, objects);
+	int anisotropy = 0;
+	for (int i = 0; i < ANISOTROPIES; i++) {
+		wchar_t text[32];
+		swprintf(text, 32, s_anisotropies[i] == 1 ? L"Off (original)" : L"%dx", s_anisotropies[i]);
+		SendMessageW(s_anisotropy, CB_ADDSTRING, 0, (LPARAM)text);
+		if (s_anisotropies[i] <= o.anisotropy) anisotropy = i;
+	}
+	SendMessageW(s_anisotropy, CB_SETCURSEL, anisotropy, 0);
 	ShowDraw();
 	for (const Start & start : s_starts) SendMessageW(s_start, CB_ADDSTRING, 0, (LPARAM)start.name);
 	for (const wchar_t * name : s_characters) SendMessageW(s_character, CB_ADDSTRING, 0, (LPARAM)name);
