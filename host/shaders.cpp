@@ -423,7 +423,8 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 
 // The key: [0] 1 for register combiners, 0 for texture stages; [1] the alpha test (0 off, else the compare function
 // 1..8); [2] the fog mode (0 off, 1 factor from the vertex, 2 exp, 3 exp2, 4 linear); [3] specular enable;
-// [4..7] per stage: the dimension of the bound texture (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected.
+// [4..7] per stage: the dimension of the bound texture (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected,
+// bit 10 (PIXEL_OPAQUE, from the host) a texture without alpha that the host keeps with it: alpha read as 1.
 // Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG, then 8 x (rgb in, rgb out,
 // alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping.
 // Texture stages: from [8], 4 x (colour op, arg0, arg1, arg2, alpha op, arg0, arg1, arg2, result).
@@ -484,59 +485,11 @@ cbuffer PSC : register(b1) {
 	float4 textureScale[4];  // xy: the coordinates' scale; zw: the blur's step, 0 for none
 	float4 bumpMatrix[4];
 	float4 bumpLuminance[4];
-	float4 sharpen;  // per stage: 1 where the edges are drawn sharp (host/device.cpp, Flat2D)
 };
 SamplerState sampler0 : register(s0);
 SamplerState sampler1 : register(s1);
 SamplerState sampler2 : register(s2);
 SamplerState sampler3 : register(s3);
-
-// Sharp 2D: the four texels the filtering blends at uv; where they make an edge between two colours (premultiplied, so
-// transparent texels are one colour whatever their rgb; the texels in between, its anti-aliasing, on the line between
-// them), the edge is drawn where the filtering has it half way, one pixel wide, each side in its own colour. Elsewhere,
-// and where the texture is not magnified or the mask (host/textures.cpp, HostTextureMask) has a picture, what the
-// filtering gave (filtered).
-float4 SharpView(Texture2D<float> mask, SamplerState s, float2 uv, float4 filtered) {
-	return lerp(filtered, mask.SampleLevel(s, uv, 0) > 0.5 ? float4(0, 1, 0, filtered.a) : float4(1, 0, 0, filtered.a), 0.5);
-}
-
-float4 Sharp(Texture2D t, Texture2D<float> mask, SamplerState s, float2 uv, float4 filtered) {
-	uint width, height;
-	t.GetDimensions(width, height);
-	float2 size = float2(width, height);
-	float2 perPixel = fwidth(uv * size);   // texels a pixel
-	if (max(perPixel.x, perPixel.y) >= 1) return filtered;
-	float4 graphic = mask.GatherRed(s, uv);
-	if (min(min(graphic.x, graphic.y), min(graphic.z, graphic.w)) < 0.5) return filtered;
-	float4 r = t.GatherRed(s, uv), g = t.GatherGreen(s, uv), b = t.GatherBlue(s, uv), a = t.GatherAlpha(s, uv);
-	float4 q[4];   // (u0,v1), (u1,v1), (u1,v0), (u0,v0), premultiplied
-	[unroll] for (int k = 0; k < 4; k++) q[k] = float4(float3(r[k], g[k], b[k]) * a[k], a[k]);
-	// the two texels furthest apart
-	float4 from = q[0], to = q[1];
-	float most = -1;
-	[unroll] for (int i = 0; i < 4; i++) [unroll] for (int j = i + 1; j < 4; j++) {
-		float4 e = q[j] - q[i];
-		float l = dot(e, e);
-		if (l > most) { most = l; from = q[i]; to = q[j]; }
-	}
-	if (most < 0.04) return filtered;   // no edge: under a fifth apart
-	float4 d = to - from;
-	float4 along;
-	[unroll] for (int m = 0; m < 4; m++) {
-		along[m] = saturate(dot(q[m] - from, d) / most);
-		float4 off = q[m] - from - along[m] * d;
-		if (dot(off, off) > 0.04 * most) return filtered;   // a third colour: not an edge between two
-	}
-	float2 f = frac(uv * size - 0.5);
-	float4 weights = float4((1 - f.x) * f.y, f.x * f.y, f.x * (1 - f.y), (1 - f.x) * (1 - f.y));
-	float x = dot(along, weights);
-	// how fast x changes a pixel, for an edge one pixel wide
-	float dx = lerp(along.z - along.w, along.y - along.x, f.y), dy = lerp(along.x - along.w, along.y - along.z, f.x);
-	float slope = length(float2(dx * perPixel.x, dy * perPixel.y));
-	float side = saturate((x - 0.5) / max(slope, 1e-5) + 0.5);
-	float4 p = lerp(from, to, side);
-	return float4(p.rgb / max(p.a, 1e-5), p.a);
-}
 )";
 
 static std::string Register(uint32_t index) {
@@ -792,7 +745,6 @@ std::string PixelSource(const uint32_t * key, size_t) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
 		Add(s, "%s texture%d : register(t%d);\n", type, i, i);
-		Add(s, "Texture2D<float> sharpMask%d : register(t%d);\n", i, 4 + i);
 		// a 2D fetch, blurred where the host asks (textureScale.zw: a small picture of the scene stretched over the
 		// screen, the boost's ghost of the frame before): the middle and two rings of eight bilinear taps, 1.5 and 3
 		// texels out, weighted as a tent
@@ -800,8 +752,6 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			Add(s, "float4 Fetch%d(float2 uv) {\n"
 			       "\tfloat2 step = textureScale[%d].zw;\n"
 			       "\tfloat4 sum = texture%d.Sample(sampler%d, uv);\n"
-			       "\tif (sharpen[%d] == 2) return SharpView(sharpMask%d, sampler%d, uv, sum);\n"
-			       "\tif (sharpen[%d] != 0) return Sharp(texture%d, sharpMask%d, sampler%d, uv, sum);\n"
 			       "\tif (step.x == 0) return sum;\n"
 			       "\tsum *= 4;\n"
 			       "\t[unroll] for (int k = 0; k < 8; k++) {\n"
@@ -810,7 +760,14 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			       "\t\tsum += texture%d.SampleLevel(sampler%d, uv + float2(cos(b), sin(b)) * step * 3.0, 0);\n"
 			       "\t}\n"
 			       "\treturn sum / 28;\n"
-			       "}\n", i, i, i, i, i, i, i, i, i, i, i, i, i, i, i);
+			       "}\n", i, i, i, i, i, i, i, i);
+		// a texture without alpha (PIXEL_OPAQUE: the boost's R5G6B5 pictures of the scene, kept by the host with the
+		// alpha its draws wrote) reads alpha 1
+		if (dimension != 3 && dimension != 6 && (key[4 + i] & PIXEL_OPAQUE)) {
+			std::string from = "float4 Fetch" + std::to_string(i) + "(float2 uv) {";
+			s.replace(s.rfind(from), from.size(), "float4 FetchRaw" + std::to_string(i) + "(float2 uv) {");
+			Add(s, "float4 Fetch%d(float2 uv) { return float4(FetchRaw%d(uv).rgb, 1); }\n", i, i);
+		}
 	}
 	s += "float4 main(V2P i) : SV_Target {\n\tfloat4 zero = 0, v0 = i.d0, v1 = i.d1;\n";
 	switch (key[2]) {
