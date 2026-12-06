@@ -137,7 +137,9 @@ static void Scripted(XPad & pad) {
 		double held = 0.1;
 		if (sscanf(p, "%15[a-z]@%15[p0-9.]+%lf", name, time, &held) < 2) continue;
 		double at = HostTestTime(time);
-		if (now < at || now > at + held) continue;
+		// down from at until at + held, not at it, so that a press is as long at every update rate (the clock's steps are
+		// sums of 1/60 or 1/240: within a millionth)
+		if (now + 1e-6 < at || now + 1e-6 >= at + held) continue;
 		static const char * analog[8] = { "a", "b", "x", "y", "black", "white", "lt", "rt" };
 		for (int i = 0; i < 8; i++)
 			if (!strcmp(name, analog[i])) pad.analog[i] = 255;

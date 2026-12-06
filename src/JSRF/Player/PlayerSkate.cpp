@@ -210,7 +210,16 @@ void CPlayer::ApproachTargetSpeed() {
 			step = step * this->params->dashAccelScale;
 		}
 	}
-	float speed = step * g_playerStep + this->speedForwards;
+	// step is a share of what is left to target a frame: at the tick rate the share compounds (PlayerApproach), or four
+	// ticks of a quarter make less way than the Xbox's one frame
+	float move = step * g_playerStep;
+	if (g_playerStep != 1.0f && target != this->speedForwards) {
+		float k = step / (target - this->speedForwards);
+		if (k > 0.0f && k < 1.0f) {
+			move = (target - this->speedForwards) * PlayerApproach(k);
+		}
+	}
+	float speed = move + this->speedForwards;
 	this->speedForwards = speed;
 	if (target == 0.0f) {
 		if ((speed < 0.0f ? -speed : speed) < MOVEROW(this)->skateAccel) {
