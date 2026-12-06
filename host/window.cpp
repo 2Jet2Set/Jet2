@@ -4,6 +4,7 @@
 #include <string.h>
 #include <algorithm>
 #include <vector>
+#include <string>
 #include "host.h"
 
 HostOptions g_options;
@@ -276,6 +277,99 @@ extern "C" void HostToggleFullscreen() {
 extern "C" int HostDisplayWidth() { return g_options.width; }
 extern "C" int HostDisplayHeight() { return g_options.height; }
 extern "C" int HostIsFullscreen() { return g_options.fullscreen ? 1 : 0; }
+
+// One "key=value" of jsrf.ini set, the other lines kept as they are.
+static void SetIniValue(const char * key, int value) {
+	const char * path = IniPath();
+	std::vector<std::string> lines;
+	if (FILE * input = fopen(path, "r")) {
+		char line[256];
+		while (fgets(line, sizeof line, input)) lines.push_back(line);
+		fclose(input);
+	}
+	char wanted[64], written[64];
+	snprintf(wanted, sizeof wanted, "%s=", key);
+	snprintf(written, sizeof written, "%s=%d\n", key, value);
+	bool found = false;
+	for (std::string & line : lines) {
+		if (!line.compare(0, strlen(wanted), wanted)) line = written, found = true;
+	}
+	if (!found) {
+		if (!lines.empty() && lines.back().back() != '\n') lines.back() += '\n';
+		lines.push_back(written);
+	}
+	if (FILE * output = fopen(path, "w")) {
+		for (const std::string & line : lines) fputs(line.c_str(), output);
+		fclose(output);
+	}
+}
+
+// The graphics settings on the pause screen's settings (src/JSRF/Menu/PauseSettings.cpp), as the launcher offers them:
+// 0 update rate, 1 draw distance, 2 object draw distance, 3 visibility list, 4 fog, 5 anisotropic filtering. Each takes effect at once
+// and is written to jsrf.ini. Authentic fixes them all.
+static const int s_draws[] = { 5000, 10000, 15000, 22000 };
+static const int s_objects[] = { 500, 1000, 2500, 5000, 10000, 22000 };
+
+template <size_t N> static int Step(const int (&list)[N], int value, int direction) {
+	int at = 0;
+	for (int i = 0; i < (int)N; i++) if (list[i] <= value) at = i;
+	at = std::clamp(at + direction, 0, (int)N - 1);
+	return list[at];
+}
+
+void HostSetTickRate(int rate);   // host/device.cpp
+int HostPendingTickRate();
+
+extern "C" void HostGraphicsChange(int item, int direction) {
+	ReadOptions();
+	if (g_options.authentic) return;
+	switch (item) {
+	case 0: {
+		static const int rates[] = { 60, 120, 240 };
+		int rate = Step(rates, g_options.logic, direction);
+		HostSetTickRate(rate);
+		SetIniValue("logic", rate);
+		break;
+	}
+	case 1:
+		g_options.drawDistance = Step(s_draws, g_options.drawDistance, direction);
+		SetIniValue("farplane", g_options.drawDistance);
+		break;
+	case 2:
+		g_options.objectDistance = Step(s_objects, g_options.objectDistance, direction);
+		SetIniValue("objectdistance", g_options.objectDistance);
+		break;
+	case 3:
+		g_options.visibilityList = !g_options.visibilityList;
+		SetIniValue("visibilitylist", g_options.visibilityList);
+		break;
+	case 4:
+		g_options.noFog = !g_options.noFog;
+		SetIniValue("nofog", g_options.noFog);
+		break;
+	case 5:
+		g_options.anisotropy = g_options.anisotropy > 1 ? 1 : 16;
+		SetIniValue("anisotropy", g_options.anisotropy);
+		break;
+	}
+}
+
+extern "C" void HostGraphicsText(int item, char * text, int size) {
+	ReadOptions();
+	if (g_options.authentic) {
+		snprintf(text, size, "Authentic");
+		return;
+	}
+	switch (item) {
+	case 0: snprintf(text, size, "%d Hz", HostPendingTickRate()); break;
+	case 1: snprintf(text, size, g_options.drawDistance == 5000 ? "%d (original)" : "%d", g_options.drawDistance); break;
+	case 2: snprintf(text, size, g_options.objectDistance == 500 ? "%d (original)" : "%d", g_options.objectDistance); break;
+	case 3: snprintf(text, size, g_options.visibilityList ? "On" : "Off"); break;
+	case 4: snprintf(text, size, g_options.noFog ? "Off" : "On"); break;
+	case 5: snprintf(text, size, g_options.anisotropy > 1 ? "16x" : "Off"); break;
+	default: text[0] = 0;
+	}
+}
 
 void HostPumpMessages() {
 	MSG message;

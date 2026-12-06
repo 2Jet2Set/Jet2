@@ -215,6 +215,62 @@ static void Record(const XPad & pad) {
 	}
 }
 
+// JSRF_PADREC=file: the first pad's whole state (buttons, the analog buttons and triggers, the sticks' exact values)
+// each time it changes after play begins, a line "seconds-since-play buttons a0..a7 lx ly rx ry". JSRF_PADPLAY=file
+// replays one: at each read the pad is the last state recorded at or before that time of play, so a run at any update
+// rate gets the same input as the one recorded (tools/capture.py).
+static double PlaySeconds() {
+	double start = HostTestTime("p0");
+	return start > 1e29 ? -1 : HostGameSeconds() - start;
+}
+
+static void PadRecord(const XPad & pad) {
+	static const char * path = getenv("JSRF_PADREC");
+	static FILE * file = path ? fopen(path, "w") : nullptr;
+	static XPad last;
+	static bool any;
+	double t = PlaySeconds();
+	if (!file || t < 0 || (any && !memcmp(&pad, &last, sizeof pad))) return;
+	any = true;
+	last = pad;
+	fprintf(file, "%.6f %u", t, pad.buttons);
+	for (int i = 0; i < 8; i++) fprintf(file, " %u", pad.analog[i]);
+	fprintf(file, " %d %d %d %d\n", pad.lx, pad.ly, pad.rx, pad.ry);
+	fflush(file);
+}
+
+static void PadPlay(XPad & pad) {
+	struct Entry { double t; XPad pad; };
+	static const char * path = getenv("JSRF_PADPLAY");
+	static Entry * entries;
+	static size_t count, at;
+	static bool loaded;
+	if (!path) return;
+	if (!loaded) {
+		loaded = true;
+		if (FILE * file = fopen(path, "r")) {
+			size_t room = 0;
+			Entry e = {};
+			unsigned b, a[8];
+			int lx, ly, rx, ry;
+			while (fscanf(file, "%lf %u %u %u %u %u %u %u %u %u %d %d %d %d", &e.t, &b, &a[0], &a[1], &a[2], &a[3], &a[4],
+			              &a[5], &a[6], &a[7], &lx, &ly, &rx, &ry) == 14) {
+				e.pad.buttons = (WORD)b;
+				for (int i = 0; i < 8; i++) e.pad.analog[i] = (BYTE)a[i];
+				e.pad.lx = (SHORT)lx, e.pad.ly = (SHORT)ly, e.pad.rx = (SHORT)rx, e.pad.ry = (SHORT)ry;
+				if (count == room) entries = (Entry *)realloc(entries, (room = room ? room * 2 : 1024) * sizeof *entries);
+				entries[count++] = e;
+			}
+			fclose(file);
+			HostLog("padplay: %u states from %s", (unsigned)count, path);
+		}
+	}
+	double t = PlaySeconds();
+	if (t < 0 || !count || t + 1e-6 < entries[0].t) return;
+	while (at + 1 < count && entries[at + 1].t <= t + 1e-6) at++;
+	pad = entries[at].pad;
+}
+
 static DWORD PadState(HANDLE device, XPadState * out) {
 	DWORD port = (DWORD)device - 1;
 	if (port > 3) return ERROR_DEVICE_NOT_CONNECTED;
@@ -240,7 +296,9 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 	if (port == 0) {
 		Keyboard(pad);
 		Scripted(pad);
+		PadPlay(pad);
 		Record(pad);
+		PadRecord(pad);
 	}
 	static XPad last[4];
 	static DWORD packet[4];

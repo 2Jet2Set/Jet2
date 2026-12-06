@@ -85,6 +85,7 @@ static void Check(HRESULT hr, const char * what) {
 	if (FAILED(hr)) HostFatal("%s failed: %08lx", what, hr);
 }
 
+extern "C" int HostPlayerState(float * f, int * i);   // x64/edits.py
 extern "C" void * HostWatchAlloc(SIZE_T bytes);   // host/watch.cpp
 extern "C" bool HostWatchFree(void * base);
 void HostWatchFrame();
@@ -578,6 +579,14 @@ static void ReportFrameEnd(ID3D11Texture2D * texture) {
 	        g_options.width, g_options.height, g_options.fullscreen ? " fullscreen" : "", g_options.widescreen, s_wideScale,
 	        g_options.logic);
 	fprintf(s_report, "in play (the HUD keeps to the edges): %s\n", s_menu ? "no, 2D stays 4:3" : "yes");
+	{
+		// where the first player is: tools/test.py --at puts a test there
+		float f[5];
+		int i[5];
+		if (HostPlayerState(f, i))
+			fprintf(s_report, "player %.2f %.2f %.2f angle %d (tools/test.py --at %.2f,%.2f,%.2f,%d)\n", f[0], f[1], f[2], i[1],
+			        f[0], f[1], f[2], i[1]);
+	}
 	fprintf(s_report, "\n-- the last lines logged\n");
 	HostRecentLog(s_report);
 	fprintf(s_report, "\n-- the draws of frame %ld: place, x and y on the 640x480 picture (-1: 3D, not placed)\n", s_reportFrame);
@@ -748,6 +757,25 @@ static double s_playStart = -1;   // the game's clock when play first began (Hos
 static const bool s_fast = getenv("JSRF_FAST") && atoi(getenv("JSRF_FAST"));
 
 double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
+
+static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last one
+
+// The update rate changed in play (the pause screen's settings, host/window.cpp): taken at the end of a 60 Hz frame,
+// with the tick count scaled so the game's clock (HostGameSeconds) goes on from where it was.
+static int s_newTickRate;
+void HostSetTickRate(int rate) { s_newTickRate = rate; }
+int HostPendingTickRate() { return s_newTickRate ? s_newTickRate : g_options.logic; }
+static void ApplyTickRate() {
+	int per = g_options.logic / 60;
+	if (!s_newTickRate || s_ticks % per) return;
+	if (s_newTickRate != g_options.logic) {
+		s_ticks = s_ticks / per * (s_newTickRate / 60);
+		g_options.logic = s_newTickRate;
+		s_next = Seconds();
+		HostLog("update rate %d Hz", g_options.logic);
+	}
+	s_newTickRate = 0;
+}
 extern "C" int HostFast(void) { return s_fast; }
 
 // The time a test names, as the game's clock: "12" or "p3" (three seconds after play begins). Not yet: a huge time.
@@ -758,7 +786,6 @@ double HostTestTime(const char * text) {
 
 // JSRF_TRACE=1: trace.txt has the first player's state (src/JSRF/Event/HostGlue.cpp) at the end of each 60 Hz frame
 // from play on, numbered from the start of play, to compare the builds and the update rates frame by frame
-extern "C" int HostPlayerState(float * f, int * i);
 static void Trace(unsigned long ticks) {
 	static FILE * file = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")) ? fopen("trace.txt", "w") : nullptr;
 	int per = g_options.logic / 60;
@@ -771,10 +798,22 @@ static void Trace(unsigned long ticks) {
 	        i[2], i[3], (unsigned)i[4]);
 }
 
-extern "C" void HostPlayerCans(int n);
+extern "C" int HostPlayerCans(int n);
+extern "C" int HostPlayerPlace(const float * at, int angleY);
 static void TestFrame() {
+	// JSRF_CANS=n: the first player starts play with n cans, once (kept topped up, the HUD's can popped up at each refill)
 	static const int cans = getenv("JSRF_CANS") ? atoi(getenv("JSRF_CANS")) : 0;
-	if (cans) HostPlayerCans(cans);
+	static bool cansGiven;
+	if (cans && !cansGiven && !s_menu) cansGiven = HostPlayerCans(cans) != 0;
+	// JSRF_AT=x,y,z,angle: the first player put there once play begins (a report's "player" line, tools/test.py --at)
+	static const char * at = getenv("JSRF_AT");
+	static bool placed;
+	if (at && !placed && s_playStart >= 0) {
+		float f[3] = {};
+		int angle = 0;
+		sscanf(at, "%f,%f,%f,%d", &f[0], &f[1], &f[2], &angle);
+		placed = HostPlayerPlace(f, angle) != 0;
+	}
 	if (s_playStart < 0 && !s_menu) {
 		// at the end of a 60 Hz frame, so that a test's times are on the same ticks at every update rate
 		unsigned long per = g_options.logic / 60;
@@ -799,7 +838,6 @@ static void TestFrame() {
 	}
 }
 
-static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last
 
 // Whether the game should run this tick's logic without drawing it: when the frames fall more than a tick behind (the
 // GPU or the draws cannot keep up with the tick rate), the logic keeps to its clock and frames are left out instead,
@@ -812,6 +850,7 @@ extern "C" int HostSkipDraw(void) {
 	Trace(s_ticks);   // the state after the ticks done
 	s_ticks++;
 	s_ticked = true;
+	ApplyTickRate();
 	if (!s_device || s_fast || g_options.authentic) return 0;
 	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
 	if (now > s_next + period && skipped + 1 < g_options.logic / 30) {
@@ -1003,6 +1042,18 @@ static void ApplyDisplaySettings() {
 	UpdateBackBufferSize();
 	ForgetTargets(s_backSurface->Data);
 	ForgetTargets(s_frontSurface->Data);
+	// the depth buffers are kept by size and the pictures of the scene (the boost's, character select's) are sized by
+	// the window: let them all go, to be made again at the new size; kept, each resolution tried added its own, and
+	// going through the list in the pause screen's settings ran the graphics card out of memory ("map failed")
+	for (auto & depth : s_depthTargets) {
+		if (depth.second->depth) depth.second->depth->Release();
+		if (depth.second->texture) depth.second->texture->Release();
+		delete depth.second;
+	}
+	s_depthTargets.clear();
+	std::vector<DWORD> scenes;
+	for (auto & target : s_colourTargets) if (s_sceneTargets.count(target.first)) scenes.push_back(target.first);
+	for (DWORD data : scenes) ForgetTargets(data);
 	ResizeSwapBuffers();
 	HostSaveDisplayOptions();
 	HostLog("display %dx%d%s", g_options.width, g_options.height, g_options.fullscreen ? ", fullscreen" : "");
@@ -1596,7 +1647,14 @@ static ID3DBlob * Compile(const std::string & source, const char * profile) {
 	return code;
 }
 
-// Shaders compile on worker threads, so a new one never holds up a frame: until it is ready its draws are skipped.
+// Whether a shader is compiled already in shaders\ (a read of it is quick enough for the frame it is first drawn in).
+static bool Cached(const std::string & source, const char * profile) {
+	return GetFileAttributesW(CachePath(source, profile).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+// Shaders compile on worker threads, so a new one never holds up a frame: until it is ready its draws are skipped. One
+// compiled before (in shaders\) is loaded at once instead, and its first draw is not lost: the boost's first frame
+// lays the scene over the screen with a shader of its own, and skipping that draw left the frame black.
 // The device is free threaded; the maps are shared under s_shaderLock.
 static SRWLOCK s_shaderLock = SRWLOCK_INIT;
 static std::unordered_map<std::string, VertexVariant> s_vertexShaders;
@@ -1645,7 +1703,7 @@ static VertexVariant VertexShaderFor(const std::string & key, uint16_t attribute
 	s_vertexShaders[key];
 	std::string source = program ? ProgramVertexSource(program->program.data(), (UINT)program->program.size() / 4, attributes)
 	                             : FixedVertexSource(fixed, attributes);
-	QueueCompile([key, source, attributes] {
+	auto job = [key, source, attributes] {
 		ID3DBlob * code = Compile(source, "vs_5_0");
 		if (!code) return;
 		VertexVariant v;
@@ -1662,9 +1720,18 @@ static VertexVariant VertexShaderFor(const std::string & key, uint16_t attribute
 		AcquireSRWLockExclusive(&s_shaderLock);
 		s_vertexShaders[key] = v;
 		ReleaseSRWLockExclusive(&s_shaderLock);
-	});
+	};
+	if (!Cached(source, "vs_5_0")) {
+		QueueCompile(std::move(job));
+		ReleaseSRWLockExclusive(&s_shaderLock);
+		return {};
+	}
 	ReleaseSRWLockExclusive(&s_shaderLock);
-	return {};
+	job();
+	AcquireSRWLockShared(&s_shaderLock);
+	VertexVariant v = s_vertexShaders[key];
+	ReleaseSRWLockShared(&s_shaderLock);
+	return v;
 }
 
 static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
@@ -1679,7 +1746,7 @@ static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
 	}
 	s_pixelShaders[name] = nullptr;
 	std::string source = PixelSource(key, PIXEL_KEY_SIZE);
-	QueueCompile([name = name, source] {
+	auto job = [name = name, source] {
 		ID3DBlob * code = Compile(source, "ps_5_0");
 		if (!code) return;
 		ID3D11PixelShader * shader = nullptr;
@@ -1688,9 +1755,18 @@ static ID3D11PixelShader * PixelShaderFor(const uint32_t * key) {
 		AcquireSRWLockExclusive(&s_shaderLock);
 		s_pixelShaders[name] = shader;
 		ReleaseSRWLockExclusive(&s_shaderLock);
-	});
+	};
+	if (!Cached(source, "ps_5_0")) {
+		QueueCompile(std::move(job));
+		ReleaseSRWLockExclusive(&s_shaderLock);
+		return nullptr;
+	}
 	ReleaseSRWLockExclusive(&s_shaderLock);
-	return nullptr;
+	job();
+	AcquireSRWLockShared(&s_shaderLock);
+	ID3D11PixelShader * shader = s_pixelShaders[name];
+	ReleaseSRWLockShared(&s_shaderLock);
+	return shader;
 }
 
 // ---- buffers ------------------------------------------------------------------------------------------------------
@@ -1715,7 +1791,13 @@ struct Ring {
 			map = D3D11_MAP_WRITE_DISCARD;
 		}
 		D3D11_MAPPED_SUBRESOURCE mapped;
-		Check(s_context->Map(buffer, 0, map, 0, &mapped), "map");
+		// a failed map (out of memory) loses the one draw, not the game
+		HRESULT hr = s_context->Map(buffer, 0, map, 0, &mapped);
+		if (FAILED(hr)) {
+			static int logged;
+			if (logged++ < 5) HostLog("map failed: %08lx", (unsigned long)hr);
+			return nullptr;
+		}
 		position = start + bytes;
 		offset = start;
 		return (BYTE *)mapped.pData + start;
@@ -1887,6 +1969,11 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 		memset(&desc, 0, sizeof desc);
 		desc.DepthEnable = hasDepth && rs[RS_ZENABLE] != 0;
 		desc.DepthWriteMask = rs[RS_ZWRITEENABLE] ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+		// an additive draw (blended onto the screen with ONE) adds light and hides nothing, so it leaves the depth as it
+		// is: Skyscraper District's searchlight beams are drawn so with z write on, before the chain-link floor and the
+		// buildings behind them, which then failed the depth test and were missing wherever a beam was in front
+		if (!g_options.authentic && rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 1 /* D3DBLEND_ONE */)
+			desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
 		desc.DepthFunc = Compare(rs[RS_ZFUNC]);
 		desc.StencilEnable = hasDepth && rs[RS_STENCILENABLE] != 0;
 		desc.StencilReadMask = (UINT8)rs[RS_STENCILMASK];
@@ -2147,6 +2234,12 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	for (int i = 0; i < 4; i++) r.views[i] = views[i];
 	r.viewport = { 0, 0, (float)b.colour->hostWidth, (float)b.colour->hostHeight, 0, 1 };
 	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
+	// a picture of the scene drawn in a corner of its texture (character select's second view: 256x256 of a 512x512,
+	// laid in a panel as a 4:3 picture is) is not widened: narrowed about the texture's middle, the scene moved right
+	// inside its corner and left a black wedge down the panel's left side
+	if (b.colour != ColourTarget(s_backSurface) && s_sceneTargets.count(s_renderTarget->Data) &&
+	    (s_viewport.X != 0 || s_viewport.Y != 0 || s_viewport.Width < b.colour->width || s_viewport.Height < b.colour->height))
+		wide = 1.0f;
 	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
 	float shift = wide < 1.0f && place == PLACE_LEFT ? wide - 1 : wide < 1.0f && place == PLACE_RIGHT ? 1 - wide : 0;
 	// a bar: one column of pixels of the picture, a few in from its edge on that side (the outermost are often a darker
@@ -2440,9 +2533,14 @@ extern "C" int HostHudSide(void);   // src/JSRF/Event/HostGlue.cpp
 // How far text at x on the 640x480 picture moves, handed to the text renderer by a part of the HUD (the renderer draws
 // it later, in the middle, with all the text): as far as the part's own pictures, on the picture before it is
 // narrowed. 0 for any other text.
+// HostForceHudSide(1 or -1): what is drawn until HostForceHudSide(0) goes to that side, in play or not (the hold-start-
+// to-skip prompt, src/JSRF/Event/ActMan.cpp, in the bottom right corner of the window in event scenes)
+static int s_forcedSide;
+extern "C" void HostForceHudSide(int side) { s_forcedSide = side; }
+
 extern "C" float HostHudTextShift(float x) {
-	if (s_menu || s_wideScale >= 1.0f || !ColourTarget(s_renderTarget)->wide) return 0;
-	int side = HostHudSide();
+	if ((s_menu && !s_forcedSide) || s_wideScale >= 1.0f || !ColourTarget(s_renderTarget)->wide) return 0;
+	int side = s_forcedSide ? s_forcedSide : HostHudSide();
 	if (side == 2) side = x < 320 ? -1 : 1;
 	return side * 320.0f * (1 - s_wideScale) / s_wideScale;
 }
@@ -2450,7 +2548,7 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeLow = s_placeHigh = s_placeTop = s_placeBottom = -1;
 	if (s_wideScale >= 1.0f || !count || !ColourTarget(s_renderTarget)->wide) return PLACE_MIDDLE;
 	// the HUD keeps to its side, the rest is looked at only for a few quads: those across the screen may be stretched
-	int hud = s_menu ? 0 : HostHudSide();
+	int hud = s_forcedSide ? s_forcedSide : s_menu ? 0 : HostHudSide();
 	if (hud == -1 || hud == 1) return hud < 0 ? PLACE_LEFT : PLACE_RIGHT;
 	if (!hud && count > 24) return PLACE_MIDDLE;   // a few quads: the bars of an event scene are two in one draw
 	UINT floats = 0;
@@ -2528,6 +2626,9 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	// of the two pictures of the stage then stood out past the panels as black boxes) or a quad in a smaller viewport
 	// (the shadows in those pictures) keeps its proportions
 	bool fullView = s_viewport.X == 0 && s_viewport.Y == 0 && s_viewport.Width >= target.width && s_viewport.Height >= target.height;
+	// a lit mesh over the whole screen in a menu (character select's grey backdrop) keeps its proportions in the middle
+	// and its edge colour is drawn out over the bars, so the window is grey to its edges and not black at the sides
+	if (!t && whole && fullView && s_menu && !transformed && D3D__RenderState[RS_LIGHTING]) return PLACE_EXTEND;
 	if (!t) return across && fullView && (transformed || !D3D__RenderState[RS_LIGHTING]) ? PLACE_STRETCH : PLACE_MIDDLE;
 	// the picture of the scene on any stage: the boost's ghost of the frame before is on stage 1, under its ripples
 	bool scene = false;
@@ -2565,12 +2666,14 @@ static void Execute(const DrawRecord & r, const float * vertices, const uint32_t
 	UINT stride = r.stride, offset = 0;
 	if (stride) {
 		void * out = s_vertexRing.Take(r.vertexCount * stride, 16, offset);
+		if (!out) return;
 		memcpy(out, vertices, r.vertexCount * stride);
 		s_vertexRing.Done();
 		s_context->IASetVertexBuffers(0, 1, &s_vertexRing.buffer, &stride, &offset);
 	}
 	UINT indexOffset;
 	void * i = s_indexRing.Take(indexCount * 4, 4, indexOffset);
+	if (!i) return;
 	memcpy(i, indices, (size_t)indexCount * 4);
 	s_indexRing.Done();
 	s_context->IASetIndexBuffer(s_indexRing.buffer, DXGI_FORMAT_R32_UINT, indexOffset);

@@ -30,6 +30,11 @@ int getSomeUnknownAllocated_0x6Field();
 void setMusic(int id, UINT mode);
 void OpenTitleSettingsShortcut();
 void DrawTitleSettingsOverlay();
+// port: the pause screen's settings (Menu/PauseSettings.cpp), on Y here too: the same menu in both places
+BOOL PauseSettingsOpen();
+void PauseSettingsShow();
+BOOL PauseSettingsInput();
+void PauseSettingsOverlay();
 
 // Exec and draw methods of CTitleScreen by state (the tables are in .data in
 // front of the vectors below; entry 8 is a method with no code, folded into
@@ -212,9 +217,18 @@ void CTitleScreen::RunTitleMenu() {
 	this->menuFrames++;
 	if (g_lpActMan->GetAction(eACTID_ROBOYMENUFULL) != NULL) return;
 	UINT confirmMask = 5;   // A or start, as for the other entries
+	// port: Y (or back) opens the settings, the pause screen's; while they are open they take the pad, and the title
+	// waits (it would go back to its demo after ten seconds)
+	if (PauseSettingsInput()) {
+		this->stateFrames = 0;
+		this->lastDirection = 0;
+		return;
+	}
 	for (UINT i = 0; i < 4; i++) {
-		if (g_inputs[i].pressedButtonMask & 0x200) {
-			OpenTitleSettingsShortcut();
+		if (g_inputs[i].pressedButtonMask & (0x40 | 0x200)) {
+			g_activeController_MAYBE = i;
+			PauseSettingsShow();
+			this->stateFrames = 0;
 			this->lastDirection = 0;
 			return;
 		}
@@ -277,7 +291,7 @@ void CTitleScreen::RunTitleMenu() {
 down:
 		if (this->lastDirection != 2 || ++this->directionFrames > 10) {
 			this->menuCursor++;
-			if (this->menuCursor >= 4) {
+			if (this->menuCursor >= 3) {
 				this->menuCursor = 0;
 			}
 			if (this->saveExists == 0 && this->menuCursor == 1) {
@@ -293,7 +307,7 @@ up:
 		if (this->lastDirection != 1 || ++this->directionFrames > 10) {
 			this->menuCursor--;
 			if (this->menuCursor < 0) {
-				this->menuCursor = 3;
+				this->menuCursor = 2;
 			}
 			if (this->saveExists == 0 && this->menuCursor == 1) {
 				this->menuCursor = 0;
@@ -383,6 +397,11 @@ void CTitleScreen::DrawMenuScreen() {
 		DrawTitleSettingsOverlay();
 		return;
 	}
+	// port: the settings in place of the logo and the menu while open; the menu draws the "Y  Settings" hint otherwise
+	if (PauseSettingsOpen()) {
+		PauseSettingsOverlay();
+		return;
+	}
 	this->titleSprites->sprites[3]->Draw(*this->animation, (float)(*this->animation)->frames - 1.0f);
 	this->DrawMenuItems();
 }
@@ -419,8 +438,8 @@ void CTitleScreen::DrawMenuItems() {
 	this->titleSprites->sprites[4]->Draw(NULL, 0);
 	this->titleSprites->sprites[5]->Draw(NULL, 0);
 	this->titleSprites->sprites[6]->Draw(NULL, 0);
-	// port: the fourth entry, Settings, opens the options page (RoboyMenuInput.cpp)
-	drawText(494.0f, 420.0f, 1.1f, this->menuCursor == 3 ? 0xFFFFA000 : 0xFFFFFFFF, 0.6f, 0.6f, "Settings");
+	// port: Y opens the settings (RoboyMenuInput.cpp), as the hint in the bottom left corner says, as on the pause screen
+	PauseSettingsOverlay();   // the hint, while the settings are closed
 }
 
 // Address: 0x0007D970

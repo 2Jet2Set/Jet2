@@ -228,6 +228,15 @@ HOOKS = {
         ('		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {',
          '		if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
     ],
+    # A glyph's rows of the font page half a texel inside its cell (src/JSRF/Hud/CTextRenderer.cpp has the same): the
+    # cells touch and text is filtered, so the top row of pixels read half of the last row of the cell above, a line
+    # over the s of "Immortals" (the bottom of the g above it on the page).
+    'JSRF/Hud/CTextRenderer.cpp': [
+        ('''			glyph->v0 = row * g_fontSheets[1].dv;
+			glyph->v1 = glyph->v0 + g_fontSheets[1].dv;''',
+         '''			glyph->v0 = row * g_fontSheets[1].dv + 0.5f / g_fontSheets[1].textureWidth;
+			glyph->v1 = row * g_fontSheets[1].dv + g_fontSheets[1].dv - 0.5f / g_fontSheets[1].textureWidth;'''),
+    ],
     'JSRF/Hud/CTextBox.cpp': [
         ('''		if (this->canSkip != 0
 			&& ((g_inputs[0].pressedButtonMask & 4)''', '''		if (this->canSkip != 0
@@ -413,10 +422,31 @@ extern "C" int HostPlayerState(float * f, int * i) {
 	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
-// JSRF_CANS=n (host/device.cpp): the first player's cans kept at n, so that a test can boost
-extern "C" void HostPlayerCans(int n) {
+// JSRF_CANS=n (host/device.cpp): the first player starts with n cans, so that a test can boost; 0 while there is no
+// player yet
+extern "C" int HostPlayerCans(int n) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
-	if (p && p->cans < n) p->cans = n;
+	if (!p) return 0;
+	if (p->cans < n) p->cans = n;
+	return 1;
+}
+// JSRF_AT=x,y,z,angle (host/device.cpp): the first player put there once play begins, facing that way (angleY, as a
+// report's "player" line gives it), so that a test stands where a report was taken; 0 while there is no player yet
+#include "../Event/PlayerCamera.hpp"
+extern "C" int HostPlayerPlace(const float * at, int angleY) {
+	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
+	if (!p) return 0;
+	p->position.x = p->lastPosition.x = at[0];
+	p->position.y = p->lastPosition.y = at[1];
+	p->position.z = p->lastPosition.z = at[2];
+	p->angleY = (UINT)angleY;
+	p->speedForwards = 0.0f;
+	// and its camera behind it, as after a respawn, where the mission's start had put it
+	if (PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(p->cameraActID)) {
+		camera->PlaceBehindPlayer(&camera->pos, &camera->target);
+		camera->hasKeptYaw = 0;
+	}
+	return 1;
 }
 ''')],
 }
