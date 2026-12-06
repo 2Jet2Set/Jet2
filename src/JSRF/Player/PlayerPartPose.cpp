@@ -383,13 +383,11 @@ void CPlayer::PoseHandplantHold() {
 	this->animationFlags = 0;
 }
 
-// The two stores common to both outcomes of addModOrClamp are written in each
-// arm (the failing arm first, as an early return) in the reverse of the order
-// they appear in the binary: VC7 hoists the common pair above the branch and
-// emits it reversed, and pops edi before it.
+// Each outcome sets all of its fields: VC7 hoists the pair common to both
+// outcomes of addModOrClamp above the branch, emits it reversed, and pops edi
+// before it.
 // Address: 0x0009DBD0
 // Status: matching
-// Quality: stand-in (the common stores duplicated into each arm only to order them)
 void CPlayer::PlayOneShotAnimation() {
 	if (this->eventPose != 0) {
 		float * frame = &this->eventFrame;
@@ -397,11 +395,11 @@ void CPlayer::PlayOneShotAnimation() {
 		if (addModOrClamp(this->eventPose, frame, 0.5f * g_playerStep, TRUE) == 0) {
 			this->poseAnimation = -1;
 			this->animationFlags = 0;
-			return;
+		} else {
+			this->poseAnimation = -1;
+			this->animationFlags = 0;
+			this->animationDone = 1;
 		}
-		this->poseAnimation = -1;
-		this->animationFlags = 0;
-		this->animationDone = 1;
 	} else {
 		this->poseAnimation = -1;
 		this->animationFlags = 0;

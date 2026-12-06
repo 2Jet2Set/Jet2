@@ -2406,11 +2406,10 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 
 // Address: 0x0007F340
 // Status: matching
-// Quality: stand-in (the sum zeroed through DWORD casts)
 // The if/else with the zero case last gives the original's test (jbe) and
-// frame. The sum is zeroed through integer stores (the original stores edx,
-// the zero of the count test, and loads sum.y back onto the FPU; float zeros
-// or memset give fld 0.0 or a second zero register), and copied to out per
+// frame. The sum is cleared with vZero (the original stores edx, the zero of
+// the count test, and loads sum.y back onto the FPU; float zeros or memset
+// give fld 0.0 or a second zero register), and copied to out per
 // component (sum.x and sum.y stay on the FPU). The y product in parentheses
 // makes the remainder loop load depth before normal.y as
 // the original does: VC7 orders commutative operands by tree weight, not by
@@ -2419,9 +2418,7 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 void CPlayer::SumPushes(D3DVECTOR * out, CollisionContact * contacts, UINT count) {
 	if (count > 0) {
 		D3DVECTOR sum;
-		*(DWORD *)&sum.x = 0;
-		*(DWORD *)&sum.y = 0;
-		*(DWORD *)&sum.z = 0;
+		vZero(&sum);
 		for (UINT i = 0; i < count; i++) {
 			sum.x += contacts[i].plane.normal.x * contacts[i].depth;
 			sum.y += (contacts[i].plane.normal.y * contacts[i].depth);
