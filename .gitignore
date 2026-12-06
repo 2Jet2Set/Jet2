@@ -17,3 +17,5 @@ __pycache__/
 /jsrf_x86.exe
 /jsrf_x86.pdb
 /profile.txt
+texdump/
+/hd/

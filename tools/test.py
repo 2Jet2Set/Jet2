@@ -87,7 +87,7 @@ def run(where, out, a):
     took = time.time() - start
     shots = sorted(out.glob('shot*.bmp'))
     if shots:
-        subprocess.run([sys.executable, str(ROOT / 'tools' / 'shots.py'), str(out)], capture_output=True)
+        subprocess.run([sys.executable, str(ROOT / 'tools' / 'shots.py'), str(out)] + (['--full'] if a.full_shots else []), capture_output=True)
         for s in shots:
             s.unlink()
     return code, took, (out / 'out.txt').read_text(errors='replace').splitlines()
@@ -115,6 +115,7 @@ def main():
     ap.add_argument('--menus', action='store_true', help='a sweep plays the screens between stages too (missions 94-99)')
     ap.add_argument('--input', help='scripted presses (JSRF_INPUT)')
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds, and one at the end')
+    ap.add_argument('--full-shots', action='store_true', help='screenshots at the full size of the window, not half')
     ap.add_argument('--fast', action='store_true', help='as fast as the machine goes (the game clock decides the times)')
     ap.add_argument('--authentic', action='store_true',
                     help="the launcher's Authentic mode: jsrf_x86.exe (unless --exe), 640x480, 4:3, 60 Hz")

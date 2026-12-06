@@ -586,9 +586,44 @@ static void ReportFrameEnd(ID3D11Texture2D * texture) {
 double HostGameSeconds();
 static bool s_shotNow;   // a shot is wanted of this frame (the last one, at JSRF_EXIT)
 
+double HostTestTime(const char * text);
+
+// JSRF_CAPTURE="p1,p4": every frame drawn from the first time of the game's clock to the second (as JSRF_EXIT's) goes
+// to capture.bin: the width and height (two 32-bit words), then each frame's BGRA pixels, top row first. With
+// JSRF_FAST every tick is drawn, so a capture at 240 Hz has 240 frames a second (tools/capture.py makes a video).
+static void Capture(ID3D11Texture2D * texture) {
+	static const char * range = getenv("JSRF_CAPTURE");
+	static FILE * file;
+	if (!range) return;
+	const char * comma = strchr(range, ',');
+	double now = HostGameSeconds();
+	if (!comma || now < HostTestTime(range) || now >= HostTestTime(comma + 1)) return;
+	D3D11_TEXTURE2D_DESC desc;
+	texture->GetDesc(&desc);
+	if (!file) {
+		if (!(file = fopen("capture.bin", "wb"))) { range = nullptr; return; }
+		UINT size[2] = { desc.Width, desc.Height };
+		fwrite(size, sizeof size, 1, file);
+	}
+	desc.Usage = D3D11_USAGE_STAGING;
+	desc.BindFlags = 0;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	desc.MiscFlags = 0;
+	static ID3D11Texture2D * staging;
+	if (!staging && FAILED(s_device->CreateTexture2D(&desc, nullptr, &staging))) return;
+	s_context->CopyResource(staging, texture);
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	if (SUCCEEDED(s_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped))) {
+		for (UINT y = 0; y < desc.Height; y++) fwrite((BYTE *)mapped.pData + y * mapped.RowPitch, 4, desc.Width, file);
+		s_context->Unmap(staging, 0);
+		fflush(file);
+	}
+}
+
 // JSRF_SHOT=n saves the picture every n seconds of the game's clock as shotNNN.bmp.
 static void Screenshot(ID3D11Texture2D * texture) {
 	ReportFrameEnd(texture);
+	Capture(texture);
 	static double every = -1, next;
 	static int number;
 	if (every < 0) {
@@ -771,6 +806,9 @@ static double s_next;   // when the next frame of the game is due on the screen:
 // or the game itself slows down with the frame rate. At least 30 frames a second are drawn.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
+	// every tick, not only those drawn: at 240 Hz a hitch at boot left the one tick of the logos' load undrawn, and a
+	// test went into the intros
+	HostSkipToMission();
 	Trace(s_ticks);   // the state after the ticks done
 	s_ticks++;
 	s_ticked = true;
@@ -1878,7 +1916,9 @@ static void FixedState(bool hasDepth, DrawRecord & r) {
 	}
 }
 
-static ID3D11SamplerState * Sampler(int stage, bool smooth) {
+// hd: an HD replacement (textures.cpp), larger than the game's texture: filtered, and minified through its mipmaps,
+// as the original would be drawn at its own size, whatever the game's filter
+static ID3D11SamplerState * Sampler(int stage, bool smooth, bool hd) {
 	const DWORD * t = D3D__TextureState[stage];
 	auto address = [](DWORD v) {
 		switch (v) {
@@ -1904,6 +1944,10 @@ static ID3D11SamplerState * Sampler(int stage, bool smooth) {
 	desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
 	Unpack(t[TSS_BORDERCOLOR], desc.BorderColor);
 	desc.MaxLOD = t[TSS_MIPFILTER] == 0 ? 0 : D3D11_FLOAT32_MAX;
+	if (hd) {
+		if (desc.Filter != D3D11_FILTER_ANISOTROPIC) desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		desc.MaxLOD = D3D11_FLOAT32_MAX;
+	}
 	static std::unordered_map<std::string, ID3D11SamplerState *> states;
 	ID3D11SamplerState *& state = StateSlot(states, desc);
 	if (!state) s_device->CreateSamplerState(&desc, &state);
@@ -2042,7 +2086,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	ID3D11ShaderResourceView * views[4] = {};
 	int dimensions[4] = {};
 	float scales[4][2] = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 } };
-	bool smooth[4] = {};
+	bool smooth[4] = {}, hd[4] = {};
 	float blur[4][2] = {};   // the blur's step on the texture, 0 for none (textureScale.zw in the pixel shader)
 	for (int i = 0; i < 4; i++) {
 		XPixelContainer * t = s_textures[i];
@@ -2095,6 +2139,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 			dimensions[i] = texture.dimension;
 			scales[i][0] = texture.scaleU;
 			scales[i][1] = texture.scaleV;
+			hd[i] = texture.hd && !g_options.authentic;
 		}
 	}
 	r.colour = b.colour->colour;
@@ -2260,7 +2305,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	r.vertexShader = vertex.shader;
 	r.layout = vertex.layout;
 	r.pixelShader = pixel;
-	for (int i = 0; i < 4; i++) r.samplers[i] = Sampler(i, smooth[i]);
+	for (int i = 0; i < 4; i++) r.samplers[i] = Sampler(i, smooth[i], hd[i]);
 	FixedState(b.depth != nullptr, r);
 	r.transformed = transformed;
 	r.programmed = programmed;
@@ -2531,6 +2576,73 @@ static void Execute(const DrawRecord & r, const float * vertices, const uint32_t
 	s_context->IASetIndexBuffer(s_indexRing.buffer, DXGI_FORMAT_R32_UINT, indexOffset);
 	s_context->IASetPrimitiveTopology(r.topology);
 	s_context->DrawIndexed(indexCount, 0, 0);
+}
+
+// The boost at full frame rate (src/JSRF/Event/PlayerCameraModes.cpp): the scene's picture of this frame, shrunk into
+// the small picture its ripple reads the frame after, where the Xbox drew the scene into that one every other frame
+// instead of into the screen's. Four bilinear taps a pixel, a box over 4x4 of the larger picture, keep it as soft as
+// a scene drawn small. Each draw sets its whole state (Execute), so this one leaves none behind that matters.
+extern "C" void HostShrinkScene(void * from, void * to) {
+	if (!s_device || !from || !to) return;
+	Target * src = ColourTarget((XPixelContainer *)from), * dst = ColourTarget((XPixelContainer *)to);
+	if (!src || !dst || src == dst) return;
+	static ID3D11VertexShader * vs;
+	static ID3D11PixelShader * ps;
+	static ID3D11SamplerState * sampler;
+	static ID3D11RasterizerState * raster;
+	if (!vs) {
+		static const char source[] =
+			"Texture2D t : register(t0); SamplerState s : register(s0); cbuffer K : register(b0) { float4 texel; };\n"
+			"void vsmain(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {\n"
+			"  uv = float2((id << 1) & 2, id & 2); pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1); }\n"
+			"float4 psmain(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {\n"
+			"  float2 d = texel.xy * 0.25;\n"
+			"  return 0.25 * (t.Sample(s, uv + float2(-d.x, -d.y)) + t.Sample(s, uv + float2(d.x, -d.y))\n"
+			"              + t.Sample(s, uv + float2(-d.x, d.y)) + t.Sample(s, uv + float2(d.x, d.y))); }\n";
+		ID3DBlob * code = nullptr, * errors = nullptr;
+		if (SUCCEEDED(D3DCompile(source, sizeof source - 1, nullptr, nullptr, nullptr, "vsmain", "vs_4_0", 0, 0, &code, &errors))) {
+			s_device->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &vs);
+			code->Release();
+		}
+		if (SUCCEEDED(D3DCompile(source, sizeof source - 1, nullptr, nullptr, nullptr, "psmain", "ps_4_0", 0, 0, &code, &errors))) {
+			s_device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &ps);
+			code->Release();
+		}
+		if (errors) HostLog("boost shrink: %s", (const char *)errors->GetBufferPointer()), errors->Release();
+		D3D11_SAMPLER_DESC sd = {};
+		sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+		sd.MaxLOD = D3D11_FLOAT32_MAX;
+		s_device->CreateSamplerState(&sd, &sampler);
+		D3D11_RASTERIZER_DESC rd = {};
+		rd.FillMode = D3D11_FILL_SOLID;
+		rd.CullMode = D3D11_CULL_NONE;
+		rd.DepthClipEnable = TRUE;
+		s_device->CreateRasterizerState(&rd, &raster);
+	}
+	if (!vs || !ps) return;
+	// the smaller picture's pixel, as a share of its size: the taps half of it apart
+	float texel[4] = { 1.0f / dst->hostWidth, 1.0f / dst->hostHeight, 0, 0 };
+	static ID3D11Buffer * constants;
+	ID3D11Buffer * c = ConstantBuffer(constants, texel, sizeof texel);
+	ID3D11ShaderResourceView * nothing[4] = {};
+	s_context->PSSetShaderResources(0, 4, nothing);
+	s_context->OMSetRenderTargets(1, &dst->colour, nullptr);
+	ID3D11ShaderResourceView * view = src->view;
+	s_context->PSSetShaderResources(0, 1, &view);
+	D3D11_VIEWPORT viewport = { 0, 0, (float)dst->hostWidth, (float)dst->hostHeight, 0, 1 };
+	s_context->RSSetViewports(1, &viewport);
+	s_context->RSSetState(raster);
+	s_context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+	s_context->OMSetDepthStencilState(nullptr, 0);
+	s_context->VSSetShader(vs, nullptr, 0);
+	s_context->PSSetShader(ps, nullptr, 0);
+	s_context->PSSetConstantBuffers(0, 1, &c);
+	s_context->PSSetSamplers(0, 1, &sampler);
+	s_context->IASetInputLayout(nullptr);
+	s_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	s_context->Draw(3, 0);
+	s_context->PSSetShaderResources(0, 4, nothing);
 }
 
 // Draws vertices already converted (s_fetched, one float4 per attribute) through the indices in s_expanded, or keeps

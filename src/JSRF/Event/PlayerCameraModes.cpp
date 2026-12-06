@@ -18,6 +18,7 @@ in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions)
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Player/PlayerTick.hpp"
 #include "../Input/PadHost.hpp"
+#include "../../MUSASHI/MGameGL.hpp"
 
 // Evaluates x twice, as the original does (EnterMode7 calls AngleDiff
 // again for the result)
@@ -134,6 +135,20 @@ void PlayerCamera::Exec1Default() {
 
 extern PlayerCameraModeFunc cameraModeFunctions[15];
 
+// Port: the boost's fade at the tick rate. boostFrame counts the frames drawn, and its parity picks the texture the
+// scene goes into, which stays so at every rate; the fade's offset, the blend quad's alpha and the turn of the alpha
+// from falling to rising (at frame 0x8C) go by the 60 Hz frames the boost has lasted, as on the Xbox, where at 240 Hz
+// they ran four times as fast (the alpha back at 0xFF 0.7 s into a boost, not 2.8 s). One a screen, as cameras are.
+static float s_boostTime[4];    // 60 Hz frames since the boost began
+static float s_boostAlpha[4] = { 255.0f, 255.0f, 255.0f, 255.0f };
+
+// Port: the boost at full frame rate. The Xbox drew the scene into boostTexture0 (512x512, the picture laid over the
+// screen) on odd frames and into boostTexture1 (128x128, the ghost under the ripples) on even ones, so the screen's
+// picture was new every other frame and boosting halved the frame rate (30 fps on the Xbox). The scene goes into
+// boostTexture0 every frame, and after the frame's boost is drawn the host shrinks it into boostTexture1, the ghost of
+// the frame before for the next one.
+extern "C" void HostShrinkScene(void * from, void * to);   // host/device.cpp
+
 // The boost effect of the camera: while the player boosts (and mission flag
 // 0x80 is set) two textures are rendered alternately (phase 0x13) and blended
 // back with the fade quads (phase 0x14).
@@ -159,20 +174,16 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_pMGameGLInterface->setRenderTargetFromArray(-1);
 			}
 			g_pMGameGLInterface->setViewport(&this->m_Viewport);
+			s_boostTime[this->viewportIndex & 3] = 0.0f;
+			s_boostAlpha[this->viewportIndex & 3] = 255.0f;
 		} else {
 			this->boostFrame++;
-			if ((this->boostFrame & 1) == 0) {
-				int index = g_textureSlots.getTexIndex(this->boostTexture1);
-				if (g_texIndex != index) {
-					g_texIndex = g_textureSlots.getTexIndex(this->boostTexture1);
-					g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(this->boostTexture1));
-				}
-			} else {
-				int index = g_textureSlots.getTexIndex(this->boostTexture0);
-				if (g_texIndex != index) {
-					g_texIndex = g_textureSlots.getTexIndex(this->boostTexture0);
-					g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(this->boostTexture0));
-				}
+			s_boostTime[this->viewportIndex & 3] += g_tickStep;
+			// Port: boostTexture0 every frame (HostShrinkScene makes boostTexture1)
+			int index = g_textureSlots.getTexIndex(this->boostTexture0);
+			if (g_texIndex != index) {
+				g_texIndex = index;
+				g_pMGameGLInterface->setRenderTargetFromArray(index);
 			}
 			g_lpActMan->ClearScreen();
 			g_pMGameGLInterface->setViewport(NULL);
@@ -217,7 +228,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			g_pMGameGLInterface->SetAddressMode(1, 0);
 			this->quadList->FreeEntry(this->quadEntry);
 			if (this->boostAlpha > 0x3C) {
-				this->boostFade = this->boostFade + 0.0018f;
+				this->boostFade = this->boostFade + 0.0018f * g_tickStep;
 			}
 			g_boostQuadVertices[0].u0 = this->boostFade;
 			g_boostQuadVertices[0].v0 = this->boostFade;
@@ -267,16 +278,24 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_specularEnable = 0;
 				g_pMGameGLInterface->setSpecularEnable(0);
 			}
-			if (this->boostFrame < 0x8C) {
-				this->boostAlpha = this->boostAlpha - 4;
+			if (g_tickRate == 60) {
+				if (this->boostFrame < 0x8C) {
+					this->boostAlpha = this->boostAlpha - 4;
+				} else {
+					this->boostAlpha = this->boostAlpha + 4;
+				}
+				if (this->boostAlpha < 0x80) {
+					this->boostAlpha = 0x80;
+				}
+				if (this->boostAlpha > 0xFF) {
+					this->boostAlpha = 0xFF;
+				}
 			} else {
-				this->boostAlpha = this->boostAlpha + 4;
-			}
-			if (this->boostAlpha < 0x80) {
-				this->boostAlpha = 0x80;
-			}
-			if (this->boostAlpha > 0xFF) {
-				this->boostAlpha = 0xFF;
+				float & alpha = s_boostAlpha[this->viewportIndex & 3];
+				alpha += (s_boostTime[this->viewportIndex & 3] < 0x8C ? -4.0f : 4.0f) * g_tickStep;
+				if (alpha < 128.0f) alpha = 128.0f;
+				if (alpha > 255.0f) alpha = 255.0f;
+				this->boostAlpha = (DWORD)(alpha + 0.5f);
 			}
 			g_boostBlendVertices[0].colour = this->boostAlpha << 24 | 0xFFFFFF;
 			g_boostBlendVertices[1].colour = this->boostAlpha << 24 | 0xFFFFFF;
@@ -321,6 +340,8 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
 			g_pMGameGLInterface->SetAddressMode(1, 1);
+			HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
+			                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
 		}
 		if ((this->overlay & 0xFF000000) != 0) {
 			BOOL blend = g_alphaBlendEnabled;

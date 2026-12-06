@@ -1,59 +1,70 @@
 # Jet Set Radio Future for PC
 
-Jet Set Radio Future running natively on Windows. It is built from [Jet2](https://github.com/2Jet2Set/Jet2), the
-complete source decompilation of the Xbox game. It is not an emulator.
+### The real game, rebuilt from source, running natively on Windows.
 
-You need your own copy of the game: a disc image (ISO) of the USA Xbox release. No game files are included.
+**Not an emulator. Not a recompilation. A source port.**
 
-## How to play
+Jet2PC takes [Jet2](https://github.com/2Jet2Set/Jet2), the complete source decompilation of Jet Set Radio Future, and
+compiles that C++ into a native 64-bit Windows game with a DirectX 11 renderer. No Xbox is being emulated, and no
+Xbox machine code is translated at runtime. It's the game's own code, built for your PC.
 
-To play without building, get a release. A clone of this repository has to be built first (see
-[Building from source](#building-from-source)).
+**[⬇ Download the latest release](https://github.com/2Jet2Set/Jet2PC/releases)** · bring your own ISO · press Play
 
-1. Download the latest zip from [Releases](https://github.com/2Jet2Set/Jet2PC/releases) (the `Jet2PC-…zip` under
-   **Assets**, not "Source code") and unzip it anywhere.
-2. Put your Jet Set Radio Future ISO in that folder.
-3. Double-click `launcher.exe` and press **Play**.
+---
 
-The first time, the launcher unpacks your ISO into a folder called `game`, which takes a minute or two. You can also
-drop the ISO onto the launcher window, or pick it when it asks. When `game` is there, you can delete the ISO.
+## Why a source port matters
 
-If Windows says it protected your PC, click **More info**, then **Run anyway**.
+| | Emulator | Static recompilation | **Jet2PC (source port)** |
+| --- | --- | --- | --- |
+| What runs | The Xbox, simulated | Xbox machine code, translated | **The game's own source, compiled for x64** |
+| Overhead | Heavy | Light | **None, it's a native PC game** |
+| Can the game be changed? | Hacks and patches | Hard, it's still assembly | **Yes, it's readable code** |
+| High refresh rate | Usually breaks the game | Usually breaks the game | **Real 120/240 Hz logic, same game speed** |
+| Draw distance, fog, widescreen | Limited | Limited | **Rebuilt properly in the code** |
 
-You need Windows 10 or 11 and a graphics card that supports DirectX 11. An Xbox controller works, and so does the
-keyboard.
+Because the port has the source, it can fix things the right way: the game's logic itself ticks at 120 or 240 Hz,
+widescreen is real widescreen with the HUD moved to the edges, and draw distance goes past the edge of every stage.
 
-## Settings
+---
 
-The launcher sets the mode, the resolution, fullscreen, freelook, the update rate, the draw distances, fog, the visibility list and where to start. The game
-keeps the picture's proportions at the selected resolution and moves the HUD to the screen edges. Fullscreen is
-borderless: the monitor stays at its desktop resolution and the picture fills it, so switching is instant.
-**Update rate** is how many times a second the game's logic ticks, a frame drawn for each (60, 120 or 240); the game
-runs at the same speed at every one. **Draw distance** is how far away anything is drawn at all: 5000 units (the original's)
-up to 22,000, past the edge of every stage. **Object draw distance** is how far away objects, people, pickups, effects
-and tags are drawn: 500 (the original's) up to 22,000. **No fog** takes the fog away; otherwise it is the original's at
-every distance. **Use visibility list** keeps the stage's lists of which buildings can be seen from where, as the
-original; the lists are wrong in places (some buildings in sight are left out), and turned off, every building is drawn,
-which costs some speed. **Start in** plays the intros as
-the Xbox did, goes past them to the title screen, or goes straight into a stage as any character.
+## Features
 
-**Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
-none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
-widescreen, the draw distances, no fog, the visibility list, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
-also the reference for telling whether the port changes how the game plays.
+- 🖥️ **Any resolution, real widescreen.** The picture keeps its proportions and the HUD moves to the screen edges.
+- ⚡ **60, 120 or 240 Hz.** The game logic actually runs that fast, not frame interpolation, and the game plays at
+  the same speed at every rate.
+- 🔭 **Draw distance up to 22,000 units.** The original stops at 5,000. Objects, people and tags go from 500 to 22,000.
+  See all of Tokyo-to at once.
+- 🌫️ **Optional no fog.**
+- 🎥 **Freelook camera** on the right stick.
+- 🎵 **Music shuffle.** Random songs from the chapter or from the whole soundtrack.
+- ⏭️ **Hold Start to skip any cutscene**, seen before or not.
+- 🪟 **Borderless fullscreen** with instant switching.
+- 🎮 **Xbox controller or keyboard**, with vibration.
+- 🕹️ **Authentic mode.** One click plays the untouched original code, compiled exactly as on the Xbox, at 640x480,
+  4:3 and 60 Hz. It's the reference every change is checked against.
+- 🐛 **Press F12 for a bug report.** A screenshot plus a snapshot of the game's state, ready to attach.
 
-In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
-screen's **Settings** entry, under **Save → Settings → Change Settings** in the garage, and on the pause screen with
-**Y**. Music shuffle plays a random song from the chapter's music, or from all of it, and moves to the next song when
-one ends.
+Every story mission plays start to finish.
 
-Holding **Start** for a second skips a cutscene, seen before or not; a ring round START fills as it is held. A
-press still skips one already seen, as on the Xbox.
+---
 
-Your saves are kept in the `save` folder.
+## Play it in 3 steps
 
-If something looks wrong, press F12: it saves a screenshot and a report of that moment to the `reports` folder,
-which you can attach to a bug report.
+1. **Download** the `Jet2PC-…zip` from [Releases](https://github.com/2Jet2Set/Jet2PC/releases) (under **Assets**,
+   not "Source code") and unzip it anywhere.
+2. **Drop your ISO** of Jet Set Radio Future (USA Xbox release) into that folder.
+3. **Run `launcher.exe`** and press **Play**.
+
+The first launch unpacks the ISO into a `game` folder (a minute or two). After that you can delete the ISO.
+
+> **Needs:** Windows 10 or 11 and a DirectX 11 graphics card.
+> **No game files are included.** You need your own copy of the game.
+> If Windows SmartScreen appears, click **More info → Run anyway**.
+
+Saves go in `save/`. Settings live in the launcher, plus in game on the title screen, in the garage
+(**Save → Settings**), and on the pause screen with **Y**.
+
+---
 
 ## Controls
 
@@ -67,57 +78,84 @@ which you can attach to a bug report.
 | D-pad | T / G / F / H |
 | Start / Back | Enter / Backspace |
 
+---
+
+## Launcher settings
+
+| Setting | What it does |
+| --- | --- |
+| **Mode** | Modern (the port) or Authentic (the original code, as on the Xbox) |
+| **Resolution / Fullscreen** | Any resolution; fullscreen is borderless |
+| **Update rate** | 60, 120 or 240 Hz game logic |
+| **Draw distance** | 5,000 (original) up to 22,000 |
+| **Object draw distance** | 500 (original) up to 22,000 |
+| **No fog** | Removes distance fog |
+| **Use visibility list** | The original's culling lists. They're wrong in places (some visible buildings vanish); turn it off to draw every building at some cost in speed |
+| **Freelook** | Free camera on the right stick |
+| **Start in** | Intros, title screen, or straight into any stage as any character |
+
+---
+
 ## Building from source
 
-This section is for developers. If you just want to play, use a release.
+*For developers. To play, just grab a release.*
 
-Playing a release needs only your ISO. Building from source also needs two tools the repository can't legally
-carry: Microsoft's XDK 4361 and MASM 6.15, which Jet2 compiles with. With those, a checkout builds the same
-`jsrf.exe`, `jsrf_x86.exe` and `launcher.exe` as a release, into the same layout.
+The build needs two tools the repo can't legally include: Microsoft's **XDK 4361** (its VC7 compiles the game) and
+**MASM 6.15.8803** (`ml.exe`, from the Visual C++ 6.0 Processor Pack). You also need the Visual Studio Build Tools
+(x86) and Python.
 
-Clone with the Jet2 source, which this repository carries as the `jet2` submodule:
+```sh
+git clone --recursive https://github.com/2Jet2Set/Jet2PC.git
+python build.py --xdk "C:\Program Files\Microsoft Xbox SDK" --masm C:\ml\ml.exe   # first build, copies tools to .local
+python build.py                                                                    # every build after
+```
 
-    git clone --recursive https://github.com/2Jet2Set/Jet2PC.git
+This produces the same layout as a release, in the repo root:
 
-You need the Visual Studio Build Tools (x86) and the two tools of your own that Jet2 builds with: the XDK 4361, whose
-VC7 compiles the game, and `ml.exe` of Macro Assembler 6.15.8803 from the Visual C++ 6.0 Processor Pack. The first
-build copies them to `.local`:
+| Output | What it is |
+| --- | --- |
+| `jsrf.exe` | The x64 port: Jet2's game, MUSASHI and CRI source, with the port's versions from `src/` and the host layer in `host/` |
+| `jsrf_x86.exe` | Authentic mode: Jet2's code compiled by VC7 as on the Xbox (`--no-x86` skips it) |
+| `launcher.exe` | The launcher |
 
-    python build.py --xdk "C:\Program Files\Microsoft Xbox SDK" --masm C:\ml\ml.exe
-
-After that `python build.py` is enough. It compiles Jet2's game, MUSASHI and CRI source, with the port's own versions
-of some of its files from `src/` laid over it, and the host layer in `host/`, and writes `jsrf.exe` (x64),
-`jsrf_x86.exe` (the Authentic mode: Jet2's code compiled by VC7 as on the Xbox, `tools/build_x86.py`; `--no-x86` leaves
-it out) and `launcher.exe` to the repository root, laid out like a release: put the ISO or a `game` folder beside them and run the launcher. An Xbox library function the port does not implement yet is linked as a stub that logs its first call to
+Put the ISO or a `game` folder beside them and run the launcher. The game reads its files from `JSRF_DATA` if set,
+otherwise from `game/`. Xbox library functions not yet implemented link as stubs that log their first call to
 `jsrf.log`.
 
-The game reads its files from `JSRF_DATA` if set, else from `game` beside the executable.
+### Testing
 
-For testing, `python tools/test.py` runs a short test straight into a mission, at the real speed and muted, and
-reports what the game logged:
+`tools/test.py` boots straight into a mission at real speed, muted, skips logos, cutscenes and text boxes, and reports
+what the game logged. It exits 1 if the game crashed, hung or didn't exit.
 
-    python tools/test.py                              Dogenzaka Hill as Beat, 5 s of play
-    python tools/test.py 1,0,6 --shots 1              the Garage as Yoyo, a screenshot a second
-    python tools/test.py 1,10,0 --input "up@p0+4,a@p2"
-    python tools/test.py sweep                        every stage of the story, 5 s of play each, 12 at a time
-    python tools/test.py sweep --authentic            the same with jsrf_x86.exe in Authentic mode
+```sh
+python tools/test.py                              # Dogenzaka Hill as Beat, 5 s of play
+python tools/test.py 1,0,6 --shots 1              # the Garage as Yoyo, a screenshot a second
+python tools/test.py 1,10,0 --input "up@p0+4,a@p2"   # hold up for 4 s, press A at 2 s
+python tools/test.py sweep                        # every story stage, 5 s each, 12 at a time
+python tools/test.py sweep --authentic            # the same in Authentic mode
+```
 
-It skips the logos, the event scenes and the text boxes that wait for a press, and the game exits by itself after
-`--for` seconds of play. `a@p2` presses A two seconds after play begins, `up@p0+4` holds up for four. A test has its
-own settings (a 640x480 window) and save folder in `build/test`, so `jsrf.ini` and `save` are left alone. `--exe` runs
-another build against the same tests, `--authentic` the Authentic mode, `--sound` with sound, `--fast` as fast as the
-machine goes (quicker, but the sound falls behind the game). It exits 1 when the game crashed, hung or did not exit.
-The variables it sets can be used on their own too:
+Tests use their own settings (640x480 window) and save folder in `build/test`. Flags: `--for` seconds of play,
+`--exe` another build, `--authentic`, `--sound`, `--fast` (no clock, quicker, sound lags).
 
-- `JSRF_FAST=1` runs without waiting for the clock; `JSRF_AUTO=1` skips the event scenes and text boxes;
-  `JSRF_EXIT=p8,60` exits 8 s after play begins or at 60 s, whichever comes first; `JSRF_SHOT=n` saves a screenshot
-  every n seconds; `JSRF_INPUT` the presses; `JSRF_INI` and `JSRF_SAVE` the settings file and save folder.
-- `JSRF_START=title` boots past the logos to the title screen.
-- `JSRF_START=chapter,mission,character` goes straight into a mission: `1,0,6` is the Garage, `1,10,0` Dogenzaka
-  Hill as Beat (see `host/start.cpp`).
-- `JSRF_DUMP=<frame>` logs every draw in that frame, with its shaders.
-- `JSRF_VIEW=t0|t1|v0|v1` draws only one input of the texture stages.
-- `JSRF_REPORT=s1,s2,...` saves an F12 report at those seconds after start.
-- `JSRF_PROFILE=1` samples where the game spends its time and writes `profile.txt` every five seconds (past the first
-  `JSRF_PROFILE_SKIP` seconds, 15 by default); `python tools/profile.py profile.txt 40` names the busiest functions
-  from `build/jsrf.map`.
+### Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `JSRF_START=title` | Boot past the logos to the title screen |
+| `JSRF_START=ch,mission,char` | Straight into a mission (`1,0,6` the Garage, `1,10,0` Dogenzaka Hill as Beat; see `host/start.cpp`) |
+| `JSRF_FAST=1` | Don't wait for the clock |
+| `JSRF_AUTO=1` | Skip event scenes and text boxes |
+| `JSRF_EXIT=p8,60` | Exit 8 s after play begins or at 60 s, whichever first |
+| `JSRF_SHOT=n` | Screenshot every n seconds |
+| `JSRF_INPUT` | Scripted presses |
+| `JSRF_CAPTURE=p1,p4` | Every frame drawn between those times to `capture.bin` (`tools/capture.py` makes a 60 vs 240 Hz GIF) |
+| `JSRF_INI`, `JSRF_SAVE` | Settings file and save folder |
+| `JSRF_DUMP=<frame>` | Log every draw in that frame, with its shaders |
+| `JSRF_VIEW=t0\|t1\|v0\|v1` | Draw only one input of the texture stages |
+| `JSRF_REPORT=s1,s2,...` | Save an F12 report at those seconds |
+| `JSRF_PROFILE=1` | Sample where time goes into `profile.txt` every 5 s (after `JSRF_PROFILE_SKIP`, default 15); `python tools/profile.py profile.txt 40` names the busiest functions from `build/jsrf.map` |
+
+---
+
+*Jet Set Radio Future is © SEGA. This project includes no game assets and is not affiliated with SEGA.*

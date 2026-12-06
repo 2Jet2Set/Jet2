@@ -120,6 +120,7 @@ struct HostTexture {
 	ID3D11ShaderResourceView * view;
 	float scaleU, scaleV;   // what multiplies a coordinate: 1/size for the linear formats, which count texels
 	int dimension;          // 2, 3, or 6 for a cube
+	bool hd;                // an HD replacement (the hd folder): filtered, through its mipmaps
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
 void HostTextureTouched(DWORD data);
