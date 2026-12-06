@@ -9,6 +9,7 @@ Options page keeps it. */
 #include "../Files/Language.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 #include "../Hud/CTextBox.hpp"
+#include "../Event/CEventCamera.hpp"
 
 extern char ** g_optionsPageNames[5];
 extern "C" int HostDisplayWidth();
@@ -18,6 +19,7 @@ extern "C" void HostCycleResolution(int direction);
 extern "C" void HostToggleFullscreen();
 extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
 extern "C" void HostGraphicsText(int item, char * text, int size);
+extern "C" unsigned long HostFrameNumber(void);   // host/device.cpp
 
 // The settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then the
 // launcher's graphics settings (GRAPHICS on, host/window.cpp's numbers after it): update rate, draw distance, object
@@ -121,14 +123,44 @@ static void Text(float x, float y, DWORD colour, float scale, char * text) {
 
 void PauseSettingsReset() { s_open = FALSE; }
 
+// The pause screen's teal over the whole window behind the settings where nothing else is behind them (the garage's
+// menu, its page hidden); none while a display or graphics setting is selected, which shows the game instead.
+void PauseSettingsBackdrop() {
+	if (!s_open || PauseSettingsSeeThrough()) return;
+	static unsigned long drawn = (unsigned long)-1;
+	unsigned long frame = HostFrameNumber();
+	if (frame == drawn) return;
+	drawn = frame;
+	ScreenVertex box[2] = {
+		{ 0.0f, 0.0f, 0xFF469696, 0.0f, 0.0f, 0.0f },
+		{ 640.0f, 480.0f, 0xFF469696, 0.0f, 1.0f, 1.0f },
+	};
+	if (g_texIndexPerStage[0] != -1) {
+		g_texIndexPerStage[0] = -1;
+		g_pMGameGLInterface->setTextureByIndex(0, -1);
+	}
+	if (g_texIndexPerStage[1] != -1) {
+		g_texIndexPerStage[1] = -1;
+		g_pMGameGLInterface->setTextureByIndex(1, -1);
+	}
+	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->DrawQuad(box, 1);
+	g_quadBatch->SetScale(5.0f, 0);
+}
+
 // "Y  Settings" in the bottom left corner: the pause screen's and the title menu's hint
 void DrawSettingsHint() {
 	Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, "Y  Settings");
 }
 
-// Drawn by the pause screen, on the 640x480 picture: the settings in place of its children while open, else the hint
-// over them.
+// Drawn by the pause screen, the title and the garage's menu, on the 640x480 picture: the settings in place of its
+// children while open, else the hint over them. Once a frame: the garage's menu is drawn twice in one, and its second
+// copy of the text overflowed the text renderer's buffers into stray letters.
 void PauseSettingsOverlay() {
+	static unsigned long drawn = (unsigned long)-1;
+	unsigned long frame = HostFrameNumber();
+	if (frame == drawn) return;
+	drawn = frame;
 	if (!s_open) {
 		DrawSettingsHint();
 		return;

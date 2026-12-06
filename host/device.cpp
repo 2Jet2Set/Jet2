@@ -757,6 +757,7 @@ static double s_playStart = -1;   // the game's clock when play first began (Hos
 static const bool s_fast = getenv("JSRF_FAST") && atoi(getenv("JSRF_FAST"));
 
 double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
+extern "C" unsigned long HostFrameNumber(void) { return (unsigned long)s_swapCount; }   // the frames shown so far
 
 static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last one
 

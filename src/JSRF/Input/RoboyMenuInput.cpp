@@ -22,6 +22,8 @@ extern "C" void HostToggleFullscreen();
 // port: the settings menu of the pause screen, the title and the garage (Menu/PauseSettings.cpp)
 void PauseSettingsShow();
 BOOL PauseSettingsInput();
+BOOL PauseSettingsOpen();
+static BOOL s_saveSettings;   // the settings opened from Save, Settings: over page 1, which is hidden meanwhile
 
 void CreateFullRoboyMenu(void * unused, DWORD inGarage) {
 	if (inGarage == 0) {
@@ -182,11 +184,13 @@ void CRoboyMenuFull::SelectItem() {
 			this->pages[this->page].selection = 0;
 			break;
 		case 1:
-			// port: in the garage, the settings are the pause screen's (Menu/PauseSettings.cpp), over this page
-			if (this->inGarage != 0) {
-				PauseSettingsShow();
-				break;
-			}
+			// port: Settings opens the settings menu of the pause screen and the title (Menu/PauseSettings.cpp)
+			// here, over the Save page, where the original left the garage for a menu of its own (a load, then
+			// its Options page)
+			this->SetPageChild(1, FALSE);
+			PauseSettingsShow();
+			s_saveSettings = TRUE;
+			break;
 			this->FillOptionItems();
 			this->SetPageChild(this->page, FALSE);
 			this->page = 13;
@@ -572,7 +576,38 @@ void CRoboyMenuFull::PollController() {
 	if (!this->inputEnabled) {
 		return;
 	}
-	if (PauseSettingsInput()) return;   // port: the settings, while open, take the pad
+	// port: the Options page (13), however it is reached, is the settings menu of the pause screen and the title
+	// (Menu/PauseSettings.cpp), drawn in its place (RoboyMenuFull.cpp); closed, the page is left as its confirm leaves
+	// it, with what the settings hold (backing out would put the volumes back as they were)
+	if (s_saveSettings) {
+		PauseSettingsInput();
+		if (!PauseSettingsOpen()) {
+			s_saveSettings = FALSE;
+			this->SetPageChild(1, TRUE);
+		}
+		return;
+	}
+	static BOOL s_pageSettings;
+	if (this->page == 13) {
+		if (!s_pageSettings) {
+			s_pageSettings = TRUE;
+			this->SetPageChild(13, FALSE);
+			PauseSettingsShow();
+			return;
+		}
+		PauseSettingsInput();
+		if (!PauseSettingsOpen()) {
+			s_pageSettings = FALSE;
+			float music, effects;
+			g_SaveData.GetVolumeSettings(&music, &effects);
+			this->items[13][0].value = g_SaveData.GetRumbleEnabled();
+			this->items[13][1].fValue = music;
+			this->items[13][2].fValue = effects;
+			this->items[13][3].value = g_SaveData.GetMusicShuffle();
+			this->SelectItem();
+		}
+		return;
+	}
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
 		this->SelectItem();
 		return;
