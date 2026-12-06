@@ -112,6 +112,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "drawdistance")) percent = value;   // v0.3's: percent of the original, 0 unlimited
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
+		else if (!strcmp(line, "anisotropy")) g_options.anisotropy = value;
 	}
 	if (file) fclose(file);
 	if (percent >= 0) {   // v0.3's one distance: the objects' and the far plane's
@@ -120,6 +121,7 @@ static void ReadOptions() {
 	}
 	g_options.drawDistance = std::clamp(g_options.drawDistance, 5000, 22000);
 	g_options.objectDistance = std::clamp(g_options.objectDistance, 500, 22000);
+	g_options.anisotropy = std::clamp(g_options.anisotropy, 1, 16);
 #ifndef _WIN64
 	// jsrf_x86.exe is the Authentic mode whatever the file says: Jet2's code has no tick rate of its own, so at 240 it
 	// would run four times as fast
@@ -135,6 +137,7 @@ static void ReadOptions() {
 		g_options.objectDistance = 500;
 		g_options.visibilityList = true;
 		g_options.noFog = false;
+		g_options.anisotropy = 1;
 	}
 }
 
@@ -145,8 +148,8 @@ extern "C" float HostDrawDistance(void) {
 	static bool logged;
 	if (!logged) {
 		logged = true;
-		HostLog("draw distance %d, objects %d, visibility list %d, fog %d", g_options.drawDistance, g_options.objectDistance,
-		        g_options.visibilityList, !g_options.noFog);
+		HostLog("draw distance %d, objects %d, visibility list %d, fog %d, anisotropy %d", g_options.drawDistance,
+		        g_options.objectDistance, g_options.visibilityList, !g_options.noFog, g_options.anisotropy);
 	}
 	return g_options.objectDistance / 500.0f;
 }

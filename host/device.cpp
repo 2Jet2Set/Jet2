@@ -1892,12 +1892,15 @@ static ID3D11SamplerState * Sampler(int stage, bool smooth) {
 	bool minLinear = smooth || t[TSS_MINFILTER] >= 2, magLinear = smooth || t[TSS_MAGFILTER] >= 2, mipLinear = t[TSS_MIPFILTER] >= 2;
 	desc.Filter = D3D11_ENCODE_BASIC_FILTER(minLinear ? 1 : 0, magLinear ? 1 : 0, mipLinear ? 1 : 0, 0);
 	if (t[TSS_MINFILTER] == 3) desc.Filter = D3D11_FILTER_ANISOTROPIC;
+	// the launcher's Anisotropic filtering: what the game smooths is filtered anisotropically (the game itself only
+	// ever asks for bilinear; the Xbox could do 4x)
+	if (minLinear && g_options.anisotropy > 1) desc.Filter = D3D11_FILTER_ANISOTROPIC;
 	desc.AddressU = address(t[TSS_ADDRESSU]);
 	desc.AddressV = address(t[TSS_ADDRESSV]);
 	desc.AddressW = address(t[TSS_ADDRESSW]);
 	desc.MipLODBias = std::clamp(AsFloat(t[TSS_MIPMAPLODBIAS]), -8.0f, 8.0f);
 	if (!(desc.MipLODBias == desc.MipLODBias)) desc.MipLODBias = 0;
-	desc.MaxAnisotropy = std::clamp<UINT>(t[TSS_MAXANISOTROPY], 1, 16);
+	desc.MaxAnisotropy = std::clamp<UINT>(std::max<UINT>(t[TSS_MAXANISOTROPY], g_options.anisotropy), 1, 16);
 	desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
 	Unpack(t[TSS_BORDERCOLOR], desc.BorderColor);
 	desc.MaxLOD = t[TSS_MIPFILTER] == 0 ? 0 : D3D11_FLOAT32_MAX;
