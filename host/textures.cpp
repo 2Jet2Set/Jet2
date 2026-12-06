@@ -1,10 +1,22 @@
 // Xbox texture layouts, and D3D11 textures made from them. A texture's memory belongs to the game, which may rewrite
 // it at any time: each one in use is looked at once a frame (hashed, unless its memory is watched and was not written)
 // and uploaded again when it changed.
+//
+// HD textures: a PNG in hd\ beside the executable named by a texture's hash (the first 16 hex digits of its name) is
+// drawn in its place, at whatever size it is, with a full chain of mipmaps; the game's coordinates are the same, so it
+// only has to keep the original's proportions. JSRF_TEXDUMP=1 saves every texture the game draws, as it decodes it,
+// in texdump\ as <hash>_<width>x<height>_<format>.png: the names to give replacements.
 #include "xd3d.h"
+#include "video.h"
+#include <wincodec.h>
+#include <wrl/client.h>
+#include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "host.h"
+
+using Microsoft::WRL::ComPtr;
 
 int HostWatchChanged(const void * data, SIZE_T bytes, uint32_t & seen);   // watch.cpp
 
@@ -189,6 +201,184 @@ static uint64_t Hash(const void * data, size_t bytes, uint64_t seed) {
 	return a ^ (b >> 29) ^ (b << 35);
 }
 
+// ---- HD replacements and the dump ---------------------------------------------------------------------------------
+
+static std::wstring ExecutableFolder() {
+	wchar_t path[MAX_PATH];
+	GetModuleFileNameW(nullptr, path, MAX_PATH);
+	std::wstring s = path;
+	return s.substr(0, s.find_last_of(L'\\') + 1);
+}
+
+static IWICImagingFactory * Wic() {
+	static IWICImagingFactory * factory = [] {
+		CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+		IWICImagingFactory * f = nullptr;
+		CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f));
+		return f;
+	}();
+	return factory;
+}
+
+// hd\'s PNGs by the hash their name starts with, looked for once
+static const std::unordered_map<uint64_t, std::wstring> & Replacements() {
+	static std::unordered_map<uint64_t, std::wstring> found = [] {
+		std::unordered_map<uint64_t, std::wstring> map;
+		std::wstring folder = ExecutableFolder() + L"hd\\";
+		WIN32_FIND_DATAW data;
+		HANDLE find = FindFirstFileW((folder + L"*.png").c_str(), &data);
+		if (find == INVALID_HANDLE_VALUE) return map;
+		do {
+			wchar_t * end = nullptr;
+			if (wcslen(data.cFileName) < 16) continue;
+			wchar_t digits[17] = {};
+			wcsncpy_s(digits, data.cFileName, 16);
+			uint64_t hash = wcstoull(digits, &end, 16);
+			if (end == digits + 16) map[hash] = folder + data.cFileName;
+		} while (FindNextFileW(find, &data));
+		FindClose(find);
+		HostLog("hd: %zu replacement textures", map.size());
+		return map;
+	}();
+	return found;
+}
+
+// The PNG at path as BGRA (not premultiplied).
+static bool LoadPng(const std::wstring & path, std::vector<uint32_t> & pixels, UINT & width, UINT & height) {
+	IWICImagingFactory * wic = Wic();
+	if (!wic) return false;
+	ComPtr<IWICBitmapDecoder> decoder;
+	ComPtr<IWICBitmapFrameDecode> frame;
+	ComPtr<IWICFormatConverter> converter;
+	if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) ||
+	    FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&converter)) ||
+	    FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+	                                 WICBitmapPaletteTypeCustom)) ||
+	    FAILED(converter->GetSize(&width, &height)))
+		return false;
+	pixels.resize((size_t)width * height);
+	return SUCCEEDED(converter->CopyPixels(nullptr, width * 4, (UINT)pixels.size() * 4, (BYTE *)pixels.data()));
+}
+
+static void SavePng(const std::wstring & path, const uint32_t * pixels, UINT width, UINT height) {
+	IWICImagingFactory * wic = Wic();
+	if (!wic) return;
+	ComPtr<IWICStream> stream;
+	ComPtr<IWICBitmapEncoder> encoder;
+	ComPtr<IWICBitmapFrameEncode> frame;
+	WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+	if (FAILED(wic->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) ||
+	    FAILED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
+	    FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) ||
+	    FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr)) ||
+	    FAILED(frame->SetSize(width, height)) || FAILED(frame->SetPixelFormat(&format)) ||
+	    FAILED(frame->WritePixels(height, width * 4, width * height * 4, (BYTE *)pixels)) ||
+	    FAILED(frame->Commit()) || FAILED(encoder->Commit()))
+		HostLog("could not save %ls", path.c_str());
+}
+
+// One 4x4 block of BC1/2/3 as BGRA.
+static void DecodeBlock(DWORD format, const uint8_t * block, uint32_t out[16]) {
+	const uint8_t * colour = format == 0x0C ? block : block + 8;
+	uint16_t c0 = colour[0] | colour[1] << 8, c1 = colour[2] | colour[3] << 8;
+	uint32_t r[4], g[4], b[4], a[4] = { 255, 255, 255, 255 };
+	r[0] = E5(c0 >> 11), g[0] = E6(c0 >> 5 & 63), b[0] = E5(c0 & 31);
+	r[1] = E5(c1 >> 11), g[1] = E6(c1 >> 5 & 63), b[1] = E5(c1 & 31);
+	if (format != 0x0C || c0 > c1) {
+		r[2] = (2 * r[0] + r[1]) / 3, g[2] = (2 * g[0] + g[1]) / 3, b[2] = (2 * b[0] + b[1]) / 3;
+		r[3] = (r[0] + 2 * r[1]) / 3, g[3] = (g[0] + 2 * g[1]) / 3, b[3] = (b[0] + 2 * b[1]) / 3;
+	} else {
+		r[2] = (r[0] + r[1]) / 2, g[2] = (g[0] + g[1]) / 2, b[2] = (b[0] + b[1]) / 2;
+		r[3] = g[3] = b[3] = 0, a[3] = 0;
+	}
+	uint32_t bits = colour[4] | colour[5] << 8 | colour[6] << 16 | (uint32_t)colour[7] << 24;
+	uint8_t alpha[16];
+	if (format == 0x0E) {
+		for (int i = 0; i < 16; i++) alpha[i] = (uint8_t)E4(block[i / 2] >> (i & 1) * 4 & 15);
+	} else if (format == 0x0F) {
+		uint32_t a0 = block[0], a1 = block[1], table[8] = { a0, a1 };
+		for (int i = 2; i < 8; i++)
+			table[i] = a0 > a1 ? ((8 - i) * a0 + (i - 1) * a1) / 7 : i < 6 ? ((6 - i) * a0 + (i - 1) * a1) / 5 : i == 6 ? 0 : 255;
+		uint64_t indices = 0;
+		for (int i = 0; i < 6; i++) indices |= (uint64_t)block[2 + i] << 8 * i;
+		for (int i = 0; i < 16; i++) alpha[i] = (uint8_t)table[indices >> 3 * i & 7];
+	}
+	for (int i = 0; i < 16; i++) {
+		int k = bits >> 2 * i & 3;
+		out[i] = Argb(format == 0x0C ? a[k] : alpha[i], r[k], g[k], b[k]);
+	}
+}
+
+// texdump\<hash>_<w>x<h>_<format>.png: the top level of a 2D texture, once
+static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash) {
+	static const bool on = getenv("JSRF_TEXDUMP") && atoi(getenv("JSRF_TEXDUMP"));
+	static std::unordered_set<uint64_t> done;
+	if (!on || info.cube || info.volume || !done.insert(hash).second) return;
+	static const std::wstring folder = [] {
+		std::wstring f = ExecutableFolder() + L"texdump\\";
+		CreateDirectoryW(f.c_str(), nullptr);
+		return f;
+	}();
+	UINT width = info.width, height = info.height;
+	std::vector<uint32_t> pixels((size_t)width * height);
+	if (XIsCompressed(info.format)) {
+		UINT blockBytes = info.format == 0x0C ? 8 : 16;
+		for (UINT by = 0; by < height / 4; by++)
+			for (UINT bx = 0; bx < width / 4; bx++) {
+				uint32_t block[16];
+				DecodeBlock(info.format, data + ((size_t)by * (width / 4) + bx) * blockBytes, block);
+				for (int i = 0; i < 16; i++) pixels[(size_t)(by * 4 + i / 4) * width + bx * 4 + i % 4] = block[i];
+			}
+	} else {
+		UINT bytes = XBitsPerPixel(info.format) / 8, pitch = XLevelPitch(info, 0);
+		const uint8_t * source = data;
+		std::vector<uint8_t> linear;
+		if (!info.linear) {
+			linear.resize((size_t)width * height * bytes);
+			Unswizzle(data, linear.data(), width, height, 1, bytes);
+			source = linear.data();
+			pitch = width * bytes;
+		}
+		for (UINT y = 0; y < height; y++) Convert(info.format, source + (size_t)y * pitch, &pixels[(size_t)y * width], width);
+	}
+	wchar_t name[64];
+	swprintf_s(name, L"%016llx_%ux%u_%02lx.png", (unsigned long long)hash, width, height, info.format);
+	SavePng(folder + name, pixels.data(), width, height);
+}
+
+// The HD replacement of the texture of that hash, if hd\ has one: a 2D BGRA texture with all its mipmaps.
+static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, ID3D11Resource *& resource, ID3D11ShaderResourceView *& view) {
+	if (info.cube || info.volume || g_options.authentic) return false;
+	auto it = Replacements().find(hash);
+	if (it == Replacements().end()) return false;
+	std::vector<uint32_t> pixels;
+	UINT width, height;
+	if (!LoadPng(it->second, pixels, width, height) || width > 16384 || height > 16384) {
+		HostLog("hd: could not load %ls", it->second.c_str());
+		return false;
+	}
+	D3D11_TEXTURE2D_DESC desc = {};
+	desc.Width = width;
+	desc.Height = height;
+	desc.MipLevels = 0;
+	desc.ArraySize = 1;
+	desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+	desc.SampleDesc.Count = 1;
+	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+	desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+	ID3D11Texture2D * texture = nullptr;
+	if (FAILED(s_device->CreateTexture2D(&desc, nullptr, &texture))) return false;
+	s_context->UpdateSubresource(texture, 0, nullptr, pixels.data(), width * 4, 0);
+	if (FAILED(s_device->CreateShaderResourceView(texture, nullptr, &view))) {
+		texture->Release();
+		return false;
+	}
+	s_context->GenerateMips(view);
+	resource = texture;
+	HostLog("hd: %016llx (%ux%u) drawn as %ux%u", (unsigned long long)hash, info.width, info.height, width, height);
+	return true;
+}
+
 struct CacheKey {
 	DWORD data, format, size;
 	bool operator==(const CacheKey & o) const { return data == o.data && format == o.format && size == o.size; }
@@ -201,6 +391,7 @@ struct CacheEntry {
 	ID3D11ShaderResourceView * view = nullptr;
 	uint64_t hash = 0;
 	uint32_t written = 0;   // the generation of its pages last seen (HostWatchChanged)
+	bool hd = false;        // drawn from a replacement in the hd folder
 	unsigned checked = 0;
 	unsigned used = 0;
 };
@@ -325,7 +516,9 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 				entry.view = nullptr;
 				entry.resource = nullptr;
 				start = HostSeconds();
-				bool made = Create(info, data, entry);
+				Dump(info, data, hash);
+				entry.hd = CreateReplacement(info, hash, entry.resource, entry.view);
+				bool made = entry.hd || Create(info, data, entry);
 				g_spent[SPENT_CREATE] += HostSeconds() - start;
 				g_spentCount[SPENT_CREATE]++;
 				if (!made) return false;
@@ -338,5 +531,6 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.scaleU = info.linear ? 1.0f / info.width : 1.0f;
 	out.scaleV = info.linear ? 1.0f / info.height : 1.0f;
 	out.dimension = info.cube ? 6 : info.volume ? 3 : 2;
+	out.hd = entry.hd;
 	return true;
 }
