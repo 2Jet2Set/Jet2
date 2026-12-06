@@ -277,12 +277,9 @@ HOOKS = {
 		}
 	} else {
 		adxt->edeccnt = 0;
-		if (stat < 1 || stat > 3)
-			goto clear;
 	}
-	if (adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3) {
-		if (adxt->sji != 0 && adxt->sji->vtbl->GetNumData(adxt->sji, 1) >= 0x40)
-			goto clear;
+	if (stat >= 1 && stat <= 3 && adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3
+	    && (adxt->sji == 0 || adxt->sji->vtbl->GetNumData(adxt->sji, 1) < 0x40)) {
 		adxt->eshrtcnt++;
 		if (stat == 3) {
 			if (adxt->eshrtcnt > adxt->svrfreq * 5)
@@ -298,11 +295,10 @@ HOOKS = {
 				adxt_RcvrReplay(adxt);
 			if (adxt->autorcvr != 0) {
 				adxt->ercode = 0;
-				goto clear;
+				adxt->eshrtcnt = 0;
 			}
 		}
 	} else {
-clear:
 		adxt->eshrtcnt = 0;
 	}
 	if (adxt->stm != 0 && ADXT_GetStat(adxt->stm) == 4) {
@@ -341,12 +337,9 @@ clear:
 		}
 	} else {
 		adxt->edeccnt = 0;
-		if (stat < 1 || stat > 3)
-			goto clear;
 	}
-	if (adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3) {
-		if (adxt->sji != 0 && adxt->sji->vtbl->GetNumData(adxt->sji, 1) >= 0x40)
-			goto clear;
+	if (stat >= 1 && stat <= 3 && adxt->pause_flag == 0 && ADXT_GetStat(adxt->sjd) != 3
+	    && (adxt->sji == 0 || adxt->sji->vtbl->GetNumData(adxt->sji, 1) < 0x40)) {
 		adxt->eshrtcnt++;
 		if (stat == 3) {
 			if (adxt->eshrtcnt > adxt->svrfreq * 5)
@@ -362,11 +355,10 @@ clear:
 				adxt_RcvrReplay(adxt);
 			if (adxt->autorcvr != 0) {
 				ercode = 0;
-				goto clear;
+				adxt->eshrtcnt = 0;
 			}
 		}
 	} else {
-clear:
 		adxt->eshrtcnt = 0;
 	}
 	if (adxt->stm != 0 && ADXT_GetStat(adxt->stm) == 4) {

@@ -92,12 +92,12 @@ static int PickAllMusicSong() {
 
 // Address: 0x00115FC0
 // Status: matching
-// Quality: stand-in (the work area sizes are bare numbers)
+// The work areas by CRI's formula, all stereo streams at 44.1 kHz: the music's sized for 16 streams, the others for 4.
 CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, sizeof(CTrtADXStreamManagerXbox) - sizeof(CActBase));
-	this->handles[0] = ADXT_Create(2, this->workAreas[0] = (char *)operator new(0xD81E4), 0xD81E4);
+	this->handles[0] = ADXT_Create(2, this->workAreas[0] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100));
 	for (int i = 1; i < 4; i++) {
-		this->handles[i] = ADXT_Create(2, this->workAreas[i] = (char *)operator new(0x459E4), 0x459E4);
+		this->handles[i] = ADXT_Create(2, this->workAreas[i] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100));
 	}
 	ADXT_SetAutoRcvr(this->handles[0], 2);
 	ADXT_SetAutoRcvr(this->handles[1], 1);
