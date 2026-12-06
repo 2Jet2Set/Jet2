@@ -31,5 +31,6 @@ compiles that C++ into a native 64-bit Windows game with a DirectX 11 renderer. 
 
 The first launch unpacks the ISO into a `game` folder (a minute or two). After that you can delete the ISO.
 
-Saves go in `save/`. Settings are in the launcher, plus in game on the title screen, in the garage
-(**Save → Settings**), and on the pause screen with **Y**.
+Saves go in `save/`. Settings are in the launcher, and in game the same settings menu opens with **Y** on the title
+screen and the pause screen, and from **Save → Settings** in the garage. The display and graphics settings (resolution,
+update rate, draw distances, filtering, fog) show the game behind them as you change them.

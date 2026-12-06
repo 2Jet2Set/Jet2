@@ -71,6 +71,8 @@ def run(where, out, a):
         env['JSRF_INPUT'] = a.input
     if a.shots:
         env['JSRF_SHOT'] = f'{a.shots:g}'
+    if a.at:
+        env['JSRF_AT'] = a.at
     for pair in a.env:
         name, _, value = pair.partition('=')
         env[name] = value
@@ -133,6 +135,7 @@ def main():
     ap.add_argument('--character', type=int, default=0, help='the character of a sweep (0 Beat .. 6 Yoyo)')
     ap.add_argument('--exe', type=Path, default=ROOT / 'jsrf.exe', help='another build of the game to run (the game files stay these)')
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/test)')
+    ap.add_argument('--at', help='x,y,z,angle: the first player put there when play begins (the "player" line of a report)')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for the game (JSRF_DUMP=...)')
     a = ap.parse_args()
     if a.authentic and a.exe == ROOT / 'jsrf.exe':

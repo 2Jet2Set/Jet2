@@ -51,11 +51,14 @@ extern DWORD g_textureOps[4];
 // Empty in this build (the empty body at 0x00011C90)
 void DrawDebugExtras_MAYBE();
 
-// port: hold start to skip (host/start.cpp HostSkipPrompt): while start is held in a scene, a ring at the bottom right of
-// the 640x480 picture fills round from the top, the label beside it; the label is given to the text renderer before the
-// frame is drawn (it draws its text with the frame), the ring is drawn over the frame
+// port: hold start to skip (host/start.cpp HostSkipPrompt): while start is held in a scene, a ring with START in it in the
+// bottom right corner of the picture (of the window in widescreen, as the HUD's right side) fills round from the top,
+// "Hold START to skip" just left of it. The words are given to the text renderer before the frame is drawn (it draws
+// its text with the frame), the ring is drawn over the frame.
 extern "C" float HostSkipPrompt(float * fill);
+extern "C" void HostForceHudSide(int side);   // host/device.cpp: 1 puts what is drawn at the window's right edge
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
+float TextStringWidth(float scaleFactor, char * text);
 struct SkipVertex { float x, y, z, rhw; D3DCOLOR colour; };
 static const float SKIP_X = 596.0f, SKIP_Y = 436.0f, SKIP_OUTER = 18.0f, SKIP_INNER = 14.0f;
 
@@ -63,8 +66,12 @@ static void SkipPromptText() {
 	float fill;
 	float alpha = HostSkipPrompt(&fill);
 	if (alpha <= 0.0f) return;
-	drawText(SKIP_X - 128.0f, SKIP_Y - 9.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, "Hold to skip");
-	drawText(SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.35f, 0.35f, "START");
+	DWORD colour = ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF;
+	static char label[] = "Hold START to skip";
+	HostForceHudSide(1);
+	drawText(SKIP_X - SKIP_OUTER - 6.0f - TextStringWidth(0.6f, label), SKIP_Y - 9.0f, 1.1f, colour, 0.6f, 0.6f, label);
+	drawText(SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, colour, 0.35f, 0.35f, "START");
+	HostForceHudSide(0);
 }
 
 // An arc of the ring from `from` to `to` (0 to 1 round from the top, clockwise), drawn both ways round so neither
@@ -103,8 +110,10 @@ static void SkipPromptRing() {
 	g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 	g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE, sizeof(SkipVertex));
 	DWORD a = (DWORD)(alpha * 255.0f);
+	HostForceHudSide(1);
 	SkipArc(0.0f, 1.0f, ((a * 0x50 / 255) << 24) | 0x000000);
 	SkipArc(0.0f, fill, (a << 24) | 0xFFFFFF);
+	HostForceHudSide(0);
 }
 
 // Address: 0x00012210
@@ -253,8 +262,17 @@ static inline void setAlphaBlendOn() {
 	}
 }
 
+// Port: while a graphics setting is selected on the pause screen's settings (Menu/PauseSettings.cpp), the game is drawn
+// behind them as in play, frozen, so that what the setting changes can be seen; the pause screen draws as it does.
+BOOL PauseSettingsSeeThrough();
+static inline BOOL coveredFor(CActMan * lpMan, CActBase * lpAct) {
+	if (!lpMan->m_bCoveredPause) return FALSE;
+	return !PauseSettingsSeeThrough() ||
+	       (lpAct && (lpAct->m_ActID == eACTID_PAUSESCREEN || lpAct->m_ActID == eACTID_ROBOYMENUFULL));
+}
+
 static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
-	     if (lpMan->m_bCoveredPause  ) lpAct->DrawListCoveredPause(phase);
+	     if (coveredFor(lpMan, lpAct)) lpAct->DrawListCoveredPause(phase);
 	else if (lpMan->m_bEvent         ) lpAct->DrawListEvent(phase);
 	else if (lpMan->m_bFreezeCam     ) lpAct->DrawListFreezeCam(phase);
 	else if (lpMan->m_bUncoveredPause) lpAct->DrawListUncoveredPause(phase);
@@ -276,7 +294,7 @@ static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned pha
 static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
-	     if (lpMan->m_bCoveredPause  ) lpAct->drawTreeCoveredPause1();
+	     if (coveredFor(lpMan, lpAct)) lpAct->drawTreeCoveredPause1();
 	else if (lpMan->m_bEvent         ) lpAct->drawTreeEvent1();
 	else if (lpMan->m_bFreezeCam     ) lpAct->drawTreeFreezeCam1();
 	else if (lpMan->m_bUncoveredPause) lpAct->drawTreeUncoveredPause1();
@@ -286,7 +304,7 @@ static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
 static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
-	     if (lpMan->m_bCoveredPause  ) lpAct->drawTreeCoveredPause2();
+	     if (coveredFor(lpMan, lpAct)) lpAct->drawTreeCoveredPause2();
 	else if (lpMan->m_bEvent         ) lpAct->drawTreeEvent2();
 	else if (lpMan->m_bFreezeCam     ) lpAct->drawTreeFreezeCam2();
 	else if (lpMan->m_bUncoveredPause) lpAct->drawTreeUncoveredPause2();
@@ -307,7 +325,7 @@ static inline void drawManyByMode(
 	CActBase * head = lpMan->m_lpDrawRoot;
 	if (!head) return;
 
-	     if (lpMan->m_bCoveredPause  ) head->drawManyCoveredPause  (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
+	     if (coveredFor(lpMan, NULL)) head->drawManyCoveredPause  (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
 	else if (lpMan->m_bEvent         ) head->drawManyEvent         (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
 	else if (lpMan->m_bFreezeCam     ) head->drawManyFreezeCam     (flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
 	else if (lpMan->m_bUncoveredPause) head->drawManyUncoveredPause(flagFilterAny1, drawArg1, drawArg2, flagFilterAll, otherBitfieldFilterAny, flagFilterNone, flagFilterAny2);
