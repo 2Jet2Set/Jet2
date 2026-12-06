@@ -122,7 +122,6 @@ struct HostTexture {
 	int dimension;          // 2, 3, or 6 for a cube
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
-ID3D11ShaderResourceView * HostTextureMask(const XPixelContainer * texture);   // sharp 2D: graphics 1, pictures 0
 void HostTextureTouched(DWORD data);
 void HostTextureFrame();
 void HostTextureInit(ID3D11Device * device, ID3D11DeviceContext * context);
@@ -142,6 +141,7 @@ std::string PixelSource(const uint32_t * key, size_t count);
 std::string ShaderCommonSource();
 
 constexpr int PIXEL_KEY_SIZE = 128;
+constexpr int PIXEL_OPAQUE = 0x400;   // a stage of the pixel key: a texture without alpha whose host texture has it (shaders.cpp)
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
 
 constexpr uint32_t FIXED_TRANSFORMED = 1, FIXED_LIGHTING = 2, FIXED_NORMALIZE = 4, FIXED_COLORVERTEX = 8,
