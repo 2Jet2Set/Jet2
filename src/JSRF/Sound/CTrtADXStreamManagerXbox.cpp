@@ -3,6 +3,7 @@ The ADX stream manager: music, voice lines and effects on CRI ADX streams.
 */
 
 #include <string.h>
+#include <intrin.h>
 #include "../Menu/CharacterPortraits.hpp"
 #include "MusicAndVoiceLines.hpp"
 #include "../Core/FRNG.hpp"
@@ -34,13 +35,25 @@ static int MusicShuffleMode() {
 	return g_SaveData.GetMusicShuffle();
 }
 
+// The shuffle's own random numbers, seeded from the processor's clock at the first draw: the game's g_fRng starts the
+// same at every boot, so the first song shuffled after loading was the same every time (only later ones varied, as play
+// had drawn from it by then); and drawing from it here moved the game's own random events too.
+static float ShuffleRandom() {
+	static unsigned long long state;
+	if (!state) state = __rdtsc() | 1;
+	state ^= state << 13;
+	state ^= state >> 7;
+	state ^= state << 17;
+	return (float)(state >> 40) / (float)(1ull << 24);   // 0 to just under 1
+}
+
 static int DrawShuffledSong(MusicShuffleBag * bag, const int * songs, int count) {
 	if (bag->count != count || bag->next >= bag->count) {
 		bag->count = count;
 		bag->next = 0;
 		for (int i = 0; i < count; i++) bag->songs[i] = songs[i];
 		for (int i = count - 1; i > 0; i--) {
-			int pick = (int)(g_fRng.get() * (float)(i + 1));
+			int pick = (int)(ShuffleRandom() * (float)(i + 1));
 			if (pick > i) pick = i;
 			int temp = bag->songs[i];
 			bag->songs[i] = bag->songs[pick];

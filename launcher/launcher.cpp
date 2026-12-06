@@ -56,7 +56,7 @@ static const int s_logics[] = { 60, 120, 240 };
 // the distances offered, in units, the original's first: the draw distance (the far plane, past which nothing is drawn) and
 // the object draw distance
 static const int s_draws[] = { 5000, 10000, 15000, 22000 };
-static const int s_objects[] = { 500, 1000, 2000, 5000, 10000, 22000 };
+static const int s_objects[] = { 500, 1000, 2500, 5000, 10000, 22000 };
 static const int DRAWS = (int)(sizeof s_draws / sizeof *s_draws), OBJECTS = (int)(sizeof s_objects / sizeof *s_objects);
 // the anisotropic filtering offered: off, the original's, or 16x
 static const int s_anisotropies[] = { 1, 16 };
@@ -132,7 +132,7 @@ static Options Read() {
 		o.draw = percent ? percent * 50 : 22000;
 	}
 	// a distance between those offered takes the one below it
-	int draw = o.draw, objects = o.objects;
+	int draw = o.draw, objects = o.objects == 2000 ? 2500 : o.objects;   // 2000 was offered before 2500
 	o.draw = s_draws[0];
 	for (int d : s_draws) if (d <= draw) o.draw = d;
 	o.objects = s_objects[0];

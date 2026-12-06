@@ -122,12 +122,16 @@ int CRoboyMenuFull::PageSelection(int page) {
 // Slot 9 of the vtable: the body is identical to
 // CPauseScreen::DrawListCoveredPause (0x00077730), into which the
 // linker folded it.
+BOOL PauseSettingsOpen();       // port: Menu/PauseSettings.cpp
+void PauseSettingsOverlay();
 inline void CRoboyMenuFull::DrawListCoveredPause(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
 	g_pMGameGLInterface->setViewport(&viewport);
 	g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
-	g_lpActMan->DrawChildren();
+	// port: the settings (opened from Save, Settings in the garage) in place of the pages while open
+	if (PauseSettingsOpen()) PauseSettingsOverlay();
+	else g_lpActMan->DrawChildren();
 }
 
 // Address: 0x00074E70

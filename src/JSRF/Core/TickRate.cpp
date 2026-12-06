@@ -23,6 +23,7 @@ static BOOL s_entered;
 void TickRateBegin() {
 	int rate = HostTickRate();
 	if (rate != 120 && rate != 240) rate = 60;
+	if (rate != g_tickRate) s_tick = 0;   // changed in play: the next tick starts a 60 Hz frame
 	g_tickRate = rate;
 	g_tickStep = 60.0f / rate;
 	UINT per = rate / 60;

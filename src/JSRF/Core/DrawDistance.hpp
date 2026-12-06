@@ -18,11 +18,9 @@ original's.
 
 extern "C" float HostDrawDistance(void);
 
-// the factor, 1 to 44
+// the factor, 1 to 44 (read each time: the pause screen's settings change it in play)
 inline float DrawSetting() {
-	static float setting = -1.0f;
-	if (setting < 0.0f) setting = HostDrawDistance();
-	return setting;
+	return HostDrawDistance();
 }
 
 inline float DrawScale() {
@@ -33,8 +31,7 @@ inline float DrawScale() {
 // every region of the stage drawn: the launcher's visibility list off
 extern "C" int HostVisibilityList(void);
 inline bool DrawAll() {
-	static const bool all = !HostVisibilityList();
-	return all;
+	return !HostVisibilityList();
 }
 
 // the far plane's: the launcher's draw distance over the original's 5000 (host/window.cpp HostFarScale)

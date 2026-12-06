@@ -16,15 +16,29 @@ extern "C" int HostDisplayHeight();
 extern "C" int HostIsFullscreen();
 extern "C" void HostCycleResolution(int direction);
 extern "C" void HostToggleFullscreen();
+extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
+extern "C" void HostGraphicsText(int item, char * text, int size);
 
-static const int ITEMS = 6;   // vibration, music volume, effect volume, music shuffle, resolution, fullscreen
+// The settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then the
+// launcher's graphics settings (GRAPHICS on, host/window.cpp's numbers after it): update rate, draw distance, object
+// draw distance, visibility list, fog, anisotropic filtering. They are shown in s_order: the original's three and the
+// music shuffle, then the display and graphics ones (the rows from SEE_THROUGH on, which show the game behind them).
+static const int ITEMS = 12, GRAPHICS = 6, SEE_THROUGH = 4;
+static const int s_order[ITEMS] = { 0, 1, 2, 3, 5, 4, 6, 11, 7, 8, 9, 10 };
+static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
+	"Update Rate", "Draw Distance", "Object Draw Distance", "Visibility List", "Fog", "Anisotropic Filtering"
+};
 static BOOL s_open;
-static int s_selected;
+static int s_selected;   // a row of s_order
 static int s_heldFor, s_repeatAt;      // ticks the held direction has been held, and the tick it repeats next
 static float s_stickY, s_stickX;       // the stick as last read, for its edges
 static char * s_shuffleNames[3] = { "Normal", "Shuffle Chapter Music", "Shuffle All Music" };
 
 BOOL PauseSettingsOpen() { return s_open; }
+
+// While a display or graphics setting is selected the game is drawn behind the settings (src/JSRF/Event/ActMan.cpp), so
+// that what it changes can be seen.
+BOOL PauseSettingsSeeThrough() { return s_open && s_selected >= SEE_THROUGH; }
 
 void PauseSettingsShow() {
 	s_open = TRUE;
@@ -37,14 +51,15 @@ void PauseSettingsShow() {
 static void Change(int direction) {
 	float music, effects;
 	g_SaveData.GetVolumeSettings(&music, &effects);
-	switch (s_selected) {
+	int item = s_order[s_selected];
+	switch (item) {
 	case 0:
 		g_SaveData.SetRumbleEnabled(!g_SaveData.GetRumbleEnabled());
 		if (g_SaveData.GetRumbleEnabled()) g_rumble.Start(g_activeController_MAYBE, 1, NULL);
 		break;
 	case 1:
 	case 2: {
-		float & volume = s_selected == 1 ? music : effects;
+		float & volume = item == 1 ? music : effects;
 		volume += direction * 0.05f;
 		if (volume < 0.0f) volume = 0.0f;
 		if (volume > 1.0f) volume = 1.0f;
@@ -61,6 +76,9 @@ static void Change(int direction) {
 		break;
 	case 5:
 		HostToggleFullscreen();
+		break;
+	default:
+		HostGraphicsChange(item - GRAPHICS, direction);
 		break;
 	}
 	playSound(eSFXFILE_SYS, 1, NULL);
@@ -91,7 +109,7 @@ BOOL PauseSettingsInput() {
 	if (vertical) {
 		s_selected = (s_selected + vertical + ITEMS) % ITEMS;
 		playSound(eSFXFILE_SYS, 1, NULL);
-	} else if (horizontal && (s_heldFor == 1 || s_selected == 1 || s_selected == 2)) {
+	} else if (horizontal && (s_heldFor == 1 || s_order[s_selected] == 1 || s_order[s_selected] == 2)) {
 		Change(horizontal);   // only the volumes repeat
 	}
 	return TRUE;
@@ -103,11 +121,16 @@ static void Text(float x, float y, DWORD colour, float scale, char * text) {
 
 void PauseSettingsReset() { s_open = FALSE; }
 
+// "Y  Settings" in the bottom left corner: the pause screen's and the title menu's hint
+void DrawSettingsHint() {
+	Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, "Y  Settings");
+}
+
 // Drawn by the pause screen, on the 640x480 picture: the settings in place of its children while open, else the hint
 // over them.
 void PauseSettingsOverlay() {
 	if (!s_open) {
-		Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, "Y  Settings");
+		DrawSettingsHint();
 		return;
 	}
 	float music, effects;
@@ -117,17 +140,25 @@ void PauseSettingsOverlay() {
 	sprintf(musicText, "%d%%", (int)(music * 100.0f + 0.5f));
 	sprintf(effectText, "%d%%", (int)(effects * 100.0f + 0.5f));
 	DWORD shuffle = g_SaveData.GetMusicShuffle();
-	char * values[ITEMS] = {
+	char * values[GRAPHICS] = {
 		g_SaveData.GetRumbleEnabled() ? "On" : "Off", musicText, effectText,
 		s_shuffleNames[shuffle <= 2 ? shuffle : 0], resolution, HostIsFullscreen() ? "On" : "Off"
 	};
-	Text(90.0f, 110.0f, 0xFFFFFFFF, 0.9f, "Settings");
-	for (int i = 0; i < ITEMS; i++) {
-		float y = 170.0f + i * 34.0f;
-		DWORD colour = i == s_selected ? 0xFFFFA000 : 0xFFFFFFFF;
-		if (i == s_selected) Text(68.0f, y, colour, 0.7f, ">");
-		Text(90.0f, y, colour, 0.7f, g_optionsPageNames[g_Language.Get()][i]);
-		Text(340.0f, y, colour, 0.7f, values[i]);
+	char graphics[ITEMS - GRAPHICS][32];
+	Text(90.0f, 90.0f, 0xFFFFFFFF, 0.9f, "Settings");
+	for (int row = 0; row < ITEMS; row++) {
+		int i = s_order[row];
+		float y = 130.0f + row * 23.0f + (row >= SEE_THROUGH ? 12.0f : 0.0f);
+		DWORD colour = row == s_selected ? 0xFFFFA000 : 0xFFFFFFFF;
+		const char * name = i < GRAPHICS ? g_optionsPageNames[g_Language.Get()][i] : s_graphicsNames[i - GRAPHICS];
+		char * value = i < GRAPHICS ? values[i] : nullptr;
+		if (i >= GRAPHICS) {
+			HostGraphicsText(i - GRAPHICS, graphics[i - GRAPHICS], sizeof graphics[0]);
+			value = graphics[i - GRAPHICS];
+		}
+		if (row == s_selected) Text(68.0f, y, colour, 0.6f, ">");
+		Text(90.0f, y, colour, 0.6f, (char *)name);
+		Text(340.0f, y, colour, 0.6f, value);
 	}
-	Text(90.0f, 390.0f, 0xFFFFFFFF, 0.5f, "UP/DOWN Select    LEFT/RIGHT Change    Y/B Close");
+	Text(90.0f, 430.0f, 0xFFFFFFFF, 0.5f, "UP/DOWN Select    LEFT/RIGHT Change    Y/B Close");
 }

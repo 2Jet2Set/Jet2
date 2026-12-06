@@ -19,6 +19,10 @@ extern "C" void HostToggleFullscreen();
 
 // Address: 0x00075DE0
 // Status: matching
+// port: the settings menu of the pause screen, the title and the garage (Menu/PauseSettings.cpp)
+void PauseSettingsShow();
+BOOL PauseSettingsInput();
+
 void CreateFullRoboyMenu(void * unused, DWORD inGarage) {
 	if (inGarage == 0) {
 		SetFadeEndColour(0xFF000000, 1/12.f);
@@ -178,6 +182,11 @@ void CRoboyMenuFull::SelectItem() {
 			this->pages[this->page].selection = 0;
 			break;
 		case 1:
+			// port: in the garage, the settings are the pause screen's (Menu/PauseSettings.cpp), over this page
+			if (this->inGarage != 0) {
+				PauseSettingsShow();
+				break;
+			}
 			this->FillOptionItems();
 			this->SetPageChild(this->page, FALSE);
 			this->page = 13;
@@ -563,6 +572,7 @@ void CRoboyMenuFull::PollController() {
 	if (!this->inputEnabled) {
 		return;
 	}
+	if (PauseSettingsInput()) return;   // port: the settings, while open, take the pad
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
 		this->SelectItem();
 		return;
