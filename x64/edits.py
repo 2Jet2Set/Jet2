@@ -413,5 +413,10 @@ extern "C" int HostPlayerState(float * f, int * i) {
 	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
+// JSRF_CANS=n (host/device.cpp): the first player's cans kept at n, so that a test can boost
+extern "C" void HostPlayerCans(int n) {
+	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
+	if (p && p->cans < n) p->cans = n;
+}
 ''')],
 }

@@ -7,7 +7,11 @@ You need your own copy of the game: a disc image (ISO) of the USA Xbox release. 
 
 ## How to play
 
-1. Download the latest zip from [Releases](https://github.com/2Jet2Set/Jet2PC/releases) and unzip it anywhere.
+To play without building, get a release. A clone of this repository has to be built first (see
+[Building from source](#building-from-source)).
+
+1. Download the latest zip from [Releases](https://github.com/2Jet2Set/Jet2PC/releases) (the `Jet2PC-…zip` under
+   **Assets**, not "Source code") and unzip it anywhere.
 2. Put your Jet Set Radio Future ISO in that folder.
 3. Double-click `launcher.exe` and press **Play**.
 
@@ -33,13 +37,9 @@ original; the lists are wrong in places (some buildings in sight are left out), 
 which costs some speed. **Start in** plays the intros as
 the Xbox did, goes past them to the title screen, or goes straight into a stage as any character.
 
-Text and icons stay sharp at any resolution: where the game's small 2D pictures have an edge between two flat
-colours (letters, buttons, icons, outlines), it is drawn crisp in the picture's own colours instead of blurred by the
-stretch. Pictures such as the portraits, the static and gradients are drawn as before.
-
 **Authentic** plays the game as the Xbox ran it: `jsrf_x86.exe`, Jet2's own code compiled as the original was, with
 none of the port's changes to the game (the update rates above 60 Hz, the added settings, music shuffle, freelook,
-widescreen, the draw distances, no fog, the visibility list, sharp 2D, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
+widescreen, the draw distances, no fog, the visibility list, hold to skip), drawn at 640x480 and 4:3 at 60 Hz. Fullscreen scales the picture to the screen. It is
 also the reference for telling whether the port changes how the game plays.
 
 In game, the settings (vibration, music and effect volume, music shuffle, resolution and fullscreen) are on the title
@@ -70,6 +70,10 @@ which you can attach to a bug report.
 ## Building from source
 
 This section is for developers. If you just want to play, use a release.
+
+Playing a release needs only your ISO. Building from source also needs two tools the repository can't legally
+carry: Microsoft's XDK 4361 and MASM 6.15, which Jet2 compiles with. With those, a checkout builds the same
+`jsrf.exe`, `jsrf_x86.exe` and `launcher.exe` as a release, into the same layout.
 
 Clone with the Jet2 source, which this repository carries as the `jet2` submodule:
 

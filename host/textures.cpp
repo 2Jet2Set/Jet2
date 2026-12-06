@@ -4,9 +4,6 @@
 #include "xd3d.h"
 #include <unordered_map>
 #include <vector>
-#include <algorithm>
-#include <functional>
-#include <stdlib.h>
 #include "host.h"
 
 int HostWatchChanged(const void * data, SIZE_T bytes, uint32_t & seen);   // watch.cpp
@@ -206,9 +203,6 @@ struct CacheEntry {
 	uint32_t written = 0;   // the generation of its pages last seen (HostWatchChanged)
 	unsigned checked = 0;
 	unsigned used = 0;
-	ID3D11ShaderResourceView * mask = nullptr;   // sharp 2D: where its pictures are graphics (HostTextureMask)
-	uint64_t maskHash = 0;                       // the hash it was made for
-	bool masked = false;
 };
 static std::unordered_map<CacheKey, CacheEntry, CacheHash> s_cache;
 
@@ -305,174 +299,6 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 	}
 	s_device->CreateShaderResourceView(entry.resource, &view, &entry.view);
 	return true;
-}
-
-// ---- sharp 2D -------------------------------------------------------------------------------------------------------
-// Which texels of a texture are graphics, flat colours with edges between them that a stretched 2D draw may sharpen
-// (host/shaders.cpp, Sharp), and which are pictures, kept as filtered: the portraits, the static, gradients. A sheet
-// holds many of both, each a shape on its own, so each part apart from the others (an island: texels joined through
-// ones not transparent) is judged whole. One is graphics when a few colours make up nearly all its solid texels and
-// most neighbours among those are the same colour; a picture has many colours, and neighbours that differ.
-
-// The top level as B8G8R8A8, the block formats decoded.
-static void DecodeBlock(const uint8_t * block, DWORD format, uint32_t out[16]) {
-	const uint8_t * colour = format == 0x0C ? block : block + 8;
-	uint16_t c0 = colour[0] | colour[1] << 8, c1 = colour[2] | colour[3] << 8;
-	uint32_t r[4], g[4], b[4];
-	r[0] = E5(c0 >> 11); g[0] = E6(c0 >> 5 & 63); b[0] = E5(c0 & 31);
-	r[1] = E5(c1 >> 11); g[1] = E6(c1 >> 5 & 63); b[1] = E5(c1 & 31);
-	bool three = format == 0x0C && c0 <= c1;
-	if (three) {
-		r[2] = (r[0] + r[1]) / 2; g[2] = (g[0] + g[1]) / 2; b[2] = (b[0] + b[1]) / 2;
-		r[3] = g[3] = b[3] = 0;
-	} else {
-		r[2] = (2 * r[0] + r[1]) / 3; g[2] = (2 * g[0] + g[1]) / 3; b[2] = (2 * b[0] + b[1]) / 3;
-		r[3] = (r[0] + 2 * r[1]) / 3; g[3] = (g[0] + 2 * g[1]) / 3; b[3] = (b[0] + 2 * b[1]) / 3;
-	}
-	uint32_t bits = colour[4] | colour[5] << 8 | colour[6] << 16 | (uint32_t)colour[7] << 24;
-	uint8_t alpha[16];
-	if (format == 0x0C) {
-		for (int i = 0; i < 16; i++) alpha[i] = three && ((bits >> (2 * i)) & 3) == 3 ? 0 : 255;
-	} else if (format == 0x0E) {
-		for (int i = 0; i < 16; i++) alpha[i] = (uint8_t)E4((block[i / 2] >> (4 * (i & 1))) & 15);
-	} else {
-		uint32_t a[8] = { block[0], block[1] };
-		if (a[0] > a[1]) for (int i = 2; i < 8; i++) a[i] = ((8 - i) * a[0] + (i - 1) * a[1]) / 7;
-		else {
-			for (int i = 2; i < 6; i++) a[i] = ((6 - i) * a[0] + (i - 1) * a[1]) / 5;
-			a[6] = 0; a[7] = 255;
-		}
-		uint64_t ab = 0;
-		for (int i = 0; i < 6; i++) ab |= (uint64_t)block[2 + i] << (8 * i);
-		for (int i = 0; i < 16; i++) alpha[i] = (uint8_t)a[(ab >> (3 * i)) & 7];
-	}
-	for (int i = 0; i < 16; i++) {
-		int k = (bits >> (2 * i)) & 3;
-		out[i] = Argb(alpha[i], r[k], g[k], b[k]);
-	}
-}
-
-static bool DecodeTop(const XTextureInfo & info, const uint8_t * data, std::vector<uint32_t> & out) {
-	UINT width = info.width, height = info.height;
-	out.assign((size_t)width * height, 0);
-	const uint8_t * source = data + XLevelOffset(info, 0, 0);
-	UINT pitch = XLevelPitch(info, 0);
-	if (XIsCompressed(info.format)) {
-		if ((width & 3) || (height & 3)) return false;
-		UINT blockBytes = info.format == 0x0C ? 8 : 16;
-		uint32_t texels[16];
-		for (UINT by = 0; by < height / 4; by++)
-			for (UINT bx = 0; bx < width / 4; bx++) {
-				DecodeBlock(source + (size_t)by * pitch + (size_t)bx * blockBytes, info.format, texels);
-				for (int i = 0; i < 16; i++) out[(size_t)(by * 4 + i / 4) * width + bx * 4 + (i & 3)] = texels[i];
-			}
-		return true;
-	}
-	UINT bytes = XBitsPerPixel(info.format) / 8;
-	std::vector<uint8_t> linear;
-	if (!info.linear) {
-		linear.resize((size_t)width * height * bytes);
-		Unswizzle(source, linear.data(), width, height, 1, bytes);
-		source = linear.data();
-		pitch = width * bytes;
-	}
-	for (UINT y = 0; y < height; y++) Convert(info.format, source + (size_t)y * pitch, out.data() + (size_t)y * width, width);
-	return true;
-}
-
-static void Classify(const std::vector<uint32_t> & texels, UINT width, UINT height, std::vector<uint8_t> & mask) {
-	size_t count = (size_t)width * height;
-	mask.assign(count, 255);
-	std::vector<int> island(count, -1);
-	std::vector<size_t> stack, members;
-	std::vector<uint32_t> histogram(4096);
-	auto solid = [&](size_t i) { return (texels[i] >> 24) >= 230; };
-	auto differ = [&](uint32_t a, uint32_t b) {
-		for (int shift = 0; shift < 24; shift += 8)
-			if (abs((int)(a >> shift & 255) - (int)(b >> shift & 255)) > 24) return true;
-		return false;
-	};
-	int islands = 0;
-	for (size_t start = 0; start < count; start++) {
-		if (island[start] >= 0 || (texels[start] >> 24) < 26) continue;
-		members.clear();
-		stack.push_back(start);
-		island[start] = islands;
-		while (!stack.empty()) {
-			size_t i = stack.back();
-			stack.pop_back();
-			members.push_back(i);
-			UINT x = (UINT)(i % width), y = (UINT)(i / width);
-			size_t next[4] = { x > 0 ? i - 1 : count, x + 1 < width ? i + 1 : count, y > 0 ? i - width : count,
-			                   y + 1 < height ? i + width : count };
-			for (size_t n : next)
-				if (n < count && island[n] < 0 && (texels[n] >> 24) >= 26) {
-					island[n] = islands;
-					stack.push_back(n);
-				}
-		}
-		// the colours of its solid texels, to 4 bits a channel, and how many of their neighbours differ
-		std::fill(histogram.begin(), histogram.end(), 0);
-		size_t solids = 0, pairs = 0, different = 0;
-		for (size_t i : members) {
-			if (!solid(i)) continue;
-			uint32_t c = texels[i];
-			histogram[(c >> 20 & 15) << 8 | (c >> 12 & 15) << 4 | (c >> 4 & 15)]++;
-			solids++;
-			UINT x = (UINT)(i % width);
-			if (x + 1 < width && solid(i + 1)) { pairs++; different += differ(c, texels[i + 1]); }
-			if (i + width < count && solid(i + width)) { pairs++; different += differ(c, texels[i + width]); }
-		}
-		std::vector<uint32_t> counts;
-		for (uint32_t n : histogram) if (n) counts.push_back(n);
-		std::sort(counts.begin(), counts.end(), std::greater<uint32_t>());
-		size_t covered = 0, colours = 0;
-		while (colours < counts.size() && covered * 10 < solids * 9) covered += counts[colours++];
-		bool graphic = colours <= 5 && different * 2 <= pairs;
-		if (!graphic)
-			for (size_t i : members) mask[i] = 0;
-		islands++;
-	}
-}
-
-static ID3D11ShaderResourceView * MakeMask(const XTextureInfo & info, const uint8_t * data) {
-	std::vector<uint32_t> texels;
-	if (!DecodeTop(info, data, texels)) return nullptr;
-	std::vector<uint8_t> mask;
-	Classify(texels, info.width, info.height, mask);
-	D3D11_TEXTURE2D_DESC desc = {};
-	desc.Width = info.width;
-	desc.Height = info.height;
-	desc.MipLevels = 1;
-	desc.ArraySize = 1;
-	desc.Format = DXGI_FORMAT_R8_UNORM;
-	desc.SampleDesc.Count = 1;
-	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-	D3D11_SUBRESOURCE_DATA initial = { mask.data(), info.width, 0 };
-	ID3D11Texture2D * texture = nullptr;
-	if (FAILED(s_device->CreateTexture2D(&desc, &initial, &texture))) return nullptr;
-	ID3D11ShaderResourceView * view = nullptr;
-	s_device->CreateShaderResourceView(texture, nullptr, &view);
-	texture->Release();
-	return view;
-}
-
-// The mask of a 2D texture, after HostGetTexture this frame: made once for each version of it; null if none
-ID3D11ShaderResourceView * HostTextureMask(const XPixelContainer * texture) {
-	XTextureInfo info = XDecodeTexture(texture);
-	if (info.cube || info.volume) return nullptr;
-	auto it = s_cache.find({ texture->Data, texture->Format & ~3u, texture->Size });
-	if (it == s_cache.end() || !it->second.view) return nullptr;
-	CacheEntry & entry = it->second;
-	if (!entry.masked || entry.maskHash != entry.hash) {
-		if (entry.mask) entry.mask->Release();
-		double start = HostSeconds();
-		entry.mask = MakeMask(info, (const uint8_t *)texture->Data);
-		g_spent[SPENT_CREATE] += HostSeconds() - start;
-		entry.masked = true;
-		entry.maskHash = entry.hash;
-	}
-	return entry.mask;
 }
 
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
