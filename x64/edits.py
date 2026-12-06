@@ -391,6 +391,15 @@ HOOKS = {
     'JSRF/Menu/VersusTagSaves.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Files/FileManager.cpp': [('#include "Language.hpp"\n', '#include "Language.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    # Loading a save sets every player's character to -1 (CSaveMenu), and character select then indexes
+    # someCharIdMapping with it. On the Xbox the 32-bit index wraps to the word before the array, charIdToIcon_MAYBE's
+    # last (0x29), which no cell has, so the cursor starts on the first unlocked character; on x64 the DWORD index is
+    # 4 GB past the array and the game crashed loading a save from the title. The same word here.
+    'JSRF/Menu/CCharacterSelectOverlay.cpp': [
+        ('	this->character = someCharIdMapping[g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)];',
+         '	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);\n'
+         '	this->character = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;'),
+    ],
     # The test trace (JSRF_TRACE, host/device.cpp): the first player's state once a 60 Hz frame, to compare the builds
     # and the update rates with each other: the position, the two speeds, the three angles, the movement state and the
     # game's random number. 0 while there is no player.

@@ -49,7 +49,10 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	}
 	this->toggle = 0;
 	this->pauseOptions = NULL;
-	this->player1Char = someCharIdMapping[g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)];
+	// -1 (no character, as after loading a save) reads the word before the array on the Xbox, charIdToIcon_MAYBE's
+	// last; on x64 the DWORD index would be 4 GB past it
+	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
+	this->player1Char = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;
 	FillPauseSummary(&out);
 	this->pauseOptions = out.pauseOptions;
 	for (i = 0; i < 10; i++) {

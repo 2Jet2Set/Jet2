@@ -5,6 +5,7 @@
     python tools/test.py title --for 20 --input "a@3,down@5"
     python tools/test.py 1,10,0 --input "up@p0+4,a@p2" --shots 1
     python tools/test.py sweep                 every stage of the story, 5 s of play each, 12 at a time
+    python tools/test.py loadsave              the title's Load Game on (a copy of) save/, through character select
 
 The game runs with its own settings (640x480 in a window, 60 Hz) and an empty save folder, in build/test, so neither
 jsrf.ini nor the saves beside jsrf.exe are touched. By default it:
@@ -28,6 +29,11 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build' / 'test'
 # what a sweep does in each mission: skates forward, jumps, tricks, turns the camera, grinds and sprays
 SWEEP_INPUT = 'up@p0+8,a@p1,a@p2.5,lookleft@p3+1,x@p4,rt@p4.5+1,a@p5,right@p6+1,lt@p7+0.5'
+# loadsave: the presses of a real load (JSRF_RECORD), from the title: start, Load Game, the first save, Yes (No is the
+# default), then on through character select into the stage. Loading sets every character to -1, which character
+# select read 4 GB past its table on x64 (it crashed there).
+LOADSAVE_INPUT = ('start@10.5+0.12,start@11.63+0.15,ddown@12.28+0.15,a@12.83+0.13,a@15.02+0.12,a@15.72+0.12,'
+                  'dleft@16.2+0.08,a@16.45+0.08,a@17.33+0.12,a@19.95+0.13,a@21.15+0.1')
 
 
 def run(where, out, a):
@@ -102,8 +108,8 @@ def missions(menus=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('where', nargs='?', default='1,10,0',
-                    help="chapter,mission,character to start in, 'title' (past the logos), 'boot' (from the start) "
-                         "or 'sweep' (every mission of the story)")
+                    help="chapter,mission,character to start in, 'title' (past the logos), 'boot' (from the start), "
+                         "'sweep' (every mission of the story) or 'loadsave' (Load Game on save/ from the title)")
     ap.add_argument('--for', dest='duration', type=float, help='seconds of play (default 5)')
     ap.add_argument('--limit', type=float, help="seconds of the game's clock at most (default 120, 30 in a sweep)")
     ap.add_argument('--menus', action='store_true', help='a sweep plays the screens between stages too (missions 94-99)')
@@ -140,6 +146,11 @@ def main():
         a.input = SWEEP_INPUT if a.input is None else a.input
         sweep(a)
         return
+    if a.where == 'loadsave':
+        a.where = 'title'
+        a.duration = a.duration or 40
+        a.save = a.save or str(ROOT / 'save')
+        a.input = LOADSAVE_INPUT if a.input is None else a.input
     a.duration = a.duration or 5
     a.limit = a.limit or 120
     a.input = a.input or ''

@@ -184,6 +184,35 @@ DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
 
 }
 
+// JSRF_RECORD=file: the first pad's presses, written as JSRF_INPUT replays them ("a@12.35+0.20,"), one a line, each
+// when it is let go; a stick counts as a press past half way.
+static void Record(const XPad & pad) {
+	static const char * path = getenv("JSRF_RECORD");
+	if (!path) return;
+	static FILE * file = fopen(path, "w");
+	if (!file) return;
+	static const char * names[] = { "a", "b", "x", "y", "black", "white", "lt", "rt", "start", "back", "dup", "ddown",
+		"dleft", "dright", "up", "down", "left", "right", "lookleft", "lookright", "lookup", "lookdown" };
+	const int count = sizeof names / sizeof *names;
+	bool down[count];
+	for (int i = 0; i < 8; i++) down[i] = pad.analog[i] > 128;
+	down[8] = pad.buttons & 0x10, down[9] = pad.buttons & 0x20;
+	down[10] = pad.buttons & 1, down[11] = pad.buttons & 2, down[12] = pad.buttons & 4, down[13] = pad.buttons & 8;
+	down[14] = pad.ly > 16000, down[15] = pad.ly < -16000, down[16] = pad.lx < -16000, down[17] = pad.lx > 16000;
+	down[18] = pad.rx < -16000, down[19] = pad.rx > 16000, down[20] = pad.ry > 16000, down[21] = pad.ry < -16000;
+	static double since[count];
+	static bool was[count];
+	double now = HostGameSeconds();
+	for (int i = 0; i < count; i++) {
+		if (down[i] && !was[i]) since[i] = now;
+		if (!down[i] && was[i]) {
+			fprintf(file, "%s@%.2f+%.2f,\n", names[i], since[i], now - since[i]);
+			fflush(file);
+		}
+		was[i] = down[i];
+	}
+}
+
 static DWORD PadState(HANDLE device, XPadState * out) {
 	DWORD port = (DWORD)device - 1;
 	if (port > 3) return ERROR_DEVICE_NOT_CONNECTED;
@@ -209,6 +238,7 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 	if (port == 0) {
 		Keyboard(pad);
 		Scripted(pad);
+		Record(pad);
 	}
 	static XPad last[4];
 	static DWORD packet[4];
