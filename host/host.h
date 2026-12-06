@@ -11,3 +11,5 @@ enum { SPENT_COMPILE, SPENT_HASH, SPENT_CREATE, SPENT_KINDS };
 extern double g_spent[SPENT_KINDS];
 extern unsigned g_spentCount[SPENT_KINDS];
 double HostSeconds();
+#include <string>
+void HostShaderFailed(const std::string & source, const char * errors);   // logs it and saves the source (device.cpp)
