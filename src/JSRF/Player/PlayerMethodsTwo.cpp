@@ -1278,7 +1278,6 @@ void CPlayer::ReportPaint(D3DVECTOR * position) {
 
 // Address: 0x0008A1D0
 // Status: matching
-// Quality: stand-in (a goto into an if body that only shapes the code)
 // Turns the heading to run along the tag being sprayed when the player's
 // vertical plane through its normal crosses the tag outline (an edge, or the
 // first or last edge on the right side); returns the new heading, or yaw.
@@ -1286,8 +1285,8 @@ void CPlayer::ReportPaint(D3DVECTOR * position) {
 // of the hit from its start are arrays: as separate vectors VC7 orders their
 // stack slots by use (the copied point lowest, the side point above line),
 // the arrays keep the original's slots. Each found path computes the angle
-// itself before the goto: the original keeps the argument pushes per path
-// (the loop and the second edge share one copy) and joins at the call.
+// itself and sets found, which the compiler threads into jumps to the shared
+// block.
 int CPlayer::FollowTagOutline(int yaw) {
 	D3DVECTOR up;
 	D3DVECTOR hit;
@@ -1297,6 +1296,7 @@ int CPlayer::FollowTagOutline(int yaw) {
 	SegmentRecord line;
 	CollisionPlane plane;
 	int angle;
+	BOOL found = FALSE;
 	if (this->tagOutline != NULL) {
 		up.x = 0.0f;
 		up.y = 1.0f;
@@ -1316,31 +1316,38 @@ int CPlayer::FollowTagOutline(int yaw) {
 			MakeSegment((float *)&line, (float *)&this->tagOutline->points[i], (float *)&this->tagOutline->points[i + 1]);
 			if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane) && IsPointBetween((float *)&line, (float *)&hit)) {
 				angle = ATan(line.direction.x, line.direction.z);
-				goto found;
+				found = TRUE;
+				break;
 			}
 		}
-		MakeLine((float *)&line, (float *)&this->tagOutline->points[1], (float *)&this->tagOutline->points[0]);
-		if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane)) {
-			vDiff(&edge[0], &this->tagOutline->points[0], &this->tagOutline->points[1]);
-			vDiff(&edge[1], &hit, &this->tagOutline->points[1]);
-			if (vDot(&edge[0], &edge[1]) > 0.0f) {
-				angle = ATan(line.direction.x, line.direction.z);
-				goto found;
-			}
-		}
-		MakeLine((float *)&line, (float *)&this->tagOutline->points[3], (float *)&this->tagOutline->points[4]);
-		if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane)) {
-			vDiff(&edge[0], &this->tagOutline->points[4], &this->tagOutline->points[3]);
-			vDiff(&edge[1], &hit, &this->tagOutline->points[3]);
-			if (vDot(&edge[0], &edge[1]) > 0.0f) {
-				angle = ATan(line.direction.x, line.direction.z);
-			found:
-				if (ABS(AngleDiff(yaw, angle)) >= 0x4000) {
-					angle += 0x8000;
+		if (!found) {
+			MakeLine((float *)&line, (float *)&this->tagOutline->points[1], (float *)&this->tagOutline->points[0]);
+			if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane)) {
+				vDiff(&edge[0], &this->tagOutline->points[0], &this->tagOutline->points[1]);
+				vDiff(&edge[1], &hit, &this->tagOutline->points[1]);
+				if (vDot(&edge[0], &edge[1]) > 0.0f) {
+					angle = ATan(line.direction.x, line.direction.z);
+					found = TRUE;
 				}
-				((CPlayerInput *)this->getParentAction())->latestStickAngle = angle;
-				return angle;
 			}
+		}
+		if (!found) {
+			MakeLine((float *)&line, (float *)&this->tagOutline->points[3], (float *)&this->tagOutline->points[4]);
+			if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane)) {
+				vDiff(&edge[0], &this->tagOutline->points[4], &this->tagOutline->points[3]);
+				vDiff(&edge[1], &hit, &this->tagOutline->points[3]);
+				if (vDot(&edge[0], &edge[1]) > 0.0f) {
+					angle = ATan(line.direction.x, line.direction.z);
+					found = TRUE;
+				}
+			}
+		}
+		if (found) {
+			if (ABS(AngleDiff(yaw, angle)) >= 0x4000) {
+				angle += 0x8000;
+			}
+			((CPlayerInput *)this->getParentAction())->latestStickAngle = angle;
+			return angle;
 		}
 	}
 	return yaw;
@@ -1818,7 +1825,6 @@ void CPlayer::TakeLockOn() {
 
 // Address: 0x0008B3E0
 // Status: matching
-// Quality: stand-in (gotos past the rail search that only shape the code)
 // Looks for a rail (or, in movement state 5, a wall) ahead of position in
 // the frame of the angles, from the first point of the player file to the
 // same point moved along the heading by the step distance plus the speed
