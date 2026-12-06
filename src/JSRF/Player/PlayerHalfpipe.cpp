@@ -45,7 +45,14 @@ void CPlayer::UpdateRailSpeed() {
 		target = target * this->params->railSpeedScale + this->params->railSpeedBase;
 		limit = this->stats->move[this->invincible].maxSkateSpeed;
 	}
-	float rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel * g_playerStep + this->railSpeed_MAYBE;
+	float rail;
+	if (g_playerStep == 1.0f) {
+		rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel + this->railSpeed_MAYBE;
+	} else {
+		// a share of what is left a frame, compounded over the ticks (PlayerApproach), as skating's speed
+		float k = this->stats->move[this->invincible].skateAccel / this->stats->move[this->invincible].maxSkateSpeed;
+		rail = (target - this->railSpeed_MAYBE) * (k > 0.0f && k < 1.0f ? PlayerApproach(k) : k * g_playerStep) + this->railSpeed_MAYBE;
+	}
 	this->railSpeed_MAYBE = rail;
 	if (limit == 0.0f) {
 		if (rail < 0.0f) {
