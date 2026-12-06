@@ -442,7 +442,7 @@ void CPlayer::AnimateMovement() {
 		return;
 	}
 	case 1: {
-		__declspec(align(16)) D3DVECTOR point;
+		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -525,7 +525,7 @@ void CPlayer::AnimateMovementLean() {
 		this->animationFlags = GetAnimationFlags(anim);
 		break;
 	case 1: {
-		__declspec(align(16)) D3DVECTOR point;
+		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
 		case 0:
@@ -709,7 +709,7 @@ void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 // `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
 // Status: matching
-// Quality: stand-in (the attach points reached by raw byte offsets, the carry frame and up direction read through casts, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
+// Quality: stand-in (the attach points reached by raw byte offsets, the carry frame read through casts, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;
@@ -908,7 +908,7 @@ void CPlayer::UpdatePose() {
 		}
 	} else {
 		if (this->blendWeight < 1.0f) {
-			__declspec(align(16)) D3DVECTOR point;
+			__declspec(align(16)) D3DVECTOR4 point;
 			float weight;
 			switch (STATE_AT(this, this->currentAnimation)->blendKind) {
 			case 0:
@@ -1214,7 +1214,7 @@ void CPlayer::UpdatePose() {
 			up[0] = 0.0f;
 			up[1] = 1.0f;
 			up[2] = 0.0f;
-			TransformNormal((float *)&this->upDirection, up);
+			TransformNormal(&this->upDirection.x, up);
 		}
 		PopMatrix();
 		point++;

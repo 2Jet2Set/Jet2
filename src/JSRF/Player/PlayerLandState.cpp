@@ -11,12 +11,11 @@ CPlayer methods 0x00090640-0x000947E0.
 // ride: the stage is probed along the side (+-radius, a float at
 // PlayerStats 0x134 of the move block) first. The result is 3 when the
 // points find no contact.
-// Each side tests its probe directly before joining the common contact path.
-// Keeping the no-hit exit in each arm also preserves the heading pointer
-// across the call without merging the probe results into a temporary.
+// The probe of the side the wall is on sets wall when it hits, and the
+// contact path runs behind both; a result of 3 skips the heading and the
+// airborne move.
 // Address: 0x00090640
 // Status: matching
-// Quality: stand-in (gotos that only shape the code)
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -71,12 +70,17 @@ int CPlayer::MoveWallRide(int * out) {
 		TransformVertex(&ray[2].x, side);
 		PopMatrix();
 		int * angle = out;
+		BOOL wall = FALSE;
 		if (this->wallOnNegativeX) {
-			if (!g_collisionManager.TraceSegment(&this->stageQuery.results, &ray[0], &ray[2], &probe, 0x20, -1)) goto no_side_hit;
+			if (g_collisionManager.TraceSegment(&this->stageQuery.results, &ray[0], &ray[2], &probe, 0x20, -1)) {
+				wall = TRUE;
+			}
 		} else {
-			if (!g_collisionManager.TraceSegment(&this->stageQuery.results, &ray[0], &ray[1], &probe, 0x20, -1)) goto no_side_hit;
+			if (g_collisionManager.TraceSegment(&this->stageQuery.results, &ray[0], &ray[1], &probe, 0x20, -1)) {
+				wall = TRUE;
+			}
 		}
-		{
+		if (wall) {
 			void * hit;
 			int heading;
 			if (g_collisionManager.NearestContact(&probe, &hit)) {
@@ -124,14 +128,15 @@ int CPlayer::MoveWallRide(int * out) {
 				}
 			} else {
 				result = 3;
-				goto finish;
 			}
-			*angle = this->TargetDirectionClass(&next, &pos, -this->savedPitch);
+			if (result != 3) {
+				*angle = this->TargetDirectionClass(&next, &pos, -this->savedPitch);
+			}
 		}
-		no_side_hit:
-		return this->MoveAirborne(out, &next);
+		if (result != 3) {
+			return this->MoveAirborne(out, &next);
+		}
 	}
-finish:
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&pos.x);
 	RotateY(this->angleY);
@@ -149,7 +154,6 @@ finish:
 
 // Address: 0x00090CA0
 // Status: matching
-// Quality: stand-in (a goto that only shapes the code)
 // Airborne/ground variant of MoveWallRide that also keeps the step on the ground (wallQueryOn set: MoveAlongWall
 // gives the ground point below) and tests the move against the rails and walls (FindRail, FindWall,
 // HitStageDefault). The original calls FindWall with pos before pos is assigned (an uninitialized read); that is
@@ -295,6 +299,7 @@ moved:
 
 // Check contacts in priority order. The contact-state switches preserve the
 // original byte promotion and its separate handling of states 0, 1 and 2.
+
 // Address: 0x00091380
 // Status: matching
 int CPlayer::FindPriorityContact(int * animation, int * speed) {

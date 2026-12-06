@@ -29,7 +29,7 @@ extern float g_MMatrixScratchVectors[2][4];   // MUSASHI/MMatrix.cpp
 extern DWORD const g_fNegZeros[];   // MUSASHI/MMatrix.cpp
 extern float const g_fThrees[];   // MUSASHI/MMatrix.cpp
 extern D3DVECTOR4* g_lpMMatrix1Vector;   // MUSASHI/MMath.cpp
-extern float** g_lpMMatrixLookAt;   // MUSASHI/MMath.cpp
+extern float * g_lpMMatrixLookAt;   // MUSASHI/MMath.cpp
 extern float * g_lpMatrixStackBase;   // MUSASHI/MMatrix.cpp
 extern float * * g_lplpCurrentMatrix;   // MUSASHI/MatrixAngles.cpp
 extern MGLSINCOS * s_lpSinCosTable;   // MUSASHI/MMath.cpp
@@ -730,7 +730,7 @@ void __fastcall LookAt(float *p0, float *p1, int p2) {
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 0u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (0 * 4)]
 	xmm2 = _mm_move_ss(xmm2, xmm0);                                        // movss xmm2, xmm0
 	xmm2 = _mm_xor_ps(xmm2, _mm_loadu_ps((const float *)P((( U32(&g_fNegZeros) ))))); // xorps xmm2, [?g_fNegZeros@@3QBKB]
-	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAPAMA]
+	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAMA]
 	ecx = (uint32_t)(0u);                                                  // mov ecx, 000000000h ; 0.0f
 	edx = (uint32_t)(1065353216u);                                         // mov edx, 03f800000h ; 1.0f
 	_mm_store_ss((float *)P((( eax + ( 0u * 16u ) + ( 0u * 4u ) ))), xmm1); // movss [eax + (0 * 16) + (0 * 4)], xmm1
@@ -753,7 +753,7 @@ void __fastcall LookAt(float *p0, float *p1, int p2) {
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)]
 	xmm2 = _mm_move_ss(xmm2, xmm0);                                        // movss xmm2, xmm0
 	xmm2 = _mm_xor_ps(xmm2, _mm_loadu_ps((const float *)P((( U32(&g_fNegZeros) ))))); // xorps xmm2, [?g_fNegZeros@@3QBKB]
-	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAPAMA]
+	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAMA]
 	edx = (uint32_t)(1065353216u);                                         // mov edx, 03f800000h ; 1.0f
 	ecx = (uint32_t)(0u);                                                  // mov ecx, 000000000h ; 0.0f
 	M32((( eax + ( 0u * 16u ) + ( 0u * 4u ) ))) = edx;                     // mov   [eax + (0 * 16) + (0 * 4)], edx
@@ -778,7 +778,7 @@ L_above_ten_thirds:;
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 1u * 16u ) + ( 0u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (1 * 16) + (0 * 4)]
 	xmm2 = _mm_move_ss(xmm2, xmm0);                                        // movss xmm2, xmm0
 	xmm2 = _mm_xor_ps(xmm2, _mm_loadu_ps((const float *)P((( U32(&g_fNegZeros) ))))); // xorps xmm2, [?g_fNegZeros@@3QBKB]
-	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAPAMA]
+	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAMA]
 	edx = (uint32_t)(1065353216u);                                         // mov edx, 03f800000h ; 1.0f
 	ecx = (uint32_t)(0u);                                                  // mov ecx, 000000000h ; 0.0f
 	M32((( eax + ( 0u * 16u ) + ( 0u * 4u ) ))) = edx;                     // mov   [eax + (0 * 16) + (0 * 4)], edx
@@ -801,7 +801,7 @@ L_above_ten_thirds:;
 	xmm1 = _mm_mul_ss(xmm1, _mm_load_ss((const float *)P((( U32(&g_MMatrixScratchVectors) + ( 0u * 16u ) + ( 3u * 4u ) ))))); // mulss xmm1, [?g_MMatrixScratchVectors@@3PAY03MA + (0 * 16) + (3 * 4)]
 	xmm2 = _mm_move_ss(xmm2, xmm0);                                        // movss xmm2, xmm0
 	xmm2 = _mm_xor_ps(xmm2, _mm_loadu_ps((const float *)P((( U32(&g_fNegZeros) ))))); // xorps xmm2, [?g_fNegZeros@@3QBKB]
-	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAPAMA]
+	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAMA]
 	ecx = (uint32_t)(0u);                                                  // mov ecx, 000000000h ; 0.0f
 	edx = (uint32_t)(1065353216u);                                         // mov edx, 03f800000h ; 1.0f
 	_mm_store_ss((float *)P((( eax + ( 0u * 16u ) + ( 0u * 4u ) ))), xmm1); // movss [eax + (0 * 16) + (0 * 4)], xmm1
@@ -829,7 +829,7 @@ L_continue:;
 	fa = ecx;                                                              // 
 	{ double t = (double)MF((( ecx ))); FPUSH(t); }                        // fld dword ptr [ecx]     ; sine
 	{ double t = (double)MF((( ecx + 4u ))); FPUSH(t); }                   // fld dword ptr [ecx + 4] ; cosine
-	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAPAMA]
+	eax = M32((( U32(&g_lpMMatrixLookAt) )));                              // mov eax, [?g_lpMMatrixLookAt@@3PAMA]
 	ecx = (uint32_t)(0u);                                                  // mov ecx, 0
 	edx = (uint32_t)(1065353216u);                                         // mov edx, 03f800000h
 	M32((( eax + ( 0u * 16u ) + ( 2u * 4u ) ))) = ecx;                     // mov  [eax + (0 * 16) + (2 * 4)], ecx

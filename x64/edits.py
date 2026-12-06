@@ -29,21 +29,6 @@ EDITS = {
     # ADXB too (ADXSJD_GetBlkSmpl), and reads 0x10 for both. With pd 32-bit, smplblk is at 0x10 again: before it, the
     # format bytes were read as the samples of a block, and no ADX stream (music, voice) ever began to play.
     'CRI/cri_adxb.h': [('	void *pd;', '	void * __ptr32 pd;')],
-    # A view of CChaseWalker_MAYBE (whose PoseModel it calls on itself): its first word is the walker's vtable pointer
-    'JSRF/Core/AnimationMachine.hpp': [('	BYTE                pad_0x00[4];\n	CFlock *', '	void *              vtable_MAYBE;   // the walker\'s vtable pointer\n	CFlock *')],
-    # The walker's parts (Progress *) seen as an AnimationFile: models[2] is the first part's meshes (Progress, 0x08),
-    # four bytes further on behind Progress's eight-byte vtable pointer
-    'JSRF/Core/AnimationMachine.cpp': [
-        ('PoseTreeBlend(this->file->models[2], (Motion *)pose', 'PoseTreeBlend(this->file->models[2 + (sizeof(void *) - 4) / 4], (Motion *)pose'),
-        ('PoseTreeAtTime(this->file->models[2]', 'PoseTreeAtTime(this->file->models[2 + (sizeof(void *) - 4) / 4]'),
-        ('PoseTree(this->file->models[2]', 'PoseTree(this->file->models[2 + (sizeof(void *) - 4) / 4]'),
-        ('PoseTreeBlend(this->file->models[2], this->pose1', 'PoseTreeBlend(this->file->models[2 + (sizeof(void *) - 4) / 4], this->pose1'),
-    ],
-    # CFillBar (the speed gauge) reads entries 4 and 5 of these four, which on the Xbox were the table after them,
-    # g_fillBarPlaces_MAYBE: the bottom right. The current compiler does not keep the globals in that order, and the
-    # gauge was drawn at the top in the middle. The two are entries of the table of their own here.
-    'JSRF/Hud/NumberCounter.cpp': [('float g_gaugeOffsets[4][2] = { { 395.0f, 42.0f }, { 395.0f, 42.0f }, { 329.0f, 29.0f }, { 436.0f, 422.0f } };',
-                                    'float g_gaugeOffsets[6][2] = { { 395.0f, 42.0f }, { 395.0f, 42.0f }, { 329.0f, 29.0f }, { 436.0f, 422.0f }, { 436.0f, 422.0f }, { 436.0f, 422.0f } };')],
     # The sound objects' creation record is copied whole into a SoundBlock (CSoundBuffer::AddBlock, StreamSoundOpen),
     # whose directSound is a DWORD: in the record and its SoundDesc view it is an LPDIRECTSOUND, which
     # tools/x64rewrite.py does not see as a pointer (the star is in the typedef), so it stayed eight bytes and
@@ -51,29 +36,10 @@ EDITS = {
     # of their flags, and the game had no sound effects. A 32-bit pointer here, as the block has it.
     'MUSASHI/SoundSystemFactory.hpp': [('	LPDIRECTSOUND directSound; // 0x08', '	IDirectSound * directSound; // 0x08')],
     'MUSASHI/CSoundBuffer.hpp': [('	LPDIRECTSOUND  directSound;  // 0x008', '	IDirectSound *  directSound;  // 0x008')],
-    # A view of the part models (Progress): Progress's drawEntry and drawEntryRange, at 0x64 and 0x68, are pointers to
-    # member functions, eight bytes each on x64, so what follows them is eight bytes further on
-    'JSRF/Event/EventPlayerTypes.hpp': [('	BYTE  pad_0x60[0x74 - 0x60];', '	BYTE  pad_0x60[0x74 - 0x60 + 8];   // x64: the two member function pointers of Progress')],
-    # The libraries' export blocks are the globals that follow the version word, read as a structure: the current
-    # compiler does not keep separate globals in that order, so the block is a structure of its own here.
-    'MUSASHI/MMath.cpp': [
-        ('''	g_scratchStateCopy_MAYBE = g_scratchState_MAYBE;
-	return &g_dwMMathVersion;''', '''	g_scratchStateCopy_MAYBE = g_scratchState_MAYBE;
-	static SMMathExport block;
-	block.version.m_dwVersion = g_dwMMathVersion;
-	block.m_lpSinCosTable = g_lpSinCosTable;
-	return (unsigned int *)&block;'''),
-        # the address of the identity matrix, kept as the look-at pointer (the matrix code reads it as a float *)
-        ('float** g_lpMMatrixLookAt = (float* *)&g_identityFloats;', 'float** g_lpMMatrixLookAt = (float* *)(void *)&g_identityFloats;'),
-    ],
+    # the export block's matrix slot is a native float * (g_lpMatrixStackHead): a 32-bit view of it, its upper half
+    # being zero below 2 GB
     'MUSASHI/MMatrix.cpp': [
-        ('''	g_lpMatrixStackBaseExported  = g_lpMatrixStackBase;
-	return &g_MMatrixVersion;''', '''	g_lpMatrixStackBaseExported  = g_lpMatrixStackBase;
-	static SMMatrixExport block;
-	block.m_Version = g_MMatrixVersion;
-	block.m_lplpCurrentMatrix = (float * __ptr32 *)g_lplpCurrentMatrixExported;   // a native slot: see DeviceLights
-	block.m_lpMatrixStack = g_lpMatrixStackBaseExported;
-	return &block.m_Version;'''),
+        ('	g_MMatrixExport.m_lplpCurrentMatrix = g_lplpCurrentMatrix;', '	g_MMatrixExport.m_lplpCurrentMatrix = (float * __ptr32 *)g_lplpCurrentMatrix;'),
         ('			g_lplpCurrentMatrix = lpState->m_lplpCurrentMatrix;', '			g_lplpCurrentMatrix = (float * *)lpState->m_lplpCurrentMatrix;'),
     ],
     # The pointer members are 32 bits (tools/x64rewrite.py). What follows says so where the code takes their
@@ -88,19 +54,14 @@ EDITS = {
     ],
     # the lock event is made into a native pointer, then kept in the member
     'MUSASHI/CAlertableThread.cpp': [
-        ('			void * * slot = (void * *)&this->lock;', '			void * lockOut = NULL;\n			void * * slot = &lockOut;'),
-        ('			hr = MakeNamedEvent(0, 1, 1, 0, slot, NULL);', '			hr = MakeNamedEvent(0, 1, 1, 0, slot, NULL);\n			this->lock = (CEventGroup *)lockOut;'),
+        ('			hr = MakeNamedEvent(0, 1, 1, 0, (void * *)&this->lock, NULL);',
+         '			void * lockOut = NULL;\n			hr = MakeNamedEvent(0, 1, 1, 0, &lockOut, NULL);\n			this->lock = (CEventGroup *)lockOut;'),
+        ('					SafeRelease((void * *)&this->lock);', '					SafeRelease(&lockOut);\n					this->lock = NULL;'),
     ],
-    # the lists' ends are the addresses of 32-bit links
+    # the entries compared are 32-bit pointers
     'JSRF/Stage/CSysColiManager.cpp': [
-        ('	this->objectGrindPathListEnds[bucket] = (void * *)&rail->bucketNext;', '	this->objectGrindPathListEnds[bucket] = (void * __ptr32 *)&rail->bucketNext;'),
-        ('	this->objectGrindPathsEnd = (void * *)&rail->next;', '	this->objectGrindPathsEnd = (void * __ptr32 *)&rail->next;'),
-        ('	this->objectCollisionListEnds[bucket] = (void * *)&node->bucketNext;', '	this->objectCollisionListEnds[bucket] = (void * __ptr32 *)&node->bucketNext;'),
-        ('	this->objectCollisionsEnd = (void * *)&node->next;', '	this->objectCollisionsEnd = (void * __ptr32 *)&node->next;'),
-        # the entries compared are 32-bit pointers
-        ('inline BOOL SameEntries(void * * a, void * * b, UINT count) {', 'inline BOOL SameEntries(void * __ptr32 * a, void * __ptr32 * b, UINT count) {'),
-        ('				if (SameEntries((void * *)&candidates->stageGrindPathResults[i], (void * *)&candidates->stageGrindPathResults[k], 1)) {',
-         '				if (SameEntries((void * __ptr32 *)&candidates->stageGrindPathResults[i], (void * __ptr32 *)&candidates->stageGrindPathResults[k], 1)) {'),
+        ('inline BOOL SameEntries(GrindPath * * a, GrindPath * * b, UINT count) {',
+         'inline BOOL SameEntries(GrindPath * __ptr32 * a, GrindPath * __ptr32 * b, UINT count) {'),
     ],
     # the matrix slot is a native float * (g_lpMatrixStackHead): a 32-bit view of it reads and writes it whole,
     # its upper half being zero below 2 GB
@@ -112,14 +73,6 @@ EDITS = {
     ],
     'JSRF/Files/EventFiles.cpp': [
         ('	if (info->lookModelCnts[kind] > 0) {\n		Progress ** models;', '	if (info->lookModelCnts[kind] > 0) {\n		Progress * __ptr32 * models;'),
-    ],
-    # The shared records are indexed past the 25 Jet2 declares (to 38 at least): on the Xbox they run on into the
-    # 0x380 bytes behind them, which Jet2 has as g_effectScratch_MAYBE. Here they have that room themselves.
-    'JSRF/Effect/EffectTables.cpp': [
-        ('EffectRecordList g_effectSharedRecords[25] = { 0 };', 'EffectRecordList g_effectSharedRecords[25 + 0x380 / 8] = { 0 };'),
-    ],
-    'JSRF/Effect/EffectView.hpp': [
-        ('extern EffectRecordList g_effectSharedRecords[25];', 'extern EffectRecordList g_effectSharedRecords[25 + 0x380 / 8];'),
     ],
     # Past the last logo (logoIndex 5, while the opening hands over) no case sets the buffer: the original then
     # draws what the slot held from the frame before, the legal screen's, which here it does on purpose.
@@ -136,33 +89,8 @@ EDITS = {
     'JSRF/Files/FileManager.cpp': [
         ('(MeshDescription **)&mesh->first);', '(MeshDescription * __ptr32 *)&mesh->first);'),
     ],
-    # Arrays of native pointers the libraries allocate at four bytes a pointer
-    'MUSASHI/GraphicsInitialize.cpp': [
-        ('	UINT size = params->textureSlots * 9;', '	UINT size = params->textureSlots * (2 * sizeof(void *) + 1);   // the textures, the depth buffers, a byte'),
-        ('	void ** allocation = (void **)GlobalAlloc(0x40, 0x800);', '	void ** allocation = (void **)GlobalAlloc(0x40, 0x200 * sizeof(void *));'),
-        ('		allocation = (void **)GlobalAlloc(0x40, g_resourceCount * 4 + 0x800);',
-         '		allocation = (void **)GlobalAlloc(0x40, (g_resourceCount + 0x200) * sizeof(void *));'),
-        ('		memcpy(allocation, g_resources, g_resourceCount * 4);',
-         '		memcpy(allocation, g_resources, g_resourceCount * sizeof(void *));'),
-    ],
-    'MUSASHI/QuadDrawing.cpp': [
-        ('			grown = (void * *)GlobalAlloc(0x40, g_registryCapacity * 4 + 0x800);',
-         '			grown = (void * *)GlobalAlloc(0x40, (g_registryCapacity + 0x200) * sizeof(void *));'),
-        ('			memcpy(grown, g_registry, g_registryCapacity * 4);',
-         '			memcpy(grown, g_registry, g_registryCapacity * sizeof(void *));'),
-        ('			void * * registry = (void * *)GlobalAlloc(0x40, 0x800);', '			void * * registry = (void * *)GlobalAlloc(0x40, 0x200 * sizeof(void *));'),
-    ],
-    # the sprite twelve words before the alpha: a 32-bit member
-    'JSRF/Mission/Countdown.cpp': [
-        ('                Progress *&sprite = *(Progress **)((BYTE *)alpha - 0x30);',
-         '                Progress * __ptr32 &sprite = *(Progress * __ptr32 *)((BYTE *)alpha - 0x30);'),
-    ],
-    'MUSASHI/Thread.cpp': [('			hr = MakeEvent(1, 1, slot, NULL);', '			hr = MakeEvent(1, 1, OUTP() * slot, NULL);')],
+    'MUSASHI/Thread.cpp': [('			hr = MakeEvent(1, 1, &this->doneEvent, NULL);', '			hr = MakeEvent(1, 1, OUTP() * &this->doneEvent, NULL);')],
     'JSRF/Effect/SkinShaders.cpp': [('		source->CreateList(modelCount, 1, device);', '		source->CreateList(modelCount, 1, OUTP() * device);')],
-    'MUSASHI/CurveBase.hpp': [
-        # the key descriptor is all pointers: at a 32-byte boundary it needs 31 bytes and its own size
-        ('BYTE       keyBuffer[0x40];', 'BYTE       keyBuffer[0x20 + sizeof(CurveKeys)];'),
-    ],
 
     # The draw distance (src/JSRF/Core/DrawDistance.hpp): every distance past which something is left out or faded,
     # times DrawScale(), 1 as on the Xbox. The far plane is MUSASHI/DeviceLights.cpp's above (DrawFarScale), fog

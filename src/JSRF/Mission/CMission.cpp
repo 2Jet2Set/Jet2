@@ -4945,7 +4945,7 @@ void CMission::FreeBinData() {
 	if (teleportersAllocated != NULL) {
 		for (UINT i = 0; i < layout->teleporters.count; i++) {
 			if (teleportersAllocated[i] != 0) {
-				g_TeleporterManager.freeTeleporter((void *)teleportersAllocated[i]);
+				g_TeleporterManager.freeTeleporter((Teleporter *)teleportersAllocated[i]);
 			}
 		}
 		delete teleportersAllocated;
@@ -5381,7 +5381,7 @@ static inline void RebaseIfSetDirect(MissionBin * bin, char * __ptr32 & field) {
 }
 
 // The seven arguments of the opcodes 0xBE-0xC0, 0xE8-0xEA and 0xEF are offsets
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
+// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and a macro takes the helper's copy out of the fold)
 static __forceinline void ResolveCmdArgs(MissionBin * bin, int opcode, CmdArg * args) {
 	switch (opcode) {
 	case 0xBE: case 0xBF: case 0xC0:
@@ -5397,7 +5397,7 @@ static __forceinline void ResolveCmdArgs(MissionBin * bin, int opcode, CmdArg * 
 	}
 }
 
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
+// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and a macro whose test and rebase read the list's offset takes the helper's copy out of the fold)
 static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {
 	if (header.offset.p > 0) {
 		RebaseOff(bin, header.offset);
@@ -5411,7 +5411,7 @@ static __forceinline void ResolveCmdList(MissionBin * bin, OffCnt & header) {
 }
 
 // Points of a player path segment: the offsets are cleared when the count is zero
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
+// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and a macro with the segment in a block local takes the helper's copy out of the fold)
 static __forceinline void ResolvePathSegment(MissionBin * bin, BinPathSegment * seg) {
 	if (seg->points.count > 0) {
 		seg->points.offset.p = (BYTE *)bin + seg->points.offset.o;
@@ -5954,7 +5954,7 @@ static inline void MoveKeyHighlight(MissionKeyEditorFields * mgr) {
 	}
 }
 
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
+// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and one macro for both views, the player in a block local, takes the helpers' copies out of the fold)
 static __forceinline void EditKeyNumber(CMissionManager * mgr, UINT player, BOOL active) {
 	if (active && mgr->highlightedPlayer == player) {
 		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) != 0) {
@@ -5978,7 +5978,7 @@ static __forceinline void EditKeyNumber(CMissionManager * mgr, UINT player, BOOL
 	}
 }
 
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes)
+// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and one macro for both views, the player in a block local, takes the helpers' copies out of the fold)
 static __forceinline void EditKeyNumber(MissionKeyEditorFields * mgr, UINT player, BOOL active) {
 	if (active && mgr->highlightedPlayer == player) {
 		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) != 0) {
@@ -6476,7 +6476,6 @@ void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
 
 // Address: 0x0004F9A0
 // Status: matching
-// Quality: stand-in (case 0xB reads keyIntIndices past the end of keyStringIndices; indexing both by player bases the walk on keyIntIndices)
 // Debug display of the key editor (steps 0xB and 0x11): one line per player
 // with the character's key data and the key number being picked.
 void CMissionManager::DrawListDefault(unsigned phase) {
@@ -6514,7 +6513,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 	case 0xB: {
 		UINT player = 0;
 		UINT y = 0x78;
-		UINT * strIndices = mgr->keyStringIndices;
 		do {
 			g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
@@ -6524,12 +6522,11 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			} else {
 				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 			}
-			UINT strIndex = strIndices[0];
-			if (strIndex > 0) {
-				if (strIndices[4] != 0) {
-					wsprintf(buf, "Key Data(%s) %d", keyStrings[strIndex], strIndices[4]);
+			if (mgr->keyStringIndices[player] > 0) {
+				if (mgr->keyIntIndices[player] != 0) {
+					wsprintf(buf, "Key Data(%s) %d", keyStrings[mgr->keyStringIndices[player]], mgr->keyIntIndices[player]);
 				} else {
-					wsprintf(buf, "Get Key Data(%s)", keyStrings[strIndex]);
+					wsprintf(buf, "Get Key Data(%s)", keyStrings[mgr->keyStringIndices[player]]);
 				}
 			} else {
 				wsprintf(buf, "Nothing");
@@ -6537,7 +6534,6 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			g_lpTimesNewRoman->drawFormat(400, y, buf);
 			y += 0x14;
 			player++;
-			strIndices++;
 		} while (y < 200);
 		g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
 		break;
@@ -9186,7 +9182,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	case 124:
 		if (teleportersAllocated[cmd->args[0].i] != 0) {
-			g_TeleporterManager.freeTeleporter((void *)teleportersAllocated[cmd->args[0].i]);
+			g_TeleporterManager.freeTeleporter((Teleporter *)teleportersAllocated[cmd->args[0].i]);
 		}
 		teleportersAllocated[cmd->args[0].i] = (DWORD)g_TeleporterManager.AddTeleporter(
 			&((TeleporterSource *)layout->teleporters.offset.p)[cmd->args[0].i]);
@@ -9194,7 +9190,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	case 125:
 		if (teleportersAllocated[cmd->args[0].i] != 0) {
-			g_TeleporterManager.freeTeleporter((void *)teleportersAllocated[cmd->args[0].i]);
+			g_TeleporterManager.freeTeleporter((Teleporter *)teleportersAllocated[cmd->args[0].i]);
 			teleportersAllocated[cmd->args[0].i] = 0;
 		}
 		WriteListenerFlags(cmd);
