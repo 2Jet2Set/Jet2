@@ -1071,7 +1071,6 @@ void CSaveData::ResetSelectedTags() {
 
 // Address: 0x0003B420
 // Status: matching
-// Quality: stand-in (the saved special flags read as words 0x25 to 0x34 of the scratch pad, not as the member)
 void CSaveData::SaveDataResetTutorial() {
 	// Copy into scratch
 	g_scratchPad.saveData = m_SaveData;
@@ -1083,9 +1082,9 @@ void CSaveData::SaveDataResetTutorial() {
 	m_SaveData.m_dwUnlockedChars = g_scratchPad.saveData.m_dwUnlockedChars & 0x20000;
 
 	// Persist special flags
-	DWORD * lpFlags = m_SaveData.m_dwSpecialFlags;
-	for (UINT i = 0x25; i < 0x35; i++) {
-		*lpFlags++ = ((DWORD *)&g_scratchPad)[i];
+	sdData * lpSaved = &g_scratchPad.saveData;
+	for (UINT i = 0; i < 16; i++) {
+		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
 	}
 
 	// Persist graffiti souls
@@ -1147,7 +1146,6 @@ void CSaveData::SaveDataBackup() {
 
 // Address: 0x0003B6A0
 // Status: matching
-// Quality: stand-in (the saved special flags read as words 0x25 to 0x34 of the scratch pad, not as the member)
 void CSaveData::SaveDataRestoreTutorial() {
 	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
@@ -1156,9 +1154,9 @@ void CSaveData::SaveDataRestoreTutorial() {
 	m_SaveData = m_SaveBack;
 
 	// Restore special flags from backup
-	DWORD * lpFlags = m_SaveData.m_dwSpecialFlags;
-	for (UINT i = 0x25; i < 0x35; i++) {
-		*lpFlags++ = ((DWORD *)&g_scratchPad)[i];
+	sdData * lpSaved = &g_scratchPad.saveData;
+	for (UINT i = 0; i < 16; i++) {
+		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
 	}
 
 	// Restore playtime from backup

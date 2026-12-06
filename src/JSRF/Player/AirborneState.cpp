@@ -102,12 +102,11 @@ void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 // Sets someSpeed to the vertical difference of the curve between two frames
 // Address: 0x00099E70
 // Status: matching
-// Quality: stand-in (the curve points held as aligned D3DVECTOR4 and passed as D3DVECTOR through casts)
 void CPlayer::SetCurveSpeed() {
 	float step = 1.0f / this->riseFrames;
 	__declspec(align(16)) D3DVECTOR4 points[2];
-	this->jumpCurve->GetPoint((D3DVECTOR *)&points[0], (UINT)(this->phaseFrame - 1) * step);
-	this->jumpCurve->GetPoint((D3DVECTOR *)&points[1], this->phaseFrame * step);
+	this->jumpCurve->GetPoint(&points[0], (UINT)(this->phaseFrame - 1) * step);
+	this->jumpCurve->GetPoint(&points[1], this->phaseFrame * step);
 	this->someSpeed = points[1].y - points[0].y;
 }
 

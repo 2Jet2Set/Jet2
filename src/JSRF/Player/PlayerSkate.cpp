@@ -278,9 +278,8 @@ void CPlayer::StartBraking() {
 // `!= 0` cases first); `idleTimer = 0` is written once after the boost and stick chains,
 // and VC7 copies that one-store join block into every branch (the original's separate
 // `idleTimer = 0; jmp` copies). The steer tail is written in both paths and VC7
-// cross-jumps the stick path into the boost path's call. The spin test is one
-// `goto noSpin` per test so that the parent-state arm ends in the same `je` as the
-// other arm and shares it.
+// cross-jumps the stick path into the boost path's call. The spin test sets a
+// flag in each arm, which VC7 threads into one `je` per test past the spin.
 // Address: 0x000A0EF0
 // Status: matching
 int CPlayer::SkateStep() {
@@ -295,7 +294,6 @@ int CPlayer::SkateStepAfterContact_MAYBE() {
 
 // Address: 0x000A0F10
 // Status: matching
-// Quality: stand-in (gotos that only shape the code)
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;
@@ -379,30 +377,26 @@ void CPlayer::UpdateSkate() {
 		} else {
 			turn = (1.0f - ABS(this->speedForwards) / MOVEROW(this)->maxSkateSpeed) * MOVEROW(this)->turnSpread + MOVEROW(this)->turnBase;
 		}
+		BOOL spin = FALSE;
 		if (parentStateIsFour()) {
-			if (this->mirrored == 0 || this->animationLocked != 0) {
-				goto noSpin;
-			}
-			if (this->currentAnimation == 0x11) {
-				goto noSpin;
+			if (this->mirrored != 0 && this->animationLocked == 0 && this->currentAnimation != 0x11) {
+				spin = TRUE;
 			}
 		} else {
-			if (this->boostTimer != 0) {
-				goto noSpin;
-			}
-			if (!(getInputMask_MAYBE() & 0x80000)) {
-				goto noSpin;
+			if (this->boostTimer == 0 && (getInputMask_MAYBE() & 0x80000)) {
+				spin = TRUE;
 			}
 		}
-		this->braking = 0;
-		this->brakeAnimationActive_MAYBE = 0;
-		this->turningAround_MAYBE = 1;
-		if (this->currentAnimation != 0x11) {
-			this->turnCount_MAYBE++;
+		if (spin) {
+			this->braking = 0;
+			this->brakeAnimationActive_MAYBE = 0;
+			this->turningAround_MAYBE = 1;
+			if (this->currentAnimation != 0x11) {
+				this->turnCount_MAYBE++;
+			}
+			this->requestedAnimation = 0x11;
+			this->animationLocked = 1;
 		}
-		this->requestedAnimation = 0x11;
-		this->animationLocked = 1;
-	noSpin:
 		if (this->braking != 0) {
 			if (!IsTurnOverLimit() && (this->brakeAnimationActive_MAYBE == 0 || this->animationDone != 0)) {
 				this->braking = 0;
@@ -618,6 +612,7 @@ void CPlayer::UpdateSkate() {
 }
 
 // The turn dispatchers and what each does for the eight directions.
+
 // Address: 0x00215230
 PlayerAngleMethod g_skateMoveResultHandlers[4] = {
 	&CPlayer::PreSkate, &CPlayer::SkateMoveResult1, &CPlayer::SkateMoveResult2, &CPlayer::SkateMoveResult3,
