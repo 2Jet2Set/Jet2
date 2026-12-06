@@ -165,6 +165,10 @@ int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes) {
 	int r = memcmp(a, b, bytes);
 	if (r == 0 || bytes != 20) return r;
 	if (HostSigned((const unsigned *)a) && HostSigned((const unsigned *)b)) return r;
+	// a signature of zeros is what a file cut short leaves (the game clears it, and a read past the end succeeds
+	// with nothing): a damaged save, not a console's
+	static const unsigned char zeros[20] = { 0 };
+	if (!memcmp(a, zeros, 20) || !memcmp(b, zeros, 20)) return r;
 	static bool said;
 	if (!said) {
 		said = true;
