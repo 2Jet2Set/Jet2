@@ -51,8 +51,7 @@ void Dsp56300::Reset() {
 }
 
 void Dsp56300::CodeChanged() {
-	ops.assign(PSIZE, Op());
-	decoded.assign(PSIZE, 0);
+	memset(decoded, 0, sizeof decoded);
 }
 
 void Dsp56300::Unknown(uint32_t at, const char * why) {
@@ -75,6 +74,7 @@ uint32_t Dsp56300::Limit(int64_t a) {
 }
 
 uint32_t Dsp56300::ReadReg(int code) {
+	if ((unsigned)(code - 8) >= 8 && code < 0x3B) return g[code];
 	switch (code) {
 	case 4: return x0;
 	case 5: return x1;
@@ -109,6 +109,7 @@ uint32_t Dsp56300::ReadReg(int code) {
 
 void Dsp56300::WriteReg(int code, uint32_t v) {
 	v &= 0xFFFFFF;
+	if ((unsigned)(code - 8) >= 8 && code < 0x3B) { g[code] = v; return; }
 	switch (code) {
 	case 4: x0 = v; return;
 	case 5: x1 = v; return;
@@ -138,8 +139,10 @@ void Dsp56300::WriteReg(int code, uint32_t v) {
 
 uint32_t Dsp56300::ReadMem(int space, uint32_t addr) {
 	if (space == 0) {
-		if (addr >= 0xFFFF80) return ReadPeripheral(addr);
+		if (addr < 0xC00) return x[addr];
+		if (addr < 0x1000) return x[addr + 0x800];  // the mix bins, seen here too
 		if (addr < XSIZE) return x[addr];
+		if (addr >= 0xFFFF80) return ReadPeripheral(addr);
 	} else if (space == 1) {
 		if (addr < YSIZE) return y[addr];
 	} else if (addr < PSIZE) {
@@ -152,8 +155,10 @@ uint32_t Dsp56300::ReadMem(int space, uint32_t addr) {
 void Dsp56300::WriteMem(int space, uint32_t addr, uint32_t v) {
 	v &= 0xFFFFFF;
 	if (space == 0) {
-		if (addr >= 0xFFFF80) { WritePeripheral(addr, v); return; }
+		if (addr < 0xC00) { x[addr] = v; return; }
+		if (addr < 0x1000) { x[addr + 0x800] = v; return; }
 		if (addr < XSIZE) { x[addr] = v; return; }
+		if (addr >= 0xFFFF80) { WritePeripheral(addr, v); return; }
 	} else if (space == 1) {
 		if (addr < YSIZE) { y[addr] = v; return; }
 	} else if (addr < PSIZE) {
@@ -809,9 +814,9 @@ bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 	failed = false;
 	Push(SENTINEL, sr);
 	pc = entry;
-	uint64_t start = executed;
+	uint64_t stop = executed + budget;
 	while (pc != SENTINEL && !failed) {
-		if (executed - start > budget) {
+		if (executed > stop) {
 			static int logged;
 			if (logged++ < 4) HostLog("dsp: frame ran past %llu instructions at p:$%04X", (unsigned long long)budget, pc);
 			failed = true;
@@ -819,11 +824,48 @@ bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 		}
 		if (pc >= PSIZE) { Unknown(pc, "pc outside P memory"); break; }
 		uint32_t at = pc;
-		const Op & op = Decode(at);
+		if (!decoded[at]) Decode(at);
+		const Op & op = ops[at];
 		pc = at + op.len;
 		bool sequential = true;
 		uint32_t before = pc;
-		Exec(op, at);
+		// the commonest instructions here, the rest in Exec
+		bool done = false;
+		if (op.kind == K_PAR) {
+			if (op.alu == 0) {
+				if (op.mv == M_MEM) {
+					int reg = op.f[3];
+					uint32_t addr;
+					if (m[reg] == 0xFFFFFF && op.f[2] >= 2 && op.f[2] <= 4) {
+						addr = r[reg];
+						if (op.f[2] != 4) r[reg] = (addr + (op.f[2] == 3 ? 1 : -1)) & 0xFFFFFF;
+					} else {
+						addr = Ea(op.f[2], reg, op.ext);
+					}
+					if (op.f[1]) SetReg(op.f[4], Mem(op.f[0], addr));
+					else SetMem(op.f[0], addr, Reg(op.f[4]));
+					done = true;
+				} else if (op.mv == M_RR) {
+					SetReg(op.f[1], Reg(op.f[0]));
+					done = true;
+				} else if (op.mv == M_IMM) {
+					SetReg(op.f[1], op.ext);
+					done = true;
+				}
+			} else if (op.mv == M_NONE) {
+				bool ok = true;
+				Alu(op.alu, ok);
+				if (!ok) Unknown(at, "unknown data ALU operation");
+				done = true;
+			}
+		} else if (op.kind == K_MOVERN) {
+			int i = op.f[0];
+			uint32_t addr = m[i] == 0xFFFFFF ? (r[i] + op.ext) & 0xFFFFFF : AddrAdd(i, r[i], Sext24(op.ext));
+			if (op.f[3]) SetReg(op.f[1], Mem(op.f[2], addr));
+			else SetMem(op.f[2], addr, Reg(op.f[1]));
+			done = true;
+		}
+		if (!done) Exec(op, at);
 		executed++;
 		sequential = pc == before || op.kind == K_REP;
 		// the end of a DO loop: its last word was executed and the program fell through it
@@ -854,6 +896,19 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		Unknown(at, "unknown instruction");
 		return;
 	case K_PAR: {
+		if (op.alu == 0) {  // a move alone
+			switch (op.mv) {
+			case M_MEM: {
+				uint32_t addr = Ea(op.f[2], op.f[3], op.ext);
+				if (op.f[1]) WriteReg(op.f[4], ReadMem(op.f[0], addr));
+				else WriteMem(op.f[0], addr, ReadReg(op.f[4]));
+				return;
+			}
+			case M_RR: WriteReg(op.f[1], ReadReg(op.f[0])); return;
+			case M_IMM: WriteReg(op.f[1], op.ext); return;
+			default: break;
+			}
+		}
 		// the move's sources are read before the data ALU operation, its destinations written after
 		uint32_t v1 = 0, v2 = 0;
 		int dst1 = -1, dst2 = -1;

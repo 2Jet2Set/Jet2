@@ -1,26 +1,46 @@
-// DirectSound as the Xbox has it, on a software mixer that feeds waveOut. A buffer's play cursor is where the mixer
-// is, which the streaming code (CRI's ADX) writes behind.
+// DirectSound as the Xbox has it, on a model of the console's sound chip (the MCPX) that feeds waveOut:
+//
+//   voices -> mix bins -> the global processor running the game's effects image -> the stereo downmix -> the device
+//
+// The voice processor mixes every playing buffer into 32 bins of 32 samples a frame (1500 frames a second), with the
+// volume, pitch, headroom and 3D mathematics of DirectSound 4134 (jet2/src/XDK/DSound). The global processor is a
+// DSP56300 (dsp56300.h) that runs dsstdfx.bin, the program the game downloads: its reverb, its crosstalk and mixing
+// stages, whatever it holds, instruction by instruction. The six speaker bins it leaves are folded to stereo with
+// the encode processor's weights (AC3Dolby6.asm).
+//
+// A buffer's play cursor is where the mixer is, which the streaming code (CRI's ADX) writes behind.
 #include <windows.h>
 #include <mmsystem.h>
 #include <process.h>
 #include <math.h>
+#include <float.h>
 #include <string.h>
+#include <stdio.h>
+#include <stddef.h>
 #include <algorithm>
 #include <vector>
 #include "host.h"
+#include "dsp56300.h"
 
 namespace {
 
-constexpr int RATE = 48000, FRAMES = 480, BLOCKS = 4;
+constexpr int RATE = 48000, FRAME = 32, FRAMES_A_BLOCK = 15, BLOCK = FRAME * FRAMES_A_BLOCK, BLOCKS = 4;
 constexpr WORD XBOX_ADPCM = 0x0069;
-constexpr float OUTPUT_GAIN = 0.5f;
-constexpr float MIX_CEILING = 0.98f;
+constexpr DWORD CTRL3D = 0x10, SUBMIX = 0x00082000;
+constexpr int BINS = 32, BIN_I3DL2 = 10, BIN_SUBMIX = 31;
+constexpr LONG VOLUME_MIN = -10000, PITCH_MIN = -0x7FFF, PITCH_MAX = 0x1FFF;
+constexpr DWORD MODE_DISABLE = 2;
+constexpr int HRTF_FADE = 128;  // samples a change of direction fades over
+// what a 3D calculation covers (the masks of dsapi.cpp)
+constexpr DWORD CALC_NORMPOS = 1, CALC_LEFTRIGHT = 2, CALC_DISTANCE = 4, CALC_DIRECTION = 8, CALC_CONE = 0x10,
+	CALC_FRONTREAR = 0x20, CALC_DOPPLER = 0x40, CALC_I3DL2SOURCE = 0x80, CALC_I3DL2LISTENER = 0x100;
+constexpr DWORD CALC_POSITION = 0xFF;
 
 struct Vector3 {
 	float x = 0, y = 0, z = 0;
 };
 
-// The Xbox DirectSound layouts used by CSoundBuffer::ApplyParams.
+// The Xbox DirectSound layouts.
 struct Buffer3DParameters {
 	DWORD size;
 	Vector3 position, velocity;
@@ -38,21 +58,50 @@ struct Listener3DParameters {
 	float distanceFactor, rolloffFactor, dopplerFactor;
 };
 
+struct I3dl2Listener {
+	LONG room, roomHF;
+	float roomRolloffFactor, decayTime, decayHFRatio;
+	LONG reflections;
+	float reflectionsDelay;
+	LONG reverb;
+	float reverbDelay, diffusion, density, hfReference;
+};
+
+struct I3dl2Buffer {
+	LONG direct, directHF, room, roomHF;
+	float roomRolloffFactor;
+	LONG obstructionHF;
+	float obstructionLFRatio;
+	LONG occlusionHF;
+	float occlusionLFRatio;
+};
+
 static_assert(sizeof(Buffer3DParameters) == 0x4C);
 static_assert(sizeof(Listener3DParameters) == 0x40);
+static_assert(sizeof(I3dl2Listener) == 0x30);
+static_assert(sizeof(I3dl2Buffer) == 0x24);
+
+// The state of the I3DL2 reverb in the effects image (DSFX_I3DL2REVERB_PARAMS).
+struct ReverbParams {
+	DWORD scratchOffset, scratchLength, yMemoryOffset, yMemoryLength, flags;
+	DWORD inMixbins[2], outMixbins[35];
+	struct { DWORD base, length; } delayLines[14];
+	DWORD reflectionsInputDelay[5], shortReverbInputDelay, longReverbInputDelay[8];
+	DWORD reflectionsFeedbackDelay[4], longReverbFeedbackDelay;
+	DWORD shortReverbInputGain[8], longReverbInputGain, longReverbCrossfeedGain;
+	DWORD reflectionsOutputGain[4], shortReverbOutputGain, longReverbOutputGain, channelCount;
+	struct { DWORD delay, coefficients[2]; } iir[10];
+};
+static_assert(sizeof(ReverbParams) == 0x220);
+static_assert(offsetof(ReverbParams, reflectionsInputDelay) == 0x118);
 
 struct HrtfFilter {
 	BYTE coefficients[31];
 	BYTE delay;
 };
 
-struct HrtfFilterPair {
-	const HrtfFilter * left = nullptr;
-	const HrtfFilter * right = nullptr;
-	int leftDelay = 0, rightDelay = 0;
-};
-
-// The Xbox 4134 HRTF impulse responses and lookup table used by DirectSound.
+// The Xbox 4134 HRTF impulse responses and lookup table used by DirectSound. A coefficient is a sign and seven bits
+// of magnitude, in 128ths.
 const HrtfFilter s_hrtfFilters[] = {
 #include "../jet2/src/XDK/DSound/hrtffull.flt"
 };
@@ -60,181 +109,830 @@ const WORD s_hrtfFilterIndex[61][31] = {
 #include "../jet2/src/XDK/DSound/hrtffull.idx"
 };
 static_assert(sizeof(s_hrtfFilters) / sizeof(*s_hrtfFilters) == 2222);
+// The filter of a 3D buffer whose 3D is disabled (mcpvoice.cpp).
+const HrtfFilter s_hrtfDisabled = { { 0x00, 0x55, 0x55, 0x9F, 0x22, 0x41, 0x06, 0xA4, 0x11, 0x27, 0xAA, 0xB2, 0x2D, 0x2D, 0x09, 0x0D,
+	0x92, 0x96, 0x13, 0x0B, 0x9B, 0x81, 0x0D, 0x91, 0x07, 0x16, 0x05, 0x05, 0x06, 0x06, 0x02 }, 0 };
 
-// DSBUFFERDESC as the game has it: its units are packed by 4 (flags_game), so on x64 the format pointer follows the
-// three words directly, where the default packing would put it four bytes further on (and the format was not read:
-// every buffer was mono at 48 kHz, and ADX's music and voices played at a quarter of their speed)
+// DSBUFFERDESC and DSMIXBINS as the game has them: its units are packed by 4 (flags_game), so on x64 a pointer
+// follows the words directly, where the default packing would put it four bytes further on.
 #pragma pack(push, 4)
+struct MixBinVolumePair {
+	DWORD bin;
+	LONG volume;
+};
+struct MixBins {
+	DWORD count;
+	const MixBinVolumePair * pairs;
+};
 struct BufferDesc {
 	DWORD size, flags, bytes;
 	const WAVEFORMATEX * format;
-	const void * mixBins;
+	const MixBins * mixBins;
 	DWORD inputMixBin;
 };
 #pragma pack(pop)
+
+// One ear's filter as the mixer uses it.
+struct HrtfEar {
+	float taps[31] = {};
+	int delay = 0;
+};
+
+struct HrtfPair {
+	const HrtfFilter * left = nullptr;
+	const HrtfFilter * right = nullptr;
+};
+
+constexpr int SINC_TAPS = 8, SINC_PHASES = 512;
 
 struct Buffer {
 	LONG refs = 1;
 	BYTE * data = nullptr;
 	DWORD bytes = 0;
 	std::vector<BYTE> owned;
+	DWORD flags = 0;
 	WORD tag = 1, channels = 1, bits = 16;
-	DWORD rate = RATE, frequency = 0;
+	DWORD rate = RATE;
 	DWORD loopStart = 0, loopLength = 0;
-	double position = 0;       // in frames
 	bool playing = false, looping = false;
-	float volume = 1, headroom = 1;
-	Vector3 position3D;
-	float minDistance = 1.0f, maxDistance = 1000000000.0f, rolloffFactor = 1.0f;
+
+	// the settings (CDirectSoundVoiceSettings)
+	LONG pitch = 0, volume = 0;  // the volume less the headroom
+	DWORD headroom = 0;
+	DWORD mixBinCount = 0;
+	BYTE mixBins[8] = {};
+	LONG mixBinVolumes[BINS] = {};
+	Buffer3DParameters params3D;
+	I3dl2Buffer i3dl2;
+	DWORD parameterMask = 0;
+
+	// what the 3D calculations left (HRTFSOURCE, HRTFVOICEDATA, I3DL2SOURCE)
+	Vector3 normPos;
+	double magPos = 0;
+	float azimuth = 0, elevation = 0, thetaS = 0;
+	LONG distanceVolume = 0, coneVolume = 0, frontVolume = 0, rearVolume = 0, dopplerPitch = 0;
+	HrtfPair filterPair;
+	LONG sourceDirect = 0, sourceDirectHF = 0, sourceRoom = 0, sourceRoomHF = 0;
+	int directIir = 0, reverbIir = 0;
 	DWORD mode3D = 0;
-	bool spatial = false;
+
+	// the voice's registers
+	WORD volumeRegisters[8] = {};
+	LONG pitchRegister = 0;
+	HrtfEar ears[2], previousEars[2];
+	int hrtfFade = 0;  // samples of the cross-fade from the previous filters left
+	bool hrtfLoaded = false;
+
+	// the voice's state
+	long long cursor = 0;  // the frame the play cursor is at
+	double fraction = 0;
+	long long ahead = 0;   // the next frame the resampler takes
+	float taps[2][SINC_TAPS] = {};
+	bool primed = false;
+	float gains[8] = {};
+	bool gainsSet = false;
 	float hrtfHistory[128] = {};
 	DWORD hrtfWrite = 0;
-	HrtfFilterPair hrtfCurrent, hrtfPrevious;
-	int hrtfTransition = 0;
+	float directState = 0, reverbState = 0;
 	// the ADPCM block decoded last
-	long block = -1;
-	SHORT decoded[64 * 2];
+	long long block = -1;
+	SHORT decoded[64][2];
 };
 
 CRITICAL_SECTION s_lock;
 std::vector<Buffer *> s_buffers;
 bool s_started;
-Vector3 s_listenerPosition;
-Vector3 s_listenerFront = { 0.0f, 0.0f, 1.0f };
-Vector3 s_listenerTop = { 0.0f, 1.0f, 0.0f };
-float s_listenerRolloff = 1.0f;
-float s_limiterGain = 1.0f;
+
+// The callers waiting for the lock: the mixer lets them have it before its next frame (a critical section is not
+// fair: the thread that leaves it has it again before the one waiting has woken). The mixer holds it for a frame's
+// voices only (see Frame): the game's thread, which takes it for every sound call, is not kept for milliseconds.
+volatile LONG s_waiting;
 
 struct Locked {
-	Locked() { EnterCriticalSection(&s_lock); }
+	Locked() {
+		InterlockedIncrement(&s_waiting);
+		EnterCriticalSection(&s_lock);
+		InterlockedDecrement(&s_waiting);
+	}
 	~Locked() { LeaveCriticalSection(&s_lock); }
 };
+
+// The listener (DS3DLISTENERPARAMS and CHrtfListener).
+Listener3DParameters s_listener = { sizeof(Listener3DParameters), {}, {}, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f }, 1.0f, 1.0f, 1.0f };
+I3dl2Listener s_listenerI3dl2 = { -1000, -100, 0.0f, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100.0f, 100.0f, 5000.0f };
+DWORD s_listenerMask;
+Vector3 s_listenerRight = { 1.0f, 0.0f, 0.0f };
+
+// ---------------------------------------------------------------- the global processor
+
+constexpr DWORD COMMAND_BLOCK = 2048, IMAGE_CODE = COMMAND_BLOCK + 24, PROCESS_FRAME = 0x171, STATE_BASE = 0x80;
+constexpr DWORD SCRATCH_IMAGE = 0x8000, SCRATCH_DELAYS = 0xC000, NOT_USED = 0xFFFFFFFF;
+constexpr uint64_t FRAME_BUDGET = 400000;  // instructions: the hardware's frame is $19E10 cycles
+
+Dsp56300 * s_gp;
+bool s_gpLoaded, s_gpFailed;
+DWORD s_codeLength;
+struct EffectMap {
+	DWORD stateWord, stateBytes, scratchState;  // where its state is in X memory and in the scratch image
+};
+std::vector<EffectMap> s_effects;
+DWORD s_reverbIndex = NOT_USED, s_crosstalkIndex = NOT_USED;
+// deferred state: the range of the scratch image SetEffectData wrote and CommitChanges will send
+DWORD s_lowestScratchOffset = SCRATCH_IMAGE, s_stateSizeToCommit;
+struct StateLoad {
+	bool pending = false;
+	DWORD word = 0, scratch = 0, words = 0;
+} s_stateLoad;
+ReverbParams s_reverb;
+// DSEFFECTIMAGEDESC, as DownloadEffectsImage hands it back
+struct EffectImageMap {
+	void * codeSegment;
+	DWORD codeSize;
+	void * stateSegment;
+	DWORD stateSize;
+	void * yMemorySegment;
+	DWORD yMemorySize;
+	void * scratchSegment;
+	DWORD scratchSize;
+};
+struct EffectImageDesc {
+	DWORD effectCount, totalScratchSize;
+	EffectImageMap maps[64];
+} s_imageDesc;
+
+// The cipher of the effects image (cipher.cpp): a shift register seeded with the library's key.
+uint64_t s_shiftRegister;
+
+void Lfsr(uint64_t seed, void * contents, int length) {
+	if (seed) s_shiftRegister = seed;
+	s_shiftRegister = ((((s_shiftRegister >> 63) ^ (s_shiftRegister >> 3) ^ (s_shiftRegister >> 2) ^ s_shiftRegister) & 1) << 63) |
+		(s_shiftRegister >> 1);
+	if (contents) memcpy(contents, &s_shiftRegister, length);
+}
+
+void GenerateKey(BYTE * key) {
+	Lfsr(0x7fa49bca49de12baULL, nullptr, 0);
+	for (int i = 0; i < 80; i++) Lfsr(0, key, 8);
+}
+
+void Decode(const BYTE * key, BYTE * data, DWORD size) {
+	BYTE privateKey[8], devKey[8];
+	GenerateKey(privateKey);
+	memcpy(devKey, key, 8);
+	uint64_t seed;
+	memcpy(&seed, privateKey, 8);
+	Lfsr(seed, nullptr, 0);
+	for (DWORD i = 0; i < size; i++) {
+		BYTE temp = (BYTE)(data[i] - privateKey[i % 8] * devKey[i % 8]), temp2;
+		Lfsr(0, &temp2, 1);
+		data[i] = temp2 ^ temp ^ privateKey[i % 8];
+	}
+}
+
+// The global processor has a lock of its own, taken after the mixer's where both are held: the mixer runs a frame's
+// effects, which is most of its time, without keeping the game from its buffers.
+struct ProcessorLock {
+	CRITICAL_SECTION section;
+	ProcessorLock() { InitializeCriticalSection(&section); }
+} s_gpLock;
+
+struct ProcessorLocked {
+	ProcessorLocked() { EnterCriticalSection(&s_gpLock.section); }
+	~ProcessorLocked() { LeaveCriticalSection(&s_gpLock.section); }
+};
+
+DWORD ScratchWord(DWORD at) {
+	DWORD v;
+	memcpy(&v, &s_gp->scratch[at], 4);
+	return v;
+}
+
+// What the default program does between frames when the command block asks (ServiceHost of DefaultExec.asm): a
+// range of the state in the scratch image goes to X memory.
+void ServiceStateLoad() {
+	ProcessorLocked processor;
+	if (!s_stateLoad.pending) return;
+	s_stateLoad.pending = false;
+	for (DWORD i = 0; i < s_stateLoad.words; i++) {
+		DWORD at = s_stateLoad.scratch + i * 4;
+		if (at + 4 > SCRATCH_IMAGE) break;
+		s_gp->WriteX(STATE_BASE + s_stateLoad.word + i, ScratchWord(at));
+	}
+}
+
+// CMcpxGPDspManager::CommitChanges
+void CommitEffectChanges() {
+	ProcessorLocked processor;
+	if (s_lowestScratchOffset == SCRATCH_IMAGE || !s_stateSizeToCommit) return;
+	ServiceStateLoad();  // the original waits for the processor to take the command before
+	s_stateLoad.pending = true;
+	s_stateLoad.word = s_lowestScratchOffset / 4 - (s_codeLength + 6) - COMMAND_BLOCK / 4;
+	s_stateLoad.scratch = s_lowestScratchOffset;
+	s_stateLoad.words = s_stateSizeToCommit / 4;
+	s_lowestScratchOffset = SCRATCH_IMAGE;
+	s_stateSizeToCommit = 0;
+}
+
+bool EffectRange(DWORD index, DWORD offset, DWORD bytes) {
+	return s_gpLoaded && index < s_effects.size() && !(offset & 3) && !(bytes & 3) && offset + bytes <= s_effects[index].stateBytes;
+}
+
+// CMcpxGPDspManager::GetEffectData: the effect's state as the processor has it now
+bool GetEffectData(DWORD index, DWORD offset, void * data, DWORD bytes) {
+	ProcessorLocked processor;
+	if (!EffectRange(index, offset, bytes)) return false;
+	for (DWORD i = 0; i < bytes / 4; i++) {
+		DWORD v = s_gp->ReadX(s_effects[index].stateWord + offset / 4 + i);
+		memcpy((BYTE *)data + i * 4, &v, 4);
+	}
+	return true;
+}
+
+// CMcpxGPDspManager::SetEffectData: into the scratch image, and at once into X memory unless deferred
+bool SetEffectData(DWORD index, DWORD offset, const void * data, DWORD bytes, bool deferred) {
+	ProcessorLocked processor;
+	if (!EffectRange(index, offset, bytes)) return false;
+	DWORD scratchOffset = s_effects[index].scratchState + offset;
+	if (scratchOffset + bytes <= SCRATCH_IMAGE) memcpy(&s_gp->scratch[scratchOffset], data, bytes);
+	if (deferred) {
+		// sparse updates commit as one block, whatever lies between them sent with them
+		DWORD size = bytes;
+		if (s_lowestScratchOffset != SCRATCH_IMAGE) {
+			if (s_lowestScratchOffset + s_stateSizeToCommit < scratchOffset)
+				size += scratchOffset - (s_lowestScratchOffset + s_stateSizeToCommit);
+			else if (s_lowestScratchOffset > scratchOffset + size)
+				size += s_lowestScratchOffset - (scratchOffset + size);
+		}
+		s_lowestScratchOffset = std::min(s_lowestScratchOffset, scratchOffset);
+		s_stateSizeToCommit += size;
+	} else {
+		for (DWORD i = 0; i < bytes / 4; i++) {
+			DWORD v;
+			memcpy(&v, (const BYTE *)data + i * 4, 4);
+			s_gp->WriteX(s_effects[index].stateWord + offset / 4 + i, v);
+		}
+	}
+	return true;
+}
+
+// CMcpxGPDspManager::DownloadEffectsImage: the image to the scratch memory, its effects' code decoded with their
+// keys, then code and state loaded as the default program loads them.
+bool DownloadImage(const BYTE * image, DWORD size) {
+	ProcessorLocked processor;
+	if (size <= IMAGE_CODE || size > SCRATCH_IMAGE) return false;
+	DWORD command[6];
+	memcpy(command, image + COMMAND_BLOCK, sizeof command);
+	DWORD codeLength = command[1], stateLength = command[3];
+	uint64_t descriptorAt = (uint64_t)IMAGE_CODE + ((uint64_t)codeLength + stateLength) * 4;
+	if (descriptorAt + 8 > size) return false;
+	std::vector<BYTE> copy(image, image + size);
+	DWORD count, totalScratch;
+	memcpy(&count, &copy[descriptorAt], 4);
+	memcpy(&totalScratch, &copy[descriptorAt + 4], 4);
+	if (!count || count > 64 || descriptorAt + 8 + (uint64_t)count * 40 > size || totalScratch > (64u << 20)) return false;
+	DWORD maps[64][8];
+	memcpy(maps, &copy[descriptorAt + 8], count * 32);
+	BYTE * keys = &copy[descriptorAt + 8 + count * 32];
+	BYTE key[8];
+	GenerateKey(key);
+	Decode(key, keys, 8 * count);
+	DWORD codeAt = IMAGE_CODE;
+	for (DWORD i = 0; i < count; i++) {
+		if (codeAt + maps[i][1] > IMAGE_CODE + codeLength * 4) return false;
+		Decode(keys + 8 * i, &copy[codeAt], maps[i][1]);
+		codeAt += maps[i][1];
+	}
+	if (PROCESS_FRAME + codeLength > Dsp56300::PSIZE || STATE_BASE + command[0] + stateLength > 0x1000) return false;
+
+	if (!s_gp) s_gp = new Dsp56300;
+	s_gp->Reset();
+	s_gp->scratch.assign(SCRATCH_DELAYS + totalScratch, 0);
+	memcpy(s_gp->scratch.data(), copy.data(), size);
+	for (DWORD i = 0; i < codeLength; i++) s_gp->p[PROCESS_FRAME + i] = ScratchWord(IMAGE_CODE + i * 4) & 0xFFFFFF;
+	s_gp->CodeChanged();
+	DWORD stateAt = IMAGE_CODE + codeLength * 4;
+	for (DWORD i = 0; i < stateLength; i++) s_gp->WriteX(STATE_BASE + command[0] + i, ScratchWord(stateAt + i * 4));
+
+	s_codeLength = codeLength;
+	s_effects.clear();
+	s_imageDesc = {};
+	s_imageDesc.effectCount = count;
+	s_imageDesc.totalScratchSize = totalScratch;
+	for (DWORD i = 0; i < count; i++) {
+		EffectMap map;
+		map.scratchState = maps[i][2];
+		map.stateWord = STATE_BASE + (maps[i][2] - stateAt) / 4;
+		map.stateBytes = maps[i][3];
+		if (maps[i][2] < stateAt || map.stateWord + map.stateBytes / 4 > 0x1000) map.stateBytes = 0;
+		s_effects.push_back(map);
+		EffectImageMap & out = s_imageDesc.maps[i];
+		out.codeSegment = &s_gp->p[std::min<DWORD>(PROCESS_FRAME + (maps[i][0] - IMAGE_CODE) / 4, Dsp56300::PSIZE - 1)];
+		out.codeSize = maps[i][1];
+		out.stateSegment = &s_gp->x[std::min<DWORD>(map.stateWord, Dsp56300::XSIZE - 1)];
+		out.stateSize = maps[i][3];
+		out.yMemorySegment = &s_gp->y[std::min<DWORD>(maps[i][4], Dsp56300::YSIZE - 1)];
+		out.yMemorySize = maps[i][5];
+		out.scratchSegment = &s_gp->scratch[std::min<size_t>(maps[i][6], s_gp->scratch.size() - 1)];
+		out.scratchSize = maps[i][7];
+	}
+	s_lowestScratchOffset = SCRATCH_IMAGE;
+	s_stateSizeToCommit = 0;
+	s_stateLoad = {};
+	s_reverb = {};
+	s_gpLoaded = true;
+	s_gpFailed = false;
+	HostLog("sound: effects image of %u effects on the global processor (%u words of code, %u of state, %u bytes of delay lines)",
+		count, codeLength, stateLength, totalScratch);
+	return true;
+}
+
+// ---------------------------------------------------------------- the I3DL2 reverb's parameters (i3dl2.cpp)
+
+LONG FloatToLong(float x) { return (LONG)x; }
+
+float MillibelsToLinear(LONG x) { return powf(10.0f, (float)std::clamp<LONG>(x, -10000, 0) / 2000.0f); }
+
+LONG DistanceToMillibels(float x) { return x >= 1.0f ? FloatToLong(-2000.0f * (float)log10(x)) : 0; }
+
+constexpr DWORD REVERB_RATE = 24000;
+constexpr float SCALE16 = 65536.0f, SCALE23 = 8388608.0f, PI = 3.14159265f;
+
+void ListenerLoPass(LONG gain, LONG gainHF, float hfReference, float samplesPerSec, float * a, float * b) {
+	double w = 2.0f * PI * hfReference / samplesPerSec;
+	if (gain <= VOLUME_MIN) {
+		*a = 0.0f;
+		*b = 0.0f;
+	} else if (gain == 0 && gainHF == 0) {
+		*a = 0.0f;
+		*b = 1.0f;
+	} else if (gainHF == 0) {
+		*a = 0.0f;
+		*b = MillibelsToLinear(gain);
+	} else {
+		double k = MillibelsToLinear(gain), g = MillibelsToLinear(2 * gainHF), cosW = cos(w);
+		double fa = (1.0 - g * cosW - sqrt(2.0 * g * (1.0 - cosW) - g * g * (1.0 - cosW * cosW))) / (1.0 - g);
+		*a = (float)fa;
+		*b = (float)(k * (1.0 - fa));
+	}
+}
+
+void ReverbDecayFilter(DWORD * coefficients, DWORD delay, float decayTime, float decayHFRatio, float hfReference) {
+	float f = (float)delay / (float)REVERB_RATE;
+	f = -6000.0f * (f / decayTime);
+	LONG gain = FloatToLong(f);
+	if (decayHFRatio < 1.0f) f /= decayHFRatio;
+	LONG gainHF = FloatToLong(f) - gain;
+	float a, b;
+	ListenerLoPass(gain, gainHF, hfReference, (float)REVERB_RATE, &a, &b);
+	coefficients[0] = FloatToLong(a * SCALE23);
+	coefficients[1] = FloatToLong(b * SCALE23);
+}
+
+// CI3dl2Listener::Initialize: the processor gives the delay lines' lengths in bytes
+void ReverbInitialize(ReverbParams & d) {
+	for (auto & line : d.delayLines) {
+		line.length--;
+		line.length /= 4;
+		line.length++;
+	}
+	d.channelCount = 4;
+	for (auto & iir : d.iir) iir.delay = 0;
+}
+
+// CI3dl2Listener::CalculateI3dl2: the listener's reverb properties as the delays, gains and filters of the effect
+void ReverbCalculate(ReverbParams & d, const I3dl2Listener & p) {
+	static const float reflectionData[4][5] = {
+		{ 0.57f, -0.40f, 0.1052f, 0.003651f, 0.2469f },
+		{ 0.52f, 0.40f, 0.0673f, 0.003515f, 0.2209f },
+		{ 0.54f, -0.40f, 0.1737f, 0.003673f, 0.2311f },
+		{ 0.60f, -0.40f, 0.2404f, 0.003946f, 0.2608f } };
+	static const float shortReverbInputFactor[4][2] = { { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }, { -1.0f, -1.0f } };
+	static const float longReverbInputDelay[2][4] = {
+		{ 0.040023f, 0.288186f, 0.603764f, 0.851905f },
+		{ 0.021224f, 0.375420f, 0.623583f, 0.759229f } };
+	float diffusion = p.diffusion / 100.0f, density = p.density / 100.0f;
+	float size = (p.decayTime - 1.0f) * 5.0f;
+	size *= 2.0f - density;
+	if (size < 1.0f) size = 1.0f;
+	if (size > 60.0f) size = 60.0f;
+
+	ReverbInitialize(d);
+	{  // the input filter
+		float a, b;
+		ListenerLoPass(0, p.roomHF, p.hfReference, (float)std::max<DWORD>(REVERB_RATE, RATE), &a, &b);
+		d.iir[0].coefficients[0] = FloatToLong(a * SCALE23);
+		d.iir[0].coefficients[1] = FloatToLong(b * SCALE23);
+	}
+	float reflectionsGain = MillibelsToLinear(p.room + p.reflections);
+	for (int i = 0; i < 4; i++) d.reflectionsOutputGain[i] = FloatToLong(reflectionData[i][0] * reflectionsGain * SCALE16);
+	d.reflectionsInputDelay[0] = FloatToLong(p.reflectionsDelay * REVERB_RATE);
+	float reverbGain = MillibelsToLinear(p.room + p.reverb);
+	d.shortReverbOutputGain = FloatToLong(reverbGain * SCALE16);
+	d.longReverbOutputGain = FloatToLong(reverbGain * SCALE16);
+	d.shortReverbInputDelay = FloatToLong(p.reverbDelay * REVERB_RATE);
+	for (int i = 0; i < 4; i++) d.reflectionsInputDelay[1 + i] = FloatToLong(reflectionData[i][2] * (float)d.shortReverbInputDelay);
+	for (int i = 0; i < 4; i++)
+		d.reflectionsFeedbackDelay[i] = FloatToLong((reflectionData[i][3] + reflectionData[i][4] * p.reverbDelay) * REVERB_RATE);
+	{  // the size
+		float sizeFactor = size < 2.5f ? (size - 0.8f) / (2.5f - 0.8f) : 1.0f;
+		for (int i = 0; i < 4; i++)
+			for (int j = 0; j < 2; j++) d.longReverbInputDelay[2 * i + j] = FloatToLong(longReverbInputDelay[j][i] * sizeFactor * REVERB_RATE);
+		d.longReverbFeedbackDelay = FloatToLong(sizeFactor * REVERB_RATE);
+	}
+	{  // the decay times
+		DWORD reverb[2], feedback[2];
+		ReverbDecayFilter(reverb, d.longReverbFeedbackDelay / 4, p.decayTime, p.decayHFRatio, p.hfReference);
+		for (int i = 0; i < 3; i++) {
+			d.iir[1 + i].coefficients[0] = reverb[0];
+			d.iir[1 + i].coefficients[1] = reverb[1];
+		}
+		ReverbDecayFilter(feedback, d.longReverbFeedbackDelay, p.decayTime, p.decayHFRatio, p.hfReference);
+		for (int i = 0; i < 2; i++) {
+			d.iir[8 + i].coefficients[0] = feedback[0];
+			d.iir[8 + i].coefficients[1] = feedback[1];
+		}
+		for (int i = 0; i < 4; i++)
+			ReverbDecayFilter(d.iir[4 + i].coefficients, d.delayLines[8 + i].length, p.decayTime, p.decayHFRatio, p.hfReference);
+	}
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < 2; j++) d.shortReverbInputGain[i * 2 + j] = FloatToLong(shortReverbInputFactor[i][j] * diffusion * SCALE23);
+	d.longReverbCrossfeedGain = FloatToLong(SCALE23 * diffusion / (2 + 4 - 1));
+	d.longReverbInputGain = FloatToLong(SCALE23 * (1.0f - diffusion));
+
+	for (auto & line : d.delayLines) line.length = (line.length + 1) & ~3;
+	for (DWORD & v : d.reflectionsInputDelay) v = (v + 1) & ~3;
+	for (DWORD & v : d.longReverbInputDelay) v = (v + 1) & ~3;
+	d.shortReverbInputDelay = (d.shortReverbInputDelay + 1) & ~3;
+	for (DWORD & v : d.reflectionsFeedbackDelay) v = (v + 1) & ~3;
+	d.longReverbFeedbackDelay = (d.longReverbFeedbackDelay + 1) & ~3;
+	for (auto & line : d.delayLines) line.length--;
+	for (int i = 1; i < 5; i++) d.reflectionsInputDelay[i] += d.reflectionsInputDelay[0];
+	d.shortReverbInputDelay += d.reflectionsInputDelay[0];
+
+	// the long reverb's taps, two to each of the main delay line's four buffers, squeezed into a buffer too short
+	DWORD endOfLast = 0;
+	for (int i = 0; i < 4; i++) {
+		DWORD endOfThis = d.longReverbInputDelay[2 * i + 1];
+		DWORD longest = std::max(d.longReverbInputDelay[2 * i], d.longReverbInputDelay[2 * i + 1]);
+		if (longest - endOfLast > d.delayLines[i].length) {
+			float timeScale = (float)d.delayLines[i].length / (float)(longest - endOfLast);
+			d.longReverbInputDelay[2 * i] = FloatToLong((float)(d.longReverbInputDelay[2 * i] - endOfLast) * timeScale);
+			d.longReverbInputDelay[2 * i + 1] = FloatToLong((float)(d.longReverbInputDelay[2 * i + 1] - endOfLast) * timeScale);
+			for (int j = 0; j < 2; j++) d.longReverbInputDelay[2 * i + j] = (d.longReverbInputDelay[2 * i + j] + 1) & ~3;
+		} else {
+			d.longReverbInputDelay[2 * i] -= endOfLast;
+			d.longReverbInputDelay[2 * i + 1] -= endOfLast;
+		}
+		endOfLast = endOfThis;
+	}
+	for (int i = 0; i < 4; i++)
+		if (d.reflectionsFeedbackDelay[i] > d.delayLines[4 + i].length) d.reflectionsFeedbackDelay[i] = d.delayLines[4 + i].length;
+	if (d.longReverbFeedbackDelay > d.delayLines[12].length) d.longReverbFeedbackDelay = d.delayLines[12].length;
+	for (DWORD & v : d.shortReverbInputGain) {
+		if ((LONG)v > 8388607) v = 8388607;
+		else if ((LONG)v < -8388607) v = (DWORD)-8388607;
+	}
+	for (DWORD & v : d.reflectionsInputDelay) v *= 4;
+	d.shortReverbInputDelay *= 4;
+	for (DWORD & v : d.longReverbInputDelay) v *= 4;
+	for (DWORD & v : d.reflectionsFeedbackDelay) v *= 4;
+	d.longReverbFeedbackDelay *= 4;
+}
+
+// CMcpxAPU::Commit3dSettings: the listener's orientation, and its reverb to the effect in the image. Returns the
+// mask it covered.
+DWORD CommitListener() {
+	DWORD mask = s_listenerMask;
+	if (mask & 0x26) {
+		const Vector3 & f = s_listener.orientFront, & t = s_listener.orientTop;
+		s_listenerRight = { f.z * t.y - f.y * t.z, f.x * t.z - f.z * t.x, f.y * t.x - f.x * t.y };
+	}
+	if ((mask & CALC_I3DL2LISTENER) && s_reverbIndex != NOT_USED) {
+		if (GetEffectData(s_reverbIndex, 0, &s_reverb, 0x118)) {
+			ReverbInitialize(s_reverb);
+			ReverbCalculate(s_reverb, s_listenerI3dl2);
+			s_reverb.flags |= 4;
+			SetEffectData(s_reverbIndex, 0x10, &s_reverb.flags, 4, true);
+			SetEffectData(s_reverbIndex, 0x118, (const BYTE *)&s_reverb + 0x118, 0x220 - 0x118, true);
+			CommitEffectChanges();
+			static int logged;
+			if (logged++ < 8)
+				HostLog("sound: reverb room %d, decay %.2f s, reflections %d, reverb %d", s_listenerI3dl2.room, s_listenerI3dl2.decayTime,
+					s_listenerI3dl2.reflections, s_listenerI3dl2.reverb);
+		}
+	}
+	return mask;
+}
+
+// ---------------------------------------------------------------- a 3D buffer's calculations (hrtf.cpp, i3dl2.cpp)
+
+LONG RatioToPitch(float ratio) { return lrintf(4096.0f * log2f(ratio)); }
+
+LONG CalculatePitch(DWORD frequency) { return frequency == RATE ? 0 : RatioToPitch((float)frequency * (1.0f / RATE)); }
+
+float Magnitude(const Vector3 & v) { return (float)sqrt((double)(v.x * v.x + v.y * v.y + v.z * v.z)); }
+
+HrtfPair GetHrtfFilterPair(float azimuth, float elevation) {
+	int nElevation = FloatToLong(elevation >= 0.0f ? elevation + 3.0f : elevation - 3.0f) / 6 * 6;
+	int absElevation = abs(nElevation);
+	float absAzimuth = fabsf(azimuth);
+	int nAzimuth;
+	if (absElevation == 90) nAzimuth = 0;
+	else if (absElevation > 60) nAzimuth = FloatToLong(absAzimuth + 6.0f) / 12 * 12;
+	else if (absElevation > 30) nAzimuth = FloatToLong(absAzimuth + 3.0f) / 6 * 6;
+	else nAzimuth = FloatToLong(absAzimuth + 1.5f) / 3 * 3;
+	nAzimuth /= 3;
+	nElevation = (nElevation + 90) / 6;
+	if (nAzimuth < 0 || nAzimuth >= 61) nAzimuth = 0;
+	if (nElevation < 0 || nElevation >= 31) nElevation = 0;
+	WORD index = s_hrtfFilterIndex[nAzimuth][nElevation];
+	HrtfPair pair;
+	if (azimuth >= 0) {
+		pair.left = &s_hrtfFilters[index];
+		pair.right = &s_hrtfFilters[index + 1];
+	} else {
+		pair.right = &s_hrtfFilters[index];
+		pair.left = &s_hrtfFilters[index + 1];
+	}
+	return pair;
+}
+
+// CHrtfSource::Calculate3d over the functions of CFullHrtfSource
+void Calculate3d(Buffer & b, DWORD mask) {
+	const Buffer3DParameters & s = b.params3D;
+	if (mask & CALC_NORMPOS) {
+		if (s.mode == 0) {
+			b.normPos = { s.position.x - s_listener.position.x, s.position.y - s_listener.position.y, s.position.z - s_listener.position.z };
+		} else {
+			b.normPos = s.position;
+		}
+		Vector3 & n = b.normPos;
+		if (!n.x && !n.y && !n.z) {
+			b.magPos = 0.0f;
+		} else if (n.x == FLT_MAX || n.y == FLT_MAX || n.z == FLT_MAX) {
+			b.magPos = FLT_MAX;
+		} else {
+			float magnitude = Magnitude(n);
+			n = { n.x / magnitude, n.y / magnitude, n.z / magnitude };
+			b.magPos = magnitude;
+		}
+	}
+	if (mask & CALC_LEFTRIGHT) {
+		const Vector3 & n = b.normPos, & f = s_listener.orientFront, & t = s_listener.orientTop, & r = s_listenerRight;
+		float dotFront = f.x * n.x + f.z * n.z + f.y * n.y;
+		float dotRight = r.x * n.x + r.z * n.z + r.y * n.y;
+		if (b.magPos != 0.0) {
+			float dotTop = t.x * n.x + t.z * n.z + t.y * n.y;
+			float absTop = fabsf(dotTop);
+			float magnitude = (float)sqrt((double)(dotRight * dotRight + dotFront * dotFront));
+			if (absTop < magnitude) b.elevation = absTop / magnitude * 45.0f;
+			else b.elevation = 90.0f - (magnitude / absTop * 45.0f);
+			if (dotTop < 0.0f) b.elevation = -b.elevation;
+			float absFront = fabsf(dotFront), absRight = fabsf(dotRight);
+			if (absFront > absRight) b.azimuth = absRight / absFront * 45.0f;
+			else if (absRight == 0.0f) b.azimuth = 0.0f;
+			else b.azimuth = 90.0f - (absFront / absRight * 45.0f);
+		} else {
+			b.elevation = 0.0f;
+			b.azimuth = 0.0f;
+		}
+		if (!(b.elevation == b.elevation)) b.elevation = 0.0f;  // a degenerate orientation
+		if (dotFront < 0.0f) b.azimuth = 180.0f - b.azimuth;
+		if (dotRight < 0.0f) b.azimuth = -b.azimuth;
+		b.filterPair = GetHrtfFilterPair(b.azimuth, b.elevation);
+	}
+	if (mask & CALC_DISTANCE) {
+		float rolloff = s_listener.rolloffFactor * s.rolloffFactor;
+		if (s.minDistance >= b.magPos || !(rolloff > 0.0f)) b.distanceVolume = 0;
+		else if (s.maxDistance <= b.magPos) b.distanceVolume = DistanceToMillibels((s.maxDistance / s.minDistance - 1.0f) * rolloff + 1.0f);
+		else b.distanceVolume = DistanceToMillibels((float)b.magPos / s.minDistance * rolloff);
+	}
+	if (mask & CALC_DIRECTION) {
+		const Vector3 & c = s.coneOrientation, & n = b.normPos;
+		float absMinus = Magnitude({ c.x - n.x, c.y - n.y, c.z - n.z });
+		float absPlus = Magnitude({ c.x + n.x, c.y + n.y, c.z + n.z });
+		if (absPlus < absMinus) b.thetaS = 4.0f * (absPlus / absMinus * 45.0f);
+		else b.thetaS = 4.0f * (90.0f - (absMinus / absPlus * 45.0f));
+	}
+	if (mask & CALC_CONE) {
+		if (b.thetaS <= (float)s.insideConeAngle) b.coneVolume = 0;
+		else if (s.insideConeAngle < s.outsideConeAngle && b.thetaS >= (float)s.outsideConeAngle) b.coneVolume = s.coneOutsideVolume;
+		else b.coneVolume = FloatToLong((b.thetaS - (float)s.insideConeAngle) * s.coneOutsideVolume /
+			(float)std::max<DWORD>(1, s.outsideConeAngle - s.insideConeAngle));
+	}
+	if (mask & CALC_FRONTREAR) {
+		// no surround speakers: all of it to the front bins
+		b.frontVolume = 0;
+		b.rearVolume = VOLUME_MIN;
+	}
+	if (mask & CALC_DOPPLER) {
+		const Vector3 & n = b.normPos;
+		float velocity = (s.velocity.z - s_listener.velocity.z) * n.z + (s.velocity.y - s_listener.velocity.y) * n.y +
+			(s.velocity.x - s_listener.velocity.x) * n.x;
+		velocity *= s.dopplerFactor;
+		velocity *= s_listener.dopplerFactor;
+		velocity *= s.distanceFactor;
+		velocity *= s_listener.distanceFactor;
+		if (!velocity) b.dopplerPitch = 0;
+		else if (velocity >= 342.0f) b.dopplerPitch = PITCH_MIN;
+		else if (velocity <= -342.0f) b.dopplerPitch = 4096;
+		else b.dopplerPitch = RatioToPitch(1.0f - velocity / 342.0f);
+	}
+}
+
+int SourceLoPass(LONG gain, LONG gainHF, float hfReference, float samplesPerSec) {
+	if (gain <= VOLUME_MIN || gainHF == 0) return 0;
+	double w = 2.0f * PI * hfReference / samplesPerSec;
+	double cosW = cos(w), g = MillibelsToLinear(2 * gainHF);
+	float a = (float)((1.0 - g * cosW - sqrt(2.0 * g * (1.0 - cosW) - g * g * (1.0 - cosW * cosW))) / (1.0 - g));
+	return a >= 1.0f ? 65535 : FloatToLong(a * 65536.0f);
+}
+
+// CI3dl2Source::CalculateI3dl2 (its source HF level from the room level, as the original has it)
+void CalculateI3dl2Source(Buffer & b, float distance) {
+	const I3dl2Buffer & p = b.i3dl2;
+	distance *= s_listenerI3dl2.roomRolloffFactor;
+	distance *= p.roomRolloffFactor;
+	float obstruction = (float)p.obstructionHF * p.obstructionLFRatio, occlusion = (float)p.occlusionHF * p.occlusionLFRatio;
+	b.sourceDirect = p.direct + FloatToLong(obstruction + occlusion);
+	float obstructionHF = (float)p.obstructionHF * (1.0f - p.obstructionLFRatio), occlusionHF = (float)p.occlusionHF * (1.0f - p.occlusionLFRatio);
+	b.sourceDirectHF = std::clamp<LONG>(p.directHF + FloatToLong(obstructionHF + occlusionHF), -10000, 0);
+	float reverbFeed = occlusion;
+	if (distance > 1.0f) reverbFeed += DistanceToMillibels(distance);
+	b.sourceRoom = p.room + FloatToLong(reverbFeed);
+	b.sourceRoomHF = std::clamp<LONG>(p.room + FloatToLong(occlusionHF), -10000, 0);
+	b.directIir = SourceLoPass(0, b.sourceDirectHF, s_listenerI3dl2.hfReference, (float)RATE);
+	b.reverbIir = SourceLoPass(0, b.sourceRoomHF, s_listenerI3dl2.hfReference, (float)RATE);
+}
+
+// ---------------------------------------------------------------- the voice's registers (mcpvoice.cpp)
+
+bool Is3D(const Buffer & b) { return (b.flags & CTRL3D) != 0; }
+
+// CMcpxVoiceClient::ConvertVolumeValues: the attenuation of each of the voice's eight bins, in 64ths of a decibel
+void ConvertVolumes(Buffer & b) {
+	bool volume3D = false;
+	LONG l3dVolume = 0, frontDirect = 0, rearDirect = 0, reverbSend = 0;
+	if (Is3D(b) && b.params3D.mode != MODE_DISABLE) {
+		l3dVolume = b.distanceVolume + b.coneVolume;
+		frontDirect = std::min<LONG>(l3dVolume + b.frontVolume + b.sourceDirect, 0);
+		rearDirect = std::min<LONG>(l3dVolume + b.rearVolume + b.sourceDirect, 0);
+		reverbSend = std::min<LONG>(l3dVolume + b.sourceRoom, 0);
+		volume3D = true;
+	}
+	for (DWORD i = 0; i < 8; i++) {
+		if (i >= b.mixBinCount) {
+			b.volumeRegisters[i] = 0xFFF;
+			continue;
+		}
+		BYTE bin = b.mixBins[i];
+		LONG volume = -b.volume;
+		volume -= b.mixBinVolumes[bin];
+		if (volume3D) {
+			switch (bin) {
+			case 6: case 7: volume -= frontDirect; break;
+			case 8: case 9: volume -= rearDirect; break;
+			case BIN_I3DL2: volume -= reverbSend; break;
+			default: volume -= l3dVolume; break;
+			}
+		}
+		// the original shifts and divides as unsigned: a volume above full comes out as the limit
+		DWORD value = ((DWORD)volume << 6) / 100;
+		b.volumeRegisters[i] = (WORD)std::min<DWORD>(value, 0xFFF);
+	}
+}
+
+void ConvertPitch(Buffer & b) {
+	LONG pitch = b.pitch;
+	if (Is3D(b) && b.params3D.mode != MODE_DISABLE) pitch += b.dopplerPitch;
+	b.pitchRegister = std::clamp<LONG>(pitch, PITCH_MIN, PITCH_MAX);
+}
+
+// A coefficient in 128ths, under the three bits of headroom the voice's filters have (CFG_FMT_HEADROOM_SRC1_FLT3):
+// the largest gain of any of the 2222 filters is 5.8, which those three bits hold without limiting.
+float Coefficient(BYTE c) { return ((c & 0x80) ? -(float)(c & 0x7F) : (float)c) * (1.0f / 1024.0f); }
+
+// CMcpxVoiceClient::LoadHrtfFilter: the pair to the voice's other filter, which the mixer fades over to. The ear
+// away from the source hears it later, by its filter's delay.
+void LoadHrtfFilter(Buffer & b, bool snap) {
+	HrtfPair pair = b.filterPair;
+	if (b.params3D.mode == MODE_DISABLE || !pair.left) pair = { &s_hrtfDisabled, &s_hrtfDisabled };
+	LONG itd = b.azimuth >= 0.0f ? (LONG)pair.left->delay : -(LONG)pair.right->delay;
+	HrtfEar next[2];
+	for (int i = 0; i < 31; i++) {
+		next[0].taps[i] = Coefficient(pair.left->coefficients[i]);
+		next[1].taps[i] = Coefficient(pair.right->coefficients[i]);
+	}
+	next[0].delay = itd > 0 ? itd : 0;
+	next[1].delay = itd < 0 ? -itd : 0;
+	if (snap || !b.hrtfLoaded) {
+		b.hrtfFade = 0;
+	} else {
+		if (!memcmp(next, b.ears, sizeof next)) return;
+		memcpy(b.previousEars, b.ears, sizeof b.ears);
+		b.hrtfFade = HRTF_FADE;
+	}
+	memcpy(b.ears, next, sizeof next);
+	b.hrtfLoaded = true;
+}
+
+// CMcpxVoiceClient::Commit3dSettings: recalculates what the buffer's and the listener's changes cover and gives it
+// to the voice. A voice that is not playing keeps its mask until it plays.
+void Commit3d(Buffer & b, bool starting) {
+	if (!Is3D(b)) return;
+	bool disabled = b.params3D.mode == MODE_DISABLE;
+	bool reload = starting;
+	if (b.mode3D != b.params3D.mode) {
+		if (disabled != (b.mode3D == MODE_DISABLE)) reload = true;
+		b.mode3D = b.params3D.mode;
+		b.parameterMask |= 0xFF;
+	}
+	DWORD mask = b.parameterMask;
+	if (!disabled) {
+		HrtfPair previous = b.filterPair;
+		Calculate3d(b, mask);
+		if (previous.left != b.filterPair.left || previous.right != b.filterPair.right) reload = true;
+		if (mask & CALC_I3DL2SOURCE) CalculateI3dl2Source(b, (float)b.magPos);
+	}
+	b.parameterMask &= ~mask;
+	ConvertVolumes(b);
+	ConvertPitch(b);
+	if (reload) LoadHrtfFilter(b, starting);
+}
+
+// A change to a 3D buffer: now, or with the next CommitDeferredSettings.
+void Changed3d(Buffer & b, DWORD mask, DWORD apply) {
+	if (!Is3D(b)) return;
+	b.parameterMask |= mask;
+	if (!(apply & 1)) {
+		b.parameterMask |= s_listenerMask;
+		if (b.playing) Commit3d(b, false);
+	}
+}
+
+// CDirectSound::CommitDeferredSettings
+void CommitAll() {
+	DWORD mask = CommitListener();
+	for (Buffer * b : s_buffers) {
+		if (!Is3D(*b)) continue;
+		b->parameterMask |= s_listenerMask;
+		if (b->playing) Commit3d(*b, false);
+	}
+	s_listenerMask &= ~mask;
+}
+
+void ChangedListener(DWORD mask, DWORD apply) {
+	s_listenerMask |= mask;
+	if (!(apply & 1)) CommitAll();
+}
+
+// CDirectSoundVoiceSettings::SetMixBins
+void SetMixBins(Buffer & b, const MixBins * bins) {
+	static const MixBinVolumePair stereo[] = { { 0, 0 }, { 1, 0 } };
+	static const MixBinVolumePair four[] = { { 0, 0 }, { 1, 0 }, { 4, 0 }, { 5, 0 } };
+	static const MixBinVolumePair six[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 } };
+	static const MixBinVolumePair spatial[] = { { 6, 0 }, { 8, 0 }, { 7, 0 }, { 9, 0 }, { BIN_I3DL2, 0 } };
+	const MixBinVolumePair * pairs;
+	DWORD count;
+	if (bins && bins->count && bins->count <= 8 && bins->pairs) {
+		pairs = bins->pairs;
+		count = bins->count;
+	} else if (Is3D(b)) {
+		pairs = spatial;
+		count = 5;
+	} else if (b.channels >= 6) {
+		pairs = six;
+		count = 6;
+	} else if (b.channels >= 4) {
+		pairs = four;
+		count = 4;
+	} else {
+		pairs = stereo;  // a mono buffer plays in both
+		count = 2;
+	}
+	b.mixBinCount = 0;
+	for (DWORD i = 0; i < count; i++) {
+		BYTE bin = (BYTE)(pairs[i].bin & 31);
+		b.mixBins[b.mixBinCount++] = bin;
+		b.mixBinVolumes[bin] = pairs[i].volume;
+	}
+}
+
+// ---------------------------------------------------------------- the voice processor
 
 DWORD Frames(const Buffer & b, DWORD bytes) {
 	if (b.tag == XBOX_ADPCM) return bytes / (36 * b.channels) * 64;
 	return bytes / (b.channels * b.bits / 8);
 }
 
-DWORD ByteAt(const Buffer & b, double frame) {
+DWORD ByteAt(const Buffer & b, long long frame) {
 	if (b.tag == XBOX_ADPCM) return (DWORD)(frame / 64) * 36 * b.channels;
 	return (DWORD)frame * (b.channels * b.bits / 8);
 }
 
-float Dot(const Vector3 & a, const Vector3 & b) {
-	return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-Vector3 Cross(const Vector3 & a, const Vector3 & b) {
-	return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-}
-
-float Length(const Vector3 & v) {
-	return sqrtf(Dot(v, v));
-}
-
-Vector3 Normalize(Vector3 v) {
-	float length = Length(v);
-	if (length > 1e-6f) {
-		v.x /= length;
-		v.y /= length;
-		v.z /= length;
-	} else {
-		v = {};
-	}
-	return v;
-}
-
-// Matches the Xbox HRTF source's distance-to-millibels curve in hrtf.cpp.
-float DistanceGain(const Buffer & b, float distance) {
-	const float rolloff = s_listenerRolloff * b.rolloffFactor;
-	if (distance <= b.minDistance || !(rolloff > 0.0f) || !(b.minDistance > 0.0f)) return 1.0f;
-	float attenuation = distance >= b.maxDistance
-		? (b.maxDistance / b.minDistance - 1.0f) * rolloff + 1.0f
-		: distance / b.minDistance * rolloff;
-	return attenuation >= 1.0f ? 1.0f / attenuation : 1.0f;
-}
-
-int Truncate(float value) {
-	return static_cast<int>(value);
-}
-
-HrtfFilterPair GetHrtfFilterPair(float azimuth, float elevation) {
-	int roundedElevation = Truncate(elevation >= 0.0f ? elevation + 3.0f : elevation - 3.0f);
-	int nElevation = roundedElevation / 6 * 6;
-	int absElevation = abs(nElevation);
-	float absAzimuth = fabsf(azimuth);
-	int nAzimuth;
-	if (absElevation == 90) {
-		nAzimuth = 0;
-	} else if (absElevation > 60) {
-		nAzimuth = Truncate(absAzimuth + 6.0f) / 12 * 12;
-	} else if (absElevation > 30) {
-		nAzimuth = Truncate(absAzimuth + 3.0f) / 6 * 6;
-	} else {
-		nAzimuth = Truncate(absAzimuth + 1.5f) / 3 * 3;
-	}
-	nAzimuth = std::clamp(nAzimuth, 0, 180) / 3;
-	int elevationIndex = std::clamp((nElevation + 90) / 6, 0, 30);
-	WORD index = s_hrtfFilterIndex[nAzimuth][elevationIndex];
-	HrtfFilterPair pair;
-	if (azimuth >= 0.0f) {
-		pair.left = &s_hrtfFilters[index];
-		pair.right = &s_hrtfFilters[index + 1];
-		pair.leftDelay = pair.left->delay;
-	} else {
-		pair.right = &s_hrtfFilters[index];
-		pair.left = &s_hrtfFilters[index + 1];
-		pair.rightDelay = pair.right->delay;
-	}
-	return pair;
-}
-
-HrtfFilterPair HrtfForBuffer(const Buffer & b, float & attenuation) {
-	attenuation = 1.0f;
-	if (!b.spatial || b.mode3D == 2) return {};
-	Vector3 direction = b.position3D;
-	if (b.mode3D == 0) {
-		direction.x -= s_listenerPosition.x;
-		direction.y -= s_listenerPosition.y;
-		direction.z -= s_listenerPosition.z;
-	}
-	float distance = Length(direction);
-	attenuation = DistanceGain(b, distance);
-	if (b.channels != 1) return {};
-	if (distance <= 1e-6f) return GetHrtfFilterPair(0.0f, 0.0f);
-	direction = { direction.x / distance, direction.y / distance, direction.z / distance };
-	Vector3 leftAxis = Normalize(Cross(s_listenerFront, s_listenerTop));
-	float frontDot = Dot(s_listenerFront, direction);
-	float sideDot = Dot(leftAxis, direction);
-	float topDot = Dot(s_listenerTop, direction);
-	float horizontal = sqrtf(frontDot * frontDot + sideDot * sideDot);
-	float absTop = fabsf(topDot);
-	float elevation = 0.0f;
-	if (absTop < horizontal) elevation = absTop / horizontal * 45.0f;
-	else if (absTop > 1e-6f) elevation = 90.0f - horizontal / absTop * 45.0f;
-	if (topDot < 0.0f) elevation = -elevation;
-	float absFront = fabsf(frontDot), absSide = fabsf(sideDot);
-	float azimuth = 0.0f;
-	if (absFront > absSide) azimuth = absSide / absFront * 45.0f;
-	else if (absSide != 0.0f) azimuth = 90.0f - absFront / absSide * 45.0f;
-	if (frontDot < 0.0f) azimuth = 180.0f - azimuth;
-	if (sideDot < 0.0f) azimuth = -azimuth;
-	return GetHrtfFilterPair(azimuth, elevation);
-}
-
-float FilterSample(const Buffer & b, const HrtfFilter * filter, int delay) {
-	float sample = 0.0f;
-	for (int tap = 0; tap < 31; tap++) {
-		int coefficient = static_cast<signed char>(filter->coefficients[tap]);
-		DWORD at = (b.hrtfWrite - (DWORD)tap - (DWORD)delay) & 127;
-		sample += b.hrtfHistory[at] * (coefficient / 128.0f);
-	}
-	return sample;
-}
-
-// Xbox ADPCM: blocks of 36 bytes a channel, a predictor and a step index, then 4 bytes of each channel in turn.
-void DecodeBlock(Buffer & b, long block) {
+// Xbox ADPCM: blocks of 36 bytes a channel, a first sample and a step index, then 4 bytes of each channel in turn.
+// A block is 64 samples: the first as it stands, then 63 of the 64 codes.
+void DecodeBlock(Buffer & b, long long block) {
 	static const int steps[89] = { 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
 		73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
 		724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
@@ -247,7 +945,8 @@ void DecodeBlock(Buffer & b, long block) {
 		const BYTE * header = source + 4 * c;
 		int predictor = (SHORT)(header[0] | header[1] << 8);
 		int index = std::min<int>(header[2], 88);
-		for (int i = 0; i < 64; i++) {
+		b.decoded[0][c] = (SHORT)predictor;
+		for (int i = 0; i < 63; i++) {
 			const BYTE * word = source + 4 * b.channels + (i / 8) * 4 * b.channels + 4 * c;
 			int nibble = (word[(i % 8) / 2] >> ((i & 1) * 4)) & 15;
 			int step = steps[index];
@@ -257,135 +956,394 @@ void DecodeBlock(Buffer & b, long block) {
 			if (nibble & 1) delta += step >> 2;
 			predictor = std::clamp(predictor + ((nibble & 8) ? -delta : delta), -32768, 32767);
 			index = std::clamp(index + moves[nibble], 0, 88);
-			b.decoded[i * 2 + c] = (SHORT)predictor;
+			b.decoded[i + 1][c] = (SHORT)predictor;
 		}
-		if (channels == 1)
-			for (int i = 0; i < 64; i++) b.decoded[i * 2 + 1] = b.decoded[i * 2];
 	}
+	if (channels == 1)
+		for (int i = 0; i < 64; i++) b.decoded[i][1] = b.decoded[i][0];
 	b.block = block;
 }
 
-void Sample(Buffer & b, DWORD frame, float & left, float & right) {
+void Sample(Buffer & b, long long frame, float & left, float & right) {
 	if (b.tag == XBOX_ADPCM) {
-		long block = frame / 64;
+		long long block = frame / 64;
 		if (block != b.block) DecodeBlock(b, block);
-		left = b.decoded[(frame % 64) * 2] / 32768.0f;
-		right = b.decoded[(frame % 64) * 2 + 1] / 32768.0f;
+		left = b.decoded[frame % 64][0] * (1.0f / 32768.0f);
+		right = b.decoded[frame % 64][1] * (1.0f / 32768.0f);
 	} else if (b.bits == 16) {
 		const SHORT * s = (const SHORT *)b.data + (size_t)frame * b.channels;
-		left = s[0] / 32768.0f;
-		right = b.channels > 1 ? s[1] / 32768.0f : left;
+		left = s[0] * (1.0f / 32768.0f);
+		right = b.channels > 1 ? s[1] * (1.0f / 32768.0f) : left;
 	} else {
 		const BYTE * s = b.data + (size_t)frame * b.channels;
-		left = (s[0] - 128) / 128.0f;
-		right = b.channels > 1 ? (s[1] - 128) / 128.0f : left;
+		left = (s[0] - 128) * (1.0f / 128.0f);
+		right = b.channels > 1 ? (s[1] - 128) * (1.0f / 128.0f) : left;
 	}
 }
 
-void Mix(SHORT * out) {
-	float mix[FRAMES * 2] = {};
-	{
-		Locked lock;
-		for (Buffer * b : s_buffers) {
-			if (!b->playing || !b->data) continue;
-			DWORD total = Frames(*b, b->bytes);
-			if (!total) continue;
-			DWORD loopStart = 0, loopEnd = total;
-			if (b->looping && b->loopLength) {
-				loopStart = Frames(*b, b->loopStart);
-				loopEnd = std::min(total, loopStart + Frames(*b, b->loopLength));
+// The resampler: a windowed sinc of eight taps, the position between two samples to a 512th.
+float s_sinc[SINC_PHASES + 1][SINC_TAPS];
+
+void BuildSinc() {
+	auto bessel = [](double x) {
+		double sum = 1.0, term = 1.0;
+		for (int k = 1; k < 32; k++) {
+			term *= (x / (2.0 * k)) * (x / (2.0 * k));
+			sum += term;
+		}
+		return sum;
+	};
+	const double beta = 6.5, half = SINC_TAPS / 2;
+	for (int phase = 0; phase <= SINC_PHASES; phase++) {
+		double weights[SINC_TAPS], sum = 0.0;
+		for (int tap = 0; tap < SINC_TAPS; tap++) {
+			double x = (tap - (half - 1)) - (double)phase / SINC_PHASES;
+			double ratio = x / half;
+			double window = fabs(ratio) < 1.0 ? bessel(beta * sqrt(1.0 - ratio * ratio)) / bessel(beta) : 0.0;
+			double sinc = fabs(x) < 1e-9 ? 1.0 : sin(3.14159265358979323846 * x) / (3.14159265358979323846 * x);
+			weights[tap] = sinc * window;
+			sum += weights[tap];
+		}
+		for (int tap = 0; tap < SINC_TAPS; tap++) s_sinc[phase][tap] = (float)(weights[tap] / sum);
+	}
+}
+
+struct Region {
+	long long total, loopStart, loopEnd;
+	bool looping;
+};
+
+Region RegionOf(const Buffer & b) {
+	Region r;
+	r.total = Frames(b, b.bytes);
+	r.loopStart = 0;
+	r.loopEnd = r.total;
+	r.looping = b.looping;
+	if (b.looping && b.loopLength) {
+		r.loopStart = std::min<long long>(Frames(b, b.loopStart), r.total);
+		r.loopEnd = std::min<long long>(r.total, r.loopStart + Frames(b, b.loopLength));
+	}
+	if (r.loopEnd <= r.loopStart) r.looping = false;
+	return r;
+}
+
+// The next frame of the buffer into the resampler's window.
+void Take(Buffer & b, const Region & r) {
+	float left = 0.0f, right = 0.0f;
+	if (r.looping && b.ahead >= r.loopEnd) b.ahead = r.loopStart + (b.ahead - r.loopEnd) % (r.loopEnd - r.loopStart);
+	if (b.ahead >= 0 && b.ahead < r.total) Sample(b, b.ahead, left, right);
+	b.ahead++;
+	memmove(&b.taps[0][0], &b.taps[0][1], sizeof(float) * (SINC_TAPS - 1));
+	memmove(&b.taps[1][0], &b.taps[1][1], sizeof(float) * (SINC_TAPS - 1));
+	b.taps[0][SINC_TAPS - 1] = left;
+	b.taps[1][SINC_TAPS - 1] = right;
+}
+
+// The window around the play cursor: the three frames before it are silence at a start.
+void Prime(Buffer & b, const Region & r) {
+	memset(b.taps, 0, sizeof b.taps);
+	b.ahead = b.cursor;
+	for (int i = 0; i < SINC_TAPS / 2 + 1; i++) Take(b, r);
+	b.primed = true;
+}
+
+float Attenuation(WORD value) { return value >= 0xFFF ? 0.0f : powf(10.0f, value / (64.0f * -20.0f)); }
+
+// A frame of one voice into the bins.
+void MixVoice(Buffer & b, float bins[BINS][FRAME]) {
+	Region region = RegionOf(b);
+	if (!region.total) return;
+	if (!b.primed) Prime(b, region);
+	b.block = -1;  // the data may have been written since
+	double step = pow(2.0, b.pitchRegister / 4096.0);
+	float source[2][FRAME];
+	int count = 0;
+	for (; count < FRAME; count++) {
+		long long end = region.looping ? region.loopEnd : region.total;
+		if (b.cursor >= end) {
+			if (!region.looping) {
+				b.playing = false;
+				b.cursor = 0;
+				b.fraction = 0;
+				b.primed = false;
+				break;
 			}
-			double step = (double)(b->frequency ? b->frequency : b->rate) / RATE;
-			float gain = b->volume * OUTPUT_GAIN;
-			float distanceGain;
-			HrtfFilterPair nextHrtf = HrtfForBuffer(*b, distanceGain);
-			gain *= distanceGain;
-			if (nextHrtf.left != b->hrtfCurrent.left || nextHrtf.right != b->hrtfCurrent.right ||
-			    nextHrtf.leftDelay != b->hrtfCurrent.leftDelay || nextHrtf.rightDelay != b->hrtfCurrent.rightDelay) {
-				if (!b->hrtfCurrent.left || !nextHrtf.left) {
-					b->hrtfPrevious = nextHrtf;
-					b->hrtfCurrent = nextHrtf;
-					b->hrtfTransition = 0;
-				} else {
-					b->hrtfPrevious = b->hrtfCurrent;
-					b->hrtfCurrent = nextHrtf;
-					b->hrtfTransition = FRAMES;
-				}
-			}
-			b->block = -1;
-			for (int i = 0; i < FRAMES; i++) {
-				DWORD end = b->looping ? loopEnd : total;
-				if (b->position >= end) {
-					if (!b->looping || end <= loopStart) {
-						b->playing = false;
-						b->position = 0;
-						break;
-					}
-					b->position = loopStart + fmod(b->position - loopStart, (double)(end - loopStart));
-				}
-				float l, r;
-				Sample(*b, (DWORD)b->position, l, r);
-				if (b->hrtfCurrent.left && b->channels == 1) {
-					b->hrtfHistory[b->hrtfWrite] = l;
-					float filteredLeft = FilterSample(*b, b->hrtfCurrent.left, b->hrtfCurrent.leftDelay);
-					float filteredRight = FilterSample(*b, b->hrtfCurrent.right, b->hrtfCurrent.rightDelay);
-					if (b->hrtfTransition > 0 && b->hrtfPrevious.left) {
-						float blend = 1.0f - (float)b->hrtfTransition / FRAMES;
-						float oldLeft = FilterSample(*b, b->hrtfPrevious.left, b->hrtfPrevious.leftDelay);
-						float oldRight = FilterSample(*b, b->hrtfPrevious.right, b->hrtfPrevious.rightDelay);
-						filteredLeft = oldLeft + (filteredLeft - oldLeft) * blend;
-						filteredRight = oldRight + (filteredRight - oldRight) * blend;
-						b->hrtfTransition--;
-					}
-					l = filteredLeft;
-					r = filteredRight;
-					b->hrtfWrite = (b->hrtfWrite + 1) & 127;
-				}
-				mix[i * 2] += l * gain;
-				mix[i * 2 + 1] += r * gain;
-				b->position += step;
-			}
+			b.cursor = region.loopStart + (b.cursor - end) % (end - region.loopStart);
+		}
+		const float * weights = s_sinc[(int)(b.fraction * SINC_PHASES)];
+		float left = 0.0f, right = 0.0f;
+		for (int tap = 0; tap < SINC_TAPS; tap++) {
+			left += b.taps[0][tap] * weights[tap];
+			right += b.taps[1][tap] * weights[tap];
+		}
+		source[0][count] = left;
+		source[1][count] = right;
+		b.fraction += step;
+		while (b.fraction >= 1.0) {
+			b.fraction -= 1.0;
+			b.cursor++;
+			Take(b, region);
 		}
 	}
-	float peak = 0.0f;
-	for (float sample : mix) peak = std::max(peak, fabsf(sample));
-	float target = peak > MIX_CEILING ? MIX_CEILING / peak : 1.0f;
-	if (target < s_limiterGain) {
-		s_limiterGain = target;
-	} else {
-		s_limiterGain += (target - s_limiterGain) * 0.12f;
+	for (int i = count; i < FRAME; i++) source[0][i] = source[1][i] = 0.0f;
+
+	// a 3D voice: the low pass of its occlusion, then the pair of filters of its direction, an ear to each side's bins
+	bool spatial = Is3D(b);
+	float ears[2][FRAME], reverb[FRAME];
+	if (spatial) {
+		float directA = b.directIir * (1.0f / 65536.0f), reverbA = b.reverbIir * (1.0f / 65536.0f);
+		for (int i = 0; i < FRAME; i++) {
+			float in = source[0][i];
+			b.directState = in + (b.directState - in) * directA;
+			b.reverbState = in + (b.reverbState - in) * reverbA;
+			reverb[i] = b.reverbState;
+			b.hrtfHistory[b.hrtfWrite] = b.directState;
+			for (int ear = 0; ear < 2; ear++) {
+				const HrtfEar & now = b.ears[ear];
+				float sum = 0.0f;
+				DWORD at = b.hrtfWrite - (DWORD)now.delay;
+				for (int tap = 0; tap < 31; tap++) sum += b.hrtfHistory[(at - tap) & 127] * now.taps[tap];
+				if (b.hrtfFade > 0) {
+					const HrtfEar & before = b.previousEars[ear];
+					float old = 0.0f;
+					at = b.hrtfWrite - (DWORD)before.delay;
+					for (int tap = 0; tap < 31; tap++) old += b.hrtfHistory[(at - tap) & 127] * before.taps[tap];
+					sum = old + (sum - old) * (1.0f - (float)b.hrtfFade / HRTF_FADE);
+				}
+				ears[ear][i] = sum;
+			}
+			if (b.hrtfFade > 0) b.hrtfFade--;
+			b.hrtfWrite = (b.hrtfWrite + 1) & 127;
+		}
 	}
-	for (int i = 0; i < FRAMES * 2; i++)
-		out[i] = (SHORT)(std::clamp(mix[i] * s_limiterGain, -1.0f, 1.0f) * 32767);
+	static const BYTE spatialBins[4] = { 6, 8, 7, 9 };  // the HRTF's bins, whatever the voice names
+	for (DWORD slot = 0; slot < 8; slot++) {
+		float target = 0.0f;
+		BYTE bin = 0;
+		const float * from = source[(slot % b.channels) & 1];
+		if (slot < b.mixBinCount) {
+			bin = b.mixBins[slot];
+			int headroom = bin == BIN_SUBMIX ? 0 : 1;
+			if (spatial && slot < 4) {
+				bin = spatialBins[slot];
+				from = ears[slot >> 1];
+			} else if (spatial) {
+				from = bin == BIN_I3DL2 ? reverb : source[0];
+			}
+			target = Attenuation(b.volumeRegisters[slot]) / (float)(1 << headroom);
+		}
+		float gain = b.gainsSet ? b.gains[slot] : target;
+		b.gains[slot] = target;
+		if (gain == 0.0f && target == 0.0f) continue;
+		float delta = (target - gain) * (1.0f / FRAME);
+		float * to = bins[bin];
+		for (int i = 0; i < FRAME; i++) {
+			gain += delta;
+			to[i] += from[i] * gain;
+		}
+	}
+	b.gainsSet = true;
+}
+
+// ---------------------------------------------------------------- the frame: voices, global processor, downmix
+
+struct Stats {
+	float peak = 0, peakBins[BINS] = {};
+	int voices = 0, voices3D = 0, frames = 0, limited = 0;
+	uint64_t instructions = 0;
+	double seconds = 0;
+} s_stats;
+bool s_statsOn;
+
+inline int32_t To24(float v) {
+	float scaled = v * 8388608.0f;
+	if (scaled >= 8388607.0f) return 0x7FFFFF;
+	if (scaled <= -8388608.0f) return -0x800000;
+	return (int32_t)lrintf(scaled);
+}
+
+inline int32_t From24(uint32_t v) { return (int32_t)(v << 8) >> 8; }
+
+// A frame of 32 samples to out, left and right. The voices are mixed with the mixer's lock held, the effects run
+// with the processor's.
+void Frame(float * out) {
+	static float bins[BINS][FRAME];
+	memset(bins, 0, sizeof bins);
+	while (s_waiting) SwitchToThread();
+	EnterCriticalSection(&s_lock);
+	for (Buffer * b : s_buffers) {
+		if (!b->playing || !b->data || (b->flags & SUBMIX)) continue;
+		MixVoice(*b, bins);
+		if (s_statsOn) (Is3D(*b) ? s_stats.voices3D : s_stats.voices)++;
+	}
+	LeaveCriticalSection(&s_lock);
+	ProcessorLocked processor;
+	int32_t speakers[6][FRAME];
+	bool ran = false;
+	if (s_gpLoaded && !s_gpFailed) {
+		ServiceStateLoad();
+		uint32_t * x = &s_gp->x[0x1400];
+		for (int bin = 0; bin < BINS; bin++)
+			for (int i = 0; i < FRAME; i++) x[bin * FRAME + i] = (uint32_t)To24(bins[bin][i]) & 0xFFFFFF;
+		uint64_t before = s_gp->executed;
+		s_gp->interrupts &= ~0x80u;
+		if (s_gp->Call(PROCESS_FRAME, FRAME_BUDGET)) {
+			for (int bin = 0; bin < 6; bin++)
+				for (int i = 0; i < FRAME; i++) speakers[bin][i] = From24(x[bin * FRAME + i]);
+			ran = true;
+		} else {
+			s_gpFailed = true;
+			HostLog("sound: the global processor stopped; the effects image is left out from here on");
+		}
+		s_stats.instructions += s_gp->executed - before;
+	}
+	if (!ran) {
+		// no image: the default program sends the six speaker bins as they are. After a failure the 3D bins go to
+		// the front speakers, so nothing falls silent.
+		for (int bin = 0; bin < 6; bin++)
+			for (int i = 0; i < FRAME; i++) {
+				float v = bins[bin][i];
+				if (s_gpFailed && bin == 0) v += (bins[6][i] + bins[8][i]) * 0.5f;
+				if (s_gpFailed && bin == 1) v += (bins[7][i] + bins[9][i]) * 0.5f;
+				speakers[bin][i] = To24(v);
+			}
+	}
+	// the encode processor's stereo downmix: the centre and a surround at -3 dB to each side, the low frequency
+	// channel left out. The console limits the sum to 24 bits, which a loud moment clips; here the sum keeps its
+	// size and a limiter that looks 64 samples ahead turns it down over the peak instead.
+	constexpr int64_t FULL = 0x7FFFFF, HALF_POWER = 0x5A8279;
+	constexpr int AHEAD = 64;
+	constexpr float CEILING = 0.98f;
+	static float delayed[AHEAD][2], wanted[AHEAD], limiterGain = 1.0f;
+	static int limiterAt;
+	static bool limiterReady;
+	if (!limiterReady) {
+		for (float & w : wanted) w = 1.0f;
+		limiterReady = true;
+	}
+	for (int i = 0; i < FRAME; i++) {
+		int64_t centre = speakers[2][i] * HALF_POWER;
+		int64_t left = speakers[0][i] * FULL + centre + speakers[4][i] * HALF_POWER;
+		int64_t right = speakers[1][i] * FULL + centre + speakers[5][i] * HALF_POWER;
+		float l = (float)((left + (1 << 22)) >> 23) * (1.0f / 8388608.0f), r = (float)((right + (1 << 22)) >> 23) * (1.0f / 8388608.0f);
+		float peak = std::max(fabsf(l), fabsf(r));
+		out[i * 2] = delayed[limiterAt][0];
+		out[i * 2 + 1] = delayed[limiterAt][1];
+		delayed[limiterAt][0] = l;
+		delayed[limiterAt][1] = r;
+		wanted[limiterAt] = peak > CEILING ? CEILING / peak : 1.0f;
+		limiterAt = (limiterAt + 1) % AHEAD;
+		float lowest = 1.0f;
+		for (float w : wanted) lowest = std::min(lowest, w);
+		// down within the look-ahead, back up over a tenth of a second
+		if (lowest < limiterGain) limiterGain += (lowest - limiterGain) * 0.12f;
+		else limiterGain += (lowest - limiterGain) * 0.0002f;
+		out[i * 2] = std::clamp(out[i * 2] * limiterGain, -1.0f, 1.0f);
+		out[i * 2 + 1] = std::clamp(out[i * 2 + 1] * limiterGain, -1.0f, 1.0f);
+		if (s_statsOn && limiterGain < 0.999f) s_stats.limited++;
+	}
+	if (s_statsOn) {
+		for (int i = 0; i < FRAME * 2; i++) s_stats.peak = std::max(s_stats.peak, fabsf(out[i]));
+		for (int bin = 0; bin < BINS; bin++)
+			for (int i = 0; i < FRAME; i++) s_stats.peakBins[bin] = std::max(s_stats.peakBins[bin], fabsf(bins[bin][i]));
+		s_stats.frames++;
+	}
+}
+
+FILE * s_capture;
+DWORD s_captured;
+
+void CaptureHeader() {
+	DWORD bytes = s_captured * 8;
+	struct {
+		char riff[4];
+		DWORD size;
+		char wave[4], fmt[4];
+		DWORD fmtSize;
+		WORD tag, channels;
+		DWORD rate, byteRate;
+		WORD align, bits;
+		char data[4];
+		DWORD dataSize;
+	} header = { { 'R', 'I', 'F', 'F' }, 36 + bytes, { 'W', 'A', 'V', 'E' }, { 'f', 'm', 't', ' ' }, 16, 3, 2, RATE, RATE * 8, 8, 32,
+		{ 'd', 'a', 't', 'a' }, bytes };
+	fseek(s_capture, 0, SEEK_SET);
+	fwrite(&header, sizeof header, 1, s_capture);
+	fseek(s_capture, 0, SEEK_END);
+	fflush(s_capture);
+}
+
+// A block of the output.
+void Mix(float * out) {
+	LARGE_INTEGER start, end, frequency;
+	QueryPerformanceCounter(&start);
+	for (int frame = 0; frame < FRAMES_A_BLOCK; frame++) Frame(out + frame * FRAME * 2);
+	QueryPerformanceCounter(&end);
+	QueryPerformanceFrequency(&frequency);
+	if (s_capture) {
+		fwrite(out, sizeof(float), BLOCK * 2, s_capture);
+		s_captured += BLOCK;
+		if (s_captured % RATE < (DWORD)BLOCK) CaptureHeader();
+	}
+	if (s_statsOn) {
+		s_stats.seconds += (double)(end.QuadPart - start.QuadPart) / frequency.QuadPart;
+		if (s_stats.frames >= 1500 * 2) {
+			char text[256] = "";
+			for (int bin = 0; bin < 11; bin++) sprintf(text + strlen(text), " %.2f", s_stats.peakBins[bin]);
+			HostLog("sound: peak %.3f, %.1f + %.1f 3D voices, %.0f instructions a frame, %.1f%% of a processor, limiter on %.1f%%; bins%s", s_stats.peak,
+				(double)s_stats.voices / s_stats.frames, (double)s_stats.voices3D / s_stats.frames,
+				(double)s_stats.instructions / s_stats.frames, s_stats.seconds / (s_stats.frames / 1500.0) * 100.0,
+				s_stats.limited * 100.0 / (s_stats.frames * FRAME), text);
+			s_stats = {};
+		}
+	}
 }
 
 unsigned __stdcall MixerThread(void *) {
 	HANDLE done = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-	WAVEFORMATEX format = { WAVE_FORMAT_PCM, 2, RATE, RATE * 4, 4, 16, 0 };
+	// 32-bit float to the device: the 24 bits of the console's mix are kept whole
+	WAVEFORMATEX format = { 3 /* WAVE_FORMAT_IEEE_FLOAT */, 2, RATE, RATE * 8, 8, 32, 0 };
 	HWAVEOUT device = nullptr;
 	// JSRF_MUTE=1 (tools/test.py): no device, as without one; the mixer still runs at its pace
 	bool muted = getenv("JSRF_MUTE") && atoi(getenv("JSRF_MUTE"));
-	bool silent = muted || waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)done, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR;
-	static SHORT samples[BLOCKS][FRAMES * 2];
+	bool silent = muted;
+	bool pcm16 = false;
+	if (!silent && waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)done, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
+		format = { WAVE_FORMAT_PCM, 2, RATE, RATE * 4, 4, 16, 0 };
+		pcm16 = true;
+		silent = waveOutOpen(&device, WAVE_MAPPER, &format, (DWORD_PTR)done, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR;
+	}
+	static float samples[BLOCKS][BLOCK * 2];
+	static SHORT samples16[BLOCKS][BLOCK * 2];
 	WAVEHDR headers[BLOCKS] = {};
 	if (!silent)
 		for (int i = 0; i < BLOCKS; i++) {
-			headers[i].lpData = (LPSTR)samples[i];
-			headers[i].dwBufferLength = sizeof samples[i];
+			headers[i].lpData = pcm16 ? (LPSTR)samples16[i] : (LPSTR)samples[i];
+			headers[i].dwBufferLength = pcm16 ? sizeof samples16[i] : sizeof samples[i];
 			waveOutPrepareHeader(device, &headers[i], sizeof(WAVEHDR));
 			headers[i].dwFlags |= WHDR_DONE;
 		}
+	LARGE_INTEGER frequency, last;
+	QueryPerformanceFrequency(&frequency);
+	QueryPerformanceCounter(&last);
+	double owed = 0;
 	for (;;) {
 		if (silent) {
-			// without a device the cursors still have to move
-			Sleep(10);
-			Mix(samples[0]);
+			// without a device the cursors still have to move, at the device's pace
+			Sleep(5);
+			LARGE_INTEGER now;
+			QueryPerformanceCounter(&now);
+			owed = std::min(owed + (double)(now.QuadPart - last.QuadPart) / frequency.QuadPart * RATE, (double)BLOCK * 8);
+			last = now;
+			for (; owed >= BLOCK; owed -= BLOCK) Mix(samples[0]);
 			continue;
 		}
 		for (int i = 0; i < BLOCKS; i++)
 			if (headers[i].dwFlags & WHDR_DONE) {
 				headers[i].dwFlags &= ~WHDR_DONE;
 				Mix(samples[i]);
+				if (pcm16)
+					for (int s = 0; s < BLOCK * 2; s++) samples16[i][s] = (SHORT)lrintf(std::clamp(samples[i][s], -1.0f, 1.0f) * 32767.0f);
 				waveOutWrite(device, &headers[i], sizeof(WAVEHDR));
 			}
 		WaitForSingleObject(done, 20);
@@ -396,11 +1354,24 @@ void Start() {
 	if (s_started) return;
 	s_started = true;
 	InitializeCriticalSection(&s_lock);
+	BuildSinc();
+	// JSRF_SOUNDSTATS=1: the mix's levels and cost to the log every two seconds; JSRF_SOUNDDUMP=file: the output as a WAV
+	s_statsOn = getenv("JSRF_SOUNDSTATS") && atoi(getenv("JSRF_SOUNDSTATS"));
+	if (const char * path = getenv("JSRF_SOUNDDUMP")) {
+		s_capture = fopen(path, "wb");
+		if (s_capture) CaptureHeader();
+	}
 	HANDLE thread = (HANDLE)_beginthreadex(nullptr, 0, MixerThread, nullptr, 0, nullptr);
 	SetThreadPriority(thread, THREAD_PRIORITY_TIME_CRITICAL);
 }
 
-float Gain(LONG millibels) { return millibels <= -10000 ? 0.0f : powf(10.0f, millibels / 2000.0f); }
+// A call the mixer does not model, once in the log.
+void Once(const char * what) {
+	static std::vector<const char *> seen;
+	if (std::find(seen.begin(), seen.end(), what) != seen.end()) return;
+	seen.push_back(what);
+	HostLog("sound: %s", what);
+}
 
 }  // namespace
 
@@ -422,6 +1393,7 @@ ULONG __stdcall IDirectSound_Release(void *) { return 1; }
 
 HRESULT __stdcall IDirectSound_CreateSoundBuffer(void *, const BufferDesc * desc, Buffer ** out, void *) {
 	Buffer * b = new Buffer;
+	b->flags = desc->flags;
 	if (desc->format) {
 		b->tag = desc->format->wFormatTag;
 		b->channels = desc->format->nChannels ? desc->format->nChannels : 1;
@@ -429,12 +1401,24 @@ HRESULT __stdcall IDirectSound_CreateSoundBuffer(void *, const BufferDesc * desc
 		b->bits = desc->format->wBitsPerSample;
 		// each kind of buffer once, in the log
 		static std::vector<DWORD> seen;
-		DWORD kind = (DWORD)b->tag << 24 ^ (DWORD)b->channels << 20 ^ (DWORD)b->bits << 14 ^ b->rate;
+		DWORD kind = (DWORD)b->tag << 24 ^ (DWORD)b->channels << 20 ^ (DWORD)b->bits << 14 ^ b->rate ^ (b->flags & CTRL3D) << 27;
 		if (std::find(seen.begin(), seen.end(), kind) == seen.end()) {
 			seen.push_back(kind);
-			HostLog("sound buffer: format %u, %u channels, %u Hz, %u bits", b->tag, b->channels, b->rate, b->bits);
+			HostLog("sound buffer: format %u, %u channels, %u Hz, %u bits, flags %X%s", b->tag, b->channels, b->rate, b->bits, b->flags,
+				desc->mixBins ? ", its own mix bins" : "");
 		}
 	}
+	if (b->flags & SUBMIX) Once("a submix buffer, which the mixer does not have: it plays nothing");
+	// CDirectSoundVoiceSettings::Initialize
+	b->headroom = (b->flags & SUBMIX) ? 0 : Is3D(*b) ? 0 : 600;
+	SetMixBins(*b, desc->mixBins);
+	b->pitch = CalculatePitch(b->rate);
+	b->volume = 0 - (LONG)b->headroom;
+	b->params3D = { sizeof(Buffer3DParameters), {}, {}, 360, 360, { 0.0f, 0.0f, 1.0f }, 0, 1.0f, 1e+09f, 0, 1.0f, 1.0f, 1.0f };
+	b->i3dl2 = { 0, 0, 0, 0, 0.0f, 0, 0.0f, 0, 0.25f };
+	b->parameterMask = Is3D(*b) ? CALC_POSITION : 0;
+	ConvertVolumes(*b);
+	ConvertPitch(*b);
 	if (desc->bytes) {
 		b->owned.assign(desc->bytes, 0);
 		b->data = b->owned.data();
@@ -462,7 +1446,9 @@ HRESULT __stdcall IDirectSoundBuffer_SetBufferData(Buffer * b, void * data, DWOR
 	Locked lock;
 	b->data = (BYTE *)data;
 	b->bytes = data ? bytes : 0;
-	b->position = 0;
+	b->cursor = 0;
+	b->fraction = 0;
+	b->primed = false;
 	b->loopStart = b->loopLength = 0;
 	if (!data) b->playing = false;
 	return S_OK;
@@ -489,13 +1475,32 @@ HRESULT __stdcall IDirectSoundBuffer_Unlock(Buffer *, void *, DWORD, void *, DWO
 
 HRESULT __stdcall IDirectSoundBuffer_Play(Buffer * b, DWORD, DWORD, DWORD flags) {
 	Locked lock;
-	if (flags & 2) b->position = 0;
+	if (flags & 2) {
+		b->cursor = 0;
+		b->fraction = 0;
+		b->primed = false;
+	}
 	b->looping = (flags & 1) != 0;
-	b->playing = true;
+	if (!b->playing) {
+		// the voice starts: its registers from the settings, its filters empty
+		b->playing = true;
+		b->primed = false;
+		b->gainsSet = false;
+		memset(b->hrtfHistory, 0, sizeof b->hrtfHistory);
+		b->directState = b->reverbState = 0;
+		if (Is3D(*b)) {
+			b->parameterMask |= s_listenerMask;
+			Commit3d(*b, true);
+		} else {
+			ConvertVolumes(*b);
+			ConvertPitch(*b);
+		}
+	}
 	return S_OK;
 }
 
 HRESULT __stdcall IDirectSoundBuffer_Stop(Buffer * b) {
+	Locked lock;
 	b->playing = false;
 	return S_OK;
 }
@@ -507,138 +1512,270 @@ HRESULT __stdcall IDirectSoundBuffer_GetStatus(Buffer * b, DWORD * status) {
 
 HRESULT __stdcall IDirectSoundBuffer_GetCurrentPosition(Buffer * b, DWORD * play, DWORD * write) {
 	Locked lock;
-	DWORD at = b->bytes ? ByteAt(*b, b->position) % b->bytes : 0;
+	DWORD at = b->bytes ? ByteAt(*b, b->cursor) % b->bytes : 0;
 	if (play) *play = at;
 	// what the mixer has taken but waveOut has not played lies between the cursors
-	DWORD ahead = b->playing ? ByteAt(*b, (double)(b->frequency ? b->frequency : b->rate) * FRAMES / RATE) : 0;
+	DWORD ahead = b->playing ? ByteAt(*b, (long long)(pow(2.0, b->pitchRegister / 4096.0) * BLOCK)) : 0;
 	if (write) *write = b->bytes ? (at + ahead) % b->bytes : 0;
 	return S_OK;
 }
 
 HRESULT __stdcall IDirectSoundBuffer_SetCurrentPosition(Buffer * b, DWORD bytes) {
 	Locked lock;
-	b->position = Frames(*b, bytes);
+	b->cursor = Frames(*b, bytes);
+	b->fraction = 0;
+	b->primed = false;
 	return S_OK;
 }
 
 HRESULT __stdcall IDirectSoundBuffer_SetLoopRegion(Buffer * b, DWORD start, DWORD length) {
+	Locked lock;
 	b->loopStart = start;
 	b->loopLength = length;
 	return S_OK;
 }
 
 HRESULT __stdcall IDirectSoundBuffer_SetFrequency(Buffer * b, DWORD frequency) {
-	b->frequency = frequency;
+	Locked lock;
+	b->pitch = CalculatePitch(frequency ? frequency : b->rate);
+	ConvertPitch(*b);
 	return S_OK;
 }
 
 HRESULT __stdcall IDirectSoundBuffer_SetVolume(Buffer * b, LONG volume) {
-	b->volume = Gain(volume);
+	Locked lock;
+	b->volume = volume - (LONG)b->headroom;
+	ConvertVolumes(*b);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSoundBuffer_SetHeadroom(Buffer *, DWORD) { return S_OK; }
+HRESULT __stdcall IDirectSoundBuffer_SetHeadroom(Buffer * b, DWORD headroom) {
+	Locked lock;
+	b->volume += (LONG)b->headroom - (LONG)headroom;
+	b->headroom = headroom;
+	ConvertVolumes(*b);
+	return S_OK;
+}
 
-HRESULT __stdcall IDirectSoundBuffer_SetAllParameters(Buffer * b, const Buffer3DParameters * p, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetMixBins(Buffer * b, const MixBins * bins) {
+	Locked lock;
+	if (bins && (bins->count > 8 || !bins->pairs)) Once("SetMixBins with a list the mixer cannot read");
+	SetMixBins(*b, bins);
+	ConvertVolumes(*b);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetAllParameters(Buffer * b, const Buffer3DParameters * p, DWORD apply) {
 	if (!p || p->size != sizeof(Buffer3DParameters)) return E_INVALIDARG;
 	Locked lock;
-	b->position3D = p->position;
-	b->minDistance = p->minDistance;
-	b->maxDistance = p->maxDistance;
-	b->rolloffFactor = p->rolloffFactor;
-	b->mode3D = p->mode;
-	b->spatial = true;
+	b->params3D = *p;
+	Changed3d(*b, CALC_POSITION, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSoundBuffer_SetMinDistance(Buffer * b, float distance, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetConeAngles(Buffer * b, DWORD inside, DWORD outside, DWORD apply) {
 	Locked lock;
-	b->minDistance = distance;
-	b->spatial = true;
+	b->params3D.insideConeAngle = inside;
+	b->params3D.outsideConeAngle = outside;
+	Changed3d(*b, CALC_CONE, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSoundBuffer_SetMaxDistance(Buffer * b, float distance, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetConeOrientation(Buffer * b, float x, float y, float z, DWORD apply) {
 	Locked lock;
-	b->maxDistance = distance;
-	b->spatial = true;
+	b->params3D.coneOrientation = { x, y, z };
+	Changed3d(*b, CALC_DIRECTION | CALC_CONE, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSoundBuffer_SetRolloffFactor(Buffer * b, float factor, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetConeOutsideVolume(Buffer * b, LONG volume, DWORD apply) {
 	Locked lock;
-	b->rolloffFactor = factor;
-	b->spatial = true;
+	b->params3D.coneOutsideVolume = volume;
+	Changed3d(*b, CALC_CONE, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSoundBuffer_SetPosition(Buffer * b, float x, float y, float z, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetMinDistance(Buffer * b, float distance, DWORD apply) {
 	Locked lock;
-	b->position3D = { x, y, z };
-	b->spatial = true;
+	b->params3D.minDistance = distance;
+	Changed3d(*b, CALC_DISTANCE, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSound_SetAllParameters(void *, const Listener3DParameters * p, DWORD) {
+HRESULT __stdcall IDirectSoundBuffer_SetMaxDistance(Buffer * b, float distance, DWORD apply) {
+	Locked lock;
+	b->params3D.maxDistance = distance;
+	Changed3d(*b, CALC_DISTANCE, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetMode(Buffer * b, DWORD mode, DWORD apply) {
+	Locked lock;
+	b->params3D.mode = mode;
+	Changed3d(*b, 0, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetPosition(Buffer * b, float x, float y, float z, DWORD apply) {
+	Locked lock;
+	b->params3D.position = { x, y, z };
+	Changed3d(*b, CALC_POSITION, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetVelocity(Buffer * b, float x, float y, float z, DWORD apply) {
+	Locked lock;
+	b->params3D.velocity = { x, y, z };
+	Changed3d(*b, CALC_DOPPLER, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetDistanceFactor(Buffer * b, float factor, DWORD apply) {
+	Locked lock;
+	b->params3D.distanceFactor = factor;
+	Changed3d(*b, CALC_FRONTREAR | CALC_DOPPLER, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetDopplerFactor(Buffer * b, float factor, DWORD apply) {
+	Locked lock;
+	b->params3D.dopplerFactor = factor;
+	Changed3d(*b, CALC_DOPPLER, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetRolloffFactor(Buffer * b, float factor, DWORD apply) {
+	Locked lock;
+	b->params3D.rolloffFactor = factor;
+	Changed3d(*b, CALC_DISTANCE, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetI3DL2Source(Buffer * b, const I3dl2Buffer * p, DWORD apply) {
+	if (!p) return E_INVALIDARG;
+	Locked lock;
+	b->i3dl2 = *p;
+	Changed3d(*b, CALC_I3DL2SOURCE, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetEG(Buffer *, const DWORD * desc) {
+	static int logged;
+	if (desc && logged++ < 8)
+		HostLog("sound: SetEG %u mode %u delay %u attack %u hold %u decay %u release %u sustain %u pitch %d cutoff %d",
+			desc[0], desc[1], desc[2], desc[3], desc[4], desc[5], desc[6], desc[7], (int)desc[8], (int)desc[9]);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetLFO(Buffer *, const DWORD * desc) {
+	static int logged;
+	if (desc && logged++ < 8)
+		HostLog("sound: SetLFO %u delay %u delta %u pitch %d cutoff %d amplitude %d", desc[0], desc[1], desc[2], (int)desc[3],
+			(int)desc[4], (int)desc[5]);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetFilter(Buffer *, const DWORD * desc) {
+	static int logged;
+	if (desc && logged++ < 8)
+		HostLog("sound: SetFilter mode %u q %u coefficients %u %u %u %u", desc[0], desc[1], desc[2], desc[3], desc[4], desc[5]);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetAllParameters(void *, const Listener3DParameters * p, DWORD apply) {
 	if (!p || p->size != sizeof(Listener3DParameters)) return E_INVALIDARG;
 	Locked lock;
-	s_listenerPosition = p->position;
-	s_listenerFront = p->orientFront;
-	s_listenerTop = p->orientTop;
-	s_listenerRolloff = p->rolloffFactor;
+	s_listener = *p;
+	ChangedListener(CALC_POSITION, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSound_SetPosition(void *, float x, float y, float z, DWORD) {
+HRESULT __stdcall IDirectSound_SetPosition(void *, float x, float y, float z, DWORD apply) {
 	Locked lock;
-	s_listenerPosition = { x, y, z };
+	s_listener.position = { x, y, z };
+	ChangedListener(CALC_POSITION, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSound_SetOrientation(void *, float fx, float fy, float fz, float tx, float ty, float tz, DWORD) {
+HRESULT __stdcall IDirectSound_SetVelocity(void *, float x, float y, float z, DWORD apply) {
 	Locked lock;
-	s_listenerFront = { fx, fy, fz };
-	s_listenerTop = { tx, ty, tz };
+	s_listener.velocity = { x, y, z };
+	ChangedListener(CALC_DOPPLER, apply);
 	return S_OK;
 }
 
-HRESULT __stdcall IDirectSound_SetRolloffFactor(void *, float factor, DWORD) {
+HRESULT __stdcall IDirectSound_SetOrientation(void *, float fx, float fy, float fz, float tx, float ty, float tz, DWORD apply) {
 	Locked lock;
-	s_listenerRolloff = factor;
+	s_listener.orientFront = { fx, fy, fz };
+	s_listener.orientTop = { tx, ty, tz };
+	ChangedListener(CALC_LEFTRIGHT | CALC_DISTANCE | CALC_FRONTREAR, apply);
 	return S_OK;
 }
 
-#define DONE(name, ...) HRESULT __stdcall name(__VA_ARGS__) { return S_OK; }
-DONE(IDirectSoundBuffer_SetConeAngles, void *, DWORD, DWORD, DWORD)
-DONE(IDirectSoundBuffer_SetConeOrientation, void *, float, float, float, DWORD)
-DONE(IDirectSoundBuffer_SetConeOutsideVolume, void *, LONG, DWORD)
-DONE(IDirectSoundBuffer_SetDistanceFactor, void *, float, DWORD)
-DONE(IDirectSoundBuffer_SetDopplerFactor, void *, float, DWORD)
-DONE(IDirectSoundBuffer_SetEG, void *, const void *)
-DONE(IDirectSoundBuffer_SetFilter, void *, const void *)
-DONE(IDirectSoundBuffer_SetI3DL2Source, void *, const void *, DWORD)
-DONE(IDirectSoundBuffer_SetLFO, void *, const void *)
-DONE(IDirectSoundBuffer_SetMixBins, void *, const void *)
-DONE(IDirectSoundBuffer_SetMode, void *, DWORD, DWORD)
-DONE(IDirectSoundBuffer_SetVelocity, void *, float, float, float, DWORD)
-DONE(IDirectSound_CommitDeferredSettings, void *)
-DONE(IDirectSound_Compact, void *)
-DONE(IDirectSound_SetCooperativeLevel, void *, void *, DWORD)
-DONE(IDirectSound_SetDistanceFactor, void *, float, DWORD)
-DONE(IDirectSound_SetDopplerFactor, void *, float, DWORD)
-DONE(IDirectSound_SetEffectData, void *, DWORD, DWORD, const void *, DWORD, DWORD)
-DONE(IDirectSound_SetI3DL2Listener, void *, const void *, DWORD)
-DONE(IDirectSound_SetVelocity, void *, float, float, float, DWORD)
+HRESULT __stdcall IDirectSound_SetDistanceFactor(void *, float factor, DWORD apply) {
+	Locked lock;
+	s_listener.distanceFactor = factor;
+	ChangedListener(CALC_FRONTREAR | CALC_DOPPLER, apply);
+	return S_OK;
+}
 
-HRESULT __stdcall IDirectSound_GetEffectData(void *, DWORD, DWORD, void * data, DWORD bytes) {
+HRESULT __stdcall IDirectSound_SetDopplerFactor(void *, float factor, DWORD apply) {
+	Locked lock;
+	s_listener.dopplerFactor = factor;
+	ChangedListener(CALC_DOPPLER, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetRolloffFactor(void *, float factor, DWORD apply) {
+	Locked lock;
+	s_listener.rolloffFactor = factor;
+	ChangedListener(CALC_DISTANCE, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetI3DL2Listener(void *, const I3dl2Listener * p, DWORD apply) {
+	if (!p) return E_INVALIDARG;
+	Locked lock;
+	if (s_reverbIndex == NOT_USED) return 0x88780032;  // DSERR_INVALIDCALL: no reverb in the image
+	s_listenerI3dl2 = *p;
+	ChangedListener(CALC_I3DL2SOURCE | CALC_I3DL2LISTENER, apply);
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_CommitDeferredSettings(void *) {
+	Locked lock;
+	CommitAll();
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_Compact(void *) { return S_OK; }
+HRESULT __stdcall IDirectSound_SetCooperativeLevel(void *, void *, DWORD) { return S_OK; }
+
+HRESULT __stdcall IDirectSound_SetEffectData(void *, DWORD index, DWORD offset, const void * data, DWORD bytes, DWORD apply) {
+	Locked lock;
+	return SetEffectData(index, offset, data, bytes, (apply & 1) != 0) ? S_OK : 0x88780032;
+}
+
+HRESULT __stdcall IDirectSound_GetEffectData(void *, DWORD index, DWORD offset, void * data, DWORD bytes) {
+	Locked lock;
+	if (GetEffectData(index, offset, data, bytes)) return S_OK;
 	memset(data, 0, bytes);
-	return S_OK;
+	return 0x88780032;
 }
 
-// The effects image is a program for the console's sound processor: its description is handed back empty.
-HRESULT __stdcall IDirectSound_DownloadEffectsImage(void *, const void *, DWORD, const void *, void ** description) {
-	static BYTE empty[4096];
-	if (description) *description = empty;
+// The effects image is a program for the console's sound processor, which runs it here too.
+HRESULT __stdcall IDirectSound_DownloadEffectsImage(void *, const void * image, DWORD size, const DWORD * locations, void ** description) {
+	Locked lock;
+	s_reverbIndex = locations ? locations[0] : NOT_USED;
+	s_crosstalkIndex = locations ? locations[1] : NOT_USED;
+	if (!image || !DownloadImage((const BYTE *)image, size)) {
+		HostLog("sound: the effects image could not be read (%u bytes)", size);
+		s_gpLoaded = false;
+		static EffectImageDesc empty;
+		if (description) *description = &empty;
+		return S_OK;
+	}
+	if (description) *description = &s_imageDesc;
 	return S_OK;
 }
 

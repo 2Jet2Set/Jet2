@@ -19,6 +19,9 @@ public:
 	// Calls the subroutine at entry and runs until it returns. False when it ran past budget instructions or met
 	// an instruction the interpreter does not know (logged once).
 	bool Call(uint32_t entry, uint64_t budget);
+	// X memory as the processor addresses it: $C00 to $FFF are the mix bins of $1400 to $17FF
+	uint32_t ReadX(uint32_t addr) { return ReadMem(0, addr); }
+	void WriteX(uint32_t addr, uint32_t v) { WriteMem(0, addr, v); }
 
 private:
 	struct Op {
@@ -26,14 +29,19 @@ private:
 		uint8_t f[8] = {};
 		uint32_t ext = 0;
 	};
-	std::vector<Op> ops;
-	std::vector<uint8_t> decoded;
+	Op ops[PSIZE];
+	uint8_t decoded[PSIZE];
 
 	// registers
-	uint32_t x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+	// the registers that are plain words, by their six-bit code in the instructions
+	union {
+		uint32_t g[64] = {};
+		struct {
+			uint32_t pad0[4], x0, x1, y0, y1, pad1[8], r[8], n[8], m[8], pad2[2], ep, pad3[5], vba, sc, pad4[6];
+			uint32_t sz, sr, omr, sp, pad5[2], la, lc;
+		};
+	};
 	int64_t acc[2] = {};
-	uint32_t r[8] = {}, n[8] = {}, m[8] = {};
-	uint32_t sr = 0, omr = 0, sp = 0, la = 0, lc = 0, vba = 0, sc = 0, sz = 0, ep = 0;
 	uint32_t ssh[16] = {}, ssl[16] = {};
 	uint32_t pc = 0;
 	bool failed = false;
@@ -61,4 +69,20 @@ private:
 	void Flags(int64_t v, bool v_, bool c, bool setC);
 	void Alu(int op, bool & ok);
 	void Dma();
+	// the common cases of the above, inline
+	uint32_t Reg(int code) { return ((unsigned)(code - 8) >= 8 && code < 0x3B) ? g[code] : ReadReg(code); }
+	void SetReg(int code, uint32_t v) {
+		if ((unsigned)(code - 8) >= 8 && code < 0x3B) g[code] = v & 0xFFFFFF;
+		else WriteReg(code, v);
+	}
+	uint32_t Mem(int space, uint32_t addr) {
+		if (space == 0 && addr < 0xC00) return x[addr];
+		if (space == 1 && addr < YSIZE) return y[addr];
+		return ReadMem(space, addr);
+	}
+	void SetMem(int space, uint32_t addr, uint32_t v) {
+		if (space == 0 && addr < 0xC00) x[addr] = v & 0xFFFFFF;
+		else if (space == 1 && addr < YSIZE) y[addr] = v & 0xFFFFFF;
+		else WriteMem(space, addr, v);
+	}
 };
