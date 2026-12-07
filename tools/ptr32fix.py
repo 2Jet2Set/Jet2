@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 PORT = Path(__file__).resolve().parents[1]
-JET2 = PORT / 'jet2/src'
+JET2 = PORT / 'Jet2Decomp/src'
 OVERLAY = PORT / 'src'
 SHADOW = PORT / 'build/src'
 FIXES = PORT / 'x64/ptr32_fixes.py'

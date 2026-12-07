@@ -7,8 +7,8 @@ and pushes to is an array of its own. The translation does what the instructions
 instructions as their intrinsics: no meaning is read into the code. Flags are those of the instruction that set
 them last before the condition in the text, which is how this code is written (a compare right before its jump).
 
-    python tools/asm2c.py inline jet2/src/MUSASHI/CollisionPlane.cpp x64/MUSASHI/CollisionPlane.cpp
-    python tools/asm2c.py masm jet2/src/MUSASHI/MatrixStack.asm src/MUSASHI/MatrixStack.cpp
+    python tools/asm2c.py inline Jet2Decomp/src/MUSASHI/CollisionPlane.cpp x64/MUSASHI/CollisionPlane.cpp
+    python tools/asm2c.py masm Jet2Decomp/src/MUSASHI/MatrixStack.asm src/MUSASHI/MatrixStack.cpp
 
 inline: each naked function with an __asm body becomes a C++ function of its signature, for build.py to put in
 place of Jet2's. masm: each proc becomes a C++ function of the signature its decorated name gives (undname), in a
