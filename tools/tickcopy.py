@@ -14,7 +14,7 @@ def main():
     exec(compile((PORT / 'x64' / 'edits.py').read_text(encoding='utf-8'), 'x64/edits.py', 'exec'), scope)
     for rel in sys.argv[1:]:
         rel = rel.replace(chr(92), '/')
-        source, to = PORT / 'jet2' / 'src' / rel, PORT / 'src' / rel
+        source, to = PORT / 'Jet2Decomp' / 'src' / rel, PORT / 'src' / rel
         if not source.is_file():
             sys.exit(f'{rel}: not one of Jet2\'s files')
         if to.exists():
