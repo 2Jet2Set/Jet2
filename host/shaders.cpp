@@ -317,7 +317,10 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	s += "\tV2P o;\n";
 	if (flags & FIXED_TRANSFORMED) {
 		s += R"(
-	float w = v0.w == 0 ? 1 : 1.0 / v0.w;
+	// the 1/rhw that only makes the interpolation perspective correct: the Xbox puts a vertex at its x and y whatever
+	// its rhw, where a negative w here sent a triangle through w = 0 and over half the screen (99th Street's scene: a
+	// mesh drawn with a stale 2D vertex format, its normals read as rhw)
+	float w = v0.w == 0 ? 1 : 1.0 / abs(v0.w);
 	float2 ndc = float2(v0.x * screen.x - 1 + depthRange.z, 1 - v0.y * screen.y - depthRange.w);
 	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, saturate(v0.z) * w, w);
 	o.d0 = v3;
