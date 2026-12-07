@@ -12,6 +12,8 @@ status is 1 when a copy crashed or did not end, or when their states differ.
 import argparse, os, shutil, subprocess, sys, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build' / 'nettest'
 SECRET = '0123456789abcdef'
@@ -31,6 +33,8 @@ def main():
     ap.add_argument('--roam', default='', help="free roam: every copy plays its own game from this start (chapter,mission), "
                     "the first hosts and the others join it; --for is then seconds of play")
     ap.add_argument('--follow', action='store_true', help='with --roam: the joiners start at the title and are put where the host is')
+    ap.add_argument('--load', action='store_true', help="with --roam --follow: the host starts at the title too and loads "
+                    "(a copy of) save/ there, as a player does (tools/test.py's loadsave presses)")
     ap.add_argument('--public', action='store_true', help='with --roam: through a list of public games (tools/lobbylist.py), '
                     'started here for the run: the first hosts a public game, the others find it in the list')
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds on every copy')
@@ -75,6 +79,11 @@ def main():
         if a.roam:
             # --follow: the joiners wait at the title, and their games begin where the host is
             env.update(JSRF_START='title' if a.follow and i else f'{a.roam},{(i * 2) % 7}', JSRF_AUTO='1')
+            if a.load and i == 0:
+                from test import LOADSAVE_INPUT
+                shutil.rmtree(out / 'save')
+                shutil.copytree(ROOT / 'save', out / 'save')
+                env.update(JSRF_START='title', JSRF_INPUT=LOADSAVE_INPUT)
         if not a.sound:
             env['JSRF_MUTE'] = '1'
         if getattr(a, f'input{i}'):
