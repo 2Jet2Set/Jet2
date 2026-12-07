@@ -43,7 +43,7 @@ def run(where, out, a):
     out.mkdir(parents=True)
     w, h = a.size.split('x')
     (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\nfreelook={int(not a.nofreelook)}\nfarplane={a.draw}\nobjectdistance={a.objects}\nvisibilitylist={int(not a.novis)}\nnofog={int(a.nofog)}\n'
-                                  + ('authentic=1\n' if a.authentic else ''))
+                                  + ('authentic=1\n' if a.authentic else '') + ('renderer=vulkan\n' if a.vulkan else ''))
     if a.save:
         shutil.copytree(a.save, out / 'save')
     else:
@@ -129,6 +129,7 @@ def main():
     ap.add_argument('--nofreelook', action='store_true', help="the launcher's Freelook off (the right stick does not turn the camera)")
     ap.add_argument('--novis', action='store_true', help="the launcher's Use visibility list off")
     ap.add_argument('--nofog', action='store_true', help="the launcher's No fog")
+    ap.add_argument('--vulkan', action='store_true', help="the launcher's Renderer: Vulkan")
     ap.add_argument('--size', default='640x480', help='the window, WIDTHxHEIGHT')
     ap.add_argument('--save', help='a save folder to start with (copied), instead of none')
     ap.add_argument('--timeout', type=float, default=60, help='wall seconds before a run is stopped (default 60)')

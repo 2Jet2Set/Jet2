@@ -13,6 +13,53 @@ namespace {
 
 constexpr int RATE = 48000, FRAMES = 480, BLOCKS = 4;
 constexpr WORD XBOX_ADPCM = 0x0069;
+constexpr float OUTPUT_GAIN = 0.5f;
+constexpr float MIX_CEILING = 0.98f;
+
+struct Vector3 {
+	float x = 0, y = 0, z = 0;
+};
+
+// The Xbox DirectSound layouts used by CSoundBuffer::ApplyParams.
+struct Buffer3DParameters {
+	DWORD size;
+	Vector3 position, velocity;
+	DWORD insideConeAngle, outsideConeAngle;
+	Vector3 coneOrientation;
+	LONG coneOutsideVolume;
+	float minDistance, maxDistance;
+	DWORD mode;
+	float distanceFactor, rolloffFactor, dopplerFactor;
+};
+
+struct Listener3DParameters {
+	DWORD size;
+	Vector3 position, velocity, orientFront, orientTop;
+	float distanceFactor, rolloffFactor, dopplerFactor;
+};
+
+static_assert(sizeof(Buffer3DParameters) == 0x4C);
+static_assert(sizeof(Listener3DParameters) == 0x40);
+
+struct HrtfFilter {
+	BYTE coefficients[31];
+	BYTE delay;
+};
+
+struct HrtfFilterPair {
+	const HrtfFilter * left = nullptr;
+	const HrtfFilter * right = nullptr;
+	int leftDelay = 0, rightDelay = 0;
+};
+
+// The Xbox 4134 HRTF impulse responses and lookup table used by DirectSound.
+const HrtfFilter s_hrtfFilters[] = {
+#include "../jet2/src/XDK/DSound/hrtffull.flt"
+};
+const WORD s_hrtfFilterIndex[61][31] = {
+#include "../jet2/src/XDK/DSound/hrtffull.idx"
+};
+static_assert(sizeof(s_hrtfFilters) / sizeof(*s_hrtfFilters) == 2222);
 
 // DSBUFFERDESC as the game has it: its units are packed by 4 (flags_game), so on x64 the format pointer follows the
 // three words directly, where the default packing would put it four bytes further on (and the format was not read:
@@ -37,6 +84,14 @@ struct Buffer {
 	double position = 0;       // in frames
 	bool playing = false, looping = false;
 	float volume = 1, headroom = 1;
+	Vector3 position3D;
+	float minDistance = 1.0f, maxDistance = 1000000000.0f, rolloffFactor = 1.0f;
+	DWORD mode3D = 0;
+	bool spatial = false;
+	float hrtfHistory[128] = {};
+	DWORD hrtfWrite = 0;
+	HrtfFilterPair hrtfCurrent, hrtfPrevious;
+	int hrtfTransition = 0;
 	// the ADPCM block decoded last
 	long block = -1;
 	SHORT decoded[64 * 2];
@@ -45,6 +100,11 @@ struct Buffer {
 CRITICAL_SECTION s_lock;
 std::vector<Buffer *> s_buffers;
 bool s_started;
+Vector3 s_listenerPosition;
+Vector3 s_listenerFront = { 0.0f, 0.0f, 1.0f };
+Vector3 s_listenerTop = { 0.0f, 1.0f, 0.0f };
+float s_listenerRolloff = 1.0f;
+float s_limiterGain = 1.0f;
 
 struct Locked {
 	Locked() { EnterCriticalSection(&s_lock); }
@@ -59,6 +119,118 @@ DWORD Frames(const Buffer & b, DWORD bytes) {
 DWORD ByteAt(const Buffer & b, double frame) {
 	if (b.tag == XBOX_ADPCM) return (DWORD)(frame / 64) * 36 * b.channels;
 	return (DWORD)frame * (b.channels * b.bits / 8);
+}
+
+float Dot(const Vector3 & a, const Vector3 & b) {
+	return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+Vector3 Cross(const Vector3 & a, const Vector3 & b) {
+	return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+}
+
+float Length(const Vector3 & v) {
+	return sqrtf(Dot(v, v));
+}
+
+Vector3 Normalize(Vector3 v) {
+	float length = Length(v);
+	if (length > 1e-6f) {
+		v.x /= length;
+		v.y /= length;
+		v.z /= length;
+	} else {
+		v = {};
+	}
+	return v;
+}
+
+// Matches the Xbox HRTF source's distance-to-millibels curve in hrtf.cpp.
+float DistanceGain(const Buffer & b, float distance) {
+	const float rolloff = s_listenerRolloff * b.rolloffFactor;
+	if (distance <= b.minDistance || !(rolloff > 0.0f) || !(b.minDistance > 0.0f)) return 1.0f;
+	float attenuation = distance >= b.maxDistance
+		? (b.maxDistance / b.minDistance - 1.0f) * rolloff + 1.0f
+		: distance / b.minDistance * rolloff;
+	return attenuation >= 1.0f ? 1.0f / attenuation : 1.0f;
+}
+
+int Truncate(float value) {
+	return static_cast<int>(value);
+}
+
+HrtfFilterPair GetHrtfFilterPair(float azimuth, float elevation) {
+	int roundedElevation = Truncate(elevation >= 0.0f ? elevation + 3.0f : elevation - 3.0f);
+	int nElevation = roundedElevation / 6 * 6;
+	int absElevation = abs(nElevation);
+	float absAzimuth = fabsf(azimuth);
+	int nAzimuth;
+	if (absElevation == 90) {
+		nAzimuth = 0;
+	} else if (absElevation > 60) {
+		nAzimuth = Truncate(absAzimuth + 6.0f) / 12 * 12;
+	} else if (absElevation > 30) {
+		nAzimuth = Truncate(absAzimuth + 3.0f) / 6 * 6;
+	} else {
+		nAzimuth = Truncate(absAzimuth + 1.5f) / 3 * 3;
+	}
+	nAzimuth = std::clamp(nAzimuth, 0, 180) / 3;
+	int elevationIndex = std::clamp((nElevation + 90) / 6, 0, 30);
+	WORD index = s_hrtfFilterIndex[nAzimuth][elevationIndex];
+	HrtfFilterPair pair;
+	if (azimuth >= 0.0f) {
+		pair.left = &s_hrtfFilters[index];
+		pair.right = &s_hrtfFilters[index + 1];
+		pair.leftDelay = pair.left->delay;
+	} else {
+		pair.right = &s_hrtfFilters[index];
+		pair.left = &s_hrtfFilters[index + 1];
+		pair.rightDelay = pair.right->delay;
+	}
+	return pair;
+}
+
+HrtfFilterPair HrtfForBuffer(const Buffer & b, float & attenuation) {
+	attenuation = 1.0f;
+	if (!b.spatial || b.mode3D == 2) return {};
+	Vector3 direction = b.position3D;
+	if (b.mode3D == 0) {
+		direction.x -= s_listenerPosition.x;
+		direction.y -= s_listenerPosition.y;
+		direction.z -= s_listenerPosition.z;
+	}
+	float distance = Length(direction);
+	attenuation = DistanceGain(b, distance);
+	if (b.channels != 1) return {};
+	if (distance <= 1e-6f) return GetHrtfFilterPair(0.0f, 0.0f);
+	direction = { direction.x / distance, direction.y / distance, direction.z / distance };
+	Vector3 leftAxis = Normalize(Cross(s_listenerFront, s_listenerTop));
+	float frontDot = Dot(s_listenerFront, direction);
+	float sideDot = Dot(leftAxis, direction);
+	float topDot = Dot(s_listenerTop, direction);
+	float horizontal = sqrtf(frontDot * frontDot + sideDot * sideDot);
+	float absTop = fabsf(topDot);
+	float elevation = 0.0f;
+	if (absTop < horizontal) elevation = absTop / horizontal * 45.0f;
+	else if (absTop > 1e-6f) elevation = 90.0f - horizontal / absTop * 45.0f;
+	if (topDot < 0.0f) elevation = -elevation;
+	float absFront = fabsf(frontDot), absSide = fabsf(sideDot);
+	float azimuth = 0.0f;
+	if (absFront > absSide) azimuth = absSide / absFront * 45.0f;
+	else if (absSide != 0.0f) azimuth = 90.0f - absFront / absSide * 45.0f;
+	if (frontDot < 0.0f) azimuth = 180.0f - azimuth;
+	if (sideDot < 0.0f) azimuth = -azimuth;
+	return GetHrtfFilterPair(azimuth, elevation);
+}
+
+float FilterSample(const Buffer & b, const HrtfFilter * filter, int delay) {
+	float sample = 0.0f;
+	for (int tap = 0; tap < 31; tap++) {
+		int coefficient = static_cast<signed char>(filter->coefficients[tap]);
+		DWORD at = (b.hrtfWrite - (DWORD)tap - (DWORD)delay) & 127;
+		sample += b.hrtfHistory[at] * (coefficient / 128.0f);
+	}
+	return sample;
 }
 
 // Xbox ADPCM: blocks of 36 bytes a channel, a predictor and a step index, then 4 bytes of each channel in turn.
@@ -124,7 +296,22 @@ void Mix(SHORT * out) {
 				loopEnd = std::min(total, loopStart + Frames(*b, b->loopLength));
 			}
 			double step = (double)(b->frequency ? b->frequency : b->rate) / RATE;
-			float gain = b->volume * 0.7f;
+			float gain = b->volume * OUTPUT_GAIN;
+			float distanceGain;
+			HrtfFilterPair nextHrtf = HrtfForBuffer(*b, distanceGain);
+			gain *= distanceGain;
+			if (nextHrtf.left != b->hrtfCurrent.left || nextHrtf.right != b->hrtfCurrent.right ||
+			    nextHrtf.leftDelay != b->hrtfCurrent.leftDelay || nextHrtf.rightDelay != b->hrtfCurrent.rightDelay) {
+				if (!b->hrtfCurrent.left || !nextHrtf.left) {
+					b->hrtfPrevious = nextHrtf;
+					b->hrtfCurrent = nextHrtf;
+					b->hrtfTransition = 0;
+				} else {
+					b->hrtfPrevious = b->hrtfCurrent;
+					b->hrtfCurrent = nextHrtf;
+					b->hrtfTransition = FRAMES;
+				}
+			}
 			b->block = -1;
 			for (int i = 0; i < FRAMES; i++) {
 				DWORD end = b->looping ? loopEnd : total;
@@ -138,13 +325,38 @@ void Mix(SHORT * out) {
 				}
 				float l, r;
 				Sample(*b, (DWORD)b->position, l, r);
+				if (b->hrtfCurrent.left && b->channels == 1) {
+					b->hrtfHistory[b->hrtfWrite] = l;
+					float filteredLeft = FilterSample(*b, b->hrtfCurrent.left, b->hrtfCurrent.leftDelay);
+					float filteredRight = FilterSample(*b, b->hrtfCurrent.right, b->hrtfCurrent.rightDelay);
+					if (b->hrtfTransition > 0 && b->hrtfPrevious.left) {
+						float blend = 1.0f - (float)b->hrtfTransition / FRAMES;
+						float oldLeft = FilterSample(*b, b->hrtfPrevious.left, b->hrtfPrevious.leftDelay);
+						float oldRight = FilterSample(*b, b->hrtfPrevious.right, b->hrtfPrevious.rightDelay);
+						filteredLeft = oldLeft + (filteredLeft - oldLeft) * blend;
+						filteredRight = oldRight + (filteredRight - oldRight) * blend;
+						b->hrtfTransition--;
+					}
+					l = filteredLeft;
+					r = filteredRight;
+					b->hrtfWrite = (b->hrtfWrite + 1) & 127;
+				}
 				mix[i * 2] += l * gain;
 				mix[i * 2 + 1] += r * gain;
 				b->position += step;
 			}
 		}
 	}
-	for (int i = 0; i < FRAMES * 2; i++) out[i] = (SHORT)(std::clamp(mix[i], -1.0f, 1.0f) * 32767);
+	float peak = 0.0f;
+	for (float sample : mix) peak = std::max(peak, fabsf(sample));
+	float target = peak > MIX_CEILING ? MIX_CEILING / peak : 1.0f;
+	if (target < s_limiterGain) {
+		s_limiterGain = target;
+	} else {
+		s_limiterGain += (target - s_limiterGain) * 0.12f;
+	}
+	for (int i = 0; i < FRAMES * 2; i++)
+		out[i] = (SHORT)(std::clamp(mix[i] * s_limiterGain, -1.0f, 1.0f) * 32767);
 }
 
 unsigned __stdcall MixerThread(void *) {
@@ -327,8 +539,76 @@ HRESULT __stdcall IDirectSoundBuffer_SetVolume(Buffer * b, LONG volume) {
 
 HRESULT __stdcall IDirectSoundBuffer_SetHeadroom(Buffer *, DWORD) { return S_OK; }
 
+HRESULT __stdcall IDirectSoundBuffer_SetAllParameters(Buffer * b, const Buffer3DParameters * p, DWORD) {
+	if (!p || p->size != sizeof(Buffer3DParameters)) return E_INVALIDARG;
+	Locked lock;
+	b->position3D = p->position;
+	b->minDistance = p->minDistance;
+	b->maxDistance = p->maxDistance;
+	b->rolloffFactor = p->rolloffFactor;
+	b->mode3D = p->mode;
+	b->spatial = true;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetMinDistance(Buffer * b, float distance, DWORD) {
+	Locked lock;
+	b->minDistance = distance;
+	b->spatial = true;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetMaxDistance(Buffer * b, float distance, DWORD) {
+	Locked lock;
+	b->maxDistance = distance;
+	b->spatial = true;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetRolloffFactor(Buffer * b, float factor, DWORD) {
+	Locked lock;
+	b->rolloffFactor = factor;
+	b->spatial = true;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSoundBuffer_SetPosition(Buffer * b, float x, float y, float z, DWORD) {
+	Locked lock;
+	b->position3D = { x, y, z };
+	b->spatial = true;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetAllParameters(void *, const Listener3DParameters * p, DWORD) {
+	if (!p || p->size != sizeof(Listener3DParameters)) return E_INVALIDARG;
+	Locked lock;
+	s_listenerPosition = p->position;
+	s_listenerFront = p->orientFront;
+	s_listenerTop = p->orientTop;
+	s_listenerRolloff = p->rolloffFactor;
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetPosition(void *, float x, float y, float z, DWORD) {
+	Locked lock;
+	s_listenerPosition = { x, y, z };
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetOrientation(void *, float fx, float fy, float fz, float tx, float ty, float tz, DWORD) {
+	Locked lock;
+	s_listenerFront = { fx, fy, fz };
+	s_listenerTop = { tx, ty, tz };
+	return S_OK;
+}
+
+HRESULT __stdcall IDirectSound_SetRolloffFactor(void *, float factor, DWORD) {
+	Locked lock;
+	s_listenerRolloff = factor;
+	return S_OK;
+}
+
 #define DONE(name, ...) HRESULT __stdcall name(__VA_ARGS__) { return S_OK; }
-DONE(IDirectSoundBuffer_SetAllParameters, void *, const void *, DWORD)
 DONE(IDirectSoundBuffer_SetConeAngles, void *, DWORD, DWORD, DWORD)
 DONE(IDirectSoundBuffer_SetConeOrientation, void *, float, float, float, DWORD)
 DONE(IDirectSoundBuffer_SetConeOutsideVolume, void *, LONG, DWORD)
@@ -338,24 +618,16 @@ DONE(IDirectSoundBuffer_SetEG, void *, const void *)
 DONE(IDirectSoundBuffer_SetFilter, void *, const void *)
 DONE(IDirectSoundBuffer_SetI3DL2Source, void *, const void *, DWORD)
 DONE(IDirectSoundBuffer_SetLFO, void *, const void *)
-DONE(IDirectSoundBuffer_SetMaxDistance, void *, float, DWORD)
-DONE(IDirectSoundBuffer_SetMinDistance, void *, float, DWORD)
 DONE(IDirectSoundBuffer_SetMixBins, void *, const void *)
 DONE(IDirectSoundBuffer_SetMode, void *, DWORD, DWORD)
-DONE(IDirectSoundBuffer_SetPosition, void *, float, float, float, DWORD)
-DONE(IDirectSoundBuffer_SetRolloffFactor, void *, float, DWORD)
 DONE(IDirectSoundBuffer_SetVelocity, void *, float, float, float, DWORD)
 DONE(IDirectSound_CommitDeferredSettings, void *)
 DONE(IDirectSound_Compact, void *)
-DONE(IDirectSound_SetAllParameters, void *, const void *, DWORD)
 DONE(IDirectSound_SetCooperativeLevel, void *, void *, DWORD)
 DONE(IDirectSound_SetDistanceFactor, void *, float, DWORD)
 DONE(IDirectSound_SetDopplerFactor, void *, float, DWORD)
 DONE(IDirectSound_SetEffectData, void *, DWORD, DWORD, const void *, DWORD, DWORD)
 DONE(IDirectSound_SetI3DL2Listener, void *, const void *, DWORD)
-DONE(IDirectSound_SetOrientation, void *, float, float, float, float, float, float, DWORD)
-DONE(IDirectSound_SetPosition, void *, float, float, float, DWORD)
-DONE(IDirectSound_SetRolloffFactor, void *, float, DWORD)
 DONE(IDirectSound_SetVelocity, void *, float, float, float, DWORD)
 
 HRESULT __stdcall IDirectSound_GetEffectData(void *, DWORD, DWORD, void * data, DWORD bytes) {

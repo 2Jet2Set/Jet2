@@ -1,4 +1,4 @@
-// Xbox texture layouts, and D3D11 textures made from them. A texture's memory belongs to the game, which may rewrite
+// Xbox texture layouts and GPU textures made from them. A texture's memory belongs to the game, which may rewrite
 // it at any time: each one in use is looked at once a frame (hashed, unless its memory is watched and was not written)
 // and uploaded again when it changed.
 //
@@ -20,14 +20,7 @@ using Microsoft::WRL::ComPtr;
 
 int HostWatchChanged(const void * data, SIZE_T bytes, uint32_t & seen);   // watch.cpp
 
-static ID3D11Device * s_device;
-static ID3D11DeviceContext * s_context;
 static unsigned s_frame = 1;
-
-void HostTextureInit(ID3D11Device * device, ID3D11DeviceContext * context) {
-	s_device = device;
-	s_context = context;
-}
 
 void HostTextureFrame() { s_frame++; }
 
@@ -347,7 +340,7 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 }
 
 // The HD replacement of the texture of that hash, if hd\ has one: a 2D BGRA texture with all its mipmaps.
-static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, ID3D11Resource *& resource, ID3D11ShaderResourceView *& view) {
+static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
 	if (info.cube || info.volume || g_options.authentic) return false;
 	auto it = Replacements().find(hash);
 	if (it == Replacements().end()) return false;
@@ -357,24 +350,13 @@ static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, ID3D11Re
 		HostLog("hd: could not load %ls", it->second.c_str());
 		return false;
 	}
-	D3D11_TEXTURE2D_DESC desc = {};
-	desc.Width = width;
-	desc.Height = height;
-	desc.MipLevels = 0;
-	desc.ArraySize = 1;
-	desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-	desc.SampleDesc.Count = 1;
-	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-	desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
-	ID3D11Texture2D * texture = nullptr;
-	if (FAILED(s_device->CreateTexture2D(&desc, nullptr, &texture))) return false;
-	s_context->UpdateSubresource(texture, 0, nullptr, pixels.data(), width * 4, 0);
-	if (FAILED(s_device->CreateShaderResourceView(texture, nullptr, &view))) {
-		texture->Release();
-		return false;
-	}
-	s_context->GenerateMips(view);
-	resource = texture;
+	gpu::TextureDesc desc;
+	desc.width = width;
+	desc.height = height;
+	desc.generateMips = true;
+	gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
+	texture = g_gpu->CreateTexture(desc, &initial);
+	if (!texture) return false;
 	HostLog("hd: %016llx (%ux%u) drawn as %ux%u", (unsigned long long)hash, info.width, info.height, width, height);
 	return true;
 }
@@ -387,8 +369,7 @@ struct CacheHash {
 	size_t operator()(const CacheKey & k) const { return k.data * 31u ^ k.format * 17u ^ k.size; }
 };
 struct CacheEntry {
-	ID3D11Resource * resource = nullptr;
-	ID3D11ShaderResourceView * view = nullptr;
+	gpu::Texture * texture = nullptr;
 	uint64_t hash = 0;
 	uint32_t written = 0;   // the generation of its pages last seen (HostWatchChanged)
 	bool hd = false;        // drawn from a replacement in the hd folder
@@ -405,8 +386,14 @@ void HostTextureTouched(DWORD data) {
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
 	UINT faces = info.cube ? 6 : 1;
 	bool compressed = XIsCompressed(info.format);
-	DXGI_FORMAT format = info.format == 0x0C ? DXGI_FORMAT_BC1_UNORM : info.format == 0x0E ? DXGI_FORMAT_BC2_UNORM
-		: info.format == 0x0F ? DXGI_FORMAT_BC3_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+	gpu::TextureDesc desc;
+	desc.width = info.width;
+	desc.height = info.height;
+	desc.depth = info.depth;
+	desc.levels = info.levels;
+	desc.kind = info.volume ? gpu::KIND_3D : info.cube ? gpu::KIND_CUBE : gpu::KIND_2D;
+	desc.format = info.format == 0x0C ? gpu::FORMAT_BC1 : info.format == 0x0E ? gpu::FORMAT_BC2
+		: info.format == 0x0F ? gpu::FORMAT_BC3 : gpu::FORMAT_BGRA8;
 	UINT levels = info.levels;
 	if (compressed) {
 		// D3D11 wants whole blocks at the top level
@@ -417,8 +404,9 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 	UINT possible = 1;
 	while (largest >> possible) possible++;
 	if (levels > possible) levels = possible;
+	desc.levels = levels;
 	std::vector<std::vector<uint8_t>> storage;
-	std::vector<D3D11_SUBRESOURCE_DATA> initial;
+	std::vector<gpu::SubData> initial;
 	storage.reserve(faces * levels);
 	UINT bytes = XBitsPerPixel(info.format) / 8;
 	for (UINT face = 0; face < faces; face++) {
@@ -426,11 +414,11 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 			const uint8_t * source = data + XLevelOffset(info, face, level);
 			UINT width = Max1(info.width >> level), height = Max1(info.height >> level);
 			UINT depth = info.volume ? Max1(info.depth >> level) : 1;
-			D3D11_SUBRESOURCE_DATA sub = {};
+			gpu::SubData sub = {};
 			if (compressed) {
-				sub.pSysMem = source;
-				sub.SysMemPitch = XLevelPitch(info, level);
-				sub.SysMemSlicePitch = sub.SysMemPitch * ((height + 3) / 4);
+				sub.data = source;
+				sub.rowPitch = XLevelPitch(info, level);
+				sub.slicePitch = sub.rowPitch * ((height + 3) / 4);
 			} else {
 				std::vector<uint8_t> linear;
 				UINT pitch = XLevelPitch(info, level);
@@ -444,52 +432,16 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 				uint32_t * out = (uint32_t *)storage.back().data();
 				for (UINT y = 0; y < height * depth; y++)
 					Convert(info.format, source + (size_t)y * pitch, out + (size_t)y * width, width);
-				sub.pSysMem = out;
-				sub.SysMemPitch = width * 4;
-				sub.SysMemSlicePitch = width * height * 4;
+				sub.data = out;
+				sub.rowPitch = width * 4;
+				sub.slicePitch = width * height * 4;
 			}
 			initial.push_back(sub);
 		}
 	}
-	HRESULT hr;
-	D3D11_SHADER_RESOURCE_VIEW_DESC view = {};
-	view.Format = format;
-	if (info.volume) {
-		D3D11_TEXTURE3D_DESC desc = {};
-		desc.Width = info.width;
-		desc.Height = info.height;
-		desc.Depth = info.depth;
-		desc.MipLevels = levels;
-		desc.Format = format;
-		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-		ID3D11Texture3D * texture = nullptr;
-		hr = s_device->CreateTexture3D(&desc, initial.data(), &texture);
-		entry.resource = texture;
-		view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE3D;
-		view.Texture3D.MipLevels = levels;
-	} else {
-		D3D11_TEXTURE2D_DESC desc = {};
-		desc.Width = info.width;
-		desc.Height = info.height;
-		desc.MipLevels = levels;
-		desc.ArraySize = faces;
-		desc.Format = format;
-		desc.SampleDesc.Count = 1;
-		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-		desc.MiscFlags = info.cube ? D3D11_RESOURCE_MISC_TEXTURECUBE : 0;
-		ID3D11Texture2D * texture = nullptr;
-		hr = s_device->CreateTexture2D(&desc, initial.data(), &texture);
-		entry.resource = texture;
-		view.ViewDimension = info.cube ? D3D11_SRV_DIMENSION_TEXTURECUBE : D3D11_SRV_DIMENSION_TEXTURE2D;
-		if (info.cube) view.TextureCube.MipLevels = levels;
-		else view.Texture2D.MipLevels = levels;
-	}
-	if (FAILED(hr)) {
-		HostLog("texture %ux%u format %02lx failed: %08lx", info.width, info.height, info.format, hr);
-		return false;
-	}
-	s_device->CreateShaderResourceView(entry.resource, &view, &entry.view);
-	return true;
+	entry.texture = g_gpu->CreateTexture(desc, initial.data());
+	if (!entry.texture) HostLog("texture %ux%u format %02lx failed", info.width, info.height, info.format);
+	return entry.texture != nullptr;
 }
 
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
@@ -505,19 +457,17 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 		// in watched memory with none of its pages written since it was last looked at, it is the same; the writes
 		// are taken before it is read, so one during the read is seen next time
 		int written = HostWatchChanged(data, bytes, entry.written);
-		if (!entry.view || written != 0) {
+		if (!entry.texture || written != 0) {
 			if (IsBadReadPtr(data, bytes)) return false;
 			double start = HostSeconds();
 			uint64_t hash = Hash(data, bytes, info.format);
 			g_spent[SPENT_HASH] += HostSeconds() - start;
-			if (!entry.view || hash != entry.hash) {
-				if (entry.view) entry.view->Release();
-				if (entry.resource) entry.resource->Release();
-				entry.view = nullptr;
-				entry.resource = nullptr;
+			if (!entry.texture || hash != entry.hash) {
+				g_gpu->Release(entry.texture);
+				entry.texture = nullptr;
 				start = HostSeconds();
 				Dump(info, data, hash);
-				entry.hd = CreateReplacement(info, hash, entry.resource, entry.view);
+				entry.hd = CreateReplacement(info, hash, entry.texture);
 				bool made = entry.hd || Create(info, data, entry);
 				g_spent[SPENT_CREATE] += HostSeconds() - start;
 				g_spentCount[SPENT_CREATE]++;
@@ -526,8 +476,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			}
 		}
 	}
-	if (!entry.view) return false;
-	out.view = entry.view;
+	if (!entry.texture) return false;
+	out.texture = entry.texture;
 	out.scaleU = info.linear ? 1.0f / info.width : 1.0f;
 	out.scaleV = info.linear ? 1.0f / info.height : 1.0f;
 	out.dimension = info.cube ? 6 : info.volume ? 3 : 2;

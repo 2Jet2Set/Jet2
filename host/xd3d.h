@@ -1,9 +1,9 @@
 // The Xbox D3D8 types and constants the host reads, as the XDK headers lay them out.
 #pragma once
 #include <windows.h>
-#include <d3d11_1.h>
 #include <stdint.h>
 #include <string>
+#include "gpu.h"
 
 // The XDK's D3D8Types.h packs its structures by 4, and on x64 the game's units are compiled packed by 4: the
 // structures the game and the host share (pointers after 4-byte fields) are laid out the same here.
@@ -117,7 +117,7 @@ UINT XLevelOffset(const XTextureInfo & info, UINT face, UINT level);
 UINT XTextureBytes(const XTextureInfo & info);
 
 struct HostTexture {
-	ID3D11ShaderResourceView * view;
+	gpu::Texture * texture;
 	float scaleU, scaleV;   // what multiplies a coordinate: 1/size for the linear formats, which count texels
 	int dimension;          // 2, 3, or 6 for a cube
 	bool hd;                // an HD replacement (the hd folder): filtered, through its mipmaps
@@ -125,7 +125,6 @@ struct HostTexture {
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
 void HostTextureTouched(DWORD data);
 void HostTextureFrame();
-void HostTextureInit(ID3D11Device * device, ID3D11DeviceContext * context);
 
 // Shader generation (shaders.cpp).
 struct VertexKey {

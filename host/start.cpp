@@ -13,6 +13,7 @@ enum eGLOBAL {};
 enum eACTID {};
 struct CActMan {
 	void SetGlobal(eGLOBAL id, unsigned long value);
+	unsigned long GetGlobal(eGLOBAL id);
 	CActBase * GetAction(eACTID id);
 };
 extern CActMan * g_lpActMan;
@@ -51,6 +52,14 @@ void HostSkipToMission() {
 		HostLog("starting chapter %d mission %d with character %d", chapter, mission, character);
 		step = 2;
 	}
+}
+
+// The chapter, mission and first player's character of the game's globals (input logging, host/inputlog.cpp)
+void HostWhere(int * chapter, int * mission, int * character) {
+	if (!g_lpActMan) return;
+	*chapter = (int)g_lpActMan->GetGlobal((eGLOBAL)GLOBAL_CHAPTER);
+	*mission = (int)g_lpActMan->GetGlobal((eGLOBAL)GLOBAL_MISSION);
+	*character = (int)g_lpActMan->GetGlobal((eGLOBAL)GLOBAL_CHARID_P1);
 }
 
 // Whether a menu of the game is up: the garage menu, character select, the save menu, the graffiti and VS menus, the

@@ -26,6 +26,8 @@ PORT = Path(__file__).resolve().parent
 JET2 = PORT / 'jet2'
 BUILD = PORT / 'build'
 HOST = PORT / 'host'
+VULKAN_HEADERS = PORT / '.local/vulkan-headers/include'
+DXC = PORT / '.local/dxc'
 OVERLAY = PORT / 'src'
 SHADOW = BUILD / 'src'
 XDK = PORT / '.local/xdk'
@@ -77,6 +79,10 @@ def check_tools():
     """The compiler and assembler are the builds Jet2 pins."""
     if not (XDK_INCLUDE / 'XTL.h').exists():
         sys.exit('The XDK 4361 is not set up: run python build.py --xdk "PATH OF YOUR XDK"')
+    if not (VULKAN_HEADERS / 'vulkan/vulkan.h').exists() or not (DXC / 'inc/dxcapi.h').exists():
+        sys.exit('Vulkan builds need Vulkan-Headers in .local/vulkan-headers and DirectXShaderCompiler in .local/dxc')
+    if not (DXC / 'bin/x64/dxcompiler.dll').exists():
+        sys.exit(f'{DXC / "bin/x64/dxcompiler.dll"} is missing from DirectXShaderCompiler')
 
 
 # The functions that write a pointer through an argument and are done with it when they return: a 32-bit member's
@@ -482,11 +488,12 @@ def main():
     objs = compile_game(env)
     hosts = []
     headers = max((p.stat().st_mtime for p in HOST.glob('*.h')), default=0)
+    host_includes = [f'/I{VULKAN_HEADERS}', f'/I{DXC / "inc"}', f'/DJET2PC_VERSION="{(PORT / "VERSION").read_text().strip()}"']
     for src in sorted(HOST.glob('*.cpp')):
         obj = BUILD / (src.stem + '.obj')
         if not obj.exists() or obj.stat().st_mtime < max(src.stat().st_mtime, headers):
             r = run(env, ['cl', '/nologo', '/c', '/O2', '/MT', '/EHsc', '/W3', '/Zi', '/std:c++20', 
-                          '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', f'/Fo{obj}',
+                          '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', *host_includes, f'/Fo{obj}',
                           f'/Fd{BUILD / "host.pdb"}', str(src)])
             if r.returncode:
                 print(r.stdout)
@@ -546,11 +553,13 @@ def main():
         print('\n'.join(r.stdout.splitlines()[-40:]))
         sys.exit(1)
     print(f'linked, {len(missing)} stubbed')
-    r = run(env, ['cl', '/nologo', '/O2', '/MT', '/EHsc', '/W3', '/std:c++20', '/DUNICODE', f'/Fo{BUILD / "launcher.obj"}',
+    r = run(env, ['cl', '/nologo', '/O2', '/MT', '/EHsc', '/W3', '/std:c++20', '/DUNICODE', f'/DJET2PC_VERSION="{(PORT / "VERSION").read_text().strip()}"', f'/Fo{BUILD / "launcher.obj"}',
                   f'/Fe{PORT / "launcher.exe"}', str(PORT / 'launcher/launcher.cpp'), '/link', '/subsystem:windows',
-                  '/manifest:embed', 'user32.lib', 'gdi32.lib'])
+                  '/manifest:embed', 'user32.lib', 'gdi32.lib', 'wininet.lib'])
     if r.returncode:
         sys.exit(r.stdout[-3000:])
+    # Vulkan's runtime HLSL compiler (Microsoft's DXC, HLSL to SPIR-V), loaded beside jsrf.exe
+    shutil.copy2(DXC / 'bin/x64/dxcompiler.dll', PORT / 'dxcompiler.dll')
     # jsrf_x86.exe: the game as Jet2 builds it, for the launcher's Authentic mode (tools/build_x86.py)
     if build_x86_too:
         import build_x86

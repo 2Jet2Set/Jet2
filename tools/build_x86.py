@@ -205,11 +205,12 @@ def build(b):
     objs = compile_game(b, shadow, root / 'obj')
     hosts = []
     headers = max((p.stat().st_mtime for p in b.HOST.glob('*.h')), default=0)
+    host_includes = [f'/I{b.VULKAN_HEADERS}', f'/I{b.DXC / "inc"}', f'/DJET2PC_VERSION="{(b.PORT / "VERSION").read_text().strip()}"']
     for src in sorted(b.HOST.glob('*.cpp')):
         obj = root / (src.stem + '.obj')
         if not obj.exists() or obj.stat().st_mtime < max(src.stat().st_mtime, headers):
             r = run(env, ['cl', '/nologo', '/c', '/O2', '/MT', '/EHsc', '/W3', '/Zi', '/std:c++20', '/arch:SSE2',
-                          '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', f'/Fo{obj}',
+                          '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', *host_includes, f'/Fo{obj}',
                           f'/Fd{root / "host.pdb"}', str(src)])
             if r.returncode:
                 print(r.stdout[-4000:])

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "video.h"
 #include "host.h"
+#include "inputlog.h"
 
 struct XDeviceType { int unused; };
 extern "C" XDeviceType XDEVICE_TYPE_GAMEPAD_TABLE = {}, XDEVICE_TYPE_MEMORY_UNIT_TABLE = {};
@@ -61,7 +62,7 @@ static DWORD Mask() {
 	DWORD mask = 0;
 	for (DWORD i = 0; i < 4; i++)
 		if (Connected(i)) mask |= 1 << i;
-	return mask;
+	return InputLogMask(mask);   // logged, or a replay's (host/inputlog.cpp)
 }
 
 // the devices the game has been told of: XGetDevices and XGetDeviceChanges both tell it
@@ -276,7 +277,7 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 	if (port > 3) return ERROR_DEVICE_NOT_CONNECTED;
 	XPad pad = {};
 	XINPUT_STATE state;
-	if (s_connected[port] && HostRead(port, &state)) {
+	if (!InputReplaying() && s_connected[port] && HostRead(port, &state)) {
 		const XINPUT_GAMEPAD & g = state.Gamepad;
 		pad.buttons = g.wButtons & 0xFF;
 		auto pressed = [&](WORD bit) { return (BYTE)(g.wButtons & bit ? 255 : 0); };
@@ -293,13 +294,15 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 		pad.rx = g.sThumbRX;
 		pad.ry = g.sThumbRY;
 	}
-	if (port == 0) {
+	if (port == 0 && !InputReplaying()) {
 		Keyboard(pad);
 		Scripted(pad);
 		PadPlay(pad);
 		Record(pad);
 		PadRecord(pad);
 	}
+	static_assert(sizeof(XPad) == sizeof(LogPad), "the logged pad is XPad");
+	InputLogPad((int)port, *(LogPad *)&pad);   // input logging, or the replay's pad (host/inputlog.cpp)
 	static XPad last[4];
 	static DWORD packet[4];
 	if (memcmp(&pad, &last[port], sizeof pad)) {

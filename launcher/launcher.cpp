@@ -17,10 +17,13 @@
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "urlmon.lib")
+#include <urlmon.h>
+#include <wininet.h>
 
 // from 100: 1 and 2 are IDOK and IDCANCEL, which the window proc takes as Play and close
 enum { ID_RESOLUTION = 100, ID_FULLSCREEN, ID_LOGIC, ID_START, ID_CHARACTER, ID_FREELOOK,
-       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW, ID_NOFOG, ID_OBJECTS, ID_VISIBILITY, ID_ANISOTROPY };
+       ID_PLAY, ID_AUTHENTIC, ID_MODERN, ID_DRAW, ID_NOFOG, ID_OBJECTS, ID_VISIBILITY, ID_ANISOTROPY, ID_RENDERER, ID_INPUTLOG };
 // from the unpacking thread: progress in tenths of a percent, then the end with an error message or none
 enum { WM_UNPACK_PROGRESS = WM_APP, WM_UNPACK_DONE };
 
@@ -64,8 +67,9 @@ static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotro
 
 struct Options {
 	int width = 0, height = 0;
-	bool fullscreen = false, freeLook = true, noFog = false, visibilityList = true;
+	bool fullscreen = false, freeLook = true, noFog = false, visibilityList = true, vulkan = false;
 	int logic = 60, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
+	bool inputLog = false;    // logs\*.jsrfinput: the session's input, to play it again (host/inputlog.cpp)
 	bool authentic = false;   // the game as the Xbox ran it: jsrf_x86.exe, 640x480, 4:3, 60 Hz (host/video.h)
 	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
 };
@@ -80,7 +84,7 @@ struct ModernSettings {
 };
 static ModernSettings s_modernSettings;   // Modern's, kept while Authentic is chosen
 static ModernSettings ShownSettings();
-static HWND s_resolution, s_fullscreen, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText, s_noFog, s_objectSlider, s_objectsText, s_visibility, s_anisotropy;
+static HWND s_resolution, s_fullscreen, s_renderer, s_logic, s_start, s_character, s_freeLook, s_authentic, s_modern, s_modeText, s_draw, s_drawText, s_noFog, s_objectSlider, s_objectsText, s_visibility, s_anisotropy, s_inputLog;
 static HWND s_play, s_status, s_progress;
 static bool s_unpacking, s_playWhenUnpacked;
 
@@ -121,6 +125,8 @@ static Options Read() {
 		else if (!strcmp(line, "nofog")) o.noFog = value != 0;
 		else if (!strcmp(line, "anisotropy")) o.anisotropy = value;
 		else if (!strcmp(line, "authentic")) o.authentic = value != 0;
+		else if (!strcmp(line, "inputlog")) o.inputLog = value != 0;
+		else if (!strcmp(line, "renderer")) o.vulkan = !strncmp(equals + 1, "vulkan", 6);
 		else {
 			if (whole.empty() || whole.back() != '\n') whole += '\n';
 			o.others.push_back(whole);
@@ -145,8 +151,9 @@ static bool Write(const Options & o) {
 	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
 	if (!file) return false;
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nvisibilitylist=%d\nstart=%d\n"
-	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\nauthentic=%d\n", o.width, o.height, o.fullscreen,
-	        o.logic, o.draw, o.objects, o.visibilityList, o.start, o.character, o.freeLook, o.noFog, o.anisotropy, o.authentic);
+	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\nauthentic=%d\nrenderer=%s\ninputlog=%d\n", o.width, o.height, o.fullscreen,
+	        o.logic, o.draw, o.objects, o.visibilityList, o.start, o.character, o.freeLook, o.noFog, o.anisotropy, o.authentic,
+	        o.vulkan ? "vulkan" : "d3d11", o.inputLog);
 	for (const std::string & line : o.others) fputs(line.c_str(), file);
 	fclose(file);
 	return true;
@@ -387,7 +394,9 @@ static void Play(HWND window) {
 	o.noFog = m.noFog;
 	o.visibilityList = m.visibilityList;
 	o.anisotropy = s_anisotropies[m.anisotropy];
+	o.vulkan = SendMessageW(s_renderer, CB_GETCURSEL, 0, 0) == 1;
 	o.fullscreen = SendMessageW(s_fullscreen, BM_GETCHECK, 0, 0) == BST_CHECKED;
+	o.inputLog = SendMessageW(s_inputLog, BM_GETCHECK, 0, 0) == BST_CHECKED;
 	o.start = (int)SendMessageW(s_start, CB_GETCURSEL, 0, 0);
 	o.character = (int)SendMessageW(s_character, CB_GETCURSEL, 0, 0);
 	if (!Write(o)) {
@@ -448,7 +457,8 @@ static void ShowAuthentic() {
 	SetWindowTextW(s_modeText, !authentic
 		? L"x64 port: any resolution, up to 240 Hz, freelook."
 		: L"Original x86 code: 640x480, logic tied to framerate (60 Hz cap).");
-	for (HWND c : { s_resolution, s_freeLook, s_logic, s_draw, s_objectSlider, s_noFog, s_visibility, s_anisotropy }) EnableWindow(c, !authentic);
+	for (HWND c : { s_resolution, s_freeLook, s_renderer, s_logic, s_draw, s_objectSlider, s_noFog, s_visibility, s_anisotropy })
+		EnableWindow(c, !authentic);
 }
 
 // The draw distance's slider position as text
@@ -508,11 +518,121 @@ static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPA
 	return DefWindowProcW(window, message, wparam, lparam);
 }
 
+// Updates: at start the launcher asks GitHub for the latest release; if its tag is newer than JET2PC_VERSION (the VERSION
+// file, passed by build.py) it downloads the release zip and unpacks it over this folder with Windows' tar, then starts
+// the new launcher. A running exe can't be overwritten but can be renamed, so launcher.exe goes to launcher.exe.old first
+// (deleted at the next start). Skipped quietly when offline, when the game is running, or for a dev build (no version).
+#ifndef JET2PC_VERSION
+#define JET2PC_VERSION ""
+#endif
+#define JET2PC_W2(x) L##x
+#define JET2PC_W(x) JET2PC_W2(x)
+#define JET2PC_WVERSION JET2PC_W(JET2PC_VERSION)
+
+static bool ParseVersion(const std::string & s, int v[3]) {
+	size_t i = s.find_first_of("0123456789");
+	return i != std::string::npos && sscanf(s.c_str() + i, "%d.%d.%d", &v[0], &v[1], &v[2]) == 3;
+}
+
+static std::string JsonString(const std::string & json, const char * key, size_t from = 0) {
+	size_t i = json.find(std::string("\"") + key + "\"", from);
+	if (i == std::string::npos) return {};
+	i = json.find('"', json.find(':', i) + 1);
+	size_t j = json.find('"', i + 1);
+	return i == std::string::npos || j == std::string::npos ? std::string() : json.substr(i + 1, j - i - 1);
+}
+
+static bool Writable(const std::wstring & path) {
+	HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+	if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
+	CloseHandle(h);
+	return true;
+}
+
+static int RunAndWait(std::wstring command) {
+	STARTUPINFOW si = { sizeof si };
+	PROCESS_INFORMATION pi;
+	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, s_folder.c_str(), &si, &pi))
+		return -1;
+	WaitForSingleObject(pi.hProcess, INFINITE);
+	DWORD code = 1;
+	GetExitCodeProcess(pi.hProcess, &code);
+	CloseHandle(pi.hThread);
+	CloseHandle(pi.hProcess);
+	return (int)code;
+}
+
+// true when an update was installed and the new launcher started (this one should exit)
+static bool Update() {
+	std::wstring self = s_folder + L"launcher.exe";
+	DeleteFileW((self + L".old").c_str());
+	int have[3];
+	if (!ParseVersion(JET2PC_VERSION, have)) return false;
+	wchar_t temp[MAX_PATH];
+	GetTempPathW(MAX_PATH, temp);
+	std::wstring json = std::wstring(temp) + L"jet2pc_latest.json", zip = std::wstring(temp) + L"jet2pc_update.zip";
+	DeleteUrlCacheEntryW(L"https://api.github.com/repos/2Jet2Set/Jet2PC/releases/latest");
+	if (URLDownloadToFileW(nullptr, L"https://api.github.com/repos/2Jet2Set/Jet2PC/releases/latest", json.c_str(), 0, nullptr) != S_OK)
+		return false;
+	std::string text;
+	if (FILE * f = _wfopen(json.c_str(), L"rb")) {
+		char buffer[4096];
+		size_t n;
+		while ((n = fread(buffer, 1, sizeof buffer, f))) text.append(buffer, n);
+		fclose(f);
+	}
+	DeleteFileW(json.c_str());
+	std::string tag = JsonString(text, "tag_name");
+	int latest[3];
+	if (!ParseVersion(tag, latest) || !std::lexicographical_compare(have, have + 3, latest, latest + 3)) return false;
+	std::string url;
+	for (size_t i = 0; (i = text.find("\"browser_download_url\"", i)) != std::string::npos; i++) {
+		std::string u = JsonString(text, "browser_download_url", i);
+		if (u.size() > 4 && u.substr(u.size() - 4) == ".zip") { url = u; break; }
+	}
+	if (url.empty()) return false;
+	// the game holds its exes open while it runs
+	for (const wchar_t * exe : { L"jsrf.exe", L"jsrf_x86.exe" })
+		if (!Writable(s_folder + exe)) return false;
+
+	std::wstring wtag(tag.begin(), tag.end());
+	if (MessageBoxW(nullptr, (L"Jet2PC " + wtag + L" is out (you have v" JET2PC_WVERSION L").\n\nInstall it now? Your saves and settings are kept.").c_str(),
+	                L"New update!", MB_YESNO | MB_ICONINFORMATION) != IDYES)
+		return false;
+	HWND note = CreateWindowExW(WS_EX_TOPMOST, L"STATIC", (L"Updating Jet2PC to " + std::wstring(tag.begin(), tag.end()) + L"...").c_str(),
+	                            WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE, GetSystemMetrics(SM_CXSCREEN) / 2 - 160,
+	                            GetSystemMetrics(SM_CYSCREEN) / 2 - 30, 320, 60, nullptr, nullptr, nullptr, nullptr);
+	UpdateWindow(note);
+	bool ok = URLDownloadToFileW(nullptr, std::wstring(url.begin(), url.end()).c_str(), zip.c_str(), 0, nullptr) == S_OK;
+	if (ok) {
+		ok = MoveFileExW(self.c_str(), (self + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+		if (ok && RunAndWait(L"tar.exe -xf \"" + zip + L"\" -C \"" + s_folder.substr(0, s_folder.size() - 1) + L"\"") != 0) {
+			ok = false;
+		}
+		if (!ok && GetFileAttributesW(self.c_str()) == INVALID_FILE_ATTRIBUTES)
+			MoveFileExW((self + L".old").c_str(), self.c_str(), 0);
+	}
+	DeleteFileW(zip.c_str());
+	DestroyWindow(note);
+	if (!ok) {
+		MessageBoxW(nullptr, L"The update could not be installed; starting this version.", L"Jet2PC", MB_ICONWARNING);
+		return false;
+	}
+	STARTUPINFOW si = { sizeof si };
+	PROCESS_INFORMATION pi;
+	std::wstring command = L"\"" + self + L"\"";
+	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, s_folder.c_str(), &si, &pi)) return false;
+	CloseHandle(pi.hThread);
+	CloseHandle(pi.hProcess);
+	return true;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	SetProcessDPIAware();
 	INITCOMMONCONTROLSEX controls = { sizeof controls, ICC_PROGRESS_CLASS };
 	InitCommonControlsEx(&controls);
 	s_folder = Folder();
+	if (Update()) return 0;
 	FindModes();
 	Options o = Read();
 	if (!o.width) {
@@ -556,7 +676,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	control(L"STATIC", L"Resolution", 0, 16, 75, 100, 20, 0);
 	s_resolution = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 72, 224, 300, ID_RESOLUTION);
 	s_freeLook = control(L"BUTTON", L"Freelook (right stick camera)", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 106, 224, 20, ID_FREELOOK);
-	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 130, 224, 20, ID_FULLSCREEN);
+	control(L"STATIC", L"Renderer", 0, 16, 133, 100, 20, 0);
+	s_renderer = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 130, 132, 180, ID_RENDERER);
+	s_fullscreen = control(L"BUTTON", L"Fullscreen", BS_AUTOCHECKBOX | WS_TABSTOP, 262, 133, 82, 20, ID_FULLSCREEN);
 	control(L"STATIC", L"Update rate", 0, 16, 167, 100, 20, 0);
 	s_logic = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 164, 224, 300, ID_LOGIC);
 	control(L"STATIC", L"Logic ticks per second, one frame each. Game speed is unchanged.", 0,
@@ -569,6 +691,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	s_objectsText = control(L"STATIC", nullptr, 0, 258, 273, 86, 20, 0);
 	s_noFog = control(L"BUTTON", L"No fog", BS_AUTOCHECKBOX | WS_TABSTOP, 120, 302, 84, 20, ID_NOFOG);
 	s_visibility = control(L"BUTTON", L"Use visibility list", BS_AUTOCHECKBOX | WS_TABSTOP, 208, 302, 136, 20, ID_VISIBILITY);
+	s_inputLog = control(L"BUTTON", L"Input logging", BS_AUTOCHECKBOX | WS_TABSTOP, 16, 302, 100, 20, ID_INPUTLOG);
 	control(L"STATIC", L"Anisotropic filtering", 0, 16, 327, 100, 30, 0);
 	s_anisotropy = control(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 120, 330, 224, 300, ID_ANISOTROPY);
 	control(L"STATIC", L"Start in", 0, 16, 367, 100, 20, 0);
@@ -593,9 +716,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t *, int show) {
 	}
 	SendMessageW(s_resolution, CB_SETCURSEL, pick, 0);
 	SendMessageW(s_fullscreen, BM_SETCHECK, o.fullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_renderer, CB_ADDSTRING, 0, (LPARAM)L"D3D11");
+	SendMessageW(s_renderer, CB_ADDSTRING, 0, (LPARAM)L"Vulkan");
+	SendMessageW(s_renderer, CB_SETCURSEL, o.vulkan ? 1 : 0, 0);
 	SendMessageW(s_freeLook, BM_SETCHECK, o.freeLook ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_noFog, BM_SETCHECK, o.noFog ? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessageW(s_visibility, BM_SETCHECK, o.visibilityList ? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessageW(s_inputLog, BM_SETCHECK, o.inputLog ? BST_CHECKED : BST_UNCHECKED, 0);
 	int logic = 0;
 	for (int i = 0; i < (int)(sizeof s_logics / sizeof *s_logics); i++) {
 		wchar_t text[32];
