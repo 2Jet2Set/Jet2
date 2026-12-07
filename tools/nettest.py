@@ -29,6 +29,7 @@ def main():
         ap.add_argument(f'--set{i}', action='append', default=[], help=f"a line of player {i + 1}'s jsrf.ini")
     ap.add_argument('--roam', default='', help="free roam: every copy plays its own game from this start (chapter,mission), "
                     "the first hosts and the others join it; --for is then seconds of play")
+    ap.add_argument('--follow', action='store_true', help='with --roam: the joiners start at the title and are put where the host is')
     ap.add_argument('--public', action='store_true', help='with --roam: through a list of public games (tools/lobbylist.py), '
                     'started here for the run: the first hosts a public game, the others find it in the list')
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds on every copy')
@@ -70,7 +71,8 @@ def main():
         for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
             env.pop(name, None)
         if a.roam:
-            env.update(JSRF_START=f'{a.roam},{(i * 2) % 7}', JSRF_AUTO='1')
+            # --follow: the joiners wait at the title, and their games begin where the host is
+            env.update(JSRF_START='title' if a.follow and i else f'{a.roam},{(i * 2) % 7}', JSRF_AUTO='1')
         if not a.sound:
             env['JSRF_MUTE'] = '1'
         if getattr(a, f'input{i}'):
