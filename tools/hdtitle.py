@@ -98,6 +98,17 @@ text('vs', (44, 130, 222, 154), 151, 155, [
     [B(175, 134, 180, 151), B(175, 134, 209, 138), B(175, 140.5, 196, 145), B(175, 147.5, 198, 151)],            # E
 ])
 
+# port: ONLINE, the title's fourth entry (src/JSRF/Menu/CTitleScreen.cpp), in the sheet's empty fourth place: not Sega's,
+# drawn here on the lines of the three above it (the first letter tall, the last an E with its long top bar)
+text('online', (24, 166, 242, 196), 191, 195, [
+    [B(70, 174, 74.5, 191), B(86.5, 174, 91, 191), B(70, 174, 91, 178), B(70, 187.5, 91, 191)],                 # O
+    [B(92.5, 179.5, 112.5, 183.5), B(92.5, 179.5, 97, 191), B(108, 179.5, 112.5, 191)],                         # n
+    [B(114, 179.5, 118.5, 191), B(114, 187.5, 131, 191)],                                                       # L
+    [B(132.5, 179.5, 137, 191)],                                                                                # i
+    [B(138.5, 179.5, 158.5, 183.5), B(138.5, 179.5, 143, 191), B(154, 179.5, 158.5, 191)],                      # n
+    [B(160, 175.5, 164.5, 191), B(160, 175.5, 193, 179.5), B(160, 181.5, 179, 185.5), B(160, 187.5, 181, 191)], # E
+])
+
 
 # ---- PLEASE PRESS / START TO BEGIN: small letters, each 14 wide: three bars and the stems between them ----
 def small(t):
