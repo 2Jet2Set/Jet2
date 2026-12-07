@@ -12,18 +12,18 @@ here=$(dirname "$0")
 
 command -v python3 >/dev/null || { apt-get update && apt-get install -y python3; }
 id jet2list >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin jet2list
-install -d /opt/jet2pc-list
-install -m 644 "$here/lobbylist.py" /opt/jet2pc-list/lobbylist.py
+install -d /opt/jet2-list
+install -m 644 "$here/lobbylist.py" /opt/jet2-list/lobbylist.py
 
-cat > /etc/systemd/system/jet2pc-list.service <<EOF
+cat > /etc/systemd/system/jet2-list.service <<EOF
 [Unit]
-Description=Jet2PC list of public games
+Description=Jet2 list of public games
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 User=jet2list
-ExecStart=/usr/bin/python3 /opt/jet2pc-list/lobbylist.py --port $PORT
+ExecStart=/usr/bin/python3 /opt/jet2-list/lobbylist.py --port $PORT
 Restart=always
 RestartSec=2
 NoNewPrivileges=true
@@ -37,10 +37,10 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now jet2pc-list
+systemctl enable --now jet2-list
 # the firewall, where there is one
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow $PORT/tcp; fi
 sleep 1
-systemctl --no-pager --lines=3 status jet2pc-list || true
+systemctl --no-pager --lines=3 status jet2-list || true
 echo
 echo "Done. In jsrf.ini:  lobby=http://$(hostname -I | awk '{print $1}'):$PORT"

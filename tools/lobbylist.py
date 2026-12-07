@@ -66,7 +66,7 @@ def clean_name(name):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'Jet2PC-list'
+    server_version = 'Jet2-list'
     protocol_version = 'HTTP/1.0'
 
     def log_message(self, *a):
