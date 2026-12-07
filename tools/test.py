@@ -42,7 +42,7 @@ def run(where, out, a):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     w, h = a.size.split('x')
-    (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\nfreelook={int(not a.nofreelook)}\nfarplane={a.draw}\nobjectdistance={a.objects}\nvisibilitylist={int(not a.novis)}\nnofog={int(a.nofog)}\nmsaa=1\nrenderer=d3d11\n'
+    (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nfreelook={int(not a.nofreelook)}\nfarplane={a.draw}\nobjectdistance={a.objects}\nvisibilitylist={int(not a.novis)}\nnofog={int(a.nofog)}\nmsaa=1\nrenderer=d3d11\n'
                                   + ('authentic=1\n' if a.authentic else '') + ('renderer=vulkan\n' if a.vulkan else '') + ('renderer=d3d12\n' if a.d3d12 else '') + ('dlaa=1\n' if a.dlaa else '')
                                   + ''.join(line + '\n' for line in a.set))
     if a.save:
