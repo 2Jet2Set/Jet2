@@ -27,6 +27,7 @@ def main():
         ap.add_argument(f'--input{i}', default='', help=f"player {i + 1}'s presses (JSRF_INPUT)")
         ap.add_argument(f'--size{i}', default='640x480', help=f"player {i + 1}'s window")
         ap.add_argument(f'--set{i}', action='append', default=[], help=f"a line of player {i + 1}'s jsrf.ini")
+        ap.add_argument(f'--data{i}', default='', help=f"player {i + 1}'s unpacked disc (another region's), instead of game/")
     ap.add_argument('--roam', default='', help="free roam: every copy plays its own game from this start (chapter,mission), "
                     "the first hosts and the others join it; --for is then seconds of play")
     ap.add_argument('--follow', action='store_true', help='with --roam: the joiners start at the title and are put where the host is')
@@ -59,7 +60,8 @@ def main():
         (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\nrenderer=d3d11\n'
                                       + ('lobby=http://127.0.0.1:52281\nlobbyname=Test game\n' if a.public else '')
                                       + ''.join(l + '\n' for l in getattr(a, f'set{i}')))
-        env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_DATA=str(ROOT / 'game'),
+        env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'),
+                   JSRF_DATA=getattr(a, f'data{i}') or str(ROOT / 'game'),
                    JSRF_NET=f'{i},{a.players},{a.logic},{delay},{ports[i]},1,5000,500,1,1,{SECRET}',
                    JSRF_NET_PEERS=','.join(f'127.0.0.1:{p}' for p in ports[1:]) if i == 0 else f'127.0.0.1:{ports[0]}',
                    JSRF_NET_NORELAUNCH='1', JSRF_HASHLOG=str(out / 'hash.txt'), JSRF_EXIT=f'{a.duration:g}')
