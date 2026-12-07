@@ -1,0 +1,200 @@
+/* Port: the other players of a network game (host/net.cpp), in this game's world.
+
+Everyone plays their own game. A player who is in the same place as this one is shown here by a stand-in player, the
+kind a cutscene makes for its characters (CPlayerHolder: a whole CPlayer no pad controls), put each tick where that
+player's game says they are, in the pose it says they are in. Nothing else of the other games is here: their cans,
+their rivals and their police are their own.
+
+NetGhostsTick runs once a tick before the actions (CActMan::IdleSub). No number another game sends is used to look anything up here: the pose is copied bone by bone into a pose of the
+stand-in's own, of its own size, and shown the way a cutscene shows its characters' (CPlayer::SetEventPose), so the
+worst a hostile game can do is a character in a pose no skater could hold.
+
+CPlayer asks NetGhostIs to leave a stand-in of
+this file alone (Exec0Default, Exec1Default, Exec1Event and the draw lists, PlayerHelpers.cpp) and NetGhostPose poses it.
+*/
+#include <string.h>
+#include "PlayerHelpers.hpp"
+#include "PlayerTick.hpp"
+#include "../Files/Files.hpp"
+#include "Motion.hpp"
+#include "../Core/KeyframeAnimation.hpp"
+
+Motion * NewAnimation(Motion * anim, UINT frames);
+#include "../../MUSASHI/MMath.hpp"
+
+// What one game tells the others of its player (host/net.cpp has the same)
+struct NetGhostState {
+	int   place;       // chapter * 1000 + mission; -1: not in play
+	int   character;
+	float position[3];
+	int   angles[3];
+	float root[3];              // the pose: where the first bone is, and how each bone is turned (0x10000 a turn)
+	int   bones;
+	short rotation[48][3];
+};
+enum { GHOSTS = 28 };
+extern "C" void HostNetGhostSend(const NetGhostState * mine);         // this game's player, each tick
+extern "C" int  HostNetGhostGet(int index, NetGhostState * theirs);   // another's, as of now; 0: nobody is that one
+
+extern void HostLog(const char * format, ...);
+struct Ghost {
+	CPlayerHolder * holder;
+	CPlayer *       player;      // the stand-in's, once the game has made it
+	CActBase *      input;       // its state, likewise
+	int             character;
+	int             changing;    // ticks the player has asked to be another character
+	Motion *        pose;        // the pose shown: one frame, as many bones as the stand-in's character has
+	NetGhostState   state;
+};
+static Ghost s_ghosts[GHOSTS];
+
+static CPlayer * PlayerOfState(eACTID stateID) {
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(stateID);
+	return state ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
+}
+
+BOOL NetGhostIs(const CPlayer * player) {
+	for (int i = 0; i < GHOSTS; i++)
+		if (s_ghosts[i].player == player) return TRUE;
+	return FALSE;
+}
+
+// The stand-in's tick, in place of CPlayer::Exec1Default
+void NetGhostPose(CPlayer * player) {
+	for (int i = 0; i < GHOSTS; i++) {
+		Ghost & g = s_ghosts[i];
+		if (g.player != player) continue;
+		PlayerTickBegin();
+		PlayerTickOf(player)->tickFrom = player->position;
+		player->position.x = g.state.position[0];
+		player->position.y = g.state.position[1];
+		player->position.z = g.state.position[2];
+		for (int a = 0; a < 3; a++) {
+			(&player->angleX)[a] = g.state.angles[a];
+			(&player->someAngleYZ)[a] = g.state.angles[a];
+		}
+		player->speedForwards = 0.0f;
+		player->animationSpeed = 1.0f;
+		if (g.pose == NULL && player->pose != NULL) {
+			// the stand-in's own pose to start from: its bones' places and sizes stay as its character has them
+			g.pose = NewAnimation(player->pose, 1);
+			if (g.pose != NULL) PoseTreeAtTime(player->currentPlayerFiles[0]->meshes, g.pose, 0, player->pose, 0.0f);
+		}
+		if (g.pose != NULL) {
+			int bones = g.state.bones < (int)g.pose->bones ? g.state.bones : (int)g.pose->bones;
+			if (bones > 48) bones = 48;
+			for (int b = 0; b < bones; b++) {
+				AngleTriple * rotation = g.pose->keys[b].arrays.rotation;
+				rotation->x = g.state.rotation[b][0];
+				rotation->y = g.state.rotation[b][1];
+				rotation->z = g.state.rotation[b][2];
+			}
+			if (bones > 0) {
+				D3DVECTOR * root = g.pose->keys[0].arrays.translation;
+				root->x = g.state.root[0];
+				root->y = g.state.root[1];
+				root->z = g.state.root[2];
+			}
+			player->SetEventPose(g.pose, 0.0f, 0.0f);
+			player->requestedAnimation = player->eventAnimation;
+			player->UpdatePose();
+		}
+		player->Blink();
+		if (g_tick60) {
+			player->lastPosition = player->position;
+			player->frameCounter++;
+		}
+		return;
+	}
+}
+
+// Whether the stand-in is still the game's. The game makes its state from the slot's record on its next frame and
+// empties the slot; a mission that ends takes its players with it, and the next may make its own in their place.
+static BOOL Alive(Ghost & g) {
+	UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
+	CActBase * state = g_lpActMan->GetAction(g.holder->stateID);
+	if (g.input == NULL) {
+		if (state != NULL) {
+			g.input = state;
+			return TRUE;
+		}
+		return g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER)) == (DWORD)(size_t)g.holder->record;
+	}
+	return state == g.input;
+}
+
+static void Remove(Ghost & g) {
+	if (!Alive(g)) g.holder->stateID = eACTID_NOTINDEXED;   // nothing of the game's to delete
+	delete g.holder;
+	g.holder = NULL;
+	g.player = NULL;
+	g.input = NULL;
+	if (g.pose != NULL) operator delete(g.pose);
+	g.pose = NULL;
+}
+
+void NetGhostsTick() {
+	NetGhostState mine;
+	memset(&mine, 0, sizeof mine);
+	mine.place = -1;
+	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
+	CPlayer * me = mission ? PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN) : NULL;
+	if (me) {
+		mine.place = (int)(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER) * 1000 + g_lpActMan->GetGlobal((eGLOBAL)3));
+		mine.character = (int)g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
+		mine.position[0] = me->position.x;
+		mine.position[1] = me->position.y;
+		mine.position[2] = me->position.z;
+		for (int a = 0; a < 3; a++) mine.angles[a] = (&me->angleX)[a];
+		Motion * pose = me->pose;
+		if (pose != NULL && pose->frames > 0) {
+			mine.bones = pose->bones < 48 ? pose->bones : 48;
+			for (int b = 0; b < mine.bones; b++) {
+				AngleTriple * rotation = pose->keys[b].arrays.rotation;
+				mine.rotation[b][0] = rotation->x;
+				mine.rotation[b][1] = rotation->y;
+				mine.rotation[b][2] = rotation->z;
+			}
+			if (mine.bones > 0) {
+				D3DVECTOR * root = pose->keys[0].arrays.translation;
+				mine.root[0] = root->x;
+				mine.root[1] = root->y;
+				mine.root[2] = root->z;
+			}
+		}
+	}
+	HostNetGhostSend(&mine);
+
+	for (int i = 0; i < GHOSTS; i++) {
+		Ghost & g = s_ghosts[i];
+		NetGhostState theirs;
+		if (g.holder && !Alive(g)) Remove(g);
+		BOOL here = me && HostNetGhostGet(i, &theirs) && theirs.place == mine.place;
+		// another character at most every few seconds: each change reads files and makes a player
+		if (g.holder && here && g.character != theirs.character && ++g.changing < 600) theirs.character = g.character;
+		if (g.holder && (!here || g.character != theirs.character)) Remove(g);
+		if (!here) continue;
+		g.state = theirs;
+		if (!g.holder) {
+			// the character's files, read as a mission reads those of its own characters
+			if (!FileCheck(eFILETYPE_PLAYER, theirs.character)) {
+				if (!IsReadPending()) FileQueue(eFILETYPE_PLAYER, theirs.character);
+				continue;
+			}
+			D3DVECTOR position;
+			position.x = theirs.position[0];
+			position.y = theirs.position[1];
+			position.z = theirs.position[2];
+			g.holder = new CPlayerHolder(theirs.character, &position, theirs.angles, 0);
+			g.character = theirs.character;
+			g.changing = 0;
+			HostLog("a player is shown here as character %d", theirs.character);
+			if (g.holder->stateID == eACTID_NOTINDEXED) {   // no slot free
+				delete g.holder;
+				g.holder = NULL;
+				continue;
+			}
+		}
+		g.player = g.input ? PlayerOfState(g.holder->stateID) : NULL;
+	}
+}
