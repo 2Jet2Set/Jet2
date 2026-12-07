@@ -34,7 +34,7 @@ def main():
     (out / 'save').mkdir(parents=True)
     ini, env_vars, exe, version = [], {}, 'jsrf.exe', '?'
     with open(log, encoding='utf-8', errors='replace') as f:
-        if not f.readline().startswith('JET2PC INPUT LOG'):
+        if not f.readline().startswith(('JET2 INPUT LOG', 'JET2PC INPUT LOG')):
             sys.exit(f'{log} is not an input log')
         for line in f:
             line = line.rstrip('\n')
