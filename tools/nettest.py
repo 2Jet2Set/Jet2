@@ -19,6 +19,26 @@ OUT = ROOT / 'build' / 'nettest'
 SECRET = '0123456789abcdef'
 
 
+def roam_presses(host, public, join_at):
+    """The presses of a copy of an online game (JSRF_INPUT): past the title's "press start", up from New Game to Online,
+    then the Online menu's rows, then A again and again (the choice of a character, then jumps)."""
+    press = ['start@10.5', 'start@11.6', 'dup@12.4', 'a@13']          # Online is open
+    if host:
+        at = 14.0
+        press += ['ddown@13.6', 'ddown@14'] * public + [f'a@{at + public:g}']   # Host, or Host a public game
+        press += ['ddown@16.5', 'a@17', 'dup@17.6', 'a@18.2']         # Copy the code, then Start
+        spam = 20
+    else:
+        t = join_at
+        if public:   # Find a public game, then the first of the list
+            press += [f'ddown@{t - 1.5:g}', f'ddown@{t - 1:g}', f'ddown@{t - 0.5:g}', f'a@{t:g}', f'a@{t + 3:g}']
+            spam = t + 5
+        else:        # Join: the code is there as copied, and A joins
+            press += [f'ddown@{t - 0.5:g}', f'a@{t:g}', f'a@{t + 1:g}']
+            spam = t + 3
+    return ','.join(press + [f'a@{spam + n / 2:g}' for n in range(200)])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--players', type=int, default=2)
@@ -30,11 +50,13 @@ def main():
         ap.add_argument(f'--size{i}', default='640x480', help=f"player {i + 1}'s window")
         ap.add_argument(f'--set{i}', action='append', default=[], help=f"a line of player {i + 1}'s jsrf.ini")
         ap.add_argument(f'--data{i}', default='', help=f"player {i + 1}'s unpacked disc (another region's), instead of game/")
-    ap.add_argument('--roam', default='', help="free roam: every copy plays its own game from this start (chapter,mission), "
-                    "the first hosts and the others join it; --for is then seconds of play")
-    ap.add_argument('--follow', action='store_true', help='with --roam: the joiners start at the title and are put where the host is')
-    ap.add_argument('--load', action='store_true', help="with --roam --follow: the host starts at the title too and loads "
-                    "(a copy of) save/ there, as a player does (tools/test.py's loadsave presses)")
+    ap.add_argument('--roam', default='', help="an online game, begun as players begin one, by presses in the title's Online "
+                    "menu and nothing else: the first copy hosts (Online, Host, Copy the code, Start), the others join "
+                    "(Online, Join, the code as copied, A), and each chooses a character. The value is the mission of "
+                    "chapter 9 the host's game begins in (20 Shibuya Terminal; 0 the Garage, as a player's does); "
+                    "--for is then seconds of the joiners' play")
+    ap.add_argument('--late', type=float, default=0, help="with --roam: the joiners join at this second of the game's clock "
+                    '(at least 20), when the host is in play')
     ap.add_argument('--public', action='store_true', help='with --roam: through a list of public games (tools/lobbylist.py), '
                     'started here for the run: the first hosts a public game, the others find it in the list')
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds on every copy')
@@ -69,21 +91,18 @@ def main():
                    JSRF_NET=f'{i},{a.players},{a.logic},{delay},{ports[i]},1,5000,500,1,1,{SECRET}',
                    JSRF_NET_PEERS=','.join(f'127.0.0.1:{p}' for p in ports[1:]) if i == 0 else f'127.0.0.1:{ports[0]}',
                    JSRF_NET_NORELAUNCH='1', JSRF_HASHLOG=str(out / 'hash.txt'), JSRF_EXIT=f'{a.duration:g}')
-        if a.roam:
-            for name in ('JSRF_NET', 'JSRF_NET_PEERS', 'JSRF_HASHLOG'):
-                del env[name]
-            env.update(JSRF_NET_AUTO=('public' if i == 0 else 'find') if a.public else 'host' if i == 0 else 'join', JSRF_NET_CODEFILE=str(OUT / 'code.txt'), JSRF_NET_NOSTUN='1',
-                       JSRF_EXIT=f'p{a.duration:g}')
         for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
             env.pop(name, None)
         if a.roam:
-            # --follow: the joiners wait at the title, and their games begin where the host is
-            env.update(JSRF_START='title' if a.follow and i else f'{a.roam},{(i * 2) % 7}', JSRF_AUTO='1')
-            if a.load and i == 0:
-                from test import LOADSAVE_INPUT
-                shutil.rmtree(out / 'save')
-                shutil.copytree(ROOT / 'save', out / 'save')
-                env.update(JSRF_START='title', JSRF_INPUT=LOADSAVE_INPUT)
+            for name in ('JSRF_NET', 'JSRF_NET_PEERS', 'JSRF_HASHLOG'):
+                del env[name]
+            # (the code file is the copies' clipboard; no STUN: the code is of this machine's own address)
+            env.update(JSRF_START='title', JSRF_NET_CODEFILE=str(OUT / 'code.txt'), JSRF_NET_NOSTUN='1',
+                       JSRF_EXIT=f'p{a.duration:g}' if i else str(max(a.late, 20) + 40 + a.duration),
+                       JSRF_INPUT=roam_presses(i == 0, a.public, max(a.late, 20)))
+            mission = a.roam.split(',')[-1]
+            if i == 0 and int(mission):
+                env['JSRF_NET_MISSION'] = mission
         if not a.sound:
             env['JSRF_MUTE'] = '1'
         if getattr(a, f'input{i}'):
