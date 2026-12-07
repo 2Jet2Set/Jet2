@@ -22,3 +22,4 @@ texdump/
 /dxcompiler.dll
 /logs/
 /dxil.dll
+/nvngx_dlss.dll
