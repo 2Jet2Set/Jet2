@@ -1,0 +1,77 @@
+"""Play back a session recorded with the launcher's "Input logging" (logs\\session-*.jsrfinput, host/inputlog.cpp).
+
+    python tools/replay.py path\\to\\session-20261206-201500.jsrfinput
+    python tools/replay.py session.jsrfinput --exe jsrf_x86.exe     another executable than the recording's
+
+The recorded settings (jsrf.ini) and saves go into build/replay (jsrf.ini and save/ beside jsrf.exe are not touched),
+the recorded JSRF_ variables (the launcher's start, ...) are set again, and the game reads the pads from the file by
+tick, ignoring the real ones. jsrf.log says "replay: diverged at tick N" at the first checkpoint where the player is not
+where the recording had them, or "matched throughout".
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+# the recording machine's own folders, and the recording itself: not set again here
+MACHINE = {'JSRF_DATA', 'JSRF_LOCAL', 'JSRF_INI', 'JSRF_SAVE', 'JSRF_INPUTLOG', 'JSRF_REPLAY', 'JSRF_RECORD', 'JSRF_PADREC',
+           'JSRF_PADPLAY', 'JSRF_INPUT'}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('log', type=Path)
+    ap.add_argument('--exe', help="the executable (default: the recording's)")
+    ap.add_argument('--out', type=Path, default=ROOT / 'build' / 'replay')
+    ap.add_argument('--muted', action='store_true')
+    a = ap.parse_args()
+    log = a.log.resolve()
+    out = a.out.resolve()
+    shutil.rmtree(out, ignore_errors=True)
+    (out / 'save').mkdir(parents=True)
+    ini, env_vars, exe, version = [], {}, 'jsrf.exe', '?'
+    with open(log, encoding='utf-8', errors='replace') as f:
+        if not f.readline().startswith('JET2PC INPUT LOG'):
+            sys.exit(f'{log} is not an input log')
+        for line in f:
+            line = line.rstrip('\n')
+            kind, _, rest = line.partition(' ')
+            if kind == 'start':
+                break
+            if kind == 'version':
+                version = rest
+            elif kind == 'exe':
+                exe = rest.split(' ')[0]
+            elif kind == 'env':
+                name, _, value = rest.partition('=')
+                if name not in MACHINE:
+                    env_vars[name] = value
+            elif kind == 'ini':
+                ini.append(rest)
+            elif kind == 'file':
+                path, size, data = rest.split(' ', 2)
+                target = out / 'save' / Path(path)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(bytes.fromhex(data))
+    (out / 'jsrf.ini').write_text(''.join(l + '\n' for l in ini if not l.startswith('inputlog=')))
+    ours = (ROOT / 'VERSION').read_text().strip()
+    if version != ours:
+        print(f'warning: recorded with {version}, this is {ours}: the replay may go its own way')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('JSRF_') or k in ('JSRF_DATA', 'JSRF_LOCAL')}
+    env.update(env_vars)
+    env.pop('JSRF_INPUTLOG', None)
+    env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log))
+    if a.muted:
+        env['JSRF_MUTE'] = '1'
+    exe = ROOT / (a.exe or exe)
+    print(f'replaying {log.name} ({version}) with {exe.name}; settings and saves in {out}')
+    subprocess.run([str(exe)], cwd=ROOT, env=env)
+    lines = [l for l in (ROOT / 'jsrf.log').read_text(errors='replace').splitlines() if 'replay:' in l]
+    print('\n'.join(lines))
+
+
+if __name__ == '__main__':
+    main()

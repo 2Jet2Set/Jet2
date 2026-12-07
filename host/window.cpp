@@ -114,6 +114,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "authentic")) g_options.authentic = value != 0;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
 		else if (!strcmp(line, "anisotropy")) g_options.anisotropy = value;
+		else if (!strcmp(line, "renderer")) g_options.vulkan = !strncmp(equals + 1, "vulkan", 6);
 	}
 	if (file) fclose(file);
 	if (percent >= 0) {   // v0.3's one distance: the objects' and the far plane's
@@ -140,6 +141,10 @@ static void ReadOptions() {
 		g_options.noFog = false;
 		g_options.anisotropy = 1;
 	}
+#ifndef _WIN64
+	// Authentic mode remains on D3D11, so it does not depend on the 64-bit Vulkan compiler runtime.
+	g_options.vulkan = false;
+#endif
 }
 
 // The object draw distance, for the game's culling: the factor its distances are multiplied by, the units over the
