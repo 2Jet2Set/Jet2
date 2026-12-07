@@ -55,7 +55,7 @@ def main():
         out = OUT / f'p{i}'
         (out / 'save').mkdir(parents=True)
         w, h = getattr(a, f'size{i}').split('x')
-        (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\n'
+        (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nlogic={a.logic}\nmsaa=1\nrenderer=d3d11\n'
                                       + ('lobby=http://127.0.0.1:52281\nlobbyname=Test game\n' if a.public else '')
                                       + ''.join(l + '\n' for l in getattr(a, f'set{i}')))
         env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_DATA=str(ROOT / 'game'),
