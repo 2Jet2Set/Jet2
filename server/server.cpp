@@ -361,6 +361,7 @@ struct Player {
 	int painter;
 	std::string name;
 	bool admin;
+	bool bot;                    // a game that says it is netbots: the others draw it as a plain model
 	double heard, joined, stated;
 	double second; int packets;  // the packets of the second being counted
 	GhostState state;
@@ -729,6 +730,7 @@ static void Join(Pending & pending, Reader & r, double now) {
 	p.painter = painter;
 	p.name = FreeName(name, nullptr);
 	p.admin = Listed(s_admins, key);
+	p.bot = version == "netbots";
 	p.heard = p.joined = p.second = now;
 	p.state.place = -1;
 	p.sprayAt = p.lineAt = p.pieceAt = p.choiceAt = now;
@@ -1073,7 +1075,7 @@ static void SendUpdates(double now) {
 			for (Player & p : s_players) {
 				Writer one;
 				one.u8((uint8_t)p.slot);
-				one.u16((uint16_t)p.painter);
+				one.u16((uint16_t)(p.painter | (p.bot ? 0x8000 : 0)));   // (painters stay below 0x8000)
 				one.str(p.name);
 				if (one.size > parts.back().room() - 8) parts.emplace_back();
 				parts.back().bytes(one.data, one.size);

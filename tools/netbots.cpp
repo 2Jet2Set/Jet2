@@ -44,6 +44,7 @@
 #include <bcrypt.h>
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "bcrypt.lib")
+#undef IN    // (windows.h's, empty: a Bot's step is named so)
 typedef int socklen_t;
 #else
 #include <arpa/inet.h>
@@ -120,7 +121,10 @@ std::string Lower(std::string s) {
 // ---- options ----
 std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails;
 int o_bots = 20, o_eyes = 3, o_place = -1;
-double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1;
+double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
+double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1, o_grid = 0;
+bool s_gridSet;
+GhostState s_gridAt;   // --grid: the player the bots stand around, where they were first heard
 bool o_solid, o_same;
 sockaddr_in s_server;
 std::atomic<bool> s_stop;
@@ -246,7 +250,7 @@ void Hear(int slot, const GhostState & state, double now) {
 	if (Trail * t = made != s_trailOf.end() ? FindTrail(made->second) : nullptr) {
 		const Recorded & last = t->states.back();
 		if (now - last.at < 1.0 / 45) return;   // (the same state, heard by another bot)
-		if (now - last.at < 0.5 && state.place == t->place && Distance(state.position, last.state.position) < 3 + 100 * (now - last.at) && Length(*t) < LONGEST) {
+		if (now - last.at < 1.0 && state.place == t->place && Distance(state.position, last.state.position) < 10 + 400 * (now - last.at) && Length(*t) < LONGEST) {
 			s_kept += now - last.at;
 			t->states.push_back({ now, state });
 			return;
@@ -590,6 +594,34 @@ void Move(Bot & b, double now) {
 		return;
 	}
 	s.character = b.character;
+	if (o_grid > 0) {
+		// --grid SPACING: standing still in rows in front of the first player heard, SPACING apart, where that player
+		// was then (to count how many a game shows)
+		if (!s_gridSet) {
+			int target = Target(b, now);
+			if (!target) {   // (in the stage the server began it in, out of sight below, to hear who is there)
+				s.position[1] = -1000;
+				s.bones = 0;
+				s.contact = 0;
+				return;
+			}
+			s_gridAt = b.others[target].second;
+			s_gridSet = true;
+			Log("standing around the player at %.0f %.0f %.0f (place %d)", s_gridAt.position[0], s_gridAt.position[1],
+			    s_gridAt.position[2], s_gridAt.place);
+		}
+		int columns = (int)ceil(sqrt((double)o_bots));
+		int column = b.index % columns, row = b.index / columns;
+		s.place = s_gridAt.place;
+		s.position[0] = s_gridAt.position[0] + (float)((column - (columns - 1) / 2.0) * o_grid);
+		s.position[1] = s_gridAt.position[1];
+		s.position[2] = s_gridAt.position[2] + (float)((row + 1) * o_grid);
+		memcpy(s.angles, s_gridAt.angles, sizeof s.angles);
+		s.bones = 0;
+		s.contact = 0;
+		memset(s.move, 0, sizeof s.move);
+		return;
+	}
 	if (s_recordFile || b.eye) {
 		// the recorder, an eye: under the one it watches, out of sight and nearer them than anybody
 		int target = Target(b, now);
@@ -659,10 +691,10 @@ void Move(Bot & b, double now) {
 		std::vector<Trail *> fit;
 		double total = 0;
 		for (Trail & c : s_trails)
-			if (Length(c) >= 8 && (places.empty() || places.count(c.place))) fit.push_back(&c), total += Length(c);
+			if (Length(c) >= o_least && (places.empty() || places.count(c.place))) fit.push_back(&c), total += Length(c);
 		if (fit.empty())
 			for (Trail & c : s_trails)
-				if (Length(c) >= 8) fit.push_back(&c), total += Length(c);
+				if (Length(c) >= o_least) fit.push_back(&c), total += Length(c);
 		for (int tries = 0; tries < 60 && !fit.empty(); tries++) {
 			double pick = Random01() * total;   // (a longer trail is chosen more often)
 			Trail * c = fit.back();
@@ -670,7 +702,7 @@ void Move(Bot & b, double now) {
 				if (pick < Length(*f)) { c = f; break; }
 				pick -= Length(*f);
 			}
-			double from = c->states.front().at + Random01() * (Length(*c) - 6);
+			double from = c->states.front().at + Random01() * std::max(0.0, Length(*c) - o_least * 0.75);
 			size_t i = 0;
 			while (i + 1 < c->states.size() && c->states[i + 1].at <= from) i++;
 			if (!clear(c->place, c->states[i].state.position, 60)) continue;
@@ -695,6 +727,9 @@ void Move(Bot & b, double now) {
 void Tick(Bot & b, double now) {
 	if (b.step == Bot::WAITING) {
 		if (now < b.startAt) return;
+		// --grid: the first bot alone finds the player (with the others in, the server would send it only bots,
+		// the nearest), then the others come
+		if (o_grid > 0 && b.index > 0 && !s_gridSet) { b.startAt = now + o_ramp * b.index; return; }
 		if (!OpenSocket(b)) { Log("%s: could not open a port", b.name.c_str()); b.step = Bot::GONE; return; }
 		Begin(b, now);
 	}
@@ -812,10 +847,12 @@ int main(int argc, char ** argv) {
 		else if (option == "--stagger") o_stagger = atof(value.c_str());
 		else if (option == "--speed") {}   // (the bots go at the players' speed now)
 		else if (option == "--trails") o_trails = value;
+		else if (option == "--least") o_least = std::max(0.5, atof(value.c_str()));
 		else if (option == "--eyes") o_eyes = std::max(0, std::min(8, atoi(value.c_str())));
 		else if (option == "--chat") o_chat = atof(value.c_str());
 		else if (option == "--ramp") o_ramp = std::max(0.0, atof(value.c_str()));
 		else if (option == "--for") o_for = atof(value.c_str());
+		else if (option == "--grid") o_grid = atof(value.c_str());
 		else return Usage();
 	}
 	if (o_server.empty() || (!o_record.empty() && !o_replay.empty())) return Usage();
@@ -837,7 +874,7 @@ int main(int argc, char ** argv) {
 	}
 	signal(SIGINT, Stop);
 	signal(SIGTERM, Stop);
-	if (!o_replay.empty()) o_eyes = 0;
+	if (!o_replay.empty() || o_grid > 0) o_eyes = 0;
 	if (!o_trails.empty() && LoadTrails(o_trails)) Log("%zu trails, %.0f seconds of skating, from %s", s_trails.size(), s_kept, o_trails.c_str());
 
 	s_bots.resize(o_bots + o_eyes);
