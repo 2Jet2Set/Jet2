@@ -13,6 +13,11 @@
 //   below 0x00010000, and from 0xFFFF0000 up: the number itself, sign extended: null, a small count or -1 kept
 //   in a pointer
 //
+// The other way, a native pointer below 4 GB is a number and encodes as itself. The game makes such pointers: a
+// file's structure holds an offset in a pointer member until it is relocated, `p = (T *)((BYTE *)p + base)` with
+// base the file's place as an int, which is its offset in the arena. A small offset decodes as the number, the sum
+// is a native pointer below 4 GB, where nothing is, and it encodes as the sum: the right offset.
+//
 // This program rewrites a unit's LLVM assembly, between clang's two steps (build.py), so that the code generator
 // never sees a 32-bit pointer used as an address:
 //
@@ -41,6 +46,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/IRReader/IRReader.h"
 #include "llvm/Support/FileSystem.h"
+#include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/Triple.h"
@@ -70,6 +76,10 @@ struct Pass {
 	Function * decode = nullptr, * encode = nullptr;
 	std::vector<std::pair<Constant *, Constant *>> fixups;   // the place (a constant address) and what it points at
 	bool failed = false;
+	bool game = false;   // a unit of the game, and not of the host, which Windows hands pointers of its own
+	// The C functions whose calls are made to fit their definitions: the result's kind and each parameter's, "p" a
+	// native pointer, "i32", or "x" anything else (build.py writes the list from every unit's)
+	std::map<std::string, std::vector<std::string>> defs;
 
 	explicit Pass(Module & module)
 		: M(module), C(module.getContext()), DL(module.getDataLayout()), I32(Type::getInt32Ty(C)), I64(Type::getInt64Ty(C)),
@@ -126,21 +136,57 @@ struct Pass {
 		IRBuilder<> b(entry);
 		Value * address = b.CreatePtrToInt(f->getArg(0), I64);
 		Value * inArena = b.CreateSub(address, b.CreatePtrToInt(b.CreateLoad(Ptr, Base("p32_arena")), I64));
-		b.CreateCondBr(b.CreateICmpULT(b.CreateSub(inArena, b.getInt64(0x10000)), b.getInt64(0x7FFF0000)), arena, other);
+		b.CreateCondBr(b.CreateICmpULT(inArena, b.getInt64(0x80000000ull)), arena, other);
 		b.SetInsertPoint(arena);
 		b.CreateRet(b.CreateTrunc(inArena, I32));
 		b.SetInsertPoint(other);
 		Value * inImage = b.CreateSub(address, b.CreatePtrToInt(b.CreateLoad(Ptr, Base("p32_image")), I64));
-		b.CreateCondBr(b.CreateICmpULT(inImage, b.getInt64(0x7FFF0000)), image, third);
+		GlobalVariable * bytes = M.getNamedGlobal("p32_image_bytes");
+		if (!bytes) bytes = new GlobalVariable(M, I64, false, GlobalValue::ExternalLinkage, nullptr, "p32_image_bytes");
+		b.CreateCondBr(b.CreateICmpULT(inImage, b.CreateLoad(I64, bytes)), image, third);
 		b.SetInsertPoint(image);
 		b.CreateRet(b.CreateOr(b.CreateTrunc(inImage, I32), b.getInt32(0x80000000)));
 		b.SetInsertPoint(third);
-		b.CreateCondBr(b.CreateICmpULT(b.CreateAdd(address, b.getInt64(0x10000)), b.getInt64(0x20000)), number, lost);
+		b.CreateCondBr(b.CreateICmpULT(b.CreateAdd(address, b.getInt64(0x10000)), b.getInt64(0x100010000ull)), number, lost);
 		b.SetInsertPoint(number);
 		b.CreateRet(b.CreateTrunc(address, I32));
 		b.SetInsertPoint(lost);
 		b.CreateRet(b.CreateCall(bad, { f->getArg(0) }));
 		return encode = f;
+	}
+
+	// ptr p32.param(ptr pointer): a native pointer from 64 KB to 4 GB is no address: it is 32 bits of the game's
+	// that a caller passed as a number, and is decoded.
+	Function * param = nullptr;
+	Function * Param() {
+		if (param) return param;
+		Function * f = Function::Create(FunctionType::get(Ptr, { Ptr }, false), GlobalValue::InternalLinkage, "p32.param", M);
+		f->addFnAttr(Attribute::AlwaysInline);
+		f->addFnAttr(Attribute::NoUnwind);
+		BasicBlock * entry = BasicBlock::Create(C, "", f), * offset = BasicBlock::Create(C, "offset", f);
+		BasicBlock * address = BasicBlock::Create(C, "address", f);
+		IRBuilder<> b(entry);
+		Value * value = b.CreatePtrToInt(f->getArg(0), I64);
+		b.CreateCondBr(b.CreateICmpULT(b.CreateSub(value, b.getInt64(0x10000)), b.getInt64(0xFFFE0000ull)), offset, address);
+		b.SetInsertPoint(offset);
+		b.CreateRet(b.CreateCall(Decode(), { b.CreateTrunc(value, I32) }));
+		b.SetInsertPoint(address);
+		b.CreateRet(f->getArg(0));
+		return param = f;
+	}
+
+	// The game's functions take their pointer parameters through p32.param. A callback of the sound library is
+	// registered and called with its object as a 32-bit number (`((void (*)(Sint32))sjd->trapFunc)(sjd->trapObj)`)
+	// and defined with a pointer; the same goes for a C function called without a declaration.
+	void Parameters(Function & f) {
+		IRBuilder<> b(&*f.getEntryBlock().getFirstInsertionPt());
+		for (Argument & argument : f.args()) {
+			if (!IsNative(argument.getType()) || argument.use_empty()) continue;
+			if (argument.hasStructRetAttr() || argument.hasByValAttr() || argument.hasInAllocaAttr() || argument.hasPreallocatedAttr()) continue;
+			CallInst * taken = b.CreateCall(Param(), { &argument });
+			argument.replaceAllUsesWith(taken);
+			taken->setArgOperand(0, &argument);
+		}
 	}
 
 	Value * Raw(IRBuilder<> & b, Value * p32) { return b.CreatePtrToInt(p32, I32); }
@@ -177,6 +223,11 @@ struct Pass {
 		case Instruction::Trunc:
 		case Instruction::BitCast:
 			return AddressIn(inner);
+		case Instruction::Sub:
+			// the distance between two globals, which is the same wherever the program is loaded: the type
+			// information's offsets from the image's start
+			if (PointsAtGlobal(inner) && PointsAtGlobal(cast<Constant>(expression->getOperand(1)))) return nullptr;
+			break;
 		}
 		Fail("a constant with a global's address that is not understood", constant);
 		return nullptr;
@@ -337,7 +388,23 @@ struct Pass {
 							}
 						}
 					}
-					if (!narrow) continue;
+					if (!narrow) {
+						// A 64-bit integer made a pointer. It may be 32 bits the game kept, widened somewhere
+						// this program does not see (a variable, an argument): the host looks at the number
+						// when the program runs, and reports one that is an offset and no address (p32_wide)
+						if (bits != 64 || isa<Constant>(from)) continue;
+						if (game) {
+							// in the game a number from 64 KB to 4 GB is 32 bits of a pointer wherever it is made a pointer:
+							// `(BYTE *)(count * sizeof(T) + (UINT)p)` adds in 64 bits
+							to = b.CreateCall(Param(), { b.CreateIntToPtr(from, Ptr) });
+						} else {
+							FunctionCallee wide = M.getOrInsertFunction("p32_wide", FunctionType::get(Ptr, { I64 }, false));
+							to = b.CreateCall(wide, { from });
+						}
+						cast->replaceAllUsesWith(to);
+						dead.push_back(cast);
+						continue;
+					}
 					to = b.CreateCall(Decode(), { b.CreateZExtOrTrunc(narrow, I32) });
 				} else if (IsP32(cast->getType()) && bits > 32) {
 					to = ToP32(b, b.CreateIntToPtr(from, Ptr), cast->getType());   // an address in 64 bits, into a 32-bit pointer
@@ -393,6 +460,44 @@ struct Pass {
 						if (IsP32(call->getArgOperand(n)->getType())) call->setArgOperand(n, ToNative(b, call->getArgOperand(n)));
 					}
 				}
+				// A C function another unit defines with other types than this call passes (defs): a pointer
+				// where this unit declares a 32-bit number, or the reverse. The call passes what the definition
+				// takes, converted.
+				auto * direct = dyn_cast<CallInst>(call);
+				auto * callee = direct ? dyn_cast<Function>(direct->getCalledOperand()) : nullptr;
+				auto found = callee ? defs.find(callee->getName().str()) : defs.end();
+				if (found == defs.end()) continue;
+				const std::vector<std::string> & kinds = found->second;
+				FunctionType * type = direct->getFunctionType();
+				SmallVector<Value *, 8> arguments;
+				SmallVector<Type *, 8> types;
+				bool changed = false;
+				for (unsigned n = 0; n < direct->arg_size(); n++) {
+					Value * argument = direct->getArgOperand(n);
+					Type * has = argument->getType();
+					StringRef want = n + 1 < kinds.size() ? StringRef(kinds[n + 1]) : StringRef();
+					Value * passed = argument;
+					if (want == "p" && has == I32) passed = b.CreateCall(Decode(), { argument });
+					else if (want == "p" && IsP32(has)) passed = ToNative(b, argument);
+					else if (want == "i32" && IsNative(has)) passed = b.CreateCall(Encode(), { argument });
+					else if (want == "i32" && IsP32(has)) passed = Raw(b, argument);
+					changed |= passed != argument;
+					arguments.push_back(passed);
+					if (n < type->getNumParams()) types.push_back(passed->getType());
+				}
+				Type * result = type->getReturnType();
+				if (kinds[0] == "p" && result == I32) result = Ptr;
+				else if (kinds[0] == "i32" && IsNative(result)) result = I32;
+				changed |= result != type->getReturnType();
+				if (!changed) continue;
+				CallInst * conformed = b.CreateCall(FunctionType::get(result, types, type->isVarArg()), callee, arguments);
+				conformed->setCallingConv(direct->getCallingConv());
+				Value * given = conformed;
+				if (result != type->getReturnType()) {
+					given = result == Ptr ? (Value *)b.CreateCall(Encode(), { conformed }) : (Value *)b.CreateCall(Decode(), { conformed });
+				}
+				direct->replaceAllUsesWith(given);
+				dead.push_back(direct);
 			}
 		}
 		for (Instruction * i : dead) i->eraseFromParent();
@@ -404,7 +509,10 @@ struct Pass {
 		for (Function & f : M) {
 			if (!f.isDeclaration()) functions.push_back(&f);
 		}
-		for (Function * f : functions) Code(*f);
+		for (Function * f : functions) {
+			Code(*f);
+			if (game) Parameters(*f);
+		}
 		return !failed;
 	}
 };
@@ -412,10 +520,12 @@ struct Pass {
 }  // namespace
 
 int main(int argc, char ** argv) {
-	if (argc != 3) {
-		errs() << "usage: p32pass IN.ll OUT.bc\n";
+	bool listing = argc == 4 && StringRef(argv[1]) == "sig";
+	if (argc != 3 && argc != 4) {
+		errs() << "usage: p32pass IN.ll OUT.bc [DEFS], or p32pass sig IN.ll OUT.sig\n";
 		return 2;
 	}
+	if (listing) argv++;
 	LLVMContext context;
 	SMDiagnostic error;
 	std::unique_ptr<Module> module = parseIRFile(argv[1], error, context);
@@ -423,7 +533,50 @@ int main(int argc, char ** argv) {
 		error.print("p32pass", errs());
 		return 1;
 	}
+	// The types of the functions with C names, defined here or called from here, for build.py to compare between
+	// the units: a C name says nothing of the parameters, and a pointer one unit passes as a 32-bit number is one
+	// the callee reads eight bytes of.
+	if (listing) {
+		std::error_code failure;
+		raw_fd_ostream list(argv[2], failure, sys::fs::OF_None);
+		std::map<std::string, bool> seen;
+		auto line = [&](const char * kind, StringRef name, FunctionType * type) {
+			std::string text;
+			raw_string_ostream stream(text);
+			stream << kind << name << " ";
+			type->print(stream);
+			if (!seen[text]) list << text << "\n";
+			seen[text] = true;
+		};
+		for (Function & f : *module) {
+			if (f.getName().starts_with("?") || f.isIntrinsic()) continue;
+			if (!f.isDeclaration()) line("def ", f.getName(), f.getFunctionType());
+			// a call's own type: what it passes, whatever the declaration in sight says (none, for `f()` in C)
+			for (User * user : f.users()) {
+				auto * call = dyn_cast<CallBase>(user);
+				if (call && call->getCalledOperand() == &f) line("use ", f.getName(), call->getFunctionType());
+			}
+		}
+		return 0;
+	}
 	Pass pass(*module);
+	if (argc == 4) {
+		pass.game = true;
+		auto file = MemoryBuffer::getFile(argv[3]);
+		if (!file) {
+			errs() << "p32pass: " << argv[3] << " is not read\n";
+			return 1;
+		}
+		SmallVector<StringRef, 64> lines;
+		(*file)->getBuffer().split(lines, '\n', -1, false);
+		for (StringRef text : lines) {
+			SmallVector<StringRef, 12> words;
+			text.trim().split(words, ' ', -1, false);
+			if (words.size() < 2) continue;
+			std::vector<std::string> & kinds = pass.defs[words[0].str()];
+			for (size_t i = 1; i < words.size(); i++) kinds.push_back(words[i].str());
+		}
+	}
 	if (!pass.Run()) return 1;
 	if (verifyModule(*module, &errs())) {
 		errs() << "p32pass: " << argv[1] << " is not valid after the rewrite\n";
