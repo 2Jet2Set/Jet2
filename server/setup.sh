@@ -51,6 +51,14 @@ MemoryMax=500M
 WantedBy=multi-user.target
 EOF
 
+# "jet2 who", "jet2 kick Bot*" and the rest of the console's commands (jet2 help), to the running server
+cat > /usr/local/bin/jet2 <<'EOF2'
+#!/bin/sh
+[ $# -gt 0 ] || set -- help
+exec /usr/local/bin/jet2-server --data /var/lib/jet2 --command "$*"
+EOF2
+chmod 755 /usr/local/bin/jet2
+
 systemctl daemon-reload
 systemctl enable --now jet2-server
 # the firewall, where there is one
@@ -62,5 +70,6 @@ echo "Done. Its log:  journalctl -u jet2-server -f"
 echo "The log's first line has the server's key. In a game's jsrf.ini:"
 echo "    server=$(hostname -I | awk '{print $1}'):$PORT"
 echo "    serverkey=(the key)"
+echo "Its console, as root on this machine: jet2 who, jet2 kick NAME (or Bot* for every bot), jet2 help"
 echo "Admins: the log names each player's key as they join; put yours on a line of /var/lib/jet2/admins.txt and within a"
 echo "minute /kick NAME, /ban NAME and the rest (/help) work from the game's chat. Bans are kept in bans.txt beside it."
