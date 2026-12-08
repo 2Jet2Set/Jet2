@@ -179,7 +179,10 @@ struct Pass {
 	// registered and called with its object as a 32-bit number (`((void (*)(Sint32))sjd->trapFunc)(sjd->trapObj)`)
 	// and defined with a pointer; the same goes for a C function called without a declaration.
 	void Parameters(Function & f) {
-		IRBuilder<> b(&*f.getEntryBlock().getFirstInsertionPt());
+		// after the function's stack slots, which are static ones only while nothing that becomes a branch stands
+		// before them in the entry block: one that is not is allocated each time the function runs, and its variable
+		// is never kept in a register
+		IRBuilder<> b(&*f.getEntryBlock().getFirstNonPHIOrDbgOrAlloca());
 		for (Argument & argument : f.args()) {
 			if (!IsNative(argument.getType()) || argument.use_empty()) continue;
 			if (argument.hasStructRetAttr() || argument.hasByValAttr() || argument.hasInAllocaAttr() || argument.hasPreallocatedAttr()) continue;
