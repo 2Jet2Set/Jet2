@@ -549,7 +549,7 @@ int main(int argc, char ** argv) {
 			seen[text] = true;
 		};
 		for (Function & f : *module) {
-			if (f.getName().starts_with("?") || f.isIntrinsic()) continue;
+			if (f.getName().starts_with("?") || f.getName().starts_with("_Z") || f.isIntrinsic()) continue;
 			if (!f.isDeclaration()) line("def ", f.getName(), f.getFunctionType());
 			// a call's own type: what it passes, whatever the declaration in sight says (none, for `f()` in C)
 			for (User * user : f.users()) {
