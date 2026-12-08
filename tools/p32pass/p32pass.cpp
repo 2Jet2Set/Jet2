@@ -431,6 +431,17 @@ struct Pass {
 			} else if (auto * element = dyn_cast<GetElementPtrInst>(i)) {
 				// arithmetic on the offset: no promise that it stays inside an object the optimizer knows of
 				if (IsP32(element->getPointerOperandType())) element->setNoWrapFlags(GEPNoWrapFlags::none());
+				// The game's index of 32 bits is widened with its sign, whatever its type: the Xbox adds it to the
+				// pointer in 32 bits, where 0xFFFFFFFF is the element before (CActMan::GetAction of no action, -1, whose
+				// enumeration is unsigned to the compilers that are not Microsoft's).
+				if (game) {
+					for (unsigned n = 1; n < element->getNumOperands(); n++) {
+						auto * widened = dyn_cast<ZExtInst>(element->getOperand(n));
+						if (!widened || widened->getOperand(0)->getType() != I32) continue;
+						element->setOperand(n, b.CreateSExt(widened->getOperand(0), widened->getType()));
+						element->setNoWrapFlags(GEPNoWrapFlags::none());
+					}
+				}
 			} else if (auto * memory = dyn_cast<MemTransferInst>(i)) {
 				if (!IsP32(memory->getRawDest()->getType()) && !IsP32(memory->getRawSource()->getType())) continue;
 				Value * to = IsP32(memory->getRawDest()->getType()) ? ToNative(b, memory->getRawDest()) : memory->getRawDest();
@@ -503,8 +514,29 @@ struct Pass {
 		for (Instruction * i : dead) i->eraseFromParent();
 	}
 
+	// On the systems other than Windows the game's static constructors are the host's to call: they run on a stack
+	// in the arena like the rest of the game's code, after the host has set the bases (host/posix/memory.cpp). The
+	// unit's list of them goes to the section p32init, in place of the list the system's start code calls.
+	void Constructors() {
+		Triple triple(M.getTargetTriple());
+		GlobalVariable * list = M.getNamedGlobal("llvm.global_ctors");
+		if (!game || triple.isOSBinFormatCOFF() || !list) return;
+		SmallVector<Constant *, 8> functions;
+		if (auto * array = dyn_cast<ConstantArray>(list->getInitializer())) {
+			for (Use & entry : array->operands()) functions.push_back(cast<Constant>(cast<ConstantStruct>(entry)->getOperand(1)));
+		}
+		list->eraseFromParent();
+		if (functions.empty()) return;
+		ArrayType * type = ArrayType::get(Ptr, functions.size());
+		auto * table = new GlobalVariable(M, type, true, GlobalValue::PrivateLinkage, ConstantArray::get(type, functions), "p32.constructors");
+		table->setSection(triple.isOSBinFormatMachO() ? "__DATA,__p32init" : "p32init");
+		table->setAlignment(Align(8));
+		appendToUsed(M, { table });
+	}
+
 	bool Run() {
 		Globals();
+		Constructors();
 		SmallVector<Function *, 64> functions;
 		for (Function & f : M) {
 			if (!f.isDeclaration()) functions.push_back(&f);
