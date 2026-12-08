@@ -3,6 +3,7 @@
 // none of the game's files.
 //
 //     jet2-server [--port 52277] [--name "Tokyo-to"] [--motd "text"] [--players 64] [--data jet2-world]
+//     jet2-server --command "who" [--data jet2-world]      (a command to the one running with that data folder)
 //
 // What it keeps, in the data folder: its key (server.key: a game may be told its public half to check it is talking
 // to this server), the world's graffiti (world.dat: who owns each mark, and each painter's choice of graffiti, saved
@@ -33,6 +34,8 @@ typedef int socklen_t;
 #include <sys/random.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #include <unistd.h>
 typedef int SOCKET;
 #define INVALID_SOCKET (-1)
@@ -491,8 +494,19 @@ static std::string Command(const std::string & line, Player * by) {
 	}
 	if (!admin) return word == "help" ? "/who lists the players here." : "Only an admin can do that. /who lists the players here.";
 	if (word == "help")
-		return "who, kick NAME, ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
+		return "who, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
 		       "save" + std::string(by ? "" : ", stop");
+	if (word == "kick" && rest.size() > 1 && rest.back() == '*') {
+		// kick NAME*: everyone whose name begins so (netbots' bots: kick Bot*)
+		std::string begins = Lower(rest.substr(0, rest.size() - 1));
+		int removed = 0;
+		for (size_t i = s_players.size(); i-- > 0;)
+			if (Lower(s_players[i].name).compare(0, begins.size(), begins) == 0 && &s_players[i] != by) {
+				Remove(i, "removed", true);
+				removed++;
+			}
+		return std::to_string(removed) + (removed == 1 ? " player was removed." : " players were removed.");
+	}
 	if (word == "kick" || word == "ban") {
 		Player * p = FindPlayer(rest);
 		if (!p) return "Nobody here is called " + rest + ".";
@@ -554,6 +568,81 @@ static void ConsoleThread() {
 		s_console.push_back(text);
 	}
 }
+
+// The console of a server that runs as a service, whose standard input is nothing: a socket in the data folder,
+// console.sock, that only the server's own user (and root) can open. Each connection is one command and its answer;
+// jet2-server --command "who" --data FOLDER sends one (server/setup.sh makes "jet2 who" do that).
+#ifndef _WIN32
+static SOCKET s_consoleSocket = INVALID_SOCKET;
+
+static void OpenConsoleSocket() {
+	std::string path = (s_data / "console.sock").string();
+	sockaddr_un address = {};
+	address.sun_family = AF_UNIX;
+	if (path.size() >= sizeof address.sun_path) { Log("no console socket: the data folder's path is too long"); return; }
+	strcpy(address.sun_path, path.c_str());
+	unlink(path.c_str());
+	SOCKET s = socket(AF_UNIX, SOCK_STREAM, 0);
+	mode_t was = umask(077);
+	bool ok = s != INVALID_SOCKET && !bind(s, (sockaddr *)&address, sizeof address) && !listen(s, 4);
+	umask(was);
+	if (!ok) {
+		if (s != INVALID_SOCKET) closesocket(s);
+		Log("no console socket (%s)", path.c_str());
+		return;
+	}
+	fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+	s_consoleSocket = s;
+}
+
+static void ConsoleSocket() {
+	if (s_consoleSocket == INVALID_SOCKET) return;
+	for (;;) {
+		SOCKET c = accept(s_consoleSocket, nullptr, nullptr);
+		if (c == INVALID_SOCKET) return;
+		fcntl(c, F_SETFL, fcntl(c, F_GETFL, 0) & ~O_NONBLOCK);
+		timeval wait = { 1, 0 };   // a line, a second at most
+		setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char *)&wait, sizeof wait);
+		setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, (const char *)&wait, sizeof wait);
+		std::string text;
+		char buffer[512];
+		while (text.size() < 512 && text.find('\n') == std::string::npos) {
+			ssize_t n = recv(c, buffer, sizeof buffer, 0);
+			if (n <= 0) break;
+			text.append(buffer, (size_t)n);
+		}
+		text = text.substr(0, text.find('\n'));
+		while (!text.empty() && (text.back() == '\r' || text.back() == ' ')) text.pop_back();
+		std::string answer = text.empty() ? "" : Command(text, nullptr);
+		if (!text.empty()) Log("console: %s%s%s", text.c_str(), answer.empty() ? "" : ": ", answer.c_str());
+		answer += "\n";
+		send(c, answer.data(), answer.size(), 0);
+		closesocket(c);
+	}
+}
+
+// --command: one command to the running server's console socket, and its answer printed
+static int SendCommand(const std::string & line) {
+	std::string path = (s_data / "console.sock").string();
+	sockaddr_un address = {};
+	address.sun_family = AF_UNIX;
+	if (path.size() >= sizeof address.sun_path) return 1;
+	strcpy(address.sun_path, path.c_str());
+	SOCKET s = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (s == INVALID_SOCKET || connect(s, (sockaddr *)&address, sizeof address)) {
+		fprintf(stderr, "jet2-server: no server is listening at %s\n", path.c_str());
+		return 1;
+	}
+	std::string text = line + "\n";
+	send(s, text.data(), text.size(), 0);
+	shutdown(s, SHUT_WR);
+	char buffer[4096];
+	ssize_t n;
+	while ((n = recv(s, buffer, sizeof buffer, 0)) > 0) fwrite(buffer, 1, (size_t)n, stdout);
+	closesocket(s);
+	return 0;
+}
+#endif
 
 // ---- packets --------------------------------------------------------------------------------------------------------
 static void Hello(const uint8_t * packet, size_t size, const sockaddr_in & from, double now) {
@@ -1049,15 +1138,21 @@ static bool LoadKey() {
 }
 
 int main(int argc, char ** argv) {
+	std::string command;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		std::string option = argv[i], value = argv[i + 1];
 		if (option == "--port") s_port = atoi(value.c_str());
+		else if (option == "--command") command = value;
 		else if (option == "--name") s_name = value;
 		else if (option == "--motd") s_motd = value;
 		else if (option == "--players") s_most = std::max(1, std::min(MOST_PLAYERS, atoi(value.c_str())));
 		else if (option == "--data") s_data = value;
-		else { fprintf(stderr, "usage: jet2-server [--port N] [--name TEXT] [--motd TEXT] [--players N] [--data FOLDER]\n"); return 2; }
+		else { fprintf(stderr, "usage: jet2-server [--port N] [--name TEXT] [--motd TEXT] [--players N] [--data FOLDER] [--command TEXT]\n"); return 2; }
 	}
+#ifndef _WIN32
+	signal(SIGPIPE, SIG_IGN);   // (a console connection that went away)
+	if (!command.empty()) return SendCommand(command);
+#endif
 	std::error_code error;
 	fs::create_directories(s_data / "pictures", error);
 	if (!LoadKey()) { Log("could not read or make %s", (s_data / "server.key").string().c_str()); return 1; }
@@ -1067,6 +1162,9 @@ int main(int argc, char ** argv) {
 	signal(SIGINT, Stop);
 	signal(SIGTERM, Stop);
 	std::thread(ConsoleThread).detach();
+#ifndef _WIN32
+	OpenConsoleSocket();
+#endif
 	Log("\"%s\" on UDP port %d, %d players at most; its key: %s", s_name.c_str(), s_port, s_most, Hex(s_lastingPublic, 32).c_str());
 
 	double nextState = 0, nextUpdate = 0, nextSecond = 0, nextSave = Now() + 60;
@@ -1081,6 +1179,9 @@ int main(int argc, char ** argv) {
 		select((int)s_socket + 1, &set, nullptr, nullptr, &timeout);
 		now = Now();
 		if (FD_ISSET(s_socket, &set)) Receive(now);
+#ifndef _WIN32
+		ConsoleSocket();
+#endif
 		{
 			std::deque<std::string> lines;
 			{
@@ -1123,6 +1224,9 @@ int main(int argc, char ** argv) {
 	}
 	for (size_t i = s_players.size(); i-- > 0;) Remove(i, "the server stopped", true);
 	SaveWorld();
+#ifndef _WIN32
+	if (s_consoleSocket != INVALID_SOCKET) unlink((s_data / "console.sock").string().c_str());
+#endif
 	Log("stopped");
 	return 0;
 }
