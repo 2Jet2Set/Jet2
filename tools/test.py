@@ -6,7 +6,10 @@
     python tools/test.py title --for 20 --input "a@3,down@5"
     python tools/test.py 1,10,0 --input "up@p0+4,a@p2" --shots 1
     python tools/test.py sweep                 every stage of the story, 5 s of play each, 12 at a time
-    python tools/test.py loadsave              the title's Load Game on (a copy of) save/, through character select
+    python tools/test.py menu --hand           the title's menu (New Game, Load Game...) a few seconds after boot, to play
+                                               by hand (--hand: no presses, no exit, close the window to end)
+    python tools/test.py load                  Load Game on (a copy of) a save folder: the first save, Yes, character
+                                               select, 5 s of play; --slot 2 loads the second, --hand stops at the menu
 
 The game runs with its own settings (640x480 in a window, 60 Hz) and an empty save folder, in build/test, so neither
 jsrf.ini nor the saves beside jsrf.exe are touched. By default it:
@@ -30,14 +33,30 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build' / 'test'
 # what a sweep does in each mission: skates forward, jumps, tricks, turns the camera, grinds and sprays
 SWEEP_INPUT = 'up@p0+8,a@p1,a@p2.5,lookleft@p3+1,x@p4,rt@p4.5+1,a@p5,right@p6+1,lt@p7+0.5'
-# loadsave: the presses of a real load (JSRF_RECORD), from the title: start, Load Game, the first save, Yes (No is the
-# default), then on through character select into the stage. Loading sets every character to -1, which character
-# select read 4 GB past its table on x64 (it crashed there).
+# load: the presses of a real load from the Load Game menu ("m" times: after it came up; JSRF_START=load gets there
+# from boot): the save (--slot moves down to it first), Yes (No is the default), the "Done loading." box, then on
+# through character select into the stage. Loading sets every character to -1, which character select read 4 GB past
+# its table on x64 (it crashed there).
 # grind: a recording of the pad (JSRF_PADREC) through Shibuya Terminal as Gum, 9.3 s: skating, a boost, jumps, a grind.
 # The test to run when no other is asked for.
 GRIND_PAD = ROOT / 'tools' / 'grind.pad'
-LOADSAVE_INPUT = ('start@10.5+0.12,start@11.63+0.15,ddown@12.28+0.15,a@12.83+0.13,a@15.02+0.12,a@15.72+0.12,'
-                  'dleft@16.2+0.08,a@16.45+0.08,a@17.33+0.12,a@19.95+0.13,a@21.15+0.1')
+def load_input(slot):
+    downs = ''.join(f'ddown@m{0.5 + 0.3 * i:g}+0.1,' for i in range(slot - 1))
+    t = 0.3 * (slot - 1)
+    return downs + ','.join(f'{b}@m{at + t:g}+0.12' for b, at in
+                            (('a', 1), ('dleft', 1.5), ('a', 1.8), ('a', 3), ('a', 5.5), ('a', 6.7)))
+
+
+def find_save():
+    """A save folder with a game saved in it: this checkout's save/, else the main checkout's (from a worktree)."""
+    roots = [ROOT]
+    git = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=ROOT, capture_output=True, text=True)
+    if git.returncode == 0:
+        roots.append((ROOT / git.stdout.strip()).resolve().parent)
+    for root in roots:
+        if any((root / 'save').glob('U/*/JSRFDATA.SAV')):
+            return str(root / 'save')
+    sys.exit('load: no save/U/*/JSRFDATA.SAV here or in the main checkout; give a save folder with --save')
 
 
 def run(where, out, a):
@@ -59,9 +78,12 @@ def run(where, out, a):
     env.setdefault('JSRF_DATA', str(ROOT / 'game'))
     for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_EXIT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
         env.pop(name, None)
-    if where == 'title':
-        env['JSRF_START'] = 'title'
+    if where in ('title', 'menu'):
+        env['JSRF_START'] = where
         env['JSRF_EXIT'] = f'{a.duration:g}'
+    elif where == 'load':
+        env['JSRF_START'] = 'load'
+        env['JSRF_EXIT'] = f'p{a.duration:g},{a.limit:g}'
     elif where == 'boot':
         env['JSRF_EXIT'] = f'{a.duration:g}'
     else:
@@ -79,6 +101,10 @@ def run(where, out, a):
         env['JSRF_SHOT'] = f'{a.shots:g}'
     if a.at:
         env['JSRF_AT'] = a.at
+    if a.hand:   # played by hand: until the window is closed
+        env.pop('JSRF_EXIT', None)
+        env.pop('JSRF_INPUT', None)
+        env.pop('JSRF_AUTO', None)
     for pair in a.env:
         name, _, value = pair.partition('=')
         env[name] = value
@@ -87,7 +113,7 @@ def run(where, out, a):
     with open(out / 'out.txt', 'w') as log:
         p = subprocess.Popen([str(a.exe)], cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
-            code = p.wait(a.timeout)
+            code = p.wait(None if a.hand else a.timeout)
         except subprocess.TimeoutExpired:
             p.kill()   # TerminateProcess: no thread is started in it, as a console's Ctrl+C would
             p.wait()
@@ -117,7 +143,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('where', nargs='?', default='grind',
                     help="chapter,mission,character to start in, 'title' (past the logos), 'boot' (from the start), "
-                         "'sweep' (every mission of the story), 'loadsave' (Load Game on save/ from the title) or 'grind' (the default: "
+                         "'sweep' (every mission of the story), 'menu' (the title's menu), 'load' (Load Game on a save folder) or 'grind' (the default: "
                          "the recorded run of tools/grind.pad through Shibuya Terminal, 10 s)")
     ap.add_argument('--for', dest='duration', type=float, help='seconds of play (default 5)')
     ap.add_argument('--limit', type=float, help="seconds of the game's clock at most (default 120, 30 in a sweep)")
@@ -148,6 +174,8 @@ def main():
     ap.add_argument('--exe', type=Path, default=ROOT / 'jsrf.exe', help='another build of the game to run (the game files stay these)')
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/test)')
     ap.add_argument('--at', help='x,y,z,angle: the first player put there when play begins (the "player" line of a report)')
+    ap.add_argument('--slot', type=int, default=1, help='load: the save to load, 1 the first in the menu')
+    ap.add_argument('--hand', action='store_true', help='no scripted presses and no exit: play it by hand, close the window to end')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for the game (JSRF_DUMP=...)')
     a = ap.parse_args()
     if a.authentic and a.exe == ROOT / 'jsrf.exe':
@@ -162,11 +190,13 @@ def main():
         a.input = SWEEP_INPUT if a.input is None else a.input
         sweep(a)
         return
-    if a.where == 'loadsave':
-        a.where = 'title'
-        a.duration = a.duration or 40
-        a.save = a.save or str(ROOT / 'save')
-        a.input = LOADSAVE_INPUT if a.input is None else a.input
+    if a.where in ('load', 'loadsave'):
+        a.where = 'load'
+        a.save = a.save or find_save()
+        a.input = load_input(a.slot) if a.input is None else a.input
+        a.limit = a.limit or 40
+    if a.where == 'menu':
+        a.duration = a.duration or 10
     if a.where == 'grind':
         a.where = '1,20,2'
         a.duration = a.duration or 10
@@ -175,11 +205,11 @@ def main():
     a.duration = a.duration or 5
     a.limit = a.limit or 120
     a.input = a.input or ''
-    if a.where not in ('title', 'boot') and not re.fullmatch(r'\d+,\d+,\d+', a.where):
-        sys.exit(f"where: chapter,mission,character, 'title', 'boot' or 'sweep', not {a.where!r}")
+    if a.where not in ('title', 'boot', 'menu', 'load') and not re.fullmatch(r'\d+,\d+,\d+', a.where):
+        sys.exit(f"where: chapter,mission,character, 'title', 'boot', 'menu', 'load' or 'sweep', not {a.where!r}")
     code, took, lines = run(a.where, a.out, a)
     fps = [l for l in lines if ' fps, work ' in l]
-    shown = [l for l in lines if l not in fps and 'missing file' not in l]
+    shown = [l for l in lines if l not in fps and 'missing file' not in l and not l.startswith('wide: lowest address')]
     print(f'exit {code} after {took:.1f} s (wall)')
     for l in shown[:60]:
         print(l)
@@ -190,7 +220,14 @@ def main():
     shots = sorted(a.out.glob('shot*.png'))
     if shots:
         print(f'{len(shots)} shots: {shots[0]} .. {shots[-1].name}')
-    sys.exit(1 if failed(code, lines) else 0)
+    bad = failed(code, lines)
+    if a.where == 'load' and not a.hand:
+        # how far the load got: the menu, the save read (character select is mission 97), play
+        steps = (('Load Game menu', 'the Load Game menu is up'), ('character select', ' mission 97 '), ('play', 'play at'))
+        reached = [name for name, mark in steps if any(mark in l for l in lines)]
+        print('load reached: ' + (', '.join(reached) or 'nothing') + ('' if len(reached) == len(steps) else ' (not play)'))
+        bad = bad or len(reached) < len(steps)
+    sys.exit(1 if bad else 0)
 
 
 def sweep(a):
