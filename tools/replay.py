@@ -1,4 +1,4 @@
-"""Play back a session recorded with the launcher's "Input logging" (logs\\session-*.jsrfinput, host/inputlog.cpp).
+"""Play back a session the game recorded (logs\\session-*.jsrfinput beside jsrf.exe, every run's; host/inputlog.cpp).
 
     python tools/replay.py path\\to\\session-20261206-201500.jsrfinput
     python tools/replay.py session.jsrfinput --exe jsrf_x86.exe     another executable than the recording's
