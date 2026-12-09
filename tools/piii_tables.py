@@ -1,4 +1,4 @@
-"""Writes the Pentium III's rcpss and rsqrtss (x64/include/piii.h for the x64 build, host/x86/piii.asm for Authentic).
+"""Writes the Pentium III's rcpss and rsqrtss (x64/include/piii.h).
 
 The two are estimates, and each make of CPU gives its own: an AMD's differ from an Intel's in the low bits, so the
 game's sums (the normals, the lights, the collision planes, the matrix stack) came out a little differently from the
@@ -84,130 +84,6 @@ static __inline __m128 PiiiRsqrtSS(__m128 a) { return _mm_move_ss(a, _mm_set_ss(
 #endif
 '''
 
-ASM = '''; The Pentium III's rcpss and rsqrtss for Authentic (jsrf_x86.exe): written by tools/piii_tables.py (see there).
-; tools/build_x86.py puts, in place of each rcpss and rsqrtss of Jet2's assembly, a call of these with the source's
-; dword at [esp+4]; each writes the value at [esp+8] (the low lane of the destination, kept there whole by the caller)
-; and keeps every register and the flags, as the instruction does. The special cases are x64/include/piii.h's.
-\t.686p
-\t.model flat
-\t.xmm
-
-PUBLIC _PiiiRcpInplace
-PUBLIC _PiiiRsqrtInplace
-
-.const
-piii_rcp LABEL WORD
-%s
-piii_rsqrt0 LABEL WORD
-%s
-piii_rsqrt1 LABEL WORD
-%s
-
-.code
-_PiiiRcpInplace PROC
-\tpushfd
-\tpush eax
-\tpush ecx
-\tpush edx
-\tmov eax, [esp+20]
-\tmov edx, eax
-\tand edx, 80000000h
-\tmov ecx, eax
-\tshr ecx, 23
-\tand ecx, 0FFh
-\tjz rcp_inf
-\tcmp ecx, 0FFh
-\tje rcp_special
-\tcmp ecx, 253
-\tjae rcp_zero
-\tand eax, 7FFFFFh
-\tshr eax, 12
-\tmovzx eax, word ptr piii_rcp[eax*2]
-\tshl eax, 8
-\tneg ecx
-\tadd ecx, 253
-\tshl ecx, 23
-\tor eax, ecx
-\tor eax, edx
-\tjmp rcp_done
-rcp_inf:
-\tlea eax, [edx+7F800000h]
-\tjmp rcp_done
-rcp_special:
-\ttest eax, 7FFFFFh
-\tjz rcp_zero
-\tor eax, 400000h
-\tjmp rcp_done
-rcp_zero:
-\tmov eax, edx
-rcp_done:
-\tmov [esp+24], eax
-\tpop edx
-\tpop ecx
-\tpop eax
-\tpopfd
-\tret
-_PiiiRcpInplace ENDP
-
-_PiiiRsqrtInplace PROC
-\tpushfd
-\tpush eax
-\tpush ecx
-\tpush edx
-\tmov eax, [esp+20]
-\tmov edx, eax
-\tand edx, 80000000h
-\tmov ecx, eax
-\tshr ecx, 23
-\tand ecx, 0FFh
-\tjz rsq_inf
-\tcmp ecx, 0FFh
-\tje rsq_special
-\ttest edx, edx
-\tjnz rsq_indefinite
-\tand eax, 7FFFFFh
-\tshr eax, 13
-\ttest ecx, 1
-\tjnz rsq_odd
-\tmovzx eax, word ptr piii_rsqrt0[eax*2]
-\tjmp rsq_exp
-rsq_odd:
-\tmovzx eax, word ptr piii_rsqrt1[eax*2]
-rsq_exp:
-\tshl eax, 8
-\tsub ecx, 7Fh
-\tsar ecx, 1
-\tneg ecx
-\tadd ecx, 7Eh
-\tshl ecx, 23
-\tor eax, ecx
-\tjmp rsq_done
-rsq_inf:
-\tlea eax, [edx+7F800000h]
-\tjmp rsq_done
-rsq_special:
-\ttest eax, 7FFFFFh
-\tjz rsq_infinity
-\tor eax, 400000h
-\tjmp rsq_done
-rsq_infinity:
-\txor eax, eax
-\ttest edx, edx
-\tjz rsq_done
-rsq_indefinite:
-\tmov eax, 0FFC00000h
-rsq_done:
-\tmov [esp+24], eax
-\tpop edx
-\tpop ecx
-\tpop eax
-\tpopfd
-\tret
-_PiiiRsqrtInplace ENDP
-
-end
-'''
-
 
 def main():
     c = lambda t: f'0x{t:04X}'
@@ -215,10 +91,7 @@ def main():
         ',\n'.join('\t' + r for r in rows(RCP, c, 16)),
         ',\n'.join('\t' + r for r in rows(RSQRT[0], c, 16)),
         ',\n'.join('\t' + r for r in rows(RSQRT[1], c, 16))), newline='\n')
-    a = lambda t: f'0{t:04X}h'
-    table = lambda values: '\n'.join('\tdw ' + r for r in rows(values, a, 16))
-    (ROOT / 'host/x86/piii.asm').write_text(ASM % (table(RCP), table(RSQRT[0]), table(RSQRT[1])), newline='\n')
-    print('wrote x64/include/piii.h and host/x86/piii.asm')
+    print('wrote x64/include/piii.h')
 
 
 if __name__ == '__main__':

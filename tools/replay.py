@@ -1,7 +1,7 @@
 """Play back a session the game recorded (logs\\session-*.jsrfinput beside jsrf.exe, every run's; host/inputlog.cpp).
 
     python tools/replay.py path\\to\\session-20261206-201500.jsrfinput
-    python tools/replay.py session.jsrfinput --exe jsrf_x86.exe     another executable than the recording's
+    python tools/replay.py session.jsrfinput --exe jsrf_test.exe    another executable than the recording's
 
 The recorded settings (jsrf.ini) and saves go into build/replay (jsrf.ini and save/ beside jsrf.exe are not touched),
 the recorded JSRF_ variables (the launcher's start, ...) are set again, and the game reads the pads from the file by

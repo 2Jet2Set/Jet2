@@ -47,7 +47,7 @@ def run(where, out, a):
     out.mkdir(parents=True)
     w, h = a.size.split('x')
     (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nfreelook={int(not a.nofreelook)}\nfarplane={a.draw}\nobjectdistance={a.objects}\nvisibilitylist={int(not a.novis)}\nnofog={int(a.nofog)}\nmsaa=1\nrenderer=d3d11\n'
-                                  + ('authentic=1\n' if a.authentic else '') + ('renderer=vulkan\n' if a.vulkan else '') + ('renderer=d3d12\n' if a.d3d12 else '') + ('dlaa=1\n' if a.dlaa else '')
+                                  + ('renderer=vulkan\n' if a.vulkan else '') + ('renderer=d3d12\n' if a.d3d12 else '') + ('dlaa=1\n' if a.dlaa else '')
                                   + ''.join(line + '\n' for line in a.set))
     if a.save:
         shutil.copytree(a.save, out / 'save')
@@ -127,8 +127,6 @@ def main():
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds, and one at the end')
     ap.add_argument('--full-shots', action='store_true', help='screenshots at the full size of the window, not half')
     ap.add_argument('--fast', action='store_true', help='as fast as the machine goes (the game clock decides the times)')
-    ap.add_argument('--classic', '--authentic', dest='authentic', action='store_true',
-                    help="the launcher's Classic mode: jsrf_x86.exe (unless --exe), 640x480, 4:3, 60 Hz")
     ap.add_argument('--sound', action='store_true', help='with sound (muted by default)')
     ap.add_argument('--no-auto', action='store_true', help='do not skip event scenes and text boxes')
     ap.add_argument('--logic', type=int, default=60, help='the tick rate: 60, 120, 240 or 480')
@@ -151,8 +149,6 @@ def main():
     ap.add_argument('--at', help='x,y,z,angle: the first player put there when play begins (the "player" line of a report)')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for the game (JSRF_DUMP=...)')
     a = ap.parse_args()
-    if a.authentic and a.exe == ROOT / 'jsrf.exe':
-        a.exe = ROOT / 'jsrf_x86.exe'
     a.exe = a.exe.resolve()
     a.out = a.out.resolve()   # the game runs in it: its settings and saves are named from there
 
