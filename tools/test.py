@@ -54,8 +54,9 @@ def run(where, out, a):
     else:
         (out / 'save').mkdir()
 
-    # no input log: the game writes one beside the exe for every run, which tests would fill
-    env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_INPUTLOG='0')
+    # no input log: the game writes one beside the exe for every run, which tests would fill. The background mode: the
+    # window opens behind the others and takes no focus and no input, so a test leaves the machine's user alone
+    env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_INPUTLOG='0', JSRF_BACKGROUND='1')
     env.setdefault('JSRF_DATA', str(ROOT / 'game'))
     for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_EXIT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
         env.pop(name, None)

@@ -92,7 +92,8 @@ def main():
                    JSRF_DATA=getattr(a, f'data{i}') or str(ROOT / 'game'),
                    JSRF_NET=f'{i},{a.players},{a.logic},{delay},{ports[i]},1,5000,500,1,1,{SECRET}',
                    JSRF_NET_PEERS=','.join(f'127.0.0.1:{p}' for p in ports[1:]) if i == 0 else f'127.0.0.1:{ports[0]}',
-                   JSRF_NET_NORELAUNCH='1', JSRF_HASHLOG=str(out / 'hash.txt'), JSRF_EXIT=f'{a.duration:g}')
+                   JSRF_NET_NORELAUNCH='1', JSRF_HASHLOG=str(out / 'hash.txt'), JSRF_EXIT=f'{a.duration:g}',
+                   JSRF_BACKGROUND='1')   # behind the other windows, taking no focus and no input
         for name in ('JSRF_START', 'JSRF_INPUT', 'JSRF_SHOT', 'JSRF_FAST', 'JSRF_AUTO', 'JSRF_MUTE'):
             env.pop(name, None)
         spray = (a.spray.split(',') + [''] * 4)[i]
