@@ -63,7 +63,8 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith('JSRF_') or k in ('JSRF_DATA', 'JSRF_LOCAL')}
     env.update(env_vars)
     env.pop('JSRF_INPUTLOG', None)
-    env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log))
+    # the background mode: behind the other windows, taking no focus and no input (the replay plays the log's)
+    env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log), JSRF_BACKGROUND='1')
     if a.muted:
         env['JSRF_MUTE'] = '1'
     exe = ROOT / (a.exe or exe)
