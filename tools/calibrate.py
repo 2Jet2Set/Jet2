@@ -35,8 +35,6 @@ def one(n, i, exe, extra):
 def main():
     exe = str(ROOT / 'jsrf.exe')
     counts = [int(a) for a in sys.argv[1:] if a.isdigit()] or [4, 8, 12, 16]
-    if '--authentic' in sys.argv:
-        exe = str(ROOT / 'jsrf_x86.exe')
     extra, rate = [], 60
     for k, a in enumerate(sys.argv):
         if a in ('--size', '--logic') and k + 1 < len(sys.argv):
