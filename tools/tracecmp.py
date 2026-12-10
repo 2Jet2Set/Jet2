@@ -1,9 +1,9 @@
 """tracecmp.py A/trace.txt B/trace.txt [...]: compares JSRF_TRACE traces (host/device.cpp) frame by frame against the first:
 the first frame where each field differs, and the largest distance between the positions in each second.
 
-    python tools/test.py 4,70,0 --authentic --env JSRF_TRACE=1 --input ... --out build/test/au
+    python tools/test.py 4,70,0 --env JSRF_TRACE=1 --input ... --out build/test/x60
     python tools/test.py 4,70,0 --logic 240 --env JSRF_TRACE=1 --input ... --out build/test/x240
-    python tools/tracecmp.py build/test/au/trace.txt build/test/x240/trace.txt"""
+    python tools/tracecmp.py build/test/x60/trace.txt build/test/x240/trace.txt"""
 import math
 import sys
 

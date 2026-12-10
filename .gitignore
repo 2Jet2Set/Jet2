@@ -14,8 +14,6 @@ __pycache__/
 *.iso
 /reports/
 /dump*.hlsl
-/jsrf_x86.exe
-/jsrf_x86.pdb
 /profile.txt
 texdump/
 /hd/
