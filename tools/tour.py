@@ -29,7 +29,12 @@ it is reached. The report (build/tour/report.txt) gives the share reached of eve
 the functions never entered, and every run that crashed, stopped drawing or did not end by itself, with its log.
 
 The game runs from --exe (default jsrf_wide.exe), which must have been linked with host/cover.cpp; the points are made
-again whenever the executable changes. A run of a set already done by the same executable is not run again: its hits
+again whenever the executable changes.
+
+On a Mac the game is built for it instead: python3 build.py --wide --target arm64-apple-macos14 --cover links
+jsrf_cover (the default --exe there), the game's units with clang's line coverage. Each run's counters go to its own
+cover.profraw (LLVM_PROFILE_FILE, in continuous mode: a run that crashes keeps them), and the report merges them
+(llvm-profdata) and reads the lines and functions reached with llvm-cov, Homebrew's LLVM, the build's own. A run of a set already done by the same executable is not run again: its hits
 are on disk (--fresh starts over).
 """
 import argparse, json, os, re, shutil, struct, subprocess, sys, time, importlib.util, random
@@ -38,6 +43,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+MAC = sys.platform == 'darwin'
+MAC_LLVM = Path('/opt/homebrew/opt/llvm/bin')
 OUT = ROOT / 'build' / 'tour'
 LLVM = None
 for root in (ROOT / '.local' / 'llvm' / 'bin', ROOT.parent / 'llvm' / 'bin'):
@@ -237,7 +244,9 @@ def args_for(exe, settings, folder, speed):
                   vulkan=False, d3d12=True, dlaa=False, set=[], save=settings.get('save'), duration=settings.get('duration', 30),
                   limit=settings.get('limit', 120), fast=False, no_auto=True, sound=False, input=settings.get('input', ''),
                   shots=0, full_shots=False, at=None, hand=False, exe=exe, timeout=settings.get('timeout', 240))
-    a.env = ['JSRF_AUTO=2', f'JSRF_FAST={speed}', f'JSRF_COVER={folder.parent.parent / "points.bin"}', f'JSRF_COVER_OUT={folder / "cover.hits"}'] + settings.get('env', [])
+    cover = [f'LLVM_PROFILE_FILE={folder / "cover%c.profraw"}'] if MAC else \
+            [f'JSRF_COVER={folder.parent.parent / "points.bin"}', f'JSRF_COVER_OUT={folder / "cover.hits"}']
+    a.env = ['JSRF_AUTO=2', f'JSRF_FAST={speed}', *cover] + settings.get('env', [])
     return a
 
 
@@ -262,34 +271,83 @@ def run_one(exe, out, group, name, where, settings, keep, speed):
 
 # ---- the report --------------------------------------------------------------------------------------------------
 
-def report(out, quiet=False):
+def mac_reached(out):
+    """On a Mac: (lines_of, entered, first) as reached() gives them, from the runs' profiles, merged."""
+    meta = json.loads((out / 'points.json').read_text())
+    raws = sorted(str(p) for p in out.glob('*/*/*.profraw') if p.stat().st_size)
+    lines_of, entered, first = {}, {}, {}
+    if not raws:
+        return lines_of, entered, first
+    (out / 'profraws.txt').write_text(''.join(r + '\n' for r in raws))
+    merged = out / 'merged.profdata'
+    # (a profile cut short by a run killed as it began is left out, and the rest merged)
+    subprocess.run([str(MAC_LLVM / 'llvm-profdata'), 'merge', '-sparse', '--failure-mode=all', '-f', str(out / 'profraws.txt'), '-o', str(merged)],
+                   capture_output=True, text=True, check=True)
+    lcov = subprocess.run([str(MAC_LLVM / 'llvm-cov'), 'export', '-format=lcov', '-skip-branches', meta['exe'], f'-instr-profile={merged}'],
+                          capture_output=True, text=True, errors='replace', check=True).stdout
+    src = str(ROOT / 'build' / 'src') + '/'
+    current, names = None, {}
+    for line in lcov.splitlines():
+        if line.startswith('SF:'):
+            path = line[3:]
+            current = path[len(src):] if path.startswith(src) else None
+        elif current is None:
+            continue
+        elif line.startswith('DA:'):
+            number, count = line[3:].split(',')[:2]
+            key = (current, int(number))
+            lines_of[key] = lines_of.get(key, False) or int(count) > 0
+        elif line.startswith('FN:'):
+            number, name = line[3:].split(',', 1)
+            first.setdefault(name, (current, int(number)))
+            entered.setdefault(name, False)
+        elif line.startswith('FNDA:'):
+            count, name = line[5:].split(',', 1)
+            entered[name] = entered.get(name, False) or int(count) > 0
+    # the names as C++ has them (a function of internal linkage is "file:name")
+    mangled = sorted(entered)
+    plain = subprocess.run([str(MAC_LLVM / 'llvm-cxxfilt')], input='\n'.join(n.rsplit(':', 1)[-1] for n in mangled),
+                           capture_output=True, text=True, errors='replace').stdout.splitlines()
+    rename = dict(zip(mangled, plain)) if len(plain) == len(mangled) else {}
+    entered = {rename.get(n, n): e for n, e in entered.items()}
+    first = {rename.get(n, n): f for n, f in first.items()}
+    return lines_of, entered, first
+
+
+def measure(out):
+    """What the runs reached: {(file, line): reached}, {function: entered}, {function: (file, its first line)}."""
+    if MAC:
+        return mac_reached(out)
     meta = json.loads((out / 'points.json').read_text())
     points = meta['points']
     hit = bytearray(len(points))
-    runs = []
     for hits in out.glob('*/*/cover.hits'):
         data = hits.read_bytes()
         if len(data) != len(points):
             continue
         hit = bytearray(a | b for a, b in zip(hit, data)) if any(data) else hit
-    for r in out.glob('*/*/result.json'):
-        runs.append(json.loads(r.read_text()))
     files, functions = meta['files'], meta['functions']
     lines_of = {}   # (file, line) -> reached
     for (f, line, fn), h in zip(points, hit):
-        key = (f, line)
+        key = (files[f], line)
         lines_of[key] = lines_of.get(key, False) or bool(h)
+    entered, first = {}, {}
+    for (f, line, fn), h in zip(points, hit):
+        name = functions[fn]
+        if name not in first:
+            first[name] = (files[f], line)
+        entered[name] = entered.get(name, False) or bool(h)
+    return lines_of, entered, first
+
+
+def report(out, quiet=False):
+    lines_of, entered, first = measure(out)
+    runs = [json.loads(r.read_text()) for r in out.glob('*/*/result.json')]
     per_file = {}
     for (f, line), h in lines_of.items():
-        t = per_file.setdefault(files[f], [0, 0])
+        t = per_file.setdefault(f, [0, 0])
         t[0] += h
         t[1] += 1
-    entered, seen_fn = {}, {}
-    first = {}
-    for (f, line, fn), h in zip(points, hit):
-        if fn not in first:
-            first[fn] = (files[f], line, bool(h))
-        entered[fn] = entered.get(fn, False) or bool(h)
     total = sum(t[1] for t in per_file.values())
     reached = sum(t[0] for t in per_file.values())
     fn_total = len(entered)
@@ -327,14 +385,18 @@ def report(out, quiet=False):
     by_file = {}
     for fn, e in entered.items():
         if not e:
-            f, line, _ = first[fn]
-            by_file.setdefault(f, []).append((line, functions[fn]))
+            f, line = first[fn]
+            by_file.setdefault(f, []).append((line, fn))
     for f in sorted(by_file):
         text.append(f'  {f}')
         for line, name in sorted(by_file[f]):
             text.append(f'    {line:6}  {name}')
     (out / 'report.txt').write_text('\n'.join(text) + '\n')
-    (out / 'reached.json').write_text(json.dumps({files[f]: sorted(l for (ff, l), h in lines_of.items() if ff == f and h) for f in range(len(files))}))
+    by_name = {}
+    for (f, line), h in lines_of.items():
+        if h:
+            by_name.setdefault(f, []).append(line)
+    (out / 'reached.json').write_text(json.dumps({f: sorted(l) for f, l in sorted(by_name.items())}))
     if not quiet:
         print('\n'.join(text[:3 + len(bad) + len(groups)]))
         print(f'report: {out / "report.txt"}')
@@ -344,7 +406,7 @@ def report(out, quiet=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('sets', nargs='*', help='flow, stages, scenes, menus, people, vs, monkey; report (no runs); none: all')
-    ap.add_argument('--exe', type=Path, default=ROOT / 'jsrf_wide.exe')
+    ap.add_argument('--exe', type=Path, default=ROOT / ('jsrf_cover' if MAC else 'jsrf_wide.exe'))
     ap.add_argument('--out', type=Path, default=OUT)
     ap.add_argument('--jobs', type=int, default=4, help='games at a time (default 4: four at four times the speed hold it; eight do not)')
     ap.add_argument('--speed', type=int, default=4, help='times the real speed each game runs at (JSRF_FAST=N; default 4: '
@@ -366,18 +428,22 @@ def main():
         (out / 'failed.txt').write_text(''.join(n + '\n' for n in names))
         print(f'{len(names)} failed runs: {out / "failed.txt"}')
         return
-    stamp = pe_info(exe)[0]
+    # which build the points are of: the PE header's link time; on a Mac, when the executable was written
+    stamp = int(exe.stat().st_mtime) if MAC else pe_info(exe)[0]
     if wanted != ['report'] and not a.list and (not (out / 'points.json').exists() or json.loads((out / 'points.json').read_text())['stamp'] != stamp):
-        print('points: reading the line records of', exe.with_suffix('.pdb').name)
+        print('points: reading the line records of', exe.name if MAC else exe.with_suffix('.pdb').name)
         if (out / 'points.json').exists():   # another build: the earlier runs' hits are of other points; kept aside
             old = out / f'before-{json.loads((out / "points.json").read_text())["stamp"]:08x}'
-            for g in order + ['points.json', 'points.bin', 'report.txt', 'reached.json']:
+            for g in order + ['points.json', 'points.bin', 'report.txt', 'reached.json', 'merged.profdata', 'profraws.txt']:
                 if (out / g).exists():
                     old.mkdir(exist_ok=True)
                     shutil.move(str(out / g), str(old / g))
             print('points: the earlier runs are in', old)
-        make_points(exe, out)
-        print(f'points: {len(json.loads((out / "points.json").read_text())["points"])}')
+        if MAC:   # (the executable has its own: llvm-cov reads them in the report)
+            (out / 'points.json').write_text(json.dumps({'stamp': stamp, 'exe': str(exe)}))
+        else:
+            make_points(exe, out)
+            print(f'points: {len(json.loads((out / "points.json").read_text())["points"])}')
     only = set(Path(a.only[1:]).read_text().split()) if a.only and a.only.startswith('@') else None
     if wanted == ['report']:
         report(out)
