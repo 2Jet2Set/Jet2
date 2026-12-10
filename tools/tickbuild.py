@@ -1,4 +1,4 @@
-"""tools/tickbuild.py: build.py --no-x86, one at a time (several sessions change the sources at once): waits for the
+"""tools/tickbuild.py: build.py, one at a time (several sessions change the sources at once): waits for the
 others' builds, then prints the units that failed with their first errors. A unit of someone else's may be among them."""
 import os
 import pathlib
@@ -24,7 +24,7 @@ try:
     errors = PORT / 'build' / 'errors.txt'
     if errors.exists():
         errors.unlink()
-    out = subprocess.run([sys.executable, str(PORT / 'build.py'), '--no-x86'], capture_output=True, text=True, cwd=PORT)
+    out = subprocess.run([sys.executable, str(PORT / 'build.py')], capture_output=True, text=True, cwd=PORT)
     print('\n'.join((out.stdout + out.stderr).splitlines()[-8:]))
     if errors.exists():
         print(errors.read_text(encoding='utf-8', errors='replace')[:6000])

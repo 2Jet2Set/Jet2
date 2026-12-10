@@ -1,7 +1,7 @@
 """Play back a session the game recorded (logs\\session-*.jsrfinput beside jsrf.exe, every run's; host/inputlog.cpp).
 
     python tools/replay.py path\\to\\session-20261206-201500.jsrfinput
-    python tools/replay.py session.jsrfinput --exe jsrf_x86.exe     another executable than the recording's
+    python tools/replay.py session.jsrfinput --exe jsrf_test.exe    another executable than the recording's
 
 The recorded settings (jsrf.ini) and saves go into build/replay (jsrf.ini and save/ beside jsrf.exe are not touched),
 the recorded JSRF_ variables (the launcher's start, ...) are set again, and the game reads the pads from the file by
@@ -63,7 +63,8 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith('JSRF_') or k in ('JSRF_DATA', 'JSRF_LOCAL')}
     env.update(env_vars)
     env.pop('JSRF_INPUTLOG', None)
-    env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log))
+    # the background mode: behind the other windows, taking no focus and no input (the replay plays the log's)
+    env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log), JSRF_BACKGROUND='1')
     if a.muted:
         env['JSRF_MUTE'] = '1'
     exe = ROOT / (a.exe or exe)
