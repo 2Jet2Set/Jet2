@@ -28,6 +28,7 @@ def main():
     ap.add_argument('--out', type=Path, default=ROOT / 'build' / 'replay')
     ap.add_argument('--muted', action='store_true')
     ap.add_argument('--fast', action='store_true', help='as fast as the machine goes, not in real time (JSRF_FAST)')
+    ap.add_argument('--handover', type=int, help='at this tick of the game the replay ends and the player plays on from there, at the real pace (JSRF_REPLAY_HANDOVER; with --fast it gets there fast)')
     a = ap.parse_args()
     log = a.log.resolve()
     out = a.out.resolve()
@@ -68,6 +69,9 @@ def main():
     env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log), JSRF_BACKGROUND='1')
     if a.muted:
         env['JSRF_MUTE'] = '1'
+    if a.handover:
+        env['JSRF_REPLAY_HANDOVER'] = str(a.handover)
+        env.pop('JSRF_BACKGROUND', None)   # the player takes over: the window in front, their pads and keys
     if a.fast:
         env['JSRF_FAST'] = '1'   # as fast as the machine goes: the game's ticks are the log's, the sound may fall behind
     exe = ROOT / (a.exe or exe)
