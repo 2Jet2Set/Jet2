@@ -211,7 +211,9 @@ def run_sets(out, only=None):
 
     menus = sets['menus'] = []
     for c, m in stage_missions(menus=True):
-        if m >= 94:
+        # (chapter 0's screen, 0,99, is not one the game goes to: nothing leads to chapter 0 there, and started cold, with
+        # the first start point of a mission that has none, its player was spawned from a null list)
+        if m >= 94 and c > 0:
             menus.append((f'between-{c}-{m}', f'{c},{m},0', dict(duration=40, limit=60, env=['JSRF_MONKEY=%d,menu' % (c * 100 + m)])))
     for c, m in stage_missions()[::4]:
         menus.append((f'pause-{c}-{m}', f'{c},{m},0', dict(duration=40, input='start@p2', env=['JSRF_MONKEY=%d,menu' % (c * 100 + m)])))
