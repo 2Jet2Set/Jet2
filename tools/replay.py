@@ -27,6 +27,7 @@ def main():
     ap.add_argument('--exe', help="the executable (default: the recording's)")
     ap.add_argument('--out', type=Path, default=ROOT / 'build' / 'replay')
     ap.add_argument('--muted', action='store_true')
+    ap.add_argument('--fast', action='store_true', help='as fast as the machine goes, not in real time (JSRF_FAST)')
     a = ap.parse_args()
     log = a.log.resolve()
     out = a.out.resolve()
@@ -67,6 +68,8 @@ def main():
     env.update(JSRF_INI=str(out / 'jsrf.ini'), JSRF_SAVE=str(out / 'save'), JSRF_REPLAY=str(log), JSRF_BACKGROUND='1')
     if a.muted:
         env['JSRF_MUTE'] = '1'
+    if a.fast:
+        env['JSRF_FAST'] = '1'   # as fast as the machine goes: the game's ticks are the log's, the sound may fall behind
     exe = ROOT / (a.exe or exe)
     print(f'replaying {log.name} ({version}) with {exe.name}; settings and saves in {out}')
     subprocess.run([str(exe)], cwd=ROOT, env=env)
