@@ -22,3 +22,4 @@ texdump/
 /dxil.dll
 /nvngx_dlss.dll
 /custom/
+dist/
