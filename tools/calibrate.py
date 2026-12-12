@@ -33,7 +33,7 @@ def one(n, i, exe, extra):
 
 
 def main():
-    exe = str(ROOT / 'jsrf.exe')
+    exe = str(ROOT / 'Jet2.exe')
     counts = [int(a) for a in sys.argv[1:] if a.isdigit()] or [4, 8, 12, 16]
     extra, rate = [], 60
     for k, a in enumerate(sys.argv):

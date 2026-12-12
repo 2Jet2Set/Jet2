@@ -30,7 +30,7 @@ for line in lines[1:]:
         continue
     parts = line.split()
     a = int(parts[0], 16)
-    named = [m for m in modules if m[0] <= a < m[0] + m[1] and m[2].lower() != 'jsrf.exe']
+    named = [m for m in modules if m[0] <= a < m[0] + m[1] and m[2].lower() not in ('jet2.exe', 'jsrf.exe')]
     if named:
         by[f'{named[0][2]}+{a - named[0][0]:x}' if len(sys.argv) > 3 else named[0][2]] += int(parts[1])
         continue

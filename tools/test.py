@@ -12,7 +12,7 @@
                                                select, 5 s of play; --slot 2 loads the second, --hand stops at the menu
 
 The game runs with its own settings (640x480 in a window, 60 Hz) and an empty save folder, in build/test, so neither
-jsrf.ini nor the saves beside jsrf.exe are touched. By default it:
+jsrf.ini nor the saves beside Jet2.exe are touched. By default it:
 
 - runs at the real speed (--fast runs as fast as the machine does, JSRF_FAST: quicker, but the sound and the
   streams then fall behind the game, and ADX's errors are ignored);
@@ -170,7 +170,7 @@ def main():
     ap.add_argument('--timeout', type=float, default=60, help='wall seconds before a run is stopped (default 60)')
     ap.add_argument('--jobs', type=int, help='runs at a time in a sweep (default 12 at 60 Hz, 2 above: what this machine keeps at a locked rate, 14 at 640x480 60 Hz and 2 at 1920x1080 240 Hz, tools/calibrate.py)')
     ap.add_argument('--character', type=int, default=0, help='the character of a sweep (0 Beat .. 6 Yoyo)')
-    ap.add_argument('--exe', type=Path, default=ROOT / 'jsrf.exe', help='another build of the game to run (the game files stay these)')
+    ap.add_argument('--exe', type=Path, default=ROOT / ('Jet2.exe' if os.name == 'nt' else 'Jet2'), help='another build of the game to run (the game files stay these)')
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/test)')
     ap.add_argument('--at', help='x,y,z,angle: the first player put there when play begins (the "player" line of a report)')
     ap.add_argument('--slot', type=int, default=1, help='load: the save to load, 1 the first in the menu')
