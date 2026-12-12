@@ -66,7 +66,7 @@ def main():
     ap.add_argument('--timeout', type=float, default=120)
     ap.add_argument('--sound', action='store_true')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for every copy')
-    ap.add_argument('--exe', type=Path, default=ROOT / 'jsrf.exe')
+    ap.add_argument('--exe', type=Path, default=ROOT / 'Jet2.exe')
     a = ap.parse_args()
 
     for i in range(4):   # the copies' folders of the last run (not OUT itself: a shell may stand in it)

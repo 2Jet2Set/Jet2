@@ -28,10 +28,10 @@ the first instruction of every line of the game's own source (from the executabl
 it is reached. The report (build/tour/report.txt) gives the share reached of every source file and of the whole,
 the functions never entered, and every run that crashed, stopped drawing or did not end by itself, with its log.
 
-The game runs from --exe (default jsrf_wide.exe), which must have been linked with host/cover.cpp; the points are made
+The game runs from --exe (default Jet2.exe), which must have been linked with host/cover.cpp; the points are made
 again whenever the executable changes.
 
-On a Mac the game is built for it instead: python3 build.py --wide --target arm64-apple-macos14 --cover links
+On a Mac the game is built for it instead: python3 build.py --cover links
 jsrf_cover (the default --exe there), the game's units with clang's line coverage. Each run's counters go to its own
 cover.profraw (LLVM_PROFILE_FILE, in continuous mode: a run that crashes keeps them), and the report merges them
 (llvm-profdata) and reads the lines and functions reached with llvm-cov, Homebrew's LLVM, the build's own. A run of a set already done by the same executable is not run again: its hits
@@ -408,7 +408,7 @@ def report(out, quiet=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('sets', nargs='*', help='flow, stages, scenes, menus, people, vs, monkey; report (no runs); none: all')
-    ap.add_argument('--exe', type=Path, default=ROOT / ('jsrf_cover' if MAC else 'jsrf_wide.exe'))
+    ap.add_argument('--exe', type=Path, default=ROOT / ('Jet2_cover' if MAC else 'Jet2.exe'))
     ap.add_argument('--out', type=Path, default=OUT)
     ap.add_argument('--jobs', type=int, default=4, help='games at a time (default 4: four at four times the speed hold it; eight do not)')
     ap.add_argument('--speed', type=int, default=4, help='times the real speed each game runs at (JSRF_FAST=N; default 4: '

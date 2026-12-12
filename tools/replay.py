@@ -1,9 +1,9 @@
-"""Play back a session the game recorded (logs\\session-*.jsrfinput beside jsrf.exe, every run's; host/inputlog.cpp).
+"""Play back a session the game recorded (logs\\session-*.jsrfinput beside Jet2.exe, every run's; host/inputlog.cpp).
 
     python tools/replay.py path\\to\\session-20261206-201500.jsrfinput
     python tools/replay.py session.jsrfinput --exe jsrf_test.exe    another executable than the recording's
 
-The recorded settings (jsrf.ini) and saves go into build/replay (jsrf.ini and save/ beside jsrf.exe are not touched),
+The recorded settings (jsrf.ini) and saves go into build/replay (jsrf.ini and save/ beside Jet2.exe are not touched),
 the recorded JSRF_ variables (the launcher's start, ...) are set again, and the game reads the pads from the file by
 tick, ignoring the real ones. jsrf.log says "replay: diverged at tick N" at the first checkpoint where the player is not
 where the recording had them, or "matched throughout".
@@ -34,7 +34,7 @@ def main():
     out = a.out.resolve()
     shutil.rmtree(out, ignore_errors=True)
     (out / 'save').mkdir(parents=True)
-    ini, env_vars, exe, version = [], {}, 'jsrf.exe', '?'
+    ini, env_vars, exe, version = [], {}, 'Jet2.exe', '?'
     with open(log, encoding='utf-8', errors='replace') as f:
         if not f.readline().startswith(('JET2 INPUT LOG', 'JET2PC INPUT LOG')):
             sys.exit(f'{log} is not an input log')
