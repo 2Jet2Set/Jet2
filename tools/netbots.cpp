@@ -548,7 +548,9 @@ void Receive(Bot & b, double now) {
 				uint32_t revision = r.u32();
 				r.u16();
 				uint16_t owner[PAINT_MARKS];
+				uint8_t gang[PAINT_MARKS];
 				r.bytes(owner, sizeof owner);
+				r.bytes(gang, sizeof gang);
 				if (!r.ok || revision < last) break;
 				last = revision;
 			}
@@ -578,6 +580,7 @@ void Receive(Bot & b, double now) {
 			for (; n > 0; n--) {
 				int slot = r.u8();
 				r.u16();
+				r.u8();   // the gang
 				std::string name = r.str();
 				if (!r.ok) break;
 				b.rosterBuilding[slot] = name;
@@ -807,6 +810,8 @@ void Tick(Bot & b, double now) {
 		w.u32(b.rosterHave);
 		w.u8(0);   // no graffiti chosen
 		PutChoice(w, Choice{});
+		w.u8(0);   // in no gang
+		w.u16(0), w.u8(0), w.u8(0), w.u16(0), w.u32(0);   // in no event
 		w.u8(0);   // no sprays
 		size_t n = std::min<size_t>(b.unsaid.size(), 2);
 		w.u8((uint8_t)n);
