@@ -16,6 +16,10 @@
 //                      heard is kept in --trails FILE, if given, so that they can skate at once the next time. Until
 //                      there is something to play they are not in play. A few more connections (--eyes, default 3)
 //                      watch the players from out of sight far below them, so that each is heard 30 times a second.
+//   --races FILE       and they race: a player who would be alone in a race of the online world (/race) gets --racers of
+//                      them (default 3) beside them, who leave to any other player who joins. FILE has runs of the
+//                      game's own racer, the one of its versus races, from each place on the line (tools/races.py
+//                      makes it); each bot skates one at its own pace.
 //   --record FILE      one bot watches a player (--follow NAME, else the first who is not a bot) and keeps everything
 //                      the server says of them, pose and all, in FILE until Ctrl-C (or --for). It stays out of sight
 //                      far below them.
@@ -122,7 +126,8 @@ std::string Lower(std::string s) {
 }
 
 // ---- options ----
-std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails;
+std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails, o_races;
+int o_racers = 3;   // --racers: how many of them race a player who would race alone
 int o_bots = 20, o_eyes = 3, o_place = -1, o_each = 0;
 std::vector<int> s_places;   // the online world's stages: the Garage and chapter 9's of the disc (--places)
 double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
@@ -337,6 +342,39 @@ void SaveTrails(const std::string & path) {
 	if (fclose(f) == 0) rename(temporary.c_str(), path.c_str());
 }
 
+// ---- the races: the game's own racer's runs, which tools/races.py makes (host/online.cpp, RaceRecord) ----
+struct Step { float at; uint8_t lap; uint16_t section; GhostState state; };
+struct Run { int race, grid; double finish, lapped; std::vector<Step> steps; };   // seconds from the start: the last lap's end, and the lap's before it
+std::vector<Run> s_runs;
+
+bool LoadRaces(const std::string & path) {
+	FILE * f = fopen(path.c_str(), "rb");
+	if (!f) return false;
+	char magic[4];
+	uint32_t words[5];   // 1, the race, the place on the line, the time, the steps
+	bool ok = true;
+	while (ok && fread(magic, 1, 4, f) == 4) {
+		ok = !memcmp(magic, "J2RR", 4) && fread(words, 4, 5, f) == 5 && words[0] == 1 && words[1] < sizeof RACES / sizeof *RACES && words[4] < 100000;
+		if (!ok) break;
+		Run run = { (int)words[1], (int)words[2] % 4, words[3] / 1000.0, 0, {} };
+		for (uint32_t i = 0; ok && i < words[4]; i++) {
+			Step step;
+			uint16_t size;
+			uint8_t bytes[STATE_MOST];
+			ok = fread(&step.at, 4, 1, f) == 1 && fread(&step.lap, 1, 1, f) == 1 && fread(&step.section, 2, 1, f) == 1 &&
+			     fread(&size, 2, 1, f) == 1 && size <= STATE_MOST && fread(bytes, 1, size, f) == size;
+			if (!ok) break;
+			Reader r{ bytes, size };
+			if (!GetState(r, step.state) || step.state.place < 0) continue;
+			if (step.lap == RACE_LAPS - 1 && !run.lapped) run.lapped = step.at;
+			run.steps.push_back(step);
+		}
+		if (ok && run.steps.size() > 1 && run.lapped > 0 && run.finish > run.lapped) s_runs.push_back(std::move(run));
+	}
+	fclose(f);
+	return ok && !s_runs.empty();
+}
+
 // ---- the bots ----
 std::set<int> s_ours;   // the slots the bots have: not players to circle or to record
 size_t s_sentBytes, s_gotBytes, s_gotStates;
@@ -366,6 +404,17 @@ struct Bot {
 	size_t at = 0;                  // where in it,
 	double offset = 0, until = 0;   // the trail's time is now less offset; out of play until then
 	GhostState mine = {};
+	// the event, as the server says it stands
+	int phase = 0, eventId = 0, race = 0;
+	double phaseEnds = 0;
+	std::vector<Racer> racers;
+	int wish = 0;                   // 1 in, 2 out
+	const Run * run = nullptr;      // the run it races,
+	double pace = 1;                // how fast,
+	double go = 0;                  // and from when
+	uint8_t lap = 0;
+	uint16_t section = 0;
+	uint32_t finished = 0;          // its time, once it is done
 };
 std::vector<Bot> s_bots;
 
@@ -592,13 +641,111 @@ void Receive(Bot & b, double now) {
 			}
 			break;
 		}
+		case EVENT: {
+			int phase = r.u8(), id = r.u16(), race = r.u8();
+			double until = now + r.u32() / 1000.0;
+			r.str();
+			std::vector<Racer> racers;
+			for (int n = r.u8(); n > 0 && r.ok; n--) {
+				Racer one;
+				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.time = r.u32();
+				racers.push_back(one);
+			}
+			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES)) break;
+			// (the least late of the packets says best when the phase ends)
+			if (phase == b.phase && id == b.eventId && phase != EVENT_PLAY) until = std::min(until, b.phaseEnds);
+			if (id != b.eventId) b.wish = 0, b.run = nullptr;
+			b.phase = phase, b.eventId = id, b.race = race, b.phaseEnds = until, b.racers = racers;
+			break;
+		}
 		default: break;   // (they ask for no painters' choices and no pictures, and have none to give)
 		}
 	}
 }
 
+// ---- racing ----
+// A player who would race alone has --racers of the bots to race: they join once nobody else has for a moment, and leave
+// to any player who does. Those who skate where players are to see them go last
+void Enter(double now) {
+	static int id;
+	static double alone;
+	const Bot * ear = nullptr;   // (what the server tells one it tells all)
+	for (const Bot & b : s_bots)
+		if (b.step == Bot::IN && b.phase == EVENT_GATHER && !ear) ear = &b;
+	if (!ear || s_runs.empty()) return;
+	int players = 0;
+	for (const Racer & racer : ear->racers) players += !s_ours.count(racer.slot);
+	if (ear->eventId != id || players != 1) id = ear->eventId, alone = now;
+	bool wanted = players == 1 && (now - alone > 3 || ear->phaseEnds - now < 2);
+	int in = 0;
+	for (Bot & b : s_bots) {
+		if (b.phase != EVENT_GATHER || b.eventId != id) continue;
+		if (b.step != Bot::IN) b.wish = 0;
+		if (b.wish == 1 && players != 1) b.wish = 2;
+		in += b.wish == 1;
+	}
+	for (int seen = 0; wanted && seen < 2; seen++)
+		for (size_t i = s_bots.size(); i-- > 0 && in < o_racers;) {
+			Bot & b = s_bots[i];
+			if (b.eye || b.step != Bot::IN || b.phase != EVENT_GATHER || b.eventId != id || b.wish == 1) continue;
+			bool watched = false;
+			for (auto & o : b.others) watched |= !s_ours.count(o.first) && now - o.second.first < 1.5;
+			if (watched && !seen) continue;
+			b.wish = 1;
+			in++;
+		}
+}
+
+// A bot in the race: its state from a run of the game's own racer, the same for all who see it. False: it is in none
+bool Race(Bot & b, double now) {
+	bool in = false, player = false;
+	int grid = 0;
+	for (const Racer & racer : b.racers) {
+		in |= racer.slot == b.slot;
+		player |= !s_ours.count(racer.slot);
+		grid += racer.slot < b.slot;   // the place on the line, as the games count it (HostNetEventGrid)
+	}
+	if (b.phase < EVENT_TRAVEL || !in || !player) {   // (the players have all left: so does it)
+		if (b.run) {
+			b.run = nullptr;
+			b.trail = 0;
+			b.until = now + 1;
+		}
+		return false;
+	}
+	if (!b.run) {
+		std::vector<const Run *> fit;
+		for (const Run & run : s_runs)
+			if (run.race == b.race && run.grid == grid % 4) fit.push_back(&run);
+		if (fit.empty()) return false;
+		b.run = fit[(size_t)(Random01() * fit.size()) % fit.size()];
+		b.pace = 0.93 + Random01() * 0.07;
+		b.lap = 0, b.section = 0, b.finished = 0;
+		b.go = 1e300;
+		Log("%s races %s from place %d, for %.1f s", b.name.c_str(), RACES[b.race].name, grid % 4, b.run->finish / b.pace);
+	}
+	if (b.phase == EVENT_COUNT) b.go = b.phaseEnds;
+	const std::vector<Step> & steps = b.run->steps;
+	double at = std::max(0.0, (now - b.go) * b.pace);
+	// after the line it skates on: the run's last lap again
+	double lap = b.run->finish - b.run->lapped, kept = at;
+	while (kept > steps.back().at) kept -= lap;
+	auto next = std::upper_bound(steps.begin(), steps.end(), (float)kept, [](float t, const Step & s) { return t < s.at; });
+	const Step & step = next == steps.begin() ? *next : *(next - 1);
+	b.mine = step.state;
+	b.mine.place = 9000 + RACES[b.race].mission;
+	b.mine.character = b.character;
+	b.mine.contact = 0;
+	if (b.phase == EVENT_PLAY && !b.finished) {
+		b.lap = step.lap, b.section = step.section;
+		if (at >= b.run->finish) b.lap = RACE_LAPS, b.finished = (uint32_t)(b.run->finish / b.pace * 1000);
+	}
+	return true;
+}
+
 // What the bot does this moment: its state
 void Move(Bot & b, double now) {
+	if (Race(b, now)) return;
 	GhostState & s = b.mine;
 	s.place = b.place;
 	if (!s_recording.empty()) {
@@ -811,7 +958,7 @@ void Tick(Bot & b, double now) {
 		w.u8(0);   // no graffiti chosen
 		PutChoice(w, Choice{});
 		w.u8(0);   // in no gang
-		w.u16(0), w.u8(0), w.u8(0), w.u16(0), w.u32(0);   // in no event
+		w.u16((uint16_t)b.eventId), w.u8((uint8_t)b.wish), w.u8(b.lap), w.u16(b.section), w.u32(b.finished);
 		w.u8(0);   // no sprays
 		size_t n = std::min<size_t>(b.unsaid.size(), 2);
 		w.u8((uint8_t)n);
@@ -854,7 +1001,7 @@ bool Lookup(const std::string & text) {
 int Usage() {
 	fprintf(stderr,
 	        "usage: netbots --server HOST[:PORT] [--key HEX] [--bots N | --each N [--places LIST]] [--name Bot] [--place N] [--follow NAME]\n"
-	        "               [--record FILE | --replay FILE [--stagger SECONDS]] [--trails FILE] [--eyes N] [--solid] [--same]\n"
+	        "               [--record FILE | --replay FILE [--stagger SECONDS]] [--trails FILE] [--races FILE [--racers N]] [--eyes N] [--solid] [--same]\n"
 	        "               [--chat SECONDS] [--ramp SECONDS] [--for SECONDS] [--seed TEXT]\n"
 	        "(the comment at the top of tools/netbots.cpp says what each does)\n");
 	return 2;
@@ -893,6 +1040,8 @@ int main(int argc, char ** argv) {
 		else if (option == "--stagger") o_stagger = atof(value.c_str());
 		else if (option == "--speed") {}   // (the bots go at the players' speed now)
 		else if (option == "--trails") o_trails = value;
+		else if (option == "--races") o_races = value;
+		else if (option == "--racers") o_racers = std::max(0, atoi(value.c_str()));
 		else if (option == "--least") o_least = std::max(0.5, atof(value.c_str()));
 		else if (option == "--eyes") o_eyes = std::max(0, std::min(8, atoi(value.c_str())));
 		else if (option == "--chat") o_chat = atof(value.c_str());
@@ -928,6 +1077,11 @@ int main(int argc, char ** argv) {
 	if (o_each > 0) o_bots = std::min<int>(MOST_PLAYERS - o_eyes, o_each * (int)s_places.size());
 	if (!o_trails.empty() && LoadTrails(o_trails)) Log("%zu trails, %.0f seconds of skating, from %s", s_trails.size(), s_kept, o_trails.c_str());
 
+	if (!o_races.empty()) {
+		if (!LoadRaces(o_races)) { fprintf(stderr, "netbots: %s has no races\n", o_races.c_str()); return 1; }
+		Log("%zu runs to race, from %s", s_runs.size(), o_races.c_str());
+	}
+
 	s_bots.resize(o_bots + o_eyes);
 	for (int i = 0; i < o_bots + o_eyes; i++) {
 		Bot & b = s_bots[i];
@@ -949,6 +1103,7 @@ int main(int argc, char ** argv) {
 	size_t sentWas = 0, gotWas = 0, statesWas = 0;
 	while (!s_stop && Now() < endAt) {
 		double now = Now();
+		Enter(now);
 		for (Bot & b : s_bots) Tick(b, now);
 		if (!o_trails.empty() && now >= saveAt) {
 			SaveTrails(o_trails);
