@@ -29,6 +29,9 @@ texdump/
 /dxcompiler.dll
 /logs/
 /dxil.dll
+/android.apk
+/android.key
+/Jet2-android.apk*
 /nvngx_dlss.dll
 /custom/
 dist/
