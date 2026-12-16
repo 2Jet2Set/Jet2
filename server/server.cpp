@@ -1,12 +1,12 @@
 // jet2-server: the online world. One program on one machine the internet can reach; every player's game connects to
-// it, and it is the world they share: who is where, what they say, and who sprayed which mark of every tag. It needs
-// none of the game's files.
+// it, and it is the world they share: who is where, what they say, and who sprayed which mark of every tag, and for which of
+// the three gangs (host/netwire.h). It needs none of the game's files.
 //
 //     jet2-server [--port 52277] [--name "Tokyo-to"] [--motd "text"] [--players 64] [--data jet2-world]
 //     jet2-server --command "who" [--data jet2-world]      (a command to the one running with that data folder)
 //
 // What it keeps, in the data folder: its key (server.key: a game may be told its public half to check it is talking
-// to this server), the world's graffiti (world.dat: who owns each mark, and each painter's choice of graffiti, saved
+// to this server), the world's graffiti (world.dat: who owns each mark, for which gang, and each painter's choice of graffiti, saved
 // every minute and when it stops), the pictures players drew (pictures/), and two lists it reads again every minute:
 // bans.txt (a painter's key or an address a line) and admins.txt (a painter's key a line; the log names each player's
 // key as they join). Its console takes commands (help lists them); so does the chat of an admin, as lines that begin
@@ -31,7 +31,9 @@ typedef int socklen_t;
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#ifdef __linux__
 #include <sys/random.h>
+#endif
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -84,6 +86,9 @@ static void Log(const char * format, ...) {
 static bool RandomBytes(void * out, size_t n) {
 #ifdef _WIN32
 	return BCryptGenRandom(nullptr, (PUCHAR)out, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0;
+#elif defined(__APPLE__)
+	arc4random_buf(out, n);   // (a Mac runs the tests' server: tools/nettest.py)
+	return true;
 #else
 	uint8_t * p = (uint8_t *)out;
 	while (n > 0) {
@@ -169,13 +174,14 @@ static void AddLine(const fs::path & path, const std::string & line) {
 struct Painter {
 	uint8_t key[16];
 	std::string name;
-	bool known;          // whether choice is theirs yet
-	Choice choice;
+	int gang;                    // the one they are in, or were when last here
+	bool known[GANGS + 1];       // in each gang (0: in none), whether their choice of graffiti is known yet,
+	Choice choice[GANGS + 1];    // and it: what they sprayed for a gang keeps its look when they join another
 	uint64_t seen;       // when they were last here (seconds since 1970)
 	int marks;           // how many marks of the world are theirs
 };
 static std::vector<Painter> s_painters(1);   // [0]: nobody
-struct Paint { uint16_t owner[PAINT_MARKS]; uint32_t revision; };
+struct Paint { uint16_t owner[PAINT_MARKS]; uint8_t gang[PAINT_MARKS]; uint32_t revision; };
 static Paint s_paint[PAINT_TAGS];
 static uint32_t s_paintRevision;
 static bool s_dirty;
@@ -211,25 +217,30 @@ static int NewPainter(const uint8_t key[16], const std::string & name) {
 
 static void Painted(int tag, int mark, int painter) {
 	uint16_t & owner = s_paint[tag].owner[mark];
-	if (owner == painter) return;
+	uint8_t & gang = s_paint[tag].gang[mark];
+	if (owner == painter && gang == s_painters[painter].gang) return;
 	if (owner && owner < s_painters.size()) s_painters[owner].marks--;
 	owner = (uint16_t)painter;
+	gang = (uint8_t)s_painters[painter].gang;
 	s_painters[painter].marks++;
 	s_paint[tag].revision = ++s_paintRevision;
 	s_dirty = true;
 }
 
-// world.dat: "J2W1", a version, the paint revision; each tag's revision and owners; the painters
+// world.dat: "J2W1", a version, the paint revision; each tag's revision, owners and gangs; the painters
+const uint32_t WORLD = 2;
+
 static void SaveWorld() {
 	std::vector<uint8_t> out;
 	auto put = [&](const void * p, size_t n) { out.insert(out.end(), (const uint8_t *)p, (const uint8_t *)p + n); };
 	auto u32 = [&](uint32_t v) { put(&v, 4); };
 	put("J2W1", 4);
-	u32(1);
+	u32(WORLD);
 	u32(s_paintRevision);
 	for (const Paint & p : s_paint) {
 		u32(p.revision);
 		put(p.owner, sizeof p.owner);
+		put(p.gang, sizeof p.gang);
 	}
 	u32((uint32_t)s_painters.size() - 1);
 	for (size_t id = 1; id < s_painters.size(); id++) {
@@ -238,11 +249,15 @@ static void SaveWorld() {
 		uint8_t n = (uint8_t)p.name.size();
 		put(&n, 1);
 		put(p.name.data(), n);
-		uint8_t known = p.known;
-		put(&known, 1);
-		put(&p.choice.custom, 1);
-		put(p.choice.tag, SIZES);
-		put(p.choice.hash, sizeof p.choice.hash);
+		uint8_t gang = (uint8_t)p.gang;
+		put(&gang, 1);
+		for (int g = 0; g <= GANGS; g++) {
+			uint8_t known = p.known[g];
+			put(&known, 1);
+			put(&p.choice[g].custom, 1);
+			put(p.choice[g].tag, SIZES);
+			put(p.choice[g].hash, sizeof p.choice[g].hash);
+		}
 		put(&p.seen, 8);
 	}
 	if (WriteFile(s_data / "world.dat", out.data(), out.size())) s_dirty = false;
@@ -255,11 +270,18 @@ static void LoadWorld() {
 	Reader r{ in.data(), in.size() };
 	char magic[4];
 	r.bytes(magic, 4);
-	if (memcmp(magic, "J2W1", 4) || r.u32() != 1) { Log("world.dat is not a world of this version: a new one is begun"); return; }
+	if (memcmp(magic, "J2W1", 4) || r.u32() != WORLD) {
+		std::error_code error;
+		fs::rename(s_data / "world.dat", s_data / "world.old", error);
+		Log("world.dat is not a world of this version: a new one is begun, and it is kept as world.old");
+		return;
+	}
 	s_paintRevision = r.u32();
 	for (Paint & p : s_paint) {
 		p.revision = r.u32();
 		r.bytes(p.owner, sizeof p.owner);
+		r.bytes(p.gang, sizeof p.gang);
+		for (uint8_t & gang : p.gang) gang = gang > GANGS ? 0 : gang;
 	}
 	uint32_t count = r.u32();
 	if (!r.ok || count > 65535) { Log("world.dat is damaged: a new world is begun"); memset(s_paint, 0, sizeof s_paint); s_paintRevision = 0; return; }
@@ -267,10 +289,13 @@ static void LoadWorld() {
 		Painter p = {};
 		r.bytes(p.key, 16);
 		p.name = r.str();
-		p.known = r.u8() != 0;
-		p.choice.custom = r.u8() & 31;
-		r.bytes(p.choice.tag, SIZES);
-		r.bytes(p.choice.hash, sizeof p.choice.hash);
+		p.gang = std::min<int>(r.u8(), GANGS);
+		for (int g = 0; g <= GANGS; g++) {
+			p.known[g] = r.u8() != 0;
+			p.choice[g].custom = r.u8() & 31;
+			r.bytes(p.choice[g].tag, SIZES);
+			r.bytes(p.choice[g].hash, sizeof p.choice[g].hash);
+		}
 		p.seen = r.u64();
 		s_painters.push_back(p);
 	}
@@ -326,9 +351,10 @@ static void SweepPictures() {
 	std::set<std::string> named;
 	for (size_t id = 1; id < s_painters.size(); id++) {
 		const Painter & p = s_painters[id];
-		if (!p.known || (!p.marks && !Online((int)id))) continue;
-		for (int size = 0; size < SIZES; size++)
-			if (p.choice.custom >> size & 1) named.insert(PicturePath(size, p.choice.hash[size]).filename().string());
+		if (!p.marks && !Online((int)id)) continue;
+		for (const Choice & choice : p.choice)
+			for (int size = 0; size < SIZES; size++)
+				if (choice.custom >> size & 1) named.insert(PicturePath(size, choice.hash[size]).filename().string());
 	}
 	std::error_code error;
 	for (auto & entry : fs::directory_iterator(s_data / "pictures", error)) {
@@ -368,9 +394,15 @@ struct Player {
 	uint32_t sprayed;            // the number of their last spray taken
 	uint16_t said;               // and of their last line
 	uint32_t paintHave, linesHave, rosterHave;
-	double sprays, sprayAt, lines, lineAt, pieces, pieceAt, choicesAsked, choiceAt;
+	double sprays, sprayAt, lines, lineAt, pieces, pieceAt, choicesAsked, choiceAt, gangs, gangAt;
 	double updated, piecesAsked;
 	uint32_t echo;               // the time of theirs they last sent
+	uint16_t eventId;            // the event these are of: whether they are in it,
+	bool racing;
+	uint8_t lap;                 // how far they have come in it
+	uint16_t section;
+	uint32_t finished;           // and their time, once they are done
+	double there;                // when they were last in its arena
 };
 static std::vector<Player> s_players;
 static uint32_t s_rosterRevision = 1;
@@ -474,30 +506,197 @@ static std::string FreeName(std::string name, const Player * self) {
 }
 
 static bool Allowed(double & count, double & at, double rate, double now) {
-	count = std::min(rate * 2, count + (now - at) * rate);
+	count = std::min(std::max(rate * 2, 2.0), count + (now - at) * rate);
 	at = now;
 	if (count < 1) return false;
 	count -= 1;
 	return true;
 }
 
+// ---- events (netwire.h) ----------------------------------------------------------------------------------------------
+static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; } s_event;
+
+static bool InEvent(const Player & p) { return s_event.phase != EVENT_NONE && p.racing && p.eventId == s_event.id; }
+
+static std::vector<Player *> Racers() {
+	std::vector<Player *> racers;
+	for (Player & p : s_players)
+		if (InEvent(p)) racers.push_back(&p);
+	std::stable_sort(racers.begin(), racers.end(), [](Player * a, Player * b) {
+		if (!a->finished != !b->finished) return a->finished != 0;
+		if (a->finished) return a->finished < b->finished;
+		if (a->lap != b->lap) return a->lap > b->lap;
+		return a->section > b->section;
+	});
+	return racers;
+}
+
+static std::string Clock(uint32_t ms) {
+	char text[32];
+	snprintf(text, sizeof text, "%u:%02u.%02u", ms / 60000, ms / 1000 % 60, ms / 10 % 100);
+	return text;
+}
+
+static void Phase(EventPhase phase, double seconds, double now) {
+	s_event.phase = phase;
+	s_event.until = now + seconds;
+}
+
+static std::string StartRace(const std::string & which, Player * by, double now) {
+	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
+	int race = which == "expo" ? 0 : which == "sewage" ? 1 : which.empty() ? s_event.id % 2 : -1;
+	if (race < 0) return "/race, /race expo or /race sewage.";
+	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
+	s_event.race = race;
+	s_event.by = by ? by->name : "The server";
+	s_event.byPainter = by ? by->painter : 0;
+	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
+	static const char * gather = getenv("JET2_GATHER");   // (a test: the seconds to join)
+	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
+	Say(1, "", s_event.by + " started a City Rush at " + RACES[race].name + ".");
+	return "";
+}
+
+static void EventTick(double now) {
+	if (s_event.phase == EVENT_NONE) return;
+	int place = 9000 + RACES[s_event.race].mission;
+	for (Player & p : s_players) {
+		if (!InEvent(p)) continue;
+		if (p.state.place == place && now - p.stated < 2) p.there = now;
+		// one who left the arena in the middle of it (or never came) is out
+		if (s_event.phase >= EVENT_COUNT && now - p.there > 3) p.racing = false;
+	}
+	std::vector<Player *> racers = Racers();
+	if (racers.empty()) {
+		Say(1, "", s_event.phase == EVENT_GATHER ? "The City Rush is off: nobody is in." : "The City Rush is over.");
+		s_event.phase = EVENT_NONE;
+		return;
+	}
+	bool all = true, done = true, any = false;
+	for (Player * p : racers) {
+		all &= p->there > 0 && now - p->there < 1;
+		done &= p->finished != 0;
+		any |= p->finished != 0;
+	}
+	switch (s_event.phase) {
+	case EVENT_GATHER:
+		if (now >= s_event.until) Phase(EVENT_TRAVEL, 40, now);
+		break;
+	case EVENT_TRAVEL:
+		if (!all && now < s_event.until) break;
+		for (Player * p : racers)
+			if (p->there == 0) p->racing = false;   // (they did not make it)
+		Phase(EVENT_COUNT, 6, now);
+		break;
+	case EVENT_COUNT:
+		if (now < s_event.until) break;
+		Phase(EVENT_PLAY, 480, now);
+		s_event.began = now;
+		s_event.one = false;
+		break;
+	case EVENT_PLAY:
+		if (any && !s_event.one) {   // the first is in: the others have a minute
+			s_event.one = true;
+			s_event.until = std::min(s_event.until, now + 60);
+		}
+		if (!done && now < s_event.until) break;
+		if (racers[0]->finished) Say(1, "", racers[0]->name + " won the City Rush in " + Clock(racers[0]->finished) + ".");
+		else Say(1, "", "Nobody finished the City Rush.");
+		Phase(EVENT_RESULTS, 10, now);
+		break;
+	case EVENT_RESULTS:
+		if (now >= s_event.until) s_event.phase = EVENT_NONE;
+		break;
+	default: break;
+	}
+}
+
+static void SendEvent(double now) {
+	static int quiet;   // (once it is over, that is said for a while, since a packet may be lost)
+	if (s_event.phase != EVENT_NONE) quiet = 0;
+	else if (++quiet > 50) return;
+	Writer w;
+	w.u8(s_event.phase);
+	w.u16(s_event.id);
+	w.u8((uint8_t)s_event.race);
+	w.u32((uint32_t)(std::max(0.0, s_event.until - now) * 1000));
+	w.str(s_event.by);
+	std::vector<Player *> racers = Racers();
+	w.u8((uint8_t)racers.size());
+	for (Player * p : racers) {
+		w.u8((uint8_t)p->slot);
+		w.u8((uint8_t)((p->there > 0 ? RACER_THERE : 0) | (p->finished ? RACER_DONE : 0)));
+		w.u8(p->lap);
+		w.u32(p->finished);
+	}
+	for (Player & p : s_players) Send(p, EVENT, w);
+}
+
+// What a game says of its player in the event: whether they are in (while there is time to join), and how they run
+static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section, uint32_t finished, double now) {
+	if (s_event.phase == EVENT_NONE || id != s_event.id) return;
+	if (s_event.phase == EVENT_GATHER) {
+		bool in = InEvent(p);
+		if (wish == 1 && !in) {
+			p.racing = true, p.eventId = id;
+			p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
+		} else if (wish == 2 && in) {
+			p.racing = false;
+		}
+	} else if (s_event.phase == EVENT_PLAY && InEvent(p) && !p.finished) {
+		p.lap = (uint8_t)std::min(lap, RACE_LAPS);
+		p.section = (uint16_t)section;
+		if (finished && lap >= RACE_LAPS) {
+			// the game's own time, which the way here does not slow; the server's when the two cannot both be right
+			uint32_t here = (uint32_t)((now - s_event.began) * 1000);
+			p.finished = finished <= here + 500 && finished + 3000 >= here ? finished : here;
+			if (!p.finished) p.finished = 1;
+			Say(1, "", p.name + " finished in " + Clock(p.finished) + ".");
+		}
+	}
+}
+
 // ---- commands: the console's, and an admin's in the chat -------------------------------------------------------------
 static std::string Command(const std::string & line, Player * by) {
 	std::string word = line.substr(0, line.find(' ')), rest = line.find(' ') == std::string::npos ? "" : line.substr(line.find(' ') + 1);
 	bool admin = !by || by->admin;
+	if (word == "war") {
+		// how much of the world each gang has; at the console, of each stage too
+		static const char * const stages[STAGES] = { "", "the Garage", "Shibuya Terminal", "Chuo Street", "Dogenzaka Hill", "Hikage Street",
+			"Rokkaku-dai Heights", "Sewage Facility", "Kibogaoka Hill", "Bottom point of Sewage Facility", "Fortified residential zone",
+			"99th Street", "Sky Dinosaurian Square", "Rokkaku Expo Stadium", "Highway Zero", "Skyscraper district" };
+		std::string list;
+		for (int stage = -1; stage < (by ? 0 : STAGES); stage++) {
+			Territory t = TerritoryOf(s_paint, stage);
+			if (!t.total) continue;
+			list += stage < 0 ? "The world:" : std::string("\n") + stages[stage] + ":";
+			for (int g = 1; g <= GANGS; g++) {
+				char text[64];
+				snprintf(text, sizeof text, "%s %s %.1f%%", g > 1 ? "," : "", GANG[g].name, 100.0 * t.marks[g] / t.total);
+				list += text;
+			}
+		}
+		return list;
+	}
+	if (word == "race") return StartRace(Lower(rest), by, Now());
+	if (word == "cancel" && s_event.phase != EVENT_NONE && (admin || by->painter == s_event.byPainter)) {
+		s_event.phase = EVENT_NONE;
+		Say(1, "", "The City Rush was called off.");
+		return "";
+	}
 	if (word == "who" || word == "list") {
 		std::string list = std::to_string(s_players.size()) + " of " + std::to_string(s_most) + " here:";
 		for (Player & p : s_players) {
 			list += " " + p.name;
-			if (!by) list += " (" + std::to_string(p.slot) + ", " + IpText(p.address) + ", " + Hex(s_painters[p.painter].key, 16) + ")";
+			if (!by) list += " (" + std::to_string(p.slot) + ", " + GANG[s_painters[p.painter].gang].name + ", " + IpText(p.address) + ", " + Hex(s_painters[p.painter].key, 16) + ")";
 			list += ",";
 		}
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/who lists the players here." : "Only an admin can do that. /who lists the players here.";
+	if (!admin) return word == "help" ? "/race starts a race (/race expo, /race sewage), /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
 	if (word == "help")
-		return "who, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
+		return "who, war, race [expo|sewage], cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
 		       "save" + std::string(by ? "" : ", stop");
 	if (word == "kick" && rest.size() > 1 && rest.back() == '*') {
 		// kick NAME*: everyone whose name begins so (netbots' bots: kick Bot*)
@@ -736,6 +935,7 @@ static void Join(Pending & pending, Reader & r, double now) {
 	p.heard = p.joined = p.second = now;
 	p.state.place = -1;
 	p.sprayAt = p.lineAt = p.pieceAt = p.choiceAt = now;
+	p.gangs = 2, p.gangAt = now;
 	p.linesHave = s_lineNumber;   // (the lines said before they came are not theirs)
 	s_painters[painter].name = p.name;
 	s_painters[painter].seen = (uint64_t)time(nullptr);
@@ -755,6 +955,11 @@ static void Accept(Player & p) {
 	w.str(s_name.substr(0, 32));
 	w.str(s_motd.substr(0, 200));
 	w.str(p.name);
+	// the gang they were in and their graffiti for it, which their game equips unless they pick another gang
+	const Painter & painter = s_painters[p.painter];
+	w.u8((uint8_t)painter.gang);
+	w.u8(painter.known[painter.gang] ? 1 : 0);
+	PutChoice(w, painter.choice[painter.gang]);
 	Send(p, ACCEPT, w);
 }
 
@@ -816,11 +1021,12 @@ static void AskPieces(Player & p, double now) {
 	if (now - p.piecesAsked < 0.1) return;
 	p.piecesAsked = now;
 	const Painter & painter = s_painters[p.painter];
-	if (!painter.known) return;
+	if (!painter.known[painter.gang]) return;
+	const Choice & choice = painter.choice[painter.gang];
 	int budget = 12;
 	for (int size = 0; size < SIZES && budget > 0; size++) {
-		if (!(painter.choice.custom >> size & 1)) continue;
-		uint64_t hash = painter.choice.hash[size];
+		if (!(choice.custom >> size & 1)) continue;
+		uint64_t hash = choice.hash[size];
 		Picture * picture = FindPicture(size, hash, true);
 		if (picture && picture->whole) continue;
 		if (!picture) {
@@ -862,15 +1068,27 @@ static void Status(Player & p, Reader & r, double now) {
 	bool chosen = r.u8() != 0;
 	Choice choice;
 	GetChoice(r, choice);
-	if (!r.ok) return;
+	int gang = r.u8();
+	uint16_t eventId = r.u16();
+	int wish = r.u8(), lap = r.u8(), section = r.u16();
+	uint32_t finished = r.u32();
+	if (!r.ok || gang > GANGS) return;
+	EventStatus(p, eventId, wish, lap, section, finished, now);
 	p.paintHave = paintHave <= s_paintRevision ? paintHave : 0;
 	p.linesHave = linesHave <= s_lineNumber ? linesHave : s_lineNumber;
 	p.rosterHave = rosterHave;
 	if (chosen) {
 		Painter & painter = s_painters[p.painter];
-		if (!painter.known || memcmp(&painter.choice, &choice, sizeof choice)) s_dirty = true;
-		painter.known = true;
-		painter.choice = choice;
+		if (gang != painter.gang) {
+			// (their sprays below are for this gang; what they sprayed before stays the other's)
+			painter.gang = gang;
+			s_rosterRevision++;
+			if (Allowed(p.gangs, p.gangAt, 0.2, now))
+				Say(1, "", p.name + (gang ? std::string(" joined ") + GANG[gang].the + "." : " left their gang."));
+		}
+		if (!painter.known[gang] || memcmp(&painter.choice[gang], &choice, sizeof choice)) s_dirty = true;
+		painter.known[gang] = true;
+		painter.choice[gang] = choice;
 	}
 	// their sprays, in the order they made them: each once, and no faster than a player sprays
 	for (int n = r.u8(); n > 0; n--) {
@@ -963,11 +1181,13 @@ static void Receive(double now) {
 			w.u8(0);
 			int n = 0;
 			for (int count = std::min<int>(r.u8(), 24); count > 0; count--) {
-				int id = r.u16();
+				uint32_t owner = r.u32();
+				size_t id = owner / OWNER_GANGS;
+				int gang = (int)(owner % OWNER_GANGS);
 				if (!r.ok) break;
-				if (id <= 0 || id >= (int)s_painters.size() || !s_painters[id].known) continue;
-				w.u16((uint16_t)id);
-				PutChoice(w, s_painters[id].choice);
+				if (!id || id >= s_painters.size() || !s_painters[id].known[gang]) continue;
+				w.u32(owner);
+				PutChoice(w, s_painters[id].choice[gang]);
 				n++;
 			}
 			w.data[0] = (uint8_t)n;
@@ -1044,12 +1264,13 @@ static void SendUpdates(double now) {
 			std::sort(changed.begin(), changed.end(), [](int a, int b) { return s_paint[a].revision < s_paint[b].revision; });
 			Writer w;
 			w.u32(to.paintHave);
-			size_t n = std::min(changed.size(), (MAX_BODY - 5) / (4 + 2 + 2 * PAINT_MARKS));
+			size_t n = std::min(changed.size(), (MAX_BODY - 5) / (4 + 2 + 3 * PAINT_MARKS));
 			w.u8((uint8_t)n);
 			for (size_t i = 0; i < n; i++) {
 				w.u32(s_paint[changed[i]].revision);
 				w.u16((uint16_t)changed[i]);
 				w.bytes(s_paint[changed[i]].owner, sizeof s_paint[0].owner);
+				w.bytes(s_paint[changed[i]].gang, sizeof s_paint[0].gang);
 			}
 			Send(to, PAINT, w);
 		}
@@ -1078,6 +1299,7 @@ static void SendUpdates(double now) {
 				Writer one;
 				one.u8((uint8_t)p.slot);
 				one.u16((uint16_t)(p.painter | (p.bot ? 0x8000 : 0)));   // (painters stay below 0x8000)
+				one.u8((uint8_t)s_painters[p.painter].gang);
 				one.str(p.name);
 				if (one.size > parts.back().room() - 8) parts.emplace_back();
 				parts.back().bytes(one.data, one.size);
@@ -1089,7 +1311,7 @@ static void SendUpdates(double now) {
 				w.u8((uint8_t)parts.size());
 				int n = 0;
 				Reader count{ parts[i].data, parts[i].size };
-				while (count.left) { count.u8(); count.u16(); count.str(); n++; }
+				while (count.left) { count.u8(); count.u16(); count.u8(); count.str(); n++; }
 				w.u8((uint8_t)n);
 				w.bytes(parts[i].data, parts[i].size);
 				Send(to, ROSTER, w);
@@ -1171,7 +1393,7 @@ int main(int argc, char ** argv) {
 #endif
 	Log("\"%s\" on UDP port %d, %d players at most; its key: %s", s_name.c_str(), s_port, s_most, Hex(s_lastingPublic, 32).c_str());
 
-	double nextState = 0, nextUpdate = 0, nextSecond = 0, nextSave = Now() + 60;
+	double nextEvent = 0, nextState = 0, nextUpdate = 0, nextSecond = 0, nextSave = Now() + 60;
 	unsigned tick = 0;
 	while (!s_stop) {
 		double now = Now();
@@ -1179,7 +1401,8 @@ int main(int argc, char ** argv) {
 		fd_set set;
 		FD_ZERO(&set);
 		FD_SET(s_socket, &set);
-		timeval timeout = { 0, (long)(std::min(wait, 0.05) * 1e6) };
+		timeval timeout = {};
+		timeout.tv_usec = (int)(std::min(wait, 0.05) * 1e6);
 		select((int)s_socket + 1, &set, nullptr, nullptr, &timeout);
 		now = Now();
 		if (FD_ISSET(s_socket, &set)) Receive(now);
@@ -1201,6 +1424,11 @@ int main(int argc, char ** argv) {
 		if (now >= nextState) {
 			nextState = std::max(nextState + 1.0 / 30, now - 0.1);
 			SendStates(tick++);
+		}
+		if (now >= nextEvent) {
+			nextEvent = now + 0.1;
+			EventTick(now);
+			SendEvent(now);
 		}
 		if (now >= nextUpdate) {
 			nextUpdate = std::max(nextUpdate + 0.2, now - 0.5);

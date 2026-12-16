@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build' / 'nettest'
 SECRET = '0123456789abcdef'
+EXE = '.exe' if sys.platform == 'win32' else ''
 
 
 def roam_presses(spray=False):
@@ -58,7 +59,8 @@ def main():
     ap.add_argument('--spray', default='', help="with --roam: the graffiti. A number for each copy, with commas: the seconds "
                     "between the marks its player is put at and sprays (JSRF_NET_SPRAY; 0: the player watches, put at "
                     "the mark another sprayed last; empty: neither). --envN JSRF_NET_TAGS=n,n,n,n,n gives a copy's "
-                    "player other graffiti than a new game's, and JSRF_NET_CUSTOM=1 sends it as a drawing is sent")
+                    "player other graffiti than a new game's, and so a gang (24,52,77,90,124 Poison Jam, 13,32,65,88,117 "
+                    "the Immortals, 19,47,74,89,119 the Noise Tanks), and JSRF_NET_CUSTOM=1 sends it as a drawing is sent")
     ap.add_argument('--shots', type=float, default=0, help='a screenshot every N seconds on every copy')
     ap.add_argument('--lag', type=float, default=0, help='milliseconds every packet is late by')
     ap.add_argument('--jitter', type=float, default=0, help='milliseconds more, at random')
@@ -66,7 +68,7 @@ def main():
     ap.add_argument('--timeout', type=float, default=120)
     ap.add_argument('--sound', action='store_true')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for every copy')
-    ap.add_argument('--exe', type=Path, default=ROOT / 'Jet2.exe')
+    ap.add_argument('--exe', type=Path, default=ROOT / f'Jet2{EXE}')
     a = ap.parse_args()
 
     for i in range(4):   # the copies' folders of the last run (not OUT itself: a shell may stand in it)
@@ -76,8 +78,13 @@ def main():
     if a.roam:
         shutil.rmtree(OUT / 'world', ignore_errors=True)
         OUT.mkdir(parents=True, exist_ok=True)
+        server_exe = ROOT / 'jet2-server.exe'
+        if not EXE:   # (build.py makes the server on Windows alone)
+            server_exe = OUT / 'jet2-server'
+            subprocess.run(['c++', '-O2', '-std=c++17', '-o', str(server_exe), str(ROOT / 'server' / 'server.cpp'),
+                            str(ROOT / 'host' / 'monocypher.cpp'), '-lpthread'], check=True)
         server_log = open(OUT / 'server.txt', 'w')
-        server = subprocess.Popen([str(ROOT / 'jet2-server.exe'), '--port', '52290', '--name', 'Test world', '--data', str(OUT / 'world')],
+        server = subprocess.Popen([str(server_exe), '--port', '52290', '--name', 'Test world', '--data', str(OUT / 'world')],
                                   stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT)
     delay = a.delay or 2 * a.logic // 60
     procs = []
