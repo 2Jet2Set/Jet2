@@ -85,7 +85,7 @@ def main():
         out = OUT / f'p{i}'
         (out / 'save').mkdir(parents=True)
         w, h = getattr(a, f'size{i}').split('x')
-        (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\nrenderer=d3d11\n'
+        (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\n'
                                       + (f'server=127.0.0.1:52290\nname=Player {i + 1}\n' if a.roam else '')
                                       + ''.join(l + '\n' for l in getattr(a, f'set{i}')))
         env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'),

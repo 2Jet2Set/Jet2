@@ -1,5 +1,5 @@
 """Compiles the game's units of build/src for Windows x64 with clang, syntax only, with every pointer a native one of
-64 bits (x64/wide/ptr32.h in place of x64/include/ptr32.h), and counts what the compiler says of it: a cast between a
+64 bits (x64/include/ptr32.h), and counts what the compiler says of it: a cast between a
 pointer and a smaller integer, a 32-bit integer whose address is taken for a pointer's, a mismatch of pointer types.
 Each is a place where the game keeps a pointer in 32 bits.
 
@@ -17,7 +17,7 @@ os.chdir(PORT)
 import build
 env = build.msvc_env()
 include = [p for p in env['INCLUDE'].split(';') if p and not re.search(r'[\\/](um|shared|winrt|cppwinrt)[\\/]?$', p)]
-cl_env = dict(env, INCLUDE=';'.join([str(PORT / 'x64/wide'), str(build.X64_FUNCS / 'include')] + include + [str(build.XDK64)]))
+cl_env = dict(env, INCLUDE=';'.join([str(build.X64_FUNCS / 'include')] + include + [str(build.XDK64)]))
 COMPILER = json.loads((build.JET2 / 'config/project.json').read_text())['compiler']
 units = sorted(u for u in build.SHADOW.rglob('*') if u.suffix in ('.cpp', '.c') and u.relative_to(build.SHADOW).as_posix().startswith(build.UNITS))
 out = PORT / 'build/wide'; out.mkdir(exist_ok=True)

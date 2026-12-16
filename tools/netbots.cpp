@@ -26,7 +26,10 @@
 // character that was recorded, not a random one), --chat SECONDS (each bot says a line about that often), --ramp
 // SECONDS (between one bot's joining and the next's, default 0.2; the server answers no more than 8 at once from one
 // address), --for SECONDS (then they leave), --seed TEXT (bots of another seed are other painters to the server),
-// --place N (the stage, chapter * 1000 + mission, the bots and eyes begin in, instead of the server's choice).
+// --place N (the stage, chapter * 1000 + mission, the bots and eyes begin in, instead of the server's choice),
+// --each N (N bots in each stage of the world, each skating only what was skated there and out of play until somebody
+// has; --bots is then N times the stages), --places LIST (the stages, as 9000,9010,...: by default the Garage and
+// chapter 9's 10 to 75 by fives, the world's of the disc). An eye with nobody to watch looks from stage to stage.
 //
 // The bots are the same painters each time for the same --seed and --name, so the server's world does not fill with
 // painters who came once. Ctrl-C makes them leave as a game does (BYE), so the server lets them go at once; a bot
@@ -120,7 +123,8 @@ std::string Lower(std::string s) {
 
 // ---- options ----
 std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails;
-int o_bots = 20, o_eyes = 3, o_place = -1;
+int o_bots = 20, o_eyes = 3, o_place = -1, o_each = 0;
+std::vector<int> s_places;   // the online world's stages: the Garage and chapter 9's of the disc (--places)
 double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
 double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1, o_grid = 0;
 bool s_gridSet;
@@ -187,8 +191,11 @@ struct Trail { uint64_t id; int place; std::vector<Recorded> states; };
 std::deque<Trail> s_trails;                         // the oldest first
 uint64_t s_trailIds = 1;
 std::map<int, uint64_t> s_trailOf;                  // a player's slot: the trail being made of them
-const double KEEP = 30 * 60, LONGEST = 5 * 60;      // seconds of skating kept in all, and in one trail
-double s_kept;
+const double KEEP = 30 * 60, LONGEST = 5 * 60;      // seconds of skating kept of each stage, and in one trail
+double s_kept;                                      // in all
+std::map<int, double> s_keptAt;                     // of each stage
+
+void Kept(int place, double seconds) { s_kept += seconds, s_keptAt[place] += seconds; }
 
 double Length(const Trail & t) { return t.states.back().at - t.states.front().at; }
 
@@ -242,7 +249,7 @@ void Hear(int slot, const GhostState & state, double now) {
 		if (Trail * t = made != s_trailOf.end() ? FindTrail(made->second) : nullptr) {
 			double was = Length(*t);
 			while (t->states.size() > 1 && t->states.back().at > still.since) t->states.pop_back();
-			s_kept -= was - Length(*t);
+			Kept(t->place, Length(*t) - was);
 			s_trailOf.erase(made);
 		}
 		return;
@@ -251,16 +258,20 @@ void Hear(int slot, const GhostState & state, double now) {
 		const Recorded & last = t->states.back();
 		if (now - last.at < 1.0 / 45) return;   // (the same state, heard by another bot)
 		if (now - last.at < 1.0 && state.place == t->place && Distance(state.position, last.state.position) < 10 + 400 * (now - last.at) && Length(*t) < LONGEST) {
-			s_kept += now - last.at;
+			Kept(t->place, now - last.at);
 			t->states.push_back({ now, state });
 			return;
 		}
 	}
 	s_trails.push_back({ s_trailIds++, state.place, { { now, state } } });
 	s_trailOf[slot] = s_trails.back().id;
-	while (s_kept > KEEP && s_trails.size() > 1) {
-		s_kept -= Length(s_trails.front());
-		s_trails.pop_front();
+	// a stage's oldest skating goes when it has more than KEEP: the Garage, where everybody begins, does not push
+	// the other stages' out
+	while (s_keptAt[state.place] > KEEP) {
+		auto oldest = std::find_if(s_trails.begin(), s_trails.end(), [&](const Trail & t) { return t.place == state.place; });
+		if (oldest == s_trails.end() || oldest->id == s_trails.back().id) break;
+		Kept(oldest->place, -Length(*oldest));
+		s_trails.erase(oldest);
 	}
 }
 
@@ -290,7 +301,7 @@ bool LoadTrails(const std::string & path) {
 		Split(t, parts);
 		for (Trail & part : parts) {
 			part.id = s_trailIds++;
-			s_kept += Length(part);
+			Kept(part.place, Length(part));
 			s_trails.push_back(std::move(part));
 		}
 	}
@@ -348,6 +359,9 @@ struct Bot {
 	std::map<int, std::string> roster, rosterBuilding;   // slot: name
 	std::map<int, std::pair<double, GhostState>> others;   // slot: the last state heard
 	bool eye = false;               // one that watches a player from out of sight
+	int home = -1;                  // --each: the stage it skates in
+	size_t hop = 0;                 // an eye: the stage of s_places it looks in next
+	double hopAt = 0;               // and when, if it has found nobody to watch
 	uint64_t trail = 0;             // the trail it plays,
 	size_t at = 0;                  // where in it,
 	double offset = 0, until = 0;   // the trail's time is now less offset; out of play until then
@@ -480,6 +494,8 @@ void Receive(Bot & b, double now) {
 			b.slot = slot, b.painter = painter;
 			if (PlainText(name, NAME_MAX)) b.name = name;
 			b.place = o_place >= 0 ? o_place : start;
+			if (b.home >= 0) b.place = b.home;
+			b.hopAt = now + 1.5;
 			if (!s_recording.empty()) b.place = s_recording.front().state.place;
 			b.step = Bot::IN;
 			b.character = (int)(Random01() * 24);
@@ -625,12 +641,25 @@ void Move(Bot & b, double now) {
 	if (s_recordFile || b.eye) {
 		// the recorder, an eye: under the one it watches, out of sight and nearer them than anybody
 		int target = Target(b, now);
+		if (b.eye) {
+			// the server sends a player only the others of their stage: an eye with nobody to watch, or watching
+			// one another eye watches, looks in the next stage every second and a half
+			for (Bot & o : s_bots)
+				if (&o == &b) break;
+				else if (target && o.eye && o.place == b.place && Target(o, now) == target) target = 0;
+			if (target) b.hopAt = now + 1.5;
+			else if (now >= b.hopAt && !s_places.empty()) {
+				b.place = s.place = s_places[b.hop++ % s_places.size()];
+				b.others.clear();
+				b.hopAt = now + 1.5;
+			}
+		}
 		if (target) {
 			const GhostState & them = b.others[target].second;
 			for (int a = 0; a < 3; a++) s.position[a] = them.position[a];
 			s.place = them.place;
 		}
-		s.position[1] = (target ? b.others[target].second.position[1] : 0) - 1000;
+		s.position[1] = target ? b.others[target].second.position[1] - 1000 : -20000;
 		s.bones = 0;
 		s.contact = 0;
 		memset(s.move, 0, sizeof s.move);
@@ -691,8 +720,9 @@ void Move(Bot & b, double now) {
 		std::vector<Trail *> fit;
 		double total = 0;
 		for (Trail & c : s_trails)
-			if (Length(c) >= o_least && (places.empty() || places.count(c.place))) fit.push_back(&c), total += Length(c);
-		if (fit.empty())
+			if (Length(c) >= o_least && (b.home >= 0 ? c.place == b.home : places.empty() || places.count(c.place)))
+				fit.push_back(&c), total += Length(c);
+		if (fit.empty() && b.home < 0)
 			for (Trail & c : s_trails)
 				if (Length(c) >= o_least) fit.push_back(&c), total += Length(c);
 		for (int tries = 0; tries < 60 && !fit.empty(); tries++) {
@@ -818,7 +848,7 @@ bool Lookup(const std::string & text) {
 
 int Usage() {
 	fprintf(stderr,
-	        "usage: netbots --server HOST[:PORT] [--key HEX] [--bots N] [--name Bot] [--place N] [--follow NAME]\n"
+	        "usage: netbots --server HOST[:PORT] [--key HEX] [--bots N | --each N [--places LIST]] [--name Bot] [--place N] [--follow NAME]\n"
 	        "               [--record FILE | --replay FILE [--stagger SECONDS]] [--trails FILE] [--eyes N] [--solid] [--same]\n"
 	        "               [--chat SECONDS] [--ramp SECONDS] [--for SECONDS] [--seed TEXT]\n"
 	        "(the comment at the top of tools/netbots.cpp says what each does)\n");
@@ -841,6 +871,17 @@ int main(int argc, char ** argv) {
 		else if (option == "--name") o_name = value;
 		else if (option == "--seed") o_seed = value;
 		else if (option == "--place") o_place = atoi(value.c_str());
+		else if (option == "--each") o_each = std::max(1, atoi(value.c_str()));
+		else if (option == "--places") {
+			s_places.clear();
+			for (const char * at = value.c_str(); *at;) {
+				char * end;
+				long place = strtol(at, &end, 10);
+				if (end == at) return Usage();
+				s_places.push_back((int)place);
+				at = *end == ',' ? end + 1 : end;
+			}
+		}
 		else if (option == "--follow") o_follow = value;
 		else if (option == "--record") o_record = value;
 		else if (option == "--replay") o_replay = value;
@@ -875,6 +916,11 @@ int main(int argc, char ** argv) {
 	signal(SIGINT, Stop);
 	signal(SIGTERM, Stop);
 	if (!o_replay.empty() || o_grid > 0) o_eyes = 0;
+	if (s_places.empty()) {
+		s_places.push_back(9000);
+		for (int mission = 10; mission <= 75; mission += 5) s_places.push_back(9000 + mission);
+	}
+	if (o_each > 0) o_bots = std::min<int>(MOST_PLAYERS - o_eyes, o_each * (int)s_places.size());
 	if (!o_trails.empty() && LoadTrails(o_trails)) Log("%zu trails, %.0f seconds of skating, from %s", s_trails.size(), s_kept, o_trails.c_str());
 
 	s_bots.resize(o_bots + o_eyes);
@@ -882,6 +928,8 @@ int main(int argc, char ** argv) {
 		Bot & b = s_bots[i];
 		b.index = i;
 		b.eye = i >= o_bots;
+		if (o_each > 0 && !b.eye) b.home = s_places[(size_t)(i / o_each) % s_places.size()];
+		b.hop = (size_t)std::max(0, i - o_bots) * s_places.size() / std::max(1, o_eyes);
 		std::string suffix = b.eye ? " Eye " + std::to_string(i - o_bots + 1) : o_bots > 1 || o_record.empty() ? " " + std::to_string(i + 1) : "";
 		b.name = o_name.substr(0, NAME_MAX - suffix.size()) + suffix;
 		std::string who = o_seed + "/" + b.name;

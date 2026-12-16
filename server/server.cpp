@@ -443,10 +443,12 @@ static Player * FindPlayer(const std::string & who) {
 	return nullptr;
 }
 
-// Where a player joining begins: the stage with the most players in it (chapter 9's own stages), or the Garage
+// Where a player joining begins: the stage with the most players in it (chapter 9's own stages; bots, which are in
+// every stage, are not counted), or the Garage
 static int StartPlace() {
 	std::map<int, int> count;
 	for (const Player & p : s_players) {
+		if (p.bot) continue;
 		int number = p.state.place % 1000;
 		if (p.state.place / 1000 == 9 && number > 0 && number < 94 && number % 5 == 0) count[p.state.place]++;
 	}

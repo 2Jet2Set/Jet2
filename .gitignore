@@ -7,6 +7,7 @@ __pycache__/
 /Jet2.pdb
 /Jet2
 /Jet2_cover
+/Jet2_bounds
 /launcher.exe
 /launcher
 /jsrf*.exe
@@ -31,3 +32,4 @@ texdump/
 /nvngx_dlss.dll
 /custom/
 dist/
+.DS_Store
