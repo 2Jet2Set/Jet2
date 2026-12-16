@@ -10,7 +10,8 @@
 // about a player there the stage's models are drawn to the six sides of a cube with the number of their region in each pixel. Only what the game draws solid hides
 // what is behind it; from behind as well, though the game draws no back of a wall: what shows through one is seen by a
 // camera in the wall. The rest is seen and hides nothing. A region that no list of the disc has is
-// never added (the Garage's white wall).
+// never added (the Garage's white wall), nor one that no region of the camera's list shows: that is another part of the
+// stage, made to be seen from within only (the green heights over Kibogaoka's roofs, a piece of Hikage in the air).
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -312,7 +313,8 @@ int main(int argc, char ** argv) {
 			if (!used[r]) empty++;
 			std::string line;
 			if (getenv("SEEN_PAIRS")) for (auto & [seen, times] : found[r]) printf("P %zu %d %d %d %d\n", r, seen, times, used[r], (int)s.regions[r].list.count(seen));
-			for (auto & [seen, times] : found[r]) if (!s.regions[r].list.count(seen) && listed.count(seen) && std::none_of(std::begin(LEFT_OUT), std::end(LEFT_OUT), [&](auto & l) { return l[0] == atoi(name.c_str()) && l[1] == (int)r && l[2] == seen; })) { added++; char text[64]; snprintf(text, sizeof text, "{%zu,%d,%zu,%d},", s.regions.size(), total, r, seen); line += text; }
+			auto near = [&](int seen) { for (int l : s.regions[r].list) if (s.regions[l].list.count(seen)) return true; return false; };
+			for (auto & [seen, times] : found[r]) if (!s.regions[r].list.count(seen) && listed.count(seen) && near(seen) && std::none_of(std::begin(LEFT_OUT), std::end(LEFT_OUT), [&](auto & l) { return l[0] == atoi(name.c_str()) && l[1] == (int)r && l[2] == seen; })) { added++; char text[64]; snprintf(text, sizeof text, "{%zu,%d,%zu,%d},", s.regions.size(), total, r, seen); line += text; }
 			for (int l : s.regions[r].list) had++, unseen += used[r] && !found[r].count(l);
 			if (!line.empty()) fprintf(out, "%s\n", line.c_str());
 		}
