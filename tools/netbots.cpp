@@ -160,7 +160,7 @@ bool LoadRecording(const std::string & path) {
 		if (fread(&at, 8, 1, f) != 1 || fread(&size, 2, 1, f) != 1 || size > STATE_MOST || fread(bytes, 1, size, f) != size) break;
 		Reader r{ bytes, size };
 		Recorded one = { at, {} };
-		if (GetState(r, one.state) && one.state.place >= 0) s_recording.push_back(one);
+		if (GetState(r, one.state, false) && one.state.place >= 0) s_recording.push_back(one);
 	}
 	fclose(f);
 	if (s_recording.empty()) return false;
@@ -177,7 +177,7 @@ void Record(const GhostState & state, double now) {
 	if (!s_recordFile) return;
 	if (s_recordStart < 0) s_recordStart = now;
 	Writer w;
-	PutState(w, state);
+	PutState(w, state, false);
 	double at = now - s_recordStart;
 	uint16_t size = (uint16_t)w.size;
 	fwrite(&at, 8, 1, s_recordFile);
@@ -245,8 +245,12 @@ void Split(Trail & whole, std::vector<Trail> & out) {
 	end();
 }
 
-void Hear(int slot, const GhostState & state, double now) {
+void Hear(int slot, const GhostState & state, double heard) {
 	if (state.place < 0) return;
+	// when the player's game made it, not when it came (the same one comes more than once, and to more than one bot)
+	static std::map<int, StampClock> clocks;
+	double now = StampTime(clocks[slot], state.stamp, heard);
+	if (now == 0) return;
 	auto made = s_trailOf.find(slot);
 	Still & still = s_still[slot];
 	if (Idle(still, state, now)) {
@@ -300,7 +304,10 @@ bool LoadTrails(const std::string & path) {
 			if (fread(&at, 8, 1, f) != 1 || fread(&size, 2, 1, f) != 1 || size > STATE_MOST || fread(bytes, 1, size, f) != size) { ok = false; break; }
 			Reader r{ bytes, size };
 			Recorded one = { at - 1e6, {} };   // (long before this run's clock began)
-			if (GetState(r, one.state)) t.states.push_back(one);
+			// (not the same state twice: a trail made before the states were stamped has those the server sent again)
+			if (GetState(r, one.state, false) && (t.states.empty() || memcmp(t.states.back().state.position, one.state.position, sizeof one.state.position)
+			                                      || memcmp(t.states.back().state.rotation, one.state.rotation, sizeof one.state.rotation)))
+				t.states.push_back(one);
 		}
 		std::vector<Trail> parts;
 		Split(t, parts);
@@ -331,7 +338,7 @@ void SaveTrails(const std::string & path) {
 		fwrite(&n, 4, 1, f);
 		for (const Recorded & one : t.states) {
 			Writer w;
-			PutState(w, one.state);
+			PutState(w, one.state, false);
 			double at = one.at - t.states.front().at;
 			uint16_t size = (uint16_t)w.size;
 			fwrite(&at, 8, 1, f);
@@ -365,8 +372,8 @@ bool LoadRaces(const std::string & path) {
 			     fread(&size, 2, 1, f) == 1 && size <= STATE_MOST && fread(bytes, 1, size, f) == size;
 			if (!ok) break;
 			Reader r{ bytes, size };
-			if (!GetState(r, step.state) || step.state.place < 0) continue;
-			if (step.lap == RACE_LAPS - 1 && !run.lapped) run.lapped = step.at;
+			if (!GetState(r, step.state, false) || step.state.place < 0) continue;
+			if (step.lap == RACES[run.race].laps - 1 && !run.lapped) run.lapped = step.at > 0 ? step.at : 0.001f;   // (a race of one lap: from the start)
 			run.steps.push_back(step);
 		}
 		if (ok && run.steps.size() > 1 && run.lapped > 0 && run.finish > run.lapped) s_runs.push_back(std::move(run));
@@ -380,6 +387,8 @@ std::set<int> s_ours;   // the slots the bots have: not players to circle or to 
 size_t s_sentBytes, s_gotBytes, s_gotStates;
 
 struct Bot {
+	uint32_t itemsHave = 0;      // the last of the players' doings with a race's things it was sent
+	double down = 0, raced = 0;   // hit by a player's bomb until then; when Race last saw to it
 	int index;
 	std::string name;
 	uint8_t painterSecret[32];   // the same each run: the same painter to the server
@@ -588,6 +597,18 @@ void Receive(Bot & b, double now) {
 			while (!b.unsaid.empty() && (int16_t)(b.unsaid.front().first - said) <= 0) b.unsaid.erase(b.unsaid.begin());
 			break;
 		}
+		case ITEMS:
+			// a bomb or a mine of a player's that went off at it: it is down for a while
+			for (int n = r.u8(); n > 0; n--) {
+				uint32_t number = r.u32();
+				r.u8();
+				Item item;
+				if (!GetItem(r, item)) break;
+				if (number <= b.itemsHave) continue;
+				b.itemsHave = number;
+				if (item.kind == ITEM_BLAST && item.victim == b.slot && now > b.down) b.down = now + 2.5;
+			}
+			break;
 		case PAINT: {
 			uint32_t from = r.u32();
 			int n = r.u8();
@@ -648,7 +669,7 @@ void Receive(Bot & b, double now) {
 			std::vector<Racer> racers;
 			for (int n = r.u8(); n > 0 && r.ok; n--) {
 				Racer one;
-				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.time = r.u32();
+				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.section = r.u16(), one.time = r.u32();
 				racers.push_back(one);
 			}
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES)) break;
@@ -673,6 +694,9 @@ void Enter(double now) {
 	for (const Bot & b : s_bots)
 		if (b.step == Bot::IN && b.phase == EVENT_GATHER && !ear) ear = &b;
 	if (!ear || s_runs.empty()) return;
+	bool runs = false;   // (a track the game's own racer has no route for has no runs: nobody of the bots races there)
+	for (const Run & run : s_runs) runs |= run.race == ear->race;
+	if (!runs) return;
 	int players = 0;
 	for (const Racer & racer : ear->racers) players += !s_ours.count(racer.slot);
 	if (ear->eventId != id || players != 1) id = ear->eventId, alone = now;
@@ -716,15 +740,17 @@ bool Race(Bot & b, double now) {
 	if (!b.run) {
 		std::vector<const Run *> fit;
 		for (const Run & run : s_runs)
-			if (run.race == b.race && run.grid == grid % 4) fit.push_back(&run);
+			if (run.race == b.race && run.grid == grid % RACES[b.race].grid) fit.push_back(&run);
 		if (fit.empty()) return false;
 		b.run = fit[(size_t)(Random01() * fit.size()) % fit.size()];
 		b.pace = 0.93 + Random01() * 0.07;
 		b.lap = 0, b.section = 0, b.finished = 0;
 		b.go = 1e300;
-		Log("%s races %s from place %d, for %.1f s", b.name.c_str(), RACES[b.race].name, grid % 4, b.run->finish / b.pace);
+		Log("%s races %s from place %d, for %.1f s", b.name.c_str(), RACES[b.race].name, grid % RACES[b.race].grid, b.run->finish / b.pace);
 	}
 	if (b.phase == EVENT_COUNT) b.go = b.phaseEnds;
+	else if (now < b.down && b.raced > 0) b.go += now - b.raced;   // down: where it is, for as long
+	b.raced = now;
 	const std::vector<Step> & steps = b.run->steps;
 	double at = std::max(0.0, (now - b.go) * b.pace);
 	// after the line it skates on: the run's last lap again
@@ -738,7 +764,7 @@ bool Race(Bot & b, double now) {
 	b.mine.contact = 0;
 	if (b.phase == EVENT_PLAY && !b.finished) {
 		b.lap = step.lap, b.section = step.section;
-		if (at >= b.run->finish) b.lap = RACE_LAPS, b.finished = (uint32_t)(b.run->finish / b.pace * 1000);
+		if (at >= b.run->finish) b.lap = (uint8_t)RACES[b.race].laps, b.finished = (uint32_t)(b.run->finish / b.pace * 1000);
 	}
 	return true;
 }
@@ -899,6 +925,23 @@ void Move(Bot & b, double now) {
 		return;
 	}
 	s = t->states[b.at].state;
+	// between this state of the trail and the next, as the time is: the trail has a player's states as they came, not
+	// one for each of the bot's own
+	if (b.at + 1 < t->states.size()) {
+		const Recorded & a = t->states[b.at], & next = t->states[b.at + 1];
+		double span = next.at - a.at, part = span > 0 ? (now - b.offset - a.at) / span : 0;
+		if (span < 0.5 && part > 0 && Distance(a.state.position, next.state.position) < 100) {
+			float f = (float)std::min(part, 1.0);
+			for (int i = 0; i < 3; i++) {
+				s.position[i] = a.state.position[i] + (next.state.position[i] - a.state.position[i]) * f;
+				s.angles[i] = a.state.angles[i] + (int)((int16_t)(next.state.angles[i] - a.state.angles[i]) * f);
+				s.root[i] = a.state.root[i] + (next.state.root[i] - a.state.root[i]) * f;
+			}
+			for (int bone = 0; bone < a.state.bones && bone < next.state.bones; bone++)
+				for (int i = 0; i < 3; i++)
+					s.rotation[bone][i] = (short)(a.state.rotation[bone][i] + (int)((int16_t)(next.state.rotation[bone][i] - a.state.rotation[bone][i]) * f));
+		}
+	}
 	s.place = t->place;
 	if (!o_same) s.character = b.character;
 	if (!o_solid) s.contact = 0;
@@ -941,6 +984,7 @@ void Tick(Bot & b, double now) {
 		b.stateAt = std::max(b.stateAt + 1.0 / 30, now - 0.1);
 		Move(b, now);
 		Writer w;
+		b.mine.stamp = (uint32_t)(now * 1000);
 		PutState(w, b.mine);
 		Send(b, STATE, w);
 	}
@@ -966,6 +1010,8 @@ void Tick(Bot & b, double now) {
 			w.u16(b.unsaid[i].first);
 			w.str(b.unsaid[i].second);
 		}
+		w.u32(b.itemsHave);
+		w.u8(0);   // it takes no pickups and throws nothing
 		Send(b, STATUS, w);
 	}
 }

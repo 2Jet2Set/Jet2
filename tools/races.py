@@ -16,7 +16,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nettest import ROOT, EXE, roam_presses
 
-TRACKS = ['expo', 'sewage']
+# host/netwire.h's RACES, in its order: the word, the places on the line, and whether the game has a racer of its own
+# there (a route in the track's file) for the bots' runs
+TRACKS = ['expo', 'sewage', 'stadium', 'chuo', 'bottom', 'highway', 'dogenzaka', 'dogenzakadash', 'kibogaoka', 'dino', 'highwaydash']
+GRID = [4, 4, 4, 4, 4, 4, 4, 2, 1, 1, 2]
+RACER = [True, True, True, True, True, True, True, False, False, False, False]
 
 
 def run(a, server, n, track, place):
@@ -30,7 +34,10 @@ def run(a, server, n, track, place):
     env = {k: v for k, v in os.environ.items() if not k.startswith('JSRF_')}
     env.update(JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_DATA=str(ROOT / 'game'), JSRF_START='title',
                JSRF_BACKGROUND='1', JSRF_MUTE='1', JSRF_INPUT=roam_presses(), JSRF_EXIT='600', JSRF_NET_RACE=str(kept),
-               JSRF_NET_SAY=f'45:/race {TRACKS[track]}', JSRF_TEST_RACER='1', JSRF_TEST_GRID=str(place))
+               JSRF_NET_SAY=f'45:/race {TRACKS[track]}{a.racers}', JSRF_TEST_GRID=str(place))
+    # --check: no racer, the player is put past a section of the track every few ticks, to see that the race is run at all
+    env.update({'JSRF_TEST_RACE': str(a.check)} if a.check else {'JSRF_TEST_RACER': '1'})
+    env.update(e.split('=', 1) for e in a.env)
     with open(out / 'server.txt', 'w') as server_log, open(out / 'out.txt', 'w') as log:
         host = subprocess.Popen([str(server), '--port', str(port), '--name', 'Races', '--data', str(out / 'world')],
                                 stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT, env=dict(os.environ, JET2_GATHER='2'))
@@ -56,20 +63,26 @@ def main():
     ap.add_argument('--times', type=int, default=1, help='the runs from each place of each track')
     ap.add_argument('--at-once', type=int, default=4)
     ap.add_argument('--only', default='', help='one run alone: the track and the place, as expo,0')
+    ap.add_argument('--tracks', default='', help='these tracks alone, with commas (default: all that the game has a racer for)')
+    ap.add_argument('--check', type=int, default=0, help='a test of the tracks, not runs for the bots: the player is put past the next section every N ticks; nothing is joined')
+    ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for every copy')
+    ap.add_argument('--racers', default='', type=lambda v: ' ' + v, help='how many are to race (/race TRACK N)')
+    ap.add_argument('--add', type=Path, help='a races file whose runs are kept in front of the new ones')
     a = ap.parse_args()
     a.out = a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     server = a.out / f'jet2-server{EXE}'
     subprocess.run(['c++', '-O2', '-std=c++17', '-o', str(server), str(ROOT / 'server' / 'server.cpp'),
                     str(ROOT / 'host' / 'monocypher.cpp'), '-lpthread'], check=True)
-    jobs = [(track, place) for _ in range(a.times) for track in range(2) for place in range(4)]
+    tracks = [TRACKS.index(t) for t in a.tracks.split(',')] if a.tracks else [t for t in range(len(TRACKS)) if RACER[t] or a.check]
+    jobs = [(track, place) for _ in range(a.times) for track in tracks for place in range(1 if a.check else GRID[track])]
     if a.only:
         track, place = a.only.split(',')
         jobs = [(TRACKS.index(track), int(place))]
     with ThreadPoolExecutor(a.at_once) as pool:
         runs = list(pool.map(lambda job: run(a, server, job[0], *job[1]), enumerate(jobs)))
-    if all(runs):
-        (a.out / 'races').write_bytes(b''.join(runs))
+    if all(runs) and not a.check:
+        (a.out / 'races').write_bytes((a.add.read_bytes() if a.add else b'') + b''.join(runs))
         print(f'{len(runs)} runs in {a.out / "races"}')
     return 0 if all(runs) else 1
 
