@@ -242,7 +242,7 @@ def test_save():
 
 
 def args_for(exe, settings, folder, speed):
-    a = Namespace(size='640x480', logic=60, nofreelook=False, draw=5000, objects=500, novis=False, nofog=False,
+    a = Namespace(size='640x480', logic=60, nofreelook=False, draw=5000, objects=500, nofog=False,
                   dlaa=False, set=[], save=settings.get('save'), duration=settings.get('duration', 30),
                   limit=settings.get('limit', 120), fast=False, no_auto=True, sound=False, input=settings.get('input', ''),
                   shots=0, full_shots=False, at=None, hand=False, exe=exe, timeout=settings.get('timeout', 240))
