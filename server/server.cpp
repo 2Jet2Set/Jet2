@@ -531,7 +531,7 @@ static struct { EventPhase phase; uint16_t id; int race; std::string by; int byP
 // The game's own racers in the event (netwire.h), which the game of one racer, their host, makes and tells of
 struct Guest { int slot; GhostState state; double stated; uint8_t lap; uint16_t section; uint32_t finished; std::string name; };
 static std::vector<Guest> s_guests;
-static int s_host;   // the slot of the player whose game has them; 0: nobody's
+static int s_hosting;   // the slot of the player whose game has them; 0: nobody's
 
 static bool InEvent(const Player & p) { return s_event.phase != EVENT_NONE && p.racing && p.eventId == s_event.id; }
 
@@ -596,7 +596,7 @@ static std::string StartRace(const std::string & which, Player * by, double now)
 static void EndGuests() {
 	if (!s_guests.empty()) s_rosterRevision++;
 	s_guests.clear();
-	s_host = 0;
+	s_hosting = 0;
 }
 
 // What the host's game says of one of the game's own racers
@@ -610,7 +610,7 @@ static void GuestOne(Player & p, Reader & r, double now) {
 	if (!GetState(r, state)) { r.ok = false; return; }
 	int lap = r.u8(), section = r.u16();
 	uint32_t finished = r.u32();
-	if (!r.ok || p.slot != s_host || index >= s_guests.size() || !InEvent(p)) return;
+	if (!r.ok || p.slot != s_hosting || index >= s_guests.size() || !InEvent(p)) return;
 	Guest & guest = s_guests[index];
 	guest.state = state;
 	guest.stated = now;
@@ -645,12 +645,12 @@ static void EventTick(double now) {
 	if (!s_guests.empty()) {
 		Player * host = nullptr, * best = nullptr;
 		for (Player * p : racers) {
-			if (p->slot == s_host && p->there > 0 && now - p->there < 3) host = p;
+			if (p->slot == s_hosting && p->there > 0 && now - p->there < 3) host = p;
 			if (!p->bot && p->there > 0 && now - p->there < 1 && (!best || p->ping < best->ping)) best = p;
 		}
 		if (!host && best) {
-			if (s_host) Log("%s has the game's racers now", best->name.c_str());
-			s_host = best->slot;
+			if (s_hosting) Log("%s has the game's racers now", best->name.c_str());
+			s_hosting = best->slot;
 		}
 	}
 	bool all = true, done = true, any = false;
@@ -753,7 +753,7 @@ static void SendEvent(double now) {
 		w.u16(e.section);
 		w.u32(e.finished);
 	}
-	w.u8((uint8_t)s_host);
+	w.u8((uint8_t)s_hosting);
 	w.u8((uint8_t)s_guests.size());
 	for (const Guest & guest : s_guests) w.u8((uint8_t)guest.slot);
 	for (Player & p : s_players) Send(p, EVENT, w);
@@ -1375,7 +1375,7 @@ static void SendStates(unsigned tick) {
 		for (Player & other : s_players)
 			if (&other != &to && other.state.place == to.state.place && Now() - other.stated <= 2) add(other.slot, other.state);
 		for (Guest & guest : s_guests)   // (the host has them itself)
-			if (to.slot != s_host && guest.state.place == to.state.place && Now() - guest.stated <= 2) add(guest.slot, guest.state);
+			if (to.slot != s_hosting && guest.state.place == to.state.place && Now() - guest.stated <= 2) add(guest.slot, guest.state);
 		std::sort(around.begin(), around.end(), [](auto & a, auto & b) { return a.first < b.first; });
 		Writer w;
 		w.u8(0);
