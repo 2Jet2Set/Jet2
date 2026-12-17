@@ -35,6 +35,19 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     (out / 'save').mkdir(parents=True)
     ini, env_vars, exe, version = [], {}, 'Jet2.exe', '?'
+    # a crash's log (jsrf-...-crashed.log) carries the run's recording between RECORDING lines (host/log.cpp): taken out
+    with open(log, encoding='utf-8', errors='replace') as f:
+        text = f.read()
+    if not text.startswith(('JET2 INPUT LOG', 'JET2PC INPUT LOG')):
+        start = text.find('\nRECORDING ')
+        end = text.find('\nRECORDING END', start + 1)
+        if start < 0 or end < 0:
+            sys.exit(f'{log} is not an input log, and has no recording in it')
+        body = text[text.index('\n', start + 1) + 1:end + 1]
+        if '\n# ' in body:
+            print('the recording is cut (its oldest presses were left out of the log): the replay will part from the run there')
+        log = out / 'recording.jsrfinput'
+        log.write_text(body, encoding='utf-8')
     with open(log, encoding='utf-8', errors='replace') as f:
         if not f.readline().startswith(('JET2 INPUT LOG', 'JET2PC INPUT LOG')):
             sys.exit(f'{log} is not an input log')
