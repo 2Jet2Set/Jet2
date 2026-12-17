@@ -178,6 +178,7 @@ struct Painter {
 	bool known[GANGS + 1];       // in each gang (0: in none), whether their choice of graffiti is known yet,
 	Choice choice[GANGS + 1];    // and it: what they sprayed for a gang keeps its look when they join another
 	uint64_t seen;       // when they were last here (seconds since 1970)
+	uint32_t wins;       // the races they have won (netwire.h's Reputation)
 	int marks;           // how many marks of the world are theirs
 };
 static std::vector<Painter> s_painters(1);   // [0]: nobody
@@ -228,7 +229,8 @@ static void Painted(int tag, int mark, int painter) {
 }
 
 // world.dat: "J2W1", a version, the paint revision; each tag's revision, owners and gangs; the painters
-const uint32_t WORLD = 2;
+// (version 2, which is read too, had no wins)
+const uint32_t WORLD = 3;
 
 static void SaveWorld() {
 	std::vector<uint8_t> out;
@@ -259,6 +261,7 @@ static void SaveWorld() {
 			put(p.choice[g].hash, sizeof p.choice[g].hash);
 		}
 		put(&p.seen, 8);
+		u32(p.wins);
 	}
 	if (WriteFile(s_data / "world.dat", out.data(), out.size())) s_dirty = false;
 	else Log("could not write %s", (s_data / "world.dat").string().c_str());
@@ -270,7 +273,8 @@ static void LoadWorld() {
 	Reader r{ in.data(), in.size() };
 	char magic[4];
 	r.bytes(magic, 4);
-	if (memcmp(magic, "J2W1", 4) || r.u32() != WORLD) {
+	uint32_t version = memcmp(magic, "J2W1", 4) ? 0 : r.u32();
+	if (version != WORLD && version != 2) {
 		std::error_code error;
 		fs::rename(s_data / "world.dat", s_data / "world.old", error);
 		Log("world.dat is not a world of this version: a new one is begun, and it is kept as world.old");
@@ -297,6 +301,7 @@ static void LoadWorld() {
 			r.bytes(p.choice[g].hash, sizeof p.choice[g].hash);
 		}
 		p.seen = r.u64();
+		if (version >= 3) p.wins = r.u32();
 		s_painters.push_back(p);
 	}
 	for (Paint & p : s_paint)
@@ -707,8 +712,15 @@ static void EventTick(double now) {
 		{
 			std::string name = racers[0]->finished ? racers[0]->name : "";
 			uint32_t time = racers[0]->finished;
+			Player * winner = time ? racers[0] : nullptr;
 			for (const Guest & guest : s_guests)
-				if (guest.finished && (!time || guest.finished < time)) name = guest.name, time = guest.finished;
+				if (guest.finished && (!time || guest.finished < time)) name = guest.name, time = guest.finished, winner = nullptr;
+			// a race won against somebody, a player or one of the game's own, is the winner's for good (Reputation)
+			if (winner && !winner->bot && racers.size() + s_guests.size() >= 2) {
+				s_painters[winner->painter].wins++;
+				s_dirty = true;
+				s_rosterRevision++;
+			}
 			if (time) Say(1, "", name + " won the City Rush in " + Clock(time) + ".");
 			else Say(1, "", "Nobody finished the City Rush.");
 		}
@@ -1476,6 +1488,7 @@ static void SendUpdates(double now) {
 				one.u8((uint8_t)p.slot);
 				one.u16((uint16_t)(p.painter | (p.bot ? 0x8000 : 0)));   // (painters stay below 0x8000)
 				one.u8((uint8_t)s_painters[p.painter].gang);
+				one.u16((uint16_t)std::min<uint32_t>(s_painters[p.painter].wins, 65535));
 				one.str(p.name);
 				if (one.size > parts.back().room() - 8) parts.emplace_back();
 				parts.back().bytes(one.data, one.size);
@@ -1485,6 +1498,7 @@ static void SendUpdates(double now) {
 				one.u8((uint8_t)guest.slot);
 				one.u16(0);
 				one.u8(0);
+				one.u16(0);
 				one.str(guest.name);
 				if (one.size > parts.back().room() - 8) parts.emplace_back();
 				parts.back().bytes(one.data, one.size);
@@ -1496,7 +1510,7 @@ static void SendUpdates(double now) {
 				w.u8((uint8_t)parts.size());
 				int n = 0;
 				Reader count{ parts[i].data, parts[i].size };
-				while (count.left) { count.u8(); count.u16(); count.u8(); count.str(); n++; }
+				while (count.left) { count.u8(); count.u16(); count.u8(); count.u16(); count.str(); n++; }
 				w.u8((uint8_t)n);
 				w.bytes(parts[i].data, parts[i].size);
 				Send(to, ROSTER, w);

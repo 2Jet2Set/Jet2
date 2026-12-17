@@ -651,6 +651,7 @@ void Receive(Bot & b, double now) {
 				int slot = r.u8();
 				r.u16();
 				r.u8();   // the gang
+				r.u16();  // the races won
 				std::string name = r.str();
 				if (!r.ok) break;
 				b.rosterBuilding[slot] = name;
