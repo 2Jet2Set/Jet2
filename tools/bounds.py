@@ -68,7 +68,7 @@ def grinds(exe, jobs):
 
     def one(r):
         name, where, pad = r
-        a = Namespace(exe=exe, size='640x480', logic=60, draw=5000, objects=500, nofreelook=False, novis=False, nofog=False,
+        a = Namespace(exe=exe, size='640x480', logic=60, draw=5000, objects=500, nofreelook=False, nofog=False,
                       dlaa=False, set=[], save=None, duration=10, limit=60, fast=False, no_auto=False,
                       sound=False, input='', shots=0, full_shots=False, at=None, hand=False, timeout=120,
                       env=[f'JSRF_PADPLAY={pad}', 'JSRF_CANS=20'])

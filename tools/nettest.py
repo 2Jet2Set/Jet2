@@ -97,7 +97,7 @@ def main():
                                       + ''.join(l + '\n' for l in getattr(a, f'set{i}')))
         env = dict(os.environ, JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'),
                    JSRF_DATA=getattr(a, f'data{i}') or str(ROOT / 'game'),
-                   JSRF_NET=f'{i},{a.players},{a.logic},{delay},{ports[i]},1,5000,500,1,1,{SECRET}',
+                   JSRF_NET=f'{i},{a.players},{a.logic},{delay},{ports[i]},1,5000,500,1,{SECRET}',
                    JSRF_NET_PEERS=','.join(f'127.0.0.1:{p}' for p in ports[1:]) if i == 0 else f'127.0.0.1:{ports[0]}',
                    JSRF_NET_NORELAUNCH='1', JSRF_HASHLOG=str(out / 'hash.txt'), JSRF_EXIT=f'{a.duration:g}',
                    JSRF_BACKGROUND='1')   # behind the other windows, taking no focus and no input
