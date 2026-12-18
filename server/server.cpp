@@ -447,7 +447,8 @@ struct Player {
 	uint16_t section;
 	uint32_t finished;           // and their time, once they are done
 	double there;                // when they were last in its arena
-	double safe = 0, tagAt = 0;  // a Tagger's Tag: until when they cannot be tagged, and when they last tagged
+	float paint = 0, paintMost = 0;   // a Tagger's Tag: the frames of paint their back still takes, of how many (0: not sprayed yet)
+	double sprayedAt = 0, out = 0;    // when they last sprayed a back, and when theirs was full (0: they are in)
 };
 static std::vector<Player> s_players;
 static uint32_t s_rosterRevision = 1;
@@ -569,12 +570,18 @@ static int s_hosting;   // the slot of the player whose game has them; 0: nobody
 
 static bool InEvent(const Player & p) { return s_event.phase != EVENT_NONE && p.racing && p.eventId == s_event.id; }
 
+// What a back has left in a Tagger's Tag, in thousandths
+static int Left(const Player & p) { return p.paintMost > 0 ? (int)(1000.0f * p.paint / p.paintMost + 0.5f) : 1000; }
+
 static std::vector<Player *> Racers() {
 	std::vector<Player *> racers;
 	for (Player & p : s_players)
 		if (InEvent(p)) racers.push_back(&p);
 	std::stable_sort(racers.begin(), racers.end(), [](Player * a, Player * b) {
-		if (s_event.kind == EVENT_TAG) return a->lap != b->lap ? a->lap > b->lap : a->section < b->section;   // the most tags, then the fewest taken
+		if (s_event.kind == EVENT_TAG) {   // those still in, the most paint left first; then those out, the last out first
+			if ((a->out == 0) != (b->out == 0)) return a->out == 0;
+			return a->out == 0 ? Left(*a) > Left(*b) : a->out > b->out;
+		}
 		if (!a->finished != !b->finished) return a->finished != 0;
 		if (a->finished) return a->finished < b->finished;
 		if (a->lap != b->lap) return a->lap > b->lap;
@@ -656,7 +663,7 @@ static void SettleBets(const std::vector<Player *> & racers) {
 	for (Player * p : racers) {
 		if (!InBet(p->painter) || (s_event.kind == EVENT_RACE && !p->finished)) continue;
 		if (!best) best = p;
-		else if (s_event.kind == EVENT_TAG && p->lap == best->lap && p->section == best->section) tie = true;
+		else if (s_event.kind == EVENT_TAG && p->out == 0 && best->out == 0 && Left(*p) == Left(*best)) tie = true;
 	}
 	if (s_event.bets.size() < 2 || !best || tie) { RefundBets(true); return; }
 	uint32_t pot = s_event.stake * (uint32_t)s_event.bets.size();
@@ -725,24 +732,31 @@ static std::string StartTag(const std::string & words, Player * by, double now) 
 	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
 	s_event.by = by ? by->name : "The server";
 	s_event.byPainter = by ? by->painter : 0;
-	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; by->safe = 0; }
+	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");
 	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
 	Say(1, "", s_event.by + " started a Tagger's Tag" + (by ? " where they are." : "."));
 	return "";
 }
 
-// A player says they sprayed the tag on another's back full: a point, if both are in the game and the other can be
-// tagged; who then cannot be again for a while
-static void Tagged(Player & by, int slot, double now) {
-	if (s_event.phase != EVENT_PLAY || s_event.kind != EVENT_TAG || !InEvent(by) || by.slot == slot || now - by.tagAt < 1) return;
+// A player says they sprayed the tag on another's back: so many frames of paint, of the so many that back takes (which
+// the first to spray it says: its character's, as that game has it). No more than a player sprays in the time since
+// they last said so. The back that is full is out, and whoever filled it has put them out.
+static void Tagged(Player & by, int slot, float sprayed, float most, double now) {
+	if (s_event.phase != EVENT_PLAY || s_event.kind != EVENT_TAG || !InEvent(by) || by.out != 0 || by.slot == slot) return;
+	if (!(sprayed > 0) || !(most >= 30 && most <= 3600)) { Log("%s: a spray of %g of %g is not counted", by.name.c_str(), sprayed, most); return; }
+	sprayed = std::min(sprayed, (float)std::min(60.0, (now - by.sprayedAt) * 90 + 6));
+	by.sprayedAt = now;
 	for (Player & victim : s_players) {
-		if (victim.slot != slot || !InEvent(victim) || now < victim.safe || victim.state.place != by.state.place) continue;
-		by.tagAt = now;
+		if (victim.slot != slot || !InEvent(victim) || victim.out != 0 || victim.state.place != by.state.place) continue;
+		if (victim.paintMost == 0) victim.paintMost = victim.paint = most;
+		victim.paint -= sprayed;
+		if (getenv("JET2_TAG_LOG")) Log("%s sprayed %.0f off %s: %.0f of %.0f left", by.name.c_str(), sprayed, victim.name.c_str(), victim.paint, victim.paintMost);
+		if (victim.paint >= 1) continue;   // (less than a frame of it: none)
+		victim.paint = 0;
+		victim.out = now;
 		if (by.lap < 255) by.lap++;
-		if (victim.section < 65535) victim.section++;
-		victim.safe = now + TAG_SAFE;
-		Log("%s tagged %s", by.name.c_str(), victim.name.c_str());
+		Say(1, "", by.name + " tagged " + victim.name + " out.");
 	}
 }
 
@@ -852,19 +866,21 @@ static void EventTick(double now) {
 	case EVENT_COUNT:
 		if (now < s_event.until) break;
 		Phase(EVENT_PLAY, s_event.kind == EVENT_TAG ? s_tagSeconds : 480, now);
-		for (Player * p : racers) p->lap = 0, p->section = 0, p->safe = 0, p->tagAt = 0;
+		for (Player * p : racers) p->lap = 0, p->section = 0, p->paint = p->paintMost = 0, p->sprayedAt = 0, p->out = 0;
 		s_event.began = now;
 		s_event.one = false;
 		break;
 	case EVENT_PLAY:
 		if (s_event.kind == EVENT_TAG) {
-			// until the time is up, or there is nobody left to tag
-			if (racers.size() >= 2 && now < s_event.until) break;
-			if (!racers[0]->lap) Say(1, "", "The Tagger's Tag is over: nobody tagged anybody.");
-			else if (racers.size() >= 2 && racers[1]->lap == racers[0]->lap && racers[1]->section == racers[0]->section)
+			// until one is left in, or the time is up: then the one whose back has the most left (racers: best first)
+			int in = 0;
+			for (Player * p : racers) in += p->out == 0;
+			if (in >= 2 && now < s_event.until) break;
+			if (racers.size() < 2 && !racers[0]->lap) Say(1, "", "The Tagger's Tag is over: the others left.");
+			else if (in >= 2 && Left(*racers[1]) == Left(*racers[0]))
 				Say(1, "", "The Tagger's Tag is a draw between " + racers[0]->name + " and " + racers[1]->name + ".");
 			else {
-				Say(1, "", racers[0]->name + " won the Tagger's Tag with " + std::to_string(racers[0]->lap) + (racers[0]->lap == 1 ? " tag." : " tags."));
+				Say(1, "", racers[0]->name + " won the Tagger's Tag" + (in >= 2 ? ": the time is up, and their back has the most left." : "."));
 				if (!racers[0]->bot) {   // (as a race won against another player: the cash, and the reputation)
 					Pay(racers[0]->painter, CASH_WIN);
 					s_painters[racers[0]->painter].wins++;
@@ -935,7 +951,10 @@ static void SendEvent(double now) {
 	// the racers, the game's own among them, first to last
 	struct Entry { int slot; bool there; uint8_t lap; uint16_t section; uint32_t finished; bool safe, bet; };
 	std::vector<Entry> entries;
-	for (Player * p : Racers()) entries.push_back({ p->slot, p->there > 0, p->lap, p->section, p->finished, now < p->safe, InBet(p->painter) });
+	for (Player * p : Racers()) {
+		bool tag = s_event.kind == EVENT_TAG;
+		entries.push_back({ p->slot, p->there > 0, p->lap, tag ? (uint16_t)Left(*p) : p->section, p->finished, tag && p->out != 0, InBet(p->painter) });
+	}
 	for (const Guest & guest : s_guests) entries.push_back({ guest.slot, true, guest.lap, guest.section, guest.finished, false, false });
 	if (s_event.kind == EVENT_RACE) std::stable_sort(entries.begin(), entries.end(), [](const Entry & a, const Entry & b) {
 		if (!a.finished != !b.finished) return a.finished != 0;
@@ -946,7 +965,7 @@ static void SendEvent(double now) {
 	w.u8((uint8_t)entries.size());
 	for (const Entry & e : entries) {
 		w.u8((uint8_t)e.slot);
-		w.u8((uint8_t)((e.there ? RACER_THERE : 0) | (e.finished ? RACER_DONE : 0) | (e.safe ? RACER_SAFE : 0) | (e.bet ? RACER_BET : 0)));
+		w.u8((uint8_t)((e.there ? RACER_THERE : 0) | (e.finished ? RACER_DONE : 0) | (e.safe ? RACER_OUT : 0) | (e.bet ? RACER_BET : 0)));
 		w.u8(e.lap);
 		w.u16(e.section);
 		w.u32(e.finished);
@@ -1495,7 +1514,7 @@ static void Status(Player & p, Reader & r, double now) {
 		if (!Allowed(p.items, p.itemAt, 20, now)) continue;
 		if (item.kind == ITEM_BUY) { Buy(p, item.a, item.b); continue; }
 		if (p.state.place < 0) continue;
-		if (item.kind == ITEM_TAGGED) { Tagged(p, item.victim, now); continue; }
+		if (item.kind == ITEM_TAGGED) { Tagged(p, item.victim, item.at[0], item.at[1], now); continue; }
 		s_items.push_back({ ++s_itemNumber, now, p.state.place, p.slot, item });
 		while (s_items.size() > 256) s_items.pop_front();
 	}
