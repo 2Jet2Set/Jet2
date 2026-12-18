@@ -664,7 +664,9 @@ void Receive(Bot & b, double now) {
 			break;
 		}
 		case EVENT: {
-			int phase = r.u8(), id = r.u16(), race = r.u8();
+			int phase = r.u8(), id = r.u16(), race = r.u8(), kind = r.u8();
+			r.u8();   // the mission it is played in
+			r.u32(), r.u8();   // the bet on it
 			double until = now + r.u32() / 1000.0;
 			r.str();
 			std::vector<Racer> racers;
@@ -674,6 +676,7 @@ void Receive(Bot & b, double now) {
 				racers.push_back(one);
 			}
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES)) break;
+			if (kind != EVENT_RACE) phase = EVENT_NONE;   // (a Tagger's Tag is none of the bots')
 			// (the least late of the packets says best when the phase ends)
 			if (phase == b.phase && id == b.eventId && phase != EVENT_PLAY) until = std::min(until, b.phaseEnds);
 			if (id != b.eventId) b.wish = 0, b.run = nullptr;
