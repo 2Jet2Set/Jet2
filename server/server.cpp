@@ -644,6 +644,35 @@ static void Pay(int painter, uint32_t cash) {
 	s_dirty = true;
 }
 
+// An event's prizes (netwire.h), to its players, the best first: the winner's (nobody's when it was not a player who
+// won), the second's of three or more and the third's of four or more, so that no prize is for the last. A race's are
+// for those who finished it; the two of a Tagger's Tag who drew have the second's each. Where there are two players
+// or more, CASH_FINISH is for everyone else who finished the race, or was not the first out of the Tagger's Tag
+static void PayPrizes(const std::vector<Player *> & racers, Player * winner, bool draw) {
+	uint32_t players = 0;
+	for (Player * p : racers) players += !p->bot;
+	uint32_t first = std::min(CASH_WIN + CASH_RIVAL * (players ? players - 1 : 0), CASH_WIN_MOST);
+	std::string prizes;
+	int place = 0, others = 0;
+	for (Player * p : racers) {
+		if (p->bot) continue;
+		if (s_event.kind == EVENT_RACE && !p->finished) break;
+		place++;
+		uint32_t prize = 0;
+		if (place == 1 && p == winner) prize = first;
+		else if (place <= 2 && (place == 2 || draw) && players >= 3) prize = first / 2;
+		else if (place == 3 && players >= 4) prize = first / 4 / 10 * 10;
+		if (!prize) {
+			if (players >= 2 && (s_event.kind == EVENT_RACE || place < (int)players || (draw && place == 2))) Pay(p->painter, CASH_FINISH), others++;
+			continue;
+		}
+		Pay(p->painter, prize);
+		prizes += (prizes.empty() ? "" : ", ") + p->name + " $" + std::to_string(prize);
+	}
+	std::string rest = others ? std::string(prizes.empty() ? "$" : ", and $") + std::to_string(CASH_FINISH) + (s_event.kind == EVENT_RACE ? " to everyone else who finished" : " to everyone else but the first out") : "";
+	if (!prizes.empty() || others) Say(1, "", "The prizes: " + prizes + rest + ".");
+}
+
 static bool InBet(int painter) { return std::find(s_event.bets.begin(), s_event.bets.end(), painter) != s_event.bets.end(); }
 
 // The stakes go back: the event came to nothing, or the bet did
@@ -819,8 +848,9 @@ static void EventTick(double now) {
 	for (Player & p : s_players) {
 		if (!InEvent(p)) continue;
 		if (p.state.place == place && now - p.stated < 2) p.there = now;
-		// one who left the arena in the middle of it (or never came) is out
-		if (s_event.phase >= EVENT_COUNT && now - p.there > 3) p.racing = false;
+		// one who left the arena in the middle of it (or never came) is out of it. But not one who was tagged out of
+		// a Tagger's Tag, whose game takes them back to the world: they keep their place in it, and its prize
+		if (s_event.phase >= EVENT_COUNT && now - p.there > 3 && !(s_event.kind == EVENT_TAG && p.out != 0)) p.racing = false;
 	}
 	std::vector<Player *> racers = Racers();
 	if (racers.empty()) {
@@ -896,14 +926,14 @@ static void EventTick(double now) {
 			if (in >= 2 && now < s_event.until) break;
 			if (racers.size() < 2 && !racers[0]->lap) Say(1, "", "The Tagger's Tag is over: the others left.");
 			else if (in >= 2 && Left(*racers[1]) == Left(*racers[0]))
-				Say(1, "", "The Tagger's Tag is a draw between " + racers[0]->name + " and " + racers[1]->name + ".");
+				Say(1, "", "The Tagger's Tag is a draw between " + racers[0]->name + " and " + racers[1]->name + "."), PayPrizes(racers, nullptr, true);
 			else {
 				Say(1, "", racers[0]->name + " won the Tagger's Tag" + (in >= 2 ? ": the time is up, and their back has the most left." : "."));
-				if (!racers[0]->bot) {   // (as a race won against another player: the cash, and the reputation)
-					Pay(racers[0]->painter, CASH_WIN);
+				if (!racers[0]->bot) {   // (as a race won against another player: the reputation)
 					s_painters[racers[0]->painter].wins++;
 					s_rosterRevision++;
 				}
+				PayPrizes(racers, racers[0]->bot ? nullptr : racers[0], false);
 			}
 			SettleBets(racers);
 			Phase(EVENT_RESULTS, 10, now);
@@ -927,8 +957,8 @@ static void EventTick(double now) {
 				if (guest.finished && (!time || guest.finished < time)) name = guest.name, time = guest.finished, winner = nullptr;
 			// a race won against somebody pays; won against another player it is the winner's for good (Reputation),
 			// which one against the game's own racers alone is not
-			if (winner && !winner->bot && racers.size() + s_guests.size() >= 2) {
-				Pay(winner->painter, CASH_WIN);
+			bool won = winner && !winner->bot && racers.size() + s_guests.size() >= 2;
+			if (won) {
 				int players = 0;
 				for (Player * p : racers) players += !p->bot;
 				if (players >= 2) {
@@ -938,6 +968,7 @@ static void EventTick(double now) {
 			}
 			if (time) Say(1, "", name + " won the City Rush in " + Clock(time) + ".");
 			else Say(1, "", "Nobody finished the City Rush.");
+			PayPrizes(racers, won ? winner : nullptr, false);
 		}
 		SettleBets(racers);
 		Phase(EVENT_RESULTS, 10, now);
