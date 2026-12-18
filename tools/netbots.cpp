@@ -846,8 +846,8 @@ void Move(Bot & b, double now) {
 			int rows = o_bots > 10 ? 3 : o_bots > 4 ? 2 : 1, each = (o_bots + rows - 1) / rows;
 			for (int i = 0; i < o_bots; i++) {
 				int row = i / each, inRow = std::min(each, o_bots - row * each);
-				double side = (i % each - (inRow - 1) / 2.0 + (row & 1 ? 0.5 : 0)) * 13 + (Random01() - 0.5) * 5;
-				double far = o_crowd + row * 14 + (Random01() - 0.5) * 5;
+				double side = (i % each - (inRow - 1) / 2.0 + (row & 1 ? 0.5 : 0)) * 18 + (Random01() - 0.5) * 6;
+				double far = o_crowd + row * 18 + (Random01() - 0.5) * 6;
 				Stood one = {};
 				one.x = (float)(ahead[0] * far + right[0] * side);
 				one.z = (float)(ahead[1] * far + right[1] * side);
