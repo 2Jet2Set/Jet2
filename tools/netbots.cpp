@@ -32,7 +32,9 @@
 // address), --for SECONDS (then they leave), --seed TEXT (bots of another seed are other painters to the server),
 // --place N (the stage, chapter * 1000 + mission, the bots and eyes begin in, instead of the server's choice),
 // --crowd DISTANCE (a group photo: the bots stand in rows DISTANCE in front of a player, --follow NAME or the first
-// heard, once that player has stood four seconds, facing them, each in its own character's dance), --around PLACE,X,Z,RADIUS (in that
+// heard, once that player has stood four seconds, facing them, each in its own character's dance), --room N (the bots leave N places of the server free: as players come one bot after
+// another leaves, the last of each stage first, and comes back when there is room again), --train N (the first N bots skate in a line: each does what the first did, 0.7 seconds
+// behind the one before it), --around PLACE,X,Z,RADIUS (in that
 // stage the bots come into play only within RADIUS of X, Z), --names LIST (the bots' names, as RailRat,sk8rgrl88,...: a bot past the list's end is --name and its number),
 // --each N (N bots in each stage of the world, each skating only what was skated there and out of play until somebody
 // has; --bots is then N times the stages), --places LIST (the stages, as 9000,9010,...: by default the Garage and
@@ -135,6 +137,8 @@ int o_racers = 3;   // --racers: how many of them race a player who would race a
 int o_bots = 20, o_eyes = 3, o_place = -1, o_each = 0;
 std::vector<int> s_places;   // the online world's stages: the Garage and chapter 9's of the disc (--places)
 double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
+int o_room = 0;    // --room: the places of the server the bots leave free for players
+int o_train = 0;   // --train: the first so many bots skate in a line, each what the one before did 0.7 seconds ago
 int o_aroundPlace = -1;
 float o_around[3];   // --around: X, Z and the radius
 double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1, o_grid = 0, o_crowd = 0;
@@ -413,6 +417,13 @@ struct Bot {
 	int rosterParts = 0, rosterGot = 0;
 	std::map<int, std::string> roster, rosterBuilding;   // slot: name
 	std::map<int, std::pair<double, GhostState>> others;   // slot: the last state heard
+	double danceUntil = 0;       // standing where the skating it copied stopped, in its character's dance, until then
+	GhostState danceAt;
+	bool gaveWay = false;        // --room: it left to leave players room, and comes back when there is
+	int leader = -1;             // --train: the bot whose skating this one does, lag seconds after it
+	double lag = 0;
+	struct Began { double at; uint64_t trail; double offset; };
+	std::vector<Began> lines;    // what this bot began and when (trail 0: out of play), for those who follow it
 	bool eye = false;               // one that watches a player from out of sight
 	int home = -1;                  // --each: the stage it skates in
 	size_t hop = 0;                 // an eye: the stage of s_places it looks in next
@@ -575,6 +586,7 @@ void Receive(Bot & b, double now) {
 			std::string why = r.str();
 			Log("%s was refused: %s", b.name.c_str(), why.c_str());
 			b.step = Bot::GONE;
+			if (o_room > 0) b.gaveWay = true;   // (the server full, perhaps: it comes when there is room)
 			return;
 		}
 		case BYE: {
@@ -911,8 +923,24 @@ void Move(Bot & b, double now) {
 		b.trail = c->id;
 		b.at = i;
 		b.offset = now - c->states[i].at;
+		b.lines.push_back({ now, c->id, b.offset });
+		if (b.lines.size() > 64) b.lines.erase(b.lines.begin());
 	};
-	Trail * t = b.trail ? FindTrail(b.trail) : nullptr;
+	Trail * t = nullptr;
+	if (b.leader >= 0) {
+		// --train: what the leader was skating lag seconds ago, where it was then
+		const Bot & first = s_bots[b.leader];
+		const Bot::Began * was = nullptr;
+		for (const Bot::Began & e : first.lines)
+			if (e.at <= now - b.lag) was = &e;
+		if (was && was->trail && (t = FindTrail(was->trail))) {
+			b.trail = t->id;
+			b.offset = was->offset + b.lag;
+			auto next = std::upper_bound(t->states.begin(), t->states.end(), now - b.offset, [](double v, const Recorded & r) { return v < r.at; });
+			b.at = next == t->states.begin() ? 0 : (size_t)(next - t->states.begin()) - 1;
+		}
+	} else {
+	t = b.trail ? FindTrail(b.trail) : nullptr;
 	if (t) {
 		double when = now - b.offset;
 		if (b.at >= t->states.size()) b.at = t->states.size() - 1;   // (its standing still was taken off its end)
@@ -938,9 +966,23 @@ void Move(Bot & b, double now) {
 				begin(way.first, way.second);
 				t = way.first;
 			} else {
+				// nothing more to copy from here. Where the player it copied had stopped (slow, at the end), it
+				// stands there a while in its own character's dance: no pose sent, which a game shows so
+				// (NetGhostPose, src/JSRF/Player/NetGhost.cpp). Then a moment out of play
+				size_t n = t->states.size();
+				bool stopped = n > 6 && t->states[n - 1].at > t->states[n - 6].at &&
+				               Distance(t->states[n - 1].state.position, t->states[n - 6].state.position) / (t->states[n - 1].at - t->states[n - 6].at) < 15;
+				b.danceUntil = 0;
+				if (stopped) {
+					b.danceAt = here;
+					b.danceAt.place = t->place;
+					b.danceAt.angles[0] = b.danceAt.angles[2] = 0;
+					b.danceUntil = now + 8 + Random01() * 20;
+				}
 				t = nullptr;
 				b.trail = 0;
-				b.until = now + 1 + Random01() * 2;   // (a moment out of play)
+				b.lines.push_back({ now, 0, 0 });
+				b.until = (stopped ? b.danceUntil : now) + 1 + Random01() * 2;   // (a moment out of play)
 			}
 		}
 	}
@@ -975,6 +1017,15 @@ void Move(Bot & b, double now) {
 			break;
 		}
 		if (!t) b.until = now + 1;   // (nowhere out of sight yet: again in a second)
+	}
+	}
+	if (!t && now < b.danceUntil) {
+		s = b.danceAt;
+		s.character = b.character;
+		s.bones = 0;
+		s.contact = 1;
+		memset(s.move, 0, sizeof s.move);
+		return;
 	}
 	if (!t) {   // out of play
 		s.place = -1;
@@ -1161,6 +1212,8 @@ int main(int argc, char ** argv) {
 		else if (option == "--around") {
 			if (sscanf(value.c_str(), "%d,%f,%f,%f", &o_aroundPlace, &o_around[0], &o_around[1], &o_around[2]) != 4) return Usage();
 		}
+		else if (option == "--train") o_train = atoi(value.c_str());
+		else if (option == "--room") o_room = atoi(value.c_str());
 		else if (option == "--crowd") o_crowd = std::max(20.0, atof(value.c_str()));
 		else return Usage();
 	}
@@ -1208,17 +1261,50 @@ int main(int argc, char ** argv) {
 		std::string who = o_seed + "/" + b.name;
 		crypto_blake2b_keyed(b.painterSecret, 32, (const uint8_t *)"jet2 netbots", 12, (const uint8_t *)who.data(), who.size());
 		b.startAt = i * o_ramp;
+		if (i > 0 && i < o_train && !b.eye) b.leader = 0, b.lag = i * 0.7;
 		b.character = (int)(Random01() * 24);
 	}
 	Log("%d %s to %s%s", o_bots, o_record.empty() ? "bots" : "recorder", o_server.c_str(),
 	    !o_replay.empty() ? (" replaying " + o_replay + " (" + std::to_string(s_recording.size()) + " states)").c_str() : "");
 
+	double roomAt = 20;
 	double saveAt = 60, reportAt = 5, endAt = o_for > 0 ? o_for : 1e300, last = 0;
 	size_t sentWas = 0, gotWas = 0, statesWas = 0;
 	while (!s_stop && Now() < endAt) {
 		double now = Now();
 		Enter(now);
 		for (Bot & b : s_bots) Tick(b, now);
+		if (o_room > 0 && now >= roomAt) {
+			// --room: by the list of who is here, as the first bot that is in has it
+			roomAt = now + 3;
+			const Bot * in = nullptr;
+			int coming = 0;
+			for (const Bot & b : s_bots) {
+				if (b.step == Bot::IN && !in && b.rosterHave) in = &b;
+				coming += b.step == Bot::WAITING || b.step == Bot::HELLO || b.step == Bot::JOINING;
+			}
+			int room = in ? MOST_PLAYERS - (int)in->roster.size() - coming : o_room;
+			Bot * pick = nullptr;
+			int each = std::max(1, o_each);
+			if (room < o_room) {
+				for (Bot & b : s_bots)
+					if (b.step == Bot::IN && !b.eye && (!pick || b.index % each >= pick->index % each)) pick = &b;
+				if (pick) {
+					Log("%s leaves a player its place", pick->name.c_str());
+					s_ours.erase(pick->slot);
+					Leave(*pick);
+					pick->gaveWay = true;
+				}
+			} else if (room > o_room) {
+				for (Bot & b : s_bots)
+					if (b.gaveWay && (!pick || b.index % each < pick->index % each)) pick = &b;
+				if (pick) {
+					pick->gaveWay = false;
+					pick->step = Bot::WAITING;
+					pick->startAt = now;
+				}
+			}
+		}
 		if (!o_trails.empty() && now >= saveAt) {
 			SaveTrails(o_trails);
 			saveAt = now + 60;
