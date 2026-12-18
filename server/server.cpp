@@ -179,6 +179,7 @@ struct Painter {
 	Choice choice[GANGS + 1];    // and it: what they sprayed for a gang keeps its look when they join another
 	uint64_t seen;       // when they were last here (seconds since 1970)
 	uint32_t wins;       // the races they have won (netwire.h's Reputation)
+	Account account;     // their cash and what they bought with it
 	int marks;           // how many marks of the world are theirs
 };
 static std::vector<Painter> s_painters(1);   // [0]: nobody
@@ -212,6 +213,8 @@ static int NewPainter(const uint8_t key[16], const std::string & name) {
 	p = {};
 	memcpy(p.key, key, 16);
 	p.name = name;
+	static const char * cash = getenv("JET2_CASH");   // (a test: what a new player has)
+	p.account.cash = cash ? (uint32_t)atoi(cash) : CASH_START;
 	s_dirty = true;
 	return id;
 }
@@ -220,17 +223,32 @@ static void Painted(int tag, int mark, int painter) {
 	uint16_t & owner = s_paint[tag].owner[mark];
 	uint8_t & gang = s_paint[tag].gang[mark];
 	if (owner == painter && gang == s_painters[painter].gang) return;
+	bool theirs = owner && gang == s_painters[painter].gang;   // (their gang's already)
 	if (owner && owner < s_painters.size()) s_painters[owner].marks--;
 	owner = (uint16_t)painter;
 	gang = (uint8_t)s_painters[painter].gang;
 	s_painters[painter].marks++;
+	// a tag made all their gang's pays whoever sprayed the mark that did it: a dollar for each of its marks, which is
+	// the cans it takes (netwire.h's cash). Nothing for a part of one.
+	bool whole = !theirs;
+	for (int m = 0; m < MarksOf(tag) && whole; m++) whole = s_paint[tag].owner[m] && s_paint[tag].gang[m] == gang;
+	// (and not to the same painter for the same tag again within TAG_PAYS seconds: two who spray a wall over by turns
+	// are paid for it once each)
+	static std::map<uint32_t, uint64_t> paid;
+	static const char * again = getenv("JET2_TAG_PAYS");   // (a test: the seconds)
+	uint64_t today = (uint64_t)time(nullptr), wait = again ? (uint64_t)atoi(again) : 30 * 60;
+	uint64_t & last = paid[(uint32_t)painter << 16 | (uint32_t)tag];
+	if (whole && today - last >= wait) {
+		last = today;
+		s_painters[painter].account.cash = std::min<uint32_t>(s_painters[painter].account.cash + (uint32_t)MarksOf(tag), CASH_MOST);
+	}
 	s_paint[tag].revision = ++s_paintRevision;
 	s_dirty = true;
 }
 
 // world.dat: "J2W1", a version, the paint revision; each tag's revision, owners and gangs; the painters
-// (version 2, which is read too, had no wins)
-const uint32_t WORLD = 3;
+// (versions 2 and 3, which are read too, had no wins and no accounts: everyone of them has what a new player has)
+const uint32_t WORLD = 4;
 
 static void SaveWorld() {
 	std::vector<uint8_t> out;
@@ -262,6 +280,9 @@ static void SaveWorld() {
 		}
 		put(&p.seen, 8);
 		u32(p.wins);
+		u32(p.account.cash);
+		u32(p.account.characters);
+		put(p.account.tags, sizeof p.account.tags);
 	}
 	if (WriteFile(s_data / "world.dat", out.data(), out.size())) s_dirty = false;
 	else Log("could not write %s", (s_data / "world.dat").string().c_str());
@@ -274,7 +295,7 @@ static void LoadWorld() {
 	char magic[4];
 	r.bytes(magic, 4);
 	uint32_t version = memcmp(magic, "J2W1", 4) ? 0 : r.u32();
-	if (version != WORLD && version != 2) {
+	if (version != WORLD && version != 2 && version != 3) {
 		std::error_code error;
 		fs::rename(s_data / "world.dat", s_data / "world.old", error);
 		Log("world.dat is not a world of this version: a new one is begun, and it is kept as world.old");
@@ -302,6 +323,12 @@ static void LoadWorld() {
 		}
 		p.seen = r.u64();
 		if (version >= 3) p.wins = r.u32();
+		p.account.cash = CASH_START;
+		if (version >= 4) {
+			p.account.cash = std::min(r.u32(), CASH_MOST);
+			p.account.characters = r.u32();
+			r.bytes(p.account.tags, sizeof p.account.tags);
+		}
 		s_painters.push_back(p);
 	}
 	for (Paint & p : s_paint)
@@ -420,6 +447,7 @@ struct Player {
 	uint16_t section;
 	uint32_t finished;           // and their time, once they are done
 	double there;                // when they were last in its arena
+	double safe = 0, tagAt = 0;  // a Tagger's Tag: until when they cannot be tagged, and when they last tagged
 };
 static std::vector<Player> s_players;
 static uint32_t s_rosterRevision = 1;
@@ -531,7 +559,8 @@ static bool Allowed(double & count, double & at, double rate, double now) {
 }
 
 // ---- events (netwire.h) ----------------------------------------------------------------------------------------------
-static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; int want; } s_event;   // want: how many are to race, the game's own filling it
+static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; int want; int kind, place; uint32_t stake; std::vector<int> bets; } s_event;   // stake, bets: the bet on it, and the painters in it   // want: how many are to race, the game's own filling it; kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9
+static const char * EventName() { return s_event.kind == EVENT_TAG ? "Tagger's Tag" : "City Rush"; }
 
 // The game's own racers in the event (netwire.h), which the game of one racer, their host, makes and tells of
 struct Guest { int slot; GhostState state; double stated; uint8_t lap; uint16_t section; uint32_t finished; std::string name; };
@@ -545,6 +574,7 @@ static std::vector<Player *> Racers() {
 	for (Player & p : s_players)
 		if (InEvent(p)) racers.push_back(&p);
 	std::stable_sort(racers.begin(), racers.end(), [](Player * a, Player * b) {
+		if (s_event.kind == EVENT_TAG) return a->lap != b->lap ? a->lap > b->lap : a->section < b->section;   // the most tags, then the fewest taken
 		if (!a->finished != !b->finished) return a->finished != 0;
 		if (a->finished) return a->finished < b->finished;
 		if (a->lap != b->lap) return a->lap > b->lap;
@@ -587,6 +617,8 @@ static std::string StartRace(const std::string & which, Player * by, double now)
 	// (a number alone: a track that has the game's own racers to make it up)
 	for (int tries = 0; track.empty() && !count.empty() && !RACES[race].rivals && tries < 100; tries++) race = (int)(RandomNumber() % RACE_COUNT);
 	s_event.want = want;
+	s_event.kind = EVENT_RACE;
+	s_event.place = RACES[race].mission;
 	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
 	s_event.race = race;
 	s_event.by = by ? by->name : "The server";
@@ -596,6 +628,122 @@ static std::string StartRace(const std::string & which, Player * by, double now)
 	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
 	Say(1, "", s_event.by + " started a City Rush at " + RACES[race].name + ".");
 	return "";
+}
+
+// ---- cash (netwire.h) ----
+static void Pay(int painter, uint32_t cash) {
+	Account & a = s_painters[painter].account;
+	a.cash = std::min<uint64_t>((uint64_t)a.cash + cash, CASH_MOST);
+	s_dirty = true;
+}
+
+static bool InBet(int painter) { return std::find(s_event.bets.begin(), s_event.bets.end(), painter) != s_event.bets.end(); }
+
+// The stakes go back: the event came to nothing, or the bet did
+static void RefundBets(bool say) {
+	for (int painter : s_event.bets) Pay(painter, s_event.stake);
+	if (say && !s_event.bets.empty()) Say(1, "", "The bet is off: the stakes are returned.");
+	s_event.bets.clear();
+	s_event.stake = 0;
+}
+
+// An event is over: the pot is for the one who did best of those who bet (racers: best first). A race is theirs who
+// finished it; a Tagger's Tag is nobody's when the two best of them stand alike
+static void SettleBets(const std::vector<Player *> & racers) {
+	if (s_event.bets.empty()) return;
+	Player * best = nullptr;
+	bool tie = false;
+	for (Player * p : racers) {
+		if (!InBet(p->painter) || (s_event.kind == EVENT_RACE && !p->finished)) continue;
+		if (!best) best = p;
+		else if (s_event.kind == EVENT_TAG && p->lap == best->lap && p->section == best->section) tie = true;
+	}
+	if (s_event.bets.size() < 2 || !best || tie) { RefundBets(true); return; }
+	uint32_t pot = s_event.stake * (uint32_t)s_event.bets.size();
+	Pay(best->painter, pot);
+	Say(1, "", best->name + " wins the bet: $" + std::to_string(pot) + ".");
+	s_event.bets.clear();
+	s_event.stake = 0;
+}
+
+// /bet 200 opens the bet of an event that is gathering; /bet matches it. Whoever bets is in the event
+static std::string Bet(Player & p, const std::string & words) {
+	if (s_event.phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet 100.";
+	if (InBet(p.painter)) return "You are in the bet already.";
+	Account & account = s_painters[p.painter].account;
+	uint32_t stake = s_event.stake;
+	if (s_event.bets.empty()) {
+		if (words.empty() || words.size() > 7 || words.find_first_not_of("0123456789") != std::string::npos || atoi(words.c_str()) < 1)
+			return "/bet AMOUNT: you have $" + std::to_string(account.cash) + ".";
+		stake = (uint32_t)atoi(words.c_str());
+	}
+	if (account.cash < stake) return "The bet is $" + std::to_string(stake) + ": you have $" + std::to_string(account.cash) + ".";
+	if (!(p.racing && p.eventId == s_event.id)) {
+		p.racing = true, p.eventId = s_event.id;
+		p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
+	}
+	account.cash -= stake;
+	s_dirty = true;
+	s_event.stake = stake;
+	s_event.bets.push_back(p.painter);
+	if (s_event.bets.size() == 1) Say(1, "", p.name + " bets $" + std::to_string(stake) + " on themselves: /bet to match it.");
+	else Say(1, "", p.name + " is in the bet: the pot is $" + std::to_string(stake * (uint32_t)s_event.bets.size()) + ".");
+	return "";
+}
+
+// What a player buys (ITEM_BUY): a character, or a graffiti
+static void Buy(Player & p, int kind, int which) {
+	Painter & painter = s_painters[p.painter];
+	Account & a = painter.account;
+	uint32_t price = 0;
+	if (kind == BUY_CHARACTER && which < CHARACTERS && !OwnsCharacter(a, which)) price = (uint32_t)CharacterPrice(which);
+	else if (kind == BUY_TAG && which < BOARD_TAGS && !OwnsTag(a, which, painter.gang)) price = (uint32_t)TagPrice(which);
+	if (!price || a.cash < price) return;
+	a.cash -= price;
+	if (kind == BUY_CHARACTER) a.characters |= 1u << which;
+	else a.tags[which >> 3] |= (uint8_t)(1 << (which & 7));
+	s_dirty = true;
+	Log("%s bought %s %d for $%u, and has $%u", p.name.c_str(), kind == BUY_CHARACTER ? "character" : "graffiti", which, price, a.cash);
+}
+
+// /tag, /tag MINUTES: a Tagger's Tag in the stage its starter is in (the console's: tag MISSION [MINUTES])
+static double s_tagSeconds;
+static std::string StartTag(const std::string & words, Player * by, double now) {
+	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
+	std::string first = words.substr(0, words.find(' ')), second = words.find(' ') == std::string::npos ? "" : words.substr(words.find(' ') + 1);
+	auto number = [](const std::string & text) { return !text.empty() && text.size() < 4 && text.find_first_not_of("0123456789") == std::string::npos ? atoi(text.c_str()) : -1; };
+	int place = by ? (now - by->stated < 3 && by->state.place / 1000 == 9 ? by->state.place % 1000 : -1) : number(first);
+	std::string minutes = by ? first : second;
+	if (!minutes.empty() && (number(minutes) < 1 || number(minutes) > 10)) return by ? "/tag, or /tag MINUTES (1 to 10)." : "tag MISSION [MINUTES]";
+	if (place < 0 || place > 99 || RaceOfMission(place) >= 0) return by ? "A Tagger's Tag is started from a stage of the world." : "tag MISSION [MINUTES]";
+	static const char * seconds = getenv("JET2_TAG_SECONDS");   // (a test: how long it is played)
+	s_tagSeconds = seconds ? atof(seconds) : 60.0 * (minutes.empty() ? TAG_MINUTES : number(minutes));
+	s_event.want = 0;
+	s_event.kind = EVENT_TAG;
+	s_event.place = place;
+	s_event.race = 0;
+	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
+	s_event.by = by ? by->name : "The server";
+	s_event.byPainter = by ? by->painter : 0;
+	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; by->safe = 0; }
+	static const char * gather = getenv("JET2_GATHER");
+	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
+	Say(1, "", s_event.by + " started a Tagger's Tag" + (by ? " where they are." : "."));
+	return "";
+}
+
+// A player says they sprayed the tag on another's back full: a point, if both are in the game and the other can be
+// tagged; who then cannot be again for a while
+static void Tagged(Player & by, int slot, double now) {
+	if (s_event.phase != EVENT_PLAY || s_event.kind != EVENT_TAG || !InEvent(by) || by.slot == slot || now - by.tagAt < 1) return;
+	for (Player & victim : s_players) {
+		if (victim.slot != slot || !InEvent(victim) || now < victim.safe || victim.state.place != by.state.place) continue;
+		by.tagAt = now;
+		if (by.lap < 255) by.lap++;
+		if (victim.section < 65535) victim.section++;
+		victim.safe = now + TAG_SAFE;
+		Log("%s tagged %s", by.name.c_str(), victim.name.c_str());
+	}
 }
 
 static void EndGuests() {
@@ -631,8 +779,11 @@ static void GuestOne(Player & p, Reader & r, double now) {
 }
 
 static void EventTick(double now) {
-	if (s_event.phase == EVENT_NONE) return;
-	int place = 9000 + RACES[s_event.race].mission;
+	if (s_event.phase == EVENT_NONE) {
+		RefundBets(true);   // (an event that ended without results: called off, or nobody left in it)
+		return;
+	}
+	int place = 9000 + s_event.place;
 	for (Player & p : s_players) {
 		if (!InEvent(p)) continue;
 		if (p.state.place == place && now - p.stated < 2) p.there = now;
@@ -641,7 +792,7 @@ static void EventTick(double now) {
 	}
 	std::vector<Player *> racers = Racers();
 	if (racers.empty()) {
-		Say(1, "", s_event.phase == EVENT_GATHER ? "The City Rush is off: nobody is in." : "The City Rush is over.");
+		Say(1, "", std::string("The ") + EventName() + (s_event.phase == EVENT_GATHER ? " is off: nobody is in." : " is over."));
 		s_event.phase = EVENT_NONE;
 		EndGuests();
 		return;
@@ -673,9 +824,15 @@ static void EventTick(double now) {
 		for (Player * p : racers)
 			if (p->there == 0) p->racing = false;   // (they did not make it)
 		racers = Racers();
+		if (s_event.kind == EVENT_TAG && racers.size() < 2) {
+			Say(1, "", "The Tagger's Tag is off: it takes two.");
+			for (Player * p : racers) p->racing = false;
+			s_event.phase = EVENT_NONE;
+			return;
+		}
 		// the game's own racers fill the line, where the track has routes for them
 		// (at most what a host's game has places for, which has to show the other players too)
-		for (int i = 0; (int)racers.size() + i < s_event.want && RACES[s_event.race].rivals && !racers.empty()
+		for (int i = 0; s_event.kind == EVENT_RACE && (int)racers.size() + i < s_event.want && RACES[s_event.race].rivals && !racers.empty()
 		                && i < RIVALS_MOST - std::min((int)racers.size() - 1, RIVALS_MOST - 1); i++) {
 			Guest guest = {};
 			for (int slot = MOST_PLAYERS; slot >= 1 && !guest.slot; slot--) {
@@ -694,11 +851,30 @@ static void EventTick(double now) {
 		break;
 	case EVENT_COUNT:
 		if (now < s_event.until) break;
-		Phase(EVENT_PLAY, 480, now);
+		Phase(EVENT_PLAY, s_event.kind == EVENT_TAG ? s_tagSeconds : 480, now);
+		for (Player * p : racers) p->lap = 0, p->section = 0, p->safe = 0, p->tagAt = 0;
 		s_event.began = now;
 		s_event.one = false;
 		break;
 	case EVENT_PLAY:
+		if (s_event.kind == EVENT_TAG) {
+			// until the time is up, or there is nobody left to tag
+			if (racers.size() >= 2 && now < s_event.until) break;
+			if (!racers[0]->lap) Say(1, "", "The Tagger's Tag is over: nobody tagged anybody.");
+			else if (racers.size() >= 2 && racers[1]->lap == racers[0]->lap && racers[1]->section == racers[0]->section)
+				Say(1, "", "The Tagger's Tag is a draw between " + racers[0]->name + " and " + racers[1]->name + ".");
+			else {
+				Say(1, "", racers[0]->name + " won the Tagger's Tag with " + std::to_string(racers[0]->lap) + (racers[0]->lap == 1 ? " tag." : " tags."));
+				if (!racers[0]->bot) {   // (as a race won against another player: the cash, and the reputation)
+					Pay(racers[0]->painter, CASH_WIN);
+					s_painters[racers[0]->painter].wins++;
+					s_rosterRevision++;
+				}
+			}
+			SettleBets(racers);
+			Phase(EVENT_RESULTS, 10, now);
+			break;
+		}
 		if (any && !s_event.one) {   // the first is in: the others have a minute
 			s_event.one = true;
 			s_event.until = std::min(s_event.until, now + 60);
@@ -715,15 +891,21 @@ static void EventTick(double now) {
 			Player * winner = time ? racers[0] : nullptr;
 			for (const Guest & guest : s_guests)
 				if (guest.finished && (!time || guest.finished < time)) name = guest.name, time = guest.finished, winner = nullptr;
-			// a race won against somebody, a player or one of the game's own, is the winner's for good (Reputation)
+			// a race won against somebody pays; won against another player it is the winner's for good (Reputation),
+			// which one against the game's own racers alone is not
 			if (winner && !winner->bot && racers.size() + s_guests.size() >= 2) {
-				s_painters[winner->painter].wins++;
-				s_dirty = true;
-				s_rosterRevision++;
+				Pay(winner->painter, CASH_WIN);
+				int players = 0;
+				for (Player * p : racers) players += !p->bot;
+				if (players >= 2) {
+					s_painters[winner->painter].wins++;
+					s_rosterRevision++;
+				}
 			}
 			if (time) Say(1, "", name + " won the City Rush in " + Clock(time) + ".");
 			else Say(1, "", "Nobody finished the City Rush.");
 		}
+		SettleBets(racers);
 		Phase(EVENT_RESULTS, 10, now);
 		break;
 	case EVENT_RESULTS:
@@ -744,14 +926,18 @@ static void SendEvent(double now) {
 	w.u8(s_event.phase);
 	w.u16(s_event.id);
 	w.u8((uint8_t)s_event.race);
+	w.u8((uint8_t)s_event.kind);
+	w.u8((uint8_t)s_event.place);
+	w.u32(s_event.stake);
+	w.u8((uint8_t)std::min<size_t>(s_event.bets.size(), 255));
 	w.u32((uint32_t)(std::max(0.0, s_event.until - now) * 1000));
 	w.str(s_event.by);
 	// the racers, the game's own among them, first to last
-	struct Entry { int slot; bool there; uint8_t lap; uint16_t section; uint32_t finished; };
+	struct Entry { int slot; bool there; uint8_t lap; uint16_t section; uint32_t finished; bool safe, bet; };
 	std::vector<Entry> entries;
-	for (Player * p : Racers()) entries.push_back({ p->slot, p->there > 0, p->lap, p->section, p->finished });
-	for (const Guest & guest : s_guests) entries.push_back({ guest.slot, true, guest.lap, guest.section, guest.finished });
-	std::stable_sort(entries.begin(), entries.end(), [](const Entry & a, const Entry & b) {
+	for (Player * p : Racers()) entries.push_back({ p->slot, p->there > 0, p->lap, p->section, p->finished, now < p->safe, InBet(p->painter) });
+	for (const Guest & guest : s_guests) entries.push_back({ guest.slot, true, guest.lap, guest.section, guest.finished, false, false });
+	if (s_event.kind == EVENT_RACE) std::stable_sort(entries.begin(), entries.end(), [](const Entry & a, const Entry & b) {
 		if (!a.finished != !b.finished) return a.finished != 0;
 		if (a.finished) return a.finished < b.finished;
 		if (a.lap != b.lap) return a.lap > b.lap;
@@ -760,7 +946,7 @@ static void SendEvent(double now) {
 	w.u8((uint8_t)entries.size());
 	for (const Entry & e : entries) {
 		w.u8((uint8_t)e.slot);
-		w.u8((uint8_t)((e.there ? RACER_THERE : 0) | (e.finished ? RACER_DONE : 0)));
+		w.u8((uint8_t)((e.there ? RACER_THERE : 0) | (e.finished ? RACER_DONE : 0) | (e.safe ? RACER_SAFE : 0) | (e.bet ? RACER_BET : 0)));
 		w.u8(e.lap);
 		w.u16(e.section);
 		w.u32(e.finished);
@@ -781,8 +967,13 @@ static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section,
 			p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
 		} else if (wish == 2 && in) {
 			p.racing = false;
+			if (InBet(p.painter)) {   // out of the event: out of its bet, with their stake
+				s_event.bets.erase(std::find(s_event.bets.begin(), s_event.bets.end(), p.painter));
+				Pay(p.painter, s_event.stake);
+				if (s_event.bets.empty()) s_event.stake = 0;
+			}
 		}
-	} else if (s_event.phase == EVENT_PLAY && InEvent(p) && !p.finished) {
+	} else if (s_event.kind == EVENT_RACE && s_event.phase == EVENT_PLAY && InEvent(p) && !p.finished) {
 		p.lap = (uint8_t)std::min(lap, RACES[s_event.race].laps);
 		p.section = (uint16_t)section;
 		if (finished && lap >= RACES[s_event.race].laps) {
@@ -818,10 +1009,25 @@ static std::string Command(const std::string & line, Player * by) {
 		return list;
 	}
 	if (word == "race") return StartRace(Lower(rest), by, Now());
+	if (word == "tag") return StartTag(rest, by, Now());
+	if (word == "bet" && by) return Bet(*by, rest);
+	if (word == "cash" && by) return "You have $" + std::to_string(s_painters[by->painter].account.cash) + ".";
+	if (word == "give" && admin) {
+		// give NAME AMOUNT: cash to a player who is here
+		size_t space = rest.rfind(' ');
+		std::string name = space == std::string::npos ? "" : rest.substr(0, space), amount = space == std::string::npos ? "" : rest.substr(space + 1);
+		if (amount.empty() || amount.size() > 7 || amount.find_first_not_of("0123456789") != std::string::npos) return "give NAME AMOUNT";
+		for (Player & p : s_players)
+			if (Lower(p.name) == Lower(name)) {
+				Pay(p.painter, (uint32_t)atoi(amount.c_str()));
+				return p.name + " has $" + std::to_string(s_painters[p.painter].account.cash) + " now.";
+			}
+		return "Nobody here is called that.";
+	}
 	if (word == "cancel" && s_event.phase != EVENT_NONE && (admin || by->painter == s_event.byPainter)) {
 		s_event.phase = EVENT_NONE;
 		EndGuests();
-		Say(1, "", "The City Rush was called off.");
+		Say(1, "", std::string("The ") + EventName() + " was called off.");
 		return "";
 	}
 	if (word == "who" || word == "list") {
@@ -834,9 +1040,9 @@ static std::string Command(const std::string & line, Player * by) {
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race TRACK 12 has twelve racers, the game's own making up the number), /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
+	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race TRACK 12 has twelve racers, the game's own making up the number), /tag a Tagger's Tag in the stage you are in (/tag 5: five minutes), /bet 100 bets on yourself while an event gathers (/bet matches a bet), /cash says what you have, /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
 	if (word == "help")
-		return "who, war, race [TRACK] [RACERS], cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
+		return "who, war, race [TRACK] [RACERS], tag MISSION [MINUTES], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
 		       "save" + std::string(by ? "" : ", stop");
 	if (word == "kick" && rest.size() > 1 && rest.back() == '*') {
 		// kick NAME*: everyone whose name begins so (netbots' bots: kick Bot*)
@@ -1236,6 +1442,12 @@ static void Status(Player & p, Reader & r, double now) {
 			if (Allowed(p.gangs, p.gangAt, 0.2, now))
 				Say(1, "", p.name + (gang ? std::string(" joined ") + GANG[gang].the + "." : " left their gang."));
 		}
+		// (of the board's graffiti only those they have)
+		for (int size = 0; size < SIZES; size++) {
+			int tag = choice.tag[size];
+			if ((choice.custom >> size & 1) || tag >= BOARD_TAGS) continue;
+			if (!OwnsTag(painter.account, tag, gang)) choice.tag[size] = (uint8_t)SignatureTag(gang, size);
+		}
 		if (!painter.known[gang] || memcmp(&painter.choice[gang], &choice, sizeof choice)) s_dirty = true;
 		painter.known[gang] = true;
 		painter.choice[gang] = choice;
@@ -1262,6 +1474,7 @@ static void Status(Player & p, Reader & r, double now) {
 			// (a command may remove a player, this one among them, and move the others in the list)
 			int slot = p.slot;
 			std::string answer = Command(text.substr(1), &p);
+			Log("%s: %s%s%s", p.name.c_str(), text.c_str(), answer.empty() ? "" : " -> ", answer.substr(0, 80).c_str());
 			for (Player & q : s_players)
 				if (q.slot == slot && !answer.empty()) Notice(q, answer);
 			return;
@@ -1279,7 +1492,10 @@ static void Status(Player & p, Reader & r, double now) {
 		if (!GetItem(r, item)) break;
 		if ((uint16_t)(number - p.itemed) == 0 || (uint16_t)(number - p.itemed) > 0x8000) continue;
 		p.itemed = number;
-		if (!Allowed(p.items, p.itemAt, 20, now) || p.state.place < 0) continue;
+		if (!Allowed(p.items, p.itemAt, 20, now)) continue;
+		if (item.kind == ITEM_BUY) { Buy(p, item.a, item.b); continue; }
+		if (p.state.place < 0) continue;
+		if (item.kind == ITEM_TAGGED) { Tagged(p, item.victim, now); continue; }
 		s_items.push_back({ ++s_itemNumber, now, p.state.place, p.slot, item });
 		while (s_items.size() > 256) s_items.pop_front();
 	}
@@ -1335,7 +1551,12 @@ static void Receive(double now) {
 		case JOIN: Accept(p); break;   // the answer was lost
 		case STATE: {
 			GhostState state;
-			if (GetState(r, state)) { p.state = state; p.stated = now; }
+			if (GetState(r, state)) {
+				// (a character they have not bought is not theirs to be seen as)
+				if (!p.bot && !OwnsCharacter(s_painters[p.painter].account, state.character)) state.character = YOYO;
+				p.state = state;
+				p.stated = now;
+			}
 			break;
 		}
 		case GUESTS: GuestState(p, r, now); break;
@@ -1425,6 +1646,10 @@ static void SendUpdates(double now) {
 			w.u16(to.said);
 			w.u8((uint8_t)s_players.size());
 			w.u16(to.itemed);
+			const Account & account = s_painters[to.painter].account;
+			w.u32(account.cash);
+			w.u32(account.characters);
+			w.bytes(account.tags, sizeof account.tags);
 			Send(to, UPDATE, w);
 		}
 		if (to.itemsHave < s_itemNumber) {
