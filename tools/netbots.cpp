@@ -606,7 +606,7 @@ void Receive(Bot & b, double now) {
 				if (!GetItem(r, item)) break;
 				if (number <= b.itemsHave) continue;
 				b.itemsHave = number;
-				if (item.kind == ITEM_BLAST && item.victim == b.slot && now > b.down) b.down = now + 2.5;
+				if ((item.kind == ITEM_BLAST || item.kind == ITEM_RAM) && item.victim == b.slot && now > b.down) b.down = now + 2.5;
 			}
 			break;
 		case PAINT: {
@@ -765,7 +765,7 @@ bool Race(Bot & b, double now) {
 	b.mine = step.state;
 	b.mine.place = 9000 + RACES[b.race].mission;
 	b.mine.character = b.character;
-	b.mine.contact = 0;
+	b.mine.contact = 1;   // (a body, as a player has: bots are met as players are)
 	if (b.phase == EVENT_PLAY && !b.finished) {
 		b.lap = step.lap, b.section = step.section;
 		if (at >= b.run->finish) b.lap = (uint8_t)RACES[b.race].laps, b.finished = (uint32_t)(b.run->finish / b.pace * 1000);
@@ -786,7 +786,6 @@ void Move(Bot & b, double now) {
 		auto at = std::upper_bound(s_recording.begin(), s_recording.end(), t, [](double v, const Recorded & r) { return v < r.at; });
 		s = (at == s_recording.begin() ? at : at - 1)->state;
 		if (!o_same) s.character = b.character;
-		if (!o_solid) s.contact = 0;
 		return;
 	}
 	s.character = b.character;
@@ -798,7 +797,7 @@ void Move(Bot & b, double now) {
 			if (!target) {   // (in the stage the server began it in, out of sight below, to hear who is there)
 				s.position[1] = -1000;
 				s.bones = 0;
-				s.contact = 0;
+				s.contact = 1;   // (a body, as a player has: bots are met as players are)
 				return;
 			}
 			s_gridAt = b.others[target].second;
@@ -814,7 +813,7 @@ void Move(Bot & b, double now) {
 		s.position[2] = s_gridAt.position[2] + (float)((row + 1) * o_grid);
 		memcpy(s.angles, s_gridAt.angles, sizeof s.angles);
 		s.bones = 0;
-		s.contact = 0;
+		s.contact = 1;   // (a body, as a player has: bots are met as players are)
 		memset(s.move, 0, sizeof s.move);
 		return;
 	}
@@ -841,7 +840,7 @@ void Move(Bot & b, double now) {
 		}
 		s.position[1] = target ? b.others[target].second.position[1] - 1000 : -20000;
 		s.bones = 0;
-		s.contact = 0;
+		s.contact = 1;   // (a body, as a player has: bots are met as players are)
 		memset(s.move, 0, sizeof s.move);
 		return;
 	}
@@ -925,7 +924,7 @@ void Move(Bot & b, double now) {
 	if (!t) {   // out of play
 		s.place = -1;
 		s.bones = 0;
-		s.contact = 0;
+		s.contact = 1;   // (a body, as a player has: bots are met as players are)
 		return;
 	}
 	s = t->states[b.at].state;
@@ -948,7 +947,6 @@ void Move(Bot & b, double now) {
 	}
 	s.place = t->place;
 	if (!o_same) s.character = b.character;
-	if (!o_solid) s.contact = 0;
 }
 
 void Tick(Bot & b, double now) {

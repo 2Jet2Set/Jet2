@@ -715,14 +715,32 @@ static void Buy(Player & p, int kind, int which) {
 
 // /tag, /tag MINUTES: a Tagger's Tag in the stage its starter is in (the console's: tag MISSION [MINUTES])
 static double s_tagSeconds;
+// The stages a Tagger's Tag is played in: the world's own, by the mission of each that a player comes into it by
+static const struct { int mission; const char * word, * name; } s_tagStages[] = {
+	{ 10, "shibuya", "Shibuya Terminal" }, { 15, "chuo", "Chuo Street" }, { 20, "dogenzaka", "Dogenzaka Hill" },
+	{ 25, "hikage", "Hikage Street" }, { 30, "rokkaku", "Rokkaku-dai Heights" }, { 35, "sewage", "the Sewage Facility" },
+	{ 40, "kibogaoka", "Kibogaoka Hill" }, { 45, "bottom", "the bottom point of the Sewage Facility" },
+	{ 50, "fortified", "the fortified residential zone" }, { 55, "99th", "99th Street" },
+	{ 60, "dino", "Sky Dinosaurian Square" }, { 65, "expo", "the Rokkaku Expo Stadium site" }, { 70, "highway", "Highway Zero" },
+	{ 75, "skyscraper", "the skyscraper district" },
+	{ 81, "showa", "Showa Park" }, { 84, "raden", "Raden Park" }, { 86, "tsuzura", "Tsuzura Park" },   // (the versus game's)
+};
+
+// tag [STAGE] [MINUTES]: in a stage named, or one at random
 static std::string StartTag(const std::string & words, Player * by, double now) {
 	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
-	std::string first = words.substr(0, words.find(' ')), second = words.find(' ') == std::string::npos ? "" : words.substr(words.find(' ') + 1);
+	std::string first = Lower(words.substr(0, words.find(' '))), second = words.find(' ') == std::string::npos ? "" : words.substr(words.find(' ') + 1);
 	auto number = [](const std::string & text) { return !text.empty() && text.size() < 4 && text.find_first_not_of("0123456789") == std::string::npos ? atoi(text.c_str()) : -1; };
-	int place = by ? (now - by->stated < 3 && by->state.place / 1000 == 9 ? by->state.place % 1000 : -1) : number(first);
-	std::string minutes = by ? first : second;
-	if (!minutes.empty() && (number(minutes) < 1 || number(minutes) > 10)) return by ? "/tag, or /tag MINUTES (1 to 10)." : "tag MISSION [MINUTES]";
-	if (place < 0 || place > 99 || RaceOfMission(place) >= 0) return by ? "A Tagger's Tag is started from a stage of the world." : "tag MISSION [MINUTES]";
+	const int count = (int)(sizeof s_tagStages / sizeof *s_tagStages);
+	int stage = -1;
+	std::string minutes = first;
+	for (int i = 0; i < count; i++)
+		if (first == s_tagStages[i].word) stage = i, minutes = second;
+	std::string usage = "/tag, or /tag STAGE: ";
+	for (int i = 0; i < count; i++) usage += std::string(i ? ", " : "") + s_tagStages[i].word;
+	if (!minutes.empty() && (number(minutes) < 1 || number(minutes) > 10)) return usage + ". And a number of minutes after it, 1 to 10.";
+	if (stage < 0) stage = (int)(RandomNumber() % (uint32_t)count);
+	int place = s_tagStages[stage].mission;
 	static const char * seconds = getenv("JET2_TAG_SECONDS");   // (a test: how long it is played)
 	s_tagSeconds = seconds ? atof(seconds) : 60.0 * (minutes.empty() ? TAG_MINUTES : number(minutes));
 	s_event.want = 0;
@@ -735,7 +753,7 @@ static std::string StartTag(const std::string & words, Player * by, double now) 
 	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");
 	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
-	Say(1, "", s_event.by + " started a Tagger's Tag" + (by ? " where they are." : "."));
+	Say(1, "", s_event.by + " started a Tagger's Tag in " + s_tagStages[stage].name + ".");
 	return "";
 }
 
