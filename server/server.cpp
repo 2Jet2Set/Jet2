@@ -732,7 +732,7 @@ static void Buy(Player & p, int kind, int which) {
 	Painter & painter = s_painters[p.painter];
 	Account & a = painter.account;
 	uint32_t price = 0;
-	if (kind == BUY_CHARACTER && which < CHARACTERS && !OwnsCharacter(a, which)) price = (uint32_t)CharacterPrice(which);
+	if (kind == BUY_CHARACTER && which < CHARACTERS && !OwnsCharacter(a, which, painter.gang)) price = (uint32_t)CharacterPrice(which);
 	else if (kind == BUY_TAG && which < BOARD_TAGS && !OwnsTag(a, which, painter.gang)) price = (uint32_t)TagPrice(which);
 	if (!price || a.cash < price) return;
 	a.cash -= price;
@@ -1503,8 +1503,9 @@ static void Status(Player & p, Reader & r, double now) {
 	p.rosterHave = rosterHave;
 	if (chosen) {
 		Painter & painter = s_painters[p.painter];
+		// a gang is picked once: whoever has one is in it for good
+		if (painter.gang != 0) gang = painter.gang;
 		if (gang != painter.gang) {
-			// (their sprays below are for this gang; what they sprayed before stays the other's)
 			painter.gang = gang;
 			s_rosterRevision++;
 			if (Allowed(p.gangs, p.gangAt, 0.2, now))
@@ -1621,7 +1622,7 @@ static void Receive(double now) {
 			GhostState state;
 			if (GetState(r, state)) {
 				// (a character they have not bought is not theirs to be seen as)
-				if (!p.bot && !OwnsCharacter(s_painters[p.painter].account, state.character)) state.character = YOYO;
+				if (!p.bot && !OwnsCharacter(s_painters[p.painter].account, state.character, s_painters[p.painter].gang)) state.character = (uint8_t)GangCharacter(s_painters[p.painter].gang);
 				p.state = state;
 				p.stated = now;
 			}
