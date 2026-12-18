@@ -500,6 +500,7 @@ void SendJoin(Bot & b) {
 	w.str("netbots");
 	w.bytes(b.painterSecret, 32);
 	w.str(b.name);
+	w.u8(0);   // (the first of its players of the world: netwire.h's PERSONAS)
 	Send(b, JOIN, w);
 }
 

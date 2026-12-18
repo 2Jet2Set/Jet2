@@ -173,6 +173,7 @@ static void AddLine(const fs::path & path, const std::string & line) {
 // marks they sprayed stay theirs, drawn with their graffiti, when they have gone. Ids are 1 to 65535.
 struct Painter {
 	uint8_t key[16];
+	uint8_t persona;             // which of their game's players of the world this is (netwire.h's PERSONAS)
 	std::string name;
 	int gang;                    // the one they are in, or were when last here
 	bool known[GANGS + 1];       // in each gang (0: in none), whether their choice of graffiti is known yet,
@@ -188,9 +189,9 @@ static Paint s_paint[PAINT_TAGS];
 static uint32_t s_paintRevision;
 static bool s_dirty;
 
-static int PainterOf(const uint8_t key[16]) {
+static int PainterOf(const uint8_t key[16], int persona) {
 	for (size_t id = 1; id < s_painters.size(); id++)
-		if (!memcmp(s_painters[id].key, key, 16)) return (int)id;
+		if (!memcmp(s_painters[id].key, key, 16) && s_painters[id].persona == persona) return (int)id;
 	return 0;
 }
 
@@ -198,8 +199,8 @@ static bool Online(int painter);
 
 // A painter's id for this key: theirs, or a new one; when all are taken, the one of a painter who has no mark left
 // and was here longest ago
-static int NewPainter(const uint8_t key[16], const std::string & name) {
-	int id = PainterOf(key);
+static int NewPainter(const uint8_t key[16], int persona, const std::string & name) {
+	int id = PainterOf(key, persona);
 	if (id) return id;
 	if (s_painters.size() < 65536) {
 		s_painters.push_back({});
@@ -212,6 +213,7 @@ static int NewPainter(const uint8_t key[16], const std::string & name) {
 	Painter & p = s_painters[id];
 	p = {};
 	memcpy(p.key, key, 16);
+	p.persona = (uint8_t)persona;
 	p.name = name;
 	static const char * cash = getenv("JET2_CASH");   // (a test: what a new player has)
 	p.account.cash = cash ? (uint32_t)atoi(cash) : CASH_START;
@@ -247,8 +249,8 @@ static void Painted(int tag, int mark, int painter) {
 }
 
 // world.dat: "J2W1", a version, the paint revision; each tag's revision, owners and gangs; the painters
-// (versions 2 and 3, which are read too, had no wins and no accounts: everyone of them has what a new player has)
-const uint32_t WORLD = 4;
+// (a world of another version is put aside, and a new one begun)
+const uint32_t WORLD = 5;
 
 static void SaveWorld() {
 	std::vector<uint8_t> out;
@@ -271,6 +273,7 @@ static void SaveWorld() {
 		put(p.name.data(), n);
 		uint8_t gang = (uint8_t)p.gang;
 		put(&gang, 1);
+		put(&p.persona, 1);
 		for (int g = 0; g <= GANGS; g++) {
 			uint8_t known = p.known[g];
 			put(&known, 1);
@@ -295,7 +298,7 @@ static void LoadWorld() {
 	char magic[4];
 	r.bytes(magic, 4);
 	uint32_t version = memcmp(magic, "J2W1", 4) ? 0 : r.u32();
-	if (version != WORLD && version != 2 && version != 3) {
+	if (version != WORLD) {
 		std::error_code error;
 		fs::rename(s_data / "world.dat", s_data / "world.old", error);
 		Log("world.dat is not a world of this version: a new one is begun, and it is kept as world.old");
@@ -315,6 +318,7 @@ static void LoadWorld() {
 		r.bytes(p.key, 16);
 		p.name = r.str();
 		p.gang = std::min<int>(r.u8(), GANGS);
+		p.persona = (uint8_t)std::min<int>(r.u8(), PERSONAS - 1);
 		for (int g = 0; g <= GANGS; g++) {
 			p.known[g] = r.u8() != 0;
 			p.choice[g].custom = r.u8() & (CHOSEN | 31);
@@ -322,13 +326,10 @@ static void LoadWorld() {
 			r.bytes(p.choice[g].hash, sizeof p.choice[g].hash);
 		}
 		p.seen = r.u64();
-		if (version >= 3) p.wins = r.u32();
-		p.account.cash = CASH_START;
-		if (version >= 4) {
-			p.account.cash = std::min(r.u32(), CASH_MOST);
-			p.account.characters = r.u32();
-			r.bytes(p.account.tags, sizeof p.account.tags);
-		}
+		p.wins = r.u32();
+		p.account.cash = std::min(r.u32(), CASH_MOST);
+		p.account.characters = r.u32();
+		r.bytes(p.account.tags, sizeof p.account.tags);
 		s_painters.push_back(p);
 	}
 	for (Paint & p : s_paint)
@@ -1318,7 +1319,9 @@ static void Join(Pending & pending, Reader & r, double now) {
 	uint8_t secret[32], key[16];
 	r.bytes(secret, 32);
 	std::string name = r.str();
+	int persona = r.u8();
 	if (!r.ok) return;
+	if (persona >= PERSONAS) persona = 0;
 	PainterKey(secret, key);
 	crypto_wipe(secret, 32);
 	auto refuse = [&](const std::string & why) {
@@ -1332,7 +1335,7 @@ static void Join(Pending & pending, Reader & r, double now) {
 	for (size_t i = 0; i < s_players.size(); i++)
 		if (!memcmp(s_painters[s_players[i].painter].key, key, 16)) { Remove(i, "", false); break; }
 	if ((int)s_players.size() >= s_most) { refuse("The server is full (" + std::to_string(s_most) + " players)."); return; }
-	int painter = NewPainter(key, name);
+	int painter = NewPainter(key, persona, name);
 	if (!painter) { refuse("The server has no room for a new player."); return; }
 	Player p = {};
 	for (int slot = 1; slot <= MOST_PLAYERS && !p.slot; slot++) {
@@ -1378,6 +1381,18 @@ static void Accept(Player & p) {
 	for (int g = 1; g <= GANGS; g++) {
 		w.u8(painter.known[g] ? 1 : 0);
 		PutChoice(w, painter.choice[g]);
+	}
+	// which of their game's players of the world this is, and all of them: the gang, the cash and the reputation of each
+	w.u8(painter.persona);
+	std::vector<const Painter *> all;
+	for (size_t id = 1; id < s_painters.size() && all.size() < (size_t)PERSONAS; id++)
+		if (!memcmp(s_painters[id].key, painter.key, 16)) all.push_back(&s_painters[id]);
+	w.u8((uint8_t)all.size());
+	for (const Painter * one : all) {
+		w.u8(one->persona);
+		w.u8((uint8_t)one->gang);
+		w.u32(one->account.cash);
+		w.u16((uint16_t)std::min(Reputation(s_paint, one->gang, (int)one->wins), 65535));
 	}
 	Send(p, ACCEPT, w);
 }

@@ -28,11 +28,10 @@ EXE = '.exe' if sys.platform == 'win32' else ''
 
 def roam_presses(spray=False):
     """The presses of a copy of the online world (JSRF_INPUT): past the title's "press start", up from New Game to
-    Online (the name is in its jsrf.ini, so Online connects at once), then A again and again (the choice of a
-    character, then jumps)."""
-    press = ['start@10.5', 'start@11.6', 'dup@12.4', 'a@13']
-    spam = 16
-    press += [f'a@{spam + n / 2:g}' for n in range(200)]
+    Online (the name is in its jsrf.ini, so Online connects at once), then A three times as the server answers: the
+    gang of a new character, which goes straight into the world. Nothing is pressed after that."""
+    press = ['start@10.5', 'start@11.6', 'dup@12.4', 'a@13', 'a@15', 'a@17', 'a@19']
+    spam = 20
     if spray:   # the spray button, between the presses of A
         press += [f'rt@{spam + n / 2 + 0.25:g}' for n in range(200)]
     return ','.join(press)
