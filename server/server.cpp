@@ -633,7 +633,7 @@ static std::string StartRace(const std::string & which, Player * by, double now)
 	s_event.byPainter = by ? by->painter : 0;
 	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");   // (a test: the seconds to join)
-	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
+	Phase(EVENT_GATHER, gather ? atof(gather) : 30, now);
 	Say(1, "", s_event.by + " started a City Rush at " + RACES[race].name + ".");
 	return "";
 }
@@ -705,7 +705,7 @@ static void SettleBets(const std::vector<Player *> & racers) {
 
 // /bet 200 opens the bet of an event that is gathering; /bet matches it. Whoever bets is in the event
 static std::string Bet(Player & p, const std::string & words) {
-	if (s_event.phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet 100.";
+	if (s_event.phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet AMOUNT.";
 	if (InBet(p.painter)) return "You are in the bet already.";
 	Account & account = s_painters[p.painter].account;
 	uint32_t stake = s_event.stake;
@@ -782,7 +782,7 @@ static std::string StartTag(const std::string & words, Player * by, double now) 
 	s_event.byPainter = by ? by->painter : 0;
 	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");
-	Phase(EVENT_GATHER, gather ? atof(gather) : 60, now);
+	Phase(EVENT_GATHER, gather ? atof(gather) : 30, now);
 	Say(1, "", s_event.by + " started a Tagger's Tag in " + s_tagStages[stage].name + ".");
 	return "";
 }
@@ -1109,7 +1109,7 @@ static std::string Command(const std::string & line, Player * by) {
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race TRACK 12 has twelve racers, the game's own making up the number), /tag a Tagger's Tag in the stage you are in (/tag 5: five minutes), /bet 100 bets on yourself while an event gathers (/bet matches a bet), /cash says what you have, /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
+	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race TRACK 12 has twelve racers, the game's own making up the number), /tag a Tagger's Tag in the stage you are in (/tag 5: five minutes), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /cash says what you have, /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
 	if (word == "help")
 		return "who, war, race [TRACK] [RACERS], tag MISSION [MINUTES], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
 		       "save" + std::string(by ? "" : ", stop");

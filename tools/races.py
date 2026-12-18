@@ -18,9 +18,9 @@ from nettest import ROOT, EXE, roam_presses
 
 # host/netwire.h's RACES, in its order: the word, the places on the line, and whether the game has a racer of its own
 # there (a route in the track's file) for the bots' runs
-TRACKS = ['expo', 'sewage', 'stadium', 'chuo', 'bottom', 'highway', 'dogenzaka', 'dogenzakadash', 'kibogaoka', 'dino', 'highwaydash']
-GRID = [4, 4, 4, 4, 4, 4, 4, 2, 1, 1, 2]
-RACER = [True, True, True, True, True, True, True, False, False, False, False]
+TRACKS = ['expo', 'sewage', 'stadium', 'chuo', 'bottom', 'highway', 'dogenzaka', 'kibogaoka', 'dino']
+GRID = [4, 4, 4, 4, 4, 4, 4, 1, 1]
+RACER = [True, True, True, True, True, True, True, False, False]
 
 
 def run(a, server, n, track, place):
