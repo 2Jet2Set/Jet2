@@ -31,6 +31,9 @@
 // SECONDS (between one bot's joining and the next's, default 0.2; the server answers no more than 8 at once from one
 // address), --for SECONDS (then they leave), --seed TEXT (bots of another seed are other painters to the server),
 // --place N (the stage, chapter * 1000 + mission, the bots and eyes begin in, instead of the server's choice),
+// --crowd DISTANCE (a group photo: the bots stand in rows DISTANCE in front of a player, --follow NAME or the first
+// heard, once that player has stood 23 seconds, facing them and dancing as that player did), --around PLACE,X,Z,RADIUS (in that
+// stage the bots come into play only within RADIUS of X, Z), --names LIST (the bots' names, as RailRat,sk8rgrl88,...: a bot past the list's end is --name and its number),
 // --each N (N bots in each stage of the world, each skating only what was skated there and out of play until somebody
 // has; --bots is then N times the stages), --places LIST (the stages, as 9000,9010,...: by default the Garage and
 // chapter 9's 10 to 75 by fives, the world's of the disc). An eye with nobody to watch looks from stage to stage.
@@ -127,11 +130,14 @@ std::string Lower(std::string s) {
 
 // ---- options ----
 std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails, o_races;
+std::vector<std::string> o_names;   // --names: the bots' names, one each, in place of --name and a number
 int o_racers = 3;   // --racers: how many of them race a player who would race alone
 int o_bots = 20, o_eyes = 3, o_place = -1, o_each = 0;
 std::vector<int> s_places;   // the online world's stages: the Garage and chapter 9's of the disc (--places)
 double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
-double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1, o_grid = 0;
+int o_aroundPlace = -1;
+float o_around[3];   // --around: X, Z and the radius
+double o_chat = 0, o_ramp = 0.2, o_for = 0, o_stagger = -1, o_grid = 0, o_crowd = 0;
 bool s_gridSet;
 GhostState s_gridAt;   // --grid: the player the bots stand around, where they were first heard
 bool o_solid, o_same;
@@ -146,6 +152,9 @@ const char * const LINES[] = {
 // ---- a recording: a player's states as the server sent them, with when ----
 struct Recorded { double at; GhostState state; };
 std::vector<Recorded> s_recording;
+struct Stood { float x, z; int turn; double behind; };
+std::vector<Recorded> s_crowdPose;   // --crowd: four seconds of the player the bots stand around, which each plays over and over
+std::vector<Stood> s_crowdAt;        // and where each stands from that player, facing which way, how far into the dance (0 to 1)
 
 bool LoadRecording(const std::string & path) {
 	FILE * f = fopen(path.c_str(), "rb");
@@ -818,6 +827,97 @@ void Move(Bot & b, double now) {
 		memset(s.move, 0, sizeof s.move);
 		return;
 	}
+	if (o_crowd > 0) {
+		// --crowd DISTANCE: a group photo. The bots stand in rows DISTANCE in front of the player (--follow NAME, else
+		// the first heard) once that player has stood 23 seconds, each facing where the player stood, dancing as the
+		// player did then, each at its own moment of the dance
+		if (!s_gridSet) {
+			int target = Target(b, now);
+			s.position[1] = -1000;   // (out of sight below, to hear who is there)
+			s.bones = 0;
+			s.contact = 1;
+			if (!target) { s_crowdPose.clear(); return; }
+			const auto & heard = b.others[target];
+			// (a state's time is its game's own stamp: they do not come as evenly as they were made)
+			if (s_crowdPose.empty()) s_crowdPose.push_back({ 0, heard.second });
+			else if (heard.second.stamp != s_crowdPose.back().state.stamp)
+				s_crowdPose.push_back({ (int32_t)(heard.second.stamp - s_crowdPose.front().state.stamp) / 1000.0, heard.second });
+			if (Distance(heard.second.position, s_crowdPose.front().state.position) > 6 || s_crowdPose.back().at < 0) s_crowdPose.clear();   // (not standing yet)
+			if (s_crowdPose.empty() || s_crowdPose.back().at < 23) return;
+			// the dance, once round: from three seconds in, when the player's stopping is over, to the moment after
+			// it most like that one, by five states' bones
+			{
+				auto unlike = [&](size_t a, size_t c) {
+					double sum = 0;
+					for (size_t k = 0; k < 5; k++) {
+						const GhostState & x = s_crowdPose[a + k].state, & y = s_crowdPose[c + k].state;
+						for (int bone = 0; bone < x.bones && bone < y.bones; bone++)
+							for (int i = 0; i < 3; i++) sum += abs((int16_t)(x.rotation[bone][i] - y.rotation[bone][i]));
+					}
+					return sum;
+				};
+				size_t first = 0, last = 0;
+				while (s_crowdPose[first].at < 3) first++;
+				double least = 0;
+				for (size_t c = first; c + 5 < s_crowdPose.size(); c++) {
+					if (s_crowdPose[c].at - s_crowdPose[first].at < 1.5) continue;
+					double d = unlike(first, c);
+					if (!last || d < least) last = c, least = d;
+				}
+				Log("the dance is %.2f seconds (%zu states, the join off by %.0f)", s_crowdPose[last].at - s_crowdPose[first].at, last - first, least);
+				double from = s_crowdPose[first].at;
+				s_crowdPose.erase(s_crowdPose.begin() + last + 1, s_crowdPose.end());
+				s_crowdPose.erase(s_crowdPose.begin(), s_crowdPose.begin() + first);
+				for (Recorded & r : s_crowdPose) r.at -= from;
+			}
+			s_gridAt = s_crowdPose.front().state;
+			double way = s_gridAt.angles[1] * 6.2831853 / 0x10000, ahead[2] = { sin(way), cos(way) }, right[2] = { cos(way), -sin(way) };
+			int rows = o_bots > 10 ? 3 : o_bots > 4 ? 2 : 1, each = (o_bots + rows - 1) / rows;
+			for (int i = 0; i < o_bots; i++) {
+				int row = i / each, inRow = std::min(each, o_bots - row * each);
+				double side = (i % each - (inRow - 1) / 2.0 + (row & 1 ? 0.5 : 0)) * 13 + (Random01() - 0.5) * 5;
+				double far = o_crowd + row * 14 + (Random01() - 0.5) * 5;
+				Stood one = {};
+				one.x = (float)(ahead[0] * far + right[0] * side);
+				one.z = (float)(ahead[1] * far + right[1] * side);
+				one.turn = (int)(atan2(-one.x, -one.z) * 0x10000 / 6.2831853) & 0xFFFF;   // (facing the player)
+				one.behind = Random01();
+				s_crowdAt.push_back(one);
+			}
+			s_gridSet = true;
+			Log("standing before the player at %.0f %.0f %.0f (place %d)", s_gridAt.position[0], s_gridAt.position[1],
+			    s_gridAt.position[2], s_gridAt.place);
+		}
+		const Stood & at = s_crowdAt[(size_t)b.index % s_crowdAt.size()];
+		// the dance, each at its own moment of it; its last state is its first again
+		double length = s_crowdPose.back().at, t = fmod(now + at.behind * length, length);
+		auto after = std::upper_bound(s_crowdPose.begin(), s_crowdPose.end(), t, [](double v, const Recorded & r) { return v < r.at; });
+		if (after == s_crowdPose.begin()) after++;
+		if (after == s_crowdPose.end()) after--;
+		const Recorded & a = *(after - 1), & next = *after;
+		float f = next.at > a.at ? (float)std::min(1.0, std::max(0.0, (t - a.at) / (next.at - a.at))) : 0;
+		s = a.state;
+		float moved[3];
+		for (int i = 0; i < 3; i++) {
+			moved[i] = a.state.position[i] + (next.state.position[i] - a.state.position[i]) * f - s_gridAt.position[i];
+			s.angles[i] = a.state.angles[i] + (int)((int16_t)(next.state.angles[i] - a.state.angles[i]) * f);
+			s.root[i] = a.state.root[i] + (next.state.root[i] - a.state.root[i]) * f;
+		}
+		for (int bone = 0; bone < a.state.bones && bone < next.state.bones; bone++)
+			for (int i = 0; i < 3; i++)
+				s.rotation[bone][i] = (short)(a.state.rotation[bone][i] + (int)((int16_t)(next.state.rotation[bone][i] - a.state.rotation[bone][i]) * f));
+		// turned from the player's way to this bot's own, as its steps of the dance are
+		int turned = (at.turn - s_gridAt.angles[1]) & 0xFFFF;
+		double turn = turned * 6.2831853 / 0x10000;
+		s.character = b.character;
+		s.position[0] = s_gridAt.position[0] + at.x + (float)(moved[0] * cos(turn) + moved[2] * sin(turn));
+		s.position[1] = s_gridAt.position[1] + moved[1];
+		s.position[2] = s_gridAt.position[2] + at.z + (float)(-moved[0] * sin(turn) + moved[2] * cos(turn));
+		s.angles[1] = (s.angles[1] + turned) & 0xFFFF;
+		s.contact = 1;
+		memset(s.move, 0, sizeof s.move);
+		return;
+	}
 	if (s_recordFile || b.eye) {
 		// the recorder, an eye: under the one it watches, out of sight and nearer them than anybody
 		int target = Target(b, now);
@@ -905,7 +1005,7 @@ void Move(Bot & b, double now) {
 		if (fit.empty() && b.home < 0)
 			for (Trail & c : s_trails)
 				if (Length(c) >= o_least) fit.push_back(&c), total += Length(c);
-		for (int tries = 0; tries < 60 && !fit.empty(); tries++) {
+		for (int tries = 0; tries < 400 && !fit.empty(); tries++) {
 			double pick = Random01() * total;   // (a longer trail is chosen more often)
 			Trail * c = fit.back();
 			for (Trail * f : fit) {
@@ -916,6 +1016,8 @@ void Move(Bot & b, double now) {
 			size_t i = 0;
 			while (i + 1 < c->states.size() && c->states[i + 1].at <= from) i++;
 			if (!clear(c->place, c->states[i].state.position, 60)) continue;
+			const float * p = c->states[i].state.position;
+			if (c->place == o_aroundPlace && hypot(p[0] - o_around[0], p[2] - o_around[1]) > o_around[2]) continue;
 			begin(c, i);
 			t = c;
 			break;
@@ -955,7 +1057,7 @@ void Tick(Bot & b, double now) {
 		if (now < b.startAt) return;
 		// --grid: the first bot alone finds the player (with the others in, the server would send it only bots,
 		// the nearest), then the others come
-		if (o_grid > 0 && b.index > 0 && !s_gridSet) { b.startAt = now + o_ramp * b.index; return; }
+		if ((o_grid > 0 || o_crowd > 0) && b.index > 0 && !s_gridSet) { b.startAt = now + o_ramp * b.index; return; }
 		if (!OpenSocket(b)) { Log("%s: could not open a port", b.name.c_str()); b.step = Bot::GONE; return; }
 		Begin(b, now);
 	}
@@ -1049,7 +1151,7 @@ bool Lookup(const std::string & text) {
 
 int Usage() {
 	fprintf(stderr,
-	        "usage: netbots --server HOST[:PORT] [--key HEX] [--bots N | --each N [--places LIST]] [--name Bot] [--place N] [--follow NAME]\n"
+	        "usage: netbots --server HOST[:PORT] [--key HEX] [--bots N | --each N [--places LIST]] [--name Bot | --names LIST] [--place N] [--follow NAME]\n"
 	        "               [--record FILE | --replay FILE [--stagger SECONDS]] [--trails FILE] [--races FILE [--racers N]] [--eyes N] [--solid] [--same]\n"
 	        "               [--chat SECONDS] [--ramp SECONDS] [--for SECONDS] [--seed TEXT]\n"
 	        "(the comment at the top of tools/netbots.cpp says what each does)\n");
@@ -1071,6 +1173,13 @@ int main(int argc, char ** argv) {
 		else if (option == "--bots") o_bots = std::max(1, std::min(MOST_PLAYERS, atoi(value.c_str())));
 		else if (option == "--name") o_name = value;
 		else if (option == "--seed") o_seed = value;
+		else if (option == "--names") {
+			for (size_t at = 0; at <= value.size();) {
+				size_t end = std::min(value.find(',', at), value.size());
+				if (end > at) o_names.push_back(value.substr(at, std::min(end - at, NAME_MAX)));
+				at = end + 1;
+			}
+		}
 		else if (option == "--place") o_place = atoi(value.c_str());
 		else if (option == "--each") o_each = std::max(1, atoi(value.c_str()));
 		else if (option == "--places") {
@@ -1097,6 +1206,10 @@ int main(int argc, char ** argv) {
 		else if (option == "--ramp") o_ramp = std::max(0.0, atof(value.c_str()));
 		else if (option == "--for") o_for = atof(value.c_str());
 		else if (option == "--grid") o_grid = atof(value.c_str());
+		else if (option == "--around") {
+			if (sscanf(value.c_str(), "%d,%f,%f,%f", &o_aroundPlace, &o_around[0], &o_around[1], &o_around[2]) != 4) return Usage();
+		}
+		else if (option == "--crowd") o_crowd = std::max(20.0, atof(value.c_str()));
 		else return Usage();
 	}
 	if (o_server.empty() || (!o_record.empty() && !o_replay.empty())) return Usage();
@@ -1118,7 +1231,7 @@ int main(int argc, char ** argv) {
 	}
 	signal(SIGINT, Stop);
 	signal(SIGTERM, Stop);
-	if (!o_replay.empty() || o_grid > 0) o_eyes = 0;
+	if (!o_replay.empty() || o_grid > 0 || o_crowd > 0) o_eyes = 0;
 	if (s_places.empty()) {
 		s_places.push_back(9000);
 		for (int mission = 10; mission <= 75; mission += 5) s_places.push_back(9000 + mission);
@@ -1139,7 +1252,7 @@ int main(int argc, char ** argv) {
 		if (o_each > 0 && !b.eye) b.home = s_places[(size_t)(i / o_each) % s_places.size()];
 		b.hop = (size_t)std::max(0, i - o_bots) * s_places.size() / std::max(1, o_eyes);
 		std::string suffix = b.eye ? " Eye " + std::to_string(i - o_bots + 1) : o_bots > 1 || o_record.empty() ? " " + std::to_string(i + 1) : "";
-		b.name = o_name.substr(0, NAME_MAX - suffix.size()) + suffix;
+		b.name = !b.eye && (size_t)i < o_names.size() ? o_names[i] : o_name.substr(0, NAME_MAX - suffix.size()) + suffix;
 		std::string who = o_seed + "/" + b.name;
 		crypto_blake2b_keyed(b.painterSecret, 32, (const uint8_t *)"jet2 netbots", 12, (const uint8_t *)who.data(), who.size());
 		b.startAt = i * o_ramp;
