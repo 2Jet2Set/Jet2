@@ -32,7 +32,7 @@
 // address), --for SECONDS (then they leave), --seed TEXT (bots of another seed are other painters to the server),
 // --place N (the stage, chapter * 1000 + mission, the bots and eyes begin in, instead of the server's choice),
 // --crowd DISTANCE (a group photo: the bots stand in rows DISTANCE in front of a player, --follow NAME or the first
-// heard, once that player has stood 23 seconds, facing them and dancing as that player did), --around PLACE,X,Z,RADIUS (in that
+// heard, once that player has stood four seconds, facing them, each in its own character's dance), --around PLACE,X,Z,RADIUS (in that
 // stage the bots come into play only within RADIUS of X, Z), --names LIST (the bots' names, as RailRat,sk8rgrl88,...: a bot past the list's end is --name and its number),
 // --each N (N bots in each stage of the world, each skating only what was skated there and out of play until somebody
 // has; --bots is then N times the stages), --places LIST (the stages, as 9000,9010,...: by default the Garage and
@@ -152,9 +152,8 @@ const char * const LINES[] = {
 // ---- a recording: a player's states as the server sent them, with when ----
 struct Recorded { double at; GhostState state; };
 std::vector<Recorded> s_recording;
-struct Stood { float x, z; int turn; double behind; };
-std::vector<Recorded> s_crowdPose;   // --crowd: four seconds of the player the bots stand around, which each plays over and over
-std::vector<Stood> s_crowdAt;        // and where each stands from that player, facing which way, how far into the dance (0 to 1)
+struct Stood { float x, z; int turn; };
+std::vector<Stood> s_crowdAt;   // --crowd: where each stands from the player, facing which way
 
 bool LoadRecording(const std::string & path) {
 	FILE * f = fopen(path.c_str(), "rb");
@@ -829,48 +828,20 @@ void Move(Bot & b, double now) {
 	}
 	if (o_crowd > 0) {
 		// --crowd DISTANCE: a group photo. The bots stand in rows DISTANCE in front of the player (--follow NAME, else
-		// the first heard) once that player has stood 23 seconds, each facing where the player stood, dancing as the
-		// player did then, each at its own moment of the dance
+		// the first heard) once that player has stood four seconds, each facing where the player stood, and send no
+		// pose: a game shows such a bot in its own character's dance (NetGhostPlainModels, src/JSRF/Player/NetGhost.cpp)
 		if (!s_gridSet) {
 			int target = Target(b, now);
 			s.position[1] = -1000;   // (out of sight below, to hear who is there)
 			s.bones = 0;
 			s.contact = 1;
-			if (!target) { s_crowdPose.clear(); return; }
-			const auto & heard = b.others[target];
-			// (a state's time is its game's own stamp: they do not come as evenly as they were made)
-			if (s_crowdPose.empty()) s_crowdPose.push_back({ 0, heard.second });
-			else if (heard.second.stamp != s_crowdPose.back().state.stamp)
-				s_crowdPose.push_back({ (int32_t)(heard.second.stamp - s_crowdPose.front().state.stamp) / 1000.0, heard.second });
-			if (Distance(heard.second.position, s_crowdPose.front().state.position) > 6 || s_crowdPose.back().at < 0) s_crowdPose.clear();   // (not standing yet)
-			if (s_crowdPose.empty() || s_crowdPose.back().at < 23) return;
-			// the dance, once round: from three seconds in, when the player's stopping is over, to the moment after
-			// it most like that one, by five states' bones
-			{
-				auto unlike = [&](size_t a, size_t c) {
-					double sum = 0;
-					for (size_t k = 0; k < 5; k++) {
-						const GhostState & x = s_crowdPose[a + k].state, & y = s_crowdPose[c + k].state;
-						for (int bone = 0; bone < x.bones && bone < y.bones; bone++)
-							for (int i = 0; i < 3; i++) sum += abs((int16_t)(x.rotation[bone][i] - y.rotation[bone][i]));
-					}
-					return sum;
-				};
-				size_t first = 0, last = 0;
-				while (s_crowdPose[first].at < 3) first++;
-				double least = 0;
-				for (size_t c = first; c + 5 < s_crowdPose.size(); c++) {
-					if (s_crowdPose[c].at - s_crowdPose[first].at < 1.5) continue;
-					double d = unlike(first, c);
-					if (!last || d < least) last = c, least = d;
-				}
-				Log("the dance is %.2f seconds (%zu states, the join off by %.0f)", s_crowdPose[last].at - s_crowdPose[first].at, last - first, least);
-				double from = s_crowdPose[first].at;
-				s_crowdPose.erase(s_crowdPose.begin() + last + 1, s_crowdPose.end());
-				s_crowdPose.erase(s_crowdPose.begin(), s_crowdPose.begin() + first);
-				for (Recorded & r : s_crowdPose) r.at -= from;
-			}
-			s_gridAt = s_crowdPose.front().state;
+			static double stoodAt;
+			static GhostState stood;
+			if (!target) { stoodAt = 0; return; }
+			const GhostState & heard = b.others[target].second;
+			if (!stoodAt || Distance(heard.position, stood.position) > 2) stoodAt = now, stood = heard;   // (not standing yet)
+			if (now - stoodAt < 4) return;
+			s_gridAt = heard;
 			double way = s_gridAt.angles[1] * 6.2831853 / 0x10000, ahead[2] = { sin(way), cos(way) }, right[2] = { cos(way), -sin(way) };
 			int rows = o_bots > 10 ? 3 : o_bots > 4 ? 2 : 1, each = (o_bots + rows - 1) / rows;
 			for (int i = 0; i < o_bots; i++) {
@@ -881,7 +852,6 @@ void Move(Bot & b, double now) {
 				one.x = (float)(ahead[0] * far + right[0] * side);
 				one.z = (float)(ahead[1] * far + right[1] * side);
 				one.turn = (int)(atan2(-one.x, -one.z) * 0x10000 / 6.2831853) & 0xFFFF;   // (facing the player)
-				one.behind = Random01();
 				s_crowdAt.push_back(one);
 			}
 			s_gridSet = true;
@@ -889,31 +859,13 @@ void Move(Bot & b, double now) {
 			    s_gridAt.position[2], s_gridAt.place);
 		}
 		const Stood & at = s_crowdAt[(size_t)b.index % s_crowdAt.size()];
-		// the dance, each at its own moment of it; its last state is its first again
-		double length = s_crowdPose.back().at, t = fmod(now + at.behind * length, length);
-		auto after = std::upper_bound(s_crowdPose.begin(), s_crowdPose.end(), t, [](double v, const Recorded & r) { return v < r.at; });
-		if (after == s_crowdPose.begin()) after++;
-		if (after == s_crowdPose.end()) after--;
-		const Recorded & a = *(after - 1), & next = *after;
-		float f = next.at > a.at ? (float)std::min(1.0, std::max(0.0, (t - a.at) / (next.at - a.at))) : 0;
-		s = a.state;
-		float moved[3];
-		for (int i = 0; i < 3; i++) {
-			moved[i] = a.state.position[i] + (next.state.position[i] - a.state.position[i]) * f - s_gridAt.position[i];
-			s.angles[i] = a.state.angles[i] + (int)((int16_t)(next.state.angles[i] - a.state.angles[i]) * f);
-			s.root[i] = a.state.root[i] + (next.state.root[i] - a.state.root[i]) * f;
-		}
-		for (int bone = 0; bone < a.state.bones && bone < next.state.bones; bone++)
-			for (int i = 0; i < 3; i++)
-				s.rotation[bone][i] = (short)(a.state.rotation[bone][i] + (int)((int16_t)(next.state.rotation[bone][i] - a.state.rotation[bone][i]) * f));
-		// turned from the player's way to this bot's own, as its steps of the dance are
-		int turned = (at.turn - s_gridAt.angles[1]) & 0xFFFF;
-		double turn = turned * 6.2831853 / 0x10000;
-		s.character = b.character;
-		s.position[0] = s_gridAt.position[0] + at.x + (float)(moved[0] * cos(turn) + moved[2] * sin(turn));
-		s.position[1] = s_gridAt.position[1] + moved[1];
-		s.position[2] = s_gridAt.position[2] + at.z + (float)(-moved[0] * sin(turn) + moved[2] * cos(turn));
-		s.angles[1] = (s.angles[1] + turned) & 0xFFFF;
+		s.place = s_gridAt.place;
+		s.position[0] = s_gridAt.position[0] + at.x;
+		s.position[1] = s_gridAt.position[1];
+		s.position[2] = s_gridAt.position[2] + at.z;
+		s.angles[0] = s.angles[2] = 0;
+		s.angles[1] = at.turn;
+		s.bones = 0;
 		s.contact = 1;
 		memset(s.move, 0, sizeof s.move);
 		return;
