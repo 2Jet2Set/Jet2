@@ -230,7 +230,7 @@ static void Painted(int tag, int mark, int painter) {
 	owner = (uint16_t)painter;
 	gang = (uint8_t)s_painters[painter].gang;
 	s_painters[painter].marks++;
-	// a tag made all their gang's pays whoever sprayed the mark that did it: a dollar for each of its marks, which is
+	// a tag made all their gang's pays whoever sprayed the mark that did it: CASH_MARK for each of its marks, which is
 	// the cans it takes (netwire.h's cash). Nothing for a part of one.
 	bool whole = !theirs;
 	for (int m = 0; m < MarksOf(tag) && whole; m++) whole = s_paint[tag].owner[m] && s_paint[tag].gang[m] == gang;
@@ -242,7 +242,7 @@ static void Painted(int tag, int mark, int painter) {
 	uint64_t & last = paid[(uint32_t)painter << 16 | (uint32_t)tag];
 	if (whole && today - last >= wait) {
 		last = today;
-		s_painters[painter].account.cash = std::min<uint32_t>(s_painters[painter].account.cash + (uint32_t)MarksOf(tag), CASH_MOST);
+		s_painters[painter].account.cash = std::min<uint32_t>(s_painters[painter].account.cash + CASH_MARK * (uint32_t)MarksOf(tag), CASH_MOST);
 	}
 	s_paint[tag].revision = ++s_paintRevision;
 	s_dirty = true;
