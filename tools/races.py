@@ -20,6 +20,7 @@ from nettest import ROOT, EXE, roam_presses
 # there (a route in the track's file) for the bots' runs
 TRACKS = ['expo', 'sewage', 'stadium', 'chuo', 'bottom', 'highway', 'dogenzaka', 'kibogaoka', 'dino']
 GRID = [4, 4, 4, 4, 4, 4, 4, 1, 1]
+LAPS = [3, 3, 3, 3, 3, 3, 1, 1, 1]   # a run is of the disc's own laps, of which the bots make any number
 RACER = [True, True, True, True, True, True, True, False, False]
 
 
@@ -34,7 +35,7 @@ def run(a, server, n, track, place):
     env = {k: v for k, v in os.environ.items() if not k.startswith('JSRF_')}
     env.update(JSRF_INI=str(out / 'test.ini'), JSRF_SAVE=str(out / 'save'), JSRF_DATA=str(ROOT / 'game'), JSRF_START='title',
                JSRF_BACKGROUND='1', JSRF_MUTE='1', JSRF_INPUT=roam_presses(), JSRF_EXIT='600', JSRF_NET_RACE=str(kept),
-               JSRF_NET_SAY=f'45:/race {TRACKS[track]}{a.racers}', JSRF_TEST_GRID=str(place))
+               JSRF_NET_SAY=f'45:/race {TRACKS[track]} {LAPS[track]}', JSRF_TEST_GRID=str(place))
     # --check: no racer, the player is put past a section of the track every few ticks, to see that the race is run at all
     env.update({'JSRF_TEST_RACE': str(a.check)} if a.check else {'JSRF_TEST_RACER': '1'})
     env.update(e.split('=', 1) for e in a.env)
@@ -66,7 +67,6 @@ def main():
     ap.add_argument('--tracks', default='', help='these tracks alone, with commas (default: all that the game has a racer for)')
     ap.add_argument('--check', type=int, default=0, help='a test of the tracks, not runs for the bots: the player is put past the next section every N ticks; nothing is joined')
     ap.add_argument('--env', action='append', default=[], help='another NAME=VALUE for every copy')
-    ap.add_argument('--racers', default='', type=lambda v: ' ' + v, help='how many are to race (/race TRACK N)')
     ap.add_argument('--add', type=Path, help='a races file whose runs are kept in front of the new ones')
     a = ap.parse_args()
     a.out = a.out.resolve()

@@ -363,7 +363,16 @@ void SaveTrails(const std::string & path) {
 
 // ---- the races: the game's own racer's runs, which tools/races.py makes (host/online.cpp, RaceRecord) ----
 struct Step { float at; uint8_t lap; uint16_t section; GhostState state; };
-struct Run { int race, grid; double finish, lapped; std::vector<Step> steps; };   // seconds from the start: the last lap's end, and the lap's before it
+struct Run { int race, grid; double finish, lapped; std::vector<Step> steps;
+	// when so many laps of it are done: those it has, and its last lap again for each past them
+	double After(int laps) const {
+		int own = RACES[race].laps;
+		if (laps >= own) return finish + (laps - own) * (finish - lapped);
+		for (const Step & step : steps)
+			if (step.lap >= laps) return step.at;
+		return finish;
+	}
+};   // seconds from the start: the last lap's end, and the lap's before it
 std::vector<Run> s_runs;
 
 bool LoadRaces(const std::string & path) {
@@ -433,7 +442,7 @@ struct Bot {
 	double offset = 0, until = 0;   // the trail's time is now less offset; out of play until then
 	GhostState mine = {};
 	// the event, as the server says it stands
-	int phase = 0, eventId = 0, race = 0;
+	int phase = 0, eventId = 0, race = 0, laps = 1;
 	double phaseEnds = 0;
 	std::vector<Racer> racers;
 	int wish = 0;                   // 1 in, 2 out
@@ -696,12 +705,15 @@ void Receive(Bot & b, double now) {
 				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.section = r.u16(), one.time = r.u32();
 				racers.push_back(one);
 			}
+			r.u8();   // (the host of the game's own racers, and those)
+			for (int n = r.u8(); n > 0 && r.ok; n--) r.u8();
+			int laps = r.left ? r.u8() : race < RACE_COUNT ? RACES[race].laps : 1;
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES)) break;
 			if (kind != EVENT_RACE) phase = EVENT_NONE;   // (a Tagger's Tag is none of the bots')
 			// (the least late of the packets says best when the phase ends)
 			if (phase == b.phase && id == b.eventId && phase != EVENT_PLAY) until = std::min(until, b.phaseEnds);
 			if (id != b.eventId) b.wish = 0, b.run = nullptr;
-			b.phase = phase, b.eventId = id, b.race = race, b.phaseEnds = until, b.racers = racers;
+			b.phase = phase, b.eventId = id, b.race = race, b.laps = std::max(1, laps), b.phaseEnds = until, b.racers = racers;
 			break;
 		}
 		default: break;   // (they ask for no painters' choices and no pictures, and have none to give)
@@ -771,7 +783,7 @@ bool Race(Bot & b, double now) {
 		b.pace = 0.93 + Random01() * 0.07;
 		b.lap = 0, b.section = 0, b.finished = 0;
 		b.go = 1e300;
-		Log("%s races %s from place %d, for %.1f s", b.name.c_str(), RACES[b.race].name, grid % RACES[b.race].grid, b.run->finish / b.pace);
+		Log("%s races %s from place %d, for %.1f s", b.name.c_str(), RACES[b.race].name, grid % RACES[b.race].grid, b.run->After(b.laps) / b.pace);
 	}
 	if (b.phase == EVENT_COUNT) b.go = b.phaseEnds;
 	else if (now < b.down && b.raced > 0) b.go += now - b.raced;   // down: where it is, for as long
@@ -780,7 +792,8 @@ bool Race(Bot & b, double now) {
 	double at = std::max(0.0, (now - b.go) * b.pace);
 	// after the line it skates on: the run's last lap again
 	double lap = b.run->finish - b.run->lapped, kept = at;
-	while (kept > steps.back().at) kept -= lap;
+	int again = 0;   // the laps it has skated beyond the run's own
+	while (kept > steps.back().at) kept -= lap, again++;
 	auto next = std::upper_bound(steps.begin(), steps.end(), (float)kept, [](float t, const Step & s) { return t < s.at; });
 	const Step & step = next == steps.begin() ? *next : *(next - 1);
 	b.mine = step.state;
@@ -788,8 +801,9 @@ bool Race(Bot & b, double now) {
 	b.mine.character = b.character;
 	b.mine.contact = 1;   // (a body, as a player has: bots are met as players are)
 	if (b.phase == EVENT_PLAY && !b.finished) {
-		b.lap = step.lap, b.section = step.section;
-		if (at >= b.run->finish) b.lap = (uint8_t)RACES[b.race].laps, b.finished = (uint32_t)(b.run->finish / b.pace * 1000);
+		double end = b.run->After(b.laps);
+		b.lap = (uint8_t)std::min(step.lap + again, b.laps - 1), b.section = step.section;
+		if (at >= end) b.lap = (uint8_t)b.laps, b.finished = (uint32_t)(end / b.pace * 1000);
 	}
 	return true;
 }
