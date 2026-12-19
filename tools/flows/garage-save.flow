@@ -1,0 +1,26 @@
+# The Garage: Roboy, Save, the first of the three saves, Yes. Leaves a save in the save folder.
+# (Started in the Garage itself, JSRF_START: a new game has the tutorial before it.)
+env JSRF_START=1,0,6
+wait play free within 40
+near talk 24 20                     # Roboy
+wait cantalk talk=24
+press rt
+each text:* press a until garage page=0 within 20     # "You talkin' to me?"
+wait garage page=0 item=0           # "Save your game and stuff here."
+press a
+wait garage page=1 item=0           # Save (item 1 is Settings)
+press a
+wait save:slots mode=save cursor=0
+shot
+press a
+wait save:confirm cursor=1          # the cursor begins on No
+press dleft
+wait save:confirm cursor=0
+press a
+wait message "Done saving."
+shot
+press a
+wait save:slots mode=save used=100  # the first save is used now
+press b
+wait garage page=1                  # back on the page with Save and Settings
+exit

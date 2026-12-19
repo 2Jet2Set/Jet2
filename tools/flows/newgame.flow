@@ -1,0 +1,17 @@
+# The title: New Game, Corn's talk in the Garage, then Gum's, who begins the tutorial ("Press the A button to jump").
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press a
+wait talk within 20                 # Corn: "This is the GG's Garage."
+each text:* press a until play free within 60
+near talk 1 20                      # Gum
+wait cantalk talk=1
+press rt                            # "Just get close to her and pull the Right Trigger."
+wait talk
+each text:* press a until play free within 60
+shot
+exit

@@ -1,0 +1,18 @@
+# From the start of the program: the four logos, each ended by a press once it is shown, the legal screen, the
+# title's animation, PRESS START, and the title's menu.
+wait logos logo=0 shown within 20
+press a
+wait logos logo=1 shown
+press a
+wait logos logo=2 shown
+press a
+wait logos logo=3 shown
+press a
+wait logos legal                    # no press ends it before seven seconds
+wait title:intro
+press start
+wait title:press
+press start
+wait title:menu cursor=0
+shot
+exit
