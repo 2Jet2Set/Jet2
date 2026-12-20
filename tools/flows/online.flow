@@ -13,7 +13,7 @@ wait online:gang within 20
 press a                             # Poison Jam: a new player goes straight into the world
 wait play free within 60
 say /who
-wait chat "1 of 64 here: Flow"
+wait chat "Garage: Flow"
 say /drop cans 6
 wait chat "6 packs of five cans dropped at Flow."
 say /drop health 3

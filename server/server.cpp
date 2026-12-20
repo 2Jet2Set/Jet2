@@ -1131,6 +1131,29 @@ static std::string Command(const std::string & line, Player * by) {
 		Say(1, "", std::string("The ") + EventName() + " was called off.");
 		return "";
 	}
+	if ((word == "who" || word == "list") && by) {
+		// to a player: who is where, stage by stage in the order of the world ("Kibo: A, B. Shibuya: C"), the bots left out
+		static const char * const names[] = { "Garage", "Shibuya", "Chuo", "Dogenzaka", "Hikage", "Rokkaku", "Sewage", "Kibo", "Bottom", "Fortified",
+			"99th", "Dino", "Expo", "Highway", "Skyscraper", "Showa", "Raden", "Tsuzura", "Racing", "Loading" };
+		const int RACING = WORLD_STAGES, LOADING = WORLD_STAGES + 1;
+		std::string in[WORLD_STAGES + 2], list;
+		for (Player & p : s_players) {
+			if (p.bot) continue;
+			int mission = p.state.place % 1000, stage = LOADING;
+			if (p.state.place / 1000 == 9) {
+				if (mission >= 94) mission = 0;                       // (the Garage's other missions)
+				else if (mission < 80) mission -= mission % 5;        // (a stage's other missions: 26 is Hikage Street's)
+				if (RaceOfMission(mission) >= 0) stage = RACING;
+				for (int i = 0; i < WORLD_STAGES; i++)
+					if (WORLD_STAGE[i].mission == mission) stage = i;
+			}
+			in[stage] += (in[stage].empty() ? "" : ", ") + p.name;
+		}
+		for (int i = 0; i < WORLD_STAGES + 2; i++)
+			if (!in[i].empty()) list += (list.empty() ? "" : ". ") + std::string(names[i]) + ": " + in[i];
+		if (list.size() > 236) list = list.substr(0, 233) + "...";   // (a line of the chat is 240 characters at most)
+		return list.empty() ? "Nobody is here." : list;
+	}
 	if (word == "who" || word == "list") {
 		std::string list = std::to_string(s_players.size()) + " of " + std::to_string(s_most) + " here:";
 		for (Player & p : s_players) {
@@ -1141,7 +1164,7 @@ static std::string Command(const std::string & line, Player * by) {
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/race [STAGE] [LAPS] starts a race (/race list names the stages; two laps where you do not say; a race has sixteen racers, the game's own making up the number), /tag [STAGE] starts a Tagger's Tag (a stage at random where you name none; /go lists the stages), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /go STAGE takes you to a stage (/go lists them), /spectate watches the event that is on (again to leave), /cash says what you have, /cancel calls yours off, /who lists the players here." : "Only an admin can do that. /who lists the players here.";
+	if (!admin) return word == "help" ? "/race [STAGE] [LAPS] starts a race (/race list names the stages; two laps where you do not say; a race has sixteen racers, the game's own making up the number), /tag [STAGE] starts a Tagger's Tag (a stage at random where you name none; /go lists the stages), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /go STAGE takes you to a stage (/go lists them), /spectate watches the event that is on (again to leave), /cash says what you have, /cancel calls yours off, /who says who is where." : "Only an admin can do that. /who says who is where.";
 	if (word == "help") {
 		// (a line of the chat is 240 characters at most: the admin's toys have a line of their own, help fun)
 		std::string usual = "who, race [STAGE] [LAPS], tag [STAGE], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT (large, to all), reload, save";
