@@ -1164,13 +1164,14 @@ static std::string Command(const std::string & line, Player * by) {
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/race [STAGE] [LAPS] starts a race (/race list names the stages; two laps where you do not say; a race has sixteen racers, the game's own making up the number), /tag [STAGE] starts a Tagger's Tag (a stage at random where you name none; /go lists the stages), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /go STAGE takes you to a stage (/go lists them), /spectate watches the event that is on (again to leave), /cash says what you have, /cancel calls yours off, /who says who is where." : "Only an admin can do that. /who says who is where.";
+	// (a line of the chat is 240 characters at most: each of these is one, the commands and no more)
+	static const std::string players = "/race [STAGE] [LAPS], /tag [STAGE], /bet [AMOUNT], /cancel, /spectate, /go [STAGE], /who, /cash";
+	if (!admin) return word == "help" ? players : "Only an admin can do that. /help lists the commands.";
 	if (word == "help") {
-		// (a line of the chat is 240 characters at most: the admin's toys have a line of their own, help fun)
-		std::string usual = "who, race [STAGE] [LAPS], tag [STAGE], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT (large, to all), reload, save";
-		std::string fun = "drop can/cans/health/box [HOW MANY] [NAME, * around everyone], rain [KIND] [HOW MANY], bomb, slap, invincible, invisible, fill [NAME or *], mine [NAME], bring NAME (* the whole stage), goto NAME";
-		if (by) return rest == "fun" ? fun : usual + ", help fun";
-		return usual + ", stop\n" + fun;
+		std::string usual = "/give NAME AMOUNT, /kick NAME, /ban NAME, /unban KEY-or-IP, /op NAME, /deop NAME, /say TEXT, /reload, /save";
+		std::string fun = "/drop can/cans/health/box [HOW MANY] [NAME or *], /rain [KIND] [HOW MANY], /bomb, /slap, /invincible, /invisible, /fill [NAME or *], /mine [NAME], /bring NAME or *, /goto NAME";
+		if (by) return rest == "fun" ? fun : rest == "admin" ? usual : players + ". Admins: /help admin, /help fun";
+		return players + "\n" + usual + ", /stop\n" + fun;
 	}
 	if (word == "drop" || word == "rain") {
 		// drop KIND [N] [NAME]: pickups thrown out from where a player is (the admin, where no name is said), for
