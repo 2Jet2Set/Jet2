@@ -34,7 +34,7 @@ again whenever the executable changes.
 On a Mac the game is built for it instead: python3 build.py --cover links
 Jet2_cover (the default --exe there), the game's units with clang's line coverage. Each run's counters go to its own
 cover.profraw (LLVM_PROFILE_FILE, in continuous mode: a run that crashes keeps them), and the report merges them
-(llvm-profdata) and reads the lines and functions reached with llvm-cov, Homebrew's LLVM, the build's own. A run of a set already done by the same executable is not run again: its hits
+(llvm-profdata) and reads the lines and functions reached with llvm-cov, the build's own LLVM. A run of a set already done by the same executable is not run again: its hits
 are on disk (--fresh starts over).
 """
 import argparse, json, os, re, shutil, struct, subprocess, sys, time, importlib.util, random
@@ -44,7 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAC = sys.platform == 'darwin'
-MAC_LLVM = Path('/opt/homebrew/opt/llvm/bin')
+MAC_LLVM = ROOT / '.local' / 'llvm' / 'bin'
 OUT = ROOT / 'build' / 'tour'
 LLVM = None
 for root in (ROOT / '.local' / 'llvm' / 'bin', ROOT.parent / 'llvm' / 'bin'):
@@ -243,7 +243,7 @@ def test_save():
 
 def args_for(exe, settings, folder, speed):
     a = Namespace(size='640x480', logic=60, nofreelook=False, draw=5000, objects=500, nofog=False,
-                  dlaa=False, set=[], save=settings.get('save'), duration=settings.get('duration', 30),
+                  set=[], save=settings.get('save'), duration=settings.get('duration', 30),
                   limit=settings.get('limit', 120), fast=False, no_auto=True, sound=False, input=settings.get('input', ''),
                   shots=0, full_shots=False, at=None, hand=False, exe=exe, timeout=settings.get('timeout', 240))
     cover = [f'LLVM_PROFILE_FILE={folder / "cover%c.profraw"}'] if MAC else \

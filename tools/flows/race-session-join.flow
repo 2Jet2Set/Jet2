@@ -1,0 +1,11 @@
+# Another racer of race-session: joins the race as it gathers. A "player" line of its own name is given with --env's
+# JSRF_SAVE, as each copy is another player.
+player two
+server joined
+env JSRF_START=online
+env JSRF_TEST_JOIN=1
+wait play free within 60
+wait chat "won the" within 600
+shot
+wait play free within 120
+exit

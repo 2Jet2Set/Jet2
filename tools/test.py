@@ -66,7 +66,6 @@ def run(where, out, a):
     out.mkdir(parents=True)
     w, h = a.size.split('x')
     (out / 'test.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nfreelook={int(not a.nofreelook)}\nfarplane={a.draw}\nobjectdistance={a.objects}\nnofog={int(a.nofog)}\nmsaa=1\n'
-                                  + ('dlaa=1\n' if a.dlaa else '')
                                   + ''.join(line + '\n' for line in a.set))
     if a.save:
         shutil.copytree(a.save, out / 'save')
@@ -160,7 +159,6 @@ def main():
     ap.add_argument('--objects', type=int, default=500, help='the object draw distance in units: 500 (the original) to 10000')
     ap.add_argument('--nofreelook', action='store_true', help="the launcher's Freelook off (the right stick does not turn the camera)")
     ap.add_argument('--nofog', action='store_true', help="the launcher's No fog")
-    ap.add_argument('--dlaa', action='store_true', help="anti-aliasing by DLAA (Windows, an RTX card)")
     ap.add_argument('--set', action='append', default=[], help='another name=value line of jsrf.ini (msaa=4, renderscale=200, vsync=1, language=2)')
     ap.add_argument('--size', default='640x480', help='the window, WIDTHxHEIGHT')
     ap.add_argument('--save', help='a save folder to start with (copied), instead of none')

@@ -1,5 +1,5 @@
 # Online: the pause screen's map of the whole city, which either trigger changes the stage's map for and back, with
-# the players of the world on it, each under the name of the stage they are in.
+# how many players of the world are in each stage, and the pause screen's other pages, which do not say how many it has.
 # (Players for it are a run's own: anything that joins the run's server while this waits. The bots are on no map.)
 server
 env JSRF_START=title
@@ -26,4 +26,9 @@ wait pause map=0
 press lt
 wait pause map=1
 shot
+press y                             # the settings
+wait settings within 5
+shot
+press b
+wait pause page=0
 exit

@@ -1,5 +1,6 @@
 # The pad's black button hides the HUD (host/input.cpp's HudInput): a loaded game in the Garage, shot with its HUD, then
-# after two presses of black (the names, then the HUD) without it. Needs a save (garage-save before it, or --save).
+# after one press of black without it, and after the third (the second hides the names of the online world's players too)
+# with it again. Needs a save (garage-save before it, or --save).
 env JSRF_START=title
 wait title:intro within 20
 press start
@@ -24,7 +25,10 @@ press a
 wait play free within 40
 shot
 press black
-press black
 shot
 hold lookleft 0.5              # (the shot is of the next frame)
+press black
+press black
+shot
+hold up 0.5                    # (the shot is of the next frame)
 exit

@@ -58,7 +58,7 @@ def scan(unit, host=False):
     if host:
         rel = unit.name
         cmd = [str(build.CLANG / 'clang-cl.exe'), '/nologo', '/std:c++20', '/EHsc', '/DWIN32_LEAN_AND_MEAN', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS',
-               f'/I{build.VULKAN_HEADERS}', f'/I{build.DXC / "inc"}', f'/I{build.DLSS / "include"}', '/DJET2_VERSION="0"', '-Xclang', '-ast-dump', '/clang:-fsyntax-only', '/clang:-w', str(unit)]
+               f'/I{build.VULKAN_HEADERS}', f'/I{build.DXC / "inc"}', f'/I{build.sdl3.windows() / "include"}', '/DJET2_VERSION="0"', '-Xclang', '-ast-dump', '/clang:-fsyntax-only', '/clang:-w', str(unit)]
         environ = env
     else:
         rel = unit.relative_to(build.SHADOW).as_posix()

@@ -1,0 +1,10 @@
+# race-session-join run beside it (the same --port, each its own --out), every racer a player of each game's own.
+# Run at --logic 120, with JET2_GATHER in the environment long enough for the others to be there.
+server
+env JSRF_START=online
+wait play free within 60
+say /race chuo 1
+wait chat "won the" within 600
+shot
+wait play free within 120
+exit

@@ -15,6 +15,7 @@ environment (JSRF_START=title to leave the logos out).
 A line "server" in a flow gives the run an online world of its own: a server on this machine with a new world
 (build/flow/NAME/world), which the game's Online connects to as the player Flow, who is an admin of it. "server kept"
 is the world of the flows before it (build/flow/world), which the server has again as they left it. A line
+"server joined" is the server of another flow run beside this one (the same --port, another --out). A line
 "device NAME" gives the run another device's save folder (build/flow/save-NAME) in place of the one the flows share:
 the same player, as a device linked to another is (host/sync.cpp); "player NAME" is that with a key of its own:
 another player, called NAME. "file PATH NAME" puts tools/flows/NAME in the save folder as PATH.
@@ -91,6 +92,11 @@ def run(name, a, save):
             key, _, value = words[1].partition('=')
             env[key] = value
             steps.append('')   # (the lines keep their numbers)
+        elif words == ['server', 'joined']:   # the server of another flow that runs beside this one, at --port
+            (save / 'online.key').write_bytes(hashlib.sha256(who.encode()).digest())
+            with open(out / 'flow.ini', 'a') as ini:
+                ini.write(f'server={a.host}:{a.port}\nname={who.capitalize()}\n')
+            steps.append('')
         elif words in (['server'], ['server', 'kept']):
             server = server or start_server(out, save, a.out / 'world' if words[1:] else None, a.port, who)
             with open(out / 'flow.ini', 'a') as ini:
@@ -151,6 +157,7 @@ def main():
     ap.add_argument('--timeout', type=float, default=300, help='wall seconds before a run is stopped (default 300)')
     ap.add_argument('--exe', type=Path, default=ROOT / ('Jet2.exe' if os.name == 'nt' else 'Jet2'), help='another build of the game')
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/flow)')
+    ap.add_argument('--host', default='127.0.0.1', help="where the server of a 'server joined' flow is, when it is another machine's")
     ap.add_argument('--port', type=int, default=SERVER_PORT, help="the port of a flow's server (another, with --out, for flows run beside others)")
     a = ap.parse_args()
     if a.list or not a.flows:

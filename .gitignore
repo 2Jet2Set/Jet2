@@ -27,12 +27,12 @@ __pycache__/
 texdump/
 /hd/
 /dxcompiler.dll
+/SDL3.dll
 /logs/
 /dxil.dll
 /android.apk
 /android.key
 /Jet2-android.apk*
-/nvngx_dlss.dll
 /custom/
 /mods/
 /cache/

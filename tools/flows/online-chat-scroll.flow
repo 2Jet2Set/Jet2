@@ -1,0 +1,98 @@
+# Online: the chat is scrolled back while a line is typed, by the mouse's wheel and the up and down keys, no further than
+# its first line, and is at its newest again when the line is dropped.
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a                             # Poison Jam: a new player goes straight into the world
+wait play free within 60
+# (the server takes a line a second or so from each player)
+say line 1
+wait chat "Flow: line 1"
+hold lt 1
+say line 2
+wait chat "Flow: line 2"
+hold lt 1
+say line 3
+wait chat "Flow: line 3"
+hold lt 1
+say line 4 is a long one, which is wrapped onto a second row of the chat
+wait chat "Flow: line 4"
+hold lt 1
+say line 5
+wait chat "Flow: line 5"
+hold lt 1
+say line 6
+wait chat "Flow: line 6"
+hold lt 1
+say line 7
+wait chat "Flow: line 7"
+hold lt 1
+say line 8
+wait chat "Flow: line 8"
+hold lt 1
+say line 9 is a long one, which is wrapped onto a second row of the chat
+wait chat "Flow: line 9"
+hold lt 1
+say line 10
+wait chat "Flow: line 10"
+hold lt 1
+say line 11
+wait chat "Flow: line 11"
+hold lt 1
+say line 12
+wait chat "Flow: line 12"
+hold lt 1
+say line 13
+wait chat "Flow: line 13"
+hold lt 1
+say line 14
+wait chat "Flow: line 14"
+hold lt 1
+say line 15
+wait chat "Flow: line 15"
+hold lt 1
+say line 16
+wait chat "Flow: line 16"
+hold lt 1
+say line 17
+wait chat "Flow: line 17"
+hold lt 1
+say line 18
+wait chat "Flow: line 18"
+hold lt 1
+key t
+wait chat:open up=0
+shot
+wheel 1
+wait chat:open up=3
+key up
+wait chat:open up=4
+shot
+key down
+wait chat:open up=3
+say line 19 is said while the chat is scrolled
+wait chat "Flow: line 19"
+hold lt 1
+shot                                # (the same rows as before it, two further up from the newest)
+wheel 100
+wait chat:open top=1
+shot
+wheel -100
+wait chat:open up=0
+wheel 2
+wait chat:open up=6
+key esc
+hold lt 0.2
+key t
+wait chat:open up=0
+shot
+hold lt 0.5
+exit
