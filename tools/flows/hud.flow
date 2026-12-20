@@ -1,0 +1,30 @@
+# The pad's black button hides the HUD (host/input.cpp's HudInput): a loaded game in the Garage, shot with its HUD, then
+# after two presses of black (the names, then the HUD) without it. Needs a save (garage-save before it, or --save).
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0 saves=1    # saves=0: the title found no save, and Load Game cannot be chosen
+press ddown
+wait title:menu cursor=1            # Load Game
+press a
+wait save:slots mode=load cursor=0 within 20
+shot
+press a
+wait save:confirm cursor=1          # the cursor begins on No
+press dleft
+wait save:confirm cursor=0
+press a
+wait message "Done loading."
+press a
+wait character within 30
+shot
+press a
+wait play free within 40
+shot
+press black
+press black
+shot
+hold lookleft 0.5              # (the shot is of the next frame)
+exit

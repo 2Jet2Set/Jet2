@@ -1,0 +1,19 @@
+# The Garage: Roboy, the change of character, the next one picked, and play again as them.
+env JSRF_START=1,0,6
+wait play free within 40
+near talk 24 20                     # Roboy
+wait cantalk talk=24
+press rt
+each text:* press a until garage page=0 within 20
+wait garage page=0 item=0
+press dright
+wait garage page=0 item=1           # the characters
+shot
+press a
+wait character within 30
+shot
+press dright
+press a
+wait play free within 40
+shot
+exit
