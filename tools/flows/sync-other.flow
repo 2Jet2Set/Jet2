@@ -1,0 +1,23 @@
+# A device played on its own: a save made in the Garage with no server to tell of it. Then sync-other-title, where it
+# is linked to the player of sync-save.
+device c
+env JSRF_START=1,0,6
+wait play free within 40
+near talk 24 20                     # Roboy
+wait cantalk talk=24
+press rt
+each text:* press a until garage page=0 within 20
+wait garage page=0 item=0
+press a
+wait garage page=1 item=0           # Save
+press a
+wait save:slots mode=save cursor=0
+press a
+wait save:confirm cursor=1
+press dleft
+wait save:confirm cursor=0
+press a
+wait message "Done saving."
+press a
+wait save:slots mode=save used=100
+exit

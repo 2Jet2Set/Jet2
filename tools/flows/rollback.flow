@@ -1,0 +1,12 @@
+# Whether the whole game can be saved and put back (host/rollback.cpp; python build.py --state, --exe Jet2_state):
+# Dogenzaka Hill with Beat and random presses (JSRF_MONKEY), where 400 times over the game is saved, plays eight
+# ticks, is put back and plays them again. The log's "rollback:" lines say whether the second play was the first's,
+# and rollback.txt beside it what was not. --env JSRF_TEST_ROLLBACK_UNDRAWN=1: the second play is not drawn.
+env JSRF_START=1,10,0
+env JSRF_FAST=1
+env JSRF_CANS=30
+env JSRF_MONKEY=7
+env JSRF_TEST_ROLLBACK=2,8,400
+wait play free within 60
+hold lookleft 62                    # (the rounds: 400 of eight ticks, from two seconds in)
+exit

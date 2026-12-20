@@ -1,0 +1,39 @@
+# Online: the tower of the last fight stands in the yard of the Rokkaku Expo Stadium site.
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a
+wait play free within 60
+say /go expo
+wait online:stage mission=65 within 60
+wait play free within 60
+place 290.89 -40.00 -1105.79 57581
+hold lt 1
+shot
+hold up 2
+where
+shot
+hold up 2
+where
+shot
+hold up 3
+where
+shot
+place -560 -40 -900 16384
+hold lt 1
+where
+shot
+place 580 -40 -900 49152
+hold lt 1
+where
+shot
+hold lt 1
+exit

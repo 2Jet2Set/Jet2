@@ -1,0 +1,30 @@
+# The tower in the Rokkaku Expo Stadium site online: its rails are there to grind. The player is put over the rail that
+# comes down to the yard by the stair's foot, lands on it and rides it down.
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0
+press dup
+wait title:menu cursor=3
+press a
+wait online:gang within 20
+press a
+wait play free within 60
+say /go expo
+wait online:stage mission=65 within 30
+wait play free within 30
+place 497.5 30 -640.3 49152
+hold lt 0.4
+where
+shot
+hold lt 0.6
+where
+shot
+hold lt 1.5
+where
+shot
+hold lt 1
+exit

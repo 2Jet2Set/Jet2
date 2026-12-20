@@ -1,0 +1,22 @@
+# Online: the other players' names over their heads and on the pause screen's map, each in its own colour.
+# (Players for it are a run's own: tools/netbots, or anything that joins the run's server while this waits.)
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a                             # Poison Jam: a new player goes straight into the world
+wait play free within 60
+hold lt 10                          # (the others come, and stand in front of this player)
+shot
+press start
+wait pause within 10
+shot
+hold lt 0.5                         # (and the shot is written before the game ends)
+exit

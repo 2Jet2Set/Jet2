@@ -1,0 +1,17 @@
+# The device of sync-other, the same player as sync-save's now: its save and the server's were never the same, and the
+# server's has been played the longest, so at the title the save is the server's, with its two games. The one made
+# here is kept beside it (JSRFDATA.SAV.bak).
+device c
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0 saves=1
+wait sync revision=2 same
+press ddown
+wait title:menu cursor=1            # Load Game
+press a
+wait save:slots mode=load cursor=0 used=110 within 20
+exit

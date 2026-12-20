@@ -7,7 +7,8 @@
 //
 // What it keeps, in the data folder: its key (server.key: a game may be told its public half to check it is talking
 // to this server), the world's graffiti (world.dat: who owns each mark, for which gang, and each painter's choice of graffiti, saved
-// every minute and when it stops), the pictures players drew (pictures/), and two lists it reads again every minute:
+// every minute and when it stops), the pictures players drew (pictures/), the story's save of each player who has one
+// (saves/, a file by the painter's key, and the one before it as .old), and two lists it reads again every minute:
 // bans.txt (a painter's key or an address a line) and admins.txt (a painter's key a line; the log names each player's
 // key as they join). Its console takes commands (help lists them); so does the chat of an admin, as lines that begin
 // with '/'.
@@ -181,6 +182,7 @@ struct Painter {
 	Choice choice[GANGS + 1];    // and it: what they sprayed for a gang keeps its look when they join another
 	uint64_t seen;       // when they were last here (seconds since 1970)
 	uint32_t wins;       // the races they have won (netwire.h's Reputation)
+	uint32_t colour;     // what their name is written in in the chat: COLOURED and its red, green and blue; 0: none yet
 	Account account;     // their cash and what they bought with it
 	int marks;           // how many marks of the world are theirs
 };
@@ -220,6 +222,83 @@ static int NewPainter(const uint8_t key[16], int persona, const std::string & na
 	p.account.cash = cash ? (uint32_t)atoi(cash) : CASH_START;
 	s_dirty = true;
 	return id;
+}
+
+// ---- the names' colours ----
+// Each painter's name is written in a colour of their own in the chat: one made for them when they first come, or
+// the one they ask for (/color RED GREEN BLUE). No two painters' are alike: a colour is not had while another's is
+// within COLOUR_APART of it in all of red, green and blue.
+const uint32_t COLOURED = 0x01000000;
+const int COLOUR_APART = 5;
+static uint32_t RandomNumber();
+static uint32_t s_rosterRevision = 1;   // the list of players, which has the names' colours too
+static int ColourTaken(uint32_t colour, int but) {   // the painter whose colour is too near it, or 0
+	for (size_t id = 1; id < s_painters.size(); id++) {
+		uint32_t other = s_painters[id].colour;
+		if ((int)id == but || !other) continue;
+		bool near = true;
+		for (int shift = 0; shift < 24; shift += 8) near &= abs((int)(colour >> shift & 255) - (int)(other >> shift & 255)) <= COLOUR_APART;
+		if (near) return (int)id;
+	}
+	return 0;
+}
+// A colour nobody has: a full one of any hue, more or less pale
+static uint32_t FreeColour(int painter) {
+	uint32_t colour = 0xFFFFFF;
+	for (int tries = 0; tries < 1000; tries++) {
+		uint32_t random = RandomNumber();
+		int hue = (int)(random % 1530), least = (int)(random >> 16 & 127), part[3];
+		for (int i = 0; i < 3; i++) {   // (red, green and blue are the same wave round the hues, a third apart)
+			int at = (hue + 510 * i) % 1530;
+			int full = at < 255 ? at : at < 765 ? 255 : at < 1020 ? 1020 - at : 0;
+			part[i] = least + full * (255 - least) / 255;
+		}
+		colour = (uint32_t)(part[0] << 16 | part[1] << 8 | part[2]);
+		if (!ColourTaken(colour, painter)) break;
+	}
+	return COLOURED | colour;
+}
+static std::string ColourText(uint32_t colour) {
+	return std::to_string(colour >> 16 & 255) + " " + std::to_string(colour >> 8 & 255) + " " + std::to_string(colour & 255);
+}
+// /color: what theirs is; /color RED GREEN BLUE: that one, if it reads and nobody's is near it; /color random: another
+static std::string Colour(int painter, const std::string & words) {
+	Painter & p = s_painters[painter];
+	const std::string usage = "/color RED GREEN BLUE, each 0 to 255, or /color random.";
+	if (words.empty()) return "Your name's colour is " + ColourText(p.colour) + ". " + usage;
+	uint32_t colour = 0;
+	if (Lower(words) == "random") colour = FreeColour(painter);
+	else {
+		int part[3], count = 0;
+		size_t at = 0;
+		while (at < words.size()) {
+			size_t end = words.find_first_of(" ,", at);
+			if (end == std::string::npos) end = words.size();
+			std::string number = words.substr(at, end - at);
+			at = end + 1;
+			if (number.empty()) continue;
+			if (count == 3 || number.size() > 3 || number.find_first_not_of("0123456789") != std::string::npos || atoi(number.c_str()) > 255) return usage;
+			part[count++] = atoi(number.c_str());
+		}
+		if (count != 3) return usage;
+		colour = COLOURED | (uint32_t)(part[0] << 16 | part[1] << 8 | part[2]);
+		int other = ColourTaken(colour, painter);
+		if (other) {
+			// where it is too near: whose colour, what that is, and how far one of the three has to go to be clear of it
+			uint32_t theirs = s_painters[other].colour;
+			std::string clear;
+			static const char * const names[] = { "red", "green", "blue" };
+			for (int i = 0; i < 3; i++) {
+				int at = (int)(theirs >> (16 - 8 * i) & 255), low = at - COLOUR_APART - 1, high = at + COLOUR_APART + 1;
+				clear += std::string(i ? ", or " : "") + names[i] + " " + (low >= 0 ? std::to_string(low) + " or less" : "") + (low >= 0 && high <= 255 ? " or " : "") + (high <= 255 ? std::to_string(high) + " or more" : "");
+			}
+			return ColourText(colour) + " is too near the colour of " + s_painters[other].name + ", " + ColourText(theirs) + ": all three are within " + std::to_string(COLOUR_APART) + " of theirs. Make it " + clear + ".";
+		}
+	}
+	p.colour = colour;
+	s_dirty = true;
+	s_rosterRevision++;   // (the others' games have it with the list of players)
+	return "Your name's colour is " + ColourText(colour) + " now.";
 }
 
 static void Painted(int tag, int mark, int painter) {
@@ -288,6 +367,8 @@ static void SaveWorld() {
 		u32(p.account.characters);
 		put(p.account.tags, sizeof p.account.tags);
 	}
+	// (after everything a server before the names' colours reads: a world.dat of either is the other's too)
+	for (size_t id = 1; id < s_painters.size(); id++) u32(s_painters[id].colour);
 	if (WriteFile(s_data / "world.dat", out.data(), out.size())) s_dirty = false;
 	else Log("could not write %s", (s_data / "world.dat").string().c_str());
 }
@@ -341,6 +422,11 @@ static void LoadWorld() {
 			}
 		s_painters.push_back(p);
 	}
+	if (r.ok && r.left >= 4 * (size_t)count)   // the names' colours, which a world of before them has none of
+		for (size_t id = 1; id < s_painters.size(); id++) {
+			uint32_t colour = r.u32();
+			s_painters[id].colour = colour & COLOURED ? colour & (COLOURED | 0xFFFFFF) : 0;
+		}
 	for (Paint & p : s_paint)
 		for (uint16_t & owner : p.owner) {
 			if (owner >= s_painters.size()) owner = 0;
@@ -416,18 +502,18 @@ static uint32_t s_itemNumber;
 // ---- chat -----------------------------------------------------------------------------------------------------------
 // Every line said, and every notice of a player who came or went, is numbered; a game says the number it has
 // everything up to, and is sent the lines after it.
-struct Line { uint32_t number; uint8_t kind; std::string name, text; };   // kind 0: said; 1: a notice; 2: an admin's announcement (say), which a game writes large across the picture (one before 0.9.11 shows it as a notice)
+struct Line { uint32_t number; uint8_t kind; std::string name, text; uint32_t colour; };   // colour: a said line's name's (the painter's), 0: none   // kind 0: said; 1: a notice; 2: an admin's announcement (say), which a game writes large across the picture (one before 0.9.11 shows it as a notice)
 static std::deque<Line> s_lines;
 static uint32_t s_lineNumber;
 
-static void Say(uint8_t kind, const std::string & name, const std::string & text) {
-	s_lines.push_back({ ++s_lineNumber, kind, name, text });
+static void Say(uint8_t kind, const std::string & name, const std::string & text, uint32_t colour = 0) {
+	s_lines.push_back({ ++s_lineNumber, kind, name, text, colour });
 	while (s_lines.size() > 100) s_lines.pop_front();
 	Log("%s%s%s", name.c_str(), name.empty() ? "" : ": ", text.c_str());
 }
 
 // ---- players --------------------------------------------------------------------------------------------------------
-struct Pending { sockaddr_in address; uint32_t session; Link link; uint8_t game[32]; uint8_t welcome[HEADER + 80]; size_t size; double at; };
+struct Pending { sockaddr_in address; uint32_t session; Link link; uint8_t game[32]; uint8_t welcome[HEADER + 80]; size_t size; double at; double second; int packets; };   // (second, packets: the packets of the second being counted, of a session that sends its story's save)
 static std::deque<Pending> s_pending;
 
 struct Player {
@@ -463,7 +549,6 @@ struct Player {
 	double sprayedAt = 0, out = 0;    // when they last sprayed a back, and when theirs was full (0: they are in)
 };
 static std::vector<Player> s_players;
-static uint32_t s_rosterRevision = 1;
 static std::vector<uint8_t> s_banned;        // painters' keys, 16 bytes each
 static std::vector<uint32_t> s_bannedIps;
 static std::vector<uint8_t> s_admins;
@@ -572,7 +657,7 @@ static bool Allowed(double & count, double & at, double rate, double now) {
 }
 
 // ---- events (netwire.h) ----------------------------------------------------------------------------------------------
-static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; int kind, place, laps; uint32_t stake; std::vector<int> bets; } s_event;   // stake, bets: the bet on it, and the painters in it   // kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9; laps: a race's
+static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; int kind, place, laps; uint32_t stake; std::vector<int> bets; int began_with, downed; } s_event;   // began_with: the players a race began with; downed: those of them who are out of it since (they died in it, left its track or left the server)   // stake, bets: the bet on it, and the painters in it   // kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9; laps: a race's
 static const char * EventName() { return s_event.kind == EVENT_TAG ? "Tagger's Tag" : "City Rush"; }
 
 // The game's own racers in the event (netwire.h), which the game of one racer, their host, makes and tells of
@@ -682,6 +767,7 @@ static void PayPrizes(const std::vector<Player *> & racers, bool draw = false, b
 	bool tag = s_event.kind == EVENT_TAG;
 	int players = 0, laps = tag ? TAG_LAPS : s_event.laps, rest = 0, unfinished = 0;
 	for (Player * p : racers) players += !p->bot && p->gone >= RACE_IDLE;
+	if (!tag) players += s_event.downed;   // (whoever outlived the others raced them)
 	std::string prizes;
 	auto add = [&](const std::string & text) { prizes += (prizes.empty() ? "" : ", ") + text; };
 	for (size_t i = 0; i < racers.size(); i++) {
@@ -910,9 +996,11 @@ static void EventTick(double now) {
 			s_event.phase = EVENT_NONE;
 			return;
 		}
-		// the game's own racers fill the line, where the track has routes for them
+		// the game's own racers fill the line to RACE_FILL, where the track has routes for them: none where so many
+		// players are in it
 		// (at most what a host's game has places for, which has to show the other players too)
-		for (int i = 0; s_event.kind == EVENT_RACE && (int)racers.size() + i < RACE_FIELD && RACES[s_event.race].rivals && !racers.empty()
+		static const char * fill = getenv("JET2_FILL");   // (a test: the line is filled to so many)
+		for (int i = 0; s_event.kind == EVENT_RACE && (int)racers.size() + i < (fill ? atoi(fill) : RACE_FILL) && RACES[s_event.race].rivals && !racers.empty()
 		                && i < RIVALS_MOST - std::min((int)racers.size() - 1, RIVALS_MOST - 1); i++) {
 			Guest guest = {};
 			for (int slot = MOST_PLAYERS; slot >= 1 && !guest.slot; slot--) {
@@ -935,6 +1023,8 @@ static void EventTick(double now) {
 		for (Player * p : racers) p->lap = 0, p->section = 0, p->paint = p->paintMost = 0, p->sprayedAt = 0, p->out = 0, p->gone = 0, memcpy(p->goneFrom, p->state.position, sizeof p->goneFrom);
 		s_event.began = now;
 		s_event.one = false;
+		s_event.downed = 0, s_event.began_with = 0;
+		for (Player * p : racers) s_event.began_with += !p->bot;
 		break;
 	case EVENT_PLAY:
 		if (s_event.kind == EVENT_TAG) {
@@ -966,6 +1056,24 @@ static void EventTick(double now) {
 			s_event.one = true;
 			s_event.until = std::min(s_event.until, now + 60);
 		}
+		// the one player left of a race whose other players are out of it (they died in it, left its track or left
+		// the server) has won it there and then, whoever of the bots and the game's own racers is still on the
+		// track: their time is the time it took
+		{
+			Player * last = nullptr;
+			int players = 0;
+			for (Player * p : racers)
+				if (!p->bot) players++, last = p;
+			s_event.downed = std::max(s_event.downed, s_event.began_with - players);
+			if (s_event.downed > 0 && players == 1) {
+				if (!last->finished) {
+					last->finished = std::max<uint32_t>(1, (uint32_t)((now - s_event.began) * 1000));
+					Say(1, "", last->name + " is the last player standing.");
+					racers = Racers();
+				}
+				done = true;
+			}
+		}
 		if (!done && now < s_event.until) break;
 		{
 			std::string name = racers[0]->finished ? racers[0]->name : "";
@@ -979,7 +1087,7 @@ static void EventTick(double now) {
 			if (won) {
 				int players = 0;
 				for (Player * p : racers) players += !p->bot;
-				if (players >= 2) {
+				if (players + s_event.downed >= 2) {
 					s_painters[winner->painter].wins++;
 					s_rosterRevision++;
 				}
@@ -1113,6 +1221,7 @@ static std::string Command(const std::string & line, Player * by) {
 	if (word == "tag") return StartTag(rest, by, Now());
 	if (word == "bet" && by) return Bet(*by, rest);
 	if (word == "cash" && by) return "You have $" + std::to_string(s_painters[by->painter].account.cash) + ".";
+	if ((word == "color" || word == "colour") && by) return Colour(by->painter, rest);
 	if (word == "give" && admin) {
 		// give NAME AMOUNT: cash to a player who is here
 		size_t space = rest.rfind(' ');
@@ -1165,7 +1274,7 @@ static std::string Command(const std::string & line, Player * by) {
 		return list;
 	}
 	// (a line of the chat is 240 characters at most: each of these is one, the commands and no more)
-	static const std::string players = "/race [STAGE] [LAPS], /tag [STAGE], /bet [AMOUNT], /cancel, /spectate, /go [STAGE], /who, /cash";
+	static const std::string players = "/race [STAGE] [LAPS], /tag [STAGE], /bet [AMOUNT], /cancel, /spectate, /go [STAGE], /who, /cash, /color [RED GREEN BLUE]";
 	if (!admin) return word == "help" ? players : "Only an admin can do that. /help lists the commands.";
 	if (word == "help") {
 		std::string usual = "/give NAME AMOUNT, /kick NAME, /ban NAME, /unban KEY-or-IP, /op NAME, /deop NAME, /say TEXT, /reload, /save";
@@ -1390,6 +1499,253 @@ static int SendCommand(const std::string & line) {
 }
 #endif
 
+// ---- a player on more than one device (netwire.h) ---------------------------------------------------------------------
+// A code and the secret it gives, for LINK_SECONDS and no longer: nothing of it is written anywhere. The session that
+// first took it may take it again (its answer may have been lost), and no other.
+struct Linking { std::string code; uint8_t secret[32], key[16]; double until; uint32_t taker; };
+static std::deque<Linking> s_links;
+
+static std::string NewCode() {
+	static const char * fixed = getenv("JET2_LINK_CODE");   // (a test: the code every player is given)
+	if (fixed) return LinkCode(fixed);
+	std::string code;
+	while (code.size() < LINK_CODE) {
+		uint8_t one;
+		RandomBytes(&one, 1);
+		if (one < 250) code += (char)('0' + one % 10);   // (each digit as likely as another)
+	}
+	return code;
+}
+
+// So many in so long from one address, counted here: true while it has some left
+static bool Few(std::map<uint32_t, std::pair<double, int>> & counts, const sockaddr_in & from, int most, double seconds, double now) {
+	if (counts.size() > 4096) counts.clear();
+	auto & count = counts[from.sin_addr.s_addr];
+	if (now - count.first >= seconds) count = { now, 0 };
+	return ++count.second <= most;
+}
+
+static void LinkMessage(Pending & from, Reader & r, double now) {
+	if (now - from.second >= 1) from.second = now, from.packets = 0;
+	if (++from.packets > 20) return;
+	int op = r.u8();
+	Writer w;
+	w.u8((uint8_t)op);
+	if (op == LINK_MAKE) {
+		uint8_t secret[32], key[16];
+		r.bytes(secret, 32);
+		PainterKey(secret, key);
+		Linking * mine = nullptr;
+		for (Linking & l : s_links)
+			if (!memcmp(l.key, key, 16) && l.until - now > 60) mine = &l;   // (asked again: the same code, while it has a minute left)
+		static std::map<uint32_t, std::pair<double, int>> made;
+		if (r.ok && !Listed(s_banned, key) && (mine || Few(made, from.address, 12, 3600, now))) {
+			if (!mine) {
+				while (s_links.size() >= 256) crypto_wipe(s_links.front().secret, 32), s_links.pop_front();
+				Linking fresh = {};
+				for (bool taken = true; taken;) {   // (a code is one player's)
+					fresh.code = NewCode();
+					taken = false;
+					for (const Linking & l : s_links) taken |= l.code == fresh.code && !getenv("JET2_LINK_CODE");
+				}
+				memcpy(fresh.secret, secret, 32);
+				memcpy(fresh.key, key, 16);
+				fresh.until = now + LINK_SECONDS;
+				for (size_t i = 0; i < s_links.size();)
+					if (s_links[i].code == fresh.code) crypto_wipe(s_links[i].secret, 32), s_links.erase(s_links.begin() + i);
+					else i++;
+				s_links.push_back(fresh);
+				mine = &s_links.back();
+				Log("a code to link a device was asked for from %s, for the player with key %s", IpText(from.address).c_str(), Hex(key, 16).c_str());
+			}
+			w.str(mine->code);
+			w.u16((uint16_t)(mine->until - now));
+			SendSealed(from.link, from.address, LINK, w);
+		}
+		crypto_wipe(secret, 32);
+		return;
+	}
+	if (op != LINK_TAKE) return;
+	std::string code = LinkCode(r.str());
+	if (!r.ok) return;
+	Linking * found = nullptr;
+	for (Linking & l : s_links)
+		if (l.code == code && code.size() == LINK_CODE && l.until > now && (!l.taker || l.taker == from.session)) found = &l;
+	// (a code is not to be guessed: a few wrong ones from an address, and it is answered no more for a while)
+	static std::map<uint32_t, std::pair<double, int>> wrong;
+	static std::map<uint32_t, uint32_t> answered;   // (the same wrong one asked again by its session is one)
+	if (!found) {
+		if (answered.size() > 4096) answered.clear();
+		uint32_t tried = (uint32_t)std::hash<std::string>()(code) | 1;
+		if (answered[from.session] != tried && !Few(wrong, from.address, 10, 600, now)) return;
+		answered[from.session] = tried;
+	}
+	w.u8(found ? 1 : 0);
+	if (found) {
+		if (!found->taker) Log("a device at %s is linked to the player with key %s", IpText(from.address).c_str(), Hex(found->key, 16).c_str());
+		found->taker = from.session;
+		w.bytes(found->secret, 32);
+	}
+	SendSealed(from.link, from.address, LINK, w);
+	crypto_wipe(w.data, sizeof w.data);
+}
+
+// ---- the story's saves (netwire.h) ------------------------------------------------------------------------------------
+// saves/KEY: "J2SV", the revision, the weight and the hash, then the save as the game sent it. The one it took the
+// place of is KEY.old. In memory: those asked for lately, and those being sent.
+struct Kept { uint8_t key[16]; uint32_t revision, weight; uint64_t hash; std::vector<uint8_t> bytes; double used; };
+static std::deque<Kept> s_kept;
+struct Upload { uint8_t key[16]; uint32_t weight; uint64_t hash; std::vector<uint8_t> bytes; std::vector<bool> have; size_t missing; double heard; };
+static std::deque<Upload> s_uploads;
+static size_t s_saves;   // how many players' saves there are
+const size_t SAVES_MOST = 20000;
+
+static fs::path SavePath(const uint8_t key[16]) { return s_data / "saves" / Hex(key, 16); }
+
+static Kept * FindSave(const uint8_t key[16], double now) {
+	for (Kept & k : s_kept)
+		if (!memcmp(k.key, key, 16)) { k.used = now; return &k; }
+	std::vector<uint8_t> file;
+	if (!ReadFile(SavePath(key), file) || file.size() <= 20 || file.size() > 20 + SAVE_MOST || memcmp(file.data(), "J2SV", 4)) return nullptr;
+	Kept k = {};
+	memcpy(k.key, key, 16);
+	memcpy(&k.revision, &file[4], 4);
+	memcpy(&k.weight, &file[8], 4);
+	memcpy(&k.hash, &file[12], 8);
+	k.bytes.assign(file.begin() + 20, file.end());
+	k.used = now;
+	while (s_kept.size() >= 64) {   // the one asked for longest ago makes room
+		size_t oldest = 0;
+		for (size_t i = 1; i < s_kept.size(); i++)
+			if (s_kept[i].used < s_kept[oldest].used) oldest = i;
+		s_kept.erase(s_kept.begin() + oldest);
+	}
+	s_kept.push_back(std::move(k));
+	return &s_kept.back();
+}
+
+// A save sent whole: kept as the revision after the one that was there
+static bool KeepSave(const Upload & u, double now) {
+	Kept * was = FindSave(u.key, now);
+	if (!was) {
+		// (a new player's: so many from one address in an hour and so many in all, that the disk is not to be filled)
+		if (s_saves >= SAVES_MOST) return false;
+		s_saves++;
+	}
+	std::vector<uint8_t> file(20);
+	uint32_t revision = (was ? was->revision : 0) + 1;
+	memcpy(&file[0], "J2SV", 4);
+	memcpy(&file[4], &revision, 4);
+	memcpy(&file[8], &u.weight, 4);
+	memcpy(&file[12], &u.hash, 8);
+	file.insert(file.end(), u.bytes.begin(), u.bytes.end());
+	std::error_code error;
+	fs::path path = SavePath(u.key), old = path;
+	old += ".old";
+	if (was) fs::copy_file(path, old, fs::copy_options::overwrite_existing, error);
+	if (!WriteFile(path, file.data(), file.size())) return false;
+	if (!was) {
+		s_kept.push_back({});
+		was = &s_kept.back();
+		memcpy(was->key, u.key, 16);
+	}
+	was->revision = revision, was->weight = u.weight, was->hash = u.hash, was->bytes = u.bytes, was->used = now;
+	Log("the story's save of %s is kept: revision %u, %u bytes, played %u minutes", Hex(u.key, 16).c_str(), revision, (unsigned)u.bytes.size(), u.weight / 60);
+	return true;
+}
+
+static void SaveMessage(Pending & from, Reader & r, double now) {
+	if (now - from.second >= 1) from.second = now, from.packets = 0;
+	if (++from.packets > 300) return;
+	int op = r.u8();
+	uint8_t secret[32], key[16];
+	r.bytes(secret, 32);
+	PainterKey(secret, key);
+	crypto_wipe(secret, 32);
+	if (!r.ok || Listed(s_banned, key)) return;
+	Kept * kept = FindSave(key, now);
+	auto info = [&] {
+		Writer w;
+		w.u8(SAVE_ASK);
+		w.u32(kept ? kept->revision : 0);
+		w.u32(kept ? (uint32_t)kept->bytes.size() : 0);
+		w.u64(kept ? kept->hash : 0);
+		w.u32(kept ? kept->weight : 0);
+		SendSealed(from.link, from.address, SAVE, w);
+	};
+	if (op == SAVE_ASK) return info();
+	if (op == SAVE_GET) {
+		uint32_t revision = r.u32();
+		int n = r.u8();
+		if (!r.ok || n > 16) return;
+		if (!kept || kept->revision != revision) return info();
+		for (; n > 0; n--) {
+			size_t index = r.u16(), at = index * PIECE;
+			if (!r.ok || at >= kept->bytes.size()) return;
+			size_t length = std::min(PIECE, kept->bytes.size() - at);
+			Writer w;
+			w.u8(SAVE_GET);
+			w.u32(revision);
+			w.u16((uint16_t)index);
+			w.u16((uint16_t)length);
+			w.bytes(&kept->bytes[at], length);
+			SendSealed(from.link, from.address, SAVE, w);
+		}
+		return;
+	}
+	if (op != SAVE_PUT) return;
+	uint32_t base = r.u32(), size = r.u32();
+	uint64_t hash = r.u64();
+	uint32_t weight = r.u32();
+	size_t index = r.u16(), length = r.u16(), at = index * PIECE;
+	uint8_t bytes[PIECE];
+	if (length > PIECE) return;
+	r.bytes(bytes, length);
+	if (!r.ok || !size || size > SAVE_MOST || at >= size || length != std::min(PIECE, (size_t)size - at)) return;
+	// (the one it has already, sent again; or one made of another revision than the one here: what is here is said)
+	if (kept && kept->hash == hash && kept->bytes.size() == size) return info();
+	if (base != (kept ? kept->revision : 0)) return info();
+	Upload * upload = nullptr;
+	for (Upload & u : s_uploads)
+		if (!memcmp(u.key, key, 16) && u.hash == hash && u.bytes.size() == size) upload = &u;
+	if (!upload) {
+		if (!kept) {
+			// a player who has none yet: no more than a few from one address in an hour
+			static std::map<uint32_t, std::pair<double, int>> made;
+			if (s_saves >= SAVES_MOST || !Few(made, from.address, 20, 3600, now)) return;
+		}
+		for (size_t i = 0; i < s_uploads.size();)   // (another of the same player's, begun before: this one is the newer)
+			if (!memcmp(s_uploads[i].key, key, 16)) s_uploads.erase(s_uploads.begin() + i);
+			else i++;
+		if (s_uploads.size() >= 64) return;
+		Upload fresh = {};
+		memcpy(fresh.key, key, 16);
+		fresh.hash = hash;
+		fresh.bytes.resize(size);
+		fresh.have.assign((size + PIECE - 1) / PIECE, false);
+		fresh.missing = fresh.have.size();
+		s_uploads.push_back(std::move(fresh));
+		upload = &s_uploads.back();
+	}
+	upload->weight = weight;
+	upload->heard = now;
+	if (!upload->have[index]) {
+		memcpy(&upload->bytes[at], bytes, length);
+		upload->have[index] = true;
+		upload->missing--;
+	}
+	Writer w;
+	w.u8(SAVE_PUT);
+	w.u64(hash);
+	w.u16((uint16_t)index);
+	SendSealed(from.link, from.address, SAVE, w);
+	if (upload->missing) return;
+	Upload whole = std::move(*upload);
+	s_uploads.erase(s_uploads.begin() + (upload - &s_uploads[0]));
+	if (PictureHash(whole.bytes.data(), whole.bytes.size()) != hash) return;   // (not the one named: dropped, and its game sends it again)
+	if (KeepSave(whole, now)) kept = FindSave(key, now), info();
+}
+
 // ---- packets --------------------------------------------------------------------------------------------------------
 static void Hello(const uint8_t * packet, size_t size, const sockaddr_in & from, double now) {
 	if (size < HELLO_SIZE) return;   // (padded: no answer is longer than the question)
@@ -1488,6 +1844,7 @@ static void Join(Pending & pending, Reader & r, double now) {
 	p.itemed = 0;
 	s_painters[painter].name = p.name;
 	s_painters[painter].seen = (uint64_t)time(nullptr);
+	if (!p.bot && !s_painters[painter].colour) s_painters[painter].colour = FreeColour(painter), s_dirty = true;   // (a bot's name has none: the colours are the players')
 	s_players.push_back(p);
 	s_rosterRevision++;
 	Say(1, "", p.name + " joined.");
@@ -1693,7 +2050,7 @@ static void Status(Player & p, Reader & r, double now) {
 			return;
 		}
 		if (!Allowed(p.lines, p.lineAt, 0.8, now)) { Notice(p, "Slow down."); continue; }
-		Say(0, p.name, text);
+		Say(0, p.name, text, s_painters[p.painter].colour);
 	}
 	// what they have of the others' doings with a race's things, and their own: each once
 	uint32_t itemsHave = r.u32();
@@ -1739,13 +2096,19 @@ static void Receive(double now) {
 		for (Player & p : s_players)
 			if (p.link.session == session) player = &p;
 		if (!player) {
-			// a session that has not joined yet: JOIN alone
+			// a session that has not joined yet: JOIN, or the story's save (SAVE) and the linking of a device (LINK), which are sent on a session of their own
 			for (size_t i = 0; i < s_pending.size(); i++) {
 				Pending & pending = s_pending[i];
-				if (pending.session != session || type != JOIN) continue;
+				if (pending.session != session || (type != JOIN && type != SAVE && type != LINK)) continue;
 				if (!Open(pending.link, packet, (size_t)got, bodySize)) break;
 				Reader r{ packet + HEADER, bodySize };
 				pending.address = from;
+				if (type == SAVE || type == LINK) {   // (the story's save, or a device to link: of a game or a launcher that is not in the world on this session, which stays one that has not joined)
+					pending.at = now;
+					if (type == SAVE) SaveMessage(pending, r, now);
+					else LinkMessage(pending, r, now);
+					break;
+				}
 				Join(pending, r, now);
 				s_pending.erase(s_pending.begin() + i);
 				for (Player & p : s_players)
@@ -1865,6 +2228,13 @@ static void SendUpdates(double now) {
 			w.u32(account.cash);
 			w.u32(account.characters);
 			w.bytes(account.tags, sizeof account.tags);
+			// and where everyone is, after it, where a game before 0.9.16 does not look: of each player their slot and
+			// the mission of the world they are in (NOWHERE: in none), for the map of the whole city
+			w.u8((uint8_t)s_players.size());
+			for (const Player & p : s_players) {
+				w.u8((uint8_t)p.slot);
+				w.u8((uint8_t)(p.state.place >= 9000 && p.state.place < 9000 + NOWHERE ? p.state.place - 9000 : NOWHERE));
+			}
 			Send(to, UPDATE, w);
 		}
 		if (to.itemsHave < s_itemNumber) {
@@ -1906,6 +2276,7 @@ static void SendUpdates(double now) {
 			Writer w;
 			w.u8(0);
 			int n = 0;
+			std::vector<uint32_t> colours;
 			for (const Line & line : s_lines) {
 				if (line.number <= to.linesHave) continue;
 				Writer one;
@@ -1913,9 +2284,17 @@ static void SendUpdates(double now) {
 				one.u8(line.kind);
 				one.str(line.name);
 				one.str(line.text);
-				if (one.size > w.room()) break;
+				if (one.size + 3 * (colours.size() + 1) > w.room()) break;
 				w.bytes(one.data, one.size);
+				colours.push_back(line.colour);
 				n++;
+			}
+			// the colour of each line's name, after the lines, where a game before 0.9.16 does not look: red, green
+			// and blue, all 0 for none
+			// (a painter's black is sent a shade off it, which nobody sees)
+			for (uint32_t colour : colours) {
+				if (colour == COLOURED) colour |= 1;
+				w.u8((uint8_t)(colour >> 16)), w.u8((uint8_t)(colour >> 8)), w.u8((uint8_t)colour);
 			}
 			w.data[0] = (uint8_t)n;
 			if (n) Send(to, CHATS, w);
@@ -1923,6 +2302,13 @@ static void SendUpdates(double now) {
 		}
 		if (to.rosterHave != s_rosterRevision) {
 			std::vector<Writer> parts(1);
+			// (and the colour of each one's name, after a part's players, where a game before 0.9.16 does not look:
+			// red, green and blue, all 0 for none, a painter's black a shade off it; so a part keeps room for them)
+			std::vector<std::vector<uint32_t>> colours(1);
+			auto wire = [](uint32_t colour) { return colour == COLOURED ? colour | 1 : colour; };
+			auto room = [&](const Writer & one) {
+				if (one.size + 3 * (colours.back().size() + 1) > parts.back().room() - 8) parts.emplace_back(), colours.emplace_back();
+			};
 			for (Player & p : s_players) {
 				Writer one;
 				one.u8((uint8_t)p.slot);
@@ -1930,8 +2316,9 @@ static void SendUpdates(double now) {
 				one.u8((uint8_t)s_painters[p.painter].gang);
 				one.u16((uint16_t)std::min<uint32_t>(s_painters[p.painter].wins, 65535));
 				one.str(p.name);
-				if (one.size > parts.back().room() - 8) parts.emplace_back();
+				room(one);
 				parts.back().bytes(one.data, one.size);
+				colours.back().push_back(wire(s_painters[p.painter].colour));
 			}
 			for (const Guest & guest : s_guests) {   // (nobody's graffiti, no gang: a player to see and to race)
 				Writer one;
@@ -1940,8 +2327,9 @@ static void SendUpdates(double now) {
 				one.u8(0);
 				one.u16(0);
 				one.str(guest.name);
-				if (one.size > parts.back().room() - 8) parts.emplace_back();
+				room(one);
 				parts.back().bytes(one.data, one.size);
+				colours.back().push_back(0);
 			}
 			for (size_t i = 0; i < parts.size(); i++) {
 				Writer w;
@@ -1953,6 +2341,7 @@ static void SendUpdates(double now) {
 				while (count.left) { count.u8(); count.u16(); count.u8(); count.u16(); count.str(); n++; }
 				w.u8((uint8_t)n);
 				w.bytes(parts[i].data, parts[i].size);
+				for (uint32_t colour : colours[i]) w.u8((uint8_t)(colour >> 16)), w.u8((uint8_t)(colour >> 8)), w.u8((uint8_t)colour);
 				Send(to, ROSTER, w);
 			}
 		}
@@ -2020,6 +2409,9 @@ int main(int argc, char ** argv) {
 #endif
 	std::error_code error;
 	fs::create_directories(s_data / "pictures", error);
+	fs::create_directories(s_data / "saves", error);
+	for (auto & entry : fs::directory_iterator(s_data / "saves", error))
+		if (entry.path().extension().empty()) s_saves++;
 	if (!LoadKey()) { Log("could not read or make %s", (s_data / "server.key").string().c_str()); return 1; }
 	if (!OpenSocket()) { Log("could not open UDP port %d", s_port); return 1; }
 	LoadWorld();
@@ -2078,7 +2470,15 @@ int main(int argc, char ** argv) {
 			for (size_t i = 0; i < s_players.size();)
 				if (now - s_players[i].heard > 15) Remove(i, "connection lost", false);
 				else i++;
-			while (!s_pending.empty() && now - s_pending.front().at > 15) s_pending.pop_front();
+			for (size_t i = 0; i < s_pending.size();)   // (any of them: one that sends its story's save is heard of after it came)
+				if (now - s_pending[i].at > 15) s_pending.erase(s_pending.begin() + i);
+				else i++;
+			for (size_t i = 0; i < s_links.size();)
+				if (now > s_links[i].until) crypto_wipe(s_links[i].secret, 32), s_links.erase(s_links.begin() + i);
+				else i++;
+			for (size_t i = 0; i < s_uploads.size();)
+				if (now - s_uploads[i].heard > 20) s_uploads.erase(s_uploads.begin() + i);
+				else i++;
 			for (size_t i = 0; i < s_pictures.size();)   // fetches whose painter has gone
 				if (!s_pictures[i].whole && !Online(s_pictures[i].painter)) s_pictures.erase(s_pictures.begin() + i);
 				else i++;
@@ -2093,7 +2493,9 @@ int main(int argc, char ** argv) {
 			}
 		}
 	}
-	for (size_t i = s_players.size(); i-- > 0;) Remove(i, "the server stopped", true);
+	// (nobody is told: a game that is told the server closed leaves the world, and one that only stops hearing it
+	// connects again by itself, as the bots do, once the server is back: an update is a few seconds' pause)
+	for (size_t i = s_players.size(); i-- > 0;) Remove(i, "the server stopped", false);
 	SaveWorld();
 #ifndef _WIN32
 	if (s_consoleSocket != INVALID_SOCKET) unlink((s_data / "console.sock").string().c_str());

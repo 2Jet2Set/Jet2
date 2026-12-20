@@ -1,0 +1,9 @@
+# The chat with a character the game's font has no glyph of: a backslash is a blank, not the font's sheet across the screen.
+server
+env JSRF_START=online
+wait play free within 60
+say back\slash and \ alone
+wait chat "Flow: back\slash and \ alone"
+shot
+hold lt 1
+exit

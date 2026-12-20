@@ -13,7 +13,11 @@ that stops says which screen it waited for and what was there instead. A line "e
 environment (JSRF_START=title to leave the logos out).
 
 A line "server" in a flow gives the run an online world of its own: a server on this machine with a new world
-(build/flow/NAME/world), which the game's Online connects to as the player Flow, who is an admin of it.
+(build/flow/NAME/world), which the game's Online connects to as the player Flow, who is an admin of it. "server kept"
+is the world of the flows before it (build/flow/world), which the server has again as they left it. A line
+"device NAME" gives the run another device's save folder (build/flow/save-NAME) in place of the one the flows share:
+the same player, as a device linked to another is (host/sync.cpp); "player NAME" is that with a key of its own:
+another player, called NAME. "file PATH NAME" puts tools/flows/NAME in the save folder as PATH.
 
 Each run is in build/flow/NAME (its log is out.txt, its shots shotNNN.png), with its own settings and the save folder
 build/flow/save, emptied before the first flow unless --keep. The exit status is 1 when a flow did not reach its end.
@@ -27,7 +31,7 @@ OUT = ROOT / 'build' / 'flow'
 SERVER_PORT = 52291
 
 
-def start_server(out, save):
+def start_server(out, save, world=None, port=SERVER_PORT, who='flow'):
     """The online world of a run: jet2-server on this machine, with a new world whose one admin is the player of the
     save folder (their key is a hash of save/online.key, as host/netwire.h's PainterKey makes it). The process and
     its log."""
@@ -38,13 +42,13 @@ def start_server(out, save):
         if not exe.exists() or exe.stat().st_mtime < max(p.stat().st_mtime for p in sources):
             OUT.mkdir(parents=True, exist_ok=True)
             subprocess.run(['c++', '-O2', '-std=c++17', '-o', str(exe), str(sources[0]), str(sources[1]), '-lpthread'], check=True)
-    secret = hashlib.sha256(b'flow').digest()
+    secret = hashlib.sha256(who.encode()).digest()
     (save / 'online.key').write_bytes(secret)
-    world = out / 'world'
-    world.mkdir()
+    world = world or out / 'world'
+    world.mkdir(exist_ok=True)
     (world / 'admins.txt').write_text(hashlib.blake2b(secret, digest_size=16, key=b'jet2 painter').hexdigest() + ' Flow\n')
     log = open(out / 'server.txt', 'w')
-    return subprocess.Popen([str(exe), '--port', str(SERVER_PORT), '--name', 'Flow world', '--data', str(world)],
+    return subprocess.Popen([str(exe), '--port', str(port), '--name', 'Flow world', '--data', str(world)],
                             stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT), log
 
 
@@ -69,16 +73,28 @@ def run(name, a, save):
         env.pop(stale, None)
     steps = []
     server = None
+    who = 'flow'
     for line in source.read_text().splitlines():
         words = line.split('#')[0].split()
-        if words[:1] == ['env'] and len(words) == 2 and '=' in words[1]:
+        if words[:1] in (['device'], ['player']) and len(words) == 2:   # (before its server line: the server's admin is the save folder's player)
+            save = a.out / f'save-{words[1]}'
+            save.mkdir(parents=True, exist_ok=True)
+            env['JSRF_SAVE'] = str(save)
+            if words[0] == 'player':
+                who = words[1]
+            steps.append('')
+        elif words[:1] == ['file'] and len(words) == 3:
+            (save / words[1]).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(FLOWS / words[2], save / words[1])
+            steps.append('')
+        elif words[:1] == ['env'] and len(words) == 2 and '=' in words[1]:
             key, _, value = words[1].partition('=')
             env[key] = value
             steps.append('')   # (the lines keep their numbers)
-        elif words == ['server']:
-            server = server or start_server(out, save)
+        elif words in (['server'], ['server', 'kept']):
+            server = server or start_server(out, save, a.out / 'world' if words[1:] else None, a.port, who)
             with open(out / 'flow.ini', 'a') as ini:
-                ini.write(f'server=127.0.0.1:{SERVER_PORT}\nname=Flow\n')
+                ini.write(f'server=127.0.0.1:{a.port}\nname={who.capitalize()}\n')
             steps.append('')
         else:
             steps.append(line)
@@ -135,6 +151,7 @@ def main():
     ap.add_argument('--timeout', type=float, default=300, help='wall seconds before a run is stopped (default 300)')
     ap.add_argument('--exe', type=Path, default=ROOT / ('Jet2.exe' if os.name == 'nt' else 'Jet2'), help='another build of the game')
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/flow)')
+    ap.add_argument('--port', type=int, default=SERVER_PORT, help="the port of a flow's server (another, with --out, for flows run beside others)")
     a = ap.parse_args()
     if a.list or not a.flows:
         for p in sorted(FLOWS.glob('*.flow')):
@@ -145,8 +162,9 @@ def main():
     a.out = a.out.resolve()
     save = a.out / 'save'
     if not a.keep or a.save:
-        if save.exists():
-            shutil.rmtree(save)
+        for old in [save, a.out / 'world', *a.out.glob('save-*')]:
+            if old.exists():
+                shutil.rmtree(old)
     if a.save:
         shutil.copytree(a.save, save)
     save.mkdir(parents=True, exist_ok=True)

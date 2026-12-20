@@ -1,0 +1,20 @@
+# Another player in the world of online-mod-graffiti: put at a mark the painter sprayed, with the painter's pictures
+# fetched from the server and on the wall.
+player watcher
+server kept
+env JSRF_START=title
+env JSRF_NET_MISSION=20
+env JSRF_NET_SPRAY=0
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press ddown                         # another gang than the painter's
+press a
+wait spray at whole within 60
+exit

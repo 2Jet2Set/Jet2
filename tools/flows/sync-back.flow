@@ -1,0 +1,17 @@
+# The first device again: the save the other made since is here at the title, in the place of its own (which is kept
+# as JSRFDATA.SAV.bak), with both of its games.
+device a
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0 saves=1
+wait sync revision=2 same
+press ddown
+wait title:menu cursor=1            # Load Game
+press a
+wait save:slots mode=load cursor=0 used=110 within 20
+shot
+exit

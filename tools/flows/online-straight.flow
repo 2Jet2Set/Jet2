@@ -1,0 +1,9 @@
+# Online from the launcher (Start In: Online): straight into the online world with no title and no menus, as the player
+# and the character last played there. Played after a flow that was online (python tools/flow.py online online-straight).
+server
+env JSRF_START=online
+wait play free within 60
+wait online:stage within 20
+where
+shot
+exit

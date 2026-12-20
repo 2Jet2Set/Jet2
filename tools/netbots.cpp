@@ -16,8 +16,8 @@
 //                      heard is kept in --trails FILE, if given, so that they can skate at once the next time. Until
 //                      there is something to play they are not in play. A few more connections (--eyes, default 3)
 //                      watch the players from out of sight far below them, so that each is heard 30 times a second.
-//   --races FILE       and they race: a player who would be alone in a race of the online world (/race) gets --racers of
-//                      them (default 3) beside them, who leave to any other player who joins. FILE has runs of the
+//   --races FILE       and they race: players who would be fewer than four in a race of the online world (/race) get
+//                      bots to make them four (--racers at the most, default 3), one of whom leaves to each other player who joins. FILE has runs of the
 //                      game's own racer, the one of its versus races, from each place on the line (tools/races.py
 //                      makes it); each bot skates one at its own pace.
 //   --record FILE      one bot watches a player (--follow NAME, else the first who is not a bot) and keeps everything
@@ -133,7 +133,7 @@ std::string Lower(std::string s) {
 // ---- options ----
 std::string o_server, o_key, o_name = "Bot", o_seed = "netbots", o_follow, o_record, o_replay, o_trails, o_races;
 std::vector<std::string> o_names;   // --names: the bots' names, one each, in place of --name and a number
-int o_racers = 3;   // --racers: how many of them race a player who would race alone
+int o_racers = 3;   // --racers: how many of them at the most race with players who are fewer than RACE_FILL
 int o_bots = 20, o_eyes = 3, o_place = -1, o_each = 0;
 std::vector<int> s_places;   // the online world's stages: the Garage and chapter 9's of the disc (--places)
 double o_least = 8;   // --least: the shortest trail a bot comes back into play on, in seconds
@@ -724,10 +724,11 @@ void Receive(Bot & b, double now) {
 }
 
 // ---- racing ----
-// A player who would race alone has --racers of the bots to race: they join once nobody else has for a moment, and leave
-// to any player who does. Those who skate where players are to see them go last
+// Players who would race fewer than RACE_FILL together have the bots to make them so many (--racers of them at the
+// most): they join once nobody else has for a moment, and one leaves to each player who does; where RACE_FILL players
+// are in, none races. Those who skate where players are to see them go last
 void Enter(double now) {
-	static int id;
+	static int id, were;
 	static double alone;
 	const Bot * ear = nullptr;   // (what the server tells one it tells all)
 	for (const Bot & b : s_bots)
@@ -738,17 +739,18 @@ void Enter(double now) {
 	if (!runs) return;
 	int players = 0;
 	for (const Racer & racer : ear->racers) players += !s_ours.count(racer.slot);
-	if (ear->eventId != id || players != 1) id = ear->eventId, alone = now;
-	bool wanted = players == 1 && (now - alone > 3 || ear->phaseEnds - now < 2);
+	if (ear->eventId != id || players != were) id = ear->eventId, were = players, alone = now;
+	int want = players >= 1 && players < RACE_FILL ? std::min(o_racers, RACE_FILL - players) : 0;
+	bool wanted = want > 0 && (now - alone > 3 || ear->phaseEnds - now < 2);
 	int in = 0;
 	for (Bot & b : s_bots) {
 		if (b.phase != EVENT_GATHER || b.eventId != id) continue;
 		if (b.step != Bot::IN) b.wish = 0;
-		if (b.wish == 1 && players != 1) b.wish = 2;
+		if (b.wish == 1 && in >= want) b.wish = 2;
 		in += b.wish == 1;
 	}
 	for (int seen = 0; wanted && seen < 2; seen++)
-		for (size_t i = s_bots.size(); i-- > 0 && in < o_racers;) {
+		for (size_t i = s_bots.size(); i-- > 0 && in < want;) {
 			Bot & b = s_bots[i];
 			if (b.eye || b.step != Bot::IN || b.phase != EVENT_GATHER || b.eventId != id || b.wish == 1) continue;
 			bool watched = false;

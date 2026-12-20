@@ -1,0 +1,49 @@
+# The story's save from the server: a device that has no save has the one sync-save made on another, at the title, and
+# loads it; then saves in the Garage, which is the server's next revision. Then sync-back, on the first device.
+device b
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0 saves=1    # the save is here
+wait sync revision=1 same
+press ddown
+wait title:menu cursor=1            # Load Game
+press a
+wait save:slots mode=load cursor=0 within 20
+shot
+press a
+wait save:confirm cursor=1
+press dleft
+wait save:confirm cursor=0
+press a
+wait message "Done loading."
+press a
+wait character within 30
+press a
+wait play free within 40
+near talk 24 20                     # Roboy
+wait cantalk talk=24
+press rt
+each text:* press a until garage page=0 within 20
+wait garage page=0 item=0
+press a
+wait garage page=1 item=0           # Save
+press a
+wait save:slots mode=save cursor=0
+press ddown
+wait save:slots mode=save cursor=1  # the second of the three: the save has two games now
+press a
+wait save:confirm cursor=1
+press dleft
+wait save:confirm cursor=0
+press a
+wait message "Done saving."
+press a
+wait save:slots mode=save used=110
+press b
+wait garage page=1
+wait sync revision=2 same within 30
+exit
