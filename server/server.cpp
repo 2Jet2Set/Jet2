@@ -769,36 +769,28 @@ static void Buy(Player & p, int kind, int which) {
 	Log("%s bought %s %d for $%u, and has $%u", p.name.c_str(), kind == BUY_CHARACTER ? "character" : "graffiti", which, price, a.cash);
 }
 
-// /tag, /tag MINUTES: a Tagger's Tag in the stage its starter is in (the console's: tag MISSION [MINUTES])
+// /tag [STAGE]: a Tagger's Tag in a stage of the world
 static double s_tagSeconds;
-// The stages a Tagger's Tag is played in: the world's own, by the mission of each that a player comes into it by
-static const struct { int mission; const char * word, * name; } s_tagStages[] = {
-	{ 10, "shibuya", "Shibuya Terminal" }, { 15, "chuo", "Chuo Street" }, { 20, "dogenzaka", "Dogenzaka Hill" },
-	{ 25, "hikage", "Hikage Street" }, { 30, "rokkaku", "Rokkaku-dai Heights" }, { 35, "sewage", "the Sewage Facility" },
-	{ 40, "kibogaoka", "Kibogaoka Hill" }, { 45, "bottom", "the bottom point of the Sewage Facility" },
-	{ 50, "fortified", "the fortified residential zone" }, { 55, "99th", "99th Street" },
-	{ 60, "dino", "Sky Dinosaurian Square" }, { 65, "expo", "the Rokkaku Expo Stadium site" }, { 70, "highway", "Highway Zero" },
-	{ 75, "skyscraper", "the skyscraper district" },
-	{ 81, "showa", "Showa Park" }, { 84, "raden", "Raden Park" }, { 86, "tsuzura", "Tsuzura Park" },   // (the versus game's)
-};
+// The stages a Tagger's Tag is played in: the world's own but the Garage (netwire.h's WORLD_STAGE)
+static const WorldStage * const s_tagStages = WORLD_STAGE + WORLD_STAGE_FIRST;
 
-// tag [STAGE] [MINUTES]: in a stage named, or one at random
+// tag [STAGE]: in a stage named, or one at random
 static std::string StartTag(const std::string & words, Player * by, double now) {
 	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
-	std::string first = Lower(words.substr(0, words.find(' '))), second = words.find(' ') == std::string::npos ? "" : words.substr(words.find(' ') + 1);
-	auto number = [](const std::string & text) { return !text.empty() && text.size() < 4 && text.find_first_not_of("0123456789") == std::string::npos ? atoi(text.c_str()) : -1; };
-	const int count = (int)(sizeof s_tagStages / sizeof *s_tagStages);
+	std::string first = Lower(words.substr(0, words.find(' ')));
+	const int count = WORLD_STAGES - WORLD_STAGE_FIRST;
 	int stage = -1;
-	std::string minutes = first;
 	for (int i = 0; i < count; i++)
-		if (first == s_tagStages[i].word) stage = i, minutes = second;
-	std::string usage = "/tag, or /tag STAGE: ";
-	for (int i = 0; i < count; i++) usage += std::string(i ? ", " : "") + s_tagStages[i].word;
-	if (!minutes.empty() && (number(minutes) < 1 || number(minutes) > 10)) return usage + ". And a number of minutes after it, 1 to 10.";
+		if (first == s_tagStages[i].word) stage = i;
+	if (stage < 0 && !first.empty()) {
+		std::string usage = "/tag, or /tag STAGE: ";
+		for (int i = 0; i < count; i++) usage += std::string(i ? ", " : "") + s_tagStages[i].word;
+		return usage;
+	}
 	if (stage < 0) stage = (int)(RandomNumber() % (uint32_t)count);
 	int place = s_tagStages[stage].mission;
 	static const char * seconds = getenv("JET2_TAG_SECONDS");   // (a test: how long it is played)
-	s_tagSeconds = seconds ? atof(seconds) : 60.0 * (minutes.empty() ? TAG_MINUTES : number(minutes));
+	s_tagSeconds = seconds ? atof(seconds) : 60.0 * TAG_MINUTES;
 	s_event.kind = EVENT_TAG;
 	s_event.place = place;
 	s_event.race = 0;
@@ -1071,6 +1063,10 @@ static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section,
 				if (s_event.bets.empty()) s_event.stake = 0;
 			}
 		}
+	} else if (wish == 2 && InEvent(p)) {
+		// out of it once it is on: their game took them out (one who died in it). What they bet stays in the pot
+		p.racing = false;
+		Say(1, "", p.name + " is out of the " + EventName() + ".");
 	} else if (s_event.kind == EVENT_RACE && s_event.phase == EVENT_PLAY && InEvent(p) && !p.finished) {
 		p.lap = (uint8_t)std::min(lap, s_event.laps);
 		p.section = (uint16_t)section;
@@ -1113,24 +1109,6 @@ static std::string AdminEach(const std::string & who, Player * by, int what, int
 static std::string Command(const std::string & line, Player * by) {
 	std::string word = line.substr(0, line.find(' ')), rest = line.find(' ') == std::string::npos ? "" : line.substr(line.find(' ') + 1);
 	bool admin = !by || by->admin;
-	if (word == "war") {
-		// how much of the world each gang has; at the console, of each stage too
-		static const char * const stages[STAGES] = { "", "the Garage", "Shibuya Terminal", "Chuo Street", "Dogenzaka Hill", "Hikage Street",
-			"Rokkaku-dai Heights", "Sewage Facility", "Kibogaoka Hill", "Bottom point of Sewage Facility", "Fortified residential zone",
-			"99th Street", "Sky Dinosaurian Square", "Rokkaku Expo Stadium", "Highway Zero", "Skyscraper district" };
-		std::string list;
-		for (int stage = -1; stage < (by ? 0 : STAGES); stage++) {
-			Territory t = TerritoryOf(s_paint, stage);
-			if (!t.total) continue;
-			list += stage < 0 ? "The world:" : std::string("\n") + stages[stage] + ":";
-			for (int g = 1; g <= GANGS; g++) {
-				char text[64];
-				snprintf(text, sizeof text, "%s %s %.1f%%", g > 1 ? "," : "", GANG[g].name, 100.0 * t.marks[g] / t.total);
-				list += text;
-			}
-		}
-		return list;
-	}
 	if (word == "race") return StartRace(Lower(rest), by, Now());
 	if (word == "tag") return StartTag(rest, by, Now());
 	if (word == "bet" && by) return Bet(*by, rest);
@@ -1163,10 +1141,10 @@ static std::string Command(const std::string & line, Player * by) {
 		if (!s_players.empty()) list.pop_back();
 		return list;
 	}
-	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race 5 or /race TRACK 5 is five laps, two where you do not say; a race has sixteen racers, the game's own making up the number), /tag a Tagger's Tag in the stage you are in (/tag 5: five minutes), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /cash says what you have, /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
+	if (!admin) return word == "help" ? "/race [STAGE] [LAPS] starts a race (/race list names the stages; two laps where you do not say; a race has sixteen racers, the game's own making up the number), /tag [STAGE] starts a Tagger's Tag (a stage at random where you name none; /go lists the stages), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /go STAGE takes you to a stage (/go lists them), /spectate watches the event that is on (again to leave), /cash says what you have, /cancel calls yours off, /who lists the players here." : "Only an admin can do that. /who lists the players here.";
 	if (word == "help") {
 		// (a line of the chat is 240 characters at most: the admin's toys have a line of their own, help fun)
-		std::string usual = "who, war, race [TRACK] [LAPS], tag MISSION [MINUTES], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT (large, to all), reload, save";
+		std::string usual = "who, race [STAGE] [LAPS], tag [STAGE], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT (large, to all), reload, save";
 		std::string fun = "drop can/cans/health/box [HOW MANY] [NAME, * around everyone], rain [KIND] [HOW MANY], bomb, slap, invincible, invisible, fill [NAME or *], mine [NAME], bring NAME (* the whole stage), goto NAME";
 		if (by) return rest == "fun" ? fun : usual + ", help fun";
 		return usual + ", stop\n" + fun;
@@ -1222,6 +1200,13 @@ static std::string Command(const std::string & line, Player * by) {
 		for (Player & p : s_players) {
 			if (&p == by || (rest != "*" && &p != FindPlayer(rest))) continue;
 			if (p.state.place != by->state.place) {
+				// goto: to whatever stage of the world they are in (the admin's game goes there, as through a door,
+				// and stands where they stood). Not on to a race's track, which only its race leads to
+				if (word == "goto" && p.state.place / 1000 == 9 && RaceOfMission(p.state.place % 1000) < 0) {
+					Admin(by->state.place, ADMIN_MOVE, 1 + p.state.place % 1000, by->slot, p.state.position);
+					return "You are on your way to " + p.name + ".";
+				}
+				if (word == "goto") return p.state.place < 0 ? p.name + " is in no stage yet." : p.name + " is on a race's track.";
 				if (rest != "*") return p.name + " is in another stage.";
 				continue;
 			}

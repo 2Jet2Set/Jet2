@@ -1,0 +1,51 @@
+# Online: /go to a stage, an admin's goto (to themselves), and a player with no health left comes back at a start.
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a
+wait play free within 60
+say /spectate
+wait chat "There is no event to watch."
+say /go
+wait chat "/go STAGE: garage, shibuya, chuo"
+say /go chuo
+wait online:stage mission=15 within 60
+wait play free within 60
+shot
+say /goto Flow
+wait chat "That is you."
+say /bomb
+wait chat "Flow was bombed."
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 3
+say /bomb
+hold lt 12
+wait online:stage mission=15 within 60
+wait play free within 60
+shot
+say /go garage
+wait online:stage mission=0 within 60
+wait play free within 60
+shot
+exit
