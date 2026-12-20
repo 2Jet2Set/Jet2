@@ -331,6 +331,14 @@ static void LoadWorld() {
 		p.account.cash = std::min(r.u32(), CASH_MOST);
 		p.account.characters = r.u32();
 		r.bytes(p.account.tags, sizeof p.account.tags);
+		// a gang's own character, bought while they were sold, is its gang's alone now: what it cost is given back
+		for (int character = 0; character < CHARACTERS; character++)
+			if (GangOfCharacter(character) && (p.account.characters >> character & 1)) {
+				p.account.characters &= ~(1u << character);
+				p.account.cash = (uint32_t)std::min<uint64_t>((uint64_t)p.account.cash + GANG_PAID[GangOfCharacter(character)], CASH_MOST);
+				Log("%s is given back $%u for character %d, which is its gang's alone now", p.name.c_str(), GANG_PAID[GangOfCharacter(character)], character);
+				s_dirty = true;
+			}
 		s_painters.push_back(p);
 	}
 	for (Paint & p : s_paint)
@@ -408,7 +416,7 @@ static uint32_t s_itemNumber;
 // ---- chat -----------------------------------------------------------------------------------------------------------
 // Every line said, and every notice of a player who came or went, is numbered; a game says the number it has
 // everything up to, and is sent the lines after it.
-struct Line { uint32_t number; uint8_t kind; std::string name, text; };   // kind 0: said; 1: a notice
+struct Line { uint32_t number; uint8_t kind; std::string name, text; };   // kind 0: said; 1: a notice; 2: an admin's announcement (say), which a game writes large across the picture (one before 0.9.11 shows it as a notice)
 static std::deque<Line> s_lines;
 static uint32_t s_lineNumber;
 
@@ -1077,6 +1085,31 @@ static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section,
 }
 
 // ---- commands: the console's, and an admin's in the chat -------------------------------------------------------------
+// What an admin does to the players of a place (netwire.h's ITEM_ADMIN): told to every game there as the things of a
+// race are, from no player's slot. victim 0: all of them
+static void Admin(int place, int what, int b, int victim, const float at[3]) {
+	if (place < 0) return;
+	s_items.push_back({ ++s_itemNumber, Now(), place, 0, Item{ ITEM_ADMIN, (uint8_t)what, (uint8_t)b, (uint8_t)victim, { at[0], at[1], at[2] } } });
+	while (s_items.size() > 256) s_items.pop_front();
+}
+
+// The same to each of the players a command names: NAME, * for everyone, nothing for the admin who said it. Everyone
+// is told as one of each place that has any, the admin too; whoever is in no stage yet is left out. Whom it was done to
+static std::string AdminEach(const std::string & who, Player * by, int what, int b, const char * done) {
+	if (who == "*") {
+		std::vector<int> places;
+		for (const Player & p : s_players)
+			if (p.state.place >= 0 && std::find(places.begin(), places.end(), p.state.place) == places.end()) places.push_back(p.state.place);
+		for (int place : places) Admin(place, what, b, 0, s_players[0].state.position);
+		return std::string("Everyone ") + done + ".";
+	}
+	Player * p = who.empty() ? by : FindPlayer(who);
+	if (!p) return who.empty() ? "Say who: a name, or * for everyone." : "Nobody here is called " + who + ".";
+	if (p->state.place < 0) return p->name + " is not in a stage yet.";
+	Admin(p->state.place, what, b, p->slot, p->state.position);
+	return p->name + " " + done + ".";
+}
+
 static std::string Command(const std::string & line, Player * by) {
 	std::string word = line.substr(0, line.find(' ')), rest = line.find(' ') == std::string::npos ? "" : line.substr(line.find(' ') + 1);
 	bool admin = !by || by->admin;
@@ -1131,9 +1164,75 @@ static std::string Command(const std::string & line, Player * by) {
 		return list;
 	}
 	if (!admin) return word == "help" ? "/race starts a race (/race list names the tracks; /race 5 or /race TRACK 5 is five laps, two where you do not say; a race has sixteen racers, the game's own making up the number), /tag a Tagger's Tag in the stage you are in (/tag 5: five minutes), /bet AMOUNT bets that much on yourself while an event gathers (/bet matches a bet), /cash says what you have, /cancel calls yours off, /who lists the players here, /war how much of the world each gang has." : "Only an admin can do that. /who lists the players here.";
-	if (word == "help")
-		return "who, war, race [TRACK] [LAPS], tag MISSION [MINUTES], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT, reload (bans.txt and admins.txt), "
-		       "save" + std::string(by ? "" : ", stop");
+	if (word == "help") {
+		// (a line of the chat is 240 characters at most: the admin's toys have a line of their own, help fun)
+		std::string usual = "who, war, race [TRACK] [LAPS], tag MISSION [MINUTES], give NAME AMOUNT, cancel, kick NAME (NAME* for everyone whose name begins so), ban NAME, unban KEY-or-IP, op NAME, deop NAME, say TEXT (large, to all), reload, save";
+		std::string fun = "drop can/cans/health/box [HOW MANY] [NAME, * around everyone], rain [KIND] [HOW MANY], bomb, slap, invincible, invisible, fill [NAME or *], mine [NAME], bring NAME (* the whole stage), goto NAME";
+		if (by) return rest == "fun" ? fun : usual + ", help fun";
+		return usual + ", stop\n" + fun;
+	}
+	if (word == "drop" || word == "rain") {
+		// drop KIND [N] [NAME]: pickups thrown out from where a player is (the admin, where no name is said), for
+		// everyone in that stage. drop KIND [N] *, or rain [KIND] [N]: around every player there is, each in their own game
+		static const struct { const char * word, * one, * many; int kind; } kinds[] = {
+			{ "can", "can", "cans", DROP_CAN }, { "cans", "pack of five cans", "packs of five cans", DROP_CANS },
+			{ "health", "health can", "health cans", DROP_HEALTH }, { "box", "item box", "item boxes", DROP_BOX },
+		};
+		const char * usage = word == "rain" ? "rain [can, cans, health or box] [HOW MANY]" : "drop can, cans, health or box [HOW MANY] [NAME, or * for around everyone]";
+		std::string kind = Lower(rest.substr(0, rest.find(' '))), more = rest.find(' ') == std::string::npos ? "" : rest.substr(rest.find(' ') + 1);
+		if (word == "rain" && (kind.empty() || kind.find_first_not_of("0123456789") == std::string::npos)) kind = "cans", more = rest;
+		int k = 0, n = word == "rain" ? 10 : 5;
+		while (k < 4 && kind != kinds[k].word) k++;
+		if (k == 4) return usage;
+		std::string count = more.substr(0, more.find(' '));
+		if (!count.empty() && count.size() < 4 && count.find_first_not_of("0123456789") == std::string::npos) {
+			n = std::clamp(atoi(count.c_str()), 1, (int)DROP_MOST);
+			more = more.find(' ') == std::string::npos ? "" : more.substr(more.find(' ') + 1);
+		}
+		if (word == "rain") { if (!more.empty()) return usage; more = "*"; }
+		std::string what = std::to_string(n) + " " + (n == 1 ? kinds[k].one : kinds[k].many);
+		if (more == "*") {
+			AdminEach("*", by, ADMIN_DROP + kinds[k].kind, n | DROP_ROUND, "");
+			return what + " fell around everyone.";
+		}
+		Player * p = more.empty() ? by : FindPlayer(more);
+		if (!p) return more.empty() ? usage : "Nobody here is called " + more + ".";
+		if (p->state.place < 0) return p->name + " is not in a stage yet.";
+		Admin(p->state.place, ADMIN_DROP + kinds[k].kind, n, 0, p->state.position);
+		return what + " dropped at " + p->name + ".";
+	}
+	if (word == "bomb") return AdminEach(rest, by, ADMIN_BOMB, 0, "was bombed");
+	if (word == "slap") return AdminEach(rest, by, ADMIN_SLAP, 0, "was slapped");
+	if (word == "invincible") return AdminEach(rest, by, ADMIN_POWER, POWER_INVINCIBLE, "is invincible for ten seconds");
+	if (word == "invisible") return AdminEach(rest, by, ADMIN_POWER, POWER_INVISIBLE, "is invisible for ten seconds");
+	if (word == "fill") return AdminEach(rest, by, ADMIN_FILL, 0, "has all the cans and health they can carry");
+	if (word == "mine") {
+		// mine [NAME]: a mine where they stand, in the game of everyone in that stage
+		Player * p = rest.empty() ? by : FindPlayer(rest);
+		if (!p) return rest.empty() ? "mine NAME" : "Nobody here is called " + rest + ".";
+		if (p->state.place < 0) return p->name + " is not in a stage yet.";
+		Admin(p->state.place, ADMIN_MINE, 0, 0, p->state.position);
+		return "A mine lies where " + p->name + " stood.";
+	}
+	if ((word == "bring" || word == "goto") && by) {
+		// bring NAME (or *: everyone in the stage) to where the admin stands; goto NAME: the admin to where they stand
+		if (by->state.place < 0) return "You are not in a stage yet.";
+		if (rest.empty() || (rest == "*" && word == "goto")) return word == "goto" ? "goto NAME" : "bring NAME, or * for everyone in the stage";
+		int brought = 0;
+		for (Player & p : s_players) {
+			if (&p == by || (rest != "*" && &p != FindPlayer(rest))) continue;
+			if (p.state.place != by->state.place) {
+				if (rest != "*") return p.name + " is in another stage.";
+				continue;
+			}
+			if (word == "goto") Admin(p.state.place, ADMIN_MOVE, 0, by->slot, p.state.position);
+			else Admin(p.state.place, ADMIN_MOVE, 0, p.slot, by->state.position);
+			if (rest != "*" || word == "goto") return word == "goto" ? "You are with " + p.name + "." : p.name + " is with you.";
+			brought++;
+		}
+		if (rest == "*" && word == "bring") return std::to_string(brought) + (brought == 1 ? " player is with you." : " players are with you.");
+		return FindPlayer(rest) == by ? "That is you." : "Nobody here is called " + rest + ".";
+	}
 	if (word == "kick" && rest.size() > 1 && rest.back() == '*') {
 		// kick NAME*: everyone whose name begins so (netbots' bots: kick Bot*)
 		std::string begins = Lower(rest.substr(0, rest.size() - 1));
@@ -1185,7 +1284,7 @@ static std::string Command(const std::string & line, Player * by) {
 		return p->name + (word == "op" ? " is an admin." : " is not an admin.");
 	}
 	if (word == "say" && !rest.empty()) {
-		Say(1, "", rest.substr(0, CHAT_MAX));
+		Say(2, "", rest.substr(0, CHAT_MAX));
 		return "";
 	}
 	if (word == "reload") { ReadLists(); return "Read bans.txt and admins.txt again."; }
@@ -1598,6 +1697,7 @@ static void Status(Player & p, Reader & r, double now) {
 		if ((uint16_t)(number - p.itemed) == 0 || (uint16_t)(number - p.itemed) > 0x8000) continue;
 		p.itemed = number;
 		if (!Allowed(p.items, p.itemAt, 20, now)) continue;
+		if (item.kind == ITEM_ADMIN) continue;   // (the server's own to send)
 		if (item.kind == ITEM_BUY) { Buy(p, item.a, item.b); continue; }
 		if (p.state.place < 0) continue;
 		if (item.kind == ITEM_TAGGED) { Tagged(p, item.victim, item.at[0], item.at[1], now); continue; }

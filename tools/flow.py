@@ -12,15 +12,40 @@ No step waits a time: each is taken on the tick the game is ready for it, so a f
 that stops says which screen it waited for and what was there instead. A line "env NAME=VALUE" in a flow is the run's
 environment (JSRF_START=title to leave the logos out).
 
+A line "server" in a flow gives the run an online world of its own: a server on this machine with a new world
+(build/flow/NAME/world), which the game's Online connects to as the player Flow, who is an admin of it.
+
 Each run is in build/flow/NAME (its log is out.txt, its shots shotNNN.png), with its own settings and the save folder
 build/flow/save, emptied before the first flow unless --keep. The exit status is 1 when a flow did not reach its end.
 """
-import argparse, os, shutil, subprocess, sys, time
+import argparse, hashlib, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOWS = ROOT / 'tools' / 'flows'
 OUT = ROOT / 'build' / 'flow'
+SERVER_PORT = 52291
+
+
+def start_server(out, save):
+    """The online world of a run: jet2-server on this machine, with a new world whose one admin is the player of the
+    save folder (their key is a hash of save/online.key, as host/netwire.h's PainterKey makes it). The process and
+    its log."""
+    exe = ROOT / 'jet2-server.exe'
+    if os.name != 'nt':   # (build.py makes the server on Windows alone)
+        exe = OUT / 'jet2-server'
+        sources = [ROOT / 'server' / 'server.cpp', ROOT / 'host' / 'monocypher.cpp', ROOT / 'host' / 'netwire.h']
+        if not exe.exists() or exe.stat().st_mtime < max(p.stat().st_mtime for p in sources):
+            OUT.mkdir(parents=True, exist_ok=True)
+            subprocess.run(['c++', '-O2', '-std=c++17', '-o', str(exe), str(sources[0]), str(sources[1]), '-lpthread'], check=True)
+    secret = hashlib.sha256(b'flow').digest()
+    (save / 'online.key').write_bytes(secret)
+    world = out / 'world'
+    world.mkdir()
+    (world / 'admins.txt').write_text(hashlib.blake2b(secret, digest_size=16, key=b'jet2 painter').hexdigest() + ' Flow\n')
+    log = open(out / 'server.txt', 'w')
+    return subprocess.Popen([str(exe), '--port', str(SERVER_PORT), '--name', 'Flow world', '--data', str(world)],
+                            stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT), log
 
 
 def run(name, a, save):
@@ -43,12 +68,18 @@ def run(name, a, save):
     for stale in ('JSRF_START', 'JSRF_INPUT', 'JSRF_EXIT', 'JSRF_AUTO', 'JSRF_SHOT', 'JSRF_FAST'):
         env.pop(stale, None)
     steps = []
+    server = None
     for line in source.read_text().splitlines():
         words = line.split('#')[0].split()
         if words[:1] == ['env'] and len(words) == 2 and '=' in words[1]:
             key, _, value = words[1].partition('=')
             env[key] = value
             steps.append('')   # (the lines keep their numbers)
+        elif words == ['server']:
+            server = server or start_server(out, save)
+            with open(out / 'flow.ini', 'a') as ini:
+                ini.write(f'server=127.0.0.1:{SERVER_PORT}\nname=Flow\n')
+            steps.append('')
         else:
             steps.append(line)
     (out / 'script.flow').write_text('\n'.join(steps) + '\n')
@@ -65,6 +96,12 @@ def run(name, a, save):
             p.kill()
             p.wait()
             code = 'timeout'
+    if server:
+        try:
+            server[0].communicate(b'stop\n', 5)
+        except subprocess.TimeoutExpired:
+            server[0].kill()
+        server[1].close()
     took = time.time() - start
     if list(out.glob('shot*.bmp')):
         subprocess.run([sys.executable, str(ROOT / 'tools' / 'shots.py'), str(out), '--full'], capture_output=True)

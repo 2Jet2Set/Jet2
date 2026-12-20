@@ -637,6 +637,8 @@ void Receive(Bot & b, double now) {
 				if (number <= b.itemsHave) continue;
 				b.itemsHave = number;
 				if ((item.kind == ITEM_BLAST || item.kind == ITEM_RAM) && item.victim == b.slot && now > b.down) b.down = now + 2.5;
+				// (an admin's bomb or slap, for this one or for everyone)
+				if (item.kind == ITEM_ADMIN && (item.a == ADMIN_BOMB || item.a == ADMIN_SLAP) && (item.victim == b.slot || item.victim == 0) && now > b.down) b.down = now + 2.5;
 			}
 			break;
 		case PAINT: {

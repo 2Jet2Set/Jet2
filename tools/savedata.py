@@ -1,6 +1,6 @@
 """savedata.py: reads and writes JSRFDATA.SAV (three slots of CSaveData::m_SaveData, src SaveData.cpp Encode/Decode).
 
-    python tools/savedata.py show save/U/A7DA1B43/JSRFDATA.SAV
+    python tools/savedata.py show save/JSRFDATA.SAV
 """
 import random, struct, sys
 from pathlib import Path

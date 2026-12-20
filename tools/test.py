@@ -54,9 +54,9 @@ def find_save():
     if git.returncode == 0:
         roots.append((ROOT / git.stdout.strip()).resolve().parent)
     for root in roots:
-        if any((root / 'save').glob('U/*/JSRFDATA.SAV')):
+        if (root / 'save' / 'JSRFDATA.SAV').exists() or any((root / 'save').glob('U/*/JSRFDATA.SAV')):
             return str(root / 'save')
-    sys.exit('load: no save/U/*/JSRFDATA.SAV here or in the main checkout; give a save folder with --save')
+    sys.exit('load: no save/JSRFDATA.SAV here or in the main checkout; give a save folder with --save')
 
 
 def run(where, out, a):

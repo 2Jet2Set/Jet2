@@ -1,0 +1,8 @@
+# A character seen from the front in the Garage: --env JSRF_START=1,0,N for character N (0 Beat to 23 Zero Beat).
+env JSRF_START=1,0,0
+wait play free within 60
+hold lookright 1
+shot
+wait play                           # (the shot is of the next frame)
+press lt
+exit

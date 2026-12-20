@@ -34,5 +34,7 @@ texdump/
 /Jet2-android.apk*
 /nvngx_dlss.dll
 /custom/
+/mods/
+/cache/
 dist/
 .DS_Store

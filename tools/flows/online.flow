@@ -1,0 +1,56 @@
+# Online, in a world of the run's own: the title's Online, a gang, into the Garage, and an admin's commands there.
+server
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a                             # Poison Jam: a new player goes straight into the world
+wait play free within 60
+say /who
+wait chat "1 of 64 here: Flow"
+say /drop cans 6
+wait chat "6 packs of five cans dropped at Flow."
+say /drop health 3
+wait chat "3 health cans dropped at Flow."
+say /drop box
+wait chat "5 item boxes dropped at Flow."
+say /rain can 20
+wait chat "20 cans fell around everyone."
+hold lt 1.5                         # (they are thrown up and out, and bounce)
+shot
+say /fill
+wait chat "Flow has all the cans and health they can carry."
+say /invincible
+wait chat "Flow is invincible for ten seconds."
+shot
+say /invisible *
+wait chat "Everyone is invisible for ten seconds."
+say /slap
+wait chat "Flow was slapped."
+hold lt 1
+shot
+say /mine
+wait chat "A mine lies where Flow stood."
+say /bomb Flow
+wait chat "Flow was bombed."
+hold lt 0.3
+shot
+say /say Race in five minutes: meet at the Garage for a lap of Chuo Street!
+wait announce "Race in five minutes"
+hold lt 1
+shot
+say /bring *
+wait chat "0 players are with you."
+say /goto Flow
+wait chat "That is you."
+say /goto Nobody
+wait chat "Nobody here is called Nobody."
+hold lt 3
+shot
+exit
