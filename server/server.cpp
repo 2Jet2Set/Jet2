@@ -236,9 +236,9 @@ static int ColourTaken(uint32_t colour, int but) {   // the painter whose colour
 	for (size_t id = 1; id < s_painters.size(); id++) {
 		uint32_t other = s_painters[id].colour;
 		if ((int)id == but || !other) continue;
-		bool near = true;
-		for (int shift = 0; shift < 24; shift += 8) near &= abs((int)(colour >> shift & 255) - (int)(other >> shift & 255)) <= COLOUR_APART;
-		if (near) return (int)id;
+		bool alike = true;
+		for (int shift = 0; shift < 24; shift += 8) alike &= abs((int)(colour >> shift & 255) - (int)(other >> shift & 255)) <= COLOUR_APART;
+		if (alike) return (int)id;
 	}
 	return 0;
 }
