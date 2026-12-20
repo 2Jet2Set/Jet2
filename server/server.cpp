@@ -239,7 +239,7 @@ static void Painted(int tag, int mark, int painter) {
 	// are paid for it once each)
 	static std::map<uint32_t, uint64_t> paid;
 	static const char * again = getenv("JET2_TAG_PAYS");   // (a test: the seconds)
-	uint64_t today = (uint64_t)time(nullptr), wait = again ? (uint64_t)atoi(again) : 30 * 60;
+	uint64_t today = (uint64_t)time(nullptr), wait = again ? (uint64_t)atoi(again) : 60;
 	uint64_t & last = paid[(uint32_t)painter << 16 | (uint32_t)tag];
 	if (whole && today - last >= wait) {
 		last = today;
