@@ -227,7 +227,8 @@ static int NewPainter(const uint8_t key[16], int persona, const std::string & na
 // ---- the names' colours ----
 // Each painter's name is written in a colour of their own in the chat: one made for them when they first come, or
 // the one they ask for (/color RED GREEN BLUE). No two painters' are alike: a colour is not had while another's is
-// within COLOUR_APART of it in all of red, green and blue.
+// within COLOUR_APART of it in all of red, green and blue. A player's own other painters (their game's other players
+// of the world, of the same key) are not another's: a player's are all one colour, the first one's or the one asked for.
 const uint32_t COLOURED = 0x01000000;
 const int COLOUR_APART = 5;
 static uint32_t RandomNumber();
@@ -235,7 +236,7 @@ static uint32_t s_rosterRevision = 1;   // the list of players, which has the na
 static int ColourTaken(uint32_t colour, int but) {   // the painter whose colour is too near it, or 0
 	for (size_t id = 1; id < s_painters.size(); id++) {
 		uint32_t other = s_painters[id].colour;
-		if ((int)id == but || !other) continue;
+		if ((int)id == but || !other || (but && !memcmp(s_painters[id].key, s_painters[but].key, 16))) continue;
 		bool alike = true;
 		for (int shift = 0; shift < 24; shift += 8) alike &= abs((int)(colour >> shift & 255) - (int)(other >> shift & 255)) <= COLOUR_APART;
 		if (alike) return (int)id;
@@ -295,7 +296,8 @@ static std::string Colour(int painter, const std::string & words) {
 			return ColourText(colour) + " is too near the colour of " + s_painters[other].name + ", " + ColourText(theirs) + ": all three are within " + std::to_string(COLOUR_APART) + " of theirs. Make it " + clear + ".";
 		}
 	}
-	p.colour = colour;
+	for (Painter & each : s_painters)   // (all of this player's, [0] never: its key is nobody's)
+		if (&each != &s_painters[0] && !memcmp(each.key, p.key, 16)) each.colour = colour;
 	s_dirty = true;
 	s_rosterRevision++;   // (the others' games have it with the list of players)
 	return "Your name's colour is " + ColourText(colour) + " now.";
@@ -1844,7 +1846,12 @@ static void Join(Pending & pending, Reader & r, double now) {
 	p.itemed = 0;
 	s_painters[painter].name = p.name;
 	s_painters[painter].seen = (uint64_t)time(nullptr);
-	if (!p.bot && !s_painters[painter].colour) s_painters[painter].colour = FreeColour(painter), s_dirty = true;   // (a bot's name has none: the colours are the players')
+	if (!p.bot && !s_painters[painter].colour) {
+		for (size_t id = 1; id < s_painters.size() && !s_painters[painter].colour; id++)   // (their other players' colour, if they have one)
+			if (!memcmp(s_painters[id].key, s_painters[painter].key, 16)) s_painters[painter].colour = s_painters[id].colour;
+		if (!s_painters[painter].colour) s_painters[painter].colour = FreeColour(painter);
+		s_dirty = true;
+	}   // (a bot's name has none: the colours are the players')
 	s_players.push_back(p);
 	s_rosterRevision++;
 	Say(1, "", p.name + " joined.");
