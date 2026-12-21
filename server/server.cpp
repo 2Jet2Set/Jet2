@@ -666,16 +666,20 @@ static bool Allowed(double & count, double & at, double rate, double now) {
 // An event's session: its racers, in the order every game has them, the moment its tick 0 is and the tick it begins
 // at; and every racer's pads from tick 0. The racers are those in the event as its travel begins (each game comes to
 // the track with all of them in it); the clock is set as the count begins (timed).
-// A racer whose pads of a tick are not here RACE_LATE ticks after it has the pad before again (fills: which ticks),
-// and their own game is told: the others wait for nobody, and the one who is late plays what the rest saw.
+// A racer's pads are theirs however late they come, while they are here: the others' games wait for them. Only one
+// who left, or whose game has not been heard for a while, has the pad before again (fills: which ticks; filled: how
+// many), and their own game is told, so that a game that comes back plays what the rest saw.
 struct RaceSession { uint16_t id = 0; bool on = false, timed = false; double zero = 0; uint32_t go = 0; std::vector<int> slots;
                 std::vector<uint8_t> characters;                         // each racer's, as they were when the racers were fixed
                 std::vector<std::vector<RacePad>> pads;
                 std::vector<std::vector<std::pair<uint32_t, uint32_t>>> fills;
+                std::vector<uint32_t> filled;
                 std::vector<std::map<uint32_t, RacePad>> ahead;          // of each racer's own, come out of order
                 std::vector<std::vector<uint32_t>> sent;                 // to each racer's game, how far each racer's were sent
                 std::vector<unsigned> answers;
-                std::vector<double> heard; };                            // when each racer's game last asked (RacePads)
+                std::vector<double> heard;                               // when each racer's game last asked (RacePads)
+                struct Asked { uint32_t stamp = 0, theirs = 0, has[RACE_MOST] = {}; };
+                std::vector<Asked> asked; };                             // what each racer's game said it has, as it last asked
 
 // An event: a race or a Tagger's Tag. Several may be on at once, each in a place of its own and each player in one at
 // the most. s_event is the one being dealt with: whatever asks of an event asks of it (On sets it)
@@ -786,10 +790,12 @@ static void RaceBegin(double now) {
 	s_event->session.go = (uint32_t)((s_event->until - s_event->session.zero) * RACE_RATE + 0.5);
 	s_event->session.pads.assign(s_event->session.slots.size(), {});
 	s_event->session.fills.assign(s_event->session.slots.size(), {});
+	s_event->session.filled.assign(s_event->session.slots.size(), 0);
 	s_event->session.ahead.assign(s_event->session.slots.size(), {});
 	s_event->session.sent.assign(s_event->session.slots.size(), std::vector<uint32_t>(s_event->session.slots.size(), 0));
 	s_event->session.answers.assign(s_event->session.slots.size(), 0);
 	s_event->session.heard.assign(s_event->session.slots.size(), now);
+	s_event->session.asked.assign(s_event->session.slots.size(), {});
 	s_event->session.on = s_event->session.timed = true;
 	Log("a race session of %d racers begins: the race at tick %u", (int)s_event->session.slots.size(), s_event->session.go);
 }
@@ -802,6 +808,8 @@ static void RaceRoster(double now) {
 }
 
 static void SendSealedTo(Player & p, Type type, const Writer & w);
+static void RaceAnswer(Player & p, int mine);
+const double RACE_QUIET = 0.5;   // a racer whose game has not asked for so many seconds is not here, for now (RacePads)
 static void RacePads(Player & p, Reader & r, double now) {
 	uint16_t id = r.u16();
 	On on(EventById(id));
@@ -825,15 +833,15 @@ static void RacePads(Player & p, Reader & r, double now) {
 		SendSealedTo(p, RACEPADS, w);
 		return;
 	}
-	// A racer whose pads did not come by RACE_LATE ticks after their tick has them filled to there, with their last (as
-	// every game would guess them; their own game is told, and fills its own the same). One whose game has not asked for
-	// RACE_QUIET seconds, or who is not in the event any more (they left the server, or its arena), has them filled
-	// RACE_LATE ticks ahead of the clock: the others' games, which guess no further than a few ticks past what they
-	// have of everyone's, are not held back by one who is not there (they waited on each tick of the server's filling,
-	// and played at a few frames a second until the event's end). Theirs are their last pad while they may come back,
-	// as their own game fills them; nothing pressed, the stick let go, once they are gone. A racer heard again is filled
-	// no further ahead, and theirs are taken again from the tick after the fills.
-	const double RACE_QUIET = 0.5;
+	// A racer who is here and heard from has their own pads, however late they come: the others' games guess so far
+	// past them and then wait, and nothing the late one pressed is put aside for a guess of the server's (it was: their
+	// game was made to play the pad before over again, and its player saw their racer do what they had not done). One
+	// whose game has not asked for RACE_QUIET seconds, or who is not in the event any more (they left the server, or
+	// its arena), has them filled RACE_LATE ticks ahead of the clock: the others' games, which guess no further than a
+	// few ticks past what they have of everyone's, are not held back by one who is not there (they waited on each tick
+	// of the server's filling, and played at a few frames a second until the event's end). Theirs are their last pad
+	// while they may come back, as their own game fills them; nothing pressed, the stick let go, once they are gone. A
+	// racer heard again is filled no further ahead, and theirs are taken again from the tick after the fills.
 	s_event->session.heard[mine] = now;
 	double ticksNow = (Now() - s_event->session.zero) * RACE_RATE;
 	for (int i = 0; i < n; i++) {
@@ -842,17 +850,41 @@ static void RacePads(Player & p, Reader & r, double now) {
 		for (const Player & q : s_players)
 			if (q.slot == s_event->session.slots[i] && InEvent(q)) gone = false;
 		bool quiet = now - s_event->session.heard[i] > RACE_QUIET;
-		double want = gone || quiet ? ticksNow + RACE_LATE : ticksNow - RACE_LATE;
+		if (!gone && !quiet) continue;
+		double want = ticksNow + RACE_LATE;
 		if (want <= (double)pads.size()) continue;
 		uint32_t to = (uint32_t)want;
+		s_event->session.filled[i] += to - (uint32_t)pads.size();
 		auto & fills = s_event->session.fills[i];
 		if (!fills.empty() && fills.back().second == pads.size()) fills.back().second = to;
 		else fills.push_back({ (uint32_t)pads.size(), to });
 		pads.resize(to, gone || pads.empty() ? RacePad{} : pads.back());
 	}
+	size_t had = s_event->session.pads[mine].size();
 	GetPads(r, s_event->session.pads[mine], 0, true, s_event->session.ahead[mine]);
+	RaceSession::Asked & asked = s_event->session.asked[mine];
+	asked.stamp = stamp, asked.theirs = theirs;
+	memcpy(asked.has, has, sizeof asked.has);
+	RaceAnswer(p, mine);
+	// the racer's new pads go on to the others now, not as each next asks: as each last said it has the racers'
+	// (what was lost of it, sent again with the next); the time asked of a question given back is theirs of before,
+	// which says nothing new of how long an answer takes and is passed over (host/online.cpp keeps the least)
+	if (s_event->session.pads[mine].size() > had)
+		for (int i = 0; i < n; i++) {
+			if (i == mine) continue;
+			for (Player & q : s_players)
+				if (q.slot == s_event->session.slots[i] && InEvent(q) && s_event->session.asked[i].stamp && now - s_event->session.heard[i] <= RACE_QUIET) RaceAnswer(q, i);
+		}
+}
+// The answer to a racer's game (RACEPAD): the server's clock, the racers, how far the server has its own pads and
+// which of them it filled, and the others' pads it was not sent yet
+static void RaceAnswer(Player & p, int mine) {
+	int n = (int)s_event->session.slots.size();
+	const RaceSession::Asked & asked = s_event->session.asked[mine];
+	uint32_t stamp = asked.stamp, theirs = asked.theirs;
+	const uint32_t * has = asked.has;
 	Writer w;
-	w.u16(id);
+	w.u16(s_event->session.id);
 	double ticks = (Now() - s_event->session.zero) * RACE_RATE;   // (as it is this moment, not as the loop's turn began)
 	w.u32((uint32_t)(int32_t)floor(ticks));
 	w.u32((uint32_t)((ticks - floor(ticks)) * 65536));
@@ -887,7 +919,23 @@ static void RacePads(Player & p, Reader & r, double now) {
 	SendSealedTo(p, RACEPADS, w);
 }
 
+// The log's line of a session as it ends: each racer's pads the server filled (they had left, or their game was not
+// heard), of the ticks there were
+static void SessionReport() {
+	RaceSession & session = s_event->session;
+	if (!session.on || !session.timed || session.id != s_event->id || session.pads.empty()) return;
+	std::string line;
+	for (size_t i = 0; i < session.slots.size(); i++) {
+		std::string name = "slot " + std::to_string(session.slots[i]);
+		for (const Player & p : s_players)
+			if (p.slot == session.slots[i]) name = p.name;
+		line += (i ? ", " : "") + name + " " + std::to_string(i < session.filled.size() ? session.filled[i] : 0) + " filled of " + std::to_string(session.pads[i].size());
+	}
+	Log("the %s session is over: %s", EventName(), line.c_str());
+}
+
 static void Phase(EventPhase phase, double seconds, double now) {
+	if (phase != EVENT_TRAVEL && phase != EVENT_COUNT && phase != EVENT_PLAY && phase != EVENT_RESULTS) SessionReport();
 	s_event->phase = phase;
 	s_event->until = now + seconds;
 	if (phase == EVENT_TRAVEL) RaceRoster(now);
@@ -1159,7 +1207,7 @@ static void EventTick(double now) {
 	for (auto it = s_events.begin(); it != s_events.end();) {
 		On on(&*it);
 		EventTickOne(now);
-		if (it->phase == EVENT_NONE) RefundBets(true), it = s_events.erase(it);
+		if (it->phase == EVENT_NONE) SessionReport(), RefundBets(true), it = s_events.erase(it);
 		else ++it;
 	}
 }
@@ -1477,7 +1525,8 @@ static std::string Command(const std::string & line, Player * by) {
 		std::string list = std::to_string(s_players.size()) + " of " + std::to_string(s_most) + " here:";
 		for (Player & p : s_players) {
 			list += " " + p.name;
-			if (!by) list += " (" + std::to_string(p.slot) + ", " + GANG[s_painters[p.painter].gang].name + ", " + IpText(p.address) + ", " + Hex(s_painters[p.painter].key, 16) + ")";
+			if (!by) list += " (" + std::to_string(p.slot) + ", " + GANG[s_painters[p.painter].gang].name + ", " + IpText(p.address) + ", " + Hex(s_painters[p.painter].key, 16)
+			                 + (p.ping < 9 ? ", " + std::to_string((int)(p.ping * 1000 + 0.5)) + " ms" : "") + ")";
 			list += ",";
 		}
 		if (!s_players.empty()) list.pop_back();

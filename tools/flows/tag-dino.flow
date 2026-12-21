@@ -1,0 +1,26 @@
+# A Tagger's Tag of four in Sky Dinosaurian Square, where 0.9.18's was at its worst: all spray where they stand, then
+# skate and carve one way and the other. tag-dino-join run beside it three times, as players two, three and four (the
+# same --port, each its own --out; another machine's with --host). Run with JET2_GATHER in the environment long enough
+# for the others to be there, --env JSRF_TEST_TAG_LINE=2 to each, and --env JSRF_RACE_BAD=LAG,JITTER,LOSS to each for
+# games as far from each other as the world's players are: each log's "race rewinds" lines say how often and how far it
+# went back, what of the pads was guessed wrong, and its "hitch" lines the frames that came late.
+server
+env JSRF_START=online
+wait play free within 60
+say /tag dino
+wait online:stage mission=63 within 120
+wait play within 60
+hold rt 6
+hold up 3
+hold left 2
+hold up 2
+hold right 3
+hold up 2
+hold left 4
+hold right 2
+hold up 3
+hold right 4
+hold left 2
+hold up 3
+shot
+exit

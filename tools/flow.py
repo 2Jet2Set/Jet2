@@ -63,7 +63,7 @@ def run(name, a, save):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     w, h = a.size.split('x')
-    (out / 'flow.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\n'
+    (out / 'flow.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\nmusicvolume=5\neffectvolume=5\n'
                                   + ''.join(line + '\n' for line in a.set))
     # (the sound is on, as a player has it: its threads are the game's too, and a flow without them did not see what
     # they do to the rest, as the rollback's keeping a stack of theirs from writes did)

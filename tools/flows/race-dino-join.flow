@@ -1,0 +1,12 @@
+# Another racer of race-dino, as race-session-join is of race-session.
+# third and fourth are this flow again with --player three and --player four, here or on another machine (--host).
+player two
+server joined
+env JSRF_START=online
+env JSRF_TEST_JOIN=1
+wait play free within 60
+wait online:stage mission=99 within 120
+wait play within 60
+hold up 40
+shot
+exit

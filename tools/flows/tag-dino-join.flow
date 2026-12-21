@@ -1,0 +1,23 @@
+# Another player of tag-dino: joins the Tagger's Tag as it gathers, and sprays and carves as that one does. The third
+# and fourth are this flow again with --player three and --player four, here or on another machine (--host).
+player two
+server joined
+env JSRF_START=online
+env JSRF_TEST_JOIN=1
+wait play free within 60
+wait online:stage mission=63 within 120
+wait play within 60
+hold rt 6
+hold up 3
+hold left 2
+hold up 2
+hold right 3
+hold up 2
+hold left 4
+hold right 2
+hold up 3
+hold right 4
+hold left 2
+hold up 3
+shot
+exit
