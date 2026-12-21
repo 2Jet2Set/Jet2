@@ -674,7 +674,8 @@ struct RaceSession { uint16_t id = 0; bool on = false, timed = false; double zer
                 std::vector<std::vector<std::pair<uint32_t, uint32_t>>> fills;
                 std::vector<std::map<uint32_t, RacePad>> ahead;          // of each racer's own, come out of order
                 std::vector<std::vector<uint32_t>> sent;                 // to each racer's game, how far each racer's were sent
-                std::vector<unsigned> answers; };
+                std::vector<unsigned> answers;
+                std::vector<double> heard; };                            // when each racer's game last asked (RacePads)
 
 // An event: a race or a Tagger's Tag. Several may be on at once, each in a place of its own and each player in one at
 // the most. s_event is the one being dealt with: whatever asks of an event asks of it (On sets it)
@@ -688,7 +689,7 @@ struct Event {
 	bool one = false;
 	int kind = 0, place = 0, laps = 0;   // kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9; laps: a race's
 	uint32_t stake = 0;                   // the bet on it, and the painters in it
-	std::vector<int> bets;
+	std::map<int, uint32_t> bets;         // each painter in the bet, and what they put in: the stake once they match it
 	int began_with = 0, downed = 0;       // the players a race began with; those of them who are out of it since (they died in it, left its track or left the server)
 	double tagSeconds = 0;                // a Tagger's Tag's time
 	RaceSession session;
@@ -788,6 +789,7 @@ static void RaceBegin(double now) {
 	s_event->session.ahead.assign(s_event->session.slots.size(), {});
 	s_event->session.sent.assign(s_event->session.slots.size(), std::vector<uint32_t>(s_event->session.slots.size(), 0));
 	s_event->session.answers.assign(s_event->session.slots.size(), 0);
+	s_event->session.heard.assign(s_event->session.slots.size(), now);
 	s_event->session.on = s_event->session.timed = true;
 	Log("a race session of %d racers begins: the race at tick %u", (int)s_event->session.slots.size(), s_event->session.go);
 }
@@ -823,15 +825,30 @@ static void RacePads(Player & p, Reader & r, double now) {
 		SendSealedTo(p, RACEPADS, w);
 		return;
 	}
+	// A racer whose pads did not come by RACE_LATE ticks after their tick has them filled to there, with their last (as
+	// every game would guess them; their own game is told, and fills its own the same). One whose game has not asked for
+	// RACE_QUIET seconds, or who is not in the event any more (they left the server, or its arena), has them filled
+	// RACE_LATE ticks ahead of the clock: the others' games, which guess no further than a few ticks past what they
+	// have of everyone's, are not held back by one who is not there (they waited on each tick of the server's filling,
+	// and played at a few frames a second until the event's end). Theirs are their last pad while they may come back,
+	// as their own game fills them; nothing pressed, the stick let go, once they are gone. A racer heard again is filled
+	// no further ahead, and theirs are taken again from the tick after the fills.
+	const double RACE_QUIET = 0.5;
+	s_event->session.heard[mine] = now;
 	double ticksNow = (Now() - s_event->session.zero) * RACE_RATE;
 	for (int i = 0; i < n; i++) {
 		std::vector<RacePad> & pads = s_event->session.pads[i];
-		if (ticksNow - RACE_LATE <= (double)pads.size()) continue;
-		uint32_t to = (uint32_t)(ticksNow - RACE_LATE);
+		bool gone = true;
+		for (const Player & q : s_players)
+			if (q.slot == s_event->session.slots[i] && InEvent(q)) gone = false;
+		bool quiet = now - s_event->session.heard[i] > RACE_QUIET;
+		double want = gone || quiet ? ticksNow + RACE_LATE : ticksNow - RACE_LATE;
+		if (want <= (double)pads.size()) continue;
+		uint32_t to = (uint32_t)want;
 		auto & fills = s_event->session.fills[i];
 		if (!fills.empty() && fills.back().second == pads.size()) fills.back().second = to;
 		else fills.push_back({ (uint32_t)pads.size(), to });
-		pads.resize(to, pads.empty() ? RacePad{} : pads.back());
+		pads.resize(to, gone || pads.empty() ? RacePad{} : pads.back());
 	}
 	GetPads(r, s_event->session.pads[mine], 0, true, s_event->session.ahead[mine]);
 	Writer w;
@@ -963,11 +980,21 @@ static void PayPrizes(const std::vector<Player *> & racers, bool draw = false, b
 	if (!prizes.empty()) Say(1, "", "The prizes: " + prizes + ".");
 }
 
-static bool InBet(int painter) { return std::find(s_event->bets.begin(), s_event->bets.end(), painter) != s_event->bets.end(); }
+// A painter in the bet as it stands: who put in its stake (one who put in less is in it until the gathering ends:
+// SettleStake)
+static bool InBet(int painter) {
+	auto found = s_event->bets.find(painter);
+	return found != s_event->bets.end() && found->second >= s_event->stake;
+}
+static size_t Matched() {
+	size_t n = 0;
+	for (auto & b : s_event->bets) n += b.second >= s_event->stake;
+	return n;
+}
 
 // The stakes go back: the event came to nothing, or the bet did
 static void RefundBets(bool say) {
-	for (int painter : s_event->bets) Pay(painter, s_event->stake);
+	for (auto & b : s_event->bets) Pay(b.first, b.second);
 	if (say && !s_event->bets.empty()) Say(1, "", "The bet is off: the stakes are returned.");
 	s_event->bets.clear();
 	s_event->stake = 0;
@@ -985,40 +1012,67 @@ static void SettleBets(const std::vector<Player *> & racers) {
 		else if (s_event->kind == EVENT_TAG && p->out == 0 && best->out == 0 && Left(*p) == Left(*best)) tie = true;
 	}
 	if (s_event->bets.size() < 2 || !best || tie) { RefundBets(true); return; }
-	uint32_t pot = s_event->stake * (uint32_t)s_event->bets.size();
+	uint32_t pot = 0;
+	for (auto & b : s_event->bets) pot += b.second;
 	Pay(best->painter, pot);
 	Say(1, "", best->name + " wins the bet: $" + std::to_string(pot) + ".");
 	s_event->bets.clear();
 	s_event->stake = 0;
 }
 
-// /bet 200 opens the bet of an event that is gathering; /bet matches it. Whoever bets is in the event
+// The gathering is over: the stake is the most that two of them put in (a raise nobody matched falls back to the stake
+// before it), and each gets back what they put in past it; one who put in less than it gets theirs back, out of the bet
+static void SettleStake() {
+	if (s_event->bets.empty()) return;
+	uint32_t most = 0, next = 0;
+	for (auto & b : s_event->bets)
+		if (b.second > most) next = most, most = b.second;
+		else if (b.second > next) next = b.second;
+	uint32_t stake = s_event->bets.size() < 2 ? most : next;
+	bool fell = stake < s_event->stake;
+	for (auto it = s_event->bets.begin(); it != s_event->bets.end();) {
+		if (it->second > stake) Pay(it->first, it->second - stake), it->second = stake;
+		if (it->second < stake) Pay(it->first, it->second), it = s_event->bets.erase(it);
+		else ++it;
+	}
+	s_event->stake = stake;
+	if (fell) Say(1, "", "Nobody matched the raise: the bet is $" + std::to_string(stake) + ", the pot $" + std::to_string(stake * (uint32_t)s_event->bets.size()) + ".");
+}
+
+// /bet 200 opens the bet of an event that is gathering, and raises it when it is more than the stake: with less than
+// BET_AGAIN seconds of the gathering left, it has BET_AGAIN again. /bet matches the stake. Each puts in what they had not
+// yet, and whoever bets is in the event
 static std::string Bet(Player & p, const std::string & words) {
 	Event * e = EventOf(p);
 	for (Event & other : s_events)
 		if (!e && other.phase == EVENT_GATHER) e = &other;
 	On on(e);
 	if (s_event->phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet AMOUNT.";
-	if (InBet(p.painter)) return "You are in the bet already.";
+	const double BET_AGAIN = 10;
 	Account & account = s_painters[p.painter].account;
-	uint32_t stake = s_event->stake;
-	if (s_event->bets.empty()) {
-		if (words.empty() || words.size() > 7 || words.find_first_not_of("0123456789") != std::string::npos || atoi(words.c_str()) < 1)
-			return "/bet AMOUNT: you have $" + std::to_string(account.cash) + ".";
-		stake = (uint32_t)atoi(words.c_str());
-	}
-	if (account.cash < stake) return "The bet is $" + std::to_string(stake) + ": you have $" + std::to_string(account.cash) + ".";
+	bool number = !words.empty() && words.size() <= 7 && words.find_first_not_of("0123456789") == std::string::npos && atoi(words.c_str()) >= 1;
+	if (!words.empty() && !number) return "/bet AMOUNT: you have $" + std::to_string(account.cash) + ".";
+	if (s_event->bets.empty() && !number) return "/bet AMOUNT: you have $" + std::to_string(account.cash) + ".";
+	uint32_t asked = number ? (uint32_t)atoi(words.c_str()) : 0;
+	bool raise = asked > s_event->stake && !s_event->bets.empty();
+	uint32_t stake = s_event->bets.empty() || raise ? asked : s_event->stake;
+	uint32_t paid = s_event->bets.count(p.painter) ? s_event->bets[p.painter] : 0;
+	if (paid >= stake) return "You are in the bet already: /bet MORE raises it.";
+	if (account.cash < stake - paid) return "The bet is $" + std::to_string(stake) + ": you have $" + std::to_string(account.cash) + (paid ? " more." : ".");
 	if (!(p.racing && p.eventId == s_event->id)) {
 		if (Full()) return std::string("The ") + EventName() + " is full.";
 		p.racing = true, p.eventId = s_event->id;
 		p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
 	}
-	account.cash -= stake;
+	account.cash -= stake - paid;
 	s_dirty = true;
+	bool first = s_event->bets.empty();
 	s_event->stake = stake;
-	s_event->bets.push_back(p.painter);
-	if (s_event->bets.size() == 1) Say(1, "", p.name + " bets $" + std::to_string(stake) + " on themselves: /bet to match it.");
-	else Say(1, "", p.name + " is in the bet: the pot is $" + std::to_string(stake * (uint32_t)s_event->bets.size()) + ".");
+	s_event->bets[p.painter] = stake;
+	if (raise && s_event->until - Now() < BET_AGAIN) s_event->until = Now() + BET_AGAIN;
+	if (first) Say(1, "", p.name + " bets $" + std::to_string(stake) + " on themselves: /bet to match it.");
+	else if (raise) Say(1, "", p.name + " raises the bet to $" + std::to_string(stake) + ": /bet to match it.");
+	else Say(1, "", p.name + " is in the bet: the pot is $" + std::to_string(stake * (uint32_t)Matched()) + ".");
 	return "";
 }
 
@@ -1138,7 +1192,7 @@ static void EventTickOne(double now) {
 	}
 	switch (s_event->phase) {
 	case EVENT_GATHER:
-		if (now >= s_event->until) Phase(EVENT_TRAVEL, 40, now);
+		if (now >= s_event->until) SettleStake(), Phase(EVENT_TRAVEL, 40, now);
 		break;
 	case EVENT_TRAVEL:
 		if (!all && now < s_event->until) break;
@@ -1161,6 +1215,9 @@ static void EventTickOne(double now) {
 		s_event->one = false;
 		s_event->downed = 0, s_event->began_with = 0;
 		for (Player * p : racers) s_event->began_with += !p->bot;
+		// (and those of its session who left since the travel: the players it was fixed with. A race whose others
+		// left in the count was a race of one, which went on until its time was up)
+		if (s_event->session.on && s_event->session.id == s_event->id) s_event->began_with = std::max(s_event->began_with, (int)s_event->session.slots.size());
 		break;
 	case EVENT_PLAY:
 		if (s_event->kind == EVENT_TAG) {
@@ -1270,7 +1327,7 @@ static void SendEventOne(Player & p, double now) {
 	w.u8((uint8_t)s_event->kind);
 	w.u8((uint8_t)s_event->place);
 	w.u32(s_event->stake);
-	w.u8((uint8_t)std::min<size_t>(s_event->bets.size(), 255));
+	w.u8((uint8_t)std::min<size_t>(Matched(), 255));
 	w.u32((uint32_t)(std::max(0.0, s_event->until - now) * 1000));
 	w.str(s_event->by);
 	// the racers, first to last
@@ -1313,9 +1370,10 @@ static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section,
 			p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
 		} else if (wish == 2 && in) {
 			p.racing = false;
-			if (InBet(p.painter)) {   // out of the event: out of its bet, with their stake
-				s_event->bets.erase(std::find(s_event->bets.begin(), s_event->bets.end(), p.painter));
-				Pay(p.painter, s_event->stake);
+			auto bet = s_event->bets.find(p.painter);
+			if (bet != s_event->bets.end()) {   // out of the event: out of its bet, with what they put in
+				Pay(p.painter, bet->second);
+				s_event->bets.erase(bet);
 				if (s_event->bets.empty()) s_event->stake = 0;
 			}
 		}
@@ -2459,10 +2517,10 @@ static void SendUpdates(double now) {
 			std::vector<Writer> parts(1);
 			// (and the colour of each one's name, after a part's players, where a game before 0.9.16 does not look:
 			// red, green and blue, all 0 for none, a painter's black a shade off it; so a part keeps room for them)
-			std::vector<std::vector<uint32_t>> colours(1);
+			std::vector<std::vector<uint32_t>> colours(1), cashes(1);
 			auto wire = [](uint32_t colour) { return colour == COLOURED ? colour | 1 : colour; };
 			auto room = [&](const Writer & one) {
-				if (one.size + 3 * (colours.back().size() + 1) > parts.back().room() - 8) parts.emplace_back(), colours.emplace_back();
+				if (one.size + 7 * (colours.back().size() + 1) > parts.back().room() - 8) parts.emplace_back(), colours.emplace_back(), cashes.emplace_back();
 			};
 			for (Player & p : s_players) {
 				Writer one;
@@ -2474,6 +2532,7 @@ static void SendUpdates(double now) {
 				room(one);
 				parts.back().bytes(one.data, one.size);
 				colours.back().push_back(wire(s_painters[p.painter].colour));
+				cashes.back().push_back(p.bot ? 0 : s_painters[p.painter].account.cash);
 			}
 			for (size_t i = 0; i < parts.size(); i++) {
 				Writer w;
@@ -2486,6 +2545,8 @@ static void SendUpdates(double now) {
 				w.u8((uint8_t)n);
 				w.bytes(parts[i].data, parts[i].size);
 				for (uint32_t colour : colours[i]) w.u8((uint8_t)(colour >> 16)), w.u8((uint8_t)(colour >> 8)), w.u8((uint8_t)colour);
+				// (then each one's cash, after the colours, where a game before 0.9.18 does not look)
+				for (uint32_t cash : cashes[i]) w.u32(cash);
 				Send(to, ROSTER, w);
 			}
 		}
@@ -2603,6 +2664,18 @@ int main(int argc, char ** argv) {
 		if (now >= nextEvent) {
 			nextEvent = now + 0.1;
 			EventTick(now);
+			// the roster again when a player's cash is another (it is over their head, beside their reputation): looked
+			// at every few seconds, not sent with each spray that pays
+			{
+				static double looked;
+				static uint64_t was;
+				if (now - looked >= 3) {
+					looked = now;
+					uint64_t sum = 0;
+					for (const Player & p : s_players) sum = sum * 1000003 + p.slot * 7919 + s_painters[p.painter].account.cash;
+					if (sum != was) was = sum, s_rosterRevision++;
+				}
+			}
 			SendEvent(now);
 		}
 		if (now >= nextUpdate) {

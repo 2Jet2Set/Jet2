@@ -1,0 +1,14 @@
+# A City Rush of two at Dogenzaka Hill whose other racer leaves three seconds in (race-quit-join beside it: the same
+# --port, its own --out), as a game that crashed or was closed does: this one races on alone, is the last player
+# standing, and goes back to the world after the results.
+server
+env JSRF_START=online
+wait play free within 60
+say /race dogenzaka 1
+wait online:stage mission=92 within 120
+wait play within 60
+hold up until online:stage mission=0 within 120
+wait play free within 60
+hold up 3
+shot
+exit

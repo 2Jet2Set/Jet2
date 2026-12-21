@@ -1,0 +1,9 @@
+# The other player of bet-raise: matches its bet of $10, and not its raise.
+player two
+server joined
+env JSRF_START=online
+wait play free within 60
+wait chat "on themselves" within 60
+say /bet
+wait chat "Nobody matched the raise" within 60
+exit

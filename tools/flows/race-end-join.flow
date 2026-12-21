@@ -1,0 +1,13 @@
+# The other racer of race-end: in the race until it is called off, then back in the world with the first.
+player two
+server joined
+env JSRF_START=online
+env JSRF_TEST_JOIN=1
+wait play free within 60
+wait online:stage mission=92 within 120
+wait play within 60
+wait online:stage mission=0 within 60
+wait play free within 60
+hold up 3
+shot
+exit

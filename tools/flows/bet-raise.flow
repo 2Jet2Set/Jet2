@@ -1,0 +1,17 @@
+# A bet raised and not matched: a City Rush opened with a bet of $10, which bet-raise-join (run beside it: the same
+# --port, its own --out) matches; then this player raises it to $100, the gathering's clock is 10 seconds again, and as
+# nobody matches it the bet falls back to $10 and the $90 comes back.
+server
+env JSRF_START=online
+wait play free within 60
+wait chat "Two joined" within 60
+say /give Flow 500
+say /give Two 500
+say /race dogenzaka 1
+say /bet 10
+wait chat "is in the bet" within 60
+say /bet 100
+wait chat "Nobody matched the raise" within 60
+say /cash
+wait chat "You have" within 20
+exit

@@ -65,7 +65,9 @@ def run(name, a, save):
     w, h = a.size.split('x')
     (out / 'flow.ini').write_text(f'width={w}\nheight={h}\nfullscreen=0\nmouselook=0\nlogic={a.logic}\nmsaa=1\n'
                                   + ''.join(line + '\n' for line in a.set))
-    env = dict(os.environ, JSRF_INI=str(out / 'flow.ini'), JSRF_SAVE=str(save), JSRF_INPUTLOG='0', JSRF_MUTE='1')
+    # (the sound is on, as a player has it: its threads are the game's too, and a flow without them did not see what
+    # they do to the rest, as the rollback's keeping a stack of theirs from writes did)
+    env = dict(os.environ, JSRF_INI=str(out / 'flow.ini'), JSRF_SAVE=str(save), JSRF_INPUTLOG='0')
     env.setdefault('JSRF_DATA', str(ROOT / 'game'))
     if not a.show:
         env['JSRF_BACKGROUND'] = '1'
