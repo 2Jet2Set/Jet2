@@ -54,6 +54,7 @@ typedef int SOCKET;
 #include <atomic>
 #include <chrono>
 #include <deque>
+#include <list>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -504,12 +505,13 @@ static uint32_t s_itemNumber;
 // ---- chat -----------------------------------------------------------------------------------------------------------
 // Every line said, and every notice of a player who came or went, is numbered; a game says the number it has
 // everything up to, and is sent the lines after it.
-struct Line { uint32_t number; uint8_t kind; std::string name, text; uint32_t colour; };   // colour: a said line's name's (the painter's), 0: none   // kind 0: said; 1: a notice; 2: an admin's announcement (say), which a game writes large across the picture (one before 0.9.11 shows it as a notice)
+struct Line { uint32_t number; uint8_t kind; std::string name, text; uint32_t colour; uint16_t event; };   // event: the event's whose news it is, which nobody of another event is told (0: everyone's)   // colour: a said line's name's (the painter's), 0: none   // kind 0: said; 1: a notice; 2: an admin's announcement (say), which a game writes large across the picture (one before 0.9.11 shows it as a notice)
 static std::deque<Line> s_lines;
 static uint32_t s_lineNumber;
 
+static uint16_t SayingOf();   // the event that is being dealt with (below), 0 none
 static void Say(uint8_t kind, const std::string & name, const std::string & text, uint32_t colour = 0) {
-	s_lines.push_back({ ++s_lineNumber, kind, name, text, colour });
+	s_lines.push_back({ ++s_lineNumber, kind, name, text, colour, kind == 1 ? SayingOf() : (uint16_t)0 });
 	while (s_lines.size() > 100) s_lines.pop_front();
 	Log("%s%s%s", name.c_str(), name.empty() ? "" : ": ", text.c_str());
 }
@@ -542,6 +544,7 @@ struct Player {
 	uint16_t eventId;            // the event these are of: whether they are in it,
 	bool racing;
 	uint16_t toldFull = 0;       // the event they were told is full
+	uint16_t told = 0; int quiet = 0;   // the event their game was told of last, and how many times since that it is over
 	uint8_t lap;                 // how far they have come in it
 	uint16_t section;
 	uint32_t finished;           // and their time, once they are done
@@ -660,14 +663,73 @@ static bool Allowed(double & count, double & at, double rate, double now) {
 }
 
 // ---- events (netwire.h) ----------------------------------------------------------------------------------------------
-static struct { EventPhase phase; uint16_t id; int race; std::string by; int byPainter; double until, began; bool one; int kind, place, laps; uint32_t stake; std::vector<int> bets; int began_with, downed; } s_event;   // began_with: the players a race began with; downed: those of them who are out of it since (they died in it, left its track or left the server)   // stake, bets: the bet on it, and the painters in it   // kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9; laps: a race's
-static const char * EventName() { return s_event.kind == EVENT_TAG ? "Tagger's Tag" : "City Rush"; }
+// An event's session: its racers, in the order every game has them, the moment its tick 0 is and the tick it begins
+// at; and every racer's pads from tick 0. The racers are those in the event as its travel begins (each game comes to
+// the track with all of them in it); the clock is set as the count begins (timed).
+// A racer whose pads of a tick are not here RACE_LATE ticks after it has the pad before again (fills: which ticks),
+// and their own game is told: the others wait for nobody, and the one who is late plays what the rest saw.
+struct RaceSession { uint16_t id = 0; bool on = false, timed = false; double zero = 0; uint32_t go = 0; std::vector<int> slots;
+                std::vector<uint8_t> characters;                         // each racer's, as they were when the racers were fixed
+                std::vector<std::vector<RacePad>> pads;
+                std::vector<std::vector<std::pair<uint32_t, uint32_t>>> fills;
+                std::vector<std::map<uint32_t, RacePad>> ahead;          // of each racer's own, come out of order
+                std::vector<std::vector<uint32_t>> sent;                 // to each racer's game, how far each racer's were sent
+                std::vector<unsigned> answers; };
 
-// The game's own racers in the event (netwire.h), which the game of one racer, their host, makes and tells of
-struct Guest { int slot; uint8_t lap; uint16_t section; uint32_t finished; std::string name; };
-static std::vector<Guest> s_guests;
+// An event: a race or a Tagger's Tag. Several may be on at once, each in a place of its own and each player in one at
+// the most. s_event is the one being dealt with: whatever asks of an event asks of it (On sets it)
+struct Event {
+	EventPhase phase = EVENT_NONE;
+	uint16_t id = 0;
+	int race = 0;
+	std::string by;
+	int byPainter = 0;
+	double until = 0, began = 0;
+	bool one = false;
+	int kind = 0, place = 0, laps = 0;   // kind: EVENT_RACE or EVENT_TAG, played in the mission place of chapter 9; laps: a race's
+	uint32_t stake = 0;                   // the bet on it, and the painters in it
+	std::vector<int> bets;
+	int began_with = 0, downed = 0;       // the players a race began with; those of them who are out of it since (they died in it, left its track or left the server)
+	double tagSeconds = 0;                // a Tagger's Tag's time
+	RaceSession session;
+};
+static std::list<Event> s_events;
+static Event s_noEvent;                   // (no event: what is asked of it is that nothing is on)
+static Event * s_event = &s_noEvent;
+static uint16_t s_eventNumber;
+struct On {
+	Event * was;
+	explicit On(Event * e) : was(s_event) { s_event = e ? e : &s_noEvent; }
+	~On() { s_event = was; }
+};
+static uint16_t SayingOf() { return s_event->phase != EVENT_NONE ? s_event->id : 0; }
+static Event * EventById(uint16_t id) {
+	for (Event & e : s_events)
+		if (e.phase != EVENT_NONE && e.id == id) return &e;
+	return nullptr;
+}
+static const char * EventName() { return s_event->kind == EVENT_TAG ? "Tagger's Tag" : "City Rush"; }
 
-static bool InEvent(const Player & p) { return s_event.phase != EVENT_NONE && p.racing && p.eventId == s_event.id; }
+static bool InEvent(const Player & p) { return s_event->phase != EVENT_NONE && p.racing && p.eventId == s_event->id; }
+static Event * EventOf(const Player & p) { return p.racing ? EventById(p.eventId) : nullptr; }   // the event a player is in
+
+// An event begins: a new one, which s_event is from then on; or why it does not (a player in one already)
+static std::string NewEvent(Player * by) {
+	if (by && EventOf(*by)) return "You are in an event already.";
+	s_events.emplace_back();
+	s_event = &s_events.back();
+	s_eventNumber = (uint16_t)(s_eventNumber + 1 ? s_eventNumber + 1 : 1);
+	s_event->id = s_eventNumber;
+	s_event->by = by ? by->name : "The server";
+	s_event->byPainter = by ? by->painter : 0;
+	return "";
+}
+// Whether another event is on in a place
+static bool PlaceTaken(int place) {
+	for (const Event & e : s_events)
+		if (e.phase != EVENT_NONE && e.place == place) return true;
+	return false;
+}
 
 // What a back has left in a Tagger's Tag, in thousandths
 static int Left(const Player & p) { return p.paintMost > 0 ? (int)(1000.0f * p.paint / p.paintMost + 0.5f) : 1000; }
@@ -677,7 +739,7 @@ static std::vector<Player *> Racers() {
 	for (Player & p : s_players)
 		if (InEvent(p)) racers.push_back(&p);
 	std::stable_sort(racers.begin(), racers.end(), [](Player * a, Player * b) {
-		if (s_event.kind == EVENT_TAG) {   // those still in, the most paint left first; then those out, the last out first
+		if (s_event->kind == EVENT_TAG) {   // those still in, the most paint left first; then those out, the last out first
 			if ((a->out == 0) != (b->out == 0)) return a->out == 0;
 			return a->out == 0 ? Left(*a) > Left(*b) : a->out > b->out;
 		}
@@ -690,7 +752,7 @@ static std::vector<Player *> Racers() {
 }
 
 // A race with as many players as it has places: nobody else can join it
-static bool Full() { return s_event.kind == EVENT_RACE && (int)Racers().size() >= RACE_FIELD; }
+static bool Full() { return (int)Racers().size() >= RACE_MOST; }
 
 static std::string Clock(uint32_t ms) {
 	char text[32];
@@ -699,114 +761,91 @@ static std::string Clock(uint32_t ms) {
 }
 
 // ---- a race session (netwire.h) ----
-// The racers of the race that is on, in the order every game has them, the moment its tick 0 is and the tick it
-// begins at; and every racer's pads from tick 0. The racers are those in the race as its travel begins (each game
-// comes to the track with all of them in it); the clock is set as the count begins (timed).
-// A racer whose pads of a tick are not here RACE_LATE ticks after it has the pad before again (fills: which ticks),
-// and their own game is told: the others wait for nobody, and the one who is late plays what the rest saw.
-static struct { uint16_t id; bool on, timed; double zero; uint32_t go; std::vector<int> slots; std::vector<std::vector<RacePad>> pads;
-                std::vector<std::vector<std::pair<uint32_t, uint32_t>>> fills;
-                std::vector<std::map<uint32_t, RacePad>> ahead;          // of each racer's own, come out of order
-                std::vector<std::vector<uint32_t>> sent;                 // to each racer's game, how far each racer's were sent
-                std::vector<unsigned> answers; } s_race;
-
 static void RaceBegin(double now) {
-	if (s_race.on && !s_race.timed && s_race.id == s_event.id) {   // (the racers are known: RaceRoster)
-		s_race.zero = now + RACE_ZERO_MS / 1000.0;
-		s_race.go = (uint32_t)((s_event.until - s_race.zero) * RACE_RATE + 0.5);
-		s_race.timed = true;
-		Log("the race session of %d racers begins: the race at tick %u", (int)s_race.slots.size(), s_race.go);
+	if (s_event->session.on && !s_event->session.timed && s_event->session.id == s_event->id) {   // (the racers are known: RaceRoster)
+		s_event->session.zero = now + RACE_ZERO_MS / 1000.0;
+		s_event->session.go = (uint32_t)((s_event->until - s_event->session.zero) * RACE_RATE + 0.5);
+		s_event->session.timed = true;
+		Log("the race session of %d racers begins: the race at tick %u", (int)s_event->session.slots.size(), s_event->session.go);
 		return;
 	}
-	s_race.on = false;
-	s_race.slots.clear();
+	s_event->session.on = false;
+	s_event->session.slots.clear();
 	for (Player & p : s_players)
-		if (InEvent(p) && !p.bot) s_race.slots.push_back(p.slot);
-	std::sort(s_race.slots.begin(), s_race.slots.end());
-	if (s_race.slots.empty() || (int)s_race.slots.size() > RACE_MOST) return;
+		if (InEvent(p) && !p.bot) s_event->session.slots.push_back(p.slot);
+	std::sort(s_event->session.slots.begin(), s_event->session.slots.end());
+	if (s_event->session.slots.empty() || (int)s_event->session.slots.size() > RACE_MOST) return;
+	s_event->session.characters.clear();
+	for (int slot : s_event->session.slots)
+		for (Player & p : s_players)
+			if (p.slot == slot) s_event->session.characters.push_back(p.state.character);
 
-	s_race.id = s_event.id;
-	s_race.zero = now + RACE_ZERO_MS / 1000.0;
-	s_race.go = (uint32_t)((s_event.until - s_race.zero) * RACE_RATE + 0.5);
-	s_race.pads.assign(s_race.slots.size(), {});
-	s_race.fills.assign(s_race.slots.size(), {});
-	s_race.ahead.assign(s_race.slots.size(), {});
-	s_race.sent.assign(s_race.slots.size(), std::vector<uint32_t>(s_race.slots.size(), 0));
-	s_race.answers.assign(s_race.slots.size(), 0);
-	s_race.on = s_race.timed = true;
-	Log("a race session of %d racers begins: the race at tick %u", (int)s_race.slots.size(), s_race.go);
+	s_event->session.id = s_event->id;
+	s_event->session.zero = now + RACE_ZERO_MS / 1000.0;
+	s_event->session.go = (uint32_t)((s_event->until - s_event->session.zero) * RACE_RATE + 0.5);
+	s_event->session.pads.assign(s_event->session.slots.size(), {});
+	s_event->session.fills.assign(s_event->session.slots.size(), {});
+	s_event->session.ahead.assign(s_event->session.slots.size(), {});
+	s_event->session.sent.assign(s_event->session.slots.size(), std::vector<uint32_t>(s_event->session.slots.size(), 0));
+	s_event->session.answers.assign(s_event->session.slots.size(), 0);
+	s_event->session.on = s_event->session.timed = true;
+	Log("a race session of %d racers begins: the race at tick %u", (int)s_event->session.slots.size(), s_event->session.go);
 }
-// The travel begins: the racers are those in the race now, and the clock is not set yet. The game's own racers fill
-// the line to RACE_FILL, where the track has routes for them: each is a racer of every machine's game, which the
-// game's own computer skates the same in all of them, and no pad is passed on for
+// The travel begins: the racers are those in the race now, and the clock is not set yet
 static void RaceRoster(double now) {
-	s_race.on = false;
+	s_event->session.on = false;
 	RaceBegin(now);
-	static const char * fill = getenv("JET2_FILL");   // (a test: the line is filled to so many)
-	int racers = (int)s_race.slots.size();
-	for (int i = 0; s_race.on && s_event.kind == EVENT_RACE && RACES[s_event.race].rivals && racers + i < (fill ? atoi(fill) : RACE_FILL) && racers + i < RACE_MOST; i++) {
-		Guest guest = {};
-		for (int slot = MOST_PLAYERS; slot >= 1 && !guest.slot; slot--) {
-			bool taken = false;
-			for (Player & other : s_players) taken |= other.slot == slot;
-			for (Guest & other : s_guests) taken |= other.slot == slot;
-			if (!taken) guest.slot = slot;
-		}
-		if (!guest.slot) break;
-		guest.name = "CPU " + std::to_string(i + 1);
-		s_guests.push_back(guest);
-		s_rosterRevision++;
-	}
-	s_race.timed = false;
-	s_race.go = 0xFFFFFFFF;
+	s_event->session.timed = false;
+	s_event->session.go = 0xFFFFFFFF;
 }
 
 static void SendSealedTo(Player & p, Type type, const Writer & w);
 static void RacePads(Player & p, Reader & r, double now) {
 	uint16_t id = r.u16();
+	On on(EventById(id));
 	uint32_t stamp = r.u32();   // (given back: the game reckons how long its question took)
 	int n = r.u8();
-	if (!r.ok || !s_race.on || id != s_race.id || s_event.id != id || s_event.phase < EVENT_TRAVEL || s_event.phase > EVENT_RESULTS
-	    || (n != 0 && n != (int)s_race.slots.size())) return;   // (0: a game that does not know the racers yet)
+	if (!r.ok || !s_event->session.on || id != s_event->session.id || s_event->id != id || s_event->phase < EVENT_TRAVEL || s_event->phase > EVENT_RESULTS
+	    || (n != 0 && n != (int)s_event->session.slots.size())) return;   // (0: a game that does not know the racers yet)
 	uint32_t has[RACE_MOST] = {};
 	for (int i = 0; i < n; i++) has[i] = r.u32();
-	n = (int)s_race.slots.size();
+	n = (int)s_event->session.slots.size();
 	int mine = -1;
 	for (int i = 0; i < n; i++)
-		if (s_race.slots[i] == p.slot) mine = i;
+		if (s_event->session.slots[i] == p.slot) mine = i;
 	if (!r.ok || mine < 0) return;
 	uint32_t theirs = r.u32();   // (how far the game knows the server has its own)
-	if (!s_race.timed) {   // the travel: who the racers are, and no more
+	if (!s_event->session.timed) {   // the travel: who the racers are, and no more
 		Writer w;
 		w.u16(id), w.u32(0), w.u32(0), w.u32(stamp), w.u32(0xFFFFFFFF), w.u8((uint8_t)n);
-		for (int slot : s_race.slots) w.u8((uint8_t)slot);
+		for (size_t i = 0; i < s_event->session.slots.size(); i++) w.u8((uint8_t)s_event->session.slots[i]), w.u8(s_event->session.characters[i]);
 		w.u32(0), w.u8(0), w.u8(0);
 		SendSealedTo(p, RACEPADS, w);
 		return;
 	}
-	double ticksNow = (Now() - s_race.zero) * RACE_RATE;
+	double ticksNow = (Now() - s_event->session.zero) * RACE_RATE;
 	for (int i = 0; i < n; i++) {
-		std::vector<RacePad> & pads = s_race.pads[i];
+		std::vector<RacePad> & pads = s_event->session.pads[i];
 		if (ticksNow - RACE_LATE <= (double)pads.size()) continue;
 		uint32_t to = (uint32_t)(ticksNow - RACE_LATE);
-		auto & fills = s_race.fills[i];
+		auto & fills = s_event->session.fills[i];
 		if (!fills.empty() && fills.back().second == pads.size()) fills.back().second = to;
 		else fills.push_back({ (uint32_t)pads.size(), to });
 		pads.resize(to, pads.empty() ? RacePad{} : pads.back());
 	}
-	GetPads(r, s_race.pads[mine], 0, true, s_race.ahead[mine]);
+	GetPads(r, s_event->session.pads[mine], 0, true, s_event->session.ahead[mine]);
 	Writer w;
 	w.u16(id);
-	double ticks = (Now() - s_race.zero) * RACE_RATE;   // (as it is this moment, not as the loop's turn began)
+	double ticks = (Now() - s_event->session.zero) * RACE_RATE;   // (as it is this moment, not as the loop's turn began)
 	w.u32((uint32_t)(int32_t)floor(ticks));
 	w.u32((uint32_t)((ticks - floor(ticks)) * 65536));
 	w.u32(stamp);
-	w.u32(s_race.go);
+	w.u32(s_event->session.go);
 	w.u8((uint8_t)n);
-	for (int slot : s_race.slots) w.u8((uint8_t)slot);
-	w.u32((uint32_t)s_race.pads[mine].size());
+	for (int i = 0; i < n; i++) w.u8((uint8_t)s_event->session.slots[i]), w.u8(s_event->session.characters[i]);
+	w.u32((uint32_t)s_event->session.pads[mine].size());
 	{   // the ticks of its own that were filled, of those it does not know of
-		const auto & fills = s_race.fills[mine];
+		const auto & fills = s_event->session.fills[mine];
 		size_t first = 0;
 		while (first < fills.size() && fills[first].second <= theirs) first++;
 		int count = (int)std::min<size_t>(fills.size() - first, 8);
@@ -816,15 +855,15 @@ static void RacePads(Player & p, Reader & r, double now) {
 	size_t streamsAt = w.size;
 	w.u8(0);
 	int streams = 0;
-	bool whole = s_race.answers[mine]++ % RACE_WHOLE == 0;
+	bool whole = s_event->session.answers[mine]++ % RACE_WHOLE == 0;
 	for (int k = 0; k < n; k++) {
-		int i = (int)((s_race.answers[mine] + k) % n);   // (not the same racers first every time, if there is not the room for all)
-		uint32_t & sent = s_race.sent[mine][i];
+		int i = (int)((s_event->session.answers[mine] + k) % n);   // (not the same racers first every time, if there is not the room for all)
+		uint32_t & sent = s_event->session.sent[mine][i];
 		uint32_t from = whole || sent < has[i] ? has[i] : std::max(has[i], sent > (uint32_t)RACE_AGAIN ? sent - RACE_AGAIN : 0);
-		if (i == mine || from >= s_race.pads[i].size()) continue;
+		if (i == mine || from >= s_event->session.pads[i].size()) continue;
 		if (w.room() < 64) break;
 		w.u8((uint8_t)i);
-		sent = std::max(sent, PutPads(w, s_race.pads[i], 0, from, whole ? 12 : 24));
+		sent = std::max(sent, PutPads(w, s_event->session.pads[i], 0, from, whole ? 12 : 24));
 		streams++;
 	}
 	w.data[streamsAt] = (uint8_t)streams;
@@ -832,11 +871,11 @@ static void RacePads(Player & p, Reader & r, double now) {
 }
 
 static void Phase(EventPhase phase, double seconds, double now) {
-	s_event.phase = phase;
-	s_event.until = now + seconds;
+	s_event->phase = phase;
+	s_event->until = now + seconds;
 	if (phase == EVENT_TRAVEL) RaceRoster(now);
 	if (phase == EVENT_COUNT) RaceBegin(now);
-	if (phase != EVENT_TRAVEL && phase != EVENT_COUNT && phase != EVENT_PLAY && phase != EVENT_RESULTS) s_race.on = false;   // (through the results: the racers are every machine's until they go back)
+	if (phase != EVENT_TRAVEL && phase != EVENT_COUNT && phase != EVENT_PLAY && phase != EVENT_RESULTS) s_event->session.on = false;   // (through the results: the racers are every machine's until they go back)
 }
 
 static uint32_t RandomNumber() {
@@ -846,9 +885,10 @@ static uint32_t RandomNumber() {
 }
 
 static std::string StartRace(const std::string & which, Player * by, double now) {
-	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
-	// "/race", "/race chuo", "/race 5", "/race chuo 5": the track by its word, or any of those that have a route for the
-	// game's own racers; and how many laps, LAPS_USUAL where it is not said
+	On on(nullptr);
+	if (by && EventOf(*by)) return "You are in an event already.";
+	// "/race", "/race chuo", "/race 5", "/race chuo 5": the track by its word, or any; and how many laps, LAPS_USUAL
+	// where it is not said
 	std::string track = which.substr(0, which.find(' ')), number = which.find(' ') == std::string::npos ? "" : which.substr(which.find(' ') + 1);
 	if (!track.empty() && track.find_first_not_of("0123456789") == std::string::npos && number.empty()) number = track, track = "";
 	int laps = number.empty() ? LAPS_USUAL : number.size() == 1 && number[0] >= '1' && number[0] <= '0' + LAPS_MOST ? number[0] - '0' : 0;
@@ -857,33 +897,34 @@ static std::string StartRace(const std::string & which, Player * by, double now)
 	std::string words;
 	for (int i = 0; i < RACE_COUNT; i++) {
 		if (track == RACES[i].key) race = i;
-		if (RACES[i].rivals && (RACES[i].laps > 1 || number.empty() || laps == 1)) any.push_back(i);   // (laps asked for: a track that comes round)
+		if ((RACES[i].laps > 1 || number.empty() || laps == 1) && !PlaceTaken(RACES[i].mission)) any.push_back(i);   // (laps asked for: a track that comes round)
 		words += std::string(i ? ", " : "") + RACES[i].key;
 	}
+	if (track.empty() && any.empty()) return "Every track has a City Rush on.";
 	if (track.empty()) race = any[RandomNumber() % any.size()];
 	if (race < 0 || !laps) return "/race, /race TRACK, /race LAPS or /race TRACK LAPS, 1 to " + std::to_string(LAPS_MOST) + " laps. The tracks: " + words + ".";
 	if (RACES[race].laps == 1) {
 		if (!number.empty() && laps > 1) return std::string(RACES[race].name) + " runs from one end to the other: it is one lap.";
 		laps = 1;
 	}
-	s_event.laps = laps;
-	s_event.kind = EVENT_RACE;
-	s_event.place = RACES[race].mission;
-	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
-	s_event.race = race;
-	s_event.by = by ? by->name : "The server";
-	s_event.byPainter = by ? by->painter : 0;
-	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
+	if (PlaceTaken(RACES[race].mission)) return std::string("There is a City Rush at ") + RACES[race].name + " already.";
+	NewEvent(by);
+	s_event->laps = laps;
+	s_event->kind = EVENT_RACE;
+	s_event->place = RACES[race].mission;
+	s_event->race = race;
+	if (by) { by->racing = true; by->eventId = s_event->id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");   // (a test: the seconds to join)
 	Phase(EVENT_GATHER, gather ? atof(gather) : 30, now);
-	Say(1, "", s_event.by + " started a City Rush at " + RACES[race].name + ", " + std::to_string(laps) + (laps == 1 ? " lap." : " laps."));
+	Say(1, "", s_event->by + " started a City Rush at " + RACES[race].name + ", " + std::to_string(laps) + (laps == 1 ? " lap." : " laps."));
 	return "";
 }
 
 // How far a racer has gone (RACE_IDLE), as their game's states come: in steps of ten units, so that one who stands and
 // sways goes nowhere; and no more than a hundred for one step, for one who is put somewhere else
 static void Goes(Player & p) {
-	if (s_event.phase != EVENT_PLAY || !InEvent(p) || p.state.place != 9000 + s_event.place) return;
+	On on(EventOf(p));
+	if (s_event->phase != EVENT_PLAY || !InEvent(p) || p.state.place != 9000 + s_event->place) return;
 	float x = p.state.position[0] - p.goneFrom[0], y = p.state.position[1] - p.goneFrom[1], z = p.state.position[2] - p.goneFrom[2];
 	float step = std::sqrt(x * x + y * y + z * z);
 	if (!(step >= 10)) return;
@@ -902,17 +943,16 @@ static void Pay(int painter, uint32_t cash) {
 // everyone has a place, by how long they were in; two who drew are both second, and one whom all the others left (left)
 // has what one who did not finish a race has
 static void PayPrizes(const std::vector<Player *> & racers, bool draw = false, bool left = false) {
-	bool tag = s_event.kind == EVENT_TAG;
-	int players = 0, laps = tag ? TAG_LAPS : s_event.laps, rest = 0, unfinished = 0;
+	bool tag = s_event->kind == EVENT_TAG;
+	int players = 0, laps = tag ? TAG_LAPS : s_event->laps, rest = 0, unfinished = 0;
 	for (Player * p : racers) players += !p->bot && p->gone >= RACE_IDLE;
-	if (!tag) players += s_event.downed;   // (whoever outlived the others raced them)
+	if (!tag) players += s_event->downed;   // (whoever outlived the others raced them)
 	std::string prizes;
 	auto add = [&](const std::string & text) { prizes += (prizes.empty() ? "" : ", ") + text; };
 	for (size_t i = 0; i < racers.size(); i++) {
 		Player * p = racers[i];
 		if (p->bot || p->gone < RACE_IDLE) continue;
 		int place = tag ? (left ? 0 : draw && i == 0 ? 2 : (int)i + 1) : p->finished ? (int)i + 1 : 0;
-		for (const Guest & guest : s_guests) place += p->finished && guest.finished && guest.finished < p->finished;
 		uint32_t prize = RacePrize(place, players < 2, laps);
 		Pay(p->painter, prize);
 		if (place >= 1 && place <= 3) add(p->name + " $" + std::to_string(prize));
@@ -923,58 +963,62 @@ static void PayPrizes(const std::vector<Player *> & racers, bool draw = false, b
 	if (!prizes.empty()) Say(1, "", "The prizes: " + prizes + ".");
 }
 
-static bool InBet(int painter) { return std::find(s_event.bets.begin(), s_event.bets.end(), painter) != s_event.bets.end(); }
+static bool InBet(int painter) { return std::find(s_event->bets.begin(), s_event->bets.end(), painter) != s_event->bets.end(); }
 
 // The stakes go back: the event came to nothing, or the bet did
 static void RefundBets(bool say) {
-	for (int painter : s_event.bets) Pay(painter, s_event.stake);
-	if (say && !s_event.bets.empty()) Say(1, "", "The bet is off: the stakes are returned.");
-	s_event.bets.clear();
-	s_event.stake = 0;
+	for (int painter : s_event->bets) Pay(painter, s_event->stake);
+	if (say && !s_event->bets.empty()) Say(1, "", "The bet is off: the stakes are returned.");
+	s_event->bets.clear();
+	s_event->stake = 0;
 }
 
 // An event is over: the pot is for the one who did best of those who bet (racers: best first). A race is theirs who
 // finished it; a Tagger's Tag is nobody's when the two best of them stand alike
 static void SettleBets(const std::vector<Player *> & racers) {
-	if (s_event.bets.empty()) return;
+	if (s_event->bets.empty()) return;
 	Player * best = nullptr;
 	bool tie = false;
 	for (Player * p : racers) {
-		if (!InBet(p->painter) || (s_event.kind == EVENT_RACE && !p->finished)) continue;
+		if (!InBet(p->painter) || (s_event->kind == EVENT_RACE && !p->finished)) continue;
 		if (!best) best = p;
-		else if (s_event.kind == EVENT_TAG && p->out == 0 && best->out == 0 && Left(*p) == Left(*best)) tie = true;
+		else if (s_event->kind == EVENT_TAG && p->out == 0 && best->out == 0 && Left(*p) == Left(*best)) tie = true;
 	}
-	if (s_event.bets.size() < 2 || !best || tie) { RefundBets(true); return; }
-	uint32_t pot = s_event.stake * (uint32_t)s_event.bets.size();
+	if (s_event->bets.size() < 2 || !best || tie) { RefundBets(true); return; }
+	uint32_t pot = s_event->stake * (uint32_t)s_event->bets.size();
 	Pay(best->painter, pot);
 	Say(1, "", best->name + " wins the bet: $" + std::to_string(pot) + ".");
-	s_event.bets.clear();
-	s_event.stake = 0;
+	s_event->bets.clear();
+	s_event->stake = 0;
 }
 
 // /bet 200 opens the bet of an event that is gathering; /bet matches it. Whoever bets is in the event
 static std::string Bet(Player & p, const std::string & words) {
-	if (s_event.phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet AMOUNT.";
+	Event * e = EventOf(p);
+	for (Event & other : s_events)
+		if (!e && other.phase == EVENT_GATHER) e = &other;
+	On on(e);
+	if (s_event->phase != EVENT_GATHER) return "Bets are placed while an event is gathering: start one (/race, /tag), then /bet AMOUNT.";
 	if (InBet(p.painter)) return "You are in the bet already.";
 	Account & account = s_painters[p.painter].account;
-	uint32_t stake = s_event.stake;
-	if (s_event.bets.empty()) {
+	uint32_t stake = s_event->stake;
+	if (s_event->bets.empty()) {
 		if (words.empty() || words.size() > 7 || words.find_first_not_of("0123456789") != std::string::npos || atoi(words.c_str()) < 1)
 			return "/bet AMOUNT: you have $" + std::to_string(account.cash) + ".";
 		stake = (uint32_t)atoi(words.c_str());
 	}
 	if (account.cash < stake) return "The bet is $" + std::to_string(stake) + ": you have $" + std::to_string(account.cash) + ".";
-	if (!(p.racing && p.eventId == s_event.id)) {
-		if (Full()) return "The race is full.";
-		p.racing = true, p.eventId = s_event.id;
+	if (!(p.racing && p.eventId == s_event->id)) {
+		if (Full()) return std::string("The ") + EventName() + " is full.";
+		p.racing = true, p.eventId = s_event->id;
 		p.lap = 0, p.section = 0, p.finished = 0, p.there = 0;
 	}
 	account.cash -= stake;
 	s_dirty = true;
-	s_event.stake = stake;
-	s_event.bets.push_back(p.painter);
-	if (s_event.bets.size() == 1) Say(1, "", p.name + " bets $" + std::to_string(stake) + " on themselves: /bet to match it.");
-	else Say(1, "", p.name + " is in the bet: the pot is $" + std::to_string(stake * (uint32_t)s_event.bets.size()) + ".");
+	s_event->stake = stake;
+	s_event->bets.push_back(p.painter);
+	if (s_event->bets.size() == 1) Say(1, "", p.name + " bets $" + std::to_string(stake) + " on themselves: /bet to match it.");
+	else Say(1, "", p.name + " is in the bet: the pot is $" + std::to_string(stake * (uint32_t)s_event->bets.size()) + ".");
 	return "";
 }
 
@@ -994,13 +1038,13 @@ static void Buy(Player & p, int kind, int which) {
 }
 
 // /tag [STAGE]: a Tagger's Tag in a stage of the world
-static double s_tagSeconds;
 // The stages a Tagger's Tag is played in: the world's own but the Garage (netwire.h's WORLD_STAGE)
 static const WorldStage * const s_tagStages = WORLD_STAGE + WORLD_STAGE_FIRST;
 
 // tag [STAGE]: in a stage named, or one at random
 static std::string StartTag(const std::string & words, Player * by, double now) {
-	if (s_event.phase != EVENT_NONE) return "There is an event on already.";
+	On on(nullptr);
+	if (by && EventOf(*by)) return "You are in an event already.";
 	std::string first = Lower(words.substr(0, words.find(' ')));
 	const int count = WORLD_STAGES - WORLD_STAGE_FIRST;
 	int stage = -1;
@@ -1011,20 +1055,25 @@ static std::string StartTag(const std::string & words, Player * by, double now) 
 		for (int i = 0; i < count; i++) usage += std::string(i ? ", " : "") + s_tagStages[i].word;
 		return usage;
 	}
-	if (stage < 0) stage = (int)(RandomNumber() % (uint32_t)count);
+	if (stage >= 0 && PlaceTaken(s_tagStages[stage].tag)) return std::string("There is a Tagger's Tag in ") + s_tagStages[stage].name + " already.";
+	if (stage < 0) {
+		std::vector<int> free;
+		for (int i = 0; i < count; i++)
+			if (!PlaceTaken(s_tagStages[i].tag)) free.push_back(i);
+		if (free.empty()) return "Every stage has a Tagger's Tag on.";
+		stage = free[RandomNumber() % (uint32_t)free.size()];
+	}
 	int place = s_tagStages[stage].tag;
 	static const char * seconds = getenv("JET2_TAG_SECONDS");   // (a test: how long it is played)
-	s_tagSeconds = seconds ? atof(seconds) : 60.0 * TAG_MINUTES;
-	s_event.kind = EVENT_TAG;
-	s_event.place = place;
-	s_event.race = 0;
-	s_event.id = (uint16_t)(s_event.id + 1 ? s_event.id + 1 : 1);
-	s_event.by = by ? by->name : "The server";
-	s_event.byPainter = by ? by->painter : 0;
-	if (by) { by->racing = true; by->eventId = s_event.id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
+	NewEvent(by);
+	s_event->tagSeconds = seconds ? atof(seconds) : 60.0 * TAG_MINUTES;
+	s_event->kind = EVENT_TAG;
+	s_event->place = place;
+	s_event->race = 0;
+	if (by) { by->racing = true; by->eventId = s_event->id; by->lap = 0; by->section = 0; by->finished = 0; by->there = 0; }
 	static const char * gather = getenv("JET2_GATHER");
 	Phase(EVENT_GATHER, gather ? atof(gather) : 30, now);
-	Say(1, "", s_event.by + " started a Tagger's Tag in " + s_tagStages[stage].name + ".");
+	Say(1, "", s_event->by + " started a Tagger's Tag in " + s_tagStages[stage].name + ".");
 	return "";
 }
 
@@ -1032,10 +1081,11 @@ static std::string StartTag(const std::string & words, Player * by, double now) 
 // the first to spray it says: its character's, as that game has it). No more than a player sprays in the time since
 // they last said so. The back that is full is out, and whoever filled it has put them out.
 static void Tagged(Player & by, int slot, float sprayed, float most, double now) {
-	if (s_event.phase != EVENT_PLAY || s_event.kind != EVENT_TAG || !InEvent(by) || by.out != 0 || by.slot == slot) return;
+	On on(EventOf(by));
+	if (s_event->phase != EVENT_PLAY || s_event->kind != EVENT_TAG || !InEvent(by) || by.out != 0 || by.slot == slot) return;
 	if (!(sprayed > 0) || !(most >= 30 && most <= 3600)) { Log("%s: a spray of %g of %g is not counted", by.name.c_str(), sprayed, most); return; }
 	// (in a session every game has the same sprays to the frame, and says its own racer's as they are)
-	if (!(s_race.on && s_race.id == s_event.id)) sprayed = std::min(sprayed, (float)std::min(60.0, (now - by.sprayedAt) * 90 + 6));
+	if (!(s_event->session.on && s_event->session.id == s_event->id)) sprayed = std::min(sprayed, (float)std::min(60.0, (now - by.sprayedAt) * 90 + 6));
 	by.sprayedAt = now;
 	for (Player & victim : s_players) {
 		if (victim.slot != slot || !InEvent(victim) || victim.out != 0 || victim.state.place != by.state.place) continue;
@@ -1050,54 +1100,34 @@ static void Tagged(Player & by, int slot, float sprayed, float most, double now)
 	}
 }
 
-static void EndGuests() {
-	if (!s_guests.empty()) s_rosterRevision++;
-	s_guests.clear();
-}
-
-// What a racer's game says of the game's own racers, which are the same in every racer's game: the first to say so
-// is heard
-static void GuestOne(Player & p, Reader & r, double now);
-static void GuestState(Player & p, Reader & r, double now) {
-	for (int n = r.u8(); n > 0 && r.ok; n--) GuestOne(p, r, now);
-}
-static void GuestOne(Player & p, Reader & r, double now) {
-	size_t index = r.u8();
-	int lap = r.u8(), section = r.u16();
-	uint32_t finished = r.u32();
-	if (!r.ok || index >= s_guests.size() || !InEvent(p)) return;
-	Guest & guest = s_guests[index];
-	if (s_event.phase != EVENT_PLAY || guest.finished) return;
-	guest.lap = (uint8_t)std::min(lap, s_event.laps);
-	guest.section = (uint16_t)section;
-	if (lap >= s_event.laps) {   // (the laps say so: a game before 0.9.11 has the track's own number of them)
-		uint32_t here = (uint32_t)((now - s_event.began) * 1000);
-		guest.finished = finished && finished <= here + 500 && finished + 3000 >= here ? finished : here;
-		if (!guest.finished) guest.finished = 1;
-		Say(1, "", guest.name + " finished in " + Clock(guest.finished) + ".");
+static void EventTickOne(double now);
+static void EventTick(double now) {
+	for (auto it = s_events.begin(); it != s_events.end();) {
+		On on(&*it);
+		EventTickOne(now);
+		if (it->phase == EVENT_NONE) RefundBets(true), it = s_events.erase(it);
+		else ++it;
 	}
 }
-
-static void EventTick(double now) {
-	if (s_event.phase == EVENT_NONE) {
+static void EventTickOne(double now) {
+	if (s_event->phase == EVENT_NONE) {
 		RefundBets(true);   // (an event that ended without results: called off, or nobody left in it)
 		return;
 	}
 	// (a Tagger's Tag that is a session is in a stage of its own, which those of the world who are in that stage are
 	// not in: its players' games say so by the place, 10000 and the mission)
-	int place = 9000 + s_event.place;
+	int place = 9000 + s_event->place;
 	for (Player & p : s_players) {
 		if (!InEvent(p)) continue;
 		if (p.state.place == place && now - p.stated < 2) p.there = now;
 		// one who left the arena in the middle of it (or never came) is out of it. But not one who was tagged out of
 		// a Tagger's Tag, whose game takes them back to the world: they keep their place in it, and its prize
-		if (s_event.phase >= EVENT_COUNT && now - p.there > 3 && !(s_event.kind == EVENT_TAG && p.out != 0)) p.racing = false;
+		if (s_event->phase >= EVENT_COUNT && now - p.there > 3 && !(s_event->kind == EVENT_TAG && p.out != 0)) p.racing = false;
 	}
 	std::vector<Player *> racers = Racers();
 	if (racers.empty()) {
-		Say(1, "", std::string("The ") + EventName() + (s_event.phase == EVENT_GATHER ? " is off: nobody is in." : " is over."));
-		s_event.phase = EVENT_NONE;
-		EndGuests();
+		Say(1, "", std::string("The ") + EventName() + (s_event->phase == EVENT_GATHER ? " is off: nobody is in." : " is over."));
+		s_event->phase = EVENT_NONE;
 		return;
 	}
 	bool all = true, done = true, any = false;
@@ -1106,38 +1136,38 @@ static void EventTick(double now) {
 		done &= p->finished != 0;
 		any |= p->finished != 0;
 	}
-	switch (s_event.phase) {
+	switch (s_event->phase) {
 	case EVENT_GATHER:
-		if (now >= s_event.until) Phase(EVENT_TRAVEL, 40, now);
+		if (now >= s_event->until) Phase(EVENT_TRAVEL, 40, now);
 		break;
 	case EVENT_TRAVEL:
-		if (!all && now < s_event.until) break;
+		if (!all && now < s_event->until) break;
 		for (Player * p : racers)
 			if (p->there == 0) p->racing = false;   // (they did not make it)
 		racers = Racers();
-		if (s_event.kind == EVENT_TAG && racers.size() < 2) {
+		if (s_event->kind == EVENT_TAG && racers.size() < 2) {
 			Say(1, "", "The Tagger's Tag is off: it takes two.");
 			for (Player * p : racers) p->racing = false;
-			s_event.phase = EVENT_NONE;
+			s_event->phase = EVENT_NONE;
 			return;
 		}
 		Phase(EVENT_COUNT, 6, now);
 		break;
 	case EVENT_COUNT:
-		if (now < s_event.until) break;
-		Phase(EVENT_PLAY, s_event.kind == EVENT_TAG ? s_tagSeconds : std::max(480, 160 * s_event.laps), now);
+		if (now < s_event->until) break;
+		Phase(EVENT_PLAY, s_event->kind == EVENT_TAG ? s_event->tagSeconds : std::max(480, 160 * s_event->laps), now);
 		for (Player * p : racers) p->lap = 0, p->section = 0, p->paint = p->paintMost = 0, p->sprayedAt = 0, p->out = 0, p->gone = 0, memcpy(p->goneFrom, p->state.position, sizeof p->goneFrom);
-		s_event.began = now;
-		s_event.one = false;
-		s_event.downed = 0, s_event.began_with = 0;
-		for (Player * p : racers) s_event.began_with += !p->bot;
+		s_event->began = now;
+		s_event->one = false;
+		s_event->downed = 0, s_event->began_with = 0;
+		for (Player * p : racers) s_event->began_with += !p->bot;
 		break;
 	case EVENT_PLAY:
-		if (s_event.kind == EVENT_TAG) {
+		if (s_event->kind == EVENT_TAG) {
 			// until one is left in, or the time is up: then the one whose back has the most left (racers: best first)
 			int in = 0;
 			for (Player * p : racers) in += p->out == 0;
-			if (in >= 2 && now < s_event.until) break;
+			if (in >= 2 && now < s_event->until) break;
 			if (racers.size() < 2 && !racers[0]->lap) Say(1, "", "The Tagger's Tag is over: the others left."), PayPrizes(racers, false, true);
 			else if (in >= 2 && Left(*racers[1]) == Left(*racers[0]))
 				Say(1, "", "The Tagger's Tag is a draw between " + racers[0]->name + " and " + racers[1]->name + "."), PayPrizes(racers, true);
@@ -1153,47 +1183,39 @@ static void EventTick(double now) {
 			Phase(EVENT_RESULTS, 10, now);
 			break;
 		}
-		if (any && !s_event.one) {   // the first is in: the others have a minute
-			s_event.one = true;
-			s_event.until = std::min(s_event.until, now + 60);
-		}
-		for (const Guest & guest : s_guests) any |= guest.finished != 0;
-		if (any && !s_event.one) {
-			s_event.one = true;
-			s_event.until = std::min(s_event.until, now + 60);
+		if (any && !s_event->one) {   // the first is in: the others have a minute
+			s_event->one = true;
+			s_event->until = std::min(s_event->until, now + 60);
 		}
 		// the one player left of a race whose other players are out of it (they died in it, left its track or left
-		// the server) has won it there and then, whoever of the bots and the game's own racers is still on the
-		// track: their time is the time it took
+		// the server) has won it there and then, whoever of the bots is still on the track: their time is the time
+		// it took
 		{
 			Player * last = nullptr;
 			int players = 0;
 			for (Player * p : racers)
 				if (!p->bot) players++, last = p;
-			s_event.downed = std::max(s_event.downed, s_event.began_with - players);
-			if (s_event.downed > 0 && players == 1) {
+			s_event->downed = std::max(s_event->downed, s_event->began_with - players);
+			if (s_event->downed > 0 && players == 1) {
 				if (!last->finished) {
-					last->finished = std::max<uint32_t>(1, (uint32_t)((now - s_event.began) * 1000));
+					last->finished = std::max<uint32_t>(1, (uint32_t)((now - s_event->began) * 1000));
 					Say(1, "", last->name + " is the last player standing.");
 					racers = Racers();
 				}
 				done = true;
 			}
 		}
-		if (!done && now < s_event.until) break;
+		if (!done && now < s_event->until) break;
 		{
 			std::string name = racers[0]->finished ? racers[0]->name : "";
 			uint32_t time = racers[0]->finished;
 			Player * winner = time ? racers[0] : nullptr;
-			for (const Guest & guest : s_guests)
-				if (guest.finished && (!time || guest.finished < time)) name = guest.name, time = guest.finished, winner = nullptr;
-			// a race won against another player is the winner's for good (Reputation),
-			// which one against the game's own racers alone is not
-			bool won = winner && !winner->bot && racers.size() + s_guests.size() >= 2;
+			// a race won against another player is the winner's for good (Reputation)
+			bool won = winner && !winner->bot && racers.size() >= 2;
 			if (won) {
 				int players = 0;
 				for (Player * p : racers) players += !p->bot;
-				if (players + s_event.downed >= 2) {
+				if (players + s_event->downed >= 2) {
 					s_painters[winner->painter].wins++;
 					s_rosterRevision++;
 				}
@@ -1206,38 +1228,59 @@ static void EventTick(double now) {
 		Phase(EVENT_RESULTS, 10, now);
 		break;
 	case EVENT_RESULTS:
-		if (now >= s_event.until) {
-			s_event.phase = EVENT_NONE;
-			EndGuests();
-		}
+		if (now >= s_event->until) {
+			s_event->phase = EVENT_NONE;
+			}
 		break;
 	default: break;
 	}
 }
 
+// The event a player's game is told of: the one they are in; or the one they watch (a spectator is in its place); or
+// the newest that is gathering, which they may join; or the newest that is on
+static Event * Told(const Player & p) {
+	if (Event * e = EventOf(p)) return e;
+	Event * gathering = nullptr, * on = nullptr;
+	for (Event & e : s_events) {
+		if (e.phase == EVENT_NONE) continue;
+		if (e.phase >= EVENT_TRAVEL && p.state.place == 9000 + e.place) return &e;
+		On is(&e);
+		if (e.phase == EVENT_GATHER && !Full()) gathering = &e;
+		else on = &e;
+	}
+	return gathering ? gathering : on;
+}
+static void SendEventOne(Player & p, double now);
 static void SendEvent(double now) {
-	static int quiet;   // (once it is over, that is said for a while, since a packet may be lost)
-	if (s_event.phase != EVENT_NONE) quiet = 0;
-	else if (++quiet > 50) return;
+	for (Player & p : s_players) {
+		Event * e = Told(p);
+		if (e) p.told = e->id, p.quiet = 0;
+		else if (++p.quiet > 50) continue;   // (once it is over, that is said for a while, since a packet may be lost)
+		Event over;
+		over.id = p.told;
+		On on(e ? e : &over);
+		SendEventOne(p, now);
+	}
+}
+static void SendEventOne(Player & p, double now) {
 	Writer w;
-	w.u8(s_event.phase);
-	w.u16(s_event.id);
-	w.u8((uint8_t)s_event.race);
-	w.u8((uint8_t)s_event.kind);
-	w.u8((uint8_t)s_event.place);
-	w.u32(s_event.stake);
-	w.u8((uint8_t)std::min<size_t>(s_event.bets.size(), 255));
-	w.u32((uint32_t)(std::max(0.0, s_event.until - now) * 1000));
-	w.str(s_event.by);
-	// the racers, the game's own among them, first to last
+	w.u8(s_event->phase);
+	w.u16(s_event->id);
+	w.u8((uint8_t)s_event->race);
+	w.u8((uint8_t)s_event->kind);
+	w.u8((uint8_t)s_event->place);
+	w.u32(s_event->stake);
+	w.u8((uint8_t)std::min<size_t>(s_event->bets.size(), 255));
+	w.u32((uint32_t)(std::max(0.0, s_event->until - now) * 1000));
+	w.str(s_event->by);
+	// the racers, first to last
 	struct Entry { int slot; bool there; uint8_t lap; uint16_t section; uint32_t finished; bool safe, bet; };
 	std::vector<Entry> entries;
 	for (Player * p : Racers()) {
-		bool tag = s_event.kind == EVENT_TAG;
+		bool tag = s_event->kind == EVENT_TAG;
 		entries.push_back({ p->slot, p->there > 0, p->lap, tag ? (uint16_t)Left(*p) : p->section, p->finished, tag && p->out != 0, InBet(p->painter) });
 	}
-	for (const Guest & guest : s_guests) entries.push_back({ guest.slot, true, guest.lap, guest.section, guest.finished, false, false });
-	if (s_event.kind == EVENT_RACE) std::stable_sort(entries.begin(), entries.end(), [](const Entry & a, const Entry & b) {
+	if (s_event->kind == EVENT_RACE) std::stable_sort(entries.begin(), entries.end(), [](const Entry & a, const Entry & b) {
 		if (!a.finished != !b.finished) return a.finished != 0;
 		if (a.finished) return a.finished < b.finished;
 		if (a.lap != b.lap) return a.lap > b.lap;
@@ -1251,19 +1294,19 @@ static void SendEvent(double now) {
 		w.u16(e.section);
 		w.u32(e.finished);
 	}
-	w.u8((uint8_t)s_guests.size());
-	for (const Guest & guest : s_guests) w.u8((uint8_t)guest.slot);
-	w.u8((uint8_t)s_event.laps);   // (last, where a game before 0.9.11 does not look)
-	for (Player & p : s_players) Send(p, EVENT, w);
+	w.u8((uint8_t)s_event->laps);
+	Send(p, EVENT, w);
 }
 
 // What a game says of its player in the event: whether they are in (while there is time to join), and how they run
 static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section, uint32_t finished, double now) {
-	if (s_event.phase == EVENT_NONE || id != s_event.id) return;
-	if (s_event.phase == EVENT_GATHER) {
+	Event * e = EventById(id), * mine = EventOf(p);
+	if (!e || (mine && mine != e)) return;   // (one event at a time for a player)
+	On on(e);
+	if (s_event->phase == EVENT_GATHER) {
 		bool in = InEvent(p);
 		if (wish == 1 && !in && Full()) {
-			if (p.toldFull != id) Notice(p, "The race is full.");   // (their game asks until they are in)
+			if (p.toldFull != id) Notice(p, std::string("The ") + EventName() + " is full.");   // (their game asks until they are in)
 			p.toldFull = id;
 		} else if (wish == 1 && !in) {
 			p.racing = true, p.eventId = id;
@@ -1271,21 +1314,21 @@ static void EventStatus(Player & p, uint16_t id, int wish, int lap, int section,
 		} else if (wish == 2 && in) {
 			p.racing = false;
 			if (InBet(p.painter)) {   // out of the event: out of its bet, with their stake
-				s_event.bets.erase(std::find(s_event.bets.begin(), s_event.bets.end(), p.painter));
-				Pay(p.painter, s_event.stake);
-				if (s_event.bets.empty()) s_event.stake = 0;
+				s_event->bets.erase(std::find(s_event->bets.begin(), s_event->bets.end(), p.painter));
+				Pay(p.painter, s_event->stake);
+				if (s_event->bets.empty()) s_event->stake = 0;
 			}
 		}
 	} else if (wish == 2 && InEvent(p)) {
 		// out of it once it is on: their game took them out (one who died in it). What they bet stays in the pot
 		p.racing = false;
 		Say(1, "", p.name + " is out of the " + EventName() + ".");
-	} else if (s_event.kind == EVENT_RACE && s_event.phase == EVENT_PLAY && InEvent(p) && !p.finished) {
-		p.lap = (uint8_t)std::min(lap, s_event.laps);
+	} else if (s_event->kind == EVENT_RACE && s_event->phase == EVENT_PLAY && InEvent(p) && !p.finished) {
+		p.lap = (uint8_t)std::min(lap, s_event->laps);
 		p.section = (uint16_t)section;
-		if (lap >= s_event.laps) {   // (as with the game's own racers, above)
+		if (lap >= s_event->laps) {
 			// the game's own time, which the way here does not slow; the server's when the two cannot both be right
-			uint32_t here = (uint32_t)((now - s_event.began) * 1000);
+			uint32_t here = (uint32_t)((now - s_event->began) * 1000);
 			p.finished = finished && finished <= here + 500 && finished + 3000 >= here ? finished : here;
 			if (!p.finished) p.finished = 1;
 			Say(1, "", p.name + " finished in " + Clock(p.finished) + ".");
@@ -1339,9 +1382,12 @@ static std::string Command(const std::string & line, Player * by) {
 			}
 		return "Nobody here is called that.";
 	}
-	if (word == "cancel" && s_event.phase != EVENT_NONE && (admin || by->painter == s_event.byPainter)) {
-		s_event.phase = EVENT_NONE;
-		EndGuests();
+	Event * cancel = by ? EventOf(*by) : nullptr;
+	for (Event & e : s_events)
+		if (!cancel && e.phase != EVENT_NONE && (admin || e.byPainter == by->painter)) cancel = &e;
+	On cancelling(cancel);
+	if (word == "cancel" && s_event->phase != EVENT_NONE && (admin || by->painter == s_event->byPainter)) {
+		s_event->phase = EVENT_NONE;
 		Say(1, "", std::string("The ") + EventName() + " was called off.");
 		return "";
 	}
@@ -1932,7 +1978,6 @@ static void Join(Pending & pending, Reader & r, double now) {
 	for (int slot = 1; slot <= MOST_PLAYERS && !p.slot; slot++) {
 		bool taken = false;
 		for (Player & other : s_players) taken |= other.slot == slot;
-		for (Guest & guest : s_guests) taken |= guest.slot == slot;
 		if (!taken) p.slot = slot;
 	}
 	p.link = pending.link;
@@ -2248,7 +2293,6 @@ static void Receive(double now) {
 			}
 			break;
 		}
-		case GUESTS: GuestState(p, r, now); break;
 		case RACEPAD: RacePads(p, r, now); break;
 		case STATUS: Status(p, r, now); break;
 		case CHOICEASK: {
@@ -2387,8 +2431,9 @@ static void SendUpdates(double now) {
 			w.u8(0);
 			int n = 0;
 			std::vector<uint32_t> colours;
+			Event * in = EventOf(to);
 			for (const Line & line : s_lines) {
-				if (line.number <= to.linesHave) continue;
+				if (line.number <= to.linesHave || (line.event && in && in->id != line.event)) continue;
 				Writer one;
 				one.u32(line.number);
 				one.u8(line.kind);
@@ -2429,17 +2474,6 @@ static void SendUpdates(double now) {
 				room(one);
 				parts.back().bytes(one.data, one.size);
 				colours.back().push_back(wire(s_painters[p.painter].colour));
-			}
-			for (const Guest & guest : s_guests) {   // (nobody's graffiti, no gang: a player to see and to race)
-				Writer one;
-				one.u8((uint8_t)guest.slot);
-				one.u16(0);
-				one.u8(0);
-				one.u16(0);
-				one.str(guest.name);
-				room(one);
-				parts.back().bytes(one.data, one.size);
-				colours.back().push_back(0);
 			}
 			for (size_t i = 0; i < parts.size(); i++) {
 				Writer w;

@@ -1,0 +1,22 @@
+# Online again as a player who has more than one character (online-character-buy before it): the title's Online, their
+# character of the world, the choice of a character, and into the world as the one picked.
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:character row=0 within 20
+press a
+wait character within 60
+shot
+press a
+wait play free within 60
+shot
+say /who
+wait chat "Garage: Flow"
+exit

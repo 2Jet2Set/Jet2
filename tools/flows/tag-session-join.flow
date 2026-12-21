@@ -1,0 +1,13 @@
+# Another player of tag-session: joins the Tagger's Tag as it gathers, and sprays and skates as that one does. The
+# third and fourth are this flow again with --player three and --player four, here or on another machine (--host).
+player two
+server joined
+env JSRF_START=online
+env JSRF_TEST_JOIN=1
+wait play free within 60
+wait online:stage mission=23 within 120
+wait play within 60
+hold rt 9
+hold up 20
+shot
+exit

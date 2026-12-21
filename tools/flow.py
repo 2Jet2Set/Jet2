@@ -18,7 +18,8 @@ is the world of the flows before it (build/flow/world), which the server has aga
 "server joined" is the server of another flow run beside this one (the same --port, another --out). A line
 "device NAME" gives the run another device's save folder (build/flow/save-NAME) in place of the one the flows share:
 the same player, as a device linked to another is (host/sync.cpp); "player NAME" is that with a key of its own:
-another player, called NAME. "file PATH NAME" puts tools/flows/NAME in the save folder as PATH.
+another player, called NAME (--player: another name, so that one flow is played by several players beside each other).
+"file PATH NAME" puts tools/flows/NAME in the save folder as PATH.
 
 Each run is in build/flow/NAME (its log is out.txt, its shots shotNNN.png), with its own settings and the save folder
 build/flow/save, emptied before the first flow unless --keep. The exit status is 1 when a flow did not reach its end.
@@ -78,6 +79,8 @@ def run(name, a, save):
     for line in source.read_text().splitlines():
         words = line.split('#')[0].split()
         if words[:1] in (['device'], ['player']) and len(words) == 2:   # (before its server line: the server's admin is the save folder's player)
+            if words[0] == 'player' and a.player:
+                words[1] = a.player
             save = a.out / f'save-{words[1]}'
             save.mkdir(parents=True, exist_ok=True)
             env['JSRF_SAVE'] = str(save)
@@ -159,6 +162,7 @@ def main():
     ap.add_argument('--out', type=Path, default=OUT, help='the folder of the runs (default build/flow)')
     ap.add_argument('--host', default='127.0.0.1', help="where the server of a 'server joined' flow is, when it is another machine's")
     ap.add_argument('--port', type=int, default=SERVER_PORT, help="the port of a flow's server (another, with --out, for flows run beside others)")
+    ap.add_argument('--player', help="another name for a flow's 'player' line: the same flow played by another player")
     a = ap.parse_args()
     if a.list or not a.flows:
         for p in sorted(FLOWS.glob('*.flow')):

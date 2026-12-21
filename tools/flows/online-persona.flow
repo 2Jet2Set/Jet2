@@ -1,0 +1,23 @@
+# Online as the second of a player's characters of the world (online-persona-new before it): the game connects again
+# as that one, then the world. 0.9.17 crashed on Windows and Linux once it had.
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:character row=0 rows=3 within 20
+press ddown
+wait online:character row=1 rows=3
+press a
+wait play free within 60
+shot
+say /who
+wait chat "Garage: Flow"
+hold lt 5
+shot
+exit

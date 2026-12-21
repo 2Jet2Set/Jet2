@@ -1,0 +1,33 @@
+# Online, a new player buys a second character in the Garage's character select (Roboy's menu), so that the next
+# Online (online-character, after this one) has the choice of a character. Run as "online-character-buy online-character".
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:gang within 20
+press a                             # Poison Jam: a new player goes straight into the world
+wait play free within 60
+say /give Flow 1000
+wait chat "Flow has $$1000 now."
+near talk 24 20                     # Roboy
+wait cantalk talk=24
+press rt
+each text:* press a until garage page=0 within 20
+wait garage page=0 item=1           # the characters (the menu begins there online)
+press a
+wait character mine=1 within 30
+press dright
+wait character mine=0
+press a                             # bought
+wait character mine=1 within 10
+shot
+press a                             # and taken
+wait play free within 60
+shot
+exit

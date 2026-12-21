@@ -1,0 +1,23 @@
+# Online as a player who has a character of the world already (online-character-buy or online before it, with
+# "server kept"): "+ New character", its gang, and into the world as it. online-persona after it plays the second.
+server kept
+env JSRF_START=title
+wait title:intro within 20
+press start
+wait title:press
+press start
+wait title:menu cursor=0            # New Game
+press dup
+wait title:menu cursor=3            # Online
+press a
+wait online:character row=0 rows=2 within 20
+press ddown
+wait online:character row=1 rows=2  # + New character
+press a
+wait online:gang within 20
+press ddown
+wait online:gang cursor=2
+press a                             # the Noise Tanks
+wait play free within 60
+shot
+exit

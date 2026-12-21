@@ -1,9 +1,0 @@
-# The cost of a rewind in a full race (host/rollback.cpp): a City Rush on
-# Chuo Street in a world of the run's own, its line filled with the game's own racers (JET2_FILL=16 JET2_GATHER=3 in
-# the server's environment). The log's "rollback:" lines have what a tick played again costs.
-server
-env JSRF_START=online
-wait play free within 60
-say /race chuo 3
-hold up 100
-exit
