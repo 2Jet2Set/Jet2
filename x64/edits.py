@@ -437,6 +437,8 @@ EDITS = {
          '                HostPlainSheet(1);\n                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);\n                HostPlainSheet(0);'),
     ],
     'JSRF/Sound/TrtSoundXbox.cpp': [
+        # past 100% the effects are the host's to play louder (CTrtADXStreamManagerXbox::SetVolumes)
+        ('		this->volume = sfx;', '		this->volume = sfx > 1.0f ? 1.0f : sfx;'),
         ('		this->entries = g_bankRecordTables[id];',
          '		this->entries = id < 57 ? g_bankRecordTables[id] : g_highBankRecords;'),
         ('\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);',
