@@ -566,7 +566,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 22: snprintf(text, size, "%d%%", g_options.stickDead); break;
 	case 23: snprintf(text, size, g_options.stickInvert ? "On" : "Off"); break;
 	case 25: snprintf(text, size, g_options.fpsLimit ? "%d FPS" : "Off", g_options.fpsLimit); break;
-	case 24: snprintf(text, size, g_options.originalBoost ? "Original (30 FPS)" : "Smooth"); break;
+	case 24: snprintf(text, size, g_options.originalBoost ? "Original (Half FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;
 	case 16:

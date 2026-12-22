@@ -1981,13 +1981,7 @@ void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContain
 
 void __stdcall D3DDevice_SetViewport(const XViewport * viewport) { s_viewport = *viewport; }
 
-// The original boost between its frames (src/JSRF/Event/PlayerCameraModes.cpp): what is drawn into its pictures is left out
-static bool s_holdScene;
-extern "C" void HostHoldScene(int hold) { s_holdScene = hold != 0; }
-static bool SceneHeld() { return s_holdScene && s_renderTarget && s_sceneTargets.count(s_renderTarget->Data); }
-
 void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DWORD colour, float z, DWORD stencil) {
-	if (SceneHeld()) return;
 	Bound b = CurrentTargets();
 	if (flags & 0xF0) {
 		std::array<float, 4> rgba = { ((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f,
@@ -3584,7 +3578,6 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 // through the indices in s_expanded.
 static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology, gpu::Geometry * geometry, UINT vertexCount,
                        UINT indexCount) {
-	if (SceneHeld()) return;
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;

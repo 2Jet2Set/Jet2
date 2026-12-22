@@ -1209,7 +1209,7 @@ static std::wstring ResolutionText(int i) {
 }
 static std::wstring LogicText(int i) { return Number(s_logics[i] == 60 ? L"%d Hz  (original)" : L"%d Hz", s_logics[i]); }
 static std::wstring FpsText(int i) { return i ? Number(L"%d FPS", FPS_LEAST - 1 + i) : L"Off"; }
-static std::wstring BoostText(int i) { return i ? L"Original (30 FPS)" : L"Smooth"; }
+static std::wstring BoostText(int i) { return i ? L"Original (Half FPS)" : L"Smooth"; }
 static std::wstring MsaaText(int i) {
 	return i == 0 ? L"Off" : Number(L"%dx MSAA", s_samples[i]); }
 // Freelook, jsrf.ini's freelook and camerarecenter in one: Off (the Xbox's camera, freelook=0), On (the right stick

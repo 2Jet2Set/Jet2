@@ -22,7 +22,7 @@ struct HostOptions {
 	int anisotropy = 16;        // anisotropic filtering of every smoothed texture: 1 (off, as on the Xbox), 2, 4, 8 or 16
 	int msaa = 4;               // anti-aliasing: the samples of a pixel, 1 (none, as on the Xbox), 2, 4 or 8 (MSAA)
 	int renderScale = 100;      // percent of the resolution the picture is drawn at, then scaled to it: 50 to 400 (below 100 it is drawn smaller and scaled up)
-	bool originalBoost = false; // the boost's picture as on the Xbox: new every other 60 Hz frame, over a coarse ghost (jsrf.ini's boost=1)
+	bool originalBoost = false; // the boost's picture as on the Xbox: new every other frame, over a coarse ghost (jsrf.ini's boost=1)
 	int fpsLimit = 0;           // the frames a second shown at the most: 0 every tick's, else 60 to 480 (HostSkipDraw)
 	bool vsync = false;         // frames are shown at the display's refresh (no tearing)
 	bool hdr = false;           // HDR on a display that shows it (host/device.cpp, HdrPicture): light brighter than white stays so
