@@ -34,6 +34,7 @@ extern "C" int  HostNetItemNext(int * a, int * b, float at[3], int * mine);
 extern void HostLog(const char * format, ...);
 BOOL NetDoorsOnTrack();                                                // NetDoors.cpp
 BOOL NetDoorsInWorld();
+UINT CanHideFrames();                                                  // Player/CPlayer.cpp
 int  NetGhostNear(const D3DVECTOR * at, float within, BOOL bots);      // Player/NetGhost.cpp
 
 // How near a pickup another player is who took it: their reach, and the way they go while the net brings it
@@ -216,7 +217,7 @@ void NetItemsTick(CPlayer * me) {
 			}
 			pickup.visible = FALSE;
 			// (for as long as the game's own: PickupList::Exec1Default)
-			pickup.hideFrames = pickup.type == 5 ? 120 : pickup.type <= 1 && g_lpActMan->GetGlobal((eGLOBAL)0x19F) ? g_lpActMan->GetGlobal((eGLOBAL)0x19F) * 60 : 7200;
+			pickup.hideFrames = pickup.type == 5 ? 120 : pickup.type <= 1 ? CanHideFrames() : 7200;
 			HostLog("items: another player took pickup %d of list %d", b, a);
 			break;
 		}
