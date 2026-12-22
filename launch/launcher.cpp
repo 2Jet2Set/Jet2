@@ -1,6 +1,5 @@
 // launcher.exe: the game's settings in a window that looks like the game's own Settings screen (pages of them), written to
-// jsrf.ini, and Play, which starts Jet2.exe (the game) beside it, at the title or straight in
-// a stage (JSRF_START, see host/start.cpp). The first time, it unpacks the player's disc image into the game folder
+// jsrf.ini, and Play, which starts Jet2.exe (the game) beside it. The first time, it unpacks the player's disc image into the game folder
 // beside it, which host/files.cpp reads as the disc. From its start it encodes, in the background, the songs of
 // mods/music the cache does not have yet (host/musiccache.h), the Play button filling as it goes; Play pressed before
 // they are done starts the game when they are. The game itself encodes nothing: it plays what is encoded.
@@ -169,14 +168,12 @@ BOOL KernelHeapFree(HANDLE, DWORD, void * block) { free(block); return TRUE; }
 
 #ifdef __ANDROID__
 // Calls of the launcher's activity (tools/android.py packs it: LauncherActivity.java), on any thread.
-// The game, in a process of its own, with where it starts (JSRF_START) or none:
-static void StartGame(const char * start) {
+// The game, in a process of its own:
+static void StartGame() {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
 	jobject activity = (jobject)SDL_GetAndroidActivity();
 	jclass type = env->GetObjectClass(activity);
-	jstring text = start ? env->NewStringUTF(start) : nullptr;
-	env->CallVoidMethod(activity, env->GetMethodID(type, "startGame", "(Ljava/lang/String;)V"), text);
-	if (text) env->DeleteLocalRef(text);
+	env->CallVoidMethod(activity, env->GetMethodID(type, "startGame", "(Ljava/lang/String;)V"), (jstring)nullptr);
 	env->DeleteLocalRef(type);
 	env->DeleteLocalRef(activity);
 }
@@ -2240,7 +2237,8 @@ static bool Save(Options & o, int & start) {
 		o.missionNumber = s_missions[start - STARTS].mission;
 	} else {
 		o.start = start;
-		o.missionChapter = -1;
+		o.missionChapter = start >= START_STAGES ? s_starts[start].chapter : -1;
+		o.missionNumber = s_starts[start].mission;
 	}
 	bool usualKeys = !memcmp(s_controlKeys, pads::DEFAULT_KEYS, sizeof s_controlKeys), usualPad = true;
 	o.keys.clear();
@@ -2595,14 +2593,6 @@ static void Play() {
 		return;
 	}
 	UnpackMods();
-	if (start >= START_STAGES) {
-		wchar_t value[32];
-		if (start >= STARTS) swprintf(value, 32, L"%d,%d,%d", o.missionChapter, o.missionNumber, o.character);
-		else swprintf(value, 32, L"%d,%d,%d", s_starts[start].chapter, s_starts[start].mission, o.character);
-		SetEnvironmentVariableW(L"JSRF_START", value);
-	} else {
-		SetEnvironmentVariableW(L"JSRF_START", start == START_ONLINE ? L"online" : start == START_TITLE ? L"title" : nullptr);
-	}
 	// the custom music first: what is left to encode, or a song added since the launcher started
 	if (o.customMusic && StartMusic()) {
 		s_playWhenEncoded = true;
@@ -2610,8 +2600,7 @@ static void Play() {
 		return;
 	}
 #ifdef __ANDROID__
-	wchar_t where[64];
-	StartGame(GetEnvironmentVariableW(L"JSRF_START", where, 64) ? Utf8(where).c_str() : nullptr);
+	StartGame();
 #else
 	// the game is beside the launcher itself (in Jet2.app, of a Mac's release)
 	std::string beside = HostProgramFolder() + PROGRAM("Jet2");

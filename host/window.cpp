@@ -126,6 +126,10 @@ static void ReadOptions() {
 			snprintf(to, size, "%s", equals + 1);
 			to[strcspn(to, "\r\n")] = 0;
 		}
+		else if (!strcmp(line, "start")) g_options.start = value;
+		else if (!strcmp(line, "startlist")) g_options.startList = value;
+		else if (!strcmp(line, "character")) g_options.character = std::clamp(value, 0, 6);
+		else if (!strcmp(line, "mission")) sscanf(equals + 1, "%d,%d", &g_options.startChapter, &g_options.startMission);
 		else if (!strcmp(line, "sync")) g_options.sync = value != 0;
 		else if (!strcmp(line, "hdr")) g_options.hdr = value != 0;
 		else if (!strcmp(line, "paperwhite")) g_options.paperWhite = value;

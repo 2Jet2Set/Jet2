@@ -108,8 +108,19 @@ extern "C" void HostNewGameSave(void);
 extern "C" int HostDiscFileExists(const char * name);   // host/files.cpp
    // src/JSRF/Event/HostGlue.cpp: the save data of a new game
 
+// JSRF_START, else the launcher's Start In (jsrf.ini), which starts the game there without the launcher too
+static const char * StartAsked() {
+	if (const char * test = getenv("JSRF_START")) return test;
+	if (g_options.start == 1) return "title";
+	if (g_options.start == 2 && g_options.startList >= 2) return "online";
+	if (g_options.start < 2 || g_options.startChapter < 0) return nullptr;
+	static char text[32];
+	snprintf(text, sizeof text, "%d,%d,%d", g_options.startChapter, g_options.startMission, g_options.character);
+	return text;
+}
+
 void HostSkipToMission() {
-	static const char * value = getenv("JSRF_START");
+	static const char * value = StartAsked();
 	static int step = 0, chapter = 1, mission = 0, character = 6;
 	HostLoadMenuSeconds();   // marks when the Load Game menu comes up, whoever asks
 	if (net::Session()) { NetFlow(); return; }

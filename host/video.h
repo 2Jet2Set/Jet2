@@ -39,6 +39,8 @@ struct HostOptions {
 	int musicVolume = -1, effectVolume = -1;   // percent
 	int musicShuffle = -1;                     // 0 normal, 1 the chapter's songs shuffled, 2 all of them
 	int customMusic = 1;        // the songs in custom/music (host/music.cpp): 0 off, 1 mixed with the game's radio songs, 2 only them
+	int start = 0, startList = 1;  // where the game starts, the launcher's Start In (host/start.cpp's StartAsked)
+	int startChapter = -1, startMission = 0, character = 0;
 	char server[160] = "";         // server=: the online world's server (host/online.cpp), address[:port]; none: the game's own
 	char serverKey[80] = "";       // serverkey=: the public half of that server's key, to check it is that server
 	char name[24] = "";            // name=: this player's name online
