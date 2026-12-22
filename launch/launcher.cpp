@@ -352,7 +352,7 @@ static Options Read() {
 		}
 		else if (!strcmp(line, "custommusic")) o.customMusic = value < 0 ? 0 : value > 2 ? 2 : value;
 		else if (!strcmp(line, "musicvolume")) o.musicVolume = value < 0 ? 0 : value > 100 ? 100 : value;
-		else if (!strcmp(line, "effectvolume")) o.effectVolume = value < 0 ? 0 : value > 200 ? 200 : value;
+		else if (!strcmp(line, "effectvolume")) o.effectVolume = value < 0 ? 0 : value > 100 ? 100 : value;
 		else if (!strcmp(line, "musicshuffle")) o.musicShuffle = value < 0 ? 0 : value > 2 ? 2 : value;
 		else if (!strcmp(line, "hdr")) o.hdr = value != 0;
 		else if (!strcmp(line, "language")) o.language = value;
@@ -1255,7 +1255,7 @@ static void BuildPages() {
 		{ L"Sound Output", &s_set.output, OUTPUTS, OutputText, 0, 12 },
 		{ L"Xbox DSP", &s_set.xboxDsp, 2, OnOff },
 		{ L"Music Volume", &s_set.musicVolume, 21, VolumeText },   // the game's own sound settings
-		{ L"Effect Volume", &s_set.effectVolume, 41, VolumeText },
+		{ L"Effect Volume", &s_set.effectVolume, 21, VolumeText },
 		{ L"Music Shuffle", &s_set.musicShuffle, 3, ShuffleText },
 		{ L"Custom Music", &s_set.customMusic, 3, CustomMusicText },   // the songs in custom/music, beside the game
 	};
@@ -1804,7 +1804,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Sound Output", L"What you listen on. Auto asks the system." },
 	{ L"Xbox DSP", L"3D sound the way the Xbox did it." },
 	{ L"Music Volume", L"How loud the music is." },
-	{ L"Effect Volume", L"How loud everything but the music is. 100% is the Xbox's." },
+	{ L"Effect Volume", L"How loud everything but the music is." },
 	{ L"Music Shuffle", L"The order the soundtrack plays in." },
 	{ L"Custom Music", L"Your songs in mods/music: with the game's, or alone." },
 	{ L"Fullscreen", L"The whole screen, or a window." },

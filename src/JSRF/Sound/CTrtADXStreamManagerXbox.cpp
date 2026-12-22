@@ -6,7 +6,6 @@ The ADX stream manager: music, voice lines and effects on CRI ADX streams.
 #include <stdarg.h>
 #include <stdio.h>
 #include <intrin.h>
-#include <math.h>
 #include "../Menu/CharacterPortraits.hpp"
 #include "MusicAndVoiceLines.hpp"
 #include "../Core/FRNG.hpp"
@@ -407,14 +406,6 @@ static inline int ToOutVol(float volume) {
 	return (int)((1.0f - volume) * -300.0f);
 }
 
-// Port: the effect volume goes on past 100%, where the game's own volumes end: the host plays everything that many
-// times as loud (host/sound.cpp's Frame), and the music is turned down by as much.
-extern "C" void HostSoundBoost(float times);
-static inline int MusicOutVol(float volume, float down) {
-	int tenths = ToOutVol(volume);
-	return tenths == -999 ? tenths : tenths - (int)(down * 300.0f + 0.5f);
-}
-
 // Address: 0x001162E0
 // Status: matching
 // The gains are read through a pointer: VC7 then keeps their loads after the stores of the two volumes, which it would
@@ -424,21 +415,19 @@ static inline int MusicOutVol(float volume, float down) {
 void CTrtADXStreamManagerXbox::SetVolumes() {
 	float music, sfx;
 	g_SaveData.GetVolumeSettings(&music, &sfx);
-	float boost = sfx > 1.0f ? sfx : 1.0f;
-	float down = boost > 1.0f ? (float)log10((double)boost) * 20.0f / 30.0f : 0.0f;   // (a volume's 0 to 1 is 30 dB: ToOutVol)
-	if (sfx > 1.0f) sfx = 1.0f;
-	HostSoundBoost(boost);
 	this->volumeSfx = sfx;
 	this->volumeMusic = music;
 	float * gains = this->streamVolumes;
 	float gain0 = gains[0];
-	ADXT_SetOutVol(this->handles[0], MusicOutVol(gain0 * gain0 * this->volumeMusic, down));
+	ADXT_SetOutVol(this->handles[0], ToOutVol(gain0 * gain0 * this->volumeMusic));
 	float gain = gains[1];
+	float v1;
 	if (this->voiceLine2State == 2) {
-		ADXT_SetOutVol(this->handles[1], ToOutVol(this->volumeSfx * (gain * gain)));
+		v1 = this->volumeSfx * (gain * gain);
 	} else {
-		ADXT_SetOutVol(this->handles[1], MusicOutVol(gain * (gain * this->volumeMusic), down));
+		v1 = gain * (gain * this->volumeMusic);
 	}
+	ADXT_SetOutVol(this->handles[1], ToOutVol(v1));
 	ADXT_SetOutVol(this->handles[2], ToOutVol(this->volumeSfx * (gains[2] * gains[2])));
 	ADXT_SetOutVol(this->handles[3], ToOutVol(this->volumeSfx * (gains[3] * gains[3])));
 }
