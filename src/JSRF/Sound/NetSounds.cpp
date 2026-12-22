@@ -1,4 +1,4 @@
-/* Port: the sounds of the other players in an event (Player/NetGhost.cpp).
+/* Port: the sounds of the other players (Player/NetGhost.cpp).
 
 The banks have one voice for each sound, which this game's own player has: these play the same waves in voices of their
 own. A state says which loops its player makes, how many other sounds they have made and which the last four were

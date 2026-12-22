@@ -31,7 +31,7 @@ static int FollowSound(const CPlayer * player, int handle) {
 	return handle;
 }
 
-// A sound of the player's that plays once, which the others in an event hear too (NetSounds.cpp)
+// A sound of the player's that plays once, which the others hear too (NetSounds.cpp)
 void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp
 static void PlayOnce(CPlayer * player, UINT bank, UINT cue) {
 	FollowSound(player, playSound(bank, cue, &player->position));

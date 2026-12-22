@@ -784,7 +784,7 @@ void NetGhostsTick() {
 		int target = here && !bot ? HostNetTagTarget(i) : 0;
 		if (g.holder && (!here || g.character != want || g.tag != (target != 0))) Remove(g);
 		if (g.plain && (!here || g.character != want)) ClearPlain(g);
-		if (!here || !(HostNetInEvent() || NetRaceWatching())) NetSoundsEnd(i);
+		if (!here) NetSoundsEnd(i);
 		else {
 			D3DVECTOR at = { theirs.position[0], theirs.position[1], theirs.position[2] };
 			UINT voice = g.player != NULL ? (UINT)g.player->playerSfxFileID : (UINT)(size_t)FileGet(eFILETYPE_PLAYER, want, 10, 0);
