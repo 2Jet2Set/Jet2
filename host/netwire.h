@@ -189,6 +189,7 @@ struct GhostState {
 	// net lets them, late by this much and that, and one may come twice: a game puts each where its stamp says, and
 	// shows the player where they are now, gone on from there as they were going. (Not in a file of states: stamped false.)
 	uint32_t stamp;
+	uint8_t loops, sounds, sound[4];   // what the player sounds like (PutSounds)
 };
 const size_t STATE_MOST = 4 + 4 + 1 + 12 + 6 + 12 + 1 + 48 * 6 + 12 + 1 + 12 + 1 + 1 + 2 + 4;
 
@@ -242,6 +243,22 @@ inline bool GetState(Reader & r, GhostState & s, bool stamped = true) {
 	if (!(s.gate >= 0 && s.gate < 1e6f)) s.gate = 0;
 	if (s.character > 23 || s.place < -1 || s.place > 99999) s.place = -1;
 	return true;
+}
+
+// What a player sounds like: the loops they make (two bits for the one of their move, a bit for each other), how many
+// other sounds they have made, and the last four, a cue of the skates' bank or, with the top bit, of their voice's.
+// They come after the state, or after all the states of a packet in their order; a game or a server before 0.9.27 has none.
+const size_t SOUNDS_SIZE = 6;
+inline void PutSounds(Writer & w, const GhostState & s) {
+	w.u8(s.loops);
+	w.u8(s.sounds);
+	w.bytes(s.sound, sizeof s.sound);
+}
+inline void GetSounds(Reader & r, GhostState & s) {
+	if (r.left < SOUNDS_SIZE) return;
+	s.loops = r.u8();
+	s.sounds = r.u8();
+	r.bytes(s.sound, sizeof s.sound);
 }
 
 // ---- graffiti ----

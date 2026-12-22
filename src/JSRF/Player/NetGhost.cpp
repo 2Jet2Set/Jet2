@@ -41,6 +41,7 @@ Motion * NewAnimation(Motion * anim, UINT frames);
 #include "../../MUSASHI/MMath.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
 #include "../Hud/CTextRenderer.hpp"
+#include "../Sound/TrtSoundXbox.hpp"
 
 // What one game tells the others of its player (host/netwire.h's GhostState)
 struct NetGhostState {
@@ -58,6 +59,7 @@ struct NetGhostState {
 	int   lap, section;         // in a race: the laps done and the gate of the track's path next,
 	float gate;                 // and how far that gate is
 	unsigned stamp;             // (the host's: when it was made)
+	BYTE  loops, sounds, sound[4];   // what they sound like: the loops, how many other sounds they made, and the last four
 };
 enum { GHOSTS = 28 };
 extern "C" int HostInStory(void);   // host/start.cpp
@@ -129,6 +131,15 @@ BOOL NetGhostPlace(int index, D3DVECTOR * at, int * angleY) {
 	if (s_ghosts[index].player != NULL) *at = s_ghosts[index].player->position;   // (as it is drawn)
 	*angleY = other.angles[1];
 	return TRUE;
+}
+
+// The sounds this game's player made, for the others (Sound/PlayerSounds.cpp)
+static BYTE s_sounds, s_sound[4];
+void NetGhostSound(const CPlayer * player, UINT sound) {
+	if (player != PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN)) return;
+	memmove(s_sound, s_sound + 1, sizeof s_sound - 1);
+	s_sound[sizeof s_sound - 1] = (BYTE)sound;
+	s_sounds++;
 }
 
 BOOL NetGhostIs(const CPlayer * player) {
@@ -669,6 +680,8 @@ static float GateDistance(CPlayer * me, CMission * running) {
 	return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
+void NetSoundsTick(int ghost, D3DVECTOR * position, UINT bank, UINT voiceBank, BYTE loops, BYTE count, const BYTE * newest);   // Sound/NetSounds.cpp
+void NetSoundsEnd(int ghost);
 void NetGhostsTick() {
 	NetSettleTick();
 	NetGhostState mine;
@@ -706,6 +719,10 @@ void NetGhostsTick() {
 			mine.move[1] = s_bodyMove.y;
 			mine.move[2] = s_bodyMove.z;
 		}
+		mine.loops = (BYTE)((me->moveLoopSound >= 0 ? (me->moveLoopKind < 2 ? me->moveLoopKind : 2) + 1 : 0) | (me->boostLoopSound >= 0) << 2 |
+			(me->animationLoopSound >= 0) << 3 | (me->tiredLoopSound >= 0) << 4 | (me->loopSound >= 0) << 5);
+		mine.sounds = s_sounds;
+		memcpy(mine.sound, s_sound, sizeof mine.sound);
 		Motion * pose = me->pose;
 		if (pose != NULL && pose->frames > 0) {
 			mine.bones = pose->bones < 48 ? pose->bones : 48;
@@ -767,6 +784,12 @@ void NetGhostsTick() {
 		int target = here && !bot ? HostNetTagTarget(i) : 0;
 		if (g.holder && (!here || g.character != want || g.tag != (target != 0))) Remove(g);
 		if (g.plain && (!here || g.character != want)) ClearPlain(g);
+		if (!here || !(HostNetInEvent() || NetRaceWatching())) NetSoundsEnd(i);
+		else {
+			D3DVECTOR at = { theirs.position[0], theirs.position[1], theirs.position[2] };
+			UINT voice = g.player != NULL ? (UINT)g.player->playerSfxFileID : (UINT)(size_t)FileGet(eFILETYPE_PLAYER, want, 10, 0);
+			NetSoundsTick(i, &at, eSFXFILE_P_CMN, voice, theirs.loops, theirs.sounds, theirs.sound);
+		}
 		if (!here) continue;
 		g.state = theirs;
 		if (!g.holder) {

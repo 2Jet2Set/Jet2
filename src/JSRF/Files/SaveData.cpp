@@ -513,7 +513,7 @@ extern "C" void HostSoundSettingSet(int which, int value);
 
 void CSaveData::SetVolumeSettings(float fVolMusic, float fVolSfx) {
 	this->m_SaveData.m_Settings.m_fVolumeMusic = fVolMusic;
-	this->m_SaveData.m_Settings.m_fVolumeSfx = fVolSfx > 1.0f ? 1.0f : fVolSfx;   // (past 100% is jsrf.ini's alone)
+	this->m_SaveData.m_Settings.m_fVolumeSfx = fVolSfx;
 	HostSoundSettingSet(0, (int)(fVolMusic * 100.0f + 0.5f));
 	HostSoundSettingSet(1, (int)(fVolSfx * 100.0f + 0.5f));
 

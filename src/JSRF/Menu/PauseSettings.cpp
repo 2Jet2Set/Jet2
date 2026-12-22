@@ -97,8 +97,7 @@ static void Change(int direction) {
 		float & volume = item == 1 ? music : effects;
 		volume += direction * 0.05f;
 		if (volume < 0.0f) volume = 0.0f;
-		float most = item == 1 ? 1.0f : 2.0f;   // the effects go to twice the Xbox's
-		if (volume > most) volume = most;
+		if (volume > 1.0f) volume = 1.0f;
 		g_SaveData.SetVolumeSettings(music, effects);
 		break;
 	}

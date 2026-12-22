@@ -11,7 +11,6 @@
 // listener (the Output section, and host/spatial.cpp).
 //
 // A buffer's play cursor is where the mixer is, which the streaming code (CRI's ADX) writes behind.
-#include <atomic>
 #include <windows.h>
 #include <mmsystem.h>
 #include <process.h>
@@ -1327,11 +1326,6 @@ inline int32_t To24(float v) {
 
 inline int32_t From24(uint32_t v) { return (int32_t)(v << 8) >> 8; }
 
-static std::atomic<float> s_boost{1.0f};
-}
-extern "C" void HostSoundBoost(float times) { s_boost = times; }
-namespace {
-
 // A frame of 32 samples of each of the output's channels to out. The voices are mixed with the mixer's lock held, the
 // effects run with the processor's.
 void Frame(float * out) {
@@ -1390,9 +1384,7 @@ void Frame(float * out) {
 	// past full scale under music alone (1.53 times at the most over every stage of the story, a quarter of the time
 	// over at all), which the console cut off and the limiter here turned down and let back up, the effects with it.
 	// At half, the loudest of that is 0.77 and the limiter is left for what is louder still.
-	// The effect volume past 100% (the settings', up to twice) is all of it louder and the music turned down by as much
-	// in the game (HostSoundBoost): the limiter keeps the loudest of that under full scale too.
-	const float master = 0.5f * s_boost;
+	constexpr float MASTER = 0.5f;
 	constexpr int AHEAD = 64;
 	constexpr float CEILING = 0.98f;
 	static float delayed[AHEAD][spatial::MAX_CHANNELS], wanted[AHEAD], limiterGain = 1.0f;
@@ -1411,8 +1403,8 @@ void Frame(float * out) {
 		float peak = 0.0f;
 		for (int c = 0; c < channels; c++) {
 			out[i * channels + c] = delayed[limiterAt][c];
-			delayed[limiterAt][c] = mix[c][i] * master;
-			peak = std::max(peak, fabsf(mix[c][i] * master));
+			delayed[limiterAt][c] = mix[c][i] * MASTER;
+			peak = std::max(peak, fabsf(mix[c][i] * MASTER));
 		}
 		if (s_statsOn) s_stats.peakMix = std::max(s_stats.peakMix, peak);
 		wanted[limiterAt] = peak > CEILING ? CEILING / peak : 1.0f;

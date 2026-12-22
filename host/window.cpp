@@ -115,7 +115,7 @@ static void ReadOptions() {
 		}
 		else if (!strcmp(line, "custommusic")) g_options.customMusic = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "musicvolume")) g_options.musicVolume = std::clamp(value, 0, 100);
-		else if (!strcmp(line, "effectvolume")) g_options.effectVolume = std::clamp(value, 0, 200);
+		else if (!strcmp(line, "effectvolume")) g_options.effectVolume = std::clamp(value, 0, 100);
 		else if (!strcmp(line, "musicshuffle")) g_options.musicShuffle = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "language")) g_options.language = value;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
@@ -351,7 +351,7 @@ extern "C" int HostSoundSetting(int which) {
 }
 extern "C" void HostSoundSettingSet(int which, int value) {
 	int & setting = which == 0 ? g_options.musicVolume : which == 1 ? g_options.effectVolume : g_options.musicShuffle;
-	value = std::clamp(value, 0, which == 2 ? 2 : which == 1 ? 200 : 100);
+	value = std::clamp(value, 0, which == 2 ? 2 : 100);
 	if (setting == value) return;
 	setting = value;
 	SetIniValue(which == 0 ? "musicvolume" : which == 1 ? "effectvolume" : "musicshuffle", value);
@@ -563,7 +563,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 22: snprintf(text, size, "%d%%", g_options.stickDead); break;
 	case 23: snprintf(text, size, g_options.stickInvert ? "On" : "Off"); break;
 	case 25: snprintf(text, size, g_options.fpsLimit ? "%d FPS" : "Off", g_options.fpsLimit); break;
-	case 24: snprintf(text, size, g_options.originalBoost ? "Original (30 FPS)" : "Smooth"); break;
+	case 24: snprintf(text, size, g_options.originalBoost ? "Original (Half FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;
 	case 16:
