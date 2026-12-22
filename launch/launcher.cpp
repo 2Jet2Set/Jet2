@@ -98,7 +98,7 @@ static void Say(const std::wstring & text, SDL_MessageBoxFlags kind, const char 
 // What the threads tell the window, which Posted does on its own thread
 // (progress in tenths of a percent, and how it ended: an error's words or none)
 enum Message { POST_CLOSE, POST_DISC_CHOSEN, POST_UNPACK_PROGRESS, POST_UNPACK_DONE, POST_MUSIC_PROGRESS, POST_MUSIC_DONE,
-               POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED, POST_SAVE_PICKED };
+               POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
 static Uint32 s_posted;  // SDL's event type of them
 static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 	SDL_Event event = {};
@@ -1190,7 +1190,6 @@ static std::wstring AddText(int) { return s_adding ? L"Adding..." : L"Add Files"
 #else
 #define AddText OpenText
 #endif
-static std::wstring ImportText(int) { return L"Import"; }
 // What the sound is made for, as host/sound.cpp's Output has them: whatever the system's device is, headphones,
 // two speakers, or the speakers of a 5.1 or a 7.1 system.
 static const struct { const char * word; const wchar_t * name; } s_outputs[] = {
@@ -1283,7 +1282,6 @@ static void BuildPages() {
 		{ L"Custom Characters", nullptr, 0, AddText, IT_CUSTOM },
 		{ L"Graffiti", nullptr, 0, AddText, IT_GRAFFITI, 12 },
 		{ L"Music", nullptr, 0, AddText, IT_MUSIC },
-		{ L"Xbox Save", nullptr, 0, ImportText, IT_SAVE, 12 },
 #ifdef __ANDROID__
 		{ L"All Mods", nullptr, 0, OpenText, IT_ALL, 12 },
 #endif
@@ -1826,7 +1824,6 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Custom Characters", L"Character mods, zipped or not. Everyone online sees them." },
 	{ L"Graffiti", L"Your graffiti: ss, s, m, l and xl.png." },
 	{ L"Music", L"Your songs: .mp3, .flac or .wav." },
-	{ L"Xbox Save", L"Your JSRFDATA.SAV from an Xbox, Xbox 360 or xemu." },
 	{ L"All Mods", L"Everything you added. Delete a mod here to remove it." },
 };
 static const wchar_t * Help() {
@@ -2600,61 +2597,8 @@ static void AddMods(Picked * picked) {
 static void PickMods(int id) { OpenFolder(ModsFolder(id == IT_CUSTOM ? L"characters" : id == IT_GRAFFITI ? L"graffiti" : L"music")); }
 #endif
 
-// The game's save from an Xbox, an Xbox 360 (which runs the Xbox's game, and keeps its saves as they were) or xemu: the
-// same file, whose console's signature the game takes (host/files.cpp's HostSignatureCompare). What there is to say of it.
-static std::wstring ImportSave(const std::string & from, bool replace, bool * asks = nullptr) {
-	const size_t SIZE = 41088;   // CSaveMenu's: a header, and three games
-	size_t size = 0;
-	void * data = SDL_LoadFile(from.c_str(), &size);
-	bool save = data && size == SIZE && !memcmp((char *)data + 20, "JSRF", 4);
-	std::wstring said;
-	std::wstring folder = s_folder + L"save";
-	wchar_t own[MAX_PATH];
-	if (GetEnvironmentVariableW(L"JSRF_SAVE", own, MAX_PATH)) folder = own;
-	const std::wstring path = folder + L"\\JSRFDATA.SAV";
-	if (!save) said = L"That is not a save of the game. Pick the file named JSRFDATA.SAV.";
-	else if (!replace && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) *asks = true;
-	else {
-		CreateDirectoryW(folder.c_str(), nullptr);
-		CopyFileW(path.c_str(), (path + L".bak").c_str(), FALSE);
-		FILE * file = _wfopen((path + L".new").c_str(), L"wb");
-		bool ok = file && fwrite(data, 1, size, file) == size;
-		if (file) ok = !fclose(file) && ok;
-		ok = ok && MoveFileExW((path + L".new").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
-		said = ok ? L"Save imported. Press Play, then Load Game." : L"The save folder could not be written to.";
-	}
-	SDL_free(data);
-	return said;
-}
-
-static void SavePicked(const std::string & from) {
-	bool asks = false;
-	std::wstring said = ImportSave(from, false, &asks);
-	if (asks) {
-		const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "No" }, { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Yes" } };
-		const SDL_MessageBoxData box = { SDL_MESSAGEBOX_WARNING, s_window, "Jet Set Radio Future",
-			"Replace the save you have here? All three of its games are replaced.", 2, buttons, nullptr };
-		int pressed = 0;
-		if (!SDL_ShowMessageBox(&box, &pressed) || pressed != 1) return;
-		said = ImportSave(from, true);
-	}
-	Say(said, SDL_MESSAGEBOX_INFORMATION);
-}
-
-static void PickSave() {
-#ifdef __ANDROID__
-	static const SDL_DialogFileFilter filters[] = { { "All files", "*" }, { "All files", "*" } };   // (it knows no .sav)
-#else
-	static const SDL_DialogFileFilter filters[] = { { "Saves", "sav;SAV" }, { "All files", "*" } };
-#endif
-	SDL_ShowOpenFileDialog([](void *, const char * const * files, int) {
-		if (files && files[0]) Post(POST_SAVE_PICKED, 0, new std::string(files[0]));
-	}, nullptr, s_window, filters, 2, nullptr, false);
-}
-
 static void OpenMods(int id) {
 	switch (id) {
-	case IT_SAVE: PickSave(); break;
 	case IT_SKINS: PutSkins(); OpenFolder(ModsFolder(L"skins")); break;
 	case IT_CUSTOM: PickMods(id); UnpackMods(); break;
 	case IT_GRAFFITI: case IT_MUSIC: PickMods(id); break;
@@ -2721,11 +2665,6 @@ static void Posted(int message, intptr_t a, void * b) {
 	case POST_CLOSE:
 		if (Closing()) s_closed = true;
 		break;
-	case POST_SAVE_PICKED: {
-		std::unique_ptr<std::string> from((std::string *)b);
-		SavePicked(*from);
-		break;
-	}
 	case POST_DISC_CHOSEN: {
 		std::unique_ptr<std::wstring> disc((std::wstring *)b);
 		if (!HaveGame()) StartUnpack(*disc, a != 0);
@@ -2844,10 +2783,6 @@ static bool ShotDraw() {
 		if (wcscmp(link, L"make")) s_linkTyped = link;
 		StartLink(s_linkTyped.empty() ? wire::LINK_MAKE : wire::LINK_TAKE, true);
 		fprintf(stderr, "link: %ls%ls\n", s_linkCode.empty() ? L"" : (L"code " + s_linkCode + L" ").c_str(), s_linkSaid.c_str());
-	}
-	if (const char * from = getenv("JSRF_LAUNCHER_IMPORT")) {   // (a test: over the save there is)
-		s_folder = Folder();
-		fprintf(stderr, "import: %ls\n", ImportSave(from, true).c_str());
 	}
 	for (int pass = 0; pass < 3; pass++) {   // the first finds what is under the mouse, the second opens the list
 		Render();
@@ -3130,8 +3065,7 @@ int main(int, char **) {
 			}
 			case SDL_EVENT_DROP_FILE:
 				if (event.drop.data) {
-					if (Extension(PathOf(Wide(event.drop.data))) == ".sav") SavePicked(event.drop.data);
-					else if (HaveGame()) Say(L"The game is already unpacked. Press Play.", SDL_MESSAGEBOX_INFORMATION);
+					if (HaveGame()) Say(L"The game is already unpacked. Press Play.", SDL_MESSAGEBOX_INFORMATION);
 					else StartUnpack(Wide(event.drop.data), false);
 				}
 				break;
