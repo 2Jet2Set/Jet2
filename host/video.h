@@ -13,6 +13,7 @@ struct HostOptions {
 	int mouseSens = 100;        // its sensitivity, percent
 	bool bars = true;           // the black bars over and under an event scene and a talk (jsrf.ini's bars=0: none)
 	bool cameraRecenter = true; // free look gives the camera back to the game once the player leaves the view alone; off, it stays
+	bool stickInvert = false;   // the right stick's up and down swapped
 	int stickSens = 100;        // how fast the right stick turns the camera, percent of the game's rate
 	int stickDead = 20;         // both sticks' dead zone, percent of their travel (host/input.cpp)
 	int drawDistance = 5000;    // the far plane, past which nothing is drawn: 5000 as on the Xbox, up to 10000 (HostFarScale)

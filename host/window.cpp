@@ -100,6 +100,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "bars")) g_options.bars = value != 0;
 		else if (!strcmp(line, "xboxdsp")) g_options.xboxDsp = value != 0;
 		else if (!strcmp(line, "sticksens")) g_options.stickSens = std::clamp(value, 10, 400);
+		else if (!strcmp(line, "stickinvert")) g_options.stickInvert = value != 0;
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
 		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
 		else if (!strcmp(line, "objectdistance")) g_options.objectDistance = value;
@@ -359,7 +360,7 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 // mouse's sensitivity; 14 the sound's output (what the 3D sounds are placed for: host/sound.cpp's Output); 15 the custom music (Off, Mixed, Only: host/music.cpp); and
 // HDR's other settings: 16 the display's peak (0 is what the display says), 17 the HUD's white (0 is the game's),
 // 18 the highlights' strength (0 off) and 19 the colours (0 original, 1 vivid); and the camera's 20 recentring (off, the
-// view stays where the player left it), 21 the right stick's sensitivity and 22 its dead zone. Each takes effect at once and is written to jsrf.ini.
+// view stays where the player left it), 21 the right stick's sensitivity, 22 its dead zone and 23 its up and down swapped. Each takes effect at once and is written to jsrf.ini.
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
@@ -468,6 +469,10 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		g_options.stickSens = std::clamp(g_options.stickSens + direction * 5, 10, 400);
 		SetIniValue("sticksens", g_options.stickSens);
 		break;
+	case 23:   // the free camera's too, so with free look off too
+		g_options.stickInvert = !g_options.stickInvert;
+		SetIniValue("stickinvert", g_options.stickInvert);
+		break;
 	case 22:   // both sticks', so with free look off too
 		g_options.stickDead = std::clamp(g_options.stickDead + direction, 0, 60);
 		SetIniValue("stickdead", g_options.stickDead);
@@ -538,6 +543,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 13: snprintf(text, size, "%d%%", g_options.mouseSens); break;
 	case 21: snprintf(text, size, "%d%%", g_options.stickSens); break;
 	case 22: snprintf(text, size, "%d%%", g_options.stickDead); break;
+	case 23: snprintf(text, size, g_options.stickInvert ? "On" : "Off"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;
 	case 16:

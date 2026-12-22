@@ -272,6 +272,7 @@ struct Options {
 	bool touch = true;   // Android: the touch controls come back at a touch while a gamepad is connected (TouchPad.java)
 	bool cameraRecenter = true;   // freelook gives the camera back to the game once the view is left alone (PlayerCameraModes)
 	int stickSens = 100, stickDead = 20;   // the right stick's turn rate and both sticks' dead zone, percent
+	bool stickInvert = false;   // the right stick's up and down swapped
 	// what the sound is made for (host/sound.cpp's Output): jsrf.ini's speakers=, a word of s_outputs
 	std::string speakers = "auto";
 	int customMusic = 1;      // the songs in custom/music (host/music.cpp): 0 off, 1 mixed with the game's, 2 only them
@@ -333,6 +334,7 @@ static Options Read() {
 		else if (!strcmp(line, "xboxdsp")) o.xboxDsp = value != 0;
 		else if (!strcmp(line, "touch")) o.touch = value != 0;
 		else if (!strcmp(line, "sticksens")) o.stickSens = value < 10 ? 10 : value > 400 ? 400 : value;
+		else if (!strcmp(line, "stickinvert")) o.stickInvert = value != 0;
 		else if (!strcmp(line, "stickdead")) o.stickDead = value < 0 ? 0 : value > 60 ? 60 : value;
 		else if (!strcmp(line, "nofog")) o.noFog = value != 0;
 		else if (!strcmp(line, "anisotropy")) o.anisotropy = value;
@@ -383,10 +385,10 @@ static bool Write(const Options & o) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert);
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
 	if (!o.keys.empty()) fprintf(file, "keys=%s\n", o.keys.c_str());
@@ -1116,7 +1118,7 @@ static const float BOX_H = H - BOX_Y - PLAY_GAP - PLAY_H - MARGIN;
 // What the window shows, each an index into its list (s_modes, s_logics, ...) or 0 and 1
 static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
-	    camera, mouseSens, stickSens, stickDead, start, character, language, output, customMusic,
+	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // the volumes in steps of 5%
 	    bars, touch, xboxDsp;
 } s_set;
@@ -1238,6 +1240,7 @@ static void BuildPages() {
 		{ L"Freelook", &s_set.camera, 3, CameraText, 0, 12 },
 		{ L"Mouse Sensitivity", &s_set.mouseSens, SENS_MOST, MouseSensText, IT_SENS },
 		{ L"Stick Sensitivity", &s_set.stickSens, 79, StickSensText, IT_LOOK },
+		{ L"Invert Stick Y", &s_set.stickInvert, 2, OnOff },
 #ifdef __ANDROID__
 		{ L"Touch Controls", &s_set.touch, 2, TouchText },   // with a gamepad connected
 #endif
@@ -1505,9 +1508,11 @@ struct Column { float x, value, y, pitch, size, right, band, bandWidth; };
 static const Column s_column = { 38, 470, ROW_Y, ROW_PITCH, 27, W - 28, BOX_X + EDGE, BOX_W - 2 * EDGE },
                     s_controlColumn = { 30, 272, CONTROL_RESET, CONTROL_RESET_PITCH, 18, W - 28, BOX_X + EDGE, BOX_W - 2 * EDGE };
 
-static void DrawRows(const Column & c) {
+static void DrawRows(Column c) {
 	std::vector<Item> & items = Items();
-	float y = c.y;
+	float y = c.y, room = BOX_Y + BOX_H - 2 * EDGE - c.y;
+	for (const Item & item : items) room -= item.gap;
+	c.pitch = std::min(c.pitch, room / items.size());   // a long page's rows are closer
 	int chosen = Chosen();
 	for (int i = 0; i < (int)items.size(); i++) {
 		Item & item = items[i];
@@ -1779,6 +1784,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Freelook", L"The right stick or mouse turns the camera." },
 	{ L"Mouse Sensitivity", L"Camera speed with the mouse." },
 	{ L"Stick Sensitivity", L"Camera speed with the right stick." },
+	{ L"Invert Stick Y", L"Swaps up and down on the right stick." },
 	{ L"Touch Controls", L"Off: with a gamepad connected, a touch does not bring them back." },
 	{ L"Sound Output", L"What you listen on. Auto asks the system." },
 	{ L"Xbox DSP", L"3D sound the way the Xbox did it." },
@@ -2169,6 +2175,7 @@ static void LoadSettings(const Options & o) {
 	s.touch = o.touch;
 	s.mouseSens = (o.mouseSens < 1 ? 1 : o.mouseSens > SENS_MOST ? SENS_MOST : o.mouseSens) - 1;
 	s.stickSens = (o.stickSens < 10 ? 10 : o.stickSens > 400 ? 400 : o.stickSens) / 5 - 2;
+	s.stickInvert = o.stickInvert;
 	s.stickDead = o.stickDead < 0 ? 0 : o.stickDead > 60 ? 60 : o.stickDead;
 	s.start = o.start >= 0 && o.start < STARTS ? o.start : 0;
 	for (size_t i = 0; i < s_missions.size(); i++)
@@ -2215,6 +2222,7 @@ static bool Save(Options & o, int & start) {
 	o.mouseSens = s.mouseSens + 1;
 	o.stickSens = 10 + s.stickSens * 5;
 	o.stickDead = s.stickDead;
+	o.stickInvert = s.stickInvert != 0;
 	o.noFog = !s.fog;
 	o.anisotropy = s_anisotropies[s.anisotropy];
 	o.msaa = s_samples[s.msaa];

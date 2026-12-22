@@ -512,7 +512,7 @@ static XPad LocalPad(DWORD port) {
 		pad.lx = p.lx;
 		pad.ly = p.ly;
 		pad.rx = p.rx;
-		pad.ry = p.ry;
+		pad.ry = g_options.stickInvert ? (SHORT)(p.ry < -32767 ? 32767 : -p.ry) : p.ry;
 		if (port == 0 && (pad.buttons || memcmp(pad.analog, XPad().analog, sizeof pad.analog) || abs(pad.lx) > 16000 || abs(pad.ly) > 16000))
 			s_keysLast = false;
 	}
