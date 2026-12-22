@@ -145,20 +145,6 @@ static void ReadOptions() {
 		g_options.objectDistance = percent ? percent * 5 : 10000;
 		g_options.drawDistance = percent ? percent * 50 : 10000;
 	}
-	if (g_options.width <= 0 || g_options.height <= 0) {   // no size given: the desktop's
-		HostMonitorSize(g_options.width, g_options.height);
-		if (g_options.width <= 0 || g_options.height <= 0) g_options.width = 640, g_options.height = 480;
-	}
-#ifdef __APPLE__
-	// a fullscreen picture of the whole of a MacBook's screen, as the desktop's size once was here and one of its
-	// modes is, is the size of what a window has of it: nothing is shown in the strip beside the notch
-	{
-		void HostMonitorPanel(int & width, int & height);
-		int pw, ph;
-		HostMonitorPanel(pw, ph);
-		if (g_options.fullscreen && g_options.width == pw && g_options.height == ph) HostMonitorSize(g_options.width, g_options.height);
-	}
-#endif
 	g_options.drawDistance = std::clamp(g_options.drawDistance, 5000, 10000);
 	g_options.objectDistance = std::clamp(g_options.objectDistance, 500, 10000);
 	g_options.anisotropy = std::clamp(g_options.anisotropy, 1, 16);
@@ -182,6 +168,24 @@ extern "C" int HostCustomMusicSetting(void) {
 
 // For the window's own unit (host/sdlwindow.cpp)
 void HostReadOptions() { ReadOptions(); }
+// The picture's size where the settings have none or the whole screen's, once SDL has the screen: the settings are read
+// before that, while the program is loaded
+void HostSettleSize() {
+	if (g_options.width <= 0 || g_options.height <= 0) {   // no size given: the desktop's
+		HostMonitorSize(g_options.width, g_options.height);
+		if (g_options.width <= 0 || g_options.height <= 0) g_options.width = 640, g_options.height = 480;
+	}
+#ifdef __APPLE__
+	// a fullscreen picture of the whole of a MacBook's screen, as the desktop's size once was here and one of its
+	// modes is, is the size of what a window has of it: nothing is shown in the strip beside the notch
+	{
+		void HostMonitorPanel(int & width, int & height);
+		int pw, ph;
+		HostMonitorPanel(pw, ph);
+		if (g_options.fullscreen && g_options.width == pw && g_options.height == ph) HostMonitorSize(g_options.width, g_options.height);
+	}
+#endif
+}
 void HostFitWindow() { FitWindowedResolution(); }
 
 // The object draw distance, for the game's culling: the factor its distances are multiplied by, the units over the

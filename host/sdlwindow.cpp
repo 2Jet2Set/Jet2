@@ -29,6 +29,7 @@ extern "C" int HostNetKey(unsigned message, unsigned long long key);  // host/on
 extern "C" int HostNetTyping(void);                                    // host/online.cpp: a line is being typed
 extern "C" void HostNetChatScroll(float rows);
 void HostReadOptions();                                               // host/window.cpp
+void HostSettleSize();
 void HostFitWindow();
 void HostMouseMoved(int x, int y);
 bool HostMouseLook();
@@ -233,6 +234,7 @@ void HostCreateWindow() {
 #endif
 	Start();
 	HostReadOptions();
+	HostSettleSize();
 	HostFitWindow();
 	// Vulkan draws to it (host/gpu_vulkan.cpp), on macOS Metal (host/gpu_metal.mm), in pixels whatever the desktop's scale
 #ifdef __APPLE__
