@@ -172,6 +172,7 @@ struct IDirectSoundBuffer {
 	HRESULT SetCurrentPosition(DWORD play) { return IDirectSoundBuffer_SetCurrentPosition(this, play); }
 	HRESULT SetBufferData(void * data, DWORD bytes) { return IDirectSoundBuffer_SetBufferData(this, data, bytes); }
 	HRESULT SetFrequency(DWORD frequency) { return IDirectSoundBuffer_SetFrequency(this, frequency); }
+	HRESULT SetVolume(LONG volume) { return IDirectSoundBuffer_SetVolume(this, volume); }
 	HRESULT SetMixBins(const DSMIXBINS * bins) { return IDirectSoundBuffer_SetMixBins(this, bins); }
 	HRESULT SetLFO(const DSLFODESC * lfo) { return IDirectSoundBuffer_SetLFO(this, lfo); }
 	HRESULT SetEG(const DSENVELOPEDESC * envelope) { return IDirectSoundBuffer_SetEG(this, envelope); }
@@ -179,6 +180,8 @@ struct IDirectSoundBuffer {
 	HRESULT SetAllParameters(const DS3DBUFFER * place, DWORD apply) { return IDirectSoundBuffer_SetAllParameters(this, place, apply); }
 	HRESULT SetMode(DWORD mode, DWORD apply) { return IDirectSoundBuffer_SetMode(this, mode, apply); }
 	HRESULT SetPosition(float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetPosition(this, x, y, z, apply); }
+	HRESULT SetMinDistance(float distance, DWORD apply) { return IDirectSoundBuffer_SetMinDistance(this, distance, apply); }
+	HRESULT SetMaxDistance(float distance, DWORD apply) { return IDirectSoundBuffer_SetMaxDistance(this, distance, apply); }
 	HRESULT SetConeOutsideVolume(LONG volume, DWORD apply) { return IDirectSoundBuffer_SetConeOutsideVolume(this, volume, apply); }
 	HRESULT SetI3DL2Source(const DSI3DL2BUFFER * source, DWORD apply) { return IDirectSoundBuffer_SetI3DL2Source(this, source, apply); }
 };
