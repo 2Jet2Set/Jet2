@@ -213,6 +213,9 @@ void CPlayerEffects::Exec1Default() {
 	velocity.x = -player->moveVector.x;
 	velocity.y = -player->moveVector.y;
 	velocity.z = -player->moveVector.z;
+	// Port: the smoke under the feet asked for a move vector longer than 1, but it is a direction, 1 long at the most:
+	// on the Xbox the rounding decided, by the heading. Any move will do.
+	BOOL moving = FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 0.1f;
 	boneSpan.x = player->attachPointsWorld[4].x - player->attachPointsWorld[3].x;
 	boneSpan.y = player->attachPointsWorld[4].y - player->attachPointsWorld[3].y;
 	boneSpan.z = player->attachPointsWorld[4].z - player->attachPointsWorld[3].z;
@@ -244,24 +247,30 @@ void CPlayerEffects::Exec1Default() {
 			keepEffect(effects, &this->handles[17], &this->active[17], FALSE, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, 0.0f);
 		}
 		D3DVECTOR dir2 = velocity;
-		if (FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 1.0f) {
+		if (moving) {
 			vNormalized(&dir2, &dir2);
 			strength = player->speedForwards * 0.432f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
 			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & 0x200) != 0, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
 			keepEffect(effects, &this->handles[15], &this->active[15], (player->animationFlags & 0x400) != 0, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+		} else {
+			keepEffect(effects, &this->handles[14], &this->active[14], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[15], &this->active[15], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);
 		}
 	}
 	if (getMissionFlags5Inverted() & 4) {
 		D3DVECTOR dir2 = velocity;
-		if (FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 1.0f) {
+		if (moving) {
 			strength = player->speedForwards * 0.432f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
 			vNormalized(&dir2, &dir2);
 			keepEffect(effects, &this->handles[4], &this->active[4], (player->animationFlags & 8) != 0, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
 			keepEffect(effects, &this->handles[5], &this->active[5], (player->animationFlags & 0x10) != 0, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+		} else {
+			keepEffect(effects, &this->handles[4], &this->active[4], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[5], &this->active[5], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);
 		}
 	}
 	D3DVECTOR * bone = &player->attachPointsWorld[3];
