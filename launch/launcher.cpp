@@ -255,6 +255,7 @@ static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 // the resolution drawn, then scaled down: supersampling)
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
+static const int FPS_LEAST = 60, FPS_MOST = 480;   // the frame rate limit, any number of them (host/window.cpp)
 static const int SENS_MOST = 1000;   // mouse look's sensitivity, percent: 1 to this, any of them
 static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotropies);
 
@@ -267,6 +268,8 @@ struct Options {
 	int logic = 240, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
 	int msaa = 4, scale = 100, language = 1, mouseSens = 100;
 	bool vsync = false, hdr = false;
+	bool boost = false;  // the boost's picture as on the Xbox (PlayerCameraModes.cpp's Original)
+	int fps = 0;         // the frames a second shown at the most: 0 all, FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sounds by the console's own path (host/sound.cpp's XboxDsp)
 	bool bars = true;    // the black bars of the scenes (host/window.cpp's HostCutsceneBars)
 	bool touch = true;   // Android: the touch controls come back at a touch while a gamepad is connected (TouchPad.java)
@@ -331,6 +334,8 @@ static Options Read() {
 		else if (!strcmp(line, "mousesens")) o.mouseSens = value;
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
+		else if (!strcmp(line, "boost")) o.boost = value != 0;
+		else if (!strcmp(line, "fpslimit")) o.fps = value;
 		else if (!strcmp(line, "xboxdsp")) o.xboxDsp = value != 0;
 		else if (!strcmp(line, "touch")) o.touch = value != 0;
 		else if (!strcmp(line, "sticksens")) o.stickSens = value < 10 ? 10 : value > 400 ? 400 : value;
@@ -385,10 +390,10 @@ static bool Write(const Options & o) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps);
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
 	if (!o.keys.empty()) fprintf(file, "keys=%s\n", o.keys.c_str());
@@ -1120,7 +1125,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // the volumes in steps of 5%
-	    bars, touch, xboxDsp;
+	    bars, touch, xboxDsp, boost, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // How many of the anti-aliasing list are offered: a Mac's GPUs have 4x MSAA at the most
 #ifdef __APPLE__
@@ -1131,7 +1136,7 @@ static const int SAMPLES = (int)std::size(s_samples);
 
 enum { PAGE_GAME, PAGE_GRAPHICS, PAGE_CONTROLS, PAGE_MODS, PAGE_LINK, PAGES };
 static const wchar_t * s_pageNames[PAGES] = { L"Game", L"Display", L"Controls", L"Mods", L"Link" };
-enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL };
+enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_FPS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL, IT_SAVE };
 // A row: a value of a list of them, or (no value) something to press. gap: space above it, between groups.
 struct Item {
 	const wchar_t * name; int * value; int count; std::wstring (*text)(int); int id; float gap;
@@ -1203,6 +1208,8 @@ static std::wstring ResolutionText(int i) {
 	return desktop ? text + L"  (desktop)" : text;
 }
 static std::wstring LogicText(int i) { return Number(s_logics[i] == 60 ? L"%d Hz  (original)" : L"%d Hz", s_logics[i]); }
+static std::wstring FpsText(int i) { return i ? Number(L"%d FPS", FPS_LEAST - 1 + i) : L"Off"; }
+static std::wstring BoostText(int i) { return i ? L"Original (30 FPS)" : L"Smooth"; }
 static std::wstring MsaaText(int i) {
 	return i == 0 ? L"Off" : Number(L"%dx MSAA", s_samples[i]); }
 // Freelook, jsrf.ini's freelook and camerarecenter in one: Off (the Xbox's camera, freelook=0), On (the right stick
@@ -1256,6 +1263,7 @@ static void BuildPages() {
 		{ L"Screen Resolution", &s_set.resolution, (int)s_modes.size(), ResolutionText },
 		{ L"Render Scale", &s_set.scale, (int)std::size(s_scales), ScaleText },
 		{ L"Update Rate", &s_set.logic, (int)std::size(s_logics), LogicText },
+		{ L"Frame Rate Limit", &s_set.fps, FPS_MOST - FPS_LEAST + 2, FpsText, IT_FPS },
 		{ L"VSync", &s_set.vsync, 2, OnOff },
 		{ L"HDR", &s_set.hdr, 2, OnOff },
 		{ L"Anti-aliasing", &s_set.msaa, SAMPLES, MsaaText, IT_MSAA, 12 },
@@ -1263,6 +1271,7 @@ static void BuildPages() {
 		{ L"Draw Distance", &s_set.draw, DRAWS, DrawTimes },
 		{ L"Object Draw Distance", &s_set.objects, OBJECTS, ObjectTimes },
 		{ L"Fog", &s_set.fog, 2, OnOff },
+		{ L"Boost Effect", &s_set.boost, 2, BoostText },
 		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
 	};
 	s_pages[PAGE_CONTROLS] = {
@@ -1297,7 +1306,7 @@ static int Shown(const Item & item) {
 
 static void Redraw() { s_dirty = true; }
 
-// The mouse's sensitivity is typed: a click on its row (or Space) begins a number, the digits are its percent, Enter or
+// The mouse's sensitivity and the frame rate limit are typed: a click on the row (or Space) begins a number, Enter or
 // a click elsewhere takes it and Esc leaves the old one. The arrows still step it by one.
 static int s_typeRow = -1;
 static std::wstring s_typed;
@@ -1324,9 +1333,13 @@ static void CommitTyped() {
 	if (s_typeRow < 0) return;
 	int row = s_typeRow;
 	s_typeRow = -1;
-	std::vector<Item> & items = s_pages[PAGE_GAME];
+	std::vector<Item> & items = Items();
 	if (s_typed.empty() || row >= (int)items.size()) return;
 	int percent = _wtoi(s_typed.c_str());
+	if (items[row].id == IT_FPS) {   // (0: no limit)
+		Set(items[row], percent <= 0 ? 0 : std::clamp(percent, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1);
+		return;
+	}
 	Set(items[row], (percent < 1 ? 1 : percent > SENS_MOST ? SENS_MOST : percent) - 1);
 }
 
@@ -1526,7 +1539,7 @@ static void DrawRows(Column c) {
 		Text(item.name, c.x, top, c.size, colour, alpha);
 		if (item.value) {
 			int value = Shown(item);
-			bool typing = s_typeRow == i && s_page == PAGE_GAME;
+			bool typing = s_typeRow == i;
 			float width = Text(typing ? s_typed + L"_" : item.text(value), c.value, top, c.size, typing ? YELLOW : colour, alpha, 0, c.right - c.value - c.size);
 			if (on && !locked && s_drop < 0 && !typing) {
 				float left = c.value - c.size * 0.9f, right = c.value + width + c.size * 0.3f;
@@ -1796,6 +1809,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Screen Resolution", L"The size of the picture." },
 	{ L"Render Scale", L"Over 100% is sharper and slower. Under is faster." },
 	{ L"Update Rate", L"Ticks a second. Higher is smoother and needs more CPU." },
+	{ L"Frame Rate Limit", L"Click and type any number from 60 to 480. 0 is off." },
 	{ L"VSync", L"No tearing. Frame rate stops at the screen's." },
 	{ L"HDR", L"For an HDR screen." },
 	{ L"Anti-aliasing", L"Smooths edges. More costs more." },
@@ -1803,6 +1817,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Draw Distance", L"How far the stage is drawn." },
 	{ L"Object Draw Distance", L"How far people, cars and objects are drawn." },
 	{ L"Fog", L"The stages' distance fog." },
+	{ L"Boost Effect", L"Original: half the frame rate, as on the Xbox." },
 	{ L"Cutscene Bars", L"The black bars over and under cutscenes." },
 	{ L"Reset Controls", L"Every key and button back to the default." },
 	{ L"Skins", L"Paint your character. Everyone online sees it." },
@@ -1973,8 +1988,12 @@ static void Activate(int index) {
 	Item & item = items[index];
 	s_focus = index;
 	if (item.id == IT_RESET && !Locked(item)) DefaultControls();
-	else if (item.id >= IT_SKINS && item.id <= IT_ALL) OpenMods(item.id);
-	else if (item.id == IT_SENS) {
+	else if (item.id >= IT_SKINS && item.id <= IT_SAVE) OpenMods(item.id);
+#ifdef __ANDROID__
+	else if (item.id == IT_SENS) {   // (no keyboard to type the limit on: its list)
+#else
+	else if (item.id == IT_SENS || item.id == IT_FPS) {
+#endif
 		if (!Locked(item)) s_typeRow = index, s_typed.clear();
 	} else if (item.count == 2) Set(item, !Shown(item));
 	else OpenDrop(index);
@@ -2043,7 +2062,7 @@ static void Key(int key) {
 		s_waitRow = -1;
 		return;
 	}
-	if (s_typeRow >= 0) {   // the digits of the mouse's sensitivity
+	if (s_typeRow >= 0) {   // the digits of a typed row
 		if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) key = '0' + key - VK_NUMPAD0;
 		if (key >= '0' && key <= '9' && s_typed.size() < 4) s_typed += (wchar_t)key;
 		else if (key == VK_BACK && !s_typed.empty()) s_typed.pop_back();
@@ -2172,6 +2191,8 @@ static void LoadSettings(const Options & o) {
 	s.camera = !o.freeLook ? 0 : o.cameraRecenter ? 1 : 2;
 	s.bars = o.bars;
 	s.xboxDsp = o.xboxDsp;
+	s.boost = o.boost;
+	s.fps = o.fps <= 0 ? 0 : std::clamp(o.fps, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1;
 	s.touch = o.touch;
 	s.mouseSens = (o.mouseSens < 1 ? 1 : o.mouseSens > SENS_MOST ? SENS_MOST : o.mouseSens) - 1;
 	s.stickSens = (o.stickSens < 10 ? 10 : o.stickSens > 400 ? 400 : o.stickSens) / 5 - 2;
@@ -2218,6 +2239,8 @@ static bool Save(Options & o, int & start) {
 	o.cameraRecenter = s.camera != 2;
 	o.bars = s.bars != 0;
 	o.xboxDsp = s.xboxDsp;
+	o.boost = s.boost != 0;
+	o.fps = s.fps ? FPS_LEAST - 1 + s.fps : 0;
 	o.touch = s.touch != 0;
 	o.mouseSens = s.mouseSens + 1;
 	o.stickSens = 10 + s.stickSens * 5;
