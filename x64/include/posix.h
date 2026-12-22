@@ -1,10 +1,8 @@
-// The first thing a unit of the game sees when it is compiled for a system other than Windows (build.py includes it
-// ahead of ptr32.h).
+// The first thing a unit of the game sees (build.py includes it ahead of ptr32.h).
 //
-// The game and the XDK's headers were written for a compiler whose long is 32 bits, and say so everywhere: DWORD is
-// an unsigned long, a file offset a long. On these systems a long is 64 bits. The system's own headers are included
-// here, as they are, and after them long is a name for int: every structure and every sum of the game's is then as
-// the Xbox has it. A header of the system's that a unit includes later was read here already.
+// The game was written for a compiler whose long is 32 bits, and says so everywhere. On these systems a long is 64
+// bits. The system's own headers are included here, as they are, and after them long is a name for int: every
+// structure and every sum of the game's is then as the Xbox has it. A header of the system's that a unit includes later was read here already.
 #pragma once
 
 // wchar_t is a name for unsigned short, as the game's compiler had it (build.py: -fno-wchar): a wide string is an
@@ -24,9 +22,6 @@ typedef unsigned short wchar_t;
 #endif
 #include <ctype.h>
 #include <errno.h>
-#ifdef __MINGW32__   // (mingw-w64's, which the XDK's headers include)
-#include <excpt.h>
-#endif
 #include <limits.h>
 #include <locale.h>
 #include <malloc.h>
@@ -59,14 +54,6 @@ typedef unsigned short wchar_t;
 #include <vector>
 #endif
 #pragma pack(pop)
-
-#ifdef __APPLE__
-// macOS has the byte order's functions as macros; the XDK declares them as the functions they are (kernel.cpp)
-#undef htons
-#undef ntohs
-#undef htonl
-#undef ntohl
-#endif
 
 #undef __forceinline   // (mingw's macro: clang has the word)
 #undef __int64   // sse2neon and mingw-w64 name MSVC's type, which clang -fms-extensions has as its own
@@ -107,24 +94,3 @@ struct game_ldiv_t game_ldiv(int numerator, int denominator);
 
 // The program's main is the host's (host/posix/memory.cpp), which calls the game's
 #define main game_main
-
-// The XDK's sockets have the names of the system's, with other shapes. The system's were declared above; from here
-// the names are the XDK's own, under these
-#define fd_set xbox_fd_set
-#define timeval xbox_timeval
-#define select xbox_select
-#define u_long xbox_u_long
-#define u_int xbox_u_int
-#define u_short xbox_u_short
-#define u_char xbox_u_char
-
-// What the XDK's headers ask of the compiler: an x64 Windows one
-#define _WIN32 1
-#define _WIN64 1
-#define _M_X64 100
-#define _M_AMD64 100
-#define _AMD64_ 1
-#ifndef _MSC_VER
-#define _MSC_VER 1300
-#endif
-#define _INTEGRAL_MAX_BITS 64

@@ -1,4 +1,4 @@
-// The Xbox D3D8 types and constants the host reads, as the XDK headers lay them out.
+// The Xbox D3D8 types and constants the host reads, laid out as the game's own (x64/include/xtl_d3d8.h).
 #pragma once
 #include <windows.h>
 #include <stdint.h>
@@ -6,12 +6,12 @@
 #include <type_traits>
 #include "gpu.h"
 
-// The XDK's D3D8Types.h packs its structures by 4, and on x64 the game's units are compiled packed by 4: the
-// structures the game and the host share (pointers after 4-byte fields) are laid out the same here.
+// The game's units are compiled packed by 4: the structures the game and the host share (pointers after 4-byte
+// fields) are laid out the same here.
 #pragma pack(push, 4)
 
-// D3DResource as the game's units see it (the XDK's D3D8.h, patched by build.py for the 64-bit builds): Data is the address
-// of the memory, as wide as a pointer, and (before a resource is registered) the offset of it.
+// D3DResource as the game's units see it (x64/include/xtl_d3d8.h): Data is the address of the memory,
+// as wide as a pointer, and (before a resource is registered) the offset of it.
 struct XResource {
 	DWORD Common;
 	size_t Data;

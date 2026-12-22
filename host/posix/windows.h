@@ -187,7 +187,7 @@ typedef struct tagRECT { LONG left, top, right, bottom; } RECT;
 typedef struct tagPOINT { LONG x, y; } POINT;
 typedef struct _GUID { DWORD Data1; WORD Data2, Data3; BYTE Data4[8]; } GUID;
 
-// The game's units lay a critical section out as the XDK's headers do, six words: the first is where the lock is
+// The game's units lay a critical section out as x64/include/xtl.h does: the first is where the lock is
 // kept (kernel.cpp), the rest is the game's to leave alone.
 typedef struct _RTL_CRITICAL_SECTION {
 	void * lock;

@@ -1,4 +1,4 @@
-// <intrin.h> for the systems other than Windows: the few of MSVC's intrinsics the game and the XDK's headers use.
+// <intrin.h> for the game: the few of Visual C++'s intrinsics it uses.
 // The interlocked ones are clang's own under these names, but with a long of the system's width, 64 bits: the game's
 // counts are 32. They are functions of other names here, and the names are macros.
 #pragma once

@@ -1,4 +1,4 @@
-// The Xbox D3D8 device, drawn through Vulkan, or Metal on a Mac (gpu.h). The XDK's inline functions keep D3D__RenderState and D3D__TextureState up to date,
+// The Xbox D3D8 device, drawn through Vulkan, or Metal on a Mac (gpu.h). The game keeps D3D__RenderState and D3D__TextureState up to date,
 // so the state is read from them when something is drawn.
 #include <chrono>
 #include "net.h"
@@ -2067,7 +2067,7 @@ void __stdcall D3DDevice_SetVertexShaderConstant(INT index, const void * data, D
 	memcpy(s_constants[first], data, count * 16);
 }
 
-// S_OK, as the XDK declares them: the game reads the answer
+// S_OK, as x64/include/xtl_d3d8.h declares them: the game reads the answer
 LONG __stdcall D3DDevice_SetLight(DWORD index, const XLight * light) {
 	if (index < 32) s_lights[index] = *light;
 	return 0;

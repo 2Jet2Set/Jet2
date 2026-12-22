@@ -1,4 +1,4 @@
-// The data the XDK's inline functions and the game write directly, and the three functions of critical sections
+// The data the game writes directly, and the three functions of critical sections
 // the game calls by the kernel's names. On every system alike, but for the names a system's compiler gives them.
 #include <windows.h>
 

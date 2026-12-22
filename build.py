@@ -8,9 +8,6 @@ gets a stub that reports its first call.
 src/ holds the port's own versions of files of Jet2's src, at the same paths. Jet2's tree is copied to build/src with
 them laid over it, and every unit is compiled there.
 
-The first time it needs the XDK 4361's headers, which it copies to .local:
-
-    python build.py --xdk "PATH OF YOUR XDK"
     python build.py"""
 import argparse
 import hashlib
@@ -32,21 +29,9 @@ import sdl3   # noqa: E402  (tools/sdl3.py: the SDL every system's build has)
 import fetch   # noqa: E402  (tools/fetch.py: what a build is made with)
 OVERLAY = PORT / 'src'
 SHADOW = BUILD / 'src'
-XDK = PORT / '.local/xdk'
-XDK_INCLUDE = XDK / 'include'
 UNITS = ('JSRF/', 'MUSASHI/', 'CRI/', 'XDK/Uuid/')
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
 COMPILE_FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*$', re.M)
-
-
-def setup_xdk(path):
-    """Copies the XDK 4361's headers to .local/xdk/include: from an installation (xbox/include) or a folder holding
-    include."""
-    path = Path(path)
-    rel = 'xbox/include' if (path / 'xbox/include').is_dir() else 'include'
-    if not (path / rel).is_dir():
-        sys.exit(f'{path / rel} is missing: --xdk is the XDK 4361 installation')
-    shutil.copytree(path / rel, XDK_INCLUDE, dirs_exist_ok=True)
 
 
 # The functions that write a pointer through an argument and are done with it when they return: a 32-bit member's
@@ -307,43 +292,6 @@ def closure(path, seen):
     return seen
 
 
-# The XDK's headers know the x86 and IA64 only: x64 takes their 64-bit paths. Each is (file, old, new).
-XDK64_PATCHES = [
-    ('WinNT.h', r'#elif defined\(_M_IA64\)(\s*//\s*// IA64 has native 64-bit operations)',
-     r'#elif defined(_M_IA64) || defined(_M_AMD64)\1'),
-    # the Interlocked functions are the compiler's intrinsics, which x64 declares at volatile long
-    ('WinBase.h', r'#ifndef _NTOS_(\s*WINBASEAPI\s*LONG\s*WINAPI\s*InterlockedIncrement)',
-     r'#if defined(_M_AMD64)\n#include <intrin.h>\n#define InterlockedExchangePointer _InterlockedExchangePointer\n'
-     r'#define InterlockedCompareExchangePointer _InterlockedCompareExchangePointer\n#elif !defined(_NTOS_)\1'),
-]
-
-
-def xdk64_headers():
-    """build/wide/xdk64: the XDK's headers with XDK64_PATCHES applied. The standard C and C++ headers are the current
-    compiler's, searched before these."""
-    texts = {}
-    for path in XDK_INCLUDE.iterdir():
-        if path.is_file():
-            texts[path.name] = path.read_bytes().decode('latin-1')
-    for name, old, new in XDK64_PATCHES:
-        texts[name], n = re.subn(old, new, texts[name], count=1)
-        if not n:
-            sys.exit(f'xdk64: {name} has no {old[:40]!r}')
-    # D3DResource::Data is the address of the resource's memory (the offset of it until the resource is registered): as wide
-    # as a pointer (host/xd3d.h's XResource is the host's twin)
-    texts['D3D8.h'], n = re.subn(r'    DWORD Data;             // Offset to the data held by this resource', '    SIZE_T Data;            // Offset to the data held by this resource', texts['D3D8.h'], count=1)
-    if not n:
-        sys.exit('xdk64: D3D8.h has no D3DResource::Data')
-    first = re.compile(r'(BaseTsd|CGuid|D3D8\w*|DMusicI|DSound|DXFile|GuidDef|PopPack|PshPack\d|Win(Base|Def|Error|NT))\.h', re.I)
-    for folder, names in ((XDK64, texts), (XDK64_FIRST, [n for n in texts if first.fullmatch(n)])):
-        folder.mkdir(parents=True, exist_ok=True)
-        for name in names:
-            to = folder / name
-            data = texts[name].encode('latin-1')
-            if not to.exists() or to.read_bytes() != data:
-                to.write_bytes(data)
-
-
 def x64_flags(flags):
     """VC7's flags of a unit, for the current compiler."""
     out = []
@@ -399,8 +347,6 @@ VARIANT_FLAGS = {'': [], '-cover': ['-fprofile-instr-generate', '-fcoverage-mapp
                  '-bounds': ['-fsanitize=array-bounds', '-fno-sanitize-trap=all'],
                  '-tests': ['-DJET2_TESTS', f'-I{PORT / "tests"}']}
 OUT = BUILD / 'wide'   # the objects, the host's and what the link leaves
-XDK64 = OUT / 'xdk64'
-XDK64_FIRST = OUT / 'xdk64-first'   # those of them mingw-w64 has its own of, for the Windows build
 EXE = ''   # (--exe)
 JOBS = int(os.environ.get('JOBS', os.cpu_count()))   # compilers at a time
 # The systems, each by the name clang knows it by. Linux's game and launcher have the names of the Mac's, so it is made in
@@ -464,7 +410,7 @@ def posix_command(target, suffix, flags):
             '-fms-extensions', '-fms-compatibility', '-fms-compatibility-version=19.40', '-fdeclspec', '-fshort-wchar',
             '-Xclang', '-fno-wchar', '-mms-bitfields', *CLANG_FLAGS, '-ferror-limit=30', *own, *os.environ.get('GAME_CFLAGS', '').split(),
             '-include', 'posix.h', '-include', 'ptr32.h', *arm64_includes(target), f'-I{X64_FUNCS / "posix"}', f'-I{X64_FUNCS / "include"}',
-            *(android_includes() if target == ANDROID else []), *([f'-I{XDK64_FIRST}'] if target == WINDOWS else []), '-idirafter', str(XDK64), *VARIANT_FLAGS[VARIANT]]
+            *(android_includes() if target == ANDROID else []), *VARIANT_FLAGS[VARIANT]]
 
 
 def android_includes():
@@ -478,7 +424,7 @@ def android_includes():
         if not to.exists() or to.read_text() != text:
             to.parent.mkdir(parents=True, exist_ok=True)
             to.write_text(text)
-    return [f'-I{own}', '-idirafter', str(X64_FUNCS / 'android')]
+    return [f'-I{own}']
 
 
 def size_externs():
@@ -506,7 +452,6 @@ def compile_game(target):
     flags are unchanged. Returns the objects, in the order of their paths."""
     out = OUT / f'obj-{target}{VARIANT}'
     out.mkdir(parents=True, exist_ok=True)
-    xdk64_headers()
     own_headers = b''.join(f.read_bytes() for f in sorted([*(X64_FUNCS / 'include').glob('*'), *(X64_FUNCS / 'posix').glob('*')]))
     COMPILER = json.loads((JET2 / 'config/project.json').read_text())['compiler']
     units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c')
@@ -906,7 +851,6 @@ def build_launcher(target, out, clang):
 
 def main():
     parser = argparse.ArgumentParser(description='Builds the game and the launcher in the repository root, beside game, as in a release.')
-    parser.add_argument('--xdk', help='the XDK 4361 installation, copied to .local/xdk the first time')
     parser.add_argument('--target', choices=sorted(SYSROOTS), default=DARWIN if MAC else WINDOWS, help='the system to build for (this one unless told)')
     parser.add_argument('--cover', action='store_true', help='Jet2_cover, the game with line coverage (LLVM_PROFILE_FILE)')
     parser.add_argument('--tests', action='store_true', help='Jet2_tests, the game with the switches of its tests (needs tests/)')
@@ -924,10 +868,6 @@ def main():
     VARIANT = '-cover' if args.cover else '-bounds' if args.bounds else '-tests' if args.tests else ''
     if args.bounds:
         SHADOW = BUILD / 'src-bounds'   # (its declarations are changed: size_externs)
-    if args.xdk:
-        setup_xdk(args.xdk)
-    if not (XDK_INCLUDE / 'XTL.h').exists():
-        sys.exit('The XDK 4361 is not set up: run python build.py --xdk "PATH OF YOUR XDK"')
     fetch.llvm()
     fetch.headers()
     if args.target == WINDOWS:
