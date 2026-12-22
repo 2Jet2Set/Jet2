@@ -33,6 +33,8 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
 **macOS:** the first time, open **System Settings → Privacy & Security** and press **Open Anyway** beside Jet2.
 
+**Linux:** the `.AppImage` is one file: make it executable and open it. The game goes in `~/.local/share/Jet2`.
+
 **Steam Deck:** run the launcher in Desktop Mode.
 
 **Android:** press **Make Android App** in the launcher on your computer and install the `Jet2-android.apk` it makes on your phone.
