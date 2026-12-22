@@ -197,15 +197,15 @@ void PauseSettingsBackdrop() {
 }
 
 // host/input.cpp: the key of a control (3 Y, 1 B, 16 to 19 the left stick up, down, left, right) while the player is on
-// the keyboard, else null
+// the keyboard, else null; and that or the pad's name for it
 extern "C" const char * HostKeyHint(int control);
+extern "C" const char * HostButtonHint(int control);
 
 // "Y  Settings" in the bottom left corner: the pause screen's and the title menu's hint; the key that is Y for a
 // player on the keyboard
 void DrawSettingsHint() {
-	const char * key = HostKeyHint(3);
 	char text[48];
-	sprintf(text, "%s  Settings", key ? key : "Y");
+	sprintf(text, "%s  Settings", HostButtonHint(3));
 	Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
@@ -219,9 +219,8 @@ BOOL PauseTitleOffered() {
 
 // "X  Title Screen" above the settings' hint, with the key that is X for a player on the keyboard
 void DrawTitleHint() {
-	const char * key = HostKeyHint(2);
 	char text[48];
-	sprintf(text, "%s  Title Screen", key ? key : "X");
+	sprintf(text, "%s  Title Screen", HostButtonHint(2));
 	Text(40.0f, 426.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
@@ -284,6 +283,7 @@ void PauseSettingsOverlay() {
 		sprintf(keys, "%s/%s Select    %s/%s Change    %s/%s Close", up, down, left, right, y, b);
 		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
 	} else {
-		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, "UP/DOWN Select    LEFT/RIGHT Change    Y/B Close");
+		sprintf(keys, "UP/DOWN Select    LEFT/RIGHT Change    %s/%s Close", HostButtonHint(3), HostButtonHint(1));
+		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
 	}
 }

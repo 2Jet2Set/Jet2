@@ -47,7 +47,7 @@ struct FontWidth {
 	short offset;    // -1 when the glyph has the whole cell
 	short width;
 };
-enum { LATIN_WIDTHS = 0xA1 };   // port: 0x9C, and the European game's five more
+enum { LATIN_WIDTHS = 0xA5 };   // port: 0x9C, the European game's five more, and a PlayStation pad's four buttons
 extern FontWidth g_latinWidths[LATIN_WIDTHS];
 
 // A glyph waiting to be drawn (0x30 bytes)

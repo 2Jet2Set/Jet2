@@ -16,6 +16,7 @@ void HostLog(const char * format, ...);   // host/log.cpp, and the launcher's ow
 // The touch controls, which Jet2's GameActivity draws over the picture and reads (its TouchPad): the pad they are, as
 // its last touch left it. They are port 0's, with a pad's that is plugged in.
 static std::atomic<bool> s_touched;
+static bool s_touchLast;                           // the player's last press was on the screen, not on a pad
 static std::atomic<uint32_t> s_touchButtons;       // 1 << pads::Button
 static std::atomic<uint64_t> s_touchSticks;        // lx, ly, rx, ry, 16 bits each from the lowest
 extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeTouch(JNIEnv *, jclass, jint buttons, jint lx, jint ly, jint rx, jint ry) {
@@ -201,6 +202,8 @@ State Read(int port) {
 	if (port == 0 && s_touched) {
 		uint32_t buttons = s_touchButtons;
 		uint64_t sticks = s_dragOnly ? 0 : s_touchSticks.load();
+		if (buttons || sticks) s_touchLast = true;
+		else if (s.buttons) s_touchLast = false;
 		s.connected = true;
 		s.buttons |= (uint16_t)buttons;
 		if (buttons & 1 << LT) s.lt = 255;
@@ -220,6 +223,23 @@ bool Connected(int port) {
 	if (port < 0 || port > 3 || !s_started) return false;
 	Refresh();
 	return s_pads[port] != nullptr;
+}
+
+int PlayStation(int port) {
+#ifdef JET2_TESTS
+	static const char * test = getenv("JSRF_PLAYSTATION");
+	if (test) return atoi(test);
+#endif
+#ifdef __ANDROID__
+	if (port == 0 && s_touchLast) return 0;   // (the buttons on the screen are the Xbox's)
+#endif
+	if (port < 0 || port > 3 || !s_started || !s_pads[port]) return 0;
+	switch (SDL_GetGamepadType(s_pads[port])) {
+	case SDL_GAMEPAD_TYPE_PS3: return 3;
+	case SDL_GAMEPAD_TYPE_PS4: return 4;
+	case SDL_GAMEPAD_TYPE_PS5: return 5;
+	default: return 0;
+	}
 }
 
 bool Rumble(int port, WORD left, WORD right) {

@@ -43,6 +43,7 @@ void Load();    // before main: on Windows, XInput
 void Start();   // looks for the pads, now and from then on as they are read
 State Read(int port);                         // the pad of one of the four ports; not connected when there is none
 bool Connected(int port);
+int PlayStation(int port);                    // the pad's generation, 3 to 5, when it is one of Sony's, else 0
 #ifdef __ANDROID__
 // How far down a finger that is on no button was moved since the last time asked, in the screen's height; only: it is no
 // stick meanwhile
