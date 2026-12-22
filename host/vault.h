@@ -9,14 +9,11 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#include <bcrypt.h>
-#ifndef _WIN32
-#include <sys/select.h>
-#endif
 #include <stdio.h>
 #include <chrono>
 #include <string>
 #include <vector>
+#include "posix/sys.h"
 #include "netwire.h"
 
 namespace vault {
@@ -95,7 +92,7 @@ struct Session {
 		socket = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 		if (socket == INVALID_SOCKET) return false;
 		uint8_t secret[32], game[32], pinned[32];
-		BCryptGenRandom(nullptr, secret, 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+		sys::Random(secret, 32);
 		crypto_x25519_public_key(game, secret);
 		bool pin = !key.empty();
 		if (pin && !FromHex(key, pinned, 32)) return false;
@@ -179,7 +176,7 @@ inline bool ReadSecret(const std::wstring & path, uint8_t secret[32], bool make)
 		if (ok) return true;
 	}
 	if (!make) return false;
-	BCryptGenRandom(nullptr, secret, 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+	sys::Random(secret, 32);
 	FILE * f = _wfopen(path.c_str(), L"wb");
 	if (!f) return false;
 	bool ok = fwrite(secret, 1, 32, f) == 32;

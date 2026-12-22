@@ -26,7 +26,7 @@
 #include "../host/native.h"
 #include "../host/png.h"
 #include "apk.h"
-#include <bcrypt.h>
+#include "../host/posix/sys.h"
 #include "../host/vault.h"
 #include "../host/sdlkeys.h"
 #include "../host/icon.h"
@@ -39,17 +39,6 @@ namespace fs = std::filesystem;
 #define MOTHER_KEY ""
 #endif
 
-#ifdef _WIN32
-// (the newer look of the system's own boxes)
-#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' " \
-                        "processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
-#pragma comment(lib, "bcrypt.lib")
-#pragma comment(lib, "ws2_32.lib")
-#else
-#include <spawn.h>
-#include <fcntl.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #ifdef __APPLE__
 #include <dlfcn.h>
 #include <sys/xattr.h>
@@ -59,10 +48,6 @@ namespace fs = std::filesystem;
 #include <jni.h>
 #include <archive.h>
 #include <archive_entry.h>
-#endif
-extern char ** environ;
-#define _wcsicmp wcscasecmp
-#define _wcsnicmp wcsncasecmp
 #endif
 
 static SDL_Window * s_window;
@@ -151,7 +136,6 @@ void HostLog(const char * format, ...) {
 	SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, format, args);
 	va_end(args);
 }
-#ifndef _WIN32
 // and what host/posix/kernel.cpp asks of the game's host, which the launcher has not: its memory is the C library's
 extern "C" void * HostLowAlloc(void *, SIZE_T bytes, DWORD, DWORD) { return calloc(1, bytes); }
 BOOL KernelVirtualFree(void * address, SIZE_T, DWORD) { free(address); return TRUE; }
@@ -164,7 +148,6 @@ BOOL KernelHeapFree(HANDLE, DWORD, void * block) { free(block); return TRUE; }
 	va_end(args);
 	exit(1);
 }
-#endif
 
 #ifdef __ANDROID__
 // Calls of the launcher's activity (tools/android.py packs it: LauncherActivity.java), on any thread.
@@ -612,7 +595,7 @@ static const wchar_t * PackApp(const std::wstring & out) {
 		if (!apk::ReadAll(keyFile, kept) || kept.size() != secret.size()) return L"android.key, beside the launcher, is damaged. Delete it and try again. The app has to be uninstalled from your phone first.";
 		std::copy(kept.begin(), kept.end(), secret.begin());
 	} else {
-		if (BCryptGenRandom(nullptr, secret.data(), (ULONG)secret.size(), BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) return L"Could not make a key to sign the Android app with.";
+		sys::Random(secret.data(), secret.size());
 		FILE * f = apk::Open(keyFile, "wb");
 		bool ok = f && fwrite(secret.data(), 1, secret.size(), f) == secret.size();
 		if (f) ok = !fclose(f) && ok;
@@ -796,48 +779,12 @@ static const char * const RELEASE_FILE = "-macos.tar.gz", * const RELEASE_LAUNCH
 static const char * const RELEASE_FILE = "-linux.tar.gz", * const RELEASE_LAUNCHER = "launcher";
 #endif
 
-// A program of the system's, by its words, with no window of its own; waiting is called as it runs. What it ended with:
-// 127 where there is none. (Not SDL's: it says what a program with no window ended with on no system.)
-static int RunTool(std::vector<std::string> words, const std::function<void()> & waiting = nullptr) {
-#ifdef _WIN32
-	std::wstring line;
-	for (const std::string & word : words) line += (line.empty() ? L"\"" : L" \"") + Wide(word) + L"\"";
-	STARTUPINFOW si = { sizeof si };
-	PROCESS_INFORMATION pi;
-	if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return 127;
-	while (WaitForSingleObject(pi.hProcess, waiting ? 30 : INFINITE) == WAIT_TIMEOUT) waiting();
-	DWORD code = 1;
-	GetExitCodeProcess(pi.hProcess, &code);
-	CloseHandle(pi.hThread);
-	CloseHandle(pi.hProcess);
-	return (int)code;
-#else
-	std::vector<char *> argv;
-	for (std::string & word : words) argv.push_back(word.data());
-	argv.push_back(nullptr);
-	posix_spawn_file_actions_t actions;
-	posix_spawn_file_actions_init(&actions);
-	posix_spawn_file_actions_addopen(&actions, 1, "/dev/null", O_WRONLY, 0);
-	posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0);
-	pid_t pid;
-	int error = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
-	posix_spawn_file_actions_destroy(&actions);
-	if (error) return 127;
-	for (int status = 0;;) {
-		pid_t ended = waitpid(pid, &status, waiting ? WNOHANG : 0);
-		if (ended == pid) return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-		if (ended < 0 && errno != EINTR) return -1;
-		if (waiting) waiting(), SDL_Delay(30);
-	}
-#endif
-}
-
 // url's body as the file path, in no more than the seconds given, by the system's curl (which Windows has since 10), or
 // wget where there is none; waiting is called as it comes
 static bool Download(const std::string & url, const std::string & path, int seconds, const std::function<void()> & waiting = nullptr) {
 	const char * const agent = "Jet2 launcher/" JET2_VERSION;
-	int code = RunTool({ "curl", "-fsSL", "--connect-timeout", "8", "--max-time", std::to_string(seconds), "-A", agent, "-o", path, url }, waiting);
-	if (code == 127) code = RunTool({ "wget", "-q", "-T", "8", "-t", "1", "-U", agent, "-O", path, url }, waiting);
+	int code = sys::Run({ "curl", "-fsSL", "--connect-timeout", "8", "--max-time", std::to_string(seconds), "-A", agent, "-o", path, url }, waiting);
+	if (code == 127) code = sys::Run({ "wget", "-q", "-T", "8", "-t", "1", "-U", agent, "-O", path, url }, waiting);
 	return code == 0;
 }
 
@@ -975,7 +922,7 @@ static bool Update() {
 		note.Show(1);
 		ok = ok && (asset.digest.empty() || Sha256Of(archive) == asset.digest.substr(7));
 		ok = ok && fs::create_directories(into, error);
-		ok = ok && RunTool({ "tar", "-xf", TextOf(archive), "-C", TextOf(into) }, [&] { note.Show(1); }) == 0;
+		ok = ok && sys::Run({ "tar", "-xf", TextOf(archive), "-C", TextOf(into) }, [&] { note.Show(1); }) == 0;
 		if (fs::is_directory(into / "Jet2", error)) into /= "Jet2";   // (Windows' has its files in no folder)
 		ok = ok && fs::exists(into / RELEASE_LAUNCHER, error);
 		if (ok) {
@@ -991,7 +938,7 @@ static bool Update() {
 		return false;
 	}
 #ifdef __APPLE__
-	return RunTool({ "/usr/bin/open", "-n", TextOf(root / "Jet2.app") }) == 0;
+	return sys::Run({ "/usr/bin/open", "-n", TextOf(root / "Jet2.app") }) == 0;
 #else
 	return StartProgram(root / RELEASE_LAUNCHER);
 #endif
@@ -2488,7 +2435,7 @@ static bool Extract(const fs::path & archive, const fs::path & into, bool * link
 		std::error_code error;
 		fs::remove_all(into, error);
 		if (!fs::create_directories(into, error)) return false;
-		if (RunTool(tool) != 0) continue;
+		if (sys::Run(tool) != 0) continue;
 		bool fine = OnlyFiles(into);
 		if (links) *links = !fine;
 		return fine;
@@ -2811,7 +2758,7 @@ static bool LeaveTranslocation() {
 			CFURLGetFileSystemRepresentation(from, true, (UInt8 *)app, sizeof app);
 			CFRelease(from);
 			Unquarantine(fs::path(app).parent_path());
-			moved = RunTool({ "/usr/bin/open", "-n", app }) == 0;
+			moved = sys::Run({ "/usr/bin/open", "-n", app }) == 0;
 		}
 	}
 	CFRelease(bundle);

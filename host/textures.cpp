@@ -20,7 +20,7 @@
 #include "png.h"
 #include "skin.h"
 
-int HostWatchChanged(const void * data, SIZE_T bytes, uint32_t & seen);   // watch.cpp
+
 int HostSkinPictureOf(const uint8_t * data, size_t bytes, unsigned width, unsigned height, unsigned format);   // skins.cpp
 gpu::Texture * HostSkinTexture(int picture);
 
@@ -466,7 +466,7 @@ struct CacheHash {
 struct CacheEntry {
 	gpu::Texture * texture = nullptr;
 	uint64_t hash = 0;
-	uint32_t written = 0;   // the generation of its pages last seen (HostWatchChanged)
+	uint64_t seen = 0;      // HostHashBytes of what it was made of: many times faster than Hash, which names the files of hd
 	bool hd = false;        // drawn from a replacement in the hd folder
 	int skin = -1;          // character texture id (host/skins.cpp), or -1
 	unsigned checked = 0;
@@ -494,7 +494,7 @@ static void DropUnused() {
 void HostTextureTouched(size_t data) {
 	g_textureEpoch++;
 	for (auto & [key, entry] : s_cache)
-		if (key.data == data) entry.checked = 0, entry.written = ~0u;   // hashed again, written or not
+		if (key.data == data) entry.checked = 0;   // hashed again
 }
 
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
@@ -568,27 +568,24 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 		entry.checked = s_frame;
 		const uint8_t * data = (const uint8_t *)texture->Data;
 		UINT bytes = XTextureBytes(info);
-		// in watched memory with none of its pages written since it was last looked at, it is the same; the writes
-		// are taken before it is read, so one during the read is seen next time
-		int written = HostWatchChanged(data, bytes, entry.written);
-		if (!entry.texture || written != 0) {
-			if (IsBadReadPtr(data, bytes)) return false;
-			double start = HostSeconds();
-			uint64_t hash = Hash(data, bytes, info.format);
-			g_spent[SPENT_HASH] += HostSeconds() - start;
-			if (!entry.texture || hash != entry.hash) {
-				g_gpu->Release(entry.texture);
-				entry.texture = nullptr;
-				start = HostSeconds();
-				Dump(info, data, hash);
-				entry.hd = CreateReplacement(info, hash, entry.texture);
-				bool made = entry.hd || Create(info, data, entry);
-				g_spent[SPENT_CREATE] += HostSeconds() - start;
-				g_spentCount[SPENT_CREATE]++;
-				if (!made) return false;
-				entry.hash = hash;
-				entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
-			}
+		if (IsBadReadPtr(data, bytes)) return false;
+		double start = HostSeconds();
+		uint64_t seen = HostHashBytes(data, bytes);
+		uint64_t hash = entry.texture && seen == entry.seen ? entry.hash : Hash(data, bytes, info.format);
+		g_spent[SPENT_HASH] += HostSeconds() - start;
+		entry.seen = seen;
+		if (!entry.texture || hash != entry.hash) {
+			g_gpu->Release(entry.texture);
+			entry.texture = nullptr;
+			start = HostSeconds();
+			Dump(info, data, hash);
+			entry.hd = CreateReplacement(info, hash, entry.texture);
+			bool made = entry.hd || Create(info, data, entry);
+			g_spent[SPENT_CREATE] += HostSeconds() - start;
+			g_spentCount[SPENT_CREATE]++;
+			if (!made) return false;
+			entry.hash = hash;
+			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
 		}
 	}
 	if (!entry.texture) return false;

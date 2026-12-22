@@ -1,8 +1,5 @@
-// The DirectX Shader Compiler (dxc.h), by its library's own interface: Windows' <dxcapi.h>, or posix/dxcapi.h.
+// The DirectX Shader Compiler (dxc.h), by its library's own interface: posix/dxcapi.h.
 #include <windows.h>
-#ifdef _WIN32
-#include <objbase.h>
-#endif
 #include <dxcapi.h>
 #include <string.h>
 #include <SDL3/SDL.h>

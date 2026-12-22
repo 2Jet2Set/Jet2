@@ -25,12 +25,7 @@
 #include <thread>
 #include <chrono>
 #include <windows.h>
-#ifndef _WIN32
-#include <fcntl.h>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#endif
+#include "posix/sys.h"
 #include "netwire.h"
 
 #ifndef DISCORD_APP
@@ -79,86 +74,6 @@ std::string Unhex(const std::string & hex) {
 	return out;
 }
 
-// ---- the pipe ----
-#ifdef _WIN32
-HANDLE s_pipe = INVALID_HANDLE_VALUE;
-bool PipeIsOpen() { return s_pipe != INVALID_HANDLE_VALUE; }
-void PipeClose() {
-	if (PipeIsOpen()) CloseHandle(s_pipe);
-	s_pipe = INVALID_HANDLE_VALUE;
-}
-bool PipeOpen() {
-	for (int n = 0; n < 10 && !PipeIsOpen(); n++) {
-		char name[64];
-		snprintf(name, sizeof name, "\\\\.\\pipe\\discord-ipc-%d", n);
-		s_pipe = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-	}
-	return PipeIsOpen();
-}
-bool PipeWrite(const void * data, size_t size) {
-	DWORD done = 0;
-	return WriteFile(s_pipe, data, (DWORD)size, &done, nullptr) && done == size;
-}
-// What has come, up to size bytes: how many, 0 for none yet, -1 once the pipe is closed
-int PipeRead(void * data, size_t size) {
-	DWORD here = 0, done = 0;
-	if (!PeekNamedPipe(s_pipe, nullptr, 0, nullptr, &here, nullptr)) return -1;
-	if (!here) return 0;
-	if (!ReadFile(s_pipe, data, (DWORD)std::min<size_t>(size, here), &done, nullptr)) return -1;
-	return (int)done;
-}
-#else
-int s_pipe = -1;
-bool PipeIsOpen() { return s_pipe >= 0; }
-void PipeClose() {
-	if (PipeIsOpen()) close(s_pipe);
-	s_pipe = -1;
-}
-bool PipeOpen() {
-	// the temporary folder as Discord finds it, and on Linux where a Flatpak's or a Snap's Discord has it
-	const char * folder = nullptr;
-	for (const char * name : { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" })
-		if (!folder || !folder[0]) folder = getenv(name);
-	if (!folder || !folder[0]) folder = "/tmp";
-	for (const char * under : { "", "app/com.discordapp.Discord/", "snap.discord/" })
-		for (int n = 0; n < 10; n++) {
-			sockaddr_un address = {};
-			address.sun_family = AF_UNIX;
-			if (snprintf(address.sun_path, sizeof address.sun_path, "%s/%sdiscord-ipc-%d", folder, under, n) >= (int)sizeof address.sun_path) continue;
-			int s = socket(AF_UNIX, SOCK_STREAM, 0);
-			if (s < 0) return false;
-			if (connect(s, (sockaddr *)&address, sizeof address) != 0) { close(s); continue; }
-			fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
-#ifdef SO_NOSIGPIPE
-			int on = 1;
-			setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
-#endif
-			s_pipe = s;
-			return true;
-		}
-	return false;
-}
-bool PipeWrite(const void * data, size_t size) {
-	const char * at = (const char *)data;
-	for (int tries = 0; size && tries < 200; ) {
-#ifdef MSG_NOSIGNAL
-		ssize_t done = send(s_pipe, at, size, MSG_NOSIGNAL);
-#else
-		ssize_t done = send(s_pipe, at, size, 0);
-#endif
-		if (done > 0) at += done, size -= (size_t)done;
-		else if (done < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) tries++, std::this_thread::sleep_for(std::chrono::milliseconds(10));
-		else return false;
-	}
-	return size == 0;
-}
-int PipeRead(void * data, size_t size) {
-	ssize_t done = recv(s_pipe, data, size, 0);
-	if (done > 0) return (int)done;
-	return done < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) ? 0 : -1;
-}
-#endif
-
 // ---- the messages ----
 enum { OP_HANDSHAKE, OP_FRAME, OP_CLOSE, OP_PING, OP_PONG };
 
@@ -166,7 +81,7 @@ bool Tell(unsigned op, const std::string & json) {
 	std::string packet(8, 0);
 	unsigned words[2] = { op, (unsigned)json.size() };   // (little-endian, as every system the game is on is)
 	memcpy(&packet[0], words, 8);
-	return PipeWrite((packet + json).data(), 8 + json.size());
+	return sys::DiscordWrite((packet + json).data(), 8 + json.size());
 }
 
 // The value of a string of the JSON by its key, as far as the game needs one (a Join's secret, which is its own hex)
@@ -185,16 +100,16 @@ void Thread() {
 	unsigned nonce = 0;
 	long long pid = GetCurrentProcessId();
 	for (;;) {
-		if (!PipeIsOpen()) {
+		if (!sys::DiscordIsOpen()) {
 			in.clear(), sent.clear(), ready = false;
-			if (!PipeOpen() || !Tell(OP_HANDSHAKE, "{\"v\":1,\"client_id\":\"" + s_app + "\"}")) {
-				PipeClose();
+			if (!sys::DiscordOpen() || !Tell(OP_HANDSHAKE, "{\"v\":1,\"client_id\":\"" + s_app + "\"}")) {
+				sys::DiscordClose();
 				std::this_thread::sleep_for(std::chrono::seconds(10));
 				continue;
 			}
 		}
 		char data[4096];
-		int got = PipeRead(data, sizeof data);
+		int got = sys::DiscordRead(data, sizeof data);
 		bool ok = got >= 0;
 		if (got > 0) in.append(data, got);
 		while (ok && in.size() >= 8) {
@@ -235,7 +150,7 @@ void Thread() {
 			}
 		}
 		if (!ok) {
-			PipeClose();
+			sys::DiscordClose();
 			std::this_thread::sleep_for(std::chrono::seconds(10));
 		} else {
 			std::this_thread::sleep_for(std::chrono::milliseconds(250));

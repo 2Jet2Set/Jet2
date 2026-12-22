@@ -1,4 +1,4 @@
-// <dxcapi.h> for the systems that are not Windows: the part of the DirectX Shader Compiler's interface that the host
+// <dxcapi.h> for every system: the part of the DirectX Shader Compiler's interface that the host
 // uses (gpu_vulkan.cpp), as the compiler's library has it there (libdxcompiler.so).
 //
 // The interfaces are COM's as on Windows, a table of functions that begins with IUnknown's three, and each is named
@@ -8,6 +8,7 @@
 // is the system's, 32 bits a character, as windows.h's.
 #pragma once
 #include <windows.h>
+#undef __uuidof   // (mingw's macro: clang has the word)
 
 struct __declspec(uuid("00000000-0000-0000-C000-000000000046")) IUnknown;
 struct __declspec(uuid("8BA5FB08-5195-40e2-AC58-0D989C3A0102")) IDxcBlob;

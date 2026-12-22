@@ -65,10 +65,8 @@ const char * HostIniPath() {
 		} else {
 			GetModuleFileNameA(nullptr, path, MAX_PATH);
 			strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
-#ifndef _WIN32
 			// the path is for fopen, which takes the system's own
 			for (char * p = path; *p; p++) if (*p == '\\') *p = '/';
-#endif
 		}
 	}
 	return path;
@@ -80,7 +78,6 @@ static void ReadOptions() {
 	static bool read;
 	if (read) return;
 	read = true;
-	{ void HostLogAddressSpace(const char *); if (getenv("JSRF_TARGETLOG")) HostLogAddressSpace("at start"); }
 	FILE * file = fopen(IniPath(), "r");
 	char line[512];
 	int percent = -1;

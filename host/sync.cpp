@@ -16,7 +16,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#include <bcrypt.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

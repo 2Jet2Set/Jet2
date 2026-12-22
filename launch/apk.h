@@ -213,11 +213,7 @@ inline uint32_t Crc(const Bytes & data) {
 	return ~c;
 }
 inline FILE * Open(const std::filesystem::path & path, const char * mode) {
-#ifdef _WIN32
-	return _wfopen(path.c_str(), std::wstring(mode, mode + strlen(mode)).c_str());
-#else
-	return fopen(path.c_str(), mode);
-#endif
+	return fopen((const char *)path.u8string().c_str(), mode);
 }
 inline bool ReadAll(const std::filesystem::path & path, Bytes & out) {
 	std::error_code error;
@@ -236,11 +232,7 @@ inline bool Read(const File & file, Bytes & out) {
 	FILE * f = Open(file.from, "rb");
 	if (!f) return false;
 	out.resize((size_t)file.size);
-#ifdef _WIN32
-	bool ok = !_fseeki64(f, (long long)file.at, SEEK_SET);
-#else
 	bool ok = !fseeko(f, (off_t)file.at, SEEK_SET);
-#endif
 	ok = ok && fread(out.data(), 1, out.size(), f) == out.size();
 	fclose(f);
 	return ok;

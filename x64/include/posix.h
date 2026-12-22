@@ -24,6 +24,9 @@ typedef unsigned short wchar_t;
 #endif
 #include <ctype.h>
 #include <errno.h>
+#ifdef __MINGW32__   // (mingw-w64's, which the XDK's headers include)
+#include <excpt.h>
+#endif
 #include <limits.h>
 #include <locale.h>
 #include <malloc.h>
@@ -41,7 +44,6 @@ typedef unsigned short wchar_t;
 #elif defined(__aarch64__)
 #include <sse2neon.h>
 #include <sse_x86.h>
-#undef __int64   // sse2neon names MSVC's type, which clang -fms-extensions has as its own
 #define __rdtsc _rdtsc   // sse2neon's: the system counter
 #endif
 #ifdef __cplusplus
@@ -65,6 +67,9 @@ typedef unsigned short wchar_t;
 #undef htonl
 #undef ntohl
 #endif
+
+#undef __forceinline   // (mingw's macro: clang has the word)
+#undef __int64   // sse2neon and mingw-w64 name MSVC's type, which clang -fms-extensions has as its own
 
 typedef __SIZE_TYPE__ p32_size_t;
 

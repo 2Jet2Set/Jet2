@@ -21,10 +21,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#include <bcrypt.h>
-#ifndef _WIN32
-#include <sys/file.h>
-#endif
 #include <stdio.h>
 #include <math.h>
 #include <algorithm>
@@ -36,6 +32,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "posix/sys.h"
 #include "host.h"
 #include "video.h"
 #include "netwire.h"
@@ -167,16 +164,8 @@ bool OwnSecret(uint8_t secret[32]) {
 	static uint8_t second[32];
 	static int copy;   // 1: the first copy of the game here; 2: another
 	if (!copy) {
-#ifdef _WIN32
-		CreateMutexW(nullptr, FALSE, L"Jet2 online player");
-		copy = GetLastError() == ERROR_ALREADY_EXISTS ? 2 : 1;
-#else
-		// a lock on a file of the user's, held while the game runs, in place of Windows' named mutex
-		std::string lock = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp/") + "/jet2-online-player.lock";
-		int fd = open(lock.c_str(), O_RDWR | O_CREAT, 0600);
-		copy = fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) ? 2 : 1;
-#endif
-		if (copy == 2 && !getenv("JSRF_SAVE")) BCryptGenRandom(nullptr, second, 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+		copy = sys::FirstCopy("jet2-online-player") ? 1 : 2;
+		if (copy == 2 && !getenv("JSRF_SAVE")) sys::Random(second, 32);
 		else copy = 1;   // (a test's copies each have a save folder of their own)
 	}
 	if (copy == 2) { memcpy(secret, second, 32); return false; }
@@ -186,7 +175,7 @@ bool OwnSecret(uint8_t secret[32]) {
 		fclose(f);
 		if (ok) return true;
 	}
-	BCryptGenRandom(nullptr, secret, 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+	sys::Random(secret, 32);
 	if (FILE * f = _wfopen(path.c_str(), L"wb")) {
 		fwrite(secret, 1, 32, f);
 		fclose(f);
@@ -561,7 +550,7 @@ bool OpenSocket() {
 // Begins (or begins again) the connection: a new key for the session, and HELLO until the server answers
 void Begin() {
 	if (!OpenSocket()) { Fail("Could not open a network port."); return; }
-	BCryptGenRandom(nullptr, s_gameSecret, 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+	sys::Random(s_gameSecret, 32);
 	crypto_x25519_public_key(s_gamePublic, s_gameSecret);
 	s_link = Link();
 	s_welcomed = false;

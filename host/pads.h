@@ -4,9 +4,7 @@
 // button, B the right one, ...).
 #pragma once
 #include <windows.h>
-#ifndef _WIN32
 #include <winuser.h>   // the keys' numbers
-#endif
 #include <stdint.h>
 
 namespace pads {

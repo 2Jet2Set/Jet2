@@ -1,32 +1,21 @@
-// The functions of Windows' kernel that the game and the host call (posix/windows.h), on POSIX threads and files:
+// The functions of Windows' kernel that the game and the host call (posix/windows.h), for every system, Windows too:
 // handles, threads that can be suspended and resumed from outside, events and timers to wait for, calls queued for
 // a thread's next alertable wait, files with Windows' paths, and the clocks.
 //
 // A handle is a small number, an index into a table, as Windows' handles are small numbers: the game keeps some in
 // its 32-bit pointer fields, where a small number is kept as it is (p32.h).
 #include <windows.h>
-#include <dirent.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <pthread.h>
-#include <sched.h>
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <time.h>
-#include <unistd.h>
+#include <math.h>
+#include <string.h>
 #include <atomic>
 #include <new>
 #include <deque>
 #include <map>
 #include <string>
 #include <vector>
+#include "unixlike.h"
+#include "sys.h"
 #include "host.h"
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 
 extern "C" void * HostLowAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protect);   // memory.cpp
 
@@ -34,8 +23,7 @@ namespace {
 
 // ---- the lock of everything here, and suspension ---------------------------------------------------------------------
 //
-// SuspendThread stops another thread wherever it is, by a signal whose handler waits for the signal that resumes
-// it. A thread is never stopped while it holds a lock of the host's (this file's, the heap's): everything would wait
+// SuspendThread stops another thread wherever it is (sys::Stop). A thread is never stopped while it holds a lock of the host's (this file's, the heap's): everything would wait
 // for it, for good if the game never resumes it. Such a thread is marked (KernelCritical), and stops itself when it
 // lets the last lock go.
 
@@ -48,20 +36,15 @@ struct Object {
 
 struct Apc { PAPCFUNC routine; ULONG_PTR parameter; LPOVERLAPPED_COMPLETION_ROUTINE done; DWORD bytes; OVERLAPPED * overlapped; };
 
-struct Thread : Object {
+struct Thread : Object, sys::Stoppable {
 	Thread() : Object(THREAD) {}
-	pthread_t thread {};
 	DWORD id = 0;
 	LPTHREAD_START_ROUTINE routine = nullptr;
 	void * parameter = nullptr;
 	void * stack = nullptr;
 	DWORD exitCode = STILL_ACTIVE;
-	bool done = false, joined = false, ours = false;
+	bool joined = false, ours = false;
 	int priority = 0;
-	std::atomic<int> suspended { 0 };   // the count of SuspendThread
-	std::atomic<int> critical { 0 };    // locks of the host's held
-	std::atomic<bool> pending { false };   // asked to stop while it held one
-	std::atomic<bool> parked { false };
 	std::deque<Apc> calls;   // for its next alertable wait
 	DWORD lastError = 0;
 };
@@ -74,14 +57,12 @@ __attribute__((constructor(101))) static void Home() {
 		if (chdir(home)) {}
 }
 
-// (Android's runtime keeps SIGUSR1 for itself, blocked in every thread it starts; SIGRTMIN is past the C library's own)
-#define SIGNAL_SUSPEND (SIGRTMIN + 6)
-#define SIGNAL_RESUME (SIGRTMIN + 7)
-#else
-const int SIGNAL_SUSPEND = SIGUSR1, SIGNAL_RESUME = SIGUSR2;
 #endif
-pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
-pthread_cond_t s_changed;   // anything that can be waited for changed
+sys::Lock s_lock;
+sys::Condition & Changed() {   // anything that can be waited for changed
+	static sys::Condition changed;
+	return changed;
+}
 std::vector<Object *> s_handles;   // a handle is 4 * (index + 1)
 std::vector<Thread *> s_ended;     // threads to join, and their stacks to free
 std::atomic<DWORD> s_nextThreadId { 1000 };
@@ -91,74 +72,29 @@ Thread * Self() {
 	if (!t_self) {   // a thread the host did not start here: the first, or a library's
 		// from the C library's heap: the program's own (crt.cpp) asks who the thread is before it allocates
 		Thread * thread = new (KernelHeapAlloc(nullptr, HEAP_ZERO_MEMORY, sizeof(Thread))) Thread;
-		thread->thread = pthread_self();
+		sys::ThisThread(thread);
 		thread->id = s_nextThreadId++;
 		t_self = thread;
 	}
 	return t_self;
 }
 
-void Park(Thread * self) {
-	// the resuming signal is blocked but while it is waited for, so it is not lost between the test and the wait
-	sigset_t resume, old, waiting;
-	sigemptyset(&resume);
-	sigaddset(&resume, SIGNAL_RESUME);
-	pthread_sigmask(SIG_BLOCK, &resume, &old);
-	waiting = old;
-	sigdelset(&waiting, SIGNAL_RESUME);
-	self->parked = true;
-	while (self->suspended > 0) sigsuspend(&waiting);
-	self->parked = false;
-	pthread_sigmask(SIG_SETMASK, &old, nullptr);
-}
-
-void OnSuspend(int) {
-	int error = errno;
-	Thread * self = t_self;
-	if (self && self->suspended > 0) {
-		if (self->critical > 0) self->pending = true;
-		else Park(self);
-	}
-	errno = error;
-}
-
-void OnResume(int) {}
-
 void Enter(Thread * self) { self->critical++; }
 void Leave(Thread * self) {
-	if (--self->critical == 0 && self->pending.exchange(false) && self->suspended > 0) Park(self);
+	if (--self->critical == 0 && self->pending.exchange(false) && self->suspended > 0) sys::Park(self);
 }
 
 struct Locked {
 	Thread * self;
 	Locked() : self(Self()) {
 		Enter(self);
-		pthread_mutex_lock(&s_lock);
+		s_lock.Take();
 	}
 	~Locked() {
-		pthread_mutex_unlock(&s_lock);
+		s_lock.Give();
 		Leave(self);
 	}
 };
-
-struct Start {
-	Start() {
-		pthread_condattr_t attributes;
-		pthread_condattr_init(&attributes);
-#ifndef __APPLE__
-		pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
-#endif
-		pthread_cond_init(&s_changed, &attributes);
-		struct sigaction action = {};
-		sigfillset(&action.sa_mask);
-		action.sa_flags = SA_RESTART;
-		action.sa_handler = OnSuspend;
-		sigaction(SIGNAL_SUSPEND, &action, nullptr);
-		action.sa_handler = OnResume;
-		sigaction(SIGNAL_RESUME, &action, nullptr);
-	}
-};
-void Started() { static Start start; }
 
 // ---- handles ---------------------------------------------------------------------------------------------------------
 
@@ -193,7 +129,7 @@ struct Event : Object {
 struct Timer : Object {
 	Timer() : Object(TIMER) {}
 	bool set = false;
-	uint64_t due = 0;   // nanoseconds of the monotonic clock
+	uint64_t due = 0;   // of sys::Nanoseconds
 };
 
 struct File : Object {
@@ -211,28 +147,7 @@ struct Listing : Object {
 	size_t next = 0;
 };
 
-uint64_t Nanoseconds() {
-	timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	return (uint64_t)now.tv_sec * 1000000000ull + now.tv_nsec;
-}
-
-// Waits for s_changed, at most until a time of the monotonic clock (0: for good). With the lock.
-void WaitChanged(uint64_t until) {
-	if (!until) {
-		pthread_cond_wait(&s_changed, &s_lock);
-		return;
-	}
-#ifdef __APPLE__
-	uint64_t now = Nanoseconds();
-	timespec span = { 0, 0 };
-	if (until > now) span = { (time_t)((until - now) / 1000000000ull), (long)((until - now) % 1000000000ull) };
-	pthread_cond_timedwait_relative_np(&s_changed, &s_lock, &span);
-#else
-	timespec at = { (time_t)(until / 1000000000ull), (long)(until % 1000000000ull) };
-	pthread_cond_timedwait(&s_changed, &s_lock, &at);
-#endif
-}
+using sys::Nanoseconds;
 
 void Release(Object * object) {   // with the lock
 	if (--object->references > 0) return;
@@ -252,6 +167,7 @@ std::string Utf8(const wchar_t * wide) {
 	std::string out;
 	for (; *wide; wide++) {
 		uint32_t c = (uint32_t)*wide;
+		if (sizeof(wchar_t) == 2 && c >= 0xD800 && c < 0xDC00 && wide[1]) c = 0x10000 + ((c & 0x3FF) << 10 | (*++wide & 0x3FF));
 		if (c == '\\') c = '/';
 		if (c < 0x80) out += (char)c;
 		else if (c < 0x800) out += (char)(0xC0 | c >> 6), out += (char)(0x80 | (c & 0x3F));
@@ -270,15 +186,16 @@ std::wstring Wide(const char * text, bool backslashes) {
 		if (more) c &= 0x3F >> more;
 		for (; more && (*s & 0xC0) == 0x80; more--) c = c << 6 | (*s++ & 0x3F);
 		if (backslashes && c == '/') c = '\\';
+		if (sizeof(wchar_t) == 2 && c >= 0x10000) out += (wchar_t)(0xD800 | (c - 0x10000) >> 10), c = 0xDC00 | (c & 0x3FF);
 		out += (wchar_t)c;
 	}
 	return out;
 }
 
 // A folder's names by their lower case, read again when the folder changed.
-struct Folder { timespec changed; std::map<std::string, std::string> names; };
+struct Folder { time_t seconds; long nanoseconds; std::map<std::string, std::string> names; };
 std::map<std::string, Folder> * s_folders;
-pthread_mutex_t s_foldersLock = PTHREAD_MUTEX_INITIALIZER;
+sys::Lock s_foldersLock;
 
 std::string Lower(const std::string & s) {
 	std::string out = s;
@@ -290,16 +207,18 @@ std::string Lower(const std::string & s) {
 std::string InFolder(const std::string & folder, const std::string & name) {
 	struct stat status;
 	if (stat(folder.empty() ? "." : folder.c_str(), &status)) return name;
-	pthread_mutex_lock(&s_foldersLock);
+	s_foldersLock.Take();
 	if (!s_folders) s_folders = new std::map<std::string, Folder>;
 	Folder & known = (*s_folders)[folder];
-#ifdef __APPLE__
-	timespec changed = status.st_mtimespec;
+#if defined(__APPLE__)
+	const long nanoseconds = status.st_mtimespec.tv_nsec;
+#elif defined(_WIN32)
+	const long nanoseconds = 0;
 #else
-	timespec changed = status.st_mtim;
+	const long nanoseconds = status.st_mtim.tv_nsec;
 #endif
-	if (known.changed.tv_sec != changed.tv_sec || known.changed.tv_nsec != changed.tv_nsec || known.names.empty()) {
-		known.changed = changed;
+	if (known.seconds != status.st_mtime || known.nanoseconds != nanoseconds || known.names.empty()) {
+		known.seconds = status.st_mtime, known.nanoseconds = nanoseconds;
 		known.names.clear();
 		if (DIR * dir = opendir(folder.empty() ? "." : folder.c_str())) {
 			while (dirent * entry = readdir(dir)) known.names[Lower(entry->d_name)] = entry->d_name;
@@ -308,7 +227,7 @@ std::string InFolder(const std::string & folder, const std::string & name) {
 	}
 	auto found = known.names.find(Lower(name));
 	std::string out = found == known.names.end() ? name : found->second;
-	pthread_mutex_unlock(&s_foldersLock);
+	s_foldersLock.Give();
 	return out;
 }
 
@@ -520,7 +439,8 @@ std::string Format(const char * format) {
 void * ThreadMain(void * data) {
 	Thread * self = (Thread *)data;
 	t_self = self;
-	if (self->suspended > 0) Park(self);   // created suspended
+	sys::ThisThread(self);
+	if (self->suspended > 0) sys::Park(self);   // created suspended
 	DWORD code = self->routine(self->parameter);
 	ExitThread(code);
 	return nullptr;
@@ -537,24 +457,9 @@ void RunCalls(Thread * self, std::deque<Apc> & calls) {
 
 std::string HostNativePath(const wchar_t * name) { return Native(name); }
 
-// Where the program's file really is, as the system writes a path: to run it again, to read it, for the libraries
-// beside it. On a Mac that is inside Jet2.app, which GetModuleFileName leaves out.
-std::string HostRealExecutable() {
-	char path[4096] = "";
-#ifdef __APPLE__
-	uint32_t room = sizeof path;
-	_NSGetExecutablePath(path, &room);
-	char real[4096];
-	if (realpath(path, real)) strcpy(path, real);
-#elif !defined(__ANDROID__)
-	ssize_t got = readlink("/proc/self/exe", path, sizeof path - 1);
-	path[got < 0 ? 0 : got] = 0;
-#endif
-	return path;
-}
+std::string HostRealExecutable() { return sys::Executable(); }
 
-
-FILE * _wfopen(const wchar_t * name, const wchar_t * mode) {
+FILE * HostOpen(const wchar_t * name, const wchar_t * mode) {
 	char narrow[8] = "";
 	for (int i = 0; i < 7 && mode[i]; i++) narrow[i] = (char)mode[i];
 #ifdef __ANDROID__
@@ -574,6 +479,34 @@ extern "C" void KernelCritical(int change) {
 	Thread * self = Self();
 	if (change > 0) Enter(self);
 	else Leave(self);
+}
+
+// For the watchdog's report (log.cpp)
+int KernelFrames(void * handle, void ** frames, int most) {
+	Thread * thread;
+	{
+		Locked locked;
+		thread = FindKind<Thread>(handle, Object::THREAD);
+		if (!thread || thread->done || thread == locked.self) return 0;
+		thread->references++;
+	}
+	int count = sys::Frames(thread, frames, most);
+	Locked locked;
+	Release(thread);
+	return count;
+}
+void KernelOtherThreads(void (*each)(void * thread, unsigned id, int suspended)) {
+	struct Seen { HANDLE handle; unsigned id; int suspended; };
+	std::vector<Seen> seen;
+	{
+		Locked locked;
+		for (size_t i = 0; i < s_handles.size(); i++)
+			if (s_handles[i] && s_handles[i]->kind == Object::THREAD) {
+				Thread * thread = (Thread *)s_handles[i];
+				if (thread != locked.self && !thread->done) seen.push_back({ (HANDLE)(uintptr_t)((i + 1) * 4), thread->id, thread->suspended });
+			}
+	}
+	for (Seen & one : seen) each(one.handle, one.id, one.suspended);
 }
 
 extern "C" {
@@ -605,7 +538,6 @@ void SetLastError(DWORD error) { Self()->lastError = error; }
 
 // A thread's stack is the arena's (memory.cpp): the game keeps pointers to what is on its stacks.
 HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE routine, void * parameter, DWORD flags, DWORD * id) {
-	Started();
 	const size_t STACK_BYTES = 1 << 20;
 	std::vector<Thread *> ended;
 	{
@@ -613,7 +545,7 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 		ended.swap(s_ended);
 	}
 	for (Thread * thread : ended) {
-		pthread_join(thread->thread, nullptr);
+		sys::JoinThread(thread);
 		KernelVirtualFree(thread->stack, 0, MEM_RELEASE);
 		Locked locked;
 		thread->joined = true;
@@ -627,17 +559,13 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 	thread->suspended = flags & CREATE_SUSPENDED ? 1 : 0;
 	thread->stack = HostLowAlloc(nullptr, STACK_BYTES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 	if (!thread->stack) HostFatal("no room in the arena for a thread's stack");
-	pthread_attr_t attributes;
-	pthread_attr_init(&attributes);
-	pthread_attr_setstack(&attributes, thread->stack, STACK_BYTES);
 	HANDLE handle;
 	{
 		Locked locked;
 		handle = NewHandle(thread);
 	}
 	if (id) *id = thread->id;
-	if (pthread_create(&thread->thread, &attributes, ThreadMain, thread)) HostFatal("a thread could not be started (%d)", errno);
-	pthread_attr_destroy(&attributes);
+	if (!sys::StartThread(thread, ThreadMain, thread, thread->stack, STACK_BYTES)) HostFatal("a thread could not be started (%d)", errno);
 	return handle;
 }
 
@@ -648,9 +576,9 @@ void ExitThread(DWORD code) {
 		self->exitCode = code;
 		self->done = true;
 		if (self->ours) s_ended.push_back(self);
-		pthread_cond_broadcast(&s_changed);
+		Changed().WakeAll();
 	}
-	pthread_exit(nullptr);
+	sys::EndThread();
 }
 
 BOOL GetExitCodeThread(HANDLE handle, DWORD * code) {
@@ -673,7 +601,6 @@ DWORD GetThreadId(HANDLE handle) {
 }
 
 DWORD SuspendThread(HANDLE handle) {
-	Started();
 	Thread * self = Self();
 	Thread * thread;
 	int before;
@@ -685,11 +612,9 @@ DWORD SuspendThread(HANDLE handle) {
 		thread->references++;
 	}
 	if (thread == self) {
-		Park(self);
+		sys::Park(self);
 	} else if (before == 0) {
-		// until it has stopped: what the caller does next counts on it
-		pthread_kill(thread->thread, SIGNAL_SUSPEND);
-		while (!thread->parked && !thread->done && thread->suspended > 0) sched_yield();
+		sys::Stop(thread);   // (what the caller does next counts on it)
 	}
 	Locked locked;
 	Release(thread);
@@ -697,19 +622,18 @@ DWORD SuspendThread(HANDLE handle) {
 }
 
 DWORD ResumeThread(HANDLE handle) {
-	Started();
 	Locked locked;
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
 	if (!thread) return (DWORD)-1;
 	int before = thread->suspended;
-	if (before > 0 && --thread->suspended == 0 && !thread->done) pthread_kill(thread->thread, SIGNAL_RESUME);
+	if (before > 0 && --thread->suspended == 0 && !thread->done) sys::Go(thread);
 	return (DWORD)before;
 }
 
 BOOL SetThreadPriority(HANDLE handle, int priority) {
 	Locked locked;
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
-	if (thread) thread->priority = priority;
+	if (thread) thread->priority = priority, sys::Priority(thread, priority);
 	return thread != nullptr;
 }
 
@@ -733,14 +657,13 @@ DWORD QueueUserAPC(PAPCFUNC routine, HANDLE handle, ULONG_PTR parameter) {
 	Thread * thread = FindKind<Thread>(handle, Object::THREAD);
 	if (!thread || thread->done) return 0;
 	thread->calls.push_back({ routine, parameter, nullptr, 0, nullptr });
-	pthread_cond_broadcast(&s_changed);
+	Changed().WakeAll();
 	return 1;
 }
 
 // ---- waits -------------------------------------------------------------------------------------------------------------
 
 HANDLE CreateEventA(SECURITY_ATTRIBUTES *, BOOL manual, BOOL signaled, const char *) {
-	Started();
 	Event * event = new Event;
 	event->manual = manual != 0;
 	event->signaled = signaled != 0;
@@ -757,7 +680,7 @@ BOOL SetEvent(HANDLE handle) {
 	Event * event = FindKind<Event>(handle, Object::EVENT);
 	if (!event) return FALSE;
 	event->signaled = true;
-	pthread_cond_broadcast(&s_changed);
+	Changed().WakeAll();
 	return TRUE;
 }
 
@@ -770,7 +693,6 @@ BOOL ResetEvent(HANDLE handle) {
 }
 
 HANDLE CreateWaitableTimerExW(SECURITY_ATTRIBUTES *, const wchar_t *, DWORD, DWORD) {
-	Started();
 	Locked locked;
 	return NewHandle(new Timer);
 }
@@ -782,12 +704,11 @@ BOOL SetWaitableTimer(HANDLE handle, const LARGE_INTEGER * due, LONG, void *, vo
 	if (!timer) return FALSE;
 	timer->set = true;
 	timer->due = Nanoseconds() + (due->QuadPart < 0 ? (uint64_t)-due->QuadPart * 100 : 0);
-	pthread_cond_broadcast(&s_changed);
+	Changed().WakeAll();
 	return TRUE;
 }
 
 DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DWORD milliseconds, BOOL alertable) {
-	Started();
 	Thread * self = Self();
 	uint64_t deadline = milliseconds == INFINITE ? 0 : Nanoseconds() + (uint64_t)milliseconds * 1000000ull;
 	std::deque<Apc> calls;
@@ -836,7 +757,7 @@ DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DW
 				result = WAIT_TIMEOUT;
 				break;
 			}
-			WaitChanged(next);
+			Changed().Wait(s_lock, next);
 		}
 	}
 	if (result == WAIT_IO_COMPLETION) RunCalls(self, calls);
@@ -856,87 +777,51 @@ DWORD SleepEx(DWORD milliseconds, BOOL alertable) {
 		DWORD result = WaitForMultipleObjectsEx(0, nullptr, FALSE, milliseconds, TRUE);
 		return result == WAIT_IO_COMPLETION ? WAIT_IO_COMPLETION : 0;
 	}
-	if (!milliseconds) {
-		sched_yield();
-		return 0;
-	}
-	timespec span = { (time_t)(milliseconds / 1000), (long)(milliseconds % 1000) * 1000000 };
-	while (nanosleep(&span, &span) && errno == EINTR) {}
+	sys::Rest((uint64_t)milliseconds * 1000000ull);
 	return 0;
 }
 void Sleep(DWORD milliseconds) { SleepEx(milliseconds, FALSE); }
-BOOL SwitchToThread(void) { sched_yield(); return TRUE; }
+BOOL SwitchToThread(void) { sys::Rest(0); return TRUE; }
 
-// A critical section's lock is made when it is first used: the game has some it never initializes.
-static pthread_mutex_t * LockOf(void ** slot, bool recursive) {
-	void * lock = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
-	if (lock) return (pthread_mutex_t *)lock;
-	pthread_mutex_t * made = (pthread_mutex_t *)KernelHeapAlloc(nullptr, HEAP_ZERO_MEMORY, sizeof(pthread_mutex_t));
-	pthread_mutexattr_t attributes;
-	pthread_mutexattr_init(&attributes);
-	if (recursive) pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE);
-	pthread_mutex_init(made, &attributes);
-	void * expected = nullptr;
-	if (!__atomic_compare_exchange_n(slot, &expected, (void *)made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-		pthread_mutex_destroy(made);
-		KernelHeapFree(nullptr, 0, made);
-		return (pthread_mutex_t *)expected;
-	}
-	return made;
+// A lock or condition is made when it is first used: the game has critical sections it never initializes
 }
+template <class T> static T & Made(void ** slot) {
+	void * have = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+	if (have) return *(T *)have;
+	T * made = new (KernelHeapAlloc(nullptr, HEAP_ZERO_MEMORY, sizeof(T))) T;
+	if (__atomic_compare_exchange_n(slot, &have, (void *)made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return *made;
+	made->~T();
+	KernelHeapFree(nullptr, 0, made);
+	return *(T *)have;
+}
+static sys::RecursiveLock & Of(CRITICAL_SECTION * section) { return Made<sys::RecursiveLock>(&section->lock); }
+static sys::Lock & Of(SRWLOCK * lock) { return Made<sys::Lock>(&lock->lock); }
+static sys::Condition & Of(CONDITION_VARIABLE * variable) { return Made<sys::Condition>(&variable->condition); }
+extern "C" {
 
 void InitializeCriticalSection(CRITICAL_SECTION * section) {
 	section->lock = nullptr;
-	LockOf(&section->lock, true);
+	Of(section);
 }
-void EnterCriticalSection(CRITICAL_SECTION * section) { pthread_mutex_lock(LockOf(&section->lock, true)); }
-void LeaveCriticalSection(CRITICAL_SECTION * section) { pthread_mutex_unlock(LockOf(&section->lock, true)); }
+void EnterCriticalSection(CRITICAL_SECTION * section) { Of(section).Take(); }
+void LeaveCriticalSection(CRITICAL_SECTION * section) { Of(section).Give(); }
 void DeleteCriticalSection(CRITICAL_SECTION * section) {
 	if (!section->lock) return;
-	pthread_mutex_destroy((pthread_mutex_t *)section->lock);
+	Of(section).~RecursiveLock();
 	KernelHeapFree(nullptr, 0, section->lock);
 	section->lock = nullptr;
 }
 
-void AcquireSRWLockExclusive(SRWLOCK * lock) { pthread_mutex_lock(LockOf(&lock->lock, false)); }
-void ReleaseSRWLockExclusive(SRWLOCK * lock) { pthread_mutex_unlock(LockOf(&lock->lock, false)); }
+void AcquireSRWLockExclusive(SRWLOCK * lock) { Of(lock).Take(); }
+void ReleaseSRWLockExclusive(SRWLOCK * lock) { Of(lock).Give(); }
 void AcquireSRWLockShared(SRWLOCK * lock) { AcquireSRWLockExclusive(lock); }
 void ReleaseSRWLockShared(SRWLOCK * lock) { ReleaseSRWLockExclusive(lock); }
 
-static pthread_cond_t * ConditionOf(CONDITION_VARIABLE * variable) {
-	void * condition = __atomic_load_n(&variable->condition, __ATOMIC_ACQUIRE);
-	if (condition) return (pthread_cond_t *)condition;
-	pthread_cond_t * made = (pthread_cond_t *)KernelHeapAlloc(nullptr, HEAP_ZERO_MEMORY, sizeof(pthread_cond_t));
-	pthread_condattr_t attributes;
-	pthread_condattr_init(&attributes);
-#ifndef __APPLE__
-	pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
-#endif
-	pthread_cond_init(made, &attributes);
-	void * expected = nullptr;
-	if (!__atomic_compare_exchange_n(&variable->condition, &expected, (void *)made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-		pthread_cond_destroy(made);
-		KernelHeapFree(nullptr, 0, made);
-		return (pthread_cond_t *)expected;
-	}
-	return made;
-}
-
 BOOL SleepConditionVariableSRW(CONDITION_VARIABLE * variable, SRWLOCK * lock, DWORD milliseconds, ULONG) {
-	pthread_cond_t * condition = ConditionOf(variable);
-	pthread_mutex_t * mutex = LockOf(&lock->lock, false);
-	if (milliseconds == INFINITE) return pthread_cond_wait(condition, mutex) == 0;
-#ifdef __APPLE__
-	timespec span = { (time_t)(milliseconds / 1000), (long)(milliseconds % 1000) * 1000000 };
-	return pthread_cond_timedwait_relative_np(condition, mutex, &span) == 0;
-#else
-	uint64_t until = Nanoseconds() + (uint64_t)milliseconds * 1000000ull;
-	timespec at = { (time_t)(until / 1000000000ull), (long)(until % 1000000000ull) };
-	return pthread_cond_timedwait(condition, mutex, &at) == 0;
-#endif
+	return Of(variable).Wait(Of(lock), milliseconds == INFINITE ? 0 : Nanoseconds() + (uint64_t)milliseconds * 1000000ull);
 }
-void WakeConditionVariable(CONDITION_VARIABLE * variable) { pthread_cond_signal(ConditionOf(variable)); }
-void WakeAllConditionVariable(CONDITION_VARIABLE * variable) { pthread_cond_broadcast(ConditionOf(variable)); }
+void WakeConditionVariable(CONDITION_VARIABLE * variable) { Of(variable).WakeOne(); }
+void WakeAllConditionVariable(CONDITION_VARIABLE * variable) { Of(variable).WakeAll(); }
 
 // ---- time --------------------------------------------------------------------------------------------------------------
 
@@ -955,7 +840,8 @@ void GetLocalTime(SYSTEMTIME * out) {
 	timeval now;
 	gettimeofday(&now, nullptr);
 	tm local;
-	localtime_r(&now.tv_sec, &local);
+	const time_t seconds = now.tv_sec;
+	localtime_r(&seconds, &local);
 	*out = { (WORD)(local.tm_year + 1900), (WORD)(local.tm_mon + 1), (WORD)local.tm_wday, (WORD)local.tm_mday, (WORD)local.tm_hour,
 	         (WORD)local.tm_min, (WORD)local.tm_sec, (WORD)(now.tv_usec / 1000) };
 }
@@ -995,7 +881,7 @@ HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTE
 		case OPEN_ALWAYS: flags |= O_CREAT; break;
 		case TRUNCATE_EXISTING: flags |= O_TRUNC; break;
 	}
-	int fd = open(path.c_str(), flags | O_CLOEXEC, 0644);
+	int fd = open(path.c_str(), flags | O_BINARY | O_CLOEXEC, 0644);
 	struct stat status;
 	if (fd >= 0 && !fstat(fd, &status) && S_ISDIR(status.st_mode)) {
 		close(fd);
@@ -1258,12 +1144,12 @@ BOOL DeleteFileW(const wchar_t * name) {
 }
 
 BOOL CopyFileW(const wchar_t * from, const wchar_t * to, BOOL failIfExists) {
-	int in = open(Native(from).c_str(), O_RDONLY | O_CLOEXEC);
+	int in = open(Native(from).c_str(), O_RDONLY | O_BINARY | O_CLOEXEC);
 	if (in < 0) {
 		SetLastError(ErrorOf(errno));
 		return FALSE;
 	}
-	int out = open(Native(to).c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | (failIfExists ? O_EXCL : 0), 0644);
+	int out = open(Native(to).c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_BINARY | O_CLOEXEC | (failIfExists ? O_EXCL : 0), 0644);
 	if (out < 0) {
 		SetLastError(ErrorOf(errno));
 		close(in);
@@ -1354,10 +1240,15 @@ BOOL FindClose(HANDLE handle) { return CloseHandle(handle); }
 
 DWORD GetModuleFileNameA(HMODULE, char * name, DWORD size) {
 	char path[4096] = "";
-#ifdef __APPLE__
+#ifdef __ANDROID__
+	// the app's own folder of the shared storage, as if the program were in it: the activity sets it before it loads the
+	// program (Jet2Activity.java)
+	const char * home = getenv("JET2_HOME");
+	snprintf(path, sizeof path, "%s/Jet2", home ? home : "/data/local/tmp");
+#else
 	// A Mac's game and launcher are Jet2.app's programs (Jet2.app/Contents/MacOS), and everything that is the player's
-	// (the disc's files, the settings, the saves, the logs) is beside Jet2.app, as it is beside Jet2.exe on Windows:
-	// the program's path is given as if it were there too, since its folder is what every caller wants of it
+	// (the disc's files, the settings, the saves, the logs) is beside Jet2.app: the program's path is given as if it
+	// were there too, since its folder is what every caller wants of it
 	snprintf(path, sizeof path, "%s", HostRealExecutable().c_str());
 	if (char * inside = strstr(path, ".app/Contents/MacOS/")) {
 		if (!strchr(inside + 20, '/')) {
@@ -1366,14 +1257,6 @@ DWORD GetModuleFileNameA(HMODULE, char * name, DWORD size) {
 			memmove(app, inside + 20, strlen(inside + 20) + 1);
 		}
 	}
-#elif defined(__ANDROID__)
-	// the app's own folder of the shared storage, as if the program were in it: the activity sets it before it loads the
-	// program (Jet2Activity.java)
-	const char * home = getenv("JET2_HOME");
-	snprintf(path, sizeof path, "%s/Jet2", home ? home : "/data/local/tmp");
-#else
-	ssize_t got = readlink("/proc/self/exe", path, sizeof path - 1);
-	path[got < 0 ? 0 : got] = 0;
 #endif
 	for (char * p = path; *p; p++) if (*p == '/') *p = '\\';
 	snprintf(name, size, "%s", path);
@@ -1391,6 +1274,7 @@ DWORD GetModuleFileNameW(HMODULE module, wchar_t * name, DWORD size) {
 
 DWORD GetTempPathW(DWORD size, wchar_t * path) {
 	const char * folder = getenv("TMPDIR");
+	if (!folder) folder = getenv("TEMP");
 	std::wstring wide = Wide(folder ? folder : "/tmp", true);
 	if (wide.empty() || wide.back() != L'\\') wide += L'\\';
 	wcsncpy(path, wide.c_str(), size - 1);
@@ -1493,9 +1377,11 @@ int game_sprintf(char * out, const char * format, ...) {
 struct game_ldiv_t { int quot, rem; };
 struct game_ldiv_t game_ldiv(int numerator, int denominator) { return { numerator / denominator, numerator % denominator }; }
 
+#ifndef _WIN32   // (its C library has it)
 char * _gcvt(double value, int digits, char * text) {
 	sprintf(text, "%.*g", digits, value);
 	return text;
 }
+#endif
 
 }

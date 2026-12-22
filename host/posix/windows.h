@@ -1,10 +1,10 @@
-// <windows.h> for the systems that are not Windows: the types, constants and functions of Windows that the game and
-// the host's shared units use, declared here and defined in host/posix (kernel.cpp, memory.cpp) on what every other
-// system has, POSIX threads and files.
+// <windows.h> for every system, Windows too: the types, constants and functions of Windows that the game and
+// the host's shared units use, declared here and defined in host/posix (kernel.cpp, memory.cpp) over
+// posix/sys.h.
 //
 // The game was written for the Xbox's own cut of these functions and calls them by their names; the host's units
 // call them too. The widths are Windows': a DWORD and a LONG are 32 bits, which a long of these systems is not. A
-// wide character is the system's here (32 bits), since the host's wide strings are paths and nothing else: a path
+// wide character is the system's here (32 bits, on Windows 16), since the host's wide strings are paths and nothing else: a path
 // goes in and out with backslashes, as the host's units write them, and is the system's own inside.
 #pragma once
 #include <stdarg.h>
@@ -125,6 +125,7 @@ typedef DWORD COLORREF;
 #define FILE_ATTRIBUTE_DIRECTORY 0x10
 #define FILE_ATTRIBUTE_ARCHIVE 0x20
 #define FILE_ATTRIBUTE_NORMAL 0x80
+#define FILE_ATTRIBUTE_REPARSE_POINT 0x400
 #define FILE_FLAG_WRITE_THROUGH 0x80000000u
 #define FILE_FLAG_OVERLAPPED 0x40000000u
 #define FILE_FLAG_NO_BUFFERING 0x20000000u
@@ -143,12 +144,10 @@ typedef DWORD COLORREF;
 #define MEM_RELEASE 0x8000
 #define MEM_FREE 0x10000
 #define MEM_TOP_DOWN 0x100000
-#define MEM_WRITE_WATCH 0x200000
 #define PAGE_NOACCESS 0x01
 #define PAGE_READONLY 0x02
 #define PAGE_READWRITE 0x04
 #define PAGE_EXECUTE_READWRITE 0x40
-#define WRITE_WATCH_FLAG_RESET 1
 #define HEAP_ZERO_MEMORY 8
 
 // threads
@@ -253,6 +252,16 @@ typedef struct tagBITMAPINFOHEADER {
 } BITMAPINFOHEADER;
 #define BI_RGB 0
 
+// (names of the host's own: Windows' C++ library calls these by Windows')
+#define AcquireSRWLockExclusive KernelAcquireSRWLockExclusive
+#define ReleaseSRWLockExclusive KernelReleaseSRWLockExclusive
+#define AcquireSRWLockShared KernelAcquireSRWLockShared
+#define ReleaseSRWLockShared KernelReleaseSRWLockShared
+#define SleepConditionVariableSRW KernelSleepConditionVariableSRW
+#define WakeConditionVariable KernelWakeConditionVariable
+#define WakeAllConditionVariable KernelWakeAllConditionVariable
+#define GetSystemTimeAsFileTime KernelGetSystemTimeAsFileTime
+
 typedef DWORD (* LPTHREAD_START_ROUTINE)(void * parameter);
 typedef LPTHREAD_START_ROUTINE PTHREAD_START_ROUTINE;
 typedef void (* PAPCFUNC)(ULONG_PTR parameter);
@@ -355,7 +364,6 @@ void * KernelVirtualAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protec
 BOOL KernelVirtualFree(void * address, SIZE_T bytes, DWORD type);
 BOOL VirtualProtect(void * address, SIZE_T bytes, DWORD protect, DWORD * old);
 SIZE_T VirtualQuery(const void * address, MEMORY_BASIC_INFORMATION * information, SIZE_T size);
-UINT GetWriteWatch(DWORD flags, void * base, SIZE_T bytes, void ** addresses, ULONG_PTR * count, ULONG * granularity);
 BOOL IsBadReadPtr(const void * address, UINT_PTR bytes);
 HANDLE GetProcessHeap(void);
 void * KernelHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes);
@@ -379,7 +387,9 @@ int lstrcmpA(const char * a, const char * b);
 int lstrcmpiA(const char * a, const char * b);
 int wsprintfA(char * out, const char * format, ...);
 int wvsprintfA(char * out, const char * format, va_list arguments);
+#ifndef _WIN32
 char * _gcvt(double value, int digits, char * text);
+#endif
 
 #ifdef __cplusplus
 }
@@ -410,11 +420,13 @@ static inline LONG64 InterlockedExchangeAdd64(LONG64 volatile * value, LONG64 by
 // A path of Windows' as this system's: slashes, and each name as its folder has it whatever its case (kernel.cpp)
 std::string HostNativePath(const wchar_t * name);
 std::string HostRealExecutable();   // the program's own file (kernel.cpp)
-FILE * _wfopen(const wchar_t * name, const wchar_t * mode);
+FILE * HostOpen(const wchar_t * name, const wchar_t * mode);
+#define _wfopen HostOpen
 // MSVC's checked forms, for an array
 template <size_t N, class... Arguments> int swprintf_s(wchar_t (& to)[N], const wchar_t * format, Arguments... arguments) {
 	return swprintf(to, N, format, arguments...);
 }
+#ifndef _WIN32
 template <size_t N> int wcscat_s(wchar_t (& to)[N], const wchar_t * from) {
 	wcsncat(to, from, N - 1 - wcslen(to));
 	return 0;
@@ -426,14 +438,21 @@ template <size_t N> int wcsncpy_s(wchar_t (& to)[N], const wchar_t * from, size_
 	return 0;
 }
 #endif
+#endif
+#ifndef _WIN32
 #ifdef __cplusplus
 extern "C" char ** environ;
 #else
 extern char ** environ;
 #endif
 #define _environ environ
+#endif
 
 // MSVC's names of the C library's
+#ifndef _WIN32
+#define _wcsicmp wcscasecmp
+#define _wcsnicmp wcsncasecmp
+#endif
 #define _stricmp strcasecmp
 #define _strnicmp strncasecmp
 #define _strdup strdup

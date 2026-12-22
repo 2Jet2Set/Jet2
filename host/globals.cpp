@@ -17,23 +17,13 @@ DWORD * D3D__IndexData;
 void RtlEnterCriticalSection(CRITICAL_SECTION * section) { HostEnterCriticalSection(section); }
 void RtlInitializeCriticalSection(CRITICAL_SECTION * section) { HostInitializeCriticalSection(section); }
 void RtlLeaveCriticalSection(CRITICAL_SECTION * section) { HostLeaveCriticalSection(section); }
-#ifdef _WIN32
-// The XDK's headers have the game call them through the kernel's imports, which are these: not Windows' own, whose
-// critical sections are not the game's
-void (*__imp_RtlEnterCriticalSection)(CRITICAL_SECTION *) = HostEnterCriticalSection;
-void (*__imp_RtlInitializeCriticalSection)(CRITICAL_SECTION *) = HostInitializeCriticalSection;
-void (*__imp_RtlLeaveCriticalSection)(CRITICAL_SECTION *) = HostLeaveCriticalSection;
-#endif
 
 }
 
 // The pads' input (JSRF/Input/PadHost.cpp, x64/edits.py HOOKS): g_inputs[4] is read, as the active pad's, which
 // comes right after the array (Inputs is 0x40 bytes). The two are laid out here by hand, one after the other, by the
-// names the game's units know them by: Windows' C++ names, Mach-O's with _ before them.
-#if defined(_WIN32)
-#define INPUTS "\"?g_inputs@@3PAUInputs@@A\""
-#define ACTIVE "\"?g_activeControllerInput_MAYBE@@3UInputs@@A\""
-#elif defined(__APPLE__)
+// names the game's units know them by: Mach-O's have a _ before them.
+#ifdef __APPLE__
 #define INPUTS "_g_inputs"
 #define ACTIVE "_g_activeControllerInput_MAYBE"
 #else

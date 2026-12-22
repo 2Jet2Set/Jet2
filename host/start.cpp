@@ -12,12 +12,7 @@
 struct CActBase;
 enum eGLOBAL {};
 enum eACTID {};
-// The game's DWORD: its long is 32 bits on every system, which the other systems' own long is not
-#ifdef _WIN32
-typedef unsigned long GameDword;
-#else
-typedef unsigned int GameDword;
-#endif
+typedef unsigned int GameDword;   // (its long is 32 bits on every system)
 struct CActMan {
 	void SetGlobal(eGLOBAL id, GameDword value);
 	GameDword GetGlobal(eGLOBAL id);

@@ -13,24 +13,15 @@
 // A buffer's play cursor is where the mixer is, which the streaming code (CRI's ADX) writes behind.
 #include <windows.h>
 #include <mmsystem.h>
-#ifdef _WIN32
-#include <mmreg.h>
-#include <objbase.h>
-#include <mmdeviceapi.h>
-#include <audioclient.h>
-#endif
 #include <process.h>
 #include <math.h>
 #include <float.h>
 #include <string.h>
 #include <stdio.h>
 #include <stddef.h>
-#ifdef __APPLE__
-#include <pthread.h>
-#include <pthread/qos.h>
-#endif
 #include <algorithm>
 #include <vector>
+#include "posix/sys.h"
 #include "host.h"
 #include "dsp56300.h"
 #include "video.h"
@@ -1512,55 +1503,26 @@ volatile LONG s_output = -1;    // what the sound is made for now; -1 before the
 // The system's default output device as it is set up: the output it is, and its channels (0: there is none)
 volatile LONG s_deviceOutput = spatial::STEREO, s_deviceChannels;
 
-#ifdef _WIN32
-// What Windows says of the device that SDL does not: whether it is headphones (a headset or headphones of their own
-// device, where a pair plugged into the speakers' socket is speakers to it), and which speaker each channel is. A
-// device of many channels that are no such speakers (a sound interface of eight or eighteen outputs, which are sockets)
-// is two speakers, its first pair: taken for 7.1, every sound to the side or behind went to outputs with nothing on them.
+// What the system says of the device: whether it is headphones (a headset or headphones of their own device, where a pair
+// plugged into the speakers' socket is speakers to it), and which speaker each channel is. A device of many channels that
+// are no such speakers (a sound interface's sockets) is two speakers, its first pair. Where only the channels are known
+// (SDL's word), they are taken for the speakers there usually are.
 void AskDevice() {
-	thread_local const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-	(void)com;
-	static const PROPERTYKEY formFactor = { { 0x1da5d803, 0xd492, 0x4edd, { 0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e } }, 0 };
-	IMMDeviceEnumerator * enumerator = nullptr;
-	IMMDevice * device = nullptr;
-	IAudioClient * client = nullptr;
-	IPropertyStore * store = nullptr;
-	WAVEFORMATEX * format = nullptr;
-	int channels = 0;
-	spatial::Output output = spatial::STEREO;
-	if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void **)&enumerator)) &&
-	    SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device)) &&
-	    SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void **)&client)) &&
-	    SUCCEEDED(client->GetMixFormat(&format)) && format) {
-		constexpr DWORD FRONT = 0xF, BACK = 0x30, SIDE = 0x600;   // the front three and the low frequency one, and the pairs
-		DWORD mask = format->wFormatTag == WAVE_FORMAT_EXTENSIBLE && format->cbSize >= 22 ? ((WAVEFORMATEXTENSIBLE *)format)->dwChannelMask : 0;
-		channels = format->nChannels;
-		if (channels >= 8 && (mask & (FRONT | BACK | SIDE)) == (FRONT | BACK | SIDE)) output = spatial::SEVEN_ONE;
-		else if (channels >= 6 && (mask & FRONT) == FRONT && ((mask & BACK) == BACK || (mask & SIDE) == SIDE)) output = spatial::FIVE_ONE;
-		else if (channels <= 2 && SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store))) {
-			PROPVARIANT value;
-			PropVariantInit(&value);
-			if (SUCCEEDED(store->GetValue(formFactor, &value)) && value.vt == VT_UI4 && (value.ulVal == Headphones || value.ulVal == Headset))
-				output = spatial::HEADPHONES;
-			PropVariantClear(&value);
-		}
+	constexpr unsigned FRONT = 0xF, BACK = 0x30, SIDE = 0x600;   // the front three and the low frequency one, and the pairs
+	sys::SoundDevice device = {};
+	if (!sys::AskSoundDevice(device)) {
+		SDL_AudioSpec spec = {};
+		device.channels = SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) ? spec.channels : 0;
+		device.speakers = device.channels == 8 ? FRONT | BACK | SIDE : device.channels == 6 ? FRONT | BACK : 0;
 	}
-	if (format) CoTaskMemFree(format);
-	if (store) store->Release();
-	if (client) client->Release();
-	if (device) device->Release();
-	if (enumerator) enumerator->Release();
+	auto has = [&](unsigned speakers) { return (device.speakers & speakers) == speakers; };
+	spatial::Output output = spatial::STEREO;
+	if (device.channels >= 8 && has(FRONT | BACK | SIDE)) output = spatial::SEVEN_ONE;
+	else if (device.channels >= 6 && (has(FRONT | BACK) || has(FRONT | SIDE))) output = spatial::FIVE_ONE;
+	else if (device.channels <= 2 && device.headphones) output = spatial::HEADPHONES;
 	InterlockedExchange(&s_deviceOutput, output);
-	InterlockedExchange(&s_deviceChannels, channels);
+	InterlockedExchange(&s_deviceChannels, device.channels);
 }
-#else
-void AskDevice() {
-	SDL_AudioSpec spec = {};
-	int channels = SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) ? spec.channels : 0;
-	InterlockedExchange(&s_deviceOutput, channels == 8 ? spatial::SEVEN_ONE : channels == 6 ? spatial::FIVE_ONE : spatial::STEREO);
-	InterlockedExchange(&s_deviceChannels, channels);
-}
-#endif
 
 // The device is asked for once a second, by a thread of its own, so that the mixer never waits for the answer.
 unsigned __stdcall DeviceThread(void *) {
@@ -1585,20 +1547,7 @@ SDL_AudioStream * OpenDevice(spatial::Output output) {
 }
 
 unsigned __stdcall MixerThread(void *) {
-#ifdef __APPLE__
-	// (Windows' THREAD_PRIORITY_TIME_CRITICAL, which the posix SetThreadPriority only remembers: the mix is late on an
-	// efficiency core under load)
-	pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-#endif
-#ifdef _WIN32
-	// the multimedia scheduler's Pro Audio class keeps this thread running on time when other work is heavy, and
-	// Windows 11 does not throttle it with the window in the background
-	if (HMODULE avrt = LoadLibraryA("avrt.dll")) {
-		auto set = (HANDLE (WINAPI *)(LPCSTR, LPDWORD))GetProcAddress(avrt, "AvSetMmThreadCharacteristicsA");
-		DWORD task = 0;
-		if (set) set("Pro Audio", &task);
-	}
-#endif
+	sys::SoundThread();
 	// JSRF_MUTE=1 (a test): no device, as without one; the mixer still runs at its pace, for the output asked for
 	bool muted = getenv("JSRF_MUTE") && atoi(getenv("JSRF_MUTE"));
 	if (!muted && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {

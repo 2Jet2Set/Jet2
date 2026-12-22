@@ -23,9 +23,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#ifndef _WIN32
-#include <spawn.h>
-#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -39,6 +36,7 @@
 #include <thread>
 #include <string>
 #include <vector>
+#include "posix/sys.h"
 #include "host.h"
 #include "video.h"
 #include "net.h"
@@ -52,13 +50,6 @@ void HostKeepAlive();              // host/device.cpp: the watchdog is told the 
 unsigned long HostTicks();
 const char * HostIniPath();        // host/window.cpp
 std::wstring HostDataFolder();     // host/files.cpp
-
-#ifndef _WIN32
-#ifndef FILE_ATTRIBUTE_REPARSE_POINT
-#define FILE_ATTRIBUTE_REPARSE_POINT 0x400
-#endif
-extern char ** environ;   // what a process started from this one is given (Restart)
-#endif
 
 namespace {
 
@@ -299,24 +290,11 @@ uint32_t Fnv(uint32_t hash, const void * data, size_t size) {
 	return hash;
 }
 
-#ifndef _WIN32
-// Where this executable is, as the system writes a path
-std::string OwnPath() {
-	return HostRealExecutable();
-}
-#endif
-
 uint32_t BuildHash() {
 	static uint32_t hash;
 	if (hash) return hash;
 	hash = Fnv(2166136261u, JET2_VERSION, sizeof JET2_VERSION);
-#ifdef _WIN32
-	wchar_t path[MAX_PATH];
-	GetModuleFileNameW(nullptr, path, MAX_PATH);
-	FILE * file = _wfopen(path, L"rb");
-#else
-	FILE * file = fopen(OwnPath().c_str(), "rb");
-#endif
+	FILE * file = fopen(sys::Executable().c_str(), "rb");
 	if (file) {
 		static uint8_t buffer[1 << 16];
 		size_t n;
@@ -383,33 +361,7 @@ void RemoveFolder(const std::wstring & folder) {
 	CloseSocket();
 	HostLogEnded("restarting after the network session");
 	fflush(nullptr);
-#ifdef _WIN32
-	wchar_t exe[MAX_PATH];
-	GetModuleFileNameW(nullptr, exe, MAX_PATH);
-	std::wstring folder = exe;
-	folder = folder.substr(0, folder.find_last_of(L'\\'));
-	std::wstring command = std::wstring(L"\"") + exe + L"\"";
-	STARTUPINFOW si = { sizeof si };
-	PROCESS_INFORMATION pi;
-	if (CreateProcessW(exe, command.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &si, &pi)) {
-		CloseHandle(pi.hThread);
-		CloseHandle(pi.hProcess);
-	}
-#else
-	// The new process is left the three standard files and nothing else this one has open (its window's connection,
-	// its devices): every other is marked to close as the new program begins.
-	std::string exe = OwnPath(), folder = exe.substr(0, exe.find_last_of('/'));
-	long files = sysconf(_SC_OPEN_MAX);
-	for (int file = 3; file < (files > 0 && files < 65536 ? files : 65536); file++) {
-		int flags = fcntl(file, F_GETFD);
-		if (flags >= 0) fcntl(file, F_SETFD, flags | FD_CLOEXEC);
-	}
-	if (!folder.empty() && chdir(folder.c_str())) Log("cannot go to %s", folder.c_str());
-	char * arguments[] = { exe.data(), nullptr };
-	pid_t started;
-	int error = posix_spawn(&started, exe.c_str(), nullptr, nullptr, arguments, environ);
-	if (error) Log("cannot start %s again (%d)", exe.c_str(), error);
-#endif
+	if (!sys::StartAgain()) Log("cannot start the program again");
 	TerminateProcess(GetCurrentProcess(), 0);
 	for (;;) {}
 }

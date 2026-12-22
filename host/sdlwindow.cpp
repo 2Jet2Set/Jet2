@@ -6,13 +6,12 @@
 // are larger than a pixel on some systems (the window's pixel density is how many pixels each is).
 #include <SDL3/SDL.h>
 #include <windows.h>
-#ifndef _WIN32
 #include <winuser.h>
-#endif
 #include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
+#include "posix/sys.h"
 #include "video.h"
 #include "gpu.h"
 #include "host.h"
@@ -224,13 +223,6 @@ bool gpu::DisplayHdr(SDL_Window * window, float * peak) {
 void HostResizeWindow();
 
 void HostCreateWindow() {
-#ifdef _WIN32
-	// Windows 11 puts a process whose window is behind others or minimised in its efficiency mode (slow cores, low
-	// clocks, a coarse timer): the game's sound and frames fell behind after an Alt+Tab. It is told not to.
-	PROCESS_POWER_THROTTLING_STATE throttling = { PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-		PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0 };
-	SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof throttling);
-#endif
 	Start();
 	HostReadOptions();
 	HostFitWindow();
@@ -255,15 +247,8 @@ void HostCreateWindow() {
 	SDL_ShowWindow(g_window);
 	SDL_SyncWindow(g_window);
 	// and it goes behind every other window
-#ifdef _WIN32
 	if (HostBackground())
-		SetWindowPos((HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), HWND_BOTTOM,
-		             0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-#elif defined(__APPLE__)
-	if (HostBackground())
-		if (void * window = SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr))
-			((void (*)(void *, void *, void *))objc_msgSend)(window, sel_registerName("orderBack:"), nullptr);
-#endif
+		sys::WindowToBack([](const char * name) { return SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), name, nullptr); });
 }
 
 // The window for the options: in fullscreen a borderless one over the whole monitor (host/device.cpp scales the picture

@@ -1,19 +1,4 @@
 #include <windows.h>
-#ifdef _WIN32
-#include <dbghelp.h>
-#include <tlhelp32.h>
-#else
-#include <signal.h>
-#include <stdlib.h>
-#include <unistd.h>
-#if defined(__GLIBC__) || defined(__APPLE__) || defined(__ANDROID__)
-#include <execinfo.h>
-#endif
-#include <sys/utsname.h>
-#ifdef __APPLE__
-#include <sys/sysctl.h>
-#endif
-#endif
 #ifdef __ANDROID__
 #include <android/log.h>
 #endif
@@ -21,7 +6,6 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
-#include <signal.h>
 #include <time.h>
 #include <sys/stat.h>
 #include <algorithm>
@@ -29,6 +13,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "posix/sys.h"
 #include "host.h"
 #include "video.h"
 #include "inputlog.h"
@@ -186,79 +171,12 @@ static void AddRecording(const char * path) {
 const char * HostIniPath();   // host/window.cpp
 
 // The machine, for a log's header: the system, the processor and the memory
-#ifdef _WIN32
-// A value of the registry under HKEY_LOCAL_MACHINE: "" or 0 when missing
-static void RegistryText(const char * key, const char * value, char * out, DWORD size) {
-	out[0] = 0;
-	if (RegGetValueA(HKEY_LOCAL_MACHINE, key, value, RRF_RT_REG_SZ, nullptr, out, &size) != ERROR_SUCCESS) out[0] = 0;
-}
-static DWORD RegistryNumber(const char * key, const char * value) {
-	DWORD number = 0, size = sizeof number;
-	RegGetValueA(HKEY_LOCAL_MACHINE, key, value, RRF_RT_REG_DWORD, nullptr, &number, &size);
-	return number;
-}
-// The machine, in two lines: its system, and its processor and memory (the log's header, and the online world's
-// report of this machine: host/online.cpp)
 static std::string MachineText() {
-	// Windows: its name says 10 on 11 too, so 11 is told by the build
-	const char * nt = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
-	char product[128], display[64], build[32], text[512];
-	RegistryText(nt, "ProductName", product, sizeof product);
-	RegistryText(nt, "DisplayVersion", display, sizeof display);
-	RegistryText(nt, "CurrentBuildNumber", build, sizeof build);
-	if (atoi(build) >= 22000 && !strncmp(product, "Windows 10", 10)) memcpy(product + 8, "11", 2);
-	int at = snprintf(text, sizeof text, "%s %s, build %s.%lu%s\n", product, display, build, RegistryNumber(nt, "UBR"),
-	                  GetModuleHandleA("ntdll.dll") && GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") ? " (Wine)" : "");
-	char cpu[128];
-	RegistryText("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", cpu, sizeof cpu);
-	for (size_t n = strlen(cpu); n && cpu[n - 1] == ' '; n--) cpu[n - 1] = 0;   // (some pad it with spaces)
-	MEMORYSTATUSEX memory = { sizeof memory };
-	GlobalMemoryStatusEx(&memory);
-	snprintf(text + at, sizeof text - at, "%s, %lu threads; memory %.1f GB, %.1f GB free\n", cpu, GetActiveProcessorCount(ALL_PROCESSOR_GROUPS),
-	         memory.ullTotalPhys / 1073741824.0, memory.ullAvailPhys / 1073741824.0);
+	sys::Machine machine = sys::ThisMachine();
+	char text[512];
+	snprintf(text, sizeof text, "%s\n%s, %d threads; memory %.1f GB\n", machine.system.c_str(), machine.processor.c_str(), machine.threads, machine.memory);
 	return text;
 }
-#else
-static std::string MachineText() {
-	char text[512] = "";
-	int at = 0;
-	struct utsname name;
-	char system[96] = "";
-#ifndef __APPLE__
-	if (FILE * info = fopen("/etc/os-release", "r")) {
-		char line[256];
-		while (fgets(line, sizeof line, info))
-			if (sscanf(line, "PRETTY_NAME=\"%80[^\"\r\n]", system) == 1) { strcat(system, ", "); break; }
-		fclose(info);
-	}
-#endif
-	if (!uname(&name)) at = snprintf(text, sizeof text, "%s%s %s, %s\n", system, name.sysname, name.release, name.machine);
-	char cpu[128] = "a processor";
-	unsigned long long memory = 0;
-#ifdef __APPLE__
-	size_t size = sizeof cpu;
-	sysctlbyname("machdep.cpu.brand_string", cpu, &size, nullptr, 0);
-	size = sizeof memory;
-	sysctlbyname("hw.memsize", &memory, &size, nullptr, 0);
-#else
-	// (an Intel's or AMD's name; an ARM's chip, where its kernel says it)
-	if (FILE * info = fopen("/proc/cpuinfo", "r")) {
-		char line[256];
-		while (fgets(line, sizeof line, info)) {
-			const char * colon = strchr(line, ':');
-			if (!colon || (strncmp(line, "model name", 10) && strncmp(line, "Hardware", 8))) continue;
-			snprintf(cpu, sizeof cpu, "%s", colon + 1 + (colon[1] == ' '));
-			cpu[strcspn(cpu, "\r\n")] = 0;
-			break;
-		}
-		fclose(info);
-	}
-	memory = (unsigned long long)sysconf(_SC_PHYS_PAGES) * (unsigned long long)sysconf(_SC_PAGESIZE);
-#endif
-	snprintf(text + at, sizeof text - at, "%s, %ld threads; memory %.1f GB\n", cpu, sysconf(_SC_NPROCESSORS_ONLN), memory / 1073741824.0);
-	return text;
-}
-#endif
 
 char g_card[128];
 
@@ -439,286 +357,47 @@ void HostFatal(const char * format, ...) {
 	ExitProcess(1);
 }
 
-#ifdef _WIN32
-static void Describe(void * address) {
-	HANDLE process = GetCurrentProcess();
-	char buffer[sizeof(SYMBOL_INFO) + 512] = {};
-	SYMBOL_INFO * symbol = (SYMBOL_INFO *)buffer;
-	symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-	symbol->MaxNameLen = 511;
-	DWORD64 offset = 0;
-	char module[MAX_PATH] = "?";
-	HMODULE handle = nullptr;
-	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-	                       (const char *)address, &handle)) {
-		GetModuleFileNameA(handle, module, MAX_PATH);
-		if (const char * slash = strrchr(module, '\\')) memmove(module, slash + 1, strlen(slash));
-	}
-	// (the offset in the module is what the build's map names, wherever the module was loaded)
-	unsigned long long in = handle ? (unsigned long long)((char *)address - (char *)handle) : 0;
-	if (SymFromAddr(process, (DWORD64)(DWORD_PTR)address, &offset, symbol))
-		HostLog("  %p %s+0x%llx %s+0x%llx", address, module, in, symbol->Name, offset);
-	else
-		HostLog("  %p %s+0x%llx", address, module, in);
-}
-
-// The return addresses of the context's frames, by the unwind data of x64 (no symbol handler, which can wait on a
-// lock the stuck thread holds).
-static int Frames(CONTEXT context, DWORD64 * out, int most) {
-	int n = 0;
-	while (n < most && context.Rip) {
-		out[n++] = context.Rip;
-		DWORD64 base = 0;
-		RUNTIME_FUNCTION * function = RtlLookupFunctionEntry(context.Rip, &base, nullptr);
-		if (!function) {
-			// a leaf: the return address is at the stack pointer
-			if (!ReadProcessMemory(GetCurrentProcess(), (void *)context.Rsp, &context.Rip, 8, nullptr)) break;
-			context.Rsp += 8;
-			continue;
-		}
-		void * data = nullptr;
-		DWORD64 frame = 0;
-		RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context, &data, &frame, nullptr);
-	}
-	return n;
-}
-#define CONTEXT_IP(c) (c).Rip
-#define CONTEXT_SP(c) (c).Rsp
-
-static void Walk(const CONTEXT & context) {
-	HANDLE process = GetCurrentProcess();
-	static bool symbols;
-	if (!symbols) {
-		SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-		SymInitialize(process, nullptr, TRUE);
-		symbols = true;
-	}
-	DWORD64 frames[32];
-	int n = Frames(context, frames, 32);
+static void Frames(void * const * frames, int count) {
 	HostLog(" frames:");
-	for (int i = 0; i < n; i++) Describe((void *)frames[i]);
+	for (int i = 0; i < count; i++) HostLog("  %p %s", frames[i], sys::Place(frames[i]).c_str());
 }
 
-// Where the thread is, when it has stopped presenting.
+// Where a thread is, when it has stopped presenting (host/posix/kernel.cpp has the threads)
+int KernelFrames(void * thread, void ** frames, int most);
 void HostDumpThread(void * thread) {
-	CONTEXT context = {};
-	context.ContextFlags = CONTEXT_FULL;
-	SuspendThread(thread);
-	bool got = GetThreadContext(thread, &context) != 0;
-	DWORD64 frames[24];
-	int n = got ? Frames(context, frames, 24) : 0;
-	ResumeThread(thread);
-	if (!got) {
-		HostLog("  no context (%lu)", GetLastError());
-		return;
-	}
-	// raw addresses, for the map
-	HostLog("  ip %016llx sp %016llx", (DWORD64)CONTEXT_IP(context), (DWORD64)CONTEXT_SP(context));
-	HostLog(" frames:");
-	for (int i = 0; i < n; i++) HostLog("  %016llx", frames[i]);
+	void * frames[32];
+	int count = KernelFrames(thread, frames, 32);
+	if (count) Frames(frames, count);
+	else HostLog("  (a thread's frames are not read from outside on this system)");
 }
-
-// Every thread but the caller, with its suspend count.
+void KernelOtherThreads(void (*each)(void * thread, unsigned id, int suspended));
 void HostDumpOtherThreads() {
-	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-	THREADENTRY32 entry = { sizeof entry };
-	for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
-		if (entry.th32OwnerProcessID != GetCurrentProcessId() || entry.th32ThreadID == GetCurrentThreadId()) continue;
-		HANDLE thread = OpenThread(THREAD_ALL_ACCESS, FALSE, entry.th32ThreadID);
-		if (!thread) continue;
-		DWORD count = SuspendThread(thread);
-		ResumeThread(thread);
-		HostLog("thread %lu, suspended %lu, priority %d:", entry.th32ThreadID, count, GetThreadPriority(thread));
+	KernelOtherThreads([](void * thread, unsigned id, int suspended) {
+		HostLog("thread %u, suspended %d:", id, suspended);
 		HostDumpThread(thread);
-		CloseHandle(thread);
-	}
-	CloseHandle(snapshot);
-	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
-	MODULEENTRY32 module = { sizeof module };
-	for (BOOL more = Module32First(snapshot, &module); more; more = Module32Next(snapshot, &module))
-		HostLog("module %p %08lx %s", module.modBaseAddr, module.modBaseSize, module.szModule);
-	CloseHandle(snapshot);
+	});
 }
 
-// A small dump of the crash beside the log (logs\jsrf-crash-<time>.dmp): the threads' stacks and what they point to,
-// without the heap. The newest KEPT are kept.
-static void WriteDump(EXCEPTION_POINTERS * info) {
-	const int KEPT = 5;
-	CreateDirectoryA("logs", nullptr);
-	SYSTEMTIME t;
-	GetLocalTime(&t);
-	char name[MAX_PATH];
-	snprintf(name, sizeof name, "logs\\jsrf-crash-%04d-%02d-%02d_%02d-%02d-%02d.dmp", t.wYear, t.wMonth, t.wDay, t.wHour,
-	         t.wMinute, t.wSecond);
-	HANDLE file = CreateFileA(name, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file == INVALID_HANDLE_VALUE) {
-		HostLog("  no dump (%lu)", GetLastError());
-		return;
-	}
-	MINIDUMP_EXCEPTION_INFORMATION exception = { GetCurrentThreadId(), info, FALSE };
-	BOOL ok = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file,
-	                            (MINIDUMP_TYPE)(MiniDumpNormal | MiniDumpWithThreadInfo | MiniDumpWithIndirectlyReferencedMemory |
-	                                            MiniDumpWithUnloadedModules),
-	                            info ? &exception : nullptr, nullptr, nullptr);
-	DWORD error = GetLastError();
-	CloseHandle(file);
-	if (ok) HostLog("  dump %s", name);
-	else HostLog("  dump failed (%08lx)", error);
-	static char found[64][MAX_PATH];
-	int count = 0;
-	WIN32_FIND_DATAA entry;
-	HANDLE find = FindFirstFileA("logs\\jsrf-crash-*.dmp", &entry);
-	if (find != INVALID_HANDLE_VALUE) {
-		do snprintf(found[count++], MAX_PATH, "logs\\%s", entry.cFileName);
-		while (count < 64 && FindNextFileA(find, &entry));
-		FindClose(find);
-	}
-	qsort(found, count, MAX_PATH, [](const void * a, const void * b) { return strcmp((const char *)a, (const char *)b); });
-	for (int i = 0; i < count - KEPT; i++) DeleteFileA(found[i]);
-}
-
-// The one report of a crash, whichever path found it (the unhandled filter, the vectored handler for what the filter
-// is not given, the CRT's own failure paths): what it was, where, the registers, the frames, a dump. Only the first
-// to arrive reports; the others wait for it (the process is about to end), so that a second thread's crash does not
-// end the process in the middle of the report.
-static volatile LONG s_reporting;
-static void Report(EXCEPTION_POINTERS * info, const char * how) {
-	if (InterlockedExchange(&s_reporting, 1)) {
-		Sleep(10000);
-		return;
-	}
-	EXCEPTION_RECORD * record = info->ExceptionRecord;
-	CONTEXT context = *info->ContextRecord;
-	HostLog("CRASH %08lx at %p, access %p (%s, thread %lu)", record->ExceptionCode, record->ExceptionAddress,
-	        record->NumberParameters > 1 ? (void *)record->ExceptionInformation[1] : nullptr, how, GetCurrentThreadId());
-	HostLog("  rax=%llx rbx=%llx rcx=%llx rdx=%llx rsi=%llx rdi=%llx rbp=%llx rsp=%llx", context.Rax,
-	        context.Rbx, context.Rcx, context.Rdx, context.Rsi, context.Rdi, context.Rbp, context.Rsp);
-	HostLog("  r8=%llx r9=%llx r10=%llx r11=%llx r12=%llx r13=%llx r14=%llx r15=%llx rip=%llx; image %p", context.R8, context.R9, context.R10,
-	        context.R11, context.R12, context.R13, context.R14, context.R15, context.Rip, (void *)GetModuleHandleA(nullptr));
-	Walk(context);
+// A crash: what it was and the frames as offsets into the program, which is loaded somewhere else each run
+static void Report(const sys::Crash & crash) {
+	HostLog("CRASH %s, access %p; image %p", crash.what, crash.access, sys::image);
+	if (crash.registers[0]) HostLog("  %s", crash.registers);
+	Frames(crash.frames, crash.count);
 	Aftermath();
-	WriteDump(info);
 	AftermathRecording();
 }
-
-static LONG WINAPI Crash(EXCEPTION_POINTERS * info) {
-	Report(info, "unhandled");
-	return EXCEPTION_EXECUTE_HANDLER;
-}
-
-// The codes no code of the game or a driver is expected to handle and go on
-static bool Fatal(DWORD code) {
-	switch (code) {
-	case EXCEPTION_ACCESS_VIOLATION:
-	case EXCEPTION_ILLEGAL_INSTRUCTION:
-	case EXCEPTION_PRIV_INSTRUCTION:
-	case EXCEPTION_INT_DIVIDE_BY_ZERO:
-	case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
-	case EXCEPTION_STACK_OVERFLOW:
-	case EXCEPTION_NONCONTINUABLE_EXCEPTION:
-	case EXCEPTION_INVALID_DISPOSITION:
-	case 0xC0000374:   // heap corruption
-	case 0xC0000409:   // a failed security check (a stack buffer overrun)
-	case 0xC0000420:   // an assertion failure
-		return true;
-	}
-	return false;
-}
-
-// A stack overflow's report is made by another thread: the overflowing one has no stack left to make it on
-static DWORD WINAPI ReportThread(void * argument) {
-	Report((EXCEPTION_POINTERS *)argument, "stack overflow");
-	return 0;
-}
-
-// Sees every exception first, before the frames' handlers, and changes none: a stack overflow is reported at once (the
-// handlers above may be unable to run, or the process be ended by a handler beside ours); another fatal code is
-// logged as seen (a line each, 16 at most: a driver may handle one itself and go on), which is what is left of a crash
-// that no unhandled filter is given (a filter replaced by a driver, a thread that ended in the middle of it).
-static LONG CALLBACK Vectored(EXCEPTION_POINTERS * info) {
-	DWORD code = info->ExceptionRecord->ExceptionCode;
-	if (!Fatal(code))
-		return EXCEPTION_CONTINUE_SEARCH;
-	if (code == EXCEPTION_STACK_OVERFLOW) {
-		HANDLE thread = CreateThread(nullptr, 0, ReportThread, info, 0, nullptr);
-		if (thread) {
-			WaitForSingleObject(thread, 30000);
-			CloseHandle(thread);
-		}
-		return EXCEPTION_CONTINUE_SEARCH;
-	}
-	static volatile LONG seen;
-	if (!s_reporting && InterlockedIncrement(&seen) <= 16) {
-		void * address = info->ExceptionRecord->ExceptionAddress;
-		HostLog("exception %08lx at %p, access %p, thread %lu (first chance: reported as a crash if nothing handles it)", code,
-		        address, info->ExceptionRecord->NumberParameters > 1 ? (void *)info->ExceptionRecord->ExceptionInformation[1] : nullptr,
-		        GetCurrentThreadId());
-		Describe(address);
-	}
-	return EXCEPTION_CONTINUE_SEARCH;
-}
-
-// The CRT's own ways of ending a process: they do not raise an exception the filter is given, and abort() ends with a
-// fast fail that no handler sees (what a failed invalid-parameter or purecall check, an uncaught C++ exception and
-// abort() all come to). Each reports through a made-up exception record, then ends the process.
-static void FromCrt(DWORD code, const char * how) {
-	CONTEXT context = {};
-	RtlCaptureContext(&context);
-	EXCEPTION_RECORD record = {};
-	record.ExceptionCode = code;
-	record.ExceptionAddress = (void *)CONTEXT_IP(context);
-	EXCEPTION_POINTERS info = { &record, &context };
-	Report(&info, how);
-	TerminateProcess(GetCurrentProcess(), code);
-}
-
-static void __cdecl OnInvalidParameter(const wchar_t * expression, const wchar_t * function, const wchar_t * file,
-                                       unsigned line, uintptr_t) {
-	HostLog("invalid parameter: %ls in %ls (%ls:%u)", expression ? expression : L"?", function ? function : L"?",
-	        file ? file : L"?", line);
-	FromCrt(0xE0000001, "invalid parameter");
-}
-static void __cdecl OnPurecall() { FromCrt(0xE0000002, "pure virtual call"); }
-static void __cdecl OnTerminate() { FromCrt(0xE0000003, "terminate (an uncaught C++ exception)"); }
-static void __cdecl OnAbort(int) { FromCrt(0xE0000004, "abort"); }
-
-// A driver or a runtime that sets its own unhandled filter (some do) would take the crashes from ours: it is set again
-// every two seconds (from the frame's statistics, host/device.cpp), and what had replaced it is logged once.
-void HostKeepCrashFilter() {
-	LPTOP_LEVEL_EXCEPTION_FILTER was = SetUnhandledExceptionFilter(Crash);
-	static bool said;
-	if (was != Crash && !said) {
-		said = true;
-		HostLog("another unhandled exception filter had replaced the game's: %p", (void *)was);
-		Describe((void *)was);
-	}
-}
-
 static struct CrashInstaller {
-	CrashInstaller() {
-		SetUnhandledExceptionFilter(Crash);
-		AddVectoredExceptionHandler(1, Vectored);
-		// room for the reporting of a crash on the stack of the main thread (static initialisers run on it)
-		ULONG guarantee = 64 * 1024;
-		SetThreadStackGuarantee(&guarantee);
-		_set_invalid_parameter_handler(OnInvalidParameter);
-		_set_purecall_handler(OnPurecall);
-		std::set_terminate(OnTerminate);
-		signal(SIGABRT, OnAbort);
-		_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-	}
+	CrashInstaller() { sys::OnCrash(Report); }
 } installer;
 
-// A line, and the frames of the caller (a tripwire's report: host/watch.cpp HostTripwire)
+// A line, and the caller's frames
 extern "C" void HostLogStack(const char * why) {
-	CONTEXT context = {};
-	RtlCaptureContext(&context);
+	void * frames[32];
 	HostLog("%s", why);
-	Walk(context);
+	Frames(frames, sys::Backtrace(frames, 32));
 }
 
-// JSRF_CRASH=av|overrun|stack|abort|param|purecall|throw|fastfail (a test): ends the game as that, to see what the
-// report of a crash has of it
+// JSRF_CRASH=av|overrun|stack|abort|throw (a test): ends the game as that, to see what the report of a crash has of it
 static int Recurse(int n) {
 	volatile char pad[4096];
 	pad[0] = (char)n;
@@ -726,80 +405,9 @@ static int Recurse(int n) {
 }
 void HostCrashTest(const char * how) {
 	HostLog("test: crashing as %s", how);
-	if (!strcmp(how, "overrun")) Overrun();
-	if (!strcmp(how, "av")) *(volatile int *)0x10 = 1;
-	else if (!strcmp(how, "stack")) Recurse(0);
-	else if (!strcmp(how, "abort")) abort();
-	else if (!strcmp(how, "param")) printf(nullptr);
-	else if (!strcmp(how, "throw")) throw 1;
-	else if (!strcmp(how, "fastfail")) __fastfail(7);
-}
-#else
-
-// The other systems: a thread cannot be looked at from outside as Windows lets one be, so the watchdog's dump says
-// only that; a debugger attached to the process shows where each thread is.
-void HostDumpThread(void *) { HostLog("  (a thread's frames are not read from outside on this system)"); }
-void HostDumpOtherThreads() {}
-
-extern "C" char * g_image;   // posix/memory.cpp
-
-// A fault: the signal, the address it was at, and the frames as offsets into the program's image, which is loaded
-// somewhere else each run (the program's symbols give the function of an offset). Then the system's own handling,
-// which ends the program.
-static void Crash(int signal, siginfo_t * info, void * context) {
-	static volatile LONG once;
-	if (!InterlockedExchange(&once, 1)) {
-		HostLog("CRASH signal %d, access %p; image %p", signal, info->si_addr, g_image);
-#if defined(__linux__) && defined(__x86_64__)
-		greg_t * r = ((ucontext_t *)context)->uc_mcontext.gregs;
-		HostLog("  rip=%llx (image+%llx) rax=%llx rbx=%llx rcx=%llx rdx=%llx rsi=%llx rdi=%llx rbp=%llx rsp=%llx", (long long)r[REG_RIP],
-		        (long long)r[REG_RIP] - (long long)(size_t)g_image, (long long)r[REG_RAX], (long long)r[REG_RBX], (long long)r[REG_RCX],
-		        (long long)r[REG_RDX], (long long)r[REG_RSI], (long long)r[REG_RDI], (long long)r[REG_RBP], (long long)r[REG_RSP]);
-		HostLog("  r8=%llx r9=%llx r10=%llx r11=%llx r12=%llx r13=%llx r14=%llx r15=%llx", (long long)r[REG_R8], (long long)r[REG_R9],
-		        (long long)r[REG_R10], (long long)r[REG_R11], (long long)r[REG_R12], (long long)r[REG_R13], (long long)r[REG_R14], (long long)r[REG_R15]);
-#endif
-#if defined(__GLIBC__) || defined(__APPLE__) || defined(__ANDROID__)
-		void * frames[32];
-		int n = backtrace(frames, 32);
-		HostLog(" frames:");
-		for (int i = 0; i < n; i++) HostLog("  %p image+%llx", frames[i], (long long)((char *)frames[i] - g_image));
-#endif
-		Aftermath();
-		AftermathRecording();
-	}
-	struct sigaction standard = {};
-	standard.sa_handler = SIG_DFL;
-	sigaction(signal, &standard, nullptr);
-	raise(signal);
-}
-
-// The handler runs on a stack of its own: the fault may be the game's stack running out.
-static struct CrashInstaller {
-	CrashInstaller() {
-		static char stack[1 << 16];
-		stack_t alternate = {};
-		alternate.ss_sp = stack;
-		alternate.ss_size = sizeof stack;
-		sigaltstack(&alternate, nullptr);
-		struct sigaction action = {};
-		action.sa_sigaction = Crash;
-		action.sa_flags = SA_SIGINFO | SA_ONSTACK;
-		sigemptyset(&action.sa_mask);
-		for (int signal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT }) sigaction(signal, &action, nullptr);
-	}
-} installer;
-
-// A line, and the caller's frames: here the line alone (the system's frames are read only at a crash)
-extern "C" void HostLogStack(const char * why) { HostLog("%s", why); }
-void HostCrashTest(const char * how) {
-	HostLog("test: crashing as %s", how);
 	if (!strcmp(how, "abort")) abort();
 	if (!strcmp(how, "overrun")) Overrun();
+	if (!strcmp(how, "stack")) Recurse(0);
+	if (!strcmp(how, "throw")) throw 1;
 	*(volatile int *)0x10 = 1;
 }
-#endif
-
-#ifndef _WIN32
-// Windows' unhandled-exception filter has no counterpart here: the signal handlers stay as they were set
-void HostKeepCrashFilter() {}
-#endif

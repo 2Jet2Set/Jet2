@@ -7,13 +7,8 @@
 // Every image stays in VK_IMAGE_LAYOUT_GENERAL, and a barrier over all memory goes between one target's draws and
 // whatever follows them (a copy, a clear, another target's draws): the frame has a few dozen of those at most.
 #define VK_NO_PROTOTYPES
-#ifdef _WIN32
-#define VK_USE_PLATFORM_WIN32_KHR
-#endif
+#define VK_USE_PLATFORM_WIN32_KHR   // (for its full-screen extension, which only Windows' drivers have)
 #include "gpu.h"
-#ifdef _WIN32
-#include <objbase.h>
-#endif
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -370,9 +365,7 @@ class Vulkan : public Device {
 		if (!physical) return Fail("no GPU with Vulkan 1.1 and a queue that draws to the window");
 		vkGetPhysicalDeviceProperties(physical, &properties);
 		vkGetPhysicalDeviceMemoryProperties(physical, &memoryProperties);
-#ifdef _WIN32
 		fullScreenExclusive = surfaceCapabilities2 && HasExtension(physical, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
-#endif
 		VkPhysicalDeviceFeatures available;
 		vkGetPhysicalDeviceFeatures(physical, &available);
 		// dynamic rendering: Vulkan 1.3's, else VK_KHR_dynamic_rendering's, else render passes (a test of them: JSRF_NODYNAMIC)
@@ -408,9 +401,7 @@ class Vulkan : public Device {
 		pushes = HasExtension(physical, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) && !sets;
 		if (pushes) extensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
 		else HostLog("vulkan: descriptor sets, not push descriptors");
-#ifdef _WIN32
 		if (fullScreenExclusive) extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
-#endif
 		// a portability driver's device must be told the program knows it is one (VK_KHR_portability_subset)
 		if (HasExtension(physical, "VK_KHR_portability_subset")) extensions.push_back("VK_KHR_portability_subset");
 		bool hdrMetadata = HasExtension(physical, VK_EXT_HDR_METADATA_EXTENSION_NAME);
@@ -532,11 +523,9 @@ class Vulkan : public Device {
 			for (auto m : modes) if (m == VK_PRESENT_MODE_IMMEDIATE_KHR) presentMode = m;
 		}
 		VkSwapchainCreateInfoKHR info = { VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
-#ifdef _WIN32
 		VkSurfaceFullScreenExclusiveInfoEXT fullScreen = { VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT };
 		fullScreen.fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
 		if (fullScreenExclusive) info.pNext = &fullScreen;
-#endif
 		info.surface = surface;
 		// three: with two, a frame a little late for the display's refresh waits for the whole next one (30 a second)
 		info.minImageCount = std::max(caps.minImageCount, 3u);

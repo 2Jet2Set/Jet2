@@ -1,26 +1,20 @@
-// The game's memory and the program's start, on the systems that are not Windows (there: lowmem.cpp).
+// The game's memory and the program's start.
 //
 // Everything the game may be handed is allocated here, so that it can be told from the libraries' memory (HostOwns):
 // its VirtualAlloc, its heap (crt.cpp's malloc) and its threads' stacks (kernel.cpp). "The arena" below is all of it.
 #include <windows.h>
-#include <errno.h>
-#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
+#include <thread>
+#include "sys.h"
 #include "host.h"
 #include "p32.h"
-#if defined(__GLIBC__) || defined(__APPLE__)
-#include <execinfo.h>
-#endif
 
 // src/JSRF/Files/WideFiles.cpp: frees what the data-file loaders built from the block [block, block + size)
 void WideBlockFreed(void * block, size_t size);
 
 extern "C" {
-char * g_image;   // where the program is loaded (log.cpp)
 void KernelCritical(int change);   // kernel.cpp
 // the C library's own heap: the program's malloc and free are crt.cpp's (build.py links with --wrap)
 void * __real_malloc(size_t bytes);
@@ -34,58 +28,56 @@ namespace {
 //
 // Memory is handed out in runs of 64 KB pieces, as Windows hands out address space.
 
-const size_t PIECE = 0x10000;
-// Each run of pieces is a mapping of its own, wherever the
-// system puts it (above 4 GB, from the top of the address space down). Which pieces are the game's is two bitmaps
-// over the 47 bits of address (mapped when first used): one bit a piece that is taken, one at each run's first.
-const uint64_t PIECES = 1ull << (47 - 16);
-uint8_t * s_taken;   // PIECES bits
-uint8_t * s_first;   // PIECES bits
-uint32_t s_from = 1;
-pthread_mutex_t s_pagesLock = PTHREAD_MUTEX_INITIALIZER;
+// Each run of pieces is a mapping of its own, wherever the system puts it (above 4 GB). Which pieces are the game's is
+// two bits for each piece of the 47 bits of address: one that it is taken, one that a run begins there. They are kept in
+// tables of 4 GB of address each, made when first used.
 
-bool Bit(const uint8_t * map, uint64_t piece) { return map && piece < PIECES && (__atomic_load_n(&map[piece >> 3], __ATOMIC_RELAXED) >> (piece & 7) & 1); }
-void SetBits(uint8_t * map, uint64_t piece, uint64_t count, bool on) {
+using sys::PIECE;
+struct Pieces { uint8_t taken[0x10000 / 8], first[0x10000 / 8]; };
+Pieces * s_pieces[1 << 15];
+sys::Lock s_pagesLock;
+
+bool Bit(uint8_t (Pieces::* map)[0x10000 / 8], uint64_t piece) {
+	if (piece >> 31) return false;
+	const Pieces * table = __atomic_load_n(&s_pieces[piece >> 16], __ATOMIC_ACQUIRE);
+	return table && (__atomic_load_n(&(table->*map)[(piece & 0xFFFF) >> 3], __ATOMIC_RELAXED) >> (piece & 7) & 1);
+}
+bool SetBits(uint8_t (Pieces::* map)[0x10000 / 8], uint64_t piece, uint64_t count, bool on) {
 	for (uint64_t i = piece; i < piece + count; i++) {
-		if (on) __atomic_fetch_or(&map[i >> 3], (uint8_t)(1u << (i & 7)), __ATOMIC_RELAXED);
-		else __atomic_fetch_and(&map[i >> 3], (uint8_t)~(1u << (i & 7)), __ATOMIC_RELAXED);
+		Pieces *& table = s_pieces[i >> 16];
+		if (!table) {
+			Pieces * made = (Pieces *)sys::Map(sizeof(Pieces));
+			if (!made) return false;
+			__atomic_store_n(&table, made, __ATOMIC_RELEASE);
+		}
+		uint8_t * byte = &(table->*map)[(i & 0xFFFF) >> 3];
+		if (on) __atomic_fetch_or(byte, (uint8_t)(1u << (i & 7)), __ATOMIC_RELAXED);
+		else __atomic_fetch_and(byte, (uint8_t)~(1u << (i & 7)), __ATOMIC_RELAXED);
 	}
+	return true;
 }
 
 struct Locked {
-	pthread_mutex_t * lock;
-	explicit Locked(pthread_mutex_t * l) : lock(l) {
+	sys::Lock * lock;
+	explicit Locked(sys::Lock * l) : lock(l) {
 		KernelCritical(1);
-		pthread_mutex_lock(lock);
+		lock->Take();
 	}
 	~Locked() {
-		pthread_mutex_unlock(lock);
+		lock->Give();
 		KernelCritical(-1);
 	}
 };
 
-void Reserve() {
-	if (s_first) return;
-	const size_t BYTES = (size_t)PIECES / 8;
-	void * taken = mmap(nullptr, BYTES, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	void * first = mmap(nullptr, BYTES, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (taken == MAP_FAILED || first == MAP_FAILED) {
-		fprintf(stderr, "no room for the maps of the game's memory (%d)\n", errno);
-		_exit(3);
-	}
-	s_taken = (uint8_t *)taken;
-	__atomic_store_n(&s_first, (uint8_t *)first, __ATOMIC_RELEASE);
-}
-
-bool InArena(const void * address) { return Bit(s_taken, (uint64_t)(uintptr_t)address >> 16); }
+bool InArena(const void * address) { return Bit(&Pieces::taken, (uint64_t)(uintptr_t)address >> 16); }
 extern "C" bool HostOwns(const void * address) { return InArena(address); }
 
 // the bytes of the run that starts at base, 0 when none does
 size_t RunBytes(const void * base) {
 	uint64_t piece = (uint64_t)(uintptr_t)base >> 16;
-	if ((uintptr_t)base & (PIECE - 1) || !Bit(s_first, piece)) return 0;
+	if ((uintptr_t)base & (PIECE - 1) || !Bit(&Pieces::first, piece)) return 0;
 	uint64_t end = piece + 1;
-	while (Bit(s_taken, end) && !Bit(s_first, end)) end++;
+	while (Bit(&Pieces::taken, end) && !Bit(&Pieces::first, end)) end++;
 	return (size_t)(end - piece) * PIECE;
 }
 
@@ -124,15 +116,10 @@ void * TakePages(size_t bytes) {
 	char * base;
 	{
 	Locked locked(&s_pagesLock);
-	Reserve();
-	char * raw = (char *)mmap(nullptr, size + PIECE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (raw == MAP_FAILED) return nullptr;
-	base = (char *)(((uintptr_t)raw + PIECE - 1) & ~(uintptr_t)(PIECE - 1));
-	if (base > raw) munmap(raw, (size_t)(base - raw));
-	if (base + size < raw + size + PIECE) munmap(base + size, (size_t)(raw + size + PIECE - (base + size)));
+	base = (char *)sys::Map(size);
+	if (!base) return nullptr;
 	uint64_t piece = (uint64_t)(uintptr_t)base >> 16;
-	SetBits(s_taken, piece, size / PIECE, true);
-	SetBits(s_first, piece, 1, true);
+	if (!SetBits(&Pieces::taken, piece, size / PIECE, true) || !SetBits(&Pieces::first, piece, 1, true)) return nullptr;
 	}
 	Note(base, size);   // (said outside the locks: logging may allocate)
 	return base;
@@ -144,9 +131,9 @@ bool GivePages(void * base) {
 	size_t bytes = RunBytes(base);
 	if (!bytes) return false;
 	uint64_t piece = (uint64_t)(uintptr_t)base >> 16;
-	SetBits(s_first, piece, 1, false);
-	SetBits(s_taken, piece, bytes / PIECE, false);
-	munmap(base, bytes);
+	SetBits(&Pieces::first, piece, 1, false);
+	SetBits(&Pieces::taken, piece, bytes / PIECE, false);
+	sys::Unmap(base, bytes);
 	return true;
 }
 
@@ -168,7 +155,7 @@ const size_t FREE = 1, HEADER = sizeof(Block), SMALLEST = 32, CHUNK = 4u << 20;
 const int LISTS = 256;
 FreeBlock * s_lists[LISTS];
 uint64_t s_listed[LISTS / 64];
-pthread_mutex_t s_heapLock = PTHREAD_MUTEX_INITIALIZER;
+sys::Lock s_heapLock;
 
 int ListOf(size_t size) {
 	int power = 63 - __builtin_clzll(size);
@@ -278,15 +265,8 @@ void * const ARENA_HEAP = (void *)2;
 
 extern "C" {
 
-// ---- what lowmem.cpp is to the Windows build -------------------------------------------------------------------------
-
-void HostHoldLow() {}
-void HostLowThread(LPTHREAD_START_ROUTINE *, void **) {}   // a thread's stack is the arena's from the start (kernel.cpp)
-
-// VirtualAlloc in the arena. Memory whose writes the system keeps track of is not to be had here: the caller looks
-// at the memory itself (watch.cpp).
+// VirtualAlloc in the arena.
 void * HostLowAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protect) {
-	if (type & MEM_WRITE_WATCH) return nullptr;
 	if (address) return address;   // a commit inside what was reserved, which is memory already
 	return TakePages(bytes);
 }
@@ -309,27 +289,17 @@ BOOL KernelVirtualFree(void * address, SIZE_T bytes, DWORD type) {
 	// decommitted: zeros when it is next used
 	char * from = (char *)((uintptr_t)address & ~(uintptr_t)4095);
 	size_t length = ((char *)address + bytes - from + 4095) & ~(size_t)4095;
-	return mmap(from, length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) != MAP_FAILED;
+	return sys::Clear(from, length);
 }
 
 BOOL VirtualProtect(void * address, SIZE_T bytes, DWORD protect, DWORD * old) {
 	if (old) *old = PAGE_READWRITE;
-	int access = protect == PAGE_NOACCESS ? PROT_NONE : protect == PAGE_READONLY ? PROT_READ : PROT_READ | PROT_WRITE;
 	char * from = (char *)((uintptr_t)address & ~(uintptr_t)4095);
 	size_t length = ((char *)address + bytes - from + 4095) & ~(size_t)4095;
-	return mprotect(from, length, access) == 0;
+	return sys::Protect(from, length, protect != PAGE_NOACCESS, protect != PAGE_NOACCESS && protect != PAGE_READONLY);
 }
 
-static bool Mapped(const void * address) {
-	if (InArena(address)) return true;
-	void * page = (void *)((uintptr_t)address & ~(uintptr_t)4095);
-#ifdef __APPLE__
-	char in;
-#else
-	unsigned char in;
-#endif
-	return mincore(page, 4096, &in) == 0;
-}
+static bool Mapped(const void * address) { return InArena(address) || sys::Mapped(address); }
 
 SIZE_T VirtualQuery(const void * address, MEMORY_BASIC_INFORMATION * information, SIZE_T size) {
 	memset(information, 0, sizeof *information);
@@ -341,12 +311,16 @@ SIZE_T VirtualQuery(const void * address, MEMORY_BASIC_INFORMATION * information
 }
 
 BOOL IsBadReadPtr(const void * address, UINT_PTR bytes) {
-	for (uintptr_t page = (uintptr_t)address & ~(uintptr_t)4095; page < (uintptr_t)address + bytes; page += 4096)
-		if (!Mapped((void *)page)) return TRUE;
+	for (uintptr_t page = (uintptr_t)address & ~(uintptr_t)4095; page < (uintptr_t)address + bytes;) {
+		if (InArena((void *)page)) {   // (it is the game's by the piece)
+			page = (page | (PIECE - 1)) + 1;
+			continue;
+		}
+		if (!sys::Mapped((void *)page)) return TRUE;
+		page += 4096;
+	}
 	return FALSE;
 }
-
-UINT GetWriteWatch(DWORD, void *, SIZE_T, void **, ULONG_PTR *, ULONG *) { return 1; }
 
 // A heap is the arena's (HostLowHeapAlloc's blocks) or the C library's own, for what is the host's alone.
 HANDLE GetProcessHeap(void) { return (HANDLE)1; }
@@ -364,76 +338,14 @@ BOOL HeapDestroy(HANDLE) { return TRUE; }
 
 void GetSystemInfo(SYSTEM_INFO * information) {
 	memset(information, 0, sizeof *information);
-	information->dwPageSize = (DWORD)sysconf(_SC_PAGESIZE);
-	information->dwNumberOfProcessors = (DWORD)sysconf(_SC_NPROCESSORS_ONLN);
+	information->dwPageSize = 4096;
+	information->dwNumberOfProcessors = std::thread::hardware_concurrency();
 	information->dwAllocationGranularity = (DWORD)PIECE;
 }
 
 }
 
-// Where the program is loaded, for the crash log's offsets (log.cpp); set before any constructor of the program's, with
-// the maps of the memory, so that the constructors can allocate.
-#ifdef __APPLE__
-extern "C" const char s_imageFirst __asm("__mh_execute_header");
-#elif defined(__ANDROID__)
-extern "C" __attribute__((visibility("hidden"))) const char __ehdr_start;   // (the game is a library there)
-#define s_imageFirst __ehdr_start
-#else
-extern "C" const char __executable_start;
-#define s_imageFirst __executable_start
-#endif
-__attribute__((constructor(101))) static void Bases() {
-	Locked locked(&s_pagesLock);
-	Reserve();
-	g_image = (char *)&s_imageFirst;
-}
-
 int game_main();   // the game's main (x64/include/posix.h)
-
-// HostCallOnStack(top, routine, parameter, result): runs routine(parameter) on the stack ending at top and stores
-// what it returns.
-extern "C" void HostCallOnStack(void * top, DWORD (* routine)(void *), void * parameter, DWORD * result);
-#if defined(__x86_64__)
-__asm__(R"(
-	.text
-	.globl HostCallOnStack
-HostCallOnStack:
-	pushq %rbp
-	pushq %rbx
-	movq %rsp, %rbp
-	movq %rcx, %rbx
-	movq %rdi, %rsp
-	andq $-16, %rsp
-	movq %rdx, %rdi
-	callq *%rsi
-	movl %eax, (%rbx)
-	movq %rbp, %rsp
-	popq %rbx
-	popq %rbp
-	retq
-)");
-#elif defined(__aarch64__)
-__asm__(R"(
-	.text
-	.globl HostCallOnStack
-	.globl _HostCallOnStack
-HostCallOnStack:
-_HostCallOnStack:
-	stp x29, x30, [sp, #-32]!
-	str x19, [sp, #16]
-	mov x29, sp
-	mov x19, x3
-	and x9, x0, #-16
-	mov sp, x9
-	mov x0, x2
-	blr x1
-	str w0, [x19]
-	mov sp, x29
-	ldr x19, [sp, #16]
-	ldp x29, x30, [sp], #32
-	ret
-)");
-#endif
 
 // The game's constructors are the program's own (no section of them), run before main; main runs the game on the
 // thread's own stack

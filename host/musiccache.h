@@ -52,19 +52,13 @@ struct Source {
 	bool Open(const fs::path & path) {
 		std::wstring ext = path.extension().wstring();
 		for (auto & c : ext) c = (wchar_t)towlower(c);
-#ifdef _WIN32
-		const wchar_t * name = path.c_str();
-#define MUSICCACHE_OPEN(f) f##_w
-#else   // (the other systems' paths are UTF-8 already: the _w functions would take the C locale's)
-		std::string utf8 = path.string();
-		const char * name = utf8.c_str();
-#define MUSICCACHE_OPEN(f) f
-#endif
-		if (ext == L".wav" && MUSICCACHE_OPEN(drwav_init_file)(&wav, name, nullptr)) {
+		std::u8string utf8 = path.u8string();
+		const char * name = (const char *)utf8.c_str();
+		if (ext == L".wav" && drwav_init_file(&wav, name, nullptr)) {
 			kind = 1; channels = wav.channels; rate = wav.sampleRate;
-		} else if (ext == L".flac" && (flac = MUSICCACHE_OPEN(drflac_open_file)(name, nullptr)) != nullptr) {
+		} else if (ext == L".flac" && (flac = drflac_open_file(name, nullptr)) != nullptr) {
 			kind = 2; channels = flac->channels; rate = flac->sampleRate;
-		} else if (ext == L".mp3" && MUSICCACHE_OPEN(drmp3_init_file)(&mp3, name, nullptr)) {
+		} else if (ext == L".mp3" && drmp3_init_file(&mp3, name, nullptr)) {
 			kind = 3; channels = mp3.channels; rate = mp3.sampleRate;
 		}
 		return kind && channels >= 1 && rate >= 1000 && rate <= 384000;

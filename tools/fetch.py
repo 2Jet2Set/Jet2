@@ -7,6 +7,7 @@ newer. The programs are their projects' own builds; the libraries are made here 
   llvm()           .local/llvm          clang, lld and LLVM's tools, which compile and link the game
   cmake(), ninja() .local/cmake, ninja  for the libraries below, and SDL3 (tools/sdl3.py)
   jdk()            .local/jdk           for Android's app (tools/android.py)
+  mingw()          .local/mingw         mingw-w64's headers and libraries, libc++ and llvm-rc, for the Windows build
   headers()        .local/headers       sse2neon's and Vulkan's
   spirv_cross()    .local/spirv-cross   the static libraries gpu_metal.mm makes Metal's shaders with
   dxc()            .local/dxc-src       libdxcompiler.dylib, in build/lib; Android's is made of the same source
@@ -32,10 +33,15 @@ DEPLOYMENT = '26.0'
 
 LLVM = '23.1.5'
 LLVM_SHA256 = 'aba592b4a15e8f90c634c5367b51ec8418b8bcd2829865db331a17dc9418dcff'
+MINGW = '20261104'   # llvm-mingw's build of LLVM's version above: its sysroot and llvm-rc are used
+MINGW_SHA256 = '66cbd5178c4a71b0d473e68ede172f8eb7d15d023e67f39201d0a69e21f6bf3c'
+MINGW_WINDOWS_SHA256 = '552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f'   # (on Windows it is the compiler too)
 CMAKE = '4.5.2'
 CMAKE_SHA256 = '55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778'
+CMAKE_WINDOWS_SHA256 = '146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d'
 NINJA = '1.13.2'
 NINJA_SHA256 = 'c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b'
+NINJA_WINDOWS_SHA256 = '07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65'
 JDK = '25.0.5.1+2'
 JDK_SHA256 = '248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b'
 SSE2NEON = ('https://github.com/DLTcollab/sse2neon', '92f6de174717aef09033ad21568d5bb9e5470404')   # 1.9.1
@@ -48,11 +54,12 @@ XZ = '5.8.5'
 XZ_SHA256 = '753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2'
 DXC_SOURCE = LOCAL / 'dxc-src'
 HEADERS = LOCAL / 'headers/include'
+EXE = '.exe' if os.name == 'nt' else ''
 
 
 def run(*args):
     # (the system's own programs alone: cmake takes what it finds on the PATH)
-    env = {**os.environ, 'PATH': '/usr/bin:/bin:/usr/sbin:/sbin'}
+    env = {**os.environ, 'PATH': os.environ['SystemRoot'] + r'\System32' if EXE else '/usr/bin:/bin:/usr/sbin:/sbin'}
     r = subprocess.run([str(a) for a in args], capture_output=True, text=True, errors='replace', env=env)
     if r.returncode:
         sys.exit(f'{" ".join(str(a) for a in args[:4])} failed:\n' + (r.stdout + r.stderr)[-4000:])
@@ -106,8 +113,18 @@ def checkout(source, folder):
     run('git', '-C', folder, 'submodule', 'update', '-q', '--init', '--recursive', '--depth', '1')
 
 
+def mingw_archive():
+    kind, digest = ('ucrt-x86_64.zip', MINGW_WINDOWS_SHA256) if EXE else ('ucrt-macos-universal.tar.xz', MINGW_SHA256)
+    top = f'llvm-mingw-{MINGW}-{kind}'
+    return archive(f'https://github.com/mstorsjo/llvm-mingw/releases/download/{MINGW}/{top}', digest), top.removesuffix('.zip').removesuffix('.tar.xz')
+
+
 def llvm():
     def make(folder):
+        if EXE:   # (LLVM's own release for Windows is a Visual C++ program: llvm-mingw's is of the same source)
+            path, top = mingw_archive()
+            unpack(path, folder, f'{top}/bin', f'{top}/lib/clang')
+            return
         top = f'LLVM-{LLVM}-macOS-ARM64'
         # (what the build runs, of some 10 GB. Not its libc++ headers: the SDK's say which macOS has what)
         programs = ['clang', 'clang++', f'clang-{LLVM.split(".")[0]}', 'lld', 'ld64.lld', 'ld.lld', 'llvm-objcopy', 'llvm-nm', 'llvm-cxxfilt',
@@ -118,18 +135,54 @@ def llvm():
     return kept(LOCAL / 'llvm', LLVM, make)
 
 
+def mingw():
+    """The Windows sysroot: include, lib and clang's own runtime (clang); and in bin what LLVM's programs above are without."""
+    def make(folder):
+        path, top = mingw_archive()
+        unpack(path, folder, f'{top}/generic-w64-mingw32/include', strip=2)
+        unpack(path, folder, f'{top}/x86_64-w64-mingw32/lib', strip=2)
+        unpack(path, folder, f'{top}/lib/clang/{LLVM.split(".")[0]}/lib/windows/libclang_rt.builtins-x86_64.a',
+               f'{top}/lib/clang/{LLVM.split(".")[0]}/lib/windows/libclang_rt.profile-x86_64.a',
+               f'{top}/lib/clang/{LLVM.split(".")[0]}/lib/windows/libclang_rt.ubsan_standalone-x86_64.a', strip=5)
+        if not EXE:
+            unpack(path, folder, f'{top}/bin/llvm-rc', f'{top}/bin/llvm-ar', f'{top}/lib/libLLVM.{LLVM.rsplit(".", 1)[0]}.dylib')
+            (folder / 'bin/llvm-ranlib').symlink_to('llvm-ar')
+        # clang's own folder (-resource-dir) as .local/llvm has it, with the runtime for Windows
+        (folder / 'clang/lib').mkdir(parents=True)
+        shutil.copytree((llvm() / 'lib/clang' / LLVM.split('.')[0] / 'include').resolve(), folder / 'clang/include')
+        (folder / 'windows').rename(folder / 'clang/lib/windows')
+        path.unlink()
+    return kept(LOCAL / 'mingw', f'{MINGW} {LLVM} rc', make)
+
+
+def for_windows():
+    """cmake's words for a library of the Windows release."""
+    root, clang = mingw(), llvm() / 'bin/clang'
+    tools = llvm() / 'bin' if EXE else root / 'bin'
+    flags = f'--sysroot={root} -resource-dir={root / "clang"}'
+    link = '-fuse-ld=lld -rtlib=compiler-rt -unwindlib=libunwind -static'
+    return ['-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64', f'-DCMAKE_C_COMPILER={clang}{EXE}', f'-DCMAKE_CXX_COMPILER={clang}++{EXE}',
+            '-DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu', '-DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu',
+            f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags} -stdlib=libc++', f'-DCMAKE_SHARED_LINKER_FLAGS={link}', f'-DCMAKE_EXE_LINKER_FLAGS={link}',
+            f'-DCMAKE_RC_COMPILER={tools / "llvm-rc"}{EXE}', f'-DCMAKE_RC_FLAGS=-I{root / "include"}', f'-DCMAKE_AR={tools / "llvm-ar"}{EXE}', f'-DCMAKE_RANLIB={tools / "llvm-ranlib"}{EXE}',
+            f'-DCMAKE_FIND_ROOT_PATH={root}', '-DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER', '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY', '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY']
+
+
 def cmake():
     def make(folder):
+        if EXE:
+            unpack(archive(f'https://github.com/Kitware/CMake/releases/download/v{CMAKE}/cmake-{CMAKE}-windows-x86_64.zip', CMAKE_WINDOWS_SHA256), folder)
+            return
         unpack(archive(f'https://github.com/Kitware/CMake/releases/download/v{CMAKE}/cmake-{CMAKE}-macos-universal.tar.gz', CMAKE_SHA256), folder)
-    return kept(LOCAL / 'cmake', CMAKE, make) / 'CMake.app/Contents/bin/cmake'
+    return kept(LOCAL / 'cmake', CMAKE, make) / ('bin/cmake.exe' if EXE else 'CMake.app/Contents/bin/cmake')
 
 
 def ninja():
     def make(folder):
-        with zipfile.ZipFile(archive(f'https://github.com/ninja-build/ninja/releases/download/v{NINJA}/ninja-mac.zip', NINJA_SHA256)) as z:
-            z.extract('ninja', folder)
-        (folder / 'ninja').chmod(0o755)
-    return kept(LOCAL / 'ninja', NINJA, make) / 'ninja'
+        with zipfile.ZipFile(archive(f'https://github.com/ninja-build/ninja/releases/download/v{NINJA}/ninja-{"win" if EXE else "mac"}.zip', NINJA_WINDOWS_SHA256 if EXE else NINJA_SHA256)) as z:
+            z.extract('ninja' + EXE, folder)
+        (folder / ('ninja' + EXE)).chmod(0o755)
+    return kept(LOCAL / 'ninja', NINJA, make) / ('ninja' + EXE)
 
 
 def jdk():

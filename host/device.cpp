@@ -100,8 +100,6 @@ static const DWORD * s_pixelShader;       // the D3DPIXELSHADERDEF of the shader
 
 extern "C" int HostPlayerState(float * f, int * i);   // x64/edits.py
 extern "C" unsigned HostStateHash(unsigned * parts);   // x64/edits.py
-extern "C" void * HostWatchAlloc(SIZE_T bytes);   // host/watch.cpp
-extern "C" bool HostWatchFree(void * base);
 // The shader handles the game keeps are 32 bits (the Xbox's DWORD): an index into a table of the host's shader objects.
 // Index 0 is not used, so that a handle is never 0; a vertex shader's handle has bit 0 set, as Xbox D3D tells it from an
 // FVF code (the game and SetVertexShader test that bit); the objects are 16 bytes apart in the numbering, as they were in
@@ -139,22 +137,16 @@ static void ForgetHandle(DWORD handle) {
 	}
 	ReleaseSRWLockExclusive(&s_handleLock);
 }
-void HostWatchFrame();
 
-// The memory of textures and buffers. Blocks of 8 KB and more are write-watched, page aligned (64 KB, Windows's
-// granularity), so the textures in them are hashed only when written; smaller ones are cheap to hash.
+// The memory of textures and buffers.
 static void * ContiguousAlloc(size_t bytes, size_t alignment = 4096) {
-	if (bytes >= 8192 && alignment <= 65536)
-		if (void * memory = HostWatchAlloc(bytes)) return memory;
 	void * memory = AlignedAlloc(bytes ? bytes : 1, alignment < 16 ? 16 : alignment);
 	if (!memory) HostFatal("out of memory (%zu bytes)", bytes);
 	memset(memory, 0, bytes);
 	return memory;
 }
 
-static void ContiguousFree(void * memory) {
-	if (!HostWatchFree(memory)) AlignedFree(memory);
-}
+static void ContiguousFree(void * memory) { AlignedFree(memory); }
 
 struct Target;
 static void ShownForget(Target * t);   // the render scale's second back buffer, below
@@ -176,21 +168,6 @@ static void ForgetTargets(size_t data) {
 // plain textures and stay as they are.
 static std::unordered_map<size_t, bool> s_sceneTargets;
 
-extern "C" volatile long g_hostHoldingLow;   // host/crt.cpp
-extern "C" void HostHoldLow();                // host/lowmem.cpp
-
-// The address space below 2 GB, which is held so that nothing the game is handed is there (host/lowmem.cpp): logged
-// with JSRF_TARGETLOG.
-void HostLogAddressSpace(const char * when) {
-	MEMORY_BASIC_INFORMATION m;
-	unsigned long long free = 0, largest = 0, reserved = 0, committed = 0;
-	for (char * p = (char *)0x10000; (unsigned long long)p < 0x7FFF0000ull && VirtualQuery(p, &m, sizeof m); p = (char *)m.BaseAddress + m.RegionSize) {
-		if (m.State == MEM_FREE) { free += m.RegionSize; if (m.RegionSize > largest) largest = m.RegionSize; }
-		else if (m.State == MEM_RESERVE) reserved += m.RegionSize;
-		else committed += m.RegionSize;
-	}
-	HostLog("below 2 GB %s: %llu MB free (largest %llu), %llu reserved, %llu committed", when, free >> 20, largest >> 20, reserved >> 20, committed >> 20);
-}
 
 // HDR (see HdrPicture): the colour targets are floats, which hold what is brighter than white, and the window's
 // buffers HDR10 where the display shows it
@@ -231,7 +208,6 @@ static Target * ColourTarget(const XPixelContainer * surface) {
 	if (s_hdr) desc.format = gpu::FORMAT_FLOAT16;
 	// anti-aliasing: every target of the back buffer's size has its samples, and shares its depth buffer
 	if (t->hostWidth == s_backWidth && t->hostHeight == s_backHeight) t->samples = desc.samples = (UINT)std::max(g_options.msaa, 1);
-	if (getenv("JSRF_TARGETLOG")) HostLogAddressSpace("before a target");
 	if (getenv("JSRF_TARGETLOG")) HostLog("colour target %zX: %ux%u, %u samples", surface->Data, t->hostWidth, t->hostHeight, desc.samples);
 	t->texture = g_gpu->CreateTexture(desc, nullptr);
 	if (!t->texture && desc.samples > 1) {
@@ -1549,7 +1525,6 @@ static void Present() {
 		}
 	}
 	HostTextureFrame();
-	HostWatchFrame();
 	GeometryFrame();
 	HostSkipToMission();
 	s_menu = !HostPlaying();
@@ -1596,7 +1571,6 @@ static void Present() {
 	work += took;
 	worst = std::max(worst, took);
 	if (now - last >= 2) {
-		HostKeepCrashFilter();
 		HostLog("%.1f fps, work %.2f ms a frame, at most %.2f; a frame %llu draws (%llu kept), %llu vertices, %llu indices; %zu MB kept",
 		        frames / (now - last), work / frames * 1000, worst * 1000, s_stats.draws / frames, s_stats.cached / frames,
 		        s_stats.vertices / frames, s_stats.indices / frames, GeometryKept() >> 20);
@@ -1653,7 +1627,6 @@ std::wstring ShaderCachePath(const std::string & source, const char * profile, u
 
 }
 
-void HostProfileStart(HANDLE gameThread);   // host/profile.cpp
 
 static void UpdateHdr();
 
@@ -1662,11 +1635,6 @@ static void InitDevice() {
 	HostCreateWindow();
 	QueryPerformanceFrequency(&s_frequency);
 	QueryPerformanceCounter(&s_start);
-	if (getenv("JSRF_TARGETLOG")) HostLogAddressSpace("before the renderer");
-	// From here on the free space below 4 GB is held, so that no address the game is handed has an upper half of zero
-	// (host/lowmem.cpp), and the host's own allocations while the renderer is made are the process heap's (host/crt.cpp).
-	HostHoldLow();
-	g_hostHoldingLow = 1;
 #if defined(__APPLE__)
 	// macOS has the one renderer, Metal 4 (JSRF_RENDERER=vulkan: the Vulkan one through MoltenVK, to compare them)
 	if (getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan")) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
@@ -1684,9 +1652,7 @@ static void InitDevice() {
 		HostErrorBox(why);
 		HostFatal("%s", why);
 	}
-	g_hostHoldingLow = 0;
 	HostLog("renderer %s", g_gpu->Name());
-	if (getenv("JSRF_TARGETLOG")) HostLogAddressSpace("after the renderer");
 	if (g_options.msaa > 1) {
 		UINT can = g_gpu->Samples(g_options.msaa);
 		if (can != (UINT)g_options.msaa) HostLog("anti-aliasing: %ux MSAA is the most this card does (asked for %dx)", can, g_options.msaa);
@@ -1700,9 +1666,6 @@ static void InitDevice() {
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_gameThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 	s_lastPresent = GetTickCount();
 	_beginthreadex(nullptr, 0, Watchdog, nullptr, 0, nullptr);
-#ifdef _WIN32
-	HostProfileStart(s_gameThread);
-#endif
 }
 
 static void UpdateBackBufferSize() {
@@ -1900,7 +1863,6 @@ HRESULT __stdcall Direct3D_CreateDevice(UINT, DWORD, void *, DWORD, XPresentPara
 	ResetSizes(pp);
 	InitState();
 	HostLog("device ready");
-	if (getenv("JSRF_TARGETLOG")) HostLogAddressSpace("device ready");
 	static int dummy[16];
 	*device = dummy;
 	return S_OK;
@@ -3682,26 +3644,28 @@ static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 
 static uint64_t Rotate(uint64_t v, int n) { return v << n | v >> (64 - n); }
 
-static uint64_t HashBytes(const void * data, size_t bytes) {
+// Eight sums at once, by clang's vectors: 64 bytes a step
+typedef uint64_t Lanes __attribute__((vector_size(64)));
+uint64_t HostHashBytes(const void * data, size_t bytes) {
 	const BYTE * p = (const BYTE *)data;
-	uint64_t a = 0x9E3779B97F4A7C15ull ^ bytes, b = 0xC2B2AE3D27D4EB4Full, c = 0x165667B19E3779F9ull, d = 0x27D4EB2F165667C5ull;
-	for (; bytes >= 32; bytes -= 32, p += 32) {
-		uint64_t w[4];
-		memcpy(w, p, 32);
-		a = Rotate((a ^ w[0]) * 0x9FB21C651E98DF25ull, 29);
-		b = Rotate((b ^ w[1]) * 0xD6E8FEB86659FD93ull, 31);
-		c = Rotate((c ^ w[2]) * 0xFF51AFD7ED558CCDull, 27);
-		d = Rotate((d ^ w[3]) * 0xC4CEB9FE1A85EC53ull, 33);
+	Lanes sum = { 0x9E3779B97F4A7C15ull ^ bytes, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull,
+	              0x9FB21C651E98DF25ull, 0xD6E8FEB86659FD93ull, 0xFF51AFD7ED558CCDull, 0xC4CEB9FE1A85EC53ull };
+	Lanes key = { 0xBE4BA423396CFEB8ull, 0x1CAD21F72C81017Cull, 0xDB979083E96DD4DEull, 0x1F67B3B7A4A44072ull,
+	              0x78E5C0CC4EE679CBull, 0x2172FFCC7DD05A82ull, 0x8E2443F7744608B8ull, 0x4C263A81E69035E0ull };
+	for (size_t n = 1; bytes >= 64; bytes -= 64, p += 64, n++) {
+		Lanes w;
+		memcpy(&w, p, 64);
+		Lanes k = w ^ key;
+		sum += __builtin_shufflevector(w, w, 1, 0, 3, 2, 5, 4, 7, 6) + (k & 0xFFFFFFFFull) * (k >> 32);
+		key += 0x9E3779B97F4A7C15ull;   // (the order counts)
+		if (n & 15) continue;
+		sum ^= sum >> 47 ^ key;
+		sum = (sum & 0xFFFFFFFFull) * 0x9E3779B1ull + ((sum >> 32) * 0x9E3779B1ull << 32);
 	}
-	for (; bytes >= 8; bytes -= 8, p += 8) {
-		uint64_t w;
-		memcpy(&w, p, 8);
-		a = Rotate((a ^ w) * 0x9FB21C651E98DF25ull, 29);
-	}
-	uint64_t tail = 0;
-	memcpy(&tail, p, bytes);
-	a ^= tail;
-	return Mix(a ^ Mix(b ^ Mix(c ^ Mix(d))));
+	uint64_t rest[8] = {}, h = 0;
+	memcpy(rest, p, bytes);
+	for (int i = 0; i < 8; i++) h = Mix(h ^ sum[i]) + Mix(h ^ rest[i] ^ key[i]);
+	return h;
 }
 
 // The first and last eight bytes.
@@ -3715,8 +3679,6 @@ static uint64_t Sample(const void * data, size_t bytes) {
 	}
 	return first * 0x9E3779B97F4A7C15ull ^ Rotate(last, 32);
 }
-
-uint32_t HostWatchGeneration(const void * data, SIZE_T bytes);   // host/watch.cpp
 
 struct GeometryKey {
 	size_t indices, vertices;   // the game's index data (0 for a draw without) and the data of stream 0
@@ -3736,7 +3698,6 @@ struct GeometryKeyHash {
 struct GeometryEntry {
 	gpu::Geometry * geometry = nullptr;
 	uint64_t indexHash = 0, vertexHash = 0, sample = 0;
-	uint32_t indexWritten = 0, vertexWritten = 0;   // the generations of their pages (HostWatchGeneration)
 	UINT low = 0, vertexCount = 0, indexCount = 0, bytes = 0;
 	uint16_t attributes = 0;
 	uint8_t topology = 0;
@@ -3808,19 +3769,11 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	}
 	const BYTE * vertices = (const BYTE *)(size_t)buffer->Data + (size_t)(first + e.low) * stride;
 	size_t vertexBytes = (size_t)e.vertexCount * stride, indexBytes = (size_t)count * 2;
-	uint32_t indexWritten = indices ? HostWatchGeneration(indices, indexBytes) : 1;
-	uint32_t vertexWritten = HostWatchGeneration(vertices, vertexBytes);
-	uint64_t sample = Sample(vertices, vertexBytes) ^ (indices ? Sample(indices, indexBytes) * 3 : 0);
-	if (!indexWritten || !vertexWritten || indexWritten != e.indexWritten || vertexWritten != e.vertexWritten || sample != e.sample) {
-		if ((indices && HashBytes(indices, indexBytes) != e.indexHash) || HashBytes(vertices, vertexBytes) != e.vertexHash) {
-			Drop(e);
-			Changed(e);
-			if (e.retry <= s_drawFrame) s_watching = &e;
-			return false;
-		}
-		e.indexWritten = indexWritten;
-		e.vertexWritten = vertexWritten;
-		e.sample = sample;
+	if ((indices && HostHashBytes(indices, indexBytes) != e.indexHash) || HostHashBytes(vertices, vertexBytes) != e.vertexHash) {
+		Drop(e);
+		Changed(e);
+		if (e.retry <= s_drawFrame) s_watching = &e;
+		return false;
 	}
 	Place place = PlaceQuick(e.vertexCount);
 	if (place == PLACE_UNKNOWN) return false;   // its place depends on its vertices: the long way
@@ -3840,10 +3793,7 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 	UINT stride = s_streams[0].stride;
 	const BYTE * vertices = (const BYTE *)(size_t)s_streams[0].buffer->Data + (size_t)(first + low) * stride;
 	size_t vertexBytes = (size_t)vertexCount * stride, indexBytes = (size_t)count * 2;
-	// the pages' generations before the memory is read: a write after is seen
-	uint32_t indexWritten = indices ? HostWatchGeneration(indices, indexBytes) : 1;
-	uint32_t vertexWritten = HostWatchGeneration(vertices, vertexBytes);
-	uint64_t indexHash = indices ? HashBytes(indices, indexBytes) : 0, vertexHash = HashBytes(vertices, vertexBytes);
+	uint64_t indexHash = indices ? HostHashBytes(indices, indexBytes) : 0, vertexHash = HostHashBytes(vertices, vertexBytes);
 	if (e.seen && indexHash == e.indexHash && vertexHash == e.vertexHash) {
 		if (e.seenFrame != s_drawFrame && e.stable < 255) e.stable++;
 	} else {
@@ -3864,9 +3814,6 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 	s_frameStats.made++;
 	s_geometryBytes += bytes;
 	e.bytes = bytes;
-	e.indexWritten = indexWritten;
-	e.vertexWritten = vertexWritten;
-	e.sample = Sample(vertices, vertexBytes) ^ (indices ? Sample(indices, indexBytes) * 3 : 0);
 	e.low = low;
 	e.vertexCount = vertexCount;
 	e.indexCount = (UINT)s_expanded.size();

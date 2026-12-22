@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string>
 #include "pads.h"
+#include "posix/sys.h"
 void HostLog(const char * format, ...);   // host/log.cpp, and the launcher's own
 #ifdef __ANDROID__
 #include <jni.h>
@@ -139,10 +140,8 @@ void Refresh() {
 // On Windows XInput is loaded before main, while the process has one thread: xinput1_4's DllMain waits on a thread of its
 // own, and loaded later (by SDL, for the pads) from a game thread it can deadlock on the loader lock with the others.
 void Load() {
-#ifdef _WIN32
-	LoadLibraryW(L"xinput1_4.dll");
+	sys::Start();
 	SDL_SetMainReady();   // (this thread is the main one, and main this program's own, not SDL's)
-#endif
 }
 
 void Start() {
