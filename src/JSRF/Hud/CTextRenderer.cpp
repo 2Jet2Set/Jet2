@@ -554,12 +554,12 @@ inline int CTextRenderer::FindGlyphAbove(WORD code) {
 // The Latin glyph of a code: searches the width table outwards from the first guess.
 int CTextRenderer::FindLatinGlyph(int hint, WORD code) {
 	int result = -1;
-	for (int i = 0; i < 0x9C; i++) {
-		if (hint + i < 0x9C && code == g_latinWidths[hint + i].code) {
+	for (int i = 0; i < LATIN_WIDTHS; i++) {
+		if (hint + i < LATIN_WIDTHS && code == g_latinWidths[hint + i].code) {
 			result = i + hint;
 			break;
 		}
-		if (hint - i > 0 && hint - i < 0x9C && code == g_latinWidths[hint - i].code) {   // port: a first guess past the table (0x9C on) read what is behind it
+		if (hint - i > 0 && hint - i < LATIN_WIDTHS && code == g_latinWidths[hint - i].code) {   // port: a first guess past the table read what is behind it
 			result = hint - i;
 			break;
 		}

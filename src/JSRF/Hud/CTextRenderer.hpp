@@ -47,7 +47,8 @@ struct FontWidth {
 	short offset;    // -1 when the glyph has the whole cell
 	short width;
 };
-extern FontWidth g_latinWidths[0x9C];
+enum { LATIN_WIDTHS = 0xA1 };   // port: 0x9C, and the European game's five more
+extern FontWidth g_latinWidths[LATIN_WIDTHS];
 
 // A glyph waiting to be drawn (0x30 bytes)
 struct TextGlyph {
