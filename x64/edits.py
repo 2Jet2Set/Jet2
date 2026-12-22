@@ -787,6 +787,9 @@ HOOKS = {
     ],
     # a box of two choices (cursor 0 is the first, Yes)
     'JSRF/Menu/CChoiceBox.cpp': [
+        # the title asks in it too (Quit to Desktop), where there is no mission: any pad answers
+        ('		if (!this->ShowMissingPad() && mission != NULL) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {',
+         '		if (mission == NULL) {\n			this->ReadChoiceAnyPad();\n		} else if (!this->ShowMissingPad()) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {'),
         ('void CChoiceBox::ReadChoiceAnyPad() {\n', 'void CChoiceBox::ReadChoiceAnyPad() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
         ('void CChoiceBox::ReadChoiceInput() {\n', 'void CChoiceBox::ReadChoiceInput() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
     ],

@@ -21,6 +21,10 @@ void PauseSettingsOverlay();
 // port: Return to Title, on X (PauseSettings.cpp, Input/PauseScreenInput.cpp)
 BOOL PauseTitleOffered();
 void DrawTitleHint();
+// port: Quit to Desktop, on Back
+BOOL QuitOffered();
+void DrawQuitHint(BOOL overTitle);
+extern "C" void HostQuit(void);   // host/sdlwindow.cpp
 
 // Address: 0x00078520
 // Status: matching
@@ -172,7 +176,10 @@ void CPauseScreen::DrawListCoveredPause(unsigned) {
 	BOOL pause = g_lpActMan->GetAction(eACTID_PAUSESCREEN) == this;
 	if (!pause || !PauseSettingsOpen()) g_lpActMan->DrawChildren();
 	if (pause) PauseSettingsOverlay();
-	if (pause && !PauseSettingsOpen() && this->page == 0 && this->state == 3 && PauseTitleOffered()) DrawTitleHint();
+	if (pause && !PauseSettingsOpen() && this->page == 0 && this->state == 3) {
+		if (PauseTitleOffered()) DrawTitleHint();
+		if (QuitOffered()) DrawQuitHint(PauseTitleOffered());
+	}
 }
 
 // Address: 0x000777A0
@@ -528,6 +535,12 @@ void CPauseScreen::Exec0CoveredPause() {
 			} else {
 				this->state = 3;
 			}
+		}
+		break;
+	case 9:   // port: "Quit to Desktop?" was asked (ReadInput)
+		if (this->closed) {
+			if (!this->choice) HostQuit();
+			this->state = 3;
 		}
 		break;
 	case 7:

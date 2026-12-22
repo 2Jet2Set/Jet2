@@ -290,11 +290,12 @@ void HostResizeWindow() {
 }
 
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
-[[noreturn]] static void Close() {
+[[noreturn]] static void Close(const char * why = "the window was closed") {
 	HostNetCancel();   // the server is told this player has gone
-	HostLogEnded("the window was closed");
+	HostLogEnded(why);
 	ExitProcess(0);
 }
+extern "C" void HostQuit(void) { Close("the player quit"); }   // (Quit to Desktop: src/JSRF/Menu/PauseSettings.cpp)
 
 // A character typed, for the chat
 static void Typed(unsigned character) { HostNetKey(WM_CHAR, character); }

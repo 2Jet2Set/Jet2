@@ -15,6 +15,8 @@ void PauseSettingsShow();
 extern "C" int HostNetState(void);   // host/online.cpp
 BOOL NetCharacterTake(int character);   // Hud/GangWar.cpp
 BOOL PauseTitleOffered();
+BOOL QuitOffered();
+void AskQuit(CActBase * parent, int * done, int * choice);
 extern char ** g_uncoveredMenuTexts[5];
 extern void HostGameEvent(const char * format, ...);   // host/log.cpp
 
@@ -476,6 +478,13 @@ void CPauseScreen::ReadInput() {
 		this->state = 8;
 		this->closed = 0;
 		new CChoiceBox(this, eACTID_NOTINDEXED, (eACTFLAG)0x100, (int *)&this->closed, (int *)&this->choice, 0, prompt, 0);
+		return;
+	}
+	// port: Back asks "Quit to Desktop?"; state 9 takes the answer
+	if (this->page == 0 && QuitOffered() && (g_activeControllerInput_MAYBE.pressedButtonMask & 2)) {
+		this->state = 9;
+		this->closed = 0;
+		AskQuit(this, (int *)&this->closed, (int *)&this->choice);
 		return;
 	}
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {

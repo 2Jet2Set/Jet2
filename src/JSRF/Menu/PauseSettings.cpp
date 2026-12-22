@@ -4,6 +4,7 @@ Options page keeps it. */
 
 #include <stdio.h>
 #include "../Menu/RoboyMenuFull.hpp"
+#include "../Menu/CChoiceBox.hpp"
 #include "../Input/PadHost.hpp"
 #include "../Files/SaveData.hpp"
 #include "../Files/Language.hpp"
@@ -56,6 +57,7 @@ static BOOL Hidden(int row) {
 	int item = s_order[row];
 	return item >= GRAPHICS && HostGraphicsHidden(item - GRAPHICS);
 }
+float TextStringWidth(float scale, char * text);
 static BOOL s_open;
 static int s_selected;   // a row of s_order
 static int s_heldFor, s_repeatAt;      // ticks the held direction has been held, and the tick it repeats next
@@ -222,6 +224,53 @@ void DrawTitleHint() {
 	char text[48];
 	sprintf(text, "%s  Title Screen", HostButtonHint(2));
 	Text(40.0f, 426.0f, 0xFFFFFFFF, 0.6f, text);
+}
+
+// Quit to Desktop, on Back: on the pause screen and the title's menu, asked in the box Return to Title asks in. Not in a
+// network session, whose machines share their pads.
+BOOL QuitOffered() {
+#ifdef __ANDROID__
+	return FALSE;   // a phone has its own way out of an app
+#else
+	return !HostNetSession();
+#endif
+}
+
+void AskQuit(CActBase * parent, int * done, int * choice) {
+	char prompt[32];
+	sprintf(prompt, "Quit to Desktop%s", g_Language.Get() == 0 ? "\201H" : "?");   // (the Japanese font's question mark)
+	playSound(eSFXFILE_SYS, 0, NULL);
+	new CChoiceBox(parent, eACTID_NOTINDEXED, (eACTFLAG)0x100, done, choice, 0, prompt, 0);
+}
+
+// The box itself on the title, which has not loaded its pictures: the panel and the two answers. The words are the
+// box's own (CChoiceBox draws them there too).
+void DrawQuitBox(int choice) {
+	static const struct { float left, top, right, bottom; DWORD colour; } parts[] = {
+		{ 194.0f, 205.0f, 446.0f, 275.0f, 0xFFFFFFFF }, { 196.0f, 207.0f, 444.0f, 273.0f, 0xFF000000 }, { 198.0f, 211.0f, 442.0f, 236.0f, 0xFF008080 } };
+	for (int stage = 0; stage < 2; stage++) {
+		if (g_texIndexPerStage[stage] == -1) continue;
+		g_texIndexPerStage[stage] = -1;
+		g_pMGameGLInterface->setTextureByIndex(stage, -1);
+	}
+	g_quadBatch->SetScale(1.51f, 0);
+	for (UINT i = 0; i < sizeof parts / sizeof *parts; i++) {
+		ScreenVertex box[2] = {
+			{ parts[i].left, parts[i].top, parts[i].colour, 0.0f, 0.0f, 0.0f },
+			{ parts[i].right, parts[i].bottom, parts[i].colour, 0.0f, 1.0f, 1.0f },
+		};
+		g_quadBatch->DrawQuad(box, 1);
+	}
+	g_quadBatch->SetScale(5.0f, 0);
+	Text(270.0f - TextStringWidth(1.0f, "YES") * 0.5f, 243.0f, choice == 0 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "YES");
+	Text(370.0f - TextStringWidth(1.0f, "NO") * 0.5f, 243.0f, choice == 1 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "NO");
+}
+
+// "Back  Quit to Desktop", above the pad's other hints
+void DrawQuitHint(BOOL overTitle) {
+	char text[48];
+	sprintf(text, "%s  Quit to Desktop", HostButtonHint(8));
+	Text(40.0f, overTitle ? 408.0f : 426.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
 // Drawn by the pause screen, the title and the garage's menu, on the 640x480 picture: the settings in place of its
