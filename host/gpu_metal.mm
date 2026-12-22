@@ -193,7 +193,7 @@ class Metal : public Device {
 	uint64_t unshown = 0;   // frames that found no drawable, for the log
 	UINT outputWidth = 0, outputHeight = 0;
 	CGSize drawableSize = {};
-	bool vsync = false;
+	bool vsync = false, hdr = false;
 
 	std::unordered_map<PipelineKey, id<MTLRenderPipelineState>, BytesHash> pipelines;
 	PipelineKey lastPipelineKey = {};
@@ -1191,8 +1191,9 @@ public:
 			std::lock_guard<std::mutex> lock(fetchLock);
 			have = fetched;
 			fetched = nil;
-			// (one of the size the window had before is no use)
-			if (have && (have.texture.width != (NSUInteger)drawableSize.width || have.texture.height != (NSUInteger)drawableSize.height)) have = nil;
+			// (one of the size or the format the window had before is no use)
+			if (have && (have.texture.width != (NSUInteger)drawableSize.width || have.texture.height != (NSUInteger)drawableSize.height ||
+			             have.texture.pixelFormat != layer.pixelFormat)) have = nil;
 			if (!vsync && !fetching) {
 				fetching = true;
 				CAMetalLayer * from = layer;
@@ -1293,6 +1294,25 @@ public:
 	void SetVSync(bool on) override {
 		vsync = on;
 		layer.displaySyncEnabled = on;
+	}
+
+	bool SetHdr(bool on) override {
+		bool want = on && DisplayHdr(window, nullptr);
+		if (want != hdr) {
+			hdr = want;
+			CGColorSpaceRef space = hdr ? CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_PQ) : nullptr;
+			layer.pixelFormat = PixelFormat(hdr ? FORMAT_HDR10 : FORMAT_BGRA8);
+			layer.colorspace = space;
+			layer.preferredDynamicRange = hdr ? CADynamicRangeHigh : CADynamicRangeStandard;
+			if (!hdr) layer.EDRMetadata = nil;
+			CGColorSpaceRelease(space);
+		}
+		return hdr;
+	}
+
+	void SetHdrMetadata(float maxNits, float) override {
+		// (10000: the light of a 1 in the PQ curve)
+		if (hdr) layer.EDRMetadata = [CAEDRMetadata HDR10MetadataWithMinLuminance:0.0001f maxLuminance:maxNits opticalOutputScale:10000];
 	}
 
 	void Resize(UINT width, UINT height) override {
