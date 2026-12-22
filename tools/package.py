@@ -13,8 +13,7 @@ in it: the player unpacks it, adds the disc image and plays, and installs nothin
                                               DEPLOYMENT of macOS
 
 PATH is the hd folder of the game's redrawn pictures (the launcher's font among them). Each also has README.md and
-an empty mods/music. The Windows and Linux ones are made on Windows (the Linux build is made there, by build.py
---target x86_64-linux-gnu), the macOS one on the Mac.
+an empty mods/music. All of them are made on the Mac, after build.py --target for each.
 """
 import argparse
 import os
@@ -72,9 +71,7 @@ def windows(hd):
             z.write(f, f.relative_to(folder))
     # the link's map of this Jet2.exe, kept beside the release (not in it): a crash log of this version has its
     # frames, and its blocks' makers, as offsets into the program, and tools/symbolize.py names them from the map
-    maps = sorted(PORT.glob('build/**/jsrf.map'), key=lambda m: abs(m.stat().st_mtime - (PORT / 'Jet2.exe').stat().st_mtime))
-    if maps:
-        shutil.copy2(maps[0], DIST / f'{name}.map')
+    shutil.copy2(PORT / 'build/wide/host-x86_64-w64-windows-gnu/jsrf.map', DIST / f'{name}.map')
     return out
 
 
