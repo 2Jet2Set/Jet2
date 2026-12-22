@@ -1572,7 +1572,7 @@ static void DrawControls() {
 		int i = s_controlRows[n];
 		float y = CONTROL_TOP + n * CONTROL_PITCH;
 		Text(s_actions[i], 30, y, 18, BLACK, 1, 0, 250);
-		if (i < pads::BUTTONS) DrawCell(290, y, 220, i, 2, pads::BUTTON_NAMES[s_controlPad[i]], false);
+		if (i < pads::BUTTONS) DrawCell(290, y, 220, i, 2, s_controlPad[i] < 0 ? L"-" : pads::BUTTON_NAMES[s_controlPad[i]], false);
 		else Text(s_stickNames[i - pads::BUTTONS], 290, y, 18, BLACK, 0.4f, 0, 214);
 		for (int column = 0; column < 2; column++)
 			DrawCell(520.f + column * 210, y, 200, i, column, KeyName(s_controlKeys[i][column]), false);
@@ -1809,6 +1809,12 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"All Mods", L"Everything you added. Delete a mod here to remove it." },
 };
 static const wchar_t * Help() {
+#ifdef __ANDROID__
+	if (s_page == PAGE_CONTROLS && s_waitRow >= 0) return L"Press a button. Tap again for none.";
+#else
+	if (s_page == PAGE_CONTROLS && s_waitRow >= 0) return s_waitColumn == 2 ? L"Press a button. Delete for none." : L"Press a key. Delete for none, Esc to cancel.";
+	if (s_page == PAGE_CONTROLS && s_hover.action == A_CELL) return L"Click to change it. Right click for none.";
+#endif
 	int row = Chosen();
 	if (row < 0 || row >= (int)Items().size()) return nullptr;
 	for (const auto & h : s_helps)
@@ -1977,6 +1983,13 @@ static void MoveFocus(int by) {
 	s_focus = s_focus < 0 ? (by > 0 ? 0 : count - 1) : (s_focus + by + count) % count;
 }
 
+// A box of the Controls page with nothing in it
+static void Unbind(int row, int column) {
+	if (column < 2) s_controlKeys[row][column] = 0;
+	else if (row < pads::BUTTONS) s_controlPad[row] = -1;
+	s_waitRow = -1;
+}
+
 static void Click(const Hot & hot) {
 	if (hot.action != A_CELL) s_waitRow = -1;
 	CommitTyped();
@@ -1993,6 +2006,10 @@ static void Click(const Hot & hot) {
 	case A_CLOSE: CloseDrop(); break;
 	case A_SCROLL: s_dragging = true; SDL_CaptureMouse(true); DragScroll(); break;
 	case A_CELL:
+		if (s_waitRow == hot.a && s_waitColumn == hot.b) {   // pressed again while it waits: empty
+			Unbind(hot.a, hot.b);
+			break;
+		}
 		s_waitRow = hot.a, s_waitColumn = hot.b;
 		s_padBefore = 0xFFFF;
 		break;
@@ -2013,7 +2030,11 @@ static bool WaitMouse(int key) {
 	return true;
 }
 static void Key(int key) {
-	if (s_waitRow >= 0) {   // the key for the box that waits; Esc leaves it
+	if (s_waitRow >= 0) {   // the key for the box that waits; Esc leaves it, Delete empties it
+		if (key == VK_DELETE) {
+			Unbind(s_waitRow, s_waitColumn);
+			return;
+		}
 		if (s_waitColumn < 2 && key != VK_ESCAPE && key > 0 && key < 256) s_controlKeys[s_waitRow][s_waitColumn] = key;
 		else if (key != VK_ESCAPE) return;
 		s_waitRow = -1;
@@ -2173,7 +2194,7 @@ static void LoadSettings(const Options & o) {
 	p = o.pad.c_str();
 	for (int i = 0; i < pads::BUTTONS && p && *p; i++) {
 		int from = atoi(p);
-		if (from >= 0 && from < pads::BUTTONS) s_controlPad[i] = from;
+		if (from >= -1 && from < pads::BUTTONS) s_controlPad[i] = from;
 		p = strchr(p, ',');
 		if (p) p++;
 	}
@@ -2996,8 +3017,9 @@ int main(int, char **) {
 				if (button == SDL_BUTTON_LEFT) {
 					FindHover();
 					Click(s_hover);
-				} else if (button == SDL_BUTTON_RIGHT) {   // a key's box: no key
-					if (s_hover.action == A_CELL && s_hover.b < 2) s_controlKeys[s_hover.a][s_hover.b] = 0;
+				} else if (button == SDL_BUTTON_RIGHT) {
+					FindHover();
+					if (s_hover.action == A_CELL) Unbind(s_hover.a, s_hover.b);
 					s_waitRow = -1;
 				}
 				Redraw();

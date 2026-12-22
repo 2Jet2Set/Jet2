@@ -50,9 +50,9 @@ static void ReadControls() {
 	while (file && fgets(line, sizeof line, file)) {
 		if (!strncmp(line, "pad=", 4)) {
 			const char * p = line + 4;
-			for (int i = 0; i < pads::BUTTONS && p && *p; i++) {
+			for (int i = 0; i < pads::BUTTONS && p && *p; i++) {   // (-1: no button)
 				int from = atoi(p);
-				if (from >= 0 && from < pads::BUTTONS) s_padMap[i] = from;
+				if (from >= -1 && from < pads::BUTTONS) s_padMap[i] = from;
 				p = strchr(p, ',');
 				if (p) p++;
 			}
@@ -488,6 +488,7 @@ static XPad LocalPad(DWORD port) {
 		using namespace pads;
 		auto down = [&](int control) -> BYTE {
 			int from = s_padMap[control];
+			if (from < 0) return 0;
 			if (from == LT) return p.lt;
 			if (from == RT) return p.rt;
 			return p.buttons & 1 << from ? 255 : 0;
