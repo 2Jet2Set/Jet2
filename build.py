@@ -752,6 +752,9 @@ def link(target, objs):
                 extra.append(defsym(name, by_key[aliases[signature_key(text)]]))
         r = run_link(extra)
         missing = undefined(r)
+    unknown = [n for n in missing if n.lstrip('_') != 'XGCompressRect']   # (which the game never calls)
+    if unknown and not os.environ.get('PARTIAL'):
+        sys.exit('nothing linked has: ' + ', '.join(unknown))
     if missing:
         # what is still missing reports its first call and returns 0 (host/stubs.cpp)
         lines = ['void HostStubCalled(const char * name);']
