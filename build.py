@@ -763,7 +763,7 @@ def link_posix(env, target, objs):
 </dict>
 </plist>
 ''')
-        link = [*clang, f'-Wl,-sectcreate,__TEXT,__info_plist,{out / "Info.plist"}', f'--ld-path={tool("ld64.lld")}', *os.environ.get('GAME_LDFLAGS', '').split(), *(['-fprofile-instr-generate'] if VARIANT == '-cover' else []), '-o', str(exe), '-Wl,--error-limit=0', '-Wl,-dead_strip_dylibs',
+        link = [*clang, f'-Wl,-sectcreate,__TEXT,__info_plist,{out / "Info.plist"}', f'--ld-path={tool("ld64.lld")}', *os.environ.get('GAME_LDFLAGS', '').split(), *(['-fprofile-instr-generate'] if VARIANT == '-cover' else []), '-o', str(exe), '-Wl,--error-limit=0', '-Wl,-dead_strip_dylibs', '-Wl,-no_fixup_chains',   # (the game's structures are packed by 4, and a chained pointer across a page is never set)
                 f'-L{sdl3.MACOS}', '-Wl,-rpath,@executable_path']
         spirv = fetch.spirv_cross() / 'lib'
         libs = ['-lSDL3', '-lm', *[str(spirv / f'libspirv-cross-{p}.a') for p in ('c', 'msl', 'hlsl', 'cpp', 'reflect', 'glsl', 'util', 'core')],
