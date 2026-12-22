@@ -402,6 +402,7 @@ EDITS = {
     'JSRF/Sound/SoundBankPlay.cpp': [
         ('		if ((g_bankRecordTables[id][index].flags & 0x10000) == 0) {',
          '		if (((id < 57 ? g_bankRecordTables[id] : g_highBankRecords)[index].flags & 0x10000) == 0) {'),
+        ('CTrtSoundXbox::~CTrtSoundXbox() {\n', 'CTrtSoundXbox::~CTrtSoundXbox() {\n\textern void NetSoundsStop();\n\tNetSoundsStop();\n'),
     ],
     # The font's formatted print took its arguments as the bytes after its last named parameter, which is where the
     # Xbox's calling convention puts them and no other does.
@@ -441,6 +442,10 @@ EDITS = {
          '		this->entries = id < 57 ? g_bankRecordTables[id] : g_highBankRecords;'),
         ('\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);',
          '\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, id == 57 ? "pv_yoyob.dat" : g_pczSoundEffectFilenames[language][id]);'),
+        # the other players' sounds go with the rest (Sound/NetSounds.cpp)
+        ('\t\tthis->voices[id]->Release();\n', '\t\textern void NetSoundsRelease(UINT bank);\n\t\tNetSoundsRelease(id);\n\t\tthis->voices[id]->Release();\n'),
+        ('BOOL PauseAllSounds(int paused) {\n', 'BOOL PauseAllSounds(int paused) {\n\textern void NetSoundsPause(BOOL paused);\n\tNetSoundsPause(paused);\n'),
+        ('void StopAllSounds() {\n', 'void StopAllSounds() {\n\textern void NetSoundsStop();\n\tNetSoundsStop();\n'),
     ],
     # The update rate (docs/tickrate-audit, finding 5): what these advance in their draw, once a drawn frame on the Xbox,
     # is drawn every tick here. An animation's frame takes the share of a 60 Hz frame since the last draw (g_drawStep),

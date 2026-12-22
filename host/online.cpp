@@ -297,6 +297,8 @@ void PoseAt(const Remote & r, double at, GhostState * out) {
 	while (next < r.poses.size() && r.poses[next].stamp <= when) next++;
 	const GhostState & b = r.poses[std::min(next, r.poses.size() - 1)], & a = next ? r.poses[next - 1] : b;
 	float t = b.stamp != a.stamp ? (float)((when - a.stamp) / (b.stamp - a.stamp)) : 0.0f;
+	out->loops = a.loops, out->sounds = a.sounds;
+	memcpy(out->sound, a.sound, sizeof out->sound);
 	out->bones = std::min(a.bones, b.bones);
 	for (int i = 0; i < 3; i++) out->root[i] = a.root[i] + (b.root[i] - a.root[i]) * t;
 	for (int bone = 0; bone < out->bones; bone++)
@@ -903,14 +905,20 @@ void Receive(double now) {
 			Fail(text);
 			return;
 		}
-		case STATES:
+		case STATES: {
+			std::vector<std::pair<int, GhostState>> states;
 			for (int n = r.u8(); n > 0 && r.ok; n--) {
 				int slot = r.u8();
 				GhostState state;
 				if (!GetState(r, state)) break;
+				states.push_back({ slot, state });
+			}
+			for (auto & [slot, state] : states) {
+				GetSounds(r, state);
 				if (slot != s_slot && slot >= 1 && slot <= MOST_PLAYERS) Heard(slot, state, now);
 			}
 			break;
+		}
 		case UPDATE: {
 			uint32_t time = r.u32(), sprayTaken = r.u32();
 			uint16_t said = r.u16();
@@ -1221,6 +1229,7 @@ void Poll() {
 		s_mine.stamp = (uint32_t)(int64_t)(ServerNow() * 1000);
 		Writer w;
 		PutState(w, s_mine);
+		PutSounds(w, s_mine);
 		Send(STATE, w);
 	}
 	if (now - s_clockAsked >= (s_clock.size() < 8 || HostNetInEvent() ? 0.1 : 0.5)) {

@@ -31,6 +31,13 @@ static int FollowSound(const CPlayer * player, int handle) {
 	return handle;
 }
 
+// A sound of the player's that plays once, which the others in an event hear too (NetSounds.cpp)
+void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp
+static void PlayOnce(CPlayer * player, UINT bank, UINT cue) {
+	FollowSound(player, playSound(bank, cue, &player->position));
+	NetGhostSound(player, bank == player->playerSfxFileID ? 0x80 | cue : cue);
+}
+
 void FollowPlayerSounds(CPlayer * player) {
 	for (FollowedSound & f : s_followed) {
 		if (f.player != player) continue;
@@ -92,14 +99,14 @@ void CPlayer::StopLoopSounds() {
 void CPlayer::playShortVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x21) {
-		FollowSound(this, playSound(this->playerSfxFileID, 1, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 1);
 		return;
 	}
 	if (roll < 0x42) {
-		FollowSound(this, playSound(this->playerSfxFileID, 2, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 2);
 		return;
 	}
-	FollowSound(this, playSound(this->playerSfxFileID, 3, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 3);
 }
 
 // One of five voice clips (the third long clip, cue 6, is not in the draw).
@@ -108,28 +115,28 @@ void CPlayer::playShortVoice() {
 void CPlayer::playShortOrLongVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x14) {
-		FollowSound(this, playSound(this->playerSfxFileID, 1, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 1);
 		return;
 	}
 	if (roll < 0x28) {
-		FollowSound(this, playSound(this->playerSfxFileID, 2, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 2);
 		return;
 	}
 	if (roll < 0x3C) {
-		FollowSound(this, playSound(this->playerSfxFileID, 3, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 3);
 		return;
 	}
 	if (roll < 0x50) {
-		FollowSound(this, playSound(this->playerSfxFileID, 4, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 4);
 		return;
 	}
-	FollowSound(this, playSound(this->playerSfxFileID, 5, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 5);
 }
 
 // Address: 0x000A1F30
 // Status: matching
 void CPlayer::playLongVoice3() {
-	FollowSound(this, playSound(this->playerSfxFileID, 6, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 6);
 }
 
 // One of the three long voice clips (cues 4 to 6), a third each.
@@ -138,84 +145,84 @@ void CPlayer::playLongVoice3() {
 void CPlayer::playLongVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x21) {
-		FollowSound(this, playSound(this->playerSfxFileID, 4, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 4);
 		return;
 	}
 	if (roll < 0x42) {
-		FollowSound(this, playSound(this->playerSfxFileID, 5, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 5);
 		return;
 	}
-	FollowSound(this, playSound(this->playerSfxFileID, 6, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 6);
 }
 
 // Address: 0x000A1FC0
 // Status: matching
 void CPlayer::PlayShoutVoice_MAYBE() {
-	FollowSound(this, playSound(this->playerSfxFileID, 7, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 7);
 }
 
 // Address: 0x000A1FE0
 // Status: matching
 void CPlayer::PlayAnimationVoice() {
-	FollowSound(this, playSound(this->playerSfxFileID, 8, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 8);
 }
 
 // Address: 0x000A2000
 // Status: matching
 void CPlayer::PlaySelectVoice() {
-	FollowSound(this, playSound(this->playerSfxFileID, 9, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 9);
 }
 
 // Address: 0x000A2020
 // Status: matching
 void CPlayer::PlayDefeatVoice() {
-	FollowSound(this, playSound(this->playerSfxFileID, 11, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 11);
 }
 
 // Address: 0x000A2040
 // Status: matching
 void CPlayer::PlayThrowVoice() {
-	FollowSound(this, playSound(this->playerSfxFileID, 12, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 12);
 }
 
 // Address: 0x000A2060
 // Status: matching
 void CPlayer::PlayReactionVoice0() {
-	FollowSound(this, playSound(this->playerSfxFileID, 14, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 14);
 }
 
 // Address: 0x000A2080
 // Status: matching
 void CPlayer::PlayReactionVoice1() {
-	FollowSound(this, playSound(this->playerSfxFileID, 18, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 18);
 }
 
 // Address: 0x000A20A0
 // Status: matching
 void CPlayer::PlayReactionVoice2() {
 	if (playerRNG(100) < 0x32) {
-		FollowSound(this, playSound(this->playerSfxFileID, 0x13, &this->position));
+		PlayOnce(this, this->playerSfxFileID, 0x13);
 		return;
 	}
-	FollowSound(this, playSound(this->playerSfxFileID, 0x14, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 0x14);
 }
 
 // Address: 0x000A20F0
 // Status: matching
 void CPlayer::PlayReactionVoice3() {
-	FollowSound(this, playSound(this->playerSfxFileID, 21, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 21);
 }
 
 // Address: 0x000A2110
 // Status: matching
 void CPlayer::PlayReactionVoice4() {
-	FollowSound(this, playSound(this->playerSfxFileID, 22, &this->position));
+	PlayOnce(this, this->playerSfxFileID, 22);
 }
 
 // Address: 0x000A2130
 // Status: matching
 void CPlayer::PlayPlayerCue(UINT cue) {
-	FollowSound(this, playSound(this->playerSfxFileID, cue, &this->position));
+	PlayOnce(this, this->playerSfxFileID, cue);
 }
 
 // Address: 0x000A2150
@@ -250,34 +257,34 @@ int CPlayer::StartAnimationLoop() {
 // Status: matching
 void CPlayer::TrickSound(int kind) {
 	if (this->onGround != 0 && (UINT)this->groundAttribute <= 1) {
-		FollowSound(this, playSound(this->commonSfxFileID, 0x1A, &this->position));
+		PlayOnce(this, this->commonSfxFileID, 0x1A);
 		return;
 	}
 	switch (kind) {
 	case 1:
 		switch (this->stageAttribute) {
 		case 1:
-			FollowSound(this, playSound(this->commonSfxFileID, 7, &this->position));
+			PlayOnce(this, this->commonSfxFileID, 7);
 			return;
 		default:
-			FollowSound(this, playSound(this->commonSfxFileID, 8, &this->position));
+			PlayOnce(this, this->commonSfxFileID, 8);
 			return;
 		}
 	default:
 		if (this->boostTimer == 0) {
 			if (this->dashTimer > 0) {
-				FollowSound(this, playSound(this->commonSfxFileID, 1, &this->position));
+				PlayOnce(this, this->commonSfxFileID, 1);
 				return;
 			}
 			switch (this->stageAttribute) {
 			case 2:
-				FollowSound(this, playSound(this->commonSfxFileID, 0x1B, &this->position));
+				PlayOnce(this, this->commonSfxFileID, 0x1B);
 				return;
 			case 6:
-				FollowSound(this, playSound(this->commonSfxFileID, 0x1C, &this->position));
+				PlayOnce(this, this->commonSfxFileID, 0x1C);
 				return;
 			default:
-				FollowSound(this, playSound(this->commonSfxFileID, 1, &this->position));
+				PlayOnce(this, this->commonSfxFileID, 1);
 				return;
 			}
 		}
@@ -287,73 +294,73 @@ void CPlayer::TrickSound(int kind) {
 // Address: 0x000A22F0
 // Status: matching
 void CPlayer::PlaySlideSound_MAYBE() {
-	FollowSound(this, playSound(this->commonSfxFileID, 2, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 2);
 }
 
 // Address: 0x000A2310
 // Status: matching
 void CPlayer::playSpraySound() {
-	FollowSound(this, playSound(this->commonSfxFileID, 9, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 9);
 }
 
 // Address: 0x000A2330
 // Status: matching
 void CPlayer::PlayGrindTrick() {
-	FollowSound(this, playSound(this->commonSfxFileID, 10, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 10);
 }
 
 // Address: 0x000A2350
 // Status: matching
 void CPlayer::PlayCanPickup() {
-	FollowSound(this, playSound(this->commonSfxFileID, 11, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 11);
 }
 
 // Address: 0x000A2370
 // Status: matching
 void CPlayer::PlayLanding() {
-	FollowSound(this, playSound(this->commonSfxFileID, 14, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 14);
 }
 
 // Address: 0x000A2390
 // Status: matching
 void CPlayer::PlayHeavyLanding() {
-	FollowSound(this, playSound(this->commonSfxFileID, 15, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 15);
 }
 
 // Address: 0x000A23B0
 // Status: matching
 void CPlayer::PlayLockOn() {
-	FollowSound(this, playSound(this->commonSfxFileID, 16, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 16);
 }
 
 // Address: 0x000A23D0
 // Status: matching
 void CPlayer::PlayBump() {
-	FollowSound(this, playSound(this->commonSfxFileID, 17, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 17);
 }
 
 // Address: 0x000A23F0
 // Status: matching
 void CPlayer::PlayVsItemPickup() {
-	FollowSound(this, playSound(this->commonSfxFileID, 18, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 18);
 }
 
 // Address: 0x000A2410
 // Status: matching
 void CPlayer::PlayInvisibleEnable() {
-	FollowSound(this, playSound(this->commonSfxFileID, 19, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 19);
 }
 
 // Address: 0x000A2430
 // Status: matching
 void CPlayer::PlayInvincibleEnable() {
-	FollowSound(this, playSound(this->commonSfxFileID, 20, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 20);
 }
 
 // Address: 0x000A2450
 // Status: matching
 void CPlayer::PlayStaminaPickup() {
-	FollowSound(this, playSound(this->commonSfxFileID, 22, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 22);
 }
 
 // The cue has no position.
@@ -366,7 +373,7 @@ void CPlayer::PlayFlagGet() {
 // Address: 0x000A2490
 // Status: matching
 void CPlayer::playDrownSound_MAYBE() {
-	FollowSound(this, playSound(this->commonSfxFileID, 29, &this->position));
+	PlayOnce(this, this->commonSfxFileID, 29);
 }
 
 // Sound file 8 is the shared effects file.
