@@ -239,6 +239,11 @@ void PickupList::Exec0Default() {
 // case 5 first: the original tests type <= 1, then lays out case 5 before
 // cases 0-1 and the default, which an if/else-if chain does not produce.
 void NetItemTaken(PickupList * list, UINT item);
+// PC port: how long a can is gone, in frames. Global 0x19F has whole seconds, or frames with its top bit (NetDoors.cpp)
+UINT CanHideFrames() {
+	UINT back = g_lpActMan->GetGlobal((eGLOBAL)0x19F);
+	return back & 0x80000000 ? back & 0x7FFFFFFF : back != 0 ? back * 60 : 7200;
+}
 void PickupList::Exec1Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->allocatedPickups[i].visible) {
@@ -273,10 +278,7 @@ void PickupList::Exec1Default() {
 						break;
 					case 0:
 					case 1:
-						this->allocatedPickups[i].hideFrames = g_lpActMan->GetGlobal((eGLOBAL)0x19F) * 60;
-						if (this->allocatedPickups[i].hideFrames == 0) {
-							this->allocatedPickups[i].hideFrames = 7200;
-						}
+						this->allocatedPickups[i].hideFrames = CanHideFrames();
 						this->allocatedPickups[i].visible = FALSE;
 						break;
 					default:

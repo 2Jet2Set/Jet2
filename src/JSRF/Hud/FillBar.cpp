@@ -255,12 +255,13 @@ void CFillBar::DrawListDefault(unsigned phase) {
 // CFillBar::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220D68
-// The speed right of the bar, in units a second (the game's is of a 60th). One player's only.
+BOOL NetDoorsRacing();   // Mission/NetDoors.cpp
+// The speed right of the bar, in units a second (the game's is of a 60th). One player's only, and not in a race.
 void SpeedText() {
 	int bars = s_barsShown;
 	s_barsShown = 0;
 	s_lastBar = NULL;
-	if (bars != 1 || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // (0x1167: the pause screen)
+	if (bars != 1 || NetDoorsRacing() || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // (0x1167: the pause screen)
 	char text[16];
 	float speed = s_speedShown < 0.0f ? -s_speedShown : s_speedShown;
 	sprintf(text, "%d", (int)(speed * 60.0f + 0.5f));

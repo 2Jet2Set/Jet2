@@ -4,6 +4,7 @@ Options page keeps it. */
 
 #include <stdio.h>
 #include "../Menu/RoboyMenuFull.hpp"
+#include "../Menu/CChoiceBox.hpp"
 #include "../Input/PadHost.hpp"
 #include "../Files/SaveData.hpp"
 #include "../Files/Language.hpp"
@@ -39,16 +40,17 @@ void HostLog(const char * format, ...);   // host/log.cpp
 // half). The display's and the graphics' rows show the game behind them, so that what they change can be seen. HDR's
 // three detail rows (its white, peak and HUD white) are left out, drawn and moved through, while HDR is off
 // (HostGraphicsHidden).
-static const int ITEMS = 30, ROWS = 25, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 20, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
+static const int ITEMS = 32, ROWS = 27, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 21, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
 static const int HDR_PEAK = GRAPHICS + 16;
 static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
                                     GRAPHICS + 14, 2, 1, 3, GRAPHICS + 15,
-                                    5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 8, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
-                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4 };
+                                    5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
+                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 24 };
 static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
 	"Update Rate", "Draw Distance", "Object Draw Distance", "" /* 3: unused */, "Fog", "Anisotropic Filtering",
 	"Anti-aliasing", "Render Scale", "VSync", "HDR", "HDR Brightness", "Freelook", "Camera Mode", "Mouse Sensitivity", "Sound Output", "Custom Music",
-	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y"
+	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y",
+	"Boost Effect", "Frame Rate Limit"
 };
 
 // Whether a row of s_order is left out now
@@ -56,6 +58,7 @@ static BOOL Hidden(int row) {
 	int item = s_order[row];
 	return item >= GRAPHICS && HostGraphicsHidden(item - GRAPHICS);
 }
+float TextStringWidth(float scale, char * text);
 static BOOL s_open;
 static int s_selected;   // a row of s_order
 static int s_heldFor, s_repeatAt;      // ticks the held direction has been held, and the tick it repeats next
@@ -94,7 +97,8 @@ static void Change(int direction) {
 		float & volume = item == 1 ? music : effects;
 		volume += direction * 0.05f;
 		if (volume < 0.0f) volume = 0.0f;
-		if (volume > 1.0f) volume = 1.0f;
+		float most = item == 1 ? 1.0f : 2.0f;   // the effects go to twice the Xbox's
+		if (volume > most) volume = most;
 		g_SaveData.SetVolumeSettings(music, effects);
 		break;
 	}
@@ -197,15 +201,15 @@ void PauseSettingsBackdrop() {
 }
 
 // host/input.cpp: the key of a control (3 Y, 1 B, 16 to 19 the left stick up, down, left, right) while the player is on
-// the keyboard, else null
+// the keyboard, else null; and that or the pad's name for it
 extern "C" const char * HostKeyHint(int control);
+extern "C" const char * HostButtonHint(int control);
 
 // "Y  Settings" in the bottom left corner: the pause screen's and the title menu's hint; the key that is Y for a
 // player on the keyboard
 void DrawSettingsHint() {
-	const char * key = HostKeyHint(3);
 	char text[48];
-	sprintf(text, "%s  Settings", key ? key : "Y");
+	sprintf(text, "%s  Settings", HostButtonHint(3));
 	Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
@@ -219,10 +223,56 @@ BOOL PauseTitleOffered() {
 
 // "X  Title Screen" above the settings' hint, with the key that is X for a player on the keyboard
 void DrawTitleHint() {
-	const char * key = HostKeyHint(2);
 	char text[48];
-	sprintf(text, "%s  Title Screen", key ? key : "X");
+	sprintf(text, "%s  Title Screen", HostButtonHint(2));
 	Text(40.0f, 426.0f, 0xFFFFFFFF, 0.6f, text);
+}
+
+// Quit to Desktop, on Back: on the pause screen and the title's menu, asked in the box Return to Title asks in. Not in a
+// network session, whose machines share their pads.
+BOOL QuitOffered() {
+#ifdef __ANDROID__
+	return FALSE;   // a phone has its own way out of an app
+#else
+	return !HostNetSession();
+#endif
+}
+
+void AskQuit(CActBase * parent, int * done, int * choice) {
+	char prompt[32];
+	sprintf(prompt, "Quit to Desktop%s", g_Language.Get() == 0 ? "\201H" : "?");   // (the Japanese font's question mark)
+	playSound(eSFXFILE_SYS, 0, NULL);
+	new CChoiceBox(parent, eACTID_NOTINDEXED, (eACTFLAG)0x100, done, choice, 0, prompt, 0);
+}
+
+// The box itself on the title, which has not loaded its pictures: the panel and the two answers. The words are the
+// box's own (CChoiceBox draws them there too).
+void DrawQuitBox(int choice) {
+	static const struct { float left, top, right, bottom; DWORD colour; } parts[] = {
+		{ 194.0f, 205.0f, 446.0f, 275.0f, 0xFFFFFFFF }, { 196.0f, 207.0f, 444.0f, 273.0f, 0xFF000000 }, { 198.0f, 211.0f, 442.0f, 236.0f, 0xFF008080 } };
+	for (int stage = 0; stage < 2; stage++) {
+		if (g_texIndexPerStage[stage] == -1) continue;
+		g_texIndexPerStage[stage] = -1;
+		g_pMGameGLInterface->setTextureByIndex(stage, -1);
+	}
+	g_quadBatch->SetScale(1.51f, 0);
+	for (UINT i = 0; i < sizeof parts / sizeof *parts; i++) {
+		ScreenVertex box[2] = {
+			{ parts[i].left, parts[i].top, parts[i].colour, 0.0f, 0.0f, 0.0f },
+			{ parts[i].right, parts[i].bottom, parts[i].colour, 0.0f, 1.0f, 1.0f },
+		};
+		g_quadBatch->DrawQuad(box, 1);
+	}
+	g_quadBatch->SetScale(5.0f, 0);
+	Text(270.0f - TextStringWidth(1.0f, "YES") * 0.5f, 243.0f, choice == 0 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "YES");
+	Text(370.0f - TextStringWidth(1.0f, "NO") * 0.5f, 243.0f, choice == 1 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "NO");
+}
+
+// "Back  Quit to Desktop", above the pad's other hints
+void DrawQuitHint(BOOL overTitle) {
+	char text[48];
+	sprintf(text, "%s  Quit to Desktop", HostButtonHint(8));
+	Text(40.0f, overTitle ? 408.0f : 426.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
 // Drawn by the pause screen, the title and the garage's menu, on the 640x480 picture: the settings in place of its
@@ -284,6 +334,7 @@ void PauseSettingsOverlay() {
 		sprintf(keys, "%s/%s Select    %s/%s Change    %s/%s Close", up, down, left, right, y, b);
 		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
 	} else {
-		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, "UP/DOWN Select    LEFT/RIGHT Change    Y/B Close");
+		sprintf(keys, "UP/DOWN Select    LEFT/RIGHT Change    %s/%s Close", HostButtonHint(3), HostButtonHint(1));
+		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
 	}
 }

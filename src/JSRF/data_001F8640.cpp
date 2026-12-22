@@ -171,5 +171,10 @@ FontWidth g_latinWidths[LATIN_WIDTHS] = {
 	{ 0xe1, 0x9e, -1, -1 },
 	{ 0xec, 0x9f, -1, -1 },
 	{ 0xed, 0xa0, -1, -1 },
-	{ 0xa2, 0xa1, -1, -1 }    // oe
+	{ 0xa2, 0xa1, -1, -1 },   // oe
+	// port: a PlayStation pad's cross, circle, square and triangle, which the hd folder's font has (tools/hdpad.py)
+	{ 1, 0x9d, 105, 24 },
+	{ 2, 0x9d, 131, 24 },
+	{ 3, 0x9d, 157, 24 },
+	{ 4, 0x9d, 183, 24 }
 };

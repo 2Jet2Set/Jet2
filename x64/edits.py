@@ -425,7 +425,20 @@ EDITS = {
         ('	MaterialSlot * slot = &g_materialSlots[index];', '	MaterialSlot * slot = Slot(index);'),
         ('	D3DMATERIAL8 * m = &g_materialSlots[index].material;', '	D3DMATERIAL8 * m = &Slot(index)->material;'),
     ],
+    # the map's right stick has the menu sheet's R on it, not a PlayStation pad's R2 (host/textures.cpp)
+    'JSRF/Hud/SoulCounters.cpp': [
+        ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
+        ('                    this->bonusSprite_MAYBE->Draw(this->animation3, this->frame3);',
+         '                    HostPlainSheet(1);\n                    this->bonusSprite_MAYBE->Draw(this->animation3, this->frame3);\n                    HostPlainSheet(0);'),
+    ],
+    'JSRF/Hud/StageCounters.cpp': [
+        ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
+        ('                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);',
+         '                HostPlainSheet(1);\n                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);\n                HostPlainSheet(0);'),
+    ],
     'JSRF/Sound/TrtSoundXbox.cpp': [
+        # past 100% the effects are the host's to play louder (CTrtADXStreamManagerXbox::SetVolumes)
+        ('		this->volume = sfx;', '		this->volume = sfx > 1.0f ? 1.0f : sfx;'),
         ('		this->entries = g_bankRecordTables[id];',
          '		this->entries = id < 57 ? g_bankRecordTables[id] : g_highBankRecords;'),
         ('\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);',
@@ -776,6 +789,9 @@ HOOKS = {
     ],
     # a box of two choices (cursor 0 is the first, Yes)
     'JSRF/Menu/CChoiceBox.cpp': [
+        # the title asks in it too (Quit to Desktop), where there is no mission: any pad answers
+        ('		if (!this->ShowMissingPad() && mission != NULL) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {',
+         '		if (mission == NULL) {\n			this->ReadChoiceAnyPad();\n		} else if (!this->ShowMissingPad()) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {'),
         ('void CChoiceBox::ReadChoiceAnyPad() {\n', 'void CChoiceBox::ReadChoiceAnyPad() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
         ('void CChoiceBox::ReadChoiceInput() {\n', 'void CChoiceBox::ReadChoiceInput() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
     ],

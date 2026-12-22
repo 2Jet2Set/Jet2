@@ -39,6 +39,14 @@ BOOL PauseSettingsOpen();
 void PauseSettingsShow();
 BOOL PauseSettingsInput();
 void PauseSettingsOverlay();
+// port: Quit to Desktop, on Back (Menu/PauseSettings.cpp)
+BOOL QuitOffered();
+void AskQuit(CActBase * parent, int * done, int * choice);
+void DrawQuitHint(BOOL overTitle);
+void DrawQuitBox(int choice);
+extern "C" void HostQuit(void);   // host/sdlwindow.cpp
+static BOOL s_quitAsked;
+static int s_quitClosed, s_quitChoice;
 // port: Online, the fourth entry (Menu/NetLobby.cpp)
 extern CQuadBatch * g_quadBatch;
 extern int g_texIndexPerStage[4];
@@ -285,6 +293,22 @@ void CTitleScreen::RunTitleMenu() {
 		if (!NetLobbyOpen() && NetLobbyWaiting()) NetLobbyShow();
 		return;
 	}
+	if (s_quitAsked) {
+		this->stateFrames = 0;
+		this->lastDirection = 0;
+		if (!s_quitClosed) return;
+		s_quitAsked = FALSE;
+		if (!s_quitChoice) HostQuit();
+		return;
+	}
+	for (UINT i = 0; i < 4 && QuitOffered(); i++) {
+		if (g_inputs[i].pressedButtonMask & 2) {
+			g_activeController_MAYBE = i;
+			AskQuit(this, &s_quitClosed, &s_quitChoice);
+			s_quitAsked = TRUE;
+			return;
+		}
+	}
 	for (UINT i = 0; i < 4; i++) {
 		if (g_inputs[i].pressedButtonMask & (0x40 | 0x200)) {
 			g_activeController_MAYBE = i;
@@ -512,6 +536,10 @@ inline void CTitleScreen::DrawPressStart() {
 // Address: 0x0007D900
 // Status: matching
 void CTitleScreen::DrawMenuItems() {
+	if (s_quitAsked) {   // port: the question in place of the entries
+		DrawQuitBox(s_quitChoice);
+		return;
+	}
 	for (int i = 0; i < 3; i++) {
 		if (i != this->menuCursor) {
 			this->titleSprites->sprites[4 + i]->SetPartColour(0xFF646464);
@@ -561,6 +589,7 @@ void CTitleScreen::DrawMenuItems() {
 	}
 	// port: Y opens the settings (RoboyMenuInput.cpp), as the hint in the bottom left corner says, as on the pause screen
 	PauseSettingsOverlay();   // the hint, while the settings are closed
+	if (QuitOffered()) DrawQuitHint(FALSE);
 }
 
 // Address: 0x0007D970

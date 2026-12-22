@@ -554,6 +554,7 @@ inline int CTextRenderer::FindGlyphAbove(WORD code) {
 // The Latin glyph of a code: searches the width table outwards from the first guess.
 int CTextRenderer::FindLatinGlyph(int hint, WORD code) {
 	int result = -1;
+	if (hint < 0) hint = 0;   // port: a code below the font's first looked before the table
 	for (int i = 0; i < LATIN_WIDTHS; i++) {
 		if (hint + i < LATIN_WIDTHS && code == g_latinWidths[hint + i].code) {
 			result = i + hint;

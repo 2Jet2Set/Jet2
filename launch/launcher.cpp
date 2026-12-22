@@ -83,7 +83,7 @@ static void Say(const std::wstring & text, SDL_MessageBoxFlags kind, const char 
 // What the threads tell the window, which Posted does on its own thread
 // (progress in tenths of a percent, and how it ended: an error's words or none)
 enum Message { POST_CLOSE, POST_DISC_CHOSEN, POST_UNPACK_PROGRESS, POST_UNPACK_DONE, POST_MUSIC_PROGRESS, POST_MUSIC_DONE,
-               POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
+               POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED, POST_SAVE_PICKED };
 static Uint32 s_posted;  // SDL's event type of them
 static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 	SDL_Event event = {};
@@ -238,6 +238,7 @@ static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 // the resolution drawn, then scaled down: supersampling)
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
+static const int FPS_LEAST = 60, FPS_MOST = 480;   // the frame rate limit, any number of them (host/window.cpp)
 static const int SENS_MOST = 1000;   // mouse look's sensitivity, percent: 1 to this, any of them
 static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotropies);
 
@@ -250,6 +251,8 @@ struct Options {
 	int logic = 240, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
 	int msaa = 4, scale = 100, language = 1, mouseSens = 100;
 	bool vsync = false, hdr = false;
+	bool boost = false;  // the boost's picture as on the Xbox (PlayerCameraModes.cpp's Original)
+	int fps = 0;         // the frames a second shown at the most: 0 all, FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sounds by the console's own path (host/sound.cpp's XboxDsp)
 	bool bars = true;    // the black bars of the scenes (host/window.cpp's HostCutsceneBars)
 	bool touch = true;   // Android: the touch controls come back at a touch while a gamepad is connected (TouchPad.java)
@@ -314,6 +317,8 @@ static Options Read() {
 		else if (!strcmp(line, "mousesens")) o.mouseSens = value;
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
+		else if (!strcmp(line, "boost")) o.boost = value != 0;
+		else if (!strcmp(line, "fpslimit")) o.fps = value;
 		else if (!strcmp(line, "xboxdsp")) o.xboxDsp = value != 0;
 		else if (!strcmp(line, "touch")) o.touch = value != 0;
 		else if (!strcmp(line, "sticksens")) o.stickSens = value < 10 ? 10 : value > 400 ? 400 : value;
@@ -330,7 +335,7 @@ static Options Read() {
 		}
 		else if (!strcmp(line, "custommusic")) o.customMusic = value < 0 ? 0 : value > 2 ? 2 : value;
 		else if (!strcmp(line, "musicvolume")) o.musicVolume = value < 0 ? 0 : value > 100 ? 100 : value;
-		else if (!strcmp(line, "effectvolume")) o.effectVolume = value < 0 ? 0 : value > 100 ? 100 : value;
+		else if (!strcmp(line, "effectvolume")) o.effectVolume = value < 0 ? 0 : value > 200 ? 200 : value;
 		else if (!strcmp(line, "musicshuffle")) o.musicShuffle = value < 0 ? 0 : value > 2 ? 2 : value;
 		else if (!strcmp(line, "hdr")) o.hdr = value != 0;
 		else if (!strcmp(line, "language")) o.language = value;
@@ -368,10 +373,10 @@ static bool Write(const Options & o) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps);
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
 	if (!o.keys.empty()) fprintf(file, "keys=%s\n", o.keys.c_str());
@@ -1067,7 +1072,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // the volumes in steps of 5%
-	    bars, touch, xboxDsp;
+	    bars, touch, xboxDsp, boost, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // How many of the anti-aliasing list are offered: a Mac's GPUs have 4x MSAA at the most
 #ifdef __APPLE__
@@ -1078,7 +1083,7 @@ static const int SAMPLES = (int)std::size(s_samples);
 
 enum { PAGE_GAME, PAGE_GRAPHICS, PAGE_CONTROLS, PAGE_MODS, PAGE_LINK, PAGES };
 static const wchar_t * s_pageNames[PAGES] = { L"Game", L"Display", L"Controls", L"Mods", L"Link" };
-enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL };
+enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_FPS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL, IT_SAVE };
 // A row: a value of a list of them, or (no value) something to press. gap: space above it, between groups.
 struct Item {
 	const wchar_t * name; int * value; int count; std::wstring (*text)(int); int id; float gap;
@@ -1132,6 +1137,7 @@ static std::wstring AddText(int) { return s_adding ? L"Adding..." : L"Add Files"
 #else
 #define AddText OpenText
 #endif
+static std::wstring ImportText(int) { return L"Import"; }
 // What the sound is made for, as host/sound.cpp's Output has them: whatever the system's device is, headphones,
 // two speakers, or the speakers of a 5.1 or a 7.1 system.
 static const struct { const char * word; const wchar_t * name; } s_outputs[] = {
@@ -1150,6 +1156,8 @@ static std::wstring ResolutionText(int i) {
 	return desktop ? text + L"  (desktop)" : text;
 }
 static std::wstring LogicText(int i) { return Number(s_logics[i] == 60 ? L"%d Hz  (original)" : L"%d Hz", s_logics[i]); }
+static std::wstring FpsText(int i) { return i ? Number(L"%d FPS", FPS_LEAST - 1 + i) : L"Off"; }
+static std::wstring BoostText(int i) { return i ? L"Original (30 FPS)" : L"Smooth"; }
 static std::wstring MsaaText(int i) {
 	return i == 0 ? L"Off" : Number(L"%dx MSAA", s_samples[i]); }
 // Freelook, jsrf.ini's freelook and camerarecenter in one: Off (the Xbox's camera, freelook=0), On (the right stick
@@ -1194,7 +1202,7 @@ static void BuildPages() {
 		{ L"Sound Output", &s_set.output, OUTPUTS, OutputText, 0, 12 },
 		{ L"Xbox DSP", &s_set.xboxDsp, 2, OnOff },
 		{ L"Music Volume", &s_set.musicVolume, 21, VolumeText },   // the game's own sound settings
-		{ L"Effect Volume", &s_set.effectVolume, 21, VolumeText },
+		{ L"Effect Volume", &s_set.effectVolume, 41, VolumeText },
 		{ L"Music Shuffle", &s_set.musicShuffle, 3, ShuffleText },
 		{ L"Custom Music", &s_set.customMusic, 3, CustomMusicText },   // the songs in custom/music, beside the game
 	};
@@ -1203,6 +1211,7 @@ static void BuildPages() {
 		{ L"Screen Resolution", &s_set.resolution, (int)s_modes.size(), ResolutionText },
 		{ L"Render Scale", &s_set.scale, (int)std::size(s_scales), ScaleText },
 		{ L"Update Rate", &s_set.logic, (int)std::size(s_logics), LogicText },
+		{ L"Frame Rate Limit", &s_set.fps, FPS_MOST - FPS_LEAST + 2, FpsText, IT_FPS },
 		{ L"VSync", &s_set.vsync, 2, OnOff },
 		{ L"HDR", &s_set.hdr, 2, OnOff },
 		{ L"Anti-aliasing", &s_set.msaa, SAMPLES, MsaaText, IT_MSAA, 12 },
@@ -1210,6 +1219,7 @@ static void BuildPages() {
 		{ L"Draw Distance", &s_set.draw, DRAWS, DrawTimes },
 		{ L"Object Draw Distance", &s_set.objects, OBJECTS, ObjectTimes },
 		{ L"Fog", &s_set.fog, 2, OnOff },
+		{ L"Boost Effect", &s_set.boost, 2, BoostText },
 		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
 	};
 	s_pages[PAGE_CONTROLS] = {
@@ -1220,6 +1230,7 @@ static void BuildPages() {
 		{ L"Custom Characters", nullptr, 0, AddText, IT_CUSTOM },
 		{ L"Graffiti", nullptr, 0, AddText, IT_GRAFFITI, 12 },
 		{ L"Music", nullptr, 0, AddText, IT_MUSIC },
+		{ L"Xbox Save", nullptr, 0, ImportText, IT_SAVE, 12 },
 #ifdef __ANDROID__
 		{ L"All Mods", nullptr, 0, OpenText, IT_ALL, 12 },
 #endif
@@ -1244,7 +1255,7 @@ static int Shown(const Item & item) {
 
 static void Redraw() { s_dirty = true; }
 
-// The mouse's sensitivity is typed: a click on its row (or Space) begins a number, the digits are its percent, Enter or
+// The mouse's sensitivity and the frame rate limit are typed: a click on the row (or Space) begins a number, Enter or
 // a click elsewhere takes it and Esc leaves the old one. The arrows still step it by one.
 static int s_typeRow = -1;
 static std::wstring s_typed;
@@ -1271,9 +1282,13 @@ static void CommitTyped() {
 	if (s_typeRow < 0) return;
 	int row = s_typeRow;
 	s_typeRow = -1;
-	std::vector<Item> & items = s_pages[PAGE_GAME];
+	std::vector<Item> & items = Items();
 	if (s_typed.empty() || row >= (int)items.size()) return;
 	int percent = _wtoi(s_typed.c_str());
+	if (items[row].id == IT_FPS) {   // (0: no limit)
+		Set(items[row], percent <= 0 ? 0 : std::clamp(percent, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1);
+		return;
+	}
 	Set(items[row], (percent < 1 ? 1 : percent > SENS_MOST ? SENS_MOST : percent) - 1);
 }
 
@@ -1473,7 +1488,7 @@ static void DrawRows(Column c) {
 		Text(item.name, c.x, top, c.size, colour, alpha);
 		if (item.value) {
 			int value = Shown(item);
-			bool typing = s_typeRow == i && s_page == PAGE_GAME;
+			bool typing = s_typeRow == i;
 			float width = Text(typing ? s_typed + L"_" : item.text(value), c.value, top, c.size, typing ? YELLOW : colour, alpha, 0, c.right - c.value - c.size);
 			if (on && !locked && s_drop < 0 && !typing) {
 				float left = c.value - c.size * 0.9f, right = c.value + width + c.size * 0.3f;
@@ -1736,13 +1751,14 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Sound Output", L"What you listen on. Auto asks the system." },
 	{ L"Xbox DSP", L"3D sound the way the Xbox did it." },
 	{ L"Music Volume", L"How loud the music is." },
-	{ L"Effect Volume", L"How loud everything but the music is." },
+	{ L"Effect Volume", L"How loud everything but the music is. 100% is the Xbox's." },
 	{ L"Music Shuffle", L"The order the soundtrack plays in." },
 	{ L"Custom Music", L"Your songs in mods/music: with the game's, or alone." },
 	{ L"Fullscreen", L"The whole screen, or a window." },
 	{ L"Screen Resolution", L"The size of the picture." },
 	{ L"Render Scale", L"Over 100% is sharper and slower. Under is faster." },
 	{ L"Update Rate", L"Ticks a second. Higher is smoother and needs more CPU." },
+	{ L"Frame Rate Limit", L"Click and type any number from 60 to 480. 0 is off." },
 	{ L"VSync", L"No tearing. Frame rate stops at the screen's." },
 	{ L"HDR", L"For an HDR screen." },
 	{ L"Anti-aliasing", L"Smooths edges. More costs more." },
@@ -1750,12 +1766,14 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Draw Distance", L"How far the stage is drawn." },
 	{ L"Object Draw Distance", L"How far people, cars and objects are drawn." },
 	{ L"Fog", L"The stages' distance fog." },
+	{ L"Boost Effect", L"Original: half the frame rate, as on the Xbox." },
 	{ L"Cutscene Bars", L"The black bars over and under cutscenes." },
 	{ L"Reset Controls", L"Every key and button back to the default." },
 	{ L"Skins", L"Paint your character. Everyone online sees it." },
 	{ L"Custom Characters", L"Character mods, zipped or not. Everyone online sees them." },
 	{ L"Graffiti", L"Your graffiti: ss, s, m, l and xl.png." },
 	{ L"Music", L"Your songs: .mp3, .flac or .wav." },
+	{ L"Xbox Save", L"Your JSRFDATA.SAV from an Xbox, Xbox 360 or xemu." },
 	{ L"All Mods", L"Everything you added. Delete a mod here to remove it." },
 };
 static const wchar_t * Help() {
@@ -1920,8 +1938,12 @@ static void Activate(int index) {
 	Item & item = items[index];
 	s_focus = index;
 	if (item.id == IT_RESET && !Locked(item)) DefaultControls();
-	else if (item.id >= IT_SKINS && item.id <= IT_ALL) OpenMods(item.id);
-	else if (item.id == IT_SENS) {
+	else if (item.id >= IT_SKINS && item.id <= IT_SAVE) OpenMods(item.id);
+#ifdef __ANDROID__
+	else if (item.id == IT_SENS) {   // (no keyboard to type the limit on: its list)
+#else
+	else if (item.id == IT_SENS || item.id == IT_FPS) {
+#endif
 		if (!Locked(item)) s_typeRow = index, s_typed.clear();
 	} else if (item.count == 2) Set(item, !Shown(item));
 	else OpenDrop(index);
@@ -1990,7 +2012,7 @@ static void Key(int key) {
 		s_waitRow = -1;
 		return;
 	}
-	if (s_typeRow >= 0) {   // the digits of the mouse's sensitivity
+	if (s_typeRow >= 0) {   // the digits of a typed row
 		if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) key = '0' + key - VK_NUMPAD0;
 		if (key >= '0' && key <= '9' && s_typed.size() < 4) s_typed += (wchar_t)key;
 		else if (key == VK_BACK && !s_typed.empty()) s_typed.pop_back();
@@ -2119,6 +2141,8 @@ static void LoadSettings(const Options & o) {
 	s.camera = !o.freeLook ? 0 : o.cameraRecenter ? 1 : 2;
 	s.bars = o.bars;
 	s.xboxDsp = o.xboxDsp;
+	s.boost = o.boost;
+	s.fps = o.fps <= 0 ? 0 : std::clamp(o.fps, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1;
 	s.touch = o.touch;
 	s.mouseSens = (o.mouseSens < 1 ? 1 : o.mouseSens > SENS_MOST ? SENS_MOST : o.mouseSens) - 1;
 	s.stickSens = (o.stickSens < 10 ? 10 : o.stickSens > 400 ? 400 : o.stickSens) / 5 - 2;
@@ -2165,6 +2189,8 @@ static bool Save(Options & o, int & start) {
 	o.cameraRecenter = s.camera != 2;
 	o.bars = s.bars != 0;
 	o.xboxDsp = s.xboxDsp;
+	o.boost = s.boost != 0;
+	o.fps = s.fps ? FPS_LEAST - 1 + s.fps : 0;
 	o.touch = s.touch != 0;
 	o.mouseSens = s.mouseSens + 1;
 	o.stickSens = 10 + s.stickSens * 5;
@@ -2521,8 +2547,61 @@ static void AddMods(Picked * picked) {
 static void PickMods(int id) { OpenFolder(ModsFolder(id == IT_CUSTOM ? L"characters" : id == IT_GRAFFITI ? L"graffiti" : L"music")); }
 #endif
 
+// The game's save from an Xbox, an Xbox 360 (which runs the Xbox's game, and keeps its saves as they were) or xemu: the
+// same file, whose console's signature the game takes (host/files.cpp's HostSignatureCompare). What there is to say of it.
+static std::wstring ImportSave(const std::string & from, bool replace, bool * asks = nullptr) {
+	const size_t SIZE = 41088;   // CSaveMenu's: a header, and three games
+	size_t size = 0;
+	void * data = SDL_LoadFile(from.c_str(), &size);
+	bool save = data && size == SIZE && !memcmp((char *)data + 20, "JSRF", 4);
+	std::wstring said;
+	std::wstring folder = s_folder + L"save";
+	wchar_t own[MAX_PATH];
+	if (GetEnvironmentVariableW(L"JSRF_SAVE", own, MAX_PATH)) folder = own;
+	const std::wstring path = folder + L"\\JSRFDATA.SAV";
+	if (!save) said = L"That is not a save of the game. Pick the file named JSRFDATA.SAV.";
+	else if (!replace && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) *asks = true;
+	else {
+		CreateDirectoryW(folder.c_str(), nullptr);
+		CopyFileW(path.c_str(), (path + L".bak").c_str(), FALSE);
+		FILE * file = _wfopen((path + L".new").c_str(), L"wb");
+		bool ok = file && fwrite(data, 1, size, file) == size;
+		if (file) ok = !fclose(file) && ok;
+		ok = ok && MoveFileExW((path + L".new").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+		said = ok ? L"Save imported. Press Play, then Load Game." : L"The save folder could not be written to.";
+	}
+	SDL_free(data);
+	return said;
+}
+
+static void SavePicked(const std::string & from) {
+	bool asks = false;
+	std::wstring said = ImportSave(from, false, &asks);
+	if (asks) {
+		const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "No" }, { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Yes" } };
+		const SDL_MessageBoxData box = { SDL_MESSAGEBOX_WARNING, s_window, "Jet Set Radio Future",
+			"Replace the save you have here? All three of its games are replaced.", 2, buttons, nullptr };
+		int pressed = 0;
+		if (!SDL_ShowMessageBox(&box, &pressed) || pressed != 1) return;
+		said = ImportSave(from, true);
+	}
+	Say(said, SDL_MESSAGEBOX_INFORMATION);
+}
+
+static void PickSave() {
+#ifdef __ANDROID__
+	static const SDL_DialogFileFilter filters[] = { { "All files", "*" }, { "All files", "*" } };   // (it knows no .sav)
+#else
+	static const SDL_DialogFileFilter filters[] = { { "Saves", "sav;SAV" }, { "All files", "*" } };
+#endif
+	SDL_ShowOpenFileDialog([](void *, const char * const * files, int) {
+		if (files && files[0]) Post(POST_SAVE_PICKED, 0, new std::string(files[0]));
+	}, nullptr, s_window, filters, 2, nullptr, false);
+}
+
 static void OpenMods(int id) {
 	switch (id) {
+	case IT_SAVE: PickSave(); break;
 	case IT_SKINS: PutSkins(); OpenFolder(ModsFolder(L"skins")); break;
 	case IT_CUSTOM: PickMods(id); UnpackMods(); break;
 	case IT_GRAFFITI: case IT_MUSIC: PickMods(id); break;
@@ -2589,6 +2668,11 @@ static void Posted(int message, intptr_t a, void * b) {
 	case POST_CLOSE:
 		if (Closing()) s_closed = true;
 		break;
+	case POST_SAVE_PICKED: {
+		std::unique_ptr<std::string> from((std::string *)b);
+		SavePicked(*from);
+		break;
+	}
 	case POST_DISC_CHOSEN: {
 		std::unique_ptr<std::wstring> disc((std::wstring *)b);
 		if (!HaveGame()) StartUnpack(*disc, a != 0);
@@ -2707,6 +2791,10 @@ static bool ShotDraw() {
 		if (wcscmp(link, L"make")) s_linkTyped = link;
 		StartLink(s_linkTyped.empty() ? wire::LINK_MAKE : wire::LINK_TAKE, true);
 		fprintf(stderr, "link: %ls%ls\n", s_linkCode.empty() ? L"" : (L"code " + s_linkCode + L" ").c_str(), s_linkSaid.c_str());
+	}
+	if (const char * from = getenv("JSRF_LAUNCHER_IMPORT")) {   // (a test: over the save there is)
+		s_folder = Folder();
+		fprintf(stderr, "import: %ls\n", ImportSave(from, true).c_str());
 	}
 	for (int pass = 0; pass < 3; pass++) {   // the first finds what is under the mouse, the second opens the list
 		Render();
@@ -2989,7 +3077,8 @@ int main(int, char **) {
 			}
 			case SDL_EVENT_DROP_FILE:
 				if (event.drop.data) {
-					if (HaveGame()) Say(L"The game is already unpacked. Press Play.", SDL_MESSAGEBOX_INFORMATION);
+					if (Extension(PathOf(Wide(event.drop.data))) == ".sav") SavePicked(event.drop.data);
+					else if (HaveGame()) Say(L"The game is already unpacked. Press Play.", SDL_MESSAGEBOX_INFORMATION);
 					else StartUnpack(Wide(event.drop.data), false);
 				}
 				break;

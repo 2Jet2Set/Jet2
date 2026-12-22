@@ -56,11 +56,13 @@ void MenuKeyHints() {
 	drawText(40.0f, 462.0f, 1.05f, 0xFFFFFFFF, 0.5f, 0.5f, line);
 }
 
-// A text of the game that names a pad's button, for a player on the keyboard: "Press the B Button to go back." is
-// "Press Shift to go back." with the key they have for B. Every line the game draws and measures comes through here
-// (drawText, drawTextEx and TextStringWidth, x64/edits.py), so a line set by its width stays where it belongs. The
-// text itself on a pad, where no button is named, or where the button has no key. A box's text broken across lines
-// ("press the B $nbutton") is not one of these and stays.
+// A text of the game that names a pad's button, for a player on the keyboard or on a PlayStation pad: "Press the B Button
+// to go back." is "Press Shift to go back." with the key they have for B, and "Press the (circle) Button to go back."
+// Every line the game draws and measures comes through here (drawText, drawTextEx and TextStringWidth, x64/edits.py), so
+// a line set by its width stays where it belongs. The text itself on an Xbox pad, where no button is named, or where the
+// button has no key. For the keyboard a name broken across lines ("press the B $nbutton") stays.
+extern "C" const char * HostPadHint(int control);   // host/input.cpp: a PlayStation pad's name of a control, else null
+
 static BOOL Same(const char * text, const char * word) {   // text begins with word, whatever the case
 	for (; *word; text++, word++) {
 		char a = *text, b = *word;
@@ -73,46 +75,85 @@ static BOOL Same(const char * text, const char * word) {   // text begins with w
 
 static BOOL Letter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c & 0x80); }
 
-char * MenuKeyText(char * text) {
+// The colour ("$c5") and the opening quote (the Japanese font's, 81 67) a name may have before it
+static size_t Marks(const char * text) {
+	size_t n = 0;
+	if (text[0] == '$' && text[1] == 'c' && text[2]) n = 3;
+	if (text[n] == '\x81' && text[n + 1] == 'g') n += 2;
+	return n;
+}
+
+// How much of word text begins with; all of it, or as far as text goes (a line being typed out)
+static size_t Begun(const char * text, const char * word) {
+	size_t n = 0;
+	for (char one[2] = {}; word[n] && text[n]; n++) {
+		one[0] = word[n];
+		if (!Same(text + n, one)) return 0;
+	}
+	return n;
+}
+
+// The button named at text, if one is: how long the name is and what is there instead of it, in into (64)
+static size_t Named(const char * text, char * into) {
 	// what is before the button's letter and what is behind it: English, then the European discs' languages
 	static const struct { const char * before, * behind; } forms[] = {
 		{ "the ", " button" }, { "", " button" }, { "le bouton ", "" }, { "bouton ", "" }, { "die ", "-Taste" }, { "", "-Taste" },
 		{ "el bot\xF3n ", "" }, { "bot\xF3n ", "" }, { "il pulsante ", "" }, { "pulsante ", "" }, { "il tasto ", "" }, { "tasto ", "" } };
 	static const char letters[] = "ABXY";   // the controls 0 to 3 (host/pads.h)
+	static const struct { const char * name; int control; } words[] = {
+		{ "left trigger", 6 }, { "right trigger", 7 }, { "START button", KEY_START }, { "left thumbstick button", 10 } };
+	const BOOL keys = HostKeyHint(KEY_A) != NULL;
+	for (size_t f = 0; f < sizeof forms / sizeof forms[0]; f++) {
+		size_t before = strlen(forms[f].before), whole = strlen(forms[f].behind);
+		if (!Same(text, forms[f].before)) continue;
+		size_t marks = Marks(text + before), at = before + marks;
+		const char * letter = text[at] ? strchr(letters, text[at]) : NULL;
+		if (letter == NULL) continue;
+		size_t behind = Begun(text + at + 1, forms[f].behind);
+		// (a line still being typed out: "the B b", and for a pad, whose letter alone changes, "the B ")
+		if (behind != whole && (text[at + 1 + behind] || behind < (size_t)(keys || !before ? 2 : 1))) continue;
+		if (behind == whole && Letter(text[at + 1 + behind]) && text[at + 1 + behind] != '\x81') continue;
+		const char * name = keys ? HostKeyHint((int)(letter - letters)) : HostPadHint((int)(letter - letters));
+		if (name == NULL) continue;
+		if (keys) sprintf(into, "%.*s%s", (int)marks, text + before, name);
+		else sprintf(into, "%.*s%s%.*s", (int)at, text, name, (int)behind, text + at + 1);
+		return at + 1 + behind;
+	}
+	size_t the = Same(text, "the ") ? 4 : 0, marks = Marks(text + the), at = the + marks;
+	for (size_t w = 0; w < sizeof words / sizeof words[0]; w++) {
+		size_t length = strlen(words[w].name);
+		if (!Same(text + at, words[w].name) || (Letter(text[at + length]) && text[at + length] != '\x81')) continue;
+		const char * name = keys ? HostKeyHint(words[w].control) : HostPadHint(words[w].control);
+		if (name == NULL) continue;
+		sprintf(into, "%.*s%s", (int)marks, text + the, name);
+		return at + length;
+	}
+	return 0;
+}
+
+char * MenuKeyText(char * text) {
 	static char made[8][256];               // (a line is measured, then drawn, and several are up at once)
 	static int next;
-	if (text == NULL || g_lpActMan == NULL || HostKeyHint(KEY_A) == NULL) return text;
+	if (text == NULL || g_lpActMan == NULL || (HostKeyHint(KEY_A) == NULL && HostPadHint(KEY_A) == NULL)) return text;
 	char * out = NULL;
 	size_t used = 0;
 	for (const char * p = text; *p; ) {
-		const char * key = NULL;
+		char name[64];
 		size_t length = 0;
-		if (p == text || !Letter(p[-1])) {
-			for (size_t f = 0; f < sizeof forms / sizeof forms[0] && key == NULL; f++) {
-				size_t before = strlen(forms[f].before), behind = strlen(forms[f].behind);
-				if (!Same(p, forms[f].before)) continue;
-				const char * at = strchr(letters, p[before]);
-				if (p[before] == 0 || at == NULL || !Same(p + before + 1, forms[f].behind) || Letter(p[before + 1 + behind])) continue;
-				if (before == 0 && behind == 0) continue;
-				key = HostKeyHint((int)(at - letters));
-				length = before + 1 + behind;
-			}
-		}
-		if (key != NULL && out == NULL) {   // the first button named: the text so far, into a buffer of its own
-			out = made[next++ & 7];
+		// (not in the middle of a word: a code's last letter, "$n", is not one)
+		if (p == text || !Letter(p[-1]) || (p - text >= 2 && p[-2] == '$')) length = Named(p, name);
+		if (length && out == NULL) {   // the first button named: the text so far, into a buffer of its own
 			used = (size_t)(p - text);
-			if (used >= sizeof made[0] - 32) return text;
+			if (used >= sizeof made[0] - 64) return text;
+			out = made[next++ & 7];
 			memcpy(out, text, used);
 		}
 		if (out == NULL) { p++; continue; }
-		if (used + (key ? strlen(key) : 1) >= sizeof made[0] - 1) return text;   // (too long a line: as it was)
-		if (key != NULL) {
-			memcpy(out + used, key, strlen(key));
-			used += strlen(key);
-			p += length;
-		} else {
-			out[used++] = *p++;
-		}
+		size_t more = length ? strlen(name) : 1;
+		if (used + more >= sizeof made[0] - 1) return text;   // (too long a line: as it was)
+		memcpy(out + used, length ? name : p, more);
+		used += more;
+		p += length ? length : 1;
 	}
 	if (out == NULL) return text;
 	out[used] = 0;

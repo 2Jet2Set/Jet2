@@ -5,7 +5,8 @@ in it: the player unpacks it, adds the disc image and plays, and installs nothin
   python tools/package.py linux --hd PATH     dist/Jet2-vV-linux.tar.gz: launcher, Jet2 (the game), libSDL3.so.0 and
                                               libdxcompiler.so beside it (both look beside themselves first),
                                               SDL3 the portable one tools/sdl3_linux.py builds; refused unless every
-                                              file runs on glibc 2.38 and links only what every system has
+                                              file runs on glibc 2.38 and links only what every system has;
+                                              and dist/Jet2-vV-linux.AppImage, the same in one file
   python3 tools/package.py macos --hd PATH    dist/Jet2-vV-macos.tar.gz: Jet2.app (the launcher, the game), SDL3 and
                                               libdxcompiler.dylib, their names made @rpath ones and every file
                                               signed again (ad hoc); refused unless every file runs on tools/fetch.py's
@@ -27,6 +28,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import appimage   # noqa: E402
 import fetch   # noqa: E402
 import sdl3   # noqa: E402
 
@@ -92,6 +94,7 @@ def linux(hd):
     shutil.copy2(sdl.resolve(), folder / 'libSDL3.so.0')
     portable(folder)
     common(folder, hd)
+    (folder / 'VERSION').write_text(VERSION + '\n', newline='\n')   # (which the AppImage looks at)
     out = DIST / f'{name}.tar.gz'
 
     def mode(info):
@@ -102,6 +105,7 @@ def linux(hd):
         return info
     with tarfile.open(out, 'w:gz') as t:
         t.add(folder, 'Jet2', filter=mode)
+    print(appimage.make(folder, PORT / 'art/jet2.ico', DIST / f'{name}.AppImage'))
     return out
 
 

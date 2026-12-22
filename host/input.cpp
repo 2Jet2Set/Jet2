@@ -98,7 +98,11 @@ static bool Key(int key) {
 static bool Held(int control) { return Key(s_keys[control][0]) || Key(s_keys[control][1]); }
 
 // Whether the player's last press was the keyboard's or the mouse's, not a pad's: what the hints on the screen name
+#ifdef JET2_TESTS
+static bool s_keysLast = !getenv("JSRF_PLAYSTATION");   // (a test's PlayStation pad: pads::PlayStation)
+#else
 static bool s_keysLast = true;
+#endif
 
 double HostGameSeconds();               // host/device.cpp
 // The menu where graffiti are picked (and with them a gang) reads the D-pad alone, which on the keyboard is 1 to 4: while
@@ -173,6 +177,32 @@ extern "C" const char * HostKeyHint(int control) {
 	}
 	if (!HostKeyName(key, out, 24)) snprintf(out, 24, "Key %d", key);
 	return out;
+}
+
+// Whether the player is on a PlayStation pad, by its generation, and hd\ has its buttons' pictures (host/textures.cpp)
+bool HostPadPictures();
+int HostPlayStation() { return s_keysLast || !HostPadPictures() ? 0 : pads::PlayStation(0); }
+
+// What a PlayStation pad has for a control the player finds in the game's words, or null on another pad: the letters 1
+// to 4 of the game's font are its cross, circle, square and triangle (src/JSRF/data_001F8640.cpp)
+extern "C" const char * HostPadHint(int control) {
+	int model = HostPlayStation();
+	if (!model || control < 0 || control >= pads::BUTTONS || s_padMap[control] < 0) return nullptr;
+	static const char * const names[pads::BUTTONS] = { "\1", "\2", "\3", "\4", "L1", "R1", "L2", "R2", nullptr, nullptr, "L3", "R3",
+		"Up", "Down", "Left", "Right" };
+	int button = s_padMap[control];
+	if (button == pads::BACK) return model == 3 ? "Select" : model == 4 ? "Share" : "Create";
+	if (button == pads::START) return model == 3 ? "Start" : "Options";
+	return names[button];
+}
+
+// A control's name for a hint: the key, the PlayStation pad's button, or the Xbox's
+extern "C" const char * HostButtonHint(int control) {
+	static const char * const xbox[pads::BUTTONS] = { "A", "B", "X", "Y", "White", "Black", "L", "R", "Back", "Start", "L3", "R3",
+		"Up", "Down", "Left", "Right" };
+	const char * name = HostKeyHint(control);
+	if (!name) name = HostPadHint(control);
+	return name ? name : control >= 0 && control < pads::BUTTONS ? xbox[control] : "";
 }
 
 // Mouse look (jsrf.ini "mouselook", "mousesens"): the mouse turns the camera by as much as it moves. Its turn

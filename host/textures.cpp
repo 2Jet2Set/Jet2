@@ -429,15 +429,12 @@ extern "C" int HostTitleOnlineDrawn(void) {
 	return drawn;
 }
 
-// The HD replacement of the texture of that hash, if hd\ has one: a 2D BGRA texture with all its mipmaps.
-static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
-	if (info.cube || info.volume) return false;
-	auto it = Replacements().find(hash);
-	if (it == Replacements().end()) return false;
+// A PNG as a 2D BGRA texture with all its mipmaps
+static bool LoadReplacement(const std::wstring & path, gpu::Texture *& texture) {
 	std::vector<uint32_t> pixels;
 	UINT width, height;
-	if (!HostPngLoad(it->second.c_str(), pixels, width, height) || width > 16384 || height > 16384) {
-		HostLog("hd: could not load %ls", it->second.c_str());
+	if (!HostPngLoad(path.c_str(), pixels, width, height) || width > 16384 || height > 16384) {
+		HostLog("hd: could not load %ls", path.c_str());
 		return false;
 	}
 	gpu::TextureDesc desc;
@@ -446,9 +443,39 @@ static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Tex
 	desc.generateMips = true;
 	gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
 	texture = g_gpu->CreateTexture(desc, &initial);
-	if (!texture) return false;
-	HostLog("hd: %016llx (%ux%u) drawn as %ux%u", (unsigned long long)hash, info.width, info.height, width, height);
-	return true;
+	if (texture) HostLog("hd: %ls (%ux%u)", path.c_str() + path.find_last_of(L'\\') + 1, width, height);
+	return texture != nullptr;
+}
+
+// The HD replacement of the texture of that hash, if hd\ has one
+static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
+	if (info.cube || info.volume) return false;
+	auto it = Replacements().find(hash);
+	return it != Replacements().end() && LoadReplacement(it->second, texture);
+}
+
+// The menu sheet, whose A, B, L and R are a PlayStation pad's in ps_<hash>.png (tools/hdpad.py), drawn in its place while
+// the player is on one
+static const uint64_t MENU_SHEET = 0xe49049ae7d050019ull;
+int HostPlayStation();   // host/input.cpp
+static std::wstring PadSheet() { return ExecutableFolder() + L"hd\\ps_e49049ae7d050019.png"; }
+bool HostPadPictures() {
+	static bool there = GetFileAttributesW(PadSheet().c_str()) != INVALID_FILE_ATTRIBUTES;
+	return there;
+}
+static gpu::Texture * PadTexture() {
+	static gpu::Texture * texture = [] {
+		gpu::Texture * made = nullptr;
+		LoadReplacement(PadSheet(), made);
+		return made;
+	}();
+	return texture;
+}
+// The map's right stick has the sheet's R on it, and is no R2 (Hud/SoulCounters.cpp and StageCounters.cpp, x64/edits.py)
+static bool s_plainSheet;
+extern "C" void HostPlainSheet(int plain) {
+	s_plainSheet = plain != 0;
+	g_textureEpoch++;
 }
 
 struct CacheKey {
@@ -594,6 +621,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.scaleV = info.linear ? 1.0f / info.height : 1.0f;
 	out.dimension = info.cube ? 6 : info.volume ? 3 : 2;
 	out.hd = entry.hd;
+	if (entry.hash == MENU_SHEET && !s_plainSheet && HostPlayStation())
+		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;
 	if (entry.skin >= 0)
 		if (gpu::Texture * skin = HostSkinTexture(entry.skin)) out.texture = skin, out.hd = true;
 	return true;

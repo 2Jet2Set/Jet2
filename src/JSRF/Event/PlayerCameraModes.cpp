@@ -229,6 +229,11 @@ static float s_boostAlpha[4] = { 255.0f, 255.0f, 255.0f, 255.0f };
 // the frame before for the next one.
 extern "C" void HostShrinkScene(void * from, void * to);   // host/device.cpp
 
+// The Boost Effect setting's Original: the Xbox's way, by the 60 Hz frames at every update rate. The first tick of a
+// frame draws the scene into the texture of the frame's parity, and the ticks between draw it nowhere.
+extern "C" int HostOriginalBoost(void);        // host/window.cpp
+extern "C" void HostHoldScene(int hold);       // host/device.cpp: draws into the boost's textures are left out
+
 // The boost effect of the camera: while the player boosts (and mission flag
 // 0x80 is set) two textures are rendered alternately (phase 0x13) and blended
 // back with the fade quads (phase 0x14).
@@ -257,10 +262,12 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			s_boostTime[this->viewportIndex & 3] = 0.0f;
 			s_boostAlpha[this->viewportIndex & 3] = 255.0f;
 		} else {
-			this->boostFrame++;
+			BOOL original = HostOriginalBoost();
+			if (!original || g_draw60) this->boostFrame++;
+			HostHoldScene(original && !g_draw60);
 			s_boostTime[this->viewportIndex & 3] += g_tickStep;
 			// Port: boostTexture0 every frame (HostShrinkScene makes boostTexture1)
-			int index = g_textureSlots.getTexIndex(this->boostTexture0);
+			int index = g_textureSlots.getTexIndex(original && (this->boostFrame & 1) == 0 ? this->boostTexture1 : this->boostTexture0);
 			if (g_texIndex != index) {
 				g_texIndex = index;
 				g_pMGameGLInterface->setRenderTargetFromArray(index);
@@ -420,8 +427,9 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
 			g_pMGameGLInterface->SetAddressMode(1, 1);
-			HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
-			                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
+			if (!HostOriginalBoost())
+				HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
+				                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
 		}
 		if ((this->overlay & 0xFF000000) != 0) {
 			BOOL blend = g_alphaBlendEnabled;

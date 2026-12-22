@@ -181,7 +181,9 @@ static void HostSizeOf(UINT width, UINT height, UINT & hostWidth, UINT & hostHei
 	hostHeight = screenSized ? s_backHeight : height;
 	// a smaller target of the scene, at the window's scale and shape (and widened as the screen is), or the boost
 	// stretches 512 pixels across the window
-	if (scene && !screenSized) {
+	if (scene && !screenSized && g_options.originalBoost && width * 2 <= s_guestWidth) {
+		screenSized = true;   // the original boost's ghost: as coarse as it was
+	} else if (scene && !screenSized) {
 		hostWidth = std::max(1u, (UINT)((unsigned long long)width * s_backWidth / s_guestWidth));
 		hostHeight = std::max(1u, (UINT)((unsigned long long)height * s_backHeight / s_guestHeight));
 		screenSized = true;
@@ -971,6 +973,19 @@ extern "C" int HostSkipDraw(void) {
 		s_next += period;   // the tick Present would have counted
 		skipped++;
 		return 1;
+	}
+	// The frame rate limit: a tick is drawn when the next frame of that many a second is due by the game's clock, and
+	// one of every 60 Hz frame at the least (above)
+	static double shownUntil;
+	double tick = s_ticks * period;
+	if (g_options.fpsLimit && g_options.fpsLimit < g_options.logic) {
+		double frame = 1.0 / g_options.fpsLimit;
+		if (shownUntil > tick + frame || shownUntil < tick - 4 * frame) shownUntil = tick;   // (the clock was set, or the limit)
+		if (tick < shownUntil && !(per > 1 && phase == per - 1 && !drawn)) {
+			s_next += period;
+			return 1;
+		}
+		shownUntil += frame;
 	}
 	skipped = 0;
 	drawn = true;
@@ -1928,7 +1943,13 @@ void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContain
 
 void __stdcall D3DDevice_SetViewport(const XViewport * viewport) { s_viewport = *viewport; }
 
+// The original boost between its frames (src/JSRF/Event/PlayerCameraModes.cpp): what is drawn into its pictures is left out
+static bool s_holdScene;
+extern "C" void HostHoldScene(int hold) { s_holdScene = hold != 0; }
+static bool SceneHeld() { return s_holdScene && s_renderTarget && s_sceneTargets.count(s_renderTarget->Data); }
+
 void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DWORD colour, float z, DWORD stencil) {
+	if (SceneHeld()) return;
 	Bound b = CurrentTargets();
 	if (flags & 0xF0) {
 		std::array<float, 4> rgba = { ((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f,
@@ -2951,7 +2972,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 					}
 					// a picture of the scene is filtered, and one much smaller than the screen (the boost's 128x128 ghost of
 					// the frame before, stretched over the screen) is blurred too, where point sampling drew it in blocks
-					if (s_sceneTargets.count(t->Data)) {
+					if (s_sceneTargets.count(t->Data) && !(g_options.originalBoost && info.width * 2 <= s_guestWidth)) {
 						smooth[i] = true;
 						if (info.width * 2 <= s_guestWidth) {
 							blur[i][0] = 1.0f / target->hostWidth;
@@ -3525,6 +3546,7 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 // through the indices in s_expanded.
 static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology, gpu::Geometry * geometry, UINT vertexCount,
                        UINT indexCount) {
+	if (SceneHeld()) return;
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;

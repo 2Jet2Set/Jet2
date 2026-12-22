@@ -95,6 +95,8 @@ static void ReadOptions() {
 		else if (!strcmp(line, "mousesens")) g_options.mouseSens = std::clamp(value, 1, 1000);
 		else if (!strcmp(line, "camerarecenter")) g_options.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) g_options.bars = value != 0;
+		else if (!strcmp(line, "fpslimit")) g_options.fpsLimit = value <= 0 ? 0 : std::clamp(value, 60, 480);
+		else if (!strcmp(line, "boost")) g_options.originalBoost = value != 0;
 		else if (!strcmp(line, "xboxdsp")) g_options.xboxDsp = value != 0;
 		else if (!strcmp(line, "sticksens")) g_options.stickSens = std::clamp(value, 10, 400);
 		else if (!strcmp(line, "stickinvert")) g_options.stickInvert = value != 0;
@@ -113,7 +115,7 @@ static void ReadOptions() {
 		}
 		else if (!strcmp(line, "custommusic")) g_options.customMusic = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "musicvolume")) g_options.musicVolume = std::clamp(value, 0, 100);
-		else if (!strcmp(line, "effectvolume")) g_options.effectVolume = std::clamp(value, 0, 100);
+		else if (!strcmp(line, "effectvolume")) g_options.effectVolume = std::clamp(value, 0, 200);
 		else if (!strcmp(line, "musicshuffle")) g_options.musicShuffle = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "language")) g_options.language = value;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
@@ -242,6 +244,11 @@ extern "C" int HostCutsceneBars(void) {
 	ReadOptions();
 	return g_options.bars;
 }
+// Whether the boost's picture is the Xbox's (src/JSRF/Event/PlayerCameraModes.cpp): the settings' Boost Effect
+extern "C" int HostOriginalBoost(void) {
+	ReadOptions();
+	return g_options.originalBoost;
+}
 extern "C" int HostCameraRecenter(void) {
 	ReadOptions();
 	return g_options.cameraRecenter;
@@ -344,7 +351,7 @@ extern "C" int HostSoundSetting(int which) {
 }
 extern "C" void HostSoundSettingSet(int which, int value) {
 	int & setting = which == 0 ? g_options.musicVolume : which == 1 ? g_options.effectVolume : g_options.musicShuffle;
-	value = std::clamp(value, 0, which == 2 ? 2 : 100);
+	value = std::clamp(value, 0, which == 2 ? 2 : which == 1 ? 200 : 100);
 	if (setting == value) return;
 	setting = value;
 	SetIniValue(which == 0 ? "musicvolume" : which == 1 ? "effectvolume" : "musicshuffle", value);
@@ -357,10 +364,11 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 // mouse's sensitivity; 14 the sound's output (what the 3D sounds are placed for: host/sound.cpp's Output); 15 the custom music (Off, Mixed, Only: host/music.cpp); and
 // HDR's other settings: 16 the display's peak (0 is what the display says), 17 the HUD's white (0 is the game's),
 // 18 the highlights' strength (0 off) and 19 the colours (0 original, 1 vivid); and the camera's 20 recentring (off, the
-// view stays where the player left it), 21 the right stick's sensitivity, 22 its dead zone and 23 its up and down swapped. Each takes effect at once and is written to jsrf.ini.
+// view stays where the player left it), 21 the right stick's sensitivity, 22 its dead zone and 23 its up and down swapped; 24 the boost's picture; 25 the frame rate limit. Each takes effect at once and is written to jsrf.ini.
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
+static const int s_limits[] = { 0, 60, 72, 75, 90, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 280, 300, 360, 390, 480 };   // (the launcher takes any number)
 static const int s_whites[] = { 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 350, 400, 450, 500 };
 // A step of a value in whole steps of size between low and high: from one off the steps, to the next step that way
 static int StepBy(int value, int size, int direction, int low, int high) {
@@ -470,6 +478,19 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		g_options.stickInvert = !g_options.stickInvert;
 		SetIniValue("stickinvert", g_options.stickInvert);
 		break;
+	case 25: {
+		const int * end = s_limits + std::size(s_limits), * at = std::lower_bound(s_limits, end, g_options.fpsLimit);
+		if (direction > 0) at = std::min(std::upper_bound(s_limits, end, g_options.fpsLimit), end - 1);
+		else if (at > s_limits) at--;
+		g_options.fpsLimit = *at;
+		SetIniValue("fpslimit", g_options.fpsLimit);
+		break;
+	}
+	case 24:
+		g_options.originalBoost = !g_options.originalBoost;
+		SetIniValue("boost", g_options.originalBoost);
+		HostRemakeTargets();   // (its ghost is another size)
+		break;
 	case 22:   // both sticks', so with free look off too
 		g_options.stickDead = std::clamp(g_options.stickDead + direction, 0, 60);
 		SetIniValue("stickdead", g_options.stickDead);
@@ -541,6 +562,8 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 21: snprintf(text, size, "%d%%", g_options.stickSens); break;
 	case 22: snprintf(text, size, "%d%%", g_options.stickDead); break;
 	case 23: snprintf(text, size, g_options.stickInvert ? "On" : "Off"); break;
+	case 25: snprintf(text, size, g_options.fpsLimit ? "%d FPS" : "Off", g_options.fpsLimit); break;
+	case 24: snprintf(text, size, g_options.originalBoost ? "Original (30 FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;
 	case 16:
