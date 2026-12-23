@@ -513,8 +513,8 @@ void CTitleScreen::DrawMenuItems() {
 	this->titleSprites->sprites[5]->Draw(NULL, 0);
 	this->titleSprites->sprites[6]->Draw(NULL, 0);
 	// The fourth entry, Online (Menu/NetLobby.cpp), from the fourth panel of the entries' sheet (rows 160 to 200 of
-	// 256). It is empty in Sega's sheet, where the game's text names it, and says ONLINE in the hd folder's
-	// (tools/hdtitle.py). Entries are 25.6 by 4 title units, 10.667 pixels per unit from the picture's centre.
+	// 256). It is empty in Sega's sheet, where the game's text names it, and says ONLINE in the hd folder's.
+	// Entries are 25.6 by 4 title units, 10.667 pixels per unit from the picture's centre.
 	if (NetLobbyAvailable()) {
 		D3DCOLOR colour = this->menuCursor == 3 ? 0xFFFFA000 : 0xFF646464;
 		Progress * third = this->titleSprites->sprites[6];
