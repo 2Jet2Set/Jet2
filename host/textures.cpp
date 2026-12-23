@@ -401,9 +401,10 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 
 // Whether the title menu's sheet in the hd folder has the port's fourth entry: white letters in rows 175 to 190 of
 // 256. If not, the title writes it as text (src/JSRF/Menu/CTitleScreen.cpp).
+static const uint64_t TITLE_SHEET = 0x4a91a3a993ca8fd4ull;
 extern "C" int HostTitleOnlineDrawn(void) {
 	static int drawn = [] {
-		auto it = Replacements().find(0x4a91a3a993ca8fd4ull);
+		auto it = Replacements().find(TITLE_SHEET);
 		if (it == Replacements().end()) return 0;
 		std::vector<uint32_t> pixels;
 		UINT width = 0, height = 0;
@@ -463,6 +464,22 @@ static bool s_plainSheet;
 extern "C" void HostPlainSheet(int plain) {
 	s_plainSheet = plain != 0;
 	g_textureEpoch++;
+}
+
+// The title's Online is drawn from the English sheet in every language: the other sheets have nothing there, and the
+// Japanese one "3P VS"
+static bool s_onlineSheet;
+extern "C" void HostOnlineSheet(int on) {
+	s_onlineSheet = on != 0;
+	g_textureEpoch++;
+}
+static gpu::Texture * OnlineTexture() {
+	static gpu::Texture * texture = [] {
+		gpu::Texture * made = nullptr;
+		if (HostTitleOnlineDrawn()) LoadReplacement(Replacements().at(TITLE_SHEET), made);
+		return made;
+	}();
+	return texture;
 }
 
 struct CacheKey {
@@ -666,6 +683,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.glow = entry.glow;
 	if (entry.hash == MENU_SHEET && !s_plainSheet && HostPlayStation())
 		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;
+	if (s_onlineSheet)
+		if (gpu::Texture * sheet = OnlineTexture()) out.texture = sheet, out.hd = true;
 	if (entry.skin >= 0)
 		if (gpu::Texture * skin = HostSkinTexture(entry.skin)) out.texture = skin, out.hd = true;
 	return true;

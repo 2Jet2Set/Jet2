@@ -39,6 +39,7 @@ static int s_quitClosed, s_quitChoice;
 extern CQuadBatch * g_quadBatch;
 extern int g_texIndexPerStage[4];
 extern "C" int HostTitleOnlineDrawn(void);   // host/textures.cpp
+extern "C" void HostOnlineSheet(int on);
 float TextStringWidth(float scaleFactor, char * text);
 BOOL NetLobbyAvailable();
 BOOL NetLobbyOpen();
@@ -538,7 +539,9 @@ void CTitleScreen::DrawMenuItems() {
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
 			g_quadBatch->SetScale(1.51f, 0);
+			HostOnlineSheet(1);
 			g_quadBatch->DrawQuad(panel, 0);
+			HostOnlineSheet(0);
 			g_quadBatch->SetScale(5.0f, 0);
 		}
 		if (sheet < 0 || !HostTitleOnlineDrawn()) {
