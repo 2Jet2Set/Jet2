@@ -1708,6 +1708,7 @@ std::wstring ShaderCachePath(const std::string & source, const char * profile, u
 
 
 static void UpdateHdr();
+void HostDecodeSheets();   // host/textures.cpp
 
 static void InitDevice() {
 	if (s_device) return;
@@ -1732,6 +1733,7 @@ static void InitDevice() {
 		HostFatal("%s", why);
 	}
 	g_gpu = gpu::CreateThreaded(g_gpu);
+	HostDecodeSheets();
 	HostLog("renderer %s", g_gpu->Name());
 	if (g_options.msaa > 1) {
 		UINT can = g_gpu->Samples(g_options.msaa);

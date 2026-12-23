@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -210,10 +212,43 @@ static std::wstring ExecutableFolder() {
 	return s.substr(0, s.find_last_of(L'\\') + 1);
 }
 
-// PNGs in the hd folder, by hash
-static const std::unordered_map<uint64_t, std::wstring> & Replacements() {
-	static std::unordered_map<uint64_t, std::wstring> found = [] {
-		std::unordered_map<uint64_t, std::wstring> map;
+// A PNG in the hd folder
+struct Sheet {
+	std::wstring path;
+	std::once_flag once;
+	std::vector<uint32_t> pixels;
+	UINT width = 0, height = 0;
+	void Ahead() { std::call_once(once, [this] { Load(); }); }
+	void Decode() {
+		Ahead();
+		if (pixels.empty()) Load();   // Texture took them
+	}
+	void Load() {
+		if (!HostPngLoad(path.c_str(), pixels, width, height) || !width || !height || width > 16384 || height > 16384) pixels.clear();
+	}
+	gpu::Texture * Texture(bool keep = false) {
+		Decode();
+		const wchar_t * name = path.c_str() + path.find_last_of(L'\\') + 1;
+		if (pixels.empty()) {
+			HostLog("hd: could not load %ls", name);
+			return nullptr;
+		}
+		gpu::TextureDesc desc;
+		desc.width = width;
+		desc.height = height;
+		desc.generateMips = true;
+		gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
+		gpu::Texture * texture = g_gpu->CreateTexture(desc, &initial);
+		if (!keep) std::vector<uint32_t>().swap(pixels);
+		if (texture) HostLog("hd: %ls (%ux%u)", name, width, height);
+		return texture;
+	}
+};
+
+// The hd folder's sheets, by hash
+static std::unordered_map<uint64_t, Sheet> & Replacements() {
+	static std::unordered_map<uint64_t, Sheet> found = [] {
+		std::unordered_map<uint64_t, Sheet> map;
 		std::wstring folder = ExecutableFolder() + L"hd\\";
 		WIN32_FIND_DATAW data;
 		HANDLE find = FindFirstFileW((folder + L"*.png").c_str(), &data);
@@ -224,13 +259,23 @@ static const std::unordered_map<uint64_t, std::wstring> & Replacements() {
 			wchar_t digits[17] = {};
 			wcsncpy_s(digits, data.cFileName, 16);
 			uint64_t hash = wcstoull(digits, &end, 16);
-			if (end == digits + 16) map[hash] = folder + data.cFileName;
+			if (end == digits + 16) map[hash].path = folder + data.cFileName;
 		} while (FindNextFileW(find, &data));
 		FindClose(find);
 		HostLog("hd: %zu replacement textures", map.size());
 		return map;
 	}();
 	return found;
+}
+
+// Decodes the language's sheets on another thread, so that the first use of one doesn't hold up a frame
+extern "C" int HostLanguage(void);   // host/window.cpp
+void HostDecodeSheets() {
+	std::thread([] {
+		static const uint64_t japanese[] = { 0x126f660752d74a52, 0x3b19af53b889b390, 0x471a6a264441a034, 0xdec548745d15a0cc };
+		for (auto & [hash, sheet] : Replacements())
+			if (!HostLanguage() || std::find(std::begin(japanese), std::end(japanese), hash) == std::end(japanese)) sheet.Ahead();
+	}).detach();
 }
 
 // The player's own pictures as graffiti: ss.png, s.png, m.png, l.png and xl.png in mods/graffiti replace their
@@ -406,10 +451,10 @@ extern "C" int HostTitleOnlineDrawn(void) {
 	static int drawn = [] {
 		auto it = Replacements().find(TITLE_SHEET);
 		if (it == Replacements().end()) return 0;
-		std::vector<uint32_t> pixels;
-		UINT width = 0, height = 0;
-		if (!HostPngLoad(it->second.c_str(), pixels, width, height) || !width || !height) return 0;
-		UINT white = 0, all = 0;
+		it->second.Decode();
+		const std::vector<uint32_t> & pixels = it->second.pixels;
+		if (pixels.empty()) return 0;
+		UINT width = it->second.width, height = it->second.height, white = 0, all = 0;
 		for (UINT y = height * 175 / 256; y < height * 190 / 256; y += 2)
 			for (UINT x = width * 70 / 256; x < width * 190 / 256; x += 2, all++) {
 				uint32_t p = pixels[(size_t)y * width + x];
@@ -420,27 +465,12 @@ extern "C" int HostTitleOnlineDrawn(void) {
 	return drawn;
 }
 
-static bool LoadReplacement(const std::wstring & path, gpu::Texture *& texture) {
-	std::vector<uint32_t> pixels;
-	UINT width, height;
-	if (!HostPngLoad(path.c_str(), pixels, width, height) || width > 16384 || height > 16384) {
-		HostLog("hd: could not load %ls", path.c_str());
-		return false;
-	}
-	gpu::TextureDesc desc;
-	desc.width = width;
-	desc.height = height;
-	desc.generateMips = true;
-	gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
-	texture = g_gpu->CreateTexture(desc, &initial);
-	if (texture) HostLog("hd: %ls (%ux%u)", path.c_str() + path.find_last_of(L'\\') + 1, width, height);
-	return texture != nullptr;
-}
-
 static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
 	if (info.cube || info.volume) return false;
 	auto it = Replacements().find(hash);
-	return it != Replacements().end() && LoadReplacement(it->second, texture);
+	if (it == Replacements().end()) return false;
+	texture = it->second.Texture(hash == TITLE_SHEET);   // OnlineTexture uses it too
+	return texture != nullptr;
 }
 
 // The menu sheet with A, B, L and R. ps_<hash>.png has a PlayStation pad's buttons, and is drawn while one is used.
@@ -453,9 +483,9 @@ bool HostPadPictures() {
 }
 static gpu::Texture * PadTexture() {
 	static gpu::Texture * texture = [] {
-		gpu::Texture * made = nullptr;
-		LoadReplacement(PadSheet(), made);
-		return made;
+		Sheet sheet;
+		sheet.path = PadSheet();
+		return sheet.Texture();
 	}();
 	return texture;
 }
@@ -474,11 +504,7 @@ extern "C" void HostOnlineSheet(int on) {
 	g_textureEpoch++;
 }
 static gpu::Texture * OnlineTexture() {
-	static gpu::Texture * texture = [] {
-		gpu::Texture * made = nullptr;
-		if (HostTitleOnlineDrawn()) LoadReplacement(Replacements().at(TITLE_SHEET), made);
-		return made;
-	}();
+	static gpu::Texture * texture = HostTitleOnlineDrawn() ? Replacements().at(TITLE_SHEET).Texture() : nullptr;
 	return texture;
 }
 
