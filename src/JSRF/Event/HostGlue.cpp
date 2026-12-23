@@ -41,6 +41,8 @@ float HudDx(int side) {
 // The action being drawn, or 0 for the game's own draws (host/device.cpp)
 extern "C" void * HostDrawActionObject(void) { return g_hostDrawAction; }
 
+extern "C" void HostStoryFlag(int list, int index) { g_SaveData.WriteStateFlagUnpacked((eFLAGLIST)list, index, 1); }
+
 // Sets the save data up as the title screen does, for tests that start at a later step (step:N in host/start.cpp).
 // Without it every chosen graffiti is 0, the small grf_0_01, and the graffiti menu reads past its end.
 extern "C" void HostNewGameSave(void) {

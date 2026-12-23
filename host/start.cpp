@@ -98,6 +98,7 @@ extern "C" void HostStartOnline(int mission) {
 }
 
 extern "C" void HostNewGameSave(void);
+extern "C" void HostStoryFlag(int list, int index);
 extern "C" int HostDiscFileExists(const char * name);   // host/files.cpp
 
 // JSRF_START, else the launcher's Start In, which also works without the launcher
@@ -259,6 +260,9 @@ void HostSkipToMission() {
 	} else if (step == 1 && method == SEQUENCE_STORYMISSION) {
 		// JSRF_WORLD, for tests: the online game's save data (story finished, everything open) without a server
 		if (getenv("JSRF_WORLD")) HostNetWorld();
+		// JSRF_FLAG=list,index, for tests: a story flag the mission needs, such as the wave of police of 2,51 (1,150)
+		int list, index;
+		if (const char * flag = getenv("JSRF_FLAG"); flag && sscanf(flag, "%d,%d", &list, &index) == 2) HostStoryFlag(list, index);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_CHAPTER, chapter);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_MISSION, mission);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_CHARID_P1, character);
