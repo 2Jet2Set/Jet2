@@ -2,6 +2,9 @@
 // Jet2Decomp/tools/dsp56k.py). Any other word is logged once and ends the call.
 #include "dsp56300.h"
 #include <string.h>
+#include <array>
+#include <bit>
+#include <utility>
 #include "host.h"
 
 namespace {
@@ -9,7 +12,7 @@ namespace {
 enum Kind : uint8_t {
 	K_BAD, K_PAR, K_NOP, K_RTS, K_INCDEC, K_ENDDO, K_ANDORI, K_ALUIMM, K_MPYI, K_LUA, K_LUAEA, K_IMMREG, K_REGREG,
 	K_MOVEPIMM, K_MOVEPREG, K_MOVEPMEM, K_CMPU, K_SHIFTI, K_SHIFTR, K_LSHIFTI, K_DO, K_REP, K_JMP, K_JMPEA, K_BRA,
-	K_BRBIT, K_JBIT, K_BITOP, K_MOVERN,
+	K_BRBIT, K_JBIT, K_BITOP,
 };
 
 enum Move : uint8_t { M_NONE, M_IF, M_EAL, M_RR, M_IMM, M_MEM, M_AA, M_XY };
@@ -71,6 +74,7 @@ uint32_t Dsp56300::Limit(int64_t a) {
 }
 
 uint32_t Dsp56300::ReadReg(int code) {
+	if (code == 0x39) Settle();
 	if ((unsigned)(code - 8) >= 8 && code < 0x3B) return g[code];
 	switch (code) {
 	case 4: return x0;
@@ -106,6 +110,7 @@ uint32_t Dsp56300::ReadReg(int code) {
 
 void Dsp56300::WriteReg(int code, uint32_t v) {
 	v &= 0xFFFFFF;
+	if (code == 0x39) Settle();
 	if ((unsigned)(code - 8) >= 8 && code < 0x3B) { g[code] = v; return; }
 	switch (code) {
 	case 4: x0 = v; return;
@@ -264,9 +269,7 @@ void Dsp56300::Dma() {
 	interrupts |= 0x80;
 }
 
-uint32_t Dsp56300::AddrAdd(int i, uint32_t base, int32_t d) {
-	uint32_t mod = m[i];
-	if (mod == 0xFFFFFF || mod >= 0x8000) return (base + d) & 0xFFFFFF;
+uint32_t Dsp56300::Wrap(uint32_t mod, uint32_t base, int32_t d) {
 	if (mod == 0) {  // reverse carry
 		uint32_t rb = 0, rd = 0;
 		for (int b = 0; b < 24; b++) rb |= (base >> b & 1) << (23 - b), rd |= ((uint32_t)d >> b & 1) << (23 - b);
@@ -274,16 +277,14 @@ uint32_t Dsp56300::AddrAdd(int i, uint32_t base, int32_t d) {
 		for (int b = 0; b < 24; b++) out |= (s >> b & 1) << (23 - b);
 		return out;
 	}
-	uint32_t size = mod + 1, mask = 1;
-	while (mask < size) mask <<= 1;
-	uint32_t lower = base & ~(mask - 1);
+	uint32_t size = mod + 1, lower = base & ~(std::bit_ceil(size) - 1);
 	int64_t off = (int64_t)(base - lower) + d;
-	off %= size;
+	if (off < 0 || off >= size) off %= size;
 	if (off < 0) off += size;
 	return (lower + (uint32_t)off) & 0xFFFFFF;
 }
 
-uint32_t Dsp56300::Ea(int mode, int reg, uint32_t ext) {
+inline uint32_t Dsp56300::Ea(int mode, int reg, uint32_t ext) {
 	uint32_t a = r[reg];
 	switch (mode) {
 	case 0: r[reg] = AddrAdd(reg, a, -Sext24(n[reg])); return a;
@@ -293,6 +294,7 @@ uint32_t Dsp56300::Ea(int mode, int reg, uint32_t ext) {
 	case 4: return a;
 	case 5: return AddrAdd(reg, a, Sext24(n[reg]));
 	case 6: return ext;
+	case 8: return AddrAdd(reg, a, Sext24(ext));
 	default: r[reg] = AddrAdd(reg, a, -1); return r[reg];
 	}
 }
@@ -309,7 +311,8 @@ void Dsp56300::Pop(uint32_t & hi, uint32_t & lo) {
 	sp = (sp - 1) & 15;
 }
 
-bool Dsp56300::Cond(int cc) const {
+bool Dsp56300::Cond(int cc) {
+	Settle();
 	bool c = sr & C, v = sr & V, z = sr & Z, nn = sr & N, u = sr & U, e = sr & E, l = sr & L;
 	switch (cc) {
 	case 0: return !c;
@@ -333,6 +336,10 @@ bool Dsp56300::Cond(int cc) const {
 }
 
 int64_t Dsp56300::Round(int64_t v) const {
+	if (!(sr & 0xC00)) {  // no scaling
+		bool tie = !(sr & RM) && (v & 0xFFFFFF) == 0x800000;
+		return Sext56((v + 0x800000) & (tie ? ~0x1FFFFFFLL : ~0xFFFFFFLL));
+	}
 	int scaling = sr >> 10 & 3;
 	int pos = scaling == 1 ? 24 : scaling == 2 ? 22 : 23;
 	int64_t half = 1LL << pos, mask = (half << 1) - 1;
@@ -343,33 +350,38 @@ int64_t Dsp56300::Round(int64_t v) const {
 	return Sext56(v);
 }
 
-// Sets E, U, N and Z from a 56-bit result, V and C as given
-void Dsp56300::Flags(int64_t v, bool v_, bool c, bool setC) {
+// V and C now. E, U, N and Z are worked out from the result when something reads them (Settle).
+inline void Dsp56300::Flags(int64_t v, bool v_, bool c, bool setC) {
+	result = v;
+	unsettled = true;
+	sr = (sr & ~(V | (setC ? C : 0))) | (v_ ? V | L : 0) | (setC && c ? C : 0);
+}
+
+void Dsp56300::Settle() {
+	if (!unsettled) return;
+	unsettled = false;
 	int scaling = sr >> 10 & 3;
 	int top = scaling == 1 ? 48 : scaling == 2 ? 46 : 47;  // the highest bit of the result's 24-bit word
-	int64_t ext = v >> top;                                  // all equal if the extension is unused
-	bool e = !(ext == 0 || ext == -1);
-	bool u = ((v >> top) & 1) == ((v >> (top - 1)) & 1);
-	sr &= ~(E | U | N | Z | V | (setC ? C : 0));
-	if (e) sr |= E;
-	if (u) sr |= U;
-	if (v < 0) sr |= N;
-	if (v == 0) sr |= Z;
-	if (v_) sr |= V | L;
-	if (setC && c) sr |= C;
+	int64_t ext = result >> top;                             // all equal if the extension is unused
+	sr &= ~(E | U | N | Z);
+	if (ext != 0 && ext != -1) sr |= E;
+	if (!((ext ^ result >> (top - 1)) & 1)) sr |= U;
+	if (result < 0) sr |= N;
+	if (!result) sr |= Z;
+}
+
+// Writes A1 or B1, and N, Z and V from it
+void Dsp56300::SetWord(int d, uint32_t a1) {
+	acc[d] = Sext56((acc[d] & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
+	Settle();
+	sr = (sr & ~(N | Z | V)) | (a1 & 0x800000 ? N : 0) | (a1 ? 0 : Z);
 }
 
 // The data ALU operation of a parallel instruction (its low byte)
-void Dsp56300::Alu(int b, bool & ok) {
+template <int b> bool Dsp56300::Alu() {
 	auto arith = [&](int d, int64_t dst, int64_t src, bool sub, bool carryIn = false) {
-		const uint64_t M56 = (1ULL << 56) - 1;
-		uint64_t ud = (uint64_t)dst & M56, us = (uint64_t)src & M56;
-		uint64_t cin = carryIn ? 1 : 0;
-		uint64_t raw = sub ? ud - us - cin : ud + us + cin;
-		bool carry = sub ? (ud < us + cin) : (raw >> 56 & 1);
-		int64_t wide = sub ? dst - src - (int64_t)cin : dst + src + (int64_t)cin;
-		bool overflow = Sext56(wide) != wide;
-		int64_t res = Sext56((int64_t)raw);
+		int64_t wide = sub ? dst - src - carryIn : dst + src + carryIn, res = Sext56(wide);
+		bool carry = (dst ^ src ^ wide) >> 56 & 1, overflow = res != wide;
 		if ((sr & SM) && Sext48(wide) != wide) {
 			res = wide < 0 ? (int64_t)0xFFFF800000000000LL : 0x00007FFFFFFFFFFFLL;
 			overflow = true;
@@ -379,7 +391,7 @@ void Dsp56300::Alu(int b, bool & ok) {
 		return res;
 	};
 	auto product = [&](int qqq) {
-		int64_t s1 = Sext24(ReadReg(MPY_PAIRS[qqq][0])), s2 = Sext24(ReadReg(MPY_PAIRS[qqq][1]));
+		int64_t s1 = Sext24(g[MPY_PAIRS[qqq][0]]), s2 = Sext24(g[MPY_PAIRS[qqq][1]]);
 		return s1 * s2 * 2;
 	};
 	if (b >= 0x80) {
@@ -401,7 +413,7 @@ void Dsp56300::Alu(int b, bool & ok) {
 			acc[d] = Round(acc[d]);
 			Flags(acc[d], (sr & V) != 0, false, false);
 		}
-		return;
+		return true;
 	}
 	int jjj = b >> 4 & 7, d = b >> 3 & 1, k = b & 7, o = d ^ 1;
 	int64_t & D = acc[d];
@@ -422,54 +434,43 @@ void Dsp56300::Alu(int b, bool & ok) {
 		case 3: a1 ^= v; break;
 		case 6: a1 &= v; break;
 		}
-		D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-		sr &= ~(N | Z | V);
-		if (a1 & 0x800000) sr |= N;
-		if (!a1) sr |= Z;
+		SetWord(d, a1);
 	};
 	if (jjj == 0) {
 		switch (k) {
-		case 0: if (d) ok = false; return;  // move
-		case 1: D = acc[o]; return;          // tfr
-		case 2: arith(d, D >> 1, acc[o], false); return;  // addr
-		case 3: Flags(D, false, false, false); return;    // tst
-		case 5: arith(-1, D, acc[o], true); return;       // cmp
-		case 6: arith(d, D >> 1, acc[o], true); return;   // subr
-		case 7: arith(-1, D < 0 ? -D : D, acc[o] < 0 ? -acc[o] : acc[o], true); return;  // cmpm
+		case 0: return !d;  // move
+		case 1: D = acc[o]; return true;          // tfr
+		case 2: arith(d, D >> 1, acc[o], false); return true;  // addr
+		case 3: Flags(D, false, false, false); return true;    // tst
+		case 5: arith(-1, D, acc[o], true); return true;       // cmp
+		case 6: arith(d, D >> 1, acc[o], true); return true;   // subr
+		case 7: arith(-1, D < 0 ? -D : D, acc[o] < 0 ? -acc[o] : acc[o], true); return true;  // cmpm
 		}
-		ok = false;
-		return;
+		return false;
 	}
 	if (jjj == 1) {
 		switch (k) {
-		case 0: arith(d, D, acc[o], false); return;  // add
-		case 1: D = Round(D); Flags(D, false, false, false); return;  // rnd
-		case 2: arith(d, D * 2, acc[o], false); return;  // addl
-		case 3: D = 0; Flags(0, false, false, false); return;  // clr
-		case 4: arith(d, D, acc[o], true); return;   // sub
+		case 0: arith(d, D, acc[o], false); return true;  // add
+		case 1: D = Round(D); Flags(D, false, false, false); return true;  // rnd
+		case 2: arith(d, D * 2, acc[o], false); return true;  // addl
+		case 3: D = 0; Flags(0, false, false, false); return true;  // clr
+		case 4: arith(d, D, acc[o], true); return true;   // sub
 		case 5: {  // max a,b (d=1) / maxm a,b
 			int64_t a = acc[0], bb = acc[1];
 			bool pass = d ? (bb - a <= 0) : ((bb < 0 ? -bb : bb) - (a < 0 ? -a : a) <= 0);
 			if (pass) acc[1] = acc[0];
 			sr = (sr & ~C) | (pass ? C : 0);
-			return;
+			return true;
 		}
-		case 6: arith(d, D * 2, acc[o], true); return;  // subl
-		case 7: {  // not
-			uint32_t a1 = ~(uint32_t)(D >> 24) & 0xFFFFFF;
-			D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-			sr &= ~(N | Z | V);
-			if (a1 & 0x800000) sr |= N;
-			if (!a1) sr |= Z;
-		}
-			return;
+		case 6: arith(d, D * 2, acc[o], true); return true;  // subl
+		case 7: SetWord(d, ~(uint32_t)(D >> 24) & 0xFFFFFF); return true;  // not
 		}
 	}
 	if (jjj < 4) {
 		bool left = jjj == 3;
 		switch (k) {
-		case 0: arith(d, D, src(jjj), false); return;
-		case 1: arith(d, D, src(jjj), false, sr & C); return;
+		case 0: arith(d, D, src(jjj), false); return true;
+		case 1: arith(d, D, src(jjj), false, sr & C); return true;
 		case 2:
 			if (left) {
 				bool c = D >> 55 & 1, v = ((D >> 55) ^ (D >> 54)) & 1;
@@ -480,20 +481,17 @@ void Dsp56300::Alu(int b, bool & ok) {
 				D >>= 1;
 				Flags(D, false, c, true);
 			}
-			return;
+			return true;
 		case 3: {  // lsl / lsr on A1
 			uint32_t a1 = (uint32_t)(D >> 24) & 0xFFFFFF;
 			bool c = left ? a1 >> 23 & 1 : a1 & 1;
 			a1 = left ? (a1 << 1) & 0xFFFFFF : a1 >> 1;
-			D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-			sr &= ~(N | Z | V | C);
-			if (a1 & 0x800000) sr |= N;
-			if (!a1) sr |= Z;
-			if (c) sr |= C;
-			return;
+			SetWord(d, a1);
+			sr = (sr & ~C) | c;
+			return true;
 		}
-		case 4: arith(d, D, src(jjj), true); return;
-		case 5: arith(d, D, src(jjj), true, sr & C); return;
+		case 4: arith(d, D, src(jjj), true); return true;
+		case 5: arith(d, D, src(jjj), true, sr & C); return true;
 		case 6:
 			if (left) arith(d, 0, D, true);  // neg
 			else {                            // abs
@@ -502,40 +500,80 @@ void Dsp56300::Alu(int b, bool & ok) {
 				else Flags(D, false, false, false);
 				sr = (sr & ~C) | (savedC ? C : 0);
 			}
-			return;
+			return true;
 		case 7: {  // rol / ror on A1 through C
 			uint32_t a1 = (uint32_t)(D >> 24) & 0xFFFFFF;
 			uint32_t cin = sr & C;
 			bool c = left ? a1 >> 23 & 1 : a1 & 1;
 			a1 = left ? ((a1 << 1) | cin) & 0xFFFFFF : (a1 >> 1) | (cin << 23);
-			D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-			sr &= ~(N | Z | V | C);
-			if (a1 & 0x800000) sr |= N;
-			if (!a1) sr |= Z;
-			if (c) sr |= C;
-			return;
+			SetWord(d, a1);
+			sr = (sr & ~C) | c;
+			return true;
 		}
 		}
 	}
 	uint32_t reg = jjj == 4 ? x0 : jjj == 5 ? y0 : jjj == 6 ? x1 : y1;
 	switch (k) {
-	case 0: arith(d, D, FromReg(reg), false); return;
-	case 1: D = FromReg(reg); return;  // tfr
-	case 2: case 3: case 6: logic(reg); return;
-	case 4: arith(d, D, FromReg(reg), true); return;
-	case 5: arith(-1, D, FromReg(reg), true); return;
+	case 0: arith(d, D, FromReg(reg), false); return true;
+	case 1: D = FromReg(reg); return true;  // tfr
+	case 2: case 3: case 6: logic(reg); return true;
+	case 4: arith(d, D, FromReg(reg), true); return true;
+	case 5: arith(-1, D, FromReg(reg), true); return true;
 	case 7: {
 		int64_t s = FromReg(reg);
 		arith(-1, D < 0 ? -D : D, s < 0 ? -s : s, true);
-		return;
+		return true;
 	}
 	}
+	return true;
 }
+
+// The common instructions have a function for each form of theirs. Exec runs the rest.
+struct Dsp56300::Forms {
+	using Run = void (*)(Dsp56300 *, const Op *);
+	template <int form> static void Move(Dsp56300 * d, const Op * op) {
+		constexpr int mode = form >> 3, space = form >> 2 & 1;
+		uint32_t addr = d->Ea(mode, op->f[3], op->ext);
+		if constexpr (form & 2) {
+			uint32_t v = d->Mem(space, addr);
+			if constexpr (form & 1) d->g[op->f[4]] = v & 0xFFFFFF;
+			else d->WriteReg(op->f[4], v);
+		} else {
+			d->SetMem(space, addr, form & 1 ? d->g[op->f[4]] : d->ReadReg(op->f[4]));
+		}
+	}
+	static void Register(Dsp56300 * d, const Op * op) { d->SetReg(op->f[1], d->Reg(op->f[0])); }
+	static void Immediate(Dsp56300 * d, const Op * op) { d->SetReg(op->f[1], op->ext); }
+	template <int b> static void Arithmetic(Dsp56300 * d, const Op * op) {
+		if (!d->Alu<b>()) d->Unknown((uint32_t)(op - d->ops), "unknown data ALU operation");
+	}
+	static void Other(Dsp56300 * d, const Op * op) { d->Exec(*op, (uint32_t)(op - d->ops)); }
+
+	template <int... n> static constexpr std::array<Run, sizeof...(n)> Moves(std::integer_sequence<int, n...>) { return { Move<n>... }; }
+	template <int... n> static constexpr std::array<Run, sizeof...(n)> Arithmetics(std::integer_sequence<int, n...>) { return { Arithmetic<n>... }; }
+	template <int... n> static constexpr std::array<bool (*)(Dsp56300 *), sizeof...(n)> Alus(std::integer_sequence<int, n...>) {
+		return { [](Dsp56300 * d) { return d->Alu<n>(); }... };
+	}
+	static const std::array<Run, 72> moves;
+	static const std::array<Run, 256> arithmetics;
+	static const std::array<bool (*)(Dsp56300 *), 256> alu;
+
+	static Run Of(const Op & op) {
+		if (op.kind != K_PAR) return Other;
+		if (op.alu) return op.mv == M_NONE ? arithmetics[op.alu] : Other;
+		if (op.mv == M_MEM) return moves[op.f[2] << 3 | op.f[0] << 2 | (op.f[1] ? 2 : 0) | Plain(op.f[4])];
+		return op.mv == M_RR ? Register : op.mv == M_IMM ? Immediate : Other;
+	}
+};
+constexpr std::array<Dsp56300::Forms::Run, 72> Dsp56300::Forms::moves = Moves(std::make_integer_sequence<int, 72>());
+constexpr std::array<Dsp56300::Forms::Run, 256> Dsp56300::Forms::arithmetics = Arithmetics(std::make_integer_sequence<int, 256>());
+constexpr std::array<bool (*)(Dsp56300 *), 256> Dsp56300::Forms::alu = Alus(std::make_integer_sequence<int, 256>());
 
 const Dsp56300::Op & Dsp56300::Decode(uint32_t at) {
 	if (!decoded[at]) {
 		Op op;
 		if (!DecodeWord(at, op)) op.kind = K_BAD;
+		op.run = Forms::Of(op);
 		ops[at] = op;
 		decoded[at] = 1;
 	}
@@ -547,6 +585,11 @@ bool Dsp56300::DecodeWord(uint32_t at, Op & op) {
 	uint32_t ext = at + 1 < PSIZE ? p[at + 1] : 0;
 	auto bits = [w](int hi, int lo) { return (w >> lo) & ((1u << (hi - lo + 1)) - 1); };
 	auto useExt = [&]() { op.ext = ext; op.len = 2; };
+	auto offset = [&](int space, int read, int d) {  // a move with mode 8, (Rn+ext)
+		op.kind = K_PAR; op.mv = M_MEM;
+		op.f[0] = space; op.f[1] = read; op.f[2] = 8; op.f[3] = bits(10, 8); op.f[4] = d;
+		return d >= 4;
+	};
 	auto rel = [&](int32_t disp) { return (uint32_t)(at + disp) & 0xFFFFFF; };
 	op.len = 1;
 
@@ -750,25 +793,14 @@ bool Dsp56300::DecodeWord(uint32_t at, Op & op) {
 	}
 	if ((w & 0xFF0000) == 0x020000 || (w & 0xFF0000) == 0x030000) {  // move x:(Rn+aa), y:(Rn+aa)
 		if (!bits(7, 7)) return false;
-		op.kind = K_MOVERN;
 		int disp = bits(16, 11) << 1 | bits(6, 6);
 		disp -= (disp & 0x40) << 1;
 		op.ext = (uint32_t)disp;
-		op.f[0] = bits(10, 8);
-		op.f[1] = bits(3, 0);
-		op.f[2] = bits(5, 5);  // y
-		op.f[3] = bits(4, 4);  // read
-		return op.f[1] >= 4;
+		return offset(bits(5, 5), bits(4, 4), bits(3, 0));
 	}
 	if ((w & 0xFEF880) == 0x0A7080) {  // move x:(Rn+xxxx), y:(Rn+xxxx)
-		op.kind = K_MOVERN;
-		op.len = 2;
-		op.ext = ext;
-		op.f[0] = bits(10, 8);
-		op.f[1] = bits(5, 0);
-		op.f[2] = bits(16, 16);
-		op.f[3] = bits(6, 6);
-		return op.f[1] >= 4;
+		useExt();
+		return offset(bits(16, 16), bits(6, 6), bits(5, 0));
 	}
 	if ((w & 0xFE0000) == 0x0A0000) {  // bit operations and jumps on a bit
 		int group = bits(16, 16), form = bits(15, 14), low = bits(7, 5);
@@ -798,9 +830,51 @@ bool Dsp56300::DecodeWord(uint32_t at, Op & op) {
 	return false;
 }
 
+void Dsp56300::Parallel(const Op & op) {
+	// sources are read before the ALU operation, destinations written after
+	uint32_t v1 = 0, v2 = 0;
+	int dst1 = -1, dst2 = -1;
+	int memSpace1 = -1, memSpace2 = -1;
+	uint32_t memAddr1 = 0, memAddr2 = 0;
+	bool doAlu = true, updateCcr = true;
+	switch (op.mv) {
+	case M_NONE: break;
+	case M_IF: doAlu = Cond(op.f[0]); updateCcr = op.f[1]; break;
+	case M_EAL: Ea(op.f[0], op.f[1], 0); break;
+	case M_RR: v1 = Reg(op.f[0]); dst1 = op.f[1]; break;
+	case M_IMM: v1 = op.ext; dst1 = op.f[1]; break;
+	case M_MEM:
+	case M_AA: {
+		uint32_t addr = op.mv == M_AA ? op.ext : Ea(op.f[2], op.f[3], op.ext);
+		if (op.f[1]) { v1 = Mem(op.f[0], addr); dst1 = op.f[4]; }
+		else { v1 = Reg(op.f[4]); memSpace1 = op.f[0]; memAddr1 = addr; }
+		break;
+	}
+	case M_XY: {
+		uint32_t xa = Ea(op.f[1], op.f[2], 0), ya = Ea(op.f[5], op.f[6], 0);
+		if (op.f[0]) { v1 = Mem(0, xa); dst1 = op.f[3]; }
+		else { v1 = Reg(op.f[3]); memSpace1 = 0; memAddr1 = xa; }
+		if (op.f[4]) { v2 = Mem(1, ya); dst2 = op.f[7]; }
+		else { v2 = Reg(op.f[7]); memSpace2 = 1; memAddr2 = ya; }
+		break;
+	}
+	}
+	if (doAlu) {
+		if (!updateCcr) Settle();
+		uint32_t savedCcr = sr & 0xFF;
+		if (!Forms::alu[op.alu](this)) { Unknown((uint32_t)(&op - ops), "unknown data ALU operation"); return; }
+		if (!updateCcr) sr = (sr & ~0xFF) | savedCcr, unsettled = false;
+	}
+	if (dst1 >= 0) SetReg(dst1, v1);
+	if (dst2 >= 0) SetReg(dst2, v2);
+	if (memSpace1 >= 0) SetMem(memSpace1, memAddr1, v1);
+	if (memSpace2 >= 0) SetMem(memSpace2, memAddr2, v2);
+}
+
 bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 	failed = false;
-	Push(SENTINEL, sr);
+	pc = SENTINEL;
+	PushPc();
 	pc = entry;
 	uint64_t stop = executed + budget;
 	while (pc != SENTINEL && !failed) {
@@ -815,48 +889,10 @@ bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 		if (!decoded[at]) Decode(at);
 		const Op & op = ops[at];
 		pc = at + op.len;
-		bool sequential = true;
-		uint32_t before = pc;
-		bool done = false;
-		if (op.kind == K_PAR) {
-			if (op.alu == 0) {
-				if (op.mv == M_MEM) {
-					int reg = op.f[3];
-					uint32_t addr;
-					if (m[reg] == 0xFFFFFF && op.f[2] >= 2 && op.f[2] <= 4) {
-						addr = r[reg];
-						if (op.f[2] != 4) r[reg] = (addr + (op.f[2] == 3 ? 1 : -1)) & 0xFFFFFF;
-					} else {
-						addr = Ea(op.f[2], reg, op.ext);
-					}
-					if (op.f[1]) SetReg(op.f[4], Mem(op.f[0], addr));
-					else SetMem(op.f[0], addr, Reg(op.f[4]));
-					done = true;
-				} else if (op.mv == M_RR) {
-					SetReg(op.f[1], Reg(op.f[0]));
-					done = true;
-				} else if (op.mv == M_IMM) {
-					SetReg(op.f[1], op.ext);
-					done = true;
-				}
-			} else if (op.mv == M_NONE) {
-				bool ok = true;
-				Alu(op.alu, ok);
-				if (!ok) Unknown(at, "unknown data ALU operation");
-				done = true;
-			}
-		} else if (op.kind == K_MOVERN) {
-			int i = op.f[0];
-			uint32_t addr = m[i] == 0xFFFFFF ? (r[i] + op.ext) & 0xFFFFFF : AddrAdd(i, r[i], Sext24(op.ext));
-			if (op.f[3]) SetReg(op.f[1], Mem(op.f[2], addr));
-			else SetMem(op.f[2], addr, Reg(op.f[1]));
-			done = true;
-		}
-		if (!done) Exec(op, at);
+		op.run(this, &op);
 		executed++;
-		sequential = pc == before || op.kind == K_REP;
 		// end of a DO loop
-		while (sequential && (sr & LF) && pc == la + 1) {
+		while (pc == la + 1 && (sr & LF) && (pc == at + op.len || op.kind == K_REP)) {
 			if (lc <= 1) {
 				uint32_t start2, savedSr;
 				Pop(start2, savedSr);
@@ -882,61 +918,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 	case K_BAD:
 		Unknown(at, "unknown instruction");
 		return;
-	case K_PAR: {
-		if (op.alu == 0) {
-			switch (op.mv) {
-			case M_MEM: {
-				uint32_t addr = Ea(op.f[2], op.f[3], op.ext);
-				if (op.f[1]) WriteReg(op.f[4], ReadMem(op.f[0], addr));
-				else WriteMem(op.f[0], addr, ReadReg(op.f[4]));
-				return;
-			}
-			case M_RR: WriteReg(op.f[1], ReadReg(op.f[0])); return;
-			case M_IMM: WriteReg(op.f[1], op.ext); return;
-			default: break;
-			}
-		}
-		// sources are read before the ALU operation, destinations written after
-		uint32_t v1 = 0, v2 = 0;
-		int dst1 = -1, dst2 = -1;
-		int memSpace1 = -1, memSpace2 = -1;
-		uint32_t memAddr1 = 0, memAddr2 = 0;
-		bool doAlu = true, updateCcr = true;
-		switch (op.mv) {
-		case M_NONE: break;
-		case M_IF: doAlu = Cond(op.f[0]); updateCcr = op.f[1]; break;
-		case M_EAL: Ea(op.f[0], op.f[1], 0); break;
-		case M_RR: v1 = ReadReg(op.f[0]); dst1 = op.f[1]; break;
-		case M_IMM: v1 = op.ext; dst1 = op.f[1]; break;
-		case M_MEM:
-		case M_AA: {
-			uint32_t addr = op.mv == M_AA ? op.ext : Ea(op.f[2], op.f[3], op.ext);
-			if (op.f[1]) { v1 = ReadMem(op.f[0], addr); dst1 = op.f[4]; }
-			else { v1 = ReadReg(op.f[4]); memSpace1 = op.f[0]; memAddr1 = addr; }
-			break;
-		}
-		case M_XY: {
-			uint32_t xa = Ea(op.f[1], op.f[2], 0), ya = Ea(op.f[5], op.f[6], 0);
-			if (op.f[0]) { v1 = ReadMem(0, xa); dst1 = op.f[3]; }
-			else { v1 = ReadReg(op.f[3]); memSpace1 = 0; memAddr1 = xa; }
-			if (op.f[4]) { v2 = ReadMem(1, ya); dst2 = op.f[7]; }
-			else { v2 = ReadReg(op.f[7]); memSpace2 = 1; memAddr2 = ya; }
-			break;
-		}
-		}
-		if (doAlu) {
-			uint32_t savedCcr = sr & 0xFF;
-			bool ok = true;
-			Alu(op.alu, ok);
-			if (!ok) { Unknown(at, "unknown data ALU operation"); return; }
-			if (!updateCcr) sr = (sr & ~0xFF) | savedCcr;
-		}
-		if (dst1 >= 0) WriteReg(dst1, v1);
-		if (dst2 >= 0) WriteReg(dst2, v2);
-		if (memSpace1 >= 0) WriteMem(memSpace1, memAddr1, v1);
-		if (memSpace2 >= 0) WriteMem(memSpace2, memAddr2, v2);
-		return;
-	}
+	case K_PAR: Parallel(op); return;
 	case K_NOP: return;
 	case K_RTS: {
 		uint32_t hi, lo;
@@ -965,6 +947,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 	case K_ANDORI: {
 		uint32_t imm = op.f[0];
 		int shift = op.f[1] == 0 ? 8 : 0;
+		Settle();
 		uint32_t * reg = op.f[1] <= 1 ? &sr : &omr;
 		if (op.f[1] == 3) shift = 8;
 		if (op.f[2]) *reg |= imm << shift;
@@ -998,10 +981,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 			if (op.f[0] == 6) a1 &= v;
 			else if (op.f[0] == 2) a1 |= v;
 			else a1 ^= v;
-			D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-			sr &= ~(N | Z | V);
-			if (a1 & 0x800000) sr |= N;
-			if (!a1) sr |= Z;
+			SetWord(d, a1);
 			return;
 		}
 		}
@@ -1046,6 +1026,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		int s = src[op.f[0]];
 		uint64_t a = ((uint64_t)acc[d] >> 0) & 0xFFFFFFFFFFFFULL;
 		uint64_t b = s == -2 ? ((uint64_t)acc[d ^ 1] & 0xFFFFFFFFFFFFULL) : s >= 0 ? (uint64_t)ReadReg(s) << 24 : 0;
+		Settle();
 		sr &= ~(N | Z | V | C);
 		if (a == b) sr |= Z;
 		if (a < b) sr |= C;
@@ -1076,18 +1057,14 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 	}
 	case K_LSHIFTI: {
 		int count = op.f[0];
-		int64_t & D = acc[op.f[1]];
-		uint32_t a1 = (uint32_t)(D >> 24) & 0xFFFFFF;
+		uint32_t a1 = (uint32_t)(acc[op.f[1]] >> 24) & 0xFFFFFF;
 		bool c = false;
 		if (count) {
 			if (op.f[2]) { c = a1 >> (24 - count) & 1; a1 = (a1 << count) & 0xFFFFFF; }
 			else { c = a1 >> (count - 1) & 1; a1 >>= count; }
 		}
-		D = Sext56((D & ~(0xFFFFFFLL << 24)) | (int64_t)a1 << 24);
-		sr &= ~(N | Z | V | C);
-		if (a1 & 0x800000) sr |= N;
-		if (!a1) sr |= Z;
-		if (c) sr |= C;
+		SetWord(op.f[1], a1);
+		sr = (sr & ~C) | c;
 		return;
 	}
 	case K_DO: {
@@ -1102,7 +1079,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		Push(la, lc);
 		la = last;
 		lc = count;
-		Push(pc, sr);
+		PushPc();
 		sr |= LF;
 		return;
 	}
@@ -1113,7 +1090,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		const Op & target = Decode(next);
 		for (uint32_t i = 0; i < count && !failed; i++) {
 			pc = next + target.len;
-			Exec(target, next);
+			target.run(this, &target);
 			executed++;
 		}
 		pc = next + target.len;
@@ -1121,21 +1098,21 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 	}
 	case K_JMP:
 		if (op.f[0] == CC_ALWAYS || Cond(op.f[0])) {
-			if (op.f[1]) Push(pc, sr);
+			if (op.f[1]) PushPc();
 			pc = op.ext & 0xFFFFFF;
 		}
 		return;
 	case K_JMPEA: {
 		if (op.f[0] == CC_ALWAYS || Cond(op.f[0])) {
 			uint32_t target = Ea(op.f[2], op.f[3], 0);
-			if (op.f[1]) Push(pc, sr);
+			if (op.f[1]) PushPc();
 			pc = target;
 		}
 		return;
 	}
 	case K_BRA:
 		if (op.f[0] == CC_ALWAYS || Cond(op.f[0])) {
-			if (op.f[1]) Push(pc, sr);
+			if (op.f[1]) PushPc();
 			pc = op.ext;
 		}
 		return;
@@ -1168,19 +1145,12 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		}
 		bool want = op.f[3];
 		if (bit == want) {
-			if (op.kind == K_JBIT && (op.f[0] == 0 ? op.f[5] : op.f[7])) Push(pc, sr);
+			if (op.kind == K_JBIT && (op.f[0] == 0 ? op.f[5] : op.f[7])) PushPc();
 			pc = op.ext & 0xFFFFFF;
 		}
 		return;
 	}
-	case K_MOVERN: {
-		int i = op.f[0];
-		uint32_t addr = AddrAdd(i, r[i], Sext24(op.ext));
-		int space = op.f[2];
-		if (op.f[3]) WriteReg(op.f[1], ReadMem(space, addr));
-		else WriteMem(space, addr, ReadReg(op.f[1]));
-		return;
-	}
+
 	}
 	Unknown(at, "unhandled instruction kind");
 }

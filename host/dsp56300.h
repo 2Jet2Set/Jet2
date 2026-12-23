@@ -26,7 +26,9 @@ private:
 		uint8_t kind = 0, len = 1, alu = 0, mv = 0;
 		uint8_t f[8] = {};
 		uint32_t ext = 0;
+		void (*run)(Dsp56300 *, const Op *) = nullptr;
 	};
+	struct Forms;
 	Op ops[PSIZE];
 	uint8_t decoded[PSIZE];
 
@@ -42,6 +44,8 @@ private:
 	uint32_t ssh[16] = {}, ssl[16] = {};
 	uint32_t pc = 0;
 	bool failed = false;
+	bool unsettled = false;  // E, U, N and Z in sr are out of date
+	int64_t result = 0;      // what they come from
 	// DMA
 	uint32_t dmaNext = 0, dmaStart = 0, dmaControl = 0, dmaConfig = 0;
 
@@ -56,19 +60,25 @@ private:
 	void WriteMem(int space, uint32_t addr, uint32_t v);
 	uint32_t ReadPeripheral(uint32_t addr);
 	void WritePeripheral(uint32_t addr, uint32_t v);
-	uint32_t AddrAdd(int i, uint32_t base, int32_t d);
+	static uint32_t Wrap(uint32_t mod, uint32_t base, int32_t d);
+	uint32_t AddrAdd(int i, uint32_t base, int32_t d) { return m[i] >= 0x8000 ? (base + d) & 0xFFFFFF : Wrap(m[i], base, d); }
 	uint32_t Ea(int mode, int reg, uint32_t ext);
 	void Push(uint32_t hi, uint32_t lo);
+	void PushPc() { Settle(); Push(pc, sr); }
+	void SetWord(int d, uint32_t a1);
 	void Pop(uint32_t & hi, uint32_t & lo);
-	bool Cond(int cc) const;
+	bool Cond(int cc);
 	uint32_t Limit(int64_t a);
 	int64_t Round(int64_t v) const;
 	void Flags(int64_t v, bool v_, bool c, bool setC);
-	void Alu(int op, bool & ok);
+	template <int b> bool Alu();
+	void Parallel(const Op & op);
+	void Settle();
 	void Dma();
-	uint32_t Reg(int code) { return ((unsigned)(code - 8) >= 8 && code < 0x3B) ? g[code] : ReadReg(code); }
+	static bool Plain(int code) { return (unsigned)(code - 8) >= 8 && code < 0x39; }
+	uint32_t Reg(int code) { return Plain(code) ? g[code] : ReadReg(code); }
 	void SetReg(int code, uint32_t v) {
-		if ((unsigned)(code - 8) >= 8 && code < 0x3B) g[code] = v & 0xFFFFFF;
+		if (Plain(code)) g[code] = v & 0xFFFFFF;
 		else WriteReg(code, v);
 	}
 	uint32_t Mem(int space, uint32_t addr) {
