@@ -5,6 +5,7 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import java.io.File;
 
 // The game (libJet2.so) with the touch controls over it
 public class GameActivity extends Jet2Activity {
@@ -19,8 +20,21 @@ public class GameActivity extends Jet2Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (mLayout == null) return;   // SDL couldn't start, and says why
+        if (getIntent().hasExtra("JSRF_SPECS")) {
+            mLayout.addView(new Waiting(this, getIntent().getStringExtra("JSRF_SAVE")), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return;
+        }
         pad = new TouchPad(this);
         mLayout.addView(pad, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // Left while it finds the settings (host/specs.cpp): the launcher starts it again when the player is back
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!getIntent().hasExtra("JSRF_SPECS")) return;
+        new File(getIntent().getStringExtra("JSRF_SAVE"), "left").mkdir();
+        finish();
     }
 
     // Back opens the pause menu (Start). The system sends its key down and up at once, which the game would miss.

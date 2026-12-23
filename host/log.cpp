@@ -246,6 +246,7 @@ static FILE * OpenLog() {
 	std::error_code error;
 	const fs::path logs = "logs";
 	fs::create_directory(logs, error);
+	if (HostSpecs()) return Started(fopen("logs/specs.log", "w"));
 	struct stat data;
 	if (!stat("jsrf.log", &data)) {
 		bool ended, crash;

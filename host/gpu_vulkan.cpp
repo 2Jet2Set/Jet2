@@ -17,6 +17,7 @@
 #include <atomic>
 #include <map>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 #include "astc.h"
@@ -499,6 +500,7 @@ class Vulkan : public Device {
 #endif
 
 	bool CreateSwapchain() {
+		if (HostSpecs()) return true;   // nothing is shown
 		VkSurfaceCapabilitiesKHR caps;
 #ifdef __ANDROID__
 		if ((g_surfaceNew.exchange(false) || !surface) && !RemakeSurface()) return false;
@@ -1331,13 +1333,18 @@ class Vulkan : public Device {
 		return sampler;
 	}
 
-	VkPipeline PipelineFor(const Draw & r) {
+	static PipelineKey KeyOf(const Draw & r) {
 		PipelineKey k;
 		memset(&k, 0, sizeof k);
 		k.vs = r.vertexShader;
 		k.ps = r.pixelShader;
 		k.state = r.state;
 		k.targets = TargetsOf(r.colour, r.depth);
+		return k;
+	}
+
+	VkPipeline PipelineFor(const Draw & r) {
+		const PipelineKey k = KeyOf(r);
 		// usually the same as the last draw's
 		if (lastPipeline && k == lastPipelineKey) return lastPipeline;
 		VkPipeline & pipeline = pipelines[k];
@@ -1346,6 +1353,15 @@ class Vulkan : public Device {
 			lastPipeline = pipeline;
 			return pipeline;
 		}
+		double start = HostSeconds();
+		pipeline = Build(r, k);
+		g_spent[SPENT_COMPILE] += HostSeconds() - start;
+		newPipelines++;
+		return pipeline;
+	}
+
+	// Called from several threads (Prepare)
+	VkPipeline Build(const Draw & r, const PipelineKey & k) {
 		const State & s = r.state;
 		VkPipelineShaderStageCreateInfo stages[2] = { { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO },
 		                                              { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO } };
@@ -1442,15 +1458,13 @@ class Vulkan : public Device {
 			info.renderPass = RenderPassFor(k.targets);
 			info.subpass = 0;
 		}
-		double start = HostSeconds();
+		VkPipeline pipeline = VK_NULL_HANDLE;
 		VkResult result = vkCreateGraphicsPipelines(device, pipelineCache, 1, &info, nullptr, &pipeline);
-		g_spent[SPENT_COMPILE] += HostSeconds() - start;
 		if (result != VK_SUCCESS) {
 			static int logged;
 			if (logged++ < 5) HostLog("vulkan: pipeline failed (%d)", (int)result);
 			pipeline = VK_NULL_HANDLE;
 		}
-		newPipelines++;
 		return pipeline;
 	}
 
@@ -1896,6 +1910,23 @@ public:
 		return set;
 	}
 
+	void Prepare(const Draw * draws, int count) override {
+		std::vector<std::pair<const Draw *, VkPipeline *>> wanted;
+		for (const Draw * r = draws; r < draws + count; r++) {
+			const PipelineKey k = KeyOf(*r);
+			if (!dynamicRendering) RenderPassFor(k.targets);   // so that the threads only read them
+			auto [at, fresh] = pipelines.try_emplace(k);
+			if (fresh) wanted.push_back({ r, &at->second });
+		}
+		std::atomic<size_t> next{0};
+		std::vector<std::thread> threads(std::min<size_t>(std::thread::hardware_concurrency(), wanted.size()));
+		for (std::thread & t : threads) t = std::thread([&] {
+			for (size_t i; (i = next++) < wanted.size();) *wanted[i].second = Build(*wanted[i].first, KeyOf(*wanted[i].first));
+		});
+		for (std::thread & t : threads) t.join();
+		newPipelines += (unsigned)wanted.size();
+	}
+
 	void Submit(const Draw & r) override {
 		RECT s = r.scissor;
 		s.left = std::max(s.left, (LONG)0);
@@ -1990,7 +2021,7 @@ public:
 		EndPass();
 		acquired = false;
 #ifdef __ANDROID__
-		if (g_surfaceNew) {   // switch to the window's new surface first
+		if (g_surfaceNew && !HostSpecs()) {   // switch to the window's new surface first
 			SubmitCommands();
 			vkDeviceWaitIdle(device);
 			CreateSwapchain();
@@ -2081,7 +2112,7 @@ public:
 			CreateSwapchain();
 		}
 		// save new pipelines at most every ten seconds
-		if (newPipelines && HostSeconds() - cacheSaved > 10) {
+		if (newPipelines && HostSeconds() - cacheSaved > (HostSpecs() ? 1 : 10)) {
 			SavePipelineCache();
 			newPipelines = 0;
 			cacheSaved = HostSeconds();

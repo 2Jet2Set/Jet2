@@ -78,7 +78,7 @@ static void ReadOptions() {
 	read = true;
 	FILE * file = fopen(IniPath(), "r");
 	char line[512];
-	int percent = -1;
+	int percent = -1, snow = -1;
 	while (file && fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
@@ -119,7 +119,8 @@ static void ReadOptions() {
 		else if (!strcmp(line, "musicshuffle")) g_options.musicShuffle = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "language")) g_options.language = value;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
-		else if (!strcmp(line, "snow")) g_options.snow = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "snow")) snow = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "snowauto")) g_options.snow = std::clamp(value, 0, 2);   // the launcher's, for who never chose
 		else if (!strcmp(line, "anisotropy")) g_options.anisotropy = value;
 		else if (!strcmp(line, "server") || !strcmp(line, "serverkey") || !strcmp(line, "name")) {
 			char * to = line[0] == 'n' ? g_options.name : line[6] ? g_options.serverKey : g_options.server;
@@ -138,6 +139,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "hdruiwhite")) g_options.hdrUiWhite = value;
 	}
 	if (file) fclose(file);
+	if (snow >= 0) g_options.snow = snow;
 	net::Options();   // a network session has its own settings (host/net.cpp)
 	if (percent >= 0 && !net::Session()) {   // v0.3 had one distance for both
 		g_options.objectDistance = percent ? percent * 5 : 10000;
@@ -147,7 +149,7 @@ static void ReadOptions() {
 	g_options.objectDistance = std::clamp(g_options.objectDistance, 500, 10000);
 	g_options.anisotropy = std::clamp(g_options.anisotropy, 1, 16);
 	g_options.msaa = g_options.msaa >= 8 ? 8 : g_options.msaa >= 4 ? 4 : g_options.msaa >= 2 ? 2 : 1;
-	g_options.renderScale = std::clamp(g_options.renderScale, 50, 400);
+	g_options.renderScale = std::clamp(g_options.renderScale, 33, 400);
 	if (g_options.renderScale > 100) g_options.renderScale -= g_options.renderScale % 100;   // older files may have 150
 	if (g_options.language > 5) g_options.language = -1;
 	g_options.paperWhite = std::clamp(g_options.paperWhite, 50, 500);
@@ -354,7 +356,7 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 //     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit, 26 HUD width, 27 HUD height
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
-static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // fractions above 100 look soft
+static const int s_scales[] = { 33, 50, 75, 100, 200, 300, 400 };   // fractions above 100 look soft
 static const int s_limits[] = { 0, 60, 72, 75, 90, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 280, 300, 360, 390, 480 };   // the launcher takes any number
 static const int s_whites[] = { 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 350, 400, 450, 500 };
 // The next multiple of size in that direction, from low to high

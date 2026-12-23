@@ -326,6 +326,7 @@ class Metal : public Device {
 	}
 
 	void SizeLayer() {
+		if (HostSpecs()) return;   // nothing is shown
 		// from the layer, as SDL only answers on the main thread
 		CGSize size = layer.bounds.size;
 		size.width = std::round(size.width * layer.contentsScale);

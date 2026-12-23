@@ -115,6 +115,7 @@ public:
 	virtual void Release(Geometry * geometry) = 0;   // freed once its draws are done
 
 	virtual void Submit(const Draw & draw) = 0;
+	virtual void Prepare(const Draw *, int) {}   // builds what these draws need, on every core
 
 	// The highest supported sample count, up to wanted
 	virtual UINT Samples(UINT wanted) = 0;

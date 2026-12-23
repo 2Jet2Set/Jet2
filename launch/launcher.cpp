@@ -20,6 +20,7 @@
 #include "../host/musiccache.h"
 #include <thread>
 #include <atomic>
+#include <map>
 #include "../host/native.h"
 #include "../host/png.h"
 #include "apk.h"
@@ -79,7 +80,7 @@ static void Say(const std::wstring & text, SDL_MessageBoxFlags kind, const char 
 // Messages from threads, handled by Posted on the window's thread. Progress is in tenths of a percent, a result is an
 // error's text or none.
 enum Message { POST_CLOSE, POST_DISC_CHOSEN, POST_UNPACK_PROGRESS, POST_UNPACK_DONE, POST_MUSIC_PROGRESS, POST_MUSIC_DONE,
-               POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
+               POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED, POST_SPECS_PROGRESS, POST_SPECS_DONE };
 static Uint32 s_posted;  // SDL's event type for them
 static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 	SDL_Event event = {};
@@ -147,13 +148,24 @@ BOOL KernelHeapFree(HANDLE, DWORD, void * block) { free(block); return TRUE; }
 
 #ifdef __ANDROID__
 // Calls to the launcher's activity (LauncherActivity.java), from any thread
-static void StartGame() {
+static void StartGame(const char * settings = nullptr) {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
 	jobject activity = (jobject)SDL_GetAndroidActivity();
 	jclass type = env->GetObjectClass(activity);
-	env->CallVoidMethod(activity, env->GetMethodID(type, "startGame", "(Ljava/lang/String;)V"), (jstring)nullptr);
+	jstring text = settings ? env->NewStringUTF(settings) : nullptr;
+	env->CallVoidMethod(activity, env->GetMethodID(type, "startGame", "(Ljava/lang/String;)V"), text);
+	env->DeleteLocalRef(text);
 	env->DeleteLocalRef(type);
 	env->DeleteLocalRef(activity);
+}
+static bool GameRunning() {
+	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+	jobject activity = (jobject)SDL_GetAndroidActivity();
+	jclass type = env->GetObjectClass(activity);
+	bool running = env->CallBooleanMethod(activity, env->GetMethodID(type, "gameRunning", "()Z"));
+	env->DeleteLocalRef(type);
+	env->DeleteLocalRef(activity);
+	return running;
 }
 // Opens a picked file, which the system names by a content:// address
 extern "C" HANDLE HostHandleOfFd(int fd);   // host/posix/kernel.cpp
@@ -229,7 +241,7 @@ static const int DRAWS = (int)(sizeof s_draws / sizeof *s_draws), OBJECTS = (int
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 // MSAA samples (the game uses the card's most if that's fewer), and render scale in percent
 static const int s_samples[] = { 1, 2, 4, 8 };
-static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // over 100 only whole scales, because others look soft
+static const int s_scales[] = { 33, 50, 75, 100, 200, 300, 400 };   // over 100 only whole scales, because others look soft
 static const int FPS_LEAST = 60, FPS_MOST = 480;   // frame rate limit, any number between these (host/window.cpp)
 static const int SENS_MOST = 1000;   // mouse sensitivity in percent, 1 to this
 static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotropies);
@@ -239,10 +251,12 @@ struct Options {
 	int width = 0, height = 0;
 	bool fullscreen = true, freeLook = true, noFog = false;
 	int mouseLook = 1;        // whether the mouse turns the camera with Freelook
-	int logic = 240, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
+	int logic = 240, start = START_INTROS, character = 0, draw = 10000, objects = 500, anisotropy = 16;
 	int msaa = 4, scale = 100, language = 1, mouseSens = 100;
 	bool vsync = false, hdr = false;
-	int snow = 1;   // 0 off, 1 low, 2 high
+	int snow = 1, snowAuto = 1;   // 0 off, 1 low, 2 high; auto: what the computer can hold, until the player chooses
+	int specs = -2;       // 1: the display settings are this computer's (RunSpecs), below 0: tries left
+	std::string shaders;  // the version whose shaders are compiled
 	bool boost = false;  // the Xbox's boost picture (Original in PlayerCameraModes.cpp)
 	int fps = 0;         // frame rate limit: 0 none, else FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sound the way the console did it (host/sound.cpp's XboxDsp)
@@ -277,13 +291,16 @@ static std::wstring Folder() {
 	return s;
 }
 
-static Options Read() {
+static std::wstring Ini() { return s_folder + L"jsrf.ini"; }
+
+static Options Read(const std::wstring & path = Ini()) {
 	Options o;
-	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"r");
+	FILE * file = _wfopen(path.c_str(), L"r");
 	if (!file) return o;
 	char line[512];
 	int percent = -1;
 	int noIntro = -1;   // an older launcher's "Skip intro", from when start began with the title
+	bool snow = false;
 	int startList = 1;  // 1: from before Online was third in the list
 	while (fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
@@ -310,7 +327,10 @@ static Options Read() {
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
 		else if (!strcmp(line, "boost")) o.boost = value != 0;
-		else if (!strcmp(line, "snow")) o.snow = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "snow")) o.snow = std::clamp(value, 0, 2), snow = true;
+		else if (!strcmp(line, "snowauto")) o.snowAuto = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "specs")) o.specs = value;
+		else if (!strcmp(line, "shaders")) o.shaders = std::string(equals + 1, strcspn(equals + 1, "\r\n"));
 		else if (!strcmp(line, "fpslimit")) o.fps = value;
 		else if (!strcmp(line, "xboxdsp")) o.xboxDsp = value != 0;
 		else if (!strcmp(line, "touch")) o.touch = value != 0;
@@ -345,6 +365,7 @@ static Options Read() {
 		}
 	}
 	fclose(file);
+	if (!snow) o.snow = o.snowAuto;
 	if (percent >= 0) {   // v0.3 had one distance for objects and the far plane
 		o.objects = percent ? percent * 5 : 10000;
 		o.draw = percent ? percent * 50 : 10000;
@@ -360,8 +381,8 @@ static Options Read() {
 	return o;
 }
 
-static bool Write(const Options & o) {
-	FILE * file = _wfopen((s_folder + L"jsrf.ini").c_str(), L"w");
+static bool Write(const Options & o, const std::wstring & path = Ini()) {
+	FILE * file = _wfopen(path.c_str(), L"w");
 	if (!file) return false;
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
@@ -370,7 +391,11 @@ static bool Write(const Options & o) {
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
 	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps);
-	if (o.snow != Options().snow) fprintf(file, "snow=%d\n", o.snow);   // only a choice is kept, so a new default reaches everyone else
+	// only a choice is kept, so a new default reaches everyone else
+	if (o.snow != o.snowAuto) fprintf(file, "snow=%d\n", o.snow);
+	if (o.snowAuto != Options().snow) fprintf(file, "snowauto=%d\n", o.snowAuto);
+	if (o.specs != Options().specs) fprintf(file, "specs=%d\n", o.specs);
+	if (!o.shaders.empty()) fprintf(file, "shaders=%s\n", o.shaders.c_str());
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
 	if (!o.keys.empty()) fprintf(file, "keys=%s\n", o.keys.c_str());
@@ -811,21 +836,32 @@ struct Swap {
 	}
 };
 
-// Starts a program in the game's folder with the current environment. On failure the reason is in SDL_GetError.
-static bool StartProgram(const fs::path & program) {
+// Starts a program with the current environment and more. On failure the reason is in SDL_GetError.
+static SDL_Process * Launch(const fs::path & program, const std::map<std::string, std::string> & more = {}) {
 	std::error_code error;
 	fs::current_path(PathOf(s_folder), error);
 	std::string path = TextOf(program);
 	const char * words[] = { path.c_str(), nullptr };
 	SDL_Environment * environment = SDL_CreateEnvironment(true);
+	for (auto & each : more) SDL_SetEnvironmentVariable(environment, each.first.c_str(), each.second.c_str(), true);
 	SDL_PropertiesID how = SDL_CreateProperties();
 	SDL_SetPointerProperty(how, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, words);
 	SDL_SetPointerProperty(how, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment);
 	SDL_Process * process = SDL_CreateProcessWithProperties(how);
 	SDL_DestroyProperties(how);
 	SDL_DestroyEnvironment(environment);
+	return process;
+}
+
+static bool StartProgram(const fs::path & program) {
+	SDL_Process * process = Launch(program);
 	if (process) SDL_DestroyProcess(process);   // it keeps running
 	return process != nullptr;
+}
+
+static fs::path GameProgram() {   // in Jet2.app in a Mac release
+	std::string path = HostProgramFolder() + PROGRAM("Jet2");
+	return std::u8string(path.begin(), path.end());
 }
 
 // Returns true when the new launcher was started and this one should exit. Downloads and unpacks in .update, and
@@ -1038,6 +1074,7 @@ static float s_rowY[16];       // where each row was last drawn, for placing its
 static bool s_haveGame, s_forceSetup, s_unpacking, s_playWhenUnpacked;
 static bool s_adding;          // mods picked on Android are being copied
 static int s_progress;         // of the unpacking, in tenths of a percent
+static bool s_measuring;       // RunSpecs is at work
 static bool s_encoding, s_playWhenEncoded;   // custom music is being encoded; Play was pressed meanwhile
 static int s_musicProgress;                  // its progress, in tenths of a percent
 static std::vector<std::wstring> s_musicFailed;   // songs that could not be encoded, not tried again
@@ -1625,13 +1662,14 @@ static void DrawLink() {
 
 // Shown while there is no disc
 static void DrawSetup() {
-	Text(s_unpacking ? L"Unpacking, hold on" : s_disc.empty() ? L"Pick a disc image, already" : L"Disc image found", DrawBar(), BAR_Y + 1, 22, WHITE);
-	if (!s_unpacking) Hit(BOX_X, BOX_Y, BOX_W, BOX_H, A_SETUP);
+	Text(s_measuring ? L"Getting ready, hold on" : s_unpacking ? L"Unpacking, hold on" : s_disc.empty() ? L"Pick a disc image, already" : L"Disc image found", DrawBar(), BAR_Y + 1, 22, WHITE);
+	if (!s_unpacking && !s_measuring) Hit(BOX_X, BOX_Y, BOX_W, BOX_H, A_SETUP);
 	const float x = 38, y = BOX_Y + 20;
-	if (s_unpacking) {
-		Text(Number(L"Unpacking  %d%%", s_progress / 10), x, y, 24);
+	if (s_unpacking || s_measuring) {
+		Text(!s_measuring ? Number(L"Unpacking  %d%%", s_progress / 10) : s_progress < 2000 ? L"Please wait for Jet2 to compile its shaders..."
+		     : L"Please wait 30 seconds for Jet2 to optimize your settings...", x, y, 24);
 		Fill(x, y + 40, W - 76, 14, DEEP);
-		Fill(x, y + 40, (W - 76) * s_progress / 1000.f, 14, BLACK);
+		Fill(x, y + 40, (W - 76) * (s_measuring ? s_progress % 1000 : s_progress) / 1000.f, 14, BLACK);
 	} else if (!s_disc.empty()) {
 		Text(s_disc.substr(s_disc.find_last_of(L'\\') + 1), x, y, 24, BLACK, 1, 0, W - 84);
 		Text(L"Press Unpack.", x, y + 30, 24);
@@ -1702,7 +1740,7 @@ static const wchar_t * Help() {
 
 // The bottom bar
 static void DrawPlay() {
-	bool busy = s_unpacking || s_playWhenEncoded || s_adding;
+	bool busy = s_unpacking || s_measuring || s_playWhenEncoded || s_adding;
 	const wchar_t * play = busy ? L"Wait" : s_haveGame ? L"Play" : s_disc.empty() ? L"Add Disc" : L"Unpack";
 	const float x = W - MARGIN - 240, y = BOX_Y + BOX_H + PLAY_GAP;
 	bool hot = Hit(x, y, 240, PLAY_H, A_PLAY) && !busy;
@@ -1749,7 +1787,7 @@ static void Render() {
 	s_modal = 0;
 	DrawGround();
 	Box(BOX_X, BOX_Y, BOX_W, BOX_H);
-	if (!s_haveGame || s_forceSetup) DrawSetup();
+	if (!s_haveGame || s_forceSetup || s_measuring) DrawSetup();
 	else {
 		DrawTabs();
 		if (s_page == PAGE_CONTROLS) DrawControls();
@@ -2424,7 +2462,7 @@ static void OpenMods(int id) {
 }
 
 static void Play() {
-	if (s_unpacking || s_playWhenEncoded || s_adding) return;
+	if (s_unpacking || s_measuring || s_playWhenEncoded || s_adding) return;
 	if (!HaveGame()) {
 		std::wstring disc = FindDisc();
 		if (disc.empty()) ChooseDisc(true);
@@ -2447,9 +2485,7 @@ static void Play() {
 #ifdef __ANDROID__
 	StartGame();
 #else
-	// in Jet2.app in a Mac release
-	std::string beside = HostProgramFolder() + PROGRAM("Jet2");
-	fs::path game = std::u8string(beside.begin(), beside.end());
+	fs::path game = GameProgram();
 	std::error_code error;
 	bool here = fs::exists(game, error);
 	if (!here || !StartProgram(game)) {
@@ -2467,6 +2503,124 @@ static void Play() {
 static void LookForGame() {
 	s_haveGame = HaveGame();
 	s_disc = s_haveGame ? L"" : FindDisc();
+}
+
+// The update rate for a screen: its refresh rate, rounded up
+static int UpdateRate(float refresh) {
+	for (int rate : s_logics) if (rate >= refresh - 1) return rate;
+	return s_logics[std::size(s_logics) - 1];
+}
+static float RefreshRate() {
+	const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+	return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+}
+
+// The first start of a version: the game runs hidden and compiles its shaders, and once also finds the display settings
+// this computer can hold (host/specs.cpp)
+static std::thread s_specs;
+static std::atomic<bool> s_specsStop;
+static std::wstring SpecsIni() { return s_folder + L".specs\\jsrf.ini"; }
+
+static void RunSpecs(Options o, float refresh) {
+	const Options before = o;
+	const bool measure = o.specs < 1;
+	const fs::path folder = PathOf(s_folder) / ".specs", save = folder / "save";
+	std::error_code error;
+	fs::remove_all(folder, error);
+	fs::create_directories(save, error);
+	if (measure) {
+		DesktopSize(o.width, o.height);
+		o.logic = UpdateRate(refresh), o.scale = 100, o.objects = 500, o.anisotropy = 1, o.msaa = 1, o.draw = 10000, o.snow = o.snowAuto = 1;
+	}
+	o.fullscreen = true, o.vsync = false, o.fps = 0, o.customMusic = 0;
+	o.specs = 0;
+	o.others = { "sync=0\n" };
+	const std::map<std::string, std::string> how = {
+		{ "JSRF_SPECS", measure ? std::to_string(refresh) : "0" }, { "JSRF_INI", TextOf(folder / "jsrf.ini") }, { "JSRF_SAVE", TextOf(save) },
+		{ "JSRF_START", "1,20,2" }, { "JSRF_AUTO", "1" }, { "JSRF_BACKGROUND", "1" }, { "JSRF_MUTE", "1" }, { "JSRF_INPUTLOG", "0" }, { "JSRF_DISCORD", "-" } };
+	// ended without progress for a minute: it hangs
+	Uint64 moved = SDL_GetTicks();
+	int progress = 0;
+	auto wait = [&] {
+		int now = 0;
+		if (FILE * file = apk::Open(save / "progress", "r")) {
+			if (fscanf(file, "%d", &now) != 1) now = 0;
+			fclose(file);
+		}
+		if (now > progress) progress = now, moved = SDL_GetTicks(), Post(POST_SPECS_PROGRESS, now);
+		SDL_Delay(100);
+		return !s_specsStop && SDL_GetTicks() - moved < 60000;
+	};
+	if (Write(o, SpecsIni())) {
+#ifdef __ANDROID__
+		std::string lines;
+		for (auto & each : how) lines += each.first + "=" + each.second + "\n";
+		StartGame(lines.c_str());
+		while (wait() && (GameRunning() || (!progress && SDL_GetTicks() - moved < 5000))) {}
+#else
+		bool ended = false;
+		if (SDL_Process * process = Launch(GameProgram(), how)) {
+			while (!(ended = SDL_WaitProcess(process, false, nullptr)) && wait()) {}
+			if (!ended) SDL_KillProcess(process, true), SDL_WaitProcess(process, true, nullptr);
+			SDL_DestroyProcess(process);
+		}
+#endif
+	}
+	const bool left = s_specsStop || fs::exists(save / "left", error);   // GameActivity.java
+	if (left) {   // doesn't count as a try
+		Options now = Read();
+		now.specs = before.specs, now.shaders = before.shaders;
+		Write(now);
+		fs::remove_all(folder, error);
+	}
+	Post(POST_SPECS_DONE, left);
+}
+
+static bool StartSpecs();
+static void SpecsDone(bool again = false) {
+	if (s_specs.joinable()) s_specs.join();
+	s_measuring = false;
+	if (again && StartSpecs()) return;
+	const Options found = Read(SpecsIni());
+	std::error_code error;
+	fs::remove_all(PathOf(s_folder) / ".specs", error);
+	Options o;
+	int start;
+	Save(o, start);
+	if (found.specs > 0 && o.specs < 1) {
+		DesktopSize(o.width, o.height);
+		o.logic = found.logic, o.scale = found.scale, o.draw = found.draw, o.objects = found.objects;
+		o.anisotropy = found.anisotropy, o.msaa = found.msaa, o.snow = o.snowAuto = found.snow;
+		o.specs = 1;
+	}
+	Write(o);
+	LoadSettings(o);
+	BuildPages();
+	StartMusic();
+	Redraw();
+	if (s_playWhenUnpacked) Play();
+}
+
+// Whether that is being done now
+static bool StartSpecs() {
+	if (!s_haveGame) return false;
+	Options o = Read();
+	if (o.specs < 1 && Read(SpecsIni()).specs > 0) {   // done, but Android closed the launcher meanwhile
+		SpecsDone();
+		return true;
+	}
+	if (o.specs >= 0 && o.shaders == JET2_VERSION) return false;
+	// counted first, so that it's not tried forever if it goes wrong
+	const Options before = o;
+	if (o.specs < 0) o.specs++;
+	o.shaders = JET2_VERSION;
+	Write(o);
+	s_measuring = true;
+	s_progress = 0;
+	CloseDrop();
+	s_specs = std::thread(RunSpecs, before, RefreshRate());
+	Redraw();
+	return true;
 }
 
 // Handles what threads posted to the window
@@ -2536,7 +2690,14 @@ static void Posted(int message, intptr_t a, void * b) {
 		}
 		Redraw();
 		if (b) Say((const wchar_t *)b, SDL_MESSAGEBOX_ERROR);
-		else if (s_playWhenUnpacked) Play();
+		else if (!StartSpecs() && s_playWhenUnpacked) Play();
+		break;
+	case POST_SPECS_PROGRESS:
+		s_progress = (int)a;
+		Redraw();
+		break;
+	case POST_SPECS_DONE:
+		SpecsDone(a != 0);
 		break;
 	}
 }
@@ -2553,7 +2714,7 @@ static bool Closing() {
 
 // For tests: JSRF_LAUNCHER_SHOT=file.png draws the window into that file and exits. JSRF_LAUNCHER_SCALE is the
 // display's scale in percent. JSRF_LAUNCHER_VIEW="page list setup x y": the page, the row whose list is open (-1
-// none), a setup screen (1: no disc, 2: unpacking, 3: no disc image found, 4: the pages, encoding music) and the
+// none), a setup screen (1: no disc, 2: unpacking, 3: no disc image found, 4: the pages, encoding music, 5: measuring) and the
 // mouse.
 static bool ShotDraw() {
 	wchar_t view[64];
@@ -2565,6 +2726,7 @@ static bool ShotDraw() {
 	s_forceSetup = setup != 0 && setup != 4;
 	if (setup == 2) s_unpacking = true, s_progress = 420;
 	if (setup == 4) s_encoding = true, s_musicProgress = 420;
+	if (setup == 5) s_measuring = true, s_progress = 2420;
 	if (setup == 3) s_disc.clear(), s_haveGame = false;
 	s_mouseX = (float)x, s_mouseY = (float)y;
 	// JSRF_LAUNCHER_LINK=make, or a code (tests): gets or enters a code on the Link page, and prints the result
@@ -2709,6 +2871,7 @@ int main(int, char **) {
 		o.msaa = 2;
 		o.vsync = true;
 #endif
+		o.logic = UpdateRate(RefreshRate());
 	}
 	LoadSettings(o);
 	BuildPages();
@@ -2758,9 +2921,8 @@ int main(int, char **) {
 	SDL_Texture * texture = nullptr;
 	SetWindowIcon(s_window);
 	pads::Start();
-	StartMusic();   // even with the setting off, to have it ready when it's turned on
-	SDL_ShowWindow(s_window);
-	SDL_RaiseWindow(s_window);
+	if (!StartSpecs()) StartMusic();   // even with the setting off, to have it ready when it's turned on
+	if (!getenv("JSRF_BACKGROUND")) SDL_ShowWindow(s_window), SDL_RaiseWindow(s_window);   // set by tests
 
 	Uint64 padNext = 0;
 	while (!s_closed) {
@@ -2851,6 +3013,8 @@ int main(int, char **) {
 			}
 		} while (!s_closed && SDL_PollEvent(&event));
 	}
+	s_specsStop = true;
+	if (s_specs.joinable()) s_specs.join();
 	if (texture) SDL_DestroyTexture(texture);
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(s_window);

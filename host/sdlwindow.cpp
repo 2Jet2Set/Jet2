@@ -236,6 +236,7 @@ void HostCreateWindow() {
 		SDL_free(SDL_GetDisplays(&displays));
 		HostLog("display: %dx%d at %.0f Hz, %d monitors", width, height, mode->refresh_rate, displays);
 	}
+	if (HostSpecs()) return;
 	HostResizeWindow();
 	SDL_ShowWindow(g_window);
 	SDL_SyncWindow(g_window);
@@ -250,6 +251,7 @@ void HostResizeWindow() {
 #ifdef __ANDROID__
 	g_options.fullscreen = true;   // apps are always fullscreen
 #endif
+	if (HostSpecs()) return;
 	HostFitWindow();
 	SDL_Window * window = g_window;
 	if (g_options.fullscreen && !HostBackground()) {

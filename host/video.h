@@ -16,13 +16,13 @@ struct HostOptions {
 	bool stickInvert = false;   // swaps up and down
 	int stickSens = 100;        // percent of the game's rate
 	int stickDead = 20;         // dead zone of both sticks, percent of travel
-	int drawDistance = 5000;    // far plane: 5000 (as on the Xbox) to 10000
+	int drawDistance = 10000;   // far plane: 5000 (as on the Xbox) to 10000
 	int objectDistance = 500;   // 500 (as on the Xbox) to 10000
 	bool noFog = false;
 	int snow = 1;               // on every stage: 0 off, 1 low, 2 high (host/snow.cpp)
 	int anisotropy = 16;        // 1 (off, as on the Xbox), 2, 4, 8 or 16
 	int msaa = 4;               // samples per pixel: 1 (off, as on the Xbox), 2, 4 or 8
-	int renderScale = 100;      // percent of the resolution to draw at, 50 to 400
+	int renderScale = 100;      // percent of the resolution to draw at, 33 to 400
 	bool originalBoost = false; // the Xbox's boost effect: updated every other frame, over a coarse ghost (boost=1)
 	int fpsLimit = 0;           // 0 shows every tick, else 60 to 480 (HostSkipDraw)
 	bool vsync = false;

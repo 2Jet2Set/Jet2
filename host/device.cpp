@@ -1,10 +1,13 @@
 // The Xbox D3D8 device on Vulkan, or Metal on a Mac (gpu.h). Draws read D3D__RenderState and D3D__TextureState, which
 // the game keeps current.
+#include <atomic>
+#include <bit>
 #include <chrono>
 #include "net.h"
 #include "xd3d.h"
 #include "glow.h"
 #include "video.h"
+#include "shaderlist.h"
 #include <malloc.h>
 #include <math.h>
 #include <process.h>
@@ -885,6 +888,7 @@ void HostLogWhere();   // host/start.cpp
 void HostDiscordFrame();   // host/discord.cpp
 void HostSyncFrame();      // host/sync.cpp
 void HostFrameRecord();
+void HostSpecsFrame(double now, double work);   // host/specs.cpp
 extern "C" int HostPlayerCans(int n);
 extern "C" int HostPlayerPlace(const float * at, int angleY);
 extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
@@ -1635,6 +1639,7 @@ static void Present() {
 	lastFrame = now;
 	double took = lastPresent ? now - lastPresent : 0;   // the game's work since the last Present
 	lastPresent = Seconds();
+	if (HostSpecs() && s_playStart >= 0) HostSpecsFrame(now, took);
 	if (s_slow && took > s_slow)
 		HostLog("slow frame %.2f ms (logic %.2f of which running %.0f%%, drawing %.2f, longest between draws %.2f, after %.2f, present %.2f): %u draws, %u kept, %u newly kept, %u vertices sent, draws %.2f ms, watch %.2f ms, texture hash %.2f ms, create %.2f ms x%u",
 		        took * 1000, (s_frameStats.first - (now - took)) * 1000,
@@ -1737,6 +1742,7 @@ static void InitDevice() {
 		HostFatal("%s", why);
 	}
 	g_gpu = gpu::CreateThreaded(g_gpu);
+	if (HostSpecs()) s_fast = true;
 	HostDecodeSheets();
 	HostLog("renderer %s", g_gpu->Name());
 	if (g_options.msaa > 1) {
@@ -1765,7 +1771,7 @@ static void UpdateBackBufferSize() {
 		s_backHeight = std::min(g_options.height, g_options.width * 3 / 4);
 		s_wideScale = 1.0f;
 	}
-	// render scale, 50 to 400 percent, limited by the card's largest texture
+	// render scale, 33 to 400 percent, limited by the card's largest texture
 	s_pictureWidth = s_backWidth;
 	s_pictureHeight = s_backHeight;
 	int scale = g_options.renderScale;
@@ -2251,6 +2257,7 @@ struct VertexShaderObject {
 	int shaderCount = 0;
 };
 
+static std::unordered_map<uint64_t, VertexShaderObject *> s_programs;   // by id
 static DWORD s_vertexHandle = 2;
 static VertexLayout s_fvfLayout;
 static DWORD s_fvfOfLayout = 0xFFFFFFFF;
@@ -2355,6 +2362,7 @@ HRESULT __stdcall D3DDevice_CreateVertexShader(const DWORD * declaration, const 
 		for (DWORD word : shader->program) hash = (hash ^ word) * 0x100000001B3ull;
 		shader->id = hash;
 		shader->constantCount = ProgramConstantCount(shader->program.data(), length);
+		s_programs[hash] = shader;
 	}
 	*handle = NewHandle(shader, 0) | 1;
 	return S_OK;
@@ -2365,6 +2373,7 @@ void __stdcall D3DDevice_DeleteVertexShader(DWORD handle) {
 	if (!shader) return;
 	ForgetHandle(handle - 1);
 	if (s_vertexHandle == handle) s_vertexHandle = 2;
+	if (auto it = s_programs.find(shader->id); it != s_programs.end() && it->second == shader) s_programs.erase(it);
 	shader->~VertexShaderObject();
 	AlignedFree(shader);
 }
@@ -2400,12 +2409,22 @@ void HostShaderFailed(const std::string & source, const char * errors) {
 	}
 }
 
+#ifdef JET2_TESTS
+#include "shaders.inc"
+#else
+static const bool s_seeing = false;
+static void SeenShaders(const VertexShaderObject *, const uint32_t *, uint16_t, const uint32_t *) {}
+static void SeenDraw(const gpu::State &, bool, bool) {}
+#endif
+
 // Shaders compile on worker threads, and their draws are skipped until they're ready. Cached ones (in shaders\) load
 // at once, or the boost's first frame would be black. The device is free threaded, s_shaderLock guards the maps.
 static SRWLOCK s_shaderLock = SRWLOCK_INIT;
 static std::unordered_map<std::string, gpu::Shader *> s_vertexShaders;
 static std::unordered_map<std::string, gpu::Shader *> s_pixelShaders;
 static std::vector<std::function<void()>> s_compileJobs;
+static std::atomic<int> s_compiling;
+int HostCompiling() { return s_compiling; }
 static CONDITION_VARIABLE s_compileReady = CONDITION_VARIABLE_INIT;
 
 static unsigned __stdcall CompileThread(void *) {
@@ -2417,6 +2436,7 @@ static unsigned __stdcall CompileThread(void *) {
 		s_compileJobs.pop_back();
 		ReleaseSRWLockExclusive(&s_shaderLock);
 		job();
+		s_compiling--;
 	}
 }
 
@@ -2425,15 +2445,16 @@ static void QueueCompile(std::function<void()> job) {
 	static bool started = [] {
 		SYSTEM_INFO info;
 		GetSystemInfo(&info);
-		int threads = std::clamp((int)info.dwNumberOfProcessors - 2, 1, 8);
+		int threads = HostSpecs() ? (int)info.dwNumberOfProcessors : std::clamp((int)info.dwNumberOfProcessors - 2, 1, 8);
 		for (int i = 0; i < threads; i++) {
 			HANDLE thread = (HANDLE)_beginthreadex(nullptr, 0, CompileThread, nullptr, 0, nullptr);
-			SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL);
+			if (!HostSpecs()) SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL);
 			CloseHandle(thread);
 		}
 		return true;
 	}();
 	s_compileJobs.push_back(std::move(job));
+	s_compiling++;
 	g_spentCount[SPENT_COMPILE]++;
 	WakeConditionVariable(&s_compileReady);
 }
@@ -2456,7 +2477,7 @@ static gpu::Shader * ShaderFor(std::unordered_map<std::string, gpu::Shader *> & 
 		shaders[key] = shader;
 		ReleaseSRWLockExclusive(&s_shaderLock);
 	};
-	if (!g_gpu->ShaderCached(stage, source)) {
+	if (!s_seeing && !g_gpu->ShaderCached(stage, source)) {
 		QueueCompile(std::move(job));
 		ReleaseSRWLockExclusive(&s_shaderLock);
 		return nullptr;
@@ -2577,6 +2598,82 @@ static gpu::Shader * PixelShader(const uint32_t * key) {
 	last = k;
 	lastShader = shader;
 	return shader;
+}
+
+// For a first start (host/specs.cpp), what tools/shaderlist.py saw the game use
+static gpu::Shader * ListedVertex(const uint32_t * v) {
+	if (!(v[0] >> 16)) return FixedShader(v + 1, (uint16_t)v[0]);
+	auto it = s_programs.find(v[1] | (uint64_t)v[2] << 32);
+	return it == s_programs.end() ? nullptr : ProgramShader(it->second, (uint16_t)v[0]);
+}
+
+static const uint32_t * ListedPixel(int n) {
+	static const std::vector<uint32_t> keys = [] {
+		std::vector<uint32_t> all((size_t)LISTED_PIXEL_COUNT * PIXEL_KEY_SIZE);
+		const uint32_t * p = LISTED_PIXELS;
+		for (int i = 0; i < LISTED_PIXEL_COUNT; i++) {
+			uint64_t used = p[0] | (uint64_t)p[1] << 32;
+			p += 2;
+			for (int w = 0; w < PIXEL_KEY_USED; w++) if (used >> w & 1) all[(size_t)i * PIXEL_KEY_SIZE + w] = *p++;
+		}
+		return all;
+	}();
+	return &keys[(size_t)n * PIXEL_KEY_SIZE];
+}
+
+void HostCompileListed() {
+	for (const auto & v : LISTED_VERTICES) ListedVertex(v);
+	for (int i = 0; i < LISTED_PIXEL_COUNT; i++) PixelShader(ListedPixel(i));
+}
+
+// The driver compiles its own part when something is first drawn, so this draws every listed state once into a small
+// picture nobody sees: some each call. Returns how far it is, 1 at the end. samples above 1: only what's multisampled.
+double HostDrawListed(UINT samples) {
+	static const int count = (int)std::size(LISTED_DRAWS);
+	static gpu::Texture * colour, * depth;
+	static UINT of;
+	static int at;
+	if (of != samples) {
+		of = samples, at = 0;
+		gpu::TextureDesc desc;
+		desc.width = desc.height = 16;
+		desc.target = true;
+		desc.samples = samples;
+		if (s_hdr) desc.format = gpu::FORMAT_FLOAT16;
+		colour = g_gpu->CreateTexture(desc, nullptr);
+		desc.format = gpu::FORMAT_DEPTH;
+		desc.readDepth = s_hdr;
+		depth = g_gpu->CreateTexture(desc, nullptr);
+	}
+	static const float vertices[3 * 64] = {};
+	static const uint8_t constants[4096] = {};
+	static const uint32_t indices[3] = { 0, 1, 2 };
+	std::vector<gpu::Draw> draws;
+	for (; draws.size() < 64 && at < count; at++) {
+		const uint32_t * l = LISTED_DRAWS[at];
+		if (samples > 1 && !(l[2] & 1)) continue;
+		gpu::Draw d;
+		memset(&d, 0, sizeof d);
+		d.vertexShader = ListedVertex(LISTED_VERTICES[l[0]]);
+		d.pixelShader = PixelShader(ListedPixel(l[1]));
+		if (!d.vertexShader || !d.pixelShader || !colour || !depth) continue;
+		d.colour = colour;
+		d.depth = l[2] & 2 ? depth : nullptr;
+		d.viewport[2] = d.viewport[3] = 16;
+		d.scissor = { 0, 0, 1, 1 };
+		memcpy(&d.state, l + 3, sizeof d.state);
+		d.vertexConstants = d.pixelConstants = constants;
+		d.vertexConstantBytes = sizeof constants, d.pixelConstantBytes = 1024;
+		d.vertices = vertices;
+		d.stride = std::popcount(LISTED_VERTICES[l[0]][0] & 0xFFFF) * 16;
+		d.vertexCount = d.indexCount = 3;
+		d.indices = indices;
+		draws.push_back(d);
+	}
+	g_gpu->Prepare(draws.data(), (int)draws.size());
+	for (const gpu::Draw & d : draws) g_gpu->Submit(d);
+	g_gpu->Finish();
+	return at / (double)count;
 }
 
 // Vertex shader constants, as declared in shaders.cpp: a common header, then a program's c registers or the fixed
@@ -3361,6 +3458,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	s_scaleOverlay = overlay && s_scaleScene && !s_shown.target;
 	s_snowOverlay = overlay && s_snowFell != s_snowScene;
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, place);
+	SeenShaders(programmed ? object : nullptr, fixed, attributes, pixelKey);
 	return true;
 }
 
@@ -3731,6 +3829,7 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		d.indices = geometry ? nullptr : s_expanded.data();
 		d.indexCount = indexCount;
 		d.state.topology = topology;
+		SeenDraw(d.state, CurrentTargets().colour->samples > 1, d.depth);
 		s_stats.draws++;
 		s_stats.cached += geometry != nullptr;
 		s_stats.vertices += vertexCount;

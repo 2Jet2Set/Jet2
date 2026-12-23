@@ -1,5 +1,6 @@
 package org.jet2set.jet2;
 
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -54,10 +55,21 @@ public class LauncherActivity extends Jet2Activity {
         if (intent.getExtras() != null) startActivity(intent);
     }
 
-    public void startGame(String start) {
+    // settings: lines of JSRF_NAME=value, or null
+    public void startGame(String settings) {
         Intent intent = new Intent(this, GameActivity.class);
-        if (start != null) intent.putExtra("JSRF_START", start);
+        if (settings != null)
+            for (String line : settings.split("\n")) {
+                int at = line.indexOf('=');
+                intent.putExtra(line.substring(0, at), line.substring(at + 1));
+            }
         startActivity(intent);
+    }
+
+    public boolean gameRunning() {
+        for (ActivityManager.RunningAppProcessInfo each : getSystemService(ActivityManager.class).getRunningAppProcesses())
+            if (each.processName.endsWith(":game")) return true;
+        return false;
     }
 
     public int openPicked(String address) {

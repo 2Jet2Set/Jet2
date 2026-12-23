@@ -240,6 +240,7 @@ public:
 		presented = head;
 	}
 	void Finish() override { Wait(); }
+	void Prepare(const Draw * draws, int count) override { Wait(); to->Prepare(draws, count); }
 	void SetVSync(bool on) override { Wait(); to->SetVSync(on); }
 	bool SetHdr(bool on) override { Wait(); return to->SetHdr(on); }
 	void Resize(UINT width, UINT height) override { Wait(); to->Resize(width, height); }
