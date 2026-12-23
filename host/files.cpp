@@ -1,5 +1,5 @@
-// The game's paths on the host: D: is the disc's files, U: (and T:) the save folder beside the executable, Z: the cache
-// folder beside it. save has the game's save, JSRFDATA.SAV; a graffiti the player drew and saved is a folder of mods\\graffiti.
+// Maps the Xbox's drives to host folders. D: is the disc, U: and T: are save, Z: is cache. Saved graffiti go in
+// mods\graffiti.
 #include <windows.h>
 #include <ctype.h>
 #include <wctype.h>
@@ -13,7 +13,7 @@
 #include <vector>
 #include "host.h"
 #include "net.h"
-extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
+extern "C" void HostNetCancel(void);   // host/online.cpp
 
 static std::wstring Widen(const char * s) {
 	std::wstring w;
@@ -28,8 +28,7 @@ static std::wstring ExecutableFolder() {
 	return s.substr(0, s.find_last_of(L'\\') + 1);
 }
 
-// The folder with default.xbe and Media: JSRF_DATA, else the game folder the launcher unpacks the disc into, else the
-// executable's own folder.
+// JSRF_DATA, else the launcher's game folder, else the executable's folder
 static const std::wstring & DataFolder() {
 	static std::wstring folder = [] {
 		wchar_t value[MAX_PATH];
@@ -41,15 +40,13 @@ static const std::wstring & DataFolder() {
 	return folder;
 }
 
-// for what looks for a file of the disc itself (host/net.cpp, host/online.cpp)
 std::wstring HostDataFolder() { return DataFolder(); }
 void HostSyncGate();   // host/sync.cpp
 
 std::wstring HostCustomMusicFile(int n);   // host/music.cpp
 
-// Italian is played as the game's fifth language, Spanish (host/window.cpp HostLanguage): the game asks for Spanish's
-// files and is given Italian's, which a European disc has beside them. A file is known by its path after the drive,
-// whichever the drive: the game's cache on Z: keeps a file of the disc by the same path.
+// Italian runs as the game's fifth language, Spanish. This swaps in the Italian files, which European discs have next
+// to the Spanish ones. Paths are matched without the drive since the Z: cache uses the same ones.
 extern "C" int HostLanguageChosen(void);   // host/window.cpp
 static std::string ItalianFile(const char * rest) {
 	static const char * const files[][2] = {
@@ -67,7 +64,7 @@ static std::string ItalianFile(const char * rest) {
 	return rest;
 }
 
-// The save folder: JSRF_SAVE, a test's own, else save beside the executable.
+// JSRF_SAVE for tests, else save next to the executable
 static const std::wstring & SaveFolder() {
 	static std::wstring folder = [] {
 		const char * own = getenv("JSRF_SAVE");
@@ -78,11 +75,9 @@ static const std::wstring & SaveFolder() {
 	return folder;
 }
 
-// for the story's save as the server keeps it (host/sync.cpp)
 std::wstring HostSaveFolder() { return SaveFolder(); }
 
-// The game's cache of the disc's files, which it makes again when it is not there: cache beside the executable (in a
-// test's save folder when it has its own). Up to 0.9.10 it was save\Z, which is moved, so save has only saves.
+// The game's cache of disc files, rebuilt when missing. Moved here from save\Z (before 0.9.11).
 static const std::wstring & CacheFolder();
 // Other players' models, downloaded (host/skins.cpp)
 std::wstring HostNetFolder() {
@@ -106,8 +101,7 @@ static const std::wstring & CacheFolder() {
 	return folder;
 }
 
-// The graffiti the player drew and saved, a folder each: mods\graffiti beside the executable, where the songs are
-// (mods\music, host/music.cpp); in a test's own save folder when it has one. The game has them as U:\$graffiti\.
+// Graffiti the player drew, one folder each. The game sees them as U:\$graffiti\.
 static const std::wstring & GraffitiFolder() {
 	static std::wstring folder = [] {
 		std::wstring base = ExecutableFolder() + L"mods";
@@ -122,16 +116,16 @@ static const std::wstring & GraffitiFolder() {
 	return folder;
 }
 
-std::wstring HostGraffitiFolder() { return GraffitiFolder(); }   // host/textures.cpp: the pictures put there
+std::wstring HostGraffitiFolder() { return GraffitiFolder(); }
 
 static const std::map<std::wstring, std::wstring> & ModFiles();
 static std::wstring Translate(const char * name) {
 	static bool ready = (ModFiles(), true);   // clear modded files from the cache before anything is read
 	(void)ready;
 	if (!_strnicmp(name, "U:\\$graffiti\\", 13)) return GraffitiFolder() + Widen(name + 13);
-	// port: a custom song, D:\$custom\N.adx, is the cache file of song N (host/music.cpp)
+	// custom song N (host/music.cpp)
 	if (!_strnicmp(name, "D:\\$custom\\", 11)) return HostCustomMusicFile(atoi(name + 11));
-	// another player's model (host/skins.cpp): D:\$net\<k>\<Name>.dat, and the disc's own file where it sent none
+	// another player's model (host/skins.cpp): D:\$net\<k>\<Name>.dat, or the disc's file if they sent none
 	if (!_strnicmp(name, "D:\\$net\\", 8)) {
 		const char * rest = name + 8, * slash = strchr(rest, '\\');
 		unsigned k = (unsigned)atoi(rest);
@@ -161,11 +155,9 @@ static std::wstring Translate(const char * name) {
 	return Widen(name);
 }
 
-// ---- mods: files that replace the disc's ----
-// Any file under mods (except music, graffiti, skins) replaces the disc file with the same name, e.g.
-// mods\characters\Cool Beat\Beat.dat. Names the disc has in several folders need the path from Media on.
-// The cache (Z:) keeps copies of disc files, so at startup we delete the cached copies of modded files, and of files
-// modded last time (cache\mods.txt) so removing a mod works.
+// Mods. Any file under mods (except music, graffiti, skins) replaces the disc file with the same name, e.g.
+// mods\characters\Cool Beat\Beat.dat. Names that are in several disc folders need the path from Media on. Z: caches
+// disc files, so at startup delete the cached copies of modded files and of last run's (cache\mods.txt).
 static std::wstring Lower(std::wstring s) {
 	for (wchar_t & c : s) c = (wchar_t)towlower(c);
 	return s;
@@ -185,7 +177,7 @@ static void ListFiles(const std::wstring & folder, const std::wstring & under, s
 	FindClose(find);
 }
 
-// A test's mods are in its save folder
+// Tests keep mods in their save folder
 static const std::wstring & ModsFolder() {
 	static std::wstring folder = getenv("JSRF_SAVE") ? SaveFolder() + L"mods\\" : ExecutableFolder() + L"mods\\";
 	return folder;
@@ -295,8 +287,7 @@ static std::wstring TranslateRead(const char * name) {
 // Whether a mod replaces this disc file (host/skins.cpp)
 extern "C" int HostDiscFileModded(const char * name) { return ModFile(name) != nullptr; }
 
-// Whether a file of the disc is there (D:\Media\Mission\mssn0225.bin): for the tests' starts (host/start.cpp,
-// JSRF_BLOCKING in src/JSRF/Mission/CMission.cpp), which leave out a mission the disc does not have.
+// Lets tests skip missions this disc does not have (host/start.cpp, JSRF_BLOCKING)
 extern "C" int HostDiscFileExists(const char * name) {
 	return GetFileAttributesW(TranslateRead(name).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
@@ -312,16 +303,13 @@ static void * ReadWhole(const std::wstring & path, unsigned * size) {
 	return block;
 }
 
-// A file of the disc, whole, in memory of malloc's (NULL when it is not there): for what the online game takes of a
-// mission's file that the game itself has not loaded (Mission/NetDoors.cpp)
+// Reads a whole disc file into malloc'd memory, NULL if missing
 extern "C" void * HostDiscFileWhole(const char * name, unsigned * size) { return ReadWhole(TranslateRead(name), size); }
-// The disc's own file, never a mod's
 extern "C" void * HostDiscFileOriginal(const char * name, unsigned * size) { return ReadWhole(Translate(name), size); }
 
 extern "C" void HostDiscFileFree(void * block) { free(block); }
 
-// How long an ADX stream of the disc plays, in 60 Hz frames, from its header (0: not one, or not there): what a
-// network session takes a stream's state from, in place of the stream (CTrtADXStreamManagerXbox.cpp)
+// Length of an ADX stream in 60 Hz frames from its header, 0 if missing. Network sessions time the music with it.
 extern "C" int HostStreamFrames(const char * name) {
 	HANDLE file = CreateFileW(TranslateRead(name).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
 	if (file == INVALID_HANDLE_VALUE) return 0;
@@ -344,8 +332,7 @@ HANDLE __stdcall HostCreateFile(const char * name, DWORD access, DWORD share, SE
 	HANDLE file = CreateFileW((reading ? TranslateRead(name) : Translate(name)).c_str(), access, share | FILE_SHARE_READ, security, disposition, flags, model);
 	if (getenv("JSRF_FILES")) HostLog("open %s%s", name, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
 	HostEvent("open %s%s", name, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
-	// T:, U: and Z: miss as a matter of course: the game looks in its cache on Z: before the disc, and for saves that
-	// are not made yet. A miss is news only elsewhere.
+	// the game probes T:, U: and Z: all the time, so only log misses elsewhere
 	char drive = name[0] && name[1] == ':' ? (char)toupper(name[0]) : 0;
 	if (file == INVALID_HANDLE_VALUE && drive != 'T' && drive != 'U' && drive != 'Z') {
 		static int misses;
@@ -370,9 +357,8 @@ HANDLE __stdcall HostFindFirstFile(const char * name, WIN32_FIND_DATAA * out) {
 	return find;
 }
 
-// The game's reads and writes that it does not wait for (FileManager asks each frame whether one is done): in a
-// network session they are done when they return, so a load takes the same ticks on every machine whatever its disk.
-// Only the game's own thread's: the sound's streams keep theirs.
+// In a network session the main thread's async reads finish before returning, so loads take the same number of ticks
+// on every machine. Sound streams stay async.
 BOOL __stdcall HostReadFile(HANDLE file, void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
 	BOOL ok = ReadFile(file, buffer, bytes, done, overlapped);
 	if (!ok && overlapped && GetLastError() == ERROR_IO_PENDING && net::Session() && net::MainThread()) {
@@ -418,10 +404,8 @@ BOOL __stdcall HostGetDiskFreeSpaceEx(const char *, ULARGE_INTEGER * available, 
 
 DWORD __stdcall XGetDiskSectorSizeA(const char *) { return 2048; }
 
-// Where a version up to 0.9.10 kept what is saved: save\U\HASH\, the hash of the save's title. On Windows that was one
-// folder for a title. On a Mac, Linux and Android the hash read the title past its end (the game's text is of 16-bit
-// characters, the host's wchar_t there of 32) and took in whatever lay after it in memory, another in every run of the
-// game: a save was not found once the game had been closed, and each run that saved left a folder of its own.
+// Versions up to 0.9.10 saved to save\U\HASH\, a hash of the save's title. Off Windows the hash read past the title
+// (16-bit characters, 32-bit wchar_t), so every run made a new folder.
 static std::wstring OldSaveFolder(const char16_t * title) {
 	unsigned hash = 2166136261u;
 	for (const char16_t * p = title; *p; p++) hash = (hash ^ *p) * 16777619u;
@@ -430,8 +414,7 @@ static std::wstring OldSaveFolder(const char16_t * title) {
 	return SaveFolder() + L"U\\" + name + L"\\";
 }
 
-// The game's save of an older version is moved to save\JSRFDATA.SAV: the one of the title's folder, else the newest of
-// the folders the runs left.
+// Moves an old save to save\JSRFDATA.SAV: from the title's folder, else the newest one
 static void MoveOldSave(const std::wstring & old, const std::wstring & file) {
 	const std::wstring name = L"JSRFDATA.SAV", drive = SaveFolder() + L"U\\";
 	std::wstring from = old + name;
@@ -454,14 +437,13 @@ static void MoveOldSave(const std::wstring & old, const std::wstring & file) {
 		if (from.empty()) return;
 	}
 	if (!MoveFileExW(from.c_str(), file.c_str(), 0)) return;
-	HostLog("save: an older version's save is now save\\JSRFDATA.SAV");
-	RemoveDirectoryW(from.substr(0, from.size() - name.size() - 1).c_str());   // (when nothing else is in them)
+	HostLog("save: moved an older version's save to save\\JSRFDATA.SAV");
+	RemoveDirectoryW(from.substr(0, from.size() - name.size() - 1).c_str());   // only if empty
 	RemoveDirectoryW(drive.c_str());
 }
 
-// The folder of a save by its title. The game's own save ("JSRF Game Save Data", one file, JSRFDATA.SAV) is in the save
-// folder itself; a saved graffiti is mods\graffiti\TITLE\ (GraffitiFolder). The game is told there is no save by the folder not being
-// there, so the game's own is there when its file is.
+// Returns the folder for a save's title. The main save goes in the save folder, graffiti in mods\graffiti\TITLE\. A
+// missing folder tells the game there is no save.
 DWORD __stdcall XCreateSaveGame(const char * root, const char16_t * title, DWORD disposition, DWORD, char * path, UINT size) {
 	static const char16_t game[] = u"JSRF Game Save Data";
 	bool own = std::char_traits<char16_t>::length(title) == 19 && !memcmp(title, game, sizeof game);
@@ -472,7 +454,7 @@ DWORD __stdcall XCreateSaveGame(const char * root, const char16_t * title, DWORD
 		where = SaveFolder();
 		std::wstring file = where + L"JSRFDATA.SAV";
 		if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) MoveOldSave(old, file);
-		HostSyncGate();   // (the save another device of this player's made, which the server has, is here before the game looks)
+		HostSyncGate();   // fetch the save from a linked device first
 		exists = GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES;
 	} else {
 		folder = "U:\\$graffiti\\";
@@ -495,7 +477,7 @@ DWORD __stdcall XCreateSaveGame(const char * root, const char16_t * title, DWORD
 
 DWORD __stdcall XDeleteSaveGame(const char *, const char16_t *) { return ERROR_SUCCESS; }
 
-// The signature of saved games: the host's own, as the console's key is not to be had.
+// We don't have the console's key, so saves get our own signature
 HANDLE __stdcall XCalculateSignatureBegin(DWORD) {
 	unsigned * hash = new unsigned(2166136261u);
 	return hash;
@@ -514,12 +496,11 @@ DWORD __stdcall XCalculateSignatureEnd(HANDLE handle, unsigned * signature) {
 	return ERROR_SUCCESS;
 }
 
-// The game's checks of a signature (memcmp of the stored one and the computed one, x64/edits.py HOOKS). A save made
-// on an Xbox or in xemu is signed with the console's key, which the host's never matches: such a signature is taken
-// as good. The host's five dwords all come from one hash (XCalculateSignatureEnd), which another signature's do
-// not but by a chance of one in 2^128, so a host signature that does not match still means a damaged save.
+// Replaces the game's signature memcmp (x64/edits.py HOOKS). Xbox and xemu saves are signed with the console's key,
+// which we can't check, so accept them. Our own signature's five dwords all come from one hash, so a mismatch there
+// still means a damaged save.
 static bool HostSigned(const unsigned * s) {
-	unsigned hash = s[0] * 0x359C449Bu;   // the inverse of the FNV prime: s[0] = hash * prime
+	unsigned hash = s[0] * 0x359C449Bu;   // inverse of the FNV prime
 	for (int i = 1; i < 5; i++)
 		if ((hash ^ i) * 16777619u != s[i]) return false;
 	return true;
@@ -529,26 +510,21 @@ int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes) {
 	int r = memcmp(a, b, bytes);
 	if (r == 0 || bytes != 20) return r;
 	if (HostSigned((const unsigned *)a) && HostSigned((const unsigned *)b)) return r;
-	// a signature of zeros is what a file cut short leaves (the game clears it, and a read past the end succeeds
-	// with nothing): a damaged save, not a console's
+	// all zeros means a truncated file, not a console save
 	static const unsigned char zeros[20] = { 0 };
 	if (!memcmp(a, zeros, 20) || !memcmp(b, zeros, 20)) return r;
 	static bool said;
 	if (!said) {
 		said = true;
-		HostLog("a save signed by an Xbox (or xemu): taken as it is");
+		HostLog("loading a save signed by an Xbox or xemu");
 	}
 	return 0;
 }
 
-// The dialogue of an event (D:\Media\Event\Event\*.dat, FileManager::readEvent, x64/edits.py HOOKS). Jet2's has five
-// languages, Japanese, English, French, German, Spanish; the European discs' (and their Sega GT 2002 double pack's)
-// have Italian too, a sixth in each table: four words, the lines of each language, then by language the pages of each
-// line, its text id, style, second box flag and wait, then the frames of each page, then the text, a "$r" at the end
-// of every page, the languages in turn. Read as five, everything after the counts is a table off, and the subtitles
-// of the first event with words crashed the game (a word of text taken for a text box). A section that is right read
-// as six, and not as five, is made one of five where it is, which is what Jet2 reads: the first four languages and
-// Spanish, or Italian in Spanish's place when Italian is the language chosen. The rest of the file does not move.
+// Fits an event's dialogue (FileManager::readEvent) to the game's five languages. European discs have a sixth,
+// Italian, in every table, which crashed the first subtitles. Layout: four words, lines per language, pages per line,
+// text id, style, second box flag, wait, frames per page, then the text with "$r" after every page. Converts six to
+// five in place, with Italian in Spanish's slot when it is the chosen language.
 static bool DialogueFits(const unsigned char * s, size_t size, int languages, size_t * textAt) {
 	if (size < (size_t)(4 + languages) * 4) return false;
 	const unsigned * w = (const unsigned *)s;
@@ -562,7 +538,7 @@ static bool DialogueFits(const unsigned char * s, size_t size, int languages, si
 		if (w[at + i] > 1024) return false;
 		pages += w[at + i];
 	}
-	at += 5 * lines + pages;   // page counts, text ids, styles, second box flags, waits; page frames
+	at += 5 * lines + pages;   // page counts, text ids, styles, second box flags, waits, page frames
 	if (at * 4 > size) return false;
 	size_t marks = 0;
 	for (size_t i = at * 4; i + 1 < size; i++)
@@ -571,12 +547,8 @@ static bool DialogueFits(const unsigned char * s, size_t size, int languages, si
 	return marks == pages;
 }
 
-// A page's frames are how long it stays once its text is all written (CEventPlayer::StepSubtitles counts them from
-// then). The European discs' dialogue says so otherwise, by a bit of its fourth word (7 where the others have 3): there
-// a page's frames are counted from when it begins, the writing of its text among them, a character every so many
-// frames (the second word; 137 for a page of 36 characters that the USA disc has as 65). Read as the others', every
-// page stayed for as long again as its text took to write, and the subtitles fell seconds behind the voice. Such a
-// section, of five languages, is made the others' kind where it is: each page's frames less its text's writing.
+// European dialogue counts a page's frames from when it begins (bit 2 of the fourth word), the game from when its
+// text is fully written. Subtract the writing time so subtitles stay in sync with the voice.
 static void DialoguePageHolds(unsigned char * s, size_t size, size_t textAt) {
 	unsigned * w = (unsigned *)s;
 	if (!(w[3] & 4)) return;
@@ -592,7 +564,7 @@ static void DialoguePageHolds(unsigned char * s, size_t size, size_t textAt) {
 			for (unsigned page = 0; page < pageCounts[line]; page++, frames++) {
 				unsigned characters = 0;
 				while (at + 1 < size && !(s[at] == '$' && s[at + 1] == 'r')) {
-					if (s[at] == '$') at += 2;   // a mark of the text (a new line, a colour): not written
+					if (s[at] == '$') at += 2;   // control code, not text
 					else if (language == 0 && s[at] >= 0x81 && (s[at] <= 0x9F || s[at] >= 0xE0)) at += 2, characters++;   // Shift JIS
 					else at++, characters++;
 				}
@@ -613,7 +585,7 @@ void __cdecl HostEventDialogue(void * section, unsigned size) {
 	const int kept[5] = { 0, 1, 2, 3, HostLanguageChosen() == 5 ? 5 : 4 };
 	const unsigned * w = (const unsigned *)s;
 	const unsigned * count = w + 4;
-	size_t lines[6], first[6], pages[6], all = 0;   // lines of each language, its first line among all six's, its pages
+	size_t lines[6], first[6], pages[6], all = 0;   // lines per language, first line overall, pages
 	for (int i = 0; i < 6; i++) first[i] = all, all += lines[i] = count[i];
 	const unsigned * pageCounts = w + 10;
 	for (int i = 0; i < 6; i++) {
@@ -624,15 +596,15 @@ void __cdecl HostEventDialogue(void * section, unsigned size) {
 	auto append = [&out](const unsigned * from, size_t n) { out.insert(out.end(), from, from + n); };
 	for (int i : kept) out.push_back(count[i]);
 	const unsigned * table = w + 10;
-	for (int t = 0; t < 5; t++, table += all)   // the five tables of a value for each line
+	for (int t = 0; t < 5; t++, table += all)   // five tables with one value per line
 		for (int i : kept) append(table + first[i], lines[i]);
-	for (int i : kept)   // the frames of each page, line by line
+	for (int i : kept)   // frames per page
 		for (size_t j = 0; j < lines[i]; j++) {
 			size_t skip = 0;
 			for (size_t k = 0; k < first[i] + j; k++) skip += pageCounts[k];
 			append(table + skip, pageCounts[first[i] + j]);
 		}
-	// the text: a language's is its pages one after another, a "$r" at the end of each
+	// each language's pages, with "$r" after each
 	std::vector<unsigned char> text;
 	size_t at = text6;
 	for (int i = 0; i < 6; i++) {
@@ -652,14 +624,12 @@ void __cdecl HostEventDialogue(void * section, unsigned size) {
 	static bool said;
 	if (!said) {
 		said = true;
-		HostLog("event dialogue in six languages (a European disc): read as Jet2's five%s", kept[4] == 5 ? ", Italian the fifth" : "");
+		HostLog("event dialogue has six languages (European disc): converted to five%s", kept[4] == 5 ? ", Italian the fifth" : "");
 	}
 }
 
-// A talk's file (D:\Media\Event\TalkEvent\TE000.bin, FileManager::readTalkEvent, x64/edits.py HOOKS). The game's own
-// have Japanese and English and no line of French, German or Spanish, whose tables the talk then read at null: the
-// first talk of a new game in one of those three crashed. The European discs have the same talks by the same numbers
-// with every language in them as PTE000.bin, beside the others: that file's name where the disc has it.
+// Talks on USA and Japanese discs have no French, German or Spanish text, and the game crashed reading it. European
+// discs have all languages in PTE000.bin, so use that if present.
 extern "C" const char * HostTalkEventFile(const char * name) {
 	static char own[64];
 	char path[160];
@@ -669,8 +639,8 @@ extern "C" const char * HostTalkEventFile(const char * name) {
 	return own;
 }
 
-// The language a talk's file is read in. A European one has six languages as an event's dialogue has, and is made the
-// five's the same way. English where the file has no line of the language asked for.
+// The language to read a talk in, English if the file does not have the requested one. Converts six languages to five
+// like events.
 extern "C" int HostTalkEventLanguage(void * file, unsigned size, int language) {
 	HostEventDialogue(file, size);
 	const unsigned * count = (const unsigned *)file + 4;
@@ -678,7 +648,7 @@ extern "C" int HostTalkEventLanguage(void * file, unsigned size, int language) {
 	static bool said;
 	if (!said) {
 		said = true;
-		HostLog("a talk without the language chosen (%d): in English", language);
+		HostLog("talk has no text for language %d: using English", language);
 	}
 	return 1;
 }

@@ -1,19 +1,10 @@
-// The graphics API on macOS: Metal 4 (gpu.h).
+// The graphics API (gpu.h) on Metal 4, for macOS. device.cpp's HLSL goes through DXC and SPIRV-Cross to MSL, cached
+// in shaders/. Metal's clip space and texture coordinates match D3D's, so nothing is flipped.
 //
-// Metal 4 as it is meant to be used: a MTL4CommandQueue, command buffers from a MTL4CommandAllocator of each frame,
-// one argument table for every draw's bindings (buffers by their GPU address, textures and samplers by their resource
-// IDs), a residency set that holds everything the renderer makes, and render pipelines made by a MTL4Compiler.
-//
-// The shaders device.cpp writes in HLSL are compiled by Microsoft's DirectX Shader Compiler to SPIR-V and turned into
-// the Metal Shading Language by SPIRV-Cross, then compiled by Metal; the MSL is kept in shaders/ beside the game.
-// Metal's clip space, viewport and texture coordinates are D3D's: nothing is flipped.
-//
-// As in the Vulkan renderer, a frame's draws are one command buffer, and the textures made during it are filled by a
-// second (uploads) committed before it. Metal 4 tracks no hazards: every encoder begins with a barrier after all the
-// queue's work before it, as gpu_vulkan.cpp puts a barrier over all memory between one target's draws and what
-// follows them. A frame has a few dozen at most.
-#define BOOL WIN_BOOL   // (Windows' BOOL, the host's, is not Objective-C's)
-#define GetCurrentThread WinGetCurrentThread   // (nor is its GetCurrentThread Carbon's)
+// A frame's draws are one command buffer. Textures created during it are filled by a second one (uploads), committed
+// first. Metal 4 tracks no hazards, so every encoder starts with a barrier after all earlier work on the queue.
+#define BOOL WIN_BOOL   // Objective-C has its own BOOL
+#define GetCurrentThread WinGetCurrentThread   // and Carbon its own GetCurrentThread
 #include "dxc.h"
 #include "gpu.h"
 #include "host.h"
@@ -37,7 +28,7 @@
 #include <unordered_map>
 #include <vector>
 
-// (AppKit's own headers have a GetCurrentProcess, as ours do)
+// AppKit's headers declare GetCurrentProcess, and so do ours
 @interface NSScreen : NSObject
 @property (class, readonly) NSScreen * mainScreen;
 @property (readonly) NSDictionary * deviceDescription;
@@ -47,8 +38,8 @@
 @property (readonly) NSScreen * screen;
 @end
 
-// JSRF_GPUTRACE (Metal::Capture): Metal records only when MTL_CAPTURE_ENABLED is set before its first device, which
-// SDL makes before the renderer does: so before main
+// JSRF_GPUTRACE (Metal::Capture): MTL_CAPTURE_ENABLED must be set before the first Metal device, which SDL creates,
+// so set it before main
 __attribute__((constructor)) static void CaptureEnabled() {
 	if (getenv("JSRF_GPUTRACE")) setenv("MTL_CAPTURE_ENABLED", "1", 1);
 }
@@ -59,7 +50,7 @@ namespace {
 
 const uint32_t FRAMES = 3;
 const MTLPixelFormat DEPTH_FORMAT = MTLPixelFormatDepth32Float_Stencil8;   // Apple's GPUs have no 24-bit depth
-const NSUInteger VERTEX_BUFFER = 2;   // the argument table's buffers: b0, b1, the vertices
+const NSUInteger VERTEX_BUFFER = 2;   // argument table buffers: b0, b1, then the vertices
 const NSUInteger CONSTANT_ALIGNMENT = 256;
 
 MTLPixelFormat PixelFormat(Format f) {
@@ -70,7 +61,7 @@ MTLPixelFormat PixelFormat(Format f) {
 	case FORMAT_BC3: return MTLPixelFormatBC3_RGBA;
 	case FORMAT_DEPTH: return DEPTH_FORMAT;
 	case FORMAT_FLOAT16: return MTLPixelFormatRGBA16Float;
-	case FORMAT_HDR10: return MTLPixelFormatRGBA16Float;   // (HdrLinear)
+	case FORMAT_HDR10: return MTLPixelFormatRGBA16Float;   // HdrLinear
 	}
 	return MTLPixelFormatInvalid;
 }
@@ -78,19 +69,19 @@ MTLPixelFormat PixelFormat(Format f) {
 }  // namespace
 
 struct Texture {
-	id<MTLTexture> texture;   // what is sampled, copied and read: of a multisampled target, its samples' average
-	id<MTLTexture> msaa;      // a multisampled colour target's samples, which its draws go to
+	id<MTLTexture> texture;   // what's read (a multisampled target's average)
+	id<MTLTexture> msaa;      // a multisampled colour target's samples
 	UINT width = 0, height = 0;
 	Format format = FORMAT_BGRA8;
 	MTLPixelFormat pixel = MTLPixelFormatInvalid;
 	bool depth = false;
 	uint8_t samples = 1;
-	bool dirty = false;       // the samples were drawn to since texture was last made from them
-	uint8_t clear = 0;        // what the next pass on it clears as it begins: 1 colour, 2 depth, 4 stencil (dirty until then)
+	bool dirty = false;       // msaa was drawn to since the last resolve
+	uint8_t clear = 0;        // cleared by the next pass: 1 colour, 2 depth, 4 stencil
 	uint8_t clearStencil = 0;
-	float clearTo[4] = {};    // the colour, or the depth
-	bool spent = false;       // the samples or depths went with the pass that drew them
-	bool shown = false;       // TextureDesc's
+	float clearTo[4] = {};    // colour or depth
+	bool spent = false;       // samples or depth were discarded after the last pass
+	bool shown = false;       // from TextureDesc
 	id<MTLTexture> Attachment() const { return msaa ? msaa : texture; }
 };
 
@@ -100,12 +91,12 @@ struct Shader {
 	uint16_t attributes = 0;
 };
 
-// A part of the geometry pool's buffers (see Metal::Pool), or a buffer of its own.
+// Part of the pool (Metal::Pool), or a separate buffer
 struct Span {
 	id<MTLBuffer> buffer;
 	uint64_t offset = 0;
 	uint32_t handle = 0;
-	uint8_t size = 0;   // the log2 of its bytes; 0: the buffer is its own
+	uint8_t size = 0;   // log2 of its bytes, or 0 for a separate buffer
 };
 
 struct Geometry {
@@ -117,7 +108,7 @@ struct Geometry {
 
 namespace {
 
-struct Chunk {   // shared memory a frame streams vertices, indices, constants and uploads through
+struct Chunk {   // shared memory a frame streams its data through
 	id<MTLBuffer> buffer;
 	uint8_t * mapped;
 	uint64_t size, used;
@@ -125,7 +116,7 @@ struct Chunk {   // shared memory a frame streams vertices, indices, constants a
 
 struct Frame {
 	id<MTL4CommandAllocator> allocator, uploadAllocator;
-	uint64_t done = 0;   // the value of the frame event once its commands are done
+	uint64_t done = 0;   // the frame event's value once it's finished
 	std::vector<Chunk> chunks;
 	size_t chunk = 0;
 	std::vector<Texture *> released;
@@ -139,8 +130,7 @@ struct Slice {
 	uint64_t Address() const { return buffer.gpuAddress + offset; }
 };
 
-// What a pipeline is made for: its shaders (or one of the renderer's own), the draw's fixed state that Metal keeps in
-// a pipeline, and the pass's targets.
+// Shaders, the fixed state Metal bakes into a pipeline, and the pass's targets
 struct PipelineKey {
 	const void * vs, * ps;
 	uint8_t blendEnable, srcColour, dstColour, srcAlpha, dstAlpha, blendOp, writeMask, topologyClass;
@@ -165,7 +155,7 @@ struct DepthKey {
 	bool operator==(const DepthKey & o) const { return !memcmp(this, &o, sizeof *this); }
 };
 
-// The renderer's own shaders: a triangle over the whole target, a texture drawn over it, a colour
+// The renderer's own shaders: a full-target triangle, a picture and a solid colour
 const char * const OWN_SHADERS = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -182,7 +172,7 @@ fragment float4 picture(Covered i [[stage_in]], texture2d<float> t [[texture(0)]
 }
 fragment float4 fill(Covered i [[stage_in]], constant float4 & colour [[buffer(1)]]) { return colour; }
 struct DebugIn { float4 t0 [[user(locn2)]]; float4 t1 [[user(locn3)]]; };
-fragment float4 debugCoords(DebugIn i [[stage_in]]) { return float4(fract(i.t0.xy), fract(i.t1.x * 8), 1); }   // DEBUG
+fragment float4 debugCoords(DebugIn i [[stage_in]]) { return float4(fract(i.t0.xy), fract(i.t1.x * 8), 1); }
 fragment float4 debugTex0(DebugIn i [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return float4(t.sample(s, i.t0.xy).rgb, 1); }
 fragment float4 debugTex1(DebugIn i [[stage_in]], texture2d<float> t [[texture(1)]], sampler s [[sampler(1)]]) { return float4(t.sample(s, i.t1.xy).rgb, 1); }
 )";
@@ -199,16 +189,14 @@ class Metal : public Device {
 	CAMetalLayer * layer = nil;
 	SDL_MetalView view = nullptr;
 	SDL_Window * window = nullptr;
-	id<CAMetalDrawable> drawable;   // EndFrame's, for Present
-	// Without vsync a frame does not wait for a drawable: [layer nextDrawable] gives one when the window server has
-	// let one go, which in a window is at its own pace whatever displaySyncEnabled says (200 a second, unevenly, of
-	// the 240 the game made, each tick of which is a frame: the game ran slow and stuttered). So the next drawable
-	// is asked for on a queue of its own, and a frame that finds none there is not shown.
+	id<CAMetalDrawable> drawable;   // set by EndFrame for Present
+	// Without vsync, don't wait on [layer nextDrawable]: a windowed game would run at the window server's uneven
+	// pace. Fetch the next drawable on a separate queue, and don't show a frame if none is ready.
 	dispatch_queue_t fetchQueue = nullptr;
 	std::mutex fetchLock;
 	id<CAMetalDrawable> fetched;
 	bool fetching = false;
-	uint64_t unshown = 0;   // frames that found no drawable, for the log
+	uint64_t unshown = 0;   // frames without a drawable, for the log
 	UINT outputWidth = 0, outputHeight = 0;
 	CGSize drawableSize = {};
 	bool vsync = false, hdr = false;
@@ -222,9 +210,8 @@ class Metal : public Device {
 	Shader coverShader, pictureShader, fillShader;
 	id<MTLSamplerState> nearest, linear;
 
-	// Geometry kept (CreateGeometry) is in a pool, as gpu_vulkan.cpp's: buffers of 4 MB handed out in blocks of a power
-	// of two bytes, 256 at least; what is larger than a megabyte has a buffer of its own. A block let go is free once
-	// the frames that may draw from it are done. The memory is shared: the CPU writes it where the GPU reads it.
+	// CreateGeometry's buffers: 4 MB each, split into power-of-two blocks of at least 256 bytes. Anything over 1 MB
+	// gets a separate buffer. A block is free once the frames that may draw from it are done.
 	struct Pool {
 		std::vector<id<MTLBuffer>> pages;
 		uint32_t used = PAGE;
@@ -232,7 +219,7 @@ class Metal : public Device {
 		static const uint32_t PAGE = 4 << 20;
 	} pool;
 
-	// What the encoder being recorded has, so that a draw sets only what differs from the one before
+	// What's bound on the current encoder, to set only what changed
 	struct Bound {
 		id<MTLRenderPipelineState> pipeline;
 		id<MTLDepthStencilState> depthState;
@@ -250,7 +237,7 @@ class Metal : public Device {
 		uint8_t cull, fill;
 		int32_t depthBias;
 		uint32_t vertexConstantBytes, pixelConstantBytes;
-		const void * vertexAt, * pixelAt;   // the last draw's constants, when they stay there (Draw::kept)
+		const void * vertexAt, * pixelAt;   // the last draw's constants (Draw::kept)
 	} bound;
 	alignas(16) uint8_t lastVertexConstants[4096], lastPixelConstants[1024];
 	Texture * blank = nullptr;
@@ -259,14 +246,11 @@ class Metal : public Device {
 	uint32_t frameIndex = 0;
 	Frame & frame() { return frames[frameIndex]; }
 
-	// the recording
 	id<MTL4CommandBuffer> cb, uploads;
 	id<MTL4RenderCommandEncoder> encoder;
 	id<MTL4ComputeCommandEncoder> uploadEncoder;
-	std::vector<id<MTLTexture>> mipmaps;   // made this frame, their levels made from the first after the uploads
+	std::vector<id<MTLTexture>> mipmaps;   // created this frame, mips still to generate
 	Texture * renderColour = nullptr, * renderDepth = nullptr;
-
-	// ---- setup ----------------------------------------------------------------------------------------------------
 
 	bool Fail(const char * what, NSError * error = nil) {
 		HostLog("metal: %s%s%s", what, error ? ": " : "", error ? error.localizedDescription.UTF8String : "");
@@ -309,7 +293,6 @@ class Metal : public Device {
 			f.uploadAllocator = [device newCommandAllocator];
 		}
 
-		// the window's layer
 		view = SDL_Metal_CreateView(window);
 		if (!view) return Fail(SDL_GetError());
 		layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(view);
@@ -319,7 +302,7 @@ class Metal : public Device {
 		layer.maximumDrawableCount = 3;
 		layer.displaySyncEnabled = vsync;
 		fetchQueue = dispatch_queue_create("jet2.drawable", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
-		// (the thread that draws is the game's: of the class that has the performance cores first, whatever started the game)
+		// the game's thread: ask for the performance cores
 		pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 		[queue addResidencySet:layer.residencySet];
 		SizeLayer();
@@ -342,7 +325,6 @@ class Metal : public Device {
 		return true;
 	}
 
-	// The layer's drawables are the window's size, in pixels
 	void SizeLayer() {
 		int w = 0, h = 0;
 		SDL_GetWindowSizeInPixels(window, &w, &h);
@@ -353,8 +335,6 @@ class Metal : public Device {
 			drawableSize = size;
 		}
 	}
-
-	// ---- memory -----------------------------------------------------------------------------------------------------
 
 	Slice Stream(uint64_t bytes, uint64_t alignment) {
 		Frame & f = frame();
@@ -425,9 +405,7 @@ class Metal : public Device {
 		delete t;
 	}
 
-	// ---- recording --------------------------------------------------------------------------------------------------
-
-	// Every encoder waits for all the queue's work before it (gpu_vulkan.cpp's barrier over all memory)
+	// Waits for all earlier work on the queue
 	void AfterAll(id<MTL4CommandEncoder> e, MTLStages before) {
 		[e barrierAfterQueueStages:MTLStageAll beforeStages:before visibilityOptions:MTL4VisibilityOptionDevice];
 	}
@@ -453,18 +431,18 @@ class Metal : public Device {
 		return e;
 	}
 
-	// A pass over the targets, from what they have (or cleared, as the actions say)
+	// Keeps the targets' contents unless told to clear
 	void Begin(MTL4RenderPassDescriptor * pass, Texture * colour, Texture * depth) {
 		encoder = [cb renderCommandEncoderWithDescriptor:pass];
 		AfterAll(encoder, MTLStageVertex | MTLStageFragment);
 		[encoder setArgumentTable:table atStages:MTLRenderStageVertex | MTLRenderStageFragment];
-		[encoder setFrontFacingWinding:MTLWindingClockwise];   // D3D's front
+		[encoder setFrontFacingWinding:MTLWindingClockwise];   // as in D3D
 		renderColour = colour;
 		renderDepth = depth;
 		Bound fresh = {};
 		bound = fresh;
 	}
-	// A target whose samples were let go, drawn to again without a clear: they are made from their average
+	// Refills discarded samples from their average when a target is drawn to again without a clear
 	void Restore(Texture * t) {
 		MTL4RenderPassDescriptor * pass = [MTL4RenderPassDescriptor new];
 		pass.renderTargetWidth = t->width;
@@ -490,7 +468,7 @@ class Metal : public Device {
 			a.texture = colour->shown && ToScreen(colour) ? drawable.texture : colour->Attachment();
 			a.loadAction = whole ? MTLLoadActionDontCare : colour->clear ? MTLLoadActionClear : MTLLoadActionLoad;
 			a.clearColor = MTLClearColorMake(colour->clearTo[0], colour->clearTo[1], colour->clearTo[2], colour->clearTo[3]);
-			a.storeAction = MTLStoreActionUnknown;   // (EndEncoder says)
+			a.storeAction = MTLStoreActionUnknown;   // set in EndEncoder
 			if (colour->msaa) a.resolveTexture = colour->texture;
 			colour->dirty = colour->msaa != nil;
 			colour->clear = 0;
@@ -539,7 +517,7 @@ class Metal : public Device {
 		return uploadEncoder;
 	}
 
-	// Sends what is recorded: the uploads, then the frame's commands; then the frame event's next value.
+	// Submits the uploads, then the frame's commands
 	std::atomic<float> gpuTime { 0 };
 	double gpuEnd = 0;
 	float GpuTime() override { return gpuTime; }
@@ -551,7 +529,7 @@ class Metal : public Device {
 		if (uploads) {
 			[uploadEncoder endEncoding];
 			if (!mipmaps.empty()) {
-				// (after the copies: a barrier on the queue, as one within an encoder orders nothing between two)
+				// needs a queue barrier, since one inside an encoder doesn't order separate encoders
 				id<MTL4ComputeCommandEncoder> e = [uploads computeCommandEncoder];
 				AfterAll(e, MTLStageBlit | MTLStageDispatch);
 				for (id<MTLTexture> t : mipmaps) [e generateMipmapsForTexture:t];
@@ -571,7 +549,7 @@ class Metal : public Device {
 			residencyChanged = false;
 		}
 		if (wait) [queue waitForDrawable:wait];
-		// (what of its time is after the frame before it ended: frames overlap)
+		// frames overlap, so only count time after the previous frame ended
 		MTL4CommitOptions * timed = [MTL4CommitOptions new];
 		[timed addFeedbackHandler:^(id<MTL4CommitFeedback> f) {
 			gpuTime = (float)(f.GPUEndTime - std::max(f.GPUStartTime, gpuEnd)) * 1000;
@@ -583,7 +561,7 @@ class Metal : public Device {
 		frame().done = submitted;
 	}
 
-	// Waits for the frame's commands, then starts it again: its memory and what it let go are free.
+	// Waits for the frame's commands, then reuses it
 	void Restart(bool resetStream) {
 		Frame & f = frame();
 		if (f.done && ![event waitUntilSignaledValue:f.done timeoutMS:10000]) HostLog("metal: a frame took over ten seconds");
@@ -604,8 +582,7 @@ class Metal : public Device {
 		BeginCommands();
 	}
 
-	// The average of a multisampled target's samples, for what reads it: a pass that only resolves them
-	// What reads a target calls it: clears what waits to be, and averages its samples. spent: Draw's
+	// Call before reading a target: does its pending clear and averages its samples. spent is Draw's.
 	void Resolve(Texture * t, int spent = 0) {
 		if (!t->dirty) return;
 		if (t->clear) t->depth ? BeginPass(nullptr, t) : BeginPass(t, nullptr);
@@ -639,7 +616,7 @@ class Metal : public Device {
 		d.lodMinClamp = 0;
 		d.lodMaxClamp = s.maxLod;
 		d.lodBias = std::clamp(s.lodBias, -16.0f, 15.99f);
-		// Metal's borders are black, clear or white: the nearest
+		// pick the nearest of Metal's borders: black, clear or white
 		float luminance = (s.border[0] + s.border[1] + s.border[2]) / 3;
 		d.borderColor = s.border[3] < 0.5f ? MTLSamplerBorderColorTransparentBlack
 		              : luminance < 0.5f ? MTLSamplerBorderColorOpaqueBlack : MTLSamplerBorderColorOpaqueWhite;
@@ -662,8 +639,8 @@ class Metal : public Device {
 		d.depthWriteEnabled = k.depthWrite;
 		if (k.stencilEnable) {
 			MTLStencilDescriptor * st = [MTLStencilDescriptor new];
-			st.stencilCompareFunction = (MTLCompareFunction)k.stencilFunc;   // gpu.h's comparisons are Metal's, in order
-			st.stencilFailureOperation = (MTLStencilOperation)k.stencilFail;   // and its stencil operations
+			st.stencilCompareFunction = (MTLCompareFunction)k.stencilFunc;   // gpu.h's comparisons are in Metal's order
+			st.stencilFailureOperation = (MTLStencilOperation)k.stencilFail;
 			st.depthFailureOperation = (MTLStencilOperation)k.stencilDepthFail;
 			st.depthStencilPassOperation = (MTLStencilOperation)k.stencilPass;
 			st.readMask = k.stencilRead;
@@ -683,7 +660,7 @@ class Metal : public Device {
 	}
 
 	id<MTLRenderPipelineState> PipelineFor(const PipelineKey & k, const Shader * vs, const Shader * ps) {
-		if (lastPipeline && k == lastPipelineKey) return lastPipeline;   // most draws are of the pipeline of the draw before
+		if (lastPipeline && k == lastPipelineKey) return lastPipeline;   // usually the same as the last draw's
 		__strong id<MTLRenderPipelineState> & pipeline = pipelines[k];
 		if (!pipeline) {
 			MTL4RenderPipelineDescriptor * d = [MTL4RenderPipelineDescriptor new];
@@ -692,7 +669,7 @@ class Metal : public Device {
 			int count = 0;
 			for (int i = 0; i < 16; i++) count += (vs->attributes >> i) & 1;
 			if (count) {
-				// DXC numbers the inputs densely in their order, and the vertices hold them so, a float4 each
+				// DXC numbers the inputs densely in order, and the vertices are packed the same way
 				MTLVertexDescriptor * v = [MTLVertexDescriptor vertexDescriptor];
 				for (int i = 0; i < count; i++) {
 					v.attributes[i].format = MTLVertexFormatFloat4;
@@ -703,8 +680,8 @@ class Metal : public Device {
 				d.vertexDescriptor = v;
 			}
 			d.rasterSampleCount = k.samples;
-			// the vertex shaders write a point's size (a point is a pixel, as D3D's), which Metal takes for a pipeline of any
-			// primitive only when it is not told which
+			// Our vertex shaders write a point size. Metal accepts that for other primitives only if the topology is
+			// unspecified.
 			d.inputPrimitiveTopology = MTLPrimitiveTopologyClassUnspecified;
 			static const MTLBlendFactor factors[] = {
 				MTLBlendFactorZero, MTLBlendFactorOne, MTLBlendFactorSourceColor, MTLBlendFactorOneMinusSourceColor,
@@ -718,7 +695,7 @@ class Metal : public Device {
 			c.destinationRGBBlendFactor = factors[k.dstColour];
 			c.sourceAlphaBlendFactor = factors[k.srcAlpha];
 			c.destinationAlphaBlendFactor = factors[k.dstAlpha];
-			c.rgbBlendOperation = c.alphaBlendOperation = (MTLBlendOperation)k.blendOp;   // (gpu.h's operations are Metal's)
+			c.rgbBlendOperation = c.alphaBlendOperation = (MTLBlendOperation)k.blendOp;   // same values as Metal's
 			// D3D's mask is 1 r 2 g 4 b 8 a, Metal's 8 r 4 g 2 b 1 a
 			c.writeMask = (k.writeMask & 1 ? MTLColorWriteMaskRed : 0) | (k.writeMask & 2 ? MTLColorWriteMaskGreen : 0) |
 			              (k.writeMask & 4 ? MTLColorWriteMaskBlue : 0) | (k.writeMask & 8 ? MTLColorWriteMaskAlpha : 0);
@@ -737,7 +714,7 @@ class Metal : public Device {
 		return pipeline;
 	}
 
-	// One of the renderer's own pipelines (a picture or a colour drawn over the pass's target), for the pass begun
+	// For the current pass
 	id<MTLRenderPipelineState> OwnPipeline(const Shader & ps, uint8_t writeMask = 15) {
 		PipelineKey k = {};
 		k.vs = &coverShader;
@@ -749,7 +726,7 @@ class Metal : public Device {
 		return PipelineFor(k, &coverShader, &ps);
 	}
 
-	// A draw of the renderer's own, with what it binds: forgets the draws' bindings
+	// Overwrites the draws' bindings, so forgets them
 	void OwnDraw(id<MTLRenderPipelineState> pipeline, id<MTLTexture> texture, id<MTLSamplerState> sampler, const float * colour,
 	             MTLViewport viewport, MTLScissorRect scissor, const State & state = State{}) {
 		[encoder setRenderPipelineState:pipeline];
@@ -914,7 +891,7 @@ public:
 	void ClearDepth(Texture * target, bool depth, bool stencil, float z, uint8_t s) override {
 		if (!depth && !stencil) return;
 		@autoreleasepool {
-		if (encoder && renderDepth == target) {   // drawn, in the pass
+		if (encoder && renderDepth == target) {   // already drawn in this pass
 			State state = {};
 			state.depthEnable = state.depthWrite = depth;
 			state.depthFunc = 7;
@@ -945,7 +922,7 @@ public:
 			to->dirty = true;
 			to->spent = false;
 		} else {
-			to->spent = to->msaa != nil;   // (its samples are of what it was)
+			to->spent = to->msaa != nil;   // its samples are out of date
 			to->dirty = false;
 			[e copyFromTexture:from->texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
 			        sourceSize:MTLSizeMake(std::min(to->width, from->width), std::min(to->height, from->height), 1)
@@ -988,7 +965,7 @@ public:
 		       INVALID_FILE_ATTRIBUTES;
 	}
 
-	// SPIR-V to the Metal Shading Language (SPIRV-Cross): the bindings as the argument table has them
+	// SPIR-V to MSL, with bindings matching the argument table
 	std::string Msl(Stage stage, const std::vector<uint32_t> & words) {
 		spvc_context context = nullptr;
 		if (spvc_context_create(&context) != SPVC_SUCCESS) return {};
@@ -1003,7 +980,7 @@ public:
 		    spvc_compiler_create_compiler_options(msl, &options) == SPVC_SUCCESS) {
 			spvc_compiler_options_set_uint(options, SPVC_COMPILER_OPTION_MSL_VERSION, SPVC_MAKE_MSL_VERSION(3, 2, 0));
 			spvc_compiler_options_set_uint(options, SPVC_COMPILER_OPTION_MSL_PLATFORM, SPVC_MSL_PLATFORM_MACOS);
-			// a point drawn is a pixel, as D3D's
+			// points are one pixel, as in D3D
 			spvc_compiler_options_set_bool(options, SPVC_COMPILER_OPTION_MSL_ENABLE_POINT_SIZE_BUILTIN, SPVC_TRUE);
 			spvc_compiler_options_set_bool(options, SPVC_COMPILER_OPTION_MSL_ENABLE_POINT_SIZE_DEFAULT, SPVC_TRUE);
 			spvc_compiler_install_compiler_options(msl, options);
@@ -1051,7 +1028,7 @@ public:
 				fclose(f);
 			}
 		}
-		// places as written, that the same corner of two draws is the same; a colour's last bit is nobody's
+		// keep positions exact so shared corners match between draws. Colours don't need it.
 		MTLCompileOptions * options = [MTLCompileOptions new];
 		options.mathMode = stage == STAGE_VERTEX ? MTLMathModeSafe : MTLMathModeRelaxed;
 		options.languageVersion = MTLLanguageVersion3_2;
@@ -1074,7 +1051,7 @@ public:
 	                          UINT indexCount) override {
 		Geometry * g = new Geometry;
 		g->indexCount = indexCount;
-		// 16-bit indices below Metal's restart index (0xFFFF), which it always keeps for strips
+		// Metal always treats index 0xFFFF as a strip restart
 		bool wide = vertexCount >= 0xFFFF;
 		uint64_t indexBytes = (uint64_t)indexCount * (wide ? 4 : 2);
 		if (!AllocateBlock(indexBytes, g->indices)) {
@@ -1179,7 +1156,7 @@ public:
 			b.stencilRef = r.stencilRef;
 		}
 
-		// the constants: those that differ from the last draw's (the table keeps the rest from draw to draw)
+		// only constants that changed (the table keeps the rest)
 		bool vertexNew = !b.any || (!(r.kept && r.vertexConstants == b.vertexAt) &&
 		                 (r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants || memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes)));
 		b.vertexAt = r.kept ? r.vertexConstants : nullptr;
@@ -1206,12 +1183,11 @@ public:
 				[table setTexture:texture atIndex:i];
 				b.textures[i] = texture;
 			}
-			// a stage without a texture keeps the sampler it has
+			// a stage without a texture keeps its sampler
 			if (r.textures[i] || !b.any) {
 				if (!r.textures[i]) {
-					// the blank's sampler is not the one its settings make: they are not kept, or a stage with a texture and
-					// the same settings would take it for its own (the sky, the first draw, left Shibuya's tiled ground
-					// clamped to the edge of its texture, one colour)
+					// Don't record the blank's sampler under these settings, or a textured stage with the same ones
+					// would reuse it (this broke Shibuya's tiled ground)
 					b.samplerFor[i] = nearest;
 					memset(&b.samplerOf[i], 0xFF, sizeof(Sampler));
 				} else if (!b.samplerFor[i] || memcmp(&r.samplers[i], &b.samplerOf[i], sizeof(Sampler))) {
@@ -1226,7 +1202,6 @@ public:
 			}
 		}
 
-		// the vertices and indices: kept, or sent with the draw
 		uint64_t vertices = 0, indexAddress, indexBytes;
 		MTLIndexType indexType;
 		uint32_t indexCount;
@@ -1261,17 +1236,14 @@ public:
 		}
 	}
 
-	// ---- the window ---------------------------------------------------------------------------------------------------
-
-	// The drawable to show the frame in: with vsync the next one, waited for; without, the one that was fetched since
-	// the last frame, or none
+	// With vsync, waits for the next drawable. Without, returns the one fetched since the last frame, or none.
 	id<CAMetalDrawable> NextDrawable() {
 		id<CAMetalDrawable> have = nil;
 		{
 			std::lock_guard<std::mutex> lock(fetchLock);
 			have = fetched;
 			fetched = nil;
-			// (one of the size or the format the window had before is no use)
+			// left over from another window size or format
 			if (have && (have.texture.width != (NSUInteger)drawableSize.width || have.texture.height != (NSUInteger)drawableSize.height ||
 			             have.texture.pixelFormat != layer.pixelFormat)) have = nil;
 			if (!vsync && !fetching) {
@@ -1294,7 +1266,7 @@ public:
 		return nil;
 	}
 
-	// The window's picture is drawn into its drawable at once where the two are of a size
+	// Draws the picture straight into the window's drawable if they are the same size
 	bool ToScreen(Texture * t) {
 		if (drawable || drawableSize.width != t->width || drawableSize.height != t->height || outputWidth != t->width || outputHeight != t->height || layer.pixelFormat != t->pixel) return false;
 		return drawable = NextDrawable();
@@ -1302,17 +1274,17 @@ public:
 
 	void EndFrame(Texture * back, UINT pictureWidth, UINT pictureHeight) override {
 		@autoreleasepool {
-		Resolve(back, 2);   // (what is drawn next clears first: Restore and BeginPass see to it if not)
+		Resolve(back, 2);   // the next pass clears first. If not, Restore and BeginPass handle it.
 		EndEncoder(MTLStoreActionStore, false);
-		if (drawable) return SubmitCommands(drawable);   // (it is there: ToScreen)
+		if (drawable) return SubmitCommands(drawable);   // already drawn by ToScreen
 		drawable = drawableSize.width > 0 ? NextDrawable() : nil;
 		if (!drawable) {
 			SubmitCommands();
 			return;
 		}
-		// the picture in the middle of the output size, which the window's drawables are stretched over
+		// centred in the output size, which the drawables are stretched over
 		double sx = drawableSize.width / outputWidth, sy = drawableSize.height / outputHeight;
-		// (a picture larger than it is shown, supersampling, is scaled to its size there)
+		// scale a supersampled picture down
 		UINT width = std::min(pictureWidth, outputWidth), height = std::min(pictureHeight, outputHeight);
 		UINT dstX = (outputWidth - width) / 2, dstY = (outputHeight - height) / 2;
 		MTLViewport v = { std::round(dstX * sx), std::round(dstY * sy), std::round((dstX + width) * sx) - std::round(dstX * sx),
@@ -1346,16 +1318,15 @@ public:
 		@autoreleasepool {
 		if (drawable) [drawable present];
 		drawable = nil;
-		SizeLayer();   // the window's size changed
+		SizeLayer();
 		frameIndex = (frameIndex + 1) % FRAMES;
 		Restart(true);
 		Capture();
 		}
 	}
 
-	// JSRF_GPUTRACE=N: the Nth frame shown is recorded to jsrf-frameN.gputrace in the working folder, every command of it,
-	// for Xcode (open it: each draw with its textures, samplers, shaders, vertices and the target after it). Run from a
-	// terminal, not a test's background, if the file is to be opened at once.
+	// JSRF_GPUTRACE=N records the Nth shown frame to jsrf-frameN.gputrace in the working folder, for Xcode. Run it
+	// from a terminal, not in the background, to open the file right away.
 	void Capture() {
 		static long frame = getenv("JSRF_GPUTRACE") ? atol(getenv("JSRF_GPUTRACE")) : -1;
 		static long shown;
@@ -1407,7 +1378,7 @@ public:
 
 }  // namespace
 
-// The panel's peak now, in nits (16.16), or 0: only a Mac's own screen says it
+// The panel's current peak in nits (16.16), or 0. Built-in screens only.
 static float PanelNits() {
 	static io_service_t panel;
 	static bool looked;
@@ -1433,7 +1404,7 @@ bool DisplayHdr(SDL_Window * window, float * peak, float * white) {
 	NSScreen * screen = w.screen ?: NSScreen.mainScreen;
 	float over = (float)screen.maximumExtendedDynamicRangeColorComponentValue;
 	if (peak || white) {
-		// (100: Apple's white where the screen does not say)
+		// Apple's default white, if the screen doesn't report one
 		static float desktop = 100;
 		static int frame;
 		if (frame++ % 15 == 0) {

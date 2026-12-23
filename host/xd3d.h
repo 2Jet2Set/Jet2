@@ -1,4 +1,4 @@
-// The Xbox D3D8 types and constants the host reads, laid out as the game's own (x64/include/xtl_d3d8.h).
+// The Xbox D3D8 types and constants the host reads, laid out as in the game (x64/include/xtl_d3d8.h)
 #pragma once
 #include <windows.h>
 #include <stdint.h>
@@ -6,12 +6,10 @@
 #include <type_traits>
 #include "gpu.h"
 
-// The game's units are compiled packed by 4: the structures the game and the host share (pointers after 4-byte
-// fields) are laid out the same here.
+// The game is compiled with 4-byte packing, so the structures it shares must be too
 #pragma pack(push, 4)
 
-// D3DResource as the game's units see it (x64/include/xtl_d3d8.h): Data is the address of the memory,
-// as wide as a pointer, and (before a resource is registered) the offset of it.
+// D3DResource. Data is an address, or an offset until the resource is registered.
 struct XResource {
 	DWORD Common;
 	size_t Data;
@@ -23,7 +21,7 @@ struct XPixelContainer : XResource {
 	DWORD Size;
 };
 
-// What the host keeps behind a resource it created itself (XCOMMON_CREATED).
+// A resource the host created (XCOMMON_CREATED)
 struct XHostResource : XPixelContainer {
 	DWORD magic;
 	XHostResource * parent;
@@ -122,10 +120,10 @@ UINT XTextureBytes(const XTextureInfo & info);
 struct Glow;
 struct HostTexture {
 	gpu::Texture * texture;
-	float scaleU, scaleV;   // what multiplies a coordinate: 1/size for the linear formats, which count texels
+	float scaleU, scaleV;   // 1/size for linear formats, whose coordinates count texels
 	int dimension;          // 2, 3, or 6 for a cube
-	bool hd;                // an HD replacement (the hd folder): filtered, through its mipmaps
-	const Glow * glow;      // the light it gives with HDR, or null (glow.h)
+	bool hd;                // HD replacement, filtered with mipmaps
+	const Glow * glow;      // HDR light, or null (glow.h)
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
 void HostTextureTouched(size_t data);
@@ -136,8 +134,8 @@ void HostTextureFrame();
 struct VertexKey {
 	const DWORD * program;  // NV2A instructions, null for the fixed function pipeline
 	UINT programLength;
-	uint16_t attributes;    // the inputs the vertex supplies; the others come from the defaults
-	uint32_t fixed[4];      // the fixed function switches, see FixedVertexSource
+	uint16_t attributes;    // inputs the vertex supplies, others use defaults
+	uint32_t fixed[4];
 };
 std::string ProgramVertexSource(const DWORD * program, UINT length, uint16_t attributes);
 std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes);
@@ -148,10 +146,10 @@ std::string PixelSource(const uint32_t * key, size_t count);
 std::string ShaderCommonSource();
 
 constexpr int PIXEL_KEY_SIZE = 128;
-constexpr int PIXEL_KEY_SNOW = 46;       // a word of it from the host: what the snow does to the draw (snow.h), or 0
-constexpr int PIXEL_KEY_GLOW = 47;       // a word of the pixel key, from the host: 1 + the stage whose texture gives light (glow.h), or 0
-constexpr int PIXEL_OPAQUE = 0x400;   // a stage of the pixel key: a texture without alpha whose host texture has it (shaders.cpp)
+constexpr int PIXEL_KEY_SNOW = 46;       // snow flags (snow.h), or 0
+constexpr int PIXEL_KEY_GLOW = 47;       // 1 + the stage whose texture gives off light (glow.h), or 0
+constexpr int PIXEL_OPAQUE = 0x400;   // per stage: a texture without alpha whose host texture has it (shaders.cpp)
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
 
 constexpr uint32_t FIXED_TRANSFORMED = 1, FIXED_LIGHTING = 2, FIXED_NORMALIZE = 4, FIXED_COLORVERTEX = 8,
-                   FIXED_SPECULAR = 16, FIXED_FOG = 32, FIXED_RANGEFOG = 64, FIXED_LOCALVIEWER = 128;   // (the lights' count is from bit 8)
+                   FIXED_SPECULAR = 16, FIXED_FOG = 32, FIXED_RANGEFOG = 64, FIXED_LOCALVIEWER = 128;   // number of lights from bit 8

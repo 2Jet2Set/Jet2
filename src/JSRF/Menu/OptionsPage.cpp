@@ -1,10 +1,4 @@
-/* JSRF Decompilation: JSRF/Menu/OptionsPage.cpp
-Object 0x0011CA00: the action COptionsPage (vtable 0x001D8898; the exception handler 0x0018A098
-serves its constructor), constructor to DrawListDefault: destructor 0x0011CC70, Exec0Default
-0x0011CC80, the tint helper 0x0011CDE0, the scalar deleting destructor 0x0011CEF0 and
-DrawListDefault 0x0011CF10.
-
-*/
+/* COptionsPage: the garage menu's options page */
 
 #include <string.h>
 #include <stdio.h>
@@ -51,9 +45,6 @@ void DrawTitleSettingsOverlay() {
 }
 
 // Address: 0x0011CA00
-// Status: matching
-// The memset of the icons is given the size of one pointer, so the second icon is left as it was. A memset keeps its
-// store before the push of the page argument, where a plain assignment is scheduled after it (docs/compiler.md).
 COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
@@ -125,12 +116,7 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	this->flash = 0.5f;
 }
 
-// Address: 0x0011CEF0
-// Status: matching
-// COptionsPage::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x0011CF10
-// Status: matching
 void COptionsPage::DrawListDefault(unsigned pass) {
 	switch (pass) {
 	case 0:
@@ -230,14 +216,12 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 }
 
 // Address: 0x0011CC70
-// Status: matching
 COptionsPage::~COptionsPage() {
 }
 
 // Address: 0x0011CC80
-// Status: matching
-// Plays a sound when the page selection or one of the three values changes; steps the animation of the
-// frame and the flash of the highlighted sprite.
+// Plays a sound when the page selection or one of the three values changes, and advances the frame's animation and
+// the selected sprite's flash
 void COptionsPage::Exec0Default() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (this->state) {
@@ -285,9 +269,7 @@ void COptionsPage::Exec0Default() {
 }
 
 // Address: 0x0011CDE0
-// Status: matching
-// Draws the sprite with its tint moved toward 130 by amount in every channel, then restores the tint
-// (this is not used; the colour channels are a four-int array as in CMainPage::DrawSpriteLit).
+// Draws the sprite with each colour channel moved toward 130 by amount, then restores its tint
 void COptionsPage::DrawSpriteTinted(Progress * sprite, float amount) {
 	if (sprite != NULL) {
 		DWORD material;

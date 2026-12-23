@@ -1,13 +1,4 @@
-/* JSRF Decompilation: JSRF/Input/CPlayerInput.cpp
-Object 0x000A6110-0x000A8298: the player state action
-CPlayerInput. The end (0x000A8298, the jump table of Exec0Default) holds.
-
-Order. The file is written constructor, destructor, the route functions and
-Exec0Default, each ahead of what it calls, then the helpers. The helpers and
-the destructor come out first; the constructor (it calls StartMemberState), the
-scalar deleting destructor behind it and the functions that call helpers
-follow in source order.
-*/
+/* Feeds a player from the pad, autoskate, a computer route or a replay, and records input */
 
 #include <string.h>
 #include "../Event/PlayerCameraModes.hpp"
@@ -16,12 +7,8 @@ follow in source order.
 #include "../Core/TickRate.hpp"
 #include "../Player/PlayerTick.hpp"
 
-// Evaluates x twice, as the original does (EnterMode7 calls AngleDiff
-// again for the result)
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-// Vector copies go through pointers (the original forms both addresses
-// first, then copies the three components)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
@@ -30,7 +17,6 @@ extern int g_searchNodeCount;
 extern "C" int HostFreeCam(void);   // host/input.cpp
 
 // Address: 0x000A6980
-// Status: matching
 CPlayerInput::CPlayerInput(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, PlayerSetup * slot) :
 	CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	this->playerMember = slot->member;
@@ -65,9 +51,7 @@ CPlayerInput::CPlayerInput(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, P
 }
 
 // Address: 0x000A6110
-// Status: matching
-// Ends a recording (state 2) with the last-record bit and frees the
-// handle of g_routeSectionManager.
+// Marks the last record of a recording (state 2) and frees the route section region
 CPlayerInput::~CPlayerInput() {
 	switch (this->state) {
 	case 2:
@@ -81,8 +65,6 @@ CPlayerInput::~CPlayerInput() {
 }
 
 // Address: 0x000A6B10
-// Status: matching
-// Restarts the state with the member of the slot.
 void CPlayerInput::RestartFromSlot(PlayerSetup * slot) {
 	this->playerMember = slot->member;
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
@@ -96,10 +78,8 @@ void CPlayerInput::RestartFromSlot(PlayerSetup * slot) {
 }
 
 // Address: 0x000A6B70
-// Status: matching
-// Whether the current path still leads to the target: its goal is still in
-// the last node and the player is on the path. Otherwise the path is
-// dropped.
+// Whether the path still leads to the target: the goal is in the last node and the player is on the path. Drops the
+// path if not.
 BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 	if (this->pathGraph >= 0) {
 		switch (target->goalKind) {
@@ -156,9 +136,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 }
 
 // Address: 0x000A6DC0
-// Status: matching
-// Searches the graphs of the target for the shortest path from the
-// player's node to a goal node that contains to.
+// Finds the shortest path from the node with from in it to a goal node with to in it
 BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * to) {
 	UINT path[0x200];
 	float best;
@@ -188,9 +166,8 @@ BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * 
 	return found;
 }
 // Address: 0x000A6F20
-// Status: matching
-// Finds a path to the target when there is none: to the point of
-// g_CarriedBall (0), its player (1) or a random player of another team (2).
+// Finds a path to the target if there is none: to the ball (0), its carrier (1) or a random player of another team
+// (2)
 BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 	UINT order[32];
 	if (this->pathGraph < 0) {
@@ -256,12 +233,8 @@ BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 }
 
 // Address: 0x000A71A0
-// Status: matching
-// Input of a computer player: keeps or picks the route entry, then steers
-// to the next node of the path (entry type 1) or along the nodes of the
-// condition graph (type 0).
-// The kept entry is dropped once, through a `keep` flag set in either case, and an end node of the type 0 loop goes
-// to the drop behind the loop: one store of routeEntry each where the original merges two.
+// Input for a computer player: keeps or picks a route entry, then steers along its path (type 1) or its condition
+// graph (type 0)
 void CPlayerInput::FillComputerInput(InputRecord * input) {
 	input->stickAngle = 0;
 	input->stickMagnitude = 0;
@@ -412,15 +385,10 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 }
 
 // Address: 0x000A76E0
-// Status: matching
-// Reads the input of the frame (pad, autoskate, computer route, replay)
-// by state, records or replays it, and hands it to the player: the stick
-// angle and magnitude, the buttons and the newly pressed buttons.
+// Reads the input for the current state, records or replays it, and gives the player the stick and buttons
 void CPlayerInput::Exec0Default() {
-	// Between the 60 Hz frames only the pad of a player in play is read again; the cutscenes, the routes, the
-	// recordings and the replays wait for the frame, and the presses of the last one are gone
-	// A frame whose input is skipped (inputSkipped_MAYBE, cleared at the end of the 60 Hz tick that obeys it) is skipped
-	// in all its ticks: read again on the ticks between, the stick came and went and came, a flick nobody made
+	// Between 60 Hz frames only the pad of a player in play is read again. A frame whose input is skipped is skipped
+	// on all its ticks, or the stick would flick on and off.
 	CPlayer * skipper = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (g_tick60 && skipper != NULL) {
 		PlayerTickOf(skipper)->inputSkipped = this->inputSkipped_MAYBE;
@@ -549,8 +517,7 @@ void CPlayerInput::Exec0Default() {
 					if (g_inputs[pad].pressedButtonMask & 0x100) {
 						this->someButtonOrStateMask |= 0x400000;
 					}
-					// Dead zone of the right stick: 0 below 0.25, 1 above 0.7,
-					// linear between
+					// Right stick dead zone: 0 below 0.25, 1 above 0.7, linear between
 					float x = g_inputs[pad].rStickX2;
 					if (x > 0.0f) {
 						if (x < 0.25f) {
@@ -731,7 +698,7 @@ void CPlayerInput::Exec0Default() {
 		break;
 	}
 	}
-	if (HostFreeCam()) {   // port: the free camera has the pad
+	if (HostFreeCam()) {   // the free camera has the pad
 		input.stickMagnitude = 0;
 		input.buttons = 0;
 	}
@@ -759,7 +726,7 @@ void CPlayerInput::Exec0Default() {
 	}
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
-		// the presses for what the player does on the 60 Hz frames alone (PlayerTick.hpp)
+		// presses for what the player does only on the 60 Hz frames (PlayerTick.hpp)
 		PlayerTickPresses(player, this->someButtonOrStateMask);
 	}
 	if (player != NULL && g_tick60) {
@@ -795,7 +762,6 @@ void CPlayerInput::Exec0Default() {
 }
 
 // Address: 0x000A6190
-// Status: matching
 void CPlayerInput::ResetState() {
 	this->state = 0;
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
@@ -805,9 +771,7 @@ void CPlayerInput::ResetState() {
 }
 
 // Address: 0x000A61C0
-// Status: matching
-// Starts the state of the member: a replay (1) or a recording (2) at the
-// member's records, or the member's route (4).
+// Starts a replay (1), a recording (2) or the member's route (4)
 void CPlayerInput::StartMemberState(SomePerPlayerObjMember * member) {
 	switch (this->state) {
 	case 1:
@@ -834,9 +798,7 @@ void CPlayerInput::StartMemberState(SomePerPlayerObjMember * member) {
 }
 
 // Address: 0x000A6270
-// Status: matching
-// Sets the state and turns the player towards the point (in the player's
-// tilted frame).
+// Turns the player towards the point, in the player's tilted frame
 void CPlayerInput::TurnTowards(D3DVECTOR * point, int state, int animation) {
 	this->state = state;
 	this->dialogueAnimation = animation;
@@ -860,21 +822,18 @@ void CPlayerInput::TurnTowards(D3DVECTOR * point, int state, int animation) {
 }
 
 // Address: 0x000A6340
-// Status: matching
 void CPlayerInput::setTwoFields(int State, int animation) {
 	this->state = State;
 	this->dialogueAnimation = animation;
 }
 
 // Address: 0x000A6360
-// Status: matching
 void CPlayerInput::setAutoskate(D3DVECTOR * target) {
 	this->state = 3;
 	this->autoskateTarget = *target;
 }
 
 // Address: 0x000A6390
-// Status: matching
 void CPlayerInput::setWillPlayVictoryDance(BOOL bVal) {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
@@ -883,7 +842,6 @@ void CPlayerInput::setWillPlayVictoryDance(BOOL bVal) {
 }
 
 // Address: 0x000A63C0
-// Status: matching
 void CPlayerInput::setSomethingTo1() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
@@ -892,16 +850,13 @@ void CPlayerInput::setSomethingTo1() {
 }
 
 // Address: 0x000A63F0
-// Status: matching
 void CPlayerInput::setSomeFieldToOne() {
 	this->inputSkipped_MAYBE = TRUE;
 }
 
 // Address: 0x000A6400
-// Status: matching
-// Condition of a route entry: always (0), FlagsTaken equal to the value
-// (1), g_CarriedBall.IsCarriedByTeam of the team (2), or a player of another
-// team (3).
+// Condition of a route entry: always (0), FlagsTaken equals the value (1), our team carries the ball (2) or another
+// team does (3)
 BOOL CPlayerInput::IsConditionMet(PathGraph * condition) {
 	switch (condition->condition) {
 	case 0:
@@ -929,8 +884,6 @@ BOOL CPlayerInput::IsConditionMet(PathGraph * condition) {
 }
 
 // Address: 0x000A6490
-// Status: matching
-// Whether the player is in a node of the current path.
 BOOL CPlayerInput::IsOnPath(PathGraph * graph) {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
@@ -944,23 +897,10 @@ BOOL CPlayerInput::IsOnPath(PathGraph * graph) {
 	return FALSE;
 }
 
- // nodes visited by the search
-
 // Address: 0x000A6510
-// Status: matching
-// Depth-first search through the graph from the node towards the node that
-// contains from; path holds the nodes so far (depth of them), length their
-// length. A shorter path than bestPathLength replaces the current one. Each node
-// caches its remaining length in remainingLengths (negative: not
-// searched, 0: no way). *best receives the shortest remaining length.
-// Each recursive call takes a child pointer local (it puts the node in ecx,
-// so the two calls of the cached branch stay two blocks that share the push
-// of the node and the call, as in the original); the store of pathFirstNode comes
-// first so path[0] is read before the stores.
-// One `return found` at the end (VC7 duplicates the tail into two exits): with
-// a second one inside `if (found)` found has one reference more than shortest
-// and takes the lower stack slot (slot order: size, then reference count, then
-// last reference; docs/compiler.md). found is initialized first.
+// Depth-first search from node to the node with from in it. path holds the first depth nodes and length their length.
+// A path shorter than bestPathLength replaces the current one. remainingLengths caches each node's remaining length
+// (negative: not searched, 0: no way). *best gets the shortest one.
 BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * from, UINT * path, UINT depth, float length, D3DVECTOR * to, float * best, int graphIndex) {
 	BOOL found = FALSE;
 	float shortest = 0.0f;
@@ -1062,8 +1002,7 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 }
 
 // Address: 0x000A68D0
-// Status: matching
-// Whether the player is in a goal node (kind 0 or 1) of the graph.
+// Whether the player is in a goal node (kind 0 or 1)
 BOOL CPlayerInput::IsInGoalNode(PathGraph * graph) {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
@@ -1077,18 +1016,12 @@ BOOL CPlayerInput::IsInGoalNode(PathGraph * graph) {
 }
 
 // Address: 0x000A6950
-// Status: matching
-// Inline: also expanded in FindPath and FillComputerInput.
 inline BOOL CPlayerInput::IsSectionBlocked(int * sectionIndices, int sectionCount) {
 	if (this->sectionRegion != NULL) {
 		return !g_routeSectionManager.IsSectionPassable(this->sectionRegion, sectionIndices, sectionCount);
 	}
 	return TRUE;
 }
-
-// Address: 0x000A6AF0
-// Status: matching
-// CPlayerInput::`scalar deleting destructor', generated with the vtable.
 
 extern D3DVECTOR g_chaseEyeOffset;
 

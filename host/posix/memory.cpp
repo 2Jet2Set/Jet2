@@ -1,7 +1,5 @@
-// The game's memory and the program's start.
-//
-// Everything the game may be handed is allocated here, so that it can be told from the libraries' memory (HostOwns):
-// its VirtualAlloc, its heap (crt.cpp's malloc) and its threads' stacks (kernel.cpp). "The arena" below is all of it.
+// The game's memory, and main. Everything the game is given comes from here ("the arena"), so HostOwns can tell it
+// from library memory: VirtualAlloc, the heap (crt.cpp's malloc) and thread stacks (kernel.cpp).
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,12 +9,12 @@
 #include "host.h"
 #include "p32.h"
 
-// src/JSRF/Files/WideFiles.cpp: frees what the data-file loaders built from the block [block, block + size)
+// src/JSRF/Files/WideFiles.cpp: frees what the data file loaders built from this block
 void WideBlockFreed(void * block, size_t size);
 
 extern "C" {
 void KernelCritical(int change);   // kernel.cpp
-// the C library's own heap: the program's malloc and free are crt.cpp's (build.py links with --wrap)
+// the C library's heap (build.py links with --wrap)
 void * __real_malloc(size_t bytes);
 void * __real_calloc(size_t count, size_t bytes);
 void __real_free(void * block);
@@ -24,13 +22,8 @@ void __real_free(void * block);
 
 namespace {
 
-// ---- the arena's pages -----------------------------------------------------------------------------------------------
-//
-// Memory is handed out in runs of 64 KB pieces, as Windows hands out address space.
-
-// Each run of pieces is a mapping of its own, wherever the system puts it (above 4 GB). Which pieces are the game's is
-// two bits for each piece of the 47 bits of address: one that it is taken, one that a run begins there. They are kept in
-// tables of 4 GB of address each, made when first used.
+// Memory is handed out in runs of 64 KB pieces, each run its own mapping above 4 GB. Two bits per piece of the 47-bit
+// address space say whether it is taken and whether a run starts there, in tables of 4 GB made on first use.
 
 using sys::PIECE;
 struct Pieces { uint8_t taken[0x10000 / 8], first[0x10000 / 8]; };
@@ -72,7 +65,7 @@ struct Locked {
 bool InArena(const void * address) { return Bit(&Pieces::taken, (uint64_t)(uintptr_t)address >> 16); }
 extern "C" bool HostOwns(const void * address) { return InArena(address); }
 
-// the bytes of the run that starts at base, 0 when none does
+// Size of the run that starts at base, or 0
 size_t RunBytes(const void * base) {
 	uint64_t piece = (uint64_t)(uintptr_t)base >> 16;
 	if ((uintptr_t)base & (PIECE - 1) || !Bit(&Pieces::first, piece)) return 0;
@@ -81,10 +74,8 @@ size_t RunBytes(const void * base) {
 	return (size_t)(end - piece) * PIECE;
 }
 
-// The lowest and the highest address handed out (logged when either goes further, by more than a megabyte)
-// Said by NoteSay, outside the heap's lock: the heap takes pages with it held (HeapTake), and the first line logged opens
-// the log, which prunes the old ones and allocates: the heap's lock was waited for by the thread that held it, and the
-// game stopped as it started, now and then (whenever the heap first grew before the log was open).
+// Logs the lowest and highest address handed out. NoteSay does it after the heap's lock is released, because the
+// first log line opens the log, which allocates and would deadlock.
 static char s_notes[2][96];
 static volatile int s_noted;
 void Note(void * p, size_t bytes) {
@@ -121,11 +112,11 @@ void * TakePages(size_t bytes) {
 	uint64_t piece = (uint64_t)(uintptr_t)base >> 16;
 	if (!SetBits(&Pieces::taken, piece, size / PIECE, true) || !SetBits(&Pieces::first, piece, 1, true)) return nullptr;
 	}
-	Note(base, size);   // (said outside the locks: logging may allocate)
+	Note(base, size);   // logged later by NoteSay
 	return base;
 }
 
-// The pages go back to the system, and are zeros when the address space is handed out again.
+// Returns the pages to the system. They are zero when handed out again.
 bool GivePages(void * base) {
 	Locked locked(&s_pagesLock);
 	size_t bytes = RunBytes(base);
@@ -137,16 +128,13 @@ bool GivePages(void * base) {
 	return true;
 }
 
-// ---- the arena's heap --------------------------------------------------------------------------------------------------
-//
-// The small blocks of the game's malloc (crt.cpp). Blocks lie end to end in chunks of the arena's pages, each with
-// its size and the size of the one before it in front, so a freed block joins its free neighbours; the free ones
-// are in lists by size, 8 lists to each power of two, and a block is taken from the first list whose every block is
-// large enough.
+// The heap for the game's malloc (crt.cpp). Blocks lie end to end in chunks, each with its size and that of the block
+// before it, so a freed one can merge with its neighbours. Free blocks are listed by size, 8 lists per power of two,
+// and an allocation uses the first list where every block is large enough.
 
 struct Block {
-	size_t size;     // with this header; the lowest bit set when it is free
-	size_t before;   // the size of the block before it in the chunk, 0 for the first
+	size_t size;     // with this header, lowest bit set when free
+	size_t before;
 };
 struct FreeBlock : Block {
 	FreeBlock * next, * back;
@@ -188,7 +176,7 @@ void Remove(Block * block) {
 static void * HeapTakeLocked(size_t bytes);
 void * HeapTake(size_t bytes) {
 	void * taken = HeapTakeLocked(bytes);
-	NoteSay();   // (the heap's lock let go)
+	NoteSay();
 	return taken;
 }
 
@@ -196,7 +184,6 @@ static void * HeapTakeLocked(size_t bytes) {
 	if (bytes > 0x7FF00000) return nullptr;
 	size_t size = (bytes + HEADER + 15) & ~(size_t)15;
 	if (size < SMALLEST) size = SMALLEST;
-	// the first list all of whose blocks are size or more
 	int power = 63 - __builtin_clzll(size);
 	int from = ListOf(size + ((size_t)1 << (power - 3)) - 1);
 	Locked locked(&s_heapLock);
@@ -209,8 +196,7 @@ static void * HeapTakeLocked(size_t bytes) {
 	if (found) {
 		Remove(found);
 	} else {
-		// another chunk: one free block, which is large enough whatever list it would be on, and a block of no size
-		// after it that ends the chunk
+		// a new chunk: one free block, then an empty one that marks the end
 		size_t chunk = size + 2 * HEADER + SMALLEST > CHUNK ? (size + 2 * HEADER + SMALLEST + PIECE - 1) & ~(PIECE - 1) : CHUNK;
 		found = (Block *)TakePages(chunk);
 		if (!found) return nullptr;
@@ -251,7 +237,6 @@ void HeapGive(void * memory) {
 	}
 	after = After(block);
 	after->before = block->size;
-	// a chunk made for one large block goes back whole
 	if (!block->before && !after->size && block->size + HEADER > CHUNK) {
 		GivePages(block);
 		return;
@@ -265,9 +250,8 @@ void * const ARENA_HEAP = (void *)2;
 
 extern "C" {
 
-// VirtualAlloc in the arena.
 void * HostLowAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protect) {
-	if (address) return address;   // a commit inside what was reserved, which is memory already
+	if (address) return address;   // committing part of a reservation, which is usable already
 	return TakePages(bytes);
 }
 
@@ -275,8 +259,6 @@ void * HostLowHeapAlloc(SIZE_T bytes, void ** heap) {
 	*heap = ARENA_HEAP;
 	return HeapTake(bytes);
 }
-
-// ---- the kernel's memory functions (posix/windows.h) -------------------------------------------------------------------
 
 void * KernelVirtualAlloc(void * address, SIZE_T bytes, DWORD type, DWORD protect) { return HostLowAlloc(address, bytes, type, protect); }
 
@@ -286,7 +268,7 @@ BOOL KernelVirtualFree(void * address, SIZE_T bytes, DWORD type) {
 		return GivePages(address);
 	}
 	if (!InArena(address)) return FALSE;
-	// decommitted: zeros when it is next used
+	// decommitted memory reads as zeros when next used
 	char * from = (char *)((uintptr_t)address & ~(uintptr_t)4095);
 	size_t length = ((char *)address + bytes - from + 4095) & ~(size_t)4095;
 	return sys::Clear(from, length);
@@ -312,7 +294,7 @@ SIZE_T VirtualQuery(const void * address, MEMORY_BASIC_INFORMATION * information
 
 BOOL IsBadReadPtr(const void * address, UINT_PTR bytes) {
 	for (uintptr_t page = (uintptr_t)address & ~(uintptr_t)4095; page < (uintptr_t)address + bytes;) {
-		if (InArena((void *)page)) {   // (it is the game's by the piece)
+		if (InArena((void *)page)) {
 			page = (page | (PIECE - 1)) + 1;
 			continue;
 		}
@@ -322,7 +304,7 @@ BOOL IsBadReadPtr(const void * address, UINT_PTR bytes) {
 	return FALSE;
 }
 
-// A heap is the arena's (HostLowHeapAlloc's blocks) or the C library's own, for what is the host's alone.
+// A heap is the arena's or, for the host's own data, the C library's
 HANDLE GetProcessHeap(void) { return (HANDLE)1; }
 void * KernelHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes) {
 	if (heap == ARENA_HEAP) return HeapTake(bytes);
@@ -347,10 +329,8 @@ void GetSystemInfo(SYSTEM_INFO * information) {
 
 int game_main();   // the game's main (x64/include/posix.h)
 
-// The game's constructors are the program's own (no section of them), run before main; main runs the game on the
-// thread's own stack
 #ifdef __ANDROID__
-// SDL's activity calls it, on a thread whose stack is as large as another system's first one (tools/android.py)
+// called by SDL's activity, on a thread with a large enough stack (tools/android.py)
 extern "C" int SDL_main(int, char **) { return game_main(); }
 #else
 int main() { return game_main(); }

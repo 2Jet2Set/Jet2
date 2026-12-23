@@ -1,4 +1,4 @@
-// What a test's script reads of the screens that are up, and the buttons it holds: nothing in a game that is played.
+// What test scripts see of the screens and the buttons they hold. Empty in a normal build.
 #ifdef JET2_TESTS
 #include "script.inc"
 #else

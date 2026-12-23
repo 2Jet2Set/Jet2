@@ -1,8 +1,5 @@
-/* Jet2: std::_Uninit_copy of the sound buffers' blocks (0x0016CFB0), which Jet2Decomp names in
-SoundBufferPlayback.cpp and does not define. The systems other than Windows link the game without the
-original's code around it: each block is copied as it is into the memory at dest, and the end of the
-copies is returned, as Dinkumware's does for a type with no constructor of its own.
-*/
+/* std::_Uninit_copy for the sound buffers' blocks (0x0016CFB0), missing outside Windows. Copies the blocks to dest
+and returns the end of the copies. */
 
 #include <new>
 #include "CSoundBuffer.hpp"

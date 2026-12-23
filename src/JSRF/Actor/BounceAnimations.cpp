@@ -1,17 +1,11 @@
-/* JSRF Decompilation: JSRF/Actor/BounceAnimations.cpp
-A separate object: functions of CBounceMachine call forward into it, and a function never lies below a callee of its own object.
-It opens with the four states of CPlayerPoint_MAYBE (0x000DF1F0-0x000DF2E0): they call nothing, so in CBounceMachine's object
-they would come out with its first functions, not behind its last.
-*/
-
 #include <string.h>
 #include "CBounceMachine.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
 
-// The animation functions by animation number (0x00217AB8)
 // Address: 0x00217AB8
+// Indexed by animationNumber
 BounceMachineState g_bounceAnimations[28] = {
 	&CBounceMachine::Stand, &CBounceMachine::Walk, &CBounceMachine::Animation2, &CBounceMachine::Animation3,
 	&CBounceMachine::Animation4, &CBounceMachine::Animation5, &CBounceMachine::Animation6, &CBounceMachine::Idle,
@@ -22,17 +16,15 @@ BounceMachineState g_bounceAnimations[28] = {
 	&CBounceMachine::Animation24, &CBounceMachine::Animation25, &CBounceMachine::Animation26, &CBounceMachine::Animation27
 };
 
-// The animations by animation (for the file's 33 first), that animation 22
-// takes in the place of each
 // Address: 0x00217B28
+// What animation 22 plays instead of each of the file's first 33 animations
 static int g_animationSubstitutes[33] = {
 	0, 1, 27, 27, 27, 27, 27, 0, 1, 27, 0, 27, 1, 27, 27, 27,
 	27, 27, 27, 27, 27, 27, 27, 0, 0, 27, 1, 1, 27, 27, 1, 27, 1
 };
 
 // Address: 0x000DF1F0
-// Status: matching
-// The first state of the object in CPlayerPoint_MAYBE: fades in.
+// State 0
 void CPlayerPoint_MAYBE::FadeIn() {
 	this->scale = this->scale + (1.0f / 30.0f) * g_step;
 	if (this->scale >= 1.0f) {
@@ -42,9 +34,7 @@ void CPlayerPoint_MAYBE::FadeIn() {
 }
 
 // Address: 0x000DF220
-// Status: matching
-// The second state: the point follows the player (13 above the player's
-// place) at 1.3889 per frame and stops there.
+// State 1: moves to 13 above the player at 1.3889 per frame
 void CPlayerPoint_MAYBE::MoveToPlayer() {
 	D3DVECTOR target = g_missionPlayer->playerPosition;
 	target.y = target.y + 13.0f;
@@ -59,15 +49,13 @@ void CPlayerPoint_MAYBE::MoveToPlayer() {
 }
 
 // Address: 0x000DF2C0
-// Status: matching
-// The third state: the point is at the player's place.
+// State 2
 void CPlayerPoint_MAYBE::StayAtPlayer() {
 	this->heading = g_missionPlayer->playerPosition;
 }
 
 // Address: 0x000DF2E0
-// Status: matching
-// The last state: fades out and deletes the object.
+// Last state: fades out and deletes itself
 void CPlayerPoint_MAYBE::FadeOut() {
 	this->scale = this->scale - (1.0f / 30.0f) * g_step;
 	if (this->scale <= 0.0f) {
@@ -78,10 +66,8 @@ void CPlayerPoint_MAYBE::FadeOut() {
 }
 
 // Address: 0x000DF320
-// Status: matching
-// Starts the animation state when it changes, runs it, and sets the poses: the
-// animation (blended with a second one and an overlay) into pose2, and pose2
-// blended into pose1.
+// Runs the animation state and sets the poses. The animation, blended with a second one and an overlay, goes into
+// pose2, which is blended into pose1.
 void CBounceMachine::UpdateAnimation() {
 	if (!(this->owner->flags & 0x100)) {
 		int animation = this->animationNumber;
@@ -107,9 +93,7 @@ void CBounceMachine::UpdateAnimation() {
 }
 
 // Address: 0x000DF450
-// Status: matching
-// Animation 0: stands (animation 19) and fades the blend out; moves on to
-// animation 1 when the owner has moved.
+// Animation 0: stands (file animation 19) and fades the blend out. Goes to animation 1 when the owner moves.
 void CBounceMachine::Stand() {
 	if (this->animPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, this->pose3, 0, this->pose1, 0.0f);
@@ -138,12 +122,7 @@ void CBounceMachine::Stand() {
 }
 
 // Address: 0x000DF570
-// Status: matching
-// Animation 1: walks (animation 32, with animation 12 blended in by the
-// speed); stops when the owner does. The speed is a dword copy in a stack slot
-// (as in the original). The blend is set before the frames: in the other order
-// VC7 schedules the frame stores and the multiplication ahead of the pointer
-// stores (as in WalkBlended ... Animation5).
+// Animation 1: walks (file animation 32, with 12 blended in by speed). Goes back to standing when the owner stops.
 void CBounceMachine::Walk() {
 	if (this->animPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, this->pose3, 0, this->pose1, 0.0f);
@@ -195,8 +174,6 @@ void CBounceMachine::Walk() {
 }
 
 // Address: 0x000DF7A0
-// Status: matching
-// Animation 6: plays the file's animation 4 once, then animation 7.
 void CBounceMachine::Animation6() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[4];
@@ -210,8 +187,7 @@ void CBounceMachine::Animation6() {
 }
 
 // Address: 0x000DF800
-// Status: matching
-// Animation 7: plays the file's animation 19, then repeats it or, once in ten, goes to animation 8.
+// Animation 7: loops file animation 19, with a one in ten chance of animation 8 after each loop
 void CBounceMachine::Idle() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[19];
@@ -230,8 +206,6 @@ void CBounceMachine::Idle() {
 }
 
 // Address: 0x000DF890
-// Status: matching
-// Animation 8: plays the file's animation 20 once, then animation 7.
 void CBounceMachine::Animation8() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[20];
@@ -245,8 +219,6 @@ void CBounceMachine::Animation8() {
 }
 
 // Address: 0x000DF8F0
-// Status: matching
-// Animation 9: plays the file's animation 24 once, then goes on to the next phase.
 void CBounceMachine::Animation9() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[24];
@@ -260,8 +232,6 @@ void CBounceMachine::Animation9() {
 }
 
 // Address: 0x000DF950
-// Status: matching
-// Animation 10: plays the file's animation 25 once, then goes on to the next phase.
 void CBounceMachine::Animation10() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[25];
@@ -275,8 +245,6 @@ void CBounceMachine::Animation10() {
 }
 
 // Address: 0x000DF9B0
-// Status: matching
-// Animation 11: plays the file's animation 26 once, then goes on to the next phase.
 void CBounceMachine::Animation11() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[26];
@@ -290,8 +258,6 @@ void CBounceMachine::Animation11() {
 }
 
 // Address: 0x000DFA10
-// Status: matching
-// Animation 12: plays the file's animation 7 once, then animation 0.
 void CBounceMachine::Animation12() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[7];
@@ -305,8 +271,6 @@ void CBounceMachine::Animation12() {
 }
 
 // Address: 0x000DFA70
-// Status: matching
-// Animation 13: plays the file's animation 21 once, then goes on to the next phase.
 void CBounceMachine::Animation13() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[21];
@@ -320,8 +284,6 @@ void CBounceMachine::Animation13() {
 }
 
 // Address: 0x000DFAD0
-// Status: matching
-// Animation 14: plays the file's animation 22 once, then goes on to the next phase.
 void CBounceMachine::Animation14() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[22];
@@ -335,8 +297,6 @@ void CBounceMachine::Animation14() {
 }
 
 // Address: 0x000DFB30
-// Status: matching
-// Animation 15: plays the file's animation 23 once, then goes on to the next phase.
 void CBounceMachine::Animation15() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[23];
@@ -350,8 +310,6 @@ void CBounceMachine::Animation15() {
 }
 
 // Address: 0x000DFB90
-// Status: matching
-// Animation 16: plays the file's animation 6 once, then animation 0.
 void CBounceMachine::Animation16() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[6];
@@ -365,8 +323,6 @@ void CBounceMachine::Animation16() {
 }
 
 // Address: 0x000DFBF0
-// Status: matching
-// Animation 17: plays the file's animation 28 once, then goes on to the next phase.
 void CBounceMachine::Animation17() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[28];
@@ -380,8 +336,6 @@ void CBounceMachine::Animation17() {
 }
 
 // Address: 0x000DFC50
-// Status: matching
-// Animation 18: plays the file's animation 29 once, then goes on to the next phase.
 void CBounceMachine::Animation18() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[29];
@@ -395,8 +349,6 @@ void CBounceMachine::Animation18() {
 }
 
 // Address: 0x000DFCB0
-// Status: matching
-// Animation 19: plays the file's animation 30 once, then goes on to the next phase.
 void CBounceMachine::Animation19() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[30];
@@ -410,8 +362,6 @@ void CBounceMachine::Animation19() {
 }
 
 // Address: 0x000DFD10
-// Status: matching
-// Animation 20: plays the file's animation 31 once, then goes on to the next phase.
 void CBounceMachine::Animation20() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[31];
@@ -425,8 +375,6 @@ void CBounceMachine::Animation20() {
 }
 
 // Address: 0x000DFD70
-// Status: matching
-// Animation 21: plays the file's animation 21 once, then animation 16.
 void CBounceMachine::Animation21() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[21];
@@ -440,9 +388,7 @@ void CBounceMachine::Animation21() {
 }
 
 // Address: 0x000DFDD0
-// Status: matching
-// Animation 22: looks for the animation in the file and takes the one that
-// g_animationSubstitutes lists for it, then plays it once and goes to animation 23.
+// Finds the current animation in the file, plays its entry from g_animationSubstitutes once and goes to animation 23
 void CBounceMachine::Animation22() {
 	if (this->animPhase == 0) {
 		for (UINT i = 0; i < 0x21; i++) {
@@ -461,8 +407,7 @@ void CBounceMachine::Animation22() {
 }
 
 // Address: 0x000DFE60
-// Status: matching
-// Animation 23: holds the last frame of the animation.
+// Animation 23
 void CBounceMachine::HoldLastFrame() {
 	if (this->animPhase == 0) {
 		this->frame = this->animation->frames - 1.0f;
@@ -471,9 +416,7 @@ void CBounceMachine::HoldLastFrame() {
 }
 
 // Address: 0x000DFEA0
-// Status: matching
-// Animation 24: plays the file's animation 10, then goes to animation 25 in
-// its second phase.
+// Plays file animation 10, then goes to animation 25 in phase 2
 void CBounceMachine::Animation24() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[10];
@@ -488,8 +431,6 @@ void CBounceMachine::Animation24() {
 }
 
 // Address: 0x000DFF00
-// Status: matching
-// Animation 25: plays the file's animation 11 once.
 void CBounceMachine::Animation25() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[11];
@@ -501,9 +442,7 @@ void CBounceMachine::Animation25() {
 }
 
 // Address: 0x000DFF50
-// Status: matching
-// Animation 26: plays the file's animation 8, then goes to animation 27 in
-// its second phase.
+// Plays file animation 8, then goes to animation 27 in phase 2
 void CBounceMachine::Animation26() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[8];
@@ -518,8 +457,6 @@ void CBounceMachine::Animation26() {
 }
 
 // Address: 0x000DFFB0
-// Status: matching
-// Animation 27: plays the file's animation 9 once.
 void CBounceMachine::Animation27() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[9];
@@ -531,9 +468,7 @@ void CBounceMachine::Animation27() {
 }
 
 // Address: 0x000E0000
-// Status: matching
-// The walk of animations 3 to 5: animation 32 with animation 12 blended in
-// by the speed (as in animation 1, the blend set before the frames).
+// Walk of animations 3 to 5: file animation 32 with 12 blended in by speed
 void CBounceMachine::WalkBlended() {
 	float speed = this->owner->speed;
 	this->animation = this->file->entries[32];
@@ -558,9 +493,7 @@ void CBounceMachine::WalkBlended() {
 }
 
 // Address: 0x000E00F0
-// Status: matching
-// Animation 3: stands (animation 19) or walks, with the overlay 14 on top (the
-// blend set before the frames, as in WalkBlended).
+// Stands (file animation 19) or walks, with overlay 14 on top
 void CBounceMachine::Animation3() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[14];
@@ -581,9 +514,7 @@ void CBounceMachine::Animation3() {
 }
 
 // Address: 0x000E01C0
-// Status: matching
-// Animation 4: like animation 3 with the overlay 16; when it stands, the
-// turn of the owner picks between animation 19 and 32.
+// Like animation 3 with overlay 16. When standing, the owner's turn picks between file animations 19 and 32.
 void CBounceMachine::Animation4() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[16];
@@ -608,9 +539,7 @@ void CBounceMachine::Animation4() {
 }
 
 // Address: 0x000E02C0
-// Status: matching
-// Animation 5: like animation 3 with the overlay 18; goes back to state 1
-// when the overlay ends.
+// Like animation 3 with overlay 18. Goes back to state 1 when the overlay ends.
 void CBounceMachine::Animation5() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[18];

@@ -1,28 +1,25 @@
-/* The functions of Jet2's MUSASHI/CollisionPlane.cpp that Smilebit wrote in SSE assembly, as C++ for the x64 build:
-   the same floating-point operations in the same order (SSE scalar, so each result is rounded to a float after every
-   operation, no fused products), rcpss and rsqrtss as the Pentium III's (piii.h), real pointers and types.
-   build.py puts each in place of Jet2's function of the same name (the planes, lines and segments are the structures
-   of CollisionPlane.hpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/CollisionPlane.cpp. Same float operations in the same order, so
+results match. */
 
 #include <math.h>
 #include <xmmintrin.h>
-#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
+#include "piii.h"
 
 // sqrtss
 static inline float CpSqrt(float x) { return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x))); }
 
-// (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2], as the assembly sums its three products
+// add order matters for rounding
 static inline float CpDot(const float * a, const float * b) {
 	return (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2];
 }
 
-// The squared length of the vector from b to a, summed x, y, z
+// Squared distance from b to a
 static inline float CpDistance2(const float * a, const float * b) {
 	float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
 	return (x * x + y * y) + z * z;
 }
 
-// Whether two spheres (x, y, z, radius) overlap; `out` (when not NULL) gets the squared distance of their centres
+// Whether two spheres (x, y, z, radius) overlap. out, if not NULL, gets the squared distance of their centres.
 BOOL __fastcall SpheresOverlap(float *out, float *sphereA, float *sphereB) {
 	float x = sphereA[0] - sphereB[0], y = sphereA[1] - sphereB[1], z = sphereA[2] - sphereB[2];
 	float radius = sphereA[3] + sphereB[3];
@@ -34,7 +31,7 @@ BOOL __fastcall SpheresOverlap(float *out, float *sphereA, float *sphereB) {
 	return !(distance2 > radius);
 }
 
-// Whether the point lies between the two ends of the segment (the dot product of the vectors to its ends is not positive)
+// Whether the point lies between the ends of the segment
 BOOL __fastcall IsPointBetween(float *segment, float *point) {
 	const SegmentRecord * s = (const SegmentRecord *)segment;
 	float a0 = s->start.x - point[0], a1 = s->start.y - point[1], a2 = s->start.z - point[2];
@@ -43,7 +40,7 @@ BOOL __fastcall IsPointBetween(float *segment, float *point) {
 	return !(dot > 0.0f);
 }
 
-// The distance from the point to the line (a point and a unit direction), and the nearest point of the line in `out`
+// Distance from the point to the line (a point and a unit direction). out gets the nearest point on the line.
 float __fastcall DistanceToLine(float *out, float *point, float *line) {
 	const PlaneLine * l = (const PlaneLine *)line;
 	float d0 = l->point.x - point[0], d1 = l->point.y - point[1], d2 = l->point.z - point[2];
@@ -63,7 +60,7 @@ float __fastcall DistanceToLine(float *out, float *point, float *line) {
 	return CpSqrt((x * x + y * y) + z * z);
 }
 
-// A segment from `start` to `end`: both ends and the unit direction (by rsqrtss, as the Pentium III's)
+// Segment from start to end: both ends and the unit direction
 void __cdecl MakeSegment(float *out, float *start, float *end) {
 	SegmentRecord * s = (SegmentRecord *)out;
 	float s0 = start[0], s1 = start[1], s2 = start[2];
@@ -81,10 +78,8 @@ void __cdecl MakeSegment(float *out, float *start, float *end) {
 	s->direction.z = d2 * r;
 }
 
-// Whether the point is inside the triangle, seen along one axis: i0 and i1 are the two axes kept, `normal` the
-// plane's normal along the third; the corners as seen from the point wind the way the normal says (the sign of
-// each cross term, tested as the original does: with a normal that is not negative every term must be >=, else
-// no term may be >)
+// Whether the point is in the triangle, seen along one axis. i0 and i1 are the other two axes, normal is the plane's
+// normal along the dropped one.
 static inline BOOL CpInTriangle(const TrianglePlane * t, const float * p, int i0, int i1, float normal) {
 	const float * a = (const float *)&t->point;
 	const float * b = t->cornerB;
@@ -113,7 +108,7 @@ BOOL __fastcall IsInTriangleXY(float *triangle, float *point) {
 	return CpInTriangle(t, point, 0, 1, t->normal.z);
 }
 
-// Picks the axis along which the plane's normal is largest, and tests there
+// Tests along the axis where the plane's normal is largest
 BOOL __fastcall IsInTriangle(float *triangle, float *point) {
 	const TrianglePlane * t = (const TrianglePlane *)triangle;
 	float x = fabsf(t->normal.x), y = fabsf(t->normal.y), z = fabsf(t->normal.z);
@@ -127,7 +122,7 @@ BOOL __fastcall IsInTriangle(float *triangle, float *point) {
 	return IsInTriangleXY(triangle, point);
 }
 
-// The distance from the point to the plane (always positive); `out` gets the nearest point of the plane
+// Distance from the point to the plane, always positive. out gets the nearest point on the plane.
 float __fastcall DistanceToPlane(float *out, float *point, float *plane) {
 	const CollisionPlane * p = (const CollisionPlane *)plane;
 	float n0 = p->normal.x, n1 = p->normal.y, n2 = p->normal.z;
@@ -141,8 +136,7 @@ float __fastcall DistanceToPlane(float *out, float *point, float *plane) {
 	return fabsf(distance);
 }
 
-// The plane through three points: the first point, the unit normal (cross product of the two edges, by rsqrtss as
-// the Pentium III's) and the distance term dot(point, normal)
+// Plane through three points: the first point, the unit normal and dot(point, normal)
 void __cdecl MakePlane(float *out, float *vertexA, float *vertexB, float *vertexC) {
 	CollisionPlane * plane = (CollisionPlane *)out;
 	float b0 = vertexB[0], b1 = vertexB[1], b2 = vertexB[2];
@@ -165,7 +159,7 @@ void __cdecl MakePlane(float *out, float *vertexA, float *vertexB, float *vertex
 	plane->distance = (a0 * nx + a1 * ny) + a2 * nz;
 }
 
-// A plane through three points that keeps the second and third, for IsInTriangle
+// Plane through three points that keeps the second and third for IsInTriangle
 void __cdecl MakeTriangle(float *plane, float *cornerA, float *cornerB, float *cornerC) {
 	TrianglePlane * t = (TrianglePlane *)plane;
 	t->cornerB = cornerB;
@@ -173,9 +167,8 @@ void __cdecl MakeTriangle(float *plane, float *cornerA, float *cornerB, float *c
 	MakePlane(plane, cornerA, cornerB, cornerC);
 }
 
-// The shortest distance between two lines (a point and a unit direction each), the nearest point of each in the
-// outputs (when not NULL); two lines that are nearly parallel (the dot product of their directions above
-// 1 - tolerance) take the foot of the first line's point on the second
+// Shortest distance between two lines. The outputs, if not NULL, get the nearest point on each. Nearly parallel lines
+// use the first line's point.
 float __cdecl DistanceBetweenLines(float *outPointA, float *outPointB, float *lineA, float *lineB) {
 	const PlaneLine * a = (const PlaneLine *)lineA;
 	const PlaneLine * b = (const PlaneLine *)lineB;
@@ -220,7 +213,7 @@ float __cdecl DistanceBetweenLines(float *outPointA, float *outPointB, float *li
 	return CpSqrt((x * x + y * y) + z * z);
 }
 
-// Where the line meets the plane, in `out`: FALSE (and nothing written) when the line is parallel to it
+// Where the line meets the plane. FALSE if they are parallel, and out is not written.
 BOOL __fastcall IntersectLinePlane(float *out, float *line, float *plane) {
 	const CollisionPlane * p = (const CollisionPlane *)plane;
 	const PlaneLine * l = (const PlaneLine *)line;
@@ -237,7 +230,7 @@ BOOL __fastcall IntersectLinePlane(float *out, float *line, float *plane) {
 	return TRUE;
 }
 
-// A line from `start` to `end`: the start and the unit direction
+// Line from start to end: the start and the unit direction
 void __cdecl MakeLine(float *out, float *start, float *end) {
 	PlaneLine * l = (PlaneLine *)out;
 	float s0 = start[0], s1 = start[1], s2 = start[2];
@@ -252,7 +245,7 @@ void __cdecl MakeLine(float *out, float *start, float *end) {
 	l->direction.z = d2 * r;
 }
 
-// Whether the directions of two lines (or normals of two planes) are parallel: |dot| >= 1 - tolerance
+// Whether two directions or normals are parallel: |dot| >= 1 - tolerance
 BOOL __fastcall AreParallel(float *a, float *b) {
 	const float * da = &((const PlaneLine *)a)->direction.x;
 	const float * db = &((const PlaneLine *)b)->direction.x;

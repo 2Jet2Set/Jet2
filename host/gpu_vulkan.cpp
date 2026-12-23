@@ -1,13 +1,12 @@
-// The graphics API on Vulkan 1.1+ (gpu.h): dynamic rendering, push descriptors, and the shaders device.cpp
-// writes in HLSL compiled to SPIR-V by Microsoft's DirectX Shader Compiler (dxc.cpp). Drivers without dynamic
-// rendering (many phones) use single-subpass render passes instead.
-// The window is SDL's, which loads the system's Vulkan and makes the surface.
+// Vulkan 1.1+ backend (gpu.h). Uses dynamic rendering and push descriptors. device.cpp's HLSL shaders are compiled to
+// SPIR-V by Microsoft's DirectX Shader Compiler (dxc.cpp). Drivers without dynamic rendering (many phones) use
+// single-subpass render passes instead. SDL loads Vulkan and creates the surface.
 //
-// One command buffer records a frame; the textures made during it are uploaded by a second one, submitted before it.
-// Every image but a depth buffer no shader reads stays in VK_IMAGE_LAYOUT_GENERAL, and a barrier over all memory goes between one target's draws and
-// whatever follows them (a copy, a clear, another target's draws): the frame has a few dozen of those at most.
+// Each frame is one command buffer, plus one submitted before it that uploads the frame's new textures. Images stay
+// in VK_IMAGE_LAYOUT_GENERAL, except depth buffers no shader reads. A full memory barrier separates one target's
+// draws from whatever follows, at most a few dozen per frame.
 #define VK_NO_PROTOTYPES
-#define VK_USE_PLATFORM_WIN32_KHR   // (for its full-screen extension, which only Windows' drivers have)
+#define VK_USE_PLATFORM_WIN32_KHR   // for its full-screen extension
 #include "gpu.h"
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL.h>
@@ -23,7 +22,7 @@
 
 void HostDecodeBlock(DWORD format, const uint8_t * block, uint32_t out[16]);   // host/textures.cpp
 #ifdef __ANDROID__
-std::atomic<bool> g_surfaceNew;   // the app came back to the front, with another surface (host/sdlwindow.cpp)
+std::atomic<bool> g_surfaceNew;   // the app is back in front with a new surface (host/sdlwindow.cpp)
 #endif
 
 namespace gpu {
@@ -54,7 +53,7 @@ namespace gpu {
 
 #define VK_DECLARE(name) static PFN_##name name;
 static PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
-static PFN_vkSetHdrMetadataEXT vkSetHdrMetadataEXT;   // VK_EXT_hdr_metadata's, null where the device has none
+static PFN_vkSetHdrMetadataEXT vkSetHdrMetadataEXT;   // null if the device lacks VK_EXT_hdr_metadata
 VK_GLOBAL(VK_DECLARE)
 VK_INSTANCE(VK_DECLARE)
 VK_DEVICE(VK_DECLARE)
@@ -63,17 +62,16 @@ namespace {
 
 const uint32_t FRAMES = 2;
 const VkFormat COLOUR_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;
-const VkFormat FLOAT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;       // HDR's colour targets
-const VkFormat HDR10_FORMAT = VK_FORMAT_A2B10G10R10_UNORM_PACK32;  // and its window's buffers
+const VkFormat FLOAT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
+const VkFormat HDR10_FORMAT = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
 
-// ---- memory -------------------------------------------------------------------------------------------------------
-// Images are suballocated from blocks of device memory (a driver allows only a few thousand allocations).
+// A driver allows only a few thousand allocations, so images share blocks
 
 struct Block {
 	VkDeviceMemory memory;
 	VkDeviceSize size;
 	uint32_t type;
-	std::map<VkDeviceSize, VkDeviceSize> free;   // offset: size
+	std::map<VkDeviceSize, VkDeviceSize> free;   // offset to size
 };
 
 struct Allocation {
@@ -85,21 +83,21 @@ struct Allocation {
 
 struct Texture {
 	VkImage image = VK_NULL_HANDLE;
-	VkImageView view = VK_NULL_HANDLE;        // sampled: 2D, 3D or cube, every level
+	VkImageView view = VK_NULL_HANDLE;        // sampled: every level
 	VkImageView attachment = VK_NULL_HANDLE;  // drawn to: the first level
 	Allocation memory;
 	VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
 	UINT width = 0, height = 0;
 	VkFormat format = VK_FORMAT_UNDEFINED;
 	bool depth = false;
-	VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;   // a depth buffer no shader reads: its own, which stays compressed
-	// a multisampled colour target's samples: attachment is their view and image their average (a depth buffer's own
-	// image has the samples)
+	VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;   // its own, still compressed, if no shader reads the depth
+	// A multisampled colour target's samples: attachment is their view, image their average. A depth buffer's own
+	// image has the samples.
 	VkImage msaa = VK_NULL_HANDLE;
 	Allocation msaaMemory;
 	uint8_t samples = 1;
-	bool dirty = false;   // the samples were drawn to since image was last made from them
-	uint8_t clear = 0;    // what the next pass on it clears as it begins: 1 colour, 2 depth, 4 stencil (dirty until then)
+	bool dirty = false;   // msaa was drawn to since the last resolve
+	uint8_t clear = 0;    // cleared by the next pass: 1 colour, 2 depth, 4 stencil
 	VkClearValue clearTo = {};
 };
 
@@ -108,13 +106,13 @@ struct Shader {
 	uint16_t attributes = 0;
 };
 
-// A part of the geometry pool's buffers (see Vulkan::Pool), or a buffer of its own.
+// Part of the pool (Vulkan::Pool), or a separate buffer
 struct Span {
 	VkBuffer buffer = VK_NULL_HANDLE;
-	VkDeviceMemory memory = VK_NULL_HANDLE;   // of a buffer of its own
+	VkDeviceMemory memory = VK_NULL_HANDLE;   // only for a separate buffer
 	VkDeviceSize offset = 0;
 	uint32_t handle = 0;
-	uint8_t size = 0;   // the log2 of its bytes; 0: the buffer is its own
+	uint8_t size = 0;   // log2 of its bytes, or 0 for a separate buffer
 };
 
 struct Geometry {
@@ -126,7 +124,7 @@ struct Geometry {
 
 namespace {
 
-struct Chunk {   // host-visible memory a frame streams vertices, indices, constants and uploads through
+struct Chunk {   // host-visible memory a frame streams its data through
 	VkBuffer buffer;
 	VkDeviceMemory memory;
 	BYTE * mapped;
@@ -143,7 +141,7 @@ struct Frame {
 	size_t chunk = 0;
 	std::vector<Texture *> released;
 	std::vector<Geometry *> releasedGeometry;
-	std::vector<VkDescriptorSet> sets;   // without push descriptors: its draws', kept and written again each frame
+	std::vector<VkDescriptorSet> sets;   // without push descriptors: reused each frame
 	size_t setsUsed = 0;
 };
 
@@ -164,27 +162,27 @@ class Vulkan : public Device {
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
 	VkSwapchainKHR swapchain = VK_NULL_HANDLE;
 	std::vector<VkImage> swapImages;
-	std::vector<VkSemaphore> rendered;   // a swapchain image's: its frame is drawn
+	std::vector<VkSemaphore> rendered;   // per swapchain image: its frame is drawn
 	VkExtent2D swapExtent = {};
 	VkFormat swapFormat = COLOUR_FORMAT;
 	VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	uint32_t swapIndex = 0;
-	bool needSwapchain = false;   // an acquire or present failed some other way than out of date: the swapchain is made again
-	bool acquired = false;   // a swapchain image is taken for this frame (EndFrame), for Present
+	bool needSwapchain = false;   // an acquire or present failed, but not as out of date
+	bool acquired = false;   // EndFrame acquired an image for Present
 	bool vsync = false;
 	bool wireframe = false, anisotropy = false;
-	bool pushes = true;      // VK_KHR_push_descriptor; some phones' drivers have none, and a draw's are in a set (DescriptorSet)
-	bool blocks4x4 = true;   // the GPU reads BC textures; many of the phones' do not, and are given them decoded (CreateTexture)
+	bool pushes = true;      // some phones lack VK_KHR_push_descriptor and use descriptor sets
+	bool blocks4x4 = true;   // many phones can't read BC, so it's decoded (CreateTexture)
 	uint32_t instanceVersion = 0;
-	bool dynamicRendering = true;   // Vulkan 1.3's or VK_KHR_dynamic_rendering; without it, render passes (Render)
-	std::unordered_map<uint32_t, VkRenderPass> renderPasses;   // by PipelineKey's targets
-	std::map<std::pair<VkImageView, VkImageView>, VkFramebuffer> framebuffers;   // by the colour's and the depth's attachment
+	bool dynamicRendering = true;   // Vulkan 1.3 or VK_KHR_dynamic_rendering, else render passes
+	std::unordered_map<uint32_t, VkRenderPass> renderPasses;   // keyed by PipelineKey's targets
+	std::map<std::pair<VkImageView, VkImageView>, VkFramebuffer> framebuffers;   // keyed by colour and depth attachment
 	bool surfaceCapabilities2 = false, fullScreenExclusive = false;
-	bool colourSpaces = false;            // the instance has VK_EXT_swapchain_colorspace: HDR10 can be asked for
-	bool hdrWanted = false, hdr = false;  // SetHdr: asked for, and what the swapchain is
-	float metaPeak = 0, metaAverage = 0;  // SetHdrMetadata's, sent again when the swapchain is made again
+	bool colourSpaces = false;            // VK_EXT_swapchain_colorspace: HDR10 can be requested
+	bool hdrWanted = false, hdr = false;  // what SetHdr asked for, and what we got
+	float metaPeak = 0, metaAverage = 0;  // SetHdrMetadata's, resent with a new swapchain
 	UINT outputWidth = 0, outputHeight = 0;
-	bool windowSized = false;   // the surface has no size of its own: the swapchain's is the window's (CreateSwapchain)
+	bool windowSized = false;   // the surface leaves its size to us (CreateSwapchain)
 	SDL_Window * window = nullptr;
 	VkFormat depthFormat = VK_FORMAT_D24_UNORM_S8_UINT;
 
@@ -194,7 +192,7 @@ class Vulkan : public Device {
 	struct PipelineKey {
 		Shader * vs, * ps;
 		State state;
-		uint32_t targets;   // 1 with a depth buffer, 32 one no shader reads, the samples from bit 8, the colour's format from bit 16
+		uint32_t targets;   // 1 has depth, 32 no shader reads it, samples from bit 8, colour format from bit 16
 		bool operator==(const PipelineKey & o) const { return !memcmp(this, &o, sizeof *this); }
 	};
 	struct PipelineKeyHash {
@@ -213,55 +211,50 @@ class Vulkan : public Device {
 	VkPipeline lastPipeline = VK_NULL_HANDLE;
 	std::unordered_map<std::string, VkSampler> samplers;
 
-	// Geometry kept (CreateGeometry) is in a pool: buffers of 4 MB handed out in blocks of a power of two bytes, 256 at
-	// least; what is larger than a megabyte has a buffer of its own. A block let go is free once the frames that may
-	// draw from it are done, and is then the next of its size asked for. The draws of a buffer differ by their offsets
-	// only, so it stays bound from one to the next.
+	// CreateGeometry's buffers: 4 MB each, split into power-of-two blocks of at least 256 bytes. Anything over 1 MB
+	// gets a separate buffer. A block is free once the frames that may draw from it are done. Draws from one buffer
+	// differ only by offset, so it stays bound.
 	struct Pool {
 		std::vector<VkBuffer> pages;
 		uint32_t used = PAGE;
-		std::vector<uint32_t> free[21];   // by the log2 of the size: page << 14 | offset / 256
+		std::vector<uint32_t> free[21];   // by log2 of the size: page << 14 | offset / 256
 		static const uint32_t PAGE = 4 << 20;
 	} pool;
 
-	// What the command buffer being recorded has, so that a draw sets only what differs from the one before; all is
-	// forgotten when the next is begun.
+	// What's bound on the current command buffer, to set only what changed
 	struct Bound {
 		VkDescriptorBufferInfo constants[2];
 		VkImageView views[4];
 		VkSampler samplers[4];      // bound
-		Sampler samplerOf[4];       // the state last looked up for the stage, and what it gave
+		Sampler samplerOf[4];       // the stage's last state, and its sampler
 		VkSampler samplerFor[4];
-		bool pushed;        // every binding was given once
-		bool dynamic;       // the viewport and the other dynamic states were
+		bool pushed;        // every binding was set once
+		bool dynamic;       // the viewport and other dynamic states were set
 		VkViewport viewport;
 		VkRect2D scissor;
 		float blendFactor[4];
 		uint32_t stencilRef;
 		VkBuffer vertexBuffer, indexBuffer;
 		VkIndexType indexType;
-		uint32_t vertexConstantBytes, pixelConstantBytes;   // of the last sent, 0 for none
-		const void * vertexAt, * pixelAt;   // the last draw's constants, when they stay there (Draw::kept)
+		uint32_t vertexConstantBytes, pixelConstantBytes;   // bytes last sent, 0 for none
+		const void * vertexAt, * pixelAt;   // the last draw's constants (Draw::kept)
 	} bound = {};
 	alignas(16) BYTE lastVertexConstants[4096], lastPixelConstants[1024];
-	VkSampler anySampler = VK_NULL_HANDLE;   // for a stage without a texture
+	VkSampler anySampler = VK_NULL_HANDLE;   // for stages without a texture
 	unsigned newPipelines = 0;
 	double cacheSaved = 0;
 	SRWLOCK memoryLock = SRWLOCK_INIT;
 	std::vector<Block *> blocks;
-	Texture * blank = nullptr;   // what an empty texture slot reads
+	Texture * blank = nullptr;   // read by empty texture slots
 
 	Frame frames[FRAMES];
 	uint32_t frameIndex = 0;
 	Frame & frame() { return frames[frameIndex]; }
 
-	// the recording
 	VkCommandBuffer cb = VK_NULL_HANDLE;
 	Texture * renderColour = nullptr, * renderDepth = nullptr;
 	bool rendering = false, written = false;   // written: commands since the last barrier wrote memory
 	VkPipeline boundPipeline = VK_NULL_HANDLE;
-
-	// ---- setup ----------------------------------------------------------------------------------------------------
 
 	bool Fail(const char * what, VkResult r = VK_SUCCESS) {
 		HostLog("vulkan: %s (%d)", what, (int)r);
@@ -279,7 +272,7 @@ class Vulkan : public Device {
 	}
 
 	bool CreateInstance() {
-		if (!SDL_Vulkan_LoadLibrary(nullptr)) return Fail("no Vulkan library (the graphics driver has no Vulkan)");
+		if (!SDL_Vulkan_LoadLibrary(nullptr)) return Fail("no Vulkan library (the graphics driver doesn't support Vulkan)");
 		vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
 		if (!vkGetInstanceProcAddr) return Fail("no vkGetInstanceProcAddr");
 #define VK_LOAD_GLOBAL(name) name = (PFN_##name)vkGetInstanceProcAddr(nullptr, #name);
@@ -290,17 +283,17 @@ class Vulkan : public Device {
 		VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
 		app.pApplicationName = "Jet2";
 		app.apiVersion = instanceVersion = std::min<uint32_t>(version, VK_API_VERSION_1_3);
-		// those a surface of SDL's window needs: VK_KHR_surface and the one of the system's windows
+		// the extensions SDL's surface needs: VK_KHR_surface and the platform's
 		Uint32 needed = 0;
 		const char * const * names = SDL_Vulkan_GetInstanceExtensions(&needed);
-		if (!names) return Fail("SDL names no surface extensions");
+		if (!names) return Fail("SDL returned no surface extensions");
 		std::vector<const char *> extensions(names, names + needed);
 		surfaceCapabilities2 = HasInstanceExtension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
 		if (surfaceCapabilities2) extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
 		colourSpaces = HasInstanceExtension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 		if (colourSpaces) extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 		VkInstanceCreateInfo info = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
-		// MoltenVK (macOS) is a portability driver: the loader lists it only to an instance that asks for those
+		// the loader hides portability drivers (MoltenVK) unless asked for them
 		if (HasInstanceExtension(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
 			extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
 			info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
@@ -308,7 +301,7 @@ class Vulkan : public Device {
 		info.pApplicationInfo = &app;
 		info.enabledExtensionCount = (uint32_t)extensions.size();
 		info.ppEnabledExtensionNames = extensions.data();
-		// JSRF_VKDEBUG=1: the validation layer, where one is installed (the Vulkan SDK's)
+		// JSRF_VKDEBUG=1: the validation layer, if installed (Vulkan SDK)
 		const char * layer = "VK_LAYER_KHRONOS_validation";
 		if (getenv("JSRF_VKDEBUG") && atoi(getenv("JSRF_VKDEBUG"))) {
 			info.enabledLayerCount = 1;
@@ -367,13 +360,13 @@ class Vulkan : public Device {
 				break;
 			}
 		}
-		if (!physical) return Fail("no GPU with Vulkan 1.1 and a queue that draws to the window");
+		if (!physical) return Fail("no GPU supports Vulkan 1.1 and can present to the window");
 		vkGetPhysicalDeviceProperties(physical, &properties);
 		vkGetPhysicalDeviceMemoryProperties(physical, &memoryProperties);
 		fullScreenExclusive = surfaceCapabilities2 && HasExtension(physical, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
 		VkPhysicalDeviceFeatures available;
 		vkGetPhysicalDeviceFeatures(physical, &available);
-		// dynamic rendering: Vulkan 1.3's, else VK_KHR_dynamic_rendering's, else render passes (a test of them: JSRF_NODYNAMIC)
+		// Vulkan 1.3's, the extension's, or render passes (JSRF_NODYNAMIC forces them, for tests)
 		static const bool passes = getenv("JSRF_NODYNAMIC") && atoi(getenv("JSRF_NODYNAMIC"));
 		bool core13 = properties.apiVersion >= VK_API_VERSION_1_3 && instanceVersion >= VK_API_VERSION_1_3;
 		bool dynamicExtension = !core13 && HasExtension(physical, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
@@ -384,8 +377,8 @@ class Vulkan : public Device {
 		else if (dynamicExtension) query.pNext = &availableDynamic;
 		vkGetPhysicalDeviceFeatures2(physical, &query);
 		dynamicRendering = !passes && (core13 ? available13.dynamicRendering : availableDynamic.dynamicRendering);
-		if (!dynamicRendering) HostLog("vulkan: render passes, not dynamic rendering%s", passes ? " (JSRF_NODYNAMIC)" : "");
-		static const bool decoded = getenv("JSRF_NOBC") && atoi(getenv("JSRF_NOBC"));   // (a test of the decoding)
+		if (!dynamicRendering) HostLog("vulkan: using render passes instead of dynamic rendering%s", passes ? " (JSRF_NODYNAMIC)" : "");
+		static const bool decoded = getenv("JSRF_NOBC") && atoi(getenv("JSRF_NOBC"));   // for tests
 		blocks4x4 = available.textureCompressionBC && !decoded;
 		if (!blocks4x4) HostLog("vulkan: BC textures are decoded: %s", decoded ? "JSRF_NOBC" : "the GPU has none");
 		VkPhysicalDeviceFeatures features = {};
@@ -402,12 +395,12 @@ class Vulkan : public Device {
 		qi.queueCount = 1;
 		qi.pQueuePriorities = &priority;
 		std::vector<const char *> extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
-		static const bool sets = getenv("JSRF_NOPUSH") && atoi(getenv("JSRF_NOPUSH"));   // (a test of the sets)
+		static const bool sets = getenv("JSRF_NOPUSH") && atoi(getenv("JSRF_NOPUSH"));   // for tests
 		pushes = HasExtension(physical, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) && !sets;
 		if (pushes) extensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
-		else HostLog("vulkan: descriptor sets, not push descriptors");
+		else HostLog("vulkan: using descriptor sets instead of push descriptors");
 		if (fullScreenExclusive) extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
-		// a portability driver's device must be told the program knows it is one (VK_KHR_portability_subset)
+		// portability drivers require it
 		if (HasExtension(physical, "VK_KHR_portability_subset")) extensions.push_back("VK_KHR_portability_subset");
 		bool hdrMetadata = HasExtension(physical, VK_EXT_HDR_METADATA_EXTENSION_NAME);
 		if (hdrMetadata) extensions.push_back(VK_EXT_HDR_METADATA_EXTENSION_NAME);
@@ -423,7 +416,7 @@ class Vulkan : public Device {
 		if (r != VK_SUCCESS) return Fail("vkCreateDevice", r);
 #define VK_LOAD_DEVICE(name) name = (PFN_##name)vkGetDeviceProcAddr(device, #name);
 		VK_DEVICE(VK_LOAD_DEVICE)
-		if (dynamicRendering && !core13) {   // the extension's names for the same commands
+		if (dynamicRendering && !core13) {   // same commands under the extension's names
 			vkCmdBeginRendering = (PFN_vkCmdBeginRendering)vkGetDeviceProcAddr(device, "vkCmdBeginRenderingKHR");
 			vkCmdEndRendering = (PFN_vkCmdEndRendering)vkGetDeviceProcAddr(device, "vkCmdEndRenderingKHR");
 		}
@@ -432,8 +425,7 @@ class Vulkan : public Device {
 		VkFormatProperties fp;
 		vkGetPhysicalDeviceFormatProperties(physical, VK_FORMAT_D24_UNORM_S8_UINT, &fp);
 		if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) depthFormat = VK_FORMAT_D32_SFLOAT_S8_UINT;
-		// the driver's version is the vendor's own packing: NVIDIA's 10.8.8.6 bits, Intel's on Windows 18.14, the
-		// others Vulkan's own
+		// packed per vendor: NVIDIA 10.8.8.6 bits, Intel on Windows 18.14, the rest as Vulkan does
 		uint32_t v = properties.driverVersion;
 		char driver[32];
 		if (properties.vendorID == 0x10DE) snprintf(driver, sizeof driver, "%u.%u", v >> 22, (v >> 14) & 0xFF);
@@ -447,8 +439,7 @@ class Vulkan : public Device {
 		return true;
 	}
 
-	// HDR10's static metadata (SetHdrMetadata) for the swapchain: BT.2020's primaries, the white D65, the darkest 0.0001
-	// nits. Nothing is sent while the swapchain is not HDR10, or where the device has no VK_EXT_hdr_metadata.
+	// HDR10 metadata (SetHdrMetadata): BT.2020 primaries, D65 white, 0.0001 nit black
 	void SendHdrMetadata() {
 		if (!vkSetHdrMetadataEXT || !hdr || !swapchain || metaPeak <= 0) return;
 		VkHdrMetadataEXT data = { VK_STRUCTURE_TYPE_HDR_METADATA_EXT };
@@ -464,8 +455,8 @@ class Vulkan : public Device {
 	}
 
 #ifdef __ANDROID__
-	// The app's window has another surface each time the app comes to the front again: the old one is gone with what was
-	// made for it. (The device's work is done: every caller of CreateSwapchain waits for it.)
+	// The app gets a new surface whenever it returns to the front, so replace the old one and everything made for it.
+	// Callers of CreateSwapchain wait for the device first.
 	bool RemakeSurface() {
 		if (swapchain) vkDestroySwapchainKHR(device, swapchain, nullptr);
 		swapchain = VK_NULL_HANDLE;
@@ -490,8 +481,8 @@ class Vulkan : public Device {
 		VkExtent2D extent = caps.currentExtent;
 		windowSized = extent.width == 0xFFFFFFFF;
 		if (windowSized) extent = { outputWidth, outputHeight };
-		// a surface that leaves its size to the swapchain (Wayland's does): the window's, in pixels. Nothing tells when
-		// that changes: Present looks at it again each frame.
+		// Wayland leaves the size to the swapchain, so use the window's, in pixels. There's no resize event, so
+		// Present checks it each frame.
 		int windowWidth = 0, windowHeight = 0;
 		if (windowSized && SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight) && windowWidth > 0 && windowHeight > 0)
 			extent = { (uint32_t)windowWidth, (uint32_t)windowHeight };
@@ -507,7 +498,7 @@ class Vulkan : public Device {
 		VkSurfaceFormatKHR format = formats[0];
 		for (auto & f : formats)
 			if (f.format == COLOUR_FORMAT && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) format = f;
-		// HDR: 10 bits a colour with the PQ curve and BT.2020's colours (HDR10), where the display shows it
+		// HDR10: 10 bits a colour, PQ curve, BT.2020
 		hdr = false;
 		if (hdrWanted && colourSpaces)
 			for (auto & f : formats)
@@ -521,7 +512,7 @@ class Vulkan : public Device {
 		vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &count, nullptr);
 		std::vector<VkPresentModeKHR> modes(count);
 		vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &count, modes.data());
-		// frames leave when they are done, tearing the picture: the game paces them itself; with vsync, at a refresh
+		// without vsync, show frames as soon as they're done, since the game paces itself
 		presentMode = VK_PRESENT_MODE_FIFO_KHR;
 		if (!vsync) {
 			for (auto m : modes) if (m == VK_PRESENT_MODE_MAILBOX_KHR) presentMode = m;
@@ -532,7 +523,7 @@ class Vulkan : public Device {
 		fullScreen.fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
 		if (fullScreenExclusive) info.pNext = &fullScreen;
 		info.surface = surface;
-		// three: with two, a frame a little late for the display's refresh waits for the whole next one (30 a second)
+		// with two, a slightly late frame waits a whole extra refresh (30 fps)
 		info.minImageCount = std::max(caps.minImageCount, 3u);
 		if (caps.maxImageCount) info.minImageCount = std::min(info.minImageCount, caps.maxImageCount);
 		info.imageFormat = format.format;
@@ -544,7 +535,7 @@ class Vulkan : public Device {
 		info.preTransform = caps.currentTransform;
 		info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 #ifdef __ANDROID__
-		// the screen is a portrait one turned on its side: the system turns the picture (the game draws it upright)
+		// a portrait screen on its side: let the system rotate the picture
 		if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) info.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
 		if (!(caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)) info.compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
 #endif
@@ -649,8 +640,6 @@ class Vulkan : public Device {
 		return true;
 	}
 
-	// ---- memory -----------------------------------------------------------------------------------------------------
-
 	uint32_t MemoryType(uint32_t bits, VkMemoryPropertyFlags wanted) {
 		for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; i++)
 			if ((bits & (1u << i)) && (memoryProperties.memoryTypes[i].propertyFlags & wanted) == wanted) return i;
@@ -731,7 +720,6 @@ class Vulkan : public Device {
 		a.block = nullptr;
 	}
 
-	// Room in this frame's host-visible memory.
 	Slice Stream(VkDeviceSize bytes, VkDeviceSize alignment) {
 		Frame & f = frame();
 		for (;;) {
@@ -768,8 +756,6 @@ class Vulkan : public Device {
 		}
 	}
 
-	// ---- recording --------------------------------------------------------------------------------------------------
-
 	void Barrier(VkCommandBuffer commands) {
 		VkMemoryBarrier b = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 		b.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
@@ -778,7 +764,7 @@ class Vulkan : public Device {
 		                     0, nullptr);
 	}
 
-	// Outside a target's draws, after what came before is done.
+	// Ends the target's draws and waits for what they wrote
 	void Outside() {
 		if (rendering) {
 			if (dynamicRendering) vkCmdEndRendering(cb);
@@ -789,9 +775,8 @@ class Vulkan : public Device {
 		written = false;
 	}
 
-	// targets is a PipelineKey's targets (bit 0 depth, samples at bit 8, colour format at bit 16). Load/store
-	// everything in GENERAL layout, like the dynamic rendering path.
-	// loads: 1 the colour is cleared, 2 not needed; 4 the depth cleared, 8 the stencil
+	// targets is PipelineKey's. Keeps everything in GENERAL layout, like the dynamic rendering path. loads: 1 colour
+	// cleared, 2 colour not needed, 4 depth cleared, 8 stencil cleared
 	VkRenderPass RenderPassFor(uint32_t targets, uint32_t loads = 0) {
 		targets |= loads << 1;
 		VkRenderPass & pass = renderPasses[targets];
@@ -838,7 +823,7 @@ class Vulkan : public Device {
 		return pass;
 	}
 
-	// The framebuffer of a colour target and maybe a depth buffer, made once and let go with either (Destroy).
+	// Cached until either texture is destroyed (Destroy)
 	VkFramebuffer FramebufferFor(Texture * colour, Texture * depth) {
 		VkFramebuffer & framebuffer = framebuffers[{ colour->attachment, depth ? depth->attachment : VK_NULL_HANDLE }];
 		if (framebuffer) return framebuffer;
@@ -928,8 +913,8 @@ class Vulkan : public Device {
 		return f.uploads;
 	}
 
-	VkQueryPool times = VK_NULL_HANDLE;   // when each frame's commands began and ended
-	float tick = 0, gpuTime = 0;          // ns a count
+	VkQueryPool times = VK_NULL_HANDLE;   // start and end of each frame's commands
+	float tick = 0, gpuTime = 0;          // tick: ns per count
 	float GpuTime() override { return gpuTime; }
 
 	void BeginCommands() {
@@ -946,7 +931,7 @@ class Vulkan : public Device {
 		vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, times, frameIndex * 2);
 	}
 
-	// Sends what is recorded: the uploads, then the frame's commands. wait: a semaphore for the commands to wait on.
+	// Submits the uploads, then the frame's commands, which wait on `wait`
 	void SubmitCommands(VkSemaphore wait, VkSemaphore signal) {
 		Outside();
 		Frame & f = frame();
@@ -980,7 +965,7 @@ class Vulkan : public Device {
 		if (r != VK_SUCCESS) HostFatal("vulkan: vkQueueSubmit failed (%d)", (int)r);
 	}
 
-	// Waits for the frame's commands, then starts it again: its memory and what it let go are free.
+	// Waits for the frame's commands, then reuses it
 	void Restart(bool resetStream) {
 		Frame & f = frame();
 		vkWaitForFences(device, 1, &f.fence, VK_TRUE, UINT64_MAX);
@@ -1051,7 +1036,7 @@ class Vulkan : public Device {
 		return true;
 	}
 
-	// Data into a block's buffer: copied there by the frame's uploads, before its draws.
+	// Copies data into the pool with the frame's uploads, before its draws
 	void Upload(VkBuffer buffer, VkDeviceSize offset, const void * data, VkDeviceSize bytes) {
 		Slice staged = Stream(bytes, 4);
 		memcpy(staged.data, data, bytes);
@@ -1070,7 +1055,7 @@ class Vulkan : public Device {
 	}
 
 	void Destroy(Texture * t) {
-		for (auto i = framebuffers.begin(); i != framebuffers.end();) {   // (its frame is done: Release)
+		for (auto i = framebuffers.begin(); i != framebuffers.end();) {
 			if (t->attachment && (i->first.first == t->attachment || i->first.second == t->attachment)) {
 				vkDestroyFramebuffer(device, i->second, nullptr);
 				i = framebuffers.erase(i);
@@ -1087,8 +1072,7 @@ class Vulkan : public Device {
 		delete t;
 	}
 
-	// The average of a multisampled target's samples, for what reads it.
-	// What reads a target calls it: clears what waits to be, and averages its samples
+	// Call before reading a target: does its pending clear and averages its samples
 	void Resolve(Texture * t) {
 		if (!t->dirty) return;
 		Outside();
@@ -1132,7 +1116,7 @@ class Vulkan : public Device {
 		info.maxAnisotropy = std::min((float)std::max<int>(s.maxAnisotropy, 1), properties.limits.maxSamplerAnisotropy);
 		info.minLod = 0;
 		info.maxLod = s.maxLod;
-		// Vulkan's borders are black, clear or white: the nearest
+		// pick the nearest of Vulkan's borders: black, clear or white
 		float luminance = (s.border[0] + s.border[1] + s.border[2]) / 3;
 		info.borderColor = s.border[3] < 0.5f ? VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK
 		                 : luminance < 0.5f ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK : VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
@@ -1147,7 +1131,7 @@ class Vulkan : public Device {
 		k.ps = r.pixelShader;
 		k.state = r.state;
 		k.targets = TargetsOf(r.colour, r.depth);
-		// most draws are of the pipeline of the draw before
+		// usually the same as the last draw's
 		if (lastPipeline && k == lastPipelineKey) return lastPipeline;
 		VkPipeline & pipeline = pipelines[k];
 		if (pipeline) {
@@ -1168,7 +1152,7 @@ class Vulkan : public Device {
 		uint32_t count = 0;
 		for (int i = 0; i < 16; i++)
 			if (r.vertexShader->attributes & (1 << i)) {
-				// DXC assigns locations densely in declaration order; the vertex data uses the same packed order.
+				// DXC assigns locations densely in declaration order, and the vertex data is packed the same way
 				attributes[count] = { count, 0, VK_FORMAT_R32G32B32A32_SFLOAT, count * 16 };
 				count++;
 			}
@@ -1246,7 +1230,7 @@ class Vulkan : public Device {
 		info.pColorBlendState = &blend;
 		info.pDynamicState = &dynamic;
 		info.layout = pipelineLayout;
-		if (!dynamicRendering) {   // (any render pass of the same targets is compatible with it)
+		if (!dynamicRendering) {   // compatible with any render pass of the same targets
 			info.pNext = nullptr;
 			info.renderPass = RenderPassFor(k.targets);
 			info.subpass = 0;
@@ -1287,12 +1271,12 @@ public:
 
 	const char * Name() override { return "Vulkan"; }
 
-	// A BC texture for a GPU that reads none: every level of it as plain colours.
+	// A BC texture as plain colours, for GPUs that can't read BC
 	Texture * CreateDecoded(const TextureDesc & d, const SubData * initial) {
 		TextureDesc plain = d;
 		plain.format = FORMAT_BGRA8;
 		if (!initial) return CreateTexture(plain, nullptr);
-		const DWORD format = d.format == FORMAT_BC1 ? 0x0C : d.format == FORMAT_BC2 ? 0x0E : 0x0F;   // the Xbox's numbers
+		const DWORD format = d.format == FORMAT_BC1 ? 0x0C : d.format == FORMAT_BC2 ? 0x0E : 0x0F;   // the Xbox's format numbers
 		const UINT blockBytes = d.format == FORMAT_BC1 ? 8 : 16;
 		uint32_t levels = d.generateMips ? 1 : d.levels, count = (d.kind == KIND_CUBE ? 6 : 1) * levels;
 		std::vector<std::vector<uint32_t>> pixels(count);
@@ -1397,7 +1381,7 @@ public:
 			}
 		}
 
-		// into the general layout, filled from the data (uploads, before the frame's commands)
+		// fill it in the uploads, before the frame's commands
 		VkCommandBuffer up = Uploads();
 		VkImageMemoryBarrier b = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
 		b.srcAccessMask = 0;
@@ -1517,9 +1501,9 @@ public:
 			to->dirty = true;
 		} else {
 			if (to->msaa) {
-				// its samples keep what they had: only what reads it sees the copy, until it is drawn to again
+				// the samples keep their old contents until the target is drawn to again
 				static bool logged;
-				if (!logged) logged = true, HostLog("vulkan: copy of a plain picture into a multisampled target");
+				if (!logged) logged = true, HostLog("vulkan: can't copy a single-sample image into a multisampled target");
 			}
 			vkCmdCopyImage(cb, from->image, VK_IMAGE_LAYOUT_GENERAL, to->image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
 		}
@@ -1540,7 +1524,7 @@ public:
 		Outside();
 		width = texture->width;
 		height = texture->height;
-		UINT bytes = texture->format == FLOAT_FORMAT ? 8 : 4;   // a pixel
+		UINT bytes = texture->format == FLOAT_FORMAT ? 8 : 4;
 		Slice slice = Stream((VkDeviceSize)width * height * bytes, 16);
 		VkBufferImageCopy c = {};
 		c.bufferOffset = slice.offset;
@@ -1584,7 +1568,7 @@ public:
 			fclose(f);
 		}
 		if (code.empty()) {
-			code = dxc::Spirv(stage, source, true);   // (y flipped as D3D's clip space)
+			code = dxc::Spirv(stage, source, true);   // flip y to match D3D's clip space
 			if (code.empty()) return nullptr;
 			if (FILE * f = _wfopen(cached.c_str(), L"wb")) {
 				fwrite(code.data(), 4, code.size(), f);
@@ -1626,7 +1610,7 @@ public:
 		g->firstIndex = (uint32_t)(g->indices.offset / (wide ? 4 : 2));
 		VkDeviceSize vertexBytes = (VkDeviceSize)vertexCount * stride;
 		if (vertexBytes) {
-			// the vertices at a multiple of their size from the buffer's start, so that its draws name them by number
+			// aligned to the stride, so draws can address vertices by number
 			if (!AllocateBlock(vertexBytes + stride, g->vertices)) {
 				FreeBlock(g->indices);
 				delete g;
@@ -1643,10 +1627,10 @@ public:
 		if (g) frame().releasedGeometry.push_back(g);
 	}
 
-	// A set of this frame's with everything the draw has bound (b), for a device without push descriptors.
+	// For devices without push descriptors
 	VkDescriptorSet DescriptorSet(const Bound & b) {
 		Frame & f = frame();
-		if (f.setsUsed == f.sets.size()) {   // more than any frame before had: another pool, and all of its sets
+		if (f.setsUsed == f.sets.size()) {   // out of sets: add another pool
 			const uint32_t SETS = 512;
 			VkDescriptorPoolSize sizes[] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, SETS * 2 }, { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS * 4 },
 			                                 { VK_DESCRIPTOR_TYPE_SAMPLER, SETS * 4 } };
@@ -1704,7 +1688,7 @@ public:
 		VkWriteDescriptorSet writes[10];
 		VkDescriptorImageInfo images[4], states[4];
 		uint32_t writeCount = 0;
-		// Each register maps to its own one-element Vulkan binding. Descriptor writes cannot run across bindings.
+		// Each register maps to a separate one-element Vulkan binding. Descriptor writes can't run across bindings.
 		auto write = [&](uint32_t binding, VkDescriptorType type) -> VkWriteDescriptorSet & {
 			VkWriteDescriptorSet & w = writes[writeCount++];
 			w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
@@ -1714,7 +1698,7 @@ public:
 			return w;
 		};
 
-		// the constants: those that differ from the last draw's
+		// only constants that changed
 		VkDeviceSize alignment = properties.limits.minUniformBufferOffsetAlignment;
 		bool vertexNew = !b.pushed || (!(r.kept && r.vertexConstants == b.vertexAt) &&
 		                 (r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants || memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes)));
@@ -1745,7 +1729,7 @@ public:
 				images[i] = { VK_NULL_HANDLE, view, VK_IMAGE_LAYOUT_GENERAL };
 				write(2 + i, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE).pImageInfo = &images[i];
 			}
-			// a stage without a texture keeps the sampler it has
+			// a stage without a texture keeps its sampler
 			VkSampler sampler = b.samplers[i];
 			if (r.textures[i]) {
 				if (!b.samplerFor[i] || memcmp(&r.samplers[i], &b.samplerOf[i], sizeof(Sampler))) {
@@ -1768,7 +1752,6 @@ public:
 			}
 		}
 
-		// the vertices and indices: kept, or sent with the draw
 		VkBuffer vertexBuffer = VK_NULL_HANDLE, indexBuffer;
 		VkIndexType indexType;
 		uint32_t indexCount, firstIndex;
@@ -1788,7 +1771,7 @@ public:
 			indexCount = r.indexCount;
 			firstIndex = (uint32_t)(indices.offset / 4);
 			if (r.vertices && r.stride) {
-				// at a multiple of their size, so that they are named by number
+				// aligned to the stride, to address them by number
 				Slice vertices = Stream((VkDeviceSize)r.vertexCount * r.stride, r.stride);
 				memcpy(vertices.data, r.vertices, (size_t)r.vertexCount * r.stride);
 				vertexBuffer = vertices.buffer;
@@ -1844,7 +1827,7 @@ public:
 		Outside();
 		acquired = false;
 #ifdef __ANDROID__
-		if (g_surfaceNew) {   // back at the front: the window's new surface, before anything is shown on the old
+		if (g_surfaceNew) {   // switch to the window's new surface first
 			SubmitCommands(VK_NULL_HANDLE, VK_NULL_HANDLE);
 			vkDeviceWaitIdle(device);
 			CreateSwapchain();
@@ -1855,7 +1838,7 @@ public:
 		if (swapchain) {
 			VkResult r = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, frame().acquired, VK_NULL_HANDLE, &swapIndex);
 			if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-				SubmitCommands(VK_NULL_HANDLE, VK_NULL_HANDLE);   // what is recorded, before the swapchain goes
+				SubmitCommands(VK_NULL_HANDLE, VK_NULL_HANDLE);
 				vkDeviceWaitIdle(device);
 				CreateSwapchain();
 				Restart(false);
@@ -1863,8 +1846,7 @@ public:
 				if (swapchain) r = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, frame().acquired, VK_NULL_HANDLE, &swapIndex);
 			}
 			acquired = swapchain && (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR);
-			// (any other failure, the surface lost with the window's state changed away from the game, would otherwise
-			// leave the last picture up for good: Present only made the swapchain again when there was none)
+			// recreate it after any failure (a lost surface), or the last picture stays up forever
 			if (swapchain && !acquired) needSwapchain = true;
 		}
 		if (!acquired) {
@@ -1881,9 +1863,9 @@ public:
 		b.image = image;
 		b.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 		vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
-		// the picture in the middle of the output size, which the window's buffers are stretched over (as DXGI's scaling)
+		// centred in the output size, which the window's buffers are stretched over
 		float sx = (float)swapExtent.width / outputWidth, sy = (float)swapExtent.height / outputHeight;
-		// (a picture larger than it is shown, supersampling, is scaled to its size there)
+		// scale a supersampled picture down
 		UINT width = std::min(pictureWidth, outputWidth), height = std::min(pictureHeight, outputHeight);
 		UINT dstX = (outputWidth - width) / 2, dstY = (outputHeight - height) / 2;
 		VkImageBlit blit = {};
@@ -1924,7 +1906,7 @@ public:
 			VkResult r = vkQueuePresentKHR(queue, &info);
 			acquired = false;
 #ifdef __ANDROID__
-			if (r == VK_SUBOPTIMAL_KHR) r = VK_SUCCESS;   // (said of every frame the system turns, see preTransform)
+			if (r == VK_SUBOPTIMAL_KHR) r = VK_SUCCESS;   // always returned if the system rotates it (see preTransform)
 #endif
 			if (r != VK_SUCCESS) {
 				vkDeviceWaitIdle(device);
@@ -1935,17 +1917,17 @@ public:
 			if (swapchain) vkDeviceWaitIdle(device);
 			CreateSwapchain();   // after the window was minimised, or an acquire failed
 		}
-		// the window's size changed under a swapchain that has it (CreateSwapchain)
+		// the window was resized, and we set the size (CreateSwapchain)
 		int windowWidth = 0, windowHeight = 0;
 #ifdef __ANDROID__
-		const bool windowSized = true;   // (a foldable opened, a split screen: only suboptimal, which is said always)
+		const bool windowSized = true;   // unfolding or split screen only returns suboptimal, so compare sizes
 #endif
 		if (windowSized && swapchain && SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight) &&
 		    windowWidth > 0 && windowHeight > 0 && ((uint32_t)windowWidth != swapExtent.width || (uint32_t)windowHeight != swapExtent.height)) {
 			vkDeviceWaitIdle(device);
 			CreateSwapchain();
 		}
-		// pipelines made this frame kept for the next run, at most every ten seconds
+		// save new pipelines at most every ten seconds
 		if (newPipelines && HostSeconds() - cacheSaved > 10) {
 			SavePipelineCache();
 			newPipelines = 0;

@@ -1,9 +1,3 @@
-/* JSRF Decompilation: JSRF/Actor/BouncingWalkerSlots.cpp
-Object 0x000D62C0-0x000D7CEA: the sound helper of the owner and the mission
-object CBouncingWalker (vtable 0x001CE5F0, 0x2E0 bytes) that walks a list of
-points and bounces off the stage, derived from CPointWalker.
-*/
-
 #include <string.h>
 #include "CBouncingWalker.hpp"
 #include "../Core/TickRate.hpp"
@@ -15,7 +9,6 @@ extern D3DVECTOR g_bouncingBoxTops[4];
 extern D3DVECTOR g_bouncingFeet[4];
 extern WalkerParams g_bouncingParams;
 // Address: 0x000D77D0
-// Status: matching
 void CBouncingWalker::Animate_MAYBE() {
 	this->UpdateAnimations();
 	this->lastYaw_MAYBE = this->owner->angles.y;
@@ -37,11 +30,10 @@ void CBouncingWalker::Animate_MAYBE() {
 }
 
 // Address: 0x000D7880
-// Status: matching
 void CBouncingWalker::Settle_MAYBE() {
 	this->SettleOnFloor();
 	if (!(this->owner->flags & 0x2000)) {
-		// the tag and the points are the frame's
+		// the tag and points update once a frame
 		if (g_frame) {
 			if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagFrame_MAYBE, &this->tagFraction)) {
 				this->owner->flags |= 0x2000;
@@ -62,7 +54,6 @@ void CBouncingWalker::Settle_MAYBE() {
 }
 
 // Address: 0x000D7950
-// Status: matching
 void CBouncingWalker::State2() {
 	CPointWalker::State2();
 	if (this->owner->IsPlayerInRegion()) {
@@ -79,7 +70,6 @@ void CBouncingWalker::State2() {
 }
 
 // Address: 0x000D79B0
-// Status: matching
 void CBouncingWalker::State3() {
 	this->WalkToPlayer();
 	if (!this->IsOnRoute(1) || !this->owner->IsPlayerInRegion()) {

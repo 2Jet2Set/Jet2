@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Files/SaveData.hpp
-Save data and closely-related runtime data.
-*/
+/* Save data and related runtime state */
 
 #ifndef SAVEDATA_HPP
 #define SAVEDATA_HPP
@@ -8,8 +6,7 @@ Save data and closely-related runtime data.
 #include <xtl.h>
 
 
-// Data structure actually saved to disk
-// Numeric IDs of playable characters, used in a few places (e.g. SaveData)
+// Playable character IDs
 enum ePLAYERCHARID {
     ePLAYERCHARID_BEAT,
     ePLAYERCHARID_CORN,
@@ -44,25 +41,20 @@ struct sdData {
 	DWORD m_dwPlaytimeFrames;
 	DWORD m_dwUnlockedChars;
 
-	// Boolean flags read and written by missions
-	DWORD m_dwChapterFlags[16]; // Reset every chapter
-	DWORD m_dwGlobalFlags [16]; // Never reset
-	DWORD m_dwSpecialFlags[16]; // Never reset; special effects like
-	                            // unlocking/completing tutorials,
-				    // finishing street challenges
+	// Flags read and written by missions
+	DWORD m_dwChapterFlags[16]; // reset every chapter
+	DWORD m_dwGlobalFlags [16]; // never reset
+	DWORD m_dwSpecialFlags[16]; // never reset; tutorials and street challenges
 
-	DWORD m_dwSpawnedSouls  [8]; // Souls that have appeared on streets
-	DWORD m_dwCollectedSouls[8]; // Souls that have been acquired
-	DWORD m_dwHeldSouls     [8]; // Souls currently usable, i.e. not stolen
+	DWORD m_dwSpawnedSouls  [8]; // souls that have appeared on the streets
+	DWORD m_dwCollectedSouls[8]; // souls the player has picked up
+	DWORD m_dwHeldSouls     [8]; // souls that can be used (not stolen)
 
 	DWORD m_dwUnusedPerStageBitmask[16];
 
-	// Which tags have been sprayed and by who
-	// Indexed by stage, tag ID, and player/rival tag; rival tags don't
-	// count towards completion and can be painted over.  Each entry is a
-	// packed bit array of 3 bits per "G" mark, valued 7 if nothing is
-	// painted or 0-3 to indicate player 1-4 painted it (in story mode,
-	// rival graffiti is considered painted by players 2-4).
+	// Which tags are sprayed and by whom, by stage, tag ID and player/rival tag. An entry has 3 bits per "G" mark: 7
+	// if unpainted, or 0-3 for player 1-4 (rivals are players 2-4 in story mode). Rival tags don't count towards
+	// completion and can be painted over.
 	DWORD m_dwTagState[16][80][2];
 
 	struct sdSettings {
@@ -81,21 +73,21 @@ struct sdData {
 	struct sdTestRunScore {
 		DWORD         m_dwScore;
 		unsigned char m_ucCharacter;
-		unsigned char m_ucScoreRank; // Used by Jet Tech
-		unsigned char m_ucTimeRank;  // Used by other test runs
+		unsigned char m_ucScoreRank; // used by Jet Tech
+		unsigned char m_ucTimeRank;  // used by the other test runs
 		unsigned char padding;
 	} m_HighScores[16][4][5];
 
 	DWORD m_dwClutchTimer;
 	DWORD m_dwUnusedTimer;
 
-	DWORD m_dwSelectedTags     [5]; // Like CSaveData but for P1 in 1player
-	DWORD m_dwCustomTagSelected[5]; // Like CSaveData but for P1 in 1player
+	DWORD m_dwSelectedTags     [5]; // as in CSaveData, for P1 in single player
+	DWORD m_dwCustomTagSelected[5]; // as in CSaveData, for P1 in single player
 
 	DWORD m_dwEventsSeen[16];
 };
 
-// Numeric IDs for selecting different listss of state flags
+// Lists of state flags
 enum eFLAGLIST {
 	eFLAGLIST_MISSION,
 	eFLAGLIST_CHAPTER,
@@ -103,7 +95,7 @@ enum eFLAGLIST {
 	eFLAGLIST_SPECIAL
 };
 
-// Numeric IDs for tag sizes (should maybe put somewhere else?)
+// Tag sizes
 enum eTAGTYPE {
 	eTAGTYPE_SS,
 	eTAGTYPE_S,
@@ -113,7 +105,7 @@ enum eTAGTYPE {
 	eTAGTYPE_GRAFFITISTOP
 };
 
-// Numeric IDs for different test run categories
+// Test run categories
 enum eTESTRUN {
 	eTESTRUN_GRAFFITI,
 	eTESTRUN_TECH,
@@ -125,9 +117,9 @@ enum eTESTRUN {
 struct STestRunScoreUnpacked {
 	DWORD         m_dwScore;
 	ePLAYERCHARID m_Character;
-	DWORD         m_dwScoreRank; // Used by Jet Tech
-	DWORD         m_dwTimeRank;  // Used by other test runs
-	DWORD         m_dwYear;      // Here onwards is unused timestamp
+	DWORD         m_dwScoreRank; // used by Jet Tech
+	DWORD         m_dwTimeRank;  // used by the other test runs
+	DWORD         m_dwYear;      // unused timestamp from here on
 	DWORD         m_dwMonth;
 	DWORD         m_dwDay;
 	DWORD         m_dwHour;
@@ -135,49 +127,41 @@ struct STestRunScoreUnpacked {
 	DWORD         m_dwSecond;
 };
 
-// Numeric IDs for different timers
 enum eTIMER {
 	eTIMER_DEATHBALLPRACTICE,
 	eTIMER_CLUTCH,
 	eTIMER_UNUSED
 };
 
-// Info showed in save/load menu
+// Shown in the save/load menu
 struct SSaveDescription {
 	DWORD m_dwChapter;
 	DWORD m_dwPlaytimeSeconds;
 };
 
-// Shared scratch memory. Save data is staged here while it is decoded, and a
-// copy of the active save data is kept here while a tutorial, test run or
-// unused mode borrows it.
-// Layout: stand-in (a union whose byte member only sizes it to reach the next global, and whose float member has a count that fits nothing)
+// Shared scratch memory. Saves are decoded here, and a copy of the active save is kept here while a tutorial, test
+// run or unused mode borrows it.
 union ScratchPad {
 	sdData saveData;
 	float  vector[6896];
-	BYTE   whole[0x20000]; // 128 KB: the next global lies that far on
+	BYTE   whole[0x20000];
 };
-// Aligned: a function that uses it and reads a stack parameter keeps a frame pointer for that (Decode, with its
-// large frame, a biased one). It is 32 like the other aligned globals; any value over 4 gives the same code.
 extern __declspec(align(32)) ScratchPad g_scratchPad;
 
-// Save data-ish data structure used at runtime
+// Save data and related state at runtime
 struct CSaveData {
 	sdData m_SaveData;
-	sdData m_SaveBack; // Holds save data during test runs/tutorials
+	sdData m_SaveBack; // the save data during test runs and tutorials
 
-	DWORD  m_dwMissionFlags[16];       // Reset every mission transition
-	DWORD  m_dwDeathBallPracticeTimer; // For Jazz sequence in Future Site
+	DWORD  m_dwMissionFlags[16];       // reset on every mission change
+	DWORD  m_dwDeathBallPracticeTimer; // for the Jazz sequence in Future Site
 
-	// Indexed like sdData.m_HighScores; true if score is most recent and
-	// also made leaderboard
+	// Indexed like sdData.m_HighScores. TRUE if the score is the most recent and made the leaderboard.
 	BOOL m_bMostRecentHighScore[16][4][5];
 
-	// Tags indexed by single or multiplayer, then gang (GGs, Golden
-	// Rhinos/Zero Beat, Poison Jam, Immortals) or player, then size
+	// By single/multiplayer, then gang (GGs, Golden Rhinos/Zero Beat, Poison Jam, Immortals) or player, then size
 	DWORD m_dwSelectedTags    [2][4][5]; // IDs of tags in use
-	BOOL  m_bCustomTagSelected[2][4][5]; // True means tag ID is for custom
-	                                     // graffiti list, not ingame list
+	BOOL  m_bCustomTagSelected[2][4][5]; // TRUE if the tag ID is in the custom graffiti list
 
 	UINT  GetReturnChapterNo();
 	UINT  GetReturnMissionNo();
@@ -255,7 +239,7 @@ struct CSaveData {
 };
 extern CSaveData g_SaveData;
 
-// A save slot as kept in the save file buffer
+// A save slot in the save file buffer
 struct SaveSlot {
 	BOOL  used;      // 0x00
 	DWORD chapter;   // 0x04
@@ -263,9 +247,7 @@ struct SaveSlot {
 	DWORD unused_0x0C;
 };
 
-// Mapping from graffiti soul to which stage it's found in (-1 for no stage),
-// used by SaveData but appears to be stored with other data related to
-// graffiti souls
+// Stage where each graffiti soul is found, -1 for none
 extern int g_soullIdToStageIndex[286];
 
 #endif

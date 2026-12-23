@@ -1,11 +1,6 @@
-/* JSRF PC port: Online, the title menu's fourth entry (CTitleScreen draws and reads it, as it does the settings).
-
-Online connects to the world's server (host/online.cpp) and begins the online game: character select, then the stage
-with the most players in it, or the Garage. The first time, the player's name is asked for (it is kept in jsrf.ini);
-X changes it while the game connects. Once connected the player picks their gang, every time: the one they were in is
-under the cursor, and this is where they change it. Every player is in the same game, which is no save's: the story is over, and
-every stage and character is open (HostNetWorld). The players who are in the same place see each other there
-(Player/NetGhost.cpp) and share the world's graffiti (Graffiti/NetGraffiti.cpp). */
+/* Online, the title menu's fourth entry (drawn and read by CTitleScreen). Asks for a name the first time, connects to
+the world's server (host/online.cpp), lets the player pick a character and, for a new one, a gang, then starts the
+online game in the stage with the most players, or the Garage. */
 
 #include <stdio.h>
 #include <string.h>
@@ -17,45 +12,44 @@ every stage and character is open (HostNetWorld). The players who are in the sam
 #include "../Files/SaveData.hpp"
 
 extern "C" {
-int  HostNetOnlineAvailable(void);           // host/online.cpp: there is a server
+int  HostNetOnlineAvailable(void);           // host/online.cpp: whether there is a server
 void HostNetConnect(void);
 void HostNetCancel(void);
 int  HostNetLobby(char * text, int size);    // 0 closed, 2 connecting, 3 connected, 5 failed
-int  HostNetState(void);                     // the same, without the work
-int  HostNetFollow(int * mission);           // once connected: the mission to begin in (once)
+int  HostNetState(void);                     // same as HostNetLobby, without polling
+int  HostNetFollow(int * mission);           // once connected: the mission to begin in, only once
 int  HostNetHasName(void);
-void HostNetNameEntry(int open);             // the name, typed
+void HostNetNameEntry(int open);             // typing the name
 int  HostNetNameText(char * text, int size);
 int  HostNetNameDone(void);
-int  HostNetNameKey(void);                  // 1 Enter, 2 Esc pressed while the name is typed
-int  HostNetGang(void);                      // the gang this player is in; 0: none yet
+int  HostNetNameKey(void);                  // key pressed while typing the name: 1 Enter, 2 Esc
+int  HostNetGang(void);                      // the player's gang, 0 when none
 void HostNetJoinGang(int gang);
-int  HostNetPersona(void);                   // this game's players of the world (host/netwire.h's PERSONAS)
+int  HostNetPersona(void);                   // the player's characters (host/netwire.h's PERSONAS)
 int  HostNetPersonas(int index, int * which, int * gang, int * cash, int * reputation);
 void HostNetPersonaPick(int which);
 int  HostNetGangShare(int stage, float share[4]);
 const char * HostGangName(int gang, int sentence);
 unsigned HostGangColour(int gang);
-void HostCrossMenu(void);                    // host/input.cpp: the keyboard's arrows and WASD are the D-pad
+void HostCrossMenu(void);                    // host/input.cpp: arrows and WASD act as the D-pad
 void HostStartOnline(int mission);           // host/start.cpp
 void HostNetWorld(void);
 int  HostNetWorldGraffiti(void);
 unsigned long HostFrameNumber(void);
-void HostScreen(const char * format, ...);   // host/script.cpp: a test's script steps on what is up here
+void HostScreen(const char * format, ...);   // host/script.cpp: tells test scripts what is shown
 }
 
 static BOOL s_open;
 
 enum { GANGS = 3 };
-static BOOL s_joined;     // the gang is picked, and the game may begin
-static int  s_cursor;     // the gang under the cursor; 0: not asked yet
-static int  s_direction;  // up (-1) or down (1) held
-// The characters: this game's players of the world (host/netwire.h's PERSONAS), each with its gang, cash and
-// reputation. Once connected, one who has any picks which to play, or a new one while there is room; the game connects
-// again as that one if it is another than it connected as. One who has none yet begins their first.
+static BOOL s_joined;     // the gang is picked, the game can begin
+static int  s_cursor;     // the gang under the cursor, 0 before it is asked
+static int  s_direction;  // held: -1 up, 1 down
+// The player's characters (host/netwire.h's PERSONAS), each with its gang, cash and reputation. A player who has any
+// picks one, or a new one if there is room. Picking a different one reconnects.
 enum { PERSONAS = 3 };
 static BOOL s_chosen;     // the character is picked
-static int  s_want = -1;  // the one the game connects again as; -1: none
+static int  s_want = -1;  // the character to reconnect as, -1 for none
 static int  s_row;        // the row under the cursor
 struct LobbyCharacter { int which, gang, cash, reputation; };
 static int Characters(LobbyCharacter list[PERSONAS]) {
@@ -71,7 +65,7 @@ static BOOL Choosing() {
 	if (s_want >= 0 ? HostNetPersona() == s_want : Characters(list) == 0) s_chosen = TRUE;
 	return !s_chosen && s_want < 0;
 }
-// (a gang is picked once: a character who has one in this world is in it for good)
+// A character's gang is permanent, so only ask when it has none
 static BOOL Picking() {
 	if (s_open && s_chosen && !s_joined && HostNetState() == 3 && HostNetGang() != 0) s_joined = TRUE;
 	return s_open && s_chosen && !s_joined && HostNetState() == 3;
@@ -81,13 +75,12 @@ BOOL NetLobbyAvailable() { return HostNetOnlineAvailable() != 0; }
 BOOL NetLobbyOpen() { return s_open; }
 BOOL NetLobbyWaiting() { return FALSE; }
 
-// The save data of the online game, the same for every player: the story over (chapter 9, where every stage is
-// open), every character to play as, every graffiti to choose from (each soul found), and everything the story does
-// once done: the characters' challenges met (globals 10 to 17), the first visits made (1, 21 to 28), the tutorials
-// open and taken (specials 384 to 396 and 416 to 428), the stages on the map and what a stage says once (450 to 479,
-// 499 to 502), every scene seen. The numbers are the flags the missions of Media\Mission write. The tapes, the
-// challenges and the stages' tags are as a new game's; the tags are then the ones every player of the game sprays
-// (Graffiti/NetGraffiti.cpp).
+// The online game's save data, the same for everyone: the story over (chapter 9) and everything unlocked, except
+// tapes, challenges and tags. The numbers are the flags that Media\Mission's missions set.
+//     global   10-17                 the characters' challenges met
+//     global   1, 21-28              first visits made
+//     special  384-396, 416-428      tutorials open and taken
+//     special  450-479, 499-502      stages on the map and their one-time messages
 void NetGraffitiReset();
 void HostNetWorld(void) {
 	static const short global[][2] = { { 1, 1 }, { 10, 17 }, { 21, 28 } };
@@ -101,20 +94,20 @@ void HostNetWorld(void) {
 	for (int r = 0; r < 4; r++)
 		for (int f = special[r][0]; f <= special[r][1]; f++) g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_SPECIAL, f, 1);
 	for (int e = 0; e < 16; e++) g_SaveData.m_SaveData.m_dwEventsSeen[e] = 0xFFFFFFFF;
-	// every graffiti to choose from in the garage: each is had by its soul, which is then not in its stage to find
+	// Unlock every graffiti by collecting its soul, which also removes the souls from the stages
 	for (DWORD soul = 0; soul < 0x100; soul++) {
 		g_SaveData.SetSoulSpawned(soul);
 		g_SaveData.SetSoulCollected(soul);
 	}
 }
 
-// The player's graffiti texture made from what they have online (host/start.cpp, in place of the title's own load of
-// chapter 1's): the read a loaded game makes, of each size's file. FALSE while the files are busy.
+// Makes the player's graffiti texture from their online selection, as a loaded game does (host/start.cpp, in place of
+// the title's load for chapter 1). FALSE while the files are busy.
 int HostNetWorldGraffiti(void) {
 	return !IsReadPending() && FileQueue(eFILETYPE_MARKPRESSORTEX, 1);
 }
 
-// The title's entry to begin now (0, New Game: host/start.cpp makes it the online game), or -1: once connected
+// The title entry to begin with once connected (0, New Game, which host/start.cpp makes the online game), or -1
 int NetLobbyStart() {
 	int mission = 0;
 	if (!s_open || !s_joined || !HostNetFollow(&mission)) return -1;
@@ -123,7 +116,7 @@ int NetLobbyStart() {
 	return 0;
 }
 
-// Online chosen: the name first if there is none yet, else straight to the server
+// Online was chosen: ask for a name if there is none, else connect
 void NetLobbyShow() {
 	s_open = TRUE;
 	s_joined = FALSE;
@@ -136,8 +129,8 @@ void NetLobbyShow() {
 	else HostNetNameEntry(1);
 }
 
-// Reads the pad while Online is open; FALSE when it is not, and the title reads it. Typing the name, A or Enter takes
-// it and connects, B or Esc goes back; connecting, X changes the name and B goes back; a failure, A tries again.
+// Reads the pad while Online is open, else returns FALSE. Typing the name: A or Enter connects, B or Esc goes back.
+// Connecting: X changes the name, B goes back. After a failure: A tries again.
 BOOL NetLobbyInput() {
 	if (!s_open) return FALSE;
 	char text[256];
@@ -147,7 +140,7 @@ BOOL NetLobbyInput() {
 	BOOL rename = (in.pressedButtonMask & 0x20) != 0;   // X
 	if (HostNetNameText(text, sizeof text)) {
 		HostScreen("online:name");
-		int key = HostNetNameKey();   // (the keyboard is the name's while it is typed: Enter and Esc come from there)
+		int key = HostNetNameKey();   // the keyboard types the name, so Enter and Esc come from here
 		if (key == 1) choose = TRUE;
 		if (key == 2) back = TRUE;
 		if (back) {
@@ -181,7 +174,7 @@ BOOL NetLobbyInput() {
 		if (choose) {
 			int want = 0;
 			if (s_row < count) want = list[s_row].which;
-			else   // a new one: the first that is none of theirs yet
+			else   // a new one: the first number not in use
 				for (BOOL taken = TRUE; taken && want < PERSONAS; want += taken) {
 					taken = FALSE;
 					for (int i = 0; i < count; i++) taken |= list[i].which == want;
@@ -230,11 +223,11 @@ static void Text(float x, float y, DWORD colour, float scale, const char * text)
 }
 
 // Drawn by the title in place of its logo and menu while open
-extern "C" const char * HostKeyHint(int control);   // host/input.cpp: a control's key, or null on a pad
-extern "C" const char * HostButtonHint(int control);   // and that or the pad's name for it
+extern "C" const char * HostKeyHint(int control);   // host/input.cpp: a control's key, or NULL on a pad
+extern "C" const char * HostButtonHint(int control);   // the key, or the pad's name for it
 
-// The line of what is pressed here: "A Play    X Change name    B Back" on a pad, the keys the player has for
-// them on the keyboard, "Space  Play    E  Change name    Shift  Back". does: one for A, X and B, null for none.
+// The button hint line: "A Play    X Change name    B Back" on a pad, the player's keys on a keyboard. a, x and b say
+// what each does, NULL for nothing.
 static void Hint(const char * a, const char * x, const char * b) {
 	static const int control[3] = { 0, 2, 1 };
 	const char * does[3] = { a, x, b };
@@ -252,7 +245,7 @@ void NetLobbyOverlay() {
 	unsigned long frame = HostFrameNumber();
 	if (!s_open || frame == drawn) return;
 	drawn = frame;
-	// a dark sheet under the text: the title's city goes on behind it
+	// dark box behind the text
 	ScreenVertex box[2] = {
 		{ 30.0f, 140.0f, 0xB0000000, 0.0f, 0.0f, 0.0f },
 		{ 610.0f, 340.0f, 0xB0000000, 0.0f, 1.0f, 1.0f },
@@ -296,7 +289,7 @@ void NetLobbyOverlay() {
 	if (Picking() && s_cursor != 0) {
 		float world[4];
 		HostNetGangShare(-1, world);
-		// (what its own skater, whom its players begin as, is good at: the numbers of Media/Player's files)
+		// strengths of each gang's own skater, whom new players start as (from Media/Player's files)
 		static const char * const best[GANGS + 1] = { "",
 			"Hardest to tag out. Tough, good uphill, slow to turn.",
 			"Best cornering and acceleration. Fragile, easy to tag out.",

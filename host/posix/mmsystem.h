@@ -1,5 +1,4 @@
-// <mmsystem.h> for every system: the format of a sound, which the game hands DirectSound as
-// Windows lays it out, eighteen bytes.
+// <mmsystem.h> for every platform: the 18-byte wave format the game passes to DirectSound
 #pragma once
 #include <windows.h>
 

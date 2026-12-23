@@ -1,11 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/CNumberPair.cpp
-Object 0x00103D60-0x0010448D: the action CNumberPair (vtable 0x001D1E98, 16
-slots; the exception handler 0x00189938 serves its constructor and its
-destructor).
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* Two numbers shown for a few seconds */
 
 #include "CNumberPair.hpp"
 #include "HudEdge.hpp"
@@ -13,9 +6,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x00103D60
-// Status: matching
-// Makes the two numbers first and second of the owner ownerId. Without a quad object
-// (g_drawFactory refuses) the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int first, int second) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -59,7 +50,6 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 }
 
 // Address: 0x00103F50
-// Status: matching
 CNumberPair::~CNumberPair() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -68,9 +58,7 @@ CNumberPair::~CNumberPair() {
 }
 
 // Address: 0x00103FB0
-// Status: matching
-// The states: 0 starts (the digits again), 2 waits 0x78 frames, 3 fades out (0.05 per frame),
-// 4 tells the owner (ForgetPart with 0xC) and deletes.
+// States: 0 set the digits, 2 wait 120 frames, 3 fade out, 4 tell the owner and delete
 void CNumberPair::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (this->state) {
@@ -105,10 +93,7 @@ void CNumberPair::Exec0Default() {
 }
 
 // Address: 0x001040B0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the digits of the two numbers as glyph quads and the label;
-// passes 2 and 7 sort the action in front. The two numbers use two glyph tables
-// (g_hudSlotGlyphs, g_hudDigitGlyphs) and two sizes (25x27, 16x19).
+// Draws the two numbers, the first with larger digits (25x27, the second 16x19), and the label
 void CNumberPair::DrawListDefault(unsigned phase) {
 	DWORD colour = rint(this->alpha * 255.0f) << 24 | 0xFFFFFF;
 	g_lpActMan->GetAction(this->ownerId);
@@ -203,12 +188,6 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
-
-// 0x00104470 is the scalar deleting destructor (slot 0), generated with the destructor.
-
-// Address: 0x00104470
-// Status: matching
-// CNumberPair::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220450
 float g_numberPairPlaces[5][2] = { { 500.0f, 114.0f }, { 525.0f, 114.0f }, { 573.0f, 122.0f }, { 588.0f, 122.0f }, { 550.0f, 118.0f } };

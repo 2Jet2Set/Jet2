@@ -1,19 +1,12 @@
-// Input logging, always on (JSRF_INPUTLOG=0 leaves it off, for tests): every run writes one file,
-// logs\session-YYYYMMDD-HHMMSS.jsrfinput beside the executable (the newest KEPT_SESSIONS are kept, jsrf.log names this
-// run's), so that a player's crash comes with what is needed to play the session again on
-// another machine: the build, the settings (jsrf.ini as it was), the saves as they were at boot (save\JSRFDATA.SAV and mods\graffiti),
-// then every change of every pad (after the keyboard is mapped onto the first), which pads were plugged in when, and
-// where the first player was (stage, position, angle, speed, the game's random number) at each change and once a
-// second, with the game's clock and the wall clock beside it.
+// Input logging, always on (JSRF_INPUTLOG=0 turns it off, for tests). Each run writes
+// logs\session-YYYYMMDD-HHMMSS.jsrfinput next to the executable, with what's needed to replay it on another machine:
+// the build, jsrf.ini, the saves and graffiti at boot, every pad change, and regular checkpoints of the first player.
+// Test builds replay one with JSRF_REPLAY=file.
 //
-// Timing: the game's ticks go on while it loads, and a load takes as long as the machine's disk does, so a press is not
-// timed from boot but from the last change of the game's flow (HostFlowState: the main sequence's step, and play up or
-// not): a segment, numbered from boot, and the ticks since it began. A load ends in such a change, so whatever it took,
-// the presses after it land on the same ticks of the game's logic.
+// Loads take a different time on each machine, so presses are timed in ticks from the start of a segment, not from
+// boot. A new segment begins whenever HostFlowState changes, which includes the end of every load.
 //
-// A test's build plays one back: the pads and their plugging come from the file, the real pads and keyboard are ignored.
-//
-// Format, a line each, text:
+// Format, one line each, text:
 //   JET2 INPUT LOG 2 ("JET2PC INPUT LOG" before 0.5.2)
 //   version 0.3.8 / exe Jet2.exe <bytes> / recorded <date> / env JSRF_X=... / ini <a line of jsrf.ini>
 //   file <path under save\> <bytes> <hex>
@@ -21,8 +14,9 @@
 //   s <tick> <segment> <flow state>                                 a segment begins
 //   m <tick> <segment> <rel> <mask>                                 pads plugged in (bit per port)
 //   p <tick> <segment> <rel> <port> <buttons> <a0..a7> <lx> <ly> <rx> <ry>   a pad's whole state from then on
-//   w|c <tick> <segment> <rel> <game s> <wall ms> <play> <chapter> <mission> <char> <x> <y> <z> <angle> <speed> <random>
-//     w: at a pad change; c: a checkpoint at the end of a frame about once a second, the ones a replay checks
+//   w|c <tick> <segment> <rel> <game s> <wall ms> <play> <chapter> <mission> <char> <x> <y> <z> <angle> <speed>
+//   <random>
+//     w: at a pad change; c: a checkpoint about once a second, which a replay checks
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,7 +67,7 @@ static std::wstring SaveFolder() {
 	return ExeFolder() + L"save";
 }
 
-// every file under folder (relative paths with '/'), for the saves
+// Relative paths of every file under folder
 static void Files(const std::wstring & folder, const std::wstring & rel, std::vector<std::wstring> & out) {
 	WIN32_FIND_DATAW found;
 	HANDLE h = FindFirstFileW((folder + L"\\" + rel + L"*").c_str(), &found);
@@ -106,11 +100,10 @@ static void EmbedFile(const std::wstring & full, const std::wstring & rel) {
 }
 
 
-// ---- segments ----------------------------------------------------------------------------------------------------------
-typedef unsigned long long Key;   // a segment and the ticks since it began
+typedef unsigned long long Key;   // segment << 32 | ticks since it began
 static unsigned long s_segment, s_segmentStart;
 static int s_flow = -2;
-static std::vector<int> s_flows;   // a replay's: each segment's recorded flow state
+static std::vector<int> s_flows;   // for a replay: each segment's recorded flow state
 static bool s_diverged;
 
 static void Diverged(const char * format, ...) {
@@ -124,7 +117,7 @@ static void Diverged(const char * format, ...) {
 	HostLog("replay: diverged at tick %lu (segment %lu +%lu): %s", HostTicks(), s_segment, HostTicks() - s_segmentStart, text);
 }
 
-// the time now, after noting a change of the flow
+// Also starts a new segment if the flow changed
 static Key Now() {
 	unsigned long tick = HostTicks();
 	int flow = HostFlowState();
@@ -143,7 +136,6 @@ static Key Now() {
 	return (Key)s_segment << 32 | (tick - s_segmentStart);
 }
 
-// ---- replay -----------------------------------------------------------------------------------------------------------
 struct PadEntry { Key key; LogPad pad; };
 struct WhereEntry { Key key; float x, y, z; int angle; };
 static std::vector<PadEntry> s_pads[4];
@@ -157,7 +149,6 @@ static size_t s_padAt[4], s_maskAt, s_whereAt;
 static void LoadReplay(const char *) {}
 #endif
 
-// ---- recording ---------------------------------------------------------------------------------------------------------
 static LARGE_INTEGER s_frequency, s_wallStart;
 
 static double WallMs() {
@@ -175,7 +166,7 @@ bool InputLogCopy(const char * session, FILE * out, size_t most) {
 	FILE * in = _wfopen(path.c_str(), L"rb");
 	if (!in) return false;
 	std::string all;
-	static char part[1 << 16];   // (not on the stack: a crash's report runs on a small one)
+	static char part[1 << 16];   // static because a crash report runs on a small stack
 	for (size_t n; (n = fread(part, 1, sizeof part, in)) > 0;) all.append(part, n);
 	fclose(in);
 	std::string name;
@@ -186,10 +177,10 @@ bool InputLogCopy(const char * session, FILE * out, size_t most) {
 	if (all.size() <= most || all.size() - header <= most / 2) {
 		fwrite(all.data(), 1, all.size(), out);
 	} else {
-		// too long: the header (the build, the settings, the saves) and the newest presses, from a line's start
+		// too long: keep the header (build, settings, saves) and the newest presses
 		size_t from = all.find('\n', all.size() - most / 2) + 1;
 		fwrite(all.data(), 1, header, out);
-		fprintf(out, "# %zu bytes of the oldest presses are left out here: the whole recording is logs\\%s\n", from - header, name.c_str());
+		fprintf(out, "# the oldest %zu bytes are left out here, the full recording is logs\\%s\n", from - header, name.c_str());
 		fwrite(all.data() + from, 1, all.size() - from, out);
 	}
 	if (!all.empty() && all.back() != '\n') fputc('\n', out);
@@ -200,7 +191,7 @@ bool InputLogCopy(const char * session, FILE * out, size_t most) {
 static void StartLog() {
 	std::wstring folder = ExeFolder() + L"logs";
 	CreateDirectoryW(folder.c_str(), nullptr);
-	// the newest KEPT_SESSIONS - 1 of the earlier runs' are kept (the names sort by time: the first ones are the oldest)
+	// the names sort by time
 	const size_t KEPT_SESSIONS = 20;
 	std::vector<std::wstring> old;
 	WIN32_FIND_DATAW entry;
@@ -235,18 +226,17 @@ static void StartLog() {
 		char line[512];
 		while (fgets(line, sizeof line, ini)) {
 			line[strcspn(line, "\r\n")] = 0;
-			if (!strncmp(line, "serverkey=", 10)) continue;   // the server's key stays on the machine
+			if (!strncmp(line, "serverkey=", 10)) continue;   // never log the server's key
 			if (line[0]) fprintf(s_log, "ini %s\n", line);
 		}
 		fclose(ini);
 	}
-	// the saves: the game's own, the graffiti, and an older version's (save\U, which the game moves when it looks for
-	// its save, host/files.cpp). Not the online key, which stays on the machine.
+	// the game's save, and an older version's in save\U (host/files.cpp moves it). Never the online key.
 	std::vector<std::wstring> files;
 	if (GetFileAttributesW((SaveFolder() + L"\\JSRFDATA.SAV").c_str()) != INVALID_FILE_ATTRIBUTES) files.push_back(L"JSRFDATA.SAV");
 	Files(SaveFolder(), L"U\\", files);
 	for (const std::wstring & rel : files) EmbedFile(SaveFolder() + L"\\" + rel, rel);
-	// the graffiti the player saved (mods\graffiti; a test's are in its save folder), as graffiti\ of the replay's
+	// the player's graffiti, stored under graffiti/
 	std::wstring mods = getenv("JSRF_SAVE") ? SaveFolder() : ExeFolder() + L"mods";
 	files.clear();
 	Files(mods, L"graffiti\\", files);
@@ -256,7 +246,7 @@ static void StartLog() {
 	HostLog("input logging to logs%ls", name);
 }
 
-// at boot, before the game reads its saves
+// runs at boot, before the game reads its saves
 static struct InputLogInit {
 	InputLogInit() {
 		QueryPerformanceFrequency(&s_frequency);
@@ -325,7 +315,7 @@ DWORD InputLogMask(DWORD mask) {
 	return mask;
 }
 
-// Once a frame (host/device.cpp Present): a checkpoint about once a second while recording; checked while replaying.
+// Called once a frame from Present (host/device.cpp)
 void HostFastOff();   // host/device.cpp
 
 void InputLogFrame() {
@@ -348,7 +338,7 @@ void InputLogFrame() {
 		}
 		return;
 	}
-	while (s_whereAt < s_wheres.size() && s_wheres[s_whereAt].key < key) s_whereAt++;   // one at a tick not shown here
+	while (s_whereAt < s_wheres.size() && s_wheres[s_whereAt].key < key) s_whereAt++;   // skip ticks that weren't shown
 	if (s_whereAt >= s_wheres.size() || s_wheres[s_whereAt].key != key) return;
 	const WhereEntry & w = s_wheres[s_whereAt++];
 	float f[5] = {};
@@ -364,5 +354,4 @@ void InputLogFrame() {
 		HostLog("replay: last checkpoint at tick %lu, %s", tick, s_diverged ? "diverged" : "matched throughout");
 }
 
-// at exit, what is left
 static struct InputLogExit { ~InputLogExit() { if (s_log) fflush(s_log); } } s_inputLogExit;

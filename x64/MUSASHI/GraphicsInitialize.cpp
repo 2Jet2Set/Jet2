@@ -1,8 +1,8 @@
-/* x64 versions of the functions of Jet2's MUSASHI/GraphicsInitialize.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/GraphicsInitialize.cpp */
 #include <intrin.h>
 
 // Address: 0x00154C10
-// cvtss2si: rounds by the MXCSR.
+// uses the MXCSR's rounding mode
 int ROUND(float value) {
 	return _mm_cvtss_si32(_mm_set_ss(value));
 }

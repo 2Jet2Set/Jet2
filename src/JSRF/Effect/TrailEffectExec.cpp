@@ -1,18 +1,15 @@
-/* JSRF Decompilation: JSRF/Effect/TrailEffectExec.cpp
-The object after CTrailEffect: the order the compiler emits CTrailEffect in ends there.
-*/
+/* CTrailEffect's per-tick functions */
 
 #include <string.h>
 #include "CTrailEffect.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000DB330
-// Status: matching
 void CTrailEffect::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
 	case 0:
-		// an effect every second frame, for 61 frames; the effects made move every tick
+		// one every second frame for 61 frames
 		if (g_frame) {
 			this->EmitEffect();
 			this->counter_MAYBE++;
@@ -45,9 +42,8 @@ void CTrailEffect::Exec0Default() {
 }
 
 // Address: 0x000DB3D0
-// Status: matching
 void CTrailEffect::Exec1Default() {
-	// a hit takes the oldest effect off, one a frame
+	// a hit drops the oldest effect, one per frame
 	if (!g_frame) {
 		return;
 	}

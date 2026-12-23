@@ -1,41 +1,42 @@
-// Snow (snow.cpp): what lies on the stage, what was skated through it and what falls. jsrf.ini's snow=1.
+// Snow on the stage, trails through it and falling snow (snow.cpp). jsrf.ini "snow=1".
 #pragma once
 #include <string>
 #include <vector>
 #include "gpu.h"
 
-// A pixel key's snow word: what a draw's shader does
+// The snow word of a pixel key
 enum : uint32_t {
-	SNOW_COVER = 1,    // it lies on it
-	SNOW_RAISE = 2,    // as high as it is deep
+	SNOW_COVER = 1,    // snow lies on it
+	SNOW_RAISE = 2,    // raised by the snow's depth
 	SNOW_SKY = 4,
-	SNOW_HAZE = 8,     // the falling snow between it and the eye
-	SNOW_ADDED = 16,   // that of what is added to the picture
-	SNOW_TIMES = 32,   // or multiplied with it
-	SNOW_DUST = 64,    // a little of it, on what moves
-	SNOW_SHADE = 128   // the shadows' quad over the screen: the light of the sky is left in them
+	SNOW_HAZE = 8,     // falling snow in front of it
+	SNOW_ADDED = 16,   // same, for additive draws
+	SNOW_TIMES = 32,   // same, for multiplied draws
+	SNOW_DUST = 64,    // a light dusting, on moving things
+	SNOW_SHADE = 128   // the full-screen shadow quad, which keeps the sky's light
 };
 
 constexpr int SNOW_CONSTANTS = 17;
-constexpr float SNOW_NEAR = 200;   // how far from the camera the snow is raised
+constexpr float SNOW_NEAR = 200;   // snow is raised up to this far from the camera
 
-// How the scene lies on its target: a pixel's place in the world is made from it
+// Converts a pixel to a world position
 struct SnowScreen {
-	float viewport[4], target[2], host[2];   // the guest's, its target's size, that in pixels
+	float viewport[4], target[2], host[2];   // the game's viewport, the target's size, and that in pixels
 	float wide, shift;
-	float x, y, w;                           // of the projection
-	float farDepth, nearDepth;               // the depth is farDepth + nearDepth / w
+	float x, y, w;                           // from the projection
+	float farDepth, nearDepth;               // depth = farDepth + nearDepth / w
 	bool operator==(const SnowScreen &) const = default;
 };
 
-extern "C" int HostSnow(void);   // it is on
+extern "C" int HostSnow(void);   // whether it's on
 void SnowFrame();       // before a frame's first draw
 void SnowDrawn();       // after its last
-bool SnowReady();       // it is on, and the stage and the view are known
+bool SnowReady();       // on, with the stage and view known
 const float * SnowEye();
 const float * SnowConstants(const SnowScreen & screen);
 void SnowTextures(gpu::Draw & draw);
-UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triangles);   // walls first; how many of the indices are of those
+UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triangles);   // puts walls first and returns how
+																						// many indices they use
 void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & screen);
 
 extern const char * const SNOW_CONSTANTS_SOURCE;

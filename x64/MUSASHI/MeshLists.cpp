@@ -1,28 +1,22 @@
-/* The functions of Jet2's MUSASHI/MeshLists.cpp that Smilebit wrote in SSE assembly, as C++ for the x64 build, with
-   SSE intrinsics where the original is packed SSE (the same operations in the same order, so every result is the
-   same float; rsqrtss as the Pentium III's, piii.h), real pointers and types. build.py puts each in place of Jet2's
-   function of the same name.
+/* x64 versions of the assembly in Jet2's MUSASHI/MeshLists.cpp. Same float operations in the same order, so results
+match.
 
-   The loops end when a count of vertices, rows or segments is used up. The original counted down from the count
-   after the first pass, so a count of 0 (and, for the rows of CopyRows and the points of the outline edges, a count
-   of 1) made it run 2^32 times: no caller passes one. */
+The original loops 2^32 times for a count of 0 (or 1 in CopyRows and the outline edges). No caller passes one. */
 
 #include <stdint.h>
 #include <string.h>
 #include <xmmintrin.h>
-#include "piii.h"       // the Pentium III's rcpss and rsqrtss (x64/include)
-#include "MMatrix.hpp"  // SMMatrixExport and MGLSINCOS: the types of the matrix library's slot and sine table
+#include "piii.h"
+#include "MMatrix.hpp"  // SMMatrixExport and MGLSINCOS
 
-// The matrix library's slot of the current matrix, as it declares it
 typedef decltype(((SMMatrixExport *)0)->m_lplpCurrentMatrix) MeshMatrixSlot;
 
-// The 16 bytes at p as four floats, aligned as the original's movaps needed
+// p must be 16-byte aligned
 static inline __m128 MeshLoad(const void * p) { return _mm_load_ps((const float *)p); }
 
-// The x of a vector in all four lanes
 static inline __m128 MeshSplat(const float * p) { return _mm_set1_ps(*p); }
 
-// The first three lanes of v to three floats at p (the fourth float of the vertex is not ours to write)
+// Stores three lanes. The fourth float belongs to someone else.
 static inline void MeshStore3(void * p, __m128 v) {
 	float * f = (float *)p;
 	_mm_store_ss(f, v);
@@ -30,7 +24,7 @@ static inline void MeshStore3(void * p, __m128 v) {
 	_mm_store_ss(f + 2, _mm_shuffle_ps(v, v, 2));
 }
 
-// The point v (x, y, z) moved by the 4x4 matrix m of four rows of 16 bytes: (x * row0 + row3) + (y * row1 + z * row2)
+// Transforms point v by the 4x4 matrix m. Add order matters for rounding.
 static inline __m128 MeshPoint(const float * v, const BYTE * m) {
 	__m128 x = _mm_mul_ps(MeshSplat(v), MeshLoad(m));
 	__m128 y = _mm_mul_ps(MeshSplat(v + 1), MeshLoad(m + 0x10));
@@ -40,7 +34,7 @@ static inline __m128 MeshPoint(const float * v, const BYTE * m) {
 	return _mm_add_ps(x, y);
 }
 
-// The direction v turned by the matrix m, without its translation: (x * row0 + y * row1) + z * row2
+// Rotates direction v by m, without the translation
 static inline __m128 MeshDirection(const float * v, const BYTE * m) {
 	__m128 x = _mm_mul_ps(MeshSplat(v), MeshLoad(m));
 	__m128 y = _mm_mul_ps(MeshSplat(v + 1), MeshLoad(m + 0x10));
@@ -48,7 +42,7 @@ static inline __m128 MeshDirection(const float * v, const BYTE * m) {
 	return _mm_add_ps(_mm_add_ps(x, y), z);
 }
 
-// The 0x30 bytes of one outline segment: the corner `c` - h and c + h, with the vector m between them
+// One outline segment, 0x30 bytes: c - h, c + h, with m between them
 static inline void MeshSegment(BYTE * d, __m128 c, __m128 h, __m128 m) {
 	__m128 low = _mm_sub_ps(c, h), high = _mm_add_ps(c, h);
 	_mm_storel_pi((__m64 *)d, low);
@@ -59,11 +53,11 @@ static inline void MeshSegment(BYTE * d, __m128 c, __m128 h, __m128 m) {
 	_mm_storeh_pi((__m64 *)(d + 0x28), m);
 }
 
-// The half width of a segment: scale * 0.5 in the first lane; swapped, in the second
+// Half width, in the first lane
 static inline __m128 MeshHalf(float scale) { return _mm_mul_ss(_mm_set_ss(scale), _mm_set_ss(0.5f)); }
 static inline __m128 MeshHalfSwapped(float scale) { __m128 h = MeshHalf(scale); return _mm_shuffle_ps(h, h, 0xE1); }
 
-// Copies `rows` rows of 16 bytes from `source` (`stride` bytes apart) to `dest`, two at a time (an odd count starts with one)
+// Copies `rows` rows of 16 bytes, `stride` bytes apart in `source`
 void __cdecl CopyRows(void *dest, const void *source, UINT rows, int stride) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -83,7 +77,7 @@ void __cdecl CopyRows(void *dest, const void *source, UINT rows, int stride) {
 	}
 }
 
-// Writes the six corner pairs of one outline segment (centre `source` -+ `scale` * 0.5, the vector table[selector & 1] in the middle)
+// One outline segment of six corner pairs: source -+ scale / 2, with table[selector & 1] in the middle
 void __cdecl WriteOutlineSegment(float *dest, const float *source, UINT selector, const float *table, float scale) {
 	__m128 m = MeshLoad((const BYTE *)table + ((selector & 1) << 4));
 	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(scale), m);
@@ -94,7 +88,7 @@ void __cdecl WriteOutlineSegmentSwapped(float *dest, const float *source, UINT s
 	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalfSwapped(scale), m);
 }
 
-// Like WriteOutlineSegment with table[0], which it then advances by table[1]
+// WriteOutlineSegment with table[0], then adds table[1] to it
 void __cdecl WriteOutlineSegmentAdvance(float *dest, const float *source, UINT selector, const float *table, float scale) {
 	__m128 m = MeshLoad(table);
 	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(scale), m);
@@ -107,7 +101,7 @@ void __cdecl WriteOutlineSegmentAdvanceSwapped(float *dest, const float *source,
 	_mm_store_ps((float *)table, _mm_add_ps(m, MeshLoad((const BYTE *)table + 0x10)));
 }
 
-// `count` outline segments, the middle vector alternating between table[0] and table[1]
+// `count` segments, alternating table[0] and table[1] in the middle
 void __cdecl WriteOutlineSegments(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -132,7 +126,7 @@ void __cdecl WriteOutlineSegmentsSwapped(float *dest, const float *source, UINT 
 	}
 }
 
-// `count` outline segments, the middle vector table[0] advanced by table[1] after each
+// `count` segments, adding table[1] to table[0] after each
 void __cdecl WriteOutlineSegmentsAdvance(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -161,8 +155,8 @@ void __cdecl WriteOutlineSegmentsAdvanceSwapped(float *dest, const float *source
 	}
 }
 
-// The outline of a polyline of `count` points: two segments (the point and the next one) for each of its count - 1 edges,
-// the half width along x, or along y where the edge runs more in x than in y; the middle vectors table[0] and table[1]
+// Outline of a polyline of `count` points, two segments per edge. The width goes along x, or y where the edge is
+// mostly horizontal.
 void __cdecl WriteOutlineEdges(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -179,7 +173,7 @@ void __cdecl WriteOutlineEdges(float *dest, const float *source, UINT count, int
 	}
 }
 
-// The same with the middle vector advanced by table[1] after each segment
+// WriteOutlineEdges, adding table[1] to table[0] after each segment
 void __cdecl WriteOutlineEdgesAdvance(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -198,12 +192,10 @@ void __cdecl WriteOutlineEdgesAdvance(float *dest, const float *source, UINT cou
 	}
 }
 
-// Builds the four vertices (0x18 bytes: position, colour, two more words) of a quad at `dest` from the block
-// desc->block (four vertices of 0x18 bytes) of `memory`: x and y scaled by (scaleX, scaleY), turned when desc->angle is
-// not zero ((angle >> 1) & 0x7FF8 is the byte offset of a (sin, cos) pair of the sine table), and moved by desc->xyz
-// transformed with the matrix that the matrix library's current matrix slot points to
+// Writes a quad's four vertices (0x18 bytes: position, colour, two words) from desc->block: scaled by scaleX and
+// scaleY, turned by desc->angle, moved by desc->xyz times the current matrix. (angle >> 1) & 0x7FF8 is the byte
+// offset into the sine table.
 void __fastcall BuildQuadVertices(DWORD *dest, const QuadDesc *desc, const BYTE *memory) {
-	// the current matrix, through the type the matrix library declares for its slot
 	MeshMatrixSlot slot = (MeshMatrixSlot)g_currentMatrixSlot;
 	const BYTE * matrix = (const BYTE *)*slot;
 	__m128 moved = MeshPoint(&desc->x, matrix);
@@ -239,10 +231,8 @@ void __fastcall BuildQuadVertices(DWORD *dest, const QuadDesc *desc, const BYTE 
 	}
 }
 
-// Skins `count` vertices: the position (with the matrix of the first bone index, translation included) and the
-// direction (without it) of each are blended with those of the second bone by the weight at +0xC. A source vertex
-// is position, weight, the two bone indices (one byte each at +0x10 and +0x11), direction: `stride` bytes; the
-// result, position and direction, is 8 bytes shorter
+// Skins `count` vertices by two bones. Source: position, weight (+0xC), two bone index bytes (+0x10, +0x11),
+// direction, `stride` bytes in all. The result is only position and direction, 8 bytes shorter.
 void __cdecl SkinVertices(float *dest, const float *source, const float *matrices, UINT count, int stride) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -266,7 +256,7 @@ void __cdecl SkinVertices(float *dest, const float *source, const float *matrice
 	}
 }
 
-// As SkinVertices for vertices that have only a position
+// SkinVertices for positions only
 void __cdecl SkinPositions(float *dest, const float *source, const float *matrices, UINT count, int stride) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -286,8 +276,7 @@ void __cdecl SkinPositions(float *dest, const float *source, const float *matric
 	}
 }
 
-// Transforms the position and the direction (at +0x10) of each vertex by the matrix its bone index (the low byte
-// of the word at +0xC) selects; the result is 4 bytes shorter than the source vertex
+// Transforms position and direction (+0x10) by the bone in the low byte of +0xC. The result is 4 bytes shorter.
 void __cdecl TransformVerticesByBone(float *dest, const float *source, const float *matrices, UINT count, int stride) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -304,7 +293,7 @@ void __cdecl TransformVerticesByBone(float *dest, const float *source, const flo
 	}
 }
 
-// As TransformVerticesByBone for vertices that have only a position
+// TransformVerticesByBone for positions only
 void __cdecl TransformPositionsByBone(float *dest, const float *source, const float *matrices, UINT count, int stride) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
@@ -318,7 +307,7 @@ void __cdecl TransformPositionsByBone(float *dest, const float *source, const fl
 	}
 }
 
-// Interpolates the positions of two vertex arrays by t: from + (to - from) * t
+// from + (to - from) * t
 void __cdecl InterpolatePositions(float *dest, const float *from, const float *to, UINT count, int stride, float t) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * a = (const BYTE *)from;
@@ -334,7 +323,7 @@ void __cdecl InterpolatePositions(float *dest, const float *from, const float *t
 	}
 }
 
-// Interpolates the positions of two vertex arrays by t, and the directions at directionOffset, which it normalises
+// Interpolates positions, and directions at directionOffset, which are normalized
 void __cdecl InterpolateVertices(float *dest, const float *from, const float *to, UINT count, int stride, float t, int directionOffset) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * a = (const BYTE *)from;

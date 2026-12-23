@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerSkate.cpp
-The object after PlayerStateTables: the order the compiler emits PlayerStateTables in ends there.
-*/
+/* The player's skating: speed, steering, braking and the skate state */
 
 #include "PlayerStateTables.hpp"
 #include "PlayerTick.hpp"
@@ -8,7 +6,6 @@ The object after PlayerStateTables: the order the compiler emits PlayerStateTabl
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x000A07C0
-// Status: matching
 void CPlayer::UpdateSkateMove() {
 	int first;
 	int second;
@@ -21,7 +18,7 @@ void CPlayer::UpdateSkateMove() {
 	}
 	int kind = FindPriorityContact(&first, &second);
 	angle = 0;
-	// the steps since the skate began, for the rail search of MoveStep (PlayerTickRailWait)
+	// count the steps since the skate began, for MoveStep's rail search (PlayerTickRailWait)
 	PlayerTickState * tick = PlayerTickOf(this);
 	if (tick->skated == 0) {
 		tick->skateSteps = 0.0f;
@@ -41,35 +38,28 @@ void CPlayer::UpdateSkateMove() {
 	}
 }
 
-// The skate state update before the speed is changed: the angle step, the falls that kill, the
-// jump button, the item and the spray, and the countdown of the dash.
 // Address: 0x000A0860
-// Status: matching
 void CPlayer::PreSkate(int angle) {
 	(this->*g_preSkateByDirection[angle])();
 }
 
 // Address: 0x000A0870
-// Status: matching
 void CPlayer::SkateMoveResult1(int angle) {
 	(this->*g_skateMoveResult1ByDirection[angle])();
 	SaveStart();
 }
 
 // Address: 0x000A0890
-// Status: matching
 void CPlayer::SkateMoveResult2(int angle) {
 	(this->*g_skateMoveResult2ByDirection[angle])();
 }
 
 // Address: 0x000A08A0
-// Status: matching
 void CPlayer::SkateMoveResult3(int angle) {
 	(this->*g_skateMoveResult3ByDirection[angle])();
 }
 
 // Address: 0x000A08B0
-// Status: matching
 int CPlayer::UpdateSkateState(int variant_MAYBE) {
 	this->angleY += PlayerWhole(&PlayerTickOf(this)->yawRest, this->triangleTurn);
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
@@ -138,21 +128,15 @@ int CPlayer::UpdateSkateState(int variant_MAYBE) {
 	return 0;
 }
 
-// Accelerates or brakes speedForwards towards the speed the stick asks for (the table of the
-// movement block selected by invincible), scaled by the slope (slopeAngle), and keeps it
-// within the limit; animationSpeed is the animation speed that follows.
 // Address: 0x000A0B20
-// Status: matching
 int CPlayer::Accelerate() {
 	jump_MAYBE(5);
 	return 1;
 }
 
 // Address: 0x000A0B30
-// Status: matching
-// The speed is read into a local for animationSpeed: VC7 then recomputes target -
-// speed there (fld st(1); fsub) instead of keeping the difference of the step
-// in a stack slot.
+// Moves speedForwards towards the speed the stick asks for, scaled by the slope (slopeAngle). Also sets
+// animationSpeed.
 void CPlayer::ApproachTargetSpeed() {
 	float limit = StickMagnitude();
 	float target;
@@ -210,8 +194,7 @@ void CPlayer::ApproachTargetSpeed() {
 			step = step * this->params->dashAccelScale;
 		}
 	}
-	// step is a share of what is left to target a frame: at the tick rate the share compounds (PlayerApproach), or four
-	// ticks of a quarter make less way than the Xbox's one frame
+	// step is a share of the way to target per 60 Hz frame, so compound it over the ticks (PlayerApproach)
 	float move = step * g_playerStep;
 	if (g_playerStep != 1.0f && target != this->speedForwards) {
 		float k = step / (target - this->speedForwards);
@@ -237,7 +220,6 @@ void CPlayer::ApproachTargetSpeed() {
 }
 
 // Address: 0x000A0DA0
-// Status: matching
 void CPlayer::ApplyDeceleration() {
 	float before = this->speedForwards;
 	this->speedForwards = this->deceleration * g_playerStep + this->speedForwards;
@@ -248,7 +230,6 @@ void CPlayer::ApplyDeceleration() {
 }
 
 // Address: 0x000A0E20
-// Status: matching
 void CPlayer::StartBraking() {
 	this->turningAround_MAYBE = 0;
 	this->brakeAnimationActive_MAYBE = 0;
@@ -280,29 +261,17 @@ void CPlayer::StartBraking() {
 	PlaySlideSound_MAYBE();
 }
 
-// The skate state step: turns the player towards the lock-on target, the graffiti camera or
-// the stick, brakes, starts the boost slide (sliding) and picks the animation (requestedAnimation).
-// Layout notes (docs/compiler.md, tail merging): the branches are written in the
-// original's block order (the else-if chain of the stick path and of the standing path,
-// `!= 0` cases first); `idleTimer = 0` is written once after the boost and stick chains,
-// and VC7 copies that one-store join block into every branch (the original's separate
-// `idleTimer = 0; jmp` copies). The steer tail is written in both paths and VC7
-// cross-jumps the stick path into the boost path's call. The spin test sets a
-// flag in each arm, which VC7 threads into one `je` per test past the spin.
 // Address: 0x000A0EF0
-// Status: matching
 int CPlayer::SkateStep() {
 	return UpdateSkateState(0);
 }
 
 // Address: 0x000A0F00
-// Status: matching
 int CPlayer::SkateStepAfterContact_MAYBE() {
 	return UpdateSkateState(1);
 }
 
 // Address: 0x000A0F10
-// Status: matching
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
 	D3DVECTOR delta;
@@ -620,7 +589,7 @@ void CPlayer::UpdateSkate() {
 	}
 }
 
-// The turn dispatchers and what each does for the eight directions.
+// Handlers by MoveStep's result, then by direction
 
 // Address: 0x00215230
 PlayerAngleMethod g_skateMoveResultHandlers[4] = {

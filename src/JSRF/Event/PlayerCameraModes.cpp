@@ -1,14 +1,5 @@
-/* JSRF Decompilation: JSRF/Event/PlayerCameraModes.cpp
-Object 0x000A2820-0x000A506F: PlayerCamera without its
-Exec0Default: destructor, Exec1Default, the draw function, the helpers of the
-camera modes, the constructor and the scalar deleting destructor, and the
-camera's data.
-
-PlayerCamera keeps a mode (field mode, 0 to 14). Three tables of member
-functions select per mode what runs when the mode is entered (g_modeEnterFunctions),
-in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions).
-
-*/
+/* PlayerCamera's modes (0 to 14) and drawing. Each mode has a function for when it's entered (g_modeEnterFunctions),
+for Exec0Default (g_modeExec0Functions) and for Exec1Default (cameraModeFunctions). */
 
 #include "PlayerCameraModes.hpp"
 #include "../CMusashi.hpp"
@@ -20,23 +11,17 @@ in Exec0Default (g_modeExec0Functions) and in Exec1Default (cameraModeFunctions)
 #include "../Input/PadHost.hpp"
 #include "../../MUSASHI/MGameGL.hpp"
 
-// Evaluates x twice, as the original does (EnterMode7 calls AngleDiff
-// again for the result)
+// Evaluates x twice
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-// Vector copies go through pointers (the original forms both addresses
-// first, then copies the three components)
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
 
-// Easing out over the progress t of a blend: 1 - (1 - t)^2
 #define EASE_OUT(t) (1.0f - (1.0f - (t)) * (1.0f - (t)))
-
 
 extern __declspec(align(8)) ScreenQuadVertex g_boostBlendVertices[4];
 extern ScreenQuadVertex g_fadeOverlayVertices[3];
-// Layout: stand-in (the fade quad reached one vertex into a three-vertex array declared over the data before it)
 #define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
 extern float g_boostBumpMatrix[];
 
@@ -49,10 +34,7 @@ extern int   g_texIndexPerStage[4];
 
 extern CQuadBatch * g_quadBatch;
 
-
-
 // Address: 0x000A4D80
-// Status: matching
 PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldValue, PlayerSetup * setup) :
 	CDrawBase(parent, index, bitfieldValue) {
 	this->viewportIndex = setup->screenIndex_MAYBE;
@@ -101,7 +83,6 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 }
 
 // Address: 0x000A2820
-// Status: matching
 extern "C" void HostFreeCamEnd(void);   // host/input.cpp
 PlayerCamera::~PlayerCamera() {
 	if (this->viewportIndex == 0) HostFreeCamEnd();   // port
@@ -112,12 +93,8 @@ PlayerCamera::~PlayerCamera() {
 	this->drawInterface_MAYBE = NULL;
 }
 
-// Copies the camera position and target into the draw state, with the angle and
-// distance between them. The members are named at each use: a pointer local for
-// fpCameraPos changes the schedule (the original's ebx/edi are the vDist
-// arguments, which VC7 reuses for the offset-0 reads).
 // Address: 0x000A28B0
-// Status: matching
+// Runs the mode, then copies the camera into the draw state
 static void FreeCamera(PlayerCamera * camera);
 void PlayerCamera::Exec1Default() {
 	if (cameraModeFunctions[this->mode] != NULL) {
@@ -136,16 +113,15 @@ void PlayerCamera::Exec1Default() {
 	FreeCamera(this);
 }
 
-// Port: the free camera (F9 or the left bumper unless set otherwise, host/input.cpp). The view leaves the player where it is and
-// flies: the left stick along the view and sideways, the right stick or the mouse turns it, the right trigger up, the
-// left trigger down, A or B held four times as fast. The player gets no input meanwhile (CPlayerInput.cpp).
+// Free camera (F9 or left bumper by default, host/input.cpp). The left stick flies, the right stick or mouse looks,
+// the triggers go up and down, and A or B is four times faster. The player gets no input meanwhile
+// (CPlayerInput.cpp).
 extern "C" int HostFreeCam(void);
 extern "C" void HostFreeCamTake(void);
 extern "C" int HostMouseTurn(int pad, int * yaw, int * pitch);
 
-// Port: a spectator's camera (the online world's /spectate: Mission/NetRace.cpp). The view is behind the player
-// watched, turning as they turn; the right stick or the mouse looks round them. The free camera flies from it as from
-// any view.
+// Spectator camera (/spectate, Mission/NetRace.cpp): behind the watched player, turning with them. The right stick or
+// mouse looks around.
 BOOL NetRaceWatchView(D3DVECTOR * at, int * angleY);
 static void WatchCamera(PlayerCamera * camera) {
 	static bool on;
@@ -168,7 +144,7 @@ static void WatchCamera(PlayerCamera * camera) {
 	if (pitch < -0x1000) pitch = -0x1000;
 	int turn = yaw + round;
 	D3DVECTOR ahead = { Sin(turn) * Cos(pitch), -Sin(pitch), Cos(turn) * Cos(pitch) };
-	at.y += 14.0f;   // (the game's own view of a player, as PlaceBehindPlayer has it: 38 behind them and 4 above this)
+	at.y += 14.0f;   // the same view as PlaceBehindPlayer
 	camera->cameraPosition[0] = at.x - ahead.x * 38.2f, camera->cameraPosition[1] = at.y - ahead.y * 38.2f, camera->cameraPosition[2] = at.z - ahead.z * 38.2f;
 	camera->cameraTarget[0] = at.x, camera->cameraTarget[1] = at.y, camera->cameraTarget[2] = at.z;
 	camera->viewYaw = turn;
@@ -211,38 +187,25 @@ static void FreeCamera(PlayerCamera * camera) {
 	camera->cameraRoll = 0;
 }
 
-
 extern PlayerCameraModeFunc cameraModeFunctions[15];
-void FreeLookLost(PlayerCamera * camera);   // port: free look, below
+void FreeLookLost(PlayerCamera * camera);
 
-// Port: the boost's fade at the tick rate. boostFrame counts the frames drawn, and its parity picks the texture the
-// scene goes into, which stays so at every rate; the fade's offset, the blend quad's alpha and the turn of the alpha
-// from falling to rising (at frame 0x8C) go by the 60 Hz frames the boost has lasted, as on the Xbox, where at 240 Hz
-// they ran four times as fast (the alpha back at 0xFF 0.7 s into a boost, not 2.8 s). One a screen, as cameras are.
+// The boost's fade runs on 60 Hz frames, or it would be four times too fast at 240 Hz. boostFrame still counts drawn
+// frames, since its parity picks the texture to render into. One per screen.
 static float s_boostTime[4];    // 60 Hz frames since the boost began
 static float s_boostAlpha[4] = { 255.0f, 255.0f, 255.0f, 255.0f };
 
-// Port: the boost at full frame rate. The Xbox drew the scene into boostTexture0 (512x512, the picture laid over the
-// screen) on odd frames and into boostTexture1 (128x128, the ghost under the ripples) on even ones, so the screen's
-// picture was new every other frame and boosting halved the frame rate (30 fps on the Xbox). The scene goes into
-// boostTexture0 every frame, and after the frame's boost is drawn the host shrinks it into boostTexture1, the ghost of
-// the frame before for the next one.
+// The Xbox drew the scene into boostTexture0 (512x512, the picture) and boostTexture1 (128x128, the ghost under the
+// ripples) on alternate frames, halving the frame rate during a boost. Here every frame goes into boostTexture0, and
+// the host then shrinks it into boostTexture1 as the next frame's ghost.
 extern "C" void HostShrinkScene(void * from, void * to);   // host/device.cpp
 
-// The Boost Effect setting's Original: the Xbox's way, a new picture every other frame shown, half of any frame rate.
+// Boost Effect set to Original: the Xbox's way, at half the frame rate
 extern "C" int HostOriginalBoost(void);        // host/window.cpp
 
-// The boost effect of the camera: while the player boosts (and mission flag
-// 0x80 is set) two textures are rendered alternately (phase 0x13) and blended
-// back with the fade quads (phase 0x14).
-// The MUSASHI target is read again at each use (a local keeps it in ebx and
-// rotates the registers of the whole function: 1 in ebx, 0 in edi); the mission
-// flag is a mask test (`test al,al; jns`); phase 0x13 calls setViewport in
-// each branch (the pushes stay in the branches) and reads the blend state only
-// inside the overlay test.
 // Address: 0x000A2960
-// Status: matching
-// Quality: stand-in (the frame says a table used here is declared aligned; which of three, and by how much, is not known)
+// The boost effect: during a boost with mission flag 0x80 set, the scene is rendered to a texture (phase 0x13) and
+// blended back with the fade quads (phase 0x14)
 void PlayerCamera::DrawListDefault(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	D3DRECT * viewport;
@@ -263,7 +226,6 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			BOOL original = HostOriginalBoost();
 			this->boostFrame++;
 			s_boostTime[this->viewportIndex & 3] += g_tickStep;
-			// Port: boostTexture0 every frame (HostShrinkScene makes boostTexture1)
 			int index = g_textureSlots.getTexIndex(original && (this->boostFrame & 1) == 0 ? this->boostTexture1 : this->boostTexture0);
 			if (g_texIndex != index) {
 				g_texIndex = index;
@@ -457,17 +419,12 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Slot 15: not in this object's code; folded into the identical body at
-// 0x000B3DE0 (a virtual call of slot 3).
 inline void PlayerCamera::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
-
-// The set-up of the camera that rides on the player: the eye behind and above,
-// the target above the player.
 // Address: 0x000A32B0
-// Status: matching
+// Places the eye behind and above the player, and the target above them
 void PlayerCamera::PlaceBehindPlayer(D3DVECTOR * eye, D3DVECTOR * target) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	PushIdentityMatrix();
@@ -487,86 +444,75 @@ void PlayerCamera::PlaceBehindPlayer(D3DVECTOR * eye, D3DVECTOR * target) {
 	this->roll = 0;
 	this->cameraHeight = 0.0f;
 	this->fov = 0x3555;
-	FreeLookLost(this);   // port: free look's side of the player is the placed eye's
+	FreeLookLost(this);   // free look starts over from here
 }
 
 extern "C" int HostFreeLook(void);   // host/window.cpp
-extern "C" int HostCameraRecenter(void);   // host/window.cpp: 1 the game has the view back (On), 0 it keeps none (Off)
+extern "C" int HostCameraRecenter(void);   // host/window.cpp: 1 the view recentres (On), 0 it doesn't (Off)
 extern "C" int HostStickSens(void);        // the right stick's turn rate, percent
-// host/input.cpp: mouse look. How far the mouse of a pad's player turned the view this tick, in angles (right and
-// down positive), taken once; 0 when there was none.
+// host/input.cpp: how far the mouse of a pad's player turned the view this tick, right and down positive. Consumed by
+// the call. Returns 0 if it didn't move.
 extern "C" int HostMouseTurn(int pad, int * yaw, int * pitch);
 
-// Port: free look, the camera of a third person game of today, the same for the right stick and the mouse (which
-// differ in how they are read alone: the stick turns at a rate, with a dead zone and a curve, the mouse by as much as
-// it moved). The view is the player's while they hold it: a turn moves the eye itself about the skater, at once (not
-// the point it eases towards, which closes only a part of the way a tick), and the left stick is always read from the
-// view as it is. The game's own cameras move the eye too: the chase camera's trails the skater, on the line to where
-// it was, and those of a rail and a wall turn it behind and trail too (running along a rail leaves the eye behind).
-// While the player has the view, every camera of play leaves the eye on its side of the skater in the world, with its
-// tilt; none trails it or turns it. Freelook's recentring (jsrf.ini's camerarecenter) says when the game has it back:
-// - On: left alone, the camera is the game's again, as on the Xbox. For FREE_LOOK_STAY 60 Hz frames after the player
-//   last turned or tilted the view the eye keeps its side of the skater and its tilt, then over FREE_LOOK_BACK more it
-//   goes behind the skater (where the camera turns it), eased in and out, the tilt with it, and the game's camera has
-//   it from there. The same on the ground, on rails and on walls. (Giving the camera back a growing share of its own
-//   turn instead left the time to the camera: a rail's turns some 90 degrees a second.)
-// - Off: never, until the player turns it again; the game has it back only from a camera that takes the eye (an
-//   event's, a placed eye: FreeLookLost).
-// One a screen (viewportIndex), as cameras are per player.
-static const int FREE_LOOK_YAW_RATE = 0x1C0;     // a 60 Hz frame at full tilt of the stick: some 150 degrees a second
+// Free look, for the right stick and the mouse. A turn moves the eye around the skater at once, and while the player
+// has the view every gameplay camera keeps that side and tilt. jsrf.ini's camerarecenter says when the game takes it
+// back:
+// - On: FREE_LOOK_STAY frames after the last turn, the eye eases behind the skater over FREE_LOOK_BACK frames, then
+//   the game's camera takes over
+// - Off: only when another camera takes the eye, such as a cutscene's (FreeLookLost)
+//
+// One per screen (viewportIndex).
+static const int FREE_LOOK_YAW_RATE = 0x1C0;     // about 150 degrees a second at full tilt
 static const int FREE_LOOK_PITCH_RATE = 0x120;
-static const int FREE_LOOK_PITCH_UP = -0x0C00;   // below the usual height, looking up: some 17 degrees
-static const int FREE_LOOK_PITCH_DOWN = 0x2000;  // above it, looking down: 45 degrees
+static const int FREE_LOOK_PITCH_UP = -0x0C00;   // looking up, about 17 degrees
+static const int FREE_LOOK_PITCH_DOWN = 0x2000;  // looking down, 45 degrees
 static const float FREE_LOOK_STAY = 30.0f;       // half a second
 static const float FREE_LOOK_BACK = 30.0f;       // half a second
 struct FreeLook {
 	int pitch;      // added to the eye's elevation; positive raises it
-	int setPitch;   // the tilt the player last left it at, which pitch eases back to 0 from
-	bool fpMouse;   // the mouse tilted the first person view last: its pitch stays where the mouse left it
-	bool touched;   // the player has turned the view since the game last had it (what Off keeps)
-	bool held;      // yaw is the eye's of the camera of mode heldBy (not after another camera had the view, or the eye
-	int heldBy;     // was placed)
-	int yaw;        // the eye's side of the player, an angle about it
-	float idle;     // 60 Hz frames since the player last turned the view
-	bool returning; // the eye is going behind the skater (FreeLookMove), from backFrom
+	int setPitch;   // the tilt that pitch eases back from
+	bool fpMouse;   // the mouse set the first-person pitch, so it doesn't return to level
+	bool touched;   // the player turned the view since the game last had it (for Off)
+	bool held;      // yaw is valid, for camera mode heldBy
+	int heldBy;
+	int yaw;        // the eye's angle around the player
+	float idle;     // 60 Hz frames since the last turn
+	bool returning; // easing behind the skater from backFrom
 	int backFrom;
 };
 static FreeLook s_freeLook[4];
 static float FreeLookShare(const FreeLook & look);
 
-// The chase camera's eye is no longer where free look left it
+// Another camera moved the eye, so the player's view is lost
 void FreeLookLost(PlayerCamera * camera) {
 	s_freeLook[camera->viewportIndex & 3].held = false;
 	s_freeLook[camera->viewportIndex & 3].touched = false;
 }
 
-// The chase camera has the eye again from a camera of play that left it where it was (EnterChase): its side of the
-// player is taken from where it is, and the view the player turned goes on
+// A gameplay camera left the eye in place: take yaw from it again and keep the player's view
 void FreeLookHandOver(PlayerCamera * camera) {
 	s_freeLook[camera->viewportIndex & 3].held = false;
 }
 
-// The pad of the camera's player, 4 and more when it has none
+// The pad of the camera's player, 4 or more if none
 static UINT CameraPad(PlayerCamera * camera) {
 	CPlayerInput * state = (CPlayerInput *)camera->getParentAction()->m_lpParent;
 	if (state == NULL || state->controller < 0 || state->controller >= 8) return 4;
 	UINT pad = someControllerMapping[state->controller];
-	// Controller 4 means "active controller"; its mapping is resolved this way by rumble too.
+	// 4 means the active controller
 	if (pad == 4) pad = g_activeController_MAYBE;
 	return pad;
 }
 
-// The mouse's turn of this tick for the camera's player; false when it did not move
+// The mouse's turn this tick. False if it didn't move.
 static bool CameraMouse(PlayerCamera * camera, int * yaw, int * pitch) {
 	*yaw = *pitch = 0;
 	UINT pad = CameraPad(camera);
 	return pad < 4 && HostMouseTurn((int)pad, yaw, pitch);
 }
 
-// The right stick of the camera's player (its dead zone is the host's: StickDeadZone, host/input.cpp) with a curve
-// that leaves small tilts fine. Angles
-// grow turning right (the left stick's xyToAngle), so x turns the view the way it points; MUSASHI gives y with down
-// positive, which raises the eye to look down.
+// The right stick, with a curve for fine control at small tilts (the dead zone is StickDeadZone, host/input.cpp).
+// Right and down are positive. Down raises the eye to look down.
 static void FreeLookStick(PlayerCamera * camera, float * x, float * y) {
 	*x = *y = 0.0f;
 	UINT pad = CameraPad(camera);
@@ -580,8 +526,7 @@ static void FreeLookStick(PlayerCamera * camera, float * x, float * y) {
 	*y = sy / m * t;
 }
 
-// The player's turn of the view this tick, of the stick and the mouse together: the tilt is taken, the turn given.
-// False with free look off.
+// Applies the stick's and mouse's tilt and returns their turn in yaw. False if free look is off.
 static bool FreeLookInput(PlayerCamera * camera, int * yaw) {
 	FreeLook & look = s_freeLook[camera->viewportIndex & 3];
 	*yaw = 0;
@@ -594,10 +539,9 @@ static bool FreeLookInput(PlayerCamera * camera, int * yaw) {
 	}
 	float x, y;
 	FreeLookStick(camera, &x, &y);
-	// the right stick's sensitivity (percent; the mouse has its own)
 	x *= HostStickSens() / 100.0f;
 	y *= HostStickSens() / 100.0f;
-	// the mouse turns the view by as much as it moved: no dead zone, no curve, no fastest turn
+	// the mouse has no dead zone, curve or speed limit
 	int mouseYaw, mousePitch;
 	CameraMouse(camera, &mouseYaw, &mousePitch);
 	*yaw = mouseYaw;
@@ -611,31 +555,28 @@ static bool FreeLookInput(PlayerCamera * camera, int * yaw) {
 		look.setPitch = look.pitch;
 		look.touched = true;
 	} else if (!HostCameraRecenter() && look.touched) {
-		// Off: the view stays where the player put it (idle stays at FREE_LOOK_STAY, share 0, so the eye keeps its side
-		// and tilt)
+		// Off: the view stays where the player left it
 		look.idle = FREE_LOOK_STAY;
 	} else {
 		if (look.idle < FREE_LOOK_STAY + FREE_LOOK_BACK) {
 			look.idle += g_tickStep;
 		}
-		// the tilt eases back as the game's camera takes the turn back, slow at first and last
+		// ease the tilt back as the camera takes over
 		float share = FreeLookShare(look);
 		look.pitch = (int)(look.setPitch * (1.0f - share * share * (3.0f - 2.0f * share)));
 	}
 	return true;
 }
 
-// The share of its turn of the eye the game's camera has: none while the player turns the view and just after, all
-// of it once the view has been left alone
+// The game camera's share of the view: 0 during a turn and just after, 1 once the view has been left alone
 static float FreeLookShare(const FreeLook & look) {
 	float share = (look.idle - FREE_LOOK_STAY) / FREE_LOOK_BACK;
 	return share < 0.0f ? 0.0f : share > 1.0f ? 1.0f : share;
 }
 
-// The player's view on a camera of play: turns the eye (camera->pos) about centre by the player's turn and keeps it on
-// its side of centre in the world while the view is the player's, and as the game has it back (FreeLookShare) takes it
-// to behind, the angle about centre the camera turns the eye to. Gives the share of its own turn the camera is to make,
-// all of it once the eye is the game's and none before, and the tilt to add to the eye's.
+// Turns the eye (camera->pos) about centre by the player's input. It keeps its side while the player has the view,
+// then eases to the angle `behind` (FreeLookShare). Returns the share of its own turn the camera should make (0 or
+// 1), and the tilt to add in pitch.
 static float FreeLookMove(PlayerCamera * camera, const D3DVECTOR * centre, int behind, int * pitch) {
 	FreeLook & look = s_freeLook[camera->viewportIndex & 3];
 	int turn;
@@ -674,23 +615,20 @@ static float FreeLookMove(PlayerCamera * camera, const D3DVECTOR * centre, int b
 	return share >= 1.0f ? 1.0f : 0.0f;
 }
 
-// The chase camera's, which trails and turns the eye no other way: the tilt. Behind is the player's back.
+// For the chase camera, which only trails the player. Returns the tilt.
 static int FreeLookTurn(PlayerCamera * camera, const D3DVECTOR * centre) {
 	int pitch;
 	FreeLookMove(camera, centre, ((CPlayer *)camera->getParentAction())->angleY + 0x8000, &pitch);
 	return pitch;
 }
 
-// The cameras that turn the eye behind the player (a rail's, a wall's) to the angle behind about centre: the share of
-// their turn, and the tilt
+// For cameras that turn the eye behind the player (rail, wall)
 static float FreeLookBehind(PlayerCamera * camera, const D3DVECTOR * centre, int behind, int * pitch) {
 	return FreeLookMove(camera, centre, behind, pitch);
 }
 
-// The chase camera: like ChaseCamera, but the eye is placed on the line from
-// the player to the old eye, 33 to 38 away, and rises with the player.
 // Address: 0x000A3360
-// Status: matching
+// ChaseCamera, but the eye stays on the line from the player to the old eye, 33 to 38 away, and rises with the player
 void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR newTarget;
 	D3DVECTOR out;
@@ -705,7 +643,7 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	} else {
 		baseY = player->groundY;
 	}
-	// free look: the stick turns the eye about the player and tilts it, keeping its distance
+	// free look turns and tilts the eye around the player at the same distance
 	int pitch = FreeLookTurn(this, &player->position);
 	dist = DistanceXZ(&this->pos.x, &player->position.x);
 	if (dist > 38.0f) {
@@ -765,28 +703,22 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
 }
 
-// The step the wall camera and the chase camera (below) lead the eye by. They measure it from where the camera is, and
-// the camera then comes a fifth of the way to the eye (ApproachVector): a step and a share at once. Over a tick the
-// share is TickApproach(0.2), so the lead that moves the camera a tick's part of the 60 Hz frame's 0.2 steps is this
-// much of a step; 1 at 60 Hz.
+// Scales the step by which the wall and chase cameras lead the eye. The camera then moves TickApproach(0.2) of the
+// way there (ApproachVector), so this makes the two together match a 60 Hz frame. 1 at 60 Hz.
 static inline float CameraLead() {
 	return 0.2f * g_tickStep / TickApproach(0.2f);
 }
 
-// Eye and target of the camera of the player on a wall run or hanging (verticalGrind set) or
-// not: like ChaseCamera with other offsets behind the player. With verticalGrind set the
-// offset behind is built from the state of the player (x from railSide, y from the sign of
-// slopeAngle) and the eye turns by 0x222 or, when the angle is over 0x1555, by 0x555.
 // Address: 0x000A35E0
-// Status: matching
+// Camera for wall runs and hanging (verticalGrind): ChaseCamera with other offsets. When hanging, the offset comes
+// from railSide (x) and the sign of slopeAngle (y), and the eye turns by 0x222, or by 0x555 when over 0x1555 away.
 void PlayerCamera::WallCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	UINT fov = g_cameraFov;
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	D3DVECTOR behind;
 	int angle;
 	int to;
-	// free look: the player's turn moves the eye about the target, and this camera turns it behind again by the share
-	// of its turn it is left (FreeLookBehind)
+	// this camera's share of its turn while the player has the view (FreeLookBehind)
 	float pull;
 	int pitch;
 	PushMatrix();
@@ -838,14 +770,8 @@ void PlayerCamera::WallCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
 }
 
-// The target of MUSASHI at 0x570, read again at each use.
-
-
 // Address: 0x000A3890
-// Status: matching
-// Eye and target of the chase camera (mode 4): the eye turns towards the
-// point behind the player and keeps its distance between 33 and 38 (the
-// literals g_cameraMinDist and g_cameraMaxDist).
+// Chase camera (mode 4): the eye turns towards the point behind the player and stays 33 to 38 away
 void PlayerCamera::ChaseCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR offset = g_chaseEyeOffset;
 	UINT fov = g_chaseFov;
@@ -859,7 +785,7 @@ void PlayerCamera::ChaseCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	TransformVertex(&behind.x, &offset.x);
 	TransformVertex(&target->x, &g_playerTargetOffset.x);
 	PopMatrix();
-	int pitch;   // free look, as the wall camera's
+	int pitch;   // free look's tilt
 	float pull = FreeLookBehind(this, target, ATan(behind.x - target->x, behind.z - target->z), &pitch);
 	int angle = ATan(this->pos.x - target->x, this->pos.z - target->z);
 	int to = ATan(behind.x - target->x, behind.z - target->z);
@@ -889,9 +815,7 @@ void PlayerCamera::ChaseCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 }
 
 // Address: 0x000A3A70
-// Status: matching
-// Exec0Default of modes 0: the camera animation alsoCurrentPlayerFiles[2 +
-// animationIndex] played around the player; mode 3 follows when it ends.
+// Mode 0: plays camera animation alsoCurrentPlayerFiles[2 + animationIndex] around the player, then goes to mode 3
 void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float frame, CameraBlock * out);
 void PlayerCamera::ExecMode0() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -912,8 +836,8 @@ void PlayerCamera::ExecMode0() {
 	in.fov    = 0;
 	void * file = player->alsoCurrentPlayerFiles[this->animationIndex + 2];
 	if (file != NULL) {
-		// At 60 Hz the animation is shown key by key (it goes 1.2 keys a frame and the frame is rounded down). Above,
-		// the camera is taken between the keys, but not through a cut in them (SampleCameraAnimSmooth, CEventCamera.cpp).
+		// At 60 Hz the animation shows whole keys (1.2 keys a frame, rounded down). Above that it's interpolated,
+		// except over cuts (SampleCameraAnimSmooth, CEventCamera.cpp).
 		if (g_tickStep == 1.0f) {
 			SampleCameraAnim(&in, (CameraAnim *)file, (float)floor(this->animationFrame), &out);
 		} else {
@@ -938,8 +862,7 @@ void PlayerCamera::ExecMode0() {
 }
 
 // Address: 0x000A3BD0
-// Status: matching
-// Exec0Default of mode 1: the camera animation alsoCurrentPlayerFiles[0].
+// Mode 1: plays camera animation alsoCurrentPlayerFiles[0]
 void PlayerCamera::ExecMode1() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CameraBlock in;
@@ -977,8 +900,7 @@ void PlayerCamera::ExecMode1() {
 }
 
 // Address: 0x000A3D10
-// Status: matching
-// Exec0Default of mode 2: the camera animation alsoCurrentPlayerFiles[1].
+// Mode 2: plays camera animation alsoCurrentPlayerFiles[1]
 void PlayerCamera::ExecMode2() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CameraBlock in;
@@ -1016,9 +938,8 @@ void PlayerCamera::ExecMode2() {
 }
 
 // Address: 0x000A3E50
-// Status: matching
-// Entering mode 6: keeps the yaw, height and distance of the current eye
-// and of the point g_halfpipeAirEyeOffset behind the player, to blend between them.
+// Keeps the yaw, height and distance of the current eye and of the point g_halfpipeAirEyeOffset behind the player,
+// for UpdateMode6 to blend
 void PlayerCamera::EnterMode6() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	D3DVECTOR p;
@@ -1045,14 +966,7 @@ void PlayerCamera::EnterMode6() {
 }
 
 // Address: 0x000A3F70
-// Status: matching
-// Exec1Default of mode 6: blends yaw, height and distance from the values
-// EnterMode6 kept, easing out (1 - (1 - t)^2) over 60 frames.
-// Each blend has its own factor local, each initialized with the whole
-// EASE_OUT expression: VC7 computes it once (fld st(0), fmulp) and stores it
-// to three slots (fst x2, fstp). One factor variable, copies of it, or a
-// float[3] are propagated into one slot; the results go in new locals (the
-// factors updated in place get other slots).
+// Blends the eye to EnterMode6's point over 60 frames, easing out
 void PlayerCamera::UpdateMode6() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	float tYaw = EASE_OUT(this->mode6Blend);
@@ -1085,13 +999,9 @@ void PlayerCamera::UpdateMode6() {
 }
 
 // Address: 0x000A4100
-// Status: matching
-// Entering mode 7: of the two points g_handplantEyeOffset left and right of the
-// player (turned by handplantFacing +- 60 degrees, on the player's slope
-// handplantAngleX/handplantAngleZ), takes the one whose side the eye is on. Pitch and
-// roll put the plane through the player, that point and the eye flat; the
-// yaws and distances of the eye and of that point are blended by
-// UpdateMode7.
+// Picks the closer of the two points g_handplantEyeOffset at 75 degrees either side of handplantFacing, on the
+// player's slope. mode7Pitch and mode7Roll level the plane through the player, that point and the eye, where
+// UpdateMode7 blends yaw and distance.
 void PlayerCamera::EnterMode7() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	D3DVECTOR left;
@@ -1175,9 +1085,7 @@ void PlayerCamera::EnterMode7() {
 }
 
 // Address: 0x000A44E0
-// Status: matching
-// Exec1Default of mode 7: blends the eye from where it was to the point
-// EnterMode7 chose, in the tilted plane, over 60 frames.
+// Blends the eye to EnterMode7's point in the tilted plane over 60 frames
 void PlayerCamera::UpdateMode7() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	float t = 1.0f - this->mode7Blend;
@@ -1208,11 +1116,8 @@ void PlayerCamera::UpdateMode7() {
 }
 
 // Address: 0x000A4640
-// Status: matching
-// Exec1Default of mode 10: the target is 14 above the player; the eye is
-// chosen by the player's cameraRegionMode (a fixed point, the point on a plane,
-// an offset from the player, or a blend to a fixed point over
-// cameraRegionDuration seconds).
+// The target is 14 above the player. cameraRegionMode sets the eye: 0 a fixed point, 1 the point on a plane, 2 an
+// offset from the player, 3 a blend to a fixed point over cameraRegionDuration seconds.
 void PlayerCamera::UpdateMode10() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CopyVector(&this->target, &player->position);
@@ -1253,8 +1158,7 @@ void PlayerCamera::UpdateMode10() {
 }
 
 // Address: 0x000A4840
-// Status: matching
-// Exec1Default of mode 11: the target is 14 above the player; the eye stays.
+// The target is 14 above the player. The eye stays.
 void PlayerCamera::UpdateMode11() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CopyVector(&this->target, &player->position);
@@ -1263,10 +1167,8 @@ void PlayerCamera::UpdateMode11() {
 }
 
 // Address: 0x000A4890
-// Status: matching
-// Entering mode 14 (first person): the eye moves to the player's head (14
-// above the position); pitch and yaw start from the direction to the
-// current eye.
+// Enters first person: the eye goes to the player's head (14 up), with pitch and yaw from the direction to the
+// current eye
 void PlayerCamera::EnterFirstPerson() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	PushIdentityMatrix();
@@ -1294,10 +1196,8 @@ void PlayerCamera::EnterFirstPerson() {
 }
 
 // Address: 0x000A49C0
-// Status: matching
-// Exec1Default of mode 14: first moves the eye into the head (phase 0),
-// then turns it with the right stick of the player state (phase 1). The
-// pitch springs back to level when the stick is released.
+// Moves the eye into the head (phase 0), then turns it with the right stick (phase 1). Pitch returns to level when
+// the stick is released.
 void PlayerCamera::UpdateFirstPerson() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction()->m_lpParent;
 	switch (this->fpPhase) {
@@ -1309,9 +1209,9 @@ void PlayerCamera::UpdateFirstPerson() {
 		}
 		break;
 	case 1:
-		// the stick is held when a 60 Hz frame of it turns the camera, whatever this tick's whole part of the turn
+		// Below, test a whole 60 Hz frame's turn: this tick's part can round to 0
 		this->fpPitchInput = TickWhole(&g_cameraRest[this->viewportIndex & 3][6], state->rightStickY * -318.566681f);
-		// Port: mouse look turns this view too, by as much as the mouse moved, and its pitch stays
+		// the mouse turns this view too, and its pitch stays
 		int mouseYaw, mousePitch;
 		bool & fpMouse = s_freeLook[this->viewportIndex & 3].fpMouse;
 		if (CameraMouse(this, &mouseYaw, &mousePitch)) {
@@ -1366,15 +1266,13 @@ void PlayerCamera::UpdateFirstPerson() {
 }
 
 // Address: 0x000A4B80
-// Status: matching
-// Shows the overlays of the mission flags and hides the others.
+// Shows the overlays of the set mission flags and hides the others
 void PlayerCamera::ShowFlagOverlays() {
 	SetWindowPartFlags(this->textOverlayID_MAYBE, ~g_lpActMan->GetGlobal(eGLOBAL_MISSIONFLAGS1), FALSE);
 	SetWindowPartFlags(this->textOverlayID_MAYBE, g_lpActMan->GetGlobal(eGLOBAL_MISSIONFLAGS1), TRUE);
 }
 
 // Address: 0x000A4BD0
-// Status: matching
 void PlayerCamera::KeepViewYaw() {
 	if (this->hasKeptYaw == 0) {
 		this->keptYaw = this->viewYaw;
@@ -1383,21 +1281,17 @@ void PlayerCamera::KeepViewYaw() {
 }
 
 // Address: 0x000A4C00
-// Status: matching
 UINT PlayerCamera::GetPlayerCursor() {
 	return this->viewportIndex;
 }
 
 // Address: 0x000A4C10
-// Status: matching
 void PlayerCamera::SetViewportRect(D3DRECT * viewport) {
 	g_pMGameGLInterface->setViewport(viewport);
 }
 
 // Address: 0x000A4C30
-// Status: matching
-// Starts a fade to the colour (A8R8G8B8) with the step per frame (the
-// constructor sets 1/60).
+// Fades to the colour (A8R8G8B8) by step per frame
 void PlayerCamera::SetFade_MAYBE(UINT colour, float step) {
 	this->fadeDone = 0;
 	this->fadeTarget[0] = (colour >> 24) * (1.0f / 255.0f);
@@ -1408,9 +1302,7 @@ void PlayerCamera::SetFade_MAYBE(UINT colour, float step) {
 }
 
 // Address: 0x000A4CF0
-// Status: matching
-// Symbol: ?packVec4@PlayerCamera@@QAEKPAUD3DVECTOR4@@@Z
-// Clamps the four channels to 0..1 and packs them as A8R8G8B8.
+// Clamps the four channels to 0..1 and packs them as A8R8G8B8
 DWORD PlayerCamera::packVec4(D3DVECTOR4 * v) {
 	float * c = (float *)v;
 	for (UINT i = 0; i < 4; i++) {
@@ -1424,14 +1316,8 @@ DWORD PlayerCamera::packVec4(D3DVECTOR4 * v) {
 	return packed;
 }
 
-// Slot 12: not in this object's code; folded into the empty Nop1Arg.
 inline void PlayerCamera::DrawListFreezeCam(unsigned) {
 }
-
-// Address: 0x000A5050
-// Status: matching
-// PlayerCamera::`scalar deleting destructor', generated with the vtable.
-
 
 // Address: 0x002153A0
 D3DVECTOR g_chaseEyeOffset = { 0.0f, 20.0f, 25.0f };
@@ -1565,7 +1451,7 @@ D3DRECT g_viewportsByPlayerCount[5][4] = {
 };
 
 // Address: 0x00215728
-// Layout: stand-in (the first row is 0x18 bytes no code reads; the quad is the two rows behind it, at a multiple of 32)
+// Row 0 is unused. The quad is the next two rows.
 ScreenQuadVertex g_fadeOverlayVertices[3] = {
 	{ 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f },
 	{ 0.0f, 0.0f, 0xFFFFFFFF, 0.0f, 0.0f, 0.0f },

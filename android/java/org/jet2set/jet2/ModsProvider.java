@@ -18,8 +18,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.LinkedList;
 
-// The mods folder in the system's Files app and in other apps' open and save dialogs. A document's id is its path from
-// the app's folder: mods, mods/skins/Beat/2.png.
+// Shows the mods folder in the Files app and in other apps' file dialogs. A document's id is its path from the app's
+// folder, like mods/skins/Beat/2.png.
 public class ModsProvider extends DocumentsProvider {
     static final String AUTHORITY = "org.jet2set.jet2.mods", ROOT = "mods";
     private static final String[] ROOT_COLUMNS = { Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_ICON, Root.COLUMN_FLAGS };
@@ -73,7 +73,7 @@ public class ModsProvider extends DocumentsProvider {
         return id.substring(0, id.lastIndexOf('/'));
     }
 
-    // A file of that name that is not there yet: Beat.dat, Beat (1).dat
+    // A name that isn't taken yet: Beat.dat, Beat (1).dat
     private static File free(File folder, String name) {
         name = name.replaceAll("[/\\\\:*?\"<>|]", "_");
         File file = new File(folder, name);
@@ -116,10 +116,10 @@ public class ModsProvider extends DocumentsProvider {
 
     @Override
     public boolean isChildDocument(String folder, String id) {
-        return id.startsWith(folder + "/");
+        return id.startsWith(folder + "/") && !id.contains("/..");
     }
 
-    // The folders down to a document, which the Files app opens it by
+    // The Files app needs this to open a document
     @Override
     public Path findDocumentPath(String from, String id) throws FileNotFoundException {
         String top = from == null ? ROOT : from;

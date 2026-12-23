@@ -1,16 +1,12 @@
-/* JSRF Decompilation: JSRF/Actor/CCarGroup.cpp
-Object 0x000B3E10-0x000B4FCA: the action CCarGroup (vtable 0x001CD8C8,
-the parent of the cars CTrackCar).
-*/
+/* CCarGroup: moves the cars (CTrackCar) along their tracks */
 
 #include "CCarGroup.hpp"
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The body's roll goes by whether the heading changed over a frame, and by how much. A car moved every tick takes the
-// heading of the frame before from beside it (its heading does not change every tick, and the roll's whole units
-// would be lost tick by tick), and rolls once a frame.
+// Gets the last frame's heading for the body's roll. The roll is updated once a frame because a tick's change is too
+// small for whole angle units. Returns FALSE on ticks between frames.
 static BOOL RollHeading(CTrackCar * child, int * heading) {
 	if (g_step == 1.0f) {
 		return TRUE;
@@ -27,14 +23,7 @@ static BOOL RollHeading(CTrackCar * child, int * heading) {
 }
 
 // Address: 0x000B3E10
-// Status: matching
-// Binary search of the points of a track for the one whose distance range holds
-// `distance`, between the points first and last (-1: none). One result and one
-// return: every outcome is assigned to `result` (VC7 keeps the -1 in edi and
-// copies it at the shared exit, as the original). The repeated conversions of
-// table[first] and table[last] are CSEs (the first stays on the x87 stack).
-// Returning the second search directly makes VC7 turn it into a loop; early
-// returns or a pointer local for table[first] change the registers.
+// Binary search between points first and last for the one whose distance range holds `distance`. Returns -1 if none.
 int CCarGroup::FindTrackSegment(CarTrackPoint * table, float distance, UINT first, UINT last) {
 	int result = -1;
 	if ((float)table[first].distance <= distance && distance <= (float)table[last].distance) {
@@ -54,7 +43,6 @@ int CCarGroup::FindTrackSegment(CarTrackPoint * table, float distance, UINT firs
 }
 
 // Address: 0x000B3F40
-// Status: matching
 int CCarGroup::IsBlockedByCar(CTrackCar * child) {
 	UINT found;
 	for (UINT i = 0; i < 10; i++) {
@@ -84,7 +72,6 @@ int CCarGroup::IsBlockedByCar(CTrackCar * child) {
 }
 
 // Address: 0x000B4000
-// Status: matching
 void CCarGroup::MakeTrackCurves() {
 	for (int i = 0; i < 2; i++) {
 		if (this->tracks[i] != NULL) {
@@ -102,7 +89,6 @@ void CCarGroup::MakeTrackCurves() {
 }
 
 // Address: 0x000B4090
-// Status: matching
 void CCarGroup::DeleteCarByActID(eACTID ActID) {
 	for (int i = 0; i < 10; i++) {
 		if (this->cars[i] == ActID) {
@@ -119,7 +105,6 @@ void CCarGroup::DeleteCarByActID(eACTID ActID) {
 }
 
 // Address: 0x000B40F0
-// Status: matching
 void CCarGroup::DeleteAllCars() {
 	for (int i = 0; i < 10; i++) {
 		this->DeleteCar(i);
@@ -127,7 +112,6 @@ void CCarGroup::DeleteAllCars() {
 }
 
 // Address: 0x000B4150
-// Status: matching
 int CCarGroup::AddCar(UINT flags, UINT id, float startDistance, float speed) {
 	if (this->carCount > 10) {
 		return 0;
@@ -149,7 +133,6 @@ int CCarGroup::AddCar(UINT flags, UINT id, float startDistance, float speed) {
 }
 
 // Address: 0x000B4290
-// Status: matching
 void CCarGroup::SpawnGroupCars(int replaceCars) {
 	if (replaceCars != 0) {
 		this->DeleteAllCars();
@@ -168,7 +151,6 @@ void CCarGroup::SpawnGroupCars(int replaceCars) {
 }
 
 // Address: 0x000B4330
-// Status: matching
 CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroupSpec * spec, int makeCars)
 	: CActBase(lpParent, ActID, Flags) {
 	if (spec != NULL) {
@@ -214,33 +196,16 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 	}
 }
 
-// Address: 0x000B46B0
-// Status: matching
-// CCarGroup::`scalar_deleting_destructor', generated with the vtable
-// by the constructor.
-
 // Address: 0x000B46D0
-// Status: matching
 void CCarGroup::PointOnTrackAt_MAYBE(int lane, float distance, D3DVECTOR * out) {
 	this->PointOnTrack(lane, distance, out);
 }
 
-// Reads a member into the x87 stack first, which VC7 would otherwise order by its numbering of the reads before the
-// sum (MoveAlongTrack).
-// Quality: stand-in (a volatile read where the original reads or stores something more before the first call, or
-// renumbers through a construct without code; plain or parenthesised reads load lookAhead first)
 static inline float readFloat(float & x) { return *(volatile float *)&x; }
 
 // Address: 0x000B46E0
-// Status: matching
-// The two arguments of the heading are in parentheses: without them the store of angles[1] comes ahead of the
-// compare of b.y with a.y (a scheduler tie the parentheses turn). The first distance is read through readFloat
-// (above): the two sums distance + lookAhead load distance first in the original, and VC7 orders them by its
-// numbering of the reads before the sum: two extra member stores or four or eight extra copies before the first
-// call flip it, dead reads, declarations and union, sub-struct or pointer paths do not.
-// Moves a car along the track: its position is the middle of the track points
-// at its distance and one step ahead, the step changes by 0.2 a frame to keep
-// the points length apart, and the heading and the turn angles follow.
+// Puts the car midway between the track points at its distance and one step ahead, then sets its heading and turn
+// angles. The step changes by up to 0.2 a frame to keep the points a car length apart.
 void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	D3DVECTOR a;
 	D3DVECTOR b;
@@ -312,9 +277,7 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	child->position.z = this->spec.position.z + child->position.z;
 }
 
-// out = from * (1 - t) + to * t. Not a function of the original image: VC7
-// expands it at every call. The parentheses give the `to` product the weight
-// that makes VC7 evaluate it first, as the original does.
+// out = from * (1 - t) + to * t
 inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float t) {
 	out->x = (to->x * t) + (1.0f - t) * from->x;
 	out->y = (to->y * t) + (1.0f - t) * from->y;
@@ -322,20 +285,7 @@ inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float
 }
 
 // Address: 0x000B4A70
-// Status: matching
-// The arguments of the heading are in parentheses, as in MoveAlongTrack. The same steps as MoveAlongTrack
-// on two lanes, blended by rearBlend (here) and frontBlend (one step ahead).
-// What the original needed: the two lanes' points as one array (its 24-byte
-// slot sorts after the 12-byte vectors), one `fade` reused for both blends,
-// the last call reading the lane from the car again (lane stays in ebx, the
-// other lane in ebp), and the blends through BlendVector (with all four written
-// out in place, VC7 loads b before a in the position sums and swaps the rest
-// products). VC7 expands three calls of its size here and calls the fourth, so
-// the fourth is written out. Neutral spellings (locals, compound assignments, declaration
-// places) leave the swap in place.
-// Scheduler trace: after the call the ready list has fld (priority 47104), the store (8192) and add esp (5120), all at
-// cycle 33; the store pairs with the fld and the fcomp is ready only at 35. So the original's store is ready later than ours, or
-// the fcomp earlier, though every operand is the same. Writing the store in both arms gets the order but copies eax to ecx.
+// MoveAlongTrack on two lanes, blended by rearBlend here and frontBlend one step ahead
 void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 	float fade = child->rearBlend;
 	int lane = child->lane;
@@ -425,7 +375,6 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 }
 
 // Address: 0x000B4490
-// Status: matching
 CCarGroup::~CCarGroup() {
 	for (int i = 0; i < 10; i++) {
 		this->DeleteCar(i);
@@ -453,7 +402,6 @@ CCarGroup::~CCarGroup() {
 }
 
 // Address: 0x000B45A0
-// Status: matching
 void CCarGroup::PointOnTrack(int lane, float distance, D3DVECTOR * out) {
 	CarTrack * track = this->tracks[lane];
 	CarTrackPoint * table = this->points[lane];

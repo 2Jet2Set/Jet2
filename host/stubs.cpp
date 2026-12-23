@@ -1,4 +1,4 @@
-// What a stubbed library function does until the host defines it.
+// Logs a stubbed library function the first time it is called
 #include <windows.h>
 #include "host.h"
 

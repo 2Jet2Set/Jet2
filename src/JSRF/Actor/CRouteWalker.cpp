@@ -1,32 +1,11 @@
-/* JSRF Decompilation: JSRF/Actor/CRouteWalker.cpp
-Object 0x000CBCD0-0x000CD1DF: the state machine CRouteWalker (vtable
-0x001CE320) that walks a mission object (CFlock) along its route and
-over the ground, with its abstract base CMissionComponent_MAYBE (vtable 0x001CE304).
-
-
-Order. The file is written in the order of the vtable, the helpers behind it.
-The states and helpers that call nothing come out first, with the thunks of
-the state table at the end of that pass. The scalar deleting destructor of the
-base waits for the base's destructor, which is defined behind its class; the
-destructor waits for the inline stopSound and the slots 0, 9 and 15 and three
-helpers for the helpers they call; the destructor's scalar deleting
-destructor and the slots that call those three come last. The constructor
-comes out in the second pass too, between 0x000CC600 and the destructor,
-though it refers to nothing but its base: it waits as the first function to
-use a constructor the compiler writes.
-The base's destructor defined behind the constructor in this file gives the
-same order, but the other objects that derive from the base expand that
-destructor, so it is in the header.
-*/
+/* CRouteWalker: state machine that walks a CFlock along its route and over the ground */
 
 #include <string.h>
 #include "CRouteWalker.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-
 // Address: 0x000CC620
-// Status: matching
 CRouteWalker::CRouteWalker() {
 	this->state = 0;
 	this->handle = -1;
@@ -38,24 +17,13 @@ CRouteWalker::CRouteWalker() {
 	this->radius = 7.0f;
 }
 
-// Address: 0x000CD030
-// Status: matching
-// CRouteWalker::`scalar_deleting_destructor'.
-
 // Address: 0x000CC680
-// Status: matching
 CRouteWalker::~CRouteWalker() {
 	this->stopSound();
 }
 
-// Address: 0x000CC600
-// Status: matching
-// CMissionComponent_MAYBE::`scalar_deleting_destructor'.
-
 // Address: 0x000CC6E0
-// Status: matching
-// Runs the state function of the current state, then queues the collision
-// queries and plays the sound of the moving group (louder with more nodes).
+// Runs the current state, then queues the collision queries and plays the group's sound (louder with more nodes)
 void CRouteWalker::Update() {
 	UINT flags = this->owner->flags;
 	if (flags & 0x20) {
@@ -110,7 +78,7 @@ void CRouteWalker::Update() {
 			if (this->handle != -1) {
 				this->owner->PlaySoundAt(this->handle, &this->owner->position);
 			} else if (!g_frame) {
-				// a sound is asked for once a frame
+				// sounds play once a frame
 			} else if (count > 3) {
 				this->handle = this->owner->RunCallback(2, &this->owner->position);
 			} else if (count > 1) {
@@ -129,14 +97,12 @@ void CRouteWalker::Update() {
 }
 
 // Address: 0x000CD050
-// Status: matching
 void CRouteWalker::LateUpdate_MAYBE() {
 	this->PlaceOnFloor();
 }
 
 // Address: 0x000CBCD0
-// Status: matching
-// State 0: puts the object at its start.
+// State 0
 void CRouteWalker::PlaceAtStart() {
 	this->position = this->owner->home;
 	this->owner->position = this->owner->home;
@@ -154,8 +120,7 @@ void CRouteWalker::PlaceAtStart() {
 }
 
 // Address: 0x000CBD90
-// Status: matching
-// State 1: leaves it when the nodes of the path no longer wait for it.
+// State 1: waits for the path to be out of view and the player in the region
 void CRouteWalker::WaitForPath() {
 	CPathNode * node;
 	if (this->owner->flags & 0x100) {
@@ -172,7 +137,7 @@ void CRouteWalker::WaitForPath() {
 		}
 	}
 	if (this->owner->IsPlayerInRegion()) {
-		node = this->owner->first;  // loaded before the flag store, as in the original
+		node = this->owner->first;
 		this->owner->flags &= ~1;
 		for (; node != NULL; node = node->next) {
 			node->flags &= ~1;
@@ -183,8 +148,7 @@ void CRouteWalker::WaitForPath() {
 }
 
 // Address: 0x000CBE60
-// Status: matching
-// State 2: looks for the box of the graph that the object is in.
+// State 2: finds the object's graph box and picks the next state
 void CRouteWalker::LocateInGraph() {
 	this->counter = 0;
 	this->owner->startNode = g_graphSearch->FindContainingBox(&this->owner->position.x);
@@ -212,8 +176,7 @@ void CRouteWalker::LocateInGraph() {
 }
 
 // Address: 0x000CBF20
-// Status: matching
-// State 3: slows down, falls with the object and waits for the end of the time.
+// State 3: slows down, falls and waits waitFrames
 void CRouteWalker::SlowAndWait() {
 	if (this->owner->speed > 0.0f) {
 		this->owner->speed -= this->params->decelStep * g_step;
@@ -230,9 +193,7 @@ void CRouteWalker::SlowAndWait() {
 }
 
 // Address: 0x000CC910
-// Status: matching
-// State 4: walks the route; stops when the player is near and the object may
-// be seen (state 9).
+// State 4: walks the route. Goes to state 9 when a reachable player is within seeDistance.
 void CRouteWalker::PatrolRoute() {
 	if (g_missionPlayer->playerBox >= 0 && g_missionGeometry->IsPlayerReachable() && this->params->seeDistance > vDist(&g_missionPlayer->playerPosition, &this->owner->position)) {
 		this->state = 9;
@@ -270,9 +231,7 @@ void CRouteWalker::PatrolRoute() {
 }
 
 // Address: 0x000CD060
-// Status: matching
-// State 5: follows the route to the point; leaves for state 9 when the player
-// comes near.
+// State 5: follows the route to the target. Goes to state 9 when the player is near.
 void CRouteWalker::FollowToPoint() {
 	if (this->owner->chainPrev == NULL && g_frame) {
 		this->JoinChain();
@@ -304,8 +263,7 @@ leave:
 }
 
 // Address: 0x000CD140
-// Status: matching
-// State 6.
+// State 6
 void CRouteWalker::ApproachTarget() {
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	this->AccelerateTowardTarget();
@@ -317,8 +275,7 @@ void CRouteWalker::ApproachTarget() {
 }
 
 // Address: 0x000CD1A0
-// Status: matching
-// State 9.
+// State 9
 void CRouteWalker::ChasePlayer() {
 	if (!(this->owner->flags & 2)) {
 		this->state = 10;
@@ -330,12 +287,9 @@ void CRouteWalker::ChasePlayer() {
 	}
 }
 
-// The state functions by state number (states 7, 8, 13 and 15 do not exist);
-// the pointers to virtual members make the compiler emit the vcall thunks
-// 0x000CC580-0x000CC5F0.
+// Indexed by state. States 7, 8, 13 and 15 don't exist.
 
 // Address: 0x000CBF90
-// Status: matching
 void CRouteWalker::EndChase() {
 	this->owner->timer = 0;
 	this->owner->flags &= ~0x20000;
@@ -344,7 +298,6 @@ void CRouteWalker::EndChase() {
 }
 
 // Address: 0x000CBFC0
-// Status: matching
 void CRouteWalker::CheckKey_MAYBE() {
 	if (this->owner->flags & 0x100) {
 		this->owner->flags |= 0x20;
@@ -361,8 +314,7 @@ void CRouteWalker::CheckKey_MAYBE() {
 }
 
 // Address: 0x000CCA40
-// Status: matching
-// State 12.
+// State 12
 void CRouteWalker::WalkOnRoute() {
 	CPathNode * node = this->owner->first;
 	if (!(this->owner->flags & 0x20)) {
@@ -392,7 +344,6 @@ void CRouteWalker::WalkOnRoute() {
 }
 
 // Address: 0x000CC020
-// Status: matching
 void CRouteWalker::WaitIdle() {
 	if (g_frame && ++this->counter > this->params->idleFrames_MAYBE) {
 		this->state = 2;
@@ -408,7 +359,7 @@ RouteWalkerState g_routeWalkerStates[16] = {
 };
 
 // Address: 0x002163D8
-// The chase tag's mark (0xA8 bytes), read by CChaseWalker's tag record
+// Mark of CChaseWalker's tag
 TagMarkSource g_chaseTagMark_MAYBE = {
 	{ {
 		{ -30.0f, -18.226965f, -39.858143f },
@@ -430,13 +381,8 @@ TagMarkSource g_chaseTagMark_MAYBE = {
 };
 
 // Address: 0x000CCAE0
-// Status: matching
-// Assign slowest before nearLimit in both branches to keep their values in
-// the same x87 stack order at the merge (the reverse order spills slowest).
-// The speed is read as the float member it is: through a cast the load of params comes behind it.
-// Moves toward the point at 0xA8 of the object by one frame (speed up when far,
-// slow down when near, follow the object before it in the chain); returns the
-// distance left, or -1 when the step would leave the graph.
+// Steps toward the target (0xA8): speeds up when far, slows down when near and follows the object ahead in the chain.
+// Returns the distance left, or -1 if the step would leave the graph.
 float CRouteWalker::StepTowardTarget() {
 	D3DVECTOR * target = this->owner->target;
 	D3DVECTOR direction;
@@ -508,9 +454,7 @@ float CRouteWalker::StepTowardTarget() {
 }
 
 // Address: 0x000CCD10
-// Status: matching
-// The move of StepTowardTarget toward the same point without the changes of speed
-// except the rise to the limit.
+// Same step toward the target, but only speeds up to the limit
 void CRouteWalker::AccelerateTowardTarget() {
 	D3DVECTOR * target = this->owner->target;
 	D3DVECTOR direction;
@@ -534,13 +478,7 @@ void CRouteWalker::AccelerateTowardTarget() {
 }
 
 // Address: 0x000CCE00
-// Status: matching
-// `from` is declared at the top of the function and the probe before the copy: declared
-// where it is first used, the copy of the owner's position into the probe loads y before
-// the first store. The two tests of the stage and object counts of `around` each call
-// PushAwayFromContacts, as the original has two calls.
-// Puts the object on the ground below its step: the stage or the object that
-// the box below it hits gives the position and the direction of the floor.
+// Puts the object on the stage or object floor below its step, which gives the position and slope
 void CRouteWalker::PlaceOnFloor() {
 	D3DVECTOR from;
 	CFlock * owner = this->owner;
@@ -574,7 +512,7 @@ void CRouteWalker::PlaceOnFloor() {
 		}
 		if (onGround) {
 			vDiff(&this->owner->offset,&this->position, &this->owner->position);
-			this->owner->verticalSpeed = this->owner->offset.y / g_step;   // the rise of a frame
+			this->owner->verticalSpeed = this->owner->offset.y / g_step;   // rise per frame
 			this->owner->flags &= ~0x80;
 		} else {
 			if (this->owner->verticalSpeed > 0.0f) {
@@ -593,11 +531,7 @@ void CRouteWalker::PlaceOnFloor() {
 }
 
 // Address: 0x000CC040
-// Status: matching
-// Walks toward the next point of the route; TRUE while the route goes on.
-// Update the position through a vector pointer, as in WalkToPoint. Direct
-// member updates let VC7 hoist the next query's owner address through the
-// position stores and change the scheduling of the heading copy.
+// Walks toward the next point of the route. Returns FALSE when the route ends.
 BOOL CRouteWalker::WalkRoute() {
 	CFlock * owner = this->owner;
 	RouteStep * route = owner->route;
@@ -620,7 +554,7 @@ BOOL CRouteWalker::WalkRoute() {
 	if ((int)g_graphSearch->FindContainingBox(&this->owner->position.x) >= 0) {
 		this->spot = this->owner->position;
 	}
-	// the point is reached within the step of a tick
+	// reached if within this tick's step
 	if (owner->speed * g_step * (owner->speed * g_step) >= distance) {
 		this->owner->startNode = route->node;
 		this->owner->route = route->next;
@@ -639,9 +573,7 @@ BOOL CRouteWalker::WalkRoute() {
 }
 
 // Address: 0x000CC1A0
-// Status: matching
-// Joins the chain of the objects of its kind that stand in the same box of the
-// graph: the one that is nearer to the player goes first.
+// Chains objects of the same kind in the same graph box, the one nearer to the player first
 void CRouteWalker::JoinChain() {
 	CFlock * owner = this->owner;
 	MissionObjectNode * node = g_missionPlayer->lists[owner->kind];
@@ -674,9 +606,7 @@ void CRouteWalker::JoinChain() {
 }
 
 // Address: 0x000CC270
-// Status: matching
-// Queues the two collision queries of a frame, a box around the step of the
-// object and a sphere around its position, unless it stands still on the ground.
+// Queues a box around this frame's step and a sphere around the position, unless it stands still on the ground
 void CRouteWalker::QueueCollisionQueries() {
 	D3DVECTOR steps[2];
 	CFlock * owner = this->owner;
@@ -706,11 +636,7 @@ void CRouteWalker::QueueCollisionQueries() {
 }
 
 // Address: 0x000CC390
-// Status: matching
-// The pointer steps in the for clause (`i++, stage++`): with the step as a
-// statement in the body VC7 swaps the counter and pointer registers.
-// Pushes the object away from the stage and the objects that touch the sphere
-// around it: the average of their normals is added to the position.
+// Pushes the object away from the stage and objects touching its sphere, by the average of their normals
 void CRouteWalker::PushAwayFromContacts() {
 	SegmentHits contacts;
 	D3DVECTOR sum;
@@ -735,10 +661,6 @@ void CRouteWalker::PushAwayFromContacts() {
 }
 
 // Address: 0x000CC4B0
-// Status: matching
-// Keep the final owner lookup before the limit adjustment: its lifetime across
-// the params access preserves the original register allocation.
-// Raises the speed of the object by a step toward the limit.
 void CRouteWalker::RaiseSpeedToLimit(float limit) {
 	if (this->owner->speed < limit) {
 		this->owner->speed += this->params->accelStep * g_step;
@@ -762,8 +684,7 @@ void CRouteWalker::RaiseSpeedToLimit(float limit) {
 }
 
 // Address: 0x000CC540
-// Status: matching
-// Marks the object (0x400) when it faces the direction that the player moves in.
+// Sets flag 0x400 when it faces the way the player is moving
 BOOL CRouteWalker::IsFacingPlayerDirection() {
 	if (vDot(&g_missionPlayer->moveVector, &this->heading) > 0.85f) {
 		this->owner->flags |= 0x400;
@@ -772,7 +693,6 @@ BOOL CRouteWalker::IsFacingPlayerDirection() {
 	return FALSE;
 }
 
-// Stops the sound, if one is playing.
 inline void CRouteWalker::stopSound() {
 	if (this->handle != -1) {
 		this->owner->StopSoundHandle(&this->handle);
@@ -784,15 +704,3 @@ void CMissionComponent_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 
 void CMissionComponent_MAYBE::LateUpdate_MAYBE() {
 }
-
-// Address: 0x000CC5E0
-// Status: matching
-// Symbol: ??_9@$BDE@AE
-// The vcall thunk of the pointer to the virtual member at vtable offset 0x34
-// (compiler-generated, for the state table).
-
-// Address: 0x000CC5F0
-// Status: matching
-// Symbol: ??_9@$BDI@AE
-// The vcall thunk for vtable offset 0x38 (nothing calls it; the state table
-// holds the pointer).

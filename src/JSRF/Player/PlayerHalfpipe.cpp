@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerHalfpipe.cpp
-The object after PlayerGrindView: the order the compiler emits PlayerGrindView in ends there.
-*/
+/* More of the player's halfpipe movement (see PlayerGrindView.cpp) */
 
 #include "PlayerGrindView.hpp"
 #include "PlayerTick.hpp"
@@ -8,14 +6,12 @@ The object after PlayerGrindView: the order the compiler emits PlayerGrindView i
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x00098760
-// Status: matching
 void CPlayer::SteerTowardsPipe(int turnRate) {
 	int target = this->downHeading;
 	this->angleY = TurnAngle(this->angleY, target, PlayerWhole(&PlayerTickOf(this)->turnRest, turnRate / 60));
 }
 
 // Address: 0x000987A0
-// Status: matching
 void CPlayer::ApproachContactRatio() {
 	float ratio = (float)this->slopeAngle;
 	if (this->slopeAngle < 0) {
@@ -27,14 +23,9 @@ void CPlayer::ApproachContactRatio() {
 	this->contactRatio = Approach(this->contactRatio, ratio, (1.0f / 60.0f) * g_playerStep);
 }
 
-// Moves the rail speed (railSpeed_MAYBE) toward the target from the stick, the
-// boost and the stats row of the movement block, and limits the speed by
-// the boost speed or the top skate speed. The stats block is read as
-// stats->move[invincible] in each expression: a pointer local to it gives
-// lea of the block base, and a row view cast made VC7 hoist the shared
-// index above the branch.
 // Address: 0x00098800
-// Status: matching
+// Moves the rail speed toward the target from the stick and boost, and limits it to the boost speed or the top skate
+// speed
 void CPlayer::UpdateRailSpeed() {
 	float target = StickMagnitude();
 	float limit;
@@ -49,7 +40,7 @@ void CPlayer::UpdateRailSpeed() {
 	if (g_playerStep == 1.0f) {
 		rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel + this->railSpeed_MAYBE;
 	} else {
-		// a share of what is left a frame, compounded over the ticks (PlayerApproach), as skating's speed
+		// a share of what is left per frame, compounded over the ticks like the skating speed
 		float k = this->stats->move[this->invincible].skateAccel / this->stats->move[this->invincible].maxSkateSpeed;
 		rail = (target - this->railSpeed_MAYBE) * (k > 0.0f && k < 1.0f ? PlayerApproach(k) : k * g_playerStep) + this->railSpeed_MAYBE;
 	}
@@ -74,7 +65,6 @@ void CPlayer::UpdateRailSpeed() {
 }
 
 // Address: 0x00098910
-// Status: matching
 void CPlayer::SaveHandplantAngles() {
 	this->handplantAngleX = this->angleX;
 	this->handplantAngleZ = this->angleZ;
@@ -84,7 +74,6 @@ void CPlayer::SaveHandplantAngles() {
 }
 
 // Address: 0x00098970
-// Status: matching
 void CPlayer::SetPipeTurnLimit() {
 	this->pipeTurnSide_MAYBE = 0;
 	if (this->angleFromUp > 0x1555) {
@@ -101,10 +90,9 @@ void CPlayer::SetPipeTurnLimit() {
 	}
 }
 
-// Steers the halfpipe skating towards the heading of the slope by a turn that
-// falls with the speed, and keeps the angle within 0x4000 of the pipe's.
 // Address: 0x000989D0
-// Status: matching
+// Steers halfpipe skating towards the stick, turning less at higher speed, and keeps the angle within 0x4000 of the
+// pipe's
 void CPlayer::HalfpipeAirTricks() {
 	if (StickMagnitude() != 0.0f) {
 		float turn;
@@ -159,7 +147,6 @@ void CPlayer::HalfpipeAirTricks() {
 }
 
 // Address: 0x00098C20
-// Status: matching
 void CPlayer::handplant() {
 	this->cameraMode = CAMMODE_HANDPLANT;
 	this->handplantFrames = 180;
@@ -178,7 +165,6 @@ void CPlayer::handplant() {
 }
 
 // Address: 0x00098CB0
-// Status: matching
 void CPlayer::UpdateHandplantFrame() {
 	PlaceBackTag();
 	UpdateTalkTrigger(0);
@@ -189,7 +175,6 @@ void CPlayer::UpdateHandplantFrame() {
 }
 
 // Address: 0x00098CF0
-// Status: matching
 void CPlayer::UpdateHalfpipeAirState() {
 	int first;
 	int second;
@@ -211,44 +196,35 @@ void CPlayer::UpdateHalfpipeAirState() {
 }
 
 // Address: 0x00098D80
-// Status: matching
 void CPlayer::DispatchHalfpipeAir0(int index) {
 	(this->*g_halfpipeItemMethods[index])();
 }
 
 // Address: 0x00098D90
-// Status: matching
 void CPlayer::DispatchHalfpipeAir1(int index) {
 	(this->*g_halfpipeLandingMethods[index])();
 }
 
 // Address: 0x00098DA0
-// Status: matching
 void CPlayer::DispatchHalfpipeAir2(int index) {
 	(this->*g_halfpipeGrindMethods[index])();
 }
 
 // Address: 0x00098DB0
-// Status: matching
 void CPlayer::DispatchHalfpipeAir3(int index) {
 	(this->*g_halfpipeWallrideMethods_MAYBE[index])();
 }
 
 // Address: 0x00098DC0
-// Status: matching
 int CPlayer::StartGrindAtVerticalSpeed() {
 	this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
 	grind(0);
 	return 1;
 }
 
-// Air tricks of the halfpipe jump: the buttons come from the player or, for
-// the computer player, from the scripted list in comboList. Two tricks may be
-// chained in the window of airTrickFirst..airTrickLast frames; leaving the
-// window ends the chance. The stage of the fall (airState) follows the
-// height lost since airStartY.
 // Address: 0x00098DF0
-// Status: matching
+// Air tricks of the halfpipe jump, from the buttons or, for a computer player, comboList. Two can be chained in the
+// frames airTrickFirst to airTrickLast. airState follows the height lost since airStartY.
 void CPlayer::UpdateAirTricks() {
 	BOOL expired = FALSE;
 	if (this->airTrickPlaying_MAYBE != 0 && this->animationDone != 0) {
@@ -353,7 +329,7 @@ void CPlayer::UpdateAirTricks() {
 	if (this->someSpeed < fastest) {
 		this->someSpeed = fastest;
 	} else {
-		// the speed changes before the move here: this tick's move (MovePipeAir) takes the correction
+		// the speed changes before the move here, so this tick's move (MovePipeAir) takes the correction
 		PlayerTickOf(this)->fallAdd = PlayerFallAdd(this->fallStep, -1.0f);
 	}
 	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < this->halfpipeMinSpeed_MAYBE) {

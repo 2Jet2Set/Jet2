@@ -1,14 +1,11 @@
-/* JSRF Decompilation: JSRF/Menu/PauseMapItems.cpp
-CPauseMap, 0x001145F0-0x00114A80.
-*/
+/* CPauseMap: the pause screen's map */
 
 #include "PauseMap.hpp"
 #include "../Input/PadHost.hpp"
 
 // Address: 0x001145F0
-// Status: matching
-// Deletes the map when the 0x1167 object is gone; pulses the fade between 0 and 1.5; while the
-// 0x1167 object is in state 3 the right stick tilts the map (x clamps, y wraps); steps the path.
+// Deletes the map when object 0x1167 is gone. Pulses the fade between 0 and 1.5 and advances the path. While object
+// 0x1167 is in state 3 the right stick tilts the map (x clamps, y wraps).
 void CPauseMap::Exec0CoveredPause() {
 	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_UNKNOWN_0x1167);
 	if (owner == NULL) {
@@ -59,14 +56,8 @@ static inline MapObject & MapItem(PauseOptions * settings, UINT i) {
 }
 
 // Address: 0x00114790
-// Status: matching
-// Quality: stand-in (every pin is read through a helper that copies the table pointer, for the operand order)
-// Draws the pins of the mission at their places: the flat ones (kinds 1, 2) and the standing
-// ones (0xC-0x22) are projected to the screen and drawn in front of the map, a line (kind 3)
-// is drawn from this point to the next one if that is a line too (then both are used).
-// Every pin field is read through MapItem: settings->mapObjects[i] written directly gives
-// [items + offset] addresses, the copy of items in the helper's local gives the original's
-// [offset + items] (VC7 strength-reduces i * 0x14 into its own byte offset).
+// Draws the mission's pins. Flat (kinds 1, 2) and standing ones (0xC to 0x22) are projected to the screen in front of
+// the map. A line (kind 3) runs to the next pin if that is a line too, which uses up both.
 void CPauseMap::DrawMapItems() {
 	float zero[3] = { 0.0f, 0.0f, 0.0f };
 	float position[3];
@@ -140,17 +131,14 @@ void CPauseMap::DrawMapItems() {
 }
 
 // Address: 0x00114A80
-// Status: matching
-// Draws the children, then (phases 0, 8 and 0x13) the map: the camera of the stage with the
-// tilt of the stick, the map file, the markers (tags, talk characters, souls, path, ball, target),
-// the pins of the mission, the other players and then the first player, who is drawn turned.
-// Phase 7 sets the draw order key. The original rounds the fade to 0..255 and drops the result.
-BOOL PauseSettingsOpen();   // port: Menu/PauseSettings.cpp
-BOOL NetGhostWhere(int index, D3DVECTOR * at);   // port: Player/NetGhost.cpp
+// Phases 0, 8 and 0x13 draw the map with the stick's tilt, its markers (tags, talk characters, souls, path, ball,
+// target), the mission's pins and the players. Phase 7 sets the draw order.
+BOOL PauseSettingsOpen();   // Menu/PauseSettings.cpp
+BOOL NetGhostWhere(int index, D3DVECTOR * at);   // Player/NetGhost.cpp
 void NetGhostMapName(int index);
 
 void CPauseMap::DrawListCoveredPause(unsigned phase) {
-	if (PauseSettingsOpen()) return;   // port: the settings take the screen
+	if (PauseSettingsOpen()) return;
 	float zero[3] = { 0.0f, 0.0f, 0.0f };
 	float position[3];
 	float fade = this->fade;
@@ -235,8 +223,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 				PopMatrix();
 			}
 		}
-		// port: the other players of the online world who are in this stage, where they are now, as the versus
-		// game's other players are shown
+		// online players in this stage, drawn at their live positions like versus opponents
 		for (int i = 0; i < 28; i++) {
 			D3DVECTOR at;
 			if (!NetGhostWhere(i, &at)) continue;
@@ -245,7 +232,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 			position[1] = at.y * 0.01f;
 			position[2] = at.z * 0.01f;
 			SetTranslateTransformedCoord(position);
-			NetGhostMapName(i);   // their name over it
+			NetGhostMapName(i);
 			Scale(this->scale, this->scale, this->scale);
 			if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
 			PopMatrix();

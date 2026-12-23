@@ -1,5 +1,4 @@
-/* Ends a library member's stand-ins: fold.h's names are common words, and the member's own code follows under its
-   own flags. */
+/* Undefines fold.h's names, which are common words, before the library member's own code */
 #undef UNUSED
 #undef REL
 #undef NOP1

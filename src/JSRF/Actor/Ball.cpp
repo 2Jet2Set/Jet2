@@ -1,13 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/Ball.cpp
-Object 0x000850C0-0x000862A5: CBall, a ball-like
-action that moves under gravity, bounces off the stage collision and, in one
-mode, follows a player.
+/* CBall moves under gravity, bounces off the stage and in one mode follows a player.
 
-State tables: the object has five states (field state). g_ballEnterStates holds the
-function run when a state is entered, g_ballMoveStates the movement run by
-Exec0Default while FLAG_POSITION_SET is clear and g_ballPlacedStates
-the one run when it is set; g_ballResolveStates is run by Exec1Default.
-*/
+Tables indexed by the state field (0-4):
+- g_ballEnterStates: run when a state is entered
+- g_ballMoveStates: movement run by Exec0Default while FLAG_POSITION_SET is clear
+- g_ballPlacedStates: the same while it is set
+- g_ballResolveStates: run by Exec1Default */
 
 #include <string.h>
 #include "Ball.hpp"
@@ -32,8 +29,8 @@ void MakeRibbon(CActBase * lpParent, eACTID ActID, struct TrailParam * param);
 
 extern ColliderSphere g_ballCollider;
 
-// The move of this tick at a speed that gravity takes from once a frame: over a frame's ticks it comes to the
-// frame's move at 60 Hz (the speed itself falls by gravity * g_step a tick)
+// This tick's vertical move. Over a frame's ticks it adds up to the 60 Hz move (the speed itself drops by gravity *
+// g_step a tick).
 static float FallMove(float speed, float gravity) {
 	return (speed + gravity * (1.0f - g_step) * 0.5f) * g_step;
 }
@@ -43,7 +40,6 @@ extern BallParams   g_ballHighLaunchParams;
 extern TrailParam g_ballRibbonParam;
 
 // Address: 0x000850C0
-// Status: matching
 void CBall::Throw(int stateIndex, D3DVECTOR * position, D3DVECTOR * direction, D3DVECTOR * previousPosition, eACTID receiver) {
 	this->state = stateIndex;
 	if (previousPosition != NULL) {
@@ -70,7 +66,6 @@ void CBall::Throw(int stateIndex, D3DVECTOR * position, D3DVECTOR * direction, D
 }
 
 // Address: 0x000851A0
-// Status: matching
 void CBall::SetRestPosition(D3DVECTOR * position) {
 	if (this->state == STATE_REST) {
 		this->prevPosition = *position;
@@ -79,7 +74,6 @@ void CBall::SetRestPosition(D3DVECTOR * position) {
 }
 
 // Address: 0x000851E0
-// Status: matching
 void CBall::PlaceAt(int unused, D3DVECTOR * position) {
 	this->flags &= ~FLAG_VISIBLE;
 	this->state = STATE_REST;
@@ -96,7 +90,6 @@ void CBall::PlaceAt(int unused, D3DVECTOR * position) {
 }
 
 // Address: 0x00085280
-// Status: matching
 CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)0x4100;
@@ -129,17 +122,8 @@ CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	MakeRibbon(this, (eACTID)this->ribbonId, &g_ballRibbonParam);
 }
 
-// Address: 0x00086180
-// Status: matching
-// CBall::`scalar_deleting_destructor', generated here with the vtable
-// by the constructor.
-
 // Address: 0x000861A0
-// Status: matching
-// One step of the ball against the stage: a hit bounces it, without one the direction and speed follow the move
-// (unless FLAG_POSITION_SET holds them). The query sets a flag and the two outcomes are told apart behind it, the miss
-// first: the compiler removes the second test, but its arms keep their places, so the miss lies between the query
-// and the bounce until the bounce and the end are moved up behind the query.
+// Bounces the ball if it hit the stage. Otherwise the direction and speed follow the move, unless FLAG_POSITION_SET.
 void CBall::ResolveCollision() {
 	void * hit = NULL;
 	SegmentHits probe;
@@ -153,7 +137,7 @@ void CBall::ResolveCollision() {
 	if (!found) {
 		if (!(this->flags & FLAG_POSITION_SET)) {
 			vDiff(&this->moveDirection, &this->position, &this->prevPosition);
-			// the distance of a frame at this speed
+			// distance per frame at this speed
 			this->moveDistance = vNormalizedEx(&this->moveDirection, &this->moveDirection) / g_step;
 		}
 	} else {
@@ -169,13 +153,11 @@ void CBall::ResolveCollision() {
 }
 
 // Address: 0x000862A0
-// Status: matching
 void CBall::ResolveMovement() {
 	this->ResolveCollision();
 }
 
 // Address: 0x00085410
-// Status: matching
 CBall::~CBall() {
 	SetActionDelete((eACTID)this->ribbonId);
 	if (this->sphereQuery.collider != NULL) {
@@ -184,7 +166,6 @@ CBall::~CBall() {
 }
 
 // Address: 0x00085480
-// Status: matching
 void CBall::Exec0Default() {
 	TICK_EVERY(this);
 	if (!(this->flags & FLAG_POSITION_SET)) {
@@ -196,7 +177,6 @@ void CBall::Exec0Default() {
 }
 
 // Address: 0x000854B0
-// Status: matching
 void CBall::Exec1Default() {
 	(this->*g_ballResolveStates[this->state])();
 	if (this->flags & FLAG_MOVE_SKIPPED) {
@@ -206,7 +186,6 @@ void CBall::Exec1Default() {
 }
 
 // Address: 0x000854E0
-// Status: matching
 void CBall::DrawListDefault(unsigned phase) {
 	if (this->flags & FLAG_VISIBLE) {
 		SetTranslateTransformedCoord(&this->prevPosition.x);
@@ -237,7 +216,6 @@ void CBall::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000855D0
-// Status: matching
 void CBall::AddMovementQuery() {
 	D3DVECTOR points[2];
 	points[0] = this->prevPosition;
@@ -247,7 +225,6 @@ void CBall::AddMovementQuery() {
 }
 
 // Address: 0x00085640
-// Status: matching
 void CBall::UpdateColliderQuery() {
 	if (this->stateFrames > this->queryDelay) {
 		if (this->flags & FLAG_HOMING) {
@@ -266,7 +243,6 @@ void CBall::UpdateColliderQuery() {
 }
 
 // Address: 0x000856D0
-// Status: matching
 void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	BOOL plainSurface_MAYBE = TRUE;
 	D3DVECTOR up;
@@ -342,13 +318,9 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 }
 
 // Address: 0x00085A60
-// Status: matching
-// The rotate block of the second half is written in both arms and merged by VC7 after allocation: that merge
-// is where mov ecx, edi before mov edx, edi comes from. A shared label for it gives the other order.
 void CBall::FollowPlayer(CPlayer * player) {
 	D3DVECTOR direction;
 	MGLROTATE rotation;
-	// the most it turns this tick: the frame's limit shared out over the ticks
 	int turnLimit = TickWhole(TickRest(this, 0), (float)this->params->turnLimit);
 	if (!(this->flags & FLAG_RISING)) {
 		direction = player->position;
@@ -421,14 +393,12 @@ void CBall::FollowPlayer(CPlayer * player) {
 }
 
 // Address: 0x00085CE0
-// Status: matching
 void CBall::EnterRest() {
 	this->queryDelay = 10;
 	this->prevPosition = this->position;
 }
 
 // Address: 0x00085D10
-// Status: matching
 void CBall::RelaxPitch() {
 	if (this->flags & FLAG_VISIBLE) {
 		PushMatrix();
@@ -449,14 +419,13 @@ void CBall::RelaxPitch() {
 	}
 }
 
-// The spin a moving ball gets from the distance it covered, and its yaw along its heading
+// Spins a moving ball by the distance it covered and yaws it along its heading
 inline void CBall::Spin() {
 	this->pitch += (int)(this->moveDistance * 546.0f * g_step);
 	this->yaw = ATan(this->heading.x, this->heading.z);
 }
 
 // Address: 0x00085D70
-// Status: matching
 void CBall::EnterLaunchAtPlayer() {
 	D3DVECTOR direction;
 	this->flags |= FLAG_VISIBLE | FLAG_HOMING | FLAG_RISING;
@@ -491,7 +460,6 @@ void CBall::EnterLaunchAtPlayer() {
 }
 
 // Address: 0x00085EA0
-// Status: matching
 void CBall::MoveLaunched() {
 	if (this->flags & FLAG_HOMING) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->receiver);
@@ -519,7 +487,6 @@ rotate:
 }
 
 // Address: 0x00085F80
-// Status: matching
 void CBall::EnterLaunch() {
 	this->flags |= FLAG_VISIBLE;
 	this->speed = this->params->speed;
@@ -529,7 +496,6 @@ void CBall::EnterLaunch() {
 }
 
 // Address: 0x00085FC0
-// Status: matching
 void CBall::MoveAirborne() {
 	this->position.x = this->heading.x * this->speed * g_step + this->position.x;
 	this->position.z = this->heading.z * this->speed * g_step + this->position.z;
@@ -544,7 +510,6 @@ void CBall::MoveAirborne() {
 }
 
 // Address: 0x00086060
-// Status: matching
 void CBall::UpdateQueries() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
@@ -554,7 +519,6 @@ void CBall::UpdateQueries() {
 }
 
 // Address: 0x00086090
-// Status: matching
 void CBall::EnterRise() {
 	this->flags |= FLAG_VISIBLE;
 	this->queryDelay = 10;
@@ -564,7 +528,6 @@ void CBall::EnterRise() {
 }
 
 // Address: 0x000860D0
-// Status: matching
 void CBall::EnterHighLaunch() {
 	this->flags |= FLAG_VISIBLE;
 	this->queryDelay = 10;
@@ -574,7 +537,6 @@ void CBall::EnterHighLaunch() {
 }
 
 // Address: 0x00086110
-// Status: matching
 void CreateBall(CActBase * parent, eACTID type) {
 	if (parent == NULL) {
 		parent = g_lpActMan->GetAction(eACTID_MISSION);

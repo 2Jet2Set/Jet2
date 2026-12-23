@@ -1,9 +1,4 @@
-/* JSRF Decompilation: JSRF/Menu/PauseScreen.cpp
-Object 0x000776F0-0x00079B4F: CPauseScreen, its
-helpers and input handlers, its creator SpawnMenuFromFlags and two globals
-(SetMenuFlag, CreateUncoveredPause).
-
-*/
+/* CPauseScreen: the pause screen, its input handlers and the functions that create it */
 
 #include <string.h>
 #include "PauseScreen.hpp"
@@ -13,23 +8,21 @@ helpers and input handlers, its creator SpawnMenuFromFlags and two globals
 #include "../Mission/CMission.hpp"
 #include "../Mission/CMissionOverlay.hpp"
 
-// port: the settings on the pause screen (PauseSettings.cpp), drawn over it
+// The settings, drawn over the pause screen (PauseSettings.cpp)
 void PauseSettingsReset();
 BOOL PauseSettingsOpen();
-BOOL NetGhostIs(const CPlayer * player);   // port: Player/NetGhost.cpp: another player of the online world
+BOOL NetGhostIs(const CPlayer * player);   // Player/NetGhost.cpp: whether it is another online player
 void PauseSettingsOverlay();
-// port: Return to Title, on X (PauseSettings.cpp, Input/PauseScreenInput.cpp)
+// Return to Title, on X (PauseSettings.cpp, Input/PauseScreenInput.cpp)
 BOOL PauseTitleOffered();
 void DrawTitleHint();
-// port: Quit to Desktop, on Back
+// Quit to Desktop, on Back
 BOOL QuitOffered();
 void DrawQuitHint(BOOL overTitle);
 extern "C" void HostQuit(void);   // host/sdlwindow.cpp
 
 // Address: 0x00078520
-// Status: matching
-// GetHeldSoulsInStage reads the mission's stage id without the NULL check
-// made above (as in the original).
+// GetHeldSoulsInStage doesn't check the mission for NULL, unlike the code above (as in the original)
 CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int mode, DWORD missionId) : CDrawBase(lpParent, ActID, ActFlag) {
 	LightSettings light;
 	MissionStats out;
@@ -57,8 +50,8 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	}
 	this->toggle = 0;
 	this->pauseOptions = NULL;
-	// -1 (no character, as after loading a save) reads the word before the array on the Xbox, charIdToIcon_MAYBE's
-	// last; on x64 the DWORD index would be 4 GB past it
+	// -1 is no character, as after loading a save. The Xbox then read the word before the array, on x64 the DWORD
+	// index would be 4 GB past it.
 	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
 	this->player1Char = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;
 	FillPauseSummary(&out);
@@ -87,8 +80,7 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->playerCount = 0;
 	for (n = eACTID_PLAYER_MIN; n <= eACTID_PLAYER_MAX; n++) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)n);
-		// port: not the other players of the online world, whom the map shows where they are now, not where they
-		// were when the game was paused (PauseMapItems.cpp)
+		// skip other online players, the map shows their live positions (PauseMapItems.cpp)
 		if (player != NULL && !NetGhostIs(player)) {
 			if (n == eACTID_PLAYER_MIN) {
 				this->players[this->playerCount].charId = player->charID;
@@ -153,8 +145,6 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 }
 
 // Address: 0x000776F0
-// Status: matching
-// Fades in once (state 0 to 1).
 void CPauseScreen::Exec0Default() {
 	if (this->state == 0 && getSomeUnknownAllocated_0x6Field()) {
 		g_lpActMan->setCoveredPauseNextFrame(TRUE);
@@ -164,15 +154,12 @@ void CPauseScreen::Exec0Default() {
 }
 
 // Address: 0x00077730
-// Status: matching
-// Listed as CRoboyMenuFull::DrawListCoveredPause; CRoboyMenuFull's identical
-// inline copy is folded into this body (both vtables point here).
 void CPauseScreen::DrawListCoveredPause(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
 	g_pMGameGLInterface->setViewport(&viewport);
 	g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
-	// port: while the settings are open they take the screen, on the pause screen's background
+	// the open settings replace the menu, keeping the pause screen's background
 	BOOL pause = g_lpActMan->GetAction(eACTID_PAUSESCREEN) == this;
 	if (!pause || !PauseSettingsOpen()) g_lpActMan->DrawChildren();
 	if (pause) PauseSettingsOverlay();
@@ -183,9 +170,8 @@ void CPauseScreen::DrawListCoveredPause(unsigned) {
 }
 
 // Address: 0x000777A0
-// Status: matching
-// Items of page 0 by mode: four items (two of them disabled in mode 0), or
-// two in mode 2 (the second disabled for kinds 2 and 8 of the pause options).
+// Page 0's items by mode: four (two disabled in mode 0), or two in mode 2 (the second disabled for pause option kinds
+// 2 and 8)
 extern "C" int HostNetState(void);          // host/online.cpp: 3 in the online world
 
 void CPauseScreen::FillPage0Items() {
@@ -202,7 +188,7 @@ void CPauseScreen::FillPage0Items() {
 		this->pages[0].count = 4;
 		this->items[0] = (PauseItem *)operator new(4 * sizeof(PauseItem));
 		memcpy(this->items[0], g_pausePage0Items, 4 * sizeof(PauseItem));
-		// port: nothing is saved in the online world (Input/PauseScreenInput.cpp), so Save is dark there
+		// nothing is saved online (Input/PauseScreenInput.cpp), so disable Save
 		if (HostNetState() == 3) this->items[0][1].enabled = FALSE;
 		this->pages[this->page].selection = 3;
 		break;
@@ -222,11 +208,8 @@ void CPauseScreen::FillPage0Items() {
 }
 
 // Address: 0x000778D0
-// Status: matching
-// Items of page 3 (23), from the records at 0x0021C270: entries 11 and 14-22
-// stay disabled; the others are enabled by their flag, and the value
-// collects six more flags as bits 25-31. Disables item 2 of page 0 when none
-// is enabled.
+// Fills page 3's 23 items from the records at 0x0021C270. Entries 11 and 14 to 22 stay disabled. Bits 25 to 31 of the
+// value hold more flags. Disables page 0's item 2 when none is enabled.
 void CPauseScreen::FillStageItems() {
 	BOOL any = FALSE;
 	int i;
@@ -269,10 +252,8 @@ void CPauseScreen::FillStageItems() {
 }
 
 // Address: 0x00077AE0
-// Status: matching
-// Items of page 1 (the 24 characters): unlocked characters are enabled,
-// except player 1's own character, which is marked in its value instead.
-// Disables item 0 of page 0 when none is enabled.
+// Fills page 1's 24 characters. Unlocked ones are enabled, except player 1's own, which is marked in its value.
+// Disables page 0's item 0 when none is enabled.
 void CPauseScreen::FillCharacterItems() {
 	BOOL any = FALSE;
 	int i;
@@ -294,15 +275,12 @@ void CPauseScreen::FillCharacterItems() {
 }
 
 // Address: 0x00077B70
-// Status: matching
 int CPauseScreen::GetPageSelection(int page) {
 	return this->pages[page].selection;
 }
 
 // Address: 0x00077B90
-// Status: matching
-// kind 0: enabled flag of the page 0 item with the id key; kind 1: enabled
-// flag of character item key.
+// kind 0: enabled flag of the page 0 item with id key. kind 1: enabled flag of character item key.
 BOOL CPauseScreen::IsItemEnabled(int kind, int key) {
 	int i;
 	switch (kind) {
@@ -320,21 +298,17 @@ BOOL CPauseScreen::IsItemEnabled(int kind, int key) {
 }
 
 // Address: 0x00077BF0
-// Status: matching
 int CPauseScreen::GetItemId(int page, int item) {
 	return this->items[page][item].id;
 }
 
 // Address: 0x00077C10
-// Status: matching
 DWORD CPauseScreen::GetItemValue(int page, int item) {
 	return this->items[page][item].value;
 }
 
 // Address: 0x00077C30
-// Status: matching
-// Creates (create TRUE) or deletes child 1 (kind 0) or child 2 (kind 1),
-// children of the mission object.
+// Creates or deletes the mission object's child 1 (kind 0) or child 2 (kind 1)
 void CPauseScreen::SetToggleChild(int kind, BOOL create) {
 	CActBase * child;
 	if (create) {
@@ -383,8 +357,7 @@ void CPauseScreen::SetToggleChild(int kind, BOOL create) {
 }
 
 // Address: 0x00077E40
-// Status: matching
-// Replaces (create TRUE) or deletes child 4.
+// Replaces (create TRUE) or deletes child 4
 void CPauseScreen::SetStageChild(int page, DWORD stageFlags, BOOL create) {
 	CActBase * child;
 	if (create) {
@@ -412,9 +385,7 @@ void CPauseScreen::SetStageChild(int page, DWORD stageFlags, BOOL create) {
 }
 
 // Address: 0x00077F70
-// Status: matching
-// Sets or clears one bit of global 0x1B3: kind 0 bit 31, 1 bit 0, 2 bit 30,
-// 3 bit 29.
+// Sets or clears a bit of global 0x1B3: kind 0 is bit 31, 1 bit 0, 2 bit 30, 3 bit 29
 void SetMenuFlag(int kind, BOOL set) {
 	DWORD flags = g_lpActMan->GetGlobal((eGLOBAL)0x1B3);
 	switch (kind) {
@@ -451,14 +422,12 @@ void SetMenuFlag(int kind, BOOL set) {
 }
 
 // Address: 0x00078080
-// Status: matching
 void CreateUncoveredPause(CActBase * lpParent) {
 	new CUncoveredPauseMenu(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 1);
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 }
 
 // Address: 0x000780F0
-// Status: matching
 CPauseScreen::~CPauseScreen() {
 	int i;
 	if (this->mode == 1) {
@@ -486,7 +455,6 @@ CPauseScreen::~CPauseScreen() {
 }
 
 // Address: 0x000789F0
-// Status: matching
 void CPauseScreen::Exec0CoveredPause() {
 	switch (this->state) {
 	case 0:
@@ -527,7 +495,7 @@ void CPauseScreen::Exec0CoveredPause() {
 			}
 		}
 		break;
-	case 8:   // port: "Return to Title?" was asked (ReadInput); yes sets the global CMission::RunTransition leaves by
+	case 8:   // "Return to Title?" was asked. Yes sets the global that makes CMission::RunTransition leave.
 		if (this->closed) {
 			if (!this->choice) {
 				g_lpActMan->SetGlobal((eGLOBAL)0x19D, 1);
@@ -537,7 +505,7 @@ void CPauseScreen::Exec0CoveredPause() {
 			}
 		}
 		break;
-	case 9:   // port: "Quit to Desktop?" was asked (ReadInput)
+	case 9:   // "Quit to Desktop?" was asked
 		if (this->closed) {
 			if (!this->choice) HostQuit();
 			this->state = 3;
@@ -555,9 +523,7 @@ void CPauseScreen::Exec0CoveredPause() {
 }
 
 // Address: 0x00078210
-// Status: matching
-// Creates or deletes the children of a page: kind 0 the toggle child
-// (SetToggleChild), child 0 (by mode) and child 3; kind 1 child 5.
+// Creates or deletes a page's children. Kind 0: the toggle child, child 0 (by mode) and child 3. Kind 1: child 5.
 void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 	CActBase * child;
 	switch (kind) {
@@ -621,11 +587,6 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 		break;
 	}
 }
-
-// Address: 0x000789D0
-// Status: matching
-// CPauseScreen::`scalar_deleting_destructor', generated here with the
-// vtable by the constructor.
 
 // Address: 0x0020D140
 RoboyMenuPage g_pauseMenuPages[6] = {

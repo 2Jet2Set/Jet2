@@ -1,13 +1,4 @@
-/* JSRF Decompilation: JSRF/Graffiti/CSprayMember.cpp
-Object 0x000EBD60-0x000ED00F: the mission object CSprayMember (vtable
-0x001CEF20, 16 slots, second vtable 0x001CEF18 at 0x44; 0x378 bytes), a
-member of a mission object that sprays four marks. It derives from CActBase,
-from the path node CPathNode (0x44-0xBB) and from the helper CSpray
-(0xBC-0x127, the one CSprayer uses): the constructor stores the vtable of
-the node, runs the constructor of the helper (0x000EB830) and only then
-stores its own two vtables, so the helper is a base and not a member.
-
-*/
+/* CSprayMember: a member of a mission object that sprays four marks */
 
 #include <string.h>
 #include "../Core/DrawDistance.hpp"
@@ -16,16 +7,15 @@ stores its own two vtables, so the helper is a base and not a member.
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The collider sphere of the four bodies
 // Address: 0x0021A0EC
+// The four bodies' collider sphere
 static ColliderSpherePart g_bodySpherePart = { { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 };
 // Address: 0x0021A110
 static ColliderSphere g_sprayMemberSphere = { &g_bodySpherePart, 1, { 0.0f, 0.0f, 0.0f, 1.5f } };
 
-// The four marks in the frame of the nodes of the model (0x0021A158) that
-// carry them, where the body sits (0x0021A128) and where the query for the
-// contacts is placed (0x0021A174)
 // Address: 0x0021A128
+// Offsets of the four marks from the model nodes that carry them (0x0021A158): the body (0x0021A128) and the contact
+// query (0x0021A174)
 static D3DVECTOR g_bodyOffsets[4] = {
 	{ -0.846f, -12.0f, -0.4178f },
 	{ 0.7666f, -12.0f, -0.5861f },
@@ -35,8 +25,8 @@ static D3DVECTOR g_bodyOffsets[4] = {
 // Address: 0x0021A158
 static UINT g_markNodes[4] = { 5, 9, 0xD, 0x11 };
 
-// Where the effect of the state 2 starts, in the frame of the model
 // Address: 0x0021A168
+// Where state 2's effect starts, in model space
 static D3DVECTOR g_sprayStartOffset = { 0.0f, 2.0561f, 0.3634f };
 // Address: 0x0021A174
 static D3DVECTOR g_markQueryOffsets[4] = {
@@ -47,7 +37,6 @@ static D3DVECTOR g_markQueryOffsets[4] = {
 };
 
 // Address: 0x000ECB50
-// Status: matching
 CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD * record_MAYBE)
 	: CActBase(lpParent, ActID, Flags), CSpray(1) {
 	SprayMemberFile * file = (SprayMemberFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
@@ -92,12 +81,7 @@ CSprayMember::CSprayMember(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DW
 	this->pointHeld = 0;
 }
 
-// Address: 0x000ECD90
-// Status: matching
-// CSprayMember::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000ECDB0
-// Status: matching
 void CSprayMember::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_sprayMemberStates[this->state])();
@@ -108,7 +92,7 @@ void CSprayMember::Exec0Default() {
 		this->FollowMarks();
 		this->model->LoadMeshMatrix(0);
 		TransformVertex(&this->position.x, NULL);
-		// the tags and the point are the registries' of the 60 Hz frame
+		// tags and the point are registered on the 60 Hz frame
 		if (g_frame) {
 			this->distance = vDist(&this->position, &g_missionPlayer->playerPosition);
 			this->RefreshTags(this->model);
@@ -121,7 +105,6 @@ void CSprayMember::Exec0Default() {
 }
 
 // Address: 0x000ECE70
-// Status: matching
 void CSprayMember::Exec1Default() {
 	if (!g_frame) {
 		return;
@@ -150,9 +133,7 @@ void CSprayMember::Exec1Default() {
 }
 
 // Address: 0x000ECF50
-// Status: matching
-// Makes a member for each entry of the record, links them into a path and
-// hands the owner the sound callback.
+// Makes a member for each entry of the record, links them into a path and gives the owner the sound callback
 void __cdecl MakeSprayMembers(CFlock * owner, SprayMemberRecords * record) {
 	DWORD * entry = record->entries;
 	CPathNode * prev = NULL;
@@ -168,8 +149,6 @@ inline void CSprayMember::Nop0Arg() {
 }
 
 // Address: 0x0018C0C0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x00258520
 SprayMemberState g_sprayMemberStates[8] = {
 	&CSprayMember::State0, &CSprayMember::State1, &CSprayMember::State2,
@@ -178,7 +157,6 @@ SprayMemberState g_sprayMemberStates[8] = {
 };
 
 // Address: 0x000EBD60
-// Status: matching
 CSprayMember::~CSprayMember() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -204,7 +182,6 @@ CSprayMember::~CSprayMember() {
 }
 
 // Address: 0x000EBE70
-// Status: matching
 void CSprayMember::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 0: {
@@ -258,7 +235,6 @@ void CSprayMember::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000EC0B0
-// Status: matching
 void CSprayMember::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0: {
@@ -303,14 +279,12 @@ void CSprayMember::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CSprayMember::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000EC290
-// Status: matching
-// State 0: starts the first animation and the effects of the four marks.
+// Starts the first animation and the effects of the four marks
 void CSprayMember::State0() {
 	this->state = 1;
 	this->counter = 0;
@@ -332,9 +306,7 @@ void CSprayMember::State0() {
 }
 
 // Address: 0x000EC350
-// Status: matching
-// State 1: plays the animation of the index; at its end takes the next index
-// and starts the state 2.
+// Plays the indexed animation. At its end takes the next index and starts state 2.
 void CSprayMember::State1() {
 	this->flags &= ~0x2000000;
 	if (addModOrClamp(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
@@ -353,9 +325,7 @@ void CSprayMember::State1() {
 }
 
 // Address: 0x000EC3E0
-// Status: matching
-// State 2: at the end of the second animation starts the third, and makes the
-// pieces and the sound of a spray at the place of the model.
+// At the end of the second animation starts the third, with the spray's pieces and sound at the model
 void CSprayMember::State2() {
 	addModOrClamp(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (addModOrClamp(this->animation2, &this->frame2, 0.5f * g_step, TRUE)) {
@@ -381,9 +351,7 @@ void CSprayMember::State2() {
 }
 
 // Address: 0x000EC500
-// Status: matching
-// State 3: plays both animations; at the end of the second goes on to the
-// state 4.
+// Plays both animations. State 4 follows at the end of the second.
 void CSprayMember::State3() {
 	addModOrClamp(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (addModOrClamp(this->animation2, &this->frame2, 0.5f * g_step, TRUE)) {
@@ -395,9 +363,7 @@ void CSprayMember::State3() {
 }
 
 // Address: 0x000EC570
-// Status: matching
-// State 4: waits; when the flag 0x2000000 is set starts the state 1, and after
-// 480 frames at the end of the animation starts the state 2.
+// Waits. Flag 0x2000000 starts state 1. After 480 frames, the end of the animation starts state 2.
 void CSprayMember::State4() {
 	addModOrClamp(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (g_frame) {
@@ -419,9 +385,7 @@ void CSprayMember::State4() {
 }
 
 // Address: 0x000EC650
-// Status: matching
-// State 5: after a second hides the object, takes the last model and lets go
-// of the effects and the sounds.
+// After a second hides the object, takes the last model and releases the effects and sounds
 void CSprayMember::State5() {
 	if (g_frame && ++this->counter > 0x3C) {
 		this->state = 6;
@@ -443,9 +407,7 @@ void CSprayMember::State5() {
 }
 
 // Address: 0x000EC720
-// Status: matching
-// Poses the model with the two animations, and while the object shows moves
-// the frames of the two that the draw plays.
+// Poses the model with the two animations and, while the object is visible, advances the frames used for drawing
 void CSprayMember::PoseAnimations() {
 	PoseTree(this->models[0]->meshes, this->pose, 0, this->animation, this->frame, this->file->entries[6], this->frame6_MAYBE);
 	if (this->animation2 != NULL) {
@@ -458,9 +420,7 @@ void CSprayMember::PoseAnimations() {
 }
 
 // Address: 0x000EC7E0
-// Status: matching
-// Queues the collision object, the contact queries and the four bodies at
-// the marks of the model.
+// Queues the collision object, the contact queries and the four bodies at the marks
 void CSprayMember::QueueCollision() {
 	PushMatrix();
 	g_collisionManager.MoveObjectCollision(this->collision, this->pose, 0.0f);
@@ -471,7 +431,7 @@ void CSprayMember::QueueCollision() {
 			this->model->LoadMeshMatrix(g_markNodes[i]);
 			TransformVertex(&this->marks[i].x, &g_markQueryOffsets[i].x);
 			g_collisionManager.makeAABB(&this->queries[i].bounds, (D3DVECTOR *)&this->marks[i], 1, this->marks[i].w);
-			// the contacts are looked for once a frame (UpdateKinds)
+			// contacts are checked once a frame (UpdateKinds)
 			if (g_frame) {
 				g_collisionManager.addQuery(&this->queries[i], this->m_ActID);
 			}
@@ -484,9 +444,7 @@ void CSprayMember::QueueCollision() {
 }
 
 // Address: 0x000EC910
-// Status: matching
-// Looks for contacts at each mark: the kind of a mark that touches something
-// goes to 0 or 1, the kind of one that does not goes to 2 or 3.
+// Checks each mark for contacts. The kind becomes 0 or 1 when it touches something, 2 or 3 when it doesn't.
 void CSprayMember::UpdateKinds() {
 	for (int i = 0; i < 4; i++) {
 		SegmentHits contacts;
@@ -500,17 +458,14 @@ void CSprayMember::UpdateKinds() {
 }
 
 // Address: 0x000EC990
-// Status: matching
-// Follows the four marks with their effects and sounds: the kinds 0 and 1
-// keep the spray, the kinds 2 and 3 stop it (the kinds 1 and 3 start the
-// change).
+// Moves the effects and sounds with the four marks. Kinds 0 and 1 spray, 2 and 3 don't. 1 and 3 mark the change.
 void CSprayMember::FollowMarks() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects == NULL) {
 		return;
 	}
 	if (!g_frame) {
-		// between frames the sprays that are on follow their marks; the starts, the stops and the sounds are the frame's
+		// between frames, active sprays only follow their marks. Starts, stops and sounds happen on the frame.
 		PushMatrix();
 		for (int i = 0; i < 4; i++) {
 			if (this->kinds[i] == 0) {

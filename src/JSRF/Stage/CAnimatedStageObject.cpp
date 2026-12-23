@@ -1,17 +1,12 @@
-/* JSRF Decompilation: JSRF/Stage/CAnimatedStageObject.cpp
-Object 0x000AFEE0-0x000B0A1D: the action CAnimatedStageObject (vtable 0x001CD7F8). The
-constructor, destructor and three methods are followed by the scalar deleting
-destructor (0x000B0A00), which VC7 generates with the vtable.
-*/
+/* CAnimatedStageObject: a stage object with a series of models and motions that advances when touched */
 
 #include "CAnimatedStageObject.hpp"
 #include "CStageRegions.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Flags from the draw list (drawn, visible), as of the last 60 Hz frame. Draws set bit 0, the frame's last Exec1
+// moves it to bit 1 for the ticks between frames.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -20,17 +15,13 @@ static inline void SeenFrameEnd(int * flag) {
 	if (g_frame) *flag = (*flag & 1) ? 2 : 0;
 }
 
-// Slot 4: folded into the identical body at 0x000AECC0 (CSwingDoors_MAYBE)
 void CAnimatedStageObject::Exec0Event() {
 	this->Exec0Default();
 }
 
 // Address: 0x000AFEE0
-// Status: matching
-// Copies the placement and the record it selects, and makes the models and
-// motions of its animations. The first model gives the radius of the
-// collision sphere (and the optional collision file the object registers).
-// Without a placement or a model the action deletes itself.
+// Copies the placement and its record, and makes the animations' models and motions. The first model gives the
+// collision sphere's radius. Deletes itself without a placement or model.
 CAnimatedStageObject::CAnimatedStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->drawn = 0;
@@ -108,7 +99,6 @@ CAnimatedStageObject::CAnimatedStageObject(CActBase * lpParent, eACTID ActID, eA
 }
 
 // Address: 0x000B0190
-// Status: matching
 CAnimatedStageObject::~CAnimatedStageObject() {
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
@@ -119,14 +109,8 @@ CAnimatedStageObject::~CAnimatedStageObject() {
 }
 
 // Address: 0x000B0210
-// Status: matching
-// State 0 sets the object up at its placement and goes on as state 1 (or
-// state 3 when bit 27 of the flags is set). State 1 queues the sphere (unless
-// bit 29 is set) and loops the motion of the current animation. State 3 plays
-// each animation for its length, then the next one, and ends in state 8,
-// which holds the last frame (bit 28) or loops. State 4 fades the object
-// out; state 10 deletes the action. Every state registers the collision
-// file of the object.
+// States: 0 sets up (then 1, or 3 with flag bit 27), 1 queues the sphere (unless bit 29) and loops the motion, 3
+// plays each animation in turn, 8 holds the last frame (bit 28) or loops, 4 fades out, 10 deletes
 void CAnimatedStageObject::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
@@ -179,7 +163,6 @@ void CAnimatedStageObject::Exec0Default() {
 			this->state = 3;
 			break;
 		}
-		// fall through
 	case 1:
 		if (Seen(this->drawn)) {
 			if (!(this->data.flags & 0x20000000)) {
@@ -244,13 +227,8 @@ void CAnimatedStageObject::Exec0Default() {
 }
 
 // Address: 0x000B0600
-// Status: matching
-// Unless bit 29 of the flags is set: when something touched the sphere in
-// state 1 with some strength, moves on to the next animation (state 3, or 8
-// for the last one) and starts the effect of the record. Then forgets that
-// the object was drawn. The search for the first stage contact never goes on
-// to the next result (the original loops forever on a result of another
-// type).
+// A strong enough touch in state 1 starts the next animation (state 3, or 8 for the last) and the record's effect,
+// unless flag bit 29 is set. The loop never ends if the first contact has another type, a bug of the original.
 void CAnimatedStageObject::Exec1Default() {
 	if (!(this->data.flags & 0x20000000)) {
 		switch (this->state) {
@@ -276,13 +254,11 @@ void CAnimatedStageObject::Exec1Default() {
 		SeenFrameEnd(&this->drawn);
 		SeenFrameEnd(&this->visible);
 	} else if (g_frame) {
-		// never cleared with this flag: once drawn it stays so, for the ticks between frames too
+		// with this flag the object stays drawn once it was drawn, also for the ticks between frames
 		this->drawn |= (this->drawn & 1) << 1;
 	}
 }
 
-// Slots 5 and 6: folded into the identical bodies at 0x000AEE80
-// (CSwingDoors_MAYBE) and 0x000AE660 (CClothStageObject)
 inline void CAnimatedStageObject::Exec1Event() {
 	this->Exec1Default();
 }
@@ -294,7 +270,6 @@ inline void CAnimatedStageObject::DrawListEvent(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: the folded body at 0x000B3DE0 (CActBase::callDrawDefault)
 inline void CAnimatedStageObject::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -304,13 +279,8 @@ inline void CAnimatedStageObject::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000B06E0
-// Status: matching
-// Passes 0 and 5 draw the model of the animation; pass 2 and 7 place the
-// object and record whether it is visible; passes 3 and 8 draw it with the
-// matrix stored then (bit 31 of the flags draws it alpha blended, bit 30
-// keeps the model's own frame). The original tests bit 30 a second time
-// inside the branch that already knows it is clear, and restores the blend
-// state there without testing bit 31; both are kept.
+// Passes 0 and 5 draw the animation's model. Passes 2 and 7 place the object and record whether it is visible. Passes
+// 3 and 8 draw it with that matrix (flag bit 31 blends alpha, bit 30 keeps the model's own frame).
 void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 	if (this->regionHandle == -1 || !g_stageRegions.IsRegionMarked(this->regionHandle)) {
 		return;
@@ -402,7 +372,3 @@ void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
-
-// Address: 0x000B0A00
-// Status: matching
-// CAnimatedStageObject::`scalar_deleting_destructor', generated with the vtable.

@@ -1,33 +1,14 @@
-// Where a sound is heard from.
+// Places each 3D sound from the mixer (host/sound.cpp), one channel with a direction, for the current output:
 //
-// The mixer (host/sound.cpp) has each 3D sound as one channel with a direction from the listener, and this places it
-// for the output there is:
+// - Stereo: equal-power panning by how far to the side it is
+// - Headphones: a head filter for each ear (host/hrtf.h), with a delay for the far one
+// - 5.1 and 7.1: panning between the two nearest speakers (vector base amplitude panning)
 //
-// - Two speakers. The sound is panned between them at equal power by how far to the side it is, as far as the speaker
-//   itself for one straight to the side. Ahead, behind, above and below are one.
+// Sounds above or below the ring of speakers play in all of them, the more so the further off they are. Directions
+// are smoothed over about 20 ms, because the game moves sounds in steps (60 to 480 a second). A direction shorter
+// than 1 is less directional, down to none at 0, which the mixer uses for sounds close to the listener.
 //
-// - Headphones. Each ear hears the sound through the filter a head makes of a sound from that direction (host/hrtf.h:
-//   the ear turned to it louder and brighter, the far one shadowed), the far ear later by the time the sound takes
-//   round the head. A sound straight ahead is the sound itself at half its power in each ear, as two speakers have one
-//   panned to the middle; behind it is duller, and at a side or above brighter (tools/hrtf.py says by how much, and
-//   why not by all a head does). The filter is mixed from the four of the table about the direction, and a frame
-//   begins with the last frame's filter and ends with its own.
-//
-// - The speakers of a 5.1 or a 7.1 system, in a ring around the listener. A sound plays in the two speakers its
-//   direction lies between, at the gains whose sum of the two speakers' directions points at it (vector base amplitude
-//   panning), brought to a power of one. On a speaker it is in that speaker alone, and it moves between speakers
-//   without a step. As far as a sound is above or below the ring it plays in all of them, at equal power in each.
-//
-// A sound follows its direction over some 20 ms, so that the game's steps of it (60 to 480 a second) are a glide.
-// What follows is the direction as a vector that may be shorter than one: the shorter, the less the sound has a
-// direction, and with none it is the same in both ears or in every speaker about the listener. The mixer shortens it
-// for a sound close to the listener's head, and it is short for a moment when a sound jumps to the other side, which
-// then passes through the listener and not round them.
-//
-// The game's own six channels (what is not 3D: the music and menu sounds in the front pair, and what the effects
-// image makes of them and of the reverb in all six) go to two speakers or headphones folded as the console's encoder
-// folds them for a stereo television, and to speakers as five sounds at the places a 5.1 system has them, the low
-// frequency channel to the output's own.
+// The game's own six channels are folded to stereo as the console's encoder does it, or go to the 5.1 positions.
 #include <math.h>
 #include <string.h>
 #include <algorithm>
@@ -39,35 +20,33 @@ namespace spatial {
 namespace {
 
 constexpr float PI = 3.14159265358979f, ROOT_HALF = 0.70710678f;
-constexpr float FOLLOW = 0.0328f;   // of the way to where the sound is, each frame of 2/3 ms: 20 ms
+constexpr float FOLLOW = 0.0328f;   // of the way to the target per 2/3 ms frame, about 20 ms
 constexpr int RATE = 48000;
 static_assert(TAPS == hrtf::TAPS);
 static_assert(LINE >= TAPS - 1 + (int)(hrtf::DELAY * 1e-6f * RATE * (PI / 2 + 1.0f)) + 1);
 
 struct Vec {
-	float x, y, z;   // to the right, up, ahead
+	float x, y, z;
 };
 
 Vec operator*(Vec a, float s) { return { a.x * s, a.y * s, a.z * s }; }
 float Length(Vec a) { return sqrtf(a.x * a.x + a.y * a.y + a.z * a.z); }
 
-// Where each channel's speaker stands, in degrees to the right of straight ahead, in the order a stream has them: the
-// front pair, the centre, the low frequency one (which has no place), the back pair, and 7.1's side pair. LFE is that
-// one's channel, CENTRE the centre's.
+// Speaker angles to the right, in channel order: front pair, centre, LFE (no position), back pair, 7.1's side pair
 constexpr int CENTRE = 2, LFE = 3;
 constexpr float PLACES_51[6] = { -30, 30, 0, 0, -110, 110 }, PLACES_71[8] = { -30, 30, 0, 0, -150, 150, -90, 90 };
 
 Output s_output = STEREO;
 int s_channels = 2;
-unsigned s_generation = 1;      // a new one with every output: what a source kept for the last is of no use
-int s_ring[MAX_CHANNELS];       // the channels of the speakers about the listener, from the left round by the front
+unsigned s_generation = 1;      // changes with every output, so sources drop what they kept for the last one
+int s_ring[MAX_CHANNELS];       // the ring's channels, clockwise from the left
 int s_ringCount;
-float s_sine[MAX_CHANNELS], s_cosine[MAX_CHANNELS];   // of each channel's place
-float s_bed[MAX_CHANNELS][6];   // the gain of each of the game's six channels in each of the output's
+float s_sine[MAX_CHANNELS], s_cosine[MAX_CHANNELS];
+float s_bed[MAX_CHANNELS][6];   // gain of each game channel in each output channel
 
-// The power of a sound from a direction (of length one) in each channel: one in all.
+// The power in each channel of a sound from a direction of length 1. They add up to 1.
 void Pan(Vec direction, float power[MAX_CHANNELS]) {
-	// the two speakers beside each other the direction lies between are those with no gain below zero
+	// the two neighbours it lies between are those with no negative gain
 	int left = 0, right = 0;
 	float best = -1e9f, gains[2] = {};
 	for (int i = 0; i < s_ringCount; i++) {
@@ -84,7 +63,6 @@ void Pan(Vec direction, float power[MAX_CHANNELS]) {
 	power[right] += gb * gb / sum;
 }
 
-// The ring, and the gains of the game's channels, for speakers about the listener.
 void ConfigureSpeakers() {
 	const float * places = s_output == FIVE_ONE ? PLACES_51 : PLACES_71;
 	s_ringCount = 0;
@@ -95,7 +73,6 @@ void ConfigureSpeakers() {
 	std::sort(s_ring, s_ring + s_ringCount, [&](int a, int b) { return places[a] < places[b]; });
 	memset(s_bed, 0, sizeof s_bed);
 	s_bed[LFE][LFE] = 1.0f;
-	// the game's channels at the places a 5.1 system has them
 	for (int from = 0; from < 6; from++) {
 		if (from == LFE) continue;
 		float power[MAX_CHANNELS] = {};
@@ -104,8 +81,7 @@ void ConfigureSpeakers() {
 	}
 }
 
-// Each ear's filter and delay (in samples) for a sound heard at vector: the head's for its direction by as much as it
-// has one (its length), the sound as it is for the rest.
+// Each ear's filter and delay in samples. The shorter the vector, the more of the unfiltered sound.
 void Ears(Vec vector, float filters[2][TAPS], int delays[2]) {
 	memset(filters, 0, 2 * TAPS * sizeof(float));
 	float length = std::min(Length(vector), 1.0f);
@@ -133,7 +109,7 @@ void Ears(Vec vector, float filters[2][TAPS], int delays[2]) {
 	delays[1 - toward] = (int)lrintf(hrtf::DELAY * 1e-6f * RATE * (asinf(side) + side));
 }
 
-// A frame of the line through a filter, added to out. line is at the frame's first sample.
+// Adds a filtered frame of line to out. line points at the frame's first sample.
 void Filter(const float * line, const float * filter, int delay, float * out) {
 	const float * from = line - delay;
 	for (int k = 0; k < TAPS; k++) {
@@ -210,7 +186,7 @@ void Render(Source & s, const float * in, const float where[3], float out[MAX_CH
 	} else {
 		float power[MAX_CHANNELS] = {};
 		if (length > 1e-6f) Pan(vector * (1.0f / length), power);
-		// with no direction it is in every speaker but the centre one, which the pair beside it stands for
+		// without direction it plays in all speakers but the centre, which the front pair covers
 		for (int c = 0; c < s_channels; c++) gains[c] = sqrtf(length * power[c] + (c == LFE || c == CENTRE ? 0.0f : (1.0f - length) / (s_ringCount - 1)));
 	}
 	for (int c = 0; c < s_channels; c++) {
@@ -227,8 +203,7 @@ void Render(Source & s, const float * in, const float where[3], float out[MAX_CH
 
 void Bed(const float speakers[6][FRAME], float out[MAX_CHANNELS][FRAME]) {
 	if (s_output == STEREO || s_output == HEADPHONES) {
-		// the encode processor's stereo downmix: the centre and a surround at -3 dB to each side, the low frequency
-		// channel left out
+		// the encode processor's stereo downmix: centre and surrounds at -3 dB, no LFE
 		for (int i = 0; i < FRAME; i++) {
 			out[0][i] += speakers[0][i] + (speakers[2][i] + speakers[4][i]) * ROOT_HALF;
 			out[1][i] += speakers[1][i] + (speakers[2][i] + speakers[5][i]) * ROOT_HALF;

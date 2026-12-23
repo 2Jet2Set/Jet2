@@ -1,13 +1,9 @@
-/* JSRF Decompilation: JSRF/Actor/TrailWalkerStates.cpp
-Object 0x000D5170-0x000D5E5F: the animation states of the component
-CTrailWalker (CTrailWalker).
-*/
+/* CTrailWalker's animation states */
 
 #include "CTrailWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The states by number
 typedef void (CTrailWalker::*TrailWalkerState)();
 // Address: 0x00216DC8
 static TrailWalkerState g_motionStates[24] = {
@@ -38,9 +34,7 @@ static TrailWalkerState g_motionStates[24] = {
 };
 
 // Address: 0x000D5170
-// Status: matching
-// Runs the state (restarting its phase when it changed) and poses the model
-// with the animation, the blend and the overlay.
+// Runs the state, restarting it on a change, and poses the model with the animation, blend and overlay
 void CTrailWalker::UpdateAnimation() {
 	if (this->motion != this->previous) {
 		this->phase = 0;
@@ -73,9 +67,7 @@ void CTrailWalker::UpdateAnimation() {
 }
 
 // Address: 0x000D52A0
-// Status: matching
-// Blends in the extra animation while the owner does not face the way the
-// component does, and out when it does.
+// Blends in the extra animation while the owner faces a different way than the component
 void CTrailWalker::UpdateFacingBlend() {
 	if (this->surface == 0) {
 		if (this->owner->angles.y != this->angle) {
@@ -100,7 +92,6 @@ void CTrailWalker::UpdateFacingBlend() {
 }
 
 // Address: 0x000D5350
-// Status: matching
 void CTrailWalker::LoopWithBlend() {
 	if (this->phase == 0) {
 		this->phase = 1;
@@ -111,7 +102,6 @@ void CTrailWalker::LoopWithBlend() {
 }
 
 // Address: 0x000D5390
-// Status: matching
 void CTrailWalker::StartLoop() {
 	this->animation = this->animations[44];
 	this->frame = 0.0f;
@@ -119,7 +109,6 @@ void CTrailWalker::StartLoop() {
 }
 
 // Address: 0x000D53C0
-// Status: matching
 void CTrailWalker::PlayLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -148,7 +137,6 @@ overlay:
 }
 
 // Address: 0x000D54A0
-// Status: matching
 void CTrailWalker::LoopOnTrail() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -165,7 +153,6 @@ void CTrailWalker::LoopOnTrail() {
 }
 
 // Address: 0x000D5500
-// Status: matching
 void CTrailWalker::PlayOnce() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -183,7 +170,6 @@ void CTrailWalker::PlayOnce() {
 }
 
 // Address: 0x000D5580
-// Status: matching
 void CTrailWalker::PlayFall() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -201,8 +187,7 @@ void CTrailWalker::PlayFall() {
 }
 
 // Address: 0x000D5600
-// Status: matching
-// The floor (surface 0) has no animation: the original reads the uninitialized index.
+// Original bug, kept: surface 0 has no animation, so `index` is read uninitialised
 void CTrailWalker::PlayChosenOnce() {
 	int index;
 	if (this->phase == 0) {
@@ -225,7 +210,6 @@ void CTrailWalker::PlayChosenOnce() {
 }
 
 // Address: 0x000D56A0
-// Status: matching
 void CTrailWalker::StartChosenLoop() {
 	int index;
 	switch (this->surface) {
@@ -246,9 +230,6 @@ void CTrailWalker::StartChosenLoop() {
 }
 
 // Address: 0x000D5710
-// Status: matching
-// The animation stores and the phase test are written in both arms and merged by VC7: that keeps the zero in eax for the
-// whole function.
 void CTrailWalker::PlayOnceWithOverlay() {
 	if (this->phase == 0) {
 		Motion * start;
@@ -290,7 +271,6 @@ overlay:
 }
 
 // Address: 0x000D5800
-// Status: matching
 void CTrailWalker::ContinueLooping() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -319,7 +299,6 @@ void CTrailWalker::ContinueLooping() {
 }
 
 // Address: 0x000D58E0
-// Status: matching
 void CTrailWalker::PlayAfterRetract() {
 	if (this->phase == 0) {
 		if (this->trailBone == 0x12) {
@@ -356,7 +335,6 @@ void CTrailWalker::PlayAfterRetract() {
 }
 
 // Address: 0x000D5A00
-// Status: matching
 void CTrailWalker::PlayRecoverB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[19];
@@ -370,7 +348,6 @@ void CTrailWalker::PlayRecoverB() {
 }
 
 // Address: 0x000D5A60
-// Status: matching
 void CTrailWalker::PlayRecoverA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[18];
@@ -384,7 +361,6 @@ void CTrailWalker::PlayRecoverA() {
 }
 
 // Address: 0x000D5AC0
-// Status: matching
 void CTrailWalker::PlayKnockedDownA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[46];
@@ -398,7 +374,6 @@ void CTrailWalker::PlayKnockedDownA() {
 }
 
 // Address: 0x000D5B30
-// Status: matching
 void CTrailWalker::PlayLyingA() {
 	if (this->phase == 0) {
 		this->animation = this->animations[47];
@@ -412,7 +387,6 @@ void CTrailWalker::PlayLyingA() {
 }
 
 // Address: 0x000D5BA0
-// Status: matching
 void CTrailWalker::PlayKnockedDownB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[48];
@@ -426,7 +400,6 @@ void CTrailWalker::PlayKnockedDownB() {
 }
 
 // Address: 0x000D5C10
-// Status: matching
 void CTrailWalker::PlayLyingB() {
 	if (this->phase == 0) {
 		this->animation = this->animations[49];
@@ -440,7 +413,6 @@ void CTrailWalker::PlayLyingB() {
 }
 
 // Address: 0x000D5C80
-// Status: matching
 void CTrailWalker::LoopAnimation() {
 	if (this->phase == 0) {
 		this->animation = this->animations[20];
@@ -452,7 +424,6 @@ void CTrailWalker::LoopAnimation() {
 }
 
 // Address: 0x000D5CD0
-// Status: matching
 void CTrailWalker::PlayLyingThrown() {
 	if (this->phase == 0) {
 		this->animation = this->animations[21];
@@ -466,10 +437,7 @@ void CTrailWalker::PlayLyingThrown() {
 }
 
 // Address: 0x000D5D30
-// Status: matching
-// Looks for the playing animation in the 55 entries of the table and starts
-// its counterpart: 0 and 1 (and 0x2E-0x31 after them) swap, the others go to
-// entry 0x2D.
+// Replaces the playing animation with entry 0 (for 0, 0x2E, 0x2F), 1 (for 1, 0x30, 0x31) or 0x2D (any other)
 void CTrailWalker::PlayCounterpart() {
 	if (this->phase == 0) {
 		Motion * * table = this->animations;
@@ -506,9 +474,6 @@ void CTrailWalker::PlayCounterpart() {
 }
 
 // Address: 0x000D5E20
-// Status: matching
-// The animation is played backwards from its last frame: its second word is
-// the frame count.
 void CTrailWalker::HoldLastFrame() {
 	if (this->phase == 0) {
 		int frames = this->animation->frames;

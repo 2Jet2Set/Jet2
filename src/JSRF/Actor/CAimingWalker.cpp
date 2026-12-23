@@ -1,19 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/CAimingWalker.cpp
-Object 0x000E03A0-0x000E1AFD: the state machine CAimingWalker (vtable
-0x001CE804, 0x138 bytes) of a mission object that walks a list of points and
-aims at the player, derived from CPointWalker, the sound callback that its
-factory 0x000E1390 stores in the owner, and the factory.
-
-The first three entries of the state table 0x00217DFC are vcall thunks, folded with the ones at 0x000C2F30 to 0x000C2FB0.
-*/
+/* CAimingWalker: walks a list of points and aims at the player */
 
 #include <string.h>
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-
-// The mark of the tag and the tag that the machine registers
 // Address: 0x00217BB0
 static TagMarkSource g_throwTagMark = {
 	{ {
@@ -67,8 +58,8 @@ static AimingWalkerRecord g_throwRecord = {
 	0x6B, 1, 250.0f, 10, 6, 1, 30, 0x5A, 0
 };
 
-// The sphere of the collider: three parts of radius 20 along the z axis
 // Address: 0x00217D60
+// Three spheres of radius 20 along the z axis
 static ColliderSpherePart g_throwColliderParts[3] = {
 	{ { 0.0f, 0.0f, -30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 6 },
 	{ { 0.0f, 0.0f, 0.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 6 },
@@ -77,14 +68,13 @@ static ColliderSpherePart g_throwColliderParts[3] = {
 // Address: 0x00217DCC
 static ColliderSphere g_throwCollider = { g_throwColliderParts, 3, { 0.0f, 8.0f, 0.0f, 11.0f } };
 
-// The places of the effects of the throw (in the model's space)
 // Address: 0x00217DE4
+// Positions of the throw effects, in model space
 static D3DVECTOR g_throwEnds[2] = {
 	{ 0.0f, 2.0f, -19.6f },
 	{ 0.0f, 2.0f, -20.6f }
 };
 
-// The state functions by state number
 // Address: 0x00217DFC
 AimingWalkerState g_aimingStates[13] = {
 	&CAimingWalker::State0, &CAimingWalker::State1, &CAimingWalker::State2, &CAimingWalker::State3,
@@ -93,14 +83,11 @@ AimingWalkerState g_aimingStates[13] = {
 	&CAimingWalker::WaitToRestart
 };
 
-// The effects that the throw starts
 // Address: 0x00217E30
 static int g_throwEffectIds[2] = { 0x2D, 0x2E };
 
 // Address: 0x000E03A0
-// Status: matching
-// The sound for an event of the owner (the callback that the factory stores in
-// it).
+// Sound callback for the owner's events
 int __cdecl PlayMachineSound(int event, D3DVECTOR * soundPosition) {
 	D3DVECTOR * position = soundPosition;
 	int sound = g_missionGeometry->GetSoundGroup(6);
@@ -127,8 +114,6 @@ int __cdecl PlayMachineSound(int event, D3DVECTOR * soundPosition) {
 }
 
 // Address: 0x000E0440
-// Status: matching
-// The model array is stored in the member and read back: that read is the copy of the pointer in ecx and eax.
 CAimingWalker::CAimingWalker(CFlock * owner) {
 	AimingWalkerFile * file = (AimingWalkerFile *)FileGet(eFILETYPE_ENEMY, 6, 0, 0);
 	this->models = file->models;
@@ -167,7 +152,6 @@ CAimingWalker::CAimingWalker(CFlock * owner) {
 }
 
 // Address: 0x000E05E0
-// Status: matching
 CAimingWalker::~CAimingWalker() {
 	if (this->owner->IsSoundHandlePlaying(this->handleB)) {
 		this->owner->StopSoundHandle(&this->handleB);
@@ -194,7 +178,6 @@ CAimingWalker::~CAimingWalker() {
 }
 
 // Address: 0x000E0710
-// Status: matching
 void CAimingWalker::Draw(unsigned phase) {
 	UINT flags = this->owner->flags;
 	if (flags & 0x8000000) {
@@ -238,11 +221,6 @@ void CAimingWalker::Draw(unsigned phase) {
 }
 
 // Address: 0x000E08A0
-// Status: matching
-// The test of fades 1 and 2 is held in a BOOL: written directly in the if
-// (else-if chains, the nested form, &&, a reversed test, a temporary for the
-// new flags) the compiler lays the other fade block first; through the BOOL
-// the || keeps the original cmp 1, je; cmp 2, jne layout.
 void CAimingWalker::DrawEvent_MAYBE(unsigned phase) {
 	if (this->owner->flags & 0x8000000) {
 		return;
@@ -286,13 +264,11 @@ void CAimingWalker::DrawEvent_MAYBE(unsigned phase) {
 	}
 }
 
-// The empty state 9: folded into the identical body at 0x00011C90.
 void CAimingWalker::State9() {
 }
 
 // Address: 0x000E0A20
-// Status: matching
-// Puts the object on its first point, still, and lets it turn.
+// Stands still on its first point and lets it turn
 void CAimingWalker::State0() {
 	this->owner->flags &= ~0x101;
 	this->pointIndex = rint(this->points[0].speed);
@@ -324,8 +300,7 @@ void CAimingWalker::State0() {
 }
 
 // Address: 0x000E0B30
-// Status: matching
-// State 3: plays the animation of the point, then puts the object where it ends.
+// Plays the point's animation, then puts the object where it ends
 void CAimingWalker::State3() {
 	if (addModOrClamp(this->pointAnimation, &this->animationFrame, 0.5f * g_step, TRUE)) {
 		Motion * animation = this->pointAnimation;
@@ -344,8 +319,7 @@ void CAimingWalker::State3() {
 }
 
 // Address: 0x000E0BF0
-// Status: matching
-// State 6: the attack lands.
+// The attack lands
 void CAimingWalker::State6() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -364,8 +338,7 @@ void CAimingWalker::State6() {
 }
 
 // Address: 0x000E0C80
-// Status: matching
-// State 7: waits, then hides the owner.
+// Waits, then hides the owner
 void CAimingWalker::State7() {
 	if (!g_frame) return;
 	this->counter++;
@@ -378,8 +351,7 @@ void CAimingWalker::State7() {
 	}
 }
 
-// State 8: deletes the owner. Folded into the identical CThrowingWalker::State7
-// (0x000DC160).
+// Deletes the owner
 void CAimingWalker::State8() {
 	CActBase * owner = this->owner;
 	if (owner != NULL) {
@@ -390,8 +362,7 @@ void CAimingWalker::State8() {
 }
 
 // Address: 0x000E0CC0
-// Status: matching
-// State 10 (mode 1).
+// Mode 1
 void CAimingWalker::State10() {
 	this->modeFrames = this->record->firstThrowFrames;
 	this->mode = 2;
@@ -399,12 +370,7 @@ void CAimingWalker::State10() {
 }
 
 // Address: 0x000E0CF0
-// Status: matching
-// A UINT counter gives the original's jb loop test and the table offset
-// addressing. The range test reads this->record after vNormalizedEx with the
-// member on the left: a record local loaded before the call made VC7 swap edi
-// and ebx (the constant 3 and the effect loop offset) at +0x44.
-// State 11 (mode 2): follows the player's range, throws and plays the sounds.
+// Mode 2: follows the player's range, throws and plays the sounds
 void CAimingWalker::State11() {
 	D3DVECTOR from;
 	D3DVECTOR to;
@@ -428,7 +394,7 @@ void CAimingWalker::State11() {
 			}
 		}
 	}
-	// the effects follow the model every tick; the throws are counted, and the sounds asked for, once a frame
+	// the effects follow the model every tick, throws and sounds run once a frame
 	if (!g_frame) return;
 	if (!(this->owner->flags & 0x4000000)) {
 		vDiff(&offset, &g_missionPlayer->olderPositionCopy, &this->owner->position);
@@ -470,8 +436,7 @@ void CAimingWalker::State11() {
 }
 
 // Address: 0x000E0F70
-// Status: matching
-// State 3 of the mode: stops the effects and waits to start again.
+// Mode 3: stops the effects and waits to start again
 void CAimingWalker::WaitToRestart() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -493,9 +458,7 @@ void CAimingWalker::WaitToRestart() {
 }
 
 // Address: 0x000E1000
-// Status: matching
-// Turns the object toward the direction by a limited angle; TRUE when it is
-// within the distance of the point.
+// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
 BOOL CAimingWalker::TurnTowardPoint(int * angles, float distance, float * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
@@ -507,7 +470,6 @@ BOOL CAimingWalker::TurnTowardPoint(int * angles, float distance, float * direct
 	turnA = max(turnA, -turnA);
 	turnB = max(turnB, -turnB);
 	int turn = max(turnA, turnB);
-	// the turn's speed is of a frame: it changes by this tick's share of its step, and turns by this tick's share
 	int turnStep = TickWhole(TickRest(this, 100), (float)this->params->turnStep);
 	if (this->turnSpeed >= turn) {
 		this->turnSpeed -= turnStep;
@@ -529,8 +491,7 @@ BOOL CAimingWalker::TurnTowardPoint(int * angles, float distance, float * direct
 }
 
 // Address: 0x000E1110
-// Status: matching
-// Turns the head toward the player (angles at 0x94 and 0x98).
+// Turns the head toward the player (angles at 0x94 and 0x98)
 void CAimingWalker::TurnHeadToPlayer() {
 	D3DVECTOR place = { 0.0f, -18.0f, -18.0f };
 	D3DVECTOR direction;
@@ -548,7 +509,6 @@ void CAimingWalker::TurnHeadToPlayer() {
 	int headStep = TickWhole(TickRest(this, 102), 0xB6);
 	this->neckPitch_MAYBE = g_missionGeometry->MoveAngleTowards(this->neckPitch_MAYBE, -angle, headStep);
 	if (this->neckPitch_MAYBE > 0x2000) {
-		// The original computes -0x2000 - angle and negates it; the local keeps it from folding.
 		int lowered = -0x2000 - ATan(ground, direction.y);
 		this->headPitch_MAYBE = g_missionGeometry->MoveAngleTowards(this->headPitch_MAYBE, -lowered, headStep);
 	} else {
@@ -557,8 +517,7 @@ void CAimingWalker::TurnHeadToPlayer() {
 }
 
 // Address: 0x000E1240
-// Status: matching
-// Whether the player is within the range of the other end of the point's animation.
+// Whether the other end is nearer to the player than the owner is. If so, `nearest` flips.
 BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 	int other = 1 - this->nearest;
 	Motion * animation = this->animations->entries[other + this->pointIndex * 2];
@@ -572,9 +531,7 @@ BOOL CAimingWalker::IsPlayerNearOtherEnd() {
 }
 
 // Address: 0x000E12C0
-// Status: matching
-// Turns the object toward the heading at the start of the animation of the
-// point by a limited angle; TRUE when it has arrived.
+// Turns by a limited angle toward the heading at the start of the point's animation. Returns TRUE once there.
 BOOL CAimingWalker::TurnToStartHeading() {
 	Motion * animation = this->animations->entries[this->nearest + this->pointIndex * 2];
 	AnimPose place;
@@ -588,9 +545,6 @@ BOOL CAimingWalker::TurnToStartHeading() {
 }
 
 // Address: 0x000E1390
-// Status: matching
-// Makes the machine for a mission object and hands the owner its sound
-// callback.
 void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record) {
 	CAimingWalker * machine = new CAimingWalker(owner);
 	machine->owner = owner;
@@ -603,7 +557,3 @@ void __cdecl MakeAimingWalker(CFlock * owner, MissionRecord * record) {
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
 	owner->callback = PlayMachineSound;
 }
-
-// Address: 0x000E1430
-// Status: matching
-// CAimingWalker::`scalar_deleting_destructor', generated with the vtable.

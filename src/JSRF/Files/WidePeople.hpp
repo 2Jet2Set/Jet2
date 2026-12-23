@@ -1,11 +1,9 @@
-/* Port: the parameter blocks of a player's .bin as they are in the file, and the game's records built from them (see WideFiles.hpp).
+/* Parameter blocks of a player's .bin, and the game's records built from them (see WideFiles.hpp).
 
-A player's .bin (D:\Media\Player\<name>.bin) and the animations of its size class (<size>.bin) have four sections.
-The first holds the player's parameters (PlayerStats, and after them at 0xB40 the collision sphere template), the
-fourth a table (the lists of the frames' part flags at 0x900). Both have a few offsets in them, where the game's
-structures (ColliderSphere, FrameFlagLists) have pointers; the loader used to write addresses over them.
-Everything else in the two blocks is numbers and is read where it is.
-*/
+A player's .bin (D:\Media\Player\<name>.bin) and its size class's animations (<size>.bin) have four sections. The
+first has the player's parameters (PlayerStats, then the collision sphere template at 0xB40), the fourth a table
+with the part flags of frames at 0x900. Only those two have offsets, where the game has pointers (ColliderSphere,
+FrameFlagLists). The rest is read in place. */
 
 #ifndef WIDEPEOPLE_HPP
 #define WIDEPEOPLE_HPP
@@ -13,8 +11,8 @@ Everything else in the two blocks is numbers and is read where it is.
 #include <xtl.h>
 #include <stddef.h>
 
-// The collision sphere template of the player, at 0xB40 of the first section's block: the offset of partCnt parts
-// (from the start of the block), their count and the bounding sphere. The parts are plain numbers.
+// The player's collision sphere template, at 0xB40 of the first section: partCnt plain parts and the bounding sphere.
+// The offset is from the start of the section.
 struct PlayerSphereDisc {
 	UINT   parts;       // 0x00, offset of partCnt ColliderSpherePart, 0: none
 	UINT   partCnt;     // 0x04
@@ -25,9 +23,8 @@ static_assert(offsetof(PlayerSphereDisc, partCnt) == 0x04, "PlayerSphereDisc::pa
 static_assert(offsetof(PlayerSphereDisc, bounds) == 0x08, "PlayerSphereDisc::bounds");
 static const UINT PLAYER_SPHERE_AT = 0xB40;
 
-// The lists of the frames' part flags, at 0x900 of the fourth section's block (the table): 31 lists and then the
-// count of those in use. A list is an animation, the offset of count frames of four bytes each (from the start of
-// the table; only those of the lists in use are offsets), their count and a word the game does not read.
+// Part flags of frames, at 0x900 of the fourth section: 31 lists, then the number in use. A list has an animation and
+// count frames of 4 bytes. The offset is from the start of the section and only valid for lists in use.
 struct PlayerFlagListDisc {
 	int    animation;   // 0x00
 	UINT   flags;       // 0x04, offset of count frames of 4 bytes
@@ -48,11 +45,11 @@ static const UINT PLAYER_FLAGS_AT = 0x900;
 struct ColliderSphere;
 struct FrameFlagLists;
 
-// The sphere template of the first section's block (whose start is block) as the game's own record, its parts the
-// file's. Freed when the block is.
+// Builds the sphere template from the first section, which starts at block. Its parts stay in the file. Freed with
+// the block.
 ColliderSphere * WideBuildPlayerSphere(const void * block);
-// The lists of the fourth section's block (whose start is table) as the game's own record, the frames of flags the
-// file's. Freed when the block is.
+// Builds the flag lists from the fourth section, which starts at table. The flags stay in the file. Freed with the
+// block.
 FrameFlagLists * WideBuildFrameFlags(const void * table);
 
 #endif

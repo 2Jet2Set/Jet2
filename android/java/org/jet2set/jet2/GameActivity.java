@@ -6,7 +6,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
 
-// The game (libJet2.so), with the touch controls over its picture.
+// The game (libJet2.so) with the touch controls over it
 public class GameActivity extends Jet2Activity {
     private TouchPad pad;
 
@@ -18,13 +18,12 @@ public class GameActivity extends Jet2Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (mLayout == null) return;   // (SDL could not start, and says why)
+        if (mLayout == null) return;   // SDL couldn't start, and says why
         pad = new TouchPad(this);
         mLayout.addView(pad, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    // The phone's Back is Start: the pause menu. The system sends the key down and up at once, which a game that reads its
-    // pad every tick would not see.
+    // Back opens the pause menu (Start). The system sends its key down and up at once, which the game would miss.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && pad != null && (event.getSource() & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) {

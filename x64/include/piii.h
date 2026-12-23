@@ -1,7 +1,5 @@
-/* The Pentium III's rcpss and rsqrtss, which the Xbox ran: written by tools/piii_tables.py (see there). The CPU's own
-   differ in the low bits on an AMD. Each gives the value of the instruction for x, its special cases as Intel's:
-   0 and a denormal give an infinity of their sign, an infinity 0 (rsqrt of -inf the indefinite), a NaN itself
-   made quiet, a negative the indefinite (rsqrt), a reciprocal too small for a normal 0 of the sign. */
+/* The Pentium III's rcpss and rsqrtss, as tables, since AMD's differ in the low bits. Written by
+tools/piii_tables.py. */
 #ifndef PIII_H
 #define PIII_H
 
@@ -287,14 +285,13 @@ static __inline unsigned PiiiRsqrtBits(unsigned u) {
 	return (unsigned)(0x7E - (((int)e - 0x7F) >> 1)) << 23 | (unsigned)g_piiiRsqrt[e & 1][f >> 13] << 8;
 }
 
-// port: the true reciprocal and root. The Xbox's estimates (PiiiRcpBits, PiiiRsqrtBits, kept above) are right to 12
-// bits and move in steps: the view's rotation was a part in a few thousand off true size and jumped by as much when
-// the eye turned a little, which on a screen of today shimmers every fine texture far away.
+// Use the exact reciprocal and root. The Xbox's 12-bit estimates made distant textures shimmer at today's
+// resolutions.
 static __inline float PiiiRcp(float x) { return 1.0f / x; }
 
 static __inline float PiiiRsqrt(float x) { return 1.0f / sqrtf(x); }
 
-// _mm_rcp_ss and _mm_rsqrt_ss: the low lane estimated, the others a's
+// like _mm_rcp_ss and _mm_rsqrt_ss, changes only the low lane
 static __inline __m128 PiiiRcpSS(__m128 a) { return _mm_move_ss(a, _mm_set_ss(PiiiRcp(_mm_cvtss_f32(a)))); }
 static __inline __m128 PiiiRsqrtSS(__m128 a) { return _mm_move_ss(a, _mm_set_ss(PiiiRsqrt(_mm_cvtss_f32(a)))); }
 

@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/TagWalkerSlots.cpp
-The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_MAYBE in ends there.
-*/
+/* More of CPaintWalker_MAYBE */
 
 #include <string.h>
 #include <math.h>
@@ -9,7 +7,6 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 
 
 // Address: 0x000E9200
-// Status: matching
 void CPaintWalker_MAYBE::Animate_MAYBE() {
 	this->BlendAnimations();
 	this->turn = this->owner->angles.y;
@@ -31,11 +28,10 @@ void CPaintWalker_MAYBE::Animate_MAYBE() {
 }
 
 // Address: 0x000E92B0
-// Status: matching
 void CPaintWalker_MAYBE::Settle_MAYBE() {
 	this->SettleCorners();
 	if (!(this->owner->flags & 0x2000)) {
-		// the tag and the points are the frame's
+		// the tag and points update once a frame
 		if (g_frame) {
 			if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagGlowTo_MAYBE, &this->tagFraction)) {
 				this->owner->flags |= 0x2000;
@@ -56,7 +52,6 @@ void CPaintWalker_MAYBE::Settle_MAYBE() {
 }
 
 // Address: 0x000E9380
-// Status: matching
 void CPaintWalker_MAYBE::ChasePlayer() {
 	this->WalkToPlayer();
 	if (!this->IsOnRoute(1) || !this->owner->IsPlayerInRegion() || !g_missionGeometry->IsPlayerReachable()) {

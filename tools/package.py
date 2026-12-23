@@ -1,19 +1,11 @@
-"""A release of the game for one system, from what build.py made (fetch.programs), with every library it needs in
-it: the player unpacks it, adds the disc image and plays, and installs nothing.
+"""Packages a release for one system with everything it needs. Run build.py --target for that system first.
 
-  python tools/package.py windows --hd PATH   dist/Jet2-vV-windows.zip: launcher.exe, Jet2.exe (the game), the DLLs
-  python tools/package.py linux --hd PATH     dist/Jet2-vV-linux.tar.gz: launcher, Jet2 (the game), libSDL3.so.0 and
-                                              libdxcompiler.so beside it (both look beside themselves first),
-                                              SDL3 the portable one tools/sdl3_linux.py builds; refused unless every
-                                              file runs on glibc 2.38 and links only what every system has;
-                                              and dist/Jet2-vV-linux.AppImage, the same in one file
-  python3 tools/package.py macos --hd PATH    dist/Jet2-vV-macos.tar.gz: Jet2.app (the launcher, the game), SDL3 and
-                                              libdxcompiler.dylib, their names made @rpath ones and every file
-                                              signed again (ad hoc); refused unless every file runs on tools/fetch.py's
-                                              DEPLOYMENT of macOS
+  python tools/package.py windows --hd PATH   dist/Jet2-vV-windows.zip
+  python tools/package.py linux --hd PATH     dist/Jet2-vV-linux.tar.gz and .AppImage
+  python tools/package.py macos --hd PATH     dist/Jet2-vV-macos.tar.gz, with Jet2.app signed ad hoc
 
-PATH is the hd folder of the game's redrawn pictures (the launcher's font among them). Each also has README.md and
-an empty mods/music. All of them are made on the Mac, after build.py --target for each.
+PATH is the hd folder with the redrawn pictures and the launcher's font. Fails if a Linux file needs glibc newer than
+2.38 or an uncommon library, or if a Mac file needs a newer macOS than tools/fetch.py's DEPLOYMENT.
 """
 import argparse
 import os
@@ -40,7 +32,7 @@ def common(folder, hd):
     shutil.copytree(hd, folder / 'hd', dirs_exist_ok=True)
     (folder / 'mods/music').mkdir(parents=True, exist_ok=True)
     shutil.copy2(PORT / 'README.md', folder / 'README.md')
-    # the Android app, for the launcher to put the player's game in (made on the Mac by tools/android.py)
+    # for the launcher's Make Android App
     app = DIST / f'Jet2-v{VERSION}-android.apk'
     if not app.exists():
         sys.exit(f'no {app.relative_to(PORT)}: make it on the Mac with tools/android.py, and copy it here')
@@ -56,7 +48,7 @@ def fresh(name):
 
 
 def no_home(folder):
-    """Stops when a file of the release names this machine's home folder."""
+    """Fails if a release file contains this machine's home folder."""
     home = str(Path.home())
     found = [str(f.relative_to(folder)) for f in folder.rglob('*') if f.is_file() and any(w in f.read_bytes() for w in (home.encode(), home.encode('utf-16-le')))]
     if found:
@@ -79,8 +71,7 @@ def windows(hd):
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(folder.rglob('*')):
             z.write(f, f.relative_to(folder))
-    # the link's map of this Jet2.exe, kept beside the release (not in it): a crash log of this version has its
-    # frames, and its blocks' makers, as offsets into the program, and tools/symbolize.py names them from the map
+    # keep the link map next to the release so tools/symbolize.py can read its crash logs
     shutil.copy2(PORT / 'build/wide/host-x86_64-w64-windows-gnu/jsrf.map', DIST / f'{name}.map')
     return out
 
@@ -93,9 +84,8 @@ def linux(hd):
     shutil.copy2(made / 'Jet2', folder / 'Jet2')
     shutil.copy2(made / 'launcher', folder / 'launcher')
     shutil.copy2(made / 'libdxcompiler.so', folder / 'libdxcompiler.so')
-    # SDL3 as SDL builds it by default (tools/sdl3_linux.py), not Ubuntu's: Ubuntu's links X11, Wayland, PulseAudio,
-    # ALSA, libdecor and a dozen more outright, and will not load where any one is missing (libXss on a stock Ubuntu
-    # desktop); SDL's own loads each of them when it is there, and links nothing but the C library
+    # SDL3 from tools/sdl3_linux.py. Ubuntu's links X11, Wayland, PulseAudio and others directly and won't load if one
+    # is missing.
     sdl = PORT / '.local/sdl3-linux/libSDL3.so.0'
     if not sdl.exists() or not sdl3.current(sdl.parent):
         sys.exit(f'no {sdl.relative_to(PORT)} of SDL {sdl3.VERSION}: build it on Linux with tools/sdl3_linux.py')
@@ -103,11 +93,11 @@ def linux(hd):
     portable(folder)
     common(folder, hd)
     no_home(folder)
-    (folder / 'VERSION').write_text(VERSION + '\n', newline='\n')   # (which the AppImage looks at)
+    (folder / 'VERSION').write_text(VERSION + '\n', newline='\n')   # read by the AppImage
     out = DIST / f'{name}.tar.gz'
 
     def mode(info):
-        # the programs runnable, whatever Windows' file system said of them
+        # Windows doesn't keep the executable bit
         info.mode = 0o755 if info.isdir() or info.name.split('/')[-1] in ('Jet2', 'launcher') else 0o644
         info.uid = info.gid = 0
         info.uname = info.gname = ''
@@ -118,15 +108,14 @@ def linux(hd):
     return out
 
 
-# What a Linux release may link outside its own folder: the C library, and what every desktop and SteamOS has
-# (libstdc++ and zlib for libdxcompiler.so, the Vulkan loader with the GPU's driver)
+# Libraries a Linux release may expect from the system: the C library and what every desktop and SteamOS has
 SYSTEM_LIBRARIES = {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'ld-linux-x86-64.so.2',
                     'libgcc_s.so.1', 'libstdc++.so.6', 'libz.so.1', 'libvulkan.so.1'}
-GLIBC_FLOOR = (2, 38)   # Ubuntu 24.04, Debian 13, Fedora 39, SteamOS: build.py's host/posix/glibc_compat.h keeps to it
+GLIBC_FLOOR = (2, 38)   # Ubuntu 24.04, Debian 13, Fedora 39, SteamOS. host/posix/glibc_compat.h keeps to it.
 
 
 def elf_needs(path):
-    """A 64-bit ELF file's DT_NEEDED libraries and the newest GLIBC_ version it asks for; None if not ELF."""
+    """A 64-bit ELF file's needed libraries and newest GLIBC_ version, or None if not ELF."""
     data = path.read_bytes()
     if data[:4] != b'\x7fELF' or data[4] != 2:
         return None
@@ -146,7 +135,7 @@ def elf_needs(path):
                     break
                 if tag == 1:   # DT_NEEDED
                     needed.append(text(value))
-        elif kind == 0x6ffffffe:   # SHT_GNU_verneed: the versions asked of each library
+        elif kind == 0x6ffffffe:   # SHT_GNU_verneed
             o = offset
             for _ in range(info):
                 _, count, _, aux, nxt = struct.unpack_from('<HHIII', data, o)
@@ -162,8 +151,7 @@ def elf_needs(path):
 
 
 def portable(folder):
-    """Refuses a Linux release that would not start everywhere: one linking a library that is neither in it nor on
-    every system (SYSTEM_LIBRARIES), or asking for a glibc newer than GLIBC_FLOOR."""
+    """Fails if the release needs a library that isn't in it or in SYSTEM_LIBRARIES, or a glibc newer than GLIBC_FLOOR."""
     own = {f.name for f in folder.iterdir()}
     wrong = []
     for f in sorted(folder.iterdir()):
@@ -189,7 +177,7 @@ def run(*args):
 
 
 def libraries(binary):
-    """The libraries a Mach-O file links that are not macOS's: (the name it has of each, the file)"""
+    """(name, file) of each non-system library a Mach-O file links."""
     found = []
     for line in run('otool', '-L', str(binary)).splitlines()[1:]:
         path = line.strip().split(' (')[0]
@@ -199,7 +187,7 @@ def libraries(binary):
 
 
 def made_for(binary):
-    """The oldest macOS a Mach-O file says it runs on."""
+    """The oldest macOS a Mach-O file runs on."""
     return tuple(int(n) for n in re.search(r'minos (\d+)\.(\d+)', run('vtool', '-show-build', str(binary))).groups())
 
 
@@ -207,8 +195,8 @@ def macos(hd):
     name = f'Jet2-v{VERSION}-macos'
     folder = fresh(name) / 'Jet2'
     folder.mkdir()
-    # Jet2.app holds the programs and their libraries (its own is the launcher, which starts the game beside it); the
-    # disc's files, the settings and the saves are beside Jet2.app (host/posix/kernel.cpp's GetModuleFileName)
+    # Jet2.app has the programs and libraries. The disc's files, settings and saves go next to it (GetModuleFileName
+    # in host/posix/kernel.cpp).
     app = folder / 'Jet2.app/Contents'
     mac = app / 'MacOS'
     mac.mkdir(parents=True)
@@ -216,7 +204,7 @@ def macos(hd):
     shutil.copy2(PORT / 'launcher', mac / 'launcher')
     shutil.copy2(PORT / 'libdxcompiler.dylib', mac / 'libdxcompiler.dylib')
     programs = [mac / 'Jet2', mac / 'launcher']
-    # every library they link that is not macOS's, and those those link, beside Jet2, each by its @rpath name
+    # copy every non-system library, including their own, and link them by @rpath
     todo, have = list(programs), {}
     while todo:
         binary = todo.pop()
@@ -233,7 +221,6 @@ def macos(hd):
     newer = [f'{b.name} (macOS {".".join(map(str, made_for(b)))})' for b in [*programs, *have.values(), mac / 'libdxcompiler.dylib'] if made_for(b) > floor]
     if newer:
         sys.exit(f'not for macOS {fetch.DEPLOYMENT}: ' + ', '.join(newer))
-    # each finds them beside itself
     for program in programs:
         if 'path @executable_path ' not in run('otool', '-l', str(program)):
             run('install_name_tool', '-add_rpath', '@executable_path', str(program))
@@ -268,7 +255,7 @@ def macos(hd):
     for binary in [*have.values(), mac / 'libdxcompiler.dylib', *programs]:
         run('codesign', '--force', '--sign', '-', str(binary))
     run('codesign', '--force', '--sign', '-', str(folder / 'Jet2.app'))
-    # (not a zip: the Windows launcher updates itself from the first .zip of the latest release, which is Windows' alone)
+    # not .zip: old Windows launchers update from the release's first .zip
     out = DIST / f'{name}.tar.gz'
     out.unlink(missing_ok=True)
     run('tar', '--uid', '0', '--gid', '0', '--uname', '', '--gname', '', '-czf', str(out), '-C', str(folder.parent), folder.name)

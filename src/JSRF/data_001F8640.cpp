@@ -1,7 +1,4 @@
-/* JSRF Decompilation: JSRF/data_001F8640.cpp
-Data only: tables used from several objects, between the data of two others.
-*/
-// Layout: stand-in (data in a file named by its address; which object defines it is not known)
+/* Tables used from several files */
 
 #include <xtl.h>
 #include "Hud/CTextRenderer.hpp"
@@ -166,13 +163,13 @@ FontWidth g_latinWidths[LATIN_WIDTHS] = {
 	{ 0xfa, 0x9a, -1, -1 },
 	{ 0xfb, 0x9b, -1, -1 },
 	{ 0xfc, 0x9c, -1, -1 },
-	// port: the European game's five more, blank cells in the other discs' font
+	// The European game's five extra characters, blank in the other discs' font
 	{ 0xc1, 0x9d, -1, -1 },
 	{ 0xe1, 0x9e, -1, -1 },
 	{ 0xec, 0x9f, -1, -1 },
 	{ 0xed, 0xa0, -1, -1 },
 	{ 0xa2, 0xa1, -1, -1 },   // oe
-	// port: a PlayStation pad's cross, circle, square and triangle, which the hd folder's font has (tools/hdpad.py)
+	// A PlayStation pad's cross, circle, square and triangle, from the hd folder's font (tools/hdpad.py)
 	{ 1, 0x9d, 105, 24 },
 	{ 2, 0x9d, 131, 24 },
 	{ 3, 0x9d, 157, 24 },

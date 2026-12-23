@@ -1,9 +1,8 @@
-/* x64 versions of the functions of Jet2's MUSASHI/LinearCurve.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp).
-The 16-byte moves are unaligned ones: the same where the original's are aligned. */
+/* x64 versions of the assembly in Jet2's MUSASHI/LinearCurve.cpp */
 #include <intrin.h>
 
 // Address: 0x0015F3D0
-// Makes segment `segment` the current one (if the table has it): its two end keys.
+// Selects a segment's two end keys, if the table has it
 void __fastcall SetCurrentSegment(CurveKeys * keys, int segment) {
 	if (keys->last > segment) {
 		BYTE * key = keys->first + (INT_PTR)segment * keys->stride;
@@ -13,8 +12,7 @@ void __fastcall SetCurrentSegment(CurveKeys * keys, int segment) {
 }
 
 // Address: 0x0015F3F0
-// Linear interpolation of the current segment: out = key0 + (key1 - key0) * t, with the end keys
-// returned without computing at t = 0 and t = 1.
+// out = key0 + (key1 - key0) * t. Copies the end key exactly at t = 0 and t = 1.
 void __fastcall InterpolateLinear(CurveKeys * keys, float * out, float t) {
 	DWORD bits = *(DWORD *)&t;
 	if (bits == 0) {
@@ -29,20 +27,17 @@ void __fastcall InterpolateLinear(CurveKeys * keys, float * out, float t) {
 }
 
 // Address: 0x0015F600
-// out = *src (16 bytes)
 void __fastcall CopyVector16(float * out, const float * src) {
 	_mm_storeu_ps(out, _mm_loadu_ps(src));
 }
 
 // Address: 0x0015F610
-// out = the last key
 void __fastcall CopyLastKey(float * out, CurveKeys * keys) {
 	_mm_storeu_ps(out, _mm_loadu_ps((float *)(keys->first + (INT_PTR)(keys->last * (int)keys->stride))));
 }
 
 // Address: 0x0015F630
-// Makes segment `segment` the current one: the four keys around it, the first and the last
-// segment repeating their end key.
+// Selects the four keys around a segment. The first and last segments repeat their end key.
 void __fastcall SetCubicSegment(CurveKeys * keys, int segment) {
 	int lastSegment = keys->last - 1;
 	INT_PTR stride = keys->stride;
@@ -66,8 +61,7 @@ void __fastcall SetCubicSegment(CurveKeys * keys, int segment) {
 }
 
 // Address: 0x0015F6B0
-// Cubic interpolation of the current segment: out = sum of the four keys, each times its weight
-// from the table at the position 255 * t.
+// out = sum of the four keys times their weights from the table at 255 * t
 void __fastcall InterpolateCubic(CurveKeys * keys, float * out, float t) {
 	int i = _mm_cvtt_ss2si(_mm_set_ss(255.0f * t));
 	const float * w = keys->weights + i * 4;

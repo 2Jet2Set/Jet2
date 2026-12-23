@@ -1,29 +1,14 @@
-/* JSRF Decompilation: JSRF/Effect/ShardsUpdate.cpp
-Object 0x000AA180-0x000AB29F : the shard class
-CShards. Its scalar deleting destructor waits for the destructor, defined
-behind the constructor, and ends the object.
-*/
-
 #include <string.h>
 #include "CSparks.hpp"
 #include "../Stage/CStageRegions.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// Slot 4: not in this object's code; folded with the identical body of
-// CFallingStageObjects (see FallingStageObjectsExec.cpp), as are the other event slots
-// below.
 void CShards::Exec0Event() {
 	this->Exec0Default();
 }
 
 // Address: 0x000AA180
-// Status: matching
-// Quality: stand-in (every member reached through a local copy of this that only orders the stores)
-// Local copies of this and of the arguments the body uses set the [induction + array] order of the
-// zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own.
-// which arguments need a copy differs between the three sibling constructors.
 CShards::CShards(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	CShards * self = this;
@@ -93,7 +78,6 @@ CShards::CShards(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectP
 }
 
 // Address: 0x000AA4B0
-// Status: matching
 CShards::~CShards() {
 	if (this->objects != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -106,13 +90,10 @@ CShards::~CShards() {
 }
 
 // Address: 0x000AA550
-// Status: matching
-// Runs the shards: state 0 sets one up, 1 waits for the collision queries,
-// 3 lets it fall, spin and fade out, and queues its collision queries.
+// States: 0 sets a shard up, 1 waits to be hit, 3 falls, spins and fades out
 void CShards::Exec0Default() {
 	TICK_EVERY(this);
-	// A shard that waits (states 0 and 1) is set up, offered to the players and hit once a frame, as it is seen by the
-	// draws of a frame; one that falls (state 3) moves every tick.
+	// Waiting shards (0 and 1) are handled once a frame, falling ones (3) move every tick
 	for (UINT i = 0; i < this->count; i++) {
 		switch (this->objects[i].state) {
 		case 3:
@@ -208,7 +189,6 @@ void CShards::Exec0Default() {
 			}
 			this->objects[i].regionHandle = g_stageRegions.FindRegion(&this->objects[i].position, this->objects[i].regionHandle);
 			this->objects[i].regionValue = g_stageRegions.GetRegionValue(&this->objects[i].position, this->objects[i].regionHandle);
-			// fall through
 		case 1:
 			if (!g_frame) {
 				break;
@@ -227,10 +207,7 @@ void CShards::Exec0Default() {
 }
 
 // Address: 0x000AAB90
-// Status: matching
-// Lets the shards react to what they touched: in state 1 the first contact
-// of a hit gives a shard its speed, in state 3 a stage hit stops it and
-// retires it.
+// Reacts to contacts: a hit sends a waiting shard flying, a stage hit stops a falling one and retires it
 void CShards::Exec1Default() {
 	void * found;
 	for (UINT i = 0; i < this->count; i++) {
@@ -321,7 +298,7 @@ void CShards::Exec1Default() {
 			}
 			break;
 		}
-		// the draws of a frame say anew whether the shard is seen (a tick's draw may be skipped)
+		// once a frame, as a tick's draw may be skipped
 		if (g_frame) {
 			this->objects[i].regionVisible = 0;
 			this->objects[i].inView_MAYBE = 0;
@@ -330,9 +307,7 @@ void CShards::Exec1Default() {
 }
 
 // Address: 0x000AAFB0
-// Status: matching
-// Draws the shards that are in sight and not retired: phase 1 draws them,
-// phase 2 stores their matrix and depth, phase 3 draws the stored ones.
+// Phase 1 draws the visible shards, phase 2 stores their matrix and depth, phase 3 draws the stored ones
 void CShards::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].state != 4 && this->objects[i].regionHandle != -1 && g_stageRegions.IsRegionMarked(this->objects[i].regionHandle) != 0) {
@@ -396,13 +371,6 @@ void CShards::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Address: 0x000AB280
-// Status: matching
-// CShards::`scalar_deleting_destructor', generated with the vtable by the
-// constructor.
-
-// Slots 5, 6, 12 and 15 of CShards: not in this object's code; folded
-// with the identical bodies of CFallingStageObjects (see FallingStageObjectsExec.cpp).
 inline void CShards::Exec1Event() {
 	this->Exec1Default();
 }

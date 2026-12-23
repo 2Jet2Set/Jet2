@@ -1,22 +1,5 @@
-/* JSRF Decompilation: JSRF/Mission/CTalkEvent.cpp
-Object 0x0006CEE0-0x0006DA7F: CTalkEvent, the action
-that plays a talk event: it loads the event file, shows its lines with the
-speaker's name, plays the event sound and drives the player camera.
-
-Object edges: the destructor (0x0006CEE0) and the constructor (0x0006D9A0)
-share one ~CActBase EH block (0x001876B8); equal-content blocks belong to
-~TalkCharLive before (0x00187698) and to CSprite (0x00187738) after. The
-object ends with the constructor and its scalar deleting destructor, which VC7
-emits last in an object (docs/layout.md); CPointRegistry (0x0006DA80) has
-no tie to this class. Its data (g_talkCameraSets, the speaker name table
-g_talkSpeakerNames with its strings, g_talkTextSounds and g_talkSpeakers) lie between the
-other objects' contributions in .data and .rdata. The two constant tables are
-defined behind the name table: the compiler puts an object's data out last
-definition first, and the image has them ahead of the names' strings.
-
-Definition order: the constructor is defined first (VC7 emits the first
-vtable-storing function of a unit last); the rest follow the address order.
-*/
+/* The action that plays a talk event: loads its file, shows the lines with the speaker's name, plays the sound and
+moves the player camera */
 
 #include <string.h>
 #include "CTalkEvent.hpp"
@@ -28,12 +11,12 @@ vtable-storing function of a unit last); the rest follow the address order.
 
 void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float frame, CameraBlock * out);   // CEventCamera.cpp
 
-// The part of a frame PlaceCamera moves its animation on by: the tick's, or a whole frame's (Exec1Default)
+// How much of a frame PlaceCamera advances its animation: a tick's share, or a whole frame (Exec1Default)
 static float s_cameraStep = 1.0f;
 
 extern FRNG g_fRng;
 
-// Event sound per text id (sound, parameter; -1 for none)
+// Sound and parameter per text id, -1 for none
 struct TalkTextSound {
 	int sound;
 	int param;
@@ -172,13 +155,11 @@ extern const TalkTextSound g_talkTextSounds[45] = {
 };
 
 // Address: 0x001CC300
-// Speaker per speaker index of a line; GetWindowState gives its state
+// Speaker per speaker index of a line, for GetWindowState
 extern const int g_talkSpeakers[6] = { 0, 1, 2, 3, 4, 5 };
 
 // Address: 0x0006D9A0
-// Status: matching
-// Clears the members, takes the event id and, with a camera mode, places the
-// camera matrices from the matrix argument.
+// Takes the event id and, with a camera mode, builds the camera matrices from matrix
 CTalkEvent::CTalkEvent(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT eventId, int mode, float * matrix, int * responses) :
 	CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, sizeof(CTalkEvent) - sizeof(CActBase));
@@ -197,8 +178,7 @@ CTalkEvent::CTalkEvent(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT
 }
 
 // Address: 0x0006CEE0
-// Status: matching
-// Stops the talk text and the voices of the speakers that were used.
+// Stops the talk text and the voices it used
 CTalkEvent::~CTalkEvent() {
 	SetBarsTarget(0);
 	for (int i = 0; i < 6; i++) {
@@ -212,8 +192,7 @@ CTalkEvent::~CTalkEvent() {
 }
 
 // Address: 0x0006CF80
-// Status: matching
-// Takes the loaded event file: line data and camera animations.
+// Takes the line data and camera animations from the loaded file
 void CTalkEvent::LoadEventFile() {
 	TalkEventFile * file = (TalkEventFile *)FileGet((eFILETYPE)8, this->eventId, 0, 0);
 	this->file = file;
@@ -236,13 +215,9 @@ void CTalkEvent::LoadEventFile() {
 }
 
 // Address: 0x0006D0E0
-// Status: matching
-// Advances the lines: waits startWait frames first; when the speaker is done
-// (state 0) shows the next line with the speaker's name and starts its voice;
-// while it talks (state 1 or 3) without a camera, counts down the parts.
-// Returns TRUE when there are no more lines.
-// this->texts[this->line] is written out at each use: through a pointer local
-// VC7 keeps the text id in a register, where the original reloads it.
+// Waits startWait frames, then shows the next line with its speaker's name and voice whenever the speaker is done
+// (state 0). While one talks (state 1 or 3) without a camera, counts down the parts. Returns TRUE when there are no
+// more lines.
 BOOL CTalkEvent::AdvanceLine() {
 	TalkEventFile * file = this->file;
 	if (this->texts == NULL) {
@@ -319,9 +294,8 @@ BOOL CTalkEvent::AdvanceLine() {
 }
 
 // Address: 0x0006D370
-// Status: matching
-// Builds the two camera matrices: at the player and at the matrix position,
-// both turned to face along the line between them.
+// Builds the two camera matrices, one at the player and one at the matrix's position, both facing along the line
+// between them
 void CTalkEvent::BuildCameraMatrices(float * matrix) {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	D3DVECTOR target;
@@ -355,11 +329,8 @@ void CTalkEvent::BuildCameraMatrices(float * matrix) {
 }
 
 // Address: 0x0006D4C0
-// Status: matching
-// Places the player camera from the camera animation of the mode and the
-// matrix of the index, advances the animation frame and sets the camera roll.
-// The y of the first-person offset is cleared before x is copied, as in the
-// original store order.
+// Places the player camera from the mode's animation and the given matrix, advances the animation and sets the camera
+// roll
 void CTalkEvent::PlaceCamera(int matrixIndex) {
 	float roll = 0.0f;
 	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(eACTID_PLAYERCAMERA_MIN);
@@ -401,7 +372,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	*(D3DVECTOR *)camera->cameraTarget = position;
 	*(D3DVECTOR *)camera->savedCameraTarget_MAYBE = position;
 	PopMatrix();
-	// the random roll is drawn on the 60 Hz frames, as many times a frame as it was, and kept for the ticks between
+	// the random roll is drawn once a 60 Hz frame and kept for the ticks between
 	BOOL keepRoll = FALSE;
 	switch (this->roll) {
 	case 1:
@@ -439,12 +410,9 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 }
 
 // Address: 0x0006D770
-// Status: matching
-// States: 0 waits for the event file, 2 and 3 start the voices and the event
-// sound, 4 runs the lines and switches the camera set when the speaker starts
-// (camera mode 0-1) or at once (mode 3 and above); after the last line and
-// endWait more frames it fades out and deletes itself.
-// The lines, the waits and the sounds go by 60 Hz frames; the camera is placed every tick (Exec1Default).
+// State 0 waits for the event file, 2 and 3 start the voices and the event sound, 4 runs the lines. The camera set
+// switches when the speaker starts (camera modes 0 and 1) or at once (3 and up). endWait frames after the last line,
+// fades out and deletes itself. All of this counts 60 Hz frames. Exec1Default places the camera every tick.
 void CTalkEvent::Exec0Default() {
 	TICK_EVERY(this);
 	if (!g_frame) {
@@ -502,15 +470,13 @@ void CTalkEvent::Exec0Default() {
 }
 
 // Address: 0x0006D970
-// Status: matching
-// With a camera mode, places the camera (twice in state 4).
-// Every tick the camera's animation moves on by the tick's share of what it moved in a frame (two frames' keys in
-// state 4, one before it). From camera mode 3 on Exec0Default sets the animation back to its start every frame, so
-// the camera stands on one key: it is placed on the 60 Hz frames, by whole frames, and stays there between them.
+// Places the camera every tick, with the tick's share of the animation (two frames of keys per frame in state 4, one
+// before it). From camera mode 3 on, Exec0Default resets the animation every frame, so place the camera on the 60 Hz
+// frames only.
 void CTalkEvent::Exec1Default() {
 	if (this->mode != -1) {
 		if (this->file == NULL) {
-			return;   // a tick before the first 60 Hz frame, which loads the file
+			return;   // before the first 60 Hz frame, which loads the file
 		}
 		s_cameraStep = g_step;
 		if (this->state == 4 && this->mode >= 3) {
@@ -527,13 +493,6 @@ void CTalkEvent::Exec1Default() {
 	}
 }
 
-// Address: 0x0006DA60
-// Status: matching
-// CTalkEvent::`scalar_deleting_destructor', generated with the vtable
-// by the constructor.
-
-// Slots 4 and 5: not in this object's code; folded into the identical bodies
-// at 0x000AECC0 (CActBase::callExec0Default) and 0x000AEE80
 inline void CTalkEvent::Exec0Event() {
 	this->Exec0Default();
 }

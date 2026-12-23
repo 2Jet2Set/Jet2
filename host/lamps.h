@@ -1,5 +1,5 @@
-// The lamps: each sign, window and bulb of glow.h as a light where it hangs, from the triangles that draw it and what of
-// its texture is lit. HdrEndScene adds their light to what is about them, by its depth. Included by device.cpp.
+// Turns each sign, window and bulb in glow.h into a light, placed from the triangles that draw it and the lit part of
+// its texture. HdrEndScene adds the light to nearby surfaces using the depth buffer. Included by device.cpp.
 #pragma once
 #include <map>
 
@@ -7,25 +7,25 @@ const GlowMap * HostGlowMap(const Glow * glow);   // textures.cpp
 unsigned HostTextureMissions();
 
 struct Lamp {
-	float at[3], colour[3], normal[3];   // the colour: light times area
+	float at[3], colour[3], normal[3];   // colour: light x area
 	float area;
 };
-struct LampSet {   // of one kept draw
+struct LampSet {   // for one kept draw
 	std::vector<Lamp> lamps;
 	XMatrix view;
 	unsigned frame = 0, mission = 0;
 	float on = 0;
-	bool stage = false;   // stands still: lit while it is out of the picture too
+	bool stage = false;   // doesn't move, so it stays lit off screen
 };
 static std::vector<LampSet *> s_lampSets;
 static unsigned s_lampFrame = 1;
-static XMatrix s_lampStage;             // the stage's view, and what the picture's depth is made from
+static XMatrix s_lampStage;             // the stage's view, and how depth is computed
 static float s_lampProjection[2], s_lampDepth[2];
 
-constexpr float LAMP_CELL = 40;         // a lamp for about each so many units of a sign
+constexpr float LAMP_CELL = 40;         // roughly one lamp per this many units of a sign
 constexpr int LAMPS_DRAWN = 96;
-constexpr UINT LAMP_LINES = 360;        // their light is made at no more than so many lines
-constexpr float LAMP_LEAST = 0.012f;    // where its light is less than this it ends
+constexpr UINT LAMP_LINES = 360;        // max height of the light buffer
+constexpr float LAMP_LEAST = 0.012f;    // light below this is cut off
 
 static LampSet * LampsMake(const Glow * glow, const float * vertices, UINT width, uint16_t attributes, const std::vector<uint32_t> & indices) {
 	const GlowMap * map = HostGlowMap(glow);
@@ -78,7 +78,7 @@ static void LampsForget(LampSet *& set) {
 
 static void LampsDrawn(LampSet & set, const XMatrix & view, const XMatrix & projection, float wide, const float reverse[4]) {
 	static XMatrix last;
-	if (!memcmp(&view, &last, sizeof last)) s_lampStage = view;   // two draws alike: the stage's
+	if (!memcmp(&view, &last, sizeof last)) s_lampStage = view;   // two draws with the same view: the stage's
 	last = view;
 	set.view = view;
 	set.stage = !memcmp(&view, &s_lampStage, sizeof view);
@@ -90,7 +90,7 @@ static void LampsDrawn(LampSet & set, const XMatrix & view, const XMatrix & proj
 	s_lampDepth[1] = reverse[1];
 }
 
-// The frame's lamps as quads over what each lights: the picture's place; its place and reach; its light and area; its normal
+// One quad per lamp, covering what it lights. at: screen position, lamp: position and reach, colour: light and area.
 struct LampVertex { float at[4], lamp[4], colour[4], normal[4]; };
 static const std::vector<LampVertex> & LampQuads() {
 	struct Seen { float weight; float at[3], colour[3], normal[3], area, reach; };
@@ -120,7 +120,7 @@ static const std::vector<LampVertex> & LampQuads() {
 			for (int k = 0; k < 3; k++) s.colour[k] = l.colour[k];
 			seen.push_back(s);
 		}
-		// one that is in the picture and not drawn is switched off
+		// switched off if it's in view but wasn't drawn
 		float to = drawn || !inside ? 1.0f : 0.0f;
 		set->on += (to - set->on) * 0.1f;
 		for (size_t i = first; i < seen.size(); i++) for (float & c : seen[i].colour) c *= set->on;
@@ -148,11 +148,11 @@ static const std::vector<LampVertex> & LampQuads() {
 	return quads;
 }
 
-// What the lamps light: a pixel's place from its depth
+// Lamp light, using each pixel's position from its depth
 static const char LAMP_HEAD[] = R"(
 cbuffer K : register(b1) {
-	float4 lens;   // the depth's C and D, the picture's width and height in view units a unit away
-	float4 size;   // the picture's, and the lamps' picture's
+	float4 lens;   // depth C and D, view width and height at distance 1
+	float4 size;   // sizes of the scene and the light buffer
 };
 struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 float3 Place(float2 uv, float w) { return float3((uv * float2(2, -2) + float2(-1, 1)) * lens.zw, 1) * w; }
@@ -165,8 +165,8 @@ static gpu::Shader * LampPass(const char * text, bool samples) {
 		         : "Texture2D z : register(t0);\nfloat Z(int2 p) { return W(z.Load(int3(clamp(p, 0, int2(size.xy) - 1), 0)).r); }\n") + text, 0);
 }
 
-// The lamps' light on the scene, made small, each pixel's surface found once, which HdrEndScene lays on by the
-// depth in its alpha. Null without any.
+// Renders the lamps' light at low resolution, with depth in alpha so HdrEndScene can match it to the scene. Null if
+// there are none.
 static gpu::Texture * LampsLight(UINT width, UINT height, gpu::Texture * depth, UINT samples, float size[4]) {
 	const std::vector<LampVertex> & quads = LampQuads();
 	UINT part = std::max((height + LAMP_LINES - 1) / LAMP_LINES, 1u), w = (width + part - 1) / part, h = (height + part - 1) / part;
@@ -180,7 +180,7 @@ static gpu::Texture * LampsLight(UINT width, UINT height, gpu::Texture * depth, 
 			"struct V2P { float4 pos : SV_Position; nointerpolation float4 lamp : TEXCOORD0; nointerpolation float4 colour : TEXCOORD1; nointerpolation float4 normal : TEXCOORD2; };\n"
 			"V2P main(VIn i) { V2P o; o.pos = float4(i.a0.xy, 0, 1); o.lamp = i.a1; o.colour = i.a2; o.normal = i.a3; return o; }\n", 15);
 		ps = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(LAMP_HEAD) + R"(
-Texture2D s : register(t0);   // the normal, the depth
+Texture2D s : register(t0);   // normal, depth
 struct L2P { float4 pos : SV_Position; nointerpolation float4 lamp : TEXCOORD0; nointerpolation float4 colour : TEXCOORD1; nointerpolation float4 normal : TEXCOORD2; };
 float4 main(L2P i) : SV_Target {
 	float4 found = s.Load(int3(i.pos.xy, 0));

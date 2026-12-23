@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerPartPose.cpp
-The object after PlayerPartSettings: the order the compiler emits PlayerPartSettings in ends there.
-*/
+/* The player's pose, animation layers, trail, cloth and hair */
 
 #include "PlayerPartSettings.hpp"
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
@@ -10,8 +8,8 @@ The object after PlayerPartSettings: the order the compiler emits PlayerPartSett
 #include "PlayerTick.hpp"
 #include "../Effect/ClothGrid_MAYBE.hpp"
 
-// The random part of a cloth's wobble is drawn once a 60 Hz frame and held for the frame's ticks: each node's swing
-// and, for a cloth of one row, the turn of its side
+// A cloth's random wobble (each node's swing, and the turn of the side for a cloth of one row), drawn once per 60 Hz
+// frame
 struct ClothHeld {
 	const CClothGrid_MAYBE * owner;
 	float wobble[64];
@@ -29,17 +27,13 @@ static ClothHeld * ClothHeldOf(const CClothGrid_MAYBE * cloth) {
 	return held;
 }
 
-// CClothGrid_MAYBE::StepNodes for a tick that is a part of a 60 Hz frame (the player's cloth and hair). The step is
-// the same in the same order. A node's velocity stays the move of a whole frame (the move since the last tick over
-// the step), so the wobble and the winds, which go by the speed, are as strong as at 60 Hz. The velocity kept from
-// step to step (velocityScale a frame) is the share that compounds to it. Every push on a node (the gravity, the
-// wobble, the anchor's pull, the winds) becomes velocity at the next tick, where it is kept again, so a push of a
-// tick is its frame's push times push: the share that, kept tick after tick, adds up over a frame to the velocity
-// one push of the frame gave. That is (1 - kept per tick) / (1 - kept per frame) of the frame's velocity, put on in
-// step's share of a frame: at 240 Hz, with velocityScale 0.6, 0.3 of the push in a quarter of a frame. Pushed by
-// the tick's share alone (0.25), the cloth took 1 / 0.3 times the velocity a frame, and the wobble, which grows
-// with the square of the speed, flung a scarf about. The links, the rows' spacing and the spheres are put right
-// every tick, as they are every frame at 60 Hz.
+// CClothGrid_MAYBE::StepNodes for a tick shorter than a 60 Hz frame. Velocities stay in moves per frame, so the
+// wobble and winds are as strong as at 60 Hz. velocityScale is what a frame keeps of the velocity, so a tick keeps
+// the share that compounds to it.
+//
+// A push becomes velocity on the next tick and is damped again. To add up to a frame's push, a tick's is step * (1 -
+// kept per tick) / (1 - kept per frame). With step alone the velocity at 240 Hz was three times too high and flung
+// scarves about.
 static void StepClothTick(CClothGrid_MAYBE * cloth) {
 	D3DVECTOR4 winds[2];
 	MGLROTATE rotation;
@@ -200,10 +194,8 @@ static void StepClothTick(CClothGrid_MAYBE * cloth) {
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 void __stdcall DrawPointForAction(int point);
 
-// Draw phase 7 gets the distance (z) of the point for the sort, phase 8 marks
-// the point as drawn.
 // Address: 0x0009CBE0
-// Status: matching
+// Phase 7 takes the point's depth for the sort, phase 8 marks the point as drawn
 void PointDrawAction::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 7: {
@@ -221,20 +213,12 @@ void PointDrawAction::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Gets the files of the character from the current player file: the 13 models
-// (0), the shadow model (2) and the one at 1, the ten models of the parts (3,
-// each made a CClothGrid_MAYBE and given the settings of its part), the 329 files
-// of type 4 and the four of type 8; then makes the poses of the animation
-// 0xD8 (0xDA when the character has none) that the skating states play
-// (pose, currentPose, previousPose and the scratch poses up to 0x9BC) and puts the first of
-// them on the model.
 // Address: 0x0009CC40
-// Status: matching
-// Each field reads the part through this->parts again: the stores into the grid can alias
-// the player's part pointer, so parts is reloaded after each store.
+// Files by type: 0 the 13 models, 1 the overlay model, 2 the shadow model, 3 the ten part models (cloth), 4 the 329
+// animations, 8 four more. The poses are made from animation 0xD8, or 0xDA if the character has none.
 void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 	UINT i = 0;
-	PlayerModel * __ptr32 * file = this->currentPlayerFiles;   // port: 32-bit pointers (x64)
+	PlayerModel * __ptr32 * file = this->currentPlayerFiles;   // 32-bit pointers on x64
 	do {
 		*file = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 0, i);
 		i++;
@@ -271,14 +255,14 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 		}
 	}
 	i = 0;
-	Motion * __ptr32 * many = this->animationFiles;   // port: 32-bit pointers (x64)
+	Motion * __ptr32 * many = this->animationFiles;   // 32-bit pointers on x64
 	do {
 		*many = (Motion *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 4, i);
 		i++;
 		many++;
 	} while (i < 0x149);
 	i = 0;
-	void * __ptr32 * also = this->alsoCurrentPlayerFiles;   // port: 32-bit pointers (x64)
+	void * __ptr32 * also = this->alsoCurrentPlayerFiles;   // 32-bit pointers on x64
 	do {
 		*also = FileGet(eFILETYPE_CURRENT_PLAYER, charId, 8, i);
 		i++;
@@ -304,10 +288,7 @@ void CPlayer::attachCurrentPlayerFiles_MAYBE(UINT charId) {
 }
 #undef PART_AT
 
-// Frees the poses that attachCurrentPlayerFiles_MAYBE made.
-
 // Address: 0x0009CF70
-// Status: matching
 void CPlayer::FreePoses() {
 	operator_delete_wrapper(this->pose);
 	operator_delete_wrapper(this->currentPose);
@@ -320,10 +301,8 @@ void CPlayer::FreePoses() {
 	operator_delete_wrapper(this->scratchPoseD_MAYBE);
 }
 
-// Every 60 frames of frameCounter the first of the three values at 0xF8C falls
-// back from 1 to 2 for the frames 0-5 and 21-25 of the second (a blink).
 // Address: 0x0009CFF0
-// Status: matching
+// Blinks twice every 60 frames: partModels[0] is 2 instead of 1 in frames 0 to 5 and 21 to 25
 void CPlayer::Blink() {
 	if (this->partModels[0] == 1) {
 		UINT phase = this->frameCounter % 0x3C;
@@ -337,7 +316,6 @@ void CPlayer::Blink() {
 }
 
 // Address: 0x0009D030
-// Status: matching
 void CPlayer::PoseTableAnimation() {
 	int animation = GetStateEntry(this->currentAnimation)->firstAnimation;
 	float * frame = &this->animationFrame;
@@ -348,7 +326,6 @@ void CPlayer::PoseTableAnimation() {
 }
 
 // Address: 0x0009D0C0
-// Status: matching
 void CPlayer::PoseSlopeBlend() {
 	if (this->mirrored != 0) {
 		addModOrClamp(EntryAnimation(0x4C, 0), &this->animationFrame, GetStateEntry(this->currentAnimation)->firstStep * g_playerStep, FALSE);
@@ -384,7 +361,6 @@ void CPlayer::PoseSlopeBlend() {
 }
 
 // Address: 0x0009D260
-// Status: matching
 void CPlayer::PoseSkating() {
 	if (this->mirrored != 0) {
 		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->slowSkatePose, 0, EntryAnimation(0x49, 0), this->animationFrame);
@@ -443,12 +419,7 @@ void CPlayer::PoseSkating() {
 	this->animationFlags = 0;
 }
 
-// The animationFlags reset is written once after the if/else: VC7 duplicates it into
-// both return paths and keeps the zero in ebx for the whole function (pushes of
-// every 0 and 0.0f argument). Written in each path with an early return, every
-// zero is an immediate instead.
 // Address: 0x0009D5E0
-// Status: matching
 void CPlayer::PoseSkatingFast() {
 	if (this->mirrored != 0) {
 		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->fastSkatePose, 0, EntryAnimation(0x49, 0), this->animationFrame);
@@ -485,7 +456,6 @@ void CPlayer::PoseSkatingFast() {
 }
 
 // Address: 0x0009D7E0
-// Status: matching
 void CPlayer::PoseFirstFrame() {
 	if (this->mirrored != 0) {
 		PoseTreeAtTime(this->currentPlayerFiles[0]->meshes, this->currentPose, 0, EntryAnimation(0x4D, 0), 0.0f);
@@ -499,7 +469,6 @@ void CPlayer::PoseFirstFrame() {
 }
 
 // Address: 0x0009D870
-// Status: matching
 void CPlayer::PoseBySlope() {
 	if (this->mirrored != 0) {
 		if (this->slopeAngle < 0) {
@@ -525,7 +494,6 @@ void CPlayer::PoseBySlope() {
 }
 
 // Address: 0x0009D990
-// Status: matching
 void CPlayer::PoseTurnBlend() {
 	int turn = ABS(AngleDiff(this->angleY, this->downHeading));
 	float rate;
@@ -549,7 +517,6 @@ void CPlayer::PoseTurnBlend() {
 }
 
 // Address: 0x0009DB30
-// Status: matching
 void CPlayer::PoseHandplantHold() {
 	float rate;
 	if (this->speedForwards < 0.23148148f) {
@@ -563,11 +530,7 @@ void CPlayer::PoseHandplantHold() {
 	this->animationFlags = 0;
 }
 
-// Each outcome sets all of its fields: VC7 hoists the pair common to both
-// outcomes of addModOrClamp above the branch, emits it reversed, and pops edi
-// before it.
 // Address: 0x0009DBD0
-// Status: matching
 void CPlayer::PlayOneShotAnimation() {
 	if (this->eventPose != 0) {
 		float * frame = &this->eventFrame;
@@ -587,22 +550,12 @@ void CPlayer::PlayOneShotAnimation() {
 	}
 }
 
-// The entry of the table of the player's movement states for the current state (currentAnimation)
+// Movement table entry of the current animation
 #define STATE_ENTRY(player) ((player)->GetStateEntry((player)->currentAnimation))
 
-// Animation state of the movement table entry (currentAnimation): 0 plays the first animation of the
-// entry and starts the blend, 1 blends into the following one with the curve of blendCurve,
-// 2 plays it. The original allocates edi to the first animation and ebx to the following
-// one, and spills the latter to [esp + 0x1c] while the frame pointer takes its register in
-// state 0. That needs state 2 written with one tail after its if/else: VC7 copies the tail
-// into both paths itself but counts the uses of `next` once, so `next` weighs less than
-// state 0's `frame`. With the tail written in each path ours kept `next` in a register.
-// The 16-byte aligned point is why the original has a frame pointer. If the animation kind of
-// the entry is neither 0, 1 nor 2 the blend is uninitialized (original defect).
-// The curve kind is a switch (case 2 laid out before cases 0 and 1, as in the original),
-// and `next >= 0` is the then-branch.
 // Address: 0x0009DC60
-// Status: matching
+// blendPhase 0 plays the first animation of the entry, 1 blends into the following one and 2 plays that. A
+// followBlendKind other than 0, 1 or 2 leaves blend uninitialized (original bug).
 void CPlayer::AnimateMovement() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -666,14 +619,8 @@ void CPlayer::AnimateMovement() {
 	}
 }
 
-// AnimateMovement with the lean of the player (steerFactor, smoothed toward SteerFactor at the end)
-// blended into each pose by EntryAnimationVariant (kind 1 right, 2 left).
-// The animation frame is the member written at each use, not a `float * frame` local as in
-// AnimateMovement. With the local, VC7 keeps next in a register through state 0 and addresses
-// the frame as [esi + 0xE80]; with the member, &animationFrame takes edi in state 0 and next is
-// spilled there (stored at [esp + 0x1c] before the switch), as in the original.
 // Address: 0x0009DF80
-// Status: matching
+// AnimateMovement with the player's lean blended into each pose by EntryAnimationVariant (1 right, 2 left)
 void CPlayer::AnimateMovementLean() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -771,10 +718,9 @@ void CPlayer::AnimateMovementLean() {
 	}
 }
 
-// The same states without the loop of the animations: the lean is blended into the pose of
-// the following animation (state 1) or into scratchPoseB (state 0), then both poses into currentPose.
 // Address: 0x0009E5A0
-// Status: matching
+// AnimateMovement with skateLean and two phases: 0 blends from the first animation to the following one as it plays,
+// 1 plays the following one
 void CPlayer::AnimateMovementNoLoop() {
 	int anim = STATE_ENTRY(this)->firstAnimation;
 	int next = STATE_ENTRY(this)->followAnimation;
@@ -828,7 +774,6 @@ void CPlayer::AnimateMovementNoLoop() {
 }
 
 // Address: 0x0009E8E0
-// Status: matching
 void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 	this->layerAnimation = clip;
 	this->layerFramesLeft = frameCount;
@@ -836,58 +781,22 @@ void CPlayer::SetLayerAnimation(int clip, int frameCount) {
 	this->layerWeight = 0;
 }
 
-// The entry of the movement table for a state
+// Movement table entry of an animation
 #define STATE_AT(player, id) ((player)->GetStateEntry(id))
 
-// Graphics settings of the trail of the player (GST_GIZA_*, eGRAPHICSSETTINGTYPE)
+// Settings of the player's trail (GST_GIZA_*, eGRAPHICSSETTINGTYPE)
 #define GIZA(x) g_graphicsSettings.getGraphicsSetting((eGRAPHICSSETTINGTYPE)(x))
 
-// Updates the player's pose each frame. First, when the state changes (requestedAnimation differs from
-// the current currentAnimation): the bookkeeping of the turn (the root bone's angle moves into
-// angleY, the speeds flip), the mirror of the state and the blend into the new state. Then
-// the update function of the state (the first value of the table entry) runs: 3 and 4
-// (skating, with the lean of speed and boost), 9, 10 and 13 check the frame
-// tables at 0x0020E740-0x0020E7CB for a rise from 0 to 1 and start TrickSound. Then the
-// pose is made (the blend of the state's animation into the previous pose, the
-// animation flags of the frame), the layers of other animations are added with weights
-// that rise and fall (IsAnimationOnce: played once or looping; EntryAnimation: the animation for
-// the tired or the fresh player): actionAnimation and actionFramesLeft, sprayPlaying (a tag spray, ends by
-// itself), layerAnimation, the lean of CountSetEntries, carryAnimation. The three model values and the
-// flags that the layers carry are applied last. The angles follow their targets, the sounds
-// start and stop, the bones of the pose are copied into attachPointsWorld, the trail shape follows
-// the speed (streakIntensity_MAYBE) and the parts of parts are placed on their owners.
-// The original has a 16-byte aligned frame (the point of the curve at blendCurve, as in
-// AnimateMovement), and keeps the default of the animation flags in locals (1, 5 and 9 mean none).
-// The turn-around test reads currentAnimation itself in both halves: written on the local
-// `previous`, VC7 knows the second half (previous == 7) fails after previous == 6 and
-// threads that edge past it, which moves the second half and the store of 1.0 to the end
-// of the block. The switch cases are in the original's layout order (2 after 3 and 4,
-// 6, 7 and 12 after 11). In the two `animationSpeed * firstStep` paths of states 3 and 4 the
-// table entry is a local taken before the product: each path keeps its own call of
-// GetStateEntry and loads animationSpeed after it, and both jump into the fmul [eax + 4] of the
-// lean path. The curve kind is a switch and the frame flags test has `animation >= 0`
-// as the then-branch (the original's block order).
-// The flag list loop is a `for` that indexes the lists of frameFlagLists in the body: VC7 reloads
-// frameFlagLists for the bottom test and starts its pointer after the guard; a walking pointer
-// in a do/while hoists &count instead, and that also cost the second half its ebx zero.
-// The parts of parts are indexed, the owners walked by a
-// pointer. Several tests are written in the original's block order (sprayingBigTag_MAYBE != 0, the
-// sound handle cases, the stamina case written twice so VC7 cross-jumps the
-// StartTiredLoop call, `speedForwards < thresh` first); the handle is reread from the member
-// (one load before the branch), and the frame limit is written at both uses (kept on the FPU).
-// The owners of the parts loop are indexed, not walked: the compiler's own pointer gets its
-// zero between the lea and the spill, as the original. The point loop before it is a do/while
-// with `offset` in the first expression only: those two set the base/index order of the point
-// loop and the parts loop, which flip at different thresholds of one counter upstream.
-// `(this->animationSpeed * 1.0f)` in the two plain blend paths emits no code: the constant folds
-// away and leaves a pseudo-op (0x267, no bytes, inferred to be a float conversion). The paths
-// merge before it, so the block starts with that pseudo-op and the fmul. Those two fill the
-// cycle's issue slots, the load of the timer is issued alone, and only then does
-// `mov eax,[esi+0xE60]; cmp eax,ebx` fold back into `cmp [esi+0xE60],ebx`. Without the factor the load pairs with the fmul and stays split.
-// `(x + 0.0f)` and `(1.0f * x)` match too, while `x * 1.0f * k` and `1.0f * x * k` without the parentheses do not.
 // Address: 0x0009E910
-// Status: matching
-// Quality: stand-in (the attach points reached by raw byte offsets, the carry frame read through casts, a factor of 1.0f and a declspec-aligned local that only schedule the code, and a goto into a case)
+// In order:
+//
+// - On a new requestedAnimation, turns the player (the root bone's angle moves into angleY, the speeds flip), mirrors
+//   the state and starts the blend.
+// - Runs the state's update by its poseKind (3 and 4 are skating). Kinds 3, 4, 9, 10 and 13 start TrickSound when the
+//   frame tables at 0x0020E740-0x0020E7CB rise from 0 to 1.
+// - Blends the state's animation with the previous pose, then adds the layers with weights that rise and fall.
+// - Applies the flags and the three model values (1, 5 and 9 mean none).
+// - Moves the angles to their targets, then updates the sounds, attachPointsWorld, the trail and the cloth.
 void CPlayer::UpdatePose() {
 	float oldFrame = this->animationFrame;
 	this->animationFlags = 0;
@@ -924,7 +833,7 @@ void CPlayer::UpdatePose() {
 			this->speedForwards = this->speedForwards * -1.0f;
 			this->deceleration = this->deceleration * -1.0f;
 		}
-		// the blend's first step is this tick's share, as its later ones are
+		// the first blend step is this tick's share too
 		this->blendWeight = STATE_AT(this, this->requestedAnimation)->blendStep * g_playerStep;
 		int previous = this->currentAnimation;
 		if ((this->currentAnimation == 6 && this->requestedAnimation == 7) || (this->currentAnimation == 7 && this->requestedAnimation == 6)) {
@@ -1077,7 +986,6 @@ void CPlayer::UpdatePose() {
 		break;
 	}
 
-	// The pose from the blend of the state
 	if (this->currentAnimation == 0xC3) {
 		if (this->transitionWeight < 1.0f) {
 			PoseTreeBlend(this->currentPlayerFiles[0]->meshes, this->pose, 0, this->previousPose, 0.0f, this->currentPose, 0.0f, this->transitionWeight);
@@ -1106,7 +1014,6 @@ void CPlayer::UpdatePose() {
 		}
 	}
 
-	// The model values and flags of the animation
 	int animation = this->poseAnimation;
 	if (animation >= 0) {
 		AnimationPartRecord * frameFlags = &this->animationParts[animation];
@@ -1355,7 +1262,7 @@ void CPlayer::UpdatePose() {
 		this->moveLoopSound = -1;
 	}
 	this->FollowLoopSound();
-	FollowPlayerSounds(this);   // port: the rest of the player's sounds follow them too
+	FollowPlayerSounds(this);   // the player's other sounds follow too
 	if ((this->animationFlags & 0x80) && this->stamina < this->stats->tiredStamina) {
 		if (this->tiredLoopSound < 0) {
 			this->tiredLoopSound = this->StartTiredLoop();
@@ -1375,7 +1282,7 @@ void CPlayer::UpdatePose() {
 		this->animationLocked = 0;
 	}
 
-	// The pose is drawn once to place the bones, then the points of the player follow them
+	// Draw the pose once to place the bones, then take the player's points from them
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateX(this->someAngleYZ);
@@ -1400,11 +1307,11 @@ void CPlayer::UpdatePose() {
 		point++;
 	} while (point < 0x15);
 
-	// The trail: its direction and length from the last position, and the shape that follows the speed
+	// The trail: direction and length from the last position, intensity by the speed
 	float giza = 0.0f;
 	float shrink = 1.0f;
 	float growth = 1.0f;
-	// the move of this tick, as much as a frame's
+	// this tick's move, with its length scaled to a frame's
 	vDiff(&this->moveVector, &this->position, &PlayerTickOf(this)->tickFrom);
 	this->moveLength = vNorm(&this->moveVector) / g_playerStep;
 	if (this->moveLength > 0.0f) {
@@ -1461,8 +1368,7 @@ void CPlayer::UpdatePose() {
 		}
 	}
 
-	// Places the parts of parts on their owners (eight points, then the node of the part); their cloth steps every
-	// tick by the tick's share of a frame
+	// Cloth parts: eight points and the part's node, then a step by the tick's share of a frame
 	PushMatrix();
 	for (UINT part = 0; part < 10; part++) {
 		if (this->partObjects[part] != 0 && this->parts[part].shown != 0) {

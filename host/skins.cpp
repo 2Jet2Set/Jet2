@@ -51,7 +51,7 @@ uint64_t Sum(const uint8_t * data, size_t bytes, unsigned width, unsigned format
 	return h;
 }
 
-// hash -> character * MOST + texture number
+// hash to character * MOST + texture number
 const std::unordered_map<uint64_t, int> & Known() {
 	static std::unordered_map<uint64_t, int> known = [] {
 		std::unordered_map<uint64_t, int> map;
@@ -124,7 +124,6 @@ Mod ModOf(int character) {
 	return m;
 }
 
-// ---- this player's own ----
 struct Own {
 	double looked = -1;
 	uint64_t stamp = 0;                 // file time and size
@@ -198,7 +197,7 @@ Own & OwnPicture(int character, int index) {
 	UINT width = 0, height = 0;
 	if (data.nFileSizeHigh || data.nFileSizeLow > 32u << 20 || !HostPngLoad(path.c_str(), pixels, width, height) || !width || !height ||
 	    width > 4096 || height > 4096) {
-		HostLog("skins: %ls is not a picture of 4096 pixels a side or less that this reads", path.c_str());
+		HostLog("skins: %ls is not a supported picture, or is over 4096 pixels a side", path.c_str());
 		return own;
 	}
 	// an untouched copy of the original (as the launcher exports it) isn't a skin
@@ -211,7 +210,7 @@ Own & OwnPicture(int character, int index) {
 	}
 	own.texture = MakeTexture(pixels, width, height);
 	ToSend(own, pixels, width, height);
-	HostLog("skins: %s's picture %d is mods/skins' (%ux%u)", skin::NAME[character], index + 1, width, height);
+	HostLog("skins: %s's picture %d comes from mods/skins (%ux%u)", skin::NAME[character], index + 1, width, height);
 	return own;
 }
 
@@ -227,7 +226,7 @@ const Own & RepaintPicture(int character, int index) {
 	if (index >= (int)a.size() || index >= (int)b.size()) return r;
 	const skin::Picture & p = b[index];
 	if (!memcmp(was.data + a[index].at, is.data + p.at, std::min(a[index].bytes, p.bytes))) return r;
-	if (p.width == (unsigned)wire::SKIN_SIDE) {   // already the size sent: as it is
+	if (p.width == (unsigned)wire::SKIN_SIDE) {   // sent as it is
 		r.kind = p.format == 0x0C ? wire::SKIN_PLAIN : wire::SKIN_ALPHA;
 		r.sent.assign(is.data + p.at, is.data + p.at + p.bytes);
 		r.hash = wire::PictureHash(r.sent.data(), r.sent.size());
@@ -250,7 +249,6 @@ gpu::Texture * OriginalPicture(int character, int index) {
 	return original[character][index];
 }
 
-// ---- the others' ----
 struct Theirs { gpu::Texture * texture; unsigned used; };
 std::unordered_map<uint64_t, Theirs> s_theirs;   // by the picture's hash
 unsigned s_frame;
@@ -306,9 +304,7 @@ extern "C" void HostSkinOwner(int ghost) {
 	g_textureEpoch++;   // make the device look textures up again
 }
 
-// Our custom model of a character, for online.cpp to send: the .dat, and the .bin when the mod has one
-// A model fits online if it passes the checker and keeps the disc character's skeleton and models. Only the .dat
-// is sent: the disc's .bin animates it.
+// A model fits online if it passes the checker and has the disc character's skeleton and models
 static bool ModelFits(int character, const uint8_t * data, size_t size, std::string * why) {
 	modelcheck::Models mine, disc;
 	if (!modelcheck::CheckDat(data, size, why, &mine)) return false;
@@ -358,9 +354,8 @@ int HostSkinMine(int character, int kinds[MOST], uint64_t hashes[MOST], const ui
 	return n;
 }
 
-// ---- other players' models ----
 // A downloaded model loads as character | k << 16 from cache/net/<k>, with its texture keys renamed so it never
-// shares textures with the disc's model.
+// shares textures with the disc's model
 namespace {
 struct Variant { bool used, held; int character; uint64_t hash; double asked; };   // held: the game has it loaded
 Variant s_variant[256];
@@ -374,7 +369,7 @@ bool WriteWhole(const std::wstring & path, const std::vector<uint8_t> & bytes) {
 	return ok;
 }
 
-// Keys of the textures the file defines (sections 8, 9) become ones of this variant, in the key blocks too
+// Renames the keys of the file's own textures (sections 8, 9) to this variant's, in the key blocks too
 void OwnKeys(std::vector<uint8_t> & dat, unsigned k) {
 	modelcheck::Checker c(dat.data(), dat.size());
 	std::vector<modelcheck::Region> root, entries;
@@ -411,8 +406,7 @@ void ClearVariant(unsigned k) {
 }
 }   // namespace
 
-// A model as a variant id for the game to load: character | k << 16, or the plain character if it's refused or there
-// is no room
+// A model's variant id (character | k << 16), or the plain character if it's refused or there is no room
 static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_t hash) {
 	static bool cleared = [] { for (unsigned k = 1; k < 256; k++) ClearVariant(k); return true; }();
 	(void)cleared;
@@ -423,7 +417,7 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 		Variant & v = s_variant[k];
 		if (v.used && v.hash == hash && v.character == character) { v.asked = now; return (UINT)character | k << 16; }
 	}
-	// one the game never loaded and nobody asked for in a minute is dropped; at most 12 at once, for the texture slots
+	// drop variants never loaded and not asked for in a minute. At most 12 at once, for the texture slots.
 	unsigned loaded = 0, free = 0;
 	for (unsigned k = 1; k < 256; k++) {
 		Variant & v = s_variant[k];
@@ -436,7 +430,7 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 	OwnKeys(mine, free);
 	std::string why;
 	if (!ModelFits(character, mine.data(), mine.size(), &why)) {
-		HostLog("skins: a player's model is refused: %s", why.c_str());
+		HostLog("skins: refused a player's model: %s", why.c_str());
 		if (refused.size() > 1000) refused.clear();
 		refused.push_back(hash);
 		return (UINT)character;
@@ -449,11 +443,11 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 		return (UINT)character;
 	}
 	s_variant[free] = { true, false, character, hash, now };
-	HostLog("skins: a player's own model of %s is here (%zu KB)", skin::NAME[character], mine.size() / 1024);
+	HostLog("skins: received a player's model of %s (%zu KB)", skin::NAME[character], mine.size() / 1024);
 	return (UINT)character | free << 16;
 }
 
-// JSRF_MODEL_TEST=<folder>: every other player is shown in each .dat of the folder in turn, a second each
+// JSRF_MODEL_TEST=<folder>: shows every other player as each .dat in the folder, a second each
 static UINT TestModel(int character, const char * folder) {
 	static std::vector<std::wstring> files;
 	static size_t at = 0, refused = 0;
@@ -498,7 +492,7 @@ static UINT TestModel(int character, const char * folder) {
 	return id;
 }
 
-// The id another player's stand-in loads: their character, or a variant with their own model once it's here
+// The id another player's stand-in loads: their character, or a variant once their own model is here
 extern "C" UINT HostNetModelId(int ghost, int character) {
 	if (character < 0 || character >= CHARACTERS) return (UINT)character;
 	if (const char * test = getenv("JSRF_MODEL_TEST")) return TestModel(character, test);
@@ -509,7 +503,7 @@ extern "C" UINT HostNetModelId(int ghost, int character) {
 	return MakeVariant(character, *dat, hash);
 }
 
-// The game loads a variant, and later frees it (src/JSRF/Player/NetGhost.cpp)
+// Called by src/JSRF/Player/NetGhost.cpp when it loads and frees a variant
 extern "C" void HostNetModelHeld(UINT id) {
 	unsigned k = id >> 16;
 	if (k && k < 256) s_variant[k].held = true;

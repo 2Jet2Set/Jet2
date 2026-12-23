@@ -1,19 +1,14 @@
-/* JSRF Decompilation: JSRF/Hud/CTextRenderer.cpp
-Object 0x0003C150-0x0003D36F: the action CTextRenderer (id 0x1166, vtable 0x001CA440; the
-exception handler 0x00187168 serves its constructor and destructor), the character
-code helpers it uses and the global functions that find it and hand it a string.
+/* Draws the game's text from two glyph sheets: Japanese (Shift-JIS, 19x19 cells, four pages) and Latin (variable
+width, two pages). Draw calls queue glyphs by string index, sheet and page, and the draw pass sends them page by
+page. Codes in a string:
 
-The text. Two sheets of glyphs: the Japanese one (Shift-JIS, 19 x 19 cells a page, four
-pages) and the Latin one (variable width, two pages). The draw functions put a glyph
-record for each character into a buffer (string index x sheet x page, 320 a page) and
-the draw pass sends them to the quad batch object (this->quad) page by page.
-String codes after '$': 'c' colour (digit), 'g' a number of souls left, 'n' a new line,
-'x' a column (three digits), '$' a dollar sign.
+    $c<digit>    colour (SetTextColour)
+    $g<2 digits> number of souls still missing to reach that number
+    $n           new line
+    $x<3 digits> x position
+    $$           a dollar sign
 
-Port: the draw pass sends each string as a draw of its own, where the original sends every string of a page in one, so
-that widescreen places each by where it is (see PlaceOf in host/device.cpp): the name and words of a message box no
-longer go with a trick name to the edge of the screen.
-*/
+Each string is its own draw call because widescreen places every draw by its position (PlaceOf in host/device.cpp). */
 
 #include <stdlib.h>
 #include "CTextRenderer.hpp"
@@ -28,10 +23,10 @@ extern int g_texIndexPerStage[4];
 extern BOOL g_alphaBlendEnabled;
 void WriteDigits(UINT value, UINT digits, int * out, int fill);
 
-// The glyphs that begin a string, by string index, sheet, page and glyph: the draw pass ends a draw before each.
+// Glyphs that begin a string, by string index, sheet, page and glyph. The draw pass starts a new draw at each.
 static bool s_stringStart[2][2][5][TEXT_PAGE_GLYPHS];
 
-// Marks the first glyph each page received from the string just laid out; counts: the pages' glyphs before it.
+// Marks the first glyph each page got from the last string. counts holds the page counts before it.
 static void MarkStringStart(CTextRenderer * renderer, int counts[2][5]) {
 	for (int sheet = 0; sheet < 2; sheet++)
 		for (int page = 0; page < 5; page++) {
@@ -48,7 +43,6 @@ static void CountGlyphs(CTextRenderer * renderer, int counts[2][5]) {
 }
 
 // Address: 0x0003C150
-// Status: matching
 CTextRenderer::CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	for (int i = 0; i < 2; i++) {
@@ -78,14 +72,8 @@ CTextRenderer::CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->queuedCount_MAYBE[1] = 0;
 }
 
-// Address: 0x0003CA00
-// Status: matching
-// Scalar deleting destructor (compiler generated)
-
 // Address: 0x0003CA20
-// Status: matching
-// Adds the glyph of a Shift-JIS code from the Japanese sheet to the buffer of the string
-// index (320 at most a page).
+// Queues the glyph of a Shift-JIS code. Glyphs past the page's limit are dropped.
 void CTextRenderer::AddJapaneseGlyph(WORD code) {
 	int glyph;
 	int range = CodeRange(code);
@@ -110,7 +98,7 @@ void CTextRenderer::AddJapaneseGlyph(WORD code) {
 		page = 0;
 	}
 	int count = this->buffers[this->strIndex][0].count[page];
-	if (count < TEXT_PAGE_GLYPHS - 1) {   // port: 0x13F of the original's 320
+	if (count < TEXT_PAGE_GLYPHS - 1) {
 		TextGlyph * entry = &this->buffers[this->strIndex][0].glyphs[page][count];
 		entry->colour = this->colours[this->strIndex];
 		entry->x = this->positions[this->strIndex][0];
@@ -136,11 +124,7 @@ void CTextRenderer::AddJapaneseGlyph(WORD code) {
 }
 
 // Address: 0x0003CBC0
-// Status: matching
-// Adds the glyph of a Latin character from the second sheet to the buffer of the string
-// index and returns its width. A character that the width table does not have keeps the
-// row and column of an uninitialized local (the original does the same).
-// The proportional width is read from the table twice (a short local splits its movsx).
+// Queues the glyph of a Latin character and returns its width
 float CTextRenderer::AddLatinGlyph(WORD c) {
 	float result = 0.0f;
 	int cell;
@@ -160,14 +144,14 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 		row = cell / g_fontSheets[1].cols;
 		col = cell % g_fontSheets[1].cols;
 	}
-	// port: a character the font has no glyph of (a backslash, in a line of the chat) is a blank of a cell's width. The
-	// original went on with the entry before the table's first, whose numbers drew the sheet itself across the screen
+	// Characters missing from the font, such as a backslash, are a blank cell. The original read the entry before the
+	// table.
 	if (page >= g_fontSheets[1].pages || entry == -1) {
 		cell = -1;
 		page = 0;
 	}
 	int count = this->buffers[this->strIndex][1].count[page];
-	if (count < TEXT_PAGE_GLYPHS - 1) {   // port: 0x13F of the original's 320
+	if (count < TEXT_PAGE_GLYPHS - 1) {
 		TextGlyph * glyph = &this->buffers[this->strIndex][1].glyphs[page][count];
 		glyph->colour = this->colours[this->strIndex];
 		glyph->x = this->positions[this->strIndex][0];
@@ -190,9 +174,7 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 				glyph->u1 = u1 + u0;
 			}
 			glyph->height = g_fontSheets[1].cellHeight * this->scales[this->strIndex][1] * 0.76f;
-			// Port: the rows half a texel inside the cell (x64/edits.py HOOKS). The cells touch, and text is
-			// filtered, so the top row of pixels read half of the cell above's last row: a line over the s of "Immortals",
-			// the bottom of the g above it on the page
+			// Stay half a texel inside the cell, or filtering picks up the row of the cell above
 			glyph->v0 = row * g_fontSheets[1].dv + 0.5f / g_fontSheets[1].textureWidth;
 			glyph->v1 = row * g_fontSheets[1].dv + g_fontSheets[1].dv - 0.5f / g_fontSheets[1].textureWidth;
 		} else {
@@ -210,11 +192,7 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 }
 
 // Address: 0x0003CE10
-// Status: matching
-// '$g': two digits of the number of souls still missing for the number in the string,
-// drawn as glyphs; moves the position back by the width of the glyphs.
-// The Latin digit is a char local: passed inline, the movsx lands in ecx and VC7 cannot
-// set ecx to this before the language branch as the original does.
+// '$g': draws in two digits how many souls are missing to reach the number in str
 int CTextRenderer::DrawMissingSouls(char * str) {
 	char digits[3];
 	digits[0] = str[0];
@@ -245,18 +223,7 @@ int CTextRenderer::DrawMissingSouls(char * str) {
 }
 
 // Address: 0x0003CF20
-// Status: matching
-// Lays out a string: Latin characters from the second sheet, Shift-JIS pairs from the
-// first, and the '$' codes (see the head of the file). Each character moves the
-// position by its width less a small overlap. '$x' fills three digits and puts the
-// terminator in digits[4], so digits[3] is uninitialized (the original's defect; the
-// 8-byte frame and the store at +4 show it).
-// The original pushes the 16-bit Shift-JIS code without a movzx, so AddJapaneseGlyph (and
-// FindGlyphInRange, which it passes the code to) take a WORD; '$x' calls 0x0017C743, the
-// CRT atoi (a jmp to atol).
-// Spelling: `c &= 0xFF` and `second & 0xFF` give the movsx/and and movzx cx, cl pairs;
-// the width is a local so the call comes before the position address; `code & 0xFF`
-// for '$$' gives the original's `and eax, 0xff`; case order is the block order.
+// Lays out a string and its '$' codes (see the top of the file). '$x' leaves digits[3] uninitialized (original bug).
 void CTextRenderer::LayOut(char * str) {
 	while (*str != 0) {
 		WORD c = *str++;
@@ -311,7 +278,6 @@ void CTextRenderer::LayOut(char * str) {
 }
 
 // Address: 0x0003D170
-// Status: matching
 void CTextRenderer::DrawText(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str) {
 	this->positions[this->strIndex][0] = x;
 	this->xStart[this->strIndex] = x;
@@ -328,10 +294,7 @@ void CTextRenderer::DrawText(float x, float y, float depth, D3DCOLOR colour, flo
 }
 
 // Address: 0x0003D210
-// Status: matching
-// The same on string index 1, drawn at once (passes 7 and 8). The first x is a
-// raw dword copy through the string index: VC7 then reloads the index for the
-// xStart store and loads x on the FPU first, as the original does.
+// Draws at once on string index 1
 void CTextRenderer::DrawTextEx(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str) {
 	this->strIndex = 1;
 	this->positions[this->strIndex][0] = x;
@@ -352,21 +315,16 @@ void CTextRenderer::DrawTextEx(float x, float y, float depth, D3DCOLOR colour, f
 }
 
 // Address: 0x0003D2D0
-// Status: matching
-// Width of a Latin character at the scale of string index 0.
-// The character is a WORD (StringWidth pushes it unextended). The empty-glyph test
-// (offset -1) is a nested if returning the cell width before the proportional return;
-// one && chain with the proportional return first puts the width in eax, not ecx.
-// page is uninitialized when the glyph is not found (original defect).
+// Width of a Latin character at the current scale. Characters missing from the font are a cell wide.
 float CTextRenderer::LatinWidth(WORD c) {
 	int cell = (WORD)c - g_codeRangeBounds[5];
 	int entry = this->FindLatinGlyph(cell, (WORD)c);
-	int page = c;   // what the Xbox reads: past the sheets, so the width is a whole cell
+	int page = c;   // past the last page if the glyph is missing
 	if (entry != -1) {
 		page = (g_latinWidths[entry].glyph - 1) / g_fontSheets[1].perPage;
 		cell = (g_latinWidths[entry].glyph - 1) % g_fontSheets[1].perPage;
 	}
-	if (entry != -1 && page < g_fontSheets[1].pages && cell != -1) {   // (port: none of it is a cell wide, as it is drawn)
+	if (entry != -1 && page < g_fontSheets[1].pages && cell != -1) {
 		if (g_latinWidths[entry].offset == -1) {
 			return g_fontSheets[1].cellWidth * this->scales[this->strIndex][0] * 0.76f;
 		}
@@ -376,7 +334,6 @@ float CTextRenderer::LatinWidth(WORD c) {
 }
 
 // Address: 0x0003C2B0
-// Status: matching
 CTextRenderer::~CTextRenderer() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -384,15 +341,8 @@ CTextRenderer::~CTextRenderer() {
 }
 
 // Address: 0x0003C310
-// Status: matching
-// Sends the glyphs of the string index to the quad batch, sheet by sheet and page by
-// page (one texture a page). A change of z flushes the batch and sets the new z. Passes
-// 0, 3 and 8 draw; passes 2 and 7 reset the draw order z of the action.
-// Spelling: every buffer and glyph access is written out through this->strIndex (a
-// buffer or glyph pointer local gives other registers and induction variables); the
-// vertex positions copy from vertices[0] and [1] (y moves as a dword, x stays on the
-// FPU); the queued count is a local before the flush call (the vtable is read after
-// the inner call); `pending > 0` on the UINT gives the original's jbe.
+// Draws the queued glyphs with one texture per page. A new z or string starts a new batch. Passes 2 and 7 only set
+// the sort depth.
 void CTextRenderer::DrawListDefault(unsigned drawPass) {
 	BOOL alphaBlend = g_alphaBlendEnabled;
 	switch (drawPass) {
@@ -481,9 +431,7 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 }
 
 // Address: 0x0003C730
-// Status: matching
-// The range of the Shift-JIS code: -1 below the first, 0..3 below the next bounds, 3 or 4 above.
-// A member although it ignores this: FillGlyph loads ecx with this before the call.
+// Range of a Shift-JIS code: -1 below the first, then 0 to 4
 int CTextRenderer::CodeRange(WORD code) {
 	if (code < g_codeRangeBounds[0]) {
 		return -1;
@@ -501,11 +449,7 @@ int CTextRenderer::CodeRange(WORD code) {
 }
 
 // Address: 0x0003C790
-// Status: matching
-// The glyph of a code in range kind (0..3): searches the code table from the first glyph
-// of the range. There is no default: for any other kind count is uninitialized (the
-// original's defect), and VC7 reads it from the dword of the code's argument slot.
-// The code is a WORD parameter: as a UINT the compare loads the whole dword into ebx.
+// Glyph of a code in range kind (0 to 3), or -1. Any other kind leaves count uninitialized (original bug).
 int CTextRenderer::FindGlyphInRange(int kind, WORD code) {
 	int result = -1;
 	int count;
@@ -533,9 +477,7 @@ int CTextRenderer::FindGlyphInRange(int kind, WORD code) {
 }
 
 // Address: 0x0003C830
-// Status: matching
-// The glyph of a code above the ranges (a linear search of the first glyphs). A member:
-// FillGlyph loads ecx with this; inline, so AddJapaneseGlyph expands it.
+// Glyph of a code above the ranges, or -1
 inline int CTextRenderer::FindGlyphAbove(WORD code) {
 	int result = -1;
 	for (int i = 0; i < g_glyphRangeStart[2]; i++) {
@@ -548,19 +490,16 @@ inline int CTextRenderer::FindGlyphAbove(WORD code) {
 }
 
 // Address: 0x0003C860
-// Status: matching
-// Single exit through a result local (with two returns the hint goes to eax);
-// `code == entry` gives the original's compare operand order.
-// The Latin glyph of a code: searches the width table outwards from the first guess.
+// Entry of a Latin character in g_latinWidths, or -1. Searches outward from hint.
 int CTextRenderer::FindLatinGlyph(int hint, WORD code) {
 	int result = -1;
-	if (hint < 0) hint = 0;   // port: a code below the font's first looked before the table
+	if (hint < 0) hint = 0;   // codes below the font's first
 	for (int i = 0; i < LATIN_WIDTHS; i++) {
 		if (hint + i < LATIN_WIDTHS && code == g_latinWidths[hint + i].code) {
 			result = i + hint;
 			break;
 		}
-		if (hint - i > 0 && hint - i < LATIN_WIDTHS && code == g_latinWidths[hint - i].code) {   // port: a first guess past the table read what is behind it
+		if (hint - i > 0 && hint - i < LATIN_WIDTHS && code == g_latinWidths[hint - i].code) {   // hint may be past the table
 			result = hint - i;
 			break;
 		}
@@ -569,11 +508,8 @@ int CTextRenderer::FindLatinGlyph(int hint, WORD code) {
 }
 
 // Address: 0x0003C8D0
-// Status: matching
-// Sets the colour of the string index to one of eight, with its alpha:
-// 0 black, 1 white (also the default), 2 red, 3 green, 4 blue, 5 yellow,
-// 6 magenta, 7 cyan. The jump table gives the mapping; the white block is laid
-// out last because case 1 shares it with the default.
+// Sets the string's colour, keeping its alpha: 0 black, 1 white (default), 2 red, 3 green, 4 blue, 5 yellow, 6
+// magenta, 7 cyan
 void CTextRenderer::SetTextColour(int colour) {
 	switch (colour) {
 	case 0:

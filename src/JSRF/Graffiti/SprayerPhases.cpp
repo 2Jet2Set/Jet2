@@ -1,20 +1,12 @@
-/* JSRF Decompilation: JSRF/Graffiti/SprayerPhases.cpp
-Object 0x000ED010-0x000ED417: the phases of the component CSprayer
-(CSprayer): the method that runs the phase and poses the model with the
-animations of the phase (0x000ED010), and the seven phase functions that the
-second entry of the dynamic initializer (0x0018C150) lists in the table
-g_sprayerPhases (8-byte entries, 7 phases).
-*/
+/* CSprayer's seven phases (g_sprayerPhases) and RunPhase, which runs them and poses the model */
 
 #include "CSprayer.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000ED010
-// Status: matching
-// Runs the phase; unless it is the last poses the model with the animations
-// of the phase (blended with the second one when there is one) and moves
-// the frames of the two that the draw plays.
+// Runs the phase. Except in the last one, poses the model with the phase's animations, blended when there are two,
+// and advances the frames used for drawing.
 void CSprayer::RunPhase() {
 	int phase = this->phase;
 	if (phase != this->lastPhase) {
@@ -39,8 +31,7 @@ void CSprayer::RunPhase() {
 }
 
 // Address: 0x000ED190
-// Status: matching
-// Phase 0: plays the animation 18 from its start.
+// Plays animation 18 from its start
 void CSprayer::Phase0() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[0x12];
@@ -52,8 +43,7 @@ void CSprayer::Phase0() {
 }
 
 // Address: 0x000ED1E0
-// Status: matching
-// Phase 1: plays the animation 18, from where it is.
+// Continues animation 18
 void CSprayer::Phase1() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[0x12];
@@ -64,8 +54,7 @@ void CSprayer::Phase1() {
 }
 
 // Address: 0x000ED230
-// Status: matching
-// Phase 2: blends from the animation 18 to the animation 17 for a second.
+// Blends from animation 18 to 17 over a second
 void CSprayer::Phase2() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[0x12];
@@ -82,8 +71,7 @@ void CSprayer::Phase2() {
 }
 
 // Address: 0x000ED2A0
-// Status: matching
-// Phase 3: plays the animation 17 from its start.
+// Plays animation 17 from its start
 void CSprayer::Phase3() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[0x11];
@@ -95,9 +83,7 @@ void CSprayer::Phase3() {
 }
 
 // Address: 0x000ED2F0
-// Status: matching
-// Phase 4: blends from the animation 17 back to the animation 18 for a
-// second, then returns to the phase 0.
+// Blends from animation 17 back to 18 over a second, then returns to phase 0
 void CSprayer::Phase4() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[0x11];
@@ -114,8 +100,7 @@ void CSprayer::Phase4() {
 }
 
 // Address: 0x000ED360
-// Status: matching
-// Phase 5: plays the animation 1 once, then the phase 3.
+// Plays animation 1 once, then phase 3
 void CSprayer::Phase5() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[1];
@@ -127,8 +112,7 @@ void CSprayer::Phase5() {
 }
 
 // Address: 0x000ED3C0
-// Status: matching
-// Phase 6: poses the model once with the animation 5 at its frame 49.
+// Poses the model once with frame 49 of animation 5
 void CSprayer::Phase6() {
 	if (this->phaseStep == 0) {
 		this->motion = this->animations[5];
@@ -139,8 +123,6 @@ void CSprayer::Phase6() {
 }
 
 // Address: 0x0018C150
-// Status: matching
-// Symbol: _$E1
 // Address: 0x00258560
 SprayerState g_sprayerPhases[7] = {
 	&CSprayer::Phase0, &CSprayer::Phase1, &CSprayer::Phase2,

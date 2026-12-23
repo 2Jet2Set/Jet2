@@ -1,17 +1,12 @@
-/* JSRF PC port: the things of a race in the online world, which each game has for itself: the pickups (the cans, the
-items of a City Rush) and what a player throws or lays (bombs, mines). A game's own are real only to its own player;
-the others in the place are stand-ins (Player/NetGhost.cpp) who take nothing and whom nothing hurts. So each game
-tells the server what became of its own (host/netwire.h's Item), and does to its own what the others tell:
+/* Pickups, bombs and mines in online events. Each game simulates only its own and tells the server (host/netwire.h
+Item):
 
-- a pickup this player took is gone in the others' games for as long as in this one;
-- a mine this player laid is laid in the others' games too, where it goes off under their own player as any mine;
-- a bomb or a mine of this player's that went off at another player goes off at that player in their game, wherever
-  they are by then, and the game's own rules say what it does to them (nothing to one who is down or invincible). A
-  bot has no body to hit: a bomb goes off when it is close one, and the bot is told.
+- a pickup taken here disappears in the other games for the same time
+- a mine laid here is laid in the other games too
+- a bomb or mine that hits another player goes off at them in their own game, which decides the damage. Bots have
+  no body, so bombs go off when close to one.
 
-And what an admin of the world does to the players of a stage, any stage (netwire.h's ITEM_ADMIN, the server's own to
-send): pickups thrown out from a place as an enemy's are, a bomb at a player, a mine, a knock down, the versus items'
-powers, cans and health, a move to a place (Admin, below). */
+Also handles ITEM_ADMIN: pickups, bombs, mines, knock downs, powers and moves sent by an admin. */
 
 #include <math.h>
 #include <stdlib.h>
@@ -23,12 +18,12 @@ powers, cans and health, a move to a place (Admin, below). */
 #include "../Event/Action.hpp"
 #include "../Player/CPlayer.hpp"
 
-enum { TAKEN = 1, BLAST, MINE, RAM = 6, ADMIN };   // netwire.h's
+enum { TAKEN = 1, BLAST, MINE, RAM = 6, ADMIN };   // netwire.h
 enum { ADMIN_DROP = 0, ADMIN_BOMB = 8, ADMIN_MINE, ADMIN_SLAP, ADMIN_POWER, ADMIN_FILL, ADMIN_MOVE, DROP_MOST = 20, DROP_ROUND = 0x80 };
 extern "C" int HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
 void NetRaceMove(int stage, const float at[3]);   // NetRace.cpp
 BOOL NetRaceWatching();
-extern "C" void HostNetItemTaken(int list, int item);   // host/online.cpp, as the rest
+extern "C" void HostNetItemTaken(int list, int item);   // host/online.cpp, like the rest
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 extern "C" int  HostNetItemNext(int * a, int * b, float at[3], int * mine);
 extern void HostLog(const char * format, ...);
@@ -37,12 +32,13 @@ BOOL NetDoorsInWorld();
 UINT CanHideFrames();                                                  // Player/CPlayer.cpp
 int  NetGhostNear(const D3DVECTOR * at, float within, BOOL bots);      // Player/NetGhost.cpp
 
-// How near a pickup another player is who took it: their reach, and the way they go while the net brings it
+// How close another player must be to have taken a pickup: their reach plus how far they move while the packet
+// travels
 static const float TAKEN_WITHIN = 400.0f;
 
-// The projectiles that are another game's, made here on its word: what becomes of them is not told again
+// Projectiles made here for another game. Their hits are not reported back.
 static CProjectile * s_theirs[64];
-static BOOL s_making;   // one of them is being made
+static BOOL s_making;
 
 static BOOL Theirs(const CProjectile * projectile) {
 	for (CProjectile * one : s_theirs)
@@ -50,7 +46,6 @@ static BOOL Theirs(const CProjectile * projectile) {
 	return FALSE;
 }
 
-// (no more of them than that: a mine lies until someone skates into it)
 static BOOL Room() {
 	for (CProjectile * one : s_theirs)
 		if (one == NULL) return TRUE;
@@ -62,11 +57,11 @@ static void Keep(CProjectile * projectile) {
 		if (one == NULL) { one = projectile; return; }
 }
 
-// A pickup of this game's was taken (PickupList::Exec1Default): only this game's player takes any
+// Our player took a pickup (PickupList::Exec1Default)
 void NetItemTaken(PickupList * list, UINT item) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-	if (mission == NULL || mission->pickupListsAllocated == NULL || !NetDoorsInWorld()) return;   // (the cans of any stage)
-	if (NetRaceWatching()) return;   // (a spectator takes nothing from anyone)
+	if (mission == NULL || mission->pickupListsAllocated == NULL || !NetDoorsInWorld()) return;
+	if (NetRaceWatching()) return;
 	for (UINT i = 0; i < mission->layout->pickupLists.count; i++)
 		if ((int)mission->pickupListsAllocated[i] > 0 && g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[i]) == list) {
 			HostNetItemTaken((int)i, (int)item);
@@ -75,23 +70,23 @@ void NetItemTaken(PickupList * list, UINT item) {
 		}
 }
 
-// A mine was laid by this game's player (ThrowProjectile)
+// Our player laid a mine (ThrowProjectile)
 void NetItemMine(const D3DVECTOR * at) {
 	if (s_making || !NetDoorsOnTrack()) return;
 	HostNetItemAt(MINE, &at->x, -1);
 }
 
-// A projectile in flight, each tick (CProjectile::Exec0Default): one of this game's goes off close a bot
+// Each tick of a projectile in flight. Ours go off near bots.
 void NetItemFlies(CProjectile * projectile) {
 	if (!NetDoorsOnTrack() || Theirs(projectile) || projectile->aliveFrames < 20) return;
 	if (NetGhostNear(&projectile->position, 12.0f, TRUE) >= 0) projectile->state = 1;
 }
 
-// A projectile goes off (CProjectile::Exec0Default): one of this game's is told, with the player it went off at
+// A projectile went off. If ours, report it with the player it hit.
 void NetItemBlast(CProjectile * projectile) {
 	if (!NetDoorsOnTrack() || Theirs(projectile)) return;
 	int ghost = NetGhostNear(&projectile->prevPosition, 24.0f, FALSE);
-	HostLog("items: a bomb of this player's goes off, at %s", ghost < 0 ? "nobody" : "another player");
+	HostLog("items: this player's bomb went off at %s", ghost < 0 ? "nobody" : "another player");
 	HostNetItemAt(BLAST, &projectile->prevPosition.x, ghost);
 }
 
@@ -106,9 +101,8 @@ void NetItemGone(CProjectile * projectile) {
 static void Test(CPlayer *) {}
 #endif
 
-// Another player's game said its boost dash hit this game's player. The player's own search for what touched them
-// (CPlayer::FindPriorityContact) is told so once, and answers as it does for a boosting player met in a versus game:
-// whatever state the player is in then does with it what it does there (down on the ground, off a rail, out of the air).
+// Another game says its boost dash hit our player. CPlayer::FindPriorityContact returns that once, so the player
+// reacts as to a boosting player in versus.
 static BOOL s_rammed;
 BOOL NetItemRammed(CPlayer * player) {
 	if (!s_rammed || player != (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN)) return FALSE;
@@ -116,12 +110,11 @@ BOOL NetItemRammed(CPlayer * player) {
 	return TRUE;
 }
 
-// What an admin of the world did (netwire.h's ADMIN_): what, how much, where, and whether it is for this game's player
+// An admin command (netwire.h ADMIN_). mine: whether it targets our player.
 static void Admin(CMission * mission, CPlayer * me, int what, int b, const float at[3], BOOL mine) {
 	D3DVECTOR place = { at[0], at[1], at[2] }, none = { 0.0f, 0.0f, 0.0f };
 	if (what < ADMIN_BOMB) {
-		// pickups of the kind, thrown up and out to every side of the place (as SpawnPickupPair's two are), or of where
-		// this player is: they bounce twice and lie there until this game's player takes them
+		// thrown out in a circle like SpawnPickupPair's, and left until taken
 		if (what != 0 && what != 1 && what != 2 && what != 5) return;
 		int n = b & 0x7F;
 		if (b & DROP_ROUND) place = me->position;
@@ -136,7 +129,7 @@ static void Admin(CMission * mission, CPlayer * me, int what, int b, const float
 		return;
 	}
 	switch (what) {
-	case ADMIN_BOMB: {   // the blast alone, at this player if it is theirs, where the other was if not
+	case ADMIN_BOMB: {   // only the blast
 		if (mine) place = me->position;
 		s_making = TRUE;
 		CProjectile * blast = new CFallingProjectile(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, &place, &none);
@@ -157,7 +150,7 @@ static void Admin(CMission * mission, CPlayer * me, int what, int b, const float
 		s_rammed = TRUE;
 		HostLog("items: an admin slapped this player");
 		break;
-	case ADMIN_POWER:   // as the versus item of it, used (CPlayer::useItem)
+	case ADMIN_POWER:   // like using the versus item (CPlayer::useItem)
 		if (!mine) break;
 		me->powerupTimer = 600;
 		me->invincible = b == 0, me->invisible = b != 0;
@@ -177,21 +170,21 @@ static void Admin(CMission * mission, CPlayer * me, int what, int b, const float
 		break;
 	case ADMIN_MOVE:
 		if (!mine || me != (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN)) break;
-		if (b != 0) NetRaceMove(b - 1, at);   // in another stage of the world: the game goes there first (NetRace.cpp)
+		if (b != 0) NetRaceMove(b - 1, at);   // in another stage, so go there first
 		else HostPlayerPlace(at, (int)me->angleY);
 		HostLog("items: an admin moved this player to %.0f %.0f %.0f%s", at[0], at[1], at[2], b != 0 ? " of another stage" : "");
 		break;
 	}
 }
 
-// What the others did, done here: each tick of a race (NetRaceGoes)
+// Applies what the others did, each tick
 void NetItemsTick(CPlayer * me) {
 	Test(me);
 	int a, b, mine, kind;
 	float at[3];
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	while ((kind = HostNetItemNext(&a, &b, at, &mine)) != 0) {
-		if (kind == RAM) {   // another player's boost dash hit this one: NetItemRammed, below
+		if (kind == RAM) {
 			if (mine == 1) {
 				s_rammed = TRUE;
 				HostLog("items: this player was rammed");
@@ -212,11 +205,11 @@ void NetItemsTick(CPlayer * me) {
 			Pickup & pickup = list->allocatedPickups[b];
 			float dx = pickup.position.x - at[0], dy = pickup.position.y - at[1], dz = pickup.position.z - at[2];
 			if (dx * dx + dy * dy + dz * dz > TAKEN_WITHIN * TAKEN_WITHIN) {
-				HostLog("items: a pickup at %.0f %.0f %.0f, taken from too far away, stays", pickup.position.x, pickup.position.y, pickup.position.z);
+				HostLog("items: ignored a pickup at %.0f %.0f %.0f taken from too far away", pickup.position.x, pickup.position.y, pickup.position.z);
 				break;
 			}
 			pickup.visible = FALSE;
-			// (for as long as the game's own: PickupList::Exec1Default)
+			// same times as PickupList::Exec1Default
 			pickup.hideFrames = pickup.type == 5 ? 120 : pickup.type <= 1 ? CanHideFrames() : 7200;
 			HostLog("items: another player took pickup %d of list %d", b, a);
 			break;
@@ -225,12 +218,12 @@ void NetItemsTick(CPlayer * me) {
 			if (!Room()) break;
 			s_making = TRUE;
 			Keep(new CMine(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, &place, &none));
-			HostLog("items: a mine of another player's is laid at %.0f %.0f %.0f", at[0], at[1], at[2]);
+			HostLog("items: another player's mine was laid at %.0f %.0f %.0f", at[0], at[1], at[2]);
 			s_making = FALSE;
 			break;
 		case BLAST: {
 			if (mine == 1) place = me->position;
-			// a mine of theirs that is here goes off, if it has not; else the blast alone
+			// set off their mine if it is here, else just the blast
 			CProjectile * close = NULL;
 			for (CProjectile * one : s_theirs) {
 				if (one == NULL) continue;
@@ -249,7 +242,7 @@ void NetItemsTick(CPlayer * me) {
 			s_making = FALSE;
 			blast->state = 1;
 			Keep(blast);
-			HostLog("items: a bomb of another player's goes off%s", mine ? " at this player" : "");
+			HostLog("items: another player's bomb went off%s", mine ? " at this player" : "");
 			break;
 		}
 		}

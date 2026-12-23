@@ -62,7 +62,7 @@ So a mod with `PJam.dat` in it is a Poison Jam mod, and one with `Bis.dat` is a 
 
 ## Skins
 
-1. **Mods → Skins** in the launcher. It writes every character's pictures to `mods/skins/<Skins folder>/1.png`, `2.png` and so on, using the folder names in the table above.
+1. **Mods > Skins** in the launcher. It writes every character's pictures to `mods/skins/<Skins folder>/1.png`, `2.png` and so on, using the folder names in the table above.
 2. Open them in any image editor (Photoshop, GIMP, Krita, Paint.NET...) and paint over them. Keep the file name. Save as `.png`. Any size up to 4096 pixels a side works; the original size is safest, because the picture wraps around the model the same way.
 3. Play. You see your skin straight away, even while playing. Other players get it at 512 by 512.
 
@@ -116,18 +116,18 @@ Put any of these `.png` files in `mods/graffiti`. They are used in the story and
 
 | File | Picture size |
 |---|---|
-| `ss.png` | 128 × 128 |
-| `s.png` | 128 × 128 |
-| `m.png` | 384 × 256 |
-| `l.png` | 512 × 256 |
-| `xl.png` | 1024 × 256 |
+| `ss.png` | 128 x 128 |
+| `s.png` | 128 x 128 |
+| `m.png` | 384 x 256 |
+| `l.png` | 512 x 256 |
+| `xl.png` | 1024 x 256 |
 
 A picture of another size is scaled to fit, whole. Transparent parts stay transparent. Leave a file out to keep the game's graffiti for that size. Files over 8 MB or 4096 pixels a side are left out.
 
 
 ## Music
 
-Put `.mp3`, `.flac` or `.wav` files in `mods/music`. **Game → Custom Music** in the launcher plays them alongside the game's songs, or on their own. **N** or a click of the right stick skips a song.
+Put `.mp3`, `.flac` or `.wav` files in `mods/music`. **Game > Custom Music** in the launcher plays them alongside the game's songs, or on their own. **N** or a click of the right stick skips a song.
 
 
 ## Any other game file

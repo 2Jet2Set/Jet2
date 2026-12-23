@@ -1,6 +1,5 @@
-/* JSRF Decompilation: MUSASHI/MatrixQuaternions.asm, for the 64-bit and Linux builds: Smilebit's quaternion rotation
-   and axis scales, written in x86 assembly, as C++ with real pointers. As in MatrixStack.cpp, the floating-point
-   operations are the assembly's, in its order: the scalar ones in float, the packed ones with SSE intrinsics. */
+/* C++ version of Smilebit's quaternion and axis scale assembly (MatrixQuaternions.asm), for the 64-bit and Linux
+builds. Keep the floating-point operations in the assembly's order. */
 
 #include <xtl.h>
 #include <xmmintrin.h>
@@ -14,9 +13,8 @@ static inline void SetRow(float * m, int row, __m128 v) { _mm_storeu_ps(m + row 
 static inline __m128 Splat(float f) { return _mm_set1_ps(f); }
 
 // Address: 0x001BB7C0
-// Rotate the current matrix by a quaternion (w, x, y, z): the rotation matrix it makes is built in the first
-// matrix of the stack's base (nine of its floats, the others kept), and the current matrix's three rows become
-// the rows of that matrix's combinations of them.
+// Rotate the current matrix by a quaternion (w, x, y, z). The rotation is built in the first matrix of the stack's
+// base (nine of its floats, the others are kept).
 void __fastcall Quaternion(MGLQUATERNION * p0) {
 	float * m = *g_lplpCurrentMatrix;
 	float * b = g_lpMatrixStackBase;
@@ -58,7 +56,7 @@ void __fastcall Quaternion(MGLQUATERNION * p0) {
 	b[6] = p - s;
 	b[9] = p + s;
 
-	// the current matrix's rows 0 to 2, each as the combination of the old rows 0 to 2 the base's row gives
+	// the current matrix's new rows 0 to 2, combined from its old rows by the base's rows
 	__m128 r[3];
 	for (int k = 0; k < 3; k++) {
 		__m128 u = Splat(b[k * 4 + 0]), v = Splat(b[k * 4 + 1]), t = Splat(b[k * 4 + 2]);

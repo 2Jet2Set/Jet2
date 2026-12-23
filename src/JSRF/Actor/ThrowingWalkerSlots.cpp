@@ -1,16 +1,8 @@
-/* JSRF Decompilation: JSRF/Actor/ThrowingWalkerSlots.cpp
-Object 0x000DB840-0x000DC9EE: the state machine CThrowingWalker (vtable
-0x001CE780, 0x15C bytes) of a mission object that walks a list of points and
-turns toward the player, derived from CPointWalker, the sound callback that
-its factory 0x000DC3D0 stores in the owner, and the factory.
-*/
-
 #include <string.h>
 #include "CThrowingWalker.hpp"
 #include "../Core/TickRate.hpp"
 
 
-// The mark of the tag and the tag that the machine registers
 // Address: 0x00217508
 static TagMarkSource g_shotTagMark = {
 	{ {
@@ -64,7 +56,6 @@ ThrowingWalkerRecord g_shotRecord = {
 	0x6B, 1, 350.0f, 6, 0x6B, 1, 0x6B, 0x5A, 0
 };
 
-// The sphere of the collider: three parts of radius 20 along the z axis
 // Address: 0x002176B8
 static ColliderSpherePart g_shotColliderParts[3] = {
 	{ { 0.0f, 0.0f, -30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 7 },
@@ -74,9 +65,8 @@ static ColliderSpherePart g_shotColliderParts[3] = {
 // Address: 0x00217724
 ColliderSphere g_shotCollider = { g_shotColliderParts, 3, { 0.0f, 8.0f, 0.0f, 11.0f } };
 
-// The places of the throws, the effects of the first state and the effects of
-// the second (in the model's space)
 // Address: 0x0021773C
+// Where throws and effects start, in model space
 static D3DVECTOR g_shotPlaces[4] = {
 	{ -36.691f, -5.68f, 8.737f },
 	{ 36.691f, -5.68f, 8.737f },
@@ -94,7 +84,6 @@ static D3DVECTOR g_shotEffectPlacesB[2] = {
 	{ 7.6264f, -1.0618f, 19.7616f }
 };
 
-// The state functions by state number
 // Address: 0x0021779C
 ThrowingWalkerState g_shotStates[12] = {
 	&CThrowingWalker::State0, &CThrowingWalker::State1, &CThrowingWalker::State2, &CThrowingWalker::State3,
@@ -103,8 +92,7 @@ ThrowingWalkerState g_shotStates[12] = {
 };
 
 // Address: 0x000DC490
-// Status: matching
-// Plays the states of the mode and the effects of the owner.
+// Runs the mode's state and updates the owner's effects
 void CThrowingWalker::Animate_MAYBE() {
 	(this->*g_shotStates[8 + this->mode])();
 	PushIdentityMatrix();
@@ -142,7 +130,7 @@ void CThrowingWalker::Animate_MAYBE() {
 		}
 		this->owner->StopSoundHandle(&this->handleB);
 		if (!g_frame) {
-			// the sound is asked for and moved once a frame
+			// the sound updates once a frame
 		} else if (this->owner->IsSoundHandlePlaying(this->handleA)) {
 			this->owner->PlaySoundAt(this->handleA, &this->owner->position);
 		} else {
@@ -187,11 +175,10 @@ void CThrowingWalker::Animate_MAYBE() {
 }
 
 // Address: 0x000DC750
-// Status: matching
-// Puts the owner on the position, and catches the tag once it is hit.
+// Moves the owner to the position and checks whether the tag was hit
 void CThrowingWalker::Settle_MAYBE() {
 	this->owner->position = this->position;
-	// the tag and the points are the frame's
+	// the tag and points update once a frame
 	if (g_frame && !(this->owner->flags & 0x4000000)) {
 		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagFrame_MAYBE, &this->tagFraction)) {
 			this->owner->flags |= 0x4000000;
@@ -208,8 +195,7 @@ void CThrowingWalker::Settle_MAYBE() {
 }
 
 // Address: 0x000DC800
-// Status: matching
-// State 3: turns toward the player.
+// Turns toward the player
 void CThrowingWalker::State3() {
 	if (!(this->owner->flags & 0x1000000)) {
 		Angles angles = this->owner->angles;
@@ -230,11 +216,10 @@ void CThrowingWalker::State3() {
 }
 
 // Address: 0x000DC8E0
-// Status: matching
-// State 10 (mode 2): throws from one of four places every few frames.
+// Mode 2: throws from the four places in turn
 void CThrowingWalker::State10() {
 	if (this->IsPlayerInAttackRange()) {
-		// the wait between the throws is counted, and a throw made, on a frame
+		// the wait between throws counts frames
 		if (!g_frame) return;
 		this->countdown--;
 		if (this->countdown > 0) {

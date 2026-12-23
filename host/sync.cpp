@@ -1,18 +1,13 @@
-// The story's save, the same on every device of the player's. The world's server keeps it (host/netwire.h's SAVE) for
-// the player the game is there (save/online.key, whether or not the game has ever been online), and a thread of this
-// file's talks to it on a session of its own (host/vault.h). Nothing is asked of the player: a device the launcher's
-// Link page made the same player has the same save from the next time the game starts.
+// Keeps the story's save the same on all of a player's devices. The server stores it for the player's secret
+// (save/online.key), and a thread here talks to it in its own session (host/vault.h, host/netwire.h's SAVE).
 //
-// As the game starts, and whenever it comes to the title, the server is asked what it has. A save made on another
-// device since this one last looked is fetched, and is the game's own before the title looks for one (HostSyncGate:
-// the save that was here is kept beside it, JSRFDATA.SAV.bak). A save made here (the Garage's Save: the file is looked
-// at every few seconds) is sent. Where both were played on since they were last the same, or they never were (a device
-// just linked), the one that has been played the longest is kept, here and there. Nothing is put in the save's place
-// while a game is being played: a save fetched then waits for the title. The game waits two seconds at the most for
-// the server as it starts, and not at all after a start it did not answer (no network): it is asked all the same.
+// The server is asked at startup and whenever the game comes to the title. A newer save from another device replaces
+// the local one, but only at the title (HostSyncGate), and the old one is kept as JSRFDATA.SAV.bak. A save made here
+// is sent within seconds. If both were played since the last sync, or never synced, the longest played one wins.
+// Startup waits up to two seconds for the server, or not at all if it didn't answer last time.
 //
-// save/sync.dat is what this device last had in common with the server: whose it was, the revision and its hash.
-// jsrf.ini's sync=0 turns all of it off. A test (JSRF_SAVE) has it only with a server of its own.
+// save/sync.dat has the player, revision and hash last shared with the server. sync=0 in jsrf.ini turns syncing off,
+// and tests (JSRF_SAVE) only sync with a server of their own.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -53,19 +48,19 @@ void Log(const char * format, ...) {
 	HostLog("sync: %s", text);
 }
 
-std::mutex s_lock;                  // everything below, and the save's file while it is read or put in place
+std::mutex s_lock;                  // guards everything below, and the save file
 std::condition_variable s_changed;
 bool s_started, s_kick;
-int s_runs;                         // the times the server was asked, answered or not
-bool s_reached;                     // it answered the last time
-double s_ran;                       // when that was
-uint64_t s_settled;                 // the hash of the save here that nothing more is to be done about
-struct { bool is; uint8_t key[16]; uint32_t revision; uint64_t hash; std::vector<uint8_t> bytes; } s_fetched;   // a save of the server's, for the title
-uint32_t s_revision;                // the revision this device has (a test's script steps on it)
-bool s_same;                        // and whether the save here is it
+int s_runs;                         // times the server was asked, answered or not
+bool s_reached;
+double s_ran;
+uint64_t s_settled;                 // hash of the local save that needs no more work
+struct { bool is; uint8_t key[16]; uint32_t revision; uint64_t hash; std::vector<uint8_t> bytes; } s_fetched;   // waits for the title
+uint32_t s_revision;                // revision on this device
+bool s_same;                        // the local save is that revision
 
 bool Enabled() {
-	if (!g_options.sync || HostNetServerText().empty() || !HostNetServerOfficial()) return false;   // (it sends the player's own secret)
+	if (!g_options.sync || HostNetServerText().empty() || !HostNetServerOfficial()) return false;   // it gets the player's secret
 	return !getenv("JSRF_SAVE") || g_options.server[0];
 }
 
@@ -82,7 +77,7 @@ bool ReadWhole(const std::wstring & path, std::vector<uint8_t> & out) {
 	return true;
 }
 
-// Written whole or not at all: to a file beside it, then put in its place
+// Writes a file beside it and moves it into place, so it is never half written
 bool WriteWhole(const std::wstring & path, const void * data, size_t size) {
 	std::wstring fresh = path + L".new";
 	FILE * f = _wfopen(fresh.c_str(), L"wb");
@@ -93,7 +88,7 @@ bool WriteWhole(const std::wstring & path, const void * data, size_t size) {
 	return MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
-// The save here: false when there is none the server would take (none, an empty one, one too large to be the game's)
+// False if the local save is missing, empty or too large
 bool ReadSave(std::vector<uint8_t> & bytes, uint64_t & hash) {
 	hash = 0;
 	if (!ReadWhole(SavePath(), bytes) || bytes.empty() || bytes.size() > SAVE_MOST) return false;
@@ -101,8 +96,8 @@ bool ReadSave(std::vector<uint8_t> & bytes, uint64_t & hash) {
 	return true;
 }
 
-// How long a save has been played, in seconds, all three of its games together (the save file's header: after the 20
-// bytes of its signature, "JSRF" and six words, then of each game whether it is used, its chapter and its seconds)
+// Seconds played in all three games of a save. Its header is a 20-byte signature, "JSRF" and six words, then for each
+// game whether it is used, its chapter and its seconds.
 uint32_t Weight(const std::vector<uint8_t> & save) {
 	uint64_t seconds = 0;
 	for (int game = 0; game < 3; game++) {
@@ -138,7 +133,6 @@ void WriteCommon(const uint8_t key[16], uint32_t revision, uint64_t hash) {
 	WriteWhole(HostSaveFolder() + L"sync.dat", file, sizeof file);
 }
 
-// ---- the server's side of it (netwire.h's SAVE) ----
 struct Info { uint32_t revision, size; uint64_t hash; uint32_t weight; };
 
 bool GetInfo(Reader & r, Info & info) {
@@ -156,12 +150,12 @@ bool Ask(vault::Session & session, const uint8_t secret[32], Info & info) {
 	return ok;
 }
 
-// The save the server has, of the revision it said. 1: there it is; 0: no answer; -1: it has another now, which info is
+// Fetches revision info of the save. 1: done, 0: no answer, -1: the server has another now, which info describes.
 int Fetch(vault::Session & session, const uint8_t secret[32], Info & info, std::vector<uint8_t> & bytes) {
 	if (!info.size || info.size > SAVE_MOST) return 0;
 	bytes.assign(info.size, 0);
 	size_t pieces = (info.size + PIECE - 1) / PIECE, missing = pieces;
-	std::vector<double> asked(pieces, 0.0);   // when each was last asked for; -1 once here
+	std::vector<double> asked(pieces, 0.0);
 	double began = vault::Clock(), heard = began;
 	while (missing) {
 		double now = vault::Clock();
@@ -205,11 +199,11 @@ int Fetch(vault::Session & session, const uint8_t secret[32], Info & info, std::
 	return PictureHash(bytes.data(), bytes.size()) == info.hash ? 1 : 0;
 }
 
-// The save here, sent as the one after the revision base. True: the server answered with what it has now (info): this
-// save when it took it, another when its own was no longer that revision
+// Sends the local save as the one after revision base. True once the server says what it has now (info), which is
+// this save if it took it.
 bool Send(vault::Session & session, const uint8_t secret[32], const std::vector<uint8_t> & bytes, uint64_t hash, uint32_t base, Info & info) {
 	size_t pieces = (bytes.size() + PIECE - 1) / PIECE, missing = pieces;
-	std::vector<double> sent(pieces, 0.0);   // when each was last sent; -1 once the server has it
+	std::vector<double> sent(pieces, 0.0);
 	double began = vault::Clock(), heard = began;
 	for (;;) {
 		double now = vault::Clock();
@@ -233,7 +227,7 @@ bool Send(vault::Session & session, const uint8_t secret[32], const std::vector<
 			session.Send(SAVE, w);
 			crypto_wipe(w.data, sizeof w.data);
 		}
-		if (!missing && !n) {   // (all of it is there and nothing was said of it: what does the server have?)
+		if (!missing && !n) {   // all sent but no word of the result, so ask
 			if (!Ask(session, secret, info)) return false;
 			return true;
 		}
@@ -253,10 +247,10 @@ bool Send(vault::Session & session, const uint8_t secret[32], const std::vector<
 	}
 }
 
-// What is to be done, done: false when the server could not be asked
+// Syncs once. False if the server couldn't be asked.
 bool Exchange() {
 	uint8_t secret[32], key[16];
-	if (!HostNetOwnSecret(secret)) return true;   // (a second copy of the game: nobody's save)
+	if (!HostNetOwnSecret(secret)) return true;   // a second copy of the game has no save
 	PainterKey(secret, key);
 	vault::Session session;
 	Info server = {};
@@ -270,7 +264,7 @@ bool Exchange() {
 			std::lock_guard<std::mutex> guard(s_lock);
 			here = ReadSave(bytes, hash);
 			common = ReadCommon();
-			if (common.is && memcmp(common.key, key, 16)) common.is = false;   // (another player's: this device was linked since)
+			if (common.is && memcmp(common.key, key, 16)) common.is = false;   // linked to another player since
 			s_revision = common.is ? common.revision : 0;
 			s_same = common.is && here && common.hash == hash;
 		}
@@ -287,11 +281,11 @@ bool Exchange() {
 		bool send;
 		if (!server.revision) send = true;
 		else if (!here) send = false;
-		else if (common.is && common.hash == hash) send = false;                    // not played here since: the server's is the newer
-		else if (common.is && common.revision == server.revision) send = true;      // played here alone
+		else if (common.is && common.hash == hash) send = false;                    // not played here since
+		else if (common.is && common.revision == server.revision) send = true;      // only played here
 		else {
 			send = Weight(bytes) > server.weight;
-			Log("the save here and the server's were both played on: %s is kept, the one played the longest (%u minutes here, %u there)",
+			Log("both this save and the server's have new progress: keeping %s, played longest (%u minutes here, %u there)",
 			    send ? "this one" : "the server's", Weight(bytes) / 60, server.weight / 60);
 		}
 		if (send) {
@@ -300,8 +294,8 @@ bool Exchange() {
 			if (!ok) break;
 			bool taken = now.hash == hash && now.size == bytes.size();
 			server = now;
-			if (!taken) continue;   // (another device's came first: looked at again)
-			Log("the save is the server's too: revision %u", server.revision);
+			if (!taken) continue;   // another device was first, look again
+			Log("save uploaded to the server: revision %u", server.revision);
 			settle(true);
 			break;
 		}
@@ -320,7 +314,7 @@ bool Exchange() {
 		s_fetched.revision = server.revision, s_fetched.hash = server.hash;
 		s_fetched.bytes = std::move(theirs);
 		s_settled = hash;
-		Log("the server has a save of another device's, revision %u: it is the game's own at the title", server.revision);
+		Log("the server has another device's save, revision %u: loading it at the title", server.revision);
 		break;
 	}
 	crypto_wipe(secret, 32);
@@ -338,7 +332,7 @@ void Thread() {
 			if (!first) s_changed.wait_for(guard, std::chrono::seconds(3), [] { return s_kick; });
 			if (s_kick) due = true, retry = 0;
 			s_kick = false;
-			// the save here is another than the one last looked at, and has been for two looks (it is not being written)
+			// the save has changed, and stayed the same for two looks, so it isn't being written
 			std::vector<uint8_t> bytes;
 			uint64_t hash;
 			ReadSave(bytes, hash);
@@ -348,7 +342,7 @@ void Thread() {
 		first = false;
 		if (!due) continue;
 		bool ok = Exchange();
-		// (a server that did not answer is not waited for the next time the game starts: save/sync.off says so)
+		// save/sync.off tells the next start not to wait for the server
 		std::wstring off = HostSaveFolder() + L"sync.off";
 		if (ok) DeleteFileW(off.c_str());
 		else if (FILE * f = _wfopen(off.c_str(), L"wb")) fclose(f);
@@ -371,19 +365,18 @@ void Start() {
 
 }  // namespace
 
-// Each frame: the thread is begun with the game, so that the server has answered before the title asks
+// Every frame. Starts the thread with the game, so the server has answered before the title asks.
 void HostSyncFrame() {
 	static int enabled = -1;
 	if (enabled < 0) enabled = Enabled();
 	if (!enabled) return;
 	Start();
 	std::lock_guard<std::mutex> guard(s_lock);
-	if (s_runs) HostScreen("sync revision=%u asked=%d%s%s", s_revision, s_runs, s_same ? " same" : "", s_fetched.is ? " fetched" : "");   // (a test's script steps on it)
+	if (s_runs) HostScreen("sync revision=%u asked=%d%s%s", s_revision, s_runs, s_same ? " same" : "", s_fetched.is ? " fetched" : "");
 }
 
-// The game looks for its save (host/files.cpp's XCreateSaveGame). At the title, where no game is being played on it:
-// the server is given a moment to say what it has, the first time and when it was last asked a while ago, and a save
-// it had from another device is put in the place of the one here.
+// Called when the game looks for its save (XCreateSaveGame, host/files.cpp). At the title, gives the server a moment
+// to answer and puts a save fetched from another device in place.
 void HostSyncGate() {
 	if (!Enabled() || !HostAtTitle()) return;
 	Start();
@@ -391,8 +384,7 @@ void HostSyncGate() {
 	static bool asked;
 	if (!asked) {
 		asked = true;
-		// (not when it did not answer the last time, with no network or a server that keeps no saves: the game does not
-		// wait on it at every start, and has what it fetches the next time it is at the title)
+		// don't wait if it didn't answer last time. What it fetches later is used the next time at the title.
 		if (GetFileAttributesW((HostSaveFolder() + L"sync.off").c_str()) == INVALID_FILE_ATTRIBUTES)
 			s_changed.wait_for(guard, std::chrono::milliseconds(2000), [] { return s_runs > 0; });
 	} else if (s_runs > 0 && s_reached && vault::Clock() - s_ran > 20) {
@@ -410,16 +402,16 @@ void HostSyncGate() {
 	uint64_t hash;
 	bool here = ReadSave(bytes, hash);
 	s_fetched.is = false;
-	if (!own || memcmp(key, s_fetched.key, 16)) return;   // (another player's: this device was linked since)
+	if (!own || memcmp(key, s_fetched.key, 16)) return;   // linked to another player since
 	if (here && hash == s_fetched.hash) return;
 	std::wstring path = SavePath();
 	if (here) CopyFileW(path.c_str(), (path + L".bak").c_str(), FALSE);
 	if (!WriteWhole(path, s_fetched.bytes.data(), s_fetched.bytes.size())) {
-		Log("the server's save could not be written here");
+		Log("could not write the server's save");
 		return;
 	}
 	WriteCommon(key, s_fetched.revision, s_fetched.hash);
 	s_settled = s_fetched.hash;
 	s_revision = s_fetched.revision, s_same = true;
-	Log("the save is the server's now, revision %u%s", s_fetched.revision, here ? ": the one that was here is JSRFDATA.SAV.bak" : "");
+	Log("using the server's save, revision %u%s", s_fetched.revision, here ? ", the old one is JSRFDATA.SAV.bak" : "");
 }

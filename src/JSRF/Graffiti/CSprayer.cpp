@@ -1,22 +1,5 @@
-/* JSRF Decompilation: JSRF/Graffiti/CSprayer.cpp
-Object 0x000E96E0-0x000EAD1F: the component CSprayer (vtable 0x001CEE78,
-0x1F4 bytes) of a mission object, derived from CMissionComponent_MAYBE: a state machine
-(g_sprayerStates, 11 entries) that plays a route of points with a model, four
-collider spheres, a helper object at 0x30 and the effects and sounds of a
-spray of marks.
-
-Layout. The constructor (0x000EA3B0) stores the vtable 0x001CE304 of the base
-first, then calls the constructor of the helper (0x000EB830, on this + 0x30)
-and only then stores 0x001CEE78; a member would be constructed after the vtable
-store, and the state table has 8-byte entries and a dynamic initializer, so the
-component is a class with multiple inheritance: CMissionComponent_MAYBE (the vtable
-word), the fields 0x04-0x2F (SprayerFields here) and the helper at 0x30
-(0x6C bytes; its sound handles at 0x48-0x67 are the ones that the states use).
-Without the helper as a base the constructor lacks the first store and the
-dynamic initializer is static data. The helper's methods follow
-0x000EAFC0 (the object of SprayRing and on).
-
-*/
+/* CSprayer: a mission object component that follows a route of points and sprays marks, with an 11-state machine
+(g_sprayerStates) */
 
 #include <string.h>
 #include "../Core/DrawDistance.hpp"
@@ -24,15 +7,14 @@ dynamic initializer is static data. The helper's methods follow
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The collider sphere of the four bodies
 // Address: 0x0021916C
+// The four bodies' collider sphere
 static ColliderSpherePart g_sprayerBodyPart = { { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 };
 // Address: 0x00219190
 static ColliderSphere g_sprayerBodySphere = { &g_sprayerBodyPart, 1, { 0.0f, 0.0f, 0.0f, 1.5f } };
 
-// The four marks of the spray (0x002191A8) and the nodes of the model that
-// carry them (0x002191D8)
 // Address: 0x002191A8
+// The four spray marks (0x002191A8) and the model nodes that carry them (0x002191D8)
 static D3DVECTOR g_sprayMarkOffsets[4] = {
 	{ -0.846f, -12.0f, -0.4178f },
 	{ 0.7666f, -12.0f, -0.5861f },
@@ -42,9 +24,8 @@ static D3DVECTOR g_sprayMarkOffsets[4] = {
 // Address: 0x002191D8
 static UINT g_sprayMarkNodes[4] = { 5, 9, 0xD, 0x11 };
 
-// Where the owner goes when the state 8 is done, and the places of the three
-// effects of the state 9 in the frame of the model
 // Address: 0x002191E8
+// Where the owner goes after state 8, and the model-space positions of state 9's three effects
 static D3DVECTOR g_sprayerRestPlace = { 133.568f, -42.0f, -784.7275f };
 // Address: 0x002191F4
 static D3DVECTOR g_sprayerEffectPlaces[3] = {
@@ -64,13 +45,11 @@ static D3DVECTOR g_sprayMarkPoints[5] = {
 };
 
 // Address: 0x000E96E0
-// Status: matching
-// Slot 1: puts the mission object at the place of the component and, when the
-// helper says it is done, hides it and lets go of the effects and the sounds.
+// Moves the mission object to the component. When the helper is done, hides it and releases the effects and sounds.
 void CSprayer::LateUpdate_MAYBE() {
 	if (!(this->owner->flags & 0x2000000)) {
 		this->owner->position = this->position;
-		// the tags are counted once a frame
+		// tags are counted once a frame
 		if (!g_frame) {
 			return;
 		}
@@ -103,10 +82,8 @@ void CSprayer::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000E97F0
-// Status: matching
-// Slot 2: poses the model at the place and turn of the mission object and
-// draws it in the pass 0, takes its distance in the pass 12, and draws the
-// other models in the passes 13, 17 and 18.
+// Pass 0 draws the model at the mission object, pass 12 takes its distance, passes 13, 17 and 18 draw the other
+// models
 void CSprayer::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	RotateY(this->owner->angles.y + 0x8000);
@@ -162,9 +139,7 @@ void CSprayer::Draw(unsigned phase) {
 }
 
 // Address: 0x000E9A40
-// Status: matching
-// Slot 3: as slot 2 without the helper, the mark and the effects of the
-// spray.
+// Same as Draw without the helper, the mark and the spray effects
 void CSprayer::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	RotateY(this->owner->angles.y + 0x8000);
@@ -212,9 +187,7 @@ void CSprayer::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000E9C30
-// Status: matching
-// State 0: puts the mission object on the first point of the route, still,
-// and starts the effects.
+// Puts the mission object at rest on the first point of the route and starts the effects
 void CSprayer::State0() {
 	this->phase = 0;
 	this->counter = 0;
@@ -247,9 +220,7 @@ void CSprayer::State0() {
 }
 
 // Address: 0x000E9D80
-// Status: matching
-// State 6: every twelve frames drops a mark under the mission object, and
-// after the third lets the state 4 take over.
+// Drops a mark under the mission object every twelve frames. State 4 follows the third.
 void CSprayer::State6() {
 	if (!g_frame) {
 		return;
@@ -269,9 +240,7 @@ void CSprayer::State6() {
 }
 
 // Address: 0x000E9E20
-// Status: matching
-// State 8: after a second hides the mission object and takes the model that
-// the next states draw.
+// After a second hides the mission object and takes the model for the next states
 void CSprayer::State8() {
 	if (g_frame && ++this->counter > 0x3C) {
 		this->owner->flags |= 0x2020;
@@ -284,8 +253,7 @@ void CSprayer::State8() {
 }
 
 // Address: 0x000E9E90
-// Status: matching
-// State 9: starts the three effects at the places of the model.
+// Starts the three effects on the model
 void CSprayer::State9() {
 	if (g_frame && ++this->counter > 5) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -311,9 +279,7 @@ void CSprayer::State9() {
 }
 
 // Address: 0x000E9F70
-// Status: matching
-// Turns the mission object toward the next point of the route; TRUE when it
-// already looks at it.
+// Turns the mission object toward the next point of the route. TRUE once it faces it.
 BOOL CSprayer::TurnToNextPoint() {
 	D3DVECTOR direction;
 	vDiff(&direction, this->owner->target, &this->owner->position);
@@ -327,8 +293,7 @@ BOOL CSprayer::TurnToNextPoint() {
 }
 
 // Address: 0x000E9FE0
-// Status: matching
-// Queues the collision object and the four spheres at the marks of the model.
+// Queues the collision object and the four spheres at the marks
 void CSprayer::QueueMarkColliders() {
 	g_collisionManager.MoveObjectCollision(this->collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
@@ -342,7 +307,6 @@ void CSprayer::QueueMarkColliders() {
 }
 
 // Address: 0x000EA080
-// Status: matching
 void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -356,7 +320,6 @@ void CSprayer::GetMarkPosition(D3DVECTOR * out) {
 }
 
 // Address: 0x000EA100
-// Status: matching
 void CSprayer::GetMarkPositions(D3DVECTOR out[5]) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -374,15 +337,13 @@ void CSprayer::GetMarkPositions(D3DVECTOR out[5]) {
 }
 
 // Address: 0x000EA1B0
-// Status: matching
-// Follows the four marks of the model with their effects and sounds: a mark
-// that is less than three units above the mission object starts the spray,
-// one that is higher stops it.
+// Moves the effects and sounds with the four marks. A mark sprays while it is less than three units above the mission
+// object.
 void CSprayer::FollowMarks() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		if (!g_frame) {
-			// between frames the sprays that are on follow their marks; the starts, the stops and the sounds are the frame's
+			// between frames, active sprays only follow their marks. Starts, stops and sounds happen on the frame.
 			PushMatrix();
 			for (UINT i = 0; i < 4; i++) {
 				if (this->markUp[i] == 0) {
@@ -443,9 +404,7 @@ void CSprayer::FollowMarks() {
 }
 
 // Address: 0x000EAC20
-// Status: matching
-// Makes the component of a mission object: it follows the points of the
-// record.
+// Makes the mission object's component, which follows the points of the record
 void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 	CSprayer * machine = new CSprayer(object);
 	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 0x9004);
@@ -457,7 +416,6 @@ void __cdecl MakeSprayer(CFlock * object, MissionRecord * record) {
 }
 
 // Address: 0x000EA3B0
-// Status: matching
 CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	SprayerFile * file = (SprayerFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
 	this->models = file->models;
@@ -495,13 +453,8 @@ CSprayer::CSprayer(CFlock * owner) : CSpray(0) {
 	this->releasePoint_MAYBE = 0;
 }
 
-// Address: 0x000EACB0
-// Status: matching
-// CSprayer::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000EACD0
-// Status: matching
-// State 1: walks; at the end of the walk starts the state 2.
+// Walks. State 2 follows at the end of the walk.
 void CSprayer::State1() {
 	if (this->WalkToNextPoint()) {
 		this->state = 2;
@@ -511,7 +464,6 @@ void CSprayer::State1() {
 }
 
 // Address: 0x000EAD00
-// Status: matching
 void CSprayer::StartWalk() {
 	if (this->phase == 0) {
 		this->state = 1;
@@ -523,8 +475,6 @@ inline void CSprayer::Nop0Arg() {
 }
 
 // Address: 0x0018C000
-// Status: matching
-// Symbol: _$E1
 // Address: 0x002584C8
 SprayerState g_sprayerStates[11] = {
 	&CSprayer::State0, &CSprayer::State1, &CSprayer::State2,
@@ -534,7 +484,6 @@ SprayerState g_sprayerStates[11] = {
 };
 
 // Address: 0x000EA570
-// Status: matching
 CSprayer::~CSprayer() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -569,10 +518,8 @@ CSprayer::~CSprayer() {
 }
 
 // Address: 0x000EA6A0
-// Status: matching
-// Slot 0: runs the state, poses the model at the place of the component,
-// queues its collisions and, while the mission object shows, its effects and
-// its mark.
+// Runs the state, poses the model, queues its collisions and, while the mission object is visible, its effects and
+// mark
 void CSprayer::Update() {
 	(this->*g_sprayerStates[this->state])();
 	this->RunPhase();
@@ -584,7 +531,7 @@ void CSprayer::Update() {
 	this->QueueMarkColliders();
 	if (!(this->owner->flags & 0x2000000)) {
 		this->FollowMarks();
-		// the tags and the point are the registries' of the 60 Hz frame
+		// tags and the point are registered on the 60 Hz frame
 		if (g_frame) {
 			this->RefreshTags(this->model);
 		}
@@ -599,8 +546,7 @@ void CSprayer::Update() {
 }
 
 // Address: 0x000EA780
-// Status: matching
-// State 2: turns toward the next point and, once it looks at it, walks.
+// Turns toward the next point, then walks
 void CSprayer::State2() {
 	if (this->TurnToNextPoint()) {
 		this->state = 3;
@@ -609,8 +555,7 @@ void CSprayer::State2() {
 }
 
 // Address: 0x000EA7A0
-// Status: matching
-// State 3: starts the four effects of the walk at the marks of the model.
+// Starts the four walk effects at the marks
 void CSprayer::State3() {
 	if (this->phase == 3) {
 		D3DVECTOR marks[5];
@@ -643,9 +588,7 @@ void CSprayer::State3() {
 }
 
 // Address: 0x000EA8C0
-// Status: matching
-// State 4: keeps the effects of the walk at the marks; after four seconds
-// either goes on to the state 5 for another round or ends in the state 7.
+// Keeps the walk effects at the marks. After four seconds goes to state 5 for another round, or ends in state 7.
 void CSprayer::State4() {
 	D3DVECTOR marks[5];
 	this->GetMarkPositions(marks);
@@ -689,8 +632,7 @@ void CSprayer::State4() {
 }
 
 // Address: 0x000EAA30
-// Status: matching
-// State 5: after a short wait starts another round of the walk.
+// Waits briefly, then starts another round of the walk
 void CSprayer::State5() {
 	if (g_frame && ++this->counter >= 0xD) {
 		D3DVECTOR place = this->owner->position;
@@ -718,9 +660,8 @@ void CSprayer::State5() {
 }
 
 // Address: 0x000EAB40
-// Status: matching
-// Speeds the mission object up, walks it toward the next point and, when
-// it is within twenty units of it, takes the point after; TRUE then.
+// Accelerates the mission object toward the next point. Within twenty units it advances to the next one and returns
+// TRUE.
 BOOL CSprayer::WalkToNextPoint() {
 	if (this->owner->speed < 0.9259259f) {
 		this->owner->speed += 0.013888889f * g_step;

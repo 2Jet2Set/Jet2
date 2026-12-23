@@ -1,23 +1,16 @@
-// Online: the world every player shares, kept by one server that every game connects to.
+// The online client, for the world every player shares. It connects to one server (jsrf.ini's server=, else the
+// official one) and reconnects by itself when the connection drops.
+// - STATE: this player's position, speed and pose every tick, stamped with the server's clock (CLOCK). The others in
+//   the same stage come back, the nearest four at once and the rest less often.
+// - DID: what this player takes, lays, throws or rams, sent at once and repeated until acknowledged
+// - STATUS and UPDATE: everything else that changed (graffiti, chat, the world), five times a second
 //
-// Online on the title connects to the server (jsrf.ini's server=, else the game's own), with the name the player
-// gave, and the game begins as a loaded game does: character select, then the stage with the most players in it, or
-// the Garage. From then on each tick this file sends the server where this player is, how fast they go and how they
-// stand, stamped by the server's clock (CLOCK keeps this game's reckoning of it), and is sent the others of the same
-// stage: the nearest four the moment their states come to the server, the rest sixty times a second and less often the
-// further they are. Each other player is shown where they are now (Remote: their last state, gone on for as long as it
-// took to come, and a new one blended into over a tenth of a second), in the world as in a race or a Tagger's Tag.
-// What this player takes, lays, throws or rams goes at once and again until the server has it (DID); five times a
-// second the rest of what changed (graffiti sprayed, lines of chat) and what changed in the world, until each side says
-// it has it. An event begins at a moment of the server's clock, the same on every machine. A connection lost is made
-// again by itself, and the world carries on as it was.
-//
-// Safety: what the server sends is checked as a stranger's would be (host/netwire.h's GetState and GetChoice; a
-// picture is a picture's length to the byte and is only ever copied into a texture). Every packet is sealed with the
-// session's key; with jsrf.ini's serverkey= the game also checks that the server is the one with that key.
+// Other players are extrapolated from their last state (Remote). Events start at a time on the server's clock, the
+// same moment on every machine. Data from the server is validated (GetState and GetChoice in host/netwire.h) and
+// packets are sealed.
 //
 // The game's side: src/JSRF/Menu/NetLobby.cpp (Online on the title), Player/NetGhost.cpp (the other players),
-// Graffiti/NetGraffiti.cpp (the world's graffiti), Event/ActMan.cpp (the chat as it is drawn).
+// Graffiti/NetGraffiti.cpp (graffiti), Event/ActMan.cpp (drawing the chat).
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -42,9 +35,8 @@
 #define JET2_VERSION "?"
 #endif
 
-// The world's server: its address, and the public half of its key. They are not kept with the source: build.py takes
-// them from .local/online.txt (server= and serverkey= lines, as in jsrf.ini) and a build without that file has none,
-// so its Online shows only when jsrf.ini names a server.
+// The official server's address and public key, which build.py takes from .local/online.txt (server= and serverkey=
+// lines). Without it Online only shows when jsrf.ini names a server.
 #ifndef MOTHER_SERVER
 #error "every build is online: build.py gives MOTHER_SERVER and MOTHER_KEY from .local/online.txt"
 #endif
@@ -77,29 +69,29 @@ void Log(const char * format, ...) {
 enum State { CLOSED, CONNECTING, CONNECTED, FAILED };
 State s_state;
 std::string s_failure;
-bool s_again;                  // the connection is being made again: the world as it was stays
+bool s_again;                  // reconnecting: the world stays as it was
 double s_began, s_heard, s_sent, s_stateSent, s_statusSent;
 SOCKET s_socket = INVALID_SOCKET;
 sockaddr_in s_server;
 Link s_link;
 uint8_t s_gameSecret[32], s_gamePublic[32];
-bool s_welcomed;               // the session's key is made; JOIN is sent until ACCEPT
-uint8_t s_serverPublic[32];    // the key the server proved to be its own
+bool s_welcomed;               // the session's key is agreed; JOIN is sent until ACCEPT
+uint8_t s_serverPublic[32];    // the public key the server proved it has
 int s_slot, s_painter, s_most, s_startPlace, s_players;
-uint8_t s_where[MOST_PLAYERS + 1];   // the mission of the world each slot's player is in, as the server last said (NOWHERE: in none)
-std::deque<std::pair<uint16_t, Item>> s_itemsOut;   // what this player did with a race's things, not yet taken by the server
-std::deque<Item> s_itemsIn;                         // what the others did, for the game to do
+uint8_t s_where[MOST_PLAYERS + 1];   // each slot's world mission, from the last UPDATE (NOWHERE: none)
+std::deque<std::pair<uint16_t, Item>> s_itemsOut;   // this player's item actions, not yet taken by the server
+std::deque<Item> s_itemsIn;                         // the others' item actions, for the game to do
 uint32_t s_itemsHave;
-std::set<uint32_t> s_itemsDone;                     // those of the others' that came at once, past s_itemsHave
+std::set<uint32_t> s_itemsDone;                     // the others' actions that came at once, past s_itemsHave
 uint16_t s_itemNumber;
-Account s_account;          // this player's cash and what they bought, as UPDATE last said
+Account s_account;          // this player's cash and purchases, from the last UPDATE
 bool s_accountKnown;
 std::string s_worldName, s_motd, s_ownName;
 bool s_followed;
-uint32_t s_serverTime;         // the server's clock as UPDATE last said
+uint32_t s_serverTime;         // the server's clock in the last UPDATE
 GhostState s_mine;
 
-// ---- the address, found by a thread of its own (a name may take a while) ----
+// Looked up on its own thread, because that can take a while
 std::mutex s_lookupLock;
 bool s_lookupDone, s_lookupOk;
 sockaddr_in s_lookupAddress;
@@ -130,7 +122,6 @@ void Lookup(std::string text) {
 
 std::string ServerText() { return g_options.server[0] ? g_options.server : MOTHER_SERVER; }
 std::string ServerKey() { return g_options.server[0] ? g_options.serverKey : MOTHER_KEY; }
-// The official server's key
 std::string OfficialKey() {
 #ifdef JET2_TESTS
 	if (const char * key = getenv("JSRF_OFFICIAL")) return key;
@@ -138,10 +129,8 @@ std::string OfficialKey() {
 	return MOTHER_KEY;
 }
 
-// The secret that makes this player the same painter each time (save/online.key: the server keeps only a hash of it).
-// A second copy of the game running on the same machine is somebody else for as long as it runs: the server takes
-// the same painter twice for one player who started again.
-// (asked for by the game's thread and by the story's save's: host/sync.cpp)
+// The secret that identifies this player (save/online.key). A second copy of the game gets a temporary one, because
+// two copies with the same one can't both be online. Used by two threads (host/sync.cpp).
 std::mutex s_secretLock;
 std::wstring SecretPath() {
 	const char * own = getenv("JSRF_SAVE");
@@ -158,7 +147,7 @@ std::wstring SecretPath() {
 	return folder + L"\\online.key";
 }
 
-// false: the secret is a second copy's, which is nobody for good
+// Returns false for a second copy's temporary secret
 bool OwnSecret(uint8_t secret[32]) {
 	std::lock_guard<std::mutex> guard(s_secretLock);
 	static uint8_t second[32];
@@ -166,7 +155,7 @@ bool OwnSecret(uint8_t secret[32]) {
 	if (!copy) {
 		copy = sys::FirstCopy("jet2-online-player") ? 1 : 2;
 		if (copy == 2 && !getenv("JSRF_SAVE")) sys::Random(second, 32);
-		else copy = 1;   // (a test's copies each have a save folder of their own)
+		else copy = 1;   // test copies each have their own save folder
 	}
 	if (copy == 2) { memcpy(secret, second, 32); return false; }
 	std::wstring path = SecretPath();
@@ -183,12 +172,11 @@ bool OwnSecret(uint8_t secret[32]) {
 	return true;
 }
 
-// ---- the server's clock (netwire.h's CLOCK) ----
-// Where the server's clock is, by this machine's: asked a few times a second (ten in an event), and of the answers of
-// the last half minute the one that came back soonest says it best, being the least held up on its way either way.
+// Estimates the server's clock. It's asked a few times a second, and the fastest answer of the last half minute is
+// the most accurate.
 struct ClockSample { double took, offset, at; };
 std::deque<ClockSample> s_clock;
-double s_clockOffset;   // the server's clock less this machine's, in seconds
+double s_clockOffset;   // the server's clock minus this machine's, in seconds
 bool s_clockSet;
 double s_clockAsked;
 double ServerNow() { return Now() + s_clockOffset; }
@@ -198,39 +186,36 @@ void ClockHeard(Reader & r, double now) {
 	uint64_t theirs = r.u64();
 	if (!r.ok) return;
 	double asked = mine / 1000.0, took = now - asked;
-	if (took < 0 || took > 2) return;   // (an answer of another connection, or of before a clock begun again)
+	if (took < 0 || took > 2) return;   // from another connection, or from before the clock restarted
 	s_clock.push_back({ took, theirs / 1e6 - (asked + now) / 2, now });
 	while (!s_clock.empty() && (s_clock.size() > 120 || now - s_clock.front().at > 30)) s_clock.pop_front();
 	const ClockSample * best = &s_clock.back();
 	for (const ClockSample & c : s_clock)
 		if (c.took < best->took) best = &c;
-	if (!s_clockSet) Log("the server's clock is set: an answer takes %.0f ms", best->took * 1000);
+	if (!s_clockSet) Log("server clock synced, round trip %.0f ms", best->took * 1000);
 	s_clockOffset = best->offset;
 	s_clockSet = true;
 }
 
-// ---- the others: those the server sends, shown where they are now (NetGhost.cpp) ----
-// A player's state comes late, by the time it took to come here (it is stamped with the server's clock when it was
-// made). Each other player is shown where their state says they are now: where it put them, gone on for as long as it
-// was on its way at the speed it gave, and the way that speed was changing for the first moment of it (Project).
-// When a new state puts them somewhere else than they were shown, the difference is kept as an offset that fades out,
-// so they never jump. Only a leap (a door, a fall, a start) or a long way off is put there at once.
+// Another player. States arrive late, so the last one is extrapolated by its age (Project). When a new state
+// disagrees with where they were shown, the difference fades out. Leaps (a door, a fall, a start) and large
+// differences apply at once.
 struct Remote {
 	int slot;
-	double heard, every;          // when a state of theirs last came, and the seconds between two of them
+	double heard, every;          // when their last state came, and the seconds between states
 	bool has;
-	GhostState last;              // the newest state
-	std::deque<GhostState> poses; // the last few, oldest first: their poses are played back a little late (PoseAt)
-	double late;                  // how old nearly all of their states are when they come, in seconds
-	float accel[3];               // how their speed was changing, by their last two states
-	float off[3], offAngles[3];   // how far they were shown from where the newest state has them,
-	double from;                  // when it came
+	GhostState last;              // newest state
+	std::deque<GhostState> poses; // the last few, oldest first, played back a little late (PoseAt)
+	double late;                  // how old nearly all their states are on arrival, in seconds
+	float accel[3];               // from their last two states
+	float off[3], offAngles[3];   // where they were shown minus where the newest state has them
+	double from;                  // when that state came, on the server's clock
 };
 Remote s_remotes[28];
-const double AHEAD_MOST = 0.25;   // the seconds a player is taken on past their last state, at the most: they stop there
-const double TURNING = 0.12;      // the seconds of that for which their speed is taken to change as it was changing
-const double FADE = 0.1;          // the offset is down to a third after this many seconds
-const float SNAP = 150;           // further than that from where they were shown: put there at once
+const double AHEAD_MOST = 0.25;   // most seconds to extrapolate; after that they stop
+const double TURNING = 0.12;      // how many of those seconds use the acceleration
+const double FADE = 0.1;          // seconds for the offset to fall to a third
+const float SNAP = 150;           // with a larger offset than this they're put there at once
 
 void Project(const Remote & r, double at, float position[3], float velocity[3]) {
 	double since = std::min(AHEAD_MOST, std::max(0.0, at - r.last.stamp / 1000.0)), turning = std::min(since, TURNING);
@@ -239,7 +224,6 @@ void Project(const Remote & r, double at, float position[3], float velocity[3]) 
 		velocity[i] = since < AHEAD_MOST ? r.last.velocity[i] + r.accel[i] * (float)turning : 0.0f;
 	}
 }
-// Where the player is shown at a moment of the server's clock, how fast they go and which way they face
 void Shown(const Remote & r, double at, float position[3], float velocity[3], int angles[3]) {
 	Project(r, at, position, velocity);
 	float left = (float)exp(-std::max(0.0, at - r.from) / FADE);
@@ -250,9 +234,8 @@ void Shown(const Remote & r, double at, float position[3], float velocity[3], in
 	}
 }
 
-// What the log tells every ten seconds of the others' states (Heard): how many came, how old they were as they came
-// (by the server's clock: the way from their game to the server and here), and how far each was from where its player
-// was shown as it came, which is what the prediction got wrong; a snap is one put there at once
+// Logged every ten seconds (Heard): states received, their age on arrival, and how far each was from where its player
+// was shown (the prediction error)
 struct { int states, snaps, leaps; double age, ageMost, off, offMost, since; } s_heardStats;
 void HeardStats(double age, float off, bool snapped, bool leapt, double now) {
 	auto & h = s_heardStats;
@@ -261,19 +244,20 @@ void HeardStats(double age, float off, bool snapped, bool leapt, double now) {
 	if (!snapped && !leapt) h.off += off, h.offMost = std::max(h.offMost, (double)off);
 	if (now - h.since < 10) return;
 	if (h.states > 0)
-		HostLog("online: %d states of the others in %.0f s, %.0f ms old as they came (%.0f at most), %.2f off where they were shown (%.1f at most), %d snapped, %d put elsewhere",
+		HostLog("online: %d player states in %.0f s, average age %.0f ms (max %.0f), average error %.2f (max %.1f), %d snapped, %d moved",
 			h.states, now - h.since, h.age / h.states * 1000, h.ageMost * 1000, h.states > h.snaps + h.leaps ? h.off / (h.states - h.snaps - h.leaps) : 0.0, h.offMost, h.snaps, h.leaps);
 	h = {};
 	h.since = now;
 }
 
-// Poses are played back by their stamps, late enough that the next one is nearly always here, so that uneven packets
-// do not stall or skip an animation
+// Poses are played back late enough that the next one is nearly always here, or uneven packets would stall or skip
+// animations
 const double LATE_MOST = 0.3, POSES_KEPT = 0.6;
 void KeepPose(Remote & r, const GhostState & state, double at) {
 	double age = std::max(0.0, std::min(LATE_MOST, at - state.stamp / 1000.0));
 	if (r.poses.empty() || !s_clockSet) r.late = age;
-	else r.late += 0.2 * std::min(0.1, r.every) * (age > r.late ? 1.0 : -0.03 - (r.late - age));   // (slowly: it is the speed of the animation)
+	// slowly, because this changes the animation's speed
+	else r.late += 0.2 * std::min(0.1, r.every) * (age > r.late ? 1.0 : -0.03 - (r.late - age));
 	auto place = r.poses.end();
 	while (place != r.poses.begin() && (int32_t)((place - 1)->stamp - state.stamp) > 0) --place;
 	if (place != r.poses.begin() && (place - 1)->stamp == state.stamp) return;
@@ -310,7 +294,7 @@ void Heard(int slot, const GhostState & state, double now) {
 	}
 	Remote & r = *found;
 	double at = ServerNow();
-	if (r.has && (int32_t)(state.stamp - r.last.stamp) <= 0) {   // (the same again, or one older than the newest)
+	if (r.has && (int32_t)(state.stamp - r.last.stamp) <= 0) {   // a repeat, or older than the newest
 		r.heard = now;
 		if (state.place == r.last.place && state.character == r.last.character) KeepPose(r, state, at);
 		return;
@@ -349,60 +333,59 @@ void Heard(int slot, const GhostState & state, double now) {
 	}
 }
 
-// ---- the roster: who is here ----
-struct Roster { uint32_t revision; int parts, got; std::map<int, std::pair<int, std::string>> slots; std::set<int> bots; std::map<int, int> gangs, wins; std::map<int, uint32_t> colours, cash; };   // colours: of the names (0xRRGGBB), of those who have one
+// colours: name colours (0xRRGGBB), for those who have one
+struct Roster { uint32_t revision; int parts, got; std::map<int, std::pair<int, std::string>> slots; std::set<int> bots; std::map<int, int> gangs, wins; std::map<int, uint32_t> colours, cash; };
 Roster s_roster, s_rosterNext;
 
-// ---- chat ----
-struct ChatLine { double at; std::string text; int named; uint32_t colour; };   // named: how many characters of it, the first, are the name of who said it, written in the colour (red, green, blue: the server's, each painter's own)
+struct ChatLine { double at; std::string text; int named; uint32_t colour; };   // named: length of the speaker's name at
+																				// the start of text, drawn in colour
+																				// (0xRRGGBB)
 std::deque<ChatLine> s_chat;
-const size_t CHAT_KEPT = 200;       // the lines that can be scrolled back to
-int s_chatFresh;                    // how many were said since the chat was last drawn
-int s_chatUp;                       // how many rows up it is scrolled
-float s_chatScroll;                 // how many rows up the player asked for, which the chat has not gone yet
+const size_t CHAT_KEPT = 200;
+int s_chatFresh;                    // since the chat was last drawn
+int s_chatUp;                       // rows it's scrolled up
+float s_chatScroll;                 // rows of scrolling asked for but not done yet
 std::string s_typing;
 bool s_typingOpen, s_typingSkip;
 uint32_t s_linesHave;
 uint16_t s_lineNumber, s_lineTaken;
-std::deque<std::pair<uint16_t, std::string>> s_said;   // this player's lines the server has not taken yet
+std::deque<std::pair<uint16_t, std::string>> s_said;   // this player's lines the server hasn't taken yet
 
 void ChatShow(const std::string & text, int named = 0, uint32_t colour = 0) {
-	std::string line;   // (a dollar sign, which the server's lines may have, is "$$" to the game's text: '$' begins a code; a name has none)
+	std::string line;   // '$' starts a code in the game's text, so it's written "$$"
 	for (char c : text) line += c == '$' ? "$$" : std::string(1, c);
 	s_chat.push_back({ Now(), line, named, colour });
 	s_chatFresh++;
 	while (s_chat.size() > CHAT_KEPT) s_chat.pop_front();
 }
 
-// An admin's announcement (the server's say): written large across the picture for a few seconds (Event/ActMan.cpp)
+// An admin's announcement, shown large (Event/ActMan.cpp)
 ChatLine s_announce = { -100, "" };
 const double ANNOUNCE = 7;
 
-// ---- the name, as the Online menu types it ----
+// The name being typed in the Online menu
 std::string s_entry;
 bool s_entryOpen;
-int s_entryKey;                // 1 Enter, 2 Esc: for the menu
+int s_entryKey;                // for the menu: 1 Enter, 2 Esc
 
-// ---- graffiti ----
-// The world's table as this game has it: who owns each mark, by painter, and the revision it has everything up to.
-// This player's sprays are numbered and sent until the server says it has taken them; until then they are this
-// player's whatever the table says.
+// Who owns each mark, and the revision this game has everything up to. This player's sprays are resent until the
+// server has taken them, and count as theirs until then.
 struct Paint { uint16_t owner[PAINT_MARKS]; uint8_t gang[PAINT_MARKS]; uint32_t revision; };
 Paint s_paint[PAINT_TAGS];
 uint32_t s_paintRevision;
-int s_persona;                    // which of this game's players of the world it joins as (netwire.h's PERSONAS),
+int s_persona;                    // the persona this game joins as (netwire.h's PERSONAS)
 struct Persona { int which, gang, cash, reputation; };
-std::vector<Persona> s_personas;  // and all of them, as ACCEPT said
-int s_gang;                       // this player's gang (netwire.h): told with their choice of graffiti, and kept by the server
+std::vector<Persona> s_personas;  // all of them, from ACCEPT
+int s_gang;                       // this player's gang (netwire.h), sent with their graffiti choice and kept by the server
 struct Spray { uint32_t number; uint16_t tag; uint8_t mark, gang; };
 std::deque<Spray> s_sprays;
 uint32_t s_sprayNumber, s_sprayTaken;
 Choice s_ownChoice;
 bool s_ownChosen;
-bool s_kept[GANGS + 1];           // the server has this player's graffiti for each gang, from when they were last in it:
-Choice s_keptChoice[GANGS + 1];   // these
+bool s_kept[GANGS + 1];           // whether the server kept this player's graffiti for each gang
+Choice s_keptChoice[GANGS + 1];
 struct Chosen { bool known; Choice choice; double asked, used; };
-std::map<uint32_t, Chosen> s_chosen;   // the painters this game has been asked to show, each for a gang (OwnerOf)
+std::map<uint32_t, Chosen> s_chosen;   // graffiti choices of the painters being shown, by OwnerOf
 double s_choicesAsked, s_piecesAsked;
 
 struct Picture {
@@ -413,7 +396,7 @@ struct Picture {
 	std::vector<double> asked;
 	size_t missing;
 	int failures;
-	double used;
+	double used, heard, looked;   // when its last piece came, and when it was last asked for
 };
 std::deque<Picture> s_pictures;
 
@@ -423,20 +406,19 @@ Picture * FindPicture(int size, uint64_t hash) {
 	return nullptr;
 }
 
-// ---- skins (netwire.h) ----
 struct Skinned { Skin skin; bool known; double asked; int painter; };   // painter: who had the slot
 std::map<int, Skinned> s_skins;   // by slot
 Skin s_ownSkin;
 double s_ownSkinLooked, s_ownSkinSent;
 
-// ---- the event (netwire.h), as the server says it stands ----
-struct { int phase, id, race, me; double until, heard; std::string by; std::vector<Racer> racers; int kind, mission; uint32_t stake; int bets, laps; double go; } s_event;   // go: the moment it is played, on the server's clock (0: not known yet)
-int s_eventWish;                  // what this player asked for, of the event s_eventWishId: 1 in, 2 out
+// The current event as the server last sent it (netwire.h)
+// go: when play starts, on the server's clock (0: not known yet)
+struct { int phase, id, race, me; double until, heard; std::string by; std::vector<Racer> racers; int kind, mission; uint32_t stake; int bets, laps; double go; } s_event;
+int s_eventWish;                  // this player's request for event s_eventWishId: 1 in, 2 out
 int s_eventWishId, s_eventLap, s_eventSection;
 uint32_t s_eventTime;
 
-// The event's phase as it is now: played from the moment it is played by the server's clock (EVENT's go), the same
-// moment on every machine, not from when the server's word of it comes, a way's time later
+// Play starts at EVENT's go time on the server's clock, without waiting for the server's packet
 int PhaseNow() {
 	if (s_event.phase == EVENT_COUNT && s_event.go > 0 && s_clockSet && ServerNow() >= s_event.go) return EVENT_PLAY;
 	return s_event.phase;
@@ -467,8 +449,7 @@ void WorldReset() {
 	s_lineNumber = s_lineTaken = 0;
 }
 
-// ---- packets ----
-// The packets a test holds back or loses, as a far player's are
+// Packets that tests hold back or lose, to act like a bad connection
 struct Held { double due; bool out; std::vector<uint8_t> bytes; sockaddr_in from; };
 std::deque<Held> s_held;
 #ifdef JET2_TESTS
@@ -483,7 +464,7 @@ void SendNow(const uint8_t * packet, size_t size) {
 void SendRaw(const uint8_t * packet, size_t size) {
 	if (!Holds(true, packet, size, s_server)) SendNow(packet, size);
 }
-// A packet from the socket, or one of those a test held that is due: its size, or -1 when there is none
+// Returns the size of the next packet, from the socket or from those a test held, or -1 if there is none
 int ReceiveRaw(uint8_t * packet, size_t room, sockaddr_in & from) {
 	for (;;) {
 		if (!s_held.empty() && s_held.front().due <= Now()) {
@@ -549,7 +530,7 @@ bool OpenSocket() {
 	return true;
 }
 
-// Begins (or begins again) the connection: a new key for the session, and HELLO until the server answers
+// Starts or restarts the connection with a new session key
 void Begin() {
 	if (!OpenSocket()) { Fail("Could not open a network port."); return; }
 	sys::Random(s_gameSecret, 32);
@@ -558,7 +539,7 @@ void Begin() {
 	s_welcomed = false;
 	s_state = CONNECTING;
 	s_began = Now();
-	s_clock.clear(), s_clockSet = false;   // (the server may have started again, with a clock begun again)
+	s_clock.clear(), s_clockSet = false;   // the server may have restarted, and its clock with it
 	s_held.clear();
 	s_sent = 0;
 	{
@@ -574,7 +555,7 @@ void Welcome(const uint8_t * packet, size_t size) {
 	uint8_t pinned[32];
 	std::string key = ServerKey();
 	if (!key.empty() && (!FromHex(key, pinned, 32) || crypto_verify32(pinned, lasting))) {
-		Fail("The server is not the one this game knows (its key differs).");
+		Fail("The server's key is not the one this game expects.");
 		return;
 	}
 	uint8_t a[32], b[32], expected[16];
@@ -592,7 +573,7 @@ void Welcome(const uint8_t * packet, size_t size) {
 	s_sent = 0;
 }
 
-// Only the official server gets the player's own secret, and what machine it is
+// Only the official server gets the player's own secret
 void SendJoin() {
 	uint8_t secret[32], known[32];
 	OwnSecret(secret);
@@ -654,6 +635,7 @@ void TakePiece(Reader & r) {
 	if (length != 0 && length != expected) return;
 	memcpy(&p->bytes[from], bytes, expected);
 	p->asked[index] = -1;
+	p->heard = Now();
 	if (--p->missing) return;
 	if (PictureHash(p->bytes.data(), p->bytes.size()) == hash) {
 		std::string why;
@@ -673,6 +655,14 @@ bool Fetch(int size, uint64_t hash, double now, int & budget, int & fetching, si
 	if (!bytes) bytes = PICTURE[size];
 	Picture * p = FindPicture(size, hash);
 	if (p && (p->whole || p->bad || p->bytes.size() != bytes)) return true;
+	if (p) {
+		if (now - p->looked > 2) p->heard = now;
+		p->looked = now;
+		if (now - p->heard > 10) {   // no answer: let the others go first for a while
+			if (now - p->heard > 40) p->heard = now;
+			return true;
+		}
+	}
 	if (++fetching > 4) return false;
 	if (!p) {
 		auto held = [] { size_t n = 0; for (const Picture & q : s_pictures) n += q.own ? 0 : q.bytes.size(); return n; };
@@ -689,7 +679,7 @@ bool Fetch(int size, uint64_t hash, double now, int & budget, int & fetching, si
 		fresh.bytes.resize(bytes);
 		fresh.asked.assign((bytes + PIECE - 1) / PIECE, 0.0);
 		fresh.missing = fresh.asked.size();
-		fresh.used = now;
+		fresh.used = fresh.heard = fresh.looked = now;
 		s_pictures.push_back(fresh);
 		p = &s_pictures.back();
 	}
@@ -790,8 +780,8 @@ void Skins(double now) {
 	if (n) Send(SKINASK, w);
 }
 
-// The pictures of the painters being shown that this game lacks, asked of the server: twelve pieces a tenth of a
-// second; and the choices of painters not known yet, or not asked again for a while (a player may choose again)
+// Asks the server for the graffiti choices and missing pictures of the painters shown. Known choices are asked for
+// again after a while, because players can change them.
 void AskWorld(double now) {
 	if (now - s_choicesAsked >= 0.5) {
 		s_choicesAsked = now;
@@ -817,7 +807,7 @@ void AskWorld(double now) {
 			if (c.second.choice.custom >> size & 1)
 				if (!Fetch(size, c.second.choice.hash[size], now, budget, fetching)) return;
 	}
-	// the skins of the others shown
+	// skins of the players shown
 	for (Remote & r : s_remotes) {
 		if (!r.slot) continue;
 		auto found = s_skins.find(r.slot);
@@ -865,7 +855,7 @@ void Receive(double now) {
 			}
 			if (!r.ok || !slot || !painter || gang > GANGS || persona >= PERSONAS) break;
 			s_persona = persona, s_personas = personas;
-			if (!s_again) {   // (connected again, this player is in the gang they have here)
+			if (!s_again) {   // after reconnecting, the player keeps the gang they have here
 				s_gang = gang;
 				s_ownChosen = false;
 				for (int g = 1; g <= GANGS; g++) s_kept[g] = known[g] && (choice[g].custom & CHOSEN), s_keptChoice[g] = choice[g];
@@ -916,7 +906,7 @@ void Receive(double now) {
 			s_serverTime = time;
 			s_players = players;
 			if (sprayTaken > s_sprayTaken && sprayTaken <= s_sprayNumber) s_sprayTaken = sprayTaken;
-			// the sprays the server has taken are the table's now (its word of the tag follows)
+			// sprays the server has taken go into the table (its own update of the tag follows)
 			while (!s_sprays.empty() && s_sprays.front().number <= s_sprayTaken) {
 				const Spray & s = s_sprays.front();
 				s_paint[s.tag].owner[s.mark] = (uint16_t)s_painter;
@@ -931,7 +921,7 @@ void Receive(double now) {
 				if (!s_accountKnown || account.cash != s_account.cash) Log("this player has $%u", account.cash);
 				s_account = account, s_accountKnown = true;
 			}
-			// then where everyone is (a server before 0.9.16 says nothing of it)
+			// where everyone is (not sent by servers before 0.9.16)
 			if (r.ok && r.left) {
 				uint8_t where[MOST_PLAYERS + 1];
 				memset(where, NOWHERE, sizeof where);
@@ -944,9 +934,8 @@ void Receive(double now) {
 			break;
 		}
 		case ITEMS: {
-			// Each is sent the moment it came to the server (ITEMS_AT_ONCE), and again with the updates, all this player
-			// has not had in order, for one that was lost: one that came the first way is done then and there, and not
-			// again when it comes the second (s_itemsDone)
+			// Items are sent at once (ITEMS_AT_ONCE) and again with the updates, in case one was lost. s_itemsDone
+			// remembers those already done.
 			int head = r.u8();
 			bool once = (head & ITEMS_AT_ONCE) != 0;
 			for (int n = head & ~ITEMS_AT_ONCE; n > 0; n--) {
@@ -960,9 +949,9 @@ void Receive(double now) {
 				else s_itemsHave = number;
 				while (!s_itemsDone.empty() && (*s_itemsDone.begin() <= s_itemsHave || s_itemsDone.size() > 256)) s_itemsDone.erase(s_itemsDone.begin());
 				if (done) continue;
-				if ((item.kind == ITEM_ADMIN) != (slot == 0)) continue;   // (an admin's is the server's own, and nothing else is)
+				if ((item.kind == ITEM_ADMIN) != (slot == 0)) continue;   // slot 0 is the server
 				if (slot == s_slot || s_itemsIn.size() >= 64) continue;
-				if (item.kind == ITEM_TAKEN) {   // (at: where they are, for the game to see that they could have)
+				if (item.kind == ITEM_TAKEN) {   // at: the taker's position
 					const Remote * by = nullptr;
 					for (const Remote & o : s_remotes) if (o.slot == slot && o.has) by = &o;
 					if (!by) continue;
@@ -976,7 +965,7 @@ void Receive(double now) {
 		case PAINT: {
 			uint32_t from = r.u32();
 			int n = r.u8();
-			if (!r.ok || from > s_paintRevision) break;   // of use when this game has everything up to there
+			if (!r.ok || from > s_paintRevision) break;   // only useful if this game has everything up to there
 			uint32_t last = 0;
 			for (; n > 0; n--) {
 				uint32_t revision = r.u32();
@@ -1008,7 +997,7 @@ void Receive(double now) {
 				if (!r.ok) break;
 				lines.push_back(one);
 			}
-			// then the colour of each line's name (red, green, blue; none: all 0), which a server before 0.9.16 does not send
+			// the colour of each line's name (RGB, 0 for none), not sent by servers before 0.9.16
 			if ((int)lines.size() == count && r.left >= 3 * lines.size())
 				for (Said & one : lines) {
 					uint8_t part[3];
@@ -1021,7 +1010,7 @@ void Receive(double now) {
 				if (!PlainText(one.text, 200, one.kind != 0) || (one.kind == 0 && !PlainText(one.name, NAME_MAX))) continue;
 				if (one.kind == 0) ChatShow(one.name + ": " + one.text, one.colour ? (int)one.name.size() : 0, one.colour);
 				else ChatShow(one.text);
-				if (one.kind == 2) s_announce = { now, s_chat.back().text };   // an admin's announcement: large, too
+				if (one.kind == 2) s_announce = { now, s_chat.back().text };   // admin announcements are also shown large
 			}
 			break;
 		}
@@ -1039,7 +1028,7 @@ void Receive(double now) {
 			if (!r.ok || parts < 1 || parts > 8 || part >= parts || revision == s_roster.revision) break;
 			if (s_rosterNext.revision != revision) s_rosterNext = Roster{ revision, parts, 0, {} };
 			if (s_rosterNext.got >> part & 1) break;
-			std::vector<int> listed;   // the part's players in its order, the ones not taken too
+			std::vector<int> listed;   // the part's players in order, including those skipped
 			bool whole = true;
 			for (; n > 0; n--) {
 				int slot = r.u8(), painter = r.u16(), gang = r.u8(), wins = r.u16();
@@ -1047,13 +1036,13 @@ void Receive(double now) {
 				if (!r.ok) { whole = false; break; }
 				listed.push_back(slot);
 				if (slot >= 1 && slot <= MOST_PLAYERS && PlainText(name, NAME_MAX)) {
-						s_rosterNext.slots[slot] = { painter & 0x7FFF, name };   // (the top bit says a bot)
+						s_rosterNext.slots[slot] = { painter & 0x7FFF, name };   // top bit: bot
 						if (painter & 0x8000) s_rosterNext.bots.insert(slot);
 						s_rosterNext.gangs[slot] = gang > GANGS ? 0 : gang;
 						s_rosterNext.wins[slot] = wins;
 					}
 			}
-			// then the colour of each one's name (red, green, blue; none: all 0), which a server before 0.9.16 does not send
+			// the colour of each name (RGB, 0 for none), not sent by servers before 0.9.16
 			if (whole && r.left >= 3 * listed.size())
 				for (int slot : listed) {
 					uint8_t rgb[3];
@@ -1061,7 +1050,7 @@ void Receive(double now) {
 					uint32_t colour = (uint32_t)(rgb[0] << 16 | rgb[1] << 8 | rgb[2]);
 					if (colour && s_rosterNext.slots.count(slot)) s_rosterNext.colours[slot] = colour;
 				}
-			// then each one's cash, which a server before 0.9.18 does not send
+			// each player's cash, not sent by servers before 0.9.18
 			if (whole && r.left >= 4 * listed.size())
 				for (int slot : listed) {
 					uint32_t cash = r.u32();
@@ -1101,8 +1090,8 @@ void Receive(double now) {
 			int laps = r.u8();
 			double go = r.u32() / 1000.0;
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES) || kind > EVENT_TAG || mission > 99) break;
-			// One who is out of a Tagger's Tag is out of the event, a moment after they fell: they go back to the world
-			// (Mission/NetRace.cpp) and do not wait for the others. The server keeps their place in it, and their bet.
+			// A player who is out of a Tagger's Tag goes back to the world after a moment (Mission/NetRace.cpp). The
+			// server keeps their place and bet.
 			{
 				static int outId = -1;
 				static double outAt;
@@ -1111,7 +1100,7 @@ void Receive(double now) {
 					if (now - outAt >= 3.0) me = -1;
 				}
 			}
-			// (the earliest end heard of a phase is the one that was the least on its way)
+			// the earliest end heard for a phase had the least delay
 			if (phase == s_event.phase && id == s_event.id && phase != EVENT_PLAY) until = std::min(until, s_event.until);
 			if (phase != s_event.phase) Log("the event is in phase %d, this player %s", phase, me < 0 ? "not in it" : "in it");
 			if (id != s_event.id) s_eventLap = s_eventSection = 0, s_eventTime = 0;
@@ -1132,7 +1121,7 @@ void Receive(double now) {
 			}
 			break;
 		case CLOCK: ClockHeard(r, now); break;
-		case DID: {   // the server has this player's doings up to that one
+		case DID: {   // the server has this player's actions up to this one
 			uint16_t itemed = r.u16();
 			while (r.ok && !s_itemsOut.empty() && (int16_t)(s_itemsOut.front().first - itemed) <= 0) s_itemsOut.pop_front();
 			break;
@@ -1142,8 +1131,7 @@ void Receive(double now) {
 	}
 }
 
-// What this player did that the others must know of now (netwire.h's DID): sent the moment it is done, and again
-// every DID_AGAIN seconds until the server says it has it
+// Sends this player's actions at once, then every DID_AGAIN seconds until the server has them
 double s_didSent;
 void SendDid(double now, bool fresh = false) {
 	if (s_itemsOut.empty() || (!fresh && now - s_didSent < DID_AGAIN) || s_state != CONNECTED) return;
@@ -1159,16 +1147,16 @@ void SendDid(double now, bool fresh = false) {
 }
 extern "C" int HostNetInEvent(void);
 
-// Each tick of play and each frame of the menu: the packets, and what is due to be sent
+// Poll runs every tick of play and every frame of the menu: receives, then sends what's due
 void Leave();
 
 void Poll() {
 	if (s_state != CONNECTING && s_state != CONNECTED) return;
-	// back at the title from the online game (the pause screen's Return to Title): the world is left
+	// back at the title from the online game: leave the world
 	static bool played;
 	if (!s_followed) played = false;
 	else if (HostInStory()) played = true;
-	else if (played && HostAtTitle()) {   // (not the garage's menus: the graffiti menu, another character)
+	else if (played && HostAtTitle()) {   // not the garage's menus (graffiti, character)
 		Log("back at the title: leaving the server");
 		Leave();
 		return;
@@ -1199,19 +1187,17 @@ void Poll() {
 			}
 		}
 		if (!s_again && now - s_began > 10) Fail("No answer from the server.");
-		if (s_again && now - s_began > 20) Begin();   // (and again, until it answers or the player leaves)
+		if (s_again && now - s_began > 20) Begin();   // keep trying until it answers or the player leaves
 		return;
 	}
 	if (now - s_heard > 6) {
-		Log("the server has not been heard for six seconds: connecting again");
+		Log("no answer from the server for six seconds, reconnecting");
 		ChatShow("Lost the connection to the server: connecting again...");
 		s_again = true;
 		s_server = {};
 		Begin();
 		return;
 	}
-	// this player's state each tick, 120 times a second at the most (the server sends it on to those nearest them
-	// the moment it comes), stamped with the server's clock as it is sent
 	double every = s_mine.place >= 0 ? 1.0 / 120 - 0.0005 : 0.5;
 	if (now - s_stateSent >= every) {
 		s_stateSent = now;
@@ -1282,9 +1268,8 @@ bool Connected() { return s_state == CONNECTED || (s_state == CONNECTING && s_ag
 
 }  // namespace
 
-// For the story's save (host/sync.cpp), which is the same player's on the same server: the secret (false: a second
-// copy of the game, which is nobody), and the server and its key. The secret may be another's from one time to the
-// next: the launcher's Link page puts another device's in its place (host/vault.h)
+// For the story save (host/sync.cpp). Returns false for a second copy's temporary secret. The secret can change
+// between calls, because the launcher's Link page can replace it (host/vault.h).
 bool HostNetOwnSecret(uint8_t secret[32]) { return OwnSecret(secret); }
 std::string HostNetServerText() { return ServerText(); }
 std::string HostNetServerKeyText() { return ServerKey(); }
@@ -1292,7 +1277,6 @@ bool HostNetServerOfficial() { return !ServerKey().empty() && ServerKey() == Off
 
 extern "C" {
 
-// ---- the title's Online (src/JSRF/Menu/NetLobby.cpp) ----
 // Whether there is a server to connect to
 int HostNetOnlineAvailable(void) { return !ServerText().empty(); }
 
@@ -1310,16 +1294,15 @@ void HostNetConnect(void) {
 
 void HostNetCancel(void) { Leave(); }
 
-// This game's players of the world (netwire.h's PERSONAS; Menu/NetLobby.cpp): the one it is connected as; each of
-// them by its place in the list, 0 past the last; and connecting again as another
+// This game's personas in the world (netwire.h's PERSONAS): the connected one, each by index, and reconnecting as
+// another
 int HostNetPersona(void) { return s_persona; }
 int HostNetPersonas(int index, int * which, int * gang, int * cash, int * reputation) {
 	if (!Connected() || index < 0 || index >= (int)s_personas.size()) return 0;
 	*which = s_personas[index].which, *gang = s_personas[index].gang, *cash = s_personas[index].cash, *reputation = s_personas[index].reputation;
 	return 1;
 }
-// The player of the world and the character last played there (save/online.last, beside the key), which the
-// launcher's Online starts as (host/start.cpp): kept as they are played, read as the game starts
+// save/online.last: the persona and character last played, which the launcher's Online starts as (host/start.cpp)
 static std::wstring LastPath() {
 	std::wstring path = SecretPath();
 	return path.substr(0, path.size() - 3) + L"last";
@@ -1340,7 +1323,7 @@ int HostNetRemembered(int * persona, int * character) {
 	fclose(file);
 	return read == 2 && *persona >= 0 && *persona < PERSONAS && *character >= 0;
 }
-// (before the game connects: the one it joins as)
+// Sets the persona to join as, before the game connects
 void HostNetPersonaFirst(int which) {
 	if (which >= 0 && which < PERSONAS && !Connected()) s_persona = which;
 }
@@ -1351,8 +1334,7 @@ void HostNetPersonaPick(int which) {
 	HostNetConnect();
 }
 
-// 0 closed, 2 connecting, 3 connected, 5 failed: what the menu and the game ask (host/start.cpp: an online game has
-// no scenes)
+// 0 closed, 2 connecting, 3 connected, 5 failed
 int HostNetState(void) {
 	switch (s_state) {
 	case CONNECTING: return s_again ? 3 : 2;
@@ -1362,7 +1344,7 @@ int HostNetState(void) {
 	}
 }
 
-// Once a frame while the menu is open: the packets, and the state; the line to show is written to text
+// Called once a frame while the menu is open. Writes the line to show to text.
 int HostNetLobby(char * text, int size) {
 	Poll();
 	std::string t;
@@ -1373,8 +1355,8 @@ int HostNetLobby(char * text, int size) {
 	return HostNetState();
 }
 
-// The mission of chapter 9 to begin in, once connected (once each time): the stage the server names, a stage of the
-// world (a multiple of 5 below 94) this disc has, or the Garage (0)
+// Once per connection, gives the mission of chapter 9 to start in: the server's pick if it's a world stage (a
+// multiple of 5 below 94) this disc has, else the Garage (0)
 int HostNetFollow(int * mission) {
 	if (s_state != CONNECTED || s_followed) return 0;
 	s_followed = true;
@@ -1388,7 +1370,7 @@ int HostNetFollow(int * mission) {
 	return 1;
 }
 
-// The name, typed in the Online menu: opened with the one jsrf.ini has; Enter keeps it (and writes it there)
+// Starts or stops typing the name in the Online menu
 void HostNetNameEntry(int open) {
 	s_entryOpen = open != 0;
 	s_entryKey = 0;
@@ -1407,10 +1389,10 @@ int HostNetNameKey(void) {
 	return key;
 }
 
-// Whether a name is set: the menu asks for one first
+// The menu asks for a name first if there is none
 int HostNetHasName(void) { return PlainText(g_options.name, NAME_MAX); }
 
-// Takes the name typed: 1 if it is one (letters, digits and punctuation, a space between words)
+// Saves the typed name. Returns 0 if it isn't valid (letters, digits, punctuation, inner spaces).
 int HostNetNameDone(void) {
 	std::string name = s_entry;
 	while (!name.empty() && name.back() == ' ') name.pop_back();
@@ -1421,20 +1403,19 @@ int HostNetNameDone(void) {
 	return 1;
 }
 
-// ---- the game ----
 static void TestSay(void);
 void HostNetEventJoin(void);
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
-// This game's player, each tick (src/JSRF/Player/NetGhost.cpp)
+// This game's player, every tick (src/JSRF/Player/NetGhost.cpp)
 void HostNetGhostSend(const GhostState * mine) {
 	static int place = -2;
 	if (mine->place != place) {
 		place = mine->place;
 		if (Connected()) Log(place < 0 ? "this player is not in play" : "this player is in chapter %d mission %d", place / 1000, place % 1000);
 	}
-	if (Connected() && place >= 0) HostScreen("online:stage mission=%d", place % 1000);   // (a flow waits for the stage a player came to)
-	// how fast the player goes, by where they were a tick ago (in units a second of the game's clock), and a leap where
-	// they were put somewhere: another place, or further in a tick than anyone skates
+	if (Connected() && place >= 0) HostScreen("online:stage mission=%d", place % 1000);   // flows wait for the stage a player came to
+	// velocity from the position a tick ago, in units per second of the game's clock, and a leap when the player was
+	// put somewhere else
 	static GhostState was;
 	static double wasAt = -1;
 	static int leaps;
@@ -1448,20 +1429,20 @@ void HostNetGhostSend(const GhostState * mine) {
 		for (int i = 0; i < 3; i++) now.velocity[i] = leapt ? 0.0f : (float)(d[i] / step);
 		was = now, wasAt = at;
 	} else {
-		memcpy(now.velocity, s_mine.velocity, sizeof now.velocity);   // (the same tick told again)
+		memcpy(now.velocity, s_mine.velocity, sizeof now.velocity);   // the same tick again
 	}
 	now.leap = leaps & 0xFF;
 	s_mine = now;
 	if (Connected()) TestSay();
-	// (a test's script steps on the lines of chat that are up: host/script.cpp)
+	// test scripts wait for lines of chat (host/script.cpp)
 	for (const ChatLine & line : s_chat)
 		if (Now() - line.at <= 12) HostScreen("chat %s", line.text.c_str());
 	if (Now() - s_announce.at <= ANNOUNCE) HostScreen("announce %s", s_announce.text.c_str());
 	Poll();
 }
 
-// Another player as of now: 0 when nobody is that one. Where they are and which way they face as they are shown now
-// (Shown), and their pose of a moment ago (PoseAt)
+// Another player as of now, or 0 if there is none. Position and angles are as shown now (Shown), the pose is from a
+// moment ago (PoseAt).
 int HostNetGhostGet(int index, GhostState * theirs) {
 	if (index < 0 || index >= 28 || !s_remotes[index].slot || !s_remotes[index].has) return 0;
 	const Remote & r = s_remotes[index];
@@ -1471,7 +1452,7 @@ int HostNetGhostGet(int index, GhostState * theirs) {
 	return 1;
 }
 
-// The name of another player, as the world's roster has it: 0 when nobody is that one or the name is not known yet
+// 0 if there is no such player or their name isn't known yet
 int HostNetGhostName(int index, char * text, int size) {
 	if (index < 0 || index >= 28 || !s_remotes[index].slot) return 0;
 	auto found = s_roster.slots.find(s_remotes[index].slot);
@@ -1480,15 +1461,14 @@ int HostNetGhostName(int index, char * text, int size) {
 	return 1;
 }
 
-// ---- the things of a race (netwire.h's Item; Mission/NetItems.cpp) ----
-// A pickup of this game's was taken by its player: the others' go too
+// This player took a pickup, so the others' copies go too
 extern "C" void HostNetItemTaken(int list, int item) {
 	if (!Connected() || list < 0 || list > 255 || item < 0 || item > 255) return;
 	s_itemsOut.push_back({ ++s_itemNumber, Item{ ITEM_TAKEN, (uint8_t)list, (uint8_t)item, 0, { 0, 0, 0 } } });
 	SendDid(Now(), true);
 }
 
-// A bomb or a mine of this player's went off (ghost: the other player it went off at, or -1), or a mine was laid
+// This player's bomb or mine went off (ghost: the other player it went off at, or -1), or a mine was laid
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost) {
 	if (!Connected()) return;
 	int victim = ghost >= 0 && ghost < 28 ? s_remotes[ghost].slot : 0;
@@ -1497,33 +1477,31 @@ extern "C" void HostNetItemAt(int kind, const float at[3], int ghost) {
 	SendDid(Now(), true);
 }
 
-// The next thing another player did, 0 when there is none: its kind, a pickup's list and number, the place, and whether
-// it went off at this player
+// The next thing another player did, or 0: its kind, a pickup's list and number, the place, and whether it went off
+// at this player
 extern "C" int HostNetItemNext(int * a, int * b, float at[3], int * mine) {
 	if (s_itemsIn.empty()) return 0;
 	Item item = s_itemsIn.front();
 	s_itemsIn.pop_front();
 	*a = item.a, *b = item.b, *mine = item.victim == s_slot;
-	if (item.kind == ITEM_ADMIN && item.victim == 0) *mine = 1;   // (everyone's)
+	if (item.kind == ITEM_ADMIN && item.victim == 0) *mine = 1;   // for everyone
 	memcpy(at, item.at, sizeof item.at);
 	return item.kind;
 }
 
-// Whether another player is a bot, as the roster says
 extern "C" int HostNetGhostIsBot(int index) {
 	if (index < 0 || index >= 28 || !s_remotes[index].slot) return 0;
 	return s_roster.bots.count(s_remotes[index].slot) ? 1 : 0;
 }
 
-// The colour (0xRRGGBB) a player's name is written in wherever it is shown: their own, the server's (/color); their
-// gang's where they have none (a bot, a server before 0.9.16)
+// A player's name colour (0xRRGGBB): their own (/color), else their gang's
 static unsigned NameColour(int slot) {
 	auto found = s_roster.colours.find(slot);
 	if (found != s_roster.colours.end()) return found->second;
 	auto gang = s_roster.gangs.find(slot);
 	return GANG[gang == s_roster.gangs.end() ? 0 : gang->second].colour;
 }
-// How many players are on a piece of the map of the whole city (netwire.h's CityPiece). The bots are on no map
+// Players on a piece of the city map (netwire.h's CityPiece), not counting bots
 extern "C" int HostNetCityPlayers(int piece) {
 	if (!Connected()) return 0;
 	int count = 0;
@@ -1532,22 +1510,21 @@ extern "C" int HostNetCityPlayers(int piece) {
 	return count;
 }
 unsigned HostNetGhostColour(int index) { return index < 0 || index >= 28 ? 0xFFFFFF : NameColour(s_remotes[index].slot); }
-// And a racer's of the event, by their place in it: 0 where they have none of their own
+// A racer's name colour, or 0 if they have none
 unsigned HostNetEventRacerColour(int index) {
 	if (index < 0 || index >= (int)s_event.racers.size()) return 0;
 	auto found = s_roster.colours.find(s_event.racers[index].slot);
 	return found == s_roster.colours.end() ? 0 : found->second;
 }
 
-// Another player's gang, as the roster says
 int HostNetGhostGang(int index) {
 	if (index < 0 || index >= 28 || !s_remotes[index].slot) return 0;
 	auto found = s_roster.gangs.find(s_remotes[index].slot);
 	return found == s_roster.gangs.end() ? 0 : found->second;
 }
 
-// A player's reputation (netwire.h): this game's own (index -1), or another's by their place among the ghosts. -1 for
-// one who has none: a bot, nobody. What the gangs hold is counted five times a second.
+// Reputation by ghost index, or -1 for this player. Returns -1 for bots and empty slots. What the gangs hold is
+// counted five times a second.
 int HostNetReputation(int index) {
 	if (!Connected()) return -1;
 	int slot = index < 0 ? s_slot : index < 28 ? s_remotes[index].slot : 0;
@@ -1565,7 +1542,7 @@ int HostNetReputation(int index) {
 	return (wins == s_roster.wins.end() ? 0 : wins->second * 10) + held[gang == s_roster.gangs.end() ? 0 : gang->second];
 }
 
-// A player's cash, as HostNetReputation numbers them: -1 for a bot, or where the server does not say
+// A player's cash, with the same index as HostNetReputation. -1 for bots, or if the server doesn't send it.
 int HostNetGhostCash(int index) {
 	if (HostNetReputation(index) < 0) return -1;
 	int slot = index < 0 ? s_slot : index < 28 ? s_remotes[index].slot : 0;
@@ -1573,19 +1550,19 @@ int HostNetGhostCash(int index) {
 	return found == s_roster.cash.end() ? -1 : (int)std::min<uint32_t>(found->second, 999999999);
 }
 
-// ---- the gangs and how much of the world is theirs (src/JSRF/Hud/GangWar.cpp) ----
+// Gangs and their share of the world (src/JSRF/Hud/GangWar.cpp)
 int HostGangOfTag(int tag) { return GangOfTag(tag); }
 int HostGangSignature(int gang, int size) { return SignatureTag(gang, size); }
 const char * HostGangName(int gang, int sentence) { return sentence ? GANG[gang].the : GANG[gang].name; }
 unsigned HostGangColour(int gang) { return GANG[gang].colour; }
 int HostNetGang(void) { return s_gang; }
-// The gang picked as the online game is entered (Menu/NetLobby.cpp)
+// Sets the gang picked when going online (Menu/NetLobby.cpp)
 void HostNetJoinGang(int gang) {
 	if (gang < 1 || gang > GANGS || gang == s_gang) return;
 	s_gang = gang;
 }
 
-// One of a gang's own graffiti of a size, at random: what a player has who never picked any in that gang
+// A random one of the gang's own graffiti, for players who never picked any in that gang
 int HostGangPick(int gang, int size) {
 	static std::mt19937 random{ std::random_device{}() };
 	int pool[28], count = 0;
@@ -1594,8 +1571,8 @@ int HostGangPick(int gang, int size) {
 	return count ? pool[random() % count] : SignatureTag(gang, size);
 }
 
-// The parts of the world (stage -1) or a stage each gang has, 0 to 1, in share[1] to share[3]: 0 when there is no
-// graffiti to be had there (the Garage). Counted again a few times a second.
+// Each gang's share (0 to 1) of a stage, or of the world (stage -1), in share[1] to share[3]. Returns 0 where there
+// is no graffiti (the Garage).
 int HostNetGangShare(int stage, float share[4]) {
 	struct Counted { double at; Territory t; };
 	static Counted counted[STAGES + 1];
@@ -1609,20 +1586,18 @@ int HostNetGangShare(int stage, float share[4]) {
 	return 1;
 }
 
-// ---- the world's graffiti (src/JSRF/Graffiti/NetGraffiti.cpp) ----
-// Who this player's graffiti is sprayed for while connected (their painter and their gang: netwire.h's OwnerOf); 0
-// otherwise
+// The owner of this player's sprays while connected (netwire.h's OwnerOf: painter and gang), else 0
 int HostNetGraffitiId(void) { return Connected() ? (int)OwnerOf(s_painter, s_gang) : 0; }
 
-// This player's graffiti as the server kept it from when they were last here, or 0
+// This player's graffiti as the server kept it from their last visit, or 0
 int HostNetGraffitiKept(Choice * choice) {
 	if (!s_kept[s_gang]) return 0;
 	*choice = s_keptChoice[s_gang];
 	return 1;
 }
 
-// Who owns each mark of a tag: 0 nobody, else a painter and the gang they sprayed it for (OwnerOf). This player's
-// sprays the server has not taken yet are theirs already.
+// Who owns each mark of a tag (OwnerOf), 0 for nobody. This player's sprays already count before the server has taken
+// them.
 void HostNetGraffitiOwners(int tag, int owner[10]) {
 	memset(owner, 0, sizeof(int) * PAINT_MARKS);
 	if (tag < 0 || tag >= PAINT_TAGS || !Connected()) return;
@@ -1632,12 +1607,12 @@ void HostNetGraffitiOwners(int tag, int owner[10]) {
 }
 
 void HostNetGraffitiSpray(int tag, int mark) {
-	if (tag < 0 || tag >= PAINT_TAGS || mark < 0 || mark >= MarksOf(tag) || !Connected()) return;   // (MarksOf: the server takes no other)
+	if (tag < 0 || tag >= PAINT_TAGS || mark < 0 || mark >= MarksOf(tag) || !Connected()) return;
 	s_sprays.push_back({ ++s_sprayNumber, (uint16_t)tag, (uint8_t)mark, (uint8_t)s_gang });
 	while (s_sprays.size() > 500) s_sprays.pop_front();
 }
 
-// This player's gang and choice, and the pictures of the sizes that are their own drawings
+// Sets this player's gang and choice, and the pictures they drew themselves
 void HostNetGraffitiMine(int gang, const Choice * choice, const void * const * pictures) {
 	if (gang >= 0 && gang <= GANGS) s_gang = gang;
 	Choice mine = *choice;
@@ -1653,17 +1628,17 @@ void HostNetGraffitiMine(int gang, const Choice * choice, const void * const * p
 		p.bytes.assign(bytes, bytes + PICTURE[size]);
 		s_pictures.push_back(p);
 	}
-	for (size_t i = 0; i < s_pictures.size();)   // this player's own of before, which they no longer use
+	for (size_t i = 0; i < s_pictures.size();)   // drop this player's old pictures
 		if (s_pictures[i].own && s_pictures[i].size < SIZES && !(mine.custom >> s_pictures[i].size & 1 && mine.hash[s_pictures[i].size] == s_pictures[i].hash))
 			s_pictures.erase(s_pictures.begin() + i);
 		else i++;
-	mine.custom |= CHOSEN;   // (theirs for this gang from now on: the server keeps it, and it is what they come back to)
+	mine.custom |= CHOSEN;   // the server keeps this for the gang, and the player gets it back next time
 	s_ownChoice = mine;
 	s_ownChosen = true;
 	s_kept[s_gang] = true, s_keptChoice[s_gang] = mine;
 }
 
-// A painter's choice: 1 once known (it is asked of the server meanwhile)
+// A painter's choice. Returns 0 until the server has sent it.
 int HostNetGraffitiOf(int owner, Choice * choice) {
 	if (owner <= 0 || !Connected()) return 0;
 	if (owner == (int)OwnerOf(s_painter, s_gang) && s_ownChosen) { *choice = s_ownChoice; return 1; }
@@ -1714,7 +1689,6 @@ bool HostNetModel(int ghost, int character, const std::vector<uint8_t> ** dat, c
 	return true;
 }
 
-// ---- tests ----
 #ifdef JET2_TESTS
 #include "spray.inc"
 #else
@@ -1723,21 +1697,18 @@ int HostNetTestTag(int) { return -1; }
 int HostNetTestCustom(void) { return 0; }
 #endif
 
-// ---- the chat (host/window.cpp gives it the keys; src/JSRF/Event/ActMan.cpp draws it) ----
-// On the pause screen: how many are in the world, the bots told apart
+// For the pause screen: how many players and bots are in the world
 int HostNetCode(char * text, int size) {
 	if (!Connected()) return 0;
-	int bots = (int)s_roster.bots.size(), players = std::max(s_players - bots, 1);   // (the list may be a moment behind: this player is there)
+	// the roster may be a moment behind, but this player is there
+	int bots = (int)s_roster.bots.size(), players = std::max(s_players - bots, 1);
 	int n = snprintf(text, size, "%d player%s", players, players == 1 ? "" : "s");
 	if (bots > 0 && n > 0 && n < size) snprintf(text + n, size - n, ", %d bot%s", bots, bots == 1 ? "" : "s");
 	return 1;
 }
 
-// ---- the event (src/JSRF/Mission/NetRace.cpp) ----
-// How it stands: its phase (netwire.h's EventPhase), the arena's mission, the seconds its phase has left, how many are in
-// it and which of them this player is (as they stand; -1: not in it)
-// (once the moment it is played has come by the server's clock, it is played here, before the server's word of it
-// has come: PhaseNow)
+// Returns the event's phase (see PhaseNow) and gives the arena's mission, the seconds left in the phase, how many are
+// in it, and this player's index in the standings (-1: not in it)
 int HostNetEvent(int * mission, float * left, int * racers, int * me) {
 	if (!Connected()) return 0;
 	*mission = s_event.mission;
@@ -1747,9 +1718,8 @@ int HostNetEvent(int * mission, float * left, int * racers, int * me) {
 	return PhaseNow();
 }
 
-// This player's place in the race, 1 the first: those who are done before those who are not, by their times; and of
-// the rest, those who have come further, by each one's state (the laps, the gate next and how far it is), which comes
-// sixty times a second and more, not the server's count of five
+// This player's place in the race, from 1. Those not finished are ordered by their own states, which come far more
+// often than the server's standings.
 int HostNetEventRank(int lap, int section, float gate) {
 	if (!Connected() || s_event.me < 0) return 1;
 	int rank = 1;
@@ -1771,24 +1741,22 @@ int HostNetEventRank(int lap, int section, float gate) {
 	return rank;
 }
 
-// The seconds since the event began to be played (before then, less than 0), by the server's clock, the same moment on
-// every machine whatever the way from the server takes: 0 when that moment is not known yet
+// Seconds since play started on the server's clock (negative before). Returns 0 if the start isn't known yet.
 int HostNetEventClock(double * since) {
 	if (!Connected() || s_event.phase < EVENT_COUNT || s_event.go <= 0) return 0;
 	*since = ServerNow() - s_event.go;
 	return 1;
 }
 
-// Where this player starts: how many of the racers came online before them
-// (of the places the race's line has, the four the game's own race has: past them the racers share them, one inside
-// another, and nobody meets another's body until five seconds into the race: Mission/NetRace.cpp's NetRaceApart)
+// This player's start position, by slot. When there are more racers than places they share them, and don't collide
+// for the first five seconds (Mission/NetRace.cpp's NetRaceApart).
 int HostNetEventGrid(void) {
 	int n = 0;
 	for (const Racer & racer : s_event.racers) n += racer.slot < s_slot;
 	return s_event.kind == EVENT_TAG ? 0 : n % RACES[s_event.race].grid;
 }
 
-// The bet on the event (netwire.h): its stake, how many are in it, and whether this player is. 0: there is none
+// The bet on the event (netwire.h): its stake, how many are in it, and whether this player is. 0: none
 int HostNetEventBet(int * stake, int * bets, int * mine) {
 	if (!Connected() || s_event.phase == EVENT_NONE || !s_event.bets) return 0;
 	*stake = (int)s_event.stake, *bets = s_event.bets;
@@ -1796,17 +1764,18 @@ int HostNetEventBet(int * stake, int * bets, int * mine) {
 	return 1;
 }
 
-// ---- cash (netwire.h; Hud/GangWar.cpp) ----
-// This player's cash, -1 when it is not known; whether a character or a graffiti of the board is theirs (until the
-// server has said what they have: Yoyo alone, and every graffiti), what one costs, and buying one, which the server does if they can pay
+// Cash (netwire.h), -1 if not known. Until the server has said what this player owns, every graffiti counts as
+// theirs.
 int HostNetCash(void) { return Connected() && s_accountKnown ? (int)s_account.cash : -1; }
-int HostNetOwnsCharacter(int character) { return !Connected() || OwnsCharacter(s_account, character, s_gang); }   // (their gang's alone until it is known)
+// only their gang's until it's known
+int HostNetOwnsCharacter(int character) { return !Connected() || OwnsCharacter(s_account, character, s_gang); }
 int HostNetGangCharacter(void) { return GangCharacter(s_gang); }
-// Whether their gang's own is the one character this player has: there is then none to choose (host/start.cpp)
-int HostNetOneCharacter(void) { return Connected() && s_accountKnown && (s_account.characters & ~(1u << 12 | 1u << 13 | 1u << 14)) == 0; }   // (the gangs' own are nobody's to have bought)
+// Whether this player has only their gang's character, so there is nothing to choose (host/start.cpp)
+// the gangs' own characters can't be bought
+int HostNetOneCharacter(void) { return Connected() && s_accountKnown && (s_account.characters & ~(1u << 12 | 1u << 13 | 1u << 14)) == 0; }
 int HostNetOwnsTag(int tag) { return !Connected() || !s_accountKnown || OwnsTag(s_account, tag, s_gang); }
 int HostNetCharacterPrice(int character) { return CharacterPrice(character); }
-int HostNetCharacterGang(int character) { return GangOfCharacter(character); }   // the gang whose own it is: not sold
+int HostNetCharacterGang(int character) { return GangOfCharacter(character); }   // the gang whose own character this is (not sold)
 int HostNetTagPrice(int tag) { return TagPrice(tag); }
 void HostNetBuy(int kind, int which) {
 	if (!Connected() || which < 0 || which > 255) return;
@@ -1815,17 +1784,14 @@ void HostNetBuy(int kind, int which) {
 	Log("this player buys %s %d", kind == BUY_CHARACTER ? "character" : "graffiti", which);
 }
 
-// ---- a Tagger's Tag (netwire.h; Mission/NetRace.cpp, Player/NetGhost.cpp) ----
 int HostNetEventKind(void) { return Connected() && s_event.phase != EVENT_NONE ? s_event.kind : 0; }
 
-// Whether this player is in a Tagger's Tag that is on, from its countdown: nobody leaves its stage
 int HostNetTagHolds(void) { return Connected() && s_event.kind == EVENT_TAG && s_event.me >= 0 && s_event.phase >= EVENT_COUNT; }
 
-// Whether this player is in an event that is on: from the way there to its results
+// from the way there to its results
 int HostNetInEvent(void) { return Connected() && s_event.me >= 0 && s_event.phase >= EVENT_TRAVEL; }
 
-// Whether another player (as HostNetGhostGet numbers them) is in the Tagger's Tag this player is in: 0 not; 1 their back
-// is this player's to spray now; 2 not now (before it is played, after, or one of the two is out)
+// Whether another player is in this player's Tagger's Tag: 0 no, 1 their back can be sprayed now, 2 not now
 int HostNetTagTarget(int ghost) {
 	if (!Connected() || s_event.kind != EVENT_TAG || s_event.phase < EVENT_COUNT || s_event.phase > EVENT_PLAY || s_event.me < 0) return 0;
 	if (ghost < 0 || ghost >= 28 || !s_remotes[ghost].slot) return 0;
@@ -1835,7 +1801,7 @@ int HostNetTagTarget(int ghost) {
 	return 0;
 }
 
-// What that player's back has left, in thousandths, as the server has it; -1: they are in no game of it with this one
+// What that player's back has left, in thousandths, or -1 if they aren't in a game with this player
 int HostNetTagLeft(int ghost) {
 	if (HostNetTagTarget(ghost) == 0) return -1;
 	for (const Racer & racer : s_event.racers)
@@ -1843,7 +1809,7 @@ int HostNetTagLeft(int ghost) {
 	return -1;
 }
 
-// This player sprayed that one's back: so many frames of paint, of the so many it takes. Sent at once (DID)
+// This player sprayed that one's back: frames of paint, and how many the back takes in all
 void HostNetTagged(int ghost, float sprayed, float most) {
 	if (HostNetTagTarget(ghost) != 1) return;
 	s_itemsOut.push_back({ ++s_itemNumber, Item{ ITEM_TAGGED, 0, 0, (uint8_t)s_remotes[ghost].slot, { sprayed, most, 0 } } });
@@ -1851,8 +1817,8 @@ void HostNetTagged(int ghost, float sprayed, float most) {
 }
 
 
-// This player's own in it: how many they put out, what their back has left in thousandths, and whether they are out.
-// 0: not in one
+// This player's Tagger's Tag: how many they put out, what their back has left in thousandths, and if they're out. 0:
+// not in one
 int HostNetTagMine(int * outs, int * left, int * out) {
 	if (!Connected() || s_event.kind != EVENT_TAG || s_event.phase == EVENT_NONE || s_event.me < 0) return 0;
 	const Racer & mine = s_event.racers[s_event.me];
@@ -1860,7 +1826,6 @@ int HostNetTagMine(int * outs, int * left, int * out) {
 	return 1;
 }
 
-// A racer of the event by their standing: what HostNetTagMine says of this player
 int HostNetTagRacer(int index, int * left, int * out) {
 	if (index < 0 || index >= (int)s_event.racers.size()) return 0;
 	*out = (s_event.racers[index].flags & RACER_OUT) != 0, *left = *out ? 0 : s_event.racers[index].section;
@@ -1868,7 +1833,7 @@ int HostNetTagRacer(int index, int * left, int * out) {
 }
 
 int HostNetEventLaps(void) { return std::max(1, s_event.laps); }
-// Whether a mission of chapter 9 is a race's track, which only a race leads to
+// Whether a mission is a race track, which only a race leads to
 int HostNetTrack(int mission) { return RaceOfMission(mission) >= 0; }
 void HostNetEventTitle(char * text, int size) {
 	if (s_event.kind == EVENT_TAG) snprintf(text, size, "%s started a Tagger's Tag", s_event.by.c_str());
@@ -1885,31 +1850,29 @@ int HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * ti
 	return 1;
 }
 
-// In, or out again: J, or the pad's D-pad down
+// Joins the event or leaves it again (J, or D-pad down)
 void HostNetEventJoin(void) {
 	if (s_event.phase != EVENT_GATHER) return;
 	s_eventWish = s_event.me < 0 ? 1 : 2;
 	s_eventWishId = s_event.id;
 }
 
-// Out of an event that is on (one who died in it: Mission/NetRace.cpp)
+// Leaves a running event after dying in it (Mission/NetRace.cpp)
 void HostNetEventLeave(void) {
 	if (s_event.phase < EVENT_TRAVEL || s_event.me < 0) return;
 	s_eventWish = 2;
 	s_eventWishId = s_event.id;
 }
 
-// /spectate: this player watches the event that is on, which they are not in. Their game takes them to its place, as
-// a racer's does, where nobody sees them (the others are told a place far under the stage) and the camera is on a
-// player of the event: the first of it, and the next at each click (Mission/NetRace.cpp). Again, and they are back.
+// /spectate: watches the current event without being in it. The player is hidden, and the camera follows a racer, the
+// next one at each click (Mission/NetRace.cpp). /spectate again goes back.
 static bool s_spectate;
-static int s_watchSlot;   // the slot of the player watched; 0: the first of the event
+static int s_watchSlot;   // slot of the player watched, 0 for the first of the event
 extern "C" int HostNetSpectating(void) {
 	if (!Connected() || s_event.phase == EVENT_NONE || s_event.me >= 0) s_spectate = false;
 	return s_spectate && s_event.phase >= EVENT_TRAVEL;
 }
-// Which of the other players is watched, by their place among the ghosts, or -1 while none of the event is here.
-// next: the one after them in the event's standing
+// The ghost index of the player watched, or -1. next: switch to the one after them in the standings.
 extern "C" int HostNetWatch(int next) {
 	auto remote = [](int slot) {
 		for (int i = 0; i < 28; i++)
@@ -1931,8 +1894,7 @@ extern "C" int HostNetWatch(int next) {
 	return remote(s_watchSlot);
 }
 
-// /go STAGE: this player goes to a stage of the world, where the game begins there. It is the game's own
-// to do, as a door is, and the server is not asked. The line is not said.
+// /go STAGE: goes to a stage of the world, like a door does. The line isn't sent as chat.
 static int s_teleport = -1;
 static bool Teleport(const std::string & line) {
 	size_t space = line.find(' ');
@@ -1940,7 +1902,7 @@ static bool Teleport(const std::string & line) {
 	for (char & c : word) c = (char)tolower((unsigned char)c);
 	for (char & c : stage) c = (char)tolower((unsigned char)c);
 	if (word == "/spectate") {
-		if (s_spectate) s_spectate = false;   // (and back to where they were: Mission/NetRace.cpp)
+		if (s_spectate) s_spectate = false;   // goes back to where they were (Mission/NetRace.cpp)
 		else if (s_event.phase == EVENT_NONE) ChatShow("There is no event to watch.");
 		else if (s_event.me >= 0) ChatShow("You are in it.");
 		else {
@@ -1958,7 +1920,7 @@ static bool Teleport(const std::string & line) {
 			s_teleport = WORLD_STAGE[i].mission;
 			return true;
 		}
-	// (the stages the story alone has, which the list does not name: Mission/NetDoors.cpp)
+	// stages only the story has, not listed in the usage text (Mission/NetDoors.cpp)
 	static const struct { int mission; const char * word; } HIDDEN_STAGE[] = {
 		{ 1, "tower" }, { 2, "tower2" }, { 3, "tower3" }, { 4, "tokyoline" }, { 6, "akumu" },
 		{ 7, "city1" }, { 8, "city2" }, { 9, "city3" }, { 11, "city4" }, { 12, "city5" }, { 13, "city6" }, { 14, "city7" }, { 16, "city8" },
@@ -1973,15 +1935,14 @@ static bool Teleport(const std::string & line) {
 	ChatShow(usage);
 	return true;
 }
-// The mission of chapter 9 to go to now, once, or -1 (Mission/NetDoors.cpp)
+// The mission of chapter 9 to go to now, given once, or -1 (Mission/NetDoors.cpp)
 int HostNetTeleport(void) {
 	int to = Connected() ? s_teleport : -1;
 	s_teleport = -1;
 	return to;
 }
 
-// How far this player has come in the race, and their time once they are done (by their own game's clock, from the
-// moment the race was played on every machine: HostNetEventClock): told the server with the status
+// This player's progress in the race, and their time once they're done
 void HostNetEventRun(int lap, int section, unsigned time) {
 	s_eventLap = lap < 0 ? 0 : lap, s_eventSection = section < 0 ? 0 : section, s_eventTime = time;
 }
@@ -1992,7 +1953,7 @@ void HostNetEventRun(int lap, int section, unsigned time) {
 static void TestSay(void) {}
 #endif
 
-// The announcement that is up, if any: its text and how solid it is (it comes and goes in half a second)
+// The current announcement, if any, and its opacity (it fades in and out over half a second)
 extern "C" int HostNetAnnounce(char * text, int size, float * alpha) {
 	double age = Now() - s_announce.at;
 	if (!Connected() || age < 0 || age > ANNOUNCE) return 0;
@@ -2001,20 +1962,19 @@ extern "C" int HostNetAnnounce(char * text, int size, float * alpha) {
 	return 1;
 }
 
-// A line said by a test's script (host/script.cpp's "say"), as if typed: 0 while the game is not online
+// Says a line for a test script (host/script.cpp's "say"), as if typed. Returns 0 while not online.
 extern "C" int HostNetSay(const char * text) {
 	if (!Connected() || !PlainText(text, CHAT_MAX) || s_said.size() >= 8) return 0;
 	if (!Teleport(text)) s_said.push_back({ ++s_lineNumber, text });
 	return 1;
 }
 
-// The chat scrolled by so many rows, up to the older lines (the up and down keys, the mouse's wheel, a finger on Android:
-// host/sdlwindow.cpp), while a line of it is open
+// Scrolls the open chat, up to older lines
 void HostNetChatScroll(float rows) {
 	if (s_typingOpen) s_chatScroll += rows;
 }
-// For who draws the chat (src/JSRF/Event/ActMan.cpp): how many rows up it is, the whole rows more it was asked for (the rest
-// is kept for the next) and the lines said since it was last drawn; then where it went
+// For drawing the chat (src/JSRF/Event/ActMan.cpp): returns how many rows up it is, and gives the rows asked for and
+// the lines said since the last draw. HostNetChatGo sets where it went.
 int HostNetChatUp(int * asked, int * fresh) {
 	if (!s_typingOpen) s_chatScroll = 0;
 	*asked = (int)s_chatScroll;
@@ -2025,8 +1985,8 @@ int HostNetChatUp(int * asked, int * fresh) {
 }
 void HostNetChatGo(int up) { s_chatUp = up; }
 
-// The window's keys: in the Online menu the name's; online, T or Enter opens a line of chat, Enter sends it, Esc drops
-// it, up and down scroll to the lines before it. Nonzero: the key was taken here.
+// Typing the name in the Online menu, and the chat (T or Enter opens a line, Enter sends it, Esc drops it, up and
+// down scroll). Nonzero if the key was used.
 int HostNetKey(unsigned message, unsigned long long key) {
 	if (s_entryOpen) {
 		if (message == WM_KEYDOWN) {
@@ -2048,7 +2008,7 @@ int HostNetKey(unsigned message, unsigned long long key) {
 			if (key == 'J' && s_event.phase == EVENT_GATHER) { HostNetEventJoin(); return 1; }
 			if (key != 'T' && key != VK_RETURN) return 0;
 			s_typingOpen = true;
-			s_typingSkip = true;   // the key's own character
+			s_typingSkip = true;
 			s_typing.clear();
 			return 1;
 		}
@@ -2070,15 +2030,15 @@ int HostNetKey(unsigned message, unsigned long long key) {
 	return 1;
 }
 
-// Whether a line is being typed: the keyboard is not the pad meanwhile (host/input.cpp)
+// The keyboard doesn't act as the pad while typing (host/input.cpp)
 int HostNetTyping(void) { return s_typingOpen || s_entryOpen; }
 
-// The chat as the game draws it: line 0 is the one being typed, 1 and up the lines said, newest first. 0: no such
-// line; else its opacity is in *alpha (a line fades out after twelve seconds).
+// Line 0 is the one being typed, 1 and up are the lines said, newest first. Returns 0 if there is no such line. Lines
+// fade out after twelve seconds.
 int HostNetChatLine(int line, char * text, int size, float * alpha) {
 	if (line == 0) {
 		if (!s_typingOpen) return 0;
-		// the cursor is always in the text, so the line wraps the same with it shown or not: 2 says it is not shown
+		// the cursor is always in the text to keep the wrapping the same; 2 means it's hidden
 		snprintf(text, size, "Say: %s_", s_typing.c_str());
 		*alpha = 1.0f;
 		return fmod(Now(), 1.0) < 0.5 ? 1 : 2;
@@ -2091,8 +2051,7 @@ int HostNetChatLine(int line, char * text, int size, float * alpha) {
 	snprintf(text, size, "%s", c.text.c_str());
 	return 1;
 }
-// How many characters of a line said, its first, are the name of who said it, and the colour (0xRRGGBB) the name is
-// written in. 0: the line has no name of a colour
+// How many characters at the start of a line are the speaker's name, and its colour. 0 if the name has no colour.
 int HostNetChatName(int line, unsigned * colour) {
 	if (line < 1 || line > (int)s_chat.size()) return 0;
 	const ChatLine & c = s_chat[s_chat.size() - line];
@@ -2101,10 +2060,8 @@ int HostNetChatName(int line, unsigned * colour) {
 }
 
 
-// ---- Discord (host/discord.cpp) ----
-// What Discord shows of this player in the world: what they are doing there, how many players it has of how many it
-// takes, the mission they are in (-1: in none), and the secret a friend's game joins them by: who they are in the
-// world and which world it is. 0: not in the world
+// What Discord shows (host/discord.cpp): what this player is doing, player count and maximum, mission (-1: none), and
+// the secret a friend joins them by. Returns 0 when not in the world.
 int HostNetPresence(char * state, int stateSize, char * secret, int secretSize, int * players, int * most, int * mission) {
 	if (!Connected() || !s_followed) return 0;
 	const char * event = s_event.kind == EVENT_TAG ? "a Tagger's Tag" : "a City Rush";
@@ -2118,24 +2075,22 @@ int HostNetPresence(char * state, int stateSize, char * secret, int secretSize, 
 	return 1;
 }
 
-// A friend's Join in Discord: this player goes to them, as /go and an admin's goto would take them: to the stage they
-// are in and then to where they stand; if they are in an event, this player watches it, and them, as /spectate does.
-// It waits for this player to be in the world (it is theirs to go Online) and for the friend to be somewhere, three
-// minutes at the most.
+// Joining a friend from Discord: goes to their stage and then to them, or spectates if they're in an event. Waits up
+// to three minutes for both to be online.
 static int s_joinPainter = -1, s_joinGone;
 static double s_joinUntil;
 void HostNetJoin(const char * secret) {
 	const char * at = strchr(secret, '@');
 	if (!at || secret[0] < '0' || secret[0] > '9') return;
 	if (ServerText() != at + 1) {
-		Log("a join from Discord is of another world's server");
+		Log("Discord join: that player is on another server");
 		ChatShow("That player is in another world.");
 		return;
 	}
 	s_joinPainter = atoi(secret), s_joinGone = -1, s_joinUntil = Now() + 180;
-	Log("a join from Discord: painter %d", s_joinPainter);
+	Log("Discord join: painter %d", s_joinPainter);
 }
-// Each frame: the next step of it
+// Called every frame
 void HostNetJoinStep(void) {
 	if (s_joinPainter < 0) return;
 	int slot = 0;
@@ -2157,12 +2112,12 @@ void HostNetJoinStep(void) {
 		s_watchSlot = slot;
 		return end(s_event.phase == EVENT_GATHER ? "You will watch " + name + "'s event once it begins. /spectate to leave." : "Spectating " + name + ". /spectate to leave.");
 	}
-	if (s_spectate) { s_spectate = false; return; }   // (watching another event: back from it first)
+	if (s_spectate) { s_spectate = false; return; }   // stop watching another event first
 	if (s_event.me >= 0 && s_event.phase >= EVENT_TRAVEL) return end("Not in the middle of an event.");
 	int mine = s_mine.place % 1000, theirs = s_where[slot];
-	if (theirs == NOWHERE || RaceOfMission(theirs) >= 0 || RaceOfMission(mine) >= 0) return;   // (a track is its race's alone)
+	if (theirs == NOWHERE || RaceOfMission(theirs) >= 0 || RaceOfMission(mine) >= 0) return;   // a track is only open to its race
 	if (theirs != mine) {
-		if (s_joinGone != theirs) s_teleport = s_joinGone = theirs;   // (once for a stage: the game is on its way)
+		if (s_joinGone != theirs) s_teleport = s_joinGone = theirs;   // once per stage, while the game is on its way
 		return;
 	}
 	for (const Remote & remote : s_remotes) {

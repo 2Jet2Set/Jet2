@@ -1,4 +1,4 @@
-// sys.h for Windows, and the POSIX calls mingw-w64 lacks (unixlike.h). The one file that sees Windows' own headers.
+// sys.h for Windows, and the POSIX calls mingw-w64 lacks (unixlike.h). The only file that sees Windows' own headers.
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -35,8 +35,6 @@ static std::string Utf8(const wchar_t * wide) {
 
 namespace sys {
 
-// ---- locks ----
-
 void Lock::Take() { AcquireSRWLockExclusive((SRWLOCK *)&word); }
 void Lock::Give() { ReleaseSRWLockExclusive((SRWLOCK *)&word); }
 
@@ -54,8 +52,8 @@ uint64_t Nanoseconds() {
 	return count / frequency * 1000000000ull + count % frequency * 1000000000ull / frequency;
 }
 
-// Each thread waits on an event of its own, with a timer for the time: a condition variable's own time is only good to
-// the system's tick, and the frames are paced by these.
+// Each thread waits on its own event and timer, because a condition variable's timeout is only as precise as the
+// system tick and these pace the frames
 struct Waiter {
 	HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
 	HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -92,7 +90,7 @@ bool Condition::Wait(Lock & held, uint64_t until) {
 	} else {
 		WaitForSingleObject(own.event, INFINITE);
 	}
-	// still in the list: nobody woke it
+	// still in the list means nobody woke it
 	bool woken = true;
 	lock.Take();
 	for (Waiter * each = first, * before = nullptr; each; before = each, each = each->next) {
@@ -102,7 +100,7 @@ bool Condition::Wait(Lock & held, uint64_t until) {
 		woken = false;
 		break;
 	}
-	if (woken) ResetEvent(own.event);   // (woken as its time came)
+	if (woken) ResetEvent(own.event);   // woken just as the timer fired
 	lock.Give();
 	held.Take();
 	return woken;
@@ -137,10 +135,8 @@ void Rest(uint64_t nanoseconds) {
 	WaitForSingleObject(own.timer, INFINITE);
 }
 
-// ---- threads ----
-
-// Windows gives a thread a stack of its own choice, so the thread moves to the one it is to have as it starts, and back
-// before it ends. HostEnterStack(top, main, data, back) keeps its place in back; HostLeaveStack(back) returns from it.
+// Windows picks a thread's stack, so the thread switches to its own when it starts and back before it ends.
+// HostEnterStack(top, main, data, back) saves its place in back, and HostLeaveStack(back) returns there.
 extern "C" void HostEnterStack(void * top, void * (*main)(void *), void * data, void ** back);
 extern "C" [[noreturn]] void HostLeaveStack(void * back);
 __asm__(R"(
@@ -204,7 +200,7 @@ HostLeaveStack:
 struct Begin { Stoppable * thread; void * (*main)(void *); void * data; char * stack; size_t bytes; };
 static thread_local void * t_back;
 
-static void ** StackBounds() {   // base, limit; and where the stack was allocated, further on
+static void ** StackBounds() {
 	return (void **)&((NT_TIB *)NtCurrentTeb())->StackBase;
 }
 static void ** StackAllocation() { return (void **)((char *)NtCurrentTeb() + 0x1478); }
@@ -212,7 +208,7 @@ static void ** StackAllocation() { return (void **)((char *)NtCurrentTeb() + 0x1
 static DWORD WINAPI OnStack(void * argument) {
 	Begin begin = *(Begin *)argument;
 	delete (Begin *)argument;
-	// Windows looks at a stack's bounds, for exceptions and as it grows
+	// Windows checks the bounds for exceptions and stack growth
 	void ** bounds = StackBounds(), ** allocation = StackAllocation();
 	void * base = bounds[0], * limit = bounds[1], * whole = *allocation;
 	bounds[0] = begin.stack + begin.bytes, bounds[1] = begin.stack, *allocation = begin.stack;
@@ -230,7 +226,7 @@ bool StartThread(Stoppable * thread, void * (*main)(void *), void * data, void *
 		delete begin;
 		return false;
 	}
-	ResumeThread(thread->thread);   // (its handle is known before it runs)
+	ResumeThread(thread->thread);   // only now, so its handle is known before it runs
 	return true;
 }
 void ThisThread(Stoppable * self) {
@@ -248,7 +244,7 @@ void JoinThread(Stoppable * thread) {
 	CloseHandle(thread->wake);
 }
 
-static Lock s_stopping;   // held is changed, and Windows' own count with it
+static Lock s_stopping;
 
 void Park(Stoppable * self) {
 	self->parked = true;
@@ -260,9 +256,9 @@ void Stop(Stoppable * thread) {
 	if (thread->suspended > 0 && !thread->done && !thread->parked && SuspendThread(thread->thread) != (DWORD)-1) {
 		CONTEXT context = {};
 		context.ContextFlags = CONTEXT_CONTROL;
-		GetThreadContext(thread->thread, &context);   // (returns once it has really stopped)
+		GetThreadContext(thread->thread, &context);   // returns once the thread has really stopped
 		if (thread->critical > 0 || thread->parked) {
-			thread->pending = true;   // it stops itself as it lets the last lock go
+			thread->pending = true;   // it stops itself on releasing its last lock
 			ResumeThread(thread->thread);
 		} else {
 			thread->held = true;
@@ -284,7 +280,7 @@ void Go(Stoppable * thread) {
 }
 void Priority(Stoppable * thread, int priority) { SetThreadPriority(thread->thread, priority); }
 
-// By the unwind data alone: a symbol handler can wait on a lock the thread holds
+// Unwind data only: a symbol handler can wait on a lock the thread holds
 static int Walk(CONTEXT context, void ** frames, int most) {
 	int n = 0;
 	while (n < most && context.Rip) {
@@ -295,7 +291,7 @@ static int Walk(CONTEXT context, void ** frames, int most) {
 			RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context, &data, &frame, nullptr);
 			continue;
 		}
-		// a leaf: the return address is at the stack pointer
+		// leaf function: the return address is at the stack pointer
 		if (!ReadProcessMemory(GetCurrentProcess(), (void *)context.Rsp, &context.Rip, 8, nullptr)) break;
 		context.Rsp += 8;
 	}
@@ -310,13 +306,11 @@ int Frames(Stoppable * thread, void ** frames, int most) {
 	return n;
 }
 
-// The multimedia scheduler keeps the thread on time under load, and with the window in the background
+// The multimedia scheduler keeps the thread on time under load and in the background
 void SoundThread() {
 	DWORD task = 0;
 	AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
 }
-
-// ---- memory ----
 
 void * Map(size_t bytes) { return VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT | MEM_TOP_DOWN, PAGE_READWRITE); }
 void Unmap(void * base, size_t) { VirtualFree(base, 0, MEM_RELEASE); }
@@ -334,8 +328,6 @@ bool Mapped(const void * address) {
 
 extern "C" char __ImageBase;
 constinit char * const image = &__ImageBase;
-
-// ---- crashes ----
 
 static void (*s_report)(const Crash & crash);
 
@@ -358,7 +350,7 @@ std::string Place(void * address) {
 	return name.substr(name.find_last_of('\\') + 1) + text;
 }
 
-// Only the first thread to crash reports: another's crash does not end the process in the middle of it
+// Only the first thread to crash reports. Others wait so they don't end the process meanwhile.
 static void Report(EXCEPTION_POINTERS * info, const char * how) {
 	static std::atomic<bool> once;
 	if (once.exchange(true)) {
@@ -380,8 +372,7 @@ static LONG WINAPI Unhandled(EXCEPTION_POINTERS * info) {
 	Report(info, "unhandled");
 	return EXCEPTION_EXECUTE_HANDLER;
 }
-// A stack overflow is reported by another thread (the one it happened on has no stack left), and what Windows ends a
-// process for without asking the filter is reported here
+// Reports stack overflows from another thread, as this one has no stack left, and errors that bypass the filter
 static LONG CALLBACK First(EXCEPTION_POINTERS * info) {
 	DWORD code = info->ExceptionRecord->ExceptionCode;
 	if (code == EXCEPTION_STACK_OVERFLOW) {
@@ -411,15 +402,13 @@ void OnCrash(void (*report)(const Crash & crash)) {
 	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 }
 
-// ---- the program and others ----
-
 void Start() {
-	// Windows 11 slows a process whose window is behind others; the game's sound and frames fell behind after an Alt+Tab
+	// Windows 11 slows processes in the background, and sound and frames fall behind
 	PROCESS_POWER_THROTTLING_STATE throttling = { PROCESS_POWER_THROTTLING_CURRENT_VERSION,
 		PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0 };
 	SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof throttling);
 	timeBeginPeriod(1);
-	// loaded later, by SDL from a thread of the game's, it can deadlock on the loader's lock
+	// if SDL loads this later from a game thread, it can deadlock on the loader lock
 	LoadLibraryW(L"xinput1_4.dll");
 }
 
@@ -472,7 +461,8 @@ static std::string RegistryText(const wchar_t * key, const wchar_t * value) {
 Machine ThisMachine() {
 	const wchar_t * nt = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
 	std::string product = RegistryText(nt, L"ProductName"), build = RegistryText(nt, L"CurrentBuildNumber");
-	if (atoi(build.c_str()) >= 22000 && product.starts_with("Windows 10")) product.replace(8, 2, "11");   // (its name says 10 on 11 too)
+	// the registry says 10 on Windows 11 too
+	if (atoi(build.c_str()) >= 22000 && product.starts_with("Windows 10")) product.replace(8, 2, "11");
 	DWORD update = 0, size = sizeof update;
 	RegGetValueW(HKEY_LOCAL_MACHINE, nt, L"UBR", RRF_RT_REG_DWORD, nullptr, &update, &size);
 	HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
@@ -520,8 +510,6 @@ void WindowToBack(void * (*property)(const char * name)) {
 		SetWindowPos((HWND)window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
-// ---- Discord ----
-
 static HANDLE s_discord = INVALID_HANDLE_VALUE;
 bool DiscordIsOpen() { return s_discord != INVALID_HANDLE_VALUE; }
 void DiscordClose() {
@@ -546,8 +534,6 @@ int DiscordRead(void * data, size_t bytes) {
 
 }
 
-// ---- unixlike.h ----
-
 extern "C" {
 
 static long long At(int fd, void * buffer, size_t bytes, long long offset, bool write) {
@@ -555,7 +541,7 @@ static long long At(int fd, void * buffer, size_t bytes, long long offset, bool 
 	OVERLAPPED where = {};
 	where.Offset = (DWORD)offset, where.OffsetHigh = (DWORD)(offset >> 32);
 	DWORD done = 0;
-	// (Windows moves the file's own pointer too, which pread leaves alone)
+	// Windows moves the file pointer too, which pread must not
 	LARGE_INTEGER zero = {}, pointer;
 	bool known = SetFilePointerEx(file, zero, &pointer, FILE_CURRENT);
 	BOOL ok = write ? WriteFile(file, buffer, (DWORD)bytes, &done, &where) : ReadFile(file, buffer, (DWORD)bytes, &done, &where);
@@ -570,7 +556,7 @@ long long pwrite(int fd, const void * buffer, size_t bytes, long long offset) { 
 int fsync(int fd) { return _commit(fd); }
 int setenv(const char * name, const char * value, int) { return _putenv_s(name, value); }
 int unsetenv(const char * name) { return _putenv_s(name, ""); }
-// rename takes the place of a file that is there, as it does elsewhere
+// Replaces an existing file, as rename does elsewhere
 int HostRename(const char * from, const char * to) {
 	if (MoveFileExW(Wide(from).c_str(), Wide(to).c_str(), MOVEFILE_REPLACE_EXISTING)) return 0;
 	DWORD error = GetLastError();

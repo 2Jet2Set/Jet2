@@ -1,15 +1,11 @@
-/* JSRF PC port: doors of the online world that the disc does not have: dead ends of its stages that lead into the versus
-games' arenas, and the arenas as stages of that world.
+/* Online doors that aren't on the disc, and the versus arenas they lead to.
 
-An arena is a mission of chapter 9 like the world's other stages (81 and up, which the disc has none of), so the travel,
-the other players, the chat and the graffiti are those of every stage. Its file is one of the versus missions'
-(NetDoorsPath), of which the stage, the places to start, the pickups and the resources are kept; the game played in it
-is not: in place of its commands the few that put the player there and let them skate (NetDoorsMission).
+An arena is a mission of chapter 9 with a number the disc doesn't use, so travel, other players, chat and graffiti
+work as in any stage. It loads a versus mission's file (NetDoorsPath) and replaces its commands with a few that
+spawn the player and let them skate (NetDoorsMission).
 
-A door is a place: whoever comes to it leaves as through an exit of the stage: the name of where it goes comes up on the
-blue band, the camera stays behind, the screen fades, and one skates into the other stage. The Garage's is the road with the barriers across it, opposite the way to 99th
-Street: the wall nobody sees in front of them is taken out, and the road's floor, which ended just past them, goes on
-while the screen fades (NetDoorsStage). Only online: the story's Garage is as it was. */
+A door works like a stage exit: the name shows on the blue band, the camera stays behind and the screen fades. The
+Garage's is the road behind the barriers, whose invisible wall is removed (NetDoorsStage). Online only. */
 
 #include <math.h>
 #include <typeinfo>
@@ -28,43 +24,39 @@ while the screen fades (NetDoorsStage). Only online: the story's Garage is as it
 #include "../Core/CTextureSlots.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 
-extern "C" int HostNetState(void);   // host/online.cpp: 3 in the online world
+extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 extern void HostLog(const char * format, ...);
 float TextStringWidth(float scaleFactor, char * text);
 int   sprintf(char *, const char *, ...);
 
 static const UINT CHAPTER = 9, GARAGE = 0, SHOWA_PARK = 81, EXPO_TRACK = 82, SEWAGE_TRACK = 83, RADEN_PARK = 84,
-                  TSUZURA_PARK = 86;   // (not 85: the world's stages that one can begin in are the multiples of 5)
-static const UINT EXPO_SITE = 65;      // the Rokkaku Expo Stadium site of the world
+                  TSUZURA_PARK = 86;   // not 85, multiples of 5 are the stages the game can begin in
+static const UINT EXPO_SITE = 65;      // the Rokkaku Expo Stadium site
 static const UINT TOKYO_LINE = 4, SKYSCRAPER = 75;
-static const int  EXPO_FENCE = 1;      // its mission's list of objects that is the fence across the yard's corner
+static const int  EXPO_FENCE = 1;      // its object list with the fence across the yard's corner
 
-// The arenas: their number in chapter 9, and the versus mission whose stage and places they have
-// The races' tracks (host/netwire.h's RACES has their numbers too): the six of the versus game's City Rush, the world's
-// own Dogenzaka Hill for the story's race down it (its file has the race's line and path), and the Test Runs' Jet Dashes
+// The arenas: their number in chapter 9 and the versus mission they load. First the race tracks (also in
+// host/netwire.h RACES): six City Rush tracks, Dogenzaka Hill for its story race, and the Test Runs' Jet Dashes.
 static const struct { UINT mission, chapter, versus; } s_arenas[] = {
 	{ SHOWA_PARK, 24, 0 }, { RADEN_PARK, 24, 10 }, { TSUZURA_PARK, 24, 20 }, { EXPO_TRACK, 20, 10 }, { SEWAGE_TRACK, 20, 20 },
 	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { 91, 20, 50 }, { 92, 9, 21 }, { 98, 32, 22 }, { 99, 32, 31 },
-	// The stages the story alone has (Media\Stage\Custom), by a mission of it that is played or shown in each: Shibuya
-	// Terminal with the tower in it (three of them), the Site of Tokyo Line and the last fight's place, and the eight
-	// that the scenes between the chapters are shown in, each several of the city's stages as one. /go takes one there
-	// (host/online.cpp's HIDDEN_STAGE has the words); a door goes only to the Site of Tokyo Line
+	// Stages only the story has (Media\Stage\Custom), by a mission set in each: Shibuya Terminal with the tower
+	// (three), the Site of Tokyo Line, the last fight, and eight that combine several stages for scenes between
+	// chapters. Reached with /go (HIDDEN_STAGE in host/online.cpp). Only the Site of Tokyo Line has a door.
 	{ 1, 8, 11 }, { 2, 8, 12 }, { 3, 8, 98 }, { TOKYO_LINE, 8, 80 }, { 6, 8, 90 },
 	{ 7, 1, 96 }, { 8, 2, 96 }, { 9, 3, 96 }, { 11, 4, 96 }, { 12, 5, 96 }, { 13, 6, 96 }, { 14, 7, 96 }, { 16, 8, 96 },
-	// The stages of a Tagger's Tag (host/netwire.h's WORLD_STAGE has their numbers): each stage of the world made of the
-	// world's own mission of it, with its cans and what stands in it and none of what walks or drives there, which
-	// every player's game would have its own of; the three parks of the versus game's own missions, as the world's are
+	// Tagger's Tag stages (also in host/netwire.h WORLD_STAGE): each world stage with its cans and objects but no
+	// people or traffic, which every game would have its own of. The three parks load their versus missions.
 	{ 17, 9, 10 }, { 18, 9, 15 }, { 23, 9, 20 }, { 28, 9, 25 }, { 33, 9, 30 }, { 38, 9, 35 }, { 43, 9, 40 }, { 48, 9, 45 },
 	{ 53, 9, 50 }, { 58, 9, 55 }, { 63, 9, 60 }, { 68, 9, 65 }, { 73, 9, 70 }, { 78, 9, 75 },
 	{ 79, 24, 0 }, { 93, 24, 10 }, { 96, 24, 20 },
 };
-static const int TAGS = 25;     // and from here on those
-static const int SCENES = 12;   // the arenas from here on are those: they keep the objects their mission stands in them
-// Where one begins in those whose mission has no place to (a scene's has no player): where the world's mission of one of
-// the stages it is made of begins, moved as that stage is in it. They are: Shibuya Terminal after the tower; Shibuya
-// Terminal and Dogenzaka Hill; Chuo Street and 99th Street; Rokkaku-dai Heights and the Sewage Facility; the
-// skyscraper district; the Rokkaku Expo Stadium site; Shibuya Terminal and that site; Chuo Street, Dogenzaka Hill
-// and Sky Dinosaurian Square; Chuo Street
+static const int TAGS = 25;     // first Tagger's Tag stage
+static const int SCENES = 12;   // from here on arenas keep their mission's objects
+// Start positions for arenas whose mission has none. In order: Shibuya Terminal after the tower, Shibuya Terminal
+// with Dogenzaka Hill, Chuo Street with 99th Street, Rokkaku-dai Heights with the Sewage Facility, the skyscraper
+// district, the Rokkaku Expo Stadium site, Shibuya Terminal with that site, Chuo Street with Dogenzaka Hill and Sky
+// Dinosaurian Square, Chuo Street.
 static const struct { UINT mission; D3DVECTOR at; int angle; } s_begin[] = {
 	{ 3, { 458.0f, 2.0f, 442.5f }, 30947 }, { 7, { 2458.0f, 2.0f, -9557.5f }, 30947 }, { 8, { 1674.5f, 32.0f, -22.6f }, -16383 },
 	{ 9, { 311.8f, 2.0f, 417.7f }, 0 }, { 11, { -608.2f, 550.0f, 195.2f }, -12925 }, { 12, { 365.5f, -39.0f, -1113.4f }, 8192 },
@@ -72,19 +64,21 @@ static const struct { UINT mission; D3DVECTOR at; int angle; } s_begin[] = {
 };
 extern "C" int HostNetTrack(int mission);   // host/online.cpp
 
-// The doors, each as the disc's own exits are. All is told from a point on the floor of the opening for one who faces
-// out through it (0 is +z, 0x4000 +x): ahead is out. The name comes up on the blue band from `name` on, within `half` to
-// either side; from `region` on the camera stays at `camera` while one skates away from it; from `exit` on, within `wide`,
-// the screen fades. goes: the mission; place: where one arrives in it.
-static const UINT GARAGE_NAME = 22, SKYSCRAPER_NAME = 13;   // the disc's own names of the band: 0 to 22
-static const UINT OWN_NAME = 0x100;        // and the doors' that it has none of: this and the door's number
-static const int  ARENA_PLACE = 8;         // the places of the three parks are eight; the next is their door's
+// The doors. Distances are from origin, a point on the opening's floor, facing out (0 is +z, 0x4000 +x).
+//
+// - name: the name shows from here on, within half to either side
+// - region: from here on the camera stays at camera
+// - exit: the screen fades from here on, within wide
+// - goes, place: the mission and the start position in it
+static const UINT GARAGE_NAME = 22, SKYSCRAPER_NAME = 13;   // names on the disc, 0 to 22
+static const UINT OWN_NAME = 0x100;        // plus the door's number, for names the disc doesn't have
+static const int  ARENA_PLACE = 8;         // the parks have eight places, the next is their door's
 static const struct NetDoor {
 	UINT         mission;
 	D3DVECTOR    origin;
 	int          facing;
 	float        half, low, high, name, region, camera, wide, exit, end;
-	const char * own;      // its name, or NULL: the disc's
+	const char * own;      // NULL uses the disc's name
 	UINT         goes;
 	int          place;
 } s_doors[] = {
@@ -100,8 +94,8 @@ static const int DOORS = sizeof s_doors / sizeof *s_doors;
 
 static BOOL Online() { return HostNetState() == 3; }
 
-// A mission's number in its chapter. One that is come to by an exit is named by the exit's three digits (981 for 9,81)
-// and the one the game began in by two
+// A mission's number in its chapter. An exit names it by three digits (981 for 9,81), the game's first mission by
+// two.
 extern "C" void * HostDiscFileWhole(const char * name, unsigned * size);   // host/files.cpp
 static UINT NumberOf(UINT missionId) { return (missionId & 0xFFFF) % 100; }
 static BOOL IsGarage(UINT missionId) { return missionId >> 16 == CHAPTER && NumberOf(missionId) == GARAGE; }
@@ -113,7 +107,7 @@ static int ArenaOf(UINT missionId) {
 	return -1;
 }
 
-// The path of a mission's file (FileManager::readMissionBin and readMissionDat), its four digits before the suffix
+// Puts the arena's versus mission into a mission file's path (FileManager::readMissionBin, readMissionDat)
 void NetDoorsPath(char * path, UINT missionId) {
 	int arena = ArenaOf(missionId);
 	if (arena < 0) return;
@@ -122,8 +116,7 @@ void NetDoorsPath(char * path, UINT missionId) {
 	for (int i = 3; i >= 0; i--, number /= 10) digits[i] = (char)('0' + number % 10);
 }
 
-// ---- the mission ----
-static DWORD s_dead[1] = { 0x80048 };   // the flag of the world's other stages for a player with no health left
+static DWORD s_dead[1] = { 0x80048 };   // flag for a player with no health left, as in the world's other stages
 static char  s_none[1] = "";
 
 static void Command(Cmd & cmd, int opcode) {
@@ -139,14 +132,15 @@ template <class T> static void List(OffCnt & list, T * items, UINT count) {
 static const int ARENAS = sizeof s_arenas / sizeof *s_arenas;
 static Coordinates s_places[32];
 
-// Into the lists of a mission that are copied here: the regions of the doors that it has, the commands that make them
+// Adds a mission's doors to its copied lists: their regions and the commands that make them
 static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCount, CameraRegionSource * cameras, UINT & cameraCount, Cmd * start, UINT & count) {
 	for (int i = 0; i < DOORS; i++) {
 		const NetDoor & door = s_doors[i];
 		if (door.mission != mission) continue;
 		float turn = door.facing * 3.14159265f / 32768.0f, s = sinf(turn), c = cosf(turn);
 		for (int kind = 0; kind < 2; kind++) {
-			// six planes, a point of each and then the way out of it; the first three are at one corner, the rest at the other
+			// Six planes: a point on each, then its outward normal. The first three share the low corner, the others
+			// the high one.
 			float low[3] = { -door.half, door.low, kind ? door.region : door.name }, high[3] = { door.half, door.high, door.end };
 			D3DVECTOR volume[12];
 			for (int p = 0; p < 6; p++) {
@@ -172,7 +166,7 @@ static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCoun
 				CameraRegionSource & camera = cameras[cameraCount];
 				memset(&camera, 0, sizeof camera);
 				memcpy(&camera.volume, volume, sizeof volume);
-				camera.mode = 1;   // it keeps to a plane
+				camera.mode = 1;   // stays on a plane
 				camera.plane.point.x = door.origin.x + door.camera * s;
 				camera.plane.point.y = door.origin.y;
 				camera.plane.point.z = door.origin.z + door.camera * c;
@@ -186,7 +180,7 @@ static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCoun
 	}
 }
 
-// A place that one comes skating in from: from and to are ahead of the door's point, beside it by side
+// A place to skate in from. from and to are distances ahead of the door.
 static void ComeIn(Coordinates & place, int door, float from, float to) {
 	float turn = s_doors[door].facing * 3.14159265f / 32768.0f, s = sinf(turn), c = cosf(turn);
 	memset(&place, 0, sizeof place);
@@ -203,38 +197,34 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 	if (bin == NULL || !Online()) return;
 	int arena = ArenaOf(missionId);
 	if (arena < 0 && missionId >> 16 == CHAPTER) {
-		// A stage of the world has no items of its own: a box of them is an admin's to drop there (NetItems.cpp), and
-		// with no weights every one held Invincibility (CPlayer::rollVsItem). The world's are the items that are
-		// one's own business, as a bomb or a mine is nobody else's off a track: invincibility, invisibility, a can
-		// and twenty cans, whatever the place
+		// World stages have no item weights, which makes every item box Invincibility (CPlayer::rollVsItem). Allow
+		// the items that only affect their owner: invincibility, invisibility, a can and twenty cans.
 		static const BYTE items[8] = { 0, 30, 0, 0, 0, 30, 10, 30 };
 		for (int place = 0; place < 4; place++) memcpy(bin->playerItemWeights + place * 8, items, sizeof items);
 	}
 	if (IsGarage(missionId)) {
-		// The story's Garage has the gang standing about it: every character the player has but their own, made with
-		// the player (CMD_SPAWNPLAYER's list of them, its fifth argument). The world's has none: who is there is a player
+		// The story's Garage is full of the player's other characters (CMD_SPAWNPLAYER's fifth argument). Online only
+		// players are there.
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
 			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 			if (cmd->header.opcode == CMD_SPAWNPLAYER) cmd->args[4].i = 0;
 		}
 	}
 	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == EXPO_SITE) {
-		// The Rokkaku Expo Stadium site has a fence five panels high across the corner of its yard, which the story
-		// takes down for one mission alone (5,14). It is of the mission and not of the stage: a list of objects, the
-		// panels and the wall one runs into, made by a command. The world's has none: the command is left out
+		// Only 5,14 takes down the fence across the yard's corner in the story. Remove the command that makes it.
 		OffCnt * lists = (OffCnt *)bin->objectLists.offset.p;
 		Cmd * cmds = (Cmd *)bin->immediateCmds.offset.p;
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
 			if (cmds[i].header.opcode != CMD_SPAWNOBJECTS || cmds[i].args[0].i != EXPO_FENCE) continue;
-			if (bin->objectLists.count <= (UINT)EXPO_FENCE || lists[EXPO_FENCE].count != 16) break;   // (not the file it is known of)
+			if (bin->objectLists.count <= (UINT)EXPO_FENCE || lists[EXPO_FENCE].count != 16) break;   // not the file we know
 			memmove(&cmds[i], &cmds[i + 1], (bin->immediateCmds.count - i - 1) * sizeof(Cmd));
 			bin->immediateCmds.count--;
-			HostLog("doors: the Expo Stadium site's fence is out");
+			HostLog("doors: removed the Expo Stadium site fence");
 			break;
 		}
 	}
 	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == SKYSCRAPER) {
-		// After the story the disc turns a player back at the way to the Site of Tokyo Line: here it is open, as in 8,75
+		// After the story the way to the Site of Tokyo Line turns the player back. Open it, as in 8,75.
 		for (UINT i = 0; i < bin->nonblockingCmds.count; i++) {
 			Cmd & cmd = ((Cmd *)bin->nonblockingCmds.offset.p)[i];
 			if (cmd.header.opcode == CMD_MOVEPLAYER && cmd.args[1].i == 13) cmd.args[1].i = 5, cmd.header.writes.count = 0;
@@ -246,7 +236,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		if (bin->missionExits.count > 2) ((MissionExit *)bin->missionExits.offset.p)[2].args[0].i = CHAPTER * 100 + TOKYO_LINE;
 	}
 	if (arena >= 0) {
-		// (an arena's own: the mission left and the one gone to are both there for a moment)
+		// one set per arena, because the old and the new mission exist together for a moment
 		static Cmd starts[ARENAS][64], listens[ARENAS][1], blocks[ARENAS][1];
 		Cmd * start = starts[arena], * listen = listens[arena], * block = blocks[arena];
 		UINT count = 0;
@@ -255,7 +245,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
 			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 			if (cmd->header.opcode == CMD_PLAYMUSIC) music = cmd->args[0].i;
-			if (cmd->header.opcode == 116 && count < 4) start[count++] = *cmd;   // a race's path: the laps are counted on it
+			if (cmd->header.opcode == 116 && count < 4) start[count++] = *cmd;   // a race's path, for counting laps
 		}
 		if (music >= 0) {
 			Command(start[count], CMD_PLAYMUSIC);
@@ -265,9 +255,8 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		Command(start[count], CMD_SETPAUSEOPTS);
 		for (int i = 0; i < 7; i++) start[count].args[i].s = s_none;
 		start[count++].args[8].i = 1;
-		// A track made of a Test Run's Jet Dash, a course for one with few cans on it, has the cans of the story's own
-		// stage (the world's mission of it, whose file is read for them and kept): Kibogaoka Hill's and Sky Dinosaurian
-		// Square's, where the story has no race and the versus game no City Rush
+		// Jet Dash tracks have few cans, so use the ones from the story's mission in the same stage (Kibogaoka Hill
+		// and Sky Dinosaurian Square)
 		if (s_arenas[arena].chapter == 32) {
 			static MissionBin * story[ARENAS];
 			static BOOL tried[ARENAS];
@@ -279,7 +268,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 				story[arena] = block != NULL ? WideLoadMission(block) : NULL;
 			}
 			if (story[arena] != NULL && story[arena]->pickupLists.count > 0) {
-				HostLog("doors: the track has the story's cans, %u lists for its own %u", story[arena]->pickupLists.count, bin->pickupLists.count);
+				HostLog("doors: using the story's cans, %u lists instead of %u", story[arena]->pickupLists.count, bin->pickupLists.count);
 				bin->pickupLists = story[arena]->pickupLists;
 			}
 		}
@@ -290,9 +279,9 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		if (arena >= SCENES && s_arenas[arena].chapter != 24) {
 			for (UINT i = 0; i < bin->immediateCmds.count && count < 24; i++) {
 				Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
-				// (and what the story calls enemies there: the tower in Shibuya Terminal is one, Media\Enemy\Tower, and all that
-				// is seen of the last fight's place, LastStage; 160 is the paths they keep to)
-				// (not the Site of Tokyo Line's train: every player's game would have its own)
+				// Keep the story's "enemies" that are scenery: the tower (Media\Enemy\Tower) and all of the last
+				// fight's place (LastStage). 160 is their paths. Not the Site of Tokyo Line's train, which every game
+				// would have its own of.
 				BOOL scene = arena < TAGS && s_arenas[arena].mission != TOKYO_LINE && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
 				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS_MAYBE || scene) {
 					start[count] = *cmd;
@@ -309,14 +298,13 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 				List(bin->coordinates, &begins[arena], 1);
 			}
 		}
-		// the stage's own ways: the planes that take one from a part of it to the next (Dogenzaka Hill's two halves, the
-		// sewers' drops) and the places one who fell off is put back at. Without them a track in such a stage ends in
-		// a fall with no bottom
+		// Keep the planes between parts of a stage (Dogenzaka Hill's halves, the sewers' drops) and the places a
+		// fallen player returns to, or the player falls forever
 		for (UINT i = 0; i < bin->immediateCmds.count && count < 56; i++) {
 			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 			if (cmd->header.opcode == CMD_CREATEPLANEREGION || cmd->header.opcode == CMD_CREATEDEATHWARP || cmd->header.opcode == 124) start[count++] = *cmd;   // 124: a teleporter
 		}
-		// its door: the one place more, and the regions (the versus missions have none of their own)
+		// Its door: one more place, and regions, which versus missions don't have
 		static Coordinates places[ARENAS][ARENA_PLACE + 1];
 		static ExitNameRegionSource names[ARENAS][1];
 		static CameraRegionSource cameras[ARENAS][1];
@@ -330,7 +318,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 			List(bin->exitNameRegions, names[arena], nameCount);
 			List(bin->cameraRegions, cameras[arena], cameraCount);
 		}
-		// A track's places are its line's alone: four, and the Test Runs' one. The rest are where the story comes in
+		// Keep only the start line's places on a track: four, or one in a Test Run. The rest are for the story.
 		UINT line = s_arenas[arena].chapter == 32 ? 1 : s_arenas[arena].chapter == 20 || s_arenas[arena].versus == 21 ? 4 : bin->coordinates.count;
 		if (bin->coordinates.count > line) bin->coordinates.count = line;
 		List(bin->immediateCmds, start, count);
@@ -343,31 +331,28 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		block[0].args[1].i = 5;
 		block[0].args[3].i = 11;
 		List(bin->blockingCmds, block, 1);
-		// the words of the world's stages (mssn0965): one player, the pause screen, no versus rules
+		// Flags of the world's stages (mssn0965): one player, pause screen, no versus rules
 		bin->missionFlags[0] = 0xBF703100;
 		bin->missionFlags[1] = 0x20000000;
 		bin->missionFlags[2] = 0x98000000;
 		bin->missionFlags[3] = 0;
-		// (no lens flare, as in the versus race itself: its file has not the sun's pictures that a stage of the world's
-		// has, and the flare drew as a white box across Chuo Street)
+		// No lens flare. The race's file lacks the sun's textures, so it drew as a white box across Chuo Street.
 		bin->missionFlags[4] = 0x400;
-		bin->global19FValue_MAYBE = 0x80000000 | 30;   // a can taken on a track is back in half a second (CanHideFrames; the versus missions' own: two minutes)
+		bin->global19FValue_MAYBE = 0x80000000 | 30;   // cans on a track are back in half a second (CanHideFrames)
 		bin->multipleControllers = FALSE;
 		bin->professorKMode = 1;
 		memset(bin->pad_0x24, 0, sizeof bin->pad_0x24);
-		// The items of a City Rush are by the racer's place, from its file (CPlayer::rollVsItem): eight weights for each
-		// of four places. The disc has a file for two, for three and for four players, and an arena is made of the two
-		// players' one, which has none for the third and the fourth: they had Invincibility every time. A race of the
-		// world has any number, so it has the four players' (mssn2002, the same on every track), whose every place has its own.
+		// City Rush items depend on the racer's place (CPlayer::rollVsItem): eight weights for each of four places.
+		// The arena's two-player file has none for third and fourth, so use the four-player file's (mssn2002).
 		if (s_arenas[arena].chapter == 20) {
 			static const BYTE items[4][8] = {   // crosshair, invincibility, mine, bomb, three bombs, invisible, a can, twenty cans
 				{ 0, 0, 15, 25, 0, 30, 30, 0 }, { 0, 25, 10, 25, 10, 15, 0, 15 }, { 0, 35, 10, 20, 10, 0, 0, 25 }, { 0, 40, 0, 10, 10, 0, 0, 40 },
 			};
 			memcpy(bin->playerItemWeights, items, sizeof items);
 		}
-		HostLog("doors: mission 9,%u is the arena of %u,%u", NumberOf(missionId), s_arenas[arena].chapter, s_arenas[arena].versus);
+		HostLog("doors: mission 9,%u uses the arena of %u,%u", NumberOf(missionId), s_arenas[arena].chapter, s_arenas[arena].versus);
 	} else if (IsGarage(missionId) && bin->coordinates.offset.p != s_places && bin->coordinates.count == 18) {
-		// coming back: skating in through the three openings
+		// Coming back: skate in through the three openings
 		static Cmd start[40];
 		static ExitNameRegionSource names[8];
 		static CameraRegionSource cameras[32];
@@ -388,9 +373,8 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 	}
 }
 
-// ---- the stage ----
-// The Garage's panels of fence that are taken out, by the two ends of the wall under each (x, z), and where the panel
-// itself stands: the corner's three and the one across the alley. The wall of the last is all of that side's fence's.
+// The Garage's fence panels to remove: the two ends (x, z) of the wall under each, then the panel's position. Three
+// at the corner and one across the alley, whose wall spans that whole side.
 struct Fence { float ax, az, bx, bz, x, z; };
 static const Fence s_fences[] = {
 	{ 286.5f, 702.3f, 312.6f, 679.7f, 300.1f, 691.6f },
@@ -401,7 +385,7 @@ static const Fence s_fences[] = {
 static const int FENCES = sizeof s_fences / sizeof *s_fences;
 static BOOL Near(float a, float b) { return a > b - 0.3f && a < b + 0.3f; }
 
-// Whether a triangle is of a fence's wall: each corner at one of its ends, none above the fence (the sky's wall goes on)
+// Whether a triangle is part of a fence's wall: every corner at one of its ends and none above the fence
 static BOOL IsFence(const CollisionModel & model, const CollisionTriangle & triangle) {
 	for (int i = 0; i < FENCES; i++) {
 		const Fence & fence = s_fences[i];
@@ -417,15 +401,15 @@ static BOOL IsFence(const CollisionModel & model, const CollisionTriangle & tria
 	return FALSE;
 }
 
-// What the alley needs, in the place of the road's wall: the rest of its fence's wall, a floor to skate on while the screen
-// fades, a wall at either side of it and the front of the house on the left. Four corners each, as one sees them from the front: upper left, upper right,
-// lower right, lower left (a vertex of a stage's collision is 16 bytes)
+// Replaces the road's invisible wall with what the alley needs: the rest of its fence's wall, a floor for the fade, a
+// wall on each side and the front of the house on the left. Corners go upper left, upper right, lower right, lower
+// left from the front. A collision vertex is 16 bytes.
 static void Alley(CollisionModel & model) {
 	static const float X = 438.16f, FAR_X = 1000.0f, HIGH = 51.38f, SIDE = 199.81f, POST = 229.8f, END = 441.74f;
-	static const float STRIP = 372.0f;   // where the strip at the left ends: the front of the green house across it
-	static const float HOUSE_X = 452.9f, HOUSE = 215.9f, NARROW = 207.2f;   // the house at its left: its corner, and how near it comes
-	// Left of the opening, between the fence's wall and the house's side, there was nothing: one who turned that way
-	// fell out of the world. That strip has a floor too, the house's side goes on along it, and a wall ends it
+	static const float STRIP = 372.0f;   // the strip on the left ends at the front of the green house
+	static const float HOUSE_X = 452.9f, HOUSE = 215.9f, NARROW = 207.2f;   // the house on the left: its corner, and how close it gets
+	// The strip between the fence's wall and the house needs a floor, a side and an end wall, or the player falls out
+	// of the world
 	static float vertices[28][4] = {
 		{ X, HIGH, END }, { X, HIGH, POST }, { X, 0.0f, POST }, { X, 0.0f, END },
 		{ X, 0.0f, POST }, { FAR_X, 0.0f, POST }, { FAR_X, 0.0f, SIDE }, { X, 0.0f, SIDE },
@@ -438,7 +422,8 @@ static void Alley(CollisionModel & model) {
 	static CollisionTriangle triangles[14];
 	for (UINT t = 0; t < 14; t++) {
 		UINT v = t / 2 * 4, corner[3] = { v, v + 1 + (t & 1 ? 0 : 1), v + 2 + (t & 1 ? 0 : 1) };
-		// what it is (a floor, a wall), and which of its corners have its least and greatest x, y and z (RunQueries)
+		// 1 is a floor, 4 a wall. The upper bits say which corners have the least and greatest x, y and z
+		// (RunQueries).
 		UINT flags = t / 2 == 1 || t / 2 == 5 ? 1 : 4;
 		for (int axis = 0; axis < 3; axis++) {
 			UINT least = 0, most = 0;
@@ -465,18 +450,17 @@ static void Alley(CollisionModel & model) {
 	model.bounds.max.z = END;
 }
 
-// ---- the parks' way out ----
-// The three parks have none: an opening is cut in the wall opposite where the games began, and a passage goes from it into
-// the dark. The walls and the floor of it are those that were cut, going on. Both the models and the collision are cut as
-// they are loaded; the passage is this file's own (NetDoorsHalls draws it). The openings all look to +z.
-struct Hall { UINT visuals, door; float half, high, light[3]; };   // the stage's file, by where its visuals are; light: the stage's, red, green and blue
+// The three parks have no way out. Cut an opening in the wall opposite the start and add a passage into the dark
+// (drawn by NetDoorsHalls). Models and collision are cut as they load. The openings all face +z.
+// visuals: offset in the stage's file, which identifies the stage. light: red, green, blue
+struct Hall { UINT visuals, door; float half, high, light[3]; };
 static const Hall s_halls[] = {
 	{ 0x6EB0, 3, 22.0f, 44.0f, { 0.62f, 0.70f, 0.52f } }, { 0x6DF0, 4, 22.0f, 26.0f, { 0.72f, 0.44f, 0.32f } }, { 0x4950, 5, 22.0f, 25.0f, { 0.62f, 0.46f, 0.50f } },
 };
 static const int HALLS = sizeof s_halls / sizeof *s_halls;
-static const float DARK = 80.0f, HALL_END = 88.0f, HALL_FLOOR = 400.0f;   // black from, its end as one sees it, as one skates it
+static const float DARK = 80.0f, HALL_END = 88.0f, HALL_FLOOR = 400.0f;   // where it turns black, ends for drawing, ends for collision
 
-// What a hall has of its stage: the texture of the wall and that of the floor, and how they lie (u and v of x, of y or z, and of nothing)
+// A hall's wall or floor texture. u and v are each a * x + b * (y or z) + c.
 struct HallSkin { BOOL is; DWORD key; float u[3], v[3]; };
 static struct HallOf { StageBin * stage; HallSkin wall, floor; void * kept[2]; } s_hallOf[HALLS];
 
@@ -487,7 +471,7 @@ static int HallIn(const StageBin * stage) {
 	return -1;
 }
 
-// (the collision of a stage may be there before its first model, or after)
+// The stage's collision may load before or after its first model
 static HallOf & Of(StageBin * stage, int hall) {
 	HallOf & of = s_hallOf[hall];
 	if (of.stage != stage) {
@@ -497,10 +481,10 @@ static HallOf & Of(StageBin * stage, int hall) {
 	return of;
 }
 
-// A polygon of up to eight corners, each up to ten words: the position, then what the mesh has more
+// A polygon of up to eight corners of up to ten words each: the position, then the rest of the mesh's vertex
 struct Cut { int count; float at[8][10]; };
 
-// The part of a polygon on one side of a line (way 1: above the value; -1: below)
+// The part of a polygon on one side of a line: above value if way is 1, below if it's -1
 static void Side(const Cut & from, int axis, float value, float way, int words, int colour, Cut & to) {
 	to.count = 0;
 	for (int i = 0; i < from.count; i++) {
@@ -524,8 +508,8 @@ static float Area(const Cut & cut, int a, int b) {
 	return sum < 0.0f ? -sum * 0.5f : sum * 0.5f;
 }
 
-// A triangle less the opening of a hall: the count of the polygons left of it, or -1 for one that is clear of it. The opening
-// is in the wall (across and up) and in the floor behind it (across and ahead)
+// Cuts a hall's opening out of a triangle. Returns the number of polygons left, or -1 if the triangle is clear of it.
+// The opening is in the wall (x, y) and in the floor behind it (x, z).
 static int LessHall(int hall, const Cut & whole, int words, int colour, Cut out[4], BOOL * isFloor) {
 	const D3DVECTOR & origin = s_doors[s_halls[hall].door].origin;
 	BOOL wall = TRUE, floor = TRUE;
@@ -552,7 +536,7 @@ static int LessHall(int hall, const Cut & whole, int words, int colour, Cut out[
 	return count;
 }
 
-// How a texture lies on a triangle: u and v as a * x + b * (y or z) + c
+// Works out how a texture lies on a triangle (see HallSkin)
 static void Skin(HallSkin & skin, const Cut & t, int up, DWORD key) {
 	float ax = t.at[1][0] - t.at[0][0], ay = t.at[1][up] - t.at[0][up], bx = t.at[2][0] - t.at[0][0], by = t.at[2][up] - t.at[0][up];
 	float d = ax * by - ay * bx;
@@ -567,8 +551,8 @@ static void Skin(HallSkin & skin, const Cut & t, int up, DWORD key) {
 	skin.is = TRUE;
 }
 
-// A model of a stage before its buffers are made of it (StageBin::LoadModelSet): the openings cut out. A mesh that has any
-// becomes a list of triangles of its own, of which the buffers take a copy
+// Cuts the openings out of a stage model before its buffers are made (StageBin::LoadModelSet). A mesh with a cut
+// becomes a triangle list, which the buffers copy.
 void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures) {
 	int hall = HallIn(stage);
 	if (hall < 0 || node == NULL || node->model == NULL) return;
@@ -576,7 +560,7 @@ void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures)
 	MeshDescription & mesh = *node->model;
 	int words = mesh.stride / 4, colour = (mesh.flags & 0xFFF) == 0x42 ? 3 : -1;
 	if (words > 10 || mesh.indexCount < 3 || mesh.primitiveKind > 1 || mesh.vertexCount > 60000) return;
-	static BYTE * s_vertices;   // the last one's: its buffers are made
+	static BYTE * s_vertices;   // the last model's, its buffers are made by now
 	static WORD * s_indices;
 	operator delete(s_vertices);
 	operator delete(s_indices);
@@ -617,7 +601,7 @@ void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures)
 					vertexCount += left[i].count;
 				}
 			}
-			// the wall's and the floor's own texture, and how it lies there: what is in front of the wall (a window) is not it
+			// Take the texture from the wall or floor itself, not from what's in front of the wall (a window)
 			HallSkin & skin = floor ? of.floor : of.wall;
 			float off = triangle.at[0][2] - s_doors[s_halls[hall].door].origin.z;
 			const UINT * keys = (const UINT *)textures;
@@ -633,15 +617,12 @@ void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures)
 	mesh.indices = s_indices;
 	mesh.indexCount = indexCount;
 	mesh.primitiveKind = 0;
-	HostLog("doors: %u triangles of a park's wall or floor cut", cuts);
+	HostLog("doors: cut %u triangles from a park wall or floor", cuts);
 }
 
-// ---- the tower ----
-// The place of the story's last fight (Media\Stage\Custom\Stg40) stands in the yard of the Rokkaku Expo Stadium site: a
-// stage in a stage. It is loaded as a stage of its own when the site is, which the game knows nothing of: its models
-// are drawn after the site's, moved to where it stands, and its collision is told to the collision manager each tick
-// beside the site's, every model of it moved by its transform, and its rails with it: each moved, and listed again by the
-// cells of the grid it crosses where it stands. (Its sky and its lights are not there.)
+// The tower: the place of the story's last fight (Media\Stage\Custom\Stg40) stands in the Expo Stadium site's yard,
+// as a second stage the game doesn't know about. Its models are drawn after the site's, and its collision and rails
+// are moved into place and registered each tick. Its sky and lights are left out.
 extern "C" void HostDiscFileFree(void * block);
 extern "C" void * HostDiscFileWhole(const char * name, unsigned * size);   // host/files.cpp
 char * getenv(const char * name);
@@ -650,16 +631,16 @@ static struct Guest {
 	StageBin *      host, * stage;
 	void *          file;
 	CollisionsEntry entry;
-	float           matrix[16];   // from its own places to the site's: turned about its middle and moved
-	GrindPathGroup * cells;       // its rails by the cells of the grid, where it stands (0x400 of them), and their lists
+	float           matrix[16];   // from its own space to the site's
+	GrindPathGroup * cells;       // its moved rails by grid cell (0x400), and their lists
 	GrindPath * *   listed;
 	GrindPathEntry  rails;
 } s_guest;
 
-// A file of it, in memory of the game's own kind (a stage's file is let go with VirtualFree)
+// Reads one of its files into VirtualAlloc memory, because stage files are freed with VirtualFree
 static void * GuestFile(const char * suffix) {
 	char path[64];
-	sprintf(path, "D:\\Media\\Stage\\Custom\\Stg40_%s", suffix);   // (the game asks for A:, which the host has as the disc too)
+	sprintf(path, "D:\\Media\\Stage\\Custom\\Stg40_%s", suffix);   // the game asks for A:, which is also the disc
 	unsigned size = 0;
 	void * whole = HostDiscFileWhole(path, &size);
 	if (whole == NULL) return NULL;
@@ -679,7 +660,7 @@ static void GuestGone() {
 	if (file != NULL) VirtualFree(file, 0, 0x8000);
 }
 
-// A box of its collision where it stands: the box about the eight corners of it, each moved
+// Moves a bounding box: the box around its eight moved corners
 template <class Box> static void GuestBox(Box & box, const float * matrix) {
 	float low[3] = { box.min.x, box.min.y, box.min.z }, high[3] = { box.max.x, box.max.y, box.max.z }, least[3], most[3];
 	for (int corner = 0; corner < 8; corner++) {
@@ -694,9 +675,8 @@ template <class Box> static void GuestBox(Box & box, const float * matrix) {
 	box.max.x = most[0], box.max.y = most[1], box.max.z = most[2];
 }
 
-// Its rails where it stands. The file lists them by the cells of a grid of 128 units, 32 by 32, that goes round (a
-// query asks the cells its box crosses: CSysColiManager::RunQueries), a rail in each cell it crosses: moved, each is
-// in other cells, so they are listed again. The count of them
+// Moves the rails and lists them by grid cell again. The grid is 32 by 32 cells of 128 units and wraps around, and a
+// rail is in every cell it crosses (CSysColiManager::RunQueries). Returns their number.
 static UINT GuestRails(StageBin * stage, const float * matrix) {
 	GrindPathGroup * * header = (GrindPathGroup * *)stage->GetRails();
 	if (header == NULL || *header == NULL) return 0;
@@ -715,7 +695,7 @@ static UINT GuestRails(StageBin * stage, const float * matrix) {
 			if (seen == count) paths[count++] = path;
 		}
 	}
-	// each of them once: its nodes moved and their normals turned, and its box about them as far out as it was
+	// Move each rail once: its nodes and normals, and its box with the same margin
 	UINT lists = 0;
 	for (UINT p = 0; p < count; p++) {
 		GrindPath & path = *paths[p];
@@ -751,7 +731,7 @@ static UINT GuestRails(StageBin * stage, const float * matrix) {
 		VirtualFree(paths, 0, 0x8000);
 		return 0;
 	}
-	// two times over them: how many each cell has, then each cell's list filled
+	// Two passes: count each cell's rails, then fill its list
 	for (int pass = 0; pass < 2; pass++) {
 		if (pass == 1) {
 			GrindPath * * next = listed;
@@ -775,7 +755,7 @@ static UINT GuestRails(StageBin * stage, const float * matrix) {
 				}
 		}
 	}
-	if (getenv("JSRF_TOWER_RAILS"))   // (a test: where each is)
+	if (getenv("JSRF_TOWER_RAILS"))   // for tests: logs each rail
 		for (UINT p = 0; p < count; p++) {
 			GrindPath & path = *paths[p];
 			if (path.nodeCnt > 1) HostLog("doors: rail %u, %u nodes, flags %x, from %.1f %.1f %.1f to %.1f %.1f %.1f", p, path.nodeCnt, path.flags,
@@ -787,11 +767,9 @@ static UINT GuestRails(StageBin * stage, const float * matrix) {
 	return count;
 }
 
-// The site's walls nobody sees: models of its collision that are nothing but walls from the yard up to 300, about its
-// fences and along its edges, far over the walls that are seen. The tower stands over them and its ways cross them, so
-// online each ends where the wall that is seen under it does: every corner of such a model that is up there is brought
-// down, along the axis its transform makes the height of, to the top of what the site draws there (CURTAIN_TOPS: x, z
-// and that top, measured from the stage's models) and a little over. A corner the list has not stays where it was.
+// The site's invisible walls reach far above the visible ones and block the tower's ways. Lower them to just above
+// what's visible. CURTAIN_TOPS has x, z and the visible top, measured from the stage's models. Corners that aren't
+// listed stay.
 static const short CURTAIN_TOPS[][3] = {
 	{ -1208, -590, 175 }, { -1186, -671, 175 }, { -1186, -508, 175 }, { -1129, -729, 175 }, { -1126, -449, 175 }, { -1052, -622, 120 },
 	{ -1052, -542, 144 }, { -1046, -622, 120 }, { -1046, -548, 120 }, { -1046, -479, 147 }, { -1045, -427, 175 }, { -1040, -479, 147 },
@@ -816,7 +794,7 @@ static void CurtainsLow(StageBin * stage) {
 		CollisionModelGroup & group = all->groups[g];
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
-			float * vertices = (float *)model.vertices;   // (four numbers a corner)
+			float * vertices = (float *)model.vertices;   // four floats a corner
 			const float * t = model.transform;
 			if (model.triangleCnt == 0 || model.vertexCnt == 0) continue;
 			bool curtain = true;
@@ -850,17 +828,16 @@ static void CurtainsLow(StageBin * stage) {
 			lowered++;
 		}
 	}
-	HostLog("doors: %u of the Expo Stadium site's unseen walls end where the seen ones do (%u corners, %u left)", lowered, corners, kept);
+	HostLog("doors: fitted %u invisible walls of the Expo Stadium site to the visible ones (%u corners, %u left)", lowered, corners, kept);
 }
 
 static void GuestLoad(StageBin * host) {
 	if (s_guest.host == host) return;
 	GuestGone();
-	// where its floor's middle comes to: the middle of the yard, its floor on the yard's
-	// and turned about its middle (of its own places: MIDDLE) by so many degrees, counterclockwise as seen from above
+	// Where the middle of the tower's floor goes, and its turn around MIDDLE in degrees, counterclockwise from above
 	float at[3] = { 252.0f, 916.6f, -920.0f }, turn = 354.0f;
 	static const float MIDDLE[2] = { 121.0f, -10.0f };
-	if (const char * told = getenv("JSRF_TOWER")) sscanf(told, "%f,%f,%f,%f", &at[0], &at[1], &at[2], &turn);   // (a test)
+	if (const char * told = getenv("JSRF_TOWER")) sscanf(told, "%f,%f,%f,%f", &at[0], &at[1], &at[2], &turn);   // for tests
 	float c = cosf(turn * 3.14159265f / 180.0f), n = sinf(turn * 3.14159265f / 180.0f);
 	float matrix[16] = { c, 0, n, 0, 0, 1, 0, 0, -n, 0, c, 0,
 	                     at[0] + MIDDLE[0] - (MIDDLE[0] * c - MIDDLE[1] * n), at[1], at[2] + MIDDLE[1] - (MIDDLE[0] * n + MIDDLE[1] * c), 1 };
@@ -878,8 +855,7 @@ static void GuestLoad(StageBin * host) {
 		sets++;
 	}
 	Collisions * all = (Collisions *)stage->GetCollisions();
-	// Its first model is the room: eight walls nobody sees and the floor, 24 triangles. The yard is its floor here, and
-	// one skates in under where the walls were
+	// The first model is the room: eight invisible walls and the floor, 24 triangles. Drop it, the yard is the floor.
 	if (all->groupCnt > 0 && all->groups[0].modelCnt > 0 && all->groups[0].models[0].triangleCnt == 24) all->groups[0].models[0].triangleCnt = 0;
 	for (UINT g = 0; g < all->groupCnt; g++) {
 		CollisionModelGroup & group = all->groups[g];
@@ -894,10 +870,10 @@ static void GuestLoad(StageBin * host) {
 					model.transform[row * 4 + col] = sum;
 				}
 			GuestBox(model.bounds, matrix);
-			// A triangle's flags say which of its corners is the least and the most along each axis (two bits a side,
-			// from bit 16: a query has its box by them, CSysColiManager::RunQueries). Turned, they are other corners:
-			// with the file's, a wall's box was not its own, and the walls that are ridden were not found
-			const float * corners = (const float *)model.vertices;   // (four numbers a corner, as the file has them)
+			// A triangle's flags say which corner is least and greatest on each axis (two bits each from bit 16), and
+			// queries take its box from them (CSysColiManager::RunQueries). Recompute them after the turn or walls
+			// aren't found.
+			const float * corners = (const float *)model.vertices;   // four floats a corner
 			for (UINT t = 0; t < model.triangleCnt; t++) {
 				CollisionTriangle & triangle = model.triangles[t];
 				float at[3][3];
@@ -925,10 +901,10 @@ static void GuestLoad(StageBin * host) {
 	s_guest.stage = stage;
 	s_guest.file = file;
 	memcpy(s_guest.matrix, matrix, sizeof matrix);
-	HostLog("doors: the tower stands in the Expo Stadium site at %.1f %.1f %.1f, turned %.0f (%u sets of models, %u groups of collision, %u rails)", at[0], at[1], at[2], turn, sets, all->groupCnt, rails);
+	HostLog("doors: placed the tower in the Expo Stadium site at %.1f %.1f %.1f, turned %.0f (%u sets of models, %u groups of collision, %u rails)", at[0], at[1], at[2], turn, sets, all->groupCnt, rails);
 }
 
-// Each tick of the stage (CStage::Exec0Default), after its own collision is told
+// Each tick, after the stage's own collision is registered (CStage::Exec0Default)
 void NetDoorsGuestTick(StageBin * stage) {
 	if (stage == NULL || s_guest.host != stage || s_guest.stage == NULL) return;
 	s_guest.entry.header = (Collisions *)s_guest.stage->GetCollisions();
@@ -950,7 +926,7 @@ static void GuestDraw(StageBin * host) {
 		g_pMGameGLInterface->setSpecularEnable(TRUE);
 	}
 	StageVisuals * visuals = stage->fileVisuals;
-	for (int pass = 0; pass < 2; pass++) {   // what is seen through last
+	for (int pass = 0; pass < 2; pass++) {   // transparent parts last
 		BOOL blend = pass == 1;
 		if (g_alphaBlendEnabled != blend) {
 			g_alphaBlendEnabled = blend;
@@ -983,7 +959,7 @@ static void GuestDraw(StageBin * host) {
 	PopMatrix();
 }
 
-// A stage is let go (StageBin's destructor)
+// Called by StageBin's destructor
 void NetDoorsStageGone(StageBin * stage) {
 	if (stage == s_guest.host) GuestGone();
 	for (int i = 0; i < HALLS; i++) {
@@ -995,7 +971,7 @@ void NetDoorsStageGone(StageBin * stage) {
 }
 
 struct HallVertex { float x, y, z; D3DCOLOR colour; float u, v; };
-// a colour: the stage's light, so much of it
+// The stage's light, scaled by part
 static D3DCOLOR Lit(const float light[3], float part) {
 	return 0xFF000000 | (UINT)(light[0] * part * 255.0f) << 16 | (UINT)(light[1] * part * 255.0f) << 8 | (UINT)(light[2] * part * 255.0f);
 }
@@ -1007,8 +983,7 @@ static HallVertex HallPoint(const HallSkin & skin, const float light[3], float p
 	return v;
 }
 
-// The passage, after the stage's own models (StageBin::DrawStatic)
-// JSRF_WALLS (a test): the rails of objects there are, each time their number changes, and whose
+// JSRF_WALLS, for tests: logs the objects' rails and their owners whenever their number changes
 static void WallsLog() {
 	static const char * asked = getenv("JSRF_WALLS");
 	static UINT last;
@@ -1034,7 +1009,7 @@ void NetDoorsHalls(StageBin * stage) {
 	const float H = s_halls[hall].half, T = s_halls[hall].high, STEP = HALL_END / 10.0f, RIM = 2.5f;
 	static HallVertex wall[10 * 18 + 6 + 6 * 6], floor[10 * 6];
 	UINT walls = 0, floors = 0;
-	// four corners as seen from the front: upper left, upper right, lower right, lower left
+	// Corners from the front: upper left, upper right, lower right, lower left
 	struct Quad {
 		static void Add(HallVertex * list, UINT & count, const HallVertex & a, const HallVertex & b, const HallVertex & c, const HallVertex & d) {
 			list[count++] = a; list[count++] = b; list[count++] = c;
@@ -1042,8 +1017,8 @@ void NetDoorsHalls(StageBin * stage) {
 		}
 	};
 	const float * light = s_halls[hall].light;
-	// (the sides have the texture of the piece of wall that was cut out, to and fro: what is beside it may be a window; z is told
-	// from the wall until the end. Five of the steps are the opening's width)
+	// The sides repeat the cut-out piece of wall back and forth, because what's beside it may be a window. z is
+	// measured from the wall until the end.
 	#define WALL(x_, y_, z_, along) HallPoint(of.wall, light, 1.0f, o.x + (x_), o.y + (y_), z_, o.x + (along), o.y + (y_))
 	#define ROOF(x_, z_) HallPoint(of.wall, light, 0.6f, o.x + (x_), o.y + T, z_, o.x + (x_), o.y + T + (z_))
 	#define FLOOR(x_, z_) HallPoint(of.floor, light, 1.0f, o.x + (x_), o.y, z_, o.x + (x_), o.z + (z_))
@@ -1059,7 +1034,7 @@ void NetDoorsHalls(StageBin * stage) {
 	Quad::Add(wall, walls, WALL(-H, T, E, 0), WALL(H, T, E, 0), WALL(H, 0, E, 0), WALL(-H, 0, E, 0));
 	for (UINT i = 0; i < walls; i++) wall[i].z += o.z;
 	for (UINT i = 0; i < floors; i++) floor[i].z += o.z;
-	// the rim of the opening: it stands a little out of the wall, with no texture
+	// The opening's rim, slightly in front of the wall and untextured
 	static HallVertex rim[5 * 6];
 	UINT rims = 0;
 	const float F = o.z - 1.0f, B = o.z;
@@ -1097,7 +1072,7 @@ void NetDoorsHalls(StageBin * stage) {
 	}
 }
 
-// Which of a triangle's corners have its least and greatest x, y and z: the upper half of a stage's triangle's flags (RunQueries)
+// Which corners have the least and greatest x, y and z: the upper half of a collision triangle's flags (RunQueries)
 static UINT Extremes(const float * const corner[3]) {
 	UINT flags = 0;
 	for (int axis = 0; axis < 3; axis++) {
@@ -1111,7 +1086,7 @@ static UINT Extremes(const float * const corner[3]) {
 	return flags;
 }
 
-// The opening in the wall one runs into, and the passage's floor, sides and roof, which go on past where it is black
+// Cuts the opening into the wall's collision and adds the passage's floor, sides and roof, which go on past the dark
 static void HallWalls(StageBin * stage, int hall) {
 	HallOf & of = Of(stage, hall);
 	const D3DVECTOR & o = s_doors[s_halls[hall].door].origin;
@@ -1121,7 +1096,7 @@ static void HallWalls(StageBin * stage, int hall) {
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
 			const float * x = model.transform;
-			if (model.vertices == NULL || x[0] < 0.9999f || x[5] < 0.9999f || x[10] < 0.9999f) continue;   // (one that is turned)
+			if (model.vertices == NULL || x[0] < 0.9999f || x[5] < 0.9999f || x[10] < 0.9999f) continue;   // skip turned models
 			UINT cuts = 0, vertexCount = model.vertexCnt, count = 0;
 			static float vertices[1024][4];
 			static CollisionTriangle triangles[2048];
@@ -1176,14 +1151,14 @@ static void HallWalls(StageBin * stage, int hall) {
 			of.kept[1] = operator new(count * sizeof(CollisionTriangle));
 			memcpy(of.kept[0], vertices, vertexCount * 16);
 			memcpy(of.kept[1], triangles, count * sizeof(CollisionTriangle));
-			model.transform[12] = model.transform[13] = model.transform[14] = 0.0f;   // (they are where they stand now)
+			model.transform[12] = model.transform[13] = model.transform[14] = 0.0f;   // the vertices are in world space now
 			model.vertices = (D3DVECTOR *)of.kept[0];
 			model.vertexCnt = vertexCount;
 			model.triangles = (CollisionTriangle *)of.kept[1];
 			model.triangleCnt = count;
 			if (model.bounds.max.z < B) model.bounds.max.z = B;
 			if (group.bounds.max.z < B) group.bounds.max.z = B;
-			HostLog("doors: the way out of 9,%u is open (%u triangles)", s_doors[s_halls[hall].door].mission, cuts);
+			HostLog("doors: opened the exit of 9,%u (%u triangles)", s_doors[s_halls[hall].door].mission, cuts);
 			return;
 		}
 	}
@@ -1205,10 +1180,10 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 		CollisionModelGroup & group = all->groups[g];
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
-			// the wall nobody sees: two triangles of their own
+			// The invisible wall is a model of two triangles
 			if (model.triangleCnt == 2 && model.bounds.min.x > 579.0f && model.bounds.min.x < 580.0f && model.bounds.min.z > -296.0f && model.bounds.max.z < -295.0f) {
 				Alley(model);
-				HostLog("doors: the Garage's road is open");
+				HostLog("doors: opened the Garage's road");
 				continue;
 			}
 			for (UINT t = 0; t < model.triangleCnt;) {
@@ -1225,7 +1200,7 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 			}
 		}
 	}
-	// the panels one sees: type -1 is drawn by none of the stage's lists
+	// The visible panels. None of the stage's lists draws type -1.
 	StageVisuals * visuals = stage->fileVisuals;
 	for (UINT g = 0; visuals != NULL && g < visuals->count; g++) {
 		StageObjectGroup & group = ((StageObjectGroup *)visuals->groups.p)[g];
@@ -1235,17 +1210,16 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 				if (Near(object.matrix[12], s_fences[i].x) && Near(object.matrix[14], s_fences[i].z)) object.type = -1, panels++;
 		}
 	}
-	if (fences + panels > 0) HostLog("doors: %d panels of the Garage's fence are out, %d triangles of their walls", panels, fences);
+	if (fences + panels > 0) HostLog("doors: removed %d panels of the Garage fence and %d wall triangles", panels, fences);
 }
 
-// ---- in play ----
 static CPlayer * Me() {
 	CPlayerInput * input = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
 	return input != NULL ? (CPlayer *)g_lpActMan->GetAction(input->childActID) : NULL;
 }
 
-// Where this game's player goes now: the mission's three digits and the place in it, or -1 (CMission::startBlockingCall,
-// each tick of play)
+// Where the player goes this tick: the mission's three digits and the place in it, or -1
+// (CMission::startBlockingCall)
 int NetRaceGoes(UINT mission, CPlayer * me, int * place);   // NetRace.cpp
 extern "C" int HostNetTagHolds(void);   // host/online.cpp
 int NetRaceTeleport(UINT mission, int * place);   // NetRace.cpp
@@ -1255,7 +1229,7 @@ int NetDoorsExit(UINT missionId, int * place) {
 	if (me == NULL) return -1;
 	UINT mission = NumberOf(missionId);
 	int goes = NetRaceGoes(mission, me, place);
-	for (int i = 0; i < DOORS && goes < 0 && !HostNetTagHolds(); i++) {   // (nobody leaves a Tagger's Tag)
+	for (int i = 0; i < DOORS && goes < 0 && !HostNetTagHolds(); i++) {   // nobody can leave a Tagger's Tag
 		const NetDoor & door = s_doors[i];
 		if (door.mission != mission) continue;
 		float turn = door.facing * 3.14159265f / 32768.0f, s = sinf(turn), c = cosf(turn);
@@ -1266,8 +1240,7 @@ int NetDoorsExit(UINT missionId, int * place) {
 		HostLog("doors: through to 9,%u", door.goes);
 		goes = (int)door.goes;
 	}
-	// /go, and an admin's goto: as through a door. (Not from a track, nor out of an event: what was asked for there
-	// is dropped)
+	// /go or an admin's goto: leave as through a door. Dropped on a track or during an event.
 	int at, asked = NetRaceTeleport(mission, &at);
 	if (asked >= 0 && goes < 0 && !HostNetTagHolds() && !HostNetTrack((int)mission)) {
 		HostLog("doors: sent to 9,%d", asked);
@@ -1277,10 +1250,9 @@ int NetDoorsExit(UINT missionId, int * place) {
 	return goes < 0 ? -1 : (int)(CHAPTER * 100) + goes;
 }
 
-// The band with a name that the disc has none of: the text on it (CEffectModel::DrawType0Or1), which comes up as the
-// disc's do and ends where they end
+// Draws a door's own name on the band (CEffectModel::DrawType0Or1), right-aligned and fading like the disc's names
 void NetDoorsName(int kind, float alpha) {
-	int door = kind - 15 - (int)OWN_NAME;   // (CMissionWindow::SetEffectPart adds the 15)
+	int door = kind - 15 - (int)OWN_NAME;   // CMissionWindow::SetEffectPart adds the 15
 	if (door < 0 || door >= DOORS || s_doors[door].own == NULL || alpha <= 0.0f) return;
 	const float SCALE = 0.72f, RIGHT = 339.0f, TOP = 172.0f;
 	char text[48];
@@ -1288,11 +1260,11 @@ void NetDoorsName(int kind, float alpha) {
 	drawText(RIGHT - TextStringWidth(SCALE, text), TOP, 1.1f, (DWORD)((alpha > 1.0f ? 1.0f : alpha) * 255.0f) << 24 | 0x0C4470, SCALE, SCALE, text);
 }
 
-// Whether a player with no health left is the online world's to put back (NetRace.cpp), and the mission's own game
-// over is not shown (CMission::startBlockingCall)
+// Whether the online world respawns a player with no health left (NetRace.cpp) instead of the mission's game over
+// (CMission::startBlockingCall)
 BOOL NetDoorsRespawns(UINT missionId) { return Online() && missionId >> 16 == CHAPTER; }
 
-// Whether the game is in a stage of the online world, a track or not
+// Whether the game is in a stage of the online world, tracks included
 BOOL NetDoorsInWorld() {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	return mission != NULL && mission->missionId >> 16 == CHAPTER;
@@ -1304,7 +1276,7 @@ BOOL NetDoorsOnTrack() {
 	return HostNetTrack((int)NumberOf(mission->missionId));
 }
 
-// Whether this is a race: an online one's track, or the versus game's City Rush and Test Runs
+// Whether this is a race: an online track, or versus City Rush and Test Runs
 BOOL NetDoorsRacing() {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	return NetDoorsOnTrack() || (mission != NULL && (mission->missionId >> 16 == 20 || mission->missionId >> 16 == 32));

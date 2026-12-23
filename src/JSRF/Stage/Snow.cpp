@@ -1,4 +1,4 @@
-/* Port: what the snow (host/snow.cpp) needs of the game: the stage it lies on, the light, and who goes through it. */
+/* Port: gives host/snow.cpp the stage, the light, and everyone who walks or skates through the snow */
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -10,7 +10,7 @@
 #include "CStageRegions.hpp"
 
 extern "C" int HostSnow(void);
-extern "C" int HostSnowStage(uint64_t key);   // 1: its triangles are wanted
+extern "C" int HostSnowStage(uint64_t key);   // returns 1 if it needs the triangles
 extern "C" void HostSnowTriangle(const float * corners);
 extern "C" void HostSnowStageDone(void);
 extern "C" void HostSnowTick(void);
@@ -44,7 +44,7 @@ static void Stage() {
 		if (all == NULL) continue;
 		for (UINT g = 0; g < all->groupCnt; g++) for (UINT m = 0; m < all->groups[g].modelCnt; m++) {
 			CollisionModel & model = all->groups[g].models[m];
-			const float * vertices = (const float *)model.vertices, * t = model.transform;   // (four numbers a corner)
+			const float * vertices = (const float *)model.vertices, * t = model.transform;   // four floats per vertex
 			for (UINT k = 0; k < model.triangleCnt; k++) {
 				float at[9];
 				for (int c = 0; c < 3; c++) {
@@ -63,12 +63,12 @@ static bool Near(const D3DVECTOR & at) {
 	return fabsf(at.x - eye[0]) < 160 && fabsf(at.z - eye[2]) < 160;
 }
 
-// One of the crowd (CEffectList::Exec1Default)
+// Someone in the crowd (CEffectList::Exec1Default)
 void SnowPerson(const void * who, const D3DVECTOR & at) {
 	if (HostSnow() && Near(at)) HostSnowWalk((int)(intptr_t)who, &at.x);
 }
 
-// Cars, and whoever else goes about: their colliders are all the game keeps of them alike
+// Cars and other moving things, found by their colliders
 static void Bodies() {
 	for (ColliderBoxQuery * q = g_collisionManager.colliderBoxQueries; q != NULL; q = q->next) {
 		const ColliderBox & c = *q->collider;
@@ -90,7 +90,7 @@ static void Bodies() {
 	}
 }
 
-// After the actions of a tick (CActMan::IdleSub)
+// Runs after a tick's actions (CActMan::IdleSub)
 void SnowTick() {
 	if (!HostSnow() || !g_lpActMan) return;
 	HostSnowTick();
@@ -106,10 +106,10 @@ void SnowTick() {
 	for (int id = eACTID_PLAYER_MIN; id <= eACTID_PLAYER_MAX; id++) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);
 		if (p == NULL) continue;
-		for (int foot = 0; foot < 2; foot++)   // (a skid: where the game has smoke under it, PlayerEffects.cpp)
+		for (int foot = 0; foot < 2; foot++)   // skids, where the game makes smoke (PlayerEffects.cpp)
 			HostSnowStep(id * 2 + foot, &p->attachPointsWorld[foot].x, 1.15f, p->braking || p->animationFlags & (0x208 << foot) ? 1.0f : 0.0f);
 	}
 }
 
-// A player's foot is in the snow: a skid there sprays it, and makes no smoke
+// True if a player's foot is in the snow, where a skid sprays snow instead of smoke
 bool SnowFoot(CPlayer * p, int foot) { return HostSnow() && HostSnowIn(p->m_ActID * 2 + foot); }

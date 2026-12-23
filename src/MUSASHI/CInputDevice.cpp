@@ -1,6 +1,4 @@
-/* JSRF Decompilation: MUSASHI/CInputDevice.cpp
-CInputDevice (CInputDevice.hpp), 0x00161C60-0x00163B8F.
-*/
+/* CInputDevice: a DirectInput device with its controls and force feedback effects */
 
 #include "fold_CInputDevice.h"
 #include "DirectInputWrapper.hpp"
@@ -9,14 +7,10 @@ CInputDevice (CInputDevice.hpp), 0x00161C60-0x00163B8F.
 
 #pragma intrinsic(_InterlockedDecrement, _InterlockedIncrement)
 
-// SameIID: the pointers, then 16 bytes (the compiler expands the comparison to repe cmpsd)
 static inline bool SameIID(const IID * a, const IID * b);
 
 // Address: 0x00163240
-// Status: matching
-// The body clears the vector at +0x3B4 itself and the member destructor frees it again.
-// Cleanup intentionally releases native twice through null-checked fields; the second is
-// redundant after the first store, but is present in the original destructor.
+// Releases native twice. The second is redundant, as in the original.
 CInputDevice::~CInputDevice() {
  if (this->native != NULL) this->native->vtbl->Unacquire(this->native);
  RemoveObject(NULL);
@@ -29,7 +23,6 @@ CInputDevice::~CInputDevice() {
 }
 
 // Address: 0x00162A20
-// Status: matching
 HRESULT __stdcall CInputDevice::QueryInterface(const IID * riid, void * * ppvObject) {
 	HRESULT hr;
 	if (SameIID(riid, &IID_IUnknown) || SameIID(riid, &IID_IInputDevice)) {
@@ -46,7 +39,6 @@ HRESULT __stdcall CInputDevice::QueryInterface(const IID * riid, void * * ppvObj
 }
 
 // Address: 0x00161C60
-// Status: matching
 ULONG __stdcall CInputDevice::Release() {
 	if (_InterlockedDecrement((long *)&this->refCnt) == 0) {
 		if (this != NULL) {
@@ -58,9 +50,7 @@ ULONG __stdcall CInputDevice::Release() {
 }
 
 // Address: 0x00161C90
-// Status: matching
-// The size of the buffer of a device type (in the units of the data format: 5 for a mouse, 6
-// for the others).
+// Buffer size of a device type, in units of its data format: 5 for a mouse, 6 for others
 HRESULT __stdcall CInputDevice::GetBufferSize(DWORD devType, DWORD * out) {
 	switch ((BYTE)devType) {
 	case 0x12:
@@ -76,9 +66,7 @@ HRESULT __stdcall CInputDevice::GetBufferSize(DWORD devType, DWORD * out) {
 }
 
 // Address: 0x00161CD0
-// Status: matching
-// The data offset of an axis of the device (the tables of the mouse and the joystick); a
-// keyboard has none.
+// Data offset of an axis, from the mouse or joystick table. Keyboards have none.
 HRESULT __stdcall CInputDevice::GetAxisOffset(DIDeviceCaps * caps, UINT index, DWORD * out) {
 	switch ((BYTE)caps->dwDevType) {
 	case 0x12:
@@ -100,9 +88,7 @@ HRESULT __stdcall CInputDevice::GetAxisOffset(DIDeviceCaps * caps, UINT index, D
 }
 
 // Address: 0x00161D30
-// Status: matching
-// Copies the capabilities, the instance and the data format into the caller's structure, each
-// only if the caller's part has the size of ours.
+// Copies the capabilities, instance and data format to the caller, each only if the caller's struct size matches ours
 HRESULT __stdcall CInputDevice::CopyDeviceInfo(DeviceDescription * out) {
 	if (this->native != NULL) {
 		if (out != NULL && out->dwSize == sizeof(DeviceDescription)) {
@@ -123,10 +109,8 @@ HRESULT __stdcall CInputDevice::CopyDeviceInfo(DeviceDescription * out) {
 }
 
 // Address: 0x00161DC0
-// Status: matching
-// Reacquires the lower device when it has been lost: the device is polled (acquired, for a
-// keyboard) and when that fails it is unacquired, its cooperative level is set again and it is
-// acquired and polled once more.
+// Reacquires the device after it was lost: polls it (acquires a keyboard) and, if that fails, unacquires it, sets its
+// cooperative level again, acquires and polls once more
 HRESULT __stdcall CInputDevice::ReacquireDevice() {
 	IDirectInputDevice8 * device = this->native;
 	if (device != NULL) {
@@ -155,10 +139,7 @@ HRESULT __stdcall CInputDevice::ReacquireDevice() {
 }
 
 // Address: 0x00161E70
-// Status: matching
-// Sets the range of an axis (-1: of every axis; when that fails for the device as a whole, one
-// axis at a time). One result variable and a single return place the callee-saved pushes as
-// the original (docs/compiler.md).
+// Sets the range of an axis, or of all with -1. If that fails for the whole device, sets one axis at a time.
 HRESULT __stdcall CInputDevice::SetAxisRange(int axis, int min, int max) {
 	HRESULT hr;
 	if (this->native != NULL) {
@@ -199,8 +180,7 @@ HRESULT __stdcall CInputDevice::SetAxisRange(int axis, int min, int max) {
 }
 
 // Address: 0x00161F80
-// Status: matching
-// Reads a property of the device as a whole (property 3, object 8 by offset).
+// Reads property 3 of the whole device
 HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 	HRESULT hr;
 	if (this->native != NULL) {
@@ -224,7 +204,6 @@ HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 }
 
 // Address: 0x00161FF0
-// Status: matching
 HRESULT __stdcall CInputDevice::CreateDeviceEffect(const IID * rguid, const void * effect, IUnknown * * out, IUnknown * outer) {
 	if (this->native != NULL) {
 		return this->native->vtbl->CreateEffect(this->native, rguid, effect, out, outer);
@@ -233,8 +212,7 @@ HRESULT __stdcall CInputDevice::CreateDeviceEffect(const IID * rguid, const void
 }
 
 // Address: 0x00162AB0
-// Status: matching
-// Creates one of the supported effect descriptions and initializes its wrapper (slot 10).
+// Creates a supported effect from its description and initializes its wrapper
 HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * desc, IUnknown ** out) {
 	HRESULT hr;
 	if (this->native != NULL) {
@@ -258,9 +236,8 @@ HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * de
 }
 
 // Address: 0x00162010
-// Status: matching
-// Creates a ramp force effect (DIRAMPFORCE: start and end) with a duration and a direction.
-// dwStartDelay of the effect is left uninitialized, as in the original.
+// Creates a ramp force effect (DIRAMPFORCE) with a duration and direction. dwStartDelay is left uninitialized, as in
+// the original.
 HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX, DWORD start, DWORD end, IUnknown * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
@@ -289,8 +266,7 @@ HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX
 }
 
 // Address: 0x001620F0
-// Status: matching
-// Creates a constant force effect (DICONSTANTFORCE: the magnitude).
+// Creates a constant force effect (DICONSTANTFORCE)
 HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD directionX, DWORD force, IUnknown * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
@@ -319,8 +295,7 @@ HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD direct
 }
 
 // Address: 0x001621C0
-// Status: matching
-// Creates a condition effect (spring: DICONDITION) on one axis.
+// Creates a spring effect (DICONDITION) on one axis
 HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOffset, DWORD offset, DWORD coefficient, IUnknown * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
@@ -349,8 +324,7 @@ HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOff
 }
 
 // Address: 0x001622A0
-// Status: matching
-// Creates a periodic effect (DIPERIODIC) of the given type with a duration and a direction.
+// Creates a periodic effect (DIPERIODIC) of the given type with a duration and direction
 HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const IID * guid, DWORD duration, DWORD angle, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IUnknown * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
@@ -379,8 +353,7 @@ HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const IID * guid, DWORD dur
 }
 
 // Address: 0x00162390
-// Status: matching
-// Creates a periodic effect of one of two types, by a flag.
+// Creates a periodic effect of one of two types, by a flag
 HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, BOOL downward_MAYBE, DWORD period, IUnknown * * out) {
 	IID guid;
 	if (downward_MAYBE) {
@@ -392,13 +365,11 @@ HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direc
 }
 
 // Address: 0x00162420
-// Status: matching
 HRESULT __stdcall CInputDevice::CreateTriangleEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IUnknown * * out) {
 	return CreatePeriodicEffect(&GUID_Triangle, duration, direction, magnitude, offset, phase, period, out);
 }
 
 // Address: 0x00162460
-// Status: matching
 HRESULT __stdcall CInputDevice::OpenControlPanel() {
 	if (this->native != NULL) {
 		return this->native->vtbl->RunControlPanel(this->native, this->window, 0);
@@ -407,7 +378,6 @@ HRESULT __stdcall CInputDevice::OpenControlPanel() {
 }
 
 // Address: 0x00162490
-// Status: matching
 HRESULT __stdcall CInputDevice::GetTrackerInfo(TrackerInfo * info) {
 	if (this->tracker != NULL) {
 		return this->tracker->GetTrackerInfo(info);
@@ -416,9 +386,7 @@ HRESULT __stdcall CInputDevice::GetTrackerInfo(TrackerInfo * info) {
 }
 
 // Address: 0x001624B0
-// Status: matching
-// Sets the cooperative level; when the device refuses, it is unacquired, the level is set
-// again and the device acquired.
+// Sets the cooperative level. If the device refuses, unacquires it, sets the level again and acquires it.
 HRESULT __stdcall CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags) {
 	IDirectInputDevice8 * device = this->native;
 	if (device != NULL) {
@@ -438,9 +406,7 @@ HRESULT __stdcall CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags) {
 }
 
 // Address: 0x00162520
-// Status: matching
-// Sets a property; when the device refuses, it is unacquired, the property set again and the
-// device acquired.
+// Sets a property. If the device refuses, unacquires it, sets the property again and acquires it.
 HRESULT __stdcall CInputDevice::WriteProperty(const void * rguidProp, const void * header) {
 	HRESULT hr;
 	if (this->native != NULL) {
@@ -457,7 +423,6 @@ HRESULT __stdcall CInputDevice::WriteProperty(const void * rguidProp, const void
 }
 
 // Address: 0x00162580
-// Status: matching
 HRESULT __stdcall CInputDevice::ReadProperty(const void * rguidProp, void * header) {
 	if (this->native != NULL) {
 		return this->native->vtbl->GetProperty(this->native, rguidProp, header);
@@ -466,8 +431,7 @@ HRESULT __stdcall CInputDevice::ReadProperty(const void * rguidProp, void * head
 }
 
 // Address: 0x001625A0
-// Status: matching
-// The value and the range of a keyboard key (object 1-255): pressed keys are 0x80 of 0x80.
+// Value and range of a keyboard key (object 1 to 255). Pressed is 0x80 of 0x80.
 HRESULT __stdcall CInputDevice::GetKeyValue(int object, DWORD * value, DWORD * range) {
 	DWORD v = 0;
 	DWORD r = 0;
@@ -489,9 +453,8 @@ HRESULT __stdcall CInputDevice::GetKeyValue(int object, DWORD * value, DWORD * r
 }
 
 // Address: 0x001625F0
-// Status: matching
-// The value and the range of an object of a mouse: the buttons 0x201-0x204 (0x80 of 0x80), the
-// axes 0x205-0x207 (the position, of 10000) and the analog buttons 0x208-0x20B (of 0xFF).
+// Value and range of a mouse object: buttons 0x201 to 0x204 (0x80 of 0x80), axes 0x205 to 0x207 (of 10000) and analog
+// buttons 0x208 to 0x20B (of 0xFF)
 HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD * range) {
 	DWORD v = 0;
 	DWORD r = 0;
@@ -537,15 +500,14 @@ HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD *
 }
 
 // Address: 0x001626C0
-// Status: matching
-// The value and the range of an object of a joystick: the buttons 0x101-0x120 (0x80 of 0x80),
-// the axes 0x121-0x126 and sliders 0x127-0x128 (of 10000), the hats 0x129-0x12C (the angle, of
-// 36000), the analog buttons 0x12D-0x14C (of 0xFF), the two directions of each axis 0x14D-0x158
-// and of each slider 0x169-0x16C (the distance from the centre, of 10000) and the four
-// directions of each hat 0x159-0x168 (0x80 of 0x80 within 4500 of it).
-// The last three kinds fetch what they need in the chain and are worked out behind it, the hat first: the two
-// tests of the flags leave no code, but the hat's block lies between the slider's arm and the test of the
-// direction until the compiler moves each up behind the arm that reaches it.
+// Value and range of a joystick object:
+//     0x101-0x120  buttons (0x80 of 0x80)
+//     0x121-0x126  axes, 0x127-0x128 sliders (of 10000)
+//     0x129-0x12C  hats (angle, of 36000)
+//     0x12D-0x14C  analog buttons (of 0xFF)
+//     0x14D-0x158  the two directions of each axis (distance from the centre, of 10000)
+//     0x159-0x168  the four directions of each hat (0x80 of 0x80 within 4500 of it)
+//     0x169-0x16C  the two directions of each slider (distance from the centre, of 10000)
 HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWORD * range) {
 	DWORD v = 0;
 	DWORD r = 0;
@@ -647,8 +609,7 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 }
 
 // Address: 0x00162900
-// Status: matching
-// The value and the range of an object of the device, by the type of device.
+// Value and range of an object, by device type
 HRESULT __stdcall CInputDevice::GetObjectValue(int object, DWORD * value, DWORD * range) {
 	if (this->native != NULL) {
 		if (object > 0) {
@@ -667,7 +628,6 @@ HRESULT __stdcall CInputDevice::GetObjectValue(int object, DWORD * value, DWORD 
 }
 
 // Address: 0x00162960
-// Status: matching
 HRESULT __stdcall CInputDevice::GetDeviceCaps(DWORD * devType, DIDeviceCaps * caps) {
 	if (devType != NULL) {
 		*devType = this->info.instance.dwDevType;
@@ -679,7 +639,6 @@ HRESULT __stdcall CInputDevice::GetDeviceCaps(DWORD * devType, DIDeviceCaps * ca
 }
 
 // Address: 0x00162990
-// Status: matching
 HRESULT __stdcall CInputDevice::GetDataFormat(DIDataFormat * format) {
 	if (format != NULL) {
 		*format = this->info.format;
@@ -689,7 +648,6 @@ HRESULT __stdcall CInputDevice::GetDataFormat(DIDataFormat * format) {
 }
 
 // Address: 0x001629C0
-// Status: matching
 HRESULT __stdcall CInputDevice::SetRepeatThreshold(DWORD threshold) {
 	if (this->tracker != NULL) {
 		return this->tracker->SetRepeatThreshold(threshold);
@@ -698,7 +656,6 @@ HRESULT __stdcall CInputDevice::SetRepeatThreshold(DWORD threshold) {
 }
 
 // Address: 0x001629E0
-// Status: matching
 HRESULT __stdcall CInputDevice::GetRepeatThreshold(DWORD * out) {
 	if (this->tracker != NULL) {
 		return this->tracker->GetRepeatThreshold(out);
@@ -706,13 +663,8 @@ HRESULT __stdcall CInputDevice::GetRepeatThreshold(DWORD * out) {
 	return CO_E_NOTINITIALIZED;
 }
 
-// Address: 0x00162A00
-// Status: matching
-// Symbol: ?size@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@QBEIXZ
-
 // Address: 0x00162BC0
-// Status: matching
-// Passes each object's native state value and its mapped value to slot 6.
+// Passes each object its raw and mapped values
 HRESULT __stdcall CInputDevice::PassStateToObjects() {
  TrackerInfo data;
  HRESULT hr = this->tracker->GetTrackerInfo(&data);
@@ -739,9 +691,7 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
  return hr;
 }
 // Address: 0x00162C60
-// Status: matching
-// Reads the native device, retries after reapplying the cooperative level, then updates wrappers.
-// No return inside the retry block: an early `return hr` there hoists the pushes to the entry.
+// Reads the device, retrying once after setting the cooperative level again, then updates the wrappers
 HRESULT __stdcall CInputDevice::ReadDeviceState() {
  if (this->native != NULL) {
   DeviceState * state = &this->state;
@@ -763,8 +713,7 @@ HRESULT __stdcall CInputDevice::ReadDeviceState() {
 }
 
 // Address: 0x00162D10
-// Status: matching
-// Returns the indexed effect wrapper with an additional reference; a null slot is valid.
+// Returns the effect wrapper at index with a reference added. Empty slots are valid.
 HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
  if (this->native != NULL) {
   if (out != NULL && index < (int)this->effects.size()) {
@@ -779,15 +728,8 @@ HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
 }
 
 // Address: 0x00162D80
-// Status: matching
-// One iterator `it` for all the searches: with an iterator per case the two temporaries of the
-// case 1 test (flags in ebp, id copy in edi) swap registers.
-// Looks up a control by index, object type, usage, or the wrapper's controller-code mapping.
-// Every failure is one `return E_INVALIDARG` after the switch (cases break to it): VC7 lays it
-// out after case 2 and copies it at the loop exits. Cases in the original's block order (2, 1,
-// 0 with the shared found block, 3), the device type switch with the joystick as default first.
-// Mouse codes are checked against 0x201..0x2FF before the 0x101-based mapping below;
-// that inconsistent original range check is preserved.
+// Looks up a control by index, object type, usage or the wrapper's controller code. Mouse codes are checked against
+// 0x201 to 0x2FF but mapped from 0x101, an inconsistency of the original.
 HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) {
  if (this->native != NULL) {
   if (out != NULL) {
@@ -891,10 +833,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
 }
 
 // Address: 0x001630C0
-// Status: matching
-// Releases a matching slot, or all slots and their storage for a null argument. One result
-// variable and a single return; the search caches the end pointer after the start
-// (as CController::RemoveDevice).
+// Releases a matching effect, or all of them and their storage for NULL
 HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
  HRESULT hr;
  if (object != NULL) {
@@ -921,10 +860,7 @@ HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
 }
 
 // Address: 0x00163180
-// Status: matching
-// Releases a matching slot, or all slots and their storage for a null argument. One result
-// variable and a single return; the search caches the end pointer after the start
-// (as CController::RemoveDevice).
+// Releases a matching object, or all of them and their storage for NULL
 HRESULT __stdcall CInputDevice::RemoveObject(DeviceObjectView * object) {
  HRESULT hr;
  if (object != NULL) {
@@ -951,24 +887,13 @@ HRESULT __stdcall CInputDevice::RemoveObject(DeviceObjectView * object) {
 }
 
 // Address: 0x00163410
-// Status: matching
 CInputDevice * CInputDevice::Destroy(BYTE flags) {
  this->~CInputDevice();
  if (flags & 1) operator delete(this);
  return this;
 }
 
-// Address: 0x00163430
-// Status: matching
-// Symbol: ?_Insert_n@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@IAEXV?$_Ptrit@PAUIUnknown@@HPAPAU1@AAPAU1@PAPAU1@AAPAU1@@2@IABQAUIUnknown@@@Z
-
-// Address: 0x00163390
-// Status: matching
-// Symbol: ?_Xlen@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@IBEXXZ
-
 // Address: 0x001636D0
-// Status: matching
-// The vtable 0x001E1968 comes from the class defined at the top of this unit.
 CInputDevice::CInputDevice(IUnknown * owner)
  : owner(owner), refCnt(1), manager(0), window(0), tracker(NULL), native(NULL), cooperativeFlags(0) {
  if (this->owner != NULL) this->owner->AddRef();
@@ -977,15 +902,8 @@ CInputDevice::CInputDevice(IUnknown * owner)
  _InterlockedIncrement(&g_inputObjectCount);
 }
 
-// Address: 0x001637B0
-// Status: matching
-// Symbol: ?push_back@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@QAEXABQAUIUnknown@@@Z
-
 // Address: 0x00163820
-// Status: matching
-// Enumeration callback: creates the device-object wrapper and retains successful objects.
-// `kept`, the pointer push_back takes by reference, is declared after `hr`: VC7 then gives it the stack slot
-// of the new-expression temporary, as the original does.
+// Enumeration callback: creates a wrapper for the device object and keeps it on success
 BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevice * device) {
  HRESULT hr;
  CDeviceObject * wrapper = new CDeviceObject(NULL);
@@ -1000,8 +918,7 @@ BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevi
 }
 
 // Address: 0x001638D0
-// Status: matching
-// Initializes the native device and its wrapped controls. Errors after AddRef release native.
+// Initializes the native device and its controls. Errors after AddRef release native.
 HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectInputDevice8 * device) {
  if (this->manager != 0) return CO_E_ALREADYINITIALIZED;
  DIDeviceInstance * instance = &this->info.instance;
@@ -1032,7 +949,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
      property.diph.dwHeaderSize = sizeof(property.diph);
      property.diph.dwHow = 0;
      property.diph.dwObj = 0;
-     property.dwData = 0;   // port: 2500, a quarter of each axis; the host has the sticks' dead zone (StickDeadZone, host/input.cpp)
+     property.dwData = 0;   // 2500 (a quarter) on the Xbox, the host has its own dead zone (StickDeadZone, host/input.cpp)
      device->vtbl->SetProperty(device, (const void *)5, &property);
      device->vtbl->EnumObjects(device, (LPDIENUMDEVICEOBJECTSCALLBACK)AddDeviceObject, this, 0);
      hr = device->vtbl->Acquire(device);
@@ -1055,8 +972,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
 }
 
 // Address: 0x00163B00
-// Status: matching
-// Adds an effect slot, retaining a nonnull interface.
+// Adds an effect slot, with a reference if not NULL
 HRESULT __stdcall CInputDevice::AddEffect(IUnknown * object) {
  if (this->native != NULL) {
   if (object != NULL) object->AddRef();
@@ -1067,7 +983,6 @@ HRESULT __stdcall CInputDevice::AddEffect(IUnknown * object) {
 }
 
 // Address: 0x00163B40
-// Status: matching
 HRESULT __stdcall CInputDevice::AddObject(DeviceObjectView * object) {
  if (this->native != NULL) {
   if (object != NULL) {
@@ -1080,8 +995,6 @@ HRESULT __stdcall CInputDevice::AddObject(DeviceObjectView * object) {
  return CO_E_NOTINITIALIZED;
 }
 
-// Defined behind its first user: QueryInterface waits a pass for it and comes out behind the vector's size(), as
-// in the image (Controller the same).
 static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }

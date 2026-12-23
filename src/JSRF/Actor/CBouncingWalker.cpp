@@ -1,8 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/CBouncingWalker.cpp
-Object 0x000D62C0-0x000D7CEA: the sound helper of the owner and the mission
-object CBouncingWalker (vtable 0x001CE5F0, 0x2E0 bytes) that walks a list of
-points and bounces off the stage, derived from CPointWalker.
-*/
+/* CBouncingWalker: walks a list of points and bounces off the stage */
 
 #include <string.h>
 #include "CBouncingWalker.hpp"
@@ -16,9 +12,7 @@ extern D3DVECTOR g_bouncingBoxTops[4];
 extern D3DVECTOR g_bouncingFeet[4];
 extern WalkerParams g_bouncingParams;
 // Address: 0x000D62C0
-// Status: matching
-// Plays the sound of a kind (the ids 0x1B-0x22) at a position; -1 for any
-// other id.
+// Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl PlayKindSound(int id, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(9);
 	UINT kind;
@@ -54,7 +48,6 @@ int __cdecl PlayKindSound(int id, D3DVECTOR * position) {
 }
 
 // Address: 0x000D6350
-// Status: matching
 CBouncingWalker::CBouncingWalker(CFlock * owner) {
 	BouncingWalkerFile * file = (BouncingWalkerFile *)FileGet(eFILETYPE_ENEMY, 9, 0, 0);
 	this->models = file->models;
@@ -92,7 +85,6 @@ CBouncingWalker::CBouncingWalker(CFlock * owner) {
 }
 
 // Address: 0x000D6530
-// Status: matching
 CBouncingWalker::~CBouncingWalker() {
 	for (int i = 0; i < 4; i++) {
 		this->owner->StopSoundHandle(&this->sounds[i]);
@@ -120,10 +112,8 @@ CBouncingWalker::~CBouncingWalker() {
 }
 
 // Address: 0x000D6640
-// Status: matching
-// Slot 2: draws the model (pass 3) with its tag, or takes the place of the
-// model in view space (pass 2); the passes 15 and 16 draw the extra model
-// while the model is shown.
+// Slot 2: draws the model and its tag (pass 3) and the extra model (15 and 16), or takes the model's view-space
+// position (pass 2)
 void CBouncingWalker::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -175,8 +165,7 @@ void CBouncingWalker::Draw(unsigned phase) {
 }
 
 // Address: 0x000D6830
-// Status: matching
-// Slot 3: as slot 2 without the tag.
+// Slot 3: like slot 2 without the tag
 void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -213,8 +202,7 @@ void CBouncingWalker::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000D6980
-// Status: matching
-// Puts the object on its first point, still, and clears the sounds.
+// Stands still on its first point and clears the sounds
 void CBouncingWalker::State0() {
 	CPointWalker::State0();
 	this->owner->angles.z = 0;
@@ -230,13 +218,6 @@ void CBouncingWalker::State0() {
 }
 
 // Address: 0x000D6A00
-// Status: matching
-// The parameters are cast in place, not held in a local: with a local
-// pointer the allocator reuses eax for the limit and takes ecx for
-// &position4, so the helper object is loaded after the address; cast in
-// place the limit goes to ecx, the address to edx and the helper object is
-// loaded between the pushes as in the original. count <= 2 (not < 3) gives
-// the shared constant 2 in eax.
 void CBouncingWalker::State1() {
 	if (!g_frame) return;
 	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->position4, this->params->goneDistance)) {
@@ -255,8 +236,7 @@ void CBouncingWalker::State1() {
 }
 
 // Address: 0x000D6A70
-// Status: matching
-// State 4: slides on for a while, slower every frame.
+// Slides on for a while, slower every frame
 void CBouncingWalker::State4() {
 	if (g_frame) this->counter++;
 	if (this->counter < 0x78) {
@@ -274,7 +254,6 @@ void CBouncingWalker::State4() {
 }
 
 // Address: 0x000D6AE0
-// Status: matching
 void CBouncingWalker::State6() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -289,7 +268,6 @@ void CBouncingWalker::State6() {
 }
 
 // Address: 0x000D6B50
-// Status: matching
 void CBouncingWalker::State7() {
 	if (!g_frame) return;
 	this->counter++;
@@ -302,7 +280,6 @@ void CBouncingWalker::State7() {
 }
 
 // Address: 0x000D6B90
-// Status: matching
 void CBouncingWalker::State8() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
@@ -324,8 +301,7 @@ void CBouncingWalker::State8() {
 }
 
 // Address: 0x000D6C50
-// Status: matching
-// State 9: the object is done.
+// Done
 void CBouncingWalker::State9() {
 	CFlock * owner = this->owner;
 	if (owner != NULL) {
@@ -335,10 +311,8 @@ void CBouncingWalker::State9() {
 }
 
 // Address: 0x000D6C70
-// Status: matching
-// Slot 8's collision part: queues the boxes below the object (four queries,
-// emptied while it stands still) and, unless it is a shell, the sphere and
-// the collision object.
+// Queues the four boxes below the object (cleared while it stands still) and, unless it's a shell, the sphere and the
+// collision object
 void CBouncingWalker::QueueFootQueries() {
 	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f) {
 		for (int i = 0; i < 4; i++) {
@@ -363,20 +337,9 @@ void CBouncingWalker::QueueFootQueries() {
 }
 
 // Address: 0x000D6D80
-// Status: matching
-// FindHitWithFlags is an CPointWalker member that ignores this (the original
-// passes this in ecx, as does its other caller 0x000E8A98). In the tails that level a pair of corners the half is
-// computed before the middle: VC7 loads the operand of an add that the source mentions later first, so the half must be
-// mentioned first to give the original's fld st(1); fadd st(1) (see docs/compiler.md).
-// Notes: the found record is copied into a typed local before vSum (the
-// original keeps it in edi across the call); the direction is cleared with memset, which keeps the zero register
-// inside the branch (three 0.0f stores share it with the later store of 0).
-// Slot 8's move: settles the four corners below the object on the floor that
-// the queries of QueueFootQueries found (each corner keeps its own fall speed at
-// 0xA8 while it is in the air), plays the effect and the sound of a corner
-// that touches, levels the pairs of corners against each other, pushes the
-// object out along the longest of the contact normals, and turns it to the
-// slope of the corners.
+// Settles the four corners on the floor found by QueueFootQueries (each airborne corner has its own fall speed at
+// 0xA8) and plays the effect and sound of a corner that touches. Then levels the corner pairs, pushes the object out
+// along the longest contact normal and turns it to the slope.
 void CBouncingWalker::SettleOnFloor() {
 	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f && !(this->owner->flags & 0x1000000)) {
 		return;
@@ -433,7 +396,7 @@ void CBouncingWalker::SettleOnFloor() {
 						}
 					}
 					if (!g_frame) {
-						// the corner's sound is asked for and moved once a frame
+						// the corner's sound updates once a frame
 					} else if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->PlaySoundAt(this->sounds[i], at);
 					} else {
@@ -588,7 +551,7 @@ void CBouncingWalker::SettleOnFloor() {
 	if (vNormalizedEx(direction, direction) <= 0.0f) {
 		memset(direction, 0, sizeof(*direction));
 	}
-	// the fall of a frame at this tick's rate
+	// fall per frame
 	this->owner->verticalSpeed = (this->position.y - this->owner->position.y) / g_step;
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
@@ -608,9 +571,7 @@ void CBouncingWalker::SettleOnFloor() {
 	this->owner->angles.z = -ATan(axis.y, axis.x);
 }
 
-// A state of the objects that walk: keeps the object on the line to the
-// player, pushing it along that line with the speed of slot 12 of the object.
-// Folded into the identical method of CPaintWalker_MAYBE (0x000E90A0).
+// Turns toward the player and walks at them
 void CBouncingWalker::WalkToPlayer() {
 	float distance;
 	D3DVECTOR toPlayer;
@@ -628,16 +589,10 @@ void CBouncingWalker::WalkToPlayer() {
 }
 
 // Address: 0x000D7540
-// Status: matching
-// Symbol: ?IsOnRoute@CBouncingWalker@@QAEHH@Z
-// Defect of the original: the neighbour before the nearest point is `i - 1` (the loop
-// counter, the count after the search) where `nearest - 1` was meant; the original
-// computes lea eax, [edi - 1] from the counter. One segment local serves both neighbours
-// (the frame is 0x50 bytes); the first dot product is its own local (reusing best swaps
-// the slots of best and nearest); the limit FAbs(dot) is taken before FAbs(along).
-// Whether the object is on the route (within the reach of the segments around
-// the point nearest to the player); otherwise it picks the neighbour that the
-// player is more in line with and stores it as the next index (0x3C).
+// Whether the player is within reach of the route segments around the point nearest to them. If not and updateIndex
+// is set, picks the next index from the segment that lines up best with its direction.
+//
+// Original bug, kept: `before` should be nearest - 1, but i - 1 is always the last point.
 BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 	UINT nearest = 0;
 	D3DVECTOR * player = &g_missionPlayer->playerPosition;
@@ -692,9 +647,6 @@ BOOL CBouncingWalker::IsOnRoute(BOOL updateIndex) {
 }
 
 // Address: 0x000D7720
-// Status: matching
-// Makes the object for a mission object and hands the object its sound
-// callback.
 void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	CBouncingWalker * machine = new CBouncingWalker(object);
 	machine->owner = object;
@@ -706,9 +658,4 @@ void __cdecl MakeWalker(CFlock * object, MissionRecord * record) {
 	object->m_ActFlag = (eACTFLAG)0x4010;
 	object->callback = PlayKindSound;
 }
-
-
-// Address: 0x000D77B0
-// Status: matching
-// CBouncingWalker::`scalar_deleting_destructor', generated with the vtable.
 

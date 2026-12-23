@@ -1,11 +1,9 @@
-// The custom music's cache, shared by the launcher (launch/launcher.cpp), which encodes the songs, and the game
-// (host/music.cpp), which plays what is encoded: each song in mods/music (.mp3, .flac, .wav, in folders too) is
-// decoded, brought to 44.1 kHz stereo and written as a 16-bit WAV into mods/music/.cache, which the game's ADX
-// player plays as it does its ADX songs (CRI's library reads WAV: ADXB_DecodeHeaderWav, src/CRI/adx_bwav.c). Not ADX:
-// its 4-bit ADPCM, at the level of a modern master with a strong low end, leaves a buzz of noise under the bass hardly
-// below the music's treble. A cache file's name is a hash of the song's path, size and time and of the encoder's version, so
-// a changed song or encoder makes a new one. The encoder and the decoders' code are compiled only where
-// MUSICCACHE_ENCODER is defined (the launcher), in the one unit that includes this.
+// The custom music cache. The launcher (launch/launcher.cpp) encodes each song in mods/music (.mp3, .flac, .wav,
+// subfolders too) to a 44.1 kHz stereo 16-bit WAV in mods/music/.cache, which the game (host/music.cpp) plays through
+// CRI's library. Don't use ADX: its 4-bit ADPCM adds audible noise to loud songs with strong bass.
+//
+// A cache file's name is a hash of the song's path, size and time and ENCODER_VERSION. The encoder is compiled only
+// where MUSICCACHE_ENCODER is defined (the launcher).
 #pragma once
 #include <windows.h>
 #include <stdio.h>
@@ -33,14 +31,12 @@ namespace musiccache {
 
 namespace fs = std::filesystem;
 
-// Part of every cache file's name: a changed encoder changes it, and the songs are encoded again
+// Change it with the encoder, to encode all songs again
 const unsigned long long ENCODER_VERSION = 5 * 0xA24BAED4963EE407ull;
 
 #ifdef MUSICCACHE_ENCODER
 
-// ---- reading a song as 44.1 kHz stereo
-
-// Any of the three formats, read in pieces as stereo floats at the file's own rate.
+// Any of the three formats, read as stereo floats at the file's own rate
 struct Source {
 	drwav wav;
 	drflac * flac = nullptr;
@@ -69,14 +65,14 @@ struct Source {
 		if (kind == 3) drmp3_uninit(&mp3);
 		kind = 0;
 	}
-	// the song's length in frames at its own rate, or 0 when the file does not say
+	// in frames at the file's rate, or 0 if it doesn't say
 	unsigned long long Length() {
 		if (kind == 1) return wav.totalPCMFrameCount;
 		if (kind == 2) return flac->totalPCMFrameCount;
 		if (kind == 3) return drmp3_get_pcm_frame_count(&mp3);
 		return 0;
 	}
-	// up to n frames as left, right pairs; the number read
+	// reads up to n left, right pairs and returns the number read
 	size_t Read(float * out, size_t n) {
 		raw.resize(n * channels);
 		size_t got = 0;
@@ -91,8 +87,8 @@ struct Source {
 	}
 };
 
-// A windowed sinc resampler (Kaiser, 32 taps a side, a table of 512 phases, linear between them), in a stream: each
-// output sample is made from the input around it. Down, the sinc's cutoff is the new Nyquist's.
+// Streaming windowed-sinc resampler: Kaiser window, 32 taps a side, 512 phases, linear between them. When
+// downsampling, the cutoff is the new Nyquist frequency.
 const int HALF = 32, PHASES = 512;
 double Bessel0(double x) {
 	double sum = 1, term = 1;
@@ -105,7 +101,7 @@ double Bessel0(double x) {
 struct Resampler {
 	double step;                    // input samples per output sample
 	std::vector<float> table;       // (PHASES + 1) * 2 * HALF
-	std::vector<float> in;          // the input from the sample `base` on, two floats a frame
+	std::vector<float> in;          // from sample `base` on, two floats a frame
 	long long base = 0, produced = 0, fed = 0;
 	bool ended = false;
 
@@ -117,7 +113,7 @@ struct Resampler {
 		for (int p = 0; p <= PHASES; p++) {
 			double frac = (double)p / PHASES;
 			for (int k = 0; k < 2 * HALF; k++) {
-				double x = (k - HALF + 1) - frac;   // distance of the tap from the output's position
+				double x = (k - HALF + 1) - frac;   // distance from the tap to the output position
 				double w = 0;
 				if (fabs(x) < HALF) {
 					double r = x / HALF;
@@ -126,8 +122,7 @@ struct Resampler {
 				double s = fabs(x) < 1e-9 ? cut : sin(3.14159265358979 * x * cut) / (3.14159265358979 * x);
 				table[p * 2 * HALF + k] = (float)(s * w);
 			}
-			// each phase passes a constant as it is: a phase that summed to more than one made the output louder by
-			// where it fell between the input's samples
+			// normalize each phase, or the volume varies with the phase
 			double sum = 0;
 			for (int k = 0; k < 2 * HALF; k++) sum += table[p * 2 * HALF + k];
 			for (int k = 0; k < 2 * HALF; k++) table[p * 2 * HALF + k] = (float)(table[p * 2 * HALF + k] / sum);
@@ -137,7 +132,7 @@ struct Resampler {
 		in.insert(in.end(), frames, frames + 2 * n);
 		fed += (long long)n;
 	}
-	// output samples made from what is fed; at the end the input is taken as followed by silence
+	// at the end, the input is followed by silence
 	size_t Make(float * out, size_t max) {
 		size_t made = 0;
 		while (made < max) {
@@ -173,10 +168,8 @@ struct Resampler {
 	}
 };
 
-// ---- writing the WAV
-
-// 16-bit stereo PCM at 44.1 kHz, from floats, with triangular dither (a source of more bits keeps its quiet detail as
-// noise rather than as distortion); the dither's generator is fixed, so a song's file is the same every time
+// 16-bit stereo PCM at 44.1 kHz with triangular dither. The dither is seeded the same each time, so a song's file is
+// always the same.
 struct Writer {
 	static constexpr float CEILING = 32766.0f / 32768.0f;   // the highest peak, with room for the dither
 	FILE * file = nullptr;
@@ -209,12 +202,10 @@ struct Writer {
 	}
 };
 
-// Writes the WAV of a source to dest; false when it can't be read or is empty. Progress, when given, is added the
-// source's frames as they are read.
+// False if the source can't be read or is empty. Adds the source's frames to progress as they're read.
 bool Encode(const fs::path & path, const fs::path & dest, std::atomic<long long> * progress = nullptr) {
-	// The song is read twice: first for its highest peak at 44.1 kHz, then written turned down by as much as keeps that
-	// peak within 16 bits. A master at full scale has peaks between its samples that a change of rate brings out, a
-	// percent or two over; cut off, they buzz along with the bass.
+	// Two passes: find the peak at 44.1 kHz, then write with the volume lowered to fit it. Resampling a full-scale
+	// master overshoots by a percent or two, and clipping that is audible.
 	float peak = 0;
 	long long total = 0;
 	FILE * file = nullptr;
@@ -248,7 +239,7 @@ bool Encode(const fs::path & path, const fs::path & dest, std::atomic<long long>
 		for (;;) {
 			size_t got = source.Read(frames.data(), CHUNK);
 			if (got == 0) break;
-			if (progress) *progress += (long long)((read + (long long)got) / 2 - read / 2) ;   // half the length a pass
+			if (progress) *progress += (long long)((read + (long long)got) / 2 - read / 2) ;   // each pass counts as half
 			read += (long long)got;
 			if (!resample) {
 				take(frames.data(), got);
@@ -289,15 +280,14 @@ unsigned long long Hash(const std::wstring & s) {
 	return h;
 }
 
-// A path as the cache's names take it: letters in lower case, as Windows' paths are the same in either
+// For the cache's names, since Windows paths ignore case
 std::wstring Lower(std::wstring s) {
 	for (auto & c : s) c = (wchar_t)towlower(c);
 	return s;
 }
 
-// mods/music in the folder given (the executable's); JSRF_CUSTOM names another mods folder (a test's own songs).
-// Up to 0.9.10 it was custom/music: what is there is moved, once, song by song, as an update has made mods/music by
-// then.
+// mods/music next to the executable. JSRF_CUSTOM names another mods folder, for tests. Songs in custom/music, the
+// folder's name up to 0.9.10, are moved over.
 fs::path Folder(const fs::path & beside) {
 	wchar_t own[MAX_PATH];
 	if (GetEnvironmentVariableW(L"JSRF_CUSTOM", own, MAX_PATH)) return fs::path(own) / L"music";
@@ -309,19 +299,18 @@ fs::path Folder(const fs::path & beside) {
 		for (auto & entry : fs::directory_iterator(old / L"music", error)) entries.push_back(entry.path());
 		for (auto & entry : entries)
 			if (!fs::exists(music / entry.filename(), error)) fs::rename(entry, music / entry.filename(), error);
-		fs::remove(old / L"music", error);   // (when nothing is left in them)
+		fs::remove(old / L"music", error);   // only if empty
 		fs::remove(old, error);
 	}
 	return music;
 }
 
 struct SongFile {
-	fs::path source, cached;   // the song, and its file in the cache
+	fs::path source, cached;   // the song and its cache file
 	std::string title;      // the song's name without its extension
 };
 
-// The songs in a custom music folder, in order, each with its cache file's path. Listed is false when the folder could
-// not be read whole.
+// In order, each with its cache file's path. listed is false if the folder couldn't be read completely.
 std::vector<SongFile> List(const fs::path & folder, bool * listed) {
 	std::vector<SongFile> songs;
 	std::error_code ec;
@@ -351,15 +340,13 @@ std::vector<SongFile> List(const fs::path & folder, bool * listed) {
 	return songs;
 }
 
-// Whether a song's cache file is there
 bool Ready(const SongFile & song) {
 	std::error_code e;
 	return fs::exists(song.cached, e);
 }
 
 #ifdef MUSICCACHE_ENCODER
-// Encodes a song into the cache: into a temporary file of this process's own, then put in place, so two launchers open
-// at once do not write into one file.
+// Encodes a song through a temporary file named by process, so two launchers can run at once
 bool Prepare(const SongFile & song, std::atomic<long long> * progress = nullptr) {
 	std::error_code e;
 	fs::create_directories(song.cached.parent_path(), e);
@@ -371,11 +358,11 @@ bool Prepare(const SongFile & song, std::atomic<long long> * progress = nullptr)
 		return false;
 	}
 	fs::rename(temp, song.cached, e);
-	if (e) fs::remove(temp, e);   // another launcher's file got there first (and may be playing)
+	if (e) fs::remove(temp, e);   // another launcher finished first, and the file may be playing
 	return true;
 }
 
-// A song's length in frames at its own rate, for a progress bar (0 when it can't be read)
+// In frames at the song's rate, for a progress bar. 0 if it can't be read.
 unsigned long long Length(const SongFile & song) {
 	Source source;
 	if (!source.Open(song.source)) return 0;
@@ -384,9 +371,8 @@ unsigned long long Length(const SongFile & song) {
 	return n;
 }
 
-// Removes from the cache what no song in the list has: songs gone or changed, or encoded by an older encoder. A
-// temporary file is a song another launcher is encoding, or one left when a launcher was closed: only one a day old
-// goes. Nothing goes when the folder could not be listed whole, since which songs are there is not known.
+// Deletes cache files of songs that are gone, changed or encoded by an older encoder. Temporary files stay for a day,
+// since another launcher may be writing them.
 void Clean(const fs::path & folder, const std::vector<SongFile> & songs, bool listed) {
 	if (!listed) return;
 	std::error_code ec;

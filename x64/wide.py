@@ -1,13 +1,13 @@
-"""The game's pointers kept in 32-bit integers, declared as the pointers they are, for the files that are Jet2's: each
-(old, new) must occur exactly once in the file as build.py's other changes leave it (x64/edits.py,
-x64/ptr32_fixes.py). A file of src/ is changed there. tools/widecheck.py counts what is left."""
+"""Turns pointers the game keeps in 32-bit integers into real pointers. Each (old, new) must match exactly once after
+x64/edits.py and x64/ptr32_fixes.py. Files in src/ are changed directly. tools/widecheck.py counts what is left.
+"""
 
 WIDE = {
-    # closing the gap in an array of pointers moved four bytes per slot
+    # moved four bytes per slot
     'JSRF/Sound/TrtSoundXbox.cpp': [
         ('(this->wavInfoArrCount - i) * 4 - 4);', '(this->wavInfoArrCount - i - 1) * sizeof(*slot));'),
     ],
-    # SetModelColour walked the Progress meshes through a ModelNode laid over them (a hard-coded 4-byte layout)
+    # SetModelColour used its own 4-byte layout of Progress meshes
     'JSRF/Player/PlayerHelpers.hpp': [
         ('\tvoid *    texFile;',
          '\tUINT      texFile;'),
@@ -17,8 +17,7 @@ WIDE = {
     'MUSASHI/InputEntryPoints.cpp': [
         ('CreateInputWrapperManager(DWORD instance, DWORD version,',
          'CreateInputWrapperManager(void * instance, DWORD version,'),
-        # the pads' data format says its own size, 0x18 with a 32-bit rgodf: with a whole pointer the struct is 0x20,
-        # and CGamepad::StoreDataFormat refused the 0x18 (E_INVALIDARG), so the pad was never made and no input came
+        # the struct is 0x20 bytes with a native pointer. With 0x18, StoreDataFormat fails and there is no pad input.
         ('const DIDataFormat g_joystickDataFormat = { 0x18,',
          'const DIDataFormat g_joystickDataFormat = { sizeof(DIDataFormat),'),
     ],
@@ -44,7 +43,7 @@ WIDE = {
     ],
     'JSRF/Files/CResourceManager.hpp': [
         ('union OffPtr {\n\tvoid * p;\n\tUINT   o;\n};',
-         'struct OffPtr {   // the 64-bit build has no offset to read: the file records are built (WideFiles.hpp)\n\tvoid * p;\n};'),
+         'struct OffPtr {   // built from the file (WideFiles.hpp)\n\tvoid * p;\n};'),
     ],
     'MUSASHI/CGamepad.cpp': [
         ('this->instance.guidInstance.Data1 = (DWORD)this->manager;',
@@ -54,7 +53,7 @@ WIDE = {
     ],
     'MUSASHI/CGamepad.hpp': [
         ('struct GamepadId {\n\tvoid * manager;\n\tWORD  index;       // the port plus one\n\tWORD  unused;\n\tDWORD pad_0x08[2];\n};',
-         '#include <stddef.h>\nstruct GamepadId {   // laid over a GUID: Data1, Data2 (the index), Data3, Data4 (the manager: the whole address)\n\tDWORD pad_0x00;\n\tWORD  index;       // the port plus one\n\tWORD  unused;\n\tvoid * manager;    // 0x08\n};\nstatic_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) == 8, "GamepadId: the layout of the GUID it is laid over");'),
+         '#include <stddef.h>\nstruct GamepadId {   // overlays a GUID: Data1, Data2 (index), Data3, Data4 (manager)\n\tDWORD pad_0x00;\n\tWORD  index;       // the port plus one\n\tWORD  unused;\n\tvoid * manager;    // 0x08\n};\nstatic_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) == 8, "GamepadId: the layout of the GUID it is laid over");'),
         ('OpenWithId(DWORD hinst, DWORD version,',
          'OpenWithId(void * hinst, DWORD version,'),
     ],
@@ -80,7 +79,7 @@ WIDE = {
         ('Uint32 mfci_get_adr_size(const char *name, Uint32 *size)\n{\n\tchar *endp;\n\tUint32 addr;\n',
          'size_t mfci_get_adr_size(const char *name, Uint32 *size)\n{\n\tchar *endp;\n\tsize_t addr;\n'),
         ('\taddr = strtoul(name, &endp, 16);\n',
-         "\taddr = 0;   // strtoul reads 32 bits: the digits, as many as there are (16 for a 64-bit address), are read here\n\tfor (endp = (char *)name; (*endp >= '0' && *endp <= '9') || ((*endp | 0x20) >= 'a' && (*endp | 0x20) <= 'f'); endp++)\n\t\taddr = addr * 16 + (*endp <= '9' ? *endp - '0' : (*endp | 0x20) - 'a' + 10);\n"),
+         "\taddr = 0;   // strtoul only reads 32 bits\n\tfor (endp = (char *)name; (*endp >= '0' && *endp <= '9') || ((*endp | 0x20) >= 'a' && (*endp | 0x20) <= 'f'); endp++)\n\t\taddr = addr * 16 + (*endp <= '9' ? *endp - '0' : (*endp | 0x20) - 'a' + 10);\n"),
         ('\tSint32 base;\n\tif (h == 0) {',
          '\tsize_t base;\n\tif (h == 0) {'),
     ],
@@ -216,13 +215,13 @@ WIDE = {
     ],
     'JSRF/Stage/CSysColiManager.cpp': [
         ('void CSysColiManager::RelocateTree(CollisionTreeNode * node, int offset) {',
-         '#if 0   // the old relocation: the 64-bit build builds the tree (WideStage.cpp)\nvoid CSysColiManager::RelocateTree(CollisionTreeNode * node, int offset) {'),
+         '#if 0   // see WideStage.cpp\nvoid CSysColiManager::RelocateTree(CollisionTreeNode * node, int offset) {'),
         ('}\n\n// Address: 0x000197E0',
          '}\n#endif\n\n// Address: 0x000197E0'),
     ],
     'JSRF/Actor/HoverMember_MAYBE.hpp': [
         ('struct HoverRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct HoverRecords {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct HoverRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
     ],
     'JSRF/Event/PlayerCameraModes.hpp': [
         ('\tint          sections;     // 0x08, arguments of g_routeSectionManager.AddSectionRegion\n',
@@ -245,7 +244,7 @@ WIDE = {
         ('StartAlertableThread(void * extra, AlertCallback callback, DWORD param, DWORD flags, IUnknown * * out, IUnknown * outer);', 'StartAlertableThread(void * extra, AlertCallback callback, void * param, DWORD flags, IUnknown * * out, IUnknown * outer);'),
     ],
     'JSRF/Graffiti/GraffitiMenuPictures.cpp': [
-        # (one line each: src/'s copy of this file has Windows' line ends, Jet2's has not)
+        # one line each, since src/'s copy has CRLF line ends
         ('void CGraffitiMenu::CopyFilePicture(int index) {', '// FileManager::markTexFile, the file whose address getMarkTex returns\nstruct MarkTexView { void * file; };\nvoid CGraffitiMenu::CopyFilePicture(int index) {'),
         ('\tDWORD ** file = (DWORD **)FileGet(eFILETYPE_MARKTEX, 0, 0, 0);', '\tMarkTexView * file = (MarkTexView *)FileGet(eFILETYPE_MARKTEX, 0, 0, 0);'),
         ('(BYTE *)*file + 0x12', '(BYTE *)file->file + 0x12'),
@@ -289,18 +288,18 @@ WIDE = {
     ],
     'JSRF/Mission/CObjectiveTarget.hpp': [
         ('struct ObjectiveGroupRecord {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct ObjectiveGroupRecord {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct ObjectiveGroupRecord {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
         ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;'),
     ],
     'JSRF/Actor/CPathThrower_MAYBE.hpp': [
         ('struct PathRecords {\n\tBYTE             pad_0x00[0x0C];\n',
-         'struct PathRecords {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct PathRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
         ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;'),
         ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
     ],
     'JSRF/Stage/CPlacedModel.hpp': [
         ('struct PlacementList {\n\tBYTE                    pad_0x00[0x0C];\n',
-         'struct PlacementList {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct PlacementList {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
         ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;'),
         ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
     ],
@@ -312,7 +311,7 @@ WIDE = {
     ],
     'JSRF/Graffiti/CSprayMember.hpp': [
         ('struct SprayMemberRecords {\n\tBYTE     pad_0x00[0x0C];\n',
-         'struct SprayMemberRecords {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct SprayMemberRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
         ('BYTE           pad_0x04[0x14];', 'UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;'),
         ('BYTE           pad_0x1C[4];', 'UINT animationCount;'),
     ],
@@ -322,7 +321,7 @@ WIDE = {
     ],
     'JSRF/Graffiti/CTagTarget.hpp': [
         ('struct TagTargetRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct TagTargetRecords {\n\tUINT kind_; int testIndex_; void * region_;   // the first words of the MissionRecord (MissionObjectManager.hpp) this is a view of\n'),
+         'struct TagTargetRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
         ('BYTE           pad_0x04[0x14];', 'UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;'),
         ('BYTE           pad_0x1C[4];', 'UINT animationCount;'),
     ],
@@ -336,7 +335,7 @@ WIDE = {
     ],
     'JSRF/Effect/CMotionTrail.hpp': [
         ('\tBYTE   pad_0x00[0x64];',
-         '\tvoid * pad_0x00[25];   // the twenty-sixth of the animations'),
+         '\tvoid * pad_0x00[25];   // the 26th animation'),
         ('BYTE                pad_0x04[0x0C];', 'UINT modelCount; void * modelData; UINT modelDataCount;'),
         ('BYTE                pad_0x14[4];', 'UINT textureCount;'),
     ],
@@ -382,7 +381,7 @@ WIDE = {
          'memset(&this->file27File, 0, (BYTE *)&this->file27Index + sizeof(this->file27Index) - (BYTE *)&this->file27File);'),
         ('memset(&this->file28File, 0, 3 * sizeof(DWORD));',
          'memset(&this->file28File, 0, (BYTE *)&this->file28Index + sizeof(this->file28Index) - (BYTE *)&this->file28File);'),
-        ('#include "../Event/ActSequence.hpp"\n', '#include "../Event/ActSequence.hpp"\n#include "../Menu/CTitleScreen.hpp"\n#include "../Mission/CProgressObject.hpp"\n#include "../Menu/CUncoveredPauseMenu.hpp"\n#include "../Actor/CAimingWalker.hpp"\n#include "../Actor/CBounceMachine.hpp"\n#include "../Actor/CBouncingWalker.hpp"\n#include "../Effect/CEffectBody.hpp"\n#include "../Effect/CMotionTrail.hpp"\n#include "../Event/EventPlayerTypes.hpp"\n#include "../Stage/CGlowProp_MAYBE.hpp"\n#include "../Player/CManikin.hpp"\n#include "../Mission/CObjectiveTarget.hpp"\n#include "../Actor/CPathThrower_MAYBE.hpp"\n#include "../Player/PlayerSnapshot.hpp"\n#include "../Stage/CPlacedModel.hpp"\n#include "../Player/RailModel.hpp"\n#include "../Actor/CStopWalker_MAYBE.hpp"\n#include "../Graffiti/CSprayMember.hpp"\n#include "../Graffiti/CSprayer.hpp"\n#include "../Graffiti/CTagTarget.hpp"\n#include "../Actor/CTagWalker_MAYBE.hpp"\n#include "../Actor/CThrowingWalker.hpp"\n\n// The structures laid over what FileGet returns mirror the members they stand on, one for one: a run of\n// FileManager\'s members (MIRROR_RUN) or a PeopleRecord (MIRROR_RECORD), whatever the size of a pointer.\n#include <stddef.h>\n#define MIRROR_RUN(View, vm, first, member) static_assert(offsetof(View, vm) == offsetof(FileManager, member) - offsetof(FileManager, first), #View "::" #vm " is not FileManager::" #member)\n#define MIRROR_RECORD(View, vm, rm) static_assert(offsetof(View, vm) == offsetof(PeopleRecord, rm), #View "::" #vm " is not PeopleRecord::" #rm)\n// getTitle kind 0: titleModels to titleBinB\nMIRROR_RUN(TitleFile, sprites, titleModels, titleModels);\nMIRROR_RUN(TitleFile, modelCount, titleModels, titleModelCount);\nMIRROR_RUN(TitleFile, binA, titleModels, titleBinA);\nMIRROR_RUN(TitleFile, binACount, titleModels, titleBinACount);\nMIRROR_RUN(TitleFile, textures, titleModels, titleTextures);\nMIRROR_RUN(TitleFile, textureCount, titleModels, titleTextureCount);\nMIRROR_RUN(TitleFile, animation, titleModels, titleBinB);\n// getProgress: progressObjects[3] and progressTable\nMIRROR_RUN(ProgressFile, sprite0, progressObjects, progressObjects[0]);\nMIRROR_RUN(ProgressFile, sprite1, progressObjects, progressObjects[1]);\nMIRROR_RUN(ProgressFile, sprite2_MAYBE, progressObjects, progressObjects[2]);\nMIRROR_RUN(ProgressFile, frames, progressObjects, progressTable);\n// getTitle kind 1 (playdemo) and getEnding kind 1 (ending, from count): the demo file\nMIRROR_RUN(DemoFile, count, playdemo.count, playdemo.count);\nMIRROR_RUN(DemoFile, missionCode, playdemo.count, playdemo.chapterAndMission);\nMIRROR_RUN(DemoFile, charIds, playdemo.count, playdemo.charId0);\nMIRROR_RUN(DemoFile, entries, playdemo.count, playdemo.entries);\nMIRROR_RUN(DemoFile, count, ending.count, ending.count);\nMIRROR_RUN(DemoFile, missionCode, ending.count, ending.chapterAndMission);\nMIRROR_RUN(DemoFile, charIds, ending.count, ending.charIds);\nMIRROR_RUN(DemoFile, entries, ending.count, ending.entries);\n// getEnemy and getPeople: a record of the table, and the structures the callers read it as\nMIRROR_RECORD(AimingWalkerFile, models, models);\nMIRROR_RECORD(AimingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(AimingWalkerFile, modelData, modelData);\nMIRROR_RECORD(AimingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(AimingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(AimingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(AimingWalkerFile, animations, animations);\nMIRROR_RECORD(BounceEnemyFile, models, models);\nMIRROR_RECORD(BounceEnemyFile, modelCount, modelCount);\nMIRROR_RECORD(BounceEnemyFile, modelData, modelData);\nMIRROR_RECORD(BounceEnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(BounceEnemyFile, textureKeys, textureKeys);\nMIRROR_RECORD(BounceEnemyFile, textureCount, textureCount);\nMIRROR_RECORD(BounceEnemyFile, animations, animations);\nMIRROR_RECORD(BouncingWalkerFile, models, models);\nMIRROR_RECORD(BouncingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(BouncingWalkerFile, modelData, modelData);\nMIRROR_RECORD(BouncingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(BouncingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(BouncingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(BouncingWalkerFile, animations, animations);\nMIRROR_RECORD(BouncingWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(BouncingWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EffectBodyFile, models, models);\nMIRROR_RECORD(EffectBodyFile, modelCount, modelCount);\nMIRROR_RECORD(EffectBodyFile, modelData, modelData);\nMIRROR_RECORD(EffectBodyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EffectBodyFile, textureKeys, textureKeys);\nMIRROR_RECORD(EffectBodyFile, textureCount, textureCount);\nMIRROR_RECORD(EffectBodyFile, animations, animations);\nMIRROR_RECORD(EffectBodyFile, animationCount, animationCount);\nMIRROR_RECORD(EffectBodyFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EventEnemyFile, objects, models);\nMIRROR_RECORD(EventEnemyFile, modelCount, modelCount);\nMIRROR_RECORD(EventEnemyFile, modelData, modelData);\nMIRROR_RECORD(EventEnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EventEnemyFile, textureKeys, textureKeys);\nMIRROR_RECORD(EventEnemyFile, textureCount, textureCount);\nMIRROR_RECORD(EventEnemyFile, list, animations);\nMIRROR_RECORD(GlowPropFile, models, models);\nMIRROR_RECORD(GlowPropFile, modelCount, modelCount);\nMIRROR_RECORD(GlowPropFile, modelData, modelData);\nMIRROR_RECORD(GlowPropFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(GlowPropFile, textureKeys, textureKeys);\nMIRROR_RECORD(GlowPropFile, textureCount, textureCount);\nMIRROR_RECORD(GlowPropFile, animations, animations);\nMIRROR_RECORD(ManikinFile, models, models);\nMIRROR_RECORD(ManikinFile, modelCount, modelCount);\nMIRROR_RECORD(ManikinFile, modelData, modelData);\nMIRROR_RECORD(ManikinFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ManikinFile, textureKeys, textureKeys);\nMIRROR_RECORD(ManikinFile, textureCount, textureCount);\nMIRROR_RECORD(ManikinFile, animations, animations);\nMIRROR_RECORD(ObjectiveFile, models, models);\nMIRROR_RECORD(ObjectiveFile, modelCount, modelCount);\nMIRROR_RECORD(ObjectiveFile, modelData, modelData);\nMIRROR_RECORD(ObjectiveFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ObjectiveFile, textureKeys, textureKeys);\nMIRROR_RECORD(ObjectiveFile, textureCount, textureCount);\nMIRROR_RECORD(ObjectiveFile, animations, animations);\nMIRROR_RECORD(PathThrowerFile, models, models);\nMIRROR_RECORD(PathThrowerFile, modelCount, modelCount);\nMIRROR_RECORD(PathThrowerFile, modelData, modelData);\nMIRROR_RECORD(PathThrowerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(PathThrowerFile, textureKeys, textureKeys);\nMIRROR_RECORD(PathThrowerFile, textureCount, textureCount);\nMIRROR_RECORD(PathThrowerFile, animation, animations);\nMIRROR_RECORD(PathThrowerFile, animationCount, animationCount);\nMIRROR_RECORD(PathThrowerFile, collision, extras_MAYBE);\nMIRROR_RECORD(PeopleFileHeader, objects, models);\nMIRROR_RECORD(PeopleFileHeader, modelCount, modelCount);\nMIRROR_RECORD(PeopleFileHeader, modelData, modelData);\nMIRROR_RECORD(PeopleFileHeader, modelDataCount, modelDataCount);\nMIRROR_RECORD(PeopleFileHeader, textureKeys, textureKeys);\nMIRROR_RECORD(PeopleFileHeader, textureCount, textureCount);\nMIRROR_RECORD(PeopleFileHeader, variantAnimations, animations);\nMIRROR_RECORD(PeopleFileHeader, animationCount, animationCount);\nMIRROR_RECORD(PeopleFileHeader, sharedAnimations, extras_MAYBE);\nMIRROR_RECORD(PlacedModelFile, models, models);\nMIRROR_RECORD(PlacedModelFile, modelCount, modelCount);\nMIRROR_RECORD(PlacedModelFile, modelData, modelData);\nMIRROR_RECORD(PlacedModelFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(PlacedModelFile, textureKeys, textureKeys);\nMIRROR_RECORD(PlacedModelFile, textureCount, textureCount);\nMIRROR_RECORD(PlacedModelFile, animations, animations);\nMIRROR_RECORD(PlacedModelFile, animationCount, animationCount);\nMIRROR_RECORD(PlacedModelFile, collisions, extras_MAYBE);\nMIRROR_RECORD(RailSliderFile, models, models);\nMIRROR_RECORD(RailSliderFile, modelCount, modelCount);\nMIRROR_RECORD(RailSliderFile, modelData, modelData);\nMIRROR_RECORD(RailSliderFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(RailSliderFile, textureKeys, textureKeys);\nMIRROR_RECORD(RailSliderFile, textureCount, textureCount);\nMIRROR_RECORD(RailSliderFile, animation, animations);\nMIRROR_RECORD(RouteFile, models, models);\nMIRROR_RECORD(RouteFile, modelCount, modelCount);\nMIRROR_RECORD(RouteFile, modelData, modelData);\nMIRROR_RECORD(RouteFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(RouteFile, textureKeys, textureKeys);\nMIRROR_RECORD(RouteFile, textureCount, textureCount);\nMIRROR_RECORD(RouteFile, animations, animations);\nMIRROR_RECORD(SprayMemberFile, models, models);\nMIRROR_RECORD(SprayMemberFile, modelCount, modelCount);\nMIRROR_RECORD(SprayMemberFile, modelData, modelData);\nMIRROR_RECORD(SprayMemberFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(SprayMemberFile, textureKeys, textureKeys);\nMIRROR_RECORD(SprayMemberFile, textureCount, textureCount);\nMIRROR_RECORD(SprayMemberFile, animation, animations);\nMIRROR_RECORD(SprayMemberFile, animationCount, animationCount);\nMIRROR_RECORD(SprayMemberFile, collisions, extras_MAYBE);\nMIRROR_RECORD(SprayerFile, models, models);\nMIRROR_RECORD(SprayerFile, modelCount, modelCount);\nMIRROR_RECORD(SprayerFile, modelData, modelData);\nMIRROR_RECORD(SprayerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(SprayerFile, textureKeys, textureKeys);\nMIRROR_RECORD(SprayerFile, textureCount, textureCount);\nMIRROR_RECORD(SprayerFile, animations, animations);\nMIRROR_RECORD(SprayerFile, animationCount, animationCount);\nMIRROR_RECORD(SprayerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(TagTargetFile, models, models);\nMIRROR_RECORD(TagTargetFile, modelCount, modelCount);\nMIRROR_RECORD(TagTargetFile, modelData, modelData);\nMIRROR_RECORD(TagTargetFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(TagTargetFile, textureKeys, textureKeys);\nMIRROR_RECORD(TagTargetFile, textureCount, textureCount);\nMIRROR_RECORD(TagTargetFile, animation, animations);\nMIRROR_RECORD(TagTargetFile, animationCount, animationCount);\nMIRROR_RECORD(TagTargetFile, collisions, extras_MAYBE);\nMIRROR_RECORD(TagWalkerFile, models, models);\nMIRROR_RECORD(TagWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(TagWalkerFile, modelData, modelData);\nMIRROR_RECORD(TagWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(TagWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(TagWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(TagWalkerFile, animations, animations);\nMIRROR_RECORD(TagWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(TagWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(ThrowingWalkerFile, models, models);\nMIRROR_RECORD(ThrowingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(ThrowingWalkerFile, modelData, modelData);\nMIRROR_RECORD(ThrowingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ThrowingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(ThrowingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(ThrowingWalkerFile, animations, animations);\nMIRROR_RECORD(ThrowingWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(ThrowingWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EnemyFile, models, models);\nMIRROR_RECORD(EnemyFile, modelCount, modelCount);\nMIRROR_RECORD(EnemyFile, modelData, modelData);\nMIRROR_RECORD(EnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EnemyFile, data, textureKeys);\nMIRROR_RECORD(EnemyFile, textureCount, textureCount);\nMIRROR_RECORD(EnemyFile, animation, animations);\nMIRROR_RECORD(EventPartFile, list, models);\nMIRROR_RECORD(EventPartFile, count, modelCount);\n'),
+        ('#include "../Event/ActSequence.hpp"\n', '#include "../Event/ActSequence.hpp"\n#include "../Menu/CTitleScreen.hpp"\n#include "../Mission/CProgressObject.hpp"\n#include "../Menu/CUncoveredPauseMenu.hpp"\n#include "../Actor/CAimingWalker.hpp"\n#include "../Actor/CBounceMachine.hpp"\n#include "../Actor/CBouncingWalker.hpp"\n#include "../Effect/CEffectBody.hpp"\n#include "../Effect/CMotionTrail.hpp"\n#include "../Event/EventPlayerTypes.hpp"\n#include "../Stage/CGlowProp_MAYBE.hpp"\n#include "../Player/CManikin.hpp"\n#include "../Mission/CObjectiveTarget.hpp"\n#include "../Actor/CPathThrower_MAYBE.hpp"\n#include "../Player/PlayerSnapshot.hpp"\n#include "../Stage/CPlacedModel.hpp"\n#include "../Player/RailModel.hpp"\n#include "../Actor/CStopWalker_MAYBE.hpp"\n#include "../Graffiti/CSprayMember.hpp"\n#include "../Graffiti/CSprayer.hpp"\n#include "../Graffiti/CTagTarget.hpp"\n#include "../Actor/CTagWalker_MAYBE.hpp"\n#include "../Actor/CThrowingWalker.hpp"\n\n// Structures cast onto FileGet\'s results. Their members must match FileManager\'s (MIRROR_RUN) or PeopleRecord\'s\n// (MIRROR_RECORD) one for one.\n#include <stddef.h>\n#define MIRROR_RUN(View, vm, first, member) static_assert(offsetof(View, vm) == offsetof(FileManager, member) - offsetof(FileManager, first), #View "::" #vm " is not FileManager::" #member)\n#define MIRROR_RECORD(View, vm, rm) static_assert(offsetof(View, vm) == offsetof(PeopleRecord, rm), #View "::" #vm " is not PeopleRecord::" #rm)\n// getTitle kind 0: titleModels to titleBinB\nMIRROR_RUN(TitleFile, sprites, titleModels, titleModels);\nMIRROR_RUN(TitleFile, modelCount, titleModels, titleModelCount);\nMIRROR_RUN(TitleFile, binA, titleModels, titleBinA);\nMIRROR_RUN(TitleFile, binACount, titleModels, titleBinACount);\nMIRROR_RUN(TitleFile, textures, titleModels, titleTextures);\nMIRROR_RUN(TitleFile, textureCount, titleModels, titleTextureCount);\nMIRROR_RUN(TitleFile, animation, titleModels, titleBinB);\n// getProgress: progressObjects[3] and progressTable\nMIRROR_RUN(ProgressFile, sprite0, progressObjects, progressObjects[0]);\nMIRROR_RUN(ProgressFile, sprite1, progressObjects, progressObjects[1]);\nMIRROR_RUN(ProgressFile, sprite2_MAYBE, progressObjects, progressObjects[2]);\nMIRROR_RUN(ProgressFile, frames, progressObjects, progressTable);\n// getTitle kind 1 (playdemo), getEnding kind 1 (ending, from count)\nMIRROR_RUN(DemoFile, count, playdemo.count, playdemo.count);\nMIRROR_RUN(DemoFile, missionCode, playdemo.count, playdemo.chapterAndMission);\nMIRROR_RUN(DemoFile, charIds, playdemo.count, playdemo.charId0);\nMIRROR_RUN(DemoFile, entries, playdemo.count, playdemo.entries);\nMIRROR_RUN(DemoFile, count, ending.count, ending.count);\nMIRROR_RUN(DemoFile, missionCode, ending.count, ending.chapterAndMission);\nMIRROR_RUN(DemoFile, charIds, ending.count, ending.charIds);\nMIRROR_RUN(DemoFile, entries, ending.count, ending.entries);\n// getEnemy and getPeople\nMIRROR_RECORD(AimingWalkerFile, models, models);\nMIRROR_RECORD(AimingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(AimingWalkerFile, modelData, modelData);\nMIRROR_RECORD(AimingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(AimingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(AimingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(AimingWalkerFile, animations, animations);\nMIRROR_RECORD(BounceEnemyFile, models, models);\nMIRROR_RECORD(BounceEnemyFile, modelCount, modelCount);\nMIRROR_RECORD(BounceEnemyFile, modelData, modelData);\nMIRROR_RECORD(BounceEnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(BounceEnemyFile, textureKeys, textureKeys);\nMIRROR_RECORD(BounceEnemyFile, textureCount, textureCount);\nMIRROR_RECORD(BounceEnemyFile, animations, animations);\nMIRROR_RECORD(BouncingWalkerFile, models, models);\nMIRROR_RECORD(BouncingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(BouncingWalkerFile, modelData, modelData);\nMIRROR_RECORD(BouncingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(BouncingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(BouncingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(BouncingWalkerFile, animations, animations);\nMIRROR_RECORD(BouncingWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(BouncingWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EffectBodyFile, models, models);\nMIRROR_RECORD(EffectBodyFile, modelCount, modelCount);\nMIRROR_RECORD(EffectBodyFile, modelData, modelData);\nMIRROR_RECORD(EffectBodyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EffectBodyFile, textureKeys, textureKeys);\nMIRROR_RECORD(EffectBodyFile, textureCount, textureCount);\nMIRROR_RECORD(EffectBodyFile, animations, animations);\nMIRROR_RECORD(EffectBodyFile, animationCount, animationCount);\nMIRROR_RECORD(EffectBodyFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EventEnemyFile, objects, models);\nMIRROR_RECORD(EventEnemyFile, modelCount, modelCount);\nMIRROR_RECORD(EventEnemyFile, modelData, modelData);\nMIRROR_RECORD(EventEnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EventEnemyFile, textureKeys, textureKeys);\nMIRROR_RECORD(EventEnemyFile, textureCount, textureCount);\nMIRROR_RECORD(EventEnemyFile, list, animations);\nMIRROR_RECORD(GlowPropFile, models, models);\nMIRROR_RECORD(GlowPropFile, modelCount, modelCount);\nMIRROR_RECORD(GlowPropFile, modelData, modelData);\nMIRROR_RECORD(GlowPropFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(GlowPropFile, textureKeys, textureKeys);\nMIRROR_RECORD(GlowPropFile, textureCount, textureCount);\nMIRROR_RECORD(GlowPropFile, animations, animations);\nMIRROR_RECORD(ManikinFile, models, models);\nMIRROR_RECORD(ManikinFile, modelCount, modelCount);\nMIRROR_RECORD(ManikinFile, modelData, modelData);\nMIRROR_RECORD(ManikinFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ManikinFile, textureKeys, textureKeys);\nMIRROR_RECORD(ManikinFile, textureCount, textureCount);\nMIRROR_RECORD(ManikinFile, animations, animations);\nMIRROR_RECORD(ObjectiveFile, models, models);\nMIRROR_RECORD(ObjectiveFile, modelCount, modelCount);\nMIRROR_RECORD(ObjectiveFile, modelData, modelData);\nMIRROR_RECORD(ObjectiveFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ObjectiveFile, textureKeys, textureKeys);\nMIRROR_RECORD(ObjectiveFile, textureCount, textureCount);\nMIRROR_RECORD(ObjectiveFile, animations, animations);\nMIRROR_RECORD(PathThrowerFile, models, models);\nMIRROR_RECORD(PathThrowerFile, modelCount, modelCount);\nMIRROR_RECORD(PathThrowerFile, modelData, modelData);\nMIRROR_RECORD(PathThrowerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(PathThrowerFile, textureKeys, textureKeys);\nMIRROR_RECORD(PathThrowerFile, textureCount, textureCount);\nMIRROR_RECORD(PathThrowerFile, animation, animations);\nMIRROR_RECORD(PathThrowerFile, animationCount, animationCount);\nMIRROR_RECORD(PathThrowerFile, collision, extras_MAYBE);\nMIRROR_RECORD(PeopleFileHeader, objects, models);\nMIRROR_RECORD(PeopleFileHeader, modelCount, modelCount);\nMIRROR_RECORD(PeopleFileHeader, modelData, modelData);\nMIRROR_RECORD(PeopleFileHeader, modelDataCount, modelDataCount);\nMIRROR_RECORD(PeopleFileHeader, textureKeys, textureKeys);\nMIRROR_RECORD(PeopleFileHeader, textureCount, textureCount);\nMIRROR_RECORD(PeopleFileHeader, variantAnimations, animations);\nMIRROR_RECORD(PeopleFileHeader, animationCount, animationCount);\nMIRROR_RECORD(PeopleFileHeader, sharedAnimations, extras_MAYBE);\nMIRROR_RECORD(PlacedModelFile, models, models);\nMIRROR_RECORD(PlacedModelFile, modelCount, modelCount);\nMIRROR_RECORD(PlacedModelFile, modelData, modelData);\nMIRROR_RECORD(PlacedModelFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(PlacedModelFile, textureKeys, textureKeys);\nMIRROR_RECORD(PlacedModelFile, textureCount, textureCount);\nMIRROR_RECORD(PlacedModelFile, animations, animations);\nMIRROR_RECORD(PlacedModelFile, animationCount, animationCount);\nMIRROR_RECORD(PlacedModelFile, collisions, extras_MAYBE);\nMIRROR_RECORD(RailSliderFile, models, models);\nMIRROR_RECORD(RailSliderFile, modelCount, modelCount);\nMIRROR_RECORD(RailSliderFile, modelData, modelData);\nMIRROR_RECORD(RailSliderFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(RailSliderFile, textureKeys, textureKeys);\nMIRROR_RECORD(RailSliderFile, textureCount, textureCount);\nMIRROR_RECORD(RailSliderFile, animation, animations);\nMIRROR_RECORD(RouteFile, models, models);\nMIRROR_RECORD(RouteFile, modelCount, modelCount);\nMIRROR_RECORD(RouteFile, modelData, modelData);\nMIRROR_RECORD(RouteFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(RouteFile, textureKeys, textureKeys);\nMIRROR_RECORD(RouteFile, textureCount, textureCount);\nMIRROR_RECORD(RouteFile, animations, animations);\nMIRROR_RECORD(SprayMemberFile, models, models);\nMIRROR_RECORD(SprayMemberFile, modelCount, modelCount);\nMIRROR_RECORD(SprayMemberFile, modelData, modelData);\nMIRROR_RECORD(SprayMemberFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(SprayMemberFile, textureKeys, textureKeys);\nMIRROR_RECORD(SprayMemberFile, textureCount, textureCount);\nMIRROR_RECORD(SprayMemberFile, animation, animations);\nMIRROR_RECORD(SprayMemberFile, animationCount, animationCount);\nMIRROR_RECORD(SprayMemberFile, collisions, extras_MAYBE);\nMIRROR_RECORD(SprayerFile, models, models);\nMIRROR_RECORD(SprayerFile, modelCount, modelCount);\nMIRROR_RECORD(SprayerFile, modelData, modelData);\nMIRROR_RECORD(SprayerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(SprayerFile, textureKeys, textureKeys);\nMIRROR_RECORD(SprayerFile, textureCount, textureCount);\nMIRROR_RECORD(SprayerFile, animations, animations);\nMIRROR_RECORD(SprayerFile, animationCount, animationCount);\nMIRROR_RECORD(SprayerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(TagTargetFile, models, models);\nMIRROR_RECORD(TagTargetFile, modelCount, modelCount);\nMIRROR_RECORD(TagTargetFile, modelData, modelData);\nMIRROR_RECORD(TagTargetFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(TagTargetFile, textureKeys, textureKeys);\nMIRROR_RECORD(TagTargetFile, textureCount, textureCount);\nMIRROR_RECORD(TagTargetFile, animation, animations);\nMIRROR_RECORD(TagTargetFile, animationCount, animationCount);\nMIRROR_RECORD(TagTargetFile, collisions, extras_MAYBE);\nMIRROR_RECORD(TagWalkerFile, models, models);\nMIRROR_RECORD(TagWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(TagWalkerFile, modelData, modelData);\nMIRROR_RECORD(TagWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(TagWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(TagWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(TagWalkerFile, animations, animations);\nMIRROR_RECORD(TagWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(TagWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(ThrowingWalkerFile, models, models);\nMIRROR_RECORD(ThrowingWalkerFile, modelCount, modelCount);\nMIRROR_RECORD(ThrowingWalkerFile, modelData, modelData);\nMIRROR_RECORD(ThrowingWalkerFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(ThrowingWalkerFile, textureKeys, textureKeys);\nMIRROR_RECORD(ThrowingWalkerFile, textureCount, textureCount);\nMIRROR_RECORD(ThrowingWalkerFile, animations, animations);\nMIRROR_RECORD(ThrowingWalkerFile, animationCount, animationCount);\nMIRROR_RECORD(ThrowingWalkerFile, collisions, extras_MAYBE);\nMIRROR_RECORD(EnemyFile, models, models);\nMIRROR_RECORD(EnemyFile, modelCount, modelCount);\nMIRROR_RECORD(EnemyFile, modelData, modelData);\nMIRROR_RECORD(EnemyFile, modelDataCount, modelDataCount);\nMIRROR_RECORD(EnemyFile, data, textureKeys);\nMIRROR_RECORD(EnemyFile, textureCount, textureCount);\nMIRROR_RECORD(EnemyFile, animation, animations);\nMIRROR_RECORD(EventPartFile, list, models);\nMIRROR_RECORD(EventPartFile, count, modelCount);\n'),
         ('BOOL FileQueue(eFILETYPE fileType, UINT id) {', 'BOOL FileQueue(eFILETYPE fileType, size_t id) {'),
         ('BOOL FileCheck(eFILETYPE fileType, UINT id) {', 'BOOL FileCheck(eFILETYPE fileType, size_t id) {'),
         ('void * FileGet(eFILETYPE fileType, UINT id, UINT unknown3, UINT unknown4) {', 'void * FileGet(eFILETYPE fileType, size_t id, UINT unknown3, UINT unknown4) {'),
@@ -390,11 +389,10 @@ WIDE = {
         ('BOOL FileManager::QueueFile(eFILETYPE FileType, UINT dwFileId) {', 'BOOL FileManager::QueueFile(eFILETYPE FileType, size_t dwFileId) {'),
         ('UINT id = this->currentFileId;', 'size_t id = this->currentFileId;'),
         ('void RelocateSection(FileSection * file) {',
-         '#if 0   // the old relocation: no reader of the 64-bit build adds an address to a section\nvoid RelocateSection(FileSection * file) {'),
+         '#if 0   // not needed\nvoid RelocateSection(FileSection * file) {'),
         ('}\n\n// Address: 0x00025310',
          '}\n#endif\n\n// Address: 0x00025310'),
     ],
-    # pointer-table sizes follow the element type
     "JSRF/Effect/EffectView.cpp": [
         ('EffectRecord * record = (EffectRecord *)operator new(0x66C);', 'EffectRecord * record = (EffectRecord *)operator new(sizeof(EffectRecord));'),
         ('memset(record, 0, 0x66C);', 'memset(record, 0, sizeof(EffectRecord));'),
@@ -679,7 +677,7 @@ WIDE = {
     "JSRF/Files/CacheCarEndingFiles.cpp": [
         ('BOOL FileManager::readCacheTable() {\n\tchar pathBuf[260];\n',
          '#include "WideFiles.hpp"   // CacheTableDisc\n'
-         '// The cache tables as the game uses them, built from the file\'s block (which stays loaded: the paths point into it).\n'
+         '// Built from the file, which stays loaded since the paths point into it\n'
          'static SCacheTable g_cacheTable;\nstatic SCacheTable g_dmCacheTable;\n'
          'static void FreeCacheTable(SCacheTable * table) {\n\tif (table->paths != NULL) {\n\t\toperator delete(table->paths);\n\t}\n\ttable->paths = NULL;\n\ttable->count = 0;\n}\n'
          'static void BuildCacheTable(SCacheTable * table, void * block) {\n'
@@ -1988,7 +1986,7 @@ WIDE = {
          '\t\t\treturn (void *)(size_t)misc->textureKeysFirst[z];'),
     ],
     "JSRF/Files/EventFiles.cpp": [
-        # an event's effect lists are two pointers each, 8 bytes on the Xbox and 16 here
+        # two pointers per list
         ('		info->effectFiles = (EventEffectList *)operator new(info->effectFileCnt * 8);\n		memset(info->effectFiles, 0, info->effectFileCnt * 8);',
          '		info->effectFiles = (EventEffectList *)operator new(info->effectFileCnt * sizeof(EventEffectList));\n		memset(info->effectFiles, 0, info->effectFileCnt * sizeof(EventEffectList));'),
         ('eventInfo->pathPoints = (void * __ptr32 *)operator new(eventInfo->pathCnt * 4);',
@@ -2085,12 +2083,11 @@ WIDE = {
         ('void  SetModelColour(struct ModelNode * node,', 'void  SetModelColour(struct ProgressMesh * node,'),
         ('\tvoid *    commonSfxFileID;', '\tUINT      commonSfxFileID;'),
         ('\tvoid *    playerSfxFileID;', '\tUINT      playerSfxFileID;'),
-        # GetHead is Language::Get's body on the Xbox (JSRF/aliases.asm), which reads 4 bytes: the head is a whole
-        # pointer here, and the pause map's soul markers crashed on the half of it (CPauseMap::DrawSoulMarkers)
+        # folded with Language::Get, which reads only 4 bytes of this pointer
         ("GraffitiSoulNode * GetHead(); // the body is Language::Get's, folded with it",
-         "GraffitiSoulNode * GetHead() { return this->head; }   // its own body: Language::Get's (the alias) reads 4 bytes"),
+         "GraffitiSoulNode * GetHead() { return this->head; }   // not the alias, which reads 4 bytes"),
     ],
-    # the model files read through their Disc layouts, the nodes made as the game's records (WideFiles.cpp ModelNodes)
+    # read through the Disc layouts (ModelNodes in WideFiles.cpp)
     'JSRF/Files/PeopleFiles.cpp': [
         ('\t\t\t\t\tRelocateModels(sub, data);\n'
          '\t\t\t\t\trec->models[j] = new Progress;',
@@ -2131,7 +2128,7 @@ WIDE = {
          'character->binEntries[j] = WideLoadMotion((const MotionDisc *)data);'),
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\tcharacter->binMotions[j] = data;',
          'character->binMotions[j] = WideLoadCamera((const CameraDisc *)data);'),
-        # the offsets in the first and fourth sections' blocks are read where the player is made (WidePeople.cpp)
+        # offsets in the first and fourth sections are read in WidePeople.cpp
         ('\t\t\t\t\tPlayerAnimsBlock * block = anims->block;\n'
          '\t\t\t\t\tif (block->dataOffset_MAYBE != 0) {\n'
          '\t\t\t\t\t\tblock->dataOffset_MAYBE += (UINT)block;\n'
@@ -2249,10 +2246,10 @@ WIDE = {
         ('// Turns an offset from base into a pointer\n#define RELOCATE(field, base) ((field)->p = (BYTE *)(base) + (field)->o)\n',
          ''),
     ],
-    # the file formats read through their Disc layouts (JSRF/Files/WideFiles.hpp)
+    # read through the Disc layouts (JSRF/Files/WideFiles.hpp)
     'JSRF/Core/CTextureSlots.cpp': [
         ('// A texture record of the files: the key, then the description, then the data\nstruct TextureRecord {\n\tUINT        key;\n\tDWORD       reserved_MAYBE[3];\n\tTextureDesc desc;   // 0x10\n};\n',
-         '#include "../Files/WideFiles.hpp"   // TextureRecordDisc: the texture record as the file has it\n'),
+         '#include "../Files/WideFiles.hpp"   // TextureRecordDisc\n'),
         ('\tTextureRecord * record = (TextureRecord *)texData;\n',
          '\tconst TextureRecordDisc * record = (const TextureRecordDisc *)texData;\n'),
         ('\tTextureDesc * header = &record->desc;\n', ''),
@@ -2280,7 +2277,7 @@ WIDE = {
         ('\tStageModelList * list;\n\tDWORD                handle;\n', '\tStageModelList * list;\n\tUINT *               handle;   // the keys of ParseTextureList\n'),
         ('void __stdcall RelocateModels(void * table, void * models);\n',
          'void __stdcall RelocateModels(void * table, void * models);\n'
-         '#include "../Files/WideFiles.hpp"   // ModelNodes: the nodes of a model file as the game\'s own records\n'),
+         '#include "../Files/WideFiles.hpp"   // ModelNodes\n'),
         ('void __stdcall RelocateEntries(void * file);',
          'void __stdcall RelocateEntries(void * file);\n#include "../Files/WideFiles.hpp"'),
         ('// Collision data (StageBin::collisions)\n'
@@ -2309,9 +2306,9 @@ WIDE = {
          'struct StageRails {\n'
          '\tOffPtr lists; // RailList[0x400]\n'
          '};\n',
-         '// The stage file is read through its own layout (WideFiles.hpp) and StageBuilt makes the game\'s records of it:\n'
-         '// the collisions are a Collisions and the rails the GrindPathGroup of every cell (CSysColiManager.hpp), the visuals\n'
-         '// the structures below. A pointer to an array of plain numbers of the file is a StagePointer.\n'
+         "// The stage file's layout is in WideFiles.hpp. StageBuilt converts it: collisions to Collisions, rails to a\n"
+         '// GrindPathGroup per cell (CSysColiManager.hpp), visuals to the structures below. A StagePointer points to an\n'
+         '// array of plain numbers in the file.\n'
          'struct Collisions;\n'
          'struct GrindPathGroup;\n'
          'struct StagePointer {\n'
@@ -2329,7 +2326,7 @@ WIDE = {
         ('\tStageCollisions * collisions;   // 0x08\n', '\tCollisions *      collisions;   // 0x08, StageBuilt::collisions\n'),
         ('\tStageRails *      fileRails;    // 0x0C\n', '\tGrindPathGroup * * fileRails;   // 0x0C, the address of StageBuilt::railLists\n'),
         ('\tStageBinFile *    fileBuf;           // 0xC48\n',
-         '\tStageBinFile *    fileBuf;           // 0xC48\n\tstruct StageBuilt * built;           // the records made of the file\'s (WideFiles.hpp)\n'),
+         '\tStageBinFile *    fileBuf;           // 0xC48\n\tstruct StageBuilt * built;           // WideFiles.hpp\n'),
         ('\tStageCollisions * GetCollisions() { return this->collisions; }', '\tCollisions * GetCollisions() { return this->collisions; }'),
         ('\tStageRails * GetRails() { return this->fileRails; }', '\tGrindPathGroup * __ptr32 * GetRails() { return this->fileRails; }'),
     ],
@@ -2347,13 +2344,13 @@ WIDE = {
         ('\tEffectRecord * next;\n};\n',
          '\tEffectRecord * next;\n};\nstatic_assert(offsetof(EffectRecord, texture) == 0x658, "EffectRecord: the run-time slots of ptcl*.dat start at 0x658");\n'),
         ('\tDWORD params[2];\n',
-         '\tstruct { DWORD word; void * list; } params;   // list: g_effectListHead_MAYBE, in every entry of the table; nothing reads either\n'),
+         '\tstruct { DWORD word; void * list; } params;   // list: g_effectListHead_MAYBE. Unused.\n'),
     ],
     'JSRF/Files/FileTypeReaders.hpp': [
         ('\tEventEffect * next; // 0x668\n};\n',
          '\tEventEffect * next; // 0x668\n};\nstatic_assert(offsetof(EventEffect, textureKey) == 0x658, "EventEffect: the run-time slots of ptcl*.dat start at 0x658");\n'),
         ('// The preset of a player of the ending (a SomePerPlayerObjMember of playdemo01.dat,\n// handed to the mission through globals 0x14D to 0x150, followed by bytes of its own\n// that its +0x2C points to)\nstruct EndingPlayer {\n\tBYTE   pad_0x00[0x2C];\n\tvoid * trailer;       // 0x2C, set to &trailerStart\n\tBYTE   pad_0x30[4];\n\tBYTE   trailerStart;  // 0x34\n};\n// A camera of an entry (0x30 bytes, the layout of DemoCamEntry)\nstruct EndingCamera {\n\tBYTE   pad_0x00[0xC];\n\tvoid * keys;      // 0x0C, an offset, then a pointer, relocated by RelocateCameraMotion\n\tBYTE   pad_0x10[0x30 - 0x10];\n};\n// An entry of playdemo01.dat (0x1C bytes, DemoEntry); the pointers are offsets from\n// the start of the file until KeepPlayDemo relocates them\nstruct EndingEntry {\n\tUINT                frames;       // 0x00, how long the entry plays\n\tEndingPlayer *    players[4];   // 0x04\n\tEndingCamera * cameras;      // 0x14\n\tUINT                cameraCount;  // 0x18\n};\n// The start of playdemo01.dat (DemoFile)\nstruct EndingFile {\n\tUINT   count;\n\tDWORD  chapterAndMission;         // 0x04, mission digits 3-4 in the low byte, the chapter in the next\n\tint    charIds[4];                // 0x08, character id + 1 of players 1-4\n\tEndingEntry entries[1];       // 0x18\n};\n\n',
-         '// The demo file as the game has it in memory is DemoEntry (WideDemo.hpp)\n#include "WideDemo.hpp"\n\n'),
+         '// DemoEntry (WideDemo.hpp) is the demo file in memory\n#include "WideDemo.hpp"\n\n'),
     ],
     'MUSASHI/DeviceSetup.cpp': [
         ('void * window = (void *)this->window;', 'void * window = this->window;'),
@@ -2403,14 +2400,14 @@ WIDE = {
         ('DWORD soundFormat_MAYBE;', 'void * soundFormat_MAYBE;'),
     ],
     'MUSASHI/CSoundBuffer.hpp': [
-        ('\t\t};\n\t};\n\tBYTE           pad_0x20[0xF4];', '\t\t};\n\t\tchar           name_0x10[0x104];   // the name of the creation record, which the record shares\n\t};'),
+        ('\t\t};\n\t};\n\tBYTE           pad_0x20[0xF4];', '\t\t};\n\t\tchar           name_0x10[0x104];   // the creation record\'s name\n\t};'),
         ('DWORD          bufferOrFlags_MAYBE;', 'void *         bufferOrFlags_MAYBE;'),
         ('DWORD          source;          // 0x010', 'void *         source;          // 0x010'),
         ('DWORD          sourceStart_MAYBE;', 'void *         sourceStart_MAYBE;'),
         ('DWORD          sourceEnd_MAYBE;', 'void *         sourceEnd_MAYBE;'),
         ('OpenWave(DWORD a, void * b, void * c, DWORD d,', 'OpenWave(DWORD a, size_t b, size_t c, DWORD d,'),
     ],
-    # words that are a pointer for one selector and a number for another: size_t as parameter, return value or local
+    # a pointer for some selectors and a number for others, so size_t
     'MUSASHI/DeviceCaps.cpp': [
         ('DWORD __stdcall CBufferBase::GetBufferProperty(UINT query) {', 'size_t __stdcall CBufferBase::GetBufferProperty(UINT query) {'),
         ('return (DWORD)this->vertexBuffer;', 'return (size_t)this->vertexBuffer;'),
@@ -2433,7 +2430,7 @@ WIDE = {
          'CreateInputManager(this->instance, this->window,'),
     ],
     'MUSASHI/ControllerItemTypes.hpp': [
-        ('DWORD key;           // the first argument of slot 6 of the device source', 'void * key;          // the first argument of slot 6 of the device source: a name, a product id or a type number'),
+        ('DWORD key;           // the first argument of slot 6 of the device source', 'void * key;          // name, product id or type number, for slot 6 of the device source'),
     ],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [
         ('g_pMGameGLInterface->LoadTexture((UINT)out, &desc);', 'g_pMGameGLInterface->LoadTexture((size_t)out, &desc);'),
@@ -2443,15 +2440,15 @@ WIDE = {
          '\tvoid * block = operator new(size + 0x10 + sizeof(void *));\n\tif (block != NULL) {\n\t\tvoid * aligned = (void *)(((size_t)block + sizeof(void *) + 0xF) & ~(size_t)0xF);\n\t\tmemcpy((char *)aligned - sizeof(void *), &block, sizeof(void *));\n\t\tresult = aligned;'),
         ('\toperator delete(((void **)block)[-1]);', '\tvoid * original;\n\tmemcpy(&original, (char *)block - sizeof(void *), sizeof(void *));\n\toperator delete(original);'),
         ('void __stdcall RelocateModels(void * table, void * models) {',
-         '#if 0   // the old relocation: the 64-bit build builds the file with ModelNodes (WideFiles.cpp)\nvoid __stdcall RelocateModels(void * table, void * models) {'),
+         '#if 0   // see ModelNodes (WideFiles.cpp)\nvoid __stdcall RelocateModels(void * table, void * models) {'),
         ('}\n\n// Address: 0x0006EA40',
          '}\n#endif\n\n// Address: 0x0006EA40'),
         ('void __stdcall RelocateEntries(void * data) {',
-         '#if 0   // the old relocation: the 64-bit build uses WideLoadMotion\nvoid __stdcall RelocateEntries(void * data) {'),
+         '#if 0   // see WideLoadMotion\nvoid __stdcall RelocateEntries(void * data) {'),
         ('}\n\n// Address: 0x0006EA90',
          '}\n#endif\n\n// Address: 0x0006EA90'),
         ('void __stdcall RelocateCameraMotion(void * data) {',
-         '#if 0   // the old relocation: the 64-bit build uses WideLoadMotion\nvoid __stdcall RelocateCameraMotion(void * data) {'),
+         '#if 0   // see WideLoadMotion\nvoid __stdcall RelocateCameraMotion(void * data) {'),
         ('}\n\n// Address: 0x0006EBB0',
          '}\n#endif\n\n// Address: 0x0006EBB0'),
     ],
@@ -2542,7 +2539,7 @@ WIDE = {
         ('FindDevice((void *)g->key, g->kindAndIndex,', 'FindDevice((size_t)g->key, g->kindAndIndex,'),
     ],
     'MUSASHI/SoundSystemFactory.hpp': [
-        ('DWORD bufferFlags;         // 0x0C', 'union { DWORD bufferFlags; void * bufferSlot_; };   // 0x0C, the word of SoundDesc::bufferOrFlags_MAYBE'),
+        ('DWORD bufferFlags;         // 0x0C', 'union { DWORD bufferFlags; void * bufferSlot_; };   // 0x0C, SoundDesc::bufferOrFlags_MAYBE'),
         ('MakeCopy(DWORD a) = 0;', 'MakeCopy(IUnknown * * a) = 0;'),
         ('MakeCopy(SoundObject * item, DWORD out);', 'MakeCopy(SoundObject * item, IUnknown * * out);'),
         ('CreateSoundSystem(DWORD window, IUnknown', 'CreateSoundSystem(HWND window, IUnknown'),
@@ -2626,21 +2623,21 @@ WIDE = {
          '};\n',
          '\tFileSectionEntry first; // 0x10\n'
           '};\n'
-          "// An entry's data and the entry after it: the offsets are from the start of the section that holds the entry.\n"
+          "// An entry's data and the next entry. Offsets are from the start of the section.\n"
           'inline void * SectionData(FileSection * section, FileSectionEntry * entry) { return (BYTE *)section + entry->offset; }\n'
           'inline FileSectionEntry * SectionNext(FileSection * section, FileSectionEntry * entry) { return (FileSectionEntry *)((BYTE *)section + entry->next); }\n'),
         ('typedef BOOL   (FileManager::*FileInitializer)(UINT id);', 'typedef BOOL   (FileManager::*FileInitializer)(size_t id);'),
         ('typedef BOOL   (FileManager::*FileChecker)(UINT id);', 'typedef BOOL   (FileManager::*FileChecker)(size_t id);'),
         ('typedef void * (FileManager::*FileGetter)(UINT id, UINT y, UINT z);', 'typedef void * (FileManager::*FileGetter)(size_t id, UINT y, UINT z);'),
         ('typedef void   (FileManager::*FileFreer)(UINT id);', 'typedef void   (FileManager::*FileFreer)(size_t id);'),
-        ('UINT currentFileId; // 0x4C', 'size_t currentFileId; // a number, or the address of a path for the type eFILETYPE_CACHETABLEENTRY'),
+        ('UINT currentFileId; // 0x4C', 'size_t currentFileId; // a path pointer for eFILETYPE_CACHETABLEENTRY'),
         ('BOOL QueueFile(eFILETYPE FileType, UINT dwFileId);', 'BOOL QueueFile(eFILETYPE FileType, size_t dwFileId);'),
         ('BOOL checkCacheTableEntry(char * id);', 'BOOL checkCacheTableEntry(size_t id);'),
         ('void * getCacheTableEntry(char * id, UINT y, UINT z);', 'void * getCacheTableEntry(size_t id, UINT y, UINT z);'),
         ('BOOL initCacheTableEntry(char * path);', 'BOOL initCacheTableEntry(size_t path);'),
         ('void freeStage_MAYBE1(char * path);', 'void freeStage_MAYBE1(size_t id);'),
         ('\tMissionBin *        buf;\n',
-         '\tMissionBin *        buf;       // the file, which the game frees\n\tMissionBin *        built;     // what WideLoadMission built from it: what getMissionBin returns\n'),
+         '\tMissionBin *        buf;       // the file, freed by the game\n\tMissionBin *        built;     // from WideLoadMission, returned by getMissionBin\n'),
         ('void resolveMissionBinPtrs(MissionBin * mssn);\n',
          'void resolveMissionBinPtrs(MissionBin * mssn);\nMissionBin * WideLoadMission(void * block);   // src/JSRF/Files/WideMission.cpp\n'),
         ('struct EndingEntry;\n',
@@ -2692,10 +2689,10 @@ WIDE = {
         ('case 7: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction; return (DWORD)&g_sceneLighting.direction;', 'case 7: if (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction; return (size_t)&g_sceneLighting.direction;'),
         ('case 8: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE; return (DWORD)&g_sceneLighting.halfVector_MAYBE;', 'case 8: if (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector_MAYBE; return (size_t)&g_sceneLighting.halfVector_MAYBE;'),
     ],
-    # the action manager's globals that hold a pointer: a table of pointers beside the numbers (SetGlobalPointer, GetGlobalPointer)
+    # globals that hold pointers get their own table (SetGlobalPointer, GetGlobalPointer)
     'JSRF/Event/Action.hpp': [
         ('	unsigned     m_depthBufferKey1_MAYBE;\n\n	CActMan(unsigned *, unsigned);',
-         '	unsigned     m_depthBufferKey1_MAYBE;\n	void *        m_GlobalPointers[GLOBAL_CNT];   // the pointers kept by SetGlobalPointer; last, so that no member moves\n\n	CActMan(unsigned *, unsigned);'),
+         '	unsigned     m_depthBufferKey1_MAYBE;\n	void *        m_GlobalPointers[GLOBAL_CNT];   // SetGlobalPointer. Last, to keep the other offsets.\n\n	CActMan(unsigned *, unsigned);'),
         ('	DWORD GetGlobal(eGLOBAL Index);\n',
          '	DWORD GetGlobal(eGLOBAL Index);\n	void  SetGlobalPointer(eGLOBAL Index, void * p);\n	void * GetGlobalPointer(eGLOBAL Index);\n'),
         ('unsigned     m_musashiWindow;', 'HWND__ *     m_musashiWindow;'),
@@ -2713,16 +2710,16 @@ WIDE = {
         ('g_lpActMan->SetGlobal((eGLOBAL)(j + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), (DWORD)&this->records[i]);',
          'g_lpActMan->SetGlobalPointer((eGLOBAL)(j + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), &this->records[i]);'),
     ],
-    # the state hash of a versus game takes of a global that holds a pointer only that it is set
+    # the state hash only notes whether a pointer global is set
     'JSRF/Player/CPlayer.cpp': [
         ('		DWORD value = g_lpActMan->GetGlobal((eGLOBAL)g);',
          '		DWORD value = g_lpActMan->GetGlobalPointer((eGLOBAL)g) ? 1 : g_lpActMan->GetGlobal((eGLOBAL)g);'),
     ],
-    # CRI, the audio streaming library: pointers kept in integers, declared as pointers (tools/widecheck.py CRI/)
+    # CRI keeps pointers in integers (tools/widecheck.py CRI/)
     'CRI/adx_baif.c': [
         ('data = (Uint8 *)ofst + (Uint32)p;', 'data = p + ofst;'),
     ],
-    # the history ring keeps the handle it was called for: a pointer (the ring's entries stay 16 bytes, __ptr32)
+    # the ring's handle is a pointer. Entries stay 16 bytes.
     'CRI/adx_fs.c': [
         ('	Sint32 a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;', '	void *a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;'),
         ('void adxf_SetCmdHstry(Sint32 cmd, Sint32 phase, Sint32 a, Sint32 b, Sint32 c)', 'void adxf_SetCmdHstry(Sint32 cmd, Sint32 phase, void *a, Sint32 b, Sint32 c)'),
@@ -2734,10 +2731,10 @@ WIDE = {
     'CRI/adxf_ini.c': [
         ('	Sint32 a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;', '	void *a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;'),
     ],
-    # the trap and the filter are function pointers with their objects (the callbacks are called with the object first)
+    # function pointers and their objects, which are the first argument
     'CRI/adx_sjd.c': [
         ('n = ADXPD_GetNumBlk(sjd->adxb);', 'n = sjd->adxb->smplblk;   // the accessor ADXPD_GetNumBlk is folded with the decoder'+chr(39)+'s own in the original, both read +0x10'),
-        ('return ADXPD_GetNumBlk(sjd->adxb);', 'return sjd->adxb->smplblk;   // folded with ADXPD_GetNumBlk in the original: both read +0x10'),
+        ('return ADXPD_GetNumBlk(sjd->adxb);', 'return sjd->adxb->smplblk;   // +0x10, like ADXPD_GetNumBlk'),
         ('typedef struct {\n	Sint8 used;\n	Sint8 stat;\n	Sint8 maxNch;',
          'typedef void (*ADXSJD_TRAPFUNC)(void *obj);\ntypedef void (*ADXSJD_FLTFUNC)(void *obj, Sint32 ch, Sint8 *data, Sint32 len);\n\ntypedef struct {\n	Sint8 used;\n	Sint8 stat;\n	Sint8 maxNch;'),
         ('	// Layout: stand-in (the trap and filter callbacks are kept as Sint32 words and cast to function types at each call)\n	Sint32 trapFunc;\n	Sint32 trapObj;\n	Sint32 fltFunc_MAYBE[2];',
@@ -2756,7 +2753,7 @@ WIDE = {
         ('wk = (Sint8 *)(((Uint32)work + 63) & 0xffffffc0);', 'wk = (Sint8 *)(((P32_SIZE)work + 63) & ~(P32_SIZE)63);'),
         ('remain = worksize - ((Sint32)wk - (Sint32)work);', 'remain = worksize - (Sint32)(wk - (Sint8 *)work);'),
     ],
-    # the settings word is the address of the work-directory string cvfssetbuf copies
+    # address of the work directory string
     'CRI/adx_tlk2.c': [
         ('void initAdxDevices(Sint32 *settings_MAYBE)', 'void initAdxDevices(char **settings_MAYBE)'),
     ],
@@ -2774,7 +2771,7 @@ WIDE = {
         ('extern void cvfssetbuf(Sint32 buf);', 'extern void cvfssetbuf(char *s);'),
         ('extern void mwRnaSetupSnd(Sint32 a, Sint32 b);', 'struct MWRNA_LOCK_IF;\nextern void mwRnaSetupSnd(struct MWRNA_LOCK_IF *iface, void *arg);'),
     ],
-    # the buffer of a read is a pointer down the device interface (the devices' own functions take a void *)
+    # read buffers are pointers
     'CRI/cri_cvfs.c': [
         ('	Sint32 (*reqrd)(void *obj, Sint32 a, Sint32 b);', '	Sint32 (*reqrd)(void *obj, Sint32 nsct, void *buf);'),
         ('Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 a, Sint32 b)', 'Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 nsct, void *buf)'),
@@ -2811,8 +2808,8 @@ WIDE = {
         ('	Uint32 play, write;', '	DWORD play, write;'),
         ('	void *p1, *p2;\n	Uint32 len1, len2;\n	void *dsb;', '	void *p1, *p2;\n	DWORD len1, len2;\n	void *dsb;'),
     ],
-    # TalkEventFile is CTalkEvent's view of FileManager's TalkEventNode (EffectView.hpp): its ten words at 0x5C are the
-    # node's lineCounts and lineValuesD_MAYBE, ten pointers, so the members after them sit where the node's do
+    # TalkEventFile must match FileManager's TalkEventNode (EffectView.hpp): 0x5C has ten pointers, lineCounts and
+    # lineValuesD_MAYBE
     'JSRF/Mission/CTalkEvent.hpp': [
         ('	DWORD               lineUnused[10];   // 0x5C',
          '	UINT *              lineUnused[10];   // 0x5C, the node\'s lineCounts and lineValuesD_MAYBE'),
@@ -2829,13 +2826,13 @@ WIDE = {
     ],
     'JSRF/Menu/CUncoveredPauseMenu.hpp': [
         ('// One entry of the demo file (0x1C bytes)\nstruct DemoEntry {\n\tUINT  frames;      // 0x00\n\tDWORD globals[4];  // 0x04, globals 0x14D-0x150\n\tvoid * cameraEntries;\n\tDWORD cameraCount;\n};\n',
-         '#include "../Files/WideDemo.hpp"   // DemoEntry and DemoCamEntry, the demo file as it is in memory\n\n'),
+         '#include "../Files/WideDemo.hpp"   // DemoEntry, DemoCamEntry\n\n'),
         ('// Animation of the camera of an entry (read by SampleCameraAnim)\nstruct DemoCamKeys {\n\tDWORD unused_0x00;\n\tUINT  count;        // 0x04, number of frames\n};\n// One entry of the camera path (0x30 bytes), see CDemoCamera::Exec0Default\nstruct DemoCamEntry {\n\tUINT             frames;   // 0x00, frames to stay on this entry\n\tUINT             flags;    // 0x04\n\tUINT             mode;     // 0x08, below 4: attached to that player\n\tDemoCamKeys * keys;    // 0x0C, animation of the camera, or NULL\n\tD3DVECTOR        eye;      // 0x10\n\tD3DVECTOR        target;   // 0x1C\n\tDWORD            projection_MAYBE; // 0x28\n\tDWORD            angle_MAYBE; // 0x2C\n};\n\n',
          ''),
     ],
     'MUSASHI/CollisionPlane.hpp': [
-        # the second and third corner of a triangle plane (MakeTriangle, IsInTriangle) are pointers; the structure stays 0x30 bytes
+        # the triangle's second and third corners are pointers. The structure stays 0x30 bytes.
         ('	void *    unused_0x20;  // second and third point (MakeTriangle)\n	void *    unused_0x24;\n	DWORD     pad_0x28[2];',
-         '	union {\n		struct {\n			float * cornerB;   // the second and third corner (MakeTriangle), read by IsInTriangle\n			float * cornerC;\n		};\n		DWORD reserved_0x20[4];   // room for two pointers of 8 bytes\n	};'),
+         '	union {\n		struct {\n			float * cornerB;   // second and third corners (MakeTriangle)\n			float * cornerC;\n		};\n		DWORD reserved_0x20[4];   // two 8-byte pointers\n	};'),
     ],
 }

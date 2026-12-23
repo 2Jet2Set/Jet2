@@ -1,7 +1,3 @@
-/* JSRF PC port: JSRF/Player/PlayerTick.cpp
-The player at the tick rate (PlayerTick.hpp).
-*/
-
 #include <string.h>
 #include "PlayerTick.hpp"
 
@@ -9,7 +5,8 @@ float g_playerStep = 1.0f;
 BOOL  g_playerFrame = TRUE;
 BOOL  g_playerEveryTick = TRUE;
 
-static PlayerTickState s_states[48];   // more than the game has places for players (32): one that lost its own had its trail drawn from the map's middle
+// more than the game's 32 players, since a player that loses its state gets its trail drawn from the map's middle
+static PlayerTickState s_states[48];
 static UINT s_next;
 float g_cameraRest[4][8];
 
@@ -17,8 +14,8 @@ void PlayerTickBegin() {
 	g_playerStep = g_tickStep;
 	g_playerFrame = g_tick60;
 	g_playerEveryTick = TRUE;
-	g_colliderStep = 1.0f;   // the player's colliders are put in frame units by the player (g_playerStep)
-	g_step = g_playerStep;   // for the shared code the player calls (Core/TickRate.hpp)
+	g_colliderStep = 1.0f;   // the player scales its own colliders to frame units (g_playerStep)
+	g_step = g_playerStep;   // for shared code the player calls (Core/TickRate.hpp)
 	g_frame = g_playerFrame;
 }
 
@@ -44,7 +41,7 @@ BOOL PlayerTickRailWait(const CPlayer * player) {
 	return PlayerTickOf(player)->skateSteps < 0.999f;
 }
 
-// pending holds the presses of the ticks since the last 60 Hz frame and of that frame's own
+// pending collects the presses since the last 60 Hz frame, including the current frame's
 void PlayerTickPresses(const CPlayer * player, UINT mask) {
 	PlayerTickState * s = PlayerTickOf(player);
 	if (s->pendingTaken) {
@@ -55,7 +52,7 @@ void PlayerTickPresses(const CPlayer * player, UINT mask) {
 	if (g_tick60) s->pendingTaken = TRUE;
 }
 
-// Presses (0xFF0000) last one tick; the bookkeeping of a 60 Hz frame gets all of them since the last one
+// Presses (0xFF0000) last one tick, but the bookkeeping of a 60 Hz frame gets all of them since the last one
 UINT PlayerTickMask(const CPlayer * player, UINT mask) {
 	if (g_playerEveryTick) return mask;
 	return mask | PlayerTickOf(player)->pending;

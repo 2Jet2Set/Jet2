@@ -1,6 +1,4 @@
-/* x64 versions of the functions of Jet2's MUSASHI/QuadDrawing.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp).
-The vertex builders follow the assembly instruction by instruction in intrinsics (movlps/movhps, shufps), so the
-vertices come out as the original makes them; the aligned stores are unaligned ones. */
+/* x64 versions of the assembly in Jet2's MUSASHI/QuadDrawing.cpp */
 #include <intrin.h>
 
 #define LOADL(x, p) x = _mm_loadl_pi(x, (const __m64 *)(p))
@@ -9,13 +7,13 @@ vertices come out as the original makes them; the aligned stores are unaligned o
 #define STOREH(p, x) _mm_storeh_pi((__m64 *)(p), x)
 #define STORE(p, x) _mm_storeu_ps((float *)(p), x)
 
-// (0, 0, u, v): the texture coordinates in the upper half, under the vertex's first two floats
+// (0, 0, u, v)
 static inline __m128 UV(float u, float v) {
 	__m128 x = _mm_unpacklo_ps(_mm_set_ss(u), _mm_set_ss(v));
 	return _mm_shuffle_ps(x, x, 0x4e);
 }
 
-// One vertex: the first two floats of the source and (u, v) of x0, then the source's other four.
+// One vertex: two floats from the source, (u, v) from x0, then the source's other four
 static inline void Vertex(BYTE * d, const BYTE * s, __m128 & x0, __m128 & x1) {
 	LOADL(x0, s);
 	LOADL(x1, s + 8);
@@ -24,7 +22,7 @@ static inline void Vertex(BYTE * d, const BYTE * s, __m128 & x0, __m128 & x1) {
 	STORE(d + 0x10, x1);
 }
 
-// The four vertices of a quad given by two corners (BuildCornerQuad's shuffles; x0 keeps (u, v) above).
+// Four vertices from two corners. x0 keeps (u, v) in its upper half.
 static inline void CornerQuad(BYTE * d, const BYTE * s, __m128 & x0) {
 	__m128 x1 = _mm_setzero_ps(), x3 = _mm_setzero_ps();
 	LOADL(x0, s);
@@ -54,8 +52,7 @@ static inline void CornerQuad(BYTE * d, const BYTE * s, __m128 & x0) {
 }
 
 // Address: 0x0015A170
-// Copies 24 triples of 16 byte vectors from `table` to `dest` (`stride` bytes apart); the vectors are picked by
-// the byte indices (three per triple).
+// Copies 24 triples of 16-byte vectors from `table`, picked by the byte indices, `stride` bytes apart in `dest`
 void __fastcall CopyGlyphColours(float * dest, const BYTE * indices, const float * table, int stride) {
 	BYTE * d = (BYTE *)dest;
 	for (int row = 0x18; row != 0; row--) {
@@ -68,9 +65,8 @@ void __fastcall CopyGlyphColours(float * dest, const BYTE * indices, const float
 }
 
 // Address: 0x0015A3A0
-// Builds `count` quads of four vertices (8 floats each) from `source` (6 floats per vertex): the
-// first two floats of a vertex, then the texture coordinates (u, v), then the other four. u advances
-// by du per quad.
+// Builds `count` quads of four 8-float vertices from 6-float ones, inserting (u, v) after the first two floats. u
+// advances by du per quad.
 void __fastcall BuildQuads(float * dest, const float * source, float u, float v, int count, float du) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
 	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
@@ -88,8 +84,7 @@ void __fastcall BuildQuads(float * dest, const float * source, float u, float v,
 }
 
 // Address: 0x0015A430
-// Like BuildQuads for quads given by two corners (12 floats): the other two vertices are built
-// from them.
+// BuildQuads from two corners per quad (12 floats)
 void __fastcall BuildCornerQuads(float * dest, const float * source, float u, float v, int count, float du) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
 	__m128 x0 = UV(u, v);
@@ -104,8 +99,7 @@ void __fastcall BuildCornerQuads(float * dest, const float * source, float u, fl
 }
 
 // Address: 0x0015A4D0
-// Like BuildQuads for triangles given by three vertices (18 floats): the fourth vertex repeats
-// the third.
+// BuildQuads from three vertices (18 floats), repeating the third
 void __fastcall BuildTriangleQuads(float * dest, const float * source, float u, float v, int count, float du) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
 	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
@@ -124,7 +118,6 @@ void __fastcall BuildTriangleQuads(float * dest, const float * source, float u, 
 }
 
 // Address: 0x0015A6A0
-// One quad of BuildQuads.
 void __fastcall BuildQuad(float * dest, const float * source, float u, float v) {
 	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
@@ -136,14 +129,12 @@ void __fastcall BuildQuad(float * dest, const float * source, float u, float v) 
 }
 
 // Address: 0x0015A720
-// One quad of BuildCornerQuads.
 void __fastcall BuildCornerQuad(float * dest, const float * source, float u, float v) {
 	__m128 x0 = UV(u, v);
 	CornerQuad((BYTE *)dest, (const BYTE *)source, x0);
 }
 
 // Address: 0x0015A7B0
-// The first three vertices of BuildQuads for one quad (a triangle).
 void __fastcall BuildTriangle(float * dest, const float * source, float u, float v) {
 	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
@@ -154,7 +145,6 @@ void __fastcall BuildTriangle(float * dest, const float * source, float u, float
 }
 
 // Address: 0x0015A810
-// One quad of BuildTriangleQuads (the third vertex given once, stored twice).
 void __fastcall BuildTriangleQuad(float * dest, const float * source, float u, float v) {
 	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;

@@ -1,4 +1,4 @@
-// The Xbox's gamepads: the PC's pads (host/pads.h), and the keyboard on the first port.
+// The Xbox gamepads: the PC's pads (host/pads.h), and the keyboard on port 1
 #include <math.h>
 #include <windows.h>
 #include <stdio.h>
@@ -25,17 +25,15 @@ struct XPadState {
 	XPad pad;
 };
 
-// The pads are host/pads.cpp's, which has XInput loaded before main (see pads::Load).
+// XInput must be loaded before main (see pads::Load)
 static struct PadLoader {
 	PadLoader() { pads::Load(); }
 } s_padLoader;
 
 const char * HostIniPath();   // host/window.cpp
 
-// The controls as the player set them in the launcher's Controls window (pads::DEFAULT_KEYS until the player sets
-// others): which of the pad's buttons is each of the game's ("pad=" of jsrf.ini, sixteen
-// numbers in the order of pads::Button), and the two keys of each control ("keys=", pairs "key:key" in the order of
-// pads::CONTROL_NAMES).
+// The player's controls from jsrf.ini. s_padMap: "pad=", the pad button for each game button, 16 numbers in
+// pads::Button order. s_keys: "keys=", two keys per control as "key:key", in pads::CONTROL_NAMES order.
 static int s_padMap[pads::BUTTONS];
 static int s_keys[pads::CONTROLS][2];
 
@@ -50,7 +48,7 @@ static void ReadControls() {
 	while (file && fgets(line, sizeof line, file)) {
 		if (!strncmp(line, "pad=", 4)) {
 			const char * p = line + 4;
-			for (int i = 0; i < pads::BUTTONS && p && *p; i++) {   // (-1: no button)
+			for (int i = 0; i < pads::BUTTONS && p && *p; i++) {   // -1: no button
 				int from = atoi(p);
 				if (from >= -1 && from < pads::BUTTONS) s_padMap[i] = from;
 				p = strchr(p, ',');
@@ -80,39 +78,37 @@ static DWORD Mask() {
 	DWORD mask = 0;
 	for (DWORD i = 0; i < 4; i++)
 		if (Connected(i)) mask |= 1 << i;
-	if (net::Session()) return (1u << net::Players()) - 1;   // a network session's players, each on their port
-	return InputLogMask(mask);   // logged, or a replay's (host/inputlog.cpp)
+	if (net::Session()) return (1u << net::Players()) - 1;   // one port per player in a network session
+	return InputLogMask(mask);   // logged or replayed (host/inputlog.cpp)
 }
 
-// the devices the game has been told of: XGetDevices and XGetDeviceChanges both tell it
+// devices the game knows about, shared by XGetDevices and XGetDeviceChanges
 static DWORD s_known;
 
-// A key, or one of the mouse's buttons (the virtual keys below 7), which counts while the pointer is in the picture: a
-// click on the window's title or its edge is not the game's
+// A key, or a mouse button (virtual keys below 7), which only counts inside the picture
 static bool Key(int key) {
 	if (!key || !HostKeyDown(key)) return false;
 	return key >= 7 || key == VK_CANCEL || HostPointerInWindow();
 }
 
-// One of the game's controls, held on the keyboard
 static bool Held(int control) { return Key(s_keys[control][0]) || Key(s_keys[control][1]); }
 
-// Whether the player's last press was the keyboard's or the mouse's, not a pad's: what the hints on the screen name
+// Whether the last press was on the keyboard or mouse, not a pad. Hints name the matching buttons.
 #ifdef JET2_TESTS
-static bool s_keysLast = !getenv("JSRF_PLAYSTATION");   // (a test's PlayStation pad: pads::PlayStation)
+static bool s_keysLast = !getenv("JSRF_PLAYSTATION");   // JSRF_PLAYSTATION: tests with a PlayStation pad
 #else
 static bool s_keysLast = true;
 #endif
 
 double HostGameSeconds();               // host/device.cpp
-// The menu where graffiti are picked (and with them a gang) reads the D-pad alone, which on the keyboard is 1 to 4: while
-// it is open (CGraffitiEditor::Exec0Default says so each tick, x64/edits.py) the arrows and W, A, S and D are the D-pad too
+// The menu for picking graffiti only reads the D-pad, so while it's open the arrows and WASD act as one too.
+// CGraffitiEditor::Exec0Default calls HostCrossMenu each tick (x64/edits.py).
 static double s_crossMenu = -1.0;
 extern "C" void HostCrossMenu(void) { s_crossMenu = HostGameSeconds(); }
 
-extern "C" int HostNetTyping(void);   // host/net.cpp: a line of chat is being typed
+extern "C" int HostNetTyping(void);   // host/online.cpp
 static void Keyboard(XPad & pad) {
-	// the key that ends a line of chat (Enter sends it, Esc leaves it) is not Start's press too
+	// the Enter or Esc that ends a chat line must not also press Start
 	static bool typed;
 	if (HostNetTyping()) typed = true;
 	if (!HostWindowFront() || HostNetTyping()) return;
@@ -154,9 +150,8 @@ static void Keyboard(XPad & pad) {
 	if (memcmp(&before, &pad, sizeof pad)) s_keysLast = true;
 }
 
-// The key of one of the controls (pads::CONTROL_NAMES' order) for a hint on the screen, "E" or "Shift": the first of its
-// two that is on the keyboard, else the mouse's button. Null while the player is on a pad (whichever was pressed
-// last), or the control has no key.
+// A control's key for a hint, such as "E" or "Shift", else its mouse button. Null if the player last used a pad or
+// the control has no key.
 extern "C" const char * HostKeyHint(int control) {
 	ReadControls();
 	if (!s_keysLast || control < 0 || control >= pads::CONTROLS) return nullptr;
@@ -179,12 +174,12 @@ extern "C" const char * HostKeyHint(int control) {
 	return out;
 }
 
-// Whether the player is on a PlayStation pad, by its generation, and hd\ has its buttons' pictures (host/textures.cpp)
+// The PlayStation pad's generation if it's in use and the hd folder has its button pictures, else 0
 bool HostPadPictures();
 int HostPlayStation() { return s_keysLast || !HostPadPictures() ? 0 : pads::PlayStation(0); }
 
-// What a PlayStation pad has for a control the player finds in the game's words, or null on another pad: the letters 1
-// to 4 of the game's font are its cross, circle, square and triangle (src/JSRF/data_001F8640.cpp)
+// A control's PlayStation name, or null on other pads. Characters 1 to 4 of the game's font are cross, circle, square
+// and triangle (src/JSRF/data_001F8640.cpp).
 extern "C" const char * HostPadHint(int control) {
 	int model = HostPlayStation();
 	if (!model || control < 0 || control >= pads::BUTTONS || s_padMap[control] < 0) return nullptr;
@@ -196,7 +191,6 @@ extern "C" const char * HostPadHint(int control) {
 	return names[button];
 }
 
-// A control's name for a hint: the key, the PlayStation pad's button, or the Xbox's
 extern "C" const char * HostButtonHint(int control) {
 	static const char * const xbox[pads::BUTTONS] = { "A", "B", "X", "Y", "White", "Black", "L", "R", "Back", "Start", "L3", "R3",
 		"Up", "Down", "Left", "Right" };
@@ -205,14 +199,13 @@ extern "C" const char * HostButtonHint(int control) {
 	return name ? name : control >= 0 && control < pads::BUTTONS ? xbox[control] : "";
 }
 
-// Mouse look (jsrf.ini "mouselook", "mousesens"): the mouse turns the camera by as much as it moves. Its turn
-// of a tick goes in the pad the tick reads, so that an input log and a network session's players have it: the right
-// stick's two numbers are the turn in the game's angles (65536 a circle; right and down positive) and the bit
-// MOUSE_TURN of the buttons, which the Xbox's pad does not have, says so. PadState takes it out again before the game
-// sees the pad, and the cameras ask for it (HostMouseTurn; src/JSRF/Event/PlayerCameraModes.cpp). A tick the mouse
-// did not move in has the stick as it is. While the window is in front the pointer is hidden and held in it (Alt+Tab
-// lets it go). JSRF_MOUSE="x,y" moves a mouse that many counts a second, for tests. The bit MOUSE_STEER said the turn
-// was the skater's too (Locked, which is gone); the pad of an older game's log or player may still have it.
+// Mouse look (jsrf.ini "mouselook", "mousesens"). Each tick's mouse turn travels in the pad, so input logs and
+// network sessions carry it. MOUSE_TURN, a button bit the Xbox doesn't use, marks it, and the right stick holds the
+// turn in game angles (65536 a circle, right and down positive). PadState removes it again, and the cameras read it
+// with HostMouseTurn.
+//
+// JSRF_MOUSE="x,y" moves the mouse that many counts a second, for tests. MOUSE_STEER is obsolete, but old logs may
+// still have it.
 static const WORD MOUSE_TURN = 0x8000, MOUSE_STEER = 0x4000;
 bool HostMouseLook();                        // host/window.cpp
 void HostMouseTake(long * x, long * y);
@@ -220,7 +213,7 @@ static void Mouse(XPad & pad) {
 	if (!HostMouseLook()) return;
 	static const char * test = getenv("JSRF_MOUSE");
 	static bool held;
-	static double restX, restY;   // the part of an angle not yet turned
+	static double restX, restY;   // leftover fraction of an angle
 	long dx, dy;
 	HostMouseTake(&dx, &dy);
 	bool active = HostWindowFront() && !HostNetTyping();
@@ -233,7 +226,7 @@ static void Mouse(XPad & pad) {
 		partX -= dx, partY -= dy;
 		active = true;
 	} else if (active) {
-		// held in the picture once the pointer is in it (the window's edge and title stay within reach until then)
+		// hold the pointer only once it's inside the picture, so the window's edge and title stay reachable
 		if (!held && HostPointerInWindow() && !HostKeyDown(VK_LBUTTON)) held = true;
 		if (!held) active = false;
 		else HostMouseHold(true);
@@ -245,7 +238,7 @@ static void Mouse(XPad & pad) {
 		restX = restY = 0;
 		return;
 	}
-	const double perCount = 10.0 * g_options.mouseSens / 100;   // some 0.055 degrees a count
+	const double perCount = 10.0 * g_options.mouseSens / 100;   // about 0.055 degrees per count
 	restX += dx * perCount, restY += dy * perCount;
 	int x = (int)restX, y = (int)restY;
 	if (x > 32767) x = 32767;
@@ -259,7 +252,7 @@ static void Mouse(XPad & pad) {
 	pad.buttons |= MOUSE_TURN;
 }
 
-// The mouse's turn in the pad each port's tick read, until a camera takes it
+// Each port's mouse turn, until a camera takes it
 static int s_mouseTurn[4][2];
 
 extern "C" int HostMouseTurn(int pad, int * yaw, int * pitch) {
@@ -301,9 +294,9 @@ static DWORD PadState(HANDLE device, XPadState * out);
 double HostGameSeconds();               // host/device.cpp
 double HostTestTime(const char * text);
 
-// JSRF_INPUT="start@20,a@24,up@30+5,a@p2,a@m1": presses for testing, at a time in seconds of the game's clock ("p2":
-// two seconds after play begins, "m1": one after the title's Load Game menu came up), held 0.1 s or the time after '+'.
-// A button by its name in a test's script, down on the pad
+// JSRF_INPUT="start@20,a@24,up@30+5,a@p2,a@m1" presses buttons for tests, at seconds of the game's clock ("p2": 2 s
+// after play begins, "m1": 1 s after the title's Load Game menu opens), for 0.1 s or the time after '+'. This presses
+// one button by name.
 static void Down(XPad & pad, const char * name) {
 	static const char * analog[8] = { "a", "b", "x", "y", "black", "white", "lt", "rt" };
 	for (int i = 0; i < 8; i++)
@@ -324,7 +317,7 @@ static void Down(XPad & pad, const char * name) {
 	if (!strcmp(name, "lookdown")) pad.ry = -32767;
 }
 
-const char * HostScriptButton();   // host/script.cpp: the button a script (JSRF_SCRIPT) holds now
+const char * HostScriptButton();   // host/script.cpp: the button JSRF_SCRIPT is holding
 #ifdef JET2_TESTS
 #include "input.inc"
 #else
@@ -337,7 +330,7 @@ extern "C" {
 DWORD __stdcall HostInputGetState(HANDLE device, XPadState * out) { return PadState(device, out); }
 
 DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
-	// XINPUT_CAPABILITIES: the subtype, a reserved word, the gamepad with everything set, the rumble motors
+	// XINPUT_CAPABILITIES: subtype, reserved word, gamepad with everything set, rumble motors
 	memset(out, 0, 25);
 	*(BYTE *)out = 1;
 	memset((BYTE *)out + 3, 0xFF, 18 + 4);
@@ -345,10 +338,10 @@ DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
 }
 
 DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
-	// XINPUT_FEEDBACK's header occupies 68 bytes on the Xbox build; the two motor words follow it.
+	// XINPUT_FEEDBACK's header is 68 bytes on the Xbox. The two motor words follow it.
 	DWORD port = (DWORD)(DWORD_PTR)device - 1;
 	DWORD result = ERROR_DEVICE_NOT_CONNECTED;
-	// in a network session this machine's player is on the session's port, and holds the first pad
+	// in a network session the first pad plays on the session's port
 	if (net::Session()) {
 		if ((int)port == net::Slot()) pads::Rumble(0, *(WORD *)(feedback + 68), *(WORD *)(feedback + 70));
 		*(DWORD *)feedback = ERROR_SUCCESS;
@@ -361,8 +354,8 @@ DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
 
 }
 
-// JSRF_RECORD=file: the first pad's presses, written as JSRF_INPUT replays them ("a@12.35+0.20,"), one a line, each
-// when it is let go; a stick counts as a press past half way.
+// JSRF_RECORD=file writes the first pad's presses as JSRF_INPUT ("a@12.35+0.20,"), one per line. A stick past halfway
+// counts as a press.
 static void Record(const XPad & pad) {
 	static const char * path = getenv("JSRF_RECORD");
 	if (!path) return;
@@ -377,7 +370,7 @@ static void Record(const XPad & pad) {
 	down[10] = pad.buttons & 1, down[11] = pad.buttons & 2, down[12] = pad.buttons & 4, down[13] = pad.buttons & 8;
 	down[14] = pad.ly > 16000, down[15] = pad.ly < -16000, down[16] = pad.lx < -16000, down[17] = pad.lx > 16000;
 	down[18] = pad.rx < -16000, down[19] = pad.rx > 16000, down[20] = pad.ry > 16000, down[21] = pad.ry < -16000;
-	if (pad.buttons & MOUSE_TURN) down[18] = down[19] = down[20] = down[21] = false;   // a mouse's turn, not the stick
+	if (pad.buttons & MOUSE_TURN) down[18] = down[19] = down[20] = down[21] = false;   // a mouse turn, not the stick
 	static double since[count];
 	static bool was[count];
 	double now = HostGameSeconds();
@@ -398,27 +391,24 @@ static void PadRecord(const XPad &) {}
 static void PadPlay(XPad &) {}
 #endif
 
-// Next song: N on the keyboard or the first pad's right stick click (whatever the controls also give that button). A
-// press counts once, and the stream manager takes it at its next update (HostMusicSkip,
-// src/JSRF/Sound/CTrtADXStreamManagerXbox.cpp). Not while a line of chat is typed.
+// Next song: N, or a click of the first pad's right stick whatever it's mapped to. The stream manager takes it at its
+// next update (HostMusicSkip).
 static bool s_musicSkip;
 static void MusicSkipInput(const pads::State & p) {
 	static bool held;
 	bool front = HostWindowFront() && !HostNetTyping();
-	const char * scripted = HostScriptButton();   // (a test's: "press next")
+	const char * scripted = HostScriptButton();   // "press next" in a test script
 	bool down = (front && ((p.connected && (p.buttons & 1 << pads::R3)) || Key('N'))) || (scripted && !strcmp(scripted, "next"));
 	if (down && !held) s_musicSkip = true;
 	held = down;
 }
 
-// The HUD: each press of H on the keyboard, or of the Xbox pad's black button (X, or the first pad's right bumper, unless
-// the launcher's Controls page gives it others), which like the white the game asks for nowhere but where any button
-// will do, hides more, and the third shows it all again: the HUD (HostHudAway, host/device.cpp), then the names over the
-// online world's players too (NetGhostNameplate, src/JSRF/Player/NetGhost.cpp). Not while a line of chat is typed.
+// H or the Xbox pad's black button (X or the right bumper by default) hides the HUD (HostHudAway, host/device.cpp),
+// then online players' names too (NetGhostNameplate), then shows everything again
 static int s_hudMode = -1;
 static void HudInput(const XPad & pad) {
 	static bool held;
-	if (s_hudMode < 0) s_hudMode = getenv("JSRF_HUD") ? atoi(getenv("JSRF_HUD")) % 3 : 0;   // (a test: as after that many presses)
+	if (s_hudMode < 0) s_hudMode = getenv("JSRF_HUD") ? atoi(getenv("JSRF_HUD")) % 3 : 0;   // for tests
 	bool down = pad.analog[4] > 30 || (HostWindowFront() && !HostNetTyping() && Key('H'));   // black
 	if (down && !held) s_hudMode = (s_hudMode + 1) % 3;
 	held = down;
@@ -426,10 +416,8 @@ static void HudInput(const XPad & pad) {
 extern "C" int HostHudHidden(void) { return s_hudMode >= 1; }
 extern "C" int HostNamesHidden(void) { return s_hudMode == 2; }
 
-// Free camera: the Xbox pad's white button (F9, or the first pad's left bumper, unless the launcher's Controls page gives
-// it others), which the game asks for nowhere but where any button will do, turns it on and off. While on, the sticks and
-// triggers fly the view (src/JSRF/Event/PlayerCameraModes.cpp) and the player gets no input. A press is taken by the
-// camera, which runs only in play: one made in a menu or a scene is let go.
+// Free camera: the Xbox pad's white button (F9 or the left bumper by default) turns it on and off. The sticks and
+// triggers then fly the view (src/JSRF/Event/PlayerCameraModes.cpp) and the player gets no input.
 static bool s_freeCam;
 static ULONGLONG s_freeCamAsked, s_freeCamChanged;
 static void FreeCamInput(const XPad & pad) {
@@ -441,7 +429,7 @@ static void FreeCamInput(const XPad & pad) {
 
 extern "C" int HostFreeCam(void) { return s_freeCam; }
 
-// A click of the mouse's left button, once for each: a spectator's next player (src/JSRF/Mission/NetRace.cpp)
+// Once per left click: a spectator's next player (src/JSRF/Mission/NetRace.cpp)
 extern "C" int HostMouseClicked(void) {
 	static bool was;
 	bool down = HostKeyDown(VK_LBUTTON), click = down && !was;
@@ -449,7 +437,7 @@ extern "C" int HostMouseClicked(void) {
 	return click;
 }
 
-// The camera's tick: a press just made is taken
+// Called on the camera's tick, which only runs in play
 extern "C" void HostFreeCamTake(void) {
 	if (s_freeCamAsked && GetTickCount64() - s_freeCamAsked < 150) {
 		s_freeCam = !s_freeCam;
@@ -458,13 +446,13 @@ extern "C" void HostFreeCamTake(void) {
 	s_freeCamAsked = 0;
 }
 
-// The camera is gone (the stage is left): the next begins behind its player
+// The stage was left, so the next free camera starts behind its player
 extern "C" void HostFreeCamEnd(void) {
 	s_freeCam = false;
 	s_freeCamAsked = s_freeCamChanged = 0;
 }
 
-// How much of the words that say it was turned on or off is seen: a second and a half, then faded
+// Opacity of the on/off notice
 extern "C" float HostFreeCamNotice(void) {
 	if (!s_freeCamChanged) return 0;
 	float t = (GetTickCount64() - s_freeCamChanged) / 1000.0f;
@@ -477,13 +465,9 @@ extern "C" int HostMusicSkip(void) {
 	return skip;
 }
 
-// Stick Dead Zone (jsrf.ini's stickdead, percent of the stick's travel), the same for both sticks and round: a stick
-// nearer the middle than that is at rest, and from there to the edge it runs from where the game first reads it
-// (from, a share of the travel) to the edge, its direction kept. The game reads the left stick from 0.354 (readInput,
-// src/JSRF/Input/PadHost.cpp: its magnitude is the length over the square root of 2, none below 0.25); the right
-// stick from nothing. MUSASHI's own dead zone of a quarter on each axis, which made a small tilt point straight along
-// one and was under whatever was chosen here, is none (src/MUSASHI/CInputDevice.cpp). A stick at its edge or past it
-// (the keyboard's, a pad's corners) is as it is.
+// Stick Dead Zone (jsrf.ini stickdead, percent of the travel), round. Past it, the stick runs from `from`, where the
+// game starts reading it, to the edge. That's 0.354 for the left stick (readInput, src/JSRF/Input/PadHost.cpp) and 0
+// for the right. MUSASHI's own per-axis dead zone is off (src/MUSASHI/CInputDevice.cpp).
 static void StickDeadZone(SHORT & x, SHORT & y, float from) {
 	float fx = x / 32767.0f, fy = y / 32767.0f;
 	float length = sqrtf(fx * fx + fy * fy);
@@ -499,21 +483,17 @@ static void StickDeadZone(SHORT & x, SHORT & y, float from) {
 }
 
 
-// The game ends (HostLogEnded, host/log.cpp)
 void HostInputEnd() {
 	pads::End();
 }
 
-// The pad of a port as this machine has it: its pad, with the settings' buttons, and on the first the keyboard and a
-// test's presses
+// This machine's pad for a port. The first port also gets the keyboard and test input.
 static XPad LocalPad(DWORD port) {
 	XPad pad = {};
 	pads::State p = InputReplaying() ? pads::State() : pads::Read((int)port);
-	// (a pad is this window's while the window is the one in front, as the keyboard is: two copies of the game on one
-	// machine are then played one at a time, and a pad does nothing to a game behind another program)
+	// only while the window is in front, so two copies of the game can be played in turn
 	if (p.connected && HostWindowFront()) {
-		// each of the game's buttons from the pad's button the player gave it (its own, unless set otherwise); a
-		// trigger is as far down as it is pulled, wherever it is put
+		// a trigger stays analog wherever it's mapped
 		ReadControls();
 		using namespace pads;
 		auto down = [&](int control) -> BYTE {
@@ -558,8 +538,7 @@ static XPad LocalPad(DWORD port) {
 		Record(pad);
 		PadRecord(pad);
 	}
-	// the sticks as the pad has them are what is recorded and played (JSRF_PADREC, JSRF_PADPLAY); the game's have the
-	// dead zone (an input log's too, which is the game's pad), and the mouse's turn is not a stick's
+	// JSRF_PADREC and JSRF_PADPLAY use the raw sticks, before the dead zone. A mouse turn must not get one.
 	StickDeadZone(pad.lx, pad.ly, 0.36f);
 	if (!(pad.buttons & MOUSE_TURN)) StickDeadZone(pad.rx, pad.ry, 0.0f);
 	return pad;
@@ -567,8 +546,8 @@ static XPad LocalPad(DWORD port) {
 
 static_assert(sizeof(XPad) == sizeof(LogPad), "the logged pad is XPad");
 
-// Before a tick reads its pads (src/JSRF/Event/ActMan.cpp): a network session takes this machine's pad and waits for
-// every player's of the tick (host/net.cpp)
+// Called before a tick reads its pads (src/JSRF/Event/ActMan.cpp). In a network session, waits for every player's
+// (host/net.cpp).
 extern "C" void HostNetTick(void) {
 	if (!net::Session()) return;
 	pads::Start();
@@ -582,12 +561,12 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 	XPad pad;
 	if (net::Session()) {
 		if ((int)port >= net::Players()) return ERROR_DEVICE_NOT_CONNECTED;
-		net::Pad((int)port, *(LogPad *)&pad);   // the session's pad of that player this tick
+		net::Pad((int)port, *(LogPad *)&pad);
 	} else {
 		pad = LocalPad(port);
-		InputLogPad((int)port, *(LogPad *)&pad);   // input logging, or the replay's pad (host/inputlog.cpp)
+		InputLogPad((int)port, *(LogPad *)&pad);   // logged, or replaced in a replay
 	}
-	// a mouse's turn is not the stick's: the cameras take it (Mouse)
+	// a mouse turn goes to the cameras, not the stick (see Mouse)
 	s_mouseTurn[port][0] = s_mouseTurn[port][1] = 0;
 	if (pad.buttons & MOUSE_TURN) {
 		s_mouseTurn[port][0] = pad.rx;

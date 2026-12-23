@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/CMotionStageObject.cpp
-Object 0x000B2F40-0x000B3E0D: the action CMotionStageObject (vtable 0x001CD878).
-*/
+/* CMotionStageObject: a stage object with a motion that slides or falls when hit */
 
 #include "CMotionStageObject.hpp"
 #include "CStageRegions.hpp"
@@ -8,9 +6,8 @@ Object 0x000B2F40-0x000B3E0D: the action CMotionStageObject (vtable 0x001CD878).
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Flags from the draw list (drawn, visible), as of the last 60 Hz frame. Draws set bit 0, the frame's last Exec1
+// moves it to bit 1 for the ticks between frames.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -19,16 +16,14 @@ static inline void SeenFrameEnd(int * flag) {
 	if (g_frame) *flag = (*flag & 1) ? 2 : 0;
 }
 
-// What a speed slowed by a friction a frame (TickApproach of it a tick) moves by in a tick, as a part of the speed:
-// the ticks of a frame then move what the frame did, the speed its friction left
+// Distance to move per tick, as a fraction of the speed, when friction slows it with TickApproach each tick. A
+// frame's ticks add up to the distance of a 60 Hz frame.
 static inline float TickGlide(float friction) {
 	if (g_step == 1.0f || friction <= 0.0f || friction >= 1.0f) return g_step;
 	float keep = 1.0f - TickApproach(friction);
 	return (1.0f - friction) * (1.0f - keep) / (keep * friction);
 }
 
-// Slots 4 and 5: folded into the identical bodies at 0x000AECC0 and
-// 0x000AEE80 (CSwingDoors_MAYBE)
 void CMotionStageObject::Exec0Event() {
 	this->Exec0Default();
 }
@@ -38,10 +33,8 @@ void CMotionStageObject::Exec1Event() {
 }
 
 // Address: 0x000B2F40
-// Status: matching
-// Copies the placement and the record it selects, and makes the model, its
-// motions and the collision sphere. Without a placement or a model the action
-// deletes itself.
+// Copies the placement and its record, and makes the model, its motions and the collision sphere. Deletes itself
+// without a placement or model.
 CMotionStageObject::CMotionStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placement == NULL) {
@@ -118,7 +111,6 @@ CMotionStageObject::CMotionStageObject(CActBase * lpParent, eACTID ActID, eACTFL
 }
 
 // Address: 0x000B3200
-// Status: matching
 CMotionStageObject::~CMotionStageObject() {
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
@@ -129,15 +121,8 @@ CMotionStageObject::~CMotionStageObject() {
 }
 
 // Address: 0x000B3270
-// Status: matching
-// State 5 is written on the members, as state 3: VC7 forwards the stored speed
-// and position itself (the z speed through a stack slot, previous.z copied from
-// that slot as a dword); float locals for the three speeds store both z values
-// from the FPU instead.
-// State 0 sets the object up at its placement and goes on as state 1, which
-// blends the motion in and queues the collision sphere once the object was
-// drawn and is visible. State 3 slides and slows the object until it rests
-// (state 4), state 5 lets it fall; state 6 starts over.
+// States: 0 sets the object up and continues as 1, 1 blends the motion in and queues the collision sphere once drawn
+// and visible, 3 slides and slows down until at rest (4), 5 falls, 6 starts over
 void CMotionStageObject::Exec0Default() {
 	TICK_EVERY(this);
 	float friction, glide;
@@ -177,7 +162,6 @@ void CMotionStageObject::Exec0Default() {
 		}
 		this->regionHandle = g_stageRegions.FindRegion(&this->position, this->regionHandle);
 		this->regionValue = g_stageRegions.GetRegionValue(&this->position, this->regionHandle);
-		// fall through
 	case 1:
 		if (Seen(this->drawn) && Seen(this->visible)) {
 			if (!(this->flags & 0x40000000) && !(this->data.flags & 0x80000000)) {
@@ -204,7 +188,7 @@ void CMotionStageObject::Exec0Default() {
 	case 2:
 		break;
 	case 3:
-		// the slide loses a tick's part of its speed and covers, over a frame's ticks, what the frame did
+		// a frame's ticks lose the same speed and cover the same distance as one 60 Hz frame
 		friction = TickApproach(this->data.friction);
 		glide = TickGlide(this->data.friction);
 		this->velocity.x = this->velocity.x - this->velocity.x * friction;
@@ -309,16 +293,8 @@ void CMotionStageObject::Exec0Default() {
 }
 
 // Address: 0x000B3970
-// Status: matching
-// States 3 and 5 break to the shared reset of drawn/visible (VC7 copies
-// it into both paths); a return with its own copy splits the zero register
-// and loads the first result count. The two rotation calls and the two FAbs
-// calls are written per branch: VC7 merges each pair and keeps the constant
-// pushes (and the hoisted argument slot) per arm.
-// In state 1 a strong enough hit sends the object off (state 3) in the
-// direction of the hit, rotated a quarter turn to the side it came from. In
-// states 3 and 5 a contact with the stage moves the object out of it, and a
-// contact with something solid stops it.
+// In state 1 a strong enough hit sends the object off (state 3) in the hit's direction, turned a quarter to the side
+// it came from. In states 3 and 5 stage contacts push it out and solid contacts stop it.
 void CMotionStageObject::Exec1Default() {
 	switch (this->state) {
 	case 3:
@@ -391,9 +367,7 @@ void CMotionStageObject::Exec1Default() {
 }
 
 // Address: 0x000B3C30
-// Status: matching
-// Draws the object when it is in sight: phase 2 stores its matrix and depth,
-// phase 3 draws the model with the motion at the current frame.
+// Phase 2 stores the matrix and depth, phase 3 draws the model at the motion's current frame
 void CMotionStageObject::DrawListDefault(unsigned phase) {
 	if (this->regionHandle != -1 && g_stageRegions.IsRegionMarked(this->regionHandle) != 0) {
 		this->drawn |= 1;
@@ -438,11 +412,7 @@ void CMotionStageObject::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: the folded body at 0x000B3DE0, emitted by this object
-// (it follows the last method). Slot 6 is folded into the body at 0x000AE660.
 // Address: 0x000B3DE0
-// Status: matching
-// Symbol: ?DrawListFreezeCam@CMotionStageObject@@UAEXI@Z
 inline void CMotionStageObject::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -457,7 +427,3 @@ inline void CMotionStageObject::DrawListEvent(unsigned phase) {
 		this->DrawListDefault(phase);
 	}
 }
-
-// Address: 0x000B3DF0
-// Status: matching
-// CMotionStageObject::`scalar_deleting_destructor', generated with the vtable.

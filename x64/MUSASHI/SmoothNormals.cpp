@@ -1,9 +1,8 @@
-/* x64 versions of the functions of Jet2's MUSASHI/SmoothNormals.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/SmoothNormals.cpp */
 #include <intrin.h>
 
 // Address: 0x0015F0F0
-// Sets up the key descriptor for `count` keys at `points` (16 byte aligned, at least 4 keys): stores the SSE
-// control register and refuses (0x8000FFFF) when exception bits 13-14 are set.
+// Sets up `count` keys at `points` (16-byte aligned, at least 4). Fails with 0x8000FFFF if MXCSR bits 13-14 are set.
 HRESULT __stdcall CurveBase::InitKeys(void * points, UINT stride, UINT count) {
 	g_mxcsr = _mm_getcsr();
 	if (g_mxcsr & 0x6000) {

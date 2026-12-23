@@ -1,11 +1,8 @@
-// <windows.h> for every system, Windows too: the types, constants and functions of Windows that the game and
-// the host's shared units use, declared here and defined in host/posix (kernel.cpp, memory.cpp) over
-// posix/sys.h.
+// <windows.h> for every platform, Windows too: what the game and the shared host code use, implemented in host/posix
+// (kernel.cpp, memory.cpp) on top of posix/sys.h.
 //
-// The game was written for the Xbox's own cut of these functions and calls them by their names; the host's units
-// call them too. The widths are Windows': a DWORD and a LONG are 32 bits, which a long of these systems is not. A
-// wide character is the system's here (32 bits, on Windows 16), since the host's wide strings are paths and nothing else: a path
-// goes in and out with backslashes, as the host's units write them, and is the system's own inside.
+// DWORD and LONG are 32 bits. wchar_t is the system's (32 bits, 16 on Windows) and only used for paths, which have
+// backslashes here and are converted inside.
 #pragma once
 #include <stdarg.h>
 #include <stddef.h>
@@ -187,8 +184,7 @@ typedef struct tagRECT { LONG left, top, right, bottom; } RECT;
 typedef struct tagPOINT { LONG x, y; } POINT;
 typedef struct _GUID { DWORD Data1; WORD Data2, Data3; BYTE Data4[8]; } GUID;
 
-// The game's units lay a critical section out as x64/include/xtl.h does: the first is where the lock is
-// kept (kernel.cpp), the rest is the game's to leave alone.
+// Laid out as in x64/include/xtl.h
 typedef struct _RTL_CRITICAL_SECTION {
 	void * lock;
 	ULONG_PTR unused[3];
@@ -196,7 +192,7 @@ typedef struct _RTL_CRITICAL_SECTION {
 	HANDLE OwningThread;
 } CRITICAL_SECTION, RTL_CRITICAL_SECTION;
 
-// The host's own locks: a lock that many may hold to read is one that one holds here
+// The host's own locks. A shared lock is an exclusive one here.
 typedef struct _SRWLOCK { void * lock; } SRWLOCK;
 typedef struct _CONDITION_VARIABLE { void * condition; } CONDITION_VARIABLE;
 #define SRWLOCK_INIT { nullptr }
@@ -252,7 +248,7 @@ typedef struct tagBITMAPINFOHEADER {
 } BITMAPINFOHEADER;
 #define BI_RGB 0
 
-// (names of the host's own: Windows' C++ library calls these by Windows')
+// Windows' C++ library calls these by their Windows names
 #define AcquireSRWLockExclusive KernelAcquireSRWLockExclusive
 #define ReleaseSRWLockExclusive KernelReleaseSRWLockExclusive
 #define AcquireSRWLockShared KernelAcquireSRWLockShared
@@ -326,7 +322,7 @@ BOOL QueryPerformanceFrequency(LARGE_INTEGER * frequency);
 void GetLocalTime(SYSTEMTIME * time);
 void GetSystemTimeAsFileTime(FILETIME * time);
 
-// files: a path is Windows' in and out, with backslashes
+// files, with Windows paths
 HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD share, SECURITY_ATTRIBUTES * security, DWORD disposition, DWORD flags, HANDLE model);
 BOOL KernelReadFile(HANDLE file, void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped);
 BOOL KernelWriteFile(HANDLE file, const void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped);
@@ -344,7 +340,7 @@ BOOL SetFileAttributesW(const wchar_t * name, DWORD attributes);
 BOOL CreateDirectoryW(const wchar_t * name, SECURITY_ATTRIBUTES * security);
 BOOL RemoveDirectoryW(const wchar_t * name);
 BOOL DeleteFileW(const wchar_t * name);
-#define MOVEFILE_REPLACE_EXISTING 1   // (the file that is there gives way: rename's own way)
+#define MOVEFILE_REPLACE_EXISTING 1   // replaces an existing file, as rename does
 BOOL MoveFileExW(const wchar_t * from, const wchar_t * to, DWORD flags);
 BOOL CopyFileW(const wchar_t * from, const wchar_t * to, BOOL failIfExists);
 HANDLE FindFirstFileW(const wchar_t * pattern, WIN32_FIND_DATAW * data);
@@ -395,9 +391,8 @@ char * _gcvt(double value, int digits, char * text);
 }
 #endif
 
-// Seven of these functions the game calls by their own names and gets the host's versions of (xapi_names.cpp,
-// which sees no header: the game's files have Xbox paths, its memory is the arena's). To the host's units, which
-// mean the function itself, the names are these.
+// The game calls these by name and gets the host's versions (xapi_names.cpp), with Xbox paths and arena memory. In
+// host code the names mean the plain functions.
 #define CreateThread KernelCreateThread
 #define ReadFile KernelReadFile
 #define WriteFile KernelWriteFile
@@ -417,12 +412,12 @@ static inline LONG64 InterlockedExchangeAdd64(LONG64 volatile * value, LONG64 by
 #ifdef __cplusplus
 #include <stdio.h>
 #include <string>
-// A path of Windows' as this system's: slashes, and each name as its folder has it whatever its case (kernel.cpp)
+// Converts a Windows path to the system's, matching names regardless of case (kernel.cpp)
 std::string HostNativePath(const wchar_t * name);
 std::string HostRealExecutable();   // the program's own file (kernel.cpp)
 FILE * HostOpen(const wchar_t * name, const wchar_t * mode);
 #define _wfopen HostOpen
-// MSVC's checked forms, for an array
+// MSVC's checked functions, for arrays
 template <size_t N, class... Arguments> int swprintf_s(wchar_t (& to)[N], const wchar_t * format, Arguments... arguments) {
 	return swprintf(to, N, format, arguments...);
 }
@@ -448,7 +443,7 @@ extern char ** environ;
 #define _environ environ
 #endif
 
-// MSVC's names of the C library's
+// MSVC's names for C library functions
 #ifndef _WIN32
 #define _wcsicmp wcscasecmp
 #define _wcsnicmp wcsncasecmp

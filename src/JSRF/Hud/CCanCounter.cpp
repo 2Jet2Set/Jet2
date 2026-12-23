@@ -1,11 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/CCanCounter.cpp
-Object 0x0010D820-0x0010E11D: the action CCanCounter (vtable 0x001D2370, 16 slots; the exception
-handler 0x00189C68 serves its constructor and its destructor) and three small methods that the
-window calls.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* The spray can counter */
 
 #include "CCanCounter.hpp"
 #include "HudEdge.hpp"
@@ -15,8 +8,6 @@ the host looked for it among the draws and moved it.
 #include "../Sound/TrtSoundXbox.hpp"
 
 // Address: 0x0010D820
-// Status: matching
-// Makes the counter of the cans of the owner ownerId. The result of the quad object is not tested.
 CCanCounter::CCanCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -54,7 +45,6 @@ CCanCounter::CCanCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 }
 
 // Address: 0x0010D9D0
-// Status: matching
 CCanCounter::~CCanCounter() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -63,13 +53,8 @@ CCanCounter::~CCanCounter() {
 }
 
 // Address: 0x0010DA30
-// Status: matching
-// Follows the cans of the owner: when the number changes it shows the change in the window (a
-// spray of sprites for each can gained, one big one for a loss of one, one per five for more) and
-// makes the digits; state 2 plays the animation of the can once; the cans added by UseCanPowerUp_overlaychild_MAYBE appear
-// one every thirty frames up to the limit. The pending-add paths share their
-// counter reset; writing it separately in both arms hoists a zero register into
-// the earlier sprite loops and changes the original register allocation.
+// Follows the owner's cans. A change throws sprites (one per can gained, one per five lost) and updates the digits.
+// State 2 plays the can animation once. Pending cans appear one every 30 frames up to the limit.
 void CCanCounter::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	int cans = owner->GetPlayerWord(5);
@@ -127,10 +112,8 @@ void CCanCounter::Exec0Default() {
 }
 
 // Address: 0x0010DC60
-// Status: matching
-// Passes 0, 3, 5 and 8 draw while the window shows its cans (bit 26 of its word at 0x16AC): the two
-// digits from the quad object, then the can sprite tinted red when empty, white when below the limit and
-// green when full, scaled when there is more than one camera. Pass 2 and 7 sort the counter in front.
+// Draws the two digits and the can sprite, red when empty and green when full. Only drawn while the owner's partFlags
+// has bit 26.
 void CCanCounter::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (phase) {
@@ -231,8 +214,6 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x0010E070
-// Status: matching
-// Plays the sound of a can and starts the animation of the sprite.
 void CCanCounter::PlayCanAnimation() {
 	playSound(eSFXFILE_SYS, 5, NULL);
 	this->frame = 0.0f;
@@ -240,25 +221,18 @@ void CCanCounter::PlayCanAnimation() {
 }
 
 // Address: 0x0010E0A0
-// Status: matching
-// Adds cans that will appear one by one.
+// Adds cans that appear one by one
 void CCanCounter::UseCanPowerUp_overlaychild_MAYBE(int count) {
 	this->pending += count;
 }
 
 // Address: 0x0010E0C0
-// Status: matching
-// Sets the number of cans, here and in the owner.
+// Sets the number of cans here and in the owner
 void CCanCounter::SetCanCount(UINT cans) {
 	this->value = this->shown = cans;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	owner->SetPlayerWord(5, this->value);
 }
-
-// Address: 0x0010E100
-// Status: matching
-// Symbol: ??_GCCanCounter@@UAEPAXI@Z
-// Compiler-generated scalar deleting destructor.
 
 // Address: 0x00221248
 float g_canCounterX = 502.0f;

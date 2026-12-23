@@ -1,21 +1,15 @@
-/* JSRF Decompilation: JSRF/Actor/CTrailWalker.cpp
-Object 0x000D1440-0x000D446F: the component CTrailWalker (vtable 0x001CE450,
-0x1000 bytes) of a mission object, derived from the abstract base CMissionComponent_MAYBE
-(vtable 0x001CE304), and the callback of its factory, up to the scalar deleting
-destructor 0x000D3A40 and the states 0x000D3A60 ... 0x000D4440 behind it.
-*/
+/* CTrailWalker: the mission object component that walks along a trail (vtable 0x001CE450, 0x1000 bytes) */
 
 #include <string.h>
 #include "CTrailWalker.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The contacts of the last test of the colliders, kept for the next tick's read (CBounceMachine.cpp)
+// Contacts from the last collider test, kept for the next tick (CBounceMachine.cpp)
 ColliderResult * KeepContacts(const void * owner, ColliderResult * list);
 void ForgetContacts(const void * owner);
 
-// The move of a tick of a fall: while the owner falls its speed drops through the frame, and the ticks' moves add up to
-// the frame's
+// This tick's share of a frame's fall. The speed drops during the frame, so the ticks add up to the frame's move.
 static float FallStep(CFlock * owner) {
 	if (owner->flags & 0x80) {
 		return (owner->verticalSpeed + 0.055555556f * (1.0f - g_step) * 0.5f) * g_step;
@@ -23,7 +17,7 @@ static float FallStep(CFlock * owner) {
 	return owner->verticalSpeed * g_step;
 }
 
-// Between two frames the walk along the trail is on its way from the frame's point to the next one (before end)
+// Between frames, interpolate toward the next trail point
 static void WalkBetweenPoints(CTrailWalker * walker, UINT end) {
 	float * part = TickRest(walker, 162);
 	*part += g_step;
@@ -36,7 +30,7 @@ static void WalkBetweenPoints(CTrailWalker * walker, UINT end) {
 	}
 }
 
-// The tag of the component (0x216830) and the marks it points at
+// The component's tag (0x216830) and the marks it points at
 extern TagData g_trailTag;
 extern float g_tagMark_MAYBE[42];
 
@@ -48,11 +42,7 @@ extern D3DVECTOR g_trailSide;
 extern D3DVECTOR g_effectPoints[3];
 extern GrindPathNode g_railStartNode;
 // Address: 0x000D1440
-// Status: matching
-// The sound for an event of the owner: 8 and 10 pick one of a few at random
-// by the random generator of the player's sounds. Every case sets the id (VC7
-// copies the tail into the constant cases with the id in ecx); the test is
-// `id != -1` so that the -1 return goes last.
+// Events 8 and 10 pick a random sound from a few
 int __cdecl RequestEventSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0xB);
 	int id;
@@ -95,12 +85,7 @@ int __cdecl RequestEventSound(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000D15D0
-// Status: matching
-// The second 1 is stored behind the first 1.0f: the two constants are then
-// in use together and cannot share ecx, so the 1 takes edx and leaves ecx to
-// the zero of the cleared rotation. The angle is copied in one statement and
-// takes the scratch register in turn.
-// State 0: takes the owner's place and turn and starts the walk.
+// State 0: takes the owner's position and rotation and starts the walk
 void CTrailWalker::State0() {
 	D3DVECTOR * start = &this->owner->home;
 	this->position = *start;
@@ -131,7 +116,6 @@ void CTrailWalker::State0() {
 }
 
 // Address: 0x000D16D0
-// Status: matching
 void CTrailWalker::Fall() {
 	this->position.y += FallStep(this->owner);
 	if (this->phase == 2) {
@@ -141,7 +125,6 @@ void CTrailWalker::Fall() {
 }
 
 // Address: 0x000D1700
-// Status: matching
 void CTrailWalker::WaitForMotionEnd() {
 	if (this->motion != MOTION_CHOSEN_ONCE) {
 		this->state = STATE_TOGGLE_ANIMATION;
@@ -149,8 +132,7 @@ void CTrailWalker::WaitForMotionEnd() {
 }
 
 // Address: 0x000D1720
-// Status: matching
-// Toggles trailBone between 0xE and 0x12 (VC7 lowers the select to sete/lea).
+// Toggles trailBone between 0xE and 0x12
 void CTrailWalker::ToggleAnimation() {
 	if (!g_frame) return;
 	this->state = STATE_ADVANCE_STAGE;
@@ -158,7 +140,6 @@ void CTrailWalker::ToggleAnimation() {
 }
 
 // Address: 0x000D1750
-// Status: matching
 void CTrailWalker::FadeOut() {
 	if (this->motion == MOTION_HOLD_LAST_FRAME) {
 		if (this->fade > 0.0f) {
@@ -188,15 +169,8 @@ void CTrailWalker::FadeOut() {
 }
 
 // Address: 0x000D17F0
-// Status: matching
-// The hard body is chosen into a flag: written with ||, VC7 lays the arm of the mask 0x10 first. The bounds are copied field by field (the struct copy goes through a pointer), PathBounds is the
-// CSysColiManager method.
-// The collision queries of the frame: a box around the last segment of the
-// trail (states 4 and 14) or around the walk of the owner, the body sphere
-// (against the stage and, on the trail or while the player boosts, the
-// player) and, while the trail is out, the collision object of the trail:
-// its points up to the end, then the trail continued along endDirection, and before
-// the walk the points behind it.
+// Collision queries: a box around the last trail segment (states 4 and 14) or the owner's walk, the body sphere, and
+// the trail's collision object while the trail is out
 void CTrailWalker::QueryCollisions() {
 	int state = this->state;
 	if (state == STATE_EXTEND_TRAIL || state == STATE_EXTEND_TRAIL_TO_PLAYER) {
@@ -301,18 +275,9 @@ void CTrailWalker::QueryCollisions() {
 }
 
 // Address: 0x000D1D30
-// Status: matching
-// The move of the frame against the stage: on the trail (states 4 and 14) the
-// end of the trail is put on what the box query hit, 5 units out along its
-// normal; on a hit that the owner marks (0x2000000) an effect is played,
-// otherwise the trail direction (endDirection) is reflected off the normal. While
-// walking, the owner is put on the floor below it (or falls, clamped), then
-// it takes the place of the component, and while the trail is out the start
-// of the trail and its direction follow the model. Each kind of hit has its
-// own copy of the push-out and the copies of the normal and the point; VC7
-// merges them back into one tail (the 5.0 pushed before the test, ebp saved
-// before the branch). The new direction is copied field by field (a struct
-// copy goes through a pointer for all three stores).
+// Resolves the frame's move against the stage. On the trail (states 4 and 14) the end is placed 5 units off whatever
+// the box hit and the trail reflects off the normal, or plays an effect if the owner has 0x2000000. While walking,
+// the owner is put on the floor or falls.
 void CTrailWalker::ResolveCollisions() {
 	void * hit;
 	int state = this->state;
@@ -400,7 +365,6 @@ placed:
 }
 
 // Address: 0x000D2120
-// Status: matching
 BOOL CTrailWalker::TurnTo(D3DVECTOR * target, int step) {
 	D3DVECTOR direction;
 	vDiff(&direction, target, &this->owner->position);
@@ -411,11 +375,7 @@ BOOL CTrailWalker::TurnTo(D3DVECTOR * target, int step) {
 }
 
 // Address: 0x000D2190
-// Status: matching
-// Turns the owner toward the target by at most step and tells whether it faces
-// it within limit. The original copies the yaw over angles.x after the
-// conversion (the store at +0x47; nothing reads it), which also fixes the
-// order of the first loads.
+// Turns the owner toward the target by at most step. Returns whether it faces it within limit.
 BOOL CTrailWalker::TurnToward(D3DVECTOR * target, int step, int limit) {
 	D3DVECTOR direction;
 	vDiff(&direction, target, &this->owner->position);
@@ -428,7 +388,6 @@ BOOL CTrailWalker::TurnToward(D3DVECTOR * target, int step, int limit) {
 }
 
 // Address: 0x000D2220
-// Status: matching
 BOOL CTrailWalker::IsTrailClosed() {
 	if (DistanceXZ(&this->owner->position.x, &this->points[this->count - 1].x) < 4.0f) {
 		float height = this->points[this->count - 1].y - this->owner->position.y;
@@ -445,16 +404,7 @@ BOOL CTrailWalker::IsTrailClosed() {
 }
 
 // Address: 0x000D22E0
-// Status: matching
-// Draws the trail: the bones of the trail model (models[4]) are set from the
-// points of the trail, each turned from the model's down {0, -1, 0} to the
-// direction toward the next point (the last ones toward endDirection), 20 bones per
-// draw of the model; the first draw starts at the bone that keeps the trail's
-// end on bone 20. Then the end pieces and the head are drawn (models 3 or 5
-// by the trail bone, and model 2 with the other one below it).
-// The bone index k is declared with its 0 before the first bone is computed
-// (k in ebx, the length in ebp); the end of the trail is copied field by
-// field, and both directions share one dot and one rotation.
+// Draws the trail: sets the bones of models[4] from the trail points, 20 per draw, then the end pieces and the head
 void CTrailWalker::DrawTrail() {
 	Progress * trail = this->models[4];
 	UINT i = this->walkIndex + 1;
@@ -546,7 +496,6 @@ void CTrailWalker::DrawTrail() {
 }
 
 // Address: 0x000D26C0
-// Status: matching
 void CTrailWalker::CreateEffects() {
 	if (this->trailBone == 0xE) {
 		this->models[1]->LoadMeshMatrix(13);
@@ -573,7 +522,6 @@ void CTrailWalker::CreateEffects() {
 }
 
 // Address: 0x000D27A0
-// Status: matching
 void CTrailWalker::DeleteEffects() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -587,7 +535,6 @@ void CTrailWalker::DeleteEffects() {
 }
 
 // Address: 0x000D27F0
-// Status: matching
 CTrailWalker::CTrailWalker(CFlock * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xB, 0, 0);
 	this->models = file->models;
@@ -645,13 +592,8 @@ CTrailWalker::CTrailWalker(CFlock * owner) {
 	this->handle = -1;
 }
 
-// Address: 0x000D3A40
-// Status: matching
-// CTrailWalker::`scalar_deleting_destructor', generated with the vtable.
-
-// The axes that the trail is tilted by: up {0, -1, 0} (0x002168E8; the model's
-// down) and {1, 0, 0} (0x002168F4), and the point of the model that the trail
-// starts from (0x00216900)
+// Trail tilt axes: up {0, -1, 0} (0x002168E8) and {1, 0, 0} (0x002168F4), then the trail's start point on the model
+// (0x00216900)
 
 // Address: 0x00216830
 TagData g_trailTag = { { { { -30.0f, -39.999996f, -30.0f }, { 30.0f, -39.999996f, -30.0f }, { 30.0f, -39.999996f, 30.0f }, { -30.0f, -39.999996f, 30.0f }, { 30.0f, -39.999996f, -30.0f }, { -30.0f, 40.000004f, -30.0f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.0f, 27.02425f, 0.018336f }, { { g_tagMark_MAYBE }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
@@ -663,9 +605,8 @@ D3DVECTOR g_trailSide = { 1.0f, 0.0f, 0.0f };
 // Address: 0x00216900
 D3DVECTOR4 g_trailOrigin = { 0.0f, -1.5478f, 0.0f, 0.0f };
 
-// The two spheres of the colliders: the body (two parts, 0x00216910) and the
-// feet (one part, 0x00216970)
 // Address: 0x00216910
+// Collider spheres: the body (two parts, 0x00216910) and the feet (one part, 0x00216970)
 static ColliderSpherePart g_trailBodyParts[2] = {
 	{ { 0.0f, 5.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0xB },
 	{ { 0.0f, -5.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0xB }
@@ -677,16 +618,14 @@ static ColliderSpherePart g_trailFootPart = { { 0.0f, 0.0f, 0.0f, 3.0f }, { 0.0f
 // Address: 0x00216994
 ColliderSphere g_trailFootSphere = { &g_trailFootPart, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
 
-// Four corners {-0.9, +-0.58, +-0.58} (0x002169AC; nothing in this object
-// reads them)
 // Address: 0x002169AC
+// 0x002169AC. Unused here.
 D3DVECTOR g_boxCorners_MAYBE[4] = { { -0.9f, -0.58f, -0.58f }, { -0.9f, -0.58f, 0.58f }, { -0.9f, 0.58f, -0.58f }, { -0.9f, 0.58f, 0.58f } };
 
 typedef void (CTrailWalker::*TrailWalkerState)();
 
-// The states by their number (the field at 0x08). 0x000D4440 is listed for
-// states 22 and 26.
 // Address: 0x002169E0
+// Indexed by the state field at 0x08
 TrailWalkerState g_trailStates[28] = {
 	&CTrailWalker::State0, &CTrailWalker::AdvanceStage, &CTrailWalker::WaitForTurn, &CTrailWalker::StartTrail,
 	&CTrailWalker::ExtendTrail, &CTrailWalker::State5, &CTrailWalker::RetractTrail, &CTrailWalker::ReturnToWalk,
@@ -697,9 +636,8 @@ TrailWalkerState g_trailStates[28] = {
 	&CTrailWalker::WaitKnockedDownB, &CTrailWalker::ThrownUp, &CTrailWalker::WaitKnockedDown, &CTrailWalker::FadeOut
 };
 
-// The points that the effects of the walk are put at (0x00216A50) and the
-// point that the trail of the collision object starts with (0x00216A74)
 // Address: 0x00216A50
+// Where the walk's effects go (0x00216A50), then the start of the collision trail (0x00216A74)
 D3DVECTOR g_effectPoints[3] = {
 	{ -1.2f, 0.0f, 0.0f },
 	{ 0.0f, 0.0f, -1.3f },
@@ -709,7 +647,6 @@ D3DVECTOR g_effectPoints[3] = {
 GrindPathNode g_railStartNode = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } };
 
 // Address: 0x000D2AA0
-// Status: matching
 CTrailWalker::~CTrailWalker() {
 	ForgetContacts(this);
 	this->owner->StopSoundHandle(&this->handle);
@@ -735,9 +672,7 @@ CTrailWalker::~CTrailWalker() {
 }
 
 // Address: 0x000D3A60
-// Status: matching
 void CTrailWalker::AdvanceStage() {
-	// the wait is counted, and the stage chosen, on a frame
 	if (g_frame) this->counter++;
 	if (g_frame && this->counter >= 0x3C) {
 		UINT stage = this->stage;
@@ -768,9 +703,6 @@ void CTrailWalker::AdvanceStage() {
 }
 
 // Address: 0x000D3B30
-// Status: matching
-// The waypoint is a pointer of the else block: the address of the position forms in eax, where the expression
-// written in the call or a target taken up front forms it in edx.
 void CTrailWalker::WaitForTurn() {
 	BOOL turned;
 	if (this->surface == 1) {
@@ -787,7 +719,6 @@ void CTrailWalker::WaitForTurn() {
 }
 
 // Address: 0x000D3B80
-// Status: matching
 void CTrailWalker::StartTrail() {
 	if (this->phase == 2) {
 		PushIdentityMatrix();
@@ -810,7 +741,6 @@ void CTrailWalker::StartTrail() {
 }
 
 // Address: 0x000D3C50
-// Status: matching
 void CTrailWalker::ExtendTrail() {
 	D3DVECTOR * target = &this->waypoints[this->waypointIndex].position;
 	CFlock * owner = this->owner;
@@ -847,7 +777,6 @@ void CTrailWalker::ExtendTrail() {
 }
 
 // Address: 0x000D3D80
-// Status: matching
 void CTrailWalker::RetractTrail() {
 	this->ShortenTrail(3);
 	if ((UINT)this->count <= 1) {
@@ -858,7 +787,6 @@ void CTrailWalker::RetractTrail() {
 }
 
 // Address: 0x000D3DB0
-// Status: matching
 void CTrailWalker::ReturnToWalk() {
 	if (this->phase == 2) {
 		this->state = STATE_ADVANCE_STAGE;
@@ -869,16 +797,11 @@ void CTrailWalker::ReturnToWalk() {
 }
 
 // Address: 0x000D3DE0
-// Status: matching
-// Walks the trail point by point; at the end, on phase 2, steps waypointIndex by
-// waypointStep with wrap-around in waypointCount. The original stores the index three
-// times (sum, wrapped below, clipped above): the clip reads the member back
-// (with a local VC7 drops the middle store), and the one call of ShortenTrail
-// after the if/else puts `push 3` before `mov ecx, esi` as in the original.
+// Walks the trail point by point. At the end, on phase 2, steps waypointIndex by waypointStep, wrapping at
+// waypointCount.
 void CTrailWalker::WalkTrail() {
 	UINT index = this->walkIndex;
 	if (index < (UINT)(this->walkEnd - 1)) {
-		// a point of the trail a frame; between the frames, on the way to the next one
 		if (g_frame) {
 			this->walkIndex = ++index;
 			this->position = this->points[index];
@@ -905,7 +828,6 @@ void CTrailWalker::WalkTrail() {
 }
 
 // Address: 0x000D3EB0
-// Status: matching
 void CTrailWalker::WaitForFacing() {
 	if (this->surface == 1 || this->TurnToward(&g_missionPlayer->playerPosition, TickWhole(TickRest(this, 160), 0x222), 0x1555)) {
 		this->count = 1;
@@ -919,7 +841,6 @@ void CTrailWalker::WaitForFacing() {
 }
 
 // Address: 0x000D3F20
-// Status: matching
 void CTrailWalker::StartTrailAtPlayer() {
 	if (this->phase == 2) {
 		PushIdentityMatrix();
@@ -940,7 +861,6 @@ void CTrailWalker::StartTrailAtPlayer() {
 }
 
 // Address: 0x000D3FE0
-// Status: matching
 void CTrailWalker::ExtendTrailToPlayer() {
 	D3DVECTOR target = g_missionPlayer->playerPosition;
 	if (!(this->owner->flags & 0x2000000)) {
@@ -984,7 +904,6 @@ void CTrailWalker::ExtendTrailToPlayer() {
 }
 
 // Address: 0x000D4150
-// Status: matching
 void CTrailWalker::WaitForCounter() {
 	if (g_frame) this->counter++;
 	if (g_frame && this->counter > this->facingTime) {
@@ -995,7 +914,6 @@ void CTrailWalker::WaitForCounter() {
 }
 
 // Address: 0x000D4180
-// Status: matching
 void CTrailWalker::RetractTrailSlowly() {
 	this->ShortenTrail(1);
 	if ((UINT)this->count <= 1) {
@@ -1006,7 +924,6 @@ void CTrailWalker::RetractTrailSlowly() {
 }
 
 // Address: 0x000D41B0
-// Status: matching
 void CTrailWalker::RetractClosedTrail() {
 	this->ShortenTrail(3);
 	if ((UINT)this->count <= 1) {
@@ -1017,7 +934,6 @@ void CTrailWalker::RetractClosedTrail() {
 }
 
 // Address: 0x000D41E0
-// Status: matching
 void CTrailWalker::ReturnToStage() {
 	if (this->phase == 2) {
 		this->state = STATE_ADVANCE_STAGE;
@@ -1028,7 +944,6 @@ void CTrailWalker::ReturnToStage() {
 }
 
 // Address: 0x000D4200
-// Status: matching
 void CTrailWalker::RecoverB() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += FallStep(this->owner);
@@ -1042,7 +957,6 @@ void CTrailWalker::RecoverB() {
 }
 
 // Address: 0x000D4250
-// Status: matching
 void CTrailWalker::RecoverA() {
 	this->owner->flags &= ~0x1000000;
 	this->position.y += FallStep(this->owner);
@@ -1056,7 +970,6 @@ void CTrailWalker::RecoverA() {
 }
 
 // Address: 0x000D42A0
-// Status: matching
 void CTrailWalker::KnockedDownA() {
 	this->position.y += FallStep(this->owner);
 	this->ShortenTrail(3);
@@ -1074,7 +987,6 @@ void CTrailWalker::KnockedDownA() {
 }
 
 // Address: 0x000D4320
-// Status: matching
 void CTrailWalker::KnockedDownB() {
 	this->position.y += FallStep(this->owner);
 	this->ShortenTrail(3);
@@ -1092,7 +1004,6 @@ void CTrailWalker::KnockedDownB() {
 }
 
 // Address: 0x000D43A0
-// Status: matching
 void CTrailWalker::WaitKnockedDownB() {
 	this->ShortenTrail(3);
 	if (g_frame) this->counter++;
@@ -1103,7 +1014,6 @@ void CTrailWalker::WaitKnockedDownB() {
 }
 
 // Address: 0x000D43D0
-// Status: matching
 void CTrailWalker::ThrownUp() {
 	this->position.y += FallStep(this->owner);
 	this->ShortenTrail(3);
@@ -1122,7 +1032,6 @@ void CTrailWalker::ThrownUp() {
 }
 
 // Address: 0x000D4440
-// Status: matching
 void CTrailWalker::WaitKnockedDown() {
 	this->ShortenTrail(3);
 	if (g_frame) this->counter++;
@@ -1133,9 +1042,7 @@ void CTrailWalker::WaitKnockedDown() {
 }
 
 // Address: 0x000D2B90
-// Status: matching
-// Slot 0: runs the state, poses the model at the component's place and turn,
-// updates the trail and shows the tag while the player is near.
+// Slot 0: runs the state, poses the model, updates the trail and shows the tag when the player is near
 void CTrailWalker::Update() {
 	this->angle = this->owner->angles.y;
 	(this->*g_trailStates[this->state])();
@@ -1157,14 +1064,11 @@ void CTrailWalker::Update() {
 }
 
 // Address: 0x000D2C50
-// Status: matching
-// Slot 1: the trail, then the tag: when the player has sprayed it, the
-// component ends (state 0x1B); the point of the effect follows the model.
+// Slot 1: updates the trail and the tag. Once sprayed, the component ends (state 0x1B).
 void CTrailWalker::LateUpdate_MAYBE() {
 	this->ResolveCollisions();
-	// the next tick's state reads the body's contacts: the list the colliders' test left is gone by then
+	// the next tick's state reads the body's contacts, after the original list is gone
 	this->body.results = KeepContacts(this, this->body.results);
-	// the tag and the points are the frame's
 	if (!g_frame) return;
 	if (this->owner->flags & 0x2000) {
 		return;
@@ -1195,9 +1099,7 @@ void CTrailWalker::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000D2D80
-// Status: matching
-// Slot 2: draws the model (pass 8) with its shadow and the extra model, or
-// takes the position of the model in view space (pass 7).
+// Slot 2: draws the model and its shadow (pass 8), or takes its view-space position (pass 7)
 void CTrailWalker::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -1267,8 +1169,7 @@ void CTrailWalker::Draw(unsigned phase) {
 }
 
 // Address: 0x000D3040
-// Status: matching
-// Slot 3: as slot 2 without the sounds, the tag and the pose.
+// Slot 3: slot 2 without sounds, tag or pose
 void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -1330,13 +1231,10 @@ void CTrailWalker::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000D32A0
-// Status: matching
-// State 5: walks the trail one point a frame, turned to it and tilted to the
-// slope; at the end it stands at 0xED4 and picks the next place (state 10),
-// near the end of a short trail it stops (state 8).
+// State 5: walks the trail, turned along it and tilted to the slope. At the end it goes to state 10, or 8 near the
+// end of a short trail.
 void CTrailWalker::State5() {
 	if (!g_frame) {
-		// a point of the trail a frame; between the frames, on the way to the next one
 		WalkBetweenPoints(this, this->count);
 		this->TurnTo(&this->position, TickWhole(TickRest(this, 160), 0x222));
 		return;
@@ -1389,10 +1287,8 @@ void CTrailWalker::State5() {
 }
 
 // Address: 0x000D34B0
-// Status: matching
-// When the body touches the stage: on the trail it bounces off and, if the
-// player boosts, is knocked over to one side (states 0x15 and 0x17); off the
-// trail it is thrown up (state 0x19).
+// When the body hits the stage: on the trail it bounces off, or is knocked over if the player boosts (states 0x15,
+// 0x17). Off the trail it is thrown up (state 0x19).
 void CTrailWalker::ReactToBodyHit() {
 	ColliderResult * hit = this->body.results;
 	if (hit == NULL) {
@@ -1453,11 +1349,8 @@ found:
 }
 
 // Address: 0x000D36A0
-// Status: matching
-// Adds a point to the trail towards target, turning the direction of the
-// trail (endDirection) to it by at most 0x222; returns 2 when the trail is full, 3
-// when it closes on itself, 1 when target is nearer than 30, else 0.
-// unused is not read.
+// Adds a trail point toward target, turning endDirection by at most 0x222. Returns 2 when the trail is full, 3 when
+// it closes on itself, 1 when target is nearer than 30, else 0.
 int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 	D3DVECTOR direction;
 	vDiff(&direction, target, &this->points[this->count - 1]);
@@ -1482,7 +1375,7 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 	if (this->extendSpeed_MAYBE > 2.7777777f) {
 		this->extendSpeed_MAYBE = 2.7777777f;
 	}
-	// a point is added a frame, where the end is; the end moves on every tick, a frame's length by the next point
+	// add a point once a frame, but move the end every tick
 	if (g_frame) {
 		this->points[this->count] = this->points[this->count - 1];
 		vAddProd(&this->points[this->count], &this->endDirection, 2.7777777f * g_step);
@@ -1499,7 +1392,7 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 	} else if ((UINT)this->count > 1) {
 		vAddProd(&this->points[this->count - 1], &this->endDirection, 2.7777777f * g_step);
 	}
-	// the first point is whole before the trail is tested against the place it left from
+	// the first point must be complete before testing against the start
 	if ((g_step == 1.0f || (UINT)this->count > 2) && this->IsTrailClosed()) {
 		this->DeleteEffects();
 		return 3;
@@ -1511,13 +1404,9 @@ int CTrailWalker::AddTrailPoint(D3DVECTOR * target, int unused) {
 }
 
 // Address: 0x000D38D0
-// Status: matching
-// Takes count points off the end of the trail and turns its direction to the
-// new last segment; when the trail would get shorter than where the walk is,
-// it is reset to one point.
+// Takes count points off the end of the trail. If that would cut into the walked part, resets it to one point.
 void CTrailWalker::ShortenTrail(UINT count) {
 	if ((UINT)this->count > this->walkIndex + count) {
-		// the points taken in a frame, shared out over the ticks
 		count = TickWhole(TickRest(this, 161), (float)count);
 		this->count -= count;
 		if (count != 0) {
@@ -1525,7 +1414,6 @@ void CTrailWalker::ShortenTrail(UINT count) {
 			vNormalized(&this->endDirection, &this->endDirection);
 		}
 		if (!g_frame) {
-			// the sound is asked for and moved once a frame
 		} else if (this->owner->IsSoundHandlePlaying(this->handle)) {
 			this->owner->PlaySoundAt(this->handle, &this->points[this->count]);
 		} else {
@@ -1543,9 +1431,7 @@ void CTrailWalker::ShortenTrail(UINT count) {
 }
 
 // Address: 0x000D39C0
-// Status: matching
-// Makes the component for a mission object and hands the object its sound
-// callback.
+// Makes the component and gives the object its sound callback
 void __cdecl MakeComponent(CFlock * object, MissionRecord * record) {
 	CTrailWalker * machine = new CTrailWalker(object);
 	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 0x100);
@@ -1556,8 +1442,6 @@ void __cdecl MakeComponent(CFlock * object, MissionRecord * record) {
 	object->callback = RequestEventSound;
 }
 
-// The states of the component (g_trailStates lists them by number). Each ends
-// by running ReactToBodyHit, the part that all of them share. The word at 0x84
-// counts the stages of a cycle, the word at 0x88 holds the mode of the walk
-// (both are the first points of the trail while the component stands).
+// The states. Each ends with ReactToBodyHit. 0x84 counts the stages of a cycle and 0x88 is the walk mode (both
+// overlap the first trail points while the component stands).
 

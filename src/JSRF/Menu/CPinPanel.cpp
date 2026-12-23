@@ -1,25 +1,20 @@
-/* JSRF Decompilation: JSRF/Menu/CPinPanel.cpp
-CPinPanel, 0x00113700-0x00113C20.
-*/
-
 #include <string.h>
 #include "../Mission/MissionMap.hpp"
 #include "../Files/Files.hpp"
 
-void NetGhostCityCounts();   // port: Player/NetGhost.cpp
-BOOL PauseSettingsOpen();    // port: Menu/PauseSettings.cpp
+void NetGhostCityCounts();   // Player/NetGhost.cpp
+BOOL PauseSettingsOpen();    // Menu/PauseSettings.cpp
 
-// port: online, a stage's piece of the map is tinted with the colour of the gang that has the most of the stage's
-// graffiti (of its marks, as the HUD counts them: host/online.cpp's HostNetGangShare). 0: nobody has any there, or it
-// has none to be had (the Garage), and the piece is as the disc has it
+// Online, each stage's piece of the map is tinted with the colour of the gang holding most of its marks
+// (HostNetGangShare). 0 leaves the piece untinted.
 extern "C" int HostNetState(void);
 extern "C" int HostNetGangShare(int stage, float share[4]);
 extern "C" unsigned HostGangColour(int gang);
 int NetGraffitiKey(UINT stageID, UINT tagIndex);   // Graffiti/NetGraffiti.cpp
 extern int g_iStageIndexToId[24];
 extern BOOL g_fogEnable;
-// The colour is laid over the piece as a fog is: a linear one from so far before the eye to so far past the map that
-// every point of the map has the same of it, PIECE_FOG of the gang's colour to the rest of the piece's own
+// The tint is linear fog, stretched far enough that the whole map gets the same amount: PIECE_FOG of the gang's
+// colour
 static const float PIECE_FOG = 0.75f, PIECE_FOG_END = 100000.0f * (1.0f - PIECE_FOG), PIECE_FOG_START = -100000.0f * PIECE_FOG;
 
 static DWORD PieceColour(UINT piece) {
@@ -29,14 +24,12 @@ static DWORD PieceColour(UINT piece) {
     if (key < 0 || !HostNetGangShare(key / 80, share)) return 0;
     int most = 0;
     for (int gang = 1; gang < 4; gang++)
-        if (share[gang] > share[most]) most = gang;   // (share[0] is 0: a stage two gangs have as much of is the first's)
+        if (share[gang] > share[most]) most = gang;   // share[0] is 0, a tie goes to the lower gang
     return most ? HostGangColour(most) : 0;
 }
 
 // Address: 0x00113A30
-// Status: matching
-// Loads the panel and mark sprites that the owner flagged. Both loops are indexed: written
-// as pointer walks, VC7 merges the flag pointer with the mark pointer.
+// Loads the panel and mark sprites that the owner flagged
 CPinPanel::CPinPanel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawBase(lpParent, ActID, ActFlag) {
     CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
     if (owner == NULL) {
@@ -82,13 +75,11 @@ CPinPanel::CPinPanel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDra
 }
 
 // Address: 0x00113700
-// Status: matching
 CPinPanel::~CPinPanel() {
 }
 
 // Address: 0x00113710
-// Status: matching
-// Runs the fade (0 to 1.5 and back) and closes itself when the 0x1167 object is gone.
+// Runs the fade (0 to 1.5 and back) and closes the panel when object 0x1167 is gone
 void CPinPanel::Exec0CoveredPause() {
     if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
         this->SetDelete(this);
@@ -107,10 +98,9 @@ void CPinPanel::Exec0CoveredPause() {
 }
 
 // Address: 0x001137B0
-// Status: matching
-// Draws the panels of the pins that the owner flagged, each with its mark projected on top.
+// Draws the flagged pins' panels, each with its mark projected on top
 void CPinPanel::DrawListCoveredPause(unsigned pass) {
-    if (PauseSettingsOpen()) return;   // port: the settings take the screen
+    if (PauseSettingsOpen()) return;
     float origin[3];
     float screen[2];
     D3DVECTOR projected;
@@ -148,7 +138,7 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
             g_lightStack.PushPart();
             g_lightStack.SetPart(&light);
             g_lightStack.ApplyPartLights(FALSE);
-            // port: the fog as it is (its enable, mode, start, end and density, which are next to each other, and its colour)
+            // save the fog state: enable, mode, start, end and density (consecutive), and colour
             DWORD fog[6];
             memcpy(fog, &D3D__RenderState[D3DRS_FOGENABLE], 5 * sizeof(DWORD));
             fog[5] = D3D__RenderState[D3DRS_FOGCOLOR];
@@ -182,7 +172,7 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
             }
             g_lightStack.PopPart();
             PopMatrix();
-            NetGhostCityCounts();   // port: online, how many players are in each stage
+            NetGhostCityCounts();   // how many players are in each stage
             g_pMGameGLInterface->SetDepthBias(0.0f);
             break;
         }
@@ -193,13 +183,6 @@ void CPinPanel::DrawListCoveredPause(unsigned pass) {
     }
 }
 
-// Address: 0x00113C20
-// Status: matching
-// Symbol: ??_GCPinPanel@@UAEPAXI@Z
-// Compiler-generated scalar deleting destructor.
-
-// Not in the original bytes of this object: the linker folded it into
-// CPauseMap::Exec0Default (0x00113CD0) and the vtable points there.
 void CPinPanel::Exec0Default() {
     if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
         this->SetDelete(this);

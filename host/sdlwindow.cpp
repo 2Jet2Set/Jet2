@@ -1,9 +1,7 @@
-// The game's window, SDL's on every system: the window and its icon, its size in fullscreen and out of it, the events,
-// the keys and the mouse. What the window is for, the settings and what the game asks of them, is host/window.cpp.
+// The game's SDL window: size, events, keys and mouse. Settings are in host/window.cpp.
 //
-// SDL's video and events belong to one thread, the one that makes the window: the game's. Everything here is called
-// on it. Sizes are in pixels to the host; SDL counts a window's in the desktop's own units, which on a scaled desktop
-// are larger than a pixel on some systems (the window's pixel density is how many pixels each is).
+// SDL's video and events belong to the thread that made the window (the game's), so only that thread may call this.
+// Sizes are in pixels. SDL uses desktop units, which can be larger (the pixel density says how much).
 #include <SDL3/SDL.h>
 #include <windows.h>
 #include <winuser.h>
@@ -19,7 +17,7 @@
 #include "sdlkeys.h"
 #include "pads.h"
 #ifdef __APPLE__
-// (the Objective-C runtime's own two, declared here: its headers' BOOL is not windows.h's)
+// declared here because the runtime headers' BOOL clashes with windows.h
 extern "C" void * sel_registerName(const char * name);
 extern "C" void objc_msgSend(void);
 #endif
@@ -38,17 +36,16 @@ extern std::atomic<bool> g_surfaceNew;   // host/gpu_vulkan.cpp
 void HostInFront(bool front);            // host/device.cpp
 #endif
 
-// SDL's video, started by whichever asks for the monitor or the window first
+// Starts SDL's video when something first needs the monitor or the window
 static void Start() {
 	static bool started;
 	if (started) return;
 	started = true;
-	// characters typed are asked for all the time, for the chat: not with a keyboard drawn on the screen
 #ifdef __ANDROID__
-	// (a phone has no other keyboard, and the line is asked for only while one is typed: HostPumpMessages)
+	// the on-screen keyboard stays enabled here, and opens only while typing (HostPumpMessages)
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");   // Back is Esc (KeyDown), not the app's end
-	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");         // a finger is the touch controls' (Jet2's GameActivity)
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");   // Back is Esc (KeyDown)
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");         // fingers are for the touch controls (Jet2's GameActivity)
 	SDL_AddEventWatch([](void *, SDL_Event * event) {
 		if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND) HostInFront(false);
 		if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
@@ -60,8 +57,7 @@ static void Start() {
 #else
 	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
 #endif
-	// the background mode (tests, HostBackground): on macOS an app of the background (no icon in the Dock, never made
-	// the active one), whose window is not activated when shown
+	// for tests: no Dock icon on macOS, and the window isn't activated when shown
 	if (HostBackground()) {
 		SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
 		SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
@@ -69,24 +65,20 @@ static void Start() {
 	if (!SDL_Init(SDL_INIT_VIDEO)) HostFatal("SDL has no display: %s", SDL_GetError());
 }
 
-// The monitor the game's window is on (the primary one before there is a window).
 static SDL_DisplayID Display() {
 	Start();
 	SDL_DisplayID display = g_window ? SDL_GetDisplayForWindow(g_window) : 0;
 	return display ? display : SDL_GetPrimaryDisplay();
 }
 
-// How many pixels one of the desktop's units is on a monitor
 static float Density(SDL_DisplayID display) {
 	const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(display);
 	return mode && mode->pixel_density > 0 ? mode->pixel_density : 1.0f;
 }
 
 #ifdef __APPLE__
-// A MacBook's screen has a strip at its top, beside the camera's notch, that a fullscreen window is not given: the
-// window is as tall as the screen less its menu bar (measured: 3456x2168 of a 16-inch one's 3456x2234), and a picture
-// of the whole screen's size is squeezed into it. How many of the desktop's units that strip is on the screen of this
-// size: the menu bar's height where the screen has a notch (a safe area less than itself), nothing elsewhere.
+// Height in desktop units of the strip beside a MacBook's notch, or 0. Fullscreen windows don't get it (3456x2168 of
+// a 16-inch screen's 3456x2234), so a picture of the full size would be squashed.
 extern "C" void * objc_getClass(const char * name);
 static double NotchStrip(int w, int h) {
 	struct Rect { double x, y, w, h; };
@@ -107,7 +99,7 @@ static double NotchStrip(int w, int h) {
 }
 #endif
 
-// The monitor's size, as a fullscreen window has it
+// The monitor's size as a fullscreen window gets it
 void HostMonitorSize(int & width, int & height) {
 	width = height = 0;
 	const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(Display());
@@ -120,7 +112,7 @@ void HostMonitorSize(int & width, int & height) {
 #endif
 }
 
-// The monitor's whole size, with what no window is given of it (a MacBook's strip beside its notch)
+// The monitor's full size, with the strip beside the notch
 void HostMonitorPanel(int & width, int & height) {
 	width = height = 0;
 	const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(Display());
@@ -130,8 +122,7 @@ void HostMonitorPanel(int & width, int & height) {
 	height = (int)(mode->h * density + 0.5f);
 }
 
-// The largest picture a window on the monitor holds: the part of the desktop that is free, less the window's frame
-// where the system tells its size (it does of a window that is shown, with a frame of the system's).
+// Largest picture a window on the monitor can hold. The frame's size is only known once the window is shown.
 bool HostWindowRoom(int & width, int & height) {
 	SDL_DisplayID display = Display();
 	SDL_Rect usable;
@@ -144,11 +135,9 @@ bool HostWindowRoom(int & width, int & height) {
 	return true;
 }
 
-// ---- the keys ------------------------------------------------------------------------------------------------------
-// A key is Windows' number to the host (host/sdlkeys.h has the two numbers of each).
+// Keys are Windows key codes (host/sdlkeys.h)
 
-// The keyboard and the mouse as they are now, read from the system once a millisecond at most: SDL has them as of its
-// events, which HostPumpMessages takes once a frame, and the game reads its keys every tick.
+// Updates the keyboard and mouse, at most once a millisecond. The game reads its keys every tick, not once a frame.
 static void Refresh() {
 	static Uint64 refreshed;
 	Uint64 now = SDL_GetTicks();
@@ -182,12 +171,11 @@ void HostWindowTitle(const char * text) {
 	if (g_window) SDL_SetWindowTitle(g_window, text);
 }
 
-// (not in the background: tests)
 void HostErrorBox(const char * text) {
 	if (!HostBackground()) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Jet2", text, g_window);
 }
 
-// A key's name for a hint on the screen (host/input.cpp), as the keyboard's layout has it; false when it has none
+// A key's name in the keyboard's layout, for on-screen hints (host/input.cpp)
 bool HostKeyName(int key, char * name, int size) {
 	SDL_Scancode scan = ScancodeOf(key);
 	if (scan == SDL_SCANCODE_UNKNOWN) return false;
@@ -197,21 +185,18 @@ bool HostKeyName(int key, char * name, int size) {
 	return true;
 }
 
-// ---- the mouse -------------------------------------------------------------------------------------------------
-
-// Whether the pointer is over the picture: not the window's title or its edge, nor another window
+// Whether the pointer is over the picture, not the title bar, the border or another window
 bool HostPointerInWindow() { return g_window && SDL_GetMouseFocus() == g_window; }
 
-// Mouse look's hold of the pointer (host/input.cpp): hidden and kept in the window, where the mouse's own motion
-// comes (not the pointer's, which stops at the screen's edge), or let go
+// Mouse look: hides the pointer and reads the mouse's own motion, which doesn't stop at the screen's edge
 void HostMouseHold(bool hold) {
-	if (HostBackground()) return;   // (a test never holds the pointer)
+	if (HostBackground()) return;
 	if (g_window && SDL_GetWindowRelativeMouseMode(g_window) != hold) SDL_SetWindowRelativeMouseMode(g_window, hold);
 }
 
-// Whether the display the window is on shows HDR now, and the brightest it shows, in nits: SDL has it as a factor of
-// the white of the desktop, and that white as a factor of 80 nits.
-#ifndef __APPLE__   // (a Mac's: gpu_metal.mm)
+// Whether the window's display shows HDR now, and its peak in nits. SDL gives the peak as a factor of the desktop's
+// white, and that white as a factor of 80 nits.
+#ifndef __APPLE__   // macOS: gpu_metal.mm
 bool gpu::DisplayHdr(SDL_Window * window, float * peak, float * desktop) {
 	SDL_PropertiesID properties = SDL_GetWindowProperties(window);
 	if (!SDL_GetBooleanProperty(properties, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) return false;
@@ -222,8 +207,6 @@ bool gpu::DisplayHdr(SDL_Window * window, float * peak, float * desktop) {
 }
 #endif
 
-// ---- the window ----------------------------------------------------------------------------------------------------
-
 void HostResizeWindow();
 
 void HostCreateWindow() {
@@ -231,13 +214,12 @@ void HostCreateWindow() {
 	HostReadOptions();
 	HostSettleSize();
 	HostFitWindow();
-	// Vulkan draws to it (host/gpu_vulkan.cpp), on macOS Metal (host/gpu_metal.mm), in pixels whatever the desktop's scale
+	// always in real pixels, whatever the desktop's scale
 #ifdef __APPLE__
 	const SDL_WindowFlags api = getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan") ? SDL_WINDOW_VULKAN : SDL_WINDOW_METAL;
 #else
 	const SDL_WindowFlags api = SDL_WINDOW_VULKAN;
 #endif
-	// (in the background mode the window takes no focus: a test leaves the keyboard and the pointer where they were)
 	const SDL_WindowFlags background = HostBackground() ? SDL_WINDOW_NOT_FOCUSABLE : 0;
 	g_window = SDL_CreateWindow("Jet2", 640, 480, api | background | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 	if (!g_window) HostFatal("SDL made no window: %s", SDL_GetError());
@@ -246,22 +228,21 @@ void HostCreateWindow() {
 		int width, height, displays = 0;
 		HostMonitorSize(width, height);
 		SDL_free(SDL_GetDisplays(&displays));
-		HostLog("the display: %dx%d at %.0f Hz, %d monitors", width, height, mode->refresh_rate, displays);
+		HostLog("display: %dx%d at %.0f Hz, %d monitors", width, height, mode->refresh_rate, displays);
 	}
 	HostResizeWindow();
 	SDL_ShowWindow(g_window);
 	SDL_SyncWindow(g_window);
-	// and it goes behind every other window
 	if (HostBackground())
 		sys::WindowToBack([](const char * name) { return SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), name, nullptr); });
 }
 
-// The window for the options: in fullscreen a borderless one over the whole monitor (host/device.cpp scales the picture
-// into it), else one of the resolution chosen, in the middle of the monitor. The system does as it is asked in its own
-// time; this waits until it has, so that the window's buffers are made at the size it is left at.
+// Applies the options: a borderless window over the whole monitor in fullscreen (host/device.cpp scales the picture),
+// else one of the chosen size, centred. Waits for the system, because the window's buffers are made at the size it
+// ends up with.
 void HostResizeWindow() {
 #ifdef __ANDROID__
-	g_options.fullscreen = true;   // an app has the whole screen
+	g_options.fullscreen = true;   // apps are always fullscreen
 #endif
 	HostFitWindow();
 	SDL_Window * window = g_window;
@@ -281,19 +262,17 @@ void HostResizeWindow() {
 
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
 [[noreturn]] static void Close(const char * why = "the window was closed") {
-	HostNetCancel();   // the server is told this player has gone
+	HostNetCancel();   // tells the server this player has left
 	HostLogEnded(why);
 	ExitProcess(0);
 }
-extern "C" void HostQuit(void) { Close("the player quit"); }   // (Quit to Desktop: src/JSRF/Menu/PauseSettings.cpp)
+extern "C" void HostQuit(void) { Close("the player quit"); }   // Quit to Desktop (src/JSRF/Menu/PauseSettings.cpp)
 
-// A character typed, for the chat
 static void Typed(unsigned character) { HostNetKey(WM_CHAR, character); }
 
 static void KeyDown(const SDL_KeyboardEvent & event) {
 	int key = KeyOf(event);
-	// with Alt a key is the system's, not the chat's: Alt+F4 closes the window where the desktop does not itself, and
-	// Alt+Enter and F11 switch between the window and fullscreen (Modern; not while the key repeats)
+	// Alt combinations belong to the system, not the chat
 	if (event.mod & SDL_KMOD_ALT) {
 		if (key == VK_F4) Close();
 		if (key == VK_RETURN && !event.repeat) HostToggleFullscreen();
@@ -305,9 +284,8 @@ static void KeyDown(const SDL_KeyboardEvent & event) {
 		if (key == VK_F10) g_burstRequested = true;
 		if (key == VK_F11 && !event.repeat) HostToggleFullscreen();
 	}
-	// the keys that are characters to a window on Windows and none to SDL: the chat ends and corrects a line by them
-	// T opened a line of chat: its own character, which the chat leaves out, is not typed (SDL gives characters only
-	// while a line is open, see HostPumpMessages)
+	// T has just opened the chat, which ignores the first 't'. SDL sends no text until a line is open, so send it
+	// here. The keys below are characters on Windows but not in SDL, and the chat edits and ends lines with them.
 	if (!typing && HostNetTyping() && key == 'T') Typed('t');
 	if (event.mod & SDL_KMOD_CTRL) return;
 	if (key == VK_BACK) Typed('\b');
@@ -316,7 +294,6 @@ static void KeyDown(const SDL_KeyboardEvent & event) {
 	if (key == VK_ESCAPE) Typed(27);
 }
 
-// The characters of what was typed, which SDL gives as UTF-8
 static void Text(const char * text) {
 	const unsigned char * s = (const unsigned char *)text;
 	while (*s) {
@@ -328,7 +305,7 @@ static void Text(const char * text) {
 	}
 }
 
-// A test's key and wheel (host/script.cpp), as the system's would come
+// Input from test scripts (host/script.cpp)
 void HostTestKey(int key) {
 	SDL_Event event = {};
 	event.type = SDL_EVENT_KEY_DOWN;
@@ -349,14 +326,14 @@ void HostPumpMessages() {
 	while (SDL_PollEvent(&event)) {
 		switch (event.type) {
 		case SDL_EVENT_WINDOW_FOCUS_GAINED:
-			// (a test's window is to take none: said, so a test can tell)
+			// for tests to see
 			if (HostBackground()) HostLog("background: the window took the focus");
 			break;
 		case SDL_EVENT_QUIT:
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 			Close();
 		case SDL_EVENT_MOUSE_MOTION: {
-			// the mouse's motion, for mouse look: whole counts, the rest of one kept for the next
+			// keep the fraction of a count for next time
 			static float restX, restY;
 			if (event.motion.which == SDL_TOUCH_MOUSEID) break;
 			restX += event.motion.xrel, restY += event.motion.yrel;
@@ -366,7 +343,7 @@ void HostPumpMessages() {
 			break;
 		}
 		case SDL_EVENT_MOUSE_WHEEL:
-			HostNetChatScroll(event.wheel.y * 3.0f);   // (three rows a notch; up is to the older lines)
+			HostNetChatScroll(event.wheel.y * 3.0f);   // three rows a notch
 			break;
 		case SDL_EVENT_KEY_DOWN:
 			KeyDown(event.key);
@@ -377,11 +354,10 @@ void HostPumpMessages() {
 		}
 	}
 #ifdef __ANDROID__
-	// a finger scrolls the chat while a line of it is typed (the chat's rows are 17 of the picture's 480)
+	// a finger scrolls the chat while typing (its rows are 17 of the picture's 480)
 	HostNetChatScroll(pads::Dragged(HostNetTyping() != 0) * 480.0f / 17.0f);
 #endif
-	// characters are asked of the system only while a line is typed: with them on, macOS holds a key to offer its
-	// accents (W held to skate brings the picker up, and the game stalls under it)
+	// text input is only on while typing, or macOS opens its accent picker for a held W and the game stalls
 	static int typed = 0;
 	int type = HostNetTyping() != 0 && !HostBackground();
 	if (type != typed) {
@@ -389,7 +365,6 @@ void HostPumpMessages() {
 		if (type) SDL_StartTextInput(g_window);
 		else SDL_StopTextInput(g_window);
 	}
-	// no pointer over the picture in fullscreen, nor with mouse look
 	static int hidden = -1;
 	int hide = (g_options.fullscreen || HostMouseLook()) && !HostBackground();
 	if (hide != hidden) {

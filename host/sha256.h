@@ -1,5 +1,5 @@
-// SHA-256 and its HMAC (FIPS 180-4, RFC 2104), the same code on every system: the key and the tag of a session's packets
-// (host/net.cpp), the signature of the Android app (launch/apk.h) and the check of a downloaded update (launch/launcher.cpp).
+// SHA-256 and HMAC (FIPS 180-4, RFC 2104), for session packets (host/net.cpp), the Android app's signature
+// (launch/apk.h) and downloaded updates (launch/launcher.cpp)
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

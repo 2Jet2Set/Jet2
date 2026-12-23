@@ -1,18 +1,4 @@
-/* JSRF Decompilation: JSRF/Graffiti/GraffitiSoulViews.cpp
-Object 0x00042820-0x00042CBD: CGraffitiSoulSpawnView
-and CGraffitiSoulCollectView, the camera views shown when a graffiti soul
-appears and when it is collected, and the functions that spawn them.
-
-Folded methods. CGraffitiSoulSpawnView::Exec1FreezeCam and
-CGraffitiSoulCollectView::Exec0FreezeCam are in the vtables but not in this
-object's code: the linker folded them into identical bodies of other objects
-(0x0001E3C0 of CopSpawnView, 0x000439F0 of CMysteryTapeCollectView), as it
-did both views' DrawListFreezeCam into CopSpawnView's (0x0001E1A0). Without
-/Gy only COMDATs can be dropped, so they are inline (COMDAT) here. Conversely CopSpawnView's
-Exec0FreezeCam and its camera function were folded into 0x00042880 and
-0x00042890 of this object.
-
-*/
+/* The camera views shown when a graffiti soul appears and when it is collected */
 
 #include "GraffitiSoulViews.hpp"
 #include "../Files/SaveData.hpp"
@@ -27,11 +13,8 @@ Exec0FreezeCam and its camera function were folded into 0x00042880 and
 void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float frame, CameraBlock * out);   // CEventCamera.cpp
 
 // Address: 0x00042B00
-// Status: matching
-// Defined first on purpose; see the unit header.
 CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, GraffitiSoul * soul) :
 	CDrawBase(lpParent, ActID, ActFlag) {
-	// Field by field: a D3DVECTOR assignment is a block copy
 	this->position_MAYBE.x   = soul->position_MAYBE.x;
 	this->position_MAYBE.y   = soul->position_MAYBE.y;
 	this->position_MAYBE.z   = soul->position_MAYBE.z;
@@ -56,40 +39,26 @@ CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID
 	g_lpActMan->setFreezeCamNextFrame(TRUE);
 }
 
-// Address: 0x00042C20
-// Status: matching
-// CGraffitiSoulSpawnView::`scalar_deleting_destructor', generated here
-// with the vtable by the constructor 0x00042B00.
-
 // Address: 0x00042C40
-// Status: matching
-// Called from CMission::runNonblockingCmd (0x000585E0) when a graffiti soul
-// appears. The first parameter is a CMission *; CMission is not
-// declared yet, so it is taken as its base.
+// Called from CMission::runNonblockingCmd when a graffiti soul appears. mssn is a CMission.
 void SpawnGraffitiSoulView(CActBase * mssn, GraffitiSoul * soul) {
 	new CGraffitiSoulSpawnView(mssn, eACTID_NOTINDEXED, eACTFLAG_CAMERA, soul);
 }
 
 // Address: 0x00042820
-// Status: matching
 CGraffitiSoulSpawnView::~CGraffitiSoulSpawnView() {
 	g_lpActMan->setFreezeCamNextFrame(FALSE);
 }
 
 // Address: 0x00042880
-// Status: matching
-// Shared body: slot 10 of this vtable and of CopSpawnView's, and slot 1
-// (Exec0Default) of CFullScreenView's.
 void CGraffitiSoulSpawnView::Exec0FreezeCam() {
 	TICK_EVERY(this);
 	this->copySomeVectors();
 }
 
 // Address: 0x00042890
-// Status: matching
-// Places the camera: eases from the first to the second camera position
-// (1 - (1 - t)^2) and looks at the soul, rolling by the AngleDiff value
-// scaled the same way.
+// Eases the camera from the first to the second position (1 - (1 - t)^2), looking at the soul, with the roll scaled
+// the same way
 void CGraffitiSoulSpawnView::PlaceCamera() {
 	float t = 1.0f - this->progress;
 	float s = 1.0f - t * t;
@@ -111,7 +80,6 @@ void CGraffitiSoulSpawnView::PlaceCamera() {
 	this->cameraRoll    = roll;
 }
 
-// Slot 12 of the vtable: CopSpawnView's method, folded into it at 0x0001E1A0.
 void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0x14:
@@ -136,7 +104,6 @@ void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x00042970
-// Status: matching
 CGraffitiSoulCollectView::CGraffitiSoulCollectView(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD dwSoulID) :
 	CDrawBase(lpParent, ActID, Flags) {
 	this->m_Viewport    = fullscreenViewport;
@@ -147,11 +114,8 @@ CGraffitiSoulCollectView::CGraffitiSoulCollectView(CActBase * lpParent, eACTID A
 	g_lpActMan->setFreezeCamNextFrame(TRUE);
 }
 
-// Slot 10 of the vtable. Identical to CMysteryTapeCollectView::Exec0FreezeCam
-// (CPlayer) and folded by the linker into that body at 0x000439F0, so
-// it was a COMDAT, i.e. inline; it is verified by content there. Plays the
-// collect sound once, then places the camera from the misc-file animation
-// relative to the first player and deletes the view when the animation ends.
+// Plays the collect sound once, then places the camera from the misc-file animation relative to the first player.
+// Deletes the view when the animation ends.
 inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	TICK_EVERY(this);
 	if (this->soundPlayed == FALSE) {
@@ -188,7 +152,7 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	if (file != NULL) {
-		// the animation runs a frame's keys in a 60 Hz frame, the ticks between taking the camera part of the way
+		// the animation advances one key per 60 Hz frame, ticks in between interpolate the camera
 		SampleCameraAnimSmooth(&in, (CameraAnim *)file, this->animFrame, &out);
 		if (AdvanceFrame((CameraAnim *)file, &this->animFrame, 1.0f * g_step, 1)) {
 			this->SetDelete(this);
@@ -209,23 +173,17 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	this->cameraRoll    = out.roll;
 }
 
-// Address: 0x00042CA0
-// Status: matching
-// CGraffitiSoulCollectView::`scalar_deleting_destructor'.
-
 // Address: 0x001F90B0
 D3DRECT fullscreenViewport = { 0, 0, 640, 480 };
 
 // Address: 0x00042A30
-// Status: matching
 CGraffitiSoulCollectView::~CGraffitiSoulCollectView() {
 	g_SaveData.SetSoulCollected(this->m_dwSoulID);
 	g_lpActMan->setFreezeCamNextFrame(FALSE);
 }
 
-// Slot 12 of the vtable: phase 0x13 places the camera and draws the children in
-// a view of its own, phase 0x14 draws the children again with the viewport and
-// projection only. Folded into the identical method at 0x0001E1A0.
+// Phase 0x13 places the camera and draws the children in their own view. Phase 0x14 draws them again with only the
+// viewport and projection.
 void CGraffitiSoulCollectView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0x14:
@@ -250,27 +208,21 @@ void CGraffitiSoulCollectView::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x00042AA0
-// Status: matching
-// Called from CPlayer::TakePickups when the player collects a soul.
+// Called from CPlayer::TakePickups when the player collects a soul
 void createGraffitiSoulCollectView(CActBase * lpParent, DWORD dwSoulID) {
 	new CGraffitiSoulCollectView(lpParent, eACTID_NOTINDEXED, eACTFLAG_CAMERA, dwSoulID);
 }
 
-// Slot 11 of the vtable. Not in this object's code: the linker folded it
-// into the identical CopSpawnView method at 0x0001E3C0
-// (CopSpawnView::Exec1FreezeCam), so it was a COMDAT, i.e. inline; it is verified by content
-// there. Phase 0 advances the move and clamps it at 1; when its frame count
-// runs out it switches to phase 1 for 30 frames, after which the view
-// deletes itself and its children. The camera is placed every frame.
+// Phase 0 advances the move, clamped at 1. When its frame count runs out, phase 1 holds for 30 frames, then the view
+// and its children are deleted.
 inline void CGraffitiSoulSpawnView::Exec1FreezeCam() {
 	switch (this->stage) {
 		case 0:
-			// the move takes the tick's share of a frame's step; the frames left are counted on the 60 Hz frames
+			// the move advances every tick, framesLeft counts 60 Hz frames
 			this->progress += this->progressStep * g_step;
 			if (this->progress > 1.0f) {
 				this->progress = 1.0f;
 			}
-			// > 0 rather than != 0: the original tests with jbe
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
 				this->stage = 1;
 				this->framesLeft = 30;

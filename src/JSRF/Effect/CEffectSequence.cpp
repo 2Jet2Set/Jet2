@@ -1,14 +1,9 @@
-/* JSRF Decompilation: JSRF/Effect/CEffectSequence.cpp
-Object 0x000F2090-0x000F37AC: the state machine CEffectSequence (vtable
-0x001CF040, 0xAC bytes) of the mission object, derived from CMissionMachine_MAYBE
-(MissionMachine).
-*/
+/* State machine of a CFlock mission object: runs its effects, ribbons, shots and sounds */
 
 #include "CEffectSequence.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The states by number
 // Address: 0x0021B0F0
 static EffectSequenceState g_effectSequenceStates[32] = {
 	&CEffectSequence::State0,
@@ -45,9 +40,8 @@ static EffectSequenceState g_effectSequenceStates[32] = {
 	&CEffectSequence::State31
 };
 
-// The places (on the bones of the model) of the effects, the bones, and the
-// orders in which the effects run
 // Address: 0x0021B170
+// Effect positions on the model's bones, the bones, and the order the effects run in
 static D3DVECTOR g_ribbonPlace = { 0.0f, 71.229f, 56.9943f };
 // Address: 0x0021B17C
 static int g_ribbonParts[4] = { 0x12, 0x14, 5, 7 };
@@ -75,9 +69,7 @@ static int g_pairNextEffect[4] = { 1, 0, 3, 2 };
 static int g_effectOrder[5] = { 2, 0, 3, 1, -1 };
 
 // Address: 0x000F2090
-// Status: matching
-// State 0: pauses for 60 frames (state 1), then goes to the state 8 when the owner
-// has the flag 0x4000000, else to the state 2; the owner loses its flag 0x80000000.
+// Waits 60 frames, then goes to state 8 if the owner has flag 0x4000000, else state 2
 void CEffectSequence::State0() {
 	CFlock * owner = this->owner;
 	this->state = 1;
@@ -87,8 +79,7 @@ void CEffectSequence::State0() {
 }
 
 // Address: 0x000F20D0
-// Status: matching
-// State 1: waits for the clock, then goes to the state chosen by the one before.
+// Waits for the counter, then goes to the state in next
 void CEffectSequence::State1() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -97,7 +88,6 @@ void CEffectSequence::State1() {
 }
 
 // Address: 0x000F20F0
-// Status: matching
 void CEffectSequence::State3() {
 	if (this->kinds[this->firstEffect] == 2) {
 		this->state = 4;
@@ -107,7 +97,6 @@ void CEffectSequence::State3() {
 }
 
 // Address: 0x000F2120
-// Status: matching
 void CEffectSequence::State4() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -117,9 +106,7 @@ void CEffectSequence::State4() {
 }
 
 // Address: 0x000F2140
-// Status: matching
-// State 7: when no effect runs and the owner is not done, starts again with the
-// sequence at the state 0x14, else goes back to the state 0.
+// Once no effect runs, waits and goes to state 0x14, or to state 0 if the owner is done or too far away
 void CEffectSequence::State7() {
 	BOOL idle = TRUE;
 	if (this->kinds[0] != 0) {
@@ -143,7 +130,6 @@ void CEffectSequence::State7() {
 }
 
 // Address: 0x000F21A0
-// Status: matching
 void CEffectSequence::State9() {
 	if (this->kinds[this->effectIndex] == 2) {
 		this->state = 0xA;
@@ -153,7 +139,6 @@ void CEffectSequence::State9() {
 }
 
 // Address: 0x000F21D0
-// Status: matching
 void CEffectSequence::State10() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -163,8 +148,7 @@ void CEffectSequence::State10() {
 }
 
 // Address: 0x000F21F0
-// Status: matching
-// State 13: as state 7, starting again at the state 0xE.
+// As State7, continuing at state 0xE
 void CEffectSequence::State13() {
 	BOOL idle = TRUE;
 	if (this->kinds[0] != 0) {
@@ -188,7 +172,6 @@ void CEffectSequence::State13() {
 }
 
 // Address: 0x000F2250
-// Status: matching
 void CEffectSequence::State15() {
 	if (this->kinds[this->effectIndex] == 2) {
 		this->state = 0x10;
@@ -198,7 +181,6 @@ void CEffectSequence::State15() {
 }
 
 // Address: 0x000F2280
-// Status: matching
 void CEffectSequence::State16() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -208,8 +190,7 @@ void CEffectSequence::State16() {
 }
 
 // Address: 0x000F22A0
-// Status: matching
-// State 19: as state 7, starting again at the state 0x1A.
+// As State7, continuing at state 0x1A
 void CEffectSequence::State19() {
 	BOOL idle = TRUE;
 	if (this->kinds[0] != 0) {
@@ -233,7 +214,6 @@ void CEffectSequence::State19() {
 }
 
 // Address: 0x000F2300
-// Status: matching
 void CEffectSequence::State21() {
 	if (this->kinds2[this->step] == 2) {
 		this->state = 0x16;
@@ -243,7 +223,6 @@ void CEffectSequence::State21() {
 }
 
 // Address: 0x000F2330
-// Status: matching
 void CEffectSequence::State22() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -253,9 +232,7 @@ void CEffectSequence::State22() {
 }
 
 // Address: 0x000F2350
-// Status: matching
-// State 25: when both animations are off and the owner is not done, starts again
-// at the state 2, else goes back to the state 0.
+// Once both animations are off, waits and goes to state 2, or to state 0 if the owner is done or too far away
 void CEffectSequence::State25() {
 	if (this->kinds2[0] == 0 && this->kinds2[1] == 0) {
 		if ((this->owner->flags & 0x80002000) == 0) {
@@ -269,7 +246,6 @@ void CEffectSequence::State25() {
 }
 
 // Address: 0x000F2390
-// Status: matching
 void CEffectSequence::State27() {
 	if (this->kinds2[0] == 2) {
 		this->state = 0x1C;
@@ -279,7 +255,6 @@ void CEffectSequence::State27() {
 }
 
 // Address: 0x000F23C0
-// Status: matching
 void CEffectSequence::State28() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -289,8 +264,7 @@ void CEffectSequence::State28() {
 }
 
 // Address: 0x000F23E0
-// Status: matching
-// State 31: as state 25, starting again at the state 8.
+// As State25, continuing at state 8
 void CEffectSequence::State31() {
 	if (this->kinds2[0] == 0 && this->kinds2[1] == 0) {
 		if ((this->owner->flags & 0x80002000) == 0) {
@@ -304,9 +278,7 @@ void CEffectSequence::State31() {
 }
 
 // Address: 0x000F2420
-// Status: matching
-// Puts the effect of the kind at its place on the model: a new ribbon (create)
-// or a point on the one it made, and the sound that follows it.
+// Starts a ribbon at the effect's position on the model (create), or adds a point to it, and moves its sound along
 void CEffectSequence::PlaceEffect(int index, BOOL create) {
 	D3DVECTOR position;
 	PushIdentityMatrix();
@@ -330,9 +302,7 @@ void CEffectSequence::PlaceEffect(int index, BOOL create) {
 }
 
 // Address: 0x000F2500
-// Status: matching
-// The shot of the state 23: the place of the effect on the bones, the direction
-// it flies in, and the sound.
+// Fires a shot from one of the two parts, with its effect and sound
 void CEffectSequence::Shoot(int index) {
 	D3DVECTOR direction;
 	D3DVECTOR position;
@@ -355,9 +325,7 @@ void CEffectSequence::Shoot(int index) {
 }
 
 // Address: 0x000F25E0
-// Status: matching
-// Moves the three effects of every kind that runs to their places and the sound
-// of the kind with them.
+// Moves the three effects of each running kind, and its sound, to their positions on the model
 void CEffectSequence::MoveEffects() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects == NULL) {
@@ -375,7 +343,7 @@ void CEffectSequence::MoveEffects() {
 			TransformVertex(&position.x, &g_effectPlaceThird.x);
 			effects->SetDirection(this->effects[i * 3 + 2], &position);
 			if (!g_frame) {
-				continue;   // the sound follows once a frame
+				continue;   // sounds move once a frame
 			}
 			if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 				this->owner->PlaySoundAt(this->sounds[i], &position);
@@ -388,9 +356,6 @@ void CEffectSequence::MoveEffects() {
 }
 
 // Address: 0x000F2710
-// Status: matching
-// The factory 0x000F1FC0 passes the owner and stores it (and the other half of
-// the pair) itself.
 CEffectSequence::CEffectSequence(CFlock * owner) {
 	this->state = 0;
 	memset(this->kinds, 0, sizeof(this->kinds));
@@ -405,16 +370,9 @@ CEffectSequence::CEffectSequence(CFlock * owner) {
 	this->secondEffect = 2;
 }
 
-// Address: 0x000F2BF0
-// Status: matching
-// CEffectSequence::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000F2C10
-// Status: matching
-// Runs the state. When the owner is done (flag 0x2000) it drops its effects and
-// sounds instead; else it advances the animations of the four kinds and of the
-// two others, follows them with the sounds and, after the state, brings the
-// state to a resting one when the owner is far away (more than 300) and not done.
+// Runs the current state after advancing the animations and moving the effects and sounds. If the owner is done (flag
+// 0x2000) it drops its effects and sounds instead. Beyond 300 from the player it winds the effects down.
 void CEffectSequence::Exec0() {
 	if (this->owner->flags & 0x2000) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -489,8 +447,7 @@ void CEffectSequence::Exec0() {
 			}
 		}
 	}
-	// The animations above and the effects on them move every tick. The states count frames and fire their steps
-	// (effects, ribbons' points, shots, sounds): one state a frame, as at 60 Hz.
+	// Animations and effects move every tick. States count frames, so they run once a frame.
 	if (!g_frame) {
 		return;
 	}
@@ -568,7 +525,6 @@ void CEffectSequence::Exec0() {
 }
 
 // Address: 0x000F3180
-// Status: matching
 void CEffectSequence::State2() {
 	this->state = 3;
 	this->step = 0;
@@ -578,7 +534,6 @@ void CEffectSequence::State2() {
 }
 
 // Address: 0x000F31C0
-// Status: matching
 void CEffectSequence::State6() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -601,7 +556,6 @@ void CEffectSequence::State6() {
 }
 
 // Address: 0x000F3300
-// Status: matching
 void CEffectSequence::State8() {
 	this->state = 9;
 	this->step = 0;
@@ -610,7 +564,6 @@ void CEffectSequence::State8() {
 }
 
 // Address: 0x000F3320
-// Status: matching
 void CEffectSequence::State12() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -629,7 +582,6 @@ void CEffectSequence::State12() {
 }
 
 // Address: 0x000F33E0
-// Status: matching
 void CEffectSequence::State14() {
 	this->state = 0xF;
 	this->step = 0;
@@ -640,7 +592,6 @@ void CEffectSequence::State14() {
 }
 
 // Address: 0x000F3420
-// Status: matching
 void CEffectSequence::State18() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -673,7 +624,6 @@ void CEffectSequence::State18() {
 }
 
 // Address: 0x000F36E0
-// Status: matching
 void CEffectSequence::State20() {
 	this->state = 0x15;
 	this->step = 0;
@@ -681,7 +631,6 @@ void CEffectSequence::State20() {
 }
 
 // Address: 0x000F3700
-// Status: matching
 void CEffectSequence::State24() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -697,7 +646,6 @@ void CEffectSequence::State24() {
 }
 
 // Address: 0x000F3750
-// Status: matching
 void CEffectSequence::State26() {
 	this->state = 0x1B;
 	this->step = 0;
@@ -706,7 +654,6 @@ void CEffectSequence::State26() {
 }
 
 // Address: 0x000F3780
-// Status: matching
 void CEffectSequence::State30() {
 	this->counter--;
 	if (this->counter <= 0) {
@@ -717,7 +664,6 @@ void CEffectSequence::State30() {
 }
 
 // Address: 0x000F2770
-// Status: matching
 CEffectSequence::~CEffectSequence() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -733,11 +679,7 @@ CEffectSequence::~CEffectSequence() {
 	this->owner->StopSoundHandle(&this->sounds3[1]);
 }
 
-// 0x000F2BF0 is the scalar deleting destructor (slot 4 of the vtable): VC7 emits
-// it for the virtual destructor above.
-
 // Address: 0x000F2850
-// Status: matching
 void CEffectSequence::State5() {
 	this->PlaceEffect(this->firstEffect, 1);
 	this->PlaceEffect(this->secondEffect, 1);
@@ -746,7 +688,6 @@ void CEffectSequence::State5() {
 }
 
 // Address: 0x000F2880
-// Status: matching
 void CEffectSequence::State11() {
 	this->PlaceEffect(this->effectIndex, 1);
 	this->state = 0xC;
@@ -754,7 +695,6 @@ void CEffectSequence::State11() {
 }
 
 // Address: 0x000F28A0
-// Status: matching
 void CEffectSequence::State17() {
 	if (this->step == 0) {
 		this->PlaceEffect(0, 1);
@@ -770,7 +710,6 @@ void CEffectSequence::State17() {
 }
 
 // Address: 0x000F2900
-// Status: matching
 void CEffectSequence::State23() {
 	this->Shoot(this->step);
 	this->state = 0x18;
@@ -778,7 +717,6 @@ void CEffectSequence::State23() {
 }
 
 // Address: 0x000F2920
-// Status: matching
 void CEffectSequence::State29() {
 	this->Shoot(0);
 	this->Shoot(1);
@@ -794,10 +732,7 @@ void CEffectSequence::State29() {
 }
 
 // Address: 0x000F2970
-// Status: matching
-// Starts (finish 0) or finishes the effect of the kind: the animation of the
-// model that plays while it starts or ends, three effects (the first start) and
-// the sound.
+// Starts an effect kind, or finishes it if finish is set: its model animation and three effects
 inline void CEffectSequence::SetEffectKind(int index, BOOL finish) {
 	if (finish == 0) {
 		if (this->kinds[index] != 2) {
@@ -827,7 +762,6 @@ inline void CEffectSequence::SetEffectKind(int index, BOOL finish) {
 }
 
 // Address: 0x000F2AA0
-// Status: matching
 void CEffectSequence::SetAnimationKind(int index, BOOL finish) {
 	D3DVECTOR position;
 	if (finish == 0) {

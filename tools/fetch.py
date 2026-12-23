@@ -1,19 +1,15 @@
-"""What a build on a Mac is made with beyond Xcode, each thing from its own project, at one version, in .local.
+"""Downloads the build's tools and libraries into .local, at fixed versions. Nothing is installed on the system.
 
-A build fetches what it finds missing here, the first time, and nothing is installed on the Mac: no package manager's
-libraries are used, as those are made for the macOS of the Mac they are on, and a release's are for DEPLOYMENT and
-newer. The programs are their projects' own builds; the libraries are made here from source.
+  llvm()           .local/llvm          clang, lld and LLVM's tools
+  cmake(), ninja() .local/cmake, ninja  for the libraries below and SDL3 (tools/sdl3.py)
+  jdk()            .local/jdk           for the Android app (tools/android.py)
+  mingw()          .local/mingw         mingw-w64's headers and libraries, libc++ and llvm-rc
+  headers()        .local/headers       sse2neon and Vulkan
+  spirv_cross()    .local/spirv-cross   static libraries for gpu_metal.mm
+  dxc()            .local/dxc-src       libdxcompiler.dylib in build/lib, and the source for Android's
+  libarchive()     .local/android/archive   unpacks .zip, .7z and .rar mods on Android
 
-  llvm()           .local/llvm          clang, lld and LLVM's tools, which compile and link the game
-  cmake(), ninja() .local/cmake, ninja  for the libraries below, and SDL3 (tools/sdl3.py)
-  jdk()            .local/jdk           for Android's app (tools/android.py)
-  mingw()          .local/mingw         mingw-w64's headers and libraries, libc++ and llvm-rc, for the Windows build
-  headers()        .local/headers       sse2neon's and Vulkan's
-  spirv_cross()    .local/spirv-cross   the static libraries gpu_metal.mm makes Metal's shaders with
-  dxc()            .local/dxc-src       libdxcompiler.dylib, in build/lib; Android's is made of the same source
-  libarchive()     .local/android/archive   unpacks .zip, .7z and .rar mods in Android's launcher
-
-To move one to another version: its version and SHA-256 here (a commit, for what is fetched with git).
+To update one, change its version and SHA-256 (or commit) here.
 """
 import hashlib
 import os
@@ -27,15 +23,15 @@ from pathlib import Path
 PORT = Path(__file__).resolve().parent.parent
 LOCAL = PORT / '.local'
 WORK = PORT / 'build/fetch'
-# The oldest macOS the game runs on: Metal 4 (host/gpu_metal.mm) came with it. Everything in a release is made for it
-# (tools/package.py checks).
+# Oldest supported macOS, the first with Metal 4. Everything in a release is built for it (checked by
+# tools/package.py).
 DEPLOYMENT = '26.0'
 
 LLVM = '23.1.5'
 LLVM_SHA256 = 'aba592b4a15e8f90c634c5367b51ec8418b8bcd2829865db331a17dc9418dcff'
-MINGW = '20261104'   # llvm-mingw's build of LLVM's version above: its sysroot and llvm-rc are used
+MINGW = '20261104'   # llvm-mingw with the same LLVM version, for its sysroot and llvm-rc
 MINGW_SHA256 = '66cbd5178c4a71b0d473e68ede172f8eb7d15d023e67f39201d0a69e21f6bf3c'
-MINGW_WINDOWS_SHA256 = '552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f'   # (on Windows it is the compiler too)
+MINGW_WINDOWS_SHA256 = '552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f'   # the compiler itself on Windows
 CMAKE = '4.5.2'
 CMAKE_SHA256 = '55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778'
 CMAKE_WINDOWS_SHA256 = '146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d'
@@ -58,16 +54,16 @@ EXE = '.exe' if os.name == 'nt' else ''
 
 
 def programs(system):
-    """Where a system's programs are built: the repository root for this machine's own, build/SYSTEM for another's."""
+    """Where a system's programs go: the repository root for this machine's, build/SYSTEM for others."""
     return PORT if system == ('macos' if sys.platform == 'darwin' else 'windows') else PORT / 'build' / system
 
 
-# clang names files from the repository's root, not from this machine's (.local/llvm may be a link)
+# keep this machine's paths out of the binaries
 RELATIVE = [f'-ffile-prefix-map={PORT}=.', f'-ffile-prefix-map={(LOCAL / "llvm").resolve()}=.local/llvm']
 
 
 def run(*args):
-    # (the system's own programs alone: cmake takes what it finds on the PATH)
+    # minimal PATH, since cmake uses whatever it finds there
     env = {**os.environ, 'PATH': os.environ['SystemRoot'] + r'\System32' if EXE else '/usr/bin:/bin:/usr/sbin:/sbin'}
     r = subprocess.run([str(a) for a in args], capture_output=True, text=True, errors='replace', env=env)
     if r.returncode:
@@ -76,7 +72,7 @@ def run(*args):
 
 
 def archive(url, digest, folder=WORK):
-    """A file of a project's release, in build/fetch, checked."""
+    """Downloads a release file to build/fetch and checks its hash."""
     path = folder / url.rsplit('/', 1)[1]
     if not path.exists():
         folder.mkdir(parents=True, exist_ok=True)
@@ -94,13 +90,13 @@ def archive(url, digest, folder=WORK):
 
 
 def current(folder, version):
-    """Whether a folder has this version (its file "version", written when all of it was there)."""
+    """Whether the folder's "version" file matches."""
     stamp = folder / 'version'
     return stamp.exists() and stamp.read_text().strip() == version
 
 
 def kept(folder, version, make):
-    """The folder, made again by make(folder) when it is not of this version."""
+    """Returns the folder, rebuilding it with make(folder) if the version differs."""
     if not current(folder, version):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
@@ -114,7 +110,7 @@ def unpack(path, folder, *members, strip=1):
 
 
 def checkout(source, folder):
-    """A project's source at a commit, its submodules with it."""
+    """Checks out a project at a commit, with submodules."""
     url, commit = source
     run('git', 'init', '-q', folder)
     run('git', '-C', folder, 'fetch', '-q', '--depth', '1', url, commit)
@@ -130,12 +126,12 @@ def mingw_archive():
 
 def llvm():
     def make(folder):
-        if EXE:   # (LLVM's own release for Windows is a Visual C++ program: llvm-mingw's is of the same source)
+        if EXE:   # LLVM's own Windows release needs Visual C++, so use llvm-mingw's
             path, top = mingw_archive()
             unpack(path, folder, f'{top}/bin', f'{top}/lib/clang')
             return
         top = f'LLVM-{LLVM}-macOS-ARM64'
-        # (what the build runs, of some 10 GB. Not its libc++ headers: the SDK's say which macOS has what)
+        # only what the build runs, out of 10 GB. Leave out its libc++ headers, the SDK's know which macOS has what.
         programs = ['clang', 'clang++', f'clang-{LLVM.split(".")[0]}', 'lld', 'ld64.lld', 'ld.lld', 'llvm-objcopy', 'llvm-nm', 'llvm-cxxfilt',
                     'llvm-undname', 'llvm-profdata', 'llvm-cov']
         path = archive(f'https://github.com/llvm/llvm-project/releases/download/llvmorg-{LLVM}/{top}.tar.xz', LLVM_SHA256)
@@ -145,7 +141,7 @@ def llvm():
 
 
 def mingw():
-    """The Windows sysroot: include, lib and clang's own runtime (clang); and in bin what LLVM's programs above are without."""
+    """The Windows sysroot: include, lib, clang's runtime in clang/, and extra programs in bin."""
     def make(folder):
         path, top = mingw_archive()
         unpack(path, folder, f'{top}/generic-w64-mingw32/include', strip=2)
@@ -156,7 +152,7 @@ def mingw():
         if not EXE:
             unpack(path, folder, f'{top}/bin/llvm-rc', f'{top}/bin/llvm-ar', f'{top}/lib/libLLVM.{LLVM.rsplit(".", 1)[0]}.dylib')
             (folder / 'bin/llvm-ranlib').symlink_to('llvm-ar')
-        # clang's own folder (-resource-dir) as .local/llvm has it, with the runtime for Windows
+        # a -resource-dir like .local/llvm's, with the Windows runtime
         (folder / 'clang/lib').mkdir(parents=True)
         shutil.copytree((llvm() / 'lib/clang' / LLVM.split('.')[0] / 'include').resolve(), folder / 'clang/include')
         (folder / 'windows').rename(folder / 'clang/lib/windows')
@@ -165,7 +161,7 @@ def mingw():
 
 
 def for_windows():
-    """cmake's words for a library of the Windows release."""
+    """cmake flags for a Windows library."""
     root, clang = mingw(), llvm() / 'bin/clang'
     tools = llvm() / 'bin' if EXE else root / 'bin'
     flags = f'--sysroot={root} -resource-dir={root / "clang"}'
@@ -195,7 +191,7 @@ def ninja():
 
 
 def jdk():
-    """JAVA_HOME."""
+    """Returns JAVA_HOME."""
     def make(folder):
         name = f'OpenJDK{JDK.split(".")[0]}U-jdk_aarch64_mac_hotspot_{JDK.replace("+", "_")}.tar.gz'
         unpack(archive(f'https://github.com/adoptium/temurin{JDK.split(".")[0]}-binaries/releases/download/jdk-{JDK.replace("+", "%2B")}/{name}', JDK_SHA256), folder)
@@ -203,19 +199,19 @@ def jdk():
 
 
 def build(source, folder, *options, targets=()):
-    """A project's cmake build, for release."""
+    """Builds a cmake project in release mode."""
     run(cmake(), '-S', source, '-B', folder, '-G', 'Ninja', f'-DCMAKE_MAKE_PROGRAM={ninja()}', '-DCMAKE_BUILD_TYPE=Release', *options)
     run(ninja(), '-C', folder, *targets)
 
 
 def for_mac():
-    """cmake's words for a library of the Mac release: made of Xcode's alone, where cmake would look in a package manager's folders too."""
+    """cmake flags for a Mac library, ignoring package managers' folders."""
     return [f'-DCMAKE_OSX_DEPLOYMENT_TARGET={DEPLOYMENT}', '-DCMAKE_OSX_ARCHITECTURES=arm64', '-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local']
 
 
 def headers():
     def make(folder):
-        include = folder / 'include'   # (beside the file "version", which is a header's name too)
+        include = folder / 'include'   # "version" is also a C++ header name, so keep it out of the include path
         include.mkdir()
         work = WORK / 'headers'
         shutil.rmtree(work, ignore_errors=True)
@@ -238,7 +234,7 @@ def spirv_cross():
 
 
 def libarchive(cross):
-    """libarchive and the liblzma it reads .7z with, static, by cmake's words for the system."""
+    """Static libarchive, with liblzma for .7z."""
     def make(folder):
         work = WORK / 'libarchive'
         shutil.rmtree(work, ignore_errors=True)
@@ -262,14 +258,16 @@ def dxc_source():
     return DXC_SOURCE
 
 
-# (LLVM 3.7 specializes a trait that newer libraries forbid, and asks for a cmake older than any there is)
+# LLVM 3.7 specializes a trait newer libraries forbid, and asks for an ancient cmake
 DXC_OPTIONS = ['-C', DXC_SOURCE / 'cmake/caches/PredefinedParams.cmake', '-DHLSL_INCLUDE_TESTS=OFF', '-DSPIRV_BUILD_TESTS=OFF',
                '-DLLVM_INCLUDE_TESTS=OFF', '-DCLANG_INCLUDE_TESTS=OFF', '-DLLVM_DEFAULT_TARGET_TRIPLE=dxil-ms-dx',
                '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_C_FLAGS={" ".join(RELATIVE)}', f'-DCMAKE_CXX_FLAGS={" ".join(RELATIVE)} -Wno-invalid-specialization']
 
 
 def dxc():
-    """Microsoft's HLSL compiler, which has no build of it for macOS. build/bin has the programs its cross build for Android runs."""
+    """Builds Microsoft's HLSL compiler, which has no macOS release. Android's cross build uses the programs in
+    build/bin.
+    """
     def make(folder):
         print('building libdxcompiler.dylib', flush=True)
         build(DXC_SOURCE, folder, *DXC_OPTIONS, *for_mac(), targets=('dxcompiler', 'llvm-tblgen', 'clang-tblgen'))

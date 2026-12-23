@@ -1,13 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/CSummaryGlyphs_MAYBE.cpp
-Object 0x00103040-?: the action CSummaryGlyphs_MAYBE (vtable 0x001D1E58, 16 slots; the
-exception handler 0x001898FB serves its constructor, 0x00189918 its destructor).
-This file has the constructor and the destructor; Exec0Default (0x001035C0), the
-draw (0x00103AE0) and the scalar deleting destructor (0x00103D40) belong to the
-same object and are written by whoever takes the range from 0x001035C0.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* Four glyph strips for a player: a frame, two glyphs and digits */
 
 #include "CSummaryGlyphs_MAYBE.hpp"
 #include "HudEdge.hpp"
@@ -15,9 +6,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x00103040
-// Status: matching
-// Makes the four strips (the frame, the two glyph strips and the digits) at the place of the
-// window of the player's camera layout. Without a quad object the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -107,7 +96,6 @@ CSummaryGlyphs_MAYBE::CSummaryGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eA
 }
 
 // Address: 0x00103560
-// Status: matching
 CSummaryGlyphs_MAYBE::~CSummaryGlyphs_MAYBE() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -116,9 +104,7 @@ CSummaryGlyphs_MAYBE::~CSummaryGlyphs_MAYBE() {
 }
 
 // Address: 0x001035C0
-// Status: matching
-// Follows the slot of the owner. Phase 0 reads the glyph again, phases 0 and 1 put the four
-// strips at the place of the window (as the constructor does), phase 3 deletes the action.
+// Phases: 0 reads the glyph and places the strips, 1 places the strips, 3 deletes the action
 void CSummaryGlyphs_MAYBE::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	this->slot = owner->GetPlayerWord(9);
@@ -209,11 +195,8 @@ void CSummaryGlyphs_MAYBE::Exec0Default() {
 }
 
 // Address: 0x00103AE0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the four strips as glyph quads (the owner must show the
-// window: bit 0x10000 of its word at 0x16AC) with the alpha as the top byte of the colour;
-// passes 2 and 7 sort the action in front. Only the first strip gets its coordinates here
-// (from the glyph table by the slot, as raw dword copies); the others are made by Exec0Default.
+// Draws the four strips while the owner's partFlags has bit 16. The first strip's texture coordinates are set here,
+// the others in Exec0Default.
 void CSummaryGlyphs_MAYBE::DrawListDefault(unsigned phase) {
 	DWORD colour = this->alpha << 24 | 0xFFFFFF;
 	CActBase * owner = g_lpActMan->GetAction(this->ownerId);
@@ -283,12 +266,6 @@ void CSummaryGlyphs_MAYBE::DrawListDefault(unsigned phase) {
 		}
 	}
 }
-
-// 0x00103D40 is the scalar deleting destructor (slot 0), generated here.
-
-// Address: 0x00103D40
-// Status: matching
-// CSummaryGlyphs_MAYBE::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220350
 float g_frameOriginX = 472.0f;

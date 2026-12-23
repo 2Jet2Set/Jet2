@@ -1,5 +1,4 @@
-"""Line edits for the 32-bit pointer members of the x64 build (tools/x64rewrite.py), by file: each old line
-must be in the file once."""
+"""Fixes for 32-bit pointer members (tools/x64rewrite.py), by file. Each old line must match exactly once."""
 
 FIXES = {
     'JSRF/Actor/CAimingWalker.cpp': [
@@ -28,7 +27,7 @@ FIXES = {
         ('\tthis->animations = (Motion **)file->animation;',
          '\tthis->animations = (Motion * __ptr32 *)file->animation;'),
     ],
-    # (JSRF/Graffiti/GraffitiMenuPictures.cpp's markTex file is x64/wide.py's MarkTexView, for every 64-bit build)
+    # markTex in JSRF/Graffiti/GraffitiMenuPictures.cpp is in x64/wide.py
     'JSRF/Effect/CMotionTrail.cpp': [
         ('\tCMotionTrailStrip * * slot = this->strips;',
          '\tCMotionTrailStrip * __ptr32 * slot = this->strips;'),
@@ -305,7 +304,7 @@ FIXES = {
     ],
     'JSRF/Stage/CSysColiManager.cpp': [
         ('\tthis->grindPathQueryResults = new GrindPath *[600];',
-         '\tthis->grindPathQueryResults = new GrindPath * __ptr32[4800];'),   # (4800: x64/edits.py, the manager's buffers)
+         '\tthis->grindPathQueryResults = new GrindPath * __ptr32[4800];'),   # 4800: see x64/edits.py
         ('\t\t\t\t\t\t\t\t\tGrindPath * * slot = &this->grindPathQueryResults[this->stageGrindPathResultCnt];',
          '\t\t\t\t\t\t\t\t\tGrindPath * __ptr32 * slot = &this->grindPathQueryResults[this->stageGrindPathResultCnt];'),
     ],

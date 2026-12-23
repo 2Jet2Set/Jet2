@@ -1,15 +1,10 @@
-/* Port: loaders that build the game's structures from the data files' own layouts (see WideFiles.hpp). */
 #include <string.h>
 #include "WideFiles.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 
-// ---- the built structures' list ----------------------------------------------------------------------------------
-
-// What was built from a file's bytes is freed at the moment the block that holds the file is: WideOwn records it,
-// WideBlockFreed (called by every free of the host, host/crt.cpp, host/watch.cpp, host/posix/memory.cpp) frees it.
-// The list is sorted by the address in the file, so the entries of a block [block, block + size) are one run, found by
-// bisection. s_low and s_high (the lowest and the highest address recorded) answer the many frees of blocks that hold
-// nothing recorded without taking the lock.
+// Structures built from a file's bytes. WideOwn records them, and WideBlockFreed, called on every free by the host,
+// deletes them with the file's block. The list is sorted by address in the file, so a block's entries are one run.
+// s_low and s_high let most frees return without taking the lock.
 struct WideBuilt {
 	size_t  inFile;
 	void *  built;
@@ -30,7 +25,7 @@ static void WideUnlock(void) {
 	InterlockedExchange(&s_lock, 0);
 }
 
-// The index of the first entry whose address is at least address
+// Index of the first entry at or above address
 static UINT WideFirstAt(size_t address) {
 	UINT lo = 0, hi = s_count;
 	while (lo < hi) {
@@ -53,7 +48,7 @@ void WideOwn(const void * inFile, void * built) {
 	if (built == NULL) {
 		return;
 	}
-	void * old = NULL;   // the list that was outgrown: freed with the lock released (a free is a call of WideBlockFreed, which takes it)
+	void * old = NULL;   // the outgrown list, freed after unlocking because the free calls WideBlockFreed
 	WideLock();
 	if (s_count == s_capacity) {
 		UINT capacity = s_capacity ? s_capacity * 2 : 1024;
@@ -75,7 +70,7 @@ void WideOwn(const void * inFile, void * built) {
 	operator delete(old);
 }
 
-extern "C" void HostMissionBuiltFreed(void * built);   // host/watch.cpp: says so when a mission still runs on it
+extern "C" void HostMissionBuiltFreed(void * built);   // host/watch.cpp: logs it if a mission still uses it
 
 void WideBlockFreed(void * block, size_t size) {
 	size_t from = (size_t)block;
@@ -83,7 +78,7 @@ void WideBlockFreed(void * block, size_t size) {
 		return;
 	}
 	for (;;) {
-		// up to 64 at a time are taken out of the list, and freed with the lock released (a free is a call of this)
+		// take up to 64 at a time and free them unlocked, because each free calls this again
 		void * batch[64];
 		UINT taken = 0;
 		WideLock();
@@ -109,16 +104,13 @@ void WideBlockFreed(void * block, size_t size) {
 }
 
 
-// ---- animation ---------------------------------------------------------------------------------------------------
-
-// A model can have more meshes than the motion it is drawn with has bones (the people of 31,20 that scatter, 11 meshes
-// on a motion of 3): DrawMeshTreeAtKeys takes a record per mesh, so after the bones' records come SPARE_BONES records
-// with no channels, which leave the meshes past the last bone where the model puts them. On the Xbox the records past
-// the last bone are the bytes of the arrays; here they were whatever the heap had next, and pointers out of them crashed.
+// A model can have more meshes than its motion has bones (the people in 31,20 that scatter: 11 meshes, 3 bones).
+// DrawMeshTreeAtKeys reads a record per mesh, so add empty ones that leave the extra meshes in place. Without them it
+// reads past the end and crashes.
 static const UINT SPARE_BONES = 32;
 
-// Fills motion, with room for its bones' records (and SPARE_BONES empty ones) after it, from disc: the arrays of keys
-// are the file's, the offsets of each bone's three arrays relative to the motion (every one, as RelocateEntries did).
+// Fills motion, which needs room after it for the bones and SPARE_BONES empty records. The key arrays stay in the
+// file.
 static void WideBuildMotion(Motion * motion, const MotionDisc * disc) {
 	UINT bones = disc->bones;
 	const BYTE * base = (const BYTE *)disc;
@@ -165,8 +157,6 @@ Motion * WideLoadMotionCopy(const void * data, UINT size) {
 	return (Motion *)block;
 }
 
-// ---- camera motion -----------------------------------------------------------------------------------------------
-
 static void WideVectorKeys(CameraKeyVector * out, const CameraKeyVectorDisc * in, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		out[i].time = in[i].time;
@@ -176,8 +166,7 @@ static void WideVectorKeys(CameraKeyVector * out, const CameraKeyVectorDisc * in
 	}
 }
 
-// A CameraAnim, its CameraPath and the position and direction keys, one block. A key array of no keys is where the file's
-// offset says, as RelocateCameraMotion left it.
+// One block for the CameraAnim, its CameraPath and the position and direction keys
 CameraAnim * WideLoadCamera(const CameraDisc * disc) {
 	if (disc == NULL) {
 		return NULL;
@@ -229,8 +218,6 @@ CameraAnim * WideLoadCamera(const CameraDisc * disc) {
 #include "../Stage/CSysColiManager.hpp"   // Collisions, GrindPath
 #include <map>
 
-// ---- BEGIN model files ----------------------------------------------------------------------
-
 static inline UINT Rd32(const BYTE * p) {
 	UINT v;
 	memcpy(&v, p, 4);
@@ -245,7 +232,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 	if (count == 0) {
 		return;
 	}
-	// what the arrays hold: the headers, the parts of the nodes that have them
+	// Count the headers and parts
 	UINT headers = 0, partTotal = 0;
 	for (UINT i = 0; i < count; i++) {
 		ModelNodeDisc d;
@@ -285,7 +272,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 		out->partTextureIndex = d.partTextureIndex;
 		memcpy(&out->sphere, d.sphere, sizeof(d.sphere));
 		memcpy(&out->matrix, d.matrix, sizeof(d.matrix));
-		// the offset of a node is that of one of the array
+		// Only accept offsets of nodes in the array
 		out->child = (d.child != 0 && d.child % sizeof(ModelNodeDisc) == 0 && d.child / sizeof(ModelNodeDisc) < count) ? nodes + d.child / sizeof(ModelNodeDisc) : NULL;
 		out->sibling = (d.sibling != 0 && d.sibling % sizeof(ModelNodeDisc) == 0 && d.sibling / sizeof(ModelNodeDisc) < count) ? nodes + d.sibling / sizeof(ModelNodeDisc) : NULL;
 		out->unused_0x68 = d.unused68;
@@ -322,11 +309,7 @@ ModelNodes::~ModelNodes() {
 	}
 }
 
-// ---- END model files ------------------------------------------------------------------------
-
-// ---- BEGIN stage file -----------------------------------------------------------------------
-
-// What the loader below relies on: the game's records that are plain numbers are the file's.
+// These are used straight from the file, so the sizes must match
 static_assert(sizeof(StageObject) == sizeof(StageObjectDisc), "StageObject");
 static_assert(sizeof(StageSubRegion) == 0x90, "StageSubRegion");
 static_assert(sizeof(ColourZone) == 0x40, "ColourZone");
@@ -341,7 +324,7 @@ template <class T> static inline void RdDisc(T * out, const BYTE * base, UINT of
 	memcpy(out, base + offset, sizeof(T));
 }
 
-// The collisions: a Collisions, count CollisionModelGroup, then every group's CollisionModels, in one block (the Collisions first).
+// One block: Collisions, its groups, then every group's models
 static BYTE * BuildCollisions(const BYTE * base) {
 	CollisionsDisc c;
 	RdDisc(&c, base, 0);
@@ -390,13 +373,13 @@ static BYTE * BuildCollisions(const BYTE * base) {
 	return block;
 }
 
-// The rails (the 0x400 GrindPathGroups first): the 0x400 GrindPathGroups, the arrays of path pointers they point to, then each distinct path once.
+// One block: 0x400 GrindPathGroups, their arrays of path pointers, then each distinct path once
 static BYTE * BuildRails(const BYTE * base, UINT limit) {
 	RailsDisc r;
 	RdDisc(&r, base, 0);
 	const UINT cells = 0x400;
-	typedef decltype(GrindPathGroup::grindPaths) SlotArray;   // the array of pointers to paths, as the game declares it
-	std::map<UINT, GrindPath *> paths;   // the offset of a path of the file, the path built
+	typedef decltype(GrindPathGroup::grindPaths) SlotArray;
+	std::map<UINT, GrindPath *> paths;   // by offset in the file
 	UINT slots = 0;
 	for (UINT i = 0; i < cells; i++) {
 		RailListDisc l;
@@ -416,7 +399,7 @@ static BYTE * BuildRails(const BYTE * base, UINT limit) {
 		GrindPathDisc d;
 		RdDisc(&d, base, it->first);
 		GrindPath * path = outPaths++;
-		// an offset at or past the limit is a path already made (the file's own relocation told them apart that way)
+		// the original takes offsets at or past the limit as already relocated
 		path->nodes = d.nodes < limit ? (GrindPathNode *)(base + d.nodes) : NULL;
 		path->nodeCnt = d.nodeCount;
 		path->flags = d.flags;
@@ -441,7 +424,7 @@ static BYTE * BuildRails(const BYTE * base, UINT limit) {
 	return block;
 }
 
-// The visuals (the StageVisuals first): a StageVisuals, its count object groups and count regions, in one block.
+// One block: StageVisuals, its object groups, then its regions
 static BYTE * BuildVisuals(const BYTE * base) {
 	VisualsDisc v;
 	RdDisc(&v, base, 0);
@@ -513,5 +496,3 @@ StageBuilt::~StageBuilt() {
 		operator delete(blocks[i]);
 	}
 }
-
-// ---- END stage file -------------------------------------------------------------------------

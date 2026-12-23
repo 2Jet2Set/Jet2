@@ -1,7 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/CSysTagManager.cpp
-Object 0x0003E690-0x00040537: CSysTagManager, TagList and
-Tag, the graffiti tags of a stage, and the functions that spawn them.
-*/
+/* The stage's graffiti tags (CSysTagManager, TagList and Tag) and the functions that spawn them */
 
 #include <string.h>
 #include "../Core/DrawDistance.hpp"
@@ -13,14 +10,13 @@ Tag, the graffiti tags of a stage, and the functions that spawn them.
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// port: the graffiti of an online game (Graffiti/NetGraffiti.cpp)
+// Graffiti of the online world (Graffiti/NetGraffiti.cpp)
 int  NetGraffitiKey(UINT stageID, UINT tagIndex);
 BOOL NetGraffitiPaint(int key, UINT mark, BOOL large, UINT * textureKey, UINT * part);
 BOOL NetGraffitiShared();
 BOOL NetGraffitiBare(int key, UINT mark);
 
 // Address: 0x0003E690
-// Status: matching
 CSysTagManager::CSysTagManager() {
 	this->nextTagID = 1;
 	for (UINT i = 0; i < 256; i++) {
@@ -36,20 +32,9 @@ CSysTagManager::CSysTagManager() {
 inline CSysTagManager::~CSysTagManager() {
 }
 
-// Address: 0x0003EE70
-// Status: matching
-// CSysTagManager::`scalar_deleting_destructor'. It waits for the destructor, and
-// the members below wait for the search and TransformTag, so they all come
-// out after the rest of the class.
-
 // Address: 0x0003EE90
-// Status: matching
-// Copies a tag record of the mission file into a new CSysTagManagerChild with
-// room for its marks, adds it to the lists and returns its id.
-// The order of the field stores is the original's: VC7 schedules the loads of
-// the parameters by it (excludeFromTagProgress is loaded first, ownerActID last),
-// and it also decides the register assignment of the copy above (binData
-// reloaded from its slot, cursor in ebp).
+// Copies a tag record of the mission file into a new CSysTagManagerChild with room for its marks, adds it to the
+// lists and returns its id
 UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tagID_MAYBE, BOOL excludeFromTagProgress, float gStamina, DWORD kind, DWORD ownerActID, DWORD team) {
 	UINT size = binData->marks.count * (sizeof(TagMarkSource) + sizeof(TagMark)) + sizeof(CSysTagManagerChild);
 	if (binData->pointsAndNormal.p != NULL) {
@@ -154,8 +139,7 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 }
 
 // Address: 0x0003F280
-// Status: matching
-// Writes the tag's states to the save data and removes it from the lists.
+// Writes the tag's states to the save data and removes it from the lists
 void CSysTagManager::RemoveTag(UINT id) {
 	CSysTagManagerChild * tag = this->FindTag(id);
 	if (tag != NULL) {
@@ -193,7 +177,6 @@ void CSysTagManager::RemoveTag(UINT id) {
 }
 
 // Address: 0x0003F3D0
-// Status: matching
 void CSysTagManager::RefreshTag(UINT id) {
 	CSysTagManagerChild * tag = this->FindTag(id);
 	if (tag != NULL) {
@@ -202,7 +185,6 @@ void CSysTagManager::RefreshTag(UINT id) {
 }
 
 // Address: 0x0003F410
-// Status: matching
 void CSysTagManager::SetTagActive(UINT id, BOOL active) {
 	CSysTagManagerChild * tag = this->FindTag(id);
 	if (tag != NULL) {
@@ -211,7 +193,6 @@ void CSysTagManager::SetTagActive(UINT id, BOOL active) {
 }
 
 // Address: 0x0003F450
-// Status: matching
 inline BOOL CSysTagManager::IsTagActive(UINT id) {
 	CSysTagManagerChild * tag = this->FindTag(id);
 	if (tag == NULL) {
@@ -221,7 +202,6 @@ inline BOOL CSysTagManager::IsTagActive(UINT id) {
 }
 
 // Address: 0x0003F490
-// Status: matching
 void CSysTagManager::SetTagPosition(UINT id, D3DVECTOR * position) {
 	CSysTagManagerChild * tag = this->FindTag(id);
 	if (tag != NULL) {
@@ -230,7 +210,6 @@ void CSysTagManager::SetTagPosition(UINT id, D3DVECTOR * position) {
 }
 
 // Address: 0x0003E6F0
-// Status: matching
 void CSysTagManager::AddTagQuery(TagQuery * query) {
 	*this->queryPtr = query;
 	this->queryPtr = &query->next;
@@ -240,11 +219,6 @@ void CSysTagManager::AddTagQuery(TagQuery * query) {
 }
 
 // Address: 0x0003E720
-// Status: matching
-// The chain search, expanded in every function of the object that uses it;
-// this is the copy the other objects call. The bucket index is a variable of
-// its own: written in the subscript, VC7 computes it in another register than
-// the head it loads (eax) in the functions of Tag.
 inline CSysTagManagerChild * CSysTagManager::FindTag(UINT id) {
 	UINT idx = id & 0xFF;
 	CSysTagManagerChild * tag = this->byID[idx];
@@ -258,13 +232,11 @@ inline CSysTagManagerChild * CSysTagManager::FindTag(UINT id) {
 }
 
 // Address: 0x0003E750
-// Status: matching
 CSysTagManagerChild * CSysTagManager::getTagList() {
 	return this->tagRoot;
 }
 
 // Address: 0x0003E760
-// Status: matching
 int CSysTagManager::getTotalTagCount() {
 	int ret = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
@@ -276,12 +248,6 @@ int CSysTagManager::getTotalTagCount() {
 }
 
 // Address: 0x0003E7A0
-// Status: matching
-// The mark test is written twice: VC7 folds the second test away, but a
-// state with two uses keeps its compare 32 bits wide (`cmp edx, 7`); with one
-// use it is narrowed to `cmp dl, 7`. The test after the loop rereads
-// tag->GMarkCnt so that VC7 does not thread the loop exit past it (it knows
-// marksPainted >= marksTotal there).
 UINT CSysTagManager::getFinishedTagCount(BOOL bBackLayer) {
 	UINT tagCnt = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
@@ -303,7 +269,6 @@ UINT CSysTagManager::getFinishedTagCount(BOOL bBackLayer) {
 }
 
 // Address: 0x0003E830
-// Status: matching
 UINT CSysTagManager::countTagsByPlayer(UINT playerIndex, UINT flag_MAYBE) {
 	UINT cnt = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
@@ -315,7 +280,6 @@ UINT CSysTagManager::countTagsByPlayer(UINT playerIndex, UINT flag_MAYBE) {
 }
 
 // Address: 0x0003E870
-// Status: matching
 int CSysTagManager::getGraffitiWarsScore(UINT player) {
 	int score = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
@@ -327,8 +291,6 @@ int CSysTagManager::getGraffitiWarsScore(UINT player) {
 }
 
 // Address: 0x0003E8B0
-// Status: matching
-// The mark test matches getFinishedTagCount.
 BOOL CSysTagManager::allTagsFinished(BOOL bBackLayer) {
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3) {
@@ -349,7 +311,6 @@ BOOL CSysTagManager::allTagsFinished(BOOL bBackLayer) {
 }
 
 // Address: 0x0003E930
-// Status: matching
 void CSysTagManager::updateSaveDataTagState() {
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 		if (tag->stageID != -1 && tag->tagIndex != -1) {
@@ -360,22 +321,18 @@ void CSysTagManager::updateSaveDataTagState() {
 }
 
 // Address: 0x0003E9A0
-// Status: matching
 void CSysTagManager::resetSomeList() {
 	this->queryRoot = NULL;
 	this->queryPtr = &this->queryRoot;
 }
 
 // Address: 0x0003E9C0
-// Status: matching
-extern "C" int HostNetInEvent(void);   // port: host/online.cpp
+extern "C" int HostNetInEvent(void);   // host/online.cpp
 
 void CSysTagManager::calledDuringExec() {
 	for (TagQuery * query = this->queryRoot; query != NULL; query = query->next) {
-		// port: in a Tagger's Tag of the online world (Player/NetGhost.cpp) the tag on a player's back is
-		// the one a player is at, whatever tag of the stage they stand in as well. The first found was, which in the
-		// versus game's arenas is a back; in a stage of the story a wall's came first and hid it.
-		// And nobody in an event of that world sprays the stage's own meanwhile.
+		// Online, in a Tagger's Tag (Player/NetGhost.cpp), the tag on a player's back must win over a wall's tag at
+		// the same place. During any online event the stage's own tags can't be sprayed.
 		BOOL hit = FALSE, event = HostNetInEvent();
 		for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 			if (event && !tag->excludeFromTagProgress) continue;
@@ -401,7 +358,6 @@ void CSysTagManager::calledDuringExec() {
 }
 
 // Address: 0x0003EA80
-// Status: matching
 void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 	TagData * data = tag->data;
 	TransformVolume((D3DVECTOR *)&tag->volume, (D3DVECTOR *)&data->volume);
@@ -430,7 +386,6 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 }
 
 // Address: 0x0003F4E0
-// Status: matching
 Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) :
 	CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x84);
@@ -482,13 +437,7 @@ Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT s
 	this->effectHandle = -1;
 }
 
-// Address: 0x0003FEA0
-// Status: matching
-// Tag::`scalar_deleting_destructor', generated here with the vtable by the
-// constructor 0x0003F4E0.
-
 // Address: 0x0003F760
-// Status: matching
 Tag::~Tag() {
 	g_lpTagManager.RemoveTag(this->managerTagId);
 	if (this->effectHandle >= 0) {
@@ -500,16 +449,10 @@ Tag::~Tag() {
 }
 
 // Address: 0x0003FEC0
-// Status: matching
-// Case 1: the mask is written out twice (a mask variable reverses the operands
-// of the `and` and stops the hoisting of frontTagState), the test after the
-// search rereads tag->GMarkCnt (with the local bound VC7 threads the loop exit
-// past it), and each branch looks the tag up again (VC7 hoists the common
-// bucket load above the branch).
 void Tag::Exec0Default() {
 	TICK_EVERY(this);
-	// The marker's animation and the fades move every tick; what the tag manager is told, and what is read of the
-	// marks' states, is the 60 Hz frame's.
+	// The marker's animation and the fades move every tick. Tag manager updates and mark states are read on the 60 Hz
+	// frame.
 	addModOrClamp((Motion *)this->miscFile7, &this->miscFile7Frame, 0.5f * g_step, 0);
 	switch (this->mode) {
 	case 0:
@@ -523,8 +466,8 @@ void Tag::Exec0Default() {
 		UINT i;
 		CSysTagManagerChild * other;
 		if (g_frame) {
-			// port: in an online game a mark another player sprayed is there to spray over, as an empty one is
-			// (not a save point's tag, type 5: NetGraffiti.cpp leaves those each player's own)
+			// Online, marks other players sprayed can be sprayed over like empty ones, except on save points (type
+			// 5), which are each player's own (NetGraffiti.cpp)
 			BOOL shared = NetGraffitiShared() && this->mssnDatData1->type != 5;
 			for (i = 0; i < total; i++) {
 				if ((tag->frontTagState & (7 << i * 3)) == (7 << i * 3)) {
@@ -545,7 +488,7 @@ void Tag::Exec0Default() {
 					other->active = 0;
 				}
 			}
-			// port: a player in an event of the online world has none of the stage's tags to spray, nor their markers
+			// players in an online event can't spray the stage's tags and don't see their markers
 			if (HostNetInEvent() && (other = g_lpTagManager.FindTag(this->managerTagId)) != NULL) other->active = 0;
 		}
 		for (i = 0; i < tag->GMarkCnt; i++) {
@@ -620,7 +563,6 @@ void Tag::Exec0Default() {
 }
 
 // Address: 0x000402C0
-// Status: matching
 void Tag::DrawListDefault(unsigned phase) {
 	if (g_stageRegions.IsRegionMarked(this->regionHandle) != 0) {
 		if (phase == 0) {
@@ -631,7 +573,6 @@ void Tag::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x00040300
-// Status: matching
 void Tag::DrawListEvent(unsigned phase) {
 	if (g_stageRegions.IsRegionMarked(this->regionHandle) != 0) {
 		this->DrawPaint(phase);
@@ -639,7 +580,6 @@ void Tag::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x0003EBC0
-// Status: matching
 void Tag::RegisterView() {
 	UINT count = this->viewCount;
 	UINT i = 0;
@@ -674,10 +614,7 @@ void Tag::RegisterView() {
 }
 
 // Address: 0x0003F7F0
-// Status: matching
-// The second loop removes the inactive views. It indexes views[kept] and
-// views[k]: VC7 strength-reduces both to the original's pointers (a view
-// pointer of our own walks them in other registers).
+// Updates the camera views, then removes the inactive ones
 void Tag::UpdateViews() {
 	UINT kept = 0;
 	UINT i;
@@ -724,16 +661,8 @@ void Tag::UpdateViews() {
 }
 
 // Address: 0x0003F9E0
-// Status: matching
-// Draws the paint on the tag (phase 6): first the mission data record with
-// the state of every mark, then the model of the tag for the marks of every
-// camera view.
-// The second lookup is CSysTagManager::IsTagActive expanded in place, as in
-// UpdateViews. The temporary `level` changes no code of its own, but VC7
-// numbers it with its own temporaries, and without it the address of the mark
-// source in the fade loop comes out as [index + base] instead of the
-// original's [base + index] (`[ecx + edi + 0x90]`; docs/compiler.md,
-// commutative operand order (4)).
+// Draws the tag's paint (phase 6): writes every mark's state to the mission data record, then draws the tag's model
+// for the marks of every camera view
 void Tag::DrawPaint(UINT phase) {
 	if (phase != 6) {
 		return;
@@ -741,10 +670,9 @@ void Tag::DrawPaint(UINT phase) {
 	CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->managerTagId);
 	if (tag != NULL) {
 		if ((tag->frontTagState != -1 || tag->backTagState != -1) && this->mssnDatData2 != NULL && this->mssnDatData1 != NULL) {
-			// port: the marks other players of an online game sprayed are drawn from the textures that hold those
-			// players' graffiti (Graffiti/NetGraffiti.cpp), each texture's marks in a draw of their own with the
-			// others' paint hidden as an empty mark's is. The game's own texture is drawn first, with the paint
-			// underneath (the back state).
+			// Other online players' marks are drawn from their own textures (Graffiti/NetGraffiti.cpp), one draw per
+			// texture with all other marks hidden. The game's own texture goes first, with the paint underneath (the
+			// back state).
 			UINT ownKey = this->texture.key;
 			UINT otherKey[11];
 			UINT otherPart[11];
@@ -754,7 +682,7 @@ void Tag::DrawPaint(UINT phase) {
 				float level;
 				UINT state = (tag->frontTagState >> i * 3) & 7;
 				otherKey[i] = 0;
-				// port: online a wall nobody of the world sprayed is bare, whatever the story's mission painted on it
+				// online, a wall nobody sprayed is bare, whatever the story's mission painted on it
 				BOOL bare = this->mssnDatData1->type < 5 && NetGraffitiBare(key, i);
 				if (state == 7 || (bare && state != 0)) {
 					this->mssnDatData2->pos[i][1] = 0.0f;
@@ -858,7 +786,6 @@ void Tag::DrawPaint(UINT phase) {
 }
 
 // Address: 0x00040330
-// Status: matching
 TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->missionID = mssnID;
@@ -904,13 +831,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 	}
 }
 
-// Address: 0x0003FE00
-// Status: matching
-// TagList::`scalar_deleting_destructor', generated here with the vtable by the
-// constructor 0x00040330.
-
 // Address: 0x0003ED40
-// Status: matching
 TagList::~TagList() {
 	if (this->tags != NULL) {
 		delete this->tags;
@@ -918,7 +839,6 @@ TagList::~TagList() {
 }
 
 // Address: 0x0003EDA0
-// Status: matching
 void TagList::setFieldForAllTags(UINT val) {
 	for (UINT i = 0; i < this->len; i++) {
 		if (this->tags[i].kind == 0) {
@@ -931,7 +851,6 @@ void TagList::setFieldForAllTags(UINT val) {
 }
 
 // Address: 0x0003FE20
-// Status: matching
 eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_GENERICMISSIONSTORAGE_MAYBE_MIN, eACTID_GENERICMISSIONSTORAGE_MAYBE_MAX);
 	new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagID_MAYBE, binData);
@@ -939,7 +858,6 @@ eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagID_MAYB
 }
 
 // Address: 0x0003EDF0
-// Status: matching
 void setFieldForAllTagsInList(eACTID TagListActID, UINT Value) {
 	TagList * list = (TagList *)g_lpActMan->GetAction(TagListActID);
 	if (list != NULL) {
@@ -948,7 +866,6 @@ void setFieldForAllTagsInList(eACTID TagListActID, UINT Value) {
 }
 
 // Address: 0x000404C0
-// Status: matching
 eACTID spawnTags(CMission * mssn, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_GENERICMISSIONSTORAGE_MAYBE_MIN, eACTID_GENERICMISSIONSTORAGE_MAYBE_MAX);
 	new TagList((CActBase *)mssn, ActID, eACTFLAG_NONE, mssnID, stageID, mssnBinTagList);
@@ -956,10 +873,6 @@ eACTID spawnTags(CMission * mssn, UINT mssnID, UINT stageID, OffCnt * mssnBinTag
 }
 
 // Address: 0x0018AD80
-// Status: matching
-// Symbol: _$E1
 // Address: 0x0018C9B0
-// Status: matching
-// Symbol: _$E2
 // Address: 0x002314B0
 CSysTagManager g_lpTagManager;

@@ -1,15 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/CScoreCounter.cpp
-Object 0x0010A390-0x0010ABCF: the action CScoreCounter (vtable 0x001D20A0, 16 slots; the
-exception handler 0x00189BC8 serves its constructor and its destructor).
-
-
-The counter shows seven digits of a number of the owner (CMissionWindow::GetPlayerWord(6)). When the number
-changes, the digits that differ roll up by 19 pixels in 20 steps: the old glyph leaves at the
-top and the new one comes in from below.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* Seven-digit score counter. When the score changes, the digits that differ roll up 19 pixels in 20 steps. */
 
 #include "CScoreCounter.hpp"
 #include "HudEdge.hpp"
@@ -17,10 +6,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x0010A390
-// Status: matching
-// Makes the counter for the given owner. Without a quad object (g_drawFactory refuses) the
-// action deletes itself. The label's corners are raw copies in the original's store order, each
-// sum before the copy of its result.
+// Deletes itself if g_drawFactory can't make a quad object
 CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -64,7 +50,6 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 }
 
 // Address: 0x0010A580
-// Status: matching
 CScoreCounter::~CScoreCounter() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -73,10 +58,8 @@ CScoreCounter::~CScoreCounter() {
 }
 
 // Address: 0x0010A5E0
-// Status: matching
-// Follows the number of the owner. State 0 makes the digits of it, 1 waits for a new number
-// (the digits that differ are kept in next, the equal ones are cleared) and 3 rolls them up for
-// 20 steps.
+// States: 0 set the digits, 1 wait for a new score (digits that differ go to next, the others are -1), 3 roll them up
+// for 20 frames
 void CScoreCounter::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (this->state) {
@@ -118,17 +101,9 @@ void CScoreCounter::Exec0Default() {
 	}
 }
 
-// 0x0010ABB0 is the scalar deleting destructor (slot 0), generated here.
-
 // Address: 0x0010A750
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the seven digits as glyph quads (the owner must show the counter:
-// bit 0x40000000 of its word at 0x16AC) and the label, in the viewport of the owner's player; a
-// digit that rolls is drawn twice, the old glyph leaving at the top and the new one coming in
-// from below. Passes 2 and 7 sort the action in front.
-// Each quad is written out whole in vertex order, as in the other counters, the first x copy
-// included in both arms: the compiler hoists that copy between the compare and the jump after
-// registers are given, so the else arm reloads x where the first arm still holds it.
+// Draws the digits and the label in the player's viewport, while the owner's partFlags has bit 30. A rolling digit is
+// drawn twice, the old one leaving at the top.
 void CScoreCounter::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (phase) {
@@ -226,10 +201,6 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
-
-// Address: 0x0010ABB0
-// Status: matching
-// CScoreCounter::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220C80
 float g_digitPositions[7][2] = { { 51.0f, 42.0f }, { 67.0f, 42.0f }, { 83.0f, 42.0f }, { 99.0f, 42.0f }, { 115.0f, 42.0f }, { 131.0f, 42.0f }, { 147.0f, 42.0f } };

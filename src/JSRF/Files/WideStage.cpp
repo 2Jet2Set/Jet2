@@ -1,4 +1,3 @@
-/* Port: the loaders of the collision tree, the tag record and the rail record (WideStage.hpp). */
 #include <string.h>
 #include "WideStage.hpp"
 #include "FileTypeReaders.hpp"
@@ -16,8 +15,7 @@ static int IndexOf(const UINT * table, UINT count, UINT off) {
 	return -1;
 }
 
-// The index of a record at this offset in the table, added when it is new: -1 when there is no room for another
-// (more records than the block could hold) or the offset is not a word's
+// Index of the record at this offset, added if new. -1 if the table is full or the offset isn't a multiple of 4.
 static int FindOrAdd(UINT * table, UINT & count, UINT capacity, UINT off) {
 	int i = IndexOf(table, count, off);
 	if (i >= 0) return i;
@@ -31,8 +29,7 @@ void FreeBuiltRecord(void * record) {
 }
 
 
-// The nodes and parts of the tree, one allocation: the nodes (the root first), then the parts. The tables of the
-// offsets of the nodes and parts found give each record its index, which is where it is built.
+// One allocation: the nodes, root first, then the parts. The offset tables give each record its index.
 CollisionTreeNode * LoadCollisionTree(void * block, UINT size) {
 	BYTE * base = (BYTE *)block;
 	if (base == NULL || size < sizeof(CollisionTreeNodeDisc)) return NULL;

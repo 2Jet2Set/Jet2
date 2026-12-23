@@ -1,9 +1,8 @@
-/* x64 versions of the functions of Jet2's MUSASHI/ShadowVolumes.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/ShadowVolumes.cpp */
 #include <intrin.h>
-#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
+#include "piii.h"
 
-// The two triangles that join the edge (a, b) to the same edge on the vertices behind it (index + 1), as the
-// original writes them: the words a | b << 16 and that plus one, then rotated and plus one.
+// The two triangles between edge (a, b) and the same edge on the extruded vertices (index + 1)
 static inline WORD * WriteEdge(WORD * out, DWORD edge) {
 	DWORD * d = (DWORD *)out;
 	d[0] = edge;
@@ -15,8 +14,8 @@ static inline WORD * WriteEdge(WORD * out, DWORD edge) {
 }
 
 // Address: 0x0015AAC0
-// Adds the light vector g_lightVector to `stride / 2` vectors of `source` and writes them to every
-// second vector of `dest` (starting with the second).
+// Adds g_lightVector to `stride / 2` vectors and writes them to every second vector of `dest`, starting with the
+// second
 void __fastcall ExtrudeVertices(float * dest, const float * source, int stride) {
 	__m128 light = _mm_loadu_ps(g_lightVector);
 	int count = stride >> 1;
@@ -29,8 +28,7 @@ void __fastcall ExtrudeVertices(float * dest, const float * source, int stride) 
 }
 
 // Address: 0x0015AAF0
-// Sets the facing mark of each triangle: the dot product of its normal with the light vector
-// g_lightVector is positive (0) or not (-1).
+// Sets each triangle's facing: 0 if its normal points along g_lightVector, else -1
 void __fastcall MarkFacingTriangles(ShadowTriangle * triangles, UINT count) {
 	float lx = g_lightVector[0], ly = g_lightVector[1], lz = g_lightVector[2];
 	do {
@@ -41,9 +39,8 @@ void __fastcall MarkFacingTriangles(ShadowTriangle * triangles, UINT count) {
 }
 
 // Address: 0x0015AB50
-// Writes the side faces of the shadow volume: for each triangle that does not face the light
-// (facing is 0) and each of its edges whose neighbouring triangle does, two triangles that join
-// the edge to the same edge on the vertices behind it (index + 1). Returns the number of triangles.
+// Writes the volume's sides: two triangles for each edge between a triangle facing away from the light and one facing
+// it. Returns the triangle count.
 int __fastcall WriteSideFaces(WORD * out, const ShadowTriangle * t, UINT count) {
 	const ShadowTriangle * all = t;
 	int written = 0;
@@ -68,9 +65,8 @@ int __fastcall WriteSideFaces(WORD * out, const ShadowTriangle * t, UINT count) 
 }
 
 // Address: 0x0015ABF0
-// Writes the triangles that close one end of the volume: starting from the edge (a, b) at the
-// start of `edges` (records of six words from WriteSideFaces) it follows the edges that continue
-// from b to their end and emits the triangle (a, c, b) for each. Returns the number of triangles.
+// Closes one end of the volume with a triangle fan around the edge loop in `edges` (six-word records from
+// WriteSideFaces). Returns the triangle count.
 int __fastcall WriteCap(WORD * out, const WORD * edges) {
 	WORD a = edges[0];
 	WORD b = edges[1];
@@ -94,8 +90,7 @@ int __fastcall WriteCap(WORD * out, const WORD * edges) {
 }
 
 // Address: 0x0015AC40
-// Transforms `vector` by the 3x3 of `matrix`, scales the result to `length` (reciprocal estimate
-// of its squared norm) and stores it in the light vector g_lightVector.
+// Sets g_lightVector to `vector` times the 3x3 of `matrix`, scaled to `length`
 void __fastcall SetLightVector(const float * vector, const float * matrix, float length) {
 	float x = matrix[0] * vector[0] + matrix[1] * vector[1] + matrix[2] * vector[2];
 	float y = matrix[4] * vector[0] + matrix[5] * vector[1] + matrix[6] * vector[2];

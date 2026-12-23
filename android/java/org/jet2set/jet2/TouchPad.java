@@ -11,27 +11,25 @@ import android.view.MotionEvent;
 import android.view.View;
 import org.libsdl.app.SDLActivity;
 
-// The touch controls: the game's pad drawn over the picture, laid out for how the game is played. The left thumb steers and
-// does nothing else: the left half's free space is the left stick, which begins where the finger lands. Everything done
-// while skating is under the right thumb, in a fan about Jump in the corner: Boost, the two tricks, Spray, the shuffle
-// (the left stick's click, which a thumb on the stick could not hold) and the camera's centre. The right half's free
-// space is the right stick, moved by as much as the finger moves. What play seldom asks for is along the top: the D-pad
-// (the menus', and down joins a race), the free camera, the HUD, the next song, Back, the chat and Start. They are shown
-// while no gamepad is plugged in, or since the screen was last touched, until the gamepad is used again (padUsed). Their
-// state goes to the game as a pad's (host/posix/pads.cpp).
+// The touch controls, drawn over the game. The free space on the left half is the left stick, which starts where the
+// finger lands. The free space on the right half is the right stick, moved by as much as the finger moves. Shuffle is
+// a button because a thumb can't click the stick it's holding.
+//
+// They show while no gamepad is connected, or after a touch until the gamepad is used again (padUsed). Their state
+// goes to the game as a pad's (host/posix/pads.cpp).
 public class TouchPad extends View implements InputManager.InputDeviceListener {
-    // host/pads.h's numbers of the buttons
+    // button numbers from host/pads.h
     private static final int A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, BACK = 8, START = 9, L3 = 10, R3 = 11,
         UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15, CHAT = 16;
     private static final int PAD = -1, MOVE = -2, LOOK = -3, NONE = -4;
 
     static native void nativeTouch(int buttons, int lx, int ly, int rx, int ry);
-    static native void nativeDrag(float down);   // of the screen's height: the chat's, while a line of it is typed
+    static native void nativeDrag(float down);   // in screen heights, for scrolling the chat while a line is typed
 
     private static class Button {
         final int id;
         final String label;
-        final float x, y, r;   // in units of the screen's height; x from the left, or from the right when negative
+        final float x, y, r;   // in screen heights; negative x is from the right
         final int colour;
 
         Button(int id, String label, float x, float y, float r, int colour) {
@@ -46,12 +44,12 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
 
     private static final int WHITE = 0xFFFFFF;
     private static final Button[] BUTTONS = {
-        // the right thumb's: the face buttons by the names the game's own hints have, the others by what they do
+        // right thumb: face buttons named as in the game's hints, the others by what they do
         new Button(A, "A", -0.17f, 0.80f, 0.105f, 0x7AD04A), new Button(B, "B", -0.115f, 0.56f, 0.080f, 0xE8503A),
         new Button(X, "X", -0.40f, 0.86f, 0.080f, 0x4A90E8), new Button(Y, "Y", -0.345f, 0.635f, 0.080f, 0xF2C230),
         new Button(RT, "SPRAY", -0.33f, 0.39f, 0.085f, WHITE), new Button(L3, "SHUFFLE", -0.56f, 0.70f, 0.080f, WHITE),
         new Button(LT, "CAM", -0.11f, 0.32f, 0.070f, WHITE),
-        // the top's: the free camera (white), the HUD (black) and the next song (host/input.cpp), then Back, the chat, Start
+        // along the top: free camera, HUD and next song (host/input.cpp), then Back, chat, Start
         new Button(LB, "FLY", 0.40f, 0.08f, 0.050f, WHITE), new Button(RB, "HUD", 0.54f, 0.08f, 0.050f, WHITE),
         new Button(R3, "SONG", 0.68f, 0.08f, 0.050f, WHITE),
         new Button(BACK, "BACK", -0.37f, 0.08f, 0.050f, WHITE), new Button(CHAT, "CHAT", -0.23f, 0.08f, 0.050f, WHITE),
@@ -61,11 +59,11 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final InputManager input;
-    private final int[] what = new int[64];   // by pointer id: the button (its number), PAD, MOVE, LOOK or NONE
+    private final int[] what = new int[64];   // by pointer id: a button's number, PAD, MOVE, LOOK or NONE
     private float moveX, moveY, moveToX, moveToY, lookX, lookY;
     private int padBits;
     private boolean moving, shown = true, chatDown, startHeld;
-    private boolean pad, always = true;   // a gamepad is connected; a touch brings the controls back all the same (jsrf.ini's touch)
+    private boolean pad, always = true;   // pad: a gamepad is connected; always: a touch still brings the controls back
 
     public TouchPad(Context context) {
         super(context);
@@ -74,14 +72,14 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         paint.setTypeface(Typeface.DEFAULT_BOLD);
         paint.setTextAlign(Paint.Align.CENTER);
         setFocusable(false);
-        // the launcher's Touch Controls: touch=0, and the controls stay away while a gamepad is connected
+        // touch=0: the controls stay hidden while a gamepad is connected
         java.io.File home = context.getExternalFilesDir(null);
         if (home == null) home = context.getFilesDir();
         try (java.io.BufferedReader ini = new java.io.BufferedReader(new java.io.FileReader(new java.io.File(home, "jsrf.ini")))) {
             for (String line; (line = ini.readLine()) != null;)
                 if (line.trim().equals("touch=0")) always = false;
         } catch (Exception e) {
-            // (no settings yet)
+            // no settings yet
         }
     }
 
@@ -113,7 +111,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         invalidate();
     }
 
-    // The gamepad was used (GameActivity): hide the controls again.
+    // Hides the controls again
     void padUsed() {
         if (!shown) return;
         shown = false;
@@ -144,7 +142,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         padBits = 0;
         if (Math.hypot(dx, dy) < 0.025f * h) return;
         double turn = Math.atan2(dy, dx) / (Math.PI / 4);
-        int eighth = (int) Math.round(turn) & 7;   // 0 right, clockwise
+        int eighth = (int) Math.round(turn) & 7;   // 0 is right, then clockwise
         if (eighth == 7 || eighth <= 1) padBits |= 1 << RIGHT;
         if (eighth >= 1 && eighth <= 3) padBits |= 1 << DOWN;
         if (eighth >= 3 && eighth <= 5) padBits |= 1 << LEFT;
@@ -160,7 +158,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
             if (id == CHAT) chat = true;
             else if (id >= 0) buttons |= 1 << id;
         }
-        if (chat != chatDown) {   // T on a keyboard: a line of chat, which brings the phone's keyboard up
+        if (chat != chatDown) {   // the chat button is T on a keyboard, which opens the phone's
             chatDown = chat;
             if (chat) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_T);
             else SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_T);
@@ -188,7 +186,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     }
 
     private final float[] lastX = new float[64], lastY = new float[64];
-    // the right stick is as far over as the finger is fast, and back when it rests
+    // follows the finger's speed, and centres when it rests
     private final Runnable rest = () -> {
         lookX = lookY = 0;
         send();
@@ -197,10 +195,10 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int source = event.getSource();
-        if ((source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) return false;   // (SDL's, for mouse look)
+        if ((source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) return false;   // SDL uses it for mouse look
         if (!shown) {
-            if (!always && pad) return true;   // (not the mouse's either)
-            shown = true;   // a pad is plugged in, and the screen is touched all the same
+            if (!always && pad) return true;   // used up, so it doesn't act as the mouse either
+            shown = true;   // touched while a gamepad is connected
             invalidate();
         }
         int index = event.getActionIndex(), id = event.getPointerId(index) & 63;
@@ -241,7 +239,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
                         removeCallbacks(rest);
                         postDelayed(rest, 50);
                     } else if (what[p] >= 0) {
-                        int now = find(x, y);   // a thumb slides from one button to the next
+                        int now = find(x, y);   // a thumb can slide from one button to the next
                         if (now >= 0 && now != CHAT && what[p] != CHAT) what[p] = now;
                     }
                     lastX[p] = x;

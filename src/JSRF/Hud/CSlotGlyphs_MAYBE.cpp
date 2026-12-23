@@ -1,27 +1,12 @@
-/* JSRF Decompilation: JSRF/Hud/CSlotGlyphs_MAYBE.cpp
-Object 0x00102920-0x0010303D: the action CSlotGlyphs_MAYBE (vtable 0x001D1E18, 16
-slots; the exception handler 0x001898D8 serves its constructor and its
-destructor).
-
-
-The two strips of four vertices are put at the place of the window of the
-player's camera layout (tables at 0x00220260 and 0x00220960); the constructor and
-Exec0Default compute the same corners.
-
-Not the disc's: the slot is the player's place in a race, and the disc's tables are of the versus game's four (a digit
-and its "st", "nd", "rd" or "th"). A race of the online world has up to 29 racers, whose places past the fourth read
-past the tables and drew whatever was there, the whole sheet over the place. Any place is drawn here: its last digit,
-the plate of its ending, and from the tenth its first digit in a third quad left of the other (the batch has room
-for three).
-*/
+/* A player's place in a race: a digit and its "st", "nd", "rd" or "th". Unlike the original, places past the fourth
+work too. From the tenth, a third quad left of the others shows the first digit (the batch has room for three). */
 
 #include "CSlotGlyphs_MAYBE.hpp"
 #include "HudEdge.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
 
-// The row of the digits' table for a place (the disc's own row for the versus game's places, the digit they are), of
-// the plates' and their offsets' (1 "st", 2 "nd", 3 "rd", 4 "th"), and the digit in front from the tenth place.
+// Table rows for a place. Plates and their offsets: 1 "st", 2 "nd", 3 "rd", 4 "th".
 static int Place(int slot) { return slot < 0 ? 0 : slot > 99 ? 99 : slot; }
 static int Digit(int slot) { return Place(slot) % 10; }
 static int Plate(int slot) {
@@ -29,12 +14,10 @@ static int Plate(int slot) {
 	if (slot <= 4) return slot;
 	return slot % 10 >= 1 && slot % 10 <= 3 && slot / 10 != 1 ? slot % 10 : 4;
 }
-static const float TENS_LEFT = 20.0f;   // how far left of the last digit the first is
+static const float TENS_LEFT = 20.0f;   // offset of the first digit from the last
 
 // Address: 0x00102920
-// Status: matching
-// Makes the strips for the owner ownerId (a player object). Without a quad
-// object (g_drawFactory refuses) the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CSlotGlyphs_MAYBE::CSlotGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -77,7 +60,6 @@ CSlotGlyphs_MAYBE::CSlotGlyphs_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x00102B90
-// Status: matching
 CSlotGlyphs_MAYBE::~CSlotGlyphs_MAYBE() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -86,9 +68,7 @@ CSlotGlyphs_MAYBE::~CSlotGlyphs_MAYBE() {
 }
 
 // Address: 0x00102BF0
-// Status: matching
-// Follows the slot of the owner. Phase 0 and 1 put the strips at the place of the
-// window (as the constructor does), phase 3 deletes the action.
+// Phases: 0 and 1 place the quads, 2 is shown, 3 deletes the action
 void CSlotGlyphs_MAYBE::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	this->slot = owner->GetPlayerWord(8);
@@ -125,11 +105,7 @@ void CSlotGlyphs_MAYBE::Exec0Default() {
 }
 
 // Address: 0x00102DB0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the two strips as glyph quads (the owner must show the
-// window: bit 0x800000 of its word at 0x16AC) with the alpha as the top byte of
-// the colour; passes 2 and 7 sort the action in front. The coordinates of the second strip
-// come from the glyph table by the slot, as raw dword copies.
+// Draws the quads while the owner's partFlags has bit 23
 void CSlotGlyphs_MAYBE::DrawListDefault(unsigned phase) {
 	if (this->phase == 2) {
 		DWORD colour = this->alpha << 24 | 0xFFFFFF;
@@ -209,12 +185,6 @@ void CSlotGlyphs_MAYBE::DrawListDefault(unsigned phase) {
 	}
 }
 
-// 0x00103020 is the scalar deleting destructor (slot 0), generated here.
-
-// Address: 0x00103020
-// Status: matching
-// CSlotGlyphs_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x00220258
 float g_windowOriginX = 530.0f;
 
@@ -223,6 +193,5 @@ float g_windowOriginY = 152.0f;
 
 // Address: 0x00220260
 float g_cameraLayoutOffsets[20][3] = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 221.0f, 0.0f }, { 0.0f, 221.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -120.0f, 254.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -280.0f, 254.0f, 0.0f }, { 0.0f, 254.0f, 0.0f } };
-
 
 extern HudGlyph g_hudSlotGlyphs[11];

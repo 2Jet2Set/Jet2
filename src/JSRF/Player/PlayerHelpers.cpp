@@ -1,23 +1,6 @@
 // CompileFlags: /Ogityb2 /GF /GX /Gy
-// Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
-/* JSRF Decompilation: JSRF/Player/PlayerHelpers.cpp
-The object 0x0007E830-0x000850BC: the methods of CPlayer,
-geometry helpers used by the player code, and two small classes made by
-other objects (SprayTagTimer and CPlayerHolder).
-
-The object has 79 functions.
-
-Order. The file is written from the top down: CPlayer's constructor and
-destructor, the two Exec functions, the draw function, the path and contact
-functions, then the small members they use, then the two small classes. The
-destructor calls nothing and comes out first; everything else in front of
-the small members waits for them and follows the first pass in the order it
-is written in, headed by the scalar deleting destructor, which waits for the
-destructor from its place behind the constructor. The constructor and
-PlaceOnPath stand ahead of functions that are themselves waiting and come
-out last. Nine of the small members are inline: the functions in front
-expand them, and the object still holds each one for its callers elsewhere.
-*/
+/* CPlayer: construction, per-tick update, drawing, and path and contact geometry. Also SprayTagTimer and
+CPlayerHolder. */
 
 #include <string.h>
 #include "PlayerHelpers.hpp"
@@ -28,7 +11,7 @@ expand them, and the object still holds each one for its callers elsewhere.
 #include "PlayerTick.hpp"
 
 extern "C" int HostFreeLook(void);   // host/window.cpp
-BOOL NetGhostIs(const CPlayer * player);   // NetGhost.cpp: another player of a network game, shown by this one
+BOOL NetGhostIs(const CPlayer * player);   // NetGhost.cpp: whether this is the stand-in of another online player
 void NetGhostPose(CPlayer * player);
 void NetGhostMeet(CPlayer * player);
 void NetGhostNameplate(CPlayer * player);
@@ -38,15 +21,8 @@ extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-// Scales a vector in place. The scale expression is repeated per component;
-// VC7 computes it once and consumes it in the last multiply, which a float
-// local does not reproduce (PathPointIndex).
-// Graphics settings (GST_ values are eGRAPHICSSETTINGTYPE),
-// and the interpolation in place of v from the range of the first pair of a
-// group to the range of the second. GS_LERP is three statements, each stored
-// into v (DrawPlayer keeps the steps of the depth in the vector's z, and
-// pushes the argument of the second GS(n) before it spills GS(x)); one
-// expression keeps the steps in stack temporaries and spills GS(x) first.
+// Graphics settings (GST_ values are eGRAPHICSSETTINGTYPE). GS_LERP maps v in place from the range of settings n and
+// x to the range of nv and xv.
 #define GS(x) g_graphicsSettings.getGraphicsSetting((eGRAPHICSSETTINGTYPE)(x))
 #define GS_LERP(v, n, x, nv, xv) { v -= GS(n); v /= GS(x) - GS(n); v = v * (GS(xv) - GS(nv)) + GS(nv); }
 enum {
@@ -69,20 +45,14 @@ enum {
 typedef char CPlayerSizeCheck[sizeof(CPlayer) == 0x1178 ? 1 : -1];
 
 // Address: 0x00084200
-// Status: matching
-// The stamina is set from staminaMax after the other resets (the original's
-// mov edx, [eax]; mov eax, edx); the effect points of file 6 + 0x1328 are
-// 16-byte entries (indexed as D3DVECTOR4), and the effect parameters at
-// 0x1C/0x20 are floats (stored as immediates although ebx holds 0).
-// Built by the player state (CPlayerInput::CPlayerInput) from its
-// mission manager slot.
+// Built by CPlayerInput from its mission manager slot
 CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup * slot)
 	: CPlayerBase(lpParent, ActID, Flags) {
 	this->m_dwDrawChildMask = 4;
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x805040);
 	this->controllerIndex = slot->controllerIndex;
 	this->team = slot->team;
-	this->charID = slot->charId_MAYBE & 0xFFFF;   // (the files may be another player's own model: NetGhost.cpp)
+	this->charID = slot->charId_MAYBE & 0xFFFF;   // the files may be another player's own model (NetGhost.cpp)
 	this->cameraActID = slot->cameraActID;
 	this->params = &g_playerParams;
 
@@ -196,8 +166,8 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 		new PlayerCamera(this, this->cameraActID, eACTFLAG_CAMERA, slot);
 	}
 
-	// The tag on the player's back: one part whose shape is the two
-	// corners from the character file, each repeated three times
+	// The tag on the player's back: one part whose shape is two corners from the character file, each repeated three
+	// times
 	this->region = (UINT)-1;
 	this->hasBackTag = slot->hasBackTag;
 	if (this->hasBackTag != 0) {
@@ -269,8 +239,8 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	}
 	this->gStaminaMax_MAYBE = 1;
 
-	// Three effects: at a point of the character file, and at the middle of
-	// two pairs of points of it (scaled by half their distance)
+	// Three ribbons: at a point of the character file, and halfway between two pairs of its points, half as wide as
+	// the pair's distance
 	PlayerRibbonParam param;
 	AttachPoint * points = this->attachPoints;
 	memset(&param, 0, sizeof(param));
@@ -335,12 +305,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	TickRateConvert(*(const void * const *)this);
 }
 
-// Address: 0x00080320
-// Status: matching
-// CPlayer::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x0007E830
-// Status: matching
 CPlayer::~CPlayer() {
 	this->StopLoopSounds();
 	this->FreePoses();
@@ -375,8 +340,6 @@ CPlayer::~CPlayer() {
 	}
 }
 
-// Slots 12 and 15: not in this object's code; folded into the identical body
-// at 0x000B3DE0 (a virtual call of slot 3)
 inline void CPlayer::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -386,12 +349,6 @@ inline void CPlayer::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x00080340
-// Status: matching
-// Counts down the boost, follows portals (moving every stored position by the
-// portal's offset), updates the region members, the histories stickMagnitudeHistory and
-// stickAngleHistory, and the timers, and runs the exec function of the movement state.
-// The getParentAction tests are the bodies of StickMagnitude, StickAngle and
-// getInputMask_MAYBE, expanded here.
 void CPlayer::Exec0Default() {
 	CPlayerInput * state;
 	PlayerCamera * cam;
@@ -401,8 +358,7 @@ void CPlayer::Exec0Default() {
 		NetGhostMeet(this);
 		return;
 	}
-	// The bookkeeping counts in 60 Hz frames: the boost, the portals and regions (over the frame's whole move), the
-	// stick history and the timers. The state itself runs every tick, whatever the state.
+	// The boost, portals, regions, stick history and timers count in 60 Hz frames. The state itself runs every tick.
 	if (g_tick60) {
 		PlayerTickFrame();
 		if (this->movementStateInSomeRange()) {
@@ -566,13 +522,13 @@ void CPlayer::Exec0Default() {
 			this->itemDelay--;
 		}
 	} else {
-		// the stick as it is this tick
+		// the stick on this tick
 		this->stickMagnitudeHistory[0] = this->StickMagnitude();
 		this->stickAngleHistory[0] = this->StickAngle();
 	}
 	PlayerTickBegin();
 	PlayerTickOf(this)->tickFrom = this->position;
-	// the heavy hit leaves the correction of its fall for the next tick's move; no other state's reaches this tick
+	// only the heavy hit (10) leaves its fall correction for the next tick's move
 	if (this->movementState != 10) {
 		PlayerTickOf(this)->fallAdd = 0.0f;
 	}
@@ -609,11 +565,6 @@ void CPlayer::Exec0Default() {
 }
 
 // Address: 0x00080BD0
-// Status: matching
-// Runs the second exec function of the movement state, then the per-frame
-// bookkeeping: overlay flags, the three bone positions, region and race
-// path state, the talk event with a talk character, the cop hold damage,
-// the ball, the action counters, the timers and the ball and item effects.
 void CPlayer::Exec1Default() {
 	PlayerCamera * cam;
 	CRibbonTrail * effect;
@@ -621,7 +572,7 @@ void CPlayer::Exec1Default() {
 		NetGhostPose(this);
 		return;
 	}
-	// The state, the pose and what follows the bones run every tick; the rest counts in 60 Hz frames
+	// The state, the pose and what follows the bones run every tick, the rest counts in 60 Hz frames
 	PlayerTickBegin();
 	this->grindBraking = 0;
 	this->onGround = 0;
@@ -896,7 +847,7 @@ void CPlayer::Exec1Default() {
 		this->throwCooldown--;
 	}
 
-	// The ball thrown or passed: released when its timer runs out
+	// The thrown or passed ball is released when its timer runs out
 	if (this->throwPending != 0) {
 		if (this->throwTimer > 0) {
 			this->throwTimer--;
@@ -997,34 +948,9 @@ opacity:
 }
 
 // Address: 0x00081860
-// Status: matching
-// Draws the player for draw phase 5 (the model with its parts, the owned
-// models, the ball and the shadow-like model of shadowModel), 13
-// (the three effects at bones of the model) and 15 and 16. The effect scale
-// in phase 5 interpolates three graphics settings by the camera distance, the
-// depth and the camera angle, each in place. pts holds the screen position,
-// its view space form and the camera points a (pts[2]) and b (pts[3]); b is
-// transformed without being set (as in the original).
-// The frame: screen, view, a and b are one array pts[4] and the two camera
-// directions d[2] (separate locals are placed differently whatever their
-// declaration order or scope). The view-space point of m_fZ is a block local
-// and the one of the depth a phase-5 local declared after dist: they share
-// one 16-byte slot below d (at function scope p cannot share it; one of them
-// is 16 bytes, here v; D3DVECTOR4 p or float[4] give the same frame; both 12
-// bytes leave the frame 4 short), and the later declaration puts v.z before
-// dist in the scale product. The
-// interpolations store each step into their variable (GS_LERP), so the
-// depth steps live in v.z as in the original. The inverse-translation
-// products are written parent[j] * t[i]: in the other order the operands of
-// every fmul swap (source order breaks the tie).
-// The first modelVisible block of phase 5 pops the matrix in both arms (VC7
-// merges the two calls). Written once after the if, the 1.0f and 1.75f of
-// that block are loaded at their first uses and 1.0f stays in esi through
-// the whole case, which spills the first blend and adds a frame slot; the
-// extra block before the merge gives the original's loads into esi and ebp
-// before the test, used only in that block (docs/compiler.md:
-// constant registers split by branch blocks). An if/else with the pop in
-// both arms of the second effect of phase 13 does the same.
+// Phase 5: the model with its parts, the owned models, the ball and shadowModel. Phase 13: three effects at bones.
+// Phases 15 and 16: the overlay model. pts has the screen position, its view-space form and the camera points a
+// (pts[2]) and b (pts[3]). b is transformed without being set, as in the original.
 void CPlayer::DrawPlayer(unsigned phase) {
 	if (this->invisible && (g_lpActMan->m_CurrentDrawActID != this->cameraActID
 		|| ((CPlayerInput *)this->getParentAction())->state == 4)) {
@@ -1320,23 +1246,20 @@ void CPlayer::DrawPlayer(unsigned phase) {
 }
 
 // Address: 0x00082770
-// Status: matching
-BOOL NetRaceWatching();   // port: Mission/NetRace.cpp
+BOOL NetRaceWatching();   // Mission/NetRace.cpp
 void CPlayer::DrawListDefault(unsigned phase) {
 	if (this->movementState != MOVESTATE_EVENT || NetGhostIs(this)) {
-		// port: a spectator of an event of the online world is not there to be seen, in their own game either
-		// port: other players are drawn with their own skin
+		// An event's spectator isn't drawn, not even in their own game. Other players are drawn with their own skin.
 		int ghost = NetGhostIndex(this);
 		if (ghost >= 0) HostSkinOwner(ghost);
 		if (ghost >= 0 || this->controllerIndex != 0 || !NetRaceWatching()) this->DrawPlayer(phase);
 		if (ghost >= 0) HostSkinOwner(-1);
-		if (phase == 5 && NetGhostIs(this)) NetGhostNameplate(this);   // port: the other player's name over them
+		if (phase == 5 && NetGhostIs(this)) NetGhostNameplate(this);   // the other player's name over them
 	}
-	if (phase == 5) NetGhostPlainModels(this);   // port: the other players shown as plain models
+	if (phase == 5) NetGhostPlainModels(this);   // other players without a slot
 }
 
 // Address: 0x00082790
-// Status: matching
 void CPlayer::DrawListEvent(unsigned phase) {
 	if (this->movementState == MOVESTATE_EVENT && !NetGhostIs(this)) {
 		this->DrawPlayer(phase);
@@ -1344,13 +1267,8 @@ void CPlayer::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x00084E80
-// Status: matching
-// The angles of w come from Pitch and Roll, expanded here:
-// written out (any spelling or cast of the sum) w.z is squared first or the
-// epilogue pops f before pop ebp.
-// Places the player on a path: moves (index, t) by pathStep, aims at the
-// point pathLookahead further on, sets the angles from that direction, and keeps
-// the offset of the interpolated point from base in drawOffset.
+// Moves (index, t) by pathStep, sets the angles towards the point pathLookahead further on, and keeps the point's
+// offset from base in drawOffset
 void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * points, int count, int index, float t, BOOL backwards) {
 	D3DVECTOR a;
 	D3DVECTOR w;
@@ -1396,10 +1314,8 @@ void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * poi
 }
 
 // Address: 0x000827B0
-// Status: matching
-// Turns the current matrix to face along dir: yaw and pitch of dir, or, when
-// dir is nearly vertical and altWhenVertical is set (or always with flipped), the yaw
-// of alt reversed. Returns whether alt was used.
+// Turns the current matrix to face along dir. Uses the yaw of alt reversed if flipped, or if dir is nearly vertical
+// and altWhenVertical is set. Returns whether alt was used.
 BOOL CPlayer::FaceAlong(D3DVECTOR * dir, D3DVECTOR * alt, BOOL flipped, BOOL altWhenVertical) {
 	D3DVECTOR n;
 	D3DVECTOR up;
@@ -1426,10 +1342,8 @@ BOOL CPlayer::FaceAlong(D3DVECTOR * dir, D3DVECTOR * alt, BOOL flipped, BOOL alt
 }
 
 // Address: 0x000828F0
-// Status: matching
-// Moves the position (*index, *t) on a path of count points by distance,
-// forward or backwards, stepping over points as needed, and writes the point
-// there to out.
+// Moves the position (*indexPtr, *tPtr) along a path of count points by distance, forward or backwards, and writes
+// the new point to out
 void CPlayer::MoveOnPath(D3DVECTOR * out, GrindPathNode * points, int count, int * indexPtr, float * tPtr, BOOL backwards, float distance) {
 	float t;
 	D3DVECTOR a;
@@ -1519,12 +1433,8 @@ void CPlayer::MoveOnPath(D3DVECTOR * out, GrindPathNode * points, int count, int
 }
 
 // Address: 0x00082CA0
-// Status: matching
-// The scale is a float local: written inside VSCALE, the lea of vSum's
-// argument is scheduled before the fsub.
-// The point at distance from from along the path, searching from index
-// forward or backwards; out is extended along the last segment when the
-// search does not leave the first segment.
+// The point at a distance from from along the path, searched from index forward or backwards. If the search stays in
+// the first segment, out is extended along it.
 void CPlayer::PathPointAt(D3DVECTOR * out, D3DVECTOR * from, GrindPathNode * points, int count, int index, float t, BOOL backwards, float distance) {
 	D3DVECTOR dir;
 	D3DVECTOR a;
@@ -1594,22 +1504,9 @@ void CPlayer::PathPointAt(D3DVECTOR * out, D3DVECTOR * from, GrindPathNode * poi
 }
 
 // Address: 0x00082FB0
-// Status: matching
-// Push-out vector of three contacts. Contacts with nearly parallel normals
-// (within 10 degrees) are reduced to two for PushOut2; if two contact
-// planes intersect, they are merged into one plane in contacts[1]; with three
-// planes nearly sharing a line (within 10 degrees) the pushes are summed; else
-// the corner of the three planes moved by their depths is used.
-// Every case is an early return with its own call. VC7 allocates registers
-// with the separate blocks (the call of the 1-2 parallel case puts &line01 of
-// the next test in eax) and only then merges identical tails: the 1-2
-// parallel call, and the 0-1 and 1-2 merges with their contacts[1] stores,
-// end in one copy of the last tail. An empty then-branch jumping to one final
-// call gives the original's layout but edx for &line01; `if (!c)` around the
-// rest also cross-jumps the first two early calls. vNorm is written in each
-// depth branch (VC7 hoists lea ecx, &plane.normal above the depth test and
-// merges the tails). The moved planes put their depth products in
-// parentheses as in PushOut2 (schedule).
+// Push-out vector of three contacts. Two normals within 10 degrees leave two contacts for PushOut2, and two parallel
+// planes are merged into contacts[1]. If the planes nearly share a line (within 10 degrees) the pushes are summed,
+// else it uses the corner of the planes moved by their depths.
 void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 	CollisionPlane plane;
 	float depth;
@@ -1754,8 +1651,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 	moved2.point.y -= (moved2.normal.y * contacts[2].depth);
 	moved2.point.z -= (moved2.normal.z * contacts[2].depth);
 	moved2.distance = vDot(&moved2.point, &moved2.normal);
-	// IntersectLinePlane reads the start and direction of the line and the
-	// plane's first 0x20 bytes, which these types share.
+	// these types share the start and direction of a line and the first 0x20 bytes of a plane
 	if (!IntersectLinePlane((float *)&p1, (float *)&line01, (float *)&contacts[2].plane)
 		|| !IntersectLinePlane((float *)&p2, (float *)&movedLine, (float *)&moved2)) {
 		DistanceBetweenLines((float *)&p1, (float *)&p2, (float *)&line01, (float *)&movedLine);
@@ -1766,7 +1662,6 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 }
 
 // Address: 0x000836A0
-// Status: matching
 BOOL CPlayer::IsOnHalfpipe() {
 	if (this->surfaceFlags & 0x80) {
 		if (this->angleFromUp < 0x1555 && this->IsTurnOverLimit()) {
@@ -1780,12 +1675,6 @@ BOOL CPlayer::IsOnHalfpipe() {
 }
 
 // Address: 0x000836F0
-// Status: matching
-// Quality: stand-in (the angles copied through pointer arithmetic across int members)
-// Resets the player's state and places it at the start given by member.
-// The angles are copied in a loop over the three ints (unrolled by the
-// compiler): as six assignments, lea edi, [esi+0xCA4] is scheduled six
-// instructions early.
 void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 	int i;
 	this->ClearOverlayState();
@@ -2104,12 +1993,6 @@ void CPlayer::ResetAtStart(SomePerPlayerObjMember * member, BOOL victoryDance) {
 }
 
 // Address: 0x00083F50
-// Status: matching
-// Quality: stand-in (the angles copied through pointer arithmetic across int members)
-// The some* angles are copied in a loop over the three ints (unrolled by the
-// compiler): written as three assignments, a struct copy or an inline helper,
-// pop edi is scheduled before the stores instead of after them.
-// Places the player at position with the rotation angles.
 void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float stickLean) {
 	this->speedForwards = speed;
 	this->someSpeed = 0.0f;
@@ -2129,16 +2012,13 @@ void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float sti
 }
 
 // Address: 0x0007EA00
-// Status: matching
 void CPlayer::Exec1Event() {
-	// A cutscene's character is posed every tick by the step of the tick: the pose the scene gives (SetEventPose, at
-	// the scene's own frame each time the scene runs) or the animation it asks for; the frame count is the 60 Hz frames'
+	// A cutscene's character is posed every tick, but its frame count is in 60 Hz frames
 	PlayerTickBegin();
 	if (this->movementState == MOVESTATE_EVENT && !NetGhostIs(this)) {
 		this->requestedAnimation = this->eventAnimation;
-		// UpdatePose takes the move from where the tick started (Exec0Default does not run in a scene). The scene may
-		// place the character once a 60 Hz frame or every tick: the move is taken over the whole frame, which is right
-		// for both, and every tick of the frame is given its share of it
+		// UpdatePose needs the move since the tick started. The scene may place the character every tick or once a
+		// frame, so take the move over the whole frame and give each tick its share.
 		PlayerTickState * tick = PlayerTickOf(this);
 		if (g_playerStep == 1.0f) {
 			tick->tickFrom = this->lastPosition;
@@ -2171,10 +2051,7 @@ void CPlayer::Exec1Event() {
 }
 
 // Address: 0x0007EA80
-// Status: matching
-// Sets the colour of every material of a model tree: the low 24 bits from
-// colour, the top byte kept from each material. this is passed on but not
-// used.
+// Sets the colour of every material of a model tree (the low 24 bits), keeping each material's top byte
 void CPlayer::SetModelColour(ModelNode * node, DWORD colour) {
 	for (; node != NULL; node = node->sibling) {
 		ModelMaterial * material = node->parts;
@@ -2189,9 +2066,7 @@ void CPlayer::SetModelColour(ModelNode * node, DWORD colour) {
 }
 
 // Address: 0x0007EB10
-// Status: matching
-// Hands the player's up direction and position to the mission manager child
-// 0xE8.
+// Passes the player's up direction and position to the mission manager child 0xE8
 void CPlayer::CreateUpEffect() {
 	float up[3];
 	D3DVECTOR dir;
@@ -2210,7 +2085,6 @@ void CPlayer::CreateUpEffect() {
 }
 
 // Address: 0x0007EB90
-// Status: matching
 void CPlayer::SetCameraFade_MAYBE(UINT colour, float step) {
 	PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 	if (cam != NULL) {
@@ -2219,28 +2093,23 @@ void CPlayer::SetCameraFade_MAYBE(UINT colour, float step) {
 }
 
 // Address: 0x0007EBB0
-// Status: matching
 UINT CPlayer::ParentNodeFlags() {
 	return ((CPlayerInput *)this->getParentAction())->nodeFlags;
 }
 
 // Address: 0x0007EBC0
-// Status: matching
-// Pitch of a direction.
 inline int CPlayer::Pitch(D3DVECTOR * v) {
 	return -ATan(-v->z, v->y);
 }
 
 // Address: 0x0007EBE0
-// Status: matching
 inline int CPlayer::Roll(D3DVECTOR * v) {
 	return ATan(-v->x, FSqrt(v->z * v->z + v->y * v->y));
 }
 
 // Address: 0x0007EC20
-// Status: matching
-// Slope angle of the plane with the normal at angle: intersects the vertical
-// line at (Sin(angle), 0, Cos(angle)) with the plane through the origin.
+// Slope of the plane with this normal at angle: intersects the vertical line at (Sin(angle), 0, Cos(angle)) with the
+// plane through the origin
 int CPlayer::SlopeAngle(int angle, D3DVECTOR * normal) {
 	D3DVECTOR hit;
 	CollisionPlane plane;
@@ -2264,15 +2133,12 @@ int CPlayer::SlopeAngle(int angle, D3DVECTOR * normal) {
 }
 
 // Address: 0x0007ECF0
-// Status: matching
 int CPlayer::AngleFromUp(D3DVECTOR * v) {
 	return ATan(FSqrt(v->z * v->z + v->x * v->x), v->y);
 }
 
 // Address: 0x0007ED30
-// Status: matching
-// Heading of the down direction of a rotation (X then Z); the Y angle when
-// that direction is vertical.
+// Heading of the down direction of a rotation (X then Z), or the Y angle if that direction is vertical
 int CPlayer::DownHeading(int * angles) {
 	float down[3];
 	float dir[3];
@@ -2292,10 +2158,8 @@ int CPlayer::DownHeading(int * angles) {
 }
 
 // Address: 0x0007EDC0
-// Status: matching
-// Point index of a path of count points; before the start and past the end
-// the path is extended by 100 per step along its first or last segment of at
-// least 0.1.
+// Point index of a path of count points. Past either end the path is extended by 100 per step along its first or last
+// segment of at least 0.1.
 void CPlayer::PathPointIndex(D3DVECTOR * out, GrindPathNode * points, int index, int count) {
 	D3DVECTOR d;
 	if (index < 0) {
@@ -2325,7 +2189,6 @@ void CPlayer::PathPointIndex(D3DVECTOR * out, GrindPathNode * points, int index,
 }
 
 // Address: 0x0007EF10
-// Status: matching
 void CPlayer::PathNormalIndex(D3DVECTOR * out, GrindPathNode * points, int index, int count) {
 	if (index < 0) {
 		*out = points[0].normal;
@@ -2337,21 +2200,18 @@ void CPlayer::PathNormalIndex(D3DVECTOR * out, GrindPathNode * points, int index
 }
 
 // Address: 0x0007EF60
-// Status: matching
 inline int CPlayer::Yaw(D3DVECTOR * v) {
 	return ATan(v->x, v->z);
 }
 
 // Address: 0x0007EF80
-// Status: matching
 inline int CPlayer::Elevation(D3DVECTOR * v) {
 	return ATan(v->y, FSqrt(v->z * v->z + v->x * v->x));
 }
 
 // Address: 0x0007EFC0
-// Status: matching
-// Heading from the point of the plane to its projection of the point one unit
-// ahead of the origin along the player's heading.
+// Heading on the plane: from its point to the projection of the point one unit ahead of the origin along the player's
+// heading
 int CPlayer::HeadingOnPlane(CollisionPlane * plane) {
 	D3DVECTOR p;
 	D3DVECTOR out;
@@ -2363,9 +2223,7 @@ int CPlayer::HeadingOnPlane(CollisionPlane * plane) {
 }
 
 // Address: 0x0007F030
-// Status: matching
-// Whether two planes are nearly parallel and one of three points lies within
-// 0.1 of the first.
+// Whether two planes are nearly parallel and one of three points is within 0.1 of the first
 BOOL CPlayer::IsSamePlane(CollisionPlane * a, CollisionPlane * b, D3DVECTOR * points) {
 	if (vDot(&a->normal, &b->normal) < 0.985f) {
 		return FALSE;
@@ -2379,8 +2237,7 @@ BOOL CPlayer::IsSamePlane(CollisionPlane * a, CollisionPlane * b, D3DVECTOR * po
 }
 
 // Address: 0x0007F0A0
-// Status: matching
-// Whether no point lies more than 0.01 in front of the plane.
+// Whether no point is more than 0.01 in front of the plane
 BOOL CPlayer::AllBehindPlane(CollisionPlane * plane, D3DVECTOR * points, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		D3DVECTOR d;
@@ -2393,7 +2250,6 @@ BOOL CPlayer::AllBehindPlane(CollisionPlane * plane, D3DVECTOR * points, UINT co
 }
 
 // Address: 0x0007F110
-// Status: matching
 void CPlayer::ContactPush(D3DVECTOR * out, CollisionContact * contact) {
 	out->x = contact->plane.normal.x * contact->depth;
 	out->y = contact->plane.normal.y * contact->depth;
@@ -2401,14 +2257,8 @@ void CPlayer::ContactPush(D3DVECTOR * out, CollisionContact * contact) {
 }
 
 // Address: 0x0007F140
-// Status: matching
-// The depth products in parentheses give the original's schedule: push ebp
-// and the vDot argument leas of each moved plane go into the x component.
-// Without them VC7 issues the x component without filling and they land one
-// component later (family 6, product casts). Same in PushOut3.
-// Push-out vector of two contacts: half the sum of their pushes when the
-// normals are within 30 degrees, else from the intersection of the two
-// contact planes moved by their depths.
+// Push-out vector of two contacts: half the sum of their pushes if the normals are within 30 degrees, else from the
+// intersection of the two planes moved by their depths
 void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 	if (FAbs(vDot(&contacts[0].plane.normal, &contacts[1].plane.normal)) > 0.866f
 		&& contacts[0].depth != 0.0f && contacts[1].depth != 0.0f) {
@@ -2442,16 +2292,7 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 }
 
 // Address: 0x0007F340
-// Status: matching
-// The if/else with the zero case last gives the original's test (jbe) and
-// frame. The sum is cleared with vZero (the original stores edx, the zero of
-// the count test, and loads sum.y back onto the FPU; float zeros or memset
-// give fld 0.0 or a second zero register), and copied to out per
-// component (sum.x and sum.y stay on the FPU). The y product in parentheses
-// makes the remainder loop load depth before normal.y as
-// the original does: VC7 orders commutative operands by tree weight, not by
-// source order (docs/compiler.md, commutative operand order).
-// Sum of the pushes (normal times depth) of count contacts.
+// Sum of the pushes (normal times depth) of count contacts
 void CPlayer::SumPushes(D3DVECTOR * out, CollisionContact * contacts, UINT count) {
 	if (count > 0) {
 		D3DVECTOR sum;
@@ -2472,7 +2313,6 @@ void CPlayer::SumPushes(D3DVECTOR * out, CollisionContact * contacts, UINT count
 }
 
 // Address: 0x0007F4E0
-// Status: matching
 BOOL CPlayer::MoveStateInSomeRange() {
 	if (this->movementState >= 24 && this->movementState <= 25) {
 		return TRUE;
@@ -2481,7 +2321,6 @@ BOOL CPlayer::MoveStateInSomeRange() {
 }
 
 // Address: 0x0007F500
-// Status: matching
 inline BOOL CPlayer::movementStateInSomeRange() {
 	if (this->movementState >= MOVESTATE_VICTORY && this->movementState <= MOVESTATE_UNKNOWN) {
 		return FALSE;
@@ -2490,7 +2329,6 @@ inline BOOL CPlayer::movementStateInSomeRange() {
 }
 
 // Address: 0x0007F520
-// Status: matching
 BOOL CPlayer::StateInSomeRange() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (state->state >= 3 && state->state <= 5) {
@@ -2500,7 +2338,6 @@ BOOL CPlayer::StateInSomeRange() {
 }
 
 // Address: 0x0007F540
-// Status: matching
 BOOL CPlayer::HasControllerInRange() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (state->state >= 3 && state->state <= 5 && state->controller != -1) {
@@ -2510,22 +2347,18 @@ BOOL CPlayer::HasControllerInRange() {
 }
 
 // Address: 0x0007F570
-// Status: matching
 BOOL CPlayer::parentStateIsFour() {
 	return ((CPlayerInput *)this->getParentAction())->state == 4;
 }
 
 // Address: 0x0007F590
-// Status: matching
 BOOL CPlayer::ParentStateIsThree() {
 	return ((CPlayerInput *)this->getParentAction())->state == 3;
 }
 
 // Address: 0x0007F5B0
-// Status: matching
-// Direction class of target as seen from the player at from: 3 or 7 (behind
-// or ahead) when moving faster than 1.3888888, else 4 or 5 (side) or 6 or 2
-// (front or back) by the larger component in the player's frame.
+// Direction class of target seen from the player at from. Above speed 1.3888888: 3 behind, 7 ahead. Else by the
+// larger component in the player's frame: 4 or 5 to the side, 6 in front, 2 behind.
 int CPlayer::DirectionClass(D3DVECTOR * from, D3DVECTOR * target) {
 	D3DVECTOR local;
 	float forward[3];
@@ -2562,7 +2395,6 @@ int CPlayer::DirectionClass(D3DVECTOR * from, D3DVECTOR * target) {
 }
 
 // Address: 0x0007F6F0
-// Status: matching
 // DirectionClass with the player's heading and the pitch angleX.
 int CPlayer::TargetDirectionClass(D3DVECTOR * from, D3DVECTOR * target, int angleX) {
 	D3DVECTOR local;
@@ -2599,7 +2431,6 @@ int CPlayer::TargetDirectionClass(D3DVECTOR * from, D3DVECTOR * target, int angl
 }
 
 // Address: 0x0007F820
-// Status: matching
 inline float CPlayer::StickMagnitude() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (this->ramTimer <= 0 && this->tiredTimer <= 0) {
@@ -2609,7 +2440,6 @@ inline float CPlayer::StickMagnitude() {
 }
 
 // Address: 0x0007F850
-// Status: matching
 inline UINT CPlayer::StickAngle() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (this->ramTimer <= 0 && this->tiredTimer <= 0) {
@@ -2619,7 +2449,6 @@ inline UINT CPlayer::StickAngle() {
 }
 
 // Address: 0x0007F880
-// Status: matching
 inline UINT CPlayer::getInputMask_MAYBE() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	if (this->ramTimer <= 0 && this->tiredTimer <= 0) {
@@ -2629,9 +2458,8 @@ inline UINT CPlayer::getInputMask_MAYBE() {
 }
 
 // Address: 0x0007F8B0
-// Status: matching
-// Moves stickLean by 0.10040161 per call toward the stick direction (limit
-// at most 1), or back toward 0 when the stick is within 455 of the centre.
+// Moves stickLean by 0.10040161 per call toward the stick direction (up to limit, at most 1), or back toward 0 when
+// the stick is within 455 of the centre
 void CPlayer::SmoothStick(int stick, float limit) {
 	if (limit > 1.0f) {
 		limit = 1.0f;
@@ -2663,9 +2491,6 @@ void CPlayer::SmoothStick(int stick, float limit) {
 }
 
 // Address: 0x0007F9B0
-// Status: matching
-// The seed is advanced by a factor of 0x103; the result also mixes in the
-// bits of speedForwards and the frame counter.
 UINT CPlayer::playerRNG(UINT maxNonInclusive) {
 	UINT value = *(UINT *)&this->speedForwards + this->frameCounter + this->randomSeed;
 	this->randomSeed *= 0x103;
@@ -2673,7 +2498,6 @@ UINT CPlayer::playerRNG(UINT maxNonInclusive) {
 }
 
 // Address: 0x0007F9E0
-// Status: matching
 BOOL CPlayer::IsTurnOverLimit() {
 	if (this->hitRecoverFrames == 0 && this->stickMagnitudeHistory[0] > 0.0f) {
 		int d = ABS(AngleDiff(this->angleY, this->stickAngleHistory[0]));
@@ -2685,7 +2509,6 @@ BOOL CPlayer::IsTurnOverLimit() {
 }
 
 // Address: 0x0007FA70
-// Status: matching
 void CPlayer::setTwoArrayMembers() {
 	for (int i = 1; i < 18; i++) {
 		this->stickMagnitudeHistory[i] = this->stickMagnitudeHistory[0];
@@ -2694,7 +2517,6 @@ void CPlayer::setTwoArrayMembers() {
 }
 
 // Address: 0x0007FAA0
-// Status: matching
 BOOL CPlayer::IsActionButtonHeld_MAYBE() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
 	UINT mask;
@@ -2713,7 +2535,6 @@ BOOL CPlayer::IsActionButtonHeld_MAYBE() {
 }
 
 // Address: 0x0007FAF0
-// Status: matching
 void CPlayer::UpdateStickReleased() {
 	if (this->stickMagnitudeHistory[0] == 0.0f) {
 		this->stickReleased = 1;
@@ -2721,7 +2542,6 @@ void CPlayer::UpdateStickReleased() {
 }
 
 // Address: 0x0007FB10
-// Status: matching
 BOOL CPlayer::IsStickRealigned_MAYBE() {
 	if (ABS(AngleDiff(this->angleY, this->stickAngleHistory[0])) < 0x2AAA && this->stickReleased != 0) {
 		return TRUE;
@@ -2730,7 +2550,6 @@ BOOL CPlayer::IsStickRealigned_MAYBE() {
 }
 
 // Address: 0x0007FB80
-// Status: matching
 BOOL CPlayer::LeanToStick() {
 	BOOL result = FALSE;
 	int d = AngleDiff(this->angleY, this->stickAngleHistory[0]);
@@ -2752,7 +2571,6 @@ BOOL CPlayer::LeanToStick() {
 }
 
 // Address: 0x0007FC60
-// Status: matching
 void CPlayer::subtractCans(UINT count) {
 	this->cans -= count;
 	if (this->cans < 0) {
@@ -2761,7 +2579,6 @@ void CPlayer::subtractCans(UINT count) {
 }
 
 // Address: 0x0007FC90
-// Status: matching
 BOOL CPlayer::cansGreaterOrEqual(int n) {
 	if (((CPlayerInput *)this->getParentAction())->state == 4) {
 		return TRUE;
@@ -2770,7 +2587,6 @@ BOOL CPlayer::cansGreaterOrEqual(int n) {
 }
 
 // Address: 0x0007FCC0
-// Status: matching
 // Number of set entries of holdSlots[3].
 inline int CPlayer::CountSetEntries() {
 	int n = 0;
@@ -2787,7 +2603,6 @@ inline int CPlayer::CountSetEntries() {
 }
 
 // Address: 0x0007FCF0
-// Status: matching
 void CPlayer::restoreStats(BOOL defaultStats) {
 	if (defaultStats) {
 		this->stats = &defaultStats_MAYBE;
@@ -2797,7 +2612,6 @@ void CPlayer::restoreStats(BOOL defaultStats) {
 }
 
 // Address: 0x0007FD20
-// Status: matching
 void CPlayer::ClearOverlayState() {
 	PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 	if (this->tagOverlayShown != 0) {
@@ -2815,7 +2629,6 @@ void CPlayer::ClearOverlayState() {
 }
 
 // Address: 0x0007FDA0
-// Status: matching
 void CPlayer::resetActionCounters() {
 	this->jumpCountDelay = 0;
 	this->jumpCount = 0;
@@ -2853,10 +2666,8 @@ void CPlayer::resetActionCounters() {
 }
 
 // Address: 0x0007FE70
-// Status: matching
-// Sets the cans, the stamina in percent of the maximum and the held item
-// (0 clears it); a negative value leaves a quantity unchanged. Full stamina
-// also clears the saved stamina of all 32 players.
+// Sets the cans, the stamina in percent of the maximum and the held item (0 clears it). Negative values leave a
+// quantity unchanged. Full stamina also clears the saved stamina of all 32 players.
 void CPlayer::setQuantities(int cans, int staminaPercent, int item) {
 	if (cans >= 0) {
 		this->cans = cans;
@@ -2886,7 +2697,6 @@ void CPlayer::setQuantities(int cans, int staminaPercent, int item) {
 }
 
 // Address: 0x0007FF30
-// Status: matching
 void CPlayer::SaveStart() {
 	this->startPosition = this->position;
 	this->startAngles[0] = this->angleX;
@@ -2896,14 +2706,12 @@ void CPlayer::SaveStart() {
 }
 
 // Address: 0x0007FF90
-// Status: matching
 void CPlayer::EnterEvent() {
 	this->movementState = MOVESTATE_EVENT;
 	this->currentAnimation = 0;
 }
 
 // Address: 0x0007FFB0
-// Status: matching
 void CPlayer::SetEventPose(Motion * pose, float blendSeconds, float frame) {
 	this->eventFrame = frame;
 	this->eventAnimation = 0xC3;
@@ -2917,13 +2725,11 @@ void CPlayer::SetEventPose(Motion * pose, float blendSeconds, float frame) {
 }
 
 // Address: 0x00080010
-// Status: matching
 int CPlayer::HasAnimationFinished() {
 	return this->animationDone;
 }
 
 // Address: 0x00080020
-// Status: matching
 SprayTagTimer::SprayTagTimer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT tag, DWORD * values)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->tagId = tag;
@@ -2932,17 +2738,11 @@ SprayTagTimer::SprayTagTimer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->tagValue_MAYBE = values[1];
 }
 
-// Address: 0x00083FF0
-// Status: matching
-// SprayTagTimer::`scalar deleting destructor', generated with the vtable.
-
 // Address: 0x00080070
-// Status: matching
 SprayTagTimer::~SprayTagTimer() {
 }
 
 // Address: 0x00080080
-// Status: matching
 void SprayTagTimer::Exec0Default() {
 	if (--this->framesLeft == 0) {
 		CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->tagId);
@@ -2956,7 +2756,6 @@ void SprayTagTimer::Exec0Default() {
 }
 
 // Address: 0x00084010
-// Status: matching
 CPlayerHolder::CPlayerHolder(UINT charId, D3DVECTOR * position, int * angles, int unused) {
 	this->stateID = eACTID_NOTINDEXED;
 	this->record = (TalkCharRecord *)operator new(sizeof(TalkCharRecord));
@@ -2989,8 +2788,6 @@ CPlayerHolder::CPlayerHolder(UINT charId, D3DVECTOR * position, int * angles, in
 	}
 }
 
-// The scalar deleting destructor below expands this one. It is the first function compiled that stores the class's vtable,
-// which is why the vtable lies ahead of the constants of CPlayer::Exec1Default.
 CPlayerHolder::~CPlayerHolder() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3000,12 +2797,7 @@ CPlayerHolder::~CPlayerHolder() {
 	operator delete(this->record);
 }
 
-// Address: 0x00084160
-// Status: matching
-// CPlayerHolder::`scalar deleting destructor'.
-
 // Address: 0x000841C0
-// Status: matching
 void CPlayerHolder::PlacePlayerAt(D3DVECTOR * position, int * angles, float speed, float stickLean) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3017,7 +2809,6 @@ void CPlayerHolder::PlacePlayerAt(D3DVECTOR * position, int * angles, float spee
 }
 
 // Address: 0x000800D0
-// Status: matching
 void CPlayerHolder::PlayAnimation(int animation) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3030,7 +2821,6 @@ void CPlayerHolder::PlayAnimation(int animation) {
 }
 
 // Address: 0x00080110
-// Status: matching
 void CPlayerHolder::SetPose(Motion * pose, float blendSeconds, float frame) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3042,7 +2832,6 @@ void CPlayerHolder::SetPose(Motion * pose, float blendSeconds, float frame) {
 }
 
 // Address: 0x00080150
-// Status: matching
 void CPlayerHolder::SetPartModels(int model0, int model1, int model2) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3056,7 +2845,6 @@ void CPlayerHolder::SetPartModels(int model0, int model1, int model2) {
 }
 
 // Address: 0x000801A0
-// Status: matching
 void CPlayerHolder::SetReplacementModels(PlayerModel * model0, PlayerModel * model1, PlayerModel * model2) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3070,7 +2858,6 @@ void CPlayerHolder::SetReplacementModels(PlayerModel * model0, PlayerModel * mod
 }
 
 // Address: 0x000801F0
-// Status: matching
 int CPlayerHolder::IsAnimationDone() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
@@ -3083,7 +2870,6 @@ int CPlayerHolder::IsAnimationDone() {
 }
 
 // Address: 0x00080230
-// Status: matching
 // Rotation angles (X, Y, Z) of the current matrix.
 void MatrixAngles(int * angles) {
 	float up[3];

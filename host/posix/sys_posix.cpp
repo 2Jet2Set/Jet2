@@ -34,8 +34,6 @@ extern char ** environ;
 
 namespace sys {
 
-// ---- locks ----
-
 RecursiveLock::RecursiveLock() {
 	pthread_mutexattr_t attributes;
 	pthread_mutexattr_init(&attributes);
@@ -85,10 +83,10 @@ void Rest(uint64_t nanoseconds) {
 	while (nanosleep(&span, &span) && errno == EINTR) {}
 }
 
-// ---- threads: stopped by a signal, whose handler waits for the signal that lets them go on ----
+// Stops threads with a signal whose handler waits for the resume signal
 
 #ifdef __ANDROID__
-// (Android's runtime keeps SIGUSR1 for itself, blocked in every thread it starts; SIGRTMIN is past the C library's own)
+// Android's runtime blocks SIGUSR1 in every thread it starts. These are past the C library's own.
 #define SIGNAL_SUSPEND (SIGRTMIN + 6)
 #define SIGNAL_RESUME (SIGRTMIN + 7)
 #else
@@ -97,7 +95,7 @@ static const int SIGNAL_SUSPEND = SIGUSR1, SIGNAL_RESUME = SIGUSR2;
 static thread_local Stoppable * t_self;
 
 void Park(Stoppable * self) {
-	// the resuming signal is blocked but while it is waited for, so it is not lost between the test and the wait
+	// block the resume signal except while waiting, or it can be lost between the test and the wait
 	sigset_t resume, old, waiting;
 	sigemptyset(&resume);
 	sigaddset(&resume, SIGNAL_RESUME);
@@ -159,11 +157,9 @@ int Frames(Stoppable *, void **, int) { return 0; }
 
 void SoundThread() {
 #ifdef __APPLE__
-	pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);   // (the mix is late on an efficiency core under load)
+	pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);   // the mix is late on an efficiency core under load
 #endif
 }
-
-// ---- memory ----
 
 void * Map(size_t bytes) {
 	char * raw = (char *)mmap(nullptr, bytes + PIECE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
@@ -192,15 +188,13 @@ bool Mapped(const void * address) {
 #ifdef __APPLE__
 extern "C" const char s_imageFirst __asm("__mh_execute_header");
 #elif defined(__ANDROID__)
-extern "C" __attribute__((visibility("hidden"))) const char __ehdr_start;   // (the game is a library there)
+extern "C" __attribute__((visibility("hidden"))) const char __ehdr_start;
 #define s_imageFirst __ehdr_start
 #else
 extern "C" const char __executable_start;
 #define s_imageFirst __executable_start
 #endif
 constinit char * const image = (char *)&s_imageFirst;
-
-// ---- crashes ----
 
 static void (*s_report)(const Crash & crash);
 
@@ -218,7 +212,7 @@ std::string Place(void * address) {
 	return text;
 }
 
-// Then the system's own handling, which ends the program
+// Reports the crash, then lets the system end the program
 static void Fault(int signal, siginfo_t * info, void * context) {
 	static std::atomic<bool> once;
 	if (!once.exchange(true)) {
@@ -243,7 +237,7 @@ static void Fault(int signal, siginfo_t * info, void * context) {
 
 void OnCrash(void (*report)(const Crash & crash)) {
 	s_report = report;
-	static char stack[1 << 16];   // (a stack of its own: the fault may be the game's stack running out)
+	static char stack[1 << 16];   // in case the fault is a stack overflow
 	stack_t alternate = {};
 	alternate.ss_sp = stack;
 	alternate.ss_size = sizeof stack;
@@ -254,8 +248,6 @@ void OnCrash(void (*report)(const Crash & crash)) {
 	sigemptyset(&action.sa_mask);
 	for (int signal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT }) sigaction(signal, &action, nullptr);
 }
-
-// ---- the program and others ----
 
 void Start() {}
 
@@ -273,14 +265,14 @@ std::string Executable() {
 	return path;
 }
 
-bool FirstCopy(const char * name) {   // a lock on a file of the user's, held while the program runs
+bool FirstCopy(const char * name) {   // holds a file lock while running
 	std::string lock = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp/") + "/" + name + ".lock";
 	int fd = open(lock.c_str(), O_RDWR | O_CREAT, 0600);
 	return fd < 0 || !flock(fd, LOCK_EX | LOCK_NB);
 }
 
 bool StartAgain() {
-	// The new process is left the three standard files and nothing else this one has open
+	// close all but the three standard files in the new process
 	std::string exe = Executable(), folder = exe.substr(0, exe.find_last_of('/'));
 	long files = sysconf(_SC_OPEN_MAX);
 	for (int file = 3; file < (files > 0 && files < 65536 ? files : 65536); file++) {
@@ -344,7 +336,7 @@ Machine ThisMachine() {
 	sysctlbyname("hw.memsize", &memory, &size, nullptr, 0);
 	machine.memory = memory / 1073741824.0;
 #else
-	// (an Intel's or AMD's name; an ARM's chip, where its kernel says it)
+	// an Intel or AMD name, or an ARM chip where the kernel gives it
 	if (FILE * info = fopen("/proc/cpuinfo", "r")) {
 		while (fgets(line, sizeof line, info)) {
 			const char * colon = strchr(line, ':');
@@ -369,8 +361,6 @@ void WindowToBack(void * (*property)(const char * name)) {
 #endif
 }
 
-// ---- Discord ----
-
 static int s_discord = -1;
 bool DiscordIsOpen() { return s_discord >= 0; }
 void DiscordClose() {
@@ -378,7 +368,7 @@ void DiscordClose() {
 	s_discord = -1;
 }
 bool DiscordOpen() {
-	// the temporary folder as Discord finds it, and on Linux where a Flatpak's or a Snap's Discord has it
+	// where Discord looks for a temporary folder, then Flatpak's and Snap's folders
 	const char * folder = nullptr;
 	for (const char * name : { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" })
 		if (!folder || !folder[0]) folder = getenv(name);

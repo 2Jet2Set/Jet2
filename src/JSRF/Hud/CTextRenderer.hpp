@@ -1,21 +1,13 @@
-/* JSRF Decompilation: JSRF/Hud/CTextRenderer.hpp
-Declarations for the object at 0x0003C150 (see CTextRenderer.cpp): the action
-CTextRenderer (id 0x1166, vtable 0x001CA440, 20 slots) that draws the game text
-with two glyph sheets (the Japanese one and the Latin one), the global functions
-that talk to it, and the character code helpers.
-*/
-
 #ifndef CTEXTRENDERER_HPP
 #define CTEXTRENDERER_HPP
 
 #include "../Event/Action.hpp"
 #include <xtl.h>
 
-// The font sheets, two of 0x28 bytes at 0x001F8B20. Glyph n of the sheet is
-// split into the page n / perPage, the row (n % perPage) / cols and the column
-// (n % perPage) % cols.
+// The two font sheets, at 0x001F8B20. Glyph n is on page n / perPage, row (n % perPage) / cols, column (n % perPage)
+// % cols.
 struct FontSheet {
-	int   pages;        // 0x00, files that FileGet(eFILETYPE_MARKFONTORDEFAULT) reads, one per page
+	int   pages;        // 0x00, one file each (eFILETYPE_MARKFONTORDEFAULT)
 	int   firstFile;    // 0x04
 	float textureWidth; // 0x08, width of the sheet's texture in pixels
 	int   perPage;      // 0x0C, glyphs on a page
@@ -28,14 +20,12 @@ struct FontSheet {
 };
 extern FontSheet g_fontSheets[2];
 
-// Ranges of the Shift-JIS codes (five lower bounds, then the offsets of the
-// ASCII and half-width ranges at [5] and [6]), and the first glyph of each
-// range and the glyph counts, at 0x001F8B70 and 0x001F8B80.
+// Lower bounds of five Shift-JIS ranges, then the offsets of ASCII [5] and half-width [6] (0x001F8B70).
+// g_glyphRangeStart has the first glyph of each range (0x001F8B80).
 extern WORD g_codeRangeBounds[8];
 extern int  g_glyphRangeStart[7];
 
-// Table of Shift-JIS codes by glyph (0x001F7088) and the Latin glyph widths
-// (0x001F8640, 0x9C entries of 8 bytes)
+// Shift-JIS code of each glyph (0x001F7088) and the Latin glyph widths (0x001F8640)
 struct FontCode {
 	WORD code;
 	WORD glyph;
@@ -44,10 +34,10 @@ extern FontCode g_fontCodes[];
 struct FontWidth {
 	WORD  code;
 	WORD  glyph;     // 1-based cell in the sheet
-	short offset;    // -1 when the glyph has the whole cell
+	short offset;    // -1 when the glyph fills the cell
 	short width;
 };
-enum { LATIN_WIDTHS = 0xA5 };   // port: 0x9C, the European game's five more, and a PlayStation pad's four buttons
+enum { LATIN_WIDTHS = 0xA5 };   // 0x9C, five from the European game, four PlayStation buttons
 extern FontWidth g_latinWidths[LATIN_WIDTHS];
 
 // A glyph waiting to be drawn (0x30 bytes)
@@ -66,17 +56,15 @@ struct TextGlyph {
 	D3DCOLOR colour;
 };
 
-// The glyphs of one string index and sheet: 320 a page, up to five pages
-// Port: 1024 a page. The pause screen's settings (Menu/PauseSettings.cpp) are more than 320 letters, and the rows past
-// them were not drawn.
+// Glyphs per page. The original's 320 are too few for the pause screen's settings (Menu/PauseSettings.cpp).
 enum { TEXT_PAGE_GLYPHS = 1024 };
 struct TextBuffer {
 	int           count[5];
-	int           texture[5];     // g_textureSlots texture index of each page
+	int           texture[5];     // texture index of each page
 	TextGlyph glyphs[5][TEXT_PAGE_GLYPHS];
 };
 
-// Vertex of the quads (the same layout as MenuVertex of CharacterGridMenu.hpp)
+// Quad vertex, same layout as MenuVertex (CharacterGridMenu.hpp)
 struct TextVertex {
 	float    x;
 	float    y;
@@ -86,8 +74,6 @@ struct TextVertex {
 	float    v;
 };
 
-// COM-style quad batch object that g_drawFactory's slot 9 makes (0x140
-// vertices); called with itself as the first stack argument
 #include "../../MUSASHI/CQuadBatch.hpp"
 
 struct CTextRenderer : CActBase {
@@ -98,15 +84,14 @@ struct CTextRenderer : CActBase {
 	D3DCOLOR        colours[2];     // 0x4B0F8
 	float           scales[2][2];   // 0x4B100
 	float           positions[2][2];// 0x4B110
-	float           xStart[2];      // 0x4B120, where '$n' goes back to
+	float           xStart[2];      // 0x4B120, where '$n' returns to
 	int             alphas[2];      // 0x4B128
-	int             strIndex;       // 0x4B130, 0 for the text, 1 for the Ex text
+	int             strIndex;       // 0x4B130, 0 for drawText, 1 for drawTextEx
 
 	CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);   // 0x0003C150
-	virtual ~CTextRenderer();                                      // 0x0003C2B0, scalar deleting destructor 0x0003CA00
+	virtual ~CTextRenderer();                                      // 0x0003C2B0
 	virtual void DrawListDefault(unsigned drawPass);                // 0x0003C310
 
-	// Exec0 and draw passes of the other states
 	void Exec0Event()          { Exec0Default(); }
 	void Exec0CoveredPause()   { Exec0Default(); }
 	void Exec0FreezeCam()      { Exec0Default(); }
@@ -132,7 +117,7 @@ struct CTextRenderer : CActBase {
 	float StringWidth(float scaleFactor, char * text);
 };
 
-// Draw a string; cdecl, positions in 640x480 pixels
+// Positions are in 640x480 pixels
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 void drawTextEx(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 void FillTextGlyph(char * str, struct TextGlyph * out);

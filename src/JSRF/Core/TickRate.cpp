@@ -1,6 +1,5 @@
-/* JSRF PC port: JSRF/Core/TickRate.cpp
-The tick rate (TickRate.hpp): the host says it (jsrf.ini, "logic"), the actions made for it are known by their vtables.
-*/
+/* The tick rate (TickRate.hpp). The host sets it (jsrf.ini "logic"). Classes that run every tick are known by their
+vtables. */
 
 #include <math.h>
 #include "TickRate.hpp"
@@ -15,9 +14,9 @@ float g_tickStep = 1.0f;
 BOOL g_tick60 = TRUE;
 
 static UINT s_tick;
-static const void * s_converted[1024];            // open addressing by the vtable's address
+static const void * s_converted[1024];            // open addressing by vtable address
 static UINT s_pressed[4], s_released[4];          // since the last 60 Hz frame
-static UINT s_tickPressed[4], s_tickReleased[4];  // of this tick, while an action of the 60 Hz frames runs
+static UINT s_tickPressed[4], s_tickReleased[4];  // this tick's, saved while a 60 Hz action runs
 static BOOL s_entered;
 float g_colliderStep = 1.0f;
 float g_step = 1.0f;
@@ -26,13 +25,13 @@ BOOL g_frame = TRUE;
 void TickRateBegin() {
 	int rate = HostTickRate();
 	if (rate != 120 && rate != 240 && rate != 480) rate = 60;
-	if (rate != g_tickRate) s_tick = 0;   // changed in play: the next tick starts a 60 Hz frame
+	if (rate != g_tickRate) s_tick = 0;   // restart the 60 Hz frame
 	g_tickRate = rate;
 	g_tickStep = 60.0f / rate;
 	UINT per = rate / 60;
 	s_tick++;
-	// the first tick of each 60 Hz frame runs every action: what the others register (the stage, objects, triggers) and
-	// decide is there for all of the frame's ticks, as on the Xbox, where a frame registers it all before anything moves
+	// The first tick of each 60 Hz frame runs every action, so what they register (stage, objects, triggers) is there
+	// for the rest of the frame
 	g_tick60 = s_tick % per == 1 % per;
 }
 
@@ -97,10 +96,8 @@ int TickWhole(float * rest, float perFrame) {
 	return whole;
 }
 
-// Floats by owner and slot. A value stays its owner's for as long as the owner asks for it: it is given to another
-// only once it has not been asked for in four seconds (its owner is gone), and then it starts at zero. Classes keep more
-// than rests here (a heading of the frame before, a once-a-frame mark), so a live value is never handed over: when a
-// car's stored heading was, the car read a heading of zero and rolled over onto its side.
+// Floats by owner and slot. An entry is only reused after four seconds without being asked for, and then starts at
+// zero. Never hand over a live one: a car whose stored heading was zeroed rolled over.
 static struct Rest { const void * owner; int slot; float value; UINT used; } s_rests[65536];
 
 float * TickRest(const void * owner, int slot) {
@@ -154,7 +151,7 @@ BOOL TickRateEnter(const CActBase * lpAct) {
 }
 
 void TickRateLeave() {
-	g_step = g_colliderStep = 1.0f;   // outside the actions (the managers' work on a 60 Hz frame)
+	g_step = g_colliderStep = 1.0f;   // outside the actions, for the managers on a 60 Hz frame
 	g_frame = TRUE;
 	if (!s_entered) return;
 	s_entered = FALSE;
@@ -171,9 +168,8 @@ void TickRateInputFrameEnd() {
 	for (UINT i = 0; i < 4; i++) s_pressed[i] = s_released[i] = 0;
 }
 
-// QueryObjects forgets, each time it runs, who stands on each object (pointCnt) and grinds each object's rail (hitCnt).
-// The player says so once a 60 Hz frame and the object reads it at the start of the next one, as on the Xbox, where
-// QueryObjects ran once between the two: the counts are kept over the ticks between.
+// QueryObjects clears who stands on each object (pointCnt) and who grinds its rail (hitCnt). The player sets them
+// once a 60 Hz frame and the object reads them at the start of the next, so keep them across the ticks between.
 static UINT s_pointCnt[1024], s_hitCnt[1024];
 
 void TickRateQueryObjects() {
@@ -191,14 +187,14 @@ void TickRateQueryObjects() {
 		r->hitCnt = s_hitCnt[hits];
 }
 
-// JSRF_TRACE: what each thing a player touched this 60 Hz frame read of the player's move (its strength as a hit), logged
-// to compare the update rates: the same run must give the same strengths at every rate
+// JSRF_TRACE: logs how hard the player hit each thing this 60 Hz frame. The same run must give the same strengths at
+// every tick rate.
 extern "C" int HostTraceOn(void);
 extern void HostLog(const char * format, ...);
 void TickRateTraceHits() {
 	if (!HostTraceOn()) return;
 	for (ColliderSphereQuery * q = g_collisionManager.colliderSphereQueries; q != NULL; q = q->next) {
-		if (q->collider->parts[0].type == 0) continue;   // a player's own
+		if (q->collider->parts[0].type == 0) continue;   // skip the player's own
 		for (ColliderResult * r = q->results; r != NULL; r = r->next) {
 			if (r->otherType > 1) continue;
 			float x = r->otherOffset.x, y = r->otherOffset.y, z = r->otherOffset.z;

@@ -1,6 +1,5 @@
-// <xtl.h> for the game: the types, constants and functions of the Xbox's system that its units use, and nothing
-// else. The host defines the functions. The game is compiled with its structures packed by four (build.py), which
-// is how these are laid out unless they say otherwise; host/xd3d.h and host/posix/windows.h are the host's side.
+// The parts of <xtl.h> the game uses. The host defines the functions, and host/xd3d.h and host/posix/windows.h are
+// its side. Structures are packed by 4 unless noted.
 #pragma once
 #include <intrin.h>
 #include <stdarg.h>
@@ -8,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ---- types
+// types
 
 #define FALSE 0
 #define TRUE 1
@@ -60,7 +59,7 @@ typedef struct _GUID {
 } GUID;
 typedef GUID IID, CLSID;
 
-// ---- results and errors
+// results and errors
 
 #define S_OK ((HRESULT)0)
 #define S_FALSE ((HRESULT)1)
@@ -78,9 +77,9 @@ typedef GUID IID, CLSID;
 #define SUCCEEDED(result) ((HRESULT)(result) >= 0)
 #define FAILED(result) ((HRESULT)(result) < 0)
 #define ERROR_SUCCESS 0
-#define HRESULT_FROM_WIN32(error) ((HRESULT)(error) <= 0 ? (HRESULT)(error) : (HRESULT)(((error) & 0xFFFF) | 0x70000 | 0x80000000))   // (one that is a result already stays)
+#define HRESULT_FROM_WIN32(error) ((HRESULT)(error) <= 0 ? (HRESULT)(error) : (HRESULT)(((error) & 0xFFFF) | 0x70000 | 0x80000000))
 
-// ---- threads, waits, memory, files
+// threads, waits, memory, files
 
 #define INFINITE 0xFFFFFFFF
 #define WAIT_ABANDONED_0 0x80u
@@ -125,7 +124,7 @@ typedef struct _WIN32_FIND_DATAA {
 	CHAR cAlternateFileName[14];
 } WIN32_FIND_DATA;
 
-// (the host keeps its lock in the first word)
+// the host keeps its lock in the first word
 typedef struct _RTL_CRITICAL_SECTION {
 	ULONG_PTR lock[4];
 	LONG LockCount, RecursionCount;
@@ -221,7 +220,7 @@ int wvsprintfA(char * out, const char * format, va_list arguments);
 BOOL SetRect(RECT * rect, int left, int top, int right, int bottom);
 BOOL CopyRect(RECT * to, const RECT * from);
 
-// ---- the console: saves, pads, the dashboard
+// saves, pads, the dashboard
 
 #define XC_VIDEO_FLAGS_PAL_60Hz 0x40
 
@@ -255,7 +254,7 @@ typedef struct _XDEVICE_PREALLOC_TYPE { XPP_DEVICE_TYPE * DeviceType; DWORD dwPr
 extern XPP_DEVICE_TYPE XDEVICE_TYPE_GAMEPAD_TABLE, XDEVICE_TYPE_MEMORY_UNIT_TABLE;
 #define XDEVICE_TYPE_GAMEPAD (&XDEVICE_TYPE_GAMEPAD_TABLE)
 
-// what goes to a pad and comes from it is packed by one
+// pad data is packed by 1
 #pragma pack(push, 1)
 typedef struct _XINPUT_GAMEPAD {
 	WORD wButtons;
@@ -292,7 +291,7 @@ DWORD XInputGetCapabilities(HANDLE pad, XINPUT_CAPABILITIES * capabilities);
 }
 #endif
 
-// ---- COM
+// COM
 
 #ifdef __cplusplus
 struct IUnknown {

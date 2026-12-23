@@ -1,10 +1,4 @@
-/* JSRF Decompilation: JSRF/Event/CEventPlayer.cpp
-The CEventPlayer object (vtable 0x001C4BA8, id 0x1DDD), 0x0001E4D0-0x000239C9: the actor constructor, the
-constructor, destructor and end of the event, the animation helpers the update uses (the curve lookup,
-the key search, the path interpolation), the per actor steps, the loader, the depth sort of the visible
-actors, the draw (slot 6), the loader LoadEvent and the update (slot 4). The destructor is at 0x00022990
-and the scalar deleting destructor at 0x00023380 is generated with the vtable by the constructor.
-*/
+/* Plays a cutscene: actors, camera, sounds, effects, subtitles and fades */
 
 #include "EventPlayerTypes.hpp"
 #include "CEventCamera.hpp"   // CEventCamera
@@ -15,7 +9,7 @@ and the scalar deleting destructor at 0x00023380 is generated with the vtable by
 #include "../Core/TickRate.hpp"
 #include <stdlib.h>
 #include "../Files/FileTypeReaders.hpp"
-// The event player reads the scene EventInfo made, member for member, whatever the size of a pointer
+// EventData and EventEntityRecord are other views of EventInfo and Actor, so their layouts must match
 #include <stddef.h>
 static_assert(offsetof(EventData, eventId) == offsetof(EventInfo, id), "EventData::eventId is not EventInfo::id");
 static_assert(offsetof(EventData, frameCount) == offsetof(EventInfo, duration), "EventData::frameCount is not EventInfo::duration");
@@ -126,33 +120,30 @@ static_assert(offsetof(EventEntityRecord, voiceStart) == offsetof(Actor, voiceSt
 static_assert(offsetof(EventEntityRecord, voiceStop) == offsetof(Actor, voiceStopFrames), "EventEntityRecord::voiceStop is not Actor::voiceStopFrames");
 static_assert(offsetof(EventEntityRecord, voiceAnimation) == offsetof(Actor, voiceAnimations), "EventEntityRecord::voiceAnimation is not Actor::voiceAnimations");
 
-// The event above 60 Hz. this->frame is counted on the 60 Hz frames, and everything that happens on a frame (sounds,
-// effects, looks, voices, fades, subtitles, the end) is tested against it there, once, in the order it always was.
-// What is shown is sampled every tick: the actors and the camera of the frame the last 60 Hz frame showed, taken
-// s_part of the way to the next frame's. The way from one frame to the next is a straight line between the two
-// frames' samples, so a tick never shows anything the two frames do not hold between them, and a step that is a cut
-// (CameraJumps) is not divided: the cut comes whole, on its frame.
-static int s_shown = -1;     // the frame the last 60 Hz frame showed (-1 before the first)
-static int s_before = -1;    // the frame the 60 Hz frame before it showed
-static float s_part;         // how far this tick is past s_shown (0 on a 60 Hz frame, and while the event stays on a frame)
-static BOOL s_moving;        // the event goes on to the next frame
-static BOOL s_skip;          // a press that skips the event, kept from the tick it came on to the frame that ends it
-static int s_at;             // the frame PlaceEventCamera places the camera of
+// Cutscenes above 60 Hz. this->frame advances on 60 Hz frames, and everything tied to a frame (sounds, effects,
+// looks, voices, fades, subtitles, the end) is tested there, once. Actors and the camera are drawn every tick,
+// interpolated from s_shown towards the next frame by s_part. A cut (CameraJumps) isn't interpolated and lands on its
+// own frame.
+static int s_shown = -1;     // frame shown on the last 60 Hz frame (-1 before the first)
+static int s_before = -1;    // frame shown on the 60 Hz frame before that
+static float s_part;         // how far this tick is past s_shown, 0 to 1
+static BOOL s_moving;        // FALSE while the event holds its frame
+static BOOL s_skip;          // a skip was pressed; applied on the next 60 Hz frame
+static int s_at;             // frame PlaceEventCamera uses
 
 BOOL CameraJumps(D3DVECTOR * from, D3DVECTOR * to, D3DVECTOR * before, D3DVECTOR * after);   // CEventCamera.cpp
 
-// The frame of the event being played, with the part of a frame the ticks since have covered (for what an event
-// moves and other files pose)
+// The current event frame, including the part covered by ticks
 float EventPlayerFrame() {
 	return s_shown < 0 ? 0.0f : (float)s_shown + s_part;
 }
 
-// An angle the part of the way from one frame's to the next's, the short way round
+// Interpolates an angle by s_part, the short way round
 static int AnglePart(int from, int to) {
 	return from + (int)((float)(short)(to - from) * s_part);
 }
 
-// Whether a value's step from one frame to the next is a jump: over `least`, and several times the steps around it
+// Whether a step is a jump: over `least` and more than 3 times the steps around it
 static BOOL ValueJumps(int from, int to, int before, int after, int least) {
 	int step = abs((short)(to - from));
 	int around = abs((short)(from - before));
@@ -164,9 +155,6 @@ static BOOL ValueJumps(int from, int to, int before, int after, int least) {
 }
 
 // Address: 0x0001E4D0
-// Status: matching
-// The three zeros are a loop: written as three stores (or memset), VC7 moves the
-// store of slot_MAYBE after them.
 EventEntity::EventEntity(EventEntityRecord * record) {
 	memset(this, 0, sizeof(EventEntity));
 	this->record = record;
@@ -182,7 +170,6 @@ EventEntity::EventEntity(EventEntityRecord * record) {
 }
 
 // Address: 0x0001E540
-// Status: matching
 CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->flags_MAYBE, 0, sizeof(CEventPlayer) - sizeof(CActBase));
@@ -197,15 +184,8 @@ CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->frame = g_eventMappings[findInEventMappingArray(eventId)].values[1];
 }
 
-// Address: 0x00023380
-// Status: matching
-// CEventPlayer::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000233A0
-// Status: matching
-// Loads the event: the data record, the buffers of the depth sort, the row of
-// the event in the event table, the bars of the text display, then what each
-// actor allocates.
+// Loads the event's data, sort buffers, subtitle bars and per-actor allocations
 void CEventPlayer::LoadEvent() {
 	D3DVECTOR from = { 0.0f, 0.0f, 0.0f };
 	D3DVECTOR to = { 0.0f, 0.0f, -1.0f };
@@ -272,9 +252,8 @@ void CEventPlayer::LoadEvent() {
 	}
 }
 
-// Places the event's camera for this tick: the shown frame's, and between 60 Hz frames taken s_part of the way to the
-// next frame's. A step that is a cut (the eye or the target far from where the frames around have it, or the field of
-// view or the roll jumping) is not divided: the camera stays on the shown frame until the cut's own.
+// Places the camera for this tick, interpolated between frames. On a cut (eye, target, field of view or roll) it
+// stays on the shown frame.
 static void PlaceCameraTick(CEventPlayer * event) {
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	if (s_part <= 0.0f) {
@@ -282,7 +261,7 @@ static void PlaceCameraTick(CEventPlayer * event) {
 		event->PlaceEventCamera();
 		return;
 	}
-	// the frame before the shown one, the two after it, and the shown one last (it is what a cut leaves in place)
+	// The shown frame goes last because a cut leaves the camera there
 	int frames[4] = { s_shown > 0 ? s_shown - 1 : s_shown, s_shown + 1,
 	                  s_shown + 2 < event->data->frameCount ? s_shown + 2 : s_shown + 1, s_shown };
 	D3DVECTOR from[4];
@@ -315,11 +294,8 @@ static void PlaceCameraTick(CEventPlayer * event) {
 }
 
 // Address: 0x00023790
-// Status: matching
-// Loads the event when its file is there, waits for the sound, then plays it:
-// steps every actor, the camera and the text, and ends the event when the
-// last frame has been shown or the player presses a button for an event seen
-// before.
+// Loads the event once its file is in, waits for the sound, then plays it. Ends after the last frame, or on a button
+// press if the event was seen before.
 void CEventPlayer::Exec0Event() {
 	TICK_EVERY(this);
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -333,7 +309,7 @@ void CEventPlayer::Exec0Event() {
 			s_part = 0.0f;
 		} else {
 			if (s_shown < 0) {
-				break;   // the event starts on a 60 Hz frame
+				break;   // start on a 60 Hz frame
 			}
 			if (s_moving) {
 				s_part += g_step;
@@ -373,8 +349,7 @@ void CEventPlayer::Exec0Event() {
 				}
 			}
 		}
-		// a press on any tick skips the event; it ends on the next 60 Hz frame, as every end of it does (what it frees
-		// is still drawn until the frame's end deletes it)
+		// Any tick can skip, but the event ends on a 60 Hz frame: what it frees is still drawn until then
 		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
 			s_skip = TRUE;
 		}
@@ -418,10 +393,8 @@ void CEventPlayer::Exec0Event() {
 }
 
 // Address: 0x0001E600
-// Status: matching
-// Patches the actors by the name of their model: the stage object file for
-// the armoured car, the second state for the yakuza, and the draw mode or
-// mover of the light and wind effects.
+// Per-model fixes, by model name: the armoured car's texture, the yakuza's texture kind, and the draw phase or mover
+// of light and wind effects
 void CEventPlayer::PatchActors() {
 	EventData * data = this->data;
 	for (UINT i = 0; i < data->hasResources; i++) {
@@ -472,10 +445,7 @@ void CEventPlayer::PatchActors() {
 }
 
 // Address: 0x0001E8C0
-// Status: matching
-// Ends the event: marks it seen, fades the screen, frees what the actors
-// and the depth sort allocated and the text display, and deletes the event
-// objects.
+// Marks the event seen, fades the sound back in, and frees and deletes everything it made
 void CEventPlayer::endEvent_MAYBE() {
 	g_SaveData.SetEventSeen(this->data->eventId);
 	FadeStream(0, 0, 1.0f, 0x3C);
@@ -529,11 +499,7 @@ void CEventPlayer::endEvent_MAYBE() {
 }
 
 // Address: 0x0001EAA0
-// Status: matching
-// The key pointers are taken from this->data->curves[curve] inside the loop
-// (VC7 hoists and unrolls it by 9); a keys local loads the curve index first.
-// Maps a parameter through a curve of the event data: the value between the
-// two keys around it, 0 and 1 stay as they are.
+// Maps t through a curve of the event data. 0 and 1 are returned unchanged.
 float CEventPlayer::MapThroughCurve(int curve, float t) {
 	if (t == 0.0f || t == 1.0f) {
 		return t;
@@ -551,11 +517,8 @@ float CEventPlayer::MapThroughCurve(int curve, float t) {
 }
 
 // Address: 0x0001EBE0
-// Status: matching
-// Finds the segment of an actor that covers a frame: kind 1 a follow
-// segment, 2 a scene segment (only with useScene), 0 a path segment. Between
-// segments it takes the latest one that has ended: the follow or the path
-// segment, whichever ended last.
+// Finds an actor's segment at a frame. kind: 0 path, 1 follow, 2 scene (only with useScene). Between segments, takes
+// the follow or path segment that ended last.
 int CEventPlayer::FindSegment(int entity, UINT frame, int useScene, UINT * kind) {
 	EventEntityRecord * record = this->entities[entity]->record;
 	UINT i;
@@ -623,10 +586,7 @@ int CEventPlayer::FindSegment(int entity, UINT frame, int useScene, UINT * kind)
 }
 
 // Address: 0x0001ED60
-// Status: matching
-// Finds the (at most two) resources of an actor that play at a frame.
-// The limit of two is part of the loop condition: as an early return in the
-// body, VC7 pushes ebx in the prologue instead of on the loop path only.
+// Finds the resources of an actor that play at a frame, at most two
 int CEventPlayer::FindResources(int entity, UINT frame, int * out) {
 	EventEntityRecord * record = this->entities[entity]->record;
 	if (record->resourceCount <= 0) {
@@ -644,11 +604,8 @@ int CEventPlayer::FindResources(int entity, UINT frame, int * out) {
 }
 
 // Address: 0x0001EDD0
-// Status: matching
-// Samples a scene segment of an actor: plays the scene animation at the
-// segment's frame, turned by the segment's angle and placed at its position
-// (or at the position of another actor), and keeps the five values the
-// animation returns after the position for the camera.
+// Samples a scene segment: plays its animation, turned by the segment's angle, at its position or another actor's.
+// Keeps the target, roll and field of view for the camera.
 void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out) {
 	EventEntityRecord * record = this->entities[entity]->record;
 	this->sceneFlags = record->sceneFlags[index];
@@ -694,19 +651,8 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 }
 
 // Address: 0x0001EFC0
-// Status: matching
-// Quality: stand-in (volatile, see note)
-// The weights have the original slots (after 0x3c, before 0x34). The original loads a weight first in the three
-// products of the direction, where VC7 loads a local array first whatever the source order, so these reads go through a
-// volatile cast. That is a stand-in that gives the bytes, not a claim about the original wording. The parentheses are
-// load-bearing: `((after * point[0].y) + ...)` for y and `(... + (step[0].z * after))` for z give the original term order.
-// Written out `/ (second - first)` keeps the six divisions (a span local becomes one reciprocal); the step pair is one
-// array (original slots); the count - 2 case computes its difference directly (the original keeps the x difference on the
-// FPU for both paths).
-// Samples a path segment of an actor at a frame: the position between the
-// two points around it (the curve of the path may bend the parameter), the
-// direction it moves in (blended between the directions at the two points)
-// and the value of the point before it.
+// Samples a path segment at a frame: the position between two points (eased by the path's curve, if any), the
+// direction blended between those points, and the value of the earlier point
 void CEventPlayer::SamplePath(int entity, int segment, int frame, D3DVECTOR * position, D3DVECTOR * direction, DWORD * value) {
 	EventEntityRecord * record = this->entities[entity]->record;
 
@@ -767,7 +713,7 @@ void CEventPlayer::SamplePath(int entity, int segment, int frame, D3DVECTOR * po
 		direction->z = point[1].z - point[0].z;
 		return;
 	}
-	D3DVECTOR step[2];   // the steps into and out of the point
+	D3DVECTOR step[2];   // steps into and out of the point
 	step[0].x = point[1].x - point[0].x;
 	step[0].y = point[1].y - point[0].y;
 	step[0].z = point[1].z - point[0].z;
@@ -782,10 +728,8 @@ void CEventPlayer::SamplePath(int entity, int segment, int frame, D3DVECTOR * po
 }
 
 // Address: 0x0001F340
-// Status: matching
-// Samples an actor at a frame: the position, the direction it moves in and
-// a value of the path. Returns which kind of segment gave it (see
-// FindSegment), 0 when none covers the frame.
+// Samples an actor's position, direction and path value at a frame. Returns the kind of segment used (see
+// FindSegment), 0 if none covers the frame.
 int CEventPlayer::SampleActor(int entity, UINT frame, D3DVECTOR * position, int * pathId, D3DVECTOR * direction, DWORD * value, int useScene) {
 	EventEntityRecord * record = this->entities[entity]->record;
 	UINT kind;
@@ -813,14 +757,9 @@ int CEventPlayer::SampleActor(int entity, UINT frame, D3DVECTOR * position, int 
 }
 
 // Address: 0x0001F450
-// Status: matching
-// Finds the frame of each resource animation an actor plays at an event
-// frame (at most two): the index of the resource in the event data's list and
-// the frame of its animation, doubled speed, looping or held on the last frame.
-// With two resources playing together it also sets the weight of the second
-// (the actor's blend) from how their segments overlap. Returns 0 when the
-// actor plays none.
-// Between 60 Hz frames the animations are s_part of an event frame further on (StepActors asks for the frame shown).
+// Finds the resource animations an actor plays at an event frame (at most two), with the frame of each: doubled
+// speed, looping or held on the last frame. With two, also sets the actor's blend from their overlap. Returns 0 if
+// there are none. Between 60 Hz frames, s_part is added.
 int CEventPlayer::ResourceFrames(int entity, int frame, int * indices, float * frames) {
 	EventEntityRecord * record = this->entities[entity]->record;
 	void ** table = this->data->resources;
@@ -900,9 +839,7 @@ int CEventPlayer::ResourceFrames(int entity, int frame, int * indices, float * f
 }
 
 // Address: 0x0001F750
-// Status: matching
-// The angle (0x10000 a turn) of an actor's heading in the floor plane, from
-// the direction (0, 0, -1).
+// Angle of the actor's heading in the floor plane from (0, 0, -1), 0x10000 per turn
 int CEventPlayer::ActorHeading(int entity) {
 	D3DVECTOR forward = { 0.0f, 0.0f, -1.0f };
 	D3DVECTOR heading = this->entities[entity]->direction;
@@ -919,12 +856,8 @@ int CEventPlayer::ActorHeading(int entity) {
 }
 
 // Address: 0x0001F820
-// Status: matching
-// Loads the file of a kind of actor: from the event file (type 9, index 2)
-// or, for the kinds the event file marks, from the first enemy file.
-// The marks and the indexes are read as EventInfo's members: EventFile's offsets (0x50 and 0x58) are the Xbox's, and
-// with pointers of 8 bytes the members are elsewhere, so a kind taken from the enemy file (the police running in the
-// scenes of 1,96 and 8,13) was read as one of the event's own, got no animation and crashed NewAnimation.
+// Loads the file of a kind of actor from the event file, or from the first enemy file if the event marks it so. Go
+// through EventInfo's members: EventFile's offsets (0x50, 0x58) are the Xbox's and are wrong with 8-byte pointers.
 void CEventPlayer::LoadActorFile(UINT kind) {
 	EventInfo * file = (EventInfo *)FileGet(eFILETYPE_EVENT, this->data->eventId, 0, 0);
 	switch (file->resourceFetched_MAYBE[kind]) {
@@ -942,23 +875,9 @@ void CEventPlayer::LoadActorFile(UINT kind) {
 }
 
 // Address: 0x0001F8B0
-// Status: matching
-// The switch reads this->data->updateFlags (the cases read data->...): with
-// the same expression VC7 keeps the value in ebx and folds the table index of
-// the single-kind cases to constants; the original reloads it in each case.
-// Case 0xC is last (its moverFlags = 0 is the shared tail of the failed
-// loads); id is read before slot; the file tests are written positive first,
-// the second as an else-if (a nested `== NULL` test with break rotates the
-// scratch registers of that arm, so the two FileGet(type, id, 1, 0) tails do
-// not cross-jump). The final loop reads the source entry through a pointer
-// taken before it (the original's hoisted shl/add and its 1.0f/~0x10
-// registers).
-// Loads the parts of a kind of actor by its update kind (updateFlags): the
-// player's own parts (2), parts listed in g_partSources (most kinds), a person
-// of the crowd (0xC), or the first or second entry of a file (0x13, 0x15).
-// A kind whose file is missing is switched off. Then every part is set to
-// full scale and its draw flag cleared (set again for the parts other than
-// the one named by the table when the kind has a second set of parts).
+// Loads a kind's parts by its updateFlags: the player's own (2), a crowd person (0xC), one entry of a file (0x13,
+// 0x15), otherwise those in g_partSources. Kinds with a missing file are switched off. Then sets every part's alpha
+// to 1 and clears its flag 0x10, or sets the flag on all but shownPart if the kind has hidesOtherParts.
 void CEventPlayer::LoadActorParts(UINT kind) {
 	EventData * data = this->data;
 	if (data->moverFlags[kind] == 0) {
@@ -1081,10 +1000,7 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 }
 
 // Address: 0x0001FD10
-// Status: matching
-// Both locals are loaded before the test because each has two uses; the kind
-// read twice gives the shared kind * 4 (shl).
-// Gives a kind of actor (from the third on) the fixed texture key of SetDrawStates.
+// Gives a kind of actor, from the third on, SetDrawStates' fixed texture key
 void CEventPlayer::UseFixedTextureKey(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1094,9 +1010,7 @@ void CEventPlayer::UseFixedTextureKey(UINT entity) {
 }
 
 // Address: 0x0001FD50
-// Status: matching
-// Makes the two owned parts of an actor (0x118 bytes each) from the 13th and
-// 14th part of its kind and sets them up.
+// Makes an actor's two cloths from its kind's 13th and 14th parts
 void CEventPlayer::MakeOwnedParts(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1117,9 +1031,7 @@ void CEventPlayer::MakeOwnedParts(UINT entity) {
 }
 
 // Address: 0x0001FE80
-// Status: matching
-// A countdown of an actor: restarted at 5 on one frame in 120 (random),
-// counted down to 0 otherwise.
+// Restarts at 5 on a random 1 in 120 frames, otherwise counts down to 0
 void CEventPlayer::RandomCountdown(UINT entity) {
 	if (!g_frame) {
 		return;
@@ -1133,9 +1045,7 @@ void CEventPlayer::RandomCountdown(UINT entity) {
 }
 
 // Address: 0x0001FED0
-// Status: matching
-// Steps the animation of a kind of actor (from the third on): the 20th
-// entry of the first enemy file 12, advanced by half a frame.
+// Steps the animation of a kind of actor, from the third on, by half a frame: the 20th entry of enemy file 12
 void CEventPlayer::AdvanceActorAnimation(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
@@ -1147,8 +1057,7 @@ void CEventPlayer::AdvanceActorAnimation(UINT entity) {
 }
 
 // Address: 0x0001FF30
-// Status: matching
-// As AdvanceActorAnimation, with the second entry of file 0x11.
+// AdvanceActorAnimation with the second entry of file 0x11
 void CEventPlayer::AdvanceFile11Animation(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
@@ -1160,8 +1069,7 @@ void CEventPlayer::AdvanceFile11Animation(UINT entity) {
 }
 
 // Address: 0x0001FF90
-// Status: matching
-// As AdvanceActorAnimation, with the third entry of file 0x10.
+// AdvanceActorAnimation with the third entry of file 0x10
 void CEventPlayer::AdvanceFile10Animation(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
@@ -1173,10 +1081,8 @@ void CEventPlayer::AdvanceFile10Animation(UINT entity) {
 }
 
 // Address: 0x0001FFF0
-// Status: matching
-// Draws the two owned parts of an actor (made by MakeOwnedParts) in the pose
-// of its resource, one at each of two points of the stage, and advances
-// the four animations of file 0x14 into file14Frames.
+// Steps an actor's two cloths (MakeOwnedParts) in its pose, and advances the four animations of file 0x14
+// (file14Frames)
 void CEventPlayer::DrawOwnedParts(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1184,7 +1090,7 @@ void CEventPlayer::DrawOwnedParts(UINT entity) {
 	file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x14, 0, 0);
 	if (data->moverFlags[actor->record->kind] != 0) {
 		Progress * progress = data->parts[actor->record->kind]->object[2];
-		// the two cloths step a whole frame on the 60 Hz frames (a step of theirs is a frame's, whatever g_step says here)
+		// Each cloth step is a whole 60 Hz frame, whatever g_step is
 		if (actor->resource != -1 && g_frame) {
 			float step = g_step;
 			g_step = 1.0f;
@@ -1221,8 +1127,7 @@ void CEventPlayer::DrawOwnedParts(UINT entity) {
 }
 
 // Address: 0x00020160
-// Status: matching
-// As AdvanceActorAnimation, with the fifth entry of file 2.
+// AdvanceActorAnimation with the fifth entry of file 2
 void CEventPlayer::AdvanceFile2Animation(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
@@ -1234,10 +1139,7 @@ void CEventPlayer::AdvanceFile2Animation(UINT entity) {
 }
 
 // Address: 0x000201C0
-// Status: matching
-// Draws the first object of enemy file 0x12 turned to the direction of the
-// player source (the heading from its x and z), with additive blending
-// while it clears its animation.
+// Draws the first object of enemy file 0x12, turned to the light's direction
 void CEventPlayer::DrawFacingObject() {
 	EventPartFile * file = (EventPartFile *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
 	LightSettings * source = g_lightStack.ptrIntoArray1;
@@ -1267,10 +1169,7 @@ void CEventPlayer::DrawFacingObject() {
 }
 
 // Address: 0x000202A0
-// Status: matching
-// When the actor is in the given state, sets the animation of the first
-// part of its kind (the actor's own value goes with it when one is given)
-// and attaches three more parts of the kind to it.
+// In the given state: draws the first part of the actor's kind with three more attached to it
 void CEventPlayer::DrawPlayerParts(int entity, int state, Motion * animation, float unused) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1289,8 +1188,7 @@ void CEventPlayer::DrawPlayerParts(int entity, int state, Motion * animation, fl
 }
 
 // Address: 0x00020330
-// Status: matching
-// As DrawPlayerParts for the first part only, then DrawFacingObject.
+// DrawPlayerParts with the first part only, then DrawFacingObject
 void CEventPlayer::DrawWithFacingObject(int entity, int state, Motion * animation, float unused) {
 	EventEntity * actor = this->entities[entity];
 	if (actor->drawPhase == state) {
@@ -1305,8 +1203,7 @@ void CEventPlayer::DrawWithFacingObject(int entity, int state, Motion * animatio
 }
 
 // Address: 0x000203A0
-// Status: matching
-// As DrawWithFacingObject, with the part marked not drawn and at full scale.
+// DrawWithFacingObject, setting the part's flag 0x10 and alpha 1
 void CEventPlayer::DrawMover10(int entity, int state, Motion * animation, float unused) {
 	EventEntity * actor = this->entities[entity];
 	if (actor->drawPhase == state) {
@@ -1323,11 +1220,8 @@ void CEventPlayer::DrawMover10(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020420
-// Status: matching
-// When the actor is in the given state: starts the animation on its first
-// part (the actor's own value goes with it when one is given), attaches the
-// part of the set its first look value picks (negative values count as 0)
-// and draws DrawFacingObject.
+// In the given state: draws the first part with the part picked by its first look value (negative counts as 0)
+// attached, then DrawFacingObject
 void CEventPlayer::DrawMover5(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1352,9 +1246,7 @@ void CEventPlayer::DrawMover5(int entity, int state, Motion * animation, float f
 }
 
 // Address: 0x000204D0
-// Status: matching
-// As DrawMover5 with the part of the first set (object 1 on) attached
-// and no drawing.
+// DrawMover5 with a part of the first set (object 1 on), without DrawFacingObject
 void CEventPlayer::DrawMover6(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1378,10 +1270,8 @@ void CEventPlayer::DrawMover6(int entity, int state, Motion * animation, float f
 }
 
 // Address: 0x00020570
-// Status: matching
-// As DrawMover6 but with the given value, and a part of each of the three
-// sets of the kind attached (the first set takes object 3 or 4 when its
-// look value is 3, by the countdown of the actor).
+// DrawMover6 at the given frame, with a part from each of the kind's three sets, then DrawFacingObject. For look
+// value 3 the first set uses object 3 while blinking, else 4.
 void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1394,7 +1284,7 @@ void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float f
 			object->Draw(0, 0);
 		}
 		int look[3];
-		int i = 0;  // the counter outside the for clause is needed for code generation
+		int i = 0;
 		for (; i <= 2; i++) {
 			look[i] = actor->look.value[i];
 			if (look[i] < 0) {
@@ -1402,7 +1292,6 @@ void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float f
 			}
 		}
 		if (look[0] == 3) {
-			// The index in a local fixes the order of the part load and the index arithmetic.
 			int partIndex = (actor->blinkFrames <= 0) + 3;
 			data->parts[kind]->object[partIndex]->DrawAt(object);
 		} else {
@@ -1415,9 +1304,7 @@ void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float f
 }
 
 // Address: 0x00020670
-// Status: matching
-// Clears the animation of the first part in state 8 (or starts the given
-// one), and of the extra part of the kind in states 15 and 16.
+// State 8 draws the first part, states 15 and 16 the extra part
 void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	UINT kind = this->entities[entity]->record->kind;
@@ -1443,8 +1330,7 @@ void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020700
-// Status: matching
-// When the actor is in the given state: the animation of the second part.
+// In the given state: draws the second part
 void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	if (actor->drawPhase == state) {
@@ -1458,11 +1344,8 @@ void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animat
 }
 
 // Address: 0x00020760
-// Status: matching
-// Sets up the first part by state (8, 13, 15 and 16; needs enemy file 12):
-// state 8 starts the animation and weights the four values 2 or 0 by the
-// kind; state 13 draws the first part again with additive blending and
-// animates the fifth object; states 15 and 16 attach the extra part.
+// Needs enemy file 12. State 8 draws the first part and sets its four shader values to 2 or 0 by kind, state 13 adds
+// the third part and the animated fifth with additive blending, states 15 and 16 draw the extra part attached.
 void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1512,10 +1395,7 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020900
-// Status: matching
-// When the actor is in the given state: the four values of the first part
-// set to 2, its animation started, additive blending and the part drawn
-// through itself.
+// DrawMover19, then draws the part again with alpha blending
 void CEventPlayer::DrawMover18(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1541,8 +1421,7 @@ void CEventPlayer::DrawMover18(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x000209B0
-// Status: matching
-// When the actor is in the given state: the animation of the first part.
+// In the given state: draws the first part
 void CEventPlayer::SetFirstPartAnimation(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	if (actor->drawPhase == state) {
@@ -1556,9 +1435,7 @@ void CEventPlayer::SetFirstPartAnimation(int entity, int state, Motion * animati
 }
 
 // Address: 0x00020A10
-// Status: matching
-// When the actor is in the given state: the four values of the first part
-// set to 2 and its animation started.
+// In the given state: sets the first part's four shader values to 2 and draws it
 void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1581,15 +1458,8 @@ void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020A90
-// Status: matching
-// The shader value is set in a loop of one, the four-value loop of DrawMover18
-// cut down: its counter is the one the animation loop reuses, which keeps the
-// store ahead of the vtable load of SetAnimation and gives the [eax + esi]
-// order of the list[i] load.
-// With enemy file 0x14 (none is needed to do anything in state 8): state 8
-// sets up the third part with three more attached, draws the owned parts of
-// the actor and animates the four objects of the file from file14Frames; states
-// 15 and 16 clear the extra part.
+// State 8 draws the third part with three attached, the two cloths and, if enemy file 0x14 is loaded, its four
+// objects (file14Frames). States 15 and 16 draw the extra part.
 void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1638,9 +1508,7 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020C00
-// Status: matching
-// As DrawMover20 but starting from file 0x14 (a missing file ends it) and
-// with the owned parts drawn through additive blending.
+// DrawMover20 with the first part instead of the third. Does nothing without file 0x14.
 void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1687,10 +1555,8 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020D70
-// Status: matching
-// Clears the draw flag of the first part and sets it up by state: 8 starts
-// the animation; 13 draws it again with the blend of enemy file 2; 15 and 16
-// move the second part up and show it.
+// Clears the first part's flag 0x10. State 8 draws it, state 13 draws an object of enemy file 2 on it with additive
+// blending, states 15 and 16 draw the second part, moved up.
 void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1734,9 +1600,7 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020F10
-// Status: matching
-// When the actor is in the given state: the animation of the first part;
-// in state 13 also the blend of enemy file 0x11 (its fourth object).
+// In the given state: draws the first part. State 13 also draws the fourth object of enemy file 0x11 on it.
 void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1764,8 +1628,7 @@ void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00021010
-// Status: matching
-// As DrawMover25 with enemy file 0x10 (its fifth object, animation 3).
+// DrawMover25 with the fifth object of enemy file 0x10
 void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1793,8 +1656,7 @@ void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00021110
-// Status: matching
-// As DrawWithFacingObject with the given value, then DrawFacingObject.
+// DrawWithFacingObject at the given frame
 void CEventPlayer::DrawWithFacingObjectAtFrame(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	if (actor->drawPhase == state) {
@@ -1809,9 +1671,7 @@ void CEventPlayer::DrawWithFacingObjectAtFrame(int entity, int state, Motion * a
 }
 
 // Address: 0x00021180
-// Status: matching
-// When the actor is in the given state: the animation of the first part
-// (the given value goes with it), the second part attached, DrawFacingObject.
+// In the given state: draws the first part with the second attached, then DrawFacingObject
 void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1829,14 +1689,8 @@ void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float f
 }
 
 // Address: 0x00021200
-// Status: matching
-// The second start/attach block is written in both arms of the weight test
-// (VC7 merges the copies); written once after it, the second SetAnimation(0, 0)
-// pushes both zeros before mov ecx, esi.
-// When the actor is in the given state: starts the animation of the first
-// part (with the actor value) and attaches the others to it, twice over;
-// for the kinds that ask for it the parts get full weight in the first
-// value. A kind of update 4 clears its extra part instead.
+// In the given state: draws every part twice, attached to the first. With shaderMode_MAYBE, the second draw has full
+// weight in the first shader value. Kinds with drawMode_MAYBE 4 only draw the extra part.
 void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
@@ -1888,12 +1742,8 @@ void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, f
 }
 
 // Address: 0x00021320
-// Status: matching
-// Draws one actor in a phase: turns alpha blending on, picks the resource
-// animation of the actor (when its record has resources) and runs the draw
-// mover of the actor (g_drawMovers) for the kinds that are loaded. Phases 8
-// and 13 draw with a blend of their own (source one for the kinds of update
-// 3).
+// Draws one actor in a phase with its resource animation and draw mover (g_drawMovers), if its kind is loaded. Phases
+// 8 and 13 use alpha blending, or additive for drawMode_MAYBE 3.
 void CEventPlayer::DrawActor(int entity, int phase) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1922,10 +1772,7 @@ void CEventPlayer::DrawActor(int entity, int phase) {
 }
 
 // Address: 0x00021420
-// Status: matching
-// Draws an actor of the depth order in a phase, in its own matrix (the
-// position and the three turns), unless its kind is of update 2 and its
-// record asks for that to be skipped.
+// Draws an actor at its position and angles, unless its kind has update 2 and it has a player model
 void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 	EventEntity * actor = this->entities[index];
 	if (actor->record->hasPlayerModel == 0 || this->data->updateFlags[actor->record->kind] != 2) {
@@ -1943,18 +1790,9 @@ void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 }
 
 // Address: 0x000214C0
-// Status: matching
-// The curve lookups are written as in StepActors (see there); the next
-// key's value is the result when the two keys share a frame. The position of
-// the second actor is passed by two calls in an if/else (VC7 shares their
-// tail; a ternary argument does not).
-// Places the camera of the event (CEventCamera) for this frame: it looks from
-// the position of the first actor to the position of the second (a scene
-// segment of the first actor may give both, with its own roll and field of
-// view), rolled and zoomed by the two curves of the camera record. A curve
-// holds the value of the key before the frame, or eases to the next key when
-// the next key is marked so.
-// The frame is s_at (PlaceCameraTick sets it).
+// Places the camera for frame s_at (set by PlaceCameraTick), looking from the first actor to the second. A scene
+// segment of the first actor can give both, with its own roll and field of view. Otherwise those come from the camera
+// record's two curves, which hold the last key's value or ease to the next key if it's marked eased.
 void CEventPlayer::PlaceEventCamera() {
 	D3DVECTOR none = { 0.0f, 0.0f, 0.0f };
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -1980,7 +1818,7 @@ void CEventPlayer::PlaceEventCamera() {
 					break;
 				}
 			}
-			float value[2];   // the values of the keys around the frame
+			float value[2];   // keys around the frame
 			UINT beforeKey;
 			if (k == 0) {
 				value[0] = 0.0f;
@@ -2018,7 +1856,7 @@ void CEventPlayer::PlaceEventCamera() {
 	float frame = (float)s_at;
 	int fov;
 	if (record->fovCount <= 0) {
-		fov = 0x3555;   // 75 degrees
+		fov = 0x3555;
 	} else {
 		UINT k;
 		for (k = 0; k < record->fovCount; k++) {
@@ -2026,7 +1864,7 @@ void CEventPlayer::PlaceEventCamera() {
 				break;
 			}
 		}
-		float value[2];   // the values of the keys around the frame
+		float value[2];   // keys around the frame
 		UINT beforeKey;
 		if (k == 0) {
 			value[0] = 75.0f;
@@ -2049,21 +1887,9 @@ void CEventPlayer::PlaceEventCamera() {
 }
 
 // Address: 0x00021830
-// Status: matching
-// The two tests of the first exit are separate ifs: VC7 then emits that
-// return 1 inline before it saves ebp (one combined test shares a single
-// return 1 at the end). The text buffer (0x100, the frame) is declared at
-// function scope, which keeps the load of the language table below the
-// inline strcpy; the count of the next line is read through data, its wait
-// through this->data, as the original loads them.
-// Steps the subtitles; returns 1 when there are none left (or none in the
-// language) and the caller can go on, 0 while a line is showing. A line is
-// shown once the one before it has ended (GetWindowState gives the state of the
-// text box: 0 free, 1 or 3 showing). States 1 and 3 count the frames of each
-// page down and turn the page; state 3 (the last page of a line) also
-// sets the wait before the next line. A new line is shown with its style,
-// and for events that ask for it a second box (style 5) repeats it with the
-// text of the language table between $n and $r$e$r.
+// Steps the subtitles. Returns 0 while a line is showing, 1 when none are left or the language has none. A line waits
+// for the last one to end (GetWindowState: 0 free, 1 or 3 showing, 3 on the last page). In some events a second box
+// (5) shows the speaker's name.
 int CEventPlayer::StepSubtitles() {
 	char buffer[0x100];
 	EventData * data = this->data;
@@ -2147,14 +1973,8 @@ int CEventPlayer::StepSubtitles() {
 }
 
 // Address: 0x00021B20
-// Status: matching
-// The point is declared at function scope: VC7 then keeps the load of the
-// cue position below its memset, as the original does (a block-scope array
-// lets it hoist the load above the zeroing).
-// Runs the sound cues of an actor on this frame: starts a sound on its start
-// frame (the event id plus 100 for sound 0x39), stops it on its stop frame,
-// and moves it to the position of its cue (in world space for the first two
-// actors, otherwise through the matrix of the actor).
+// Starts and stops an actor's sounds on their frames (sound 0x39 uses the event id + 100) and moves them to their
+// cues, in world space for the first two actors, else through the actor's matrix
 void CEventPlayer::RunSoundCues(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventEntityRecord * record = actor->record;
@@ -2204,10 +2024,8 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 }
 
 // Address: 0x00021D00
-// Status: matching
-// Called every frame: when a sound of the list starts on this frame, flips
-// the audio pause and starts the next sound of the list, if it begins before
-// the end of the event.
+// When a listed sound starts on this frame, flips the audio pause and starts the next one if it begins before the
+// event ends
 void CEventPlayer::UpdateSoundList() {
 	EventSounds * sounds = &this->data->soundList;
 	for (UINT i = 0; i < sounds->count; i++) {
@@ -2223,21 +2041,14 @@ void CEventPlayer::UpdateSoundList() {
 }
 
 // Address: 0x00021D90
-// Status: matching
-// The look values are handled by loops over the three slots: the clamp loop (`<= 2`, not unrolled) and the table
-// loop (`< 3`, unrolled; VC7 keeps look.value[0] and [1] in ecx/edx, refreshes them after the clamp store and
-// leaves [2] in memory). The model values are one zeroed array (memset gives xor eax, eax; mov edi, eax; mov edx, eax).
-// Looks of an actor (the three values of look): applies the changes
-// that start on this frame; for the players of update 2 it then hands the
-// values to the player as indices of the tables (the first is the
-// eyes, which close while the countdown of the actor runs) and as model
-// values of the event data.
+// Applies look changes that start on this frame. For player models (update 2), values below 4 pick parts (the first
+// is the eyes, closed while the countdown runs), higher ones pick models from the event data.
 void CEventPlayer::UpdateLooks(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventEntityRecord * record = actor->record;
 	UINT i;
 	if (!g_frame) {
-		return;   // the looks change on a frame, and the blink they show counts frames
+		return;   // looks and blinks count 60 Hz frames
 	}
 	if (!(this->data->hasResources > 0)) {
 		return;
@@ -2286,13 +2097,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 }
 
 // Address: 0x00021F30
-// Status: matching
-// Both calls are written out in each branch: VC7 merges the identical
-// StartColourFade tails itself (one call after the if/else puts the colour in
-// another register and moves the reload of this).
-// Called every frame: starts the screen fades of the list that begin on this
-// frame, from opaque to clear or the other way (black or white), over their
-// duration.
+// Starts the screen fades (black or white, in or out) that begin on this frame
 void CEventPlayer::StartScreenFades() {
 	EventFades * fades = &this->data->fades;
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -2319,14 +2124,7 @@ void CEventPlayer::StartScreenFades() {
 }
 
 // Address: 0x00022010
-// Status: matching
-// The point is declared at function scope, as in RunSoundCues, so that its
-// zeroing comes before the load of the cue position.
-// Runs the effect cues of an actor on this frame (the same as RunSoundCues,
-// for the effects of the event data): makes the effect on its start frame,
-// stops it on its stop frame, and places it with a position and a direction
-// (as they are for the first two actors, otherwise through the matrix of
-// the actor).
+// RunSoundCues for effects: starts, stops and places them with a position and a direction
 void CEventPlayer::RunEffectCues(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventEntityRecord * record = actor->record;
@@ -2372,8 +2170,7 @@ void CEventPlayer::RunEffectCues(UINT entity) {
 	}
 }
 
-// The tests that end cases 10 and 0xB of CEventPlayer::StepModelState; see its note.
-// Quality: stand-in (a static __forceinline helper; plain inline does not give the bytes, and the tests written out in both cases as else-if chains take the helper's copy out of the fold)
+// Shared end of cases 10 and 0xB of StepModelState
 static __forceinline void stepEnd7F(EventEntity * actor, int next) {
 	if (next == 1) {
 		actor->player->PlayAnimation(0x7F);
@@ -2390,23 +2187,11 @@ static __forceinline void stepEnd7F(EventEntity * actor, int next) {
 }
 
 // Address: 0x00022200
-// Status: matching
-// `next` is left uninitialized for a mode other than 0-3 (an original defect: VC7 then reads the dead slot of the first parameter, the
-// original's `mov edi, [esp+0x14]`), and the mode tests read actor->pathValue itself (a mode local lets VC7 thread the tests
-// into an else-if chain; the original tests all four). The counters test `<= 0` (test/jg) and case 2 calls in an if/else
-// with the zero test first. The tests of cases 10 and 0xB are one inlined helper: its compare and store of 4 are the two uses
-// that keep 4 in ebp, and case 0xB's PlayAnimation(0x7F) becomes `push 0x7F; jmp` into case 0xE's copy. Written out in both
-// cases with a return in each test, that tail stays apart; as else-if chains the function matches, but the helper's copy
-// leaves the object and the fold of the image moves. The tests of cases 7 and 6 are written out: a helper for them breaks
-// case 6's merge.
-// Steps the state of an actor that plays a player model: the state is set from
-// the mode of the actor (pathValue) the first time, then each state starts a
-// player animation (PlayAnimation) and waits for it (IsAnimationDone) before it
-// goes to the next. Cases 7, 6 and 11 end in the same tests, which the
-// original shares between them.
+// Steps the state of an actor with a player model. The actor's mode (pathValue) picks the first state, then each
+// state starts a player animation and waits for it to finish.
 void CEventPlayer::StepModelState(UINT entityIndex) {
 	EventEntity * actor = this->entities[entityIndex];
-	int next = (int)entityIndex;   // what the Xbox reads for a mode other than 0-3
+	int next = (int)entityIndex;   // the Xbox's value for modes other than 0-3
 	if (actor->pathValue == 0) {
 		next = 1;
 	}
@@ -2558,15 +2343,8 @@ void CEventPlayer::StepModelState(UINT entityIndex) {
 }
 
 // Address: 0x00022530
-// Status: matching
-// Steps an actor that plays a player model: places the model (PlacePlayerAt)
-// by the position and the angles of the actor, then plays the player
-// animation, blended from two resources when the actor has two, or the voice
-// lines of the player model by their frames.
-// Every tick the model is placed and its pose's frame set (the player poses from them in its Exec1Event); the voice
-// lines and the states that start the player's own animations go by 60 Hz frames.
-// Original defect: when neither player file exists, `file` is never set (the
-// original reads its stack slot, which holds the argument).
+// Steps an actor with a player model. The model is placed and posed every tick (blended from two resources if it has
+// two). Voice lines and the states that start its own animations go by 60 Hz frames.
 void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 	int angles[3] = { 0, 0, 0 };
 	EventEntity * actor = this->entities[entityIndex];
@@ -2574,7 +2352,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 	if (this->data->hasResources > 0 && this->data->moverFlags[record->kind] != 0 && record->hasPlayerModel != 0 && actor->player != NULL) {
 		angles[0] = actor->pitch;
 		angles[1] = actor->heading + actor->turn + 0x8000;
-		// whether the actor moved is told on the 60 Hz frames, from one frame's place to the next's
+		// Measure movement between 60 Hz frames
 		if (g_frame) {
 			actor->speed = vDist(&actor->position, &actor->prevPosition);
 			if (actor->speed > 0.0f) {
@@ -2587,7 +2365,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 				actor->player->SetPose((Motion *)this->data->resources[actor->resource], 0.0f, actor->resourceFrame);
 				return;
 			}
-			Progress * file = NULL;   // the Xbox has the last FileGet's NULL here
+			Progress * file = NULL;
 			if (FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0) != NULL) {
 				file = (Progress *)FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0);
 			} else if (FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0) != NULL) {
@@ -2620,11 +2398,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 }
 
 // Address: 0x00022770
-// Status: matching
-// Sets, for every part of every resource of the event, the draw state by the
-// kind of the resource (0 and 1 take the texture stage key of that kind, 2 a
-// fixed key) and the value GetRegionValue gives for the camera position (the
-// light of the region the camera is in).
+// Sets the texture key (by resource kind) and the region's light at the camera on every part
 void CEventPlayer::SetDrawStates() {
 	EventData * data = this->data;
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
@@ -2656,13 +2430,7 @@ void CEventPlayer::SetDrawStates() {
 }
 
 // Address: 0x00022840
-// Status: matching
-// Quicksort of the depths (and with them the order of the actors) from first
-// to last: mode 0 sorts ascending, any other mode descending. VC7 turns the
-// second recursive call into a jump back to the top (tail recursion). The
-// walks index this->depths and the first depth is read before the mode test
-// (the original shares that compare between the two modes); a walking pointer
-// or a local copy of this->depths swaps edx and edi throughout.
+// Quicksort of the depths and the actor order. Mode 0 is ascending, any other descending.
 void CEventPlayer::SortDepths(int mode, int first, int last) {
 	float pivot = (this->depths[first] + this->depths[last]) * 0.5f;
 	int i = first;
@@ -2712,11 +2480,8 @@ void CEventPlayer::SortDepths(int mode, int first, int last) {
 }
 
 // Address: 0x00022990
-// Status: matching
-// Ends the event's hold on the game: puts the camera back to the player
-// (fades it in), resumes the audio, clears the six text lines and frees the
-// actors with what each made (the animation buffer, the player model and the
-// two owned players), then the event file if it was loaded for this event.
+// Clears the camera's fade, resumes the audio, closes the six text boxes and frees the actors with what they made,
+// then the event file if it was loaded for this event
 CEventPlayer::~CEventPlayer() {
 	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
 	if (camera != NULL) {
@@ -2759,21 +2524,8 @@ CEventPlayer::~CEventPlayer() {
 }
 
 // Address: 0x00022AF0
-// Status: matching
-// The curve lookups convert in each arm of an if/else-if chain (the
-// original's separate `fld before; jmp` copies are VC7's merged tails of
-// those conversions; a result variable joined before one conversion keeps
-// one copy, or keeps `before` on the FPU), and the two key values are one
-// array per lookup: its own 8-byte slot, not shared with the other lookup.
-// The interpolation is a ternary inside the conversion (an if/else with two
-// conversions puts the loop index in ebx for the rest of the body), and
-// `direction` is declared at the top of the loop body (in its block, VC7
-// schedules the copy of x after the other two).
-// Steps the actors from the third on to the current frame: keeps the last
-// position, takes the new position, direction and path from the path
-// animation, the turn and the roll from their key curves (degrees to 16 bit
-// angles), the pitch from the direction for the kinds that tilt, and the
-// resources that play.
+// Steps the actors from the third on to a frame: position, direction and path value from the path, turn and roll from
+// their curves (degrees to 16-bit angles), pitch from the direction for kinds that tilt, and the playing resources.
 static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 	{
 		D3DVECTOR direction;
@@ -2791,7 +2543,7 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 					break;
 				}
 			}
-			float value[2];   // the values of the keys around the frame
+			float value[2];   // keys around the frame
 			UINT beforeKey;
 			if (k == 0) {
 				value[0] = 0.0f;
@@ -2823,7 +2575,7 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 					break;
 				}
 			}
-			float value[2];   // the values of the keys around the frame
+			float value[2];   // keys around the frame
 			UINT beforeKey;
 			if (k == 0) {
 				value[0] = 0.0f;
@@ -2852,7 +2604,6 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 	}
 }
 
-// The position alone of an actor at a frame
 static void ActorPositionAt(CEventPlayer * event, UINT i, int at, D3DVECTOR * position) {
 	EventEntity * actor = event->entities[i];
 	int pathId;
@@ -2861,14 +2612,13 @@ static void ActorPositionAt(CEventPlayer * event, UINT i, int at, D3DVECTOR * po
 	event->SampleActor(i, at, position, &pathId, &direction, &value, 0);
 }
 
-// Every tick: each actor from the third on as the frame shown has it (StepActorAt), and between 60 Hz frames taken
-// s_part of the way to where the next frame has it, unless that step is a cut. The position of the frame before is
-// kept on the 60 Hz frames, for what tells a moving actor from a standing one.
+// Poses each actor from the third on at the shown frame, interpolated between 60 Hz frames unless it's a cut.
+// prevPosition is updated on 60 Hz frames, to tell moving actors from standing ones.
 void CEventPlayer::StepActors() {
 	for (UINT i = 2; i < this->data->entityCount; i++) {
 		EventEntity * actor = this->entities[i];
 		if (g_frame) {
-			// where the frame before had it: what position still holds, unless ticks since have moved it on
+			// At 60 Hz position still holds the last frame's. Above that, ticks have moved it on.
 			if (g_step == 1.0f || s_before < 0) {
 				actor->prevPosition = actor->position;
 			} else {
@@ -2907,15 +2657,8 @@ void CEventPlayer::StepActors() {
 }
 
 // Address: 0x00022E50
-// Status: matching
-// The random start reads actor->record at each use (a record local kept the
-// register of the animation index for the record); the file id of a player is
-// stored in each arm of its test, not through an id local.
-// Loads the event data (the event file of the event id), makes the actors
-// from its records, gives the actors from the third on the file of their
-// player (from the global of the player slot, or the id of the event), makes
-// their player models, loads the resources, and starts the animations of the
-// actors that start on a random frame. The parameter is not used.
+// Loads the event data and makes its actors, their player models and resources. Players come from the slot's global
+// or the event's id. Some animations start on a random frame.
 void CEventPlayer::LoadEventData(void * unused) {
 	int angles[3] = { 0, 0, 0 };
 	D3DVECTOR position = { 0.0f, 0.0f, 0.0f };
@@ -2973,9 +2716,7 @@ void CEventPlayer::LoadEventData(void * unused) {
 }
 
 // Address: 0x000231E0
-// Status: matching
-// Collects the actors from the third on with their depths (the z of their
-// position in view space) and sorts them (SortDepths: first, mode, last).
+// Sorts the actors from the third on by view-space depth
 void CEventPlayer::SortActors() {
 	EventData * data = this->data;
 	this->visibleCount = 0;
@@ -2993,7 +2734,6 @@ void CEventPlayer::SortActors() {
 }
 
 // Address: 0x000232A0
-// Status: matching
 void CEventPlayer::DrawListEvent(unsigned phase) {
 	StoreMatrix(this->matrix);
 	switch (this->state) {
@@ -3183,7 +2923,6 @@ float g_file14Position_MAYBE[3] = { 144.77585f, -658.3994f, 46.67175f };
 float g_sphereOffsetMesh2_MAYBE[3] = { -0.002f, 2.026f, -0.0081f };
 
 // Address: 0x001EBEFC
-// Layout: stand-in (a three-float offset declared nine long to fill the space before the next data)
 float g_sphereOffsetMesh1_MAYBE[9] = { -0.002f, 0.3996f, -0.6527f };
 
 extern LightStack g_lightStack;

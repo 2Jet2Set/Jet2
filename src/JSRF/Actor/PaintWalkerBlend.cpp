@@ -1,7 +1,3 @@
-/* JSRF Decompilation: JSRF/Actor/PaintWalkerBlend.cpp
-The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_MAYBE in ends there.
-*/
-
 #include <string.h>
 #include <math.h>
 #include "CPaintWalker_MAYBE.hpp"
@@ -10,12 +6,7 @@ The object after CPaintWalker_MAYBE: the order the compiler emits CPaintWalker_M
 
 
 // Address: 0x000E93C0
-// Status: matching
-// The step is a float local, as in CBouncingWalker::UpdateAnimations: written into
-// the call, it leaves lea edi, [esi+0xF4] below the fstp.
-// Plays the animations of the walk and the turn, blended by how fast the
-// object speeds up and turns; it is CBouncingWalker::UpdateAnimations without the
-// test of the state and with one more frame at 0x100.
+// CBouncingWalker::UpdateAnimations without the state test, plus one more frame counter at 0x100
 void CPaintWalker_MAYBE::BlendAnimations() {
 	if (this->owner->flags & 0x100) {
 		return;
@@ -23,7 +14,7 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 	float step = this->owner->speed * 0.16f * g_step;
 	addModOrClamp(this->animations[0], &this->frame, step, FALSE);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->frame);
-	// the change of a frame: the last speed is the last tick's
+	// change per frame (lastSpeed is from the last tick)
 	float change = (this->owner->speed - this->lastSpeed) / g_step;
 	if (change != 0.0f || this->moveBlend != 1.0f) {
 		if (change > 0.11111111f) {
@@ -48,7 +39,7 @@ void CPaintWalker_MAYBE::BlendAnimations() {
 		}
 		PoseTreeAdded(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->animations[1], this->moveBlend);
 	}
-	// the turn of a frame: the last yaw is the last tick's
+	// turn per frame (`turn` holds the last tick's yaw)
 	int turn = (int)((float)g_missionGeometry->AngleDifference(this->owner->angles.y, this->turn) / g_step);
 	if (turn != 0 || this->turnBlend != 1.0f) {
 		int limit = this->params->maxTurn >> 1;

@@ -1,8 +1,3 @@
-/* JSRF Decompilation: JSRF/Files/DemoInitializer.cpp
-Object 0x00079B50-0x0007BC0F: CUncoveredPauseMenu and
-DemoInitializer with its camera child CDemoCamera. The next object is ActSequence (0x0007BC10).
-*/
-
 #include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Event/CFadeManager.hpp"
 #include "../Stage/CStageRegions.hpp"
@@ -13,10 +8,8 @@ DemoInitializer with its camera child CDemoCamera. The next object is ActSequenc
 #include "../Core/TickRate.hpp"
 
 // Address: 0x0007AB40
-// Status: matching
-// Slot 13: opens (frame 0 to 30), fades the strings in, runs the input and
-// the highlight pulse, cross-fades on a selection change, fades out and
-// closes.
+// Opens (frames 0 to 30), fades the text in, reads input and pulses the highlight, cross-fades between selections,
+// then fades out and closes
 void CUncoveredPauseMenu::Exec0UncoveredPause() {
 	switch (this->state) {
 	case 0:
@@ -87,7 +80,6 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 }
 
 // Address: 0x0007AE10
-// Status: matching
 DemoInitializer::DemoInitializer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) : CActBase(lpParent, ActID, ActFlag) {
 	if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) {
 		this->file = (DemoFile *)FileGet(eFILETYPE_ENDING, 0, 1, 0);
@@ -110,13 +102,7 @@ DemoInitializer::DemoInitializer(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->waiting = TRUE;
 }
 
-// Address: 0x0007B830
-// Status: matching
-// DemoInitializer::`scalar_deleting_destructor', generated here with the
-// vtable by the constructor.
-
 // Address: 0x0007B850
-// Status: matching
 CDemoCamera::CDemoCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, void * entries, DWORD entryCount) : CDrawBase(lpParent, ActID, ActFlag) {
 	this->entries = entries;
 	this->entry = 0;
@@ -126,19 +112,11 @@ CDemoCamera::CDemoCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, vo
 	this->entryCount = entryCount;
 }
 
-// Address: 0x0007B8B0
-// Status: matching
-// CDemoCamera::`scalar_deleting_destructor', generated here with the
-// vtable by the constructor.
-
 // Address: 0x0007B8D0
-// Status: matching
-// Waits for the mission to load and the music to start, then runs the
-// entries of the demo file: each sets globals 0x14D-0x150, sets up the
-// mission and creates a camera for the entry's frames; the first also
-// creates the title overlay (CEndingPicturesParent in the ending, CTitleScreenHost
-// otherwise unless global 9 is set). Fades out near the end of the last
-// entry and deletes itself after it.
+// Waits for the mission and the music, then plays the demo file's entries. Each sets globals 0x14D-0x150, sets up the
+// mission and creates a camera for its frames. The first also creates the title overlay (CEndingPicturesParent in the
+// ending, else CTitleScreenHost unless global 9 is set). Fades out near the end of the last entry, then deletes
+// itself.
 void DemoInitializer::Exec0Default() {
 	UINT i;
 	CActBase * act;
@@ -209,31 +187,17 @@ void DemoInitializer::Exec0Default() {
 }
 
 // Address: 0x0007AF70
-// Status: matching
 DemoInitializer::~DemoInitializer() {
 }
 
 // Address: 0x0007AF80
-// Status: matching
 CDemoCamera::~CDemoCamera() {
 }
 
 // Address: 0x0007AF90
-// Status: matching
-// The empty-looking test of flag 8 holds an inline `nop` (the original has
-// test/je over a single nop). The __asm block is also why `this` lives in a
-// stack slot reloaded at every use and the flags are cleared only after the
-// camera copy. The buffers handed to SampleCameraAnim are 16 entries each (the
-// frame is 0xC4 bytes), of which eight are filled and read.
-// Slot 1: steps the camera along the path (entries points to the entries,
-// entry is the current one) and sets ready when the camera is ready.
-// The eye and target are the entry's own, taken through the current matrix,
-// or come from the animation SampleCameraAnim reads. The flags of an entry attach
-// the camera to players found through action 0xB (which holds a table of
-// action ids at 0x1244, each of which holds at 0x8D4 the id of the action
-// with the position at 0xCA4 and the angle at 0xCC0): bits 0-3 apply the
-// transform of the player of the mode (below 4), bits 4-7 put the target at
-// the average position of the players they select.
+// Steps the camera along the path. The eye and target are the entry's own or come from its animation. Entry flags:
+// bit 0 moves with the player `mode` (below 4), bit 2 turns with them, bit 1 calls EnableSomeExtraDrawListCode, bits
+// 4-7 aim at the average position of the players they select, bit 8 loops the animation.
 #define ENTRY (((DemoCamEntry *)this->entries)[this->entry])
 #define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
 #define PLAYER_POS(act) (&((CPlayer *)(act))->position.x)
@@ -247,8 +211,8 @@ void CDemoCamera::Exec0Default() {
 	BOOL followed;
 	BOOL followedOk;
 
-	// every tick: the players it follows move every tick, and its keys run at their speed; the entries are counted in
-	// 60 Hz frames, so a cut to the next entry comes on a frame
+	// Runs every tick because the followed players move every tick. Entries are counted in 60 Hz frames, so cuts land
+	// on a frame.
 	TICK_EVERY(this);
 	this->ready = FALSE;
 	this->copySomeVectors();
@@ -419,8 +383,7 @@ void CDemoCamera::Exec0Default() {
 #undef PLAYER_POS
 
 // Address: 0x0007B750
-// Status: matching
-// Slot 3: draws the scene from the camera in pass 0x13 once it is ready.
+// Draws the scene in pass 0x13 once the camera is ready
 void CDemoCamera::DrawListDefault(unsigned phase) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	this->getParentAction();

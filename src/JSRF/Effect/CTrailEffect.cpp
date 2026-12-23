@@ -1,24 +1,11 @@
-/* JSRF Decompilation: JSRF/Effect/CTrailEffect.cpp
-Object 0x000DAC90-?: the action CTrailEffect (vtable 0x001CE6F8) that MakeTrailAction
-makes. 0x000DAC90 calls the base constructor and stores
-the vtable 0x001CE6F8 (exception handler 0x00188CE8), followed by its destructor
-0x000DAD60 (same handler) and the methods 0x000DADD0, 0x000DADE0 (called by the
-machine CStopWalker_MAYBE in CStopWalker_MAYBE), 0x000DAE30, 0x000DAED0 and 0x000DAF90.
-The collider of its spheres (0x002174CC, 0x002174F0) is data of this object. It
-continues past 0x000DB0EF: the functions 0x000DB0F0, MakeTrailAction (the factory),
-the slots 0x000DB310 (scalar deleting destructor), 0x000DB330 and 0x000DB3D0
-belong to it. The scalar deleting
-destructor 0x000DB310 is the compiler's. The function at 0x000DB260
-ends with its ret at 0x000DB305. The next
-object starts at 0x000DB3E0 (CPlacedEffect).
-*/
+/* A trail of effects with colliders around them, made by MakeTrailAction */
 
 #include <string.h>
 #include "CTrailEffect.hpp"
 #include "../Core/TickRate.hpp"
 
-// The collider of the effects: one sphere of radius 3
 // Address: 0x002174CC
+// Collider of the effects, one sphere of radius 3
 static ColliderSpherePart g_effectSphereParts[1] = {
 	{ { 0.0f, 0.0f, 0.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 7, 10 }
 };
@@ -26,7 +13,6 @@ static ColliderSpherePart g_effectSphereParts[1] = {
 static ColliderSphere g_effectSphere = { g_effectSphereParts, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
 
 // Address: 0x000DAC90
-// Status: matching
 CTrailEffect::CTrailEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	this->state = 0;
@@ -46,7 +32,6 @@ CTrailEffect::CTrailEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 }
 
 // Address: 0x000DAD60
-// Status: matching
 CTrailEffect::~CTrailEffect() {
 	for (int i = 0; i < 0x10; i++) {
 		if (this->spheres[i].collider != NULL) {
@@ -56,8 +41,6 @@ CTrailEffect::~CTrailEffect() {
 }
 
 // Address: 0x000DADD0
-// Status: matching
-// Stops the action (the machine calls it when it ends).
 void CTrailEffect::Stop() {
 	if (this->state == 0) {
 		this->state = 3;
@@ -65,17 +48,14 @@ void CTrailEffect::Stop() {
 }
 
 // Address: 0x000DADE0
-// Status: matching
-// Sets the place and the movement of the effect that is made next.
+// Sets the position and velocity of the next effect
 void CTrailEffect::SetNextEffect(D3DVECTOR * a, D3DVECTOR * b) {
 	this->effects[this->head].position = *a;
 	this->effects[this->head].velocity = *b;
 }
 
 // Address: 0x000DAE30
-// Status: matching
-// Every second frame makes the effect of the current place and moves on to the
-// next one, which starts as a copy.
+// Makes an effect every second frame. The next one starts as a copy.
 void CTrailEffect::EmitEffect() {
 	if (this->toggle != 0) {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -93,9 +73,7 @@ void CTrailEffect::EmitEffect() {
 }
 
 // Address: 0x000DAED0
-// Status: matching
-// Moves the effects that are still running on and drops the oldest ones that
-// are over; when the newest is over too the action is done.
+// Moves the running effects and drops the oldest finished ones. Sets flag 1 once the newest is over too.
 void CTrailEffect::UpdateEffects() {
 	UINT index = this->tail;
 	if (index != this->head) {
@@ -123,9 +101,7 @@ void CTrailEffect::UpdateEffects() {
 }
 
 // Address: 0x000DAF90
-// Status: matching
-// Registers the effects near the player as colliders, and the segment from
-// the oldest to the newest as a query.
+// Queues colliders for the effects near the player and a query for the segment from the oldest to the newest
 void CTrailEffect::QueueEffectQueries() {
 	UINT used = 0;
 	if (this->tail != this->head) {
@@ -160,10 +136,8 @@ void CTrailEffect::QueueEffectQueries() {
 }
 
 // Address: 0x000DB0F0
-// Status: matching
-// Tests the last segment of the ring against the stage; the first hit is
-// kept as the new direction. The two points are one array: separate locals
-// are laid out in another order.
+// Traces the segment from the newest to the oldest effect. The first hit makes a trail there, and every hit drops the
+// oldest effect.
 void CTrailEffect::TestLastSegment() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		D3DVECTOR segment[2];
@@ -196,9 +170,7 @@ void CTrailEffect::TestLastSegment() {
 }
 
 // Address: 0x000DB260
-// Status: matching
-// Makes the action under the mission object and hands it two points; -1 when
-// there is no free id.
+// Makes the action under the mission. Returns its id, or -1 if none is free.
 int __cdecl MakeTrailAction(D3DVECTOR * a, D3DVECTOR * b) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
@@ -211,7 +183,3 @@ int __cdecl MakeTrailAction(D3DVECTOR * a, D3DVECTOR * b) {
 	}
 	return -1;
 }
-
-// Address: 0x000DB310
-// Status: matching
-// CTrailEffect::`scalar_deleting_destructor', generated with the vtable.

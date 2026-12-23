@@ -1,11 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/DigitCounter.cpp
-Object 0x00101BE0-0x001022BD: the action CDigitCounter (vtable 0x001D1D90, 16
-slots; the exception handler 0x00189888 serves its constructor and its
-destructor).
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* A four-digit number of the owner that slides in when it changes */
 
 #include "DigitCounter.hpp"
 #include "HudEdge.hpp"
@@ -13,9 +6,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x00101BE0
-// Status: matching
-// Makes the counter of the number kind of the owner ownerId. Without a quad
-// object (g_drawFactory refuses) the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CDigitCounter::CDigitCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int kind, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -53,7 +44,6 @@ CDigitCounter::CDigitCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 }
 
 // Address: 0x00101D60
-// Status: matching
 CDigitCounter::~CDigitCounter() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -62,10 +52,7 @@ CDigitCounter::~CDigitCounter() {
 }
 
 // Address: 0x00101DC0
-// Status: matching
-// Follows the number of the owner: a new number makes the digits again and slides the
-// counter in. The states: 0 starts (falls into 2), 2 slides in (0.1 per frame),
-// 3 waits 0x78 frames, 5 fades out (1/30 per frame), 6 deletes.
+// A new number slides the counter in again. States: 0 start, 2 slide in, 3 wait 120 frames, 5 fade out, 6 delete.
 void CDigitCounter::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -117,11 +104,7 @@ void CDigitCounter::Exec0Default() {
 }
 
 // Address: 0x00101F20
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the four digits as glyph quads (the owner must show the
-// counter: bit 0x20000000 of its word at 0x16AC) and the label; passes 2 and 7 sort
-// the action in front. As in CCounterWindow the original copies the y of the row, the
-// x of the glyph and the copies of them as dwords.
+// Draws the digits and the label while the owner's partFlags has bit 29
 void CDigitCounter::DrawListDefault(unsigned phase) {
 	CActBase * owner = g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -199,12 +182,6 @@ void CDigitCounter::DrawListDefault(unsigned phase) {
 		}
 	}
 }
-
-// 0x001022A0 is the scalar deleting destructor (slot 0), generated with the destructor.
-
-// Address: 0x001022A0
-// Status: matching
-// CDigitCounter::`scalar_deleting_destructor', generated with the vtable.
 
 extern HudGlyph g_hudFrameGlyph;
 

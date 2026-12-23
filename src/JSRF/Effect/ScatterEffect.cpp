@@ -1,22 +1,6 @@
 // CompileFlags: /Ogityb2 /GF /GX /Gy
-// Layout: stand-in (/Ob2 for this unit alone; a game project is built with one set of flags)
-/* JSRF Decompilation: JSRF/Effect/ScatterEffect.cpp
-Object 0x000C2420-0x000C385F: the effect class CScatterEffect_MAYBE (vtable 0x001CDCF8), the base of CScatterEffectFx_MAYBE
-(CScatterEffect_MAYBE) and CScatterEffectPlain_MAYBE (CScatterEffectPlain_MAYBE). The next function, 0x000C3860, is the constructor of the action
-CEffectList (CEffectList), which makes these objects from a table.
-
-Built with /Ob2: the empty destructor is an ordinary function that the scalar deleting destructor expands and the
-object still holds (0x000C2470, called by the derived classes), and the states expand StepFrame the same way.
-
-Order. Constructor, destructor, then the draw function, the states from 2 on and the update, and behind them the
-functions those call. The first pass is the constructor, the destructor and the functions at the end of the file; the vcall
-thunks of the state table (0x000C2F30-0x000C2FB0, defined here with the table) close it; the scalar deleting
-destructor heads the rest, which waited for the functions behind it. States 4 and 7 call nothing that the image
-shows: they step the frame through an inline function defined behind them.
-
-Data. The state table 0x00215E50 is this object's (its thunks lie in this object's code), so the sound table
-0x00215E90 behind it is too, although CScatterEffectFx_MAYBE in the object before uses it as well.
-*/
+/* CScatterEffect_MAYBE: objects that follow a path and scatter when a player comes near. CEffectList makes them from
+a table. */
 
 #include "CScatterEffect_MAYBE.hpp"
 #include "../Core/DrawDistance.hpp"
@@ -30,7 +14,6 @@ float __cdecl fmax(float x, float y);
 static BOOL stepToEnd(short * animation, float * frame);
 
 // Address: 0x000C2420
-// Status: matching
 CScatterEffect_MAYBE::CScatterEffect_MAYBE(BYTE * record) {
 	this->record = (EffectPathRecord *)record;
 	this->state = 0;
@@ -44,16 +27,10 @@ CScatterEffect_MAYBE::CScatterEffect_MAYBE(BYTE * record) {
 }
 
 // Address: 0x000C2470
-// Status: matching
 CScatterEffect_MAYBE::~CScatterEffect_MAYBE() {
 }
 
-// Address: 0x000C2FC0
-// Status: matching
-// CScatterEffect_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000C2FE0
-// Status: matching
 void CScatterEffect_MAYBE::Draw() {
 	SetTranslateTransformedCoord(&this->position.x);
 	this->visibility = this->GetVisibility(g_playerSnapshot->sharedObjects[this->kind]);
@@ -75,22 +52,18 @@ void CScatterEffect_MAYBE::Draw() {
 }
 
 // Address: 0x000C30C0
-// Status: matching
-// State 3: steps the animation, round to the start at its end.
+// Loops the animation in place
 void CScatterEffect_MAYBE::State3() {
 	this->StepFrame(this->animation, &this->frame);
 }
 
 // Address: 0x000C3100
-// Status: matching
-// State 4: steps the animation to its last frame.
 void CScatterEffect_MAYBE::State4() {
 	stepToEnd(this->animation, &this->frame);
 }
 
 // Address: 0x000C3140
-// Status: matching
-// State 5: the time to fly by variant, the sound, the box.
+// Starts the flight, which lasts longer for some variants
 void CScatterEffect_MAYBE::State5() {
 	this->frame = 0.0f;
 	this->state = 6;
@@ -108,11 +81,7 @@ void CScatterEffect_MAYBE::State5() {
 }
 
 // Address: 0x000C31B0
-// Status: matching
-// The frame is read once into a local after the step (the original keeps it in st0 for both
-// variant tests), and the landing test lists the nonzero case first so its state-8 store is
-// the tail shared with variant 3.
-// State 6: flies on the path; at the end of the animation the object lands.
+// Flies along the direction. Lands when the animation is over.
 void CScatterEffect_MAYBE::State6() {
 	if (!(this->flags & 1)) {
 		this->state = 0;
@@ -165,8 +134,7 @@ void CScatterEffect_MAYBE::State6() {
 }
 
 // Address: 0x000C3350
-// Status: matching
-// State 7: plays the animation to its last frame and goes on to state 8 with another.
+// Plays the animation once, then goes to state 8
 void CScatterEffect_MAYBE::State7() {
 	if (!(this->flags & 1)) {
 		this->state = 0;
@@ -181,8 +149,6 @@ void CScatterEffect_MAYBE::State7() {
 }
 
 // Address: 0x000C33C0
-// Status: matching
-// State 8: plays the animation in a loop.
 void CScatterEffect_MAYBE::State8() {
 	if (!(this->flags & 1)) {
 		this->state = 0;
@@ -192,12 +158,7 @@ void CScatterEffect_MAYBE::State8() {
 }
 
 // Address: 0x000C3410
-// Status: matching
-// The probe is declared in the block of the sweep and the heading has its own vector in the moved block:
-// the two scopes are disjoint, so direction shares the probe's slot, and from (not reused for
-// the heading) has as many references as to (the stack slot rules in docs/compiler.md).
-// Moves the object to its next position on the ground: sweeps a segment
-// through the collisions and takes the first hit that does not block.
+// Moves to the target on the ground: traces a segment and takes the first hit that isn't a wall
 void CScatterEffect_MAYBE::MoveOnGround() {
 	D3DVECTOR from;
 	D3DVECTOR to;
@@ -264,7 +225,7 @@ moved:
 		direction.y = 0.0f;
 		direction.z = this->target.z - this->position.z;
 		g_missionGeometry->TurnTowards(&this->angles.x, &direction, TickWhole(TickRest(this, 0), 0x38E));
-		// the rise of this tick as a speed a frame
+		// this tick's rise as a speed per frame
 		this->vy = (this->target.y - this->position.y) / g_step;
 	}
 done:
@@ -273,7 +234,6 @@ done:
 }
 
 // Address: 0x000C3670
-// Status: matching
 void CScatterEffect_MAYBE::MoveAlongPath() {
 	if (this->TurnToPathPoint()) {
 		UINT index = this->pathIndex;
@@ -292,17 +252,15 @@ void CScatterEffect_MAYBE::MoveAlongPath() {
 }
 
 // Address: 0x000C36F0
-// Status: matching
-// Once the object is neither starting nor flying: when the nearest player
-// comes, picks a variant that differs from the last, the animation of it and
-// the speed to fly with.
+// When a player comes near, picks a variant that differs from the last, its animation and its speed. In flight it
+// only moves.
 void CScatterEffect_MAYBE::TryStart() {
 	int add = 0;
 	if (this->state == 6) {
 		this->MoveOnGround();
 		return;
 	}
-	// whether a player sets the object off is looked at once a frame
+	// once a frame
 	if (this->state > 1 && g_frame) {
 		if (this->IsTriggered()) {
 			this->state = 5;
@@ -332,8 +290,6 @@ void CScatterEffect_MAYBE::TryStart() {
 }
 
 // Address: 0x000C3800
-// Status: matching
-// State 2: moves along the path.
 void CScatterEffect_MAYBE::State2() {
 	this->position = this->target;
 	this->MoveAlongPath();
@@ -341,9 +297,7 @@ void CScatterEffect_MAYBE::State2() {
 }
 
 // Address: 0x000C2480
-// Status: matching
-// Finds the nearest player, keeps the heading (except while flying or
-// vanishing) and runs the function of the state.
+// Finds the nearest player, updates the heading unless flying, and runs the state
 void CScatterEffect_MAYBE::Update() {
 	this->distance = 1000.0f;
 	this->nearest = 0;
@@ -357,8 +311,8 @@ void CScatterEffect_MAYBE::Update() {
 	if (this->state != 6 && this->state != 5) {
 		this->heading = this->angles.y;
 	}
-	// The first two states set the object up and wait for it to be seen: once a frame. Bit 0x10 is cleared for the
-	// draws to say anew whether the object is seen: once a frame too, as a tick's draw may be skipped.
+	// States 0 and 1 set the object up and wait for it to be seen, once a frame. Clearing bit 0x10 makes the next
+	// draw reset the visible flag. That's also once a frame, because a tick's draw may be skipped.
 	if (g_frame || this->state > 1) {
 		(this->*g_effectStates[this->state])();
 	}
@@ -368,7 +322,6 @@ void CScatterEffect_MAYBE::Update() {
 }
 
 // Address: 0x000C2500
-// Status: matching
 void CScatterEffect_MAYBE::DrawFaded() {
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
@@ -377,7 +330,6 @@ void CScatterEffect_MAYBE::DrawFaded() {
 }
 
 // Address: 0x000C2560
-// Status: matching
 void CScatterEffect_MAYBE::DrawShadow_MAYBE() {
 	if (this->record->variant < 0x10 || this->record->variant > 0x15) {
 		SetTranslateTransformedCoord(&this->position.x);
@@ -391,7 +343,6 @@ void CScatterEffect_MAYBE::DrawShadow_MAYBE() {
 }
 
 // Address: 0x000C25D0
-// Status: matching
 void CScatterEffect_MAYBE::DrawSecondPass_MAYBE() {
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
@@ -400,9 +351,7 @@ void CScatterEffect_MAYBE::DrawSecondPass_MAYBE() {
 }
 
 // Address: 0x000C2630
-// Status: matching
-// State 0: takes the first point of the path and the angles of the record, the
-// speed of its variant and the animation, and starts at a random frame.
+// Resets the object to the start of its path, at a random animation frame
 void CScatterEffect_MAYBE::State0() {
 	this->position = *this->record->path;
 	this->target = *this->record->path;
@@ -419,7 +368,6 @@ void CScatterEffect_MAYBE::State0() {
 }
 
 // Address: 0x000C2700
-// Status: matching
 void CScatterEffect_MAYBE::State1() {
 	if (!(this->flags & 1)) {
 		this->flags &= ~2;
@@ -433,9 +381,7 @@ void CScatterEffect_MAYBE::State1() {
 }
 
 // Address: 0x000C2730
-// Status: matching
-// Makes the box that the object sweeps between its positions and queries the
-// collisions of it; without a speed the results are cleared.
+// Queues a collision query for the box from position to target, or clears the results if it isn't moving
 void CScatterEffect_MAYBE::QueryCollisions() {
 	if ((this->speed == 0.0f && this->vy == 0.0f) || !(this->flags & 1)) {
 		this->query.results.objectResultCnt = 0;
@@ -456,9 +402,7 @@ void CScatterEffect_MAYBE::QueryCollisions() {
 }
 
 // Address: 0x000C2840
-// Status: matching
-// Takes the place and the heading from a stage triangle that was hit: the
-// object goes three times the horizontal slope on.
+// Puts the target in front of the stage triangle that was hit and turns to run along it
 void CScatterEffect_MAYBE::AlignToStageHit(SegmentStageHit * hit) {
 	PaddedVector forward;
 	PaddedVector slope;
@@ -482,8 +426,7 @@ void CScatterEffect_MAYBE::AlignToStageHit(SegmentStageHit * hit) {
 }
 
 // Address: 0x000C2900
-// Status: matching
-// The same for a triangle of an object.
+// As AlignToStageHit, for an object's triangle
 void CScatterEffect_MAYBE::AlignToObjectHit(SegmentObjectHit * hit) {
 	PaddedVector forward;
 	PaddedVector slope;
@@ -507,10 +450,7 @@ void CScatterEffect_MAYBE::AlignToObjectHit(SegmentObjectHit * hit) {
 }
 
 // Address: 0x000C29C0
-// Status: matching
-// One result and one return: that keeps the 0 in edi for the whole function.
-// How visible the object is: 0 not at all, 1 near (up to 15), 2 up to 300 and
-// 3 beyond; the flags tell that it was seen.
+// Returns 0 not visible, 1 within 15, 2 within 300, 3 beyond. Sets flag 1 when visible.
 int CScatterEffect_MAYBE::GetVisibility(Progress * object) {
 	int result;
 	D3DVECTOR4 sphere = object->secondMesh->sphere;
@@ -539,7 +479,6 @@ int CScatterEffect_MAYBE::GetVisibility(Progress * object) {
 }
 
 // Address: 0x000C2AA0
-// Status: matching
 BOOL CScatterEffect_MAYBE::IsTriggered() {
 	float strength = g_playerSnapshot->speeds[this->nearest];
 	if (strength == 0.0f) {
@@ -563,9 +502,7 @@ BOOL CScatterEffect_MAYBE::IsTriggered() {
 }
 
 // Address: 0x000C2B70
-// Status: matching
-// Turns the object to the side of the nearest player (angle + a half turn)
-// and chooses the animation for its kind and variant.
+// Turns to the side of the nearest player and picks the animation by kind and variant
 void CScatterEffect_MAYBE::TurnToPlayerSide(int angle) {
 	int turned = angle + 0x8000;
 	if (this->nearestSide > 0.0f) {
@@ -613,10 +550,7 @@ void CScatterEffect_MAYBE::TurnToPlayerSide(int angle) {
 }
 
 // Address: 0x000C2DE0
-// Status: matching
-// Turns towards the next point of the path; tells whether the object is
-// there (within the radius of the table). tolerance is the original's
-// float read from 0x00215E7C.
+// Turns toward the next path point and away from a player in the way. TRUE when within g_pathTolerance of it.
 BOOL CScatterEffect_MAYBE::TurnToPathPoint() {
 	PaddedVector toPoint;
 	D3DVECTOR cross;
@@ -646,7 +580,6 @@ BOOL CScatterEffect_MAYBE::TurnToPathPoint() {
 }
 
 // Address: 0x000C2EF0
-// Status: matching
 void CScatterEffect_MAYBE::StepFrame(short * animation, float * frame) {
 	float next = *frame + 0.5f * g_step;
 	*frame = next;
@@ -655,7 +588,7 @@ void CScatterEffect_MAYBE::StepFrame(short * animation, float * frame) {
 	}
 }
 
-// Steps a frame up to the last one of the animation; FALSE once it is there.
+// Steps the frame up to the animation's last. FALSE once there.
 static inline BOOL stepToEnd(short * animation, float * frame) {
 	if (*frame < (float)animation[1] - 1.0f) {
 		*frame += 0.5f * g_step;
@@ -684,7 +617,6 @@ float g_effectSpeedRange_MAYBE[2] = {
 
 // Address: 0x00215E7C
 float g_pathTolerance = 10.0f;
-
 
 // Address: 0x00215E80
 float g_visibilityDistances_MAYBE[4] = {

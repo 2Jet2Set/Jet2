@@ -13,10 +13,10 @@ HostOptions g_options;
 SDL_Window * g_window;
 volatile bool g_dumpRequested;
 
-// The window itself is host/sdlwindow.cpp's, which tells this file what it asks the system for:
+// host/sdlwindow.cpp
 void HostResizeWindow();
 void HostMonitorSize(int & width, int & height);
-bool HostWindowRoom(int & width, int & height);   // the largest picture a window on the desktop holds
+bool HostWindowRoom(int & width, int & height);   // largest picture a window on the desktop can hold
 
 static void FitWindowedResolution() {
 	if (g_options.fullscreen) return;
@@ -33,28 +33,25 @@ static void FitWindowedResolution() {
 	}
 }
 
-// Mouse look (Modern, with freelook): how far the mouse has moved since host/input.cpp last took it, in its counts
+// Mouse look: mouse counts since host/input.cpp last took them
 static volatile LONG s_mouseX, s_mouseY;
 bool HostMouseLook() { return g_options.mouseLook && g_options.freeLook; }
 void HostMouseTake(long * x, long * y) {
 	*x = InterlockedExchange(&s_mouseX, 0);
 	*y = InterlockedExchange(&s_mouseY, 0);
 }
-// The mouse moved by so many counts (host/sdlwindow.cpp)
 void HostMouseMoved(int x, int y) {
 	InterlockedExchangeAdd(&s_mouseX, x);
 	InterlockedExchangeAdd(&s_mouseY, y);
 }
 
-// The background mode, for tests (JSRF_BACKGROUND=1): the
-// window opens behind the others, never over the whole screen whatever the settings say, and is never made the active
-// one, not even by a click on it, so a test never takes the keyboard, the mouse or a pad from the person at the machine, and never hides or holds their pointer. The game
-// plays only the test's own presses (JSRF_INPUT and the like).
+// JSRF_BACKGROUND=1, for tests: the window opens behind the others, is never fullscreen or activated, and leaves the
+// keyboard, mouse and pads alone. Only scripted input plays (JSRF_INPUT and the like).
 bool HostBackground() {
 	static const bool on = getenv("JSRF_BACKGROUND") && atoi(getenv("JSRF_BACKGROUND"));
 	return on;
 }
-// jsrf.ini beside the executable, or the file JSRF_INI names (a test's own settings).
+// jsrf.ini next to the executable, or the file JSRF_INI names
 const char * HostIniPath();
 static const char * IniPath() { return HostIniPath(); }
 const char * HostIniPath() {
@@ -65,15 +62,14 @@ const char * HostIniPath() {
 		} else {
 			GetModuleFileNameA(nullptr, path, MAX_PATH);
 			strcpy(strrchr(path, '\\') + 1, "jsrf.ini");
-			// the path is for fopen, which takes the system's own
+			// fopen needs forward slashes
 			for (char * p = path; *p; p++) if (*p == '\\') *p = '/';
 		}
 	}
 	return path;
 }
 
-// The settings: width, height, fullscreen, logic, freelook, one "name=value" a line (IniPath). Read once, by
-// whichever needs it first.
+// Reads jsrf.ini once, one name=value per line
 static void ReadOptions() {
 	static bool read;
 	if (read) return;
@@ -91,7 +87,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "fullscreen")) g_options.fullscreen = value != 0;
 		else if (!strcmp(line, "logic")) g_options.logic = value == 120 || value == 240 || value == 480 ? value : 60;
 		else if (!strcmp(line, "freelook")) g_options.freeLook = value != 0;
-		else if (!strcmp(line, "mouselook")) g_options.mouseLook = value != 0;   // (2 was Locked, which is gone)
+		else if (!strcmp(line, "mouselook")) g_options.mouseLook = value != 0;   // older files may have 2
 		else if (!strcmp(line, "mousesens")) g_options.mouseSens = std::clamp(value, 1, 1000);
 		else if (!strcmp(line, "camerarecenter")) g_options.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) g_options.bars = value != 0;
@@ -103,7 +99,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
 		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
 		else if (!strcmp(line, "objectdistance")) g_options.objectDistance = value;
-		else if (!strcmp(line, "drawdistance")) percent = value;   // v0.3's: percent of the original, 0 unlimited
+		else if (!strcmp(line, "drawdistance")) percent = value;   // from v0.3: percent of the original, 0 unlimited
 		else if (!strcmp(line, "msaa")) g_options.msaa = value;
 		else if (!strcmp(line, "renderscale")) g_options.renderScale = value;
 		else if (!strcmp(line, "vsync")) g_options.vsync = value != 0;
@@ -138,8 +134,8 @@ static void ReadOptions() {
 		else if (!strcmp(line, "hdruiwhite")) g_options.hdrUiWhite = value;
 	}
 	if (file) fclose(file);
-	net::Options();   // a network session's settings are the session's (host/net.cpp)
-	if (percent >= 0 && !net::Session()) {   // v0.3's one distance: the objects' and the far plane's
+	net::Options();   // a network session has its own settings (host/net.cpp)
+	if (percent >= 0 && !net::Session()) {   // v0.3 had one distance for both
 		g_options.objectDistance = percent ? percent * 5 : 10000;
 		g_options.drawDistance = percent ? percent * 50 : 10000;
 	}
@@ -148,34 +144,30 @@ static void ReadOptions() {
 	g_options.anisotropy = std::clamp(g_options.anisotropy, 1, 16);
 	g_options.msaa = g_options.msaa >= 8 ? 8 : g_options.msaa >= 4 ? 4 : g_options.msaa >= 2 ? 2 : 1;
 	g_options.renderScale = std::clamp(g_options.renderScale, 50, 400);
-	if (g_options.renderScale > 100) g_options.renderScale -= g_options.renderScale % 100;   // (150 of an older jsrf.ini is 100)
+	if (g_options.renderScale > 100) g_options.renderScale -= g_options.renderScale % 100;   // older files may have 150
 	if (g_options.language > 5) g_options.language = -1;
 	g_options.paperWhite = std::clamp(g_options.paperWhite, 50, 500);
 	if (g_options.hdrPeak != 0) g_options.hdrPeak = std::clamp(g_options.hdrPeak, 400, 10000);
 	if (g_options.hdrUiWhite != 0) g_options.hdrUiWhite = std::clamp(g_options.hdrUiWhite, 80, 500);
-	// custom music: its songs are looked for from the start, so they are ready for the first radio song (host/music.cpp)
+	// so songs are ready for the first radio song (host/music.cpp)
 	void HostCustomMusicStart();
 	if (g_options.customMusic) HostCustomMusicStart();
 }
 
-// The custom music setting (host/music.cpp): 0 off, 1 mixed, 2 only
 extern "C" int HostCustomMusicSetting(void) {
 	ReadOptions();
 	return g_options.customMusic;
 }
 
-// For the window's own unit (host/sdlwindow.cpp)
 void HostReadOptions() { ReadOptions(); }
-// The picture's size where the settings have none or the whole screen's, once SDL has the screen: the settings are read
-// before that, while the program is loaded
+// Picks a size if the settings have none. The settings are read before SDL has the screen, so this comes later.
 void HostSettleSize() {
-	if (g_options.width <= 0 || g_options.height <= 0) {   // no size given: the desktop's
+	if (g_options.width <= 0 || g_options.height <= 0) {
 		HostMonitorSize(g_options.width, g_options.height);
 		if (g_options.width <= 0 || g_options.height <= 0) g_options.width = 640, g_options.height = 480;
 	}
 #ifdef __APPLE__
-	// a fullscreen picture of the whole of a MacBook's screen, as the desktop's size once was here and one of its
-	// modes is, is the size of what a window has of it: nothing is shown in the strip beside the notch
+	// for a MacBook's full size, use what a fullscreen window gets, without the strip beside the notch
 	{
 		void HostMonitorPanel(int & width, int & height);
 		int pw, ph;
@@ -186,8 +178,7 @@ void HostSettleSize() {
 }
 void HostFitWindow() { FitWindowedResolution(); }
 
-// The object draw distance, for the game's culling: the factor its distances are multiplied by, the units over the
-// original's 500 (where the stage's objects are gone), 1 as on the Xbox, up to 20.
+// Object draw distance for the game's culling, as a factor of the original's 500, up to 20
 extern "C" float HostDrawDistance(void) {
 	ReadOptions();
 	static bool logged;
@@ -199,16 +190,14 @@ extern "C" float HostDrawDistance(void) {
 	return g_options.objectDistance / 500.0f;
 }
 
-// The draw distance, the far plane's factor of the original's 5000: up to 10000, past the two
-// drawn points farthest apart in every stage played (8667 units, Stg12) but the skyscraper district (11887, Stg34)
+// Far plane as a factor of the original's 5000, up to 2, which covers every stage but Stg34 (11887 units)
 float HostFarScale() {
 	ReadOptions();
 	return g_options.drawDistance / 5000.0f;
 }
 
-// The language chosen in the launcher, else English, which the code Jet2 decompiled (the USA's) always takes:
-// 0 Japanese, 1 English, 2 French, 3 German, 4 Spanish, 5 Italian. Italian is a European disc's: with another disc it
-// is English.
+// The launcher's language, else English: 0 Japanese, 1 English, 2 French, 3 German, 4 Spanish, 5 Italian (needs a
+// European disc)
 extern "C" int HostDiscFileExists(const char * name);   // host/files.cpp
 extern "C" int HostLanguageChosen(void) {
 	ReadOptions();
@@ -220,36 +209,29 @@ extern "C" int HostLanguageChosen(void) {
 	return language;
 }
 
-// The game's language (JSRF/Files/Language.hpp, x64/edits.py). The game has five, Japanese to Spanish. Italian is
-// played as its fifth: the game is told Spanish, and everything Spanish that it then reads is Italian's, the files
-// (host/files.cpp, ItalianFile), the dialogue of the events and the talks (HostEventDialogue), the missions' texts
-// (src/JSRF/Files/WideMission.cpp) and the menus' (src/JSRF/Files/Europe.cpp).
+// The language the game is told (JSRF/Files/Language.hpp). It has no Italian, so it gets Spanish, and everything it
+// reads as Spanish is swapped: files (host/files.cpp, ItalianFile), dialogue (HostEventDialogue), mission texts
+// (src/JSRF/Files/WideMission.cpp) and menus (src/JSRF/Files/Europe.cpp).
 extern "C" int HostLanguage(void) {
 	int language = HostLanguageChosen();
 	return language > 4 ? 4 : language;
 }
 
-// The tick rate of the game's logic, for JSRF/Core/TickRate.cpp.
 extern "C" int HostTickRate(void) {
 	ReadOptions();
 	return g_options.logic;
 }
 
-// Whether the right stick turns the camera in play, for JSRF/Event/PlayerCameraModes.cpp.
 extern "C" int HostFreeLook(void) {
 	ReadOptions();
 	return g_options.freeLook;
 }
 
-// The camera's other settings for the same file: whether the view is given back, and the right stick's sensitivity and
-// dead zone, in percent.
-// Whether the scenes have their black bars (src/JSRF/Menu/ScreenBars.cpp's draw, x64/edits.py): the launcher's
-// Cutscene Bars.
+// Whether scenes have black bars (src/JSRF/Menu/ScreenBars.cpp)
 extern "C" int HostCutsceneBars(void) {
 	ReadOptions();
 	return g_options.bars;
 }
-// Whether the boost's picture is the Xbox's (src/JSRF/Event/PlayerCameraModes.cpp): the settings' Boost Effect
 extern "C" int HostOriginalBoost(void) {
 	ReadOptions();
 	return g_options.originalBoost;
@@ -296,7 +278,6 @@ void HostSaveDisplayOptions() {
 }
 
 extern "C" void HostCycleResolution(int direction) {
-	// the common resolutions that fit the monitor, and its own (modes.h)
 	int desktopWidth, desktopHeight;
 	HostMonitorSize(desktopWidth, desktopHeight);
 	std::vector<std::pair<int, int>> list = modes::List(desktopWidth, desktopHeight);
@@ -316,7 +297,7 @@ extern "C" int HostDisplayWidth() { return g_options.width; }
 extern "C" int HostDisplayHeight() { return g_options.height; }
 extern "C" int HostIsFullscreen() { return g_options.fullscreen ? 1 : 0; }
 
-// One "key=value" of jsrf.ini set, the other lines kept as they are.
+// Sets one key of jsrf.ini
 void HostSetIniText(const char * key, const char * value) {
 	const char * path = IniPath();
 	std::vector<std::string> lines;
@@ -348,9 +329,8 @@ static void SetIniValue(const char * key, int value) {
 	HostSetIniText(key, text);
 }
 
-// The game's sound settings (0 the music's volume and 1 the effects', percent; 2 the music shuffle), which jsrf.ini
-// has beside the save so that the launcher sets them too: -1 where it has none yet, and the save's is the setting.
-// The game's own menus set them through here (JSRF/Files/SaveData.cpp).
+// 0 music volume, 1 effects volume (percent), 2 music shuffle. Also in jsrf.ini so the launcher can set them. -1 is
+// unset, and the save's value counts (JSRF/Files/SaveData.cpp).
 extern "C" int HostSoundSetting(int which) {
 	return which == 0 ? g_options.musicVolume : which == 1 ? g_options.effectVolume : g_options.musicShuffle;
 }
@@ -362,27 +342,25 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 	SetIniValue(which == 0 ? "musicvolume" : which == 1 ? "effectvolume" : "musicshuffle", value);
 }
 
-// The graphics settings on the pause screen's settings (src/JSRF/Menu/PauseSettings.cpp), as the launcher offers them:
-// 0 update rate, 1 draw distance, 2 object draw distance, 3 unused, 4 fog, 5 anisotropic filtering, 6 anti-aliasing,
-// 7 render scale, 8 vsync, 9 HDR, 10 HDR's white; and the Game page's camera: 11 freelook (the right stick's and the
-// mouse's), 12 the camera mode (what the mouse turns: Free the camera alone, Locked the skater with it), 13 the
-// mouse's sensitivity; 14 the sound's output (what the 3D sounds are placed for: host/sound.cpp's Output); 15 the custom music (Off, Mixed, Only: host/music.cpp); and
-// HDR's other settings: 16 the display's peak (0 is what the display says), 17 the HUD's white (0 is the game's),
-// 18 the highlights' strength (0 off) and 19 the colours (0 original, 1 vivid); and the camera's 20 recentring (off, the
-// view stays where the player left it), 21 the right stick's sensitivity, 22 its dead zone and 23 its up and down swapped; 24 the boost's picture; 25 the frame rate limit. Each takes effect at once and is written to jsrf.ini.
+// Items of the pause screen's settings (src/JSRF/Menu/PauseSettings.cpp). Each takes effect at once and is saved to
+// jsrf.ini.
+//     0 update rate, 1 draw distance, 2 object draw distance, 4 fog, 5 anisotropic filtering, 6 anti-aliasing,
+//     7 render scale, 8 vsync, 9 HDR, 10 HDR white, 11 freelook, 13 mouse sensitivity, 14 sound output,
+//     15 custom music, 16 HDR peak (0 auto), 17 HUD white (0 the game's), 21 right stick sensitivity,
+//     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
-static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
-static const int s_limits[] = { 0, 60, 72, 75, 90, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 280, 300, 360, 390, 480 };   // (the launcher takes any number)
+static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // fractions above 100 look soft
+static const int s_limits[] = { 0, 60, 72, 75, 90, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 280, 300, 360, 390, 480 };   // the launcher takes any number
 static const int s_whites[] = { 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 350, 400, 450, 500 };
-// A step of a value in whole steps of size between low and high: from one off the steps, to the next step that way
+// The next multiple of size in that direction, from low to high
 static int StepBy(int value, int size, int direction, int low, int high) {
 	int at = direction > 0 ? (value / size + 1) * size : ((value + size - 1) / size - 1) * size;
 	return std::clamp(at, low, high);
 }
-float HostHdrPeak();   // host/device.cpp: what the peak is now (the display's when it is Auto), in nits
-void HostHdrChanged();   // host/device.cpp: the peak or the white changed
-void HostHdrPeakChanged();   // the peak, from the settings: its pattern is shown a while
+float HostHdrPeak();   // host/device.cpp: the peak in use, in nits
+void HostHdrChanged();   // host/device.cpp
+void HostHdrPeakChanged();   // shows the peak's test pattern for a while
 bool HostHdrShown();   // host/device.cpp
 void HostRemakeTargets();   // host/device.cpp
 void HostSetVSync(bool on);
@@ -400,9 +378,7 @@ template <size_t N> static int Step(const int (&list)[N], int value, int directi
 void HostSetTickRate(int rate);   // host/device.cpp
 int HostPendingTickRate();
 
-// The Freelook setting, the one row the settings show for two of jsrf.ini's values: 0 Off (freelook=0: the Xbox's
-// camera), 1 On (the right stick and the mouse turn the camera, and the game takes it back when it is left alone), 2 On
-// without recentering (it stays where it was put: camerarecenter=0)
+// The Freelook row sets two values: 0 Off (freelook=0), 1 On, 2 On without recentering (camerarecenter=0)
 static const char * const CAMERA_NAMES[3] = { "Off", "On", "On (No Recentering)" };
 static int CameraChoice() {
 	if (!g_options.freeLook) return 0;
@@ -441,7 +417,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		SetIniValue("anisotropy", g_options.anisotropy);
 		break;
 	case 6:
-		g_options.msaa = std::min(Step(s_samples, g_options.msaa, direction), HostMaxSamples());   // (what the card has)
+		g_options.msaa = std::min(Step(s_samples, g_options.msaa, direction), HostMaxSamples());   // limited by the card
 		SetIniValue("msaa", g_options.msaa);
 		HostRemakeTargets();
 		break;
@@ -461,11 +437,11 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		HostRemakeTargets();
 		break;
 	case 10:
-		g_options.paperWhite = StepBy(g_options.paperWhite, 10, direction, 50, 500);   // HDR Brightness, by 10 nits
+		g_options.paperWhite = StepBy(g_options.paperWhite, 10, direction, 50, 500);
 		SetIniValue("paperwhite", g_options.paperWhite);
 		HostHdrChanged();
 		break;
-	case 11: {   // freelook: jsrf.ini's freelook and camerarecenter together (CameraChoice)
+	case 11: {
 		int camera = (CameraChoice() + direction + 3) % 3;
 		g_options.freeLook = camera != 0;
 		g_options.cameraRecenter = camera != 2;
@@ -475,7 +451,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 	}
 	case 13:
 		if (!g_options.freeLook) break;
-		g_options.mouseSens = std::clamp(g_options.mouseSens + direction, 1, 1000);   // any percent; held, it repeats
+		g_options.mouseSens = std::clamp(g_options.mouseSens + direction, 1, 1000);   // repeats while held
 		SetIniValue("mousesens", g_options.mouseSens);
 		break;
 	case 21:
@@ -483,7 +459,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		g_options.stickSens = std::clamp(g_options.stickSens + direction * 5, 10, 400);
 		SetIniValue("sticksens", g_options.stickSens);
 		break;
-	case 23:   // the free camera's too, so with free look off too
+	case 23:   // applies without freelook too
 		g_options.stickInvert = !g_options.stickInvert;
 		SetIniValue("stickinvert", g_options.stickInvert);
 		break;
@@ -498,13 +474,13 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 	case 24:
 		g_options.originalBoost = !g_options.originalBoost;
 		SetIniValue("boost", g_options.originalBoost);
-		HostRemakeTargets();   // (its ghost is another size)
+		HostRemakeTargets();   // its ghost has another size
 		break;
-	case 22:   // both sticks', so with free look off too
+	case 22:   // applies without freelook too
 		g_options.stickDead = std::clamp(g_options.stickDead + direction, 0, 60);
 		SetIniValue("stickdead", g_options.stickDead);
 		break;
-	case 14:   // the sound's output
+	case 14:
 		g_options.speakers = (g_options.speakers + direction + HostSoundOutputs()) % HostSoundOutputs();
 		HostSetIniText("speakers", HostSoundOutputWord(g_options.speakers));
 		HostSoundOutputChanged();
@@ -514,7 +490,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		SetIniValue("custommusic", g_options.customMusic);
 		break;
 	case 16:
-		// HDR Peak: Auto (0), then 400 to 10000 nits by 100
+		// 0 is auto, then 400 to 10000 nits by 100
 		if (g_options.hdrPeak == 0) g_options.hdrPeak = direction > 0 ? 400 : 0;
 		else if (g_options.hdrPeak <= 400 && direction < 0) g_options.hdrPeak = 0;
 		else g_options.hdrPeak = StepBy(g_options.hdrPeak, 100, direction, 400, 10000);
@@ -522,7 +498,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		HostHdrChanged();
 		HostHdrPeakChanged();
 		break;
-	case 17: {   // the HUD's white: the game's, or the list's values
+	case 17: {   // HUD white: the game's or one of s_whites
 		int at = g_options.hdrUiWhite == 0 ? -1 : (int)(std::lower_bound(s_whites, s_whites + 16, g_options.hdrUiWhite) - s_whites);
 		at = std::clamp(at + direction, -1, 15);
 		g_options.hdrUiWhite = at < 0 ? 0 : s_whites[at];
@@ -533,14 +509,13 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 	}
 }
 
-// Whether a setting is left out of the list now: HDR's settings with HDR off
+// Hides the HDR settings while HDR is off
 extern "C" int HostGraphicsHidden(int item) {
 	ReadOptions();
 	return (item == 10 || item == 16 || item == 17) && !g_options.hdr;
 }
 
-// Whether a setting can't be changed now, and is drawn faint: the mouse's and the right stick's sensitivity with
-// freelook off
+// Whether a setting can't be changed now and is drawn faint: mouse and right stick sensitivity with freelook off
 extern "C" int HostGraphicsLocked(int item) {
 	ReadOptions();
 	return (item == 13 || item == 21) && !g_options.freeLook;

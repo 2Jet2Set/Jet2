@@ -1,8 +1,3 @@
-/* JSRF Decompilation: JSRF/Effect/SparksUpdate.cpp
-Object 0x000AB2A0-0x000ACDAD: the constructor, destructor,
-methods and scalar deleting destructor of CSparks.
-*/
-
 #include <string.h>
 #include "CSparks.hpp"
 #include "../Stage/CStageRegions.hpp"
@@ -10,8 +5,6 @@ methods and scalar deleting destructor of CSparks.
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// Slots 4 to 6 and 12 of CSparks: folded with the identical bodies of
-// CFallingStageObjects (see FallingStageObjectsExec.cpp).
 inline void CSparks::Exec0Event() {
 	this->Exec0Default();
 }
@@ -32,12 +25,6 @@ inline void CSparks::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x000AB2A0
-// Status: matching
-// Quality: stand-in (every member reached through a local copy of this, and the arguments copied to locals, only to order the stores)
-// Local copies of this and of the arguments the body uses set the [induction + array] order of the
-// zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own. // The placement block handed to the factory MakeStageObjects is followed by the kind
-// and one more dword; the original frame has room for both.
 CSparks::CSparks(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	CSparks * self = this;
@@ -122,7 +109,6 @@ CSparks::CSparks(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectP
 }
 
 // Address: 0x000AB670
-// Status: matching
 CSparks::~CSparks() {
 	if (this->objects != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -142,23 +128,14 @@ CSparks::~CSparks() {
 }
 
 // Address: 0x000AB740
-// Status: matching
-// Moves the sparks: state 0 sets one up (and falls through into state 1),
-// 1 waits for the collision queries, 3 lets it fall and spin until it comes
-// to rest, 8 lets it slide to a stop; states 3 and 8 then queue their
-// collision queries.
-// States 3 and 8 each write the queueing out: the merge after allocation keeps state 8's copy and state 3 jumps
-// into it, as in the original, and the temporaries of state 3's copy are what turn state 8's registers to the
-// original's. The state selection is two tests (`!(flags & 0x20000000) && !(flags & 0x40000000)`), which VC7 merges
-// into one `test`; a single mask test, a switch or a ternary gives a branch-free select. The index is unsigned.
+// States: 0 sets an object up, 1 waits to be hit, 3 falls and spins until it comes to rest, 8 slides to a stop
 void CSparks::Exec0Default() {
 	D3DVECTOR forward;
 	forward.x = 1.0f;
 	forward.y = 0.0f;
 	forward.z = 0.0f;
 	TICK_EVERY(this);
-	// An object that rests (states 0 and 1) is set up, offered to the players and hit once a frame, as it is seen by
-	// the draws of a frame; one that flies (3) or slides (8) moves every tick.
+	// Resting objects (0 and 1) are handled once a frame, moving ones (3 and 8) every tick
 	for (UINT i = 0; i < this->count; i++) {
 		switch (this->objects[i].state) {
 		case 0:
@@ -206,7 +183,6 @@ void CSparks::Exec0Default() {
 			}
 			this->objects[i].regionHandle = g_stageRegions.FindRegion(&this->objects[i].position, this->objects[i].regionHandle);
 			this->objects[i].regionValue = g_stageRegions.GetRegionValue(&this->objects[i].position, this->objects[i].regionHandle);
-			// fall through
 		case 1:
 			if (!g_frame) {
 				break;
@@ -218,7 +194,7 @@ void CSparks::Exec0Default() {
 			break;
 		case 3:
 			if (g_frame) {
-				*TickRest(&this->objects[i], 2) = 0.0f;   // the ground's friction is taken once a frame (Exec1Default)
+				*TickRest(&this->objects[i], 2) = 0.0f;   // lets Exec1Default apply the ground friction once this frame
 			}
 			this->objects[i].velocity.y = this->objects[i].velocity.y - this->objects[i].data.gravity * g_step;
 			if (this->objects[i].velocity.y < -1.5f) {
@@ -245,7 +221,7 @@ void CSparks::Exec0Default() {
 					}
 				}
 			}
-			// at rest by how far it moved: the limits are a frame's
+			// at rest, by how far it moved this tick
 			if (FAbs(this->objects[i].previous.x - this->objects[i].position.x) <= 0.1f * g_step
 				&& FAbs(this->objects[i].previous.y - this->objects[i].position.y) <= 0.005f * g_step
 				&& FAbs(this->objects[i].previous.z - this->objects[i].position.z) <= 0.1f * g_step
@@ -284,7 +260,7 @@ void CSparks::Exec0Default() {
 			} else {
 				this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), 0xE38));
 			}
-			// the tilts are counted by the frames the angle is past the tilt
+			// tilts are counted in frames
 			if (g_frame && this->objects[i].angles[0] >= (int)(this->objects[i].data.tiltAngle * 182.04445f)) {
 				this->objects[i].tiltsLeft_MAYBE--;
 				if (this->objects[i].tiltsLeft_MAYBE <= 0) {
@@ -341,18 +317,12 @@ void CSparks::Exec0Default() {
 }
 
 // Address: 0x000AC0B0
-// Status: matching
-// Quality: stand-in (flat views of the object hit and the normal)
-// Lets the sparks react to what they touched. The first contact of a spark
-// that rests (state 1) or flies (states 3 and 8) gives it its speed from the
-// hit and sets it flying; in flight the stage triangles it hit push it out
-// and bounce it. Reads through contact->tri and hit->normal.x instead of the
-// flat names give the same code with base and index swapped at every objects[i].
+// Reacts to contacts: a player's touch throws the object, and stage hits push it out and bounce it
 void CSparks::Exec1Default() {
 	void * found;
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].data.flags & 0x10000000) {
-			// whether the frame's draws saw it (a tick's draw may be skipped)
+			// once a frame, as a tick's draw may be skipped
 			if (g_frame) {
 				if (this->objects[i].state == 3 && this->objects[i].drawn_MAYBE == 0) {
 					this->objects[i].state = 10;
@@ -364,7 +334,7 @@ void CSparks::Exec1Default() {
 			switch (this->objects[i].state) {
 			case 3:
 			case 8: {
-				// a player's touch throws it again (with its sound) once a frame; the stage is met every tick
+				// a player throws it at most once a frame, the stage is checked every tick
 				ColliderResult * hit = g_frame ? (ColliderResult *)this->objects[i].sphereQuery.results : NULL;
 				while (hit != NULL) {
 					if (hit->otherType == 0 || hit->otherType == 1) {
@@ -457,7 +427,7 @@ void CSparks::Exec1Default() {
 							}
 							this->objects[i].position.z = contact->offset.z + this->objects[i].position.z;
 						}
-						// the friction of a frame on the ground: on the frame's first tick that touches
+						// ground friction, on the first tick of the frame that touches
 						if (this->objects[i].state == 3 && (g_step == 1.0f || *TickRest(&this->objects[i], 2) == 0.0f)) {
 							*TickRest(&this->objects[i], 2) = 1.0f;
 							this->objects[i].velocity.x = this->objects[i].velocity.x - this->objects[i].data.friction * this->objects[i].velocity.x;
@@ -542,9 +512,8 @@ void CSparks::Exec1Default() {
 }
 
 // Address: 0x000AC950
-// Status: matching
-// Draws the sparks that are in sight. Phase 1 draws them, phase 2 stores
-// their matrix and depth, phase 3 draws the stored ones with a fixed matrix.
+// Phase 1 draws the visible objects, phase 2 stores their matrix and depth, phase 3 draws the stored ones with a
+// fixed matrix
 void CSparks::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].regionHandle != -1 && g_stageRegions.IsRegionMarked(this->objects[i].regionHandle) != 0) {
@@ -641,9 +610,7 @@ void CSparks::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000ACCE0
-// Status: matching
-// Sets or clears the bits of mask in the flags of an object: which is 1 for
-// the object's own flags, anything else for the flags of its data record.
+// which is 1 for the object's own flags, anything else for its data record's
 void CSparks::SetObjectFlags(UINT index, UINT which, UINT mask, BOOL set) {
 	if (set) {
 		switch (which) {
@@ -667,27 +634,16 @@ void CSparks::SetObjectFlags(UINT index, UINT which, UINT mask, BOOL set) {
 }
 
 // Address: 0x000ACD40
-// Status: matching
-// Throws the object: sets its velocity from a direction.
 void CSparks::ThrowObject(UINT index, UINT unused, D3DVECTOR * direction) {
 	this->objects[index].velocity.x = direction->x * 0.8f;
 	this->objects[index].velocity.y = direction->y * 0.6f;
 	this->objects[index].velocity.z = direction->z * 0.8f;
 }
 
-// Address: 0x000ACD90
-// Status: matching
-// CSparks::`scalar_deleting_destructor', generated with the vtable by the
-// constructor.
-
-// Slot 15 of CSparks: folded with the identical body of CFallingStageObjects
-// (see FallingStageObjectsExec.cpp).
 inline void CSparks::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x0018AFA0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x00257C80
 FRNG g_stageObjectRng;

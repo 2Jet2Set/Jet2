@@ -1,17 +1,9 @@
-/* JSRF Decompilation: JSRF/Actor/BouncingWalkerAnimation.cpp
-Object 0x000D62C0-0x000D7CEA: the sound helper of the owner and the mission
-object CBouncingWalker (vtable 0x001CE5F0, 0x2E0 bytes) that walks a list of
-points and bounces off the stage, derived from CPointWalker.
-*/
-
 #include <string.h>
 #include "CBouncingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
 void PoseTreeAdded(struct ProgressMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
-// The mark of the tag (an absolute pointer to it is in the tag) and the tag
-// of the object
 // Address: 0x00216F18
 static TagMarkSource g_bouncingTagMark = {
 	{ {
@@ -55,13 +47,11 @@ TagData g_bouncingTag = {
 	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
 };
 
-// The parameters of the walk
 // Address: 0x00217078
 WalkerParams g_bouncingParams = {
 	0.055555556f, 2.3148148f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0x222, 1.3333334f, 0x10, 100.0f, 0
 };
 
-// The three spheres of the collider and the collider itself
 // Address: 0x002170A8
 static ColliderSpherePart g_bouncingColliderParts[3] = {
 	{ { -10.0f, 3.0f, -20.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 9 },
@@ -71,9 +61,8 @@ static ColliderSpherePart g_bouncingColliderParts[3] = {
 // Address: 0x00217114
 ColliderSphere g_bouncingCollider = { g_bouncingColliderParts, 3, { 0.0f, 3.0f, -20.0f, 13.0f } };
 
-// The corners of the boxes that are tested against the stage, above (0x0021712C)
-// and below (0x0021715C) the object
 // Address: 0x0021712C
+// Corners of the boxes tested against the stage, above (0x0021712C) and below (0x0021715C) the object
 D3DVECTOR g_bouncingBoxTops[4] = {
 	{ -6.0f, 5.0f, -18.0f },
 	{ 6.0f, 5.0f, -18.0f },
@@ -88,18 +77,10 @@ D3DVECTOR g_bouncingFeet[4] = {
 	{ 6.0f, 0.0f, 18.0f }
 };
 
-// State tables in the original data (not defined here).
 extern PointWalkerState g_bouncingStates[];
 
 // Address: 0x000D79E0
-// Status: matching
-// The step is a float local: written into the call, it leaves lea edi,
-// [esi+0xF8] below the fstp. The constants (0.16, 9.0, +-0.111) are at
-// 0x001CE628-0x001CE638, after -2.3148148 of SettleOnFloor at 0x001CE624.
-// The comparisons are written member-first (+0xFC < target): with the
-// target first VC7 keeps it on the x87 stack instead of in its stack slot.
-// Plays the animations of the walk and the turn, blended by how fast the
-// object speeds up and turns.
+// Plays the walk and turn animations, blended by how fast the object speeds up and turns
 void CBouncingWalker::UpdateAnimations() {
 	if (this->owner->flags & 0x100) {
 		return;
@@ -108,7 +89,7 @@ void CBouncingWalker::UpdateAnimations() {
 	addModOrClamp(this->animations[0], &this->walkFrame, step, FALSE);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->walkFrame);
 	if (this->state == 4) {
-		// the change of a frame: the last speed is the last tick's
+		// change per frame (lastSpeed_MAYBE is from the last tick)
 		float change = (this->owner->speed - this->lastSpeed_MAYBE) / g_step;
 		if (change != 0.0f || this->speedBlend_MAYBE != 1.0f) {
 			if (change > 0.11111111f) {
@@ -136,7 +117,7 @@ void CBouncingWalker::UpdateAnimations() {
 	} else {
 		this->speedBlend_MAYBE = 1.0f;
 	}
-	// the turn of a frame: the last yaw is the last tick's
+	// turn per frame (lastYaw_MAYBE is from the last tick)
 	int turn = (int)((float)g_missionGeometry->AngleDifference(this->owner->angles.y, this->lastYaw_MAYBE) / g_step);
 	if (turn != 0 || this->turnBlend_MAYBE != 1.0f) {
 		int limit = this->params->maxTurn >> 1;

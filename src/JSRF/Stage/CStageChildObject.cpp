@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/CStageChildObject.cpp
-Object 0x000B7170-0x000B822D: the action CStageChildObject (vtable 0x001CD950).
-*/
+/* CStageChildObject: an object attached to a CStageHitObject, which comes loose when the parent is hit */
 
 #include "CStageChildObject.hpp"
 #include "CStageRegions.hpp"
@@ -9,10 +7,8 @@ Object 0x000B7170-0x000B822D: the action CStageChildObject (vtable 0x001CD950).
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000B7170
-// Status: matching
-// Copies the placement and the record it selects, and makes the model, its
-// motions and a collision sphere. Without a placement or a model the action
-// deletes itself.
+// Copies the placement and its record, and makes the model, its motions and a collision sphere. Deletes itself
+// without a placement or model.
 CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placement == NULL) {
@@ -90,17 +86,9 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 	}
 }
 
-// Address: 0x000B7850
-// Status: matching
-// CStageChildObject::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000B7870
-// Status: matching
-// The states: 0 sets the object up at its placement; 1 waits until the
-// parent was hit and then follows it (2, for the record's frame count) or goes
-// off at once (3); 3 lets the object fall and turn towards rest, and when it
-// has rested blends to its second motion (4) and plays it (5), then fades (6)
-// and goes (7). The turn of the three axes is taken from the speed along z and x.
+// States: 0 sets up, 1 waits for the parent to be hit, 2 follows it for the record's frame count, 3 falls and turns
+// until at rest, 4 blends to the second motion, 5 plays it, 6 fades out, 7 deletes
 void CStageChildObject::Exec0Default() {
 	TICK_EVERY(this);
 	CStageHitObject * owner = (CStageHitObject *)g_lpActMan->GetAction(this->parent);
@@ -165,7 +153,7 @@ void CStageChildObject::Exec0Default() {
 		this->position.x = this->velocity.x * g_step + this->position.x;
 		this->position.y = this->velocity.y * g_step + this->position.y;
 		this->position.z = this->position.z + this->velocity.z * g_step;
-		// at rest when it moves under 0.01 a frame: a tick's part of that in a tick
+		// at rest when it moves less than 0.01 per frame
 		if (FAbs(this->previous.x - this->position.x) <= 0.01f * g_step
 			&& FAbs(this->previous.y - this->position.y) <= 0.01f * g_step
 			&& FAbs(this->previous.z - this->position.z) <= 0.01f * g_step) {
@@ -285,11 +273,8 @@ void CStageChildObject::Exec0Default() {
 }
 
 // Address: 0x000B7FE0
-// Status: matching
-// In state 1 the object waits for the parent to be hit (bit 31 of the
-// parent's flags) and then starts (2 or 3). In state 3 a contact with the
-// stage or with something solid pushes the object out of it, bounces it off
-// the contact plane and takes a fraction of its speed.
+// State 1 waits for the parent to be hit (bit 31 of its flags). In state 3 a contact pushes the object out, bounces
+// it off the contact plane and takes some of its speed.
 void CStageChildObject::Exec1Default() {
 	CStageHitObject * owner = (CStageHitObject *)g_lpActMan->GetAction(this->parent);
 	switch (this->state) {
@@ -331,7 +316,7 @@ void CStageChildObject::Exec1Default() {
 						this->position.y = contact->offset.y + this->position.y;
 						this->position.z = contact->offset.z + this->position.z;
 					}
-					// the friction of a frame in contact, a tick's part of it
+					// contact friction, scaled to a tick
 					float friction = TickApproach(this->data.friction);
 					this->velocity.x = this->velocity.x - friction * this->velocity.x;
 					this->velocity.z = this->velocity.z - this->velocity.z * friction;
@@ -343,8 +328,6 @@ void CStageChildObject::Exec1Default() {
 	}
 }
 
-// Slots 4 to 6 and 12 to 15: folded into the identical bodies at 0x000AECC0,
-// 0x000AEE80, 0x000AE660 and 0x000B3DE0.
 inline void CStageChildObject::Exec0Event() {
 	this->Exec0Default();
 }
@@ -369,7 +352,6 @@ inline void CStageChildObject::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000B7440
-// Status: matching
 CStageChildObject::~CStageChildObject() {
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
@@ -380,10 +362,8 @@ CStageChildObject::~CStageChildObject() {
 }
 
 // Address: 0x000B74B0
-// Status: matching
-// Draw list: phase 2 places the object (at the placement until it was hit,
-// then at its own position) and takes its depth; phase 3 draws the model, once
-// the parent was hit.
+// Phase 2 places the object (at the placement until hit, then at its own position) and takes its depth. Phase 3 draws
+// the model once the parent was hit.
 void CStageChildObject::DrawListDefault(unsigned phase) {
 	if (this->state != 7) {
 		switch (phase) {
@@ -442,10 +422,8 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000B76A0
-// Status: matching
-// Starts the object off with the velocity of the parent: the parent's own
-// speed along a direction turned from -z by the angles in its record, and
-// places it at the parent turned by the object's own offset and angles.
+// Starts the object at the parent plus its own offset and angles, with the parent's speed in a direction turned from
+// -z by the record's angles
 void CStageChildObject::InheritParentMotion() {
 	D3DVECTOR direction;
 	int turn[3];
@@ -482,8 +460,7 @@ void CStageChildObject::InheritParentMotion() {
 }
 
 // Address: 0x000B7840
-// Status: matching
-// Called by CStageHitObject on the action it makes.
+// Called by CStageHitObject on the action it makes
 void CStageChildObject::SetParent(eACTID parent) {
 	this->parent = parent;
 }

@@ -1,4 +1,4 @@
-// The game's memory from the system, and the mission files in it.
+// The game's memory calls, and a check on its mission files
 #include <windows.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -12,9 +12,8 @@ extern "C" void * __stdcall HostVirtualAlloc(void * address, SIZE_T bytes, DWORD
 	return base;
 }
 
-// The mission files in use (CMission::WaitMssnBin and setupFromBin take one, the mission's end lets it go): one
-// released while its mission still runs is a bug, and the log gets who released it, the frames of the caller. An online
-// map change crashed in CMission::InitStage1 reading a mission file already released.
+// Mission files in use, from CMission::WaitMssnBin and setupFromBin until the mission ends. Releasing one while its
+// mission runs is a bug (CMission::InitStage1 crashes), so log who did it.
 extern "C" void HostLogStack(const char * why);   // host/log.cpp
 struct MissionFile { void * mission, * file; };
 static MissionFile s_missionFiles[4];
@@ -39,8 +38,7 @@ extern "C" void HostMissionEnded(void * mission) {
 	ReleaseSRWLockExclusive(&s_missionLock);
 }
 
-// The 64-bit game's missions hold what was built of the file (WideLoadMission), which goes with the file's own block:
-// WideBlockFreed tells of each thing built that it frees
+// A 64-bit mission holds what WideLoadMission built from its file. WideBlockFreed calls this for each thing it frees.
 extern "C" void HostMissionBuiltFreed(void * built) {
 	AcquireSRWLockExclusive(&s_missionLock);
 	bool inUse = false;
@@ -70,8 +68,7 @@ extern "C" int __stdcall HostVirtualFree(void * address, SIZE_T bytes, DWORD typ
 	return VirtualFree(address, bytes, type);
 }
 
-// The game's HeapAlloc of the process heap
-extern "C" void * __stdcall HostHeapAlloc(HANDLE, DWORD, SIZE_T bytes) { return malloc(bytes); }   // the game's, zeroed (crt.cpp)
+extern "C" void * __stdcall HostHeapAlloc(HANDLE, DWORD, SIZE_T bytes) { return malloc(bytes); }   // zeroed (crt.cpp)
 extern "C" int __stdcall HostHeapFree(HANDLE, DWORD, void * p) {
 	free(p);
 	return TRUE;

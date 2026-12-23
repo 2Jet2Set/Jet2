@@ -20,16 +20,14 @@
 
 namespace fs = std::filesystem;
 
-// The last lines logged, for a report (F12): RECENT of them, the oldest overwritten first.
+// The last RECENT lines logged, for F12 reports
 static const int RECENT = 200;
 static char s_recent[RECENT][256];
 static int s_recentNext;
 static SRWLOCK s_recentLock = SRWLOCK_INIT;
 
-// The flight recorder: the last EVENTS of the small things the game does, too many for the log (each file opened,
-// each large block of memory taken and given back, each kind of sound buffer, the missions' files), kept in memory
-// with the game's clock and the thread, and written into the log only when the game crashes (Report) and into F12's
-// report. A line is a few hundred nanoseconds; nothing goes to the disk.
+// The flight recorder: the last EVENTS small events (files, large allocations, sound buffers), too many for the log.
+// Written out only by a crash (Report) or an F12 report.
 static const LONG EVENTS = 2048;   // a power of 2
 static char s_events[EVENTS][128];
 static volatile LONG s_eventNext;
@@ -44,16 +42,15 @@ void HostEvent(const char * format, ...) {
 	va_end(args);
 }
 
-// A ring's lines, the oldest first, each given to put (a crash's report logs them; F12's writes them to its file)
+// Calls put for each line of a ring, oldest first
 template <size_t W, class Put> static void Each(char (*ring)[W], LONG size, LONG next, Put put) {
 	for (LONG i = next > size ? next - size : 0; i < next; i++)
 		if (ring[i & (size - 1)][0]) put(ring[i & (size - 1)]);
 }
 template <class Put> static void Events(Put put) { Each(s_events, EVENTS, s_eventNext, put); }
 
-// The game's ring: what the game's flow did, apart from the memory and the files above so that a load does not push it
-// out. Each change of a global, each action with an id made or gone (the menus, the missions, the players), a menu's
-// choices: GAME_EVENTS of them, with the game's clock and its tick.
+// The last GAME_EVENTS changes in the game's flow (globals, actions, menu choices), kept separately so a load doesn't
+// push them out
 unsigned long HostTicks();   // host/device.cpp
 static const LONG GAME_EVENTS = 4096;   // a power of 2
 static char s_game[GAME_EVENTS][112];
@@ -67,15 +64,13 @@ void HostGameEvent(const char * format, ...) {
 	va_end(args);
 }
 
-// The frames' ring: a line for each of the last FRAMES 60 Hz frames (17 seconds), which says where the game was and
-// what the player and their pad were doing: the clock and tick, the flow (HostFlowState), chapter, mission and
-// character, the first pad as the game was given it (buttons, sticks, the eight pressures), then the game's own words
-// (HostFrameState in src/JSRF/Mission/CMission.cpp: the mission's state and the first player's).
+// One line for each of the last FRAMES 60 Hz frames (17 seconds): where the game was, the first pad as the game saw
+// it, then HostFrameState's text (src/JSRF/Mission/CMission.cpp)
 int HostFlowState();                                              // host/start.cpp
 void HostWhere(int * chapter, int * mission, int * character);
 extern "C" int HostFrameState(char * out, int size);
 extern "C" void HostGameState(void (*put)(const char * line));    // src/JSRF/Event/HostGlue.cpp
-extern "C" void HostHeapCheck(void (*put)(const char * line));    // host/crt.cpp: the blocks written past their end
+extern "C" void HostHeapCheck(void (*put)(const char * line));    // host/crt.cpp: blocks written past their end
 static const LONG FRAMES = 1024;   // a power of 2
 static char s_frames[FRAMES][400];
 static volatile LONG s_frameNext;
@@ -95,7 +90,7 @@ void HostFrameRecord() {
 	HostFrameState(line + n, (int)sizeof s_frames[0] - n);
 }
 
-// All of it, for a crash's report and F12's: the game's state now, then the three rings
+// Everything for a crash or F12 report
 template <class Put> static void Recorder(Put put) {
 	static thread_local void * s_put;
 	s_put = &put;
@@ -103,9 +98,9 @@ template <class Put> static void Recorder(Put put) {
 	HostHeapCheck([](const char * line) { (*(Put *)s_put)(line); });
 	put("the last frames (game seconds, tick, flow, chapter/mission/character, pad 1: buttons lx ly rx ry pressures; the game):");
 	Each(s_frames, FRAMES, s_frameNext, put);
-	put("the game's last events (game seconds, tick):");
+	put("last game events (game seconds, tick):");
 	Each(s_game, GAME_EVENTS, s_gameNext, put);
-	put("the last events of memory and files (game seconds, thread):");
+	put("last memory and file events (game seconds, thread):");
 	Events(put);
 }
 
@@ -120,17 +115,16 @@ void HostRecentLog(FILE * out) {
 	Recorder([out](const char * line) { fprintf(out, "%s\n", line); });
 }
 
-// The line a run's log ends with when the game closed as it should (HostLogEnded). A log without it was cut short: a
-// crash, the process ended from outside, or the machine went down.
+// The last line of a log when the game closed normally (HostLogEnded)
 static const char ENDED[] = "ended: ";
 
-// A crash's log carries the run's input recording (host/inputlog.cpp: the build, the settings, the saves as they were
-// and every press), so that the one file a player sends is enough to play the run again. Report appends it as the game crashes; the log of a run that was cut short with no report gets it from the
-// next start (OpenLog). Past RECORDING_MOST bytes the oldest presses are left out.
+// A crash log includes the run's input recording (host/inputlog.cpp), so one file from a player is enough to replay
+// the run. Report appends it, or the next start if there was no report (OpenLog). Past RECORDING_MOST bytes the
+// oldest presses are left out.
 static const size_t RECORDING_MOST = 6u << 20;
 static const char RECORDING[] = "RECORDING ";
-static char s_session[160];    // the last run's recording, by name (ReadEnding)
-static bool s_recorded;        // and whether its log has it already
+static char s_session[160];    // the last run's recording (ReadEnding)
+static bool s_recorded;        // whether its log already contains it
 
 // Whether the log at path ends with the ENDED line, and whether it has a CRASH line
 static void ReadEnding(const char * path, bool * ended, bool * crash) {
@@ -155,7 +149,7 @@ static void ReadEnding(const char * path, bool * ended, bool * crash) {
 	*ended = !strncmp(last, ENDED, sizeof ENDED - 1);
 }
 
-// The last run's recording, appended to its log (the one cut short, now at path) unless it is there already
+// Appends the last run's recording to its log, now at path
 static void AddRecording(const char * path) {
 	if (s_recorded || !s_session[0]) return;
 	if (FILE * file = fopen(path, "a")) {
@@ -170,7 +164,6 @@ static void AddRecording(const char * path) {
 
 const char * HostIniPath();   // host/window.cpp
 
-// The machine, for a log's header: the system, the processor and the memory
 static std::string MachineText() {
 	sys::Machine machine = sys::ThisMachine();
 	char text[512];
@@ -187,16 +180,14 @@ void HostMachine(char * text, size_t size) {
 	snprintf(text, size, "%s; %s", g_card[0] ? g_card : "no card", machine.c_str());
 }
 
-// A time as the logs' names have it, "2026-01-31_23-59-59", which sort as they were written
+// A timestamp for log names, "2026-01-31_23-59-59", which sorts by time
 static std::string Stamp(time_t when, const char * format = "%Y-%m-%d_%H-%M-%S") {
 	char text[32] = "";
 	if (const struct tm * t = localtime(&when)) strftime(text, sizeof text, format, t);
 	return text;
 }
 
-// The first lines of every log, what is needed to read the rest: the game's version and build, the machine and the
-// settings as jsrf.ini has them (the server's key left out). The display follows when the window is made, the card and
-// its driver when the renderer starts, the pads as they are found.
+// Leaves out the server's key
 static void Header(FILE * file) {
 	char exe[MAX_PATH];
 	GetModuleFileNameA(nullptr, exe, MAX_PATH);
@@ -225,10 +216,8 @@ static void Header(FILE * file) {
 		if (const char * value = getenv(name)) fprintf(file, "%s=%s\n", name, value);
 }
 
-// What OpenLog found of the last run, said in this run's log once it is open
 static std::string s_lastRun;
 
-// The log just opened: its header, and what was found of the last run
 static FILE * Started(FILE * file) {
 	if (file) {
 		Header(file);
@@ -237,7 +226,7 @@ static FILE * Started(FILE * file) {
 	return file;
 }
 
-// Deletes the oldest of the last runs' logs, those cut short or the others, past kept of them
+// Deletes the oldest crashed or normal logs, past kept of them
 static void Prune(bool crashed, size_t kept) {
 	std::vector<fs::path> found;
 	std::error_code error;
@@ -245,16 +234,13 @@ static void Prune(bool crashed, size_t kept) {
 		std::string name = each->path().filename().string();
 		if (name.starts_with("jsrf-") && name.ends_with(".log") && (name.find("-crashed") != std::string::npos) == crashed) found.push_back(each->path());
 	}
-	std::sort(found.begin(), found.end());   // (the first are the oldest)
+	std::sort(found.begin(), found.end());   // oldest first
 	for (size_t i = 0; i + kept < found.size(); i++) fs::remove(found[i], error);
 }
 
-// jsrf.log is this run's. The last run's is moved first to logs\jsrf-<when it was last written>.log, with "-crashed"
-// before the .log when it did not end as it should (no ENDED line: a player sends that one, not the new jsrf.log), and
-// "-2", "-3" ... when a log of the same second is there already; nothing in logs\ is replaced. The newest KEPT logs
-// are kept and the newest KEPT_CRASHED of those cut short besides. When jsrf.log can't be moved (on Windows, a second
-// game running from the same folder writes it), this run's log is logs\jsrf-<now>-<process id>.log instead, and the
-// other game's is left alone.
+// Opens jsrf.log for this run. The last run's is first moved to logs\jsrf-<last write time>.log, with "-crashed"
+// added if it has no ENDED line and "-2", "-3"... if the name is taken. If jsrf.log can't be moved (on Windows, a
+// second game from the same folder is writing it), this run logs to logs\jsrf-<now>-<process id>.log instead.
 static FILE * OpenLog() {
 	const size_t KEPT = 50, KEPT_CRASHED = 20;
 	std::error_code error;
@@ -270,11 +256,11 @@ static FILE * OpenLog() {
 		fs::rename("jsrf.log", name, error);
 		if (error) {
 			name = logs / ("jsrf-" + Stamp(time(nullptr)) + "-" + std::to_string(GetCurrentProcessId()) + ".log");
-			s_lastRun = "jsrf.log is another game's, running: this one's log is " + name.string();
+			s_lastRun = "jsrf.log is in use by another running game, so this log is " + name.string();
 			return Started(fopen(name.string().c_str(), "w"));
 		}
 		if (!ended) {
-			s_lastRun = std::string("the last run did not end as it should (") + (crash ? "a crash" : "cut short, no crash seen") +
+			s_lastRun = std::string("the last run didn't exit cleanly (") + (crash ? "a crash" : "cut short, no crash seen") +
 			            "): its log is " + name.string();
 			AddRecording(name.string().c_str());
 		}
@@ -289,15 +275,14 @@ static FILE * LogFile() {
 	return file;
 }
 
-// JSRF_CRASH=overrun (HostCrashTest): a block of the game's heap written twelve bytes past its end, and then a fault
-// somewhere else, as such a write ends: the report names the block (host/crt.cpp's HostHeapCheck)
+// JSRF_CRASH=overrun: writes 12 bytes past the end of a block, then faults elsewhere. The report should name the
+// block (HostHeapCheck).
 static void Overrun() {
 	volatile char * block = (volatile char *)malloc(100);
 	for (int i = 0; i < 112; i++) block[i] = (char)0xEE;
 	*(volatile int *)0x10 = 1;
 }
 
-// What a crash's report has past the frames: the flight recorder, and the run's recording
 static void Aftermath() {
 	Recorder([](const char * line) { HostLog("  %s", line); });
 }
@@ -317,7 +302,7 @@ static void Print(const char * format, va_list args) {
 	s_recentNext = (s_recentNext + 1) % RECENT;
 	ReleaseSRWLockExclusive(&s_recentLock);
 #ifdef __ANDROID__
-	__android_log_write(ANDROID_LOG_INFO, "Jet2", line);   // (logcat: an app has no standard output)
+	__android_log_write(ANDROID_LOG_INFO, "Jet2", line);   // apps have no standard output, so use logcat
 #else
 	printf("%s\n", line);
 	fflush(stdout);
@@ -335,16 +320,16 @@ void HostLog(const char * format, ...) {
 	va_end(args);
 }
 
-// The game closes as it should, for why: the log's last line says so (ENDED), which the next start looks for
-void HostCoverWrite();   // host/cover.cpp: a test's coverage, saved as the game ends
-void HostInputEnd();     // host/input.cpp: a pad that has to be told
+// Logs a normal exit as the last line (ENDED)
+void HostCoverWrite();   // host/cover.cpp
+void HostInputEnd();     // host/input.cpp
 void HostLogEnded(const char * why) {
 	HostLog("%s%s", ENDED, why);
 	HostCoverWrite();
 	HostInputEnd();
 }
 
-// For the C units of src/ (CRI): one line, as it is
+// For the C files in src/ (CRI)
 extern "C" void HostLogLine(const char * line) {
 	HostLog("%s", line);
 }
@@ -362,13 +347,13 @@ static void Frames(void * const * frames, int count) {
 	for (int i = 0; i < count; i++) HostLog("  %p %s", frames[i], sys::Place(frames[i]).c_str());
 }
 
-// Where a thread is, when it has stopped presenting (host/posix/kernel.cpp has the threads)
+// Where a thread that stopped presenting is stuck (host/posix/kernel.cpp has the threads)
 int KernelFrames(void * thread, void ** frames, int most);
 void HostDumpThread(void * thread) {
 	void * frames[32];
 	int count = KernelFrames(thread, frames, 32);
 	if (count) Frames(frames, count);
-	else HostLog("  (a thread's frames are not read from outside on this system)");
+	else HostLog("  (stack traces of other threads are not supported on this system)");
 }
 void KernelOtherThreads(void (*each)(void * thread, unsigned id, int suspended));
 void HostDumpOtherThreads() {
@@ -378,7 +363,7 @@ void HostDumpOtherThreads() {
 	});
 }
 
-// A crash: what it was and the frames as offsets into the program, which is loaded somewhere else each run
+// Frames are logged as program offsets, since the load address varies
 static void Report(const sys::Crash & crash) {
 	HostLog("CRASH %s, access %p; image %p", crash.what, crash.access, sys::image);
 	if (crash.registers[0]) HostLog("  %s", crash.registers);
@@ -390,14 +375,13 @@ static struct CrashInstaller {
 	CrashInstaller() { sys::OnCrash(Report); }
 } installer;
 
-// A line, and the caller's frames
 extern "C" void HostLogStack(const char * why) {
 	void * frames[32];
 	HostLog("%s", why);
 	Frames(frames, sys::Backtrace(frames, 32));
 }
 
-// JSRF_CRASH=av|overrun|stack|abort|throw (a test): ends the game as that, to see what the report of a crash has of it
+// JSRF_CRASH=av|overrun|stack|abort|throw crashes the game that way, to test the report
 static int Recurse(int n) {
 	volatile char pad[4096];
 	pad[0] = (char)n;

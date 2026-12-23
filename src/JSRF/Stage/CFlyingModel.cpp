@@ -1,15 +1,5 @@
-/* JSRF Decompilation: JSRF/Stage/CFlyingModel.cpp
-Object 0x00100F40-0x00101BDD: the action CFlyingModel (vtable 0x001D1D48, 16
-slots; the exception handler 0x00189868 serves its constructor and its
-destructor).
-
-Type 0 keeps four control points (points) of a curve (curve, made by
-MakeCubicCurve) from the screen position of the camera target to a place beside
-it and draws the model along the curve at t; type 1 starts at the camera
-target, flies off with a velocity, falls and turns and fades out.
-Data: 0x0021FF98-0x0021FFB7 (the tables of states), 0x0021FFB8 (the offsets of
-the curve, 8 floats per player and camera count; read, not written, here).
-*/
+/* CFlyingModel: a model that flies across the screen. Type 0 follows a cubic curve from the camera target to a place
+beside it, type 1 is thrown from the camera target, falls, turns and fades out. */
 
 #include "CFlyingModel.hpp"
 #include "../Files/Files.hpp"
@@ -17,9 +7,8 @@ the curve, 8 floats per player and camera count; read, not written, here).
 #include "../Event/PlayerCamera.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Flags from the draw list (drawn, visible), as of the last 60 Hz frame. Draws set bit 0, the frame's last Exec1
+// moves it to bit 1 for the ticks between frames.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -28,8 +17,8 @@ static inline void SeenFrameEnd(int * flag) {
 	if (g_frame) *flag = (*flag & 1) ? 2 : 0;
 }
 
-// The state functions of the two types: start, Exec0, Exec1, draw
 // Address: 0x0021FF98
+// State functions of the two types: start, Exec0, Exec1, draw
 static FlyingModelState g_flyingModelStarts[2] = {
 	&CFlyingModel::AllocCurvePoints,
 	&CFlyingModel::LaunchFromTarget,
@@ -51,9 +40,7 @@ static FlyingModelDraw g_flyingModelDraws[2] = {
 };
 
 // Address: 0x00100F40
-// Status: matching
-// Makes the model modelKind (1-4, kind 4 has a second model) of the type type for the owner
-// ownerId; throwAngle is the angle of the throw.
+// modelKind is 1 to 4 (4 has a second model), throwAngle is the angle of the throw
 CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int type, int modelKind, float throwAngle) :
 	CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->buffer, 0, sizeof(this->buffer) + sizeof(this->spare_MAYBE));
@@ -117,7 +104,6 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 }
 
 // Address: 0x00101100
-// Status: matching
 CFlyingModel::~CFlyingModel() {
 	if (this->buffer != NULL) {
 		delete this->buffer;
@@ -131,29 +117,23 @@ CFlyingModel::~CFlyingModel() {
 }
 
 // Address: 0x00101180
-// Status: matching
 void CFlyingModel::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_flyingModelUpdates[this->type])();
 }
 
 // Address: 0x00101190
-// Status: matching
 void CFlyingModel::Exec1Default() {
 	(this->*g_flyingModelExec1[this->type])();
 }
 
 // Address: 0x001011A0
-// Status: matching
 void CFlyingModel::DrawListDefault(unsigned phase) {
 	(this->*g_flyingModelDraws[this->type])(phase);
 }
 
-// 0x00011C90 (folded): the empty Exec1 of the type 0
-
 // Address: 0x001011B0
-// Status: matching
-// Type 0 starts: the four points of the curve and where the model starts.
+// Type 0 start: sets the curve's four points and the model's start position
 void CFlyingModel::AllocCurvePoints() {
 	this->points = (CurvePoint *)AllocAligned16(4 * sizeof(CurvePoint));
 	this->offset.x = -32.0f;
@@ -163,10 +143,8 @@ void CFlyingModel::AllocCurvePoints() {
 }
 
 // Address: 0x001011E0
-// Status: matching
-// Type 1 starts: the camera target of the owner's player in the view (position and a
-// velocity from the player's direction and the angle of the throw); without a
-// target it ends at once.
+// Type 1 start: takes the camera target of the owner's player as position, with a velocity from the player's
+// direction and the throw angle. Ends at once without a target.
 void CFlyingModel::LaunchFromTarget() {
 	float origin[3];
 	origin[0] = 0.0f;
@@ -202,9 +180,8 @@ void CFlyingModel::LaunchFromTarget() {
 }
 
 // Address: 0x00101370
-// Status: matching
-// Type 0: state 0 sets the turning speed; 3 advances t (0.0167 per frame, 60 frames) while
-// the model turns and grows; 6 deletes.
+// Type 0: state 0 sets the turning speed, 3 advances t (0.0167 per frame, 60 frames) while the model turns and grows,
+// 6 deletes
 void CFlyingModel::MoveAlongCurve() {
 	switch (this->state) {
 	case 6:
@@ -229,9 +206,8 @@ void CFlyingModel::MoveAlongCurve() {
 }
 
 // Address: 0x00101410
-// Status: matching
-// Type 1: 0 and 1 count 39 frames, 3 moves the model by its velocity (gravity 0.1 per frame,
-// not faster than its radius) and turns it, 5 fades out, 6 deletes.
+// Type 1: states 0 and 1 count 39 frames, 3 moves the model (gravity 0.1 per frame, speed capped at its radius) and
+// turns it, 5 fades it out, 6 deletes
 void CFlyingModel::UpdateLaunch() {
 	switch (this->state) {
 	case 0:
@@ -240,7 +216,7 @@ void CFlyingModel::UpdateLaunch() {
 		this->counter = 0;
 		this->state = 1;
 	case 1:
-		this->alive = 3;   // alive by this Exec0, whichever tick's Exec1 asks (see Seen)
+		this->alive = 3;   // set both bits so any tick's Exec1 sees it (see Seen)
 		if (g_frame) {
 			this->counter++;
 			if (this->counter >= 39.0) {
@@ -282,8 +258,7 @@ void CFlyingModel::UpdateLaunch() {
 }
 
 // Address: 0x001015E0
-// Status: matching
-// Type 1: ends when Exec0 did not run since the last Exec1.
+// Type 1: ends if Exec0 hasn't run since the last Exec1
 void CFlyingModel::CheckAlive() {
 	if (!Seen(this->alive)) {
 		this->state = 6;
@@ -292,15 +267,9 @@ void CFlyingModel::CheckAlive() {
 }
 
 // Address: 0x00101600
-// Status: matching
-// point is the aligned local: the cosine and sine of the throw are a pair that
-// shares its place, and the 16 bytes above them are the padding of that
-// alignment. screen belongs to the whole function, so point does not share its
-// place instead.
-// Type 0 draws (passes 0, 3, 5 and 8) the model at the point of the curve that starts at
-// the camera target of the owner's player on the screen and ends at the place of the
-// table by player and camera count; passes 2 and 7 sort it in front. The owner must show
-// the model (bit 0x400000 of its word at 0x16AC).
+// Type 0 draw (passes 0, 3, 5 and 8): the model on its curve, from the camera target to the end point in the table by
+// player and camera count, while the owner shows it (bit 0x400000 of its word at 0x16AC). Passes 2 and 7 sort it in
+// front.
 void CFlyingModel::DrawCurve(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner->partFlags & 0x400000) {
@@ -386,9 +355,8 @@ void CFlyingModel::DrawCurve(unsigned phase) {
 }
 
 // Address: 0x00101A70
-// Status: matching
-// Type 1 draws the model at its position once it has been placed (passes 0, 3, 5 and 8),
-// fading it by alpha; passes 2 and 7 find the matrix and the depth of the model.
+// Type 1 draw: the model at its position once placed (passes 0, 3, 5 and 8), faded by alpha. Passes 2 and 7 store its
+// matrix and depth.
 void CFlyingModel::DrawLaunch(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner->partFlags & 0x200000) {
@@ -426,12 +394,6 @@ void CFlyingModel::DrawLaunch(unsigned phase) {
 		}
 	}
 }
-
-// 0x00101BC0 is the scalar deleting destructor (slot 0), generated here.
-
-// Address: 0x00101BC0
-// Status: matching
-// CFlyingModel::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x0021FFB8
 float g_curveOffsets[20][8] = { { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 50.0f, 0.0f, 450.0f, 200.0f, 600.0f, 140.0f, 300.0f, 130.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 450.0f, 200.0f, 600.0f, 140.0f, 300.0f, 100.0f }, { -100.0f, 0.0f, 500.0f, 200.0f, 550.0f, 140.0f, 300.0f, 130.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 240.0f, 150.0f, 450.0f, 300.0f, 600.0f, 200.0f, 300.0f, 180.0f }, { -100.0f, 150.0f, 500.0f, 300.0f, 550.0f, 200.0f, 300.0f, 180.0f }, { 240.0f, -50.0f, 500.0f, 300.0f, 600.0f, 200.0f, 300.0f, 180.0f }, { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, { 240.0f, 150.0f, 450.0f, 300.0f, 600.0f, 200.0f, 300.0f, 180.0f }, { -100.0f, 150.0f, 500.0f, 300.0f, 550.0f, 200.0f, 300.0f, 180.0f }, { 240.0f, -50.0f, 500.0f, 300.0f, 600.0f, 200.0f, 300.0f, 180.0f }, { -100.0f, -50.0f, 500.0f, 300.0f, 550.0f, 200.0f, 300.0f, 180.0f } };

@@ -1,6 +1,5 @@
-// The drawing thread: a Device that takes the game's draws and gives them to the real one on a thread of its own, as
-// they come. Present waits for it, so nothing is shown later than without. What makes or reads things waits for it too,
-// then runs on the caller's thread.
+// A Device that queues the game's draws and runs them on the real device in its own thread. Present waits for it, so
+// it adds no delay. Calls that create or read things also wait, then run on the caller's thread.
 #include <atomic>
 #include <thread>
 #include <string.h>
@@ -21,8 +20,8 @@ inline void Pause() {
 #endif
 }
 
-// A place in the queue, in bytes since the start, which one thread moves on and the other waits for. It is woken once,
-// when what it waits for is reached
+// A position in the queue, in bytes since the start. One thread advances it, the other waits for it and is woken
+// once.
 struct alignas(128) Mark {
 	std::atomic<uint64_t> at { 0 }, wanted { ~0ull };
 	void Set(uint64_t to) {
@@ -53,16 +52,17 @@ struct DrawCommand {
 	Command head;
 	Draw draw;
 };
-constexpr uint64_t QUEUE = 16 << 20, AHEAD = QUEUE / 2, BATCH = 16 << 10;   // bytes; so many are written before the thread is told
+constexpr uint64_t QUEUE = 16 << 20, AHEAD = QUEUE / 2, BATCH = 16 << 10;   // in bytes. The drawing thread is told after
+																			// each BATCH.
 constexpr size_t Round(size_t n) { return (n + 15) & ~(size_t)15; }
 
 class Threaded : public Device {
 	Device * const to;
 	uint8_t * const queue = (uint8_t *)operator new(QUEUE, std::align_val_t(64));
 	Mark written, done;
-	uint64_t head = 0, told = 0, free = AHEAD;   // the game's thread's: written, told of, and how far may be
-	// The last constants written, where they are in the queue: draws with the same point there. They are written again
-	// before the queue comes around to them (which AHEAD keeps for the drawing thread too)
+	uint64_t head = 0, told = 0, free = AHEAD;   // game thread only: written, announced, and the limit
+	// The last constants written and where they are in the queue. Draws with the same constants reuse them. They are
+	// written again before the queue wraps onto them (AHEAD keeps them safe for the drawing thread too).
 	struct Sent { const uint8_t * data = nullptr; UINT bytes = 0; uint64_t at = 0; } vertex, pixel;
 
 	void Tell() {
@@ -124,7 +124,7 @@ class Threaded : public Device {
 		}
 	}
 
-	// Where a draw's constants are: the last draw's, or written at data
+	// Reuses the last draw's constants, or writes them at data
 	const void * Constants(const void * now, UINT bytes, Sent & sent, uint8_t *& data) {
 		if (bytes != sent.bytes || head - sent.at > QUEUE / 4 || memcmp(now, sent.data, bytes)) {
 			memcpy(data, now, bytes);
@@ -209,7 +209,7 @@ public:
 	float GpuTime() override { return to->GpuTime(); }
 	UINT Samples(UINT wanted) override { return to->Samples(wanted); }
 	bool HdrLinear() override { return to->HdrLinear(); }
-	// (any thread's: the devices make shaders on several)
+	// called from any thread
 	Shader * CreateShader(Stage stage, const std::string & source, uint16_t attributes) override { return to->CreateShader(stage, source, attributes); }
 	bool ShaderCached(Stage stage, const std::string & source) override { return to->ShaderCached(stage, source); }
 
@@ -228,9 +228,9 @@ public:
 }  // namespace
 
 Device * CreateThreaded(Device * device) {
-	static const char * off = getenv("JSRF_DRAWTHREAD");   // (0: none, to compare)
+	static const char * off = getenv("JSRF_DRAWTHREAD");   // 0 turns it off
 	if (!device || std::thread::hardware_concurrency() < 3 || (off && !atoi(off))) return device;
 	return new Threaded(device);
 }
 
-}  // namespace gpu
+}

@@ -1,7 +1,3 @@
-/* JSRF Decompilation: JSRF/Actor/AimingWalkerAnimation.cpp
-A separate object: functions of CAimingWalker call forward into it, and a function never lies below a callee of its own object.
-*/
-
 #include <string.h>
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
@@ -9,9 +5,7 @@ A separate object: functions of CAimingWalker call forward into it, and a functi
 
 
 // Address: 0x000E19A0
-// Status: matching
-// Plays the animation of the model: the point's animation (or the rest) blended
-// in, the throw layered over it and the head turned by the angle at 0x98.
+// Blends in the point's animation (or the rest pose), layers the throw on top and turns the head by the angle at 0x98
 void CAimingWalker::PlayAnimation() {
 	if (!(this->owner->flags & 0x100)) {
 		float * frame = &this->restFrame_MAYBE;

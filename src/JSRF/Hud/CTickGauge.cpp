@@ -1,14 +1,5 @@
-/* JSRF Decompilation: JSRF/Hud/CTickGauge.cpp
-Object 0x001052D0-0x00106389: the action CTickGauge (vtable 0x001D1F98, 16 slots; the
-exception handler 0x00189998 serves its constructor and its destructor).
-
-The gauge is drawn from six quads of glyphs (frame, fill, fill end, one tick, two caps) at
-the place of the window of the player's camera layout; the fill follows value / maximum of the
-owner and the ticks are drawn one by one, four units apart.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* Health gauge: six quads (frame, fill, fill end, one tick, two caps). The fill follows value / maximum, and the tick
+is drawn repeatedly, four units apart. */
 
 #include "CTickGauge.hpp"
 #include "HudEdge.hpp"
@@ -16,14 +7,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x001052D0
-// Status: matching
-// The full width of the bar (vertices[1][1].x) multiplies the width of the slot by the scale of
-// the variant, and the width is a float local: written in the expression, the slot is already in
-// a register and VC7 loads the scale first (`fld g_variantWidthScales_MAYBE[..]; fmul g_gaugeSizes[..]`), which
-// also moves the store of vertices[1][2].x and of vertices[1][3].y and the push for the next
-// GetGlobal of the end caps.
-// Makes the six quads at the place of the window of the player's camera layout. Without a quad
-// object (g_drawFactory refuses) the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -152,7 +136,6 @@ CTickGauge::CTickGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 }
 
 // Address: 0x00105A00
-// Status: matching
 CTickGauge::~CTickGauge() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -161,19 +144,7 @@ CTickGauge::~CTickGauge() {
 }
 
 // Address: 0x00105A60
-// Status: matching
-// Quality: stand-in (one corner stored through a float reference to hold the store back)
-// Phase 0 starts, 1 puts the quads at the place of the window (as the constructor does), 2 follows
-// the value of the owner: the fill is value / maximum of the full width of the scale.
-// Phase 2 stores vertices[2][3].y last, after the copy of the x: that store goes through a
-// reference. Written directly, VC7 moves it up between the fadd and the fstp of
-// vertices[2][1].x (the scheduler fills the latency); a store through a reference stays after
-// the earlier stores while its load is still hoisted. Making the x copy indirect too moves the
-// load of vertices[2][2].y down; the order of the four statements and the copy types do not
-// matter. Phase 1 differs from the constructor in two spellings the original has: the fill quad
-// takes the x of its lower left corner from vertices[0][0] (the constructor from vertices[0][2]),
-// and those four corner copies are float copies (with both x copies as dword casts VC7 assigns
-// other registers to the loads). The width of the bar is a float local, as in the constructor.
+// Phases: 0 and 1 place the quads, 2 sizes the fill by value / maximum
 void CTickGauge::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (this->phase) {
@@ -290,12 +261,8 @@ void CTickGauge::Exec0Default() {
 }
 
 // Address: 0x001060B0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the gauge (the owner must show it: bit 31 of its word at 0x16AC):
-// the frame, the fill, its end and the caps once, then a tick for each of the ticks, each four
-// units to the right of the one before. Passes 2 and 7 sort the action in front.
-// The state that quad slot 0x28 puts back is a local here, and it is uninitialized when the quad
-// object is not drawable (the original reads it as it is).
+// Draws the gauge while the owner's partFlags has bit 31. The state passed to quad slot 0x28 is uninitialized if the
+// quad object can't draw (original bug).
 void CTickGauge::DrawListDefault(unsigned phase) {
 	UINT saved;
 	CActBase * owner = g_lpActMan->GetAction(this->ownerId);
@@ -352,9 +319,3 @@ void CTickGauge::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
-
-// 0x00106370 is the scalar deleting destructor (slot 0), generated with the destructor.
-
-// Address: 0x00106370
-// Status: matching
-// CTickGauge::`scalar_deleting_destructor', generated with the vtable.

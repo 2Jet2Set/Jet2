@@ -1,12 +1,10 @@
-"""SDL3 for the Linux release, made on Linux: .local/sdl3-linux/libSDL3.so.0, which tools/package.py puts in it.
+"""Builds .local/sdl3-linux/libSDL3.so.0 for the Linux release. Runs on Linux.
 
   python3 tools/sdl3_linux.py
 
-SDL's own release, tools/sdl3.py's version (no older than the sysroot's, whose headers the game is compiled with), built
-as SDL builds it by default: X11, Wayland, PulseAudio, PipeWire, ALSA, libdecor, udev and the rest are each loaded when
-the system has them, so the library links nothing but the C library and runs on any desktop and on SteamOS. Ubuntu's
-own links them all outright. host/posix/glibc_compat.h goes in front of every unit, as in the game's, so it needs no
-glibc newer than 2.38. Each of SDL's parts is built only if its headers are here; on Ubuntu or Debian:
+SDL loads X11, Wayland, PulseAudio, PipeWire, ALSA etc. at run time, so the library only links the C library and works
+on any desktop and SteamOS. Uses host/posix/glibc_compat.h to run on glibc 2.38. Needs the headers of each part. On
+Ubuntu or Debian:
 
   sudo apt install build-essential cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
     libxfixes-dev libxss-dev libxtst-dev libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
@@ -22,8 +20,7 @@ sys.path.insert(0, str(PORT / 'tools'))
 import sdl3   # noqa: E402
 WORK = PORT / 'build/sdl3-linux'
 OUT = PORT / '.local/sdl3-linux'
-# What SDL must have found, or the library would not work on some systems: SDL_build_config.h's defines of the
-# parts of it loaded at run time (cmake leaves a part out without a word when its headers are missing)
+# Parts SDL must have found. cmake silently skips a part when its headers are missing.
 WANTED = ['SDL_VIDEO_DRIVER_X11', 'SDL_VIDEO_DRIVER_X11_DYNAMIC', 'SDL_VIDEO_DRIVER_WAYLAND',
           'SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC', 'SDL_VIDEO_DRIVER_KMSDRM', 'SDL_VIDEO_VULKAN',
           'SDL_AUDIO_DRIVER_PIPEWIRE', 'SDL_AUDIO_DRIVER_PULSEAUDIO', 'SDL_AUDIO_DRIVER_ALSA', 'SDL_JOYSTICK_HIDAPI']

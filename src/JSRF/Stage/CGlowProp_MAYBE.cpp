@@ -1,16 +1,12 @@
-/* JSRF Decompilation: JSRF/Stage/CGlowProp_MAYBE.cpp
-Object 0x000F08E0-0x000F0CEF: the action CGlowProp_MAYBE (vtable 0x001CEFE8, the
-16 slots of CActBase; 0x78 bytes) that shows a model of the enemy file with two
-effects and two looping animations.
-*/
+/* CGlowProp_MAYBE: a model from the enemy file with two effects and two looping animations */
 
 #include "CGlowProp_MAYBE.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The place that DrawListDefault moves to and the places of the effects
 // Address: 0x0021A9A4
+// Offsets of the model (DrawListDefault) and the effects
 static D3DVECTOR g_glowPropModelOffset = { 0.0f, 297.5703125f, -5.668f };
 // Address: 0x0021A9B0
 static D3DVECTOR g_glowPropFarPoint = { 0.0f, 236.0f, -320.0f };
@@ -18,7 +14,6 @@ static D3DVECTOR g_glowPropFarPoint = { 0.0f, 236.0f, -320.0f };
 static D3DVECTOR g_glowPropNearPoint = { 0.0f, 236.0f, -30.0f };
 
 // Address: 0x000F08E0
-// Status: matching
 CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -48,7 +43,6 @@ CGlowProp_MAYBE::CGlowProp_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 }
 
 // Address: 0x000F0A40
-// Status: matching
 CGlowProp_MAYBE::~CGlowProp_MAYBE() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -58,7 +52,6 @@ CGlowProp_MAYBE::~CGlowProp_MAYBE() {
 }
 
 // Address: 0x000F0AC0
-// Status: matching
 void CGlowProp_MAYBE::Exec0Default() {
 	TICK_EVERY(this);
 	addModOrClamp(this->animations->entries[0], &this->frames[0], 0.5f * g_step, FALSE);
@@ -66,9 +59,7 @@ void CGlowProp_MAYBE::Exec0Default() {
 }
 
 // Address: 0x000F0B00
-// Status: matching
-// Draw lists 3 poses the five parts of the model, 2 only takes the depth of
-// the place, 17 and 18 pose the fourth part.
+// Pass 3 poses the model's five parts, pass 2 only takes its depth, passes 17 and 18 pose the fourth part
 void CGlowProp_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -99,25 +90,18 @@ void CGlowProp_MAYBE::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CGlowProp_MAYBE::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CGlowProp_MAYBE::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000F0C30
-// Status: matching
 void __cdecl MakeGlowProps_MAYBE(CActBase * lpParent, PlacementList * record) {
 	PlacementRecord * entry = record->placements;
 	for (UINT i = 0; i < record->count; i++, entry++) {
 		new CGlowProp_MAYBE(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x8010, entry);
 	}
 }
-
-// Address: 0x000F0CD0
-// Status: matching
-// CGlowProp_MAYBE::`scalar_deleting_destructor', generated with the vtable.

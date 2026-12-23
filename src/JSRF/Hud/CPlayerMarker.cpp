@@ -1,9 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/CPlayerMarker.cpp
-Object 0x000BE1B0-0x000BF0B6 (only 0x000BE1B0-0x000BEA7D are written here):
-the action CPlayerMarker (vtable 0x001CDB20) and the helper CMarkCamera
-(vtable 0x001CDB60) that its constructor makes.
-Functions are in original address order except the constructor, defined first.
-*/
+/* CPlayerMarker, a bobbing stage object with a mark under it, and CMarkCamera, which renders the mark's texture */
 
 #include "CPlayerMarker.hpp"
 #include "../CMusashi.hpp"
@@ -12,8 +7,6 @@ Functions are in original address order except the constructor, defined first.
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// File statics after g_stageObjectRng. Plain statics matter: reached through a cast of the address of
-// another global, VC7 assumes the stores through this alias them and keeps their order.
 // Address: 0x00257C84
 static float g_bobOffset = 0;
 // Address: 0x00257C88
@@ -23,9 +16,8 @@ static float g_bumpEnvMatrix[4] = { 0 };
 // Address: 0x00257C9C
 static UINT g_bumpEnvFlags = 0;
 
-// The record of the stage object file that the constructor copies (static
-// to the object) and the indices that select it
 // Address: 0x00257CA0
+// The record the constructor last copied from the stage object file, and the indices that select it
 static PlayerMarkerRecord g_markRecord = { 0 };
 // Address: 0x00257CD4
 static UINT g_markRecordEntry = 0;
@@ -34,7 +26,7 @@ static UINT g_markFileIndex = 0;
 // Address: 0x00257CDC
 static UINT g_markFile = 0;
 
-// A vertex of the mark (0x18 bytes)
+// Vertex of the mark (0x18 bytes)
 struct MarkVertex {
 	float x, y, z;
 	DWORD color;
@@ -42,15 +34,8 @@ struct MarkVertex {
 };
 
 // Address: 0x000BEA80
-// Status: matching
-// Defined first on purpose; see the unit header. Copies the placement and the
-// record it selects, and makes the model, the collision object (registered
-// once) and, for the records of kind 1, the boxes that follow the object,
-// each a collider of eight corners moved by the placement. When the record
-// asks for it the action also makes the mark: the helper that renders it
-// (CMarkCamera, constructor inline) and the vertex buffer it is drawn with,
-// four vertices of 25 units around the origin. Without a model the action
-// deletes itself.
+// Copies the placement and its record, and makes the model and its collision object. Records of kind 1 also get up to
+// six collider boxes. Records with a mark get a CMarkCamera and a vertex buffer. Deletes itself if there is no model.
 CPlayerMarker::CPlayerMarker(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->placement = *placement;
@@ -135,7 +120,7 @@ CPlayerMarker::CPlayerMarker(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 				{ 25.0f, 0.0f, 25.0f, 0x80FFFFFF, 256.0f, 256.0f }
 			};
 			WORD indices[6] = { 0, 1, 2, 1, 3, 2 };
-			// the last two words of the description are left unset
+			// the last two fields are left unset
 			MeshDescription desc;
 			desc.vertices = (BYTE *)vertices;
 			desc.vertexCount = 4;
@@ -183,9 +168,6 @@ CPlayerMarker::CPlayerMarker(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 }
 
 // Address: 0x000BE1B0
-// Status: matching
-// Releases the collision object, the six boxes, the texture key and the
-// vertex buffer of the mark.
 CPlayerMarker::~CPlayerMarker() {
 	if (this->collisionTree != NULL) {
 		g_collisionManager.RemoveNode(this->collisionObject);
@@ -203,12 +185,8 @@ CPlayerMarker::~CPlayerMarker() {
 }
 
 // Address: 0x000BE280
-// Status: matching
-// Looks the players up (up to four, the actions 0x2C to 0x4B) for their
-// positions and distances, bobs the object, advances its phase and registers
-// the collision. While the mark is shown (and fewer than three players were
-// found) it also follows the camera of the first player state and the first
-// player and queues the boxes.
+// Finds up to four players (actions 0x2C to 0x4B), bobs the object and registers its collision. With at most two
+// players, the mark also follows the first player and the boxes are queued.
 void CPlayerMarker::Exec0Default() {
 	TICK_EVERY(this);
 	this->playerCount = 0;
@@ -261,8 +239,7 @@ void CPlayerMarker::Exec0Default() {
 }
 
 // Address: 0x000BE480
-// Status: matching
-// Notes whether any box was touched by the stage (a result of type 0).
+// Notes whether the stage touched any box
 void CPlayerMarker::Exec1Default() {
 	if (this->hasMark != 0 && this->playersFound <= 2) {
 		this->boxTouched = 0;
@@ -275,13 +252,7 @@ void CPlayerMarker::Exec1Default() {
 }
 
 // Address: 0x000BE4E0
-// Status: matching
-// Each texture stage is set with the call written whole: its vtable is read ahead of the third getTexIndex, which
-// keeps it across that call (in ebx for the first stage, on the stack for the second) and leaves ebx to the constant
-// 1 for every TRUE, as in the original.
-// Draw list: phase 7 places the object and gives the action the depth 10,
-// phase 8 draws the model with alpha blending on and lighting off through
-// the mesh object, then, where the boxes were touched, the mark.
+// Phase 7 stores the matrix and sets the sort depth. Phase 8 draws the model, and the mark if a box was touched.
 void CPlayerMarker::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 7:
@@ -377,20 +348,15 @@ void CPlayerMarker::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Inline and defined late: the constructor above waits for it, so both scalar deleting destructors come out first.
 inline CMarkCamera::CMarkCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 }
 
 // Address: 0x000BE8F0
-// Status: matching
-// Empty: the vtable store and a jump to ~CActBase.
 CMarkCamera::~CMarkCamera() {
 }
 
 // Address: 0x000BE900
-// Status: matching
-// Takes the position of the parent's mark.
 void CMarkCamera::Exec1Default() {
 	TICK_EVERY(this);
 	CPlayerMarker * owner = (CPlayerMarker *)this->getParentAction();
@@ -401,9 +367,7 @@ void CMarkCamera::Exec1Default() {
 }
 
 // Address: 0x000BE930
-// Status: matching
-// In phase 0x13 renders the scene from above the mark into the texture of the
-// parent's mark: look down on it (200 units up), draw the children.
+// Phase 0x13 renders the scene from 200 units above the mark into the mark's texture
 void CMarkCamera::DrawListDefault(unsigned phase) {
 	CPlayerMarker * owner = (CPlayerMarker *)this->getParentAction();
 	if (phase == 0x13) {
@@ -424,16 +388,6 @@ void CMarkCamera::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Address: 0x000BEA40
-// Status: matching
-// CPlayerMarker::`scalar_deleting_destructor', generated with the vtable.
-
-// Address: 0x000BEA60
-// Status: matching
-// CMarkCamera::`scalar_deleting_destructor', generated with the vtable.
-
-// Slots 4 to 6 and 12: folded into the identical bodies at 0x000AECC0,
-// 0x000AEE80 and 0x000B3DE0. Slot 15 is the empty default.
 inline void CPlayerMarker::Exec0Event() {
 	this->Exec0Default();
 }

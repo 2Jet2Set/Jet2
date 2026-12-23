@@ -1,38 +1,24 @@
-/* JSRF Decompilation: JSRF/Actor/CPointWalker.cpp
-Object 0x000CD1E0-0x000CD8AD: the state machine CPointWalker (vtable 0x001CE364) that
-walks a mission object along a list of points. The object ends with the
-scalar deleting destructor 0x000CD890 (0x000CD8AD):
-the constructor 0x000CD7D0 and the slots 0x000CD800, 0x000CD850 follow the
-helpers, and the destructor body is the one of the base CMissionComponent_MAYBE (0x000E7EB0,
-which the scalar deleting destructor calls). The next function, 0x000CD8B0, is
-the callback of the object of CChaseWalker_MAYBE. 0x000CD310 is not a slot: it is
-called from 0x000CD850 and from objects that derive from the class. 0x000CD720
-is a plain function (stdcall, three arguments) between the methods; 0x000CD5C0
-is called by the slots 0x000CD800 and 0x000CD850 and by classes of other
-objects. Slots 8 and 9 are pure.
-*/
+/* CPointWalker: base state machine that walks a mission object along a list of points. Slots 8 and 9 are pure
+virtual. */
 
 #include <string.h>
 #include "CPointWalker.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000CD1E0
-// Status: matching
-// Runs the state function of the current state, then the pure slot 8.
+// Runs the current state, then slot 8
 void CPointWalker::Update() {
 	(this->*this->states[this->state])();
 	this->Animate_MAYBE();
 }
 
 // Address: 0x000CD200
-// Status: matching
 void CPointWalker::LateUpdate_MAYBE() {
 	this->Settle_MAYBE();
 }
 
 // Address: 0x000CD210
-// Status: matching
-// Puts the object on the first point of the list, facing the second.
+// Puts the object on the first point, facing the second
 void CPointWalker::State0() {
 	this->index = 1;
 	this->step = 1;
@@ -56,8 +42,7 @@ void CPointWalker::State0() {
 }
 
 // Address: 0x000CD310
-// Status: matching
-// Raises the speed of the object by a step toward the limit, or lowers it.
+// Moves the speed one step toward the limit
 void CPointWalker::AdjustSpeed(float limit) {
 	if (this->owner->speed < limit) {
 		this->owner->speed += this->params->accel * g_step;
@@ -75,13 +60,7 @@ void CPointWalker::AdjustSpeed(float limit) {
 }
 
 // Address: 0x000CD390
-// Status: matching
-// The store of the new turn to +0x64 is written in both arms (identical arms,
-// docs/compiler.md) and the current yaw is read into a local before the call:
-// with one store after the if, VC7 stores the turn before pushing it and loads
-// the helper object ahead of the target.
-// Turns the object toward the direction by a limited angle; TRUE when it is
-// within the distance of the point.
+// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
 BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
@@ -95,7 +74,6 @@ BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * directi
 			if (turn > fastest) {
 				turn = fastest;
 			}
-			// the turn speed and the turn are whole angle units a frame: a tick takes its share, the rest is kept
 			turn = g_missionGeometry->MoveAngleTowards(this->turnSpeed, turn, TickWhole(TickRest(this, 100), (float)this->params->turnStep));
 			this->turnSpeed = turn;
 		} else {
@@ -108,9 +86,7 @@ BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * directi
 }
 
 // Address: 0x000CD440
-// Status: matching
-// Walks toward the current point; goes to the next (backwards or forwards,
-// wrapping) when the slot 12 says the point is reached.
+// Walks toward the current point. Once slot 12 says it's reached, takes the next one (forward or backward, wrapping).
 float CPointWalker::WalkTowardPoint() {
 	D3DVECTOR toPoint;
 	vDiff(&toPoint, &this->points[this->index].position, &this->position);
@@ -129,8 +105,7 @@ float CPointWalker::WalkTowardPoint() {
 }
 
 // Address: 0x000CD4F0
-// Status: matching
-// The same walk in the XZ plane.
+// WalkTowardPoint in the XZ plane
 float CPointWalker::WalkTowardPointXZ() {
 	D3DVECTOR toPoint;
 	toPoint.x = this->points[this->index].position.x - this->position.x;
@@ -152,15 +127,8 @@ float CPointWalker::WalkTowardPointXZ() {
 }
 
 // Address: 0x000CD5C0
-// Status: matching
-// Each side of the walk tests for the end with != and steps in the then-arm,
-// the arrival test in the else; the back copy is declared first. Written the
-// other way round (arrival first), VC7 puts the back index in edx and the
-// forward index in ecx.
-// Finds the point of the list nearest to the player and, from it, which way
-// along the list the object walks: the neighbour (previous or next) that the
-// walk reaches first. The distances of the walk around the list from each
-// neighbour to the nearest point are summed until one side gets there.
+// Finds the point nearest to the player and walks along the list in the direction that reaches it over the shorter
+// distance
 void CPointWalker::ChooseWalkDirection() {
 	UINT nearest = 0;
 	D3DVECTOR * player = &g_missionPlayer->playerPosition;
@@ -226,10 +194,8 @@ void CPointWalker::ChooseWalkDirection() {
 }
 
 // Address: 0x000CD720
-// Status: matching
-// Finds the record whose mask has a bit of the argument and whose distance is
-// the least below 1000; the second list only wins with a smaller distance.
-// Returns whether the record came from the second list.
+// Finds the nearest hit within 1000 whose mask matches. Returns whether it came from the second list, which only wins
+// if it's nearer.
 BOOL CPointWalker::FindHitWithFlags(SegmentHits * lists, void ** found, DWORD mask) {
 	BOOL second = FALSE;
 	float best = 1000.0f;
@@ -252,7 +218,6 @@ BOOL CPointWalker::FindHitWithFlags(SegmentHits * lists, void ** found, DWORD ma
 }
 
 // Address: 0x000CD7D0
-// Status: matching
 CPointWalker::CPointWalker() {
 	this->nearest = 0;
 	this->index = 0;
@@ -264,15 +229,11 @@ CPointWalker::CPointWalker() {
 	memset(&this->direction, 0, sizeof(this->direction));
 }
 
-// The empty destructor: the linker folded it into the identical one of
-// CMemberDrawer at 0x000E7EB0. The scalar deleting destructor waits for it.
 CPointWalker::~CPointWalker() {
 }
 
 // Address: 0x000CD800
-// Status: matching
-// Starts the walk: puts the speed of the first point on the object and finds
-// which way to go.
+// Starts the walk: takes the first point's speed and picks the direction
 void CPointWalker::State1() {
 	if (this->owner->IsPlayerInRegion()) {
 		this->owner->speed = this->points->speed;
@@ -285,8 +246,7 @@ void CPointWalker::State1() {
 }
 
 // Address: 0x000CD850
-// Status: matching
-// Every 61 frames looks for the way again, then walks.
+// Walks, picking the direction again every 61 frames
 void CPointWalker::State2() {
 	if (g_frame) {
 		int count = this->counter;
@@ -299,7 +259,3 @@ void CPointWalker::State2() {
 	this->AdjustSpeed(1.388888836f);
 	this->stepDistance = this->WalkTowardPointXZ();
 }
-
-// Address: 0x000CD890
-// Status: matching
-// CPointWalker::`scalar_deleting_destructor'.

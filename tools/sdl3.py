@@ -1,8 +1,7 @@
-"""SDL3, the one version of it every system's Jet2 has, fetched from SDL's own release the first time a build wants it.
+"""Downloads and builds SDL3, the same version for every system: Windows (.local/sdl3-windows) and macOS
+(.local/sdl3-macos) here, Android in tools/android.py, Linux in tools/sdl3_linux.py.
 
-It is built from the one source for each: Windows' (.local/sdl3-windows) and macOS's (.local/sdl3-macos) here, Android's
-by tools/android.py, and Linux's by tools/sdl3_linux.py on Linux. A release has it beside the programs.
-To move to another version: VERSION and the source's SHA-256, which GitHub's page of the release says.
+To update, change VERSION and the SHA-256 from GitHub's release page.
 """
 import shutil
 import subprocess
@@ -18,12 +17,12 @@ MACOS = PORT / '.local/sdl3-macos'
 
 
 def archive(name, digest):
-    """One of the release's files, in build/sdl3, checked."""
+    """Downloads a release file to build/sdl3 and checks its hash."""
     return fetch.archive(f'https://github.com/libsdl-org/SDL/releases/download/release-{VERSION}/{name}', digest, PORT / 'build/sdl3')
 
 
 def source(folder):
-    """SDL's source, unpacked in a folder: the folder it is then in."""
+    """Unpacks SDL's source and returns its folder."""
     to = folder / f'SDL3-{VERSION}'
     if not to.exists():
         folder.mkdir(parents=True, exist_ok=True)
@@ -43,7 +42,7 @@ OPTIONS = ['-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TESTS=OFF', '-DSDL_TEST
 
 
 def windows():
-    """include, SDL3.dll and libSDL3.dll.a, which programs are linked with."""
+    """Returns the folder with include, SDL3.dll and libSDL3.dll.a."""
     def make(folder):
         work = PORT / 'build/sdl3'
         tree, build = source(work), work / f'windows-{VERSION}'
@@ -55,7 +54,7 @@ def windows():
 
 
 def macos():
-    """Made here from SDL's source: include and libSDL3.0.dylib, which is named by where it is until a release has it."""
+    """Builds include and libSDL3.0.dylib from source."""
     def make(folder):
         work = PORT / 'build/sdl3'
         tree, build = source(work), work / f'macos-{VERSION}'

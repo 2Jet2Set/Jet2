@@ -1,20 +1,15 @@
-/* JSRF Decompilation: MUSASHI/MatrixStack.asm, for the 64-bit and Linux builds: Smilebit's matrix stack, written in
-   x86 assembly, as C++ with real pointers. Each function does what the assembly does, in the same order of
-   floating-point operations: the packed ones with SSE intrinsics as the assembly has them (a row of a matrix is
-   one __m128, a coefficient is splatted over four lanes and multiplied into a row; the sums add in the same
-   order), the scalar ones in float. The Pentium III's rcpss and rsqrtss are piii.h's. The x87 loads and stores of
-   a float (LookAt, GetTranslate, SetTranslate) move the value unchanged, so they are float copies here.
+/* C++ version of Smilebit's matrix stack assembly (MatrixStack.asm), for the 64-bit and Linux builds. Keep the
+floating-point operations in the assembly's order.
 
-   The matrices are rows of four floats, 16 floats a matrix; the stack's top is **g_lplpCurrentMatrix, which
-   PushMatrix and PopMatrix move by 16 floats. Rotate uses the first matrix of the stack's base as its scratch
-   space, and LookAt the statically allocated matrix g_lpMMatrixLookAt and g_MMatrixScratchVectors. */
+A matrix is four rows of four floats. **g_lplpCurrentMatrix is the top of the stack. Rotate uses the first matrix
+of the stack's base as scratch space, LookAt uses g_lpMMatrixLookAt and g_MMatrixScratchVectors. */
 
 #include <xtl.h>
 #include <xmmintrin.h>
 #include <string.h>
 #include "MMatrix.hpp"
 #include "MMath.hpp"
-#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
+#include "piii.h"   // x64/include: the Pentium III's rcpss and rsqrtss
 
 extern float g_MMatrixScratchVectors[2][4];   // MUSASHI/MMatrix.cpp
 extern float const g_fThrees[];   // MUSASHI/MMatrix.cpp
@@ -28,12 +23,12 @@ static inline __m128 Row(const float * m, int row) { return _mm_loadu_ps(m + row
 static inline void SetRow(float * m, int row, __m128 v) { _mm_storeu_ps(m + row * 4, v); }
 static inline __m128 Splat(float f) { return _mm_set1_ps(f); }
 
-// The sine and cosine of a 16-bit angle: the table's pair at byte offset (angle >> 1) & 0x7ff8
+// Sine and cosine of a 16-bit angle, at byte offset (angle >> 1) & 0x7ff8 of the table
 static inline const MGLSINCOS * SinCosOf(int angle) {
 	return (const MGLSINCOS *)((const char *)s_lpSinCosTable + ((angle >> 1) & 0x7ff8));
 }
 
-// The matrix as the identity, its rows 0 to 2 (the rotation, with the zeros of the last column), or all four
+// Sets rows 0 to 2 to the identity, or all four
 static inline void SetIdentityRotation(float * m) {
 	m[0] = 1.0f; m[1] = 0.0f; m[2] = 0.0f; m[3] = 0.0f;
 	m[4] = 0.0f; m[5] = 1.0f; m[6] = 0.0f; m[7] = 0.0f;
@@ -41,7 +36,6 @@ static inline void SetIdentityRotation(float * m) {
 }
 
 // Address: 0x001BA8A0
-// Replace the top of the stack with an identity matrix
 void __cdecl IdentityMatrix() {
 	float * m = CurrentMatrix();
 	SetIdentityRotation(m);
@@ -49,7 +43,6 @@ void __cdecl IdentityMatrix() {
 }
 
 // Address: 0x001BA8F0
-// Replace the top of the stack with the given matrix
 void __fastcall LoadMatrix(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 r0 = Row(p0, 0), r1 = Row(p0, 1), r2 = Row(p0, 2), r3 = Row(p0, 3);
@@ -72,7 +65,7 @@ float * __cdecl GetCurrentMatrixPointer() {
 // Address: 0x001BA9C0
 // Push a new matrix onto the stack, a copy of the previous top
 void __fastcall PushMatrix() {
-	float * __ptr32 * slot = g_lplpCurrentMatrix;   // a 32-bit slot, whose own pointer the offset builds convert (build.py X64_REWRITES)
+	float * __ptr32 * slot = g_lplpCurrentMatrix;   // 32-bit slot, converted by the offset builds (build.py)
 	float * m = *slot;
 	float * pushed = m + 16;
 	*slot = pushed;
@@ -83,7 +76,7 @@ void __fastcall PushMatrix() {
 // Address: 0x001BAA00
 // Push an identity matrix onto the stack
 void __cdecl PushIdentityMatrix() {
-	float * __ptr32 * slot = g_lplpCurrentMatrix;   // a 32-bit slot, whose own pointer the offset builds convert (build.py X64_REWRITES)
+	float * __ptr32 * slot = g_lplpCurrentMatrix;   // see PushMatrix
 	float * m = *slot + 16;
 	*slot = m;
 	SetIdentityRotation(m);
@@ -93,13 +86,12 @@ void __cdecl PushIdentityMatrix() {
 // Address: 0x001BAA50
 // Remove the top of the matrix stack
 void __fastcall PopMatrix() {
-	float * __ptr32 * slot = g_lplpCurrentMatrix;   // a 32-bit slot, whose own pointer the offset builds convert (build.py X64_REWRITES)
+	float * __ptr32 * slot = g_lplpCurrentMatrix;   // see PushMatrix
 	*slot = *slot - 16;
 }
 
 // Address: 0x001BAA60
-// Set the translation of the current matrix to (x, y, z) taken through the matrix: row 3 + x * row 0 + (y * row 1 +
-// z * row 2)
+// Set the translation to (x, y, z) taken through the matrix: row 3 + x * row 0 + (y * row 1 + z * row 2)
 void __cdecl SetTranslateTransformed(float p0, float p1, float p2) {
 	float * m = CurrentMatrix();
 	__m128 x = _mm_mul_ps(Splat(p0), Row(m, 0));
@@ -123,7 +115,7 @@ void __fastcall SetTranslateTransformedCoord(float * p0) {
 }
 
 // Address: 0x001BAAE0
-// Subtract v taken through the matrix from the translation: row 3 - x * row 0 - (y * row 1 + z * row 2)
+// Subtract v, taken through the matrix, from the translation: row 3 - x * row 0 - (y * row 1 + z * row 2)
 void __fastcall TranslateTransformed(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p0[0]), y = Splat(p0[1]), z = Splat(p0[2]);
@@ -137,7 +129,7 @@ void __fastcall TranslateTransformed(float * p0) {
 }
 
 // Address: 0x001BAB20
-// Apply the matrix to v and store the result in out. A null v is the zero vector: the translation.
+// Transform v by the matrix into out. NULL is the zero vector, which gives the translation.
 void __fastcall TransformVertex(float * p0, float * p1) {
 	float * m = CurrentMatrix();
 	if (p1 == NULL) {
@@ -158,9 +150,8 @@ void __fastcall TransformVertex(float * p0, float * p1) {
 }
 
 // Address: 0x001BABA0
-// Transform n 3D vectors from the src member to the dst member: four floats a vertex are written (the last one is
-// the matrix's own, 1 for an affine one), the members stepping by their strides in bytes. The assembly counts n
-// down before it tests, so that 0 is 2^32 vertices.
+// Transform n 3D vectors from src to dst, stepping by their strides in bytes. Writes four floats per vertex, the last
+// being the matrix's own (1 if affine). n is decremented before the test, so 0 means 2^32 vertices.
 void __fastcall TransformVertices(MGLTRANSFORMVERTICES * p0, DWORD p1) {
 	char * dst = (char *)p0->m_lpfDst;
 	const char * src = (const char *)p0->m_lpfSrc;
@@ -184,7 +175,7 @@ void __fastcall TransformVertices(MGLTRANSFORMVERTICES * p0, DWORD p1) {
 }
 
 // Address: 0x001BAC00
-// Apply the linear part of the current matrix to v, storing the result in out
+// Transform v by the linear part of the current matrix into out
 void __fastcall TransformNormal(float * p0, float * p1) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p1[0]), y = Splat(p1[1]), z = Splat(p1[2]);
@@ -208,10 +199,9 @@ void __fastcall RotateCoord(int * p0, int p1) {
 }
 
 // Address: 0x001BAC70
-// Rotate the current matrix by the given 16-bit angle about the axis (Rodrigues' formula). The stack's base
-// holds the rotation as it is made (its first matrix), and the cosine goes to scratchVectors[0][0]. The four
-// floats read at the rotation are its axis and its angle as a bit pattern, so the fourth lane is nonsense that is
-// written to the base's last column, as the assembly does.
+// Rotate the current matrix by a 16-bit angle about an axis (Rodrigues' formula), built in the stack base's first
+// matrix. The angle's bits are loaded as a fourth float, so that matrix's last column gets garbage, as in the
+// assembly.
 void __fastcall Rotate(MGLROTATE * p0) {
 	const D3DVECTOR4 * one = g_lpMMatrix1Vector;
 	const MGLSINCOS * sc = SinCosOf(p0->angle);
@@ -271,8 +261,8 @@ void __fastcall Rotate(MGLROTATE * p0) {
 }
 
 // Address: 0x001BADB0
-// Multiply m and the matrix at the top of the stack, replacing the latter: each row of m (a, b, c) makes
-// a * row 0 + b * row 1 + c * row 2 of the old top, the translation row also + d * row 3
+// Multiply the top of the stack by m. Each row (a, b, c) of m gives a * row 0 + b * row 1 + c * row 2 of the old top,
+// the translation row also + d * row 3.
 void __fastcall MultiMatrix(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 r0 = Row(m, 0), r1 = Row(m, 1), r2 = Row(m, 2), r3 = Row(m, 3);
@@ -297,8 +287,8 @@ void __fastcall MultiMatrix(float * p0) {
 }
 
 // Address: 0x001BAE90
-// Multiply the matrix at the top of the stack and m, replacing the former (MultiMatrix with the order swapped): each
-// row of the old top (a, b, c) makes a * row 0 + b * row 1 + c * row 2 of m, the translation row also + d * row 3
+// MultiMatrix with the order swapped. Each row (a, b, c) of the old top gives a * row 0 + b * row 1 + c * row 2 of m,
+// the translation row also + d * row 3.
 void __fastcall MultiMatrixReverse(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 r0 = Row(p0, 0), r1 = Row(p0, 1), r2 = Row(p0, 2), r3 = Row(p0, 3);
@@ -322,7 +312,7 @@ void __fastcall MultiMatrixReverse(float * p0) {
 	SetRow(m, 3, x);
 }
 
-// The matrix of g_lpMMatrixLookAt: nine of its floats set (the others kept), then multiplied into the current one
+// Sets nine floats of g_lpMMatrixLookAt (the others are kept) and multiplies it into the current matrix
 static void LookAtRotation(float a, float b, float c, float d, float e, float f, float g, float h, float i) {
 	float * l = g_lpMMatrixLookAt;
 	l[0] = a; l[1] = b; l[2] = c;
@@ -332,9 +322,8 @@ static void LookAtRotation(float a, float b, float c, float d, float e, float f,
 }
 
 // Address: 0x001BAF70
-// Subtracts from from the translation of the current matrix, then multiplies in two or three rotations made in
-// g_lpMMatrixLookAt (which turn the direction to - from toward an axis, by the Pentium III's reciprocal square
-// roots of the squares, kept in the scratch vectors), then the angle about z
+// Subtracts from from the translation, then multiplies in two or three rotations that turn the direction to - from
+// toward an axis, then the angle about z
 void __fastcall LookAt(float * p0, float * p1, int p2) {
 	float * m = CurrentMatrix();
 	{
@@ -351,7 +340,7 @@ void __fastcall LookAt(float * p0, float * p1, int p2) {
 
 	float r = PiiiRsqrt(xx + zz);
 	if (!(r > g_fThrees[0])) {
-		// the direction turns about y first
+		// turn about y first
 		S[0][3] = PiiiRcp(r);
 		float u = r * S[1][2], w = r * S[1][0];
 		LookAtRotation(w, 0.0f, u, 0.0f, 1.0f, 0.0f, -u, 0.0f, w);
@@ -362,7 +351,7 @@ void __fastcall LookAt(float * p0, float * p1, int p2) {
 		float v = r2 * S[0][1], q = r2 * S[0][3];
 		LookAtRotation(1.0f, 0.0f, 0.0f, 0.0f, q, v, 0.0f, -v, q);
 	} else {
-		// the direction turns about x first, from the squares of y and z
+		// turn about x first
 		r = PiiiRsqrt(yy + zz);
 		S[0][3] = PiiiRcp(r);
 		float u = r * S[0][1], w = r * S[1][0];
@@ -389,7 +378,7 @@ void __fastcall LookAt(float * p0, float * p1, int p2) {
 }
 
 // Address: 0x001BB230
-// Scale the current matrix by the given value in each dimension
+// Scale the current matrix by a value per axis
 void __cdecl Scale(float p0, float p1, float p2) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p0), y = Splat(p1), z = Splat(p2);
@@ -410,7 +399,7 @@ void __fastcall ScaleCoord(float * p0) {
 }
 
 // Address: 0x001BB2B0
-// Scale the current matrix's three rows by the given value
+// Scale the current matrix by a value
 void __cdecl ProportionalScale(float p0) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p0), y = x, z = x;
@@ -421,8 +410,8 @@ void __cdecl ProportionalScale(float p0) {
 }
 
 // Address: 0x001BB2E0
-// Rotate the current matrix by the given 16-bit angle about the x-axis: row 1 = cos * row 1 + sin * row 2, row 2 =
-// cos * row 2 - sin * row 1. Zero is no rotation.
+// Rotate the current matrix about x by a 16-bit angle: row 1 = cos * row 1 + sin * row 2, row 2 = cos * row 2 - sin *
+// row 1. Zero does nothing.
 void __fastcall RotateX(int p0) {
 	if (p0 == 0)
 		return;
@@ -479,13 +468,13 @@ void __fastcall RotateZ(int p0) {
 }
 
 // Address: 0x001BB3D0
-// Set the non-translation part of the current matrix (its first three rows) to the identity
+// Set the current matrix's first three rows to the identity
 void __cdecl IdentityRotate() {
 	SetIdentityRotation(CurrentMatrix());
 }
 
 // Address: 0x001BB410
-// Pull the translation vector from the current matrix
+// Get the current matrix's translation
 void __fastcall GetTranslate(float * p0) {
 	const float * m = CurrentMatrix();
 	float x = m[12], y = m[13], z = m[14];
@@ -493,7 +482,7 @@ void __fastcall GetTranslate(float * p0) {
 }
 
 // Address: 0x001BB430
-// Set the translation part of the current matrix (the zero vector for null)
+// Set the current matrix's translation, to zero for NULL
 void __fastcall SetTranslate(float * p0) {
 	float * m = CurrentMatrix();
 	if (p0 == NULL) {
@@ -504,8 +493,8 @@ void __fastcall SetTranslate(float * p0) {
 	m[12] = x; m[13] = y; m[14] = z;
 }
 
-// One step of InverseMatrix's elimination: row k of the matrix, its lanes in the order the shuffle gives, is made
-// -(its first lane * pivot) from its other lanes and zero, and put back in the order it came
+// One elimination step of InverseMatrix: row k, in the shuffle's lane order, becomes -(its first lane * pivot) from
+// its other lanes and zero, then goes back in the original order
 template <int ORDER>
 static inline void Eliminate(float * m, int k, __m128 pivot, __m128 zero) {
 	__m128 row = _mm_shuffle_ps(Row(m, k), Row(m, k), ORDER);
@@ -516,8 +505,8 @@ static inline void Eliminate(float * m, int k, __m128 pivot, __m128 zero) {
 	SetRow(m, k, _mm_shuffle_ps(row, row, ORDER));
 }
 
-// The pivot row of the elimination: the row in the order the shuffle gives, scaled by the Pentium III's reciprocal
-// of its first lane, which replaces that lane
+// The elimination's pivot row: the row in the shuffle's lane order, scaled by the Pentium III's reciprocal of its
+// first lane, which replaces that lane
 template <int ORDER>
 static inline __m128 Pivot(__m128 row) {
 	row = _mm_shuffle_ps(row, row, ORDER);
@@ -527,8 +516,8 @@ static inline __m128 Pivot(__m128 row) {
 }
 
 // Address: 0x001BB460
-// Invert the current matrix in place, by Gauss-Jordan elimination on three lane orders (the Pentium III's reciprocals
-// for the pivots, so the result is an estimate)
+// Invert the current matrix in place by Gauss-Jordan elimination on three lane orders. The pivots use the Pentium
+// III's reciprocal, so the result is an estimate.
 void __cdecl InverseMatrix() {
 	float * m = CurrentMatrix();
 	__m128 zero = _mm_setzero_ps();
@@ -553,7 +542,7 @@ void __cdecl InverseMatrix() {
 }
 
 // Address: 0x001BB5E0
-// Turn the current matrix into its transpose
+// Transpose the current matrix
 void __cdecl TransposeMatrix() {
 	float * m = CurrentMatrix();
 	for (int i = 0; i < 4; i++) {

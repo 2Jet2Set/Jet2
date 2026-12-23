@@ -1,18 +1,11 @@
-// Discord's Rich Presence: what a player's friends see of their game in Discord. The stage they are in and whether
-// it is the story's or the online world's; online, what they are doing there (an event, watching one), how many
-// players the world has, and a Join: a friend who presses it, their own game in the world or going there, goes to
-// the player, or watches the event the player is in (host/online.cpp's HostNetJoin).
+// Discord Rich Presence: the player's stage and event, the world's player count, and a Join button (HostNetJoin in
+// host/online.cpp).
 //
-// Discord on the same machine listens on a pipe (discord-ipc-0 to -9: a named pipe on Windows, a socket in the
-// temporary folder elsewhere). A message on it is two words, what it is and its length, and that much JSON. The game
-// says which application it is, then its activity whenever that changes, and is told of a Join by its secret, which
-// is the one the friend's game gave with its own activity. A thread of its own has the pipe, so that nothing of it
-// waits in the game's: once a second the game's thread gives it the activity as it is now and takes a Join if one came.
-// With no Discord running the thread looks for it again every ten seconds, and that is all it does.
+// Discord listens on a local pipe (discord-ipc-0 to -9). A message is two words, opcode and length, then JSON. A
+// separate thread owns the pipe and retries every ten seconds if Discord isn't running.
 //
-// The application is Discord's number for the game (the Developer Portal's Application ID, whose name is the
-// "Playing ..." line and whose icon is the picture): build.py gives DISCORD_APP from .local/online.txt's discord=
-// line, and a build without one has no presence. JSRF_DISCORD is another, for a test. Android has no Discord to tell.
+// build.py sets DISCORD_APP, the application ID, from the discord= line of .local/online.txt. Without one there's no
+// presence. JSRF_DISCORD overrides it for tests.
 #include "host.h"
 #include <stdlib.h>
 #include <string.h>
@@ -45,8 +38,7 @@ void HostDiscordFrame() {}
 
 namespace {
 
-// What the two threads share: the activity as the game last had it, and a Join's secret until the game takes it.
-// (Never freed: the pipe's thread may outlive the game's.)
+// Shared by the two threads. Never freed, since the pipe's thread may outlive the game's.
 struct Shared {
 	std::mutex lock;
 	std::string activity, join;
@@ -74,17 +66,16 @@ std::string Unhex(const std::string & hex) {
 	return out;
 }
 
-// ---- the messages ----
 enum { OP_HANDSHAKE, OP_FRAME, OP_CLOSE, OP_PING, OP_PONG };
 
 bool Tell(unsigned op, const std::string & json) {
 	std::string packet(8, 0);
-	unsigned words[2] = { op, (unsigned)json.size() };   // (little-endian, as every system the game is on is)
+	unsigned words[2] = { op, (unsigned)json.size() };   // little-endian
 	memcpy(&packet[0], words, 8);
 	return sys::DiscordWrite((packet + json).data(), 8 + json.size());
 }
 
-// The value of a string of the JSON by its key, as far as the game needs one (a Join's secret, which is its own hex)
+// A key's string value. No escapes, since we don't need them.
 std::string Value(const std::string & json, const char * key) {
 	size_t at = json.find(std::string("\"") + key + "\"");
 	if (at == std::string::npos) return "";
@@ -121,7 +112,7 @@ void Thread() {
 			in.erase(0, 8 + (size_t)words[1]);
 			if (words[0] == OP_PING) ok = Tell(OP_PONG, json);
 			else if (words[0] == OP_CLOSE) {
-				static std::string last;   // (said once: a Discord nobody is logged in to closes it every time)
+				static std::string last;   // once: with nobody logged in, Discord closes every connection
 				if (json != last) HostLog("discord: closed by Discord: %s", json.c_str());
 				last = json;
 				ok = false;
@@ -136,7 +127,7 @@ void Thread() {
 				HostLog("discord: %s", json.c_str());
 			}
 		}
-		// the activity, when it is another than Discord has: no more often than every four seconds (Discord takes five in twenty)
+		// Discord allows 5 updates in 20 seconds
 		if (ok && ready && HostSeconds() - sentAt >= 4) {
 			std::string activity;
 			{
@@ -158,13 +149,12 @@ void Thread() {
 	}
 }
 
-// A stage's name as a line begins with it
 std::string Named(const char * name) {
 	std::string text = name;
 	if (!text.empty()) text[0] = (char)toupper((unsigned char)text[0]);
 	return text;
 }
-// The stage of a piece of the city's map (HostStagePiece): the world's stages have the story's in that order
+// WORLD_STAGE has the story's stages in the same order as the map's pieces (HostStagePiece)
 std::string PieceName(int piece) {
 	if (piece == 22) return Named(wire::WORLD_STAGE[0].name);
 	if (piece >= 0 && piece < 14) return Named(wire::WORLD_STAGE[wire::WORLD_STAGE_FIRST + piece].name);
@@ -173,10 +163,9 @@ std::string PieceName(int piece) {
 
 }  // namespace
 
-// Once a frame (host/device.cpp): a Join that came is the online world's to carry out, and once a second the activity
-// as it is now is the pipe's thread's to tell
+// Called once a frame (host/device.cpp)
 void HostDiscordFrame() {
-	static int state;   // 0: not begun; 1: on; -1: there is no application to be
+	static int state;   // 0: not started; 1: on; -1: no application ID
 	static double next;
 	static long long began;
 	if (state == 0) {
@@ -201,7 +190,7 @@ void HostDiscordFrame() {
 	}
 	if (!join.empty()) HostNetJoin(join.c_str());
 
-	// the first line is where the player is, the second what they are doing there
+	// line 1 is where the player is, line 2 what they're doing
 	char doing[64] = "", secret[200] = "";
 	int players = 0, most = 0, mission = -1, chapter = 0, storyMission = 0, character = 0;
 	std::string details, state2, party;
@@ -212,7 +201,7 @@ void HostDiscordFrame() {
 		if (details.empty() && HostInStory()) details = PieceName(HostStagePiece());
 		if (details.empty()) details = "In the world";
 		state2 = doing;
-		// (the party is the world: its players of the most it takes. Its name is not the secret, which only a Join is given)
+		// the party is the world. Its ID must not be the join secret.
 		party = ",\"party\":{\"id\":\"world-" + Hex(strchr(secret, '@') ? strchr(secret, '@') + 1 : "") + "\",\"size\":[" + std::to_string(players) + "," +
 		        std::to_string(most) + "]},\"secrets\":{\"join\":\"" + Hex(secret) + "\"}";
 	} else if (HostInStory()) {

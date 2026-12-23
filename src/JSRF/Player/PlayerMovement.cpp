@@ -1,13 +1,10 @@
-/* JSRF Decompilation: JSRF/Player/PlayerMovement.cpp
-CPlayer methods 0x0008E130-0x0009063F.
-*/
+/* The player's contacts, pickups and movement on the ground, in the air and on rails */
 
 #include "PlayerMovement.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
 
 // Address: 0x0008E130
-// Status: matching
 int CPlayer::FindDeepestContactType1(int * side, float * length) {
 	float depth = 0.0f;
 	float longest = 0.0f;
@@ -40,7 +37,6 @@ int CPlayer::FindDeepestContactType1(int * side, float * length) {
 }
 
 // Address: 0x0008E200
-// Status: matching
 int CPlayer::FindDeepestContactType4(int * side, float * length) {
 	float depth = 0.0f;
 	float longest = 0.0f;
@@ -69,7 +65,6 @@ int CPlayer::FindDeepestContactType4(int * side, float * length) {
 }
 
 // Address: 0x0008E2C0
-// Status: matching
 int CPlayer::FindDeepestContactType5(int * side, float * length) {
 	float depth = 0.0f;
 	float longest = 0.0f;
@@ -98,7 +93,6 @@ int CPlayer::FindDeepestContactType5(int * side, float * length) {
 }
 
 // Address: 0x0008E380
-// Status: matching
 int CPlayer::FindDeepestContactType9(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
@@ -122,7 +116,6 @@ int CPlayer::FindDeepestContactType9(int * side, float * length) {
 }
 
 // Address: 0x0008E400
-// Status: matching
 int CPlayer::FindDeepestContactType6(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
@@ -146,7 +139,6 @@ int CPlayer::FindDeepestContactType6(int * side, float * length) {
 }
 
 // Address: 0x0008E480
-// Status: matching
 int CPlayer::FindDeepestContactType7(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
@@ -170,7 +162,6 @@ int CPlayer::FindDeepestContactType7(int * side, float * length) {
 }
 
 // Address: 0x0008E510
-// Status: matching
 int CPlayer::FindDeepestContactType8(int * side, float * length) {
 	float depth = 0.0f;
 	ColliderResult * deepest = NULL;
@@ -194,12 +185,8 @@ int CPlayer::FindDeepestContactType8(int * side, float * length) {
 }
 
 // Address: 0x0008E5A0
-// Status: matching
-// Quality: stand-in (the kind stored through a pointer temporary only to keep the stores in order)
-// Takes what the sphere query met: pickups (each id once per frame, at most
-// 20), souls, tapes, the ball and the objects of GiveActiveFlag.
-// The kind goes through a pointer in the r < 10 branches: VC7 then keeps the stores in order in each arm, where it would
-// schedule the 0x10F store first and merge the two above the test. The pointer is a stand-in for that barrier.
+// Takes what the sphere query met: pickups (each id once per frame, at most 20), souls, tapes, the ball and the
+// objects of GiveActiveFlag
 void CPlayer::TakePickups() {
 	UINT count = 0;
 	UINT ids[20];
@@ -359,11 +346,8 @@ void CPlayer::TakePickups() {
 }
 
 // Address: 0x0008EAA0
-// Status: matching
-// Moves the player one step (speedForwards along its heading, plus the push
-// out of the stage) and resolves the contacts of the five body points; on a
-// contact *angle gets the heading to take (from from, or from the new
-// position). Returns 2 when FindRailOrWallAhead keeps the player where it was.
+// One step on the ground: speedForwards along the heading, plus the push out of the stage. On a contact *angle gets
+// the heading to take. Returns 2 when FindRailOrWallAhead keeps the player where they were.
 int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -375,15 +359,13 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	D3DVECTOR offset2;
 	D3DVECTOR moved[5];
 	CollisionContact contacts[20];
-	// the move of the ground under the player is a frame's: this step takes its share
+	// the ground's move is per 60 Hz frame, so take this tick's share
 	D3DVECTOR carried = this->triangleMove;
 	carried.x *= g_playerStep;
 	carried.z *= g_playerStep;
 	if (g_playerStep != 1.0f && !PlayerTickOf(this)->surfaceEveryTick) {
-		// an object posed once a 60 Hz frame has moved the whole of its frame's move on the frame's first tick: the
-		// rise or drop is followed whole on that tick, as on the Xbox, or the ground probe below, which reaches no
-		// further than it did there, loses a platform that descends fast (the skater left it for the air); between
-		// frames the object stands still. Along the ground the move is shared by the ticks.
+		// An object posed once per frame makes its whole move on the first tick. Follow its rise or drop on that
+		// tick, or the ground probe below loses a platform that descends fast.
 		carried.y = g_playerFrame ? carried.y : 0.0f;
 	} else {
 		carried.y *= g_playerStep;
@@ -496,14 +478,8 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 }
 
 // Address: 0x0008F070
-// Status: matching
-// Movement while airborne: sweep the five body points, resolve a ceiling
-// contact without lowering the proposed position, then test for a wall ride.
-// The original tests contacts[0].flags before checking contactCount, even if
-// there were no contacts; that uninitialized read is retained here.
-// lastWallPlane is reread at each use (a local copy costs an extra stack slot),
-// and pos.y = next.y is written in both arms of the count test, as the
-// original duplicates that store.
+// One step in the air: sweeps the five body points, resolves a ceiling contact, then tests for a wall ride.
+// contacts[0].flags is read before contactCount is checked, as in the original.
 int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	D3DVECTOR offset;
 	D3DVECTOR pos;
@@ -523,7 +499,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	CollisionContact ceiling[20];
 	CollisionContact contacts[20];
 	UINT contactCount = 0;
-	// the speeds and the move of the ground left behind are a frame's: this step takes its share
+	// the speeds and the move of the ground left behind are per 60 Hz frame, so take this tick's share
 	D3DVECTOR carried = this->triangleOffset;
 	carried.x *= g_playerStep;
 	carried.y *= g_playerStep;
@@ -534,7 +510,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	SetTranslateTransformedCoord(&this->stagePushX);
 	RotateY(this->angleY);
 	RotateX(-this->pitch);
-	// the fall's correction for this move (PlayerFallAdd), left by UpdateAir or ApplyFallStep
+	// this move's fall correction from UpdateAir or ApplyFallStep (PlayerFallAdd)
 	float fallAdd = PlayerTickOf(this)->fallAdd;
 	PlayerTickOf(this)->fallAdd = 0.0f;
 	SetTranslateTransformed(0.0f, this->movementState == 2 && PlayerTickOf(this)->riseWaits ? 0.0f : (this->someSpeed + fallAdd) * g_playerStep, this->speedForwards * g_playerStep);
@@ -658,7 +634,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 		int difference = AngleDiff(this->angleY, heading);
 		int limit = this->params->railHeadingLimit;
 		if (difference < limit && difference > -limit) {
-			// The original computes and discards this angle.
+			// the original computes this angle and discards it
 			ATan(contacts[0].plane.point.x, contacts[0].plane.point.z);
 			PushIdentityMatrix();
 			SetTranslateTransformedCoord(&pos.x);
@@ -666,7 +642,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			RotateX(-this->pitch);
 			SetTranslateTransformedCoord(&this->somePlayerFile1[22].x);
 			TransformVertex(&points[0].x, NULL);
-			probeOffset.x = this->stats->move[this->invincible].wallProbe[0]; // +0x134
+			probeOffset.x = this->stats->move[this->invincible].wallProbe[0];
 			probeOffset.y = 0.0f;
 			probeOffset.z = 0.0f;
 			TransformVertex(&points[1].x, &probeOffset.x);
@@ -700,7 +676,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				}
 				vertical.y = 0.0f;
 				vNormalized(&vertical, &vertical);
-				wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x; // +0x138
+				wallPos.x = vertical.x * this->stats->move[this->invincible].wallProbe[1] + offset.x;
 				wallPos.y = vertical.y * this->stats->move[this->invincible].wallProbe[1] + offset.y;
 				wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
 				BOOL take = TRUE;
@@ -746,12 +722,8 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	return result;
 }
 
-// The search for a rail beside the end of the one ground (FindSideRail), from the point past the end. At 60 Hz that
-// point is a whole frame's move past the last place on the rail, and a rail whose end lies beside this one's is taken
-// only while that reach still meets it: two cables that come down to the ground side by side (the Garage) pass the
-// skater between their ends until the speed carries the point past them, half a second. A tick's move past, the point
-// never left their reach, and the skater went from one end to the other for ever. The search is from as far past the
-// end as a 60 Hz frame goes.
+// Looks for a rail beside the end of this one, from as far past the end as a 60 Hz frame goes. From a shorter step,
+// two cables that end side by side (the Garage) keep the skater switching between them forever.
 static BOOL FindSideRailAtEnd(CPlayer * player, D3DVECTOR * base, D3DVECTOR * next) {
 	PlayerTickState * tick = PlayerTickOf(player);
 	if (g_playerStep == 1.0f || tick->grindMoveStep <= 0.0f) {
@@ -770,10 +742,6 @@ static BOOL FindSideRailAtEnd(CPlayer * player, D3DVECTOR * base, D3DVECTOR * ne
 }
 
 // Address: 0x0008FE10
-// Status: matching
-// Quality: stand-in (locals gathered in an anonymous struct only to order their stack slots)
-// Advances along a grind rail, updating its tangent, normal and body points.
-// PlaceOnPath gets the interpolated point rail.next as its base.
 int CPlayer::AdvanceGrind(int * angle) {
 	float length;
 	float pos;
@@ -815,8 +783,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 			points = object->nodes[object->nodeSet];
 			count = object->nodeCnt;
 		} else {
-			// count is left uninitialized here (the original's register holds
-			// the caller's angle pointer); it is not read when points is NULL.
+			// count stays uninitialized, it isn't read when points is NULL
 			points = NULL;
 			result = 0;
 		}
@@ -932,7 +899,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 	vNormalized(&this->railDirection, &this->railDirection);
 	dot = vDot(&this->railDirection, &rail.up);
 	if (result == 2) {
-		// this tick's move along the rail, for the rail's end (MoveStep)
+		// this tick's move along the rail, for its end (FindSideRailAtEnd)
 		PlayerTickState * tick = PlayerTickOf(this);
 		vDiff(&tick->grindMove, &rail.next, &rail.base);
 		tick->grindMoveStep = g_playerStep;
@@ -949,15 +916,11 @@ int CPlayer::AdvanceGrind(int * angle) {
 		}
 	} else if (FindSideRailAtEnd(this, &rail.base, &rail.next)) {
 		result = 2;
-		PlayerTickOf(this)->grindMoveStep = 0.0f;   // onto another rail: not a move along this one
+		PlayerTickOf(this)->grindMoveStep = 0.0f;   // onto another rail, so no move along it yet
 	} else {
-		// off the end of the rail. At 60 Hz the frame that passes the end steps a whole frame's move off the last
-		// place on the rail, and what it meets there depends on that reach: the push out of a wall at the end is as
-		// deep as the leaning body of the grind was in it (the grind is not kept out of walls) and is given to the
-		// place a frame's move on, and the search for the next rail is made from there. A tick's move on, the same
-		// push left the skater a frame's move less a tick's further back, behind the rail's end, which was taken
-		// again (grind, skate, grind at a fence, Shibuya Terminal), and the search met rails the frame's reach is
-		// past (a pole between the Garage's cables). The tick that leaves the rail makes a 60 Hz frame's step.
+		// Off the end of the rail: step a whole 60 Hz frame's move. With a shorter step the push out of a wall at the
+		// end leaves the skater behind the rail's end, which is taken again (a fence in Shibuya Terminal), and the
+		// next search finds rails it should pass (a pole between the Garage's cables).
 		float step = g_playerStep;
 		PlayerTickOf(this)->grindMoveStep = 0.0f;
 		g_playerStep = 1.0f;

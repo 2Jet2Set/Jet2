@@ -1,16 +1,8 @@
-/* JSRF Decompilation: JSRF/Actor/CSwingDoors_MAYBE.cpp
-Object 0x000AE6C0-0x000AF08D: the action CSwingDoors_MAYBE (vtable 0x001CD770).
-The original places the event slots 4 and 5 (0x000AECC0 and 0x000AEE80, the
-surviving copies of inline bodies that the linker folded for many classes)
-between the methods, and the scalar deleting destructor last.
-*/
-
 #include "CSwingDoors_MAYBE.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Whether the draw list set this flag in the last 60 Hz frame. Drawing sets bit 0 and the frame's last Exec1 moves it
+// to bit 1, which the later ticks read.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -21,7 +13,6 @@ static inline void SeenFrameEnd(int * flag) {
 #include "../Stage/CStageRegions.hpp"
 #include "../Files/Files.hpp"
 
-// Slot 6: folded into the identical body at 0x000AE660 (CClothStageObject)
 void CSwingDoors_MAYBE::DrawListEvent(unsigned phase) {
 	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (action == NULL || action->ready_MAYBE != 0) {
@@ -29,7 +20,6 @@ void CSwingDoors_MAYBE::DrawListEvent(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: the folded body at 0x000B3DE0 (CActBase::callDrawDefault)
 void CSwingDoors_MAYBE::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -39,13 +29,8 @@ void CSwingDoors_MAYBE::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000AE6C0
-// Status: matching
-// A missing placement deletes and returns at the top and a missing model deletes at the end: VC7 merges the two
-// copies after allocation, which is where mov ecx, ebx before push ebx comes from.
-// Copies the placement and the record it selects, places the object from the
-// placement and the record's offset, and gets the two models, their motions
-// and the collision sphere. Without a placement or either model the action
-// deletes itself.
+// Loads the two models, their motions and the collision sphere for the placement. Deletes itself without a placement
+// or either model.
 CSwingDoors_MAYBE::CSwingDoors_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->drawn = 0;
@@ -117,7 +102,6 @@ CSwingDoors_MAYBE::CSwingDoors_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x000AE970
-// Status: matching
 CSwingDoors_MAYBE::~CSwingDoors_MAYBE() {
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
@@ -125,12 +109,9 @@ CSwingDoors_MAYBE::~CSwingDoors_MAYBE() {
 }
 
 // Address: 0x000AE9D0
-// Status: matching
-// State 0 sets the object up and goes on as state 1, which queues the
-// collision sphere once drawn and visible. State 2 plays both motions
-// forwards (bits 29 and 28 of flags mark the ends; then state 3), state 4
-// plays them backwards to the start (then state 1); states 2 and 3 queue the
-// sphere every frame. State 5 deletes the action.
+// States: 0 sets the doors up and falls through to 1, which queues the sphere while visible. 2 plays both motions
+// forward (bits 29 and 28 of flags mark their ends) to 3, 4 plays them back to 1, 5 deletes the action. States 2 and
+// 3 also queue the sphere.
 void CSwingDoors_MAYBE::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
@@ -167,7 +148,7 @@ void CSwingDoors_MAYBE::Exec0Default() {
 		}
 		break;
 	case 2: {
-		// at a tick's step a motion is open at its last key (past it the pose would turn back towards the first)
+		// clamp at the last key, past it the pose would turn back toward the first
 		this->frames[0] += g_step;
 		float frame = this->frames[1] + g_step;
 		this->frames[1] = frame;
@@ -216,20 +197,13 @@ void CSwingDoors_MAYBE::Exec0Default() {
 }
 
 // Address: 0x000AECC0
-// Status: matching
-// Symbol: ?Exec0Event@CSwingDoors_MAYBE@@UAEXXZ
-// Slot 4 (CActBase::callExec0Default): the surviving copy of the
-// identical inline bodies of many classes.
 inline void CSwingDoors_MAYBE::Exec0Event() {
 	this->Exec0Default();
 }
 
 // Address: 0x000AECD0
-// Status: matching
-// State 1 (once drawn and visible) starts the motions when a stage contact of
-// the sphere pushes harder than 0.1, on the side given by the contact and the
-// object's heading. States 2 and 3 run on while touched and play the motions
-// back (state 4) once nothing touches the object.
+// State 1 opens the doors when a contact pushes harder than 0.1, on the side given by the contact and the heading.
+// States 2 and 3 start closing them (state 4) once nothing touches them.
 void CSwingDoors_MAYBE::Exec1Default() {
 	D3DVECTOR forward;
 	forward.x = 1.0f;
@@ -284,18 +258,13 @@ done:
 }
 
 // Address: 0x000AEE80
-// Status: matching
-// Symbol: ?Exec1Event@CSwingDoors_MAYBE@@UAEXXZ
-// Slot 5: the surviving copy of the identical inline bodies of many classes.
 inline void CSwingDoors_MAYBE::Exec1Event() {
 	this->Exec1Default();
 }
 
 // Address: 0x000AEE90
-// Status: matching
-// Pass 2 places the object, stores its matrix and records whether it is
-// visible; pass 3 draws both models at their frames, mirrored along z (with
-// the cull mode switched) when the object was touched from the other side.
+// Pass 2 stores the matrix and whether it's visible. Pass 3 draws both models, mirrored along z (cull mode switched)
+// when touched from the other side.
 void CSwingDoors_MAYBE::DrawListDefault(unsigned phase) {
 	if (this->regionHandle == -1 || !g_stageRegions.IsRegionMarked(this->regionHandle)) {
 		return;
@@ -315,7 +284,6 @@ void CSwingDoors_MAYBE::DrawListDefault(unsigned phase) {
 			if (this->touchSide <= 0.0f) {
 				ScaleZ(this->touchSide);
 			}
-			// Draw takes the motion and the frame (declared as two ints)
 			this->models[0]->Draw(this->motions[0], this->frames[0]);
 			PopMatrix();
 		}
@@ -349,7 +317,3 @@ void CSwingDoors_MAYBE::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
-
-// Address: 0x000AF070
-// Status: matching
-// CSwingDoors_MAYBE::`scalar_deleting_destructor', generated with the vtable.

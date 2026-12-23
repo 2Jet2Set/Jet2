@@ -1,15 +1,10 @@
-/* Port: JSRF/data_001FA1D8.cpp, the 64-bit build's copy of Jet2Decomp's: the two places that held an address in a DWORD hold
-it as a pointer (EffectKind::params.list, the last two words of g_effectRecordList_MAYBE). Nothing reads either.
-
-Data only: the table of EffectKind and the list head behind it, used from several objects; the four
-bytes of zero ahead of it are the linker's padding for a table that starts an object at a multiple of 8.
-*/
-// Layout: stand-in (data in a file named by its address; which object defines it is not known)
+/* The EffectKind table and the list head behind it, used from several files. EffectKind::params.list and the last two
+words of g_effectRecordList_MAYBE are pointers here, DWORDs in the original. Nothing reads either. */
 
 #include "Effect/EffectView.hpp"
 
 // Address: 0x001FA1D8
-// Layout: stand-in (a record held as four words; the table below stores its address)
+// A record of four words. The table below stores its address.
 DWORD g_effectListHead_MAYBE[4] = {
 	1, 0, 0, 0
 };
@@ -152,10 +147,10 @@ EffectKind g_effectKinds[133] = {
 };
 
 // Address: 0x001FB6B0
-// Layout: stand-in (records of ten words, mostly floats, held as one DWORD table with the floats as bit patterns)
+// Records of ten words, mostly floats, as bit patterns
 struct EffectRecordWords {
 	DWORD words[70];
-	void * head;   // the address of the list, as the original keeps it
+	void * head;   // address of the list
 	void * tail;
 };
 EffectRecordWords g_effectRecordList_MAYBE = {

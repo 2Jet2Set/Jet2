@@ -1,21 +1,12 @@
-/* JSRF Decompilation: JSRF/Graffiti/GraffitiMenuPictures.cpp
-Object 0x00120420-0x0012223F: the members of CGraffitiMenu (the class of the
-object eACTID_GRAFFITIMENU, constructor 0x00127590) that set up and draw its off-screen texture
-quads, then the small action CGraffitiTagBoard (vtable 0x001D9118): its constructor and destructor,
-which prepare and release them on the menu, DrawStateHint, the scalar deleting destructor
-0x00121960 (generated), Exec0Default and DrawListDefault (the steps of the tag board).
-
-*/
+/* The parts of CGraffitiMenu that create and draw its off-screen textures and quads, and the action CGraffitiTagBoard */
 
 #include "GraffitiMenuPictures.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
 #include "../Files/Language.hpp"
 
-
 // Address: 0x00120420
-// Status: matching
-// Makes the two textures (0x400 key each) and the two quad buffers that the menu draws into.
+// Makes the menu's two textures (key 0x400 each) and two quad buffers
 void CGraffitiMenu::CreateTextures() {
 	this->textKey_MAYBE = g_textureSlots.CreateRenderTargetKey(0x400);
 	g_pMGameGLInterface->CreateSurface(0, 0, g_textureSlots.getTexIndex(this->textKey_MAYBE), 2, (CSurface **)&this->surfaceD);
@@ -33,8 +24,6 @@ void CGraffitiMenu::CreateTextures() {
 }
 
 // Address: 0x00120510
-// Status: matching
-// Frees the two textures and releases the two quad buffers.
 void CGraffitiMenu::FreeTextures() {
 	if (this->pictureKey_MAYBE != 0xFFFFFFFF) {
 		g_textureSlots.ReleaseTexture(this->pictureKey_MAYBE);
@@ -57,8 +46,6 @@ void CGraffitiMenu::FreeTextures() {
 }
 
 // Address: 0x001205A0
-// Status: matching
-// Makes the five quad buffers of the row.
 void CGraffitiMenu::CreateRowQuads() {
 	for (int i = 0; i < 5; i++) {
 		if (g_drawFactory->createChild(1, 0, &g_rowQuads[i]) < 0) {
@@ -68,8 +55,6 @@ void CGraffitiMenu::CreateRowQuads() {
 }
 
 // Address: 0x001205D0
-// Status: matching
-// Releases the five quad buffers of the row.
 void CGraffitiMenu::ReleaseRowQuads() {
 	for (int i = 0; i < 5; i++) {
 		if (g_rowQuads[i] != NULL) {
@@ -80,8 +65,7 @@ void CGraffitiMenu::ReleaseRowQuads() {
 }
 
 // Address: 0x00120600
-// Status: matching
-// Keeps a copy of the pixels of surfaceC (as many as the picture of this size has) in a new buffer.
+// Copies surfaceC's pixels for this size's picture into a new buffer
 void CGraffitiMenu::SavePixels(int index) {
 	g_savedPixels = (DWORD *)operator new(0x100000);
 	DWORD * pixels;
@@ -94,12 +78,8 @@ void CGraffitiMenu::SavePixels(int index) {
 }
 
 // Address: 0x00120670
-// Status: matching
-// The locked pixels are declared at the top of the function (in the block, VC7 puts them in the dead slot of
-// index) and read through a local copy.
-// Draws the picture of this size index into its render target (grey background, the row of five quads) and
-// keeps two reduced copies of the pixels of surfaceD: one every step pixels (at most 0x1000 of them) and one
-// of every pixel (at most 0x40000).
+// Draws this size's picture into its render target (grey background, the row of five quads) and keeps two copies of
+// surfaceD: every step-th pixel (at most 0x1000) and every pixel (at most 0x40000)
 void CGraffitiMenu::CapturePicture(int index) {
 	WORD * pixels;
 	if (g_alphaBlendEnabled != 1) {
@@ -171,8 +151,7 @@ void CGraffitiMenu::CapturePicture(int index) {
 }
 
 // Address: 0x00120960
-// Status: matching
-// Puts the copy of the pixels back into surfaceC and frees the three buffers.
+// Copies the saved pixels back into surfaceC and frees the three buffers
 void CGraffitiMenu::RestorePixels(int index) {
 	DWORD * pixels;
 	this->surfaceA->Lock((void **)&pixels, 0, 0);
@@ -187,8 +166,7 @@ void CGraffitiMenu::RestorePixels(int index) {
 }
 
 // Address: 0x001209E0
-// Status: matching
-// Draws the entries of the list of this size index, rotated by the record of the index.
+// Draws this size's list entries, rotated by its record
 void CGraffitiMenu::DrawListEntries(int index) {
 	PushIdentityMatrix();
 	RotateZ((int)((float)this->layerPens[index].angleZ * 182.04444885253906f));
@@ -206,12 +184,7 @@ void CGraffitiMenu::DrawListEntries(int index) {
 }
 
 // Address: 0x00120A80
-// Status: matching
-// The x87 work follows the expression shapes: the second vertex computes its scaled width and reads its
-// top into locals first, the third multiplies scale by the height, and the fourth adds x before the
-// scaled width; the one-line forms schedule six instructions differently (the integer copies of u and v
-// against the floating point work of the second vertex).
-// Draws the quad of the row of this size index, in the colour, with the texture keyB.
+// Draws this size's row quad in the given colour with texture keyB
 void CGraffitiMenu::DrawRowQuad(int index, D3DCOLOR colour) {
 	float u = g_picturePositions[index].x;
 	CQuadBatch * quads = g_rowQuads[index];
@@ -256,11 +229,8 @@ void CGraffitiMenu::DrawRowQuad(int index, D3DCOLOR colour) {
 }
 
 // Address: 0x00120C70
-// Status: matching
-// A plain loop over the row: VC7 unrolls it by four. The two parts of the position are locals, which fixes the
-// order of the x87 add.
-// Copies the picture of the file (the pixels start 0x12 bytes in, rows from the last to the first) into
-// surfaceA at the position of the size index; four pixels at a time, then the rest of the row.
+// Copies the file's picture into surfaceA at this size's position. The pixels start 0x12 bytes in, rows are
+// bottom-up.
 void CGraffitiMenu::CopyFilePicture(int index) {
 	DWORD ** file = (DWORD **)FileGet(eFILETYPE_MARKTEX, 0, 0, 0);
 	if (file != NULL) {
@@ -284,10 +254,7 @@ void CGraffitiMenu::CopyFilePicture(int index) {
 }
 
 // Address: 0x00120EA0
-// Status: matching
-// The second index is load-bearing: `p[i + 0x80000]` makes the compiler walk a byte offset, and a copy through one local
-// pointer becomes a rep movsd.
-// Copies the first 0x80000 pixels of surfaceA to the 0x80000 after them (the parameter is not used).
+// Copies surfaceA's first 0x80000 pixels to the next 0x80000. The parameter is unused.
 void CGraffitiMenu::CopyPixelsToSecondHalf(int index_MAYBE) {
 	DWORD * pixels;
 	this->surfaceD->Lock((void **)&pixels, 0, 0);
@@ -303,8 +270,7 @@ void CGraffitiMenu::CopyPixelsToSecondHalf(int index_MAYBE) {
 }
 
 // Address: 0x00120EF0
-// Status: matching
-// The reverse of 0x00120EA0 (the parameter is not used).
+// Reverse of CopyPixelsToSecondHalf, parameter unused
 void CGraffitiMenu::CopyPixelsFromSecondHalf(int index_MAYBE) {
 	DWORD * pixels;
 	this->surfaceD->Lock((void **)&pixels, 0, 0);
@@ -320,8 +286,7 @@ void CGraffitiMenu::CopyPixelsFromSecondHalf(int index_MAYBE) {
 }
 
 // Address: 0x00120F40
-// Status: matching
-// Draws the quad of the text of this size index with the texture keyA, white (the other parameters are not used).
+// Draws this size's text quad in white with texture keyA. The other parameters are unused.
 void CGraffitiMenu::DrawTextQuad(int index, int textIndex_MAYBE, int flags_MAYBE) {
 	if (g_textQuad->BeginBatch() >= 0) {
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->textKey_MAYBE)) {
@@ -362,8 +327,6 @@ void CGraffitiMenu::DrawTextQuad(int index, int textIndex_MAYBE, int flags_MAYBE
 }
 
 // Address: 0x00121100
-// Status: matching
-// The same with one parameter.
 void CGraffitiMenu::DrawPlainTextQuad(int index) {
 	if (g_textQuad->BeginBatch() >= 0) {
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->textKey_MAYBE)) {
@@ -404,9 +367,8 @@ void CGraffitiMenu::DrawPlainTextQuad(int index) {
 }
 
 // Address: 0x001212C0
-// Status: matching
-// Draws the picture of this size index into the render target keyB: the quad of the text, the row and the
-// entries of the list, over a transparent background.
+// Draws this size's picture into render target keyB: the text quad, the row and the list entries, on a transparent
+// background
 void CGraffitiMenu::RenderPicture(int index) {
 	if (g_alphaBlendEnabled != 1) {
 		g_alphaBlendEnabled = 1;
@@ -434,10 +396,8 @@ void CGraffitiMenu::RenderPicture(int index) {
 			}
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 			this->DrawSizeQuad(index);
-			// port: the picture is drawn over its backing whatever their depths (and in RenderPictureUnlit). The
-			// quads' depths come out a few millionths apart, either way round from one frame to another, and while
-			// the prompt asks whether a picked graffiti is the one wanted the picture came out behind its backing:
-			// the prompt showed the backing alone.
+			// Draw the picture over its backing whatever their depths, which differ by a few millionths and can come
+			// out in either order. Otherwise the confirmation prompt can show only the backing.
 			g_pMGameGLInterface->SetDepthFunc(0x207);
 			if (this->tags[0].selected[index] >= 500) {
 				this->DrawTextQuad(index, this->tags[0].selected[index] - 500, 0);
@@ -454,8 +414,7 @@ void CGraffitiMenu::RenderPicture(int index) {
 }
 
 // Address: 0x00121480
-// Status: matching
-// The same without the clear colour, with the lighting off.
+// RenderPicture without the clear colour and with lighting off
 void CGraffitiMenu::RenderPictureUnlit(int index) {
 	if (g_alphaBlendEnabled != 1) {
 		g_alphaBlendEnabled = 1;
@@ -482,7 +441,7 @@ void CGraffitiMenu::RenderPictureUnlit(int index) {
 			}
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 			this->DrawSizeQuad(index);
-			// port: as in RenderPicture
+			// see RenderPicture
 			g_pMGameGLInterface->SetDepthFunc(0x207);
 			if (this->tags[0].selected[index] >= 500) {
 				this->DrawTextQuad(index, this->tags[0].selected[index] - 500, 0);
@@ -499,8 +458,7 @@ void CGraffitiMenu::RenderPictureUnlit(int index) {
 }
 
 // Address: 0x00121640
-// Status: matching
-// DrawRowQuad in white, with the alpha of the menu (255 times alpha) when it is below 1.
+// Draws the row quad in white, faded by the menu's alpha when it is below 1
 void CGraffitiMenu::DrawRowQuadWithMenuAlpha(int index) {
 	D3DCOLOR colour;
 	if (this->alpha >= 1.0f) {
@@ -512,8 +470,6 @@ void CGraffitiMenu::DrawRowQuadWithMenuAlpha(int index) {
 }
 
 // Address: 0x001216A0
-// Status: matching
-// The same with the alpha as a parameter.
 void CGraffitiMenu::DrawRowQuadWithAlpha(int index, float alpha) {
 	D3DCOLOR colour;
 	if (alpha >= 1.0f) {
@@ -525,7 +481,6 @@ void CGraffitiMenu::DrawRowQuadWithAlpha(int index, float alpha) {
 }
 
 // Address: 0x001216F0
-// Status: matching
 CGraffitiTagBoard::CGraffitiTagBoard(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
@@ -545,8 +500,6 @@ CGraffitiTagBoard::CGraffitiTagBoard(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x001217D0
-// Status: matching
-// Not declared in the original: the destructor puts the tags back, then the base destructor.
 CGraffitiTagBoard::~CGraffitiTagBoard() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	menu->FreeTextures();
@@ -562,9 +515,8 @@ CGraffitiTagBoard::~CGraffitiTagBoard() {
 }
 
 // Address: 0x00121880
-// Status: matching
-// Draws the hint of the state (the first or the second string of the language) at the bottom
-// left, in white faded with the alpha of the menu. No function calls it.
+// Draws the state's hint (the language's first or second string) at the bottom left, faded by the menu's alpha.
+// Unused.
 void CGraffitiTagBoard::DrawStateHint() {
 	CGraffitiMenu * menu = (CGraffitiMenu *)g_lpActMan->GetAction(eACTID_GRAFFITIMENU);
 	if (this->state == 0) {
@@ -592,12 +544,6 @@ void CGraffitiTagBoard::DrawStateHint() {
 	}
 }
 
-// 0x00121960 is the scalar deleting destructor (slot 0), generated with the destructor.
-
-// Address: 0x00121960
-// Status: matching
-// CGraffitiTagBoard::`scalar_deleting_destructor', generated with the vtable.
-
 extern D3DRECT g_graffitiViewport;
 // Address: 0x00225B18
 D3DRECT g_graffitiViewport = { 0, 0, 0x280, 0x1e0 };
@@ -605,10 +551,9 @@ D3DRECT g_graffitiViewport = { 0, 0, 0x280, 0x1e0 };
 // Address: 0x00225B28
 D3DRECT g_graffitiViewportB_MAYBE = { 0, 0, 0x280, 0x1e0 };
 
-// The widths of the textures of the five sizes; no code reads this copy or the three behind it
 // Address: 0x00225B38
+// Texture widths of the five sizes. Unused, like the three other copies below.
 UINT g_textureWidthsA_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
-
 
 // Address: 0x00225B4C
 GraffitiSize g_tagPictureSizes[5] = {
@@ -634,12 +579,10 @@ UINT g_textureWidthsB_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 // Address: 0x00225BB0
 UINT g_textureWidthsC_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 
-
 // Address: 0x00225BC4
 UINT g_picturePixelCounts[5] = {
 	0x4000, 0x4000, 0x20000, 0x20000, 0x40000
 };
-
 
 // Address: 0x00225BD8
 GraffitiPixels g_pictureSampling[5] = {
@@ -676,7 +619,6 @@ GraffitiPlace g_rowPlaces[5] = {
 	{ 64.0f, 40.0f, 0.5f }
 };
 
-
 // Address: 0x00225CB8
 float g_textQuadWidths[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
 
@@ -689,8 +631,8 @@ float g_textQuadTexWidths[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
 // Address: 0x00225CF4
 float g_textQuadTexHeights[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
 
-// Two more copies of the widths and heights of the text quads, which no code reads
 // Address: 0x00225D08
+// Unused copies of the text quads' widths and heights
 float g_textQuadWidthsB_MAYBE[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
 
 // Address: 0x00225D1C
@@ -702,8 +644,8 @@ float g_textQuadWidthsC_MAYBE[5] = { 128.0f, 128.0f, 384.0f, 512.0f, 1024.0f };
 // Address: 0x00225D44
 float g_textQuadHeightsC_MAYBE[5] = { 128.0f, 128.0f, 256.0f, 256.0f, 256.0f };
 
-// The rectangles of the five pictures in the texture (left, top, right, bottom), which no code reads
 // Address: 0x00225D58
+// Unused: the five pictures' rectangles in the texture (left, top, right, bottom)
 float g_pictureRects_MAYBE[5][4] = {
 	{ 896.0f, 0.0f, 1024.0f, 128.0f },
 	{ 896.0f, 128.0f, 1024.0f, 256.0f },
@@ -727,7 +669,6 @@ UINT g_textureWidthsD_MAYBE[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
 // Address: 0x00225DE4
 int g_spareIndexB_MAYBE = -1;
 
-
 extern char * g_tagBoardHintsJapanese[2];
 
 extern char * g_tagBoardHintsEnglish[2];
@@ -745,14 +686,12 @@ extern char ** g_tagBoardHints[6];
 // Address: 0x00258B00
 GraffitiVertex g_rowVertices[8] = { 0 };
 
-
 // Address: 0x00258BC0
 CQuadBatch * g_rowQuads[5] = { 0 };
 
 // Address: 0x00258BD4
-// Layout: stand-in (bytes no code reads, named for the gap they fill)
+// Unused
 BYTE g_quadPadding_MAYBE[0x34] = { 0 };
-
 
 // Address: 0x00258C08
 GraffitiVertex g_textVertices[4] = { 0 };
@@ -773,6 +712,5 @@ WORD * g_savedPalette = 0;
 WORD * g_savedPicture = 0;
 
 // Address: 0x00258C7C
-// Layout: stand-in (12 bytes of the original's .bss that no code reads, between the buffers above and
-// GraffitiTagEdit's first table; whose they are is not known)
+// Unused
 DWORD g_spareBss_MAYBE[3] = { 0 };

@@ -1,12 +1,4 @@
-/* JSRF Decompilation: JSRF/Event/CEventCamera.cpp
-Object 0x000239D0-0x0002423F: CEventCamera (vtable 0x001C4C88, id 0x1DDC), the
-camera and screen fade of an event: the setters CEventPlayer calls on it, the
-update (slot 4) and draw (slot 6) of the event states, and the constructor.
-
-The constructor is defined first: VC7 emits the first function that stores
-the vtable after the rest of the object (with the scalar deleting destructor
-0x00024220), the destructor stays first. Slot 5 (Exec1Event) calls slot 4.
-*/
+/* Camera and screen fade of a cutscene. CEventPlayer sets it. */
 
 #include "CEventCamera.hpp"
 #include "../Stage/CStageRegions.hpp"
@@ -15,8 +7,7 @@ the vtable after the rest of the object (with the scalar deleting destructor
 #include "../Core/TickRate.hpp"
 #include <math.h>
 
-// Whether the step between two frames' points is a cut and not a move: several times the steps before and after it
-// (a move from rest, to rest or at speed has a step like it on one side)
+// Whether a step between two frames is a cut: several times longer than the steps before and after it
 BOOL CameraJumps(D3DVECTOR * from, D3DVECTOR * to, D3DVECTOR * before, D3DVECTOR * after) {
 	float step = vDist(from, to);
 	float around = vDist(before, from);
@@ -27,10 +18,8 @@ BOOL CameraJumps(D3DVECTOR * from, D3DVECTOR * to, D3DVECTOR * before, D3DVECTOR
 	return step > around * 3.0f;
 }
 
-// SampleCameraAnim for the ticks between the 60 Hz frames. An animation has a key a frame and a cut is two keys apart
-// like any others, so between two frames the camera goes part of the way to the next key unless that step is a cut
-// (of the eye or of the target), which is held back to its frame: a camera half way through a cut is never shown.
-// On a whole frame it is SampleCameraAnim.
+// SampleCameraAnim for the ticks between 60 Hz frames: goes part of the way to the next key, except over a cut of the
+// eye or the target, which waits for its frame.
 void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float frame, CameraBlock * out) {
 	float whole = (float)floor(frame);
 	if (frame == whole || frame < 0.0f) {
@@ -51,7 +40,6 @@ void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float fra
 }
 
 // Address: 0x00024150
-// Status: matching
 CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	memset(&this->reserved_MAYBE, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
@@ -64,13 +52,11 @@ CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 }
 
 // Address: 0x000239D0
-// Status: matching
 CEventCamera::~CEventCamera() {
 	PauseAllSounds(0);
 }
 
 // Address: 0x00023A30
-// Status: matching
 void CEventCamera::SetFrom(D3DVECTOR * point) {
 	this->from.x = point->x;
 	this->from.y = point->y;
@@ -78,7 +64,6 @@ void CEventCamera::SetFrom(D3DVECTOR * point) {
 }
 
 // Address: 0x00023A60
-// Status: matching
 void CEventCamera::SetTo(D3DVECTOR * point) {
 	this->to.x = point->x;
 	this->to.y = point->y;
@@ -86,32 +71,27 @@ void CEventCamera::SetTo(D3DVECTOR * point) {
 }
 
 // Address: 0x00023A90
-// Status: matching
 void CEventCamera::SetAngle(int newAngle) {
 	this->angle = newAngle;
 }
 
 // Address: 0x00023AA0
-// Status: matching
 void CEventCamera::SetFov(int newFov) {
 	this->fov = newFov;
 }
 
 // Address: 0x00023AB0
-// Status: matching
 void CEventCamera::SetUseFrom(int newUseFrom) {
 	this->useFrom = newUseFrom;
 }
 
 // Address: 0x00023AC0
-// Status: matching
 void CEventCamera::SetDrawChildren(int newDrawChildren) {
 	this->drawChildren = newDrawChildren;
 }
 
 // Address: 0x00023AD0
-// Status: matching
-// Sets the colour at once (A8R8G8B8).
+// A8R8G8B8, applied at once
 void CEventCamera::SetColour(UINT newColour) {
 	this->done = 1;
 	this->colour[0] = (newColour >> 24) * (1.0f / 255.0f);
@@ -122,8 +102,7 @@ void CEventCamera::SetColour(UINT newColour) {
 }
 
 // Address: 0x00023B90
-// Status: matching
-// Sets the colour to fade to (A8R8G8B8) and the step per frame.
+// Fades to targetColour (A8R8G8B8) by step per frame
 void CEventCamera::StartColourFade(UINT targetColour, float step) {
 	this->done = 0;
 	this->target[0] = (targetColour >> 24) * (1.0f / 255.0f);
@@ -133,8 +112,7 @@ void CEventCamera::StartColourFade(UINT targetColour, float step) {
 	this->speed = step;
 }
 
-// Clamps the four channels to 0..1 and packs them as A8R8G8B8: the same code as PlayerCamera::packVec4,
-// into which the linker folds it.
+// Clamps the four channels to 0..1 and packs them as A8R8G8B8
 DWORD CEventCamera::packVec4(D3DVECTOR4 * v) {
 	float * c = (float *)v;
 	for (UINT i = 0; i < 4; i++) {
@@ -149,9 +127,7 @@ DWORD CEventCamera::packVec4(D3DVECTOR4 * v) {
 }
 
 // Address: 0x00023C50
-// Status: matching
-// Every tick: the event places the camera every tick, and the fade moves by the tick's share of its step (this runs
-// twice a tick, from Exec1Event too, as it ran twice a frame).
+// Exec1Event calls this too, so the fade moves two steps a frame, as on the Xbox
 void CEventCamera::Exec0Event() {
 	TICK_EVERY(this);
 	this->copySomeVectors();
@@ -192,13 +168,11 @@ void CEventCamera::Exec0Event() {
 }
 
 // Address: 0x00023F10
-// Status: matching
 void CEventCamera::Exec1Event() {
 	this->Exec0Event();
 }
 
 // Address: 0x00023F20
-// Status: matching
 void CEventCamera::DrawListEvent(unsigned phase) {
 	D3DVECTOR farAway = { 100000.0f, 100000.0f, 100000.0f };
 	switch (phase) {
@@ -253,11 +227,6 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 		g_lpActMan->DrawChildren();
 	}
 }
-
-// Address: 0x00024220
-// Status: matching
-// CEventCamera::`scalar_deleting_destructor', generated with the vtable of
-// the constructor.
 
 // Address: 0x001EBF20
 D3DRECT g_viewports[12] = {

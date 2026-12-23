@@ -1,5 +1,4 @@
-// The data the game writes directly, and the three functions of critical sections
-// the game calls by the kernel's names. On every system alike, but for the names a system's compiler gives them.
+// Data the game writes directly, and the critical section functions it calls by their kernel names
 #include <windows.h>
 
 extern "C" {
@@ -8,7 +7,7 @@ void HostEnterCriticalSection(CRITICAL_SECTION * section);   // files.cpp
 void HostInitializeCriticalSection(CRITICAL_SECTION * section);
 void HostLeaveCriticalSection(CRITICAL_SECTION * section);
 
-// the deferred render states are the render states from D3DRS_FOGENABLE on, right after the first 82
+// the deferred render states (D3DRS_FOGENABLE on) follow the first 82
 alignas(16) DWORD D3D__RenderState[82 + 64];
 alignas(16) DWORD D3D__TextureState[128];
 DWORD D3D__DirtyFlags;
@@ -20,9 +19,8 @@ void RtlLeaveCriticalSection(CRITICAL_SECTION * section) { HostLeaveCriticalSect
 
 }
 
-// The pads' input (JSRF/Input/PadHost.cpp, x64/edits.py HOOKS): g_inputs[4] is read, as the active pad's, which
-// comes right after the array (Inputs is 0x40 bytes). The two are laid out here by hand, one after the other, by the
-// names the game's units know them by: Mach-O's have a _ before them.
+// The game reads the active pad as g_inputs[4], so it must come right after the array (x64/edits.py HOOKS). An Inputs
+// is 0x40 bytes. Mach-O symbols need a leading _.
 #ifdef __APPLE__
 #define INPUTS "_g_inputs"
 #define ACTIVE "_g_activeControllerInput_MAYBE"

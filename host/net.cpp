@@ -1,25 +1,13 @@
-// Multiplayer over the network: the game's versus mode, each player on their own machine.
+// Versus mode over the network, each player on their own machine. Started with JSRF_NET (see Boot). The online world
+// is separate (host/online.cpp).
 //
-// How: every machine runs the whole game, from the same state, and the only thing that crosses the network is each
-// player's pad, a tick at a time ("lockstep"). A tick is run once the pads of all the players for it are here; a
-// machine's own pad is given to a tick a few ticks ahead (the delay, set from the connection's round trip), so that it
-// has reached the others by then. The same ticks with the same pads give the same game on every machine, as long as
-// nothing else decides anything: a session is its own process (the game starts itself again for it) with an empty
-// save, the same settings where they touch the game's logic, file reads that are waited for and no frame left out. The
-// state is hashed twice a second and compared, so a game that goes its own way is noticed and ended.
+// Lockstep: every machine runs the whole game from the same state, and only the pads cross the network. A tick runs
+// once every player's pad for it has arrived, and pads are sent a few ticks ahead (the delay) to give them time. For
+// identical games, a session is a separate process with an empty save, shared logic settings, blocking file reads and
+// no skipped frames. The state is hashed twice a second, and a game that diverges is ended.
 //
-// A session is begun by its environment (JSRF_NET, below): the online world of the
-// title's Online is host/online.cpp's, and has nothing of this.
-//
-// Safety: nothing but pads and a few checked numbers is ever read from the network. No file, save, name or text of
-// another player's reaches the game. Every packet carries a keyed hash (HMAC-SHA256, host/sha256.h, the key from the
-// session's secret), and one without it is dropped before anything in it is looked at; a session's packets are taken
-// from its players' addresses alone.
-//
-// The machines are a star: everyone talks to the first, which passes the pads on.
-//
-// The packets are the same on every system, and so is the code: host/posix/winsock2.h has the others' sockets by
-// Winsock's names.
+// Every packet carries a keyed hash (HMAC-SHA256, host/sha256.h). The machines form a star: everyone talks to the
+// first, which passes the pads on.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -46,7 +34,7 @@
 #define JET2_VERSION "?"
 #endif
 
-void HostKeepAlive();              // host/device.cpp: the watchdog is told the game is waiting, not stuck
+void HostKeepAlive();              // host/device.cpp: tells the watchdog we're waiting, not stuck
 unsigned long HostTicks();
 const char * HostIniPath();        // host/window.cpp
 std::wstring HostDataFolder();     // host/files.cpp
@@ -57,13 +45,13 @@ const uint32_t MAGIC = 0x324E324A;   // "J2N2"
 const int PROTOCOL = 5;
 const int DEFAULT_PORT = 52277;
 const size_t TAG = 8, HEADER = 8, MAX_PACKET = 1200;
-const size_t SEALED = 8 + 16;                 // what a sealed packet has besides its header and body: counter, tag
+const size_t SEALED = 8 + 16;                 // a sealed packet's extra bytes: counter, tag
 const size_t MAX_BODY = MAX_PACKET - HEADER - SEALED;
 enum Type : uint8_t { READY = 9, INPUT, BYE, TYPES };
 enum Refusal : uint8_t { REFUSE_VERSION = 1, REFUSE_FILES, REFUSE_FULL };
 
 SOCKET s_socket = INVALID_SOCKET;
-uint8_t s_key[32];      // the packets' key, from it
+uint8_t s_key[32];
 
 double Now() { return HostSeconds(); }
 
@@ -76,7 +64,6 @@ void Log(const char * format, ...) {
 	HostLog("net: %s", text);
 }
 
-// ---- packets ----------------------------------------------------------------------------------------------------------
 struct Writer {
 	uint8_t data[MAX_PACKET];
 	size_t size = 0;
@@ -91,7 +78,7 @@ struct Writer {
 	void u32(uint32_t v) { bytes(&v, 4); }
 };
 
-// Everything read is checked against what is left; once past the end every read gives zero and ok is false.
+// Bounds-checked: past the end, every read gives zero and ok is false
 struct Reader {
 	const uint8_t * p = nullptr;
 	size_t left = 0;
@@ -123,7 +110,7 @@ bool SameAddress(const sockaddr_in & a, const sockaddr_in & b) {
 	return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
 }
 
-sockaddr_in Address(uint32_t ip, uint16_t port) {   // both in the network's byte order
+sockaddr_in Address(uint32_t ip, uint16_t port) {   // both in network byte order
 	sockaddr_in a = {};
 	a.sin_family = AF_INET;
 	a.sin_addr.s_addr = ip;
@@ -161,8 +148,7 @@ struct Packet {
 	int size;
 };
 
-// A worse network than there is, to test with: every packet received is late by lag milliseconds and up to jitter
-// more, and loss percent of them never arrive.
+// Simulates a bad network for tests: packets arrive lag to lag + jitter milliseconds late, and loss percent never do
 struct Held { double at; int size; sockaddr_in from; uint8_t data[MAX_PACKET + 64]; };
 std::deque<Held> s_held;
 double s_badLag, s_badJitter, s_badLoss;
@@ -178,7 +164,7 @@ bool FromSocket(Packet & p) {
 		p.size = recvfrom(s_socket, (char *)p.data, (int)sizeof p.data, 0, (sockaddr *)&p.from, &fromSize);
 		if (p.size != SOCKET_ERROR) return true;
 		int error = WSAGetLastError();
-		if (error == WSAECONNRESET || error == WSAEMSGSIZE) continue;   // a port that was closed; a packet too long
+		if (error == WSAECONNRESET || error == WSAEMSGSIZE) continue;   // a closed port, or a packet that's too long
 		return false;
 	}
 }
@@ -189,7 +175,7 @@ bool Raw(Packet & p) {
 	while (FromSocket(p)) {
 		if (rand() % 10000 < s_badLoss * 100) continue;
 		Held h;
-		if (rand() % 20 == 0 && p.size > 12) {   // and one in twenty arrives twice, the second time damaged or as it was
+		if (rand() % 20 == 0 && p.size > 12) {   // one in twenty arrives twice, sometimes damaged
 			h.at = now;
 			h.size = p.size;
 			h.from = p.from;
@@ -214,8 +200,7 @@ bool Raw(Packet & p) {
 	return false;
 }
 
-// The next packet of ours waiting on the socket, checked: false when there is none. Anything else that arrives (a
-// stranger's, a damaged one, one keyed otherwise) is dropped here.
+// The next valid packet on the socket, or false if there's none
 bool Receive(Packet & p) {
 	for (;;) {
 		if (s_socket == INVALID_SOCKET) return false;
@@ -252,8 +237,7 @@ bool OpenSocket(int port) {
 	}
 	u_long on = 1;
 	ioctlsocket(s_socket, FIONBIO, &on);
-	// a packet to a port that has closed comes back as an error on Windows' next call: not wanted (SIO_UDP_CONNRESET).
-	// The other systems tell a socket that is not connected nothing of it.
+	// Windows reports a packet sent to a closed port as an error on the next call. Turn that off (SIO_UDP_CONNRESET).
 	BOOL off = FALSE;
 	DWORD bytes = 0;
 	WSAIoctl(s_socket, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, nullptr, 0, &bytes, nullptr, nullptr);
@@ -274,16 +258,14 @@ int LocalPort() {
 	return ntohs(a.sin_port);
 }
 
-// Waits for a packet, at most the time given
 void WaitSocket(double seconds) {
 	if (s_socket == INVALID_SOCKET || s_bad) { Sleep(1); return; }
 	WSAPOLLFD waited = { s_socket, POLLIN, 0 };
 	WSAPoll(&waited, 1, std::max(1, (int)(seconds * 1000.0 + 0.5)));
 }
 
-// ---- this build and this disc -----------------------------------------------------------------------------------------
-// The machines of a session must be the same build, and those of a session in step must have the same game files, or
-// their games differ: a hash of the executable, and of the names and sizes of the disc's missions.
+// A session's machines must have the same build and game files. These hash the executable, and the names and sizes of
+// the disc's files.
 uint32_t Fnv(uint32_t hash, const void * data, size_t size) {
 	const uint8_t * p = (const uint8_t *)data;
 	for (size_t i = 0; i < size; i++) hash = (hash ^ p[i]) * 16777619u;
@@ -323,7 +305,7 @@ uint32_t FilesHash() {
 	}
 	std::sort(files.begin(), files.end());
 	for (auto & f : files) {
-		// a name sixteen bits a character, as Windows has it, whatever a wchar_t is here
+		// as 16-bit characters, since the size of wchar_t varies
 		std::vector<uint16_t> name(f.first.begin(), f.first.end());
 		hash = Fnv(hash, name.data(), name.size() * sizeof(uint16_t));
 		hash = Fnv(hash, &f.second, sizeof f.second);
@@ -331,14 +313,13 @@ uint32_t FilesHash() {
 	return hash ? hash : 1;
 }
 
-// ---- starting the game again ------------------------------------------------------------------------------------------
 std::wstring Widen(const std::string & s) {
 	std::wstring w;
 	for (char c : s) w += (wchar_t)(unsigned char)c;
 	return w;
 }
 
-// Everything in a folder of ours under the temporary folder, and the folder: a session's save
+// Deletes a session's save folder, under the temporary folder
 void RemoveFolder(const std::wstring & folder) {
 	if (folder.find(L"Jet2-net-") == std::wstring::npos) return;
 	WIN32_FIND_DATAW found;
@@ -356,7 +337,7 @@ void RemoveFolder(const std::wstring & folder) {
 	RemoveDirectoryW(folder.c_str());
 }
 
-// This executable, started again in its own folder with this process's environment, which then ends
+// Starts this executable again with the same environment, then exits
 [[noreturn]] void Restart() {
 	CloseSocket();
 	HostLogEnded("restarting after the network session");
@@ -366,34 +347,33 @@ void RemoveFolder(const std::wstring & folder) {
 	for (;;) {}
 }
 
-// ---- the session ------------------------------------------------------------------------------------------------------
 struct Peer {
 	sockaddr_in address;
 	int slot;
 	bool ready;
-	double heard;                 // when its last packet came
+	double heard;
 	uint32_t has[4];              // the ticks of each player's pads it has
-	uint32_t tick;                // the tick it was at
-	uint32_t echo;                // its clock in its last packet, sent back so it can time the round trip
+	uint32_t tick;
+	uint32_t echo;                // its clock, sent back so it can time the round trip
 	double echoAt;
-	double roundTrip;             // seconds, smoothed; < 0 not known yet
-	double lead;                  // how many ticks ahead of this machine it is, smoothed
-	uint32_t checkTick, checkHash;   // a hash of its state not compared yet (this machine was not there yet)
+	double roundTrip;             // seconds, smoothed; < 0 if unknown
+	double lead;                  // ticks ahead of us, smoothed
+	uint32_t checkTick, checkHash;   // its state's hash, kept until we reach that tick
 };
 
 bool s_session, s_offline, s_started, s_ended;
 int s_slot, s_players = 1, s_rate = 60, s_delay = 2, s_port;
 int s_freeLook = 1, s_far = 5000, s_objects = 500, s_language = 1;
-std::vector<Peer> s_peers;          // the host's: the others; another's: the host
-std::deque<LogPad> s_pads[4];       // each player's pads, from the tick s_first on
+std::vector<Peer> s_peers;          // on the host, all other players; elsewhere, just the host
+std::deque<LogPad> s_pads[4];       // each player's pads, from tick s_first on
 uint32_t s_first[4];
-uint32_t s_tick;                    // the tick about to be run, or being run
+uint32_t s_tick;                    // the tick about to run, or running
 uint32_t s_serving;                 // the tick whose pads the game reads
 DWORD s_mainThread;
 struct Check { uint32_t tick, hash; };
 Check s_checks[64];
 uint32_t s_checkCount;
-Check s_checkSent;                  // the one told to the others
+Check s_checkSent;
 
 uint32_t Has(int slot) { return s_first[slot] + (uint32_t)s_pads[slot].size(); }
 
@@ -422,8 +402,7 @@ void Compare(Peer & p) {
 	}
 }
 
-// The pads this machine owes a peer: its own player's to the host, everyone else's from the host, from the tick the
-// peer has them to, a run of ticks with the same pad as one entry.
+// Sends a peer the pads it doesn't have yet, runs of the same pad as one entry
 void SendInputs(Peer & p) {
 	Writer w;
 	w.u32(s_tick);
@@ -505,7 +484,7 @@ void TakeInput(Peer & p, Reader & r) {
 		uint32_t from = r.u32();
 		int runs = r.u8();
 		if (!r.ok || runs > 16) return;
-		// the host is told a player's pads by that player alone; the others are told everyone's but their own by the host
+		// the host takes a player's pads only from that player, the others take everyone else's from the host
 		bool wanted = slot < s_players && (s_slot == 0 ? slot == p.slot : slot != s_slot);
 		for (int j = 0; j < runs; j++) {
 			int n = r.u8();
@@ -546,8 +525,7 @@ void Waiting(const char * what) {
 	if (what) HostWindowTitle(what);
 }
 
-// Before the first tick: every machine waits here until all of them are (they do not take the same time to start).
-// The others tell the host they are ready until its first pads come; the host waits for all of them.
+// Waits before the first tick until every machine is ready. The others send READY until the host's first pads arrive.
 void Barrier() {
 	s_started = true;
 	s_mainThread = GetCurrentThreadId();
@@ -584,9 +562,9 @@ int Players() { return s_players; }
 int Slot() { return s_slot; }
 bool MainThread() { return s_mainThread && GetCurrentThreadId() == s_mainThread; }
 
-// JSRF_NET="slot,players,rate,delay,port,freelook,far,objects,language,secret" and JSRF_NET_PEERS=
-// "ip:port,..." (the host's: the other players in the order of their ports; another's: the host). Without peers the
-// session is played alone, the other pads untouched: a test of the game doing the same twice.
+// JSRF_NET="slot,players,rate,delay,port,freelook,far,objects,language,secret" starts a session.
+// JSRF_NET_PEERS="ip:port,..." lists the other players in port order on the host, and just the host elsewhere.
+// Without peers the session runs alone, to test determinism.
 void Boot() {
 	static bool done;
 	if (done) return;
@@ -628,7 +606,7 @@ void Boot() {
 			Log("JSRF_NET_PEERS does not name the session's players");
 			return;
 		}
-		// the port is the one the session was arranged on, which the game that arranged it may still be letting go of
+		// the game that arranged the session may still hold the port
 		bool open = false;
 		for (int i = 0; i < 100 && !(open = OpenSocket(s_port)); i++) Sleep(50);
 		if (!open) {
@@ -637,7 +615,7 @@ void Boot() {
 		}
 	}
 	s_session = true;
-	// each machine's own pad reaches the game the delay later: the ticks before it are untouched pads
+	// a pad takes effect `delay` ticks later, so the first ones are empty
 	for (int i = 0; i < s_delay; i++) s_pads[s_slot].push_back(LogPad{});
 	Log("session: player %d of %d, %d Hz, delay %d ticks%s", s_slot + 1, s_players, s_rate, s_delay, s_offline ? ", alone" : "");
 }
@@ -653,10 +631,9 @@ void Options() {
 }
 
 }   // namespace net
-// In a session the game's streams (music, voices) are said to be doing what the ticks since each was started make
-// them, not what they are doing (src/JSRF/Sound/CTrtADXStreamManagerXbox.cpp): the game's steps wait on them (a race's
-// count begins when its voice has, a song's end begins the next), and a stream is as far as that machine's disc and
-// sound card have got, which is another tick on each machine
+// In a session, stream (music, voice) states are computed from ticks, not read from the player
+// (CTrtADXStreamManagerXbox.cpp), because the game waits on them (a race's countdown, the next song) and playback
+// differs between machines
 extern "C" int HostStreamModelled(void) { return s_session && !s_offline; }
 namespace net {
 
@@ -693,7 +670,7 @@ void Tick(const LogPad & local) {
 	}
 	s_serving = tick;
 	s_tick = tick + 1;
-	// what every machine has is not needed again
+	// drop pads every machine has
 	for (int s = 0; s < s_players; s++) {
 		if (s_pads[s].size() < 4096) continue;
 		uint32_t keep = s_serving;
@@ -720,8 +697,8 @@ void Checkpoint(unsigned long tick, unsigned hash) {
 	for (Peer & p : s_peers) Compare(p);
 }
 
-// A machine that is ahead of the others waits for their pads every tick, and its game stutters: the one ahead runs a
-// little slower and the one behind a little faster, until they are together.
+// Runs the machine that's ahead a little slower and the one behind a little faster, so neither stutters waiting for
+// pads
 double Pace() {
 	if (!s_session || s_offline || s_peers.empty()) return 1.0;
 	double lead = 0;
@@ -731,8 +708,7 @@ double Pace() {
 	return lead > limit ? 0.97 : lead < -limit ? 1.03 : 1.0;
 }
 
-// The session is over: the others are told, and the game starts again as it was before it, at the title, with the
-// reason to show there.
+// Tells the others, then restarts the game at the title, which shows the reason
 void End(const char * why) {
 	if (s_ended) for (;;) Sleep(1000);
 	s_ended = true;
@@ -758,13 +734,12 @@ void End(const char * why) {
 
 }  // namespace net
 
-// What the title asks of a session (src/JSRF/Menu/PauseSettings.cpp, host/start.cpp)
 extern "C" {
 
-// Whether this process plays a session, and how many players it has
+// The number of players in this session, or 0
 int HostNetSession(void) { return net::Session() ? net::Players() : 0; }
 
-// What the last session ended with, to show at the title: once
+// Why the last session ended, once
 int HostNetMessage(char * text, int size) {
 	static bool taken;
 	const char * message = getenv("JSRF_NET_MESSAGE");
@@ -774,7 +749,7 @@ int HostNetMessage(char * text, int size) {
 	return 1;
 }
 
-// The session's player leaves it (the game is back at its title): the game starts again without it
+// Restarts the game without the session
 void HostNetLeave(void) {
 	if (net::Session()) net::End(nullptr);
 }

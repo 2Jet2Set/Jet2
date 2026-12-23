@@ -1,7 +1,6 @@
 #pragma once
-// Checks a character .dat from another player before the game loads it. The game's loaders trust every offset, count
-// and size in it, so anything they would read or write out of bounds, or loop on, is refused here. Shared by the game
-// and the server; no game headers.
+// Validates a character .dat from another player before the game loads it. Shared by the game and the server, so no
+// game headers.
 #include <stdint.h>
 #include <string.h>
 #include <algorithm>
@@ -11,7 +10,7 @@
 namespace modelcheck {
 
 const size_t MOST_DAT = 4u << 20;
-const uint32_t MOST_TRIANGLES = 60000;   // of one model (the disc's have 2,500 at most, players' own 18,000)
+const uint32_t MOST_TRIANGLES = 60000;   // per model (the disc's have 2,500 at most, players' own 18,000)
 
 struct Region { size_t at, size; };
 
@@ -28,16 +27,15 @@ public:
 	uint32_t U32(size_t at) const { uint32_t v; memcpy(&v, data + at, 4); return v; }
 	uint16_t U16(size_t at) const { uint16_t v; memcpy(&v, data + at, 2); return v; }
 
-	// A section (FileSection: count at +4, entries {offset, next, size, unused} from +0x10, offsets from the section)
-	// as the game walks it: the first `walked` entries. Every entry the game reads must be whole and inside `within`,
-	// and their regions must lie inside it too and not overlap each other, so nothing is relocated twice.
+	// A section (FileSection): count at +4, entries {offset, next, size, unused} from +0x10, offsets from the
+	// section. Entries must lie inside `within` and not overlap.
 	bool Section(Region within, size_t at, uint32_t most, std::vector<Region> & entries, uint32_t * count = nullptr) {
 		entries.clear();
 		if (at < within.at || !Inside(at, 0x10) || at + 0x10 > within.at + within.size) return Fail("section header outside", at);
 		if (at % 4) return Fail("section not aligned", at);
 		uint32_t n = U32(at + 4);
 		if (count) *count = n;
-		if (n > most || n > within.size / 0x10) return Fail("too many entries", at);   // (whole ones don't overlap)
+		if (n > most || n > within.size / 0x10) return Fail("too many entries", at);
 		std::vector<Region> used = { { at, 0x10 } };   // headers and data, which mustn't overlap
 		size_t entry = at + 0x10;
 		for (uint32_t i = 0; i < n; i++) {
@@ -64,8 +62,8 @@ public:
 		return true;
 	}
 
-	// A texture record (CTextureSlots::ParseTexture, CMGameGL::LoadTexture): key, desc at +0x10, pixels from +0x20.
-	// Only what the disc's characters use: square DXT1/DXT3, width a power of two, no other flags.
+	// A texture (CTextureSlots::ParseTexture, CMGameGL::LoadTexture): key, desc at +0x10, pixels from +0x20. Only
+	// square DXT1/DXT3 with a power-of-two width, like the disc's characters.
 	bool Texture(Region r) {
 		if (r.size < 0x20) return Fail("texture too small", r.at);
 		uint32_t key = U32(r.at), flags = U32(r.at + 0x18), levels = U32(r.at + 0x1C);
@@ -78,7 +76,7 @@ public:
 		while ((width >> chain) >= 1) chain++;
 		uint32_t used = 1;
 		if (flags & 0x400) {
-			// the game clamps the count itself (mods often keep a bigger texture's); what's left must fit the chain
+			// the game clamps the count, since mods often keep a bigger texture's, but what's left must fit the chain
 			if (levels < 1 || levels > 31) return Fail("texture levels", r.at);
 			used = levels;
 			for (uint32_t level = used - 1; level >= 1; level--)
@@ -95,7 +93,7 @@ public:
 		return true;
 	}
 
-	// A block of texture keys a model draws with: a count, then that many keys
+	// The texture keys a model draws with: a count, then the keys
 	bool Keys(Region r) {
 		if (r.size < 4) return Fail("key block too small", r.at);
 		uint32_t n = U32(r.at);
@@ -103,8 +101,8 @@ public:
 		return true;
 	}
 
-	// A model (WideFiles.cpp's ModelNodes, then Progress/CLayered/CGiza/CSkin Create and their draws): a node count at
-	// +4, then from +0x10 (the base of every offset inside) nodes of 0x80 bytes in an exact preorder tree.
+	// A model: node count at +4, then nodes of 0x80 bytes in preorder from +0x10, the base of every offset inside.
+	// See ModelNodes (WideFiles.cpp), then Progress, CLayered, CGiza and CSkin.
 	struct Model { bool present = false; uint32_t count = 0, matrices = 0; std::vector<int> child, sibling; };
 	bool CheckModel(Region r, int section, Model & m) {
 		const size_t base = r.at + 0x10, end = r.at + r.size;
@@ -124,7 +122,7 @@ public:
 				(link ? m.sibling : m.child)[i] = (int)(v / 0x80);
 			}
 		}
-		// child first, then sibling, from node 0, must visit 0, 1, ..., count-1 once each: no loops, nothing shared
+		// child first, then sibling, must visit 0 to count-1 in order, once each
 		{
 			std::vector<int> stack = { 0 };
 			uint32_t next = 0;
@@ -151,26 +149,25 @@ public:
 			unlinked = true;
 		}
 		if (unlinked) {
-			// UnlinkLastSibling takes the last of the first sibling list down the child chain: it must be the last node
+			// UnlinkLastSibling removes the last of the first sibling list, which must be the last node
 			if (m.child[count - 1] >= 0 || m.sibling[count - 1] >= 0) return Fail("model second mesh", r.at);
 			int n = 0;
 			while (n >= 0 && m.sibling[n] < 0) n = m.child[n];
 			if (n >= 0)
 				while (m.sibling[n] >= 0) n = m.sibling[n];
-			if (count > 1 && (uint32_t)n != count - 1) return Fail("model second mesh", r.at);   // (one node: nothing unlinked)
+			if (count > 1 && (uint32_t)n != count - 1) return Fail("model second mesh", r.at);   // one node: nothing unlinked
 		}
 		m.matrices = unlinked ? count - 1 : count;
 		if (m.matrices > 21) return Fail("model too many bones", r.at);
 		if (section == 7 && (count < 2 || m.child[0] < 0)) return Fail("cloth model", r.at);
 		uint32_t partsTotal = 0, skinVertices = 0, skinIndices = 0;
 		uint64_t triangles = 0;
-		std::vector<size_t> distinct;   // CollectTextures makes a handle per material address
+		std::vector<size_t> distinct;   // CollectTextures makes one handle per material address
 		int skinKind = -1;
 		for (uint32_t i = 0; i < count; i++) {
 			size_t node = base + (size_t)i * 0x80;
 			uint32_t mesh = U32(node), textures = U32(node + 4), textureCount = U32(node + 0x6C);
 			uint32_t parts = U32(node + 0x70), partCount = U32(node + 0x74);
-			// materials (CollectTextures, StoreMaterial)
 			if (!textures != !textureCount || textureCount > 32) return Fail("model materials", node);
 			if (textures && !within(textures, (size_t)textureCount * 0x14)) return Fail("model materials outside", node);
 			for (uint32_t t = 0; t < (textures && !partCount ? 1 : textureCount); t++) distinct.push_back(textures + t * 0x14);
@@ -205,14 +202,14 @@ public:
 			uint64_t drawn = 0;
 			for (uint32_t k = 0; k < partCount; k++) {
 				size_t part = base + parts + (size_t)k * 0x20;
-				// (the material at +0x10 may be one the node lacks: CMGameGL gives that a spare slot)
+				// the material at +0x10 may be one the node lacks, and CMGameGL then uses a spare slot
 				uint32_t some = U32(part), first = U32(part + 4), sphere = U32(part + 0x1C);
 				uint64_t n = kind == 1 ? (uint64_t)some + 2 : (uint64_t)some * 3;
 				if (!some || (uint64_t)first + n > indexCount) return Fail("mesh part range", part);
 				if (sphere && sphere != 0xFFFFFFFF && sphere != 0xCDCDCDCD && !within(sphere, 16)) return Fail("mesh part sphere", part);
 				drawn += n;
 			}
-			// (each part has triangles of its own: the same ones drawn by many would take a frame seconds)
+			// parts can't share triangles
 			if (drawn > (uint64_t)indexCount + (kind == 1 ? 2 * (uint64_t)partCount : 0)) return Fail("mesh drawn more than once", d);
 			triangles += kind == 1 ? indexCount - 2 : indexCount / 3;
 			if (triangles > MOST_TRIANGLES) return Fail("model too many triangles", d);
@@ -236,7 +233,7 @@ public:
 	uint32_t materials = 0;
 };
 
-// The models of a .dat, by section (1, 3, 5, 7) and entry, for comparing with the disc's
+// By section (1, 3, 5, 7) and entry, for comparing with the disc's
 struct Models { std::vector<Checker::Model> slot[8]; };
 
 // A character .dat: ten sections (FileManager::ParsePlayerDat)
@@ -251,11 +248,11 @@ inline bool CheckDat(const uint8_t * data, size_t size, std::string * why = null
 		if (!root[i].size) continue;
 		static const uint32_t MOST[10] = { 13, 13, 1, 1, 1, 1, 10, 10, 4, 1 };
 		uint32_t count = 0;
-		if (!c.Section(root[i], root[i].at, i == 8 ? MOST[i] : 0xFFFFFFFF, entries, &count)) return done(false);
-		if (i >= 8)   // (every texture's key is read, those the game does not get to as well: host/skins.cpp)
+		if (!c.Section(root[i], root[i].at, i >= 8 ? MOST[i] : 0xFFFFFFFF, entries, &count)) return done(false);
+		if (i >= 8)   // host/skins.cpp reads every texture's key, even those the game skips
 			for (const Region & e : entries)
 				if (e.size && e.size < 0x20) return done(c.Fail("texture too small", e.at));
-		if (entries.size() > MOST[i] && i != 8) entries.resize(MOST[i]);   // the game stops there
+		if (entries.size() > MOST[i] && i != 8) entries.resize(MOST[i]);   // the game reads no further
 		if (i < 8 && i % 2) models.slot[i].resize(entries.size());
 		for (size_t j = 0; j < entries.size(); j++) {
 			const Region & e = entries[j];
@@ -264,11 +261,11 @@ inline bool CheckDat(const uint8_t * data, size_t size, std::string * why = null
 			if (!ok) return done(false);
 		}
 	}
-	// models[0] and the section 3 model are drawn without a check; every model is drawn at models[0]'s bones
+	// models[0] and the section 3 model are required, and everything is drawn at models[0]'s bones
 	auto & body = models.slot[1];
 	if (body.empty() || !body[0].present) return done(c.Fail("no body model", 0));
 	if (models.slot[3].empty() || !models.slot[3][0].present) return done(c.Fail("no section 3 model", 0));
-	for (int i = 1; i <= 5; i += 2)   // (section 7 is cloth, drawn at its own bones)
+	for (int i = 1; i <= 5; i += 2)   // section 7 is cloth, drawn at its own bones
 		for (auto & m : models.slot[i])
 			if (m.present && m.matrices > body[0].matrices) return done(c.Fail("model has more bones than the body", 0));
 	if (c.materials > 400) return done(c.Fail("too many materials", 0));
@@ -276,19 +273,19 @@ inline bool CheckDat(const uint8_t * data, size_t size, std::string * why = null
 	return done(true);
 }
 
-// A downloaded .dat must have the disc character's skeleton and its models where the disc has them: the disc's .bin
-// animates it, and the game draws models by slot without checking they exist
+// A downloaded .dat needs the disc character's skeleton, and a model wherever the disc has one, because the disc's
+// .bin animates it
 inline bool Fits(const Models & mine, const Models & disc, std::string * why = nullptr) {
 	auto no = [&](const char * what) { if (why) *why = what; return false; };
 	for (int i = 1; i <= 5; i += 2)
 		for (size_t j = 0; j < disc.slot[i].size(); j++)
-			if (disc.slot[i][j].present && (j >= mine.slot[i].size() || !mine.slot[i][j].present)) return no("a model the character has is missing");
+			if (disc.slot[i][j].present && (j >= mine.slot[i].size() || !mine.slot[i][j].present)) return no("a model piece the character needs is missing");
 	const Checker::Model & a = mine.slot[1][0], & b = disc.slot[1][0];
 	if (a.count != b.count || a.child != b.child || a.sibling != b.sibling) return no("a different skeleton");
 	return true;
 }
 
-// A character .bin is never taken: a model must fit the disc's (Fits)
+// A .bin is never accepted
 inline bool CheckBin(const uint8_t *, size_t, std::string * why = nullptr) {
 	if (why) *why = "a .bin isn't sent";
 	return false;

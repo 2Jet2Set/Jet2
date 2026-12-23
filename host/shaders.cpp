@@ -1,5 +1,5 @@
-// HLSL for the three things the NV2A runs: vertex programs, the fixed function vertex pipeline and the pixel
-// pipeline (register combiners or texture stages).
+// HLSL for the NV2A's vertex programs, fixed function vertex pipeline and pixel pipeline (combiners or texture
+// stages)
 #include "xd3d.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -33,15 +33,14 @@ struct V2P {
 )";
 }
 
-// The vertex shaders' constants (device.cpp's VertexHeader, ProgramConstants and FixedConstants): what every one
-// reads, then a program's c registers, as many as it reads, or the fixed pipeline's matrices and, lit, its material
-// and lights. A draw sends only its shader's.
+// Vertex shader constants, as in device.cpp's VertexHeader, ProgramConstants and FixedConstants: a common header,
+// then the c registers a program reads, or the fixed pipeline's matrices and, when lit, material and lights
 static const char * VertexConstantsHead = R"(
 cbuffer VSC : register(b0) {
-	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, x shift after the scale
+	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, x shift after it
 	float4 screenView;   // x, y, width, height of the guest viewport
 	float4 depthRange;   // MinZ, MaxZ, 1 / target width and height in host pixels
-	float4 reverse;      // the depth is reversed (ReverseDepth, device.cpp): C, D, whether they are known, the z bias
+	float4 reverse;      // reversed depth (ReverseDepth, device.cpp): C, D, whether they are known, z bias
 	float4 defaults[16];
 )";
 static const char * VertexConstantsTransform = R"(
@@ -49,7 +48,7 @@ static const char * VertexConstantsTransform = R"(
 	row_major float4x4 worldView;
 	row_major float4x4 viewMatrix;
 	row_major float4x4 textureMatrix[4];
-	row_major float4x4 normalMatrix;   // the inverse of worldView's 3 x 3, transposed
+	row_major float4x4 normalMatrix;   // inverse transpose of worldView's 3x3
 )";
 static const char * VertexConstantsLighting = R"(
 	float4 materialDiffuse, materialAmbient, materialSpecular, materialEmissive;
@@ -74,8 +73,6 @@ static void InputRegisters(std::string & s, uint16_t attributes) {
 		else Add(s, "\tfloat4 v%d = defaults[%d];\n", i, i);
 	}
 }
-
-// ---- NV2A vertex programs -------------------------------------------------------------------------------------
 
 static uint32_t Field(uint32_t word, int low, int bits) { return (word >> low) & ((1u << bits) - 1); }
 
@@ -120,7 +117,7 @@ static const char * OutputName(uint32_t index) {
 	return names[index & 15];
 }
 
-// The registers a program starts with and its instructions: the body of the shader, which leaves its outputs.
+// The shader's body: the registers a program starts with and its instructions
 static std::string ProgramBody(const DWORD * program, UINT length, uint16_t attributes);
 
 std::string ProgramVertexSource(const DWORD * program, UINT length, uint16_t attributes) {
@@ -159,16 +156,15 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 	InputHeader(s, attributes);
 	s += "V2P main(VIn i) {\n";
 	s += ProgramBody(program, length, attributes);
-	// the program leaves screen coordinates and the w of clip space: back to clip space of the whole target
+	// from the program's screen coordinates and clip-space w back to clip space of the whole target
 	s += R"(
 	V2P o;
 	float w = r12.w;
 	if (w == 0) w = 1;
 	if (abs(w) < 1e-10) w = 1e-10;
 	float2 ndc = float2(r12.x * screen.x - 1 + depthRange.z, 1 - r12.y * screen.y - depthRange.w);
-	// the depth, reversed (1 near, 0 far: device.cpp's ReverseDepth). The program's own z is 1 less a few parts in ten
-	// million far away, all a float keeps of it; where it is the projection's (within what that rounding is), the
-	// depth is made from w instead, which keeps it whole. What else a program did to its z stays, as a difference.
+	// Reversed depth, 1 near and 0 far (ReverseDepth, device.cpp). Far away the program's z loses its precision, so
+	// compute it from w, plus whatever offset the program added.
 	float range = depthRange.y - depthRange.x, zr;
 	if (reverse.z != 0) {
 		float moved = r12.z - (depthRange.x + range * (1 - reverse.x - reverse.y / w));
@@ -236,7 +232,7 @@ static std::string ProgramBody(const DWORD * program, UINT length, uint16_t attr
 	return s;
 }
 
-// The constants a program reads; one read through a0 may be any of them.
+// Marks the constants a program reads. A read through a0 can be any of them.
 void ProgramConstantsRead(const DWORD * program, UINT length, bool used[192]) {
 	memset(used, 0, 192);
 	for (UINT n = 0; n < length; n++) {
@@ -253,7 +249,7 @@ void ProgramConstantsRead(const DWORD * program, UINT length, bool used[192]) {
 	}
 }
 
-// How many of the c registers a program's shader has: up to the last it reads, one at least.
+// How many c registers the shader has: up to the last one read, at least 1
 UINT ProgramConstantCount(const DWORD * program, UINT length) {
 	bool used[192];
 	ProgramConstantsRead(program, length, used);
@@ -263,7 +259,7 @@ UINT ProgramConstantCount(const DWORD * program, UINT length) {
 	return count;
 }
 
-// The program run on the CPU for one vertex, as the source above runs it: the position it leaves (screen x, y, z, w).
+// Runs the program on the CPU for one vertex, like the HLSL above. pos is screen x, y, z, w.
 void RunVertexProgram(const DWORD * program, UINT length, const float v[16][4], const float c[192][4], float pos[4]) {
 	float r[13][4] = {};
 	int a0 = 0;
@@ -338,12 +334,10 @@ void RunVertexProgram(const DWORD * program, UINT length, const float v[16][4], 
 	memcpy(pos, r[12], sizeof r[12]);
 }
 
-// ---- the fixed function pipeline --------------------------------------------------------------------------------
-
-// fixed[0]: FIXED_* flags and, from bit 8, the number of lights; fixed[1]: the texture coordinate index and
-// generation of each stage (4 x 8 bits: index in the low nibble, generation in the high one); fixed[2]: the texture
-// transform flags of each stage (4 x 8 bits); fixed[3]: the sources of the material colours (2 bits each) and the
-// light types (2 bits each, from bit 8).
+//     fixed[0]: FIXED_* flags, number of lights from bit 8
+//     fixed[1]: 8 bits per stage, texture coordinate index in the low nibble, generation in the high one
+//     fixed[2]: 8 bits per stage, texture transform flags
+//     fixed[3]: 2 bits each, material colour sources, then light types from bit 8
 std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	uint32_t flags = fixed[0];
 	int lightCount = (flags >> 8) & 15;
@@ -360,13 +354,10 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	s += "\tV2P o;\n";
 	if (flags & FIXED_TRANSFORMED) {
 		s += R"(
-	// the 1/rhw that only makes the interpolation perspective correct: the Xbox puts a vertex at its x and y whatever
-	// its rhw, where a negative w here sent a triangle through w = 0 and over half the screen (99th Street's scene: a
-	// mesh drawn with a stale 2D vertex format, its normals read as rhw)
+	// rhw only affects interpolation on the Xbox. A negative one here would stretch the triangle across the screen
+	// (99th Street's opening scene has some).
 	float w = v0.w == 0 ? 1 : 1.0 / abs(v0.w);
-	// the half pixel of the target, but not for a vertex on or past the picture's top or left edge: it would put the
-	// edge on the middle of the first row or column, which antialiasing then covers by half (a light line over the top
-	// of the event scenes' black bars)
+	// Half-pixel offset, except at the top and left edges, where antialiasing would half-cover the first row or column
 	float2 ndc = float2(v0.x * screen.x - 1 + (v0.x <= 0 ? 0 : depthRange.z), 1 - v0.y * screen.y - (v0.y <= 0 ? 0 : depthRange.w));
 	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, (1 - saturate(v0.z) + reverse.w) * w, w);
 	o.d0 = v3;
@@ -380,13 +371,13 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	float4 position = float4(v0.xyz, 1);
 	float4 clip = mul(position, worldViewProjection);
 	float3 eyePosition = mul(position, worldView).xyz;
-	float3 eyeNormal = mul(v2.xyz, (float3x3)normalMatrix);   // as Direct3D: unnormalized unless NORMALIZENORMALS
-	// the guest viewport inside the whole target, then the widescreen scale about its centre
+	float3 eyeNormal = mul(v2.xyz, (float3x3)normalMatrix);   // only normalized with NORMALIZENORMALS, like Direct3D
+	// the guest viewport in the target, then the widescreen scale around its centre
 	float sx = clip.x * screenView.z * 0.5 + clip.w * (screenView.x + screenView.z * 0.5);
 	float sy = -clip.y * screenView.w * 0.5 + clip.w * (screenView.y + screenView.w * 0.5);
 	float cx = sx * screen.x - clip.w;
 	float cy = clip.w - sy * screen.y;
-	// the depth, reversed (device.cpp's ReverseDepth): of a perspective projection from w, as a program's
+	// reversed depth, from w for perspective projections
 	float zr = reverse.z != 0 ? reverse.x * clip.w + reverse.y : clip.w - clip.z;
 	float z = clip.w * (1 - depthRange.y) + (depthRange.y - depthRange.x) * zr + reverse.w * clip.w;
 	o.pos = float4(cx * screen.z + screen.w * clip.w, cy, z, clip.w);
@@ -447,7 +438,6 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 			else if (generate == 3) s += "\t\tt = float4(reflect(normalize(eyePosition), eyeNormal), 1);\n";
 		}
 		if (count && !(flags & FIXED_TRANSFORMED)) {
-			// a coordinate of two or three values is extended with a one, as the matrix expects
 			if (generate == 0) {
 				int size = (fixed[1 + 0] >> 0, 2);
 				(void)size;
@@ -470,14 +460,11 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	return s;
 }
 
-// ---- the pixel pipeline -------------------------------------------------------------------------------------------
-
-// The key: [0] 1 for register combiners, 0 for texture stages; [1] the alpha test (0 off, else the compare function
-// 1..8); [2] the fog mode (0 off, 1 factor from the vertex, 2 exp, 3 exp2, 4 linear); [3] specular enable;
-// [4..7] per stage: the dimension of the bound texture (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected,
-// bit 10 (PIXEL_OPAQUE, from the host) a texture without alpha that the host keeps with it: alpha read as 1.
-// Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG, then 8 x (rgb in, rgb out,
-// alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [46] and [47] are the host's (PIXEL_KEY_SNOW, PIXEL_KEY_GLOW).
+// The key: [0] 1 for register combiners, 0 for texture stages; [1] alpha test (0 off, else compare function 1..8);
+// [2] fog mode (0 off, 1 factor from the vertex, 2 exp, 3 exp2, 4 linear); [3] specular enable; [4..7] per stage:
+// texture dimension (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected, bit 10 (PIXEL_OPAQUE) no alpha, read
+// as 1. Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG, then 8 x (rgb in, rgb out,
+// alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [46] PIXEL_KEY_SNOW, [47] PIXEL_KEY_GLOW.
 // Texture stages: from [8], 4 x (colour op, arg0, arg1, arg2, alpha op, arg0, arg1, arg2, result).
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions) {
 	memset(key, 0, PIXEL_KEY_SIZE * sizeof *key);
@@ -533,7 +520,7 @@ cbuffer PSC : register(b1) {
 	float4 fogColor;
 	float4 textureFactor;
 	float4 alphaReference;  // reference, fog start, fog end, fog density
-	float4 textureScale[4];  // xy: the coordinates' scale; zw: the blur's step, 0 for none
+	float4 textureScale[4];  // xy: coordinate scale, zw: blur step or 0
 	float4 bumpMatrix[4];
 	float4 bumpLuminance[4];
 };
@@ -590,7 +577,7 @@ static void TextureFetch(std::string & s, int stage, int dimension, const char *
 		Add(s, "Fetch%d((%s).xy * textureScale[%d].xy)", stage, coordinate, stage);
 }
 
-// How much of the texel is a lamp (glow.h)
+// How much of the texel gives off light (glow.h)
 static void Lamp(std::string & s, const uint32_t * key, int stage) {
 	if (!stage) s += SnowTexelSource(key[PIXEL_KEY_SNOW]);
 	if ((int)key[PIXEL_KEY_GLOW] != stage + 1) return;
@@ -776,9 +763,8 @@ static void TextureStages(std::string & s, const uint32_t * key) {
 		Lamp(s, key, stage);
 	}
 	s += "\tfloat4 current = v0, temporary = 0;\n";
-	// As the Xbox's runtime builds its combiners (XDK/D3D/combiner.cpp, CombinerInput): a half of a stage (colour or
-	// alpha) that reads the texture of a stage without one selects the current colour instead, the diffuse in stage 0.
-	// White in its place drew the cars' shadow meshes white, their second stage left reading a texture taken away.
+	// As in the Xbox runtime (XDK/D3D/combiner.cpp, CombinerInput), a colour or alpha half that reads a missing
+	// texture uses the current colour (diffuse in stage 0). White would turn the cars' shadow meshes white.
 	auto readsMissing = [&](int stage, uint32_t op, const uint32_t * args) {
 		if (key[4 + stage] & 0xFF) return false;
 		if (op == 14 || op == 16) return true;   // blended by the texture's alpha
@@ -811,9 +797,8 @@ std::string PixelSource(const uint32_t * key, size_t) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
 		Add(s, "%s texture%d : register(t%d);\n", type, i, i);
-		// a 2D fetch, blurred where the host asks (textureScale.zw: a small picture of the scene stretched over the
-		// screen, the boost's ghost of the frame before): the middle and two rings of eight bilinear taps, 1.5 and 3
-		// texels out, weighted as a tent
+		// 2D fetch. With a step in textureScale.zw it blurs (the boost's ghost): the centre and two rings of eight
+		// bilinear taps, 1.5 and 3 texels out, tent weighted
 		if (dimension != 3 && dimension != 6)
 			Add(s, "float4 Fetch%d(float2 uv) {\n"
 			       "\tfloat2 step = textureScale[%d].zw;\n"
@@ -827,8 +812,7 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			       "\t}\n"
 			       "\treturn sum / 28;\n"
 			       "}\n", i, i, i, i, i, i, i, i);
-		// a texture without alpha (PIXEL_OPAQUE: the boost's R5G6B5 pictures of the scene, kept by the host with the
-		// alpha its draws wrote) reads alpha 1
+		// the boost's R5G6B5 scene pictures, which the host stores with an alpha the game must not see
 		if (dimension != 3 && dimension != 6 && (key[4 + i] & PIXEL_OPAQUE)) {
 			std::string from = "float4 Fetch" + std::to_string(i) + "(float2 uv) {";
 			s.replace(s.rfind(from), from.size(), "float4 FetchRaw" + std::to_string(i) + "(float2 uv) {");
@@ -856,7 +840,7 @@ std::string PixelSource(const uint32_t * key, size_t) {
 		Add(s, "\t{\n\t\tint a = (int)round(saturate(result.a) * 255), r = (int)alphaReference.x;\n\t\tif (!(%s)) discard;\n\t}\n",
 		    tests[(key[1] - 1) & 7]);
 	}
-	// JSRF_VIEW=t0, t1, v0 or v1: draws that one input of the texture stages in place of the result
+	// JSRF_VIEW=t0, t1, v0 or v1 shows that input of the texture stages instead
 	static const char * view = getenv("JSRF_VIEW");
 	if (view && !key[0] && (key[4] & 0xFF) == 2 && (key[5] & 0xFF) == 2) Add(s, "\tresult = float4(%s.rgb, 1);\n", view);
 	s += "\treturn result;\n}\n";

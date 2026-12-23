@@ -1,7 +1,3 @@
-/* JSRF Decompilation: JSRF/Actor/AimingWalkerStates.cpp
-The object after CAimingWalker: the order the compiler emits CAimingWalker in ends there.
-*/
-
 #include <string.h>
 #include "CAimingWalker.hpp"
 #include "../Core/KeyframeAnimation.hpp"
@@ -11,9 +7,8 @@ The object after CAimingWalker: the order the compiler emits CAimingWalker in en
 extern AimingWalkerState g_aimingStates[13];
 
 // Address: 0x000E1450
-// Status: matching
-// Runs the state of the mode (the machine starts the attack when the player is
-// in front of it), then the animation, the collider, the tag and the sounds.
+// Runs the mode's state, then the animation, collider, tag and sounds. In mode 0 it starts the attack once the player
+// is in front.
 void CAimingWalker::Animate_MAYBE() {
 	if (this->state == 4 && this->mode == 0) {
 		D3DVECTOR offset;
@@ -79,8 +74,7 @@ void CAimingWalker::Animate_MAYBE() {
 }
 
 // Address: 0x000E16F0
-// Status: matching
-// Catches the tag once it is hit, and moves the point of the object.
+// Checks whether the tag was hit, and moves the object's point
 void CAimingWalker::Settle_MAYBE() {
 	if (!g_frame) return;
 	if (!(this->owner->flags & 0x4000000)) {
@@ -98,9 +92,7 @@ void CAimingWalker::Settle_MAYBE() {
 }
 
 // Address: 0x000E1780
-// Status: matching
-// State 1: when the object has turned to the point, it starts the animation
-// of the point (state 3).
+// Starts the point's animation (state 3) once turned to its heading
 void CAimingWalker::State2() {
 	if (this->TurnToStartHeading()) {
 		this->pointAnimation = this->animations->entries[this->nearest + this->pointIndex * 2];
@@ -111,9 +103,7 @@ void CAimingWalker::State2() {
 }
 
 // Address: 0x000E17D0
-// Status: matching
-// State 4: turns toward the player; state 2 once the player is within the
-// range at the other end of the animation of the point.
+// Turns toward the player. Goes to state 2 once the player is nearer the other end of the point's animation.
 void CAimingWalker::State4() {
 	if (!(this->owner->flags & 0x4000000)) {
 		int angles[3];
@@ -138,8 +128,7 @@ void CAimingWalker::State4() {
 }
 
 // Address: 0x000E18D0
-// Status: matching
-// State 5: turns toward the player.
+// Turns toward the player
 void CAimingWalker::State5() {
 	if (!(this->owner->flags & 0x4000000)) {
 		int angles[3];

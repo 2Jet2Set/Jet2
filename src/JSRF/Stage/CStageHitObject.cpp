@@ -1,17 +1,14 @@
-/* JSRF Decompilation: JSRF/Stage/CStageHitObject.cpp
-Object 0x000B8230-0x000B99CC: the action CStageHitObject (vtable 0x001CD998).
-*/
+/* CStageHitObject: a stage object that is knocked loose when hit, with its attached children */
 
 #include "CStageHitObject.hpp"
-#include "CStageChildObject.hpp" // CStageChildObject, the action made for each child (SetParent)
+#include "CStageChildObject.hpp" // one per child (SetParent)
 #include "CStageRegions.hpp"
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Flags from the draw list (drawn, visible), as of the last 60 Hz frame. Draws set bit 0, the frame's last Exec1
+// moves it to bit 1 for the ticks between frames.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -21,11 +18,8 @@ static inline void SeenFrameEnd(int * flag) {
 }
 
 // Address: 0x000B8230
-// Status: matching
-// Copies the placement and the record it selects, and makes the models,
-// motions and the collider (a sphere, or a box when the record has one). It
-// then makes the actions the record lists as children. Without a placement
-// the action deletes itself; without a model it goes to state 7.
+// Copies the placement and its record, makes the models, motions and collider (a sphere, or the record's box), then
+// the record's children. Deletes itself without a placement, goes to state 7 without a model.
 CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placement == NULL) {
@@ -106,7 +100,6 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 			this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.motion2Key);
 		}
 		if (this->data.motionKey != -1 && this->data.motion2Key != -1) {
-			// The second argument is a member of the model that is not declared
 			this->blend = NewAnimation(this->motions[0], this->shown->matrixCount);
 		}
 		this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
@@ -142,12 +135,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	}
 }
 
-// Address: 0x000B9940
-// Status: matching
-// CStageHitObject::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000B9960
-// Status: matching
 void CStageHitObject::Exec0Default() {
 	TICK_EVERY(this);
 	if (!(this->data.flags & 0x80000000)) {
@@ -158,7 +146,6 @@ void CStageHitObject::Exec0Default() {
 }
 
 // Address: 0x000B9980
-// Status: matching
 void CStageHitObject::Exec1Default() {
 	if ((this->data.flags & 0x400000) && this->state == 3 && !Seen(this->inView)) {
 		this->state = 7;
@@ -173,7 +160,6 @@ void CStageHitObject::Exec1Default() {
 	SeenFrameEnd(&this->visible);
 }
 
-// Slots 4 to 6 and 12 to 15: bodies that the linker folded into other objects.
 inline void CStageHitObject::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -198,8 +184,7 @@ inline void CStageHitObject::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x000B8610
-// Status: matching
-// Deletes the actions it made, then frees the colliders and the blend motion.
+// Deletes the children, then frees the colliders and the blend motion
 CStageHitObject::~CStageHitObject() {
 	for (int k = 0; k < 16; k++) {
 		if (this->childActions[k] != 0) {
@@ -222,10 +207,8 @@ CStageHitObject::~CStageHitObject() {
 }
 
 // Address: 0x000B86E0
-// Status: matching
-// Pass 2 places the object and records its depth (the nearest corner of its
-// box, or its origin) and whether it is visible; pass 3 draws the model with
-// the matrix stored then, alpha blended while it fades.
+// Pass 2 places the object and records its visibility and depth (its box's nearest corner, or its origin). Pass 3
+// draws the model with that matrix, blended while it fades.
 void CStageHitObject::DrawListDefault(unsigned phase) {
 	BOOL blend = g_alphaBlendEnabled;
 	if (this->region == -1 || !g_stageRegions.IsRegionMarked(this->region)) {
@@ -330,20 +313,8 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000B8A60
-// Status: matching
-// The flag `ok` is set again at the start of the turns, though it is already TRUE there. The second assignment is
-// one more reference in a block of the state, which puts the flag ahead of the turn locals (34 against 31 without
-// it): it takes edi, which still holds the 1 for `state = 1` in state 0. State 0 sets the state first and its
-// statements in this order: written as the other state functions have them, the lea of the velocity comes ahead of
-// the state's store and the z sum of state 3 loads position first (the order of the reads numbers them). The two
-// extents of the last block are an array: the first is spilled and the second stays on the x87 stack, which is the
-// original's 8-byte frame with its second slot never referenced.
-// The states of an object that slides and turns to rest (the record's bit 31
-// is clear). State 0 sets the object up at its placement and goes on as
-// state 1, which queues the collider once the object was drawn and is
-// visible. State 3 (after a hit) lets it fall, moves it and turns it towards
-// rest; when it has rested it blends to its second motion (4) and plays it
-// (5), then fades (6) and goes (7).
+// States of an object that slides and turns to rest (record bit 31 clear): 0 sets up, 1 queues the collider once
+// visible, 3 falls and turns until at rest, 4 blends to the second motion, 5 plays it, 6 fades out, 7 deletes
 void CStageHitObject::UpdateSliding() {
 	BOOL ok = TRUE;
 	int spin;
@@ -394,7 +365,6 @@ void CStageHitObject::UpdateSliding() {
 		this->region = g_stageRegions.FindRegion(v, this->region);
 		this->regionValue = g_stageRegions.GetRegionValue(v, this->region);
 	}
-		// fall through
 	case 1:
 		if (Seen(this->drawn) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
@@ -544,7 +514,6 @@ void CStageHitObject::UpdateSliding() {
 }
 
 // Address: 0x000B9270
-// Status: matching
 void CStageHitObject::UpdateSimple() {
 	switch (this->state) {
 	case 0: {
@@ -593,7 +562,6 @@ void CStageHitObject::UpdateSimple() {
 		this->region = g_stageRegions.FindRegion(v, this->region);
 		this->regionValue = g_stageRegions.GetRegionValue(v, this->region);
 	}
-		// fall through
 	case 1:
 		if (Seen(this->drawn) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
@@ -609,18 +577,13 @@ void CStageHitObject::UpdateSimple() {
 }
 
 // Address: 0x000B94B0
-// Status: matching
-// The product of the bounce of velocity.y is in parentheses: without them the
-// first load of the bounce is the field at 0x244 where the original loads
-// 0x368 first.
-// In state 1 the first touching contact of the stage sets the speed from its
-// normal (clamped to 2.0) and the object goes to state 3; in state 3 a
-// contact with the stage bounces the object off the plane of the triangle.
+// In state 1 the first touching stage contact sets the speed from its normal (clamped to 2.0) and starts state 3. In
+// state 3 a stage contact bounces the object off the triangle's plane.
 void CStageHitObject::ResolveContact() {
 	switch (this->state) {
 	case 3: {
 		if (this->data.flags & 0x400000) {
-			return;   // Exec1Default clears the draw's flags
+			return;   // Exec1Default clears the draw flags
 		}
 		if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 			CollisionPlane plane;
@@ -645,7 +608,7 @@ void CStageHitObject::ResolveContact() {
 					this->position.z = contact->offset.z + this->position.z;
 				}
 				this->flags |= 0x20000000;
-				// the friction of a frame in contact, a tick's part of it
+				// contact friction, scaled to a tick
 				this->velocity.x -= this->velocity.x * TickApproach(this->data.friction);
 				this->velocity.z -= this->velocity.z * TickApproach(this->data.friction);
 			}
@@ -698,7 +661,6 @@ void CStageHitObject::ResolveContact() {
 }
 
 // Address: 0x000B97E0
-// Status: matching
 void CStageHitObject::ReboundFromContact() {
 	switch (this->state) {
 	case 1:

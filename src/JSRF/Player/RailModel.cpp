@@ -1,10 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/RailModel.cpp
-Object 0x000F3E60-0x000F46AB: the action CRailSlider (vtable 0x001CF098, 16
-slots), a model that slides along a rail of the stage, started at a place by
-the function at 0x000F43D0. It has five states (table at 0x0021B2DC, run by
-Exec0Default): 0 starts the sound, 1 looks for a rail, 2 follows it, 3 bursts
-when the collider touched something and 4 deletes the action.
-*/
+/* CRailSlider's setup, drawing and movement along the rail (see CRailSlider.cpp for its states) */
 
 #include <string.h>
 #include "RailModel.hpp"
@@ -14,7 +8,6 @@ when the collider touched something and 4 deletes the action.
 
 extern ColliderSphere g_railSliderBody;
 // Address: 0x000F3E60
-// Status: matching
 CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, Flags) {
 	RailSliderFile * file = (RailSliderFile *)FileGet(eFILETYPE_ENEMY, 0xD, 0, 0);
@@ -36,7 +29,6 @@ CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 }
 
 // Address: 0x000F3F70
-// Status: matching
 CRailSlider::~CRailSlider() {
 	StopSound(this->handle);
 	if (this->body.collider != NULL) {
@@ -44,13 +36,11 @@ CRailSlider::~CRailSlider() {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CRailSlider::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000F3FE0
-// Status: matching
 void CRailSlider::DrawListDefault(unsigned phase) {
 	if (phase == 8) {
 		if (this->state > 0) {
@@ -67,7 +57,6 @@ void CRailSlider::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000F4050
-// Status: matching
 void CRailSlider::DrawListFreezeCam(unsigned phase) {
 	if (phase == 8) {
 		if (this->state > 0) {
@@ -84,9 +73,8 @@ void CRailSlider::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// State 3: the body is done, a burst at the middle of the collider
 // Address: 0x000F40E0
-// Status: matching
+// State 3: a burst at the middle of the collider
 void CRailSlider::State3() {
 	MakeMissionObject(NULL, (D3DVECTOR *)&this->body.collider->parts[1], 1);
 	this->state = 4;
@@ -95,9 +83,8 @@ void CRailSlider::State3() {
 	g_missionPlayer->RequestSound(0x30, 9, (D3DVECTOR *)&this->body.collider->parts[1]);
 }
 
-// State 4: gone after six calls
 // Address: 0x000F4140
-// Status: matching
+// State 4: deletes itself after six frames
 void CRailSlider::State4() {
 	if (!g_frame) {
 		return;
@@ -110,7 +97,6 @@ void CRailSlider::State4() {
 }
 
 // Address: 0x000F4170
-// Status: matching
 void CRailSlider::UpdateCollider() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
@@ -120,10 +106,8 @@ void CRailSlider::UpdateCollider() {
 	PopMatrix();
 }
 
-// Moves the target by the direction and queues the query for the stage
-// around the segment between the position and the target (ten above and below)
 // Address: 0x000F41C0
-// Status: matching
+// Moves the target by the direction and queues the stage query around the segment to it (ten above and below)
 void CRailSlider::SearchRail() {
 	float speed = 2.7777777f - g_missionPlayer->playerSpeed;
 	if (speed < 0.46296296f) {
@@ -139,12 +123,9 @@ void CRailSlider::SearchRail() {
 	g_collisionManager.addQuery(&this->railQuery, -1);
 }
 
-// Moves along the rail: the position of the last call becomes the old one, the
-// walker (a rail record, see FindRail) advances by a speed that falls as the
-// player runs faster, and the direction of travel gives the angle: a second walk
-// of the copy in the other direction ends behind the first one.
 // Address: 0x000F4280
-// Status: matching
+// Moves along the rail, slower the faster the player runs. The angle comes from a point walked 15 back along the rail
+// to the new target.
 void CRailSlider::FollowRail() {
 	float speed = 2.7777777f - g_missionPlayer->playerSpeed;
 	if (speed < 0.46296296f) {
@@ -165,9 +146,8 @@ void CRailSlider::FollowRail() {
 	}
 }
 
-// The record nearest to the segment
 // Address: 0x000F4390
-// Status: matching
+// The hit nearest to the segment
 GrindPathHit * CRailSlider::NearestPathHit(GrindPathHits * hits) {
 	GrindPathHit * hit = hits->stage;
 	UINT n = hits->stageCnt;
@@ -184,7 +164,6 @@ GrindPathHit * CRailSlider::NearestPathHit(GrindPathHits * hits) {
 }
 
 // Address: 0x000F43D0
-// Status: matching
 void __cdecl MakeRailSlider(D3DVECTOR * position, D3DVECTOR * direction) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
@@ -192,7 +171,3 @@ void __cdecl MakeRailSlider(D3DVECTOR * position, D3DVECTOR * direction) {
 		new CRailSlider(mission, (eACTID)id, (eACTFLAG)0x100, position, direction);
 	}
 }
-
-// Address: 0x000F4460
-// Status: matching
-// CRailSlider::`scalar_deleting_destructor', generated with the vtable.

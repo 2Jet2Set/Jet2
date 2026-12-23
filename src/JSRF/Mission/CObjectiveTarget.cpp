@@ -1,18 +1,12 @@
-/* JSRF Decompilation: JSRF/Mission/CObjectiveTarget.cpp
-Object 0x000E7670-0x000E7EB6: the mission object CObjectiveTarget (vtable
-0x001CEDF0, second vtable 0x001CEDE8 at 0x44, 0x104 bytes), a member of the
-group that the factory 0x000E7D70 makes for a mission object, and the machine
-of the group (CMemberDrawer, vtable 0x001CEE30). It derives from CActBase and
-from the path node CPathNode, like CPathThrower_MAYBE (CPathThrower_MAYBE), and
-overrides only the slots below.
-*/
+/* A target of a mission objective: a path node the player has to touch. CMemberDrawer draws a group of them
+(MakeObjectiveGroup). */
 
 #include "CObjectiveTarget.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The sphere that the members register for their collisions: two parts
 // Address: 0x00218E70
+// Collision sphere of the members, in two parts
 static ColliderSpherePart g_objectiveSphereParts[2] = {
 	{ { 0.0f, 14.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0xF },
 	{ { 0.0f, 4.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0xF }
@@ -21,7 +15,6 @@ static ColliderSpherePart g_objectiveSphereParts[2] = {
 static ColliderSphere g_objectiveSphere = { g_objectiveSphereParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
 
 // Address: 0x000E7A60
-// Status: matching
 CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, ObjectiveMember * record, UINT index)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -64,9 +57,7 @@ CObjectiveTarget::CObjectiveTarget(CActBase * lpParent, eACTID ActID, eACTFLAG F
 }
 
 // Address: 0x000E7670
-// Status: matching
-// The sound for an event of the owner (the callback that MakeObjectiveGroup stores
-// in it).
+// The owner's sound callback, set by MakeObjectiveGroup
 int __cdecl PlayObjectiveSound(int eventId, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0xF);
 	int id;
@@ -90,7 +81,6 @@ int __cdecl PlayObjectiveSound(int eventId, D3DVECTOR * position) {
 }
 
 // Address: 0x000E76F0
-// Status: matching
 CObjectiveTarget::~CObjectiveTarget() {
 	if (this->pointId != -1) {
 		g_pointRegistry.RemovePoint(this->pointId);
@@ -101,10 +91,9 @@ CObjectiveTarget::~CObjectiveTarget() {
 }
 
 // Address: 0x000E7770
-// Status: matching
 void CObjectiveTarget::Exec0Default() {
 	TICK_EVERY(this);
-	// only the idle state has something that moves; the others wait and decide, once a frame
+	// Only the idle state moves something. The others wait and decide once a frame.
 	if (!g_frame && this->state != 1) {
 		return;
 	}
@@ -112,8 +101,7 @@ void CObjectiveTarget::Exec0Default() {
 }
 
 // Address: 0x000E7790
-// Status: matching
-// Draws the member: places the model, fades it with the distance and animates it.
+// Places the model, fades it with distance and animates it
 void CObjectiveTarget::DrawMember() {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (this->releasePoint_MAYBE != 0) {
@@ -143,7 +131,6 @@ void CObjectiveTarget::DrawMember() {
 }
 
 // Address: 0x000E7890
-// Status: matching
 // State 0: waits until the player is near.
 void CObjectiveTarget::State0() {
 	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->sphere, 500.0f)) {
@@ -156,9 +143,7 @@ void CObjectiveTarget::State0() {
 }
 
 // Address: 0x000E78F0
-// Status: matching
-// State 2, entered when the sphere was touched: takes the member off the path, records the
-// objective and shows the effect; it sets the state 3 itself.
+// State 2, when touched: takes the member off the path, records the objective, shows the effect and goes to state 3
 void CObjectiveTarget::State2() {
 	this->state = 3;
 	this->counter = 0;
@@ -181,14 +166,12 @@ void CObjectiveTarget::State2() {
 }
 
 // Address: 0x000E79C0
-// Status: matching
-// State 3: goes on to the state 4, which deletes the member.
+// State 3: goes to state 4, which deletes the member
 void CObjectiveTarget::State3() {
 	this->state = 4;
 }
 
 // Address: 0x000E79D0
-// Status: matching
 void CObjectiveTarget::DeleteMember() {
 	if (this != NULL) {
 		this->SetDelete(this);
@@ -198,9 +181,7 @@ void CObjectiveTarget::DeleteMember() {
 }
 
 // Address: 0x000E7A00
-// Status: matching
-// Draw hook for the passes 7 and 8: the sort key of the owner, and the
-// members of the path.
+// Passes 7 and 8: sets the owner's sort key and draws the members of the path
 void CMemberDrawer::Draw(unsigned phase) {
 	switch (phase) {
 	case 7:
@@ -225,13 +206,7 @@ void CMemberDrawer::Draw(unsigned phase) {
 	}
 }
 
-// Address: 0x000E7C80
-// Status: matching
-// CObjectiveTarget::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x0018BFA0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x002584A0
 ObjectiveTargetState g_objectiveTargetStates[] = {
 	&CObjectiveTarget::State0, &CObjectiveTarget::LoopIdle, &CObjectiveTarget::State2,

@@ -1,24 +1,9 @@
-/* JSRF Decompilation: JSRF/Event/FadeManagerExec.cpp
-Object 0x00024700-0x0002496F: CFadeManager::Exec0Default (slot 1 of the vtable
-0x001C4D10). The constructor and the scalar deleting destructor of the class end
-the previous object (CFadeManager) at 0x000246FB and this method follows
-them directly: with the method in that unit VC7 emits the constructor after it,
-so the method is in a separate object, which may be the one with
-CSysDeathWarpManager (CSysDeathWarpManager, 0x00024970) that follows; that unit cannot
-include Action.hpp (see its header).
-*/
-
-// Layout: stand-in (one method of CFadeManager in a file of its own so that the constructor is emitted ahead of it; which object holds it is not known)
 #include "CEventCamera.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x00024700
-// Status: matching
-// Moves the start colour towards the end colour by the speed each frame and
-// keeps the packed colour for DrawListDefault; m_bDontFade is set once all
-// four channels have arrived.
-// The colour steps on the 60 Hz frames, so a fade ends on the same frame at every rate (the mission and the menus wait
-// for m_bDontFade); the ticks between show it as far past the frame's colour as they are past the frame.
+// Steps the colour towards the end colour. Steps happen on 60 Hz frames so a fade ends on the same frame at every
+// rate (the mission and menus wait for m_bDontFade), and ticks in between show it interpolated.
 void CFadeManager::Exec0Default() {
 	TICK_EVERY(this);
 	float * part = TickRest(this, 0);

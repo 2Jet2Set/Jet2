@@ -1,5 +1,4 @@
-// What Jet2 asks of the operating system itself: sys_posix.cpp for Linux, macOS and Android, sys_windows.cpp for Windows.
-// Everything else in the repository is the same code on every system.
+// What Jet2 needs from the operating system (sys_posix.cpp, sys_windows.cpp). All other code is the same everywhere.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -13,7 +12,7 @@
 
 namespace sys {
 
-// ---- locks: usable before any constructor has run ----
+// Locks work before any constructor has run
 
 struct Lock {
 #ifdef _WIN32
@@ -27,7 +26,7 @@ struct Lock {
 #endif
 };
 
-// A lock its holder may take again
+// A lock its holder can take again
 struct RecursiveLock {
 	RecursiveLock();
 	~RecursiveLock();
@@ -40,12 +39,12 @@ struct RecursiveLock {
 #endif
 };
 
-uint64_t Nanoseconds();   // a clock that only goes forward
+uint64_t Nanoseconds();   // monotonic
 
 struct Condition {
 	Condition();
 	~Condition();
-	bool Wait(Lock & lock, uint64_t until = 0);   // until a time of Nanoseconds (0: for good); false when it came
+	bool Wait(Lock & lock, uint64_t until = 0);   // until a Nanoseconds time (0: forever), false on timeout
 	void WakeOne();
 	void WakeAll();
 #ifdef _WIN32
@@ -58,46 +57,42 @@ struct Condition {
 
 void Rest(uint64_t nanoseconds);
 
-// ---- threads ----
-
-// A thread that others can stop wherever it is, but not while it holds a lock of the host's (critical)
+// A thread others can stop anywhere, except while it holds a host lock (critical)
 struct Stoppable {
-	std::atomic<int> suspended { 0 };      // how many times it was asked to stop and not yet to go on
+	std::atomic<int> suspended { 0 };      // stop requests not yet undone
 	std::atomic<int> critical { 0 };
-	std::atomic<bool> pending { false };   // asked to stop while it was critical
+	std::atomic<bool> pending { false };   // asked to stop while critical
 	std::atomic<bool> parked { false };
 	std::atomic<bool> done { false };
 #ifdef _WIN32
 	void * thread = nullptr, * wake = nullptr;
-	bool held = false;                     // by Windows, not in Park
+	bool held = false;                     // stopped by Windows, not in Park
 #else
 	pthread_t thread {};
 #endif
 };
 
-void ThisThread(Stoppable * self);   // called once on each thread, before anything below
+void ThisThread(Stoppable * self);   // call first on each thread
 bool StartThread(Stoppable * thread, void * (*main)(void *), void * data, void * stack, size_t bytes);
 [[noreturn]] void EndThread();
 void JoinThread(Stoppable * thread);
-void Park(Stoppable * self);         // stops here while suspended > 0
+void Park(Stoppable * self);         // waits while suspended > 0
 void Stop(Stoppable * thread);       // returns once it has stopped
 void Go(Stoppable * thread);
-void Priority(Stoppable * thread, int priority);   // Windows' numbers, -15 to 15
-void SoundThread();                  // this thread makes the sound: it has to run on time
-// The return addresses on another thread's stack, 0 where the system has no way to read them
+void Priority(Stoppable * thread, int priority);   // Windows' values, -15 to 15
+void SoundThread();                  // this thread mixes the sound and has to run on time
+// Return addresses on another thread's stack. Returns 0 where the system can't read them.
 int Frames(Stoppable * thread, void ** frames, int most);
 
-// ---- memory, in pages of 4 KB and pieces of 64 KB ----
+// Memory, in 4 KB pages and 64 KB pieces
 
 const size_t PIECE = 0x10000;
-void * Map(size_t bytes);            // zeros, at a multiple of PIECE
+void * Map(size_t bytes);            // zeroed, aligned to PIECE
 void Unmap(void * base, size_t bytes);
-bool Clear(void * from, size_t bytes);   // zeros again, and no memory until it is written
+bool Clear(void * from, size_t bytes);   // zeroes it and frees its memory until written
 bool Protect(void * from, size_t bytes, bool read, bool write);
 bool Mapped(const void * address);
 extern char * const image;           // where the program is loaded
-
-// ---- crashes ----
 
 struct Crash {
 	const char * what;               // "signal 11", "exception c0000005"
@@ -110,25 +105,22 @@ void OnCrash(void (*report)(const Crash & crash));
 int Backtrace(void ** frames, int most);
 std::string Place(void * address);   // "image+0x1234", or the library it is in
 
-// ---- the program and others ----
-
-void Start();                        // once, as the program begins
+void Start();                        // call once at startup
 std::string Executable();
-bool FirstCopy(const char * name);   // whether no other copy of the program that asked this is running
-bool StartAgain();                   // another process of this program, as this one ends
-// A program with no window: what it ended with, 127 where there is none. waiting is called as it runs.
+bool FirstCopy(const char * name);   // whether no other running copy has asked
+bool StartAgain();                   // starts a new copy as this one ends
+// Runs a program without a window. Returns its exit code, 127 if missing. Calls waiting meanwhile.
 int Run(std::vector<std::string> words, const std::function<void()> & waiting = nullptr);
 void Random(void * out, size_t bytes);
 
 struct Machine { std::string system, processor; int threads; double memory; };   // gigabytes
 Machine ThisMachine();
 
-// The default sound device beyond what SDL says: its channels, which speakers they are (Windows' mask) and whether it
-// is headphones. False where the system does not say.
+// The default sound device. speakers is Windows' mask. False if the system doesn't say.
 struct SoundDevice { int channels; unsigned speakers; bool headphones; };
 bool AskSoundDevice(SoundDevice & device);
 
-// Behind every other window: what SDL has of the window, by the property's name
+// Puts the window behind all others. property looks up SDL's window properties.
 void WindowToBack(void * (*property)(const char * name));
 
 // Discord's local connection

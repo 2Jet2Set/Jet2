@@ -1,4 +1,3 @@
-/* Port: the play demo files and the per-player record (WideDemo.hpp). */
 #include <string.h>
 #include "WideDemo.hpp"
 #include "WideFiles.hpp"
@@ -45,7 +44,7 @@ DWORD * PlayerRecordStream(SomePerPlayerObjMember * record) {
 DemoEntry * WideLoadDemo(const DemoFileDisc * file) {
 	const BYTE * base = (const BYTE *)file;
 	UINT count = file->count;
-	// the entries, the player records and the camera entries, one block
+	// one block for the entries, player records and camera entries
 	UINT players = 0, cameras = 0;
 	const DemoEntryDisc * in = file->entries;
 	for (UINT i = 0; i < count; i++) {

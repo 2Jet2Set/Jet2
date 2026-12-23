@@ -1,15 +1,9 @@
-/* JSRF Decompilation: JSRF/Actor/CThrowingWalker.cpp
-Object 0x000DB840-0x000DC9EE: the state machine CThrowingWalker (vtable
-0x001CE780, 0x15C bytes) of a mission object that walks a list of points and
-turns toward the player, derived from CPointWalker, the sound callback that
-its factory 0x000DC3D0 stores in the owner, and the factory.
-*/
+/* CThrowingWalker: walks a list of points and turns toward the player to throw */
 
 #include <string.h>
 #include "CThrowingWalker.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
-
 
 extern ThrowingWalkerState g_shotStates[12];
 extern ColliderSphere g_shotCollider;
@@ -17,9 +11,7 @@ extern TagData g_shotTag;
 extern PointWalkParams g_shotParams;
 extern ThrowingWalkerRecord g_shotRecord;
 // Address: 0x000DB840
-// Status: matching
-// The sound for an event of the owner (the callback that MakeThrowingWalker stores in
-// it).
+// Sound callback for the owner's events
 int __cdecl RequestThrowingWalkerSound(int event, D3DVECTOR * point) {
 	D3DVECTOR * position = point;
 	int sound = g_missionGeometry->GetSoundGroup(7);
@@ -49,7 +41,6 @@ int __cdecl RequestThrowingWalkerSound(int event, D3DVECTOR * point) {
 }
 
 // Address: 0x000DB8F0
-// Status: matching
 CThrowingWalker::CThrowingWalker(CFlock * owner) {
 	ThrowingWalkerFile * file = (ThrowingWalkerFile *)FileGet(eFILETYPE_ENEMY, 7, 0, 0);
 	this->models = file->models;
@@ -85,7 +76,6 @@ CThrowingWalker::CThrowingWalker(CFlock * owner) {
 }
 
 // Address: 0x000DBA90
-// Status: matching
 CThrowingWalker::~CThrowingWalker() {
 	this->owner->StopSoundHandle(&this->handleB);
 	this->owner->StopSoundHandle(&this->handleA);
@@ -115,11 +105,6 @@ CThrowingWalker::~CThrowingWalker() {
 }
 
 // Address: 0x000DBBA0
-// Status: matching
-// The test of fades 1 and 2 is held in a BOOL: written directly in the if
-// (else-if chains, the nested form, &&, a reversed test, a temporary for the
-// new flags) the compiler lays the other fade block first; through the BOOL
-// the || keeps the original cmp 1, je; cmp 2, jne layout.
 void CThrowingWalker::Draw(unsigned phase) {
 	if (this->owner->flags & 0x8000000) {
 		return;
@@ -171,11 +156,6 @@ void CThrowingWalker::Draw(unsigned phase) {
 }
 
 // Address: 0x000DBD80
-// Status: matching
-// The test of fades 1 and 2 is held in a BOOL: written directly in the if
-// (else-if chains, the nested form, &&, a reversed test, a temporary for the
-// new flags) the compiler lays the other fade block first; through the BOOL
-// the || keeps the original cmp 1, je; cmp 2, jne layout.
 void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 	if (this->owner->flags & 0x8000000) {
 		return;
@@ -219,8 +199,7 @@ void CThrowingWalker::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000DBF00
-// Status: matching
-// Puts the object on its first point, still, and lets it turn.
+// Stands still on its first point and lets it turn
 void CThrowingWalker::State0() {
 	CPointWalker::State0();
 	this->table = 0;
@@ -231,8 +210,7 @@ void CThrowingWalker::State0() {
 }
 
 // Address: 0x000DBF40
-// Status: matching
-// Walks toward the current point; stops when the point is reached.
+// Walks to the current point and stops there
 void CThrowingWalker::State2() {
 	float scaled = this->points[this->index].speed * 10000.0f;
 	this->AdjustSpeed(scaled * 4.6296295e-06f);
@@ -246,11 +224,7 @@ void CThrowingWalker::State2() {
 }
 
 // Address: 0x000DBFA0
-// Status: matching
-// One store of the yaw at the bottom and no return: the compiler copies that
-// last statement to the paths that reach it, and the copy on the unequal
-// path loads the owner again.
-// State 4: turns toward the point for a while.
+// Turns toward the point for a while
 void CThrowingWalker::State4() {
 	Angles angles = this->owner->angles;
 	D3DVECTOR direction;
@@ -265,8 +239,7 @@ void CThrowingWalker::State4() {
 }
 
 // Address: 0x000DC030
-// Status: matching
-// State 5: the attack lands.
+// The attack lands
 void CThrowingWalker::State5() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -294,8 +267,7 @@ void CThrowingWalker::State5() {
 }
 
 // Address: 0x000DC120
-// Status: matching
-// State 6: waits, then hides the owner.
+// Waits, then hides the owner
 void CThrowingWalker::State6() {
 	if (!g_frame) return;
 	this->counter++;
@@ -309,8 +281,7 @@ void CThrowingWalker::State6() {
 }
 
 // Address: 0x000DC160
-// Status: matching
-// State 7: deletes the owner.
+// Deletes the owner
 void CThrowingWalker::State7() {
 	CActBase * owner = this->owner;
 	if (owner != NULL) {
@@ -321,8 +292,7 @@ void CThrowingWalker::State7() {
 }
 
 // Address: 0x000DC1A0
-// Status: matching
-// State 9 (mode 1).
+// Mode 1
 void CThrowingWalker::State9() {
 	this->owner->flags |= 0x2000000;
 	this->counter = 0;
@@ -330,8 +300,7 @@ void CThrowingWalker::State9() {
 }
 
 // Address: 0x000DC1C0
-// Status: matching
-// State 11 (mode 3).
+// Mode 3
 void CThrowingWalker::State11() {
 	this->owner->flags &= ~0x2000000;
 	if (!g_frame) return;
@@ -342,10 +311,7 @@ void CThrowingWalker::State11() {
 }
 
 // Address: 0x000DC1F0
-// Status: matching
-// The kind is read through a pointer set up ahead of the loop (add eax, 0xC before the count test).
-// Looks for the part of the object collision that makes the object stop, and
-// registers the collision.
+// Looks for the part of the collision object that stops it, and registers the collision
 void CThrowingWalker::UpdateCollision() {
 	ObjectCollisionNode * collision = this->objectCollision.collision;
 	int * kind = &collision->points[0].a;
@@ -369,12 +335,7 @@ void CThrowingWalker::UpdateCollision() {
 }
 
 // Address: 0x000DC290
-// Status: matching
-// Both turns are limited by the member, read back behind its store: the
-// first read is the stored value copied to the next scratch register, the
-// second a load behind the call.
-// Turns the object toward the direction by a limited angle; TRUE when it is
-// within the distance of the point.
+// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
 BOOL CThrowingWalker::TurnTowardPoint(int * angles, float distance, float * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
@@ -383,7 +344,6 @@ BOOL CThrowingWalker::TurnTowardPoint(int * angles, float distance, float * dire
 	g_missionGeometry->TurnTowards(target, (D3DVECTOR *)direction, 0x8000);
 	int turn = g_missionGeometry->AngleDifference(angles[1], target[1]);
 	turn = max(turn, -turn);
-	// the turn's speed is of a frame: it rises by this tick's share of its step, and turns by this tick's share
 	if (this->turnSpeed < turn) {
 		int fastest = this->params->maxTurn;
 		if (turn > fastest) {
@@ -401,8 +361,7 @@ BOOL CThrowingWalker::TurnTowardPoint(int * angles, float distance, float * dire
 }
 
 // Address: 0x000DC360
-// Status: matching
-// TRUE when the player is within the height and the range of the attack.
+// Whether the player is within the attack's height and range
 BOOL CThrowingWalker::IsPlayerInAttackRange() {
 	D3DVECTOR offset;
 	vDiff(&offset, &g_missionPlayer->playerPosition, &this->owner->position);
@@ -416,9 +375,6 @@ BOOL CThrowingWalker::IsPlayerInAttackRange() {
 }
 
 // Address: 0x000DC3D0
-// Status: matching
-// Makes the machine for a mission object and hands the owner its sound
-// callback.
 void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record) {
 	CThrowingWalker * machine = new CThrowingWalker(owner);
 	machine->owner = owner;
@@ -431,7 +387,3 @@ void __cdecl MakeThrowingWalker(CFlock * owner, MissionRecord * record) {
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
 	owner->callback = RequestThrowingWalkerSound;
 }
-
-// Address: 0x000DC470
-// Status: matching
-// CThrowingWalker::`scalar_deleting_destructor', generated with the vtable.

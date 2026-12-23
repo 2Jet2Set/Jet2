@@ -1,7 +1,4 @@
-// The pads (host/pads.h), on every system: SDL's gamepads, which are the Xbox's, Sony's, Nintendo's and Valve's pads
-// and any other SDL has a mapping for or is given one here, each read into pads::State with its buttons named by where
-// they are on an Xbox pad. Everything here is called on the game's thread (or the launcher's), which the window is on
-// too.
+// The pads (host/pads.h), through SDL. Everything here runs on the window's thread, the game's or the launcher's.
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -9,15 +6,14 @@
 #include <string>
 #include "pads.h"
 #include "posix/sys.h"
-void HostLog(const char * format, ...);   // host/log.cpp, and the launcher's own
+void HostLog(const char * format, ...);   // host/log.cpp, or the launcher's
 #ifdef __ANDROID__
 #include <jni.h>
 #include <atomic>
 
-// The touch controls, which Jet2's GameActivity draws over the picture and reads (its TouchPad): the pad they are, as
-// its last touch left it. They are port 0's, with a pad's that is plugged in.
+// The touch controls, drawn and read by Jet2's GameActivity (TouchPad). They play on port 0, along with its pad.
 static std::atomic<bool> s_touched;
-static bool s_touchLast;                           // the player's last press was on the screen, not on a pad
+static bool s_touchLast;                           // the last press was on the screen, not a pad
 static std::atomic<uint32_t> s_touchButtons;       // 1 << pads::Button
 static std::atomic<uint64_t> s_touchSticks;        // lx, ly, rx, ry, 16 bits each from the lowest
 extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeTouch(JNIEnv *, jclass, jint buttons, jint lx, jint ly, jint rx, jint ry) {
@@ -25,7 +21,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeTouch(JNI
 	s_touchSticks = (uint64_t)(uint16_t)lx | (uint64_t)(uint16_t)ly << 16 | (uint64_t)(uint16_t)rx << 32 | (uint64_t)(uint16_t)ry << 48;
 	s_touched = true;
 }
-// And a finger that is on no button moved down by so much of the screen's height, in millionths
+// How far a finger on no button moved down, in millionths of the screen's height
 static std::atomic<int> s_touchDrag;
 extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeDrag(JNIEnv *, jclass, jfloat down) { s_touchDrag += (int)(down * 1e6f); }
 static bool s_dragOnly;
@@ -39,14 +35,14 @@ namespace pads {
 
 namespace {
 
-SDL_Gamepad * s_pads[4];     // the pad of each of the game's four ports, or none
-WORD s_left[4], s_right[4];  // its two motors as they were last set
-Uint64 s_rumbled[4];         // and when SDL was last told of them, in milliseconds
+SDL_Gamepad * s_pads[4];     // by port, null if none
+WORD s_left[4], s_right[4];  // the motors as last set
+Uint64 s_rumbled[4];         // when SDL was last told, in milliseconds
 bool s_started;
 
-// A pad SDL has no mapping for has the buttons in the order most have them: 1 to 4 the face (A B X Y), the bumpers,
-// the triggers, back, start, the stick clicks; the first two axes the left stick, the right one the two after them, or
-// after a trigger's where there are five and more. (Not a wheel, a flight stick or a throttle.)
+// Gives a pad SDL doesn't know the usual layout: buttons A B X Y, bumpers, triggers, back, start, stick clicks. The
+// left stick is the first two axes, the right one the next two, or the two after a trigger's if there are five or
+// more. Skips wheels, flight sticks and throttles.
 void MapUnknown(SDL_JoystickID id) {
 	static SDL_JoystickID seen[16];
 	static int next;
@@ -68,14 +64,13 @@ void MapUnknown(SDL_JoystickID id) {
 		if (axes >= 4) map += axes >= 5 ? "rightx:a3,righty:a4," : "rightx:a2,righty:a3,";
 		if (hats) map += "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,";
 		const char * name = SDL_GetJoystickName(stick);
-		HostLog("pads: %s has no mapping of SDL's (%d axes, %d buttons, %d hats): the usual one", name ? name : "a joystick", axes, buttons, hats);
+		HostLog("pads: SDL has no mapping for %s (%d axes, %d buttons, %d hats), using the default", name ? name : "a joystick", axes, buttons, hats);
 		if (SDL_AddGamepadMapping(map.c_str()) < 0) HostLog("pads: %s", SDL_GetError());
 	}
 	SDL_CloseJoystick(stick);
 }
 
-// The ports: a pad keeps the port it has for as long as it is plugged in, and one that arrives takes the first port
-// that is free, the first to arrive first.
+// A pad keeps its port while it's plugged in, and a new one takes the first free port
 void Scan() {
 	for (int port = 0; port < 4; port++) {
 		if (s_pads[port] && !SDL_GamepadConnected(s_pads[port])) {
@@ -112,16 +107,15 @@ void Scan() {
 	SDL_free(ids);
 }
 
-// SDL plays a rumble for a time, a minute and some at most; the Xbox's motors turn until they are told to stop
+// SDL stops a rumble after about a minute, but the Xbox's motors run until told to stop
 void Rumbling(int port) {
 	bool on = s_left[port] || s_right[port];
 	SDL_RumbleGamepad(s_pads[port], s_left[port], s_right[port], on ? 60000 : 0);
 	s_rumbled[port] = SDL_GetTicks();
 }
 
-// The pads as they are now, read from the system once a millisecond at most (SDL's events have them once a frame,
-// and the game reads them every tick); the ports are looked over every second and a half, and a rumble that goes on
-// is told again every half minute.
+// Reads the pads at most once a millisecond, since the game reads them every tick but SDL's events only come once a
+// frame. Looks for new pads every second and a half, and repeats a rumble every half minute.
 void Refresh() {
 	static Uint64 updated, scanned;
 	Uint64 now = SDL_GetTicks();
@@ -138,18 +132,18 @@ void Refresh() {
 
 }  // namespace
 
-// On Windows XInput is loaded before main, while the process has one thread: xinput1_4's DllMain waits on a thread of its
-// own, and loaded later (by SDL, for the pads) from a game thread it can deadlock on the loader lock with the others.
+// On Windows, loads XInput before main, while there's only one thread. xinput1_4's DllMain waits on a thread it
+// starts, so loading it later (through SDL) can deadlock on the loader lock.
 void Load() {
 	sys::Start();
-	SDL_SetMainReady();   // (this thread is the main one, and main this program's own, not SDL's)
+	SDL_SetMainReady();   // main is ours, not SDL's
 }
 
 void Start() {
 	static bool tried;
 	if (s_started || tried) return;
 	tried = true;
-	// a pad is read whether or not the window has the keyboard, as on Windows
+	// read pads even without the keyboard focus, as on Windows
 	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 	if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
 		HostLog("pads: SDL has none (%s)", SDL_GetError());
@@ -174,7 +168,7 @@ static State ReadPad(int port) {
 	s.connected = true;
 	for (auto & m : map)
 		if (SDL_GetGamepadButton(pad, m.from)) s.buttons |= 1 << m.button;
-	// a trigger is 0 to 32767 to SDL, and 0 to 255 here
+	// SDL's triggers are 0 to 32767, ours 0 to 255
 	auto trigger = [&](SDL_GamepadAxis axis) {
 		int v = SDL_GetGamepadAxis(pad, axis);
 		return (uint8_t)(v <= 0 ? 0 : v * 255 / 32767);
@@ -183,7 +177,7 @@ static State ReadPad(int port) {
 	s.rt = trigger(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
 	if (s.lt > 85) s.buttons |= 1 << LT;
 	if (s.rt > 85) s.buttons |= 1 << RT;
-	// a stick is XInput's numbers but for its second axis, which is down to SDL
+	// SDL's y axis points down, XInput's up
 	auto up = [&](SDL_GamepadAxis axis) {
 		int v = -SDL_GetGamepadAxis(pad, axis);
 		return (short)(v > 32767 ? 32767 : v);
@@ -207,7 +201,7 @@ State Read(int port) {
 		s.buttons |= (uint16_t)buttons;
 		if (buttons & 1 << LT) s.lt = 255;
 		if (buttons & 1 << RT) s.rt = 255;
-		// (a stick the finger is on, else the pad's)
+		// the touch stick while it's used, else the pad's
 		if (sticks & 0xFFFFFFFF) s.lx = (short)sticks, s.ly = (short)(sticks >> 16);
 		if (sticks >> 32) s.rx = (short)(sticks >> 32), s.ry = (short)(sticks >> 48);
 	}
@@ -230,7 +224,7 @@ int PlayStation(int port) {
 	if (test) return atoi(test);
 #endif
 #ifdef __ANDROID__
-	if (port == 0 && s_touchLast) return 0;   // (the buttons on the screen are the Xbox's)
+	if (port == 0 && s_touchLast) return 0;   // the touch buttons are the Xbox's
 #endif
 	if (port < 0 || port > 3 || !s_started || !s_pads[port]) return 0;
 	switch (SDL_GetGamepadType(s_pads[port])) {

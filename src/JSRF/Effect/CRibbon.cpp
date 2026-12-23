@@ -1,28 +1,23 @@
-/* JSRF Decompilation: JSRF/Effect/CRibbon.cpp
-Object 0x000F37B0-0x000F3E5D: the action CRibbon (vtable 0x001CF058, 16
-slots; 0x11F0 bytes), a ribbon that follows the points a state machine adds
-to it and fades out when it is no longer fed.
-
-*/
+/* A ribbon through the points added to it (AddPoint). It fades out when it stops getting them. */
 
 #include "CRibbon.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The collider sphere of the bodies
 // Address: 0x0021B218
+// Collider sphere of the bodies
 static ColliderSpherePart g_ribbonBodyPart = { { 0.0f, 2.0f, 0.0f, 2.0f }, { 0.0f, 0.0f, 0.0f }, 9, 0xD };
 // Address: 0x0021B23C
 static ColliderSphere g_ribbonBody = { &g_ribbonBodyPart, 1, { 0.0f, 2.0f, 0.0f, 2.0f } };
 
-// What the ribbon reads of the file FileGet(eFILETYPE_ENEMY, 0xD, 0, 0) returns
+// The parts of FileGet(eFILETYPE_ENEMY, 0xD, 0, 0) the ribbon uses
 struct RibbonFile {
 	Progress * *   models;       // 0x00
 	UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;
 	AnimationTable * animation;    // 0x18
 };
-// The file is a PeopleRecord of FileManager (getEnemy) seen through this structure, member for member
+// Must match PeopleRecord of FileManager (getEnemy) member for member
 #include <stddef.h>
 #include "../Files/FileManager.hpp"
 static_assert(offsetof(RibbonFile, models) == offsetof(PeopleRecord, models), "RibbonFile::models");
@@ -34,7 +29,6 @@ static_assert(offsetof(RibbonFile, textureCount) == offsetof(PeopleRecord, textu
 static_assert(offsetof(RibbonFile, animation) == offsetof(PeopleRecord, animations), "RibbonFile::animation");
 
 // Address: 0x000F37B0
-// Status: matching
 CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * firstPoint)
 	: CActBase(lpParent, ActID, Flags) {
 	RibbonFile * file = (RibbonFile *)FileGet(eFILETYPE_ENEMY, 0xD, 0, 0);
@@ -58,7 +52,6 @@ CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * 
 }
 
 // Address: 0x000F38B0
-// Status: matching
 CRibbon::~CRibbon() {
 	for (int i = 0; i < 75; i++) {
 		if (this->bodies[i].collider != NULL) {
@@ -68,13 +61,10 @@ CRibbon::~CRibbon() {
 }
 
 // Address: 0x000F3920
-// Status: matching
-// Both arrays are indexed, with a second counter for the bodies: the pointer to the collider member
-// and the zero-free code come from VC7's strength reduction of that.
 void CRibbon::Exec0Default() {
 	TICK_EVERY(this);
-	// Bit 0 says no point came since the last frame's tick (AddPoint clears it, whatever tick its caller runs on):
-	// it is set and looked at once a frame, so a ribbon fed once a frame does not start to fade between two points.
+	// Bit 0 means no point has come since the last frame (AddPoint clears it). Set and test it once a frame, or a
+	// ribbon fed once a frame would start to fade between two points.
 	UINT flags = this->flags;
 	if (flags & 2) {
 		this->scale = this->scale - 0.008333334f * g_step;
@@ -102,9 +92,6 @@ void CRibbon::Exec0Default() {
 }
 
 // Address: 0x000F3A20
-// Status: matching
-// The points are indexed. The frame is a local float that each segment advances: its address is taken,
-// which is what puts it in the dead slot of phase and keeps its store early.
 void CRibbon::DrawListDefault(unsigned phase) {
 	if (this->count >= 2) {
 		switch (phase) {
@@ -142,8 +129,7 @@ void CRibbon::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000F3BB0
-// Status: matching
-// The same as DrawListDefault, and the animation also advances.
+// As DrawListDefault, but it also advances the animation
 void CRibbon::DrawListFreezeCam(unsigned phase) {
 	if (this->count >= 2) {
 		switch (phase) {
@@ -181,13 +167,11 @@ void CRibbon::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CRibbon::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000F3D60
-// Status: matching
 void CRibbon::AddPoint(D3DVECTOR * point) {
 	if (this->count < 150) {
 		this->points[this->count] = *point;
@@ -197,7 +181,6 @@ void CRibbon::AddPoint(D3DVECTOR * point) {
 }
 
 // Address: 0x000F3DA0
-// Status: matching
 int __cdecl CreateRibbon(D3DVECTOR * point) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
@@ -207,9 +190,4 @@ int __cdecl CreateRibbon(D3DVECTOR * point) {
 	}
 	return -1;
 }
-
-// Address: 0x000F3E40
-// Status: matching
-// CRibbon::`scalar_deleting_destructor', generated with the vtable.
-
 

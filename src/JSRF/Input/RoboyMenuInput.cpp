@@ -1,12 +1,4 @@
-/* JSRF Decompilation: JSRF/Input/RoboyMenuInput.cpp
-Object 0x00074D60-0x000776EF: CRoboyMenuFull, the full
-garage menu, and the global resetHighScores.
-
-The code at
-0x000776F0-0x0007820D belongs to CPauseScreen (0x000776F0 is slot 1 of
-its vtable 0x001CCD18, the helpers after it work on its fields and are called
-by its constructor), so it is in PauseScreen.cpp. See that file.
-*/
+/* The full garage menu (CRoboyMenuFull), and resetHighScores */
 
 #include <string.h>
 #include "../Menu/RoboyMenuFull.hpp"
@@ -19,12 +11,11 @@ extern "C" void HostCycleResolution(int direction);
 extern "C" void HostToggleFullscreen();
 
 // Address: 0x00075DE0
-// Status: matching
-// port: the settings menu of the pause screen, the title and the garage (Menu/PauseSettings.cpp)
+// the settings menu shared by the pause screen, the title and the garage (Menu/PauseSettings.cpp)
 void PauseSettingsShow();
 BOOL PauseSettingsInput();
 BOOL PauseSettingsOpen();
-static BOOL s_saveSettings;   // the settings opened from Save, Settings: over page 1, which is hidden meanwhile
+static BOOL s_saveSettings;   // settings opened from the Save page (1), which is hidden meanwhile
 
 void CreateFullRoboyMenu(void * unused, DWORD inGarage) {
 	if (inGarage == 0) {
@@ -50,9 +41,8 @@ void OpenTitleSettingsShortcut() {
 	menu->SetState(3);
 	setStartButtonStatesToZero();
 	s_titleSettingsSkipInput = TRUE;
-	// The title screen and this action can both run in the frame that opens
-	// Settings. Consume the confirm edge so it cannot immediately save and
-	// close the new page before it is drawn.
+	// The title screen can run in the same frame. Drop its confirm press, or it would save and close the page at
+	// once.
 	for (UINT i = 0; i < 4; i++) {
 		g_inputs[i].pressedButtonMask = 0;
 	}
@@ -71,9 +61,7 @@ BOOL ConsumeTitleSettingsOpenInput() {
 }
 
 // Address: 0x00075E90
-// Status: matching
-// Select (A or start): acts on the selected item of the current page and
-// plays the select sound.
+// A or start
 void CRoboyMenuFull::SelectItem() {
 	SXboxSaveInfoHeader headers[9];
 	switch (this->page) {
@@ -174,7 +162,7 @@ void CRoboyMenuFull::SelectItem() {
 	case 1:
 		switch (this->pages[1].selection) {
 		case 0:
-			// port: nothing is saved in the online world (Input/PauseScreenInput.cpp)
+			// nothing is saved in the online world (Input/PauseScreenInput.cpp)
 			if (HostNetState() == 3) {
 				playSound(eSFXFILE_SYS, 2, NULL);
 				break;
@@ -190,9 +178,7 @@ void CRoboyMenuFull::SelectItem() {
 			this->pages[this->page].selection = 0;
 			break;
 		case 1:
-			// port: Settings opens the settings menu of the pause screen and the title (Menu/PauseSettings.cpp)
-			// here, over the Save page, where the original left the garage for a menu of its own (a load, then
-			// its Options page)
+			// Open the shared settings menu over the Save page instead of leaving the garage for the Options page
 			this->SetPageChild(1, FALSE);
 			PauseSettingsShow();
 			s_saveSettings = TRUE;
@@ -267,9 +253,7 @@ void CRoboyMenuFull::SelectItem() {
 }
 
 // Address: 0x00076660
-// Status: matching
-// Back (B or back): returns to the parent page, or leaves the menu from page
-// 0; plays the back sound.
+// B or back: to the parent page, or out of the menu from page 0
 void CRoboyMenuFull::GoBack() {
 	int parent;
 	switch (this->page) {
@@ -303,7 +287,7 @@ void CRoboyMenuFull::GoBack() {
 		return;
 	case 13:
 		g_SaveData.SetVolumeSettings(this->musicVolume, this->effectVolume);
-		// port: backing out leaves the shuffle as it was saved, as it does the volumes
+		// backing out restores the saved shuffle, like the volumes
 		this->items[13][3].value = g_SaveData.GetMusicShuffle();
 		if (s_titleSettingsShortcut) {
 			this->SetPageChild(this->page, FALSE);
@@ -329,8 +313,7 @@ void CRoboyMenuFull::GoBack() {
 }
 
 // Address: 0x00076850
-// Status: matching
-// Cursor up: previous item (wrapping), skipping disabled items on pages 8-11.
+// Previous item, wrapping. Skips disabled items on pages 8 to 11.
 void CRoboyMenuFull::CursorUp() {
 	switch (this->page) {
 	case 13:
@@ -372,8 +355,7 @@ void CRoboyMenuFull::CursorUp() {
 }
 
 // Address: 0x000769F0
-// Status: matching
-// Cursor down: next item (wrapping), skipping disabled items on pages 8-11.
+// Next item, wrapping. Skips disabled items on pages 8 to 11.
 void CRoboyMenuFull::CursorDown() {
 	switch (this->page) {
 	case 13:
@@ -415,10 +397,7 @@ void CRoboyMenuFull::CursorDown() {
 }
 
 // Address: 0x00076BA0
-// Status: matching
-// Cursor left: previous item on pages 0, 1, 3 and 6; on page 13 turns the
-// selected setting down (rumble wraps and rumbles once when switched on,
-// the volumes step by 0.05 down to 0).
+// Previous item on pages 0, 1, 3 and 6. On page 13 turns the setting down (rumble wraps, volumes step by 0.05).
 void CRoboyMenuFull::CursorLeft() {
 	float volume;
 	switch (this->page) {
@@ -495,9 +474,7 @@ void CRoboyMenuFull::CursorLeft() {
 }
 
 // Address: 0x00076DC0
-// Status: matching
-// Cursor right: next item on pages 0, 1, 3 and 6; on page 13 turns the
-// selected setting up (volumes up to 1).
+// Next item on pages 0, 1, 3 and 6. On page 13 turns the setting up.
 void CRoboyMenuFull::CursorRight() {
 	float volume;
 	switch (this->page) {
@@ -574,17 +551,13 @@ void CRoboyMenuFull::CursorRight() {
 }
 
 // Address: 0x00077000
-// Status: matching
-// Reads the active controller: A/start select, B/back go back, the d-pad and
-// the left stick move the cursor. A held direction repeats after a delay that
-// shortens from 15 frames down to 10; a stick direction moves once at once.
+// A held direction repeats after 15 frames, then faster, down to 10
 void CRoboyMenuFull::PollController() {
 	if (!this->inputEnabled) {
 		return;
 	}
-	// port: the Options page (13), however it is reached, is the settings menu of the pause screen and the title
-	// (Menu/PauseSettings.cpp), drawn in its place (RoboyMenuFull.cpp); closed, the page is left as its confirm leaves
-	// it, with what the settings hold (backing out would put the volumes back as they were)
+	// The Options page (13) shows the shared settings menu instead (Menu/PauseSettings.cpp). Closing it confirms the
+	// page, since backing out would restore the old volumes.
 	if (s_saveSettings) {
 		PauseSettingsInput();
 		if (!PauseSettingsOpen()) {
@@ -614,7 +587,7 @@ void CRoboyMenuFull::PollController() {
 		}
 		return;
 	}
-	// port: what a test's script steps on (host/script.cpp)
+	// for test scripts (host/script.cpp)
 	HostScreen("garage page=%d item=%d", this->page, this->pages[this->page].selection);
 	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
 		this->SelectItem();
@@ -778,11 +751,7 @@ void CRoboyMenuFull::PollController() {
 }
 
 // Address: 0x00077400
-// Status: matching
-// Fills the high score tables of the four test runs with the default scores:
-// four from the per-stage target tables and a fixed fifth, by five
-// characters. m_dwMinute is never written (the original leaves it
-// uninitialized).
+// Fills the test run high scores with the defaults. m_dwMinute stays uninitialized, as in the original.
 void resetHighScores() {
 	ePLAYERCHARID characters[5] = {
 		ePLAYERCHARID_BEAT, ePLAYERCHARID_CORN, ePLAYERCHARID_GUM, ePLAYERCHARID_COMBO, ePLAYERCHARID_YOYO

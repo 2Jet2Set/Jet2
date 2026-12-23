@@ -1,13 +1,11 @@
-// The runtime the game was built against: its exception base class, the string's throwers, and a heap that aligns to
-// sixteen bytes as the Xbox's does, which the SSE code counts on.
+// The game's heap. Blocks are 16-byte aligned, as on the Xbox, because the SSE code relies on it.
 #include <malloc.h>
 #include <string.h>
 #include <stdio.h>
 #include "host.h"
 
-// A program's malloc would be every library's too, the graphics driver's among them, and all of it would be among the
-// game's blocks. The link gives these four names to the program's own objects only (build.py:
-// --wrap), and a block that is not the game's (posix/memory.cpp) is the C library's, allocated by a library and freed here.
+// build.py's --wrap renames these four for our own objects only, so libraries (the graphics driver) keep the C
+// library's. A block that isn't ours (posix/memory.cpp) goes back to the C library.
 #include <windows.h>
 #include "p32.h"
 #include "posix/sys.h"
@@ -21,13 +19,12 @@ void * __real_realloc(void * p, size_t bytes);
 }
 static bool Foreign(void * p) { return !HostOwns(p); }
 
-// The heap of everything the game may be handed is above 4 GB (host/posix/memory.cpp).
+// Above 4 GB (host/posix/memory.cpp)
 extern "C" void * HostLowHeapAlloc(size_t bytes, void ** heap);
 
-// In front of every block: what HeapAlloc returned, the size asked for and a mark of ours; for a block of the game's
-// heap, who asked for it and its place in the table of them (below).
+// Sits in front of every block. maker is the caller's address, place the block's index in s_blocks.
 struct Header {
-	void * heap;   // the heap raw is of
+	void * heap;
 	void * raw;
 	size_t bytes;
 	unsigned mark;
@@ -36,16 +33,16 @@ struct Header {
 };
 constexpr unsigned MARK = 0x31366C41;
 
-// JSRF_GUARD=1, to find a write past the end of a block: every block has pages of its own and ends against one that
-// nothing may touch, so the write that runs off its end faults where it is made. Slow, and each block takes 64 KB.
+// JSRF_GUARD=1: each block ends against an inaccessible page, so a write past its end faults on the spot. Slow, and
+// each block takes 64 KB.
 constexpr unsigned MARK_GUARD = 0x47366C41;
 static bool Guarding() {
 	static const bool on = getenv("JSRF_GUARD") && atoi(getenv("JSRF_GUARD"));
 	return on;
 }
 static void * GuardAlloc(size_t bytes) {
-	constexpr size_t PAGE = 16384, FRONT = (sizeof(Header) + 15) & ~(size_t)15;   // (Apple's pages are of 16 KB)
-	size_t body = (bytes + 15) & ~(size_t)15;   // the game's blocks are 16-aligned: a run past by less than the rounding is missed
+	constexpr size_t PAGE = 16384, FRONT = (sizeof(Header) + 15) & ~(size_t)15;   // Apple's pages are 16 KB
+	size_t body = (bytes + 15) & ~(size_t)15;   // 16-aligned, so overruns smaller than the padding are missed
 	size_t span = (FRONT + body + PAGE - 1) & ~(PAGE - 1);
 	char * raw = (char *)VirtualAlloc(nullptr, span + PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 	DWORD old;
@@ -55,17 +52,15 @@ static void * GuardAlloc(size_t bytes) {
 	return p;
 }
 
-// A write past the end of a block, named. Every block of the game's heap ends with TAIL, eight bytes that nothing
-// writes, and is kept in a table with the address that asked for it. A block freed with its TAIL changed is logged
-// then, and a crash's report and F12's (host/log.cpp's Recorder) look at every block there is: the one written past
-// its end is the culprit of a crash that is somewhere else, in whatever lay behind it, and the log has its size and
-// its maker (an offset into the program, which the build's map names: tools/symbolize.py).
+// Overrun detection. Every block of the game's heap ends with TAIL. It's checked when the block is freed, and for all
+// blocks in crash and F12 reports (Recorder in host/log.cpp). The log gives the block's size and its maker as a
+// program offset (see tools/symbolize.py).
 #define CALLER __builtin_return_address(0)
 static void Lock(volatile long * lock) { while (__sync_lock_test_and_set(lock, 1)) {} }
 static void Unlock(volatile long * lock) { __sync_lock_release(lock); }
 static const unsigned char TAIL[8] = { 0x4A, 0x65, 0x74, 0x32, 0xE7, 0x1D, 0xB1, 0x0C };
-constexpr unsigned PLACES = 1u << 20;   // more blocks than these at once are not in the table, and not looked at
-static void * s_blocks[PLACES];         // a block, or (a number below PLACES) the next free place; place 0 is none
+constexpr unsigned PLACES = 1u << 20;   // blocks beyond this many aren't tracked
+static void * s_blocks[PLACES];         // a block, or the next free place if below PLACES. Place 0 is unused.
 static unsigned s_freePlace, s_usedPlaces = 1;
 static volatile long s_blocksLock;
 
@@ -98,9 +93,7 @@ static void Overrun(char * line, size_t size, const void * p, const Header * hea
 	         (unsigned long long)((char *)header->maker - sys::image), end[0], end[1], end[2], end[3], end[4], end[5], end[6], end[7]);
 }
 
-// Every block of the game's heap, looked at: a line for each written past its end or with its header written over
-// (by what is in front of it), the first sixteen of them, and the count. Without the lock: this is a crash's report
-// too, and the thread that crashed may hold it.
+// Logs the first 16 overwritten blocks and the totals. Takes no lock, since a crashed thread may hold it.
 extern "C" void HostHeapCheck(void (*put)(const char * line)) {
 	char line[200];
 	unsigned blocks = 0, broken = 0;
@@ -112,7 +105,7 @@ extern "C" void HostHeapCheck(void (*put)(const char * line)) {
 		blocks++;
 		if (header->mark != MARK || header->place != place) {
 			if (broken++ < 16) {
-				snprintf(line, sizeof line, "memory: the block at %p has its header written over (by what is in front of it)", p);
+				snprintf(line, sizeof line, "memory: the block at %p has an overwritten header (by the block before it)", p);
 				put(line);
 			}
 			continue;
@@ -128,7 +121,7 @@ extern "C" void HostHeapCheck(void (*put)(const char * line)) {
 	put(line);
 }
 
-// src/JSRF/Files/WideFiles.cpp: frees what the data-file loaders built from the block [block, block + size)
+// src/JSRF/Files/WideFiles.cpp: frees what the loaders built from [block, block + size)
 void WideBlockFreed(void * block, size_t size);
 
 extern "C" {
@@ -194,7 +187,7 @@ void * __cdecl realloc(void * p, size_t bytes) {
 	return q;
 }
 
-size_t __cdecl _msize(void * p) { return p ? ((Header *)p - 1)->bytes : 0; }   // either kind
+size_t __cdecl _msize(void * p) { return p ? ((Header *)p - 1)->bytes : 0; }
 
 }
 

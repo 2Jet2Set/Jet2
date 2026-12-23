@@ -1,7 +1,6 @@
-// Windows' numbers of the keys and SDL's, both ways: for the game's window (host/sdlwindow.cpp) and the launcher's
-// (launch/launcher.cpp), which write and read the same numbers in jsrf.ini. A letter or a digit is the key that types
-// it on the keyboard's layout, as on Windows (where the layout has no such key, the one in its place on an American
-// keyboard); every other key is the one in its place.
+// Windows and SDL key codes, for the game's window (host/sdlwindow.cpp) and the launcher (launch/launcher.cpp).
+// jsrf.ini has the Windows codes. Letters and digits follow the keyboard layout, or the US position if it lacks them.
+// All other keys go by position.
 #pragma once
 #include <SDL3/SDL.h>
 #include <windows.h>
@@ -33,17 +32,15 @@ static const struct { int key; SDL_Scancode scan; } s_keys[] = {
 	{ VK_OEM_2, SDL_SCANCODE_SLASH }, { VK_OEM_3, SDL_SCANCODE_GRAVE }, { VK_OEM_4, SDL_SCANCODE_LEFTBRACKET },
 	{ VK_OEM_5, SDL_SCANCODE_BACKSLASH }, { VK_OEM_6, SDL_SCANCODE_RIGHTBRACKET }, { VK_OEM_7, SDL_SCANCODE_APOSTROPHE },
 	{ VK_OEM_102, SDL_SCANCODE_NONUSBACKSLASH },
-	{ VK_ESCAPE, SDL_SCANCODE_AC_BACK } };   // (Android's Back)
+	{ VK_ESCAPE, SDL_SCANCODE_AC_BACK } };   // Android's Back
 
 static bool LetterOrDigit(int key) { return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9'); }
 
-// Where a letter's or a digit's key is on an American keyboard
 static SDL_Scancode PlaceOf(int key) {
 	if (key >= 'A') return (SDL_Scancode)(SDL_SCANCODE_A + (key - 'A'));
 	return key == '0' ? SDL_SCANCODE_0 : (SDL_Scancode)(SDL_SCANCODE_1 + (key - '1'));
 }
 
-// SDL's key of one of Windows', or none
 static SDL_Scancode ScancodeOf(int key) {
 	if (LetterOrDigit(key)) {
 		SDL_Scancode scan = SDL_GetScancodeFromKey((SDL_Keycode)(key >= 'A' ? key + 32 : key), nullptr);
@@ -54,8 +51,7 @@ static SDL_Scancode ScancodeOf(int key) {
 	return SDL_SCANCODE_UNKNOWN;
 }
 
-// Windows' key of a key pressed, or 0: Shift, Ctrl and Alt are one key each whichever side's it is, as a window on
-// Windows is told
+// Windows code of a pressed key, or 0. Left and right Shift, Ctrl and Alt share a code, as on Windows.
 static int KeyOf(const SDL_KeyboardEvent & event) {
 	if (event.key >= 'a' && event.key <= 'z') return (int)event.key - 32;
 	if (event.key >= '0' && event.key <= '9') return (int)event.key;

@@ -1,21 +1,11 @@
-/* JSRF Decompilation: JSRF/Player/PlayerLandState.cpp
-CPlayer methods 0x00090640-0x000947E0.
-*/
+/* The player's wall rides, halfpipe air, hits, respawns and contact dispatch */
 
 #include "PlayerLandState.hpp"
 #include "PlayerTick.hpp"
 
-// Moves the player one step (speedForwards along its heading) and resolves
-// the contacts of the five body points; on a contact *out gets the
-// heading to take. Same shape as MoveStep / MoveAirborne for a wall
-// ride: the stage is probed along the side (+-radius, a float at
-// PlayerStats 0x134 of the move block) first. The result is 3 when the
-// points find no contact.
-// The probe of the side the wall is on sets wall when it hits, and the
-// contact path runs behind both; a result of 3 skips the heading and the
-// airborne move.
 // Address: 0x00090640
-// Status: matching
+// One wall ride step: probes the stage on the wall's side (wallProbe[0] away) and resolves the contacts of the five
+// body points. On a contact *out gets the heading to take. Returns 3 if the points find no contact.
 int CPlayer::MoveWallRide(int * out) {
 	int result = 0;
 	D3DVECTOR pos;
@@ -30,7 +20,7 @@ int CPlayer::MoveWallRide(int * out) {
 	D3DVECTOR moved[5];
 	D3DVECTOR body;
 	CollisionContact contacts[20];
-	// the speed and the move of the ground under the player are a frame's: this step takes its share
+	// the ground's move is per 60 Hz frame, so take this tick's share
 	D3DVECTOR carried = this->triangleMove;
 	carried.x *= g_playerStep;
 	carried.y *= g_playerStep;
@@ -153,15 +143,10 @@ int CPlayer::MoveWallRide(int * out) {
 }
 
 // Address: 0x00090CA0
-// Status: matching
-// Airborne/ground variant of MoveWallRide that also keeps the step on the ground (wallQueryOn set: MoveAlongWall
-// gives the ground point below) and tests the move against the rails and walls (FindRail, FindWall,
-// HitStageDefault). The original calls FindWall with pos before pos is assigned (an uninitialized read); that is
-// retained. Each of the two arms that start the step goes on to turn the step into the next position itself: the
-// compiler merges the two tails, and a merged tail has its independent instructions in the reverse of the order
-// they were written in. `ground` is also the push-out vector of PushOut (one slot in the original).
+// One step in the halfpipe's air, tested against rails and walls. With wallQueryOn it follows the wall
+// (MoveAlongWall). Returns 2 on a rail.
 int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
-	D3DVECTOR pos = this->bodyPoint5;   // port: FindWall reads it before it is made; here, where it was the last time
+	D3DVECTOR pos = this->bodyPoint5;   // FindWall reads pos before it is set, so start from the last position
 	int result = 0;
 	D3DVECTOR ground;
 	D3DVECTOR next;
@@ -171,7 +156,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 	D3DVECTOR moved[5];
 	CollisionContact contacts[20];
 	D3DVECTOR carried;
-	// the fall's correction for this move (PlayerFallAdd), left by UpdateAirTricks
+	// this move's fall correction from UpdateAirTricks (PlayerFallAdd)
 	float fallAdd = PlayerTickOf(this)->fallAdd;
 	PlayerTickOf(this)->fallAdd = 0.0f;
 	if (this->wallQueryOn != 0) {
@@ -195,7 +180,7 @@ int CPlayer::MovePipeAir(int * heading, int railMode_MAYBE) {
 		}
 		this->wallQueryOn = 0;
 	}
-	// the speeds and the move of the ground left behind are a frame's: this step takes its share
+	// the speeds and the move of the ground left behind are per 60 Hz frame, so take this tick's share
 	carried = this->triangleOffset;
 	carried.x *= g_playerStep;
 	carried.y *= g_playerStep;
@@ -300,12 +285,10 @@ moved:
 	return result;
 }
 
-// Check contacts in priority order. The contact-state switches preserve the
-// original byte promotion and its separate handling of states 0, 1 and 2.
+// Checks the contacts in priority order (g_contactTypeOrder)
 
 // Address: 0x00091380
-// Status: matching
-BOOL NetItemRammed(CPlayer * player);   // port: Mission/NetItems.cpp
+BOOL NetItemRammed(CPlayer * player);   // Mission/NetItems.cpp
 int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	if (MoveStateInSomeRange()) {
 		return 0;
@@ -315,7 +298,7 @@ int CPlayer::FindPriorityContact(int * animation, int * speed) {
 	}
 	this->contactController = -1;
 	this->contactTeam = -1;
-	if (NetItemRammed(this)) {   // port: an online player's boost dash, told by their game (Mission/NetItems.cpp)
+	if (NetItemRammed(this)) {   // an online player's boost dash, reported by their game
 		*animation = 0;
 		*(float *)P64(speed) = 1.6203704f;
 		return 10;
@@ -390,7 +373,6 @@ int CPlayer::FindPriorityContact(int * animation, int * speed) {
 }
 
 // Address: 0x00091580
-// Status: matching
 void CPlayer::UpdateLightHit() {
 	int first;
 	int second;
@@ -408,31 +390,26 @@ void CPlayer::UpdateLightHit() {
 }
 
 // Address: 0x00091600
-// Status: matching
 void CPlayer::GroundTurn0(int direction) {
 	(this->*g_groundTurn0Handlers[direction])();
 }
 
 // Address: 0x00091610
-// Status: matching
 void CPlayer::GroundTurn1(int direction) {
 	(this->*g_groundTurn1Handlers[direction])();
 }
 
 // Address: 0x00091620
-// Status: matching
 void CPlayer::GroundTurn2(int direction) {
 	(this->*g_groundTurn2Handlers[direction])();
 }
 
 // Address: 0x00091630
-// Status: matching
 void CPlayer::GroundTurn3(int direction) {
 	(this->*g_groundTurn3Handlers[direction])();
 }
 
 // Address: 0x00091640
-// Status: matching
 void CPlayer::GroundCoast() {
 	if (this->contactFlag_MAYBE) {
 		if (!this->tiredTimer) {
@@ -459,7 +436,6 @@ void CPlayer::GroundCoast() {
 }
 
 // Address: 0x00091720
-// Status: matching
 void CPlayer::GroundStop() {
 	if (this->contactFlag_MAYBE) {
 		if (!this->tiredTimer) {
@@ -487,7 +463,6 @@ void CPlayer::GroundStop() {
 }
 
 // Address: 0x00091810
-// Status: matching
 void CPlayer::UpdateQueryFrame() {
 	AddStageQuery();
 	SetupSphereQuery();
@@ -495,7 +470,6 @@ void CPlayer::UpdateQueryFrame() {
 }
 
 // Address: 0x00091830
-// Status: matching
 void CPlayer::UpdateAirborne() {
 	int first;
 	int second;
@@ -513,44 +487,38 @@ void CPlayer::UpdateAirborne() {
 }
 
 // Address: 0x000918B0
-// Status: matching
 void CPlayer::AirTurn0(int direction) {
 	(this->*g_airTurn0Handlers[direction])();
 }
 
 // Address: 0x000918C0
-// Status: matching
 void CPlayer::AirTurn1(int direction) {
 	(this->*g_airTurn1Handlers[direction])();
 }
 
 // Address: 0x000918D0
-// Status: matching
 void CPlayer::AirTurn2(int direction) {
 	(this->*g_airTurn2Handlers[direction])();
 }
 
 // Address: 0x000918E0
-// Status: matching
 void CPlayer::AirTurn3(int direction) {
 	(this->*g_airTurn3Handlers[direction])();
 }
 
 // Address: 0x000918F0
-// Status: matching
 void CPlayer::ApplyFallStep() {
 	this->someSpeed -= this->fallStep * g_playerStep;
 	float limit = -this->stats->fallLimit;
 	if (this->someSpeed < limit) {
 		this->someSpeed = limit;
 	} else {
-		// the speed changes after the move here: the next tick's move takes the correction
+		// the speed changes after the move here, so the next tick's move takes the correction
 		PlayerTickOf(this)->fallAdd = PlayerFallAdd(this->fallStep, 1.0f);
 	}
 }
 
 // Address: 0x00091930
-// Status: matching
 void CPlayer::EnterLightHit() {
 	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
 	this->movementState = 9;
@@ -558,11 +526,9 @@ void CPlayer::EnterLightHit() {
 	this->requestedAnimation = HasStateFlag100_MAYBE() ? 0x98 : 0x9B;
 }
 
-// The fall and the rise of the jump are triangular (see PlayerAirState:
-// SetJumpCurve is the same body): the speed changes by a step each frame and
-// the steps add up to the distance over n frames (1 + 2 + ... + n).
 // Address: 0x00091980
-// Status: matching
+// Same as SetJumpCurve: the speed changes by one step a frame, and the steps of the rise and of the fall (1 + 2 + ...
+// + n) add up to the distance
 void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 	UINT rise = 0;
 	for (UINT i = 0; i < riseFrames; i++) {
@@ -578,7 +544,6 @@ void CPlayer::SetJumpSteps(float distance, UINT riseFrames, UINT fallFrames) {
 }
 
 // Address: 0x00091A10
-// Status: matching
 void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 	UINT fall = 0;
 	for (UINT i = 0; i < fallFrames; i++) {
@@ -589,10 +554,6 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 }
 
 // Address: 0x00091A60
-// Status: matching
-// One leaf per combination of the contact sign and the sign of the speed,
-// written out: VC7 then computes the speed compare once and keeps a zero in
-// esi, where the ternary forms give setcc code.
 void CPlayer::SetPitchFromSlope() {
 	int contact = this->slopeAngle;
 	this->angleX = 0;
@@ -629,13 +590,11 @@ void CPlayer::SetPitchFromSlope() {
 }
 
 // Address: 0x00091AB0
-// Status: matching
 void CPlayer::UpdateTagFrame() {
 	PlaceBackTag();
 }
 
 // Address: 0x00091AC0
-// Status: matching
 void CPlayer::UpdateDrown() {
 	this->position.x += this->respawnStepX * g_playerStep;
 	this->position.y += this->respawnStepY * g_playerStep;
@@ -667,7 +626,6 @@ void CPlayer::UpdateDrown() {
 }
 
 // Address: 0x00091C00
-// Status: matching
 void CPlayer::WaitForNextState() {
 	if (g_playerFrame) {
 		FollowTagStamina();
@@ -679,7 +637,6 @@ void CPlayer::WaitForNextState() {
 }
 
 // Address: 0x00091C30
-// Status: matching
 void CPlayer::UpdatePitRespawn() {
 	this->position.x += this->respawnStepX * g_playerStep;
 	this->position.y += this->respawnStepY * g_playerStep;
@@ -711,7 +668,6 @@ void CPlayer::UpdatePitRespawn() {
 }
 
 // Address: 0x00091D70
-// Status: matching
 void CPlayer::UpdatePit() {
 	this->position.x += this->respawnStepX * g_playerStep;
 	this->position.y += this->respawnStepY * g_playerStep;
@@ -743,7 +699,6 @@ void CPlayer::UpdatePit() {
 }
 
 // Address: 0x00091EB0
-// Status: matching
 int CPlayer::ReverseLightHit() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
@@ -757,7 +712,6 @@ int CPlayer::ReverseLightHit() {
 }
 
 // Address: 0x00091F30
-// Status: matching
 int CPlayer::ReverseHitDamaged() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / this->params->reverseDecelDivisor_MAYBE;
@@ -772,7 +726,6 @@ int CPlayer::ReverseHitDamaged() {
 }
 
 // Address: 0x00091FC0
-// Status: matching
 int CPlayer::ReverseHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.3f;
 	this->cameraMode = 3;
@@ -788,7 +741,6 @@ int CPlayer::ReverseHeavyHit() {
 }
 
 // Address: 0x00092060
-// Status: matching
 int CPlayer::ReverseHalfHeavyHit() {
 	this->speedForwards = this->speedForwards * -0.5f;
 	this->cameraMode = 3;
@@ -804,7 +756,6 @@ int CPlayer::ReverseHalfHeavyHit() {
 }
 
 // Address: 0x00092100
-// Status: matching
 int CPlayer::StartBackwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
@@ -821,7 +772,6 @@ int CPlayer::StartBackwardJump() {
 }
 
 // Address: 0x000921A0
-// Status: matching
 int CPlayer::ReverseLightHitAnim95() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / this->params->decelDivisor;
@@ -834,7 +784,6 @@ int CPlayer::ReverseLightHitAnim95() {
 }
 
 // Address: 0x00092200
-// Status: matching
 int CPlayer::ReverseLightHitAnim91() {
 	this->cameraMode = 3;
 	this->deceleration = this->speedForwards / this->params->decelDivisor;
@@ -847,7 +796,6 @@ int CPlayer::ReverseLightHitAnim91() {
 }
 
 // Address: 0x00092260
-// Status: matching
 int CPlayer::StartForwardJump() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
@@ -864,7 +812,6 @@ int CPlayer::StartForwardJump() {
 }
 
 // Address: 0x00092300
-// Status: matching
 int CPlayer::LightHitBrakeAnim94() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
@@ -876,7 +823,6 @@ int CPlayer::LightHitBrakeAnim94() {
 }
 
 // Address: 0x00092350
-// Status: matching
 int CPlayer::LightHitBrakeAnim92() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / this->params->decelDivisor);
@@ -888,7 +834,6 @@ int CPlayer::LightHitBrakeAnim92() {
 }
 
 // Address: 0x000923A0
-// Status: matching
 int CPlayer::StartBackwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = -0.92592591f;
@@ -903,7 +848,6 @@ int CPlayer::StartBackwardJumpPlain_MAYBE() {
 }
 
 // Address: 0x00092410
-// Status: matching
 int CPlayer::FallSlowedAnim95() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
@@ -918,7 +862,6 @@ int CPlayer::FallSlowedAnim95() {
 }
 
 // Address: 0x00092490
-// Status: matching
 int CPlayer::StartForwardJumpPlain_MAYBE() {
 	this->cameraMode = 3;
 	this->speedForwards = 0.92592591f;
@@ -932,7 +875,6 @@ int CPlayer::StartForwardJumpPlain_MAYBE() {
 }
 
 // Address: 0x00092500
-// Status: matching
 int CPlayer::FallSlowedAnim99() {
 	this->speedForwards = this->speedForwards * 0.3f;
 	this->cameraMode = 3;
@@ -946,9 +888,7 @@ int CPlayer::FallSlowedAnim99() {
 	return 1;
 }
 
-// The player at 0x10DC: where the respawn puts it (position and angles)
 // Address: 0x00092580
-// Status: matching
 int CPlayer::Drown() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -976,7 +916,6 @@ int CPlayer::Drown() {
 }
 
 // Address: 0x00092690
-// Status: matching
 int CPlayer::EnterPitRespawn() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -995,7 +934,6 @@ int CPlayer::EnterPitRespawn() {
 }
 
 // Address: 0x00092750
-// Status: matching
 int CPlayer::PitFall() {
 	this->cameraMode = 11;
 	this->respawnTimer = 60;
@@ -1014,7 +952,6 @@ int CPlayer::PitFall() {
 }
 
 // Address: 0x00092810
-// Status: matching
 void CPlayer::dropBall() {
 	D3DVECTOR direction;
 	direction.x = 0.0f;
@@ -1027,7 +964,6 @@ void CPlayer::dropBall() {
 }
 
 // Address: 0x00092870
-// Status: matching
 void CPlayer::ThrowHeldBall() {
 	D3DVECTOR forward;
 	D3DVECTOR direction;
@@ -1047,7 +983,6 @@ void CPlayer::ThrowHeldBall() {
 }
 
 // Address: 0x00092910
-// Status: matching
 void CPlayer::PassBall(int controllerIndex, int team) {
 	if (controllerIndex != -1 && this->heldItem == 10) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(controllerIndex + 0xC));
@@ -1066,7 +1001,6 @@ void CPlayer::PassBall(int controllerIndex, int team) {
 }
 
 // Address: 0x000929A0
-// Status: matching
 void CPlayer::EnterHeavyHit() {
 	SetFallStep(this->stats->landDistance, this->stats->landFrames >> 1);
 	SetPitchFromSlope();
@@ -1076,7 +1010,6 @@ void CPlayer::EnterHeavyHit() {
 }
 
 // Address: 0x00092A00
-// Status: matching
 int CPlayer::DamageThrowsBall() {
 	this->cameraMode = 3;
 	this->deceleration = -(this->speedForwards / this->params->reverseDecelDivisor_MAYBE);
@@ -1090,16 +1023,10 @@ int CPlayer::DamageThrowsBall() {
 	return 1;
 }
 
-// The contact functions of the tables below and of PlayerDamage.cpp take the kind and the speed of the hit, and answer
-// whether the hit ended the state's update: what their handler answered. Jet2 has some as void (the Xbox's leave the
-// handler's answer in eax) and the tables' type with an int for the speed (the Xbox passes both on the stack); on x64 a
-// float and an int are passed in different registers, so the speed read was whatever the register held.
-// Damage dispatch by speed class: calls the handler of table row 0-8 chosen
-// by the current speed and the speed of the hit (thresholds 1.3888888 and
-// 0.6944444), for the kind. The store of invulnerableTimer is written once
-// after the chain, which VC7 copies into each arm (as the original has it).
 // Address: 0x00092A80
-// Status: matching
+// Calls the damage handler for kind from the table for the player's speed and the hit's. Returns whether the hit
+// ended the state's update. Contact functions must return int and take the speed as a float, like the tables' type:
+// x64 passes floats and ints in different registers.
 int CPlayer::DispatchDamage(int kind, float hitSpeed) {
 	int result;
 	if (this->speedForwards > 1.3888888f) {
@@ -1132,7 +1059,6 @@ int CPlayer::DispatchDamage(int kind, float hitSpeed) {
 }
 
 // Address: 0x00092C10
-// Status: matching
 int CPlayer::DispatchContact(int kind, float hitSpeed) {
 	int result;
 	if (this->speedForwards > 1.3888888f) {
@@ -1164,11 +1090,8 @@ int CPlayer::DispatchContact(int kind, float hitSpeed) {
 	return result;
 }
 
-// Preserve the selected handler result while refreshing the contact timer.
-// UpdateGrindState reads this result through g_grindContactMethods[1] to decide whether
-// to stop dispatching; all four original arms keep that result in eax.
 // Address: 0x00092DA0
-// Status: matching
+// The handler's result tells UpdateGrindState whether to stop dispatching (g_grindContactMethods[1])
 int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 	int result;
 	if (this->speedForwards > 1.3888888f) {
@@ -1190,7 +1113,6 @@ int CPlayer::DispatchContactResult(int kind, float hitSpeed) {
 }
 
 // Address: 0x00092E40
-// Status: matching
 int CPlayer::ResetBoost(int animation, float hitSpeed) {
 	this->boostTimer = 0;
 	this->speedForwards = this->params->speedLimit;
@@ -1198,7 +1120,6 @@ int CPlayer::ResetBoost(int animation, float hitSpeed) {
 }
 
 // Address: 0x00092E70
-// Status: matching
 int CPlayer::GrindTimedContact_MAYBE(int animation, float hitSpeed) {
 	int result;
 	result = (this->*g_grindTimedHandlers[animation])();
@@ -1207,21 +1128,18 @@ int CPlayer::GrindTimedContact_MAYBE(int animation, float hitSpeed) {
 }
 
 // Address: 0x00092E90
-// Status: matching
 int CPlayer::GunContact(int animation, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	return (this->*g_gunContactHandlers[animation])();
 }
 
 // Address: 0x00092EB0
-// Status: matching
 int CPlayer::AirGunContact(int animation, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	return (this->*g_airGunContactHandlers[animation])();
 }
 
 // Address: 0x00092ED0
-// Status: matching
 void CPlayer::EnterDrop() {
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
 		die(0x16);
@@ -1238,7 +1156,6 @@ void CPlayer::EnterDrop() {
 }
 
 // Address: 0x00092F60
-// Status: matching
 int CPlayer::ResetBoostToFlatSkate(int animation, float hitSpeed) {
 	this->boostTimer = 0;
 	this->speedForwards = this->stats->move[this->invincible].flatSkateSpeed;
@@ -1246,7 +1163,6 @@ int CPlayer::ResetBoostToFlatSkate(int animation, float hitSpeed) {
 }
 
 // Address: 0x00092F90
-// Status: matching
 int CPlayer::GroundTimedContact_MAYBE(int animation, float hitSpeed) {
 	int result;
 	this->cameraMode = CAMMODE_DEFAULT;
@@ -1256,7 +1172,6 @@ int CPlayer::GroundTimedContact_MAYBE(int animation, float hitSpeed) {
 }
 
 // Address: 0x00092FC0
-// Status: matching
 int CPlayer::AirTimedContact_MAYBE(int animation, float hitSpeed) {
 	int result;
 	this->cameraMode = CAMMODE_DEFAULT;
@@ -1512,8 +1427,7 @@ PlayerIntMethod g_airTimedHandlers[12] = { &CPlayer::TurnTiredBackJumpPlain, &CP
 PlayerIntMethod g_skateContactHandlersCopy_MAYBE[12] = { 0, (PlayerIntMethod)&CPlayer::DispatchDamage, (PlayerIntMethod)&CPlayer::SlowCopContact, (PlayerIntMethod)&CPlayer::SlowCopContact, (PlayerIntMethod)&CPlayer::MiscContact, (PlayerIntMethod)&CPlayer::FenceContact, (PlayerIntMethod)&CPlayer::ExplosionContact, (PlayerIntMethod)&CPlayer::damageFire, (PlayerIntMethod)&CPlayer::GunContact, (PlayerIntMethod)&CPlayer::ResetBoostToFlatSkate, (PlayerIntMethod)&CPlayer::GroundTimedContact_MAYBE, (PlayerIntMethod)&CPlayer::MiscContact };
 
 // Address: 0x00257BF8
-// Layout: stand-in (12 bytes of the original's .bss that no code reads, ahead of the contact tables; they are
-// not CEndingPictures's, but whose of the objects linked from there to here they are is not known)
+// Unused, kept from the original
 DWORD g_landSpare_MAYBE[3] = { 0 };
 
 // Address: 0x00257C04

@@ -1,16 +1,5 @@
-/* JSRF Decompilation: JSRF/Actor/HoverMember_MAYBE.cpp
-Object 0x000F4C80-0x000F6A2F: the class
-CHoverMember_MAYBE (vtable 0x001CF220, 53 slots; second vtable 0x001CF214 at 0x44;
-0x200 bytes), a mission object that hovers and is hit, with the sound callback
-that its factory 0x000F6930 stores in the owner (0xE8). It derives from
-CActBase and from the path node CPathNode at offset 0x44, like
-CObjectiveTarget, and it is the base of CHiddenHoverMember_MAYBE, whose
-constructor 0x000E2F60 calls 0x000F5E70 and whose vtable copies slots 1 to 34.
-
-Slot 15 is folded into 0x000B3DE0 like in the other classes.
-
-Exec0Default calls forward into the next object (0x000F6A30, HoverAnimations_MAYBE), which holds the slots 36 to 52; the table g_standInAnimations (51 words) is read by slot 47.
-*/
+/* CHoverMember_MAYBE: a hovering target, base of CHiddenHoverMember_MAYBE. Its animations are in
+HoverAnimations_MAYBE.cpp. */
 
 #include <string.h>
 #include "HoverMember_MAYBE.hpp"
@@ -29,9 +18,7 @@ extern D3DVECTOR g_throwEffectPlace;
 extern HoverConfig g_hoverConfig;
 extern HoverDelays g_hoverDelays;
 // Address: 0x000F4C80
-// Status: matching
-// The sound for an event of the owner (the callback that MakeHoverMembers stores
-// in it): the events 10 and 16 pick one of a few at random.
+// Sound callback for the owner's events. Events 10 and 16 pick one of a few sounds at random.
 int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(3);
 	int id;
@@ -72,7 +59,6 @@ int __cdecl HoverEventSound(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000F5E70
-// Status: matching
 CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG Flags, HoverRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	switch (lpParent->kind) {
@@ -131,7 +117,6 @@ CHoverMember_MAYBE::CHoverMember_MAYBE(CFlock * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x000F60C0
-// Status: matching
 CHoverMember_MAYBE::~CHoverMember_MAYBE() {
 	this->SetSoundsPlaying(FALSE);
 	if (this->point != -1) {
@@ -148,15 +133,8 @@ CHoverMember_MAYBE::~CHoverMember_MAYBE() {
 	operator_delete_wrapper(this->savedPose);
 }
 
-// Address: 0x000F6A10
-// Status: matching
-// CHoverMember_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000F61D0
-// Status: matching
-// Exec0Default: runs the state, moves the sounds, draws nothing itself but
-// sets up the colliders and shows the tag when the player is near.
-// Runs every tick: the states move by g_step and count on g_frame.
+// Runs the state, moves the sounds, sets up the colliders and shows the tag when the player is near. Runs every tick.
 void CHoverMember_MAYBE::Exec0Default() {
 	TICK_EVERY(this);
 	this->distance = vDist(&this->position, &g_missionPlayer->playerPosition);
@@ -180,7 +158,6 @@ void CHoverMember_MAYBE::Exec0Default() {
 }
 
 // Address: 0x000F62B0
-// Status: matching
 void CHoverMember_MAYBE::Exec1Default() {
 	this->MoveAlongGround();
 	this->position = this->target;
@@ -211,10 +188,7 @@ void CHoverMember_MAYBE::Exec1Default() {
 }
 
 // Address: 0x000F4DD0
-// Status: matching
-// Draw of the passes 7 (the sort key) and 8 (the model), as in
-// CPathEnemy::DrawListDefault. The call on the model is written in both
-// branches of the 0x1000 test, with the model in a local.
+// Pass 7 takes the sort depth, pass 8 draws the model
 void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -276,8 +250,7 @@ void CHoverMember_MAYBE::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000F4FF0
-// Status: matching
-// The same draw without the hide flags, with an animation that runs on.
+// DrawListDefault without the hide flags, with the animation still running
 void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -325,15 +298,12 @@ void CHoverMember_MAYBE::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// Inline: folded into 0x000B3DE0 (slot 15, inherited; the vtable needs a copy)
 inline void CHoverMember_MAYBE::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000F51A0
-// Status: matching
-// Slot 16: puts the object at the place it starts and registers its tag and
-// its collider.
+// Puts the object at its start and registers its tag and collider
 void CHoverMember_MAYBE::State0() {
 	if (this->owner->flags & 0x4000) {
 		this->tag = g_lpTagManager.registerTag_MAYBE(&g_hoverTagData, -1, -1, TRUE, 0.5f, 1, this->m_ActID, -1);
@@ -373,8 +343,7 @@ void CHoverMember_MAYBE::State0() {
 }
 
 // Address: 0x000F5310
-// Status: matching
-// Slot 17: back to rest once the hidden object is out of reach.
+// Shows the object once it's out of view, then rests
 void CHoverMember_MAYBE::State1() {
 	if (this->flags & 0x100) {
 		if (!g_missionGeometry->IsSphereInView_MAYBE(&this->sphere, this->config->hideDistance_MAYBE)) {
@@ -389,8 +358,7 @@ void CHoverMember_MAYBE::State1() {
 }
 
 // Address: 0x000F5380
-// Status: matching
-// Slot 18: rest; the player comes within 150.
+// Rests until the player comes within 150
 void CHoverMember_MAYBE::State2() {
 	if (DistanceXZ(&this->position.x, &g_missionPlayer->playerPosition.x) <= 150.0f) {
 		this->state = 3;
@@ -401,9 +369,7 @@ void CHoverMember_MAYBE::State2() {
 }
 
 // Address: 0x000F53E0
-// Status: matching
-// Slot 19: at the end of the animation, picks the state by the distance of
-// the player.
+// Picks the next state by the player's distance once the animation ends
 void CHoverMember_MAYBE::State3() {
 	if ((float)this->animation->frames - 1.0f <= this->frame) {
 		this->counter = this->delays->firstThrowFrames;
@@ -425,7 +391,6 @@ void CHoverMember_MAYBE::State3() {
 }
 
 // Address: 0x000F63E0
-// Status: matching
 void CHoverMember_MAYBE::State4() {
 	if (g_frame) {
 		this->counter--;
@@ -447,7 +412,6 @@ void CHoverMember_MAYBE::State4() {
 }
 
 // Address: 0x000F6480
-// Status: matching
 void CHoverMember_MAYBE::State5() {
 	this->TurnTowardPlayer();
 	if (g_frame) {
@@ -466,7 +430,6 @@ void CHoverMember_MAYBE::State5() {
 }
 
 // Address: 0x000F6500
-// Status: matching
 void CHoverMember_MAYBE::State6() {
 	this->SetSoundsPlaying(FALSE);
 	if (this->animState != 4) {
@@ -477,8 +440,7 @@ void CHoverMember_MAYBE::State6() {
 }
 
 // Address: 0x000F54C0
-// Status: matching
-// Slot 23: counts the frames of the state 7.
+// Waits hitFrames, then goes to state 8
 void CHoverMember_MAYBE::State7() {
 	if (!g_frame) {
 		return;
@@ -493,8 +455,6 @@ void CHoverMember_MAYBE::State7() {
 }
 
 // Address: 0x000F5510
-// Status: matching
-// Slot 24
 void CHoverMember_MAYBE::State8() {
 	this->target.y = this->fall * g_step + this->target.y;
 	if (this->animState != 5) {
@@ -506,8 +466,7 @@ void CHoverMember_MAYBE::State8() {
 }
 
 // Address: 0x000F5550
-// Status: matching
-// Slot 25: as slot 23 for the state 9.
+// Waits hitFrames, then goes to state 10
 void CHoverMember_MAYBE::State9() {
 	if (!g_frame) {
 		return;
@@ -522,8 +481,6 @@ void CHoverMember_MAYBE::State9() {
 }
 
 // Address: 0x000F55A0
-// Status: matching
-// Slot 26: as slot 24 for the animation 6.
 void CHoverMember_MAYBE::State10() {
 	this->target.y = this->fall * g_step + this->target.y;
 	if (this->animState != 6) {
@@ -535,7 +492,6 @@ void CHoverMember_MAYBE::State10() {
 }
 
 // Address: 0x000F6580
-// Status: matching
 void CHoverMember_MAYBE::State11() {
 	moveAhead(this);
 	if (this->animPhase == 2 && !(this->flags & 0x80)) {
@@ -551,8 +507,6 @@ void CHoverMember_MAYBE::State11() {
 }
 
 // Address: 0x000F55E0
-// Status: matching
-// Slot 28
 void CHoverMember_MAYBE::State12() {
 	if (this->animPhase == 2) {
 		this->state = 9;
@@ -561,7 +515,6 @@ void CHoverMember_MAYBE::State12() {
 }
 
 // Address: 0x000F6620
-// Status: matching
 void CHoverMember_MAYBE::State13() {
 	moveAhead(this);
 	if (this->animPhase == 2 && !(this->flags & 0x80)) {
@@ -577,8 +530,6 @@ void CHoverMember_MAYBE::State13() {
 }
 
 // Address: 0x000F5600
-// Status: matching
-// Slot 30
 void CHoverMember_MAYBE::State14() {
 	if (this->animPhase == 2) {
 		this->state = 7;
@@ -587,8 +538,6 @@ void CHoverMember_MAYBE::State14() {
 }
 
 // Address: 0x000F5620
-// Status: matching
-// Slot 31
 void CHoverMember_MAYBE::State15() {
 	if (this->animState == 0xC) {
 		this->state = 0x12;
@@ -596,7 +545,6 @@ void CHoverMember_MAYBE::State15() {
 }
 
 // Address: 0x000F66C0
-// Status: matching
 void CHoverMember_MAYBE::State16() {
 	this->AdvanceTarget();
 	this->state = 0x11;
@@ -608,8 +556,6 @@ void CHoverMember_MAYBE::State16() {
 }
 
 // Address: 0x000F6700
-// Status: matching
-// Slot 33
 void CHoverMember_MAYBE::State17() {
 	this->AdvanceTarget();
 	if (!(this->flags & 0x80) || this->fallStartY - this->position.y > 200.0f) {
@@ -623,8 +569,7 @@ void CHoverMember_MAYBE::State17() {
 }
 
 // Address: 0x000F5640
-// Status: matching
-// Slot 34: fades the object out and deletes it after 44 steps of 4 frames.
+// Blinks and fades out, then deletes itself
 void CHoverMember_MAYBE::State18() {
 	if (this->fadeLevel > 0.0f) {
 		this->fadeLevel = this->fadeLevel - 0.0055555557f * g_step;
@@ -654,11 +599,8 @@ void CHoverMember_MAYBE::State18() {
 }
 
 // Address: 0x000F6770
-// Status: matching
-// Slot 35, which the states tail-call: bounces off the first contact with the
-// stage that the collider has (the player has to be running fast enough),
-// turns to the new direction and starts the hit effects and sounds; with
-// nothing to bounce off it clears the bit 0x800000 of the flags.
+// Slot 35: if a type 0 contact comes while the player is faster than 1.389, launches the object away from it and
+// starts the hit effect and sound. Otherwise clears flag 0x800000.
 void CHoverMember_MAYBE::BounceOffStage() {
 	for (ColliderResult * hit = this->sphereQuery.results; hit != NULL; hit = hit->next) {
 		if (hit->otherType == 0) {
@@ -698,8 +640,6 @@ void CHoverMember_MAYBE::BounceOffStage() {
 }
 
 // Address: 0x000F56F0
-// Status: matching
-// Turns the heading towards the player, by the step of the numbers.
 void CHoverMember_MAYBE::TurnTowardPlayer() {
 	this->turnStartHeading = this->angles.y;
 	D3DVECTOR direction;
@@ -710,9 +650,7 @@ void CHoverMember_MAYBE::TurnTowardPlayer() {
 }
 
 // Address: 0x000F5760
-// Status: matching
-// Makes the effects of a throw at the place of the model that the animation
-// has moved to: a hit effect and a sound of the owner.
+// Throws an object from the model's current pose, with a hit effect
 void CHoverMember_MAYBE::ThrowFromModel(BOOL aimAtPlayer) {
 	D3DVECTOR direction = { 0.0f, -1.0f, 0.0f };
 	D3DVECTOR point;
@@ -738,7 +676,6 @@ void CHoverMember_MAYBE::ThrowFromModel(BOOL aimAtPlayer) {
 }
 
 // Address: 0x000F5890
-// Status: matching
 void CHoverMember_MAYBE::StartLaunch() {
 	this->animState = 7;
 	this->state = 0xB;
@@ -752,7 +689,6 @@ void CHoverMember_MAYBE::StartLaunch() {
 }
 
 // Address: 0x000F58E0
-// Status: matching
 void CHoverMember_MAYBE::StartHighLaunch() {
 	this->animState = 9;
 	this->state = 0xD;
@@ -765,7 +701,6 @@ void CHoverMember_MAYBE::StartHighLaunch() {
 	}
 }
 
-// A step along the direction
 static inline void moveAhead(CHoverMember_MAYBE * enemy) {
 	enemy->target.x = enemy->moveDirection.x * enemy->speed * g_step + enemy->target.x;
 	enemy->target.y = enemy->fall * g_step + enemy->target.y;
@@ -773,9 +708,7 @@ static inline void moveAhead(CHoverMember_MAYBE * enemy) {
 }
 
 // Address: 0x000F5930
-// Status: matching
-// Moves the end point by the step of the move (flag 0x200000: by the other
-// vector) and the fall.
+// Moves the end point by the step and the fall, or along the launch direction while flag 0x200000 is set
 void CHoverMember_MAYBE::AdvanceTarget() {
 	if (this->flags & 0x200000) {
 		moveAhead(this);
@@ -787,9 +720,7 @@ void CHoverMember_MAYBE::AdvanceTarget() {
 }
 
 // Address: 0x000F59B0
-// Status: matching
-// Moves the object along the ground: looks for stage geometry from the
-// position to the end point and falls when there is none.
+// Moves to the end point along the stage. Falls when there's no ground.
 void CHoverMember_MAYBE::MoveAlongGround() {
 	if (this->flags & 0x2000100) {
 		return;
@@ -819,7 +750,7 @@ void CHoverMember_MAYBE::MoveAlongGround() {
 			}
 			vDiff(&this->step, &this->target, &this->position);
 			if (g_step != 1.0f) {
-				// the move of a frame at this rate: the states read it as a speed
+				// per-frame move, the states read it as a speed
 				vProd(&this->step, &this->step, 1.0f / g_step);
 			}
 			if (!(this->flags & 0x200000)) {
@@ -850,9 +781,7 @@ void CHoverMember_MAYBE::MoveAlongGround() {
 }
 
 // Address: 0x000F5C00
-// Status: matching
-// Sets up the collider of the object (when the player is near) and the query
-// of the ground under the move.
+// Sets up the collider when the player is near, and the ground query under the move
 void CHoverMember_MAYBE::SetupCollision() {
 	if (this->flags & 0x2000100) {
 		this->query.results.objectResultCnt = 0;
@@ -884,8 +813,7 @@ void CHoverMember_MAYBE::SetupCollision() {
 }
 
 // Address: 0x000F5D70
-// Status: matching
-// Starts (or moves) the two sounds of the object at its position, or stops them.
+// Starts or moves the two sounds, or stops them
 inline void CHoverMember_MAYBE::SetSoundsPlaying(BOOL playing) {
 	if (playing) {
 		if (this->owner->IsSoundHandlePlaying(this->hoverSound_MAYBE)) {
@@ -909,9 +837,6 @@ inline void CHoverMember_MAYBE::SetSoundsPlaying(BOOL playing) {
 }
 
 // Address: 0x000F6930
-// Status: matching
-// Makes an object for each record of the mission object and hands the owner
-// the sound callback.
 void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {
 	HoverRecord * entry = record->records;
 	CPathNode * prev = NULL;
@@ -924,8 +849,6 @@ void __cdecl MakeHoverMembers(CFlock * owner, HoverRecords * record) {
 }
 
 // Address: 0x0018C5B0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x00258800
 HoverState g_hoverStateList[19] = {
 	&CHoverMember_MAYBE::State0, &CHoverMember_MAYBE::State1, &CHoverMember_MAYBE::State2,
@@ -938,8 +861,6 @@ HoverState g_hoverStateList[19] = {
 };
 
 // Address: 0x0018C6F0
-// Status: matching
-// Symbol: _$E3
 // Address: 0x00258778
 HoverState g_hoverAnimationStates[17] = {
 	&CHoverMember_MAYBE::AnimationState0, &CHoverMember_MAYBE::AnimationState1, &CHoverMember_MAYBE::AnimationState2,

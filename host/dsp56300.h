@@ -1,6 +1,5 @@
-// The DSP56300 core of the MCPX's global processor (GP), interpreted: its X, Y and P memories, the registers, the
-// DMA engine that moves blocks between them and the scratch memory, and the peripheral registers its programs poll.
-// It runs the effects image the game downloads (dsstdfx.bin) once a frame of 32 samples, as the hardware does.
+// Interpreter for the DSP56300 core of the MCPX's global processor (GP). Runs the game's effects image (dsstdfx.bin)
+// once per 32-sample frame.
 #pragma once
 #include <stdint.h>
 #include <vector>
@@ -9,17 +8,16 @@ class Dsp56300 {
 public:
 	static constexpr uint32_t XSIZE = 0x1800, YSIZE = 0x800, PSIZE = 0x1000;
 	uint32_t x[XSIZE], y[YSIZE], p[PSIZE];
-	std::vector<uint8_t> scratch;  // the scratch memory the DMA reads and writes, by its DSP address
-	uint32_t interrupts = 0;       // x:$FFFFC5: bit 7, the DMA reached the end of its list
+	std::vector<uint8_t> scratch;  // what the DMA reads and writes, by DSP address
+	uint32_t interrupts = 0;       // x:$FFFFC5; bit 7: the DMA list is done
 	uint64_t executed = 0;
 
 	Dsp56300();
 	void Reset();
-	void CodeChanged();  // after p[] was written
-	// Calls the subroutine at entry and runs until it returns. False when it ran past budget instructions or met
-	// an instruction the interpreter does not know (logged once).
+	void CodeChanged();  // call after writing p[]
+	// Runs the subroutine at entry until it returns. False if it exceeds budget instructions or hits an unknown one.
 	bool Call(uint32_t entry, uint64_t budget);
-	// X memory as the processor addresses it: $C00 to $FFF are the mix bins of $1400 to $17FF
+	// $C00 to $FFF are the mix bins at $1400 to $17FF
 	uint32_t ReadX(uint32_t addr) { return ReadMem(0, addr); }
 	void WriteX(uint32_t addr, uint32_t v) { WriteMem(0, addr, v); }
 
@@ -32,8 +30,7 @@ private:
 	Op ops[PSIZE];
 	uint8_t decoded[PSIZE];
 
-	// registers
-	// the registers that are plain words, by their six-bit code in the instructions
+	// the plain registers, by their six-bit instruction code
 	union {
 		uint32_t g[64] = {};
 		struct {
@@ -69,7 +66,6 @@ private:
 	void Flags(int64_t v, bool v_, bool c, bool setC);
 	void Alu(int op, bool & ok);
 	void Dma();
-	// the common cases of the above, inline
 	uint32_t Reg(int code) { return ((unsigned)(code - 8) >= 8 && code < 0x3B) ? g[code] : ReadReg(code); }
 	void SetReg(int code, uint32_t v) {
 		if ((unsigned)(code - 8) >= 8 && code < 0x3B) g[code] = v & 0xFFFFFF;

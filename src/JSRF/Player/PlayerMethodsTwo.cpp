@@ -1,8 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerMethodsTwo.cpp
-The object 0x000870B0-0x0008E124: the second object of
-CPlayer methods (rails, walls, items, spraying).
-
-*/
+/* The player's ground, rail and wall searches, sphere sweeps, contacts, lock-on, items and spraying */
 
 #include <string.h>
 #include "PlayerMethodsTwo.hpp"
@@ -10,14 +6,13 @@ CPlayer methods (rails, walls, items, spraying).
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
 
-BOOL NetGraffitiShared();   // port: Graffiti/NetGraffiti.cpp
-extern "C" int HostFreeLook(void);   // port: host/window.cpp
-void NetGhostRammed(int controller);   // port: Player/NetGhost.cpp
+BOOL NetGraffitiShared();   // Graffiti/NetGraffiti.cpp
+extern "C" int HostFreeLook(void);   // host/window.cpp
+void NetGhostRammed(int controller);   // Player/NetGhost.cpp
 
-// The move of the ground under the player (triangleMove, triangleTurn) is that between an object's last two poses.
-// The player's code takes it as a 60 Hz frame's, which it is for an object posed on the 60 Hz frames; an object
-// posed every tick gives a tick's, made a frame's here. Which the object is shows in its poses from tick to tick:
-// posed anew on two ticks running it is posed every tick; one that moves but stood since the last tick is not.
+// Scales the ground's move (triangleMove, triangleTurn) to a 60 Hz frame's. It comes from an object's last two poses,
+// so it is a tick's move for an object posed every tick. New poses on two ticks in a row mean every tick, a tick
+// without one means once a frame.
 static void SurfaceMove(CPlayer * player, D3DVECTOR * a, D3DVECTOR * b) {
 	if (g_playerStep == 1.0f) {
 		return;
@@ -35,7 +30,7 @@ static void SurfaceMove(CPlayer * player, D3DVECTOR * a, D3DVECTOR * b) {
 		}
 		tick->surfacePosed = TRUE;
 	} else {
-		// another triangle, or another object: nothing to tell by
+		// another triangle or object, so nothing to compare
 		if (!same) {
 			tick->surfaceEveryTick = FALSE;
 		}
@@ -58,9 +53,7 @@ float       __fastcall vDist(D3DVECTOR * u, D3DVECTOR * v);
 void  __fastcall vSub(D3DVECTOR * u, D3DVECTOR * v);
 
 // Address: 0x000870B0
-// Status: matching
-// Finds the ground below a point (from 5 above to 1 below it, in the frame
-// of the angles) and keeps the point and the surface kind.
+// Finds the ground from 5 above to 1 below a point, in the frame of the angles, and keeps its point and surface kind
 void CPlayer::FindGround(D3DVECTOR * position, int * angles) {
 	float up[3];
 	float down[3];
@@ -95,7 +88,6 @@ void CPlayer::FindGround(D3DVECTOR * position, int * angles) {
 }
 
 // Address: 0x000871C0
-// Status: matching
 void CPlayer::AddStageQuery() {
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->position, 1, this->stageQueryRadius);
 	this->stageQuery.mask = 0x73FF;
@@ -103,12 +95,8 @@ void CPlayer::AddStageQuery() {
 }
 
 // Address: 0x00087200
-// Status: matching
-// Tests the segment from from to position against the stage; on a hit moves
-// position to the point hit and takes the angles of the surface. The plane
-// call is written in both hit branches, and the mask is a local chosen
-// after the distance test (an && with the ternary in the argument list
-// picks other registers).
+// Tests the segment from from to position against the stage. On a hit moves position to the hit point and takes the
+// surface's angles.
 BOOL CPlayer::HitStage(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 	BOOL result = FALSE;
 	SegmentHits probe;
@@ -157,7 +145,6 @@ BOOL CPlayer::HitStage(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 }
 
 // Address: 0x000873F0
-// Status: matching
 void CPlayer::AddGroundStageQuery_MAYBE() {
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->position, 1, this->stageQueryRadius);
 	this->stageQuery.mask = 0x73F7;
@@ -165,10 +152,7 @@ void CPlayer::AddGroundStageQuery_MAYBE() {
 }
 
 // Address: 0x00087430
-// Status: matching
-// Takes the side of the stage rail ground on and its point rail flag. The
-// flag is set by an if/else on bit 0 (VC7 turns it into movzx; and); a
-// computed `flags & 1` or a ternary loads the byte as xor edx, edx; mov dl.
+// Takes the side of the stage rail being ground and its point rail flag
 void CPlayer::TakeRailSide() {
 	D3DVECTOR from;
 	D3DVECTOR to;
@@ -193,7 +177,6 @@ void CPlayer::TakeRailSide() {
 }
 
 // Address: 0x00087530
-// Status: matching
 // TakeRailSide for a rail of an object.
 void CPlayer::TakeObjectRailSide() {
 	D3DVECTOR from;
@@ -219,7 +202,6 @@ void CPlayer::TakeObjectRailSide() {
 }
 
 // Address: 0x00087630
-// Status: matching
 void CPlayer::AddStageQueries() {
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->position, 1, this->stageQueryRadius);
 	this->stageQuery.mask = 0x73F7;
@@ -232,15 +214,13 @@ void CPlayer::AddStageQueries() {
 }
 
 // Address: 0x000876C0
-// Status: matching
-// Looks for a rail near the segment from from to point (on failure the
-// second search uses segment, which is never set: a defect of the original).
-// Takes the nearest hit: point, rail, segment and direction.
+// Looks for a rail near the segment from from to point and takes the nearest hit: point, rail, segment and direction.
+// The second search uses segment, which is never set (original bug).
 BOOL CPlayer::FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE) {
 	float forward[3];
 	D3DVECTOR dir;
 	GrindPathHits hits;
-	D3DVECTOR segment[2] = {};   // port: never set; empty, the second search does not look from a random place
+	D3DVECTOR segment[2] = {};   // never set: zeroed, so the second search is skipped
 	PushIdentityMatrix();
 	RotateY(this->wallHeading);
 	forward[0] = 0.0f;
@@ -305,13 +285,12 @@ BOOL CPlayer::FindRail(D3DVECTOR * point, D3DVECTOR * from, BOOL railMode_MAYBE)
 }
 
 // Address: 0x000879D0
-// Status: matching
 // FindRail for walls: takes the nearest wall near the segment.
 BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 	float forward[3];
 	D3DVECTOR dir;
 	GrindPathHits hits;
-	D3DVECTOR segment[2] = {};   // port: never set; empty, the second search does not look from a random place
+	D3DVECTOR segment[2] = {};   // never set: zeroed, so the second search is skipped
 	PushIdentityMatrix();
 	RotateY(this->wallHeading);
 	forward[0] = 0.0f;
@@ -373,10 +352,8 @@ BOOL CPlayer::FindWall(D3DVECTOR * point, D3DVECTOR * from) {
 }
 
 // Address: 0x00087C70
-// Status: matching
-// Looks for a wall along the player's side: first on the segment from from
-// to the first of three points of the player file, then on the segment
-// between the other two (in the direction of the first).
+// Looks for a wall at the player's side: first from from to the first of three points of the player file, then
+// between the other two (in the direction of the first)
 BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 	D3DVECTOR dir;
 	GrindPathHits hits;
@@ -464,9 +441,7 @@ BOOL CPlayer::FindSideWall(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 }
 
 // Address: 0x00087FE0
-// Status: matching
-// HitStage with the mask fixed to 0x3293. The plane call is written in
-// both hit branches (VC7 merges the tails after the corner addresses).
+// HitStage with the mask fixed to 0x3293
 BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * from) {
 	BOOL result = FALSE;
 	SegmentHits probe;
@@ -513,12 +488,8 @@ BOOL CPlayer::HitStageDefault(D3DVECTOR * position, int * angles, D3DVECTOR * fr
 }
 
 // Address: 0x000881C0
-// Status: matching
-// Maps p from triangle a to triangle b (by its coordinates along the edges
-// from the first corner, solved in the plane that keeps them apart best)
-// and returns the move from p to the mapped point. When the triangle is
-// degenerate in all three planes u and v are used uninitialized (a defect
-// of the original).
+// Maps p from triangle a to triangle b by its coordinates along the edges from the first corner. out gets the move
+// from p to the mapped point.
 void CPlayer::MapBetweenTriangles(D3DVECTOR * out, D3DVECTOR * a, D3DVECTOR * b, D3DVECTOR * p) {
 	D3DVECTOR d;
 	D3DVECTOR e1;
@@ -528,7 +499,7 @@ void CPlayer::MapBetweenTriangles(D3DVECTOR * out, D3DVECTOR * a, D3DVECTOR * b,
 	D3DVECTOR q;
 	float det;
 	float inv;
-	float u = 0.0f;   // port: a triangle with no area maps to the corner
+	float u = 0.0f;   // a triangle with no area maps to the corner
 	float v = 0.0f;
 	e1.x = a[1].x - a[0].x;
 	e1.y = a[1].y - a[0].y;
@@ -574,9 +545,7 @@ void CPlayer::MapBetweenTriangles(D3DVECTOR * out, D3DVECTOR * a, D3DVECTOR * b,
 }
 
 // Address: 0x00088400
-// Status: matching
-// The turn between the (horizontal) directions of two triangles, seen in the
-// frame of the angles.
+// The turn between the horizontal directions of two triangles, in the frame of the angles
 int CPlayer::TriangleTurn(D3DVECTOR * a, D3DVECTOR * b, int * angles) {
 	D3DVECTOR rb;
 	D3DVECTOR ra;
@@ -605,11 +574,8 @@ int CPlayer::TriangleTurn(D3DVECTOR * a, D3DVECTOR * b, int * angles) {
 }
 
 // Address: 0x00088550
-// Status: matching
-// Removes the contacts whose normal is too short or too steep (more than 80
-// degrees from up) and returns the new count. The copy moves one record
-// past the end, and the record moved into place is skipped (defects of the
-// original).
+// Removes contacts whose normal is too short or more than 80 degrees from up, and returns the new count. Original
+// bug: skips the record after a removed one.
 UINT CPlayer::DropSteepContacts(CollisionContact * contacts, UINT count) {
 	D3DVECTOR up;
 	up.x = 0.0f;
@@ -635,21 +601,10 @@ UINT CPlayer::DropSteepContacts(CollisionContact * contacts, UINT count) {
 }
 
 // Address: 0x00088620
-// Status: matching
-// Collects the contacts of a sphere of the given radius swept from from to
-// to into contacts (count used, at most 20): each touched triangle with a
-// positive depth joins a contact whose plane it nearly shares (its corners
-// added, the deeper depth kept) or makes a new one; object triangles are
-// skipped while the parent state is 3. Then drops contacts that lie wholly
-// behind another one, and of two contacts behind each other keeps the one
-// with surface flag 0x100, else the one facing the sweep more (the shallower
-// one when the sweep is too short). Returns the new count.
-// Shape notes: the hit loops share one index i (declared in the hit block),
-// the two removal passes share another, and j serves every loop; with
-// per-loop indices VC7 homes them differently and keeps count in a register.
-// Each removal arm ends in its own `i--; break;`. The two tie tests are
-// written negated (`!(a < b)`, `!(a > b)`) because the original removes j
-// exactly when the test holds and i otherwise, NaN included.
+// Sweeps a sphere and adds its contacts to contacts (count used, at most 20). A touched triangle joins a contact with
+// nearly the same plane or makes a new one. Object triangles are skipped while the parent state is 3. Then drops
+// contacts wholly behind another. Of two behind each other it keeps the one with surface flag 0x100, else the one
+// facing the sweep more, or the shallower one if the sweep is too short. Returns the new count.
 UINT CPlayer::SweepSphere(D3DVECTOR * from, D3DVECTOR * to, D3DVECTOR * ref, CollisionContact * contacts, UINT count, UINT mask, float radius) {
 	SegmentHits hits;
 	UINT j;
@@ -810,21 +765,10 @@ UINT CPlayer::SweepSphere(D3DVECTOR * from, D3DVECTOR * to, D3DVECTOR * ref, Col
 }
 
 // Address: 0x00088F30
-// Status: matching
-// SweepSphere for five spheres: sweeps each from to[n] back to from[n] and
-// takes the triangles whose plane lies more than radius from to[n] (depth
-// radius - distance, negative). A triangle merging into a contact adds its
-// corners only while contacts[count], one past the last contact, has
-// madeBySphere clear (the original tests that record, not contacts[j]); new
-// contacts get madeBySphere 0. The removal passes skip the pairs made by
-// SweepSphere (madeBySphere set) as in the original. Returns the new count.
-// Written in the shape that matches SweepSphere (shared hit-loop and
-// removal-pass indices, j for every loop, one `i--; break;` per removal arm,
-// negated tie tests: the original removes j when i.depth < j.depth); with it
-// count stays in its argument slot and i in ebp as in the original. The last
-// pass selects a separate removal index k explicitly in both comparison
-// outcomes. Initializing k to j and assigning only the i outcomes changes
-// register allocation and merges different copy tails.
+// SweepSphere for five spheres, each swept from to[n] back to from[n]. Takes triangles whose plane is more than
+// radius from to[n] (negative depth). The removal passes skip pairs made by SweepSphere. Returns the new count.
+// Original bug: corners are only added if contacts[count], one past the last contact, has madeBySphere clear. It
+// should test contacts[j].
 UINT CPlayer::SweepBody(D3DVECTOR * from, D3DVECTOR * to, CollisionContact * contacts, UINT count, UINT mask, float radius) {
 	SegmentHits hits;
 	UINT j;
@@ -1007,9 +951,7 @@ UINT CPlayer::SweepBody(D3DVECTOR * from, D3DVECTOR * to, CollisionContact * con
 }
 
 // Address: 0x00089950
-// Status: matching
-// The push out of the contacts (by their count), seen through the plane
-// frame when one is given.
+// The push out of the contacts (by their count), through the frame of plane if given
 void CPlayer::PushOut(D3DVECTOR * out, CollisionContact * contacts, UINT count, CollisionPlane * plane) {
 	D3DVECTOR push;
 	D3DVECTOR zero;
@@ -1047,7 +989,6 @@ void CPlayer::PushOut(D3DVECTOR * out, CollisionContact * contacts, UINT count, 
 }
 
 // Address: 0x00089A60
-// Status: matching
 // Places the player's cylinder collider and queues its query.
 void CPlayer::QueueCylinder() {
 	PushMatrix();
@@ -1056,7 +997,7 @@ void CPlayer::QueueCylinder() {
 	RotateZ(this->someAngleXY);
 	RotateY(this->someAngleXZ + 0x8000);
 	g_collisionManager.setupCylinderCollider(this->colliderCylinder1, this->colliderCylinderTemplate);
-	// the others read a part's offset as a 60 Hz frame's move (how hard they are hit): a tick's move, in those units
+	// others read a part's offset as a 60 Hz frame's move (how hard they are hit), so scale up this tick's move
 	if (g_playerStep != 1.0f) {
 		for (UINT i = 0; i < this->colliderCylinder1->partCnt; i++) {
 			this->colliderCylinder1->parts[i].offset.x /= g_playerStep;
@@ -1069,10 +1010,8 @@ void CPlayer::QueueCylinder() {
 }
 
 // Address: 0x00089AD0
-// Status: matching
-// The kind of the last stage contact of the sphere query (types 1 and 10)
-// whose bit selects one: 8 gives 4, 0x10 5, 0xA 2, 0x12 3, 0xC 6, 0x14 7
-// and any other bit 1; no contact gives 0.
+// Kind of the sphere query's last stage contact (types 1 and 10), by its bit: 8 gives 4, 0x10 5, 0xA 2, 0x12 3, 0xC
+// 6, 0x14 7 and any other 1. 0 without a contact.
 UINT CPlayer::SphereContactKind() {
 	UINT mask = 0;
 	ColliderResult * contact = this->sphereQuery.results;
@@ -1106,7 +1045,6 @@ UINT CPlayer::SphereContactKind() {
 }
 
 // Address: 0x00089B50
-// Status: matching
 // Whether the cylinder query has a stage contact (types 1 and 10).
 BOOL CPlayer::CylinderHitsStage() {
 	ColliderResult * contact;
@@ -1119,7 +1057,6 @@ BOOL CPlayer::CylinderHitsStage() {
 }
 
 // Address: 0x00089B90
-// Status: matching
 // SphereContactKind for the contacts of type 0.
 UINT CPlayer::SphereContactKind0() {
 	UINT mask = 0;
@@ -1154,11 +1091,9 @@ UINT CPlayer::SphereContactKind0() {
 }
 
 // Address: 0x00089C10
-// Status: matching
-// Queues the player's position for the tag lookup (0x2B4-0x2CF is an
-// TagQuery: the position, the tag found, and the id of the player).
+// Queues the player's position for the tag lookup (tagQuery: the position, the tag found and the player's id)
 void CPlayer::QueueTagLookup() {
-	// the tag manager takes one query a 60 Hz frame
+	// the tag manager takes one query per 60 Hz frame
 	if (!g_playerFrame) {
 		return;
 	}
@@ -1170,9 +1105,8 @@ void CPlayer::QueueTagLookup() {
 }
 
 // Address: 0x00089C50
-// Status: matching
-// The mark of the tag the player stands in that is not his yet (a tag
-// excluded from the progress has one), or -1.
+// The mark of tag the player stands in that isn't theirs yet, or -1. A tag excluded from the progress has only mark
+// 0.
 int CPlayer::TagUnderPlayer(CSysTagManagerChild * tag) {
 	if (tag->excludeFromTagProgress) {
 		if (tag->stamina > 0.0f && someVecsDirectionCheck(&this->position, tag->marks[0].volume.points)) {
@@ -1190,9 +1124,7 @@ int CPlayer::TagUnderPlayer(CSysTagManagerChild * tag) {
 }
 
 // Address: 0x00089D10
-// Status: matching
-// Moves the tag on the player's back to 25 above the player. Every tick: the tag is drawn where it is put, and
-// nothing here counts.
+// Moves the back tag to 25 above the player. Runs every tick, since the tag is drawn where it is put.
 void CPlayer::PlaceBackTag() {
 	float offset[3];
 	D3DVECTOR point;
@@ -1216,8 +1148,7 @@ void CPlayer::PlaceBackTag() {
 }
 
 // Address: 0x00089E00
-// Status: matching
-// Follows the graffiti stamina of the tag on the player's back.
+// Follows the graffiti stamina of the tag on the player's back
 void CPlayer::FollowTagStamina() {
 	if (this->hasBackTag) {
 		CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->backTagId);
@@ -1238,10 +1169,8 @@ void CPlayer::FollowTagStamina() {
 }
 
 // Address: 0x00089EB0
-// Status: matching
-// The spray animation for a target point: by its height and distance in the
-// player's frame (low and near, high and near, or else by its side) and by
-// its angle; 0xF0 is the default. mirrored selects the second table.
+// Spray animation for a target point, by its height, distance and angle in the player's frame. 0xF0 is the default.
+// mirrored selects the second table.
 int CPlayer::SprayAnimation(D3DVECTOR * target) {
 	D3DVECTOR local;
 	PushMatrix();
@@ -1315,8 +1244,7 @@ int CPlayer::SprayAnimation(D3DVECTOR * target) {
 }
 
 // Address: 0x0008A1A0
-// Status: matching
-// Reports a paint event at a point to the mission manager child 0xE8.
+// Reports a paint event to the mission manager child 0xE8
 void CPlayer::ReportPaint(D3DVECTOR * position) {
 	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (child != NULL) {
@@ -1325,16 +1253,8 @@ void CPlayer::ReportPaint(D3DVECTOR * position) {
 }
 
 // Address: 0x0008A1D0
-// Status: matching
-// Turns the heading to run along the tag being sprayed when the player's
-// vertical plane through its normal crosses the tag outline (an edge, or the
-// first or last edge on the right side); returns the new heading, or yaw.
-// The two points of the plane and the edge with the offset
-// of the hit from its start are arrays: as separate vectors VC7 orders their
-// stack slots by use (the copied point lowest, the side point above line),
-// the arrays keep the original's slots. Each found path computes the angle
-// itself and sets found, which the compiler threads into jumps to the shared
-// block.
+// Returns the heading along the outline of the tag being sprayed if the player's vertical plane crosses it (an edge,
+// or the first or last edge on the right side), else yaw
 int CPlayer::FollowTagOutline(int yaw) {
 	D3DVECTOR up;
 	D3DVECTOR hit;
@@ -1402,12 +1322,8 @@ int CPlayer::FollowTagOutline(int yaw) {
 }
 
 // Address: 0x0008A4A0
-// Status: matching
-// Updates the talk trigger at the player (0x2E8, an TalkTrigger whose
-// bounds start with the position) and tests it against the talk
-// characters; cleared when the player cannot talk.
 void CPlayer::UpdateTalkTrigger(int talkFlag_MAYBE) {
-	// the talk registry takes one trigger a 60 Hz frame, with a press of any tick of it
+	// the talk registry takes one trigger per 60 Hz frame, with a press from any of its ticks
 	if (!g_playerFrame) {
 		return;
 	}
@@ -1433,9 +1349,8 @@ void NetGhostBody(CPlayer * player, int kind);   // NetGhost.cpp
 BOOL NetRaceApart();   // Mission/NetRace.cpp
 
 // Address: 0x0008A530
-// Status: matching
-// Sets up the player's sphere query: the id of each part (player, controller
-// and state), and what the player can pick up.
+// Sets up the player's sphere query: the id of each part (player, controller and state) and what the player can pick
+// up
 void CPlayer::SetupSphereQuery() {
 	UINT id;
 	if (this->MoveStateInSomeRange()) {
@@ -1471,8 +1386,8 @@ void CPlayer::SetupSphereQuery() {
 	}
 	this->sphereQuery.mask1 |= 0x200000;
 	this->sphereQuery.mask2 |= 0x400000;
-	// port: on the line of a race of the online world and for its first five seconds nobody meets another's body
-	// (the racers begin one inside another): this one looks for none
+	// no collisions between players on an online race's line and for its first five seconds, since racers start
+	// inside each other
 	if (NetRaceApart()) this->sphereQuery.mask2 &= ~1u;
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
@@ -1480,8 +1395,8 @@ void CPlayer::SetupSphereQuery() {
 	RotateZ(this->someAngleXY);
 	RotateY(this->someAngleXZ);
 	g_collisionManager.setupSphereCollider(this->colliderSphere1, this->colliderSphereTemplate);
-	// the others read a part's offset as a 60 Hz frame's move (a barrel is knocked over above 0.5, a player rammed
-	// above 0.69): a tick's move, in those units
+	// others read a part's offset as a 60 Hz frame's move (a barrel falls above 0.5, a player is rammed above 0.69),
+	// so scale up this tick's move
 	if (g_playerStep != 1.0f) {
 		for (UINT i = 0; i < this->colliderSphere1->partCnt; i++) {
 			this->colliderSphere1->parts[i].offset.x /= g_playerStep;
@@ -1491,19 +1406,12 @@ void CPlayer::SetupSphereQuery() {
 	}
 	g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 	PopMatrix();
-	NetGhostBody(this, (int)(id >> 8 & 3));   // the other players of a network game meet this body too
+	NetGhostBody(this, (int)(id >> 8 & 3));   // online players meet this body too
 }
 
 // Address: 0x0008A730
-// Status: matching
-// Quality: stand-in (a goto past the switch that only shapes the code)
-// The animation for a contact with an object (kinds 1 and 2) or the stage
-// (3 and 4), by the contact's bit and side; also turns contactAngle to face it.
-// Any other contact returns an uninitialized result (a defect of the
-// original: the value is that of the argument's stack slot).
-// Stage case 1 leaves both switches through the common return. A break or
-// a direct return instead changes tail merging and the result's scheduling:
-// the original clears ebx between the argument pushes and the angle call.
+// Animation for a contact with an object (kinds 1 and 2) or the stage (3 and 4), by its bit and side. Also turns
+// contactAngle to face it. Original bug: uninitialized for other contacts.
 int CPlayer::ContactAnimation(ColliderResult * contact) {
 	float forward[3];
 	D3DVECTOR dir;
@@ -1626,12 +1534,7 @@ done:
 }
 
 // Address: 0x0008ABE0
-// Status: matching
-// ContactAnimation for a contact met while flying: by the side the player faces
-// and the side of its normal. Other bits return an uninitialized result (a
-// defect of the original). The facing branch has the xyToAngle call after
-// each inner switch (VC7 then gives each switch its own default block); the
-// other branch has it once after the if/else, as the original merges it.
+// ContactAnimation for a contact met while flying. Original bug: uninitialized for other bits.
 int CPlayer::FlyingContactAnimation(ColliderResult * contact) {
 	float forward[3];
 	D3DVECTOR dir;
@@ -1709,10 +1612,8 @@ int CPlayer::FlyingContactAnimation(ColliderResult * contact) {
 }
 
 // Address: 0x0008AE00
-// Status: matching
-// Draws the item of a vs. pickup: weights by the player's level (rank,
-// 1 to 4) from the vs. settings, the second table for a player without a
-// camera; ITEM_INVINCIBILITY when they are all zero.
+// Draws the item of a vs. pickup, weighted by the player's rank (1 to 4). A player without a camera uses the second
+// table. ITEM_INVINCIBILITY if all weights are zero.
 int CPlayer::rollVsItem() {
 	MissionStats weights;
 	int level = this->rank - 1;
@@ -1737,12 +1638,8 @@ int CPlayer::rollVsItem() {
 }
 
 // Address: 0x0008AEB0
-// Status: matching
-// Registers the lock-on query (0x328-0x393, a PointQuery of
-// g_pointRegistry): from the camera along its view, or from above the
-// player along his heading when he has no camera. The statement order of the
-// branch without a camera sets both the order of the hoisted loads and of
-// the stores.
+// Queues the lock-on query from the camera along its view, or from above the player along their heading without a
+// camera
 void CPlayer::QueueLockOn() {
 	D3DVECTOR dir;
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
@@ -1753,8 +1650,7 @@ void CPlayer::QueueLockOn() {
 			dir.x = camera->fpCameraPos.x - camera->trackingCameraPos.x;
 			dir.y = camera->fpCameraPos.y - camera->trackingCameraPos.y;
 			dir.z = camera->fpCameraPos.z - camera->trackingCameraPos.z;
-			// port: with free look the eye is where the player turned it, not where the game's camera would have it,
-			// and what one locks on to is what one looks at: the view as it is drawn (its eye and its target)
+			// with free look, lock on along the view as drawn, not the game's camera
 			if (HostFreeLook()) {
 				this->lockOnQuery.position.x = camera->cameraPosition[0], this->lockOnQuery.position.y = camera->cameraPosition[1], this->lockOnQuery.position.z = camera->cameraPosition[2];
 				dir.x = camera->cameraTarget[0] - camera->cameraPosition[0];
@@ -1832,11 +1728,8 @@ void CPlayer::QueueLockOn() {
 }
 
 // Address: 0x0008B200
-// Status: matching
-// Takes the result of the lock-on query: the lock-on point and camera mode
-// (locked on while the point is held, toggled by the lock button), or for a
-// player without a camera how long he has targeted the same other player.
-// Also whether the point the player owns (ownLockOnPoint) is targeted.
+// Takes the lock-on point and camera mode from the query, or for a player without a camera how long they have
+// targeted the same player. Also whether their own point is targeted.
 void CPlayer::TakeLockOn() {
 	RegisteredPoint * point;
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
@@ -1896,34 +1789,11 @@ void CPlayer::TakeLockOn() {
 }
 
 // Address: 0x0008B3E0
-// Status: matching
-// Looks for a rail (or, in movement state 5, a wall) ahead of position in
-// the frame of the angles, from the first point of the player file to the
-// same point moved along the heading by the step distance plus the speed
-// (then between the second and third points): returns 2 when one is taken,
-// as in FindRail. Otherwise probes the stage from from to the first
-// point (then between the other two) and takes the surface hit: the angles
-// and slopes of its normal, its plane in plane, its surface flags and kind,
-// and for an object triangle the move of the point since the last frame
-// (+0x190, +0x19C, MapBetweenTriangles). Returns 1 when the stage was hit,
-// else 0. The search radius of state 5 is read one field past the move
-// block (move[invincible + 1].trickJumpThresh, PlayerStats 0x140). The
-// surface code is written once per probe, as the original has it twice.
-// The second probe's object arm passes the triangle and its last-frame copy
-// to MapBetweenTriangles/TriangleTurn the other way round from the first probe
-// (previous = tri.v, tri = previous): at the shared tail the original holds
-// previous in [esp+0x38] and tri in edi, and the second probe's arm stores
-// object + 0x24 into the first and leaves the object itself in edi. A defect
-// of the original (LandOnGrindSurface passes them in the second probe's order);
-// the source keeps it.
-// Shape needed for the match: result = 1 opens all four arms (VC7 hoists it
-// above the object/stage branch of both probes); the object arms read
-// through a block-scope object pointer, copy the point directly and set
-// previous, tri and moved after the plane call (as in LandOnGrindSurface); hit is
-// declared in each probe's block; the forward vector of the heading and the
-// state-5 sweep delta are block locals of their own, so the hit point v is
-// not address-taken and VC7 may schedule its copy loads ahead of the stores
-// (all three share one slot, as in the original).
+// Looks for a rail (a wall in movement state 5) ahead of position. Returns 2 if one is taken, as in FindRail.
+// Otherwise probes the stage from from and takes the surface hit and, for an object, the point's move since the last
+// frame. Returns 1 on a hit, else 0. Original bugs: state 5 reads its search radius one field past the move block
+// (move[invincible + 1].trickJumpThresh), and the second probe passes the triangle and its last-frame copy in the
+// opposite order to the first.
 int CPlayer::FindRailOrWallAhead(D3DVECTOR * position, int * angles, D3DVECTOR * from, CollisionPlane * plane) {
 	SegmentHits probe;
 	D3DVECTOR dir;
@@ -2106,11 +1976,8 @@ ground:
 }
 
 // Address: 0x0008BB60
-// Status: matching
-// Finds a free place for the player near position: tries eight headings
-// (straight on, then alternately 45 degrees more to each side) at the
-// player's step distance, and takes the first whose path is clear of the
-// stage and whose five body points have no contacts.
+// Tries eight headings (straight on, then 45 degrees further to each side in turn) and takes the first with a clear
+// path and no contacts at the five body points
 void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 	int i;
 	BOOL found;
@@ -2184,11 +2051,8 @@ void CPlayer::FindFreePlace(D3DVECTOR * position, int * angles) {
 }
 
 // Address: 0x0008BF30
-// Status: matching
-// FindRail for a rail ahead of the player: the segment from from to
-// point, both ends moved one step (move[].stepDistance) along the heading in the
-// player's pitch; searches up or down by the player's height against
-// railSearchY_MAYBE. The second argument is not used.
+// FindRail with both ends of the segment moved one step along the heading. Searches up or down by the player's height
+// against railSearchY_MAYBE. angles isn't used.
 BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from) {
 	D3DVECTOR up;
 	float forward[3];
@@ -2284,9 +2148,7 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from) {
 }
 
 // Address: 0x0008C360
-// Status: matching
-// FindSideWall for rails, in the frame of the angles (the rail search of
-// FindRail along the player's side).
+// FindSideWall for rails, in the frame of the angles
 BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 	D3DVECTOR dir;
 	GrindPathHits hits;
@@ -2381,24 +2243,8 @@ BOOL CPlayer::FindSideRail(D3DVECTOR * from, D3DVECTOR * point, int * angles) {
 }
 
 // Address: 0x0008C790
-// Status: matching
-// Lands the player on the surface under the rail he grinds: tests a segment
-// across the rail (5 to each side, 1 below) and takes the point and the
-// surface angles; on a moving object also how far it moved and turned
-// since the last frame (+0x190, +0x19C).
-// forward is block-scoped (the original frame is 0x78 bytes), the three
-// pointers are cleared just before the probe and the result is a single
-// variable set there. The segment ends are one seg[2] array (two separate
-// vectors take the wrong slots). The offsets side * 5 are written in each
-// statement (VC7 shares them): with offset locals the z offset is stored and
-// reloaded instead of kept on the FPU (fst; fadd [z]).
-// The object arm reads through a block-scope object pointer (the original
-// keeps it in ebx, which then serves as previous), copies the point
-// directly and sets current, moved and previous after the plane call, in
-// that order: VC7 shares &tri.point with moved (ebp) and spills the
-// triangle pointer across the call into moved's slot, as the original does.
-// hit is declared in the probe's block: at function scope it ranks above
-// moved and the clearing of moved lands in the wrong slot (score 13).
+// Lands the player on the surface under the rail they grind. Tests a segment across the rail (5 to each side, 1
+// below), and on a moving object takes its move and turn since the last frame.
 BOOL CPlayer::LandOnGrindSurface() {
 	BOOL result;
 	D3DVECTOR * moved;
@@ -2498,30 +2344,14 @@ BOOL CPlayer::LandOnGrindSurface() {
 }
 
 // Address: 0x0008CB40
-// Status: matching
-// Quality: stand-in (a goto into an if body that only shapes the code)
-// Moves the player along the wall he runs on by the speed (as MoveOnPath
-// moves along a path): the wall is a stage rail (wallFound) or the rail of
-// the collision object wallObjectId, the position on it is the segment
-// wallSegment and the fraction wallT, run backwards when wallForward is set.
-// Writes the new point to out and keeps it in wallPoint while the wall goes
-// on; past its ends asks FindSideWall for a wall from the old point
-// (wallQueryOn says whether one was found). Returns the heading along the
-// segment; when the position is already past an end, angle is returned
-// uninitialized (FindSideWall does not write it), a defect of the original.
-// The segment ends are one ends[2] array: as two vectors VC7 orders the
-// stack slots a, b, d, saved by use, the array gives the original's d,
-// saved, a, b. The segment index is a separate local in each direction's
-// block: one function-scope index takes a register of its own, and VC7 then
-// clears the fields through eax instead of keeping 0 in ebp up to the
-// wallForward test (the original's ebp holds 0, then the index). In the forward
-// loop the heading difference is written after the point, so VC7 keeps the
-// shared differences on the FPU and stores d late.
+// Moves the player along a wall: a stage rail (wallFound) or the rail of object wallObjectId, at wallSegment and
+// wallT, run backwards when wallForward is set. Past its ends FindSideWall looks for the next (wallQueryOn says
+// whether there is one). Returns the heading.
 int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 	float length;
 	float pos;
 	int prev;
-	int angle = this->wallHeading;   // port: the heading kept when the position is past an end
+	int angle = this->wallHeading;   // kept if the position is already past an end
 	D3DVECTOR * wall;
 	D3DVECTOR d;
 	D3DVECTOR saved;
@@ -2644,12 +2474,7 @@ int CPlayer::MoveAlongWall(D3DVECTOR * out) {
 }
 
 // Address: 0x0008D040
-// Status: matching
-// Bumping into something while skating fast: picks the reaction by the kind
-// of the contact (requestedAnimation) and starts it; a cylinder contact only plays a
-// voice once. The flag is one variable stored at the end (the original keeps
-// 1 in eax for that store and 0 in edi from the entry); the voice choice is
-// an if/else into a local, where the ternary computes it in ecx or edx.
+// Bumping into something while skating fast. A cylinder contact only plays a voice, once.
 void CPlayer::Bump() {
 	BOOL contact = FALSE;
 	if (this->speedForwards > 1.3888888f) {
@@ -2720,7 +2545,6 @@ void CPlayer::Bump() {
 }
 
 // Address: 0x0008D1E0
-// Status: matching
 // The reaction for a contact of type 0 (SphereContactKind0).
 void CPlayer::BumpType0() {
 	switch (this->SphereContactKind0()) {
@@ -2749,30 +2573,9 @@ void CPlayer::BumpType0() {
 }
 
 // Address: 0x0008D280
-// Status: matching
-// Spraying. The spray button (or a held spray, sprayHeldLong and autoskateSpraying_MAYBE)
-// arms hasSprayCan once per spray delay when the player has a can. In a tag
-// the player can paint (TagUnderPlayer): shows the tag overlay and the nearest
-// mark not yet the player's, and while armed paints it: a big tag (excluded from the
-// progress) loses one point of its stamina per can, or gains a third while
-// the owner sprays it back; a small tag takes the nearest mark at once. Out
-// of tags a held spray still empties a can every 180 frames.
-// parentStateIsFour() is called in both arms of the tag test; VC7 hoists the
-// call above the test (the original then tests eax directly, test eax,eax).
-// The rival ownership written here is rivalOwners (stores at +0xb4), not
-// backTagState at 0xA8.
-// Matching notes: the mark loops index the packed states with i * 3, which
-// VC7 strength-reduces into its own counter set inside the loop guard (a
-// separate shift variable stepped by 3 gives other registers in every loop).
-// The two search loops name the shifted state (`state`); without it the first
-// one loads in another order. The packed updates clear and set in separate
-// statements (the original stores twice per field). The tag-query result is
-// named (`markIndex`): tested directly it gives test eax,eax instead of
-// cmp eax,ebx. The mark's position is taken before GetAction (markPoint),
-// as the original computes it before that call. type compares unsigned
-// (jb), so the original field was probably not the signed eTAGTYPE.
-// The inTag/sprayed bookkeeping after the no-tag arm keeps the original's
-// shared tail; cameras are block locals.
+// The spray button or a held spray arms hasSprayCan once per spray delay if the player has a can. A big tag (excluded
+// from the progress) loses one stamina per frame, or gains a third while its owner sprays it back. A small tag takes
+// the nearest mark at once. Outside tags a held spray still uses a can every 180 frames.
 void CPlayer::spray_MAYBE() {
 	BOOL fresh = FALSE;
 	BOOL wantSpray = FALSE;
@@ -3028,8 +2831,8 @@ void CPlayer::spray_MAYBE() {
 						this->playShortOrLongVoice();
 					} else {
 						if (camera != NULL) {
-							// port: not online, where the count is of this player's game alone: the stage is every
-							// player's to spray, and how much of it is whose is the gangs' own figures (Hud/GangWar.cpp)
+							// not online: this counts only this game's player, and Hud/GangWar.cpp shows each gang's
+							// share
 							if (tag->tagIndex >= 3 && !NetGraffitiShared()) {
 								SetWindowMissionFigures(camera->textOverlayID_MAYBE, 0);
 							}
@@ -3108,12 +2911,9 @@ void CPlayer::spray_MAYBE() {
 }
 
 // Address: 0x0008DF80
-// Status: matching
-// Takes the deepest stage contact of the sphere query: pushes the player out
-// of it (stagePushX, never down), and gives the animation (ContactAnimation), the
-// speed to keep and the surface (contactController, contactTeam) for it. Returns 0 to
-// stop, 1 by default, 9 and 10 for the two climbing kinds.
-BOOL NetGhostNoLift(const CPlayer * player);   // port: NetGhost.cpp
+// Takes the deepest stage contact: pushes the player out (stagePushX, never down) and gives the animation, the speed
+// to keep and the surface. Returns 0 to stop, 1 by default, 9 and 10 for the two climbing kinds.
+BOOL NetGhostNoLift(const CPlayer * player);   // NetGhost.cpp
 int CPlayer::TakeStageContact(int * animation, float * speed, float scale) {
 	D3DVECTOR dir;
 	float depth = 0.0f;
@@ -3137,7 +2937,7 @@ int CPlayer::TakeStageContact(int * animation, float * speed, float scale) {
 			contact = contact->next;
 		} while (contact != NULL);
 		if (best != NULL) {
-			// a share of the overlap a frame: over the ticks of a frame that share, not that share each tick
+			// scale is a share of the overlap per 60 Hz frame, so compound it over the ticks
 			scale = PlayerApproach(scale);
 			this->stagePushX = -(dir.x * depth * scale);
 			this->stagePushY = -(dir.y * depth * scale);
@@ -3180,7 +2980,7 @@ int CPlayer::TakeStageContact(int * animation, float * speed, float scale) {
 				break;
 			case 3:
 				result = 9;
-				NetGhostRammed(best->otherController_MAYBE);   // port: an online player's game is told (Player/NetGhost.cpp)
+				NetGhostRammed(best->otherController_MAYBE);   // tells an online player's game (Player/NetGhost.cpp)
 				break;
 			}
 			break;

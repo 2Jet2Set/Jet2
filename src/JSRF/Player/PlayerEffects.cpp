@@ -1,25 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerEffects.cpp
-Actions of the player (made by CPlayer::CPlayer or by each other), 0x000947F0-0x000973AF:
-CPlayerEffects (the effects that follow the player) and CWindEffect (the wind
-effect), then the skate ribbons CSkateRibbon and CSkateRibbonAlt_MAYBE with the classes
-that fade a copy of one side out, CFadingRibbon and CFadingRibbonAlt_MAYBE.
-Object edge: 0x94780 is the last CPlayer method (PlayerLandState); this object
-starts at a constructor that stores a new vtable and calls CActBase::CActBase,
-and nothing between the two calls across the edge. The object goes on past
-0x973AF: the scalar deleting destructors (0x97370-0x973B0 and on), the
-Exec1Default of CSkateRibbon (0x973D0, which calls the constructor 0x967E0
-below it) and CSkateRibbonAlt_MAYBE (0x97870) follow the other methods, up to at least
-the scalar deleting destructor 0x97C90 of CPickupEffect, whose methods
-0x97190-0x9736A are written here too (its class is declared in
-PlayerEffects.hpp; PlayerMovement.hpp includes it). Its
-float constants sit just before the vtable 0x1CD2E0 (0x1CD2D0-0x1CD2DC).
-Folded bodies. The bodies shared by several vtables are written in each
-class: Exec1Event (0x96F60, six classes), DrawListEvent (0x967B0, four
-classes), and Exec1Default (0x96980) and DrawListDefault (0x96F80) of
-CFadingRibbon and CFadingRibbonAlt_MAYBE. Each is given its address on one copy; the
-other copies carry none, and the vtables that point at
-the surviving body are identical-code folds.
-*/
+/* Helper actions of the player: effects that follow them (CPlayerEffects), wind, pickup effects and skate ribbons */
 
 #include "PlayerEffects.hpp"
 #include "PlayerHelpers.hpp"
@@ -31,19 +10,11 @@ float __cdecl FAbs(float x);
 float __cdecl FSqrt(float x);
 extern int g_texIndexPerStage[4];
 
-// The speeds at which the grinding effects of the player start and are at full
-// strength come from the graphics settings (GST_GRIND_NS and GST_GRIND_XS,
-// scaled by 10000 * 4.6296295e-06), the strengths there are GST_GRIND_NR and
-// GST_GRIND_XR. The original multiplies by the two constants one after the
-// other; the parentheses keep VC7 from folding them into one.
+// A speed from the graphics settings. Grind effects start at GRIND_NS with strength GRIND_NR and are full at GRIND_XS
+// with strength GRIND_XR.
 #define grindSetting(setting) ((g_graphicsSettings.getGraphicsSetting(setting) * 10000.0f) * 4.6296295e-06f)
 
-// The strength of the speed effects for a speed: GST_GRIND_NR below
-// GST_GRIND_NS, GST_GRIND_XR above GST_GRIND_XS, and between the two in
-// proportion, then limited to 0..1. A macro, as the original reloads the
-// speed for every FAbs call; the proportion is computed in two statements
-// (written as one expression, VC7 gives its two temporaries each other's
-// stack slots in the first of the two expansions).
+// Strength of the speed effects: GRIND_NR below GRIND_NS, GRIND_XR above GRIND_XS, linear between, clamped to 0..1
 #define speedEffectStrength(strength, player) { \
 	if (FAbs((player)->speedForwards) < grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS)) { \
 		strength = g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_NR); \
@@ -58,15 +29,8 @@ extern int g_texIndexPerStage[4];
 	strength = fmax(strength, 0.0f); \
 }
 
-// Keeps one effect of CEffectManager in step with whether it is wanted:
-// starts it (CreateEffect) the first time, shows it again after it was hidden
-// (RestartEffect), moves it (SetDirection), points it (SetNormal, when dir is
-// given) and scales it (SetBlend, when useScale is set); an unwanted effect
-// that is shown gets hidden. A macro: the original recomputes every argument
-// address at each use, where an inline function's parameters are kept in
-// registers (and spill the player pointer).
-// Every tick: an effect is started, shown and hidden on the frames alone (g_frame), as often as at 60 Hz; one that is
-// shown is moved, pointed and scaled every tick, so it stays on the player between them.
+// Shows or hides one effect of CEffectManager as wanted. Starting, showing and hiding happen on 60 Hz frames only. A
+// shown effect is moved, pointed (if dir) and scaled (if useScale) every tick, so it stays on the player.
 #define keepEffect(effects, handle, active, wanted, type, position, spawnDir, dir, useScale, scale) { \
 	if (wanted) { \
 		if (*(handle) < 0) { \
@@ -97,9 +61,7 @@ extern int g_texIndexPerStage[4];
 
 bool SnowFoot(CPlayer * p, int foot);   // Port: Stage/Snow.cpp
 
-// Constructor: no effects yet (handles -1, nothing shown).
 // Address: 0x000947F0
-// Status: matching
 CPlayerEffects::CPlayerEffects(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->handles[0] = -1;
 	this->handles[1] = -1;
@@ -147,13 +109,7 @@ CPlayerEffects::CPlayerEffects(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 
 #define RELEASE(i) if (this->handles[i] >= 0) { effects->StopEmission(this->handles[i]); }
 
-// Address: 0x00097370
-// Status: matching
-// CPlayerEffects::`scalar_deleting_destructor', generated with the vtable.
-
-// Releases every effect that is still running, then ~CActBase.
 // Address: 0x000948F0
-// Status: matching
 CPlayerEffects::~CPlayerEffects() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -183,20 +139,8 @@ CPlayerEffects::~CPlayerEffects() {
 
 #undef RELEASE
 
-// Updates the effects that follow the player, from the state of its parent
-// CPlayer: flags in getMissionFlags5Inverted() switch groups of them on, and
-// CPlayer::+0xE54 says which of a group are wanted. The first groups scale
-// with the speed (speedEffectStrength), the later ones with the velocity
-// vector (+0xDE8, negated) and the distance between two bones.
-// Each group copies the velocity into its own block-scope direction, and the
-// 0x2000 group uses its own input vector: VC7 then shares their stack slots
-// as the original does (strength 0x10, a temporary 0x14, velocity 0x18, the
-// directions 0x24 and 0x3C, boneSpan 0x30, normal 0x48, offset 0x54) and
-// schedules the copies as there. The groups whose condition is tested once
-// for two effects are written as if/else with TRUE and FALSE. Normalizing the
-// copy in the 0x800 and 4 groups is dead in the original too.
 // Address: 0x00094AB0
-// Status: matching
+// getMissionFlags5Inverted() enables groups of effects and animationFlags says which of a group are wanted
 void CPlayerEffects::Exec1Default() {
 	TICK_EVERY(this);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -215,8 +159,8 @@ void CPlayerEffects::Exec1Default() {
 	velocity.x = -player->moveVector.x;
 	velocity.y = -player->moveVector.y;
 	velocity.z = -player->moveVector.z;
-	// Port: the smoke under the feet asked for a move vector longer than 1, but it is a direction, 1 long at the most:
-	// on the Xbox the rounding decided, by the heading. Any move will do.
+	// Any movement makes smoke under the feet. The original asks for a move vector longer than 1, but it is a
+	// direction of length 1 at most, so rounding decided.
 	BOOL moving = FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 0.1f;
 	boneSpan.x = player->attachPointsWorld[4].x - player->attachPointsWorld[3].x;
 	boneSpan.y = player->attachPointsWorld[4].y - player->attachPointsWorld[3].y;
@@ -342,22 +286,14 @@ void CPlayerEffects::Exec1Default() {
 #undef speedEffectStrength
 #undef grindSetting
 
-// Constructor: nothing playing yet.
 // Address: 0x00095FC0
-// Status: matching
 CWindEffect::CWindEffect(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->playing = 0;
 	this->kind = 0;
 	this->variant = 0;
 }
 
-// Address: 0x00097390
-// Status: matching
-// CWindEffect::`scalar_deleting_destructor', generated with the vtable.
-
-// Stops its effect, then ~CActBase.
 // Address: 0x00095FF0
-// Status: matching
 CWindEffect::~CWindEffect() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL && this->playing != 0) {
@@ -377,17 +313,9 @@ CWindEffect::~CWindEffect() {
 		} \
 		break;
 
-// Chooses the wind effect from the player's state (the parent CPlayer:
-// +0xE6C selects among 12 states, each with one effect while +0xE70 is set
-// and another when not) and keeps it in step with the player: started, moved
-// and aimed along the player's up vector (turned by the angles at 0xCC8, 0xCCC
-// and 0xCD0), stopped when the state has none; it also stops whenever the
-// player's movementState is not 3.
-// The original's three "kind = id" stores, one ending each branch of the
-// update, are VC7's tail duplication of the one store written after the
-// if/else; written in each branch, two of them merge.
 // Address: 0x00096070
-// Status: matching
+// Picks the wind effect from the player's animation and aims it along their up vector. Stops it if the animation has
+// none or movementState isn't 3.
 void CWindEffect::Exec1Default() {
 	TICK_EVERY(this);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -420,7 +348,7 @@ void CWindEffect::Exec1Default() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		if (!g_frame) {
-			// Between frames the effect only follows the player: it starts, changes and stops on the frames
+			// between frames the effect only follows the player
 			if (id != 0 && this->kind == id && this->playing != 0) {
 				effects->SetDirection(this->handle, &player->attachPointsWorld[11]);
 				effects->SetNormal(this->handle, &direction);
@@ -461,7 +389,6 @@ void CWindEffect::Exec1Default() {
 #undef WIND_STATE
 
 // Address: 0x000963E0
-// Status: matching
 CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->counts[0] = 0;
@@ -477,12 +404,7 @@ CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	this->sideFlags_MAYBE[1] = 0;
 }
 
-// CSkateRibbon::`scalar_deleting_destructor', generated with the vtable.
-// Address: 0x000973B0
-// Status: matching
-
-// A copy of CFadingRibbon::Exec1Default (0x00096980) that the linker folded
-// away (it has no address of its own): the vtable points at the surviving body.
+// Same as CFadingRibbon::Exec1Default
 void CFadingRibbonAlt_MAYBE::Exec1Default() {
 	int age = this->age;
 	if (age < 0x3C) {
@@ -497,15 +419,13 @@ void CFadingRibbonAlt_MAYBE::Exec1Default() {
 	}
 }
 
-// The two points of the player that each side of the ribbon follows (indices of
-// the player's +0xCE0 for point a and point b), and whether a side leaves a
-// ribbon for each of the 0x1C values of the player's +0xE80
+// The two points each side of the ribbon follows (indices of attachPointsWorld for a and b), and whether a side
+// leaves a ribbon at each animation frame
 extern int  g_ribbonAttachIndices[2][2];
 extern BYTE g_ribbonFrameFlags[2][0x1C];
 
-// Between the frames a side that leaves a ribbon keeps its first sample on the skate, and its two effects with it:
-// the head follows the player every tick. The samples behind it move up, are counted, and the effects start and
-// stop, on the frames alone (one sample a 60th at any rate).
+// Keeps the head of a ribbon and its two effects on the skate every tick. Samples are added, and effects start and
+// stop, only on the 60 Hz frames.
 static void MoveRibbonHead(RibbonSegment * segments, D3DVECTOR * current, CollisionPlane * plane, CEffectManager * effects, int * handles) {
 	D3DVECTOR projected;
 	DistanceToPlane((float *)&projected, (float *)&current[0], (float *)plane);
@@ -536,13 +456,9 @@ static void MoveRibbonHead(RibbonSegment * segments, D3DVECTOR * current, Collis
 	}
 }
 
-// Per side: while the player skates in the state that leaves a ribbon, puts the
-// two points of the player (projected onto the plane at +0xE84 and lifted by
-// half its normal) in front of the samples, which move up by one, and keeps the
-// two effects at the head of the ribbon in step with it; a side that stops
-// leaves its samples to a new CFadingRibbon, which fades them out.
 // Address: 0x000973D0
-// Status: matching
+// Per side: adds the two player points in front of the samples (projected onto the ground plane and lifted by half
+// its normal) and keeps the two effects there. A side that stops hands its samples to a new CFadingRibbon.
 void CSkateRibbon::Exec1Default() {
 	TICK_EVERY(this);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -630,10 +546,8 @@ void CSkateRibbon::Exec1Default() {
 	}
 }
 
-// Releases both vertex buffers (until nothing holds them), then the effects
-// that are still running, then ~CActBase.
 // Address: 0x000964B0
-// Status: matching
+// Releases both vertex buffers until nothing holds them, and stops the running effects
 CSkateRibbon::~CSkateRibbon() {
 	for (UINT i = 0; i < 2; i++) {
 		while (this->buffers[i]->Release() != 0) {
@@ -651,12 +565,9 @@ CSkateRibbon::~CSkateRibbon() {
 	}
 }
 
-// Fills the vertex buffer of each side that has two samples or more with a
-// strip (the two points of a sample, alpha from the table and the sample's
-// index as texture coordinate), then draws the strips without texture and
-// lighting.
 // Address: 0x00096560
-// Status: matching
+// Builds a strip for each side with two or more samples (alpha from the table, the index as texture coordinate) and
+// draws it without texture and lighting
 void CSkateRibbon::DrawListDefault(unsigned phase) {
 	if (phase == 4) {
 		void * data;
@@ -708,12 +619,8 @@ void CSkateRibbon::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Draws like DrawListDefault while the player is in movement state 0x1B. One
-// body for CSkateRibbon, CFadingRibbon, CSkateRibbonAlt_MAYBE and CFadingRibbonAlt_MAYBE (the
-// linker folded the copies); only the first has an address.
 // Address: 0x000967B0
-// Status: matching
-// Symbol: ?DrawListEvent@CSkateRibbon@@UAEXI@Z
+// Runs DrawListDefault while the player is in movement state 0x1B
 inline void CSkateRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
@@ -721,10 +628,8 @@ inline void CSkateRibbon::DrawListEvent(unsigned phase) {
 	}
 }
 
-// Copies the samples of one side of the ribbon and starts to fade them out
-// over 0x168 frames.
 // Address: 0x000967E0
-// Status: matching
+// Copies the samples of one side of the ribbon, to fade out over 0x168 frames
 CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CSkateRibbon * source, int side) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->count = source->counts[side];
@@ -738,23 +643,15 @@ CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
-// CFadingRibbon::`scalar_deleting_destructor', generated with the vtable.
-// Address: 0x00097830
-// Status: matching
-
-// Releases the vertex buffer (until nothing holds it), then ~CActBase.
 // Address: 0x00096920
-// Status: matching
+// Releases the vertex buffer until nothing holds it
 CFadingRibbon::~CFadingRibbon() {
 	while (this->buffer->Release() != 0) {
 	}
 }
 
-// Fades with the frames left: full strength (0x100) until 60 are left, then
-// down to 0; deletes the action when they have run out.
 // Address: 0x00096980
-// Status: matching
-// Symbol: ?Exec1Default@CFadingRibbon@@UAEXXZ
+// Full strength (0x100) until 60 frames are left, then fades to 0 and deletes the action
 inline void CFadingRibbon::Exec1Default() {
 	int age = this->age;
 	if (age < 0x3C) {
@@ -770,7 +667,6 @@ inline void CFadingRibbon::Exec1Default() {
 }
 
 // Address: 0x000969E0
-// Status: matching
 CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->counts[0] = 0;
@@ -786,18 +682,9 @@ CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, 
 	this->sideFlags_MAYBE[1] = 0;
 }
 
-// CSkateRibbonAlt_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-// Address: 0x00097850
-// Status: matching
-
-// Like the one of CSkateRibbon, but for movement state 4 alone, with the plane
-// at +0xEA4 and effect type 9: per side, while the player is in that state,
-// puts the two points of the player (projected onto the plane and lifted by
-// half its normal) in front of the samples, which move up by one, and keeps
-// the two effects at the head of the ribbon in step with it; a side that stops
-// leaves its samples to a new CFadingRibbonAlt_MAYBE, which fades them out.
 // Address: 0x00097870
-// Status: matching
+// Like CSkateRibbon::Exec1Default, but for movement state 4, with the plane at 0xEA4 and effect type 9
+
 void CSkateRibbonAlt_MAYBE::Exec1Default() {
 	TICK_EVERY(this);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -884,10 +771,8 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 	}
 }
 
-// Releases both vertex buffers (until nothing holds them), then the effects
-// that are still running, then ~CActBase.
 // Address: 0x00096AB0
-// Status: matching
+// Releases both vertex buffers until nothing holds them, and stops the running effects
 CSkateRibbonAlt_MAYBE::~CSkateRibbonAlt_MAYBE() {
 	for (UINT i = 0; i < 2; i++) {
 		while (this->buffers[i]->Release() != 0) {
@@ -905,12 +790,8 @@ CSkateRibbonAlt_MAYBE::~CSkateRibbonAlt_MAYBE() {
 	}
 }
 
-// Fills the vertex buffer of each side that has two samples or more with a
-// strip (the two points of a sample, alpha from the table and the sample's
-// index as texture coordinate), then draws the strips without texture and
-// lighting.
 // Address: 0x00096B60
-// Status: matching
+// Same as CSkateRibbon::DrawListDefault
 void CSkateRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
 	if (phase == 4) {
 		void * data;
@@ -963,10 +844,8 @@ void CSkateRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Copies the samples of one side of the ribbon and starts to fade them out
-// over 0x168 frames.
 // Address: 0x00096DC0
-// Status: matching
+// Copies the samples of one side of the ribbon, to fade out over 0x168 frames
 CFadingRibbonAlt_MAYBE::CFadingRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CSkateRibbonAlt_MAYBE * source, int side) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->count = source->counts[side];
@@ -980,24 +859,15 @@ CFadingRibbonAlt_MAYBE::CFadingRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID
 	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
-// CFadingRibbonAlt_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-// Address: 0x00097C70
-// Status: matching
-
-// Releases the vertex buffer (until nothing holds it), then ~CActBase.
 // Address: 0x00096F00
-// Status: matching
+// Releases the vertex buffer until nothing holds it
 CFadingRibbonAlt_MAYBE::~CFadingRibbonAlt_MAYBE() {
 	while (this->buffer->Release() != 0) {
 	}
 }
 
 // Address: 0x00096F60
-// Status: matching
-// Symbol: ?Exec1Event@CPlayerEffects@@UAEXXZ
-// Slot 5, one body for CPlayerEffects, CWindEffect, CSkateRibbon, CFadingRibbon,
-// CSkateRibbonAlt_MAYBE and CFadingRibbonAlt_MAYBE (the linker folded the copies, so this is the
-// only one): runs Exec1Default while the player is in movement state 0x1B.
+// Slot 5: runs Exec1Default while the player is in movement state 0x1B
 inline void CPlayerEffects::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
@@ -1005,10 +875,6 @@ inline void CPlayerEffects::Exec1Event() {
 	}
 }
 
-// Copies of CPlayerEffects::Exec1Event (0x00096F60), CSkateRibbon::DrawListEvent
-// (0x000967B0) and CFadingRibbon::DrawListDefault (0x00096F80) that the linker
-// folded away (they have no address of their own): the vtables point at the
-// surviving bodies.
 void CFadingRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
@@ -1023,11 +889,8 @@ inline void CFadingRibbon::DrawListEvent(unsigned phase) {
 	}
 }
 
-// Fills the vertex buffer with a strip like CSkateRibbon::DrawListDefault,
-// but the alpha of each point is scaled by the fade, and draws it.
 // Address: 0x00096F80
-// Status: matching
-// Symbol: ?DrawListDefault@CFadingRibbon@@UAEXI@Z
+// Like CSkateRibbon::DrawListDefault, with the alpha scaled by the fade
 inline void CFadingRibbon::DrawListDefault(unsigned phase) {
 	if (phase == 4) {
 		void * data;
@@ -1154,7 +1017,6 @@ inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x00097190
-// Status: matching
 CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -1169,12 +1031,7 @@ CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 	}
 }
 
-// CPickupEffect::`scalar_deleting_destructor', generated with the vtable.
-// Address: 0x00097C90
-// Status: matching
-
 // Address: 0x00097250
-// Status: matching
 CPickupEffect::~CPickupEffect() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL && this->handle >= 0) {
@@ -1183,7 +1040,6 @@ CPickupEffect::~CPickupEffect() {
 }
 
 // Address: 0x000972C0
-// Status: matching
 void CPickupEffect::Exec0Default() {
 	TICK_EVERY(this);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -1201,8 +1057,6 @@ void CPickupEffect::Exec0Default() {
 	}
 }
 
-// CWindEffect's copy of CPlayerEffects::Exec1Event (0x00096F60), folded away as
-// the others are.
 void CWindEffect::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
@@ -1211,8 +1065,6 @@ void CWindEffect::Exec1Event() {
 }
 
 // Address: 0x00097350
-// Status: matching
-// Symbol: ?Exec0Event@CPickupEffect@@UAEXXZ
 inline void CPickupEffect::Exec0Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {

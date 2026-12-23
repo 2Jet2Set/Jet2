@@ -1,5 +1,4 @@
-// A Windows program's resources, whose names in capitals build.py fills in (resources): its icon (tools/icon.py makes it), its version, and its
-// manifest.
+// Icon, version and manifest of a Windows program. build.py fills in the names in capitals.
 1 ICON "../art/jet2.ico"
 1 24 "program.manifest"
 

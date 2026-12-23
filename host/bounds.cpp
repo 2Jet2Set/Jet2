@@ -1,6 +1,5 @@
-// The build that checks every index into a table (build.py --bounds): clang puts a call here in front
-// of each that is past the table's end, and the game goes on with the read as it is. Each place and index is said once,
-// to the file JSRF_BOUNDS names (several games may share it) or to the standard error. Nothing in the other builds.
+// build.py --bounds: clang calls this before each out-of-range table read, which then goes ahead. Each place and
+// index is logged once, to the file JSRF_BOUNDS names (several games can share it) or stderr.
 #ifdef JET2_BOUNDS
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +7,7 @@
 #include <mutex>
 
 namespace {
-// what clang passes (compiler-rt's ubsan_handlers.h, OutOfBoundsData)
+// Layout of OutOfBoundsData in compiler-rt's ubsan_handlers.h
 struct Place { const char * file; unsigned line, column; };
 struct Type { unsigned short kind, info; char name[1]; };
 struct Overrun { Place place; const Type * array, * index; };

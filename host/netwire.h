@@ -1,14 +1,11 @@
 #pragma once
 // Someone is using this to attack our online server with fake clients. We never agreed to it.
 //
-// The online world's packets: what the game (host/online.cpp) and the world's server say to each
-// other, and how they are sealed. Both compile this file, the game on Windows and the server on Linux or Windows.
+// Packets between the game (host/online.cpp) and the world's server, and how they're sealed. Both compile this file.
 //
-// Every packet is a header and a body. The header is the packet's kind, the protocol's number and the session it
-// belongs to. HELLO, WELCOME, INFOASK and INFO are open; everything else is sealed: encrypted and signed with the
-// session's key (XChaCha20-Poly1305, host/monocypher.cpp), numbered, and dropped unless it opens, which nobody but
-// the two ends can make it do. The key comes of an exchange (X25519) between the game's key for this session and two
-// of the server's: the one it keeps for good, which a game may check, and one made for the session.
+// A packet is a header (kind, protocol number, session) and a body. HELLO, WELCOME, INFOASK and INFO are open. The
+// rest are sealed with the session's key (XChaCha20-Poly1305) and numbered. The key comes from an X25519 exchange
+// between the game's key for the session and two of the server's: its permanent one and one for the session.
 #include <map>
 #include <stdint.h>
 #include <string.h>
@@ -21,41 +18,36 @@ const uint32_t MAGIC = 0x3153324A;   // "J2S1"
 const int PROTOCOL = 13;
 const int DEFAULT_PORT = 52277;
 const size_t HEADER = 12, SEALED = 8 + 16, MAX_PACKET = 1200, MAX_BODY = MAX_PACKET - HEADER - SEALED;
-const size_t HELLO_SIZE = 160;       // a HELLO is padded to this, so that no answer is longer than what was asked
+const size_t HELLO_SIZE = 160;       // padded, so no reply is longer than the request
 const int MOST_PLAYERS = 64;
-const int SHOWN = 24;                // the others a player is sent at most: the nearest in their stage
+const int SHOWN = 24;                // other players sent to a player at most: the nearest in their stage
 
 enum Type : uint8_t {
 	HELLO = 1, WELCOME, INFOASK, INFO,                     // open
 	JOIN, ACCEPT, REFUSE, BYE,                             // sealed from here
 	STATE, STATES, STATUS, UPDATE, PAINT, CHATS, ROSTER, CHOICEASK, CHOICES, PIECEASK, PIECES, NOTICE, EVENT,
 	ITEMS,
-	LINK, SAVE,                                            // (0.9.16: a server before it drops them unread)
-	CLOCK, DID,                                            // the server's clock, and what a player did that the others must know now (below)
+	LINK, SAVE,                                            // 0.9.16, dropped by older servers
+	CLOCK, DID,                                            // both below
 	SKIN, SKINASK, SKINS,                                  // skins (below); older servers drop these
 	TYPES
 };
 inline bool Sealed(int type) { return type >= JOIN && type < TYPES; }
 
-// ---- a player on more than one device ----
-// A player is the secret their game keeps (save/online.key), so the same secret on another device is the same player
-// there: their gangs, cash and graffiti in the world, and the story's save. The launcher's Link page asks the server
-// for a code (LINK_MAKE, with the secret, as JOIN has it): eight digits, good for LINK_SECONDS, which the server keeps
-// with the secret and no longer. The code typed into the launcher of the other device (LINK_TAKE) is answered with that
-// secret, which that device keeps in place of its own from then on (the old one is kept beside it, online.key.old).
+// LINK: playing as the same player on another device. The launcher's Link page gets a code from the server
+// (LINK_MAKE), valid for LINK_SECONDS, to type on the other device (LINK_TAKE). That device's old key is kept as
+// online.key.old.
 //
-// The story's save follows the secret: the server keeps one file for each (SAVE), the game's JSRFDATA.SAV as it is,
-// with a revision that goes up by one each time it is written. A game asks what is there (SAVE_ASK), fetches it a
-// piece at a time (SAVE_GET), or sends its own (SAVE_PUT) saying which revision it had taken: the server takes one that
-// was made of the revision it has, and says what it has to one that was not. Which of two saves that were both played
-// on is kept is the game's to say (host/sync.cpp): its weight is how long it has been played.
+// SAVE: the server keeps each player's JSRFDATA.SAV with a revision that goes up on every write. A game asks what's
+// there (SAVE_ASK), fetches it in pieces (SAVE_GET), or sends its own with the revision it was based on (SAVE_PUT).
+// If that's out of date, the server says what it has, and the game keeps the save played longer (host/sync.cpp).
 //
-// Both are a session's that has not joined (host/vault.h): nobody has to be in the world, or ever go there.
+// Neither needs the player to join the world (host/vault.h).
 enum { LINK_MAKE = 1, LINK_TAKE };
-enum { SAVE_ASK = 1, SAVE_GET, SAVE_PUT };   // (the answers: SAVE_ASK what the server has, SAVE_GET a piece of it, SAVE_PUT a piece taken)
+enum { SAVE_ASK = 1, SAVE_GET, SAVE_PUT };   // replies: what the server has, a piece, a piece taken
 const int LINK_SECONDS = 600;
 const size_t LINK_CODE = 8, SAVE_MOST = 0x20000;
-// The code as it is typed: its digits, whatever else was typed with them left out
+// Just the digits of a typed code
 inline std::string LinkCode(const std::string & typed) {
 	std::string code;
 	for (char c : typed)
@@ -63,7 +55,6 @@ inline std::string LinkCode(const std::string & typed) {
 	return code;
 }
 
-// ---- reading and writing a body ----
 struct Writer {
 	uint8_t data[MAX_PACKET];
 	size_t size = 0;
@@ -81,7 +72,7 @@ struct Writer {
 	size_t room() const { return full ? 0 : MAX_BODY - size; }
 };
 
-// Everything read is checked against what is left; once past the end every read gives zero and ok is false.
+// Bounds-checked: past the end, every read gives zero and ok is false
 struct Reader {
 	const uint8_t * p = nullptr;
 	size_t left = 0;
@@ -104,26 +95,20 @@ struct Reader {
 	}
 };
 
-// ---- the server's clock ----
-// Every game keeps the server's clock, so that it knows how long ago another game made what it hears of. A game asks
-// (CLOCK: its own clock, in milliseconds) and the server answers at once with what it was given and its own clock then,
-// in microseconds since it started. Of the answers, the one that took the least time there and back says best where
-// the server's clock is: halfway through that time (host/online.cpp's ClockHeard). A player's state is stamped with
-// the server's clock as their game reckons it.
+// CLOCK: a game sends its clock (milliseconds), and the server replies with that and its own (microseconds since it
+// started). The reply with the shortest round trip gives the best estimate, halfway through it (ClockHeard in
+// host/online.cpp).
 //
-// ---- what a player does to the others ----
-// What a player does that the others have to know of at once (a back sprayed, a ram, a bomb, a pickup taken: Item,
-// below) is sent by itself the moment it is done (DID: how many, then each with its number), and again every
-// DID_AGAIN seconds until the server says it has it (DID back: the number of the last it took). The server tells the
-// others of the place then and there (ITEMS), and again with its updates for those that were lost.
+// DID: what a player does that the others must know at once (Item, below). Sent immediately, numbered, and repeated
+// every DID_AGAIN seconds until the server confirms it. The server passes it on right away (ITEMS), and again with
+// its updates in case it was lost.
 const double DID_AGAIN = 0.05;
-const int ITEMS_AT_ONCE = 0x80;   // of ITEMS' count: these are sent the moment they came, not with the updates
+const int ITEMS_AT_ONCE = 0x80;   // in ITEMS' count: sent immediately, not with the updates
 
-// ---- text: names and lines of chat ----
-// Printable ASCII only ('$' begins a code of the game's own text), no space at either end, of the length allowed
-#undef NAME_MAX   // (<limits.h> has one on POSIX systems)
+// Names and chat: printable ASCII, no space at either end. '$' starts a code in the game's text.
+#undef NAME_MAX   // <limits.h> has one on POSIX
 const size_t NAME_MAX = 16, CHAT_MAX = 160;
-// (dollars: a line of the server's own, which may name a sum; whoever draws it writes the sign as the game's text has it)
+// dollars: allow '$', for the server's own lines. Whoever draws them converts it for the game's text.
 inline bool PlainText(const std::string & text, size_t most, bool dollars = false) {
 	if (text.empty() || text.size() > most || text.front() == ' ' || text.back() == ' ') return false;
 	for (char c : text)
@@ -131,33 +116,29 @@ inline bool PlainText(const std::string & text, size_t most, bool dollars = fals
 	return true;
 }
 
-// ---- a player as the others see them ----
-// What one game tells the others of its player (src/JSRF/Player/NetGhost.cpp has the same)
-// A race of the online world is its players' alone, RACE_MOST of them at the most, as a Tagger's Tag is. /race takes how
-// many laps it is (/race 5, /race chuo 5): LAPS_USUAL where it is not said, LAPS_MOST at the most, and one on a track
-// that does not come round.
+// A race's laps (/race 5, /race chuo 5): LAPS_USUAL by default, LAPS_MOST at most, always 1 on a track that doesn't
+// loop.
+//
+// GhostState, below, must match NetGhostState in src/JSRF/Player/NetGhost.cpp.
 const int LAPS_USUAL = 2, LAPS_MOST = 5;
-const int RACE_MOST = 16;   // the players of an event
+const int RACE_MOST = 16;   // players in an event, at most
 
-// What a player did with the things of a race, which the others in the place have to know of. Each game has its own
-// pickups and its own bombs: one tells what became of its own, the server tells the others of the place, and each of
-// them does the same to its own. kind 1: a pickup taken (a: the mission's list, b: which of it). 2: a bomb or a mine
-// went off at a place; victim is the slot of the player it went off at, 0 for nobody. 3: a mine was laid at a place.
-// 4: a Tagger's Tag (below): the player sprayed the tag on the back of another, victim: at[0] frames of paint, of the
-// at[1] that back takes in all. The server keeps what each back has left, and tells everyone with the event.
-// 5: the player buys something with their cash (below): a is what kind of thing, b which.
-// 6: the player rammed another, victim, with a boost dash: who is knocked down in their own game, as the versus
-// game's is (the rammer's game pushes its player out of the other before the two overlap in the victim's).
-// 7: the server's own doing, on an admin's word (server.cpp's Command), which it takes from no game and which comes
-// from no player's slot: a is what (ADMIN_, below), victim whom it is for (0: everyone in the place), at where.
+// What a player did that the others in the place must know. Each game has its own pickups and bombs, so it reports
+// what happened to them and the others do the same to theirs.
+//     1: took a pickup (a: the mission's list, b: which)
+//     2: a bomb or mine went off at a player (victim: their slot, 0 for nobody)
+//     3: laid a mine
+//     4: Tagger's Tag: sprayed victim's back with at[0] frames of paint, of the at[1] it takes in all
+//     5: buys something (a: what kind of thing, b: which)
+//     6: rammed victim with a boost dash, which knocks them down in their own game
+//     7: an admin's command, from the server only (a: ADMIN_, victim: who it's for, 0 for everyone in the place)
 enum { ITEM_TAKEN = 1, ITEM_BLAST, ITEM_MINE, ITEM_TAGGED, ITEM_BUY, ITEM_RAM, ITEM_ADMIN };
-// What an admin does to the players of a place. A drop is pickups thrown out from a place, as an enemy's are, which
-// every game there has for its own player: a is ADMIN_DROP and the pickup's kind (a can, five cans, a red can of
-// health, a box of the versus games' items), b how many (DROP_MOST at the most), and with DROP_ROUND each game throws
-// them from where its own player is. A bomb goes off at the one it is for and a mine is laid at the place, as a
-// race's; a slap knocks them down as a boost dash does; a power is ten seconds of b (the versus items' invincibility,
-// or invisibility); a fill is all the cans and health they can have; a move puts them at the place,
-// in the stage they are in (b 0) or in another of the world (b: 1 and its mission), where their game takes them.
+// What an admin can do to the players of a place.
+//     DROP + kind (a can, five cans, health, a versus item box): throws b pickups from the place
+//     DROP_ROUND in b: from each player instead
+//     BOMB goes off at its target, MINE is laid at the place, SLAP knocks down like a boost dash
+//     POWER: ten seconds of b (invincible or invisible). FILL: all the cans and health they can have.
+//     MOVE: to the place, in their stage (b 0) or another (b: 1 + its mission)
 enum { ADMIN_DROP = 0, ADMIN_BOMB = 8, ADMIN_MINE, ADMIN_SLAP, ADMIN_POWER, ADMIN_FILL, ADMIN_MOVE };
 enum { DROP_CAN = 0, DROP_CANS = 1, DROP_HEALTH = 2, DROP_BOX = 5, DROP_MOST = 20, DROP_ROUND = 0x80 };
 enum { POWER_INVINCIBLE, POWER_INVISIBLE };
@@ -176,18 +157,17 @@ struct GhostState {
 	int   character;
 	float position[3];
 	int   angles[3];
-	float root[3];              // the pose: where the first bone is, and how each bone is turned (0x10000 a turn)
+	float root[3];              // the pose: the first bone's position and each bone's rotation (0x10000 a turn)
 	int   bones;
 	short rotation[48][3];
-	float move[3];              // the body's move of a 60 Hz frame
-	int   contact;              // 0: no body to meet; else 1 + the body's kind (1 down, 2 invincible, 3 boosting)
-	float velocity[3];          // how fast the player goes, in units a second, as their game had them last
-	int   leap;                 // a count of the times the player was put somewhere (a door, a fall, a start): not skated there
-	int   lap, section;         // in a race: the laps done and the gate of the track's path next,
-	float gate;                 // and how far that gate is
-	// When it was made, in milliseconds of the server's clock as its game reckons it (CLOCK). The states come as the
-	// net lets them, late by this much and that, and one may come twice: a game puts each where its stamp says, and
-	// shows the player where they are now, gone on from there as they were going. (Not in a file of states: stamped false.)
+	float move[3];              // the body's movement per 60 Hz frame
+	int   contact;              // 0: no body; else 1 + its kind (1 down, 2 invincible, 3 boosting)
+	float velocity[3];          // units a second
+	int   leap;                 // times the player was placed (door, fall, start), not skated
+	int   lap, section;         // in a race: laps done, and the next gate on the track's path
+	float gate;                 // distance to that gate
+	// Milliseconds of the server's clock (CLOCK). States arrive late or twice, so a game places each by its stamp and
+	// moves the player on from there. Files have none (stamped false).
 	uint32_t stamp;
 	uint8_t loops, sounds, sound[4];   // what the player sounds like (PutSounds)
 };
@@ -211,8 +191,7 @@ inline void PutState(Writer & w, const GhostState & s, bool stamped = true) {
 	w.bytes(&s.gate, sizeof s.gate);
 }
 
-// Only numbers the game can take are let through. The game looks nothing up by them but the character, which is one
-// of its 24; the rest are places, angles and speeds, and any angle is one.
+// Rejects values the game can't take
 inline bool GetState(Reader & r, GhostState & s, bool stamped = true) {
 	memset(&s, 0, sizeof s);
 	if (stamped) s.stamp = r.u32();
@@ -245,9 +224,9 @@ inline bool GetState(Reader & r, GhostState & s, bool stamped = true) {
 	return true;
 }
 
-// What a player sounds like: the loops they make (two bits for the one of their move, a bit for each other), how many
-// other sounds they have made, and the last four, a cue of the skates' bank or, with the top bit, of their voice's.
-// They come after the state, or after all the states of a packet in their order; a game or a server before 0.9.27 has none.
+// A player's sounds: their loops (two bits for the movement's, one for each other), a count of other sounds, and the
+// last four cues (top bit: the voice's bank, else the skates'). Sent after a packet's states, in the same order.
+// Missing before 0.9.27.
 const size_t SOUNDS_SIZE = 6;
 inline void PutSounds(Writer & w, const GhostState & s) {
 	w.u8(s.loops);
@@ -261,33 +240,31 @@ inline void GetSounds(Reader & r, GhostState & s) {
 	r.bytes(s.sound, sizeof s.sound);
 }
 
-// ---- graffiti ----
-// A tag is the save data's: its stage (16) and its number in the stage (80); it has up to ten marks. Each mark is
-// owned by a painter, a player as the world knows them for good (0: nobody), so that graffiti stays theirs when they
-// have gone. A painter's graffiti is one of each of the five sizes: one of the 150 the disc has, by its number, or one
-// the player drew, which is its picture (the compressed texture as the game keeps it) named by a hash of it.
+// A tag is a stage (16) and a number in it (80), as in the save, with up to ten marks. Each mark belongs to a
+// painter, a player's permanent number (0: nobody). A painter has one graffiti per size: one of the disc's 150 by
+// number, or their own picture (a compressed texture) by hash.
 const int PAINT_TAGS = 16 * 80, PAINT_MARKS = 10, SIZES = 5, DISC_TAGS = 150;
 // Picture kinds for PIECEASK/PIECES: the five graffiti sizes, skin textures (512x512 DXT1 or DXT3), then a custom
-// model's .dat and .bin, whose sizes vary (the skin names them)
+// model's .dat and .bin, whose sizes the skin gives
 const int SKIN_PLAIN = SIZES, SKIN_ALPHA = SIZES + 1, MODEL_DAT = SIZES + 2, MODEL_BIN = SIZES + 3, KINDS = SIZES + 4;
 const unsigned SKIN_SIDE = 512;
-const size_t PICTURE[KINDS] = { 0x4000, 0x4000, 0x18000, 0x20000, 0x40000, 0x20000, 0x40000, 4u << 20, 2u << 20 };   // models: at most
+const size_t PICTURE[KINDS] = { 0x4000, 0x4000, 0x18000, 0x20000, 0x40000, 0x20000, 0x40000, 4u << 20, 2u << 20 };   // models: maximum
 const size_t PIECE = 1024;
 inline bool ModelKind(int kind) { return kind == MODEL_DAT || kind == MODEL_BIN; }
 inline bool PictureBytesOk(int kind, size_t bytes) {
 	return kind >= 0 && kind < KINDS && (ModelKind(kind) ? bytes >= 0x20 && bytes <= PICTURE[kind] : bytes == PICTURE[kind]);
 }
 
-// What the game is told of a painter's graffiti (src/JSRF/Graffiti/NetGraffiti.cpp has the same)
+// A painter's graffiti (src/JSRF/Graffiti/NetGraffiti.cpp has the same struct)
 struct Choice {
-	uint8_t  tag[SIZES];     // of each size, the disc's number,
-	uint8_t  custom;         // or (a bit for each size) the player's own picture; and CHOSEN,
+	uint8_t  tag[SIZES];     // the disc's number for each size
+	uint8_t  custom;         // a bit per size that uses the player's own picture, and CHOSEN
 	uint8_t  unused[2];
-	uint64_t hash[SIZES];    // which is this one
+	uint64_t hash[SIZES];    // that picture
 };
 
-// Of custom: the graffiti are the ones the player has for this gang, picked by them or drawn for them at random the
-// first time they came online in it (Graffiti/NetGraffiti.cpp). A choice without it is from before, and is drawn again.
+// In custom: the player has graffiti for this gang, picked or drawn at random the first time
+// (Graffiti/NetGraffiti.cpp). Without it the choice is an old one and is drawn again.
 const uint8_t CHOSEN = 0x80;
 
 inline void PutChoice(Writer & w, const Choice & c) {
@@ -296,7 +273,7 @@ inline void PutChoice(Writer & w, const Choice & c) {
 	for (uint64_t hash : c.hash) w.u64(hash);
 }
 
-// (a number the disc does not have becomes the first of its size's)
+// Numbers the disc doesn't have become the first of their size
 inline void GetChoice(Reader & r, Choice & c) {
 	static const uint8_t first[SIZES] = { 0, 0x1C, 0x38, 0x54, 0x70 };
 	memset(&c, 0, sizeof c);
@@ -315,22 +292,20 @@ inline uint64_t PictureHash(const uint8_t * bytes, size_t size) {
 	return hash ? hash : 1;
 }
 
-// ---- the gangs ----
-// The world is fought over by three gangs, and a player picks one the first time they come online, for good. A mark is the gang's its
-// painter sprayed it for, for good, whatever gang they are in later, until it is sprayed over. Any graffiti is any
-// gang's to spray (a player has those they bought: the cash, below); each gang has one of each size for its own, which
-// its players have from the start (SignatureTag).
+// A player picks one of three gangs the first time they come online, for good. A mark stays the gang's it was sprayed
+// for until it's sprayed over. Players can spray any graffiti they own, and start with their gang's own of each size
+// (SignatureTag).
 const int GANGS = 3;   // 1 to 3; 0: none
-// A player of the world is one of the PERSONAS their game's secret has there: each has a gang of its own, picked once,
-// and its own cash, reputation and graffiti. A game says which it joins as (JOIN), and is told of them all (ACCEPT).
+// A secret has PERSONAS players in the world, each with its own gang, cash, reputation and graffiti. JOIN says which
+// one is playing, ACCEPT lists them all.
 const int PERSONAS = 3;
-struct Gang { const char * name, * the; uint32_t colour; };   // (the: in a sentence)
+struct Gang { const char * name, * the; uint32_t colour; };   // the: in a sentence
 const Gang GANG[GANGS + 1] = {
 	{ "No gang", "no gang", 0xFFFFFF }, { "Poison Jam", "Poison Jam", 0xE868FF },
 	{ "Immortals", "the Immortals", 0xFFB020 }, { "Noise Tanks", "the Noise Tanks", 0x50F070 },
 };
 
-// The gang of one of the disc's graffiti (the story's own after the 140th are nobody's)
+// The gang of one of the disc's graffiti. The story's own, from 140 on, are nobody's.
 inline int GangOfTag(int tag) {
 	static const char * const gangs[SIZES] = {
 		"0133231323311221212323321112",
@@ -342,10 +317,9 @@ inline int GangOfTag(int tag) {
 	return tag >= 0 && tag < SIZES * 28 ? gangs[tag / 28][tag % 28] - '0' : 0;
 }
 
-// The gang's own graffiti of each size, as it has in the story: the pictures of its row of the disc's graffiti
-// textures of the chapters it is met in (Media/Mark/PRESS: Poison Jam's of chapter 1, the Immortals' of 4, the Noise
-// Tanks' of 8), each found among the board's (Media/Mark/TEX), where it is the same picture. But the Immortals' second
-// size, which the disc has as the board's next picture, a face that is none of theirs: theirs is the gold horn before it
+// Each gang's own graffiti by size, as in the story (Media/Mark/PRESS, chapters 1, 4 and 8), by number on the board
+// (Media/Mark/TEX). For the Immortals' second size the disc has an unrelated face, so this uses the gold horn before
+// it.
 inline int SignatureTag(int gang, int size) {
 	static const uint8_t signature[GANGS + 1][SIZES] = {
 		{ 0x00, 0x1C, 0x38, 0x54, 0x70 }, { 0x18, 0x34, 0x4D, 0x5A, 0x7C }, { 0x0D, 0x20, 0x41, 0x58, 0x75 }, { 0x13, 0x2F, 0x4A, 0x59, 0x77 },
@@ -353,9 +327,8 @@ inline int SignatureTag(int gang, int size) {
 	return signature[gang][size];
 }
 
-// The world to be had: how many marks each tag has (as a character, from '0'; nothing after a stage's last). The first
-// three tags of a stage are not graffiti to cover (getTotalTagCount in Stage/CSysTagManager.cpp) and count for nobody.
-// Taken from the game in each mission of the world (chapter 9's), where every stage has the same in all of its missions.
+// How many marks each tag has, by stage, as characters from '0'. Taken from the missions of chapter 9. A stage's
+// first three tags aren't graffiti to cover (getTotalTagCount in Stage/CSysTagManager.cpp) and don't count.
 const int STAGES = 16, STAGE_TAGS = PAINT_TAGS / STAGES;
 inline int MarksOf(int tag) {
 	static const char * const marks[STAGES] = {
@@ -381,11 +354,11 @@ inline int MarksOf(int tag) {
 	return n < strlen(stage) ? stage[n] - '0' : 0;
 }
 
-// Who a mark is drawn and held for, as one number: a painter, and the gang they sprayed it for
+// A mark's painter and gang as one number
 const uint32_t OWNER_GANGS = GANGS + 1;
 inline uint32_t OwnerOf(int painter, int gang) { return painter ? (uint32_t)painter * OWNER_GANGS + (uint32_t)gang : 0; }
 
-// How many marks of a stage (or of the world: -1) each gang has ([0]: painted, but no gang's), and how many there are
+// The marks each gang has in a stage, or in the world (-1). marks[0] are painted, but no gang's.
 struct Territory { int marks[GANGS + 1], total; };
 template <class Paint> inline Territory TerritoryOf(const Paint * paint, int stage) {
 	Territory t = {};
@@ -398,12 +371,8 @@ template <class Paint> inline Territory TerritoryOf(const Paint * paint, int sta
 	return t;
 }
 
-// ---- reputation ----
-// What a player has to show for their part in the world, a number over their name. Ten for each event they have won
-// against another player (a race, a Tagger's Tag),
-// which the server keeps with the painter for good (ROSTER tells each player's wins); and, for as long as it holds,
-// what their gang has: a point for each hundredth of the world's marks that are the gang's, and ten for each stage
-// whose marks are all the gang's. A player in another gang the next time has that gang's.
+// The number over a player's name: 10 for each event won against another player (ROSTER has the wins), 1 for each
+// hundredth of the world's marks their gang has, and 10 for each stage it has completely
 template <class Paint> inline int Reputation(const Paint * paint, int gang, int wins) {
 	int reputation = wins * 10;
 	if (gang < 1 || gang > GANGS) return reputation;
@@ -416,41 +385,32 @@ template <class Paint> inline int Reputation(const Paint * paint, int gang, int 
 	return reputation;
 }
 
-// ---- cash ----
-// What a player has in the world, kept by the server with the painter: cash, and what they bought with it. Everyone
-// begins with nothing (CASH_START), and has of the gang they are in its own character (GangCharacter) and its own
-// graffiti of each size (SignatureTag). The other characters and every other graffiti of the board are bought (ITEM_BUY),
-// dearer the later the story gives them; a graffiti bought is theirs in whatever gang they are. Cash comes of the war (a tag
-// made all one's gang's pays the one who finished it CASH_MARK for each of its marks) and of events. A race pays by
-// the lap (RacePrize): the more laps it has the more it pays, by the place among all who raced, and something to
-// everyone who stayed to its end; a Tagger's Tag pays what a race of TAG_LAPS laps does. And
-// there are the bets.
-// A bet (/bet 200, while an event gathers): the first names the stake, anyone else in the event may match it, and the
-// one of them who ends before the others who bet has it all, whoever won the event.
+// Cash and what it bought, kept by the server for each painter. Players start with CASH_START, their gang's character
+// and its graffiti, and buy the rest (ITEM_BUY). Completing a tag for the gang pays CASH_MARK for each of its marks.
+// Events pay by lap and place (RacePrize).
+//
+// Bets (/bet 200, while an event gathers): the first player sets the stake and others in the event can match it. The
+// best placed of them takes it all, whoever won the event.
 const int YOYO = 6, CHARACTERS = 24, BOARD_TAGS = SIZES * 28;
 const uint32_t CASH_START = 0, CASH_MARK = 1, CASH_MOST = 100000000;
 enum { BUY_CHARACTER, BUY_TAG };
 struct Account { uint32_t cash, characters; uint8_t tags[(BOARD_TAGS + 7) / 8]; };
 
 // Beat, Corn, Gum, Combo, Rhyth, Soda, Yoyo, NT-3000, Garam, Boogie, Cube, Love Shockers, Poison Jam, Noise Tank,
-// Immortals, Doom Riders, Rapid 99, Pots, Gouji, Roboy, Clutch, Jazz, A.KU.MU, Zero Beat: the GGs as they join in the
-// story, then the rival gangs, then those the story has last or the versus game alone. A price is for the look of
-// one more than for how they skate (the disc's numbers differ little: how fast they gather speed and turn, their
-// health, their cans): the GGs one begins the story with are cheap, the rare ones dear, and Gum and Pots the dearest of all.
-// The Love Shockers, who are the Immortals in every number, and Combo, who is Poison Jam in every number, cost one
-// race won: whoever is not in a gang has its own character's like
-// A gang's own character (Poison Jam, Noise Tank, Immortals) is its players' alone, for as long as they are in it:
-// nobody buys one (its price is 0), and one bought before that was so is no longer its buyer's (the server gave them
-// what they paid: GANG_PAID). The gang it is the own character of, or 0
+// Immortals, Doom Riders, Rapid 99, Pots, Gouji, Roboy, Clutch, Jazz, A.KU.MU, Zero Beat.
+//
+// Prices go by looks and rarity, since the stats barely differ. Love Shockers and Combo are cheap because they match
+// the Immortals and Poison Jam. A gang's own character is only for its players and can't be bought. Returns that
+// gang, or 0.
 inline int GangOfCharacter(int character) { return character == 12 ? 1 : character == 14 ? 2 : character == 13 ? 3 : 0; }
-const uint32_t GANG_PAID[4] = { 0, 500, 150, 500 };   // by the gang: what its character cost while it was sold
+const uint32_t GANG_PAID[4] = { 0, 500, 150, 500 };   // by gang: the refund for its character, which was once sold
 inline int CharacterPrice(int character) {
 	if (GangOfCharacter(character)) return 0;
 	static const uint16_t price[CHARACTERS] = { 100, 100, 2000, 50, 200, 200, 100, 1000, 200, 1000, 500, 50, 500, 500,
 	                                            150, 500, 500, 2000, 1000, 500, 200, 200, 1500, 1500 };
 	return character >= 0 && character < CHARACTERS ? price[character] : 0;
 }
-// The character a gang's players have from the start, who is the gang's own (Yoyo for one in no gang)
+// The character a gang's players start with (Yoyo without a gang)
 inline int GangCharacter(int gang) {
 	static const int own[GANGS + 1] = { YOYO, 12, 14, 13 };
 	return gang >= 1 && gang <= GANGS ? own[gang] : YOYO;
@@ -459,18 +419,16 @@ inline bool OwnsCharacter(const Account & a, int character, int gang) {
 	return character == GangCharacter(gang) || (character >= 0 && character < CHARACTERS && !GangOfCharacter(character) && (a.characters >> character & 1));
 }
 
-// A graffiti of the board, for a player of a gang: free when it is the gang's own; else by its size and how far down
-// the board it is
+// Only the gang's own are free. Others are priced by size and place on the board (TagPrice).
 inline bool FreeTag(int tag, int gang) {
 	return tag < 0 || tag >= BOARD_TAGS || (gang >= 1 && gang <= GANGS && SignatureTag(gang, tag / 28) == tag);
 }
 inline int TagPrice(int tag) { return tag < 0 || tag >= BOARD_TAGS ? 0 : (25 * (1 + tag / 28) + 5 * (tag % 28)) / 2; }
 inline bool OwnsTag(const Account & a, int tag, int gang) { return FreeTag(tag, gang) || (a.tags[tag >> 3] >> (tag & 7) & 1); }
 
-// ---- skins ----
 // SKIN: a game's current skin (character, then kind + hash per texture, hash 0 = none), sent every few seconds.
-// SKINASK: a list of slots; SKINS: slot + skin for each. Textures are fetched like graffiti pictures.
-// A custom model replaces the textures: model[0] is its .dat. model[1] is always 0: the disc's .bin animates it.
+// SKINASK: a list of slots. SKINS: slot + skin for each. Textures are fetched like graffiti pictures. A custom model
+// replaces them: model[0] is its .dat, model[1] is always 0 because the disc's .bin animates it.
 const int SKIN_MOST = 4, SKIN_NONE = 255;
 struct Skin {
 	uint8_t character = SKIN_NONE;
@@ -488,7 +446,7 @@ inline void PutSkin(Writer & w, const Skin & s) {
 	for (int i = 0; i < SKIN_MOST; i++) w.u8(s.kind[i]), w.u64(s.hash[i]);
 	for (int i = 0; i < 2; i++) w.u64(s.model[i]), w.u32(s.modelBytes[i]);
 }
-// Players' own models are sent (host/modelcheck.h checks them)
+// Whether players' own models are sent
 const bool MODELS_ONLINE = true;
 
 inline void GetSkin(Reader & r, Skin & s) {
@@ -502,27 +460,24 @@ inline void GetSkin(Reader & r, Skin & s) {
 	for (int i = 0; i < 2; i++) s.model[i] = r.u64(), s.modelBytes[i] = r.u32();
 	for (int i = 0; i < 2; i++)
 		if (!MODELS_ONLINE || !s.model[i] || !PictureBytesOk(MODEL_DAT + i, s.modelBytes[i]) || s.character == SKIN_NONE) s.model[i] = 0, s.modelBytes[i] = 0;
-	s.model[1] = 0, s.modelBytes[1] = 0;   // (no .bin is sent: the disc's animates the model)
+	s.model[1] = 0, s.modelBytes[1] = 0;   // no .bin is sent
 	if (s.model[0])
 		for (int i = 0; i < SKIN_MOST; i++) s.kind[i] = 0, s.hash[i] = 0;
 }
 
-// ---- events ----
-// A versus game played in the world: someone starts it (/race), everyone is told and has thirty seconds to join, those who did
-// go to its arena together, and are sent back where they were when it is over. One at a time. The server says how it
-// stands ten times a second (EVENT); a game says with its STATUS whether its player is in and how far they have come.
+// Versus games in the world, several at once. Someone starts one (/race), players have thirty seconds to join, go to
+// its arena together, and return to where they were afterwards. The server sends its state ten times a second
+// (EVENT), and each game its player's progress (STATUS).
 enum EventPhase : uint8_t {
 	EVENT_NONE, EVENT_GATHER,   // thirty seconds to join
 	EVENT_TRAVEL,               // the racers load the arena
-	EVENT_COUNT,                // all there: held at the start
+	EVENT_COUNT,                // everyone's there, held at the start
 	EVENT_PLAY, EVENT_RESULTS
 };
-// A race: its track's mission in chapter 9 (src/JSRF/Mission/NetDoors.cpp, which has the file each is made of), the word
-// /race takes for it, its name, its laps and how many places its line has. Every race the disc has a path for: the six
-// of the versus game's City Rush (three laps, as its own missions say), the story's race down Dogenzaka Hill and the two of the Test Runs' Jet Dashes
-// that are a course of their own (Dogenzaka Hill's and Highway Zero's are those two tracks over again), which are run once
-// from one end to the other.
-struct Arena { int mission; const char * key, * name; int laps, grid; };   // laps: the disc's own, 1 where the track does not come round (a race's are the event's: EVENT)
+// A race: its mission in chapter 9 (src/JSRF/Mission/NetDoors.cpp), its word for /race, its name, laps and starting
+// places. These are all the tracks the disc has a path for: City Rush's six, the story's race down Dogenzaka Hill,
+// and two of the Jet Dashes.
+struct Arena { int mission; const char * key, * name; int laps, grid; };   // laps: the disc's own, 1 if it doesn't loop
 const Arena RACES[] = {
 	{ 82, "expo", "the Rokkaku Expo track", 3, 4 },
 	{ 83, "sewage", "the Sewage Facility track", 3, 4 },
@@ -535,26 +490,22 @@ const Arena RACES[] = {
 	{ 99, "dino", "Sky Dinosaurian Square (Jet Dash)", 1, 1 },
 };
 const int RACE_COUNT = sizeof RACES / sizeof *RACES;
-// What a race pays a player who stayed to its end: the place they finished in, 0 if they did not finish. alone: no
-// other player was in it, only bots. One who went less than RACE_IDLE in all of it only stood
-// there: nothing, and they are nobody's other player
+// place: 0 if they didn't finish. alone: only bots raced them.
 const float RACE_IDLE = 1000;
 inline uint32_t RacePrize(int place, bool alone, int laps) {
 	uint32_t lap = place == 0 ? 5 : place == 1 ? 25 : place == 2 ? 20 : place == 3 ? 15 : 10;
-	if (alone && lap > 15) lap = 15;   // (so that the second is not paid more than the first)
+	if (alone && lap > 15) lap = 15;   // or second place would pay more than first
 	return lap * (uint32_t)laps;
 }
-const int TAG_LAPS = 2;   // a Tagger's Tag's prizes are those of a race of so many laps
-inline int RaceOfMission(int mission) {   // by the mission's number in chapter 9, or -1
+const int TAG_LAPS = 2;   // Tagger's Tag pays like a race of this many laps
+inline int RaceOfMission(int mission) {   // from a mission in chapter 9, or -1
 	for (int i = 0; i < RACE_COUNT; i++)
 		if (RACES[i].mission == mission) return i;
 	return -1;
 }
-// The stages of the world, by the mission of each that a player comes into it by and the word the chat takes for it:
-// the Garage, the story's own and the versus game's three parks. /go takes a player to one, where the game
-// begins there (the game's own: host/online.cpp); a Tagger's Tag is played in any but the Garage (WORLD_STAGE_FIRST on)
-// (tag: the mission of chapter 9 a Tagger's Tag in that stage is played in, the stage with its cans and no more, which
-// nobody of the world is in: Mission/NetDoors.cpp makes it)
+// The world's stages: the mission players arrive in, the chat's word for it (/go), and its name: the Garage, the
+// story's, then the three versus parks. tag is the chapter 9 mission for Tagger's Tag there (made by
+// Mission/NetDoors.cpp). The Garage has none (WORLD_STAGE_FIRST).
 struct WorldStage { int mission; const char * word, * name; int tag; };
 const WorldStage WORLD_STAGE[] = {
 	{ 0, "garage", "the Garage", 0 },
@@ -564,20 +515,19 @@ const WorldStage WORLD_STAGE[] = {
 	{ 50, "fortified", "the fortified residential zone", 53 }, { 55, "99th", "99th Street", 58 },
 	{ 60, "dino", "Sky Dinosaurian Square", 63 }, { 65, "expo", "the Rokkaku Expo Stadium site", 68 }, { 70, "highway", "Highway Zero", 73 },
 	{ 75, "skyscraper", "the skyscraper district", 78 },
-	{ 81, "showa", "Showa Park", 79 }, { 84, "raden", "Raden Park", 93 }, { 86, "tsuzura", "Tsuzura Park", 96 },   // (the versus game's)
+	{ 81, "showa", "Showa Park", 79 }, { 84, "raden", "Raden Park", 93 }, { 86, "tsuzura", "Tsuzura Park", 96 },   // versus parks
 };
 const int WORLD_STAGES = sizeof WORLD_STAGE / sizeof *WORLD_STAGE, WORLD_STAGE_FIRST = 1;
-// The stage of the world that a mission is a Tagger's Tag's of, or -1
+// The stage this mission is the Tagger's Tag of, or -1
 inline int TagStageOf(int mission) {
 	for (int i = WORLD_STAGE_FIRST; i < WORLD_STAGES; i++)
 		if (WORLD_STAGE[i].tag == mission) return WORLD_STAGE[i].mission;
 	return -1;
 }
-// Where a player is, as UPDATE tells everyone of everyone: their mission of the world (chapter 9's), or NOWHERE
+// In UPDATE, for a player who isn't in one of the world's missions (chapter 9's)
 const int NOWHERE = 255;
-// The piece of the pause screen's map of the whole city that a mission of the world is on: the story's stages in the
-// game's order of them (0 to 13), the Garage (22); an arena is on the piece of the stage it is in, and the three parks,
-// which the city's map has no piece for, are the Garage's, where their doors are. -1: none
+// A mission's piece of the pause screen's city map, or -1. The story's stages are 0 to 13, the Garage 22. An arena
+// uses its stage's piece, and the parks the Garage's, where their doors are.
 inline int CityPiece(int mission) {
 	if (TagStageOf(mission) >= 0) mission = TagStageOf(mission);
 	if (mission == 0 || mission == 81 || mission == 84 || mission == 86) return 22;
@@ -594,26 +544,22 @@ inline int CityPiece(int mission) {
 	}
 	return -1;
 }
-// A Tagger's Tag (/tag) is the versus game's, played in any stage of the world, the one its starter is in: whoever
-// joined comes there, and each has a tag on their back for the others to spray. A back has as many frames of paint
-// to take as its character has in the versus game, whoever sprays it (the server keeps the count: ITEM_TAGGED), and
-// its player is out when it is full. The last one in has won; when the time is up, the one whose back has the most
-// left. Of a racer then: lap is how many they put out, section what their back has left in thousandths, RACER_OUT
-// that they are out.
+// Tagger's Tag (/tag) is played in the stage its starter is in. Everyone has a tag on their back for the others to
+// spray, and is out when it's full. The last one in wins, or when time is up, the one with the most left. For a
+// Racer, lap is then how many they put out, section what their back has left in thousandths, and RACER_OUT that
+// they're out.
 enum { EVENT_RACE, EVENT_TAG };
 const int TAG_MINUTES = 10;
-enum { RACER_THERE = 1, RACER_DONE = 2, RACER_OUT = 4, RACER_BET = 8 };   // (BET: they are in the event's bet)
-struct Racer { uint8_t slot, flags, lap; uint16_t section; uint32_t time; };   // in the order they stand; time: milliseconds, once done
+enum { RACER_THERE = 1, RACER_DONE = 2, RACER_OUT = 4, RACER_BET = 8 };   // BET: in the event's bet
+struct Racer { uint8_t slot, flags, lap; uint16_t section; uint32_t time; };   // in order of standing, time in ms
 
-// ---- sealing ----
-// One end of a session: its key, and the numbers of the packets each way. The game's packets are numbered on their
-// own and the server's on their own (the nonce's first byte says which way), so that no number is used twice with the
-// key; one received again, or older than the 64 before the newest, is dropped.
+// One end of a session. Each direction numbers its own packets, and the nonce's first byte is the direction, so no
+// nonce is used twice with the key. Repeated and very late packets are dropped.
 struct Link {
 	uint8_t key[32] = {};
 	uint32_t session = 0;
-	bool server = false;                        // this end is the server's
-	uint64_t sent = 0, highest = 0, seen = 0;   // the last number sent; the highest received, and which of the 64 before it
+	bool server = false;                        // this end is the server
+	uint64_t sent = 0, highest = 0, seen = 0;   // last sent, highest received, and which of the 64 up to it were
 };
 
 inline void Header(uint8_t * packet, Type type, uint32_t session) {
@@ -624,7 +570,7 @@ inline void Header(uint8_t * packet, Type type, uint32_t session) {
 	memcpy(packet + 8, &session, 4);
 }
 
-// Whether a packet is of this protocol: its kind, else 0
+// A packet's kind, or 0 if it's not this protocol's
 inline int Kind(const uint8_t * packet, size_t size) {
 	if (size < HEADER || size > MAX_PACKET || memcmp(packet, &MAGIC, 4) || packet[5] != PROTOCOL) return 0;
 	return packet[4] > 0 && packet[4] < TYPES ? packet[4] : 0;
@@ -636,7 +582,7 @@ inline uint32_t SessionOf(const uint8_t * packet) {
 	return session;
 }
 
-// The whole packet of a sealed body, written to packet; its size
+// Writes the whole sealed packet and returns its size
 inline size_t Seal(Link & l, uint8_t * packet, Type type, const uint8_t * body, size_t size) {
 	Header(packet, type, l.session);
 	uint64_t counter = ++l.sent;
@@ -647,7 +593,7 @@ inline size_t Seal(Link & l, uint8_t * packet, Type type, const uint8_t * body, 
 	return HEADER + SEALED + size;
 }
 
-// Opens a sealed packet in place: the body is then at packet + HEADER, of bodySize bytes
+// Opens a packet in place: the body is then at packet + HEADER, bodySize bytes long
 inline bool Open(Link & l, uint8_t * packet, size_t size, size_t & bodySize) {
 	if (size < HEADER + SEALED) return false;
 	uint64_t counter;
@@ -657,7 +603,7 @@ inline bool Open(Link & l, uint8_t * packet, size_t size, size_t & bodySize) {
 		uint64_t back = l.highest - counter;
 		if (back >= 64 || (l.seen >> back & 1)) return false;
 	}
-	uint8_t nonce[24] = { (uint8_t)(l.server ? 2 : 1) };   // the other end's way
+	uint8_t nonce[24] = { (uint8_t)(l.server ? 2 : 1) };   // the other end's direction
 	memcpy(nonce + 8, &counter, 8);
 	bodySize = size - HEADER - SEALED;
 	uint8_t plain[MAX_PACKET];
@@ -673,7 +619,7 @@ inline bool Open(Link & l, uint8_t * packet, size_t size, size_t & bodySize) {
 	return true;
 }
 
-// The session's key, the same at both ends: of the game's key and both of the server's
+// The same at both ends: from the game's key and both of the server's
 inline void SessionKey(const uint8_t lasting[32], const uint8_t fresh[32], const uint8_t game[32],
                        const uint8_t secretA[32], const uint8_t secretB[32], uint8_t key[32]) {
 	uint8_t mix[32 * 5] = {};
@@ -686,14 +632,14 @@ inline void SessionKey(const uint8_t lasting[32], const uint8_t fresh[32], const
 	crypto_wipe(mix, sizeof mix);
 }
 
-// What WELCOME proves: that the server holds the key the session's is of
+// Proves in WELCOME that the server has the session's key
 inline void WelcomeProof(const uint8_t key[32], uint32_t session, uint8_t out[16]) {
 	uint8_t text[12] = { 'w', 'e', 'l', 'c', 'o', 'm', 'e', 0 };
 	memcpy(text + 8, &session, 4);
 	crypto_blake2b_keyed(out, 16, key, 32, text, sizeof text);
 }
 
-// The secret for a server that isn't the official one: of no use anywhere else
+// The secret sent to a server other than the official one, useless anywhere else
 inline void SecretFor(const uint8_t secret[32], const uint8_t server[32], uint8_t out[32]) {
 	uint8_t mix[11 + 32];
 	memcpy(mix, "jet2 server", 11);
@@ -701,7 +647,7 @@ inline void SecretFor(const uint8_t secret[32], const uint8_t server[32], uint8_
 	crypto_blake2b_keyed(out, 32, secret, 32, mix, sizeof mix);
 }
 
-// A painter for good: a hash of the secret a game keeps (the server never has the secret itself)
+// A player's permanent ID: a hash of their secret
 inline void PainterKey(const uint8_t secret[32], uint8_t out[16]) {
 	crypto_blake2b_keyed(out, 16, (const uint8_t *)"jet2 painter", 12, secret, 32);
 }

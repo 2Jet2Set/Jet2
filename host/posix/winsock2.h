@@ -1,9 +1,8 @@
-// Sockets under Winsock's names, as the host's units use them (net.cpp, online.cpp, vault.h): Berkeley's on the other
-// systems, and on Windows Winsock's own, over the types of posix/windows.h.
+// Winsock names for every platform: Berkeley sockets, or the real Winsock on Windows
 #pragma once
 #include <windows.h>
 #ifdef _WIN32
-// (mingw-w64's own header wants all of Windows' <windows.h>: what is used of it is declared here)
+// mingw-w64's header needs all of <windows.h>, so this declares what we use
 typedef uintptr_t SOCKET;
 typedef int socklen_t;
 #define INVALID_SOCKET (~(SOCKET)0)
@@ -101,7 +100,7 @@ static inline int ioctlsocket(SOCKET s, unsigned long request, u_long * value) {
 	int v = (int)*value;
 	return ioctl(s, request, &v);
 }
-// Windows' WSAIoctl is asked one thing (SIO_UDP_CONNRESET, off): what these systems do already
+// WSAIoctl only turns SIO_UDP_CONNRESET off, which these systems don't need
 #define IOC_VENDOR 0x18000000
 #define _WSAIOW(x, y) ((x) | (y))
 static inline int WSAIoctl(SOCKET, DWORD, void *, DWORD, void *, DWORD, DWORD * bytes, void *, void *) { if (bytes) *bytes = 0; return 0; }

@@ -1,9 +1,9 @@
-/* Every pointer the game keeps is a native pointer of 64 bits: __ptr32, which Jet2 and src/ still write, is nothing. */
+/* Pointers are native 64-bit ones, so __ptr32 is defined to nothing */
 #ifndef PTR32_H
 #define PTR32_H
 #define __ptr32
 #if defined(P32_LONG_IS_INT)
-#define P32_SIZE p32_size_t   /* posix.h: size_t, named before long became int */
+#define P32_SIZE p32_size_t   /* posix.h: size_t from before long became int */
 #elif defined(__SIZE_TYPE__)
 #define P32_SIZE __SIZE_TYPE__
 #else

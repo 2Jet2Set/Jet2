@@ -1,7 +1,3 @@
-/* JSRF Decompilation: JSRF/Player/AirborneState.cpp
-A separate object: functions of PlayerAirState call forward into it, and a function never lies below a callee of its own object.
-*/
-
 #include "PlayerAirState.hpp"
 #include "PlayerStateTables.hpp" // PlayerStateEntry
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
@@ -9,7 +5,6 @@ A separate object: functions of PlayerAirState call forward into it, and a funct
 #include "PlayerTick.hpp"
 
 // Address: 0x00099CA0
-// Status: matching
 void CPlayer::UpdateAirborneState() {
 	int first;
 	int second;
@@ -30,48 +25,40 @@ void CPlayer::UpdateAirborneState() {
 }
 
 // Address: 0x00099D20
-// Status: matching
 void CPlayer::DispatchAir0(int index) {
 	(this->*g_airItemMethods[index])();
 }
 
 // Address: 0x00099D30
-// Status: matching
 void CPlayer::DispatchAir1(int index) {
 	(this->*g_airLandingMethods[index])();
 }
 
 // Address: 0x00099D40
-// Status: matching
 void CPlayer::DispatchAir2(int index) {
 	(this->*g_airGrindMethods[index])();
 }
 
 // Address: 0x00099D50
-// Status: matching
 void CPlayer::DispatchAir3(int index) {
 	(this->*g_airWallrideMethods[index])();
 }
 
 // Address: 0x00099D60
-// Status: matching
 int CPlayer::UseItemWithoutButton() {
 	useItem(0);
 	return 1;
 }
 
 // Address: 0x00099D70
-// Status: matching
 int CPlayer::StartWallride() {
 	wallride(0);
 	return 1;
 }
 
-// The fall and the rise of the jump are triangular: the speed changes by a
-// step each frame, and the steps add up to the distance over n frames
-// (1 + 2 + ... + n). SetJumpCurve sets both, SetFallCurve the fall only.
 // Address: 0x00099D80
-// Status: matching
+// The rise and the fall are triangular: the speed changes by one step a frame and the steps (1 + 2 + ... + n) add up
+// to the distance. SetJumpCurve sets both, SetFallCurve only the fall.
 void CPlayer::SetJumpCurve(float distance, UINT riseFrames, UINT fallFrames) {
 	UINT rise = 0;
 	for (UINT i = 0; i < riseFrames; i++) {
@@ -89,7 +76,6 @@ void CPlayer::SetJumpCurve(float distance, UINT riseFrames, UINT fallFrames) {
 }
 
 // Address: 0x00099E20
-// Status: matching
 void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 	UINT fall = 0;
 	for (UINT i = 0; i < fallFrames; i++) {
@@ -99,9 +85,8 @@ void CPlayer::SetFallCurve(float distance, int riseFrames, UINT fallFrames) {
 	this->someSpeed = 0.0f;
 }
 
-// Sets someSpeed to the vertical difference of the curve between two frames
 // Address: 0x00099E70
-// Status: matching
+// Sets someSpeed to the curve's vertical move between two frames
 void CPlayer::SetCurveSpeed() {
 	float step = 1.0f / this->riseFrames;
 	__declspec(align(16)) D3DVECTOR4 points[2];
@@ -110,9 +95,8 @@ void CPlayer::SetCurveSpeed() {
 	this->someSpeed = points[1].y - points[0].y;
 }
 
-// Starts the landing animation chosen by the height of the fall
 // Address: 0x00099F10
-// Status: matching
+// Starts the landing animation for the height of the fall
 void CPlayer::StartLanding() {
 	int state;
 	switch (this->airState) {
@@ -143,12 +127,7 @@ void CPlayer::StartLanding() {
 	NextState(state);
 }
 
-// Written with explicit returns in this order so that VC7 shares the turn
-// and zero stores between the cases as the original does (jnp to the shared
-// tails, zero kept in esi); plain ifs falling through to one store invert
-// the floating-point branches.
 // Address: 0x00099FC0
-// Status: matching
 void CPlayer::SetAirTurn() {
 	int turn = this->slopeAngle;
 	this->angleX = 0;
@@ -173,7 +152,6 @@ void CPlayer::SetAirTurn() {
 }
 
 // Address: 0x0009A030
-// Status: matching
 void CPlayer::AccelerateWhileHeld() {
 	float held = StickMagnitude();
 	if (this->speedForwards < this->stats->airAccel && held > 0.2f) {
@@ -184,9 +162,8 @@ void CPlayer::AccelerateWhileHeld() {
 	}
 }
 
-// Turns towards the direction held, by at most the step of the parameters
 // Address: 0x0009A090
-// Status: matching
+// Turns towards the stick direction by at most turnStep
 void CPlayer::TurnToStick() {
 	if (StickMagnitude() > 0.5f) {
 		UINT direction = StickAngle();
@@ -210,7 +187,6 @@ void CPlayer::TurnToStick() {
 }
 
 // Address: 0x0009A140
-// Status: matching
 int CPlayer::ResolveJumpLanding() {
 	if (IsOnHalfpipe()) {
 		StartHalfpipeSkate(1, 1, 1, 0.0f);
@@ -220,15 +196,8 @@ int CPlayer::ResolveJumpLanding() {
 	return 1;
 }
 
-// The per-frame update of the air movement: air tricks (two kinds, started
-// by the buttons or by the script of the idle animation), the rise and the
-// fall, the stage of the fall by drop height, and the steering.
-// The trick flags are declared after the first if, yTrick first: VC7 then
-// keeps xTrick's register (ebp) as the zero for the early compares and zeroes
-// yTrick late. Case 0x6A has its own copy of the default store (merged by
-// VC7, but it keeps its own jump table index).
 // Address: 0x0009A170
-// Status: matching
+// Air tricks (from the buttons or the combo list), rise and fall, the fall stage by drop height, and steering
 void CPlayer::UpdateAir() {
 	BOOL stop = FALSE;
 	if (this->airTrickPlaying_MAYBE && this->animationDone) {
@@ -298,15 +267,15 @@ void CPlayer::UpdateAir() {
 		this->requestedAnimation = 0x7E;
 		stop = TRUE;
 	}
-	// The rise follows the jump curve frame by frame (the steps of a frame are shared by its ticks, MoveAirborne);
-	// the fall gains its speed tick by tick
+	// The rise follows the jump curve frame by frame and MoveAirborne shares a frame's step between its ticks. The
+	// fall gains speed every tick.
 	PlayerTickOf(this)->riseWaits = FALSE;
 	BOOL falls = FALSE;
 	switch (this->airPhase) {
 	case 0:
 		if (!g_playerFrame) {
-			// the jump began on a tick between frames: the rise's first step is the next frame's, as on the Xbox, where
-			// the speed SetJumpCurve leaves is replaced before anything moves by it (a jump was up to 5% higher)
+			// The jump began between frames, so the rise starts with the next one. Moving at SetJumpCurve's speed
+			// until then made jumps up to 5% higher.
 			if (this->phaseFrame == 0) {
 				PlayerTickOf(this)->riseWaits = TRUE;
 			}
@@ -337,7 +306,7 @@ void CPlayer::UpdateAir() {
 	case 1:
 		this->airPhase = 2;
 		this->pitch = 0;
-		// the step of the rise's last frame is the whole frame's: the fall begins with the next frame, not the next tick
+		// the last rise step covers its whole frame, so the fall begins on the next frame, not the next tick
 		PlayerTickOf(this)->fallWaitFrame = this->frameCounter + 1;
 		break;
 	case 2:
@@ -431,7 +400,7 @@ void CPlayer::UpdateAir() {
 	if (this->someSpeed < limit) {
 		this->someSpeed = limit;
 	} else if (falls) {
-		// the speed changes before the move here: this tick's move takes the correction
+		// the speed changes before the move here, so this tick's move takes the correction
 		PlayerTickOf(this)->fallAdd = PlayerFallAdd(this->fallStep, -1.0f);
 	}
 	if (this->position.y > this->airTop) {
@@ -497,16 +466,14 @@ void CPlayer::UpdateAir() {
 	}
 }
 
-// Starts a jump. `flags` says which movements the jump sets up: bit 0 the
-// hop or the air trick, 1 and 2 the fall, 4 the wall jump, 0x10 the
-// backflip, 0x2000 the steering, 0x800 SetAirTurn, 0x40 AccelerateWhileHeld.
-// The abs() of the speed is a conditional expression (fld, fcomp, fld, fchs).
-// The air trick branch reads this->stats in each expression (a stats local
-// is spilled to the frame), and the copy of the position to bodyPoint6 comes
-// after the clears of grindMaskFlag_MAYBE/stageMaskFlag_MAYBE (its last store is scheduled there).
-// SetFallCurve takes the float at stats 0x5C as it is (no conversion).
 // Address: 0x0009AA70
-// Status: matching
+// Starts a jump. flags:
+//     1       hop, or an air trick with 0x20 and enough speed
+//     2, 4    fall
+//     0x10    backflip
+//     0x40    AccelerateWhileHeld
+//     0x800   SetAirTurn
+//     0x2000  steering
 void CPlayer::jumpSub_MAYBE(UINT flags) {
 	this->airTop = this->position.y;
 	this->bodyPoint5 = this->position;
@@ -696,7 +663,6 @@ void CPlayer::jumpSub_MAYBE(UINT flags) {
 }
 
 // Address: 0x0009B190
-// Status: matching
 void CPlayer::jump_MAYBE(int jumpKind) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_DEFAULT;
@@ -720,7 +686,6 @@ void CPlayer::jump_MAYBE(int jumpKind) {
 }
 
 // Address: 0x0009B240
-// Status: matching
 void CPlayer::UpdateAirFrame() {
 	if (this->jumpHeld != 0) {
 		this->jumpHeld = getInputMask_MAYBE() & 1;
@@ -734,14 +699,12 @@ void CPlayer::UpdateAirFrame() {
 }
 
 // Address: 0x0009B290
-// Status: matching
 void CPlayer::ResetParentState_MAYBE() {
 	this->requestedAnimation = 3;
 	((CPlayerInput *)getParentAction())->state = 0;
 }
 
 // Address: 0x0009B2B0
-// Status: matching
 void CPlayer::NextStateIfVictoryDance() {
 	if (this->willPlayVictoryDance) {
 		NextState(1);
@@ -749,7 +712,6 @@ void CPlayer::NextStateIfVictoryDance() {
 }
 
 // Address: 0x0009B2D0
-// Status: matching
 void CPlayer::talk() {
 	this->movementState = MOVESTATE_TALK;
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
@@ -761,33 +723,28 @@ void CPlayer::talk() {
 }
 
 // Address: 0x0009B330
-// Status: matching
 void CPlayer::SetStateAnimation() {
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 }
 
 // Address: 0x0009B350
-// Status: matching
 void CPlayer::EnterTalkWait_MAYBE(int unused) {
 	this->movementState = 0x18;
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 }
 
 // Address: 0x0009B380
-// Status: matching
 void CPlayer::UpdateTalkWaitFrame_MAYBE() {
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 	SetupSphereQuery();
 }
 
-// What the tables hold for a state that always passes; folded into the
-// identical body at 0x001434B0.
+// Table entry for a state that always passes
 inline BOOL CPlayer::methodReturn1() {
 	return TRUE;
 }
 
 // Address: 0x0009B3B0
-// Status: matching
 void CPlayer::UpdateTalkWaitState_MAYBE() {
 	int first;
 	int second;
@@ -796,7 +753,6 @@ void CPlayer::UpdateTalkWaitState_MAYBE() {
 }
 
 // Address: 0x0009B3E0
-// Status: matching
 void CPlayer::EnterTalkTurn_MAYBE() {
 	this->movementState = 0x19;
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
@@ -806,7 +762,6 @@ void CPlayer::EnterTalkTurn_MAYBE() {
 }
 
 // Address: 0x0009B430
-// Status: matching
 void CPlayer::UpdateTalkTurnFrame_MAYBE() {
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 	SetupSphereQuery();
@@ -819,7 +774,6 @@ void CPlayer::UpdateTalkTurnFrame_MAYBE() {
 }
 
 // Address: 0x0009B490
-// Status: matching
 void CPlayer::UpdateTalkTurnState_MAYBE() {
 	int first;
 	int second;
@@ -827,7 +781,6 @@ void CPlayer::UpdateTalkTurnState_MAYBE() {
 }
 
 // Address: 0x0009B4B0
-// Status: matching
 void CPlayer::ResetMovementState() {
 	this->movementState = MOVESTATE_UNKNOWN;
 	this->cameraMode = 0;

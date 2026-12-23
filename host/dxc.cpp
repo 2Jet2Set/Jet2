@@ -1,4 +1,4 @@
-// The DirectX Shader Compiler (dxc.h), by its library's own interface: posix/dxcapi.h.
+// The DirectX Shader Compiler (dxc.h), through posix/dxcapi.h
 #include <windows.h>
 #include <dxcapi.h>
 #include <string.h>
@@ -15,15 +15,15 @@ bool Load() {
 #if defined(_WIN32)
 	const std::string path = HostProgramFolder() + "dxcompiler.dll";
 #elif defined(__APPLE__)
-	const std::string path = HostProgramFolder() + "libdxcompiler.dylib";   // (in Jet2.app, of a release)
+	const std::string path = HostProgramFolder() + "libdxcompiler.dylib";   // in a release's Jet2.app
 #elif defined(__ANDROID__)
-	const std::string path = "libdxcompiler.so";   // (in the app's package, where the system looks)
+	const std::string path = "libdxcompiler.so";   // in the app's package
 #else
 	const std::string path = HostProgramFolder() + "libdxcompiler.so";
 #endif
 	SDL_SharedObject * library = SDL_LoadObject(path.c_str());
 	if (library) s_create = (DxcCreateInstanceProc)SDL_LoadFunction(library, "DxcCreateInstance");
-	if (!s_create) HostLog("shaders: no compiler, which goes beside the program: %s", SDL_GetError());
+	if (!s_create) HostLog("shaders: the compiler library is missing: %s", SDL_GetError());
 	return s_create != nullptr;
 }
 

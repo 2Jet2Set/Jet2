@@ -1,6 +1,5 @@
-/* JSRF PC port: the settings on the pause screen. Y on the pause menu opens them over it (CPauseScreen draws them,
-PauseScreenInput reads them); a change takes effect at once and is kept in the save data, as the garage's
-Options page keeps it. */
+/* The settings, opened with Y over the pause screen (drawn by CPauseScreen, read by PauseScreenInput). Changes take
+effect at once and are kept in the save data, like the garage's Options page. */
 
 #include <stdio.h>
 #include "../Menu/RoboyMenuFull.hpp"
@@ -21,25 +20,18 @@ extern "C" void HostCycleResolution(int direction);
 extern "C" void HostToggleFullscreen();
 extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
 extern "C" void HostGraphicsText(int item, char * text, int size);
-extern "C" int HostGraphicsLocked(int item);   // drawn faint: it can't be changed now
-extern "C" int HostGraphicsHidden(int item);   // left out of the list (host/window.cpp)
-extern "C" void HostGraphicsShowing(int item);   // the selected item, every frame the settings are drawn (host/device.cpp)
+extern "C" int HostGraphicsLocked(int item);   // drawn faint, can't be changed now
+extern "C" int HostGraphicsHidden(int item);   // left out of the list
+extern "C" void HostGraphicsShowing(int item);   // the selected item, called every frame (host/device.cpp)
 extern "C" unsigned long HostFrameNumber(void);   // host/device.cpp
 void HostLog(const char * format, ...);   // host/log.cpp
 
-// The settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then the
-// launcher's graphics settings (GRAPHICS on, host/window.cpp's numbers after it): update rate, draw distance, object
-// draw distance, snow, fog, anisotropic filtering, anti-aliasing, render scale, vsync, HDR and how bright its
-// white is, freelook (with the recentring in one: 12, the old mouse mode, and 20 are not rows), the mouse's
-// sensitivity, the sound's output (14: what the 3D sounds are placed for, host/sound.cpp) and the custom music, then
-// HDR's peak and the HUD's white (18 and 19, the highlights
-// and the colours, are the game's look and not rows), and the sticks' sensitivity and dead zone. ROWS of them are
-// shown, in s_order, in four groups: the controls (freelook, the mouse's and the right stick's sensitivity, the
-// right stick inverted, the sticks' dead zone, vibration), from AUDIO the sound (its output, the effects' and the music's volume, the music shuffle, the custom music), from
-// DISPLAY the display (the launcher's Display page in its order) and from QUALITY the graphics (the page's second
-// half). The display's and the graphics' rows show the game behind them, so that what they change can be seen. HDR's
-// three detail rows (its white, peak and HUD white) are left out, drawn and moved through, while HDR is off
-// (HostGraphicsHidden).
+// Settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then from
+// GRAPHICS on the launcher's (s_graphicsNames, numbered as in host/window.cpp). Its 12, 18, 19 and 20 are not shown.
+//
+// ROWS of them are shown in s_order, in four groups: controls, sound (from AUDIO), display (from DISPLAY) and
+// graphics (from QUALITY). The display and graphics rows show the game behind them. The HDR rows are hidden while HDR
+// is off (HostGraphicsHidden).
 static const int ITEMS = 32, ROWS = 28, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 21, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
 static const int HDR_PEAK = GRAPHICS + 16;
 static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
@@ -53,7 +45,6 @@ static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
 	"Boost Effect", "Frame Rate Limit"
 };
 
-// Whether a row of s_order is left out now
 static BOOL Hidden(int row) {
 	int item = s_order[row];
 	return item >= GRAPHICS && HostGraphicsHidden(item - GRAPHICS);
@@ -61,20 +52,19 @@ static BOOL Hidden(int row) {
 float TextStringWidth(float scale, char * text);
 static BOOL s_open;
 static int s_selected;   // a row of s_order
-static int s_heldFor, s_repeatAt;      // ticks the held direction has been held, and the tick it repeats next
-static float s_stickY, s_stickX;       // the stick as last read, for its edges
+static int s_heldFor, s_repeatAt;      // ticks the direction has been held, and the tick it repeats next
+static float s_stickY, s_stickX;       // last stick position, to detect new presses
 static char * s_shuffleNames[3] = { "Normal", "Shuffle Chapter Music", "Shuffle All Music" };
 
 BOOL PauseSettingsOpen() { return s_open; }
 
-// While a display or graphics setting is selected the game is drawn behind the settings (src/JSRF/Event/ActMan.cpp), so
-// that what it changes can be seen.
+// Draw the game behind the settings while a display or graphics setting is selected (Event/ActMan.cpp), to preview it
 BOOL PauseSettingsSeeThrough() { return s_open && s_selected >= DISPLAY; }
 
 extern "C" int HostNetSession(void);   // host/net.cpp
 
 void PauseSettingsShow() {
-	// not in a network session: the settings would open on every machine, and change each one's
+	// not in a network session, where they would open on every machine and change its settings
 	if (HostNetSession()) return;
 	s_open = TRUE;
 	s_selected = 0;
@@ -117,7 +107,7 @@ static void Change(int direction) {
 		break;
 	}
 	playSound(eSFXFILE_SYS, 1, NULL);
-	// the change, in the log: the setting and what it is now
+	// log the setting and its new value
 	char value[64];
 	g_SaveData.GetVolumeSettings(&music, &effects);
 	switch (item) {
@@ -132,17 +122,17 @@ static void Change(int direction) {
 	HostLog("setting: %s = %s", item < GRAPHICS ? g_optionsPageNames[1][item]   /* English */ : s_graphicsNames[item - GRAPHICS], value);
 }
 
-// Reads the pad while the settings are open; FALSE when they are not, and the pause menu reads it.
+// Reads the pad while the settings are open. Returns FALSE when they aren't, and the pause menu reads it.
 BOOL PauseSettingsInput() {
 	if (!s_open) return FALSE;
-	HostScreen("settings row=%d item=%d", s_selected, s_order[s_selected]);   // port: a test's script steps on it (host/script.cpp)
+	HostScreen("settings row=%d item=%d", s_selected, s_order[s_selected]);   // for test scripts (host/script.cpp)
 	const Inputs & in = g_activeControllerInput_MAYBE;
-	if (in.pressedButtonMask & (0x40 | 8 | 2 | 4 | 1)) {   // Y, B, back, A or start: closed
+	if (in.pressedButtonMask & (0x40 | 8 | 2 | 4 | 1)) {   // close on Y, B, Back, A or Start
 		s_open = FALSE;
 		playSound(eSFXFILE_SYS, 2, NULL);
 		return TRUE;
 	}
-	// a direction is taken when pressed, then again every 6 ticks after 20 held (volumes step by 5%)
+	// a direction acts when pressed, then every 6 ticks after 20 held
 	int vertical = 0, horizontal = 0;
 	if (in.downButtonMask & 0x1000 || in.lStickY <= -0.5f) vertical = -1;
 	if (in.downButtonMask & 0x2000 || in.lStickY >= 0.5f) vertical = 1;
@@ -160,12 +150,12 @@ BOOL PauseSettingsInput() {
 		while (Hidden(s_selected));
 		playSound(eSFXFILE_SYS, 1, NULL);
 	} else if (horizontal && (s_heldFor == 1 || s_order[s_selected] == 1 || s_order[s_selected] == 2 || s_order[s_selected] == HDR_WHITE || s_order[s_selected] == HDR_PEAK || s_order[s_selected] == MOUSE_SENS || s_order[s_selected] == STICK_SENS || s_order[s_selected] == STICK_DEAD)) {
-		Change(horizontal);   // only the volumes, HDR's brightness and peak, the mouse's sensitivity and the sticks' repeat
+		Change(horizontal);   // only volumes, HDR brightness and peak, mouse and stick sensitivity and dead zone repeat
 	}
 	return TRUE;
 }
 
-// Where the settings are drawn on the 640x480 picture: the title, the first row and the furthest the last goes down
+// Layout on the 640x480 picture: the title, the first row and the lowest place for the last row
 static const float TITLE_Y = 22.0f, FIRST_Y = 50.0f, LAST_Y = 436.0f, MOST_STEP = 17.0f;
 
 static void Text(float x, float y, DWORD colour, float scale, char * text) {
@@ -174,8 +164,8 @@ static void Text(float x, float y, DWORD colour, float scale, char * text) {
 
 void PauseSettingsReset() { s_open = FALSE; }
 
-// The pause screen's teal over the whole window behind the settings where nothing else is behind them (the garage's
-// menu, its page hidden); none while a display or graphics setting is selected, which shows the game instead.
+// Fills the window with the pause screen's teal behind the settings when nothing else is there, as in the garage's
+// menu. Skipped while the game is shown behind them.
 void PauseSettingsBackdrop() {
 	if (!s_open || PauseSettingsSeeThrough()) return;
 	static unsigned long drawn = (unsigned long)-1;
@@ -199,39 +189,37 @@ void PauseSettingsBackdrop() {
 	g_quadBatch->SetScale(5.0f, 0);
 }
 
-// host/input.cpp: the key of a control (3 Y, 1 B, 16 to 19 the left stick up, down, left, right) while the player is on
-// the keyboard, else null; and that or the pad's name for it
+// host/input.cpp: a control's key (3 Y, 1 B, 16 to 19 left stick up, down, left, right), or NULL on a pad.
+// HostButtonHint falls back to the pad's name for it.
 extern "C" const char * HostKeyHint(int control);
 extern "C" const char * HostButtonHint(int control);
 
-// "Y  Settings" in the bottom left corner: the pause screen's and the title menu's hint; the key that is Y for a
-// player on the keyboard
+// "Y  Settings" in the bottom left corner of the pause screen and title menu, with the player's key on a keyboard
 void DrawSettingsHint() {
 	char text[48];
 	sprintf(text, "%s  Settings", HostButtonHint(3));
 	Text(40.0f, 444.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
-// Return to Title, on the pause screen's X: offered in a story's mission, where the sequence waits for the mission to
-// end and then goes to the step the mission names (CActSequence::ReturnFromStoryOrVsMission). A tutorial or a test run
-// from the garage ends in the garage's menu whatever is named, so it is not offered there.
+// Return to Title, on X in the pause screen. Only in story missions, where the sequence goes to the step the mission
+// names (CActSequence::ReturnFromStoryOrVsMission). Tutorials and test runs always end in the garage.
 BOOL PauseTitleOffered() {
 	CActSequence * sequence = (CActSequence *)g_lpActMan->GetAction((eACTID)0);
 	return sequence != NULL && sequence->m_NextMethod == eSEQUENCE_WaitEndStoryOrVsMission;
 }
 
-// "X  Title Screen" above the settings' hint, with the key that is X for a player on the keyboard
+// "X  Title Screen" above the settings hint
 void DrawTitleHint() {
 	char text[48];
 	sprintf(text, "%s  Title Screen", HostButtonHint(2));
 	Text(40.0f, 426.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
-// Quit to Desktop, on Back: on the pause screen and the title's menu, asked in the box Return to Title asks in. Not in a
-// network session, whose machines share their pads.
+// Quit to Desktop, on Back in the pause screen and title menu. Not in a network session, whose machines share their
+// pads.
 BOOL QuitOffered() {
 #ifdef __ANDROID__
-	return FALSE;   // a phone has its own way out of an app
+	return FALSE;   // phones have their own way to leave an app
 #else
 	return !HostNetSession();
 #endif
@@ -239,13 +227,13 @@ BOOL QuitOffered() {
 
 void AskQuit(CActBase * parent, int * done, int * choice) {
 	char prompt[32];
-	sprintf(prompt, "Quit to Desktop%s", g_Language.Get() == 0 ? "\201H" : "?");   // (the Japanese font's question mark)
+	sprintf(prompt, "Quit to Desktop%s", g_Language.Get() == 0 ? "\201H" : "?");   // the Japanese font's question mark
 	playSound(eSFXFILE_SYS, 0, NULL);
 	new CChoiceBox(parent, eACTID_NOTINDEXED, (eACTFLAG)0x100, done, choice, 0, prompt, 0);
 }
 
-// The box itself on the title, which has not loaded its pictures: the panel and the two answers. The words are the
-// box's own (CChoiceBox draws them there too).
+// The quit prompt for the title, which hasn't loaded CChoiceBox's pictures: the panel and the two answers. CChoiceBox
+// still draws the words.
 void DrawQuitBox(int choice) {
 	static const struct { float left, top, right, bottom; DWORD colour; } parts[] = {
 		{ 194.0f, 205.0f, 446.0f, 275.0f, 0xFFFFFFFF }, { 196.0f, 207.0f, 444.0f, 273.0f, 0xFF000000 }, { 198.0f, 211.0f, 442.0f, 236.0f, 0xFF008080 } };
@@ -267,16 +255,15 @@ void DrawQuitBox(int choice) {
 	Text(370.0f - TextStringWidth(1.0f, "NO") * 0.5f, 243.0f, choice == 1 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "NO");
 }
 
-// "Back  Quit to Desktop", above the pad's other hints
+// "Back  Quit to Desktop", above the other hints
 void DrawQuitHint(BOOL overTitle) {
 	char text[48];
 	sprintf(text, "%s  Quit to Desktop", HostButtonHint(8));
 	Text(40.0f, overTitle ? 408.0f : 426.0f, 0xFFFFFFFF, 0.6f, text);
 }
 
-// Drawn by the pause screen, the title and the garage's menu, on the 640x480 picture: the settings in place of its
-// children while open, else the hint over them. Once a frame: the garage's menu is drawn twice in one, and its second
-// copy of the text overflowed the text renderer's buffers into stray letters.
+// Draws the open settings, or their hint, for the pause screen, the title and the garage's menu. Only once per frame:
+// the garage's menu is drawn twice, and drawing the text twice overflows the text renderer's buffers.
 void PauseSettingsOverlay() {
 	static unsigned long drawn = (unsigned long)-1;
 	unsigned long frame = HostFrameNumber();
@@ -299,10 +286,9 @@ void PauseSettingsOverlay() {
 	};
 	char graphics[ITEMS - GRAPHICS][48];
 	Text(90.0f, TITLE_Y, 0xFFFFFFFF, 0.9f, "Settings");
-	// the display's HDR peak is set by a pattern drawn over the picture while its row is selected (host/device.cpp)
+	// HDR Peak is set against a test pattern drawn while its row is selected (host/device.cpp)
 	HostGraphicsShowing(s_order[s_selected] >= GRAPHICS ? s_order[s_selected] - GRAPHICS : -1);
-	// the rows shown, from FIRST_Y with a gap between the groups, spread down to LAST_Y (above the keys' hint) and no
-	// further apart than MOST_STEP
+	// spread the visible rows from FIRST_Y to LAST_Y, at most MOST_STEP apart, with a gap between groups
 	int shown = 0;
 	for (int row = 0; row < ROWS; row++) if (!Hidden(row)) shown++;
 	float gap = 10.0f;

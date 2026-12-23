@@ -1,27 +1,12 @@
-/* JSRF Decompilation: JSRF/Actor/CBounceMachine.cpp
-Object 0x000DC9F0-: the state machine CBounceMachine (vtable 0x001CE7B8, 0x2DC
-bytes) of a mission object that walks a list of points and bounces off the
-stage, derived from CRouteWalker, the sound callback that its factory
-0x000DDF50 stores in the owner, and the factory.
-
-Order. The file is written in the order of the vtable and of the state table,
-with what the states share behind them: the collision answers, the helpers and
-the inline slide. What calls nothing comes out first. The factory, which
-stands ahead of the constructor, the scalar deleting destructor and the states
-that use a helper follow; the states that call 0x000DE510 or 0x000DE6C0 come
-last. The four states of CPlayerPoint_MAYBE call nothing and still lie behind all of
-that, so they open the next object (BounceAnimations.cpp).
-*/
+/* CBounceMachine: walks a list of points and bounces off the stage. Its animations are in BounceAnimations.cpp. */
 
 #include <string.h>
 #include "CBounceMachine.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The contacts a collider query got in this tick's pair test, kept for the Update that reads them a tick (or, for a
-// walker driven on the 60 Hz frames, a frame) later. The manager's own list lies in a pool that every tick's test
-// starts again, so a list left from an earlier tick may be another pair's by the time it is read. Called from the
-// LateUpdate of the tick of the test; the query's list is from then on the kept copy (what is returned).
+// Contacts from this tick's collider test, kept because Update reads them a tick or a frame later. The manager reuses
+// its own pool on every test. Call KeepContacts in the LateUpdate of the same tick and read the list it returns.
 static struct {
 	const void * owner;
 	ColliderResult results[16];
@@ -59,7 +44,7 @@ ColliderResult * KeepContacts(const void * owner, ColliderResult * list) {
 	return s_keptContacts[place].results;
 }
 
-// The owner is gone: its place is free.
+// Frees the owner's slot
 void ForgetContacts(const void * owner) {
 	for (int i = 0; i < 64; i++) {
 		if (s_keptContacts[i].owner == owner) {
@@ -68,8 +53,6 @@ void ForgetContacts(const void * owner) {
 	}
 }
 
-
-// The mark of the tag and the tag that the machine registers
 // Address: 0x002177D0
 static TagMarkSource g_bounceTagMark = {
 	{ {
@@ -119,14 +102,10 @@ static RouteWalkerParams g_bounceParams = {
 	100.0f, 300.0f, 600.0f, 0.05f, 1.388888836f, 100.0f, 60, 0x1555, 0x71C, 0x4650, 0x5A
 };
 
-// The record of the helper CFlockChain_MAYBE
-
 // Address: 0x0021798C
 static BounceHelperRecord g_bounceHelperParams = {
 	0x6B, 1, 250.0f, 6, 0x30, 1, 0x30, 0x5A, 0
 };
-
-// The sphere of the collider: two parts
 
 // Address: 0x002179B0
 static ColliderSpherePart g_bounceColliderParts[2] = {
@@ -137,13 +116,10 @@ static ColliderSpherePart g_bounceColliderParts[2] = {
 // Address: 0x002179F8
 static ColliderSphere g_bounceCollider = { g_bounceColliderParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
 
-// The place in the model (0x00217A10)
-
 // Address: 0x00217A10
 D3DVECTOR g_throwOffset_MAYBE = { 0.14f, -5.32f, -1.1f };
 
-// The state functions by state number (0x00217A20; the last four are the
-// states of the object in CPlayerPoint_MAYBE)
+// Indexed by state. The last four are CPlayerPoint_MAYBE's.
 
 // Address: 0x00217A20
 BounceMachineState g_bounceStates[38] = {
@@ -160,11 +136,7 @@ BounceMachineState g_bounceStates[38] = {
 };
 
 // Address: 0x000DC9F0
-// Status: matching
-// The sound for an event of the owner (the callback that MakeBounceMachine stores in
-// it): the events 9, 12 and 16 pick one of a few at random. Every case sets
-// the kind (VC7 copies the tail into the constant cases with the kind in ecx);
-// the test is `kind != -1` so that the -1 return goes last (as RequestEventSound).
+// Sound callback for the owner's events. Events 9, 12 and 16 pick one of a few sounds at random.
 int __cdecl RequestBounceSound(int event, D3DVECTOR * origin) {
 	D3DVECTOR * position = origin;
 	int sound = g_missionGeometry->GetSoundGroup(1);
@@ -217,9 +189,6 @@ int __cdecl RequestBounceSound(int event, D3DVECTOR * origin) {
 }
 
 // Address: 0x000DDF50
-// Status: matching
-// Makes the machine and its helper for a mission object and hands the owner
-// its sound callback.
 void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 	CBounceMachine * machine = new CBounceMachine(owner);
 	CFlockChain_MAYBE * helper = new CFlockChain_MAYBE;
@@ -237,7 +206,6 @@ void __cdecl MakeBounceMachine(CFlock * owner, MissionRecord * record) {
 }
 
 // Address: 0x000DCBC0
-// Status: matching
 CBounceMachine::CBounceMachine(CFlock * owner) {
 	BounceEnemyFile * file = (BounceEnemyFile *)FileGet(eFILETYPE_ENEMY, 1, 0, 0);
 	this->models = file->models;
@@ -279,12 +247,7 @@ CBounceMachine::CBounceMachine(CFlock * owner) {
 	this->tagGlowTo = 0.0f;
 }
 
-// Address: 0x000DE030
-// Status: matching
-// CBounceMachine::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000DCDD0
-// Status: matching
 CBounceMachine::~CBounceMachine() {
 	ForgetContacts(this);
 	if (this->point != -1) {
@@ -302,9 +265,7 @@ CBounceMachine::~CBounceMachine() {
 }
 
 // Address: 0x000DE8A0
-// Status: matching
-// Plays the state, checks the collision of the frame and keeps the tag and the
-// sound of the owner.
+// Runs the state, then queues the collision queries and updates the tag and sound
 void CBounceMachine::Update() {
 	CFlock * owner = this->owner;
 	if (owner->flags & 0x10) {
@@ -344,9 +305,7 @@ void CBounceMachine::Update() {
 }
 
 // Address: 0x000DCE90
-// Status: matching
-// Walks the base's step and looks for the tag; once it is hit the machine is
-// done and the owner stops (state 30).
+// Does the base's step and checks the tag. A hit stops the owner (state 30).
 void CBounceMachine::LateUpdate_MAYBE() {
 	UINT wasFalling = this->owner->flags & 0x80;
 	this->PlaceOnFloor();
@@ -359,7 +318,7 @@ void CBounceMachine::LateUpdate_MAYBE() {
 		} else {
 			this->height = this->position.y;
 		}
-		// the tag, the point and the manager's point are the frame's
+		// the tag and points update once a frame
 		if (!g_frame) {
 			this->sphereQuery.results = KeepContacts(this, this->sphereQuery.results);
 			return;
@@ -389,7 +348,6 @@ void CBounceMachine::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000DCFF0
-// Status: matching
 void CBounceMachine::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -465,7 +423,6 @@ void CBounceMachine::Draw(unsigned phase) {
 }
 
 // Address: 0x000DD370
-// Status: matching
 void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -531,9 +488,7 @@ void CBounceMachine::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000DD670
-// Status: matching
-// State 0: puts the object at its start, with the owner heading for the
-// second point (or the first when there is only one).
+// State 0: stands at the start, heading for the second point (or the first if it's the only one)
 void CBounceMachine::PlaceAtStart() {
 	this->position = this->owner->home;
 	this->owner->position = this->owner->home;
@@ -565,9 +520,7 @@ void CBounceMachine::PlaceAtStart() {
 }
 
 // Address: 0x000DD7A0
-// Status: matching
-// State 1: waits until the nodes of the path no longer wait for the object,
-// then starts walking.
+// State 1: waits until the owner is out of view, then starts walking
 void CBounceMachine::WaitForPath() {
 	if (!g_frame) return;
 	if (this->owner->flags & 0x100) {
@@ -584,10 +537,8 @@ void CBounceMachine::WaitForPath() {
 }
 
 // Address: 0x000DE9E0
-// Status: matching
-// State 2 (walk): the machine's own walk. Looks for the box of
-// the graph that the owner is in and takes the state from the kind of the
-// ground; when it is out of the graph it slows down and bounces.
+// State 2: walks. Finds the graph box the owner is in and picks the state from the ground type. Outside the graph it
+// slows down and bounces.
 void CBounceMachine::LocateInGraph() {
 	this->counter = 0;
 	if (g_missionPlayer->playerBox < 0 && (this->owner->flags & 0x1000000)) {
@@ -603,7 +554,7 @@ void CBounceMachine::LocateInGraph() {
 		this->ResolveGroundContact();
 		return;
 	}
-	// where it is in the graph and the way on are looked for once a frame (the state takes a frame, as at 60 Hz)
+	// the graph lookup runs once a frame
 	if (!g_frame) {
 		this->ResolveGroundContact();
 		return;
@@ -641,8 +592,6 @@ void CBounceMachine::LocateInGraph() {
 }
 
 // Address: 0x000DEB40
-// Status: matching
-// State 4.
 void CBounceMachine::State4() {
 	this->animationNumber = 7;
 	this->RaiseSpeedToLimit(0.0f);
@@ -658,8 +607,7 @@ void CBounceMachine::State4() {
 }
 
 // Address: 0x000DEBB0
-// Status: matching
-// State 5.
+// State 5
 void CBounceMachine::PatrolRoute() {
 	this->animationNumber = 1;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
@@ -681,8 +629,7 @@ void CBounceMachine::PatrolRoute() {
 }
 
 // Address: 0x000DEC50
-// Status: matching
-// State 6.
+// State 6
 void CBounceMachine::FollowToPoint() {
 	this->animationNumber = 1;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
@@ -700,8 +647,7 @@ void CBounceMachine::FollowToPoint() {
 }
 
 // Address: 0x000DECD0
-// Status: matching
-// State 7.
+// State 7
 void CBounceMachine::ApproachTarget() {
 	this->animationNumber = 1;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
@@ -719,8 +665,6 @@ void CBounceMachine::ApproachTarget() {
 }
 
 // Address: 0x000DED50
-// Status: matching
-// State 8.
 void CBounceMachine::State8() {
 	this->animationNumber = 1;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
@@ -734,8 +678,6 @@ void CBounceMachine::State8() {
 }
 
 // Address: 0x000DEDC0
-// Status: matching
-// State 9.
 void CBounceMachine::State9() {
 	if (this->owner->timer == 0) {
 		this->owner->RunCallback(0xC, &this->owner->position);
@@ -753,14 +695,7 @@ void CBounceMachine::State9() {
 }
 
 // Address: 0x000DEE50
-// Status: matching
-// The end of the state is written on each path that reaches it: at the test
-// of the steps, behind the inner test and in the else of the first. The
-// copies merge, but the one at the steps takes a scratch register for the
-// owner ahead of the threshold, which turns the registers of the stores
-// behind it, and the one in the else still has the owner in ecx and joins
-// the others behind their load.
-// State 10.
+// State 10
 void CBounceMachine::ChasePlayer() {
 	D3DVECTOR vertex = this->owner->position;
 	if (this->owner->flags & 2) {
@@ -772,7 +707,7 @@ void CBounceMachine::ChasePlayer() {
 			if (this->owner->flags & 0x200000) {
 				return;
 			}
-			// the wait between the throws is counted, and a throw made, on a frame
+			// the wait between throws counts frames
 			if (!g_frame) {
 				return;
 			}
@@ -822,8 +757,7 @@ void CBounceMachine::ChasePlayer() {
 }
 
 // Address: 0x000DF070
-// Status: matching
-// State 11.
+// State 11
 void CBounceMachine::EndChase() {
 	if (!g_frame) {
 		this->ResolveGroundContact();
@@ -847,9 +781,7 @@ void CBounceMachine::EndChase() {
 }
 
 // Address: 0x000DD830
-// Status: matching
-// State 12. The flag update is written in each branch (VC7 merges the store);
-// a flags local updated in the branches puts the owner in ecx, not eax.
+// State 12
 void CBounceMachine::CheckKey_MAYBE() {
 	if (this->owner->flags & 0x100) {
 		this->owner->flags |= 0x20;
@@ -867,9 +799,7 @@ void CBounceMachine::CheckKey_MAYBE() {
 }
 
 // Address: 0x000DD8A0
-// Status: matching
-// State 13: speeds the owner up to twice the speed to reach; stops it when
-// the walk ends.
+// State 13: speeds up to twice the walking speed and stops when the walk ends
 void CBounceMachine::WalkOnRoute() {
 	if (!(this->owner->flags & 0x20)) {
 		if (this->owner->speed < this->params->walkSpeed + this->params->walkSpeed) {
@@ -887,8 +817,6 @@ void CBounceMachine::WalkOnRoute() {
 }
 
 // Address: 0x000DF0E0
-// Status: matching
-// State 14.
 void CBounceMachine::State14() {
 	this->owner->speed = 0;
 	this->owner->target = &g_missionPlayer->playerPosition;
@@ -901,8 +829,7 @@ void CBounceMachine::State14() {
 }
 
 // Address: 0x000DF140
-// Status: matching
-// State 15: counts the frames of the owner and ends the wait.
+// Waits idleFrames_MAYBE frames, then goes back to state 2
 void CBounceMachine::State15() {
 	if (g_frame) this->owner->timer++;
 	if (g_frame && (int)this->owner->timer > this->params->idleFrames_MAYBE) {
@@ -913,8 +840,7 @@ void CBounceMachine::State15() {
 }
 
 // Address: 0xDE050
-// Status: matching
-// State 16: slides along the push; once the animation is done, waits.
+// Slides along the push, then waits once the animation is done
 void CBounceMachine::State16() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -927,8 +853,7 @@ void CBounceMachine::State16() {
 }
 
 // Address: 0xDE0B0
-// Status: matching
-// State 17: slides along the push; stops the owner and starts the sound of the hit.
+// Slides along the push. Once landed it stops and drops a pickup pair.
 void CBounceMachine::State17() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -945,8 +870,6 @@ void CBounceMachine::State17() {
 }
 
 // Address: 0x000DD910
-// Status: matching
-// State 18 and 29.
 void CBounceMachine::States18And29() {
 	if (this->animPhase == 2) {
 		this->state = 0x13;
@@ -955,8 +878,6 @@ void CBounceMachine::States18And29() {
 }
 
 // Address: 0x000DD930
-// Status: matching
-// State 19.
 void CBounceMachine::State19() {
 	if (!g_frame) return;
 	this->counter++;
@@ -969,8 +890,7 @@ void CBounceMachine::State19() {
 }
 
 // Address: 0x000DF170
-// Status: matching
-// State 20: falls with the owner until the animation 12 ends.
+// Falls until animation 12 ends
 void CBounceMachine::State20() {
 	this->position.y = this->position.y + this->owner->verticalSpeed * g_step;
 	if (this->animationNumber != 0xC) {
@@ -982,8 +902,6 @@ void CBounceMachine::State20() {
 }
 
 // Address: 0xDE150
-// Status: matching
-// State 21.
 void CBounceMachine::State21() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -996,8 +914,7 @@ void CBounceMachine::State21() {
 }
 
 // Address: 0xDE1B0
-// Status: matching
-// State 22: the same for another animation.
+// Like state 17
 void CBounceMachine::State22() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -1014,8 +931,6 @@ void CBounceMachine::State22() {
 }
 
 // Address: 0x000DD970
-// Status: matching
-// State 23 and 27.
 void CBounceMachine::States23And27() {
 	if (this->animPhase == 2) {
 		this->state = 0x18;
@@ -1024,8 +939,6 @@ void CBounceMachine::States23And27() {
 }
 
 // Address: 0x000DD990
-// Status: matching
-// State 24.
 void CBounceMachine::State24() {
 	if (!g_frame) return;
 	this->counter++;
@@ -1038,8 +951,7 @@ void CBounceMachine::State24() {
 }
 
 // Address: 0x000DF1B0
-// Status: matching
-// State 25: falls with the owner until the animation 16 ends.
+// Falls until animation 16 ends
 void CBounceMachine::State25() {
 	this->position.y = this->position.y + this->owner->verticalSpeed * g_step;
 	if (this->animationNumber != 0x10) {
@@ -1051,8 +963,7 @@ void CBounceMachine::State25() {
 }
 
 // Address: 0xDE250
-// Status: matching
-// State 26: the same for another animation.
+// Like state 17
 void CBounceMachine::State26() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -1069,8 +980,7 @@ void CBounceMachine::State26() {
 }
 
 // Address: 0xDE2F0
-// Status: matching
-// State 28: the same for another animation.
+// Like state 17
 void CBounceMachine::State28() {
 	CFlock * owner = this->owner;
 	this->slide();
@@ -1087,10 +997,7 @@ void CBounceMachine::State28() {
 }
 
 // Address: 0x000DD9D0
-// Status: matching
-// State 30: once the animation has reached 0x17, starts the effect on the
-// ground below the owner. The vertex is only partly set (x and z are
-// whatever the stack held) in the original.
+// Once the animation reaches 0x17, starts the effect on the ground below the owner
 void CBounceMachine::State30() {
 	D3DVECTOR vertex;
 	if (this->animationNumber == 0x17) {
@@ -1113,8 +1020,6 @@ void CBounceMachine::State30() {
 }
 
 // Address: 0x000DE390
-// Status: matching
-// State 31.
 void CBounceMachine::State31() {
 	this->MoveAtSpeed();
 	UINT animation = this->animationNumber;
@@ -1127,9 +1032,7 @@ void CBounceMachine::State31() {
 }
 
 // Address: 0x000DE3D0
-// Status: matching
-// State 32: once the owner has landed (or has fallen far enough) it is
-// knocked out: the effect starts and the tag is taken away.
+// Knocked out once it lands or falls 200 units. Starts the effect and removes the tag.
 void CBounceMachine::State32() {
 	this->MoveAtSpeed();
 	if (!(this->owner->flags & 0x80) || this->height - this->owner->position.y > 200.0f) {
@@ -1161,9 +1064,7 @@ void CBounceMachine::State32() {
 }
 
 // Address: 0x000DDA90
-// Status: matching
-// State 33: blinks the model out while its shine fades, then deletes the
-// owner.
+// Blinks the model out while its shine fades, then deletes the owner
 void CBounceMachine::State33() {
 	if (this->shine > 0.0f) {
 		this->shine -= 0.0055555557f * g_step;
@@ -1193,12 +1094,9 @@ void CBounceMachine::State33() {
 }
 
 // Address: 0x000DE510
-// Status: matching
-// The contact of kind 9 (a wall hit from the side or from the front): takes
-// the direction away from the wall as the push, picks the bounce by the angle
-// between the push and the direction in which the owner faces (0.7 is about
-// 45 degrees; the sign of the cross product tells the side), puts the owner
-// clear of the wall and counts the hit (the tenth ends the machine).
+// Handles a wall contact (type 9). Pushes the owner clear of the wall, picks the bounce from the angle between the
+// push and its heading (0.7 is about 45 degrees, the cross product gives the side) and counts the hit. The tenth ends
+// the machine.
 void CBounceMachine::BounceOffWall() {
 	ColliderResult * hit = this->sphereQuery.results;
 	if (hit != NULL) {
@@ -1252,13 +1150,8 @@ void CBounceMachine::BounceOffWall() {
 }
 
 // Address: 0x000DE6C0
-// Status: matching
-// The contact of kind 0 (the ground or a wall that the owner walks into): the
-// owner is pushed back by the contact, or, when it runs fast into it, bounces
-// the same way as for kind 9. The speed starts at 0 so that one test decides
-// between the push and the bounce: VC7 threads the zero push straight to the
-// push block and lays it out before the bounce, as in the original (a bounce
-// inside the push test keeps it inline before the push).
+// Handles a contact of type 0. Pushes the owner back, or bounces it as in BounceOffWall when the player's speed is
+// above 1.389.
 void CBounceMachine::ResolveGroundContact() {
 	ColliderResult * hit = this->sphereQuery.results;
 	if (hit == NULL) {
@@ -1316,9 +1209,7 @@ found:
 }
 
 // Address: 0x000DDB30
-// Status: matching
-// What the owner does after it bounced off a wall straight on (see
-// BounceOffWall): slow stages go on at 1.5 times the speed, fast ones at twice.
+// Below 1.389 the speed goes up 1.5 times, otherwise it doubles. The other three bounces do the same.
 void CBounceMachine::BounceForward() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
@@ -1334,8 +1225,6 @@ void CBounceMachine::BounceForward() {
 }
 
 // Address: 0x000DDB90
-// Status: matching
-// The same for a bounce to one side (see BounceOffWall).
 void CBounceMachine::BounceToOneSide() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
@@ -1351,8 +1240,6 @@ void CBounceMachine::BounceToOneSide() {
 }
 
 // Address: 0x000DDBF0
-// Status: matching
-// The same for a bounce to the other side.
 void CBounceMachine::BounceToOtherSide() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
@@ -1368,8 +1255,6 @@ void CBounceMachine::BounceToOtherSide() {
 }
 
 // Address: 0x000DDC50
-// Status: matching
-// The same for a bounce backwards.
 void CBounceMachine::BounceBackwards() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
@@ -1385,9 +1270,7 @@ void CBounceMachine::BounceBackwards() {
 }
 
 // Address: 0x000DDCB0
-// Status: matching
-// Walks the owner toward its point; TRUE while it is on the way, FALSE for the
-// frame in which it reaches the point (and takes the next).
+// Walks toward the owner's point. Returns FALSE on the frame it reaches it and takes the next.
 BOOL CBounceMachine::WalkToPoint() {
 	D3DVECTOR direction;
 	D3DVECTOR * target = this->owner->target;
@@ -1424,12 +1307,8 @@ BOOL CBounceMachine::WalkToPoint() {
 }
 
 // Address: 0x000DDE20
-// Status: matching
-// Puts the collider where the owner is and queues the query for this frame
-// (the parts get type 2 or 1, and 4 or 2 in the query's mask while the owner
-// moves under its own power). The if/else chain keeps the first of the two
-// identical stops inline (early returns keep the last); VC7 merges the part
-// stores of the two arms back into a shared tail with the type in ecx.
+// Queues the sphere query at the owner's position. While it slides along the push the parts have type 2 and mask 4,
+// otherwise type 1 and mask 2.
 void CBounceMachine::QueueSphereQuery() {
 	if (this->owner->flags & 0x100) {
 		this->sphereQuery.results = NULL;
@@ -1454,9 +1333,7 @@ void CBounceMachine::QueueSphereQuery() {
 }
 
 // Address: 0x000DDEF0
-// Status: matching
-// Moves the owner by its speed along the push (while it bounces) or along the
-// base's direction, and by its fall.
+// Moves by the owner's speed along the push while bouncing, else along the base's direction, and falls
 void CBounceMachine::MoveAtSpeed() {
 	CFlock * owner = this->owner;
 	if (owner->flags & 0x200000) {
@@ -1470,7 +1347,7 @@ void CBounceMachine::MoveAtSpeed() {
 	this->position.z = this->baseDirection_MAYBE.z * owner->speed * g_step + this->position.z;
 }
 
-// Moves along the push at the owner's speed and falls.
+// Moves along the push at the owner's speed and falls
 inline void CBounceMachine::slide() {
 	this->position.x = this->push.x * this->owner->speed * g_step + this->position.x;
 	this->position.y = this->owner->verticalSpeed * g_step + this->position.y;

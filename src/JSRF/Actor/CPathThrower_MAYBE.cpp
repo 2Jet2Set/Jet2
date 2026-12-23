@@ -1,20 +1,11 @@
-/* JSRF Decompilation: JSRF/Actor/CPathThrower_MAYBE.cpp
-Object 0x000E3720-?: the mission object CPathThrower_MAYBE (vtable 0x001CED20, 16
-slots, second vtable 0x001CED18 at 0x44; 0x22C bytes), a member of the group
-that the factory 0x000E4E10 makes for a mission object, the sound callback
-that the factory stores in its owner, and the machine of the group
-(CShadowVolumes, vtable 0x001CED6C: its methods start at 0x000E5030 and are not
-written in this file yet). It derives from CActBase and from the path node
-CPathNode, like CPathEnemy, but overrides only the slots below.
-*/
+/* CPathThrower_MAYBE: the thrower members of a path group, their sound callback and the group's factory. Like
+CPathEnemy it derives from CActBase and CPathNode. */
 
 #include "CPathThrower_MAYBE.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The mark of the tag (an absolute pointer to it is in the tag) and the tag
-// that the object registers
 // Address: 0x002188E8
 static TagMarkSource g_pathThrowerTagMark = {
 	{ {
@@ -58,15 +49,14 @@ static TagData g_pathThrowerTag = {
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
-// A sphere collider that no code of this object uses
 // Address: 0x00218A48
+// Unused
 ColliderSpherePart g_spareSphereParts[1] = {
 	{ { 0.0f, 5.0f, 0.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, 3, 0x10 }
 };
 // Address: 0x00218A6C
 ColliderSphere g_spareSphere = { g_spareSphereParts, 1, { 0.0f, 5.0f, 0.0f, 5.0f } };
 
-// The cylinder that the members register for their collisions
 // Address: 0x00218A84
 static ColliderCylinderPart g_memberCylinderParts[1] = {
 	{ { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 10.0f, { 0.0f, 0.0f, 0.0f }, 3, 0x10 }
@@ -81,7 +71,6 @@ static D3DVECTOR g_muzzleOffset = { -6.6f, -0.84f, -13.9f };
 // Address: 0x00218AE4
 D3DVECTOR4 g_drawSphereTemplate = { 0.0f, 0.0f, 0.0f, 300.0f };
 
-// The points that the two collision objects of a member are moved to
 // Address: 0x00218AF4
 static D3DVECTOR g_longRailNormals[3] = {
 	{ 0.270837f, 0.94984f, 0.156368f },
@@ -106,9 +95,7 @@ static D3DVECTOR g_shortRailPoints[2] = {
 };
 
 // Address: 0x000E3720
-// Status: matching
-// The sound for an event of the owner (the callback that MakePathGroup stores
-// in it).
+// Sound callback for the owner's events
 int __cdecl PlayGroupSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(0x10);
 	int id;
@@ -140,7 +127,6 @@ int __cdecl PlayGroupSound(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000E45D0
-// Status: matching
 CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PathRecord * record)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -160,8 +146,6 @@ CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFL
 	PathThrowerFile * file = (PathThrowerFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
 	this->models = file->models;
 	this->sphere = this->models[0]->secondMesh->sphere;
-	// g_drawSphereTemplate is a global: VC7 would move the loads of a static above the stores of the point before, as it
-	// may not when the data could alias them.
 	this->drawSphere = g_drawSphereTemplate;
 	this->file = file->animation;
 	this->secondFrame_MAYBE = 0.0f;
@@ -198,12 +182,7 @@ CPathThrower_MAYBE::CPathThrower_MAYBE(CActBase * lpParent, eACTID ActID, eACTFL
 	this->light = g_lightStack.LightValue(&this->position, -1);
 }
 
-// Address: 0x000E48F0
-// Status: matching
-// CPathThrower_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000E3830
-// Status: matching
 CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 	this->owner->StopSoundHandle(&this->sound);
 	if (this->point != -1) {
@@ -229,7 +208,6 @@ CPathThrower_MAYBE::~CPathThrower_MAYBE() {
 }
 
 // Address: 0x000E3930
-// Status: matching
 void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -302,7 +280,6 @@ void CPathThrower_MAYBE::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000E3BB0
-// Status: matching
 void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -362,13 +339,11 @@ void CPathThrower_MAYBE::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CPathThrower_MAYBE::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000E3D80
-// Status: matching
 void CPathThrower_MAYBE::EnterAimAtPlayer() {
 	this->target = g_missionPlayer->playerPosition;
 	this->target.y += 10.0f;
@@ -380,7 +355,6 @@ void CPathThrower_MAYBE::EnterAimAtPlayer() {
 }
 
 // Address: 0x000E3E00
-// Status: matching
 void CPathThrower_MAYBE::EnterWalk() {
 	this->target = this->points[this->index];
 	this->cylinderQuery.collider->parts->radius = 10.0f;
@@ -392,7 +366,6 @@ void CPathThrower_MAYBE::EnterWalk() {
 }
 
 // Address: 0x000E3E80
-// Status: matching
 void CPathThrower_MAYBE::EnterFinished() {
 	this->flags |= 0x2000;
 	this->state = 5;
@@ -404,15 +377,13 @@ void CPathThrower_MAYBE::EnterFinished() {
 	g_missionGeometry->ShowTextOverlay();
 }
 
-// The empty state 5: folded into the identical body at 0x00011C90.
 void CPathThrower_MAYBE::State5() {
 }
 
 // Address: 0x000E3F10
-// Status: matching
 void CPathThrower_MAYBE::UpdateCollision() {
 	if (this->flags & 0x100) {
-		this->cylinderQuery.results = NULL;   // not asked for this tick: no list of an earlier one is left to be read
+		this->cylinderQuery.results = NULL;   // the query isn't queued this tick, so drop the old results
 		return;
 	}
 	PushMatrix();
@@ -468,8 +439,6 @@ void CPathThrower_MAYBE::UpdateCollision() {
 }
 
 // Address: 0x000E4910
-// Status: matching
-// Runs every tick: the turn takes its share of a frame's, the waits count on g_frame.
 void CPathThrower_MAYBE::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_pathThrowerStates[this->state])();
@@ -495,7 +464,6 @@ void CPathThrower_MAYBE::Exec0Default() {
 }
 
 // Address: 0x000E4250
-// Status: matching
 void CPathThrower_MAYBE::UpdatePose() {
 	if (!(this->flags & 0x2000)) {
 		float blend = (float)this->turn * 3.0517578e-05f + 1.0f;
@@ -511,7 +479,6 @@ void CPathThrower_MAYBE::UpdatePose() {
 }
 
 // Address: 0x000E4A00
-// Status: matching
 void CPathThrower_MAYBE::SteerAlongPoints() {
 	int turn = this->TurnToTarget();
 	if (turn == 0) {
@@ -536,7 +503,6 @@ void CPathThrower_MAYBE::SteerAlongPoints() {
 }
 
 // Address: 0x000E4AB0
-// Status: matching
 void CPathThrower_MAYBE::ThrowAtPlayer() {
 	this->turnSpeed = (int)((2.0f - this->distance * 0.0033333334f) * 91.0f);
 	this->target = g_missionPlayer->playerPosition;
@@ -569,10 +535,7 @@ void CPathThrower_MAYBE::ThrowAtPlayer() {
 }
 
 // Address: 0x000E4370
-// Status: matching
-// Turns the member toward the point it walks to: the tilt and the turn follow
-// the direction (in the frame of the model) at the speed of +0x144. Returns
-// how far the turn still has to go.
+// Turns and tilts toward the target at the turn speed (0x144). Returns how far the turn still has to go.
 int CPathThrower_MAYBE::TurnToTarget() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->position.x);
@@ -607,7 +570,6 @@ int CPathThrower_MAYBE::TurnToTarget() {
 	} else {
 		tilt = 0;
 	}
-	// the turn speed is whole angle units a frame: a tick takes its share, the rest is kept
 	this->tilt = g_missionGeometry->MoveAngleTowards(this->tilt, tilt, TickWhole(TickRest(this, 0), (float)this->turnSpeed));
 	int turn = (short)(ATan(direction.x, direction.z) - 0x8000);
 	this->turn = (short)g_missionGeometry->MoveAngleTowards(this->turn, turn, TickWhole(TickRest(this, 1), (float)this->turnSpeed));
@@ -615,14 +577,9 @@ int CPathThrower_MAYBE::TurnToTarget() {
 }
 
 // Address: 0x000E4C20
-// Status: matching
-// Quality: stand-in (one UINT holds the contact pointer and then the found flag; separate pointers take a slot more)
-// Pushes the end of the segment out of the walls: the segment from +0xDC to
-// +0xE8 is tested against the stage and the objects, and again from the other
-// end; the end point moves to the middle of the two contacts, or is pushed along
-// the normal by 10.
-// The variables first and second hold the contact (a pointer) and then 1, which keeps them in one stack slot.
-// A contact behind the start reverses the push, and VC7 threads the tests of reversed straight to the arms.
+// Pushes the end of the probe segment (0xDC to 0xE8) out of the walls. Traces it from both ends, then moves the end
+// point midway between the two contacts, or 10 along the normal if there's only one. The push is reversed when the
+// far contact lies in front of the near one.
 void CPathThrower_MAYBE::PushOutOfWalls() {
 	if (this->cylinderQuery.results != NULL) {
 		if (this->state != 2) {
@@ -675,9 +632,7 @@ void CPathThrower_MAYBE::PushOutOfWalls() {
 }
 
 // Address: 0x000E4540
-// Status: matching
-// Finds the contact with the greatest distance among the hits of the stage and
-// of the objects; returns 1 if it is one of the objects.
+// Finds the farthest of the stage and object hits. Returns 1 if it's an object.
 int CPathThrower_MAYBE::FindFarthestContact(SegmentHits * hits, void * * best) {
 	float nearest = 0.0f;
 	int object = 0;
@@ -703,9 +658,7 @@ int CPathThrower_MAYBE::FindFarthestContact(SegmentHits * hits, void * * best) {
 }
 
 // Address: 0x000E4E10
-// Status: matching
-// Makes the machine of the group and one member for each record, hands the
-// owner the sound callback and links the members into a path.
+// Makes the group's machine and one member per record, and links the members into a path
 void __cdecl MakePathGroup(CFlock * owner, PathRecords * record) {
 	PathRecord * entry = record->records;
 	CPathNode * prev = NULL;
@@ -726,7 +679,3 @@ PathThrowerState g_pathThrowerStates[] = {
 	&CPathThrower_MAYBE::SteerAlongPoints, &CPathThrower_MAYBE::EnterAimAtPlayer, &CPathThrower_MAYBE::ThrowAtPlayer,
 	&CPathThrower_MAYBE::EnterWalk, &CPathThrower_MAYBE::EnterFinished, &CPathThrower_MAYBE::State5,
 };
-
-// Address: 0x0018BF30
-// Status: matching
-// Symbol: _$E1

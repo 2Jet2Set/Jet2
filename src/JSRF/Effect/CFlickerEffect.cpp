@@ -1,22 +1,15 @@
-/* JSRF Decompilation: JSRF/Effect/CFlickerEffect.cpp
-Object 0x000D0680-0x000D0A7D: the effect CFlickerEffect (vtable 0x001CE400)
-and the function that makes one (0x000D09E0).
-*/
-
 #include "CFlickerEffect.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The sphere of the collider (the radius at 0x0C of the bounds is set by the
-// constructor and scaled by every update)
 // Address: 0x002166F4
+// Collider sphere. The constructor sets the radius (bounds.w) and Exec0Default scales it.
 static ColliderSpherePart g_flickerSpherePart = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, 6, 0x13 };
 // Address: 0x00216718
 static ColliderSphere g_flickerSphere = { &g_flickerSpherePart, 1, { 0.0f, 0.0f, 0.0f, 1.0f } };
 
 // Address: 0x000D0680
-// Status: matching
 CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0x13, 0, 0);
 	this->model1 = file->models[14];
@@ -42,7 +35,6 @@ CFlickerEffect::CFlickerEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 }
 
 // Address: 0x000D07A0
-// Status: matching
 CFlickerEffect::~CFlickerEffect() {
 	if (this->query.collider != NULL) {
 		g_collisionManager.freeCollider(this->query.collider);
@@ -50,9 +42,7 @@ CFlickerEffect::~CFlickerEffect() {
 }
 
 // Address: 0x000D0800
-// Status: matching
-// Plays the animation, flickers the texture of the second model and keeps the
-// collider at the radius that the scale gives while the effect is bright.
+// Plays the animation, flickers the second model's texture and scales the collider while the effect is bright
 void CFlickerEffect::Exec0Default() {
 	TICK_EVERY(this);
 	if (addModOrClamp(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
@@ -65,7 +55,7 @@ void CFlickerEffect::Exec0Default() {
 	if ((float)this->animation->frames - 15.0f <= this->frame) {
 		this->fade -= (1.0f / 30.0f) * g_step;
 	}
-	// the flicker is a texture a frame; the spin turns every tick
+	// the flicker changes once a frame, the spin turns every tick
 	this->model2->partTextures[1] = this->data->keys[this->index];
 	if (g_frame) {
 		this->index++;
@@ -83,9 +73,7 @@ void CFlickerEffect::Exec0Default() {
 }
 
 // Address: 0x000D08F0
-// Status: matching
-// Draw 12 stores the depth for sorting; draw 13 turns the models to the
-// current view and draws them.
+// Pass 12 sets the sort depth, pass 13 turns the models to the current view and draws them
 void CFlickerEffect::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -117,7 +105,6 @@ void CFlickerEffect::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000D09E0
-// Status: matching
 int MakeFlickerEffect(CActBase * parent, D3DVECTOR * position) {
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (ActID >= 0) {
@@ -125,7 +112,3 @@ int MakeFlickerEffect(CActBase * parent, D3DVECTOR * position) {
 	}
 	return ActID;
 }
-
-// Address: 0x000D0A60
-// Status: matching
-// CFlickerEffect::`scalar_deleting_destructor', generated with the vtable.

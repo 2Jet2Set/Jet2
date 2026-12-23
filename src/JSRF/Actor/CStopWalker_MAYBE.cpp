@@ -1,25 +1,13 @@
-/* JSRF Decompilation: JSRF/Actor/CStopWalker_MAYBE.cpp
-Object 0x000D7CF0-0x000DA1DF: the state machine CStopWalker_MAYBE (vtable 0x001CE63C, 0x1D0
-bytes) of a mission object that follows a list of points, the sound callback
-that its factory 0x000D9390 stores in the owner, and the factory.
-
-
-Order. This file is the object up to 0x000D97CF; the functions from
-0x000D97D0 on are the next one (StopWalkerAnimation.cpp): slot 0 calls forward into
-them without having waited. The scalar deleting destructor waits for the
-destructor, defined behind the constructor, and the six state functions behind
-it are defined ahead of PushOutOfContact, which they call, so they wait too.
-*/
+/* CStopWalker_MAYBE: follows a list of points and stops at some of them. Its animations are in
+StopWalkerAnimation.cpp. */
 
 #include <string.h>
 #include "CStopWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-
 extern RouteState g_routeStates[12];
 
-// The mark of the tag and the tag that the machine registers
 // Address: 0x002171B8
 static TagMarkSource g_routeTagMark = {
 	{ {
@@ -63,7 +51,6 @@ static TagData g_routeTag = {
 	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
 };
 
-// The sphere of the collider: two parts of radius 4 and a bound of 9
 // Address: 0x00217318
 static ColliderSpherePart g_routeSphereParts[2] = {
 	{ { 0.0f, 14.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 10 },
@@ -79,17 +66,14 @@ RouteState g_routeStates[12] = {
 	&CStopWalker_MAYBE::State8, &CStopWalker_MAYBE::State9, &CStopWalker_MAYBE::State10, &CStopWalker_MAYBE::State11
 };
 
-// The vectors that LocateMeshPoint transforms (a normal and a point of the model)
 // Address: 0x002173A8
+// Down normal and the model point LocateMeshPoint transforms
 static D3DVECTOR g_downNormal = { 0.0f, -1.0f, 0.0f };
 // Address: 0x002173B4
 static D3DVECTOR g_trailStartOffset = { 0.17f, -6.5f, -1.07f };
 
 // Address: 0x000D7CF0
-// Status: matching
-// The sound for an event of the owner (the callback that MakeAnimMachine stores in
-// it): the events 9, 10, 12, 14 and 16 pick one of a few at random. Every case sets
-// the kind and the test is `kind != -1`, as RequestBounceSound.
+// Sound callback for the owner's events. Events 9, 10, 12, 14 and 16 pick one of a few sounds at random.
 int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition) {
 	D3DVECTOR * position = soundPosition;
 	int sound = g_missionGeometry->GetSoundGroup(10);
@@ -146,7 +130,6 @@ int __cdecl PlayEventSound(int event, D3DVECTOR * soundPosition) {
 }
 
 // Address: 0x000D7EC0
-// Status: matching
 void CStopWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -203,7 +186,6 @@ void CStopWalker_MAYBE::Draw(unsigned phase) {
 }
 
 // Address: 0x000D8130
-// Status: matching
 void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -252,8 +234,6 @@ void CStopWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000D8350
-// Status: matching
-// State 8.
 void CStopWalker_MAYBE::State8() {
 	if (this->animationState != 8) {
 		this->state = 6;
@@ -261,8 +241,6 @@ void CStopWalker_MAYBE::State8() {
 }
 
 // Address: 0x000D8370
-// Status: matching
-// State 10.
 void CStopWalker_MAYBE::State10() {
 	if (this->animationState != 10) {
 		this->state = 5;
@@ -270,8 +248,7 @@ void CStopWalker_MAYBE::State10() {
 }
 
 // Address: 0x000D8390
-// Status: matching
-// State 11: fades the model out and deletes the owner.
+// Fades the model out and deletes the owner
 void CStopWalker_MAYBE::State11() {
 	if (this->animationState == 12) {
 		if (this->fadeLevel > 0.0f) {
@@ -305,12 +282,7 @@ void CStopWalker_MAYBE::State11() {
 }
 
 // Address: 0x000D8440
-// Status: matching
-// The backward walk starts in the variable that holds the current index (no separate
-// copy: with one the original's edx goes to ebx and the loop counter to the stack);
-// forward is declared before back for the FPU stack order.
-// Finds the point of the list nearest to the player among those that stop, and
-// which way along the list is shorter to it.
+// Finds the stopping point nearest to the player and the shorter way to it along the list
 void CStopWalker_MAYBE::ChooseNextPoint() {
 	float best = 10000.0f;
 	UINT nearest = 0;
@@ -358,8 +330,7 @@ void CStopWalker_MAYBE::ChooseNextPoint() {
 }
 
 // Address: 0x000D8560
-// Status: matching
-// Turns the owner towards the point; TRUE when it faces it.
+// Turns toward the target. Returns TRUE once facing it.
 BOOL CStopWalker_MAYBE::TurnToPoint() {
 	this->angle = this->owner->angles.y;
 	D3DVECTOR difference;
@@ -371,8 +342,7 @@ BOOL CStopWalker_MAYBE::TurnToPoint() {
 }
 
 // Address: 0x000D85E0
-// Status: matching
-// Walks towards the point, faster up to a limit; TRUE when it is near.
+// Walks toward the target, accelerating. Returns TRUE within 15 units.
 BOOL CStopWalker_MAYBE::WalkToPoint() {
 	float distance = DistanceXZ(&this->owner->target->x, &this->position.x);
 	if (this->owner->speed < 1.8518518f) {
@@ -392,11 +362,7 @@ BOOL CStopWalker_MAYBE::WalkToPoint() {
 }
 
 // Address: 0x000D8690
-// Status: matching
-// `steps` is declared at the top of the function: declared in the branch, the copy of
-// the owner's position loads y and z ahead of the first store (as DropToGround).
-// Queues the collision queries of a frame: a box around the step of the owner
-// and a sphere around it.
+// Queues a box around this frame's step and a sphere around the owner
 void CStopWalker_MAYBE::QueueQueries() {
 	CFlock * owner = this->owner;
 	D3DVECTOR steps[2];
@@ -425,11 +391,7 @@ void CStopWalker_MAYBE::QueueQueries() {
 }
 
 // Address: 0x000D87E0
-// Status: matching
-// `from` is declared at the top of the function: declared where it is first used, the
-// copy of the owner's position into the probe loads y ahead of the first store (as in
-// PlaceOnFloor of CRouteWalker)\.
-// Drops the owner onto the ground below it (or lets it fall).
+// Drops the owner onto the ground below it, or lets it fall
 void CStopWalker_MAYBE::DropToGround() {
 	D3DVECTOR from;
 	CFlock * owner = this->owner;
@@ -458,7 +420,7 @@ void CStopWalker_MAYBE::DropToGround() {
 	if (onGround) {
 		vDiff(&this->owner->offset,&this->position, &this->owner->position);
 		if (!(this->owner->flags & 0x1000000)) {
-			this->owner->verticalSpeed = this->owner->offset.y / g_step;   // the rise of a frame
+			this->owner->verticalSpeed = this->owner->offset.y / g_step;   // rise per frame
 		}
 		this->owner->flags &= ~0x80;
 	} else {
@@ -475,7 +437,6 @@ void CStopWalker_MAYBE::DropToGround() {
 }
 
 // Address: 0x000D89D0
-// Status: matching
 void CStopWalker_MAYBE::LocateMeshPoint(D3DVECTOR * out1, D3DVECTOR * out2) {
 	PushIdentityMatrix();
 	SetTranslateTransformedCoord(&this->owner->position.x);
@@ -488,7 +449,6 @@ void CStopWalker_MAYBE::LocateMeshPoint(D3DVECTOR * out1, D3DVECTOR * out2) {
 }
 
 // Address: 0x000D8A40
-// Status: matching
 CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 	RouteFile * file = (RouteFile *)FileGet(eFILETYPE_ENEMY, 10, 0, 0);
 	this->models = file->models;
@@ -543,7 +503,6 @@ CStopWalker_MAYBE::CStopWalker_MAYBE(CFlock * owner) {
 }
 
 // Address: 0x000D8CA0
-// Status: matching
 CStopWalker_MAYBE::~CStopWalker_MAYBE() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -565,7 +524,6 @@ CStopWalker_MAYBE::~CStopWalker_MAYBE() {
 }
 
 // Address: 0x000D8D80
-// Status: matching
 void CStopWalker_MAYBE::Update() {
 	(this->*g_routeStates[this->state])();
 	this->UpdateAnimation();
@@ -599,7 +557,6 @@ void CStopWalker_MAYBE::Update() {
 }
 
 // Address: 0x000D8E90
-// Status: matching
 void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 	this->DropToGround();
 	if (!(this->owner->flags & 0x2000)) {
@@ -647,8 +604,7 @@ void CStopWalker_MAYBE::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000D9040
-// Status: matching
-// State 0: puts the owner at its start and finds the first point.
+// Puts the owner at its start and finds the first point
 void CStopWalker_MAYBE::State0() {
 	this->position = this->owner->home;
 	this->owner->position = this->owner->home;
@@ -677,8 +633,6 @@ void CStopWalker_MAYBE::State0() {
 }
 
 // Address: 0x000D9140
-// Status: matching
-// State 7.
 void CStopWalker_MAYBE::State7() {
 	CFlock * owner = this->owner;
 	this->position.y = owner->verticalSpeed * g_step + this->position.y;
@@ -695,8 +649,6 @@ void CStopWalker_MAYBE::State7() {
 }
 
 // Address: 0x000D91B0
-// Status: matching
-// State 9.
 void CStopWalker_MAYBE::State9() {
 	CFlock * owner = this->owner;
 	this->position.y = owner->verticalSpeed * g_step + this->position.y;
@@ -713,8 +665,7 @@ void CStopWalker_MAYBE::State9() {
 }
 
 // Address: 0x000D9430
-// Status: matching
-// State 1: walks to the nearest point and stops there.
+// Walks to the nearest point and stops there
 void CStopWalker_MAYBE::State1() {
 	int previous;
 	if (this->WalkToPoint()) {
@@ -737,9 +688,7 @@ void CStopWalker_MAYBE::State1() {
 }
 
 // Address: 0x000D9500
-// Status: matching
-// State 2: turns towards the place of the stop; when it faces it, makes the
-// effect (and the sounds) and goes on to state 3.
+// Turns toward the stop. Once facing it, starts the effect and sounds and goes to state 3.
 void CStopWalker_MAYBE::State2() {
 	this->owner->target = &this->points[this->nearest].route[this->frame];
 	if (this->TurnToPoint() && this->animationPhase == 2) {
@@ -767,8 +716,6 @@ void CStopWalker_MAYBE::State2() {
 }
 
 // Address: 0x000D9610
-// Status: matching
-// State 3.
 void CStopWalker_MAYBE::State3() {
 	CTrailEffect * action = (CTrailEffect *)g_lpActMan->GetAction((eACTID)this->trailAction);
 	if (action != NULL) {
@@ -797,8 +744,6 @@ void CStopWalker_MAYBE::State3() {
 }
 
 // Address: 0x000D96D0
-// Status: matching
-// State 4.
 void CStopWalker_MAYBE::State4() {
 	if (this->animationPhase == 2) {
 		this->frame++;
@@ -814,8 +759,7 @@ void CStopWalker_MAYBE::State4() {
 }
 
 // Address: 0x000D9730
-// Status: matching
-// State 5.
+// Falls until animation 5 ends
 void CStopWalker_MAYBE::State5() {
 	this->owner->flags &= ~0x1000000;
 	CFlock * owner = this->owner;
@@ -829,8 +773,7 @@ void CStopWalker_MAYBE::State5() {
 }
 
 // Address: 0x000D9780
-// Status: matching
-// State 6.
+// Falls until animation 6 ends
 void CStopWalker_MAYBE::State6() {
 	this->owner->flags &= ~0x1000000;
 	CFlock * owner = this->owner;
@@ -843,10 +786,8 @@ void CStopWalker_MAYBE::State6() {
 	this->PushOutOfContact();
 }
 // Address: 0x000D9220
-// Status: matching
-// The side of the fall is the sign of cross.y.
-// Pushes the owner out of the contact of the collider (or, when it hits a wall
-// at speed, turns it into the state of a fall).
+// Pushes the owner out of a type 0 contact. If the player is faster than 1.389 it falls instead (state 7 or 9, the
+// side comes from cross.y).
 void CStopWalker_MAYBE::PushOutOfContact() {
 	ColliderResult * contact = this->sphereQuery.results;
 	if (contact == NULL) {
@@ -898,7 +839,6 @@ found:
 }
 
 // Address: 0x000D9390
-// Status: matching
 void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record) {
 	CStopWalker_MAYBE * machine = new CStopWalker_MAYBE(owner);
 	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x100);
@@ -908,8 +848,4 @@ void __cdecl MakeAnimMachine(CFlock * owner, MissionRecord * record) {
 	owner->walker = machine;
 	owner->callback = PlayEventSound;
 }
-
-// Address: 0x000D9410
-// Status: matching
-// CStopWalker_MAYBE::`scalar_deleting_destructor', generated with the vtable.
 

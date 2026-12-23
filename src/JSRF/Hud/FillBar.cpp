@@ -1,10 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/FillBar.cpp
-Object 0x0010CF70-0x0010D81D: the action CFillBar (vtable 0x001D2328, 16 slots; the exception
-handler 0x00189C48 serves its constructor and its destructor).
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* The speed gauge and the speed as a number beside it */
 
 #include <stdio.h>
 #include "FillBar.hpp"
@@ -14,15 +8,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x0010CF70
-// Status: matching
-// The frame's y copy is a float assignment and its other corners raw copies (each sum before the
-// copy of its result); the outline comes before the fill, whose corners are float assignments
-// (the y values stay on the x87 stack across the texture coordinates).
-// Makes the two quad objects and the three quads of the bar (frame, fill, cap) and the four
-// vertices of the outline at the gauge places 4 and 5. Without a quad
-// object (g_drawFactory refuses) the action deletes itself. Owner selectors 2 and 3 return
-// float bits through eax; reinterpret the local result before storing the float member.
-// This also reproduces the stores to a reused argument slot in the original.
+// Deletes itself if g_drawFactory can't make a quad object. Owner selectors 2 and 3 return the bits of a float.
 CFillBar::CFillBar(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -108,7 +94,6 @@ CFillBar::CFillBar(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID o
 }
 
 // Address: 0x0010D300
-// Status: matching
 CFillBar::~CFillBar() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -121,13 +106,7 @@ CFillBar::~CFillBar() {
 }
 
 // Address: 0x0010D380
-// Status: matching
-// The corners are set one vertex after the other, x before y: the sum for the right side first, then the three raw
-// copies. The copies are of words (plain float copies make the copy of x an fst/fstp where the original reloads it
-// as an integer). The value comes back from GetPlayerWord as the bits of a float; assigning the float local to the
-// field gives the original's ecx copy stored after the compare.
-// Follows the value of the owner: the right side of the fill moves with value / maximum of the full
-// width (g_gaugeSizes[3]) and the colour of the right side goes from green to blue with the ratio.
+// Sizes the fill by value / maximum. Its right side turns from blue (empty) to red (full).
 void CFillBar::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	int raw = owner->GetPlayerWord(3);
@@ -148,15 +127,11 @@ void CFillBar::Exec0Default() {
 }
 
 // Address: 0x0010D480
-// Status: matching
-// Passes 0, 3, 5 and 8 draw while the owner shows its gauge (bit 25 of its word at 0x16AC): the
-// outline from its four vertices, then the bar from two quads at the places of the table at
-// g_fillBarCells (cells 0 and 6), the frame and the fill. Pass 2 and 7 sort the gauge in front.
-// The state that ends the quads is read uninitialised when no quad object can draw (the original
-// has the same defect: it keeps the value of its register).
+// Draws the outline, frame and fill while the owner's partFlags has bit 25. The state that ends the quads is
+// uninitialized if no quad object can draw (original bug).
 static float s_speedShown;
 static int   s_barsShown;
-static CFillBar * s_lastBar;   // (a bar is drawn in more than one pass)
+static CFillBar * s_lastBar;   // a bar is drawn in more than one pass
 
 void CFillBar::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
@@ -250,18 +225,14 @@ void CFillBar::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Address: 0x0010D800
-// Status: matching
-// CFillBar::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x00220D68
 BOOL NetDoorsRacing();   // Mission/NetDoors.cpp
-// The speed right of the bar, in units a second (the game's is of a 60th). One player's only, and not in a race.
+// Speed in units per second, right of the bar. Only with one bar on screen, and not in a race.
 void SpeedText() {
 	int bars = s_barsShown;
 	s_barsShown = 0;
 	s_lastBar = NULL;
-	if (bars != 1 || NetDoorsRacing() || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // (0x1167: the pause screen)
+	if (bars != 1 || NetDoorsRacing() || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // 0x1167: pause screen
 	char text[16];
 	float speed = s_speedShown < 0.0f ? -s_speedShown : s_speedShown;
 	sprintf(text, "%d", (int)(speed * 60.0f + 0.5f));

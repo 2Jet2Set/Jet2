@@ -1,11 +1,8 @@
-// launcher.exe: the game's settings in a window that looks like the game's own Settings screen (pages of them), written to
-// jsrf.ini, and Play, which starts Jet2.exe (the game) beside it. The first time, it unpacks the player's disc image into the game folder
-// beside it, which host/files.cpp reads as the disc. From its start it encodes, in the background, the songs of
-// mods/music the cache does not have yet (host/musiccache.h), the Play button filling as it goes; Play pressed before
-// they are done starts the game when they are. The game itself encodes nothing: it plays what is encoded.
-// The window is SDL's on every system, as the game's is; the files are Windows' calls, which host/posix has for the others.
+// The launcher: the game's settings (jsrf.ini) in a window that looks like the game's own Settings screen, and Play.
+// It unpacks the player's disc image into the game folder the first time, and encodes the songs of mods/music in the
+// background (host/musiccache.h), because the game only plays encoded songs.
 #define NOMINMAX
-#include <winsock2.h>   // (before windows.h, which would bring the older one: host/vault.h's, for the Link page)
+#include <winsock2.h>   // before windows.h, which would include the older one (for host/vault.h)
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <math.h>
@@ -32,8 +29,8 @@
 #include "../host/icon.h"
 #include "../host/skin.h"
 namespace fs = std::filesystem;
-// The world's server and the public half of its key, as the game has them (host/online.cpp): build.py's, from
-// .local/online.txt. jsrf.ini's server= and serverkey= name another.
+// The official server's address and public key, set by build.py from .local/online.txt (see host/online.cpp).
+// jsrf.ini's server= and serverkey= name another.
 #ifndef MOTHER_SERVER
 #define MOTHER_SERVER ""
 #define MOTHER_KEY ""
@@ -51,10 +48,9 @@ namespace fs = std::filesystem;
 #endif
 
 static SDL_Window * s_window;
-static bool s_closed;    // the window is done with: the loop ends
+static bool s_closed;    // the window is closed, so leave the loop
 
-// The names of files and the launcher's words are wide, SDL's are UTF-8. Don't pass the terminating zero: Android's
-// iconv loops on it until memory runs out (SDL_iconv_string adds its own).
+// Don't pass the terminating zero: Android's iconv loops on it until memory runs out (SDL_iconv_string adds its own)
 static std::string Utf8(const std::wstring & text) {
 	char * out = SDL_iconv_string("UTF-8", "WCHAR_T", (const char *)text.c_str(), text.size() * sizeof(wchar_t));
 	std::string copy = out ? out : "";
@@ -67,7 +63,7 @@ static std::wstring Wide(const std::string & text) {
 	SDL_free(out);
 	return copy;
 }
-static fs::path PathOf(const std::wstring & path) {   // (with the system's own slashes)
+static fs::path PathOf(const std::wstring & path) {   // with the system's own slashes
 	std::string text = HostNativePath(path.c_str());
 	return fs::path(std::u8string(text.begin(), text.end()));
 }
@@ -80,11 +76,11 @@ static void Say(const std::wstring & text, SDL_MessageBoxFlags kind, const char 
 	SDL_ShowSimpleMessageBox(kind, title, Utf8(text).c_str(), s_window);
 }
 
-// What the threads tell the window, which Posted does on its own thread
-// (progress in tenths of a percent, and how it ended: an error's words or none)
+// Messages from threads, handled by Posted on the window's thread. Progress is in tenths of a percent, a result is an
+// error's text or none.
 enum Message { POST_CLOSE, POST_DISC_CHOSEN, POST_UNPACK_PROGRESS, POST_UNPACK_DONE, POST_MUSIC_PROGRESS, POST_MUSIC_DONE,
                POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
-static Uint32 s_posted;  // SDL's event type of them
+static Uint32 s_posted;  // SDL's event type for them
 static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 	SDL_Event event = {};
 	event.type = s_posted;
@@ -95,8 +91,8 @@ static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 }
 
 #ifdef __APPLE__
-// The strip at the top of a MacBook's screen, beside its notch, that a fullscreen window is not given, in the desktop's
-// units: the menu bar's height on a screen with a notch (host/sdlwindow.cpp's, which the game goes by)
+// Height of the strip beside a MacBook's notch that a fullscreen window doesn't get, in desktop units (as in
+// host/sdlwindow.cpp)
 extern "C" void * sel_registerName(const char * name);
 extern "C" void * objc_getClass(const char * name);
 extern "C" void objc_msgSend(void);
@@ -118,7 +114,7 @@ static double NotchStrip(int w, int h) {
 	return 0;
 }
 #endif
-// The desktop's size in pixels, as a fullscreen window has it
+// In pixels, as a fullscreen window gets it
 static void DesktopSize(int & width, int & height) {
 	const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
 	float density = mode && mode->pixel_density > 0 ? mode->pixel_density : 1.0f;
@@ -129,14 +125,14 @@ static void DesktopSize(int & width, int & height) {
 	width = (int)(w * density + 0.5f), height = (int)(h * density + 0.5f);
 }
 
-// What the host's units say (host/pads.cpp, host/png.cpp): to the standard error, a debugger or Android's log
+// For the host files used here (host/pads.cpp, host/png.cpp)
 void HostLog(const char * format, ...) {
 	va_list args;
 	va_start(args, format);
 	SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, format, args);
 	va_end(args);
 }
-// and what host/posix/kernel.cpp asks of the game's host, which the launcher has not: its memory is the C library's
+// host/posix/kernel.cpp needs these from the game's host
 extern "C" void * HostLowAlloc(void *, SIZE_T bytes, DWORD, DWORD) { return calloc(1, bytes); }
 BOOL KernelVirtualFree(void * address, SIZE_T, DWORD) { free(address); return TRUE; }
 void * KernelHeapAlloc(HANDLE, DWORD, SIZE_T bytes) { return calloc(1, bytes ? bytes : 1); }
@@ -150,8 +146,7 @@ BOOL KernelHeapFree(HANDLE, DWORD, void * block) { free(block); return TRUE; }
 }
 
 #ifdef __ANDROID__
-// Calls of the launcher's activity (tools/android.py packs it: LauncherActivity.java), on any thread.
-// The game, in a process of its own:
+// Calls to the launcher's activity (LauncherActivity.java), from any thread
 static void StartGame() {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
 	jobject activity = (jobject)SDL_GetAndroidActivity();
@@ -160,7 +155,7 @@ static void StartGame() {
 	env->DeleteLocalRef(type);
 	env->DeleteLocalRef(activity);
 }
-// The file picked, which the system names by a content:// address and opens for the app:
+// Opens a picked file, which the system names by a content:// address
 extern "C" HANDLE HostHandleOfFd(int fd);   // host/posix/kernel.cpp
 static HANDLE OpenPicked(const std::string & address) {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
@@ -175,16 +170,15 @@ static HANDLE OpenPicked(const std::string & address) {
 }
 #endif
 
-// Where to start: the intros (the whole boot, as the Xbox's), the title screen, or the first mission (chapter, mission)
-// set in each stage, the stages in the order of the game's own table of their names; mission N of chapter C is
+// The first mission set in each stage, in the order of the game's table of stage names. Mission N of chapter C is
 // Media\Mission\mssnCCNN.bin, whose first word is the stage.
 struct Start { const wchar_t * name; int chapter, mission; };
-enum { START_INTROS, START_TITLE, START_ONLINE, START_STAGES };   // (STARTLIST: jsrf.ini says which list its start is of)
+enum { START_INTROS, START_TITLE, START_ONLINE, START_STAGES };   // STARTLIST: version of this list, saved in jsrf.ini
 static const int STARTLIST = 2;
 static const Start s_starts[] = {
 	{ L"Intros", 0, 0 },
 	{ L"Title screen", 0, 0 },
-	{ L"Online", 0, 0 },   // straight into the online world, as the player and the character last played there
+	{ L"Online", 0, 0 },   // straight into the online world, as the player and character last played there
 	{ L"Garage", 1, 0 },
 	{ L"Shibuya Terminal", 1, 20 },
 	{ L"Chuo Street", 2, 30 },
@@ -202,7 +196,7 @@ static const Start s_starts[] = {
 	{ L"The skyscraper district and Pharaoh Park", 4, 70 },
 };
 static const int STARTS = (int)(sizeof s_starts / sizeof *s_starts);
-// The stages by the number a mission's file begins with, for the list of every mission
+// Stage names by the first word of a mission's file, for the list of every mission
 static const struct { unsigned id; const wchar_t * name; } s_stages[] = {
 	{ 0x00000, L"Garage" }, { 0x10000, L"Shibuya Terminal" }, { 0x10001, L"Chuo Street" }, { 0x10002, L"Dogenzaka Hill" },
 	{ 0x10003, L"Hikage Street" }, { 0x20000, L"Rokkaku-dai Heights" }, { 0x20001, L"Sewage Facility" },
@@ -210,65 +204,62 @@ static const struct { unsigned id; const wchar_t * name; } s_stages[] = {
 	{ 0x30000, L"99th Street" }, { 0x30001, L"Sky Dinosaurian Square" }, { 0x30002, L"Rokkaku Expo Stadium" },
 	{ 0x30003, L"Highway Zero" }, { 0x30004, L"Skyscraper district" },
 };
-// Every mission of the unpacked disc (Media\Mission\mssnCCMM.bin of chapters 0 to 9, less 94 to 99, a chapter's
-// screens between stages), with its stage and what the game asks for as it starts
+// Every mission of the unpacked disc, without 94 to 99 (the screens between stages), with its stage and its first
+// message
 struct Mission { int chapter, mission; std::wstring name; };
 static std::vector<Mission> s_missions;
-// The game's languages (jsrf.ini language=), and the file of each a disc has when it has that language
+// jsrf.ini language=, and the file a disc has if it has that language
 static const struct { const wchar_t * name; const wchar_t * file; } s_languages[] = {
 	{ L"Japanese", L"List_jpn.bin" }, { L"English", L"List_eng.bin" }, { L"French", L"List_frn.bin" },
 	{ L"German", L"List_ger.bin" }, { L"Spanish", L"List_spa.bin" }, { L"Italian", L"List_ita.bin" } };
-static std::vector<int> s_languagesHere;   // those of the unpacked disc, as the list shows them
-// A European disc has all six, whole. Another has no Italian, and of French, German and Spanish only some pictures:
-// the menus are the USA code's placeholders and the missions' texts are empty, so the list says "(partial)".
+static std::vector<int> s_languagesHere;   // those on the unpacked disc
+// European discs have all six languages in full. Others have no Italian and only parts of French, German and Spanish,
+// so the list says "(partial)".
 static bool s_european;
 static const wchar_t * s_characters[] = { L"Beat", L"Corn", L"Gum", L"Combo", L"Rhyth", L"Soda", L"Yoyo" };
 
-// the game logic update rates offered, a second; the Xbox's is 60, and the game runs at the same speed at every one
+// logic updates per second. The Xbox's is 60, and the game's speed is the same at all of them.
 static const int s_logics[] = { 60, 120, 240, 480 };
 
-// the distances offered, in units, the original's first: the draw distance (the far plane, past which nothing is drawn) and
-// the object draw distance
+// draw distance and object draw distance, in units, the original's first
 static const int s_draws[] = { 5000, 10000 };
 static const int s_objects[] = { 500, 1000, 2500, 5000, 10000 };
 static const int DRAWS = (int)(sizeof s_draws / sizeof *s_draws), OBJECTS = (int)(sizeof s_objects / sizeof *s_objects);
-// the anisotropic filtering offered: off, the original's, to 16x
+// anisotropic filtering, from off (the original's) to 16x
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
-// the anti-aliasing (MSAA samples; the game takes the most the card has, if fewer) and the render scale (percent of
-// the resolution drawn, then scaled down: supersampling)
+// MSAA samples (the game uses the card's most if that's fewer), and render scale in percent
 static const int s_samples[] = { 1, 2, 4, 8 };
-static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // (over 100, whole scales alone: between them the picture comes down soft)
-static const int FPS_LEAST = 60, FPS_MOST = 480;   // the frame rate limit, any number of them (host/window.cpp)
-static const int SENS_MOST = 1000;   // mouse look's sensitivity, percent: 1 to this, any of them
+static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // over 100 only whole scales, because others look soft
+static const int FPS_LEAST = 60, FPS_MOST = 480;   // frame rate limit, any number between these (host/window.cpp)
+static const int SENS_MOST = 1000;   // mouse sensitivity in percent, 1 to this
 static const int ANISOTROPIES = (int)(sizeof s_anisotropies / sizeof *s_anisotropies);
 
 struct Options {
-	// as a new player has them (and host/video.h): the desktop's size in fullscreen, 240 Hz, drawn
-	// as far as on the Xbox, 4x MSAA
+	// a new player's settings (as in host/video.h)
 	int width = 0, height = 0;
 	bool fullscreen = true, freeLook = true, noFog = false;
-	int mouseLook = 1;        // the mouse turns the camera with Freelook; 0 not
+	int mouseLook = 1;        // whether the mouse turns the camera with Freelook
 	int logic = 240, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
 	int msaa = 4, scale = 100, language = 1, mouseSens = 100;
 	bool vsync = false, hdr = false;
 	bool snow = false;
-	bool boost = false;  // the boost's picture as on the Xbox (PlayerCameraModes.cpp's Original)
-	int fps = 0;         // the frames a second shown at the most: 0 all, FPS_LEAST to FPS_MOST
-	int xboxDsp = 0;     // 3D sounds by the console's own path (host/sound.cpp's XboxDsp)
-	bool bars = true;    // the black bars of the scenes (host/window.cpp's HostCutsceneBars)
-	bool touch = true;   // Android: the touch controls come back at a touch while a gamepad is connected (TouchPad.java)
-	bool cameraRecenter = true;   // freelook gives the camera back to the game once the view is left alone (PlayerCameraModes)
-	int stickSens = 100, stickDead = 20;   // the right stick's turn rate and both sticks' dead zone, percent
-	bool stickInvert = false;   // the right stick's up and down swapped
-	// what the sound is made for (host/sound.cpp's Output): jsrf.ini's speakers=, a word of s_outputs
+	bool boost = false;  // the Xbox's boost picture (Original in PlayerCameraModes.cpp)
+	int fps = 0;         // frame rate limit: 0 none, else FPS_LEAST to FPS_MOST
+	int xboxDsp = 0;     // 3D sound the way the console did it (host/sound.cpp's XboxDsp)
+	bool bars = true;    // the black bars in cutscenes (host/window.cpp's HostCutsceneBars)
+	bool touch = true;   // Android: a touch brings the touch controls back while a gamepad is connected (TouchPad.java)
+	bool cameraRecenter = true;   // freelook gives the camera back to the game once it's left alone (PlayerCameraModes)
+	int stickSens = 100, stickDead = 20;   // the right stick's turn rate and both sticks' dead zone, in percent
+	bool stickInvert = false;   // swaps the right stick's up and down
+	// host/sound.cpp's Output: jsrf.ini's speakers=, a word of s_outputs
 	std::string speakers = "auto";
-	int customMusic = 1;      // the songs in custom/music (host/music.cpp): 0 off, 1 mixed with the game's, 2 only them
-	// the game's own sound settings, jsrf.ini's as well as the save's (host/window.cpp's HostSoundSetting): the volumes,
-	// percent, and the music shuffle (0 normal, 1 the chapter's songs, 2 all of them); the game's own when new
+	int customMusic = 1;      // songs in mods/music (host/music.cpp): 0 off, 1 mixed with the game's, 2 only them
+	// the game's own sound settings, also in the save (host/window.cpp's HostSoundSetting): percent, percent, and 0
+	// normal, 1 the chapter's songs, 2 all of them
 	int musicVolume = 85, effectVolume = 100, musicShuffle = 0;
-	int missionChapter = -1, missionNumber = 0;   // start: the mission chosen from the list of them all (start = STARTS)
-	std::string pad, keys;    // the Controls window's (host/input.cpp), empty the usual ones
-	std::vector<std::string> others;   // the lines of jsrf.ini the launcher does not set (freelook, ...), kept as they are
+	int missionChapter = -1, missionNumber = 0;   // mission chosen from the list of all of them (start = STARTS)
+	std::string pad, keys;    // the Controls page's (host/input.cpp), empty for the defaults
+	std::vector<std::string> others;   // lines of jsrf.ini the launcher doesn't set, kept as they are
 };
 
 static std::wstring s_folder;
@@ -280,8 +271,8 @@ static std::wstring Folder() {
 	std::wstring s = path;
 	s = s.substr(0, s.find_last_of(L"\\/") + 1);
 #ifdef __APPLE__
-	// (the launcher and the game are Jet2.app's programs: the disc and the settings are beside Jet2.app, which is where
-	// GetModuleFileName says the program is, host/posix/kernel.cpp)
+	// inside Jet2.app, GetModuleFileName gives a path next to Jet2.app (host/posix/kernel.cpp), where the disc and
+	// settings are
 #endif
 	return s;
 }
@@ -292,8 +283,8 @@ static Options Read() {
 	if (!file) return o;
 	char line[512];
 	int percent = -1;
-	int noIntro = -1;   // an older launcher's "Skip intro" (its start had the title first, and no intros entry)
-	int startList = 1;  // and one before Online was in the list, third
+	int noIntro = -1;   // an older launcher's "Skip intro", from when start began with the title
+	int startList = 1;  // 1: from before Online was third in the list
 	while (fgets(line, sizeof line, file)) {
 		char * equals = strchr(line, '=');
 		if (!equals) continue;
@@ -302,7 +293,7 @@ static Options Read() {
 		int value = atoi(equals + 1);
 		if (!strcmp(line, "width")) o.width = value;
 		else if (!strcmp(line, "height")) o.height = value;
-		else if (!strcmp(line, "widescreen")) { /* old setting; the picture now follows the selected resolution */ }
+		else if (!strcmp(line, "widescreen")) { /* old setting */ }
 		else if (!strcmp(line, "fullscreen")) o.fullscreen = value != 0;
 		else if (!strcmp(line, "interpolate") || !strcmp(line, "fps") || !strcmp(line, "dlaa")) { /* removed */ }
 		else if (!strcmp(line, "logic")) o.logic = value;
@@ -314,7 +305,7 @@ static Options Read() {
 		else if (!strcmp(line, "character")) o.character = value;
 		else if (!strcmp(line, "nointro")) noIntro = value != 0;
 		else if (!strcmp(line, "freelook")) o.freeLook = value != 0;
-		else if (!strcmp(line, "mouselook")) o.mouseLook = value != 0;   // (2 was Locked, which is gone)
+		else if (!strcmp(line, "mouselook")) o.mouseLook = value != 0;   // 2 was Locked, which was removed
 		else if (!strcmp(line, "mousesens")) o.mouseSens = value;
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
@@ -347,18 +338,18 @@ static Options Read() {
 			while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
 			(line[0] == 'p' ? o.pad : o.keys) = text;
 		}
-		else if (!strcmp(line, "renderer") || !strcmp(line, "visibilitylist") || !strcmp(line, "hrtf")) {}   // settings there are no more: not kept
+		else if (!strcmp(line, "renderer") || !strcmp(line, "visibilitylist") || !strcmp(line, "hrtf")) {}   // removed settings, not kept
 		else {
 			if (whole.empty() || whole.back() != '\n') whole += '\n';
 			o.others.push_back(whole);
 		}
 	}
 	fclose(file);
-	if (percent >= 0) {   // v0.3's one distance: the objects' and the far plane's
+	if (percent >= 0) {   // v0.3 had one distance for objects and the far plane
 		o.objects = percent ? percent * 5 : 10000;
 		o.draw = percent ? percent * 50 : 10000;
 	}
-	// a distance between those offered takes the one below it
+	// round down to a distance that's offered
 	int draw = o.draw, objects = o.objects == 2000 ? 2500 : o.objects;   // 2000 was offered before 2500
 	o.draw = s_draws[0];
 	for (int d : s_draws) if (d <= draw) o.draw = d;
@@ -392,12 +383,12 @@ static bool IsFolder(const std::wstring & path) {
 	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// The game's files are where host/files.cpp looks for them: JSRF_DATA or the game folder.
+// Whether the game's files are where host/files.cpp looks: JSRF_DATA or the game folder
 static bool HaveGame() {
 	return GetEnvironmentVariableW(L"JSRF_DATA", nullptr, 0) || IsFolder(s_folder + L"game\\Media");
 }
 
-// A disc image left beside the launcher, else none.
+// Returns a disc image next to the launcher, or nothing
 static std::wstring FindDisc() {
 	WIN32_FIND_DATAW found;
 	HANDLE search = FindFirstFileW((s_folder + L"*.iso").c_str(), &found);
@@ -406,10 +397,9 @@ static std::wstring FindDisc() {
 	return s_folder + found.cFileName;
 }
 
-// The disc is asked for with the system's own dialog, whose answer comes to the window's thread (POST_DISC_CHOSEN, with play)
 static void ChooseDisc(bool play) {
 #ifdef __ANDROID__
-	static const SDL_DialogFileFilter filters[] = { { "All files", "*" }, { "All files", "*" } };   // (it knows no .iso)
+	static const SDL_DialogFileFilter filters[] = { { "All files", "*" }, { "All files", "*" } };   // it doesn't know .iso
 #else
 	static const SDL_DialogFileFilter filters[] = { { "Disc images", "iso" }, { "All files", "*" } };
 #endif
@@ -418,8 +408,8 @@ static void ChooseDisc(bool play) {
 	}, (void *)(intptr_t)play, s_window, filters, 2, nullptr, false);
 }
 
-// An Xbox disc image (XDVDFS), read and never written. The file system starts at one of a few offsets: 0 in an image of
-// the game partition alone, further in for an image of the whole disc.
+// An Xbox disc image (XDVDFS). The file system starts at 0 in an image of the game partition alone, further in for a
+// whole disc.
 struct DiscFile { std::wstring path; unsigned long long offset; DWORD size; };
 static const unsigned SECTOR = 2048;
 
@@ -438,7 +428,7 @@ static bool ReadDirectory(HANDLE file, unsigned long long base, DWORD sector, DW
 	if (depth > 32 || size > 16 << 20) return false;
 	std::vector<unsigned char> table(size);
 	if (!ReadAt(file, base + (unsigned long long)sector * SECTOR, table.data(), size)) return false;
-	if (table[0] == 0xFF && table[1] == 0xFF) return true;  // an empty directory's sector of padding
+	if (table[0] == 0xFF && table[1] == 0xFF) return true;  // an empty directory is a sector of padding
 	std::vector<size_t> pending = { 0 };
 	std::vector<bool> seen(size / 4 + 1);
 	while (!pending.empty()) {
@@ -495,9 +485,8 @@ static bool MakeFolders(const std::wstring & path) {
 	return true;
 }
 
-// Keeps the game's own files of the disc: its executable, as default.xbe, and Media. Every release has them: USA,
-// Europe and Japan, and the Sega GT 2002 double packs, whose default.xbe is the menu that picks a game, the game's is
-// SegaJSRF.xbe, and Sega GT's files are beside Media (the European one spells it media). Returns whether it is the game.
+// Keeps only the game's executable, as default.xbe, and Media. On the Sega GT 2002 double packs default.xbe is a menu
+// and the game is SegaJSRF.xbe. The European one spells it media. Returns whether it is the game.
 static bool KeepGame(std::vector<DiscFile> & files) {
 	const wchar_t * xbe = L"default.xbe";
 	for (const DiscFile & f : files)
@@ -519,8 +508,7 @@ static bool KeepGame(std::vector<DiscFile> & files) {
 	return executable && files.size() > 1;
 }
 
-// Copies the game's files of the disc into game.partial, which becomes game only once all of them are out, so an
-// unpack cut short starts again. Returns why it failed, or null.
+// Unpacks into game.partial, which is renamed to game once everything is out. Returns the error, or null.
 static const wchar_t * Unpack(const std::wstring & disc) {
 #ifdef __ANDROID__
 	HANDLE file = disc.compare(0, 10, L"content://") ? CreateFileW(disc.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)
@@ -587,9 +575,9 @@ static DWORD WINAPI UnpackThread(void * parameter) {
 }
 
 #ifndef __ANDROID__
-// The player's Android app: android.apk, which is beside the launcher in a release, with the game folder in it (apk.h)
+// The release's android.apk with the player's game folder in it (apk.h)
 static const wchar_t * const APP_NAME = L"Jet2-android.apk";
-static bool s_canPack;           // there is an app to put the game in
+static bool s_canPack;           // android.apk is there to put the game in
 static std::atomic<bool> s_packing, s_stopPacking;
 static int s_packProgress;       // in tenths of a percent
 
@@ -627,7 +615,6 @@ static DWORD WINAPI PackThread(void *) {
 }
 #endif
 
-// The disc's missions and languages, once it is unpacked
 static void FindMissions() {
 	s_missions.clear();
 	s_languagesHere.clear();
@@ -646,8 +633,8 @@ static void FindMissions() {
 		Mission m = { number / 100, number % 100 };
 		FILE * file = _wfopen((media + L"Mission\\" + found.cFileName).c_str(), L"rb");
 		if (!file) continue;
-		// the stage, and the English text of the first message among the mission's opening commands (the list at
-		// 0x174: offset and count, 0x54 bytes each, 0xEF at 0x10 a message with its text's offsets after it)
+		// the stage, and the English text of the mission's first message. The command list is at 0x174 (offset,
+		// count), 0x54 bytes each; 0xEF at 0x10 is a message, with its text offsets after it.
 		unsigned stage = 0, list[2] = {};
 		fread(&stage, 4, 1, file);
 		const wchar_t * name = number / 100 == 8 && stage >= 0x40000 ? L"Finale" : L"?";
@@ -694,10 +681,9 @@ static std::wstring KeyName(int key) {
 	return name && name[0] ? Wide(name) : L"Key " + std::to_wstring(key);
 }
 
-// Updates: at start the launcher asks GitHub for the latest release; if its tag is newer than JET2_VERSION (the VERSION
-// file, passed by build.py) and the player says so, it installs that release's file for this system and starts the new
-// launcher. Skipped quietly when offline, when the game is running, for a dev build (no version) and for a pre-release
-// (a VERSION with a suffix, as 0.9.0-native.1), which is not the line the latest release is of.
+// Updates: at start the launcher asks GitHub for the latest release and offers it if its tag is newer than
+// JET2_VERSION (the VERSION file, passed by build.py). Skipped quietly when offline, while the game is running, for
+// dev builds (no version) and for pre-releases (a VERSION with a suffix, like 0.9.0-native.1).
 #ifndef JET2_VERSION
 #define JET2_VERSION ""
 #endif
@@ -718,8 +704,8 @@ static std::string JsonString(const std::string & json, const char * key, size_t
 	return i == std::string::npos || j == std::string::npos ? std::string() : json.substr(i + 1, j - i - 1);
 }
 
-// The file of GitHub's answer whose name ends so (-macos.tar.gz): where it is, and its size and SHA-256 as GitHub says
-// them, in the lines of the same file before its address
+// The release file whose name has this ending, from GitHub's answer. Its size and SHA-256 come before its address
+// there.
 struct Asset { std::string url, digest; long long size = 0; };
 static Asset FindAsset(const std::string & text, const char * ending) {
 	Asset found;
@@ -738,7 +724,7 @@ static Asset FindAsset(const std::string & text, const char * ending) {
 	return found;
 }
 
-// The latest release's tag where it is newer than this launcher, else nothing. text: GitHub's answer
+// Returns the latest release's tag if it's newer than this launcher, else nothing
 static std::string NewerTag(const std::string & text) {
 	int have[3], latest[3];
 	std::string tag = JsonString(text, "tag_name");
@@ -749,7 +735,7 @@ static const char * const LATEST = "https://api.github.com/repos/2Jet2Set/Jet2/r
 static const wchar_t * const NOT_UPDATED = L"The update could not be installed; starting this version.";
 
 static bool AskUpdate(const std::string & tag) {
-	if (getenv("JSRF_LAUNCHER_UPDATE")) return true;   // (a test: installed without asking)
+	if (getenv("JSRF_LAUNCHER_UPDATE")) return true;   // tests: install without asking
 	std::string text = "Jet2 " + tag + " is out (you have v" JET2_VERSION ").\n\nInstall it now? Your saves and settings are kept.";
 	const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "No" }, { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Yes" } };
 	const SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, nullptr, "New update!", text.c_str(), 2, buttons, nullptr };
@@ -777,7 +763,7 @@ static std::string Sha256Of(const fs::path & path) {
 #define PROGRAM(name) name
 #endif
 
-// The file of a release that is this system's, and the launcher in it
+// This system's file in a release, and the launcher inside it
 #ifdef _WIN32
 static const char * const RELEASE_FILE = "-windows.zip", * const RELEASE_LAUNCHER = "launcher.exe";
 #elif defined(__APPLE__)
@@ -786,8 +772,7 @@ static const char * const RELEASE_FILE = "-macos.tar.gz", * const RELEASE_LAUNCH
 static const char * const RELEASE_FILE = "-linux.tar.gz", * const RELEASE_LAUNCHER = "launcher";
 #endif
 
-// url's body as the file path, in no more than the seconds given, by the system's curl (which Windows has since 10), or
-// wget where there is none; waiting is called as it comes
+// Downloads with the system's curl (in Windows since 10) or else wget. Calls waiting meanwhile.
 static bool Download(const std::string & url, const std::string & path, int seconds, const std::function<void()> & waiting = nullptr) {
 	const char * const agent = "Jet2 launcher/" JET2_VERSION;
 	int code = sys::Run({ "curl", "-fsSL", "--connect-timeout", "8", "--max-time", std::to_string(seconds), "-A", agent, "-o", path, url }, waiting);
@@ -795,7 +780,6 @@ static bool Download(const std::string & url, const std::string & path, int seco
 	return code == 0;
 }
 
-// A small window that says an update is on its way, with how much of it is here
 struct UpdateNote {
 	SDL_Window * window;
 	SDL_Renderer * renderer = nullptr;
@@ -821,19 +805,18 @@ struct UpdateNote {
 		if (renderer) SDL_DestroyRenderer(renderer);
 		if (window) SDL_DestroyWindow(window);
 		SDL_PumpEvents();
-		SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);   // (a click on its close box is not the launcher's)
+		SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);   // a click on its close box isn't for the launcher
 	}
 };
 
-// The release's files put in the place of the ones that are here, which are kept aside until it is done: each is renamed,
-// never written over, which a program that runs and a library it has loaded allow on every system. One that cannot be
-// put, and all that were put before it go back as they were.
+// Puts the release's files in place and keeps the old ones aside until it's done. Files are renamed, never
+// overwritten, because that works for running programs and loaded libraries. Undo puts everything back.
 struct Swap {
 	std::vector<std::pair<fs::path, fs::path>> moved;   // from, to
 
 	bool Move(const fs::path & from, const fs::path & to) {
 		std::error_code error;
-		for (int tries = 0; tries < 20; tries++) {   // (an antivirus may hold a file that was just written)
+		for (int tries = 0; tries < 20; tries++) {   // an antivirus may be holding a new file
 			fs::rename(from, to, error);
 			if (!error) {
 				moved.push_back({ from, to });
@@ -843,8 +826,8 @@ struct Swap {
 		}
 		return false;
 	}
-	// A folder's files one by one, into the folder that is there (hd, mods, whatever the player added to them kept);
-	// a file, or Jet2.app, whole
+	// A folder's files go one by one into the existing folder, to keep what the player added (hd, mods). A file or
+	// Jet2.app is moved whole.
 	bool Put(const fs::path & from, const fs::path & to, const fs::path & old) {
 		std::error_code error;
 		if (fs::is_directory(from, error) && from.extension() != ".app") {
@@ -868,8 +851,7 @@ struct Swap {
 	}
 };
 
-// A program beside this one started, in the folder of the game and with the environment as it is now. SDL's error: it
-// could not be
+// Starts a program in the game's folder with the current environment. On failure the reason is in SDL_GetError.
 static bool StartProgram(const fs::path & program) {
 	std::error_code error;
 	fs::current_path(PathOf(s_folder), error);
@@ -882,25 +864,23 @@ static bool StartProgram(const fs::path & program) {
 	SDL_Process * process = SDL_CreateProcessWithProperties(how);
 	SDL_DestroyProperties(how);
 	SDL_DestroyEnvironment(environment);
-	if (process) SDL_DestroyProcess(process);   // (it runs on)
+	if (process) SDL_DestroyProcess(process);   // it keeps running
 	return process != nullptr;
 }
 
-// true when an update was installed and the new launcher started (this one should exit). The release is fetched into
-// .update, beside the launcher, and unpacked there by the system's tar; nothing here is touched before all of it is
-// there and is the one GitHub says (its SHA-256).
+// Returns true when the new launcher was started and this one should exit. Downloads and unpacks in .update, and
+// replaces nothing until all of it is there and checked.
 static bool Update() {
 	fs::path root = PathOf(s_folder), work = root / ".update";
 	std::error_code error;
-	fs::remove_all(work, error);   // (what the last one left: the launcher that ran then, on Windows)
-	// what the versions before 0.9.17 left on Windows (jsrf.exe: the game's name before 0.9.0)
+	fs::remove_all(work, error);   // left by the last update (on Windows, the launcher that was running)
+	// left on Windows by versions before 0.9.17 (jsrf.exe was the game before 0.9.0)
 	fs::remove(root / "launcher.exe.old", error);
 	if (fs::exists(root / "Jet2.exe", error))
 		for (const char * old : { "jsrf.exe", "nvngx_dlss.dll" }) fs::remove(root / old, error);
-	// only where a release has the launcher: the Mac's build's own, in the repository, is not in Jet2.app
+	// only where a release has the launcher, not a Mac build in the repository outside Jet2.app
 	std::string exe = HostRealExecutable();
 	if (!fs::equivalent(fs::path(std::u8string(exe.begin(), exe.end())), root / RELEASE_LAUNCHER, error)) return false;
-	// not while the game runs, where the system holds its file then
 	fs::path game = root / PROGRAM("Jet2");
 	if (fs::exists(game, error)) {
 		FILE * held = apk::Open(game, "r+b");
@@ -908,7 +888,7 @@ static bool Update() {
 		fclose(held);
 	}
 	fs::create_directories(work, error);
-	if (error) return false;   // (a folder that cannot be written to)
+	if (error) return false;   // the folder can't be written to
 	struct Tidy { fs::path work; ~Tidy() { std::error_code e; fs::remove_all(work, e); } } tidy{ work };
 
 	apk::Bytes answer;
@@ -930,7 +910,7 @@ static bool Update() {
 		ok = ok && (asset.digest.empty() || Sha256Of(archive) == asset.digest.substr(7));
 		ok = ok && fs::create_directories(into, error);
 		ok = ok && sys::Run({ "tar", "-xf", TextOf(archive), "-C", TextOf(into) }, [&] { note.Show(1); }) == 0;
-		if (fs::is_directory(into / "Jet2", error)) into /= "Jet2";   // (Windows' has its files in no folder)
+		if (fs::is_directory(into / "Jet2", error)) into /= "Jet2";   // the Windows zip has no folder around its files
 		ok = ok && fs::exists(into / RELEASE_LAUNCHER, error);
 		if (ok) {
 			Swap swap;
@@ -951,10 +931,9 @@ static bool Update() {
 #endif
 }
 #else
-// Android: the release is the app itself (Jet2-vV-android.apk), which the launcher's activity fetches and hands to the
-// system to install over this one (LauncherActivity.java's update); the system asks the player, and the app ends as it
-// is replaced. An app the desktop launcher made, with the player's game in it, is signed with the player's own key,
-// so the release is made into another such app first (UpdatePacked).
+// Android: LauncherActivity.java's update downloads the release's app and has the system install it over this one. An
+// app made by the desktop launcher has the player's game in it and is signed with the player's key, so the release is
+// first made into another such app (UpdatePacked).
 static jvalue CallActivity(const char * method, const char * signature, const std::string * word = nullptr, const std::string * second = nullptr, jlong number = 0) {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
 	jobject activity = (jobject)SDL_GetAndroidActivity();
@@ -979,7 +958,7 @@ static jvalue CallActivity(const char * method, const char * signature, const st
 	return result;
 }
 
-// The release with this app's game and key in it, signed with that key and handed to the system. What went wrong, or none.
+// Puts this app's game and key into the release, signs it and hands it to the system. Returns the error, or null.
 static const wchar_t * UpdatePacked(const Asset & asset, const std::string & tag, const std::vector<apk::File> & files) {
 	apk::Bytes key, app;
 	apk::Hash secret;
@@ -1000,7 +979,7 @@ static const wchar_t * UpdatePacked(const Asset & asset, const std::string & tag
 	          !asset.digest.empty() && Sha256Of(release) == asset.digest.substr(7) && apk::ReadAll(release, app);
 	fs::remove(release, error);
 	if (ok) {
-		// written straight into the system's installer, as there may not be room for it twice
+		// straight into the system's installer, because there may not be room for it twice
 		int pipe = CallActivity("openInstall", "(J)I", nullptr, nullptr, (jlong)total).i;
 		FILE * f = pipe > 0 ? fdopen(pipe, "wb") : nullptr;
 		std::atomic<bool> stop = false;
@@ -1015,10 +994,10 @@ static const wchar_t * UpdatePacked(const Asset & asset, const std::string & tag
 	return ok ? nullptr : NOT_UPDATED;
 }
 
-// (never true: the launcher goes on as the system asks the player, and ends when the app is replaced)
+// never true: the app ends when the system replaces it
 static bool Update() {
 	std::error_code error;
-	fs::remove(PathOf(s_folder + L"update.apk"), error);   // (of one that was cut short)
+	fs::remove(PathOf(s_folder + L"update.apk"), error);   // left by an interrupted update
 	std::string address = LATEST, text;
 	if (jstring answer = (jstring)CallActivity("fetch", "(Ljava/lang/String;)Ljava/lang/String;", &address).l) {
 		JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
@@ -1032,9 +1011,9 @@ static bool Update() {
 	const char * installed = getenv("JET2_APK");
 	std::vector<apk::File> files = apk::Added(installed ? installed : "");
 	bool key = std::any_of(files.begin(), files.end(), [](const apk::File & file) { return file.name == apk::KEY; });
-	if (!files.empty() && !key) {   // (made by a launcher that did not put the key in)
-		Say(Wide(("Jet2 " + tag + " is out (you have v" JET2_VERSION ").\n\nThis app was made with your game in it: update Jet2 on your "
-		            "computer, press Make Android App there and install the app it makes. It updates itself from then on.").c_str()), SDL_MESSAGEBOX_INFORMATION, "New update!");
+	if (!files.empty() && !key) {   // made by an older launcher that didn't put the key in
+		Say(Wide(("Jet2 " + tag + " is out (you have v" JET2_VERSION ").\n\nThis app has your game inside. Update Jet2 on your computer, "
+		            "press Make Android App there and install the new app. After that it updates itself.").c_str()), SDL_MESSAGEBOX_INFORMATION, "New update!");
 		return false;
 	}
 	if (!AskUpdate(tag)) return false;
@@ -1048,35 +1027,29 @@ static bool Update() {
 }
 #endif
 
-// The window. It looks like the game's load and save screen: a yellow and orange ground, black bars with white text,
-// and a teal box with a black edge that holds the settings, in the game's text font (its two pages in hd/, laid out
-// as JSRF/Hud/CTextRenderer.cpp lays text out). Everything is drawn by hand into one bitmap, in units of 1/96 inch
-// scaled to the display. The settings are in pages (Game, Display, Graphics, Controls), a row each. The mouse, the
-// keyboard (arrows, Space, Enter plays) and a pad (D-pad, A, LB and RB the pages, Start plays) all work it. The
-// settings are written to jsrf.ini by Play and as the window closes.
-// The window is one size, 1280 x 800 at the display's scale (W x H of the units drawn in, a unit 4/3 of a pixel), whatever
-// page it shows: the box is as tall as the tallest page (Controls) needs, with MARGIN of the ground around what it holds
+// The window looks like the game's load and save screen and uses its text font. Everything is drawn into one bitmap,
+// in units of 1/96 inch scaled to the display. The mouse, the keyboard and a pad all work it. Always 1280 x 800 at
+// the display's scale (W x H units of 4/3 pixel), with a box as tall as the tallest page (Controls) needs.
 static const float W = 960, H = 600, MARGIN = 12;
 static const int WINDOW_W = 1280, WINDOW_H = 800;
-// the load screen's colours: its ground, its bars and text, its message box, a slot not chosen
 static const uint32_t YELLOW = 0xFFBE00, ORANGE = 0xEE9D00, BAND = 0xF8AE00, BLACK = 0x000000, WHITE = 0xFFFFFF, GREY = 0x8C8C8C,
                       TEAL = 0x009B9E, DEEP = 0x004E3E;
-static const float BOX_X = MARGIN, BOX_Y = 44, BOX_W = W - 2 * MARGIN, EDGE = 7;   // the box of the settings, and its black edge
+static const float BOX_X = MARGIN, BOX_Y = 44, BOX_W = W - 2 * MARGIN, EDGE = 7;   // the settings box, and its black edge
 static const float ROW_Y = BOX_Y + 16, ROW_PITCH = 31;   // a page's rows
-// the Controls page: its list's rows, and the row under them (Reset Controls)
+// the Controls page: its rows, and Reset Controls below them
 static const int CONTROL_ROWS = 23;
 static const float CONTROL_TOP = BOX_Y + 29, CONTROL_PITCH = 18, CONTROL_RESET = CONTROL_TOP + CONTROL_ROWS * CONTROL_PITCH + 6, CONTROL_RESET_PITCH = 22;
-static const float PLAY_GAP = 10, PLAY_H = 44;   // the Play bar under the box
+static const float PLAY_GAP = 10, PLAY_H = 44;   // the Play bar below the box
 static const float BOX_H = H - BOX_Y - PLAY_GAP - PLAY_H - MARGIN;
 
-// What the window shows, each an index into its list (s_modes, s_logics, ...) or 0 and 1
+// Indexes into the lists (s_modes, s_logics, ...), or 0 and 1
 static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
-	    musicVolume, effectVolume, musicShuffle,   // the volumes in steps of 5%
+	    musicVolume, effectVolume, musicShuffle,   // volumes in steps of 5%
 	    bars, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
-// How many of the anti-aliasing list are offered: a Mac's GPUs have 4x MSAA at the most
+// Macs have at most 4x MSAA
 #ifdef __APPLE__
 static const int SAMPLES = (int)std::size(s_samples) - 1;
 #else
@@ -1086,37 +1059,36 @@ static const int SAMPLES = (int)std::size(s_samples);
 enum { PAGE_GAME, PAGE_GRAPHICS, PAGE_CONTROLS, PAGE_MODS, PAGE_LINK, PAGES };
 static const wchar_t * s_pageNames[PAGES] = { L"Game", L"Display", L"Controls", L"Mods", L"Link" };
 enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_FPS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL, IT_SAVE };
-// A row: a value of a list of them, or (no value) something to press. gap: space above it, between groups.
+// A value from a list, or a button if it has no value. gap: space above it.
 struct Item {
 	const wchar_t * name; int * value; int count; std::wstring (*text)(int); int id; float gap;
 };
 static std::vector<Item> s_pages[PAGES];
 
-// The Controls page: the keys of each of the game's controls, two at most, and which of the pad's buttons is
-// each of the game's (host/input.cpp). A box is clicked, then the key, the mouse's button or the pad's button pressed.
+// Up to two keys for each control, and the pad button for each of the game's buttons (host/input.cpp)
 static int s_controlKeys[pads::CONTROLS][2], s_controlPad[pads::BUTTONS];
-static int s_waitRow = -1, s_waitColumn;   // the box waiting: columns 0 and 1 a key, 2 a button of the pad
+static int s_waitRow = -1, s_waitColumn;   // the box waiting for input: columns 0 and 1 a key, 2 a pad button
 static uint16_t s_padBefore = 0xFFFF;
 
 static float s_scale = 1;
-static bool s_dirty = true;    // drawn again before the next frame is shown
-static int s_again;            // and for this many frames after it: Android shows the first one after a return as black
-static float s_density = 1;    // pixels of the window to SDL's unit
-static uint32_t * s_pixels;    // the window's picture
+static bool s_dirty = true;    // redraw before the next frame
+static int s_again;            // redraw for this many more frames: Android shows the first one after a return as black
+static float s_density = 1;    // window pixels per SDL unit
+static uint32_t * s_pixels;    // the window's bitmap
 static int s_width, s_height;
 static int s_page, s_focus = -1;
-static int s_drop = -1, s_dropPick, s_dropScroll, s_dropRows;   // the open list: its row, the entry lit, the first shown
+static int s_drop = -1, s_dropPick, s_dropScroll, s_dropRows;   // the open list: row, highlighted entry, first shown, count
 static float s_dropWidth, s_trackY, s_trackH;
 static bool s_dragging;
-static float s_rowY[16];       // where each row was last drawn: where its list opens
+static float s_rowY[16];       // where each row was last drawn, for placing its list
 static bool s_haveGame, s_forceSetup, s_unpacking, s_playWhenUnpacked;
 static bool s_adding;          // mods picked on Android are being copied
 static int s_progress;         // of the unpacking, in tenths of a percent
-static bool s_encoding, s_playWhenEncoded;   // the custom music is being encoded; Play was pressed meanwhile
+static bool s_encoding, s_playWhenEncoded;   // custom music is being encoded; Play was pressed meanwhile
 static int s_musicProgress;                  // its progress, in tenths of a percent
 static std::vector<std::wstring> s_musicFailed;   // songs that could not be encoded, not tried again
-static std::wstring s_disc;    // the disc image found beside the launcher
-// What the mouse can press, as last drawn, the later over the earlier; from s_modal on while a list is open
+static std::wstring s_disc;    // the disc image found next to the launcher
+// What the mouse can press, as last drawn, later ones on top. While a list is open only those from s_modal on count.
 enum { A_NONE, A_TAB, A_PLAY, A_ROW, A_PREV, A_NEXT, A_ROW_END, A_PICK, A_CLOSE, A_SCROLL, A_CELL, A_SETUP, A_APP, A_LINK };
 struct Hot { float x, y, w, h; int action, a, b; };
 static std::vector<Hot> s_hots;
@@ -1130,7 +1102,7 @@ static std::wstring Number(const wchar_t * format, int a, int b = 0) {
 	return text;
 }
 static std::wstring OnOff(int i) { return i ? L"On" : L"Off"; }
-// The touch controls while a gamepad is connected: back at a touch of the screen, or not at all
+// Whether a touch brings the touch controls back while a gamepad is connected
 [[maybe_unused]] static std::wstring TouchText(int i) { return i ? L"On" : L"Off With A Gamepad"; }
 static std::wstring CustomMusicText(int i) { return i == 2 ? L"Only" : i == 1 ? L"Mixed" : L"Off"; }
 static std::wstring OpenText(int) { return L"Open Folder"; }
@@ -1139,8 +1111,7 @@ static std::wstring AddText(int) { return s_adding ? L"Adding..." : L"Add Files"
 #else
 #define AddText OpenText
 #endif
-// What the sound is made for, as host/sound.cpp's Output has them: whatever the system's device is, headphones,
-// two speakers, or the speakers of a 5.1 or a 7.1 system.
+// As in host/sound.cpp's Output
 static const struct { const char * word; const wchar_t * name; } s_outputs[] = {
 	{ "auto", L"Auto" }, { "headphones", L"Headphones" }, { "stereo", L"Stereo Speakers" }, { "5.1", L"5.1" }, { "7.1", L"7.1" },
 };
@@ -1161,19 +1132,18 @@ static std::wstring FpsText(int i) { return i ? Number(L"%d FPS", FPS_LEAST - 1 
 static std::wstring BoostText(int i) { return i ? L"Original (Half FPS)" : L"Smooth"; }
 static std::wstring MsaaText(int i) {
 	return i == 0 ? L"Off" : Number(L"%dx MSAA", s_samples[i]); }
-// Freelook, jsrf.ini's freelook and camerarecenter in one: Off (the Xbox's camera, freelook=0), On (the right stick
-// and the mouse turn it, and the game takes it back when it is left alone), or On (No Recentering), where it stays
-// where it was put (camerarecenter=0)
+// jsrf.ini's freelook and camerarecenter in one: the Xbox's camera, turned by the right stick and mouse until left
+// alone, or staying where it was put
 static std::wstring CameraText(int i) {
 	static const wchar_t * const names[3] = { L"Off", L"On", L"On (No Recentering)" };
 	return names[i < 0 ? 0 : i > 2 ? 2 : i];
 }
 static std::wstring MouseSensText(int i) { return Number(L"%d%%", i + 1); }
-static std::wstring StickSensText(int i) { return Number(L"%d%%", 10 + i * 5); }   // 10 to 400 in fives
+static std::wstring StickSensText(int i) { return Number(L"%d%%", 10 + i * 5); }   // 10 to 400 in steps of 5
 static std::wstring StickDeadText(int i) { return Number(L"%d%%", i); }
 static std::wstring ScaleText(int i) { return Number(s_scales[i] == 100 ? L"%d%%  (native)" : L"%d%%", s_scales[i]); }
 static std::wstring AnisotropyText(int i) { return i == 0 ? L"Off" : Number(L"%dx", s_anisotropies[i]); }
-// A distance in the game's units, the first of the list the original's: 5000  (original), 10000, ...
+// The first in the list is the original's
 static std::wstring Times(const int * table, int i) {
 	return Number(i == 0 ? L"%d  (original)" : L"%d", table[i]);
 }
@@ -1186,13 +1156,12 @@ static std::wstring LanguageText(int i) {
 	return std::wstring(s_languages[language].name) + (language >= 2 && !s_european ? L" (partial)" : L"");
 }
 
-// The pages' rows, as the disc has them
 static void BuildPages() {
 	s_pages[PAGE_GAME] = {
 		{ L"Start In", &s_set.start, STARTS + (int)s_missions.size(), StartText, IT_START, 12 },
 		{ L"Character", &s_set.character, (int)std::size(s_characters), CharacterText, IT_CHARACTER },
 		{ L"Language", &s_set.language, (int)s_languagesHere.size(), LanguageText },
-		{ L"Stick Dead Zone", &s_set.stickDead, 61, StickDeadText },   // both sticks'
+		{ L"Stick Dead Zone", &s_set.stickDead, 61, StickDeadText },   // both sticks
 		{ L"Freelook", &s_set.camera, 3, CameraText, 0, 12 },
 		{ L"Mouse Sensitivity", &s_set.mouseSens, SENS_MOST, MouseSensText, IT_SENS },
 		{ L"Stick Sensitivity", &s_set.stickSens, 79, StickSensText, IT_LOOK },
@@ -1205,7 +1174,7 @@ static void BuildPages() {
 		{ L"Music Volume", &s_set.musicVolume, 21, VolumeText },   // the game's own sound settings
 		{ L"Effect Volume", &s_set.effectVolume, 21, VolumeText },
 		{ L"Music Shuffle", &s_set.musicShuffle, 3, ShuffleText },
-		{ L"Custom Music", &s_set.customMusic, 3, CustomMusicText },   // the songs in custom/music, beside the game
+		{ L"Custom Music", &s_set.customMusic, 3, CustomMusicText },   // songs in mods/music
 	};
 	s_pages[PAGE_GRAPHICS] = {
 		{ L"Fullscreen", &s_set.fullscreen, 2, OnOff },
@@ -1240,14 +1209,12 @@ static void BuildPages() {
 
 static std::vector<Item> & Items() { return s_pages[s_page]; }
 
-// Whether a row can't be changed now: the mouse's and the stick's settings with freelook off, or the character with no
-// stage to start in
+// The mouse and stick settings need freelook, and the character a stage to start in
 static bool Locked(const Item & item) {
-	if ((item.id == IT_LOOK || item.id == IT_SENS) && s_set.camera == 0) return true;   // the mouse's and the stick's settings are freelook's
+	if ((item.id == IT_LOOK || item.id == IT_SENS) && s_set.camera == 0) return true;
 	return item.id == IT_CHARACTER && s_set.start < START_STAGES;
 }
 
-// What a row shows: its value
 static int Shown(const Item & item) {
 	if (!item.value) return 0;
 	int value = *item.value;
@@ -1256,8 +1223,8 @@ static int Shown(const Item & item) {
 
 static void Redraw() { s_dirty = true; }
 
-// The mouse's sensitivity and the frame rate limit are typed: a click on the row (or Space) begins a number, Enter or
-// a click elsewhere takes it and Esc leaves the old one. The arrows still step it by one.
+// The row being typed in (mouse sensitivity, frame rate limit). Enter or a click elsewhere takes the number, Esc
+// keeps the old one.
 static int s_typeRow = -1;
 static std::wstring s_typed;
 static void Set(struct Item & item, int value);
@@ -1273,7 +1240,6 @@ static void CloseDrop() {
 	s_dragging = false;
 }
 
-// A row's new value.
 static void Set(Item & item, int value) {
 	if (Locked(item) || !item.value || value < 0 || value >= item.count) return;
 	*item.value = value;
@@ -1286,27 +1252,25 @@ static void CommitTyped() {
 	std::vector<Item> & items = Items();
 	if (s_typed.empty() || row >= (int)items.size()) return;
 	int percent = _wtoi(s_typed.c_str());
-	if (items[row].id == IT_FPS) {   // (0: no limit)
+	if (items[row].id == IT_FPS) {   // 0: no limit
 		Set(items[row], percent <= 0 ? 0 : std::clamp(percent, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1);
 		return;
 	}
 	Set(items[row], (percent < 1 ? 1 : percent > SENS_MOST ? SENS_MOST : percent) - 1);
 }
 
-// ---- the game's text font
-// Its two pages (12 by 7 cells of 21 by 34 texels on a 256 texel page, white with the letter in the alpha), from hd/,
-// where the release has them redrawn large. A character's cell is its place in ASCII from '!', which has no backslash
-// and ends at 'z'. Most characters are their whole cell wide; the narrow ones below start at a texel of the page and
-// have a width (g_latinWidths). Text is drawn at 0.76 of the cell, each character 4 units closer than its width, and a
-// space is 0.532 of a cell (CTextRenderer::LayOut). The launcher does not start without them.
+// The game's text font: two pages in hd/, 256 texels wide in the original, with 12 by 7 cells of 21 by 34 texels and
+// the letter in the alpha. Cells are in ASCII order from '!' to 'z', without the backslash. The narrow characters
+// below have a start texel and a width (g_latinWidths), the rest are a whole cell wide. Text is drawn at 0.76 of the
+// cell, each character 4 units closer than its width, and a space is 0.532 of a cell (CTextRenderer::LayOut).
 static std::vector<BYTE> s_sheet[2];
 static int s_sheetSide;
-struct Face { int cell, side; std::vector<BYTE> alpha[2]; };   // the pages at one size: cell pixels a cell's height
+struct Face { int cell, side; std::vector<BYTE> alpha[2]; };   // the pages at one size. cell: a cell's height in pixels
 static std::vector<Face> s_faces;
 static const struct { wchar_t code; short start, width; } s_narrow[] = {
 	{ 33, 4, 13 }, { 39, 129, 11 }, { 49, 89, 14 }, { 58, 25, 13 }, { 59, 46, 13 }, { 73, 88, 13 }, { 102, 170, 19 },
 	{ 105, 235, 13 }, { 106, 1, 17 }, { 108, 46, 13 },
-	{ 44, 232, 12 }, { 46, 22, 12 } };   // and here the comma and the full stop, a whole cell wide in the game: 4. 4x
+	{ 44, 232, 12 }, { 46, 22, 12 } };   // the comma and the full stop, a whole cell wide in the game
 
 static bool LoadFont() {
 	static const wchar_t * names[2] = { L"6fd1bba934f5c9ee", L"ba8795473a6be39d" };
@@ -1327,12 +1291,12 @@ static bool LoadFont() {
 	return true;
 }
 
-// The pages shrunk to a size, each pixel the mean of the page under it
+// The pages shrunk to a size, averaging the pixels
 static Face & FaceOf(int cell) {
 	for (Face & face : s_faces) if (face.cell == cell) return face;
 	Face face;
 	face.cell = cell;
-	double k = cell * 256.0 / (34.0 * s_sheetSide);   // pixels of the face a pixel of the page
+	double k = cell * 256.0 / (34.0 * s_sheetSide);   // face pixels per page pixel
 	face.side = (int)ceil(s_sheetSide * k);
 	std::vector<int> from(face.side + 1);
 	for (int i = 0; i <= face.side; i++) from[i] = (std::min)(s_sheetSide, (int)(i / k + 0.5));
@@ -1352,14 +1316,14 @@ static Face & FaceOf(int cell) {
 	return s_faces.back();
 }
 
-static uint32_t Mix(uint32_t under, uint32_t over, int alpha) {   // alpha of 256
+static uint32_t Mix(uint32_t under, uint32_t over, int alpha) {   // alpha: 0 to 256
 	uint32_t rb = ((under & 0xFF00FF) * (256 - alpha) + (over & 0xFF00FF) * alpha) >> 8 & 0xFF00FF;
 	uint32_t g = ((under & 0x00FF00) * (256 - alpha) + (over & 0x00FF00) * alpha) >> 8 & 0x00FF00;
 	return rb | g;
 }
 
-// A line of text in the window's pixels from (x, y), cell pixels a cell's height; returns its width. Not drawn if
-// alpha is 0 (its width alone).
+// Draws text at (x, y) in window pixels and returns its width. cell: a cell's height in pixels. alpha 0 only
+// measures.
 static float Line(const std::wstring & text, float x, int y, int cell, uint32_t colour, int alpha) {
 	const Face & face = FaceOf(cell);
 	float texel = cell / 34.0f, unit = cell / (34 * 0.76f), pen = x;
@@ -1387,14 +1351,14 @@ static float Line(const std::wstring & text, float x, int y, int cell, uint32_t 
 	return pen - x + (text.empty() ? 0 : 4 * unit - 3 * texel);   // the last character's own width, less its cell's empty edge
 }
 
-// ---- drawing, in the window's units
+// From here on x, y and sizes are in the window's units
 
 static int Cell(float size) { return (int)(size * s_scale + 0.5f); }
 
 static float Width(const std::wstring & text, float size) { return Line(text, 0, 0, Cell(size), 0, 0) / s_scale; }
 
-// Text from (x, y), its cell's height size: align 0 from x, 1 centred on it, 2 ending at it. Cut to limit wide, if
-// one is given, with dots. Returns its width.
+// align: 0 from x, 1 centred on it, 2 ending at it. Text wider than limit, if given, is cut with dots. Returns its
+// width.
 static float Text(std::wstring text, float x, float y, float size, uint32_t colour = BLACK, float alpha = 1, int align = 0, float limit = 0) {
 	float width = Width(text, size);
 	if (limit > 0 && width > limit) {
@@ -1410,13 +1374,13 @@ static float Text(std::wstring text, float x, float y, float size, uint32_t colo
 static void Fill(float x, float y, float w, float h, uint32_t colour, float alpha = 1) {
 	int x0 = (std::max)(0, (int)(x * s_scale + 0.5f)), x1 = (std::min)(s_width, (int)((x + w) * s_scale + 0.5f));
 	int y0 = (std::max)(0, (int)(y * s_scale + 0.5f)), y1 = (std::min)(s_height, (int)((y + h) * s_scale + 0.5f));
-	if (x1 <= x0 && w > 0) x1 = (std::min)(s_width, x0 + 1);   // a hairline is a pixel at least
+	if (x1 <= x0 && w > 0) x1 = (std::min)(s_width, x0 + 1);   // a hairline is at least one pixel
 	if (y1 <= y0 && h > 0) y1 = (std::min)(s_height, y0 + 1);
 	for (int py = y0; py < y1; py++)
 		for (int px = x0; px < x1; px++) s_pixels[(size_t)py * s_width + px] = Mix(s_pixels[(size_t)py * s_width + px], colour, (int)(alpha * 256));
 }
 
-// Something the mouse can press; true while the mouse is on it
+// Returns whether the mouse is on it
 static bool Hit(float x, float y, float w, float h, int action, int a = 0, int b = 0) {
 	s_hots.push_back({ x, y, w, h, action, a, b });
 	return s_hover.action == action && s_hover.a == a && s_hover.b == b;
@@ -1424,11 +1388,11 @@ static bool Hit(float x, float y, float w, float h, int action, int a = 0, int b
 
 static int HoverRow() { return s_drop < 0 && s_hover.action >= A_ROW && s_hover.action < A_ROW_END ? s_hover.a : -1; }
 
-// The row that is lit: the one under the mouse, else the one chosen with the keys
-// (not on the Controls page while the mouse is among the keys' boxes: its one row, Reset Controls, is below them)
+// The highlighted row: the one under the mouse, else the one chosen with the keys. None while the mouse is among the
+// Controls page's key boxes.
 static int Chosen() { return s_drop >= 0 ? s_drop : s_page == PAGE_CONTROLS && s_mouseY > BOX_Y && s_mouseY < CONTROL_RESET ? (HoverRow() >= 0 ? HoverRow() : -1) : HoverRow() >= 0 ? HoverRow() : s_hover.action == A_NONE || s_hover.action == A_PLAY ? s_focus : -1; }
 
-// The ground: the load screen's yellow over orange, the orange bars along its top
+// The load screen's background
 static void DrawGround() {
 	float low = BOX_Y + BOX_H + PLAY_GAP / 2, turn = (std::min)(250.f, low * 0.45f);
 	Fill(0, 0, W, H, ORANGE);
@@ -1438,7 +1402,7 @@ static void DrawGround() {
 	for (auto & bar : bars) Fill(bar[0], 0, bar[1], 8, ORANGE);
 }
 
-// The black bar across the top, a block and two slivers before it as on the load screen, with what it says in white
+// The black bar across the top. Returns where its text starts.
 static const float BAR_Y = MARGIN;
 static float DrawBar() {
 	Fill(12, BAR_Y, 42, 24, BLACK);
@@ -1448,7 +1412,6 @@ static float DrawBar() {
 	return 96;
 }
 
-// The pages' names in the bar, the one shown white
 static void DrawTabs() {
 	float x = DrawBar();
 	for (int i = 0; i < PAGES; i++) {
@@ -1459,14 +1422,12 @@ static void DrawTabs() {
 	}
 }
 
-// A box as the load screen's message box: teal, with a black edge
 static void Box(float x, float y, float w, float h) {
 	Fill(x, y, w, h, BLACK);
 	Fill(x + EDGE, y + EDGE, w - 2 * EDGE, h - 2 * EDGE, TEAL);
 }
 
-// A page's rows: the name, the value after it; the chosen one white on a black band, with arrows either side of
-// its value
+// A page's rows: the name, then the value. The chosen row is white on a black band.
 struct Column { float x, value, y, pitch, size, right, band, bandWidth; };
 static const Column s_column = { 38, 470, ROW_Y, ROW_PITCH, 27, W - 28, BOX_X + EDGE, BOX_W - 2 * EDGE },
                     s_controlColumn = { 30, 272, CONTROL_RESET, CONTROL_RESET_PITCH, 18, W - 28, BOX_X + EDGE, BOX_W - 2 * EDGE };
@@ -1475,7 +1436,7 @@ static void DrawRows(Column c) {
 	std::vector<Item> & items = Items();
 	float y = c.y, room = BOX_Y + BOX_H - 2 * EDGE - c.y;
 	for (const Item & item : items) room -= item.gap;
-	c.pitch = std::min(c.pitch, room / items.size());   // a long page's rows are closer
+	c.pitch = std::min(c.pitch, room / items.size());   // a long page's rows are closer together
 	int chosen = Chosen();
 	for (int i = 0; i < (int)items.size(); i++) {
 		Item & item = items[i];
@@ -1510,8 +1471,7 @@ static void DrawCell(float x, float y, float width, int row, int column, const s
 	Text(waiting ? L"Press..." : text, x, y, 18, waiting ? YELLOW : hot ? WHITE : BLACK, locked || (text == L"-" && !waiting && !hot) ? 0.4f : 1, 0, width - 6);
 }
 
-// The Controls page: one list, a row an action: what it does, the controller's button that does it (set by
-// pressing one; the sticks are the sticks), and its two keys (a key, or a button of the mouse).
+// The Controls page: one row per action, with its controller button and its two keys (or mouse buttons)
 static const wchar_t * const s_actions[pads::CONTROLS] = {
 	L"Jump", L"Boost", L"Trick 1", L"Trick 2", L"Free Camera", L"Hide HUD", L"Center Camera", L"Spray", L"Back", L"Pause",
 	L"Shuffle", L"Right Stick Click", L"D-Pad Up", L"D-Pad Down", L"D-Pad Left", L"D-Pad Right",
@@ -1519,13 +1479,12 @@ static const wchar_t * const s_actions[pads::CONTROLS] = {
 static const wchar_t * const s_stickNames[pads::CONTROLS - pads::BUTTONS] = {
 	L"Left stick up", L"Left stick down", L"Left stick left", L"Left stick right",
 	L"Right stick up", L"Right stick down", L"Right stick left", L"Right stick right" };
-// The rows, in the list's order, what matters most first: moving, the moves, the camera, then the menus' buttons and
-// at the bottom those the game does little or nothing with in play
+// what matters most first; those at the bottom do little or nothing in play
 static const int s_controlRows[] = {
 	pads::MOVE_UP, pads::MOVE_DOWN, pads::MOVE_LEFT, pads::MOVE_RIGHT,
 	pads::A, pads::B, pads::X, pads::Y, pads::RT, pads::L3, pads::LT,
 	pads::LOOK_UP, pads::LOOK_DOWN, pads::LOOK_LEFT, pads::LOOK_RIGHT, pads::LB, pads::START,
-	pads::UP, pads::DOWN, pads::LEFT, pads::RIGHT, pads::BACK, pads::RB };   // not the right stick's click: the game has nothing on it (a pad's can still be given an action)
+	pads::UP, pads::DOWN, pads::LEFT, pads::RIGHT, pads::BACK, pads::RB };
 
 static_assert(std::size(s_controlRows) == CONTROL_ROWS, "the Controls page's height is CONTROL_ROWS rows");
 
@@ -1545,22 +1504,17 @@ static void DrawControls() {
 	DrawRows(s_controlColumn);
 }
 
-// ---- the Link page: the player's other devices
-//
-// A player is the key their game keeps (save/online.key), and a device that has another's key is that player: the
-// story's saves and the player of the online world are then the same on both, and the game sees to it by itself
-// (host/sync.cpp, host/online.cpp). The page is where the key goes from one device to another, once: Get a Code on the
-// device played on shows eight digits the world's server gives for its key, good for ten minutes, and the digits
-// typed here on the other device bring that key to it (host/vault.h; the key this device had is kept beside it,
-// online.key.old). Nothing else is asked, and nobody has to play online.
-enum { LINK_KEYS = 11, LINK_DELETE = 10 };   // the digits' buttons, 1 to 9 and 0, and the one that takes the last back
-static std::wstring s_linkCode;      // this device's code, as the server gave it,
-static double s_linkUntil;           // and when it is good no more (vault::Clock)
-static std::wstring s_linkTyped;     // the digits of another device's
-static int s_linkBusy;               // LINK_MAKE or LINK_TAKE while the server is asked
-static std::wstring s_linkSaid;      // how the last of either went
+// The Link page, for playing on more than one device. A player is the key in save/online.key, and devices with the
+// same key share the story's saves and the online player. A code from the server copies the key from one device to
+// another (host/vault.h). The old key is kept as online.key.old.
+enum { LINK_KEYS = 11, LINK_DELETE = 10 };   // the digit buttons, 1 to 9 and 0, and the one that deletes a digit
+static std::wstring s_linkCode;      // this device's code from the server
+static double s_linkUntil;           // when it expires (vault::Clock)
+static std::wstring s_linkTyped;     // digits typed of another device's code
+static int s_linkBusy;               // LINK_MAKE or LINK_TAKE while waiting for the server
+static std::wstring s_linkSaid;      // how the last request went
 static bool s_linkGood;
-static int s_linkFocus = -1;         // what the keys and the pad chose: 0 Get a Code, 1 and up the digits' buttons
+static int s_linkFocus = -1;         // chosen with the keys or the pad: 0 Get a Code, 1 and up the digit buttons
 struct LinkJob { int op; std::string server, key, code; std::wstring path; };
 struct LinkDone { int op, result, seconds; std::string code; };
 
@@ -1575,7 +1529,7 @@ static LinkDone * LinkRun(LinkJob * job) {
 		bool had = vault::ReadSecret(job->path, mine, false);
 		if (session.Open(job->server, job->key)) done->result = vault::LinkTake(session, job->code, secret);
 		if (done->result == 1) {
-			if (had && !crypto_verify32(mine, secret)) done->result = 2;   // (this device is that player already)
+			if (had && !crypto_verify32(mine, secret)) done->result = 2;   // this device is that player already
 			else if (!vault::KeepSecret(job->path, secret)) done->result = -2;
 		}
 	}
@@ -1590,12 +1544,12 @@ static void LinkThread(LinkJob * job) {
 }
 
 static void LinkDoneNow(LinkDone * done);
-// (now: a test's, JSRF_LAUNCHER_LINK, which waits for the answer where it is)
+// now: for tests (JSRF_LAUNCHER_LINK), waits for the answer
 static void StartLink(int op, bool now = false) {
 	if (s_linkBusy) return;
 	auto * job = new LinkJob{ op, MOTHER_SERVER, MOTHER_KEY };
-	// (always the official server, whatever jsrf.ini names: the player's own secret goes to it. A test has a server,
-	// settings and save folder of its own: JSRF_INI, JSRF_SAVE)
+	// always the official server, whatever jsrf.ini names, because it gets the player's own secret (tests have their
+	// own: JSRF_INI, JSRF_SAVE)
 	std::string server, key;
 	wchar_t own[MAX_PATH];
 	std::wstring ini = s_folder + L"jsrf.ini", save = s_folder + L"save";
@@ -1616,7 +1570,7 @@ static void StartLink(int op, bool now = false) {
 	job->path = save + L"\\online.key";
 	s_linkSaid.clear();
 	if (job->server.empty()) {
-		s_linkSaid = L"This build of the game has no server to link by.", s_linkGood = false;
+		s_linkSaid = L"This build has no server, so devices cannot be linked.", s_linkGood = false;
 		delete job;
 		return;
 	}
@@ -1638,23 +1592,23 @@ static void LinkDoneNow(LinkDone * done) {
 			s_linkSaid.clear();
 		} else s_linkSaid = done->result == -2 ? L"The save folder could not be written to." : silent;
 	} else {
-		s_linkSaid = done->result == 1 ? L"Linked. This device is the same player as the other now: press Play." :
+		s_linkSaid = done->result == 1 ? L"Linked. Both devices now share one player. Press Play." :
 		             done->result == 2 ? L"This device is that player already." :
-		             done->result == -1 ? L"The server has no such code. A code lasts ten minutes and links one device: get a new one." :
+		             done->result == -1 ? L"That code is wrong or has expired. Codes last ten minutes and work once. Get a new one." :
 		             done->result == -2 ? L"The save folder could not be written to." : silent;
-		if (done->result != 0) s_linkTyped.clear();   // (no answer: the same digits can be sent again)
+		if (done->result != 0) s_linkTyped.clear();   // no answer: keep the digits to send again
 	}
 	delete done;
 }
 
-// A digit's button, or the one that takes the last digit back: the eighth digit sends the code
+// The last digit sends the code
 static void LinkKey(int key) {
 	if (s_linkBusy) return;
 	if (key == LINK_DELETE) {
 		if (!s_linkTyped.empty()) s_linkTyped.pop_back();
 		return;
 	}
-	if (s_linkTyped.size() >= wire::LINK_CODE) s_linkTyped.clear();   // (one that got no answer: begun again)
+	if (s_linkTyped.size() >= wire::LINK_CODE) s_linkTyped.clear();   // the last code got no answer: start again
 	s_linkTyped += (wchar_t)(L'0' + key);
 	if (s_linkTyped.size() == wire::LINK_CODE) StartLink(wire::LINK_TAKE);
 }
@@ -1664,7 +1618,7 @@ static void LinkPress(int which) {
 	else if (which >= 1 && which <= LINK_KEYS) LinkKey(which == LINK_KEYS ? LINK_DELETE : which % 10);
 }
 
-// The keys' and the pad's way about the page: up to Get a Code, down to the digits, along them
+// Up to Get a Code, down to the digits, and along them
 static void LinkMove(int dx, int dy) {
 	if (s_linkFocus < 0) s_linkFocus = dy > 0 || dx ? 1 : 0;
 	else if (dy < 0) s_linkFocus = 0;
@@ -1672,14 +1626,14 @@ static void LinkMove(int dx, int dy) {
 	else if (dx && s_linkFocus >= 1) s_linkFocus = 1 + (s_linkFocus - 1 + dx + LINK_KEYS) % LINK_KEYS;
 }
 
-// The code's minutes go by while the page is up
+// Minutes left on this device's code
 static int LinkMinutes() { return s_linkCode.empty() ? 0 : (int)ceil((s_linkUntil - vault::Clock()) / 60); }
 
 static void DrawLink() {
 	const float x = 38, wide = W - 2 * x;
 	float y = BOX_Y + 18;
-	Text(L"Play on more than one device? Link them, once.", x, y, 26);
-	Text(L"Your story's saves and your online player are then the same on all of them, by themselves.", x, y + 34, 17, BLACK, 0.7f, 0, wide);
+	Text(L"Play on more than one device? Link them.", x, y, 26);
+	Text(L"Your story saves and online player stay the same on all of them.", x, y + 34, 17, BLACK, 0.7f, 0, wide);
 
 	y += 82;
 	Text(L"1.  On the device that has your progress", x, y, 21);
@@ -1710,11 +1664,11 @@ static void DrawLink() {
 		Fill(kx, ky, 52, 44, BLACK);
 		Text(k == LINK_DELETE ? L"<" : std::wstring(1, (wchar_t)(L'0' + (k + 1) % 10)), kx + 26, ky + 5, 32, s_linkBusy ? GREY : hot ? YELLOW : WHITE, 1, 1);
 	}
-	Text(L"The device you type it on becomes the other's player and loses its own online progress. The longer story save is kept.", x, y + 156, 16, BLACK, 0.7f, 0, wide);
+	Text(L"The device you type it on loses its own online progress. The longer story save is kept.", x, y + 156, 16, BLACK, 0.7f, 0, wide);
 	if (!s_linkSaid.empty()) Text(s_linkSaid, x, y + 188, 20, s_linkGood ? BLACK : WHITE, 1, 0, wide);
 }
 
-// No disc yet: where it goes, in place of the pages
+// Shown while there is no disc
 static void DrawSetup() {
 	Text(s_unpacking ? L"Unpacking, hold on" : s_disc.empty() ? L"Pick a disc image, already" : L"Disc image found", DrawBar(), BAR_Y + 1, 22, WHITE);
 	if (!s_unpacking) Hit(BOX_X, BOX_Y, BOX_W, BOX_H, A_SETUP);
@@ -1738,7 +1692,7 @@ static void DrawSetup() {
 	}
 }
 
-// What the lit row's setting does, in a line at the bottom, left of the buttons
+// Help for the highlighted row, at the bottom left
 static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Start In", L"Where the game begins." },
 	{ L"Character", L"Who you play when starting in a stage." },
@@ -1750,17 +1704,17 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Invert Stick Y", L"Swaps up and down on the right stick." },
 	{ L"Touch Controls", L"Off: with a gamepad connected, a touch does not bring them back." },
 	{ L"Sound Output", L"What you listen on. Auto asks the system." },
-	{ L"Xbox DSP", L"3D sound the way the Xbox did it." },
+	{ L"Xbox DSP", L"3D sound like the Xbox." },
 	{ L"Music Volume", L"How loud the music is." },
-	{ L"Effect Volume", L"How loud everything but the music is." },
+	{ L"Effect Volume", L"Volume of everything except music." },
 	{ L"Music Shuffle", L"The order the soundtrack plays in." },
-	{ L"Custom Music", L"Your songs in mods/music: with the game's, or alone." },
+	{ L"Custom Music", L"Your songs from mods/music, mixed in or alone." },
 	{ L"Fullscreen", L"The whole screen, or a window." },
 	{ L"Screen Resolution", L"The size of the picture." },
 	{ L"Render Scale", L"Over 100% is sharper and slower. Under is faster." },
 	{ L"Update Rate", L"Ticks a second. Higher is smoother and needs more CPU." },
 	{ L"Frame Rate Limit", L"Click and type any number from 60 to 480. 0 is off." },
-	{ L"VSync", L"No tearing. Frame rate stops at the screen's." },
+	{ L"VSync", L"No tearing. Limits the frame rate to the screen's." },
 	{ L"HDR", L"For an HDR screen." },
 	{ L"Anti-aliasing", L"Smooths edges. More costs more." },
 	{ L"Anisotropic Filtering", L"Sharper ground and walls at a slant." },
@@ -1769,8 +1723,8 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Fog", L"The stages' distance fog." },
 	{ L"Snow", L"Snow falls on Tokyo, and you leave trails in it." },
 	{ L"Boost Effect", L"Original: half the frame rate, as on the Xbox." },
-	{ L"Cutscene Bars", L"The black bars over and under cutscenes." },
-	{ L"Reset Controls", L"Every key and button back to the default." },
+	{ L"Cutscene Bars", L"Black bars above and below cutscenes." },
+	{ L"Reset Controls", L"Reset every key and button to its default." },
 	{ L"Skins", L"Paint your character. Everyone online sees it." },
 	{ L"Custom Characters", L"Character mods, zipped or not. Everyone online sees them." },
 	{ L"Graffiti", L"Your graffiti: ss, s, m, l and xl.png." },
@@ -1791,7 +1745,7 @@ static const wchar_t * Help() {
 	return nullptr;
 }
 
-// The black bar at the bottom: Play
+// The bottom bar
 static void DrawPlay() {
 	bool busy = s_unpacking || s_playWhenEncoded || s_adding;
 #ifndef __ANDROID__
@@ -1801,7 +1755,7 @@ static void DrawPlay() {
 	const float x = W - MARGIN - 240, y = BOX_Y + BOX_H + PLAY_GAP;
 	bool hot = Hit(x, y, 240, PLAY_H, A_PLAY) && !busy;
 	Fill(x, y, 240, PLAY_H, BLACK);
-	if (s_encoding) Fill(x, y, 240 * s_musicProgress / 1000.f, PLAY_H, TEAL);   // the custom music's encoding fills the button
+	if (s_encoding) Fill(x, y, 240 * s_musicProgress / 1000.f, PLAY_H, TEAL);
 	Text(play, x + 120, y + 2, 40, busy ? GREY : hot ? YELLOW : WHITE, 1, 1);
 #ifndef __ANDROID__
 	if (s_haveGame && s_canPack) {
@@ -1821,12 +1775,12 @@ static void DrawPlay() {
 	else if (*JET2_VERSION) Text(L"Jet2  v" JET2_WVERSION, MARGIN, y + PLAY_H - 17, 15, BLACK, 0.55f);
 }
 
-// The open list of a row's values, in a box of its own over the other; a click outside closes it
+// A click outside closes it
 static void DrawDrop() {
 	Item & item = Items()[s_drop];
 	const Column & c = s_page == PAGE_CONTROLS ? s_controlColumn : s_column;
 	const float pitch = 29, size = 26;
-	s_dropRows = (std::min)(item.count, (std::min)(14, (int)((BOX_H - 2 * EDGE - 8) / pitch)));   // no taller than the box under it
+	s_dropRows = (std::min)(item.count, (std::min)(14, (int)((BOX_H - 2 * EDGE - 8) / pitch)));   // no taller than the settings box
 	s_dropScroll = (std::max)(0, (std::min)(s_dropScroll, item.count - s_dropRows));
 	bool bar = item.count > s_dropRows;
 	float w = (std::min)(W - 48, (std::max)(c.right - c.value + 40, s_dropWidth + 56)), h = s_dropRows * pitch + 2 * EDGE + 8;
@@ -1866,9 +1820,8 @@ static void Render() {
 	if (s_drop >= 0) DrawDrop();
 }
 
-// ---- what the mouse, the keys and the pad do
+// What the mouse is on now
 
-// What the mouse is on now; a change is drawn
 static void FindHover() {
 	Hot now = {};
 	for (size_t i = s_hots.size(); i-- > s_modal;) {
@@ -1878,7 +1831,7 @@ static void FindHover() {
 	if (now.action == s_hover.action && now.a == s_hover.a && now.b == s_hover.b) return;
 	s_hover = now;
 	if (now.action == A_PICK) s_dropPick = now.a;
-	// the row the mouse was last on stays lit when it is between rows or off them, not the one the keys chose before
+	// the last row the mouse was on stays highlighted when it leaves
 	if (s_drop < 0 && now.action >= A_ROW && now.action < A_ROW_END) s_focus = now.a;
 	Redraw();
 }
@@ -1893,7 +1846,7 @@ static void OpenDrop(int index) {
 	for (int i = 0; i < item.count; i++) s_dropWidth = (std::max)(s_dropWidth, Width(item.text(i), 26));
 }
 
-// The list's entry lit, kept in sight
+// Highlights an entry and scrolls to it
 static void DropPick(int pick) {
 	Item & item = Items()[s_drop];
 	s_dropPick = (std::max)(0, (std::min)(pick, item.count - 1));
@@ -1916,7 +1869,6 @@ static void ShowPage(int page) {
 	s_waitRow = -1;
 }
 
-// A row's value a step down or up (the arrows, the D-pad)
 static void Step(int index, int by) {
 	std::vector<Item> & items = Items();
 	if (index < 0 || index >= (int)items.size()) return;
@@ -1932,7 +1884,7 @@ static void OpenMods(int id);
 static void UnpackMods();
 static void StartUnpack(const std::wstring & disc, bool play);
 
-// A click, Space or the pad's A on a row: its list, or for one of two values the other
+// Opens a row's list, or toggles it if it has two values
 static void Activate(int index) {
 	std::vector<Item> & items = Items();
 	if (index < 0 || index >= (int)items.size()) return;
@@ -1941,7 +1893,7 @@ static void Activate(int index) {
 	if (item.id == IT_RESET && !Locked(item)) DefaultControls();
 	else if (item.id >= IT_SKINS && item.id <= IT_SAVE) OpenMods(item.id);
 #ifdef __ANDROID__
-	else if (item.id == IT_SENS) {   // (no keyboard to type the limit on: its list)
+	else if (item.id == IT_SENS) {   // no keyboard to type the limit on, so it gets its list
 #else
 	else if (item.id == IT_SENS || item.id == IT_FPS) {
 #endif
@@ -1956,7 +1908,6 @@ static void MoveFocus(int by) {
 	s_focus = s_focus < 0 ? (by > 0 ? 0 : count - 1) : (s_focus + by + count) % count;
 }
 
-// A box of the Controls page with nothing in it
 static void Unbind(int row, int column) {
 	if (column < 2) s_controlKeys[row][column] = 0;
 	else if (row < pads::BUTTONS) s_controlPad[row] = -1;
@@ -1979,7 +1930,7 @@ static void Click(const Hot & hot) {
 	case A_CLOSE: CloseDrop(); break;
 	case A_SCROLL: s_dragging = true; SDL_CaptureMouse(true); DragScroll(); break;
 	case A_CELL:
-		if (s_waitRow == hot.a && s_waitColumn == hot.b) {   // pressed again while it waits: empty
+		if (s_waitRow == hot.a && s_waitColumn == hot.b) {   // pressed again while it waits: clear it
 			Unbind(hot.a, hot.b);
 			break;
 		}
@@ -1995,7 +1946,6 @@ static void Click(const Hot & hot) {
 	}
 }
 
-// A button of the mouse pressed while a key's box waits is its key
 static bool WaitMouse(int key) {
 	if (s_waitRow < 0 || s_waitColumn >= 2) return false;
 	s_controlKeys[s_waitRow][s_waitColumn] = key;
@@ -2003,7 +1953,7 @@ static bool WaitMouse(int key) {
 	return true;
 }
 static void Key(int key) {
-	if (s_waitRow >= 0) {   // the key for the box that waits; Esc leaves it, Delete empties it
+	if (s_waitRow >= 0) {
 		if (key == VK_DELETE) {
 			Unbind(s_waitRow, s_waitColumn);
 			return;
@@ -2013,7 +1963,7 @@ static void Key(int key) {
 		s_waitRow = -1;
 		return;
 	}
-	if (s_typeRow >= 0) {   // the digits of a typed row
+	if (s_typeRow >= 0) {
 		if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) key = '0' + key - VK_NUMPAD0;
 		if (key >= '0' && key <= '9' && s_typed.size() < 4) s_typed += (wchar_t)key;
 		else if (key == VK_BACK && !s_typed.empty()) s_typed.pop_back();
@@ -2035,7 +1985,7 @@ static void Key(int key) {
 		return;
 	}
 	bool shift = SDL_GetModState() & SDL_KMOD_SHIFT, control = SDL_GetModState() & SDL_KMOD_CTRL;
-	if (s_page == PAGE_LINK && s_haveGame && !s_forceSetup) {   // the Link page: the digits are typed, or chosen with the arrows
+	if (s_page == PAGE_LINK && s_haveGame && !s_forceSetup) {
 		int digit = key >= VK_NUMPAD0 && key <= VK_NUMPAD9 ? key - VK_NUMPAD0 : key >= '0' && key <= '9' ? key - '0' : -1;
 		switch (key) {
 		case VK_UP: LinkMove(0, -1); return;
@@ -2064,10 +2014,9 @@ static void Key(int key) {
 	}
 }
 
-// The pads, thirty times a second: the button for the box that waits, else the window's own controls while it is
-// the one in front
+// The pads, thirty times a second
 static void Pad() {
-	static int minutes;   // (the Link page's code, a minute less each minute)
+	static int minutes;   // redraw when the Link code's minutes change
 	if (s_page == PAGE_LINK && LinkMinutes() != minutes) minutes = LinkMinutes(), Redraw();
 	uint16_t now = 0, buttons = 0;
 	for (int port = 0; port < 4; port++) {
@@ -2085,7 +2034,7 @@ static void Pad() {
 	auto down = [pressed](int button) { return (pressed & 1 << button) != 0; };
 	if (s_waitRow >= 0) {
 		if (s_waitColumn != 2) return;
-		for (int b = 0; b < pads::BUTTONS; b++) {   // the buttons alone, not the stick read as the D-pad above
+		for (int b = 0; b < pads::BUTTONS; b++) {   // real buttons only, not the stick read as the D-pad above
 			if (!(pressed & buttons & 1 << b)) continue;
 			if (s_waitRow < pads::BUTTONS) s_controlPad[s_waitRow] = b;
 			s_waitRow = -1;
@@ -2115,8 +2064,6 @@ static void Pad() {
 	}
 	Redraw();
 }
-
-// ---- the settings, to and from jsrf.ini
 
 static void LoadSettings(const Options & o) {
 	Settings & s = s_set;
@@ -2154,7 +2101,7 @@ static void LoadSettings(const Options & o) {
 	for (size_t i = 0; i < s_missions.size(); i++)
 		if (o.start >= STARTS && s_missions[i].chapter == o.missionChapter && s_missions[i].mission == o.missionNumber) s.start = STARTS + (int)i;
 	s.character = o.character >= 0 && o.character < (int)std::size(s_characters) ? o.character : 0;
-	// the saved language if the disc has it, else English, else the disc's first
+	// the saved language if the disc has it, else English, else the first
 	for (size_t i = 0; i < s_languagesHere.size(); i++) if (s_languagesHere[i] == 1) s.language = (int)i;
 	for (size_t i = 0; i < s_languagesHere.size(); i++) if (s_languagesHere[i] == o.language) s.language = (int)i;
 	// the controls, as host/input.cpp reads them
@@ -2177,8 +2124,7 @@ static void LoadSettings(const Options & o) {
 	}
 }
 
-// Writes jsrf.ini as the window has it. start is where this run
-// starts (an entry of the Start In list).
+// start: where this run starts (an entry of the Start In list)
 static bool Save(Options & o, int & start) {
 	const Settings & s = s_set;
 	o = Read();
@@ -2215,7 +2161,7 @@ static bool Save(Options & o, int & start) {
 	o.character = s.character;
 	start = s.start;
 	if (start < 0 || start >= STARTS + (int)s_missions.size()) start = 0;
-	if (start >= STARTS) {   // one of the list of every mission
+	if (start >= STARTS) {   // from the list of every mission
 		o.start = STARTS;
 		o.missionChapter = s_missions[start - STARTS].chapter;
 		o.missionNumber = s_missions[start - STARTS].mission;
@@ -2247,8 +2193,7 @@ static void StartUnpack(const std::wstring & disc, bool play) {
 	Redraw();
 }
 
-// The custom music's encoding: every song the cache lacks, as many at once as the processor has threads (the game is
-// not running yet), the progress posted ten times a second.
+// Encodes the songs the cache lacks, on as many threads as the processor has
 struct MusicJob { std::vector<musiccache::SongFile> songs; };
 
 static DWORD WINAPI MusicThread(void * parameter) {
@@ -2279,7 +2224,7 @@ static DWORD WINAPI MusicThread(void * parameter) {
 	return 0;
 }
 
-// Starts the encoding of the songs the cache lacks; false when it has them all (and is tidied), or it is already going
+// Returns false if the cache has every song, after tidying it
 static bool StartMusic() {
 	if (s_encoding) return true;
 	fs::path folder = musiccache::Folder(PathOf(s_folder));
@@ -2317,14 +2262,13 @@ static void StartPacking() {
 }
 #endif
 
-// A folder in the system's files
 static void OpenFolder(const std::wstring & path) {
-#ifdef __ANDROID__   // (only mods and what is in it: ModsProvider.java)
+#ifdef __ANDROID__   // only mods (ModsProvider.java)
 	std::string folder = HostNativePath(path.c_str());
 	if (!CallActivity("openFolder", "(Ljava/lang/String;)Z", &folder).z) Say(L"This device has no Files app to open the folder with.", SDL_MESSAGEBOX_WARNING);
 #else
 	std::string folder = HostNativePath(path.c_str());
-#ifndef _WIN32   // (which takes the folder's name as it is)
+#ifndef _WIN32   // Windows takes the path as it is
 	std::string url = "file://";
 	for (unsigned char c : folder) {
 		char hex[4];
@@ -2337,9 +2281,8 @@ static void OpenFolder(const std::wstring & path) {
 #endif
 }
 
-// ---- the Mods page ----
-// Skins exports every character's textures to mods/skins to paint over (host/skins.cpp). Custom characters are files
-// that replace the disc's (host/files.cpp); zips there get unpacked at startup, at Play and when the row is pressed.
+// The Mods page. Skins exports every character's textures to mods/skins to paint over (host/skins.cpp). Custom
+// characters replace the disc's files (host/files.cpp).
 static std::wstring ModsFolder(const wchar_t * kind) {
 	std::wstring folder = s_folder + L"mods";
 	CreateDirectoryW(folder.c_str(), nullptr);
@@ -2365,7 +2308,7 @@ static void ModFiles(const fs::path & folder, std::vector<fs::path> & out) {
 	}
 }
 
-// (_wfopen: on Android the game may be inside the app)
+// _wfopen, because on Android the game may be inside the app
 static bool ReadCharacter(int character, std::vector<uint8_t> & out) {
 	FILE * f = _wfopen((DataFolder() + L"Media\\Player\\" + Wide(skin::FILE_NAME[character]) + L".dat").c_str(), L"rb");
 	if (!f) return false;
@@ -2408,7 +2351,7 @@ static bool IsArchive(const fs::path & path) {
 }
 
 #ifndef __ANDROID__
-// Whether a folder has files and folders alone: no link to anything outside it
+// No links, only plain files and folders
 static bool OnlyFiles(const fs::path & folder) {
 	std::error_code error;
 	fs::recursive_directory_iterator it(folder, error), end;
@@ -2421,9 +2364,9 @@ static bool OnlyFiles(const fs::path & folder) {
 }
 #endif
 
-// (links: set when it was refused for one)
+// links: set when it was refused for having one
 static bool Extract(const fs::path & archive, const fs::path & into, bool * links = nullptr) {
-#ifdef __ANDROID__   // (it has no program for these: libarchive, tools/fetch.py)
+#ifdef __ANDROID__
 	struct archive * in = archive_read_new();
 	archive_read_support_format_zip(in);
 	archive_read_support_format_7zip(in);
@@ -2439,7 +2382,7 @@ static bool Extract(const fs::path & archive, const fs::path & into, bool * link
 		if (!path) { ok = false; break; }
 		if (archive_entry_filetype(entry) != AE_IFREG) continue;
 		std::string name = path;
-		for (char & c : name) c = c == '\\' ? '/' : strchr(":*?\"<>|", c) ? '_' : c;   // (the shared storage takes none of these)
+		for (char & c : name) c = c == '\\' ? '/' : strchr(":*?\"<>|", c) ? '_' : c;   // not allowed in shared storage
 		fs::path inside = fs::path(name).lexically_normal();
 		if (inside.empty() || inside.is_absolute() || *inside.begin() == "..") { ok = false; break; }
 		std::error_code error;
@@ -2454,13 +2397,13 @@ static bool Extract(const fs::path & archive, const fs::path & into, bool * link
 	archive_read_free(in);
 	return ok && files;
 #else
-	// Windows' and macOS' tar read all three; Linux's GNU tar reads none, so try what it may have
+	// Windows and macOS tar read all three, Linux's GNU tar reads none, so try other tools too
 	std::string extension = Extension(archive), from = TextOf(archive), to = TextOf(into);
 	std::vector<std::vector<std::string>> tools = { { "tar", "-xf", from, "-C", to }, { "bsdtar", "-xf", from, "-C", to },
 		{ "7z", "x", "-y", "-o" + to, from }, { "7zz", "x", "-y", "-o" + to, from } };
 	if (extension == ".zip") tools.push_back({ "unzip", "-q", "-o", from, "-d", to });
 	if (extension == ".rar") tools.push_back({ "unrar", "x", "-o+", from, to + "/" });
-	for (const auto & tool : tools) {   // (each in an empty folder: a link one left would lead the next out of it)
+	for (const auto & tool : tools) {   // each in an empty folder, or a link left by one would lead the next out of it
 		std::error_code error;
 		fs::remove_all(into, error);
 		if (!fs::create_directories(into, error)) return false;
@@ -2486,14 +2429,14 @@ static void UnpackMods() {
 		bool links = false;
 		if (!Extract(archive, into, &links)) {
 			fs::remove_all(into, error);
-			if (links) Say(Wide(TextOf(archive.filename())) + L" was not unpacked: it has links in it, which no mod needs. Only use mods from people you trust.", SDL_MESSAGEBOX_WARNING);
+			if (links) Say(Wide(TextOf(archive.filename())) + L" was not unpacked because it contains links, which mods never need. Only use mods from people you trust.", SDL_MESSAGEBOX_WARNING);
 			else Say(L"Could not unpack " + Wide(TextOf(archive.filename())) + L". Unpack it into mods/characters yourself.", SDL_MESSAGEBOX_WARNING);
 		}
 	}
 }
 
 #ifdef __ANDROID__
-// Android shows no app's folder to the player, so the files are picked and copied in
+// Android hides an app's folder from the player, so files are picked and copied in
 struct Picked { int id; std::vector<std::string> files; };
 
 static void PickMods(int id) {
@@ -2506,8 +2449,8 @@ static void PickMods(int id) {
 	}, (void *)(intptr_t)id, s_window, &all, 1, nullptr, true);
 }
 
-// A file that was picked, into its folder of mods; an archive as a folder of its name, in place of one that is there.
-// What is wrong with it, or nothing.
+// Moves a picked file into its folder of mods. An archive becomes a folder of its name, replacing the old one.
+// Returns the error, or nothing.
 static std::wstring AddMod(int id, const fs::path & file) {
 	std::string name = TextOf(file.filename()), extension = Extension(file);
 	fs::path from = file, to = PathOf(ModsFolder(id == IT_CUSTOM ? L"characters" : id == IT_GRAFFITI ? L"graffiti" : L"music"));
@@ -2577,7 +2520,7 @@ static void Play() {
 		return;
 	}
 	UnpackMods();
-	// the custom music first: what is left to encode, or a song added since the launcher started
+	// encode custom music first: songs may have been added since the launcher started
 	if (o.customMusic && StartMusic()) {
 		s_playWhenEncoded = true;
 		Redraw();
@@ -2586,13 +2529,13 @@ static void Play() {
 #ifdef __ANDROID__
 	StartGame();
 #else
-	// the game is beside the launcher itself (in Jet2.app, of a Mac's release)
+	// in Jet2.app in a Mac release
 	std::string beside = HostProgramFolder() + PROGRAM("Jet2");
 	fs::path game = std::u8string(beside.begin(), beside.end());
 	std::error_code error;
 	bool here = fs::exists(game, error);
 	if (!here || !StartProgram(game)) {
-		// with the system's reason: an antivirus that took the file, a blocked download, a bad copy all look alike without it
+		// give the system's reason: an antivirus, a blocked download and a bad copy look alike without it
 		Say(here ? L"Could not start Jet2.\n\n" + Wide(SDL_GetError())
 		         : L"Could not start Jet2.\n\n" + Wide(PROGRAM("Jet2")) + L" is not beside the launcher. If it was there, your antivirus may have removed it.", SDL_MESSAGEBOX_ERROR);
 		return;
@@ -2602,7 +2545,7 @@ static void Play() {
 	s_closed = true;
 }
 
-// Whether the disc is unpacked, else the disc image beside the launcher
+// Whether the disc is unpacked, else the disc image next to the launcher
 static void LookForGame() {
 	s_haveGame = HaveGame();
 #ifndef __ANDROID__
@@ -2611,7 +2554,7 @@ static void LookForGame() {
 	s_disc = s_haveGame ? L"" : FindDisc();
 }
 
-// What was posted to the window: the custom music's and the unpacking's progress and ends, the disc chosen
+// Handles what threads posted to the window
 static bool Closing();
 static void Posted(int message, intptr_t a, void * b) {
 	switch (message) {
@@ -2698,12 +2641,12 @@ static void Posted(int message, intptr_t a, void * b) {
 	}
 }
 
-// The window is closing: the settings are written. False while the disc is unpacked, which finishes first, or
-// game.partial is left half written.
+// Writes the settings. Returns false while the disc is being unpacked, because game.partial would be left half
+// written.
 static bool Closing() {
 	if (s_unpacking) return false;
 #ifndef __ANDROID__
-	s_stopPacking = true;   // (it removes what it has written)
+	s_stopPacking = true;   // it removes what it has written
 	for (int i = 0; s_packing && i < 500; i++) Sleep(10);
 #endif
 	Options o;
@@ -2712,11 +2655,10 @@ static bool Closing() {
 	return true;
 }
 
-// For looking at the window without opening it (as tools/test.py does the game): with JSRF_LAUNCHER_SHOT=file.png the
-// launcher draws itself into that file and ends. JSRF_LAUNCHER_VIEW="page list setup x y" picks what is drawn:
-// the page, the row whose list is open (-1 none), the no-disc screen (2: unpacking, 3: no disc image found;
-// 4: the pages, with the custom music being encoded),
-// and where the mouse is. JSRF_LAUNCHER_SCALE is the display's scale to draw at, in percent.
+// For tests: JSRF_LAUNCHER_SHOT=file.png draws the window into that file and exits. JSRF_LAUNCHER_SCALE is the
+// display's scale in percent. JSRF_LAUNCHER_VIEW="page list setup x y": the page, the row whose list is open (-1
+// none), a setup screen (1: no disc, 2: unpacking, 3: no disc image found, 4: the pages, encoding music) and the
+// mouse.
 static bool ShotDraw() {
 	wchar_t view[64];
 	if (!GetEnvironmentVariableW(L"JSRF_LAUNCHER_SHOT", nullptr, 0)) return false;
@@ -2729,7 +2671,7 @@ static bool ShotDraw() {
 	if (setup == 4) s_encoding = true, s_musicProgress = 420;
 	if (setup == 3) s_disc.clear(), s_haveGame = false;
 	s_mouseX = (float)x, s_mouseY = (float)y;
-	// JSRF_LAUNCHER_LINK=make, or a code (a test): the Link page's Get a Code, or the code typed, and how it went
+	// JSRF_LAUNCHER_LINK=make, or a code (tests): gets or enters a code on the Link page, and prints the result
 	wchar_t link[32];
 	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_LINK", link, 32)) {
 		s_folder = Folder();
@@ -2737,7 +2679,7 @@ static bool ShotDraw() {
 		StartLink(s_linkTyped.empty() ? wire::LINK_MAKE : wire::LINK_TAKE, true);
 		fprintf(stderr, "link: %ls%ls\n", s_linkCode.empty() ? L"" : (L"code " + s_linkCode + L" ").c_str(), s_linkSaid.c_str());
 	}
-	for (int pass = 0; pass < 3; pass++) {   // the first finds what is under the mouse, the second opens the list
+	for (int pass = 0; pass < 3; pass++) {   // the first pass finds what's under the mouse and opens the list
 		Render();
 		FindHover();
 		if (pass == 0 && list >= 0 && list < (int)Items().size()) OpenDrop(list);
@@ -2755,24 +2697,16 @@ static bool Shoot() {
 }
 
 #ifdef __APPLE__
-// A Jet2 downloaded and unpacked is in quarantine: macOS asks once whether Jet2.app may open (Open Anyway, in Privacy &
-// Security), and until then it runs it from a copy of its own in a random folder (App Translocation), where nothing
-// is beside it. Once it runs, the launcher takes the quarantine off its own folder: off the game, which it starts and
-// which macOS would refuse, and off its libraries. A launcher run as a translocated copy does so to the folder it was
-// copied from, opens that one and ends.
-static void Unquarantine(const fs::path & folder) {
+// macOS runs a downloaded app from a random folder (App Translocation) until its quarantine is gone, and refuses the
+// game inside it. Clears it from Jet2.app only, not from what is beside it.
+static void Unquarantine(const fs::path & app) {
 	std::error_code error;
-	for (auto & entry : fs::directory_iterator(folder, error)) {
-		std::string name = entry.path().filename().string();
-		if (name == "game" || name == "game.partial" || name == "save" || name == "cache" || name == "mods" || name == "custom") continue;   // (none of them is run)
-		removexattr(entry.path().c_str(), "com.apple.quarantine", XATTR_NOFOLLOW);
-		if (entry.is_directory(error))
-			for (auto & inner : fs::recursive_directory_iterator(entry.path(), error))
-				removexattr(inner.path().c_str(), "com.apple.quarantine", XATTR_NOFOLLOW);
-	}
+	removexattr(app.c_str(), "com.apple.quarantine", XATTR_NOFOLLOW);
+	for (auto & inner : fs::recursive_directory_iterator(app, error))
+		removexattr(inner.path().c_str(), "com.apple.quarantine", XATTR_NOFOLLOW);
 }
 
-// true when the original was opened and this copy is to end
+// true: the original was opened and this copy should exit
 static bool LeaveTranslocation() {
 	CFURLRef bundle = CFBundleCopyBundleURL(CFBundleGetMainBundle());
 	if (!bundle) return false;
@@ -2786,10 +2720,10 @@ static bool LeaveTranslocation() {
 			char app[4096] = "";
 			CFURLGetFileSystemRepresentation(from, true, (UInt8 *)app, sizeof app);
 			CFRelease(from);
-			Unquarantine(fs::path(app).parent_path());
+			Unquarantine(app);
 			moved = sys::Run({ "/usr/bin/open", "-n", app }) == 0;
 		}
-	}
+	} else if (fs::path(path).extension() == ".app") Unquarantine(path);
 	CFRelease(bundle);
 	return moved;
 }
@@ -2811,7 +2745,7 @@ static void Frame(SDL_Renderer * renderer, SDL_Texture *& texture) {
 	SDL_RenderClear(renderer);
 	SDL_RenderTexture(renderer, texture, &from, nullptr);
 	SDL_RenderPresent(renderer);
-	FindHover();   // what was drawn may have moved under the mouse
+	FindHover();   // what's under the mouse may have changed
 }
 
 #ifdef __ANDROID__
@@ -2829,11 +2763,9 @@ int main(int, char **) {
 	s_folder = Folder();
 #ifdef __APPLE__
 	if (LeaveTranslocation()) return 0;
-	Unquarantine(PathOf(s_folder));
 #endif
 	s_posted = SDL_RegisterEvents(1);
-	// for tests (tools/test.py's way): JSRF_LAUNCHER_UNPACK=image unpacks it beside the launcher, says why it failed if
-	// it did, and ends
+	// for tests: JSRF_LAUNCHER_UNPACK=image unpacks it and exits
 	wchar_t image[MAX_PATH];
 	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_UNPACK", image, MAX_PATH)) {
 		const wchar_t * error = Unpack(image);
@@ -2841,7 +2773,7 @@ int main(int, char **) {
 		return error ? 1 : 0;
 	}
 #ifndef __ANDROID__
-	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_APK", image, MAX_PATH)) {   // and this makes the Android app, as the file named
+	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_APK", image, MAX_PATH)) {   // for tests: makes the Android app as this file
 		const wchar_t * error = PackApp(image);
 		if (error) fprintf(stderr, "launcher: %s\n", Utf8(error).c_str());
 		return error ? 1 : 0;
@@ -2863,7 +2795,7 @@ int main(int, char **) {
 	int desktopW, desktopH;
 	DesktopSize(desktopW, desktopH);
 #ifdef __ANDROID__
-	// the screen's own size is the one it has, and more than its GPU may draw: sizes of its proportions below it
+	// the screen's own size, which may be more than its GPU can draw, and smaller sizes of the same shape
 	s_modes.push_back({ desktopW, desktopH });
 	for (int height : { 480, 600, 720, 900, 1080, 1440 })
 		if (height < s_modes[0].second) s_modes.push_back({ (int)((long long)height * s_modes[0].first / s_modes[0].second + 1) & ~1, height });
@@ -2880,7 +2812,7 @@ int main(int, char **) {
 		o.width = desktopW;
 		o.height = desktopH;
 #ifdef __ANDROID__
-		// as a new player has them on a phone: no more than 1080 rows, 2x MSAA, shown at the screen's refresh
+		// a new player's settings on a phone: at most 1080 rows, 2x MSAA, vsync
 		for (auto & mode : s_modes)
 			if (mode.second <= 1080 && mode.first > mode.second * 4 / 3) o.width = mode.first, o.height = mode.second;
 		o.msaa = 2;
@@ -2891,8 +2823,8 @@ int main(int, char **) {
 	BuildPages();
 	LookForGame();
 
-	// the window: 1280 x 800 at the display's own scale, smaller only on a desktop without the room for it. Never resized
-	// after. (A display's scale is in the pixels of a unit on some systems, and in how many units to use on the others.)
+	// 1280 x 800 at the display's scale, smaller only if the desktop has no room. Some systems give the scale as
+	// pixels per unit, others as how many units to use.
 	float large = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
 	int windowW = (int)(WINDOW_W * (large > 0 ? large : 1)), windowH = (int)(WINDOW_H * (large > 0 ? large : 1));
 	SDL_Rect usable;
@@ -2913,7 +2845,7 @@ int main(int, char **) {
 	if (s_density <= 0) s_density = 1;
 	s_scale = windowW * s_density / W;
 #ifdef __ANDROID__
-	// the whole screen is the window: the launcher is in the middle of it, as large as it goes (SDL's letterbox, below)
+	// the window is the whole screen, with the launcher as large as it fits in the middle (SDL's letterbox, below)
 	s_density = 1;
 	s_scale = (std::min)(desktopW / W, desktopH / H);
 #endif
@@ -2935,7 +2867,7 @@ int main(int, char **) {
 	SDL_Texture * texture = nullptr;
 	SetWindowIcon(s_window);
 	pads::Start();
-	StartMusic();   // the custom music's songs the cache lacks, from now, whatever the setting (one turned on later finds them done)
+	StartMusic();   // even with the setting off, to have it ready when it's turned on
 	SDL_ShowWindow(s_window);
 	SDL_RaiseWindow(s_window);
 
@@ -2956,7 +2888,7 @@ int main(int, char **) {
 #endif
 			switch (event.type) {
 			case SDL_EVENT_RENDER_DEVICE_RESET:
-			case SDL_EVENT_RENDER_TARGETS_RESET:   // (the app was in the background: what was drawn is gone)
+			case SDL_EVENT_RENDER_TARGETS_RESET:   // the app was in the background, so what was drawn is gone
 				if (texture) SDL_DestroyTexture(texture);
 				texture = nullptr;
 				s_dirty = true;
@@ -2965,7 +2897,7 @@ int main(int, char **) {
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 				if (Closing()) s_closed = true;
 				break;
-			case SDL_EVENT_WINDOW_RESTORED:   // (an Android app back in front)
+			case SDL_EVENT_WINDOW_RESTORED:   // an Android app back in front
 				s_again = 3;
 				[[fallthrough]];
 			case SDL_EVENT_WINDOW_EXPOSED:
@@ -3031,6 +2963,6 @@ int main(int, char **) {
 	if (texture) SDL_DestroyTexture(texture);
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(s_window);
-	if (!s_played) pads::End(), SDL_Quit();   // (the game has the pads now, if it was started)
+	if (!s_played) pads::End(), SDL_Quit();   // if the game was started, it has the pads now
 	return 0;
 }

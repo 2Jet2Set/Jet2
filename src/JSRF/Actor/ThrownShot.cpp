@@ -1,21 +1,9 @@
-/* JSRF Decompilation: JSRF/Actor/ThrownShot.cpp
-Object 0x000E69E0-0x000E765F: the action CThrownShot (vtable 0x001CEDA0,
-0x5B0 bytes), a thrown object that moves in a straight line and is stopped by
-the stage, derived from CActBase. Constructor 0x000E69E0, destructor
-0x000E6C30, the states of g_thrownShotStates, the helpers, the draw of the trail
-(0x000E6F70), the factory 0x000E73D0, the scalar deleting destructor 0x000E7450
-(implicit), the slots 0x000E7470, 0x000E7540, 0x000E7550 and the state
-0x000E7620 (a tail jump to 0x000E7260). The next object starts at 0x000E7670.
-The vtable (0x001CEDA0) lies in the constant pool of the object: the
-constants of the first half are before it, those of the second half (0x1CEDE0)
-after it. Data is 0x00218E04-0x00218E6F.
-*/
+/* CThrownShot: a shot with a trail, stopped by the stage */
 
 #include "ThrownShot.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-// The sphere of the collider: one part of radius 3
 // Address: 0x00218E04
 static ColliderSpherePart g_thrownShotSphereParts[1] = {
 	{ { 0.0f, 0.0f, -9.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0x12 }
@@ -23,27 +11,22 @@ static ColliderSpherePart g_thrownShotSphereParts[1] = {
 // Address: 0x00218E28
 static ColliderSphere g_thrownShotSphere = { g_thrownShotSphereParts, 1, { 0.0f, 0.0f, -9.0f, 3.0f } };
 
-// The place of the object in the frame of its direction
 // Address: 0x00218E40
+// Tip of the shot in its own frame, where the trail starts
 static D3DVECTOR g_thrownShotTip = { 0.0f, 0.0f, 24.0f };
 
-// The table of the states
 // Address: 0x00218E4C
 ThrownShotState g_thrownShotStates[6] = {
 	&CThrownShot::State0, &CThrownShot::State1, &CThrownShot::State2,
 	&CThrownShot::State3, &CThrownShot::State4, &CThrownShot::Nop0Arg
 };
 
-// The axis that the trail is measured against
 // Address: 0x00218E64
+// Axis of the trail's meshes
 static D3DVECTOR g_trailAxis = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x000E69E0
-// Status: matching
-// Initializes the thrown object and fills its trail with the transformed place.
-// VC7 lowers the loop assigning the same local vector to every entry to one
-// explicit vector store followed by a forward, overlapping rep-movsd copy.
-// Writing that copy as memcpy reverses the count and destination setup.
+// Fills the whole trail with the starting point
 CThrownShot::CThrownShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, int objectId)
 	: CActBase(lpParent, ActID, Flags) {
 	this->segmentEnd = *position;
@@ -89,14 +72,8 @@ CThrownShot::CThrownShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 	this->handle = -1;
 }
 
-// Address: 0x000E7450
-// Status: matching
-// CThrownShot::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000E7470
-// Status: matching
-// Slot 0: runs the state, then queues the segment and the sphere, follows the
-// sound and adds a point to the trail.
+// Runs the state, queues the segment and sphere, moves the sound and adds a trail point
 void CThrownShot::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_thrownShotStates[this->state])();
@@ -118,7 +95,7 @@ void CThrownShot::Exec0Default() {
 				this->trailIndex = 0;
 			}
 		} else {
-			// between frames the trail's newest point follows the shot; a point is added once a frame
+			// between frames the newest trail point follows the shot
 			TransformVertex(&this->trail[this->trailIndex > 0 ? this->trailIndex - 1 : 0x5E].x, &g_thrownShotTip.x);
 		}
 		PopMatrix();
@@ -126,8 +103,6 @@ void CThrownShot::Exec0Default() {
 }
 
 // Address: 0x000E7540
-// Status: matching
-// Slot 1: moves while the sphere has touched nothing.
 void CThrownShot::Exec1Default() {
 	if (!(this->contactFlags & 1)) {
 		this->StopAtContact();
@@ -135,9 +110,7 @@ void CThrownShot::Exec1Default() {
 }
 
 // Address: 0x000E7550
-// Status: matching
-// Slot 2: draws the model (kind 0), places the sort key (kind 7) and the
-// trail (kind 8).
+// Phase 0 draws the model, 7 takes the sort depth and 8 draws the trail
 void CThrownShot::DrawListDefault(unsigned phase) {
 	D3DVECTOR place;
 	switch (phase) {
@@ -165,8 +138,7 @@ void CThrownShot::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000E7620
-// Status: matching
-// State 2: speeds up toward the top speed, then MoveTowardPlayer.
+// Speeds up to the top speed and homes in on the player
 void CThrownShot::State2() {
 	if (this->speed < 1.6203704f) {
 		this->speed += 0.027777778f * g_step;
@@ -178,7 +150,6 @@ void CThrownShot::State2() {
 }
 
 // Address: 0x000E6C30
-// Status: matching
 CThrownShot::~CThrownShot() {
 	StopSound(this->handle);
 	if (this->body.collider != NULL) {
@@ -187,8 +158,6 @@ CThrownShot::~CThrownShot() {
 }
 
 // Address: 0x000E6CA0
-// Status: matching
-// State 0: starts to move.
 void CThrownShot::State0() {
 	if (!g_frame) return;
 	this->counter = 0;
@@ -196,8 +165,7 @@ void CThrownShot::State0() {
 }
 
 // Address: 0x000E6CC0
-// Status: matching
-// State 1: speeds up to the top speed and moves along the direction.
+// Speeds up to the top speed and flies straight
 void CThrownShot::State1() {
 	if (this->speed < 1.6203704f) {
 		this->speed += 0.027777778f * g_step;
@@ -216,8 +184,7 @@ void CThrownShot::State1() {
 }
 
 // Address: 0x000E6D50
-// Status: matching
-// State 3: bursts (a kind 1 effect, the sound 0x2A).
+// Bursts (effect kind 1, sound 0x2A)
 void CThrownShot::State3() {
 	MakeMissionObject(NULL, &this->place, 1);
 	this->state = 4;
@@ -225,14 +192,12 @@ void CThrownShot::State3() {
 	this->counter = 0;
 }
 
-// Slot 12: a body that the linker folded into 0x000B3DE0
 inline void CThrownShot::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000E6D90
-// Status: matching
-// State 4: fades and deletes the object after a second.
+// Fades out and deletes itself after a second
 void CThrownShot::State4() {
 	this->fade -= 0.016949153f * g_step;
 	if (this->fade < 0.0f) {
@@ -248,8 +213,6 @@ void CThrownShot::State4() {
 }
 
 // Address: 0x000E6DF0
-// Status: matching
-// Queues the segment of the move and the sphere.
 void CThrownShot::QueueMoveQueries() {
 	D3DVECTOR segment[2];
 	segment[0] = this->segmentStart;
@@ -261,8 +224,7 @@ void CThrownShot::QueueMoveQueries() {
 }
 
 // Address: 0x000E6E80
-// Status: matching
-// Stops the object at the first contact of the segment of its move.
+// Stops at the first contact along the move
 void CThrownShot::StopAtContact() {
 	SegmentHits probe;
 	void * hit;
@@ -289,12 +251,8 @@ void CThrownShot::StopAtContact() {
 }
 
 // Address: 0x000E6F70
-// Status: matching
-// Draws the trail: a model (+0x538) at the newest point, then the 19 meshes
-// of the model +0x53C placed one after the other along the trail (each
-// turned from the axis g_trailAxis to the direction of its segment), five
-// times, and the end (+0x540). The test of the length of the segment can
-// never fail (the length is not negative).
+// Draws a head model (0x538) at the newest point, the 19 meshes of the segment model (0x53C) along the trail five
+// times, each turned from g_trailAxis to its segment, and an end model (0x540)
 void CThrownShot::DrawTrail() {
 	int newest = this->trailIndex - 1;
 	if (newest < 0) {
@@ -379,9 +337,7 @@ void CThrownShot::DrawTrail() {
 }
 
 // Address: 0x000E7260
-// Status: matching
-// State 2: turns toward the player, moves along the direction and wobbles
-// (a sine of +0x524 times 20, along the direction turned by +0x528).
+// Turns toward the player, moves and wobbles: a sine of 0x524 times 20, along the direction turned by 0x528
 void CThrownShot::MoveTowardPlayer() {
 	D3DVECTOR toPlayer;
 	D3DVECTOR vector;
@@ -401,7 +357,7 @@ void CThrownShot::MoveTowardPlayer() {
 	vProd(&vector, &vector, this->wobble);
 	vSum(&this->segmentEnd, &this->movedPlace, &vector);
 	this->wobbleAngle += TickWhole(TickRest(this, 1), 0x36);
-	// the half wave's end takes a random number: on a frame
+	// take the random number on a frame only
 	if (this->wobbleAngle >= 0x8000 && g_frame) {
 		this->wobbleAngle = 0;
 		this->wobbleRoll_MAYBE += 0x6000 - (int)(g_fRng.get() * -16384.0f);
@@ -416,14 +372,11 @@ inline void CThrownShot::Nop0Arg() {
 }
 
 // Address: 0x000E73D0
-// Status: matching
-// Makes the object for the mission object (parent: the action 9).
 void __cdecl SpawnThrownShot(D3DVECTOR * position, D3DVECTOR * normal, int id) {
 	CActBase * parent = g_lpActMan->GetAction(eACTID_MISSION);
 	new CThrownShot(parent, (eACTID)-1, (eACTFLAG)0x104, position, normal, id);
 }
 
-// Slot 15: a body that the linker folded into 0x000B3DE0
 inline void CThrownShot::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }

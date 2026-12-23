@@ -1,19 +1,11 @@
-/* Port: the data files' formats as they are on the disc, and the loaders that build the game's own structures from them.
+/* The data files' layouts, and loaders that build the game's structures from them.
 
-The Xbox was 32-bit: the files hold structures with 4-byte offsets where the game wants pointers, and the game's loaders
-added the block's address to each offset in place and then read the file's bytes as C structures. With 8-byte pointers
-the C structure no longer has the file's layout. So each format has here
+The files have 4-byte offsets where the game has pointers. The Xbox relocated them in place, which can't work with
+8-byte pointers. Each format has a ...Disc structure with the file's layout (fixed-width members, offsets as UINT)
+and a WideLoad... function that builds the game's structure.
 
-  - its layout as it is in the file (a structure named ...Disc: fixed-width members only, offsets as UINT), and
-  - a loader (WideLoad...) that builds the game's own structure, with real pointers, from the bytes of the file.
-
-A built structure keeps the arrays of plain numbers (keys, vectors) where they are in the file's block, which stays loaded
-while the structure is used; it never changes the block. Whoever frees the block need not free what was built from it: the
-built structures are recorded with WideOwn, and the host frees them at the moment the block is freed (WideBlockFreed,
-called by every free of the host).
-
-One block per format; each block's loaders are in WideFiles.cpp under the same heading.
-*/
+Plain arrays (keys, vectors) are used straight from the file's block, which must stay loaded and is never changed.
+Built structures are recorded with WideOwn and freed with the block (WideBlockFreed). */
 
 #ifndef WIDEFILES_HPP
 #define WIDEFILES_HPP
@@ -21,18 +13,15 @@ One block per format; each block's loaders are in WideFiles.cpp under the same h
 #include <xtl.h>
 #include <stddef.h>
 
-// ---- animation (Motion, BoneKeys) --------------------------------------------------------------------------------
-
-// A motion file (what RelocateEntries relocated): the offsets are from the start of the file's motion
+// A motion file. Offsets are from the start of the motion.
 struct MotionDisc {
 	BYTE  channels; // 0x00, all channels in use
 	BYTE  bones;    // 0x01, the count of BoneKeysDisc at keys
 	WORD  frames;   // 0x02
-	UINT  keys;     // 0x04, offset of bones BoneKeysDisc
+	UINT  keys;     // 0x04, offset of the BoneKeysDisc array
 };
-// One bone: the channels that are present (eANIMCHANNEL bits) and the offsets of the three arrays of frames elements:
-// D3DVECTOR translation, three 16-bit angles rotation (a whole number of dwords), D3DVECTOR scale. Every offset is
-// relocated, an absent channel's too.
+// One bone: the channels present (eANIMCHANNEL bits) and the offsets of three arrays of `frames` elements:
+// translation (D3DVECTOR), rotation (three 16-bit angles, a whole number of dwords in all) and scale (D3DVECTOR)
 struct BoneKeysDisc {
 	UINT  channels;    // 0x00
 	UINT  translation; // 0x04
@@ -47,22 +36,20 @@ static_assert(offsetof(BoneKeysDisc, rotation) == 8, "BoneKeysDisc::rotation");
 static_assert(offsetof(BoneKeysDisc, scale) == 0xC, "BoneKeysDisc::scale");
 
 struct Motion;
-// The motion that the file's bytes make: its bone records are new, the arrays of keys are the file's
+// Builds a Motion with new bone records. The key arrays stay in the file.
 Motion * WideLoadMotion(const MotionDisc * disc);
-// The same from a copy of size bytes of the file's motion, made here: the result is one block with the copy, freed with
-// operator delete (the file's block is not needed once this returns)
+// Same, but from a copy of the file's motion in the same allocation, freed with operator delete. The file's block
+// isn't needed afterwards.
 Motion * WideLoadMotionCopy(const void * data, UINT size);
 
-// ---- camera motion (CameraAnim, CameraPath) ----------------------------------------------------------------------
-
-// A camera motion file (version 0x1C1 at +8; the offsets are from the start of the file's camera motion)
+// A camera motion file (version 0x1C1). Offsets are from its start.
 struct CameraDisc {
 	UINT  path;     // 0x00, offset of a CameraPathDisc
 	UINT  frames;   // 0x04, length
 	WORD  version;  // 0x08, 0x1C1: four values to a key
 	WORD  unused_0x0A;
 };
-// The four key arrays and their counts; positions and directions are CameraKeyVectorDisc, the other two CameraKeyValueDisc
+// The four key arrays and their counts
 struct CameraPathDisc {
 	UINT  position;       // 0x00, offset of positionCount CameraKeyVectorDisc
 	UINT  direction;      // 0x04, offset of directionCount CameraKeyVectorDisc
@@ -96,28 +83,23 @@ static_assert(sizeof(CameraKeyVectorDisc) == 0x10, "CameraKeyVectorDisc");
 static_assert(sizeof(CameraKeyValueDisc) == 8, "CameraKeyValueDisc");
 
 struct CameraAnim;
-// The camera motion that the file's bytes make, in one block: the path, and the position and direction keys with the z
-// negated (the file is not written). The value keys are the file's. NULL for any other version than 0x1C1.
+// Builds a camera motion in one block: the path, and the position and direction keys with z negated. The value keys
+// stay in the file. NULL if the version isn't 0x1C1.
 CameraAnim * WideLoadCamera(const CameraDisc * disc);
 
-// ---- the built structures' list ----------------------------------------------------------------------------------
-
-// Records that built (allocated with operator new) was built from the file block that holds inFile: it is deleted when
-// that block is freed. A structure of several allocations is recorded once for each.
+// Records that `built` (from operator new) is deleted when the file block containing inFile is freed. Call it for
+// each allocation.
 void WideOwn(const void * inFile, void * built);
-// Called by the host's every free of a block, [block, block + size) being what is freed (operator delete and the heap's
-// free, VirtualFree, HeapFree): deletes what was recorded for any address inside it, and forgets it. Almost every call
-// is answered without a lock or a search.
+// Deletes what was recorded for addresses in [block, block + size). The host calls this on every free. Most calls
+// return without a lock or a search.
 void WideBlockFreed(void * block, size_t size);
 
-// ---- BEGIN texture record (CTextureSlots.cpp) ----------------------------------------------
-// The record of a texture in the texture and .dat files: the key, three reserved words, the
-// description (a slot the game's data pointer takes, width, height, flags, levels), then the pixel
-// data at +0x20.
+// A texture in the texture and .dat files: the key, three reserved words, the description, then the pixel data at
+// 0x20
 struct TextureRecordDisc {
 	UINT  key;          // 0x00
 	UINT  reserved[3];  // 0x04
-	UINT  unusedData;   // 0x10, where the Xbox's description kept the address of the data
+	UINT  unusedData;   // 0x10, the data's address on the Xbox
 	WORD  width;        // 0x14
 	WORD  height;       // 0x16
 	UINT  flags;        // 0x18
@@ -130,35 +112,24 @@ static_assert(offsetof(TextureRecordDisc, width) == 0x14, "TextureRecordDisc wid
 static_assert(offsetof(TextureRecordDisc, height) == 0x16, "TextureRecordDisc height");
 static_assert(offsetof(TextureRecordDisc, flags) == 0x18, "TextureRecordDisc flags");
 static_assert(offsetof(TextureRecordDisc, levels) == 0x1C, "TextureRecordDisc levels");
-// ---- END texture record ---------------------------------------------------------------------
 
-// ---- BEGIN effect record (EffectModels.cpp) -------------------------------------------------
-// ptcl*.dat: a count, then for each record a word and the record. The record is 0x66C bytes in the
-// file, the first 0x658 of them data; the last 0x14 (texture key, model, sprites or mesh frames,
-// an unused word, the next record) are slots the game fills, whatever the file holds there.
+// ptcl*.dat: a count, then a word and a record for each. A record is 0x66C bytes, the first 0x658 of them data. The
+// game fills the last 0x14 (texture key, model, sprites or mesh frames, an unused word, the next record).
 static const UINT EFFECT_FILE_STRIDE = 0x66C;
 static const UINT EFFECT_FILE_DATA = 0x658;
-// ---- END effect record ----------------------------------------------------------------------
 
-// ---- BEGIN cache tables (CacheCarEndingFiles.cpp) -------------------------------------------
-// CacheNN.tbl and DmCacheNN.tbl: the count and the offset of a table of count offsets, each the
-// offset of a string, all from the start of the file.
+// CacheNN.tbl and DmCacheNN.tbl: the count and offset of a table of string offsets, all from the start of the file
 struct CacheTableDisc {
 	UINT count;   // 0x00
-	UINT paths;   // 0x04, the offset of the offsets
+	UINT paths;   // 0x04, offset of the table
 };
 static_assert(sizeof(CacheTableDisc) == 8, "CacheTableDisc");
 static_assert(offsetof(CacheTableDisc, paths) == 4, "CacheTableDisc paths");
-// ---- END cache tables -----------------------------------------------------------------------
 
-// ---- BEGIN model files (MotionFile.cpp RelocateModels; WideFiles.cpp ModelNodes) -------------
-// The models of a file: an array of nodes of 0x80 bytes (the table's count of them), the offsets
-// counted from the first node. A node tree is made of them (child and sibling are the offsets of
-// other nodes of the array), a node's header is a mesh description, its textures are materials
-// of 0x14 bytes (the node's textureCount of them; a part's texture is an index of them), its
-// parts (partCount of them) are 0x20 bytes each. The vertices, indices, materials and part
-// spheres are plain numbers that stay in the file's block; everything else is read when the
-// model is created (Progress::Create and the classes derived from it) and not kept.
+// A model file's nodes, 0x80 bytes each. Offsets are from the first node. child and sibling link the nodes into a
+// tree. A node has a mesh description, textureCount materials of 0x14 bytes and partCount parts of 0x20 bytes.
+// Vertices, indices, materials and part spheres are used from the file's block. The rest is only read when the model
+// is created (Progress::Create and derived classes).
 struct ModelNodeDisc {
 	UINT   model;             // 0x00, offset of a MeshDescriptionDisc, 0: none
 	UINT   textures;          // 0x04, offset of the materials, 0: none
@@ -186,7 +157,7 @@ static_assert(offsetof(ModelNodeDisc, textureCount) == 0x6C, "ModelNodeDisc text
 static_assert(offsetof(ModelNodeDisc, parts) == 0x70, "ModelNodeDisc parts");
 static_assert(offsetof(ModelNodeDisc, partCount) == 0x74, "ModelNodeDisc partCount");
 
-// A node's header: the vertices and indices are offsets from the first node.
+// A node's mesh description. Vertex and index offsets are from the first node.
 struct MeshDescriptionDisc {
 	UINT   vertices;       // 0x00, offset of vertexCount vertices of stride bytes
 	UINT   vertexCount;    // 0x04
@@ -201,13 +172,13 @@ static_assert(sizeof(MeshDescriptionDisc) == 0x20, "MeshDescriptionDisc");
 static_assert(offsetof(MeshDescriptionDisc, vertices) == 0x00, "MeshDescriptionDisc vertices");
 static_assert(offsetof(MeshDescriptionDisc, indices) == 0x10, "MeshDescriptionDisc indices");
 
-// A part of a node: the sphere is the offset of four floats, 0, 0xFFFFFFFF and 0xCDCDCDCD: none.
+// A part of a node. sphere is the offset of four floats, or 0, 0xFFFFFFFF or 0xCDCDCDCD for none.
 struct ModelPartDisc {
 	UINT   triangles;          // 0x00
 	UINT   firstIndex;         // 0x04
 	UINT   vertexStart;        // 0x08
 	UINT   partTextureIndex;   // 0x0C
-	int    texture;            // 0x10, the index of a material of the node's, -1: none
+	int    texture;            // 0x10, index into the node's materials, -1: none
 	UINT   unused14;           // 0x14
 	UINT   unused18;           // 0x18
 	UINT   sphere;             // 0x1C
@@ -216,11 +187,8 @@ static_assert(sizeof(ModelPartDisc) == 0x20, "ModelPartDisc");
 static_assert(offsetof(ModelPartDisc, texture) == 0x10, "ModelPartDisc texture");
 static_assert(offsetof(ModelPartDisc, sphere) == 0x1C, "ModelPartDisc sphere");
 
-// The nodes of a model file as the game's own records (real pointers), made from the file's
-// without changing it: table is the section whose count is the number of nodes, models their
-// first. What Progress::Create and the others read of them is made here; they are freed with
-// this object, after the model is created. The vertices, indices, materials and part spheres
-// point into the file's block.
+// A model file's nodes as the game's records. `table` is the section with the node count, `models` the first node.
+// Only needed until the model is created. Vertices, indices, materials and part spheres point into the file's block.
 struct ModelNodes {
 	struct ProgressNode * nodes;
 	ModelNodes(const void * table, const void * models);
@@ -229,17 +197,14 @@ private:
 	ModelNodes(const ModelNodes &);
 	ModelNodes & operator=(const ModelNodes &);
 };
-// ---- END model files ------------------------------------------------------------------------
 
-// ---- BEGIN stage file (StageBin.cpp; WideFiles.cpp StageBuilt) ------------------------------------
-// StgNN_.bin. A header of offsets from the start of the file, then three sections it names:
-//   collisions (offsets from the section's start), rails (from the rails' start; shared records),
-//   visuals (from the visuals' start). Offsets are 32-bit, the file's; the game's records are made from them.
+// StgNN_.bin: a header of offsets from the start of the file, then the collisions, rails and visuals. Offsets in a
+// section are from its start.
 struct StageHeaderDisc {
 	UINT collisions;          // 0x00, offset of the collisions
 	UINT unused04;            // 0x04
 	UINT rails;               // 0x08, offset of the rails
-	UINT railOffsetLimit;     // 0x0C, an offset below this in a rail record is one not yet relocated
+	UINT railOffsetLimit;     // 0x0C, the original relocates only offsets below this in rail records
 	UINT visuals;             // 0x10, offset of the visuals
 	UINT unused14;            // 0x14
 	UINT modelCount;          // 0x18
@@ -252,11 +217,9 @@ static_assert(offsetof(StageHeaderDisc, visuals) == 0x10, "StageHeaderDisc visua
 static_assert(offsetof(StageHeaderDisc, modelCount) == 0x18, "StageHeaderDisc modelCount");
 static_assert(offsetof(StageHeaderDisc, groupModelSets) == 0x1C, "StageHeaderDisc groupModelSets");
 
-// Collisions: the game's Collisions (a header of 0x20 bytes), then count sets (CollisionModelGroup),
-// each of groupCount models (CollisionModel). All offsets from the start of the collisions section.
-// A model's vertices (3 floats each, vertexCount of them) and triangles (CollisionTriangleDisc,
-// triangleCount of them) are plain numbers; a zero offset is no array. Sets may share an array only
-// when it is empty (groupCount 0).
+// Collisions: a header of 0x20 bytes, then count sets (CollisionModelGroup) of models (CollisionModel). A model's
+// vertices (3 floats each) and triangles (CollisionTriangleDisc) are plain arrays. An offset of 0 means no array.
+// Sets only share an array if it's empty.
 struct CollisionsDisc {
 	UINT sets;       // 0x00, offset of the sets, 0: none
 	UINT count;      // 0x04, number of sets
@@ -291,10 +254,9 @@ struct CollisionTriangleDisc {
 };
 static_assert(sizeof(CollisionTriangleDisc) == 8, "CollisionTriangleDisc");
 
-// Rails: a word, the offset of 0x400 lists (the 32x32 cells of the 128-unit grid), each the offset of an
-// array of count offsets of grind paths. Offsets from the start of the rails section. A path (0x24
-// bytes) is shared by every list whose cell it crosses; its nodes (0x18 bytes, nodeCount of them) are
-// plain numbers. The lists of cells with no path point at one shared empty array (count 0).
+// Rails: 0x400 lists, one per cell of a 32x32 grid of 128 units, each an array of offsets of grind paths. A path
+// (0x24 bytes, with nodes of 0x18) is shared by every list whose cell it crosses. Cells without paths share one empty
+// array.
 struct RailsDisc {
 	UINT lists;  // 0x00, offset of 0x400 RailListDisc
 };
@@ -319,11 +281,8 @@ struct GrindPathNodeDisc {
 };
 static_assert(sizeof(GrindPathNodeDisc) == 0x18, "GrindPathNodeDisc");
 
-// Visuals: the offset of count object groups and of count regions, and the count; offsets from the start of
-// the visuals section. A group is the offset of its objects (0x50 bytes each, plain numbers: the game
-// reads and never writes them) and their count. A region (0x154 bytes) has six offsets of arrays of
-// plain numbers, each with a count (the first of subs, visible, directionZones, colourZones,
-// colourZones2, lightZones are not guarded: an array of count 0 may have any offset).
+// Visuals: count object groups and count regions. A group is an array of objects (0x50 bytes each, read-only). A
+// region (0x154 bytes) has six arrays with counts. An array with a count of 0 can have any offset.
 struct VisualsDisc {
 	UINT groups;   // 0x00
 	UINT regions;  // 0x04
@@ -390,14 +349,12 @@ static_assert(offsetof(StageVisualDisc, lightZones) == 0x108, "StageVisualDisc l
 static_assert(offsetof(StageVisualDisc, missionValue) == 0x110, "StageVisualDisc missionValue");
 static_assert(offsetof(StageVisualDisc, pad114) == 0x114, "StageVisualDisc pad114");
 
-// The game's records of the stage file (a Collisions, the GrindPathGroup of every cell with the
-// GrindPath records they point to, a StageVisuals with its groups and regions), made from the
-// file's without changing it. The plain-number arrays (vertices, triangles, nodes, objects, sub-regions,
-// visible lists, zones) are the file's own, in the block that stays loaded for as long as this object
-// lives. A shared path is built once.
+// A stage file's records as the game's, built without changing the file. The plain arrays (vertices, triangles,
+// nodes, objects, sub-regions, visible lists, zones) stay in the file's block, which must outlive this. Shared paths
+// are built once.
 struct StageBuilt {
 	struct Collisions *     collisions;
-	struct GrindPathGroup * railLists;   // the cells; the address of this member is what the grind path list's header is
+	struct GrindPathGroup * railLists;   // the cells; the grind path list's header is this member's address
 	struct StageVisuals *   visuals;
 	StageBuilt(const void * file);
 	~StageBuilt();
@@ -406,6 +363,5 @@ private:
 	StageBuilt(const StageBuilt &);
 	StageBuilt & operator=(const StageBuilt &);
 };
-// ---- END stage file -------------------------------------------------------------------------
 
 #endif

@@ -1,19 +1,5 @@
-/* JSRF Decompilation: JSRF/Actor/ThrownObject.cpp
-Object 0x000C4CF0-0x000C582F: the thrown objects of the mission. The base class
-CThrownObject (vtable 0x001CDE60) and the four classes derived from it (vtables
-0x001CDEB0, 0x001CDF00, 0x001CDF50 and 0x001CDFA0), which draw a model with
-blending and, on a contact or at the end of their time, ask the effect
-manager (CEffectManager) for effects.
-
-Of the slots of the derived classes that the linker folded (identical bodies
-in several vtables), the surviving copy is in the class that the address lies
-in: 0x000C5270 (slot 0x48, all four classes) after the first
-constructor, 0x000C5380 (slot 0x44 of 0x1CDEB0 and 0x1CDF00) after the second,
-0x000C55F0 (slot 0x40 of 0x1CDEB0, 0x1CDF00 and 0x1CDFA0) after the fourth.
-The derived classes declare no destructor: the implicit one (0x000C5800, a
-jump to the base destructor) and its scalar deleting destructor (0x000C5810)
-are shared by the four vtables.
-*/
+/* Objects thrown by mission enemies: CThrownObject and its four kinds. They draw a blended model and start effects on
+a contact or when their time is up. */
 
 #include <string.h>
 #include "ThrownObject.hpp"
@@ -21,14 +7,10 @@ are shared by the four vtables.
 #include "../Files/FileManager.hpp" // PeopleRecord
 #include "../Core/TickRate.hpp"
 
-// The effect function of TouchTrigger (cdecl)
 void MakeMissionObject(CActBase * parent, D3DVECTOR * position, UINT kind);
 
 // Address: 0x000C4CF0
-// Status: matching
-// A thrown object at the position, going along the direction (normalized;
-// without direction it deletes itself). The heading of the direction is kept
-// as angles, and a cylinder collider is made.
+// Normalizes the direction and keeps its heading as angles. Deletes itself if there's no direction.
 CThrownObject::CThrownObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x1000);
@@ -55,14 +37,12 @@ CThrownObject::CThrownObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 }
 
 // Address: 0x000C4E50
-// Status: matching
 CThrownObject::~CThrownObject() {
 	if (this->cylinder != NULL) {
 		g_collisionManager.freeCollider(this->cylinder);
 	}
 }
 
-// Slots 12 and 15: bodies that the linker folded into other objects.
 inline void CThrownObject::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -71,7 +51,6 @@ inline void CThrownObject::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
-// Folded into 0x000C5380 (slot 0x44) and 0x000C5270 (slots 0x48).
 void CThrownKind0::OnHit() {
 	if (this->hit != 0) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -108,10 +87,8 @@ void CThrownKind1::DrawModel() {
 }
 
 // Address: 0x000C4EB0
-// Status: matching
-// Moves (slot 0x40), counts the frames down and, while the collisions are on,
-// queries the stage and the objects along the way and the cylinder collider
-// with the cylinder from the position to the destination.
+// Moves, counts the frames down and, while collisions are on, queries the stage, the objects and the cylinder along
+// the move
 void CThrownObject::Exec0Default() {
 	TICK_EVERY(this);
 	this->Advance();
@@ -131,7 +108,7 @@ void CThrownObject::Exec0Default() {
 		vAdd(&points[0], &points[1]);
 		cylinder = this->cylinder;
 		vDiff(&cylinder->parts->offset, &points[0], &cylinder->centre);
-		// the move since the last tick, in the frame units those it hits read it in
+		// per-frame move, which is what the objects it hits expect
 		vProd(&cylinder->parts->offset, &cylinder->parts->offset, 1.0f / g_step);
 		this->cylinder->centre = points[0];
 		this->cylinder->parts->from = this->destination;
@@ -146,10 +123,7 @@ void CThrownObject::Exec0Default() {
 }
 
 // Address: 0x000C5040
-// Status: matching
-// Looks for the contact of the movement from the position to the destination
-// when the queries found something; a contact stops the object at the point
-// and keeps the normal. Then the object is where it went.
+// Stops at the first contact on the way to the destination and keeps its normal
 void CThrownObject::Exec1Default() {
 	if (this->cylinderQuery.results != NULL) {
 		this->hit = 1;
@@ -174,9 +148,7 @@ void CThrownObject::Exec1Default() {
 }
 
 // Address: 0x000C5170
-// Status: matching
-// Draws at the position, turned to the heading of the direction and spun
-// (slot 0x48 draws the model); the Z sort value is the transformed origin.
+// Draws at the position, turned to the heading and spun. The sort depth is the transformed origin.
 void CThrownObject::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 12) {
@@ -192,8 +164,7 @@ void CThrownObject::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000C51D0
-// Status: matching
-// Thrown object 0x1CDEB0: the model 3 of the enemy file 0x12, effect 0x1D.
+// Model 3 of enemy file 0x12, effect 0x1D
 CThrownKind0::CThrownKind0(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))->models[3];
@@ -204,9 +175,6 @@ CThrownKind0::CThrownKind0(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 }
 
 // Address: 0x000C5270
-// Status: matching
-// Slot 0x48 of all four classes (the surviving copy of the identical bodies):
-// draws the model with the additive blend.
 inline void CThrownKind0::DrawModel() {
 	g_pMGameGLInterface->SetCullMode(0);
 	g_pMGameGLInterface->SetBlendFunc(0x302, 1);
@@ -216,8 +184,7 @@ inline void CThrownKind0::DrawModel() {
 }
 
 // Address: 0x000C52E0
-// Status: matching
-// Thrown object 0x1CDF00: the model 1 of the enemy file 0x12, effect 0x2D.
+// Model 1 of enemy file 0x12, effect 0x2D
 CThrownKind1::CThrownKind1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))->models[1];
@@ -228,8 +195,6 @@ CThrownKind1::CThrownKind1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 }
 
 // Address: 0x000C5380
-// Status: matching
-// Slot 0x44 of 0x1CDEB0 and 0x1CDF00 (the surviving copy).
 inline void CThrownKind1::OnHit() {
 	if (this->hit != 0) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -242,9 +207,7 @@ inline void CThrownKind1::OnHit() {
 }
 
 // Address: 0x000C53D0
-// Status: matching
-// Thrown object 0x1CDF50: the model 2 of the enemy file 0x12, 300 frames,
-// a thicker collider, effect 0x2A.
+// Model 2 of enemy file 0x12, 300 frames, a thicker collider, effect 0x2A
 CThrownKind2::CThrownKind2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))->models[2];
@@ -257,14 +220,12 @@ CThrownKind2::CThrownKind2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 }
 
 // Address: 0x000C5490
-// Status: matching
 inline void CThrownKind2::Advance() {
 	vAddProd(&this->destination, &this->direction, 3.7037036f * g_step);
 }
 
 // Address: 0x000C54B0
-// Status: matching
-// A contact makes the effect of MakeMissionObject and the sound 0x2B at the position.
+// Starts MakeMissionObject's effect and sound 0x2B
 inline void CThrownKind2::OnHit() {
 	if (this->hit != 0) {
 		MakeMissionObject(NULL, &this->position, 1);
@@ -275,9 +236,7 @@ inline void CThrownKind2::OnHit() {
 }
 
 // Address: 0x000C5500
-// Status: matching
-// Thrown object 0x1CDFA0: the model 1 of the enemy file 0x12, effects 0x28
-// at the position and 0x29 two lengths of the direction back.
+// Model 1 of enemy file 0x12, effect 0x28 at the position and 0x29 two direction lengths behind it
 CThrownKind3::CThrownKind3(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CThrownObject(lpParent, ActID, Flags, position, direction) {
 	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0))->models[1];
@@ -294,14 +253,11 @@ CThrownKind3::CThrownKind3(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 }
 
 // Address: 0x000C55F0
-// Status: matching
-// Slot 0x40 of 0x1CDEB0, 0x1CDF00 and 0x1CDFA0 (the surviving copy).
 inline void CThrownKind3::Advance() {
 	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
 }
 
 // Address: 0x000C5610
-// Status: matching
 inline void CThrownKind3::OnHit() {
 	if (this->hit != 0) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -315,7 +271,6 @@ inline void CThrownKind3::OnHit() {
 }
 
 // Address: 0x000C5670
-// Status: matching
 void __cdecl SpawnThrownObject(CActBase * parent, D3DVECTOR * position, D3DVECTOR * direction, UINT kind) {
 	if (parent == NULL) {
 		parent = g_lpActMan->GetAction(eACTID_MISSION);
@@ -336,7 +291,6 @@ void __cdecl SpawnThrownObject(CActBase * parent, D3DVECTOR * position, D3DVECTO
 	}
 }
 
-// Slots 0x40 folded into 0x000C55F0.
 inline void CThrownKind0::Advance() {
 	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
 }
@@ -344,25 +298,6 @@ inline void CThrownKind0::Advance() {
 inline void CThrownKind1::Advance() {
 	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
 }
-
-// Address: 0x000C57E0
-// Status: matching
-// CThrownObject::`scalar_deleting_destructor', generated with the vtable.
-
-// Address: 0x000C5800
-// Status: matching
-// Symbol: ??1CThrownKind0@@UAE@XZ
-// The implicit destructor of the four derived classes: a jump to ~CThrownObject.
-
-// Address: 0x000C5810
-// Status: matching
-// Symbol: ??_GCThrownKind3@@UAEPAXI@Z
-// The scalar deleting destructor of the four derived classes (one body for
-// their vtables). The copy
-// kept lies behind the destructor kept, so it is not the first class's:
-// each class's comes out ahead of its destructor. It calls
-// the implicit destructor 0x000C5800, which is only a jump to the destructor
-// 0x000C4E50 (the derived classes declare no destructor).
 
 // Address: 0x002161CC
 ColliderCylinderPart g_thrownCylinderParts[1] = {

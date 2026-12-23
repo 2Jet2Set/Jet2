@@ -1,16 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/PathEnemyMotion.cpp
-Object 0x000C7240-0x000CBCCF (this file holds the first part, up to
-0x000C941F): the class CPathEnemy (vtable 0x001CE1C8, 77 slots), an enemy
-of the mission that walks along the path and picks the player up. It derives
-from CActBase and from the path node CPathNode (vtable 0x001CE1B8) at
-offset 0x44; its second vtable 0x001CE1C0 (slots 0x000C6090, 0x000C9EB0) is
-the node's, stored over 0x001CE1B8 by the constructor.
-
-Slots 17 (0x000D47F0), 27 and 38 (0x000C7CD0), 32 and 36 (0x000C7DB0) are
-inline functions: the linker folded copies into one body. Slot 15 is folded
-into 0x000B3DE0 like the other classes. The class has no scalar deleting
-destructor of its own in this file: 0x000C87B0 is the compiler's.
-*/
+/* CPathEnemy's movement, collision and animation functions */
 
 #include <string.h>
 #include "CPathEnemy.hpp"
@@ -19,17 +7,10 @@ destructor of its own in this file: 0x000C87B0 is the compiler's.
 #include "../Core/TickRate.hpp"
 
 // Address: 0x002162F8
-// The animation that Counterpart_MAYBE switches to, by the index of the current one in the file
+// What Counterpart_MAYBE plays instead of each of the file's animations
 static int g_animationCounterparts[0x28] = { 0, 1, 32, 32, 32, 32, 32, 32, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 32, 1, 1, 1, 1, 32, 32, 32 };
 
 // Address: 0x000C9420
-// Status: matching
-// Each sphere-collider branch writes its mask and part types as constants (VC7
-// keeps the type in ecx and cross-jumps the three tails); the moving case shares
-// one call of addColliderSphereQuery after its if/else, the static case has its
-// own. The segment end points are struct copies with y adjusted afterwards. The
-// zero block is written twice because the original lays the early one out inline
-// and jumps back to it from the end.
 void CPathEnemy::UpdateCollisionQueries() {
 	UINT flags = this->flags;
 	if (flags & 0x100) {
@@ -128,7 +109,6 @@ void CPathEnemy::UpdateCollisionQueries() {
 }
 
 // Address: 0x000C9860
-// Status: matching
 void CPathEnemy::ResolveSweptSphere() {
 	if (this->queries[1].results.stageResultCnt > 0 || this->queries[1].results.objectResultCnt > 0) {
 		SegmentHits hits;
@@ -196,7 +176,6 @@ void CPathEnemy::ResolveSweptSphere() {
 }
 
 // Address: 0x000C9BB0
-// Status: matching
 void CPathEnemy::AddSweepQuery() {
 	this->sweepFrom = this->sweepTo;
 	PushMatrix();
@@ -220,9 +199,6 @@ void CPathEnemy::AddSweepQuery() {
 }
 
 // Address: 0x000C9CC0
-// Status: matching
-// The float result is the constant 0 that the original loads for the caller. The
-// height goes through a local: y + v, v + y and += all load verticalSpeed first.
 float CPathEnemy::MoveForward() {
 	if (this->flags & 0x200) {
 		this->speed = 0.0f;
@@ -243,7 +219,6 @@ float CPathEnemy::MoveForward() {
 }
 
 // Address: 0x000C9D70
-// Status: matching
 void CPathEnemy::FaceTarget() {
 	int * angles = &this->angles.x;
 	this->prevHeading = angles[1];
@@ -263,7 +238,6 @@ void CPathEnemy::FaceTarget() {
 }
 
 // Address: 0x000C9E40
-// Status: matching
 void CPathEnemy::ApproachSpeed(float targetSpeed) {
 	RouteWalkerParams * config = this->walker->params;
 	float accel = config->accelStep;
@@ -282,11 +256,6 @@ void CPathEnemy::ApproachSpeed(float targetSpeed) {
 }
 
 // Address: 0x000C9EB0
-// Status: matching
-// The test of the owner reads the member (so VC7 keeps the null test after the
-// dereference); the calls use a local, which keeps the owner in esi across them.
-// The offsets from the node (this is the node at 0x44 in the original) come out
-// the same as the plain method's.
 void CPathEnemy::RemoveFromPath() {
 	CFlockState_MAYBE * machine = (CFlockState_MAYBE *)this->walker->owner->flockState_MAYBE;
 	if (machine->current == this) {
@@ -302,8 +271,6 @@ void CPathEnemy::RemoveFromPath() {
 }
 
 // Address: 0x000C9F10
-// Status: matching
-// The randomized z stays on the FPU stack (a local) while x is computed.
 void CPathEnemy::AimAtWanderPoint() {
 	D3DVECTOR target = this->wanderCentre_MAYBE;
 	D3DVECTOR direction;
@@ -331,9 +298,6 @@ void CPathEnemy::AimAtWanderPoint() {
 }
 
 // Address: 0x000CA070
-// Status: matching
-// Defined `inline` (and kept out of line) so that VC7 compiles it after its
-// callers: otherwise Airborne assumes that ecx survives the call.
 void CPathEnemy::MarkGroundHit() {
 	UINT flags = this->flags;
 	if (!(flags & 4)) {
@@ -347,9 +311,7 @@ void CPathEnemy::MarkGroundHit() {
 }
 
 // Address: 0x000CA0A0
-// Status: matching
-// The second loop adds the first record of the objects every time: the original
-// does not advance its pointer.
+// Original bug, kept: the object loop adds the first hit's offset every time
 void CPathEnemy::PushOutOfSphere(CollisionQuery * query, D3DVECTOR4 * sphere) {
 	SegmentHits hits;
 	if (g_collisionManager.TraceSphere(&query->results, (D3DVECTOR *)sphere, sphere->w, &hits, 0xFFFF, -1)) {
@@ -370,14 +332,6 @@ void CPathEnemy::PushOutOfSphere(CollisionQuery * query, D3DVECTOR4 * sphere) {
 }
 
 // Address: 0x000CA1C0
-// Status: matching
-// Each arm copies its contact point before taking the normal, adds the offset
-// and stores the draw position (x before z) and the normal itself: VC7 merges
-// the identical tails after register allocation, and the split gives the
-// original's registers and the lea of the point (docs/compiler.md, identical
-// arms). With vAddProd in both arms VC7 computes sphere->w + 1.0f before the
-// test and keeps it on the x87 stack, as the original does. One tail after the
-// if steps the hit pointer to the point instead (add eax).
 void CPathEnemy::StopAtSweepContact(CollisionQuery * query, D3DVECTOR4 * sphere) {
 	SegmentHits hits;
 	void * hit;
@@ -408,7 +362,7 @@ void CPathEnemy::StopAtSweepContact(CollisionQuery * query, D3DVECTOR4 * sphere)
 	}
 }
 
-// The horizontal difference a - b (y cleared), as WalkPath writes it.
+// a - b in the XZ plane
 static inline void FlatDiff(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTOR * b) {
 	out->x = a->x - b->x;
 	out->y = 0.0f;
@@ -416,17 +370,8 @@ static inline void FlatDiff(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTO
 }
 
 // Address: 0x000CA2F0
-// Status: matching
-// Quality: stand-in (the heading and the arrive distance are stored through pointer locals, only as barriers for the order of the x87 code)
-// Stores that the original keeps ahead of the following x87 code go through
-// pointers, which VC7 does not move loads and stores across: the direction
-// differences (FlatDiff, so the clear of flag 0x40 comes before the loads),
-// arriveDistance (`range`) and angles.y (`heading`). Written directly, each was
-// scheduled one or two x87 instructions later.
-// Walks toward the origin of the path (0x60 of the node) and, near it, toward the
-// player. Returns the horizontal distance minus the speed. The mission's word at
-// 0x5C is read as a float (the speed near the player). One variable holds the sum
-// of squares and then the distance (they share a stack slot in the original).
+// Walks toward the origin of the path (0x60 of the node), or toward the player when close to it. Returns the
+// horizontal distance minus the speed.
 float CPathEnemy::WalkPath() {
 	this->flags &= ~0x40;
 	D3DVECTOR direction;
@@ -497,7 +442,6 @@ float CPathEnemy::WalkPath() {
 		if (this->turnSpeed > turn) {
 			this->turnSpeed = turn;
 		} else {
-			// the turn speed and the turn are whole angle units a frame: a tick takes its share, the rest is kept
 			this->turnSpeed = g_missionGeometry->MoveAngleTowards(this->turnSpeed, turn, TickWhole(TickRest(this, 1), (float)this->walker->params->turnAccel));
 			if (this->turnSpeed > this->walker->params->turnStep) {
 				this->turnSpeed = this->walker->params->turnStep;
@@ -521,10 +465,8 @@ float CPathEnemy::WalkPath() {
 }
 
 // Address: 0x000CA6B0
-// Status: matching
-// Places the three vectors at 0x108 on the ground (queries 3 to 5) or lets each
-// fall with its own speed at 0xF0, then sets the draw position and the angles
-// from the triangle they make.
+// Puts the three feet (0x108) on the ground from queries 3 to 5, or lets each fall at its own speed (0xF0). Then sets
+// the draw position and angles from their triangle.
 void CPathEnemy::PlaceFeet() {
 	void * hit;
 	D3DVECTOR axis;
@@ -578,10 +520,8 @@ void CPathEnemy::PlaceFeet() {
 }
 
 // Address: 0x000CA920
-// Status: matching
-// Moves the object to its draw position: on the three vectors (PlaceFeet) while
-// bit 0x2000000 is set, otherwise on the ground found by query 0, falling when there
-// is none.
+// Moves to the draw position: on the feet (PlaceFeet) while flag 0x2000000 is set, otherwise on the ground found by
+// query 0. Falls if there is none.
 void CPathEnemy::MoveToDrawPosition() {
 	this->lastPosition = this->position;
 	UINT flags = this->flags;
@@ -629,7 +569,7 @@ void CPathEnemy::MoveToDrawPosition() {
 		if (grounded) {
 			vDiff(&this->motion, &this->drawPosition, &this->position);
 			if (g_step != 1.0f) {
-				// the move of a frame at this rate: the states read it as a speed
+				// per-frame move, the states read it as a speed
 				vProd(&this->motion, &this->motion, 1.0f / g_step);
 			}
 			flags = this->flags;
@@ -665,7 +605,6 @@ void CPathEnemy::MoveToDrawPosition() {
 }
 
 // Address: 0x000CAC10
-// Status: matching
 void CPathEnemy::UpdateAnimation() {
 	if (this->flags & 0x100) {
 		return;
@@ -703,7 +642,6 @@ void CPathEnemy::UpdateAnimation() {
 }
 
 // Address: 0x000CAD70
-// Status: matching
 void CPathEnemy::Stand_MAYBE() {
 	Motion * limit;
 	if (!(this->flags & 0x8000000) || (limit = this->file->entries[9]) == NULL) {
@@ -742,9 +680,6 @@ void CPathEnemy::Stand_MAYBE() {
 }
 
 // Address: 0x000CAED0
-// Status: matching
-// The scale of the last call is computed from blendWeight just stored (one load of
-// nearness, stored with fst), which lets VC7 merge the tails of the two calls.
 void CPathEnemy::Walk_MAYBE() {
 	float closeness;
 	Motion * limit;
@@ -772,7 +707,7 @@ void CPathEnemy::Walk_MAYBE() {
 		return;
 	}
 	if (g_step != 1.0f) {
-		closeness = closeness / (g_step * g_step);   // the square of a frame's move
+		closeness = closeness / (g_step * g_step);   // per-frame move, squared
 	}
 	if (this->blendLeft > 0.0f) {
 		this->blendLeft = this->blendLeft - 0.2f * g_step;
@@ -804,7 +739,6 @@ void CPathEnemy::Walk_MAYBE() {
 }
 
 // Address: 0x000CB130
-// Status: matching
 void CPathEnemy::Hop_MAYBE() {
 	float ratio = (float)this->animation->frames / (float)this->walker->params->hopFrames;
 	if (this->animationPhase == 0) {
@@ -817,7 +751,6 @@ void CPathEnemy::Hop_MAYBE() {
 }
 
 // Address: 0x000CB1A0
-// Status: matching
 void CPathEnemy::PlayOnce19() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[19];
@@ -831,7 +764,6 @@ void CPathEnemy::PlayOnce19() {
 }
 
 // Address: 0x000CB200
-// Status: matching
 void CPathEnemy::PlayLoop21() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[21];
@@ -843,7 +775,6 @@ void CPathEnemy::PlayLoop21() {
 }
 
 // Address: 0x000CB250
-// Status: matching
 void CPathEnemy::PlayOnce20() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[20];
@@ -855,7 +786,6 @@ void CPathEnemy::PlayOnce20() {
 }
 
 // Address: 0x000CB2A0
-// Status: matching
 void CPathEnemy::LookAround_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[15];
@@ -876,7 +806,6 @@ void CPathEnemy::LookAround_MAYBE() {
 }
 
 // Address: 0x000CB360
-// Status: matching
 void CPathEnemy::PlayOnce2() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[2];
@@ -888,7 +817,6 @@ void CPathEnemy::PlayOnce2() {
 }
 
 // Address: 0x000CB3B0
-// Status: matching
 void CPathEnemy::PlayOnce27() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[27];
@@ -902,7 +830,6 @@ void CPathEnemy::PlayOnce27() {
 }
 
 // Address: 0x000CB410
-// Status: matching
 void CPathEnemy::PlayOnce28() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[28];
@@ -916,7 +843,6 @@ void CPathEnemy::PlayOnce28() {
 }
 
 // Address: 0x000CB470
-// Status: matching
 void CPathEnemy::PlayOnce29() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[29];
@@ -930,7 +856,6 @@ void CPathEnemy::PlayOnce29() {
 }
 
 // Address: 0x000CB4D0
-// Status: matching
 void CPathEnemy::PlayOnce7() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[7];
@@ -944,7 +869,6 @@ void CPathEnemy::PlayOnce7() {
 }
 
 // Address: 0x000CB530
-// Status: matching
 void CPathEnemy::PlayOnce22() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[22];
@@ -958,7 +882,6 @@ void CPathEnemy::PlayOnce22() {
 }
 
 // Address: 0x000CB590
-// Status: matching
 void CPathEnemy::PlayOnce23() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[23];
@@ -972,7 +895,6 @@ void CPathEnemy::PlayOnce23() {
 }
 
 // Address: 0x000CB5F0
-// Status: matching
 void CPathEnemy::PlayOnce24() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[24];
@@ -986,7 +908,6 @@ void CPathEnemy::PlayOnce24() {
 }
 
 // Address: 0x000CB650
-// Status: matching
 void CPathEnemy::PlayOnce6() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[6];
@@ -1000,7 +921,6 @@ void CPathEnemy::PlayOnce6() {
 }
 
 // Address: 0x000CB6B0
-// Status: matching
 void CPathEnemy::PlayOnce33() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[33];
@@ -1014,7 +934,6 @@ void CPathEnemy::PlayOnce33() {
 }
 
 // Address: 0x000CB720
-// Status: matching
 void CPathEnemy::PlayOnce34() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[34];
@@ -1028,7 +947,6 @@ void CPathEnemy::PlayOnce34() {
 }
 
 // Address: 0x000CB790
-// Status: matching
 void CPathEnemy::PlayOnce35() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[35];
@@ -1042,7 +960,6 @@ void CPathEnemy::PlayOnce35() {
 }
 
 // Address: 0x000CB800
-// Status: matching
 void CPathEnemy::PlayOnce36() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[36];
@@ -1056,7 +973,6 @@ void CPathEnemy::PlayOnce36() {
 }
 
 // Address: 0x000CB870
-// Status: matching
 void CPathEnemy::GrabPlayer_MAYBE() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
@@ -1080,7 +996,6 @@ void CPathEnemy::GrabPlayer_MAYBE() {
 }
 
 // Address: 0x000CB950
-// Status: matching
 void CPathEnemy::HoldPlayer_MAYBE() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
@@ -1096,7 +1011,6 @@ void CPathEnemy::HoldPlayer_MAYBE() {
 }
 
 // Address: 0x000CB9C0
-// Status: matching
 void CPathEnemy::PlayOnce29FromFrame11() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[29];
@@ -1111,7 +1025,6 @@ void CPathEnemy::PlayOnce29FromFrame11() {
 }
 
 // Address: 0x000CBA30
-// Status: matching
 void CPathEnemy::PlayOnce22Again() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[22];
@@ -1126,7 +1039,6 @@ void CPathEnemy::PlayOnce22Again() {
 }
 
 // Address: 0x000CBAA0
-// Status: matching
 void CPathEnemy::Counterpart_MAYBE() {
 	if (this->animationPhase == 0) {
 		UINT i = 0;
@@ -1149,7 +1061,6 @@ void CPathEnemy::Counterpart_MAYBE() {
 }
 
 // Address: 0x000CBB30
-// Status: matching
 void CPathEnemy::HoldLastFrame() {
 	if (this->animationPhase == 0) {
 		int last = this->animation->frames;
@@ -1159,7 +1070,6 @@ void CPathEnemy::HoldLastFrame() {
 }
 
 // Address: 0x000CBB70
-// Status: matching
 void CPathEnemy::Drop_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[12];
@@ -1174,7 +1084,6 @@ void CPathEnemy::Drop_MAYBE() {
 }
 
 // Address: 0x000CBBD0
-// Status: matching
 void CPathEnemy::PlayOnce13() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[13];
@@ -1186,7 +1095,6 @@ void CPathEnemy::PlayOnce13() {
 }
 
 // Address: 0x000CBC20
-// Status: matching
 void CPathEnemy::Bounce_MAYBE() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[10];
@@ -1201,7 +1109,6 @@ void CPathEnemy::Bounce_MAYBE() {
 }
 
 // Address: 0x000CBC80
-// Status: matching
 void CPathEnemy::PlayOnce11() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[11];
@@ -1211,7 +1118,3 @@ void CPathEnemy::PlayOnce11() {
 	}
 	addModOrClamp(this->animation, &this->frame, 0.5f * g_step, TRUE);
 }
-
-// 0x000C87B0 is the scalar deleting destructor of CPathEnemy (slot 0): it
-// calls the destructor 0x000C7240 and deletes the object when bit 0 of its
-// argument is set.

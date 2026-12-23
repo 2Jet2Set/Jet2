@@ -1,5 +1,5 @@
-// Snow (snow.h). The stage from above is a map made once: its heights and how deep the snow lies. What is skated through
-// it is drawn as it happens into a field about the camera, which repeats every FIELD units.
+// Snow (snow.h). A top-down map of the stage, made once, holds its heights and snow depth. Trails are drawn into a
+// field around the camera that repeats every FIELD units.
 #include <windows.h>
 #include <math.h>
 #include <string.h>
@@ -17,9 +17,9 @@ void HostReadOptions();   // window.cpp
 
 constexpr int MAP = 2048, FIELD_TEXELS = 2048, TILES = 16;
 constexpr float FIELD = 512, TILE = FIELD / TILES;
-constexpr float DEPTH = 3.0f;     // of the snow, in units (a skater is 17 tall)
-constexpr float FILL = 100;       // seconds in which a trail fills to a third
-constexpr float SLACK = 8;        // the map's heights are the collision's, not what is drawn
+constexpr float DEPTH = 3.0f;     // snow depth in units (a skater is 17 tall)
+constexpr float FILL = 100;       // seconds for a trail to fill in by a third
+constexpr float SLACK = 8;        // collision heights differ from what is drawn
 
 static bool On() { HostReadOptions(); return g_options.snow; }
 extern "C" int HostSnow(void) { return On(); }
@@ -32,15 +32,16 @@ static float Random() {
 	return (s >> 8) / 16777216.0f;
 }
 
-// ---- the stage from above -----------------------------------------------------------------------------------------
+// The map
 
 struct Map {
 	uint64_t stage;
-	float x, z, scale, low = 0, range = 1;   // scale: texels a unit
-	std::vector<float> height, lowest;       // lowest: about there
-	std::vector<uint8_t> pixels;             // B: how deep, G R: the height, A: how near a drop is; right of it G R: the lowest about
+	float x, z, scale, low = 0, range = 1;   // scale: texels per unit
+	std::vector<float> height, lowest;       // lowest: lowest height nearby
+	std::vector<uint8_t> pixels;             // B: snow depth, GR: height, A: distance to a drop. The right half has lowest
+											 // in GR.
 };
-static std::vector<float> s_corners;     // of the stage's triangles, nine floats each
+static std::vector<float> s_corners;     // the stage's triangles, nine floats each
 static uint64_t s_stage, s_mapStage;
 static Map * s_map;
 static std::atomic<Map *> s_made;
@@ -76,7 +77,7 @@ static void Raise(Map & m, const float * v) {
 	}
 }
 
-// Along the rows, then down the columns
+// Runs line over every row, then every column
 template <class F> static void Lines(std::vector<float> & values, F && line) {
 	std::vector<float> from(MAP);
 	for (int way = 0; way < 2; way++) for (int j = 0; j < MAP; j++) {
@@ -106,7 +107,8 @@ static Map * MakeMap(const std::vector<float> & corners) {
 	m->pixels.resize((size_t)MAP * MAP * 8);
 	const int reach = std::clamp((int)lroundf(7 * m->scale), 2, 5);
 	std::vector<uint8_t> edge((size_t)MAP * MAP);
-	std::vector<float> away((size_t)MAP * MAP, 1e6f), & lowest = m->lowest = h;   // away: from a drop, in texels, squared
+	std::vector<float> away((size_t)MAP * MAP, 1e6f), & lowest = m->lowest = h;   // away: squared distance to a drop, in
+																				  // texels
 	for (int z = 1; z < MAP - 1; z++) for (int x = 1; x < MAP - 1; x++) {
 		size_t i = (size_t)z * MAP + x;
 		for (int j : { 1, MAP }) {
@@ -124,7 +126,7 @@ static Map * MakeMap(const std::vector<float> & corners) {
 	Lines(lowest, [&](const float * v, int i, int) { return *std::min_element(v + std::max(i - about, 0), v + std::min(i + about + 1, MAP)); });
 	for (int z = 0; z < MAP; z++) for (int x = 0; x < MAP; x++) {
 		size_t i = (size_t)z * MAP + x;
-		// thin at a drop, heaped at the foot of a wall
+		// thin near a drop, piled up against walls
 		float deep = 0.62f;
 		if (h[i] > NONE && x >= 6 && z >= 6 && x < MAP - 6 && z < MAP - 6) {
 			bool steps = false;
@@ -175,7 +177,7 @@ extern "C" void HostSnowStageDone(void) {
 	s_corners = {};
 }
 
-// What is under the sky at a place
+// Height of the ground under open sky
 static float Ground(float x, float z) {
 	if (!s_map) return -1e6f;
 	float u = std::clamp((x - s_map->x) * s_map->scale - 0.5f, 0.0f, MAP - 2.0f), v = std::clamp((z - s_map->z) * s_map->scale - 0.5f, 0.0f, MAP - 2.0f);
@@ -184,7 +186,7 @@ static float Ground(float x, float z) {
 	return Mix(Mix(h[0], h[1], u - i), Mix(h[MAP], h[MAP + 1], u - i), v - j);
 }
 
-// What is under a foot: that, or under a roof's edge the ground beside it
+// Height under a foot. Under a roof's edge, uses the ground next to it.
 static float Floor(const float * at) {
 	float ground = Ground(at[0], at[2]);
 	if (!s_map || at[1] > ground - SLACK) return ground;
@@ -192,7 +194,7 @@ static float Floor(const float * at) {
 	return s_map->lowest[(size_t)j * MAP + i];
 }
 
-// ---- who goes through it ------------------------------------------------------------------------------------------
+// Trails
 
 struct Track { float a[2], b[2], deepA, deepB, width; double time; };
 struct Walker {
@@ -201,13 +203,13 @@ struct Walker {
 	unsigned seen;
 };
 struct Puff { float at[3], speed[3], size, grows, age, life, alpha, drop, drag; };
-static std::vector<Track> s_tracks;      // the last TRACKS, a ring
+static std::vector<Track> s_tracks;      // ring buffer of the last TRACKS
 static size_t s_track;
 constexpr size_t TRACKS = 65536, PUFFS = 5000;
-static std::vector<Track> s_fresh;       // to be drawn into the field
+static std::vector<Track> s_fresh;       // not drawn into the field yet
 static std::unordered_map<int, Walker> s_walkers;
 static std::vector<Puff> s_puffs;
-static double s_time;                    // of play, in seconds
+static double s_time;                    // play time in seconds
 static float s_tick = 1 / 60.0f;
 static unsigned s_ticks;
 
@@ -223,7 +225,7 @@ static void Puffed(const float * at, float x, float y, float z, float size, floa
 	s_puffs.push_back({ { at[0], at[1], at[2] }, { x, y, z }, size, size * grows, 0, life, alpha, drop, drag });
 }
 
-// What an edge set across the way throws up, as a skier's who stops: grains the way it was going, in a fan, and powder about them
+// Snow thrown up by a skid: a fan of grains in the direction of travel, with powder around it
 static void Sprayed(const float * at, float ground, float vx, float vz, float speed, float many) {
 	static float owed;
 	for (owed += many; owed > 1; owed--) {
@@ -242,7 +244,7 @@ static void Tracked(const Track & t) {
 	s_fresh.push_back(t);
 }
 
-// A foot, a wheel or a body at a place this tick; hard: braking, or a fall, 0 to 1
+// A foot, wheel or body touching the snow this tick. hard: 0 to 1, for braking or a fall.
 extern "C" void HostSnowStep(int who, const float * at, float width, float hard) {
 	if (!s_map) return;
 	Walker & w = s_walkers[who];
@@ -264,7 +266,7 @@ extern "C" void HostSnowStep(int who, const float * at, float width, float hard)
 	}
 	if (!known || !w.in) {
 		if (known && w.airborne > 0.25f && above > -SLACK) {
-			// landed: a hollow and a burst
+			// landing leaves a hollow and a burst
 			float hit = std::clamp(w.falling / 120, 0.2f, 1.0f);
 			Tracked({ { at[0], at[2] }, { at[0] + dx * 2, at[2] + dz * 2 }, deep, deep * 0.6f, width * (1.5f + 1.2f * hit), s_time });
 			for (int n = (int)(34 * hit); n > 0; n--) {
@@ -286,7 +288,7 @@ extern "C" void HostSnowStep(int who, const float * at, float width, float hard)
 		w.from[0] = at[0], w.from[1] = at[2];
 		w.fromDeep = deep;
 	}
-	// what it throws up: a fan behind and to the sides, more the faster and the harder
+	// spray behind and to the sides, more at higher speed or when braking
 	static float owed;
 	if (hard > 0 && speed > 6) Sprayed(at, ground, dx / s_tick, dz / s_tick, speed, s_tick * deep * hard * std::min(1200 + speed * 45, 4500.0f));
 	owed += s_tick * deep * width * std::max(speed - 12, 0.0f) * 0.55f;
@@ -299,16 +301,16 @@ extern "C" void HostSnowStep(int who, const float * at, float width, float hard)
 	}
 }
 
-// Whether it goes through the snow now
+// Whether it is in the snow now
 extern "C" int HostSnowIn(int who) {
 	auto w = s_walkers.find(who);
 	return w != s_walkers.end() && w->second.in && s_ticks - w->second.seen < 8;
 }
 
-// The ground there; far below if it isn't known
+// Ground height, or far below if unknown
 extern "C" float HostSnowGround(float x, float z) { return Ground(x, z); }
 
-// Someone on foot: a print at every step, left and right in turn
+// Footprints for someone walking, left and right in turn
 extern "C" void HostSnowWalk(int who, const float * at) {
 	constexpr float STEP = 5.5f;
 	if (!s_map) return;
@@ -338,10 +340,10 @@ static void MovePuffs(float dt) {
 	}
 }
 
-// ---- the view and the light ---------------------------------------------------------------------------------------
+// View and light
 
 static float s_view[16], s_eye[3], s_sun[3] = { 0.4f, 0.8f, 0.45f }, s_light[3] = { 1, 1, 1 }, s_ambient[3] = { 0.5f, 0.5f, 0.5f };
-static float s_back[3][3];       // the view's turn undone
+static float s_back[3][3];       // inverse rotation of the view
 static bool s_viewed;
 static unsigned s_viewSerial;
 
@@ -362,7 +364,7 @@ extern "C" void HostSnowView(const float * view) {
 	s_viewSerial++;
 }
 
-// The light where the camera is: which way it goes, its colour and what is about it
+// The light at the camera: direction, colour and ambient
 extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned ambient) {
 	float length = sqrtf(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
 	float ease = std::min(s_tick * 2, 1.0f);
@@ -373,12 +375,12 @@ extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned
 	}
 }
 
-// ---- the field ----------------------------------------------------------------------------------------------------
+// The field
 
 static gpu::Texture * s_field;
-static int s_tile[TILES][TILES][2];      // the tile of the world each part of the field holds
-static double s_epoch;                   // the field's values are as of then
-constexpr int CELLS = 32;                // across the field, each with a bit: a trail is in it
+static int s_tile[TILES][TILES][2];      // which world tile each part of the field holds
+static double s_epoch;                   // time the field's values are relative to
+constexpr int CELLS = 32;                // cells across the field, one bit each if it has a trail
 static uint32_t s_trailed[CELLS];
 
 static const char STAMP_VS[] = R"(
@@ -407,12 +409,12 @@ float Noise(float2 p, float2 around) {
 	return lerp(lerp(Hash(a), Hash(float2(b.x, a.y)), f.x), lerp(Hash(float2(a.x, b.y)), Hash(b), f.x), f.y);
 }
 )";
-// a trail: a hollow with ragged sides, and what was pushed out of it along both
+// a trail: a ragged hollow with ridges on both sides
 static const char STAMP_PS[] = R"(
 float4 main(V2P i) : SV_Target {
 	float2 along = i.line_.zw - i.line_.xy, from = i.at - i.line_.xy;
 	float reach = dot(from, along) / max(dot(along, along), 1e-4), t = saturate(reach);
-	float past = abs(reach - t) * length(along) / i.deep.z;   // the ends: no rim
+	float past = abs(reach - t) * length(along) / i.deep.z;   // no ridge at the ends
 	float rough = Noise(i.at * 0.6, 65536) * 0.6 + Noise(i.at * 1.7, 65536) * 0.4;
 	float d = length(from - along * t) / i.deep.z + (rough - 0.5) * 0.3;
 	float deep = lerp(i.deep.x, i.deep.y, t);
@@ -422,7 +424,7 @@ float4 main(V2P i) : SV_Target {
 }
 )";
 static const char CLEAR_PS[] = "float4 main(V2P i) : SV_Target { return 0; }\n";
-// the slopes of the snow no one went through, for ever: wind ripples, and lumps of every size
+// slopes of untouched snow: wind ripples and lumps
 static const char LIE_PS[] = R"(
 float High(float2 p) {
 	float h = 0;
@@ -443,7 +445,7 @@ float4 main(V2P i) : SV_Target {
 static std::vector<float> s_quads;
 static std::vector<uint32_t> s_indices;
 
-// A part of the world, which is within one repeat of the field
+// Draws part of the world, no larger than one repeat of the field
 static void Quad(float x0, float z0, float x1, float z1, const float line[4], const float deep[4]) {
 	float ox = floorf((x0 + 0.01f) / FIELD) * FIELD, oz = floorf((z0 + 0.01f) / FIELD) * FIELD;
 	for (int k = 0; k < 4; k++) {
@@ -459,7 +461,7 @@ static void Stamp(const Track & t, float x0, float z0, float x1, float z1) {
 	z0 = std::max(z0, std::min(t.a[1], t.b[1]) - reach), z1 = std::min(z1, std::max(t.a[1], t.b[1]) + reach);
 	if (x0 >= x1 || z0 >= z1) return;
 	float line[4] = { t.a[0], t.a[1], t.b[0], t.b[1] }, deep[4] = { t.deepA, t.deepB, t.width, (float)exp((t.time - s_epoch) / FILL) };
-	// cut where the field repeats
+	// split where the field repeats
 	float mx = (floorf(x0 / FIELD) + 1) * FIELD, mz = (floorf(z0 / FIELD) + 1) * FIELD;
 	for (int i = 0; i < 4; i++) {
 		float a = i & 1 ? mx : x0, b = i & 1 ? x1 : std::min(x1, mx), c = i & 2 ? mz : z0, d = i & 2 ? z1 : std::min(z1, mz);
@@ -554,7 +556,7 @@ static void MoveField() {
 	}
 	for (const Track & t : s_fresh) Stamp(t, left, top, left + FIELD, top + FIELD);
 	s_fresh.clear();
-	for (auto & [who, w] : s_walkers)   // the part each is on
+	for (auto & [who, w] : s_walkers)   // the cell each one is in
 		if (w.in && s_ticks - w.seen < 8)
 			Stamp({ { w.from[0], w.from[1] }, { w.last[0], w.last[2] }, w.fromDeep, w.deep, w.width, s_time }, left, top, left + FIELD, top + FIELD);
 	Send(s_stamp, 3, true);
@@ -632,7 +634,7 @@ const float * SnowConstants(const SnowScreen & s) {
 	if (serial == s_viewSerial && of == s) return v[0];
 	of = s;
 	serial = s_viewSerial;
-	// a pixel's place in the picture over w is kx x + c, and its place in the world that turned back
+	// pixel to view space (kx x + c), then rotated into the world
 	float kx = 2 * s.target[0] / (s.host[0] * s.wide * s.viewport[2]), ky = -2 * s.target[1] / (s.host[1] * s.viewport[3]);
 	float cx = (((-1 - s.shift) / s.wide + 1) * s.target[0] / 2 - s.viewport[0] - s.viewport[2] / 2) * 2 / s.viewport[2];
 	float cy = (s.viewport[1] + s.viewport[3] / 2) * 2 / s.viewport[3];
@@ -652,16 +654,16 @@ const float * SnowConstants(const SnowScreen & s) {
 	float length = sqrtf(s_sun[0] * s_sun[0] + s_sun[1] * s_sun[1] + s_sun[2] * s_sun[2]);
 	for (int i = 0; i < 3; i++) v[7][i] = s_sun[i] / std::max(length, 0.01f);
 	Haze(v[8]);
-	v[7][3] = Smooth(0.2f, 0.7f, v[8][1]);   // by day or by night
+	v[7][3] = Smooth(0.2f, 0.7f, v[8][1]);   // day or night
 	v[8][3] = 1 / 1700.0f;
 	memcpy(v[9], s_trailed, sizeof s_trailed);
 	return v[0];
 }
 
-// ---- the shaders --------------------------------------------------------------------------------------------------
+// Shaders
 
 const char * const SNOW_CONSTANTS_SOURCE =
-	"\tfloat4 snowX, snowY, snowZ;   // of the world a pixel across, down and at 0, all times w; w: the depth far away, the time, how much a trail has filled\n"
+	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: far depth, time, how far trails have filled\n"
 	"\tfloat4 snowEye, snowMap, snowHeight, snowField, snowSun, snowHaze, snowTrailed[8];\n";
 
 const char * const SNOW_FUNCTIONS_SOURCE = R"(
@@ -674,7 +676,7 @@ uint SnowTrailed(float2 at) {
 	uint2 c = (uint2)(int2)floor(at / 16) & 31;
 	return asuint(snowTrailed[c.y >> 2][c.y & 3]) >> c.x & 1;
 }
-// how high the snow stands, of so much
+// snow height for a given depth
 float SnowLie(float2 at, float whole, float trails) {
 	float4 f = SnowField(at) * snowZ.w * trails;
 	float hollow = saturate(f.r);
@@ -691,7 +693,7 @@ std::string SnowStartSource(uint32_t word) {
 	if (word == SNOW_SHADE) return {};
 	std::string s = R"(
 	float3 snowView = i.pos.x * snowX.xyz + i.pos.y * snowY.xyz + snowZ.xyz, snowP = snowEye.xyz + i.pos.w * snowView;
-	float snowOne = rsqrt(dot(snowView, snowView)), snowFar = i.pos.w / snowOne;   // (one over the line of sight's length)
+	float snowOne = rsqrt(dot(snowView, snowView)), snowFar = i.pos.w / snowOne;   // 1 / length of the view ray
 )";
 	if (word & SNOW_RAISE) s += "\tdepth = i.pos.z;\n";
 	if (!(word & (SNOW_COVER | SNOW_RAISE))) return s;
@@ -705,14 +707,14 @@ std::string SnowStartSource(uint32_t word) {
 	[branch] if (snowN.y > SNOW_LEAST || (abs(snowOver) < 6 && snowN.y > -0.3)) {
 		float2 snowBig = SnowField(snowP.xz * 0.11).ba;
 		float snowPatch = snowBig.x + snowBig.y, snowOpen = 1, snowSide = 0;
-		// under a roof the wind takes it in from where that ends
+		// wind blows some in under a roof's edge
 		[branch] if (snowOver < -8) {
 			snowSide = 2048;
 			snowOver = snowOut.y - SnowHigh(SnowMap(snowOut.xz, snowSide));
 			snowOpen = snowOver > -8 ? smoothstep(0.42, 0.62, snowLies.a + snowPatch * 0.5) : 0;
 		}
 		snowCover = SNOW_LIES * snowOpen;
-		// against the foot of a wall
+		// piled against a wall
 		float snowBank = snowEye.w * snowLies.b * 1.1 + 0.6 + snowPatch * 1.5;
 		snowBank = smoothstep(0, 1, snowBank - snowOver) * smoothstep(-5, -3.5, snowOver) * smoothstep(-0.3, -0.1, snowN.y) * step(snowLies.a, 0.95) * snowOpen;
 		snowCover = max(snowCover, snowBank);
@@ -729,15 +731,15 @@ std::string SnowStartSource(uint32_t word) {
 	if (word & SNOW_RAISE) s += R"(
 			float snowLift = snowWhole * saturate((snowField.w - snowFar) / 70);
 			[branch] if (snowLift > 0.02 && snowN.y > 0.6 && abs(snowOver) < 4) {
-				// from over the snow down the line of sight to where it is met
+				// march down the view ray to the snow's surface
 				float3 along = snowView * snowOne;
 				float rise = max(-dot(along, snowN) / snowN.y, 0.02), back = min(snowLift * 1.4 / rise, 50);
-				// no further than the ground goes on as it is here: a step's ends with the step
+				// stop where the ground height changes, like the edge of a step
 				for (int n = 0; n < 5 && abs(SnowHigh(SnowMap(snowP.xz - along.xz * back, snowSide)) + snowOver - snowP.y - dot(snowN.xz, along.xz) * back / snowN.y) > 0.9; n++) back *= 0.5;
 				float low = min(snowLift / rise, back);
 				[branch] if (snowTrod && (SnowTrailed(snowP.xz) | SnowTrailed(snowP.xz - along.xz * back * 0.5) | SnowTrailed(snowP.xz - along.xz * back))) {
 					int steps = clamp((int)(back * 1.6), 4, 14);
-					float stride = back / steps, high = back;   // the snow is met between the two
+					float stride = back / steps, high = back;   // the surface is between these two
 					low = 0;
 					for (int k = 0; k <= steps; k++) {
 						if (rise * back < SnowLie(snowP.xz - along.xz * back, snowLift, snowTrails)) {
@@ -787,24 +789,24 @@ std::string SnowTexelSource(uint32_t word) {
 std::string SnowEndSource(uint32_t word) {
 	if (word == SNOW_SHADE) return "\tresult.rgb = lerp(1, float3(0.70, 0.79, 0.92), saturate(result.a * 2));\n";
 	std::string s;
-	// the day is dull, and what lies about lights the shadows
+	// makes daylight duller and darkens the area around lights
 	if (word & SNOW_HAZE && !(word & (SNOW_TIMES | SNOW_ADDED)))
 		s += "\tresult.rgb = lerp(dot(result.rgb, float3(0.3, 0.59, 0.11)) * float3(0.95, 1, 1.07), result.rgb, 0.82);\n"
 		     "\tresult.rgb = result.rgb * (1.22 - 0.22 * result.rgb) + 0.015;\n";
 	if (word & SNOW_COVER) s += R"(
 	[branch] if (snowCover > 0) {
-		// white but for a light of a strong colour, and blue where the sun is not
+		// white unless the light is strongly coloured, blue in shade
 		float light = dot(result.rgb, float3(0.3, 0.59, 0.11)), most = max(result.r, max(result.g, result.b)), least = min(result.r, min(result.g, result.b));
 		float3 hue = lerp(1, result.rgb / max(light, 0.02), smoothstep(0.62, 0.95, (most - least) / max(most, 0.02)));
 		float sunny = smoothstep(0.5, 0.9, light);
 		light = lerp(lerp(light, sqrt(light) * 1.04, 0.45 + 0.55 * snowSun.w), 0.9 * light, sunny);
 		float3 snow = light * hue * lerp(float3(0.88, 0.97, 1.12), 1, sunny);
-		// a side turned from the light has the sky's
+		// sides facing away get the sky's light
 		float shade = lerp(snowDull, snowSunny, sunny);
 		snow *= lerp(float3(0.42, 0.55, 0.78), float3(1.01, 1, 0.985), min(shade, 1)) * max(shade, 1);
 		snow *= lerp(1, float3(0.74, 0.86, 1), snowSunk);
 		result.rgb = lerp(result.rgb, snow, snowCover);
-		// a glint here and there, which goes and comes as the view moves
+		// glints that change with the view
 		[branch] if (snowFar < 240) {
 			float glint = SnowHash(floor(snowAt.xz * (snowFar < 60 ? 8 : snowFar < 120 ? 4 : 2))), turn = frac(glint * 91.7 + dot(snowView, float3(17, 13, 19)) * snowOne);
 			glint = smoothstep(0.985, 1, glint) * smoothstep(0.75, 1, 1 - abs(turn * 2 - 1)) * saturate(2 - snowFar / 120);
@@ -827,18 +829,18 @@ std::string SnowEndSource(uint32_t word) {
 	return s;
 }
 
-// ---- what falls ---------------------------------------------------------------------------------------------------
+// Falling snow
 
 static const char FALL_VS[] = R"(
 Texture2D map : register(t2);
 cbuffer VSC : register(b0) {
 	row_major float4x4 toClip;
-	float4 eye;       // w: the box's side
-	float4 drift;     // w: a flake's size
-	float4 relative;  // what a flake moves in the picture while it is open; w: the least size, over w
+	float4 eye;       // w: box size
+	float4 drift;     // w: flake size
+	float4 relative;  // screen motion during the exposure, w: minimum size / w
 	float4 where, high;
 	float4 colour;
-	float4 shape;     // x: pixels up over across, y: the time, z: the nearest
+	float4 shape;     // x: pixel height / width, y: time, z: near limit
 };
 struct V2P { float4 pos : SV_Position; float4 colour : COLOR0; float3 at : TEXCOORD0; };
 uint Next(inout uint s) { s = s * 1664525 + 1013904223; return (s ^ s >> 13) * 1597334677; }
@@ -917,7 +919,7 @@ static void ToClip(const SnowScreen & s, float out[4][4]) {
 	}
 }
 
-// On the map's thread
+// Runs on the map's thread
 static void MakeShaders() {
 	s_stampVs = g_gpu->CreateShader(gpu::STAGE_VERTEX, STAMP_VS, 7);
 	s_stamp = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + STAMP_PS, 0);
@@ -1028,7 +1030,7 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 			c.drift[i] = (float)fmod(drift[i], l.box * 8);
 			c.relative[i] = (wind[i] - speed[i] * 0.5f) / 130;
 		}
-		c.relative[3] = 1.4f / screen.host[0] / c.shape[3];   // (0.7 of a pixel)
+		c.relative[3] = 1.4f / screen.host[0] / c.shape[3];   // 0.7 of a pixel
 		g_gpu->Submit(d);
 	}
 }

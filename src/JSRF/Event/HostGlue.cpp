@@ -1,29 +1,28 @@
-/* The port's own unit: what the host reads of the game's objects, with the offsets the compiler gives them (the
-host does not see the game's headers, and on x64 their layout is not the Xbox's: a vtable pointer is eight bytes). */
+/* What the host reads of the game's objects. The host doesn't include the game's headers, and on x64 their layout
+isn't the Xbox's. */
 #include "ActSequence.hpp"
 #include "../Files/SaveData.hpp"
 
-// The m_NextMethod of the sequence action (host/start.cpp)
+// For host/start.cpp
 extern "C" int * HostSequenceMethod(CActBase * sequence) {
 	return (int *)&((CActSequence *)sequence)->m_NextMethod;
 }
 
 extern CActBase * g_hostDrawAction;   // Action.cpp
 
-// The action whose draw list is being drawn (the innermost), for widescreen's HUD (host/device.cpp): its id and its vtable, or 0
+// Id and vtable of the action being drawn, for the widescreen HUD (host/device.cpp). -1 and 0 if none.
 extern "C" int HostCurrentDrawAction(void ** vtable) {
 	CActBase * draw = g_hostDrawAction;
 	*vtable = draw ? *(void **)draw : 0;
 	return draw ? (int)draw->m_ActID : -1;
 }
 
-// Widescreen's HUD (Hud/HudEdge.hpp): how far a part of the HUD of play is drawn from where the disc has it, to its
-// side of the window (-1 left, 1 right). The host says how much wider than the 4:3 picture the window is on each
-// side, on the 640x480 picture, and nothing in a menu or on a target that is not the window's.
+// Widescreen HUD (Hud/HudEdge.hpp): how far to move HUD parts towards their side of the window (-1 left, 1 right), on
+// the 640x480 picture. 0 in menus and on other render targets.
 #include "../Hud/HudEdge.hpp"
 extern "C" float HostHudBar(void);   // host/device.cpp
 extern "C" float HostWindowBar(void);
-extern "C" float HostHudAway(void);   // host/device.cpp: the HUD hidden
+extern "C" float HostHudAway(void);   // host/device.cpp: the HUD is hidden
 float HudWindowDx(int side) { return (float)side * (HostHudAway() > 0.0f ? HostHudAway() : HostWindowBar()); }
 extern "C" int HostPlayerViews(void) {
 	int views = 0;
@@ -39,20 +38,17 @@ float HudDx(int side) {
 	return (float)side * (bar + (bar < HUD_NEARER ? bar : HUD_NEARER));
 }
 
-// The action whose draw list is being drawn, or 0: what tells the game's own draws from an action's (host/device.cpp)
+// The action being drawn, or 0 for the game's own draws (host/device.cpp)
 extern "C" void * HostDrawActionObject(void) { return g_hostDrawAction; }
 
-// The save data as the title leaves it (CActSequence::PrepareTitle: CSaveData::Reset, and the default graffiti chosen
-// by ResetSelectedTags), for a test that starts in a step of the main sequence the title would have led to
-// (host/start.cpp's step:N). Without it every graffiti chosen was 0, the small grf_0_01, and the graffiti menu copied
-// that one into the places of the large ones, reading past its end.
+// Sets the save data up as the title screen does, for tests that start at a later step (step:N in host/start.cpp).
+// Without it every chosen graffiti is 0, the small grf_0_01, and the graffiti menu reads past its end.
 extern "C" void HostNewGameSave(void) {
 	g_SaveData.Reset();
 	g_SaveData.ResetSelectedTags();
 }
 
-// The flight recorder (host/log.cpp): the game's state for a crash's report and F12's, a line at a time: every global
-// that is not zero and every action that has an id.
+// Writes the game's state for crash and F12 reports (host/log.cpp): every non-zero global and every action with an id
 #include <stdio.h>
 extern "C" void HostGameState(void (*put)(const char * line)) {
 	if (!g_lpActMan) return;
@@ -73,9 +69,8 @@ extern "C" void HostGameState(void (*put)(const char * line)) {
 		if (used > 120) put(line), used = 0;
 	}
 	if (used) put(line), used = 0;
-	// An action's pointer that is none (the game's memory is all above 4 GB, and a block is on a multiple of 8): the
-	// table was written over by something else. Its bytes around the first such say by what: sixty-four actions of
-	// it, four a line, and the manager's own members in front of the table.
+	// Pointers that aren't the game's (its memory is above 4 GB, in multiples of 8) mean the table was overwritten.
+	// Dump 64 entries around the first one, and the manager's members before the table, to show by what.
 	int bad = 0, first = -1;
 	for (int id = 0; id < eACTID_CNT; id++) {
 		size_t p = (size_t)g_lpActMan->m_lpActTbl[id];
@@ -102,9 +97,8 @@ extern "C" void HostGameState(void (*put)(const char * line)) {
 	bytes("table", (const unsigned char *)&g_lpActMan->m_lpActTbl[from], 64 * (int)sizeof g_lpActMan->m_lpActTbl[0]);
 }
 
-// The mission's talk characters, for a test's script (host/script.cpp, "where" and "near talk"): the n-th in the
-// game's list, its number in the mission's file, its talk event (-1: none) and where its first entry stands; 0 past
-// the last. A character is talked to by the right trigger inside its outer box, and by itself inside its inner one (CTalkRegistry).
+// Talk characters for test scripts (host/script.cpp, "where" and "near talk"): the n-th one's number in the mission
+// file, its talk event (-1 if none) and its first entry's position. Returns 0 past the end.
 #include "../Mission/RacePathManager.hpp"
 static TalkCharacterNode * TalkNode(int n) {
 	TalkCharacterNode * node = g_talkRegistry.characters;
@@ -124,7 +118,7 @@ extern "C" int HostTalkCharacter(int n, int * index, int * event, float * at) {
 	}
 	return 1;
 }
-// Whether a point is in the n-th's boxes: 2 its inner one, 1 its outer, 0 neither
+// 2 in the n-th character's inner box (talks by itself), 1 in the outer, 0 outside
 extern "C" int HostTalkInside(int n, const float * point) {
 	TalkCharacterNode * node = TalkNode(n);
 	if (!node) return 0;
@@ -133,13 +127,12 @@ extern "C" int HostTalkInside(int n, const float * point) {
 	return someVecsDirectionCheck(&p, node->character.bounds) ? 1 : 0;
 }
 
-// The talk character the first player can talk to now, by its number in the mission's file: they stand in its outer
-// box, where the game shows the talk mark over it and the right trigger talks; -1 when there is none
+// Mission file number of the character the first player can talk to with the right trigger, -1 if none
 #include "../Player/CPlayer.hpp"
 extern "C" int HostTalkOffered(void) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
 	if (!p || !p->talkTrigger.touched_MAYBE) return -1;
-	// (the trigger does not keep whose box it touched: the one the player stands in)
+	// the trigger doesn't record whose box it touched, so find the one the player is in
 	float at[3] = { p->position.x, p->position.y, p->position.z };
 	int n = 0;
 	for (TalkCharacterNode * node = g_talkRegistry.characters; node; node = node->next, n++)
@@ -147,8 +140,8 @@ extern "C" int HostTalkOffered(void) {
 	return -1;
 }
 
-// The stage the mission is in, as the pause screen's map of the city has it (StageIndex: the story's stages 0 to 13
-// in the game's order, the Garage 22), or -1 with no mission (host/discord.cpp)
+// The mission's stage as the pause screen's map numbers it (StageIndex: 0 to 13 in story order, the Garage 22), -1
+// without a mission. For host/discord.cpp.
 #include "../Mission/CMission.hpp"
 DWORD StageIndex(DWORD dwStageId);
 extern "C" int HostStagePiece(void) {

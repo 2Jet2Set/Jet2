@@ -1,19 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/CTagWalker_MAYBE.cpp
-Object 0x000EDB00-0x000F0689 (continues past the part written here): the
-state machine CTagWalker_MAYBE (vtable 0x001CEFAC, 0x3C8 bytes) of a mission
-object, derived from CPointWalker, with the sound callback that its factory
-0x000EF890 stores in the owner and the factory.
-
-
-The object is 0x000EDB00-0x000F08D1 (padding to 0x000F08DF).
-*/
+/* CTagWalker_MAYBE: a CPointWalker with a two-part tag fight */
 
 #include <string.h>
 #include "CTagWalker_MAYBE.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
-
 
 // Address: 0x0021A308
 static TagMarkSource g_tagWalkerRightMark = {
@@ -158,7 +149,6 @@ static TagWalkerRecord g_tagWalkerShootRecord = {
 	0x78, 1, 150.0f, 6, 6, 1, 0x1E, 0x5A
 };
 
-// The sphere of the body: two parts of radius 13 along the z axis
 // Address: 0x0021A798
 static ColliderSpherePart g_tagWalkerBodyParts[2] = {
 	{ { 0.0f, 10.0f, -10.0f, 13.0f }, { 0.0f, 0.0f, 0.0f }, 1, 8 },
@@ -167,7 +157,6 @@ static ColliderSpherePart g_tagWalkerBodyParts[2] = {
 // Address: 0x0021A7E0
 static ColliderSphere g_tagWalkerBody = { g_tagWalkerBodyParts, 2, { 0.0f, 10.0f, 3.0f, 26.0f } };
 
-// The sphere of each of the four probes
 // Address: 0x0021A7F8
 static ColliderSpherePart g_tagWalkerProbeParts[1] = {
 	{ { 0.0f, 0.0f, 0.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 8 }
@@ -175,9 +164,8 @@ static ColliderSpherePart g_tagWalkerProbeParts[1] = {
 // Address: 0x0021A81C
 static ColliderSphere g_tagWalkerProbe = { g_tagWalkerProbeParts, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
 
-// The corners of the boxes of the floor probes in the space of the model: the
-// upper four and then the lower four
 // Address: 0x0021A834
+// Corners of the floor probe boxes in model space, upper four then lower four
 static D3DVECTOR g_tagWalkerFloorTop[4] = {
 	{ -10.0f, 8.0f, -15.0f },
 	{ 10.0f, 8.0f, -15.0f },
@@ -216,8 +204,8 @@ static D3DVECTOR g_tagWalkerEffectPoints[4] = {
 	{ 15.5f, 5.3f, 15.5f }
 };
 
-// The state functions by state number; the stages follow from entry 11
 // Address: 0x0021A900
+// Indexed by state. Stages start at entry 11.
 static TagWalkerState g_tagWalkerStates[20] = {
 	&CTagWalker_MAYBE::State0, &CTagWalker_MAYBE::State1, &CTagWalker_MAYBE::State2, &CTagWalker_MAYBE::State3,
 	&CTagWalker_MAYBE::State4, &CTagWalker_MAYBE::State5, &CTagWalker_MAYBE::State6, &CTagWalker_MAYBE::TurnToPlayer,
@@ -226,7 +214,6 @@ static TagWalkerState g_tagWalkerStates[20] = {
 	&CTagWalker_MAYBE::SwayAtPlayer, &CTagWalker_MAYBE::StartShooting, &CTagWalker_MAYBE::ShootAtPlayer, &CTagWalker_MAYBE::EndShooting
 };
 
-// The point that the rail starts from, copied into the scratch area
 // Address: 0x0021A950
 static GrindPathNode g_tagWalkerRailStart = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } };
 
@@ -248,9 +235,7 @@ static D3DVECTOR g_tagWalkerEffectDirections[2] = {
 };
 
 // Address: 0x000EDB00
-// Status: matching
-// The sound for an event of the owner (the callback that the factory stores
-// in it): the event 17 picks one of a few at random.
+// Sound callback for the owner's events. Event 17 picks one of a few sounds at random.
 int __cdecl RequestTagWalkerSound_MAYBE(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(8);
 	int id;
@@ -292,7 +277,6 @@ int __cdecl RequestTagWalkerSound_MAYBE(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000EDC30
-// Status: matching
 CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 	TagWalkerFile * file = (TagWalkerFile *)FileGet(eFILETYPE_ENEMY, 8, 0, 0);
 	this->models = file->models;
@@ -354,7 +338,6 @@ CTagWalker_MAYBE::CTagWalker_MAYBE(CFlock * owner) {
 }
 
 // Address: 0x000EDF40
-// Status: matching
 void CTagWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -431,7 +414,6 @@ void CTagWalker_MAYBE::Draw(unsigned phase) {
 }
 
 // Address: 0x000EE220
-// Status: matching
 void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -502,7 +484,6 @@ void CTagWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000EE4C0
-// Status: matching
 void CTagWalker_MAYBE::State0() {
 	CPointWalker::State0();
 	this->owner->angles.z = 0;
@@ -532,7 +513,6 @@ void CTagWalker_MAYBE::State0() {
 }
 
 // Address: 0x000EE5A0
-// Status: matching
 void CTagWalker_MAYBE::State1() {
 	if (!g_frame) return;
 	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->vertex, this->params->goneDistance)) {
@@ -545,7 +525,6 @@ void CTagWalker_MAYBE::State1() {
 }
 
 // Address: 0x000EE600
-// Status: matching
 void CTagWalker_MAYBE::State2() {
 	if (this->owner->playerDistance > this->record->attackRange) {
 		CPointWalker::State2();
@@ -560,8 +539,7 @@ void CTagWalker_MAYBE::State2() {
 }
 
 // Address: 0x000EE680
-// Status: matching
-// State 5: the model turns toward the player.
+// Turns the model toward the player
 void CTagWalker_MAYBE::State5() {
 	D3DVECTOR direction;
 	direction.x = 0.0f;
@@ -586,7 +564,6 @@ void CTagWalker_MAYBE::State5() {
 }
 
 // Address: 0x000EE780
-// Status: matching
 void CTagWalker_MAYBE::State6() {
 	if (addModOrClamp(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
 		this->state = 7;
@@ -598,7 +575,6 @@ void CTagWalker_MAYBE::State6() {
 }
 
 // Address: 0x000EE7E0
-// Status: matching
 void CTagWalker_MAYBE::TurnToPlayer() {
 	if (!(this->owner->flags & 0x2000)) {
 		D3DVECTOR place;
@@ -623,7 +599,6 @@ void CTagWalker_MAYBE::TurnToPlayer() {
 }
 
 // Address: 0x000EE8D0
-// Status: matching
 void CTagWalker_MAYBE::State8() {
 	if (addModOrClamp(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
 		this->walkFrame_MAYBE = 0.0f;
@@ -636,7 +611,6 @@ void CTagWalker_MAYBE::State8() {
 }
 
 // Address: 0x000EE930
-// Status: matching
 void CTagWalker_MAYBE::StartThrowing() {
 	this->timer = this->record->windupFrames_MAYBE;
 	this->stage = 2;
@@ -644,7 +618,6 @@ void CTagWalker_MAYBE::StartThrowing() {
 }
 
 // Address: 0x000EE960
-// Status: matching
 void CTagWalker_MAYBE::ThrowAtPlayer() {
 	if (this->frames[0] >= 0.0f) {
 		if (addModOrClamp(this->animations->entries[6], &this->frames[0], 0.5f * g_step, TRUE)) {
@@ -671,7 +644,7 @@ void CTagWalker_MAYBE::ThrowAtPlayer() {
 			angles[1] = this->owner->angles.y + this->headYaw;
 			angles[2] = 0;
 			g_missionGeometry->DirectionFromAngles(angles, &facing.x);
-			// the wait between the throws is counted, and a throw made, on a frame
+			// the wait between throws counts frames
 			if (g_frame && vDot(&direction, &facing) > 0.7f) {
 				this->timer--;
 				if (this->timer <= 0) {
@@ -711,7 +684,6 @@ void CTagWalker_MAYBE::ThrowAtPlayer() {
 }
 
 // Address: 0x000EEBE0
-// Status: matching
 void CTagWalker_MAYBE::WaitToIdle() {
 	float * first = &this->frames[0];
 	if (*first >= 0.0f) {
@@ -735,7 +707,6 @@ void CTagWalker_MAYBE::WaitToIdle() {
 }
 
 // Address: 0x000EEC90
-// Status: matching
 void CTagWalker_MAYBE::StartSwaying() {
 	if (this->frames[0] >= 0.0f) {
 		if (addModOrClamp(this->animations->entries[6], &this->frames[0], 0.5f * g_step, TRUE)) {
@@ -754,7 +725,6 @@ void CTagWalker_MAYBE::StartSwaying() {
 }
 
 // Address: 0x000EED40
-// Status: matching
 void CTagWalker_MAYBE::SwayAtPlayer() {
 	if (this->frames[0] >= 0.0f) {
 		if (addModOrClamp(this->animations->entries[6], &this->frames[0], 0.5f * g_step, TRUE)) {
@@ -796,7 +766,6 @@ void CTagWalker_MAYBE::SwayAtPlayer() {
 }
 
 // Address: 0x000EEEA0
-// Status: matching
 void CTagWalker_MAYBE::StartShooting() {
 	this->timer = this->record->windupFrames_MAYBE;
 	this->stage = 7;
@@ -805,8 +774,7 @@ void CTagWalker_MAYBE::StartShooting() {
 }
 
 // Address: 0x000EEED0
-// Status: matching
-// Poses the probes and the collision objects of the machine for the frame.
+// Poses the probes and the collision objects
 void CTagWalker_MAYBE::PoseCollision() {
 	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f) {
 		for (int i = 0; i < 4; i++) {
@@ -854,16 +822,9 @@ void CTagWalker_MAYBE::PoseCollision() {
 }
 
 // Address: 0x000EF0E0
-// Status: matching
-// The probes of the four floors: each probe asks the collision manager for the contacts
-// of its box (the corners, 8 above and 0 below), takes the height of the nearest contact
-// below the corner as the place of the foot (footHeights) or, without one, lets the foot fall
-// by the step of the fall. The four feet are then evened out (a foot without a contact
-// follows the one next to it) and the middle of the two pairs gives the new position, the
-// pull of the contacts' normals is added, and the angles of the owner follow the slope.
-// The loop indexes every array by i. Written with pointers stepped side by side, the loop pass
-// pairs the two 12-byte cursors and puts the lower corner's step behind the foot's; the normal
-// is chosen in an if/else of two calls, as a local it outranks the foot's pointer for ebp.
+// Each of the four foot probes takes the height of the nearest contact below its corner (footHeights), or lets the
+// foot fall. A foot without a contact follows the one next to it. The middle of the two pairs, pushed by the contact
+// normals, gives the new position, and the owner's angles follow the slope.
 void CTagWalker_MAYBE::FollowFloor() {
 	SegmentHits lists;
 	D3DVECTOR back;
@@ -983,14 +944,14 @@ void CTagWalker_MAYBE::FollowFloor() {
 	vSub(&front, &back);
 	if (count > 0) {
 		vProd(&sum, &sum, 1.0f / (float)count);
-		// the most the contacts push it in a frame, shared out over the ticks
+		// the per-frame push limit, scaled per tick
 		if (vNorm(&sum) > 2.7777777f * g_step) {
 			vMultNorm(&sum, &sum, 2.7777777f * g_step);
 		}
 		vAdd(&this->position, &sum);
 	}
 	vDiff(&this->direction, &this->position, &this->owner->position);
-	// the fall of a frame at this tick's rate
+	// fall per frame
 	this->owner->verticalSpeed = (this->position.y - this->owner->position.y) / g_step;
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
@@ -1010,8 +971,6 @@ void CTagWalker_MAYBE::FollowFloor() {
 }
 
 // Address: 0x000EF5F0
-// Status: matching
-// Turns the head toward the player and plays the sound of the turn.
 void CTagWalker_MAYBE::TurnHeadToPlayer() {
 	D3DVECTOR place;
 	D3DVECTOR direction;
@@ -1033,7 +992,7 @@ void CTagWalker_MAYBE::TurnHeadToPlayer() {
 	if (turn != this->headYaw) {
 		this->headYaw = (short)g_missionGeometry->MoveAngleTowards(this->headYaw, turn, headStep);
 		if (!g_frame) {
-			// the sound of the turn is asked for and moved once a frame
+			// the turn sound updates once a frame
 		} else if (this->owner->IsSoundHandlePlaying(this->handles[2])) {
 			this->owner->PlaySoundAt(this->handles[2], &this->owner->position);
 		} else {
@@ -1060,8 +1019,6 @@ void CTagWalker_MAYBE::TurnHeadToPlayer() {
 }
 
 // Address: 0x000EF7C0
-// Status: matching
-// Starts, moves or stops the two sounds of the second model.
 void CTagWalker_MAYBE::SetSecondModelSounds(int enabled) {
 	if (enabled != 0) {
 		if (this->owner->IsSoundHandlePlaying(this->chargeSound_MAYBE)) {
@@ -1085,9 +1042,6 @@ void CTagWalker_MAYBE::SetSecondModelSounds(int enabled) {
 }
 
 // Address: 0x000EF890
-// Status: matching
-// Makes the machine for a mission object and hands the owner its sound
-// callback.
 void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record) {
 	owner->flags |= 0x4000;
 	CTagWalker_MAYBE * machine = new CTagWalker_MAYBE(owner);
@@ -1102,12 +1056,7 @@ void __cdecl MakeTagWalker_MAYBE(CFlock * owner, MissionRecord * record) {
 	owner->callback = RequestTagWalkerSound_MAYBE;
 }
 
-// Address: 0x000F0670
-// Status: matching
-// CTagWalker_MAYBE::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000EF940
-// Status: matching
 CTagWalker_MAYBE::~CTagWalker_MAYBE() {
 	this->owner->StopSoundHandle(&this->handles[0]);
 	this->owner->StopSoundHandle(&this->handles[1]);
@@ -1158,9 +1107,6 @@ CTagWalker_MAYBE::~CTagWalker_MAYBE() {
 }
 
 // Address: 0x000EFB20
-// Status: matching
-// The transformed effect position uses a four-float buffer; only its first
-// three components are passed to the effect. The fourth is not initialized.
 void CTagWalker_MAYBE::Animate_MAYBE() {
 	if (this->stage == 0) {
 		D3DVECTOR direction;
@@ -1249,7 +1195,7 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 			effects->SetDirection(this->effects[1], (D3DVECTOR *)vertex);
 		}
 		if (!g_frame) {
-			// the sounds are asked for and moved once a frame
+			// sounds update once a frame
 		} else if (this->owner->playerDistance < 300.0f) {
 			if (this->state != 2) {
 				this->owner->StopSoundHandle(&this->handles[0]);
@@ -1288,13 +1234,11 @@ void CTagWalker_MAYBE::Animate_MAYBE() {
 }
 
 // Address: 0x000EFFF0
-// Status: matching
-// Slot 9. In the first part of the fight (flag 0x2000000 clear) two of the
-// floor tags have to touch the player to start the second part (the four
-// effects, a sound); in the second part one tag ends it.
+// Slot 9. In the first part of the fight (flag 0x2000000 clear) tags 0 and 1 must both be hit to start the second
+// part, where tag 2 ends the fight.
 void CTagWalker_MAYBE::Settle_MAYBE() {
 	this->FollowFloor();
-	// the tags and the points are the frame's
+	// the tags and points update once a frame
 	if (!g_frame) return;
 	UINT flags = this->owner->flags;
 	if (!(flags & 0x2000)) {
@@ -1361,10 +1305,8 @@ void CTagWalker_MAYBE::Settle_MAYBE() {
 }
 
 // Address: 0x000F0260
-// Status: matching
-// State 3 (table entry 3): stops, then in the first part of the fight waits
-// for the player to be out of range, in the second part for the speed to be
-// gone.
+// Stops. In the first part of the fight it then waits for the player to leave its range, in the second goes to state
+// 5.
 void CTagWalker_MAYBE::State3() {
 	if (this->owner->speed > 0.0f) {
 		this->AdjustSpeed(0);
@@ -1383,8 +1325,6 @@ void CTagWalker_MAYBE::State3() {
 }
 
 // Address: 0x000F02F0
-// Status: matching
-// State 4: probes while the player is in range.
 void CTagWalker_MAYBE::State4() {
 	if (this->owner->playerDistance < this->record->attackRange) {
 		this->TurnHeadToPlayer();
@@ -1392,11 +1332,9 @@ void CTagWalker_MAYBE::State4() {
 }
 
 // Address: 0x000F0310
-// Status: matching
-// Stage 7 (table entry 18): the attack of the second part of the fight. While
-// the player is in front and in range the timer counts down; when it runs out
-// the model shoots (flag 0x1000000, a sound and two effects) and counts the
-// repetitions of the record; out of range or with the flag 0x2000 it ends.
+// Stage 7 (state table entry 18): attack of the second part. While the player is in range and in front, shoots each
+// time the timer runs out (flag 0x1000000, a sound and an effect) until the record's repeats are used up. Out of
+// range or with flag 0x2000 it goes to stage 8.
 void CTagWalker_MAYBE::ShootAtPlayer() {
 	if (this->owner->flags & 0x1000000) {
 		addModOrClamp(this->clip, &this->frame, 0.5f * g_step, TRUE);
@@ -1420,7 +1358,7 @@ void CTagWalker_MAYBE::ShootAtPlayer() {
 			angles[1] = this->angles.y;
 			angles[2] = 0;
 			g_missionGeometry->DirectionFromAngles(angles, &facing.x);
-			// the wait between the shots is counted, and a shot made, on a frame
+			// the wait between shots counts frames
 			if (g_frame && vDot(&direction, &facing) > 0.7f) {
 				if (--this->timer <= 0) {
 					this->timer = this->record->intervalFrames_MAYBE;
@@ -1463,9 +1401,7 @@ void CTagWalker_MAYBE::ShootAtPlayer() {
 }
 
 // Address: 0x000F05C0
-// Status: matching
-// Stage 8 (table entry 19): ends the attack, stops the sounds and waits for
-// the timer, then goes back to stage 0 with both frames cleared.
+// Stage 8 (state table entry 19): stops the attack and its sounds, waits for the timer and goes back to stage 0
 void CTagWalker_MAYBE::EndShooting() {
 	this->owner->flags &= ~0x1000000;
 	addModOrClamp(this->clip, &this->frame, 0.5f * g_step, TRUE);

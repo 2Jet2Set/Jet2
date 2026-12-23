@@ -1,6 +1,4 @@
-/* JSRF PC port: JSRF/Input/Rumble.cpp (Jet2's file; a rumble pattern advances by the tick, CRumble::Advance)
-CRumble, CSaveMenu, GraphicsSettings, CMusashi and others, 0x00067030-0x0006A190.
-*/
+/* CRumble, CSaveMenu, GraphicsSettings, CMusashi and others */
 
 #include <string.h>
 #include "../Mission/RacePathManager.hpp"
@@ -9,10 +7,7 @@ CRumble, CSaveMenu, GraphicsSettings, CMusashi and others, 0x00067030-0x0006A190
 
 extern UINT g_objectCount;
 
-// The vertex shader contexts of CMusashi used by the model drawing code
-
 // Address: 0x00067030
-// Status: matching
 void CRumble::Start(UINT controller, int pattern, RumblePattern * custom) {
 	if (g_SaveData.GetRumbleEnabled()) {
 		if (controller == 4) {
@@ -29,9 +24,7 @@ void CRumble::Start(UINT controller, int pattern, RumblePattern * custom) {
 }
 
 // Address: 0x00067090
-// Status: matching
-// Motor speeds at the current time, interpolated between keys: left in the
-// high word, right in the low word.
+// Motor speeds at the current time, interpolated between keys. High word left, low word right.
 UINT CRumble::GetSpeeds(int controller) {
 	RumblePattern * pattern = this->pattern[controller];
 	USHORT left = 0;
@@ -56,9 +49,8 @@ UINT CRumble::GetSpeeds(int controller) {
 }
 
 // Address: 0x000671D0
-// Status: matching
 void CRumble::Advance(int controllerIndex) {
-	// the pad is read every tick: a pattern's time is in 60 Hz frames
+	// runs every tick, but pattern time is in 60 Hz frames
 	this->time[controllerIndex] += g_tickStep;
 	if (this->time[controllerIndex] >= this->pattern[controllerIndex]->length - 1.0f) {
 		this->pattern[controllerIndex] = NULL;
@@ -67,7 +59,6 @@ void CRumble::Advance(int controllerIndex) {
 }
 
 // Address: 0x00067220
-// Status: matching
 void CRumble::Update(int controllerIndex, DWORD deviceIndex, IInputDevice * device) {
 	if (this->pattern[controllerIndex] != NULL) {
 		UINT speeds = GetSpeeds(controllerIndex);
@@ -99,8 +90,6 @@ void CRumble::Update(int controllerIndex, DWORD deviceIndex, IInputDevice * devi
 }
 
 // Address: 0x00067310
-// Status: matching
-// Listed as CSaveMenu::DrawTreeDefault; it is slot 3 (DrawListDefault).
 void CSaveMenu::DrawListDefault(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
@@ -110,13 +99,11 @@ void CSaveMenu::DrawListDefault(unsigned) {
 }
 
 // Address: 0x00067380
-// Status: matching
 int CSaveMenu::GetMenuCursor(int menu) {
 	return this->menus[menu].cursor;
 }
 
 // Address: 0x000673A0
-// Status: matching
 BOOL CSaveMenu::IsItemEnabled(int menu, int item) {
 	if (this->lists[menu] != NULL) {
 		return this->lists[menu][item].enabled;
@@ -125,8 +112,6 @@ BOOL CSaveMenu::IsItemEnabled(int menu, int item) {
 }
 
 // Address: 0x000673D0
-// Status: matching
-// Creates (create) or deletes the child action that shows menu `which`.
 void CSaveMenu::ShowMenu(int which, BOOL create) {
 	CActBase * child;
 	switch (which) {
@@ -183,7 +168,6 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 }
 
 // Address: 0x000676A0
-// Status: matching
 void CSaveMenu::InitMenus() {
 	memset(this->menus, 0, 3 * sizeof(SaveMenuList));
 	this->menus[0].id = 0;
@@ -198,9 +182,8 @@ void CSaveMenu::InitMenus() {
 }
 
 // Address: 0x00067730
-// Status: matching
-// Fills the slot menu (menu 1): source 0 from the save file (only used slots
-// are enabled when loading), 1 all slots empty and enabled.
+// Fills menu 1 from the save file (source 0, only used slots are enabled when loading) or with empty, enabled slots
+// (source 1)
 void CSaveMenu::FillSlotMenu(int source) {
 	if (this->lists[1] != NULL) {
 		memset(this->lists[1], 0, this->menus[1].count * sizeof(SaveMenuItem));

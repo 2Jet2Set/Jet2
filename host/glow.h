@@ -1,11 +1,12 @@
-// The lights: the textures that give light with HDR, by hash (textures.cpp), and how much.
+// Textures that give off light in HDR, by hash (textures.cpp)
 #pragma once
 #include <stdint.h>
 
 struct Glow {
 	uint64_t hash;
-	float light;                  // its brightest, in times the game's white
-	float bright, colour, warm;   // the least of each a texel has to be lit: its largest part, that less its smallest, its yellow; -1: any
+	float light;                  // peak, as a multiple of the game's white
+	float bright, colour, warm;   // minimums for a texel to be lit: largest channel, largest - smallest, yellow. -1 for
+								  // any.
 };
 constexpr Glow GLOWS[] = {
 	// 99th Street: neon on black sheets
@@ -95,7 +96,7 @@ constexpr Glow GLOWS[] = {
 	{ 0x9f96901b99cb8a47, 6, 0.6, -1, -1 },   // lights: the ceiling
 	{ 0x0dbce463f07f90b9, 5, 0.75, -1, -1 },   // lights: the corridor
 	{ 0x21f72f59a0fd8130, 5, 0.5, 0.3, -1 },   // the equalizer
-	// what the characters and enemies throw
+	// effects from characters and enemies
 	{ 0x736d05a1ed7f7144, 12, 0.1, -1, -1 },   // sparks
 	{ 0x29c878fcc8482ada, 12, 0.1, -1, -1 },   // sparks
 	{ 0x28430bbadcfee9a0, 10, 0.1, -1, -1 },   // sparks
@@ -128,7 +129,7 @@ constexpr Glow GLOWS[] = {
 };
 constexpr float GLOW_MOST = [] { float most = 1; for (const Glow & g : GLOWS) if (g.light > most) most = g.light; return most; }();
 
-struct GlowMap {   // the light of a texture's parts, on average
+struct GlowMap {   // average light of each part of a texture
 	static constexpr int SIDE = 64;
 	float light[SIDE][SIDE][3];
 };

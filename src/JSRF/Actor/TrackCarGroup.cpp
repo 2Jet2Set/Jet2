@@ -1,20 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/TrackCarGroup.cpp
-Object 0x000ACDB0-0x000ACFAF: three state functions of
-CTrackCar (vtable 0x001CD6E8, a car that follows a track of its owner) that
-work with the owner. They are an object of their own: two of them call
-TurnByDistanceMoved, which lies behind them, without having waited for it, so it is
-not defined in their object. The class itself is the next object
-(CTrackCar.cpp).
-*/
+/* CTrackCar's state functions that work with its CCarGroup */
 
 #include "TrackCarMethods.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000ACDB0
-// Status: matching
-// The car turns back: its heading offset (partAngles[1][0]) moves while the
-// car has speed left (speed, which deceleration eats) and unwinds
-// when it has none, clearing bit 30 of the flags once it is straight.
+// Tilts the car (partAngles[1][0]) while it brakes, then levels it once it has stopped and clears bit 30 of the flags
 void CTrackCar::TurnBack(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
 	this->speed = this->speed - this->deceleration * g_step;
@@ -35,9 +25,7 @@ void CTrackCar::TurnBack(CCarGroup * owner) {
 }
 
 // Address: 0x000ACE60
-// Status: matching
-// Speeds the car up by 0.02 a frame until it reaches its speed (spec.speed),
-// then clears bit 27 of the flags.
+// Speeds up by 0.02 a frame to spec.speed, then clears bit 27 of the flags
 void CTrackCar::Accelerate(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
 	if (this->distance == 0.0f) {
@@ -55,13 +43,10 @@ void CTrackCar::Accelerate(CCarGroup * owner) {
 }
 
 // Address: 0x000ACEF0
-// Status: matching
-// Moves the car along the track by its speed and counts two fade values up
-// (frontBlend always, rearBlend once the car is past blendStartDistance_MAYBE); bit 31 of the
-// flags is cleared when both have reached 1.
+// Moves along the track while frontBlend rises, and rearBlend too once past blendStartDistance_MAYBE. Clears bit 31
+// of the flags when both reach 1.
 void CTrackCar::MoveAlongTrack(CCarGroup * owner) {
 	owner->MoveAlongBlendedTrack(this);
-	// The comparison in a local fixes the order of the float loads.
 	int stopped = this->distance == 0.0f;
 	if (stopped) {
 		this->previous.x = this->position.x;

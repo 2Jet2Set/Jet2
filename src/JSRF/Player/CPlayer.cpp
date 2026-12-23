@@ -1,21 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/CPlayer.cpp
-Object 0x000432E0-0x0004493D: PickupList, which copies the
-pickups of a mission bin into an array of collectible objects, the action
-class CCollectible, the spawned graffiti soul class CSpawnedGraffitiSoul,
-CMysteryTapeCollectView, a draw-tree view, and the functions that spawn them.
-
-Order. The file is written class by class and the compiler turns it inside
-out: a function defined ahead of something it uses waits for the end of the
-object. So the first fifteen functions of the object (0x000432E0-0x00043B80)
-are the ones that use nothing defined behind them, and the rest follow in
-source order: the constructors that call an inline member defined later
-(GetModels, the list's Add) or are the first to need ~CDrawBase, the draw
-functions (the first is defined ahead of GetFadeInView, the other two call
-Appear), the list's removal (Erase), each scalar deleting destructor behind its
-constructor, and the spawners behind the constructors they call. ~CSpawnedGraffitiSoul
-waits one pass more, for the removal, and its scalar deleting destructor one
-more again.
-*/
+/* Pickups, graffiti souls and mystery tapes, the functions that spawn them, and the host's access to the player */
 
 #include "CPlayer.hpp"
 #include "../Core/DrawDistance.hpp"
@@ -37,9 +20,8 @@ extern "C" int HostPlayerState(float * f, int * i) {
 	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
-// The game's state as a hash (host/device.cpp StateHash): what a network session compares between its machines, and
-// its parts: the two random numbers, the globals, every player (position, speeds, angles, movement state, cans), the
-// count of actions
+// Hash of the game state, to compare the machines of a network session (host/device.cpp StateHash). parts: random
+// numbers, globals, players, action count.
 #include "../Core/FRNG.hpp"
 static unsigned HashWords(unsigned hash, const void * data, unsigned bytes) {
 	const unsigned char * p = (const unsigned char *)data;
@@ -68,23 +50,22 @@ extern "C" unsigned HostStateHash(unsigned * parts) {
 	parts[3] = g_lpActMan->m_dwActCount;
 	return HashWords(2166136261u, parts, 4 * sizeof *parts);
 }
-// JSRF_CANS=n (host/device.cpp): the first player starts with n cans, so that a test can boost; 0 while there is no
-// player yet
+// JSRF_CANS=n (host/device.cpp), for tests: the first player starts with at least n cans. Returns 0 while there is no
+// player.
 extern "C" int HostPlayerCans(int n) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
 	if (!p) return 0;
 	if (p->cans < n) p->cans = n;
 	return 1;
 }
-// JSRF_AT=x,y,z,angle (host/device.cpp): the first player put there once play begins, facing that way (angleY, as a
-// report's "player" line gives it), so that a test stands where a report was taken; 0 while there is no player yet
+// JSRF_AT=x,y,z,angle (host/device.cpp), for tests: puts the first player there, facing angleY. Returns 0 while there
+// is no player.
 #include "../Event/PlayerCamera.hpp"
 extern "C" void HostPlayerSettle(void * player, const float * at);
 extern "C" int HostPlayerPlace(const float * at, int angleY) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
 	if (!p) return 0;
-	// on the floor under that point, or the nearest rail where there is none (Player/NetGhost.cpp's NetSettle, which
-	// moves the body points with it and puts the camera behind, as after a respawn): two ticks on
+	// two ticks later NetSettle puts the player on the floor below, or on the nearest rail (NetGhost.cpp)
 	p->angleY = (UINT)angleY;
 	HostPlayerSettle(p, at);
 	return 1;
@@ -94,9 +75,7 @@ extern D3DRECT g_fullScreenRect;
 
 extern UINT g_pickupColliderTag;
 // Address: 0x001F90EC
-// Viewport of CMysteryTapeCollectView: the full 640x480 screen. Not static:
-// with internal linkage the compiler hoists the copy above the vtable store,
-// which the original keeps first.
+// Viewport of CMysteryTapeCollectView, the full screen
 D3DRECT g_fullScreenRect = { 0, 0, 640, 480 };
 
 // Address: 0x001F90FC
@@ -107,11 +86,7 @@ static ColliderSpherePart g_pickupColliderPart = { { 0.0f, 0.0f, 0.0f, 3.0f }, {
 ColliderSphere g_colliderSphereTemplatePickup = { &g_pickupColliderPart, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
 
 // Address: 0x0018ADB0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x0018C9D0
-// Status: matching
-// Symbol: _$E2
 // Address: 0x001F9138
 GraffitiSoulList g_graffitiSoulList = { NULL, &g_graffitiSoulList.head, 0 };
 
@@ -128,7 +103,6 @@ UINT g_pickupColliderTag = 0;
 inline void Appear(CActBase * act, BOOL * seen, float * fade);
 
 // Address: 0x00043C00
-// Status: matching
 PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt * pickupList) :
 	CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0xC);
@@ -136,8 +110,6 @@ PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt
 	this->allocatedPickups = new Pickup[this->count];
 
 	for (UINT i = 0; i < this->count; i++) {
-		// Position and type are copied as one MissionBinPickup; field-by-field
-		// copies allocate the registers differently.
 		memcpy(&this->allocatedPickups[i], &((MissionBinPickup *)pickupList->offset.p)[i], sizeof(MissionBinPickup));
 
 		this->allocatedPickups[i].regionHandle = g_stageRegions.FindRegion(&this->allocatedPickups[i].position, -1);
@@ -189,7 +161,6 @@ PickupList::PickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt
 	this->GetModels();
 }
 
-// The models and animations of the pickups, from the Misc file.
 inline void PickupList::GetModels() {
 	UINT j;
 	for (j = 0; j < 18; j++) {
@@ -201,7 +172,6 @@ inline void PickupList::GetModels() {
 }
 
 // Address: 0x000432E0
-// Status: matching
 PickupList::~PickupList() {
 	if (this->allocatedPickups != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -214,11 +184,10 @@ PickupList::~PickupList() {
 }
 
 // Address: 0x00043370
-// Status: matching
 // Registers the collider of every visible pickup that was drawn last frame.
 void PickupList::Exec0Default() {
 	TICK_EVERY(this);
-	// the colliders are the 60 Hz frame's: a pickup is taken once, as the player looks for it once a frame
+	// colliders are per 60 Hz frame, since the player looks for pickups once a frame
 	if (!g_frame) {
 		return;
 	}
@@ -230,16 +199,10 @@ void PickupList::Exec0Default() {
 }
 
 // Address: 0x000433C0
-// Status: matching
-// Animates visible pickups and hides those that were touched: cans come back
-// after global 0x19F seconds (two minutes when it is 0), vs. items after two
-// seconds, the others after two minutes. A hidden pickup counts down and
-// reappears at scale 0.05, then grows back to 1. Cases 0 and 1 (and 2 and 3)
-// are separate blocks, as in the original. The hide timer is a switch with
-// case 5 first: the original tests type <= 1, then lays out case 5 before
-// cases 0-1 and the default, which an if/else-if chain does not produce.
+// Animates visible pickups and hides the touched ones. Cans come back after global 0x19F seconds (two minutes if it
+// is 0), vs. items after two seconds, others after two minutes. They reappear at scale 0.05 and grow back to 1.
 void NetItemTaken(PickupList * list, UINT item);
-// PC port: how long a can is gone, in frames. Global 0x19F has whole seconds, or frames with its top bit (NetDoors.cpp)
+// How long a taken can is gone, in frames. Global 0x19F has seconds, or frames if its top bit is set (NetDoors.cpp).
 UINT CanHideFrames() {
 	UINT back = g_lpActMan->GetGlobal((eGLOBAL)0x19F);
 	return back & 0x80000000 ? back & 0x7FFFFFFF : back != 0 ? back * 60 : 7200;
@@ -270,7 +233,7 @@ void PickupList::Exec1Default() {
 			}
 
 			if (g_frame && this->allocatedPickups[i].drawn && this->allocatedPickups[i].query.results != NULL) {
-				NetItemTaken(this, i);   // PC port: the others in an online race lose it too (Mission/NetItems.cpp)
+				NetItemTaken(this, i);   // the others in an online race lose it too (Mission/NetItems.cpp)
 				switch (this->allocatedPickups[i].type) {
 					case 5:
 						this->allocatedPickups[i].hideFrames = 120;
@@ -299,7 +262,7 @@ void PickupList::Exec1Default() {
 			this->allocatedPickups[i].visible = TRUE;
 			this->allocatedPickups[i].scale = 0.05f;
 		}
-		// drawn on any tick of the 60 Hz frame counts for the next
+		// drawn on any tick of a 60 Hz frame counts for the next frame
 		if (g_frame) {
 			this->allocatedPickups[i].drawn = FALSE;
 		}
@@ -307,10 +270,8 @@ void PickupList::Exec1Default() {
 }
 
 // Address: 0x00043EC0
-// Status: matching
-// Phase 0 draws the model of each visible pickup by type, phase 1 the
-// second model of drawn vs. items (type 5).
-// Case 5 tests the fade of model 0 but draws model 12, as in the original.
+// Phase 0 draws the model of each visible pickup, phase 1 the second model of drawn vs. items (type 5). Type 5 tests
+// the fade of model 0 but draws model 12, as in the original.
 void PickupList::DrawListDefault(unsigned phase) {
 	UINT i;
 
@@ -398,15 +359,8 @@ void PickupList::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000435B0
-// Status: matching
-// One body, called as a thiscall on PickupList, CCollectible and CSpawnedGraffitiSoul
-// objects and not using this. The unit is compiled without /Gy, so the linker
-// cannot have folded per-class copies: it is one member of the only common
-// base, CActBase, defined in this object.
-// Tests whether the current matrix origin (radius 5) is visible and within
-// 500 units; writes a fade that falls from 1 at 450 to 0 at 500. The first
-// test is written !(z > 500): the original branches on je after test ah,0x41,
-// which z <= 500 does not produce (it gives jp).
+// Whether the current matrix origin (radius 5) is visible and within 500 units. out gets a fade from 1 at 450 to 0 at
+// 500. Both distances scale with DrawScale.
 int CActBase::GetFadeInView(float * out) {
 	D3DVECTOR4 v = { 0.0f, 0.0f, 0.0f, 5.0f };
 
@@ -425,9 +379,6 @@ int CActBase::GetFadeInView(float * out) {
 }
 
 // Address: 0x00044250
-// Status: matching
-// Appends the soul to the list at 0x001F9138 and tags its collider with the
-// node id.
 CSpawnedGraffitiSoul::CSpawnedGraffitiSoul(CActBase * parent, eACTID index, eACTFLAG bitfieldValue, GraffitiSoul * soul) :
 	CActBase(parent, index, bitfieldValue) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x1004);
@@ -456,15 +407,12 @@ CSpawnedGraffitiSoul::CSpawnedGraffitiSoul(CActBase * parent, eACTID index, eACT
 }
 
 // Address: 0x000448B0
-// Status: matching
-// Removes this soul's node from the list at 0x001F9138 and frees the collider.
 CSpawnedGraffitiSoul::~CSpawnedGraffitiSoul() {
 	g_graffitiSoulList.RemoveNode(this->nodeId);
 	g_collisionManager.freeCollider(this->query.collider);
 }
 
 // Address: 0x00043660
-// Status: matching
 void CSpawnedGraffitiSoul::Exec0Default() {
 	TICK_EVERY(this);
 	if (g_frame) {
@@ -479,16 +427,14 @@ void CSpawnedGraffitiSoul::Exec0Default() {
 }
 
 // Address: 0x000436C0
-// Status: matching
 void CSpawnedGraffitiSoul::Exec1Default() {
-	// in view on any tick of the 60 Hz frame counts for the next
+	// in view on any tick of a 60 Hz frame counts for the next frame
 	if (g_frame) {
 		this->inView = FALSE;
 	}
 }
 
 // Address: 0x00044400
-// Status: matching
 // Phase 0 updates the fade, phase 12 stores the view depth, phase 13 draws both
 // models.
 void CSpawnedGraffitiSoul::DrawListDefault(unsigned phase) {
@@ -527,9 +473,7 @@ void CSpawnedGraffitiSoul::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000436D0
-// Status: matching
-// Returns the node with the given id, or NULL. A __thiscall member:
-// the caller CPlayer::TakePickups passes &g_graffitiSoulList in ecx.
+// NULL if no node has the id
 GraffitiSoulNode * GraffitiSoulList::FindNode(UINT id) {
 	GraffitiSoulNode * node;
 
@@ -541,7 +485,7 @@ GraffitiSoulNode * GraffitiSoulList::FindNode(UINT id) {
 	return NULL;
 }
 
-// Appends a node for a soul and returns its id.
+// Returns the id of the new node
 inline UINT GraffitiSoulList::Add(GraffitiSoul * soul) {
 	GraffitiSoulNode * node = new GraffitiSoulNode;
 	node->id       = this->counter;
@@ -555,8 +499,6 @@ inline UINT GraffitiSoulList::Add(GraffitiSoul * soul) {
 }
 
 // Address: 0x00044520
-// Status: matching
-// Unlinks and frees the node with the given id.
 void GraffitiSoulList::RemoveNode(UINT id) {
 	GraffitiSoulNode * node;
 
@@ -568,7 +510,6 @@ void GraffitiSoulList::RemoveNode(UINT id) {
 	}
 }
 
-// Unlinks a node and frees it.
 inline void GraffitiSoulList::Erase(GraffitiSoulNode * node) {
 	*node->prevLink = node->next;
 	if (node->next != NULL) {
@@ -580,18 +521,11 @@ inline void GraffitiSoulList::Erase(GraffitiSoulNode * node) {
 }
 
 // Address: 0x00043700
-// Status: matching
-// Quality: stand-in (Language::Get defined in this object to stand for whichever first-dword getter of it the fold kept)
-// Language::Get: mov eax, [ecx]; ret. A trivial getter with
-// 112 callers across the game; identical-code folding kept this object's copy,
-// so any first-dword getter compiled here produces it. Which getter of this
-// object survived the fold is not known.
 eLANGUAGE Language::Get() {
 	return this->id;
 }
 
 // Address: 0x00043710
-// Status: matching
 CCollectible::CCollectible(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, MysteryTapePlacement * param) :
 	CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x1004);
@@ -618,14 +552,11 @@ CCollectible::CCollectible(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, My
 }
 
 // Address: 0x00043860
-// Status: matching
 CCollectible::~CCollectible() {
 	g_collisionManager.freeCollider(this->query.collider);
 }
 
 // Address: 0x000438C0
-// Status: matching
-// Drops out once the flag is set; registers the collider while drawn.
 void CCollectible::Exec0Default() {
 	TICK_EVERY(this);
 	if (!g_frame) {
@@ -642,7 +573,6 @@ void CCollectible::Exec0Default() {
 }
 
 // Address: 0x00043910
-// Status: matching
 // Animates the model, or deletes the object once its flag is set.
 void CCollectible::Exec1Default() {
 	if (this->notCollected) {
@@ -657,8 +587,7 @@ void CCollectible::Exec1Default() {
 }
 
 // Address: 0x000445A0
-// Status: matching
-// Same shape as CSpawnedGraffitiSoul::DrawListDefault with one model.
+// Like CSpawnedGraffitiSoul::DrawListDefault with one model
 void CCollectible::DrawListDefault(unsigned phase) {
 	if (this->notCollected == FALSE) {
 		return;
@@ -690,7 +619,7 @@ void CCollectible::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Asks once whether the object is near enough to be drawn.
+// Tests if the object is near enough to draw, until it is seen
 inline void Appear(CActBase * act, BOOL * seen, float * fade) {
 	if (*seen == FALSE) {
 		*seen = act->GetFadeInView(fade);
@@ -698,7 +627,6 @@ inline void Appear(CActBase * act, BOOL * seen, float * fade) {
 }
 
 // Address: 0x00044660
-// Status: matching
 CMysteryTapeCollectView::CMysteryTapeCollectView(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD dwTapeID) :
 	CDrawBase(lpParent, ActID, Flags) {
 	this->m_Viewport    = g_fullScreenRect;
@@ -710,10 +638,7 @@ CMysteryTapeCollectView::CMysteryTapeCollectView(CActBase * lpParent, eACTID Act
 }
 
 // Address: 0x00043950
-// Status: matching
-// Calls ~CActBase (0x11000) directly: CDrawBase's destructor is implicit and
-// inlined here (its out-of-line copy at 0x121D0 serves the unwind block).
-// Marks the tape and its five sub-flags (0x20 + 5 * tape + i) collected.
+// Marks the tape and its five sub-flags (0x20 + 5 * tape + i) collected
 CMysteryTapeCollectView::~CMysteryTapeCollectView() {
 	g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_SPECIAL, this->m_dwTapeID, 1);
 	for (UINT i = 0; i < 5; i++) {
@@ -723,13 +648,8 @@ CMysteryTapeCollectView::~CMysteryTapeCollectView() {
 }
 
 // Address: 0x000439F0
-// Status: matching
-// Plays the collect sound once, then places the view's camera from the
-// misc-file animation relative to the first player, deleting the view when
-// the animation ends. Also slot 10 of CGraffitiSoulCollectView's vtable
-// (identical-code fold). Without a misc file the default block is used,
-// copied whole although only its first eight values are set (as in the
-// original).
+// Plays the collect sound once and moves the camera by the misc file's animation, relative to the first player.
+// Without the file it uses a default block.
 void CMysteryTapeCollectView::Exec0FreezeCam() {
 	TICK_EVERY(this);
 	if (this->soundPlayed == FALSE) {
@@ -786,7 +706,6 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	this->cameraRoll    = out.roll;
 }
 
-// Slot 12 of the vtable: CopSpawnView's method, folded into it at 0x0001E1A0.
 void CMysteryTapeCollectView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
 	case 0x14:
@@ -811,9 +730,7 @@ void CMysteryTapeCollectView::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x00043B80
-// Status: matching
-// Spawns an CCollectible on the next free action ID in the range
-// 0x15B4..0x19B4, as spawnPickupList does. Returns the ID. The parameters follow the constructor call.
+// Spawns a CCollectible on the next free action ID in 0x15B4..0x19B4 and returns the ID
 int SpawnMysteryTape(CActBase * parent, MysteryTapePlacement * param) {
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if (ActID >= 0) {
@@ -822,26 +739,9 @@ int SpawnMysteryTape(CActBase * parent, MysteryTapePlacement * param) {
 	return ActID;
 }
 
-// Address: 0x00043EA0
-// Status: matching
-// PickupList::`scalar_deleting_destructor', compiler-generated here because this
-// object constructs PickupList and so emits its vtable; the destructor body is
-// at 0x000432E0, in the code before this object's first function.
-
-// Address: 0x00044580
-// Status: matching
-// CCollectible::`scalar_deleting_destructor', generated with the vtable of
-// the constructor 0x00043710; the destructor body is at 0x00043860.
-
-// Address: 0x00044720
-// Status: matching
-// CMysteryTapeCollectView::`scalar_deleting_destructor', generated here with
-// the vtable of the constructor above; the destructor body is at 0x00043950.
-
 // Address: 0x00044740
-// Status: matching
-// Spawns a PickupList on the next free action ID in the range 0x15B4..0x19B4.
-// Returns the ID, or eACTID_NOTINDEXED if none is free.
+// Spawns a PickupList on the next free action ID in 0x15B4..0x19B4. Returns the ID, or eACTID_NOTINDEXED if none is
+// free.
 eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if ((int)ActID >= 0) {
@@ -851,11 +751,7 @@ eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList) {
 }
 
 // Address: 0x000447C0
-// Status: matching
-// Spawns an CSpawnedGraffitiSoul for a graffiti soul on the next free action ID in
-// the range 0x15B4..0x19B4, as spawnPickupList does. The first
-// parameter is the mission, taken as its base CActBase because CMission is not
-// declared yet.
+// Spawns a CSpawnedGraffitiSoul on the next free action ID in 0x15B4..0x19B4. mssn is the mission.
 int SpawnSoul(CActBase * mssn, GraffitiSoul * soul) {
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_PLAYERCHILD_MAYBE_MIN, eACTID_PLAYERCHILD_MAYBE_MAX);
 	if (ActID >= 0) {
@@ -865,7 +761,6 @@ int SpawnSoul(CActBase * mssn, GraffitiSoul * soul) {
 }
 
 // Address: 0x00044840
-// Status: matching
 // Creates a CMysteryTapeCollectView as a child of the mission action.
 void createMysteryTapeCollectView(DWORD dwTapeID) {
 	CActBase * lpParent = g_lpActMan->GetAction(eACTID_MISSION);
@@ -873,8 +768,3 @@ void createMysteryTapeCollectView(DWORD dwTapeID) {
 		new CMysteryTapeCollectView(lpParent, eACTID_NOTINDEXED, eACTFLAG_CAMERA, dwTapeID);
 	}
 }
-
-// Address: 0x00044920
-// Status: matching
-// CSpawnedGraffitiSoul::`scalar_deleting_destructor', generated with the vtable of
-// the constructor 0x00044250; the destructor body is at 0x000448B0.

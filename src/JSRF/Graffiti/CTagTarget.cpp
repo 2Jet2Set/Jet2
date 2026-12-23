@@ -1,20 +1,12 @@
-/* JSRF Decompilation: JSRF/Graffiti/CTagTarget.cpp
-Object 0x000ED420-0x000EDAF3: the mission object CTagTarget (vtable
-0x001CEF68, 16 slots, second vtable 0x001CEF60 at 0x44; 0xF0 bytes), one for
-each entry of the record of a mission object. It derives from CActBase and
-from the path node CPathNode, like CPathThrower_MAYBE, and overrides the slots
-below.
-
-*/
+/* CTagTarget: a mission object with a tag to spray, one per entry of its record */
 
 #include "CTagTarget.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The mark of the tag (an absolute pointer to it is in the tag) and the tag
-// that the object registers
 // Address: 0x0021A1A8
+// The tag's mark (the tag keeps an absolute pointer to it) and the tag that the object registers
 static TagMarkSource g_targetMark = {
 	{ {
 		{ 0.0f, -5.0f, 0.0f },
@@ -58,7 +50,6 @@ static TagData g_targetTag = {
 };
 
 // Address: 0x000ED7E0
-// Status: matching
 CTagTarget::CTagTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, TagTargetRecord * record, UINT index)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
@@ -107,7 +98,6 @@ CTagTarget::CTagTarget(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, TagTar
 }
 
 // Address: 0x000ED420
-// Status: matching
 CTagTarget::~CTagTarget() {
 	if (this->effect != -1) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -124,12 +114,10 @@ CTagTarget::~CTagTarget() {
 }
 
 // Address: 0x000ED4D0
-// Status: matching
-// Registers the collision object and the tag while the player is near, and
-// plays the animation once.
+// Registers the collision object and the tag while the player is near, and plays the animation once
 void CTagTarget::Exec0Default() {
 	TICK_EVERY(this);
-	// the collision and the tag go by the player's place of the frame; the animation moves every tick
+	// collision and tag use the player's position on the 60 Hz frame, the animation moves every tick
 	if (g_frame) {
 		float distance = vDist(&g_missionPlayer->playerPosition, &this->position);
 		if (distance < 100.0f) {
@@ -151,9 +139,8 @@ void CTagTarget::Exec0Default() {
 }
 
 // Address: 0x000ED570
-// Status: matching
-// When the tag is painted shows the second model and the second animation;
-// the kind 2 starts an effect above it and tells the save data.
+// Once the tag is painted, shows the second model and animation. Kind 2 also starts an effect above it and updates
+// the save data.
 void CTagTarget::Exec1Default() {
 	if (!g_frame) {
 		return;
@@ -179,7 +166,6 @@ void CTagTarget::Exec1Default() {
 }
 
 // Address: 0x000ED670
-// Status: matching
 void CTagTarget::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 8) {
@@ -203,7 +189,6 @@ void CTagTarget::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000ED730
-// Status: matching
 void CTagTarget::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 8) {
@@ -225,18 +210,12 @@ void CTagTarget::DrawListFreezeCam(unsigned phase) {
 	this->m_fZ = place.z;
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CTagTarget::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
-// Address: 0x000EDA10
-// Status: matching
-// CTagTarget::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000EDA30
-// Status: matching
-// Makes a member for each entry of the record and links them into a path.
+// Makes a member for each entry of the record and links them into a path
 void __cdecl MakeTagTargets(CFlock * owner, TagTargetRecords * record) {
 	TagTargetRecord * entry = record->entries;
 	CPathNode * prev = NULL;

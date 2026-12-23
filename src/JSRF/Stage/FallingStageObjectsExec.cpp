@@ -1,11 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/FallingStageObjectsExec.cpp
-Object 0x000A8740-0x000AA17F: the CPlayer helpers
-CreateObjectSets and ReleaseObjectSets and the stage object class CFallingStageObjects.
-
-Order. Exec0Default is defined behind the destructor and ahead of the helpers
-it calls, so it waits and comes out last, behind the scalar deleting
-destructor (which waits for the destructor).
-*/
+/* CFallingStageObjects, and CPlayer's CreateObjectSets and ReleaseObjectSets */
 
 #include <string.h>
 #include "../Effect/CShards.hpp"
@@ -13,20 +6,14 @@ destructor (which waits for the destructor).
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
-// The curves' points, which MakeCubicCurve needs 16-byte aligned (CurveBase::InitKeys refuses a table that is not).
-// VC7 ignores __declspec(align) on a variable but keeps it on a type, so each table is the one member of an aligned
-// union. Jet2's jump curve and spare blend curve (data_00215790.cpp) are float tables of their own, aligned to 4:
-// CreateObjectSets copies each to an aligned table here (they were inside the default stats, aligned by chance).
+// Curve points, aligned to 16 bytes because CurveBase::InitKeys refuses other tables. The jump curve and spare blend
+// curve (data_00215790.cpp) are only aligned to 4, so CreateObjectSets copies them here.
 union __declspec(align(16)) BlendCurvePoints { float points[11][4]; };
 union __declspec(align(16)) JumpCurvePoints { float points[13][4]; };
 extern BlendCurvePoints g_blendCurvePointsAligned;
 static JumpCurvePoints s_jumpCurvePointsAligned;
 static BlendCurvePoints s_spareBlendCurvePointsAligned;
 
-// Slots 4 to 6 of CFallingStageObjects: not in this object's code; the linker folded
-// the bodies with the identical ones of the other event slots at 0x000AECC0,
-// 0x000AEE80 and 0x000AE660. The draw one runs only without the action of
-// eACTID 0xEB or while its member 0xA4 is set.
 void CFallingStageObjects::Exec0Event() {
 	this->Exec0Default();
 }
@@ -43,8 +30,7 @@ void CFallingStageObjects::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x000A8740
-// Status: matching
-// Makes the three curves of the player (13, 11 and 11 points).
+// Makes the player's three curves (13, 11 and 11 points)
 void CPlayer::CreateObjectSets() {
 	this->jumpCurveCount = 13;
 	memcpy(s_jumpCurvePointsAligned.points, g_jumpCurvePoints, sizeof(s_jumpCurvePointsAligned.points));
@@ -57,8 +43,7 @@ void CPlayer::CreateObjectSets() {
 }
 
 // Address: 0x000A87A0
-// Status: matching
-// Releases the three curves until their reference counts reach zero.
+// Releases the three curves until their reference counts are zero
 void CPlayer::ReleaseObjectSets() {
 	while (this->jumpCurve->Release() != 0) {
 	}
@@ -69,11 +54,6 @@ void CPlayer::ReleaseObjectSets() {
 }
 
 // Address: 0x000A87E0
-// Status: matching
-// Quality: stand-in (local copies of this and of the arguments, which emit no code, order the stores)
-// Local copies of this and of the arguments the body uses set the [induction + array] order of the
-// zero-angle stores: the copies change the numbering the optimizer orders those operands by, and emit
-// no code of their own. Which arguments need a copy differs between the three sibling constructors.
 CFallingStageObjects::CFallingStageObjects(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	CFallingStageObjects * self = this;
@@ -148,7 +128,6 @@ CFallingStageObjects::CFallingStageObjects(CActBase * lpParent, eACTID ActID, eA
 }
 
 // Address: 0x000A8B50
-// Status: matching
 CFallingStageObjects::~CFallingStageObjects() {
 	if (this->objects != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -164,9 +143,7 @@ CFallingStageObjects::~CFallingStageObjects() {
 }
 
 // Address: 0x000A9830
-// Status: matching
-// Moves the objects: sets them up in state 0, lets them fall and bounce in
-// state 3 (rotating them with their speed) until they stop, and queues
+// State 0 sets the objects up. State 3 lets them fall, bounce and rotate with their speed until they stop, and queues
 // their collision queries.
 void CFallingStageObjects::Exec0Default() {
 	for (UINT i = 0; i < this->count; i++) {
@@ -322,7 +299,6 @@ void CFallingStageObjects::Exec0Default() {
 }
 
 // Address: 0x000A8C00
-// Status: matching
 void CFallingStageObjects::Exec1Default() {
 	void * found;
 	for (UINT i = 0; i < this->count; i++) {
@@ -451,10 +427,8 @@ void CFallingStageObjects::Exec1Default() {
 }
 
 // Address: 0x000A9200
-// Status: matching
-// Draws the visible objects. Phase 1 draws and marks them for the next
-// frame, phase 2 stores the matrix and the depth, phase 3 draws the stored
-// ones with a fixed matrix.
+// Phase 1 draws the visible objects and marks them for the next frame, phase 2 stores the matrix and depth, phase 3
+// draws the stored ones with a fixed matrix
 void CFallingStageObjects::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].regionHandle != -1 && g_stageRegions.IsRegionMarked(this->objects[i].regionHandle) != 0) {
@@ -554,9 +528,8 @@ void CFallingStageObjects::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000A95B0
-// Status: matching
-// Sets the stopped flag (bit 31) when one of the object's axes, turned by its
-// rotation, points straight up or down, and returns whether it did.
+// Sets the stopped flag (bit 31) when one of the object's rotated axes points straight up or down. Returns whether it
+// did.
 BOOL CFallingStageObjects::CheckAtRest(UINT index) {
 	CollisionPlane up;
 	CollisionPlane axis;
@@ -606,9 +579,7 @@ BOOL CFallingStageObjects::CheckAtRest(UINT index) {
 }
 
 // Address: 0x000A9760
-// Status: matching
-// Sets or clears the bits of mask in the flags of an object: which is 1 for
-// the object's own flags, anything else for the flags of its data record.
+// Sets or clears mask's bits in an object's own flags (which is 1) or its data record's flags
 void CFallingStageObjects::SetFlags(UINT index, UINT which, UINT mask, BOOL set) {
 	if (set) {
 		switch (which) {
@@ -632,21 +603,13 @@ void CFallingStageObjects::SetFlags(UINT index, UINT which, UINT mask, BOOL set)
 }
 
 // Address: 0x000A97C0
-// Status: matching
-// Throws the object: sets its velocity from a direction.
+// Sets the object's velocity from a direction
 void CFallingStageObjects::Throw(UINT index, UINT unused, D3DVECTOR * direction) {
 	this->objects[index].velocity.x = direction->x * 0.8f;
 	this->objects[index].velocity.y = direction->y * 0.6f;
 	this->objects[index].velocity.z = direction->z * 0.8f;
 }
 
-// Address: 0x000A9810
-// Status: matching
-// CFallingStageObjects::`scalar_deleting_destructor', generated with the vtable by the
-// constructor (so it is part of this object's code even though the original
-// places it after the other methods).
-
-// Slots 12 and 15: the folded body at 0x000B3DE0 (CActBase::callDrawDefault)
 inline void CFallingStageObjects::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -656,8 +619,8 @@ inline void CFallingStageObjects::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x00215C10
-// Aligned to 16 bytes, as it is on the Xbox: CurveBase::InitKeys refuses a table that is not, and a player without
-// its blend curve crashes when it is deleted (leaving the title for VS mode). See BlendCurvePoints.
+// Must be 16-byte aligned (see BlendCurvePoints). Without its blend curve a player crashes when deleted, for example
+// when leaving the title for VS mode.
 BlendCurvePoints g_blendCurvePointsAligned = { {
 	{ 0, 0, 0, 0 },
 	{ 0, 0.015f, 0, 0 },

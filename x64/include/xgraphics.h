@@ -1,4 +1,4 @@
-// <xgraphics.h> for the game: the functions of the Xbox's graphics library that its units use (host/d3d8.cpp).
+// The parts of <xgraphics.h> the game uses (host/d3d8.cpp)
 #pragma once
 #include <xtl.h>
 

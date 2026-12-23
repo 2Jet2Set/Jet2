@@ -1,29 +1,14 @@
-/* JSRF Decompilation: JSRF/Actor/FlockStates.cpp
-CMissionMachine_MAYBE, CFlockState_MAYBE, CFlockChain_MAYBE, 0x000C4060-0x000C44F0.
-*/
+/* CMissionMachine_MAYBE, CFlockState_MAYBE and CFlockChain_MAYBE */
 
 #include "../Mission/MissionMachine.hpp"
 #include "../Core/TickRate.hpp"
 
-// Address: 0x000C4060
-// Status: matching
-// Symbol: ??1CMissionMachine_MAYBE@@UAE@XZ
-// The destructor of the base, called from the scalar deleting destructor 0x000C44F0.
-
-// Address: 0x000C4070
-// Status: matching
-// CMissionMachine_MAYBE::`scalar_deleting_destructor'.
-
 // Address: 0x000C4090
-// Status: matching
 CFlockState_MAYBE::CFlockState_MAYBE() {
 	this->state = 0;
 }
 
 // Address: 0x000C40A0
-// Status: matching
-// The list is walked by a plain for loop: its step and test are separate blocks, which is where the copy
-// of the next node (mov eax, edx) before the test comes from.
 void CFlockState_MAYBE::PlaceNextNode() {
 	CFlock * owner = this->owner;
 	UINT flags = owner->flags;
@@ -70,9 +55,8 @@ void CFlockState_MAYBE::PlaceNextNode() {
 }
 
 // Address: 0x000C41B0
-// Status: matching
 void CFlockChain_MAYBE::Exec0() {
-	// the states count frames and decide: once a frame, whatever the rate of the flock that runs them
+	// the states run once a frame
 	if (!g_frame) {
 		return;
 	}
@@ -81,14 +65,12 @@ void CFlockChain_MAYBE::Exec0() {
 }
 
 // Address: 0x000C41D0
-// Status: matching
 void CFlockChain_MAYBE::StartAtFirstNode() {
 	this->state = 1;
 	this->current = this->owner->first;
 }
 
 // Address: 0x000C41F0
-// Status: matching
 void CFlockChain_MAYBE::State1() {
 	if (this->counter >= this->params->stepFrames) {
 		CFlock * owner = this->owner;
@@ -122,7 +104,6 @@ void CFlockChain_MAYBE::State1() {
 }
 
 // Address: 0x000C42A0
-// Status: matching
 void CFlockChain_MAYBE::State2() {
 	if (this->owner->chainPrev == 0) {
 		this->owner->pathCount = this->params->pathCount;
@@ -134,10 +115,6 @@ void CFlockChain_MAYBE::State2() {
 }
 
 // Address: 0x000C42E0
-// Status: matching
-// The test of the top flag stands twice: in the arm without a parent, and again behind that arm for both cases. The
-// path that comes out of the arm with the flag set skips the second test, and the other path's test is why the
-// parent is asked for again under it.
 void CFlockChain_MAYBE::State3() {
 	CFlock * owner = this->owner;
 	UINT flags = owner->flags;
@@ -206,19 +183,11 @@ void CFlockChain_MAYBE::State3() {
 }
 
 // Address: 0x000C44D0
-// Status: matching
 CFlockChain_MAYBE::CFlockChain_MAYBE() {
 	this->state = 0;
 	this->index = 0;
 	this->counter = 0;
 }
-
-// Address: 0x000C44F0
-// Status: matching
-// Symbol: ??_GCFlockState_MAYBE@@UAEPAXI@Z
-// The scalar deleting destructor of both CFlockState_MAYBE and
-// CFlockChain_MAYBE (slot 4 of both vtables): VC7 emits one per class, with a call
-// of the base destructor 0x000C4060, and the linker folded them.
 
 // Address: 0x0021615C
 ChainStateFunc g_chainStateFuncs[4] = {

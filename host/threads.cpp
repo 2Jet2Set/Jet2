@@ -1,7 +1,6 @@
-// Threads the game creates suspended. Windows starts a thread by running the DLLs' thread attach code under the
-// loader lock; CRI's ADX suspends and resumes its threads from outside at any time, which the Xbox allows, and a
-// thread suspended there holds the loader lock for good. Such a thread here runs its start first and stops itself
-// after it, so a suspension always finds it in the game's code.
+// Threads the game creates suspended. CRI's ADX suspends its threads at any time, but a new Windows thread first runs
+// DLL attach code under the loader lock, and stopping there holds it for good. So these threads start first and then
+// suspend themselves.
 #include <windows.h>
 
 namespace {
@@ -32,19 +31,19 @@ extern "C" HANDLE __stdcall HostCreateThread(SECURITY_ATTRIBUTES * security, SIZ
 	}
 	WaitForSingleObject(start.started, INFINITE);
 	CloseHandle(start.started);
-	// past SetEvent it holds no lock; wait until it has stopped itself, so the caller's ResumeThread starts it
+	// past SetEvent it holds no lock. Wait until it has suspended itself, so the caller's ResumeThread starts it.
 	for (;;) {
 		DWORD count = SuspendThread(thread);
 		ResumeThread(thread);
 		if (count >= 1) break;
-		Sleep(1);   // (0: it could be stopped again each time before it got there)
+		Sleep(1);   // 0 could suspend it again before it gets there
 	}
 	return thread;
 }
 
 namespace {
 
-// A thread of CAlertableThread parks itself, at the APC of its alertable wait: it holds no lock there.
+// An APC in the thread's alertable wait, where it holds no lock
 void CALLBACK Park(ULONG_PTR parked) {
 	SetEvent((HANDLE)parked);
 	SuspendThread(GetCurrentThread());
@@ -52,16 +51,13 @@ void CALLBACK Park(ULONG_PTR parked) {
 
 }  // namespace
 
-// CAlertableThread::Suspend (MUSASHI/CAlertableThread.hpp, x64/edits.py HOOKS). The Xbox suspends the thread wherever
-// it is; here it can be inside the heap (its wait makes a vector each time round), and with it suspended there every
-// allocation of the other threads waits for it, for good when the game does not resume it (CFileStream with the flag
-// 0x80). The thread suspends itself instead, at its next alertable wait, and this returns when it has: once the
-// step of its callback it is in has ended, at once while it waits. Suspended already, it is counted again, as
-// SuspendThread does.
+// CAlertableThread::Suspend (x64/edits.py HOOKS). Stopped anywhere, the thread could be inside the heap and block
+// everyone else, for good if the game never resumes it (CFileStream with flag 0x80). So it suspends itself at its
+// next alertable wait, and this returns once it has.
 extern "C" void __stdcall HostSuspendThread(HANDLE thread) {
 	DWORD count = SuspendThread(thread);
 	if (count == (DWORD)-1) return;
-	if (count > 0) return;   // parked by an earlier call: one more to resume, as on the Xbox
+	if (count > 0) return;   // parked already, needs one more resume
 	ResumeThread(thread);
 	if (GetThreadId(thread) == GetCurrentThreadId()) {
 		SuspendThread(thread);
@@ -73,9 +69,9 @@ extern "C" void __stdcall HostSuspendThread(HANDLE thread) {
 		SuspendThread(thread);
 		return;
 	}
-	HANDLE handles[2] = { parked, thread };   // the thread ending ends the wait too
+	HANDLE handles[2] = { parked, thread };   // also returns if the thread ends
 	if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0) {
-		// past SetEvent it holds no lock: wait until it has stopped itself
+		// past SetEvent it holds no lock. Wait until it has suspended itself.
 		for (;;) {
 			DWORD c = SuspendThread(thread);
 			if (c == (DWORD)-1) break;

@@ -1,11 +1,9 @@
-// Xbox texture layouts and GPU textures made from them. A texture's memory belongs to the game, which may rewrite
-// it at any time: each one in use is looked at once a frame (hashed, unless its memory is watched and was not written)
-// and uploaded again when it changed.
+// Xbox texture layouts, and the GPU textures made from them. The game may rewrite a texture's memory at any time, so
+// each one in use is hashed once a frame and uploaded again when it changed.
 //
-// HD textures: a PNG in hd\ beside the executable named by a texture's hash (the first 16 hex digits of its name) is
-// drawn in its place, at whatever size it is, with a full chain of mipmaps; the game's coordinates are the same, so it
-// only has to keep the original's proportions. JSRF_TEXDUMP=1 saves every texture the game draws, as it decodes it,
-// in texdump\ as <hash>_<width>x<height>_<format>.png: the names to give replacements.
+// HD textures: a PNG in the hd folder whose name starts with a texture's hash (16 hex digits) is drawn instead, at
+// any size with the same proportions. JSRF_TEXDUMP=1 saves every texture the game draws in the texdump folder as
+// <hash>_<width>x<height>_<format>.png.
 #include "xd3d.h"
 #include "video.h"
 #include <atomic>
@@ -26,7 +24,7 @@ int HostSkinPictureOf(const uint8_t * data, size_t bytes, unsigned width, unsign
 gpu::Texture * HostSkinTexture(int picture);
 
 static unsigned s_frame = 1;
-unsigned g_textureEpoch = 1;   // moves on whenever a texture may have to be looked at again: what device.cpp remembers of one is of this
+unsigned g_textureEpoch = 1;   // changes whenever a texture may have to be looked up again (device.cpp caches them)
 
 static void DropUnused();
 void HostTextureFrame() {
@@ -205,8 +203,6 @@ static uint64_t Hash(const void * data, size_t bytes, uint64_t seed) {
 	return a ^ (b >> 29) ^ (b << 35);
 }
 
-// ---- HD replacements and the dump ---------------------------------------------------------------------------------
-
 static std::wstring ExecutableFolder() {
 	wchar_t path[MAX_PATH];
 	GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -214,7 +210,7 @@ static std::wstring ExecutableFolder() {
 	return s.substr(0, s.find_last_of(L'\\') + 1);
 }
 
-// hd\'s PNGs by the hash their name starts with, looked for once
+// PNGs in the hd folder, by hash
 static const std::unordered_map<uint64_t, std::wstring> & Replacements() {
 	static std::unordered_map<uint64_t, std::wstring> found = [] {
 		std::unordered_map<uint64_t, std::wstring> map;
@@ -237,18 +233,14 @@ static const std::unordered_map<uint64_t, std::wstring> & Replacements() {
 	return found;
 }
 
-// ---- a picture of the player's own as their graffiti ----
-// ss.png, s.png, m.png, l.png and xl.png in mods\graffiti (beside the folders of the graffiti drawn in the game) are the
-// player's graffiti of those sizes, in the story and online, where each is sent as a drawing is and the others see
-// it; a size with no file is the game's. The sizes are 128 by 128 (ss and s), 384 by 256, 512 by 256 and 1024 by 256:
-// a picture is scaled to fit, whole, with nothing about it where its shape is not the size's. One of more than 4096
-// pixels a side or 8 MB is left out.
+// The player's own pictures as graffiti: ss.png, s.png, m.png, l.png and xl.png in mods/graffiti replace their
+// graffiti of that size, also online. Sizes are 128x128 (ss and s), 384x256, 512x256 and 1024x256. Pictures are
+// scaled to fit. Those over 4096 pixels a side or 8 MB are skipped.
 std::wstring HostGraffitiFolder();   // host/files.cpp
 namespace {
 const UINT MOD_WIDE[5] = { 128, 128, 384, 512, 1024 }, MOD_HIGH[5] = { 128, 128, 256, 256, 256 };
 
-// The pixels (BGRA) as the game has a graffiti: blocks of 16 bytes, sixteen alphas of four bits and then two colours
-// (565) and sixteen choices of the four between them (the Xbox's format 0x0E). Without alpha: DXT1 (0x0C).
+// Encodes BGRA pixels as DXT3 (Xbox format 0x0E, as graffiti are stored), or DXT1 (0x0C) without alpha
 void ModEncode(const std::vector<uint32_t> & pixels, UINT wide, UINT high, uint8_t * out, bool alpha = true) {
 	for (UINT by = 0; by < high; by += 4)
 		for (UINT bx = 0; bx < wide; bx += 4, out += alpha ? 16 : 8) {
@@ -264,7 +256,7 @@ void ModEncode(const std::vector<uint32_t> & pixels, UINT wide, UINT high, uint8
 				for (int k = 0; k < 3; k++) low[k] = std::min(low[k], c[i][k]), top[k] = std::max(top[k], c[i][k]);
 			}
 			if (!seen) for (int k = 0; k < 3; k++) low[k] = top[k] = 0;
-			// the two colours are the ends of the box's diagonal: the one that runs as red does with green and with blue
+			// the two colours are opposite corners of the colour box, picked by how green and blue change with red
 			long withGreen = 0, withBlue = 0;
 			for (int i = 0; i < 16; i++) {
 				if (!(alphas >> i * 4 & 15)) continue;
@@ -303,8 +295,7 @@ void ModEncode(const std::vector<uint32_t> & pixels, UINT wide, UINT high, uint8
 		}
 }
 
-// A picture scaled into the middle of wide by high, whole: each pixel the mean of what it covers of the picture
-// (colour by its alpha)
+// Scales a picture to fit in the middle of wide by high, averaging pixels weighted by alpha
 std::vector<uint32_t> ModFit(const std::vector<uint32_t> & from, UINT fromWide, UINT fromHigh, UINT wide, UINT high) {
 	std::vector<uint32_t> to((size_t)wide * high, 0);
 	double scale = std::min((double)wide / fromWide, (double)high / fromHigh);
@@ -329,7 +320,7 @@ std::vector<uint32_t> ModFit(const std::vector<uint32_t> & from, UINT fromWide, 
 	return to;
 }
 
-// The five sizes' pictures as the game has them, empty where there is none
+// The five pictures, encoded, empty if missing
 const std::vector<uint8_t> * ModGraffiti() {
 	static std::vector<uint8_t> made[5];
 	static bool looked;
@@ -341,21 +332,20 @@ const std::vector<uint8_t> * ModGraffiti() {
 		std::wstring path = folder + names[size];
 		WIN32_FILE_ATTRIBUTE_DATA data;
 		if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) || data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-		if (data.nFileSizeHigh || data.nFileSizeLow > 8 << 20) { HostLog("graffiti: %ls is more than 8 MB, and left out", names[size]); continue; }
+		if (data.nFileSizeHigh || data.nFileSizeLow > 8 << 20) { HostLog("graffiti: %ls is over 8 MB, skipped", names[size]); continue; }
 		std::vector<uint32_t> pixels;
 		UINT wide = 0, high = 0;
-		if (!HostPngLoad(path.c_str(), pixels, wide, high) || !wide || !high) { HostLog("graffiti: %ls is not a picture this reads", names[size]); continue; }
-		if (wide > 4096 || high > 4096) { HostLog("graffiti: %ls is more than 4096 pixels a side, and left out", names[size]); continue; }
+		if (!HostPngLoad(path.c_str(), pixels, wide, high) || !wide || !high) { HostLog("graffiti: %ls is not a supported picture", names[size]); continue; }
+		if (wide > 4096 || high > 4096) { HostLog("graffiti: %ls is over 4096 pixels a side, skipped", names[size]); continue; }
 		made[size].resize(MOD_WIDE[size] * MOD_HIGH[size]);
 		ModEncode(ModFit(pixels, wide, high, MOD_WIDE[size], MOD_HIGH[size]), MOD_WIDE[size], MOD_HIGH[size], made[size].data());
-		HostLog("graffiti: %ls is the player's, %u by %u", names[size], wide, high);
+		HostLog("graffiti: using %ls, %u by %u", names[size], wide, high);
 	}
 	return made;
 }
 }
 
-// The player's picture for a size of graffiti, into out (which may be null): 1 when there is one
-// (Files/FileManager.cpp's CopyTagToImage by x64/edits.py, and Graffiti/NetGraffiti.cpp, which tells the server of it)
+// Copies the player's picture for a graffiti size to out (may be null). Returns 1 if there is one.
 extern "C" int HostModGraffiti(int size, void * out) {
 	if (size < 0 || size >= 5) return 0;
 	const std::vector<uint8_t> & picture = ModGraffiti()[size];
@@ -369,10 +359,10 @@ void HostEncodeBlocks(const std::vector<uint32_t> & pixels, UINT wide, UINT high
 	ModEncode(pixels, wide, high, out, alpha);
 }
 
-// One 4x4 block of BC1/2/3 as BGRA.
+// One 4x4 BC1/2/3 block to BGRA
 void HostDecodeBlock(DWORD format, const uint8_t * block, uint32_t out[16]) { skin::DecodeBlock(format, block, out); }
 
-// texdump\<hash>_<w>x<h>_<format>.png: the top level of a 2D texture, once
+// Saves the top level of a 2D texture once (JSRF_TEXDUMP)
 static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash) {
 	static const bool on = getenv("JSRF_TEXDUMP") && atoi(getenv("JSRF_TEXDUMP"));
 	static std::unordered_set<uint64_t> done;
@@ -409,9 +399,8 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 	if (!HostPngSave((folder + name).c_str(), pixels.data(), width, height, true)) HostLog("could not save %ls%ls", folder.c_str(), name);
 }
 
-// Whether the title menu's sheet in hd\ has the port's fourth entry lettered in its fourth place (tools/hdtitle.py):
-// white letters in rows 175 to 190 of its 256. A sheet of before the entry, or none, has not, and the title names
-// the entry in the game's text (src/JSRF/Menu/CTitleScreen.cpp).
+// Whether the title menu's sheet in the hd folder has the port's fourth entry: white letters in rows 175 to 190 of
+// 256. If not, the title writes it as text (src/JSRF/Menu/CTitleScreen.cpp).
 extern "C" int HostTitleOnlineDrawn(void) {
 	static int drawn = [] {
 		auto it = Replacements().find(0x4a91a3a993ca8fd4ull);
@@ -430,7 +419,6 @@ extern "C" int HostTitleOnlineDrawn(void) {
 	return drawn;
 }
 
-// A PNG as a 2D BGRA texture with all its mipmaps
 static bool LoadReplacement(const std::wstring & path, gpu::Texture *& texture) {
 	std::vector<uint32_t> pixels;
 	UINT width, height;
@@ -448,15 +436,13 @@ static bool LoadReplacement(const std::wstring & path, gpu::Texture *& texture) 
 	return texture != nullptr;
 }
 
-// The HD replacement of the texture of that hash, if hd\ has one
 static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
 	if (info.cube || info.volume) return false;
 	auto it = Replacements().find(hash);
 	return it != Replacements().end() && LoadReplacement(it->second, texture);
 }
 
-// The menu sheet, whose A, B, L and R are a PlayStation pad's in ps_<hash>.png (tools/hdpad.py), drawn in its place while
-// the player is on one
+// The menu sheet with A, B, L and R. ps_<hash>.png has a PlayStation pad's buttons, and is drawn while one is used.
 static const uint64_t MENU_SHEET = 0xe49049ae7d050019ull;
 int HostPlayStation();   // host/input.cpp
 static std::wstring PadSheet() { return ExecutableFolder() + L"hd\\ps_e49049ae7d050019.png"; }
@@ -472,7 +458,7 @@ static gpu::Texture * PadTexture() {
 	}();
 	return texture;
 }
-// The map's right stick has the sheet's R on it, and is no R2 (Hud/SoulCounters.cpp and StageCounters.cpp, x64/edits.py)
+// The map's right stick uses the sheet's R and isn't R2, so it needs the plain sheet
 static bool s_plainSheet;
 extern "C" void HostPlainSheet(int plain) {
 	s_plainSheet = plain != 0;
@@ -485,7 +471,7 @@ struct CacheKey {
 	bool operator==(const CacheKey & o) const { return data == o.data && format == o.format && size == o.size; }
 };
 struct CacheHash {
-	// the low bits are those a table looks at: addresses are whole pages apart and the formats few, so they are mixed
+	// mix the high bits down: addresses are whole pages apart, so the low bits hardly differ
 	size_t operator()(const CacheKey & k) const {
 		uint64_t h = (k.data ^ (uint64_t)k.format << 32 ^ (uint64_t)k.size << 13) * 0x9E3779B97F4A7C15ull;
 		return (size_t)(h ^ h >> 29);
@@ -494,11 +480,11 @@ struct CacheHash {
 struct CacheEntry {
 	gpu::Texture * texture = nullptr;
 	uint64_t hash = 0;
-	uint64_t seen = 0;      // HostHashBytes of what it was made of: many times faster than Hash, which names the files of hd
-	uint64_t probe = 0;     // HostProbeBytes of it
-	bool changed = false;   // once made, it was drawn into
-	uint8_t turn = 0;       // when all of it is looked at
-	bool hd = false;        // drawn from a replacement in the hd folder
+	uint64_t seen = 0;      // HostHashBytes of the source, much faster than Hash, which names the hd files
+	uint64_t probe = 0;     // from HostProbeBytes
+	bool changed = false;   // modified after it was made
+	uint8_t turn = 0;       // which frame it gets its full check
+	bool hd = false;
 	const Glow * glow = nullptr;
 	int skin = -1;          // character texture id (host/skins.cpp), or -1
 	unsigned checked = 0;
@@ -506,14 +492,14 @@ struct CacheEntry {
 };
 static std::unordered_map<CacheKey, CacheEntry, CacheHash> s_cache;
 
-// A mission's file is loaded: the textures nothing drew in the one before it are let go, with the next frame. (Each
-// stage's lie at addresses of their own, so those of stages gone by are never asked for again.)
+// Set when a mission's file is loaded. The next frame frees the textures not drawn since the previous mission began.
+// Each stage has its own addresses, so they are never asked for again.
 static std::atomic<bool> s_newMission;
 static std::atomic<unsigned> s_missions;
 void HostTextureMission() { s_newMission = true; s_missions++; }
 unsigned HostTextureMissions() { return s_missions; }
 static void DropUnused() {
-	static unsigned since;   // the frame the mission before began with
+	static unsigned since;
 	if (!s_newMission.exchange(false)) return;
 	size_t before = s_cache.size();
 	for (auto it = s_cache.begin(); it != s_cache.end();) {
@@ -528,7 +514,7 @@ static void DropUnused() {
 void HostTextureTouched(size_t data) {
 	g_textureEpoch++;
 	for (auto & [key, entry] : s_cache)
-		if (key.data == data) entry.checked = 0;   // hashed again
+		if (key.data == data) entry.checked = 0;   // hash it again
 }
 
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
@@ -544,7 +530,7 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 		: info.format == 0x0F ? gpu::FORMAT_BC3 : gpu::FORMAT_BGRA8;
 	UINT levels = info.levels;
 	if (compressed) {
-		// the compressed formats want whole blocks at the top level
+		// compressed formats need whole blocks
 		if ((info.width & 3) || (info.height & 3)) return false;
 	}
 	UINT largest = info.width > info.height ? info.width : info.height;
@@ -635,7 +621,7 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 		UINT bytes = XTextureBytes(info);
 		if (IsBadReadPtr(data, bytes)) return false;
 		double start;
-		// as the geometry's (device.cpp): one that never changed is looked at whole one frame in 16, else here and there
+		// like the geometry in device.cpp: unchanged ones get a full check every 16th frame, a sampled one in between
 		static const bool check = getenv("JSRF_KEEPCHECK");
 		uint64_t probe = bytes > 4096 ? HostProbeBytes(data, bytes) : 0;
 		bool probed = probe && entry.texture && !entry.changed && probe == entry.probe && ((s_frame + entry.turn) & 15);

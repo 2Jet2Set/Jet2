@@ -1,5 +1,5 @@
-// The Xbox D3D8 device, drawn through Vulkan, or Metal on a Mac (gpu.h). The game keeps D3D__RenderState and D3D__TextureState up to date,
-// so the state is read from them when something is drawn.
+// The Xbox D3D8 device on Vulkan, or Metal on a Mac (gpu.h). Draws read D3D__RenderState and D3D__TextureState, which
+// the game keeps current.
 #include <chrono>
 #include "net.h"
 #include "xd3d.h"
@@ -30,8 +30,8 @@ void HostCreateWindow();
 void HostSkipToMission();
 void HostScriptTick();
 bool HostPlaying();
-// Aligned memory of the host's malloc (the runtime's _aligned_malloc has a heap of its own, anywhere in the 64-bit
-// address space, and the game is handed this memory: host/lowmem.cpp).
+// malloc, because _aligned_malloc's heap can be anywhere in the 64-bit address space and the game gets this memory
+// (host/posix/memory.cpp)
 static void * AlignedAlloc(size_t bytes, size_t alignment) {
 	char * raw = (char *)malloc(bytes + alignment + sizeof(void *));
 	if (!raw) return nullptr;
@@ -43,13 +43,12 @@ static void AlignedFree(void * p) {
 	if (p) free(((void **)p)[-1]);
 }
 
-// The stage's sky and skyline are being drawn (JSRF/Files/StageBin.cpp, DrawStatic): shells round the camera, 3700 to 5000
-// units away, drawn before anything else. With the draw distance past the original's they leave no depth, or they would
-// hide all of the stage that is farther than they are.
+// Drawing the sky and skyline (JSRF/Files/StageBin.cpp, DrawStatic): shells 3700 to 5000 units away, drawn first.
+// With a longer draw distance they write no depth, or they'd hide everything farther away.
 static bool s_backdrop, s_sky;
 extern "C" void HostBackdrop(int on) { s_sky = on; s_backdrop = on && g_options.drawDistance > 5000; }
-static bool s_menu;   // the HUD of play is not up (HostPlaying), as of the last frame: the 2D stays 4:3
-static bool s_stage;  // a stage is up, a menu over it or not (HostStageUp), as of the last frame
+static bool s_menu;   // no gameplay HUD last frame (HostPlaying): 2D stays 4:3
+static bool s_stage;  // a stage was up last frame, maybe under a menu (HostStageUp)
 bool HostStageUp();   // host/start.cpp
 
 extern "C" DWORD * D3D__IndexData;
@@ -57,38 +56,35 @@ extern float g_viewVolume[4][2];          // MUSASHI's culling planes
 struct _D3DMATRIX { float m[4][4]; };
 extern _D3DMATRIX g_projectionBuffer;     // MUSASHI's projection matrix
 
-// ---- the device ---------------------------------------------------------------------------------------------------
-
 gpu::Device * g_gpu;
-static bool s_device;   // made (InitDevice): g_gpu draws
+static bool s_device;   // set by InitDevice: g_gpu can draw
 static UINT s_guestWidth = 640, s_guestHeight = 480;
-static UINT s_backWidth, s_backHeight;    // the host size of the back buffer
-static UINT s_pictureWidth, s_pictureHeight;   // the size it is shown at: smaller when supersampled (the render scale)
-static float s_wideScale = 1.0f;          // what x of clip space is multiplied by on the back buffer
-// How much wider than the 4:3 picture a wide window is on each side, on the 640x480 picture before it is narrowed
+static UINT s_backWidth, s_backHeight;    // back buffer size on the host
+static UINT s_pictureWidth, s_pictureHeight;   // size it's shown at, smaller when supersampled (the render scale)
+static float s_wideScale = 1.0f;          // clip space x scale for the back buffer
+// Extra width on each side of a wide window, in 640x480 units before narrowing
 static float HudOut() { return 320.0f * (1 - s_wideScale) / s_wideScale; }
 
 struct Target {
 	gpu::Texture * texture = nullptr;
-	gpu::Texture * copy = nullptr;             // what is sampled while the target is also drawn to
+	gpu::Texture * copy = nullptr;             // sampled while the target is also drawn to
 	DWORD format = 0, size = 0;
-	UINT width = 0, height = 0;                // of the guest surface
+	UINT width = 0, height = 0;                // guest surface size
 	UINT hostWidth = 0, hostHeight = 0;
-	UINT samples = 1;                          // multisampled when more (anti-aliasing): the targets as large as the screen
+	UINT samples = 1;                          // more than 1: multisampled
 	bool wide = false;
 };
 static std::unordered_map<size_t, Target *> s_colourTargets;
 static std::map<std::pair<size_t, unsigned long long>, Target *> s_depthTargets;
-// Moves on when a target is made or let go: what a draw remembers of the targets (CurrentTargets, the textures of
-// Prepare) is of this.
+// Bumped when a target is created or freed, to invalidate what draws cache
 static unsigned s_targetEpoch = 1;
-extern unsigned g_textureEpoch;   // the same of the textures (textures.cpp)
+extern unsigned g_textureEpoch;   // same for textures (textures.cpp)
 
 static XHostResource * s_backSurface, * s_frontSurface, * s_depthSurface;
 static XPixelContainer * s_renderTarget, * s_depthStencil;
 static XViewport s_viewport = { 0, 0, 640, 480, 0, 1 };
 static XMatrix s_transforms[TS_MAX];
-static unsigned s_transformed = 1;   // moves on when one of them changes
+static unsigned s_transformed = 1;   // bumped when one of them changes
 static XPixelContainer * s_textures[4];
 static struct { XResource * buffer; UINT stride; } s_streams[16];
 static UINT s_baseVertex;
@@ -99,14 +95,13 @@ static XLight s_lights[32];
 static bool s_lightOn[32];
 static XMaterial s_material;
 static float s_bump[4][6];
-static const DWORD * s_pixelShader;       // the D3DPIXELSHADERDEF of the shader selected
+static const DWORD * s_pixelShader;       // D3DPIXELSHADERDEF of the selected shader
 
 extern "C" int HostPlayerState(float * f, int * i);   // x64/edits.py
 extern "C" unsigned HostStateHash(unsigned * parts);   // x64/edits.py
-// The shader handles the game keeps are 32 bits (the Xbox's DWORD): an index into a table of the host's shader objects.
-// Index 0 is not used, so that a handle is never 0; a vertex shader's handle has bit 0 set, as Xbox D3D tells it from an
-// FVF code (the game and SetVertexShader test that bit); the objects are 16 bytes apart in the numbering, as they were in
-// memory, so the handles stay apart from the FVF codes' range and a pixel shader's handle is neither 0 nor odd.
+// The game's shader handles are 32-bit indices into this table. 0 is never used. Vertex shader handles have bit 0
+// set, as Xbox D3D and the game expect. Objects are numbered 16 apart, clear of the FVF codes and with even pixel
+// shader handles.
 static SRWLOCK s_handleLock = SRWLOCK_INIT;
 static std::vector<void *> s_handleObjects(1);
 static std::vector<size_t> s_handleFree;
@@ -141,7 +136,6 @@ static void ForgetHandle(DWORD handle) {
 	ReleaseSRWLockExclusive(&s_handleLock);
 }
 
-// The memory of textures and buffers.
 static void * ContiguousAlloc(size_t bytes, size_t alignment = 4096) {
 	void * memory = AlignedAlloc(bytes ? bytes : 1, alignment < 16 ? 16 : alignment);
 	if (!memory) HostFatal("out of memory (%zu bytes)", bytes);
@@ -166,25 +160,22 @@ static void ForgetTargets(size_t data) {
 	}
 }
 
-// Textures the game made to render into (D3DUSAGE_RENDERTARGET), by their memory: the scene goes into them, as the boost
-// effect draws it into a 512x512 and a 128x128 one and lays those over the screen. The graffiti editor's targets are
-// plain textures and stay as they are.
+// Textures the game made to render into (D3DUSAGE_RENDERTARGET), by memory address. The graffiti editor's targets are
+// plain textures and aren't in here.
 static std::unordered_map<size_t, bool> s_sceneTargets;
 
 
-// HDR (see HdrPicture): the colour targets are floats, which hold what is brighter than white, and the window's
-// buffers HDR10 where the display shows it
+// s_hdr: float colour targets, which go above white. s_hdr10: HDR10 window buffers, if the display has HDR.
 static bool s_hdr, s_hdr10;
 
 static void HostSizeOf(UINT width, UINT height, UINT & hostWidth, UINT & hostHeight, bool & screenSized, bool scene = false) {
-	// whatever is as large as the screen is rendered at the window's resolution
+	// screen-sized targets are rendered at the window's resolution
 	screenSized = width >= s_guestWidth && height >= s_guestHeight && width <= s_guestWidth * 2 && height <= s_guestHeight * 2;
 	hostWidth = screenSized ? s_backWidth : width;
 	hostHeight = screenSized ? s_backHeight : height;
-	// a smaller target of the scene, at the window's scale and shape (and widened as the screen is), or the boost
-	// stretches 512 pixels across the window
+	// smaller scene targets get the window's scale and shape too, or the boost stretches 512 pixels across the window
 	if (scene && !screenSized && g_options.originalBoost && width * 2 <= s_guestWidth) {
-		screenSized = true;   // the original boost's ghost: as coarse as it was
+		screenSized = true;   // the original boost's ghost stays coarse
 	} else if (scene && !screenSized) {
 		hostWidth = std::max(1u, (UINT)((unsigned long long)width * s_backWidth / s_guestWidth));
 		hostHeight = std::max(1u, (UINT)((unsigned long long)height * s_backHeight / s_guestHeight));
@@ -210,7 +201,7 @@ static Target * ColourTarget(const XPixelContainer * surface) {
 	desc.height = t->hostHeight;
 	desc.target = true;
 	if (s_hdr) desc.format = gpu::FORMAT_FLOAT16;
-	// anti-aliasing: every target of the back buffer's size has its samples, and shares its depth buffer
+	// anti-aliasing: targets of the back buffer's size are multisampled and share its depth buffer
 	if (t->hostWidth == s_backWidth && t->hostHeight == s_backHeight) t->samples = desc.samples = (UINT)std::max(g_options.msaa, 1);
 	if (getenv("JSRF_TARGETLOG")) HostLog("colour target %zX: %ux%u, %u samples", surface->Data, t->hostWidth, t->hostHeight, desc.samples);
 	t->texture = g_gpu->CreateTexture(desc, nullptr);
@@ -227,7 +218,8 @@ static Target * ColourTarget(const XPixelContainer * surface) {
 	return t;
 }
 
-// A depth buffer (of the game's surface at `data`, or 0 for the overlay's: HdrEndScene) as large as the colour target it is used with, with as many samples.
+// A depth buffer with the size and samples of the colour target it's used with. data is the game's surface, or 0 for
+// the overlay's (HdrEndScene).
 static Target * DepthTarget(size_t data, UINT hostWidth, UINT hostHeight, UINT samples) {
 	auto key = std::make_pair(data, (unsigned long long)s_hdr << 48 | (unsigned long long)samples << 32 | hostWidth << 16 | hostHeight);
 	auto it = s_depthTargets.find(key);
@@ -242,7 +234,7 @@ static Target * DepthTarget(size_t data, UINT hostWidth, UINT hostHeight, UINT s
 	desc.samples = samples;
 	t->texture = g_gpu->CreateTexture(desc, nullptr);
 	if (!t->texture) HostFatal("depth buffer %ux%u failed", hostWidth, hostHeight);
-	g_gpu->ClearDepth(t->texture, true, true, 0.0f, 0);   // (the far plane: ReverseDepth)
+	g_gpu->ClearDepth(t->texture, true, true, 0.0f, 0);   // far plane (ReverseDepth)
 	s_depthTargets[key] = t;
 	return t;
 }
@@ -252,8 +244,8 @@ struct Bound {
 	gpu::Texture * depth;
 };
 
-// The targets of the draws now: found once, and again when the game's surfaces or the targets change.
-static gpu::Texture * s_sceneDepth, * s_overlayDepth;   // the scene's (HdrEndScene); and that of what is over it, from its end to the frame's
+// Looked up again only when the game's surfaces or the targets change
+static gpu::Texture * s_sceneDepth, * s_overlayDepth;   // the scene's (HdrEndScene), and the one for what is drawn over it
 static Bound CurrentTargets() {
 	static Bound bound;
 	static struct { const XPixelContainer * colour, * depth; size_t colourData; DWORD colourFormat, colourSize; size_t depthData; unsigned epoch; } of;
@@ -278,8 +270,6 @@ static Target * BackTarget() {
 	}
 	return target;
 }
-
-// ---- resources ----------------------------------------------------------------------------------------------------
 
 static UINT Log2(UINT v) {
 	UINT n = 0;
@@ -508,8 +498,6 @@ void __stdcall XGSetIndexBufferHeader(UINT, DWORD, DWORD, DWORD, XResource * buf
 
 }  // extern "C"
 
-// ---- presentation -------------------------------------------------------------------------------------------------
-
 static void(__cdecl * volatile s_vblankCallback)(XVBlankData *);
 static volatile DWORD s_vblankCount, s_swapCount;
 static LARGE_INTEGER s_frequency, s_start;
@@ -523,11 +511,10 @@ static double Seconds() {
 double HostSeconds() { return Seconds(); }
 double g_spent[SPENT_KINDS];
 unsigned g_spentCount[SPENT_KINDS];
-// what the frames since the last fps line drew: draws, their vertices and indices, and the draws whose geometry came
-// from the cache (see the geometry cache)
+// since the last fps log line; cached: draws from the geometry cache
 static struct { unsigned long long draws, vertices, indices, cached, culled; } s_stats;
-// JSRF_SLOW=ms: a line in the log for every frame whose work took longer, with what it did: its draws, those from
-// kept geometry, the geometry newly kept, and the time in the draws themselves and in looking at what may be kept
+// JSRF_SLOW=ms: logs every frame whose work took longer: draws, cached draws, newly cached geometry and where the
+// time went
 static const double s_slow = getenv("JSRF_SLOW") ? atof(getenv("JSRF_SLOW")) / 1000 : 0;
 static struct { unsigned draws, kept, made, streamed; double draw, watch, first, last, gap; ULONG64 cycles, clock, ranAtFirst, clockAtFirst; } s_frameStats;
 static void GeometryFrame();
@@ -535,8 +522,8 @@ static size_t GeometryKept();
 
 constexpr double REFRESH = 59.94;
 
-// Sleeps on a high resolution timer to within a millisecond, then spins: frames leave on time, which a variable
-// refresh display shows as they come.
+// Sleeps to within a millisecond, then spins. A variable refresh display shows frames as they come, so they must
+// leave on time.
 static void WaitUntil(double time) {
 	static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
 	                                                          TIMER_ALL_ACCESS);
@@ -583,14 +570,13 @@ static unsigned __stdcall VBlankThread(void *) {
 	}
 }
 
-// Saves the picture in texture as a PNG (host/png.cpp), without its alpha.
 static void SavePng(gpu::Texture * texture, const wchar_t * path) {
 	std::vector<uint8_t> bgra;
 	UINT width, height;
 	if (!g_gpu->Read(texture, bgra, width, height)) return;
 	std::vector<BYTE> rgb((size_t)width * height * 3);
 	for (size_t i = 0; i < (size_t)width * height; i++) {
-		// the back buffer is BGRA, and the file's pixels are given as BGR: the alpha goes
+		// BGRA to BGR
 		rgb[i * 3] = bgra[i * 4];
 		rgb[i * 3 + 1] = bgra[i * 4 + 1];
 		rgb[i * 3 + 2] = bgra[i * 4 + 2];
@@ -598,16 +584,15 @@ static void SavePng(gpu::Texture * texture, const wchar_t * path) {
 	if (!HostPngSave(path, rgb.data(), width, height, false)) HostLog("could not save %ls", path);
 }
 
-// F12: a report of the next frame in reports\ beside the executable, for a picture that looks wrong. reportNNN.png is
-// the frame as shown; reportNNN.txt the settings, whether the game is in play, the last lines logged, and every draw
-// of the frame with where widescreen put it (see DumpDraw).
+// F12 writes a report of the next frame to reports\ next to the executable: reportNNN.png, and reportNNN.txt with the
+// settings, the last log lines and every draw (see DumpDraw).
 static FILE * s_report;
-static long s_reportFrame = -1;     // the frame the open report is of
+static long s_reportFrame = -1;
 static wchar_t s_reportPath[MAX_PATH];
 
 static const char * PlaceName(int place);
 
-// At the end of each frame, before the swap count moves on: finishes a report of this frame, or starts one of the next.
+// Called at the end of each frame, before the swap count increases
 static void ReportFrameEnd(gpu::Texture * texture) {
 	if (s_report && (long)s_swapCount == s_reportFrame) {
 		fprintf(s_report, "\n-- end of frame %ld\n", s_reportFrame);
@@ -619,8 +604,8 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 	}
 	extern double HostGameSeconds();
 	extern double HostTestTime(const char * text);
-	// JSRF_REPORT=s1,s2,...: reports at those seconds after start, as F12 would, for testing; "p1.5" is on the game's
-	// clock, 1.5 s after play begins (as JSRF_INPUT's times)
+	// JSRF_REPORT=s1,s2,...: reports at those seconds after start. "p1.5": 1.5 s after play begins on the game's
+	// clock.
 	if (const char * at = getenv("JSRF_REPORT")) {
 		static int done;
 		int index = 0;
@@ -654,7 +639,7 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 	        g_options.logic);
 	fprintf(s_report, "in play (the HUD keeps to the edges): %s\n", s_menu ? "no, 2D stays 4:3" : "yes");
 	{
-		// where the first player is
+		// the first player's position
 		float f[5];
 		int i[5];
 		if (HostPlayerState(f, i))
@@ -663,18 +648,17 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 	}
 	fprintf(s_report, "\n-- the last lines logged\n");
 	HostRecentLog(s_report);
-	fprintf(s_report, "\n-- the draws of frame %ld: place, x and y on the 640x480 picture (-1: 3D, not placed)\n", s_reportFrame);
+	fprintf(s_report, "\n-- draws of frame %ld: address, x and y on the 640x480 screen (-1 for 3D)\n", s_reportFrame);
 }
 
 double HostGameSeconds();
-static bool s_shotNow;   // a shot is wanted of this frame (the last one, at JSRF_EXIT)
-void HostShotNow() { s_shotNow = true; }   // (a script's, host/script.cpp)
+static bool s_shotNow;   // take a shot of this frame (the last one, at JSRF_EXIT)
+void HostShotNow() { s_shotNow = true; }
 
 double HostTestTime(const char * text);
 
-// JSRF_CAPTURE="p1,p4": every frame drawn from the first time of the game's clock to the second (as JSRF_EXIT's) goes
-// to capture.bin: the width and height (two 32-bit words), then each frame's BGRA pixels, top row first. With
-// a fast run every tick is drawn, so a capture at 240 Hz has 240 frames a second.
+// JSRF_CAPTURE="p1,p4": writes every frame between two game times (as in JSRF_EXIT) to capture.bin: width and height
+// (32-bit), then each frame's BGRA pixels, top row first. A fast run draws every tick.
 static void Capture(gpu::Texture * texture) {
 	static const char * range = getenv("JSRF_CAPTURE");
 	static FILE * file;
@@ -694,15 +678,14 @@ static void Capture(gpu::Texture * texture) {
 	fflush(file);
 }
 
-// F10: the next BURST frames drawn, one after another, as reports/burstNNN.bin, for a fault that shows only in motion:
-// the width, height and count (three 32-bit words), then each frame's BGRA pixels, top row first. Kept in memory and
-// written at the end, so the frames are the ones the player saw.
+// F10 writes the next BURST frames to reports/burstNNN.bin: width, height and count (32-bit), then each frame's BGRA
+// pixels, top row first. Written at the end, to be the frames the player saw.
 volatile bool g_burstRequested;
 static void Burst(gpu::Texture * texture) {
 	enum { BURST = 90 };
 	static std::vector<std::vector<uint8_t>> frames;
 	static UINT width, height;
-	// JSRF_BURST=seconds: a burst at that time of the game's clock, as F10 would, for testing
+	// JSRF_BURST=seconds: F10 at that game time
 	static const char * at = getenv("JSRF_BURST");
 	if (at && HostGameSeconds() >= atof(at)) at = nullptr, g_burstRequested = true;
 	if (g_burstRequested && frames.empty()) frames.reserve(BURST);
@@ -767,7 +750,7 @@ static void Screenshot(gpu::Texture * texture) {
 static HANDLE s_gameThread;
 static volatile DWORD s_lastPresent;
 
-// The game waits on purpose (a network session, for the other players: host/net.cpp)
+// Called while the game waits on purpose for the other players (host/net.cpp)
 void HostKeepAlive() { s_lastPresent = GetTickCount(); }
 
 static unsigned __stdcall Watchdog(void *) {
@@ -784,11 +767,8 @@ static unsigned __stdcall Watchdog(void *) {
 	return 0;
 }
 
-// ---- fullscreen ----------------------------------------------------------------------------------------------------
-// Fullscreen is a borderless window over the whole monitor; the display keeps its mode and the swap chain is the same
-// one as in a window, so switching changes nothing but sizes. The swap chain's buffers have the monitor's proportions
-// around the game's picture, which they hold in the middle at the resolution chosen, and Windows scales them to the
-// monitor (DXGI_SCALING_STRETCH): the picture fills it as far as its proportions allow, without being distorted.
+// Fullscreen is a borderless window and never changes the display mode. The swap chain has the monitor's proportions
+// with the picture centred at the chosen resolution, and Windows scales it up (DXGI_SCALING_STRETCH).
 
 void HostResizeWindow();
 void HostSaveDisplayOptions();
@@ -808,17 +788,14 @@ static void OutputSize(UINT & width, UINT & height) {
 static UINT OutputWidth() { UINT w, h; OutputSize(w, h); return w; }
 static UINT OutputHeight() { UINT w, h; OutputSize(w, h); return h; }
 
-// The window's buffers to the output size, after the resolution or fullscreen changed.
 static void ResizeSwapBuffers() { g_gpu->Resize(OutputWidth(), OutputHeight()); }
 
-// ---- testing ----------------------------------------------------------------------------------------
-// The game's clock: its ticks so far over the tick rate. Scripted input, screenshots and the exit go by it, so a test
-// does the same at any speed, and a load the game waits through does not move its presses.
-// JSRF_EXIT=s: the game exits at s seconds of its clock (or s after play begins, as "p5"; "m5": after the Load Game
-// menu came up).
+// The game's clock is its tick count over the tick rate. Scripted input, screenshots and the exit use it, so tests
+// run the same at any speed. JSRF_EXIT=s: exits at that game time ("p5": 5 s after play begins, "m5": after the Load
+// Game menu comes up).
 static unsigned long s_ticks;
-static bool s_ticked;   // HostSkipDraw counted this frame's tick (the port's ActMan); without it Present does
-static double s_playStart = -1;   // the game's clock when play first began (HostPlaying), -1 before
+static bool s_ticked;   // HostSkipDraw counted this frame's tick (the port's ActMan), else Present does
+static double s_playStart = -1;   // game clock when play first began (HostPlaying), or -1
 #ifdef JET2_TESTS
 #include "speed.inc"
 #else
@@ -827,13 +804,13 @@ static const int s_fastTimes = 0;
 #endif
 
 double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
-unsigned long HostTicks() { return s_ticks; }   // the ticks of the game's logic so far (host/inputlog.cpp)
-extern "C" unsigned long HostFrameNumber(void) { return (unsigned long)s_swapCount; }   // the frames shown so far
+unsigned long HostTicks() { return s_ticks; }   // game logic ticks so far
+extern "C" unsigned long HostFrameNumber(void) { return (unsigned long)s_swapCount; }
 
-static double s_next;   // when the next frame of the game is due on the screen: a tick of its logic after the last one
+static double s_next;   // when the next game frame is due on screen, one logic tick after the last
 
-// The update rate changed in play (the pause screen's settings, host/window.cpp): taken at the end of a 60 Hz frame,
-// with the tick count scaled so the game's clock (HostGameSeconds) goes on from where it was.
+// The update rate changed in play (host/window.cpp). Applied at the end of a 60 Hz frame, scaling the tick count to
+// keep HostGameSeconds continuous.
 static int s_newTickRate;
 void HostSetTickRate(int rate) { s_newTickRate = rate; }
 int HostPendingTickRate() { return s_newTickRate ? s_newTickRate : g_options.logic; }
@@ -849,12 +826,11 @@ static void ApplyTickRate() {
 	s_newTickRate = 0;
 }
 extern "C" int HostFast(void) { return s_fast; }
-// A replay handed over to the player (host/inputlog.cpp): the real pace from here on
+// The player takes over from a replay (host/inputlog.cpp): back to real speed
 void HostFastOff() { s_fast = false; }
 
-// The time a test names, as the game's clock: "12" or "p3" (three seconds after play begins). Not yet: a huge time.
-// A test's time: seconds of the game's clock ("12"), after play first began ("p2"), or after the title's Load Game menu
-// came up ("m1.5", host/start.cpp); a time whose mark has not come yet is never reached
+// Parses a test time in seconds of the game's clock: "12", "p2" (after play began) or "m1.5" (after the Load Game
+// menu came up). Huge if the mark hasn't come yet.
 extern "C" double HostLoadMenuSeconds(void);
 double HostTestTime(const char * text) {
 	if (*text != 'p' && *text != 'm') return atof(text);
@@ -862,13 +838,12 @@ double HostTestTime(const char * text) {
 	return mark < 0 ? 1e30 : mark + atof(text + 1);
 }
 
-// JSRF_TRACE=1: trace.txt has the first player's state (src/JSRF/Event/HostGlue.cpp) at the end of each 60 Hz frame
-// from play on, numbered from the start of play, to compare the builds and the update rates frame by frame
-// (JSRF_TRACE=2: at the end of every tick)
+// JSRF_TRACE=1: writes the first player's state to trace.txt after each 60 Hz frame of play, to compare builds and
+// update rates. 2: after every tick.
 extern "C" int HostTraceOn(void) { static int on = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")); return on; }
 static void Trace(unsigned long ticks) {
 	static FILE * file = getenv("JSRF_TRACE") && atoi(getenv("JSRF_TRACE")) ? fopen("trace.txt", "w") : nullptr;
-	static const bool everyTick = file && atoi(getenv("JSRF_TRACE")) == 2;   // 2: a line a tick, numbered in ticks
+	static const bool everyTick = file && atoi(getenv("JSRF_TRACE")) == 2;   // one line per tick, numbered in ticks
 	int per = everyTick ? 1 : g_options.logic / 60;
 	if (!file || s_playStart < 0 || ticks % per) return;
 	long frame = (long)(ticks / per) - (long)(s_playStart * (everyTick ? g_options.logic : 60) + 0.5);
@@ -879,9 +854,8 @@ static void Trace(unsigned long ticks) {
 	        i[2], i[3], (unsigned)i[4]);
 }
 
-// The game's state after the ticks done, hashed at the end of each 60 Hz frame: a network session compares it between
-// its machines (host/net.cpp); JSRF_HASHLOG=file writes each, with its parts (the random numbers, the game's globals,
-// the players, the count of actions, the flow), to find where two runs part
+// Hashes the game's state after each 60 Hz frame. Network sessions compare it (host/net.cpp). JSRF_HASHLOG=file logs
+// each hash with its parts, to find where two runs diverge.
 int HostFlowState();   // host/start.cpp
 static void StateHash(unsigned long ticks) {
 	static FILE * file = getenv("JSRF_HASHLOG") ? fopen(getenv("JSRF_HASHLOG"), "w") : nullptr;
@@ -908,20 +882,20 @@ extern "C" int HostPlayerPlace(const float * at, int angleY);
 extern "C" void HostGraphicsChange(int item, int direction);   // host/window.cpp
 void HostCrashTest(const char * how);
 static void TestFrame() {
-	// JSRF_CRASH=how: the game crashes as that once play begins (host/log.cpp HostCrashTest)
+	// JSRF_CRASH=how: crashes that way once play begins (host/log.cpp, HostCrashTest)
 	static const char * crashHow = getenv("JSRF_CRASH");
 	if (crashHow && s_playStart >= 0 && HostGameSeconds() > s_playStart + 1) HostCrashTest(crashHow);
 #ifdef JET2_TESTS
 #include "frame.inc"
 #endif
 	if (s_playStart < 0 && !s_menu) {
-		// at the end of a 60 Hz frame, so that a test's times are on the same ticks at every update rate
+		// round up to a whole 60 Hz frame, to put test times on the same ticks at every update rate
 		unsigned long per = g_options.logic / 60;
 		s_playStart = (s_ticks + per - 1) / per * per / (double)g_options.logic;
 		HostLog("play at %.2f s", s_playStart);
 	}
-	// JSRF_SETTING="9,1@p2": a graphics setting of the pause screen's changed then (HostGraphicsChange's item and
-	// direction), once
+	// JSRF_SETTING="9,1@p2": changes a pause screen graphics setting once at that time (HostGraphicsChange's item,
+	// direction)
 	static const char * setting = getenv("JSRF_SETTING");
 	if (setting && strchr(setting, '@') && HostGameSeconds() >= HostTestTime(strchr(setting, '@') + 1)) {
 		int item = 0, direction = 1;
@@ -929,20 +903,20 @@ static void TestFrame() {
 		HostGraphicsChange(item, direction);
 		setting = nullptr;
 	}
-	// JSRF_EXIT="p8,60": at whichever of the times comes first
+	// JSRF_EXIT="p8,60": whichever time comes first
 	static const char * exitAt = getenv("JSRF_EXIT");
 	static bool lastShot;
 	bool due = false;
 	for (const char * p = exitAt; p && *p; p = strchr(p, ','), p = p ? p + 1 : p)
 		due |= HostGameSeconds() >= HostTestTime(p);
 	if (due) {
-		// with shots, the next frame is the last one shot
+		// with JSRF_SHOT, take a last shot of the next frame first
 		if (getenv("JSRF_SHOT") && !lastShot) {
 			lastShot = s_shotNow = true;
 			return;
 		}
 		HostLog("exit at %.2f s (JSRF_EXIT)", HostGameSeconds());
-		HostNetCancel();   // the server is told this player has gone
+		HostNetCancel();
 		HostLogEnded("JSRF_EXIT");
 		fflush(nullptr);
 		TerminateProcess(GetCurrentProcess(), 0);
@@ -950,42 +924,38 @@ static void TestFrame() {
 }
 
 
-// Whether the game should run this tick's logic without drawing it: when the frames fall more than a tick behind (the
-// GPU or the draws cannot keep up with the tick rate), the logic keeps to its clock and frames are left out instead,
-// or the game itself slows down with the frame rate. At least 30 frames a second are drawn.
+// Whether to run this tick's logic without drawing it, when drawing is more than a tick behind. Draws at least 30
+// frames a second.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
-	// every tick, not only those drawn: at 240 Hz a hitch at boot left the one tick of the logos' load undrawn, and a
-	// test went into the intros
+	// every tick, drawn or not, or a hitch at boot can send a test into the intros
 	HostSkipToMission();
-	HostScriptTick();   // host/script.cpp: a test's script, a step at a time
-	Trace(s_ticks);   // the state after the ticks done
+	HostScriptTick();   // host/script.cpp: one step of the test script
+	Trace(s_ticks);
 	StateHash(s_ticks);
 	s_ticks++;
 	s_ticked = true;
 	ApplyTickRate();
-	// a network session draws every tick: what is drawn decides what a player can touch (below), and which frames
-	// are late is each machine's own. A machine that cannot keep up slows the game down for everyone instead.
+	// Network sessions draw every tick, because drawing decides what a player can touch (below). A slow machine slows
+	// everyone down instead.
 	if (!s_device || s_fast || net::Session()) return 0;
-	// Above 60 Hz one tick of every 60 Hz frame is drawn whatever the delay: stage objects, pickups and doors take part
-	// in a frame's collisions only if the frame before drew them (they set a flag in their draw and clear it in their
-	// step), so a 60 Hz frame with none of its ticks drawn took the ground from under a player and the barrels out of reach
+	// Above 60 Hz, always draw one tick of every 60 Hz frame. Stage objects, pickups and doors only collide if the
+	// previous frame drew them, so players would fall through the ground.
 	static bool drawn;
 	int per = g_options.logic / 60, phase = (int)((s_ticks - 1) % per);
 	if (phase == 0) drawn = false;
 	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
 	if (now > s_next + period && skipped + 1 < g_options.logic / 30 && !(per > 1 && phase == per - 1 && !drawn)) {
-		s_next += period;   // the tick Present would have counted
+		s_next += period;   // normally done in Present
 		skipped++;
 		return 1;
 	}
-	// The frame rate limit: a tick is drawn when the next frame of that many a second is due by the game's clock, and
-	// one of every 60 Hz frame at the least (above)
+	// Frame rate limit: draw when the next frame is due on the game's clock, and at least once per 60 Hz frame
 	static double shownUntil;
 	double tick = s_ticks * period;
 	if (g_options.fpsLimit && g_options.fpsLimit < g_options.logic) {
 		double frame = 1.0 / g_options.fpsLimit;
-		if (shownUntil > tick + frame || shownUntil < tick - 4 * frame) shownUntil = tick;   // (the clock was set, or the limit)
+		if (shownUntil > tick + frame || shownUntil < tick - 4 * frame) shownUntil = tick;   // the clock or the limit changed
 		if (tick < shownUntil && !(per > 1 && phase == per - 1 && !drawn)) {
 			s_next += period;
 			return 1;
@@ -997,10 +967,9 @@ extern "C" int HostSkipDraw(void) {
 	return 0;
 }
 
-// The window's title, twice a second: the frames a second over the last half second, the 1% lows (the frame rate of
-// the slowest one in a hundred of the last two seconds' frames), the size the game is drawn at and its update rate.
+// Updates the window title twice a second: frame rate, 1% lows over two seconds, render size and update rate
 static void WindowTitle(double now, double interval) {
-	static std::vector<double> intervals;   // of the last two seconds, oldest first
+	static std::vector<double> intervals;   // last two seconds, oldest first
 	static std::vector<double> times;
 	static double lastTitle;
 	intervals.push_back(interval);
@@ -1026,38 +995,33 @@ static void WindowTitle(double now, double interval) {
 
 static void NextScene();
 
-// ---- HDR ------------------------------------------------------------------------------------------------------------
-// The game draws 8 bits a colour, so its neon is as bright as a white wall. With HDR (jsrf.ini "hdr=1") its targets are
-// 16-bit floats, the textures that are lights are drawn as bright as glow.h says, and HdrEndScene puts the glow of a
-// lens about them. The game's white is at the brightness chosen ("paperwhite", in nits). Nothing else changes.
+// HDR. The game draws 8 bits per colour, so neon is no brighter than a white wall. With jsrf.ini "hdr=1" the targets
+// are 16-bit floats, light textures are drawn as bright as glow.h says, and HdrEndScene adds a glow around them. The
+// game's white is "paperwhite", in nits.
 //
-// The picture's values are the game's own (gamma 2.2: its blends are done on them as they were). HdrPicture turns them
-// into light, white at the paper white, and into HDR10 (BT.2020's colours, the PQ curve) for the window's buffers.
-// JSRF_HDR=1 has the float targets on a display without HDR, shown clamped to white as before (a test of them).
-// JSRF_HDRVIEW=2: the screenshots have white at half and the lamps above it. JSRF_HDRVIEW=1: they show what is brighter than white, by how much (green to red), over the picture in
-// grey; what is below black is purple.
+// Pixel values stay in the game's gamma (2.2) so its blends look the same. HdrPicture converts them to light, then to
+// HDR10 (BT.2020, PQ) for the window.
 //
-// The peak (jsrf.ini "hdrpeak", the pause screen's HDR Peak) is the brightest the display shows, in nits: 0 takes what
-// the display says, which is its EDID's and often higher than what it really shows. HdrPicture maps the light above
-// what the game makes (its highlights) into the peak with BT.2390's curve (the ITU's tone mapping for HDR10): the
-// largest of a pixel's three parts is taken in PQ (the perceptual curve, in which the curve is drawn) and kept as it is
-// up to the curve's knee, then rolled off so that the brightest light there can be (srcMax) lands on the peak, the
-// pixel's colour kept. While the HDR Peak row of the settings is selected and for PEAK_PATTERN_SECONDS after the peak was
-// last changed (not all the while it is selected: the pattern hides the scene), HdrPicture draws a calibration pattern over
-// the picture, in PQ with no mapping: a square of 10000 nits (PQ 1) with a square of the chosen peak in it, half its
-// side. Where the display shows less than the peak the inner square can not be told from the outer; the peak to set is
-// the lowest at which they look the same.
+// JSRF_HDR=1 tests the float targets on a display without HDR, clamped to white. JSRF_HDRVIEW=1: screenshots are
+// grey, with anything brighter than white in green to red and anything below black in purple. JSRF_HDRVIEW=2:
+// screenshots have white at half, with the lights above it.
 //
-// HDR10's static metadata (Device::SetHdrMetadata) tells the display what the picture's brightest light is, for the
-// tone mapping it does itself when its own settings leave that on. It follows the peak and the white.
-static float s_hdrPeak = 1000;   // the brightest the display shows, nits: the peak chosen, or the display's
-static float s_hdrAuto = 1000;   // what the display says it shows
-static int s_hdrShowing = -1;    // the pause settings' selected item this frame (HostGraphicsShowing), or -1
+// jsrf.ini "hdrpeak" (HDR Peak in the pause menu) is the brightest the display can show, in nits. 0 uses what the
+// display reports, which is often too high. HdrPicture fits brighter light under the peak with the BT.2390 curve,
+// applied to a pixel's largest channel to keep its colour.
+//
+// For PEAK_PATTERN_SECONDS after the peak changes, HdrPicture draws a calibration pattern: a 10000-nit square with a
+// square at the chosen peak inside it. The right peak is the lowest one where the two look the same.
+//
+// Device::SetHdrMetadata tells the display the brightest light in the picture, for its own tone mapping.
+static float s_hdrPeak = 1000;   // display peak in nits, chosen or reported by the display
+static float s_hdrAuto = 1000;   // peak reported by the display
+static int s_hdrShowing = -1;    // the pause setting selected this frame (HostGraphicsShowing), or -1
 static const double PEAK_PATTERN_SECONDS = 4.0;
-static std::chrono::steady_clock::time_point s_peakChanged;   // when the settings last changed the peak
+static std::chrono::steady_clock::time_point s_peakChanged;
 static bool s_peakChangedAny;
 
-// The settings changed the peak: its pattern is shown a while (host/window.cpp)
+// Shows the calibration pattern for a while (host/window.cpp)
 void HostHdrPeakChanged() {
 	s_peakChanged = std::chrono::steady_clock::now();
 	s_peakChangedAny = true;
@@ -1068,8 +1032,8 @@ static bool PeakPatternShown() {
 	return std::chrono::duration<double>(std::chrono::steady_clock::now() - s_peakChanged).count() < PEAK_PATTERN_SECONDS;
 }
 
-// The pause screen's settings say which item is selected, every frame they are drawn: the calibration pattern is shown
-// for the peak's. Present forgets it after each frame, so the pattern is gone when the settings close.
+// Called every frame the settings are drawn, for the calibration pattern. Present resets it, so the pattern goes away
+// with the settings.
 extern "C" void HostGraphicsShowing(int item) { s_hdrShowing = item; }
 float HostHdrPeak() { return s_hdrPeak; }
 
@@ -1083,15 +1047,14 @@ static gpu::Texture * s_hdrPicture, * s_hdrView;
 static UINT s_hdrPictureWidth, s_hdrPictureHeight;
 static bool s_hdrPicture10;
 
-// The scene's white and the desktop's, in nits. On a Mac the scene's is no brighter than the desktop's, which is where the
-// screen's brightness is set.
+// Scene and desktop white, in nits. On a Mac the scene's is at most the desktop's, which follows the screen
+// brightness.
 static float s_hdrWhite = 200, s_hdrDesktop = 100;
 
-// The peak from the display and the settings, and HDR10's metadata with it when that changed: every frame, as a Mac's
-// peak changes with its brightness.
+// Updates the peak and the HDR10 metadata. Runs every frame because a Mac's peak changes with its brightness.
 static void HdrSettle() {
 	float peak = 0;
-	// (Linux gives PQ's own 10000 for a display that does not say)
+	// Linux reports 10000 for displays that don't say
 	if (s_hdr10 && gpu::DisplayHdr(g_window, &peak, &s_hdrDesktop)) s_hdrAuto = peak >= 1 && peak < 9900 ? peak : 1000;
 	s_hdrPeak = g_options.hdrPeak > 0 ? (float)g_options.hdrPeak : s_hdrAuto;
 	s_hdrWhite = (float)g_options.paperWhite;
@@ -1116,18 +1079,18 @@ static void HdrSettle() {
 	g_gpu->SetHdrMetadata(s_hdrPeak, average);
 }
 
-// The HUD's and the menus' white, in nits: the chosen one, or the scene's
+// In nits: the chosen one, or the scene's
 static float HdrUiWhite() {
 	if (!g_options.hdrUiWhite) return s_hdrWhite;
 	return g_gpu->HdrLinear() ? std::min((float)g_options.hdrUiWhite, s_hdrDesktop) : (float)g_options.hdrUiWhite;
 }
 
-// The peak or the white changed in the settings: takes effect at once.
+// Called when the peak or white setting changes
 void HostHdrChanged() {
 	if (g_gpu) HdrSettle();
 }
 
-// Whether HDR is on, after the settings or the window changed: the window's buffers and the targets are made for it.
+// Called after the settings or the window changed. Remakes the window's buffers and the targets.
 static void UpdateHdr() {
 	static const bool forced = getenv("JSRF_HDR") && atoi(getenv("JSRF_HDR"));
 	bool wanted = g_options.hdr;
@@ -1139,12 +1102,12 @@ static void UpdateHdr() {
 	if (said != (int)s_hdr10 + 2 * (int)wanted) {
 		said = (int)s_hdr10 + 2 * (int)wanted;
 		if (s_hdr10) HostLog("hdr: HDR10, white at %.0f nits, the display's peak %.0f nits, the peak used %.0f nits", s_hdrWhite, s_hdrAuto, s_hdrPeak);
-		else if (wanted) HostLog("hdr: the display does not show HDR now (Windows' Use HDR is off, or it has none)");
+		else if (wanted) HostLog("hdr: the display is not in HDR mode (Use HDR is off in Windows, or it isn't supported)");
 	}
 	if (s_hdr != was) ForgetColourTargets();
 }
 
-// What HdrPicture and HdrView draw with: a triangle over the target, the picture on it.
+// Draws the picture on a triangle over the whole target
 static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * from, gpu::Shader * ps, const float constants[],
                      UINT constantBytes = 16, bool add = false, gpu::Texture * second = nullptr, gpu::Texture * third = nullptr, gpu::Texture * fourth = nullptr, uint8_t spent = 0, gpu::Texture * depth = nullptr) {
 	static gpu::Shader * vs;
@@ -1192,11 +1155,9 @@ static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * 
 	g_gpu->Submit(d);
 }
 
-// BT.2390's curve (ITU-R BT.2390, the EETF for HDR10) for light brighter than the display shows. srcMax is the brightest
-// lamp, but no less than the peak and at most 10000 nits (the PQ curve's top). Where that is no more than the peak
-// nothing is mapped. In PQ, E is the light as a share of srcMax's, maxLum
-// the peak as one, and the knee KS = 1.5 maxLum - 0.5: below it E stays; from it to 1 a cubic Hermite curve (tangent
-// 1 at the knee, 0 at the end) runs from KS to maxLum, so that srcMax lands exactly on the peak.
+// The BT.2390 EETF, for light brighter than the display can show. srcMax is the brightest light, at least the peak
+// and at most 10000 nits. If it equals the peak nothing is mapped. In PQ, as a share of srcMax: values below the knee
+// KS = 1.5 maxLum - 0.5 stay the same, and a Hermite curve takes the rest from KS to maxLum.
 struct HdrTone {
 	float srcMax, srcPq, maxLum, knee;
 	bool on;
@@ -1217,21 +1178,18 @@ static HdrTone HdrToneFor(float peak) {
 	return t;
 }
 
-// The colour matrices in HdrPicture's shader. Each is BT.2020's RGB-to-XYZ matrix inverted, times the source's RGB-to-XYZ
-// matrix; both spaces have D65's white (x 0.3127, y 0.3290), so white stays white and each row sums to 1. A matrix takes
-// RGB-to-XYZ columns of (x/y, 1, (1-x-y)/y) for the primaries, scaled so that they add up to the white. BT.2020's primaries
-// are R (0.708, 0.292), G (0.170, 0.797), B (0.131, 0.046); BT.709's R (0.640, 0.330), G (0.300, 0.600), B (0.150, 0.060);
-// DCI-P3's R (0.680, 0.320), G (0.265, 0.690), B (0.150, 0.060). That gives BT.2020 to XYZ
-// [0.636958 0.144617 0.168881; 0.262700 0.677998 0.059302; 0 0.028073 1.060985] and DCI-P3 (D65) to XYZ
-// [0.486571 0.265668 0.198217; 0.228975 0.691739 0.079287; 0 0.045113 1.043944], so P3 to BT.2020 is
-// [0.753833 0.198597 0.047570; 0.045744 0.941777 0.012479; -0.001210 0.017602 0.983609]. BT.709's to BT.2020 is
-// [0.627404 0.329283 0.043313; 0.069097 0.919541 0.011362; 0.016391 0.088013 0.895595].
+// Colour matrices for HdrPicture's shader: the source's RGB to XYZ to BT.2020, all with D65 white (0.3127, 0.3290).
+// Primaries (x, y):
+//     BT.2020  R (0.708, 0.292)  G (0.170, 0.797)  B (0.131, 0.046)
+//     BT.709   R (0.640, 0.330)  G (0.300, 0.600)  B (0.150, 0.060)
+//     DCI-P3   R (0.680, 0.320)  G (0.265, 0.690)  B (0.150, 0.060)
 
-// The picture for the window's buffers, of the size it is shown at (a larger one, supersampling, is scaled to it, its
-// pixels averaged): HDR10, or 8 bits clamped to white where the display has no HDR (JSRF_HDR).
-// The constants k, four float4s: k[0] the white (the HUD's) and the peak, nits, then srcMax (nits) and its PQ value;
-// k[1] maxLum, the knee, the scene's white over the HUD's and 1 when the mapping is on; k[2] the half sides of the calibration
-// pattern's squares in pixels, the inner one's PQ value and 1 when the pattern is shown; k[3] the pattern's middle.
+// The picture for the window, at the window's size (supersampling is averaged down): HDR10, or 8 bits clamped to white
+// without an HDR display.
+// k[0]: HUD white, peak, srcMax (all nits), srcMax in PQ
+// k[1]: maxLum, knee, scene white / HUD white, 1 if mapping is on
+// k[2]: half sizes of the pattern's squares in pixels, the inner one's PQ value, 1 if the pattern is shown
+// k[3]: centre of the pattern
 static gpu::Texture * HdrPicture(gpu::Texture * back) {
 	static gpu::Shader * hdr10, * clamped;
 	if (!hdr10) {
@@ -1242,7 +1200,7 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"float4 main(V2P i) : SV_Target {\n"
 			"  float3 c = max(t.Sample(s, i.uv).rgb, 0);\n";
 		static const std::string to10 = std::string(
-			// the PQ curve (SMPTE ST 2084) and its inverse, and a hash of a number to 0..1 for the dither
+			// PQ (SMPTE ST 2084) and its inverse, and a 0..1 hash for the dither
 			"Texture2D t : register(t0); SamplerState s : register(s0);\n"
 			"cbuffer K : register(b1) { float4 k[4]; };\n"
 			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
@@ -1256,7 +1214,7 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"  x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;\n"
 			"  return (x >> 8) * (1.0 / 16777216.0); }\n"
 			"float4 main(V2P i) : SV_Target {\n"
-			// the calibration pattern: raw PQ, nothing mapped or dithered
+			// calibration pattern: raw PQ, no mapping or dither
 			"  if (k[2].w > 0) {\n"
 			"    float2 d = abs(i.pos.xy - k[3].xy);\n"
 			"    float e = max(d.x, d.y);\n"
@@ -1264,17 +1222,16 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"    if (e < k[2].x) return k[3].z > 0 ? 10000 / k[3].z : 1;\n"
 			"  }\n"
 			"  float3 c = max(t.Sample(s, i.uv).rgb, 0);\n"
-			// the game's values to light (gamma 2.2), in nits
+			// game values (gamma 2.2) to light in nits
 			"  float3 l = pow(c, 2.2) * k[0].x;\n"
-			// BT.709's colours in BT.2020's, and what is brighter than the scene's white taken as DCI-P3's: a lamp's colour is
-			// purer than paint's
+			// BT.709 to BT.2020. Anything brighter than the scene's white is treated as DCI-P3, for purer light
+			// colours.
 			"  float3 paint = float3(dot(l, float3(0.627404, 0.329283, 0.043313)), dot(l, float3(0.069097, 0.919541, 0.011362)),\n"
 			"                        dot(l, float3(0.016391, 0.088013, 0.895595)));\n"
 			"  float3 lamp = max(float3(dot(l, float3(0.753833, 0.198597, 0.047570)), dot(l, float3(0.045744, 0.941777, 0.012479)),\n"
 			"                           dot(l, float3(-0.001210, 0.017602, 0.983609))), 0);\n"
 			"  l = lerp(paint, lamp, saturate(max(l.r, max(l.g, l.b)) / (k[0].x * k[1].z) - 1));\n"
-			// BT.2390: the largest part of the light, in PQ as a share of srcMax's, is kept below the knee and rolled off above
-			// it, and the colour is scaled with it
+			// BT.2390 on the largest component, in PQ relative to srcMax. The colour scales with it.
 			"  float m = max(l.r, max(l.g, l.b));\n"
 			"  if (k[1].w > 0 && m > 0) {\n"
 			"    float e = Pq(min(m, k[0].z)).x / k[0].w;\n"
@@ -1285,7 +1242,7 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"    }\n"
 			"  }\n"
 			"  if (k[3].z > 0) return float4(l / k[3].z, 1);\n"
-			// to PQ, then dithered by a triangle of plus or minus one 10-bit step from the pixel's place
+			// to PQ, with triangular dither of one 10-bit step either way
 			"  float3 q = Pq(l);\n"
 			"  uint2 p = uint2(i.pos.xy);\n"
 			"  uint seed = p.x * 0x9E3779B1u ^ p.y * 0x85EBCA6Bu;\n"
@@ -1309,8 +1266,8 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 		if (!s_hdrPicture) return back;
 	}
 	HdrTone tone = HdrToneFor(s_hdrPeak);
-	// the pattern's outer square is a tenth of the picture's area and no wider than a quarter of it (outer is half its
-	// side), by the picture's right edge: in the middle it covered the settings' values, the peak's among them
+	// A tenth of the picture's area, at most a quarter of its width (outer is half the side). At the right edge,
+	// because in the middle it covers the settings.
 	float outer = std::min(sqrtf(0.1f * s_pictureWidth * s_pictureHeight) / 2, 0.12f * s_pictureWidth);
 	static float k[16];
 	k[0] = HdrUiWhite();
@@ -1332,14 +1289,14 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 	return s_hdrPicture;
 }
 
-// The glow about the lamps, as a lens spreads it: what is brighter than white, in light, halved again and again
-// (GLOW_LEVELS times) and added back up, so that it is tight about a tube and wide about a street of them. The scene is
-// also multiplied by its white over the HUD's, which has its own (jsrf.ini "hdruiwhite").
-// The scene ends at the first 2D draw of one of the game's objects over it, or when the game says.
+// Glow around lights: everything brighter than white is halved GLOW_LEVELS times and added back up. The scene is also
+// scaled by its white over the HUD's (jsrf.ini "hdruiwhite"). The scene ends at the first 2D object drawn over it, or
+// when the game says so.
 static bool s_hdrSceneDrawn, s_hdrSceneEnded;
-static bool s_hdrOverlay;   // the draw prepared is the first of what is laid over the scene (see Prepare)
+static bool s_hdrOverlay;   // this is the first draw over the scene (see Prepare)
 static const int GLOW_LEVELS = 7;
-static const float GLOW_SPREAD = 0.75f, GLOW_AMOUNT = 0.5f;   // each level's share of the one above; the light spread, of a lamp's
+static const float GLOW_SPREAD = 0.75f, GLOW_AMOUNT = 0.5f;   // each level's share of the one above, and how much of the
+															  // light spreads
 
 static gpu::Texture * GlowTexture(int level, UINT width, UINT height) {
 	static struct { gpu::Texture * texture; UINT width, height; } made[GLOW_LEVELS + 2];
@@ -1359,13 +1316,14 @@ static gpu::Texture * GlowTexture(int level, UINT width, UINT height) {
 #include "lamps.h"
 
 static void KeptForSnow();
-static SnowScreen s_snowScreen;   // the stage's
-static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene's picture (the boost has one of its own), and the last with its flakes
+static SnowScreen s_snowScreen;
+static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene (the boost has its own copy), and the last
+																  // one with snowflakes
 static bool s_snowOverlay;
-static const float * s_drawBox;   // the draw's box, its middle and half, where it is known
-static bool s_drawSteep;          // it is all walls: no snow lies on it
+static const float * s_drawBox;   // the draw's box as centre and half size, if known
+static bool s_drawSteep;          // all walls, so no snow lies on it
 
-// The snow that falls, over the scene and under the HUD
+// Falling snow, over the scene and under the HUD
 static void SnowOver() {
 	if (s_snowFell == s_snowScene || !SnowReady()) return;
 	s_snowFell = s_snowScene;
@@ -1376,14 +1334,14 @@ extern "C" int HostPlayerViews(void);   // src/JSRF/Event/HostGlue.cpp
 static void HdrEndScene() {
 	if (!s_hdr || !s_hdrSceneDrawn || s_hdrSceneEnded) return;
 	s_hdrSceneEnded = true;
-	static gpu::Shader * first, * down, * up, * lasts[3];   // the last: without lamps, and with them by the depth's samples
+	static gpu::Shader * first, * down, * up, * lasts[3];   // last: without lamps, then with them by depth samples
 	if (!first) {
 		static const std::string head =
 			"Texture2D t : register(t0); Texture2D g : register(t1); SamplerState s : register(s0);\n"
 			"cbuffer K : register(b1) { float4 k; };\n"
 			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
 			"float3 At(float2 uv) { return t.Sample(s, uv).rgb; }\n"
-			// the light past white; a tap counts for less the brighter it is, or a lamp a pixel wide flickers
+			// light above white. Brighter taps count less, or one-pixel lights would flicker.
 			"float4 Lamp(float2 uv) {\n"
 			"  float3 l = pow(clamp(At(uv), 0, 30), 2.2);\n"
 			"  float m = max(l.r, max(l.g, l.b));\n"
@@ -1403,7 +1361,7 @@ static void HdrEndScene() {
 			"  return float4(c / 16 * k.z, 1);\n}\n", 0);
 	}
 	Target * back = BackTarget();
-	// drawn from its samples' average onto its samples, or, without any, onto the copy, which takes its place
+	// draw onto the samples from their average, or onto the copy if there are none
 	bool many = back->samples > 1;
 	if (!many && !back->copy) {
 		gpu::TextureDesc desc;
@@ -1424,12 +1382,12 @@ static void HdrEndScene() {
 		height[n] = h = std::max(h / 2, 1u);
 		level[n] = GlowTexture(n, w, h);
 		if (!level[n]) return;
-		DrawOver(level[n], w, h, from, n ? down : first, k, sizeof k, false, nullptr, nullptr, nullptr, !n);   // (the picture is drawn over the samples)
+		DrawOver(level[n], w, h, from, n ? down : first, k, sizeof k, false, nullptr, nullptr, nullptr, !n);
 		from = level[n];
 	}
 	static float k2[8];
 	gpu::Texture * light = LampsLight(back->hostWidth, back->hostHeight, s_sceneDepth, back->samples, k2 + 4);
-	float whole = 1;   // all the levels' shares
+	float whole = 1;   // sum of the levels' shares
 	k[2] = GLOW_SPREAD;
 	for (int n = GLOW_LEVELS - 1; n > 0; n--) {
 		k[0] = 1.0f / width[n];
@@ -1438,18 +1396,18 @@ static void HdrEndScene() {
 		whole = 1 + whole * GLOW_SPREAD;
 	}
 	k2[0] = GLOW_AMOUNT / whole;
-	k2[1] = powf(s_hdrWhite / HdrUiWhite(), 1 / 2.2f);   // (in the game's values)
+	k2[1] = powf(s_hdrWhite / HdrUiWhite(), 1 / 2.2f);   // in the game's gamma
 	gpu::Shader *& last = lasts[!light ? 0 : back->samples > 1 ? 2 : 1];
 	if (!last) {
 		std::string s =
 			"Texture2D t : register(t0); Texture2D g : register(t1); Texture2D lamps : register(t2); SamplerState s : register(s0);\n"
-			"cbuffer K : register(b1) { float4 k; float4 lamp; };   // the glow's share, the white over the HUD's; the depth's C and D, the lamps' picture's size\n"
+			"cbuffer K : register(b1) { float4 k; float4 lamp; };   // glow amount, white / HUD white; depth C and D, light buffer size\n"
 			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n";
 		if (light) s += back->samples > 1 ? "Texture2DMS<float4> z : register(t3);\nfloat Z(int2 p) { return z.Load(p, 0).r; }\n"
 		                                  : "Texture2D z : register(t3);\nfloat Z(int2 p) { return z.Load(int3(p, 0)).r; }\n";
 		s += "float4 main(V2P i) : SV_Target {\n"
 		     "  float3 c = pow(max(t.Load(int3(i.pos.xy, 0)).rgb, 0), 2.2), l = c + g.Sample(s, i.uv).rgb * k.x;\n";
-		// the lamps' picture between its four nearest, those of the depth here
+		// lamp light from the four nearest pixels with a similar depth
 		if (light) s +=
 			"  float w = lamp.y / max(Z(int2(i.pos.xy)) - lamp.x, 1e-7), all = 1e-6;\n"
 			"  float2 at = i.uv * lamp.zw - 0.5, f = frac(at);\n"
@@ -1464,8 +1422,8 @@ static void HdrEndScene() {
 		s += "  return float4(pow(l, 1 / 2.2) * k.y, 1);\n}\n";
 		last = g_gpu->CreateShader(gpu::STAGE_PIXEL, s, 0);
 	}
-	// What is laid over the scene is in front of all of it, so it has an empty depth buffer of its own and is one pass with
-	// this draw. With more than one player's view the next one's scene is still to come, and that needs the scene's.
+	// Everything drawn over the scene is in front of it, so it gets an empty depth buffer and shares a pass with this
+	// draw. In split screen the next view still needs the scene's depth.
 	if (HostPlayerViews() <= 1) {
 		s_overlayDepth = DepthTarget(0, back->hostWidth, back->hostHeight, back->samples)->texture;
 		g_gpu->ClearDepth(s_overlayDepth, true, true, 0.0f, 0);
@@ -1476,7 +1434,7 @@ static void HdrEndScene() {
 	std::swap(back->texture, back->copy);
 }
 
-// JSRF_HDRVIEW: what of the picture is brighter than white, for a screenshot.
+// JSRF_HDRVIEW: renders what's brighter than white, for a screenshot
 static gpu::Texture * HdrView(gpu::Texture * back, UINT width, UINT height) {
 	static gpu::Shader * ps;
 	static UINT madeWidth, madeHeight;
@@ -1511,28 +1469,22 @@ static gpu::Texture * HdrView(gpu::Texture * back, UINT width, UINT height) {
 	return s_hdrView;
 }
 
-// ---- the render scale is the scene's ---------------------------------------------------------------------------------
-// With a render scale other than 100 the back buffer is that much larger or smaller than the picture shown. That is for
-// the scene: when the game has drawn it (HostEndScene) the picture so far is scaled to the picture's own size, into a
-// second texture that is the back buffer's from then until the frame is shown, and the HUD, the text and the menus
-// are drawn on it at the window's resolution, sharp whatever the scale. The depth buffer of that size starts empty (the
-// game clears it for what it lays over the scene). The next frame's scene is drawn at the scale again.
+// Render scale. Only the scene is drawn at the scaled size. When it ends (HostEndScene) it's scaled into a second
+// texture of the shown size, which is the back buffer until the frame is shown, so the HUD and menus stay sharp. Its
+// depth buffer starts empty.
 static struct {
-	gpu::Texture * texture, * copy;      // the picture-sized back buffer, and its copy for a draw that samples it
+	gpu::Texture * texture, * copy;      // the picture-sized back buffer, and its copy for draws that sample it
 	UINT width, height, samples;
 	bool hdr;
-	Target * target;                     // the back buffer while it is this one, else null
-	gpu::Texture * sceneTexture, * sceneCopy;   // what it had: the scaled one
+	Target * target;                     // the back buffer while it uses this texture, else null
+	gpu::Texture * sceneTexture, * sceneCopy;   // its own scaled textures
 } s_shown;
-// In play the game does not say where the scene ends before its HUD: it ends, as HDR's does, at the first 2D
-// draw of one of the game's objects over a scene that was drawn (s_scaleScene: a draw with depth to the back buffer).
+// In play the game doesn't say when the scene ends, so it ends at the first 2D draw by one of the game's objects
+// after a draw with depth to the back buffer (s_scaleScene)
 static bool s_scaleScene, s_scaleOverlay;
 
-// From one target's picture to another of another size. Made smaller, each pixel is the mean of the ones it stands
-// for: as many taps a side as the scale is (two at 200%, four at 400%, rounded up between), each at the middle of
-// its share of the pixel, which at the whole scales is the middle of a pixel of the larger picture, so nothing of the
-// neighbours comes in. (It was 16 taps whatever the scale: at 200% they fell between the pixels and each took in a
-// quarter of the next one over, a picture softer than the one drawn at 100%.) Made larger, the sampler's own.
+// Copies a picture to another size. When shrinking, each pixel averages as many taps per side as the scale (two at
+// 200%, four at 400%), centred on their share of the pixel or neighbours would bleed in.
 static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Texture * from, UINT fromWidth, UINT fromHeight) {
 	static gpu::Shader * ps;
 	if (!ps) {
@@ -1587,7 +1539,7 @@ static void ShowAtPictureSize() {
 	if (b.colour == back && b.depth) g_gpu->ClearDepth(b.depth, true, true, 0.0f, 0);
 }
 
-// The target has its own textures again (it is let go, or the frame is shown)
+// Gives the target its own textures back
 static void ShownForget(Target * t) {
 	if (!t || t != s_shown.target) return;
 	s_shown.target = nullptr;
@@ -1596,7 +1548,7 @@ static void ShownForget(Target * t) {
 	t->copy = s_shown.sceneCopy;
 }
 
-// The frame is shown: the back buffer is the scaled one again
+// Goes back to the scaled back buffer once the frame is shown
 static void ShowAtRenderScale() {
 	Target * back = s_shown.target;
 	if (!back) return;
@@ -1615,22 +1567,23 @@ static void Present() {
 	Target * back = BackTarget();
 	static const bool view = getenv("JSRF_HDRVIEW") && atoi(getenv("JSRF_HDRVIEW"));
 	Screenshot(s_hdr && view ? HdrView(back->texture, back->hostWidth, back->hostHeight) : back->texture);
-	// (the front surface has no picture: the game asks for its size alone)
+	// the front surface has no picture, the game only asks for its size
 	if (s_hdr10) HdrSettle();
 	g_gpu->EndFrame(s_hdr ? HdrPicture(back->texture) : back->texture, s_pictureWidth, s_pictureHeight);
 	ShowAtRenderScale();
-	{   // JSRF_TEST_SLOWDRAW=ms (a test): a machine whose every frame takes that much longer to draw
+	{   // JSRF_TEST_SLOWDRAW=ms: every frame takes that much longer, to simulate a slow machine
 		static const char * slow = getenv("JSRF_TEST_SLOWDRAW");
 		if (slow) Sleep(atoi(slow));
 	}
 	if (!s_fast || s_fastTimes > 1) WaitUntil(next);
 	g_gpu->Present();
 	s_hdrShowing = -1;
-	// a frame a tick of the game's logic, at the same pace the Xbox's 59.94 Hz has to 60
-	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);   // (a network session keeps its machines together)
+	// one frame per logic tick, at the Xbox's 59.94/60 pace
+	// Pace keeps the machines of a network session together
+	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);
 	s_swapCount = s_swapCount + 1;
 	if (s_fast) {
-		// a blank a frame, as the game's waits for one count them (CActMan::IdleSub)
+		// one vblank per frame, which the game counts to wait (CActMan::IdleSub)
 		s_vblankCount = s_vblankCount + 1;
 		if (auto callback = s_vblankCallback) {
 			XVBlankData data = { s_vblankCount, s_swapCount, 0 };
@@ -1649,13 +1602,13 @@ static void Present() {
 	s_ticked = false;
 	TestFrame();
 	InputLogFrame();   // host/inputlog.cpp
-	HostLogWhere();    // host/start.cpp: where the player is, when it changes
-	HostDiscordFrame();   // host/discord.cpp: what Discord shows of the game, and a friend's Join
-	HostSyncFrame();      // host/sync.cpp: the story's save, the same on every device of the player's
-	HostFrameRecord(); // host/log.cpp: the flight recorder's line of this frame
+	HostLogWhere();    // host/start.cpp: logs the player's position when it changes
+	HostDiscordFrame();   // host/discord.cpp: Discord status and joining friends
+	HostSyncFrame();      // host/sync.cpp: story save sync between the player's devices
+	HostFrameRecord(); // host/log.cpp: this frame's flight recorder line
 	HostPumpMessages();
 	ApplyDisplaySettings();
-	// a frame that took longer than two refreshes, and what it spent its time on
+	// log frames that took over two refreshes, and where the time went
 	static double lastFrame, lastPresent;
 	if (lastFrame && now - lastFrame > 2.0 / REFRESH)
 		HostLog("hitch %.1f ms (game %.1f): %u shaders queued, texture hash %.1f ms, texture create %.1f ms x%u",
@@ -1679,7 +1632,7 @@ static void Present() {
 	memset(g_spent, 0, sizeof g_spent);
 	memset(g_spentCount, 0, sizeof g_spentCount);
 	static unsigned frames;
-	static double last, work, worst, gpuTime;   // the time the game and its draws took a frame, from Present to Present
+	static double last, work, worst, gpuTime;   // time the game and its draws took, from Present to Present
 	frames++;
 	work += took;
 	worst = std::max(worst, took);
@@ -1695,12 +1648,11 @@ static void Present() {
 	}
 }
 
-// Two things every renderer does the same way (gpu.h): a picture of 16-bit floats as BGRA bytes, and where a compiled
-// shader is kept.
+// Shared by all renderers (gpu.h): converting 16-bit float pictures to BGRA bytes, and the path of a compiled shader
 namespace gpu {
 
 void FloatToBgra(const void * data, UINT rowPitch, UINT width, UINT height, std::vector<uint8_t> & pixels) {
-	// a 16-bit float to 0..255, what is less than black or more than white (or not a number) clamped
+	// half float to 0..255, clamped (NaN too)
 	auto byte = [](uint16_t h) -> uint8_t {
 		if (h & 0x8000) return 0;
 		int e = (h >> 10) & 31, m = h & 1023;
@@ -1750,7 +1702,7 @@ static void InitDevice() {
 	QueryPerformanceFrequency(&s_frequency);
 	QueryPerformanceCounter(&s_start);
 #if defined(__APPLE__)
-	// macOS has the one renderer, Metal 4 (JSRF_RENDERER=vulkan: the Vulkan one through MoltenVK, to compare them)
+	// JSRF_RENDERER=vulkan uses Vulkan through MoltenVK instead of Metal 4, for comparison
 	if (getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan")) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
 	else g_gpu = gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
 	const char * why = "Metal 4 could not be started. Jet2 needs a Mac whose graphics have it. The log says what was missing.";
@@ -1770,7 +1722,7 @@ static void InitDevice() {
 	HostLog("renderer %s", g_gpu->Name());
 	if (g_options.msaa > 1) {
 		UINT can = g_gpu->Samples(g_options.msaa);
-		if (can != (UINT)g_options.msaa) HostLog("anti-aliasing: %ux MSAA is the most this card does (asked for %dx)", can, g_options.msaa);
+		if (can != (UINT)g_options.msaa) HostLog("anti-aliasing: this card only supports up to %ux MSAA (asked for %dx)", can, g_options.msaa);
 		g_options.msaa = can;
 	}
 	g_gpu->SetVSync(g_options.vsync);
@@ -1794,9 +1746,7 @@ static void UpdateBackBufferSize() {
 		s_backHeight = std::min(g_options.height, g_options.width * 3 / 4);
 		s_wideScale = 1.0f;
 	}
-	// the render scale, 50 to 400 percent: the picture drawn larger than it is shown and scaled down to it
-	// (supersampling), or below 100 smaller and scaled up, as far as
-	// the card's largest texture
+	// render scale, 50 to 400 percent, limited by the card's largest texture
 	s_pictureWidth = s_backWidth;
 	s_pictureHeight = s_backHeight;
 	int scale = g_options.renderScale;
@@ -1822,8 +1772,8 @@ static void ResetSizes(const XPresentParameters * pp) {
 	s_viewport = { 0, 0, s_guestWidth, s_guestHeight, 0, 1 };
 }
 
-// The menu's resolution and fullscreen (JSRF/Input/RoboyMenuInput.cpp) change them during the game's frame, while its
-// back buffer is drawn to; they are made at the end of it, after it is shown (ApplyDisplaySettings).
+// The menu changes the resolution and fullscreen in the middle of a frame, while the back buffer is in use, so
+// they're applied after it's shown (ApplyDisplaySettings).
 static struct { bool pending; int width, height; bool fullscreen; } s_display;
 
 extern "C" void HostApplyDisplaySettings(int width, int height, bool fullscreen) {
@@ -1831,8 +1781,7 @@ extern "C" void HostApplyDisplaySettings(int width, int height, bool fullscreen)
 	s_display = { true, width, height, fullscreen };
 }
 
-// Anti-aliasing or the render scale changed (the settings, host/window.cpp): the targets are made again, as for a
-// new resolution.
+// For a changed anti-aliasing or render scale setting (host/window.cpp)
 void HostRemakeTargets() {
 	if (!s_display.pending) s_display = { true, g_options.width, g_options.height, g_options.fullscreen };
 }
@@ -1850,9 +1799,8 @@ static void ApplyDisplaySettings() {
 	UpdateBackBufferSize();
 	ForgetTargets(s_backSurface->Data);
 	ForgetTargets(s_frontSurface->Data);
-	// the depth buffers are kept by size and the pictures of the scene (the boost's, character select's) are sized by
-	// the window: let them all go, to be made again at the new size; kept, each resolution tried added its own, and
-	// going through the list in the pause screen's settings ran the graphics card out of memory ("map failed")
+	// free the depth buffers and scene pictures, or every resolution tried adds a set and the graphics card runs out
+	// of memory
 	for (auto & depth : s_depthTargets) {
 		g_gpu->Release(depth.second->texture);
 		delete depth.second;
@@ -1884,7 +1832,7 @@ static void InitState() {
 	for (int s = 0; s < 4; s++) {
 		for (int i = 0; i < 32; i++) D3D__TextureState[s][i] = stage[i];
 		D3D__TextureState[s][TSS_TEXCOORDINDEX] = s;
-		// the order of the Xbox's states, not of the byte table
+		// the Xbox's state order, not the byte table's
 		D3D__TextureState[s][TSS_ADDRESSU] = 1;
 		D3D__TextureState[s][TSS_ADDRESSV] = 1;
 		D3D__TextureState[s][TSS_ADDRESSW] = 1;
@@ -1992,7 +1940,7 @@ ULONG __stdcall D3DDevice_AddRef() { return 2; }
 ULONG __stdcall D3DDevice_Release() { return 0; }
 
 void __stdcall D3DDevice_Swap(DWORD flags) {
-	// 2 flips without showing: the finish (4) that follows presents
+	// 2 flips without showing, and the finish (4) that follows presents
 	if (flags != 2) Present();
 }
 
@@ -2022,8 +1970,8 @@ LONG __stdcall D3DDevice_GetDepthStencilSurface(XHostResource ** out) {
 	return 0;
 }
 
-// The device holds a reference to its targets, as the Xbox's does: the game releases a surface of a texture right
-// after making it the target, and only this keeps it alive.
+// Holds a reference to its targets like the Xbox does, because the game releases a texture's surface right after
+// making it the target
 void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContainer * depth) {
 	if (colour && colour != s_renderTarget) {
 		D3DResource_AddRef((XResource *)colour);
@@ -2079,7 +2027,7 @@ void __stdcall D3DDevice_CopyRects(XPixelContainer * source, const RECT * rects,
 		if (s != d && s->hostWidth == d->hostWidth && s->hostHeight == d->hostHeight) {
 			g_gpu->Copy(d->texture, s->texture);
 		} else if (s != d && s->wide && d->wide) {
-			// the two are the screen's, one of them the back buffer at the picture's size (the render scale)
+			// both are screen-sized, and one is the back buffer at the picture's size (render scale)
 			ScaledCopy(d->texture, d->hostWidth, d->hostHeight, s->texture, s->hostWidth, s->hostHeight);
 		}
 		return;
@@ -2097,8 +2045,6 @@ void __stdcall D3DDevice_CopyRects(XPixelContainer * source, const RECT * rects,
 	}
 	HostTextureTouched(destination->Data);
 }
-
-// ---- state --------------------------------------------------------------------------------------------------------
 
 void __fastcall D3DDevice_SetRenderState_Simple(DWORD, DWORD) {}
 
@@ -2142,7 +2088,7 @@ void __stdcall D3DDevice_SetTextureState_BumpEnv(DWORD stage, DWORD type, DWORD 
 void __stdcall D3DDevice_SetTransform(DWORD state, const XMatrix * matrix) {
 	if (state >= TS_MAX) return;
 	if (memcmp(&s_transforms[state], matrix, sizeof *matrix)) s_transforms[state] = *matrix, s_transformed++;
-	// the game culls against the 4:3 view it asked for: widen its two side planes to what the window shows
+	// the game culls against the 4:3 view, so widen its two side planes to the window
 	if (state == TS_PROJECTION && (const void *)matrix == (const void *)&g_projectionBuffer && s_wideScale < 1.0f) {
 		float tangent = matrix->m[2][3] / s_wideScale;
 		float length = sqrtf(1.0f + tangent * tangent);
@@ -2184,7 +2130,7 @@ void __stdcall D3DDevice_SetVertexShaderConstant(INT index, const void * data, D
 	memcpy(s_constants[first], data, count * 16);
 }
 
-// S_OK, as x64/include/xtl_d3d8.h declares them: the game reads the answer
+// Returns S_OK, which the game reads (x64/include/xtl_d3d8.h)
 LONG __stdcall D3DDevice_SetLight(DWORD index, const XLight * light) {
 	if (index < 32) s_lights[index] = *light;
 	return 0;
@@ -2208,8 +2154,6 @@ void __stdcall D3DDevice_SetTile(DWORD, const void *) {}
 void __stdcall D3DDevice_GetTile(DWORD, void * tile) { memset(tile, 0, 24); }
 
 }  // extern "C"
-
-// ---- pixel shaders ------------------------------------------------------------------------------------------------
 
 struct PixelShaderObject {
 	DWORD definition[60];     // D3DPIXELSHADERDEF
@@ -2235,7 +2179,7 @@ void __stdcall D3DDevice_SetPixelShader(DWORD handle) {
 	PixelShaderObject * shader = (PixelShaderObject *)HandleObject(handle);
 	s_pixelShader = shader ? shader->definition : nullptr;
 	if (shader) {
-		// the definition's leading words are the render states of the same order
+		// the definition starts with the render states in the same order
 		memcpy(D3D__RenderState, shader->definition, 57 * sizeof(DWORD));
 		D3D__RenderState[RS_PSTEXTUREMODES] = shader->definition[54];
 		D3D__RenderState[RS_PSDOTMAPPING] = shader->definition[55];
@@ -2264,8 +2208,6 @@ void __stdcall D3DDevice_SetPixelShaderConstant(DWORD index, const float * data,
 
 }  // extern "C"
 
-// ---- vertex shaders -----------------------------------------------------------------------------------------------
-
 struct Slot {
 	BYTE stream, type;
 	WORD offset;
@@ -2274,7 +2216,7 @@ struct Slot {
 struct VertexLayout {
 	Slot slot[16] = {};
 	uint16_t attributes = 0;
-	uint16_t streams = 0;   // the streams its attributes are read from, a bit each
+	uint16_t streams = 0;   // one bit per stream its attributes are read from
 };
 
 struct VertexShaderObject {
@@ -2282,9 +2224,9 @@ struct VertexShaderObject {
 	std::vector<DWORD> program;
 	std::vector<std::pair<DWORD, std::vector<float>>> constants;
 	uint64_t id = 0;
-	uint64_t serial = 0;        // of this object: no other has it, as one made later may have its address
-	UINT constantCount = 1;     // the c registers its shader has (ProgramConstantCount)
-	// its shader on the host for the attributes a draw supplies: found once (see ProgramShader)
+	uint64_t serial = 0;        // unique per object, since a later one may get the same address
+	UINT constantCount = 1;     // c registers its shader has (ProgramConstantCount)
+	// host shader for each set of supplied attributes (see ProgramShader)
 	struct { uint16_t attributes; gpu::Shader * shader; } shaders[4] = {};
 	int shaderCount = 0;
 };
@@ -2412,8 +2354,8 @@ void __stdcall D3DDevice_SetVertexShader(DWORD handle) {
 	if (VertexShaderObject * shader = CurrentProgramObject())
 		for (auto & [address, values] : shader->constants)
 			if (address + values.size() / 4 <= 192) memcpy(s_constants[address], values.data(), values.size() * 4);
-	// as the Xbox's SetVertexShader does for the fixed pipeline: the colours the vertices do not carry are white
-	// diffuse and black specular, front and back, whatever SetVertexData left in those registers
+	// like the Xbox's SetVertexShader: colours missing from the vertices are white diffuse and black specular,
+	// whatever SetVertexData left there
 	VertexShaderObject * object = CurrentProgramObject();
 	if (object && !object->program.empty()) return;
 	uint16_t attributes = CurrentLayout().attributes;
@@ -2426,9 +2368,7 @@ void __stdcall D3DDevice_SetVertexShader(DWORD handle) {
 
 }  // extern "C"
 
-// ---- shaders on the host ------------------------------------------------------------------------------------------
-
-// A shader that does not compile: in the log, and its source as shaderN.hlsl.
+// Logs a shader that doesn't compile and writes its source to shaderN.hlsl
 void HostShaderFailed(const std::string & source, const char * errors) {
 	HostLog("shader failed:\n%.1500s", errors);
 	static volatile LONG dumps;
@@ -2440,10 +2380,8 @@ void HostShaderFailed(const std::string & source, const char * errors) {
 	}
 }
 
-// Shaders compile on worker threads, so a new one never holds up a frame: until it is ready its draws are skipped. One
-// compiled before (in shaders\) is loaded at once instead, and its first draw is not lost: the boost's first frame
-// lays the scene over the screen with a shader of its own, and skipping that draw left the frame black.
-// The device is free threaded; the maps are shared under s_shaderLock.
+// Shaders compile on worker threads, and their draws are skipped until they're ready. Cached ones (in shaders\) load
+// at once, or the boost's first frame would be black. The device is free threaded, s_shaderLock guards the maps.
 static SRWLOCK s_shaderLock = SRWLOCK_INIT;
 static std::unordered_map<std::string, gpu::Shader *> s_vertexShaders;
 static std::unordered_map<std::string, gpu::Shader *> s_pixelShaders;
@@ -2524,9 +2462,7 @@ static gpu::Shader * PixelShaderFor(const uint32_t * key) {
 	return ShaderFor(s_pixelShaders, name, gpu::STAGE_PIXEL, 0, [&] { return PixelSource(key, PIXEL_KEY_SIZE); });
 }
 
-// The above takes a lock and hashes a string: every draw asks, so a shader once made is found here first, by the game
-// thread alone. A program's is kept with its object; the fixed pipeline's and the pixel shaders by their keys, the
-// last one asked for first (most draws use the shaders of the draw before).
+// ShaderFor takes a lock and hashes a string, so draws look here first (game thread only)
 static uint64_t Mix(uint64_t h) {
 	h ^= h >> 32;
 	h *= 0x9E3779B97F4A7C15ull;
@@ -2581,7 +2517,7 @@ static gpu::Shader * FixedShader(const uint32_t * fixed, uint16_t attributes) {
 	return shader;
 }
 
-// A pixel key's words past these are not used (shaders.cpp, MakePixelKey).
+// Pixel key words past this are unused (shaders.cpp, MakePixelKey)
 constexpr int PIXEL_KEY_USED = 48;
 struct PixelKey {
 	uint32_t words[PIXEL_KEY_USED];
@@ -2614,11 +2550,8 @@ static gpu::Shader * PixelShader(const uint32_t * key) {
 	return shader;
 }
 
-// ---- draws ------------------------------------------------------------------------------------------------------
-
-// The constants of the vertex shaders, as shaders.cpp declares them: what every one has, then a program's c
-// registers or the fixed pipeline's. A draw sends its shader's part: a program's registers as far as it reads them,
-// the fixed pipeline's matrices only when it transforms and its material and lights only when it lights.
+// Vertex shader constants, as declared in shaders.cpp: a common header, then a program's c registers or the fixed
+// pipeline's. A draw sends only what its shader reads.
 struct VertexHeader {
 	float screen[4];
 	float screenView[4];
@@ -2648,20 +2581,20 @@ struct PixelConstants {
 	float fogColour[4], textureFactor[4], alphaReference[4];
 	float textureScale[4][4];
 	float bumpMatrix[4][4], bumpLuminance[4][4];
-	float glow[4];   // (declared by the shaders of the lamps alone)
-	float snow[SNOW_CONSTANTS][4];   // (and by those of the snow)
+	float glow[4];   // only in the light shaders
+	float snow[SNOW_CONSTANTS][4];   // only in the snow shaders
 };
 
-// One draw, as Prepare fills it in. Its constants are in s_programConstants or s_fixedConstants and s_pixelConstants,
-// which the next draw overwrites: it is sent before.
+// One draw, filled in by Prepare. Its constants are in s_programConstants or s_fixedConstants and s_pixelConstants,
+// which the next draw overwrites, so send it first.
 struct DrawRecord {
 	gpu::Draw draw;
-	gpu::Texture * copyTo, * copyFrom;   // a target sampled while drawn to is sampled from a copy made first
+	gpu::Texture * copyTo, * copyFrom;   // copy made first when a target is sampled while drawn to
 };
 static ProgramConstants s_programConstants;
 static FixedConstants s_fixedConstants;
 static PixelConstants s_pixelConstants;
-static const Glow * s_drawGlow;   // the last draw's
+static const Glow * s_drawGlow;   // of the last draw
 
 static void Unpack(DWORD colour, float * out) {
 	out[0] = ((colour >> 16) & 255) / 255.0f;
@@ -2684,7 +2617,7 @@ static XMatrix Multiply(const XMatrix & a, const XMatrix & b) {
 	return r;
 }
 
-// The transforms together, made once for each change of them
+// Combined transforms, rebuilt when one changes
 struct Transforms {
 	XMatrix worldView, worldViewProjection;
 };
@@ -2699,10 +2632,9 @@ static const Transforms & Together() {
 	return t;
 }
 
-// What Direct3D's fixed pipeline turns a normal with: the inverse of the world-view matrix's 3 x 3, transposed (the
-// normal a row vector on its left). Not normalized after unless the game asks (NORMALIZENORMALS): a model drawn at a
-// scale is lit by its normals' new length, as the Xbox lit it (the race markers' portraits at 0.3 have normals of
-// 3.3 and are lit white; turned by the matrix itself they were 0.3 long and drawn at a third of their brightness).
+// Returns the inverse transpose of the world-view 3x3, for normals as row vectors. Not normalized unless the game
+// asks (NORMALIZENORMALS), because the Xbox lit scaled models by their rescaled normals (the race markers'
+// portraits).
 static XMatrix NormalMatrix(const XMatrix & a) {
 	const float (*m)[4] = a.m;
 	float c00 = m[1][1] * m[2][2] - m[1][2] * m[2][1], c01 = m[1][2] * m[2][0] - m[1][0] * m[2][2],
@@ -2710,13 +2642,13 @@ static XMatrix NormalMatrix(const XMatrix & a) {
 	float det = m[0][0] * c00 + m[0][1] * c01 + m[0][2] * c02;
 	XMatrix r = {};
 	r.m[3][3] = 1;
-	if (det == 0) {   // flat: nothing to invert, the matrix itself as before
+	if (det == 0) {   // not invertible: use the matrix itself
 		for (int i = 0; i < 3; i++)
 			for (int j = 0; j < 3; j++) r.m[i][j] = m[i][j];
 		return r;
 	}
 	float k = 1 / det;
-	// the cofactors over the determinant: the inverse's transpose
+	// the inverse transpose
 	r.m[0][0] = c00 * k;
 	r.m[0][1] = c01 * k;
 	r.m[0][2] = c02 * k;
@@ -2728,8 +2660,6 @@ static XMatrix NormalMatrix(const XMatrix & a) {
 	r.m[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * k;
 	return r;
 }
-
-// ---- pipeline state -----------------------------------------------------------------------------------------------
 
 static uint8_t BlendFactor(DWORD v, bool alpha) {
 	switch (v) {
@@ -2762,16 +2692,10 @@ static uint8_t BlendOp(DWORD v) {
 
 static uint8_t Compare(DWORD v) { return (uint8_t)(v & 7); }
 
-// The depth is reversed: 1 at the near plane and 0 at the far one, in a buffer of floats where the card has one
-// (Metal's). The Xbox's depth, 0 near and 1 far in 24 bits, has all but a few parts in ten million of its range
-// behind the first hundred units, so two walls a tenth of a unit apart are one depth a thousand units away, and which
-// of them is seen changes with every move of the camera: a building's windows flicker between its layers. Reversed, a
-// float's own precision near 0 is where the far depths are, and the layers stay apart at any distance. A projection
-// with a perspective takes clip z = a w + b, so the reversed depth times w is C w + D with C = 1 - m33 / m34 and
-// D = -m43: the shaders make it from w (shaders.cpp), the fixed pipeline's and a program's alike. The comparisons turn
-// with it, a clear to z is one to 1 - z, and the z bias, which the Xbox counts in steps of its 24 bits, is added by
-// the shaders as that much depth (towards the viewer).
-static uint8_t ReverseCompare(uint8_t f) { return f == 1 ? 4 : f == 4 ? 1 : f == 3 ? 6 : f == 6 ? 3 : f; }   // less and greater
+// Depth is reversed (1 near, 0 far) in a float buffer, because the Xbox's 24-bit depth makes distant layers flicker.
+// The shaders compute it from w (shaders.cpp): reversed depth times w is C w + D, with C = 1 - m33 / m34 and D =
+// -m43. Comparisons are swapped, a clear to z becomes 1 - z, and the shaders add the z bias.
+static uint8_t ReverseCompare(uint8_t f) { return f == 1 ? 4 : f == 4 ? 1 : f == 3 ? 6 : f == 6 ? 3 : f; }   // swaps less and greater
 static void ReverseDepth(float out[4]) {
 	const XMatrix & p = s_transforms[TS_PROJECTION];
 	bool perspective = p.m[0][2] == 0 && p.m[1][2] == 0 && p.m[0][3] == 0 && p.m[1][3] == 0 && p.m[3][3] == 0 && p.m[2][3] != 0;
@@ -2809,12 +2733,9 @@ static void FixedState(bool hasDepth, bool programmed, gpu::Draw & r) {
 	Unpack(rs[RS_BLENDCOLOR], r.blendFactor);
 	s.depthEnable = hasDepth && rs[RS_ZENABLE] != 0;
 	s.depthWrite = rs[RS_ZWRITEENABLE] != 0 && !s_backdrop;
-	// an additive draw of the stage's own geometry (fixed function, blended onto the screen with ONE) adds light and
-	// hides nothing, so it leaves the depth as it is: Skyscraper District's searchlight beams are drawn so with z
-	// write on, before the chain-link floor and the buildings behind them, which then failed the depth test and were
-	// missing wherever a beam was in front. A model's additive part (a vertex program) keeps its depth: the gold case
-	// of a mystery tape and the shell of a graffiti soul are drawn so before their dark outline hull, which without
-	// that depth covered them and left a black box
+	// Additive draws of stage geometry (fixed function) don't write depth, or what's behind them goes missing
+	// (Skyscraper District's searchlights). Additive parts of models (vertex programs) do, or their outline hulls
+	// cover them (mystery tapes, graffiti souls).
 	if (!programmed && rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 1 /* D3DBLEND_ONE */)
 		s.depthWrite = 0;
 	s.depthFunc = ReverseCompare(Compare(rs[RS_ZFUNC]));
@@ -2828,11 +2749,10 @@ static void FixedState(bool hasDepth, bool programmed, gpu::Draw & r) {
 	r.stencilRef = (uint8_t)(rs[RS_STENCILREF] & 255);
 	s.wireframe = rs[RS_FILLMODE] == 0x1B01;
 	s.cull = rs[RS_CULLMODE] == 0x900 ? gpu::CULL_FRONT : rs[RS_CULLMODE] == 0x901 ? gpu::CULL_BACK : gpu::CULL_NONE;
-	s.depthBias = 0;   // (the shaders': ReverseDepth)
+	s.depthBias = 0;   // added by the shaders (ReverseDepth)
 }
 
-// hd: an HD replacement (textures.cpp), larger than the game's texture: filtered, and minified through its mipmaps,
-// as the original would be drawn at its own size, whatever the game's filter
+// hd: an HD replacement (textures.cpp), always filtered and mipmapped because it's larger than the game's texture
 static gpu::Sampler SamplerOf(int stage, bool smooth, bool hd) {
 	const DWORD * t = D3D__TextureState[stage];
 	auto address = [](DWORD v) -> uint8_t {
@@ -2849,8 +2769,7 @@ static gpu::Sampler SamplerOf(int stage, bool smooth, bool hd) {
 	s.minLinear = minLinear;
 	s.magLinear = magLinear;
 	s.mipLinear = mipLinear;
-	// the launcher's Anisotropic filtering: what the game smooths is filtered anisotropically (the game itself only
-	// ever asks for bilinear; the Xbox could do 4x)
+	// the launcher's Anisotropic filtering applies to whatever the game filters
 	s.anisotropic = t[TSS_MINFILTER] == 3 || (minLinear && g_options.anisotropy > 1);
 	s.address[0] = address(t[TSS_ADDRESSU]);
 	s.address[1] = address(t[TSS_ADDRESSV]);
@@ -2867,28 +2786,24 @@ static gpu::Sampler SamplerOf(int stage, bool smooth, bool hd) {
 	return s;
 }
 
-// ---- drawing ------------------------------------------------------------------------------------------------------
-
-// Where widescreen puts a draw of the 4:3 picture: in the middle, stretched across the window, or at one of its sides.
-// PLACE_EXTEND, a picture across the whole width outside play: in the middle, its outer columns drawn out over the bars
-// at the sides (PLACE_BAR_LEFT and _RIGHT), so a menu's backdrop reaches the edges while what is drawn on it lines up.
+// Where widescreen puts a 4:3 draw. PLACE_EXTEND is for full-width menu backdrops: in the middle, with the outer
+// columns stretched over the side bars (PLACE_BAR_LEFT and _RIGHT).
 enum Place { PLACE_MIDDLE, PLACE_STRETCH, PLACE_EXTEND, PLACE_BAR_LEFT, PLACE_BAR_RIGHT,
-             PLACE_UNKNOWN /* PlaceQuick: only the vertices tell */ };
-// In play, only the HUD keeps to a side (see PlaceOf).
-static const float BAR_COLUMN = 8.0f;   // the column of a picture extended over the bars, in pixels from its edge
-static float s_placeMove;   // how far the draw being placed moves (a part of the title, see TitleDraw), in the target's pixels before it is narrowed
-static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // the extent of the last draw placed, for a dump
-static float s_placeW;   // the w of the last draw placed, for a dump   // the last draw placed is 2D: in the middle, it is cut at the 4:3 picture's edges
+             PLACE_UNKNOWN /* from PlaceQuick: depends on the vertices */ };
+static const float BAR_COLUMN = 8.0f;   // the column stretched over the bars, in pixels from the picture's edge
+static float s_placeMove;   // how far to move this draw (see TitleDraw), in target pixels before narrowing
+static float s_placeLow, s_placeHigh, s_placeTop, s_placeBottom;   // extent of the last draw placed, for dumps
+static float s_placeW;   // w of the last draw placed, for dumps
 
 static const char * PlaceName(int place) {
 	static const char * names[] = { "middle", "stretch", "extend", "bar-left", "bar-right" };
 	return place >= 0 && place < (int)(sizeof names / sizeof *names) ? names[place] : "?";
 }
 
-static std::vector<float> s_fetched;      // the vertices of the draw, one float4 an attribute
+static std::vector<float> s_fetched;      // the draw's vertices, one float4 per attribute
 static std::vector<uint32_t> s_expanded;   // its indices, as lists
 
-// A line of a dump: to the open report (F12) or to the log (JSRF_DUMP).
+// Writes a dump line to the open report (F12) or the log (JSRF_DUMP)
 static bool s_dumpToReport;
 static void out(const char * format, ...) {
 	char line[2048];
@@ -2900,16 +2815,15 @@ static void out(const char * format, ...) {
 	else HostLog("%s", line);
 }
 
-// Fills in everything but the vertices. attributes: what the vertices supply; place: where widescreen puts the draw.
-// JSRF_DUMP=n (or tSECONDS): the state of every draw of that frame in the log, and each shader once as dumpNNN.hlsl. F12: the same in
-// the report of the next frame (see ReportFrameEnd), without the shaders.
+// JSRF_DUMP=n (or tSECONDS) logs the state of every draw in that frame and writes each shader to dumpNNN.hlsl. F12
+// puts the draws in its report.
 extern "C" int HostCurrentDrawAction(void ** vtable);   // src/JSRF/Event/HostGlue.cpp
 
-// Whether this frame's draws are written down (JSRF_DUMP, F12): they are then drawn the long way, with their vertices
-// at hand.
+// Whether this frame's draws are dumped (JSRF_DUMP, F12). They then skip the geometry cache, because the dump needs
+// their vertices.
 static bool Dumping() {
 	static long frame = [] { const char * v = getenv("JSRF_DUMP"); return v && *v != 't' ? atol(v) : -1; }();
-	// JSRF_DUMP=t47: the first frame begun 47 seconds after the game started
+	// JSRF_DUMP=t47: the first frame after 47 seconds
 	static double after = [] { const char * v = getenv("JSRF_DUMP"); return v && *v == 't' ? atof(v + 1) : -1.0; }();
 	if (after >= 0 && frame < 0 && Seconds() >= after) frame = (long)s_swapCount + 1;
 	return (long)s_swapCount == frame || (s_report && (long)s_swapCount == s_reportFrame);
@@ -2952,8 +2866,7 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	out("  target %p %ux%u viewport %u %u %u %u z %g-%g", s_renderTarget ? (void *)s_renderTarget->Data : nullptr, target.width,
 	        target.height, s_viewport.X, s_viewport.Y, s_viewport.Width, s_viewport.Height, s_viewport.MinZ, s_viewport.MaxZ);
 	{
-		// the state that decides how it lands: blending, the tests, the texture stages and what each samples, and the
-		// first vertex as the game gave it
+		// the state that decides how it lands, and the first vertex as the game gave it
 		out("  blend %u %x %x op %x | alpha test %u %x ref %u | z %u %x write %u | stencil %u %x ref %u pass %x | cull %x | write mask %x | combiners %s",
 		        rs[RS_ALPHABLENDENABLE], rs[RS_SRCBLEND], rs[RS_DESTBLEND], rs[RS_BLENDOP], rs[RS_ALPHATESTENABLE],
 		        rs[RS_ALPHAFUNC], rs[RS_ALPHAREF], rs[RS_ZENABLE], rs[RS_ZFUNC], rs[RS_ZWRITEENABLE], rs[RS_STENCILENABLE],
@@ -3010,8 +2923,7 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	}
 }
 
-// What a texture the game set is on the host, kept while the textures and the targets stay as they are (their
-// epochs): a draw's four stages are then looked up without the texture cache's table.
+// A game texture's host texture, valid while both epochs are unchanged
 struct TextureMemo {
 	const XPixelContainer * texture;
 	size_t data;
@@ -3024,14 +2936,12 @@ static TextureMemo s_textureMemo[256];
 
 extern "C" void * HostDrawActionObject(void);   // src/JSRF/Event/HostGlue.cpp
 
-// The scene is drawn: what follows is drawn over it
 extern "C" void HostEndScene(void) {
 	SnowOver();
 	HdrEndScene();
 	ShowAtPictureSize();
 }
 
-// A frame is done
 static void NextScene() {
 	SnowDrawn();
 	s_snowFell = s_snowScene = nullptr;
@@ -3041,7 +2951,7 @@ static void NextScene() {
 }
 
 static SnowScreen s_drawScreen;
-// What the snow does to a draw of the scene
+// What the snow does to a draw in the scene
 static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool programmed, bool transformed, gpu::Texture * const views[4]) {
 	const DWORD * rs = D3D__RenderState;
 	if (!SnowReady() || s_snowFell == b.colour->texture || !b.depth) return 0;
@@ -3058,7 +2968,7 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 	bool added = blended && rs[RS_DESTBLEND] == 1, times = blended && rs[RS_DESTBLEND] == 0;
 	uint32_t word = SNOW_HAZE | (added ? SNOW_ADDED : 0) | (times ? SNOW_TIMES : 0);
 	if (!views[0] || views[2] || views[3] || added) return word;
-	if (!rs[RS_ZWRITEENABLE]) return word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // (what is painted on the ground)
+	if (!rs[RS_ZWRITEENABLE]) return word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // painted on the ground
 	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
 	if (s_drawSteep) return word;
 	if (programmed) return word | SNOW_COVER | SNOW_DUST;
@@ -3087,7 +2997,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	bool smooth[4] = {}, hd[4] = {};
 	const Glow * glow = nullptr;
 	int glowStage = 0;
-	float blur[4][2] = {};   // the blur's step on the texture, 0 for none (textureScale.zw in the pixel shader)
+	float blur[4][2] = {};   // blur step in texture coordinates, 0 for none (textureScale.zw in the pixel shader)
 	for (int i = 0; i < 4; i++) {
 		XPixelContainer * t = s_textures[i];
 		if (!t) continue;
@@ -3115,9 +3025,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 						views[i] = target->texture;
 					}
 					dimensions[i] = 2;
-					// a target of a format without alpha (the boost's pictures of the scene are R5G6B5) reads alpha 1, as on
-					// the Xbox; the host's target keeps the alpha its draws wrote, and the boost's picture, blended by its
-					// texture's alpha with white, washed the screen out white
+					// targets without alpha (the boost's R5G6B5 pictures) read alpha 1, as on the Xbox, or the boost
+					// washes the screen out white
 					switch (info.format) {
 					case 0x03: case 0x05: case 0x07: case 0x11: case 0x1C: case 0x1E: dimensions[i] |= PIXEL_OPAQUE; break;
 					}
@@ -3125,8 +3034,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 						scales[i][0] = 1.0f / info.width;
 						scales[i][1] = 1.0f / info.height;
 					}
-					// a picture of the scene is filtered, and one much smaller than the screen (the boost's 128x128 ghost of
-					// the frame before, stretched over the screen) is blurred too, where point sampling drew it in blocks
+					// filter pictures of the scene, and blur the small ones (the boost's 128x128 ghost), or they look
+					// blocky
 					if (s_sceneTargets.count(t->Data) && !(g_options.originalBoost && info.width * 2 <= s_guestWidth)) {
 						smooth[i] = true;
 						if (info.width * 2 <= s_guestWidth) {
@@ -3162,17 +3071,15 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	d.viewport[2] = (float)b.colour->hostWidth;
 	d.viewport[3] = (float)b.colour->hostHeight;
 	float wide = (b.colour->wide && place != PLACE_STRETCH) ? s_wideScale : 1.0f;
-	// a picture of the scene drawn in a corner of its texture (character select's second view: 256x256 of a 512x512,
-	// laid in a panel as a 4:3 picture is) is not widened: narrowed about the texture's middle, the scene moved right
-	// inside its corner and left a black wedge down the panel's left side
+	// don't narrow a scene in a corner of its texture (character select's second view), or it leaves a black wedge at
+	// the panel's left
 	if (b.colour != BackTarget() && s_sceneTargets.count(s_renderTarget->Data) &&
 	    (s_viewport.X != 0 || s_viewport.Y != 0 || s_viewport.Width < b.colour->width || s_viewport.Height < b.colour->height))
 		wide = 1.0f;
-	// x of clip space moved after the scale: the left or right edge of the 4:3 picture onto that of the window
+	// clip space x offset after scaling
 	float shift = 0;
-	if (wide < 1.0f && place == PLACE_MIDDLE) shift = s_placeMove * 2.0f / b.colour->width * wide;   // a part of the title
-	// a bar: one column of pixels of the picture, a few in from its edge on that side (the outermost are often a darker
-	// border), stretched across the bar
+	if (wide < 1.0f && place == PLACE_MIDDLE) shift = s_placeMove * 2.0f / b.colour->width * wide;   // part of the title
+	// side bar: one column of the picture stretched across it, a few pixels in because the outermost are often darker
 	bool bar = wide < 1.0f && (place == PLACE_BAR_LEFT || place == PLACE_BAR_RIGHT);
 	if (bar) {
 		const float in = 2.0f * BAR_COLUMN / b.colour->width;   // that column's distance from the edge, in clip x
@@ -3212,8 +3119,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	head.screenView[3] = (float)s_viewport.Height;
 	head.depthRange[0] = s_viewport.MinZ;
 	head.depthRange[1] = s_viewport.MaxZ;
-	// screen coordinates name pixel centres: half a pixel of the target as drawn, not of the guest's 640x480, or the
-	// whole picture moves down and right and leaves a gap at the top and left
+	// screen coordinates name pixel centres, so shift by half a host pixel, or there's a gap at the top and left
 	head.depthRange[2] = 1.0f / b.colour->hostWidth;
 	head.depthRange[3] = 1.0f / b.colour->hostHeight;
 	ReverseDepth(head.reverse);
@@ -3222,11 +3128,10 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	uint32_t fixed[4] = {};
 	gpu::Shader * vertex;
 	if (programmed) {
-		// the registers the program's shader has
 		UINT count = object->constantCount;
 		memcpy(s_programConstants.c, s_constants, count * 16);
 		if (!(s_constantMode & 0x10)) {
-			// the reserved constants the compiler's viewport code reads
+			// reserved constants read by the compiler's viewport code
 			float scale[4] = { s_viewport.Width * 0.5f, s_viewport.Height * -0.5f, s_viewport.MaxZ - s_viewport.MinZ, 0 };
 			float offset[4] = { s_viewport.X + s_viewport.Width * 0.5f, s_viewport.Y + s_viewport.Height * 0.5f, s_viewport.MinZ, 0 };
 			if (count > 58) memcpy(s_programConstants.c[58], scale, 16);
@@ -3307,13 +3212,13 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	pixelKey[PIXEL_KEY_SNOW] = snow;
 	s_drawGlow = glow;
 	gpu::Shader * pixel = PixelShader(pixelKey);
-	if (!pixel && snow) {   // without the snow until its shader is made
+	if (!pixel && snow) {   // no snow until its shader is ready
 		pixelKey[PIXEL_KEY_SNOW] = snow = 0;
 		pixel = PixelShader(pixelKey);
 	}
 	if (!pixel) return false;
 
-	// the pixel constants, made again only when what they are made from differs from the last draw's
+	// the pixel constants are rebuilt only when these inputs change
 	static struct PixelInputs {
 		DWORD constants[16], finals[2], fog, factor, alphaReference, fogStart, fogEnd, fogDensity;
 		DWORD bump[4][6];
@@ -3388,7 +3293,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	if (snow) SnowTextures(d);
 	FixedState(b.depth != nullptr, programmed, d);
 	if (snow == SNOW_SHADE) d.state.srcColour = gpu::BLEND_DEST_COLOR, d.state.dstColour = gpu::BLEND_ZERO;
-	// (the game's own 2D draws in the scene, the shadows' quad over the screen, are no action's)
+	// the game's own 2D draws in the scene (the shadows' full-screen quad) have no action object
 	s_hdrOverlay = s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded && transformed && b.colour == BackTarget() && HostDrawActionObject();
 	s_scaleOverlay = s_scaleScene && !s_shown.target && transformed && b.colour == BackTarget() && HostDrawActionObject();
 	s_snowOverlay = s_snowFell != s_snowScene && transformed && b.colour == BackTarget() && HostDrawActionObject();
@@ -3396,8 +3301,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	return true;
 }
 
-// One attribute of count vertices to four floats each; out advances stride floats a vertex. A loop for each format, as
-// this runs for every vertex of every draw.
+// Converts one attribute to four floats per vertex; out advances stride floats. One loop per format, because this
+// runs for every vertex drawn.
 static void FetchAttribute(const BYTE * source, UINT sourceStride, BYTE type, float * out, UINT stride, UINT count) {
 	int n = type >> 4;
 	if (n > 4) n = 4;
@@ -3465,9 +3370,9 @@ static void FetchAttribute(const BYTE * source, UINT sourceStride, BYTE type, fl
 	}
 }
 
-// Turns what Vulkan and Metal have no topology for into lists: index(i) is the vertex the i-th of the draw names.
+// Expands primitives Vulkan and Metal don't have into lists. index(i) is the draw's i-th vertex.
 template <class F> static gpu::Topology Expand(DWORD type, UINT count, std::vector<uint32_t> & out, F index) {
-	// sized once and written through a pointer: this runs for every draw
+	// sized once and written through a pointer, for speed
 	auto room = [&](size_t n) { out.resize(n); return out.data(); };
 	switch (type) {
 	case 1: case 2: case 4: case 5: case 6: {
@@ -3511,38 +3416,28 @@ template <class F> static gpu::Topology Expand(DWORD type, UINT count, std::vect
 }
 
 
-// Where widescreen puts a 2D draw. The HUD of play is drawn from the window's edges by the game itself, each part by
-// its own draw (src/JSRF/Hud/HudEdge.hpp): to the host it is drawn past the 4:3 picture's sides, as it comes. A single
-// quad of one colour across the width (a fade, an event scene's bars) or the
-// boost's picture of the scene over the whole screen (a flat 3D quad unprojected to the viewport's corners) is
-// stretched to the window's. Everything else, menus, message boxes, text, stays 4:3 in the middle,
-// as it is drawn: what the game draws beyond the 4:3 picture's edges shows in the bars.
-// The HUD of play is the game's own to place (src/JSRF/Hud/HudEdge.hpp): how much wider than the 4:3 picture the
-// window is on each side, on the 640x480 picture; 0 in a menu, whose pictures stay 4:3, and on a target that is not wide.
+// How much wider than the 4:3 picture the window is on each side, in 640x480 units, for the game to place its HUD
+// (src/JSRF/Hud/HudEdge.hpp). 0 in menus, which stay 4:3.
 extern "C" float HostHudBar(void) {
 	if (s_menu || s_wideScale >= 1.0f || !CurrentTargets().colour->wide) return 0;
 	return HudOut();
 }
 
-// The HUD hidden (H, host/input.cpp): how far aside of the picture its parts and the port's own are drawn, out of any
-// window; 0 in a menu, which is not hidden
+// How far off screen the HUD is drawn while hidden (H, host/input.cpp). 0 in menus.
 extern "C" int HostHudHidden(void);
 extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f : 0; }
 
-// And whatever is on the screen, for what the port itself draws at a side of the window (the chat, the prompt to skip an
-// event scene)
+// Same as HostHudBar but also in menus, for what the port draws at the window's sides (the chat, the skip prompt)
 extern "C" float HostWindowBar(void) {
 	if (s_wideScale >= 1.0f || !CurrentTargets().colour->wide) return 0;
 	return HudOut();
 }
-// Where PlaceOf puts a draw of count vertices, when the state alone decides it; PLACE_UNKNOWN when it depends on where
-// the vertices are. Nearly every draw of the scene is decided here: it is in the middle whatever it covers, unless it
-// has no texture or draws a picture of the scene, and its vertices need not be at hand (the geometry cache) or
-// transformed here.
-// The title screen's animation (src/JSRF/Menu/CTitleScreen.cpp) sweeps strips across the picture and leaves them just
-// outside the 4:3 picture's sides, where a wide window showed them standing for as long as the title was up. A flat
-// part of the title that is wholly outside the 4:3 picture goes on outward, as it is, by its distance from the
-// picture's side: TITLE_OUT of the 640 beyond that side, and it is past the window's (the nearest stands 55 out).
+// PlaceQuick places a draw from the state alone, or returns PLACE_UNKNOWN when it depends on the vertices, which
+// PlaceOf looks at.
+//
+// The title's animation (src/JSRF/Menu/CTitleScreen.cpp) leaves strips just outside the 4:3 picture, where a wide
+// window would show them. They're moved out in proportion to their distance: at TITLE_OUT (of 640) from the edge
+// they're past the window's (the nearest stands 55 out).
 static const float TITLE_OUT = 40.0f;
 static bool TitleDraw() {
 	void * vtable;
@@ -3555,12 +3450,12 @@ static Place PlaceQuick(UINT count) {
 	if (count <= 24 && TitleDraw()) return PLACE_UNKNOWN;
 	if (count > 24) return PLACE_MIDDLE;
 	if (D3D__TextureState[0][TSS_COLOROP] > 1 && s_textures[0]) {
-		// textured: stretched only as a picture of the scene over the whole target
+		// textured: stretched only if it's a picture of the scene over the whole target
 		for (int i = 0; i < 4; i++)
 			if (s_textures[i] && D3D__TextureState[i][TSS_COLOROP] > 1 && s_sceneTargets.count(s_textures[i]->Data)) return PLACE_UNKNOWN;
 		return PLACE_MIDDLE;
 	}
-	// of one colour: stretched or extended only over the whole viewport of the whole target, unlit (or lit in a menu)
+	// single colour: stretched only if it covers the whole target, and is unlit or in a menu
 	XTextureInfo target = XDecodeTexture(s_renderTarget);
 	bool fullView = s_viewport.X == 0 && s_viewport.Y == 0 && s_viewport.Width >= target.width && s_viewport.Height >= target.height;
 	if (!fullView) return PLACE_MIDDLE;
@@ -3573,8 +3468,8 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeLow = s_placeHigh = s_placeTop = s_placeBottom = -1;
 	s_placeMove = 0;
 	if (s_wideScale >= 1.0f || !count || !CurrentTargets().colour->wide) return PLACE_MIDDLE;
-	// what the port put at a side keeps to it; the rest is looked at only for a few quads: those across the screen may be stretched
-	if (count > 24) return PLACE_MIDDLE;   // a few quads: the bars of an event scene are two in one draw
+	// only draws of a few quads are stretched (an event scene's bars are two quads in one draw)
+	if (count > 24) return PLACE_MIDDLE;
 	UINT floats = 0;
 	int at[16];
 	for (int i = 0; i < 16; i++) {
@@ -3622,7 +3517,7 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 			x = s_viewport.X + (cx / (w ? w : 1) + 1) * s_viewport.Width * 0.5f;
 			y = s_viewport.Y + (1 - cy / (w ? w : 1)) * s_viewport.Height * 0.5f;
 		}
-		// a flat picture facing the screen has the same w at every corner
+		// flat and facing the screen: same w at every corner
 		if (n == 0) first = w;
 		else if (fabsf(w - first) > fabsf(first) * 1e-4f) return PLACE_MIDDLE;
 		low = std::min(low, x);
@@ -3637,37 +3532,33 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 	s_placeBottom = bottom;
 	s_placeW = first;
 	if (count <= 24 && TitleDraw() && (high <= 0 || low >= target.width)) {
-		float bar = target.width * 0.5f * (1 / s_wideScale - 1);   // a side bar's width, in the target's pixels
+		float bar = target.width * 0.5f * (1 / s_wideScale - 1);
 		s_placeMove = (high <= 0 ? high : low - target.width) * bar / (TITLE_OUT * target.width / 640.0f);
 		return PLACE_MIDDLE;
 	}
 	float edge = transformed ? 1.0f : 2.0f;
 	bool across = low <= edge && high >= target.width - edge;
 	bool whole = across && top <= edge && bottom >= target.height - edge;
-	// a quad of one colour across the width (a fade, the bars of an event scene) is stretched to the window's, and the
-	// boost's picture of the scene over the whole screen; a picture of the game's own (a menu's backdrop, a strip of
-	// text) keeps its proportions
-	// (a texture left set on a stage that is disabled is not drawn: one colour all the same)
+	// Stretch single-colour quads across the width (a fade, an event scene's bars) and the boost's full-screen
+	// picture of the scene. The game's own pictures keep their proportions. A texture on a disabled stage doesn't
+	// count.
 	XPixelContainer * t = D3D__TextureState[0][TSS_COLOROP] > 1 ? s_textures[0] : nullptr;
-	// only a flat quad over the whole target: a lit mesh across it (character select's grey backdrop, whose black backing
-	// of the two pictures of the stage then stood out past the panels as black boxes) or a quad in a smaller viewport
-	// (the shadows in those pictures) keeps its proportions
+	// only over the whole target: the shadows in character select's two pictures use a smaller viewport and keep
+	// their proportions
 	bool fullView = s_viewport.X == 0 && s_viewport.Y == 0 && s_viewport.Width >= target.width && s_viewport.Height >= target.height;
-	// a lit mesh over the whole screen in a menu (character select's grey backdrop) keeps its proportions in the middle
-	// and its edge colour is drawn out over the bars, so the window is grey to its edges and not black at the sides
+	// character select's grey backdrop: stays in the middle, with its edge colour extended over the bars
 	if (!t && whole && fullView && s_menu && !transformed && D3D__RenderState[RS_LIGHTING]) return PLACE_EXTEND;
 	if (!t) return across && fullView && (transformed || !D3D__RenderState[RS_LIGHTING]) ? PLACE_STRETCH : PLACE_MIDDLE;
-	// the picture of the scene on any stage: the boost's ghost of the frame before is on stage 1, under its ripples
+	// the picture of the scene can be on any stage: the boost's ghost of the last frame is on stage 1
 	bool scene = false;
 	for (int i = 0; i < 4; i++)
 		if (s_textures[i] && D3D__TextureState[i][TSS_COLOROP] > 1 && s_sceneTargets.count(s_textures[i]->Data)) scene = true;
 	return whole && scene ? PLACE_STRETCH : PLACE_MIDDLE;
 }
 
-// The boost at full frame rate (src/JSRF/Event/PlayerCameraModes.cpp): the scene's picture of this frame, shrunk into
-// the small picture its ripple reads the frame after, where the Xbox drew the scene into that one every other frame
-// instead of into the screen's. Four bilinear taps a pixel, a box over 4x4 of the larger picture, keep it as soft as
-// a scene drawn small. Each draw sets its whole state, so this one leaves none behind that matters.
+// For the boost at full frame rate (src/JSRF/Event/PlayerCameraModes.cpp): shrinks this frame's scene into the small
+// picture its ripple reads next frame. Four bilinear taps per pixel (a 4x4 box) keep it as soft as a scene drawn
+// small.
 extern "C" void HostShrinkScene(void * from, void * to) {
 	if (!s_device || !from || !to) return;
 	Target * src = ColourTarget((XPixelContainer *)from), * dst = ColourTarget((XPixelContainer *)to);
@@ -3689,7 +3580,7 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 		ps = g_gpu->CreateShader(gpu::STAGE_PIXEL, pixel, 0);
 	}
 	if (!vs || !ps) return;
-	// the smaller picture's pixel, as a share of its size: the taps half of it apart
+	// one pixel of the smaller picture; the taps are half of it apart
 	static float texel[4];
 	texel[0] = 1.0f / dst->hostWidth;
 	texel[1] = 1.0f / dst->hostHeight;
@@ -3720,28 +3611,26 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 	g_gpu->Submit(d);
 }
 
-// Draws a draw at its place: from geometry kept on the GPU, or the vertices in s_fetched (one float4 an attribute)
-// through the indices in s_expanded.
+// Draws from cached geometry, or from s_fetched (one float4 per attribute) and s_expanded
 static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology, gpu::Geometry * geometry, UINT vertexCount,
                        UINT indexCount) {
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
-	// a picture extended to the edges is drawn three times: in the middle, then over each bar
+	// an extended picture is drawn in the middle, then over each bar
 	Place passes[3] = { place, PLACE_BAR_LEFT, PLACE_BAR_RIGHT };
 	int count = place == PLACE_EXTEND ? 3 : 1;
 	for (int i = 0; i < count; i++) {
 		static DrawRecord r;
 		r.copyTo = r.copyFrom = nullptr;
-		// the launcher's No fog: the game's fog left off
 		DWORD fog = D3D__RenderState[RS_FOGENABLE];
 		if (g_options.noFog) D3D__RenderState[RS_FOGENABLE] = 0;
 		bool prepared = Prepare(attributes, passes[i], r);
 		D3D__RenderState[RS_FOGENABLE] = fog;
 		if (!prepared) return;
 		gpu::Draw & d = r.draw;
-		// (a stage behind the pause screen is the scene as in play, with the scene's white: the HUD's white, set in those
-		// settings, would otherwise take the whole picture with it)
+		// a stage behind the pause screen counts as the scene too, or changing the HUD's white there changes the
+		// whole picture
 		if (s_hdr && !s_hdrSceneDrawn && (!s_menu || s_stage) && d.depth && d.colour == BackTarget()->texture)
 			s_hdrSceneDrawn = true, s_sceneDepth = d.depth;
 		if (s_snowOverlay) SnowOver();
@@ -3750,7 +3639,7 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		if (!s_scaleScene && !s_menu && d.depth && d.colour == BackTarget()->texture) s_scaleScene = true;
 		if (s_scaleOverlay) again = true, ShowAtPictureSize();
 		if (again) {
-			// the first of the HUD: the scene's light is made or it goes to the picture's size, and this draw is prepared again
+			// the first HUD draw: finish the scene and prepare this draw again
 			if (g_options.noFog) D3D__RenderState[RS_FOGENABLE] = 0;
 			prepared = Prepare(attributes, passes[i], r);
 			D3D__RenderState[RS_FOGENABLE] = fog;
@@ -3774,7 +3663,7 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		if (!geometry) s_frameStats.streamed += vertexCount;
 		if (r.copyTo) g_gpu->Copy(r.copyTo, r.copyFrom);
 		double start = s_slow ? Seconds() : 0;
-		// DEBUG: JSRF_SKIP=a-b leaves out the frame's draws a to b-1 (of those drawn here)
+		// JSRF_SKIP=a-b skips the frame's draws a to b-1 (debug)
 		static long skipA = -1, skipB = -1;
 		static bool skipRead = (sscanf(getenv("JSRF_SKIP") ? getenv("JSRF_SKIP") : "", "%ld-%ld", &skipA, &skipB), true);
 		static DWORD skipFrame;
@@ -3782,7 +3671,7 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		if (skipFrame != s_swapCount) skipFrame = s_swapCount, skipIndex = 0;
 		long drawIndex = skipIndex++;
 		if (Dumping()) out("  (draw index %ld)", drawIndex);
-		static long only = getenv("JSRF_ONLY") ? atol(getenv("JSRF_ONLY")) : -1;   // DEBUG: that draw of the scene alone
+		static long only = getenv("JSRF_ONLY") ? atol(getenv("JSRF_ONLY")) : -1;
 		if (!(drawIndex >= skipA && drawIndex < skipB) && (only < 0 || drawIndex == only || drawIndex < 3))
 		g_gpu->Submit(d);
 		if (s_slow) {
@@ -3799,7 +3688,6 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 	}
 }
 
-// Draws the vertices in s_fetched through the indices in s_expanded.
 static void Submit(gpu::Topology topology, uint16_t attributes, UINT vertexCount) {
 	if (s_expanded.empty() || !vertexCount) return;
 	Place place = Dumping() ? PLACE_UNKNOWN : PlaceQuick(vertexCount);
@@ -3807,7 +3695,7 @@ static void Submit(gpu::Topology topology, uint16_t attributes, UINT vertexCount
 	DrawPlaced(place, attributes, topology, nullptr, vertexCount, (UINT)s_expanded.size());
 }
 
-// Fetches vertices [first, first + count) of the layout; up/upStride: the memory of a Draw*UP call.
+// Fetches vertices [first, first + count) of the layout. up and upStride: the memory of a Draw*UP call.
 static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 	const VertexLayout & layout = CurrentLayout();
 	uint16_t attributes = 0;
@@ -3832,18 +3720,13 @@ static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 	return attributes;
 }
 
-// ---- the geometry cache -----------------------------------------------------------------------------------------------
-// The game draws the stage from vertex and index buffers it wrote once, with the same calls every frame. Converting
-// those vertices and sending them with every draw was most of a frame's work (some 200,000 vertices a frame on 99th
-// Street), so a draw that repeats is kept on the GPU: by the memory it reads (index data, vertex data of stream 0, the
-// counts, the layout), once that memory was seen the same for a few frames. The memory stays the game's, which may
-// write it whenever it likes, so a kept draw is drawn only while what it was made from is still there:
-// - the pages of its indices and vertices were not written (host/watch.cpp; their writes are read once a frame), and
-// - the first and last words of each are as they were (a write later in the same frame, which the pages only tell
-//   the frame after);
-// - otherwise, or in memory that is not watched, its hash is the same (a write to a neighbour on the same page).
-// What changed is let go and drawn as before; what keeps changing (vertices the game animates itself) is left alone
-// for a while, longer each time. What was not drawn for a while is let go too.
+// Geometry cache. The game draws the stage from buffers it wrote once, so a repeated draw is kept on the GPU once its
+// memory stayed the same for a few frames. The key is the memory it reads, the counts and the layout. The game can
+// still write that memory, so a cached draw is used only if:
+// - its pages weren't written (host/watch.cpp, read once a frame) and its first and last words are the same (catches
+//   later writes in the same frame), or
+// - its hash is the same, when a page was written or isn't watched
+// Changed entries are dropped. Those that keep changing are ignored for a while, longer each time.
 
 static uint64_t Rotate(uint64_t v, int n) { return v << n | v >> (64 - n); }
 
@@ -3852,7 +3735,7 @@ static uint64_t Fold(uint64_t a, uint64_t b) {
 	return (uint64_t)r ^ (uint64_t)(r >> 64);
 }
 
-// Eight sums at once, by clang's vectors: 64 bytes a step, the last step over the data's last 64
+// Eight sums at once, 64 bytes per step. The last step covers the last 64 bytes.
 typedef uint64_t Lanes __attribute__((vector_size(64)));
 __attribute__((always_inline)) static inline uint64_t HashBytes(const void * data, size_t bytes) {
 	const BYTE * p = (const BYTE *)data;
@@ -3871,7 +3754,7 @@ __attribute__((always_inline)) static inline uint64_t HashBytes(const void * dat
 		memcpy(&w, at, 64);
 		Lanes k = w ^ key;
 		sum += __builtin_shufflevector(w, w, 1, 0, 3, 2, 5, 4, 7, 6) + (k & 0xFFFFFFFFull) * (k >> 32);
-		key += A;   // (the order counts)
+		key += A;   // makes the order count
 	};
 	const BYTE * last = p + bytes - 64;
 	for (size_t n = 1; p < last; p += 64, n++) {
@@ -3895,7 +3778,7 @@ uint64_t HostHashBytes(const void * data, size_t bytes) {
 	return HashBytes(data, bytes);
 }
 
-// Sixteen words spread over the data and its last: what tells memory used for something else, or all of it moved
+// Samples sixteen words and the last one, to notice memory that was reused or moved
 uint64_t HostProbeBytes(const void * data, size_t bytes) {
 	const BYTE * p = (const BYTE *)data;
 	uint64_t h = bytes, w;
@@ -3903,12 +3786,13 @@ uint64_t HostProbeBytes(const void * data, size_t bytes) {
 	for (int i = 0; i < 17; i++) memcpy(&w, p + i * step, 8), h = Rotate(h ^ w, 23) * 0x9E3779B97F4A7C15ull;
 	return h;
 }
-constexpr size_t PROBED_INDICES = 1024, PROBED = 8192;   // bytes: what is smaller, or was ever changed, is looked at whole every frame
+constexpr size_t PROBED_INDICES = 1024, PROBED = 8192;   // in bytes. Anything smaller, or changed before, is fully checked
+														 // every frame.
 
 struct GeometryKey {
-	size_t indices, vertices;   // the game's index data (0 for a draw without) and the data of stream 0
-	uint64_t layout;           // the vertex shader object (its serial, odd) or the FVF (even)
-	UINT count, first;         // the indices (or vertices) drawn; the first vertex, or the base of the indices
+	size_t indices, vertices;   // index data (0 if none) and stream 0 data
+	uint64_t layout;           // vertex shader object's serial (odd) or FVF (even)
+	UINT count, first;         // indices or vertices drawn; the first vertex, or the base of the indices
 	UINT stride, type;
 	bool operator==(const GeometryKey & o) const { return !memcmp(this, &o, sizeof *this); }
 };
@@ -3924,35 +3808,35 @@ struct GeometryEntry;
 typedef std::pair<const GeometryKey, GeometryEntry> GeometryNode;
 struct GeometryEntry {
 	gpu::Geometry * geometry = nullptr;
-	gpu::Geometry * flat = nullptr;   // with snow: what it can lie on, where geometry is the rest
+	gpu::Geometry * flat = nullptr;   // with snow: the parts it can lie on. The rest is in geometry.
 	bool steep = false;               // geometry is all walls
 	uint64_t indexHash = 0, vertexHash = 0, probe = 0, indexProbe = 0;
-	GeometryNode * next = nullptr;   // the draw after it the last time
+	GeometryNode * next = nullptr;   // the draw that followed this one last time
 	UINT low = 0, vertexCount = 0, indexCount = 0, bytes = 0;
 	uint16_t attributes = 0;
 	uint8_t topology = 0;
 	LampSet * lamps = nullptr;
-	float middle[3], half[3];   // the box its vertices are in, half its size; half[0] below 0: not known
-	uint8_t stable = 0;     // the frames in a row it was seen the same
-	uint8_t changes = 0;    // the times it was found changed
-	bool seen = false;      // its hashes are of a draw
+	float middle[3], half[3];   // bounding box centre and half size, half[0] < 0 if unknown
+	uint8_t stable = 0;     // frames in a row it was unchanged
+	uint8_t changes = 0;    // times it changed
+	bool seen = false;      // its hashes are valid
 	unsigned seenFrame = 0;
-	unsigned frame = 0;     // the frame it was last drawn
-	uint8_t turn = 0;       // when all of a large one is looked at
-	unsigned retry = 0;     // the frame it is looked at again, after changing too often
+	unsigned frame = 0;     // frame it was last drawn
+	uint8_t turn = 0;       // which frame a large one gets its full check
+	unsigned retry = 0;     // frame to look at it again, after changing too often
 };
 static std::unordered_map<GeometryKey, GeometryEntry, GeometryKeyHash> s_geometry;
 static GeometryNode * s_lastNode;
 static unsigned s_drawFrame = 1;
 static size_t s_geometryBytes;
-constexpr UINT KEEP_A_FRAME = 2 << 20;   // the bytes of geometry newly kept in one frame, about: a stage coming into view is kept over a few
+constexpr UINT KEEP_A_FRAME = 2 << 20;   // rough limit on bytes newly cached per frame, to spread out a stage coming into view
 static UINT s_keepRoom = KEEP_A_FRAME;
-static GeometryEntry * s_watching;      // the entry of the draw being drawn the long way, for Watch
+static GeometryEntry * s_watching;      // entry of the draw going the uncached way, for Watch
 
 static size_t GeometryKept() { return s_geometryBytes; }
 
 static void Drop(GeometryEntry & e);
-// What is kept is kept otherwise with snow
+// Snow changes how geometry is kept
 static void KeptForSnow() {
 	static int snow = HostSnow();
 	if (snow == HostSnow()) return;
@@ -3970,7 +3854,7 @@ static void Drop(GeometryEntry & e) {
 	e.bytes = 0;
 }
 
-// What changed too often is left alone: for a second (of 240 Hz frames) the first time, to half a minute.
+// Ignores an entry that changes too often, from a second (at 240 Hz) up to half a minute
 static void Changed(GeometryEntry & e) {
 	e.stable = 0;
 	e.seen = false;
@@ -3978,7 +3862,7 @@ static void Changed(GeometryEntry & e) {
 	if (e.changes >= 3) e.retry = s_drawFrame + (240u << std::min(e.changes - 3, 5));
 }
 
-// The end of a frame: now and then, what was not drawn for a while is let go (sooner when a lot is kept).
+// Now and then frees entries that weren't drawn for a while, sooner when a lot is cached
 static void GeometryFrame() {
 	s_drawFrame++;
 	s_keepRoom = KEEP_A_FRAME;
@@ -3997,7 +3881,7 @@ static void GeometryFrame() {
 	s_lastNode = nullptr;
 }
 
-// Whether all of a draw's box is past one side of the picture, or behind the view: no pixel of it is seen
+// Whether the draw's box is entirely off screen or behind the camera
 static bool OutOfView(const GeometryEntry & e) {
 	const float (*m)[4] = Together().worldViewProjection.m;
 	auto past = [&](float x, float y, float w) {
@@ -4009,13 +3893,12 @@ static bool OutOfView(const GeometryEntry & e) {
 		}
 		return middle + reach < 0;
 	};
-	float wide = s_wideScale;   // (the sides of a widened picture; one that is not is within them)
+	float wide = s_wideScale;   // the widescreen edges
 	return past(wide, 0, 1) || past(-wide, 0, 1) || past(0, 1, 1) || past(0, -1, 1) || past(0, 0, 1);
 }
 
-// Draws count indices (or, without indices, vertices from first) of the streams from the cache, if the draw is kept
-// and what it was made from is still in the game's memory. If not it is drawn the long way, and s_watching is its
-// entry for Watch to look at after.
+// Draws count indices (or vertices from first, without indices) from the cache if its memory is unchanged. Otherwise
+// returns false, with s_watching set if Watch should look at the draw afterwards.
 static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	s_watching = nullptr;
 	if (Dumping()) return false;
@@ -4025,7 +3908,7 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	if (layout.streams != 1 || !buffer || !stride) return false;
 	GeometryKey key = { (size_t)indices, buffer->Data, (s_vertexHandle & 1) ? CurrentProgramObject()->serial << 1 | 1 : (uint64_t)s_vertexHandle << 1,
 	                    count, first, stride, type };
-	GeometryNode * node = s_lastNode ? s_lastNode->second.next : nullptr;   // most often as the frame before
+	GeometryNode * node = s_lastNode ? s_lastNode->second.next : nullptr;   // usually the same order as last frame
 	if (!node || !(node->first == key)) {
 		node = &*s_geometry.try_emplace(key).first;
 		if (s_lastNode) s_lastNode->second.next = node;
@@ -4039,7 +3922,7 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	}
 	const BYTE * vertices = (const BYTE *)(size_t)buffer->Data + (size_t)(first + e.low) * stride;
 	size_t vertexBytes = (size_t)e.vertexCount * stride, indexBytes = (size_t)count * 2;
-	// a large one's are looked at whole one frame in 16, in turn, and here and there every frame
+	// large ones get a full check every 16th frame and a sampled one in between
 	static const bool check = getenv("JSRF_KEEPCHECK");
 	bool steady = !e.changes && ((s_drawFrame + e.turn) & 15), same = true;
 	if (indices) {
@@ -4063,7 +3946,7 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 		return false;
 	}
 	Place place = PlaceQuick(e.vertexCount);
-	if (place == PLACE_UNKNOWN) return false;   // its place depends on its vertices: the long way
+	if (place == PLACE_UNKNOWN) return false;   // depends on its vertices, so don't use the cache
 	if (e.half[0] >= 0 && !s_placeMove && OutOfView(e)) s_stats.culled++;
 	else {
 		s_drawBox = e.half[0] >= 0 ? e.middle : nullptr;
@@ -4078,8 +3961,8 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	return true;
 }
 
-// After a draw went the long way: its entry is given what was drawn, and once that was the same for a few frames the
-// vertices and indices just made (s_fetched, s_expanded) are kept. low: the first vertex the indices name.
+// After an uncached draw: updates its entry, and caches s_fetched and s_expanded once it was the same for a few
+// frames. low: the lowest vertex index.
 static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT first, UINT low, UINT vertexCount, uint16_t attributes,
                   gpu::Topology topology) {
 	if (s_expanded.empty() || !vertexCount || !attributes) return;
@@ -4105,7 +3988,7 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
 	UINT bytes = (UINT)(s_fetched.size() + s_expanded.size()) * 4;
-	// (the fixed pipeline's triangles: a program moves its vertices as it likes)
+	// fixed pipeline only, since vertex programs can move vertices anywhere
 	const VertexShaderObject * object = CurrentProgramObject();
 	bool plain = (object ? object->program.empty() : (s_vertexHandle & 0xE) == 2) && (attributes & 1) && topology == gpu::TOPOLOGY_TRIANGLES;
 	UINT walls = plain && HostSnow() ? SnowSort(s_fetched.data(), width, s_expanded) : 0, all = (UINT)s_expanded.size();
@@ -4162,8 +4045,8 @@ static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base,
 	if (watching) Watch(*watching, indices, count, base, low, vertices, attributes, topology);
 }
 
-// Immediate mode (Begin, SetVertexData, End): every vertex carries all sixteen registers; the ones set inside the
-// brackets or part of the vertex shader's declaration are sent.
+// Immediate mode. Every vertex carries all sixteen registers, but only those set inside Begin/End or in the shader's
+// declaration are sent.
 static DWORD s_immediateType;
 static std::vector<float> s_immediate;
 static uint16_t s_immediateSet;

@@ -1,16 +1,10 @@
-/* JSRF Decompilation: JSRF/Player/PlayerAirState.cpp
-CPlayer methods 0x00099AA0-0x0009B4C5: the air movement. jump_MAYBE starts a
-jump (jumpSub_MAYBE sets up the hop, the air trick, the wall jump and the
-rest from a mask of flags), UpdateAir runs it every frame, and the
-handlers around them react to the landing, to the contacts and to the
-*/
+/* The player's halfpipe skating state, and landing on a halfpipe */
 
 #include "PlayerAirState.hpp"
 #include "../Event/PlayerCameraModes.hpp" // TurnAngle
 #include "PlayerTick.hpp"
 
 // Address: 0x00099AA0
-// Status: matching
 int CPlayer::ResolveLanding() {
 	if (IsOnHalfpipe()) {
 		this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
@@ -28,7 +22,6 @@ int CPlayer::ResolveLanding() {
 }
 
 // Address: 0x00099B50
-// Status: matching
 void CPlayer::UpdateHalfpipeSkateFrame() {
 	ChooseHalfpipeAction();
 	AddGroundStageQuery_MAYBE();
@@ -39,8 +32,6 @@ void CPlayer::UpdateHalfpipeSkateFrame() {
 }
 
 // Address: 0x00099B80
-// Status: matching
-// Quality: stand-in (a goto into another case that only shapes the code)
 void CPlayer::UpdateHalfpipeSkateState() {
 	int first;
 	int second;

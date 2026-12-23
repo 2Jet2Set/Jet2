@@ -1,19 +1,14 @@
-/* Port: the play demo files (A:\Media\Title\playdemoNN.dat, A:\Media\Ending\playdemo01.dat) and the per-player record, as they
-are in the file (the ...Disc structures) and as the game uses them (DemoEntry, DemoCamEntry, SomePerPlayerObjMember).
+/* Play demo files (A:\Media\Title\playdemoNN.dat, A:\Media\Ending\playdemo01.dat): their layout (...Disc) and the
+loader that builds the game's structures from them (see WideFiles.hpp).
 
-The file: a header (count, the chapter and mission, four character ids), then count entries of 0x1C bytes from +0x18. An entry
-holds the frames it plays, the offsets of four player records (0: none) and of an array of camera entries. A player record is
-0x34 bytes, and the input stream the player replays follows it in the file. A camera entry is 0x30 bytes; its keys are the offset
-of a camera motion (0: none).
+The file is a header (count, chapter and mission, four character ids), then count entries of 0x1C bytes from 0x18.
+An entry has the offsets of four player records (0x34 bytes, each followed by its input stream) and of an array of
+camera entries (0x30 bytes). The input streams and camera keys stay in the file's block. The game writes to the
+built player records, never to the file.
 
-WideLoadDemo builds the game's entries, player records and camera entries once, when the file is read, in one block that is
-freed with the file (WideOwn). The input streams and the camera motions' arrays of keys stay in the file. The game writes into
-the built player records while it plays (recordOffset, state, inputRecord), never into the file.
-
-The player record is also the debug key file D:\KeyNN.dat (a record and its stream), and the mission file's recordings. The record
-of the file is PlayerRecordDisc; the record in memory is the game's SomePerPlayerObjMember (Mission/CMission.hpp), which has real
-pointers and a size of its own. What follows a record in the FILE is at sizeof(PlayerRecordDisc), never at the in-memory
-record + 1; a block made in memory (the key editor's) has its stream after the in-memory record, PlayerRecordStream. */
+Debug key files (D:\KeyNN.dat) and the mission file's recordings also use PlayerRecordDisc. In a file the stream is
+at sizeof(PlayerRecordDisc), not after the in-memory SomePerPlayerObjMember, which has another size. For records
+made in memory (the key editor's), use PlayerRecordStream. */
 
 #ifndef WIDEDEMO_HPP
 #define WIDEDEMO_HPP
@@ -24,10 +19,7 @@ record + 1; a block made in memory (the key editor's) has its stream after the i
 struct SomePerPlayerObjMember;
 struct CameraAnim;
 
-// ---- the file --------------------------------------------------------------------------------------------------------------
-
-// A player record of the file (0x34 bytes). +0x2C is the offset of the input stream, 0x34 in every file (the old loader set it to
-// the address of the stream whatever it held); +0x30 is 0 in every file and nothing reads it for a replay.
+// A player record in a file (0x34 bytes). In every file inputRecord is 0x34 and path is 0.
 struct PlayerRecordDisc {
 	UINT   state;             // 0x00, 1 replays the stream
 	UINT   startFlags;        // 0x04
@@ -38,7 +30,7 @@ struct PlayerRecordDisc {
 	UINT   startAngleZ;       // 0x20
 	UINT   movementState;     // 0x24
 	UINT   recordOffset;      // 0x28
-	UINT   inputRecord;       // 0x2C, an offset from the start of the record
+	UINT   inputRecord;       // 0x2C, offset from the start of the record
 	UINT   path;              // 0x30
 };
 static_assert(sizeof(PlayerRecordDisc) == 0x34, "PlayerRecordDisc");
@@ -52,7 +44,7 @@ struct DemoCamDisc {
 	UINT   frames;            // 0x00, frames to stay on this entry
 	UINT   flags;             // 0x04
 	UINT   mode;              // 0x08
-	UINT   keys;              // 0x0C, offset from the start of the file of a camera motion, or 0
+	UINT   keys;              // 0x0C, offset of a camera motion in the file, 0 for none
 	float  eye[3];            // 0x10
 	float  target[3];         // 0x1C
 	UINT   projection;        // 0x28
@@ -64,7 +56,7 @@ static_assert(offsetof(DemoCamDisc, eye) == 0x10, "DemoCamDisc::eye");
 static_assert(offsetof(DemoCamDisc, target) == 0x1C, "DemoCamDisc::target");
 static_assert(offsetof(DemoCamDisc, angle) == 0x2C, "DemoCamDisc::angle");
 
-// An entry of the file (0x1C bytes); the offsets are from the start of the file
+// An entry (0x1C bytes). Offsets are from the start of the file.
 struct DemoEntryDisc {
 	UINT   frames;            // 0x00, how long the entry plays
 	UINT   players[4];        // 0x04, offsets of player records, 0 for none
@@ -75,7 +67,6 @@ static_assert(sizeof(DemoEntryDisc) == 0x1C, "DemoEntryDisc");
 static_assert(offsetof(DemoEntryDisc, players) == 0x04, "DemoEntryDisc::players");
 static_assert(offsetof(DemoEntryDisc, cameras) == 0x14, "DemoEntryDisc::cameras");
 
-// The start of the file
 struct DemoFileDisc {
 	UINT   count;             // 0x00
 	UINT   chapterAndMission; // 0x04, mission digits 3-4 in the low byte, the chapter in the next
@@ -85,10 +76,7 @@ struct DemoFileDisc {
 static_assert(sizeof(DemoFileDisc) == 0x18 + 0x1C, "DemoFileDisc");
 static_assert(offsetof(DemoFileDisc, entries) == 0x18, "DemoFileDisc::entries");
 
-// ---- the game's ------------------------------------------------------------------------------------------------------------
-
-// Animation of the camera of an entry (what SampleCameraAnim reads) is a CameraAnim.
-// One entry of the camera path, see CDemoCamera::Exec0Default
+// One entry of the camera path (CDemoCamera::Exec0Default)
 struct DemoCamEntry {
 	UINT             frames;   // frames to stay on this entry
 	UINT             flags;
@@ -107,16 +95,15 @@ struct DemoEntry {
 	UINT                     cameraCount;
 };
 
-// The entries the file's bytes make (the same in the game's FileManager::ending.entries and playdemo.entries): one block, with
-// the player records and camera entries, freed with the block that holds the file. file is the start of the file.
+// Builds a demo file's entries, with their player records and camera entries, in one block that's freed with the
+// file's
 DemoEntry * WideLoadDemo(const DemoFileDisc * file);
 
-// A player record of the game from one of the file: the fields, the input stream where the caller says (the bytes after the
-// record in its file), no path.
+// Builds a player record from a file's, with its input stream at `stream` and no path
 void WidePlayerRecord(SomePerPlayerObjMember * out, const PlayerRecordDisc * disc, DWORD * stream);
-// The record of the file from one of the game: the offset of the stream is as the file keeps it.
+// Turns a player record back into the file's layout
 void WidePlayerRecordDisc(PlayerRecordDisc * out, const SomePerPlayerObjMember * record);
-// The input stream of a record that is followed by its stream in memory (the key editor's blocks)
+// The input stream after a record made in memory (the key editor's blocks)
 DWORD * PlayerRecordStream(SomePerPlayerObjMember * record);
 
 #endif

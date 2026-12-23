@@ -1,12 +1,4 @@
-/* JSRF Decompilation: JSRF/Menu/RoboyMenuFull.cpp
-Object 0x00074D60-0x000776EF: CRoboyMenuFull, the full
-garage menu, and the global resetHighScores.
-
-The code at
-0x000776F0-0x0007820D belongs to CPauseScreen (0x000776F0 is slot 1 of
-its vtable 0x001CCD18, the helpers after it work on its fields and are called
-by its constructor), so it is in PauseScreen.cpp. See that file.
-*/
+/* CRoboyMenuFull: the full garage menu */
 
 #include <string.h>
 #include "RoboyMenuFull.hpp"
@@ -14,17 +6,16 @@ by its constructor), so it is in PauseScreen.cpp. See that file.
 #include "../Files/Files.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-// port: the custom music (host/music.cpp): the garage's music list holds its songs after the game's, or alone
+// Custom music (host/music.cpp), listed after the game's songs or alone
 extern "C" int HostCustomMusicMode(void);
 extern "C" int HostCustomMusicCount(void);
 extern "C" int HostNetState(void);   // host/online.cpp: 3 in the online world
-static int s_gameSongs = 30;   // how many of the list's first items are the game's songs (0x1E on), the rest custom (0x100 on)
+static int s_gameSongs = 30;   // number of game songs (0x1E on) at the start of the list, the rest are custom (0x100 on)
 
 BOOL IsTitleSettingsShortcutActive();
 BOOL ConsumeTitleSettingsOpenInput();
 
 // Address: 0x00075A30
-// Status: matching
 CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawBase(lpParent, ActID, ActFlag) {
 	LightSettings light;
 	int i;
@@ -42,14 +33,14 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	memset(this->items, 0, sizeof(this->items));
 	this->items[0] = (RoboyMenuItem *)operator new(sizeof(g_roboyMenuRootItems));
 	memcpy(this->items[0], g_roboyMenuRootItems, sizeof(g_roboyMenuRootItems));
-	// port: Save is dark in the online world: nothing is saved there, and its Settings are the pause screen's
+	// nothing is saved online, so disable Save. The settings open from the pause screen there.
 	if (HostNetState() == 3) this->items[0][0].enabled = FALSE;
 	this->items[3] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
 	this->FillFlagItems();
 	this->items[13] = (RoboyMenuItem *)operator new(6 * sizeof(RoboyMenuItem));
 	this->FillOptionItems();
-	// port: the garage's music list: the game's 30 songs, then the custom music (Mixed), or it alone (Only); see s_gameSongs.
-	// Only with no custom song encoded shows the game's songs, though any of them picked is the radio, which is silent.
+	// The music list has the game's 30 songs, then custom ones (Mixed), or only custom ones (Only). With Only and no
+	// encoded songs it shows the game's, but picking any plays the radio, which is silent.
 	int customMode = HostCustomMusicMode();
 	s_gameSongs = customMode == 2 && HostCustomMusicCount() > 0 ? 0 : 30;
 	this->count = s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
@@ -65,7 +56,7 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	this->FillStageItems();
 	this->page = g_lpActMan->GetGlobal((eGLOBAL)0x1A3);
 	this->pages[this->page].selection = g_lpActMan->GetGlobal((eGLOBAL)0x1A4);
-	// port: (the cursor does not begin on Save where it is dark)
+	// don't start on Save when it is disabled
 	if (this->page == 0) {
 		for (i = 0; i < 6 && !this->items[0][this->pages[0].selection].enabled; i++) {
 			this->pages[0].selection = (this->pages[0].selection + 1) % 6;
@@ -95,8 +86,6 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 }
 
 // Address: 0x00074D60
-// Status: matching
-// Frees the item arrays; the implicit ~CDrawBase calls ~CActBase.
 CRoboyMenuFull::~CRoboyMenuFull() {
 	for (int i = 0; i < 17; i++) {
 		if (this->items[i] != NULL) {
@@ -107,7 +96,6 @@ CRoboyMenuFull::~CRoboyMenuFull() {
 }
 
 // Address: 0x00074DE0
-// Status: matching
 void CRoboyMenuFull::Exec0Default() {
 	if (this->state == 3 && IsTitleSettingsShortcutActive()) {
 		if (!ConsumeTitleSettingsOpenInput()) this->PollController();
@@ -132,16 +120,11 @@ void CRoboyMenuFull::Exec0Default() {
 }
 
 // Address: 0x00074E50
-// Status: matching
-// Selected item of a page (called by the child objects with ecx = the menu).
 int CRoboyMenuFull::PageSelection(int page) {
 	return this->pages[page].selection;
 }
 
-// Slot 9 of the vtable: the body is identical to
-// CPauseScreen::DrawListCoveredPause (0x00077730), into which the
-// linker folded it.
-BOOL PauseSettingsOpen();       // port: Menu/PauseSettings.cpp
+BOOL PauseSettingsOpen();       // Menu/PauseSettings.cpp
 void PauseSettingsOverlay();
 void PauseSettingsBackdrop();
 inline void CRoboyMenuFull::DrawListCoveredPause(unsigned) {
@@ -150,7 +133,7 @@ inline void CRoboyMenuFull::DrawListCoveredPause(unsigned) {
 	g_pMGameGLInterface->setViewport(&viewport);
 	g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
 	g_lpActMan->DrawChildren();
-	// port: the settings (opened from Save, Settings in the garage) over the menu, its page hidden meanwhile
+	// the settings, opened from Save, Settings in the garage, hide the menu's page
 	if (PauseSettingsOpen()) {
 		PauseSettingsBackdrop();
 		PauseSettingsOverlay();
@@ -158,8 +141,7 @@ inline void CRoboyMenuFull::DrawListCoveredPause(unsigned) {
 }
 
 // Address: 0x00074E70
-// Status: matching
-// Id of an item, -1 for a page without items.
+// The item's id, or -1 for a page without items
 int CRoboyMenuFull::ItemId(int page, int item) {
 	RoboyMenuItem * items = this->items[page];
 	if (items != NULL) {
@@ -169,8 +151,7 @@ int CRoboyMenuFull::ItemId(int page, int item) {
 }
 
 // Address: 0x00074EA0
-// Status: matching
-// Value of an item, -1 for a page without items.
+// The item's value, or -1 for a page without items
 int CRoboyMenuFull::ItemValue(int page, int item) {
 	RoboyMenuItem * items = this->items[page];
 	if (items != NULL) {
@@ -180,8 +161,7 @@ int CRoboyMenuFull::ItemValue(int page, int item) {
 }
 
 // Address: 0x00074ED0
-// Status: matching
-// Enabled flag of an item, FALSE for a page without items.
+// FALSE for a page without items
 BOOL CRoboyMenuFull::IsItemEnabled(int page, int item) {
 	RoboyMenuItem * items = this->items[page];
 	if (items != NULL) {
@@ -191,16 +171,12 @@ BOOL CRoboyMenuFull::IsItemEnabled(int page, int item) {
 }
 
 // Address: 0x00074F00
-// Status: matching
 void CRoboyMenuFull::SetState(DWORD state) {
 	this->state = state;
 }
 
 // Address: 0x00074F10
-// Status: matching
-// Creates (create TRUE) or deletes the child object that draws a page. The
-// cases are in the original's order (the order of their exception states
-// and code): 0, 6, 1, 3, 8-11, 13, 5.
+// Creates or deletes the child object that draws a page
 void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	CActBase * child;
 	switch (page) {
@@ -307,10 +283,8 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 }
 
 // Address: 0x00075490
-// Status: matching
-// Items of page 3 (13 entries): an item is enabled when special flag
-// 0x180 + n is set, and its value is special flag 0x1A0 + n. Any enabled item
-// enables item 2 of page 0.
+// Fills page 3's 13 items: enabled by special flag 0x180 + n, value from flag 0x1A0 + n. Any enabled item enables
+// page 0's item 2.
 void CRoboyMenuFull::FillFlagItems() {
 	int i;
 	if (this->items[3] != NULL) {
@@ -335,9 +309,8 @@ void CRoboyMenuFull::FillFlagItems() {
 }
 
 // Address: 0x00075560
-// Status: matching
-// Items of page 13 (options): rumble, music volume and effect volume, from
-// the save data. The volumes are also kept to restore them on cancel.
+// Fills page 13 (options) from the save data: rumble, volumes and music shuffle. Remembers the volumes to restore on
+// cancel.
 void CRoboyMenuFull::FillOptionItems() {
 	float volMusic;
 	float volSfx;
@@ -375,10 +348,7 @@ void CRoboyMenuFull::FillOptionItems() {
 }
 
 // Address: 0x00075640
-// Status: matching
-// Items of page 5 (garage music): count songs, values 0x1E onwards, all
-// enabled; enables item 4 of page 0. The enabled flag is written twice and
-// read back, as in the original.
+// Fills page 5 (garage music) with count songs, values from 0x1E on, and enables page 0's item 4
 void CRoboyMenuFull::FillMusicItems() {
 	UINT i;
 	if (this->items[5] != NULL) {
@@ -397,12 +367,8 @@ void CRoboyMenuFull::FillMusicItems() {
 }
 
 // Address: 0x000756E0
-// Status: matching
-// Quality: stand-in (a copy of this in a local is used for the items and this for the file)
-// Items of page 6 and pages 8 to 11 (only in chapter 9): one flag per stage
-// for "all souls held", then the four pages from the four runs of file
-// records; an item whose stage is complete is enabled and enables item 5 of
-// page 0 and its page's item of page 6.
+// Fills pages 6 and 8 to 11, only in chapter 9: a flag per stage for "all souls held", then a page for each of the
+// file's four runs of records. Items of complete stages are enabled, with page 0's item 5 and their item on page 6.
 void CRoboyMenuFull::FillStageItems() {
 	BOOL complete[14];
 	int i;
@@ -475,14 +441,6 @@ void CRoboyMenuFull::FillStageItems() {
 	}
 }
 
-// Address: 0x00075CE0
-// Status: matching
-// CRoboyMenuFull::`scalar_deleting_destructor', generated here with the
-// vtable by the constructor.
-
-// Slot 13: not in this object's code; folded into the identical body at
-// 0x000AECC0 (a virtual call of slot 1). Slot 15: folded into 0x000B3DE0 (a
-// virtual call of slot 3).
 inline void CRoboyMenuFull::Exec0UncoveredPause() {
 	this->Exec0Default();
 }

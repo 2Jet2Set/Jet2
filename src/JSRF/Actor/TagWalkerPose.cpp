@@ -1,7 +1,3 @@
-/* JSRF Decompilation: JSRF/Actor/TagWalkerPose.cpp
-A separate object: functions of CTagWalker_MAYBE call forward into it, and a function never lies below a callee of its own object.
-*/
-
 #include <string.h>
 #include "CTagWalker_MAYBE.hpp"
 #include "../Core/KeyframeAnimation.hpp"
@@ -9,11 +5,8 @@ A separate object: functions of CTagWalker_MAYBE call forward into it, and a fun
 
 
 // Address: 0x000F0690
-// Status: matching
-// The step is a float local, as in CBouncingWalker::UpdateAnimations: written into
-// the call, it leaves lea edi, [esi+0x100] below the fstp.
-// Poses the first model: the walk or the attack animation of the fight, the
-// turn and the lean blended over it, and the animation of the second tag.
+// Poses the first model: the walk or attack animation, with the head turn, the lean and the second tag's animation on
+// top
 void CTagWalker_MAYBE::PoseFirstModel() {
 	UINT flags = this->owner->flags;
 	if (!(flags & 0x100)) {

@@ -1,8 +1,6 @@
-/* Port: the sounds of the other players (Player/NetGhost.cpp).
-
-The banks have one voice for each sound, which this game's own player has: these play the same waves in voices of their
-own. A state says which loops its player makes, how many other sounds they have made and which the last four were
-(host/netwire.h), so none is missed when a state is lost. */
+/* Sounds of the other players (Player/NetGhost.cpp). The sound banks have one voice per sound, used by the local
+player, so these play the same waves in separate voices. A player's state has their loops, a count of their other
+sounds and the last four of them (host/netwire.h). A lost state loses none. */
 
 #include <math.h>
 #include <string.h>
@@ -16,9 +14,9 @@ enum { LOOP_MOVE, LOOP_BOOST, LOOP_ANIMATION, LOOP_TIRED, LOOP_AIR, LOOPS };
 struct NetVoice {
 	LPDIRECTSOUNDBUFFER buffer;   // NULL: free
 	int       ghost;
-	int       loop;       // which of the loops, -1 for a sound that plays once
+	int       loop;       // loop index, -1 for a sound that plays once
 	UINT      bank, cue;
-	UINT      started;    // the higher the later
+	UINT      started;    // higher is later
 	float     range;
 	D3DVECTOR position;
 };
@@ -40,8 +38,8 @@ static void Free(NetVoice & v) {
 	v.buffer = NULL;
 }
 
-// The voice for a sound this far away: the one that has it already, as in the banks, else a free one, else the farthest if
-// it is farther. One player has only so many
+// Picks a voice: the one already playing this sound, else a free one, else the farthest if it is farther than this.
+// The number of voices per player is limited.
 static NetVoice * Take(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * listener, float distance) {
 	NetVoice * oldest = NULL, * farthest = NULL, * empty = NULL;
 	float most = distance;
@@ -61,7 +59,7 @@ static NetVoice * Take(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * lis
 	return v;
 }
 
-// The wave of a sound, as the bank's own voice has it: it is there until the bank is freed (NetSoundsRelease)
+// Wave data of the bank's own voice, valid until the bank is freed (NetSoundsRelease)
 static BOOL Wave(UINT bank, UINT cue, WAVEFORMATEX ** format, BYTE ** data, DWORD * bytes) {
 	CSoundManager * sounds = NULL;
 	SoundObject * sound = NULL;
@@ -89,7 +87,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	WavInfo * wav = manager->wavInfoArrs[i];
 	const SoundBankRecord & record = wav->entries[cue];
 	float range = record.range * 10.0f, distance = vDistSquared(&manager->listener, position);
-	if (range <= 0.0f || distance > range * range) return;   // (one without a range is heard by its own player alone)
+	if (range <= 0.0f || distance > range * range) return;   // sounds without a range are only heard by their own player
 	WAVEFORMATEX * format;
 	BYTE * data;
 	DWORD bytes;
@@ -100,7 +98,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	DSBUFFERDESC desc;
 	memset(&desc, 0, sizeof(desc));
 	desc.dwSize = sizeof(desc);
-	desc.dwFlags = 0x40110;   // as DescribeBank has them
+	desc.dwFlags = 0x40110;   // same as DescribeBank
 	desc.lpwfxFormat = format;
 	if (IDirectSound_CreateSoundBuffer(NULL, &desc, &v->buffer, NULL) < 0) { v->buffer = NULL; return; }
 	v->ghost = ghost;
@@ -112,7 +110,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	v->position = *position;
 	float quiet = 1.0f - manager->volume;
 	v->buffer->SetBufferData(data, bytes);
-	v->buffer->SetVolume(quiet == 1.0f ? -10000 : (int)(quiet * quiet * -2500.0f));   // (StartSoundCopy)
+	v->buffer->SetVolume(quiet == 1.0f ? -10000 : (int)(quiet * quiet * -2500.0f));   // same as StartSoundCopy
 	v->buffer->SetMinDistance(record.minDistance, 0);
 	v->buffer->SetMaxDistance(record.range, 0);
 	IDirectSoundBuffer_SetPosition(v->buffer, position->x, position->y, position->z, 0);
@@ -120,7 +118,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	TestHeard(ghost, bank, cue, sqrtf(distance));
 }
 
-// A player's sounds, each tick: where they are, the banks of the skates and of their voice, and what their state says
+// Updates a player's sounds each tick. bank has the skates' sounds, voiceBank their voice.
 void NetSoundsTick(int ghost, D3DVECTOR * position, UINT bank, UINT voiceBank, BYTE loops, BYTE count, const BYTE * newest) {
 	BOOL known = s_heard[ghost].known;
 	BYTE was = known ? s_heard[ghost].loops : 0, made = known ? (BYTE)(count - s_heard[ghost].count) : 0;
@@ -144,19 +142,19 @@ void NetSoundsTick(int ghost, D3DVECTOR * position, UINT bank, UINT voiceBank, B
 		Start(ghost, -1, sound & 0x80 ? voiceBank : bank, sound & 0x7F, position);
 	}
 
-	static const UINT moves[4] = { 0, 3, 4, 0x18 }, cues[LOOPS] = { 0, 6, 4, 15, 0x17 };   // (CPlayer::PlayMoveLoop and the rest)
+	static const UINT moves[4] = { 0, 3, 4, 0x18 }, cues[LOOPS] = { 0, 6, 4, 15, 0x17 };   // same as CPlayer::PlayMoveLoop and the rest
 	for (int k = 0; k < LOOPS; k++) {
 		int now = k == LOOP_MOVE ? loops & 3 : loops >> (k + 1) & 1, before = k == LOOP_MOVE ? was & 3 : was >> (k + 1) & 1;
 		if (playing[k] && now != before)
 			for (NetVoice & v : s_voices)
 				if (v.ghost == ghost && v.loop == k) Free(v);
-		// (the scream of a fall plays once)
+		// the scream of a fall plays once
 		if (now && (now != before || (!playing[k] && k != LOOP_AIR)))
 			Start(ghost, k, k >= LOOP_TIRED ? voiceBank : bank, k == LOOP_MOVE ? moves[now] : cues[k], position);
 	}
 }
 
-// A player who is not here any more
+// The player has left
 void NetSoundsEnd(int ghost) {
 	if (!s_heard[ghost].known) return;
 	s_heard[ghost].known = FALSE;
@@ -164,7 +162,7 @@ void NetSoundsEnd(int ghost) {
 		if (v.ghost == ghost) Free(v);
 }
 
-// The sound manager's (x64/edits.py): all sounds are stopped or paused, and a bank is freed
+// Called by the sound manager (x64/edits.py) when all sounds stop or pause, or a bank is freed
 void NetSoundsStop() {
 	for (NetVoice & v : s_voices) Free(v);
 }

@@ -1,5 +1,4 @@
-// The system's own calls for files, folders and time. mingw-w64 has most of them for Windows; the rest are declared here
-// (sys_windows.cpp).
+// POSIX calls for files, folders and time. Declares the ones mingw-w64 lacks (sys_windows.cpp).
 #pragma once
 #include <dirent.h>
 #include <errno.h>

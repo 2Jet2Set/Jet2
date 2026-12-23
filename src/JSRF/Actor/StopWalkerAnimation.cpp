@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/StopWalkerAnimation.cpp
-A separate object: functions of CStopWalker_MAYBE call forward into it, and a function never lies below a callee of its own object.
-*/
+/* CStopWalker_MAYBE's animation states */
 
 #include <string.h>
 #include "CStopWalker_MAYBE.hpp"
@@ -8,7 +6,6 @@ A separate object: functions of CStopWalker_MAYBE call forward into it, and a fu
 #include "../Core/KeyframeAnimation.hpp"
 
 
-// The animation states by state number (0xE0)
 // Address: 0x002173C0
 static RouteState g_routeAnimationStates[13] = {
 	&CStopWalker_MAYBE::AnimState0, &CStopWalker_MAYBE::AnimState1, &CStopWalker_MAYBE::AnimState2, &CStopWalker_MAYBE::AnimState3,
@@ -17,18 +14,16 @@ static RouteState g_routeAnimationStates[13] = {
 	&CStopWalker_MAYBE::AnimState12
 };
 
-// The animation (by its index in the file) that AnimState11 changes each one to
 // Address: 0x002173F8
+// What AnimState11 plays instead of each of the file's animations
 static int g_replaceAnimation[23] = {
 	0, 1, 0x11, 0x11, 0x11, 0x11, 0x11, 0, 1, 0x11, 0, 0x11,
 	1, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11
 };
 
 // Address: 0x000D97D0
-// Status: matching
-// Starts the animation state when it changes, runs it, and sets the poses: the
-// animation (blended with a second one and two overlays) into pose2, and pose2
-// blended into pose1.
+// Runs the animation state and sets the poses. The animation, blended with a second one and two overlays, goes into
+// pose2, which is blended into pose1.
 void CStopWalker_MAYBE::UpdateAnimation() {
 	int state = this->animationState;
 	if (state != this->lastAnimationState) {
@@ -57,10 +52,7 @@ void CStopWalker_MAYBE::UpdateAnimation() {
 }
 
 // Address: 0x000D9920
-// Status: matching
-// The stores follow the member order (animation, blend, then the frames).
-// Part of the walking animation: the speed of the owner blends the walk into
-// the animation, and the walk frame runs on.
+// Advances the walk and blends it in by the owner's speed
 void CStopWalker_MAYBE::UpdateWalk() {
 	float speed = this->owner->speed;
 	this->animation = this->file->entries[22];
@@ -85,9 +77,7 @@ void CStopWalker_MAYBE::UpdateWalk() {
 }
 
 // Address: 0x000D9A10
-// Status: matching
-// Overlay animation for turning: which way the angle to the owner's heading
-// turns (AngleDifference) picks the animation.
+// Picks the overlay for the direction the owner is turning in
 void CStopWalker_MAYBE::SetTurnOverlay() {
 	int turn = g_missionGeometry->AngleDifference(this->angle, this->owner->angles.y);
 	if (turn != 0) {
@@ -104,9 +94,7 @@ void CStopWalker_MAYBE::SetTurnOverlay() {
 }
 
 // Address: 0x000D9A90
-// Status: matching
-// Animation state 0: stands (animation 16) and fades the blend out; moves on
-// to state 1 when the owner has moved.
+// Stands (file animation 16) and fades the blend out. Goes to state 1 when the owner moves.
 void CStopWalker_MAYBE::AnimState0() {
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, (Motion *)this->pose3, 0, (Motion *)this->pose1, 0.0f);
@@ -135,9 +123,7 @@ void CStopWalker_MAYBE::AnimState0() {
 }
 
 // Address: 0x000D9BA0
-// Status: matching
-// Animation state 1: the walk (animation 22), blended in from the pose that
-// the previous state left; back to state 0 when the owner stops.
+// Walks (file animation 22), blended in from the previous pose. Goes back to state 0 when the owner stops.
 void CStopWalker_MAYBE::AnimState1() {
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, (Motion *)this->pose3, 0, (Motion *)this->pose1, 0.0f);
@@ -170,9 +156,7 @@ void CStopWalker_MAYBE::AnimState1() {
 }
 
 // Address: 0x000D9CD0
-// Status: matching
-// Animation state 2 (animation 7, plays once and then holds); the turn of
-// the owner (0x54) adds an overlay (10 to the left, 13 to the right).
+// Plays file animation 7 once, with an overlay for the turn angle (10 if negative, 13 if positive)
 void CStopWalker_MAYBE::AnimState2() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[7];
@@ -205,8 +189,7 @@ void CStopWalker_MAYBE::AnimState2() {
 }
 
 // Address: 0x000D9DA0
-// Status: matching
-// Animation state 3, as state 2 with animation 8 that plays on.
+// Like state 2, but loops file animation 8
 void CStopWalker_MAYBE::AnimState3() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[8];
@@ -237,8 +220,6 @@ void CStopWalker_MAYBE::AnimState3() {
 }
 
 // Address: 0x000D9E60
-// Status: matching
-// Animation state 4 (animation 9, plays once).
 void CStopWalker_MAYBE::AnimState4() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[9];
@@ -254,8 +235,6 @@ void CStopWalker_MAYBE::AnimState4() {
 }
 
 // Address: 0x000D9ED0
-// Status: matching
-// Animation state 5 (animation 5, plays once and returns to state 0).
 void CStopWalker_MAYBE::AnimState5() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[5];
@@ -269,8 +248,6 @@ void CStopWalker_MAYBE::AnimState5() {
 }
 
 // Address: 0x000D9F30
-// Status: matching
-// Animation state 6 (animation 4, plays once and returns to state 0).
 void CStopWalker_MAYBE::AnimState6() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[4];
@@ -284,8 +261,6 @@ void CStopWalker_MAYBE::AnimState6() {
 }
 
 // Address: 0x000D9F90
-// Status: matching
-// Animation state 7 (animation 18, plays once and holds).
 void CStopWalker_MAYBE::AnimState7() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[18];
@@ -299,8 +274,6 @@ void CStopWalker_MAYBE::AnimState7() {
 }
 
 // Address: 0x000D9FF0
-// Status: matching
-// Animation state 8 (animation 19, plays once and goes on to state 6).
 void CStopWalker_MAYBE::AnimState8() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[19];
@@ -314,8 +287,6 @@ void CStopWalker_MAYBE::AnimState8() {
 }
 
 // Address: 0x000DA050
-// Status: matching
-// Animation state 9 (animation 20, plays once and holds).
 void CStopWalker_MAYBE::AnimState9() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[20];
@@ -329,8 +300,6 @@ void CStopWalker_MAYBE::AnimState9() {
 }
 
 // Address: 0x000DA0B0
-// Status: matching
-// Animation state 10 (animation 21, plays once and goes on to state 5).
 void CStopWalker_MAYBE::AnimState10() {
 	if (this->animationPhase == 0) {
 		this->animation = this->file->entries[21];
@@ -344,9 +313,7 @@ void CStopWalker_MAYBE::AnimState10() {
 }
 
 // Address: 0x000DA110
-// Status: matching
-// Animation state 11: swaps the animation for the one that g_replaceAnimation gives
-// for it, plays that once and goes on to state 12.
+// Replaces the current animation through g_replaceAnimation, plays that once and goes to state 12
 void CStopWalker_MAYBE::AnimState11() {
 	if (this->animationPhase == 0) {
 		for (UINT i = 0; i < 0x17; i++) {
@@ -365,8 +332,7 @@ void CStopWalker_MAYBE::AnimState11() {
 }
 
 // Address: 0x000DA1A0
-// Status: matching
-// Animation state 12 (table only): holds the last frame.
+// Holds the last frame
 void CStopWalker_MAYBE::AnimState12() {
 	if (this->animationPhase == 0) {
 		int frames = this->animation->frames;

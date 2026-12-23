@@ -1,12 +1,10 @@
-// The window's part of <windows.h> for the systems that are not Windows: the keys by Windows' numbers (jsrf.ini has
-// the player's keys so, and the chat is told of them so), the two messages the chat is told of, and the functions of
-// the window that the host's shared units call. They are defined on SDL (window.cpp), and are for the thread the
-// window is made on, the game's.
+// The window part of <windows.h>: key codes (also in jsrf.ini), the chat's two messages and the window functions of
+// the shared host code. Those are built on SDL (window.cpp) and belong to the game's thread, which made the window.
 #pragma once
 #include <windows.h>
 #include <string>
 
-// The keys. A mouse's buttons are keys like the others; a letter's or a digit's number is its character's.
+// Mouse buttons are keys too. A letter's or digit's code is its character.
 #define VK_LBUTTON 0x01
 #define VK_RBUTTON 0x02
 #define VK_CANCEL 0x03
@@ -85,6 +83,6 @@
 #define VK_OEM_7 0xDE
 #define VK_OEM_102 0xE2
 
-// A key pressed, and a character typed: what the chat's keys are told as (HostNetKey, host/net.cpp)
+// What the chat gets (HostNetKey, host/online.cpp)
 #define WM_KEYDOWN 0x0100
 #define WM_CHAR 0x0102

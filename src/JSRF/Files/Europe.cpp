@@ -1,38 +1,30 @@
-/* Port: the menus' texts of a European disc.
+/* Menu texts from a European disc.
 
-Jet2 is the USA game. Its menus, prompts and trick names are tables of texts in the executable, a row for each of five
-languages, and only Japanese and English are written: the French, German and Spanish rows are English or placeholders
-("Continue?(FR)", "Connect Pad Port 1(Gr)"). The European game has the same tables with those three written out and a
-sixth row, Italian. So with a European disc the texts of the language chosen are taken from the disc's own executable
-(D:\default.xbe), which the player has beside the game's files: tools/europe.py found where each table is in it
-(EuropeTables.inc, an address for each executable known by its link time), and the row of the language is read from
-there and put in the game's table.
+Jet2 is the USA game, whose text tables have a row for each of five languages, but the French, German and Spanish
+rows are English or placeholders. The European executable has them translated, plus an Italian row. With a European
+disc, the chosen language's rows are read from its D:\default.xbe and put in the game's tables. EuropeTables.inc
+(tools/europe.py) has their addresses for each known executable, identified by link time. With any other disc the
+tables stay as they are.
 
-The game has five languages and Italian is the sixth: it is played as the fifth (host/window.cpp HostLanguage tells
-the game Spanish), so Italian's row goes where Spanish's is. With a disc that is not European, or an executable that
-is not known, the tables stay as they are.
+Italian is played as Spanish (HostLanguage, host/window.cpp), so its row replaces the Spanish one.
 
-The kinds of table (the numbers are EuropeTables.inc's):
-  rows    a pointer for each language to a row of n texts
-  pause   the same, the pause screen's 84 a language, which the game declares as pointers to whole arrays
-  flat    the texts themselves, k a language, after `first` that belong to no language
-  local   a flat table that is a function's static, filled where the function uses it (EuropeFlat)
-  radio   a pointer for each language to n lines of the DJ and the radio (DJKTransmissionInfo): the numbers of a line
-          are the same in every language, its text is the language's
-  labels  a list of texts each with its language, which ends with a language of -1; the game draws those of its
-          language, and is given a list of the European ones (EuropeLabels) */
+Kinds of table:
+    rows    a pointer per language to a row of n texts
+    pause   the same, declared as pointers to whole arrays (the pause screen's 84 texts per language)
+    flat    the texts themselves, k per language, after `first` that belong to no language
+    local   a flat table that's a function's static, filled where it's used (EuropeFlat)
+    radio   a pointer per language to n lines of DJKTransmissionInfo. Only the text differs between languages.
+    labels  texts with a language each, ending at language -1 (EuropeLabels) */
 #include <xtl.h>
 #include <string.h>
 #include <stdlib.h>
 #include "Europe.hpp"
 #include "../Hud/CFramedTransmission.hpp"   // DJKTransmissionInfo
 
-extern "C" int HostLanguage(void);         // host/window.cpp: the language the game is told, 0 to 4
-extern "C" int HostLanguageChosen(void);   // the language chosen, 0 to 5
+extern "C" int HostLanguage(void);         // host/window.cpp: the language the game uses, 0 to 4
+extern "C" int HostLanguageChosen(void);   // the chosen language, 0 to 5
 extern "C" void * HostDiscFileWhole(const char * name, unsigned * size);   // host/files.cpp
 extern void HostLog(const char * format, ...);
-
-// ---- the tables ---------------------------------------------------------------------------------------------------
 
 static const unsigned k_builds[] = {
 #define EUROPE_BUILD(...) __VA_ARGS__
@@ -53,7 +45,7 @@ static const unsigned k_builds[] = {
 };
 enum { BUILDS = sizeof(k_builds) / sizeof(k_builds[0]) };
 
-// the game's tables that are globals
+// the game's global tables
 #define EUROPE_BUILD(...)
 #define EUROPE_ROWS(name, n, ...) extern char ** name[];
 #define EUROPE_PAUSE(name, n, ...) extern char * (* name[])[n];
@@ -72,10 +64,10 @@ enum { BUILDS = sizeof(k_builds) / sizeof(k_builds[0]) };
 enum eKIND { ROWS, FLAT, RADIO, LOCAL, LABELS };
 struct Table {
 	eKIND    kind;
-	void *   table;        // the game's (null: a function's static)
-	int      n;            // rows, radio: the entries of a row; flat, local: the texts a language; labels: an entry's bytes
-	int      first;        // flat, local: the texts before the first language's
-	unsigned at[BUILDS];   // where it is in each European executable
+	void *   table;        // the game's table, NULL for a function's static
+	int      n;            // rows, radio: entries per row; flat, local: texts per language; labels: bytes per entry
+	int      first;        // flat, local: texts before the first language's
+	unsigned at[BUILDS];   // address in each European executable
 };
 static const Table k_tables[] = {
 #define EUROPE_ROWS(name, n, ...) { ROWS, name, n, 0, { __VA_ARGS__ } },
@@ -92,7 +84,7 @@ static const Table k_tables[] = {
 #undef EUROPE_LOCAL
 #undef EUROPE_LABELS
 };
-// those the game hands over, by eEUROPE
+// tables passed in by the game, by eEUROPE
 static const Table k_locals[EUROPE_COUNT] = {
 #define EUROPE_ROWS(...)
 #define EUROPE_PAUSE(...)
@@ -110,18 +102,15 @@ static const Table k_locals[EUROPE_COUNT] = {
 #undef EUROPE_LABELS
 };
 
-// ---- the European executable ----------------------------------------------------------------------------------------
-
-// An Xbox executable's header: the address it is loaded at, its link time, and its sections, each a run of the file
-// (raw, rawSize) that is loaded at an address.
+// An Xbox executable's section: rawSize bytes at raw in the file, loaded at address
 struct XbeSection {
 	UINT flags, address, size, raw, rawSize, name, references, head, tail;
 	BYTE digest[20];
 };
-static const BYTE * s_image;    // the whole file, kept: the texts given to the game are in it
+static const BYTE * s_image;    // the whole file, kept because the game's texts point into it
 static unsigned     s_size;
-static int          s_build = -1;   // which of k_builds it is
-static int          s_from, s_to;   // the language to read (2 to 5) and the game's row it goes in
+static int          s_build = -1;   // index in k_builds
+static int          s_from, s_to;   // the language to read (2 to 5) and the game's row for it
 
 static UINT Read32(unsigned offset) {
 	UINT value;
@@ -129,7 +118,7 @@ static UINT Read32(unsigned offset) {
 	return value;
 }
 
-// The bytes at an address of the executable, null when the file does not have that many there
+// The bytes at an address of the executable, NULL if the file doesn't have that many there
 static const BYTE * At(UINT address, unsigned bytes) {
 	UINT base = Read32(0x104), count = Read32(0x11C), headers = Read32(0x120) - base;
 	for (UINT i = 0; i < count; i++) {
@@ -153,8 +142,8 @@ static bool Word(UINT address, UINT * value) {
 	return true;
 }
 
-// The text a pointer at this address points at: false when there is none there. A null pointer is no text and is
-// right only where the table may have one (a line of the radio that is a sound).
+// Reads the text pointer at an address. False if there's no valid text. A null pointer is only valid with mayBeNull
+// (radio lines that are only a sound).
 static bool Text(UINT address, char ** text, bool mayBeNull = false) {
 	UINT pointer;
 	if (!Word(address, &pointer)) return false;
@@ -171,8 +160,7 @@ static bool Text(UINT address, char ** text, bool mayBeNull = false) {
 	return false;
 }
 
-// Reads the disc's executable once. True when it is a European one that is known and a language other than Japanese
-// and English is chosen.
+// Reads the disc's executable once. True if it's a known European one and the language isn't Japanese or English.
 static bool Load() {
 	static bool tried;
 	if (!tried) {
@@ -192,10 +180,8 @@ static bool Load() {
 	return s_build >= 0;
 }
 
-// ---- a table's row of the language ------------------------------------------------------------------------------------
-
-// n texts read from pointers at an address, null when one is not there. One more entry, null, ends them: the trick
-// names' rows end so.
+// Reads n texts from pointers at an address. NULL if any is missing. Ends with an extra NULL, which the trick names
+// need.
 static char ** Texts(UINT address, int n) {
 	char ** row = (char **)malloc((n + 1) * sizeof(char *));
 	for (int i = 0; i < n; i++) {
@@ -208,9 +194,8 @@ static char ** Texts(UINT address, int n) {
 	return row;
 }
 
-// The texts go into the game's own row of the language, so what the port has added after a row's n texts stays (the
-// settings' names after the options page's three). A language whose row is another's, Japanese's or English's, is
-// given a row of its own.
+// Copies into the game's row, because the port adds texts after the first n (such as the settings names on the
+// options page). A language that shares the Japanese or English row gets a new one.
 static void FillRows(const Table & t) {
 	UINT row;
 	if (!Word(t.at[s_build] + 4 * s_from, &row)) return;
@@ -239,7 +224,7 @@ static void FillRadio(const Table & t) {
 	if (!Word(t.at[s_build] + 4 * s_from, &row)) return;
 	DJKTransmissionInfo * lines = (DJKTransmissionInfo *)malloc(t.n * sizeof(DJKTransmissionInfo));
 	for (int i = 0; i < t.n; i++) {
-		UINT at = row + 20 * i;   // a line of the executable: four words and the text's address
+		UINT at = row + 20 * i;   // four words and the text's address
 		if (!Word(at, &lines[i].type) || !Word(at + 4, &lines[i].index) || !Word(at + 8, (UINT *)&lines[i].soundBank)
 		    || !Word(at + 12, &lines[i].field) || !Text(at + 16, &lines[i].text, true)) {
 			free(lines);
@@ -270,7 +255,7 @@ char ** EuropeFlat(eEUROPE table, char ** texts) {
 	return texts;
 }
 
-// The game's two lists of labels: a language and a text, with the player it is for between them in the longer one
+// The game's two label lists. The longer entries also have the player they're for.
 struct Label8 {
 	int    language;
 	char * text;

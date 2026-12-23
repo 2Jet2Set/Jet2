@@ -1,11 +1,5 @@
-/* JSRF Decompilation: JSRF/Hud/CFlagMarker.cpp
-Object 0x001022C0-0x001028F5: the action CFlagMarker (vtable 0x001D1DD0, 16
-slots; the exception handler 0x001898BE serves its constructor).
-
-The state of the effect: a model that faces the camera, drawn beside the owner's
-player (mode 1 also turns it up), fading in (states 0, 1, 6), waiting for the
-owner's flag bit 0x20000000 (2), fading out (3, 4), and ending (5, 7).
-*/
+/* A model beside the owner's player that points toward a target. In mode 1 it follows the current flag and also tilts
+up or down. */
 
 #include "CFlagMarker.hpp"
 #include "../Files/Files.hpp"
@@ -13,9 +7,7 @@ owner's flag bit 0x20000000 (2), fading out (3, 4), and ending (5, 7).
 #include "../Player/CPlayer.hpp"
 #include "../Core/TickRate.hpp"
 // Address: 0x001022C0
-// Status: matching
-// Makes the model (mode 0: the effect 0x78 of the kind effectKind; mode 1: 0x79 with the
-// kind 0x27) and the effect object CEffectModel that tells the end in effectDone.
+// Makes the model (mode 0 effect 0x78, mode 1 effect 0x79) and a CEffectModel that sets effectDone when it ends
 CFlagMarker::CFlagMarker(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int mode, UINT effectKind, D3DVECTOR * target) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -68,16 +60,9 @@ CFlagMarker::CFlagMarker(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	}
 }
 
-// Address: 0x001026E0
-// Status: matching
-// CFlagMarker::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x00102700
-// Status: matching
-// States: 0 starts (falls into 1), 1 and 6 fade in (+1/30 per frame), 2 waits for
-// bit 0x20000000 of the owner's flags (mode 1) and starts the effect fading in,
-// 3 and 4 fade out, 5 waits for the bit to be cleared, 7 deletes when the effect
-// is done. Every path ends by turning the model (FaceCamera).
+// States: 0 start, 1 and 6 fade in, 2 wait for the owner's flag 0x20000000 (mode 1), 3 and 4 fade out, 5 wait for the
+// flag to clear, 7 delete once the effect is done
 void CFlagMarker::Exec0Default() {
 	TICK_EVERY(this);
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
@@ -149,18 +134,12 @@ void CFlagMarker::Exec0Default() {
 	FaceCamera();
 }
 
-// 0x001026E0 is the scalar deleting destructor (slot 0), generated here.
-
 // Address: 0x00102480
-// Status: matching
 CFlagMarker::~CFlagMarker() {
 }
 
 // Address: 0x00102490
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the model, at 32 right and 12 above the origin, turned
-// by the two angles (the second only in mode 1), with the alpha as its own alpha
-// while it is below 1; pass 7 sorts the action in front.
+// Draws the model 32 right and 12 below the origin, turned by angleY and, in mode 1, angleX
 void CFlagMarker::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 0:
@@ -197,10 +176,8 @@ void CFlagMarker::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x001025B0
-// Status: matching
-// Turns the model to face the camera of the owner's player: angleY from the
-// direction from the player to the target minus the heading of the camera, and
-// in mode 1 angleX from the height.
+// Turns the model from the player toward the target relative to the camera's heading (angleY), and in mode 1 by the
+// height (angleX)
 void CFlagMarker::FaceCamera() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -226,8 +203,6 @@ void CFlagMarker::FaceCamera() {
 }
 
 // Address: 0x001026B0
-// Status: matching
-// Starts the fade out and tells the effect to end (kind 6).
 void CFlagMarker::StartFadeOut() {
 	this->state = 3;
 	CEffectModel * effect = (CEffectModel *)g_lpActMan->GetAction(this->effectId);

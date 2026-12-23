@@ -1,15 +1,9 @@
-/* JSRF Decompilation: JSRF/Effect/CPlacedEffect.cpp
-Object 0x000DB3E0-0x000DB83D: the effect CPlacedEffect (vtable 0x001CE740, 0x80
-bytes) and the factory that makes one per placement (0x000DB780).
-*/
-
 #include "CPlacedEffect.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000DB3E0
-// Status: matching
 CPlacedEffect::CPlacedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = placement->position;
@@ -30,7 +24,6 @@ CPlacedEffect::CPlacedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 }
 
 // Address: 0x000DB520
-// Status: matching
 CPlacedEffect::~CPlacedEffect() {
 	if (this->objectCollision.collision != NULL) {
 		g_collisionManager.RemoveNode(this->objectCollision.collision);
@@ -38,7 +31,6 @@ CPlacedEffect::~CPlacedEffect() {
 }
 
 // Address: 0x000DB580
-// Status: matching
 void CPlacedEffect::Exec0Default() {
 	TICK_EVERY(this);
 	g_collisionManager.registerObjectCollisions(&this->objectCollision);
@@ -46,7 +38,6 @@ void CPlacedEffect::Exec0Default() {
 }
 
 // Address: 0x000DB5B0
-// Status: matching
 void CPlacedEffect::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -74,7 +65,6 @@ void CPlacedEffect::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000DB690
-// Status: matching
 void CPlacedEffect::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -103,8 +93,7 @@ void CPlacedEffect::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x000DB780
-// Status: matching
-// Makes an effect for each placement of the record.
+// Makes an effect for each placement of the record
 void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param) {
 	UINT i;
 	PlacementRecord * placement = param->placements;
@@ -112,7 +101,3 @@ void __cdecl MakePlacedEffects(CActBase * parent, PlacementList * param) {
 		new CPlacedEffect(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x9010, placement);
 	}
 }
-
-// Address: 0x000DB820
-// Status: matching
-// CPlacedEffect::`scalar_deleting_destructor', generated with the vtable.

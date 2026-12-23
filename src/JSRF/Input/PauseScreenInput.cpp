@@ -1,16 +1,12 @@
-/* JSRF Decompilation: JSRF/Input/PauseScreenInput.cpp
-CPauseScreen, 0x00078B50-0x00079740.
-*/
-
 #include "../Menu/PauseScreen.hpp"
 #include "../Files/Language.hpp"
 #include "PadHost.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-// port: the settings on the pause screen (Menu/PauseSettings.cpp)
+// the pause screen's settings (Menu/PauseSettings.cpp)
 BOOL PauseSettingsInput();
 void PauseSettingsShow();
-// port: Return to Title (Menu/PauseSettings.cpp); the words are CUncoveredPauseMenu.cpp's
+// Return to Title (Menu/PauseSettings.cpp). Its text comes from CUncoveredPauseMenu.cpp.
 #include <stdio.h>
 extern "C" int HostNetState(void);   // host/online.cpp
 BOOL NetCharacterTake(int character);   // Hud/GangWar.cpp
@@ -22,11 +18,8 @@ extern void HostGameEvent(const char * format, ...);   // host/log.cpp
 
 
 // Address: 0x00078B50
-// Status: matching
-// Creates the 0x1167 action from the bits of global 0x1B3 (none while global
-// 0x1B4 is set): CPauseScreen in mode 1 or 0 (bit 31, by bit 0) or
-// mode 2 (bit 30), or CUncoveredPauseMenu (bit 29). Returns TRUE when it
-// created one.
+// Creates the pause action (0x1167) from global 0x1B3, unless global 0x1B4 is set. Bit 31: CPauseScreen in mode 1 or
+// 0 (bit 0). Bit 30: CPauseScreen in mode 2. Bit 29: CUncoveredPauseMenu. Returns TRUE if it created one.
 BOOL SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId) {
 	DWORD flags;
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1B4) != 0) {
@@ -54,25 +47,18 @@ BOOL SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId) {
 }
 
 // Address: 0x00078CC0
-// Status: matching
-// The cases are in the order 6, 1, 0, and case 0 reads the selection into a
-// local before it indexes the items: with case 0 first, or the selection
-// inline, the temporaries from the inner switch on use other registers than
-// the original (eax/ecx/edx rotated).
-// Select (A or start).
+// A or start
 void CPauseScreen::SelectItem() {
 	SXboxSaveInfoHeader headers[9];
 	int i;
-	HostGameEvent("pause menu (mode %d): select on page %d, item %d", this->mode, this->page, this->pages[this->page].selection);   // port: the flight recorder
+	HostGameEvent("pause menu (mode %d): select on page %d, item %d", this->mode, this->page, this->pages[this->page].selection);
 	switch (this->page) {
 	case 6:
 		this->page = 0;
 		playSound(eSFXFILE_SYS, 0, NULL);
 		break;
 	case 1:
-		// port: online, a character that is not the player's is bought by this press, if they can pay, and taken by
-		// the next, as in the garage's character select (Hud/GangWar.cpp; Menu/CharacterPortraits.cpp shows it dark,
-		// and what it costs)
+		// Online, the first press buys a character the player doesn't own, the next one takes it (Hud/GangWar.cpp)
 		if (!NetCharacterTake(someCharIdArray[this->items[1][this->pages[1].selection].id])) break;
 		g_lpActMan->SetGlobal((eGLOBAL)0x1AE, 1);
 		g_lpActMan->SetGlobal(eGLOBAL_SOMECHARID, someCharIdArray[this->items[1][this->pages[1].selection].id]);
@@ -83,8 +69,7 @@ void CPauseScreen::SelectItem() {
 		break;
 	case 0:
 		int selection = this->pages[0].selection;
-		// port: nothing is saved in the online world, whose save data is not the player's own (Menu/NetLobby.cpp's
-		// HostNetWorld): what they have there the server keeps
+		// no saving online, the server keeps the player's data (Menu/NetLobby.cpp)
 		if (this->items[0][selection].page == 2 && HostNetState() == 3) {
 			playSound(eSFXFILE_SYS, 2, NULL);
 			break;
@@ -153,10 +138,9 @@ void CPauseScreen::SelectItem() {
 }
 
 // Address: 0x00079030
-// Status: matching
-// Back (B or back).
+// B or back
 void CPauseScreen::GoBack() {
-	HostGameEvent("pause menu (mode %d): back from page %d", this->mode, this->page);   // port: the flight recorder
+	HostGameEvent("pause menu (mode %d): back from page %d", this->mode, this->page);
 	switch (this->page) {
 	case 0:
 		this->SetPageChildren(0, FALSE);
@@ -181,7 +165,6 @@ void CPauseScreen::GoBack() {
 }
 
 // Address: 0x000790D0
-// Status: matching
 void CPauseScreen::PreviousToggle() {
 	if (this->page == 0 && this->hasToggle && (this->mode == 0 || this->mode == 1)) {
 		this->SetToggleChild(this->toggle, FALSE);
@@ -194,7 +177,6 @@ void CPauseScreen::PreviousToggle() {
 }
 
 // Address: 0x00079140
-// Status: matching
 void CPauseScreen::NextToggle() {
 	if (this->page == 0 && this->hasToggle && (this->mode == 0 || this->mode == 1)) {
 		this->SetToggleChild(this->toggle, FALSE);
@@ -207,10 +189,7 @@ void CPauseScreen::NextToggle() {
 }
 
 // Address: 0x000791C0
-// Status: matching
-// Grid search: from start, follow the down links (wrapping to the next
-// column through the left link of the column start) to the first enabled
-// item; stop when reaching stop.
+// Follows the down links from start, column by column, to the first enabled item. Gives up at stop.
 int CPauseScreen::FindEnabledInGrid(int page, int start, int stop) {
 	PauseItem * items = this->items[page];
 	int cur;
@@ -233,8 +212,7 @@ int CPauseScreen::FindEnabledInGrid(int page, int start, int stop) {
 }
 
 // Address: 0x00079210
-// Status: matching
-// Follows a link of the items of a page to the next enabled item.
+// Follows the down links to an enabled item, else tries the next column
 int CPauseScreen::FindEnabledDown(int page, int start, int stop) {
 	int cur = start;
 	while (!this->items[page][cur].enabled) {
@@ -250,8 +228,7 @@ int CPauseScreen::FindEnabledDown(int page, int start, int stop) {
 }
 
 // Address: 0x00079280
-// Status: matching
-// As FindEnabledDown, along another link.
+// Same along the right links, else tries the row above
 int CPauseScreen::FindEnabledRight(int page, int start, int stop) {
 	int cur = start;
 	while (!this->items[page][cur].enabled) {
@@ -267,8 +244,7 @@ int CPauseScreen::FindEnabledRight(int page, int start, int stop) {
 }
 
 // Address: 0x000792F0
-// Status: matching
-// As FindEnabledDown, along another link.
+// Same along the right links, else tries the row below
 int CPauseScreen::FindEnabledRightDown(int page, int start, int stop) {
 	int cur = start;
 	while (!this->items[page][cur].enabled) {
@@ -284,8 +260,7 @@ int CPauseScreen::FindEnabledRightDown(int page, int start, int stop) {
 }
 
 // Address: 0x00079360
-// Status: matching
-// Cursor up: previous enabled item on page 0, the up neighbour on page 1.
+// Previous enabled item on page 0, the item above on page 1
 void CPauseScreen::MoveCursorUp() {
 	switch (this->page) {
 	case 0: {
@@ -324,8 +299,6 @@ void CPauseScreen::MoveCursorUp() {
 }
 
 // Address: 0x00079440
-// Status: matching
-// Cursor down.
 void CPauseScreen::MoveCursorDown() {
 	switch (this->page) {
 	case 0: {
@@ -364,9 +337,6 @@ void CPauseScreen::MoveCursorDown() {
 }
 
 // Address: 0x00079520
-// Status: matching
-// Cursor left: the left neighbour on page 1; on page 3 the previous enabled
-// entry, recreating child 4 for it.
 void CPauseScreen::MoveCursorLeft() {
 	switch (this->page) {
 	case 1: {
@@ -409,8 +379,6 @@ void CPauseScreen::MoveCursorLeft() {
 }
 
 // Address: 0x00079630
-// Status: matching
-// Cursor right.
 void CPauseScreen::MoveCursorRight() {
 	switch (this->page) {
 	case 1: {
@@ -456,20 +424,17 @@ void CPauseScreen::MoveCursorRight() {
 }
 
 // Address: 0x00079740
-// Status: matching
-// Reads the active controller, like CRoboyMenuFull::PollController; buttons
-// 0x100 and 0x200 toggle the page (toggle).
+// Reads the active controller like CRoboyMenuFull::PollController. Buttons 0x100 and 0x200 change the toggle.
 void CPauseScreen::ReadInput() {
 	if (PauseSettingsInput()) return;
-	// port: what a test's script steps on (host/script.cpp): the page, its item under the cursor and whether it can be taken
+	// for test scripts (host/script.cpp)
 	HostScreen("pause mode=%d page=%d map=%d item=%d enabled=%d", this->mode, this->page, this->toggle, this->pages[this->page].selection,
 	           this->items[this->page] ? (int)this->items[this->page][this->pages[this->page].selection].enabled : 1);
 	if (this->page == 0 && (g_activeControllerInput_MAYBE.pressedButtonMask & 0x40)) {   // Y
 		PauseSettingsShow();
 		return;
 	}
-	// port: X asks "Return to Title?" in the box Retry asks in; CPauseScreen::Exec0CoveredPause's state 8 takes the
-	// answer. The words are the versus menu's entry, in the game's language.
+	// X asks "Return to Title?" in the Retry box. State 8 of Exec0CoveredPause takes the answer.
 	if (this->page == 0 && PauseTitleOffered() && (g_activeControllerInput_MAYBE.pressedButtonMask & 0x20)) {   // X
 		char prompt[64];
 		int language = g_Language.Get();
@@ -480,7 +445,7 @@ void CPauseScreen::ReadInput() {
 		new CChoiceBox(this, eACTID_NOTINDEXED, (eACTFLAG)0x100, (int *)&this->closed, (int *)&this->choice, 0, prompt, 0);
 		return;
 	}
-	// port: Back asks "Quit to Desktop?"; state 9 takes the answer
+	// Back asks "Quit to Desktop?". State 9 takes the answer.
 	if (this->page == 0 && QuitOffered() && (g_activeControllerInput_MAYBE.pressedButtonMask & 2)) {
 		this->state = 9;
 		this->closed = 0;

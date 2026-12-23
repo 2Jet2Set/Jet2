@@ -1,10 +1,6 @@
 // CompileFlags: /O2 /Gy
-/* CRI wxCi: wxci.obj of the CRI ADX library (file reads through the Xbox
-   file API). A handle is a 0x150 byte slot of a table of 40 at 0x273780; a
-   request reads nsct sectors of secsize bytes either with overlapped I/O or,
-   when wxci_rdmode is set, with a blocking read. Errors go through the
-   registered error function. Written from the disassembly; messages carry
-   the original error codes. */
+/* CRI wxCi: file reads through the Xbox file API. Handles are 0x150-byte slots in a table of 40 at 0x273780. A
+request reads nsct sectors of secsize bytes, overlapped or, with wxci_rdmode set, blocking. */
 #include <xtl.h>
 #include "cri.h"
 
@@ -57,7 +53,6 @@ extern void *memset(void *, int, unsigned int);
 static const char *const volatile wxci_build = "\nWXCI/XB Ver.1.15 Build:Dec 10 2001 17:51:36\n";
 
 // Address: 0x00140110
-// Status: matching
 void cvfssetbuf(char *s)
 {
 	if (s == 0) {
@@ -68,9 +63,7 @@ void cvfssetbuf(char *s)
 }
 
 // Address: 0x00140130
-// Symbol: _wxci_wait
-// Status: matching
-// Busy-waits until the performance counter has advanced past the limit.
+// Busy-waits for wxci_ticksPerMs, with the lock released
 void wxci_wait(void)
 {
 	Sint32 level;
@@ -86,7 +79,6 @@ void wxci_wait(void)
 }
 
 // Address: 0x00140190
-// Status: matching
 void wxci_call_errfn(void *code, const char *msg)
 {
 	if (wxg_ci_err_func != 0)
@@ -94,8 +86,7 @@ void wxci_call_errfn(void *code, const char *msg)
 }
 
 // Address: 0x001401B0
-// Status: matching
-// Overlapped read completion routine; the handle rides in OVERLAPPED.hEvent.
+// Overlapped read completion routine. The handle is passed in OVERLAPPED.hEvent.
 void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov)
 {
 	WXCI *h = (WXCI *)ov->hEvent;
@@ -108,10 +99,7 @@ void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov)
 }
 
 // Address: 0x001401F0
-// Status: matching
-// Returns 1 while any open handle has stat 2 or a read in
-// flight. The slot pointer h is what anchors the strength-reduced cursor on
-// busy and keeps 2 in dl; indexing the table directly anchors it on stat.
+// Returns 1 while any open handle has stat 2 or a read in flight
 Sint32 wxci_is_requested(void)
 {
 	WXCI *h;
@@ -125,7 +113,6 @@ Sint32 wxci_is_requested(void)
 }
 
 // Address: 0x00140230
-// Status: matching
 void wxCiEntryErrFunc(void (*func)(), void *obj)
 {
 	wxg_ci_err_func = func;
@@ -133,7 +120,6 @@ void wxCiEntryErrFunc(void (*func)(), void *obj)
 }
 
 // Address: 0x00140250
-// Status: matching
 WXCI *wxci_alloc(void)
 {
 	WXCI *found = 0;
@@ -148,7 +134,6 @@ WXCI *wxci_alloc(void)
 }
 
 // Address: 0x00140290
-// Status: matching
 void wxci_reset_hn(WXCI *h)
 {
 	h->nsect = (h->size + 0x7ff) / 0x800;
@@ -166,9 +151,7 @@ void wxci_reset_hn(WXCI *h)
 }
 
 // Address: 0x001402F0
-// Status: matching
-// Clamps the position to [0, nsect] in two conditional assignments on the
-// field (min/max style); through a local the first store was dropped.
+// Clamps the position to [0, nsect]
 Sint32 wxCiSeek(WXCI *h, Sint32 off, Sint32 mode)
 {
 	if (h == 0) {
@@ -190,7 +173,6 @@ Sint32 wxCiSeek(WXCI *h, Sint32 off, Sint32 mode)
 }
 
 // Address: 0x00140380
-// Status: matching
 Sint32 wxCiTell(WXCI *h)
 {
 	if (h == 0) {
@@ -202,9 +184,6 @@ Sint32 wxCiTell(WXCI *h)
 }
 
 // Address: 0x001403B0
-// Status: matching
-// The offset is computed before the byte count (the other order swaps their
-// registers, ebp and edi).
 Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 {
 	Sint32 n;
@@ -278,7 +257,6 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 }
 
 // Address: 0x00140540
-// Status: matching
 void wxci_wait_trans_comp(WXCI *h)
 {
 	Sint32 i;
@@ -296,7 +274,6 @@ void wxci_wait_trans_comp(WXCI *h)
 }
 
 // Address: 0x001405B0
-// Status: matching
 Sint32 wxCiGetStat(WXCI *h)
 {
 	if (h == 0) {
@@ -308,7 +285,6 @@ Sint32 wxCiGetStat(WXCI *h)
 }
 
 // Address: 0x001405E0
-// Status: matching
 Sint32 wxCiGetSctLen(WXCI *h)
 {
 	if (h == 0) {
@@ -320,7 +296,6 @@ Sint32 wxCiGetSctLen(WXCI *h)
 }
 
 // Address: 0x00140610
-// Status: matching
 void wxCiSetSctLen(WXCI *h, Sint32 size)
 {
 	Sint32 old;
@@ -344,7 +319,6 @@ void wxCiSetSctLen(WXCI *h, Sint32 size)
 }
 
 // Address: 0x001406A0
-// Status: matching
 Sint32 wxCiGetNumTr(WXCI *h)
 {
 	if (h == 0) {
@@ -356,7 +330,6 @@ Sint32 wxCiGetNumTr(WXCI *h)
 }
 
 // Address: 0x001406D0
-// Status: matching
 HANDLE wxCiOpen_child(const char *fname)
 {
 	Sint32 level;
@@ -367,7 +340,7 @@ HANDLE wxCiOpen_child(const char *fname)
 	else
 		hf = CreateFile(fname, 0x80000000, 1, 0, 3, 0x10000000, 0);
 	if (hf == (HANDLE)-1) {
-		// Port: the lock is taken back here too (above, it was left released) and the file named in the log
+		// the original left the lock released here
 		wxCrsRestoreLock(level);
 		wsprintf(wxci_err_str, "E0092911:can not open '%s'.(wxCiOpen)", fname);
 		HostLogLine(wxci_err_str);
@@ -380,7 +353,6 @@ HANDLE wxCiOpen_child(const char *fname)
 }
 
 // Address: 0x00140760
-// Status: matching
 Uint32 wxci_filesize_lower(const char *fname)
 {
 	Sint32 level;
@@ -390,7 +362,7 @@ Uint32 wxci_filesize_lower(const char *fname)
 	level = wxCrsForceUnlock();
 	hf = FindFirstFile(fname, &fd);
 	if (hf == (HANDLE)-1) {
-		// Port: as in the open above
+		// same here
 		wxCrsRestoreLock(level);
 		wsprintf(wxci_err_str, "E0040201:can not open '%s'.(wxCiGetFileSize)", fname);
 		HostLogLine(wxci_err_str);
@@ -405,7 +377,6 @@ Uint32 wxci_filesize_lower(const char *fname)
 }
 
 // Address: 0x001407E0
-// Status: matching
 Sint32 wxci_start_trans(WXCI *h)
 {
 	Sint32 r;
@@ -433,7 +404,6 @@ Sint32 wxci_start_trans(WXCI *h)
 }
 
 // Address: 0x001408C0
-// Status: matching
 Sint32 wxci_getfilesize32(const char *fname)
 {
 	Sint32 r;
@@ -449,7 +419,6 @@ Sint32 wxci_getfilesize32(const char *fname)
 }
 
 // Address: 0x00140920
-// Status: matching
 Sint32 wxCiGetFileSize(const char *fname)
 {
 	char path[256];
@@ -464,8 +433,6 @@ Sint32 wxCiGetFileSize(const char *fname)
 }
 
 // Address: 0x00140990
-// Symbol: _wxCiOpen
-// Status: matching
 WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
 {
 	char path[256];
@@ -515,7 +482,6 @@ opened:
 }
 
 // Address: 0x00140AF0
-// Status: matching
 void wxCiStopTr(WXCI *h)
 {
 	if (h == 0) {
@@ -535,7 +501,6 @@ void wxCiStopTr(WXCI *h)
 }
 
 // Address: 0x00140B50
-// Status: matching
 void *wxCiGetInterface(void)
 {
 	(void)wxci_build;
@@ -546,7 +511,6 @@ void *wxCiGetInterface(void)
 }
 
 // Address: 0x00140BA0
-// Status: matching
 void wxCiExecHndl(WXCI *h)
 {
 	wxCrsLock();
@@ -575,7 +539,6 @@ void wxCiExecHndl(WXCI *h)
 }
 
 // Address: 0x00140C30
-// Status: matching
 void wxCiExecServer(void)
 {
 	Sint32 i;
@@ -586,7 +549,6 @@ void wxCiExecServer(void)
 }
 
 // Address: 0x00140C60
-// Status: matching
 void wxCiClose(WXCI *h)
 {
 	HANDLE hf;
@@ -624,7 +586,6 @@ extern unsigned char wxci_tmp_MAYBE[0x40];
 
 
 // Address: 0x0022DB98
-// Layout: stand-in (a table of void pointers cast from functions where the device interface struct belongs)
 void *wxci_vtable[26] = {
 	(void *)wxCiExecServer, (void *)wxCiEntryErrFunc, (void *)wxCiGetFileSize, 0,
 	(void *)wxCiOpen, (void *)wxCiClose, (void *)wxCiSeek, (void *)wxCiTell,

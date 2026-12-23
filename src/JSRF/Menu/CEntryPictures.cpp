@@ -1,15 +1,5 @@
-/* JSRF Decompilation: JSRF/Menu/CEntryPictures.cpp
-Object 0x00109900-0x0010A38F: the action CEntryPictures (vtable 0x001D2060, 16 slots; the
-exception handler 0x00189BA8 serves its constructor). The constructor 0x00109900 is the first function of this object: the destructor 0x00109B60
-follows it at once, and the handler 0x00189BA8 differs from the 0x00189B8B of the functions
-before it.
-
-The pictures are twelve models (type 10 of the game files) of which one is drawn for the
-current entry of the window (CMissionWindow::GetPlayerWord(12)), at the screen offset of the window.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* CEntryPictures: twelve models, one drawn for the window's current entry (CMissionWindow::GetPlayerWord(12)). On
+windows wider than 4:3 it is drawn from the window's edge (HudEdge.hpp). */
 
 #include <string.h>
 #include "CEntryPictures.hpp"
@@ -21,10 +11,7 @@ extern BOOL g_alphaBlendEnabled;
 int rint(float x);
 
 // Address: 0x00109900
-// Status: matching
-// Loads the twelve entry models and clears flag 8. Every texture of every mesh
-// gets colour 0xFFFFFF through the graphics interface. Selectors 12 and the player
-// index come from the owning window.
+// Loads the twelve entry models, clears flag 8 and sets every mesh texture's colour to 0xFFFFFF
 CEntryPictures::CEntryPictures(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -65,15 +52,9 @@ CEntryPictures::CEntryPictures(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	}
 }
 
-// Address: 0x0010A0C0
-// Status: matching
-// CEntryPictures::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x0010A0E0
-// Status: matching
-// The state machine of the pictures: 0 starts, 2 waits for the entry, 3 fades in, 4 and 5
-// pulse (the second copy grows and fades, then ten steps of rest), 6 and 7 fade out and 8 plays
-// the models in turn (0 to 8, for 180 steps).
+// States: 0 starts, 2 waits for the entry, 3 fades in, 4 and 5 pulse (a second copy grows and fades, then ten steps
+// of rest), 6 and 7 fade out, 8 plays models 0 to 8 in turn for 180 steps
 void CEntryPictures::Exec0Default() {
 	switch (this->state) {
 	case 0:
@@ -164,17 +145,12 @@ void CEntryPictures::Exec0Default() {
 }
 
 // Address: 0x00109B60
-// Status: matching
-// Not declared in the original: the implicit destructor (the vtable store and the base destructor).
 CEntryPictures::~CEntryPictures() {
 }
 
 // Address: 0x00109B70
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the models of the entry, while the owner shows its window (bit
-// 0x8000000 of its word at 0x16AC): the last one (0x70) and the one in turn, each tinted by its
-// alpha and scaled around its own origin, and in states 3 and 4 a second, bigger and fainter
-// copy of the current one (the pulse). Passes 2 and 7 sort the action in front.
+// Passes 0, 3, 5 and 8 draw the entry's models while the owner shows its window (bit 0x8000000 of its word at
+// 0x16AC), with a bigger, fainter copy for the pulse in states 3 and 4. Passes 2 and 7 sort the action in front.
 void CEntryPictures::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (phase) {
@@ -279,10 +255,7 @@ void CEntryPictures::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x00109FA0
-// Status: matching
-// Starts the fade in (direction 0, from the entry 0x74) or the fade out (1) of the pictures.
-// The stores shared by both branches of case 0 are written once after the if/else: VC7 copies
-// them into each branch, where written in both branches it hoists them above the test.
+// Starts fading the pictures in (direction 0) or out (1)
 void CEntryPictures::StartPictureFade(int direction) {
 	switch (direction) {
 	case 1:
@@ -311,15 +284,12 @@ void CEntryPictures::StartPictureFade(int direction) {
 }
 
 // Address: 0x0010A040
-// Status: matching
 BOOL CEntryPictures::IsFadeIdle() {
 	return this->fading == -1;
 }
 
 // Address: 0x0010A050
-// Status: matching
-// Follows the entry of the window (CMissionWindow::GetPlayerWord(12)): a new entry fades in (state 3), none
-// fades out (state 7). previous is stored once after the if/else (see StartPictureFade).
+// Follows the window's entry: a new entry fades in (state 3), none fades out (state 7)
 void CEntryPictures::FollowWindowEntry() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	int entry = owner->GetPlayerWord(12);
@@ -338,5 +308,3 @@ void CEntryPictures::FollowWindowEntry() {
 		this->previous = entry;
 	}
 }
-
-// 0x0010A0C0 is the scalar deleting destructor (slot 0), generated here.

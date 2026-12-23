@@ -1,8 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/CFlock.cpp
-Object 0x000C5830-0x000C668B: the mission object CFlock (vtable
-0x001CDFF0) with the path node class CPathNode (vtable 0x001CE1B8)
-whose two methods lie between its members.
-*/
+/* CFlock: a mission object that owns a walker, a state machine and a path of CPathNodes */
 
 #include <string.h>
 #include "../Mission/MissionObjectManager.hpp"
@@ -12,7 +8,6 @@ whose two methods lie between its members.
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000C5830
-// Status: matching
 CFlock::CFlock(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 4);
@@ -29,11 +24,7 @@ CFlock::CFlock(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 }
 
 // Address: 0x000C58A0
-// Status: matching
-// Takes the distance to the player and runs the state machines. Marks the
-// object (0x2000) while all the nodes of its path are marked.
-// Runs every tick, and with it the walker and the state machine it drives: each moves by g_step and counts and
-// decides on g_frame.
+// Runs the walker and the state machine every tick. Sets 0x2000 while every node of the path has it.
 void CFlock::Exec0Default() {
 	TICK_EVERY(this);
 	this->playerDistance = vDist(&this->position, &g_missionPlayer->playerPosition);
@@ -58,7 +49,6 @@ void CFlock::Exec0Default() {
 }
 
 // Address: 0x000C5910
-// Status: matching
 void CFlock::Exec1Default() {
 	if (this->walker != NULL) {
 		this->walker->LateUpdate_MAYBE();
@@ -69,7 +59,6 @@ void CFlock::Exec1Default() {
 }
 
 // Address: 0x000C5940
-// Status: matching
 void CFlock::DrawListDefault(unsigned phase) {
 	if (this->walker != NULL) {
 		this->walker->Draw(phase);
@@ -80,7 +69,6 @@ void CFlock::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000C5970
-// Status: matching
 void CFlock::DrawListFreezeCam(unsigned phase) {
 	if (this->walker != NULL) {
 		this->walker->DrawEvent_MAYBE(phase);
@@ -90,15 +78,12 @@ void CFlock::DrawListFreezeCam(unsigned phase) {
 	}
 }
 
-// Slot 15: the body that the linker folded into 0x000B3DE0.
 inline void CFlock::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000C59A0
-// Status: matching
-// Whether the player is in the region: a flag (0x800) says yes once; else the
-// test of the kind of region.
+// Whether the player is in the region. Flag 0x800 forces one yes.
 BOOL CFlock::IsPlayerInRegion() {
 	if (this->flags & 0x800) {
 		this->flags &= ~0x800;
@@ -108,8 +93,7 @@ BOOL CFlock::IsPlayerInRegion() {
 }
 
 // Address: 0x000C59E0
-// Status: matching
-// Starts the route in the node of the graph that holds the object.
+// Starts the route at the graph node that holds the object
 BOOL CFlock::StartRoute() {
 	int node = g_graphSearch->FindContainingBox(&this->position.x);
 	this->route->node = node;
@@ -118,11 +102,8 @@ BOOL CFlock::StartRoute() {
 }
 
 // Address: 0x000C5A10
-// Status: matching
-// Updates the route to the node of the graph that holds the target at
-// +0xA8: 2 when it is outside the graph, 0 when it is in the node that the
-// route starts in, else 1 (the route is made again when the target changed
-// the node).
+// Updates the route to the graph node that holds the target. Returns 2 if the target is outside the graph, 0 if it's
+// in the start node, else 1.
 int CFlock::UpdateRoute() {
 	int node = g_graphSearch->FindContainingBox(&this->target->x);
 	if (node < 0) {
@@ -146,8 +127,7 @@ int CFlock::UpdateRoute() {
 }
 
 // Address: 0x000C5AD0
-// Status: matching
-// Gives back a number of the objects that the mission counts.
+// Returns objects to the mission's count
 void CFlock::GiveBackCount(int count) {
 	CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (manager != NULL) {
@@ -160,7 +140,6 @@ void CFlock::GiveBackCount(int count) {
 }
 
 // Address: 0x000C5B10
-// Status: matching
 int CFlock::RunCallback(int event, D3DVECTOR * position) {
 	if (this->callback != NULL) {
 		return this->callback(event, position);
@@ -169,14 +148,11 @@ int CFlock::RunCallback(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000C5B40
-// Status: matching
 void CFlock::PlaySoundAt(int sound, D3DVECTOR * position) {
 	g_missionPlayer->MoveRequest(sound, position);
 }
 
 // Address: 0x000C5B50
-// Status: matching
-// A member that ignores this: callers load the owner into ecx.
 void CFlock::StopSoundHandle(int * handle) {
 	if (*handle >= 0) {
 		StopSound(*handle);
@@ -185,8 +161,6 @@ void CFlock::StopSoundHandle(int * handle) {
 }
 
 // Address: 0x000C5B70
-// Status: matching
-// A member that ignores this: callers load the owner into ecx.
 BOOL CFlock::IsSoundHandlePlaying(int handle) {
 	if (handle >= 0) {
 		return IsSoundPlaying(handle);
@@ -195,11 +169,8 @@ BOOL CFlock::IsSoundHandlePlaying(int handle) {
 }
 
 // Address: 0x000C5B90
-// Status: matching
-// Whether a point is inside the quadrilateral of the region (four corners of
-// three floats each, turned by the heading of the object around the object):
-// the three cross products of the corners seen from the point (the Y of the
-// product) of one of its two triangles all have one sign.
+// Whether the point is inside the region's four corners, placed and turned with the object. Tests its two triangles
+// by the sign of the cross products.
 BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 	MissionRegion * region = this->region;
 	D3DVECTOR corners[3];
@@ -241,10 +212,8 @@ BOOL CFlock::IsInQuadRegion(D3DVECTOR * point) {
 }
 
 // Address: 0x000C5DB0
-// Status: matching
-// Whether a point is in the circle of the region (its radius is the second
-// float) and no further from the heading of the object than the angle in the
-// first word.
+// Whether the point is within the region's radius (second float) and within the angle in its first word of the
+// object's heading
 BOOL CFlock::IsInSectorRegion(D3DVECTOR * point) {
 	MissionRegion * region = this->region;
 	D3DVECTOR direction;
@@ -260,8 +229,6 @@ BOOL CFlock::IsInSectorRegion(D3DVECTOR * point) {
 }
 
 // Address: 0x000C5E50
-// Status: matching
-// Whether a point is in the circle of the region around the object.
 BOOL CFlock::IsInCircleRegion(D3DVECTOR * point) {
 	MissionRegion * region = this->region;
 	float dx = point->x - this->position.x;
@@ -273,10 +240,9 @@ BOOL CFlock::IsInCircleRegion(D3DVECTOR * point) {
 }
 
 // Address: 0x000C5EA0
-// Status: matching
-// Makes a ring of count steps of a route, all ending the route (-1).
+// Makes a ring of count route steps, all set to -1 (end of route)
 RouteStep * CFlock::MakeStepRing(int count) {
-	RouteStep * first = (RouteStep *)operator new(count * sizeof(RouteStep));   // port: count << 4, the x86's 16 bytes a step
+	RouteStep * first = (RouteStep *)operator new(count * sizeof(RouteStep));
 	UINT remaining = count - 1;
 	RouteStep * step = first;
 	for (UINT i = remaining; i > 0; i--) {
@@ -290,12 +256,7 @@ RouteStep * CFlock::MakeStepRing(int count) {
 }
 
 // Address: 0x000C5EE0
-// Status: matching
-// The crossing of the lines through two segments (x = z-slope intersection). VC7 threads the two jumps of the
-// first test through the repeated test of slopeA, so the blocks of slopeA == 0 and slopeB == 0 are reached
-// directly and follow the general case. The intercept and z are written in each arm.
-// A member function that does not use this: it pops its arguments like __stdcall, and the callers keep this in ecx for the call,
-// which is what pushes their second lea into edx and the store of point->z ahead of the pushes.
+// Intersects the lines through two segments in the XZ plane
 BOOL CFlock::IntersectLines(D3DVECTOR * out, float * a, float * b) {
 	float slopeB;
 	float slopeA;
@@ -346,8 +307,7 @@ BOOL CFlock::IntersectLines(D3DVECTOR * out, float * a, float * b) {
 }
 
 // Address: 0x000C6090
-// Status: matching
-// Makes the node the next of prev, or the first of the path of the owner.
+// Appends after prev, or makes it the first node of the owner's path
 void CPathNode::AddToPath(CPathNode * prev, CFlock * owner, DWORD index) {
 	this->index_MAYBE = index;
 	this->owner = owner;
@@ -361,8 +321,7 @@ void CPathNode::AddToPath(CPathNode * prev, CFlock * owner, DWORD index) {
 }
 
 // Address: 0x000C60C0
-// Status: matching
-// Takes the node out of the path of the owner and gives back its count.
+// Unlinks the node from the owner's path and returns its count to the mission
 void CPathNode::RemoveFromPath() {
 	if (this->prev != NULL) {
 		this->prev->next = this->next;
@@ -387,9 +346,6 @@ void CPathNode::RemoveFromPath() {
 }
 
 // Address: 0x000C6150
-// Status: matching
-// Frees the state machines and the route, gives back the count, takes the
-// object out of the chain of its kind of the list of the player-tracking state.
 CFlock::~CFlock() {
 	if (this->flockState_MAYBE != NULL) {
 		delete this->flockState_MAYBE;
@@ -444,10 +400,8 @@ CFlock::~CFlock() {
 }
 
 // Address: 0x000C62B0
-// Status: matching
-// Whether the movement of the player in the last frame (from the previous
-// position to the point) crossed the segment of the region (its first two
-// points, in the XZ plane), in either direction.
+// Whether the player's move from the previous position to the point crossed the region's segment (its first two
+// points, in the XZ plane), in either direction
 BOOL CFlock::HasCrossedRegion(D3DVECTOR * point) {
 	D3DVECTOR crossing;
 	D3DVECTOR movement[2];
@@ -521,10 +475,7 @@ BOOL CFlock::HasCrossedRegion(D3DVECTOR * point) {
 }
 
 // Address: 0x000C6460
-// Status: matching
-// Whether the movement of the player in the last frame crossed the segment of
-// the region as C62B0 does, and the product of the directions of the segment
-// and the movement is not negative: only in one direction.
+// Like HasCrossedRegion, but only in one direction
 BOOL CFlock::HasCrossedRegionOneWay(D3DVECTOR * point) {
 	D3DVECTOR crossing;
 	D3DVECTOR movementDirection;
@@ -609,10 +560,6 @@ BOOL CFlock::HasCrossedRegionOneWay(D3DVECTOR * point) {
 	}
 	return FALSE;
 }
-
-// Address: 0x000C6670
-// Status: matching
-// CFlock::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00216214
 RegionTest g_regionTests[5] = {

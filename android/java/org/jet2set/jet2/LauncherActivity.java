@@ -35,14 +35,19 @@ public class LauncherActivity extends Jet2Activity {
         return "launcher";
     }
 
-    // A test starts the game through the launcher, the one activity another program can start (am start -n
-    // org.jet2set.jet2/.LauncherActivity --es JSRF_SCRIPT ...): JSRF_... of its intent are the game's. On a phone with
-    // USB debugging on alone: on any other the intent is another app's.
+    // Test settings, only with USB debugging on
+    @Override
+    protected boolean takesExtras() {
+        return Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) != 0;
+    }
+
+    // Tests start the game through the launcher (am start -n org.jet2set.jet2/.LauncherActivity --es JSRF_SCRIPT
+    // ...). JSRF_ extras are passed on to the game, only with USB debugging on.
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Bundle extras = getIntent().getExtras();
-        if (extras == null || Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 0) return;
+        if (extras == null || !takesExtras()) return;
         Intent intent = new Intent(this, GameActivity.class);
         for (String name : extras.keySet())
             if (name.startsWith("JSRF_")) intent.putExtra(name, String.valueOf(extras.get(name)));
@@ -65,7 +70,7 @@ public class LauncherActivity extends Jet2Activity {
         }
     }
 
-    // A mod that was picked, copied into a folder under its own name
+    // Copies a picked mod into a folder under its own name
     public boolean copyPicked(String address, String folder) {
         Uri uri = Uri.parse(address);
         String name = null;
@@ -86,7 +91,7 @@ public class LauncherActivity extends Jet2Activity {
         }
     }
 
-    // A folder of mods in the system's Files app (ModsProvider)
+    // Opens a folder in the system's Files app (ModsProvider)
     public boolean openFolder(String folder) {
         ComponentName files = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager());
         String id = ModsProvider.idOf(this, new File(folder));
@@ -96,7 +101,7 @@ public class LauncherActivity extends Jet2Activity {
         };
         for (Intent way : ways) {
             if (files != null) way.setPackage(files.getPackageName());
-            // (a Files window that is open already would stay where it was)
+            // a Files window that's already open would stay where it was
             way.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             try {
                 startActivity(way);
@@ -108,7 +113,7 @@ public class LauncherActivity extends Jet2Activity {
         return false;
     }
 
-    // An update (launch/launcher.cpp's Update, on SDL's thread): GitHub's answer of the latest release, or null
+    // Returns GitHub's answer about the latest release, or null
     public String fetch(String address) {
         try {
             HttpURLConnection from = open(address, 8000);
@@ -158,7 +163,7 @@ public class LauncherActivity extends Jet2Activity {
         runOnUiThread(() -> { if (bar != null) bar.setProgress((int) tenths); });
     }
 
-    // A file of the release, whole; size is GitHub's
+    // size is from GitHub
     private void copy(String address, long size, OutputStream out) throws IOException {
         HttpURLConnection from = open(address, 20000);
         long length = from.getContentLengthLong(), done = 0;
@@ -184,8 +189,8 @@ public class LauncherActivity extends Jet2Activity {
         }
     }
 
-    // The release's app, fetched into a session of the system's installer and handed to it: true once it has it all.
-    // The system then asks the player (not at all, after the first time), and the app ends as it is replaced.
+    // Downloads the release's app into the system's installer. Returns true once it has all of it. The system then
+    // asks the player (only the first time), and the app ends when it's replaced.
     public boolean update(String address, String tag, long size) {
         showNote(tag);
         boolean handed = install(size, out -> copy(address, size, out));
@@ -211,7 +216,7 @@ public class LauncherActivity extends Jet2Activity {
                     app.write(out);
                     session.fsync(out);
                 }
-                // what the installer says comes to the receiver below: it asks the player first, the first time
+                // gets the installer's answers. The first time, it asks the player.
                 registerReceiver(new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent said) {
@@ -244,8 +249,8 @@ public class LauncherActivity extends Jet2Activity {
         }
     }
 
-    // An app the launcher makes itself (UpdatePacked): what it writes to the pipe goes into the installer, and is
-    // installed if closeInstall says all of it was written
+    // For an app the launcher makes itself (UpdatePacked). What it writes to the pipe is installed if closeInstall
+    // says all of it was written.
     private CompletableFuture<Boolean> whole, installed;
 
     public int openInstall(long size) {
@@ -259,7 +264,7 @@ public class LauncherActivity extends Jet2Activity {
                         in.transferTo(out);
                         if (!whole.get()) throw new IOException("the app was not written whole");
                     });
-                    if (!handed) in.transferTo(OutputStream.nullOutputStream());   // (the writer would wait on a full pipe)
+                    if (!handed) in.transferTo(OutputStream.nullOutputStream());   // or the writer would wait on a full pipe
                     installed.complete(handed);
                 } catch (Exception e) {
                     installed.complete(false);

@@ -1,12 +1,5 @@
-/* JSRF Decompilation: JSRF/Stage/CMotionStageObjects.cpp
-Object 0x000B0A20 and on: the action CMotionStageObjects (vtable 0x001CD838). This
-file has the constructor and the destructor (0x000B0A20-0x000B1289); the
-methods (0x000B1290-0x000B2D3F) follow. Four of them are reached only through
-the member-function tables of Exec0Default and Exec1Default, indexed by the kind
-of the entry: 0x000B1770 (kinds 0 and 2) and 0x000B24D0 (kind 1) at 0x00215D48,
-and 0x000B2270 (kind 0), 0x00011C80 (kind 1, Nop1Arg) and 0x000B2B60 (kind 2) at
-0x00215D54. Each takes the index of the entry and switches on its state.
-*/
+/* CMotionStageObjects: a set of moving stage objects. Exec0Default and Exec1Default call member functions from tables
+indexed by the entry's kind (0 to 2), each taking the entry's index and switching on its state. */
 
 #include <string.h>
 #include "CMotionStageObjects.hpp"
@@ -15,9 +8,8 @@ and 0x000B2270 (kind 0), 0x00011C80 (kind 1, Nop1Arg) and 0x000B2B60 (kind 2) at
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Flags from the draw list (drawn, visible), as of the last 60 Hz frame. Draws set bit 0, the frame's last Exec1
+// moves it to bit 1 for the ticks between frames.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -26,9 +18,8 @@ static inline void SeenFrameEnd(int * flag) {
 	if (g_frame) *flag = (*flag & 1) ? 2 : 0;
 }
 
-// A motion played once at a tick's step holds at its last key until the frame after it is over (past the last key the
-// pose would turn back towards the first): what it is past the key is kept beside the object, the motion ends when
-// the frame would
+// For a motion played once at tick speed. HoldLast keeps it on the last key (past it the pose turns back towards the
+// first) and stores the excess, so the motion still ends on the same frame as at 60 Hz.
 static inline void PlayOnce(const void * object, float * frame, float step) {
 	if (g_step == 1.0f) {
 		*frame += step;
@@ -47,12 +38,8 @@ static inline void HoldLast(const void * object, float * frame, float last) {
 }
 
 // Address: 0x000B0A20
-// Status: matching
-// Makes an object for every placement from the record it selects: the model
-// and motions of its kind, a collision sphere (or a box when bit 21 of the
-// flags is set) and the collision file. With bit 3 of the action flags and a
-// record that IsNestedSetModel takes, the placement becomes a nested set of this
-// class instead. Without placements or memory the action deletes itself.
+// Makes an object per placement, with a collision sphere (or a box with flag bit 21). With action flag bit 3, records
+// that IsNestedSetModel accepts become a nested set. Deletes itself without placements or memory.
 CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {
@@ -196,16 +183,9 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 	}
 }
 
-// Folded into the identical body at 0x00011C80 (Nop1Arg)
 void CMotionStageObjects::Nop1Arg(unsigned unused) {
 }
 
-// Address: 0x000B2D00
-// Status: matching
-// CMotionStageObjects::`scalar_deleting_destructor', generated with the vtable.
-
-// Slots 4 to 6: folded into the identical bodies at 0x000AECC0, 0x000AEE80
-// (CSwingDoors_MAYBE) and 0x000AE660 (CClothStageObject)
 inline void CMotionStageObjects::Exec0Event() {
 	this->Exec0Default();
 }
@@ -221,7 +201,6 @@ inline void CMotionStageObjects::DrawListEvent(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: the folded body at 0x000B3DE0 (CActBase::callDrawDefault)
 inline void CMotionStageObjects::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -231,12 +210,8 @@ inline void CMotionStageObjects::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000B2D20
-// Status: matching
-// The switch order (3, 2, 1) follows the original; phase 2 stores the depth once
-// after its if/else (written in both arms, VC7 kept the entry number in ebx and
-// 1 in ebp instead of the original's stack slot and ebx).
-// Draw list: phase 1 draws every visible entry, phase 2 places them (and the
-// action takes the depth of the last), phase 3 draws the placed ones.
+// Phase 1 draws every visible entry, phase 2 places them and takes the last one's depth, phase 3 draws the placed
+// ones
 void CMotionStageObjects::DrawListDefault(unsigned phase) {
 	UINT i;
 	for (i = 0; i < this->count; i++) {
@@ -289,9 +264,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000B1130
-// Status: matching
-// Frees what every object of its own made: the colliders, the collision
-// object of the collision file, the blend motion and the collision handles.
+// Frees each object's colliders, collision object, blend motion and collision handles
 CMotionStageObjects::~CMotionStageObjects() {
 	if (this->objects != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -321,8 +294,7 @@ CMotionStageObjects::~CMotionStageObjects() {
 }
 
 // Address: 0x000B1290
-// Status: matching
-// Calls the first update function of every entry in use, selected by its kind.
+// Calls the first update function of every used entry, by kind
 void CMotionStageObjects::Exec0Default() {
 	TICK_EVERY(this);
 	for (UINT i = 0; i < this->count; i++) {
@@ -333,9 +305,7 @@ void CMotionStageObjects::Exec0Default() {
 }
 
 // Address: 0x000B12D0
-// Status: matching
-// Calls the second update function of every entry in use and clears the
-// three flags of the draw list.
+// Calls the second update function of every used entry, by kind, and clears the draw list's three flags
 void CMotionStageObjects::Exec1Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0) {
@@ -348,9 +318,7 @@ void CMotionStageObjects::Exec1Default() {
 }
 
 // Address: 0x000B1330
-// Status: matching
-// Draws an entry that is not the model of kind 1 with the arguments stored in
-// it; the others fade through DepthFade.
+// Draws an entry that isn't kind 1's model with its stored arguments. Others fade through DepthFade.
 void CMotionStageObjects::DrawEntry(UINT index) {
 	int kind = this->objects[index].kind;
 	if ((kind == 1 || (this->objects[index].visibility != 2 && this->objects[index].visibility != 3)) && this->objects[index].model != NULL) {
@@ -378,8 +346,7 @@ void CMotionStageObjects::DrawEntry(UINT index) {
 }
 
 // Address: 0x000B1440
-// Status: matching
-// As DrawEntry, always drawing with 0, 0.
+// DrawEntry with arguments 0, 0
 void CMotionStageObjects::DrawEntryAtFrameZero(UINT index) {
 	if ((this->objects[index].kind == 1 || (this->objects[index].visibility != 2 && this->objects[index].visibility != 3)) && this->objects[index].model != NULL) {
 		if (this->objects[index].kind != 1 && this->objects[index].visibility == 1) {
@@ -399,9 +366,7 @@ void CMotionStageObjects::DrawEntryAtFrameZero(UINT index) {
 }
 
 // Address: 0x000B1530
-// Status: matching
-// Places an entry: stores its matrix, and for kind 1 first poses the model
-// and takes the matrix of its first mesh; finds whether the model is in view.
+// Stores the entry's matrix and whether its model is in view. Kind 1 is posed first and uses its first mesh's matrix.
 void CMotionStageObjects::PlaceEntry(UINT index) {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->objects[index].position.x);
@@ -427,9 +392,8 @@ void CMotionStageObjects::PlaceEntry(UINT index) {
 }
 
 // Address: 0x000B1620
-// Status: matching
-// As PlaceEntry for an entry that is turned about the vertical axis: the
-// model is posed in its own frame and the matrix is turned back.
+// PlaceEntry for an entry turned about the vertical axis: poses the model in its own frame, then turns the matrix
+// back
 void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	float turned[16];
 	PushMatrix();
@@ -457,23 +421,16 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 }
 
 // Address: 0x000B1770
-// Status: matching
-// First update of the kinds 0 and 2, by the state of the entry (stateFlags bit
-// 30 is set after a contact, bit 31 of the record's flags stops the motion at
-// its end):
-//  0  sets the entry up (scale, positions, the collider follows the position,
-//     or the box the placement's matrix), then runs as state 1
-//  1  queues the collider and poses the collision file at the frame; goes to
-//     state 3 when the collision file has moving parts (flags bit 23)
-//  3  advances the motion by frameStep; at its end goes to 1, 4 (fades out) or,
-//     by the flags, 5, 6 or 7; the collision file is posed at the next frame
-//  5  waits until the collision file is at rest, then goes to 8
-//  6  holds; 7 holds turned about the vertical axis; 8 runs the motion back,
-//     and goes to 3 again when the collision file moves (unless flags bit 22)
-//  4  fades alpha by 4 and returns to state 0
-// Case 5 is written with the test inverted (`!(a && b > 0)`): that is what gives
-// the `ja`. Cases 1, 5, 6, 7 and 8 end with the call that registers the
-// collision object, which VC7 turns into a tail jump.
+// First update of kinds 0 and 2, by state. stateFlags bit 30 is set after a contact, record flags bit 31 stops the
+// motion at its end.
+//     0  sets up, then runs as 1
+//     1  queues the collider, to 3 if the collision file has moving parts (flags bit 23)
+//     3  advances the motion, at its end to 1, 4 or, by the flags, 5, 6 or 7
+//     4  fades alpha by 4 per step, then to 0
+//     5  waits until the collision file is at rest, then to 8
+//     6  holds
+//     7  holds, turned about the vertical axis
+//     8  runs the motion back, to 3 if the collision file moves (unless flags bit 22)
 void CMotionStageObjects::FirstUpdateByState(UINT index) {
 	float limit;
 	float next;
@@ -547,7 +504,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 				ScaleCoord(this->objects[index].placement.scale);
 				g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].activeMotion, this->objects[index].frame);
 				PopMatrix();
-				// who stands on it is known once a frame
+				// contacts from someone standing on it are known once a frame
 				if (g_frame && (this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->pointCnt > 0) {
 					this->objects[index].frame = 0.0f;
 					this->objects[index].state = 3;
@@ -594,7 +551,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 			g_collisionManager.addColliderSphereQuery(&this->objects[index].sphereQuery);
 		}
 		if (this->objects[index].data.collisionKey != -1) {
-			// the collision is posed a tick ahead of the picture: what it moves between two ticks is a tick's move
+			// pose the collision one tick ahead of the picture, so it moves things by one tick's motion
 			next = this->objects[index].frame + g_step;
 			limit = (float)this->objects[index].activeMotion->frames;
 			if (next >= limit) {
@@ -716,14 +673,9 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 }
 
 // Address: 0x000B2270
-// Status: matching
-// Second update of the kind 0, by the state of the entry. The first stage
-// contact (type 0) of the box or sphere query starts the reaction: from
-// states 1 and 8 (when it is not blocked by flags bit 22 or bit 23) a contact
-// with a normal longer than 0.01 sets state 3 and restarts the motion, takes
-// the effect and, with flags bit 19, turns the entry to face the contact;
-// state 3 holds while the contact lasts (bit 30 marks that it was seen); state 5
-// returns to 8 once the contact is gone.
+// Second update of kind 0. In states 1 and 8 (unless flags bit 22 or 23 is set) a stage contact with a normal over
+// 0.01 restarts the motion in state 3, which holds while the contact lasts. State 5 returns to 8 when it ends. Flags
+// bit 19 turns the entry to face the contact.
 void CMotionStageObjects::SecondUpdateKind0(UINT index) {
 	if (this->objects[index].data.flags & 0x800000) {
 		return;
@@ -801,15 +753,9 @@ void CMotionStageObjects::SecondUpdateKind0(UINT index) {
 }
 
 // Address: 0x000B24D0
-// Status: matching
-// First update of the kind 1 (the model blends two motions), by the state:
-// 0 sets the entry up and runs as 1; 1 waits for the collision file to move
-// and goes to 3; 3 plays both motions forward and ends in 8; 8 runs them back
-// to state 1; 4 fades out and returns to 0; 10 deletes the action. After the
-// switch the model is posed at the frames chosen (frame, frame2, zero where the
-// state did not set them) and the collision file at the blend motion, and the
-// collision object is registered. Animate and the handles of motionA
-// (made for the model 0xC45) follow the model's own matrix.
+// First update of kind 1, whose model blends two motions, by state: 0 sets up and runs as 1, 1 waits for the
+// collision file to move, 3 plays both motions, 8 runs them back to 1, 4 fades out and returns to 0, 10 deletes. Then
+// poses the model and the collision file.
 void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 	float frame = 0.0f;
 	float frame2 = 0.0f;
@@ -868,7 +814,7 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 			HoldLast(&this->objects[index], &this->objects[index].frame, (float)this->objects[index].motion->frames - 1.0f);
 		}
 		if (this->objects[index].data.collisionKey != -1) {
-			// the collision is posed a tick ahead of the picture
+			// pose the collision one tick ahead of the picture
 			frame = this->objects[index].frame + g_step;
 			if (frame > (float)this->objects[index].motion->frames - 1.0f) {
 				frame = (float)this->objects[index].motion->frames - 1.0f;
@@ -939,11 +885,8 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 }
 
 // Address: 0x000B2B60
-// Status: matching
-// Second update of the kind 2, by the state (1 and 8): the first stage contact
-// of the query (a normal longer than 0.01) starts the reaction. The motion is
-// picked by the side of the contact the axis (1, 0, 0) turned by the entry's
-// angle lies on (+0x2C and +0x34 of the contact), then state 3.
+// Second update of kind 2 (states 1 and 8): the first stage contact with a normal over 0.01 starts state 3. The
+// motion depends on which side of the entry's turned x axis the contact is.
 void CMotionStageObjects::SecondUpdateKind2(UINT index) {
 	D3DVECTOR axis;
 	axis.x = 1.0f;

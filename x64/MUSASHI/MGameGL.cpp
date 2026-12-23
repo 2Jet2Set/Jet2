@@ -1,8 +1,8 @@
-/* x64 versions of the functions of Jet2's MUSASHI/MGameGL.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/MGameGL.cpp */
 
 // Address: 0x0014DA30
-// The diagonal products of two 4x4 matrices in shader constant layout: row r of b times the scale of a, the
-// last row plus a's translation, written as columns. Returns the output.
+// Diagonal products of two 4x4 matrices in shader constant layout: row r of b times a's scale, the last row plus a's
+// translation, written as columns. Returns the output.
 float * __fastcall MultiplyForShader(float * a, float * b) {
 	float * out = g_shaderProduct;
 	for (int r = 0; r < 4; r++) {

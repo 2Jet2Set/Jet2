@@ -17,13 +17,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.libsdl.app.SDLActivity;
 
-// What the launcher's and the game's activities share. Each is SDL's, in a process of its own that ends with it, as
-// the two programs are on a computer. The app's folder of the shared storage (Android/data/org.jet2set.jet2/files) is
-// what the folder of the release is there: game, save, mods/music, hd, jsrf.ini, jsrf.log.
+// Shared by the launcher and the game, each with SDL in its own process. The app's folder in shared storage
+// (Android/data/org.jet2set.jet2/files) is the release's folder: game, save, mods/music, hd, jsrf.ini, jsrf.log.
 public abstract class Jet2Activity extends SDLActivity {
     static final String TAG = "Jet2";
 
     protected abstract String library();
+
+    // Whether the intent's JSRF_ extras become environment variables
+    protected boolean takesExtras() {
+        return true;
+    }
 
     @Override
     protected String[] getLibraries() {
@@ -37,10 +41,10 @@ public abstract class Jet2Activity extends SDLActivity {
         if (home == null) home = getFilesDir();
         try {
             Os.setenv("JET2_HOME", home.getPath(), true);
-            Os.setenv("JET2_APK", getPackageCodePath(), true);   // the game may be in it (host/posix/kernel.cpp, Packed)
-            // JSRF_... of the intent are the environment's, for tests (am start --es JSRF_START 1,10,0) and the launcher's start
+            Os.setenv("JET2_APK", getPackageCodePath(), true);   // the game may be inside it (host/posix/kernel.cpp, Packed)
+            // JSRF_ extras become environment variables, for tests (am start --es JSRF_START 1,10,0) and the launcher
             Bundle extras = getIntent().getExtras();
-            if (extras != null)
+            if (extras != null && takesExtras())
                 for (String name : extras.keySet())
                     if (name.startsWith("JSRF_")) Os.setenv(name, String.valueOf(extras.get(name)), true);
             unpackPictures(home);
@@ -52,7 +56,7 @@ public abstract class Jet2Activity extends SDLActivity {
         super.onCreate(state);
     }
 
-    // hd, the redrawn pictures and the launcher's font, out of the app and into its folder: once for each install
+    // Copies hd (redrawn pictures, the launcher's font) out of the app, once per install
     private void unpackPictures(File home) throws Exception {
         PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
         String stamp = Long.toString(info.lastUpdateTime);
@@ -72,6 +76,6 @@ public abstract class Jet2Activity extends SDLActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        Process.killProcess(Process.myPid());   // the program's statics do not serve a second run
+        Process.killProcess(Process.myPid());   // the program's statics don't work for a second run
     }
 }

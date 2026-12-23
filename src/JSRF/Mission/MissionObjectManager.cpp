@@ -1,8 +1,3 @@
-/* JSRF Decompilation: JSRF/Mission/MissionObjectManager.cpp
-Object 0x000C0470-0x000C0DFD: the action CMissionObjectManager (vtable
-0x001CDC18) with the free functions that sit among its methods.
-*/
-
 #include <string.h>
 #include "MissionObjectManager.hpp"
 #include "../Effect/CEffectList.hpp"
@@ -10,11 +5,10 @@ Object 0x000C0470-0x000C0DFD: the action CMissionObjectManager (vtable
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000C0470
-// Status: matching
 void CMissionObjectManager::Exec0Default() {
 	TICK_EVERY(this);
-	// The players' snapshot and the sounds asked for are the 60 Hz frame's. Between frames only the animation of the
-	// marker over a tag being sprayed moves (MissionPlayerState::tagFrame, half a frame a frame).
+	// The players' snapshot and the sounds are once a frame. Between frames only the marker over a tag being sprayed
+	// animates (MissionPlayerState::tagFrame, half a frame per frame).
 	if (!g_frame) {
 		if (g_missionPlayer != NULL) {
 			addModOrClamp(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step, 0);
@@ -26,7 +20,7 @@ void CMissionObjectManager::Exec0Default() {
 	}
 	if (g_missionPlayer != NULL) {
 		g_missionPlayer->UpdateFromPlayer();
-		// UpdateFromPlayer moved the marker's animation by a whole frame's step: leave it this tick's share
+		// UpdateFromPlayer advanced the marker by a whole frame, so cut that to this tick's share
 		if (g_step != 1.0f) {
 			addModOrClamp(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step - 0.5f, 0);
 		}
@@ -34,7 +28,6 @@ void CMissionObjectManager::Exec0Default() {
 }
 
 // Address: 0x000C0490
-// Status: matching
 void CMissionObjectManager::Exec1Default() {
 	if (!g_frame) {
 		return;
@@ -45,7 +38,6 @@ void CMissionObjectManager::Exec1Default() {
 }
 
 // Address: 0x000C04A0
-// Status: matching
 void CMissionObjectManager::DrawListDefault(unsigned phase) {
 	if (g_playerSnapshot != NULL) {
 		g_playerSnapshot->SetAngleFromDirection();
@@ -56,10 +48,8 @@ void CMissionObjectManager::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000C04D0
-// Status: matching
-// Makes the random generator-like object (g_missionGeometry) and the graph search
-// (g_graphSearch); a second call reports itself with a debug string (Shift-JIS:
-// the initialization is called twice, or the termination was not called).
+// Makes g_missionGeometry and g_graphSearch. A second call prints a debug string (Shift-JIS: initialized twice, or
+// not terminated).
 void CMissionObjectManager::InitSingletons() {
 	if (g_missionGeometry == NULL) {
 		g_missionGeometry = new CMissionGeometry;
@@ -76,7 +66,6 @@ void CMissionObjectManager::InitSingletons() {
 }
 
 // Address: 0x000C05A0
-// Status: matching
 void CMissionObjectManager::SetGraph(BoxGraph * graph) {
 	if (g_graphSearch != NULL) {
 		g_graphSearch->graph = graph;
@@ -84,7 +73,6 @@ void CMissionObjectManager::SetGraph(BoxGraph * graph) {
 }
 
 // Address: 0x000C05C0
-// Status: matching
 void CMissionObjectManager::ForcePlayerInRegion(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
@@ -93,7 +81,6 @@ void CMissionObjectManager::ForcePlayerInRegion(eACTID ActID) {
 }
 
 // Address: 0x000C05F0
-// Status: matching
 BOOL CMissionObjectManager::IsTagged_MAYBE(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x2000) == 0) {
@@ -103,7 +90,6 @@ BOOL CMissionObjectManager::IsTagged_MAYBE(eACTID ActID) {
 }
 
 // Address: 0x000C0620
-// Status: matching
 BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x20) == 0) {
@@ -113,7 +99,6 @@ BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
 }
 
 // Address: 0x000C0650
-// Status: matching
 void CMissionObjectManager::StopRoute_MAYBE(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
@@ -122,20 +107,17 @@ void CMissionObjectManager::StopRoute_MAYBE(eACTID ActID) {
 }
 
 // Address: 0x000C0670
-// Status: matching
 void CMissionObjectManager::GetCounts(int * outDefeated, int * outTotal) {
 	*outDefeated = this->defeatedCount;
 	*outTotal = this->totalCount;
 }
 
 // Address: 0x000C0690
-// Status: matching
 void CMissionObjectManager::AddToCount(int amount) {
 	this->defeatedCount += amount;
 }
 
 // Address: 0x000C06A0
-// Status: matching
 BOOL CMissionObjectManager::IsKnockedOver_MAYBE(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x10000) != 0) {
@@ -145,8 +127,7 @@ BOOL CMissionObjectManager::IsKnockedOver_MAYBE(eACTID ActID) {
 }
 
 // Address: 0x000C06D0
-// Status: matching
-// Whether the action has the flag 0x10000 (TRUE when there is no such action).
+// Whether the action has flag 0x10000. TRUE if it doesn't exist.
 BOOL CMissionObjectManager::IsKnockedOverOrGone_MAYBE(eACTID ActID) {
 	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
@@ -159,10 +140,8 @@ BOOL CMissionObjectManager::IsKnockedOverOrGone_MAYBE(eACTID ActID) {
 }
 
 // Address: 0x000C0700
-// Status: matching
-// Makes the singleton of the people file (g_playerSnapshot) if there is none and
-// an action with an unused ID among 0x12B2-0x13B2 that holds the kinds of
-// objects of the table; returns the ID.
+// Makes the people file's singleton (g_playerSnapshot) if needed, and an action with a free ID in 0x12B2-0x13B2 for
+// the kinds of objects in table. Returns its ID.
 int CMissionObjectManager::CreateEffectList(CActBase * lpParent, BYTE * table) {
 	if (g_playerSnapshot == NULL) {
 		g_playerSnapshot = new CPlayerSnapshot;
@@ -172,8 +151,6 @@ int CMissionObjectManager::CreateEffectList(CActBase * lpParent, BYTE * table) {
 	return ActID;
 }
 
-// Slots 10 and 11: folded into the identical bodies at 0x000AECC0 and
-// 0x000AEE80.
 void CMissionObjectManager::Exec0FreezeCam() {
 	this->Exec0Default();
 }
@@ -183,7 +160,6 @@ void CMissionObjectManager::Exec1FreezeCam() {
 }
 
 // Address: 0x000C07B0
-// Status: matching
 void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
@@ -205,7 +181,6 @@ void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) 
 }
 
 // Address: 0x000C0880
-// Status: matching
 void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;
@@ -216,7 +191,6 @@ void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) 
 }
 
 // Address: 0x000C08F0
-// Status: matching
 void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
@@ -234,7 +208,6 @@ void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord 
 }
 
 // Address: 0x000C0980
-// Status: matching
 void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;
@@ -250,7 +223,6 @@ void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record)
 }
 
 // Address: 0x000C0A20
-// Status: matching
 void CMissionObjectManager::SetCountFromRecord(CFlock * object, MissionRecord * record) {
 	object->memberCount = record->count;
 	if (object->memberCount <= 0) {
@@ -260,8 +232,6 @@ void CMissionObjectManager::SetCountFromRecord(CFlock * object, MissionRecord * 
 }
 
 // Address: 0x000C0AC0
-// Status: matching
-// Frees the singletons.
 void CMissionObjectManager::FreeSingletons() {
 	if (g_playerSnapshot != NULL) {
 		delete g_playerSnapshot;
@@ -282,11 +252,8 @@ void CMissionObjectManager::FreeSingletons() {
 }
 
 // Address: 0x000C0B30
-// Status: matching
-// Makes a mission object from a record (kinds 1 to 0x1B select how its
-// fields are set) and appends it to the list of its kind; the function of the
-// kind in g_missionSpawnFuncs finishes it. Returns the action ID, or -1 without a
-// function for the kind or without data.
+// Makes a mission object from a record (kinds 1 to 0x1B), appends it to its kind's list and finishes it with
+// g_missionSpawnFuncs. Returns the action ID, or -1 if the kind has no function or there is no data.
 int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord * record, BOOL flagged_MAYBE) {
 	if (g_missionSpawnFuncs[record->kind] == NULL) {
 		return -1;
@@ -374,14 +341,12 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 }
 
 // Address: 0x000C0A60
-// Status: matching
 void CMissionObjectManager::SetEmpty(CFlock * object, MissionRecord * record) {
 	object->memberCount = 0;
 	object->flags |= 0x2020;
 }
 
 // Address: 0x000C0A90
-// Status: matching
 CMissionObjectManager::CMissionObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 4);
@@ -389,12 +354,10 @@ CMissionObjectManager::CMissionObjectManager(CActBase * lpParent, eACTID ActID, 
 }
 
 // Address: 0x000C0D90
-// Status: matching
 CMissionObjectManager::~CMissionObjectManager() {
 	this->FreeSingletons();
 }
 
-// Slots 12 and 15: folded into the identical body at 0x000B3DE0.
 inline void CMissionObjectManager::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -402,10 +365,6 @@ inline void CMissionObjectManager::DrawListFreezeCam(unsigned phase) {
 inline void CMissionObjectManager::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
-
-// Address: 0x000C0DE0
-// Status: matching
-// CMissionObjectManager::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00257CE0
 GraphSearch * g_graphSearch = 0;

@@ -1,6 +1,3 @@
-/* JSRF Decompilation: CCountdown, object 0x0010E120-0x0010E8EF.
-The constructor uses EH handler 0x00189C88; the following clock constructor
-starts a new object at 0x0010E8F0. */
 #include "Countdown.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Files/Files.hpp"
@@ -9,9 +6,8 @@ starts a new object at 0x0010E8F0. */
 extern D3DVECTOR g_defaultPosition_MAYBE;
 
 // Address: 0x0010E120
-// Status: matching
-// Mode 0 loads all four countdown sprites and blocks the mission timer.
-// Modes 1 and 2 load a single word; other modes leave the resource slots untouched.
+// Mode 0 loads all four countdown sprites and blocks the mission timer. Modes 1 and 2 load one word. Other modes
+// leave the sprites unset.
 CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mode, UINT flags) : CActBase(lpParent, ActID, Flags) {
     this->flags = flags;
     this->mode = mode;
@@ -63,18 +59,12 @@ CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mo
 }
 
 // Address: 0x0010E2C0
-// Status: matching
 CCountdown::~CCountdown() {}
 
 // Address: 0x0010E2D0
-// Status: matching
-// State 0 falls through to the voice test even when a short mode selects state 2.
-// State 1 has its own copy of the showing logic of state 2;
-// VC7 merges their common tails. Testing flag bit 31 also keeps its shared zero
-// register, unlike a signed comparison of flags with zero.
-// The countdown steps on the 60 Hz frames alone (its count of frames must meet 240 while the sprites are still going, or
-// the mission's clock is never let go); the ticks between count how far past the frame they are, and the draw shows
-// the sprites that part of a step further on.
+// State 0 falls through to the voice test even when a short mode selects state 2. The countdown only steps on the 60
+// Hz frames: the counter must reach 240 while the sprites still run, or the mission timer stays blocked. The ticks
+// between only move the drawing.
 void CCountdown::Exec0Default() {
     TICK_EVERY(this);
     float * part = TickRest(this, 0);
@@ -191,10 +181,8 @@ void CCountdown::Exec0Default() {
 }
 
 // Address: 0x0010E750
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the sprites, each grown by its size while it
-// fades in.
-// The alphas and sizes are the frame's, taken the part of the next frame's step that the ticks since have covered.
+// Passes 0, 3, 5 and 8 draw the sprites, scaled by size while they fade in. Alpha and size are moved on by the ticks
+// since the last 60 Hz frame.
 void CCountdown::DrawListDefault(unsigned phase) {
     float alpha[4];
     float size[4];
@@ -254,12 +242,6 @@ void CCountdown::DrawListDefault(unsigned phase) {
     }
 }
 
-// The uncovered pause runs the default state (a body the linker folded).
 inline void CCountdown::Exec0UncoveredPause() {
     Exec0Default();
 }
-
-// Address: 0x0010E8D0
-// Status: matching
-// Symbol: ??_GCCountdown@@UAEPAXI@Z
-// Compiler-generated scalar deleting destructor.

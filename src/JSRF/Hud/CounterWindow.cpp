@@ -1,28 +1,13 @@
-/* JSRF Decompilation: JSRF/Hud/CounterWindow.cpp
-Object 0x000FFB90-0x001005ED: the action CCounterWindow (vtable 0x001D1CB0, 16
-slots; the exception handler 0x00189828 serves its constructor and destructor).
-
-The window is the counter of a mission manager window: the owner (an
-CMissionWindow found by id) answers GetPlayerWord(0xD, 0xE, 0xF) with three
-numbers that WriteDigits turns into glyph indices (digits0 and digits1 have
-four digits, digits2 eight). The glyphs are quads of
-the texture FileGet(eFILETYPE_SPRNORM, 0, 0, 0), slid in from the left by
-`slide` and faded by `alpha` (the first two numbers) and `alpha2` (the third).
-
-Data: 0x0021FEF0-0x0021FF6F (the x of the glyphs: 4 + 4 + 8 positions); the six
-floats at 0x0021FF70-0x0021FF87 are not read by this object's code.
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* A window with three numbers of the owner (GetPlayerWord 0xD, 0xE and 0xF), two of four digits and one of eight. It
+slides in from the left by slide and fades by alpha (the first two numbers) and alpha2 (the third). */
 
 #include "CounterWindow.hpp"
 #include "HudEdge.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
 
-// The x of the glyphs of the first number, of the second, and of the third
 // Address: 0x0021FEF0
+// Glyph x positions of the first, second and third number
 static GlyphPosition g_firstNumberGlyphs[4] = {
 	{ 51.0f, 79.0f }, { 67.0f, 79.0f }, { 83.0f, 79.0f }, { 99.0f, 79.0f },
 };
@@ -37,8 +22,6 @@ static GlyphPosition g_thirdNumberGlyphs[8] = {
 };
 
 // Address: 0x000FFB90
-// Status: matching
-// Makes the window for ownerId (the object that counts), of the row `row`.
 CCounterWindow::CCounterWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int row, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -69,7 +52,6 @@ CCounterWindow::CCounterWindow(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 }
 
 // Address: 0x000FFD10
-// Status: matching
 CCounterWindow::~CCounterWindow() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -78,10 +60,8 @@ CCounterWindow::~CCounterWindow() {
 }
 
 // Address: 0x000FFD70
-// Status: matching
-// Follows the numbers of the owner: new digits slide the window in again. The
-// states: 0 starts (falls into 2), 2 slides in (0.1 per frame), 1 fades in the
-// third number, 3 waits 0x78 frames, 4 slides in again, 5 fades out, 6 deletes.
+// A new number slides the window in again. States: 0 start, 2 slide in, 1 fade in the third number, 3 wait 120
+// frames, 4 slide in again, 5 fade out, 6 delete.
 void CCounterWindow::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -152,10 +132,7 @@ void CCounterWindow::Exec0Default() {
 }
 
 // Address: 0x000FFFD0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the numbers as glyph quads (the owner must show the
-// window: bit 0x100 of its word at 0x16AC) and the label; passes 2 and 7 sort
-// the action in front.
+// Draws the numbers and the label while the owner's partFlags has bit 8
 void CCounterWindow::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -282,13 +259,6 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 		}
 	}
 }
-
-// 0x001005D0 is the scalar deleting destructor (slot 0), generated here.
-
-// Address: 0x001005D0
-// Status: matching
-// CCounterWindow::`scalar_deleting_destructor', generated with the vtable.
-
 
 // Address: 0x0021FF70
 float g_unusedCounterPairs[6] = {

@@ -1,21 +1,18 @@
-"""Jet2 for Android: one app (arm64, Android 13 or newer, Vulkan 1.1) of the game and the launcher, made on a Mac.
+"""Builds the Android app: game and launcher in one APK (arm64, Android 13+, Vulkan 1.1). Runs on a Mac.
 
-  python3 tools/android.py                 dist/Jet2-vV-android.apk, for a release: it asks for the player's ISO
-  python3 tools/android.py --install       and onto the device adb has
+  python3 tools/android.py                 dist/Jet2-vV-android.apk
+  python3 tools/android.py --install       and install it with adb
 
-The same file is left as android.apk in the repository root, as it is in every desktop release (tools/package.py): the
-launcher's Make Android App puts the player's unpacked game in a copy of it (launch/apk.h), on any system, with nothing
-of the below.
+Also leaves android.apk in the repository root. Desktop releases include it for the launcher's Make Android App
+(launch/apk.h).
 
-It needs Google's SDK in ~/Library/Android/sdk (or ANDROID_HOME): an ndk, build-tools and a platform (sdkmanager
-"ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0"), and nothing else: the rest
-(a JDK, cmake, ninja, the headers) is tools/fetch.py's.
+Needs Google's SDK in ~/Library/Android/sdk or ANDROID_HOME, with sdkmanager's
+  "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0"
+Everything else comes from tools/fetch.py. The first run builds SDL3, DirectXShaderCompiler and libarchive in
+.local/android.
 
-The first time it fetches SDL3, DirectXShaderCompiler's source and libarchive and builds them in .local/android, the second with
-the Mac's own build of it (its llvm-tblgen runs in the cross build). build.py --target makes the game and
-the launcher, libraries here; android/ has the activities that load them, which are SDL's, and the manifest. No Gradle.
-The key that signs the app is .local/android/jet2.keystore, made the first time: Android updates an installed app only
-with one signed by the same key, so it is to be kept.
+The app is signed with .local/android/jet2.keystore, made on the first run. Keep it: Android only installs updates
+signed with the same key.
 """
 import argparse
 import os
@@ -48,7 +45,7 @@ def newest(folder):
 
 
 def libraries():
-    """SDL3, the HLSL compiler and libarchive for Android."""
+    """Builds SDL3, the HLSL compiler and libarchive."""
     sdl = ANDROID_WORK / 'sdl'
     if not sdl3.current(sdl):
         shutil.rmtree(sdl, ignore_errors=True)
@@ -68,12 +65,12 @@ def libraries():
 
 
 def classes(work, tools, platform):
-    """classes.dex of SDL's activity and the port's (android/java)."""
+    """Compiles SDL's and our Java code to classes.dex."""
     java = work / 'java'
     shutil.rmtree(java, ignore_errors=True)
     shutil.copytree(ANDROID_WORK / 'sdl/android-project/app/src/main/java', java)
     shutil.copytree(PORT / 'android/java', java, dirs_exist_ok=True)
-    # the game runs on SDL's thread, as it does on the first thread of a program: with a stack as large as one's
+    # give SDL's thread, which runs the game, a main-thread-sized stack
     activity = java / 'org/libsdl/app/SDLActivity.java'
     text = activity.read_text()
     old = 'new Thread(new SDLMain(), "SDLThread")'
@@ -107,7 +104,8 @@ def pack(hd):
         for lib in (built / 'libJet2.so', built / 'liblauncher.so', ANDROID_WORK / 'sdl-build/libSDL3.so', ANDROID_WORK / 'dxc-build/lib/libdxcompiler.so'):
             stripped = work / lib.name
             run(NDK / 'bin/llvm-strip', '--strip-unneeded', '-o', stripped, lib)
-            apk.write(stripped, f'lib/arm64-v8a/{lib.name}', zipfile.ZIP_STORED)   # (mapped from the package, at a page's start: -P 16)
+            apk.write(stripped, f'lib/arm64-v8a/{lib.name}', zipfile.ZIP_STORED)   # page-aligned (-P 16) and mapped
+																				   # straight from the APK
     key = ANDROID_WORK / 'jet2.keystore'
     if not key.exists():
         run('keytool', '-genkeypair', '-keystore', key, '-storepass', 'jet2jet2', '-alias', 'jet2', '-keyalg', 'RSA', '-keysize', '3072',

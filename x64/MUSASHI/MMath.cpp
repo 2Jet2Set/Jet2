@@ -1,8 +1,7 @@
-/* x64 versions of the functions of Jet2's MUSASHI/MMath.cpp written in x86 assembly. build.py puts each in place
-of Jet2's function of the same name, and what is before them here ahead of Jet2's first function. They do the same
-SSE operations (rsqrtss and rcpss give the Pentium III's estimates, piii.h; cvtss2si rounds by the MXCSR), and the x87 ones in double. */
+/* x64 versions of the assembly in Jet2's MUSASHI/MMath.cpp. build.py swaps each in for the function of the same name.
+SSE stays SSE, x87 becomes double. */
 #include <intrin.h>
-#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
+#include "piii.h"
 #include <math.h>
 
 static inline float Rsqrt(float x) { return _mm_cvtss_f32(PiiiRsqrtSS(_mm_set_ss(x))); }
@@ -12,7 +11,7 @@ static inline float Result(float x) { g_floatResults[0] = x; return x; }
 
 
 // Address: 0x0014C2B0
-// A linear congruential generator: steps the state forward and returns a value on [0, 2^15).
+// Linear congruential generator, returns [0, 2^15)
 unsigned int __cdecl Random() {
 	g_dwRandom = g_dwRandom * 0x55 + 0x7f;
 	return g_dwRandom & 0x7fff;
@@ -21,7 +20,7 @@ unsigned int __cdecl Random() {
 // Address: 0x0014C2D0
 float __cdecl FRandom() {
 	g_dwRandom = g_dwRandom * 0x55 + 0x7f;
-	*(unsigned int *)&g_floatResults[0] = g_dwRandom & 0xffff;   // the original's fild reads it from there
+	*(unsigned int *)&g_floatResults[0] = g_dwRandom & 0xffff;
 	return (float)(int)(g_dwRandom & 0xffff) * g_inv65536;
 }
 
@@ -138,7 +137,7 @@ void __fastcall vAddProd(D3DVECTOR * u, D3DVECTOR * v, float a) {
 	u->x += v->x * a; u->y += v->y * a; u->z += v->z * a;
 }
 
-// The x87's fistp rounds to the nearest, the even of two
+// fistp rounds half to even
 static inline int Fistp(double x) {
 	int r = (int)nearbyint(x);
 	*(int *)&g_floatResults[0] = r;
@@ -146,14 +145,14 @@ static inline int Fistp(double x) {
 }
 
 // Address: 0x0014C770
-// fpatan of x over sqrt(1 - x * x): the arcsine, in the 16-bit angle unit (the original's name says cosine)
+// Arcsine in 16-bit angle units, despite the name
 int __cdecl ACos(float x) {
 	double d = x;
 	return Fistp(atan2(d, sqrt(1.0 - d * d)) * g_radToU16Angle1);
 }
 
 // Address: 0x0014C7A0
-// fpatan of sqrt(1 - x * x) over x: the arccosine (the original's name says sine)
+// Arccosine, despite the name
 int __cdecl ASin(float x) {
 	double d = x;
 	return Fistp(atan2(sqrt(1.0 - d * d), d) * g_radToU16Angle2);
@@ -195,7 +194,7 @@ float __cdecl fmin(float x, float y) {
 }
 
 // Address: 0x0014C890
-// It subtracts x from y, scales the difference by z and adds x back afterwards.
+// (y - x) * z + x
 float __cdecl sub_scale_add(float x, float y, float z) {
 	return (float)(((double)y - x) * z + x);
 }
@@ -209,8 +208,8 @@ void __fastcall vSubScaleAdd(D3DVECTOR * out, D3DVECTOR * u, D3DVECTOR * v, floa
 }
 
 // Address: 0x0014C910
-// Fills the table with sin and cos of every 16th 16-bit angle (4096 entries of 8 bytes). Values
-// within 1.2e-7 of 0, 1 or -1 are snapped to exactly those.
+// Fills the table with sin and cos of every 16th 16-bit angle (4096 entries of 8 bytes). Snaps values within 1.2e-7
+// of 0, 1 or -1.
 int __cdecl InitializeSinCos() {
 	MGLSINCOS * table = (MGLSINCOS *)VirtualAlloc(0, 0x8000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	if (table != 0) {
@@ -260,7 +259,7 @@ float __fastcall DistanceSquaredXZ(D3DVECTOR * u, D3DVECTOR * v) {
 }
 
 // Address: 0x0014CBD0
-// Each channel of a moved toward b's by t (the difference of the masked channels, scaled and rounded).
+// Moves each channel of a toward b by t
 int __fastcall LerpColour(int a, int b, float t) {
 	int r = a & 0xff0000, g = a & 0xff00, bl = a & 0xff;
 	int dr = (b & 0xff0000) - r, dg = (b & 0xff00) - g, db = (b & 0xff) - bl;

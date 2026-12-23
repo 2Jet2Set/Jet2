@@ -1,13 +1,8 @@
-/* Port: the mission file mssnCCMM.bin as it is on the disc, and the loader that builds the game's own structures from it
-(see WideFiles.hpp for the idea).
+/* The mission file mssnCCMM.bin, and the loader that builds the game's structures from it (see WideFiles.hpp).
 
-The file is a MissionBin header of 0x220 bytes (lists of an offset and a count) and a body of lists of records. Every
-offset is from the start of the file. The old loader (resolveMissionBinPtrs) added the file's address to each slot in
-place; here the records that have a slot are built with real pointers (the MissionBin, the commands, the tag, enemy,
-path, challenge, death warp, talk character and effect records, ...), and the arrays of plain numbers, strings and the
-records without a slot stay in the file's block and are pointed into. The file is not changed.
-
-What WideLoadMission returns is a MissionBin; what was built for it is freed when the file's block is (WideOwn). */
+The file is a 0x220-byte header of lists (offset and count), then the lists' records. All offsets are from the
+start of the file. Records with offsets are built with real pointers. Plain arrays, strings and records stay in the
+file's block. */
 #ifndef WIDEMISSION_HPP
 #define WIDEMISSION_HPP
 
@@ -16,14 +11,14 @@ What WideLoadMission returns is a MissionBin; what was built for it is freed whe
 
 struct MissionBin;
 
-// An offset and a count: the header of every list
+// The header of every list
 struct MissionListDisc {
 	UINT offset;   // 0x00, from the start of the file, 0: none
 	UINT count;    // 0x04
 };
 static_assert(sizeof(MissionListDisc) == 8, "MissionListDisc");
 
-// The file's header: the first words, then the lists (offsets of their records, the counts) in this order
+// The file's header: a few words, then the lists
 struct MissionBinDisc {
 	UINT            stageId;                // 0x00
 	UINT            missionFlags[5];        // 0x04
@@ -84,14 +79,14 @@ static_assert(offsetof(MissionBinDisc, immediateCmds) == 0x174, "MissionBinDisc:
 static_assert(offsetof(MissionBinDisc, missionExits) == 0x194, "MissionBinDisc::missionExits");
 static_assert(offsetof(MissionBinDisc, totalTags) == 0x21C, "MissionBinDisc::totalTags");
 
-// A list of lists: the offset of the items, their count (the items are plain, except where the list says)
+// A list of lists. The items are plain unless noted.
 struct ListDisc {
 	UINT items;    // 0x00, offset, 0: none
 	UINT count;    // 0x04
 };
 static_assert(sizeof(ListDisc) == 8, "ListDisc");
 
-// A resource the mission loads (0x20 bytes); the conditions and the flags to write are arrays of flag words
+// A resource the mission loads (0x20 bytes). The conditions and writes are arrays of flag words.
 struct ResourceDisc {
 	UINT            resType;     // 0x00
 	UINT            resId;       // 0x04
@@ -102,9 +97,8 @@ struct ResourceDisc {
 static_assert(sizeof(ResourceDisc) == 0x20, "ResourceDisc");
 static_assert(offsetof(ResourceDisc, writes) == 0x10, "ResourceDisc::writes");
 
-// The tags: a list holds entries (0xC bytes); the data of an entry of kind 0 is a TagDisc (0xB8 bytes) whose offsets are
-// from the start of the file; for the other kinds (1 and 2, the game reads them as the first word of a stage object
-// spawn) the word is kept as the pointer the old loader made of it
+// An entry of a tag list (0xC bytes). For kind 0, data is the offset of a TagDisc (0xB8 bytes). For kinds 1 and 2 the
+// game reads it as the first word of a stage object spawn.
 struct TagEntryDisc {
 	int  kind;       // 0x00
 	UINT tagId;      // 0x04
@@ -127,9 +121,8 @@ static_assert(offsetof(TagDisc, marks) == 0x9C, "TagDisc::marks");
 static_assert(offsetof(TagDisc, points) == 0xAC, "TagDisc::points");
 static_assert(offsetof(TagDisc, matrix) == 0xB4, "TagDisc::matrix");
 
-// The enemies (mission objects): the kind, a record the game reads as a region (offset, unknown size), the count and the
-// offset of the data, an array of count records whose size depends on the kind. Kinds 10 and 0x10 have records with an
-// offset (to places of a route, to points of a path); the data of the other kinds is plain.
+// An enemy (mission object): its kind, a region and count data records, whose size depends on the kind. Only kinds 10
+// and 0x10 have offsets in their data.
 struct EnemyDisc {
 	int  kind;          // 0x00
 	int  testIndex;     // 0x04
@@ -153,7 +146,7 @@ struct EnemyData16Disc {    // kind 0x10: a member of a group walking a path
 };
 static_assert(sizeof(EnemyData16Disc) == 0x20, "EnemyData16Disc");
 
-// The graphs of the enemy paths: a graph is the count of its nodes, the offset of the nodes and the offset of a matrix
+// A graph of enemy paths: its nodes and a matrix
 struct EnemyPathDisc {
 	UINT count;         // 0x00
 	UINT nodes;         // 0x04, offset, 0: none
@@ -170,8 +163,7 @@ struct GraphNodeDisc {      // 0x2C bytes
 static_assert(sizeof(GraphNodeDisc) == 0x2C, "GraphNodeDisc");
 static_assert(offsetof(GraphNodeDisc, links) == 0x28, "GraphNodeDisc::links");
 
-// A pedestrian list is a table of effect records of 0x14 bytes that ends at a record of kind 0xFF; count says how many
-// there are. The record has the offset of its path (points, count in the record's byte 3)
+// A pedestrian's effect record (0x14 bytes). The table ends at kind 0xFF.
 struct EffectDisc {
 	BYTE kind;          // 0x00, 0xFF ends the table
 	BYTE variant;       // 0x01
@@ -183,7 +175,7 @@ struct EffectDisc {
 static_assert(sizeof(EffectDisc) == 0x14, "EffectDisc");
 static_assert(offsetof(EffectDisc, path) == 4, "EffectDisc::path");
 
-// A talk character (0x170 bytes): the placement and the bounds are plain, then the offset of its entries
+// A talk character (0x170 bytes): placement and bounds, then its entries
 struct TalkDisc {
 	BYTE pad_0x00[0x168];
 	UINT entries;       // 0x168, offset of entryCount TalkEntries (0x48 bytes each), 0: none
@@ -191,7 +183,7 @@ struct TalkDisc {
 };
 static_assert(sizeof(TalkDisc) == 0x170, "TalkDisc");
 
-// A challenge region is a list of steps (ChallengeDisc, 0x20 bytes): volumes to be in and volumes that fail it
+// A step of a challenge region (0x20 bytes): volumes to be in and volumes that fail it
 struct ChallengeDisc {
 	BYTE            pad_0x00[0x10];
 	MissionListDisc volumes;       // 0x10, count of 0x90-byte volumes; offset 0 when the count is 0
@@ -199,7 +191,7 @@ struct ChallengeDisc {
 };
 static_assert(sizeof(ChallengeDisc) == 0x20, "ChallengeDisc");
 
-// A path a computer player follows (0x10 bytes): the parts and a list of sections it blocks
+// A path a computer player follows (0x10 bytes): its parts and the sections it blocks
 struct PlayerPathDisc {
 	MissionListDisc parts;      // 0x00, PathPartDisc
 	MissionListDisc sections;   // 0x08, PathSectionDisc
@@ -242,7 +234,7 @@ struct PathSectionDisc {    // 8 bytes
 };
 static_assert(sizeof(PathSectionDisc) == 8, "PathSectionDisc");
 
-// A death warp (0x30 bytes): the offset of its sections (count of 0x30-byte sections)
+// A death warp (0x30 bytes) with count sections of 0x30 bytes
 struct DeathWarpDisc {
 	UINT  id;           // 0x00
 	UINT  sections;     // 0x04, offset, always relocated
@@ -255,8 +247,8 @@ struct DeathWarpDisc {
 };
 static_assert(sizeof(DeathWarpDisc) == 0x30, "DeathWarpDisc");
 
-// A command (0x54 bytes): the flags that must hold, the flags to write, the opcode and sixteen arguments. For the opcodes
-// 0xBE-0xC0, 0xE8-0xEA and 0xEF the first seven arguments are offsets of strings (0: none).
+// A command (0x54 bytes): the flags that must hold, the flags to write, the opcode and sixteen arguments. For opcodes
+// 0xBE-0xC0, 0xE8-0xEA and 0xEF the first seven are string offsets (0: none).
 struct CmdDisc {
 	MissionListDisc conditions;  // 0x00, offset of flag words, 0: none
 	MissionListDisc writes;      // 0x08
@@ -271,8 +263,7 @@ struct ExitDisc {           // 0x44 bytes
 };
 static_assert(sizeof(ExitDisc) == 0x44, "ExitDisc");
 
-// The mission bin the file's bytes make: every list of it points at records built here or into the file. The file's
-// block must stay loaded for as long as the result is used; what was built is freed with it.
+// Builds the MissionBin of a mission file's block. The block must stay loaded while it's used, and frees it.
 MissionBin * WideLoadMission(void * block);
 
 #endif

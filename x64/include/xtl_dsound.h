@@ -1,4 +1,4 @@
-// DirectSound as the Xbox has it, for the game's units: what they use of it, included by xtl.h (host/sound.cpp).
+// The parts of the Xbox's DirectSound the game uses. Included by xtl.h (host/sound.cpp).
 #pragma once
 
 typedef struct IDirectSound IDirectSound, * LPDIRECTSOUND;
@@ -24,7 +24,7 @@ typedef struct _DSBUFFERDESC {
 	DWORD dwInputMixBin;
 } DSBUFFERDESC;
 
-// what a sound's place and its listener's are
+// position of a sound and its listener
 typedef struct _DS3DBUFFER {
 	DWORD dwSize;
 	D3DVECTOR vPosition, vVelocity;
@@ -43,7 +43,7 @@ typedef struct _DS3DLISTENER {
 typedef const DS3DBUFFER * LPCDS3DBUFFER;
 typedef const DS3DLISTENER * LPCDS3DLISTENER;
 
-// what the room does to a sound (I3DL2)
+// I3DL2 reverb
 typedef struct _DSI3DL2BUFFER {
 	LONG lDirect, lDirectHF, lRoom, lRoomHF;
 	float flRoomRolloffFactor;
@@ -58,7 +58,7 @@ typedef struct _DSI3DL2LISTENER {
 	float flReverbDelay, flDiffusion, flDensity, flHFReference;
 } DSI3DL2LISTENER;
 
-// what a voice does to its own sound
+// voice LFO
 typedef struct _DSLFODESC {
 	DWORD dwLFO, dwDelay, dwDelta;
 	LONG lPitchModulation, lFilterCutOffRange, lAmplitudeModulation;
@@ -72,7 +72,7 @@ typedef const DSLFODESC * LPCDSLFODESC;
 typedef const DSENVELOPEDESC * LPCDSENVELOPEDESC;
 typedef const DSFILTERDESC * LPCDSFILTERDESC;
 
-// the program of the sound processor's effects
+// DSP effects program
 typedef struct _DSEFFECTMAP {
 	void * lpvCodeSegment; DWORD dwCodeSize;
 	void * lpvStateSegment; DWORD dwStateSize;
@@ -91,7 +91,7 @@ HRESULT DirectSoundCreate(GUID * device, IDirectSound ** sound, IUnknown * outer
 void DirectSoundDoWork();
 void DirectSoundUseFullHRTF();
 
-// `apply`: at once, or with the next CommitDeferredSettings
+// apply: now, or with the next CommitDeferredSettings
 ULONG IDirectSound_AddRef(IDirectSound * sound);
 ULONG IDirectSound_Release(IDirectSound * sound);
 HRESULT IDirectSound_GetCaps(IDirectSound * sound, DSCAPS * caps);

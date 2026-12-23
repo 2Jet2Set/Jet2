@@ -1,8 +1,3 @@
-/* JSRF Decompilation: JSRF/Effect/CScatterEffect_MAYBE.cpp
-Object 0x000C2010-0x000C23CF: the effect class CScatterEffectFx_MAYBE (vtable 0x001CDC60), which derives from CScatterEffect_MAYBE
-(ScatterEffect).
-*/
-
 #include "CScatterEffect_MAYBE.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 #include "../Core/TickRate.hpp"
@@ -11,13 +6,11 @@ float __cdecl fmin(float x, float y);
 float __cdecl fmax(float x, float y);
 
 // Address: 0x000C2010
-// Status: matching
 CScatterEffectFx_MAYBE::CScatterEffectFx_MAYBE(BYTE * record)
 	: CScatterEffect_MAYBE(record) {
 }
 
 // Address: 0x000C2030
-// Status: matching
 CScatterEffectFx_MAYBE::~CScatterEffectFx_MAYBE() {
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
@@ -26,9 +19,8 @@ CScatterEffectFx_MAYBE::~CScatterEffectFx_MAYBE() {
 }
 
 // Address: 0x000C20A0
-// Status: matching
 void CScatterEffectFx_MAYBE::TryStart() {
-	// once a frame: the test takes a random number
+	// once a frame, the test uses a random number
 	if (!g_frame) {
 		return;
 	}
@@ -40,8 +32,7 @@ void CScatterEffectFx_MAYBE::TryStart() {
 }
 
 // Address: 0x000C20D0
-// Status: matching
-// State 5: starts the animation, turns the direction by the angles and makes the effect.
+// Starts the animation and makes the effect
 void CScatterEffectFx_MAYBE::State5() {
 	this->frame = 0.0f;
 	this->state = 6;
@@ -63,8 +54,7 @@ void CScatterEffectFx_MAYBE::State5() {
 }
 
 // Address: 0x000C21B0
-// Status: matching
-// State 6: moves the object and keeps its effect with it.
+// Moves the object and its effect
 void CScatterEffectFx_MAYBE::State6() {
 	if (!(this->flags & 1)) {
 		this->state = 0;
@@ -97,9 +87,7 @@ void CScatterEffectFx_MAYBE::State6() {
 }
 
 // Address: 0x000C22C0
-// Status: matching
-// Whether the nearest player is close enough, in front of the object and
-// quick enough (a player standing within 12 always counts).
+// Whether the nearest player is moving and is within 12, or close and heading for the object
 BOOL CScatterEffectFx_MAYBE::IsTriggered() {
 	float strength = g_playerSnapshot->speeds[this->nearest];
 	if (strength == 0.0f) {
@@ -122,7 +110,3 @@ BOOL CScatterEffectFx_MAYBE::IsTriggered() {
 	this->nearestSide = toObject.y;
 	return TRUE;
 }
-
-// Address: 0x000C23B0
-// Status: matching
-// CScatterEffectFx_MAYBE::`scalar_deleting_destructor', generated with the vtable.

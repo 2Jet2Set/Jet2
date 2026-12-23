@@ -1,16 +1,5 @@
-/* JSRF Decompilation: JSRF/Effect/CEffectBody.cpp
-Object 0x000F0CF0-0x000F208F: the class CEffectBody (vtable 0x001CF02C, 0x1AC
-bytes), derived directly from the abstract CMissionComponent_MAYBE, with the sound
-callback that its factory 0x000F1FC0 stores in the owner and the factory. It
-poses two models (the second also with the animations in pairs), keeps four
-tags, effects on the probes, a sound point and the three sounds of the
-motion; the state machine that the factory makes with it (CEffectSequence,
-0xAC bytes, vtable 0x001CF040) is the next object (CEffectSequence).
-
-The motion of the owner (its speed at 0x5C, a float) is eased toward a
-target by 0x000F1480, which also starts, follows and stops the three sounds
-by the speed and by how far the player is.
-*/
+/* Body of a CFlock mission object: its models, four tags, collision probes, sound point and motion sounds.
+CEffectSequence is its state machine. */
 
 #include <string.h>
 #include "CEffectBody.hpp"
@@ -193,9 +182,8 @@ static TagData g_rightTag2 = {
 	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
 };
 
-// The spheres of the two kinds of probes: the first is behind the model, the
-// second in front of it
 // Address: 0x0021AF48
+// Probe spheres, one behind the model and one in front
 static ColliderSpherePart g_backProbePart[1] = {
 	{ { 0.0f, 20.0f, -75.0f, 25.0f }, { 0.0f, 0.0f, 0.0f }, 5, 13 }
 };
@@ -208,9 +196,8 @@ static ColliderSphere g_backProbe = { g_backProbePart, 1, { 0.0f, 20.0f, -75.0f,
 // Address: 0x0021AFA8
 static ColliderSphere g_frontProbe = { g_frontProbePart, 1, { 0.0f, 20.0f, 36.0f, 25.0f } };
 
-// The parts of the models (LoadMeshMatrix) that the effects and tags sit on,
-// and the places in the space of those parts
 // Address: 0x0021AFC0
+// Model parts (LoadMeshMatrix) that the effects and tags sit on, and their positions within those parts
 static int g_tagPartsModel2[4] = { 1, 1, 2, 2 };
 // Address: 0x0021AFD0
 static int g_tagParts[4] = { 8, 8, 21, 21 };
@@ -260,9 +247,7 @@ static D3DVECTOR g_lastSparkPlace[1] = {
 };
 
 // Address: 0x000F0CF0
-// Status: matching
-// The sound for an event of the owner (the callback that the factory stores
-// in it): the events 3 and 58 give the same sound, 3 on another bank.
+// Plays the sound for an owner event. Events 3 and 58 use the same sound from different banks.
 int __cdecl PlayEffectSequenceSound(int event, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(13);
 	int id;
@@ -303,16 +288,9 @@ int __cdecl PlayEffectSequenceSound(int event, D3DVECTOR * position) {
 }
 
 // Address: 0x000F0DE0
-// Status: matching
-// Quality: stand-in (the scales reached as tag[4]; the array name and the walking pointer are not what the original wrote)
-// VC7 walks the loop on the first address it forms: with a local for &tags[i] and the scales read through it, that is tags[], and
-// [esi] is compared directly (written as this->scales[i] in the call, it walks scales[] and loads the tag). The owner local puts the
-// owner in ecx and its flags in eax.
-// Slot 1: counts the tags that are not in use and asks the rest whether the
-// player is on them (UpdateTag gives the scales); each hit puts an effect
-// and stops the sounds. The owner is given up when four are not in use.
+// Updates the tags still in use. A hit makes an effect and stops the sounds. When all four are finished the owner is
+// done (flag 0x2000).
 void CEffectBody::LateUpdate_MAYBE() {
-	// the tags are asked once a frame
 	if (!g_frame) {
 		return;
 	}
@@ -361,10 +339,8 @@ void CEffectBody::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000F0F70
-// Status: matching
-// Slot 2: poses the models with the scales and the words (the second model,
-// or the third one when the owner is given up, with the animations 20 and
-// 21), then draws the tags and the sound point at the owner's place.
+// Draws the models with their tag paint. Once the owner is done, model3 replaces model2 and they use animations 20
+// and 21.
 void CEffectBody::Draw(unsigned phase) {
 	if (phase == 0) {
 		float scale = this->scales[0] + this->scales[0];
@@ -408,8 +384,7 @@ void CEffectBody::Draw(unsigned phase) {
 }
 
 // Address: 0x000F1170
-// Status: matching
-// Slot 3: as slot 2, but only poses.
+// As Draw, without the tag progress and sound point
 void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 	if (phase == 0) {
 		float scale = this->scales[0] + this->scales[0];
@@ -440,9 +415,7 @@ void CEffectBody::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000F12E0
-// Status: matching
-// Poses the two models with the first two animations and then with each
-// animation that is playing on top (the frames in pairs for the second).
+// Poses both models with their base animations, then adds every clip that's playing
 void CEffectBody::PoseModels() {
 	PoseTreeAtTime(this->model->meshes, this->pose, 0, this->animations->entries[0], this->baseFrame);
 	PoseTreeAtTime(this->model2->meshes, this->pose2, 0, this->animations->entries[1], this->baseFrame);
@@ -462,9 +435,7 @@ void CEffectBody::PoseModels() {
 }
 
 // Address: 0x000F13D0
-// Status: matching
-// Puts the probes on the parts of the model, queues them and poses the
-// collision of the object.
+// Places the probes on the model, queues them and moves the object's collision
 void CEffectBody::PlaceProbes() {
 	PushMatrix();
 	ColliderSphereQuery * query = &this->queries[0];
@@ -483,10 +454,8 @@ void CEffectBody::PlaceProbes() {
 }
 
 // Address: 0x000F1480
-// Status: matching
-// Eases the speed of the owner toward the target that goes with how far the
-// player is and starts, follows or stops the sounds of the motion (0x37 when
-// it moves, 0x38 when it has just started, 0x39 when the player is far).
+// Eases the owner's speed toward a target set by the player's distance, and runs the motion sounds: 0x37 moving, 0x38
+// just started, 0x39 player far away
 void CEffectBody::EaseSpeed() {
 	float limit;
 	float step;
@@ -512,7 +481,6 @@ void CEffectBody::EaseSpeed() {
 		}
 		step = 0.013888889f;
 	}
-	// the sounds are started, followed and stopped once a frame
 	if (g_frame) {
 		if (!distant) {
 			this->owner->StopSoundHandle(&this->handles[2]);
@@ -556,10 +524,8 @@ void CEffectBody::EaseSpeed() {
 }
 
 // Address: 0x000F16C0
-// Status: matching
-// The draw pass when the owner is given up: poses the first model with the
-// animation 20, finishes the effects of the tags and puts the effect 0x34 on
-// the four parts, then poses the collision with that animation.
+// Draws the done owner: poses the first model with animation 20, ends the tag effects, puts effect 0x34 on four parts
+// and poses the collision
 void CEffectBody::DrawWhenGivenUp() {
 	PushMatrix();
 	this->model->Animate(this->animations->entries[0x14], 0.0f);
@@ -599,7 +565,6 @@ void CEffectBody::DrawWhenGivenUp() {
 }
 
 // Address: 0x000F1820
-// Status: matching
 CEffectBody::CEffectBody(CFlock * owner) {
 	EffectBodyFile * file = (EffectBodyFile *)FileGet(eFILETYPE_ENEMY, 0xD, 0, 0);
 	memset(this->sparkEffects, 0, 3 * sizeof(int));
@@ -646,7 +611,6 @@ CEffectBody::CEffectBody(CFlock * owner) {
 }
 
 // Address: 0x000F1AE0
-// Status: matching
 CEffectBody::~CEffectBody() {
 	this->owner->StopSoundHandle(&this->handles[0]);
 	this->owner->StopSoundHandle(&this->handles[1]);
@@ -680,10 +644,8 @@ CEffectBody::~CEffectBody() {
 }
 
 // Address: 0x000F1C30
-// Status: matching
-// Slot 0: poses the models, puts the effects of the trail, of the sparks and
-// of the tags and queues the probes. When the owner is given up it only
-// draws the pass of 0x000F16C0.
+// Poses the models, makes the trail, spark and tag effects and queues the probes. A done owner only runs
+// DrawWhenGivenUp.
 void CEffectBody::Update() {
 	if (this->owner->flags & 0x2000) {
 		this->DrawWhenGivenUp();
@@ -757,7 +719,7 @@ void CEffectBody::Update() {
 			}
 		}
 	}
-	// the tags and the point are placed once a frame, as their registries run
+	// once a frame, like the registries
 	for (UINT i = 0; i < 4 && g_frame; i++) {
 		if (this->tags[i] != -1) {
 			this->model2->LoadMeshMatrix(g_tagPartsModel2[i]);
@@ -775,9 +737,7 @@ void CEffectBody::Update() {
 }
 
 // Address: 0x000F1FC0
-// Status: matching
-// Makes the object and its state machine for a mission object and ends the
-// owner its sound callback.
+// Makes the body and its state machine for a mission object and gives the owner its sound callback
 void __cdecl MakeEffectSequence(CFlock * owner) {
 	CEffectBody * object = new CEffectBody(owner);
 	CEffectSequence * machine = new CEffectSequence(owner);
@@ -789,7 +749,3 @@ void __cdecl MakeEffectSequence(CFlock * owner) {
 	owner->flockState_MAYBE = machine;
 	owner->callback = PlayEffectSequenceSound;
 }
-
-// Address: 0x000F2070
-// Status: matching
-// CEffectBody::`scalar_deleting_destructor', generated with the vtable.

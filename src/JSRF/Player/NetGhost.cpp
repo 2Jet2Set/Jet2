@@ -1,27 +1,14 @@
-/* Port: the other players of the online world (host/online.cpp), in this game's world.
+/* The other players of the online world (host/online.cpp), shown in this game.
 
-Everyone plays their own game. A player who is in the same place as this one is shown here by a stand-in player, the
-kind a cutscene makes for its characters (CPlayerHolder: a whole CPlayer no pad controls), put each tick where that
-player's game says they are, in the pose it says they are in. Nothing else of the other games is here: their cans,
-their rivals and their police are their own.
+Each game runs only its own player. Another player in the same place gets a stand-in (CPlayerHolder, as in
+cutscenes: a CPlayer that no pad controls), moved each tick to the position and pose their game sent.
+host/online.cpp predicts the position to the present. Cans, rivals and police aren't shared.
 
-Two players meet as the two of a versus game do. Each game's own player is the only one it moves: the stand-in of
-another gives the collisions the body a player gives them (CPlayer::SetupSphereQuery: its team and number, whether it
-is down, invincible or boosting, and its move of the frame), and this game's player is pushed out of it, bumped and
-knocked down by it with the code a versus game's player is (CPlayer::TakeStageContact and the handlers after it). The
-stand-in is of this player's team, so a ram costs no health. In an event its point is one a boost locks on to.
+Only this game's player is pushed, bumped or knocked down by a stand-in (CPlayer::TakeStageContact). Stand-ins are
+on the player's team, so a ram costs no health.
 
-The host shows each other player where they are now (host/online.cpp's Shown): where their game last said they were,
-gone on for as long as that took to come here, at the speed it said they went.
-
-NetGhostsTick runs once a tick before the actions (CActMan::IdleSub). No number another game sends is used to look anything up here: the pose is copied bone by bone into a pose of the
-stand-in's own, of its own size, and shown the way a cutscene shows its characters' (CPlayer::SetEventPose), so the
-worst a hostile game can do is a character in a pose no skater could hold.
-
-CPlayer asks NetGhostIs to leave a stand-in of
-this file alone (Exec0Default, Exec1Default, Exec1Event and the draw lists, PlayerHelpers.cpp): NetGhostMeet and
-NetGhostPose are its tick.
-*/
+NetGhostsTick runs once a tick before the actions (CActMan::IdleSub). A stand-in's CPlayer skips its own code and
+runs NetGhostMeet and NetGhostPose instead (PlayerHelpers.cpp). */
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
@@ -43,28 +30,28 @@ Motion * NewAnimation(Motion * anim, UINT frames);
 #include "../Hud/CTextRenderer.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-// What one game tells the others of its player (host/netwire.h's GhostState)
+// Must match GhostState in host/netwire.h
 struct NetGhostState {
-	int   place;       // chapter * 1000 + mission; -1: not in play
+	int   place;       // chapter * 1000 + mission, -1 when not in play
 	int   character;
 	float position[3];
 	int   angles[3];
-	float root[3];              // the pose: where the first bone is, and how each bone is turned (0x10000 a turn)
+	float root[3];              // pose: position of the first bone, rotation of each (0x10000 a turn)
 	int   bones;
 	short rotation[48][3];
-	float move[3];              // the body's move of a 60 Hz frame
-	int   contact;              // 0: no body to meet; else 1 + the body's kind (1 down, 2 invincible, 3 boosting)
-	float velocity[3];          // (the host's: how fast they go, in units a second)
-	int   leap;                 // (the host's: a count of the times they were put somewhere)
-	int   lap, section;         // in a race: the laps done and the gate of the track's path next,
-	float gate;                 // and how far that gate is
-	unsigned stamp;             // (the host's: when it was made)
-	BYTE  loops, sounds, sound[4];   // what they sound like: the loops, how many other sounds they made, and the last four
+	float move[3];              // the body's move per 60 Hz frame
+	int   contact;              // 0: no body, else 1 + its kind (1 down, 2 invincible, 3 boosting)
+	float velocity[3];          // set by the host: units a second
+	int   leap;                 // set by the host: counts teleports
+	int   lap, section;         // in a race: laps done and the next gate of the track
+	float gate;                 // distance to that gate
+	unsigned stamp;             // set by the host: when it was made
+	BYTE  loops, sounds, sound[4];   // loops playing, count of other sounds made, the last four
 };
 enum { GHOSTS = 28 };
 extern "C" int HostInStory(void);   // host/start.cpp
 extern "C" void HostNetGhostSend(const NetGhostState * mine);         // this game's player, each tick
-extern "C" int  HostNetGhostGet(int index, NetGhostState * theirs);   // another's, as of now; 0: nobody is that one
+extern "C" int  HostNetGhostGet(int index, NetGhostState * theirs);   // another player now, 0 if there is none
 
 extern void HostLog(const char * format, ...);
 extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
@@ -74,19 +61,19 @@ extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
 extern "C" void HostNetModelFreed(UINT id);
 struct Ghost {
 	CPlayerHolder * holder;
-	CPlayer *       player;      // the stand-in's, once the game has made it
-	CActBase *      input;       // its state, likewise
-	int             character;   // the id its files are loaded by: their character, or a variant with their model
-	int             changing;    // ticks the player has asked to be another character
-	int             waiting;     // ticks before another try at a slot, after none was free
-	Motion *        pose;        // the pose shown: one frame, as many bones as the stand-in's character has
+	CPlayer *       player;      // the stand-in, once the game has made it
+	CActBase *      input;       // its player state, once made
+	int             character;   // id its files are loaded by: their character, or a variant with their own model
+	int             changing;    // ticks since they asked for another character
+	int             waiting;     // ticks until the next try, when no slot was free
+	Motion *        pose;        // the pose shown: one frame with the bones of the stand-in's character
 	NetGhostState   state;
-	BOOL            plain;       // drawn as a plain model (NetGhostPlainModels), the character's files being read
-	Motion *        plainPose;   // the pose of the plain model, made once for its character
-	BOOL            tag;         // made with a tag on its back, for a Tagger's Tag (below)
-	BOOL            tagSet;      // the tag is as that game has it
-	float           tagSeen, tagOwed;   // what it had left a tick ago, and what this player sprayed off it and has yet to say
-	double          tagSent, tagQuiet;  // when that was last said, and when this player last sprayed it (the game's clock)
+	BOOL            plain;       // no slot free: drawn as a plain model (NetGhostPlainModels)
+	Motion *        plainPose;   // made once per character
+	BOOL            tag;         // has a tag on its back (Tagger's Tag)
+	BOOL            tagSet;      // the tag has been set up
+	float           tagSeen, tagOwed;   // stamina left last tick, and spray not yet reported
+	double          tagSent, tagQuiet;  // when it was last reported and last sprayed (game clock)
 };
 static Ghost s_ghosts[GHOSTS];
 static CPlayer * PlayerOfState(eACTID stateID) {
@@ -95,11 +82,11 @@ static CPlayer * PlayerOfState(eACTID stateID) {
 }
 
 extern "C" int HostNetGhostIsBot(int index);
-// The other player in this place who is nearest a point and within a distance of it (bots: of the bots alone), or -1
+// The nearest other player in this place within a distance of a point, or -1. bots: only bots.
 static int s_place = -1;
-static const float HIDDEN = 100000.0f;   // how far under where they stand a spectator is said to be
-BOOL NetRaceWatching();                                // Mission/NetRace.cpp: this player is a spectator of an event
-BOOL NetRaceWatchView(D3DVECTOR * at, int * angleY);   // and where the player they watch is
+static const float HIDDEN = 100000.0f;   // spectators are reported this far below their position
+BOOL NetRaceWatching();                                // Mission/NetRace.cpp: this player is spectating an event
+BOOL NetRaceWatchView(D3DVECTOR * at, int * angleY);   // where the player they watch is
 int NetGhostNear(const D3DVECTOR * at, float within, BOOL bots) {
 	int found = -1;
 	float least = within * within;
@@ -112,28 +99,27 @@ int NetGhostNear(const D3DVECTOR * at, float within, BOOL bots) {
 	return found;
 }
 
-// Where another player of this place is, as their game last said: for the pause screen's map (Menu/PauseMapItems.cpp).
-// FALSE: nobody is that one, or they are elsewhere
+// Another player's position in this place, for the pause screen's map. FALSE if they aren't here.
 BOOL NetGhostWhere(int index, D3DVECTOR * at) {
 	NetGhostState other;
 	if (!HostInStory() || s_place < 0 || index < 0 || index >= GHOSTS || !HostNetGhostGet(index, &other) || other.place != s_place) return FALSE;
-	if (other.position[1] < -HIDDEN / 2) return FALSE;   // (a spectator)
-	if (HostNetGhostIsBot(index)) return FALSE;           // (the map has the players, not the bots)
+	if (other.position[1] < -HIDDEN / 2) return FALSE;   // a spectator
+	if (HostNetGhostIsBot(index)) return FALSE;           // the map shows players, not bots
 	at->x = other.position[0], at->y = other.position[1], at->z = other.position[2];
 	return TRUE;
 }
 
-// Where another player of this place is shown, and which way they face: for a spectator's camera (Mission/NetRace.cpp)
+// Position and heading another player is shown at, for a spectator's camera
 BOOL NetGhostPlace(int index, D3DVECTOR * at, int * angleY) {
 	NetGhostState other;
 	if (index < 0 || index >= GHOSTS || s_place < 0 || !HostNetGhostGet(index, &other) || other.place != s_place) return FALSE;
 	at->x = other.position[0], at->y = other.position[1], at->z = other.position[2];
-	if (s_ghosts[index].player != NULL) *at = s_ghosts[index].player->position;   // (as it is drawn)
+	if (s_ghosts[index].player != NULL) *at = s_ghosts[index].player->position;   // as drawn
 	*angleY = other.angles[1];
 	return TRUE;
 }
 
-// The sounds this game's player made, for the others (Sound/PlayerSounds.cpp)
+// Sounds this game's player made, to send to the others (Sound/PlayerSounds.cpp)
 static BYTE s_sounds, s_sound[4];
 void NetGhostSound(const CPlayer * player, UINT sound) {
 	if (player != PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN)) return;
@@ -157,7 +143,7 @@ int NetGhostIndex(const CPlayer * player) {
 
 extern UINT g_sphereColliderPartIds[12];   // PlayerMethodsTwo.cpp
 
-// This game's player gave the collisions its body (CPlayer::SetupSphereQuery): what the others are told of it
+// This player's body in the collisions (CPlayer::SetupSphereQuery), to send to the others
 static CPlayer * s_bodyPlayer;
 static UINT      s_bodyFrame;
 static int       s_bodyKind;
@@ -171,9 +157,8 @@ void NetGhostBody(CPlayer * player, int kind) {
 	s_bodyMove = player->colliderSphere1->parts[0].offset;
 }
 
-// Whether another player's body does not lift this one (CPlayer::TakeStageContact). In a versus game a push is sideways
-// or up, never down, and only the upper of two gets the upward one. Here each game pushes its own player alone, out of
-// where the other was a moment ago: two of them one over the other were each lifted in turn, and climbed into the sky.
+// Whether another player's body doesn't lift this one. Each game pushes only its own player, so two on top of each
+// other would lift in turn and climb into the sky.
 BOOL NetGhostNoLift(const CPlayer * player) {
 	if (player->controllerIndex != 0) return FALSE;
 	for (int i = 0; i < GHOSTS; i++)
@@ -181,8 +166,7 @@ BOOL NetGhostNoLift(const CPlayer * player) {
 	return FALSE;
 }
 
-// This game's player rammed the other player of that controller number with a boost dash (CPlayer::TakeStageContact):
-// their game is told, where they go down
+// Tells another player they were rammed with a boost dash (CPlayer::TakeStageContact)
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 double HostGameSeconds();   // host/device.cpp
 void NetGhostRammed(int controller) {
@@ -193,15 +177,14 @@ void NetGhostRammed(int controller) {
 		if (HostGameSeconds() - told[i] < 1.0) return;
 		told[i] = HostGameSeconds();
 		HostNetItemAt(6, &g.player->position.x, i);
-		HostLog("this player rammed the player of stand-in %d", i);
+		HostLog("this player rammed ghost %d", i);
 		return;
 	}
 }
 
-BOOL NetRaceApart();   // Mission/NetRace.cpp: on a race's line and just after, when nobody meets another's body
+BOOL NetRaceApart();   // Mission/NetRace.cpp: no collisions between players at a race's start and just after
 
-// The stand-in's first half of a tick, in place of CPlayer::Exec0Default: its body among the collisions and, in an
-// event, its point among those a player locks on to, where it was last put. Out of an event nobody is locked on to
+// Replaces CPlayer::Exec0Default: adds the body to the collisions and, in an event, the lock-on point
 extern "C" int HostNetInEvent(void);   // host/online.cpp
 void NetGhostMeet(CPlayer * player) {
 	for (int i = 0; i < GHOSTS; i++) {
@@ -209,10 +192,10 @@ void NetGhostMeet(CPlayer * player) {
 		if (g.player != player) continue;
 		CPlayer * me = PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN);
 		RegisteredPoint * point = g_pointRegistry.FindPoint(player->ownLockOnPoint);
-		// (a bot has no body for a player to meet, in the world or in a race: it is not pushed, and pushes nobody)
+		// bots have no body
 		BOOL body = me != NULL && g.state.contact >= 1 && g.state.contact <= 4 && !NetRaceApart() && !HostNetGhostIsBot(i);
 		if (point != NULL) {
-			point->team = -1;   // of no team: a boost locks on to it, which it does not to a point of the player's own
+			point->team = -1;   // no team, since a boost only locks on to points of other teams
 			point->position = player->position;
 			point->position.y += 12.0f;
 			point->enabled = body && HostNetInEvent();
@@ -231,7 +214,7 @@ void NetGhostMeet(CPlayer * player) {
 		RotateZ(player->someAngleXY);
 		RotateY(player->someAngleXZ);
 		g_collisionManager.setupSphereCollider(player->colliderSphere1, player->colliderSphereTemplate);
-		// the move its own game gave, not the stand-in's between two ticks here
+		// the move their game sent, not the stand-in's move between ticks
 		for (UINT part = 0; part < player->colliderSphere1->partCnt; part++) {
 			player->colliderSphere1->parts[part].offset.x = g.state.move[0];
 			player->colliderSphere1->parts[part].offset.y = g.state.move[1];
@@ -243,7 +226,6 @@ void NetGhostMeet(CPlayer * player) {
 	}
 }
 
-// The pose another game sent, bone by bone, into a pose of this game's own of the character's size
 static void FillPose(Motion * pose, const NetGhostState & state) {
 	int bones = state.bones < (int)pose->bones ? state.bones : (int)pose->bones;
 	if (bones > 48) bones = 48;
@@ -261,16 +243,15 @@ static void FillPose(Motion * pose, const NetGhostState & state) {
 	}
 }
 
-// The pose of one who sent none (a bot that stands): the character's own dance, the one of a
-// player who has stood a long time (state 3, animation 0xDA), round and round at its 30 frames a second, each from its
-// own frame. FALSE if the character has none
+// A standing bot sends no pose, so loop the character's idle dance (animation 0xDA) at 30 frames a second. FALSE if
+// it has none.
 static BOOL DancePose(ProgressMesh * meshes, Motion * pose, Motion * dance, int i) {
 	if (dance == NULL || dance->frames < 2) return FALSE;
 	PoseTreeAtTime(meshes, pose, 0, dance, (float)fmod(GetTickCount() * 0.03 + i * 37.0, (double)(dance->frames - 1)));
 	return TRUE;
 }
 
-// The stand-in's tick, in place of CPlayer::Exec1Default
+// Replaces CPlayer::Exec1Default
 void NetGhostPose(CPlayer * player) {
 	for (int i = 0; i < GHOSTS; i++) {
 		Ghost & g = s_ghosts[i];
@@ -287,7 +268,7 @@ void NetGhostPose(CPlayer * player) {
 		player->speedForwards = 0.0f;
 		player->animationSpeed = 1.0f;
 		if (g.pose == NULL && player->pose != NULL) {
-			// the stand-in's own pose to start from: its bones' places and sizes stay as its character has them
+			// start from the stand-in's own pose to keep its bone sizes
 			g.pose = NewAnimation(player->pose, 1);
 			if (g.pose != NULL) PoseTreeAtTime(player->currentPlayerFiles[0]->meshes, g.pose, 0, player->pose, 0.0f);
 		}
@@ -307,24 +288,20 @@ void NetGhostPose(CPlayer * player) {
 	}
 }
 
-// The player's name over the stand-in, in their gang's colour, drawn from its draw list (CPlayer::DrawListDefault, pass 5) in the view of this
-// game's player's camera: the matrix on the stack is the camera's then, so a point above the stand-in's head is put in
-// the camera's space and projected to the 640x480 picture as the lens flare projects the sun (CLensFlare). The text is
-// handed to the text renderer, which draws it with the HUD over the scene. It is seen through walls, which is how a
-// player finds the others, and it fades out with the distance.
+// Draws a player's name above their head, with the camera's matrix set (CPlayer::DrawListDefault, pass 5). It's drawn
+// with the HUD, so it shows through walls, and fades out with distance.
 extern "C" int HostNetGhostName(int index, char * text, int size);   // host/online.cpp
 extern "C" int HostNetGhostIsBot(int index);
 extern "C" int HostNetGhostGang(int index);
 extern "C" int HostNetReputation(int index);
 extern "C" unsigned HostGangColour(int gang);
 extern "C" unsigned HostNetGhostColour(int index);   // the colour of their name: their own, or their gang's
-// A skater is about 17 units tall, and a jump moves the player's position itself (the pose's root stays at 0), so a
-// height above the position follows them into the air.
-static const float NAME_HEIGHT = 20.0f;                   // above the stand-in's feet: just over the head
-static const float NAME_NEAR = 350.0f, NAME_FAR = 700.0f;  // full to NAME_NEAR away, gone at NAME_FAR
+// Jumps move the position itself, so a height above it follows them into the air
+static const float NAME_HEIGHT = 20.0f;                   // above the feet, just over the head
+static const float NAME_NEAR = 350.0f, NAME_FAR = 700.0f;  // opaque up to NAME_NEAR away, gone at NAME_FAR
 static const float NAME_SCALE = 0.5f;
 
-extern "C" int HostNamesHidden(void);   // host/input.cpp: H
+extern "C" int HostNamesHidden(void);   // host/input.cpp, the H key
 extern "C" int HostNetGhostCash(int index);       // host/online.cpp
 static void Nameplate(int i, const D3DVECTOR & position) {
 	if (HostNamesHidden()) return;
@@ -339,23 +316,21 @@ static void Nameplate(int i, const D3DVECTOR & position) {
 	g_pMGameGLInterface->projectHomogeneous(screen, &view);
 	float x = screen[0] - TextStringWidth(NAME_SCALE, name) * 0.5f, y = screen[1] - 16.0f;
 	DWORD a = (DWORD)(alpha * 255.0f);
-	drawText(x + 1.0f, y + 1.0f, 1.1f, (a * 0xA0 / 255) << 24, NAME_SCALE, NAME_SCALE, name);   // its shadow
+	drawText(x + 1.0f, y + 1.0f, 1.1f, (a * 0xA0 / 255) << 24, NAME_SCALE, NAME_SCALE, name);   // shadow
 	drawText(x, y, 1.1f, a << 24 | HostNetGhostColour(i), NAME_SCALE, NAME_SCALE, name);
-	// their reputation over the name, the number alone, and their cash beside it (a bot has neither): in the world,
-	// not in an event, where the name is all
+	// outside events, their reputation and cash above the name (bots have neither)
 	if (HostNetInEvent()) return;
 	int reputation = HostNetReputation(i), cash = HostNetGhostCash(i);
 	if (reputation < 0) return;
 	char number[40];
-	if (cash >= 0) sprintf(number, "%d   $$%d", reputation, cash);   // ("$$": a dollar sign, '$' beginning a code of the game's text)
+	if (cash >= 0) sprintf(number, "%d   $$%d", reputation, cash);   // "$$" prints a dollar sign, a single '$' starts a text code
 	else sprintf(number, "%d", reputation);
 	x = screen[0] - TextStringWidth(NAME_SCALE, number) * 0.5f, y -= 13.0f;
 	drawText(x + 1.0f, y + 1.0f, 1.1f, (a * 0xA0 / 255) << 24, NAME_SCALE, NAME_SCALE, number);
 	drawText(x, y, 1.1f, a << 24 | 0xFFFFFF, NAME_SCALE, NAME_SCALE, number);
 }
 
-// Another player's name over their dot on the pause screen's map (Menu/PauseMapItems.cpp), which is at the origin
-// of the matrix that is set: in their gang's colour, as over their head
+// A player's name over their dot on the pause screen's map. The dot is at the origin of the current matrix.
 void NetGhostMapName(int i) {
 	char name[32];
 	if (!HostNetGhostName(i, name, sizeof name)) return;
@@ -368,11 +343,9 @@ void NetGhostMapName(int i) {
 	drawText(x, y, 1.1f, 0xFF000000 | HostNetGhostColour(i), NAME_SCALE, NAME_SCALE, name);
 }
 
-// How many players of the online world are in a stage, on the pause screen's map of the whole city (Menu/CPinPanel.cpp):
-// the number, on a disc inside the stage's own piece of the map. CITY_SPOTS has each piece's place for it on the 640x480
-// picture, where the map always is: the roomiest one clear of the piece's border, its name and the lines between the
-// stages, which are all further from it than the disc's CITY_DISC (9.5 at the least). The pieces are by the places they
-// are drawn from (netwire.h's CityPiece): the first 14, and the Garage's, the 23rd.
+// The number of online players in each stage on the pause screen's city map (Menu/CPinPanel.cpp). CITY_SPOTS has the
+// disc centres in 640x480, at least 9.5 from borders, names and lines. Pieces are numbered as in netwire.h's
+// CityPiece: the first 14, and the Garage as the 23rd.
 extern "C" int HostNetCityPlayers(int piece);   // host/online.cpp
 void FlatShapes();                              // Event/ActMan.cpp
 void FlatArc(float x, float y, float inner, float outer, float from, float to, D3DCOLOR colour);
@@ -392,7 +365,7 @@ void NetGhostCityCounts() {
 		sprintf(number, "%d", count);
 		FlatShapes();
 		DWORD depth = D3D__RenderState[D3DRS_ZWRITEENABLE];
-		g_pMGameGLInterface->SetDepthWriteEnable(FALSE);   // (the number, which is drawn after it, is over it)
+		g_pMGameGLInterface->SetDepthWriteEnable(FALSE);   // the number is drawn over it afterwards
 		FlatArc(spot[0], spot[1], 0.0f, CITY_DISC, 0.0f, 1.0f, 0xFF003038);
 		g_pMGameGLInterface->SetDepthWriteEnable(depth);
 		drawText(spot[0] - TextStringWidth(CITY_SCALE, number) * 0.5f, spot[1] - 6.0f, 1.1f, 0xFFFFFFFF, CITY_SCALE, CITY_SCALE, number);
@@ -409,11 +382,8 @@ void NetGhostNameplate(CPlayer * player) {
 		}
 }
 
-// The players shown as plain models: one, player or bot, for whom the game had no slot left. Each is the character's
-// models (the files NetGhostsTick has read) in the pose its game sent, put where it is, and no more: no collision, no
-// lock-on point, no hair or cloth. They are drawn from this game's own player's draw list (CPlayer::DrawListDefault,
-// pass 5, which is always there in play), in the view of its camera, the way CPlayer::DrawPlayer draws a player's body
-// and its three part models (the skates), without the fade by the camera's distance.
+// Draws the players that got no slot: just the character's body and three part models (the skates) in the pose their
+// game sent. Runs in this player's draw list, with its camera (CPlayer::DrawListDefault, pass 5).
 void NetGhostPlainModels(CPlayer * player) {
 	if (player != PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN) || g_lpActMan->m_CurrentDrawActID != player->cameraActID) return;
 	for (int i = 0; i < GHOSTS; i++) {
@@ -422,7 +392,7 @@ void NetGhostPlainModels(CPlayer * player) {
 		PlayerModel * body = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, 0);
 		if (body == NULL) continue;
 		if (g.plainPose == NULL) {
-			// a pose of the character's own size, from the animation the skating states start from
+			// a pose of the character's size, from the base skating animation
 			Motion * base = (Motion *)FileGet(eFILETYPE_PLAYER, g.character, 4, g_playerAnimEntries[0xD8].fileIndex);
 			if (base == NULL) base = (Motion *)FileGet(eFILETYPE_PLAYER, g.character, 4, g_playerAnimEntries[0xDA].fileIndex);
 			if (base == NULL) continue;
@@ -432,7 +402,7 @@ void NetGhostPlainModels(CPlayer * player) {
 		}
 		if (g.state.bones > 0 || !DancePose(body->meshes, g.plainPose, (Motion *)FileGet(eFILETYPE_PLAYER, g.character, 4, g_playerAnimEntries[0xDA].fileIndex), i))
 			FillPose(g.plainPose, g.state);
-		HostSkinOwner(i);   // their skin
+		HostSkinOwner(i);
 		PushMatrix();
 		SetTranslateTransformedCoord(g.state.position);
 		RotateX(g.state.angles[0]);
@@ -447,7 +417,7 @@ void NetGhostPlainModels(CPlayer * player) {
 			body->shaderValues[3] = 1.75f;
 			body->stage1AlphaOffset = player->regionValue;
 			body->Draw(g.plainPose, 0.0f);
-			static const UINT parts[3] = { 1, 5, 9 };   // (CPlayer::partModels)
+			static const UINT parts[3] = { 1, 5, 9 };   // as in CPlayer::partModels
 			for (int k = 0; k < 3; k++) {
 				PlayerModel * part = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, parts[k]);
 				if (part == NULL) continue;
@@ -470,37 +440,30 @@ void NetGhostPlainModels(CPlayer * player) {
 	}
 }
 
-// ---- a Tagger's Tag (host/netwire.h) ----
-// The players of one have a tag on their back, as the versus game's have: the stand-in of each who is in it with this
-// player is made with one (CPlayerSlots hands a slot's global to its player, who registers the tag, CPlayer::Init), of
-// another team than this player's, so that it is theirs to spray (CPlayer::UpdateSpray: a frame of paint for each frame
-// the can is held in the box behind the back). It is put on the back each tick while that player can be tagged; sprayed
-// full, the server is told, which counts it and says that the player is safe for a while: the tag is off until then, and
-// new after. The one tagged is told by their own count (Mission/NetRace.cpp).
+// Tagger's Tag (host/netwire.h). The stand-in of a player in it has a versus game's back tag of another team, which
+// this player sprays (CPlayer::UpdateSpray). A player sprayed full is safe for a while, then gets a new tag.
 extern "C" int  HostNetTagTarget(int ghost);   // host/online.cpp
 extern "C" void HostNetTagged(int ghost, float sprayed, float most);
 extern "C" int  HostNetTagLeft(int ghost);
 extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
 
-// The tag on a stand-in's back in a Tagger's Tag: the versus game's own, with as much paint to take as its character
-// has there. What this player sprays off it is told to the server twenty times a second, the first of it at once, and
-// what the server says is left (everyone's spray) is what it has here, never more. Off while it cannot be sprayed:
-// before the start, and once either is out.
+// Reports this player's spray 20 times a second. The stamina follows the server's count, which has everyone's spray.
+// The tag is off before the start and once either player is out.
 static void TagTick(int i, Ghost & g, int target) {
 	if (!g.tag || g.player == NULL) return;
 	UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
-	g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + slot), 0);   // (the slot's next player has none)
+	g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + slot), 0);   // the slot's next player has no tag
 	CSysTagManagerChild * tag = g.player->hasBackTag ? g_lpTagManager.FindTag(g.player->backTagId) : NULL;
 	if (tag == NULL) return;
 	if (!g.tagSet) {
 		g.tagSet = TRUE;
-		tag->team = 7;   // (not this player's, whose team the stand-in is of)
+		tag->team = 7;   // not this player's team, which the stand-in is on
 		g.tagSeen = tag->stamina;
 		g.tagOwed = 0.0f;
 		g.tagSent = g.tagQuiet = 0.0;
 	}
 	double now = HostGameSeconds();
-	float theirs = HostNetTagLeft(i) * tag->maxStamina / 1000.0f;   // (the server's)
+	float theirs = HostNetTagLeft(i) * tag->maxStamina / 1000.0f;   // the server's count
 	if (target != 1) {
 		if (g_lpTagManager.IsTagActive(g.player->backTagId)) g_lpTagManager.SetTagActive(g.player->backTagId, FALSE);
 		if (theirs > 0.0f && tag->stamina <= 0.0f) tag->frontTagState = (DWORD)-1, tag->rivalOwners = (DWORD)-1;
@@ -517,11 +480,11 @@ static void TagTick(int i, Ghost & g, int target) {
 	if (g.tagOwed > 0.0f && now - g.tagSent >= 0.05) {
 		HostNetTagged(i, g.tagOwed, tag->maxStamina);
 		static int said;
-		if (said++ % 4 == 0) HostLog("tag: this player sprayed %.0f frames off a back of %.0f, which has %.0f left", g.tagOwed, tag->maxStamina, tag->stamina);
+		if (said++ % 4 == 0) HostLog("tag: sprayed %.0f frames off a back of %.0f, %.0f left", g.tagOwed, tag->maxStamina, tag->stamina);
 		g.tagOwed = 0.0f;
 		g.tagSent = now;
 	}
-	// the server's count: never more than it says, and just what it says once this player's own spray has reached it
+	// take the server's count once our own spray has reached it, or if it is lower
 	if (tag->stamina > theirs || now - g.tagQuiet > 0.75) {
 		if (theirs > 0.0f && tag->stamina <= 0.0f) tag->frontTagState = (DWORD)-1, tag->rivalOwners = (DWORD)-1;
 		tag->stamina = theirs;
@@ -529,8 +492,8 @@ static void TagTick(int i, Ghost & g, int target) {
 	g.tagSeen = tag->stamina;
 }
 
-// Whether the stand-in is still the game's. The game makes its state from the slot's record on its next frame and
-// empties the slot; a mission that ends takes its players with it, and the next may make its own in their place.
+// Whether the stand-in still exists. The game makes its state from the slot's record on the next frame. A mission
+// that ends deletes its players, and the next may reuse the ids.
 static BOOL Alive(Ghost & g) {
 	UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
 	CActBase * state = g_lpActMan->GetAction(g.holder->stateID);
@@ -576,11 +539,10 @@ static void FreeVariants() {
 }
 
 static void Remove(Ghost & g) {
-	if (!Alive(g)) g.holder->stateID = eACTID_NOTINDEXED;   // nothing of the game's to delete
+	if (!Alive(g)) g.holder->stateID = eACTID_NOTINDEXED;   // nothing for the game to delete
 	else if (g.input == NULL) {
-		// Not yet taken: the slot still holds the record, which is freed below. Left there, the slot was never free
-		// again (until none was, and every player after was made and thrown away each tick), and the game took
-		// its freed record later for a player of its own.
+		// The slot still holds the record, which is freed below. Clear it, or the slot stays taken and the game later
+		// uses the freed record.
 		UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), 0);
 		g.holder->stateID = eACTID_NOTINDEXED;
@@ -595,9 +557,8 @@ static void Remove(Ghost & g) {
 	g.tagSent = g.tagQuiet = 0.0;
 }
 
-// A player that a test puts somewhere (a flow's "place", a racer that went nowhere) is not left in the air there: they
-// are put on the floor under the point, or where there is none under it on the nearest point of a rail. The stage is
-// asked one tick and has answered two ticks on (the game's own queries: CSysColiManager), and the player is moved then.
+// Puts a player moved by a test (a flow's "place", a racer that went nowhere) on the floor below, or on the nearest
+// rail. The stage query is answered two ticks later.
 #include "../Event/PlayerCamera.hpp"
 static struct Settle { CPlayer * who; D3DVECTOR at; int age; BOOL camera; CollisionQuery query; } s_settle[12];
 void NetSettle(CPlayer * player, const D3DVECTOR & at, BOOL camera) {
@@ -608,7 +569,7 @@ void NetSettle(CPlayer * player, const D3DVECTOR & at, BOOL camera) {
 	memset(to, 0, sizeof *to);
 	to->who = player, to->at = at, to->camera = camera;
 }
-// (as a tick begins, with the game's own queries: they are answered between its two halves, and read at its end)
+// Queues the stage queries as a tick begins. NetSettleTick reads them at its end.
 void NetSettleAsk() {
 	for (Settle & one : s_settle) {
 		if (one.who == NULL) continue;
@@ -666,9 +627,8 @@ extern "C" void HostPlayerSettle(void * player, const float * at) {
 	NetSettle((CPlayer *)player, to, TRUE);
 }
 
-// How far this player is from the gate of the race's track that is next (CPlayer::racePathMember's section): the
-// middle of the four corners the mission's file has for it (a section's own position is at the gate's foot, which may be
-// far under the floor). 0 out of a race
+// Distance to the race's next gate, 0 outside a race. Uses the middle of its corners, since the section's own
+// position may be far under the floor.
 static float GateDistance(CPlayer * me, CMission * running) {
 	if (me->racePathMember == NULL || running->layout == NULL || running->layout->racePathLists.count == 0) return 0.0f;
 	RacePathSource * source = (RacePathSource *)running->layout->racePathLists.offset.p;
@@ -688,15 +648,13 @@ void NetGhostsTick() {
 	memset(&mine, 0, sizeof mine);
 	mine.place = -1;
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
-	// (a story's game only: the title plays a demo behind its menu, and a joiner is put where the host says it is)
+	// only in a story, since the title plays a demo behind its menu
 	CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	CPlayer * me = mission && running && HostInStory() ? PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN) : NULL;
 	if (me) {
-		// The mission that is running, not the game's globals of it: a game that began by choosing a character
-		// (mission 97) keeps that number there whatever stage it went on to. A chapter's Garage is one place:
-		// mission 0, and 94, 95 and 97 for a game that began or came back there. Its last two digits are the
-		// mission: a stage entered from another has the chapter's digit above them (920 for mission 20 of chapter 9),
-		// which the game drops where it names the mission's file (FileManager's mssn%1d%1d%1d%1d).
+		// Use the running mission, not the globals: they keep 97 for a game that began by choosing a character. The
+		// last two digits are the mission (920 is mission 20, entered from another stage in chapter 9). A chapter's
+		// Garage is mission 0, or 94, 95 or 97 for a game that began or came back there.
 		DWORD number = running->idDigits34 % 100;
 		if (number == 94 || number == 95 || number == 97) number = 0;
 		mine.place = (int)(running->chapter * 1000 + number);
@@ -705,13 +663,12 @@ void NetGhostsTick() {
 		mine.position[1] = me->position.y;
 		mine.position[2] = me->position.z;
 		for (int a = 0; a < 3; a++) mine.angles[a] = (&me->angleX)[a];
-		if (me->racePathMember != NULL) {   // (how far they have come in a race, for the others' count of the places)
+		if (me->racePathMember != NULL) {   // progress in the race, for the others' ranking
 			mine.lap = me->racePathMember->lap < 0 ? 0 : me->racePathMember->lap;
 			mine.section = me->racePathMember->section < 0 ? 0 : me->racePathMember->section;
 			mine.gate = GateDistance(me, running);
 		}
-		// (a body put somewhere, as a new one is on its first frame, "moved" from nowhere: that is no move, and the
-		// server would take none of the state with it)
+		// a body that was just placed seems to have moved from nowhere, so don't send that
 		BOOL moved = fabsf(s_bodyMove.x) < 100.0f && fabsf(s_bodyMove.y) < 100.0f && fabsf(s_bodyMove.z) < 100.0f;
 		if (me == s_bodyPlayer && me->frameCounter - s_bodyFrame <= 1 && moved) {
 			mine.contact = 1 + s_bodyKind;
@@ -740,8 +697,7 @@ void NetGhostsTick() {
 			}
 		}
 	}
-	// (a spectator is in the event's place, to be told of it, and nowhere anyone sees: far under the stage. And the
-	// players nearest the one they watch are the ones shown whole)
+	// Spectators are sent far below the stage. The ghosts nearest the player they watch are the ones shown whole.
 	if (NetRaceWatching()) {
 		NetGhostState hidden = mine;
 		hidden.position[1] -= HIDDEN;
@@ -751,11 +707,10 @@ void NetGhostsTick() {
 		int angle;
 		if (NetRaceWatchView(&at, &angle)) mine.position[0] = at.x, mine.position[1] = at.y, mine.position[2] = at.z;
 	} else HostNetGhostSend(&mine);
-	static const char * heights = getenv("JSRF_TEST_HEIGHT");   // (a test: how high this player is, each second)
+	static const char * heights = getenv("JSRF_TEST_HEIGHT");   // for tests: logs this player's height
 	if (heights && me && me->frameCounter % 17 == 0 && g_tick60) HostLog("test: height %.1f", me->position.y);
 
-	// The players who may take a slot of the game's are taken nearest first, so that when slots are short it is the
-	// far ones who are drawn as plain models
+	// Nearest first, so the far players are the ones drawn as plain models when slots are short
 	s_place = me ? mine.place : -1;
 	int order[GHOSTS];
 	float distance[GHOSTS];
@@ -775,12 +730,12 @@ void NetGhostsTick() {
 		Ghost & g = s_ghosts[i];
 		NetGhostState theirs;
 		if (g.holder && !Alive(g)) Remove(g);
-		BOOL here = me && HostNetGhostGet(i, &theirs) && theirs.place == mine.place && theirs.position[1] > -HIDDEN / 2;   // (not a spectator)
+		BOOL here = me && HostNetGhostGet(i, &theirs) && theirs.place == mine.place && theirs.position[1] > -HIDDEN / 2;   // not a spectator
 		BOOL bot = here && HostNetGhostIsBot(i);
 		int want = here && !bot ? (int)HostNetModelId(i, theirs.character) : theirs.character;
-		// another character at most every few seconds: each change reads files and makes a player
+		// at most every few seconds, since each change reads files and makes a player
 		if (g.holder && here && !bot && g.character != want && (g.character & 0xFF) != (want & 0xFF) && ++g.changing < 600) want = g.character;
-		// (one who is in a Tagger's Tag with this player, or no more, is made again: with a tag on their back, or without)
+		// entering or leaving a Tagger's Tag remakes the stand-in with or without a tag
 		int target = here && !bot ? HostNetTagTarget(i) : 0;
 		if (g.holder && (!here || g.character != want || g.tag != (target != 0))) Remove(g);
 		if (g.plain && (!here || g.character != want)) ClearPlain(g);
@@ -793,7 +748,6 @@ void NetGhostsTick() {
 		if (!here) continue;
 		g.state = theirs;
 		if (!g.holder) {
-			// the character's files, read as a mission reads those of its own characters
 			if (!FileCheck(eFILETYPE_PLAYER, want)) {
 				if (!IsReadPending()) {
 					FileQueue(eFILETYPE_PLAYER, want);
@@ -801,10 +755,10 @@ void NetGhostsTick() {
 				}
 				continue;
 			}
-			// not before the roster says who they are, and so whether they are a bot
+			// wait for the roster, which says whether they are a bot
 			char name[32];
 			if (!HostNetGhostName(i, name, sizeof name)) continue;
-			if (g.waiting > 0) {   // no slot was free: a plain model, and another try a little later
+			if (g.waiting > 0) {   // no slot was free: draw a plain model and try again later
 				g.waiting--;
 				if (!g.plain) {
 					g.plain = TRUE;
@@ -829,7 +783,7 @@ void NetGhostsTick() {
 			ClearPlain(g);
 			g.tag = target != 0;
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + ((UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN)), g.tag);
-			HostLog("a player is shown here as character %d%s%s", want & 0xFF, want >> 16 ? " in their own model" : "", g.tag ? ", with a tag on their back" : "");
+			HostLog("showing a player as character %d%s%s", want & 0xFF, want >> 16 ? " in their own model" : "", g.tag ? ", with a tag on their back" : "");
 			if (want >> 16) HostScreen("model theirs character=%d", want & 0xFF);   // for flows
 		}
 		g.player = g.input ? PlayerOfState(g.holder->stateID) : NULL;

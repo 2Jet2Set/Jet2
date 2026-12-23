@@ -1,16 +1,14 @@
 // CompileFlags: /O2 /Gy
-/* CRI ADX middleware thread control (ADXM_*): adx_mwin.obj of the CRI ADX
-   library. Four worker threads (safe, vsync x2, middleware idle) plus the
-   lock level that raises the calling thread's priority. Written from the
-   disassembly with the SDK 1.13 ADXM_TPRM layout. */
+/* CRI ADX middleware threads (ADXM_*): four workers (safe, vsync x2, middleware idle) and the lock level that raises
+the calling thread's priority */
 #include <xtl.h>
 #include "fold_adx_mwin.h"
 #include "cri_ext.h"
 
 typedef struct { int prio_lock, prio_safe, prio_vsync, prio_main, prio_mwidle; } ADXM_TPRM;
 
-static CRITICAL_SECTION adxm_lock_section;   // (port)
-volatile unsigned int adxm_lock_owner;   // the thread holding the lock, for wxCrsForceUnlock (port)
+static CRITICAL_SECTION adxm_lock_section;
+volatile unsigned int adxm_lock_owner;   // the thread holding the lock, for wxCrsForceUnlock
 extern void HostLogLine(const char *line);   // host/log.cpp
 
 extern void SVM_CallErr1(const char *msg);
@@ -59,10 +57,8 @@ void adxm_lock(void);
 void adxm_unlock(void);
 
 // Address: 0x0013B0A0
-// Status: modified
-// Port: the lock is a critical section as well. On the Xbox's one core, raising the priority to prio_lock kept every
-// other thread of the game out; on several cores the vsync threads take it at the same time as the game's, the level
-// and the saved priority are shared, and a thread was left at 15 without the lock (wxCrsForceUnlock then spun).
+// Raising the priority to prio_lock only keeps other threads out on the Xbox's single core. On several cores the lock
+// also needs a critical section, or the vsync threads corrupt the shared level and saved priority.
 void adxm_lock(void)
 {
 	int prio;
@@ -78,10 +74,9 @@ void adxm_lock(void)
 }
 
 // Address: 0x0013B0E0
-// Status: modified
 void adxm_unlock(void)
 {
-	// an unlock by a thread that does not hold the lock would release another's: ignored, and said once
+	// ignore an unlock from a thread that doesn't hold the lock (it would release another thread's), log it once
 	static int said;
 	if (adxm_lock_owner != GetCurrentThreadId()) {
 		if (!said) {
@@ -99,7 +94,6 @@ void adxm_unlock(void)
 }
 
 // Address: 0x0013B110
-// Status: matching
 void adxm_goto_mwidle_border(void)
 {
 	Sint32 i;
@@ -118,7 +112,6 @@ void adxm_goto_mwidle_border(void)
 }
 
 // Address: 0x0013B180
-// Status: matching
 void __stdcall adxm_safe_proc(void)
 {
 	while (adxm_safe_loop == 0)
@@ -128,18 +121,14 @@ void __stdcall adxm_safe_proc(void)
 }
 
 // Address: 0x0013B1C0
-// Status: modified
-// Symbol: _AdxmVsyncProc@0
-// Port: the servers run in the lock's critical section. On the Xbox's one core this thread outranked the game's, and
-// the game's took prio_lock while it held the lock, so the two never ran at once: a stream was never torn down while
-// its decoder ran. On several cores they did, and ADXSJD_Destroy (ADXB_Destroy clears the decoder before the lock)
-// met ADXSJD_ExecServer reading the cleared decoder, a crash now and then in long play.
+// The servers run inside the lock. On the Xbox's single core they never overlapped the game's thread, on several
+// cores ADXSJD_ExecServer could read a decoder that ADXSJD_Destroy had just cleared, and crash.
 void __stdcall AdxmVsyncProc(void)
 {
 	while (adxm_vsync_loop == 0) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
-		EnterCriticalSection(&adxm_lock_section);   // (port: see AdxmVsyncProc)
+		EnterCriticalSection(&adxm_lock_section);   // see AdxmVsyncProc
 		SVM_ExecSvrVsync0();
 		LeaveCriticalSection(&adxm_lock_section);
 		ResumeThread(adxm_mwidle_thrdhn);
@@ -151,13 +140,12 @@ void __stdcall AdxmVsyncProc(void)
 }
 
 // Address: 0x0013B230
-// Status: modified (the servers in the lock's critical section, as AdxmVsyncProc's)
 void __stdcall AdxmVsyncProc2_MAYBE(void)
 {
 	while (adxm_vsync_loop2_MAYBE == 0) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
-		EnterCriticalSection(&adxm_lock_section);   // (port: see AdxmVsyncProc)
+		EnterCriticalSection(&adxm_lock_section);   // see AdxmVsyncProc
 		SVM_ExecSvrVsync1();
 		LeaveCriticalSection(&adxm_lock_section);
 		ResumeThread(adxm_mwidle_thrdhn);
@@ -169,7 +157,6 @@ void __stdcall AdxmVsyncProc2_MAYBE(void)
 }
 
 // Address: 0x0013B2A0
-// Status: matching
 void __stdcall adxm_mwidle_proc(void)
 {
 	while (adxm_mwidle_loop == 0) {
@@ -189,7 +176,6 @@ void __stdcall adxm_mwidle_proc(void)
 }
 
 // Address: 0x0013B330
-// Status: matching
 void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
 {
 	if (adxm_init_level == 0) {

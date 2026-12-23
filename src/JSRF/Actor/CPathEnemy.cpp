@@ -1,20 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/CPathEnemy.cpp
-Object 0x000C7240-0x000C941F: the class CPathEnemy (vtable 0x001CE1C8, 77 slots), an enemy of the mission that
-walks along the path and picks the player up: its constructor, destructor, Exec and draw functions and the states
-of slots 16 to 46. It derives from CActBase and from the path node CPathNode (vtable 0x001CE1B8) at offset
-0x44; its second vtable 0x001CE1C0 (slots 0x000C6090, 0x000C9EB0) is the node's, stored over 0x001CE1B8 by the
-constructor. The rest of the class is the next object (PathEnemyMotion): Airborne calls forward into it.
-
-Order. Constructor, destructor, Exec0Default, the other Exec and draw functions, the states in the order of the
-vtable (slots 36 and 38 each right behind the slot whose body it repeats), then the functions they call. The
-destructor and whatever calls nothing behind it come out first; the
-constructor waits for the node's constructor, which the compiler writes, and heads the rest with the scalar
-deleting destructor behind it; ten states wait for the functions at the end of the file, six of them only for
-the inline step along the direction; Exec0Default waits a pass more, for Bounce.
-
-Identical bodies the linker folds: slot 17 into CFlockMember's override 0x000D47F0 (CFlockMember),
-slots 27 and 38 into 0x000C7CD0, 32 and 36 into 0x000C7DB0. Slot 15 is folded into 0x000B3DE0 like the other classes.
-*/
+/* CPathEnemy: walks along its path and picks the player up. The rest of the class is in PathEnemyMotion.cpp. */
 
 #include <string.h>
 #include <math.h>
@@ -28,11 +12,10 @@ slots 27 and 38 into 0x000C7CD0, 32 and 36 into 0x000C7DB0. Slot 15 is folded in
 static void moveAhead(CPathEnemy * enemy);
 
 // Address: 0x002162D0
-// The vectors that the draw of Exec0Default transforms into 0x108, 0x114 and 0x120
+// Foot positions in model space, transformed into foot0 to foot2 (0x108, 0x114, 0x120)
 static D3DVECTOR g_footOffsets[3] = { { -3.0f, 0.0f, -8.0f }, { 3.0f, 0.0f, -8.0f }, { 0.0f, 0.0f, 8.0f } };
 
 // Address: 0x000C8680
-// Status: matching
 CPathEnemy::CPathEnemy(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x100);
@@ -62,7 +45,6 @@ CPathEnemy::CPathEnemy(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 }
 
 // Address: 0x000C7240
-// Status: matching
 CPathEnemy::~CPathEnemy() {
 	if (this->slot >= 0) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
@@ -84,13 +66,8 @@ CPathEnemy::~CPathEnemy() {
 	operator_delete_wrapper(this->blendPose);
 }
 
-// Address: 0x000C87B0
-// Status: matching
-// CPathEnemy::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000C9280
-// Status: matching
-// Runs every tick (the classes derived from it too): the states move by g_step and count on g_frame.
+// Runs every tick, also for derived classes
 void CPathEnemy::Exec0Default() {
 	TICK_EVERY(this);
 	this->distance = vDist(&this->position, &g_missionPlayer->playerPosition);
@@ -104,8 +81,7 @@ void CPathEnemy::Exec0Default() {
 	}
 	if (!(this->flags & 0x2000)) {
 		this->Bounce();
-		// the contacts of the last tick are read by now; the list is this tick's alone (the collider's results are
-		// made again every tick, and one that is not asked for again is not left to be read later)
+		// last tick's contacts have been read, and a query that isn't queued again must not keep them
 		this->bodyQuery.results = NULL;
 		PushMatrix();
 		SetTranslateTransformedCoord(&this->drawPosition.x);
@@ -143,7 +119,6 @@ void CPathEnemy::Exec0Default() {
 }
 
 // Address: 0x000C7330
-// Status: matching
 void CPathEnemy::Exec1Default() {
 	if (this->flags & 0x2000) {
 		return;
@@ -184,11 +159,6 @@ void CPathEnemy::Exec1Default() {
 }
 
 // Address: 0x000C74B0
-// Status: matching
-// Three-way if/else for the flag at 0x24 reproduces the original branches. The
-// call on the model is written in both branches of the 0x1000 test, with the model
-// in a local: VC7 then hoists its push 0 above the alpha store and loads the model
-// once before the test.
 void CPathEnemy::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -258,8 +228,6 @@ void CPathEnemy::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000C7720
-// Status: matching
-// The call on the model is written in both branches, as in DrawListDefault.
 void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	switch (phase) {
@@ -313,7 +281,6 @@ void CPathEnemy::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x000C7910
-// Status: matching
 void CPathEnemy::Reset() {
 	this->FaceTarget();
 	this->lastPosition = this->origin;
@@ -353,7 +320,6 @@ void CPathEnemy::Reset() {
 	this->light = g_lightStack.LightValue(&this->position, -1);
 }
 
-// Folded with CFlockMember's copy (0x000D47F0), which the linker keeps.
 void CPathEnemy::Start_MAYBE() {
 	if (!(this->flags & 0x100)) {
 		if (this->point != -1) {
@@ -374,7 +340,6 @@ void CPathEnemy::Start_MAYBE() {
 }
 
 // Address: 0x000C7A70
-// Status: matching
 void CPathEnemy::WaitForAnimEnd() {
 	if ((float)(this->animation->frames - 1) <= this->frame) {
 		this->state = 3;
@@ -384,7 +349,6 @@ void CPathEnemy::WaitForAnimEnd() {
 }
 
 // Address: 0x000C7AB0
-// Status: matching
 void CPathEnemy::FollowPath() {
 	this->WalkPath();
 	if (this->speed == 0.0f && this->fall == 0.0f) {
@@ -404,7 +368,6 @@ void CPathEnemy::FollowPath() {
 }
 
 // Address: 0x000C7B30
-// Status: matching
 void CPathEnemy::StartHop() {
 	this->AimAtWanderPoint();
 	this->animation_state = 2;
@@ -416,12 +379,6 @@ void CPathEnemy::StartHop() {
 }
 
 // Address: 0x000C87D0
-// Status: matching
-// The stores are in the order that gives the original's schedule: the speed store last. MarkGroundHit is in the next
-// object: defined in this one, VC7 would know it keeps ecx and drop the
-// reload of this before the call to TryPickUpPlayer.
-// 0x000C5B40 is called with the owner in ecx (a __thiscall member of
-// CFlock).
 void CPathEnemy::Airborne() {
 	this->owner->PlaySoundAt(this->soundHandle, &this->position);
 	this->MoveForward();
@@ -446,7 +403,6 @@ void CPathEnemy::Airborne() {
 }
 
 // Address: 0x000C7B90
-// Status: matching
 void CPathEnemy::AwaitLanding_MAYBE() {
 	if (this->flags & 0x80000000) {
 		this->state = 7;
@@ -455,7 +411,6 @@ void CPathEnemy::AwaitLanding_MAYBE() {
 }
 
 // Address: 0x000C7BB0
-// Status: matching
 void CPathEnemy::GetUp_MAYBE() {
 	this->drawPosition.y = this->fall * g_step + this->drawPosition.y;
 	if (!(this->flags & 0x10)) {
@@ -476,7 +431,6 @@ void CPathEnemy::GetUp_MAYBE() {
 }
 
 // Address: 0x000C7C70
-// Status: matching
 void CPathEnemy::ReturnToPath_MAYBE() {
 	float distance = this->WalkPath();
 	if (distance <= this->walker->params->followDistance_MAYBE || (g_frame && this->counter++ > 600)) {
@@ -487,7 +441,6 @@ void CPathEnemy::ReturnToPath_MAYBE() {
 }
 
 // Address: 0x000C8870
-// Status: matching
 void CPathEnemy::FlyForwardSoft_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2) {
@@ -499,7 +452,6 @@ void CPathEnemy::FlyForwardSoft_MAYBE() {
 }
 
 // Address: 0x000C88E0
-// Status: matching
 void CPathEnemy::FlyForwardHard_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2 && !(this->flags & 0x80)) {
@@ -515,7 +467,6 @@ void CPathEnemy::FlyForwardHard_MAYBE() {
 }
 
 // Address: 0x000C7CD0
-// Status: matching
 void CPathEnemy::LandForward_MAYBE() {
 	if (this->animationPhase == 2) {
 		this->state = 0xC;
@@ -523,7 +474,7 @@ void CPathEnemy::LandForward_MAYBE() {
 	}
 }
 
-// Slot 38: the body of slot 27, written behind it; the linker keeps one copy.
+// Same as slot 27
 inline void CPathEnemy::LandLeft_MAYBE() {
 	if (this->animationPhase == 2) {
 		this->state = 0xC;
@@ -532,7 +483,6 @@ inline void CPathEnemy::LandLeft_MAYBE() {
 }
 
 // Address: 0x000C7CF0
-// Status: matching
 void CPathEnemy::PauseForward_MAYBE() {
 	if (g_frame && ++this->counter > this->walker->params->stateFrames) {
 		UINT flags = this->flags | 0x1000000;
@@ -544,7 +494,6 @@ void CPathEnemy::PauseForward_MAYBE() {
 }
 
 // Address: 0x000C7D40
-// Status: matching
 void CPathEnemy::RecoverForward_MAYBE() {
 	this->drawPosition.y = this->fall * g_step + this->drawPosition.y;
 	if (this->animation_state != 0xB) {
@@ -561,7 +510,6 @@ void CPathEnemy::RecoverForward_MAYBE() {
 }
 
 // Address: 0x000C8980
-// Status: matching
 void CPathEnemy::FlyBackwardSoft_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2) {
@@ -573,7 +521,6 @@ void CPathEnemy::FlyBackwardSoft_MAYBE() {
 }
 
 // Address: 0x000C89F0
-// Status: matching
 void CPathEnemy::FlyBackwardHard_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2 && !(this->flags & 0x80)) {
@@ -589,7 +536,6 @@ void CPathEnemy::FlyBackwardHard_MAYBE() {
 }
 
 // Address: 0x000C7DB0
-// Status: matching
 void CPathEnemy::LandBackward_MAYBE() {
 	if (this->animationPhase == 2) {
 		this->state = 0x11;
@@ -597,7 +543,7 @@ void CPathEnemy::LandBackward_MAYBE() {
 	}
 }
 
-// Slot 36: the body of slot 32, written behind it; the linker keeps one copy.
+// Same as slot 32
 inline void CPathEnemy::LandRight_MAYBE() {
 	if (this->animationPhase == 2) {
 		this->state = 0x11;
@@ -606,7 +552,6 @@ inline void CPathEnemy::LandRight_MAYBE() {
 }
 
 // Address: 0x000C7DD0
-// Status: matching
 void CPathEnemy::PauseBackward_MAYBE() {
 	if (g_frame && ++this->counter > this->walker->params->stateFrames) {
 		UINT flags = this->flags | 0x1000000;
@@ -618,7 +563,6 @@ void CPathEnemy::PauseBackward_MAYBE() {
 }
 
 // Address: 0x000C7E20
-// Status: matching
 void CPathEnemy::RecoverBackward_MAYBE() {
 	this->drawPosition.y = this->fall * g_step + this->drawPosition.y;
 	if (this->animation_state != 0xF) {
@@ -635,7 +579,6 @@ void CPathEnemy::RecoverBackward_MAYBE() {
 }
 
 // Address: 0x000C8A90
-// Status: matching
 void CPathEnemy::FlyRight_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2 && !(this->flags & 0x80)) {
@@ -651,7 +594,6 @@ void CPathEnemy::FlyRight_MAYBE() {
 }
 
 // Address: 0x000C8B30
-// Status: matching
 void CPathEnemy::FlyLeft_MAYBE() {
 	moveAhead(this);
 	if (this->animationPhase == 2 && !(this->flags & 0x80)) {
@@ -667,15 +609,14 @@ void CPathEnemy::FlyLeft_MAYBE() {
 }
 
 // Address: 0x000C7E90
-// Status: matching
 void CPathEnemy::Held_MAYBE() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
-	// follows the skater every tick
+	// follow the player every tick
 	if (player != NULL) {
 		this->drawPosition = player->holdPositions[this->slot];
 	}
 	if (this->animation_state == 0x14) {
-		// the share of the way to the hold that is left after a frame, compounded over its ticks
+		// the share of the way left after a frame, compounded over its ticks
 		float weight = this->blendWeight;
 		if (g_step != 1.0f && weight > 0.0f) {
 			weight = (float)pow(weight, g_step);
@@ -686,7 +627,7 @@ void CPathEnemy::Held_MAYBE() {
 		this->drawPosition.z = this->position.z * weight + s * this->drawPosition.z;
 		return;
 	}
-	// the player's move is a frame's (sampled on the 60 Hz frames): a tick adds its share
+	// moveLength is per frame
 	this->alarm_MAYBE = g_missionPlayer->moveLength * g_step + this->alarm_MAYBE;
 	int turn = TickWhole(TickRest(this, 3), 0x38E);
 	if (g_missionPlayer->moveLength > 0.0f) {
@@ -736,7 +677,6 @@ void CPathEnemy::Held_MAYBE() {
 }
 
 // Address: 0x000C8140
-// Status: matching
 void CPathEnemy::DropForward_MAYBE() {
 	int s = this->animation_state;
 	this->drawPosition.y = this->fall * g_step + this->drawPosition.y;
@@ -756,7 +696,6 @@ void CPathEnemy::DropForward_MAYBE() {
 }
 
 // Address: 0x000C81C0
-// Status: matching
 void CPathEnemy::DropBackward_MAYBE() {
 	int s = this->animation_state;
 	this->drawPosition.y = this->fall * g_step + this->drawPosition.y;
@@ -776,7 +715,6 @@ void CPathEnemy::DropBackward_MAYBE() {
 }
 
 // Address: 0x000C8240
-// Status: matching
 void CPathEnemy::Tagged_MAYBE() {
 	if (this->animation_state == 0x19) {
 		this->state = 0x1D;
@@ -800,7 +738,6 @@ void CPathEnemy::Tagged_MAYBE() {
 }
 
 // Address: 0x000C8BD0
-// Status: matching
 void CPathEnemy::Escape_MAYBE() {
 	this->AdvanceDrawPosition();
 	this->state = 0x1C;
@@ -812,7 +749,6 @@ void CPathEnemy::Escape_MAYBE() {
 }
 
 // Address: 0x000C8C10
-// Status: matching
 void CPathEnemy::FallAway_MAYBE() {
 	this->AdvanceDrawPosition();
 	if (!(this->flags & 0x80) || this->fallStartY - this->position.y > 200.0f) {
@@ -844,9 +780,6 @@ void CPathEnemy::FallAway_MAYBE() {
 }
 
 // Address: 0x000C8300
-// Status: matching
-// The fade is set in both arms of the step test; one store after the test
-// shifts the registers of the vtable load and of SetDeleteChild's argument.
 void CPathEnemy::Vanish_MAYBE() {
 	if (this->fadeTime > 0.0f) {
 		this->fadeTime -= 1.0f / 180.0f * g_step;
@@ -872,7 +805,6 @@ void CPathEnemy::Vanish_MAYBE() {
 }
 
 // Address: 0x000C8D30
-// Status: matching
 void CPathEnemy::Bounce() {
 	float * bounced = TickRest(this, 4);
 	if (g_frame) {
@@ -889,7 +821,7 @@ void CPathEnemy::Bounce() {
 	}
 	return;
 found:
-	// thrown once a 60 Hz frame of the contact, on whichever of its ticks finds it
+	// bounce once per frame of contact
 	if (*bounced != 0.0f) {
 		return;
 	}
@@ -941,7 +873,6 @@ found:
 }
 
 // Address: 0x000C8F30
-// Status: matching
 void CPathEnemy::HandleContacts() {
 	float speed = 0.0f;
 	BOOL bounce = FALSE;
@@ -1026,7 +957,6 @@ void CPathEnemy::HandleContacts() {
 }
 
 // Address: 0x000C83A0
-// Status: matching
 void CPathEnemy::BounceForward() {
 	if (this->speed < 25.0f / 18.0f) {
 		this->fall = 0.46296296f;
@@ -1042,7 +972,6 @@ void CPathEnemy::BounceForward() {
 }
 
 // Address: 0x000C8400
-// Status: matching
 void CPathEnemy::BounceBackward() {
 	if (this->speed < 25.0f / 18.0f) {
 		this->fall = 0.46296296f;
@@ -1057,13 +986,11 @@ void CPathEnemy::BounceBackward() {
 	}
 }
 
-// Inline: folded into 0x000B3DE0
 inline void CPathEnemy::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000C8460
-// Status: matching
 void CPathEnemy::BounceRight() {
 	this->animation_state = 0x10;
 	this->state = 0x13;
@@ -1077,7 +1004,6 @@ void CPathEnemy::BounceRight() {
 }
 
 // Address: 0x000C84B0
-// Status: matching
 void CPathEnemy::BounceLeft() {
 	this->animation_state = 0x12;
 	this->state = 0x15;
@@ -1091,7 +1017,6 @@ void CPathEnemy::BounceLeft() {
 }
 
 // Address: 0x000C8500
-// Status: matching
 BOOL CPathEnemy::TryPickUpPlayer() {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (player != NULL && g_missionGeometry->IsPlayerReachable()) {
@@ -1117,7 +1042,6 @@ BOOL CPathEnemy::TryPickUpPlayer() {
 	return FALSE;
 }
 
-// A step along the direction
 static inline void moveAhead(CPathEnemy * enemy) {
 	enemy->drawPosition.x = enemy->direction.x * enemy->speed * g_step + enemy->drawPosition.x;
 	enemy->drawPosition.y = enemy->fall * g_step + enemy->drawPosition.y;
@@ -1125,7 +1049,6 @@ static inline void moveAhead(CPathEnemy * enemy) {
 }
 
 // Address: 0x000C8600
-// Status: matching
 void CPathEnemy::AdvanceDrawPosition() {
 	if (this->flags & 0x200000) {
 		moveAhead(this);

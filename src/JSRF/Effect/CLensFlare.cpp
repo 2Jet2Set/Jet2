@@ -1,22 +1,5 @@
-/* JSRF Decompilation: JSRF/Effect/CLensFlare.cpp
-Object 0x00044940-0x0004A694: the sun lens-flare action
-CLensFlare and CSunFlareSpawner, which creates it; LightStack, the stack
-of light settings; CXboxSaveManager, the memory-unit save file code; Progress
-and a group of drawing helpers.
-
-Compile flags: /GF (read-only string pooling) instead of the default /Gf. The
-original keeps its string literals in .rdata ("%s%s" at 0x001CAA7C), and only
-with read-only literals does VC7 store the drive name "X:\\" as an immediate
-(mov dword ptr [esp+n], 0x005C3A58), as CXboxSaveManager does; with /Gf it is
-copied from the literal. All other claims of the unit compile the same either
-way.
-
-Progress: slots 5 and 6 (0x00047690, 0x00047820) draw through the member
-function tables g_progressDrawFuncs and g_progressDrawAtFuncs (.data of this object) by
-+0x10. Code that the original repeats inline (the texture of a part,
-GetPartTexture, and the drawing kind of the last node, ReadDrawKind) is
-written once as an inline helper.
-*/
+/* Sun lens flare (CLensFlare, CSunFlareSpawner), light settings (LightStack), memory unit saves (CXboxSaveManager),
+Progress and drawing helpers */
 
 #include <string.h>
 #include "CLensFlare.hpp"
@@ -45,10 +28,10 @@ int __stdcall CreateGLHandle(void * material);
 void * __stdcall AllocAligned16(UINT size);
 BOOL IsMeshVisible(DWORD flags, ProgressMesh * mesh);
 void __fastcall vProd(D3DVECTOR * out, D3DVECTOR * v, float a);
-extern const DWORD g_materialTextureOps[]; // texture stage 1 operations by material blend
-extern const DWORD g_materialBlendFactors[][2]; // blend factors by material blend
-extern const DWORD g_materialAnimPeriods[]; // animation frame lengths by material blend
-extern DWORD g_progressLayouts[]; // vertex formats by Progress::+0x18
+extern const DWORD g_materialTextureOps[];
+extern const DWORD g_materialBlendFactors[][2];
+extern const DWORD g_materialAnimPeriods[];
+extern DWORD g_progressLayouts[];
 void DrawAnimated(struct Progress * progress, struct ProgressMesh * meshes, struct Motion * anim, float time, int kind);
 extern UINT g_objectCount;
 
@@ -82,7 +65,7 @@ extern char g_saveFileName[];
 
 extern WCHAR g_jsrfSaveGameName[];
 
-// An object of 0x10 bytes that no code reads; its destructor is empty and is still registered at start
+// Unused by any code
 struct UnusedObject_MAYBE {
 	BYTE bytes[0x10];
 
@@ -92,18 +75,11 @@ struct UnusedObject_MAYBE {
 extern void HostLog(const char * format, ...);
 
 // Address: 0x0018ADC0
-// Status: matching
-// Symbol: _$E1
 // Address: 0x0018C9E0
-// Status: matching
-// Symbol: _$E2
 // Address: 0x00251DB0
 UnusedObject_MAYBE g_unusedObject_MAYBE;
 
 // Address: 0x00044940
-// Status: matching
-// The derived part (0x44..0x948) is cleared first; the constructor's EH state
-// covers the base class.
 CLensFlare::CLensFlare(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD stageId,
                            int settingsIndex, D3DVECTOR * sunPosition, DWORD layers, BOOL fixedView) :
 	CActBase(lpParent, ActID, ActFlag) {
@@ -137,7 +113,6 @@ CLensFlare::CLensFlare(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWOR
 }
 
 // Address: 0x00044AE0
-// Status: matching
 CLensFlare::~CLensFlare() {
 	if (this->elements != NULL) {
 		delete this->elements;
@@ -160,10 +135,8 @@ CLensFlare::~CLensFlare() {
 }
 
 // Address: 0x00044BA0
-// Status: matching
-// Counts the fade timer down; when it runs out a fade in (3) becomes visible
-// (1) and a fade out (4) hidden (2). The three flare elements grow one step
-// per frame, ten frames apart.
+// Counts the fade timer down. A finished fade in (3) becomes visible (1), a finished fade out (4) hidden (2). The
+// three flare elements grow a step per frame, ten frames apart.
 void CLensFlare::UpdateFade() {
 	if (this->timer != 0) {
 		int t = this->timer - 1;
@@ -208,18 +181,10 @@ void CLensFlare::UpdateFade() {
 	}
 }
 
-// Slot 4: not in this object's code; folded into the identical body at
-// 0x000AECC0 (CActBase::callExec0Default)
 inline void CLensFlare::Exec0Event() {
 	this->Exec0Default();
 }
 
-// Address: 0x00046320
-// Status: matching
-// CLensFlare::`scalar_deleting_destructor', generated with the vtable of
-// the constructor 0x00044940; the destructor body is at 0x00044AE0.
-
-// Slots 11 and 14: folded into the identical body at 0x000AEE80
 inline void CLensFlare::Exec1FreezeCam() {
 	this->Exec1Default();
 }
@@ -229,9 +194,7 @@ inline void CLensFlare::Exec1UncoveredPause() {
 }
 
 // Address: 0x00046340
-// Status: matching
-// Places the sun along the light direction unless the constructor fixed it,
-// and computes how directly the camera looks at it.
+// Places the sun along the light direction unless it's fixed, and computes how directly the camera looks at it
 void CLensFlare::UpdateSunPosition() {
 	CActBase * parent = this->getParentAction();
 	if (parent != NULL) {
@@ -272,11 +235,7 @@ void CLensFlare::UpdateSunPosition() {
 }
 
 // Address: 0x000464C0
-// Status: matching
-// Advances the visibility state from the collision result. Cases 0, 2, 3 and
-// 4 break to the common reload of the state, which VC7 copies into each case
-// (in case 0 forwarded from the stored register: inc ecx; mov [esi+0x48], ecx;
-// mov eax, ecx); a return in case 0 gives lea eax, [ecx+1].
+// Advances the visibility state from the collision result
 int CLensFlare::UpdateVisibility() {
 	if (!(this->viewCos >= this->cosFadeEnd)) {
 		this->state = 0;
@@ -318,9 +277,8 @@ int CLensFlare::UpdateVisibility() {
 }
 
 // Address: 0x000465B0
-// Status: matching
-// The sun follows the camera every tick; the boxes toward it are asked for once a frame (frame), and Exec1Default reads
-// them then.
+// The sun follows the camera every tick. The occlusion boxes are queued once a frame (frame) and read by
+// Exec1Default.
 static void UpdateFlare(CLensFlare * flare, BOOL frame) {
 	if (flare->filesPending && FileCheck(eFILETYPE_EFFECT, flare->stageId)) {
 		flare->layer1Texture = (UINT)(size_t)FileGet(eFILETYPE_EFFECT, flare->stageId, 1, 0);
@@ -345,10 +303,8 @@ void CLensFlare::Exec0Default() {
 }
 
 // Address: 0x00046630
-// Status: matching
 void CLensFlare::Exec1Default() {
-	// The fade's timer counts frames; between them the flare fades on by the part of a frame gone since
-	// (ComputeFlareColours takes it off the timer).
+	// The fade timer counts frames. Between them, ComputeFlareColours adds the part of a frame that has passed.
 	float * part = TickRest(this, 0);
 	if (!g_frame) {
 		*part += g_step;
@@ -361,8 +317,6 @@ void CLensFlare::Exec1Default() {
 }
 
 // Address: 0x00044C40
-// Status: matching
-// Normalizes v (does not use this).
 void CLensFlare::Normalize(D3DVECTOR * v) {
 	float f = 1.0f / FSqrt(v->x * v->x + v->y * v->y + v->z * v->z);
 	v->x = f * v->x;
@@ -371,9 +325,8 @@ void CLensFlare::Normalize(D3DVECTOR * v) {
 }
 
 // Address: 0x00044C90
-// Status: matching
-// Splits the line from the camera to the sun into boxes of about 100 units
-// (at most 30) and queues a collision query for each.
+// Splits the line from the camera to the sun into at most 30 boxes of about 100 units and queues a collision query
+// for each
 void CLensFlare::QueueSunQueries() {
 	float dx = this->sunPosition.x - this->cameraPosition.x;
 	float dy = this->sunPosition.y - this->cameraPosition.y;
@@ -407,8 +360,7 @@ void CLensFlare::QueueSunQueries() {
 }
 
 // Address: 0x00044E80
-// Status: matching
-// TRUE if any queued box hit stage geometry.
+// TRUE if any queued box hit stage geometry
 BOOL CLensFlare::IsOccluded() {
 	SegmentHits out;
 	for (int i = 0; i < this->queryCount; i++) {
@@ -426,17 +378,13 @@ BOOL CLensFlare::IsOccluded() {
 	return FALSE;
 }
 
-// Linear interpolation from x0 (s = 0) to x1 (s = 1). Inlined: its
-// arguments go through stack slots, which the original's spills of t, 1 - t
-// and k show.
+// Linear interpolation from x0 (s = 0) to x1 (s = 1)
 static inline float Interpolate(float s, float x0, float x1) {
 	return (1.0f - s) * x0 + s * x1;
 }
 
 // Address: 0x00044F00
-// Status: matching
-// Alpha of the two flare layers from how close the sun is to the view
-// direction and the fade state.
+// Alpha of the two flare layers, from the fade state and how close the sun is to the view direction
 void CLensFlare::ComputeFlareColours(D3DCOLOR * out1, D3DCOLOR * out2) {
 	float t = this->viewCos < this->cosFadeStart
 		? (this->cosFadeStart - this->viewCos) / (this->cosFadeStart - this->cosFadeEnd)
@@ -446,9 +394,8 @@ void CLensFlare::ComputeFlareColours(D3DCOLOR * out1, D3DCOLOR * out2) {
 	float k;
 	switch (this->state) {
 		case 3:
-			// A fade in begun the frame after a fade out (the timer still 30) has a timer of 0, which never counts down:
-			// the state stays 3, fully faded in. The part of a frame gone since must not be taken off that 0: the
-			// alpha went past 255 and wrapped to nothing, so the glare showed on the frame's tick alone.
+			// The timer can stay at 0 in state 3 (fully faded in). Clamp k, or the alpha passes 255 and wraps to
+			// nothing.
 			k = ((float)this->timer - *TickRest(this, 0)) * (1.0f / 6.0f);
 			if (k < 0.0f) k = 0.0f;
 			a = Interpolate(t, k, 1.0f);
@@ -477,8 +424,7 @@ void CLensFlare::ComputeFlareColours(D3DCOLOR * out1, D3DCOLOR * out2) {
 }
 
 // Address: 0x00045040
-// Status: matching
-// Writes one point vertex and uploads the vertex array.
+// Writes one point vertex and uploads the vertex array
 void CLensFlare::DrawPoint(int index, D3DVECTOR * position, D3DCOLOR colour, float size, DWORD angle) {
 	this->vertices[index].position.x = position->x;
 	this->vertices[index].position.y = position->y;
@@ -492,10 +438,7 @@ void CLensFlare::DrawPoint(int index, D3DVECTOR * position, D3DCOLOR colour, flo
 }
 
 // Address: 0x000450E0
-// Status: matching
-// Writes quad index of the vertex buffer at 0x93C as two triangles (six
-// vertices; the fourth and fifth repeat the third and second), the corners
-// being the position plus size times the axis vectors in axes.
+// Writes a quad of the vertex buffer as two triangles. Each corner is position plus size times an axis vector.
 void CLensFlare::WriteQuad(int index, D3DVECTOR * position, D3DCOLOR colour, float size, float * axes) {
 	FlareQuadVertex * v = &this->billboardQuads[index * 6];
 	v->position.x = size * axes[6] + position->x;
@@ -532,10 +475,7 @@ void CLensFlare::WriteQuad(int index, D3DVECTOR * position, D3DCOLOR colour, flo
 }
 
 // Address: 0x00045220
-// Status: matching
-// Drawing style 0: the sun as one point sprite per layer, in screen space;
-// or, when the position is fixed, one sprite at the sun relative to the
-// camera.
+// Style 0: one point sprite per layer, in screen space, or at the sun's fixed position relative to the camera
 void CLensFlare::DrawPointSprites() {
 	D3DCOLOR  colour1;
 	D3DCOLOR  colour2;
@@ -576,9 +516,7 @@ void CLensFlare::DrawPointSprites() {
 }
 
 // Address: 0x00045450
-// Status: matching
-// Drawing style 1: the sun as a camera-facing quad per layer. The corners of
-// a unit square (g_squareCorners) are turned by the inverse view rotation.
+// Style 1: one camera-facing quad per layer
 void CLensFlare::DrawBillboardQuads() {
 	void *    lock = NULL;
 	float     m[16];
@@ -647,10 +585,7 @@ void CLensFlare::DrawBillboardQuads() {
 }
 
 // Address: 0x00045910
-// Status: matching
-// Drawing style 2: the sun as a model (sunModel) placed at 0x90 and turned
-// to face the camera. The distance to the sun is computed and not used, as is
-// the transformed screen position.
+// Style 2: the sun as a model that faces the camera
 void CLensFlare::DrawSunModel() {
 	D3DCOLOR  colour2;
 	D3DCOLOR  colour1;
@@ -704,10 +639,8 @@ void CLensFlare::DrawSunModel() {
 }
 
 // Address: 0x00045B70
-// Status: matching
-// Draws the three flare elements along the line from the sun through the
-// screen centre, sized and coloured by how close the sun is to the centre of
-// the view.
+// Draws the three flare elements on the line from the sun through the screen centre. They are sized and coloured by
+// how close the sun is to the centre.
 void CLensFlare::DrawElements() {
 	int i;
 	for (i = 0; i < 2; i++) {
@@ -741,7 +674,6 @@ void CLensFlare::DrawElements() {
 }
 
 // Address: 0x00045DB0
-// Status: matching
 void CLensFlare::Exec1Event() {
 	if (this->stageId == 100) {
 		this->Exec1Default();
@@ -749,10 +681,7 @@ void CLensFlare::Exec1Event() {
 }
 
 // Address: 0x00045DC0
-// Status: matching
-// Builds the view matrix from the parent's camera, projects the sun and draws
-// the flare with additive blending. Draw lists 2, 7 and 12 only set the sort
-// depth.
+// Draws the flare with additive blending from the parent's camera. Passes 2, 7 and 12 only set the sort depth.
 void CLensFlare::DrawListDefault(unsigned drawPass) {
 	PlayerCamera * camera = (PlayerCamera *)this->getParentAction();
 	if (drawPass == 2 || drawPass == 7 || drawPass == 12) {
@@ -812,9 +741,7 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 }
 
 // Address: 0x00045FB0
-// Status: matching
-// As DrawListDefault, with the event camera; the render states are only set
-// when the camera is live.
+// As DrawListDefault, with the event camera
 void CLensFlare::DrawListEvent(unsigned drawPass) {
 	CEventCamera * camera = (CEventCamera *)this->getParentAction();
 	if (drawPass == 2 || drawPass == 7 || drawPass == 12) {
@@ -874,18 +801,12 @@ void CLensFlare::DrawListEvent(unsigned drawPass) {
 }
 
 // Address: 0x000461A0
-// Status: matching
-// Slots 12 and 15 of the vtable share this body; the linker folded the two
-// identical inline functions.
 void CLensFlare::DrawListFreezeCam(unsigned drawPass) {
-	UpdateFlare(this, TRUE);   // Exec0Default's body, from a draw: not as a tick's part
+	UpdateFlare(this, TRUE);   // called from a draw, so not part of a tick
 }
 
 // Address: 0x000461B0
-// Status: matching
-// Creates the sun flare for the stages that have one, when the mission flags
-// allow it. The constructor takes a fourth argument (ret 0x10) it does not
-// use.
+// Creates the sun flare for the stages that have one, if the mission flags allow it
 CSunFlareSpawner::CSunFlareSpawner(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CActBase(lpParent, ActID, ActFlag) {
 	DWORD stageIdMinor = 0;
@@ -919,18 +840,11 @@ CSunFlareSpawner::CSunFlareSpawner(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	}
 }
 
-// Slot 15, folded into DrawListFreezeCam (0x000461A0)
 inline void CLensFlare::DrawListUncoveredPause(unsigned drawPass) {
 	UpdateFlare(this, TRUE);
 }
 
 // Address: 0x00046310
-// Status: matching
 CSunFlareSpawner::~CSunFlareSpawner() {
 }
-
-// Address: 0x00046650
-// Status: matching
-// CSunFlareSpawner::`scalar_deleting_destructor', generated with the vtable
-// of the constructor 0x000461B0; the destructor body is at 0x00046310.
 

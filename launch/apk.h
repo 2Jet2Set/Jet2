@@ -1,12 +1,11 @@
-// The Android app with the player's game in it, made by the launcher on any system with nothing installed: android.apk,
-// the app as released (tools/android.py), copied with the game folder added as assets/game and signed again. The game
-// reads those files from where they are in the package (host/posix/kernel.cpp), so one file is all a phone needs.
+// Makes the Android app with the player's game in it: copies the released android.apk (tools/android.py), adds the
+// game folder as assets/game and signs it again. The game reads the files straight from the package
+// (host/posix/kernel.cpp).
 //
-// An .apk is a zip with a block of signatures before its directory (APK Signature Scheme v2, all that Android 7 and
-// newer ask for). The signature is ECDSA on P-256 over SHA-256, done here in plain arithmetic. The key is the player's
-// own, android.key beside the launcher, made the first time: Android updates an installed app only with one signed by
-// the same key and certificate, so both are the same each time.
-// The key is in the app too (KEY), so the app can update itself: it puts its own game and key in a newer android.apk.
+// An .apk is a zip with a block of signatures before its directory (APK Signature Scheme v2). The signature is ECDSA
+// on P-256 over SHA-256. The key is the player's own, android.key next to the launcher, and has to stay the same or
+// Android won't update the installed app. It's also in the app (KEY), which updates itself by putting its game and
+// key in a newer android.apk.
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
@@ -30,8 +29,8 @@ inline Hash HashOf(const Bytes & data) {
 	return s.End();
 }
 
-// ---- P-256: numbers of 256 bits, the least word first, always below their modulus. Slow and simple: a package has two
-// signatures. (Nothing here hides its timing: the player's own computer signs for the player.)
+// P-256 on 256-bit numbers, least significant word first, always below their modulus. Slow and not constant time,
+// which is fine for two signatures on the player's own computer.
 typedef std::array<uint32_t, 8> Num;
 static const Num P = { 0xffffffff, 0xffffffff, 0xffffffff, 0, 0, 0, 1, 0xffffffff };
 static const Num N = { 0xfc632551, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0, 0xffffffff };
@@ -43,7 +42,7 @@ inline bool Below(const Num & a, const Num & b) {
 	for (int i = 7; i >= 0; i--) if (a[i] != b[i]) return a[i] < b[i];
 	return false;
 }
-inline Num Minus(const Num & a, const Num & b) {   // (of 2^256)
+inline Num Minus(const Num & a, const Num & b) {   // modulo 2^256
 	Num r;
 	uint64_t borrow = 0;
 	for (int i = 0; i < 8; i++) {
@@ -67,7 +66,7 @@ inline Num Mul(const Num & a, const Num & b, const Num & m) {
 	}
 	return r;
 }
-inline Num Inverse(const Num & a, const Num & m) {   // a^(m-2), m being prime
+inline Num Inverse(const Num & a, const Num & m) {   // a^(m-2), for prime m
 	Num power = Minus(m, Num{ 2 }), r = { 1 };
 	for (int i = 255; i >= 0; i--) {
 		r = Mul(r, r, m);
@@ -75,7 +74,7 @@ inline Num Inverse(const Num & a, const Num & m) {   // a^(m-2), m being prime
 	}
 	return r;
 }
-struct Point { Num x, y, z; };   // x / z^2, y / z^3; z 0: none
+struct Point { Num x, y, z; };   // x / z^2, y / z^3; z = 0 is the point at infinity
 inline Point Twice(const Point & p) {
 	if (Zero(p.z)) return p;
 	Num zz = Mul(p.z, p.z, P), yy = Mul(p.y, p.y, P), s = Mul(p.x, yy, P);
@@ -105,7 +104,7 @@ inline Point Sum(const Point & p, const Point & q) {
 	o.z = Mul(h, Mul(p.z, q.z, P), P);
 	return o;
 }
-// k times the curve's base point, as x and y
+// k times the curve's base point
 inline void Times(const Num & k, Num & x, Num & y) {
 	Point r = {}, g = { GX, GY, { 1 } };
 	for (int i = 255; i >= 0; i--) {
@@ -126,7 +125,7 @@ inline Bytes ToBytes(const Num & n) {
 	return out;
 }
 
-// ---- DER, what certificates and signatures are written in
+// DER, the encoding of certificates and signatures
 inline Bytes Join(std::initializer_list<Bytes> parts) {
 	Bytes out;
 	for (auto & p : parts) out.insert(out.end(), p.begin(), p.end());
@@ -153,9 +152,9 @@ inline Bytes TextBytes(const char * text) { return Bytes(text, text + strlen(tex
 struct Key {
 	Hash secret;
 	Num d;
-	Bytes spki, certificate;   // the public key, and the certificate that says it is Jet2's, signed by itself
+	Bytes spki, certificate;   // the public key, and Jet2's self-signed certificate for it
 
-	// (the number only this signature may use comes from the key and what is signed: the same each time, as RFC 6979's is)
+	// The nonce is derived from the key and the data, so it's the same each time (like RFC 6979)
 	Bytes Sign(const Bytes & data) const {
 		Hash digest = HashOf(data);
 		Num e = FromBytes(digest, N);
@@ -183,7 +182,6 @@ struct Key {
 	}
 };
 
-// ---- the package
 inline void Put(Bytes & out, uint64_t value, int bytes) {
 	for (int i = 0; i < bytes; i++) out.push_back((uint8_t)(value >> (8 * i)));
 }
@@ -192,7 +190,7 @@ inline uint64_t Get(const uint8_t * p, int bytes) {
 	for (int i = 0; i < bytes; i++) v |= (uint64_t)p[i] << (8 * i);
 	return v;
 }
-inline Bytes Sized(const Bytes & data) {   // with its length before it
+inline Bytes Sized(const Bytes & data) {   // with its length in front
 	Bytes out;
 	Put(out, data.size(), 4);
 	out.insert(out.end(), data.begin(), data.end());
@@ -225,7 +223,7 @@ inline bool ReadAll(const std::filesystem::path & path, Bytes & out) {
 	fclose(f);
 	return ok;
 }
-// A file to put in the app: size bytes of from, starting at at
+// size bytes of from, starting at offset at
 struct File { std::string name; std::filesystem::path from; uint64_t at, size; };
 static const char * const KEY = "assets/android.key", * const GAME = "assets/game/";
 inline bool Read(const File & file, Bytes & out) {
@@ -238,7 +236,7 @@ inline bool Read(const File & file, Bytes & out) {
 	return ok;
 }
 
-// The game and the key an app has in it, where they are in the app
+// Finds the game and the key inside an app, as offsets into it
 inline std::vector<File> Added(const std::filesystem::path & app) {
 	std::vector<File> files;
 	std::error_code error;
@@ -262,7 +260,7 @@ inline std::vector<File> Added(const std::filesystem::path & app) {
 	return files;
 }
 
-// The digests of a part of the file, a megabyte at a time, as the signature wants them
+// SHA-256 digests of the file in 1 MB chunks
 struct Chunks {
 	Bytes & digests;
 	uint32_t & count;
@@ -288,12 +286,12 @@ struct Chunks {
 	}
 };
 
-// base (an android.apk) with the files in it, signed, written to f. What went wrong, or none. progress: tenths of a percent.
+// Writes base with the files added and signed to f. Returns the error, or null. progress: tenths of a percent.
 inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * f, const Hash & secret, const std::atomic<bool> & stop,
                              const std::function<void(int)> & progress) {
 	const wchar_t * const bad = L"android.apk, beside the launcher, is damaged. Unpack the whole release again.";
 	if (app.size() < 22) return bad;
-	// the app's directory, and its old signature before that, which goes
+	// the app's directory, and before it the old signature, which is dropped
 	const uint8_t * end = &app[app.size() - 22];
 	if (Get(end, 4) != 0x06054b50) return bad;
 	uint64_t entries = Get(end + 10, 2), listSize = Get(end + 12, 4), listAt = Get(end + 16, 4), contents = listAt;
@@ -323,11 +321,11 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 	for (size_t i = 0; !failed && i < files.size(); i++) {
 		if (stop) failed = L"";
 		else if (!Read(files[i], data)) failed = L"Could not read the game's files. Unpack your disc image again.";
-		// (a package of 4 GB or more is one Android does not install)
+		// Android doesn't install packages of 4 GB or more
 		else if (at + data.size() + 1024 + list.size() > 0xff000000u) failed = L"The game folder is too large for an Android app. It should hold only the game's files.";
 		if (failed) break;
 		const std::string & name = files[i].name;
-		Bytes common;   // what the file's header and its line of the directory share: stored, of 1980
+		Bytes common;   // fields shared by the file's header and its directory entry: stored, dated 1980
 		Put(common, 10, 2), Put(common, 0, 2), Put(common, 0, 2), Put(common, 0, 2), Put(common, 0x21, 2);
 		Put(common, Crc(data), 4), Put(common, data.size(), 4), Put(common, data.size(), 4), Put(common, name.size(), 2), Put(common, 0, 2);
 		Bytes header;
@@ -345,7 +343,7 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 	}
 	if (!failed) {
 		chunks.End();
-		// the end, which the signature takes as saying that the directory is where the signature is
+		// the end record. It's signed as if the directory were where the signature block is.
 		auto ending = [&](uint64_t where) {
 			Bytes e;
 			Put(e, 0x06054b50, 4), Put(e, 0, 4), Put(e, entries + files.size(), 2), Put(e, entries + files.size(), 2);
@@ -379,7 +377,7 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 	return failed;
 }
 
-// The app of the computer's launcher: base with the game folder and the key's file in it, as out
+// Writes base with the game folder and the key in it to out
 inline const wchar_t * Make(const std::filesystem::path & base, const std::filesystem::path & game, const std::filesystem::path & key,
                             const std::filesystem::path & out, const Hash & secret, const std::atomic<bool> & stop, const std::function<void(int)> & progress) {
 	namespace fs = std::filesystem;

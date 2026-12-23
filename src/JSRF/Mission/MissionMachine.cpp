@@ -1,19 +1,11 @@
-/* JSRF Decompilation: JSRF/Mission/MissionMachine.cpp
-Object 0x000C3D90-0x000C44FF: the state machines CFlockState_MAYBE (vtable
-0x001CDDB8) and CFlockChain_MAYBE (vtable 0x001CDDCC) of the mission objects, with
-their abstract base CMissionMachine_MAYBE (vtable 0x001CDDA4).
-The scalar deleting destructor shared by both vtables (0x000C44F0) calls the
-base destructor 0x000C4060.
-*/
+/* The flock state machines CFlockState_MAYBE and CFlockChain_MAYBE, and their base CMissionMachine_MAYBE */
 
 #include "MissionMachine.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000C3D90
-// Status: matching
-// Runs the state function of the current state.
 void CFlockState_MAYBE::Exec0() {
-	// the states count frames and decide: once a frame, whatever the rate of the flock that runs them
+	// the states count frames, so run them once a frame
 	if (!g_frame) {
 		return;
 	}
@@ -21,9 +13,7 @@ void CFlockState_MAYBE::Exec0() {
 }
 
 // Address: 0x000C3DA0
-// Status: matching
-// State 0: takes the time of the state from the parameters and the first
-// node of the path of the owner.
+// State 0: takes the state's time from the parameters and the first node of the owner's path
 void CFlockState_MAYBE::State0() {
 	this->state = 1;
 	this->counter = this->params->limit_MAYBE;
@@ -31,7 +21,6 @@ void CFlockState_MAYBE::State0() {
 }
 
 // Address: 0x000C3DC0
-// Status: matching
 // State 1: when the owner has flag 2, clears it if another object of its kind has it, else goes to state 2.
 void CFlockState_MAYBE::State1() {
 	CFlock * owner = this->owner;
@@ -63,7 +52,6 @@ void CFlockState_MAYBE::State1() {
 }
 
 // Address: 0x000C3E60
-// Status: matching
 // State 3: counts frames up to the time in the parameters, then marks the active nodes (0x80000000) and goes to state 4.
 void CFlockState_MAYBE::State3() {
 	CFlock * owner = this->owner;
@@ -108,7 +96,6 @@ void CFlockState_MAYBE::State3() {
 }
 
 // Address: 0x000C3F30
-// Status: matching
 // State 4: waits until no node is marked (0x80000000) or 600 frames have passed, then returns to state 0.
 void CFlockState_MAYBE::State4() {
 	int count = this->counter;
@@ -127,9 +114,8 @@ void CFlockState_MAYBE::State4() {
 }
 
 // Address: 0x000C3F90
-// Status: matching
-// The point on the curve through the three last positions of the player
-// that the first parameter of the node's path selects (a quadratic).
+// The point on the quadratic curve through the player's last three positions, at the first parameter of the node's
+// path
 void CFlockState_MAYBE::PointOnCurve(D3DVECTOR * out) {
 	UINT t = *this->params->hopFrames;
 	D3DVECTOR a;

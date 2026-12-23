@@ -1,9 +1,5 @@
-/* JSRF Decompilation: JSRF/Effect/FlyingPiece.cpp
-Object 0x000EB290-0x000EB74C: the action CFlyingPiece (vtable 0x001CEED8),
-derived from CActBase: one of the ten pieces that SpawnPieces throws out of a
-place. It flies (state 0) with a falling height until a stage collision stops
-it or 600 frames pass, waits 180 frames (state 1) and is deleted (state 2).
-*/
+/* One of the ten pieces thrown by SpawnPieces. States: 0 flies until it hits the stage or 600 frames pass, 1 waits
+180 frames, 2 deletes it. */
 
 #include <string.h>
 #include "FlyingPiece.hpp"
@@ -12,26 +8,25 @@ it or 600 frames pass, waits 180 frames (state 1) and is deleted (state 2).
 #include "../Core/TickRate.hpp"
 
 // Address: 0x00219308
-// The speed of a piece, by place (column + row * 3)
+// Speed of a piece, by column + row * 3
 static float g_pieceSpeeds[12] = {
 	2.08333325f, 4.39814806f, 4.16666651f, 2.31481481f, 4.62962961f, 4.62962961f,
 	2.08333325f, 4.39814806f, 4.39814806f, 1.85185182f, 4.39814806f, 4.62962961f
 };
 
 // Address: 0x00219338
-// The direction that the pieces start with, before the rotations
+// Direction of a piece before the rotations
 static D3DVECTOR g_pieceStartDirection = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x00219344
-// The rise of each of the ten pieces
+// Pitch of each of the ten pieces
 static int g_pieceRises[10] = { -8192, -5825, -10012, -12743, -7281, -10922, -3640, -5461, -10558, -11832 };
 
 // Address: 0x0021936C
-// The turn of the whole fan of pieces, by place (column + row * 3)
+// Turn of the whole fan of pieces, by column + row * 3
 static int g_pieceFanTurns[12] = { 0x4000, -30947, -1820, 0x8000, -14563, 0x38E3, -0x4000, 0x71C, 0x78E3, 0, 0x471C, -18204 };
 
 // Address: 0x000EB290
-// Status: matching
 CFlyingPiece::CFlyingPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
@@ -50,7 +45,6 @@ CFlyingPiece::CFlyingPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 }
 
 // Address: 0x000EB390
-// Status: matching
 void CFlyingPiece::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	RotateCoord(this->angles, 0);
@@ -58,8 +52,6 @@ void CFlyingPiece::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000EB3C0
-// Status: matching
-// Puts the box of the query around the piece.
 void CFlyingPiece::PutQueryBox() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->target.x);
@@ -74,9 +66,7 @@ void CFlyingPiece::PutQueryBox() {
 }
 
 // Address: 0x000EB440
-// Status: matching
-// When the query found something, moves the piece out of the nearest stage
-// contact. Only the stage contacts are searched.
+// Moves the piece out of the nearest stage contact. Object contacts aren't searched.
 void CFlyingPiece::MoveOutOfContact() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		SegmentHits hits;
@@ -106,10 +96,6 @@ void CFlyingPiece::MoveOutOfContact() {
 }
 
 // Address: 0x000EB540
-// Status: matching
-// The place is computed in the loop (VC7 hoists it): column and row stay live
-// through the loop, so the allocation temp of the new expression gets a slot of
-// its own, not the dead argument slot (frame 0x14; docs/compiler.md).
 void __cdecl SpawnPieces(D3DVECTOR * position, int column, int row) {
 	CFlyingPiece * piece;
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
@@ -129,9 +115,6 @@ void __cdecl SpawnPieces(D3DVECTOR * position, int column, int row) {
 }
 
 // Address: 0x000EB630
-// Status: matching
-// The timer test is written with the common case first and the state 2 store in an else
-// arm: the original gives the state 0 block its own epilogue after the state 1 block.
 void CFlyingPiece::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
@@ -174,14 +157,12 @@ void CFlyingPiece::Exec0Default() {
 }
 
 // Address: 0x000EB740
-// Status: matching
 void CFlyingPiece::Exec1Default() {
 	if (this->state == 0) {
 		this->MoveOutOfContact();
 	}
 }
 
-// Slots 12 and 15: bodies that the linker folded into 0x000B3DE0
 inline void CFlyingPiece::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }

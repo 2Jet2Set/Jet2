@@ -1,4 +1,3 @@
-/* Port: the loader of the mission file (WideMission.hpp). */
 #include <string.h>
 #include "WideMission.hpp"
 #include "WideFiles.hpp"
@@ -17,17 +16,13 @@
 #include "../Effect/CScatterEffect_MAYBE.hpp"
 #include "../Event/PlayerCameraModes.hpp"
 
-// What the structures hold at the offsets the file's records have them at (the builder copies by member name; the layout
-// of the file's record is the Disc structure's)
+// Check the members that the file's records are copied into
 static_assert(sizeof(RoutePoint) >= 0x18 && offsetof(RoutePoint, length) == 0x0C && offsetof(RoutePoint, frames) == 0x10, "RoutePoint");
 static_assert(sizeof(TalkCharacter) >= 0x170 && offsetof(TalkCharacter, entries) <= 0x168 + 4, "TalkCharacter");
 static_assert(sizeof(TagVolume) == 0x90, "TagVolume");
 static_assert(sizeof(D3DVECTOR) == 12 && sizeof(PlayerAngles) == 12 && sizeof(Angles) == 12, "vectors");
 
-// ---- the arena ----------------------------------------------------------------------------------------------------
-
-// Everything one load builds is zeroed memory taken from chunks of the game's operator new; each chunk is recorded with
-// WideOwn for the file's block, and goes when the block does.
+// Zeroed memory for everything one load builds, in chunks that are freed with the file's block (WideOwn)
 struct MissionArena {
 	const BYTE * block;
 	BYTE *       cur;
@@ -53,13 +48,11 @@ template <class T> static T * TakeArray(MissionArena & a, UINT count) {
 	return (T *)Take(a, (size_t)(count ? count : 1) * sizeof(T));
 }
 
-// ---- the pointers the old loader made ------------------------------------------------------------------------------
-
-// RebasePtr: the offset becomes an address in the file even when it is 0
+// An offset of 0 is the start of the file
 static inline void * At(const BYTE * base, UINT off) {
 	return (void *)(base + off);
 }
-// RebaseIfSet: an offset of 0 stays 0
+// An offset of 0 is NULL
 static inline void * IfSet(const BYTE * base, UINT off) {
 	return off > 0 ? (void *)(base + off) : NULL;
 }
@@ -72,14 +65,12 @@ static inline D3DVECTOR Vec(const float * v) {
 	return r;
 }
 
-// A header: the offset is set (below) by the caller, the count is the file's
 static inline void Header(OffCnt & out, const MissionListDisc & d, void * items) {
 	out.offset.p = items;
 	out.count = d.count;
 }
 
-// The commands and exits: the opcodes 0xBE-0xC0, 0xE8-0xEA and 0xEF take offsets of strings as their first seven
-// arguments, 0 stays 0; every other argument (and every argument of any other opcode) is the word of the file
+// Opcodes whose first seven arguments are string offsets, 0 for none. All other arguments are plain words.
 static bool OpcodeHasStrings(int opcode) {
 	switch (opcode) {
 	case 0xBE: case 0xBF: case 0xC0:
@@ -90,9 +81,8 @@ static bool OpcodeHasStrings(int opcode) {
 	return false;
 }
 
-// The strings are the text in each language, Japanese first: the game's five, then Italian, which a European disc's
-// missions have, then one that no disc uses. Italian is played as the game's fifth language (host/window.cpp
-// HostLanguage), so its text is given where the game reads Spanish's.
+// The strings are the text in each language: the game's five, Japanese first, then Italian (European discs only),
+// then one no disc uses. Italian is played as Spanish (HostLanguage, host/window.cpp), so its text goes there.
 extern "C" int HostLanguageChosen(void);   // host/window.cpp
 static void BuildArgs(CmdArg * out, int opcode, const UINT * args, const BYTE * base) {
 	bool strings = OpcodeHasStrings(opcode);
@@ -108,10 +98,7 @@ static void BuildArgs(CmdArg * out, int opcode, const UINT * args, const BYTE * 
 	}
 }
 
-// ---- the lists --------------------------------------------------------------------------------------------------
-
-// A list of lists whose items are plain: the item offsets are the old loader's RebaseIfSet (always: when always is
-// true RebasePtr, the offset 0 giving the start of the file)
+// Builds a list of lists of plain items. With `always`, an item offset of 0 is the start of the file instead of NULL.
 static OffCnt * BuildLists(MissionArena & a, const BYTE * base, const MissionListDisc & list, bool always) {
 	OffCnt * out = TakeArray<OffCnt>(a, list.count);
 	const ListDisc * d = (const ListDisc *)(base + list.offset);
@@ -141,7 +128,7 @@ static void BuildCmds(MissionArena & a, const BYTE * base, OffCnt & out, const M
 	out.offset.p = cmds;
 }
 
-// A path segment (a PathGraph): the offsets are cleared when the count is zero
+// Offsets are only set if their count isn't 0
 static void BuildPathGraph(MissionArena & a, const BYTE * base, PathGraph * out, const PathGraphDisc * d) {
 	out->condition = d->condition;
 	out->conditionValue = d->conditionValue;
@@ -177,8 +164,6 @@ static void BuildPathGraph(MissionArena & a, const BYTE * base, PathGraph * out,
 static_assert(sizeof(((PathNode *)0)->pad_0x00) == 0x90 && sizeof(((PathNode *)0)->pad_0xA0) == 0x0C && sizeof(((PathNode *)0)->pad_0xC4) == 0x0C, "PathNode pads");
 static_assert(sizeof(((PathGraph *)0)->pad_0x08) == 8, "PathGraph pad");
 
-// ---- the whole file --------------------------------------------------------------------------------------------
-
 MissionBin * WideLoadMission(void * block) {
 	const BYTE * base = (const BYTE *)block;
 	if (base == NULL) {
@@ -199,7 +184,6 @@ MissionBin * WideLoadMission(void * block) {
 	memcpy(out->playerItemWeights, d->playerItemWeights, sizeof(out->playerItemWeights));
 	out->totalTags = d->totalTags;
 
-	// resources: the conditions and the flags to write
 	{
 		void * items = NULL;
 		if (d->resources.offset > 0) {
@@ -221,7 +205,7 @@ MissionBin * WideLoadMission(void * block) {
 	}
 	Header(out->coordinates, d->coordinates, IfSet(base, d->coordinates.offset));
 
-	// the tags: a list of entries; an entry of kind 0 has a record with four offsets (from the start of the file)
+	// tags: only entries of kind 0 have a record with offsets
 	{
 		void * items = NULL;
 		if (d->tagLists.offset > 0) {
@@ -264,7 +248,7 @@ MissionBin * WideLoadMission(void * block) {
 		Header(out->tagLists, d->tagLists, items);
 	}
 
-	// the enemies: a record of the object, and its data (built for the kinds whose records have an offset)
+	// enemies: only the data of kinds 10 and 0x10 has offsets
 	{
 		void * items = NULL;
 		if (d->enemies.offset > 0) {
@@ -305,7 +289,6 @@ MissionBin * WideLoadMission(void * block) {
 		Header(out->enemies, d->enemies, items);
 	}
 
-	// the enemy paths: graphs of boxes
 	{
 		void * items = NULL;
 		if (d->enemyPaths.offset > 0) {
@@ -335,7 +318,7 @@ MissionBin * WideLoadMission(void * block) {
 		Header(out->enemyPaths_MAYBE, d->enemyPaths, items);
 	}
 
-	// lists whose items are plain
+	// lists of plain items
 	Header(out->enemyGroupLists_MAYBE, d->enemyGroupLists, d->enemyGroupLists.offset > 0 ? BuildLists(a, base, d->enemyGroupLists, false) : NULL);
 	Header(out->planeRegions, d->planeRegions, IfSet(base, d->planeRegions.offset));
 	Header(out->portals_MAYBE, d->portals, IfSet(base, d->portals.offset));
@@ -345,8 +328,7 @@ MissionBin * WideLoadMission(void * block) {
 	Header(out->objectLists, d->objectLists, d->objectLists.offset > 0 ? BuildLists(a, base, d->objectLists, false) : NULL);
 	Header(out->stationaryCarsLists, d->stationaryCarsLists, d->stationaryCarsLists.offset > 0 ? BuildLists(a, base, d->stationaryCarsLists, false) : NULL);
 
-	// the pedestrians: tables of effect records, whose path offsets are not set in the record the table ends with (kind
-	// 0xFF); a record is built here with room for one more after the last, as the table ends at the first of kind 0xFF
+	// pedestrians: tables of effect records that end at kind 0xFF, so add an end record. End records have no path.
 	{
 		void * items = NULL;
 		if (d->pedestrianLists.offset > 0) {
@@ -375,7 +357,6 @@ MissionBin * WideLoadMission(void * block) {
 		Header(out->pedestrianLists, d->pedestrianLists, items);
 	}
 
-	// the talk characters
 	{
 		void * items = NULL;
 		if (d->talkCharacters.offset > 0) {
@@ -392,7 +373,7 @@ MissionBin * WideLoadMission(void * block) {
 	}
 	Header(out->graffitiSouls, d->graffitiSouls, IfSet(base, d->graffitiSouls.offset));
 
-	// the challenge regions: lists of steps (the header's and the items' offsets are set whenever the count is)
+	// challenge regions: offsets are set whenever the count isn't 0
 	{
 		void * items = NULL;
 		if (d->challengeRegionLists.count > 0) {
@@ -423,7 +404,7 @@ MissionBin * WideLoadMission(void * block) {
 	Header(out->racePathLists, d->racePathLists, d->racePathLists.offset > 0 ? BuildLists(a, base, d->racePathLists, false) : NULL);
 	Header(out->cameraRegions, d->cameraRegions, IfSet(base, d->cameraRegions.offset));
 
-	// the player paths: routes of parts (graphs and targets) and the sections they block
+	// player paths: routes of graphs and targets, and the sections they block
 	{
 		void * items = NULL;
 		if (d->playerPaths.count > 0) {
@@ -439,7 +420,7 @@ MissionBin * WideLoadMission(void * block) {
 					const PathPartDisc * q = (const PathPartDisc *)(base + p[i].parts.offset);
 					for (UINT j = 0; j < p[i].parts.count; j++) {
 						parts[j].type = (UINT)q[j].kind;
-						parts[j].content = (void *)(size_t)q[j].data;   // as the file has it, for the kinds the old loader left alone
+						parts[j].content = (void *)(size_t)q[j].data;   // other kinds keep the file's value
 						switch (q[j].kind) {
 						case 1: {
 							const PathTargetDisc * t = (const PathTargetDisc *)At(base, q[j].data);
@@ -483,7 +464,7 @@ MissionBin * WideLoadMission(void * block) {
 		Header(out->playerPaths, d->playerPaths, items);
 	}
 
-	// the recordings: a table of the offsets of the player's state blocks that begin them
+	// recordings: offsets of player records, each followed by its input data
 	{
 		void * items = NULL;
 		if (d->recordings.offset > 0) {
@@ -501,7 +482,7 @@ MissionBin * WideLoadMission(void * block) {
 				m->startAngleZ = r->startAngleZ;
 				m->movementState = r->movementState;
 				m->recordOffset = r->recordOffset;
-				m->inputRecord = (DWORD *)(base + offsets[i] + sizeof(PlayerRecordDisc));   // the input data follows the block
+				m->inputRecord = (DWORD *)(base + offsets[i] + sizeof(PlayerRecordDisc));
 				m->path = (void *)(size_t)r->path;
 				table[i] = m;
 			}
@@ -511,7 +492,7 @@ MissionBin * WideLoadMission(void * block) {
 	}
 	Header(out->mapObjects, d->mapObjects, IfSet(base, d->mapObjects.offset));
 
-	// the death warps: the offset of the sections is always set
+	// death warps: the sections' offset is always set
 	{
 		void * items = NULL;
 		if (d->deathWarps.offset > 0) {
@@ -537,13 +518,12 @@ MissionBin * WideLoadMission(void * block) {
 	Header(out->flagLists, d->flagLists, d->flagLists.offset > 0 ? BuildLists(a, base, d->flagLists, true) : NULL);
 	Header(out->mysteryTapes, d->mysteryTapes, IfSet(base, d->mysteryTapes.offset));
 	Header(out->deathBalls, d->deathBalls, IfSet(base, d->deathBalls.offset));
-	// the character previews: the header is set only for a count above 0, and then every list's items are
+	// character previews: set only if the count isn't 0
 	Header(out->characterPreviewLists, d->characterPreviewLists, d->characterPreviewLists.count > 0 ? BuildLists(a, base, d->characterPreviewLists, true) : NULL);
 	if (d->characterPreviewLists.count > 0 && d->characterPreviewLists.offset == 0) {
-		// (RebasePtr of an offset of 0 is the file's start; BuildLists read the lists from there as the old loader did)
+		// an offset of 0 is the start of the file, and BuildLists read the lists from there
 	}
 
-	// the commands
 	BuildCmds(a, base, out->immediateCmds, d->immediateCmds);
 	BuildCmds(a, base, out->listenerCmds, d->listenerCmds);
 	BuildCmds(a, base, out->nonblockingCmds, d->nonblockingCmds);

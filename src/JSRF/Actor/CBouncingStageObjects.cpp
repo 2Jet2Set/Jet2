@@ -1,26 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/CBouncingStageObjects.cpp
-Object 0x000BBD10-0x000BD8B0: the action CBouncingStageObjects (vtable 0x001CDAA0).
-The constructor (0x000BBD10) stores the vtable and has its own exception
-handler block (the handler at 0x00188623, shared with no earlier function). The previous
-function, 0x000BBCF0, is the scalar deleting destructor of CStageCarObject
-(CStageCarObject). The constructor is followed by the destructor (0x000BC0C0),
-Exec1Default (0x000BC160, slot 2), DrawListDefault (0x000BC7E0, slot 3) and
-three members that are reached only from code: 0x000BCC00 (called by
-Exec0Default with the index of the object), 0x000BCE60 and 0x000BCED0 (called
-by CStageParentObject in CStageParentObject, which has them as members of
-CBouncingStageObjects: that is this class, whose objects are the kind 7 stage
-objects). Then the scalar deleting destructor (0x000BCF20) and Exec0Default
-(0x000BCF40, slot 1) with its switch table (0x000BD8B4). The object ends there:
-the next function, 0x000BD8D0, is the constructor of CStageHitEffect (CStageHitEffect)
-with its own handler block (0x00188658).
-*/
+/* CBouncingStageObjects: loose stage objects that can be knocked around (kind 7) */
 
 #include "CBouncingStageObjects.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Whether the draw list set this flag in the last 60 Hz frame. Drawing sets bit 0 and the frame's last Exec1 moves it
+// to bit 1, which the later ticks read.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -33,16 +17,8 @@ static inline void SeenFrameEnd(int * flag) {
 #include "../../MUSASHI/MMath.hpp"
 
 // Address: 0x000BBD10
-// Status: matching
-// Quality: stand-in (the angle goes through a second local that is a dead copy, only for the operand order of the stores)
-// The angle copy goes through two locals (one a dead copy): it adds the IR
-// copies that give the original operand order of the addresses in the stores
-// through this->objects[i] ([ebx + eax + 0x20] at +0xE5; family 7 of
-// docs/compiler.md, as in CShards::CShards). A direct copy gives
-// [eax + ebx + 0x20]. Replace it when a natural form is found.
-// Makes a table of objects for the placements. An object whose model is one
-// that IsNestedSetModel accepts (when bit 3 of the flags is set) is instead made
-// by a nested set of one, with this set as the parent.
+// Makes the table of objects. If bit 3 of the flags is set, an object whose model IsNestedSetModel accepts gets its
+// own nested set, with this set as the parent.
 CBouncingStageObjects::CBouncingStageObjects(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {
@@ -114,20 +90,12 @@ CBouncingStageObjects::CBouncingStageObjects(CActBase * lpParent, eACTID ActID, 
 	}
 }
 
-// Address: 0x000BCF20
-// Status: matching
-// CBouncingStageObjects::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000BCF40
-// Status: matching
-// Moves the objects. State 0 sets one up at its placement and starts it
-// resting (1) or, for a record with bit 22, hidden (5); 1 registers the
-// collider for the objects touched; 3 falls and turns towards rest, and when
-// the object has stopped (it was hit) goes back to 1; 5 waits for a hit
-// (bit 27 of the flags) and starts falling. The flag for "all three axes at
-// rest" is set once before the loop and never set again after it was
-// cleared: the original lets one object that still turns stop every later
-// object from resting in the same frame.
+// States: 0 sets the object up at its placement, 1 rests and queries its collider, 3 falls and turns toward rest, 5
+// is hidden (bit 22 of the record) until bit 27 of the flags says it was hit.
+//
+// Original bug, kept: atRest isn't reset per object, so one that still turns keeps all later ones from resting that
+// frame.
 void CBouncingStageObjects::Exec0Default() {
 	TICK_EVERY(this);
 	int atRest = 1;
@@ -290,7 +258,6 @@ void CBouncingStageObjects::Exec0Default() {
 }
 
 // Address: 0x000BC0C0
-// Status: matching
 CBouncingStageObjects::~CBouncingStageObjects() {
 	if (this->objects != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -302,7 +269,6 @@ CBouncingStageObjects::~CBouncingStageObjects() {
 	}
 }
 
-// Slots 4 to 6 and 12 to 15: bodies that the linker folded into other objects.
 inline void CBouncingStageObjects::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -327,17 +293,8 @@ inline void CBouncingStageObjects::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x000BC160
-// Status: matching
-// The result of NearestContact is tested in the if itself (a named result gave
-// cmp eax, ebp) and each branch copies the contact out of `found`, which is
-// declared in the block (at function scope it took the slot above the loop
-// counter).
-// Moves the objects that were touched: state 1 (at rest) takes the push of
-// the first contact with the stage as its speed and goes to state 3; state 3
-// adds the push of the contact each frame, reflects the speed off the
-// triangle that the object hit (damped by the bounce and the friction of its
-// record) and caps it. Pass-through spin on the result list: the original
-// loops forever on a result whose type is neither 0 nor 1.
+// State 3: adds the push of a contact, reflects the speed off the triangle hit (damped by the record's bounce and
+// friction) and caps it. Hangs on a contact whose type is neither 0 nor 1, as in the original.
 void CBouncingStageObjects::Exec1Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0) {
@@ -352,7 +309,7 @@ void CBouncingStageObjects::Exec1Default() {
 					} while (hit->otherType != 1);
 					float n = vNorm(&hit->otherOffset);
 					if (n > 0.01f) {
-						// pushed for as long as it is touched: a tick's part of the frame's push, its sound once a frame
+						// the push is scaled per tick, its sound plays once a frame
 						float dx = -(n * hit->normal.x);
 						this->objects[i].velocity.x = dx * g_step + this->objects[i].velocity.x;
 						this->objects[i].velocity.y = FAbs(-(n * hit->normal.y));
@@ -404,7 +361,6 @@ void CBouncingStageObjects::Exec1Default() {
 							}
 							this->objects[i].position.z = contact->offset.z + this->objects[i].position.z;
 						}
-						// the friction of a frame in contact, a tick's part of it
 						this->objects[i].velocity.x = this->objects[i].velocity.x - TickApproach(this->objects[i].data.friction) * this->objects[i].velocity.x;
 						this->objects[i].velocity.z = this->objects[i].velocity.z - TickApproach(this->objects[i].data.friction) * this->objects[i].velocity.z;
 						this->objects[i].flags |= 0x20000000;
@@ -473,10 +429,8 @@ void CBouncingStageObjects::Exec1Default() {
 }
 
 // Address: 0x000BC7E0
-// Status: matching
-// Draw list: phase 1 draws every visible object at once, phase 2 places them
-// (storing the matrix) and the action takes the depth of the last, phase 3
-// draws the placed ones. State 5 only marks the object as seen (inView).
+// Phase 1 draws every visible object, phase 2 stores their matrices and takes the depth of the last, phase 3 draws
+// the stored ones. State 5 only sets inView.
 void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0 && this->objects[i].region != -1 && g_stageRegions.IsRegionMarked(this->objects[i].region) != 0) {
@@ -571,13 +525,8 @@ void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000BCC00
-// Status: matching
-// The two projections are one float[2] local: that gives the original's
-// 8-byte frame, with the first in the lower slot and the second kept on the
-// x87 stack (as separate locals, VC7 reused the dead argument slot instead).
-// Sets how far the model of the object is lifted (lift) so that it rests
-// on its radius: the larger of two projections of the extents of the record
-// onto the turned axes, then the radius less that.
+// Sets the lift that makes the model rest on its radius: the larger of two projections of the record's extents onto
+// the turned axes, then the radius less that
 void CBouncingStageObjects::SetRestLift(UINT index) {
 	float projection[2];
 	UINT flags = this->objects[index].data.flags;
@@ -620,10 +569,7 @@ void CBouncingStageObjects::SetRestLift(UINT index) {
 }
 
 // Address: 0x000BCE60
-// Status: matching
-// Sets or clears the bits of mask in the flags of the record (which 0) or of
-// the object (which 1). Called by CStageParentObject (CStageParentObject), which knows
-// this class as CBouncingStageObjects.
+// Sets or clears mask in the flags of the record (which 0) or the object (which 1). Called by CStageParentObject.
 void CBouncingStageObjects::SetFlagBits(UINT index, UINT which, UINT mask, BOOL set) {
 	if (set) {
 		switch (which) {
@@ -647,8 +593,6 @@ void CBouncingStageObjects::SetFlagBits(UINT index, UINT which, UINT mask, BOOL 
 }
 
 // Address: 0x000BCED0
-// Status: matching
-// Sets the velocity of the object to the direction scaled by 0.8, 0.6, 0.8.
 void CBouncingStageObjects::SetVelocityFromDirection(UINT index, UINT unused, D3DVECTOR * direction) {
 	this->objects[index].velocity.x = direction->x * 0.8f;
 	this->objects[index].velocity.y = direction->y * 0.6f;

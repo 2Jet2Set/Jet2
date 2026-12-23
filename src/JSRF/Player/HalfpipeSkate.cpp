@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/HalfpipeSkate.cpp
-A separate object: functions of PlayerGrindView call forward into it, and a function never lies below a callee of its own object.
-*/
+/* More of the player's halfpipe skating (see PlayerGrindView.cpp) */
 
 #include "PlayerGrindView.hpp"
 #include "PlayerTick.hpp"
@@ -8,7 +6,6 @@ A separate object: functions of PlayerGrindView call forward into it, and a func
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x000992D0
-// Status: matching
 void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLanding, float speed) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_DEFAULT;
@@ -45,15 +42,9 @@ void CPlayer::StartHalfpipeSkate(int fromLanding, int createEffect, int playLand
 	this->movementState = MOVESTATE_PIPESKATE;
 }
 
-// Chooses the skating action in the halfpipe by the angle to the wall
-// (angleFromUp) against the thresholds of the stats row: beyond 0xE8 the player
-// turns towards the pipe by 0xF0/60 per frame, beyond 0xD8 SteerTowardsPipe steers,
-// else HalfpipeAirTricks. The store of 0x77 follows each inner if/else once: VC7
-// copies it into both arms (after pop edi in the angle arm); written in each
-// arm with a goto past the rest, the two HalfpipeAirTricks arms are merged into
-// one block. The target angle in a local is what orders the loads.
 // Address: 0x000993D0
-// Status: matching
+// Picks the action by the angle to the wall. Above sharpAngle the player turns towards the pipe, and above steerAngle
+// SteerTowardsPipe steers, if slow or without stick. Else HalfpipeAirTricks.
 void CPlayer::ChooseHalfpipeAction() {
 	if (this->lastAngleFromUp != this->angleFromUp) {
 		SetPipeTurnLimit();
@@ -88,7 +79,6 @@ void CPlayer::ChooseHalfpipeAction() {
 }
 
 // Address: 0x00099560
-// Status: matching
 void CPlayer::ContinueHalfpipeSkate() {
 	if (this->animationLocked == 0) {
 		this->requestedAnimation = 9;
@@ -99,11 +89,10 @@ void CPlayer::ContinueHalfpipeSkate() {
 }
 
 // Address: 0x00099590
-// Status: matching
 void CPlayer::UpdateHandplant() {
 	int first;
 	int second;
-	// pickups and the tag are met on the 60 Hz frames, and the hold counts in them
+	// pickups, the tag and the hold are handled once per 60 Hz frame
 	if (g_playerFrame) {
 		TakePickups();
 		FollowTagStamina();
@@ -141,7 +130,6 @@ void CPlayer::UpdateHandplant() {
 }
 
 // Address: 0x000996A0
-// Status: matching
 void CPlayer::halfpipeAir() {
 	D3DVECTOR forward;
 	D3DVECTOR velocity;
@@ -230,9 +218,6 @@ void CPlayer::halfpipeAir() {
 }
 
 // Address: 0x00099A50
-// Status: matching
-// Refreshes the jump button flag, then the
-// air state handler and the shared per frame updates (no direct caller).
 void CPlayer::UpdateHalfpipeAirFrame() {
 	if (this->jumpHeld != 0) {
 		this->jumpHeld = this->getInputMask_MAYBE() & 1;

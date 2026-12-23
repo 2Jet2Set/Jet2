@@ -1,10 +1,9 @@
-/* x64 versions of the functions of Jet2's MUSASHI/DeviceSetup.cpp written in x86 assembly (see x64/MUSASHI/MMath.cpp). */
+/* x64 versions of the assembly in Jet2's MUSASHI/DeviceSetup.cpp */
 #include <intrin.h>
-#include "piii.h"   // the Pentium III's rcpss and rsqrtss (x64/include)
+#include "piii.h"
 
 // Address: 0x00156120
-// out = (red, green, blue) of the packed colour, each scaled by (alpha, 1 when it is 0, as a
-// signed byte) / 255 with the reciprocal estimate rcpss.
+// out = (red, green, blue), each times alpha / 255. Alpha is a signed byte, and 0 counts as 1.
 void __fastcall unpack3Scaled(D3DVECTOR * out, DWORD packed) {
 	DWORD alpha = packed >> 24;
 	if (alpha == 0) {

@@ -1,15 +1,12 @@
-/* JSRF Decompilation: JSRF/Stage/CPlacedModel.cpp
-Object 0x000D5E60-0x000D62BD: the effect CPlacedModel (vtable 0x001CE5B0)
-and the factory that makes one per placement (0x000D6200).
-*/
+/* CPlacedModel: an animated effect model with collision, made per placement */
 
 #include "CPlacedModel.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The six spheres of the collider and the collider itself
 // Address: 0x00216E28
+// The collider's six spheres and the collider
 static ColliderSpherePart g_placedModelSpheres[6] = {
 	{ { -7.5f, 42.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 0 },
 	{ { 7.5f, 42.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 1 },
@@ -22,7 +19,6 @@ static ColliderSpherePart g_placedModelSpheres[6] = {
 static ColliderSphere g_placedModelSphere = { g_placedModelSpheres, 6, { 0.0f, 35.0f, 0.0f, 35.0f } };
 
 // Address: 0x000D5E60
-// Status: matching
 CPlacedModel::CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = placement->position;
@@ -46,7 +42,6 @@ CPlacedModel::CPlacedModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pl
 }
 
 // Address: 0x000D5FA0
-// Status: matching
 CPlacedModel::~CPlacedModel() {
 	if (this->query.collider != NULL) {
 		g_collisionManager.freeCollider(this->query.collider);
@@ -57,9 +52,7 @@ CPlacedModel::~CPlacedModel() {
 }
 
 // Address: 0x000D6020
-// Status: matching
-// Registers the object collision while the player is near, queries the
-// collider and plays the animation without looping.
+// While the player is near, registers the object's collision. Queries the collider and plays the animation once.
 void CPlacedModel::Exec0Default() {
 	TICK_EVERY(this);
 	if (vDist(&g_missionPlayer->playerPosition, &this->position) < 100.0f) {
@@ -73,15 +66,12 @@ void CPlacedModel::Exec0Default() {
 }
 
 // Address: 0x000D6090
-// Status: matching
-// When something touched the collider, makes an effect and a sound at the
-// point of the touched sphere that the contact direction moves out of it.
+// On a touch, makes an effect and a sound at the edge of the touched sphere, in the contact's direction
 void CPlacedModel::Exec1Default() {
-	D3DVECTOR point;  // declared ahead of the hit pointer: fixes the stack layout and registers
+	D3DVECTOR point;
 	ColliderResult * hit = this->query.results;
-	// a touch makes its effect and its sound once a frame
+	// once per frame
 	if (hit != NULL && g_frame) {
-		// The sphere of a part is its first four floats; a part has nine.
 		point = *(D3DVECTOR *)&this->query.collider->parts[hit->selfSubtype].sphere;
 		vAddProd(&point, &hit->normal, this->query.collider->parts[hit->selfSubtype].sphere.w);
 		if (this->counter <= 0) {
@@ -96,7 +86,6 @@ void CPlacedModel::Exec1Default() {
 }
 
 // Address: 0x000D6130
-// Status: matching
 void CPlacedModel::DrawListDefault(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 7) {
@@ -111,7 +100,6 @@ void CPlacedModel::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000D6190
-// Status: matching
 void CPlacedModel::DrawListFreezeCam(unsigned phase) {
 	SetTranslateTransformedCoord(&this->position.x);
 	if (phase == 7) {
@@ -126,8 +114,7 @@ void CPlacedModel::DrawListFreezeCam(unsigned phase) {
 }
 
 // Address: 0x000D6200
-// Status: matching
-// Makes an effect for each placement of the record.
+// Makes an effect for each placement of the record
 void __cdecl MakePlacements(CActBase * parent, PlacementList * list) {
 	UINT i;
 	PlacementRecord * placement = list->placements;
@@ -135,7 +122,3 @@ void __cdecl MakePlacements(CActBase * parent, PlacementList * list) {
 		new CPlacedModel(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, placement);
 	}
 }
-
-// Address: 0x000D62A0
-// Status: matching
-// CPlacedModel::`scalar_deleting_destructor', generated with the vtable.

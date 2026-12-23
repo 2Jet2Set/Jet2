@@ -1,29 +1,15 @@
-/* Port: the graffiti of the online world (host/online.cpp), which is one for every player of it.
+/* The shared graffiti of the online world (host/online.cpp).
 
-The game keeps, for each mark of each tag, three bits that say who sprayed it: 7 nobody, else the number of a player
-of this machine, and a player can spray any mark that is not theirs (CPlayer::spray_MAYBE). The paint of a mark is
-drawn from one texture that holds four players' graffiti, one above the other, and the three bits choose which
-(Tag::DrawPaint). Online this machine has one player, number 0. A mark another player of the game sprayed has the
-number OTHER here, so that it can be sprayed over, and whose it is is kept beside it (s_applied): the paint is then
-drawn from a texture of this file's that holds that painter's graffiti. A painter is a player as the world knows them
-for good (the server's number for them), so that a mark stays theirs, in their graffiti, when they have gone.
+The game keeps three bits per mark for who sprayed it: 7 is nobody, else a local player's number. Online the local
+player and their gang are MINE and everyone else is OTHER, which can be sprayed over. s_applied keeps the real
+owner: a painter (the server's permanent number for a player) and a gang in one number (host/netwire.h). Other
+players' paint is drawn from textures made here, four painters to a texture like the game's own.
 
-The world is three gangs' (host/netwire.h): a player picks one as they come online (Menu/NetLobby.cpp), and every mark is held by
-the gang it was sprayed for. An "owner" here is a painter and a gang in one number, so a painter who changes gangs is
-somebody else from then on, and what they sprayed before stays the old gang's, in the graffiti they had in it. A mark
-of this player's own gang has their number, 0, whoever painted it: it is not to be sprayed over, and the game shows no
-spray marker on it. The other gangs' graffiti are not this player's to pick (NetGraffitiLocked).
+NetGraffitiTick compares each tag's marks with the world's once per 60 Hz frame, before the actions. Marks the
+player sprayed are reported, marks the world gives to someone else are applied to the tag and the save data.
 
-NetGraffitiTick runs once a 60 Hz frame before the actions. For each tag of the stage it compares the marks with what
-host/online.cpp says the world has: a mark that became this player's is a spray to tell the others of, and a mark the
-world gives to another player is taken over here. Tags are known by the save data's stage and number, which every
-disc has the same, and the save data is written as the tags are, so a stage entered later begins as the world has it.
-
-A player's graffiti is the one of each of the five sizes they selected: one of the disc's, read from this machine's own
-disc by its number, or one they drew, whose picture host/online.cpp fetches. This player's own is taken from the texture
-the game wrote for itself (the Z: drive's JSRF_TEXS0 and JSRF_TEXS1) when it last loaded it, so the others see what
-this player's game shows. The pictures are the compressed blocks the texture is made of, copied a rectangle at a time:
-nothing here reads into them. */
+A graffiti is a disc one, read from the local disc by number, or a drawing, which host/online.cpp downloads. The
+local player's drawings are read from the textures the game wrote to Z: (JSRF_TEXS0 and JSRF_TEXS1). */
 #include <string.h>
 #include <math.h>
 #include "../Stage/CSysTagManager.hpp"
@@ -36,7 +22,7 @@ nothing here reads into them. */
 
 enum { SIZES = 5, MARKS = 10, TAGS = 16 * 80, PAINTERS = 16, SETS = PAINTERS / 4, MINE = 0, OTHER = 1, NOBODY = 7, GANG_BITS = 3 };
 
-// What host/online.cpp says of a painter's graffiti (host/netwire.h's Choice)
+// A painter's graffiti choice, laid out like host/netwire.h's Choice
 struct NetGraffitiChoice {
 	unsigned char      tag[SIZES];
 	unsigned char      custom;
@@ -44,7 +30,7 @@ struct NetGraffitiChoice {
 	unsigned __int64 hash[SIZES];
 };
 extern "C" int  HostInStory(void);                                              // host/start.cpp
-extern "C" int  HostNetGraffitiId(void);                                        // host/online.cpp, as the rest
+extern "C" int  HostNetGraffitiId(void);                                        // host/online.cpp, like the rest below
 extern "C" void HostNetGraffitiOwners(int tag, int owner[10]);
 extern "C" void HostNetGraffitiSpray(int tag, int mark);
 extern "C" int  HostNetGraffitiKept(NetGraffitiChoice * choice);
@@ -58,23 +44,20 @@ extern "C" int  HostNetGraffitiPicture(int size, unsigned __int64 hash, void * o
 extern "C" double HostNetTestSpray(void);                                       // tests
 extern "C" int  HostNetTestTag(int size);
 extern "C" int  HostNetTestCustom(void);
-extern "C" int  HostModGraffiti(int size, void * out);                          // host/textures.cpp: a picture in mods/graffiti
+extern "C" int  HostModGraffiti(int size, void * out);                          // host/textures.cpp, from mods/graffiti
 extern void HostLog(const char * format, ...);
-extern "C" void HostScreen(const char * format, ...);                             // host/script.cpp: what a flow waits for
+extern "C" void HostScreen(const char * format, ...);                             // host/script.cpp: test flows wait on it
 
 extern unsigned g_stageIdToStageIndex[60];      // Files/SaveData.cpp
-extern UINT     g_tagRects[5][4];               // Files/FileManager.cpp: where each size is in a player's part of the texture
-extern char *   g_MarkPressTextFilenames[150];  // the disc's graffiti
+extern UINT     g_tagRects[5][4];               // Files/FileManager.cpp: each size's place in a player's part
+extern char *   g_MarkPressTextFilenames[150];  // the disc's graffiti files
 
-// The bytes of a picture of each size, and the first of the disc's of each size
+// Per size: bytes in a picture, and the first disc graffiti
 static const UINT g_pictureBytes[SIZES] = { 0x4000, 0x4000, 0x18000, 0x20000, 0x40000 };
 static const unsigned char g_firstTag[SIZES] = { 0, 0x1C, 0x38, 0x54, 0x70 };
 
-// A texture of four players' graffiti as the game reads one from a file: the record CTextureSlots::ParseTexture takes
-// (TextureRecordDisc, the file's 32 bytes: the game's TextureDesc has a pointer of 8 bytes, and with it in the record
-// the sizes were read from the wrong words, so the first mark another player sprayed asked for a texture of 2.4 GB),
-// then the blocks, 1024 by 1024 pixels of them. `small` holds the four smaller sizes and `large` the largest, as the
-// game's own two do.
+// Four players' graffiti in one 1024 x 1024 texture, as CTextureSlots::ParseTexture reads it. The record must be the
+// 32-byte TextureRecordDisc, not TextureDesc, whose pointer is 8 bytes.
 struct PaintTexture {
 	TextureRecordDisc record;
 	DWORD             blocks[0x40000];
@@ -83,34 +66,34 @@ enum { SMALL, LARGE };
 static PaintTexture * s_textures[SETS][2];
 static BOOL           s_parsed[SETS][2];
 
-// A painter whose graffiti a texture holds: the nth is in part n % 4 of set n / 4
+// Painter n uses part n % 4 of texture set n / 4
 struct Painter {
-	int               owner;      // the painter; 0: free
-	NetGraffitiChoice choice;     // what its part of the textures was made from
-	BOOL              whole;      // every picture of the player's own was here when it was made
-	UINT              used;       // the frame a mark of the player's was last drawn or made
+	int               owner;      // 0 is free
+	NetGraffitiChoice choice;     // what its textures were made from
+	BOOL              whole;      // all of its own drawings had arrived when it was made
+	UINT              used;       // frame one of its marks was last drawn, or it was made
 	UINT              made;
 };
 static Painter s_painters[PAINTERS];
-static int           s_applied[TAGS][MARKS];   // each mark's owner as the tag here has it (0: as the save data began)
-static unsigned char s_shown[TAGS][MARKS];     // and the number its state was given for that: MINE, OTHER or NOBODY
-static int           s_gang;                   // the gang this player is in
-static int           s_wanted[16];             // the owners a draw found no texture for (0: none)
+static int           s_applied[TAGS][MARKS];   // owner of each mark as applied to the tag, 0 when still as in the save data
+static unsigned char s_shown[TAGS][MARKS];     // the number each mark's state was given: MINE, OTHER or NOBODY
+static int           s_gang;                   // the local player's gang
+static int           s_wanted[16];             // owners a draw found no texture for, 0 is empty
 static UINT  s_frame, s_seenTag;
 static BOOL  s_loaded;
 static BYTE * s_scratch;
 
 static BOOL Online() { return HostNetGraffitiId() != 0 && HostInStory(); }
 
-// The tag's number in the world's table, or -1: the tags of the save data, which a stage's missions all share
+// The tag's index in the world's table, shared by all missions of a stage, or -1
 int NetGraffitiKey(UINT stageID, UINT tagIndex) {
 	if (stageID == (UINT)-1 || tagIndex >= 80) return -1;
 	UINT stage = g_stageIdToStageIndex[(stageID & 0xFFFF) % 10 + ((stageID >> 16) % 10) * 10];
 	return stage < 16 ? (int)(stage * 80 + tagIndex) : -1;
 }
 
-// Copies a picture into (or out of) the part of a texture that is a player's of that size: the rectangle of
-// FileManager::CopyTagToImage, in blocks of four bytes, 1024 to a row
+// Copies a picture into or out of a player's part of a texture. Same rectangle as FileManager::CopyTagToImage, in
+// 4-byte blocks, 1024 per row.
 static void CopyPicture(DWORD * blocks, UINT size, UINT part, DWORD * picture, BOOL out) {
 	UINT x = g_tagRects[size][0] * 128, w = g_tagRects[size][2] * 128;
 	UINT y = (g_tagRects[size][1] + part * 2) * 32, h = g_tagRects[size][3] * 32;
@@ -120,7 +103,7 @@ static void CopyPicture(DWORD * blocks, UINT size, UINT part, DWORD * picture, B
 	}
 }
 
-// Reads a file that is exactly this long
+// Reads a file that must be exactly this long
 static BOOL ReadWhole(const char * path, void * out, UINT bytes) {
 	HANDLE file = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (file == INVALID_HANDLE_VALUE) return FALSE;
@@ -130,7 +113,7 @@ static BOOL ReadWhole(const char * path, void * out, UINT bytes) {
 	return ok;
 }
 
-// One of the disc's graffiti, which must be of the size
+// Reads a disc graffiti, which must be of the given size
 static BOOL ReadDiscTag(UINT tag, UINT size, void * out) {
 	char path[256];
 	if (tag >= 150) return FALSE;
@@ -139,7 +122,7 @@ static BOOL ReadDiscTag(UINT tag, UINT size, void * out) {
 	return ReadWhole(path, out, g_pictureBytes[size]);
 }
 
-// Gives the game's graphics a texture of this file's as it is now
+// Uploads a texture to the graphics interface
 static void Upload(UINT set, UINT which) {
 	PaintTexture * texture = s_textures[set][which];
 	if (texture == NULL) return;
@@ -159,8 +142,8 @@ static void Upload(UINT set, UINT which) {
 	g_pMGameGLInterface->LoadTexture(slot, &desc);
 }
 
-// Makes a painter's part of its set's two textures from the player's choice. A size whose picture is not here yet
-// (or is not on this disc) has the disc's first of the size meanwhile.
+// Fills a painter's part of its two textures. A picture that hasn't arrived, or isn't on this disc, is replaced by
+// the disc's first of that size.
 static void Paint(UINT n) {
 	Painter & painter = s_painters[n];
 	UINT set = n / 4, part = n % 4;
@@ -170,7 +153,7 @@ static void Paint(UINT n) {
 		PaintTexture * texture = (PaintTexture *)operator new(sizeof(PaintTexture));
 		memset(texture, 0, sizeof(PaintTexture));
 		texture->record.key = 0x7F5A0000 + set * 2 + which;
-		texture->record.width = 0x400;   // (the Xbox's record has 0x400 as the dimensions' word: a width of 1024, a height of 0)
+		texture->record.width = 0x400;   // the Xbox's record has 0x400 here: width 1024, height 0
 		texture->record.flags = 0x206;
 		s_textures[set][which] = texture;
 	}
@@ -191,15 +174,15 @@ static void Paint(UINT n) {
 	painter.made = s_frame;
 }
 
-// The painter of an owner, or -1
+// The painter's index, or -1
 static int PainterOf(int owner) {
 	for (int n = 0; n < PAINTERS; n++)
 		if (s_painters[n].owner == owner) return n;
 	return -1;
 }
 
-// Which texture and which part of it the paint of a mark is drawn from (Tag::DrawPaint): FALSE for a mark that is
-// this machine's to draw as it always has. large: the tag is of the largest size.
+// Texture and part to draw a mark's paint from (Tag::DrawPaint). FALSE when the game's own texture is right. large:
+// the tag is of the largest size.
 BOOL NetGraffitiPaint(int key, UINT mark, BOOL large, UINT * textureKey, UINT * part) {
 	if (key < 0 || mark >= MARKS || !Online()) return FALSE;
 	int owner = s_applied[key][mark];
@@ -216,26 +199,23 @@ BOOL NetGraffitiPaint(int key, UINT mark, BOOL large, UINT * textureKey, UINT * 
 	return TRUE;
 }
 
-// Whether a mark is nobody's in the online world, and so bare: the paint the story's missions put on the walls for
-// its rival gangs is not shown there (Tag::DrawPaint)
+// Whether nobody online owns the mark. The story's rival gang paint is hidden then (Tag::DrawPaint).
 BOOL NetGraffitiBare(int key, UINT mark) { return Online() && key >= 0 && mark < MARKS && s_applied[key][mark] == 0; }
 
-// Whether marks other players sprayed are here to be sprayed over (Tag::Exec0Default)
+// Whether other players' marks can be sprayed over (Tag::Exec0Default)
 BOOL NetGraffitiShared() { return Online(); }
 
 BOOL NetGraffitiLocked(int tag);
 
-// A new world (Menu/NetLobby.cpp's HostNetWorld, which empties the save data): no mark is anyone's
+// Clears all owners for a new world (HostNetWorld, Menu/NetLobby.cpp)
 void NetGraffitiReset() {
 	memset(s_applied, 0, sizeof s_applied);
 	memset(s_shown, NOBODY, sizeof s_shown);
 	memset(s_painters, 0, sizeof s_painters);
 	memset(s_wanted, 0, sizeof s_wanted);
 	s_loaded = FALSE;
-	// the gang they picked (Menu/NetLobby.cpp), and the graffiti they had in it when they were last in it; one who never
-	// had any in this gang gets one of the gang's own of each size at random, so that a wall is not all one graffiti,
-	// and has those from then on (TellMine tells the server, which keeps them by gang). A drawing of theirs is in a
-	// save of their own, which the online game has not: one of the gang's stands for it
+	// Use the graffiti the player last had in this gang, or the gang's own for sizes without one or with a drawing
+	// (those are in the player's own save, which isn't loaded online)
 	s_gang = HostNetGang();
 	NetGraffitiChoice kept;
 	BOOL known = HostNetGraffitiKept(&kept);
@@ -244,23 +224,22 @@ void NetGraffitiReset() {
 		g_SaveData.SetSelectedTag(0, (eTAGTYPE)size, good ? kept.tag[size] : HostGangSignature(s_gang, size), FALSE);
 		HostLog("graffiti: gang %d, size %u: %s %d", s_gang, size, good ? "kept" : "the gang's own,", (int)g_SaveData.GetSelectedTag(0, (eTAGTYPE)size, FALSE));
 	}
-	for (UINT size = 0; size < SIZES; size++)   // (a test's selection)
+	for (UINT size = 0; size < SIZES; size++)   // a test's selection
 		if (HostNetTestTag(size) >= 0) {
 			g_SaveData.SetSelectedTag(0, (eTAGTYPE)size, HostNetTestTag(size), FALSE);
 			s_gang = HostGangOfTag(HostNetTestTag(size));
 		}
 }
 
-// Whether one of the disc's graffiti is another gang's, and so not this player's to pick (CGraffitiEditor, state 3)
-// A graffiti of the board that is not this player's to pick: one they have not bought (host/netwire.h's cash)
+// Whether a disc graffiti can't be picked: another gang's, or not bought yet (CGraffitiEditor, state 3)
 extern "C" int HostNetOwnsTag(int tag);
 BOOL NetGraffitiLocked(int tag) {
 	if (HostNetGraffitiId() == 0) return FALSE;
 	return !HostNetOwnsTag(tag);
 }
 
-// This player's graffiti, once the game has loaded its own texture of it: the selection, and of each size that is the
-// player's own drawing its picture, from that texture's file
+// Sends the local player's selection, with the picture of each drawing read from the game's texture files. Called
+// once the game has loaded its own texture.
 static void TellMine() {
 	static const char * files[2] = { "Z:\\Media\\Mark\\DEFAULT\\JSRF_TEXS0.JTX", "Z:\\Media\\Mark\\DEFAULT\\JSRF_TEXS1.JTX" };
 	NetGraffitiChoice choice;
@@ -288,8 +267,8 @@ static void TellMine() {
 	if (image != NULL) operator delete(image);
 }
 
-// The painters: one more made a frame for an owner a draw wanted, in a free place or the place of the one whose marks
-// were drawn longest ago; and each second, those whose player chose other graffiti, or whose pictures have come
+// Makes at most one painter per frame, for an owner that a draw asked for, in a free place or the one unused longest.
+// Once a second, refreshes one whose choice changed or whose pictures arrived.
 static void Painters() {
 	for (int w = 0; w < 16; w++) {
 		int owner = s_wanted[w];
@@ -300,12 +279,12 @@ static void Painters() {
 		int place = 0;
 		for (int n = 1; n < PAINTERS; n++)
 			if (s_painters[place].owner != 0 && (s_painters[n].owner == 0 || s_painters[n].used < s_painters[place].used)) place = n;
-		if (s_painters[place].owner != 0 && s_frame - s_painters[place].used < 120) continue;   // all of them are in sight
+		if (s_painters[place].owner != 0 && s_frame - s_painters[place].used < 120) continue;   // all are in view
 		s_painters[place].owner = owner;
 		s_painters[place].choice = choice;
 		s_painters[place].used = s_frame;
 		Paint(place);
-		HostLog("painter %d's graffiti is shown here", owner);
+		HostLog("showing painter %d's graffiti", owner);
 		return;
 	}
 	if (s_frame % 60 != 0) return;
@@ -334,8 +313,8 @@ void NetGraffitiTick() {
 		return;
 	}
 	s_frame++;
-	// the game's own graffiti textures were loaded again: this player's choice is told, and this file's textures are
-	// given again, as the game gives its own (it frees the textures it has between two missions)
+	// The game reloaded its graffiti textures, which it frees between missions: send the player's choice again and
+	// upload our textures again
 	BOOL loaded = g_lpActMan->GetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE) != 0;
 	if (loaded && !s_loaded) {
 		TellMine();
@@ -349,11 +328,11 @@ void NetGraffitiTick() {
 
 	UINT newest = s_seenTag;
 	for (CSysTagManagerChild * tag = g_lpTagManager.getTagList(); tag != NULL; tag = tag->next) {
-		// a save point's tag (type 5) is each player's own: sprayed over by another it would be no save point until
-		// sprayed again, and gone from under a player whose menu is up
+		// Skip save points (type 5), which are each player's own. If another player sprayed over one, it would stop
+		// being a save point until sprayed again, even with its menu open.
 		int key = tag->excludeFromTagProgress || tag->type == 5 ? -1 : NetGraffitiKey(tag->stageID, tag->tagIndex);
 		if (key < 0) continue;
-		BOOL fresh = tag->id > s_seenTag;   // made since the last frame: its marks are as the save data has them
+		BOOL fresh = tag->id > s_seenTag;   // new since the last frame, its marks come from the save data
 		if (tag->id > newest) newest = tag->id;
 		int owner[MARKS];
 		HostNetGraffitiOwners(key, owner);
@@ -361,7 +340,7 @@ void NetGraffitiTick() {
 		for (UINT i = 0; i < tag->GMarkCnt && i < MARKS; i++) {
 			UINT state = tag->frontTagState >> i * 3 & 7;
 			if (state == MINE && s_shown[key][i] != MINE) {
-				// this player sprayed it
+				// sprayed by the local player
 				s_applied[key][i] = me;
 				s_shown[key][i] = MINE;
 				HostNetGraffitiSpray(key, i);
@@ -370,23 +349,23 @@ void NetGraffitiTick() {
 			if (owner[i] == 0) continue;
 			BOOL ours = owner[i] == me || (owner[i] & GANG_BITS) != 0 && (owner[i] & GANG_BITS) == (me & GANG_BITS);
 			UINT shown = ours ? MINE : OTHER;
-			BOOL sprayed = owner[i] != s_applied[key][i];   // (else this player is in another gang than they were)
+			BOOL sprayed = owner[i] != s_applied[key][i];   // FALSE when only the local player's gang changed
 			if (!sprayed && shown == s_shown[key][i]) continue;
 			s_applied[key][i] = owner[i];
 			s_shown[key][i] = (unsigned char)shown;
 			changed = TRUE;
 			tag->frontTagState &= ~(7 << i * 3);
 			tag->frontTagState |= shown << i * 3;
-			if (!sprayed || owner[i] == me) continue;   // (its own, sprayed in a game it left and came back to)
+			if (!sprayed || owner[i] == me) continue;   // the player's own, from an earlier connection
 			if (fresh) {
 				tag->marks[i].paintFade = 1.5f;
 			} else {
-				// sprayed now: the paint comes as this player's own does, with the same puff of spray
+				// just sprayed: fade the paint in with a puff, like the player's own
 				tag->marks[i].paintFade = 0.0f;
 				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) effects->CreateEffect(0xC, &tag->marks[i].position, NULL);
 #ifdef JET2_TESTS
-				if (HostNetTestSpray() == 0) {   // (a test's watcher goes there)
+				if (HostNetTestSpray() == 0) {   // the test's watcher goes there
 					s_testTag = tag->id;
 					s_testMark = i;
 				}

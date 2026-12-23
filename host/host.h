@@ -6,17 +6,17 @@ void HostDumpOtherThreads();
 void HostLog(const char * format, ...);
 extern char g_card[128];
 void HostMachine(char * text, size_t size);
-void HostLogEnded(const char * why);   // the log's last line when the game closes as it should (host/log.cpp)
-void HostEvent(const char * format, ...);   // a line of the flight recorder, written to the log at a crash (host/log.cpp)
+void HostLogEnded(const char * why);   // logs a clean exit (host/log.cpp)
+void HostEvent(const char * format, ...);   // adds a line to the flight recorder, logged on a crash (host/log.cpp)
 void HostRecentLog(FILE * out);   // the last lines logged, oldest first
 [[noreturn]] void HostFatal(const char * format, ...);
 
-// Where the time of a frame goes, for the hitch log: seconds and counts since the last frame.
+// Where a frame's time goes, for the hitch log
 enum { SPENT_COMPILE, SPENT_HASH, SPENT_CREATE, SPENT_KINDS };
 extern double g_spent[SPENT_KINDS];
 extern unsigned g_spentCount[SPENT_KINDS];
 double HostSeconds();
-uint64_t HostHashBytes(const void * data, size_t bytes);   // of memory, to see that it changed (device.cpp)
-uint64_t HostProbeBytes(const void * data, size_t bytes);  // of a little of it, 8 bytes at least
+uint64_t HostHashBytes(const void * data, size_t bytes);   // to detect changed memory (device.cpp)
+uint64_t HostProbeBytes(const void * data, size_t bytes);  // samples the data, needs at least 8 bytes
 #include <string>
 void HostShaderFailed(const std::string & source, const char * errors);   // logs it and saves the source (device.cpp)

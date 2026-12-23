@@ -1,7 +1,6 @@
-// tools/europe.py wrote this: where a European disc's executable keeps each table of texts that the game reads
-// from it (src/JSRF/Files/Europe.cpp), one address for each executable known, in the order of EUROPE_BUILD's
-// link times. The numbers before the addresses: the texts of a row; or the texts a language and those before
-// the first language's; or the bytes of a label.
+// Written by tools/europe.py for Europe.cpp: the address of each text table in the known European executables, in the
+// order of EUROPE_BUILD's link times. The numbers before the addresses are the texts per row, the texts per language
+// and those before the first language, or the bytes per label.
 EUROPE_BUILD(0x3c5f7326)
 EUROPE_ROWS(airTrickNames, 75, 0x00222cbc)
 EUROPE_ROWS(charNames, 24, 0x002217f8)

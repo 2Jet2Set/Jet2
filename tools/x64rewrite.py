@@ -1,14 +1,12 @@
-r"""The x64 build's rewrite of Jet2's structures: every pointer member of a struct, class or union becomes a pointer of
-32 bits (MSVC's `T * __ptr32`), so the game's structures keep the layout they have on the Xbox.
+r"""Rewrites the game's structures for x64: every pointer member becomes 32 bits (`T * __ptr32`), so structures keep their
+Xbox layout.
 
-The game reads its files into memory and uses them in place as its structures, relocating the offsets in them to
-pointers of 32 bits; Smilebit's assembly reads structures at fixed offsets; and the game's code counts on the x86
-sizes in places. With its pointers kept to 32 bits, a structure without virtual functions has the same layout as
-on the Xbox (a class with them has a vtable pointer of 8 bytes, four more than there). The x64 build links with
-/LARGEADDRESSAWARE:NO, so every address fits.
+The game uses its files in place as structures, the original assembly reads fixed offsets, and some code counts in x86
+sizes. A class with virtual functions still grows by 4 bytes for its vtable pointer.
 
-What is left alone: function pointers and pointers to arrays (MSVC calls through and indexes a 32-bit one of
-those wrong), members in templates, static members, typedefs, references, and declarations with parentheses."""
+Left alone: function pointers, pointers to arrays, members in templates, static members, typedefs, references and
+declarations with parentheses.
+"""
 import re
 
 KEYWORDS_SKIP = re.compile(r'^(static|typedef|friend|using|virtual|enum|template|extern|operator|return|goto|case|default)\b')
@@ -16,7 +14,7 @@ ACCESS = re.compile(r'^\s*(public|private|protected)\s*:')
 
 
 def mask(text):
-    """The text with comments, strings, characters and preprocessor lines blanked (same length), for scanning."""
+    """Blanks comments, strings, characters and preprocessor lines, keeping the length."""
     out = list(text)
     i, n = 0, len(text)
     line_start = True
@@ -26,7 +24,7 @@ def mask(text):
             i += 1
             continue
         if line_start and c == '#':
-            # a preprocessor line, with its continuations
+            # preprocessor line and its continuations
             j = i
             while j < n:
                 k = text.find('\n', j)
@@ -71,9 +69,9 @@ def mask(text):
 
 
 def member_stars(stmt):
-    """The positions in a member declaration (masked) after which __ptr32 goes; [] when it is left alone."""
+    """Where __ptr32 goes in a masked member declaration, or [] to leave it alone."""
     s = stmt
-    # access specifiers ahead of the declaration
+    # skip access specifiers
     while True:
         m = ACCESS.match(s)
         if not m:
@@ -83,7 +81,7 @@ def member_stars(stmt):
     if not body or '*' not in body:
         return []
     if re.search(r'vtbl|vtable', body, re.I):
-        return []   # a vtable pointer, as the compiler's objects have it
+        return []
     if KEYWORDS_SKIP.match(body) or '(' in body or '<' in body or '&' in body or '__ptr32' in body or '[' in body.split('=')[0] and '(*' in body:
         return []
     decl_end = s.find('=')
@@ -91,7 +89,7 @@ def member_stars(stmt):
     stars, depth = [], 0
     for i, c in enumerate(decl):
         depth += {'[': 1, ']': -1}.get(c, 0)
-        if c == '*' and depth == 0:   # not a product in an array's size
+        if c == '*' and depth == 0:   # not a multiplication in an array size
             stars.append(i + 1)
     # `T * const p`: leave it
     for p in stars:
@@ -104,14 +102,15 @@ FUNCTION_POINTER = re.compile(r'\(\s*(?:__\w+\s+)?\*')
 
 
 def ptr32_members(text):
-    """text with __ptr32 after the stars of the pointer members of its structures. A structure with a function
-    pointer among its members is a vtable or a table of callbacks, laid out as the compiler's: it is left alone."""
+    """Adds __ptr32 to the pointer members of structures. Skips structures with a function pointer, which are vtables or
+    callback tables.
+    """
     code = mask(text)
     inserts = []
-    stack = []          # per open brace: [kind, typedef, inserts, has a function pointer]; kind 'S' a structure
-                        # body, 'O' other code, 'T' namespace or extern "C"
-    last = 0            # where the statement in front of the scanner began
-    skip_next = False   # the declarators after a typedef'd structure's body
+    stack = []          # per open brace: [kind, typedef, inserts, has a function pointer]. Kind 'S' is a structure body,
+						# 'O' other code, 'T' a namespace or extern "C".
+    last = 0            # start of the current statement
+    skip_next = False   # the declarators after a typedef'd structure
     for i, c in enumerate(code):
         if c == '{':
             prefix = code[last:i]
@@ -156,9 +155,7 @@ CAST = re.compile(r'\(\s*((?:const\s+|struct\s+|unsigned\s+)?[A-Za-z_][\w:]*)((?
 
 
 def deref_casts(text):
-    """A cast to a pointer to pointer that is read through at once, *(T **)e or ((T **)e)[i], is the game reading
-    pointers it keeps in 32 bits (its files, its structures): the levels under the outermost become 32-bit,
-    (T * __ptr32 *)e. Read through it, a native pointer slot gives the same (its upper half is zero below 2 GB)."""
+    """Turns *(T **)e and ((T **)e)[i] into (T * __ptr32 *)e. These read pointers the game stores as 32 bits."""
     code = mask(text)
     edits = []
     for m in CAST.finditer(code):
@@ -166,7 +163,7 @@ def deref_casts(text):
         deref = before.endswith('*') and not re.search(r'[\w)\]]\s*\*$', before)
         indexed = False
         if before.endswith('('):
-            # ((T **)e)[i]: the parenthesis around the cast and its operand, then an index
+            # find the index after the parenthesis
             depth, i = 1, m.end()
             while i < len(code) and depth:
                 depth += {'(': 1, ')': -1}.get(code[i], 0)
@@ -182,7 +179,7 @@ def deref_casts(text):
 
 
 def call_arguments(code, open_paren):
-    """The (start, end) of each argument of the call whose '(' is at open_paren, and the index of its ')'."""
+    """The (start, end) of each argument of the call at open_paren, and the index of its ')'."""
     i, depth, start = open_paren + 1, 1, open_paren + 1
     args = []
     while i < len(code) and depth:
@@ -203,7 +200,7 @@ def call_arguments(code, open_paren):
 
 
 def postfix_start(code, i):
-    """Where the postfix expression ending in the name at i begins: `this->buffer->` of this->buffer->Lock."""
+    """Where the postfix expression ending in the name at i begins, e.g. `this->buffer->` in this->buffer->Lock."""
     j = i
     while True:
         k = j - 1
@@ -230,7 +227,7 @@ def postfix_start(code, i):
                 while k >= 0 and code[k] in ' \t\r\n':
                     k -= 1
                 if k >= 0 and (code[k].isalnum() or code[k] == '_' or code[k] in ')]'):
-                    continue   # a call or an index: its own operand goes on
+                    continue
                 break
             if code[k].isalnum() or code[k] == '_':
                 while k >= 0 and (code[k].isalnum() or code[k] == '_'):
@@ -241,12 +238,12 @@ def postfix_start(code, i):
 
 
 def out_arguments(text, names, keep=False):
-    """The calls of the functions `names`, whose arguments `&x` (or `(T **)&x`, PPCAST) may be a 32-bit member's
-    address (ptr32.h):
+    """Rewrites calls to `names` whose arguments `&x` (or `(T **)&x`, PPCAST) may be a 32-bit member's address (ptr32.h).
 
-    keep=False, functions that write through the argument before they return: the call becomes
-    OUT32_CALL(&x, [&](auto o) { return f(..., o, ...); }), which writes the member as soon as f returns.
-    keep=True, functions that keep the address to write later: the argument becomes P32P() * &x."""
+        keep=False: the function writes before it returns. The call becomes
+        OUT32_CALL(&x, [&](auto o) { return f(..., o, ...); }), which stores the member when f returns.
+        keep=True: the function writes later. The argument becomes P32P() * &x.
+    """
     if not names:
         return text
     call = re.compile(r'\b(?:' + '|'.join(map(re.escape, names)) + r')\s*\(')
@@ -308,13 +305,12 @@ DELETE = re.compile(r'\bdelete\b\s*(?:\[\s*\])?')
 
 
 def delete_operands(text):
-    """The operand of each delete expression goes through P64 (ptr32.h): `delete m_list;` becomes
-    `delete P64(m_list);`. clang does not delete through a 32-bit pointer, which a member is."""
+    """`delete m_list;` becomes `delete P64(m_list);`. clang can't delete through a 32-bit pointer."""
     code = mask(text)
     edits = []
     for m in DELETE.finditer(code):
         before = code[:m.start()].rstrip()
-        if before.endswith('operator') or before.endswith('='):   # operator delete, and a deleted function
+        if before.endswith('operator') or before.endswith('='):   # operator delete, or a deleted function
             continue
         i, depth = m.end(), 0
         while i < len(code):
@@ -356,8 +352,7 @@ def close_of(code, i):
 
 
 def cast_operand_end(code, i):
-    """Where the operand of a cast ends, the operand starting at i: its prefix operators and casts, its primary
-    expression and what is applied to that (members, indexes, calls). None when no operand starts there."""
+    """Where the cast operand starting at i ends, or None if there is none."""
     n = len(code)
     while True:   # prefix
         while i < n and code[i] in ' \t\r\n':
@@ -373,7 +368,7 @@ def cast_operand_end(code, i):
                 j = m.end()
                 while j < n and code[j] in ' \t\r\n':
                     j += 1
-                # a cast in front of the operand: its type ends with a star, or a name or number follows it
+                # it's a cast if its type ends with a star or a name or number follows
                 if j < n and (m.group().rstrip(') \t').endswith('*') and (code[j].isalnum() or code[j] in '_(&*"\'')
                               or code[j].isalnum() or code[j] in '_"\''):
                     i = m.end()
@@ -412,11 +407,10 @@ def cast_operand_end(code, i):
 
 
 def pointer_cast_operands(text):
-    """The operand of each cast to a pointer goes through P64 (ptr32.h): `(CPlayer *)camera->m_lpParent` becomes
-    `(CPlayer *)P64(camera->m_lpParent)`. Where the operand is a 32-bit pointer to a base class of the cast's,
-    clang converts the class and forgets the width: it uses the four bytes as a native pointer where it stores
-    them. Handed the native pointer, it converts it right."""
-    while True:   # a cast inside another's operand is found in the pass after it
+    """`(CPlayer *)camera->m_lpParent` becomes `(CPlayer *)P64(camera->m_lpParent)`. Casting a 32-bit base pointer
+    directly makes clang treat its four bytes as a native pointer.
+    """
+    while True:   # repeat for casts nested in operands
         changed = cast_operands_once(text)
         if changed == text:
             return text
@@ -433,9 +427,9 @@ def cast_operands_once(text):
         before = code[:m.start()].rstrip()
         word = re.search(r'[A-Za-z_]\w*$', before)
         if word and word.group() not in BEFORE_CAST:
-            continue   # a call, a declaration's parameters, sizeof
+            continue   # a call, parameters or sizeof
         if before.endswith(('>', ']')):
-            continue   # static_cast<T>(...)'s like, and what follows an index
+            continue   # static_cast<T>(...), or after an index
         end = cast_operand_end(code, m.end())
         if end is None or not text[m.end():end].strip():
             continue
@@ -455,10 +449,9 @@ CHAR_ARRAY = re.compile(r'\bchar\b[^*;{}]*\[[^*;{}]*$')
 
 
 def literal_elements(text):
-    """A string literal that is a whole element of a braced initializer is cast, `{ 0, "Warp" }` becoming
-    `{ 0, (char *)"Warp" }`: the element may be a 32-bit `char *` member, which clang does not take a literal for
-    (a literal converts to `char *` by a rule of its own, which stops at the native pointer). An array of characters
-    initialized by literals, `char names[4][8] = { ... }`, is left as it is."""
+    """`{ 0, "Warp" }` becomes `{ 0, (char *)"Warp" }`, since clang won't convert a literal to a 32-bit `char *`. Leaves
+    arrays of characters like `char names[4][8] = { ... }` alone.
+    """
     code = mask(text)
     edits = []
     done = 0
@@ -492,10 +485,9 @@ ENUM_OPEN = re.compile(r'\benum(\s+\w+)?(\s*)\{')
 
 
 def enum_int(text):
-    """Every `enum NAME {` of C++ with the underlying type int that MSVC gives it. Under the Itanium C++ ABI (Linux) clang
-    gives an enum without a negative enumerator an unsigned type, so `0 <= id` of an `eACTID` holding -1 is always true;
-    clang has no flag for MSVC's rule (it keys on the target triple). An enum of the game that is already fixed or
-    scoped is left alone (a `:` or `class` is not matched)."""
+    """Gives every plain C++ enum the type int, like MSVC. On Linux clang makes an enum without negative values unsigned,
+    so `0 <= id` is always true for an `eACTID` holding -1.
+    """
     code = mask(text)
     out, last = [], 0
     for m in ENUM_OPEN.finditer(code):

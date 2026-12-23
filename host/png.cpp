@@ -1,4 +1,3 @@
-// PNG files by SDL (png.h).
 #include <windows.h>
 #include <string.h>
 #include <SDL3/SDL.h>

@@ -1,6 +1,5 @@
-/* The port's fold.h, for x64: Jet2's stand-ins for the unused functions of the original objects (docs/layout.md,
-   "The fold") are sized naked functions in x86 inline assembly, which only matter to the matching build's linker.
-   Nothing calls them, and the x64 compiler has no inline assembly, so here each is an empty function. */
+/* Stand-ins for unused functions of the original library objects (docs/layout.md, "The fold"). Nothing calls them, so
+each is an empty function here. */
 #ifdef __cplusplus
 #define FOLD_C extern "C"
 #else

@@ -1,20 +1,17 @@
-/* JSRF Decompilation: JSRF/Effect/ShadowVolumes.cpp
-CPathThrower_MAYBE, CShadowVolumes, 0x000E4F10-0x000E5430.
-*/
+/* CShadowVolumes, and CPathThrower_MAYBE::Exec1Default */
 
 #include "../Actor/CPathThrower_MAYBE.hpp"
 #include "../../MUSASHI/CQuadBatch.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000E4F10
-// Status: matching
 void CPathThrower_MAYBE::Exec1Default() {
 	if (!(this->flags & 0x2000)) {
 		if ((UINT)this->state <= 2) {
 			this->PushOutOfWalls();
 			this->length = vDist(&this->probeFrom, &this->probeTo);
 		}
-		// the tag and the points are asked and placed once a frame, as their registries run
+		// once a frame, like the registries
 		if (!g_frame) {
 			return;
 		}
@@ -44,7 +41,7 @@ void CPathThrower_MAYBE::Exec1Default() {
 #include "../Hud/ScreenVertex.hpp"
 
 // Address: 0x00218B70
-// The four corners of the screen that the volumes darken
+// The full-screen quad that darkens the volumes
 static ScreenVertex g_darkenScreenCorners[4] = {
 	{ 0.0f, 0.0f, 0x80808060, 0, 0.0f, 0.0f },
 	{ 640.0f, 0.0f, 0x80808060, 0, 1.0f, 0.0f },
@@ -52,11 +49,8 @@ static ScreenVertex g_darkenScreenCorners[4] = {
 	{ 640.0f, 480.0f, 0x80808060, 0, 1.0f, 1.0f }
 };
 
-
 // Address: 0x000E5030
-// Status: matching
-// Draw hook for the pass 10: darkens the screen with stencil volumes of the
-// objects of the owner.
+// Pass 10: darkens the screen inside the stencil volumes of the owner's objects
 void CShadowVolumes::Draw(unsigned phase) {
 	if (phase == 10) {
 		this->buffer->SetScale(1.0f, 1.0f);
@@ -125,23 +119,16 @@ void CShadowVolumes::Draw(unsigned phase) {
 }
 
 // Address: 0x000E5380
-// Status: matching
 CShadowVolumes::CShadowVolumes() {
 	g_drawFactory->createChild(1, 0, &this->buffer);
 }
 
 // Address: 0x000E53D0
-// Status: matching
 CShadowVolumes::~CShadowVolumes() {
 	this->buffer->ClearVertices();
 	this->buffer->Release();
 }
 
-// Slot 3: folded into the thunk 0x000AEE80 (a jump to slot 2)
 inline void CShadowVolumes::DrawEvent_MAYBE(unsigned phase) {
 	this->Draw(phase);
 }
-
-// Address: 0x000E5430
-// Status: matching
-// CShadowVolumes::`scalar_deleting_destructor', generated with the vtable.

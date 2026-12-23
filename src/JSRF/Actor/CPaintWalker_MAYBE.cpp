@@ -1,11 +1,5 @@
-/* JSRF Decompilation: JSRF/Actor/CPaintWalker_MAYBE.cpp
-Object 0x000E7EC0-0x000E96DF: the sound helper of the owner and the mission
-object CPaintWalker_MAYBE (vtable 0x001CEE44, 0x2E0 bytes), derived from
-CPointWalker like CBouncingWalker (CBouncingWalker), whose code it repeats with its
-own file (FileGet type 5, entry 2), parameters and collider boxes, and with its
-own fields from 0xE8 (models, animations, pose and the frames are four bytes
-earlier than in CBouncingWalker, and 0x100 is another frame).
-*/
+/* CPaintWalker_MAYBE: a CPointWalker like CBouncingWalker, with its own file (FileGet type 5, entry 2), parameters
+and boxes */
 
 #include <string.h>
 #include <math.h>
@@ -13,11 +7,8 @@ earlier than in CBouncingWalker, and 0x100 is another frame).
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-
 // Address: 0x000E7EC0
-// Status: matching
-// Plays the sound of a kind (the ids 0x1B-0x22) at a position; -1 for any
-// other id.
+// Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl RequestWalkerSound(int id, D3DVECTOR * position) {
 	int sound = g_missionGeometry->GetSoundGroup(2);
 	UINT kind;
@@ -52,8 +43,6 @@ int __cdecl RequestWalkerSound(int id, D3DVECTOR * position) {
 	return g_missionPlayer->RequestSound(sound, kind, position);
 }
 
-// The mark of the tag (an absolute pointer to it is in the tag) and the tag
-// of the object
 // Address: 0x00218ED0
 static TagMarkSource g_walkerMark = {
 	{ {
@@ -97,14 +86,12 @@ static TagData g_walkerTag = {
 	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
 };
 
-// The parameters of the walk (the same values as g_bouncingParams of
-// CBouncingWalker)
 // Address: 0x00219030
+// Same values as CBouncingWalker's g_bouncingParams
 static WalkerParams g_walkerParams = {
 	0.055555556f, 2.3148148f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0x222, 1.3333334f, 0x10, 100.0f, 0
 };
 
-// The three spheres of the collider and the collider itself
 // Address: 0x00219060
 static ColliderSpherePart g_walkerSphereParts[3] = {
 	{ { -8.0f, 3.0f, -15.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 2 },
@@ -114,9 +101,8 @@ static ColliderSpherePart g_walkerSphereParts[3] = {
 // Address: 0x002190CC
 static ColliderSphere g_walkerSphere = { g_walkerSphereParts, 3, { 0.0f, 3.0f, -15.0f, 11.0f } };
 
-// The corners of the boxes that are tested against the stage, above (0x002190E4)
-// and below (0x00219114) the object
 // Address: 0x002190E4
+// Corners of the boxes tested against the stage, above (0x002190E4) and below (0x00219114) the object
 static D3DVECTOR g_walkerTopCorners[4] = {
 	{ -4.0f, 7.0f, -15.0f },
 	{ 4.0f, 7.0f, -15.0f },
@@ -131,13 +117,9 @@ static D3DVECTOR g_walkerBottomCorners[4] = {
 	{ 4.0f, 0.0f, 15.0f }
 };
 
-// State tables, defined with the object's data.
 extern PointWalkerState g_paintWalkerStates[];
 
 // Address: 0x000E7F50
-// Status: matching
-// The vtable it stores is checked by content (slot 6 is the inline State1,
-// folded into 0x000D6A00).
 CPaintWalker_MAYBE::CPaintWalker_MAYBE(CFlock * owner) {
 	BouncingWalkerFile * file = (BouncingWalkerFile *)FileGet(eFILETYPE_ENEMY, 2, 0, 0);
 	this->models = file->models;
@@ -176,8 +158,6 @@ CPaintWalker_MAYBE::CPaintWalker_MAYBE(CFlock * owner) {
 }
 
 // Address: 0x000E8170
-// Status: matching
-// Vtable as in the constructor.
 CPaintWalker_MAYBE::~CPaintWalker_MAYBE() {
 	for (int i = 0; i < 4; i++) {
 		this->owner->StopSoundHandle(&this->cornerSounds[i]);
@@ -205,16 +185,8 @@ CPaintWalker_MAYBE::~CPaintWalker_MAYBE() {
 }
 
 // Address: 0x000E8280
-// Status: matching
-// Case 3 holds the test of fades 1 and 2 in a BOOL: written directly in the
-// if (else-if chain, nested else with a negative test, a temporary for the
-// new flags, the test of 3 inverted or first, a switch, a goto, a local copy
-// of fade) the compiler lays the block of fade 3 before the block of fades
-// 1 and 2 (je, je); through the BOOL the || keeps its je/jne shape and the
-// block of fades 1 and 2 comes first as in the original.
-// Slot 2: draws the model (pass 3) with its tag, or takes the place of the
-// model in view space (pass 2); the pass 13 draws the effect model and the
-// passes 15 and 16 the extra model while the model is shown.
+// Slot 2: draws the model and its tag (pass 3), the effect model (13) and the extra model (15 and 16), or takes the
+// model's view-space position (pass 2)
 void CPaintWalker_MAYBE::Draw(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -278,10 +250,7 @@ void CPaintWalker_MAYBE::Draw(unsigned phase) {
 }
 
 // Address: 0x000E8500
-// Status: matching
-// Case 3: see the note above.
-// Slot 3: as slot 2 without the tag (the passes 15 and 16 of slot 2 are 17
-// and 18 here).
+// Slot 3: like slot 2 without the tag. Its passes 17 and 18 are slot 2's 15 and 16.
 void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 	SetTranslateTransformedCoord(&this->owner->position.x);
 	switch (phase) {
@@ -332,8 +301,7 @@ void CPaintWalker_MAYBE::DrawEvent_MAYBE(unsigned phase) {
 }
 
 // Address: 0x000E86F0
-// Status: matching
-// Puts the object on its first point, still, and clears the sounds.
+// Stands still on its first point and clears the sounds
 void CPaintWalker_MAYBE::State0() {
 	CPointWalker::State0();
 	this->owner->angles.z = 0;
@@ -348,9 +316,6 @@ void CPaintWalker_MAYBE::State0() {
 	}
 }
 
-// Slot 6. Not in this object's code: the linker folded it into the identical
-// method of CBouncingWalker at 0x000D6A00 (the fields it reads are the same in
-// both objects), so it was a COMDAT, i.e. inline.
 inline void CPaintWalker_MAYBE::State1() {
 	if (!g_frame) return;
 	if (!g_missionGeometry->IsSphereInView_MAYBE(&this->position4, this->params->goneDistance)) {
@@ -368,8 +333,6 @@ inline void CPaintWalker_MAYBE::State1() {
 	}
 }
 
-// Slot 7. Not in this object's code: folded into the identical method of
-// CBouncingWalker at 0x000D7950, and inline here.
 inline void CPaintWalker_MAYBE::State2() {
 	CPointWalker::State2();
 	if (this->owner->IsPlayerInRegion()) {
@@ -386,9 +349,8 @@ inline void CPaintWalker_MAYBE::State2() {
 }
 
 // Address: 0x000E8770
-// Status: matching
-// A state of the machine: moves along its direction for 120 frames, by what is left of the owner's
-// push, which runs down by a ninth each frame; then the machine goes on to state 2.
+// Slides along its direction for 120 frames on the owner's push, which drops by a ninth each frame, then goes to
+// state 2
 void CPaintWalker_MAYBE::SlideAway() {
 	if (g_frame) ++this->counter;
 	if (this->counter < 120) {
@@ -407,9 +369,7 @@ void CPaintWalker_MAYBE::SlideAway() {
 }
 
 // Address: 0x000E87E0
-// Status: matching
-// A state of the table (the ninth entry): when the player is near, the object
-// is done: it blows up.
+// Blows up when the player is near (ninth state)
 void CPaintWalker_MAYBE::BlowUp() {
 	if (this->owner->playerDistance < 30.0f) {
 		MakeMissionObject(NULL, &this->owner->position, 1);
@@ -430,8 +390,7 @@ void CPaintWalker_MAYBE::BlowUp() {
 	}
 }
 
-// State 9: the object is done. Folded into the identical state of
-// CBouncingWalker (0x000D6C50).
+// Done
 void CPaintWalker_MAYBE::State9() {
 	CFlock * owner = this->owner;
 	if (owner != NULL) {
@@ -441,10 +400,8 @@ void CPaintWalker_MAYBE::State9() {
 }
 
 // Address: 0x000E88A0
-// Status: matching
-// Slot 8's collision part: queues the boxes below the object (four queries,
-// emptied while it stands still) and, unless it is a shell, the sphere and
-// the collision object.
+// Queues the four boxes below the object (cleared while it stands still) and, unless it's a shell, the sphere and the
+// collision object
 void CPaintWalker_MAYBE::QueueCollision() {
 	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f && !(this->owner->flags & 0x1000000)) {
 		for (int i = 0; i < 4; i++) {
@@ -468,24 +425,16 @@ void CPaintWalker_MAYBE::QueueCollision() {
 	}
 }
 
-// The copy of a corner raised by its fall speed in SettleCorners, which evaluates the speed before the copy. The
-// object keeps its 48-byte body as a COMDAT that nothing calls, and the fold of the whole image needs that entry.
+// Copies a corner, raised by its fall speed
 inline void RaisedCopy(D3DVECTOR * dst, D3DVECTOR * src, float dy) {
 	*dst = *src;
 	dst->y += dy;
 }
 
 // Address: 0x000E89C0
-// Status: matching
-// In the tails that level a pair of corners the half is computed before the middle, as in CBouncingWalker::SettleOnFloor.
-// The corner in the air loads its fall speed before the copy (fld [speed] ahead of the dword moves, then fadd
-// [corner.y]), through RaisedCopy.
-// Slot 9's move: settles the four corners below the object on the floor that
-// the queries found (each corner keeps its own fall speed at 0xA8 while it is
-// in the air), plays the effect and the sound of a corner that touches,
-// levels the pairs of corners against each other, pushes the object out
-// along the longest of the contact normals and turns it to the slope of the
-// corners. It is CBouncingWalker::SettleOnFloor without the fall of the object.
+// Slot 9: CBouncingWalker::SettleOnFloor without the object's fall. Settles the four corners on the floor (each
+// airborne corner has its own fall speed at 0xA8), plays their touch effects, levels the pairs, pushes the object out
+// along the longest contact normal and turns it to the slope.
 void CPaintWalker_MAYBE::SettleCorners() {
 	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f && !(this->owner->flags & 0x1000000)) {
 		return;
@@ -542,7 +491,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 						}
 					}
 					if (!g_frame) {
-						// the corner's sound is asked for and moved once a frame
+						// the corner's sound updates once a frame
 					} else if (this->owner->IsSoundHandlePlaying(this->cornerSounds[i])) {
 						this->owner->PlaySoundAt(this->cornerSounds[i], at);
 					} else {
@@ -673,7 +622,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 		this->counter = 0;
 	}
 	vDiff(&this->direction, &this->position, &this->owner->position);
-	// the fall of a frame at this tick's rate
+	// fall per frame
 	this->owner->verticalSpeed = (this->position.y - this->owner->position.y) / g_step;
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
@@ -694,10 +643,7 @@ void CPaintWalker_MAYBE::SettleCorners() {
 }
 
 // Address: 0x000E90A0
-// Status: matching
-// Symbol: ?WalkToPlayer@CPaintWalker_MAYBE@@QAEXXZ
-// A state of the objects that walk: keeps the object on the line to the
-// player, pushing it along that line with the speed of slot 12 of the object.
+// Turns toward the player and walks at them
 void CPaintWalker_MAYBE::WalkToPlayer() {
 	float distance;
 	D3DVECTOR toPlayer;
@@ -714,8 +660,7 @@ void CPaintWalker_MAYBE::WalkToPlayer() {
 	this->position.z = this->direction.z * this->owner->speed * g_step + this->position.z;
 }
 
-// Whether the object is on the route, as CBouncingWalker::IsOnRoute, into which
-// the linker folds it (0x000D7540).
+// Like CBouncingWalker::IsOnRoute
 BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 	UINT nearest = 0;
 	D3DVECTOR * player = &g_missionPlayer->playerPosition;
@@ -770,9 +715,6 @@ BOOL CPaintWalker_MAYBE::IsOnRoute(BOOL updateIndex) {
 }
 
 // Address: 0x000E9150
-// Status: matching
-// Makes the object for a mission object and hands the object its sound
-// callback.
 void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record) {
 	CPaintWalker_MAYBE * machine = new CPaintWalker_MAYBE(object);
 	machine->owner = object;
@@ -784,10 +726,6 @@ void __cdecl MakePaintWalker_MAYBE(CFlock * object, MissionRecord * record) {
 	object->m_ActFlag = (eACTFLAG)0x5010;
 	object->callback = RequestWalkerSound;
 }
-
-// Address: 0x000E91E0
-// Status: matching
-// CPaintWalker_MAYBE::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00219144
 PointWalkerState g_paintWalkerStates[10] = {

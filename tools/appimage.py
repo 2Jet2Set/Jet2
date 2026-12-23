@@ -1,6 +1,6 @@
-"""An AppImage of the Linux release (tools/package.py): one file that runs by itself. It is AppImage's own runtime (a
-static program, so that nothing has to be installed for it) with a squashfs image of a folder behind it, written here,
-since the system that makes the releases has no mksquashfs."""
+"""Makes an AppImage from the Linux release: AppImage's static runtime plus a squashfs image, written here because macOS
+has no mksquashfs.
+"""
 import os
 import struct
 import zlib
@@ -13,8 +13,8 @@ RUNTIME_SHA256 = '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec26
 BLOCK = 1 << 17
 PROGRAMS = ('AppRun', 'Jet2/Jet2', 'Jet2/launcher')
 
-# The game keeps its disc, saves, settings and mods beside itself and updates itself there, none of which it can inside
-# an AppImage: it is put in the player's own folder, unless what is there is as new, and played from it
+# An AppImage is read-only, but the game writes next to itself. Copy it to the player's folder unless that one is as
+# new, and run it there.
 APPRUN = '''#!/bin/sh
 here="$(dirname "$(readlink -f "$0")")/Jet2"
 home="${XDG_DATA_HOME:-$HOME/.local/share}/Jet2"
@@ -39,13 +39,13 @@ Categories=Game;
 
 
 class Table:
-    """A squashfs table of metadata: blocks of 8 KB, each with its length before it, compressed."""
+    """A squashfs metadata table: 8 KB blocks, compressed, each with its length first."""
 
     def __init__(self):
         self.done, self.block = bytearray(), bytearray()
 
     def add(self, data):
-        """data put at the end; where it begins: its block's place in the table, and its place in the block"""
+        """Appends data. Returns its block's offset in the table and its offset in the block."""
         at = len(self.done), len(self.block)
         self.block += data
         while len(self.block) >= 8192:
@@ -66,10 +66,10 @@ class Table:
 
 
 def squashfs(folder, when):
-    """The folder as a squashfs 4.0 image (zlib, no fragments), every file root's."""
+    """Packs the folder as squashfs 4.0 (zlib, no fragments, all owned by root)."""
     paths = sorted(p for p in folder.rglob('*'))
     number = {p: i for i, p in enumerate([*paths, folder], 1)}
-    image = bytearray(96)   # the superblock comes last
+    image = bytearray(96)   # filled in at the end
     inodes, lists = Table(), Table()
 
     def inode(path, kind, mode, body):
@@ -92,7 +92,7 @@ def squashfs(folder, when):
             folders += p.is_dir()
             entries.append((p, *(directory(p, number[path]) if p.is_dir() else file(p))))
         listing = b''
-        while entries:   # (a run of entries is of inodes of one block)
+        while entries:   # each run covers inodes of one block
             block, first = entries[0][1], number[entries[0][0]]
             run = 1
             while run < min(256, len(entries)) and entries[run][1] == block:
@@ -124,7 +124,7 @@ def squashfs(folder, when):
 
 
 def icon(ico):
-    """The largest picture of an .ico, a PNG."""
+    """Returns an .ico's largest picture as PNG."""
     data = ico.read_bytes()
     pictures = [struct.unpack_from('<BBBBHHII', data, 6 + 16 * i) for i in range(struct.unpack_from('<H', data, 4)[0])]
     size, at = max((p[6:] for p in pictures if data[p[7]:].startswith(b'\x89PNG')))
@@ -132,7 +132,7 @@ def icon(ico):
 
 
 def make(release, ico, out):
-    """out: the AppImage of the release, the folder of the .tar.gz, in a folder of its own that is made ready here."""
+    """Makes the AppImage at out from the folder of the .tar.gz."""
     folder = release.parent
     (folder / 'AppRun').write_text(APPRUN, newline='\n')
     (folder / 'Jet2.desktop').write_text(DESKTOP, newline='\n')

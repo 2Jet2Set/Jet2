@@ -1,6 +1,4 @@
-/* JSRF Decompilation: JSRF/Files/SaveData.cpp
-Save data and closely-related runtime data.
-*/
+/* Save data and related runtime state */
 
 #include <string.h>
 #include <xtl.h>
@@ -10,12 +8,9 @@ Save data and closely-related runtime data.
 #include "../Menu/RoboyMenuFull.hpp" // resetHighScores
 #include "../../MUSASHI/MMath.hpp" // Random
 
-// The 0x50-byte key in front of the scrambled save data. The checksum counts
-// the set bits of the scrambled bytes in each of the eight lanes. The rotate
-// bytes (sign is the direction, the low three bits of the magnitude the
-// amount) are indexed by destination offset. The lane and bit tables are
-// permutations of 0..7 that move bytes within each aligned group of eight and
-// bits within each byte.
+// The 0x50-byte key before the scrambled save data. The checksum counts the set bits of the scrambled bytes in each
+// of eight lanes. Rotate bytes (sign: direction, low three bits: amount) are indexed by destination offset. Lane and
+// bit are permutations of 0..7 that move bytes within each group of eight, and bits within each byte.
 struct SSaveKey {
 	DWORD         m_dwChecksum[8];
 	unsigned char m_ucRotate[32];
@@ -23,10 +18,10 @@ struct SSaveKey {
 	unsigned char m_ucBit[8];
 };
 extern unsigned g_stageIdToStageIndex[60];
+extern UINT g_defaultTagIds[4][5];   // FileManager.cpp
 
 // Address: 0x001EFC88
-// Stage index by the last decimal digit of each half of a stage ID:
-// (low word % 10) + (high word % 10) * 10. Unused entries are zero.
+// Stage index by (low word % 10) + (high word % 10) * 10 of the stage ID. Unused entries are zero.
 unsigned g_stageIdToStageIndex[60] = {
 	1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	2, 3, 4, 5, 0, 0, 0, 0, 0, 0,
@@ -37,14 +32,14 @@ unsigned g_stageIdToStageIndex[60] = {
 };
 
 // Address: 0x001EFD78
-// Soul IDs that Reset marks held, collected and spawned in a new save.
+// Soul IDs marked held, collected and spawned in a new save
 unsigned g_defaultHeldSouls[20] = {
 	0, 1, 2, 3, 28, 29, 30, 31, 56, 57,
 	58, 59, 84, 85, 86, 87, 112, 113, 114, 115
 };
 
 // Address: 0x001EFDC8
-// Additional soul IDs that Reset spawns without marking collected or held.
+// More soul IDs spawned in a new save, not collected or held
 unsigned g_defaultSpawnedSouls[40] = {
 	4, 6, 9, 12, 15, 18, 22, 25, 33, 36,
 	38, 41, 44, 46, 50, 53, 60, 63, 67, 69,
@@ -53,8 +48,7 @@ unsigned g_defaultSpawnedSouls[40] = {
 };
 
 // Address: 0x001EFE68
-// Four tag selections, each containing one soul ID per tag size. Both players
-// receive these same rows in ResetSelectedTags.
+// Four default tag selections, one soul ID per tag size (ResetSelectedTags)
 unsigned g_defaultSelectedTags[4][5] = {
 	{0, 28, 56, 84, 112},
 	{1, 29, 57, 85, 113},
@@ -63,7 +57,6 @@ unsigned g_defaultSelectedTags[4][5] = {
 };
 
 // Address: 0x001EFEB8
-// Initialized data in the original .data section.
 char * g_unusedDebugStrings[62] = {
 	"Mission Flag",
 	"Chapter Flag",
@@ -129,23 +122,15 @@ char * g_unusedDebugStrings[62] = {
 	0
 };
 
-// Eliminated by link time code generation (aliased with 0x000149D0)
 UINT CSaveData::GetReturnChapterNo() {
 	return m_SaveData.m_dwReturnChapterNo;
 }
 
-// Eliminated by link time code generation (aliased with 0x000149E0)
 UINT CSaveData::GetReturnMissionNo() {
 	return m_SaveData.m_dwReturnMissionNo;
 }
 
 // Address: 0x00039B50
-// Status: matching
-// The original has no default case: the unreachable default path loads the
-// uninitialized lpFlags from its stack home, so this source must not give the
-// switch a default (compiler warning C4701, as in the original). bCondition
-// must be declared after dwIndex and dwList, and the shift must use dwIndex,
-// or the registers differ (docs/smilebit.md).
 BOOL CSaveData::CheckFlagCondition(DWORD dwCond) {
 	UINT dwIndex = (dwCond >> 3) & 0xffff;
 	DWORD dwList = dwCond & 7;
@@ -175,11 +160,6 @@ BOOL CSaveData::CheckFlagCondition(DWORD dwCond) {
 }
 
 // Address: 0x00039BE0
-// Status: matching
-// As in CheckFlagCondition the original has no default case (a second
-// `cmp esi, 3` range check and an unreachable load of the uninitialized
-// lpFlags, warning C4701). bCondition is declared last for the original
-// registers.
 void CSaveData::WriteStateFlag(DWORD dwFlagVal) {
 	UINT dwIndex = (dwFlagVal >> 3) & 0xffff;
 	DWORD dwList = dwFlagVal & 7;
@@ -211,31 +191,26 @@ void CSaveData::WriteStateFlag(DWORD dwFlagVal) {
 }
 
 // Address: 0x00039C70
-// Status: matching
 void CSaveData::IncreaseChapter() {
 	this->m_SaveData.m_dwReturnChapterNo++;
 }
 
 // Address: 0x00039C80
-// Status: matching
 void CSaveData::SetReturnMissionNo(DWORD dwVal) {
 	this->m_SaveData.m_dwReturnMissionNo = dwVal;
 }
 
 // Address: 0x00039C90
-// Status: matching
 void CSaveData::SetSpawnPosIndex(DWORD dwVal) {
 	this->m_SaveData.m_dwSpawnPosIndex = dwVal;
 }
 
 // Address: 0x00039CA0
-// Status: matching
 DWORD CSaveData::GetSpawnPosIndex() {
 	return this->m_SaveData.m_dwSpawnPosIndex;
 }
 
 // Address: 0x00039CB0
-// Status: matching
 void CSaveData::UnlockCharacter(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20) {
 		m_SaveData.m_dwUnlockedChars |= 1 << CharId;
@@ -244,7 +219,6 @@ void CSaveData::UnlockCharacter(ePLAYERCHARID CharId) {
 }
 
 // Address: 0x00039CF0
-// Status: matching
 void CSaveData::LockCharacter(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20) {
 		m_SaveData.m_dwUnlockedChars &= ~(1 << CharId);
@@ -252,7 +226,6 @@ void CSaveData::LockCharacter(ePLAYERCHARID CharId) {
 }
 
 // Address: 0x00039D10
-// Status: matching
 BOOL CSaveData::IsCharacterUnlocked(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20 && (m_SaveData.m_dwUnlockedChars & (1 << CharId))) {
 		return TRUE;
@@ -262,7 +235,6 @@ BOOL CSaveData::IsCharacterUnlocked(ePLAYERCHARID CharId) {
 }
 
 // Address: 0x00039D40
-// Status: matching
 BOOL CSaveData::CheckFlagConditions(DWORD * lpdwConds, DWORD dwCount) {
 	for (int i = 0; i < dwCount; i++) {
 		if (CheckFlagCondition(lpdwConds[i]) == 0) {
@@ -274,7 +246,6 @@ BOOL CSaveData::CheckFlagConditions(DWORD * lpdwConds, DWORD dwCount) {
 }
 
 // Address: 0x00039D80
-// Status: matching
 void CSaveData::WriteStateFlags(DWORD * lpdwWrites, DWORD dwCount) {
 	for (int i = 0; i < dwCount; i++) {
 		WriteStateFlag(lpdwWrites[i]);
@@ -282,19 +253,16 @@ void CSaveData::WriteStateFlags(DWORD * lpdwWrites, DWORD dwCount) {
 }
 
 // Address: 0x00039DB0
-// Status: matching
 BOOL CSaveData::CheckFlagConditionUnpacked(eFLAGLIST FlagList, DWORD dwIndex) {
 	return CheckFlagCondition((dwIndex & 0xffff | 0x10000) << 3 | FlagList & 7);
 }
 
 // Address: 0x00039DE0
-// Status: matching
 void CSaveData::WriteStateFlagUnpacked(eFLAGLIST FlagList, DWORD dwIndex, DWORD dwVal) {
 	WriteStateFlag(((dwVal & 1) << 0x10 | dwIndex & 0xffff) << 3 | FlagList & 7);
 }
 
 // Address: 0x00039E10
-// Status: matching
 void CSaveData::SetSoulSpawned(DWORD dwSoulId) {
 	if (dwSoulId < 0x100) {
 		this->m_SaveData.m_dwSpawnedSouls[dwSoulId >> 5] |= 1 << (dwSoulId & 0x1F);
@@ -302,7 +270,6 @@ void CSaveData::SetSoulSpawned(DWORD dwSoulId) {
 }
 
 // Address: 0x00039E40
-// Status: matching
 BOOL CSaveData::GetSoulSpawned(DWORD dwSoulId) {
 	if (dwSoulId < 0x100 &&
 		(m_SaveData.m_dwSpawnedSouls[dwSoulId >> 5] &
@@ -313,7 +280,6 @@ BOOL CSaveData::GetSoulSpawned(DWORD dwSoulId) {
 }
 
 // Address: 0x00039E80
-// Status: matching
 void CSaveData::SetSoulCollected(DWORD dwSoulId) {
 	if (dwSoulId < 0x100) {
 		this->m_SaveData.m_dwCollectedSouls[dwSoulId >> 5] |= 1 << (dwSoulId & 0x1F);
@@ -322,7 +288,6 @@ void CSaveData::SetSoulCollected(DWORD dwSoulId) {
 }
 
 // Address: 0x00039EB0
-// Status: matching
 BOOL CSaveData::GetSoulHeld(DWORD dwSoulId) {
 	if (dwSoulId < 0x100 &&
 		(m_SaveData.m_dwHeldSouls[dwSoulId >> 5] &
@@ -333,7 +298,6 @@ BOOL CSaveData::GetSoulHeld(DWORD dwSoulId) {
 }
 
 // Address: 0x00039EF0
-// Status: matching
 BOOL CSaveData::IsSoulSpawnedUncollected(DWORD dwSoulId) {
 	if (dwSoulId < 0x100) {
 		DWORD soulBit = 1 << (dwSoulId & 0x1f);
@@ -349,7 +313,6 @@ BOOL CSaveData::IsSoulSpawnedUncollected(DWORD dwSoulId) {
 }
 
 // Address: 0x00039F40
-// Status: matching
 void CSaveData::ClearHeldSouls() {
 	for (int i = 0; i < 8; i++) {
 		m_SaveData.m_dwHeldSouls[i] = 0;
@@ -357,7 +320,6 @@ void CSaveData::ClearHeldSouls() {
 }
 
 // Address: 0x00039F60
-// Status: matching
 void CSaveData::RestoreHeldSouls() {
 	for (int i = 0; i < 8; i++) {
 		m_SaveData.m_dwHeldSouls[i] = m_SaveData.m_dwCollectedSouls[i];
@@ -365,7 +327,6 @@ void CSaveData::RestoreHeldSouls() {
 }
 
 // Address: 0x00039FD0
-// Status: matching
 DWORD CSaveData::GetSoulCount() {
 	DWORD count = 0;
 	for (int i = 0; i < 8; i++) {
@@ -390,7 +351,6 @@ DWORD CSaveData::GetSoulCount() {
 }
 
 // Address: 0x0003A0A0
-// Status: matching
 DWORD CSaveData::GetTotalSoulsInStage(DWORD dwStageId) {
 	DWORD stageIndex =
 		g_stageIdToStageIndex[
@@ -411,10 +371,6 @@ DWORD CSaveData::GetTotalSoulsInStage(DWORD dwStageId) {
 }
 
 // Address: 0x0003A130
-// Status: matching
-// The soul index is written i * 32 + bit with i counting words; a running
-// soul-id loop variable (i += 32) lets the compiler strength-reduce the table
-// address, which the original does not.
 DWORD CSaveData::GetHeldSoulsInStage(DWORD dwStageId) {
 	DWORD dwStageIndex = g_stageIdToStageIndex[
 		(dwStageId & 0xffff) % 10 + ((dwStageId >> 0x10) % 10) * 10
@@ -440,7 +396,6 @@ DWORD CSaveData::GetHeldSoulsInStage(DWORD dwStageId) {
 }
 
 // Address: 0x0003A2B0
-// Status: matching
 BOOL CSaveData::GetSoulCollectedByType(eTAGTYPE Type, DWORD dwIndex) {
 	DWORD id = Type * 0x1C + dwIndex;
 	if (id < 0x100 &&
@@ -452,7 +407,6 @@ BOOL CSaveData::GetSoulCollectedByType(eTAGTYPE Type, DWORD dwIndex) {
 }
 
 // Address: 0x0003A2F0
-// Status: matching
 void CSaveData::SetUnusedPerStageBitmask(DWORD dwStageId, DWORD dwIndex) {
 	DWORD dwStageIndex = g_stageIdToStageIndex[
 		(dwStageId & 0xffff) % 10 + ((dwStageId >> 0x10) % 10) * 10
@@ -462,7 +416,6 @@ void CSaveData::SetUnusedPerStageBitmask(DWORD dwStageId, DWORD dwIndex) {
 }
 
 // Address: 0x0003A340
-// Status: matching
 int CSaveData::GetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag) {
 	if (dwTagIndex != 0xffffffff && dwTagIndex < 0x50) {
 		DWORD dwStageIndex = g_stageIdToStageIndex[
@@ -474,7 +427,6 @@ int CSaveData::GetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag) {
 }
 
 // Address: 0x0003A3A0
-// Status: matching
 void CSaveData::SetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag, DWORD dwVal) {
 	if (dwTagIndex != 0xffffffff && dwTagIndex < 0x50) {
 		DWORD dwStageIndex = g_stageIdToStageIndex[
@@ -485,15 +437,11 @@ void CSaveData::SetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag, D
 }
 
 // Address: 0x0003A400
-// Status: matching
-// The ten-field replication is a loop (fully unrolled by the compiler). The
-// equivalent single OR expression compiles to the same instructions but with
-// dwTagIndex in edi and the tag state in ebx instead of ebx and esi.
 void CSaveData::SetTagCovered(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag, DWORD dwGangOrPlayer) {
 	if (dwTagIndex != 0xffffffff) {
 		DWORD dwGangBits = dwGangOrPlayer & 7;
 
-		// copy dwGangBits into each of the ten 3-bit fields of the tag state
+		// Repeat dwGangBits in all ten 3-bit fields
 		DWORD dwTagState = 0;
 		for (int i = 0; i < 10; i++) dwTagState = (dwTagState << 3) | dwGangBits;
 
@@ -505,9 +453,8 @@ void CSaveData::SetTagCovered(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag,
 }
 
 // Address: 0x0003A4A0
-// Status: matching
-// port: the volumes and the shuffle are jsrf.ini's too (host/window.cpp's HostSoundSetting), where the launcher sets
-// them: what a menu sets goes there as well, and what is there is the setting whatever the save has.
+// The volumes and the shuffle are also in jsrf.ini, where the launcher sets them (HostSoundSetting, host/window.cpp).
+// Menus write both, and jsrf.ini wins over the save.
 extern "C" int HostSoundSetting(int which);
 extern "C" void HostSoundSettingSet(int which, int value);
 
@@ -520,7 +467,6 @@ void CSaveData::SetVolumeSettings(float fVolMusic, float fVolSfx) {
 }
 
 // Address: 0x0003A4C0
-// Status: matching
 void CSaveData::GetVolumeSettings(float * lpfOutMusic, float * lpfOutSfx) {
 	*lpfOutMusic = m_SaveData.m_Settings.m_fVolumeMusic;
 	*lpfOutSfx = m_SaveData.m_Settings.m_fVolumeSfx;
@@ -529,18 +475,16 @@ void CSaveData::GetVolumeSettings(float * lpfOutMusic, float * lpfOutSfx) {
 }
 
 // Address: 0x0003A4E0
-// Status: matching
 void CSaveData::SetRumbleEnabled(BOOL bVal) {
 	this->m_SaveData.m_Settings.m_bRumbleEnabled = bVal;
 }
 
 // Address: 0x0003A4F0
-// Status: matching
 BOOL CSaveData::GetRumbleEnabled() {
 	return m_SaveData.m_Settings.m_bRumbleEnabled;
 }
 
-// Stores the soundtrack mode in a reserved settings word, preserving the save-data layout.
+// Stored in an unused settings word to keep the save layout
 void CSaveData::SetMusicShuffle(DWORD mode) {
 	if (mode > 2) mode = 0;
 	this->m_SaveData.m_Settings.m_dwUnused[0] = mode;
@@ -554,19 +498,16 @@ DWORD CSaveData::GetMusicShuffle() {
 }
 
 // Address: 0x0003A500
-// Status: matching
 void CSaveData::SetGarageMusic(DWORD dwSongId) {
 	this->m_SaveData.m_dwGarageMusic = dwSongId;
 }
 
 // Address: 0x0003A510
-// Status: matching
 DWORD CSaveData::GetGarageMusic() {
 	return m_SaveData.m_dwGarageMusic;
 }
 
 // Address: 0x0003A520
-// Status: matching
 void CSaveData::SetUnusedBitfield(DWORD dwIndex) {
 	if (dwIndex < 0x100) {
 		this->m_SaveData.m_dwUnusedBitfield[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
@@ -574,7 +515,6 @@ void CSaveData::SetUnusedBitfield(DWORD dwIndex) {
 }
 
 // Address: 0x0003A550
-// Status: matching
 void CSaveData::SetMiscObjective(DWORD dwIndex) {
 	if (dwIndex < 0x400) {
 		this->m_SaveData.m_dwMiscObjectives[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
@@ -582,7 +522,6 @@ void CSaveData::SetMiscObjective(DWORD dwIndex) {
 }
 
 // Address: 0x0003A580
-// Status: matching
 BOOL CSaveData::GetMiscObjective(DWORD dwIndex) {
 	if (dwIndex < 0x400 &&
 		(m_SaveData.m_dwMiscObjectives[dwIndex >> 5] &
@@ -593,7 +532,6 @@ BOOL CSaveData::GetMiscObjective(DWORD dwIndex) {
 }
 
 // Address: 0x0003A5C0
-// Status: matching
 DWORD CSaveData::CountMiscObjectives() {
 	DWORD count = 0;
 	for (int i = 0; i < 32; i++) {
@@ -618,10 +556,6 @@ DWORD CSaveData::CountMiscObjectives() {
 }
 
 // Address: 0x0003A690
-// Status: matching
-// The two switch arms are identical but separate in the original (one per
-// comparison direction, as in AddHighScore). The score pointer is formed before
-// the output is cleared, or the clear moves ahead of the index computation.
 BOOL CSaveData::GetHighScore(DWORD dwStageId, eTESTRUN Type, DWORD dwRank, STestRunScoreUnpacked * lpOut) {
 	DWORD dwStageIndex = g_stageIdToStageIndex[
 		(dwStageId & 0xffff) % 10 + ((dwStageId >> 0x10) % 10) * 10
@@ -648,7 +582,6 @@ BOOL CSaveData::GetHighScore(DWORD dwStageId, eTESTRUN Type, DWORD dwRank, STest
 }
 
 // Address: 0x0003A750
-// Status: matching
 void CSaveData::IncreaseTimer(eTIMER Timer) {
 	switch (Timer) {
 		case eTIMER_DEATHBALLPRACTICE:
@@ -664,7 +597,6 @@ void CSaveData::IncreaseTimer(eTIMER Timer) {
 }
 
 // Address: 0x0003A780
-// Status: matching
 DWORD CSaveData::GetTimer(eTIMER Timer) {
 	switch (Timer) {
 		case eTIMER_DEATHBALLPRACTICE:
@@ -679,7 +611,6 @@ DWORD CSaveData::GetTimer(eTIMER Timer) {
 }
 
 // Address: 0x0003A7B0
-// Status: matching
 void CSaveData::SetTimer(eTIMER Timer, DWORD dwFrames) {
 	switch (Timer) {
 		case eTIMER_DEATHBALLPRACTICE:
@@ -697,31 +628,26 @@ void CSaveData::SetTimer(eTIMER Timer, DWORD dwFrames) {
 }
 
 // Address: 0x0003A7F0
-// Status: matching
 void CSaveData::SetSelectedTag(DWORD dwGangOrPlayer, eTAGTYPE Type, DWORD dwTagId, BOOL bMultiplayer) {
 	this->m_dwSelectedTags[bMultiplayer][dwGangOrPlayer][Type] = dwTagId;
 }
 
 // Address: 0x0003A820
-// Status: matching
 DWORD CSaveData::GetSelectedTag(DWORD dwGangOrPlayer, eTAGTYPE Type, BOOL bMultiplayer) {
 	return m_dwSelectedTags[bMultiplayer][dwGangOrPlayer][Type];
 }
 
 // Address: 0x0003A840
-// Status: matching
 void CSaveData::SetCustomTagSelected(DWORD dwGangOrPlayer, eTAGTYPE Type, BOOL active, BOOL bMultiplayer) {
 	this->m_bCustomTagSelected[bMultiplayer][dwGangOrPlayer][Type] = active;
 }
 
 // Address: 0x0003A870
-// Status: matching
 BOOL CSaveData::GetCustomTagSelected(DWORD dwGangOrPlayer, eTAGTYPE Type, BOOL bMultiplayer) {
 	return m_bCustomTagSelected[bMultiplayer][dwGangOrPlayer][Type];
 }
 
 // Address: 0x0003A890
-// Status: matching
 void CSaveData::SetEventSeen(DWORD dwEventId) {
 	if (dwEventId < 0x200) {
 		this->m_SaveData.m_dwEventsSeen[dwEventId >> 5] |= (1 << (dwEventId & 0x1F));
@@ -729,7 +655,6 @@ void CSaveData::SetEventSeen(DWORD dwEventId) {
 }
 
 // Address: 0x0003A8C0
-// Status: matching
 BOOL CSaveData::GetEventSeen(DWORD dwEventId) {
 	if (dwEventId < 0x200 &&
 		(m_SaveData.m_dwEventsSeen[dwEventId >> 5] &
@@ -740,23 +665,18 @@ BOOL CSaveData::GetEventSeen(DWORD dwEventId) {
 }
 
 // Address: 0x0003A900
-// Status: matching
 void CSaveData::IncreasePlaytime() {
 	this->m_SaveData.m_dwPlaytimeFrames++;
 }
 
 // Address: 0x0003A910
-// Status: matching
 DWORD CSaveData::GetSaveDataSize() {
-	// The key, the save data, and 8 more bytes (why extra?)
+	// The key, the save data and 8 extra scrambled bytes
 	return sizeof(SSaveKey) + sizeof this->m_SaveData + 0x8;
 }
 
 // Address: 0x0003A920
-// Status: matching
-// The bit permutation is a loop (unrolled by VC7, computed in 32 bits before the bounds
-// check, with key.m_ucBit[7..4] hoisted to stack temporaries); written as one expression
-// it is sunk into the if and narrowed to byte operations.
+// Returns TRUE if the checksum is wrong
 BOOL CSaveData::Decode(void * lpvSaveData) {
 	SSaveKey key = *(SSaveKey *)lpvSaveData;
 	BYTE * lpbData = (BYTE *)lpvSaveData + sizeof(SSaveKey);
@@ -807,8 +727,19 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 		}
 	}
 
-	// Load in from scratch space
-	m_SaveData = g_scratchPad.saveData;
+	// Values used as table indexes. Saves also come from consoles, emulators and other ports, so only values no real
+	// save has are changed.
+	sdData & data = g_scratchPad.saveData;
+	if (data.m_dwReturnChapterNo > 10) return TRUE;
+	for (i = 0; i < 5; i++)
+		if (!data.m_dwCustomTagSelected[i] && data.m_dwSelectedTags[i] >= 150) data.m_dwSelectedTags[i] = g_defaultTagIds[0][i];
+	for (auto & stage : data.m_HighScores)
+		for (auto & run : stage)
+			for (auto & score : run)
+				if (score.m_ucCharacter >= 24) score.m_ucCharacter = 0;
+	if (data.m_dwGarageMusic >= 0x50 && data.m_dwGarageMusic < 0x100) data.m_dwGarageMusic = 0x1E;
+
+	m_SaveData = data;
 
 	// Unpack selected tags
 	for (i = 0; i < 5; i++) {
@@ -821,7 +752,6 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 }
 
 // Address: 0x0003AB60
-// Status: matching
 void CSaveData::Encode(void * lpvOutSaveData) {
 	UINT i;
 	BYTE * lpbData = (BYTE *)lpvOutSaveData + sizeof(SSaveKey);
@@ -833,21 +763,18 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 
 	SSaveKey key;
 
-	// Fill first part of key with zeros
 	memset(key.m_dwChecksum, 0, sizeof key.m_dwChecksum);
 
-	// Fill second part with random bytes
 	for (i = 0; i < 0x20; i++) {
 		key.m_ucRotate[i] = (BYTE)Random();
 	}
 
-	// Start from the identity permutations
 	for (i = 0; i < 8; i++) {
 		key.m_ucLane[i] = (BYTE)i;
 		key.m_ucBit [i] = (BYTE)i;
 	}
 
-	// Randomly swap values in first half of third part
+	// Shuffle the lanes
 	for (i = 0; i < 8; i++) {
 		UINT dwSwap = Random() >> 8 & 7;
 		BYTE ucTemp = key.m_ucLane[i];
@@ -855,7 +782,7 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 		key.m_ucLane[dwSwap] = ucTemp;
 	}
 
-	// Randomly swap values in second half of third part
+	// Shuffle the bits
 	for (i = 0; i < 8; i++) {
 		UINT dwSwap = Random() >> 8 & 7;
 		BYTE ucTemp = key.m_ucBit[i];
@@ -863,7 +790,7 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 		key.m_ucBit[dwSwap] = ucTemp;
 	}
 
-	// Write out a gross scrambled version of the save data
+	// Scramble the save data
 	i = 0;
 	do {
 		UINT dwLane = i & 7;
@@ -904,13 +831,11 @@ void CSaveData::Encode(void * lpvOutSaveData) {
 		i++;
 	} while (i < sizeof(sdData) + 8);
 
-	// Write out the key up front
 	*(SSaveKey *)lpvOutSaveData = key;
 
 }
 
 // Address: 0x0003AE00
-// Status: matching
 void CSaveData::GetSaveDescription(SSaveDescription * lpOutDesc) {
 	if (!lpOutDesc) return;
 
@@ -919,11 +844,7 @@ void CSaveData::GetSaveDescription(SSaveDescription * lpOutDesc) {
 }
 
 // Address: 0x0003AE20
-// Status: matching
-// As in CheckFlagCondition the switch has no default: on an unknown list lpFlags
-// is uninitialized (C4701, as in the original) and the compiler gives it the
-// argument's stack slot as its home, so the default path clears 16 dwords at
-// the address passed in. The parameter is a list-or-pointer union.
+// FlagList must be an eFLAGLIST: other values write through an uninitialized pointer
 void CSaveData::ClearStateFlags(DWORD FlagList) {
 	DWORD * lpFlags;
 	switch (FlagList) {
@@ -945,7 +866,6 @@ void CSaveData::ClearStateFlags(DWORD FlagList) {
 }
 
 // Address: 0x0003AEA0
-// Status: matching
 void CSaveData::ResetTimer(eTIMER Timer) {
 	switch (Timer) {
 		case eTIMER_DEATHBALLPRACTICE:
@@ -963,24 +883,12 @@ void CSaveData::ResetTimer(eTIMER Timer) {
 }
 
 // Address: 0x0003AED0
-// Status: matching
-// Quality: stand-in (the default volumes stored as the bits of a float local through DWORD casts)
-// The default volumes go through one float local whose bits are copied (the
-// original stores 0.85f, loads it, then reuses the same stack slot for 1.0f).
-// A call to SetVolumeSettings, an inline copy of it or plain float stores all
-// give different code: a call, or immediate stores. The soul loops are plain
-// loops (VC7 unrolls them by ten) with the word index and bit computed first;
-// the spawned/collected/held statement order decides which array is kept in a
-// register. The tech high score is indexed with j (known to be 1 in that case),
-// which keeps the (4i + 1) * 5 + k row computation separate from the pointer
-// the other stores use.
 void CSaveData::Reset() {
 	memset(&m_SaveData, 0, sizeof m_SaveData);
 	m_SaveData.m_dwReturnChapterNo = 0;
 	m_SaveData.m_dwPlaytimeFrames = 0;
 	m_SaveData.m_dwUnlockedChars = 0x46;
 
-	// Clear flags
 	for (int i = 0; i < 16; i++) {
 		m_dwMissionFlags[i] = 0;
 		m_SaveData.m_dwChapterFlags[i] = 0;
@@ -988,15 +896,12 @@ void CSaveData::Reset() {
 		m_SaveData.m_dwSpecialFlags[i] = 0;
 	}
 
-	// Clear spawned and collected souls
 	for (int i = 0; i < 8; i++) {
 		m_SaveData.m_dwSpawnedSouls[i] = 0;
 		m_SaveData.m_dwCollectedSouls[i] = 0;
 		m_SaveData.m_dwHeldSouls[i] = 0;
 	}
 
-	// Set held souls to default values
-	// (they're also marked as spawned and collected)
 	for (UINT i = 0; i < 20; i++) {
 		DWORD dwSoulId = g_defaultHeldSouls[i];
 		DWORD dwWord = dwSoulId >> 5;
@@ -1006,7 +911,6 @@ void CSaveData::Reset() {
 		m_SaveData.m_dwHeldSouls[dwWord] |= dwBit;
 	}
 
-	// Set spawned souls to default values
 	for (UINT i = 0; i < 40; i++) {
 		DWORD dwSoulId = g_defaultSpawnedSouls[i];
 		DWORD dwWord = dwSoulId >> 5;
@@ -1018,7 +922,6 @@ void CSaveData::Reset() {
 		m_SaveData.m_dwUnusedPerStageBitmask[i] = 0;
 	}
 
-	// Clear sprayed tags
 	for (int i = 0; i < 16; i++) {
 		for (int j = 0; j < 80; j++) {
 			m_SaveData.m_dwTagState[i][j][0] = 0xffffffff;
@@ -1026,7 +929,7 @@ void CSaveData::Reset() {
 		}
 	}
 
-	// Clear settings
+	// Default settings
 	float fVolume = 0.85f;
 	*(DWORD *)&m_SaveData.m_Settings.m_fVolumeMusic = *(DWORD *)&fVolume;
 	fVolume = 1.0f;
@@ -1034,12 +937,11 @@ void CSaveData::Reset() {
 	m_SaveData.m_Settings.m_bRumbleEnabled = TRUE;
 	m_SaveData.m_dwGarageMusic = 0x1e;
 
-	// Clear misc. objectives
 	for (int i = 0; i < 32; i++) {
 		m_SaveData.m_dwMiscObjectives[i] = 0;
 	}
 
-	// Set default test run high scores
+	// Default test run scores
 	for (UINT i = 0; i < 16; i++) {
 		for (UINT j = 0; j < 4; j++) {
 			UINT k = 0;
@@ -1062,13 +964,11 @@ void CSaveData::Reset() {
 	}
 	resetHighScores();
 
-	// Reset (some) timers
 	m_SaveData.m_dwClutchTimer = 0;
 	m_SaveData.m_dwUnusedTimer = 0;
 }
 
 // Address: 0x0003B3C0
-// Status: matching
 void CSaveData::ResetSelectedTags() {
 	for (UINT i = 0; i < 2; i++) {
 		for (UINT j = 0; j < 4; j++) {
@@ -1081,24 +981,19 @@ void CSaveData::ResetSelectedTags() {
 }
 
 // Address: 0x0003B420
-// Status: matching
 void CSaveData::SaveDataResetTutorial() {
-	// Copy into scratch
 	g_scratchPad.saveData = m_SaveData;
 
-	// Re-initialize active save data
 	Reset();
 
-	// Persist Potts unlock state so he (dis)appears correctly in Garage
+	// Keep Potts' unlock state, which decides if he's in the Garage
 	m_SaveData.m_dwUnlockedChars = g_scratchPad.saveData.m_dwUnlockedChars & 0x20000;
 
-	// Persist special flags
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
 		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
 	}
 
-	// Persist graffiti souls
 	for (int i = 0; i < 8; i++) {
 		m_SaveData.m_dwSpawnedSouls[i] = g_scratchPad.saveData.m_dwSpawnedSouls[i];
 		m_SaveData.m_dwCollectedSouls[i] = g_scratchPad.saveData.m_dwCollectedSouls[i];
@@ -1106,22 +1001,16 @@ void CSaveData::SaveDataResetTutorial() {
 	}
 	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
 
-	// Persist settings
 	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
 }
 
 // Address: 0x0003B5A0
-// Status: matching
-// The high scores are read through a pointer to the scratch save data; indexing
-// g_scratchPad directly makes the compiler address the source relative to `this`.
 void CSaveData::SaveDataResetTestRun() {
-	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
 	// Reinitialize
 	Reset();
 
-	// Restore high scores
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
 		for (UINT j = 0; j < 4; j++) {
@@ -1132,60 +1021,43 @@ void CSaveData::SaveDataResetTestRun() {
 	}
 	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
 
-	// Restore settings
 	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
 }
 
 // Address: 0x0003B640
-// Status: matching
 void CSaveData::SaveDataResetUnused() {
-	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
-	// Reinitialize save
 	Reset();
 
-	// Restore some things from backup
 	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
 }
 
 // Address: 0x0003B680
-// Status: matching
 void CSaveData::SaveDataBackup() {
 	m_SaveBack = m_SaveData;
 }
 
 // Address: 0x0003B6A0
-// Status: matching
 void CSaveData::SaveDataRestoreTutorial() {
-	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
-	// Restore from stashed
 	m_SaveData = m_SaveBack;
 
-	// Restore special flags from backup
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
 		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
 	}
 
-	// Restore playtime from backup
 	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
 }
 
 // Address: 0x0003B6F0
-// Status: matching
-// The high scores are read through a pointer to the scratch save data; indexing
-// g_scratchPad directly makes the compiler address the source relative to `this`.
 void CSaveData::SaveDataRestoreTestRun() {
-	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
-	// Restore from stashed
 	m_SaveData = m_SaveBack;
 
-	// Restore high scores
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
 		for (UINT j = 0; j < 4; j++) {
@@ -1195,25 +1067,16 @@ void CSaveData::SaveDataRestoreTestRun() {
 		}
 	}
 
-	// Restore playtime from backup
 	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
 }
 
 // Address: 0x0003B790
-// Status: matching
 void CSaveData::SaveDataRestoreUnused() {
-	// Back up to scratch
 	g_scratchPad.saveData = m_SaveData;
 
-	// Restore from stashed
 	m_SaveData = m_SaveBack;
 }
 
-// The destructor and the constructor of the one object, g_SaveData. Both are
-// expanded where the global is made and unmade and leave no copy; the scalar
-// deleting destructor follows the first of them, so it sits here, in front of
-// AddHighScore.
-// Layout: stand-in (the destructor and the constructor defined inline outside the class at this point, for where the scalar deleting destructor is emitted)
 inline CSaveData::~CSaveData() {
 }
 
@@ -1222,29 +1085,11 @@ inline CSaveData::CSaveData() {
 }
 
 // Address: 0x0018AD60
-// Status: matching
-// Symbol: _$E1
 // Address: 0x0018C9A0
-// Status: matching
-// Symbol: _$E2
 // Address: 0x001EFFB0
 CSaveData g_SaveData;
 
-// Address: 0x0003B7C0
-// Status: matching
-// CSaveData::`scalar deleting destructor', generated with the vtable; the
-// empty destructor is inline in it (only the vtable store remains).
-
 // Address: 0x0003B7E0
-// Status: matching
-// Quality: stand-in (the stage index computed through a two-word key array that only keeps the two arms apart)
-// The two arms are complete copies in the original with different registers
-// (lpScore in edi and the shift temporary in ebp for times, ebp and ebx for
-// points), joined only at the last byte store. With the plain stage index
-// expression VC7 merges the whole insertion of both arms (or, with a signed
-// shift index in one arm, steps its pointer with add ecx, -8). Computing the
-// index through a two-element key array (high word, then key) keeps the arms
-// apart; scalar locals, an inline helper and other array layouts do not.
 void CSaveData::AddHighScore(DWORD dwStageId, eTESTRUN Type, STestRunScoreUnpacked * lpScore) {
 	DWORD key[2];
 	key[1] = dwStageId >> 0x10;

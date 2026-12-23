@@ -2,11 +2,9 @@
 
 ![Online in 99th Street](docs/jet2.jpg)
 
-### Not an emulator. Not a recompilation. A source port.
+Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp). It is not an emulator or a recompilation.
 
-Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp).
-
-**[⬇ Download the latest release](https://github.com/2Jet2Set/Jet2/releases)** · bring your own ISO · press Play
+[Download the latest release](https://github.com/2Jet2Set/Jet2/releases). You need your own ISO.
 
 https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
@@ -15,14 +13,14 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
 ## Features
 
-- **480 Hz.** Game logic at 480 ticks a second. No interpolation, no frame generation.
-- **Online.** 64 players in a constant gang war for territory, with races, Tagger's Tag, cash and bets.
+- Game logic at up to 480 ticks a second, without interpolation or frame generation
+- Online for 64 players: gang war, races, Tagger's Tag, cash and bets
 - 8x MSAA, 400% supersampling
-- **Vulkan** and **Metal**
-- **20x object draw distance**, any resolution, widescreen
-- **HD font, HUD and menus**
-- **Custom music.** Your own songs play on the radio.
-- **Every disc.** USA, Europe, Japan, both Sega GT 2002 double packs.
+- Vulkan and Metal
+- 20x object draw distance, any resolution, widescreen
+- HD font, HUD and menus
+- Your own music on the radio
+- Works with every disc: USA, Europe, Japan and both Sega GT 2002 double packs
 
 
 ## Play
@@ -31,7 +29,7 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 2. Open **launcher** (**Jet2** on a Mac) and give it your Jet Set Radio Future ISO.
 3. Press **Play**.
 
-**macOS:** the first time, open **System Settings → Privacy & Security** and press **Open Anyway** beside Jet2.
+**macOS:** the first time, open **System Settings > Privacy & Security** and press **Open Anyway** beside Jet2.
 
 **Linux:** the `.AppImage` is one file: make it executable and open it. The game goes in `~/.local/share/Jet2`.
 
@@ -48,14 +46,14 @@ Put `.mp3`, `.flac` or `.wav` files in `mods/music`. **N** or a click of the rig
 
 ## Skins
 
-**Mods → Skins** in the launcher, then paint over your character's pictures. Everyone online sees your skin.
+**Mods > Skins** in the launcher, then paint over your character's pictures. Everyone online sees your skin.
 
 
 ## Character mods
 
-Put character mods (from GameBanana or anywhere, zipped or not) in `mods/characters`: **Mods → Custom Characters** opens it. Everyone online sees them.
+Put character mods (from GameBanana or anywhere, zipped or not) in `mods/characters`. **Mods > Custom Characters** opens it. Everyone online sees them.
 
-**Android:** **Mods → Custom Characters** picks the mod's file.
+**Android:** **Mods > Custom Characters** picks the mod's file.
 
 The [modding guide](https://github.com/2Jet2Set/Jet2/blob/main/docs/MODDING.md) covers skins, character mods, graffiti and what shows online.
 

@@ -1,6 +1,5 @@
-// The DSP56300 interpreter of the global processor (dsp56300.h). The instruction encodings are those of
-// Jet2Decomp/tools/dsp56k.py, whose tables reproduce the assembled firmware; only the forms the GP's programs use are
-// decoded, and any other word is logged once and ends the call.
+// DSP56300 interpreter (dsp56300.h). Decodes only the forms the GP's programs use (encodings from
+// Jet2Decomp/tools/dsp56k.py). Any other word is logged once and ends the call.
 #include "dsp56300.h"
 #include <string.h>
 #include "host.h"
@@ -60,10 +59,8 @@ void Dsp56300::Unknown(uint32_t at, const char * why) {
 	failed = true;
 }
 
-// ---------------------------------------------------------------- registers and memory
-
 uint32_t Dsp56300::Limit(int64_t a) {
-	// the accumulator read as a 24-bit word: scaled as the mode says, limited when it does not fit
+	// the accumulator as a 24-bit word, scaled by the mode and limited
 	int scaling = sr >> 10 & 3;
 	int64_t v = scaling == 1 ? a >> 1 : scaling == 2 ? a * 2 : a;
 	if (Sext48(v) != v) {
@@ -140,7 +137,7 @@ void Dsp56300::WriteReg(int code, uint32_t v) {
 uint32_t Dsp56300::ReadMem(int space, uint32_t addr) {
 	if (space == 0) {
 		if (addr < 0xC00) return x[addr];
-		if (addr < 0x1000) return x[addr + 0x800];  // the mix bins, seen here too
+		if (addr < 0x1000) return x[addr + 0x800];  // the mix bins
 		if (addr < XSIZE) return x[addr];
 		if (addr >= 0xFFFF80) return ReadPeripheral(addr);
 	} else if (space == 1) {
@@ -177,7 +174,7 @@ uint32_t Dsp56300::ReadPeripheral(uint32_t addr) {
 	case 0xFFFFD5: return dmaStart;
 	case 0xFFFFD6: return dmaControl;
 	case 0xFFFFD7: return dmaConfig;
-	case 0xFFFFB3: return (uint32_t)executed & 0xFFFFFF;  // the timer counts cycles; one an instruction here
+	case 0xFFFFB3: return (uint32_t)executed & 0xFFFFFF;  // cycle timer, one per instruction
 	}
 	static int logged;
 	if (logged++ < 4) HostLog("dsp: read of peripheral $%06X", addr);
@@ -186,7 +183,7 @@ uint32_t Dsp56300::ReadPeripheral(uint32_t addr) {
 
 void Dsp56300::WritePeripheral(uint32_t addr, uint32_t v) {
 	switch (addr) {
-	case 0xFFFFC5: interrupts &= ~v; return;  // a 1 clears its bit
+	case 0xFFFFC5: interrupts &= ~v; return;  // writing 1 clears the bit
 	case 0xFFFFC4: return;                    // idle
 	case 0xFFFFD4: dmaNext = v; return;
 	case 0xFFFFD5: dmaStart = v; return;
@@ -194,7 +191,7 @@ void Dsp56300::WritePeripheral(uint32_t addr, uint32_t v) {
 	case 0xFFFFB0: case 0xFFFFB1: case 0xFFFFB2: return;  // timer setup
 	case 0xFFFFD6:
 		switch (v & 7) {
-		case 1: dmaControl = (dmaControl | 0x10) & ~0x20; Dma(); break;  // start: runs the list to its end
+		case 1: dmaControl = (dmaControl | 0x10) & ~0x20; Dma(); break;  // runs the whole list
 		case 2: dmaControl = (dmaControl | 0x20) & ~0x10; break;          // stop
 		case 3: dmaControl |= 0x08; break;                                // freeze
 		case 4: dmaControl &= ~0x08; break;                               // unfreeze
@@ -205,9 +202,8 @@ void Dsp56300::WritePeripheral(uint32_t addr, uint32_t v) {
 	if (logged++ < 4) HostLog("dsp: write of peripheral $%06X = %06X", addr, v);
 }
 
-// The DMA engine: a list of nodes of seven words in DSP memory (next, control, count, DSP address, scratch offset,
-// scratch base, scratch size - 1). It runs the whole list at once, so a program that starts it and waits for its
-// end, as the GP's programs do, sees what it would on the hardware.
+// Runs the whole list at once. Nodes are seven words: next, control, count, DSP address, scratch offset, scratch
+// base, scratch size - 1.
 void Dsp56300::Dma() {
 	if (dmaControl & 0x08) return;
 	auto space = [](uint32_t a, uint32_t & at) {
@@ -267,8 +263,6 @@ void Dsp56300::Dma() {
 	}
 	interrupts |= 0x80;
 }
-
-// ---------------------------------------------------------------- addressing
 
 uint32_t Dsp56300::AddrAdd(int i, uint32_t base, int32_t d) {
 	uint32_t mod = m[i];
@@ -338,24 +332,22 @@ bool Dsp56300::Cond(int cc) const {
 	return true;
 }
 
-// ---------------------------------------------------------------- the data ALU
-
 int64_t Dsp56300::Round(int64_t v) const {
 	int scaling = sr >> 10 & 3;
 	int pos = scaling == 1 ? 24 : scaling == 2 ? 22 : 23;
 	int64_t half = 1LL << pos, mask = (half << 1) - 1;
 	int64_t low = v & mask;
 	v += half;
-	if (!(sr & RM) && low == half) v &= ~(half << 1);  // convergent: a tie rounds to even
+	if (!(sr & RM) && low == half) v &= ~(half << 1);  // ties go to even
 	v &= ~mask;
 	return Sext56(v);
 }
 
-// The condition codes of a 56-bit result: E, U, N, Z from it, V and C as given (C only when setC).
+// Sets E, U, N and Z from a 56-bit result, V and C as given
 void Dsp56300::Flags(int64_t v, bool v_, bool c, bool setC) {
 	int scaling = sr >> 10 & 3;
 	int top = scaling == 1 ? 48 : scaling == 2 ? 46 : 47;  // the highest bit of the result's 24-bit word
-	int64_t ext = v >> top;                                  // bits 55..top: all equal when the extension is unused
+	int64_t ext = v >> top;                                  // all equal if the extension is unused
 	bool e = !(ext == 0 || ext == -1);
 	bool u = ((v >> top) & 1) == ((v >> (top - 1)) & 1);
 	sr &= ~(E | U | N | Z | V | (setC ? C : 0));
@@ -367,7 +359,7 @@ void Dsp56300::Flags(int64_t v, bool v_, bool c, bool setC) {
 	if (setC && c) sr |= C;
 }
 
-// The data ALU operation of a parallel instruction (its low byte).
+// The data ALU operation of a parallel instruction (its low byte)
 void Dsp56300::Alu(int b, bool & ok) {
 	auto arith = [&](int d, int64_t dst, int64_t src, bool sub, bool carryIn = false) {
 		const uint64_t M56 = (1ULL << 56) - 1;
@@ -539,8 +531,6 @@ void Dsp56300::Alu(int b, bool & ok) {
 	}
 	}
 }
-
-// ---------------------------------------------------------------- decoding
 
 const Dsp56300::Op & Dsp56300::Decode(uint32_t at) {
 	if (!decoded[at]) {
@@ -780,7 +770,7 @@ bool Dsp56300::DecodeWord(uint32_t at, Op & op) {
 		op.f[3] = bits(6, 6);
 		return op.f[1] >= 4;
 	}
-	if ((w & 0xFE0000) == 0x0A0000) {  // bit operations and the jumps on a bit
+	if ((w & 0xFE0000) == 0x0A0000) {  // bit operations and jumps on a bit
 		int group = bits(16, 16), form = bits(15, 14), low = bits(7, 5);
 		op.f[2] = bits(4, 0);
 		bool jump = low & 4 ? true : false;
@@ -808,8 +798,6 @@ bool Dsp56300::DecodeWord(uint32_t at, Op & op) {
 	return false;
 }
 
-// ---------------------------------------------------------------- execution
-
 bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 	failed = false;
 	Push(SENTINEL, sr);
@@ -829,7 +817,6 @@ bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 		pc = at + op.len;
 		bool sequential = true;
 		uint32_t before = pc;
-		// the commonest instructions here, the rest in Exec
 		bool done = false;
 		if (op.kind == K_PAR) {
 			if (op.alu == 0) {
@@ -868,7 +855,7 @@ bool Dsp56300::Call(uint32_t entry, uint64_t budget) {
 		if (!done) Exec(op, at);
 		executed++;
 		sequential = pc == before || op.kind == K_REP;
-		// the end of a DO loop: its last word was executed and the program fell through it
+		// end of a DO loop
 		while (sequential && (sr & LF) && pc == la + 1) {
 			if (lc <= 1) {
 				uint32_t start2, savedSr;
@@ -896,7 +883,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		Unknown(at, "unknown instruction");
 		return;
 	case K_PAR: {
-		if (op.alu == 0) {  // a move alone
+		if (op.alu == 0) {
 			switch (op.mv) {
 			case M_MEM: {
 				uint32_t addr = Ea(op.f[2], op.f[3], op.ext);
@@ -909,7 +896,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 			default: break;
 			}
 		}
-		// the move's sources are read before the data ALU operation, its destinations written after
+		// sources are read before the ALU operation, destinations written after
 		uint32_t v1 = 0, v2 = 0;
 		int dst1 = -1, dst2 = -1;
 		int memSpace1 = -1, memSpace2 = -1;
@@ -1075,7 +1062,7 @@ void Dsp56300::Exec(const Op & op, uint32_t at) {
 		else if (left) {
 			if (count > 56) count = 56;
 			c = ((uint64_t)s >> (56 - count)) & 1;
-			int64_t top = s >> (55 - count);  // the bits shifted out and the new sign: all equal when no overflow
+			int64_t top = s >> (55 - count);  // all equal if there's no overflow
 			v = !(top == 0 || top == -1);
 			res = Sext56((int64_t)((uint64_t)s << count));
 		} else {

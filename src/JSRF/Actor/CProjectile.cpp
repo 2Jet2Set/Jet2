@@ -1,18 +1,4 @@
-/* JSRF Decompilation: JSRF/Actor/CProjectile.cpp
-The object 0x000862B0-0x000870AD: the projectiles thrown
-or dropped by the player's items (CProjectile and its three derived
-classes) and ThrowProjectile, which makes them.
-
-Object edges. The functions up to the factory ThrowProjectile come out in the
-order they are written in; what waited follows: the scalar deleting
-destructor of CProjectile (0x00086F70, behind the constructor, ahead of the
-destructor), the derived classes' destructors and scalar deleting
-destructors, which the linker folds into one of each (0x00086F90,
-0x00087090), and between them CHomingProjectile::UpdateFlight (0x00086FA0), which is
-defined ahead of TurnTowardsTarget that it calls. The CPlayer methods from
-0x000870B0 on start the next object (PlayerMethodsTwo). The vtables are
-0x001CD120-0x001CD25F in .rdata; the CPlayer constants follow at 0x001CD260.
-*/
+/* Projectiles thrown or dropped by the player's items: CProjectile, its three derived classes and ThrowProjectile */
 
 #include <string.h>
 #include "CProjectile.hpp"
@@ -24,8 +10,8 @@ defined ahead of TurnTowardsTarget that it calls. The CPlayer methods from
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The move of this tick at a speed that gravity takes from once a frame: over a frame's ticks it comes to the
-// frame's move at 60 Hz (the speed itself falls by gravity * g_step a tick)
+// This tick's vertical move. Over a frame's ticks it adds up to the 60 Hz move (the speed itself drops by gravity *
+// g_step a tick).
 static float FallMove(float speed, float gravity) {
 	return (speed + gravity * (1.0f - g_step) * 0.5f) * g_step;
 }
@@ -35,7 +21,6 @@ void  __fastcall vAddProd(D3DVECTOR * u, D3DVECTOR * v, float a);
 void  __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
 
 // Address: 0x000862B0
-// Status: matching
 CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)0x8100;
@@ -73,27 +58,15 @@ CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3
 	this->blastQuery.resultCnt = 0;
 }
 
-// Address: 0x00086F70
-// Status: matching
-// CProjectile::`scalar deleting destructor', generated with the vtable.
-
-// Address: 0x00086F90
-// Status: matching
-// Symbol: ??1CMine@@UAE@XZ
-// The implicit destructor of CMine (a jump to ~CProjectile), folded
-// with those of CHomingProjectile and CFallingProjectile: VC7 emits one per class and
-// the linker folded them.
-
-// PC port: what the online game does with a projectile (Mission/NetItems.cpp)
+// Tells the online game about a projectile (Mission/NetItems.cpp)
 void NetItemFlies(CProjectile * projectile);
 void NetItemBlast(CProjectile * projectile);
 void NetItemGone(CProjectile * projectile);
 void NetItemMine(const D3DVECTOR * at);
 
 // Address: 0x00086460
-// Status: matching
 CProjectile::~CProjectile() {
-	NetItemGone(this);   // PC port: however it ends (its blast, its 1200 frames, its mission's end), the online game forgets it
+	NetItemGone(this);   // however it ends, the online game forgets it
 	if (this->projectileQuery.collider != NULL) {
 		g_collisionManager.freeCollider(this->projectileQuery.collider);
 	}
@@ -103,7 +76,6 @@ CProjectile::~CProjectile() {
 }
 
 // Address: 0x000864E0
-// Status: matching
 void CProjectile::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
@@ -128,7 +100,7 @@ void CProjectile::Exec0Default() {
 		playSound(eSFXFILE_P_CMN, 0x15, &this->prevPosition);
 		// fall through
 	case 2:
-		// the blast is there on every tick of its 36 frames
+		// the blast collides on every tick of its 36 frames
 		g_collisionManager.addColliderSphereQuery(&this->blastQuery);
 		if (g_frame && ++this->stateFrames > 35) {
 			this->state = 3;
@@ -142,7 +114,6 @@ void CProjectile::Exec0Default() {
 }
 
 // Address: 0x000865D0
-// Status: matching
 void CProjectile::Exec1Default() {
 	if (this->state == 0) {
 		this->CheckHit();
@@ -150,7 +121,6 @@ void CProjectile::Exec1Default() {
 }
 
 // Address: 0x000865E0
-// Status: matching
 void CProjectile::DrawListDefault(unsigned phase) {
 	if (this->state <= 1) {
 		SetTranslateTransformedCoord(&this->prevPosition.x);
@@ -183,7 +153,6 @@ void CProjectile::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000866F0
-// Status: matching
 void CProjectile::DrawShadow(unsigned phase) {
 	PlayerModel * shadow = this->shadowModel;
 	TransformNormal(&shadow->shadowDirection.x, &this->moveDirection.x);
@@ -193,10 +162,8 @@ void CProjectile::DrawShadow(unsigned phase) {
 }
 
 // Address: 0x00086730
-// Status: matching
-// Moves out of the stage where the projectile touches it (after 120 frames
-// a touch makes it hit), then updates the direction of the last movement.
-// Each arm reads the hit record itself: VC7 hoists that read and &position late, past the test of kind, so the record is in eax.
+// Moves out of the stage on contact and updates the direction of the last move. After 120 frames a contact counts as
+// a hit.
 void CProjectile::PushOutOfStage() {
 	void * hit;
 	SegmentHits probe;
@@ -228,8 +195,6 @@ void CProjectile::PushOutOfStage() {
 }
 
 // Address: 0x00086850
-// Status: matching
-// Queries the projectile's collider once colliderDelay frames have passed.
 void CProjectile::QueryAfterDelay() {
 	if (this->stateFrames > this->colliderDelay) {
 		g_collisionManager.setupSphereCollider(this->projectileQuery.collider, &g_projectileCollider);
@@ -241,8 +206,7 @@ void CProjectile::QueryAfterDelay() {
 }
 
 // Address: 0x000868A0
-// Status: matching
-// Flies one frame under gravity; deleted after 1200 frames.
+// Flies under gravity. Deleted after 1200 frames.
 void CProjectile::FlyOneFrame() {
 	this->position.x += this->flightDirection.x * this->horizontalSpeed * g_step;
 	this->position.z += this->flightDirection.z * this->horizontalSpeed * g_step;
@@ -255,14 +219,12 @@ void CProjectile::FlyOneFrame() {
 }
 
 // Address: 0x00086900
-// Status: matching
 CMine::CMine(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * position, D3DVECTOR * direction)
 	: CProjectile(lpParent, ActID, ActFlag, position, direction) {
 	this->colliderDelay = 10;
 }
 
 // Address: 0x00086940
-// Status: matching
 void CMine::UpdateFlight() {
 	PushMatrix();
 	SetTranslateTransformedCoord(&this->prevPosition.x);
@@ -271,7 +233,6 @@ void CMine::UpdateFlight() {
 }
 
 // Address: 0x00086960
-// Status: matching
 void CMine::CheckHit() {
 	if (this->projectileQuery.resultCnt > 0) {
 		this->state = 1;
@@ -279,7 +240,6 @@ void CMine::CheckHit() {
 }
 
 // Address: 0x00086980
-// Status: matching
 CHomingProjectile::CHomingProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * position, D3DVECTOR * direction, eACTID target)
 	: CProjectile(lpParent, ActID, ActFlag, position, direction) {
 	this->flightParams = &g_flightParams;
@@ -310,7 +270,6 @@ CHomingProjectile::CHomingProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x00086FA0
-// Status: matching
 void CHomingProjectile::UpdateFlight() {
 	this->rotationX -= TickWhole(TickRest(this, 0), 0x222);
 	this->rotationY += TickWhole(TickRest(this, 1), 0x111);
@@ -337,7 +296,6 @@ void CHomingProjectile::UpdateFlight() {
 }
 
 // Address: 0x00086AA0
-// Status: matching
 void CHomingProjectile::CheckHit() {
 	this->PushOutOfStage();
 	if (this->projectileQuery.resultCnt > 0) {
@@ -346,14 +304,11 @@ void CHomingProjectile::CheckHit() {
 }
 
 // Address: 0x00086AC0
-// Status: matching
-// Turns the direction towards the target by at most the turn limit (while
-// rising about the up axis only, then towards a point 15 units above the
-// target), then moves.
+// Turns toward the target by at most the turn limit, then moves. While rising it only turns about the up axis, after
+// that toward a point 15 units above the target.
 void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 	D3DVECTOR dir;
 	MGLROTATE rot;
-	// the most it turns this tick: the frame's limit shared out over the ticks
 	int turnLimit = TickWhole(TickRest(this, 3), (float)this->flightParams->turnLimit);
 	if (!this->rising) {
 		dir = target->position;
@@ -420,7 +375,6 @@ void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 }
 
 // Address: 0x00086D30
-// Status: matching
 CFallingProjectile::CFallingProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * position, D3DVECTOR * direction)
 	: CProjectile(lpParent, ActID, ActFlag, position, direction) {
 	this->flightParams = &g_flightParams;
@@ -429,15 +383,7 @@ CFallingProjectile::CFallingProjectile(CActBase * lpParent, eACTID ActID, eACTFL
 	this->colliderDelay = 10;
 }
 
-// Address: 0x00087090
-// Status: matching
-// Symbol: ??_GCFallingProjectile@@UAEPAXI@Z
-// CFallingProjectile::`scalar deleting destructor', folded with those of
-// CMine and CHomingProjectile. The copy kept lies behind
-// CHomingProjectile::UpdateFlight, so it is this class's, the last one made.
-
 // Address: 0x00086D90
-// Status: matching
 void CFallingProjectile::UpdateFlight() {
 	this->rotationX -= TickWhole(TickRest(this, 0), 0x222);
 	this->rotationY += TickWhole(TickRest(this, 1), 0x111);
@@ -453,7 +399,6 @@ void CFallingProjectile::UpdateFlight() {
 }
 
 // Address: 0x00086E30
-// Status: matching
 void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, int kind) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
@@ -469,7 +414,7 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 				break;
 			}
 		}
-			// fall through: a missing or invisible target gets a plain throw
+			// fall through: without a visible target it's a plain throw
 		case 2:
 			new CFallingProjectile(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, position, direction);
 			break;

@@ -1,5 +1,4 @@
-// The Win32 names whose paths are Xbox paths. This unit does not see windows.h, whose declarations are imports: the
-// game's references bind to these definitions, which hand over to files.cpp.
+// The Win32 functions the game calls by name. Doesn't include windows.h, so the game's references bind to these.
 #include <stddef.h>
 extern "C" {
 
@@ -21,14 +20,13 @@ int __stdcall HostVirtualFree(void *, size_t, unsigned);
 void * __stdcall HostHeapAlloc(void *, unsigned, unsigned);
 int __stdcall HostHeapFree(void *, unsigned, void *);
 
-// The game's large blocks are write-watched (watch.cpp), so its textures are hashed only when written.
 void * __stdcall VirtualAlloc(void * address, size_t bytes, unsigned type, unsigned protect) {
 	return HostVirtualAlloc(address, bytes, type, protect);
 }
 int __stdcall VirtualFree(void * address, size_t bytes, unsigned type) { return HostVirtualFree(address, bytes, type); }
 void * __stdcall HeapAlloc(void * heap, unsigned flags, unsigned bytes) { return HostHeapAlloc(heap, flags, bytes); }
 int __stdcall HeapFree(void * heap, unsigned flags, void * p) { return HostHeapFree(heap, flags, p); }
-// The game's other allocations of Windows' heaps are the host's too, so they are above 4 GB (host/lowmem.cpp)
+// The game's other heap calls
 void * __stdcall GlobalAlloc(unsigned flags, unsigned long long bytes) { return HostHeapAlloc(nullptr, 0, (unsigned)bytes); }
 void * __stdcall LocalFree(void * p) { HostHeapFree(nullptr, 0, p); return nullptr; }
 void * __stdcall RtlAllocateHeap(void * heap, unsigned flags, unsigned long long bytes) { return HostHeapAlloc(heap, flags, (unsigned)bytes); }

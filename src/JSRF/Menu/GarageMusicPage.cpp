@@ -1,11 +1,4 @@
-/* JSRF Decompilation: JSRF/Menu/GarageMusicPage.cpp
-Object 0x0011F3C0-0x0011FA47: the music page CGarageMusicPage (vtable 0x001D8F88) of the full garage
-menu in original address order: the constructor (it stores the vtable at 0x0011F3F4; the exception
-handler 0x0018A158 serves it), the destructor (a store of the vtable and a jump to the base
-destructor), Exec0Default (slot 1; a four-way jump table at 0x0011F6D8 follows it), the copy of a
-title StripLineBreaks, the song change StartSongChange, the getter IsMovable, the scalar deleting
-destructor (slot 0) and DrawListDefault (slot 3).
-*/
+/* CGarageMusicPage: the garage menu's music page */
 
 #include "GarageMusicPage.hpp"
 #include "../Sound/CTrtADXStreamManagerXbox.hpp"
@@ -13,15 +6,12 @@ destructor (slot 0) and DrawListDefault (slot 3).
 #include "../Effect/LightStack.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 
-// The graphics interface's vtable is read again at every call.
-
-// port: the custom music's titles (host/music.cpp), a song's file name. The list's items hold the music number of
-// their song (0x1E on the game's, 0x100 on the custom); a custom song's credit reads CUSTOM MUSIC, and its title is cut at 24
-// characters, as long as the page's box is wide.
+// Title of a custom song (host/music.cpp), its file name, cut at 24 characters to fit the box. List items hold music
+// numbers: 0x1E on for the game's songs, 0x100 on for custom ones.
 extern "C" int HostCustomMusicTitle(int n, char * title, int size);
 void setMusicPicked(int id);   // Sound/CTrtADXStreamManagerXbox.cpp
 
-// the title of the song of an item, in the buffer of the slot (the song under the cursor, the song that plays)
+// Title of an item's song. slot picks the buffer: the song under the cursor or the one playing.
 static char * SongTitle(CRoboyMenuFull * menu, int item, int slot) {
 	static char titles[2][48];
 	int value = menu->ItemValue(5, item);
@@ -39,7 +29,6 @@ static char * SongCredit(CRoboyMenuFull * menu, int item) {
 }
 
 // Address: 0x0011F3C0
-// Status: matching
 CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
@@ -79,15 +68,9 @@ CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->flash_MAYBE = 0.5f;
 }
 
-// Address: 0x0011F7B0
-// Status: matching
-// CGarageMusicPage::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x0011F7D0
-// Status: matching
-// Draws the three sprites (the one with the animation animSpriteAnim_MAYBE first, then the one of the current
-// animation), the number of the song under the cursor (right aligned at 200), its title and its
-// credit, and the title and credit of the song that plays, without their line breaks.
+// Draws the three sprites, the number (right aligned at 200), title and credit of the song under the cursor, and the
+// title and credit of the song playing
 void CGarageMusicPage::DrawListDefault(unsigned phase) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (phase) {
@@ -96,7 +79,7 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		LightSettings light = *g_lightStack.ptrIntoArray1;
 		char credit[64];
 		char title[64];
-		char number[128];   // sized to the original frame: a smaller buffer is laid out below the light, the original has it above
+		char number[128];
 		light.fogEnable = FALSE;
 		light.lightColour = 0xFFFFFF;
 		light.ambient = 0x644600;
@@ -138,18 +121,12 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x0011F530
-// Status: matching
-// Not declared in the original: the implicit destructor (the vtable store and the base destructor).
 CGarageMusicPage::~CGarageMusicPage() {
 }
 
 // Address: 0x0011F540
-// Status: matching
-// State 0 starts (the song under the cursor is read), state 1 follows the cursor (a sound when it
-// moves) and loops the opening animation; a change of song (StartSongChange) sets state 2, which runs
-// the opening animation of the old song to its end and starts the closing one (state 3); that runs
-// to its end, makes the song under the cursor the one that plays (setMusic) and returns to state 1.
-// The animation of animSpriteAnim_MAYBE runs in every state.
+// States: 0 reads the song under the cursor, 1 follows the cursor and loops the opening animation, 2
+// (StartSongChange) finishes that animation, 3 plays the closing one, then sets the new song and returns to 1
 void CGarageMusicPage::Exec0Default() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (this->state) {
@@ -186,7 +163,7 @@ void CGarageMusicPage::Exec0Default() {
 			this->anim = this->opening;
 			this->playing = this->selected;
 			this->movable = TRUE;
-			setMusicPicked(menu->ItemValue(5, this->selected));   // port: (the online world's radio goes on after it)
+			setMusicPicked(menu->ItemValue(5, this->selected));   // the online world's radio also continues from it
 			this->state = 1;
 		}
 		break;
@@ -200,10 +177,7 @@ void CGarageMusicPage::Exec0Default() {
 }
 
 // Address: 0x0011F6F0
-// Status: matching
-// Copies the title without its "$n" line breaks (this is not used). The source pointer advances
-// only on a copied character, so after a "$n" the loop reads the same character again at the next
-// index: a defect of the original, kept.
+// Copies the title without its "$n" line breaks. After a "$n" it reads past the end of source, a bug of the original.
 void CGarageMusicPage::StripLineBreaks(char * source, char * dest) {
 	int out = 0;
 	int in = 0;
@@ -222,9 +196,8 @@ void CGarageMusicPage::StripLineBreaks(char * source, char * dest) {
 }
 
 // Address: 0x0011F740
-// Status: matching
-// Called by the menu after it chose a song: when the cursor is free to move and the song under it is
-// not the one that plays, plays a sound, locks the cursor and starts the change (state 2).
+// Called by the menu after choosing a song. If the cursor can move and the song isn't already playing, plays a sound,
+// locks the cursor and starts the change (state 2).
 void CGarageMusicPage::StartSongChange() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	if (this->movable != 0) {
@@ -239,8 +212,7 @@ void CGarageMusicPage::StartSongChange() {
 }
 
 // Address: 0x0011F7A0
-// Status: matching
-// Whether the cursor may move to another song.
+// Whether the cursor can move to another song
 BOOL CGarageMusicPage::IsMovable() {
 	return this->movable;
 }

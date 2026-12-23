@@ -1,22 +1,4 @@
-/* JSRF Decompilation: JSRF/Player/PlayerGrindView.cpp
-CPlayer methods 0x00097CB0-0x00099A97: the state handler of the grind
-UpdateGrindState (movement state 3) and its dispatchers, two small handlers
-that leave the rail, the change of the forward speed (ChangeSpeed) and the
-steering factor SteerFactor, then grind, UpdateGrind, and the halfpipe: the
-state handler UpdateHalfpipeAirState with its dispatchers, the air tricks
-UpdateAirTricks, the start of the halfpipe skating StartHalfpipeSkate, its
-handlers (ChooseHalfpipeAction, ContinueHalfpipeSkate, UpdateHandplant) and
-halfpipeAir, the jump into the halfpipe air state.
-Object edge: 0x97C90, the scalar deleting destructor of CPickupEffect, closes
-the object of the helper actions (PlayerEffects); the next function is a method
-of CPlayer, whose floats (0x1CD460-0x1CD468) follow the last vtable (0x1CD420)
-of the previous object. The object ends with halfpipeAir (0x996A0-0x99A45): the
-next function, ResolveLanding, is the start of PlayerAirState, and the floats
-0x1CD470-0x1CD49C that these functions read continue those of 0x97CB0 in the
-data order. UpdateAirTricks calls the constructor 0x97190 of CPickupEffect (a lower
-address, so it is in the previous object) and StartHalfpipeSkate calls SaveHandplantAngles
-and SetPipeTurnLimit of this object.
-*/
+/* The player's grind (movement state 3) and halfpipe air */
 
 #include "PlayerGrindView.hpp"
 #include "PlayerTick.hpp"
@@ -24,7 +6,6 @@ and SetPipeTurnLimit of this object.
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x00097CB0
-// Status: matching
 void CPlayer::UpdateGrindState() {
 	int first;
 	int second;
@@ -45,31 +26,26 @@ void CPlayer::UpdateGrindState() {
 }
 
 // Address: 0x00097D30
-// Status: matching
 void CPlayer::DispatchGrind0(int index) {
 	(this->*g_grindFallOffMethods[index])();
 }
 
 // Address: 0x00097D40
-// Status: matching
 void CPlayer::DispatchGrind1(int index) {
 	(this->*g_grindLandMethods[index])();
 }
 
 // Address: 0x00097D50
-// Status: matching
 void CPlayer::DispatchGrind2(int index) {
 	(this->*g_grindRunMethods[index])();
 }
 
 // Address: 0x00097D60
-// Status: matching
 void CPlayer::DispatchGrind3(int index) {
 	(this->*g_grindWallrideMethods[index])();
 }
 
 // Address: 0x00097D70
-// Status: matching
 int CPlayer::FallOffRail() {
 	if (this->verticalGrind != 0) {
 		jump_MAYBE(3);
@@ -80,25 +56,16 @@ int CPlayer::FallOffRail() {
 }
 
 // Address: 0x00097DA0
-// Status: matching
 int CPlayer::BumpOffRail() {
 	this->slopeAngle = 0;
 	jump_MAYBE(9);
 	return 1;
 }
 
-// Changes the forward speed by a step that depends on the boost and on the
-// contact angle slopeAngle (steps and limits from params):
-// with a boost the step is six times downAccel towards the boost speed; below
-// -slopeLimit and above slopeLimit the step grows with the angle up to
-// downFullSlope and upFullSlope;
-// in between it brakes towards 0. A speed is not allowed to change its sign
-// in one step, nor to pass the limit. Then the speed is capped when
-// autoskateSpraying_MAYBE is set, and autoskateSprayHeld_MAYBE follows it while the parent is in state 4.
-// The old speed is kept in a local first and the sum reads the member again:
-// that order keeps the local in memory as the original does.
 // Address: 0x00097DC0
-// Status: matching
+// Changes the forward speed by the boost and the slope, with steps and limits from params. Beyond slopeLimit the step
+// grows with the angle up to downFullSlope and upFullSlope, and in between the player brakes towards 0. A step can't
+// flip the sign of the speed.
 void CPlayer::ChangeSpeed() {
 	float limit;
 	float step;
@@ -173,10 +140,8 @@ void CPlayer::ChangeSpeed() {
 	}
 }
 
-// The steering factor of a contact angle: -1 and 1 beyond +-0x4000, 0 within
-// 0x38E of 0, and in proportion in between.
 // Address: 0x00098090
-// Status: matching
+// Steering factor of a contact angle: -1 and 1 beyond +-0x4000, 0 within 0x38E of 0, linear between
 float CPlayer::SteerFactor() {
 	int contact = this->slopeAngle;
 	if (contact < -0x38E) {
@@ -195,13 +160,9 @@ float CPlayer::SteerFactor() {
 }
 
 
-// Starts the grind. The player dies (die(0x16)) when it is dead and not
-// dancing, or when the tag it is bound to (hasBackTag, id backTagId) has no
-// time left. The speed is scaled by grindWallrideStartSpeedMultiplier of the
-// stats (the start speed multiplier of the grind) and kept at least 0.9259259 away from 0. The
-// parameter is pushed by the callers and not used.
 // Address: 0x00098100
-// Status: matching
+// Starts the grind, or kills the player (die(0x16)) if they are dead or their back tag has no time left, unless
+// dancing. Keeps the speed at least 0.9259259 from 0.
 void CPlayer::grind(int startKind_MAYBE) {
 	CSysTagManagerChild * tag;
 	if ((this->dead == 0 || this->willPlayVictoryDance != 0) &&
@@ -211,7 +172,7 @@ void CPlayer::grind(int startKind_MAYBE) {
 			this->cameraMode = CAMMODE_GRIND;
 		}
 		this->lastWallPlane = 0;
-		PlayerTickOf(this)->grindMoveStep = 0.0f;   // no move of this grind yet (AdvanceGrind)
+		PlayerTickOf(this)->grindMoveStep = 0.0f;   // no move in this grind yet (AdvanceGrind)
 		this->grindTrickFrames_MAYBE = 12;
 		this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
 		if (this->speedForwards < 0.9259259f && this->speedForwards >= 0.0f) {
@@ -252,8 +213,6 @@ void CPlayer::grind(int startKind_MAYBE) {
 	die(0x16);
 }
 
-// The frame function of the grind (movement state 3); folded into the
-// identical UpdateWallrideFrame (0x000A26D0).
 void CPlayer::UpdateGrindFrame() {
 	AddGroundStageQuery_MAYBE();
 	UpdateTalkTrigger(0);
@@ -262,16 +221,9 @@ void CPlayer::UpdateGrindFrame() {
 	SetupSphereQuery();
 }
 
-// The per-frame update of the grind: jump_MAYBE(5) when the player is dead
-// or its tag (hasBackTag, id backTagId) has no time left; counts the grind
-// frames, changes the speed while ramTimer runs, starts jumps and the grind
-// tricks from the buttons and the trick window (trickWindowStart-trickWindowEnd), and
-// calls jump_MAYBE(9) after 12 frames at speed 0.
-// The two leave tests are separate ifs with their own copy of the block: VC7
-// merges the copies into the one the original places after the tag test;
-// written as one || condition the block goes to the end of the function.
 // Address: 0x000982B0
-// Status: matching
+// Leaves the grind with jump_MAYBE(5) when the player is dead or their back tag has no time left, and with
+// jump_MAYBE(9) after 12 frames at speed 0
 int CPlayer::UpdateGrind() {
 	if (this->dead != 0) {
 		this->skipRailSearch_MAYBE = 1;

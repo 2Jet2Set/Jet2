@@ -1,8 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/CFadingModel.cpp
-Object 0x000C4510-0x000C4CEF: the effect actions CFadingModel (vtable
-0x001CDDE0) and CBouncingParticle (vtable 0x001CDE20) and the two free functions
-that make them (0x000C4B70, 0x000C4BE0).
-*/
+/* The effect actions CFadingModel and CBouncingParticle, and the functions that make them */
 
 #include <string.h>
 #include "CFadingModel.hpp"
@@ -13,14 +9,13 @@ that make them (0x000C4B70, 0x000C4BE0).
 
 struct SegmentHits;
 
-// The enemy file of the fading models: the table of models at 0x00 and the
-// table of animations at 0x18
+// The fading models' enemy file: models at 0x00, animations at 0x18
 struct FadingModelFile {
 	Progress ** models;      // 0x00
 	UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;
 	Motion **   animations;  // 0x18
 };
-// The file is a PeopleRecord of FileManager (getEnemy) seen through this structure, member for member
+// Must match FileManager's PeopleRecord (getEnemy) member for member
 #include <stddef.h>
 #include "../Files/FileManager.hpp"
 static_assert(offsetof(FadingModelFile, models) == offsetof(PeopleRecord, models), "FadingModelFile::models");
@@ -32,11 +27,8 @@ static_assert(offsetof(FadingModelFile, textureCount) == offsetof(PeopleRecord, 
 static_assert(offsetof(FadingModelFile, animations) == offsetof(PeopleRecord, animations), "FadingModelFile::animations");
 
 // Address: 0x000C4510
-// Status: matching
-// Takes the model and the animation of the kind from the enemy file and, if
-// the mission manager (action 0xE8) exists, starts the effect of the kind at
-// the position of the matrix; kinds 2 and 3 start four and two more effects
-// that follow the model.
+// Takes the kind's model and animation from the enemy file, and starts its effect if the mission manager (action
+// 0xE8) exists. Kinds 2 and 3 also start four and two effects that follow the model.
 CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT kind)
 	: CActBase(lpParent, ActID, Flags) {
 	FadingModelFile * file = (FadingModelFile *)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
@@ -71,10 +63,8 @@ CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UI
 }
 
 // Address: 0x000C4670
-// Status: matching
-// Plays the animation and deletes the action at its end; the last 30 frames
-// fade the model out. The effects that follow the model are moved to its
-// nodes.
+// Plays the animation, fades the model out over the last 30 frames, then deletes the action. The following effects
+// move with the model's nodes.
 void CFadingModel::Exec0Default() {
 	TICK_EVERY(this);
 	if (!addModOrClamp(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
@@ -125,7 +115,6 @@ void CFadingModel::Exec0Default() {
 }
 
 // Address: 0x000C47F0
-// Status: matching
 void CFadingModel::DrawListDefault(unsigned phase) {
 	MultiMatrix(this->matrix);
 	switch (phase) {
@@ -142,7 +131,6 @@ void CFadingModel::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: bodies that the linker folded into other objects.
 inline void CFadingModel::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -152,9 +140,7 @@ inline void CFadingModel::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000C4850
-// Status: matching
-// A particle at the position that moves along the direction (turned a
-// quarter either way by the parity of the position).
+// A particle that moves along direction, turned a quarter to either side depending on the position's parity
 CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE)
 	: CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
@@ -184,7 +170,6 @@ CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x000C4960
-// Status: matching
 void CBouncingParticle::Exec0Default() {
 	TICK_EVERY(this);
 	if (this->life <= 0.0f) {
@@ -205,7 +190,6 @@ void CBouncingParticle::Exec0Default() {
 }
 
 // Address: 0x000C4A10
-// Status: matching
 void CBouncingParticle::DrawListDefault(unsigned phase) {
 	if (this->life > 0.0f) {
 		SetTranslateTransformedCoord(&this->position.x);
@@ -227,7 +211,6 @@ void CBouncingParticle::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Slots 12 and 15: bodies that the linker folded into other objects.
 inline void CBouncingParticle::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -237,9 +220,7 @@ inline void CBouncingParticle::DrawListUncoveredPause(unsigned phase) {
 }
 
 // Address: 0x000C4A90
-// Status: matching
-// Pushes the particle out of the contact and reflects its movement at the
-// normal, losing 30% of its speed.
+// Pushes the particle out of the contact and reflects its velocity off the normal, losing 30% of its speed
 void CBouncingParticle::BounceOff(void * hit, BOOL stage) {
 	D3DVECTOR * normal;
 	if (stage) {
@@ -265,14 +246,12 @@ void CBouncingParticle::BounceOff(void * hit, BOOL stage) {
 }
 
 // Address: 0x000C4B70
-// Status: matching
 void SpawnFadingModel(UINT kind) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	new CFadingModel(mission, (eACTID)-1, (eACTFLAG)0x100, kind);
 }
 
 // Address: 0x000C4BE0
-// Status: matching
 void SpawnParticle(int kind, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (kind == 0) {
@@ -281,8 +260,6 @@ void SpawnParticle(int kind, D3DVECTOR * position, D3DVECTOR * direction, int he
 }
 
 // Address: 0x000C4C60
-// Status: matching
-// Looks for a contact when the query has results and bounces off it.
 void CBouncingParticle::Exec1Default() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		SegmentHits probe;

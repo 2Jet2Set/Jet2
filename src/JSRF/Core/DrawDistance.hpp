@@ -1,21 +1,17 @@
-/* JSRF PC port: JSRF/Core/DrawDistance.hpp
-The launcher's distances (host/window.cpp):
-- the draw distance (jsrf.ini "farplane"): the far plane, past which nothing is drawn, 5000 as on the Xbox, up to 10000
-  (DrawFarScale, MUSASHI/DeviceLights.cpp's SetProjection through x64/edits.py);
-- the object draw distance ("objectdistance"): the distances past which the game leaves things out or fades them (the
-  stage objects' 400 and 500, the walkers' and enemies' fades, the pickups', the effects', the particles', the tag
-  marks'), multiplied by DrawScale(), the units over the original's 500, up to 20.
-Which regions of a stage are drawn is the stage's own lists of what can be seen from each, with what tools/seen.cpp
-found in sight and not in them (JSRF/Files/StageBin.cpp, x64/edits.py).
-The fog is the original's whatever they are; the launcher's No fog (host/device.cpp) takes it away.
+/* The launcher's draw distances (host/window.cpp), hooked in by x64/edits.py.
 
-Hooked into Jet2's culling by x64/edits.py.
-*/
+- jsrf.ini "farplane": the far plane, 5000 (Xbox) to 10000. DrawFarScale, used by SetProjection in
+  MUSASHI/DeviceLights.cpp.
+- jsrf.ini "objectdistance": scales the distances where stage objects, walkers, enemies, pickups, effects,
+  particles and tag marks fade or disappear. DrawScale, the setting over 500, up to 20.
+
+They don't change which regions of a stage are drawn (JSRF/Files/StageBin.cpp, tools/seen.cpp) or the fog
+(host/device.cpp). */
 #pragma once
 
 extern "C" float HostDrawDistance(void);
 
-// the factor, 1 to 20 (read each time: the pause screen's settings change it in play)
+// 1 to 20. Read each time because the pause screen can change it.
 inline float DrawSetting() {
 	return HostDrawDistance();
 }
@@ -25,6 +21,6 @@ inline float DrawScale() {
 	return f < 1.0f ? 1.0f : f;
 }
 
-// the far plane's: the launcher's draw distance over the original's 5000 (host/window.cpp HostFarScale)
+// The far plane setting over 5000 (host/window.cpp)
 float HostFarScale();
 inline float DrawFarScale() { return HostFarScale(); }

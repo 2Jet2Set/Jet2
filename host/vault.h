@@ -1,11 +1,9 @@
 #pragma once
-// What a player has of the world's server without being in the world (host/netwire.h's LINK and SAVE): a session of
-// its own with the server, made, asked and closed by whoever wants something of it. The launcher's Link page makes the
-// code that makes another device this player, and takes one; the game's host/sync.cpp keeps the story's save the same
-// on every device of the player's. Both compile this file, and the game's own session with the world (host/online.cpp)
-// is none of its business: nobody has to be online, or ever to have been.
+// A session with the server without joining the world, for linking devices and syncing story saves (host/netwire.h's
+// LINK and SAVE). Used by the launcher's Link page and host/sync.cpp, apart from the game's own session
+// (host/online.cpp).
 //
-// A session waits for its answers where it is called, a few seconds at the most: it is a thread's of its own to call.
+// Calls block for up to a few seconds, so give each session its own thread.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -36,7 +34,7 @@ struct Session {
 		socket = INVALID_SOCKET;
 	}
 
-	// A packet from the server within so long: its kind, the whole of it in packet; 0: none
+	// Waits for a packet from the server. Returns its kind, or 0 on timeout.
 	int Receive(uint8_t * packet, size_t & size, double seconds) {
 		double until = Clock() + seconds;
 		for (;;) {
@@ -63,7 +61,7 @@ struct Session {
 		}
 	}
 
-	// The server at address[:port], whose key is the one named when one is: true once the session's key is made
+	// Connects to address[:port] and agrees on a session key. The server has to own key, if given.
 	bool Open(const std::string & address, const std::string & key, double seconds = 4) {
 		static bool started;
 		if (!started) {
@@ -109,7 +107,7 @@ struct Session {
 			while (Clock() < again) {
 				if (Receive(packet, size, again - Clock()) != WELCOME || size < HEADER + 80) continue;
 				const uint8_t * lasting = packet + HEADER, * fresh = packet + HEADER + 32, * proof = packet + HEADER + 64;
-				if (pin && crypto_verify32(pinned, lasting)) return false;   // not the server this game knows
+				if (pin && crypto_verify32(pinned, lasting)) return false;   // not the expected server
 				uint8_t a[32], b[32], expected[16];
 				crypto_x25519(a, secret, lasting);
 				crypto_x25519(b, secret, fresh);
@@ -118,7 +116,7 @@ struct Session {
 				crypto_wipe(a, 32);
 				crypto_wipe(b, 32);
 				WelcomeProof(link.key, link.session, expected);
-				if (crypto_verify16(expected, proof)) continue;   // not an answer to this HELLO
+				if (crypto_verify16(expected, proof)) continue;
 				crypto_wipe(secret, 32);
 				return true;
 			}
@@ -133,7 +131,7 @@ struct Session {
 		sendto(socket, (const char *)packet, (int)size, 0, (const sockaddr *)&server, sizeof server);
 	}
 
-	// The next packet of a kind within so long, opened: its body. False: none came
+	// Waits for the next packet of a type and decrypts its body
 	bool Wait(Type type, std::vector<uint8_t> & body, double seconds) {
 		double until = Clock() + seconds;
 		while (Clock() < until) {
@@ -148,7 +146,7 @@ struct Session {
 		return false;
 	}
 
-	// Asked until it is answered, a few times: the answer the question takes (answered says whether a body is one)
+	// Repeats a request until answered accepts a reply
 	template <class Answered> bool Ask(Type type, const Writer & w, Answered answered, double seconds = 4) {
 		double until = Clock() + seconds;
 		while (Clock() < until) {
@@ -167,8 +165,7 @@ private:
 	static bool Open(Link & l, uint8_t * packet, size_t size, size_t & bodySize) { return wire::Open(l, packet, size, bodySize); }
 };
 
-// ---- the secret that is the player (save/online.key) ----
-// The one of a save folder; made there, when it has none and one is to be made
+// The player's secret (save/online.key). With make, creates it if missing.
 inline bool ReadSecret(const std::wstring & path, uint8_t secret[32], bool make) {
 	if (FILE * f = _wfopen(path.c_str(), L"rb")) {
 		bool ok = fread(secret, 1, 32, f) == 32;
@@ -183,7 +180,7 @@ inline bool ReadSecret(const std::wstring & path, uint8_t secret[32], bool make)
 	return (fclose(f) == 0) && ok;
 }
 
-// Another device's secret is this one's from now on: the one it had is kept beside it, online.key.old
+// Replaces this device's secret with another device's, and keeps the old one as online.key.old
 inline bool KeepSecret(const std::wstring & path, const uint8_t secret[32]) {
 	std::wstring fresh = path + L".new";
 	FILE * f = _wfopen(fresh.c_str(), L"wb");
@@ -195,12 +192,11 @@ inline bool KeepSecret(const std::wstring & path, const uint8_t secret[32]) {
 		CopyFileW(path.c_str(), (path + L".old").c_str(), FALSE);
 		DeleteFileW(path.c_str());
 	}
-	DeleteFileW((path.substr(0, path.size() - 3) + L"last").c_str());   // (which of the other player's characters was played last: host/online.cpp)
+	DeleteFileW((path.substr(0, path.size() - 3) + L"last").c_str());   // online.last, the character last played
 	return MoveFileExW(fresh.c_str(), path.c_str(), 0) != 0;
 }
 
-// ---- linking (netwire.h's LINK) ----
-// A code for this player, and how many seconds it is good for. 1: there it is; 0: the server did not answer
+// A code for this player, and the seconds it is valid. Returns 1, or 0 without an answer.
 inline int LinkMake(Session & session, const uint8_t secret[32], std::string & code, int & seconds) {
 	Writer w;
 	w.u8(LINK_MAKE);
@@ -215,7 +211,7 @@ inline int LinkMake(Session & session, const uint8_t secret[32], std::string & c
 	return ok ? 1 : 0;
 }
 
-// The player a code is of. 1: their secret; -1: the server has no such code; 0: it did not answer
+// The player a code is for. Returns 1, -1 for an unknown code, or 0 without an answer.
 inline int LinkTake(Session & session, const std::string & code, uint8_t secret[32]) {
 	Writer w;
 	w.u8(LINK_TAKE);

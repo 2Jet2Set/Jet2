@@ -1,33 +1,27 @@
-/* JSRF PC port: the keys of a menu, for a player on the keyboard.
-
-The disc's menus say nothing of what is pressed in them: a pad's A and B are known. A keyboard's are whatever the
-player set, so while the keyboard is what they last pressed (host/input.cpp's HostKeyHint, which says nothing of a
-player on a pad), every menu has a line along its bottom edge with the keys that choose, go back and move, and what
-else the menu has: "Space  Select    Shift  Back    WASD  Move". The pause screen's and the title's own hints
-(PauseSettings.cpp: the settings, the title screen) stand over it, and the settings have their own line while open.
-*/
+/* Key hints along the bottom of menus, such as "Space  Select    Shift  Back    WASD  Move", while the keyboard was
+last used (HostKeyHint). The settings and Online have their own line. */
 
 #include "../Event/Action.hpp"
 #include <string.h>
 #include <stdio.h>
 
-extern "C" const char * HostKeyHint(int control);   // host/input.cpp: a control's key (host/pads.h's order), or null on a pad
+extern "C" const char * HostKeyHint(int control);   // host/input.cpp: a control's key (host/pads.h order), or NULL on a pad
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 BOOL PauseSettingsOpen();   // PauseSettings.cpp
-BOOL NetLobbyOpen();        // NetLobby.cpp: Online, which has its own line
+BOOL NetLobbyOpen();        // NetLobby.cpp, has its own line
 
 enum { KEY_A = 0, KEY_B = 1, KEY_START = 9, KEY_UP = 16, KEY_DOWN = 17, KEY_LEFT = 18, KEY_RIGHT = 19 };
 
 static BOOL Up(int id) { return g_lpActMan->GetAction((eACTID)id) != NULL; }
 
-// "Space  Select    " after what the line has so far, if the control has a key
+// Appends "Space  Select" to the line if the control has a key
 static void Add(char * line, int control, const char * does) {
 	const char * key = HostKeyHint(control);
 	if (key == NULL || strlen(line) > 150) return;
 	sprintf(line + strlen(line), "%s%s  %s", line[0] ? "    " : "", key, does);
 }
 
-// The four keys that move: "WASD" of four letters, else "Up/Down/Left/Right"
+// Appends the movement keys: "WASD" if all are letters, else "Up/Down/Left/Right"
 static void AddMove(char * line) {
 	const char * up = HostKeyHint(KEY_UP), * down = HostKeyHint(KEY_DOWN), * left = HostKeyHint(KEY_LEFT), * right = HostKeyHint(KEY_RIGHT);
 	if (up == NULL || down == NULL || left == NULL || right == NULL || strlen(line) > 120) return;
@@ -36,7 +30,7 @@ static void AddMove(char * line) {
 	else sprintf(line + strlen(line), "%s%s/%s/%s/%s  Move", gap, up, down, left, right);
 }
 
-// Each frame (CActMan's draw): the line of the menu that is up, if one is and the player is on the keyboard
+// Draws the open menu's key line for keyboard players, called every frame by CActMan's draw
 void MenuKeyHints() {
 	if (g_lpActMan == NULL || HostKeyHint(KEY_A) == NULL || PauseSettingsOpen() || NetLobbyOpen()) return;
 	BOOL title = Up(eACTID_TITLESCREEN), pause = Up(eACTID_PAUSESCREEN);
@@ -56,14 +50,12 @@ void MenuKeyHints() {
 	drawText(40.0f, 462.0f, 1.05f, 0xFFFFFFFF, 0.5f, 0.5f, line);
 }
 
-// A text of the game that names a pad's button, for a player on the keyboard or on a PlayStation pad: "Press the B Button
-// to go back." is "Press Shift to go back." with the key they have for B, and "Press the (circle) Button to go back."
-// Every line the game draws and measures comes through here (drawText, drawTextEx and TextStringWidth, x64/edits.py), so
-// a line set by its width stays where it belongs. The text itself on an Xbox pad, where no button is named, or where the
-// button has no key. For the keyboard a name broken across lines ("press the B $nbutton") stays.
-extern "C" const char * HostPadHint(int control);   // host/input.cpp: a PlayStation pad's name of a control, else null
+// Replaces pad button names in game text for keyboard and PlayStation players: "Press the B Button to go back."
+// becomes "Press Shift to go back." All text drawn or measured passes through here (x64/edits.py), so widths match.
+// On a keyboard, a name broken across lines ("press the B $nbutton") is kept.
+extern "C" const char * HostPadHint(int control);   // host/input.cpp: a PlayStation pad's name for a control, else NULL
 
-static BOOL Same(const char * text, const char * word) {   // text begins with word, whatever the case
+static BOOL Same(const char * text, const char * word) {   // text begins with word, ignoring case
 	for (; *word; text++, word++) {
 		char a = *text, b = *word;
 		if (a >= 'A' && a <= 'Z') a += 'a' - 'A';
@@ -75,7 +67,7 @@ static BOOL Same(const char * text, const char * word) {   // text begins with w
 
 static BOOL Letter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c & 0x80); }
 
-// The colour ("$c5") and the opening quote (the Japanese font's, 81 67) a name may have before it
+// Length of the colour code ("$c5") and opening quote (the Japanese font's, 81 67) before a name
 static size_t Marks(const char * text) {
 	size_t n = 0;
 	if (text[0] == '$' && text[1] == 'c' && text[2]) n = 3;
@@ -83,7 +75,7 @@ static size_t Marks(const char * text) {
 	return n;
 }
 
-// How much of word text begins with; all of it, or as far as text goes (a line being typed out)
+// How much of word text begins with. May be partial when text ends first, as for a line being typed out.
 static size_t Begun(const char * text, const char * word) {
 	size_t n = 0;
 	for (char one[2] = {}; word[n] && text[n]; n++) {
@@ -93,13 +85,13 @@ static size_t Begun(const char * text, const char * word) {
 	return n;
 }
 
-// The button named at text, if one is: how long the name is and what is there instead of it, in into (64)
+// Length of the button name at text, 0 if none. Writes its replacement to into (64 bytes).
 static size_t Named(const char * text, char * into) {
-	// what is before the button's letter and what is behind it: English, then the European discs' languages
+	// text before and after the button's letter: English, then the European discs' languages
 	static const struct { const char * before, * behind; } forms[] = {
 		{ "the ", " button" }, { "", " button" }, { "le bouton ", "" }, { "bouton ", "" }, { "die ", "-Taste" }, { "", "-Taste" },
 		{ "el bot\xF3n ", "" }, { "bot\xF3n ", "" }, { "il pulsante ", "" }, { "pulsante ", "" }, { "il tasto ", "" }, { "tasto ", "" } };
-	static const char letters[] = "ABXY";   // the controls 0 to 3 (host/pads.h)
+	static const char letters[] = "ABXY";   // controls 0 to 3 (host/pads.h)
 	static const struct { const char * name; int control; } words[] = {
 		{ "left trigger", 6 }, { "right trigger", 7 }, { "START button", KEY_START }, { "left thumbstick button", 10 } };
 	const BOOL keys = HostKeyHint(KEY_A) != NULL;
@@ -110,7 +102,7 @@ static size_t Named(const char * text, char * into) {
 		const char * letter = text[at] ? strchr(letters, text[at]) : NULL;
 		if (letter == NULL) continue;
 		size_t behind = Begun(text + at + 1, forms[f].behind);
-		// (a line still being typed out: "the B b", and for a pad, whose letter alone changes, "the B ")
+		// a line still being typed out: "the B b", or on a pad, where only the letter changes, "the B "
 		if (behind != whole && (text[at + 1 + behind] || behind < (size_t)(keys || !before ? 2 : 1))) continue;
 		if (behind == whole && Letter(text[at + 1 + behind]) && text[at + 1 + behind] != '\x81') continue;
 		const char * name = keys ? HostKeyHint((int)(letter - letters)) : HostPadHint((int)(letter - letters));
@@ -132,7 +124,7 @@ static size_t Named(const char * text, char * into) {
 }
 
 char * MenuKeyText(char * text) {
-	static char made[8][256];               // (a line is measured, then drawn, and several are up at once)
+	static char made[8][256];               // a line is measured, then drawn, and several can be shown at once
 	static int next;
 	if (text == NULL || g_lpActMan == NULL || (HostKeyHint(KEY_A) == NULL && HostPadHint(KEY_A) == NULL)) return text;
 	char * out = NULL;
@@ -140,9 +132,9 @@ char * MenuKeyText(char * text) {
 	for (const char * p = text; *p; ) {
 		char name[64];
 		size_t length = 0;
-		// (not in the middle of a word: a code's last letter, "$n", is not one)
+		// not mid-word, but the last letter of a code ("$n") doesn't count
 		if (p == text || !Letter(p[-1]) || (p - text >= 2 && p[-2] == '$')) length = Named(p, name);
-		if (length && out == NULL) {   // the first button named: the text so far, into a buffer of its own
+		if (length && out == NULL) {   // first button found: copy the text so far
 			used = (size_t)(p - text);
 			if (used >= sizeof made[0] - 64) return text;
 			out = made[next++ & 7];
@@ -150,7 +142,7 @@ char * MenuKeyText(char * text) {
 		}
 		if (out == NULL) { p++; continue; }
 		size_t more = length ? strlen(name) : 1;
-		if (used + more >= sizeof made[0] - 1) return text;   // (too long a line: as it was)
+		if (used + more >= sizeof made[0] - 1) return text;   // too long, leave it unchanged
 		memcpy(out + used, length ? name : p, more);
 		used += more;
 		p += length ? length : 1;

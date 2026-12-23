@@ -1,5 +1,5 @@
-// Direct3D 8 as the Xbox has it, for the game's units: what they use of it, included by xtl.h. The device's functions
-// are plain functions, as on the Xbox (host/d3d8.cpp). host/xd3d.h is the host's side of these structures.
+// The parts of the Xbox's Direct3D 8 the game uses. Included by xtl.h. The device's functions are plain functions
+// (host/d3d8.cpp), and host/xd3d.h is the host's side.
 #pragma once
 
 typedef struct Direct3D Direct3D;
@@ -14,7 +14,7 @@ typedef struct D3DSurface D3DSurface;
 typedef Direct3D IDirect3D8;
 typedef DWORD D3DCOLOR, D3DPOOL, D3DMULTISAMPLE_TYPE, D3DBACKBUFFER_TYPE, D3DSHADERCONSTANTMODE;
 
-// ---- constants
+// constants
 
 #define D3DPOOL_DEFAULT 0x0
 #define D3DUSAGE_DEPTHSTENCIL 0x2
@@ -85,7 +85,7 @@ typedef enum _D3DTEXTURESTAGESTATETYPE {
 	D3DTSS_BUMPENVLOFFSET, D3DTSS_TEXCOORDINDEX, D3DTSS_BORDERCOLOR, D3DTSS_COLORKEYCOLOR
 } D3DTEXTURESTAGESTATETYPE;
 
-// what a state is set to
+// state values
 enum {
 	D3DBLEND_ZERO = 0, D3DBLEND_ONE, D3DBLEND_SRCCOLOR = 0x300, D3DBLEND_INVSRCCOLOR, D3DBLEND_SRCALPHA,
 	D3DBLEND_INVSRCALPHA, D3DBLEND_DESTALPHA, D3DBLEND_INVDESTALPHA, D3DBLEND_DESTCOLOR, D3DBLEND_INVDESTCOLOR
@@ -116,7 +116,7 @@ enum {
 	D3DTEXF_NONE = 0, D3DTEXF_POINT, D3DTEXF_LINEAR
 };
 
-// what a device can do (D3DCAPS8)
+// D3DCAPS8
 enum {
 	D3DCAPS2_FULLSCREENGAMMA = 0x20000
 };
@@ -174,7 +174,7 @@ enum {
 	D3DVTXPCAPS_TEXGEN = 0x1, D3DVTXPCAPS_TWEENING = 0x40
 };
 
-// ---- structures
+// structures
 
 typedef struct _D3DVECTOR { float x, y, z; } D3DVECTOR;
 typedef struct _D3DCOLORVALUE { float r, g, b, a; } D3DCOLORVALUE;
@@ -229,7 +229,7 @@ typedef struct _D3DRASTER_STATUS { BOOL InVBlank; UINT ScanLine; } D3DRASTER_STA
 typedef struct _D3DVBLANKDATA { DWORD VBlank, Swap, Flags; } D3DVBLANKDATA;
 typedef void (* D3DVBLANKCALLBACK)(D3DVBLANKDATA * data);
 typedef struct _D3DTILE { DWORD Flags; void * pMemory; DWORD Size, Pitch, ZStartTag, ZOffset; } D3DTILE;
-typedef struct _D3DPixelShaderDef {   // the registers of the NV2A's combiners, as D3DRS_PS* number them
+typedef struct _D3DPixelShaderDef {   // NV2A combiner registers, in D3DRS_PS* order
 	DWORD PSAlphaInputs[8];
 	DWORD PSFinalCombinerInputsABCD, PSFinalCombinerInputsEFG;
 	DWORD PSConstant0[8], PSConstant1[8];
@@ -257,7 +257,7 @@ typedef struct _D3DCAPS8 {
 	float MaxPixelShaderValue;
 } D3DCAPS8;
 
-// ---- the device's state, which the game reads and writes itself (host/globals.cpp)
+// device state, which the game reads and writes directly (host/globals.cpp)
 
 #ifdef __cplusplus
 extern "C" {
@@ -268,7 +268,7 @@ extern DWORD D3D__TextureState[4][32];
 extern DWORD D3D__DirtyFlags;
 extern WORD * D3D__IndexData;
 
-// The flags a state sets when it changes: the render states from D3DRS_SIMPLE_MAX, the texture states from 0
+// Dirty flags per state: render states from D3DRS_SIMPLE_MAX, texture states from 0
 __declspec(selectany) extern const DWORD D3DDIRTYFROMRENDERSTATE[] = {
 	0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000,   // fog
 	0xF, 0xF, 0xF, 0xF,                               // wrap
@@ -280,7 +280,7 @@ __declspec(selectany) extern const DWORD D3DDIRTYFROMTEXTURESTATE[] = {
 	0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF,
 	0x480F, 0x800, 0x800, 0x800, 0x800, 0x800, 0x800, 0x800, 0x800, 0x400
 };
-// The graphics processor's register (and 0x40000, one value) of each render state below D3DRS_SIMPLE_MAX
+// NV2A register (and 0x40000, one value) for each render state below D3DRS_SIMPLE_MAX
 __declspec(selectany) extern const DWORD D3DSIMPLERENDERSTATEENCODE[] = {
 	0x40260, 0x40264, 0x40268, 0x4026C, 0x40270, 0x40274, 0x40278, 0x4027C, 0x40288, 0x4028C, 0x40A60, 0x40A64,
 	0x40A68, 0x40A6C, 0x40A70, 0x40A74, 0x40A78, 0x40A7C, 0x40A80, 0x40A84, 0x40A88, 0x40A8C, 0x40A90, 0x40A94,
@@ -291,7 +291,7 @@ __declspec(selectany) extern const DWORD D3DSIMPLERENDERSTATEENCODE[] = {
 	0x4036C, 0x40360, 0x40350, 0x4034C, 0x409F8, 0x40384, 0x40388, 0x40330, 0x40334, 0x40338
 };
 
-// ---- functions
+// functions
 
 Direct3D * Direct3DCreate8(UINT);
 UINT Direct3D_GetAdapterModeCount(UINT);
@@ -405,8 +405,8 @@ void D3D_FreeContiguousMemory(void *);
 }
 #endif
 
-// ---- resources: the headers the console's graphics processor reads. Data is the address of the memory, or before the resource is
-// registered the offset of it; it is as wide as a pointer (host/xd3d.h's XResource)
+// Resource headers. Data is a memory address, or an offset until the resource is registered. It is pointer-sized
+// (XResource in host/xd3d.h).
 
 #ifdef __cplusplus
 struct D3DResource {

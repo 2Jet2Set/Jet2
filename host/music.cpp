@@ -1,8 +1,6 @@
-// Custom music: the songs a player puts in mods/music beside the executable (.mp3, .flac, .wav, in folders too) play
-// as radio songs. The launcher writes each as a WAV, which the game's CRI player plays as it does an ADX, into
-// mods/music/.cache (host/musiccache.h) before the game starts. The game plays the songs that are encoded and nothing else: a song the
-// launcher has not encoded (the game started without it) is not listed. The game asks for a song's path
-// (D:\$custom\N.adx), and host/files.cpp opens the cache file of song N (HostCustomMusicFile).
+// Custom music: songs in mods/music play as radio songs. The launcher encodes each to a WAV in mods/music/.cache
+// (host/musiccache.h), and songs that aren't encoded aren't listed. The game asks for D:\$custom\N.adx, and
+// host/files.cpp opens song N's WAV instead (HostCustomMusicFile).
 #include <windows.h>
 #include "host.h"
 #include "musiccache.h"
@@ -17,13 +15,13 @@ namespace fs = std::filesystem;
 
 struct Song {
 	std::wstring file;   // the WAV in the cache
-	std::string title;   // the source's name without its extension
+	std::string title;   // the source's file name, no extension
 };
 std::vector<Song> s_songs;
 bool s_started;
 
-// A test's songs (JSRF_TEST_MUSIC="COUNT,SECONDS", tools/flows/music-*.flow): so many tones that long, each a pitch of
-// its own, written as the cache's files are into test-music where the game was started, in place of mods/music
+// JSRF_TEST_MUSIC="COUNT,SECONDS" (tools/flows/music-*.flow) replaces mods/music with COUNT tones of that length,
+// written to test-music in the working folder
 bool TestSongs() {
 	const char * test = getenv("JSRF_TEST_MUSIC");
 	if (!test) return false;
@@ -50,31 +48,30 @@ bool TestSongs() {
 	return true;
 }
 
-// The songs whose cache file is there, listed once
 void Start() {
 	if (s_started) return;
 	s_started = true;
 	if (TestSongs()) return;
 	wchar_t exe[MAX_PATH];
 	GetModuleFileNameW(nullptr, exe, MAX_PATH);
-	std::string native = HostNativePath(exe);   // (the same path as the launcher's: a cache file is named by it)
+	std::string native = HostNativePath(exe);   // must match the launcher's, since cache files are named by it
 	bool listed;
 	int missing = 0;
 	for (const musiccache::SongFile & song : musiccache::List(musiccache::Folder(fs::path(std::u8string(native.begin(), native.end())).parent_path()), &listed)) {
 		if (musiccache::Ready(song)) s_songs.push_back({ song.cached.wstring(), song.title });
 		else missing++;
 	}
-	HostLog("custom music: %d songs ready%s", (int)s_songs.size(), missing ? ", some not encoded (the launcher encodes them)" : "");
+	HostLog("custom music: %d songs ready%s", (int)s_songs.size(), missing ? ", some not converted yet (open the launcher)" : "");
 }
 
 }  // namespace
 
-// Lists the songs at boot when the setting is on (host/window.cpp)
+// host/window.cpp calls this at boot if the setting is on
 void HostCustomMusicStart() {
 	Start();
 }
 
-// The cache file of song n, for host/files.cpp; empty when there is none
+// Empty if there's no song n
 std::wstring HostCustomMusicFile(int n) {
 	if (!s_started) return L"";
 	return n >= 0 && n < (int)s_songs.size() ? s_songs[n].file : L"";
@@ -82,8 +79,7 @@ std::wstring HostCustomMusicFile(int n) {
 
 extern "C" {
 
-// The setting: 0 off, 1 mixed, 2 only. Mixed with no song encoded is 0, the game's music; Only stays Only, and with no
-// song the radio plays nothing. Lists the songs once the setting is on.
+// 0 off, 1 mixed, 2 only. Mixed becomes 0 when no song is encoded. Only stays 2, and the radio is silent.
 int HostCustomMusicMode(void) {
 	int mode = HostCustomMusicSetting();
 	if (!mode) return 0;
@@ -95,14 +91,14 @@ int HostCustomMusicCount(void) {
 	return s_started ? (int)s_songs.size() : 0;
 }
 
-// The game's path of song n, "D:\$custom\N.adx"; 0 when there is no such song
+// "D:\$custom\N.adx", or 0 if there's no such song
 int HostCustomMusicPath(int n, char * path, int size) {
 	if (n < 0 || n >= HostCustomMusicCount()) return 0;
 	snprintf(path, size, "D:\\$custom\\%d.adx", n);
 	return 1;
 }
 
-// The title of song n, its file's name: for the garage's list
+// Song n's file name, for the garage's list
 int HostCustomMusicTitle(int n, char * title, int size) {
 	if (n < 0 || n >= HostCustomMusicCount()) return 0;
 	snprintf(title, size, "%s", s_songs[n].title.c_str());

@@ -1,4 +1,4 @@
-// The C runtime's way of starting a thread, which the host's units use for their own threads.
+// _beginthreadex for every platform
 #pragma once
 #ifdef _WIN32
 #include_next <process.h>

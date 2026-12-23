@@ -1,18 +1,10 @@
-/* JSRF Decompilation: JSRF/Player/CManikin.cpp
-Object 0x000E5450-0x000E69DF: the component CManikin (vtable 0x001CED80,
-0x184 bytes) of a mission object, derived from CMissionComponent_MAYBE, with its
-factory. It is a state machine (g_manikinStateList) and a table of animations
-(g_manikinAnimationStates) with a model, three probes of the collision manager, a sphere
-collider and a tag.
-*/
+/* A mission object's mannequin: states, animations, three collision probes, a sphere collider and a tag */
 
 #include "CManikin.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-// The mark of the tag (an absolute pointer to it is in the tag) and the tag
-// that the component registers
 // Address: 0x00218BD0
 static TagMarkSource g_manikinTagMark = {
 	{ {
@@ -56,7 +48,6 @@ static TagData g_manikinTag = {
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
-// The sphere of the collider: two parts of radius 4 and a bound of 9
 // Address: 0x00218D30
 static ColliderSpherePart g_manikinSphereParts[2] = {
 	{ { 0.0f, 14.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 0xA, 0x17 },
@@ -66,9 +57,7 @@ static ColliderSpherePart g_manikinSphereParts[2] = {
 static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
 
 // Address: 0x000E5450
-// Status: matching
-// Slot 2: poses the model at the place and turn of the mission object, runs
-// the animation and puts the tag where the player can see it.
+// Slot 2: draws the model and the tag
 void CManikin::Draw(unsigned phase) {
 	if (phase == 0) {
 		SetTranslateTransformedCoord(&this->owner->position.x);
@@ -85,9 +74,7 @@ void CManikin::Draw(unsigned phase) {
 }
 
 // Address: 0x000E54F0
-// Status: matching
-// State 0: puts the mission object at its place with the heading of its
-// angles and measures the light there.
+// State 0: puts the mission object at its place and heading and measures the light there
 void CManikin::State0() {
 	D3DVECTOR direction;
 	this->owner->flags = 0;
@@ -112,7 +99,6 @@ void CManikin::State0() {
 }
 
 // Address: 0x000E55D0
-// Status: matching
 void CManikin::WaitTimeout() {
 	if (!g_frame) {
 		return;
@@ -128,7 +114,6 @@ void CManikin::WaitTimeout() {
 }
 
 // Address: 0x000E5610
-// Status: matching
 void CManikin::WaitTimeout2() {
 	if (!g_frame) {
 		return;
@@ -144,7 +129,6 @@ void CManikin::WaitTimeout2() {
 }
 
 // Address: 0x000E5650
-// Status: matching
 void CManikin::StartWaitTimeout2() {
 	if (this->phase == 2) {
 		this->state = 0xA;
@@ -153,7 +137,6 @@ void CManikin::StartWaitTimeout2() {
 }
 
 // Address: 0x000E5670
-// Status: matching
 void CManikin::StartWaitTimeout() {
 	if (this->phase == 2) {
 		this->state = 5;
@@ -162,8 +145,7 @@ void CManikin::StartWaitTimeout() {
 }
 
 // Address: 0x000E5690
-// Status: matching
-// Animation 0: plays the clip at 0.5 a frame and loops.
+// Animation 0: loops the clip at 0.5 a frame
 void CManikin::Animation0() {
 	if (this->phase == 0) {
 		this->clip = this->animations[0];
@@ -175,8 +157,7 @@ void CManikin::Animation0() {
 }
 
 // Address: 0x000E56D0
-// Status: matching
-// Animations 1 to 12: play a clip of the table once at 0.5 a frame.
+// Animations 1 to 12: play a clip of the table once at 0.5 a frame
 void CManikin::Animation1() {
 	if (this->phase == 0) {
 		this->clip = this->animations[6];
@@ -190,7 +171,6 @@ void CManikin::Animation1() {
 }
 
 // Address: 0x000E5720
-// Status: matching
 void CManikin::Animation2() {
 	if (this->phase == 0) {
 		this->clip = this->animations[7];
@@ -204,7 +184,6 @@ void CManikin::Animation2() {
 }
 
 // Address: 0x000E5770
-// Status: matching
 void CManikin::Animation3() {
 	if (this->phase == 0) {
 		this->clip = this->animations[8];
@@ -218,7 +197,6 @@ void CManikin::Animation3() {
 }
 
 // Address: 0x000E57C0
-// Status: matching
 void CManikin::Animation4() {
 	if (this->phase == 0) {
 		this->clip = this->animations[2];
@@ -232,7 +210,6 @@ void CManikin::Animation4() {
 }
 
 // Address: 0x000E5810
-// Status: matching
 void CManikin::Animation5() {
 	if (this->phase == 0) {
 		this->clip = this->animations[3];
@@ -246,7 +223,6 @@ void CManikin::Animation5() {
 }
 
 // Address: 0x000E5860
-// Status: matching
 void CManikin::Animation6() {
 	if (this->phase == 0) {
 		this->clip = this->animations[4];
@@ -260,7 +236,6 @@ void CManikin::Animation6() {
 }
 
 // Address: 0x000E58B0
-// Status: matching
 void CManikin::Animation7() {
 	if (this->phase == 0) {
 		this->clip = this->animations[5];
@@ -274,7 +249,6 @@ void CManikin::Animation7() {
 }
 
 // Address: 0x000E5900
-// Status: matching
 void CManikin::Animation8() {
 	if (this->phase == 0) {
 		this->clip = this->animations[1];
@@ -288,7 +262,6 @@ void CManikin::Animation8() {
 }
 
 // Address: 0x000E5950
-// Status: matching
 void CManikin::Animation9() {
 	if (this->phase == 0) {
 		this->clip = this->animations[9];
@@ -302,7 +275,6 @@ void CManikin::Animation9() {
 }
 
 // Address: 0x000E59A0
-// Status: matching
 void CManikin::Animation10() {
 	if (this->phase == 0) {
 		this->clip = this->animations[10];
@@ -316,7 +288,6 @@ void CManikin::Animation10() {
 }
 
 // Address: 0x000E59F0
-// Status: matching
 void CManikin::Animation11() {
 	if (this->phase == 0) {
 		this->clip = this->animations[11];
@@ -330,7 +301,6 @@ void CManikin::Animation11() {
 }
 
 // Address: 0x000E5A40
-// Status: matching
 void CManikin::Animation12() {
 	if (this->phase == 0) {
 		this->clip = this->animations[12];
@@ -344,10 +314,8 @@ void CManikin::Animation12() {
 }
 
 // Address: 0x000E5A90
-// Status: matching
-// The knock from ahead: the speed and the rise by the rates of the hit (state 2
-// below 1.1574074f, state 3 above it) and the heading toward the velocity. Only
-// the second can happen: the caller picks this path for speeds above 1.3888888f.
+// Hit from ahead. State 2 below 1.1574074, state 3 above. Only 3 happens, since the caller needs a speed above
+// 1.3888888.
 void CManikin::TurnAhead(ColliderResult * hit) {
 	int angles[3];
 	if (this->owner->speed < 1.1574074f) {
@@ -367,7 +335,6 @@ void CManikin::TurnAhead(ColliderResult * hit) {
 }
 
 // Address: 0x000E5B20
-// Status: matching
 void CManikin::TurnBehind(ColliderResult * hit) {
 	int angles[3];
 	D3DVECTOR inverse;
@@ -389,7 +356,6 @@ void CManikin::TurnBehind(ColliderResult * hit) {
 }
 
 // Address: 0x000E5BC0
-// Status: matching
 void CManikin::TurnSideBehind(ColliderResult * hit) {
 	int angles[3];
 	D3DVECTOR inverse;
@@ -409,7 +375,6 @@ void CManikin::TurnSideBehind(ColliderResult * hit) {
 }
 
 // Address: 0x000E5C50
-// Status: matching
 void CManikin::TurnSideAhead(ColliderResult * hit) {
 	int angles[3];
 	if (this->owner->speed < 1.1574074f) {
@@ -427,9 +392,7 @@ void CManikin::TurnSideAhead(ColliderResult * hit) {
 }
 
 // Address: 0x000E5CD0
-// Status: matching
-// Queues the three probes (at the model's nodes 0 and 1 and above the head)
-// and the sphere of the collider while the mission object moves or is hit.
+// Queues the three probes (at the model's nodes 0 and 1 and above the head) and the sphere
 void CManikin::QueueQueries() {
 	UINT flags = this->owner->flags;
 	if (!(flags & 0x1000000) && (this->owner->speed != 0.0f || this->owner->verticalSpeed != 0.0f || this->distance != 0.0f || (flags & 0x80))) {
@@ -465,10 +428,8 @@ void CManikin::QueueQueries() {
 }
 
 // Address: 0x000E5EA0
-// Status: matching
-// Pushes the object out of the contacts that a probe found: the mean of
-// their normals is added to the position. The original never steps the
-// pointer of the object contacts, so it counts the first one for all.
+// Moves the object out of a probe's contacts by their mean offset. The original never steps the object contact
+// pointer, so the first one counts for all of them.
 BOOL CManikin::PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position) {
 	BOOL result = FALSE;
 	SegmentHits contacts;
@@ -505,9 +466,7 @@ BOOL CManikin::PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position) {
 }
 
 // Address: 0x000E6820
-// Status: matching
-// Makes the component of a mission object: it starts where the record puts the
-// object, with the angles of the record.
+// Adds a CManikin to a mission object, at the record's place and angles
 void __cdecl MakeManikin(CFlock * object, MissionRecord * record) {
 	CManikin * machine = new CManikin(object);
 	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 4);
@@ -521,7 +480,6 @@ void __cdecl MakeManikin(CFlock * object, MissionRecord * record) {
 }
 
 // Address: 0x000E5FF0
-// Status: matching
 CManikin::CManikin(CFlock * owner) {
 	ManikinFile * file = (ManikinFile *)FileGet(eFILETYPE_ENEMY, 0x17, 0, 0);
 	this->model = file->models[0];
@@ -547,19 +505,14 @@ CManikin::CManikin(CFlock * owner) {
 	this->point = g_pointRegistry.AddMember(1, FALSE, -1, -1);
 }
 
-// Address: 0x000E68E0
-// Status: matching
-// CManikin::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000E6900
-// Status: matching
-// Slot 1: moves the object out of the stage and finds its tag again.
+// Slot 1: moves the object out of the stage and finds its tag again
 void CManikin::LateUpdate_MAYBE() {
 	D3DVECTOR offset;
 	this->ResolveProbes();
 	vDiff(&offset, &this->position, &this->owner->position);
 	this->distance = vNorm(&offset);
-	// The points and the tags are the frames' (their registries are cleared and run on them)
+	// points and tags are registered once per 60 Hz frame
 	if (!g_frame) {
 		return;
 	}
@@ -570,14 +523,12 @@ void CManikin::LateUpdate_MAYBE() {
 }
 
 // Address: 0x000E6980
-// Status: matching
 void CManikin::Fall() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->ReactToContact();
 }
 
 // Address: 0x000E69A0
-// Status: matching
 void CManikin::GetUp() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	if (this->phase == 2) {
@@ -606,7 +557,6 @@ ManikinState g_manikinAnimationStates[13] = {
 };
 
 // Address: 0x000E6100
-// Status: matching
 CManikin::~CManikin() {
 	if (this->point != -1) {
 		g_pointRegistry.RemovePoint(this->point);
@@ -620,9 +570,7 @@ CManikin::~CManikin() {
 }
 
 // Address: 0x000E6180
-// Status: matching
-// Slot 0: runs the state and the animation, draws the model at the place and
-// turn of the mission object and shows the tag while the player is near.
+// Slot 0: runs the state and the animation, poses the model and shows the tag while the player is near
 void CManikin::Update() {
 	D3DVECTOR place;
 	this->owner->position = this->position;
@@ -654,7 +602,6 @@ void CManikin::Update() {
 }
 
 // Address: 0x000E62B0
-// Status: matching
 void CManikin::KnockAheadSlow() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -669,7 +616,6 @@ void CManikin::KnockAheadSlow() {
 }
 
 // Address: 0x000E6320
-// Status: matching
 void CManikin::KnockAheadFast() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -685,7 +631,6 @@ void CManikin::KnockAheadFast() {
 }
 
 // Address: 0x000E63A0
-// Status: matching
 void CManikin::KnockBehindSlow() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -700,7 +645,6 @@ void CManikin::KnockBehindSlow() {
 }
 
 // Address: 0x000E6410
-// Status: matching
 void CManikin::KnockBehindFast() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -716,7 +660,6 @@ void CManikin::KnockBehindFast() {
 }
 
 // Address: 0x000E6490
-// Status: matching
 void CManikin::KnockSideBehind() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -732,7 +675,6 @@ void CManikin::KnockSideBehind() {
 }
 
 // Address: 0x000E6510
-// Status: matching
 void CManikin::KnockSideAhead() {
 	this->position.x += this->velocity.x * this->owner->speed * g_step;
 	this->position.y += this->owner->verticalSpeed * g_step;
@@ -748,10 +690,8 @@ void CManikin::KnockSideAhead() {
 }
 
 // Address: 0x000E6590
-// Status: matching
-// The contact of the sphere (the first of the list that touches the stage):
-// the velocity is the slide along it, and the state is picked from the turn
-// it makes with the heading of the object.
+// Slides the velocity along the sphere's first contact with otherType 0. The angle to the object's heading picks the
+// state.
 void CManikin::ReactToContact() {
 	ColliderResult * hit = this->body.results;
 	while (hit != NULL) {
@@ -806,8 +746,7 @@ void CManikin::ReactToContact() {
 }
 
 // Address: 0x000E6720
-// Status: matching
-// Pushes the object out of what the three probes touch, or lets it fall.
+// Pushes the object out of what the probes touch, or lets it fall
 void CManikin::ResolveProbes() {
 	BOOL hit = FALSE;
 	if (this->queries[0].results.stageResultCnt > 0 || this->queries[0].results.objectResultCnt > 0) {

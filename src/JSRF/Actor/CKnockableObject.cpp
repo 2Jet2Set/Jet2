@@ -1,15 +1,10 @@
-/* JSRF Decompilation: JSRF/Actor/CKnockableObject.cpp
-Object 0x000BF0C0-0x000BFF5D: the action CKnockableObject (vtable 0x001CDBA0).
-*/
-
 #include "CKnockableObject.hpp"
 #include "../Stage/CStageRegions.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-// The flags the draw list sets (drawn, visible) are read as "drawn in the last 60 Hz frame": the draws of a frame set
-// bit 0, the frame's last Exec1 moves it to bit 1, where the ticks after the frame's first read it. A tick that is
-// not drawn therefore takes nothing away, and at 60 Hz a flag is what it was.
+// Whether the draw list set this flag in the last 60 Hz frame. Drawing sets bit 0 and the frame's last Exec1 moves it
+// to bit 1, which the later ticks read.
 static inline BOOL Seen(int flag) {
 	return (flag & (g_frame ? 1 : 2)) != 0;
 }
@@ -18,8 +13,8 @@ static inline void SeenFrameEnd(int * flag) {
 	if (g_frame) *flag = (*flag & 1) ? 2 : 0;
 }
 
-// What a speed slowed by a friction a frame (TickApproach of it a tick) moves by in a tick, as a part of the speed:
-// the ticks of a frame then move what the frame did, the speed its friction left
+// How far to move in a tick, as a part of the speed, when TickApproach applies the friction every tick. Over a frame
+// it adds up to the 60 Hz move.
 static inline float TickGlide(float friction) {
 	if (g_step == 1.0f || friction <= 0.0f || friction >= 1.0f) return g_step;
 	float keep = 1.0f - TickApproach(friction);
@@ -27,10 +22,7 @@ static inline float TickGlide(float friction) {
 }
 
 // Address: 0x000BF0C0
-// Status: matching
-// Copies the placement and the record it selects, and makes the model, its
-// motion and the collision sphere. Without a placement or a model the action
-// deletes itself.
+// Loads the model, motion and collision sphere for the placement. Deletes itself without a placement or a model.
 CKnockableObject::CKnockableObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placement == NULL) {
@@ -102,7 +94,6 @@ CKnockableObject::CKnockableObject(CActBase * lpParent, eACTID ActID, eACTFLAG F
 }
 
 // Address: 0x000BF340
-// Status: matching
 CKnockableObject::~CKnockableObject() {
 	if (this->collider.parts != NULL) {
 		delete this->collider.parts;
@@ -113,14 +104,9 @@ CKnockableObject::~CKnockableObject() {
 }
 
 // Address: 0x000BF3B0
-// Status: matching
-// The z speed of state 4 goes through a float local; previous.z takes it
-// last, after the x and y copies, which is the order the original's stores use.
-// State 0 sets the object up at its placement and goes on as state 1, which
-// blends the motion in and queues the collision sphere once the object was
-// drawn and is visible; the first frame it moves on to state 4. State 3
-// slides and slows the object until it rests (state 4), state 4 lets it
-// fall; state 5 starts over.
+// States: 0 sets the object up at its placement and falls through to 1, which blends the motion in and queues the
+// sphere while visible. 3 slides and slows down until it rests in 4, 4 falls, 5 starts over. The first frame goes
+// from 1 to 4.
 void CKnockableObject::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
@@ -200,7 +186,7 @@ void CKnockableObject::Exec0Default() {
 	case 2:
 		break;
 	case 3:
-		// the slide loses a tick's part of its speed and covers, over a frame's ticks, what the frame did
+		// friction and slide scaled per tick
 		this->velocity.x = this->velocity.x - this->velocity.x * TickApproach(this->data.friction * 0.5f);
 		this->velocity.y = this->velocity.y - this->velocity.y * TickApproach(this->data.friction);
 		this->velocity.z = this->velocity.z - this->velocity.z * TickApproach(this->data.friction);
@@ -275,14 +261,8 @@ void CKnockableObject::Exec0Default() {
 }
 
 // Address: 0x000BFA20
-// Status: matching
-// The lift of state 1 is an if with one FAbs call per branch: a single call over a
-// ternary reserves the argument slot (`push ecx`) after the test against 0.5.
-// The test repeats the one of the condition above (always true here).
-// In state 1 a strong enough hit sends the object off (state 3) in the
-// direction of the hit, rotated a quarter turn to the side it came from. In
-// states 3 and 4 a contact with the stage moves the object out of it (and
-// back to state 1 when it is a floor), and a hit adds to the speed.
+// State 1: a hard enough hit sends the object off (state 3), a quarter turn from the hit's direction. States 3 and 4:
+// a stage contact pushes it out (back to state 1 on a floor), a hit adds to its speed.
 void CKnockableObject::Exec1Default() {
 	StageHitInfo hit;
 	D3DVECTOR rotated;
@@ -312,7 +292,7 @@ void CKnockableObject::Exec1Default() {
 				} else {
 					RotateVectorY(&rotated.x, &hit.direction.x, -0x4000);
 				}
-				// pushed for as long as it is touched: a tick's part of the frame's push, its sound once a frame
+				// the push is scaled per tick, its sound plays once a frame
 				float vx = rotated.x * this->data.speedScale;
 				this->velocity.x += vx * hit.strength * 0.2f * g_step;
 				if (this->state == 3) {
@@ -365,9 +345,7 @@ void CKnockableObject::Exec1Default() {
 }
 
 // Address: 0x000BFD70
-// Status: matching
-// Draws the object when it is in sight: phase 2 stores its matrix and depth,
-// phase 3 draws the model with the motion at the current frame.
+// When in sight, phase 2 stores its matrix and depth and phase 3 draws it
 void CKnockableObject::DrawListDefault(unsigned phase) {
 	if (this->region != -1 && g_stageRegions.IsRegionMarked(this->region) != 0) {
 		this->drawn |= 1;
@@ -416,7 +394,6 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Slots 4 to 6 and 12 to 15: bodies that the linker folded into other objects.
 inline void CKnockableObject::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -439,7 +416,3 @@ inline void CKnockableObject::DrawListEvent(unsigned phase) {
 		this->DrawListDefault(phase);
 	}
 }
-
-// Address: 0x000BFF40
-// Status: matching
-// CKnockableObject::`scalar_deleting_destructor', generated with the vtable.

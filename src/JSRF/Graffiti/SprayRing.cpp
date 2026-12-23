@@ -1,19 +1,11 @@
-/* JSRF Decompilation: JSRF/Graffiti/SprayRing.cpp
-Object 0x000EAD20-0x000EB283: the action CSprayRing (vtable 0x001CEE90),
-derived from CActBase, a ring of 8.0 radius that grows and fades around a
-place: the constructor (0x000EAD20), the destructor (0x000EADE0), the draw
-(0x000EAE40, slot 3; in the pass 11 it draws the model with the vertex shader
-of CMusashi), the method that puts the three spheres of the collider on the
-ring (0x000EAFC0), the function that makes the action (0x000EB160), the scalar
-deleting destructor (0x000EB1E0) and Exec0Default (0x000EB200, slot 1).
-*/
+/* CSprayRing: a ring with a radius of 8.0 that grows and fades around a position */
 
 #include "SprayRing.hpp"
 #include "../CMusashi.hpp"
 #include "../Core/TickRate.hpp"
 
-// The three spheres of the collider and the collider itself
 // Address: 0x00219260
+// The three collider spheres and the collider
 static ColliderSpherePart g_sprayRingSpheres[3] = {
 	{ { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0xC },
 	{ { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0xC },
@@ -22,8 +14,8 @@ static ColliderSpherePart g_sprayRingSpheres[3] = {
 // Address: 0x002192CC
 static ColliderSphere g_sprayRingSphere = { g_sprayRingSpheres, 3, { 0.0f, 0.0f, 0.0f, 4.5f } };
 
-// The three corners of the ring, transformed to the place of the action
 // Address: 0x002192E4
+// The ring's three corners, transformed to the action's position
 static D3DVECTOR g_sprayRingCorners[3] = {
 	{ 0.0f, 0.0f, 0.0f },
 	{ -3.0f, 0.0f, 0.0f },
@@ -31,7 +23,6 @@ static D3DVECTOR g_sprayRingCorners[3] = {
 };
 
 // Address: 0x000EAD20
-// Status: matching
 CSprayRing::CSprayRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position)
 	: CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
@@ -45,14 +36,8 @@ CSprayRing::CSprayRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 	this->body.mask2 = 0x400;
 }
 
-// Address: 0x000EB1E0
-// Status: matching
-// CSprayRing::`scalar_deleting_destructor', generated with the vtable.
-
 // Address: 0x000EB200
-// Status: matching
-// Grows the ring; after 300 frames deletes the action and its children, from
-// 200 on fades it out, and while it is visible puts the spheres on it.
+// Grows the ring and keeps the spheres on it while visible. Fades from frame 200, deleted with its children at 300.
 void CSprayRing::Exec0Default() {
 	TICK_EVERY(this);
 	float radius = this->radiusFade.x + 1.1574074f * g_step;
@@ -68,7 +53,6 @@ void CSprayRing::Exec0Default() {
 	}
 }
 
-// Slots 12 and 15: bodies that the linker folded into 0x000B3DE0
 inline void CSprayRing::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
@@ -81,7 +65,6 @@ inline void CSprayRing::Exec1Default() {
 }
 
 // Address: 0x000EADE0
-// Status: matching
 CSprayRing::~CSprayRing() {
 	if (this->body.collider != NULL) {
 		g_collisionManager.freeCollider(this->body.collider);
@@ -89,9 +72,7 @@ CSprayRing::~CSprayRing() {
 }
 
 // Address: 0x000EAE40
-// Status: matching
-// Slot 3: in the pass 11 draws the model, with the vertex shader of CMusashi
-// that the context 0x548 holds, at the place of the action.
+// Pass 11 draws the model at the action's position with CMusashi's vertex shader from context 0x548
 void CSprayRing::DrawListDefault(unsigned phase) {
 	if (phase == 0xB) {
 		CVertexShader * shader = g_lpMusashi->listShader_MAYBE;
@@ -128,14 +109,8 @@ void CSprayRing::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000EAFC0
-// Status: matching
-// The reach of the ring is a float local where it is first passed on: its conversion leaves no code, but it is one
-// more entry in the first 81 that the compiler schedules together, which end between the address of the second
-// sphere's place and the first word of its corner. The spheres are copied as whole vectors.
-// Turns the ring toward the player and puts the three spheres of the
-// collider on it: the first corner of the ring is the middle of the first
-// sphere, the other two are pushed out from the place of the action by the
-// radius plus 8.0.
+// Turns the ring toward the player and places the three collider spheres. The first sits on the ring's first corner,
+// the other two are pushed out from the action's position by the radius plus 8.0.
 void CSprayRing::PlaceColliderSpheres() {
 	ColliderSpherePart * parts = this->body.collider->parts;
 	D3DVECTOR direction;
@@ -170,8 +145,6 @@ void CSprayRing::PlaceColliderSpheres() {
 }
 
 // Address: 0x000EB160
-// Status: matching
-// Makes the action at a place, with the ID that the manager gives it.
 void __cdecl MakeSprayRing(CFlock * object, D3DVECTOR * position) {
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {

@@ -1,9 +1,8 @@
-/* Port: the menus' texts of a European disc (Europe.cpp). */
+/* Menu texts from a European disc (Europe.cpp) */
 #ifndef EUROPE_HPP
 #define EUROPE_HPP
 
-// The tables of EuropeTables.inc that the game hands over where it uses them: a function's statics, which nothing
-// outside the function can name
+// Tables of EuropeTables.inc that are statics of a function, so the game passes them in
 enum eEUROPE {
 #define EUROPE_BUILD(...)
 #define EUROPE_ROWS(name, ...)
@@ -23,13 +22,11 @@ enum eEUROPE {
 	EUROPE_COUNT
 };
 
-// Gives every table of the game that is a global its texts of the language chosen. Once, before the game starts.
+// Fills the game's global tables with the chosen language's texts. Call once, before the game starts.
 void EuropeTexts();
-// A flat table of a function's (a text a language, or a few): the same table, its texts of the language chosen put in
-// the first time.
+// Fills a function's flat table on the first call and returns it
 char ** EuropeFlat(eEUROPE table, char ** texts);
-// A list of labels of a function's, each with its language: the list to draw, the game's own or one made of the
-// European executable's labels of the language chosen.
+// Returns the label list to draw: the game's, or one made from the European executable for the chosen language
 void * EuropeLabels(eEUROPE table, void * labels);
 
 #endif

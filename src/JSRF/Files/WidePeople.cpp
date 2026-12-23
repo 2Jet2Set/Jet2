@@ -1,4 +1,3 @@
-/* Port: the parameter blocks of a player's .bin built as the game's records (see WidePeople.hpp). */
 #include <string.h>
 #include "WidePeople.hpp"
 #include "WideFiles.hpp"
@@ -38,7 +37,7 @@ FrameFlagLists * WideBuildFrameFlags(const void * table) {
 		out->lists[i].animation = d.lists[i].animation;
 		out->lists[i].count = d.lists[i].count;
 		out->lists[i].unused_0x0C = d.lists[i].unused0C;
-		// the file's offsets are those of the lists in use; the others are never read
+		// only the lists in use have valid offsets
 		out->lists[i].flags = (i < d.count && d.lists[i].flags != 0) ? (BYTE *)(base + d.lists[i].flags) : NULL;
 	}
 	WideOwn(base + PLAYER_FLAGS_AT, out);

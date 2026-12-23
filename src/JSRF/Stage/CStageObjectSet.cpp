@@ -1,13 +1,4 @@
-/* JSRF Decompilation: JSRF/Stage/CStageObjectSet.cpp
-Object 0x000B4FD0-0x000B716D: the action CStageObjectSet (vtable 0x001CD910).
-The constructor (0x000B4FD0) and the destructor (0x000B5CC0) come first; then
-the two vtable methods Exec0Default (0x000B5E70) and DrawListDefault
-(0x000B5EB0), the two update functions that Exec0Default reaches only through
-the member-function table at 0x00215D60 (0x000B6760 for items of kind 0,
-0x000B6ED0 for kind 1; the jump table of DrawListDefault at 0x000B6734 lies
-between DrawListDefault and them) and the scalar deleting destructor
-(0x000B7150).
-*/
+/* CStageObjectSet: a set of placed stage objects, updated by a function per item kind */
 
 #include <string.h>
 #include "CStageObjectSet.hpp"
@@ -17,19 +8,10 @@ between DrawListDefault and them) and the scalar deleting destructor
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000B4FD0
-// Status: matching
-// Makes the objects of the placements. Each placement selects a record of
-// the stage object file (its id is file number * 0x400 + index); the object is
-// left out when the record is the character that the player has unlocked
-// (id 0x1402) or, when the action is made with flag 8, for models that
-// IsNestedSetModel refuses (a second action then makes the object alone). Else the
-// model, its motion and collision files are loaded, the pose is set up through
-// the matrix stack, and collision objects are made for the models that have
-// several (0x83C, 0x868, 0xC43, 0xC44). Records that list children get a copy
-// of the placement per child with the child's id, handed to the factory
-// MakeStageObjects (kinds 4 and 5) or made one by one as CStageHitObject (kind 6).
-// `type` is not set when no child is listed; the original reads it there only
-// behind the child count, so it never matters.
+// Makes the placements' objects. An id is file number * 0x400 + index into the stage object file. Skips the character
+// the player has unlocked (0x1402) and, with action flag 8, models that IsNestedSetModel refuses. Models 0x83C,
+// 0x868, 0xC43 and 0xC44 have several collision objects. Children are made by MakeStageObjects (kinds 4, 5) or as
+// CStageHitObject (kind 6).
 CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {
@@ -255,7 +237,8 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 							}
 						}
 						if (type != 6) {
-							// k is the fill loop's, left at 16: one past childActions, so the id lands in collisionFile.
+							// k is still 16 from the fill loop, one past childActions, so the id lands in
+							// collisionFile
 							this->items[i].childActions[k] = MakeStageObjects(this, type, spawns, childCount);
 						} else {
 							for (UINT k = 0; k < made; k++) {
@@ -272,7 +255,6 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 }
 
 // Address: 0x000B5CC0
-// Status: matching
 CStageObjectSet::~CStageObjectSet() {
 	if (this->items != NULL) {
 		for (UINT i = 0; i < this->count; i++) {
@@ -310,9 +292,7 @@ CStageObjectSet::~CStageObjectSet() {
 }
 
 // Address: 0x000B5E70
-// Status: matching
-// Calls the update function of every item in use, selected by its kind
-// (kind), through the table at 0x00215D60.
+// Calls the update function of every used item, by kind
 void CStageObjectSet::Exec0Default() {
 	TICK_EVERY(this);
 	for (UINT i = 0; i < this->count; i++) {
@@ -323,16 +303,11 @@ void CStageObjectSet::Exec0Default() {
 }
 
 // Address: 0x000B5EB0
-// Status: matching
-// Draw list of the items whose handle in CStageRegions is live, by phase:
-//  0     poses the model at its motion
-//  1     poses the model (kind 0 stores the matrix before the pose, kind 1
-//        after), stores its matrix and asks TestModelVisible for the depth and
-//        visibility; draws it when record flag bit 24 is set or it is visible
-//  2, 7  as 1, then the depth (or 1.5 with record flag bit 30) becomes m_fZ
-//  3, 8  draws the model unless TestModelVisible hid it (bit 24 draws it anyway)
-// The draw code appears twice in the original, once behind phase 1 and once
-// behind phases 3 and 8; the other phases do nothing.
+// Draws the items whose CStageRegions handle is live, by phase:
+//     0     poses the model at its motion
+//     1     gets depth and visibility from TestModelVisible, draws if visible or with record flag bit 24
+//     2, 7  like 1, but stores the depth in m_fZ (1.5 with record flag bit 30)
+//     3, 8  draws the model unless TestModelVisible hid it (bit 24 always draws it)
 void CStageObjectSet::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->items[i].active != 0 && this->items[i].regionHandle != -1 && g_stageRegions.IsRegionMarked(this->items[i].regionHandle) != 0) {
@@ -517,13 +492,9 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000B6760
-// Status: matching
-// Update of the items of kind 0 (table 0x00215D60), by state. State 0 starts
-// the tags of the models 0x852 and 0xC1B and the collision object, then runs as
-// state 3: the motion runs at speed a frame (bit 31 of the record flags
-// makes it go back and forth), the collision object is posed at the next frame
-// and registered, and the tags follow the pose (the tag of 0x852 is turned off
-// from frame 2 to 25).
+// Updates an item of kind 0. State 0 starts the tags of models 0x852 and 0xC1B, state 3 runs the motion (back and
+// forth with record flag bit 31). The collision object and the tags follow the pose. 0x852's tag is off from frame 2
+// to 25.
 void CStageObjectSet::UpdateKind0Item(UINT index) {
 	switch (this->items[index].state) {
 	case 0:
@@ -562,8 +533,7 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 			this->items[index].regionValue = g_stageRegions.GetRegionValue(&this->items[index].translation, this->items[index].regionHandle);
 		}
 		if (this->items[index].motion != NULL) {
-			// the motion runs a tick's part of its speed, and the collision is posed a tick ahead: what it moves
-			// between two ticks is a tick's move
+			// the collision is posed one tick ahead of the picture, so it moves things by one tick's motion
 			this->items[index].frame += this->items[index].speed * g_step;
 			if (!(this->items[index].record.flags & 0x80000000)) {
 				if (this->items[index].frame >= (float)this->items[index].motion->frames - 1.0f) {
@@ -688,11 +658,8 @@ void CStageObjectSet::UpdateKind0Item(UINT index) {
 }
 
 // Address: 0x000B6ED0
-// Status: matching
-// Update of the items of kind 1 (the model 0x86E, table 0x00215D60): runs the
-// two motions of the model at their speeds, poses the model at the first and
-// the collision object at the frame the second held when the call began, and
-// registers it.
+// Updates an item of kind 1 (model 0x86E). Runs the model's two motions, poses the model with the first and the
+// collision object at the second's frame from before this call, and registers it.
 void CStageObjectSet::UpdateKind1Item(UINT index) {
 	this->items[index].frameACopy = this->items[index].frames[0];
 	this->items[index].frame = this->items[index].frames[1];
@@ -731,12 +698,6 @@ void CStageObjectSet::UpdateKind1Item(UINT index) {
 	g_collisionManager.registerObjectCollisions(&this->items[index].collisionEntry);
 }
 
-// Address: 0x000B7150
-// Status: matching
-// CStageObjectSet::`scalar_deleting_destructor', generated with the vtable.
-
-// Slots 4, 6, 12 and 15 of CStageObjectSet: folded with the identical bodies of
-// CTrackCar (see TrackCarGroup.cpp) and CMotionStageObject (CMotionStageObject.cpp).
 inline void CStageObjectSet::Exec0Event() {
 	this->Exec0Default();
 }
@@ -797,9 +758,8 @@ void MakeHiddenBirds_MAYBE(CFlock * owner);
 void CreateFlock(CFlock * owner);
 void __cdecl MakeEffectSequence(CFlock * owner);
 
-// The makers of the mission objects by kind; the ones that take other records are cast to the common type
-// Layout: stand-in (the mission's table, defined in this file)
 // Address: 0x00215D68
+// Makers of the mission objects by kind. Those that take other records are cast.
 MissionSpawnFunc g_missionSpawnFuncs[29] = {
 	(MissionSpawnFunc)MakeBirdRoute,
 	MakeBounceMachine,
@@ -829,7 +789,7 @@ MissionSpawnFunc g_missionSpawnFuncs[29] = {
 	(MissionSpawnFunc)MakeObjectChain,
 	(MissionSpawnFunc)MakePlacedEffects,
 	(MissionSpawnFunc)MakeSprayMembers,
-	(MissionSpawnFunc)MakeFlockBirds_MAYBE   // port: kind 28 reads the next global on the Xbox, g_eventCallbacks_MAYBE
+	(MissionSpawnFunc)MakeFlockBirds_MAYBE   // kind 28, on the Xbox read from the next global, g_eventCallbacks_MAYBE
 };
 
 // Address: 0x00215DD8

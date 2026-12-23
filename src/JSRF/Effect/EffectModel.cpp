@@ -1,34 +1,20 @@
-/* JSRF Decompilation: JSRF/Effect/EffectModel.cpp
-Object 0x000FBFD0-0x000FD86F: the action CEffectModel (vtable 0x001D1B68, 16
-slots; the exception handler 0x001895C8 serves its constructor and its
-destructor).
+/* HUD picture models. The kind (0 to 0x2C) picks a type (0 to 2) and the files, the type picks the state functions.
+States: 0 start, 1 fade in, 2 first animation, 3 second animation, 4 tell the creator it's done, 5 wait for the
+delay, 6 fade out, 7 delete. */
 
-The kind (0-0x2C) picks the type (0, 1 or 2) and the files; the type picks the
-state functions. The 0x000FC7B0, 0x000FCB40 and 0x000FCE20 state functions
-are three versions of the same machine: 0 starts, 1 fades in (30 frames), 2
-plays the first animation (45 frames), 3 the second (65 frames), 4 tells the
-creator it is done, 5 waits for the delay, 6 fades out, 7 deletes the action.
-
-Data: 0x0021FDA8-0x0021FDC7 (the tables of the states), 0x0021FDD0-0x0021FEBF
-(the places that the draw adds when the camera mode 0xC is not 0; 20 vectors).
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
-
-#include "../Menu/CClearScreen.hpp" // CMissionWindow, and EffectModel.hpp
+#include "../Menu/CClearScreen.hpp" // CMissionWindow, EffectModel.hpp
 #include "../Menu/CMissionMenu.hpp"
 #include "../Hud/HudEdge.hpp"
 #include "../Files/Files.hpp"
 #include "LightStack.hpp"
 #include "../Core/TickRate.hpp"
 
-// port: the name on the band of a door of the online world that the disc has none for (Mission/NetDoors.cpp)
+// Kinds from here on are online doors with no name picture on the disc (Mission/NetDoors.cpp)
 static const UINT OWN_NAMES = 0x100;
 void NetDoorsName(int kind, float alpha);
 
-// The state functions of the three types: make the files, run, draw
 // Address: 0x0021FDA8
+// State functions of the three types: load, update, draw
 static EffectModelState g_effectLoadFunctions[3] = {
 	&CEffectModel::LoadType0Files,
 	&CEffectModel::LoadType1Files,
@@ -47,8 +33,8 @@ static EffectModelState g_effectDrawFunctions[3] = {
 	&CEffectModel::DrawType2,
 };
 
-// Offsets of the draw by player cursor (four per camera mode)
 // Address: 0x0021FDD0
+// Draw offsets by player (four per camera mode)
 static D3DVECTOR g_effectDrawOffsets[20] = {
 	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
 	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
@@ -58,9 +44,7 @@ static D3DVECTOR g_effectDrawOffsets[20] = {
 };
 
 // Address: 0x000FBFD0
-// Status: matching
-// Makes the action of the kind `kind`. `done` is an integer of the creator that
-// the action sets to 1 when it is done.
+// *done is set to 1 when the action is done
 CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT kind, void * done, UINT flags, UINT delay) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->kind = kind;
@@ -125,10 +109,7 @@ CEffectModel::CEffectModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 }
 
 // Address: 0x000FC1A0
-// Status: matching
-// Lets go of the owner that the flags name (the one that the constructor asked for the place).
-// The release is written in each branch; VC7 merges the three copies into one tail that
-// sets ecx before the push. One call after the chain pushes first.
+// Tells the owner named by the flags to forget this part
 CEffectModel::~CEffectModel() {
 	if (this->flags & 0x01000000) {
 		CMissionWindow * owner;
@@ -152,11 +133,9 @@ CEffectModel::~CEffectModel() {
 }
 
 // Address: 0x000FC250
-// Status: matching
-// Starts the fade in when the camera mode allows it, runs the state of the type,
-// then fades in or out by 0.05 per frame.
+// Starts the fade in when the camera mode allows it, runs the type's state, then fades in or out by 0.05 per frame
 void CEffectModel::Exec0Default() {
-	// The model's animation and fades go on every tick; its states change by counts of frames, on a frame's first tick.
+	// Animation and fades move every tick, states count frames
 	TICK_EVERY(this);
 	if (this->state == 0 && (this->flags & 0x10000000) && g_lpActMan->GetGlobal((eGLOBAL)12) > 1) {
 		switch (this->kind) {
@@ -193,9 +172,7 @@ void CEffectModel::Exec0Default() {
 }
 
 // Address: 0x000FC370
-// Status: matching
-// Draws in the passes 0, 3, 5 and 8 (the first one lit from the front for kind 0x2C);
-// pass 7 only moves the sort depth.
+// Draws in passes 0, 3, 5 and 8. Kind 0x2C is lit from the front. Pass 7 only sets the sort depth.
 void CEffectModel::DrawListDefault(unsigned phase) {
 	if (this->flags & 0x20000000) {
 		return;
@@ -217,7 +194,7 @@ void CEffectModel::DrawListDefault(unsigned phase) {
 			g_lightStack.ApplyPartLights(FALSE);
 		}
 		SetTranslateTransformedCoord(&this->position.x);
-		// port: the two beside the cans, of the mission's window (its parts 7 and 8), are the right side's of the HUD
+		// the two next to the cans belong to the HUD's right side
 		if (this->kind == 8 || this->kind == 9) HudTranslate(HudDx(1), this->position.z);
 		if (this->flags & 0x80000000) {
 			TranslateY(8.0f);
@@ -236,8 +213,7 @@ void CEffectModel::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x000FC4A0
-// Status: matching
-// Sets the state; state 4 also puts the alpha at 1 and the second animation in place.
+// State 4 also sets the alpha to 1 and starts the second animation
 int CEffectModel::SetState(int state) {
 	this->state = state;
 	if (state == 4) {
@@ -249,8 +225,6 @@ int CEffectModel::SetState(int state) {
 }
 
 // Address: 0x000FC4D0
-// Status: matching
-// Sets or clears bits of drawFlags_MAYBE.
 void CEffectModel::SetFlagBits(UINT mask, BOOL on) {
 	if (on) {
 		this->drawFlags_MAYBE |= mask;
@@ -260,9 +234,7 @@ void CEffectModel::SetFlagBits(UINT mask, BOOL on) {
 }
 
 // Address: 0x000FC500
-// Status: matching
-// Type 0: the models by kind (8, 9 and 39 have their own, 40-43 and the rest follow the kind)
-// and the two animations 7 and 8.
+// Models by kind (8, 9 and 39 have their own) and animations 7 and 8
 void CEffectModel::LoadType0Files() {
 	switch (this->kind) {
 	case 8:
@@ -291,8 +263,6 @@ void CEffectModel::LoadType0Files() {
 }
 
 // Address: 0x000FC5F0
-// Status: matching
-// Type 1.
 void CEffectModel::LoadType1Files() {
 	if ((UINT)this->kind < OWN_NAMES) this->models[0] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, this->kind + 0x3C);
 	this->model7C = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x62);
@@ -300,8 +270,7 @@ void CEffectModel::LoadType1Files() {
 }
 
 // Address: 0x000FC630
-// Status: matching
-// Type 2: up to three models (13, 14 and 44 have their own) and the animations 0x10, 7 and 8.
+// Up to three models (13, 14 and 44 have their own) and animations 0x10, 7 and 8
 void CEffectModel::LoadType2Files() {
 	switch (this->kind) {
 	case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
@@ -335,8 +304,7 @@ void CEffectModel::LoadType2Files() {
 }
 
 // Address: 0x000FC7B0
-// Status: matching
-// The machine of the type 0 (see the header of this file).
+// States are listed at the top of the file
 void CEffectModel::UpdateType0() {
 	switch ((UINT)this->state) {
 	case 0:
@@ -447,8 +415,7 @@ void CEffectModel::UpdateType0() {
 }
 
 // Address: 0x000FCB40
-// Status: matching
-// The machine of the type 1: no fade in of the second alpha, no bounce.
+// As type 0, but alpha2 doesn't fade in and there is no bounce
 void CEffectModel::UpdateType1() {
 	switch ((UINT)this->state) {
 	case 0:
@@ -538,8 +505,7 @@ void CEffectModel::UpdateType1() {
 }
 
 // Address: 0x000FCE20
-// Status: matching
-// The machine of the type 2: also runs the third animation, once.
+// As type 0, and plays the third animation once
 void CEffectModel::UpdateType2() {
 	switch ((UINT)this->state) {
 	case 0:
@@ -647,9 +613,7 @@ void CEffectModel::UpdateType2() {
 }
 
 // Address: 0x000FD190
-// Status: matching
-// The draw of the types 0 and 1: the model 0x7C fading with the second alpha and the
-// model 0x60 with the first, both lit from the front.
+// Draws model7C faded by alpha2 and models[0] by alpha, both lit from the front
 void CEffectModel::DrawType0Or1() {
 	LightSettings light = *g_lightStack.ptrIntoArray1;
 	light.lightDirection1.x = 0.0f;
@@ -700,9 +664,7 @@ void CEffectModel::DrawType0Or1() {
 }
 
 // Address: 0x000FD3E0
-// Status: matching
-// The draw of the type 2: the models 0x7C, 0x68, 0x60 and 0x64 in this order, each in its
-// own matrix; the model 0x60 is also drawn with a push towards the camera (the glow).
+// Draws the four models, each with its own matrix. models[0] is drawn again closer to the camera for the glow.
 void CEffectModel::DrawType2() {
 	PushMatrix();
 	if (this->kind != 8) {
@@ -805,9 +767,3 @@ void CEffectModel::DrawType2() {
 	}
 	PopMatrix();
 }
-
-// 0x000FD850 is the scalar deleting destructor (slot 0), generated here.
-
-// Address: 0x000FD850
-// Status: matching
-// CEffectModel::`scalar_deleting_destructor', generated with the vtable.

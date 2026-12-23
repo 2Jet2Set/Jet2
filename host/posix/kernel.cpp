@@ -1,9 +1,5 @@
-// The functions of Windows' kernel that the game and the host call (posix/windows.h), for every system, Windows too:
-// handles, threads that can be suspended and resumed from outside, events and timers to wait for, calls queued for
-// a thread's next alertable wait, files with Windows' paths, and the clocks.
-//
-// A handle is a small number, an index into a table, as Windows' handles are small numbers: the game keeps some in
-// its 32-bit pointer fields, where a small number is kept as it is (p32.h).
+// The Windows kernel functions the game and the host call (posix/windows.h), for every platform, Windows too. Handles
+// are small numbers (table indexes) because the game keeps some in 32-bit pointer fields (p32.h).
 #include <windows.h>
 #include <math.h>
 #include <string.h>
@@ -21,11 +17,8 @@ extern "C" void * HostLowAlloc(void * address, SIZE_T bytes, DWORD type, DWORD p
 
 namespace {
 
-// ---- the lock of everything here, and suspension ---------------------------------------------------------------------
-//
-// SuspendThread stops another thread wherever it is (sys::Stop). A thread is never stopped while it holds a lock of the host's (this file's, the heap's): everything would wait
-// for it, for good if the game never resumes it. Such a thread is marked (KernelCritical), and stops itself when it
-// lets the last lock go.
+// SuspendThread stops a thread anywhere, except while it holds a host lock (this file's or the heap's), which would
+// block everyone else. That thread stops itself when it releases its last lock (KernelCritical).
 
 struct Object {
 	enum Kind { THREAD, EVENT, TIMER, FILE, FIND } kind;
@@ -45,13 +38,12 @@ struct Thread : Object, sys::Stoppable {
 	DWORD exitCode = STILL_ACTIVE;
 	bool joined = false, ours = false;
 	int priority = 0;
-	std::deque<Apc> calls;   // for its next alertable wait
+	std::deque<Apc> calls;   // run at its next alertable wait
 	DWORD lastError = 0;
 };
 
 #ifdef __ANDROID__
-// The app's own folder is the working folder, as the program's is on the others, before any constructor opens a file
-// there (the log's, host/log.cpp)
+// Makes the app's folder the working directory before any constructor opens a file (host/log.cpp)
 __attribute__((constructor(101))) static void Home() {
 	if (const char * home = getenv("JET2_HOME"))
 		if (chdir(home)) {}
@@ -59,18 +51,18 @@ __attribute__((constructor(101))) static void Home() {
 
 #endif
 sys::Lock s_lock;
-sys::Condition & Changed() {   // anything that can be waited for changed
+sys::Condition & Changed() {
 	static sys::Condition changed;
 	return changed;
 }
 std::vector<Object *> s_handles;   // a handle is 4 * (index + 1)
-std::vector<Thread *> s_ended;     // threads to join, and their stacks to free
+std::vector<Thread *> s_ended;     // threads to join and stacks to free
 std::atomic<DWORD> s_nextThreadId { 1000 };
 thread_local Thread * t_self;
 
 Thread * Self() {
-	if (!t_self) {   // a thread the host did not start here: the first, or a library's
-		// from the C library's heap: the program's own (crt.cpp) asks who the thread is before it allocates
+	if (!t_self) {   // the first thread, or a library's
+		// from the C library's heap, because crt.cpp calls this before it allocates
 		Thread * thread = new (KernelHeapAlloc(nullptr, HEAP_ZERO_MEMORY, sizeof(Thread))) Thread;
 		sys::ThisThread(thread);
 		thread->id = s_nextThreadId++;
@@ -95,8 +87,6 @@ struct Locked {
 		Leave(self);
 	}
 };
-
-// ---- handles ---------------------------------------------------------------------------------------------------------
 
 HANDLE NewHandle(Object * object) {   // with the lock
 	for (size_t i = 0; i < s_handles.size(); i++) {
@@ -129,14 +119,14 @@ struct Event : Object {
 struct Timer : Object {
 	Timer() : Object(TIMER) {}
 	bool set = false;
-	uint64_t due = 0;   // of sys::Nanoseconds
+	uint64_t due = 0;   // in sys::Nanoseconds time
 };
 
 struct File : Object {
 	File() : Object(FILE) {}
 	~File() override { if (fd >= 0) close(fd); }
 	int fd = -1;
-	// a file inside the app's package (Packed): where in fd it is, its size (-1: fd is the file), and its file pointer
+	// for a file inside the app's package: its offset in fd, its size (-1 if fd is the file itself), its position
 	int64_t base = 0, size = -1, at = 0;
 };
 
@@ -158,10 +148,7 @@ void Release(Object * object) {   // with the lock
 	delete object;
 }
 
-// ---- paths -------------------------------------------------------------------------------------------------------------
-//
-// A path of Windows': backslashes, and names that match whatever their case. The game asks for its files by the
-// names its programmers typed, which are not always the disc's.
+// Windows paths ignore case, and the game's spelling doesn't always match the disc's
 
 std::string Utf8(const wchar_t * wide) {
 	std::string out;
@@ -192,7 +179,7 @@ std::wstring Wide(const char * text, bool backslashes) {
 	return out;
 }
 
-// A folder's names by their lower case, read again when the folder changed.
+// A folder's names keyed by lower case, reread when the folder changes
 struct Folder { time_t seconds; long nanoseconds; std::map<std::string, std::string> names; };
 std::map<std::string, Folder> * s_folders;
 sys::Lock s_foldersLock;
@@ -203,7 +190,7 @@ std::string Lower(const std::string & s) {
 	return out;
 }
 
-// The name in folder that is name but for its case; name itself when there is none.
+// The entry of folder that matches name ignoring case, else name itself
 std::string InFolder(const std::string & folder, const std::string & name) {
 	struct stat status;
 	if (stat(folder.empty() ? "." : folder.c_str(), &status)) return name;
@@ -235,7 +222,6 @@ std::string Native(const wchar_t * name) {
 	std::string path = Utf8(name);
 	struct stat status;
 	if (!stat(path.c_str(), &status)) return path;
-	// part by part, each as its folder has it
 	std::string out = path[0] == '/' ? "/" : "";
 	size_t at = path[0] == '/' ? 1 : 0;
 	while (at < path.size()) {
@@ -254,18 +240,15 @@ std::string Native(const wchar_t * name) {
 }
 
 #ifdef __ANDROID__
-// ---- the game inside the app's package -----------------------------------------------------------------------------------
-//
-// An app made by a computer's launcher with the game in it (launch/apk.h) has the game folder as assets/game, uncompressed:
-// its files are read where they are in the package, and are not on the device twice. They are the files of the game folder
-// beside the program (JET2_HOME/game), where the host and the launcher look, unless there is a folder of that name.
+// An app built by a computer's launcher with the game included (launch/apk.h) has it uncompressed in assets/game. The
+// files are read straight from the package as if they were in JET2_HOME/game, unless that folder exists.
 
-struct PackedFile { std::string name; uint64_t header, size; };   // name: as the disc has it, without its folder
+struct PackedFile { std::string name; uint64_t header, size; };   // as on the disc, without its folder
 struct Package {
 	int fd = -1;
-	std::string root;                                              // JET2_HOME/game/, as the paths begin
-	std::map<std::string, PackedFile> files;                       // by the path under root, in lower case
-	std::map<std::string, std::map<std::string, bool>> folders;    // "", "media", ...: the names in each, true for a folder
+	std::string root;                                              // JET2_HOME/game/
+	std::map<std::string, PackedFile> files;                       // by lower-case path under root
+	std::map<std::string, std::map<std::string, bool>> folders;    // names in each folder, true for a folder
 };
 
 const Package & Packed() {
@@ -276,7 +259,7 @@ const Package & Packed() {
 		if (!home || !apk || !stat((std::string(home) + "/game/Media").c_str(), &status)) return p;
 		int fd = open(apk, O_RDONLY | O_CLOEXEC);
 		if (fd < 0 || fstat(fd, &status)) return p;
-		// the zip's end, which says where its directory is (a package's comment is empty)
+		// the zip's end record. The package has no comment after it.
 		auto u16 = [](const uint8_t * b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8; };
 		auto u32 = [&](const uint8_t * b) { return u16(b) | u16(b + 2) << 16; };
 		uint8_t end[22];
@@ -294,12 +277,11 @@ const Package & Packed() {
 			if (next > list.size()) break;
 			std::string path((const char *)e + 46, length);
 			at = next;
-			if (path.compare(0, skip, prefix) || u16(e + 10) != 0) continue;   // (stored ones only)
+			if (path.compare(0, skip, prefix) || u16(e + 10) != 0) continue;   // stored files only
 			path = path.substr(skip);
 			std::string lower = Lower(path);
 			size_t slash = path.find_last_of('/');
 			p->files[lower] = { slash == std::string::npos ? path : path.substr(slash + 1), u32(e + 42), u32(e + 24) };
-			// the file in its folder, and each folder in the one above
 			for (bool folder = false;; folder = true) {
 				slash = path.find_last_of('/');
 				std::string above = slash == std::string::npos ? "" : path.substr(0, slash);
@@ -319,7 +301,7 @@ const Package & Packed() {
 	return *package;
 }
 
-// The path under the packed game's folder, in lower case, of a path of Windows'; false when it is elsewhere
+// Gives path relative to the packed game folder, in lower case. False if it is elsewhere.
 bool PackedPath(const std::string & path, std::string & under) {
 	const Package & package = Packed();
 	if (package.fd < 0) return false;
@@ -334,7 +316,7 @@ bool PackedPath(const std::string & path, std::string & under) {
 	return true;
 }
 
-// Where in the package a file's bytes begin: after its own header, whose length is said there alone
+// Where a file's data starts in the package. Only its local header gives that header's length.
 int64_t PackedBase(const PackedFile & file) {
 	uint8_t h[30];
 	if (pread(Packed().fd, h, 30, (off_t)file.header) != 30) return -1;
@@ -346,7 +328,6 @@ const PackedFile * FindPacked(const std::string & under) {
 	return found == Packed().files.end() ? nullptr : &found->second;
 }
 
-// A packed file for the C library's functions
 struct Stream { int64_t base, size, at; };
 FILE * OpenPackedStream(const PackedFile & file) {
 	Stream * stream = new Stream{ PackedBase(file), (int64_t)file.size, 0 };
@@ -412,8 +393,7 @@ void Fill(WIN32_FIND_DATAW * data, const Entry & entry) {
 	wcsncpy(data->cFileName, name.c_str(), MAX_PATH - 1);
 }
 
-// The 32-bit integers of a format of Windows' are said with an l (%ld, %lu, %lx), which is 64 bits to this system's
-// library: the l goes. __int64's I64 is ll.
+// Converts a Windows format string: drops the l of %ld, %lu and %lx (long is 64 bits here) and turns I64 into ll
 std::string Format(const char * format) {
 	std::string out;
 	for (const char * p = format; *p; p++) {
@@ -474,7 +454,7 @@ FILE * HostOpen(const wchar_t * name, const wchar_t * mode) {
 	return fopen(Native(name).c_str(), narrow);
 }
 
-// A lock of the host's is taken (+1) or let go (-1): the thread is not stopped by SuspendThread between the two.
+// Counts the host locks a thread holds. SuspendThread doesn't stop it while there are any.
 extern "C" void KernelCritical(int change) {
 	Thread * self = Self();
 	if (change > 0) Enter(self);
@@ -511,8 +491,6 @@ void KernelOtherThreads(void (*each)(void * thread, unsigned id, int suspended))
 
 extern "C" {
 
-// ---- handles ---------------------------------------------------------------------------------------------------------
-
 BOOL CloseHandle(HANDLE handle) {
 	Locked locked;
 	uintptr_t value = (uintptr_t)handle;
@@ -534,9 +512,7 @@ BOOL DuplicateHandle(HANDLE, HANDLE from, HANDLE, HANDLE * to, DWORD, BOOL, DWOR
 DWORD GetLastError(void) { return Self()->lastError; }
 void SetLastError(DWORD error) { Self()->lastError = error; }
 
-// ---- threads -----------------------------------------------------------------------------------------------------------
-
-// A thread's stack is the arena's (memory.cpp): the game keeps pointers to what is on its stacks.
+// Stacks come from the arena (memory.cpp) because the game keeps pointers into them
 HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE routine, void * parameter, DWORD flags, DWORD * id) {
 	const size_t STACK_BYTES = 1 << 20;
 	std::vector<Thread *> ended;
@@ -558,14 +534,14 @@ HANDLE KernelCreateThread(SECURITY_ATTRIBUTES *, SIZE_T, LPTHREAD_START_ROUTINE 
 	thread->id = s_nextThreadId++;
 	thread->suspended = flags & CREATE_SUSPENDED ? 1 : 0;
 	thread->stack = HostLowAlloc(nullptr, STACK_BYTES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-	if (!thread->stack) HostFatal("no room in the arena for a thread's stack");
+	if (!thread->stack) HostFatal("no memory left for a thread stack");
 	HANDLE handle;
 	{
 		Locked locked;
 		handle = NewHandle(thread);
 	}
 	if (id) *id = thread->id;
-	if (!sys::StartThread(thread, ThreadMain, thread, thread->stack, STACK_BYTES)) HostFatal("a thread could not be started (%d)", errno);
+	if (!sys::StartThread(thread, ThreadMain, thread, thread->stack, STACK_BYTES)) HostFatal("could not start a thread (%d)", errno);
 	return handle;
 }
 
@@ -614,7 +590,7 @@ DWORD SuspendThread(HANDLE handle) {
 	if (thread == self) {
 		sys::Park(self);
 	} else if (before == 0) {
-		sys::Stop(thread);   // (what the caller does next counts on it)
+		sys::Stop(thread);
 	}
 	Locked locked;
 	Release(thread);
@@ -661,8 +637,6 @@ DWORD QueueUserAPC(PAPCFUNC routine, HANDLE handle, ULONG_PTR parameter) {
 	return 1;
 }
 
-// ---- waits -------------------------------------------------------------------------------------------------------------
-
 HANDLE CreateEventA(SECURITY_ATTRIBUTES *, BOOL manual, BOOL signaled, const char *) {
 	Event * event = new Event;
 	event->manual = manual != 0;
@@ -697,7 +671,7 @@ HANDLE CreateWaitableTimerExW(SECURITY_ATTRIBUTES *, const wchar_t *, DWORD, DWO
 	return NewHandle(new Timer);
 }
 
-// due: a negative count of 100 ns from now, as the host sets its timers
+// due is negative, 100 ns units from now, as the host always sets it
 BOOL SetWaitableTimer(HANDLE handle, const LARGE_INTEGER * due, LONG, void *, void *, BOOL) {
 	Locked locked;
 	Timer * timer = FindKind<Timer>(handle, Object::TIMER);
@@ -745,7 +719,7 @@ DWORD WaitForMultipleObjectsEx(DWORD count, const HANDLE * handles, BOOL all, DW
 				break;
 			}
 			if (count && (all ? ready == count : ready > 0)) {
-				for (DWORD i = all ? 0 : first; i < (all ? count : first + 1); i++) {   // what is waited for and got is taken
+				for (DWORD i = all ? 0 : first; i < (all ? count : first + 1); i++) {   // consume what was waited for
 					Object * object = Find(handles[i]);
 					if (object->kind == Object::EVENT && !((Event *)object)->manual) ((Event *)object)->signaled = false;
 					if (object->kind == Object::TIMER) ((Timer *)object)->set = false;
@@ -783,7 +757,7 @@ DWORD SleepEx(DWORD milliseconds, BOOL alertable) {
 void Sleep(DWORD milliseconds) { SleepEx(milliseconds, FALSE); }
 BOOL SwitchToThread(void) { sys::Rest(0); return TRUE; }
 
-// A lock or condition is made when it is first used: the game has critical sections it never initializes
+// Created on first use, because the game never initializes some critical sections
 }
 template <class T> static T & Made(void ** slot) {
 	void * have = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
@@ -823,12 +797,10 @@ BOOL SleepConditionVariableSRW(CONDITION_VARIABLE * variable, SRWLOCK * lock, DW
 void WakeConditionVariable(CONDITION_VARIABLE * variable) { Of(variable).WakeOne(); }
 void WakeAllConditionVariable(CONDITION_VARIABLE * variable) { Of(variable).WakeAll(); }
 
-// ---- time --------------------------------------------------------------------------------------------------------------
-
 ULONGLONG GetTickCount64(void) { return Nanoseconds() / 1000000ull; }
 DWORD GetTickCount(void) { return (DWORD)GetTickCount64(); }
 BOOL QueryPerformanceCounter(LARGE_INTEGER * count) {
-	count->QuadPart = (LONGLONG)(Nanoseconds() / 100);   // Windows' own unit, 100 ns
+	count->QuadPart = (LONGLONG)(Nanoseconds() / 100);   // 100 ns units, as on Windows
 	return TRUE;
 }
 BOOL QueryPerformanceFrequency(LARGE_INTEGER * frequency) {
@@ -851,8 +823,6 @@ void GetSystemTimeAsFileTime(FILETIME * out) {
 	gettimeofday(&now, nullptr);
 	*out = FileTime(now.tv_sec, now.tv_usec * 1000);
 }
-
-// ---- files -------------------------------------------------------------------------------------------------------------
 
 HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTES *, DWORD disposition, DWORD, HANDLE) {
 #ifdef __ANDROID__
@@ -899,7 +869,7 @@ HANDLE CreateFileW(const wchar_t * name, DWORD access, DWORD, SECURITY_ATTRIBUTE
 }
 
 #ifdef __ANDROID__
-// A file the system opened for the app, the disc image picked (launch/launcher.cpp): it is closed with the handle
+// For a file the system opened for the app (the picked disc image, launch/launcher.cpp). CloseHandle closes it.
 HANDLE HostHandleOfFd(int fd) {
 	File * file = new File;
 	file->fd = fd;
@@ -914,8 +884,7 @@ static int FdOf(HANDLE handle) {
 	return file ? file->fd : -1;
 }
 
-// A read or write with an OVERLAPPED is at its offset and is done when this returns: its event is set, and what
-// asks later whether it is done is told so.
+// With an OVERLAPPED, reads and writes use its offset and are complete on return
 BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVERLAPPED * overlapped) {
 	const DWORD wanted = bytes;
 	int fd = -1;
@@ -924,7 +893,7 @@ BOOL KernelReadFile(HANDLE handle, void * buffer, DWORD bytes, DWORD * done, OVE
 		Locked locked;
 		if (File * file = FindKind<File>(handle, Object::FILE)) {
 			fd = file->fd, base = file->base, size = file->size;
-			if (size >= 0) {   // inside the package: no further than its own end, from its own pointer
+			if (size >= 0) {   // inside the package: stay within the file
 				from = overlapped ? (int64_t)((uint64_t)overlapped->OffsetHigh << 32 | overlapped->Offset) : file->at;
 				int64_t left = from < size ? size - from : 0;
 				if (bytes > left) bytes = (DWORD)left;
@@ -988,9 +957,9 @@ BOOL KernelWriteFile(HANDLE handle, const void * buffer, DWORD bytes, DWORD * do
 	return TRUE;
 }
 
-// The read is done here, and its routine is called at the thread's next alertable wait, as Windows calls it.
+// Reads now and calls the routine at the thread's next alertable wait
 BOOL ReadFileEx(HANDLE handle, void * buffer, DWORD bytes, OVERLAPPED * overlapped, LPOVERLAPPED_COMPLETION_ROUTINE routine) {
-	HANDLE event = overlapped->hEvent;   // the caller's own word here, not an event
+	HANDLE event = overlapped->hEvent;   // the caller's own value, not an event
 	overlapped->hEvent = nullptr;
 	DWORD done = 0;
 	BOOL ok = KernelReadFile(handle, buffer, bytes, &done, overlapped);
@@ -1241,14 +1210,12 @@ BOOL FindClose(HANDLE handle) { return CloseHandle(handle); }
 DWORD GetModuleFileNameA(HMODULE, char * name, DWORD size) {
 	char path[4096] = "";
 #ifdef __ANDROID__
-	// the app's own folder of the shared storage, as if the program were in it: the activity sets it before it loads the
-	// program (Jet2Activity.java)
+	// the app's folder in shared storage, set by Jet2Activity.java
 	const char * home = getenv("JET2_HOME");
 	snprintf(path, sizeof path, "%s/Jet2", home ? home : "/data/local/tmp");
 #else
-	// A Mac's game and launcher are Jet2.app's programs (Jet2.app/Contents/MacOS), and everything that is the player's
-	// (the disc's files, the settings, the saves, the logs) is beside Jet2.app: the program's path is given as if it
-	// were there too, since its folder is what every caller wants of it
+	// The Mac programs are inside Jet2.app, but the player's files (disc, settings, saves, logs) are beside it.
+	// Return the path as if the program were beside it too, since callers want its folder.
 	snprintf(path, sizeof path, "%s", HostRealExecutable().c_str());
 	if (char * inside = strstr(path, ".app/Contents/MacOS/")) {
 		if (!strchr(inside + 20, '/')) {
@@ -1325,8 +1292,6 @@ int MultiByteToWideChar(UINT, DWORD, const char * text, int count, wchar_t * out
 	return (int)wide.size();
 }
 
-// ---- the rest ------------------------------------------------------------------------------------------------------------
-
 void ExitProcess(UINT code) { _exit((int)code); }
 BOOL TerminateProcess(HANDLE, UINT code) { _exit((int)code); }
 void OutputDebugStringA(const char * text) { fputs(text, stderr); }
@@ -1363,7 +1328,7 @@ int wsprintfA(char * out, const char * format, ...) {
 	return count;
 }
 
-// The game's sprintf and vsprintf (x64/include/posix.h names them so), with Windows' formats
+// The game's sprintf and vsprintf (x64/include/posix.h), with Windows formats
 int game_vsprintf(char * out, const char * format, va_list arguments) { return vsprintf(out, Format(format).c_str(), arguments); }
 int game_sprintf(char * out, const char * format, ...) {
 	va_list arguments;
@@ -1373,11 +1338,11 @@ int game_sprintf(char * out, const char * format, ...) {
 	return count;
 }
 
-// ldiv, of the game's 32-bit long
+// ldiv for the game's 32-bit long
 struct game_ldiv_t { int quot, rem; };
 struct game_ldiv_t game_ldiv(int numerator, int denominator) { return { numerator / denominator, numerator % denominator }; }
 
-#ifndef _WIN32   // (its C library has it)
+#ifndef _WIN32
 char * _gcvt(double value, int digits, char * text) {
 	sprintf(text, "%.*g", digits, value);
 	return text;

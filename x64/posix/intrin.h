@@ -1,6 +1,5 @@
-// <intrin.h> for the game: the few of Visual C++'s intrinsics it uses.
-// The interlocked ones are clang's own under these names, but with a long of the system's width, 64 bits: the game's
-// counts are 32. They are functions of other names here, and the names are macros.
+// The Visual C++ intrinsics the game uses. clang's interlocked ones take a 64-bit long here, and the game's counts
+// are 32 bits, so these are our own.
 #pragma once
 
 #if defined(__x86_64__)
@@ -8,7 +7,7 @@
 #elif defined(__aarch64__)
 #include <sse2neon.h>
 #include <sse_x86.h>
-#undef __int64   // sse2neon names MSVC's type, which clang -fms-extensions has as its own
+#undef __int64   // clang has it as a keyword with -fms-extensions
 #endif
 
 static inline int P32InterlockedIncrement(int volatile * value) { return __sync_add_and_fetch(value, 1); }

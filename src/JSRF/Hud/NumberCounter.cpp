@@ -1,10 +1,4 @@
-/* JSRF Decompilation: JSRF/Hud/NumberCounter.cpp
-Object 0x001047B0-0x00104DFD: the action CNumberCounter (vtable 0x001D1F18, 16 slots; the
-exception handler 0x00189958 serves its constructor and its destructor).
-
-Not the disc's: on a window wider than 4:3 this part is drawn from the window's edge on its side (HudEdge.hpp), where
-the host looked for it among the draws and moved it.
-*/
+/* A three-digit number of the owner, shown in one of the window's rows */
 
 #include "NumberCounter.hpp"
 #include "HudEdge.hpp"
@@ -15,9 +9,7 @@ the host looked for it among the draws and moved it.
 #include "../Files/Files.hpp"
 
 // Address: 0x001047B0
-// Status: matching
-// Makes the counter of the number of the owner ownerId, shown in its row of the
-// window. Without a quad object (g_drawFactory refuses) the action deletes itself.
+// Deletes itself if g_drawFactory can't make a quad object
 CNumberCounter::CNumberCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int row, eACTID ownerId) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
@@ -51,7 +43,6 @@ CNumberCounter::CNumberCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 }
 
 // Address: 0x00104930
-// Status: matching
 CNumberCounter::~CNumberCounter() {
 	if (this->quad != NULL) {
 		this->quad->Release();
@@ -60,10 +51,8 @@ CNumberCounter::~CNumberCounter() {
 }
 
 // Address: 0x00104990
-// Status: matching
-// Follows the number of the owner: a new number starts again (state 0 plays the sound 0xF
-// and falls into 1, which makes the digits). The states: 0 starts, 3 waits 0x78 frames, 5 fades out
-// (10 of 255 per frame), 6 deletes.
+// A new number starts over with sound 0xF. States: 0 start, 1 set the digits, 3 wait 120 frames, 5 fade out, 6
+// delete.
 void CNumberCounter::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -106,11 +95,7 @@ void CNumberCounter::Exec0Default() {
 }
 
 // Address: 0x00104AB0
-// Status: matching
-// Passes 0, 3, 5 and 8 draw the three digits as glyph quads (the owner must show the
-// counter: bit 0x100000 of its word at 0x16AC) and the label; passes 2 and 7 sort the
-// action in front. As in CDigitCounter the original copies the y of the row and the x of
-// the glyph as dwords.
+// Draws the digits and the label while the owner's partFlags has bit 20
 void CNumberCounter::DrawListDefault(unsigned phase) {
 	CActBase * owner = g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
@@ -188,12 +173,6 @@ void CNumberCounter::DrawListDefault(unsigned phase) {
 		}
 	}
 }
-
-// 0x00104DE0 is the scalar deleting destructor (slot 0), generated with the destructor.
-
-// Address: 0x00104DE0
-// Status: matching
-// CNumberCounter::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220808
 HudGlyph g_numberFrameGlyph = { 0.5f, 0.1797f, 0.875f, 0.25f };
