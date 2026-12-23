@@ -552,6 +552,11 @@ EDITS = {
         ('DWORD count, DWORD * done) {\n\tHRESULT hr;\n\tmemset(&this->overlapped',
          'DWORD count, DWORD * done) {\n\tHRESULT hr = S_OK;   // at the end of the file\n\tmemset(&this->overlapped'),
     ],
+    'CRI/cri_cvfs.c': [
+        # the message was left out, so whatever was in its register got used as a format string
+        ('void cvFsCallUsrErrFn(void *p)\n', 'void cvFsCallUsrErrFn(void *p, const char *msg, Sint32 code)\n'),
+        ('		cvfs_errfn(cvfs_errobj);', '		cvfs_errfn(cvfs_errobj, msg, code);'),
+    ],
     # The vsync thread reads streams under ADXCRS's lock, but the game's thread opened and closed them without it.
     # Crashed on multicore when music changed.
     'CRI/adx_stmc.c': [
