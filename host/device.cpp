@@ -271,6 +271,11 @@ static Target * BackTarget() {
 	return target;
 }
 
+// Set while the game draws a late frame only for the draws' effects on the game. The GPU gets none of it, except what goes
+// into textures, which may be drawn once and kept.
+static bool s_unseen;
+static bool Unseen() { return s_unseen && CurrentTargets().colour == BackTarget(); }
+
 static UINT Log2(UINT v) {
 	UINT n = 0;
 	while ((1u << n) < v) n++;
@@ -924,10 +929,11 @@ static void TestFrame() {
 }
 
 
-// Whether to run this tick's logic without drawing it, when drawing is more than a tick behind. Draws at least 30
+// Whether to run this tick's logic without drawing it, when drawing is more than a tick behind. Shows at least 30
 // frames a second.
 extern "C" int HostSkipDraw(void) {
 	static int skipped;
+	s_unseen = false;
 	// every tick, drawn or not, or a hitch at boot can send a test into the intros
 	HostSkipToMission();
 	HostScriptTick();   // host/script.cpp: one step of the test script
@@ -939,15 +945,17 @@ extern "C" int HostSkipDraw(void) {
 	// Network sessions draw every tick, because drawing decides what a player can touch (below). A slow machine slows
 	// everyone down instead.
 	if (!s_device || s_fast || net::Session()) return 0;
-	// Above 60 Hz, always draw one tick of every 60 Hz frame. Stage objects, pickups and doors only collide if the
+	// Always draw one tick of every 60 Hz frame, unseen when late. Stage objects, pickups and doors only collide if the
 	// previous frame drew them, so players would fall through the ground.
 	static bool drawn;
 	int per = g_options.logic / 60, phase = (int)((s_ticks - 1) % per);
 	if (phase == 0) drawn = false;
 	double period = 1.0 / (REFRESH * g_options.logic / 60), now = Seconds();
-	if (now > s_next + period && skipped + 1 < g_options.logic / 30 && !(per > 1 && phase == per - 1 && !drawn)) {
-		s_next += period;   // normally done in Present
+	if (now > s_next + period && skipped + 1 < g_options.logic / 30) {
 		skipped++;
+		s_unseen = phase == per - 1 && !drawn;
+		if (s_unseen) return 0;
+		s_next += period;   // normally done in Present
 		return 1;
 	}
 	// Frame rate limit: draw when the next frame is due on the game's clock, and at least once per 60 Hz frame
@@ -1560,6 +1568,11 @@ static void ShowAtRenderScale() {
 
 static void Present() {
 	s_lastPresent = GetTickCount();
+	if (s_unseen) {
+		s_unseen = s_ticked = false;
+		s_next += 1.0 / (REFRESH * g_options.logic / 60);
+		return;
+	}
 	double & next = s_next;
 	double now = Seconds();
 	if (next < now - 0.1) next = now;
@@ -1992,6 +2005,7 @@ void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContain
 void __stdcall D3DDevice_SetViewport(const XViewport * viewport) { s_viewport = *viewport; }
 
 void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DWORD colour, float z, DWORD stencil) {
+	if (Unseen()) return;
 	static DWORD snowed;
 	if (snowed != s_swapCount) snowed = s_swapCount, SnowFrame(), KeptForSnow();
 	Bound b = CurrentTargets();
@@ -2937,6 +2951,7 @@ static TextureMemo s_textureMemo[256];
 extern "C" void * HostDrawActionObject(void);   // src/JSRF/Event/HostGlue.cpp
 
 extern "C" void HostEndScene(void) {
+	if (s_unseen) return;
 	SnowOver();
 	HdrEndScene();
 	ShowAtPictureSize();
@@ -3561,7 +3576,7 @@ static Place PlaceOf(uint16_t attributes, UINT count) {
 // picture its ripple reads next frame. Four bilinear taps per pixel (a 4x4 box) keep it as soft as a scene drawn
 // small.
 extern "C" void HostShrinkScene(void * from, void * to) {
-	if (!s_device || !from || !to) return;
+	if (!s_device || !from || !to || s_unseen) return;
 	Target * src = ColourTarget((XPixelContainer *)from), * dst = ColourTarget((XPixelContainer *)to);
 	if (!src || !dst || src == dst) return;
 	static gpu::Shader * vs, * ps;
@@ -4028,7 +4043,7 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 }
 
 static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base, const BYTE * up, UINT stride) {
-	if (!count) return;
+	if (!count || Unseen()) return;
 	GeometryEntry * watching = nullptr;
 	if (!up) {
 		if (DrawKept(type, count, indices, base)) return;
@@ -4067,7 +4082,7 @@ static void SetVertexData(INT index, float a, float b, float c, float d) {
 extern "C" {
 
 void __stdcall D3DDevice_DrawVertices(DWORD type, UINT first, UINT count) {
-	if (!count) return;
+	if (!count || Unseen()) return;
 	if (DrawKept(type, count, nullptr, first)) return;
 	GeometryEntry * watching = s_watching;
 	uint16_t attributes = Fetch(first, count, nullptr, 0);
@@ -4077,7 +4092,7 @@ void __stdcall D3DDevice_DrawVertices(DWORD type, UINT first, UINT count) {
 }
 
 void __stdcall D3DDevice_DrawVerticesUP(DWORD type, UINT count, const BYTE * data, UINT stride) {
-	if (!count) return;
+	if (!count || Unseen()) return;
 	uint16_t attributes = Fetch(0, count, data, stride);
 	gpu::Topology topology = Expand(type, count, s_expanded, [](UINT i) { return i; });
 	Submit(topology, attributes, count);
@@ -4104,7 +4119,7 @@ void __stdcall D3DDevice_End() {
 	DWORD type = s_immediateType;
 	s_immediateType = 0;
 	UINT count = (UINT)(s_immediate.size() / 64);
-	if (!type || !count) return;
+	if (!type || !count || Unseen()) return;
 	uint16_t attributes = s_immediateSet | CurrentLayout().attributes | 1;
 	UINT width = 0;
 	for (int i = 0; i < 16; i++)
