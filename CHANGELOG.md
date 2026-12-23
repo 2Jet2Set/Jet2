@@ -2,6 +2,7 @@
 
 ## v0.9.27 (2026-12-23)
 
+- **Online:** you hear the other players near you.
 - **New settings:** Frame Rate Limit, Boost Effect (Smooth or Original) and Invert Stick Y.
 - **Quit to Desktop** on the pause screen and the title.
 - **PlayStation controllers:** the menus and the tutorial show their buttons.
