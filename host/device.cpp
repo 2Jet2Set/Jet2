@@ -3293,10 +3293,11 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	if (snow) SnowTextures(d);
 	FixedState(b.depth != nullptr, programmed, d);
 	if (snow == SNOW_SHADE) d.state.srcColour = gpu::BLEND_DEST_COLOR, d.state.dstColour = gpu::BLEND_ZERO;
-	// the game's own 2D draws in the scene (the shadows' full-screen quad) have no action object
-	s_hdrOverlay = s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded && transformed && b.colour == BackTarget() && HostDrawActionObject();
-	s_scaleOverlay = s_scaleScene && !s_shown.target && transformed && b.colour == BackTarget() && HostDrawActionObject();
-	s_snowOverlay = s_snowFell != s_snowScene && transformed && b.colour == BackTarget() && HostDrawActionObject();
+	// 2D draws that are still the scene: the shadows' full-screen quad has no action object, the spotlights' uses the stencil
+	bool overlay = transformed && b.colour == BackTarget() && !D3D__RenderState[RS_STENCILENABLE] && HostDrawActionObject();
+	s_hdrOverlay = overlay && s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded;
+	s_scaleOverlay = overlay && s_scaleScene && !s_shown.target;
+	s_snowOverlay = overlay && s_snowFell != s_snowScene;
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, place);
 	return true;
 }
