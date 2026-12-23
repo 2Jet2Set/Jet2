@@ -55,6 +55,13 @@ XZ_SHA256 = '753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2'
 DXC_SOURCE = LOCAL / 'dxc-src'
 HEADERS = LOCAL / 'headers/include'
 EXE = '.exe' if os.name == 'nt' else ''
+
+
+def programs(system):
+    """Where a system's programs are built: the repository root for this machine's own, build/SYSTEM for another's."""
+    return PORT if system == ('macos' if sys.platform == 'darwin' else 'windows') else PORT / 'build' / system
+
+
 # clang names files from the repository's root, not from this machine's (.local/llvm may be a link)
 RELATIVE = [f'-ffile-prefix-map={PORT}=.', f'-ffile-prefix-map={(LOCAL / "llvm").resolve()}=.local/llvm']
 

@@ -1,5 +1,5 @@
-"""A release of the game for one system, from what build.py made in the repository root, with every library it needs
-in it: the player unpacks it, adds the disc image and plays, and installs nothing.
+"""A release of the game for one system, from what build.py made (fetch.programs), with every library it needs in
+it: the player unpacks it, adds the disc image and plays, and installs nothing.
 
   python tools/package.py windows --hd PATH   dist/Jet2-vV-windows.zip: launcher.exe, Jet2.exe (the game), the DLLs
   python tools/package.py linux --hd PATH     dist/Jet2-vV-linux.tar.gz: launcher, Jet2 (the game), libSDL3.so.0 and
@@ -64,14 +64,15 @@ def no_home(folder):
 
 
 def windows(hd):
+    made = fetch.programs('windows')
     name = f'Jet2-v{VERSION}-windows'
     folder = fresh(name)
-    shutil.copy2(PORT / 'Jet2.exe', folder / 'Jet2.exe')
-    shutil.copy2(PORT / 'launcher.exe', folder / 'launcher.exe')
-    shutil.copy2(PORT / 'SDL3.dll', folder / 'SDL3.dll')
+    shutil.copy2(made / 'Jet2.exe', folder / 'Jet2.exe')
+    shutil.copy2(made / 'launcher.exe', folder / 'launcher.exe')
+    shutil.copy2(made / 'SDL3.dll', folder / 'SDL3.dll')
     for dll in ('dxcompiler.dll', 'dxil.dll'):
-        if (PORT / dll).exists():
-            shutil.copy2(PORT / dll, folder / dll)
+        if (made / dll).exists():
+            shutil.copy2(made / dll, folder / dll)
     common(folder, hd)
     no_home(folder)
     out = DIST / f'{name}.zip'
@@ -85,12 +86,13 @@ def windows(hd):
 
 
 def linux(hd):
+    made = fetch.programs('linux')
     name = f'Jet2-v{VERSION}-linux'
     folder = fresh(name) / 'Jet2'
     folder.mkdir()
-    shutil.copy2(PORT / 'Jet2', folder / 'Jet2')
-    shutil.copy2(PORT / 'launcher', folder / 'launcher')
-    shutil.copy2(PORT / 'libdxcompiler.so', folder / 'libdxcompiler.so')
+    shutil.copy2(made / 'Jet2', folder / 'Jet2')
+    shutil.copy2(made / 'launcher', folder / 'launcher')
+    shutil.copy2(made / 'libdxcompiler.so', folder / 'libdxcompiler.so')
     # SDL3 as SDL builds it by default (tools/sdl3_linux.py), not Ubuntu's: Ubuntu's links X11, Wayland, PulseAudio,
     # ALSA, libdecor and a dozen more outright, and will not load where any one is missing (libXss on a stock Ubuntu
     # desktop); SDL's own loads each of them when it is there, and links nothing but the C library

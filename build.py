@@ -349,9 +349,8 @@ VARIANT_FLAGS = {'': [], '-cover': ['-fprofile-instr-generate', '-fcoverage-mapp
 OUT = BUILD / 'wide'   # the objects, the host's and what the link leaves
 EXE = ''   # (--exe)
 JOBS = int(os.environ.get('JOBS', os.cpu_count()))   # compilers at a time
-# The systems, each by the name clang knows it by. Linux's game and launcher have the names of the Mac's, so it is made in
-# a folder of its own: SYSROOTS has the system's headers and libraries (.local/sysroot-linux-x64 is a copy of Ubuntu's
-# /usr/include and of the libraries the game links with).
+# The systems, each by the name clang knows it by. SYSROOTS has the system's headers and libraries
+# (.local/sysroot-linux-x64 is a copy of Ubuntu's /usr/include and of the libraries the game links with).
 SYSROOTS = {'x86_64-linux-gnu': PORT / '.local/sysroot-linux-x64'}
 # macOS on Apple silicon, built on the Mac itself: the SDK is Xcode's, SDL3 tools/sdl3.py's, the compiler and the other
 # libraries tools/fetch.py's, and the SSE the game's math is written in is NEON by sse2neon (x64/arm64)
@@ -368,6 +367,7 @@ SYSROOTS[WINDOWS] = PORT / '.local/mingw'
 if MAC and NDK:
     NDK = NDK / 'toolchains/llvm/prebuilt/darwin-x86_64'
     SYSROOTS[ANDROID] = NDK / 'sysroot'
+SYSTEM = {DARWIN: 'macos', WINDOWS: 'windows', 'x86_64-linux-gnu': 'linux', ANDROID: 'android'}
 if MAC:
     SYSROOTS[DARWIN] = Path(subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True).stdout.strip())
 
@@ -567,7 +567,7 @@ def virtual_aliases():
 
 
 def link(target, objs):
-    """The host's units for a system and the link: Jet2 (Jet2.exe) in the repository root."""
+    """The host's units for a system and the link: Jet2 (Jet2.exe) in fetch.programs' folder."""
     sysroot = SYSROOTS[target]
     out = OUT / f'host-{target}{VARIANT}'
     out.mkdir(parents=True, exist_ok=True)
@@ -625,7 +625,9 @@ def link(target, objs):
     # The first definition of a name is the one linked, and the host's units come first: the host has its own of
     # some functions the game defines. malloc and free are the host's (crt.cpp) for the program's own objects, and
     # the C library's for the system's libraries.
-    exe = PORT / (EXE or f'Jet2{VARIANT.replace("-", "_")}{".exe" if target == WINDOWS else ""}')
+    folder = fetch.programs(SYSTEM[target])
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / (EXE or f'Jet2{VARIANT.replace("-", "_")}{".exe" if target == WINDOWS else ""}')
     mac = target == DARWIN
     if mac:
         # ld64 has neither --allow-multiple-definition nor --wrap. The game's objects are copies with every name they
@@ -777,18 +779,18 @@ def link(target, objs):
         if not to.exists() or (to.stat().st_size, int(to.stat().st_mtime)) != (src.stat().st_size, int(src.stat().st_mtime)):
             shutil.copy2(src, to)
     if mac:
-        beside(Path(fetch.dxc()), PORT / 'libdxcompiler.dylib')
+        beside(Path(fetch.dxc()), folder / 'libdxcompiler.dylib')
     elif target == WINDOWS:
-        beside(sdl3.WINDOWS / 'SDL3.dll', PORT / 'SDL3.dll')
-        beside(PORT / '.local/dxc-windows/dxcompiler.dll', PORT / 'dxcompiler.dll')
+        beside(sdl3.WINDOWS / 'SDL3.dll', folder / 'SDL3.dll')
+        beside(PORT / '.local/dxc-windows/dxcompiler.dll', folder / 'dxcompiler.dll')
     elif target != ANDROID:   # (tools/android.py packs Android's)
-        beside(PORT / '.local/dxc-linux/lib/libdxcompiler.so', PORT / 'libdxcompiler.so')
-    print(f'linked {exe.name}, {len(extra)} aliases, {len(missing)} stubbed')
+        beside(PORT / '.local/dxc-linux/lib/libdxcompiler.so', folder / 'libdxcompiler.so')
+    print(f'linked {exe.relative_to(PORT)}, {len(extra)} aliases, {len(missing)} stubbed')
     if not VARIANT and not EXE:   # (--exe: the game alone, beside a Jet2 that is running)
         build_launcher(target, out, clang)
     if target == WINDOWS and (PORT / 'server/server.cpp').exists():
         # jet2-server.exe: the online world's server, for those who have its source (it is not public)
-        r = subprocess.run([*windows_link(clang), '-mconsole', '-O2', '-std=c++20', '-w', '-o', str(PORT / 'jet2-server.exe'), str(PORT / 'server/server.cpp'),
+        r = subprocess.run([*windows_link(clang), '-mconsole', '-O2', '-std=c++20', '-w', '-o', str(folder / 'jet2-server.exe'), str(PORT / 'server/server.cpp'),
                             str(HOST / 'monocypher.cpp'), '-lws2_32', '-lbcrypt', '-lwinpthread'], capture_output=True, text=True, errors='replace')
         if r.returncode:
             sys.exit('server:\n' + r.stderr[-6000:])
@@ -819,9 +821,10 @@ def resources(out, name, description):
 
 
 def build_launcher(target, out, clang):
-    """launcher, in the repository root: launch/launcher.cpp as SDL's window, over host/posix's kernel (its threads and
+    """launcher, beside the game: launch/launcher.cpp as SDL's window, over host/posix's kernel (its threads and
     files) and PNG files, and host/pads.cpp, as the game's host has them."""
     mac = target == DARWIN
+    folder = fetch.programs(SYSTEM[target])
     flags = [*clang, '-c', '-g', '-O2', '-fPIC', '-std=c++20', '-fms-extensions', '-fdeclspec', '-w', '-DNOMINMAX', '-DUNICODE',
              f'-DJET2_VERSION="{(PORT / "VERSION").read_text().strip()}"', *online_defines(), *arm64_includes(target), f'-I{HOST / "posix"}',
              f'-I{HOST}', *([f'-I{sdl3.MACOS / "include"}'] if mac else []),
@@ -836,7 +839,7 @@ def build_launcher(target, out, clang):
             sys.exit(f'{src.name}:\n' + (r.stdout + r.stderr)[-6000:])
         objs.append(str(obj))
     if mac:
-        link = [*clang, f'--ld-path={tool("ld64.lld")}', f'-Wl,-oso_prefix,{PORT}/', '-o', str(PORT / 'launcher'), *objs, f'-L{sdl3.MACOS}',
+        link = [*clang, f'--ld-path={tool("ld64.lld")}', f'-Wl,-oso_prefix,{PORT}/', '-o', str(folder / 'launcher'), *objs, f'-L{sdl3.MACOS}',
                 '-Wl,-rpath,@executable_path', '-Wl,-rpath,@executable_path/../Frameworks', '-lSDL3',
                 '-framework', 'CoreFoundation']
     elif target == ANDROID:
@@ -844,9 +847,9 @@ def build_launcher(target, out, clang):
                 '-Wl,-Bsymbolic', '-Wl,-z,max-page-size=16384', *objs, f'-Wl,--version-script={out / "exports.txt"}',
                 f'-L{ANDROID_WORK / "sdl-build"}', '-lSDL3', f'-L{ANDROID_WORK / "archive/lib"}', '-larchive', '-llzma', '-lz', '-llog', '-landroid', '-lm']
     elif target == WINDOWS:
-        link = [*windows_link(clang), '-o', str(PORT / 'launcher.exe'), *objs, resources(out, 'launcher', 'Jet2 launcher'), *WINDOWS_LIBS]
+        link = [*windows_link(clang), '-o', str(folder / 'launcher.exe'), *objs, resources(out, 'launcher', 'Jet2 launcher'), *WINDOWS_LIBS]
     else:
-        link = [*clang, '-fuse-ld=lld', '-static-libstdc++', '-o', str(PORT / 'launcher'), *objs, "-Wl,-rpath,$ORIGIN", '-lSDL3', '-lpthread']
+        link = [*clang, '-fuse-ld=lld', '-static-libstdc++', '-o', str(folder / 'launcher'), *objs, "-Wl,-rpath,$ORIGIN", '-lSDL3', '-lpthread']
     r = subprocess.run(link, capture_output=True, text=True, errors='replace')
     if r.returncode:
         sys.exit('launcher:\n' + r.stderr[-6000:])
@@ -854,12 +857,12 @@ def build_launcher(target, out, clang):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Builds the game and the launcher in the repository root, beside game, as in a release.')
+    parser = argparse.ArgumentParser(description='Builds the game and the launcher: this system\'s in the repository root, beside game, as in a release; another\'s in build/windows or build/linux.')
     parser.add_argument('--target', choices=sorted(SYSROOTS), default=DARWIN if MAC else WINDOWS, help='the system to build for (this one unless told)')
     parser.add_argument('--cover', action='store_true', help='Jet2_cover, the game with line coverage (LLVM_PROFILE_FILE)')
     parser.add_argument('--tests', action='store_true', help='Jet2_tests, the game with the switches of its tests (needs tests/)')
     parser.add_argument('--bounds', action='store_true', help='Jet2_bounds, the game saying each index past the end of a table')
-    parser.add_argument('--exe', help='link the game to this name in the repository root (Jet2_music.exe, on a Mac Jet2_music) and build nothing else: a test build beside a Jet2 that is running')
+    parser.add_argument('--exe', help='link the game to this name (Jet2_music.exe, on a Mac Jet2_music) and build nothing else: a test build beside a Jet2 that is running')
     args = parser.parse_args()
     global EXE, VARIANT, SHADOW
     OUT.mkdir(parents=True, exist_ok=True)
