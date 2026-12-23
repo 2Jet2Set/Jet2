@@ -666,6 +666,16 @@ HOOKS = {
     # On a keyboard, text shows keys instead of buttons (MenuKeyText, src/JSRF/Menu/MenuKeys.cpp). Done where text is
     # drawn and where it is measured.
     'JSRF/Hud/TextGlyphs.cpp': [
+        # a dollar sign ("$$") had no width
+        ('''			if (code == 'c') {
+				text++;
+			}
+''', '''			if (code == 'c') {
+				text++;
+			} else if (code == '$') {
+				width = (this->LatinWidth('$') + width) - 4.0f;
+			}
+'''),
         # missing glyphs are blank, same as src/JSRF/Hud/CTextRenderer.cpp
         ('''		if (page >= g_fontSheets[1].pages) {
 			cell = -1;

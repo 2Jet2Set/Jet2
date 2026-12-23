@@ -1,11 +1,8 @@
-/* Moves the in-game HUD to the window's edges on windows wider than 4:3.
+/* Places the in-game HUD: towards the window's edges on windows wider than 4:3, then by HUD Width and HUD Height.
 
-The 640x480 picture sits in the middle of the window, and x below 0 or above 640 draws beside it. Each HUD part
-adds HudDx of its side to its original x. The left side has the score and tricks, the right side the health, cans,
-counters, lap and place.
-
-HudDx also brings parts HUD_NEARER closer to the edge than the original's TV margin, but never by more than the
-extra width on that side. Menus and splitscreen don't move. */
+The 640x480 picture sits in the middle of the window, and x below 0 or above 640 draws beside it. Each HUD part adds
+HudDx of its side and HudDy of its end to its original place. The left side has the score and tricks, the right side
+the health, cans, counters, lap and place. Splitscreen doesn't move. */
 #ifndef HUDEDGE_HPP
 #define HUDEDGE_HPP
 
@@ -13,30 +10,35 @@ extra width on that side. Menus and splitscreen don't move. */
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../../MUSASHI/MGameGL.hpp"
 
-static const float HUD_NEARER = 24.0f;
-
 // How far to move a part on a side (-1 left, 1 right), in 640x480 pixels
 float HudDx(int side);   // Event/HostGlue.cpp
-// The same for the port's own HUD (chat, race clock, gang shares, skip prompt), which keeps its distance from the
-// edge. Also works in event scenes.
+// and at an end (-1 top, 1 bottom)
+float HudDy(int end);
+// HudDx for the port's own HUD at the window's edge (chat, race clock, skip prompt). Also works in event scenes.
 float HudWindowDx(int side);   // Event/HostGlue.cpp
 // For parts that can be on either side: picks the side from x
 inline float HudDxAt(float x) { return HudDx(x < 320.0f ? -1 : 1); }
+inline float HudDyAt(float y) { return HudDy(y < 240.0f ? -1 : 1); }
 
-// Writes a quad moved by dx. mode is CQuadBatch::WriteQuad's: 0 four corners, 1 two, 2 three.
+// Writes a quad moved by dx, and by HudDy of the end it is at. mode is CQuadBatch::WriteQuad's: 0 four corners, 1 two,
+// 2 three.
 inline HRESULT HudWriteQuad(CQuadBatch * quad, const MenuVertex * source, UINT mode, float dx) {
 	MenuVertex moved[4];
 	int count = mode == 0 ? 4 : mode == 1 ? 2 : 3;
+	float dy = HudDyAt(source[0].y);
 	for (int i = 0; i < count; i++) {
 		moved[i] = source[i];
 		moved[i].x += dx;
+		moved[i].y += dy;
 	}
 	return quad->WriteQuad(moved, mode);
 }
 
-// Moves a 3D part (the can, the pictures beside it) at depth z by dx pixels
+// Moves a 3D part at the top (the can, the pictures beside it) at depth z by dx pixels
 inline void HudTranslate(float dx, float z) {
-	if (dx != 0.0f) TranslateX(dx * z * g_projectionBuffer.m[2][3] / 320.0f);
+	float dy = HudDy(-1), unit = z * g_projectionBuffer.m[2][3] / 320.0f;
+	if (dx != 0.0f) TranslateX(dx * unit);
+	if (dy != 0.0f) TranslateY(-dy * unit);
 }
 
 #endif

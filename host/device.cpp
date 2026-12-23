@@ -3440,22 +3440,34 @@ template <class F> static gpu::Topology Expand(DWORD type, UINT count, std::vect
 }
 
 
-// How much wider than the 4:3 picture the window is on each side, in 640x480 units, for the game to place its HUD
-// (src/JSRF/Hud/HudEdge.hpp). 0 in menus, which stay 4:3.
-extern "C" float HostHudBar(void) {
-	if (s_menu || s_wideScale >= 1.0f || !CurrentTargets().colour->wide) return 0;
-	return HudOut();
+// The HUD's place, in 640x480 units out from the original's (src/JSRF/Hud/HudEdge.hpp). HUD Width and HUD Height scale
+// its distance from the middle.
+static const float HUD_SIDE = 265.5f;     // the health gauge's right edge, from the middle
+static const float HUD_NEARER = 24.0f;    // how far a wide window cuts the original's TV margin
+static const float HUD_FURTHER = 45.0f;   // how far in the sides can go before they meet
+static float HudNearer() { return std::min(HudOut(), HUD_NEARER); }
+static float HudSide() { return HUD_SIDE + HudOut() + HudNearer(); }
+
+// The least and most HUD Width in this window. The speed number is at the window's edge at the most.
+extern "C" int HostHudWidthLimit(int most) {
+	float side = HUD_SIDE + (most ? HudOut() + HUD_NEARER : -HUD_FURTHER);
+	return (int)(100 * side / HudSide() + (most ? 0.01f : 0.99f));
 }
+
+// gauges: the game's own parts, which stay in the 4:3 picture in menus. The port's (chat, race clock, skip prompt)
+// keep to the window's edge everywhere.
+BOOL PauseSettingsSeeThrough();   // src/JSRF/Menu/PauseSettings.cpp
+extern "C" float HostHudX(int gauges) {
+	if (!CurrentTargets().colour->wide || (gauges && s_menu && !PauseSettingsSeeThrough())) return 0;
+	float side = HudSide() * std::clamp(g_options.hudWidth, HostHudWidthLimit(0), HostHudWidthLimit(1)) / 100;
+	return side - HUD_SIDE - (gauges ? 0 : HudNearer());
+}
+extern "C" float HostHudY(void) { return 2.0f * (g_options.hudHeight - 100); }
 
 // How far off screen the HUD is drawn while hidden (H, host/input.cpp). 0 in menus.
 extern "C" int HostHudHidden(void);
 extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f : 0; }
 
-// Same as HostHudBar but also in menus, for what the port draws at the window's sides (the chat, the skip prompt)
-extern "C" float HostWindowBar(void) {
-	if (s_wideScale >= 1.0f || !CurrentTargets().colour->wide) return 0;
-	return HudOut();
-}
 // PlaceQuick places a draw from the state alone, or returns PLACE_UNKNOWN when it depends on the vertices, which
 // PlaceOf looks at.
 //

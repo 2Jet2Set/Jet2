@@ -244,7 +244,7 @@ void CCounterWindow::DrawListDefault(unsigned phase) {
 						this->quad->DrawQuads(this->saved);
 					}
 					drawText(HudDx(-1) + 115.0f - (g_firstNumberGlyphs[0].x + g_thirdNumberGlyphs[5].x + 16.0f) * (1.0f - this->slide),
-					         g_textRowPositions_MAYBE[this->kind][1], 1.1f, colour, 0.7f, 0.7f, "\x82\x77");
+					         HudDy(-1) + g_textRowPositions_MAYBE[this->kind][1], 1.1f, colour, 0.7f, 0.7f, "\x82\x77");
 					if (g_alphaBlendEnabled != blend) {
 						g_alphaBlendEnabled = blend;
 						g_pMGameGLInterface->setAlphaBlendEnabled(blend);

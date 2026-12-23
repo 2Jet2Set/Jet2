@@ -45,6 +45,7 @@ double HostGameSeconds();                      // host/device.cpp
 extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
 float HudWindowDx(int side);   // Hud/HudEdge.hpp: from the 4:3 picture's edge to the window's on that side
 float HudDx(int side);         // Hud/HudEdge.hpp: how far the HUD gauges on that side are moved out
+float HudDy(int end);
 extern void HostLog(const char * format, ...);
 float TextStringWidth(float scaleFactor, char * text);
 
@@ -509,6 +510,7 @@ static void Centred(float y, float scale, DWORD colour, char * text) {
 // Text at x from the window's left edge, with a shadow
 static void At(float x, float y, float scale, DWORD colour, char * text) {
 	x += HudWindowDx(-1);
+	y += HudDy(-1);
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xC0000000, scale, scale, text);
 	drawText(x, y, 1.1f, colour, scale, scale, text);
 }
@@ -631,11 +633,11 @@ void NetRaceHud() {
 			// Above the health bar (the game's gauge 0 at 395, 42, 190.5 wide), which moves with the window's right
 			// edge
 			float part = (float)back / 1000.0f;
-			float x = 395.0f + HudDx(1);
+			float x = 395.0f + HudDx(1), up = HudDy(-1);
 			strcpy(text, "YOUR TAG");
-			drawText(x + 1.0f, 17.0f, 1.1f, 0xC0000000, 0.45f, 0.45f, text);
-			drawText(x, 16.0f, 1.1f, WHITE, 0.45f, 0.45f, text);
-			NetHudBar(x, 31.0f, 190.5f, 7.0f, part, part > 0.34f ? 0xFF40E060 : 0xFFFF5040);
+			drawText(x + 1.0f, up + 17.0f, 1.1f, 0xC0000000, 0.45f, 0.45f, text);
+			drawText(x, up + 16.0f, 1.1f, WHITE, 0.45f, 0.45f, text);
+			NetHudBar(x, up + 31.0f, 190.5f, 7.0f, part, part > 0.34f ? 0xFF40E060 : 0xFFFF5040);
 		}
 		int seconds = (int)left + 1;
 		(void)seconds;   // not shown, like in versus

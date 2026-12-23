@@ -45,6 +45,7 @@ void DrawDebugExtras_MAYBE();
 // ring is drawn over the frame.
 extern "C" float HostSkipPrompt(float * fill);
 float HudWindowDx(int side);   // Hud/HudEdge.hpp: offset of the window's edge on that side from the 4:3 picture's
+float HudDy(int end);
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 float TextStringWidth(float scaleFactor, char * text);
 struct FlatVertex { float x, y, z, rhw; D3DCOLOR colour; };
@@ -188,7 +189,7 @@ static void NetChatText() {
 	}
 	if (HostNetTyping()) HostScreen("chat:open up=%d top=%d", up, up == most);   // flows wait for this
 	HostNetChatGo(up);
-	float left = HudWindowDx(-1) + 24.0f;
+	float left = HudWindowDx(-1) + 24.0f, foot = HudDy(1) + NET_CHAT_FOOT;
 	int row = 0, hidden = up;
 	for (int line = 0; row < NET_CHAT_ROWS; line++) {
 		if (!NetChatWrap(line, &c)) {
@@ -204,7 +205,7 @@ static void NetChatText() {
 				hidden--;
 				continue;
 			}
-			float y = NET_CHAT_FOOT - NET_CHAT_ROW * (float)row++;
+			float y = foot - NET_CHAT_ROW * (float)row++;
 			int length = (int)strlen(c.rows[i]), own = named - c.starts[i];
 			if (own > length) own = length;
 			if (own <= 0) drawText(left, y, 1.1f, colour, 0.5f, 0.5f, c.rows[i]);

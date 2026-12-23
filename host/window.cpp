@@ -69,6 +69,8 @@ const char * HostIniPath() {
 	return path;
 }
 
+static const int HUD_LOW = 70, HUD_HIGH = 108;   // HUD Height: at 108 the Tag's line is at the window's top
+
 // Reads jsrf.ini once, one name=value per line
 static void ReadOptions() {
 	static bool read;
@@ -97,6 +99,8 @@ static void ReadOptions() {
 		else if (!strcmp(line, "sticksens")) g_options.stickSens = std::clamp(value, 10, 400);
 		else if (!strcmp(line, "stickinvert")) g_options.stickInvert = value != 0;
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
+		else if (!strcmp(line, "hudwidth")) g_options.hudWidth = value;
+		else if (!strcmp(line, "hudheight")) g_options.hudHeight = std::clamp(value, HUD_LOW, HUD_HIGH);
 		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
 		else if (!strcmp(line, "objectdistance")) g_options.objectDistance = value;
 		else if (!strcmp(line, "drawdistance")) percent = value;   // from v0.3: percent of the original, 0 unlimited
@@ -347,7 +351,7 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 //     0 update rate, 1 draw distance, 2 object draw distance, 4 fog, 5 anisotropic filtering, 6 anti-aliasing,
 //     7 render scale, 8 vsync, 9 HDR, 10 HDR white, 11 freelook, 13 mouse sensitivity, 14 sound output,
 //     15 custom music, 16 HDR peak (0 auto), 17 HUD white (0 the game's), 21 right stick sensitivity,
-//     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit
+//     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit, 26 HUD width, 27 HUD height
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 50, 75, 100, 200, 300, 400 };   // fractions above 100 look soft
@@ -363,6 +367,7 @@ void HostHdrChanged();   // host/device.cpp
 void HostHdrPeakChanged();   // shows the peak's test pattern for a while
 bool HostHdrShown();   // host/device.cpp
 void HostRemakeTargets();   // host/device.cpp
+extern "C" int HostHudWidthLimit(int most);
 void HostSetVSync(bool on);
 int HostMaxSamples();
 static const int s_draws[] = { 5000, 10000 };
@@ -471,6 +476,14 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		SetIniValue("fpslimit", g_options.fpsLimit);
 		break;
 	}
+	case 26:
+		g_options.hudWidth = std::clamp(g_options.hudWidth + direction, HostHudWidthLimit(0), HostHudWidthLimit(1));
+		SetIniValue("hudwidth", g_options.hudWidth);
+		break;
+	case 27:
+		g_options.hudHeight = std::clamp(g_options.hudHeight + direction, HUD_LOW, HUD_HIGH);
+		SetIniValue("hudheight", g_options.hudHeight);
+		break;
 	case 24:
 		g_options.originalBoost = !g_options.originalBoost;
 		SetIniValue("boost", g_options.originalBoost);
@@ -546,6 +559,8 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 22: snprintf(text, size, "%d%%", g_options.stickDead); break;
 	case 23: snprintf(text, size, g_options.stickInvert ? "On" : "Off"); break;
 	case 25: snprintf(text, size, g_options.fpsLimit ? "%d FPS" : "Off", g_options.fpsLimit); break;
+	case 26: snprintf(text, size, "%d%%", g_options.hudWidth); break;
+	case 27: snprintf(text, size, "%d%%", g_options.hudHeight); break;
 	case 24: snprintf(text, size, g_options.originalBoost ? "Original (Half FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;

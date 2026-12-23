@@ -236,7 +236,7 @@ void SpeedText() {
 	char text[16];
 	float speed = s_speedShown < 0.0f ? -s_speedShown : s_speedShown;
 	sprintf(text, "%d", (int)(speed * 60.0f + 0.5f));
-	float x = 591.0f + HudDx(1), y = 423.0f;
+	float x = 591.0f + HudDx(1), y = 423.0f + HudDy(1);
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xC0000000, 0.5f, 0.5f, text);
 	drawText(x, y, 1.1f, 0xFFFFFFFF, 0.5f, 0.5f, text);
 }

@@ -17,13 +17,12 @@ extern "C" int HostCurrentDrawAction(void ** vtable) {
 	return draw ? (int)draw->m_ActID : -1;
 }
 
-// Widescreen HUD (Hud/HudEdge.hpp): how far to move HUD parts towards their side of the window (-1 left, 1 right), on
-// the 640x480 picture. 0 in menus and on other render targets.
+// Where the HUD's parts go (Hud/HudEdge.hpp)
 #include "../Hud/HudEdge.hpp"
-extern "C" float HostHudBar(void);   // host/device.cpp
-extern "C" float HostWindowBar(void);
-extern "C" float HostHudAway(void);   // host/device.cpp: the HUD is hidden
-float HudWindowDx(int side) { return (float)side * (HostHudAway() > 0.0f ? HostHudAway() : HostWindowBar()); }
+extern "C" float HostHudX(int gauges);   // host/device.cpp
+extern "C" float HostHudY(void);
+extern "C" float HostHudAway(void);      // the HUD is hidden
+float HudWindowDx(int side) { return (float)side * (HostHudAway() > 0.0f ? HostHudAway() : HostHudX(0)); }
 extern "C" int HostPlayerViews(void) {
 	int views = 0;
 	for (int id = 0x4C; g_lpActMan && id <= 0x4F; id++)   // eACTID_PLAYERCAMERA_MIN to _MAX
@@ -32,11 +31,9 @@ extern "C" int HostPlayerViews(void) {
 }
 float HudDx(int side) {
 	if (HostHudAway() > 0.0f) return (float)side * HostHudAway();
-	float bar = HostHudBar();
-	if (bar <= 0.0f || !g_lpActMan) return 0.0f;
-	if (HostPlayerViews() > 1) return 0.0f;
-	return (float)side * (bar + (bar < HUD_NEARER ? bar : HUD_NEARER));
+	return HostPlayerViews() > 1 ? 0.0f : (float)side * HostHudX(1);
 }
+float HudDy(int end) { return HostPlayerViews() > 1 ? 0.0f : (float)end * HostHudY(); }
 
 // The action being drawn, or 0 for the game's own draws (host/device.cpp)
 extern "C" void * HostDrawActionObject(void) { return g_hostDrawAction; }

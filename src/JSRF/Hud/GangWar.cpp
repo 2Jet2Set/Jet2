@@ -28,7 +28,8 @@ extern "C" int  HostNetGangShare(int stage, float share[4]);
 extern "C" int  HostGangOfTag(int tag);
 extern "C" const char * HostGangName(int gang, int sentence);
 extern "C" unsigned HostGangColour(int gang);
-float HudWindowDx(int side);   // Hud/HudEdge.hpp
+float HudDx(int side);   // Hud/HudEdge.hpp
+float HudDy(int end);
 float TextStringWidth(float scaleFactor, char * text);
 int NetGraffitiKey(UINT stageID, UINT tagIndex);
 BOOL NetGraffitiLocked(int tag);
@@ -37,11 +38,12 @@ double HostGameSeconds();   // host/device.cpp
 
 // Below the health gauge (ends at y 60) and the cans (end at 106)
 static const float HUD_SCALE = 0.45f, HUD_TOP = 114.0f, HUD_ROW = 15.0f;
-static const float HUD_STAGE = 630.0f, HUD_WORLD = 588.0f, HUD_NAME = 552.0f;   // right edges of the columns
+static const float HUD_STAGE = 585.0f, HUD_WORLD = 543.0f, HUD_NAME = 507.0f;   // right edges of the columns, STAGE's the gauges'
 
-// Text with a shadow, ending at x. x is measured from the window's right edge.
+// Text with a shadow, ending at x
 static void TextEndingAt(float x, float y, DWORD colour, char * text) {
-	x += HudWindowDx(1) - TextStringWidth(HUD_SCALE, text);
+	x += HudDx(1) - TextStringWidth(HUD_SCALE, text);
+	y += HudDy(-1);
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xC0000000, HUD_SCALE, HUD_SCALE, text);
 	drawText(x, y, 1.1f, colour, HUD_SCALE, HUD_SCALE, text);
 }
@@ -57,8 +59,11 @@ void NetGangHud() {
 	char line[64];
 	int reputation = HostNetReputation(-1), cash = HostNetCash();
 	if (reputation >= 0 && cash >= 0) {
-		sprintf(line, "Reputation: %d   $$%d", reputation, cash);
+		sprintf(line, "$$%d", cash);
 		TextEndingAt(HUD_STAGE, 22.0f, 0xFFFFFFFF, line);
+		float left = HUD_STAGE - 12.0f - TextStringWidth(HUD_SCALE, line);
+		sprintf(line, "Reputation: %d", reputation);
+		TextEndingAt(left, 22.0f, 0xFFFFFFFF, line);
 	}
 	if (NetDoorsOnTrack()) return;                                           // races have their own HUD
 	// Take the stage from its tags. Stages without tags, such as the Garage, have no share.

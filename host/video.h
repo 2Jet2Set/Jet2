@@ -30,6 +30,7 @@ struct HostOptions {
 	int paperWhite = 200;       // brightness of the game's white with HDR, 50 to 500 nits
 	int hdrPeak = 0;            // the display's peak in nits: 0 as it reports, else 400 to 10000
 	int hdrUiWhite = 0;         // HUD and menu white in nits: 0 as paperWhite, else 80 to 500
+	int hudWidth = 100, hudHeight = 100;   // percent of the way out to the window's edges (HostHudX, HostHudY)
 	int language = -1;          // -1 not set (English), 0 Japanese, 1 English, 2 French, 3 German, 4 Spanish, 5 Italian
 	// Sound output (host/sound.cpp): 0 auto, 1 headphones, 2 stereo, 3 5.1, 4 7.1. jsrf.ini has it as a word.
 	int speakers = 0;
