@@ -15,14 +15,13 @@
 
 void HostReadOptions();   // window.cpp
 
-constexpr int MAP = 2048, FIELD_TEXELS = 2048, TILES = 16;
+constexpr int MAP = 2048, FIELD_TEXELS = 2048, TILES = 16, COVER = 128, CELL = 8;   // CELL: texels of the map low has one lowest height for
 constexpr float FIELD = 512, TILE = FIELD / TILES;
 constexpr float DEPTH = 3.0f;     // snow depth in units (a skater is 17 tall)
 constexpr float FILL = 100;       // seconds for a trail to fill in by a third
 constexpr float SLACK = 8;        // collision heights differ from what is drawn
 
-static bool On() { HostReadOptions(); return g_options.snow; }
-extern "C" int HostSnow(void) { return On(); }
+extern "C" int HostSnow(void) { HostReadOptions(); return g_options.snow; }
 
 static float Mix(float a, float b, float t) { return a + (b - a) * t; }
 static float Smooth(float a, float b, float x) { x = std::clamp((x - a) / (b - a), 0.0f, 1.0f); return x * x * (3 - 2 * x); }
@@ -36,8 +35,9 @@ static float Random() {
 
 struct Map {
 	uint64_t stage;
+	bool coarse;                             // made for low
 	float x, z, scale, low = 0, range = 1;   // scale: texels per unit
-	std::vector<float> height, lowest;       // lowest: lowest height nearby
+	std::vector<float> height, lowest;       // lowest: lowest height nearby. Low's is one for each CELL, which leaves out narrow things.
 	std::vector<uint8_t> pixels;             // B: snow depth, GR: height, A: distance to a drop. The right half has lowest
 											 // in GR.
 };
@@ -47,6 +47,8 @@ static Map * s_map;
 static std::atomic<Map *> s_made;
 static std::atomic<int> s_making;
 static gpu::Texture * s_mapTexture;
+static int s_mapMode;       // SNOW_LOW or SNOW_HIGH, what s_stage's map is made for
+static unsigned s_maps;
 
 static void Raise(Map & m, const float * v) {
 	float p[3][3];
@@ -88,7 +90,7 @@ template <class F> static void Lines(std::vector<float> & values, F && line) {
 	}
 }
 
-static Map * MakeMap(const std::vector<float> & corners) {
+static Map * MakeMap(const std::vector<float> & corners, bool low) {
 	constexpr float NONE = -1e6f;
 	float least[3] = { 1e9f, 1e9f, 1e9f }, most[3] = { -1e9f, -1e9f, -1e9f };
 	for (size_t i = 0; i < corners.size(); i++) {
@@ -105,6 +107,19 @@ static Map * MakeMap(const std::vector<float> & corners) {
 	for (size_t i = 0; i + 8 < corners.size(); i += 9) Raise(*m, &corners[i]);
 	std::vector<float> & h = m->height;
 	m->pixels.resize((size_t)MAP * MAP * 8);
+	auto pack = [m](uint8_t * at, float height) {
+		int high = (int)(std::clamp((height - m->low) / m->range, 0.0f, 1.0f) * 65535);
+		at[1] = (uint8_t)high, at[2] = (uint8_t)(high >> 8);
+	};
+	if (low) {
+		m->lowest.assign(MAP / CELL * MAP / CELL, 1e9f);
+		for (int z = 0; z < MAP; z++) for (int x = 0; x < MAP; x++) {
+			float height = h[(size_t)z * MAP + x], & least = m->lowest[z / CELL * (MAP / CELL) + x / CELL];
+			pack(&m->pixels[((size_t)z * MAP * 2 + x) * 4], height);
+			least = std::min(least, height);
+		}
+		return m;
+	}
 	const int reach = std::clamp((int)lroundf(7 * m->scale), 2, 5);
 	std::vector<uint8_t> edge((size_t)MAP * MAP);
 	std::vector<float> away((size_t)MAP * MAP, 1e6f), & lowest = m->lowest = h;   // away: squared distance to a drop, in
@@ -142,10 +157,7 @@ static Map * MakeMap(const std::vector<float> & corners) {
 			}
 		}
 		uint8_t * p = &m->pixels[(i + (size_t)z * MAP) * 4];
-		for (auto & [at, height] : { std::pair(p, h[i]), std::pair(p + MAP * 4, lowest[i]) }) {
-			int high = (int)(std::clamp((height - m->low) / m->range, 0.0f, 1.0f) * 65535);
-			at[1] = (uint8_t)high, at[2] = (uint8_t)(high >> 8);
-		}
+		pack(p, h[i]), pack(p + MAP * 4, lowest[i]);
 		p[0] = (uint8_t)(deep * 255);
 		p[3] = (uint8_t)(std::max(1 - sqrtf(away[i]) / far, 0.0f) * 255);
 	}
@@ -153,11 +165,12 @@ static Map * MakeMap(const std::vector<float> & corners) {
 }
 
 static gpu::Shader * s_stampVs, * s_stamp, * s_clear, * s_lie, * s_fall, * s_puff, * s_flake;
-static void MakeShaders();
+static void MakeShaders(bool low);
 
 extern "C" int HostSnowStage(uint64_t key) {
-	if (key == s_stage || s_making) return 0;
+	if ((key == s_stage && s_mapMode == HostSnow()) || s_making) return 0;
 	s_stage = key;
+	s_mapMode = HostSnow();
 	s_corners.clear();
 	return 1;
 }
@@ -165,12 +178,13 @@ extern "C" void HostSnowTriangle(const float * corners) { s_corners.insert(s_cor
 extern "C" void HostSnowStageDone(void) {
 	if (s_corners.empty()) return;
 	s_making = 1;
-	std::thread([corners = std::move(s_corners), stage = s_stage] {
+	std::thread([corners = std::move(s_corners), stage = s_stage, low = s_mapMode == SNOW_LOW] {
 		double start = HostSeconds();
-		Map * m = MakeMap(corners);
+		Map * m = MakeMap(corners, low);
 		HostLog("snow: a map of %zu triangles, %.1f units a texel, in %.0f ms", corners.size() / 9, 1 / m->scale, (HostSeconds() - start) * 1000);
-		if (!s_flake) MakeShaders();
+		MakeShaders(low);
 		m->stage = stage;
+		m->coarse = low;
 		s_made = m;
 		s_making = 0;
 	}).detach();
@@ -186,12 +200,15 @@ static float Ground(float x, float z) {
 	return Mix(Mix(h[0], h[1], u - i), Mix(h[MAP], h[MAP + 1], u - i), v - j);
 }
 
+static float Lowest(float x, float z) {
+	int i = std::clamp((int)lroundf((x - s_map->x) * s_map->scale - 0.5f), 0, MAP - 1), j = std::clamp((int)lroundf((z - s_map->z) * s_map->scale - 0.5f), 0, MAP - 1);
+	return s_map->coarse ? s_map->lowest[j / CELL * (MAP / CELL) + i / CELL] : s_map->lowest[(size_t)j * MAP + i];
+}
+
 // Height under a foot. Under a roof's edge, uses the ground next to it.
 static float Floor(const float * at) {
 	float ground = Ground(at[0], at[2]);
-	if (!s_map || at[1] > ground - SLACK) return ground;
-	int i = std::clamp((int)lroundf((at[0] - s_map->x) * s_map->scale - 0.5f), 0, MAP - 1), j = std::clamp((int)lroundf((at[2] - s_map->z) * s_map->scale - 0.5f), 0, MAP - 1);
-	return s_map->lowest[(size_t)j * MAP + i];
+	return !s_map || at[1] > ground - SLACK ? ground : Lowest(at[0], at[2]);
 }
 
 // Trails
@@ -202,10 +219,10 @@ struct Walker {
 	bool in;
 	unsigned seen;
 };
-struct Puff { float at[3], speed[3], size, grows, age, life, alpha, drop, drag; };
+struct Puff { float at[3], speed[3], size, grows, age, life, alpha, drop, drag, shade; };
 static std::vector<Track> s_tracks;      // ring buffer of the last TRACKS
 static size_t s_track;
-constexpr size_t TRACKS = 65536, PUFFS = 5000;
+constexpr size_t TRACKS = 65536, PUFFS = 8000;
 static std::vector<Track> s_fresh;       // not drawn into the field yet
 static std::unordered_map<int, Walker> s_walkers;
 static std::vector<Puff> s_puffs;
@@ -220,25 +237,26 @@ extern "C" void HostSnowTick(void) {
 	if (s_ticks % 512 == 0) std::erase_if(s_walkers, [](auto & w) { return s_ticks - w.second.seen > 512; });
 }
 
-static void Puffed(const float * at, float x, float y, float z, float size, float life, float alpha, float grows = 3.5f, float drop = 34, float drag = 2.6f) {
+static void Puffed(const float * at, float x, float y, float z, float size, float life, float alpha, float grows = 3.5f, float drop = 34, float drag = 2.6f, float shade = 1) {
 	if (s_puffs.size() >= PUFFS) return;
-	s_puffs.push_back({ { at[0], at[1], at[2] }, { x, y, z }, size, size * grows, 0, life, alpha, drop, drag });
+	s_puffs.push_back({ { at[0], at[1], at[2] }, { x, y, z }, size, size * grows, 0, life, alpha, drop, drag, shade });
 }
 
-// Snow thrown up by a skid: a fan of grains in the direction of travel, with powder around it
+// Snow thrown up by a skid: a wave of clumps ahead and to both sides, higher than the skater, and a cloud of powder
 static void Sprayed(const float * at, float ground, float vx, float vz, float speed, float many) {
 	static float owed;
+	const bool low = s_mapMode == SNOW_LOW;   // fewer and larger
 	for (owed += many; owed > 1; owed--) {
-		bool grain = Random() < 0.8f;
-		float side = (Random() < 0.5f ? -1 : 1) * (0.15f + 0.95f * Random()), go = 0.5f + 0.7f * Random(), wide = side * 0.75f * go, across = (Random() - 0.5f) * 2.4f / speed;
+		float side = (Random() < 0.5f ? -1 : 1) * (0.15f + Random()), go = 0.45f + 0.95f * Random(), wide = side * 0.95f * go, across = (Random() - 0.5f) * 3 / speed;
 		float from[3] = { at[0] - vz * across, std::max(at[1], ground) + 0.3f, at[2] + vx * across };
-		float up = (12 + speed * 0.7f) * (1 - Random() * Random() * 0.9f), x = (vx * go - vz * wide), z = (vz * go + vx * wide);
-		if (grain) Puffed(from, x, up, z, 0.12f + 0.26f * Random() * Random(), 0.45f + 0.5f * Random(), 1, 1.4f, 78, 0.9f);
-		else Puffed(from, x * 0.7f, up * 0.6f, z * 0.7f, 0.5f + 0.6f * Random(), 0.4f + 0.5f * Random(), 0.2f, 4, 30, 2);
+		float up = (34 + speed * 0.85f) * (1 - Random() * Random() * 0.9f), x = vx * go - vz * wide, z = vz * go + vx * wide, small = Random() * Random();
+		if (Random() < (low ? 0.8f : 0.9f)) Puffed(from, x, up, z, (0.16f + 0.55f * small) * (low ? 1.7f : 1), 0.6f + 0.7f * Random(), 1, 1.5f, 85, 0.8f, 0.5f + 0.5f * Random());
+		else Puffed(from, x * 0.7f, up * 0.55f, z * 0.7f, 1.2f + 1.5f * Random(), 0.7f + 0.9f * Random(), low ? 0.45f : 0.3f, low ? 5.0f : 4.0f, 14, 2.2f, Random());
 	}
 }
 
 static void Tracked(const Track & t) {
+	if (s_mapMode == SNOW_LOW) return;
 	if (s_tracks.size() < TRACKS) s_tracks.push_back(t);
 	else s_tracks[s_track++ % TRACKS] = t;
 	s_fresh.push_back(t);
@@ -290,7 +308,7 @@ extern "C" void HostSnowStep(int who, const float * at, float width, float hard)
 	}
 	// spray behind and to the sides, more at higher speed or when braking
 	static float owed;
-	if (hard > 0 && speed > 6) Sprayed(at, ground, dx / s_tick, dz / s_tick, speed, s_tick * deep * hard * std::min(1200 + speed * 45, 4500.0f));
+	if (hard > 0 && speed > 6) Sprayed(at, ground, dx / s_tick, dz / s_tick, speed, s_tick * deep * hard * std::min(1200 + speed * 45, 4000.0f) * (s_mapMode == SNOW_LOW ? 0.3f : 1));
 	owed += s_tick * deep * width * std::max(speed - 12, 0.0f) * 0.55f;
 	for (; owed > 1; owed--) {
 		float side = (Random() - 0.5f) * 2, back = Random(), vx = dx / s_tick, vz = dz / s_tick;
@@ -348,7 +366,7 @@ static bool s_viewed;
 static unsigned s_viewSerial;
 
 extern "C" void HostSnowView(const float * view) {
-	if (!On()) return;
+	if (!HostSnow()) return;
 	memcpy(s_view, view, sizeof s_view);
 	const float * m = view;
 	float c00 = m[5] * m[10] - m[6] * m[9], c01 = m[6] * m[8] - m[4] * m[10], c02 = m[4] * m[9] - m[5] * m[8];
@@ -575,22 +593,25 @@ void SnowFrame() {
 		s_mapTexture = g_gpu->CreateTexture(desc, &data);
 		s_map->pixels = {};
 		s_mapStage = made->stage;
+		s_maps++;
 		s_tracks.clear();
 		s_track = 0;
 		s_walkers.clear();
 		s_puffs.clear();
 		for (auto & row : s_tile) for (auto & t : row) t[0] = INT_MIN;
 	}
-	if (!On() || !s_mapTexture) return;
-	if (!s_field) MakeField();
-	if (s_field) MoveField();
+	if (!HostSnow() || !s_mapTexture) return;
+	if (HostSnow() == SNOW_HIGH && !s_field) MakeField();
+	if (HostSnow() == SNOW_HIGH && s_field) MoveField();
 	static double moved;
 	MovePuffs((float)std::clamp(s_time - moved, 0.0, 0.1));
 	moved = s_time;
 }
 
 void SnowDrawn() { s_viewed = false; }
-bool SnowReady() { return s_viewed && s_mapTexture && s_field && s_mapStage == s_stage && On(); }
+static bool Mapped() { return s_mapTexture && s_mapStage == s_stage && !s_making && !s_made && s_mapMode == HostSnow(); }
+bool SnowReady() { return s_viewed && Mapped() && (s_field || s_mapMode == SNOW_LOW); }
+unsigned SnowKept() { return HostSnow() != SNOW_LOW ? HostSnow() / SNOW_HIGH : Mapped() ? 1 + s_maps : 0; }
 const float * SnowEye() { return s_eye; }
 
 void SnowTextures(gpu::Draw & d) {
@@ -617,6 +638,130 @@ UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triang
 	}
 	std::copy(rest.begin(), rest.end(), triangles.begin() + walls);
 	return (UINT)walls;
+}
+
+// A view space row in the world
+static void ToWorld(const float * v, float * out) {
+	for (int k = 0; k < 3; k++) out[k] = v[0] * s_back[0][k] + v[1] * s_back[1][k] + v[2] * s_back[2][k];
+}
+static bool Open(const float * at) { return at[1] > Lowest(at[0], at[2]) - SLACK; }
+
+bool SnowOpen(const float * m) {
+	float at[3];
+	ToWorld(m + 12, at);
+	for (int k = 0; k < 3; k++) at[k] += s_eye[k];
+	return Open(at);
+}
+
+UINT SnowLies(const float * m, std::vector<float> & vertices, UINT width, std::vector<uint32_t> & triangles, bool & moves) {
+	constexpr float LEAST = 2000, NARROW = 32;   // square units worth a draw, and what is too narrow to matter
+	static std::vector<uint32_t> lies, rest;
+	static std::unordered_map<uint64_t, uint32_t> cuts;   // an edge's middle vertex, or 0
+	lies.clear(), rest.clear(), cuts.clear();
+	float t[4][3], area = 0;
+	for (int i = 0; i < 4; i++) ToWorld(m + i * 4, t[i]);
+	for (int k = 0; k < 3; k++) t[3][k] += s_eye[k];
+	moves = false;
+	for (int i = 0; i < 4; i++) for (int k = 0; k < 3; k++) moves |= fabsf(t[i][k] - (i == k)) > 0.05f;
+	auto place = [&](uint32_t n) {
+		const float * v = &vertices[(size_t)n * width];
+		std::array<float, 3> p;
+		for (int k = 0; k < 3; k++) p[k] = v[0] * t[0][k] + v[1] * t[1][k] + v[2] * t[2][k] + t[3][k];
+		return p;
+	};
+	auto rise = [](const std::array<float, 3> & a, const std::array<float, 3> & b, const std::array<float, 3> & c, float & x, float & z) {
+		float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+		x = uy * vz - uz * vy, z = ux * vy - uy * vx;
+		return uz * vx - ux * vz;
+	};
+	float all = 0, x, z;
+	for (size_t i = 0; i < triangles.size(); i += 3) all += std::max(rise(place(triangles[i]), place(triangles[i + 1]), place(triangles[i + 2]), x, z), 0.0f) / 2;
+	const size_t most = vertices.size() + (size_t)(all / 1000) * width;   // cuts no more than its size is worth
+	// decided from the edge alone, so both triangles at it are cut the same and no gap opens
+	auto cut = [&](uint32_t a, uint32_t b) {
+		if (a > b) std::swap(a, b);
+		auto [at, made] = cuts.try_emplace((uint64_t)a << 32 | b, 0);
+		if (!made) return at->second;
+		auto p = place(a), q = place(b);
+		const float length = fabsf(p[0] - q[0]) + fabsf(p[2] - q[2]);
+		auto open = [&](float along) {
+			float between[3];
+			for (int k = 0; k < 3; k++) between[k] = Mix(p[k], q[k], along);
+			return Open(between);
+		};
+		// where a roof's edge crosses it, nearest the middle
+		const int steps = std::min((int)(length / NARROW), 64);
+		float from = -1, to = 0;
+		bool was = steps > 1 && open(0.5f / steps);
+		for (int i = 1; i < steps; i++) {
+			bool is = open((i + 0.5f) / steps);
+			if (is != was && (from < 0 || abs(2 * i - steps) < fabsf((from + to) * steps - steps))) from = (i - 0.5f) / steps, to = (i + 0.5f) / steps;
+			was = is;
+		}
+		if (from < 0 || vertices.size() >= most) return 0u;
+		const bool first = open(from);
+		for (int i = 0; i < 4; i++) {
+			float middle = (from + to) / 2;
+			(open(middle) == first ? from : to) = middle;
+		}
+		at->second = (uint32_t)(vertices.size() / width);
+		vertices.resize(vertices.size() + width);
+		for (UINT i = 0; i < width; i++) vertices[(size_t)at->second * width + i] = Mix(vertices[(size_t)a * width + i], vertices[(size_t)b * width + i], from);
+		return at->second;
+	};
+	for (size_t i = 0; i < triangles.size(); i += 3) {
+		uint32_t v[3] = { triangles[i], triangles[i + 1], triangles[i + 2] }, middle = 0;
+		auto a = place(v[0]), b = place(v[1]), c = place(v[2]);
+		float y = rise(a, b, c, x, z), centre[3];
+		bool up = y > 0 && y * y > 0.5f * (x * x + z * z);
+		float longest = 0;
+		int side = 0;
+		for (int k = 0; up && !moves && k < 3; k++) {
+			auto p = place(v[k]), q = place(v[(k + 1) % 3]);
+			float length = fabsf(p[0] - q[0]) + fabsf(p[2] - q[2]);
+			if (uint32_t n = length > longest ? cut(v[k], v[(k + 1) % 3]) : 0) longest = length, middle = n, side = k;
+		}
+		if (middle) {
+			uint32_t from = v[side], to = v[(side + 1) % 3], third = v[(side + 2) % 3];
+			triangles.insert(triangles.end(), { from, middle, third, middle, to, third });
+			continue;
+		}
+		for (int k = 0; k < 3; k++) centre[k] = (a[k] + b[k] + c[k]) / 3;
+		up = up && (moves || Open(centre));
+		(up ? lies : rest).insert((up ? lies : rest).end(), v, v + 3);
+		if (up) area += y / 2;
+	}
+	triangles = rest;
+	triangles.insert(triangles.end(), lies.begin(), lies.end());
+	return (UINT)(area < LEAST ? triangles.size() : rest.size());
+}
+
+// Lumps and grain, lit from one side
+gpu::Texture * SnowCover() {
+	static gpu::Texture * texture;
+	if (texture) return texture;
+	std::vector<float> high((size_t)COVER * COVER);
+	for (auto [cells, tall] : { std::pair(4, 5.0f), { 8, 2.4f }, { 32, 0.35f }, { 64, 0.25f } }) {
+		std::vector<float> knots(cells * cells);
+		for (float & k : knots) k = Random();
+		for (int z = 0; z < COVER; z++) for (int x = 0; x < COVER; x++) {
+			float u = x * cells / (float)COVER, v = z * cells / (float)COVER, fu = Smooth(0, 1, u - (int)u), fv = Smooth(0, 1, v - (int)v);
+			int i = (int)u, j = (int)v, i2 = (i + 1) % cells, j2 = (j + 1) % cells;
+			high[z * COVER + x] += tall * Mix(Mix(knots[j * cells + i], knots[j * cells + i2], fu), Mix(knots[j2 * cells + i], knots[j2 * cells + i2], fu), fv);
+		}
+	}
+	std::vector<uint8_t> pixels((size_t)COVER * COVER * 4);
+	for (int z = 0; z < COVER; z++) for (int x = 0; x < COVER; x++) {
+		float slope = high[z * COVER + (x + 1) % COVER] + high[(z + 1) % COVER * COVER + x] - 2 * high[z * COVER + x];
+		float light = std::clamp(0.95f + slope * 0.16f, 0.0f, 1.0f);
+		uint8_t * p = &pixels[(z * COVER + x) * 4];
+		p[0] = (uint8_t)(std::min(light * 1.04f, 1.0f) * 255), p[1] = (uint8_t)(light * 253), p[2] = (uint8_t)(light * 247), p[3] = 255;
+	}
+	gpu::TextureDesc desc;
+	desc.width = desc.height = COVER;
+	desc.generateMips = true;
+	gpu::SubData data = { pixels.data(), COVER * 4, COVER * COVER * 4 };
+	return texture = g_gpu->CreateTexture(desc, &data);
 }
 
 static void Haze(float * out) {
@@ -689,8 +834,15 @@ float SnowHash(float2 p) {
 }
 )";
 
+// White in the sun and blue in the shade, or an overcast sky
+std::string SnowToneSource(const char * colour, bool sky) {
+	const std::string c = colour, light = "dot(" + c + ".rgb, float3(0.3, 0.59, 0.11))";
+	return "\t" + c + ".rgb = " + (sky ? c + ".rgb * 0.3 + " + light + " * float3(0.62, 0.66, 0.71);\n"
+		: light + " * (float3(1.75, 2.0, 2.5) - float3(0.8, 1.06, 1.6) * " + light + ");\n");
+}
+
 std::string SnowStartSource(uint32_t word) {
-	if (word == SNOW_SHADE) return {};
+	if (word >= SNOW_SHADE) return {};
 	std::string s = R"(
 	float3 snowView = i.pos.x * snowX.xyz + i.pos.y * snowY.xyz + snowZ.xyz, snowP = snowEye.xyz + i.pos.w * snowView;
 	float snowOne = rsqrt(dot(snowView, snowView)), snowFar = i.pos.w / snowOne;   // 1 / length of the view ray
@@ -787,6 +939,8 @@ std::string SnowTexelSource(uint32_t word) {
 }
 
 std::string SnowEndSource(uint32_t word) {
+	if (word & (SNOW_LOW_COVER | SNOW_LOW_SKY))
+		return SnowToneSource("result", word & SNOW_LOW_SKY);
 	if (word == SNOW_SHADE) return "\tresult.rgb = lerp(1, float3(0.70, 0.79, 0.92), saturate(result.a * 2));\n";
 	std::string s;
 	// makes daylight duller and darkens the area around lights
@@ -890,7 +1044,7 @@ V2P main(VIn i) {
 	o.at = float3(i.look.xy, 0);
 	float radius = i.at.w * shape.w;
 	p.xy += i.look.xy * radius * float2(1, 1 / shape.x);
-	o.colour = float4(colour.rgb, i.look.z * saturate(p.w / 6 - 0.4));
+	o.colour = float4(colour.rgb * lerp(float3(0.66, 0.77, 0.95), 1, i.look.w), i.look.z * saturate(p.w / 6 - 0.4));
 	o.pos = p;
 	return o;
 }
@@ -920,23 +1074,28 @@ static void ToClip(const SnowScreen & s, float out[4][4]) {
 }
 
 // Runs on the map's thread
-static void MakeShaders() {
+static void MakeShaders(bool low) {
+	if (!s_flake) {
+		s_fall = g_gpu->CreateShader(gpu::STAGE_VERTEX, FALL_VS, 0);
+		s_puff = g_gpu->CreateShader(gpu::STAGE_VERTEX, PUFF_VS, 3);
+		s_flake = g_gpu->CreateShader(gpu::STAGE_PIXEL, FALL_PS, 0);
+	}
+	if (low || s_lie) return;
 	s_stampVs = g_gpu->CreateShader(gpu::STAGE_VERTEX, STAMP_VS, 7);
 	s_stamp = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + STAMP_PS, 0);
 	s_clear = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + CLEAR_PS, 0);
 	s_lie = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + LIE_PS, 0);
-	s_fall = g_gpu->CreateShader(gpu::STAGE_VERTEX, FALL_VS, 0);
-	s_puff = g_gpu->CreateShader(gpu::STAGE_VERTEX, PUFF_VS, 3);
-	s_flake = g_gpu->CreateShader(gpu::STAGE_PIXEL, FALL_PS, 0);
 }
 
 void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & screen) {
-	constexpr int FLAKES = 9000;
-	static gpu::Geometry * geometry;
+	const bool low = s_mapMode == SNOW_LOW;
+	const uint32_t flakes = low ? 900 : 9000;   // a layer
+	static gpu::Geometry * geometries[2];
+	gpu::Geometry *& geometry = geometries[low];
 	if (!geometry) {
 		std::vector<uint32_t> indices;
-		for (uint32_t n = 0; n < FLAKES; n++) for (uint32_t k : { 0, 1, 2, 2, 1, 3 }) indices.push_back(n * 4 + k);
-		geometry = g_gpu->CreateGeometry(nullptr, 0, FLAKES * 4, indices.data(), (UINT)indices.size());
+		for (uint32_t n = 0; n < flakes; n++) for (uint32_t k : { 0, 1, 2, 2, 1, 3 }) indices.push_back(n * 4 + k);
+		geometry = g_gpu->CreateGeometry(nullptr, 0, flakes * 4, indices.data(), (UINT)indices.size());
 	}
 	if (!s_fall || !s_puff || !s_flake || !geometry) return;
 	static double last;
@@ -994,7 +1153,7 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 		for (const Puff & p : s_puffs) {
 			float age = p.age / p.life, size = Mix(p.size, p.grows, sqrtf(age)), alpha = p.alpha * (1 - age) * (1 - age) * std::min(p.age * 30, 1.0f);
 			for (int k = 0; k < 4; k++) {
-				float q[8] = { p.at[0], p.at[1], p.at[2], size, k & 1 ? 1.0f : -1.0f, k & 2 ? 1.0f : -1.0f, alpha, 0 };
+				float q[8] = { p.at[0], p.at[1], p.at[2], size, k & 1 ? 1.0f : -1.0f, k & 2 ? 1.0f : -1.0f, alpha, p.shade };
 				quads.insert(quads.end(), q, q + 8);
 			}
 		}
@@ -1020,8 +1179,10 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 	d.stride = 0;
 	d.vertexConstants = &c;
 	d.vertexConstantBytes = sizeof c;
-	static const struct { float box, size, alpha, nearest; } layers[] = { { 640, 0.34f, 0.8f, 12 }, { 200, 0.13f, 0.9f, 4 }, { 60, 0.055f, 0.75f, 2 } };
+	static const struct { float box, size, alpha, nearest; bool low; } layers[] = {
+		{ 640, 0.34f, 0.8f, 12 }, { 200, 0.13f, 0.9f, 4 }, { 60, 0.055f, 0.75f, 2 }, { 240, 0.36f, 0.9f, 8, true }, { 80, 0.12f, 0.9f, 3, true } };
 	for (const auto & l : layers) {
+		if (l.low != low) continue;
 		c.eye[3] = l.box;
 		c.drift[3] = l.size;
 		c.colour[3] = l.alpha;

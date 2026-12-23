@@ -153,4 +153,5 @@ constexpr int PIXEL_BLUR = 0x800;     // per stage: blurred by textureScale.zw
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
 
 constexpr uint32_t FIXED_TRANSFORMED = 1, FIXED_LIGHTING = 2, FIXED_NORMALIZE = 4, FIXED_COLORVERTEX = 8,
-                   FIXED_SPECULAR = 16, FIXED_FOG = 32, FIXED_RANGEFOG = 64, FIXED_LOCALVIEWER = 128;   // number of lights from bit 8
+                   FIXED_SPECULAR = 16, FIXED_FOG = 32, FIXED_RANGEFOG = 64, FIXED_LOCALVIEWER = 128,   // number of lights from bit 8
+                   FIXED_SNOW = 1 << 12, FIXED_SNOW_SKY = 1 << 13;   // low snow's colours, on the ground and overhead

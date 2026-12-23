@@ -1332,6 +1332,8 @@ static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene (
 static bool s_snowOverlay;
 static const float * s_drawBox;   // the draw's box as centre and half size, if known
 static bool s_drawSteep;          // all walls, so no snow lies on it
+static bool s_drawCovered;        // low snow lies on it
+static bool s_drawTinted;         // and every pixel needs its colours
 
 // Falling snow, over the scene and under the HUD
 static void SnowOver() {
@@ -2982,6 +2984,12 @@ static SnowScreen s_drawScreen;
 static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool programmed, bool transformed, gpu::Texture * const views[4]) {
 	const DWORD * rs = D3D__RenderState;
 	if (!SnowReady() || s_snowFell == b.colour->texture || !b.depth) return 0;
+	bool low = HostSnow() == SNOW_LOW;
+	if (low && !transformed) {
+		if (s_drawTinted) return SNOW_LOW_COVER;
+		if (s_sky) return views[0] ? SNOW_LOW_SKY : 0;
+		if (s_snowScene == b.colour->texture) return 0;
+	}
 	if (transformed) return rs[RS_STENCILENABLE] && rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 0x303 && !views[0] && !HostDrawActionObject() ? SNOW_SHADE : 0;
 	if (!head.reverse[2]) return 0;
 	const XMatrix & p = s_transforms[TS_PROJECTION];
@@ -2994,9 +3002,10 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 	bool blended = rs[RS_ALPHABLENDENABLE] != 0;
 	bool added = blended && rs[RS_DESTBLEND] == 1, times = blended && rs[RS_DESTBLEND] == 0;
 	uint32_t word = SNOW_HAZE | (added ? SNOW_ADDED : 0) | (times ? SNOW_TIMES : 0);
-	if (!views[0] || views[2] || views[3] || added) return word;
-	if (!rs[RS_ZWRITEENABLE]) return word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // painted on the ground
+	if (!views[0] || views[2] || views[3] || added) return low ? 0 : word;
+	if (!rs[RS_ZWRITEENABLE]) return low ? 0 : word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // painted on the ground
 	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
+	if (low) return 0;
 	if (s_drawSteep) return word;
 	if (programmed) return word | SNOW_COVER | SNOW_DUST;
 	bool near = true;
@@ -3091,6 +3100,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 			if (s_hdr && memo.host.glow && !glow) glow = memo.host.glow, glowStage = i + 1;
 		}
 	}
+	s_drawTinted = false;
+	bool covered = s_drawCovered && dimensions[0] == 2 && !(D3D__TextureState[0][TSS_TEXCOORDINDEX] >> 16) && !rs[RS_ALPHABLENDENABLE] && SnowReady();
 	gpu::Draw & d = r.draw;
 	d.colour = b.colour->texture;
 	d.depth = b.depth;
@@ -3229,9 +3240,23 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 				for (int s = 0; s < 4; s++) vc.texture[s] = s_transforms[TS_TEXTURE0 + s];
 			}
 		}
+		// where the light is all in the vertices, they get snow's colours, not every pixel
+		const bool plain = !s_pixelShader && D3D__TextureState[0][TSS_COLOROP] == 4 && !dimensions[1];
+		const uint32_t low = covered && plain ? FIXED_SNOW : s_sky && !transformed && !dimensions[0] && HostSnow() == SNOW_LOW && SnowReady() ? FIXED_SNOW_SKY : 0;
+		fixed[0] |= low;
 		vertex = FixedShader(fixed, attributes);
+		if (vertex) s_drawTinted = covered && !plain;
+		else if (low) {
+			covered = false;
+			fixed[0] &= ~low;
+			vertex = FixedShader(fixed, attributes);
+		}
 	}
 	if (!vertex) return false;
+	if (covered) {
+		views[0] = d.textures[0] = SnowCover();
+		if (glowStage == 1) glow = nullptr, glowStage = 0;
+	}
 
 	uint32_t pixelKey[PIXEL_KEY_SIZE];
 	MakePixelKey(pixelKey, s_pixelShader != nullptr, dimensions);
@@ -3313,14 +3338,20 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		}
 	}
 	d.pixelConstants = &s_pixelConstants;
-	d.pixelConstantBytes = snow ? sizeof s_pixelConstants : glow ? offsetof(PixelConstants, snow) : offsetof(PixelConstants, glow);
-	if (snow) memcpy(s_pixelConstants.snow, SnowConstants(s_drawScreen), sizeof s_pixelConstants.snow);
+	bool deep = snow && snow < SNOW_SHADE;   // high's, with its constants and textures
+	d.pixelConstantBytes = deep ? sizeof s_pixelConstants : glow ? offsetof(PixelConstants, snow) : offsetof(PixelConstants, glow);
+	if (deep) memcpy(s_pixelConstants.snow, SnowConstants(s_drawScreen), sizeof s_pixelConstants.snow);
 
 	d.vertexShader = vertex;
 	d.pixelShader = pixel;
 	for (int i = 0; i < 4; i++)
 		if (views[i]) d.samplers[i] = SamplerOf(i, smooth[i], hd[i]);
-	if (snow) SnowTextures(d);
+	if (covered) {
+		d.samplers[0] = { 1, 1, 1, 0, 1 };
+		d.samplers[0].maxLod = 1000;
+		d.samplers[0].address[0] = d.samplers[0].address[1] = gpu::ADDRESS_WRAP;
+	}
+	if (deep) SnowTextures(d);
 	FixedState(b.depth != nullptr, programmed, d);
 	if (snow == SNOW_SHADE) d.state.srcColour = gpu::BLEND_DEST_COLOR, d.state.dstColour = gpu::BLEND_ZERO;
 	// 2D draws that are still the scene: the shadows' full-screen quad has no action object, the spotlights' uses the stencil
@@ -3855,6 +3886,8 @@ struct GeometryEntry {
 	gpu::Geometry * geometry = nullptr;
 	gpu::Geometry * flat = nullptr;   // with snow: the parts it can lie on. The rest is in geometry.
 	bool steep = false;               // geometry is all walls
+	bool covered = false;             // low snow lies on all of geometry. It always does on flat.
+	bool moves = false;               // not part of the stage, so it may be under a roof now
 	uint64_t indexHash = 0, vertexHash = 0, probe = 0, indexProbe = 0;
 	GeometryNode * next = nullptr;   // the draw that followed this one last time
 	UINT low = 0, vertexCount = 0, indexCount = 0, bytes = 0;
@@ -3883,9 +3916,9 @@ static size_t GeometryKept() { return s_geometryBytes; }
 static void Drop(GeometryEntry & e);
 // Snow changes how geometry is kept
 static void KeptForSnow() {
-	static int snow = HostSnow();
-	if (snow == HostSnow()) return;
-	snow = !snow;
+	static unsigned snow;
+	if (snow == SnowKept()) return;
+	snow = SnowKept();
 	for (auto & [key, e] : s_geometry)
 		if (e.geometry) Drop(e);
 }
@@ -3996,14 +4029,33 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	else {
 		s_drawBox = e.half[0] >= 0 ? e.middle : nullptr;
 		s_drawSteep = e.steep;
-		DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.geometry, e.vertexCount, e.indexCount);
+		const DWORD * rs = D3D__RenderState;
+		bool low = SnowKept() > 1 && (!e.moves || SnowOpen(&Together().worldView.m[0][0])), painted = rs[RS_ALPHABLENDENABLE] && !rs[RS_ZWRITEENABLE] && rs[RS_DESTBLEND] > 1;   // on the ground, under low snow
+		s_drawCovered = e.covered && low;
+		if (!s_drawCovered || !painted) DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.geometry, e.vertexCount, e.indexCount);
 		s_drawSteep = false;
-		if (e.flat) DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.flat, e.vertexCount, e.indexCount);
+		s_drawCovered = low;
+		if (e.flat && !(low && painted)) DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.flat, e.vertexCount, e.indexCount);
 		s_drawBox = nullptr;
+		s_drawCovered = false;
 	}
 	if (e.lamps && CurrentTargets().colour == BackTarget())
 		LampsDrawn(*e.lamps, Together().worldView, s_transforms[TS_PROJECTION], s_wideScale, s_fixedConstants.head.reverse);
 	return true;
+}
+
+// Whether alpha cuts holes in a texture, like a grate's or leaves
+static bool Holes(const XPixelContainer * texture) {
+	XTextureInfo info = XDecodeTexture(texture);
+	const uint64_t * at = (const uint64_t *)(size_t)texture->Data, * end = at + (size_t)((info.width + 3) / 4) * ((info.height + 3) / 4) * (info.format == 0x0C ? 1 : 2);
+	if (info.format == 0x0C) {
+		for (; at < end; at++)
+			if ((*at & 0xFFFF) <= (*at >> 16 & 0xFFFF) && *at >> 32 & *at >> 33 & 0x55555555) return true;
+	} else if (info.format == 0x0E) {
+		for (; at < end; at += 2)
+			if (*at - 0x1111111111111111 & ~*at & 0x8888888888888888) return true;
+	}
+	return false;
 }
 
 // After an uncached draw: updates its entry, and caches s_fetched and s_expanded once it was the same for a few
@@ -4035,14 +4087,33 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 	UINT bytes = (UINT)(s_fetched.size() + s_expanded.size()) * 4;
 	// fixed pipeline only, since vertex programs can move vertices anywhere
 	const VertexShaderObject * object = CurrentProgramObject();
-	bool plain = (object ? object->program.empty() : (s_vertexHandle & 0xE) == 2) && (attributes & 1) && topology == gpu::TOPOLOGY_TRIANGLES;
-	UINT walls = plain && HostSnow() ? SnowSort(s_fetched.data(), width, s_expanded) : 0, all = (UINT)s_expanded.size();
-	e.steep = walls > 0;
+	bool fixed = (object ? object->program.empty() : (s_vertexHandle & 0xE) == 2) && (attributes & 1), plain = fixed && topology == gpu::TOPOLOGY_TRIANGLES;
+	UINT walls = 0;
+	e.steep = e.covered = e.moves = false;
+	if (plain && SnowKept() == 1) {
+		walls = SnowSort(s_fetched.data(), width, s_expanded);
+		e.steep = walls > 0;
+	} else if (fixed && SnowKept() > 1 && topology >= gpu::TOPOLOGY_TRIANGLES && s_textures[0] && !Holes(s_textures[0])) {
+		static std::vector<uint32_t> list;
+		list.clear();
+		if (plain) list = s_expanded;
+		else for (size_t i = 2; i < s_expanded.size(); i++) {
+			uint32_t a = s_expanded[i - 2], b = s_expanded[i - 1], c = s_expanded[i];
+			if (a != b && b != c && a != c) list.insert(list.end(), { i & 1 ? b : a, i & 1 ? a : b, c });
+		}
+		walls = SnowLies(&Together().worldView.m[0][0], s_fetched, width, list, e.moves);
+		if (walls < list.size()) {
+			s_expanded = list;
+			topology = gpu::TOPOLOGY_TRIANGLES;
+			e.covered = !walls;
+		}
+	}
+	UINT all = (UINT)s_expanded.size();
 	if (walls && walls < all) {
-		e.flat = g_gpu->CreateGeometry(s_fetched.data(), width * 4, vertexCount, s_expanded.data() + walls, all - walls);
+		e.flat = g_gpu->CreateGeometry(s_fetched.data(), width * 4, (UINT)s_fetched.size() / width, s_expanded.data() + walls, all - walls);
 		bytes += (UINT)s_fetched.size() * 4;
 	}
-	e.geometry = g_gpu->CreateGeometry(s_fetched.data(), width * 4, vertexCount, s_expanded.data(), e.flat ? walls : all);
+	e.geometry = g_gpu->CreateGeometry(s_fetched.data(), width * 4, (UINT)s_fetched.size() / width, s_expanded.data(), e.flat ? walls : all);
 	if (!e.geometry) {
 		if (e.flat) g_gpu->Release(e.flat);
 		e.flat = nullptr;

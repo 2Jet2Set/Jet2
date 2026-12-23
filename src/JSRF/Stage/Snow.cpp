@@ -7,9 +7,10 @@
 #include "../Mission/CMission.hpp"
 #include "../Mission/RacePathManager.hpp"
 #include "CSysColiManager.hpp"
+#include "../Core/TickRate.hpp"
 #include "CStageRegions.hpp"
 
-extern "C" int HostSnow(void);
+extern "C" int HostSnow(void);   // 0 off, 1 low (no trails), 2 high
 extern "C" int HostSnowStage(uint64_t key);   // returns 1 if it needs the triangles
 extern "C" void HostSnowTriangle(const float * corners);
 extern "C" void HostSnowStageDone(void);
@@ -65,7 +66,7 @@ static bool Near(const D3DVECTOR & at) {
 
 // Someone in the crowd (CEffectList::Exec1Default)
 void SnowPerson(const void * who, const D3DVECTOR & at) {
-	if (HostSnow() && Near(at)) HostSnowWalk((int)(intptr_t)who, &at.x);
+	if (HostSnow() == 2 && Near(at)) HostSnowWalk((int)(intptr_t)who, &at.x);
 }
 
 // Cars and other moving things, found by their colliders
@@ -92,17 +93,18 @@ static void Bodies() {
 
 // Runs after a tick's actions (CActMan::IdleSub)
 void SnowTick() {
+	const bool high = HostSnow() == 2;
 	if (!HostSnow() || !g_lpActMan) return;
 	HostSnowTick();
-	Stage();
+	if (g_tick60) Stage();
 	const float * eye = HostSnowEye();
 	D3DVECTOR at = { eye[0], eye[1], eye[2] };
-	int region = g_stageRegions.visuals != NULL ? g_stageRegions.FindRegion(&at, -1) : -1;
+	int region = g_stageRegions.visuals != NULL && (high || g_tick60) ? g_stageRegions.FindRegion(&at, -1) : -1;
 	if (region >= 0) {
 		const StageVisual & v = ((StageVisual *)g_stageRegions.visuals->regions.p)[region];
 		HostSnowLight(&v.direction2.x, v.lightColour, v.ambient);
 	}
-	Bodies();
+	if (high) Bodies();
 	for (int id = eACTID_PLAYER_MIN; id <= eACTID_PLAYER_MAX; id++) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);
 		if (p == NULL) continue;

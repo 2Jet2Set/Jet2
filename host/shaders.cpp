@@ -456,6 +456,7 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 		}
 		Add(s, "\t\to.t%d = t;\n\t}\n", stage);
 	}
+	if (flags & (FIXED_SNOW | FIXED_SNOW_SKY)) s += SnowToneSource("o.d0", flags & FIXED_SNOW_SKY);
 	s += "\treturn o;\n}\n";
 	return s;
 }
@@ -793,7 +794,8 @@ std::string PixelSource(const uint32_t * key, size_t) {
 	std::string s = ShaderCommonSource();
 	s += PixelConstants;
 	uint32_t snow = key[PIXEL_KEY_SNOW];
-	if (key[PIXEL_KEY_GLOW] || snow) s.insert(s.find("};\nSamplerState"), "\tfloat4 glow;  // the gain less one, then the least brightness, colour and warmth of what is lit\n");
+	bool deep = snow && snow < SNOW_SHADE;
+	if (key[PIXEL_KEY_GLOW] || deep) s.insert(s.find("};\nSamplerState"), "\tfloat4 glow;  // the gain less one, then the least brightness, colour and warmth of what is lit\n");
 	for (int i = 0; i < 4; i++) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
@@ -820,8 +822,8 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			Add(s, "float4 Fetch%d(float2 uv) { return float4(FetchRaw%d(uv).rgb, 1); }\n", i, i);
 		}
 	}
-	if (snow) s.insert(s.find("};\nSamplerState"), SNOW_CONSTANTS_SOURCE), s += SNOW_FUNCTIONS_SOURCE;
-	s += snow & SNOW_RAISE ? "float4 main(V2P i, out float depth : SV_Depth) : SV_Target {\n" : "float4 main(V2P i) : SV_Target {\n";
+	if (deep) s.insert(s.find("};\nSamplerState"), SNOW_CONSTANTS_SOURCE), s += SNOW_FUNCTIONS_SOURCE;
+	s += deep && snow & SNOW_RAISE ? "float4 main(V2P i, out float depth : SV_Depth) : SV_Target {\n" : "float4 main(V2P i) : SV_Target {\n";
 	if (snow) s += SnowStartSource(snow);
 	s += "\tfloat4 zero = 0, v0 = i.d0, v1 = i.d1;\n";
 	switch (key[2]) {

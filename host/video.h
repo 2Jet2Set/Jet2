@@ -19,7 +19,7 @@ struct HostOptions {
 	int drawDistance = 5000;    // far plane: 5000 (as on the Xbox) to 10000
 	int objectDistance = 500;   // 500 (as on the Xbox) to 10000
 	bool noFog = false;
-	bool snow = false;          // snow on every stage (host/snow.cpp)
+	int snow = 1;               // on every stage: 0 off, 1 low, 2 high (host/snow.cpp)
 	int anisotropy = 16;        // 1 (off, as on the Xbox), 2, 4, 8 or 16
 	int msaa = 4;               // samples per pixel: 1 (off, as on the Xbox), 2, 4 or 8
 	int renderScale = 100;      // percent of the resolution to draw at, 50 to 400
