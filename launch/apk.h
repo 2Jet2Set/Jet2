@@ -1,18 +1,14 @@
-// Makes the Android app with the player's game in it: copies the released android.apk (tools/android.py), adds the
-// game folder as assets/game and signs it again. The game reads the files straight from the package
-// (host/posix/kernel.cpp).
+// Updates an Android app that has the player's game in it, made by a desktop launcher up to 0.9.28: copies the new
+// release, adds the app's game (assets/game, read by host/posix/kernel.cpp) and key, and signs it with that key.
 //
 // An .apk is a zip with a block of signatures before its directory (APK Signature Scheme v2). The signature is ECDSA
-// on P-256 over SHA-256. The key is the player's own, android.key next to the launcher, and has to stay the same or
-// Android won't update the installed app. It's also in the app (KEY), which updates itself by putting its game and
-// key in a newer android.apk.
+// on P-256 over SHA-256. Android only updates an app signed with the same key, so each app carries its own (KEY).
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -30,7 +26,7 @@ inline Hash HashOf(const Bytes & data) {
 }
 
 // P-256 on 256-bit numbers, least significant word first, always below their modulus. Slow and not constant time,
-// which is fine for two signatures on the player's own computer.
+// which is fine for two signatures on the player's own phone.
 typedef std::array<uint32_t, 8> Num;
 static const Num P = { 0xffffffff, 0xffffffff, 0xffffffff, 0, 0, 0, 1, 0xffffffff };
 static const Num N = { 0xfc632551, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0, 0xffffffff };
@@ -286,19 +282,17 @@ struct Chunks {
 	}
 };
 
-// Writes base with the files added and signed to f. Returns the error, or null. progress: tenths of a percent.
-inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * f, const Hash & secret, const std::atomic<bool> & stop,
-                             const std::function<void(int)> & progress) {
-	const wchar_t * const bad = L"android.apk, beside the launcher, is damaged. Unpack the whole release again.";
-	if (app.size() < 22) return bad;
+// Writes app with the files added and signed to f. progress: tenths of a percent.
+inline bool Write(const Bytes & app, std::vector<File> files, FILE * f, const Hash & secret, const std::function<void(int)> & progress) {
+	if (app.size() < 22) return false;
 	// the app's directory, and before it the old signature, which is dropped
 	const uint8_t * end = &app[app.size() - 22];
-	if (Get(end, 4) != 0x06054b50) return bad;
+	if (Get(end, 4) != 0x06054b50) return false;
 	uint64_t entries = Get(end + 10, 2), listSize = Get(end + 12, 4), listAt = Get(end + 16, 4), contents = listAt;
-	if (listAt + listSize > app.size() - 22 || listAt < 32) return bad;
+	if (listAt + listSize > app.size() - 22 || listAt < 32) return false;
 	if (!memcmp(&app[listAt - 16], "APK Sig Block 42", 16)) {
 		uint64_t block = Get(&app[listAt - 24], 8) + 8;
-		if (block > listAt) return bad;
+		if (block > listAt) return false;
 		contents = listAt - block;
 	}
 	Bytes list(app.begin() + listAt, app.begin() + listAt + listSize);
@@ -310,20 +304,17 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 	uint32_t count = 0;
 	Chunks chunks{ digests, count };
 	uint64_t at = 0;
-	const wchar_t * failed = nullptr;
+	bool ok = true;
 	auto write = [&](const uint8_t * p, size_t bytes, bool sign) {
-		if (!failed && fwrite(p, 1, bytes, f) != bytes) failed = L"Could not write the Android app. The disk may be full.";
+		ok = ok && fwrite(p, 1, bytes, f) == bytes;
 		if (sign) chunks.Add(p, bytes);
 		at += bytes;
 	};
 	write(app.data(), (size_t)contents, true);
 	Bytes data;
-	for (size_t i = 0; !failed && i < files.size(); i++) {
-		if (stop) failed = L"";
-		else if (!Read(files[i], data)) failed = L"Could not read the game's files. Unpack your disc image again.";
+	for (size_t i = 0; ok && i < files.size(); i++) {
 		// Android doesn't install packages of 4 GB or more
-		else if (at + data.size() + 1024 + list.size() > 0xff000000u) failed = L"The game folder is too large for an Android app. It should hold only the game's files.";
-		if (failed) break;
+		if (!Read(files[i], data) || at + data.size() + 1024 + list.size() > 0xff000000u) return false;
 		const std::string & name = files[i].name;
 		Bytes common;   // fields shared by the file's header and its directory entry: stored, dated 1980
 		Put(common, 10, 2), Put(common, 0, 2), Put(common, 0, 2), Put(common, 0, 2), Put(common, 0x21, 2);
@@ -341,7 +332,7 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 		done += data.size();
 		if (progress) progress((int)(done * 1000 / total));
 	}
-	if (!failed) {
+	if (ok) {
 		chunks.End();
 		// the end record. It's signed as if the directory were where the signature block is.
 		auto ending = [&](uint64_t where) {
@@ -374,35 +365,6 @@ inline const wchar_t * Write(const Bytes & app, std::vector<File> files, FILE * 
 		write(list.data(), list.size(), false);
 		write(last.data(), last.size(), false);
 	}
-	return failed;
-}
-
-// Writes base with the game folder and the key in it to out
-inline const wchar_t * Make(const std::filesystem::path & base, const std::filesystem::path & game, const std::filesystem::path & key,
-                            const std::filesystem::path & out, const Hash & secret, const std::atomic<bool> & stop, const std::function<void(int)> & progress) {
-	namespace fs = std::filesystem;
-	std::error_code error;
-	Bytes app;
-	if (!ReadAll(base, app)) return L"android.apk, beside the launcher, is damaged. Unpack the whole release again.";
-	std::vector<File> files;
-	for (fs::recursive_directory_iterator i(game, error), last; !error && i != last; i.increment(error)) {
-		if (i->path().filename().string()[0] == '.' || !i->is_regular_file(error)) continue;
-		files.push_back({ GAME + fs::relative(i->path(), game, error).generic_string(), i->path(), 0, i->file_size(error) });
-	}
-	if (error || files.empty()) return L"Could not read the game's files. Unpack your disc image again.";
-	files.push_back({ KEY, key, 0, secret.size() });
-	fs::path partial = out;
-	partial += ".partial";
-	FILE * f = Open(partial, "wb");
-	if (!f) return L"Could not write the Android app. Move this folder somewhere you can write to, such as Documents.";
-	const wchar_t * failed = Write(app, files, f, secret, stop, progress);
-	if (fclose(f) && !failed) failed = L"Could not write the Android app. The disk may be full.";
-	if (!failed) {
-		fs::remove(out, error);
-		fs::rename(partial, out, error);
-		if (error) failed = L"Could not replace the Android app made before. Close whatever is using it and try again.";
-	}
-	if (failed) fs::remove(partial, error);
-	return failed;
+	return ok;
 }
 }

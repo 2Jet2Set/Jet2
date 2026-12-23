@@ -79,7 +79,7 @@ static void Say(const std::wstring & text, SDL_MessageBoxFlags kind, const char 
 // Messages from threads, handled by Posted on the window's thread. Progress is in tenths of a percent, a result is an
 // error's text or none.
 enum Message { POST_CLOSE, POST_DISC_CHOSEN, POST_UNPACK_PROGRESS, POST_UNPACK_DONE, POST_MUSIC_PROGRESS, POST_MUSIC_DONE,
-               POST_APP_PROGRESS, POST_APP_DONE, POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
+               POST_LINK_DONE, POST_MODS_PICKED, POST_MODS_ADDED };
 static Uint32 s_posted;  // SDL's event type for them
 static void Post(Message message, intptr_t a = 0, const void * b = nullptr) {
 	SDL_Event event = {};
@@ -574,47 +574,6 @@ static DWORD WINAPI UnpackThread(void * parameter) {
 	return 0;
 }
 
-#ifndef __ANDROID__
-// The release's android.apk with the player's game folder in it (apk.h)
-static const wchar_t * const APP_NAME = L"Jet2-android.apk";
-static bool s_canPack;           // android.apk is there to put the game in
-static std::atomic<bool> s_packing, s_stopPacking;
-static int s_packProgress;       // in tenths of a percent
-
-static const wchar_t * PackApp(const std::wstring & out) {
-	apk::Hash secret;
-	apk::Bytes kept;
-	fs::path keyFile = PathOf(s_folder + L"android.key");
-	std::error_code error;
-	if (fs::exists(keyFile, error)) {
-		if (!apk::ReadAll(keyFile, kept) || kept.size() != secret.size()) return L"android.key, beside the launcher, is damaged. Delete it and try again. The app has to be uninstalled from your phone first.";
-		std::copy(kept.begin(), kept.end(), secret.begin());
-	} else {
-		sys::Random(secret.data(), secret.size());
-		FILE * f = apk::Open(keyFile, "wb");
-		bool ok = f && fwrite(secret.data(), 1, secret.size(), f) == secret.size();
-		if (f) ok = !fclose(f) && ok;
-		if (!ok) {
-			fs::remove(keyFile, error);
-			return L"Could not write the Android app's key. Move this folder somewhere you can write to, such as Documents.";
-		}
-	}
-	wchar_t data[MAX_PATH];
-	int shown = -1;
-	return apk::Make(PathOf(s_folder + L"android.apk"), PathOf(GetEnvironmentVariableW(L"JSRF_DATA", data, MAX_PATH) ? std::wstring(data) : s_folder + L"game"),
-	                 keyFile, PathOf(out), secret, s_stopPacking, [&](int now) {
-		if (now != shown) Post(POST_APP_PROGRESS, shown = now);
-	});
-}
-
-static DWORD WINAPI PackThread(void *) {
-	const wchar_t * error = PackApp(s_folder + APP_NAME);
-	s_packing = false;
-	Post(POST_APP_DONE, 0, error);
-	return 0;
-}
-#endif
-
 static void FindMissions() {
 	s_missions.clear();
 	s_languagesHere.clear();
@@ -889,6 +848,7 @@ static bool Update() {
 	}
 	fs::create_directories(work, error);
 	if (error) return false;   // the folder can't be written to
+	fs::remove(root / "android.apk", error);   // in releases up to 0.9.28
 	struct Tidy { fs::path work; ~Tidy() { std::error_code e; fs::remove_all(work, e); } } tidy{ work };
 
 	apk::Bytes answer;
@@ -932,8 +892,8 @@ static bool Update() {
 }
 #else
 // Android: LauncherActivity.java's update downloads the release's app and has the system install it over this one. An
-// app made by the desktop launcher has the player's game in it and is signed with the player's key, so the release is
-// first made into another such app (UpdatePacked).
+// app made by a desktop launcher up to 0.9.28 has the player's game in it and is signed with the player's key, so the
+// release is first made into another such app (UpdatePacked).
 static jvalue CallActivity(const char * method, const char * signature, const std::string * word = nullptr, const std::string * second = nullptr, jlong number = 0) {
 	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
 	jobject activity = (jobject)SDL_GetAndroidActivity();
@@ -982,9 +942,8 @@ static const wchar_t * UpdatePacked(const Asset & asset, const std::string & tag
 		// straight into the system's installer, because there may not be room for it twice
 		int pipe = CallActivity("openInstall", "(J)I", nullptr, nullptr, (jlong)total).i;
 		FILE * f = pipe > 0 ? fdopen(pipe, "wb") : nullptr;
-		std::atomic<bool> stop = false;
 		int shown = -1;
-		ok = f && !apk::Write(app, files, f, secret, stop, [&](int now) {
+		ok = f && apk::Write(app, files, f, secret, [&](int now) {
 			if (now != shown) CallActivity("progress", "(J)V", nullptr, nullptr, shown = now);
 		});
 		if (f) ok = !fclose(f) && ok;
@@ -1010,14 +969,8 @@ static bool Update() {
 	if (tag.empty() || asset.url.empty()) return false;
 	const char * installed = getenv("JET2_APK");
 	std::vector<apk::File> files = apk::Added(installed ? installed : "");
-	bool key = std::any_of(files.begin(), files.end(), [](const apk::File & file) { return file.name == apk::KEY; });
-	if (!files.empty() && !key) {   // made by an older launcher that didn't put the key in
-		Say(Wide(("Jet2 " + tag + " is out (you have v" JET2_VERSION ").\n\nThis app has your game inside. Update Jet2 on your computer, "
-		            "press Make Android App there and install the new app. After that it updates itself.").c_str()), SDL_MESSAGEBOX_INFORMATION, "New update!");
-		return false;
-	}
 	if (!AskUpdate(tag)) return false;
-	if (key) {
+	if (!files.empty()) {
 		if (const wchar_t * wrong = UpdatePacked(asset, tag, files)) Say(wrong, SDL_MESSAGEBOX_WARNING, "Jet2");
 		return false;
 	}
@@ -1089,7 +1042,7 @@ static int s_musicProgress;                  // its progress, in tenths of a per
 static std::vector<std::wstring> s_musicFailed;   // songs that could not be encoded, not tried again
 static std::wstring s_disc;    // the disc image found next to the launcher
 // What the mouse can press, as last drawn, later ones on top. While a list is open only those from s_modal on count.
-enum { A_NONE, A_TAB, A_PLAY, A_ROW, A_PREV, A_NEXT, A_ROW_END, A_PICK, A_CLOSE, A_SCROLL, A_CELL, A_SETUP, A_APP, A_LINK };
+enum { A_NONE, A_TAB, A_PLAY, A_ROW, A_PREV, A_NEXT, A_ROW_END, A_PICK, A_CLOSE, A_SCROLL, A_CELL, A_SETUP, A_LINK };
 struct Hot { float x, y, w, h; int action, a, b; };
 static std::vector<Hot> s_hots;
 static size_t s_modal;
@@ -1748,28 +1701,13 @@ static const wchar_t * Help() {
 // The bottom bar
 static void DrawPlay() {
 	bool busy = s_unpacking || s_playWhenEncoded || s_adding;
-#ifndef __ANDROID__
-	busy = busy || s_packing;
-#endif
 	const wchar_t * play = busy ? L"Wait" : s_haveGame ? L"Play" : s_disc.empty() ? L"Add Disc" : L"Unpack";
 	const float x = W - MARGIN - 240, y = BOX_Y + BOX_H + PLAY_GAP;
 	bool hot = Hit(x, y, 240, PLAY_H, A_PLAY) && !busy;
 	Fill(x, y, 240, PLAY_H, BLACK);
 	if (s_encoding) Fill(x, y, 240 * s_musicProgress / 1000.f, PLAY_H, TEAL);
 	Text(play, x + 120, y + 2, 40, busy ? GREY : hot ? YELLOW : WHITE, 1, 1);
-#ifndef __ANDROID__
-	if (s_haveGame && s_canPack) {
-		const float ax = x - 10 - 240;
-		bool over = Hit(ax, y, 240, PLAY_H, A_APP) && !busy;
-		Fill(ax, y, 240, PLAY_H, BLACK);
-		if (s_packing) Fill(ax, y, 240 * s_packProgress / 1000.f, PLAY_H, TEAL);
-		Text(s_packing ? L"Making the app" : L"Make Android App", ax + 120, y + 11, 22, s_packing ? WHITE : busy ? GREY : over ? YELLOW : WHITE, 1, 1);
-	}
-#endif
-	float room = x - 2 * MARGIN;   // left of the buttons
-#ifndef __ANDROID__
-	if (s_haveGame && s_canPack) room -= 250;
-#endif
+	float room = x - 2 * MARGIN;   // left of the button
 	if (const wchar_t * help = Help()) Text(help, MARGIN, y + 3, 17, BLACK, 1, 0, room);
 	if (s_encoding) Text(Number(L"Getting your music ready  %d%%", s_musicProgress / 10), MARGIN, y + PLAY_H - 17, 15, BLACK, 0.55f);
 	else if (*JET2_VERSION) Text(L"Jet2  v" JET2_WVERSION, MARGIN, y + PLAY_H - 17, 15, BLACK, 0.55f);
@@ -1877,9 +1815,6 @@ static void Step(int index, int by) {
 
 static void Play();
 static bool s_played;   // the game was started
-#ifndef __ANDROID__
-static void StartPacking();
-#endif
 static void OpenMods(int id);
 static void UnpackMods();
 static void StartUnpack(const std::wstring & disc, bool play);
@@ -1920,9 +1855,6 @@ static void Click(const Hot & hot) {
 	switch (hot.action) {
 	case A_TAB: ShowPage(hot.a); break;
 	case A_PLAY: Play(); break;
-#ifndef __ANDROID__
-	case A_APP: StartPacking(); break;
-#endif
 	case A_ROW: Activate(hot.a); break;
 	case A_PREV: s_focus = hot.a; Step(hot.a, -1); break;
 	case A_NEXT: s_focus = hot.a; Step(hot.a, 1); break;
@@ -2249,19 +2181,6 @@ static bool StartMusic() {
 	return true;
 }
 
-#ifndef __ANDROID__
-static void StartPacking() {
-	if (s_unpacking || s_playWhenEncoded || s_packing) return;
-	CloseDrop();
-	s_packing = true;
-	s_packProgress = 0;
-	HANDLE thread = CreateThread(nullptr, 0, PackThread, nullptr, 0, nullptr);
-	if (thread) CloseHandle(thread);
-	else s_packing = false;
-	Redraw();
-}
-#endif
-
 static void OpenFolder(const std::wstring & path) {
 #ifdef __ANDROID__   // only mods (ModsProvider.java)
 	std::string folder = HostNativePath(path.c_str());
@@ -2504,9 +2423,6 @@ static void OpenMods(int id) {
 
 static void Play() {
 	if (s_unpacking || s_playWhenEncoded || s_adding) return;
-#ifndef __ANDROID__
-	if (s_packing) return;
-#endif
 	if (!HaveGame()) {
 		std::wstring disc = FindDisc();
 		if (disc.empty()) ChooseDisc(true);
@@ -2548,9 +2464,6 @@ static void Play() {
 // Whether the disc is unpacked, else the disc image next to the launcher
 static void LookForGame() {
 	s_haveGame = HaveGame();
-#ifndef __ANDROID__
-	s_canPack = GetFileAttributesW((s_folder + L"android.apk").c_str()) != INVALID_FILE_ATTRIBUTES;
-#endif
 	s_disc = s_haveGame ? L"" : FindDisc();
 }
 
@@ -2604,21 +2517,6 @@ static void Posted(int message, intptr_t a, void * b) {
 		else Say(*failed, SDL_MESSAGEBOX_WARNING);
 		break;
 	}
-#else
-	case POST_APP_PROGRESS:
-		s_packProgress = (int)a;
-		Redraw();
-		break;
-	case POST_APP_DONE:
-		Redraw();
-		if (b) {
-			if (*(const wchar_t *)b) Say((const wchar_t *)b, SDL_MESSAGEBOX_ERROR);
-			break;
-		}
-		Say(L"Your Android app is ready: Jet2-android.apk, in this folder.\n\nCopy it to your phone and open it there to install it. "
-		            L"The game is inside, so your phone needs nothing else.\n\nIt holds your own copy of the game. Keep it to yourself.", SDL_MESSAGEBOX_INFORMATION);
-		OpenFolder(s_folder);
-		break;
 #endif
 	case POST_UNPACK_PROGRESS:
 		s_progress = (int)a;
@@ -2645,10 +2543,6 @@ static void Posted(int message, intptr_t a, void * b) {
 // written.
 static bool Closing() {
 	if (s_unpacking) return false;
-#ifndef __ANDROID__
-	s_stopPacking = true;   // it removes what it has written
-	for (int i = 0; s_packing && i < 500; i++) Sleep(10);
-#endif
 	Options o;
 	int start;
 	Save(o, start);
@@ -2773,11 +2667,6 @@ int main(int, char **) {
 		return error ? 1 : 0;
 	}
 #ifndef __ANDROID__
-	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_APK", image, MAX_PATH)) {   // for tests: makes the Android app as this file
-		const wchar_t * error = PackApp(image);
-		if (error) fprintf(stderr, "launcher: %s\n", Utf8(error).c_str());
-		return error ? 1 : 0;
-	}
 	if (GetEnvironmentVariableW(L"JSRF_LAUNCHER_MODS", nullptr, 0)) {   // test: export skins, unpack zips, exit
 		PutSkins();
 		UnpackMods();

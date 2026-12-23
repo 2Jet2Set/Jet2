@@ -35,8 +35,7 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
 **Steam Deck:** run the launcher in Desktop Mode.
 
-**Android:** press **Make Android App** in the launcher on your computer and install the `Jet2-android.apk` it makes on your phone.
-Or install the release's `android.apk` and pick an ISO that is on the phone. Both update themselves. Keep `android.key`: you need it to make the app again.
+**Android:** install the release's `android.apk` and pick an ISO that is on the phone.
 
 
 ## Custom music

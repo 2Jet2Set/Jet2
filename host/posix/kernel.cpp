@@ -240,7 +240,7 @@ std::string Native(const wchar_t * name) {
 }
 
 #ifdef __ANDROID__
-// An app built by a computer's launcher with the game included (launch/apk.h) has it uncompressed in assets/game. The
+// An app made by a desktop launcher up to 0.9.28 (launch/apk.h) has the game uncompressed in assets/game. The
 // files are read straight from the package as if they were in JET2_HOME/game, unless that folder exists.
 
 struct PackedFile { std::string name; uint64_t header, size; };   // as on the disc, without its folder

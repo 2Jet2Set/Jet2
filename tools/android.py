@@ -3,9 +3,6 @@
   python3 tools/android.py                 dist/Jet2-vV-android.apk
   python3 tools/android.py --install       and install it with adb
 
-Also leaves android.apk in the repository root. Desktop releases include it for the launcher's Make Android App
-(launch/apk.h).
-
 Needs Google's SDK in ~/Library/Android/sdk or ANDROID_HOME, with sdkmanager's
   "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0"
 Everything else comes from tools/fetch.py. The first run builds SDL3, DirectXShaderCompiler and libarchive in
@@ -116,7 +113,6 @@ def pack(hd):
     run(tools / 'zipalign', '-f', '-P', '16', '4', base, apk)
     run(tools / 'apksigner', 'sign', '--ks', key, '--ks-pass', 'pass:jet2jet2', apk)
     (dist / (apk.name + '.idsig')).unlink(missing_ok=True)
-    shutil.copy2(apk, PORT / 'android.apk')
     print(f'{apk} ({apk.stat().st_size / 1e6:.1f} MB)')
     return apk
 

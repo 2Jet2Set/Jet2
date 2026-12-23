@@ -32,11 +32,6 @@ def common(folder, hd):
     shutil.copytree(hd, folder / 'hd', dirs_exist_ok=True)
     (folder / 'mods/music').mkdir(parents=True, exist_ok=True)
     shutil.copy2(PORT / 'README.md', folder / 'README.md')
-    # for the launcher's Make Android App
-    app = DIST / f'Jet2-v{VERSION}-android.apk'
-    if not app.exists():
-        sys.exit(f'no {app.relative_to(PORT)}: make it on the Mac with tools/android.py, and copy it here')
-    shutil.copy2(app, folder / 'android.apk')
 
 
 def fresh(name):
