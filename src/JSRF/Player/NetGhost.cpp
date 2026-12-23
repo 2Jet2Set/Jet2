@@ -55,7 +55,7 @@ extern "C" int  HostNetGhostGet(int index, NetGhostState * theirs);   // another
 
 extern void HostLog(const char * format, ...);
 extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
-extern "C" UINT HostNetModelId(int ghost, int character);   // host/skins.cpp: character | k << 16 for their own model
+extern "C" UINT HostNetModelId(int ghost, int character);   // host/skins.cpp: character | k << 16 for a model of its own
 extern "C" void HostNetModelHeld(UINT id);
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
 extern "C" void HostNetModelFreed(UINT id);
@@ -732,7 +732,7 @@ void NetGhostsTick() {
 		if (g.holder && !Alive(g)) Remove(g);
 		BOOL here = me && HostNetGhostGet(i, &theirs) && theirs.place == mine.place && theirs.position[1] > -HIDDEN / 2;   // not a spectator
 		BOOL bot = here && HostNetGhostIsBot(i);
-		int want = here && !bot ? (int)HostNetModelId(i, theirs.character) : theirs.character;
+		int want = here ? (int)HostNetModelId(i, theirs.character) : theirs.character;
 		// at most every few seconds, since each change reads files and makes a player
 		if (g.holder && here && !bot && g.character != want && (g.character & 0xFF) != (want & 0xFF) && ++g.changing < 600) want = g.character;
 		// entering or leaving a Tagger's Tag remakes the stand-in with or without a tag
@@ -783,7 +783,7 @@ void NetGhostsTick() {
 			ClearPlain(g);
 			g.tag = target != 0;
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + ((UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN)), g.tag);
-			HostLog("showing a player as character %d%s%s", want & 0xFF, want >> 16 ? " in their own model" : "", g.tag ? ", with a tag on their back" : "");
+			HostLog("showing a player as character %d%s%s", want & 0xFF, want >> 16 ? " in a model of its own" : "", g.tag ? ", with a tag on their back" : "");
 			if (want >> 16) HostScreen("model theirs character=%d", want & 0xFF);   // for flows
 		}
 		g.player = g.input ? PlayerOfState(g.holder->stateID) : NULL;

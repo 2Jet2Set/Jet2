@@ -51,24 +51,6 @@ uint64_t Sum(const uint8_t * data, size_t bytes, unsigned width, unsigned format
 	return h;
 }
 
-// hash to character * MOST + texture number
-const std::unordered_map<uint64_t, int> & Known() {
-	static std::unordered_map<uint64_t, int> known = [] {
-		std::unordered_map<uint64_t, int> map;
-		for (int c = 0; c < CHARACTERS; c++) {
-			unsigned size = 0;
-			uint8_t * dat = (uint8_t *)HostDiscFileWhole(DatName(c).c_str(), &size);
-			if (!dat) continue;
-			std::vector<skin::Picture> pictures = skin::Pictures(dat, size);
-			for (size_t n = 0; n < pictures.size(); n++)
-				map[Sum(dat + pictures[n].at, pictures[n].bytes, pictures[n].width, pictures[n].format)] = c * MOST + (int)n;
-			HostDiscFileFree(dat);
-		}
-		return map;
-	}();
-	return known;
-}
-
 // The character's folder in mods/skins; case, spaces and dots don't matter, and the file name works too (PJam)
 std::wstring CharacterFolder(int character) {
 	auto plain = [](const std::wstring & name) {
@@ -122,6 +104,22 @@ Mod ModOf(int character) {
 	}
 	mod[character] = m + 1;
 	return m;
+}
+
+// hash to character * MOST + texture number. A model mod gets no skins, so its character has the disc's here.
+const std::unordered_map<uint64_t, int> & Known() {
+	static std::unordered_map<uint64_t, int> known = [] {
+		std::unordered_map<uint64_t, int> map;
+		for (int c = 0; c < CHARACTERS; c++) {
+			Whole dat(DatName(c), ModOf(c) == MOD_MODEL);
+			if (!dat.data) continue;
+			std::vector<skin::Picture> pictures = skin::Pictures(dat.data, dat.size);
+			for (size_t n = 0; n < pictures.size(); n++)
+				map[Sum(dat.data + pictures[n].at, pictures[n].bytes, pictures[n].width, pictures[n].format)] = c * MOST + (int)n;
+		}
+		return map;
+	}();
+	return known;
 }
 
 struct Own {
@@ -290,7 +288,7 @@ int HostSkinPictureOf(const uint8_t * data, size_t bytes, unsigned width, unsign
 // The skin texture for the current owner, or null
 gpu::Texture * HostSkinTexture(int picture) {
 	int character = picture / MOST, index = picture % MOST;
-	if (character < 0 || character >= CHARACTERS || ModOf(character) == MOD_MODEL) return nullptr;
+	if (character < 0 || character >= CHARACTERS || (s_owner < 0 && ModOf(character) == MOD_MODEL)) return nullptr;
 	gpu::Texture * texture = s_owner >= 0 ? TheirPicture(s_owner, character, index) : OwnPicture(character, index).texture;
 	if (!texture && s_owner >= 0 && ModOf(character) == MOD_REPAINT) return OriginalPicture(character, index);
 	if (texture) HostScreen("skin %s character=%d picture=%d", s_owner >= 0 ? "theirs" : "mine", character, index + 1);   // for flows
@@ -406,7 +404,8 @@ void ClearVariant(unsigned k) {
 }
 }   // namespace
 
-// A model's variant id (character | k << 16), or the plain character if it's refused or there is no room
+// A model's variant id (character | k << 16), or the plain character if it's refused or there is no room.
+// hash is the character for the disc's own model (DiscModel).
 static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_t hash) {
 	static bool cleared = [] { for (unsigned k = 1; k < 256; k++) ClearVariant(k); return true; }();
 	(void)cleared;
@@ -422,10 +421,10 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 	for (unsigned k = 1; k < 256; k++) {
 		Variant & v = s_variant[k];
 		if (v.used && !v.held && now - v.asked > 60) ClearVariant(k);
-		loaded += v.used;
+		loaded += v.used && v.hash >= CHARACTERS;
 		if (!v.used && !free) free = k;
 	}
-	if (!free || loaded >= 12) return (UINT)character;
+	if (!free || (loaded >= 12 && hash >= CHARACTERS)) return (UINT)character;
 	std::vector<uint8_t> mine = dat;
 	OwnKeys(mine, free);
 	std::string why;
@@ -443,8 +442,21 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 		return (UINT)character;
 	}
 	s_variant[free] = { true, false, character, hash, now };
-	HostLog("skins: received a player's model of %s (%zu KB)", skin::NAME[character], mine.size() / 1024);
+	if (hash < CHARACTERS) HostLog("skins: other players keep the disc's %s", skin::NAME[character]);
+	else HostLog("skins: received a player's model of %s (%zu KB)", skin::NAME[character], mine.size() / 1024);
 	return (UINT)character | free << 16;
+}
+
+// Our own model mod is only for us: other players get the disc's model
+static UINT DiscModel(int character) {
+	if (ModOf(character) != MOD_MODEL) return (UINT)character;
+	static std::vector<uint8_t> dat[CHARACTERS];
+	if (dat[character].empty()) {
+		Whole disc(DatName(character), true);
+		if (!disc.data) return (UINT)character;
+		dat[character].assign(disc.data, disc.data + disc.size);
+	}
+	return MakeVariant(character, dat[character], (uint64_t)character);
 }
 
 // JSRF_MODEL_TEST=<folder>: shows every other player as each .dat in the folder, a second each
@@ -492,15 +504,15 @@ static UINT TestModel(int character, const char * folder) {
 	return id;
 }
 
-// The id another player's stand-in loads: their character, or a variant once their own model is here
+// The id another player's stand-in loads: their character, or a variant for their own model or the disc's
 extern "C" UINT HostNetModelId(int ghost, int character) {
 	if (character < 0 || character >= CHARACTERS) return (UINT)character;
 	if (const char * test = getenv("JSRF_MODEL_TEST")) return TestModel(character, test);
-	if (!wire::MODELS_ONLINE) return (UINT)character;
 	const std::vector<uint8_t> * dat = nullptr, * bin = nullptr;
 	uint64_t hash = 0;
-	if (!HostNetModel(ghost, character, &dat, &bin, &hash)) return (UINT)character;
-	return MakeVariant(character, *dat, hash);
+	UINT id = 0;
+	if (wire::MODELS_ONLINE && HostNetModel(ghost, character, &dat, &bin, &hash)) id = MakeVariant(character, *dat, hash);
+	return id >> 16 ? id : DiscModel(character);
 }
 
 // Called by src/JSRF/Player/NetGhost.cpp when it loads and frees a variant
