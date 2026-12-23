@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.28 (2026-12-23)
+
+- **Online:** the Site of Tokyo Line is open. Go in from the Skyscraper District, or type /go tokyoline.
+- **Fixed:** the online doors put you in the wrong place in the next stage.
+- 0.9.26 and 0.9.27 players can still play with you.
+
 ## v0.9.27 (2026-12-23)
 
 - **Online:** you hear the other players near you.
