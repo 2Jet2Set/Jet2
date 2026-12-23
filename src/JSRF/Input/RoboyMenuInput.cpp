@@ -81,6 +81,7 @@ void CRoboyMenuFull::SelectItem() {
 			this->SetPageChild(0, FALSE);
 			this->page = this->items[0][this->pages[0].selection].page;
 			music = g_SaveData.GetGarageMusic();
+			this->pages[this->page].selection = 0;   // Shuffle, when the song isn't in the list
 			for (i = 0; i < this->count; i++) {
 				if (music == (DWORD)this->items[this->page][i].value) {
 					this->pages[this->page].selection = i;

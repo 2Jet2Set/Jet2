@@ -20,13 +20,13 @@ struct Song {
 std::vector<Song> s_songs;
 bool s_started;
 
-// JSRF_TEST_MUSIC="COUNT,SECONDS" replaces mods/music with COUNT tones of that length,
+// JSRF_TEST_MUSIC="COUNT,SECONDS,FIRST" replaces mods/music with COUNT tones of that length, named from Test FIRST on,
 // written to test-music in the working folder
 bool TestSongs() {
 	const char * test = getenv("JSRF_TEST_MUSIC");
 	if (!test) return false;
-	int count = 4, seconds = 8;
-	sscanf(test, "%d,%d", &count, &seconds);
+	int count = 4, seconds = 8, first = 0;
+	sscanf(test, "%d,%d,%d", &count, &seconds, &first);
 	std::error_code e;
 	fs::create_directories("test-music", e);
 	for (int n = 0; n < count; n++) {
@@ -42,7 +42,7 @@ bool TestSongs() {
 			samples[i * 2] = samples[i * 2 + 1] = (short)(3000 * sin(6.2831853 * (220 + 110 * n) * i / 44100));
 		fwrite(samples.data(), 2, samples.size(), out);
 		fclose(out);
-		s_songs.push_back({ file.wstring(), "Test " + std::to_string(n) });
+		s_songs.push_back({ file.wstring(), "Test " + std::to_string(first + n) });
 	}
 	HostLog("custom music: %d test songs of %d seconds", (int)s_songs.size(), seconds);
 	return true;
@@ -96,6 +96,23 @@ int HostCustomMusicPath(int n, char * path, int size) {
 	if (n < 0 || n >= HostCustomMusicCount()) return 0;
 	snprintf(path, size, "D:\\$custom\\%d.adx", n);
 	return 1;
+}
+
+// What a save keeps for song n: a hash of its title, so it is still the same song once others are added
+unsigned HostCustomMusicKey(int n) {
+	if (n < 0 || n >= HostCustomMusicCount()) return 0x1E;
+	unsigned hash = 2166136261u;
+	for (unsigned char c : s_songs[n].title) hash = (hash ^ c) * 16777619u;
+	return 0x80000001 | hash;
+}
+
+// The music number of a saved song, or 0x1E, the game's default, if it is gone. Saves up to 0.9.28 have the number.
+int HostCustomMusicFind(unsigned key) {
+	int count = HostCustomMusicMode() ? HostCustomMusicCount() : 0;
+	if (key < 0x80000000) return key - 0x100 < (unsigned)count ? (int)key : 0x1E;
+	for (int n = 0; n < count; n++)
+		if (HostCustomMusicKey(n) == key) return 0x100 + n;
+	return 0x1E;
 }
 
 // Song n's file name, for the garage's list

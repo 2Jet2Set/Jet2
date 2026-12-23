@@ -497,14 +497,19 @@ DWORD CSaveData::GetMusicShuffle() {
 	return mode <= 2 ? mode : 0;
 }
 
+extern "C" unsigned HostCustomMusicKey(int n);   // host/music.cpp
+extern "C" int HostCustomMusicFind(unsigned key);
+
+// Shuffle and custom songs are saved as negative numbers, for which the original game plays nothing
 // Address: 0x0003A500
 void CSaveData::SetGarageMusic(DWORD dwSongId) {
-	this->m_SaveData.m_dwGarageMusic = dwSongId;
+	this->m_SaveData.m_dwGarageMusic = dwSongId == GARAGE_RADIO ? 0x80000000 : dwSongId < 0x100 ? dwSongId : HostCustomMusicKey(dwSongId - 0x100);
 }
 
 // Address: 0x0003A510
 DWORD CSaveData::GetGarageMusic() {
-	return m_SaveData.m_dwGarageMusic;
+	DWORD dwSaved = m_SaveData.m_dwGarageMusic;
+	return dwSaved == 0x80000000 ? GARAGE_RADIO : dwSaved < 0x100 ? dwSaved : HostCustomMusicFind(dwSaved);
 }
 
 // Address: 0x0003A520

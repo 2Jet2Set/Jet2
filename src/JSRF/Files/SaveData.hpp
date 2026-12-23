@@ -148,6 +148,8 @@ union ScratchPad {
 };
 extern __declspec(align(32)) ScratchPad g_scratchPad;
 
+static const int GARAGE_RADIO = 0x6F;   // the garage's music on Shuffle
+
 // Save data and related state at runtime
 struct CSaveData {
 	sdData m_SaveData;
@@ -199,7 +201,7 @@ struct CSaveData {
 	BOOL  GetRumbleEnabled    ();
 	void  SetMusicShuffle     (DWORD mode);
 	DWORD GetMusicShuffle     ();
-	void  SetGarageMusic      (DWORD dwSongId);
+	void  SetGarageMusic      (DWORD dwSongId);   // GARAGE_RADIO for Shuffle, 0x100 on for custom songs
 	DWORD GetGarageMusic      ();
 	void  SetUnusedBitfield   (DWORD dwIndex);
 	void  SetMiscObjective    (DWORD dwIndex);

@@ -15,6 +15,7 @@ void setMusicPicked(int id);   // Sound/CTrtADXStreamManagerXbox.cpp
 static char * SongTitle(CRoboyMenuFull * menu, int item, int slot) {
 	static char titles[2][48];
 	int value = menu->ItemValue(5, item);
+	if (value == GARAGE_RADIO) return (char *)"SHUFFLE";
 	if (value >= 0x100) {
 		if (!HostCustomMusicTitle(value - 0x100, titles[slot], sizeof titles[0])) titles[slot][0] = 0;
 		titles[slot][24] = 0;
@@ -25,7 +26,12 @@ static char * SongTitle(CRoboyMenuFull * menu, int item, int slot) {
 
 static char * SongCredit(CRoboyMenuFull * menu, int item) {
 	int value = menu->ItemValue(5, item);
+	if (value == GARAGE_RADIO) return (char *)"";
 	return value >= 0x100 ? (char *)"CUSTOM MUSIC" : g_songCredits[value - 0x1E];
+}
+
+static int CurrentSong() {
+	return ((CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER))->currentSongId;
 }
 
 // Address: 0x0011F3C0
@@ -104,7 +110,8 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		PopMatrix();
 		g_pMGameGLInterface->SetDepthBias(0.0f);
 		g_lightStack.PopPart();
-		wsprintf(number, "%d", menu->ItemId(5, this->selected) + 1);
+		number[0] = 0;
+		if (this->selected != 0) wsprintf(number, "%d", menu->ItemId(5, this->selected) + 1);
 		float numberWidth = TextStringWidth(1.0f, number);
 		drawText(200.0f - numberWidth, 138.0f, 1.1f, 0xFFFFFFFF, 1.0f, 1.0f, number);
 		drawText(58.0f, 178.0f, 1.1f, 0xFFFFFFFF, 0.6f, 0.6f, SongTitle(menu, this->selected, 0));
@@ -141,6 +148,11 @@ void CGarageMusicPage::Exec0Default() {
 		if (this->selected != this->previous) {
 			playSound(eSFXFILE_SYS, 3, NULL);
 			this->previous = this->selected;
+		}
+		// the radio may be playing another song than the picked one
+		if (int song = CurrentSong(); menu->ItemValue(5, this->playing) != song) {
+			for (UINT i = 0; i < (UINT)this->count; i++)
+				if (menu->ItemValue(5, i) == song) this->playing = i;
 		}
 		this->frame = this->frame + 1.0f;
 		if (this->frame >= (float)this->opening->frames - 1.0f) {
@@ -197,12 +209,15 @@ void CGarageMusicPage::StripLineBreaks(char * source, char * dest) {
 
 // Address: 0x0011F740
 // Called by the menu after choosing a song. If the cursor can move and the song isn't already playing, plays a sound,
-// locks the cursor and starts the change (state 2).
+// locks the cursor and starts the change (state 2). A song the radio is playing just stays on.
 void CGarageMusicPage::StartSongChange() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	if (this->movable != 0) {
 		this->selected = menu->PageSelection(5);
-		if (this->playing != this->selected) {
+		int song = menu->ItemValue(5, this->selected);
+		if (song == CurrentSong()) {
+			setMusicPicked(song);
+		} else {
 			playSound(eSFXFILE_SYS, 0, NULL);
 			this->previous = this->selected;
 			this->state = 2;

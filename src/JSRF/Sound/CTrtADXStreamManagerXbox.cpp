@@ -108,12 +108,10 @@ static MusicShuffleBag s_customAllBag;
 static MusicShuffleBag s_customGarageBag;
 static const int CUSTOM_SONG = 0x100;     // the music number of custom song 0
 static const int CUSTOM_LIMIT = 400;      // the most custom songs a bag holds
-static const int GARAGE_RADIO = 0x6F;     // the request for the garage's own music (setGarageMusic)
 static const int NO_SONG = -2;            // drawn when custom music is Only and has no songs
 static int s_silentRequest = -1;          // the setMusic number that drew NO_SONG, retried if the setting changes
 static const int WORLD_RADIO = 0x70;      // the request for the online world's music
 static BOOL s_picked;                     // the current request is a song picked in the garage (setMusicPicked)
-static int s_pickedFor = -1;              // the request that goes on after a picked song has played once
 static double s_quietSince = -1.0;        // when the online world's music was found to have ended
 static int s_songRequest = -1;            // the setMusic number of the current song, drawn or not (Next song)
 static BOOL s_nextAsked;                  // the current request is Next song's, always draw a song
@@ -154,8 +152,8 @@ static float ShuffleRandom() {
 }
 
 // Whether another song follows when one ends
-static int Shuffling() {
-	return MusicShuffleMode() != 0 || HostCustomMusicMode() != 0;   // always true in the online world
+static int Shuffling(int request) {
+	return request == GARAGE_RADIO || MusicShuffleMode() != 0 || HostCustomMusicMode() != 0;   // always true in the online world
 }
 
 // The songs a request draws from: only custom songs, every song, or the request's own. A drawn song keeps playing
@@ -732,7 +730,7 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 			static char customPaths[2][40];
 			char * path = customPaths[type & 1];
 			if (HostCustomMusicPath(id - CUSTOM_SONG, path, sizeof customPaths[0])) {
-				ADXT_SetLpFlg(this->handles[type], id == s_shuffleSong && Shuffling() ? 0 : 1);
+				ADXT_SetLpFlg(this->handles[type], 0);   // a WAV has no loop, UpdateStreamStates starts it again
 				ADXT_Stop(this->handles[type]);
 				ADXT_StartFname(this->handles[type], path);
 			}
@@ -741,7 +739,7 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		index = this->getAdxIndex(type, id);
 		if (index >= 0) {
 			// a shuffled song plays once, then UpdateStreamStates starts the next
-			ADXT_SetLpFlg(this->handles[type], id == s_shuffleSong && Shuffling() ? 0 : 1);
+			ADXT_SetLpFlg(this->handles[type], id == s_shuffleSong && Shuffling(s_shuffleRequest) ? 0 : 1);
 			ADXT_Stop(this->handles[type]);
 			ADXT_StartFname(this->handles[type], musicMapping[index].path);
 		}
@@ -822,9 +820,9 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	// Next song (HostMusicSkip) ends the current song early, but not the title's, a jingle or a scene's
 	int skip = HostMusicSkip();
 	BOOL drawn = this->currentSongId >= 0 && this->currentSongId == s_shuffleSong && s_shuffleRequest >= 0;
-	if (this->otherMusicStarting == 0 && ((stat == 5 && drawn) || (skip && (drawn || (this->currentSongId >= 0x1E && s_songRequest >= 0))))) {
-		// When a drawn song ends, draw the next for the same request. Next song does that at once. With the shuffle
-		// off it draws one song, and the request's own song follows.
+	if (this->otherMusicStarting == 0 && ((stat == 5 && (drawn || this->currentSongId >= CUSTOM_SONG)) || (skip && (drawn || (this->currentSongId >= 0x1E && s_songRequest >= 0))))) {
+		// When a drawn song ends, draw the next for the same request. Next song does that at once. With the shuffle off
+		// it draws one song, and the request's own song follows. A picked custom song plays again.
 		int request = drawn ? s_shuffleRequest : s_songRequest;
 		MusicSays(skip ? "Next song: song %d ends, %.1f s since it began" : "song %d has ended, %.1f s since it began", this->currentSongId, HostGameSeconds() - s_songBegan);
 		this->musicState = 0;
@@ -988,15 +986,17 @@ void setMusic(int id, UINT mode) {
 			mgr->sameSongAllowed_MAYBE = 0;
 		}
 		if (mgr->sameSongAllowed_MAYBE == 0 && id == mgr->currentSongId) {
+			// the radio had drawn it: now it is this request's, which goes on when it ends
+			if (id == s_shuffleSong) s_shuffleRequest = s_songRequest = id;
 			return;
 		}
 		// In shuffle, a request that would draw from the same songs (DrawPool) keeps the current drawn song
-		if (Shuffling() && mgr->sameSongAllowed_MAYBE == 0 && s_shuffleRequest >= 0 && DrawPool(id) == DrawPool(s_shuffleRequest) &&
+		if (Shuffling(id) && mgr->sameSongAllowed_MAYBE == 0 && s_shuffleRequest >= 0 && DrawPool(id) == DrawPool(s_shuffleRequest) &&
 		    mgr->currentSongId >= 0 && mgr->currentSongId == s_shuffleSong) {
 			s_shuffleRequest = s_songRequest = id;
 			return;
 		}
-		mgr->UpdateSongFlag(id);
+		mgr->UpdateSongFlag(id == GARAGE_RADIO ? 0x1E : id);
 		int song = id;
 		BOOL shuffled = FALSE;
 		int custom = id >= CUSTOM_SONG ? 0 : HostCustomMusicMode();   // 0 for a picked custom song, else the setting
@@ -1099,15 +1099,10 @@ void setMusic(int id, UINT mode) {
 			return;
 		}
 		s_silentRequest = -1;
-		int request = id;
-		if (s_pickedFor >= 0 && !shuffled) {
-			shuffled = TRUE;   // the picked song plays once, then s_pickedFor draws
-			request = s_pickedFor;
-		}
 		s_shuffleSong = shuffled ? song : -1;
-		s_shuffleRequest = shuffled ? request : -1;
-		s_songRequest = request;
-		MusicSays("song %d for request %d%s", song, request, shuffled ? song == id ? ", once" : ", drawn" : "");
+		s_shuffleRequest = shuffled ? id : -1;
+		s_songRequest = id;
+		MusicSays("song %d for request %d%s", song, id, shuffled ? ", drawn" : "");
 		mgr->musicState = 1;
 		if (mgr->currentSongId != -1 && mode > 1) {
 			SwitchMusic(1);
@@ -1127,34 +1122,15 @@ void setMusic(int id, UINT mode) {
 // Plays a song picked on the garage's music page (Menu/GarageMusicPage.cpp). In the online world it plays once, then
 // the radio goes on.
 void setMusicPicked(int id) {
-	s_picked = TRUE;
-	if (!InWorld() && MusicShuffleMode() != 0) s_pickedFor = GARAGE_RADIO;   // the garage radio follows it when the shuffle is on
+	s_picked = id != GARAGE_RADIO;
 	setMusic(id, 0);
 	s_picked = FALSE;
-	s_pickedFor = -1;
 }
 
-// Plays the garage's saved song (0x1E until one is picked).
-//
-// - custom music mixed in: 0x1E means the garage radio (game and custom songs), any other pick plays as picked
-// - custom music only: any game song means the radio
-// - Music Shuffle on: the pick plays once, then the radio follows and plays on through later requests
+// Plays the garage's saved song (0x1E until one is picked), whatever Music Shuffle is. With custom music Only, a game
+// song means the radio.
 void setGarageMusic(int id) {
-	int mode = HostCustomMusicMode();
-	char path[40];
-	if (id >= CUSTOM_SONG && (mode == 0 || !HostCustomMusicPath(id - CUSTOM_SONG, path, sizeof path))) {
-		id = 0x1E;   // the song is missing, use the default
-		if (mode != 0) id = GARAGE_RADIO;
-	} else if (mode != 0 && id < CUSTOM_SONG && (mode == 2 || id == 0x1E)) {
-		id = GARAGE_RADIO;
-	}
-	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
-	if (id != GARAGE_RADIO && !InWorld() && MusicShuffleMode() != 0) {
-		if (mgr != NULL && s_shuffleRequest == GARAGE_RADIO && mgr->currentSongId >= 0 && mgr->currentSongId == s_shuffleSong) return;
-		s_pickedFor = GARAGE_RADIO;
-	}
-	setMusic(id, 0);
-	s_pickedFor = -1;
+	setMusic(id < CUSTOM_SONG && HostCustomMusicMode() == 2 ? GARAGE_RADIO : id, 0);
 }
 
 // Address: 0x00116F50

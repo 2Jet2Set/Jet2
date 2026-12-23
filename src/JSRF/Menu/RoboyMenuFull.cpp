@@ -10,7 +10,7 @@
 extern "C" int HostCustomMusicMode(void);
 extern "C" int HostCustomMusicCount(void);
 extern "C" int HostNetState(void);   // host/online.cpp: 3 in the online world
-static int s_gameSongs = 30;   // number of game songs (0x1E on) at the start of the list, the rest are custom (0x100 on)
+static int s_gameSongs = 30;   // number of game songs (0x1E on) after Shuffle in the list, the rest are custom (0x100 on)
 
 BOOL IsTitleSettingsShortcutActive();
 BOOL ConsumeTitleSettingsOpenInput();
@@ -39,11 +39,11 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	this->FillFlagItems();
 	this->items[13] = (RoboyMenuItem *)operator new(6 * sizeof(RoboyMenuItem));
 	this->FillOptionItems();
-	// The music list has the game's 30 songs, then custom ones (Mixed), or only custom ones (Only). With Only and no
+	// The music list has Shuffle, the game's 30 songs, then custom ones (Mixed), or only custom ones (Only). With Only and no
 	// encoded songs it shows the game's, but picking any plays the radio, which is silent.
 	int customMode = HostCustomMusicMode();
 	s_gameSongs = customMode == 2 && HostCustomMusicCount() > 0 ? 0 : 30;
-	this->count = s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
+	this->count = 1 + s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
 	if (this->count > 400) this->count = 400;
 	this->pages[5].count = this->count;
 	this->items[5] = (RoboyMenuItem *)operator new(this->count * sizeof(RoboyMenuItem));
@@ -353,11 +353,9 @@ void CRoboyMenuFull::FillMusicItems() {
 	UINT i;
 	if (this->items[5] != NULL) {
 		for (i = 0; i < this->count; i++) {
-			this->items[5][i].id = i;
+			this->items[5][i].id = i - 1;
 			this->items[5][i].page = 0;
-			this->items[5][i].enabled = TRUE;
-			this->items[5][i].value = 0;
-			this->items[5][i].value = i < (UINT)s_gameSongs ? i + 0x1E : 0x100 + (i - s_gameSongs);
+			this->items[5][i].value = i == 0 ? GARAGE_RADIO : i <= (UINT)s_gameSongs ? i - 1 + 0x1E : 0x100 + (i - 1 - s_gameSongs);
 			this->items[5][i].enabled = TRUE;
 			if (this->items[5][i].enabled) {
 				this->items[0][4].enabled = TRUE;
