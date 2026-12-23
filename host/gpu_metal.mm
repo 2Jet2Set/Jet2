@@ -1404,12 +1404,12 @@ bool DisplayHdr(SDL_Window * window, float * peak, float * white) {
 	NSScreen * screen = w.screen ?: NSScreen.mainScreen;
 	float over = (float)screen.maximumExtendedDynamicRangeColorComponentValue;
 	if (peak || white) {
-		// Apple's default white, if the screen doesn't report one
-		static float desktop = 100;
+		// external screens don't report theirs: 200, near BT.2408's 203 for HDR
+		static float desktop = 200;
 		static int frame;
 		if (frame++ % 15 == 0) {
 			float nits = CGDisplayIsBuiltin([screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue]) ? PanelNits() : 0;
-			desktop = nits > 1 ? nits / over : 100;
+			desktop = nits > 1 ? nits / over : 200;
 		}
 		if (white) *white = desktop;
 		if (peak) *peak = desktop * over;

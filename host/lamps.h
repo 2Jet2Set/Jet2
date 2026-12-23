@@ -7,7 +7,7 @@ const GlowMap * HostGlowMap(const Glow * glow);   // textures.cpp
 unsigned HostTextureMissions();
 
 struct Lamp {
-	float at[3], colour[3], normal[3];   // colour: light x area
+	float at[3], colour[3], normal[3];   // colour: nits x area
 	float area;
 };
 struct LampSet {   // for one kept draw
@@ -25,7 +25,7 @@ static float s_lampProjection[2], s_lampDepth[2];
 constexpr float LAMP_CELL = 40;         // roughly one lamp per this many units of a sign
 constexpr int LAMPS_DRAWN = 96;
 constexpr UINT LAMP_LINES = 360;        // max height of the light buffer
-constexpr float LAMP_LEAST = 0.012f;    // light below this is cut off
+constexpr float LAMP_LEAST = 0.012f;    // light below this share of white is cut off
 
 static LampSet * LampsMake(const Glow * glow, const float * vertices, UINT width, uint16_t attributes, const std::vector<uint32_t> & indices) {
 	const GlowMap * map = HostGlowMap(glow);
@@ -111,13 +111,13 @@ static const std::vector<LampVertex> & LampQuads() {
 				s.normal[k] = l.normal[0] * m.m[0][k] + l.normal[1] * m.m[1][k] + l.normal[2] * m.m[2][k];
 			}
 			if (s.at[2] > 1 && fabsf(s.at[0] * s_lampProjection[0]) < s.at[2] * 0.95f && fabsf(s.at[1] * s_lampProjection[1]) < s.at[2] * 0.95f) inside = true;
-			float most = std::max({ l.colour[0], l.colour[1], l.colour[2] });
+			float most = std::max({ l.colour[0], l.colour[1], l.colour[2] }) / s_hdrWhite;
 			s.reach = std::min(sqrtf(most / (3.1416f * LAMP_LEAST)), 260.0f);
 			float away = sqrtf(s.at[0] * s.at[0] + s.at[1] * s.at[1] + s.at[2] * s.at[2]);
 			if (s.at[2] < -s.reach || s.reach < 4) continue;
 			s.area = l.area;
 			s.weight = most / (away * away + 10000);
-			for (int k = 0; k < 3; k++) s.colour[k] = l.colour[k];
+			for (int k = 0; k < 3; k++) s.colour[k] = l.colour[k] / s_hdrWhite;
 			seen.push_back(s);
 		}
 		// switched off if it's in view but wasn't drawn

@@ -620,7 +620,7 @@ static void MakeGlowMap(const Glow * glow, const XTextureInfo & info, const uint
 			float top = std::max({ c[0], c[1], c[2] }), low = std::min({ c[0], c[1], c[2] });
 			auto part = [](float v) { return std::clamp(v * 4, 0.0f, 1.0f); };
 			float lit = part(top - glow->bright) * part(top - low - glow->colour) * part(std::min(c[0], c[1]) - c[2] - glow->warm) * (p >> 24) / 255.0f;
-			if (lit > 0) for (int k = 0; k < 3; k++) map.light[my][mx][k] += powf(c[k], 2.2f) * glow->light * lit;
+			if (lit > 0) for (int k = 0; k < 3; k++) map.light[my][mx][k] += powf(c[k], 2.2f) * glow->nits * lit;
 		}
 	for (int i = 0; i < GlowMap::SIDE * GlowMap::SIDE; i++)
 		for (float & c : map.light[i / GlowMap::SIDE][i % GlowMap::SIDE]) c /= std::max(count[i], 1u);

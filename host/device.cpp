@@ -1011,8 +1011,8 @@ static void WindowTitle(double now, double interval) {
 static void NextScene();
 
 // HDR. The game draws 8 bits per colour, so neon is no brighter than a white wall. With jsrf.ini "hdr=1" the targets
-// are 16-bit floats, light textures are drawn as bright as glow.h says, and HdrEndScene adds a glow around them. The
-// game's white is "paperwhite", in nits.
+// are 16-bit floats, light textures are drawn at glow.h's nits, and HdrEndScene adds a glow around them. The game's
+// white is "paperwhite", in nits, and doesn't change the lights.
 //
 // Pixel values stay in the game's gamma (2.2) so its blends look the same. HdrPicture converts them to light, then to
 // HDR10 (BT.2020, PQ) for the window.
@@ -1062,9 +1062,8 @@ static gpu::Texture * s_hdrPicture, * s_hdrView;
 static UINT s_hdrPictureWidth, s_hdrPictureHeight;
 static bool s_hdrPicture10;
 
-// Scene and desktop white, in nits. On a Mac the scene's is at most the desktop's, which follows the screen
-// brightness.
-static float s_hdrWhite = 200, s_hdrDesktop = 100;
+// Scene and desktop white, in nits
+static float s_hdrWhite = 200, s_hdrDesktop = 200;
 
 // Updates the peak and the HDR10 metadata. Runs every frame because a Mac's peak changes with its brightness.
 static void HdrSettle() {
@@ -1073,10 +1072,7 @@ static void HdrSettle() {
 	if (s_hdr10 && gpu::DisplayHdr(g_window, &peak, &s_hdrDesktop)) s_hdrAuto = peak >= 1 && peak < 9900 ? peak : 1000;
 	s_hdrPeak = g_options.hdrPeak > 0 ? (float)g_options.hdrPeak : s_hdrAuto;
 	s_hdrWhite = (float)g_options.paperWhite;
-	if (s_hdr10 && g_gpu->HdrLinear()) {
-		s_hdrPeak = std::min(s_hdrPeak, s_hdrAuto);
-		s_hdrWhite = std::min(s_hdrWhite, s_hdrDesktop);
-	}
+	if (s_hdr10 && g_gpu->HdrLinear()) s_hdrPeak = std::min(s_hdrPeak, s_hdrAuto);
 	static float said;
 	if (s_hdr10 && (s_hdrPeak > said * 1.3f || s_hdrPeak < said / 1.3f)) {
 		said = s_hdrPeak;
@@ -1095,10 +1091,7 @@ static void HdrSettle() {
 }
 
 // In nits: the chosen one, or the scene's
-static float HdrUiWhite() {
-	if (!g_options.hdrUiWhite) return s_hdrWhite;
-	return g_gpu->HdrLinear() ? std::min((float)g_options.hdrUiWhite, s_hdrDesktop) : (float)g_options.hdrUiWhite;
-}
+static float HdrUiWhite() { return g_options.hdrUiWhite ? (float)g_options.hdrUiWhite : s_hdrWhite; }
 
 // Called when the peak or white setting changes
 void HostHdrChanged() {
@@ -1185,7 +1178,7 @@ static float PqOf(float nits) {   // SMPTE ST 2084's inverse EOTF: nits to 0..1
 
 static HdrTone HdrToneFor(float peak) {
 	HdrTone t;
-	t.srcMax = std::min(std::max(GLOW_MOST * s_hdrWhite, peak), 10000.0f);
+	t.srcMax = std::min(std::max(GLOW_MOST, peak), 10000.0f);
 	t.on = t.srcMax > peak;
 	t.srcPq = PqOf(t.srcMax);
 	t.maxLum = PqOf(peak) / t.srcPq;
@@ -3255,6 +3248,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		DWORD bump[4][6];
 		float scales[4][2], blur[4][2];
 		const Glow * glow;
+		double white;   // double: no padding for memcmp
 	} inputs;
 	static bool made;
 	PixelInputs now;
@@ -3279,12 +3273,13 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	memcpy(now.scales, scales, sizeof now.scales);
 	memcpy(now.blur, blur, sizeof now.blur);
 	now.glow = glow;
+	now.white = s_hdrWhite;
 	if (!made || memcmp(&now, &inputs, sizeof now)) {
 		inputs = now;
 		made = true;
 		PixelConstants & pc = s_pixelConstants;
 		if (glow) {
-			pc.glow[0] = powf(glow->light, 1 / 2.2f) - 1;
+			pc.glow[0] = powf(std::max(glow->nits / s_hdrWhite, 1.0f), 1 / 2.2f) - 1;
 			memcpy(pc.glow + 1, &glow->bright, 12);
 		}
 		for (int i = 0; i < 8; i++) {
