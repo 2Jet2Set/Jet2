@@ -99,6 +99,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "sticksens")) g_options.stickSens = std::clamp(value, 10, 400);
 		else if (!strcmp(line, "stickinvert")) g_options.stickInvert = value != 0;
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
+		else if (!strcmp(line, "speednumber")) g_options.speedNumber = value != 0;
 		else if (!strcmp(line, "hudwidth")) g_options.hudWidth = value;
 		else if (!strcmp(line, "hudheight")) g_options.hudHeight = std::clamp(value, HUD_LOW, HUD_HIGH);
 		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
@@ -237,6 +238,10 @@ extern "C" int HostFreeLook(void) {
 extern "C" int HostCutsceneBars(void) {
 	ReadOptions();
 	return g_options.bars;
+}
+extern "C" int HostSpeedNumber(void) {
+	ReadOptions();
+	return g_options.speedNumber;
 }
 extern "C" int HostOriginalBoost(void) {
 	ReadOptions();
@@ -486,6 +491,10 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		g_options.hudHeight = std::clamp(g_options.hudHeight + direction, HUD_LOW, HUD_HIGH);
 		SetIniValue("hudheight", g_options.hudHeight);
 		break;
+	case 28:
+		g_options.speedNumber = !g_options.speedNumber;
+		SetIniValue("speednumber", g_options.speedNumber);
+		break;
 	case 24:
 		g_options.originalBoost = !g_options.originalBoost;
 		SetIniValue("boost", g_options.originalBoost);
@@ -563,6 +572,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 25: snprintf(text, size, g_options.fpsLimit ? "%d FPS" : "Off", g_options.fpsLimit); break;
 	case 26: snprintf(text, size, "%d%%", g_options.hudWidth); break;
 	case 27: snprintf(text, size, "%d%%", g_options.hudHeight); break;
+	case 28: snprintf(text, size, g_options.speedNumber ? "On" : "Off"); break;
 	case 24: snprintf(text, size, g_options.originalBoost ? "Original (Half FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;

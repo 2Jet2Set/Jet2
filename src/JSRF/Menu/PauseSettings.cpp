@@ -32,17 +32,17 @@ void HostLog(const char * format, ...);   // host/log.cpp
 // ROWS of them are shown in s_order, in four groups: controls, sound (from AUDIO), display (from DISPLAY) and
 // graphics (from QUALITY). The display and graphics rows show the game behind them. The HDR rows are hidden while HDR
 // is off (HostGraphicsHidden).
-static const int ITEMS = 34, ROWS = 30, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 23, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
+static const int ITEMS = 35, ROWS = 31, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 24, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
 static const int HDR_PEAK = GRAPHICS + 16, HUD_WIDTH = GRAPHICS + 26, HUD_HEIGHT = GRAPHICS + 27;
 static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
                                     GRAPHICS + 14, 2, 1, 3, GRAPHICS + 15,
-                                    5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, HUD_WIDTH, HUD_HEIGHT, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
+                                    5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, HUD_WIDTH, HUD_HEIGHT, GRAPHICS + 28, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
                                     GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 3, GRAPHICS + 24 };
 static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
 	"Update Rate", "Draw Distance", "Object Draw Distance", "Snow", "Fog", "Anisotropic Filtering",
 	"Anti-aliasing", "Render Scale", "VSync", "HDR", "HDR Brightness", "Freelook", "Camera Mode", "Mouse Sensitivity", "Sound Output", "Custom Music",
 	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y",
-	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height"
+	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height", "Speed Number"
 };
 
 static BOOL Hidden(int row) {

@@ -227,12 +227,13 @@ void CFillBar::DrawListDefault(unsigned phase) {
 
 // Address: 0x00220D68
 BOOL NetDoorsRacing();   // Mission/NetDoors.cpp
+extern "C" int HostSpeedNumber(void);   // host/window.cpp
 // Speed in units per second, right of the bar. Only with one bar on screen, and not in a race.
 void SpeedText() {
 	int bars = s_barsShown;
 	s_barsShown = 0;
 	s_lastBar = NULL;
-	if (bars != 1 || NetDoorsRacing() || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // 0x1167: pause screen
+	if (bars != 1 || !HostSpeedNumber() || NetDoorsRacing() || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // 0x1167: pause screen
 	char text[16];
 	float speed = s_speedShown < 0.0f ? -s_speedShown : s_speedShown;
 	sprintf(text, "%d", (int)(speed * 60.0f + 0.5f));

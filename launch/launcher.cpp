@@ -260,6 +260,7 @@ struct Options {
 	bool boost = false;  // the Xbox's boost picture (Original in PlayerCameraModes.cpp)
 	int fps = 0;         // frame rate limit: 0 none, else FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sound the way the console did it (host/sound.cpp's XboxDsp)
+	bool speedNumber = true;   // the speed in digits beside the gauge
 	bool bars = true;    // the black bars in cutscenes (host/window.cpp's HostCutsceneBars)
 	bool touch = true;   // Android: a touch brings the touch controls back while a gamepad is connected (TouchPad.java)
 	bool cameraRecenter = true;   // freelook gives the camera back to the game once it's left alone (PlayerCameraModes)
@@ -326,6 +327,7 @@ static Options Read(const std::wstring & path = Ini()) {
 		else if (!strcmp(line, "mousesens")) o.mouseSens = value;
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
+		else if (!strcmp(line, "speednumber")) o.speedNumber = value != 0;
 		else if (!strcmp(line, "boost")) o.boost = value != 0;
 		else if (!strcmp(line, "snow")) o.snow = std::clamp(value, 0, 2), snow = true;
 		else if (!strcmp(line, "snowauto")) o.snowAuto = std::clamp(value, 0, 2);
@@ -387,10 +389,10 @@ static bool Write(const Options & o, const std::wstring & path = Ini()) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\nspeednumber=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps, o.speedNumber);
 	// only a choice is kept, so a new default reaches everyone else
 	if (o.snow != o.snowAuto) fprintf(file, "snow=%d\n", o.snow);
 	if (o.snowAuto != Options().snow) fprintf(file, "snowauto=%d\n", o.snowAuto);
@@ -1037,7 +1039,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // volumes in steps of 5%
-	    bars, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
+	    bars, speedNumber, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // Macs have at most 4x MSAA
 #ifdef __APPLE__
@@ -1184,6 +1186,7 @@ static void BuildPages() {
 		{ L"Snow", &s_set.snow, 3, SnowText },
 		{ L"Boost Effect", &s_set.boost, 2, BoostText },
 		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
+		{ L"Speed Number", &s_set.speedNumber, 2, OnOff },
 	};
 	s_pages[PAGE_CONTROLS] = {
 		{ L"Reset Controls", nullptr, 0, nullptr, IT_RESET },
@@ -1717,6 +1720,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Snow", L"Low costs almost nothing. High is deep, with trails." },
 	{ L"Boost Effect", L"Original: half the frame rate, as on the Xbox." },
 	{ L"Cutscene Bars", L"Black bars above and below cutscenes." },
+	{ L"Speed Number", L"Your speed in digits, beside the gauge." },
 	{ L"Reset Controls", L"Reset every key and button to its default." },
 	{ L"Skins", L"Paint your character. Everyone online sees it." },
 	{ L"Custom Characters", L"Character mods, zipped or not. Everyone online sees them." },
@@ -2060,6 +2064,7 @@ static void LoadSettings(const Options & o) {
 	s.fog = !o.noFog;
 	s.camera = !o.freeLook ? 0 : o.cameraRecenter ? 1 : 2;
 	s.bars = o.bars;
+	s.speedNumber = o.speedNumber;
 	s.xboxDsp = o.xboxDsp;
 	s.boost = o.boost;
 	s.snow = o.snow;
@@ -2108,6 +2113,7 @@ static bool Save(Options & o, int & start) {
 	o.freeLook = s.camera != 0;
 	o.cameraRecenter = s.camera != 2;
 	o.bars = s.bars != 0;
+	o.speedNumber = s.speedNumber != 0;
 	o.xboxDsp = s.xboxDsp;
 	o.boost = s.boost != 0;
 	o.snow = s.snow;
