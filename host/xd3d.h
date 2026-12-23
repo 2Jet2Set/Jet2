@@ -149,6 +149,7 @@ constexpr int PIXEL_KEY_SIZE = 128;
 constexpr int PIXEL_KEY_SNOW = 46;       // snow flags (snow.h), or 0
 constexpr int PIXEL_KEY_GLOW = 47;       // 1 + the stage whose texture gives off light (glow.h), or 0
 constexpr int PIXEL_OPAQUE = 0x400;   // per stage: a texture without alpha whose host texture has it (shaders.cpp)
+constexpr int PIXEL_BLUR = 0x800;     // per stage: blurred by textureScale.zw
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
 
 constexpr uint32_t FIXED_TRANSFORMED = 1, FIXED_LIGHTING = 2, FIXED_NORMALIZE = 4, FIXED_COLORVERTEX = 8,

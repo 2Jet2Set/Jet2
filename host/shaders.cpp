@@ -22,8 +22,8 @@ std::string ShaderCommonSource() {
 	return R"(
 struct V2P {
 	float4 pos : SV_Position;
-	float4 d0 : COLOR0;
-	float4 d1 : COLOR1;
+	min16float4 d0 : COLOR0;   // half precision is cheaper on phones
+	min16float4 d1 : COLOR1;
 	float4 t0 : TEXCOORD0;
 	float4 t1 : TEXCOORD1;
 	float4 t2 : TEXCOORD2;
@@ -463,8 +463,9 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 // The key: [0] 1 for register combiners, 0 for texture stages; [1] alpha test (0 off, else compare function 1..8);
 // [2] fog mode (0 off, 1 factor from the vertex, 2 exp, 3 exp2, 4 linear); [3] specular enable; [4..7] per stage:
 // texture dimension (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected, bit 10 (PIXEL_OPAQUE) no alpha, read
-// as 1. Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG, then 8 x (rgb in, rgb out,
-// alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [46] PIXEL_KEY_SNOW, [47] PIXEL_KEY_GLOW.
+// as 1, bit 11 (PIXEL_BLUR) blurred. Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG,
+// then 8 x (rgb in, rgb out, alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [46]
+// PIXEL_KEY_SNOW, [47] PIXEL_KEY_GLOW.
 // Texture stages: from [8], 4 x (colour op, arg0, arg1, arg2, alpha op, arg0, arg1, arg2, result).
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions) {
 	memset(key, 0, PIXEL_KEY_SIZE * sizeof *key);
@@ -520,7 +521,7 @@ cbuffer PSC : register(b1) {
 	float4 fogColor;
 	float4 textureFactor;
 	float4 alphaReference;  // reference, fog start, fog end, fog density
-	float4 textureScale[4];  // xy: coordinate scale, zw: blur step or 0
+	float4 textureScale[4];  // xy: coordinate scale, zw: blur step
 	float4 bumpMatrix[4];
 	float4 bumpLuminance[4];
 };
@@ -797,14 +798,14 @@ std::string PixelSource(const uint32_t * key, size_t) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
 		Add(s, "%s texture%d : register(t%d);\n", type, i, i);
-		// 2D fetch. With a step in textureScale.zw it blurs (the boost's ghost): the centre and two rings of eight
-		// bilinear taps, 1.5 and 3 texels out, tent weighted
-		if (dimension != 3 && dimension != 6)
+		if (dimension != 3 && dimension != 6 && !(key[4 + i] & PIXEL_BLUR))
+			Add(s, "float4 Fetch%d(float2 uv) { return texture%d.Sample(sampler%d, uv); }\n", i, i, i);
+		// PIXEL_BLUR (the boost's ghost): the centre and two rings of eight bilinear taps, 1.5 and 3 texels out, tent
+		// weighted
+		else if (dimension != 3 && dimension != 6)
 			Add(s, "float4 Fetch%d(float2 uv) {\n"
 			       "\tfloat2 step = textureScale[%d].zw;\n"
-			       "\tfloat4 sum = texture%d.Sample(sampler%d, uv);\n"
-			       "\tif (step.x == 0) return sum;\n"
-			       "\tsum *= 4;\n"
+			       "\tfloat4 sum = texture%d.Sample(sampler%d, uv) * 4;\n"
 			       "\t[unroll] for (int k = 0; k < 8; k++) {\n"
 			       "\t\tfloat a = k * 0.785398, b = a + 0.392699;\n"
 			       "\t\tsum += texture%d.SampleLevel(sampler%d, uv + float2(cos(a), sin(a)) * step * 1.5, 0) * 2;\n"

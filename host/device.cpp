@@ -3061,6 +3061,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 					if (s_sceneTargets.count(t->Data) && !(g_options.originalBoost && info.width * 2 <= s_guestWidth)) {
 						smooth[i] = true;
 						if (info.width * 2 <= s_guestWidth) {
+							dimensions[i] |= PIXEL_BLUR;
 							blur[i][0] = 1.0f / target->hostWidth;
 							blur[i][1] = 1.0f / target->hostHeight;
 						}
