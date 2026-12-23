@@ -1,5 +1,4 @@
-/* The Pentium III's rcpss and rsqrtss, as tables, since AMD's differ in the low bits. Written by
-tools/piii_tables.py. */
+/* The Pentium III's rcpss and rsqrtss, as tables, since AMD's differ in the low bits. */
 #ifndef PIII_H
 #define PIII_H
 

@@ -199,7 +199,7 @@ EDITS = {
          '\t\t\tregions->visible[seen >> 5] |= 1 << (seen & 0x1F);\n'
          '\t\t}\n'
          '}\n'
-         '// Regions in sight from r but missing from its list (tools/seen.cpp)\n'
+         '// Regions in sight from r but missing from its list\n'
          'static const struct { unsigned char regions; unsigned short listed; unsigned char from, seen; } s_seen[] = {\n'
          '#include "SeenRegions.inc"\n'
          '};\n'

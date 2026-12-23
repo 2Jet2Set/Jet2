@@ -1,4 +1,4 @@
-// The head's filters for the headphone output (host/spatial.cpp): made by tools/hrtf.py, which says from what and how.
+// The head's filters for the headphone output (host/spatial.cpp).
 // A filter for each ear of a source at each of ELEVATIONS elevations (from ELEVATION_FIRST degrees, below, up to
 // straight above, every ELEVATION_STEP) and AZIMUTHS azimuths (from straight ahead round the right side to straight
 // behind, every AZIMUTH_STEP degrees): the ear on the source's side, then the far one, TAPS samples at 48 kHz, each

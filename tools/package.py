@@ -71,7 +71,7 @@ def windows(hd):
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(folder.rglob('*')):
             z.write(f, f.relative_to(folder))
-    # keep the link map next to the release so tools/symbolize.py can read its crash logs
+    # keep the link map next to the release so its crash logs can be read
     shutil.copy2(PORT / 'build/wide/host-x86_64-w64-windows-gnu/jsrf.map', DIST / f'{name}.map')
     return out
 

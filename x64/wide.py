@@ -1,5 +1,5 @@
 """Turns pointers the game keeps in 32-bit integers into real pointers. Each (old, new) must match exactly once after
-x64/edits.py and x64/ptr32_fixes.py. Files in src/ are changed directly. tools/widecheck.py counts what is left.
+x64/edits.py and x64/ptr32_fixes.py. Files in src/ are changed directly.
 """
 
 WIDE = {
@@ -2715,7 +2715,7 @@ WIDE = {
         ('		DWORD value = g_lpActMan->GetGlobal((eGLOBAL)g);',
          '		DWORD value = g_lpActMan->GetGlobalPointer((eGLOBAL)g) ? 1 : g_lpActMan->GetGlobal((eGLOBAL)g);'),
     ],
-    # CRI keeps pointers in integers (tools/widecheck.py CRI/)
+    # CRI keeps pointers in integers
     'CRI/adx_baif.c': [
         ('data = (Uint8 *)ofst + (Uint32)p;', 'data = p + ofst;'),
     ],

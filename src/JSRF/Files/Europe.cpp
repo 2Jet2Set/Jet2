@@ -3,7 +3,7 @@
 Jet2 is the USA game, whose text tables have a row for each of five languages, but the French, German and Spanish
 rows are English or placeholders. The European executable has them translated, plus an Italian row. With a European
 disc, the chosen language's rows are read from its D:\default.xbe and put in the game's tables. EuropeTables.inc
-(tools/europe.py) has their addresses for each known executable, identified by link time. With any other disc the
+has their addresses for each known executable, identified by link time. With any other disc the
 tables stay as they are.
 
 Italian is played as Spanish (HostLanguage, host/window.cpp), so its row replaces the Spanish one.

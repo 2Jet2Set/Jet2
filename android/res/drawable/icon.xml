@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- made by tools/icon.py -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#000033" android:pathData="M0.00,0.00 108.00,0.00 108.00,108.00 0.00,108.00z" />
     <path android:fillColor="#FF66CC" android:pathData="M0.00,69.09 108.00,69.09 108.00,76.65 0.00,76.65z" />

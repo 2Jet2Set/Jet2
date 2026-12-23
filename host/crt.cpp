@@ -54,7 +54,7 @@ static void * GuardAlloc(size_t bytes) {
 
 // Overrun detection. Every block of the game's heap ends with TAIL. It's checked when the block is freed, and for all
 // blocks in crash and F12 reports (Recorder in host/log.cpp). The log gives the block's size and its maker as a
-// program offset (see tools/symbolize.py).
+// program offset.
 #define CALLER __builtin_return_address(0)
 static void Lock(volatile long * lock) { while (__sync_lock_test_and_set(lock, 1)) {} }
 static void Unlock(volatile long * lock) { __sync_lock_release(lock); }

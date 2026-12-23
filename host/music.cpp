@@ -20,7 +20,7 @@ struct Song {
 std::vector<Song> s_songs;
 bool s_started;
 
-// JSRF_TEST_MUSIC="COUNT,SECONDS" (tools/flows/music-*.flow) replaces mods/music with COUNT tones of that length,
+// JSRF_TEST_MUSIC="COUNT,SECONDS" replaces mods/music with COUNT tones of that length,
 // written to test-music in the working folder
 bool TestSongs() {
 	const char * test = getenv("JSRF_TEST_MUSIC");

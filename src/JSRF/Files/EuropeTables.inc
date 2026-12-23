@@ -1,4 +1,4 @@
-// Written by tools/europe.py for Europe.cpp: the address of each text table in the known European executables, in the
+// For Europe.cpp: the address of each text table in the known European executables, in the
 // order of EUROPE_BUILD's link times. The numbers before the addresses are the texts per row, the texts per language
 // and those before the first language, or the bytes per label.
 EUROPE_BUILD(0x3c5f7326)

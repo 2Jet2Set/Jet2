@@ -1,4 +1,4 @@
-// Made by tools/seen.cpp: regions in sight that the disc's lists leave out. The stage (its regions and the lengths of
+// Regions in sight that the disc's lists leave out. The stage (its regions and the lengths of
 // their lists together), the region the camera is in, the region seen
 // Stg00
 // Stg10

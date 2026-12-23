@@ -5,7 +5,7 @@
 - jsrf.ini "objectdistance": scales the distances where stage objects, walkers, enemies, pickups, effects,
   particles and tag marks fade or disappear. DrawScale, the setting over 500, up to 20.
 
-They don't change which regions of a stage are drawn (JSRF/Files/StageBin.cpp, tools/seen.cpp) or the fog
+They don't change which regions of a stage are drawn (JSRF/Files/StageBin.cpp) or the fog
 (host/device.cpp). */
 #pragma once
 
