@@ -963,7 +963,7 @@ public:
 			msl.resize(fread(msl.data(), 1, msl.size(), f));
 			fclose(f);
 		}
-		if (msl.empty()) {
+		if (msl.size() < 3 || msl.compare(msl.size() - 3, 3, "}\n\n") || msl.find('\0') != std::string::npos) {
 			std::vector<uint32_t> words = dxc::Spirv(stage, source, false);
 			if (words.empty()) return nullptr;
 			msl = Msl(stage, words);

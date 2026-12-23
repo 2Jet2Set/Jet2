@@ -1507,6 +1507,14 @@ public:
 		       INVALID_FILE_ATTRIBUTES;
 	}
 
+	// Drivers hang or crash on a damaged cache file
+	static bool Whole(const std::vector<uint32_t> & code) {
+		if (code.size() < 5 || code[0] != 0x07230203 || code.back() != 0x00010038) return false;  // OpFunctionEnd
+		size_t at = 5;
+		while (at < code.size() && code[at] >> 16) at += code[at] >> 16;
+		return at == code.size();
+	}
+
 	Shader * CreateShader(Stage stage, const std::string & source, uint16_t attributes) override {
 		std::wstring cached = ShaderCachePath(source, stage == STAGE_VERTEX ? "spirv_vs" : "spirv_ps", 1);
 		std::vector<uint32_t> code;
@@ -1515,7 +1523,7 @@ public:
 			long bytes = ftell(f);
 			fseek(f, 0, SEEK_SET);
 			if (bytes > 0 && bytes % 4 == 0) code.resize(bytes / 4);
-			if (fread(code.data(), 4, code.size(), f) != code.size()) code.clear();
+			if (fread(code.data(), 4, code.size(), f) != code.size() || !Whole(code)) code.clear();
 			fclose(f);
 		}
 		if (code.empty()) {
