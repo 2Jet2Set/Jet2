@@ -1253,10 +1253,11 @@ int NetDoorsExit(UINT missionId, int * place) {
 	}
 	// /go, and an admin's goto: as through a door. (Not from a track, nor out of an event: what was asked for there
 	// is dropped)
-	int asked = NetRaceTeleport(mission, place);
+	int at, asked = NetRaceTeleport(mission, &at);
 	if (asked >= 0 && goes < 0 && !HostNetTagHolds() && !HostNetTrack((int)mission)) {
 		HostLog("doors: sent to 9,%d", asked);
 		goes = asked;
+		*place = at;
 	}
 	return goes < 0 ? -1 : (int)(CHAPTER * 100) + goes;
 }
