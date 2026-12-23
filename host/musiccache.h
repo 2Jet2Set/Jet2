@@ -311,7 +311,8 @@ struct SongFile {
 };
 
 // In order, each with its cache file's path. listed is false if the folder couldn't be read completely.
-std::vector<SongFile> List(const fs::path & folder, bool * listed) {
+std::vector<SongFile> List(fs::path folder, bool * listed) {
+	folder.make_preferred();   // the names hash the path, and on Windows / and \ would differ
 	std::vector<SongFile> songs;
 	std::error_code ec;
 	*listed = false;
