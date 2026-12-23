@@ -658,8 +658,8 @@ bool Fetch(int size, uint64_t hash, double now, int & budget, int & fetching, si
 	if (p) {
 		if (now - p->looked > 2) p->heard = now;
 		p->looked = now;
-		if (now - p->heard > 10) {   // no answer: let the others go first for a while
-			if (now - p->heard > 40) p->heard = now;
+		if (now - p->heard > 3) {   // no answer: let the others go first for a while
+			if (now - p->heard > 10) p->heard = now;
 			return true;
 		}
 	}
