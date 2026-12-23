@@ -706,7 +706,7 @@ UINT GetVoiceLine1State() {
 // Status: matching
 void StopEffectStream() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
-	if (mgr != NULL) {
+	if (mgr != NULL && (mgr->effectId != -1 || mgr->effectState != 0)) {   // (asked every frame: the stop locks the sound's threads out)
 		mgr->effectState = 0;
 		mgr->Stop(ADXTYPE_EFFECT);
 		mgr->effectId = -1;
