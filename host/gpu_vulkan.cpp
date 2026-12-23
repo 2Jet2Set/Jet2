@@ -2115,7 +2115,9 @@ public:
 	}
 
 	bool SetHdr(bool on) override {
-		bool want = on && colourSpaces && DisplayHdr(window, nullptr, nullptr);
+		// in SteamOS's Game Mode SDL never reports HDR, but the surface lists HDR10 only while it is on
+		static const bool gamescope = getenv("GAMESCOPE_WAYLAND_DISPLAY");
+		bool want = on && colourSpaces && (gamescope || DisplayHdr(window, nullptr, nullptr));
 		if (want != hdrWanted) {
 			hdrWanted = want;
 			Resize(outputWidth, outputHeight);
