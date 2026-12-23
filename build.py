@@ -796,8 +796,9 @@ def link(target, objs):
 
 def windows_link(clang):
     """The link of a program for Windows, with no console and everything but SDL3 and Windows' own DLLs in it. host/posix's
-    kernel has functions of kernel32's names, and those are the ones linked: the libraries call Windows' by __imp_."""
-    return [*clang, '-fuse-ld=lld', '-static', '-mwindows', '-rtlib=compiler-rt', '-unwindlib=libunwind', f'-resource-dir={SYSROOTS[WINDOWS] / "clang"}', '-Wl,--high-entropy-va', '-Wl,--allow-multiple-definition']
+    kernel has functions of kernel32's names, and those are the ones linked: the libraries call Windows' by __imp_.
+    No symbols are left in it: the map has them (tools/package.py)."""
+    return [*clang, '-fuse-ld=lld', '-static', '-Wl,-s', '-mwindows', '-rtlib=compiler-rt', '-unwindlib=libunwind', f'-resource-dir={SYSROOTS[WINDOWS] / "clang"}', '-Wl,--high-entropy-va', '-Wl,--allow-multiple-definition']
 
 
 WINDOWS_LIBS = [f'-L{sdl3.WINDOWS}', '-Wl,-Bdynamic', '-lSDL3', '-Wl,-Bstatic', '-lws2_32', '-lbcrypt', '-lole32', '-lwinmm', '-lavrt', '-lntdll', '-luuid', '-lwinpthread']
