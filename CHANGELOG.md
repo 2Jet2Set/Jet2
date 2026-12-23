@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.9.27 (2026-12-23)
+
+- **New settings:** Frame Rate Limit, Boost Effect (Smooth or Original) and Invert Stick Y.
+- **Quit to Desktop** on the pause screen and the title.
+- **PlayStation controllers:** the menus and the tutorial show their buttons.
+- **Launcher:** keys and buttons can be unbound.
+- **Linux:** there is an AppImage too.
+- **Mac:** HDR works.
+- **Races:** cans come back in half a second, and the speed number is hidden.
+- **Fixed:** braking makes smoke again.
+- **Fixed:** some accented letters were missing with European discs.
+- **Fixed:** the Mac game crashed at start in French, German, Spanish and Italian.
+- **Fixed:** Start In did nothing without the launcher.
+- **Fixed:** a damaged shader file froze or crashed the game.
+- 0.9.26 players can still play with you.
+
 ## v0.9.26 (2026-12-22)
 
 - **Fixed:** a device you just linked could start online with an empty character. It now starts as the one with the most cash.
