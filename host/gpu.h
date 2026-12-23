@@ -26,6 +26,8 @@ struct TextureDesc {
 	Format format = FORMAT_BGRA8;
 	Kind kind = KIND_2D;
 	bool target = false;         // drawn to: a colour target (BGRA8, FLOAT16, HDR10) or a depth buffer (DEPTH)
+	bool readDepth = false;   // a depth buffer that shaders read: slower to draw with on some GPUs (Intel's)
+	bool shown = false;       // a target drawn whole for each EndFrame, and drawn nowhere else: it may go to the window at once
 	bool generateMips = false;   // a full chain of levels, made from the first (levels is ignored)
 	UINT samples = 1;            // of a target: multisampled when more (Samples() tells what the card can do); what
 	                             // samples it or copies it gets the samples' average
@@ -85,6 +87,9 @@ struct Draw {
 	UINT stride, vertexCount;
 	const uint32_t * indices;
 	UINT indexCount;
+	bool whole;                       // it covers all of colour, whose old picture is not needed
+	uint8_t spent = 0;                // what is not needed after it: 1 the samples of what it reads, 2 their depths too
+	bool kept = false;                    // constants at the address of the last draw's are the same constants (gpu_thread.cpp)
 };
 
 enum Stage { STAGE_VERTEX, STAGE_PIXEL };
@@ -120,6 +125,8 @@ public:
 	// colours), or as before. True when they are HDR10 now: EndFrame's picture is then a FORMAT_HDR10 one. False
 	// where the display (DisplayHdr) or the card has no HDR.
 	virtual bool SetHdr(bool on) { return false; }
+	// HDR's picture is light with the desktop's white as 1, in place of the PQ curve: a Mac's
+	virtual bool HdrLinear() { return false; }
 	// The mastering information sent with HDR10 pictures, which the display's own tone mapping reads: the brightest
 	// the picture goes (also the brightest of any one scene), and the average of a frame at its brightest, in nits. The
 	// colours are BT.2020's, the darkest 0.0001 nits. Kept and sent again whenever the window's buffers are made
@@ -129,15 +136,18 @@ public:
 	// middle of the window's (black around it), sent to the GPU; Present then shows it.
 	virtual void EndFrame(Texture * back, UINT width, UINT height) = 0;
 	virtual void Present() = 0;
+	virtual float GpuTime() { return 0; }   // of the last frame known, in ms; 0 where it cannot be told
 	virtual void SetVSync(bool on) = 0;   // Present waits for the display's refresh
 	virtual void Resize(UINT width, UINT height) = 0;   // of the window's buffers
 };
 
 Device * CreateVulkan(SDL_Window * window, UINT width, UINT height);   // null when Vulkan 1.1 or the HLSL compiler is missing
 Device * CreateMetal(SDL_Window * window, UINT width, UINT height);    // macOS: Metal 4 (gpu_metal.mm); null without it
+Device * CreateThreaded(Device * device);   // device, drawn to by a thread of its own (gpu_thread.cpp)
 
-// Whether the display the window is on shows HDR now (Windows' "Use HDR" is on), and the brightest it shows, in nits.
-bool DisplayHdr(SDL_Window * window, float * peak);
+// Whether the display the window is on shows HDR now (Windows' "Use HDR" is on), the brightest it shows and the desktop's
+// white, in nits. A Mac's peak is of this moment: it moves with the screen's brightness, and rises once HDR is on screen.
+bool DisplayHdr(SDL_Window * window, float * peak, float * white);
 // The pixels of a FORMAT_FLOAT16 picture (rows of rowPitch bytes) as BGRA, for Read.
 void FloatToBgra(const void * data, UINT rowPitch, UINT width, UINT height, std::vector<uint8_t> & pixels);
 

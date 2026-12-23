@@ -37,7 +37,7 @@ extern "C" HANDLE __stdcall HostCreateThread(SECURITY_ATTRIBUTES * security, SIZ
 		DWORD count = SuspendThread(thread);
 		ResumeThread(thread);
 		if (count >= 1) break;
-		Sleep(0);
+		Sleep(1);   // (0: it could be stopped again each time before it got there)
 	}
 	return thread;
 }

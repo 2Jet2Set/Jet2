@@ -677,7 +677,7 @@ def link(target, objs):
                 f'-L{sdl3.MACOS}', '-Wl,-rpath,@executable_path']
         spirv = fetch.spirv_cross() / 'lib'
         libs = ['-lSDL3', '-lm', *[str(spirv / f'libspirv-cross-{p}.a') for p in ('c', 'msl', 'hlsl', 'cpp', 'reflect', 'glsl', 'util', 'core')],
-                *[a for f in ('Metal', 'QuartzCore', 'CoreGraphics', 'Foundation') for a in ('-framework', f)]]
+                *[a for f in ('Metal', 'QuartzCore', 'CoreGraphics', 'AppKit', 'IOKit', 'Foundation') for a in ('-framework', f)]]
         inputs = [*hosts, str(out / 'real.o'), commons, *objs]
         defsym = lambda name, to: f'-Wl,-alias,{to},{name}'
     elif target == ANDROID:

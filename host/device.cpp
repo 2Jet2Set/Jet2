@@ -3,6 +3,7 @@
 #include <chrono>
 #include "net.h"
 #include "xd3d.h"
+#include "glow.h"
 #include "video.h"
 #include <malloc.h>
 #include <math.h>
@@ -21,6 +22,7 @@
 #include <vector>
 #include "gpu.h"
 #include "host.h"
+#include "snow.h"
 #include "png.h"
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
 
@@ -44,8 +46,8 @@ static void AlignedFree(void * p) {
 // The stage's sky and skyline are being drawn (JSRF/Files/StageBin.cpp, DrawStatic): shells round the camera, 3700 to 5000
 // units away, drawn before anything else. With the draw distance past the original's they leave no depth, or they would
 // hide all of the stage that is farther than they are.
-static bool s_backdrop;
-extern "C" void HostBackdrop(int on) { s_backdrop = on && g_options.drawDistance > 5000; }
+static bool s_backdrop, s_sky;
+extern "C" void HostBackdrop(int on) { s_sky = on; s_backdrop = on && g_options.drawDistance > 5000; }
 static bool s_menu;   // the HUD of play is not up (HostPlaying), as of the last frame: the 2D stays 4:3
 static bool s_stage;  // a stage is up, a menu over it or not (HostStageUp), as of the last frame
 bool HostStageUp();   // host/start.cpp
@@ -86,6 +88,7 @@ static XHostResource * s_backSurface, * s_frontSurface, * s_depthSurface;
 static XPixelContainer * s_renderTarget, * s_depthStencil;
 static XViewport s_viewport = { 0, 0, 640, 480, 0, 1 };
 static XMatrix s_transforms[TS_MAX];
+static unsigned s_transformed = 1;   // moves on when one of them changes
 static XPixelContainer * s_textures[4];
 static struct { XResource * buffer; UINT stride; } s_streams[16];
 static UINT s_baseVertex;
@@ -172,7 +175,6 @@ static std::unordered_map<size_t, bool> s_sceneTargets;
 // HDR (see HdrPicture): the colour targets are floats, which hold what is brighter than white, and the window's
 // buffers HDR10 where the display shows it
 static bool s_hdr, s_hdr10;
-bool g_hostHdr;   // s_hdr, for the pixel shaders (shaders.cpp, MakePixelKey)
 
 static void HostSizeOf(UINT width, UINT height, UINT & hostWidth, UINT & hostHeight, bool & screenSized, bool scene = false) {
 	// whatever is as large as the screen is rendered at the window's resolution
@@ -225,9 +227,9 @@ static Target * ColourTarget(const XPixelContainer * surface) {
 	return t;
 }
 
-// A depth buffer as large as the colour target it is used with, with as many samples.
-static Target * DepthTarget(const XPixelContainer * surface, UINT hostWidth, UINT hostHeight, UINT samples) {
-	auto key = std::make_pair(surface->Data, (unsigned long long)samples << 32 | hostWidth << 16 | hostHeight);
+// A depth buffer (of the game's surface at `data`, or 0 for the overlay's: HdrEndScene) as large as the colour target it is used with, with as many samples.
+static Target * DepthTarget(size_t data, UINT hostWidth, UINT hostHeight, UINT samples) {
+	auto key = std::make_pair(data, (unsigned long long)s_hdr << 48 | (unsigned long long)samples << 32 | hostWidth << 16 | hostHeight);
 	auto it = s_depthTargets.find(key);
 	if (it != s_depthTargets.end()) return it->second;
 	Target * t = new Target;
@@ -235,6 +237,7 @@ static Target * DepthTarget(const XPixelContainer * surface, UINT hostWidth, UIN
 	desc.width = hostWidth;
 	desc.height = hostHeight;
 	desc.format = gpu::FORMAT_DEPTH;
+	desc.readDepth = s_hdr;
 	desc.target = true;
 	desc.samples = samples;
 	t->texture = g_gpu->CreateTexture(desc, nullptr);
@@ -250,6 +253,7 @@ struct Bound {
 };
 
 // The targets of the draws now: found once, and again when the game's surfaces or the targets change.
+static gpu::Texture * s_sceneDepth, * s_overlayDepth;   // the scene's (HdrEndScene); and that of what is over it, from its end to the frame's
 static Bound CurrentTargets() {
 	static Bound bound;
 	static struct { const XPixelContainer * colour, * depth; size_t colourData; DWORD colourFormat, colourSize; size_t depthData; unsigned epoch; } of;
@@ -259,7 +263,8 @@ static Bound CurrentTargets() {
 		return bound;
 	bound = {};
 	bound.colour = ColourTarget(c);
-	if (d) bound.depth = DepthTarget(d, bound.colour->hostWidth, bound.colour->hostHeight, bound.colour->samples)->texture;
+	if (d) bound.depth = DepthTarget(d->Data, bound.colour->hostWidth, bound.colour->hostHeight, bound.colour->samples)->texture;
+	if (s_overlayDepth && bound.depth == s_sceneDepth) bound.depth = s_overlayDepth;
 	of = { c, d, c->Data, c->Format, c->Size, d ? d->Data : 0, s_targetEpoch };
 	return bound;
 }
@@ -520,7 +525,7 @@ double g_spent[SPENT_KINDS];
 unsigned g_spentCount[SPENT_KINDS];
 // what the frames since the last fps line drew: draws, their vertices and indices, and the draws whose geometry came
 // from the cache (see the geometry cache)
-static struct { unsigned long long draws, vertices, indices, cached; } s_stats;
+static struct { unsigned long long draws, vertices, indices, cached, culled; } s_stats;
 // JSRF_SLOW=ms: a line in the log for every frame whose work took longer, with what it did: its draws, those from
 // kept geometry, the geometry newly kept, and the time in the draws themselves and in looking at what may be kept
 static const double s_slow = getenv("JSRF_SLOW") ? atof(getenv("JSRF_SLOW")) / 1000 : 0;
@@ -1022,16 +1027,14 @@ static void WindowTitle(double now, double interval) {
 static void NextScene();
 
 // ---- HDR ------------------------------------------------------------------------------------------------------------
-// The game draws 8 bits a colour, and whatever is brighter than white is white: a light added over a bright wall, the
-// sparks of a grind over the sky. With HDR (jsrf.ini "hdr=1", Modern only) its targets are 16-bit floats instead, where
-// light added to light goes on past white (and the shaders leave their added highlights unclamped, shaders.cpp), and
-// the picture is shown through an HDR display's range: the game's white at the brightness chosen ("paperwhite", in
-// nits), what is brighter above it, eased into the display's peak. Nothing below white changes.
+// The game draws 8 bits a colour, so its neon is as bright as a white wall. With HDR (jsrf.ini "hdr=1") its targets are
+// 16-bit floats, the textures that are lights are drawn as bright as glow.h says, and HdrEndScene puts the glow of a
+// lens about them. The game's white is at the brightness chosen ("paperwhite", in nits). Nothing else changes.
 //
 // The picture's values are the game's own (gamma 2.2: its blends are done on them as they were). HdrPicture turns them
 // into light, white at the paper white, and into HDR10 (BT.2020's colours, the PQ curve) for the window's buffers.
 // JSRF_HDR=1 has the float targets on a display without HDR, shown clamped to white as before (a test of them).
-// JSRF_HDRVIEW=1: the screenshots show what is brighter than white, by how much (green to red), over the picture in
+// JSRF_HDRVIEW=2: the screenshots have white at half and the lamps above it. JSRF_HDRVIEW=1: they show what is brighter than white, by how much (green to red), over the picture in
 // grey; what is below black is purple.
 //
 // The peak (jsrf.ini "hdrpeak", the pause screen's HDR Peak) is the brightest the display shows, in nits: 0 takes what
@@ -1046,7 +1049,7 @@ static void NextScene();
 // the lowest at which they look the same.
 //
 // HDR10's static metadata (Device::SetHdrMetadata) tells the display what the picture's brightest light is, for the
-// tone mapping it does itself when its own settings leave that on. It follows the peak, the white and the highlights.
+// tone mapping it does itself when its own settings leave that on. It follows the peak and the white.
 static float s_hdrPeak = 1000;   // the brightest the display shows, nits: the peak chosen, or the display's
 static float s_hdrAuto = 1000;   // what the display says it shows
 static int s_hdrShowing = -1;    // the pause settings' selected item this frame (HostGraphicsShowing), or -1
@@ -1080,31 +1083,46 @@ static gpu::Texture * s_hdrPicture, * s_hdrView;
 static UINT s_hdrPictureWidth, s_hdrPictureHeight;
 static bool s_hdrPicture10;
 
-// The HUD's and the menus' white, in nits: the chosen one, or the scene's
-static float HdrUiWhite() {
-	return (float)(g_options.hdrUiWhite ? g_options.hdrUiWhite : g_options.paperWhite);
-}
+// The scene's white and the desktop's, in nits. On a Mac the scene's is no brighter than the desktop's, which is where the
+// screen's brightness is set.
+static float s_hdrWhite = 200, s_hdrDesktop = 100;
 
-// The peak from the settings, and HDR10's metadata with it when that changed (one line in the log). With HDR off nothing is
-// sent, and the next time it is on the metadata is told again.
+// The peak from the display and the settings, and HDR10's metadata with it when that changed: every frame, as a Mac's
+// peak changes with its brightness.
 static void HdrSettle() {
+	float peak = 0;
+	// (Linux gives PQ's own 10000 for a display that does not say)
+	if (s_hdr10 && gpu::DisplayHdr(g_window, &peak, &s_hdrDesktop)) s_hdrAuto = peak >= 1 && peak < 9900 ? peak : 1000;
 	s_hdrPeak = g_options.hdrPeak > 0 ? (float)g_options.hdrPeak : s_hdrAuto;
+	s_hdrWhite = (float)g_options.paperWhite;
+	if (s_hdr10 && g_gpu->HdrLinear()) {
+		s_hdrPeak = std::min(s_hdrPeak, s_hdrAuto);
+		s_hdrWhite = std::min(s_hdrWhite, s_hdrDesktop);
+	}
+	static float said;
+	if (s_hdr10 && (s_hdrPeak > said * 1.3f || s_hdrPeak < said / 1.3f)) {
+		said = s_hdrPeak;
+		HostLog("hdr: the peak is now %.0f nits, the scene's white %.0f, the desktop's %.0f", s_hdrPeak, s_hdrWhite, s_hdrDesktop);
+	}
 	static float sentPeak, sentAverage;
 	if (!s_hdr10) {
 		sentPeak = sentAverage = 0;
 		return;
 	}
-	float average = std::min(s_hdrPeak, (float)g_options.paperWhite);
-	// the brightest of the picture: the highlights' peak, or without them the brighter of the two whites
-	float brightest = g_options.hdrHighlights ? s_hdrPeak : std::max((float)g_options.paperWhite, HdrUiWhite());
-	if (sentPeak == brightest && sentAverage == average) return;
-	sentPeak = brightest;
+	float average = std::min(s_hdrPeak, s_hdrWhite);
+	if (sentPeak == s_hdrPeak && sentAverage == average) return;
+	sentPeak = s_hdrPeak;
 	sentAverage = average;
-	g_gpu->SetHdrMetadata(brightest, average);
-	HostLog("hdr: metadata, mastering peak %.0f nits, content light level %.0f nits, frame average %.0f nits", brightest, brightest, average);
+	g_gpu->SetHdrMetadata(s_hdrPeak, average);
 }
 
-// The peak, the white or the highlights changed in the settings: takes effect at once.
+// The HUD's and the menus' white, in nits: the chosen one, or the scene's
+static float HdrUiWhite() {
+	if (!g_options.hdrUiWhite) return s_hdrWhite;
+	return g_gpu->HdrLinear() ? std::min((float)g_options.hdrUiWhite, s_hdrDesktop) : (float)g_options.hdrUiWhite;
+}
+
+// The peak or the white changed in the settings: takes effect at once.
 void HostHdrChanged() {
 	if (g_gpu) HdrSettle();
 }
@@ -1116,17 +1134,11 @@ static void UpdateHdr() {
 	bool was = s_hdr;
 	s_hdr10 = g_gpu->SetHdr(wanted);
 	s_hdr = s_hdr10 || forced;
-	g_hostHdr = s_hdr && g_options.hdrHighlights;   // (without the highlights the shaders' light ends at white, as with HDR off)
-	if (s_hdr10) {
-		float peak = 0;
-		gpu::DisplayHdr(g_window, &peak);
-		s_hdrAuto = peak >= 100 ? peak : 1000;
-	}
 	HdrSettle();
 	static int said = -1;
 	if (said != (int)s_hdr10 + 2 * (int)wanted) {
 		said = (int)s_hdr10 + 2 * (int)wanted;
-		if (s_hdr10) HostLog("hdr: HDR10, white at %d nits, the display's peak %.0f nits, the peak used %.0f nits", g_options.paperWhite, s_hdrAuto, s_hdrPeak);
+		if (s_hdr10) HostLog("hdr: HDR10, white at %.0f nits, the display's peak %.0f nits, the peak used %.0f nits", s_hdrWhite, s_hdrAuto, s_hdrPeak);
 		else if (wanted) HostLog("hdr: the display does not show HDR now (Windows' Use HDR is off, or it has none)");
 	}
 	if (s_hdr != was) ForgetColourTargets();
@@ -1134,7 +1146,7 @@ static void UpdateHdr() {
 
 // What HdrPicture and HdrView draw with: a triangle over the target, the picture on it.
 static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * from, gpu::Shader * ps, const float constants[],
-                     bool multiply = false, UINT constantBytes = 16) {
+                     UINT constantBytes = 16, bool add = false, gpu::Texture * second = nullptr, gpu::Texture * third = nullptr, gpu::Texture * fourth = nullptr, uint8_t spent = 0, gpu::Texture * depth = nullptr) {
 	static gpu::Shader * vs;
 	if (!vs) {
 		static const char vertex[] =
@@ -1148,7 +1160,11 @@ static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * 
 	gpu::Draw d;
 	memset(&d, 0, sizeof d);
 	d.colour = to;
+	d.depth = depth;
 	d.textures[0] = from;
+	d.textures[1] = second;
+	d.textures[2] = third;
+	d.textures[3] = fourth;
 	for (gpu::Sampler & s : d.samplers) {
 		s.minLinear = s.magLinear = 1;
 		s.address[0] = s.address[1] = s.address[2] = gpu::ADDRESS_CLAMP;
@@ -1160,13 +1176,9 @@ static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * 
 	d.vertexShader = vs;
 	d.pixelShader = ps;
 	d.state.writeMask = 15;
-	if (multiply) {   // the colours there times the shader's
+	if (add) {
 		d.state.blendEnable = 1;
-		d.state.srcColour = gpu::BLEND_DEST_COLOR;
-		d.state.dstColour = gpu::BLEND_ZERO;
-		d.state.srcAlpha = gpu::BLEND_ZERO;   // (the alpha is not written)
-		d.state.dstAlpha = gpu::BLEND_ONE;
-		d.state.writeMask = 7;
+		d.state.srcColour = d.state.dstColour = d.state.srcAlpha = d.state.dstAlpha = gpu::BLEND_ONE;
 	}
 	d.state.depthFunc = 7;
 	d.state.stencilFunc = 7;
@@ -1175,12 +1187,14 @@ static void DrawOver(gpu::Texture * to, UINT width, UINT height, gpu::Texture * 
 	d.vertexConstantBytes = d.pixelConstantBytes = constantBytes;
 	d.indices = indices;
 	d.indexCount = 3;
+	d.whole = !add;
+	d.spent = spent;
 	g_gpu->Submit(d);
 }
 
 // BT.2390's curve (ITU-R BT.2390, the EETF for HDR10) for light brighter than the display shows. srcMax is the brightest
-// light in the picture: twice what the highlights reach, but no less than the peak and at most 10000 nits (the PQ
-// curve's top). Where that is no more than the peak nothing is mapped. In PQ, E is the light as a share of srcMax's, maxLum
+// lamp, but no less than the peak and at most 10000 nits (the PQ curve's top). Where that is no more than the peak
+// nothing is mapped. In PQ, E is the light as a share of srcMax's, maxLum
 // the peak as one, and the knee KS = 1.5 maxLum - 0.5: below it E stays; from it to 1 a cubic Hermite curve (tangent
 // 1 at the knee, 0 at the end) runs from KS to maxLum, so that srcMax lands exactly on the peak.
 struct HdrTone {
@@ -1193,21 +1207,14 @@ static float PqOf(float nits) {   // SMPTE ST 2084's inverse EOTF: nits to 0..1
 	return powf((0.8359375f + 18.8515625f * y) / (1 + 18.6875f * y), 78.84375f);
 }
 
-static HdrTone HdrToneFor(float peak, float highlights) {
+static HdrTone HdrToneFor(float peak) {
 	HdrTone t;
-	t.srcMax = std::min(std::max(2 * highlights, peak), 10000.0f);
-	t.on = g_options.hdrHighlights && t.srcMax > peak;   // (the white alone is shown as bright as it was chosen)
+	t.srcMax = std::min(std::max(GLOW_MOST * s_hdrWhite, peak), 10000.0f);
+	t.on = t.srcMax > peak;
 	t.srcPq = PqOf(t.srcMax);
 	t.maxLum = PqOf(peak) / t.srcPq;
 	t.knee = 1.5f * t.maxLum - 0.5f;
 	return t;
-}
-
-// The light the highlights reach, in nits: the strength times the white, but no more than the peak (the white itself when
-// the highlights are off)
-static float HdrHighlightNits() {
-	float white = (float)g_options.paperWhite;
-	return g_options.hdrHighlights ? std::min(white * g_options.hdrHighlights, s_hdrPeak) : white;
 }
 
 // The colour matrices in HdrPicture's shader. Each is BT.2020's RGB-to-XYZ matrix inverted, times the source's RGB-to-XYZ
@@ -1223,9 +1230,8 @@ static float HdrHighlightNits() {
 // The picture for the window's buffers, of the size it is shown at (a larger one, supersampling, is scaled to it, its
 // pixels averaged): HDR10, or 8 bits clamped to white where the display has no HDR (JSRF_HDR).
 // The constants k, four float4s: k[0] the white (the HUD's) and the peak, nits, then srcMax (nits) and its PQ value;
-// k[1] maxLum, the knee, 1 for the vivid colours and 1 when the mapping is on; k[2] the half sides of the calibration
-// pattern's squares in pixels, the inner one's PQ value and 1 when the pattern is shown; k[3] the pattern's middle, then
-// the brightest of the game's values shown (without the highlights its white: light added to light ends there).
+// k[1] maxLum, the knee, the scene's white over the HUD's and 1 when the mapping is on; k[2] the half sides of the calibration
+// pattern's squares in pixels, the inner one's PQ value and 1 when the pattern is shown; k[3] the pattern's middle.
 static gpu::Texture * HdrPicture(gpu::Texture * back) {
 	static gpu::Shader * hdr10, * clamped;
 	if (!hdr10) {
@@ -1254,19 +1260,19 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"  if (k[2].w > 0) {\n"
 			"    float2 d = abs(i.pos.xy - k[3].xy);\n"
 			"    float e = max(d.x, d.y);\n"
-			"    if (e < k[2].y) return float4(k[2].z, k[2].z, k[2].z, 1);\n"
-			"    if (e < k[2].x) return float4(1, 1, 1, 1);\n"
+			"    if (e < k[2].y) return k[3].z > 0 ? k[0].y / k[3].z : k[2].z;\n"
+			"    if (e < k[2].x) return k[3].z > 0 ? 10000 / k[3].z : 1;\n"
 			"  }\n"
-			"  float3 c = clamp(t.Sample(s, i.uv).rgb, 0, k[3].z);\n"
+			"  float3 c = max(t.Sample(s, i.uv).rgb, 0);\n"
 			// the game's values to light (gamma 2.2), in nits
 			"  float3 l = pow(c, 2.2) * k[0].x;\n"
-			// the colours: BT.709's in BT.2020's, or DCI-P3's with D65's white in them (the vivid ones)
-			"  if (k[1].z > 0)\n"
-			"    l = float3(dot(l, float3(0.753833, 0.198597, 0.047570)), dot(l, float3(0.045744, 0.941777, 0.012479)),\n"
-			"               dot(l, float3(-0.001210, 0.017602, 0.983609)));\n"
-			"  else\n"
-			"    l = float3(dot(l, float3(0.627404, 0.329283, 0.043313)), dot(l, float3(0.069097, 0.919541, 0.011362)),\n"
-			"               dot(l, float3(0.016391, 0.088013, 0.895595)));\n"
+			// BT.709's colours in BT.2020's, and what is brighter than the scene's white taken as DCI-P3's: a lamp's colour is
+			// purer than paint's
+			"  float3 paint = float3(dot(l, float3(0.627404, 0.329283, 0.043313)), dot(l, float3(0.069097, 0.919541, 0.011362)),\n"
+			"                        dot(l, float3(0.016391, 0.088013, 0.895595)));\n"
+			"  float3 lamp = max(float3(dot(l, float3(0.753833, 0.198597, 0.047570)), dot(l, float3(0.045744, 0.941777, 0.012479)),\n"
+			"                           dot(l, float3(-0.001210, 0.017602, 0.983609))), 0);\n"
+			"  l = lerp(paint, lamp, saturate(max(l.r, max(l.g, l.b)) / (k[0].x * k[1].z) - 1));\n"
 			// BT.2390: the largest part of the light, in PQ as a share of srcMax's, is kept below the knee and rolled off above
 			// it, and the colour is scaled with it
 			"  float m = max(l.r, max(l.g, l.b));\n"
@@ -1278,6 +1284,7 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 			"      l *= PqInverse(e * k[0].w) / m;\n"
 			"    }\n"
 			"  }\n"
+			"  if (k[3].z > 0) return float4(l / k[3].z, 1);\n"
 			// to PQ, then dithered by a triangle of plus or minus one 10-bit step from the pixel's place
 			"  float3 q = Pq(l);\n"
 			"  uint2 p = uint2(i.pos.xy);\n"
@@ -1296,11 +1303,12 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 		desc.height = s_hdrPictureHeight = s_pictureHeight;
 		desc.format = s_hdr10 ? gpu::FORMAT_HDR10 : gpu::FORMAT_BGRA8;
 		desc.target = true;
+		desc.shown = true;
 		s_hdrPicture10 = s_hdr10;
 		s_hdrPicture = g_gpu->CreateTexture(desc, nullptr);
 		if (!s_hdrPicture) return back;
 	}
-	HdrTone tone = HdrToneFor(s_hdrPeak, HdrHighlightNits());
+	HdrTone tone = HdrToneFor(s_hdrPeak);
 	// the pattern's outer square is a tenth of the picture's area and no wider than a quarter of it (outer is half its
 	// side), by the picture's right edge: in the middle it covered the settings' values, the peak's among them
 	float outer = std::min(sqrtf(0.1f * s_pictureWidth * s_pictureHeight) / 2, 0.12f * s_pictureWidth);
@@ -1311,7 +1319,7 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 	k[3] = tone.srcPq;
 	k[4] = tone.maxLum;
 	k[5] = tone.knee;
-	k[6] = g_options.hdrColour ? 1.0f : 0.0f;
+	k[6] = s_hdrWhite / HdrUiWhite();
 	k[7] = tone.on ? 1.0f : 0.0f;
 	k[8] = outer;
 	k[9] = outer / 2;
@@ -1319,47 +1327,85 @@ static gpu::Texture * HdrPicture(gpu::Texture * back) {
 	k[11] = s_hdr10 && PeakPatternShown() ? 1.0f : 0.0f;
 	k[12] = s_pictureWidth - outer - 0.02f * s_pictureWidth;
 	k[13] = s_pictureHeight / 2.0f;
-	k[14] = g_options.hdrHighlights ? 65504.0f : std::max(powf((float)g_options.paperWhite / HdrUiWhite(), 1 / 2.2f), 1.0f);
-	DrawOver(s_hdrPicture, s_pictureWidth, s_pictureHeight, back, s_hdr10 ? hdr10 : clamped, k, false, sizeof k);
+	k[14] = g_gpu->HdrLinear() ? s_hdrDesktop : 0;
+	DrawOver(s_hdrPicture, s_pictureWidth, s_pictureHeight, back, s_hdr10 ? hdr10 : clamped, k, sizeof k, false, nullptr, nullptr, nullptr, 2);
 	return s_hdrPicture;
 }
 
-// The scene's highlights. The game draws nothing brighter than white: its lamps, flames, neon and sky end where its
-// white does. So when the scene is drawn and before the HUD is laid over it (HostEndScene), its brightest part is
-// spread over the range above white, up to the display's peak: a colour whose largest part is below 0.7 stays as it
-// is, and from there to 1 it grows to "gain" times itself (the peak over the white, in the game's values); what is
-// already brighter than white (light added to light) is left there. The scene's own samples are multiplied, so
-// anti-aliased edges stay. The HUD and the menus keep their own white (the HUD's, jsrf.ini "hdruiwhite", which is the
-// scene's unless set): the scene is multiplied by the share of its white over the HUD's, in the game's values, to the
-// same end. hdrHighlights (host/video.h; the game's look, not a setting) is how many times the white's light the
-// brightest of the scene reaches (0 leaves it out, at most the display's peak).
+// The glow about the lamps, as a lens spreads it: what is brighter than white, in light, halved again and again
+// (GLOW_LEVELS times) and added back up, so that it is tight about a tube and wide about a street of them. The scene is
+// also multiplied by its white over the HUD's, which has its own (jsrf.ini "hdruiwhite").
 // The scene ends at the first 2D draw of one of the game's objects over it, or when the game says.
 static bool s_hdrSceneDrawn, s_hdrSceneEnded;
 static bool s_hdrOverlay;   // the draw prepared is the first of what is laid over the scene (see Prepare)
+static const int GLOW_LEVELS = 7;
+static const float GLOW_SPREAD = 0.75f, GLOW_AMOUNT = 0.5f;   // each level's share of the one above; the light spread, of a lamp's
 
+static gpu::Texture * GlowTexture(int level, UINT width, UINT height) {
+	static struct { gpu::Texture * texture; UINT width, height; } made[GLOW_LEVELS + 2];
+	auto & m = made[level];
+	if (!m.texture || m.width != width || m.height != height) {
+		if (m.texture) g_gpu->Release(m.texture);
+		gpu::TextureDesc desc;
+		desc.width = m.width = width;
+		desc.height = m.height = height;
+		desc.target = true;
+		desc.format = gpu::FORMAT_FLOAT16;
+		m.texture = g_gpu->CreateTexture(desc, nullptr);
+	}
+	return m.texture;
+}
+
+#include "lamps.h"
+
+static void KeptForSnow();
+static SnowScreen s_snowScreen;   // the stage's
+static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene's picture (the boost has one of its own), and the last with its flakes
+static bool s_snowOverlay;
+static const float * s_drawBox;   // the draw's box, its middle and half, where it is known
+static bool s_drawSteep;          // it is all walls: no snow lies on it
+
+// The snow that falls, over the scene and under the HUD
+static void SnowOver() {
+	if (s_snowFell == s_snowScene || !SnowReady()) return;
+	s_snowFell = s_snowScene;
+	SnowFall(s_snowScene, s_snowDepth, s_snowScreen);
+}
+
+extern "C" int HostPlayerViews(void);   // src/JSRF/Event/HostGlue.cpp
 static void HdrEndScene() {
 	if (!s_hdr || !s_hdrSceneDrawn || s_hdrSceneEnded) return;
 	s_hdrSceneEnded = true;
-	// the scene's white over the HUD's, in the game's values (gamma 2.2)
-	float hud = powf((float)g_options.paperWhite / HdrUiWhite(), 1 / 2.2f);
-	if (!s_hdr10 || (!g_options.hdrHighlights && hud == 1.0f)) return;
-	static gpu::Shader * ps;
-	if (!ps) {
-		static const char pixel[] =
-			"Texture2D t : register(t0); SamplerState s : register(s0);\n"
+	static gpu::Shader * first, * down, * up, * lasts[3];   // the last: without lamps, and with them by the depth's samples
+	if (!first) {
+		static const std::string head =
+			"Texture2D t : register(t0); Texture2D g : register(t1); SamplerState s : register(s0);\n"
 			"cbuffer K : register(b1) { float4 k; };\n"
 			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
-			"float4 main(V2P i) : SV_Target {\n"
-			"  float3 c = t.Sample(s, i.uv).rgb;\n"
-			"  if (k.z == 0) return float4(k.y / max(c, 1), 1);\n"   // no highlights: each colour ends at white
-			"  float m = max(c.r, max(c.g, c.b));\n"
-			"  float x = saturate((m - 0.7) / 0.3);\n"
-			"  float gain = (m > 1 ? max(k.x / m, 1) : 1 + (k.x - 1) * x * x) * k.y;\n"
-			"  return float4(gain, gain, gain, 1);\n}\n";
-		ps = g_gpu->CreateShader(gpu::STAGE_PIXEL, pixel, 0);
+			"float3 At(float2 uv) { return t.Sample(s, uv).rgb; }\n"
+			// the light past white; a tap counts for less the brighter it is, or a lamp a pixel wide flickers
+			"float4 Lamp(float2 uv) {\n"
+			"  float3 l = pow(clamp(At(uv), 0, 30), 2.2);\n"
+			"  float m = max(l.r, max(l.g, l.b));\n"
+			"  l *= max(m - 1, 0) / max(m, 1);\n"
+			"  return float4(l, 1) / (1 + m); }\n"
+			"float4 main(V2P i) : SV_Target {\n  float2 d = k.xy;\n";
+		first = g_gpu->CreateShader(gpu::STAGE_PIXEL, head +
+			"  float4 c = Lamp(i.uv + d * float2(-1, -1)) + Lamp(i.uv + d * float2(1, -1)) + Lamp(i.uv + d * float2(-1, 1)) + Lamp(i.uv + d);\n"
+			"  return float4(c.rgb / c.a, 1);\n}\n", 0);
+		down = g_gpu->CreateShader(gpu::STAGE_PIXEL, head +
+			"  float3 c = 4 * At(i.uv) + At(i.uv + d * float2(-1, -1)) + At(i.uv + d * float2(1, -1)) + At(i.uv + d * float2(-1, 1)) + At(i.uv + d);\n"
+			"  return float4(c / 8, 1);\n}\n", 0);
+		up = g_gpu->CreateShader(gpu::STAGE_PIXEL, head +
+			"  float3 c = 4 * At(i.uv);\n"
+			"  c += 2 * (At(i.uv + float2(d.x, 0)) + At(i.uv - float2(d.x, 0)) + At(i.uv + float2(0, d.y)) + At(i.uv - float2(0, d.y)));\n"
+			"  c += At(i.uv + d) + At(i.uv - d) + At(i.uv + float2(d.x, -d.y)) + At(i.uv + float2(-d.x, d.y));\n"
+			"  return float4(c / 16 * k.z, 1);\n}\n", 0);
 	}
 	Target * back = BackTarget();
-	if (!back->copy) {
+	// drawn from its samples' average onto its samples, or, without any, onto the copy, which takes its place
+	bool many = back->samples > 1;
+	if (!many && !back->copy) {
 		gpu::TextureDesc desc;
 		desc.width = back->hostWidth;
 		desc.height = back->hostHeight;
@@ -1368,14 +1414,66 @@ static void HdrEndScene() {
 		back->copy = g_gpu->CreateTexture(desc, nullptr);
 		if (!back->copy) return;
 	}
-	g_gpu->Copy(back->copy, back->texture);
-	// k.x: the light the highlights reach over the white's, as a factor of the game's values (gamma 2.2); k.y: the HUD's
-	// factor, which everything of the scene is multiplied by
-	static float k[4];
-	k[0] = powf(std::max(HdrHighlightNits() / (float)g_options.paperWhite, 1.0f), 1 / 2.2f);
-	k[1] = hud;
-	k[2] = g_options.hdrHighlights ? 1.0f : 0.0f;
-	DrawOver(back->texture, back->hostWidth, back->hostHeight, back->copy, ps, k, true);
+	gpu::Texture * level[GLOW_LEVELS], * from = back->texture;
+	UINT width[GLOW_LEVELS], height[GLOW_LEVELS], w = back->hostWidth, h = back->hostHeight;
+	float k[4] = {};
+	for (int n = 0; n < GLOW_LEVELS; n++) {
+		k[0] = (n ? 1.0f : 0.5f) / w;
+		k[1] = (n ? 1.0f : 0.5f) / h;
+		width[n] = w = std::max(w / 2, 1u);
+		height[n] = h = std::max(h / 2, 1u);
+		level[n] = GlowTexture(n, w, h);
+		if (!level[n]) return;
+		DrawOver(level[n], w, h, from, n ? down : first, k, sizeof k, false, nullptr, nullptr, nullptr, !n);   // (the picture is drawn over the samples)
+		from = level[n];
+	}
+	static float k2[8];
+	gpu::Texture * light = LampsLight(back->hostWidth, back->hostHeight, s_sceneDepth, back->samples, k2 + 4);
+	float whole = 1;   // all the levels' shares
+	k[2] = GLOW_SPREAD;
+	for (int n = GLOW_LEVELS - 1; n > 0; n--) {
+		k[0] = 1.0f / width[n];
+		k[1] = 1.0f / height[n];
+		DrawOver(level[n - 1], width[n - 1], height[n - 1], level[n], up, k, sizeof k, true);
+		whole = 1 + whole * GLOW_SPREAD;
+	}
+	k2[0] = GLOW_AMOUNT / whole;
+	k2[1] = powf(s_hdrWhite / HdrUiWhite(), 1 / 2.2f);   // (in the game's values)
+	gpu::Shader *& last = lasts[!light ? 0 : back->samples > 1 ? 2 : 1];
+	if (!last) {
+		std::string s =
+			"Texture2D t : register(t0); Texture2D g : register(t1); Texture2D lamps : register(t2); SamplerState s : register(s0);\n"
+			"cbuffer K : register(b1) { float4 k; float4 lamp; };   // the glow's share, the white over the HUD's; the depth's C and D, the lamps' picture's size\n"
+			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n";
+		if (light) s += back->samples > 1 ? "Texture2DMS<float4> z : register(t3);\nfloat Z(int2 p) { return z.Load(p, 0).r; }\n"
+		                                  : "Texture2D z : register(t3);\nfloat Z(int2 p) { return z.Load(int3(p, 0)).r; }\n";
+		s += "float4 main(V2P i) : SV_Target {\n"
+		     "  float3 c = pow(max(t.Load(int3(i.pos.xy, 0)).rgb, 0), 2.2), l = c + g.Sample(s, i.uv).rgb * k.x;\n";
+		// the lamps' picture between its four nearest, those of the depth here
+		if (light) s +=
+			"  float w = lamp.y / max(Z(int2(i.pos.xy)) - lamp.x, 1e-7), all = 1e-6;\n"
+			"  float2 at = i.uv * lamp.zw - 0.5, f = frac(at);\n"
+			"  float3 sum = 0;\n"
+			"  for (int n = 0; n < 4; n++) {\n"
+			"    int2 o = int2(n & 1, n >> 1);\n"
+			"    float4 there = lamps.Load(int3(clamp(int2(floor(at)) + o, 0, int2(lamp.zw) - 1), 0));\n"
+			"    float share = ((o.x ? f.x : 1 - f.x) * (o.y ? f.y : 1 - f.y) + 1e-3) / (1e-3 + abs(there.w - w) / w);\n"
+			"    sum += there.rgb * share; all += share;\n"
+			"  }\n"
+			"  l += sum / all * saturate(min(c, 1) * 3 + 0.01);\n";
+		s += "  return float4(pow(l, 1 / 2.2) * k.y, 1);\n}\n";
+		last = g_gpu->CreateShader(gpu::STAGE_PIXEL, s, 0);
+	}
+	// What is laid over the scene is in front of all of it, so it has an empty depth buffer of its own and is one pass with
+	// this draw. With more than one player's view the next one's scene is still to come, and that needs the scene's.
+	if (HostPlayerViews() <= 1) {
+		s_overlayDepth = DepthTarget(0, back->hostWidth, back->hostHeight, back->samples)->texture;
+		g_gpu->ClearDepth(s_overlayDepth, true, true, 0.0f, 0);
+	}
+	DrawOver(many ? back->texture : back->copy, back->hostWidth, back->hostHeight, back->texture, last, k2, sizeof k2, false, level[0], light, light ? s_sceneDepth : nullptr, 0, s_overlayDepth);
+	s_targetEpoch++;
+	if (many) return;
+	std::swap(back->texture, back->copy);
 }
 
 // JSRF_HDRVIEW: what of the picture is brighter than white, for a screenshot.
@@ -1390,6 +1488,7 @@ static gpu::Texture * HdrView(gpu::Texture * back, UINT width, UINT height) {
 			"float4 main(V2P i) : SV_Target {\n"
 			"  float3 c = t.Sample(s, i.uv).rgb;\n"
 			"  float m = max(c.r, max(c.g, c.b)), n = min(c.r, min(c.g, c.b));\n"
+			"  if (k.x > 1) { float3 l = pow(max(c, 0), 2.2); float t = pow(max(m, 0), 2.2); return float4(pow(l * (1 + t / 64) / (1 + t), 1 / 2.2), 1); }\n"
 			"  if (n < -0.002) return float4(1, 0, 1, 1);\n"
 			"  if (m <= 1.002) return float4((dot(saturate(c), 1.0 / 3) * 0.5).xxx, 1);\n"
 			"  if (m <= 1.25) return float4(0, 1, 0, 1);\n"
@@ -1407,7 +1506,7 @@ static gpu::Texture * HdrView(gpu::Texture * back, UINT width, UINT height) {
 		s_hdrView = g_gpu->CreateTexture(desc, nullptr);
 		if (!s_hdrView) return back;
 	}
-	static float k[4];
+	static float k[4] = { (float)atoi(getenv("JSRF_HDRVIEW")) };
 	DrawOver(s_hdrView, width, height, back, ps, k);
 	return s_hdrView;
 }
@@ -1516,9 +1615,8 @@ static void Present() {
 	Target * back = BackTarget();
 	static const bool view = getenv("JSRF_HDRVIEW") && atoi(getenv("JSRF_HDRVIEW"));
 	Screenshot(s_hdr && view ? HdrView(back->texture, back->hostWidth, back->hostHeight) : back->texture);
-	Target * front = ColourTarget(s_frontSurface);
-	if (front->hostWidth == back->hostWidth && front->hostHeight == back->hostHeight) g_gpu->Copy(front->texture, back->texture);
-	else ScaledCopy(front->texture, front->hostWidth, front->hostHeight, back->texture, back->hostWidth, back->hostHeight);
+	// (the front surface has no picture: the game asks for its size alone)
+	if (s_hdr10) HdrSettle();
 	g_gpu->EndFrame(s_hdr ? HdrPicture(back->texture) : back->texture, s_pictureWidth, s_pictureHeight);
 	ShowAtRenderScale();
 	{   // JSRF_TEST_SLOWDRAW=ms (a test): a machine whose every frame takes that much longer to draw
@@ -1581,16 +1679,17 @@ static void Present() {
 	memset(g_spent, 0, sizeof g_spent);
 	memset(g_spentCount, 0, sizeof g_spentCount);
 	static unsigned frames;
-	static double last, work, worst;   // the time the game and its draws took a frame, from Present to Present
+	static double last, work, worst, gpuTime;   // the time the game and its draws took a frame, from Present to Present
 	frames++;
 	work += took;
 	worst = std::max(worst, took);
+	gpuTime += g_gpu->GpuTime();
 	if (now - last >= 2) {
-		HostLog("%.1f fps, work %.2f ms a frame, at most %.2f; a frame %llu draws (%llu kept), %llu vertices, %llu indices; %zu MB kept",
-		        frames / (now - last), work / frames * 1000, worst * 1000, s_stats.draws / frames, s_stats.cached / frames,
+		HostLog("%.1f fps, work %.2f ms a frame, at most %.2f, the GPU's %.2f; a frame %llu draws (%llu kept), %llu out of view, %llu vertices, %llu indices; %zu MB kept",
+		        frames / (now - last), work / frames * 1000, worst * 1000, gpuTime / frames, s_stats.draws / frames, s_stats.cached / frames, s_stats.culled / frames,
 		        s_stats.vertices / frames, s_stats.indices / frames, GeometryKept() >> 20);
 		s_stats = {};
-		work = worst = 0;
+		work = worst = gpuTime = 0;
 		frames = 0;
 		last = now;
 	}
@@ -1667,6 +1766,7 @@ static void InitDevice() {
 		HostErrorBox(why);
 		HostFatal("%s", why);
 	}
+	g_gpu = gpu::CreateThreaded(g_gpu);
 	HostLog("renderer %s", g_gpu->Name());
 	if (g_options.msaa > 1) {
 		UINT can = g_gpu->Samples(g_options.msaa);
@@ -1944,6 +2044,8 @@ void __stdcall D3DDevice_SetRenderTarget(XPixelContainer * colour, XPixelContain
 void __stdcall D3DDevice_SetViewport(const XViewport * viewport) { s_viewport = *viewport; }
 
 void __stdcall D3DDevice_Clear(DWORD count, const XRect * rects, DWORD flags, DWORD colour, float z, DWORD stencil) {
+	static DWORD snowed;
+	if (snowed != s_swapCount) snowed = s_swapCount, SnowFrame(), KeptForSnow();
 	Bound b = CurrentTargets();
 	if (flags & 0xF0) {
 		std::array<float, 4> rgba = { ((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f,
@@ -2039,7 +2141,7 @@ void __stdcall D3DDevice_SetTextureState_BumpEnv(DWORD stage, DWORD type, DWORD 
 
 void __stdcall D3DDevice_SetTransform(DWORD state, const XMatrix * matrix) {
 	if (state >= TS_MAX) return;
-	s_transforms[state] = *matrix;
+	if (memcmp(&s_transforms[state], matrix, sizeof *matrix)) s_transforms[state] = *matrix, s_transformed++;
 	// the game culls against the 4:3 view it asked for: widen its two side planes to what the window shows
 	if (state == TS_PROJECTION && (const void *)matrix == (const void *)&g_projectionBuffer && s_wideScale < 1.0f) {
 		float tangent = matrix->m[2][3] / s_wideScale;
@@ -2487,9 +2589,7 @@ struct PixelKey {
 };
 struct PixelKeyHash {
 	size_t operator()(const PixelKey & k) const {
-		uint64_t h = 0;
-		for (int i = 0; i < PIXEL_KEY_USED; i += 2) h = Mix(h ^ (k.words[i] | (uint64_t)k.words[i + 1] << 32));
-		return (size_t)h;
+		return (size_t)HostHashBytes(k.words, sizeof k.words);
 	}
 };
 
@@ -2548,6 +2648,8 @@ struct PixelConstants {
 	float fogColour[4], textureFactor[4], alphaReference[4];
 	float textureScale[4][4];
 	float bumpMatrix[4][4], bumpLuminance[4][4];
+	float glow[4];   // (declared by the shaders of the lamps alone)
+	float snow[SNOW_CONSTANTS][4];   // (and by those of the snow)
 };
 
 // One draw, as Prepare fills it in. Its constants are in s_programConstants or s_fixedConstants and s_pixelConstants,
@@ -2559,6 +2661,7 @@ struct DrawRecord {
 static ProgramConstants s_programConstants;
 static FixedConstants s_fixedConstants;
 static PixelConstants s_pixelConstants;
+static const Glow * s_drawGlow;   // the last draw's
 
 static void Unpack(DWORD colour, float * out) {
 	out[0] = ((colour >> 16) & 255) / 255.0f;
@@ -2579,6 +2682,21 @@ static XMatrix Multiply(const XMatrix & a, const XMatrix & b) {
 		for (int j = 0; j < 4; j++)
 			r.m[i][j] = a.m[i][0] * b.m[0][j] + a.m[i][1] * b.m[1][j] + a.m[i][2] * b.m[2][j] + a.m[i][3] * b.m[3][j];
 	return r;
+}
+
+// The transforms together, made once for each change of them
+struct Transforms {
+	XMatrix worldView, worldViewProjection;
+};
+static const Transforms & Together() {
+	static Transforms t;
+	static unsigned of;
+	if (of != s_transformed) {
+		of = s_transformed;
+		t.worldView = Multiply(s_transforms[TS_WORLD], s_transforms[TS_VIEW]);
+		t.worldViewProjection = Multiply(t.worldView, s_transforms[TS_PROJECTION]);
+	}
+	return t;
 }
 
 // What Direct3D's fixed pipeline turns a normal with: the inverse of the world-view matrix's 3 x 3, transposed (the
@@ -2826,6 +2944,7 @@ static void DumpDraw(const VertexShaderObject * program, const uint32_t * fixed,
 	void * vtable;
 	int action = HostCurrentDrawAction(&vtable);
 	out("action %x vtable %p w %g", action, vtable, s_placeW);
+	if (pixelKey[PIXEL_KEY_GLOW]) out("glow, stage %u", pixelKey[PIXEL_KEY_GLOW] - 1);
 	out("draw %s vs%d ps%d place %s x %.0f-%.0f y %.0f-%.0f attr %04x fixed %08x %08x tex %d%d%d%d light %d amb %08x tf %08x",
 	        program ? "prog" : "fixed", vs, ps, PlaceName(place), s_placeLow, s_placeHigh, s_placeTop, s_placeBottom, attributes, fixed[0], fixed[3], pixelKey[4] & 0xFF, pixelKey[5] & 0xFF, pixelKey[6] & 0xFF,
 	        pixelKey[7] & 0xFF, rs[RS_LIGHTING], rs[RS_AMBIENT], rs[RS_TEXTUREFACTOR]);
@@ -2907,14 +3026,54 @@ extern "C" void * HostDrawActionObject(void);   // src/JSRF/Event/HostGlue.cpp
 
 // The scene is drawn: what follows is drawn over it
 extern "C" void HostEndScene(void) {
+	SnowOver();
 	HdrEndScene();
 	ShowAtPictureSize();
 }
 
 // A frame is done
 static void NextScene() {
+	SnowDrawn();
+	s_snowFell = s_snowScene = nullptr;
 	s_hdrSceneDrawn = s_hdrSceneEnded = false;
+	if (s_overlayDepth) s_overlayDepth = nullptr, s_targetEpoch++;
 	s_scaleScene = false;
+}
+
+static SnowScreen s_drawScreen;
+// What the snow does to a draw of the scene
+static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool programmed, bool transformed, gpu::Texture * const views[4]) {
+	const DWORD * rs = D3D__RenderState;
+	if (!SnowReady() || s_snowFell == b.colour->texture || !b.depth) return 0;
+	if (transformed) return rs[RS_STENCILENABLE] && rs[RS_ALPHABLENDENABLE] && rs[RS_DESTBLEND] == 0x303 && !views[0] && !HostDrawActionObject() ? SNOW_SHADE : 0;
+	if (!head.reverse[2]) return 0;
+	const XMatrix & p = s_transforms[TS_PROJECTION];
+	float range = s_viewport.MaxZ - s_viewport.MinZ;
+	s_drawScreen = { { (float)s_viewport.X, (float)s_viewport.Y, (float)s_viewport.Width, (float)s_viewport.Height },
+	                 { (float)b.colour->width, (float)b.colour->height }, { (float)b.colour->hostWidth, (float)b.colour->hostHeight },
+	                 head.screen[2], head.screen[3], p.m[0][0], p.m[1][1], p.m[2][3],
+	                 1 - s_viewport.MaxZ + range * head.reverse[0], range * head.reverse[1] };
+	if (s_sky) return SNOW_SKY;
+	bool blended = rs[RS_ALPHABLENDENABLE] != 0;
+	bool added = blended && rs[RS_DESTBLEND] == 1, times = blended && rs[RS_DESTBLEND] == 0;
+	uint32_t word = SNOW_HAZE | (added ? SNOW_ADDED : 0) | (times ? SNOW_TIMES : 0);
+	if (!views[0] || views[2] || views[3] || added) return word;
+	if (!rs[RS_ZWRITEENABLE]) return word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // (what is painted on the ground)
+	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
+	if (s_drawSteep) return word;
+	if (programmed) return word | SNOW_COVER | SNOW_DUST;
+	bool near = true;
+	if (s_drawBox) {
+		const XMatrix & m = Together().worldView;
+		float away = 0, half = 0;
+		for (int i = 0; i < 3; i++) {
+			float at = s_drawBox[0] * m.m[0][i] + s_drawBox[1] * m.m[1][i] + s_drawBox[2] * m.m[2][i] + m.m[3][i];
+			away += at * at;
+			half += s_drawBox[3 + i] * s_drawBox[3 + i];
+		}
+		near = sqrtf(away) - sqrtf(half) < SNOW_NEAR;
+	}
+	return word | (times ? 0 : SNOW_COVER) | (near ? SNOW_RAISE : 0);
 }
 
 static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
@@ -2926,6 +3085,8 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	int dimensions[4] = {};
 	float scales[4][2] = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 } };
 	bool smooth[4] = {}, hd[4] = {};
+	const Glow * glow = nullptr;
+	int glowStage = 0;
 	float blur[4][2] = {};   // the blur's step on the texture, 0 for none (textureScale.zw in the pixel shader)
 	for (int i = 0; i < 4; i++) {
 		XPixelContainer * t = s_textures[i];
@@ -2990,6 +3151,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 			scales[i][0] = memo.host.scaleU;
 			scales[i][1] = memo.host.scaleV;
 			hd[i] = memo.host.hd;
+			if (s_hdr && memo.host.glow && !glow) glow = memo.host.glow, glowStage = i + 1;
 		}
 	}
 	gpu::Draw & d = r.draw;
@@ -3123,12 +3285,16 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 				Unpack(rs[RS_AMBIENT], vc.ambient);
 				d.vertexConstantBytes = sizeof(FixedConstants);
 			}
-			XMatrix worldView = Multiply(s_transforms[TS_WORLD], s_transforms[TS_VIEW]);
-			vc.worldView = worldView;
-			vc.normal = NormalMatrix(worldView);
-			vc.view = s_transforms[TS_VIEW];
-			vc.worldViewProjection = Multiply(worldView, s_transforms[TS_PROJECTION]);
-			for (int s = 0; s < 4; s++) vc.texture[s] = s_transforms[TS_TEXTURE0 + s];
+			static unsigned of;
+			if (of != s_transformed) {
+				of = s_transformed;
+				const Transforms & t = Together();
+				vc.worldView = t.worldView;
+				vc.normal = NormalMatrix(t.worldView);
+				vc.view = s_transforms[TS_VIEW];
+				vc.worldViewProjection = t.worldViewProjection;
+				for (int s = 0; s < 4; s++) vc.texture[s] = s_transforms[TS_TEXTURE0 + s];
+			}
 		}
 		vertex = FixedShader(fixed, attributes);
 	}
@@ -3136,7 +3302,15 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 
 	uint32_t pixelKey[PIXEL_KEY_SIZE];
 	MakePixelKey(pixelKey, s_pixelShader != nullptr, dimensions);
+	pixelKey[PIXEL_KEY_GLOW] = glowStage;
+	uint32_t snow = SnowWord(b, head, programmed, transformed, views);
+	pixelKey[PIXEL_KEY_SNOW] = snow;
+	s_drawGlow = glow;
 	gpu::Shader * pixel = PixelShader(pixelKey);
+	if (!pixel && snow) {   // without the snow until its shader is made
+		pixelKey[PIXEL_KEY_SNOW] = snow = 0;
+		pixel = PixelShader(pixelKey);
+	}
 	if (!pixel) return false;
 
 	// the pixel constants, made again only when what they are made from differs from the last draw's
@@ -3144,6 +3318,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		DWORD constants[16], finals[2], fog, factor, alphaReference, fogStart, fogEnd, fogDensity;
 		DWORD bump[4][6];
 		float scales[4][2], blur[4][2];
+		const Glow * glow;
 	} inputs;
 	static bool made;
 	PixelInputs now;
@@ -3167,10 +3342,15 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	}
 	memcpy(now.scales, scales, sizeof now.scales);
 	memcpy(now.blur, blur, sizeof now.blur);
+	now.glow = glow;
 	if (!made || memcmp(&now, &inputs, sizeof now)) {
 		inputs = now;
 		made = true;
 		PixelConstants & pc = s_pixelConstants;
+		if (glow) {
+			pc.glow[0] = powf(glow->light, 1 / 2.2f) - 1;
+			memcpy(pc.glow + 1, &glow->bright, 12);
+		}
 		for (int i = 0; i < 8; i++) {
 			Unpack(rs[RS_PSCONSTANT0 + i], pc.constant0[i]);
 			Unpack(rs[RS_PSCONSTANT1 + i], pc.constant1[i]);
@@ -3198,16 +3378,20 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		}
 	}
 	d.pixelConstants = &s_pixelConstants;
-	d.pixelConstantBytes = sizeof s_pixelConstants;
+	d.pixelConstantBytes = snow ? sizeof s_pixelConstants : glow ? offsetof(PixelConstants, snow) : offsetof(PixelConstants, glow);
+	if (snow) memcpy(s_pixelConstants.snow, SnowConstants(s_drawScreen), sizeof s_pixelConstants.snow);
 
 	d.vertexShader = vertex;
 	d.pixelShader = pixel;
 	for (int i = 0; i < 4; i++)
 		if (views[i]) d.samplers[i] = SamplerOf(i, smooth[i], hd[i]);
+	if (snow) SnowTextures(d);
 	FixedState(b.depth != nullptr, programmed, d);
+	if (snow == SNOW_SHADE) d.state.srcColour = gpu::BLEND_DEST_COLOR, d.state.dstColour = gpu::BLEND_ZERO;
 	// (the game's own 2D draws in the scene, the shadows' quad over the screen, are no action's)
 	s_hdrOverlay = s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded && transformed && b.colour == BackTarget() && HostDrawActionObject();
 	s_scaleOverlay = s_scaleScene && !s_shown.target && transformed && b.colour == BackTarget() && HostDrawActionObject();
+	s_snowOverlay = s_snowFell != s_snowScene && transformed && b.colour == BackTarget() && HostDrawActionObject();
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, place);
 	return true;
 }
@@ -3559,17 +3743,21 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		// (a stage behind the pause screen is the scene as in play, with the scene's white: the HUD's white, set in those
 		// settings, would otherwise take the whole picture with it)
 		if (s_hdr && !s_hdrSceneDrawn && (!s_menu || s_stage) && d.depth && d.colour == BackTarget()->texture)
-			s_hdrSceneDrawn = true;
-		if (s_hdrOverlay) HdrEndScene();
+			s_hdrSceneDrawn = true, s_sceneDepth = d.depth;
+		if (s_snowOverlay) SnowOver();
+		bool again = s_hdrOverlay;
+		if (again) HdrEndScene();
 		if (!s_scaleScene && !s_menu && d.depth && d.colour == BackTarget()->texture) s_scaleScene = true;
-		if (s_scaleOverlay) {
-			// the first of the HUD: the scene goes to the picture's size, and this draw is prepared again for it
-			ShowAtPictureSize();
+		if (s_scaleOverlay) again = true, ShowAtPictureSize();
+		if (again) {
+			// the first of the HUD: the scene's light is made or it goes to the picture's size, and this draw is prepared again
 			if (g_options.noFog) D3D__RenderState[RS_FOGENABLE] = 0;
 			prepared = Prepare(attributes, passes[i], r);
 			D3D__RenderState[RS_FOGENABLE] = fog;
 			if (!prepared) return;
 		}
+		d.whole = d.kept = false;
+		d.spent = 0;
 		d.geometry = geometry;
 		d.vertices = geometry ? nullptr : s_fetched.data();
 		d.stride = width * 4;
@@ -3659,41 +3847,63 @@ static uint16_t Fetch(UINT first, UINT count, const BYTE * up, UINT upStride) {
 
 static uint64_t Rotate(uint64_t v, int n) { return v << n | v >> (64 - n); }
 
-// Eight sums at once, by clang's vectors: 64 bytes a step
+static uint64_t Fold(uint64_t a, uint64_t b) {
+	unsigned __int128 r = (unsigned __int128)a * b;
+	return (uint64_t)r ^ (uint64_t)(r >> 64);
+}
+
+// Eight sums at once, by clang's vectors: 64 bytes a step, the last step over the data's last 64
 typedef uint64_t Lanes __attribute__((vector_size(64)));
-uint64_t HostHashBytes(const void * data, size_t bytes) {
+__attribute__((always_inline)) static inline uint64_t HashBytes(const void * data, size_t bytes) {
 	const BYTE * p = (const BYTE *)data;
-	Lanes sum = { 0x9E3779B97F4A7C15ull ^ bytes, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull,
-	              0x9FB21C651E98DF25ull, 0xD6E8FEB86659FD93ull, 0xFF51AFD7ED558CCDull, 0xC4CEB9FE1A85EC53ull };
+	constexpr uint64_t A = 0x9E3779B97F4A7C15ull, B = 0xD6E8FEB86659FD93ull;
+	if (bytes < 64) {
+		uint64_t w[8] = {};
+		memcpy(w, p, bytes);
+		return Fold(Fold(w[0] ^ A, w[1] ^ B) ^ w[4] ^ bytes, Fold(w[2] ^ B, w[3] ^ A) ^ w[5]) ^ Fold(w[6] ^ A, w[7] ^ B);
+	}
+	Lanes sum = { A ^ bytes, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull,
+	              0x9FB21C651E98DF25ull, B, 0xFF51AFD7ED558CCDull, 0xC4CEB9FE1A85EC53ull };
 	Lanes key = { 0xBE4BA423396CFEB8ull, 0x1CAD21F72C81017Cull, 0xDB979083E96DD4DEull, 0x1F67B3B7A4A44072ull,
 	              0x78E5C0CC4EE679CBull, 0x2172FFCC7DD05A82ull, 0x8E2443F7744608B8ull, 0x4C263A81E69035E0ull };
-	for (size_t n = 1; bytes >= 64; bytes -= 64, p += 64, n++) {
+	auto step = [&](const BYTE * at) __attribute__((always_inline)) {
 		Lanes w;
-		memcpy(&w, p, 64);
+		memcpy(&w, at, 64);
 		Lanes k = w ^ key;
 		sum += __builtin_shufflevector(w, w, 1, 0, 3, 2, 5, 4, 7, 6) + (k & 0xFFFFFFFFull) * (k >> 32);
-		key += 0x9E3779B97F4A7C15ull;   // (the order counts)
+		key += A;   // (the order counts)
+	};
+	const BYTE * last = p + bytes - 64;
+	for (size_t n = 1; p < last; p += 64, n++) {
+		step(p);
 		if (n & 15) continue;
 		sum ^= sum >> 47 ^ key;
 		sum = (sum & 0xFFFFFFFFull) * 0x9E3779B1ull + ((sum >> 32) * 0x9E3779B1ull << 32);
 	}
-	uint64_t rest[8] = {}, h = 0;
-	memcpy(rest, p, bytes);
-	for (int i = 0; i < 8; i++) h = Mix(h ^ sum[i]) + Mix(h ^ rest[i] ^ key[i]);
-	return h;
+	step(last);
+	return Fold(Fold(sum[0] ^ A, sum[1]) ^ Fold(sum[2] ^ B, sum[3]), Fold(sum[4] ^ B, sum[5]) ^ Fold(sum[6] ^ A, sum[7]) ^ bytes);
 }
 
-// The first and last eight bytes.
-static uint64_t Sample(const void * data, size_t bytes) {
-	uint64_t first = 0, last = 0;
-	if (bytes >= 8) {
-		memcpy(&first, data, 8);
-		memcpy(&last, (const BYTE *)data + bytes - 8, 8);
-	} else {
-		memcpy(&first, data, bytes);
-	}
-	return first * 0x9E3779B97F4A7C15ull ^ Rotate(last, 32);
+#ifdef __x86_64__
+__attribute__((target("avx2"))) static uint64_t HashBytesAvx2(const void * data, size_t bytes) { return HashBytes(data, bytes); }
+#endif
+uint64_t HostHashBytes(const void * data, size_t bytes) {
+#ifdef __x86_64__
+	static const bool avx2 = __builtin_cpu_supports("avx2");
+	if (avx2) return HashBytesAvx2(data, bytes);
+#endif
+	return HashBytes(data, bytes);
 }
+
+// Sixteen words spread over the data and its last: what tells memory used for something else, or all of it moved
+uint64_t HostProbeBytes(const void * data, size_t bytes) {
+	const BYTE * p = (const BYTE *)data;
+	uint64_t h = bytes, w;
+	size_t step = (bytes - 8) / 16;
+	for (int i = 0; i < 17; i++) memcpy(&w, p + i * step, 8), h = Rotate(h ^ w, 23) * 0x9E3779B97F4A7C15ull;
+	return h;
+}
+constexpr size_t PROBED_INDICES = 1024, PROBED = 8192;   // bytes: what is smaller, or was ever changed, is looked at whole every frame
 
 struct GeometryKey {
 	size_t indices, vertices;   // the game's index data (0 for a draw without) and the data of stream 0
@@ -3710,20 +3920,29 @@ struct GeometryKeyHash {
 		return (size_t)Mix(h ^ (k.stride | (uint64_t)k.type << 32));
 	}
 };
+struct GeometryEntry;
+typedef std::pair<const GeometryKey, GeometryEntry> GeometryNode;
 struct GeometryEntry {
 	gpu::Geometry * geometry = nullptr;
-	uint64_t indexHash = 0, vertexHash = 0, sample = 0;
+	gpu::Geometry * flat = nullptr;   // with snow: what it can lie on, where geometry is the rest
+	bool steep = false;               // geometry is all walls
+	uint64_t indexHash = 0, vertexHash = 0, probe = 0, indexProbe = 0;
+	GeometryNode * next = nullptr;   // the draw after it the last time
 	UINT low = 0, vertexCount = 0, indexCount = 0, bytes = 0;
 	uint16_t attributes = 0;
 	uint8_t topology = 0;
+	LampSet * lamps = nullptr;
+	float middle[3], half[3];   // the box its vertices are in, half its size; half[0] below 0: not known
 	uint8_t stable = 0;     // the frames in a row it was seen the same
 	uint8_t changes = 0;    // the times it was found changed
 	bool seen = false;      // its hashes are of a draw
 	unsigned seenFrame = 0;
 	unsigned frame = 0;     // the frame it was last drawn
+	uint8_t turn = 0;       // when all of a large one is looked at
 	unsigned retry = 0;     // the frame it is looked at again, after changing too often
 };
 static std::unordered_map<GeometryKey, GeometryEntry, GeometryKeyHash> s_geometry;
+static GeometryNode * s_lastNode;
 static unsigned s_drawFrame = 1;
 static size_t s_geometryBytes;
 constexpr UINT KEEP_A_FRAME = 2 << 20;   // the bytes of geometry newly kept in one frame, about: a stage coming into view is kept over a few
@@ -3732,9 +3951,21 @@ static GeometryEntry * s_watching;      // the entry of the draw being drawn the
 
 static size_t GeometryKept() { return s_geometryBytes; }
 
+static void Drop(GeometryEntry & e);
+// What is kept is kept otherwise with snow
+static void KeptForSnow() {
+	static int snow = HostSnow();
+	if (snow == HostSnow()) return;
+	snow = !snow;
+	for (auto & [key, e] : s_geometry)
+		if (e.geometry) Drop(e);
+}
+
 static void Drop(GeometryEntry & e) {
+	LampsForget(e.lamps);
 	g_gpu->Release(e.geometry);
-	e.geometry = nullptr;
+	if (e.flat) g_gpu->Release(e.flat);
+	e.geometry = e.flat = nullptr;
 	s_geometryBytes -= e.bytes;
 	e.bytes = 0;
 }
@@ -3759,9 +3990,27 @@ static void GeometryFrame() {
 			if (e.geometry) Drop(e);
 			it = s_geometry.erase(it);
 		} else {
+			e.next = nullptr;
 			++it;
 		}
 	}
+	s_lastNode = nullptr;
+}
+
+// Whether all of a draw's box is past one side of the picture, or behind the view: no pixel of it is seen
+static bool OutOfView(const GeometryEntry & e) {
+	const float (*m)[4] = Together().worldViewProjection.m;
+	auto past = [&](float x, float y, float w) {
+		float middle = m[3][0] * x + m[3][1] * y + m[3][3] * w, reach = 0;
+		for (int i = 0; i < 3; i++) {
+			float along = m[i][0] * x + m[i][1] * y + m[i][3] * w;
+			middle += along * e.middle[i];
+			reach += fabsf(along) * e.half[i];
+		}
+		return middle + reach < 0;
+	};
+	float wide = s_wideScale;   // (the sides of a widened picture; one that is not is within them)
+	return past(wide, 0, 1) || past(-wide, 0, 1) || past(0, 1, 1) || past(0, -1, 1) || past(0, 0, 1);
 }
 
 // Draws count indices (or, without indices, vertices from first) of the streams from the cache, if the draw is kept
@@ -3776,7 +4025,13 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	if (layout.streams != 1 || !buffer || !stride) return false;
 	GeometryKey key = { (size_t)indices, buffer->Data, (s_vertexHandle & 1) ? CurrentProgramObject()->serial << 1 | 1 : (uint64_t)s_vertexHandle << 1,
 	                    count, first, stride, type };
-	GeometryEntry & e = s_geometry[key];
+	GeometryNode * node = s_lastNode ? s_lastNode->second.next : nullptr;   // most often as the frame before
+	if (!node || !(node->first == key)) {
+		node = &*s_geometry.try_emplace(key).first;
+		if (s_lastNode) s_lastNode->second.next = node;
+	}
+	s_lastNode = node;
+	GeometryEntry & e = node->second;
 	e.frame = s_drawFrame;
 	if (!e.geometry) {
 		if (e.retry <= s_drawFrame) s_watching = &e;
@@ -3784,7 +4039,24 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	}
 	const BYTE * vertices = (const BYTE *)(size_t)buffer->Data + (size_t)(first + e.low) * stride;
 	size_t vertexBytes = (size_t)e.vertexCount * stride, indexBytes = (size_t)count * 2;
-	if ((indices && HostHashBytes(indices, indexBytes) != e.indexHash) || HostHashBytes(vertices, vertexBytes) != e.vertexHash) {
+	// a large one's are looked at whole one frame in 16, in turn, and here and there every frame
+	static const bool check = getenv("JSRF_KEEPCHECK");
+	bool steady = !e.changes && ((s_drawFrame + e.turn) & 15), same = true;
+	if (indices) {
+		bool probed = steady && indexBytes > PROBED_INDICES;
+		same = !probed || HostProbeBytes(indices, indexBytes) == e.indexProbe;
+		if (same && (!probed || check)) {
+			same = HostHashBytes(indices, indexBytes) == e.indexHash;
+			if (probed && !same) HostLog("keepcheck: missed, %u indices", count);
+		}
+	}
+	if (same) {
+		bool probed = steady && vertexBytes > PROBED;
+		same = !probed || HostProbeBytes(vertices, vertexBytes) == e.probe;
+		if (same && (!probed || check)) same = HostHashBytes(vertices, vertexBytes) == e.vertexHash;
+		if (probed && check && !same && HostProbeBytes(vertices, vertexBytes) == e.probe) HostLog("keepcheck: missed, %u vertices of %u bytes", e.vertexCount, stride);
+	}
+	if (!same) {
 		Drop(e);
 		Changed(e);
 		if (e.retry <= s_drawFrame) s_watching = &e;
@@ -3792,7 +4064,17 @@ static bool DrawKept(DWORD type, UINT count, const WORD * indices, UINT first) {
 	}
 	Place place = PlaceQuick(e.vertexCount);
 	if (place == PLACE_UNKNOWN) return false;   // its place depends on its vertices: the long way
-	DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.geometry, e.vertexCount, e.indexCount);
+	if (e.half[0] >= 0 && !s_placeMove && OutOfView(e)) s_stats.culled++;
+	else {
+		s_drawBox = e.half[0] >= 0 ? e.middle : nullptr;
+		s_drawSteep = e.steep;
+		DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.geometry, e.vertexCount, e.indexCount);
+		s_drawSteep = false;
+		if (e.flat) DrawPlaced(place, e.attributes, (gpu::Topology)e.topology, e.flat, e.vertexCount, e.indexCount);
+		s_drawBox = nullptr;
+	}
+	if (e.lamps && CurrentTargets().colour == BackTarget())
+		LampsDrawn(*e.lamps, Together().worldView, s_transforms[TS_PROJECTION], s_wideScale, s_fixedConstants.head.reverse);
 	return true;
 }
 
@@ -3823,17 +4105,42 @@ static void Watch(GeometryEntry & e, const WORD * indices, UINT count, UINT firs
 	for (int i = 0; i < 16; i++)
 		if (attributes & (1 << i)) width += 4;
 	UINT bytes = (UINT)(s_fetched.size() + s_expanded.size()) * 4;
-	e.geometry = g_gpu->CreateGeometry(s_fetched.data(), width * 4, vertexCount, s_expanded.data(), (UINT)s_expanded.size());
-	if (!e.geometry) return;
+	// (the fixed pipeline's triangles: a program moves its vertices as it likes)
+	const VertexShaderObject * object = CurrentProgramObject();
+	bool plain = (object ? object->program.empty() : (s_vertexHandle & 0xE) == 2) && (attributes & 1) && topology == gpu::TOPOLOGY_TRIANGLES;
+	UINT walls = plain && HostSnow() ? SnowSort(s_fetched.data(), width, s_expanded) : 0, all = (UINT)s_expanded.size();
+	e.steep = walls > 0;
+	if (walls && walls < all) {
+		e.flat = g_gpu->CreateGeometry(s_fetched.data(), width * 4, vertexCount, s_expanded.data() + walls, all - walls);
+		bytes += (UINT)s_fetched.size() * 4;
+	}
+	e.geometry = g_gpu->CreateGeometry(s_fetched.data(), width * 4, vertexCount, s_expanded.data(), e.flat ? walls : all);
+	if (!e.geometry) {
+		if (e.flat) g_gpu->Release(e.flat);
+		e.flat = nullptr;
+		return;
+	}
 	s_keepRoom -= std::min(s_keepRoom, bytes);
 	s_frameStats.made++;
 	s_geometryBytes += bytes;
 	e.bytes = bytes;
+	static uint8_t turn;
+	e.turn = turn++;
+	if (indexBytes > PROBED_INDICES) e.indexProbe = HostProbeBytes(indices, indexBytes);
+	if (vertexBytes > PROBED) e.probe = HostProbeBytes(vertices, vertexBytes);
 	e.low = low;
 	e.vertexCount = vertexCount;
 	e.indexCount = (UINT)s_expanded.size();
 	e.attributes = attributes;
 	e.topology = (uint8_t)topology;
+	e.half[0] = -1;
+	if (plain) {
+		float low[3] = { INFINITY, INFINITY, INFINITY }, high[3] = { -INFINITY, -INFINITY, -INFINITY };
+		for (UINT v = 0; v < vertexCount; v++)
+			for (int i = 0; i < 3; i++) low[i] = std::min(low[i], s_fetched[v * width + i]), high[i] = std::max(high[i], s_fetched[v * width + i]);
+		for (int i = 0; i < 3; i++) e.middle[i] = (low[i] + high[i]) / 2, e.half[i] = (high[i] - low[i]) * 0.5001f + 0.001f;
+	}
+	if (s_drawGlow && !CurrentProgramObject() && topology == gpu::TOPOLOGY_TRIANGLES) e.lamps = LampsMake(s_drawGlow, s_fetched.data(), width, attributes, s_expanded);
 }
 
 static void DrawIndices(DWORD type, UINT count, const WORD * indices, UINT base, const BYTE * up, UINT stride) {

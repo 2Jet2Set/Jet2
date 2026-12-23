@@ -7,6 +7,7 @@
 #include <string.h>
 #include <algorithm>
 #include "host.h"
+#include "snow.h"
 
 static void Add(std::string & s, const char * format, ...) {
 	char line[1024];
@@ -476,13 +477,12 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 // [4..7] per stage: the dimension of the bound texture (0 none, 2, 3, 6 cube), bit 8 alpha kill, bit 9 projected,
 // bit 10 (PIXEL_OPAQUE, from the host) a texture without alpha that the host keeps with it: alpha read as 1.
 // Combiners: [8] count word, [9] texture modes, [10] final ABCD, [11] final EFG, then 8 x (rgb in, rgb out,
-// alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [47] is the host's (PIXEL_KEY_HDR: with HDR the light added last, the specular colour and the final combiner's sum, goes on past white).
+// alpha in, alpha out) from [12]; [44] input texture, [45] dot mapping. [46] and [47] are the host's (PIXEL_KEY_SNOW, PIXEL_KEY_GLOW).
 // Texture stages: from [8], 4 x (colour op, arg0, arg1, arg2, alpha op, arg0, arg1, arg2, result).
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions) {
 	memset(key, 0, PIXEL_KEY_SIZE * sizeof *key);
 	const DWORD * rs = D3D__RenderState;
 	key[0] = combiners;
-	key[PIXEL_KEY_HDR] = g_hostHdr;
 	if (rs[RS_ALPHATESTENABLE]) key[1] = (rs[RS_ALPHAFUNC] & 7) + 1;
 	if (rs[RS_FOGENABLE]) {
 		DWORD mode = rs[RS_FOGTABLEMODE];
@@ -590,6 +590,16 @@ static void TextureFetch(std::string & s, int stage, int dimension, const char *
 		Add(s, "Fetch%d((%s).xy * textureScale[%d].xy)", stage, coordinate, stage);
 }
 
+// How much of the texel is a lamp (glow.h)
+static void Lamp(std::string & s, const uint32_t * key, int stage) {
+	if (!stage) s += SnowTexelSource(key[PIXEL_KEY_SNOW]);
+	if ((int)key[PIXEL_KEY_GLOW] != stage + 1) return;
+	Add(s, "\tfloat3 lamp = t%d.rgb;\n", stage);
+	s += "\tfloat lampTop = max(lamp.r, max(lamp.g, lamp.b)), lampLow = min(lamp.r, min(lamp.g, lamp.b));\n"
+	     "\tfloat3 lit = saturate((float3(lampTop, lampTop - lampLow, min(lamp.r, lamp.g) - lamp.b) - glow.yzw) * 4);\n"
+	     "\tfloat gain = 1 + glow.x * lit.x * lit.y * lit.z;\n";
+}
+
 static void Combiners(std::string & s, const uint32_t * key) {
 	uint32_t count = key[8] & 0xFF, countFlags = key[8] >> 8;
 	for (int stage = 0; stage < 4; stage++) {
@@ -637,6 +647,7 @@ static void Combiners(std::string & s, const uint32_t * key) {
 			}
 		}
 		if (key[4 + stage] & 0x100) Add(s, "\tif (t%d.a == 0) discard;\n", stage);
+		Lamp(s, key, stage);
 	}
 	s += "\tfloat4 r0 = float4(0, 0, 0, 1), r1 = float4(0, 0, 0, 0);\n";
 	if ((key[9] & 31) != 0) s += "\tr0.a = t0.a;\n";
@@ -688,7 +699,7 @@ static void Combiners(std::string & s, const uint32_t * key) {
 	}
 	uint32_t abcd = key[10], efg = key[11];
 	if (abcd == 0 && efg == 0) {
-		if (key[3]) s += key[PIXEL_KEY_HDR] ? "\tr0.rgb = max(r0.rgb + v1.rgb, 0);\n" : "\tr0.rgb = saturate(r0.rgb + v1.rgb);\n";
+		if (key[3]) s += "\tr0.rgb = saturate(r0.rgb + v1.rgb);\n";
 		if (key[2]) s += "\tr0.rgb = lerp(fogColor.rgb, r0.rgb, fogFactor);\n";
 		s += "\tfloat4 result = r0;\n";
 	} else {
@@ -701,7 +712,7 @@ static void Combiners(std::string & s, const uint32_t * key) {
 		Add(s, "\tefProduct = float4(%s * %s, 0);\n", Input(efg >> 24, false).c_str(), Input((efg >> 16) & 0xFF, false).c_str());
 		Add(s, "\tfloat3 fa = %s, fb = %s, fc = %s, fd = %s;\n", Input(abcd >> 24, false).c_str(),
 		    Input((abcd >> 16) & 0xFF, false).c_str(), Input((abcd >> 8) & 0xFF, false).c_str(), Input(abcd & 0xFF, false).c_str());
-		Add(s, "\tfloat4 result = float4(%s, %s);\n", key[PIXEL_KEY_HDR] ? "max(lerp(fc, fb, fa) + fd, 0)" : "saturate(lerp(fc, fb, fa) + fd)",
+		Add(s, "\tfloat4 result = float4(saturate(lerp(fc, fb, fa) + fd), %s);\n",
 		    Input((efg >> 8) & 0xFF, true).c_str());
 	}
 }
@@ -762,6 +773,7 @@ static void TextureStages(std::string & s, const uint32_t * key) {
 		TextureFetch(s, stage, dimension, in, (key[4 + stage] & 0x200) != 0);
 		s += ";\n";
 		if (key[4 + stage] & 0x100) Add(s, "\tif (t%d.a == 0) discard;\n", stage);
+		Lamp(s, key, stage);
 	}
 	s += "\tfloat4 current = v0, temporary = 0;\n";
 	// As the Xbox's runtime builds its combiners (XDK/D3D/combiner.cpp, CombinerInput): a half of a stage (colour or
@@ -786,13 +798,15 @@ static void TextureStages(std::string & s, const uint32_t * key) {
 		    colour.c_str(), alpha.c_str(), target);
 	}
 	s += "\tfloat4 result = current;\n";
-	if (key[3]) s += key[PIXEL_KEY_HDR] ? "\tresult.rgb = result.rgb + v1.rgb;\n" : "\tresult.rgb = saturate(result.rgb + v1.rgb);\n";
+	if (key[3]) s += "\tresult.rgb = saturate(result.rgb + v1.rgb);\n";
 	if (key[2]) s += "\tresult.rgb = lerp(fogColor.rgb, result.rgb, fogFactor);\n";
 }
 
 std::string PixelSource(const uint32_t * key, size_t) {
 	std::string s = ShaderCommonSource();
 	s += PixelConstants;
+	uint32_t snow = key[PIXEL_KEY_SNOW];
+	if (key[PIXEL_KEY_GLOW] || snow) s.insert(s.find("};\nSamplerState"), "\tfloat4 glow;  // the gain less one, then the least brightness, colour and warmth of what is lit\n");
 	for (int i = 0; i < 4; i++) {
 		int dimension = key[4 + i] & 0xFF;
 		const char * type = dimension == 3 ? "Texture3D" : dimension == 6 ? "TextureCube" : "Texture2D";
@@ -821,7 +835,9 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			Add(s, "float4 Fetch%d(float2 uv) { return float4(FetchRaw%d(uv).rgb, 1); }\n", i, i);
 		}
 	}
-	s += "float4 main(V2P i) : SV_Target {\n";
+	if (snow) s.insert(s.find("};\nSamplerState"), SNOW_CONSTANTS_SOURCE), s += SNOW_FUNCTIONS_SOURCE;
+	s += snow & SNOW_RAISE ? "float4 main(V2P i, out float depth : SV_Depth) : SV_Target {\n" : "float4 main(V2P i) : SV_Target {\n";
+	if (snow) s += SnowStartSource(snow);
 	s += "\tfloat4 zero = 0, v0 = i.d0, v1 = i.d1;\n";
 	switch (key[2]) {
 	case 1: s += "\tfloat fogFactor = saturate(i.fog);\n"; break;
@@ -833,6 +849,8 @@ std::string PixelSource(const uint32_t * key, size_t) {
 	s += "\tfloat4 fogReg = float4(fogColor.rgb, fogFactor);\n";
 	if (key[0]) Combiners(s, key);
 	else TextureStages(s, key);
+	if (key[PIXEL_KEY_GLOW]) s += "\tresult.rgb *= lerp(1, gain, fogFactor);\n";
+	if (snow) s += SnowEndSource(snow);
 	if (key[1]) {
 		static const char * tests[8] = { "false", "a < r", "a == r", "a <= r", "a > r", "a != r", "a >= r", "true" };
 		Add(s, "\t{\n\t\tint a = (int)round(saturate(result.a) * 255), r = (int)alphaReference.x;\n\t\tif (!(%s)) discard;\n\t}\n",

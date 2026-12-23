@@ -19,7 +19,9 @@
 #include "host.h"
 #undef BOOL
 #undef GetCurrentThread
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
+#import <IOKit/IOKitLib.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #include <SDL3/SDL.h>
@@ -28,11 +30,22 @@
 #include <pthread/qos.h>
 #include <spirv_cross/spirv_cross_c.h>
 #include <algorithm>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+// (AppKit's own headers have a GetCurrentProcess, as ours do)
+@interface NSScreen : NSObject
+@property (class, readonly) NSScreen * mainScreen;
+@property (readonly) NSDictionary * deviceDescription;
+@property (readonly) CGFloat maximumExtendedDynamicRangeColorComponentValue, maximumPotentialExtendedDynamicRangeColorComponentValue;
+@end
+@interface NSWindow : NSObject
+@property (readonly) NSScreen * screen;
+@end
 
 // JSRF_GPUTRACE (Metal::Capture): Metal records only when MTL_CAPTURE_ENABLED is set before its first device, which
 // SDL makes before the renderer does: so before main
@@ -57,7 +70,7 @@ MTLPixelFormat PixelFormat(Format f) {
 	case FORMAT_BC3: return MTLPixelFormatBC3_RGBA;
 	case FORMAT_DEPTH: return DEPTH_FORMAT;
 	case FORMAT_FLOAT16: return MTLPixelFormatRGBA16Float;
-	case FORMAT_HDR10: return MTLPixelFormatRGB10A2Unorm;
+	case FORMAT_HDR10: return MTLPixelFormatRGBA16Float;   // (HdrLinear)
 	}
 	return MTLPixelFormatInvalid;
 }
@@ -73,6 +86,11 @@ struct Texture {
 	bool depth = false;
 	uint8_t samples = 1;
 	bool dirty = false;       // the samples were drawn to since texture was last made from them
+	uint8_t clear = 0;        // what the next pass on it clears as it begins: 1 colour, 2 depth, 4 stencil (dirty until then)
+	uint8_t clearStencil = 0;
+	float clearTo[4] = {};    // the colour, or the depth
+	bool spent = false;       // the samples or depths went with the pass that drew them
+	bool shown = false;       // TextureDesc's
 	id<MTLTexture> Attachment() const { return msaa ? msaa : texture; }
 };
 
@@ -232,6 +250,7 @@ class Metal : public Device {
 		uint8_t cull, fill;
 		int32_t depthBias;
 		uint32_t vertexConstantBytes, pixelConstantBytes;
+		const void * vertexAt, * pixelAt;   // the last draw's constants, when they stay there (Draw::kept)
 	} bound;
 	alignas(16) uint8_t lastVertexConstants[4096], lastPixelConstants[1024];
 	Texture * blank = nullptr;
@@ -413,8 +432,14 @@ class Metal : public Device {
 		[e barrierAfterQueueStages:MTLStageAll beforeStages:before visibilityOptions:MTL4VisibilityOptionDevice];
 	}
 
-	void EndEncoder() {
+	void EndEncoder(MTLStoreAction store = MTLStoreActionStore, bool keepDepth = true) {
 		if (encoder) {
+			if (renderColour) [encoder setColorStoreAction:store atIndex:0];
+			if (renderDepth) {
+				[encoder setDepthStoreAction:keepDepth ? MTLStoreActionStore : MTLStoreActionDontCare];
+				[encoder setStencilStoreAction:keepDepth ? MTLStoreActionStore : MTLStoreActionDontCare];
+				renderDepth->spent = !keepDepth;
+			}
 			[encoder endEncoding];
 			encoder = nil;
 		}
@@ -429,31 +454,7 @@ class Metal : public Device {
 	}
 
 	// A pass over the targets, from what they have (or cleared, as the actions say)
-	void BeginPass(Texture * colour, Texture * depth, const float * clearColour = nullptr, bool clearDepth = false,
-	               bool clearStencil = false, float z = 1, uint8_t s = 0) {
-		EndEncoder();
-		MTL4RenderPassDescriptor * pass = [MTL4RenderPassDescriptor new];
-		Texture * size = colour ? colour : depth;
-		pass.renderTargetWidth = size->width;
-		pass.renderTargetHeight = size->height;
-		if (colour) {
-			MTLRenderPassColorAttachmentDescriptor * a = pass.colorAttachments[0];
-			a.texture = colour->Attachment();
-			a.loadAction = clearColour ? MTLLoadActionClear : MTLLoadActionLoad;
-			if (clearColour) a.clearColor = MTLClearColorMake(clearColour[0], clearColour[1], clearColour[2], clearColour[3]);
-			a.storeAction = MTLStoreActionStore;
-			if (colour->msaa) colour->dirty = true;
-		}
-		if (depth) {
-			pass.depthAttachment.texture = depth->texture;
-			pass.depthAttachment.loadAction = clearDepth ? MTLLoadActionClear : MTLLoadActionLoad;
-			pass.depthAttachment.clearDepth = z;
-			pass.depthAttachment.storeAction = MTLStoreActionStore;
-			pass.stencilAttachment.texture = depth->texture;
-			pass.stencilAttachment.loadAction = clearStencil ? MTLLoadActionClear : MTLLoadActionLoad;
-			pass.stencilAttachment.clearStencil = s;
-			pass.stencilAttachment.storeAction = MTLStoreActionStore;
-		}
+	void Begin(MTL4RenderPassDescriptor * pass, Texture * colour, Texture * depth) {
 		encoder = [cb renderCommandEncoderWithDescriptor:pass];
 		AfterAll(encoder, MTLStageVertex | MTLStageFragment);
 		[encoder setArgumentTable:table atStages:MTLRenderStageVertex | MTLRenderStageFragment];
@@ -463,10 +464,62 @@ class Metal : public Device {
 		Bound fresh = {};
 		bound = fresh;
 	}
+	// A target whose samples were let go, drawn to again without a clear: they are made from their average
+	void Restore(Texture * t) {
+		MTL4RenderPassDescriptor * pass = [MTL4RenderPassDescriptor new];
+		pass.renderTargetWidth = t->width;
+		pass.renderTargetHeight = t->height;
+		pass.colorAttachments[0].texture = t->msaa;
+		pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+		pass.colorAttachments[0].storeAction = MTLStoreActionUnknown;
+		Begin(pass, t, nullptr);
+		OwnDraw(OwnPipeline(pictureShader), t->texture, nearest, nullptr, { 0, 0, (double)t->width, (double)t->height, 0, 1 },
+		        { 0, 0, t->width, t->height });
+		EndEncoder();
+		t->spent = false;
+	}
+	void BeginPass(Texture * colour, Texture * depth, bool whole = false) {
+		EndEncoder();
+		if (colour && colour->spent && !whole && !colour->clear) Restore(colour);
+		MTL4RenderPassDescriptor * pass = [MTL4RenderPassDescriptor new];
+		Texture * size = colour ? colour : depth;
+		pass.renderTargetWidth = size->width;
+		pass.renderTargetHeight = size->height;
+		if (colour) {
+			MTLRenderPassColorAttachmentDescriptor * a = pass.colorAttachments[0];
+			a.texture = colour->shown && ToScreen(colour) ? drawable.texture : colour->Attachment();
+			a.loadAction = whole ? MTLLoadActionDontCare : colour->clear ? MTLLoadActionClear : MTLLoadActionLoad;
+			a.clearColor = MTLClearColorMake(colour->clearTo[0], colour->clearTo[1], colour->clearTo[2], colour->clearTo[3]);
+			a.storeAction = MTLStoreActionUnknown;   // (EndEncoder says)
+			if (colour->msaa) a.resolveTexture = colour->texture;
+			colour->dirty = colour->msaa != nil;
+			colour->clear = 0;
+			colour->spent = false;
+		}
+		if (depth) {
+			if (depth->spent && !(depth->clear & 2)) {
+				static bool logged;
+				if (!logged) logged = true, HostLog("metal: a depth buffer drawn with after its frame, without a clear");
+				depth->clear = 6;
+				depth->clearTo[0] = 0;
+				depth->clearStencil = 0;
+			}
+			pass.depthAttachment.texture = depth->texture;
+			pass.depthAttachment.loadAction = depth->clear & 2 ? MTLLoadActionClear : MTLLoadActionLoad;
+			pass.depthAttachment.clearDepth = depth->clearTo[0];
+			pass.depthAttachment.storeAction = MTLStoreActionUnknown;
+			pass.stencilAttachment.texture = depth->texture;
+			pass.stencilAttachment.loadAction = depth->clear & 4 ? MTLLoadActionClear : MTLLoadActionLoad;
+			pass.stencilAttachment.clearStencil = depth->clearStencil;
+			pass.stencilAttachment.storeAction = MTLStoreActionUnknown;
+			depth->clear = 0;
+			depth->dirty = false;
+		}
+		Begin(pass, colour, depth);
+	}
 
-	void Render(Texture * colour, Texture * depth) {
-		if (encoder && renderColour == colour && renderDepth == depth) return;
-		BeginPass(colour, depth);
+	void Render(Texture * colour, Texture * depth, bool whole = false) {
+		if (!encoder || renderColour != colour || renderDepth != depth) BeginPass(colour, depth, whole);
 	}
 
 	void BeginCommands() {
@@ -487,6 +540,10 @@ class Metal : public Device {
 	}
 
 	// Sends what is recorded: the uploads, then the frame's commands; then the frame event's next value.
+	std::atomic<float> gpuTime { 0 };
+	double gpuEnd = 0;
+	float GpuTime() override { return gpuTime; }
+
 	void SubmitCommands(id<CAMetalDrawable> wait = nil) {
 		EndEncoder();
 		id<MTL4CommandBuffer> list[2];
@@ -514,7 +571,13 @@ class Metal : public Device {
 			residencyChanged = false;
 		}
 		if (wait) [queue waitForDrawable:wait];
-		[queue commit:list count:count];
+		// (what of its time is after the frame before it ended: frames overlap)
+		MTL4CommitOptions * timed = [MTL4CommitOptions new];
+		[timed addFeedbackHandler:^(id<MTL4CommitFeedback> f) {
+			gpuTime = (float)(f.GPUEndTime - std::max(f.GPUStartTime, gpuEnd)) * 1000;
+			gpuEnd = f.GPUEndTime;
+		}];
+		[queue commit:list count:count options:timed];
 		if (wait) [queue signalDrawable:wait];
 		[queue signalEvent:event value:++submitted];
 		frame().done = submitted;
@@ -542,20 +605,18 @@ class Metal : public Device {
 	}
 
 	// The average of a multisampled target's samples, for what reads it: a pass that only resolves them
-	void Resolve(Texture * t) {
-		if (!t->msaa || !t->dirty) return;
-		EndEncoder();
-		MTL4RenderPassDescriptor * pass = [MTL4RenderPassDescriptor new];
-		pass.renderTargetWidth = t->width;
-		pass.renderTargetHeight = t->height;
-		MTLRenderPassColorAttachmentDescriptor * a = pass.colorAttachments[0];
-		a.texture = t->msaa;
-		a.loadAction = MTLLoadActionLoad;
-		a.storeAction = MTLStoreActionStoreAndMultisampleResolve;
-		a.resolveTexture = t->texture;
-		id<MTL4RenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:pass];
-		AfterAll(e, MTLStageVertex | MTLStageFragment);
-		[e endEncoding];
+	// What reads a target calls it: clears what waits to be, and averages its samples. spent: Draw's
+	void Resolve(Texture * t, int spent = 0) {
+		if (!t->dirty) return;
+		if (t->clear) t->depth ? BeginPass(nullptr, t) : BeginPass(t, nullptr);
+		if (!t->msaa) {
+			EndEncoder();
+			t->dirty = false;
+			return;
+		}
+		if (!encoder || renderColour != t) BeginPass(t, nullptr);
+		EndEncoder(spent ? MTLStoreActionMultisampleResolve : MTLStoreActionStoreAndMultisampleResolve, spent < 2);
+		t->spent = spent;
 		t->dirty = false;
 	}
 
@@ -677,11 +738,11 @@ class Metal : public Device {
 	}
 
 	// One of the renderer's own pipelines (a picture or a colour drawn over the pass's target), for the pass begun
-	id<MTLRenderPipelineState> OwnPipeline(const Shader & ps, bool blendless = true) {
+	id<MTLRenderPipelineState> OwnPipeline(const Shader & ps, uint8_t writeMask = 15) {
 		PipelineKey k = {};
 		k.vs = &coverShader;
 		k.ps = &ps;
-		k.writeMask = 15;
+		k.writeMask = writeMask;
 		k.topologyClass = 2;
 		k.samples = renderColour->samples;
 		k.colour = (uint32_t)renderColour->Attachment().pixelFormat;
@@ -690,9 +751,9 @@ class Metal : public Device {
 
 	// A draw of the renderer's own, with what it binds: forgets the draws' bindings
 	void OwnDraw(id<MTLRenderPipelineState> pipeline, id<MTLTexture> texture, id<MTLSamplerState> sampler, const float * colour,
-	             MTLViewport viewport, MTLScissorRect scissor) {
+	             MTLViewport viewport, MTLScissorRect scissor, const State & state = State{}) {
 		[encoder setRenderPipelineState:pipeline];
-		[encoder setDepthStencilState:DepthStateFor(State{}, false)];
+		[encoder setDepthStencilState:DepthStateFor(state, true)];
 		[encoder setCullMode:MTLCullModeNone];
 		[encoder setTriangleFillMode:MTLTriangleFillModeFill];
 		[encoder setDepthBias:0 slopeScale:0 clamp:0];
@@ -770,6 +831,7 @@ public:
 			return nullptr;
 		}
 		Resident(t->texture);
+		t->shown = d.shown;
 		t->samples = t->depth ? (uint8_t)samples : 1;
 		if (d.target && !t->depth && samples > 1) {
 			MTLTextureDescriptor * md = [MTLTextureDescriptor new];
@@ -827,7 +889,9 @@ public:
 	void ClearColour(Texture * target, const float rgba[4], const RECT * rects, UINT count) override {
 		@autoreleasepool {
 		if (!rects && !(encoder && renderColour == target)) {
-			BeginPass(target, nullptr, rgba);   // a pass that begins cleared
+			target->clear = 1;
+			target->dirty = true;
+			memcpy(target->clearTo, rgba, 16);
 			return;
 		}
 		if (!(encoder && renderColour == target)) Render(target, nullptr);
@@ -850,25 +914,39 @@ public:
 	void ClearDepth(Texture * target, bool depth, bool stencil, float z, uint8_t s) override {
 		if (!depth && !stencil) return;
 		@autoreleasepool {
-		// the pass begun again, the depth buffer's parts cleared as it begins
-		if (encoder && renderDepth == target) BeginPass(renderColour, target, nullptr, depth, stencil, z, s);
-		else BeginPass(nullptr, target, nullptr, depth, stencil, z, s);
+		if (encoder && renderDepth == target) {   // drawn, in the pass
+			State state = {};
+			state.depthEnable = state.depthWrite = depth;
+			state.depthFunc = 7;
+			state.stencilEnable = stencil;
+			state.stencilRead = state.stencilWrite = 255;
+			state.stencilFunc = 7;
+			state.stencilPass = MTLStencilOperationReplace;
+			[encoder setStencilReferenceValue:s];
+			OwnDraw(OwnPipeline(fillShader, 0), nil, nil, nullptr, { 0, 0, (double)target->width, (double)target->height, z, z },
+			        { 0, 0, target->width, target->height }, state);
+			return;
+		}
+		if (depth) target->clear |= 2, target->clearTo[0] = z;
+		if (stencil) target->clear |= 4, target->clearStencil = s;
+		target->dirty = true;
 		}
 	}
 
 	void Copy(Texture * to, Texture * from) override {
 		@autoreleasepool {
-		bool samples = to->msaa && from->msaa && to->samples == from->samples && to->width == from->width && to->height == from->height;
-		if (!samples) Resolve(from);
+		bool samples = to->msaa && from->msaa && to->samples == from->samples && !from->spent && to->width == from->width && to->height == from->height;
+		if (!samples || from->clear) Resolve(from);
+		if (to->clear && (to->width > from->width || to->height > from->height)) Resolve(to);
+		to->clear = 0;
 		id<MTL4ComputeCommandEncoder> e = Compute();
 		if (samples) {
 			[e copyFromTexture:from->msaa toTexture:to->msaa];
 			to->dirty = true;
+			to->spent = false;
 		} else {
-			if (to->msaa) {
-				static bool logged;
-				if (!logged) logged = true, HostLog("metal: copy of a plain picture into a multisampled target");
-			}
+			to->spent = to->msaa != nil;   // (its samples are of what it was)
+			to->dirty = false;
 			[e copyFromTexture:from->texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
 			        sourceSize:MTLSizeMake(std::min(to->width, from->width), std::min(to->height, from->height), 1)
 			         toTexture:to->texture destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
@@ -973,9 +1051,9 @@ public:
 				fclose(f);
 			}
 		}
-		// the game's arithmetic as written: no fast math
+		// places as written, that the same corner of two draws is the same; a colour's last bit is nobody's
 		MTLCompileOptions * options = [MTLCompileOptions new];
-		options.mathMode = MTLMathModeSafe;
+		options.mathMode = stage == STAGE_VERTEX ? MTLMathModeSafe : MTLMathModeRelaxed;
 		options.languageVersion = MTLLanguageVersion3_2;
 		NSError * error = nil;
 		id<MTLLibrary> library = [device newLibraryWithSource:[NSString stringWithUTF8String:msl.c_str()] options:options error:&error];
@@ -1054,8 +1132,8 @@ public:
 		k.samples = r.colour->samples;
 		k.colour = (uint32_t)r.colour->Attachment().pixelFormat;
 		for (Texture * t : r.textures)
-			if (t && t->dirty) Resolve(t);
-		Render(r.colour, r.depth);
+			if (t && t->dirty) Resolve(t, r.spent);
+		Render(r.colour, r.depth, r.whole);
 		id<MTLRenderPipelineState> pipeline = PipelineFor(k, r.vertexShader, pixelShader);
 		if (!pipeline) return;
 		if (r.colour->msaa) r.colour->dirty = true;
@@ -1102,10 +1180,12 @@ public:
 		}
 
 		// the constants: those that differ from the last draw's (the table keeps the rest from draw to draw)
-		bool vertexNew = !b.any || r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants ||
-		                 memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes);
-		bool pixelNew = !b.any || r.pixelConstantBytes != b.pixelConstantBytes || r.pixelConstantBytes > sizeof lastPixelConstants ||
-		                memcmp(r.pixelConstants, lastPixelConstants, r.pixelConstantBytes);
+		bool vertexNew = !b.any || (!(r.kept && r.vertexConstants == b.vertexAt) &&
+		                 (r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants || memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes)));
+		b.vertexAt = r.kept ? r.vertexConstants : nullptr;
+		bool pixelNew = !b.any || (!(r.kept && r.pixelConstants == b.pixelAt) &&
+		                 (r.pixelConstantBytes != b.pixelConstantBytes || r.pixelConstantBytes > sizeof lastPixelConstants || memcmp(r.pixelConstants, lastPixelConstants, r.pixelConstantBytes)));
+		b.pixelAt = r.kept ? r.pixelConstants : nullptr;
 		if (vertexNew) {
 			Slice c = Stream(std::max(r.vertexConstantBytes, 16u), CONSTANT_ALIGNMENT);
 			memcpy(c.data, r.vertexConstants, r.vertexConstantBytes);
@@ -1214,10 +1294,17 @@ public:
 		return nil;
 	}
 
+	// The window's picture is drawn into its drawable at once where the two are of a size
+	bool ToScreen(Texture * t) {
+		if (drawable || drawableSize.width != t->width || drawableSize.height != t->height || outputWidth != t->width || outputHeight != t->height || layer.pixelFormat != t->pixel) return false;
+		return drawable = NextDrawable();
+	}
+
 	void EndFrame(Texture * back, UINT pictureWidth, UINT pictureHeight) override {
 		@autoreleasepool {
-		Resolve(back);
-		EndEncoder();
+		Resolve(back, 2);   // (what is drawn next clears first: Restore and BeginPass see to it if not)
+		EndEncoder(MTLStoreActionStore, false);
+		if (drawable) return SubmitCommands(drawable);   // (it is there: ToScreen)
 		drawable = drawableSize.width > 0 ? NextDrawable() : nil;
 		if (!drawable) {
 			SubmitCommands();
@@ -1296,23 +1383,19 @@ public:
 		layer.displaySyncEnabled = on;
 	}
 
+	bool HdrLinear() override { return true; }
+
 	bool SetHdr(bool on) override {
-		bool want = on && DisplayHdr(window, nullptr);
+		bool want = on && DisplayHdr(window, nullptr, nullptr);
 		if (want != hdr) {
 			hdr = want;
-			CGColorSpaceRef space = hdr ? CGColorSpaceCreateWithName(kCGColorSpaceITUR_2100_PQ) : nullptr;
+			CGColorSpaceRef space = hdr ? CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearITUR_2020) : nullptr;
 			layer.pixelFormat = PixelFormat(hdr ? FORMAT_HDR10 : FORMAT_BGRA8);
 			layer.colorspace = space;
 			layer.preferredDynamicRange = hdr ? CADynamicRangeHigh : CADynamicRangeStandard;
-			if (!hdr) layer.EDRMetadata = nil;
 			CGColorSpaceRelease(space);
 		}
 		return hdr;
-	}
-
-	void SetHdrMetadata(float maxNits, float) override {
-		// (10000: the light of a 1 in the PQ curve)
-		if (hdr) layer.EDRMetadata = [CAEDRMetadata HDR10MetadataWithMinLuminance:0.0001f maxLuminance:maxNits opticalOutputScale:10000];
 	}
 
 	void Resize(UINT width, UINT height) override {
@@ -1323,6 +1406,45 @@ public:
 };
 
 }  // namespace
+
+// The panel's peak now, in nits (16.16), or 0: only a Mac's own screen says it
+static float PanelNits() {
+	static io_service_t panel;
+	static bool looked;
+	auto read = [](io_service_t of) {
+		NSNumber * n = CFBridgingRelease(IORegistryEntryCreateCFProperty(of, CFSTR("IOMFBBrightnessLevel"), nullptr, 0));
+		return n.floatValue / 65536;
+	};
+	if (!looked) {
+		looked = true;
+		io_iterator_t all;
+		if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOMobileFramebufferShim"), &all)) return 0;
+		while (io_service_t one = IOIteratorNext(all)) {
+			if (!panel && read(one) > 1) panel = one;
+			else IOObjectRelease(one);
+		}
+		IOObjectRelease(all);
+	}
+	return panel ? read(panel) : 0;
+}
+
+bool DisplayHdr(SDL_Window * window, float * peak, float * white) {
+	NSWindow * w = (__bridge NSWindow *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+	NSScreen * screen = w.screen ?: NSScreen.mainScreen;
+	float over = (float)screen.maximumExtendedDynamicRangeColorComponentValue;
+	if (peak || white) {
+		// (100: Apple's white where the screen does not say)
+		static float desktop = 100;
+		static int frame;
+		if (frame++ % 15 == 0) {
+			float nits = CGDisplayIsBuiltin([screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue]) ? PanelNits() : 0;
+			desktop = nits > 1 ? nits / over : 100;
+		}
+		if (white) *white = desktop;
+		if (peak) *peak = desktop * over;
+	}
+	return screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1;
+}
 
 Device * CreateMetal(SDL_Window * window, UINT width, UINT height) {
 	Metal * m = new Metal;

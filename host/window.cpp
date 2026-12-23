@@ -119,6 +119,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "musicshuffle")) g_options.musicShuffle = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "language")) g_options.language = value;
 		else if (!strcmp(line, "nofog")) g_options.noFog = value != 0;
+		else if (!strcmp(line, "snow")) g_options.snow = value != 0;
 		else if (!strcmp(line, "anisotropy")) g_options.anisotropy = value;
 		else if (!strcmp(line, "server") || !strcmp(line, "serverkey") || !strcmp(line, "name")) {
 			char * to = line[0] == 'n' ? g_options.name : line[6] ? g_options.serverKey : g_options.server;
@@ -380,7 +381,7 @@ static int StepBy(int value, int size, int direction, int low, int high) {
 	return std::clamp(at, low, high);
 }
 float HostHdrPeak();   // host/device.cpp: what the peak is now (the display's when it is Auto), in nits
-void HostHdrChanged();   // host/device.cpp: the peak, the white or the highlights changed
+void HostHdrChanged();   // host/device.cpp: the peak or the white changed
 void HostHdrPeakChanged();   // the peak, from the settings: its pattern is shown a while
 bool HostHdrShown();   // host/device.cpp
 void HostRemakeTargets();   // host/device.cpp
@@ -430,6 +431,10 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 	case 4:
 		g_options.noFog = !g_options.noFog;
 		SetIniValue("nofog", g_options.noFog);
+		break;
+	case 3:
+		g_options.snow = !g_options.snow;
+		SetIniValue("snow", g_options.snow);
 		break;
 	case 5:
 		g_options.anisotropy = Step(s_anisotropies, g_options.anisotropy, direction);
@@ -528,11 +533,9 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 	}
 }
 
-// Whether a setting is left out of the list now: HDR's settings with HDR off, and its peak while nothing is brighter
-// than the game's white (hdrHighlights 0)
+// Whether a setting is left out of the list now: HDR's settings with HDR off
 extern "C" int HostGraphicsHidden(int item) {
 	ReadOptions();
-	if (item == 16 && !g_options.hdrHighlights) return 1;
 	return (item == 10 || item == 16 || item == 17) && !g_options.hdr;
 }
 
@@ -550,6 +553,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 1: snprintf(text, size, g_options.drawDistance == 5000 ? "%d (original)" : "%d", g_options.drawDistance); break;
 	case 2: snprintf(text, size, g_options.objectDistance == 500 ? "%d (original)" : "%d", g_options.objectDistance); break;
 	case 4: snprintf(text, size, g_options.noFog ? "Off" : "On"); break;
+	case 3: snprintf(text, size, g_options.snow ? "On" : "Off"); break;
 	case 5: snprintf(text, size, g_options.anisotropy > 1 ? "%dx" : "Off", g_options.anisotropy); break;
 	case 6:
 		snprintf(text, size, g_options.msaa > 1 ? "%dx MSAA" : "Off", g_options.msaa);

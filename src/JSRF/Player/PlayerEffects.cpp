@@ -95,6 +95,8 @@ extern int g_texIndexPerStage[4];
 	} \
 }
 
+bool SnowFoot(CPlayer * p, int foot);   // Port: Stage/Snow.cpp
+
 // Constructor: no effects yet (handles -1, nothing shown).
 // Address: 0x000947F0
 // Status: matching
@@ -252,8 +254,8 @@ void CPlayerEffects::Exec1Default() {
 			strength = player->speedForwards * 0.432f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
-			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & 0x200) != 0, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[15], &this->active[15], (player->animationFlags & 0x400) != 0, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & 0x200) != 0 && !SnowFoot(player, 0), 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[15], &this->active[15], (player->animationFlags & 0x400) != 0 && !SnowFoot(player, 1), 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
 		} else {
 			keepEffect(effects, &this->handles[14], &this->active[14], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
 			keepEffect(effects, &this->handles[15], &this->active[15], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);
@@ -266,8 +268,8 @@ void CPlayerEffects::Exec1Default() {
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
 			vNormalized(&dir2, &dir2);
-			keepEffect(effects, &this->handles[4], &this->active[4], (player->animationFlags & 8) != 0, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[5], &this->active[5], (player->animationFlags & 0x10) != 0, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[4], &this->active[4], (player->animationFlags & 8) != 0 && !SnowFoot(player, 0), 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[5], &this->active[5], (player->animationFlags & 0x10) != 0 && !SnowFoot(player, 1), 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
 		} else {
 			keepEffect(effects, &this->handles[4], &this->active[4], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
 			keepEffect(effects, &this->handles[5], &this->active[5], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);

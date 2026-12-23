@@ -19,6 +19,7 @@ struct HostOptions {
 	int drawDistance = 5000;    // the far plane, past which nothing is drawn: 5000 as on the Xbox, up to 10000 (HostFarScale)
 	int objectDistance = 500;   // the distance objects are drawn to: 500 as on the Xbox, up to 10000 (HostDrawDistance)
 	bool noFog = false;         // no fog
+	bool snow = false;          // snow over every stage (host/snow.cpp)
 	int anisotropy = 16;        // anisotropic filtering of every smoothed texture: 1 (off, as on the Xbox), 2, 4, 8 or 16
 	int msaa = 4;               // anti-aliasing: the samples of a pixel, 1 (none, as on the Xbox), 2, 4 or 8 (MSAA)
 	int renderScale = 100;      // percent of the resolution the picture is drawn at, then scaled to it: 50 to 400 (below 100 it is drawn smaller and scaled up)
@@ -27,10 +28,8 @@ struct HostOptions {
 	bool vsync = false;         // frames are shown at the display's refresh (no tearing)
 	bool hdr = false;           // HDR on a display that shows it (host/device.cpp, HdrPicture): light brighter than white stays so
 	int paperWhite = 200;       // with it, how bright the game's white is, in nits: 50 to 500
-	int hdrHighlights = 0;      // and the scene's brightest part spread over the range above white (HdrEndScene), up to this many times the white's light: 0 off (nothing is brighter than the game's white), 2 to 20. Not a setting
 	int hdrPeak = 0;            // and the brightest the display shows, in nits: 0 what the display says, else 400 to 10000
 	int hdrUiWhite = 0;         // how bright the HUD's and the menus' white is, in nits: 0 the same as the game's white, else 80 to 500
-	int hdrColour = 0;          // the colours the game's are taken as: 0 BT.709's (as the game was made), 1 DCI-P3's, wider. Not a setting
 	int language = -1;          // the game's language: -1 the disc's own, 0 Japanese, 1 English, 2 French, 3 German, 4 Spanish
 	// What the sound is made for (host/sound.cpp's Output, jsrf.ini's speakers= by a word): 0 whatever the system's
 	// device is, 1 headphones, 2 two speakers, 3 5.1, 4 7.1

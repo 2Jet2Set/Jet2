@@ -211,13 +211,16 @@ void HostMouseHold(bool hold) {
 
 // Whether the display the window is on shows HDR now, and the brightest it shows, in nits: SDL has it as a factor of
 // the white of the desktop, and that white as a factor of 80 nits.
-bool gpu::DisplayHdr(SDL_Window * window, float * peak) {
+#ifndef __APPLE__   // (a Mac's: gpu_metal.mm)
+bool gpu::DisplayHdr(SDL_Window * window, float * peak, float * desktop) {
 	SDL_PropertiesID properties = SDL_GetWindowProperties(window);
 	if (!SDL_GetBooleanProperty(properties, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) return false;
 	float white = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1.0f);
+	if (desktop) *desktop = 80.0f * white;
 	if (peak) *peak = 80.0f * white * SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f);
 	return true;
 }
+#endif
 
 // ---- the window ----------------------------------------------------------------------------------------------------
 

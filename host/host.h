@@ -17,5 +17,6 @@ extern double g_spent[SPENT_KINDS];
 extern unsigned g_spentCount[SPENT_KINDS];
 double HostSeconds();
 uint64_t HostHashBytes(const void * data, size_t bytes);   // of memory, to see that it changed (device.cpp)
+uint64_t HostProbeBytes(const void * data, size_t bytes);  // of a little of it, 8 bytes at least
 #include <string>
 void HostShaderFailed(const std::string & source, const char * errors);   // logs it and saves the source (device.cpp)

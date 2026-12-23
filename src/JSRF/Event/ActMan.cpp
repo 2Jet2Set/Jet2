@@ -1197,6 +1197,7 @@ extern "C" int HostSkipDraw(void);   // host/device.cpp
 extern "C" void HostNetTick(void);   // host/input.cpp: a network session waits here for every player's pad of the tick
 void NetGhostsTick();                // Player/NetGhost.cpp: the other players of a network game
 void NetGraffitiTick();              // Graffiti/NetGraffiti.cpp: and what they sprayed
+void SnowTick();                     // Stage/Snow.cpp
 
 // Address: 0x00013A80
 // Status: matching
@@ -1238,6 +1239,7 @@ void CActMan::IdleSub() {
 	if (g_tick60) s_hidden = FALSE;
 	this->m_bSkipDraw = FALSE;
 	this->ActionExec();
+	SnowTick();
 	if (this->m_bSkipDraw) s_hidden = TRUE;
 	this->m_bSkipDraw = skip || s_hidden;
 	TickRateDraw(!this->m_bSkipDraw && this->m_DrawMode == eDRAWMODE_YES);

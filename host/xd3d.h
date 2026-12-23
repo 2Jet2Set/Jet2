@@ -119,11 +119,13 @@ UINT XLevelSize(const XTextureInfo & info, UINT level);
 UINT XLevelOffset(const XTextureInfo & info, UINT face, UINT level);
 UINT XTextureBytes(const XTextureInfo & info);
 
+struct Glow;
 struct HostTexture {
 	gpu::Texture * texture;
 	float scaleU, scaleV;   // what multiplies a coordinate: 1/size for the linear formats, which count texels
 	int dimension;          // 2, 3, or 6 for a cube
 	bool hd;                // an HD replacement (the hd folder): filtered, through its mipmaps
+	const Glow * glow;      // the light it gives with HDR, or null (glow.h)
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
 void HostTextureTouched(size_t data);
@@ -146,8 +148,8 @@ std::string PixelSource(const uint32_t * key, size_t count);
 std::string ShaderCommonSource();
 
 constexpr int PIXEL_KEY_SIZE = 128;
-constexpr int PIXEL_KEY_HDR = 47;        // a word of the pixel key, from the host: 1 with HDR (g_hostHdr): the highlights added at a shader's end are not clamped to white
-extern bool g_hostHdr;                   // host/device.cpp
+constexpr int PIXEL_KEY_SNOW = 46;       // a word of it from the host: what the snow does to the draw (snow.h), or 0
+constexpr int PIXEL_KEY_GLOW = 47;       // a word of the pixel key, from the host: 1 + the stage whose texture gives light (glow.h), or 0
 constexpr int PIXEL_OPAQUE = 0x400;   // a stage of the pixel key: a texture without alpha whose host texture has it (shaders.cpp)
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
 

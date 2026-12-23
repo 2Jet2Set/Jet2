@@ -251,6 +251,7 @@ struct Options {
 	int logic = 240, start = START_INTROS, character = 0, draw = 5000, objects = 500, anisotropy = 16;
 	int msaa = 4, scale = 100, language = 1, mouseSens = 100;
 	bool vsync = false, hdr = false;
+	bool snow = false;
 	bool boost = false;  // the boost's picture as on the Xbox (PlayerCameraModes.cpp's Original)
 	int fps = 0;         // the frames a second shown at the most: 0 all, FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sounds by the console's own path (host/sound.cpp's XboxDsp)
@@ -318,6 +319,7 @@ static Options Read() {
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
 		else if (!strcmp(line, "boost")) o.boost = value != 0;
+		else if (!strcmp(line, "snow")) o.snow = value != 0;
 		else if (!strcmp(line, "fpslimit")) o.fps = value;
 		else if (!strcmp(line, "xboxdsp")) o.xboxDsp = value != 0;
 		else if (!strcmp(line, "touch")) o.touch = value != 0;
@@ -373,10 +375,10 @@ static bool Write(const Options & o) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\nsnow=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps, o.snow);
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
 	if (!o.keys.empty()) fprintf(file, "keys=%s\n", o.keys.c_str());
@@ -1072,7 +1074,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // the volumes in steps of 5%
-	    bars, touch, xboxDsp, boost, fps;   // fps: 0 no limit, then FPS_LEAST and up
+	    bars, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // How many of the anti-aliasing list are offered: a Mac's GPUs have 4x MSAA at the most
 #ifdef __APPLE__
@@ -1218,6 +1220,7 @@ static void BuildPages() {
 		{ L"Draw Distance", &s_set.draw, DRAWS, DrawTimes },
 		{ L"Object Draw Distance", &s_set.objects, OBJECTS, ObjectTimes },
 		{ L"Fog", &s_set.fog, 2, OnOff },
+		{ L"Snow", &s_set.snow, 2, OnOff },
 		{ L"Boost Effect", &s_set.boost, 2, BoostText },
 		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
 	};
@@ -1764,6 +1767,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Draw Distance", L"How far the stage is drawn." },
 	{ L"Object Draw Distance", L"How far people, cars and objects are drawn." },
 	{ L"Fog", L"The stages' distance fog." },
+	{ L"Snow", L"Snow falls on Tokyo, and you leave trails in it." },
 	{ L"Boost Effect", L"Original: half the frame rate, as on the Xbox." },
 	{ L"Cutscene Bars", L"The black bars over and under cutscenes." },
 	{ L"Reset Controls", L"Every key and button back to the default." },
@@ -2139,6 +2143,7 @@ static void LoadSettings(const Options & o) {
 	s.bars = o.bars;
 	s.xboxDsp = o.xboxDsp;
 	s.boost = o.boost;
+	s.snow = o.snow;
 	s.fps = o.fps <= 0 ? 0 : std::clamp(o.fps, FPS_LEAST, FPS_MOST) - FPS_LEAST + 1;
 	s.touch = o.touch;
 	s.mouseSens = (o.mouseSens < 1 ? 1 : o.mouseSens > SENS_MOST ? SENS_MOST : o.mouseSens) - 1;
@@ -2187,6 +2192,7 @@ static bool Save(Options & o, int & start) {
 	o.bars = s.bars != 0;
 	o.xboxDsp = s.xboxDsp;
 	o.boost = s.boost != 0;
+	o.snow = s.snow != 0;
 	o.fps = s.fps ? FPS_LEAST - 1 + s.fps : 0;
 	o.touch = s.touch != 0;
 	o.mouseSens = s.mouseSens + 1;

@@ -29,7 +29,7 @@ void HostLog(const char * format, ...);   // host/log.cpp
 
 // The settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then the
 // launcher's graphics settings (GRAPHICS on, host/window.cpp's numbers after it): update rate, draw distance, object
-// draw distance, visibility list, fog, anisotropic filtering, anti-aliasing, render scale, vsync, HDR and how bright its
+// draw distance, snow, fog, anisotropic filtering, anti-aliasing, render scale, vsync, HDR and how bright its
 // white is, freelook (with the recentring in one: 12, the old mouse mode, and 20 are not rows), the mouse's
 // sensitivity, the sound's output (14: what the 3D sounds are placed for, host/sound.cpp) and the custom music, then
 // HDR's peak and the HUD's white (18 and 19, the highlights
@@ -40,14 +40,14 @@ void HostLog(const char * format, ...);   // host/log.cpp
 // half). The display's and the graphics' rows show the game behind them, so that what they change can be seen. HDR's
 // three detail rows (its white, peak and HUD white) are left out, drawn and moved through, while HDR is off
 // (HostGraphicsHidden).
-static const int ITEMS = 32, ROWS = 27, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 21, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
+static const int ITEMS = 32, ROWS = 28, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 21, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
 static const int HDR_PEAK = GRAPHICS + 16;
 static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
                                     GRAPHICS + 14, 2, 1, 3, GRAPHICS + 15,
                                     5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
-                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 24 };
+                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 3, GRAPHICS + 24 };
 static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
-	"Update Rate", "Draw Distance", "Object Draw Distance", "" /* 3: unused */, "Fog", "Anisotropic Filtering",
+	"Update Rate", "Draw Distance", "Object Draw Distance", "Snow", "Fog", "Anisotropic Filtering",
 	"Anti-aliasing", "Render Scale", "VSync", "HDR", "HDR Brightness", "Freelook", "Camera Mode", "Mouse Sensitivity", "Sound Output", "Custom Music",
 	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y",
 	"Boost Effect", "Frame Rate Limit"

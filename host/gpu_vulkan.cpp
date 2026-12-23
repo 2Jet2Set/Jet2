@@ -4,7 +4,7 @@
 // The window is SDL's, which loads the system's Vulkan and makes the surface.
 //
 // One command buffer records a frame; the textures made during it are uploaded by a second one, submitted before it.
-// Every image stays in VK_IMAGE_LAYOUT_GENERAL, and a barrier over all memory goes between one target's draws and
+// Every image but a depth buffer no shader reads stays in VK_IMAGE_LAYOUT_GENERAL, and a barrier over all memory goes between one target's draws and
 // whatever follows them (a copy, a clear, another target's draws): the frame has a few dozen of those at most.
 #define VK_NO_PROTOTYPES
 #define VK_USE_PLATFORM_WIN32_KHR   // (for its full-screen extension, which only Windows' drivers have)
@@ -49,7 +49,8 @@ namespace gpu {
 	X(vkCmdClearDepthStencilImage) X(vkCmdClearAttachments) X(vkCmdBeginRendering) X(vkCmdEndRendering) \
 	X(vkCmdBindPipeline) X(vkCmdSetViewport) X(vkCmdSetScissor) X(vkCmdSetBlendConstants) X(vkCmdSetStencilReference) \
 	X(vkCmdBindVertexBuffers) X(vkCmdBindIndexBuffer) X(vkCmdDrawIndexed) X(vkCmdPushDescriptorSetKHR) X(vkCmdCopyBuffer) \
-	X(vkCreateRenderPass) X(vkCreateFramebuffer) X(vkDestroyFramebuffer) X(vkCmdBeginRenderPass) X(vkCmdEndRenderPass)
+	X(vkCreateRenderPass) X(vkCreateFramebuffer) X(vkDestroyFramebuffer) X(vkCmdBeginRenderPass) X(vkCmdEndRenderPass) \
+	X(vkCreateQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
 
 #define VK_DECLARE(name) static PFN_##name name;
 static PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
@@ -91,12 +92,15 @@ struct Texture {
 	UINT width = 0, height = 0;
 	VkFormat format = VK_FORMAT_UNDEFINED;
 	bool depth = false;
+	VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;   // a depth buffer no shader reads: its own, which stays compressed
 	// a multisampled colour target's samples: attachment is their view and image their average (a depth buffer's own
 	// image has the samples)
 	VkImage msaa = VK_NULL_HANDLE;
 	Allocation msaaMemory;
 	uint8_t samples = 1;
 	bool dirty = false;   // the samples were drawn to since image was last made from them
+	uint8_t clear = 0;    // what the next pass on it clears as it begins: 1 colour, 2 depth, 4 stencil (dirty until then)
+	VkClearValue clearTo = {};
 };
 
 struct Shader {
@@ -134,7 +138,7 @@ struct Frame {
 	VkCommandBuffer commands, uploads;
 	VkFence fence;
 	VkSemaphore acquired;
-	bool uploading = false;
+	bool uploading = false, timed = false;
 	std::vector<Chunk> chunks;
 	size_t chunk = 0;
 	std::vector<Texture *> released;
@@ -190,7 +194,7 @@ class Vulkan : public Device {
 	struct PipelineKey {
 		Shader * vs, * ps;
 		State state;
-		uint32_t targets;   // 1 with a depth buffer, the samples from bit 8, the colour's format from bit 16
+		uint32_t targets;   // 1 with a depth buffer, 32 one no shader reads, the samples from bit 8, the colour's format from bit 16
 		bool operator==(const PipelineKey & o) const { return !memcmp(this, &o, sizeof *this); }
 	};
 	struct PipelineKeyHash {
@@ -237,6 +241,7 @@ class Vulkan : public Device {
 		VkBuffer vertexBuffer, indexBuffer;
 		VkIndexType indexType;
 		uint32_t vertexConstantBytes, pixelConstantBytes;   // of the last sent, 0 for none
+		const void * vertexAt, * pixelAt;   // the last draw's constants, when they stay there (Draw::kept)
 	} bound = {};
 	alignas(16) BYTE lastVertexConstants[4096], lastPixelConstants[1024];
 	VkSampler anySampler = VK_NULL_HANDLE;   // for a stage without a texture
@@ -786,11 +791,14 @@ class Vulkan : public Device {
 
 	// targets is a PipelineKey's targets (bit 0 depth, samples at bit 8, colour format at bit 16). Load/store
 	// everything in GENERAL layout, like the dynamic rendering path.
-	VkRenderPass RenderPassFor(uint32_t targets) {
+	// loads: 1 the colour is cleared, 2 not needed; 4 the depth cleared, 8 the stencil
+	VkRenderPass RenderPassFor(uint32_t targets, uint32_t loads = 0) {
+		targets |= loads << 1;
 		VkRenderPass & pass = renderPasses[targets];
 		if (pass) return pass;
 		VkSampleCountFlagBits samples = (VkSampleCountFlagBits)(targets >> 8 & 0xFF);
 		VkAttachmentDescription a[2] = {};
+		VkAttachmentReference colourRef = { 0, VK_IMAGE_LAYOUT_GENERAL }, depthRef = { 1, VK_IMAGE_LAYOUT_GENERAL };
 		a[0].format = (VkFormat)(targets >> 16);
 		a[1].format = depthFormat;
 		for (VkAttachmentDescription & d : a) {
@@ -799,7 +807,10 @@ class Vulkan : public Device {
 			d.storeOp = d.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
 			d.initialLayout = d.finalLayout = VK_IMAGE_LAYOUT_GENERAL;
 		}
-		VkAttachmentReference colourRef = { 0, VK_IMAGE_LAYOUT_GENERAL }, depthRef = { 1, VK_IMAGE_LAYOUT_GENERAL };
+		if (targets & 32) a[1].initialLayout = a[1].finalLayout = depthRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		if (loads & 3) a[0].loadOp = loads & 2 ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_CLEAR;
+		if (loads & 4) a[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+		if (loads & 8) a[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 		VkSubpassDescription subpass = {};
 		subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 		subpass.colorAttachmentCount = 1;
@@ -845,15 +856,27 @@ class Vulkan : public Device {
 	}
 
 	static uint32_t TargetsOf(Texture * colour, Texture * depth) {
-		return (depth != nullptr) | (uint32_t)colour->samples << 8 | (uint32_t)colour->format << 16;
+		return (depth != nullptr) | (depth && depth->layout != VK_IMAGE_LAYOUT_GENERAL) << 5 | (uint32_t)colour->samples << 8 | (uint32_t)colour->format << 16;
 	}
 
-	void Render(Texture * colour, Texture * depth) {
+	void Render(Texture * colour, Texture * depth, bool whole = false) {
 		if (rendering && renderColour == colour && renderDepth == depth) return;
 		Outside();
+		uint32_t loads = whole ? 2 : colour->clear;
+		VkClearValue values[2] = { colour->clearTo };
+		colour->clear = 0;
+		colour->dirty = colour->msaa;
+		if (depth) {
+			loads |= depth->clear << 1;
+			values[1] = depth->clearTo;
+			depth->clear = 0;
+			depth->dirty = false;
+		}
 		if (!dynamicRendering) {
 			VkRenderPassBeginInfo begin = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
-			begin.renderPass = RenderPassFor(TargetsOf(colour, depth));
+			begin.renderPass = RenderPassFor(TargetsOf(colour, depth), loads);
+			begin.clearValueCount = 2;
+			begin.pClearValues = values;
 			begin.framebuffer = FramebufferFor(colour, depth);
 			begin.renderArea.extent = { colour->width, colour->height };
 			vkCmdBeginRenderPass(cb, &begin, VK_SUBPASS_CONTENTS_INLINE);
@@ -865,26 +888,26 @@ class Vulkan : public Device {
 			return;
 		}
 		VkRenderingAttachmentInfo c = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-		VkRenderingAttachmentInfo d = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+		c.imageView = colour->attachment;
+		c.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+		c.loadOp = loads & 2 ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : loads & 1 ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+		c.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+		c.clearValue = values[0];
+		VkRenderingAttachmentInfo d = c, st;
 		VkRenderingInfo info = { VK_STRUCTURE_TYPE_RENDERING_INFO };
-		Texture * size = colour ? colour : depth;
-		info.renderArea.extent = { size->width, size->height };
+		info.renderArea.extent = { colour->width, colour->height };
 		info.layerCount = 1;
-		if (colour) {
-			c.imageView = colour->attachment;
-			c.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-			c.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-			c.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-			info.colorAttachmentCount = 1;
-			info.pColorAttachments = &c;
-		}
+		info.colorAttachmentCount = 1;
+		info.pColorAttachments = &c;
 		if (depth) {
 			d.imageView = depth->attachment;
-			d.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-			d.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-			d.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			d.imageLayout = depth->layout;
+			d.clearValue = values[1];
+			st = d;
+			d.loadOp = loads & 4 ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+			st.loadOp = loads & 8 ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
 			info.pDepthAttachment = &d;
-			info.pStencilAttachment = &d;
+			info.pStencilAttachment = &st;
 		}
 		vkCmdBeginRendering(cb, &info);
 		rendering = true;
@@ -905,6 +928,10 @@ class Vulkan : public Device {
 		return f.uploads;
 	}
 
+	VkQueryPool times = VK_NULL_HANDLE;   // when each frame's commands began and ended
+	float tick = 0, gpuTime = 0;          // ns a count
+	float GpuTime() override { return gpuTime; }
+
 	void BeginCommands() {
 		VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
 		bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -914,6 +941,9 @@ class Vulkan : public Device {
 		written = false;
 		boundPipeline = VK_NULL_HANDLE;
 		memset(&bound, 0, sizeof bound);
+		if (!times) return;
+		vkCmdResetQueryPool(cb, times, frameIndex * 2, 2);
+		vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, times, frameIndex * 2);
 	}
 
 	// Sends what is recorded: the uploads, then the frame's commands. wait: a semaphore for the commands to wait on.
@@ -928,6 +958,8 @@ class Vulkan : public Device {
 			list[count++] = f.uploads;
 			f.uploading = false;
 		}
+		if (times) vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, times, frameIndex * 2 + 1);
+		f.timed = times;
 		vkEndCommandBuffer(cb);
 		list[count++] = cb;
 		VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
@@ -952,6 +984,9 @@ class Vulkan : public Device {
 	void Restart(bool resetStream) {
 		Frame & f = frame();
 		vkWaitForFences(device, 1, &f.fence, VK_TRUE, UINT64_MAX);
+		uint64_t at[2];
+		if (f.timed && vkGetQueryPoolResults(device, times, frameIndex * 2, 2, sizeof at, at, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && at[1] > at[0])
+			gpuTime = (at[1] - at[0]) * tick / 1e6f;
 		for (Texture * t : f.released) Destroy(t);
 		f.released.clear();
 		for (Geometry * g : f.releasedGeometry) {
@@ -1053,16 +1088,29 @@ class Vulkan : public Device {
 	}
 
 	// The average of a multisampled target's samples, for what reads it.
+	// What reads a target calls it: clears what waits to be, and averages its samples
 	void Resolve(Texture * t) {
-		if (!t->msaa || !t->dirty) return;
+		if (!t->dirty) return;
 		Outside();
+		written = true;
+		if (t->clear) {
+			VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+			if (t->depth) {
+				range.aspectMask = (t->clear & 2 ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) | (t->clear & 4 ? VK_IMAGE_ASPECT_STENCIL_BIT : 0);
+				vkCmdClearDepthStencilImage(cb, t->image, VK_IMAGE_LAYOUT_GENERAL, &t->clearTo.depthStencil, 1, &range);
+			} else {
+				vkCmdClearColorImage(cb, t->msaa ? t->msaa : t->image, VK_IMAGE_LAYOUT_GENERAL, &t->clearTo.color, 1, &range);
+				if (t->msaa) Barrier(cb);
+			}
+			t->clear = 0;
+		}
+		t->dirty = false;
+		if (!t->msaa) return;
 		VkImageResolve region = {};
 		region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
 		region.dstSubresource = region.srcSubresource;
 		region.extent = { t->width, t->height, 1 };
 		vkCmdResolveImage(cb, t->msaa, VK_IMAGE_LAYOUT_GENERAL, t->image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
-		written = true;
-		t->dirty = false;
 	}
 
 	VkSampler SamplerFor(const Sampler & s) {
@@ -1222,6 +1270,13 @@ public:
 		outputHeight = height;
 		if (!dxc::Load() || !CreateInstance() || !CreateDevice() || !CreateObjects()) return false;
 		if (!CreateSwapchain()) return false;
+		if (properties.limits.timestampComputeAndGraphics && properties.limits.timestampPeriod > 0) {
+			VkQueryPoolCreateInfo qi = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
+			qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
+			qi.queryCount = FRAMES * 2;
+			vkCreateQueryPool(device, &qi, nullptr, &times);
+			tick = properties.limits.timestampPeriod;
+		}
 		BeginCommands();
 		uint32_t white = 0xFFFFFFFF;
 		TextureDesc d;
@@ -1271,6 +1326,7 @@ public:
 		t->width = d.width;
 		t->height = d.height;
 		t->depth = d.format == FORMAT_DEPTH;
+		if (t->depth && !d.readDepth) t->layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 		t->aspect = t->depth ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
 		uint32_t levels = d.levels;
 		if (d.generateMips) {
@@ -1290,7 +1346,8 @@ public:
 		info.samples = t->depth ? (VkSampleCountFlagBits)samples : VK_SAMPLE_COUNT_1_BIT;
 		info.tiling = VK_IMAGE_TILING_OPTIMAL;
 		info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-		if (t->depth) info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+		if (t->depth && !d.readDepth) info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+		else if (t->depth) info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 		else info.usage |= VK_IMAGE_USAGE_SAMPLED_BIT | (d.target ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0);
 		info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 		VkResult r = vkCreateImage(device, &info, nullptr, &t->image);
@@ -1310,6 +1367,8 @@ public:
 		if (t->depth) {
 			vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
 			vkCreateImageView(device, &vi, nullptr, &t->attachment);
+			vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+			if (d.readDepth) vkCreateImageView(device, &vi, nullptr, &t->view);
 		} else {
 			vi.viewType = d.kind == KIND_3D ? VK_IMAGE_VIEW_TYPE_3D : d.kind == KIND_CUBE ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
 			vkCreateImageView(device, &vi, nullptr, &t->view);
@@ -1344,7 +1403,7 @@ public:
 		b.srcAccessMask = 0;
 		b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
 		b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+		b.newLayout = t->layout;
 		b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 		b.image = t->image;
 		b.subresourceRange = { t->aspect, 0, levels, 0, layers };
@@ -1403,17 +1462,14 @@ public:
 	}
 
 	void ClearColour(Texture * target, const float rgba[4], const RECT * rects, UINT count) override {
-		target->dirty = true;
 		if (!rects && !(rendering && renderColour == target)) {
-			Outside();
-			VkClearColorValue value;
-			memcpy(value.float32, rgba, 16);
-			VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-			vkCmdClearColorImage(cb, target->msaa ? target->msaa : target->image, VK_IMAGE_LAYOUT_GENERAL, &value, 1, &range);
-			written = true;
+			target->clear = 1;
+			target->dirty = true;
+			memcpy(target->clearTo.color.float32, rgba, 16);
 			return;
 		}
 		if (!(rendering && renderColour == target)) Render(target, nullptr);
+		target->dirty = target->msaa;
 		VkClearAttachment a = { VK_IMAGE_ASPECT_COLOR_BIT, 0 };
 		memcpy(a.clearValue.color.float32, rgba, 16);
 		std::vector<VkClearRect> list;
@@ -1440,16 +1496,17 @@ public:
 			vkCmdClearAttachments(cb, 1, &a, 1, &r);
 			return;
 		}
-		Outside();
-		VkClearDepthStencilValue value = { z, s };
-		VkImageSubresourceRange range = { aspect, 0, 1, 0, 1 };
-		vkCmdClearDepthStencilImage(cb, target->image, VK_IMAGE_LAYOUT_GENERAL, &value, 1, &range);
-		written = true;
+		if (depth) target->clear |= 2, target->clearTo.depthStencil.depth = z;
+		if (stencil) target->clear |= 4, target->clearTo.depthStencil.stencil = s;
+		target->dirty = true;
 	}
 
 	void Copy(Texture * to, Texture * from) override {
 		bool samples = to->msaa && from->msaa && to->samples == from->samples;
-		if (!samples) Resolve(from);
+		if (!samples || from->clear) Resolve(from);
+		if (to->clear && (to->width > from->width || to->height > from->height)) Resolve(to);
+		to->clear = 0;
+		to->dirty = false;
 		Outside();
 		VkImageCopy c = {};
 		c.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
@@ -1643,7 +1700,6 @@ public:
 		if (!pipeline) return;
 		for (Texture * t : r.textures)
 			if (t && t->dirty) Resolve(t);
-		r.colour->dirty = true;
 		Bound & b = bound;
 		VkWriteDescriptorSet writes[10];
 		VkDescriptorImageInfo images[4], states[4];
@@ -1660,10 +1716,12 @@ public:
 
 		// the constants: those that differ from the last draw's
 		VkDeviceSize alignment = properties.limits.minUniformBufferOffsetAlignment;
-		bool vertexNew = !b.pushed || r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants ||
-		                 memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes);
-		bool pixelNew = !b.pushed || r.pixelConstantBytes != b.pixelConstantBytes || r.pixelConstantBytes > sizeof lastPixelConstants ||
-		                memcmp(r.pixelConstants, lastPixelConstants, r.pixelConstantBytes);
+		bool vertexNew = !b.pushed || (!(r.kept && r.vertexConstants == b.vertexAt) &&
+		                 (r.vertexConstantBytes != b.vertexConstantBytes || r.vertexConstantBytes > sizeof lastVertexConstants || memcmp(r.vertexConstants, lastVertexConstants, r.vertexConstantBytes)));
+		b.vertexAt = r.kept ? r.vertexConstants : nullptr;
+		bool pixelNew = !b.pushed || (!(r.kept && r.pixelConstants == b.pixelAt) &&
+		                 (r.pixelConstantBytes != b.pixelConstantBytes || r.pixelConstantBytes > sizeof lastPixelConstants || memcmp(r.pixelConstants, lastPixelConstants, r.pixelConstantBytes)));
+		b.pixelAt = r.kept ? r.pixelConstants : nullptr;
 		if (vertexNew) {
 			Slice vc = Stream(r.vertexConstantBytes, alignment);
 			memcpy(vc.data, r.vertexConstants, r.vertexConstantBytes);
@@ -1738,7 +1796,8 @@ public:
 			}
 		}
 
-		Render(r.colour, r.depth);
+		Render(r.colour, r.depth, r.whole);
+		r.colour->dirty = r.colour->msaa;
 		if (pipeline != boundPipeline) {
 			vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 			boundPipeline = pipeline;
@@ -1922,7 +1981,7 @@ public:
 	}
 
 	bool SetHdr(bool on) override {
-		bool want = on && colourSpaces && DisplayHdr(window, nullptr);
+		bool want = on && colourSpaces && DisplayHdr(window, nullptr, nullptr);
 		if (want != hdrWanted) {
 			hdrWanted = want;
 			Resize(outputWidth, outputHeight);

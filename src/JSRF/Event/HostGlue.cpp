@@ -25,14 +25,17 @@ extern "C" float HostHudBar(void);   // host/device.cpp
 extern "C" float HostWindowBar(void);
 extern "C" float HostHudAway(void);   // host/device.cpp: the HUD hidden
 float HudWindowDx(int side) { return (float)side * (HostHudAway() > 0.0f ? HostHudAway() : HostWindowBar()); }
+extern "C" int HostPlayerViews(void) {
+	int views = 0;
+	for (int id = 0x4C; g_lpActMan && id <= 0x4F; id++)   // eACTID_PLAYERCAMERA_MIN to _MAX
+		if (g_lpActMan->GetAction((eACTID)id)) views++;
+	return views;
+}
 float HudDx(int side) {
 	if (HostHudAway() > 0.0f) return (float)side * HostHudAway();
 	float bar = HostHudBar();
 	if (bar <= 0.0f || !g_lpActMan) return 0.0f;
-	int cameras = 0;
-	for (int id = 0x4C; id <= 0x4F; id++)   // eACTID_PLAYERCAMERA_MIN to _MAX
-		if (g_lpActMan->GetAction((eACTID)id)) cameras++;
-	if (cameras > 1) return 0.0f;
+	if (HostPlayerViews() > 1) return 0.0f;
 	return (float)side * (bar + (bar < HUD_NEARER ? bar : HUD_NEARER));
 }
 

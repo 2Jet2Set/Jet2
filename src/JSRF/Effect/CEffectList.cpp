@@ -78,12 +78,15 @@ void CEffectList::Exec0Default() {
 	}
 }
 
+void SnowPerson(const void * who, const D3DVECTOR & at);   // Stage/Snow.cpp
+
 // Address: 0x000C3A20
 // Status: matching
 // Runs the second phase of the elements that are not further than 400 and
 // are active (bit 0 set, bit 1 clear).
 void CEffectList::Exec1Default() {
 	for (EffectElement * element = this->first; element != NULL; element = element->next) {
+		if ((element->flags & 2) == 0) SnowPerson(element, element->position);
 		if (element->cameraDistance <= 400.0f * DrawScale() && (element->flags & 2) == 0 && (element->flags & 1) != 0) {
 			element->TryStart();
 		}

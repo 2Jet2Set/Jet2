@@ -19,6 +19,7 @@
 #include "host.h"
 #include "png.h"
 #include "skin.h"
+#include "glow.h"
 
 
 int HostSkinPictureOf(const uint8_t * data, size_t bytes, unsigned width, unsigned height, unsigned format);   // skins.cpp
@@ -494,7 +495,11 @@ struct CacheEntry {
 	gpu::Texture * texture = nullptr;
 	uint64_t hash = 0;
 	uint64_t seen = 0;      // HostHashBytes of what it was made of: many times faster than Hash, which names the files of hd
+	uint64_t probe = 0;     // HostProbeBytes of it
+	bool changed = false;   // once made, it was drawn into
+	uint8_t turn = 0;       // when all of it is looked at
 	bool hd = false;        // drawn from a replacement in the hd folder
+	const Glow * glow = nullptr;
 	int skin = -1;          // character texture id (host/skins.cpp), or -1
 	unsigned checked = 0;
 	unsigned used = 0;
@@ -504,7 +509,9 @@ static std::unordered_map<CacheKey, CacheEntry, CacheHash> s_cache;
 // A mission's file is loaded: the textures nothing drew in the one before it are let go, with the next frame. (Each
 // stage's lie at addresses of their own, so those of stages gone by are never asked for again.)
 static std::atomic<bool> s_newMission;
-void HostTextureMission() { s_newMission = true; }
+static std::atomic<unsigned> s_missions;
+void HostTextureMission() { s_newMission = true; s_missions++; }
+unsigned HostTextureMissions() { return s_missions; }
 static void DropUnused() {
 	static unsigned since;   // the frame the mission before began with
 	if (!s_newMission.exchange(false)) return;
@@ -585,6 +592,37 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 	return entry.texture != nullptr;
 }
 
+static std::unordered_map<const Glow *, GlowMap> s_glowMaps;
+const GlowMap * HostGlowMap(const Glow * glow) {
+	auto it = s_glowMaps.find(glow);
+	return it == s_glowMaps.end() ? nullptr : &it->second;
+}
+
+static void MakeGlowMap(const Glow * glow, const XTextureInfo & info, const uint8_t * data) {
+	if (!glow || info.cube || info.volume || !XIsCompressed(info.format) || info.width < 4 || info.height < 4 || s_glowMaps.count(glow)) return;
+	GlowMap & map = s_glowMaps[glow];
+	UINT blockBytes = info.format == 0x0C ? 8 : 16, wide = info.width / 4, high = info.height / 4;
+	std::vector<uint32_t> count(GlowMap::SIDE * GlowMap::SIDE);
+	for (UINT y = 0; y < std::max(high * 4, (UINT)GlowMap::SIDE); y++)
+		for (UINT x = 0; x < std::max(wide * 4, (UINT)GlowMap::SIDE); x++) {
+			UINT tx = x % (wide * 4), ty = y % (high * 4);
+			static uint32_t block[16];
+			static const uint8_t * of;
+			const uint8_t * at = data + ((size_t)(ty / 4) * wide + tx / 4) * blockBytes;
+			if (at != of || !(x | y)) HostDecodeBlock(info.format, of = at, block);
+			uint32_t p = block[ty % 4 * 4 + tx % 4];
+			UINT my = y * GlowMap::SIDE / std::max(high * 4, (UINT)GlowMap::SIDE), mx = x * GlowMap::SIDE / std::max(wide * 4, (UINT)GlowMap::SIDE);
+			count[my * GlowMap::SIDE + mx]++;
+			float c[3] = { (p >> 16 & 255) / 255.0f, (p >> 8 & 255) / 255.0f, (p & 255) / 255.0f };
+			float top = std::max({ c[0], c[1], c[2] }), low = std::min({ c[0], c[1], c[2] });
+			auto part = [](float v) { return std::clamp(v * 4, 0.0f, 1.0f); };
+			float lit = part(top - glow->bright) * part(top - low - glow->colour) * part(std::min(c[0], c[1]) - c[2] - glow->warm) * (p >> 24) / 255.0f;
+			if (lit > 0) for (int k = 0; k < 3; k++) map.light[my][mx][k] += powf(c[k], 2.2f) * glow->light * lit;
+		}
+	for (int i = 0; i < GlowMap::SIDE * GlowMap::SIDE; i++)
+		for (float & c : map.light[i / GlowMap::SIDE][i % GlowMap::SIDE]) c /= std::max(count[i], 1u);
+}
+
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	if (!texture->Data) return false;
 	XTextureInfo info = XDecodeTexture(texture);
@@ -596,10 +634,26 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 		const uint8_t * data = (const uint8_t *)texture->Data;
 		UINT bytes = XTextureBytes(info);
 		if (IsBadReadPtr(data, bytes)) return false;
-		double start = HostSeconds();
-		uint64_t seen = HostHashBytes(data, bytes);
-		uint64_t hash = entry.texture && seen == entry.seen ? entry.hash : Hash(data, bytes, info.format);
-		g_spent[SPENT_HASH] += HostSeconds() - start;
+		double start;
+		// as the geometry's (device.cpp): one that never changed is looked at whole one frame in 16, else here and there
+		static const bool check = getenv("JSRF_KEEPCHECK");
+		uint64_t probe = bytes > 4096 ? HostProbeBytes(data, bytes) : 0;
+		bool probed = probe && entry.texture && !entry.changed && probe == entry.probe && ((s_frame + entry.turn) & 15);
+		uint64_t seen = probed && !check ? entry.seen : HostHashBytes(data, bytes);
+		if (probed && seen != entry.seen) HostLog("keepcheck: missed, a texture %ux%u, format %x", info.width, info.height, info.format);
+		if (!entry.texture) {
+			static uint8_t turn;
+			entry.turn = turn++;
+		} else if (seen != entry.seen) {
+			entry.changed = true;
+		}
+		entry.probe = probe;
+		uint64_t hash = entry.hash;
+		if (!entry.texture || seen != entry.seen) {
+			start = HostSeconds();
+			hash = Hash(data, bytes, info.format);
+			g_spent[SPENT_HASH] += HostSeconds() - start;
+		}
 		entry.seen = seen;
 		if (!entry.texture || hash != entry.hash) {
 			g_gpu->Release(entry.texture);
@@ -612,6 +666,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			g_spentCount[SPENT_CREATE]++;
 			if (!made) return false;
 			entry.hash = hash;
+			entry.glow = GlowOf(hash);
+			MakeGlowMap(entry.glow, info, data);
 			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
 		}
 	}
@@ -621,6 +677,7 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.scaleV = info.linear ? 1.0f / info.height : 1.0f;
 	out.dimension = info.cube ? 6 : info.volume ? 3 : 2;
 	out.hd = entry.hd;
+	out.glow = entry.glow;
 	if (entry.hash == MENU_SHEET && !s_plainSheet && HostPlayStation())
 		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;
 	if (entry.skin >= 0)

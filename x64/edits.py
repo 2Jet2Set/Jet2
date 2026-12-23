@@ -215,7 +215,7 @@ EDITS = {
         ('\t\t\tif (i < region->count) {\n\t\t\t\tregion->hits[region->hitCount].kind', '\t\t\tif (i < region->count && this->used < 4096) {\n\t\t\t\tregion->hits[region->hitCount].kind'),
     ],
     'JSRF/Files/StageBin.cpp': [
-        ('#include <string.h>\n', '#include <string.h>\nvoid NetDoorsModel(struct StageBin * stage, struct ProgressNode * node, const void * textures);   // JSRF/Mission/NetDoors.cpp\nvoid NetDoorsHalls(struct StageBin * stage);\nvoid NetDoorsStageGone(struct StageBin * stage);\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\nextern "C" void HostBackdrop(int on);\nextern "C" int HostFreeCam(void);\n'),
+        ('#include <string.h>\n', '#include <string.h>\nvoid NetDoorsModel(struct StageBin * stage, struct ProgressNode * node, const void * textures);   // JSRF/Mission/NetDoors.cpp\nvoid NetDoorsHalls(struct StageBin * stage);\nvoid NetDoorsStageGone(struct StageBin * stage);\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\nextern "C" void HostBackdrop(int on);\nextern "C" void HostSnowView(const float * view);   // host/snow.cpp\nextern "C" int HostFreeCam(void);\n'),
         # the parks' way out (JSRF/Mission/NetDoors.cpp): cut as the models are loaded, drawn after them
         ('\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].progress->Create(',
          '\t\t\t\tNetDoorsModel(this, node, this->models[model].textures);\n\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].progress->Create('),
@@ -253,9 +253,10 @@ EDITS = {
          '\t\t\t\tMarkSeen(this, i);\n'
          '\t\t\t\tif (HostFreeCam()) MarkAll(this);\n'
          '\t\t\t\treturn;\n'),
+        ('\tStoreMatrix(matrix);\n\tmatrix[12] = 0.0f;', '\tStoreMatrix(matrix);\n\tfloat view[16];\n\tmemcpy(view, matrix, sizeof view);\n\tmatrix[12] = 0.0f;'),
         # the sky and the skyline, which hide nothing of a stage drawn farther than they are (host/device.cpp)
         ('\tfor (k = 0; k < 5; k++) {\n\t\tif (this->progresses[this->animGroup][k] != NULL) {\n',
-         '\tHostBackdrop(1);\n\tfor (k = 0; k < 5; k++) {\n\t\tif (this->progresses[this->animGroup][k] != NULL) {\n'),
+         '\tHostSnowView(view);\n\tHostBackdrop(1);\n\tfor (k = 0; k < 5; k++) {\n\t\tif (this->progresses[this->animGroup][k] != NULL) {\n'),
         ('this->animFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tPopMatrix();\n',
          'this->animFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tHostBackdrop(0);\n\tPopMatrix();\n'),
     ],
