@@ -55,6 +55,8 @@ XZ_SHA256 = '753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2'
 DXC_SOURCE = LOCAL / 'dxc-src'
 HEADERS = LOCAL / 'headers/include'
 EXE = '.exe' if os.name == 'nt' else ''
+# clang names files from the repository's root, not from this machine's (.local/llvm may be a link)
+RELATIVE = [f'-ffile-prefix-map={PORT}=.', f'-ffile-prefix-map={(LOCAL / "llvm").resolve()}=.local/llvm']
 
 
 def run(*args):
@@ -256,7 +258,7 @@ def dxc_source():
 # (LLVM 3.7 specializes a trait that newer libraries forbid, and asks for a cmake older than any there is)
 DXC_OPTIONS = ['-C', DXC_SOURCE / 'cmake/caches/PredefinedParams.cmake', '-DHLSL_INCLUDE_TESTS=OFF', '-DSPIRV_BUILD_TESTS=OFF',
                '-DLLVM_INCLUDE_TESTS=OFF', '-DCLANG_INCLUDE_TESTS=OFF', '-DLLVM_DEFAULT_TARGET_TRIPLE=dxil-ms-dx',
-               '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DCMAKE_CXX_FLAGS=-Wno-invalid-specialization']
+               '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', f'-DCMAKE_C_FLAGS={" ".join(RELATIVE)}', f'-DCMAKE_CXX_FLAGS={" ".join(RELATIVE)} -Wno-invalid-specialization']
 
 
 def dxc():
@@ -265,4 +267,4 @@ def dxc():
         print('building libdxcompiler.dylib', flush=True)
         build(DXC_SOURCE, folder, *DXC_OPTIONS, *for_mac(), targets=('dxcompiler', 'llvm-tblgen', 'clang-tblgen'))
     dxc_source()
-    return kept(DXC_SOURCE / 'build', f'{DXC[1]} {DEPLOYMENT}', make) / 'lib/libdxcompiler.dylib'
+    return kept(DXC_SOURCE / 'build', f'{DXC[1]} {DEPLOYMENT} relative', make) / 'lib/libdxcompiler.dylib'

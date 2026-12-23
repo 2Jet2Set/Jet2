@@ -55,6 +55,14 @@ def fresh(name):
     return folder
 
 
+def no_home(folder):
+    """Stops when a file of the release names this machine's home folder."""
+    home = str(Path.home())
+    found = [str(f.relative_to(folder)) for f in folder.rglob('*') if f.is_file() and any(w in f.read_bytes() for w in (home.encode(), home.encode('utf-16-le')))]
+    if found:
+        sys.exit(f'{home} is in ' + ', '.join(found))
+
+
 def windows(hd):
     name = f'Jet2-v{VERSION}-windows'
     folder = fresh(name)
@@ -65,6 +73,7 @@ def windows(hd):
         if (PORT / dll).exists():
             shutil.copy2(PORT / dll, folder / dll)
     common(folder, hd)
+    no_home(folder)
     out = DIST / f'{name}.zip'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(folder.rglob('*')):
@@ -91,6 +100,7 @@ def linux(hd):
     shutil.copy2(sdl.resolve(), folder / 'libSDL3.so.0')
     portable(folder)
     common(folder, hd)
+    no_home(folder)
     (folder / 'VERSION').write_text(VERSION + '\n', newline='\n')   # (which the AppImage looks at)
     out = DIST / f'{name}.tar.gz'
 
@@ -252,13 +262,14 @@ def macos(hd):
 </plist>
 ''')
     common(folder, hd)
+    no_home(folder)
     for binary in [*have.values(), mac / 'libdxcompiler.dylib', *programs]:
         run('codesign', '--force', '--sign', '-', str(binary))
     run('codesign', '--force', '--sign', '-', str(folder / 'Jet2.app'))
     # (not a zip: the Windows launcher updates itself from the first .zip of the latest release, which is Windows' alone)
     out = DIST / f'{name}.tar.gz'
     out.unlink(missing_ok=True)
-    run('tar', '-czf', str(out), '-C', str(folder.parent), folder.name)
+    run('tar', '--uid', '0', '--gid', '0', '--uname', '', '--gname', '', '-czf', str(out), '-C', str(folder.parent), folder.name)
     return out
 
 

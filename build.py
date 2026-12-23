@@ -375,18 +375,18 @@ if MAC:
 def target_flags(target):
     """clang's words for the system: its triple and where its headers and libraries are."""
     if target == ANDROID:   # (_FORTIFY_SOURCE: as macOS's below)
-        return [f'--target={target}', f'--sysroot={SYSROOTS[target]}', '-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0']
+        return [f'--target={target}', *fetch.RELATIVE, f'--sysroot={SYSROOTS[target]}', '-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0']
     if target == WINDOWS:
-        return [f'--target={target}', f'--sysroot={SYSROOTS[target]}', '-fgnuc-version=4.2.1', '-D_WIN32_WINNT=0x0A00', '-D_FILE_OFFSET_BITS=64',
+        return [f'--target={target}', *fetch.RELATIVE, f'--sysroot={SYSROOTS[target]}', '-fgnuc-version=4.2.1', '-D_WIN32_WINNT=0x0A00', '-D_FILE_OFFSET_BITS=64',
                 '-D_POSIX_THREAD_SAFE_FUNCTIONS']
     if target == DARWIN:
-        return [f'--target={target}', '-isysroot', str(SYSROOTS[target]), f'-I{X64_FUNCS / "darwin"}',
+        return [f'--target={target}', *fetch.RELATIVE, '-isysroot', str(SYSROOTS[target]), f'-I{X64_FUNCS / "darwin"}',
                 # as MSVC, clang stops calling itself GCC, which the SDK's headers ask; and the SDK's checked memcpy
                 # and the like are macros, which the game's own declarations of them cannot be
                 '-fgnuc-version=4.2.1', '-D_FORTIFY_SOURCE=0']
     # Linux: the libm functions glibc 2.43 versioned anew are taken at their old versions (host/posix/glibc_compat.h),
     # so the game runs on glibc 2.38 and newer, not only on the sysroot's 2.43 (tools/package.py checks it)
-    return [f'--target={target}', f'--sysroot={SYSROOTS[target]}', '-include', str(HOST / 'posix/glibc_compat.h')]
+    return [f'--target={target}', *fetch.RELATIVE, f'--sysroot={SYSROOTS[target]}', '-include', str(HOST / 'posix/glibc_compat.h')]
 
 
 def arm64_includes(target):
@@ -578,7 +578,7 @@ def link(target, objs):
               *([f'-I{sdl3.macos() / "include"}', f'-I{fetch.spirv_cross() / "include"}'] if target == DARWIN else []),
               *([f'-I{ANDROID_WORK / "sdl/include"}'] if target == ANDROID else []),
               *([f'-I{sdl3.windows() / "include"}', f'-I{fetch.HEADERS}'] if target == WINDOWS else [])]
-    headers = max(p.stat().st_mtime for p in [*HOST.glob('*.h'), *(HOST / 'posix').glob('*.h'), PORT / 'build.py', PORT / 'VERSION'])   # (the version is compiled in)
+    headers = max(p.stat().st_mtime for p in [*HOST.glob('*.h'), *(HOST / 'posix').glob('*.h'), PORT / 'build.py', PORT / 'tools/fetch.py', PORT / 'VERSION'])   # (the version is compiled in)
     sources = sorted(HOST.glob('*.cpp')) + sorted((HOST / 'posix').glob('*.cpp'))
     if target == DARWIN:   # Metal 4 (gpu_metal.mm) is macOS's renderer, in place of Vulkan
         sources = sources + sorted(HOST.glob('*.mm'))   # (gpu_vulkan.cpp loads Vulkan itself, through SDL: JSRF_RENDERER=vulkan)
@@ -671,7 +671,7 @@ def link(target, objs):
 </dict>
 </plist>
 ''')
-        link = [*clang, f'-Wl,-sectcreate,__TEXT,__info_plist,{out / "Info.plist"}', f'--ld-path={tool("ld64.lld")}', *os.environ.get('GAME_LDFLAGS', '').split(), *(['-fprofile-instr-generate'] if VARIANT == '-cover' else []), '-o', str(exe), '-Wl,--error-limit=0', '-Wl,-dead_strip_dylibs', '-Wl,-no_fixup_chains',   # (the game's structures are packed by 4, and a chained pointer across a page is never set)
+        link = [*clang, f'-Wl,-sectcreate,__TEXT,__info_plist,{out / "Info.plist"}', f'--ld-path={tool("ld64.lld")}', f'-Wl,-oso_prefix,{PORT}/', *os.environ.get('GAME_LDFLAGS', '').split(), *(['-fprofile-instr-generate'] if VARIANT == '-cover' else []), '-o', str(exe), '-Wl,--error-limit=0', '-Wl,-dead_strip_dylibs', '-Wl,-no_fixup_chains',   # (the game's structures are packed by 4, and a chained pointer across a page is never set)
                 f'-L{sdl3.MACOS}', '-Wl,-rpath,@executable_path']
         spirv = fetch.spirv_cross() / 'lib'
         libs = ['-lSDL3', '-lm', *[str(spirv / f'libspirv-cross-{p}.a') for p in ('c', 'msl', 'hlsl', 'cpp', 'reflect', 'glsl', 'util', 'core')],
@@ -836,7 +836,7 @@ def build_launcher(target, out, clang):
             sys.exit(f'{src.name}:\n' + (r.stdout + r.stderr)[-6000:])
         objs.append(str(obj))
     if mac:
-        link = [*clang, f'--ld-path={tool("ld64.lld")}', '-o', str(PORT / 'launcher'), *objs, f'-L{sdl3.MACOS}',
+        link = [*clang, f'--ld-path={tool("ld64.lld")}', f'-Wl,-oso_prefix,{PORT}/', '-o', str(PORT / 'launcher'), *objs, f'-L{sdl3.MACOS}',
                 '-Wl,-rpath,@executable_path', '-Wl,-rpath,@executable_path/../Frameworks', '-lSDL3',
                 '-framework', 'CoreFoundation']
     elif target == ANDROID:
