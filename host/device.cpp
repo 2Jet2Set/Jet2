@@ -2409,6 +2409,7 @@ static std::vector<std::function<void()>> s_compileJobs;
 static CONDITION_VARIABLE s_compileReady = CONDITION_VARIABLE_INIT;
 
 static unsigned __stdcall CompileThread(void *) {
+	g_systemHeap = true;
 	for (;;) {
 		AcquireSRWLockExclusive(&s_shaderLock);
 		while (s_compileJobs.empty()) SleepConditionVariableSRW(&s_compileReady, &s_shaderLock, INFINITE, 0);

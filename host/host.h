@@ -6,6 +6,7 @@ void HostDumpOtherThreads();
 void HostLog(const char * format, ...);
 extern char g_card[128];
 void HostMachine(char * text, size_t size);
+extern thread_local bool g_systemHeap;   // host/crt.cpp
 void HostLogEnded(const char * why);   // logs a clean exit (host/log.cpp)
 void HostEvent(const char * format, ...);   // adds a line to the flight recorder, logged on a crash (host/log.cpp)
 void HostRecentLog(FILE * out);   // the last lines logged, oldest first

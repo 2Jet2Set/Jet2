@@ -14,6 +14,7 @@
 #define calloc __wrap_calloc
 #define realloc __wrap_realloc
 extern "C" {
+void * __real_malloc(size_t bytes);
 void __real_free(void * p);
 void * __real_realloc(void * p, size_t bytes);
 }
@@ -191,8 +192,9 @@ size_t __cdecl _msize(void * p) { return p ? ((Header *)p - 1)->bytes : 0; }
 
 }
 
-void * operator new(size_t bytes) { return Allocate(bytes, CALLER); }
-void * operator new[](size_t bytes) { return Allocate(bytes, CALLER); }
+thread_local bool g_systemHeap;   // set on threads that would hold up the game's heap (CompileThread)
+void * operator new(size_t bytes) { return g_systemHeap ? __real_malloc(bytes) : Allocate(bytes, CALLER); }
+void * operator new[](size_t bytes) { return g_systemHeap ? __real_malloc(bytes) : Allocate(bytes, CALLER); }
 void operator delete(void * p) noexcept { free(p); }
 void operator delete[](void * p) noexcept { free(p); }
 void operator delete(void * p, size_t) noexcept { free(p); }
