@@ -583,6 +583,7 @@ inline int CityPiece(int mission) {
 	if (mission == 0 || mission == 81 || mission == 84 || mission == 86) return 22;
 	if (mission >= 10 && mission < 80) return (mission - 10) / 5;
 	switch (mission) {
+	case 4: return 13;             // the Site of Tokyo Line, off the skyscraper district
 	case 82: case 87: return 11;   // the Rokkaku Expo Stadium site
 	case 83: case 89: return 7;    // the bottom point of the Sewage Facility
 	case 88: return 1;             // Chuo Street

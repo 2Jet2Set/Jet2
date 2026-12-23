@@ -36,6 +36,7 @@ int   sprintf(char *, const char *, ...);
 static const UINT CHAPTER = 9, GARAGE = 0, SHOWA_PARK = 81, EXPO_TRACK = 82, SEWAGE_TRACK = 83, RADEN_PARK = 84,
                   TSUZURA_PARK = 86;   // (not 85: the world's stages that one can begin in are the multiples of 5)
 static const UINT EXPO_SITE = 65;      // the Rokkaku Expo Stadium site of the world
+static const UINT TOKYO_LINE = 4, SKYSCRAPER = 75;
 static const int  EXPO_FENCE = 1;      // its mission's list of objects that is the fence across the yard's corner
 
 // The arenas: their number in chapter 9, and the versus mission whose stage and places they have
@@ -45,10 +46,10 @@ static const struct { UINT mission, chapter, versus; } s_arenas[] = {
 	{ SHOWA_PARK, 24, 0 }, { RADEN_PARK, 24, 10 }, { TSUZURA_PARK, 24, 20 }, { EXPO_TRACK, 20, 10 }, { SEWAGE_TRACK, 20, 20 },
 	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { 91, 20, 50 }, { 92, 9, 21 }, { 98, 32, 22 }, { 99, 32, 31 },
 	// The stages the story alone has (Media\Stage\Custom), by a mission of it that is played or shown in each: Shibuya
-	// Terminal with the tower in it (three of them), the hall under the tower and the last fight's place, and the eight
+	// Terminal with the tower in it (three of them), the Site of Tokyo Line and the last fight's place, and the eight
 	// that the scenes between the chapters are shown in, each several of the city's stages as one. /go takes one there
-	// (host/online.cpp's HIDDEN_STAGE has the words); no door does
-	{ 1, 8, 11 }, { 2, 8, 12 }, { 3, 8, 98 }, { 4, 8, 80 }, { 6, 8, 90 },
+	// (host/online.cpp's HIDDEN_STAGE has the words); a door goes only to the Site of Tokyo Line
+	{ 1, 8, 11 }, { 2, 8, 12 }, { 3, 8, 98 }, { TOKYO_LINE, 8, 80 }, { 6, 8, 90 },
 	{ 7, 1, 96 }, { 8, 2, 96 }, { 9, 3, 96 }, { 11, 4, 96 }, { 12, 5, 96 }, { 13, 6, 96 }, { 14, 7, 96 }, { 16, 8, 96 },
 	// The stages of a Tagger's Tag (host/netwire.h's WORLD_STAGE has their numbers): each stage of the world made of the
 	// world's own mission of it, with its cans and what stands in it and none of what walks or drives there, which
@@ -75,7 +76,7 @@ extern "C" int HostNetTrack(int mission);   // host/online.cpp
 // out through it (0 is +z, 0x4000 +x): ahead is out. The name comes up on the blue band from `name` on, within `half` to
 // either side; from `region` on the camera stays at `camera` while one skates away from it; from `exit` on, within `wide`,
 // the screen fades. goes: the mission; place: where one arrives in it.
-static const UINT GARAGE_NAME = 22;        // the disc's own names of the band: 0 to 22
+static const UINT GARAGE_NAME = 22, SKYSCRAPER_NAME = 13;   // the disc's own names of the band: 0 to 22
 static const UINT OWN_NAME = 0x100;        // and the doors' that it has none of: this and the door's number
 static const int  ARENA_PLACE = 8;         // the places of the three parks are eight; the next is their door's
 static const struct NetDoor {
@@ -83,7 +84,7 @@ static const struct NetDoor {
 	D3DVECTOR    origin;
 	int          facing;
 	float        half, low, high, name, region, camera, wide, exit, end;
-	const char * own;      // its name, or NULL: the Garage's
+	const char * own;      // its name, or NULL: the disc's
 	UINT         goes;
 	int          place;
 } s_doors[] = {
@@ -93,6 +94,7 @@ static const struct NetDoor {
 	{ SHOWA_PARK, { 0.0f, 0.0f, 310.0f }, 0, 50.0f, -10.0f, 45.0f, -110.0f, -95.0f, -170.0f, 30.0f, 52.0f, 300.0f, NULL, GARAGE, 18 },
 	{ RADEN_PARK, { 0.0f, 0.0f, 330.0f }, 0, 50.0f, -10.0f, 28.0f, -110.0f, -90.0f, -195.0f, 30.0f, 52.0f, 300.0f, NULL, GARAGE, 19 },
 	{ TSUZURA_PARK, { 0.0f, 80.0f, 400.0f }, 0, 50.0f, -10.0f, 25.0f, -90.0f, -70.0f, -120.0f, 30.0f, 52.0f, 300.0f, NULL, GARAGE, 20 },
+	{ TOKYO_LINE, { 2193.2f, -781.6f, 654.2f }, 37973, 90.0f, -10.0f, 100.0f, -125.0f, -110.0f, -185.0f, 90.0f, -25.0f, 200.0f, NULL, SKYSCRAPER, 9 },
 };
 static const int DOORS = sizeof s_doors / sizeof *s_doors;
 
@@ -163,7 +165,7 @@ static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCoun
 				memset(&name, 0, sizeof name);
 				memcpy(&name.volume, volume, sizeof volume);
 				memcpy(&name.nameParam0_MAYBE, at, sizeof at);
-				name.name = door.own ? OWN_NAME + i : GARAGE_NAME;
+				name.name = door.own ? OWN_NAME + i : door.goes == GARAGE ? GARAGE_NAME : SKYSCRAPER_NAME;
 				Command(start[count], CMD_CREATEEXITNAMEREGION);
 				start[count++].args[0].i = (int)nameCount++;
 			} else {
@@ -231,6 +233,18 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 			break;
 		}
 	}
+	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == SKYSCRAPER) {
+		// After the story the disc turns a player back at the way to the Site of Tokyo Line: here it is open, as in 8,75
+		for (UINT i = 0; i < bin->nonblockingCmds.count; i++) {
+			Cmd & cmd = ((Cmd *)bin->nonblockingCmds.offset.p)[i];
+			if (cmd.header.opcode == CMD_MOVEPLAYER && cmd.args[1].i == 13) cmd.args[1].i = 5, cmd.header.writes.count = 0;
+		}
+		for (UINT i = 0; i < bin->blockingCmds.count; i++) {
+			Cmd & cmd = ((Cmd *)bin->blockingCmds.offset.p)[i];
+			if (cmd.header.opcode == 230 && cmd.args[0].i == 2) cmd.header.conditions.count = 1;
+		}
+		if (bin->missionExits.count > 2) ((MissionExit *)bin->missionExits.offset.p)[2].args[0].i = CHAPTER * 100 + TOKYO_LINE;
+	}
 	if (arena >= 0) {
 		// (an arena's own: the mission left and the one gone to are both there for a moment)
 		static Cmd starts[ARENAS][64], listens[ARENAS][1], blocks[ARENAS][1];
@@ -278,7 +292,8 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 				Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 				// (and what the story calls enemies there: the tower in Shibuya Terminal is one, Media\Enemy\Tower, and all that
 				// is seen of the last fight's place, LastStage; 160 is the paths they keep to)
-				BOOL scene = arena < TAGS && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
+				// (not the Site of Tokyo Line's train: every player's game would have its own)
+				BOOL scene = arena < TAGS && s_arenas[arena].mission != TOKYO_LINE && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
 				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS_MAYBE || scene) {
 					start[count] = *cmd;
 					start[count].header.conditions.count = start[count].header.writes.count = 0;
@@ -306,11 +321,11 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		static ExitNameRegionSource names[ARENAS][1];
 		static CameraRegionSource cameras[ARENAS][1];
 		for (int i = 0; i < DOORS; i++) {
-			if (s_doors[i].mission != NumberOf(missionId) || bin->coordinates.count != ARENA_PLACE) continue;
-			UINT nameCount = 0, cameraCount = 0;
-			memcpy(places[arena], bin->coordinates.offset.p, ARENA_PLACE * sizeof(Coordinates));
-			ComeIn(places[arena][ARENA_PLACE], i, s_doors[i].exit - 8.0f, s_doors[i].name - 12.0f);
-			List(bin->coordinates, places[arena], ARENA_PLACE + 1);
+			if (s_doors[i].mission != NumberOf(missionId) || bin->coordinates.count > ARENA_PLACE) continue;
+			UINT nameCount = 0, cameraCount = 0, place = bin->coordinates.count == ARENA_PLACE ? ARENA_PLACE : 0;
+			memcpy(places[arena], bin->coordinates.offset.p, bin->coordinates.count * sizeof(Coordinates));
+			ComeIn(places[arena][place], i, s_doors[i].exit - 8.0f, s_doors[i].name - 12.0f);
+			List(bin->coordinates, places[arena], place + 1);
 			AddDoors(s_doors[i].mission, names[arena], nameCount, cameras[arena], cameraCount, start, count);
 			List(bin->exitNameRegions, names[arena], nameCount);
 			List(bin->cameraRegions, cameras[arena], cameraCount);

@@ -1958,9 +1958,9 @@ static bool Teleport(const std::string & line) {
 			s_teleport = WORLD_STAGE[i].mission;
 			return true;
 		}
-	// (the stages the story alone has, which the world has no door to and the list does not name: Mission/NetDoors.cpp)
+	// (the stages the story alone has, which the list does not name: Mission/NetDoors.cpp)
 	static const struct { int mission; const char * word; } HIDDEN_STAGE[] = {
-		{ 1, "tower" }, { 2, "tower2" }, { 3, "tower3" }, { 4, "hall" }, { 6, "akumu" },
+		{ 1, "tower" }, { 2, "tower2" }, { 3, "tower3" }, { 4, "tokyoline" }, { 6, "akumu" },
 		{ 7, "city1" }, { 8, "city2" }, { 9, "city3" }, { 11, "city4" }, { 12, "city5" }, { 13, "city6" }, { 14, "city7" }, { 16, "city8" },
 	};
 	for (const auto & hidden : HIDDEN_STAGE)
