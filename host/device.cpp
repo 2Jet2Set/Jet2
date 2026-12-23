@@ -791,6 +791,8 @@ static void OutputSize(UINT & width, UINT & height) {
 	if ((double)mw / mh > (double)width / height) width = (UINT)((double)height * mw / mh + 0.5);
 	else height = (UINT)((double)width * mh / mw + 0.5);
 }
+void HostFinishDrawing() { if (g_gpu) g_gpu->Finish(); }
+
 static UINT OutputWidth() { UINT w, h; OutputSize(w, h); return w; }
 static UINT OutputHeight() { UINT w, h; OutputSize(w, h); return h; }
 

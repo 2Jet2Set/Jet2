@@ -326,10 +326,11 @@ class Metal : public Device {
 	}
 
 	void SizeLayer() {
-		int w = 0, h = 0;
-		SDL_GetWindowSizeInPixels(window, &w, &h);
-		if (w <= 0 || h <= 0) w = outputWidth, h = outputHeight;
-		CGSize size = CGSizeMake(w, h);
+		// from the layer, as SDL only answers on the main thread
+		CGSize size = layer.bounds.size;
+		size.width = std::round(size.width * layer.contentsScale);
+		size.height = std::round(size.height * layer.contentsScale);
+		if (size.width <= 0 || size.height <= 0) size = CGSizeMake(outputWidth, outputHeight);
 		if (size.width != drawableSize.width || size.height != drawableSize.height) {
 			layer.drawableSize = size;
 			drawableSize = size;

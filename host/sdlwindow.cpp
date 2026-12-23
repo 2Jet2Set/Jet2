@@ -267,8 +267,10 @@ void HostResizeWindow() {
 }
 
 extern "C" void HostNetCancel(void);   // host/online.cpp: leaves the online world
+void HostFinishDrawing();               // host/device.cpp
 [[noreturn]] static void Close(const char * why = "the window was closed") {
 	HostNetCancel();   // tells the server this player has left
+	HostFinishDrawing();
 	HostLogEnded(why);
 	ExitProcess(0);
 }

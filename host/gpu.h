@@ -130,6 +130,7 @@ public:
 	// (supersampling), and submits the frame. Present then shows it.
 	virtual void EndFrame(Texture * back, UINT width, UINT height) = 0;
 	virtual void Present() = 0;
+	virtual void Finish() {}   // waits for the drawing thread (gpu_thread.cpp)
 	virtual float GpuTime() { return 0; }   // of the last finished frame in ms, 0 if unknown
 	virtual void SetVSync(bool on) = 0;   // Present waits for the display's refresh
 	virtual void Resize(UINT width, UINT height) = 0;

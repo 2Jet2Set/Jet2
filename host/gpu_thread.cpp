@@ -1,5 +1,5 @@
-// A Device that queues the game's draws and runs them on the real device in its own thread. Present waits for it, so
-// it adds no delay. Calls that create or read things also wait, then run on the caller's thread.
+// A Device that queues the game's draws and runs them on the real device in its own thread, up to a frame behind.
+// Calls that create or read things wait for it, then run on the caller's thread.
 #include <atomic>
 #include <thread>
 #include <string.h>
@@ -12,13 +12,14 @@
 namespace gpu {
 namespace {
 
-inline void Pause() {
+// About a microsecond
 #if defined(__x86_64__)
-	__builtin_ia32_pause();
+constexpr int SPINS = 50;
+inline void Pause() { __builtin_ia32_pause(); }
 #else
-	__asm__ volatile("yield");
+constexpr int SPINS = 2000;
+inline void Pause() { __asm__ volatile("yield"); }
 #endif
-}
 
 // A position in the queue, in bytes since the start. One thread advances it, the other waits for it and is woken
 // once.
@@ -30,7 +31,7 @@ struct alignas(128) Mark {
 	}
 	uint64_t Reach(uint64_t least) {
 		uint64_t now;
-		for (int n = 0; n < 2000; n++, Pause())
+		for (int n = 0; n < SPINS; n++, Pause())
 			if ((now = at.load(std::memory_order_acquire)) >= least) return now;
 		wanted.store(least);
 		while ((now = at.load()) < least) at.wait(now);
@@ -39,7 +40,7 @@ struct alignas(128) Mark {
 	}
 };
 
-enum Kind : uint32_t { SKIP, DRAW, CLEAR_COLOUR, CLEAR_DEPTH, COPY, RELEASE_TEXTURE, RELEASE_GEOMETRY, END_FRAME, METADATA };
+enum Kind : uint32_t { SKIP, DRAW, CLEAR_COLOUR, CLEAR_DEPTH, COPY, RELEASE_TEXTURE, RELEASE_GEOMETRY, END_FRAME, PRESENT, METADATA };
 struct Command {
 	uint32_t bytes;
 	Kind kind;
@@ -60,7 +61,8 @@ class Threaded : public Device {
 	Device * const to;
 	uint8_t * const queue = (uint8_t *)operator new(QUEUE, std::align_val_t(64));
 	Mark written, done;
-	uint64_t head = 0, told = 0, free = AHEAD;   // game thread only: written, announced, and the limit
+	std::atomic<bool> held { false };   // the last frame waited for the screen or the GPU
+	uint64_t head = 0, told = 0, presented = 0, free = AHEAD;   // game thread only: written, announced, and the limit
 	// The last constants written and where they are in the queue. Draws with the same constants reuse them. They are
 	// written again before the queue wraps onto them (AHEAD keeps them safe for the drawing thread too).
 	struct Sent { const uint8_t * data = nullptr; UINT bytes = 0; uint64_t at = 0; } vertex, pixel;
@@ -103,6 +105,7 @@ class Threaded : public Device {
 		pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 		pthread_setname_np("draw");
 #endif
+		double shown = 0;   // seconds the frame took to show
 		for (uint64_t at = 0;;) {
 			uint64_t end = written.Reach(at + 1);
 			while (at != end) {
@@ -115,7 +118,16 @@ class Threaded : public Device {
 				case COPY: to->Copy(c.a, c.b); break;
 				case RELEASE_TEXTURE: to->Release(c.a); break;
 				case RELEASE_GEOMETRY: to->Release(c.geometry); break;
-				case END_FRAME: to->EndFrame(c.a, c.n[0], c.n[1]); break;
+				case END_FRAME:
+					shown = -HostSeconds();
+					to->EndFrame(c.a, c.n[0], c.n[1]);
+					shown += HostSeconds();
+					break;
+				case PRESENT:
+					shown -= HostSeconds();
+					to->Present();
+					held = shown + HostSeconds() > 0.001;
+					break;
 				case METADATA: to->SetHdrMetadata(c.f[0], c.f[1]); break;
 				}
 				at += c.bytes;
@@ -219,7 +231,15 @@ public:
 		return to->CreateGeometry(vertices, stride, vertexCount, indices, indexCount);
 	}
 	bool Read(Texture * texture, std::vector<uint8_t> & pixels, UINT & width, UINT & height) override { Wait(); return to->Read(texture, pixels, width, height); }
-	void Present() override { Wait(); to->Present(); }
+	// Goes on while the frame is drawn, unless the screen or the GPU is what's slow: that would only add delay
+	void Present() override {
+		Command * c = Add(PRESENT);
+		Written(c->bytes);
+		Tell();
+		done.Reach(held ? head : presented);
+		presented = head;
+	}
+	void Finish() override { Wait(); }
 	void SetVSync(bool on) override { Wait(); to->SetVSync(on); }
 	bool SetHdr(bool on) override { Wait(); return to->SetHdr(on); }
 	void Resize(UINT width, UINT height) override { Wait(); to->Resize(width, height); }
@@ -229,7 +249,7 @@ public:
 
 Device * CreateThreaded(Device * device) {
 	static const char * off = getenv("JSRF_DRAWTHREAD");   // 0 turns it off
-	if (!device || std::thread::hardware_concurrency() < 3 || (off && !atoi(off))) return device;
+	if (!device || (off && !atoi(off))) return device;
 	return new Threaded(device);
 }
 

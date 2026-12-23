@@ -1121,7 +1121,8 @@ class Vulkan : public Device {
 	}
 
 	VkQueryPool times = VK_NULL_HANDLE;   // start and end of each frame's commands
-	float tick = 0, gpuTime = 0;          // tick: ns per count
+	float tick = 0;                       // ns per count
+	std::atomic<float> gpuTime { 0 };
 	float GpuTime() override { return gpuTime; }
 
 	void BeginCommands(VkCommandBuffer commands) {
