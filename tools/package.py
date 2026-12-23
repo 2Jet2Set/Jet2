@@ -1,11 +1,11 @@
 """Packages a release for one system with everything it needs. Run build.py --target for that system first.
 
-  python tools/package.py windows --hd PATH   dist/Jet2-vV-windows.zip
-  python tools/package.py linux --hd PATH     dist/Jet2-vV-linux.tar.gz and .AppImage
-  python tools/package.py macos --hd PATH     dist/Jet2-vV-macos.tar.gz, with Jet2.app signed ad hoc
+  python tools/package.py windows   dist/Jet2-vV-windows.zip
+  python tools/package.py linux     dist/Jet2-vV-linux.tar.gz and .AppImage
+  python tools/package.py macos     dist/Jet2-vV-macos.tar.gz, with Jet2.app signed ad hoc
 
-PATH is the hd folder with the redrawn pictures and the launcher's font. Fails if a Linux file needs glibc newer than
-2.38 or an uncommon library, or if a Mac file needs a newer macOS than tools/fetch.py's DEPLOYMENT.
+Fails if a Linux file needs glibc newer than 2.38 or an uncommon library, or if a Mac file needs a newer
+macOS than tools/fetch.py's DEPLOYMENT.
 """
 import argparse
 import os
@@ -28,8 +28,7 @@ VERSION = (PORT / 'VERSION').read_text().strip()
 DIST = PORT / 'dist'
 
 
-def common(folder, hd):
-    shutil.copytree(hd, folder / 'hd', dirs_exist_ok=True)
+def common(folder):
     (folder / 'mods/music').mkdir(parents=True, exist_ok=True)
     shutil.copy2(PORT / 'README.md', folder / 'README.md')
 
@@ -50,7 +49,7 @@ def no_home(folder):
         sys.exit(f'{home} is in ' + ', '.join(found))
 
 
-def windows(hd):
+def windows():
     made = fetch.programs('windows')
     name = f'Jet2-v{VERSION}-windows'
     folder = fresh(name)
@@ -60,7 +59,7 @@ def windows(hd):
     for dll in ('dxcompiler.dll', 'dxil.dll'):
         if (made / dll).exists():
             shutil.copy2(made / dll, folder / dll)
-    common(folder, hd)
+    common(folder)
     no_home(folder)
     out = DIST / f'{name}.zip'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -71,7 +70,7 @@ def windows(hd):
     return out
 
 
-def linux(hd):
+def linux():
     made = fetch.programs('linux')
     name = f'Jet2-v{VERSION}-linux'
     folder = fresh(name) / 'Jet2'
@@ -86,7 +85,7 @@ def linux(hd):
         sys.exit(f'no {sdl.relative_to(PORT)} of SDL {sdl3.VERSION}: build it on Linux with tools/sdl3_linux.py')
     shutil.copy2(sdl.resolve(), folder / 'libSDL3.so.0')
     portable(folder)
-    common(folder, hd)
+    common(folder)
     no_home(folder)
     (folder / 'VERSION').write_text(VERSION + '\n', newline='\n')   # read by the AppImage
     out = DIST / f'{name}.tar.gz'
@@ -186,7 +185,7 @@ def made_for(binary):
     return tuple(int(n) for n in re.search(r'minos (\d+)\.(\d+)', run('vtool', '-show-build', str(binary))).groups())
 
 
-def macos(hd):
+def macos():
     name = f'Jet2-v{VERSION}-macos'
     folder = fresh(name) / 'Jet2'
     folder.mkdir()
@@ -245,7 +244,7 @@ def macos(hd):
 </dict>
 </plist>
 ''')
-    common(folder, hd)
+    common(folder)
     no_home(folder)
     for binary in [*have.values(), mac / 'libdxcompiler.dylib', *programs]:
         run('codesign', '--force', '--sign', '-', str(binary))
@@ -260,8 +259,5 @@ def macos(hd):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('system', choices=('windows', 'linux', 'macos'))
-    parser.add_argument('--hd', required=True, type=Path, help='the hd folder of redrawn pictures')
     args = parser.parse_args()
-    if not (args.hd / '6fd1bba934f5c9ee_font0.png').exists():
-        sys.exit(f'{args.hd} has no font pages: it is not the hd folder')
-    print(globals()[args.system](args.hd))
+    print(globals()[args.system]())

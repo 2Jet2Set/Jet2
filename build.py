@@ -551,6 +551,7 @@ def link(target, objs):
               *([f'-I{sdl3.macos() / "include"}', f'-I{fetch.spirv_cross() / "include"}'] if target == DARWIN else []),
               *([f'-I{ANDROID_WORK / "sdl/include"}'] if target == ANDROID else []),
               *([f'-I{sdl3.windows() / "include"}', f'-I{fetch.HEADERS}'] if target == WINDOWS else [])]
+    pictures = max(p.stat().st_mtime for p in (PORT / 'hd').glob('*.png'))   # compiled into textures.cpp
     headers = max(p.stat().st_mtime for p in [*HOST.glob('*.h'), *(HOST / 'posix').glob('*.h'), PORT / 'build.py', PORT / 'tools/fetch.py', PORT / 'VERSION'])   # VERSION is compiled in
     sources = sorted(HOST.glob('*.cpp')) + sorted((HOST / 'posix').glob('*.cpp'))
     if target == DARWIN:
@@ -559,7 +560,7 @@ def link(target, objs):
     def host_unit(src):
         # host/ and host/posix/ both have a window.cpp
         obj = out / (('posix_' if src.parent.name == 'posix' else '') + src.stem + '.o')
-        if obj.exists() and obj.stat().st_mtime >= max(src.stat().st_mtime, headers):
+        if obj.exists() and obj.stat().st_mtime >= max(src.stat().st_mtime, headers, pictures if src.stem == 'textures' else 0):
             return obj
         if src.suffix == '.mm':
             # Xcode's clang. LLVM's uses objc_msgSendClass$ stubs, which only Apple's linker can make.

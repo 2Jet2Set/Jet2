@@ -23,6 +23,8 @@
 #include <map>
 #include "../host/native.h"
 #include "../host/png.h"
+#define SHEETS_FONT_ONLY
+#include "../host/sheets.h"
 #include "apk.h"
 #include "../host/posix/sys.h"
 #include "../host/vault.h"
@@ -813,7 +815,7 @@ struct Swap {
 		}
 		return false;
 	}
-	// A folder's files go one by one into the existing folder, to keep what the player added (hd, mods). A file or
+	// A folder's files go one by one into the existing folder, to keep what the player added (mods). A file or
 	// Jet2.app is moved whole.
 	bool Put(const fs::path & from, const fs::path & to, const fs::path & old) {
 		std::error_code error;
@@ -1254,7 +1256,7 @@ static void CommitTyped() {
 	Set(items[row], (percent < 1 ? 1 : percent > SENS_MOST ? SENS_MOST : percent) - 1);
 }
 
-// The game's text font: two pages in hd/, 256 texels wide in the original, with 12 by 7 cells of 21 by 34 texels and
+// The game's text font: two pages, 256 texels wide in the original, with 12 by 7 cells of 21 by 34 texels and
 // the letter in the alpha. Cells are in ASCII order from '!' to 'z', without the backslash. The narrow characters
 // below have a start texel and a width (g_latinWidths), the rest are a whole cell wide. Text is drawn at 0.76 of the
 // cell, each character 4 units closer than its width, and a space is 0.532 of a cell (CTextRenderer::LayOut).
@@ -1267,23 +1269,16 @@ static const struct { wchar_t code; short start, width; } s_narrow[] = {
 	{ 105, 235, 13 }, { 106, 1, 17 }, { 108, 46, 13 },
 	{ 44, 232, 12 }, { 46, 22, 12 } };   // the comma and the full stop, a whole cell wide in the game
 
-static bool LoadFont() {
-	static const wchar_t * names[2] = { L"6fd1bba934f5c9ee", L"ba8795473a6be39d" };
+static void LoadFont() {
+	static const struct { const uint8_t * file; size_t size; } pages[2] = { { s_font0, sizeof s_font0 }, { s_font1, sizeof s_font1 } };
 	for (int page = 0; page < 2; page++) {
-		WIN32_FIND_DATAW found;
-		HANDLE search = FindFirstFileW((s_folder + L"hd\\" + names[page] + L"*.png").c_str(), &found);
-		if (search == INVALID_HANDLE_VALUE) return false;
-		FindClose(search);
 		std::vector<uint32_t> pixels;
 		UINT width = 0, height = 0;
-		if (!HostPngLoad((s_folder + L"hd\\" + found.cFileName).c_str(), pixels, width, height)) return false;
-		int side = (int)width;
-		if (side < 256 || side != (int)height || (page && side != s_sheetSide)) return false;
+		HostPngLoad(pages[page].file, pages[page].size, pixels, width, height);
 		s_sheet[page].resize(pixels.size());
 		for (size_t i = 0; i < pixels.size(); i++) s_sheet[page][i] = (BYTE)(pixels[i] >> 24);
-		s_sheetSide = side;
+		s_sheetSide = (int)width;
 	}
-	return true;
 }
 
 // The pages shrunk to a size, averaging the pixels
@@ -2846,10 +2841,7 @@ int main(int, char **) {
 	bool shooting = GetEnvironmentVariableW(L"JSRF_LAUNCHER_SHOT", nullptr, 0) != 0;
 	if (!shooting && Update()) return 0;
 	if (!shooting) UnpackMods();
-	if (!LoadFont()) {
-		Say(L"The hd folder is not beside the launcher. Unpack the whole release again.", SDL_MESSAGEBOX_ERROR);
-		return 1;
-	}
+	LoadFont();
 
 	int desktopW, desktopH;
 	DesktopSize(desktopW, desktopH);

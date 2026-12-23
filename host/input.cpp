@@ -174,9 +174,8 @@ extern "C" const char * HostKeyHint(int control) {
 	return out;
 }
 
-// The PlayStation pad's generation if it's in use and the hd folder has its button pictures, else 0
-bool HostPadPictures();
-int HostPlayStation() { return s_keysLast || !HostPadPictures() ? 0 : pads::PlayStation(0); }
+// The PlayStation pad's generation if it's in use, else 0
+int HostPlayStation() { return s_keysLast ? 0 : pads::PlayStation(0); }
 
 // A control's PlayStation name, or null on other pads. Characters 1 to 4 of the game's font are cross, circle, square
 // and triangle (src/JSRF/data_001F8640.cpp).

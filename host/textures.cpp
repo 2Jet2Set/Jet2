@@ -1,9 +1,8 @@
 // Xbox texture layouts, and the GPU textures made from them. The game may rewrite a texture's memory at any time, so
 // each one in use is hashed once a frame and uploaded again when it changed.
 //
-// HD textures: a PNG in the hd folder whose name starts with a texture's hash (16 hex digits) is drawn instead, at
-// any size with the same proportions. JSRF_TEXDUMP=1 saves every texture the game draws in the texdump folder as
-// <hash>_<width>x<height>_<format>.png.
+// HD textures: the pictures in sheets.h are drawn instead of the textures with their hashes. JSRF_TEXDUMP=1 saves
+// every texture the game draws in the texdump folder as <hash>_<width>x<height>_<format>.png.
 #include "xd3d.h"
 #include "video.h"
 #include <atomic>
@@ -18,6 +17,7 @@
 #include <vector>
 #include "host.h"
 #include "png.h"
+#include "sheets.h"
 #include "skin.h"
 #include "glow.h"
 
@@ -212,27 +212,18 @@ static std::wstring ExecutableFolder() {
 	return s.substr(0, s.find_last_of(L'\\') + 1);
 }
 
-// A PNG in the hd folder
 struct Sheet {
-	std::wstring path;
+	uint64_t hash;
+	const uint8_t * file;
+	size_t size;
 	std::once_flag once;
 	std::vector<uint32_t> pixels;
 	UINT width = 0, height = 0;
+	void Load() { HostPngLoad(file, size, pixels, width, height); }
 	void Ahead() { std::call_once(once, [this] { Load(); }); }
-	void Decode() {
-		Ahead();
-		if (pixels.empty()) Load();   // Texture took them
-	}
-	void Load() {
-		if (!HostPngLoad(path.c_str(), pixels, width, height) || !width || !height || width > 16384 || height > 16384) pixels.clear();
-	}
 	gpu::Texture * Texture(bool keep = false) {
-		Decode();
-		const wchar_t * name = path.c_str() + path.find_last_of(L'\\') + 1;
-		if (pixels.empty()) {
-			HostLog("hd: could not load %ls", name);
-			return nullptr;
-		}
+		Ahead();
+		if (pixels.empty()) Load();   // an earlier Texture took them
 		gpu::TextureDesc desc;
 		desc.width = width;
 		desc.height = height;
@@ -240,32 +231,29 @@ struct Sheet {
 		gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
 		gpu::Texture * texture = g_gpu->CreateTexture(desc, &initial);
 		if (!keep) std::vector<uint32_t>().swap(pixels);
-		if (texture) HostLog("hd: %ls (%ux%u)", name, width, height);
+		if (texture) HostLog("hd: %016llx (%ux%u)", (unsigned long long)hash, width, height);
 		return texture;
 	}
 };
 
-// The hd folder's sheets, by hash
-static std::unordered_map<uint64_t, Sheet> & Replacements() {
-	static std::unordered_map<uint64_t, Sheet> found = [] {
-		std::unordered_map<uint64_t, Sheet> map;
-		std::wstring folder = ExecutableFolder() + L"hd\\";
-		WIN32_FIND_DATAW data;
-		HANDLE find = FindFirstFileW((folder + L"*.png").c_str(), &data);
-		if (find == INVALID_HANDLE_VALUE) return map;
-		do {
-			wchar_t * end = nullptr;
-			if (wcslen(data.cFileName) < 16) continue;
-			wchar_t digits[17] = {};
-			wcsncpy_s(digits, data.cFileName, 16);
-			uint64_t hash = wcstoull(digits, &end, 16);
-			if (end == digits + 16) map[hash].path = folder + data.cFileName;
-		} while (FindNextFileW(find, &data));
-		FindClose(find);
-		HostLog("hd: %zu replacement textures", map.size());
-		return map;
-	}();
-	return found;
+static const uint64_t TITLE_SHEET = 0x4a91a3a993ca8fd4ull, MENU_SHEET = 0xe49049ae7d050019ull;
+static Sheet s_sheets[] = {
+	{ 0x6fd1bba934f5c9eeull, s_font0, sizeof s_font0 },
+	{ 0xba8795473a6be39dull, s_font1, sizeof s_font1 },
+	{ 0x9f22cbf97cb32e28ull, s_font1Europe, sizeof s_font1Europe },
+	{ 0x035d700dbaf4912aull, s_font2, sizeof s_font2 },
+	{ 0xdec548745d15a0ccull, s_font3, sizeof s_font3 },
+	{ 0x126f660752d74a52ull, s_font4, sizeof s_font4 },
+	{ 0x3b19af53b889b390ull, s_font5, sizeof s_font5 },
+	{ 0x471a6a264441a034ull, s_menuJapanese, sizeof s_menuJapanese },
+	{ MENU_SHEET, s_menu, sizeof s_menu },
+	{ TITLE_SHEET, s_title, sizeof s_title },
+	{ 0x59dbbffedf4c42feull, s_hud, sizeof s_hud },
+	{ 0xf56173a73cbd7111ull, s_copyright, sizeof s_copyright },
+};
+static Sheet * SheetOf(uint64_t hash) {
+	for (Sheet & sheet : s_sheets) if (sheet.hash == hash) return &sheet;
+	return nullptr;
 }
 
 // Decodes the language's sheets on another thread, so that the first use of one doesn't hold up a frame
@@ -273,8 +261,8 @@ extern "C" int HostLanguage(void);   // host/window.cpp
 void HostDecodeSheets() {
 	std::thread([] {
 		static const uint64_t japanese[] = { 0x126f660752d74a52, 0x3b19af53b889b390, 0x471a6a264441a034, 0xdec548745d15a0cc };
-		for (auto & [hash, sheet] : Replacements())
-			if (!HostLanguage() || std::find(std::begin(japanese), std::end(japanese), hash) == std::end(japanese)) sheet.Ahead();
+		for (Sheet & sheet : s_sheets)
+			if (!HostLanguage() || std::find(std::begin(japanese), std::end(japanese), sheet.hash) == std::end(japanese)) sheet.Ahead();
 	}).detach();
 }
 
@@ -444,49 +432,19 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 	if (!HostPngSave((folder + name).c_str(), pixels.data(), width, height, true)) HostLog("could not save %ls%ls", folder.c_str(), name);
 }
 
-// Whether the title menu's sheet in the hd folder has the port's fourth entry: white letters in rows 175 to 190 of
-// 256. If not, the title writes it as text (src/JSRF/Menu/CTitleScreen.cpp).
-static const uint64_t TITLE_SHEET = 0x4a91a3a993ca8fd4ull;
-extern "C" int HostTitleOnlineDrawn(void) {
-	static int drawn = [] {
-		auto it = Replacements().find(TITLE_SHEET);
-		if (it == Replacements().end()) return 0;
-		it->second.Decode();
-		const std::vector<uint32_t> & pixels = it->second.pixels;
-		if (pixels.empty()) return 0;
-		UINT width = it->second.width, height = it->second.height, white = 0, all = 0;
-		for (UINT y = height * 175 / 256; y < height * 190 / 256; y += 2)
-			for (UINT x = width * 70 / 256; x < width * 190 / 256; x += 2, all++) {
-				uint32_t p = pixels[(size_t)y * width + x];
-				if ((p & 0xFF) > 200 && (p >> 8 & 0xFF) > 200 && (p >> 16 & 0xFF) > 200 && p >> 24 > 200) white++;
-			}
-		return white * 10 > all ? 1 : 0;
-	}();
-	return drawn;
-}
-
 static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
 	if (info.cube || info.volume) return false;
-	auto it = Replacements().find(hash);
-	if (it == Replacements().end()) return false;
-	texture = it->second.Texture(hash == TITLE_SHEET);   // OnlineTexture uses it too
+	Sheet * sheet = SheetOf(hash);
+	if (!sheet) return false;
+	texture = sheet->Texture(hash == TITLE_SHEET);   // OnlineTexture uses it too
 	return texture != nullptr;
 }
 
-// The menu sheet with A, B, L and R. ps_<hash>.png has a PlayStation pad's buttons, and is drawn while one is used.
-static const uint64_t MENU_SHEET = 0xe49049ae7d050019ull;
+// Drawn instead of MENU_SHEET while a PlayStation pad is used
 int HostPlayStation();   // host/input.cpp
-static std::wstring PadSheet() { return ExecutableFolder() + L"hd\\ps_e49049ae7d050019.png"; }
-bool HostPadPictures() {
-	static bool there = GetFileAttributesW(PadSheet().c_str()) != INVALID_FILE_ATTRIBUTES;
-	return there;
-}
 static gpu::Texture * PadTexture() {
-	static gpu::Texture * texture = [] {
-		Sheet sheet;
-		sheet.path = PadSheet();
-		return sheet.Texture();
-	}();
+	static Sheet sheet = { MENU_SHEET, s_menuPlayStation, sizeof s_menuPlayStation };
+	static gpu::Texture * texture = sheet.Texture();
 	return texture;
 }
 // The map's right stick uses the sheet's R and isn't R2, so it needs the plain sheet
@@ -504,7 +462,7 @@ extern "C" void HostOnlineSheet(int on) {
 	g_textureEpoch++;
 }
 static gpu::Texture * OnlineTexture() {
-	static gpu::Texture * texture = HostTitleOnlineDrawn() ? Replacements().at(TITLE_SHEET).Texture() : nullptr;
+	static gpu::Texture * texture = SheetOf(TITLE_SHEET)->Texture();
 	return texture;
 }
 

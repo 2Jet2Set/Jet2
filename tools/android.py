@@ -82,7 +82,7 @@ def classes(work, tools, platform):
     return work / 'classes.dex'
 
 
-def pack(hd):
+def pack():
     tools, platform = newest(ANDROID_SDK / 'build-tools'), newest(ANDROID_SDK / 'platforms')
     version = (PORT / 'VERSION').read_text().strip()
     numbers = ([int(n) for n in re.findall(r'\d+', version)] + [0, 0, 0])[:3]
@@ -96,8 +96,6 @@ def pack(hd):
     built = OUT / f'host-{ANDROID}'
     with zipfile.ZipFile(base, 'a', zipfile.ZIP_DEFLATED) as apk:
         apk.write(dex, 'classes.dex')
-        for path in sorted(hd.glob('*.png')):
-            apk.write(path, f'assets/hd/{path.name}', zipfile.ZIP_STORED)
         for lib in (built / 'libJet2.so', built / 'liblauncher.so', ANDROID_WORK / 'sdl-build/libSDL3.so', ANDROID_WORK / 'dxc-build/lib/libdxcompiler.so'):
             stripped = work / lib.name
             run(NDK / 'bin/llvm-strip', '--strip-unneeded', '-o', stripped, lib)
@@ -119,18 +117,15 @@ def pack(hd):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--hd', type=Path, default=PORT / 'hd', help='the hd folder of redrawn pictures')
     parser.add_argument('--install', action='store_true', help='install it on the device adb has')
     args = parser.parse_args()
     if not NDK:
         sys.exit('There is no NDK in the Android SDK (see tools/android.py)')
-    if not (args.hd / '6fd1bba934f5c9ee_font0.png').exists():
-        sys.exit(f'{args.hd} has no font pages: it is not the hd folder')
     os.environ['JAVA_HOME'] = str(fetch.jdk())
     os.environ['PATH'] = f'{fetch.jdk() / "bin"}:{os.environ["PATH"]}'
     libraries()
     run(sys.executable, PORT / 'build.py', '--target', ANDROID)
-    apk = pack(args.hd)
+    apk = pack()
     if args.install:
         adb = ANDROID_SDK / 'platform-tools/adb'
         run(adb, 'install', '-r', apk)

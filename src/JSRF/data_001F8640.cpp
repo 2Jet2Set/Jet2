@@ -169,7 +169,7 @@ FontWidth g_latinWidths[LATIN_WIDTHS] = {
 	{ 0xec, 0x9f, -1, -1 },
 	{ 0xed, 0xa0, -1, -1 },
 	{ 0xa2, 0xa1, -1, -1 },   // oe
-	// A PlayStation pad's cross, circle, square and triangle, from the hd folder's font
+	// A PlayStation pad's cross, circle, square and triangle, from the HD font
 	{ 1, 0x9d, 105, 24 },
 	{ 2, 0x9d, 131, 24 },
 	{ 3, 0x9d, 157, 24 },

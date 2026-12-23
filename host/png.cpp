@@ -4,8 +4,7 @@
 #include "native.h"
 #include "png.h"
 
-bool HostPngLoad(const wchar_t * path, std::vector<uint32_t> & pixels, UINT & width, UINT & height) {
-	SDL_Surface * loaded = SDL_LoadPNG(HostNativePath(path).c_str());
+static bool Take(SDL_Surface * loaded, std::vector<uint32_t> & pixels, UINT & width, UINT & height) {
 	if (!loaded) return false;
 	// BGRA in memory is SDL's ARGB8888 on a little-endian machine
 	SDL_Surface * surface = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888);
@@ -18,6 +17,14 @@ bool HostPngLoad(const wchar_t * path, std::vector<uint32_t> & pixels, UINT & wi
 		memcpy(pixels.data() + (size_t)y * width, (const char *)surface->pixels + (size_t)y * surface->pitch, (size_t)width * 4);
 	SDL_DestroySurface(surface);
 	return true;
+}
+
+bool HostPngLoad(const wchar_t * path, std::vector<uint32_t> & pixels, UINT & width, UINT & height) {
+	return Take(SDL_LoadPNG(HostNativePath(path).c_str()), pixels, width, height);
+}
+
+bool HostPngLoad(const void * file, size_t size, std::vector<uint32_t> & pixels, UINT & width, UINT & height) {
+	return Take(SDL_LoadPNG_IO(SDL_IOFromConstMem(file, size), true), pixels, width, height);
 }
 
 bool HostPngSave(const wchar_t * path, const void * pixels, UINT width, UINT height, bool alpha) {

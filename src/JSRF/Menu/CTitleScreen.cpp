@@ -38,8 +38,7 @@ static int s_quitClosed, s_quitChoice;
 // Online, the fourth entry (Menu/NetLobby.cpp)
 extern CQuadBatch * g_quadBatch;
 extern int g_texIndexPerStage[4];
-extern "C" int HostTitleOnlineDrawn(void);   // host/textures.cpp
-extern "C" void HostOnlineSheet(int on);
+extern "C" void HostOnlineSheet(int on);   // host/textures.cpp
 float TextStringWidth(float scaleFactor, char * text);
 BOOL NetLobbyAvailable();
 BOOL NetLobbyOpen();
@@ -513,7 +512,7 @@ void CTitleScreen::DrawMenuItems() {
 	this->titleSprites->sprites[5]->Draw(NULL, 0);
 	this->titleSprites->sprites[6]->Draw(NULL, 0);
 	// The fourth entry, Online (Menu/NetLobby.cpp), from the fourth panel of the entries' sheet (rows 160 to 200 of
-	// 256). It is empty in Sega's sheet, where the game's text names it, and says ONLINE in the hd folder's.
+	// 256). It is empty in Sega's sheet and says ONLINE in the HD one.
 	// Entries are 25.6 by 4 title units, 10.667 pixels per unit from the picture's centre.
 	if (NetLobbyAvailable()) {
 		D3DCOLOR colour = this->menuCursor == 3 ? 0xFFFFA000 : 0xFF646464;
@@ -544,7 +543,7 @@ void CTitleScreen::DrawMenuItems() {
 			HostOnlineSheet(0);
 			g_quadBatch->SetScale(5.0f, 0);
 		}
-		if (sheet < 0 || !HostTitleOnlineDrawn()) {
+		if (sheet < 0) {
 			static char entry[] = "ONLINE";
 			drawText(320.0f - TextStringWidth(1.15f, entry) * 0.5f, 353.0f, 1.05f, colour, 1.15f, 1.15f, entry);
 		}
