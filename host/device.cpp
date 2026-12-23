@@ -528,19 +528,19 @@ static size_t GeometryKept();
 constexpr double REFRESH = 59.94;
 
 // Sleeps to within a millisecond, then spins. A variable refresh display shows frames as they come, so they must
-// leave on time.
-static void WaitUntil(double time) {
+// leave on time. Without spin it only sleeps, for the threads that can be a little late.
+static void WaitUntil(double time, bool spin = true) {
 	static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
 	                                                          TIMER_ALL_ACCESS);
 	for (;;) {
 		double left = time - Seconds();
 		if (left <= 0) break;
-		if (left > 0.0015 && timer) {
+		if (left > (spin ? 0.0015 : 0) && timer) {
 			LARGE_INTEGER due;
-			due.QuadPart = -(LONGLONG)((left - 0.001) * 1e7);
+			due.QuadPart = -(LONGLONG)((spin ? left - 0.001 : left) * 1e7) - 1;
 			SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
 			WaitForSingleObject(timer, INFINITE);
-		} else if (left > 0.002) {
+		} else if (left > 0.002 || !spin) {
 			Sleep(1);
 		} else {
 			YieldProcessor();
@@ -564,7 +564,7 @@ static void WaitInFront() { WaitForSingleObject(FrontEvent(), INFINITE); }
 static unsigned __stdcall VBlankThread(void *) {
 	for (;;) {
 		double next = (floor(Seconds() * REFRESH) + 1) / REFRESH;
-		WaitUntil(next);
+		WaitUntil(next, false);
 		WaitInFront();
 		s_vblankCount = s_vblankCount + 1;
 		auto callback = s_vblankCallback;
@@ -1962,7 +1962,7 @@ void __stdcall D3DDevice_Swap(DWORD flags) {
 void __stdcall D3DDevice_SetVerticalBlankCallback(void(__cdecl * callback)(XVBlankData *)) { s_vblankCallback = callback; }
 
 void __stdcall D3DDevice_BlockUntilVerticalBlank() {
-	if (!s_fast) WaitUntil((floor(Seconds() * REFRESH) + 1) / REFRESH);
+	if (!s_fast) WaitUntil((floor(Seconds() * REFRESH) + 1) / REFRESH, false);
 	WaitInFront();
 }
 
