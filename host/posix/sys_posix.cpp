@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <sys/file.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/utsname.h>
@@ -158,6 +159,8 @@ int Frames(Stoppable *, void **, int) { return 0; }
 void SoundThread() {
 #ifdef __APPLE__
 	pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);   // the mix is late on an efficiency core under load
+#else
+	setpriority(PRIO_PROCESS, 0, -16);   // this thread only; Linux may refuse
 #endif
 }
 
