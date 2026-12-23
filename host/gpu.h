@@ -15,8 +15,8 @@ struct Shader;    // a vertex or pixel shader, made from HLSL
 struct Geometry;  // a repeated draw's vertices and indices, kept on the GPU (device.cpp)
 
 enum Format : uint8_t { FORMAT_BGRA8, FORMAT_BC1, FORMAT_BC2, FORMAT_BC3, FORMAT_DEPTH,
-                        // FLOAT16: an HDR colour target. HDR10: the final HDR picture, 10 bits a colour.
-                        FORMAT_FLOAT16, FORMAT_HDR10 };
+                        // FLOAT16: an HDR colour target. HDR10: the final HDR picture, 10 bits a colour. ASTC: made from BC1.
+                        FORMAT_FLOAT16, FORMAT_HDR10, FORMAT_ASTC };
 enum Kind : uint8_t { KIND_2D, KIND_3D, KIND_CUBE };
 
 struct TextureDesc {

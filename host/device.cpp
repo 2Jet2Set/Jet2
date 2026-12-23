@@ -1500,7 +1500,7 @@ static bool s_scaleScene, s_scaleOverlay;
 
 // Copies a picture to another size. When shrinking, each pixel averages as many taps per side as the scale (two at
 // 200%, four at 400%), centred on their share of the pixel or neighbours would bleed in.
-static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Texture * from, UINT fromWidth, UINT fromHeight) {
+static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Texture * from, UINT fromWidth, UINT fromHeight, uint8_t spent = 0) {
 	static gpu::Shader * ps;
 	if (!ps) {
 		static const char pixel[] =
@@ -1519,7 +1519,7 @@ static void ScaledCopy(gpu::Texture * to, UINT toWidth, UINT toHeight, gpu::Text
 	k[0] = fromWidth > toWidth ? 1.0f / toWidth : 0;
 	k[1] = fromHeight > toHeight ? 1.0f / toHeight : 0;
 	k[2] = (float)std::clamp((int)std::max((fromWidth + toWidth - 1) / toWidth, (fromHeight + toHeight - 1) / toHeight), 1, 4);
-	DrawOver(to, toWidth, toHeight, from, ps, k);
+	DrawOver(to, toWidth, toHeight, from, ps, k, sizeof k, false, nullptr, nullptr, nullptr, spent);
 }
 
 static void ShowAtPictureSize() {
@@ -1541,7 +1541,7 @@ static void ShowAtPictureSize() {
 		s_shown.texture = g_gpu->CreateTexture(desc, nullptr);
 		if (!s_shown.texture) return;
 	}
-	ScaledCopy(s_shown.texture, s_pictureWidth, s_pictureHeight, back->texture, back->hostWidth, back->hostHeight);
+	ScaledCopy(s_shown.texture, s_pictureWidth, s_pictureHeight, back->texture, back->hostWidth, back->hostHeight, 2);
 	s_shown.target = back;
 	s_shown.sceneTexture = back->texture;
 	s_shown.sceneCopy = back->copy;
