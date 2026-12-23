@@ -112,6 +112,12 @@ void HostMonitorSize(int & width, int & height) {
 #endif
 }
 
+// The monitor's refresh rate now, or 0 if unknown
+int HostRefreshRate() {
+	const SDL_DisplayMode * mode = SDL_GetCurrentDisplayMode(Display());
+	return mode ? (int)(mode->refresh_rate + 0.5f) : 0;
+}
+
 // The monitor's full size, with the strip beside the notch
 void HostMonitorPanel(int & width, int & height) {
 	width = height = 0;

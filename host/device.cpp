@@ -778,6 +778,7 @@ static unsigned __stdcall Watchdog(void *) {
 void HostResizeWindow();
 void HostSaveDisplayOptions();
 void HostMonitorSize(int & width, int & height);   // host/window.cpp
+int HostRefreshRate();   // host/sdlwindow.cpp
 static void ApplyDisplaySettings();
 
 static void OutputSize(UINT & width, UINT & height) {
@@ -961,8 +962,14 @@ extern "C" int HostSkipDraw(void) {
 	// Frame rate limit: draw when the next frame is due on the game's clock, and at least once per 60 Hz frame
 	static double shownUntil;
 	double tick = s_ticks * period;
-	if (g_options.fpsLimit && g_options.fpsLimit < g_options.logic) {
-		double frame = 1.0 / g_options.fpsLimit;
+	int limit = g_options.fpsLimit;
+#ifdef __ANDROID__
+	// no more than the screen shows, except while loading
+	const int shown = s_menu ? 0 : HostRefreshRate();
+	if (shown >= 60 && (!limit || limit > shown)) limit = shown;
+#endif
+	if (limit && limit < g_options.logic) {
+		double frame = 1.0 / limit;
 		if (shownUntil > tick + frame || shownUntil < tick - 4 * frame) shownUntil = tick;   // the clock or the limit changed
 		if (tick < shownUntil && !(per > 1 && phase == per - 1 && !drawn)) {
 			s_next += period;

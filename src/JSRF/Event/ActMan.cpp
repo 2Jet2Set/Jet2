@@ -1210,7 +1210,7 @@ void CActMan::IdleSub() {
 		}
 		if (!this->m_bSkipDraw) g_pMGameGLInterface->swapDefault();
 	} else if (this->m_DrawMode == eDRAWMODE_WAITVBLANK) {
-		while (getVblankCount() == this->m_dwFrameCount_MAYBE) {}
+		while (!this->m_bSkipDraw && getVblankCount() == this->m_dwFrameCount_MAYBE) {}
 		this->m_DrawMode = eDRAWMODE_YES;
 		if (!this->m_bSkipDraw) g_pMGameGLInterface->swapDefault();
 	}
