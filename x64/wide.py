@@ -2816,6 +2816,8 @@ WIDE = {
     'JSRF/Mission/CTalkEvent.hpp': [
         ('	DWORD               lineUnused[10];   // 0x5C',
          '	UINT *              lineUnused[10];   // 0x5C, the node\'s lineCounts and lineValuesD_MAYBE'),
+        # a CameraAnim, whose length is after a pointer
+        ('struct TalkEventAnim {\n\tDWORD headerUnused;', 'struct TalkEventAnim {\n\tvoid * path;'),
     ],
     'JSRF/Files/TalkEventFiles.cpp': [
         ('RelocateCameraMotion((*link)->anims[i]);',
