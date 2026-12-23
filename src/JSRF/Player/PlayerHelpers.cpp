@@ -16,6 +16,7 @@ void NetGhostPose(CPlayer * player);
 void NetGhostMeet(CPlayer * player);
 void NetGhostNameplate(CPlayer * player);
 void NetGhostPlainModels(CPlayer * player);
+void DrawSanta(CPlayer * player, float fade);   // RoboySanta.cpp
 PlayerStats * NormalStats(UINT character, PlayerStats * file);   // NormalStats.cpp
 extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 int NetGhostIndex(const CPlayer * player);
@@ -1121,6 +1122,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 						this->SetModelColour((ModelNode *)this->partObjects[i]->model->secondMesh, (DWORD)-1);
 					}
 				}
+				DrawSanta(this, fade);
 				if (g_alphaBlendEnabled != blend) {
 					g_alphaBlendEnabled = blend;
 					g_pMGameGLInterface->setAlphaBlendEnabled(blend);
