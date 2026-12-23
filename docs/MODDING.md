@@ -99,7 +99,7 @@ A model that fails any of these still works for you. Other players just see the 
 Also:
 
 - Up to 12 different players' models show at once. Anyone beyond that appears as their normal character until a slot frees up.
-- Voices and `.bin` files are only for you.
+- Voices and `.bin` files are only for you, and online you have the character's normal stats.
 - To be seen in a mod online you have to play that character online. New online players start as Poison Jam; Roboy in the Garage sells the others.
 - Every GameBanana character model we tried (70 of them) fits.
 

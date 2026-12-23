@@ -16,6 +16,8 @@ void NetGhostPose(CPlayer * player);
 void NetGhostMeet(CPlayer * player);
 void NetGhostNameplate(CPlayer * player);
 void NetGhostPlainModels(CPlayer * player);
+PlayerStats * NormalStats(UINT character, PlayerStats * file);   // NormalStats.cpp
+extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 int NetGhostIndex(const CPlayer * player);
 extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
 
@@ -59,8 +61,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	PlayerStats * stats = (PlayerStats *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 6, 0);
 	this->somePlayerFile1 = (D3DVECTOR *)((BYTE *)stats + 0x1E0);
 	this->colliderSphereTemplate = WideBuildPlayerSphere(stats);
-	this->statsBack_MAYBE = stats;
-	this->stats = stats;
+	this->statsBack_MAYBE = this->stats = HostNetState() == 3 ? NormalStats(this->charID, stats) : stats;
 	this->animationParts = (AnimationPartRecord *)((BYTE *)stats + 0xB58);
 	this->attachPoints = (AttachPoint *)((BYTE *)stats + 0x1328);
 	this->parts = (PlayerPart *)((BYTE *)stats + 0x1648);
