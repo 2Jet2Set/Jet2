@@ -23,7 +23,7 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 		}
 		break;
 	case 2:
-		this->alpha -= (UINT)((UINT)(0xFF - this->alpha) * -0.5f);
+		this->alpha += (UINT)((0xFF - this->alpha) * 0.5f);   // a negative float cast to UINT is undefined, and came out 0
 		if (this->alpha >= 0xFA) {
 			this->state = 3;
 		}
