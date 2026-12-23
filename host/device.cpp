@@ -2469,6 +2469,14 @@ static gpu::Shader * ShaderFor(std::unordered_map<std::string, gpu::Shader *> & 
 	return shader;
 }
 
+// Between HostAskShaders(1) and (0) draws only ask for their shaders. (0) returns whether all were ready.
+static bool s_asking, s_askReady;
+extern "C" int HostAskShaders(int on) {
+	if (on) s_askReady = true;
+	s_asking = on;
+	return s_askReady && !s_unseen;
+}
+
 static gpu::Shader * VertexShaderFor(const std::string & key, uint16_t attributes, const VertexShaderObject * program,
                                      const uint32_t * fixed) {
 	return ShaderFor(s_vertexShaders, key, gpu::STAGE_VERTEX, attributes, [&] {
@@ -3600,7 +3608,7 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 	Target * src = ColourTarget((XPixelContainer *)from), * dst = ColourTarget((XPixelContainer *)to);
 	if (!src || !dst || src == dst) return;
 	static gpu::Shader * vs, * ps;
-	if (!vs) {
+	if (!vs || !ps) {
 		static const char vertex[] =
 			"struct V2P { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
 			"V2P main(uint id : SV_VertexID) {\n"
@@ -3612,10 +3620,11 @@ extern "C" void HostShrinkScene(void * from, void * to) {
 			"  float2 d = texel.xy * 0.25, uv = i.uv;\n"
 			"  return 0.25 * (t.Sample(s, uv + float2(-d.x, -d.y)) + t.Sample(s, uv + float2(d.x, -d.y))\n"
 			"              + t.Sample(s, uv + float2(-d.x, d.y)) + t.Sample(s, uv + float2(d.x, d.y))); }\n";
-		vs = g_gpu->CreateShader(gpu::STAGE_VERTEX, vertex, 0);
-		ps = g_gpu->CreateShader(gpu::STAGE_PIXEL, pixel, 0);
+		vs = ShaderFor(s_vertexShaders, "shrink", gpu::STAGE_VERTEX, 0, [] { return vertex; });
+		ps = ShaderFor(s_pixelShaders, "shrink", gpu::STAGE_PIXEL, 0, [] { return pixel; });
 	}
-	if (!vs || !ps) return;
+	if (s_asking) s_askReady &= vs && ps;
+	if (!vs || !ps || s_asking) return;
 	// one pixel of the smaller picture; the taps are half of it apart
 	static float texel[4];
 	texel[0] = 1.0f / dst->hostWidth;
@@ -3663,7 +3672,8 @@ static void DrawPlaced(Place place, uint16_t attributes, gpu::Topology topology,
 		if (g_options.noFog) D3D__RenderState[RS_FOGENABLE] = 0;
 		bool prepared = Prepare(attributes, passes[i], r);
 		D3D__RenderState[RS_FOGENABLE] = fog;
-		if (!prepared) return;
+		if (s_asking) s_askReady &= prepared;
+		if (!prepared || s_asking) return;
 		gpu::Draw & d = r.draw;
 		// a stage behind the pause screen counts as the scene too, or changing the HUD's white there changes the
 		// whole picture

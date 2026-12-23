@@ -34,6 +34,10 @@ extern int   g_texIndexPerStage[4];
 
 extern CQuadBatch * g_quadBatch;
 
+// The Boost Effect setting whose shaders are ready in this stage. Until then a boost is drawn without it, or the
+// screen would be black.
+static int s_boostReady;
+
 // Address: 0x000A4D80
 PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldValue, PlayerSetup * setup) :
 	CDrawBase(parent, index, bitfieldValue) {
@@ -70,6 +74,7 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
 	PopMatrix();
 	this->boostFrame = 0;
+	s_boostReady = -1;
 	for (int i = 0; i < 4; i++) {
 		this->fadeColour[i] = 0.0f;
 		this->fadeTarget[i] = 0.0f;
@@ -202,6 +207,7 @@ extern "C" void HostShrinkScene(void * from, void * to);   // host/device.cpp
 
 // Boost Effect set to Original: the Xbox's way, at half the frame rate
 extern "C" int HostOriginalBoost(void);        // host/window.cpp
+extern "C" int HostAskShaders(int on);         // host/device.cpp
 
 // Address: 0x000A2960
 // The boost effect: during a boost with mission flag 0x80 set, the scene is rendered to a texture (phase 0x13) and
@@ -211,7 +217,8 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 	D3DRECT * viewport;
 	switch (phase) {
 	case 0x13:
-		if (player->boostTimer <= 0 || (getMissionFlags5Inverted() & 0x80) == 0 || !player->movementStateInSomeRange()) {
+		if (s_boostReady != HostOriginalBoost() || player->boostTimer <= 0 || (getMissionFlags5Inverted() & 0x80) == 0 ||
+		    !player->movementStateInSomeRange()) {
 			this->boostFrame = 0;
 			this->boostFade = 0.0f;
 			this->boostAlpha = 0xFF;
@@ -241,11 +248,18 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 		g_lightStack.ApplyPartLights(0);
 		g_lpActMan->DrawChildren();
 		break;
-	case 0x14:
+	case 0x14: {
+		BOOL ask = this->boostFrame == 0 && s_boostReady != HostOriginalBoost();
 		viewport = &this->m_Viewport;
 		g_pMGameGLInterface->setViewport(viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
-		if (player->boostTimer > 0 && (getMissionFlags5Inverted() & 0x80) != 0 && player->movementStateInSomeRange()) {
+		if (ask) {
+			HostAskShaders(TRUE);
+			this->boostFrame = 2;   // the first frame has no ripple
+			HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
+			                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
+		}
+		if (this->boostFrame != 0) {
 			if (this->boostFrame == 1) {
 				PushIdentityMatrix();
 				g_boostQuadVertices[0].x = (float)viewport->x1;
@@ -390,6 +404,11 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
 				                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
 		}
+		if (ask) {
+			this->boostFrame = 0;
+			s_boostReady = HostAskShaders(FALSE) ? HostOriginalBoost() : -1;
+			g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
+		}
 		if ((this->overlay & 0xFF000000) != 0) {
 			BOOL blend = g_alphaBlendEnabled;
 			if (g_alphaBlendEnabled != 1) {
@@ -416,6 +435,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 		}
 		g_lpActMan->DrawChildren();
 		break;
+	}
 	}
 }
 
