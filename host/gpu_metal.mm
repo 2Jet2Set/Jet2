@@ -1367,6 +1367,7 @@ public:
 			layer.pixelFormat = PixelFormat(hdr ? FORMAT_HDR10 : FORMAT_BGRA8);
 			layer.colorspace = space;
 			layer.preferredDynamicRange = hdr ? CADynamicRangeHigh : CADynamicRangeStandard;
+			layer.contentsHeadroom = hdr ? 16 : 0;   // or macOS leaves the panel near white
 			CGColorSpaceRelease(space);
 		}
 		return hdr;
