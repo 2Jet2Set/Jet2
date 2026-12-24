@@ -37,7 +37,6 @@ extern "C" int HostSnow(void);   // SNOW_OFF, SNOW_LOW or SNOW_HIGH
 void SnowFrame();       // before a frame's first draw
 void SnowDrawn();       // after its last
 bool SnowReady();       // on, with the stage and view known
-float SnowShadows();   // moves the shadows' volumes away so they meet the ground where its snow is drawn: what to scale their depth by
 unsigned SnowKept();    // how kept geometry is sorted: 0 as it is, 1 walls first (SnowSort), above a map of low's (SnowLies)
 gpu::Texture * SnowCover();   // low's texture
 const float * SnowEye();

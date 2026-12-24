@@ -3269,7 +3269,6 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	head.depthRange[2] = 1.0f / b.colour->hostWidth;
 	head.depthRange[3] = 1.0f / b.colour->hostHeight;
 	ReverseDepth(head.reverse);
-	if (rs[RS_STENCILENABLE] && !rs[RS_ZWRITEENABLE] && rs[RS_ALPHABLENDENABLE] && !rs[RS_SRCBLEND]) head.reverse[2] *= SnowShadows();   // the shadows' volumes
 	memcpy(head.defaults, s_vertexData, sizeof head.defaults);
 
 	uint32_t fixed[4] = {};
