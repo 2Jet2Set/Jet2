@@ -1,4 +1,4 @@
-/* Pickups, bombs and mines in online events. Each game simulates only its own and tells the server (host/netwire.h
+/* Pickups, bombs and mines online. Each game simulates only its own and tells the server (host/netwire.h
 Item):
 
 - a pickup taken here disappears in the other games for the same time
@@ -27,8 +27,7 @@ extern "C" void HostNetItemTaken(int list, int item);   // host/online.cpp, like
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 extern "C" int  HostNetItemNext(int * a, int * b, float at[3], int * mine);
 extern void HostLog(const char * format, ...);
-BOOL NetDoorsOnTrack();                                                // NetDoors.cpp
-BOOL NetDoorsInWorld();
+BOOL NetDoorsInWorld();                                                // NetDoors.cpp
 UINT CanHideFrames();                                                  // Player/CPlayer.cpp
 int  NetGhostNear(const D3DVECTOR * at, float within, BOOL bots);      // Player/NetGhost.cpp
 
@@ -72,19 +71,19 @@ void NetItemTaken(PickupList * list, UINT item) {
 
 // Our player laid a mine (ThrowProjectile)
 void NetItemMine(const D3DVECTOR * at) {
-	if (s_making || !NetDoorsOnTrack()) return;
+	if (s_making || !NetDoorsInWorld()) return;
 	HostNetItemAt(MINE, &at->x, -1);
 }
 
 // Each tick of a projectile in flight. Ours go off near bots.
 void NetItemFlies(CProjectile * projectile) {
-	if (!NetDoorsOnTrack() || Theirs(projectile) || projectile->aliveFrames < 20) return;
+	if (!NetDoorsInWorld() || Theirs(projectile) || projectile->aliveFrames < 20) return;
 	if (NetGhostNear(&projectile->position, 12.0f, TRUE) >= 0) projectile->state = 1;
 }
 
 // A projectile went off. If ours, report it with the player it hit.
 void NetItemBlast(CProjectile * projectile) {
-	if (!NetDoorsOnTrack() || Theirs(projectile)) return;
+	if (!NetDoorsInWorld() || Theirs(projectile)) return;
 	int ghost = NetGhostNear(&projectile->prevPosition, 24.0f, FALSE);
 	HostLog("items: this player's bomb went off at %s", ghost < 0 ? "nobody" : "another player");
 	HostNetItemAt(BLAST, &projectile->prevPosition.x, ghost);
@@ -195,7 +194,7 @@ void NetItemsTick(CPlayer * me) {
 			if (mission != NULL && NetDoorsInWorld()) Admin(mission, me, a, b, at, mine == 1);
 			continue;
 		}
-		if (mission == NULL || !NetDoorsInWorld() || (kind != TAKEN && !NetDoorsOnTrack())) continue;
+		if (mission == NULL || !NetDoorsInWorld()) continue;
 		D3DVECTOR place = { at[0], at[1], at[2] }, none = { 0.0f, 0.0f, 0.0f };
 		switch (kind) {
 		case TAKEN: {

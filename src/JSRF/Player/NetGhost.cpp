@@ -198,7 +198,7 @@ void NetGhostMeet(CPlayer * player) {
 			point->team = -1;   // no team, since a boost only locks on to points of other teams
 			point->position = player->position;
 			point->position.y += 12.0f;
-			point->enabled = body && HostNetInEvent();
+			point->enabled = body && (HostNetInEvent() || (me->heldItem >= ITEM_BOMB1 && me->heldItem <= ITEM_BOMB3));
 		}
 		if (!body) return;
 		UINT id = ((me->team << 8 | (player->controllerIndex & 0xFF)) << 16) | (UINT)(g.state.contact - 1) << 8;

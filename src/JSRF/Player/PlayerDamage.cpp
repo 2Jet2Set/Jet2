@@ -70,6 +70,7 @@ void CPlayer::dealDamage_MAYBE(UINT damage, int reaction, UINT idOfSomethingToCr
 			} else {
 				this->flashTimer = this->params->invulnerableTime;
 			}
+			if (!NetGhostIs(this)) HostLog("player: hit for %u at %.0f %.0f %.0f, %d health left", damage, this->position.x, this->position.y, this->position.z, (int)this->stamina);
 		}
 		this->invulnerableTimer = this->params->invulnerableTime;
 	}

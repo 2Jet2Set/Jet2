@@ -422,6 +422,11 @@ EDITS = {
         ('                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);',
          '                HostPlainSheet(1);\n                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);\n                HostPlainSheet(0);'),
     ],
+    'JSRF/Player/PlayerPartSettings.cpp': [
+        ('void CPlayer::die(int animation) {\n',
+         'void CPlayer::die(int animation) {\n	extern void HostLog(const char * format, ...);\n'
+         '	if (this->cameraActID > 0) HostLog("player: goes down at %.0f %.0f %.0f, %d health left", this->position.x, this->position.y, this->position.z, (int)this->stamina);\n'),
+    ],
     'JSRF/Sound/TrtSoundXbox.cpp': [
         ('		this->entries = g_bankRecordTables[id];',
          '		extern SoundBankRecord * BankRecords(UINT id);\n		this->entries = BankRecords(id);'),

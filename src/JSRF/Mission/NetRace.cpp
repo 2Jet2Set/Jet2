@@ -193,6 +193,9 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 	HostNetTagMine(&outs, &mine, &out);
 	double now = HostGameSeconds();
 	(void)left;
+	// The parks' doorways lead nowhere in a Tag
+	static double fell;
+	if (me->position.y < -300.0f && now - fell > 1.0 && (mission == 79 || mission == 93 || mission == 96)) fell = now, NearestStart(&me->position.x);
 	if (phase <= COUNT) {
 		s_tag.outs = s_tag.out = 0;
 		s_tag.left = 1000;
