@@ -485,7 +485,8 @@ struct CacheEntry {
 	uint64_t probe = 0;     // from HostProbeBytes
 	bool changed = false;   // modified after it was made
 	uint8_t turn = 0;       // which frame it gets its full check
-	bool hd = false;
+	bool hd = false, solid = false;
+	unsigned made = 0;
 	const Glow * glow = nullptr;
 	int skin = -1;          // character texture id (host/skins.cpp), or -1
 	unsigned checked = 0;
@@ -516,6 +517,20 @@ void HostTextureTouched(size_t data) {
 	g_textureEpoch++;
 	for (auto & [key, entry] : s_cache)
 		if (key.data == data) entry.checked = 0;   // hash it again
+}
+
+// Whether alpha is 1 everywhere. BC3 is not looked at.
+static bool Solid(DWORD format, const std::vector<gpu::SubData> & levels) {
+	if (format == 0x0F) return false;
+	for (const gpu::SubData & level : levels) {
+		if (format == 0x0C || format == 0x0E) {
+			const uint64_t * at = (const uint64_t *)level.data, * end = at + level.slicePitch / 8;
+			if (format == 0x0E) {
+				for (; at < end; at += 2) if (~*at) return false;
+			} else for (; at < end; at++) if ((*at & 0xFFFF) <= (*at >> 16 & 0xFFFF) && *at >> 32 & *at >> 33 & 0x55555555) return false;
+		} else for (const uint32_t * at = (const uint32_t *)level.data, * end = at + level.slicePitch / 4; at < end; at++) if (*at >> 24 != 255) return false;
+	}
+	return true;
 }
 
 static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry & entry) {
@@ -575,6 +590,7 @@ static bool Create(const XTextureInfo & info, const uint8_t * data, CacheEntry &
 		}
 	}
 	entry.texture = g_gpu->CreateTexture(desc, initial.data());
+	entry.solid = !info.cube && !info.volume && Solid(info.format, initial);
 	if (!entry.texture) HostLog("texture %ux%u format %02lx failed", info.width, info.height, info.format);
 	return entry.texture != nullptr;
 }
@@ -608,6 +624,31 @@ static void MakeGlowMap(const Glow * glow, const XTextureInfo & info, const uint
 		}
 	for (int i = 0; i < GlowMap::SIDE * GlowMap::SIDE; i++)
 		for (float & c : map.light[i / GlowMap::SIDE][i % GlowMap::SIDE]) c /= std::max(count[i], 1u);
+}
+
+bool HostTextureShows(const XPixelContainer * texture, unsigned made, const float * at, UINT width, const std::vector<uint32_t> & indices, bool strip) {
+	XTextureInfo info = XDecodeTexture(texture);
+	if (info.format != 0x06 || info.levels != 1 || info.cube || info.volume) return false;   // light maps are A8R8G8B8
+	static std::vector<uint32_t> pixels;
+	static unsigned of;
+	if (of != made) {
+		of = made;
+		pixels.resize((size_t)info.width * info.height);
+		Unswizzle((const uint8_t *)texture->Data, (uint8_t *)pixels.data(), info.width, info.height, 1, 4);
+	}
+	const float size[2] = { (float)info.width, (float)info.height };
+	for (size_t i = 0; i + 2 < indices.size(); i += strip ? 1 : 3) {
+		int low[2], high[2];
+		for (int k = 0; k < 2; k++) {
+			auto [least, most] = std::minmax({ at[indices[i] * width + k], at[indices[i + 1] * width + k], at[indices[i + 2] * width + k] });
+			if (!(least >= 0 && most <= 1)) return false;
+			low[k] = std::max((int)floorf(least * size[k] - 0.5f), 0);
+			high[k] = std::min((int)floorf(most * size[k] - 0.5f) + 1, (int)size[k] - 1);
+		}
+		for (int y = low[1]; y <= high[1]; y++) for (int x = low[0]; x <= high[0]; x++)
+			if (!(pixels[(size_t)y * info.width + x] >> 24)) return false;
+	}
+	return true;
 }
 
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
@@ -648,6 +689,9 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			start = HostSeconds();
 			Dump(info, data, hash);
 			entry.hd = CreateReplacement(info, hash, entry.texture);
+			entry.solid = false;
+			static unsigned last;
+			entry.made = ++last;
 			bool made = entry.hd || Create(info, data, entry);
 			g_spent[SPENT_CREATE] += HostSeconds() - start;
 			g_spentCount[SPENT_CREATE]++;
@@ -664,6 +708,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.scaleV = info.linear ? 1.0f / info.height : 1.0f;
 	out.dimension = info.cube ? 6 : info.volume ? 3 : 2;
 	out.hd = entry.hd;
+	out.solid = entry.solid && entry.skin < 0;
+	out.made = entry.made;
 	out.glow = entry.glow;
 	if (entry.hash == MENU_SHEET && !s_plainSheet && HostPlayStation())
 		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;

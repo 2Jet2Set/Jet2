@@ -69,6 +69,7 @@ struct Draw {
 	Texture * depth;                  // or null
 	Texture * textures[4];            // or null
 	Sampler samplers[4];              // only read for stages with a texture
+	Texture * more[2];                // t4 and t5, or null. They have no samplers.
 	float viewport[4];                // x, y, width, height in pixels; depth 0 to 1
 	RECT scissor;
 	Shader * vertexShader, * pixelShader;

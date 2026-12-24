@@ -40,7 +40,7 @@ cbuffer VSC : register(b0) {
 	float4 screen;       // 2 / target width, 2 / target height, widescreen x scale, x shift after it
 	float4 screenView;   // x, y, width, height of the guest viewport
 	float4 depthRange;   // MinZ, MaxZ, 1 / target width and height in host pixels
-	float4 reverse;      // reversed depth (ReverseDepth, device.cpp): C, D, whether they are known, z bias
+	float4 reverse;      // reversed depth (ReverseDepth, device.cpp): C, D, 0 if they are not known or what to scale D by, z bias
 	float4 defaults[16];
 )";
 static const char * VertexConstantsTransform = R"(
@@ -169,7 +169,7 @@ float4 Mul(float4 a, float4 b) { return float4(a.x == 0 || b.x == 0 ? 0 : a.x * 
 	if (reverse.z != 0) {
 		float moved = r12.z - (depthRange.x + range * (1 - reverse.x - reverse.y / w));
 		if (abs(moved) < 2e-6) moved = 0;
-		zr = w * (1 - depthRange.y) + range * (reverse.x * w + reverse.y) - moved * w;
+		zr = w * (1 - depthRange.y) + range * (reverse.x * w + reverse.y * reverse.z) - moved * w;
 	} else zr = (1 - r12.z) * w;
 	o.pos = float4((ndc.x * screen.z + screen.w) * w, ndc.y * w, zr + reverse.w * w, w);
 	o.d0 = saturate(oD0);
@@ -378,7 +378,7 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	float cx = sx * screen.x - clip.w;
 	float cy = clip.w - sy * screen.y;
 	// reversed depth, from w for perspective projections
-	float zr = reverse.z != 0 ? reverse.x * clip.w + reverse.y : clip.w - clip.z;
+	float zr = reverse.z != 0 ? reverse.x * clip.w + reverse.y * reverse.z : clip.w - clip.z;
 	float z = clip.w * (1 - depthRange.y) + (depthRange.y - depthRange.x) * zr + reverse.w * clip.w;
 	o.pos = float4(cx * screen.z + screen.w * clip.w, cy, z, clip.w);
 )";
@@ -706,6 +706,21 @@ static void Combiners(std::string & s, const uint32_t * key) {
 	}
 }
 
+// Whether alpha is always 1 when v0's is and that of the textures in solid, a bit each. Above 0, if one of them is only that.
+bool PixelSolid(const uint32_t * key, unsigned solid) {
+	if (key[0]) return false;
+	for (int stage = 0; stage < 4; stage++) {
+		const uint32_t * k = key + 8 + 9 * stage;
+		if (!k[0]) break;
+		const uint32_t op = k[4], a = k[6] & ~0x20u, b = k[7] & ~0x20u;
+		if ((k[8] & 0xF) == 5) return false;
+		if (op <= 1 || (op <= 4 && !(key[4 + stage] & 0xFF) && ((op != 3 && a == 2) || (op != 2 && b == 2)))) continue;   // current, as TextureStages has it
+		const uint32_t most = 1 + (solid >> stage & 1);
+		if (op > 4 || (op == 4 && a == b) || (op != 3 && a > most) || (op != 2 && b > most)) return false;
+	}
+	return true;
+}
+
 static std::string StageArgument(uint32_t argument, int stage) {
 	std::string x;
 	switch (argument & 0xF) {
@@ -822,8 +837,8 @@ std::string PixelSource(const uint32_t * key, size_t) {
 			Add(s, "float4 Fetch%d(float2 uv) { return float4(FetchRaw%d(uv).rgb, 1); }\n", i, i);
 		}
 	}
-	if (deep) s.insert(s.find("};\nSamplerState"), SNOW_CONSTANTS_SOURCE), s += SNOW_FUNCTIONS_SOURCE;
-	s += deep && snow & SNOW_RAISE ? "float4 main(V2P i, out float depth : SV_Depth) : SV_Target {\n" : "float4 main(V2P i) : SV_Target {\n";
+	if (deep) s.insert(s.find("};\nSamplerState"), SNOW_CONSTANTS_SOURCE), s += SnowFunctionsSource(snow & SNOW_DUST && (key[6] | key[7]) & 0xFF);
+	s += "float4 main(V2P i) : SV_Target {\n";
 	if (snow) s += SnowStartSource(snow);
 	s += "\tfloat4 zero = 0, v0 = i.d0, v1 = i.d1;\n";
 	switch (key[2]) {

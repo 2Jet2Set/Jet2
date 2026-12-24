@@ -123,9 +123,13 @@ struct HostTexture {
 	float scaleU, scaleV;   // 1/size for linear formats, whose coordinates count texels
 	int dimension;          // 2, 3, or 6 for a cube
 	bool hd;                // HD replacement, filtered with mipmaps
+	bool solid;             // its alpha is 1 everywhere
+	unsigned made;          // which texture this is, counted as they are made
 	const Glow * glow;      // HDR light, or null (glow.h)
 };
 bool HostGetTexture(const XPixelContainer * texture, HostTexture & out);
+// Whether alpha is above 0 wherever these triangles read the texture. at: the first vertex's coordinates, the next width floats on
+bool HostTextureShows(const XPixelContainer * texture, unsigned made, const float * at, UINT width, const std::vector<uint32_t> & indices, bool strip);
 void HostTextureTouched(size_t data);
 void HostTextureMission();
 void HostTextureFrame();
@@ -151,6 +155,7 @@ constexpr int PIXEL_KEY_GLOW = 47;       // 1 + the stage whose texture gives of
 constexpr int PIXEL_OPAQUE = 0x400;   // per stage: a texture without alpha whose host texture has it (shaders.cpp)
 constexpr int PIXEL_BLUR = 0x800;     // per stage: blurred by textureScale.zw
 void MakePixelKey(uint32_t * key, bool combiners, const int * dimensions);
+bool PixelSolid(const uint32_t * key, unsigned solid);
 
 constexpr uint32_t FIXED_TRANSFORMED = 1, FIXED_LIGHTING = 2, FIXED_NORMALIZE = 4, FIXED_COLORVERTEX = 8,
                    FIXED_SPECULAR = 16, FIXED_FOG = 32, FIXED_RANGEFOG = 64, FIXED_LOCALVIEWER = 128,   // number of lights from bit 8

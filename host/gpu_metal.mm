@@ -278,7 +278,7 @@ class Metal : public Device {
 		if (!queue || !compiler) return Fail("no Metal 4 command queue or compiler", error);
 		MTL4ArgumentTableDescriptor * td = [MTL4ArgumentTableDescriptor new];
 		td.maxBufferBindCount = VERTEX_BUFFER + 1;
-		td.maxTextureBindCount = 4;
+		td.maxTextureBindCount = 6;
 		td.maxSamplerStateBindCount = 4;
 		table = [device newArgumentTableWithDescriptor:td error:&error];
 		if (!table) return Fail("argument table", error);
@@ -963,7 +963,7 @@ public:
 	}
 
 	bool ShaderCached(Stage stage, const std::string & source) override {
-		return GetFileAttributesW(ShaderCachePath(source, stage == STAGE_VERTEX ? "msl_vs" : "msl_ps", 1).c_str()) !=
+		return GetFileAttributesW(ShaderCachePath(source, stage == STAGE_VERTEX ? "msl_vs" : "msl_ps", 2).c_str()) !=
 		       INVALID_FILE_ATTRIBUTES;
 	}
 
@@ -986,7 +986,7 @@ public:
 			spvc_compiler_options_set_bool(options, SPVC_COMPILER_OPTION_MSL_ENABLE_POINT_SIZE_BUILTIN, SPVC_TRUE);
 			spvc_compiler_options_set_bool(options, SPVC_COMPILER_OPTION_MSL_ENABLE_POINT_SIZE_DEFAULT, SPVC_TRUE);
 			spvc_compiler_install_compiler_options(msl, options);
-			for (unsigned b = 0; b < 10; b++) {
+			for (unsigned b = 0; b < 12; b++) {
 				spvc_msl_resource_binding_2 binding;
 				spvc_msl_resource_binding_init_2(&binding);
 				binding.stage = model;
@@ -994,8 +994,8 @@ public:
 				binding.binding = b;
 				binding.count = 1;
 				binding.msl_buffer = b < 2 ? b : 0;
-				binding.msl_texture = b >= 2 && b < 6 ? b - 2 : 0;
-				binding.msl_sampler = b >= 6 ? b - 6 : 0;
+				binding.msl_texture = b >= 10 ? b - 6 : b >= 2 && b < 6 ? b - 2 : 0;
+				binding.msl_sampler = b >= 6 && b < 10 ? b - 6 : 0;
 				spvc_compiler_msl_add_resource_binding_2(msl, &binding);
 			}
 			spvc_compiler_rename_entry_point(msl, "main", stage == STAGE_VERTEX ? "jet2_vertex" : "jet2_pixel", model);
@@ -1011,7 +1011,7 @@ public:
 
 	Shader * CreateShader(Stage stage, const std::string & source, uint16_t attributes) override {
 		@autoreleasepool {
-		std::wstring cached = ShaderCachePath(source, stage == STAGE_VERTEX ? "msl_vs" : "msl_ps", 1);
+		std::wstring cached = ShaderCachePath(source, stage == STAGE_VERTEX ? "msl_vs" : "msl_ps", 2);
 		std::string msl;
 		if (FILE * f = _wfopen(cached.c_str(), L"rb")) {
 			fseek(f, 0, SEEK_END);
@@ -1203,6 +1203,7 @@ public:
 				}
 			}
 		}
+		if (r.more[0]) for (int i = 0; i < 2; i++) [table setTexture:r.more[i]->texture.gpuResourceID atIndex:4 + i];
 
 		uint64_t vertices = 0, indexAddress, indexBytes;
 		MTLIndexType indexType;

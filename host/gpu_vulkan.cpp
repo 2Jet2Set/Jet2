@@ -236,7 +236,7 @@ class Vulkan : public Device {
 	struct Recorded {
 		VkPipeline pipeline;
 		VkDescriptorBufferInfo constants[2];
-		VkImageView views[4];
+		VkImageView views[4], more[2];
 		VkSampler samplers[4];
 		VkViewport viewport;
 		VkRect2D scissor;
@@ -271,6 +271,7 @@ class Vulkan : public Device {
 	VkCommandBuffer pass = VK_NULL_HANDLE;
 	Texture * renderColour = nullptr, * renderDepth = nullptr;
 	uint32_t loads = 0;    // RenderPassFor's how
+	RECT covered;          // by the pass's draws
 	VkClearValue clearTo[2];
 	bool vertexReads = false, readsOwn = false;   // a vertex shader reads a texture; a draw reads the target's resolved image
 
@@ -634,17 +635,17 @@ class Vulkan : public Device {
 	}
 
 	bool CreateObjects() {
-		VkDescriptorSetLayoutBinding bindings[10] = {};
-		for (uint32_t i = 0; i < 10; i++) {
+		VkDescriptorSetLayoutBinding bindings[12] = {};
+		for (uint32_t i = 0; i < 12; i++) {
 			bindings[i].binding = i;
 			bindings[i].descriptorCount = 1;
 			bindings[i].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 			bindings[i].descriptorType = i < 2 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
-			                           : i < 6 ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLER;
+			                           : i < 6 || i > 9 ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLER;
 		}
 		VkDescriptorSetLayoutCreateInfo li = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
 		li.flags = pushes ? VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR : 0;
-		li.bindingCount = 10;
+		li.bindingCount = 12;
 		li.pBindings = bindings;
 		if (vkCreateDescriptorSetLayout(device, &li, nullptr, &setLayout) != VK_SUCCESS) return Fail("descriptor set layout");
 		VkPipelineLayoutCreateInfo pi = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
@@ -916,6 +917,7 @@ class Vulkan : public Device {
 		bi.pInheritanceInfo = &from;
 		vkBeginCommandBuffer(pass, &bi);
 		bound = {};
+		covered = { LONG_MAX, LONG_MAX, 0, 0 };
 	}
 
 	// Starts recording a pass to these targets, unless it's the current one
@@ -959,6 +961,9 @@ class Vulkan : public Device {
 		if (depth && spent > 1 && !apart) how |= DROP_DEPTH;
 		vkEndCommandBuffer(pass);
 		Barrier(vertexReads);
+		VkRect2D area = { {}, { colour->width, colour->height } };
+		if (!how && !depth && covered.right)   // all that a phone's GPU has to load and store
+			area = { { covered.left, covered.top }, { (uint32_t)(covered.right - covered.left), (uint32_t)(covered.bottom - covered.top) } };
 		if (dynamicRendering) {
 			VkRenderingAttachmentInfo c = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
 			c.imageView = colour->attachment;
@@ -974,7 +979,7 @@ class Vulkan : public Device {
 			}
 			VkRenderingInfo info = { VK_STRUCTURE_TYPE_RENDERING_INFO };
 			info.flags = VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT;
-			info.renderArea.extent = { colour->width, colour->height };
+			info.renderArea = area;
 			info.layerCount = 1;
 			info.colorAttachmentCount = 1;
 			info.pColorAttachments = &c;
@@ -994,7 +999,7 @@ class Vulkan : public Device {
 			VkRenderPassBeginInfo begin = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
 			begin.renderPass = RenderPassFor(TargetsOf(colour, depth), how);
 			begin.framebuffer = FramebufferFor(colour, depth, how);
-			begin.renderArea.extent = { colour->width, colour->height };
+			begin.renderArea = area;
 			begin.clearValueCount = 2;
 			begin.pClearValues = clearTo;
 			vkCmdBeginRenderPass(cb, &begin, VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS);
@@ -1019,8 +1024,8 @@ class Vulkan : public Device {
 	void Record(const Recorded & d) {
 		const bool first = !bound.pipeline;
 		if (d.pipeline != bound.pipeline) vkCmdBindPipeline(pass, VK_PIPELINE_BIND_POINT_GRAPHICS, d.pipeline);
-		VkWriteDescriptorSet writes[10];
-		VkDescriptorImageInfo images[8];
+		VkWriteDescriptorSet writes[12];
+		VkDescriptorImageInfo images[10];
 		uint32_t count = 0;
 		// Each register maps to its own one-element Vulkan binding. Descriptor writes cannot run across bindings.
 		auto write = [&](uint32_t binding, VkDescriptorType type) -> VkWriteDescriptorSet & {
@@ -1043,6 +1048,10 @@ class Vulkan : public Device {
 				images[4 + i] = { d.samplers[i], VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
 				write(6 + i, VK_DESCRIPTOR_TYPE_SAMPLER).pImageInfo = &images[4 + i];
 			}
+		}
+		if (d.more[0] && (first || memcmp(d.more, bound.more, sizeof d.more))) for (uint32_t i = 0; i < 2; i++) {
+			images[8 + i] = { VK_NULL_HANDLE, d.more[i], VK_IMAGE_LAYOUT_GENERAL };
+			write(10 + i, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE).pImageInfo = &images[8 + i];
 		}
 		if (count && !pushes) {
 			VkDescriptorSet set = DescriptorSet(d);
@@ -1711,7 +1720,12 @@ public:
 		}
 	}
 
+	void Cover(const RECT & r) {
+		covered = { std::min(covered.left, r.left), std::min(covered.top, r.top), std::max(covered.right, r.right), std::max(covered.bottom, r.bottom) };
+	}
+
 	void ClearWithin(const VkClearAttachment & what, const RECT & r) {
+		Cover(r);
 		VkClearRect where = { { { r.left, r.top }, { (uint32_t)(r.right - r.left), (uint32_t)(r.bottom - r.top) } }, 0, 1 };
 		vkCmdClearAttachments(pass, 1, &what, 1, &where);
 	}
@@ -1869,7 +1883,7 @@ public:
 		Frame & f = frame();
 		if (f.setsUsed == f.sets.size()) {   // out of sets: add another pool
 			const uint32_t SETS = 512;
-			VkDescriptorPoolSize sizes[] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, SETS * 2 }, { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS * 4 },
+			VkDescriptorPoolSize sizes[] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, SETS * 2 }, { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SETS * 6 },
 			                                 { VK_DESCRIPTOR_TYPE_SAMPLER, SETS * 4 } };
 			VkDescriptorPoolCreateInfo pi = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
 			pi.maxSets = SETS;
@@ -1888,9 +1902,10 @@ public:
 			if (r != VK_SUCCESS) HostFatal("vulkan: descriptor sets (%d)", (int)r);
 		}
 		VkDescriptorSet set = f.sets[f.setsUsed++];
-		VkWriteDescriptorSet writes[10];
-		VkDescriptorImageInfo images[8];
-		for (uint32_t i = 0; i < 10; i++) {
+		VkWriteDescriptorSet writes[12];
+		VkDescriptorImageInfo images[10];
+		const uint32_t count = b.more[0] ? 12 : 10;
+		for (uint32_t i = 0; i < count; i++) {
 			VkWriteDescriptorSet & w = writes[i];
 			w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
 			w.dstSet = set;
@@ -1901,12 +1916,12 @@ public:
 				w.pBufferInfo = &b.constants[i];
 				continue;
 			}
-			w.descriptorType = i < 6 ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLER;
-			images[i - 2] = i < 6 ? VkDescriptorImageInfo{ VK_NULL_HANDLE, b.views[i - 2], VK_IMAGE_LAYOUT_GENERAL }
+			w.descriptorType = i < 6 || i > 9 ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLER;
+			images[i - 2] = i < 6 || i > 9 ? VkDescriptorImageInfo{ VK_NULL_HANDLE, i < 6 ? b.views[i - 2] : b.more[i - 10], VK_IMAGE_LAYOUT_GENERAL }
 			                      : VkDescriptorImageInfo{ b.samplers[i - 6], VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
 			w.pImageInfo = &images[i - 2];
 		}
-		vkUpdateDescriptorSets(device, 10, writes, 0, nullptr);
+		vkUpdateDescriptorSets(device, count, writes, 0, nullptr);
 		return set;
 	}
 
@@ -1940,6 +1955,7 @@ public:
 			if (t && t->dirty) Resolve(t, r.spent);
 		Render(r.colour, r.depth, r.whole);
 		for (Texture * t : r.textures) readsOwn |= t == r.colour;
+		Cover(s);
 		vertexReads |= r.vertexShader->reads;
 		Recorded & b = next;
 		b.pipeline = pipeline;
@@ -1984,6 +2000,7 @@ public:
 				b.samplers[i] = anySampler;
 			}
 		}
+		for (int i = 0; i < 2; i++) b.more[i] = r.more[i] ? r.more[i]->view : VK_NULL_HANDLE;
 
 		b.vertexBuffer = VK_NULL_HANDLE;
 		b.vertexOffset = 0;

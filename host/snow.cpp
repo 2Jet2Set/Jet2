@@ -1,5 +1,5 @@
-// Snow (snow.h). A top-down map of the stage, made once, holds its heights and snow depth. Trails are drawn into a
-// field around the camera that repeats every FIELD units.
+// Snow (snow.h). A top-down map of the stage, made once, holds its heights and snow depth. Trails are drawn into three
+// fields around the camera, each four times the size of the last, that repeat every size units.
 #include <windows.h>
 #include <math.h>
 #include <string.h>
@@ -16,7 +16,6 @@
 void HostReadOptions();   // window.cpp
 
 constexpr int MAP = 2048, FIELD_TEXELS = 2048, TILES = 16, COVER = 128, CELL = 8;   // CELL: texels of the map low has one lowest height for
-constexpr float FIELD = 512, TILE = FIELD / TILES;
 constexpr float DEPTH = 3.0f;     // snow depth in units (a skater is 17 tall)
 constexpr float FILL = 100;       // seconds for a trail to fill in by a third
 constexpr float SLACK = 8;        // collision heights differ from what is drawn
@@ -39,7 +38,7 @@ struct Map {
 	float x, z, scale, low = 0, range = 1;   // scale: texels per unit
 	std::vector<float> height, lowest;       // lowest: lowest height nearby. Low's is one for each CELL, which leaves out narrow things.
 	std::vector<uint8_t> pixels;             // B: snow depth, GR: height, A: distance to a drop. The right half has lowest
-											 // in GR.
+											 // in GR and Slopes in BA.
 };
 static std::vector<float> s_corners;     // the stage's triangles, nine floats each
 static uint64_t s_stage, s_mapStage;
@@ -90,6 +89,52 @@ template <class F> static void Lines(std::vector<float> & values, F && line) {
 	}
 }
 
+// Each value becomes the least or most of the 3x3 around it
+template <const float & (*pick)(const float &, const float &)> static void Near(std::vector<float> & values) {
+	std::vector<float> rows = values;
+	for (int z = 0; z < MAP; z++) {
+		const float * v = &values[(size_t)z * MAP];
+		float * to = &rows[(size_t)z * MAP];
+		for (int x = 1; x < MAP - 1; x++) to[x] = pick(pick(v[x - 1], v[x]), v[x + 1]);
+	}
+	for (int z = 1; z < MAP - 1; z++) {
+		const float * v = &rows[(size_t)z * MAP];
+		float * to = &values[(size_t)z * MAP];
+		for (int x = 0; x < MAP; x++) to[x] = pick(pick(v[x - MAP], v[x]), v[x + MAP]);
+	}
+}
+
+// Slopes of untouched snow, wind ripples and lumps: x and z, -1 to 1, four a unit, repeating every 512 units
+static std::vector<uint8_t> MakeSlopes() {
+	static const struct { float x, z, tall; bool slant; } octaves[] = {
+		{ 32, 32, 4, false }, { 16, 16, 1.6f, false }, { 8, 16, 0.6f, true }, { 4, 8, 0.3f, true }, { 2, 2, 0.16f, false }, { 1, 1, 0.09f, false } };
+	std::vector<float> high((size_t)MAP * MAP), knots;
+	auto ease = [](float f) { return f * f * f * (f * (f * 6 - 15) + 10); };
+	for (const auto & o : octaves) {
+		const int w = (int)(512 / o.x), h = (int)(512 / o.z);
+		knots.resize((size_t)w * h);
+		for (float & k : knots) k = Random() * o.tall;
+		for (int z = 0; z < MAP; z++) {
+			float v = (z + 0.5f) / 4 / o.z, fv = ease(v - (int)v);
+			const float * a = &knots[(size_t)((int)v % h) * w], * b = &knots[(size_t)(((int)v + 1) % h) * w];
+			float * row = &high[(size_t)z * MAP];
+			for (int x = 0; x < MAP; x++) {
+				float u = (x + 0.5f + (o.slant ? z + 0.5f : 0)) / 4 / o.x, fu = ease(u - (int)u);
+				int i = (int)u & w - 1, j = i + 1 & w - 1;
+				row[x] += Mix(Mix(a[i], a[j], fu), Mix(b[i], b[j], fu), fv);
+			}
+		}
+	}
+	std::vector<uint8_t> slopes((size_t)MAP * MAP * 2);
+	for (int z = 0; z < MAP; z++) for (int x = 0; x < MAP; x++) {
+		auto at = [&](int x, int z) { return high[(size_t)(z & MAP - 1) * MAP + (x & MAP - 1)]; };
+		uint8_t * s = &slopes[((size_t)z * MAP + x) * 2];
+		s[0] = (uint8_t)std::clamp((at(x + 1, z) - at(x - 1, z)) * 254 + 128, 0.0f, 255.0f);
+		s[1] = (uint8_t)std::clamp((at(x, z + 1) - at(x, z - 1)) * 254 + 128, 0.0f, 255.0f);
+	}
+	return slopes;
+}
+
 static Map * MakeMap(const std::vector<float> & corners, bool low) {
 	constexpr float NONE = -1e6f;
 	float least[3] = { 1e9f, 1e9f, 1e9f }, most[3] = { -1e9f, -1e9f, -1e9f };
@@ -120,10 +165,16 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 		}
 		return m;
 	}
-	const int reach = std::clamp((int)lroundf(7 * m->scale), 2, 5);
+	// without rails and other narrow things, or the ground by them would seem to be under a roof
+	Near<std::min<float>>(h);
+	Near<std::max<float>>(h);
+	static std::vector<uint8_t> slopes;
+	std::thread slope([] { if (slopes.empty()) slopes = MakeSlopes(); });
+	const int reach = std::clamp((int)lroundf(7 * m->scale), 2, 5), about = std::clamp((int)lroundf(11 * m->scale), 2, 16);
 	std::vector<uint8_t> edge((size_t)MAP * MAP);
 	std::vector<float> away((size_t)MAP * MAP, 1e6f), & lowest = m->lowest = h;   // away: squared distance to a drop, in
 																				  // texels
+	std::thread under([&] { Lines(lowest, [&](const float * v, int i, int) { return *std::min_element(v + std::max(i - about, 0), v + std::min(i + about + 1, MAP)); }); });
 	for (int z = 1; z < MAP - 1; z++) for (int x = 1; x < MAP - 1; x++) {
 		size_t i = (size_t)z * MAP + x;
 		for (int j : { 1, MAP }) {
@@ -132,13 +183,13 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 			if (step > 6) away[i] = away[i + j] = 0;
 		}
 	}
-	const int far = std::clamp((int)ceilf(17 * m->scale), 4, 24), about = std::clamp((int)lroundf(11 * m->scale), 2, 16);
+	const int far = std::clamp((int)ceilf(17 * m->scale), 4, 24);
 	Lines(away, [&](const float * v, int i, int) {
 		float least = v[i];
 		for (int k = 1; k <= far; k++) least = std::min({ least, v[std::max(i - k, 0)] + k * k, v[std::min(i + k, MAP - 1)] + k * k });
 		return least;
 	});
-	Lines(lowest, [&](const float * v, int i, int) { return *std::min_element(v + std::max(i - about, 0), v + std::min(i + about + 1, MAP)); });
+	slope.join(), under.join();
 	for (int z = 0; z < MAP; z++) for (int x = 0; x < MAP; x++) {
 		size_t i = (size_t)z * MAP + x;
 		// thin near a drop, piled up against walls
@@ -160,11 +211,12 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 		pack(p, h[i]), pack(p + MAP * 4, lowest[i]);
 		p[0] = (uint8_t)(deep * 255);
 		p[3] = (uint8_t)(std::max(1 - sqrtf(away[i]) / far, 0.0f) * 255);
+		p[MAP * 4] = slopes[i * 2], p[MAP * 4 + 3] = slopes[i * 2 + 1];
 	}
 	return m;
 }
 
-static gpu::Shader * s_stampVs, * s_stamp, * s_clear, * s_lie, * s_fall, * s_puff, * s_flake;
+static gpu::Shader * s_stampVs, * s_stamp, * s_clear, * s_fall, * s_puff, * s_flake;
 static void MakeShaders(bool low);
 
 extern "C" int HostSnowStage(uint64_t key) {
@@ -223,7 +275,8 @@ struct Puff { float at[3], speed[3], size, grows, age, life, alpha, drop, drag, 
 static std::vector<Track> s_tracks;      // ring buffer of the last TRACKS
 static size_t s_track;
 constexpr size_t TRACKS = 65536, PUFFS = 8000;
-static std::vector<Track> s_fresh;       // not drawn into the field yet
+static std::vector<Track> s_fresh;       // not drawn into the fields yet
+static std::vector<Track> s_ruts;        // where the traffic drives, which never fill in
 static std::unordered_map<int, Walker> s_walkers;
 static std::vector<Puff> s_puffs;
 static double s_time;                    // play time in seconds
@@ -360,7 +413,7 @@ static void MovePuffs(float dt) {
 
 // View and light
 
-static float s_view[16], s_eye[3], s_sun[3] = { 0.4f, 0.8f, 0.45f }, s_light[3] = { 1, 1, 1 }, s_ambient[3] = { 0.5f, 0.5f, 0.5f };
+static float s_view[16], s_eye[3], s_sun[3] = { 0.4f, 0.8f, 0.45f }, s_light[3] = { 1, 1, 1 }, s_ambient[3] = { 0.5f, 0.5f, 0.5f }, s_level = 1;
 static float s_back[3][3];       // inverse rotation of the view
 static bool s_viewed;
 static unsigned s_viewSerial;
@@ -383,7 +436,8 @@ extern "C" void HostSnowView(const float * view) {
 }
 
 // The light at the camera: direction, colour and ambient
-extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned ambient) {
+extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned ambient, float level) {
+	s_level = level;
 	float length = sqrtf(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
 	float ease = std::min(s_tick * 2, 1.0f);
 	for (int i = 0; i < 3; i++) {
@@ -393,13 +447,23 @@ extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned
 	}
 }
 
-// The field
+// The fields
 
+struct Field {
+	float size;
+	uint8_t mask;                 // its channels of s_field
+	float middle[2];
+	int tile[TILES][TILES][2];    // which world tile each part holds
+};
+static Field s_fields[] = { { 512, 3 }, { 2048, 4 }, { 8192, 8 } };
 static gpu::Texture * s_field;
-static int s_tile[TILES][TILES][2];      // which world tile each part of the field holds
-static double s_epoch;                   // time the field's values are relative to
-constexpr int CELLS = 32;                // cells across the field, one bit each if it has a trail
+static double s_epoch;                   // time the fields' values are relative to
+constexpr int CELLS = 32;                // cells across the first one, one bit each if it has a trail
 static uint32_t s_trailed[CELLS];
+
+static void Forget() {
+	for (Field & f : s_fields) for (auto & row : f.tile) for (auto & t : row) t[0] = INT_MIN;
+}
 
 static const char STAMP_VS[] = R"(
 struct VIn { float4 at : ATTR0; float4 line_ : ATTR1; float4 deep : ATTR2; };
@@ -438,57 +502,46 @@ float4 main(V2P i) : SV_Target {
 	float deep = lerp(i.deep.x, i.deep.y, t);
 	float hollow = (1 - smoothstep(0.25, 1.1, d)) * (0.9 + 0.1 * rough) * saturate(1 - past * past);
 	float rim = saturate(1 - abs(d - 1.35) / 0.55) * saturate(1 - past * 4);
-	return float4(hollow * deep, rim * rim * (3 - 2 * rim) * deep * (0.55 + 0.35 * Noise(i.at * 0.35, 65536) + 0.25 * Noise(i.at * 1.3, 65536)), 0, 0) * i.deep.w;
+	hollow *= deep;
+	return float4(hollow, rim * rim * (3 - 2 * rim) * deep * (0.55 + 0.35 * Noise(i.at * 0.35, 65536) + 0.25 * Noise(i.at * 1.3, 65536)), hollow, hollow) * i.deep.w;
 }
 )";
 static const char CLEAR_PS[] = "float4 main(V2P i) : SV_Target { return 0; }\n";
-// slopes of untouched snow: wind ripples and lumps
-static const char LIE_PS[] = R"(
-float High(float2 p) {
-	float h = 0;
-	h += Noise(p / 32, 16) * 4.0;
-	h += Noise(p / 16, 32) * 1.6;
-	h += Noise(float2(p.x + p.y, p.y) / float2(8, 16), float2(64, 32)) * 0.6;
-	h += Noise(float2(p.x + p.y, p.y) / float2(4, 8), float2(128, 64)) * 0.3;
-	h += Noise(p / 2, 256) * 0.16;
-	h += Noise(p, 512) * 0.09;
-	return h;
-}
-float4 main(V2P i) : SV_Target {
-	const float e = 0.25;
-	return float4(0, 0, High(i.at + float2(e, 0)) - High(i.at - float2(e, 0)), High(i.at + float2(0, e)) - High(i.at - float2(0, e))) / (2 * e);
-}
-)";
 
 static std::vector<float> s_quads;
 static std::vector<uint32_t> s_indices;
 
 // Draws part of the world, no larger than one repeat of the field
-static void Quad(float x0, float z0, float x1, float z1, const float line[4], const float deep[4]) {
-	float ox = floorf((x0 + 0.01f) / FIELD) * FIELD, oz = floorf((z0 + 0.01f) / FIELD) * FIELD;
+static void Quad(const Field & f, float x0, float z0, float x1, float z1, const float line[4], const float deep[4]) {
+	float ox = floorf((x0 + 0.01f) / f.size) * f.size, oz = floorf((z0 + 0.01f) / f.size) * f.size;
 	for (int k = 0; k < 4; k++) {
 		float x = k & 1 ? x1 : x0, z = k & 2 ? z1 : z0;
-		float v[12] = { (x - ox) / FIELD * 2 - 1, 1 - (z - oz) / FIELD * 2, x, z, line[0], line[1], line[2], line[3], deep[0], deep[1], deep[2], deep[3] };
+		float v[12] = { (x - ox) / f.size * 2 - 1, 1 - (z - oz) / f.size * 2, x, z, line[0], line[1], line[2], line[3], deep[0], deep[1], deep[2], deep[3] };
 		s_quads.insert(s_quads.end(), v, v + 12);
 	}
 }
 
-static void Stamp(const Track & t, float x0, float z0, float x1, float z1) {
-	float reach = t.width * 2.2f;
+static void Stamp(const Field & f, const Track & t, float x0, float z0, float x1, float z1) {
+	const float width = std::max(t.width, f.size / FIELD_TEXELS), reach = width * 2.2f, faint = t.width / width;
 	x0 = std::max(x0, std::min(t.a[0], t.b[0]) - reach), x1 = std::min(x1, std::max(t.a[0], t.b[0]) + reach);
 	z0 = std::max(z0, std::min(t.a[1], t.b[1]) - reach), z1 = std::min(z1, std::max(t.a[1], t.b[1]) + reach);
 	if (x0 >= x1 || z0 >= z1) return;
-	float line[4] = { t.a[0], t.a[1], t.b[0], t.b[1] }, deep[4] = { t.deepA, t.deepB, t.width, (float)exp((t.time - s_epoch) / FILL) };
+	float line[4] = { t.a[0], t.a[1], t.b[0], t.b[1] }, deep[4] = { t.deepA * faint, t.deepB * faint, width, (float)exp((t.time - s_epoch) / FILL) };
 	// split where the field repeats
-	float mx = (floorf(x0 / FIELD) + 1) * FIELD, mz = (floorf(z0 / FIELD) + 1) * FIELD;
+	float mx = (floorf(x0 / f.size) + 1) * f.size, mz = (floorf(z0 / f.size) + 1) * f.size;
 	for (int i = 0; i < 4; i++) {
 		float a = i & 1 ? mx : x0, b = i & 1 ? x1 : std::min(x1, mx), c = i & 2 ? mz : z0, d = i & 2 ? z1 : std::min(z1, mz);
 		if (a >= b || c >= d) continue;
-		Quad(a, c, b, d, line, deep);
-		constexpr float CELL = FIELD / CELLS;
-		for (int z = (int)floorf(c / CELL); z * CELL < d; z++) for (int x = (int)floorf(a / CELL); x * CELL < b; x++)
+		Quad(f, a, c, b, d, line, deep);
+		if (&f != s_fields) continue;
+		const float cell = f.size / CELLS;
+		for (int z = (int)floorf(c / cell); z * cell < d; z++) for (int x = (int)floorf(a / cell); x * cell < b; x++)
 			s_trailed[z & CELLS - 1] |= 1u << (x & CELLS - 1);
 	}
+}
+static void Stamp(const Field & f, const Track & t) {
+	const float half = f.size / 2;
+	Stamp(f, t, f.middle[0] - half, f.middle[1] - half, f.middle[0] + half, f.middle[1] + half);
 }
 
 static void Send(gpu::Shader * ps, uint8_t mask, bool most) {
@@ -501,7 +554,13 @@ static void Send(gpu::Shader * ps, uint8_t mask, bool most) {
 		memset(&d, 0, sizeof d);
 		d.colour = s_field;
 		d.viewport[2] = d.viewport[3] = FIELD_TEXELS;
-		d.scissor = { 0, 0, FIELD_TEXELS, FIELD_TEXELS };
+		float x0 = 1, y0 = 1, x1 = -1, y1 = -1;   // only what they cover, so a phone's GPU can leave the rest alone
+		for (size_t i = 0; i < s_quads.size(); i += 12) {
+			x0 = std::min(x0, s_quads[i]), x1 = std::max(x1, s_quads[i]);
+			y0 = std::min(y0, s_quads[i + 1]), y1 = std::max(y1, s_quads[i + 1]);
+		}
+		constexpr float HALF = FIELD_TEXELS / 2;
+		d.scissor = { (LONG)((x0 + 1) * HALF), (LONG)((1 - y1) * HALF), (LONG)ceilf((x1 + 1) * HALF), (LONG)ceilf((1 - y0) * HALF) };
 		d.vertexShader = s_stampVs;
 		d.pixelShader = ps;
 		d.state.writeMask = mask;
@@ -533,51 +592,85 @@ static void MakeField() {
 	if (!s_field) return;
 	const float none[4] = {};
 	g_gpu->ClearColour(s_field, none, nullptr, 0);
-	Quad(0, 0, FIELD, FIELD, none, none);
-	Send(s_lie, 12, false);
-	for (auto & row : s_tile) for (auto & t : row) t[0] = INT_MIN;
+	Forget();
 }
 
-static float s_middle[2];
-
-static void MoveField() {
-	if (s_time - s_epoch > FILL * 9) {
-		s_epoch = s_time;
-		for (auto & row : s_tile) for (auto & t : row) t[0] = INT_MIN;
-	}
-	int cx = (int)lroundf(s_eye[0] / TILE), cz = (int)lroundf(s_eye[2] / TILE);
-	s_middle[0] = cx * TILE, s_middle[1] = cz * TILE;
-	float left = s_middle[0] - FIELD / 2, top = s_middle[1] - FIELD / 2;
+// Moves a field with the camera
+static void Follow(Field & f) {
+	const float tile = f.size / TILES, more = 8 + 3 * f.size / FIELD_TEXELS;
+	int cx = (int)lroundf(s_eye[0] / tile), cz = (int)lroundf(s_eye[2] / tile);
+	f.middle[0] = cx * tile, f.middle[1] = cz * tile;
 	static std::vector<std::array<float, 2>> moved;
 	moved.clear();
 	float bounds[4] = { 1e9f, 1e9f, -1e9f, -1e9f };
 	const float none[4] = {};
 	for (int z = cz - TILES / 2; z < cz + TILES / 2; z++) for (int x = cx - TILES / 2; x < cx + TILES / 2; x++) {
-		int * t = s_tile[z & TILES - 1][x & TILES - 1];
+		int * t = f.tile[z & TILES - 1][x & TILES - 1];
 		if (t[0] == x && t[1] == z) continue;
 		t[0] = x, t[1] = z;
-		float at[2] = { x * TILE, z * TILE };
+		float at[2] = { x * tile, z * tile };
 		moved.push_back({ at[0], at[1] });
 		constexpr int EACH = CELLS / TILES;
-		for (int k = 0; k < EACH; k++) s_trailed[(z * EACH + k) & CELLS - 1] &= ~(((1u << EACH) - 1) << (x * EACH & CELLS - 1));
-		Quad(at[0], at[1], at[0] + TILE, at[1] + TILE, none, none);
+		if (&f == s_fields) for (int k = 0; k < EACH; k++) s_trailed[(z * EACH + k) & CELLS - 1] &= ~(((1u << EACH) - 1) << (x * EACH & CELLS - 1));
+		Quad(f, at[0], at[1], at[0] + tile, at[1] + tile, none, none);
 		bounds[0] = std::min(bounds[0], at[0]), bounds[1] = std::min(bounds[1], at[1]);
-		bounds[2] = std::max(bounds[2], at[0] + TILE), bounds[3] = std::max(bounds[3], at[1] + TILE);
+		bounds[2] = std::max(bounds[2], at[0] + tile), bounds[3] = std::max(bounds[3], at[1] + tile);
 	}
-	if (!moved.empty()) {
-		Send(s_clear, 3, false);
-		for (const Track & t : s_tracks) {
-			if (s_time - t.time > FILL * 4 || std::max(t.a[0], t.b[0]) + 8 < bounds[0] || std::min(t.a[0], t.b[0]) - 8 > bounds[2] ||
-			    std::max(t.a[1], t.b[1]) + 8 < bounds[1] || std::min(t.a[1], t.b[1]) - 8 > bounds[3]) continue;
-			for (auto & at : moved) Stamp(t, at[0], at[1], at[0] + TILE, at[1] + TILE);
+	if (moved.empty()) return;
+	Send(s_clear, f.mask, false);
+	auto draw = [&](const Track & t) {
+		if (std::max(t.a[0], t.b[0]) + more < bounds[0] || std::min(t.a[0], t.b[0]) - more > bounds[2] ||
+		    std::max(t.a[1], t.b[1]) + more < bounds[1] || std::min(t.a[1], t.b[1]) - more > bounds[3]) return;
+		for (auto & at : moved) Stamp(f, t, at[0], at[1], at[0] + tile, at[1] + tile);
+	};
+	for (const Track & t : s_tracks) if (s_time - t.time < FILL * 4) draw(t);
+	for (Track & t : s_ruts) t.time = s_time, draw(t);
+	Send(s_stamp, f.mask, true);
+}
+
+static void MoveFields() {
+	if (s_time - s_epoch > FILL * 9) s_epoch = s_time, Forget();
+	for (Field & f : s_fields) Follow(f);
+	// trails near the camera 60 times a second, and all of them 10 times
+	static double drawn, swept;
+	if (s_time - drawn < 1 / 61.0) return;
+	drawn = s_time;
+	const bool all = s_time - swept > 0.099;
+	auto due = [all](const Track & t) { return all || fabsf(t.b[0] - s_eye[0]) + fabsf(t.b[1] - s_eye[2]) < 112; };
+	for (const Track & t : s_fresh) if (due(t)) Stamp(s_fields[0], t);
+	for (auto & [who, w] : s_walkers) {   // the piece each one is making
+		Track t = { { w.from[0], w.from[1] }, { w.last[0], w.last[2] }, w.fromDeep, w.deep, w.width, s_time };
+		if (w.in && s_ticks - w.seen < 8 && due(t)) Stamp(s_fields[0], t);
+	}
+	if (all) {
+		swept = s_time;
+		static size_t rut;
+		size_t first = rut, some = std::min(s_ruts.size() / 40 + 1, s_ruts.size());   // each every four seconds, before they fill in
+		for (const Field & f : s_fields) {
+			if (&f != s_fields) for (const Track & t : s_fresh) Stamp(f, t);
+			for (size_t i = 0; i < some; i++) {
+				Track & t = s_ruts[(first + i) % s_ruts.size()];
+				t.time = s_time;
+				Stamp(f, t);
+			}
+			Send(s_stamp, f.mask, true);
 		}
+		rut = first + some;
+		s_fresh.clear();
+	} else Send(s_stamp, s_fields[0].mask, true);
+}
+
+static float s_shadows = 1;
+float SnowShadows() { return s_shadows; }
+// From the height of the camera over the snow someone near it stands in
+static void MoveShadows() {
+	float nearest = SNOW_NEAR;
+	for (const auto & [who, w] : s_walkers) {
+		float away = hypotf(hypotf(w.last[0] - s_eye[0], w.last[2] - s_eye[2]), w.last[1] - s_eye[1]);
+		if (!w.in || s_ticks - w.seen >= 8 || away > nearest) continue;
+		nearest = away;
+		s_shadows = 1 - std::min(DEPTH * 0.62f * std::min((SNOW_NEAR - away) / 70, 1.0f) / std::max(s_eye[1] - w.last[1], 1.0f), 0.3f);
 	}
-	for (const Track & t : s_fresh) Stamp(t, left, top, left + FIELD, top + FIELD);
-	s_fresh.clear();
-	for (auto & [who, w] : s_walkers)   // the cell each one is in
-		if (w.in && s_ticks - w.seen < 8)
-			Stamp({ { w.from[0], w.from[1] }, { w.last[0], w.last[2] }, w.fromDeep, w.deep, w.width, s_time }, left, top, left + FIELD, top + FIELD);
-	Send(s_stamp, 3, true);
 }
 
 void SnowFrame() {
@@ -598,11 +691,14 @@ void SnowFrame() {
 		s_track = 0;
 		s_walkers.clear();
 		s_puffs.clear();
-		for (auto & row : s_tile) for (auto & t : row) t[0] = INT_MIN;
+		s_ruts.clear();
+		Forget();
 	}
+	s_shadows = 1;
 	if (!HostSnow() || !s_mapTexture) return;
 	if (HostSnow() == SNOW_HIGH && !s_field) MakeField();
-	if (HostSnow() == SNOW_HIGH && s_field) MoveField();
+	if (HostSnow() == SNOW_HIGH && s_field) MoveFields();
+	if (HostSnow() == SNOW_HIGH) MoveShadows();
 	static double moved;
 	MovePuffs((float)std::clamp(s_time - moved, 0.0, 0.1));
 	moved = s_time;
@@ -614,7 +710,24 @@ bool SnowReady() { return s_viewed && Mapped() && (s_field || s_mapMode == SNOW_
 unsigned SnowKept() { return HostSnow() != SNOW_LOW ? HostSnow() / SNOW_HIGH : Mapped() ? 1 + s_maps : 0; }
 const float * SnowEye() { return s_eye; }
 
-void SnowTextures(gpu::Draw & d) {
+// Changes when the ruts must be given again. 0: not now
+extern "C" unsigned HostSnowMap(void) { return Mapped() && s_mapMode == SNOW_HIGH ? s_maps : 0; }
+// A piece of road the traffic has worn, where it's under open sky
+extern "C" void HostSnowRut(const float * a, const float * b, float width) {
+	const int pieces = std::max((int)(hypotf(b[0] - a[0], b[2] - a[2]) / 24), 1);
+	for (int i = 0; i < pieces; i++) {
+		auto at = [&](int k, float along) { return Mix(a[k], b[k], (i + along) / pieces); };
+		if (fabsf(Ground(at(0, 0.5f), at(2, 0.5f)) - at(1, 0.5f)) < SLACK)
+			s_ruts.push_back({ { at(0, 0), at(2, 0) }, { at(0, 1), at(2, 1) }, 0.85f, 0.85f, width, s_time });
+	}
+}
+
+void SnowTextures(gpu::Draw & d, bool more) {
+	if (more) {
+		d.more[0] = s_mapTexture;
+		d.more[1] = s_field;
+		return;
+	}
 	d.textures[2] = s_mapTexture;
 	d.textures[3] = s_field;
 	for (int i = 2; i < 4; i++) {
@@ -623,6 +736,8 @@ void SnowTextures(gpu::Draw & d) {
 		s.minLinear = s.magLinear = 1;
 		s.maxAnisotropy = 1;
 	}
+	d.samplers[3].anisotropic = 1;   // the far fields, seen at a low angle
+	d.samplers[3].maxAnisotropy = 8;
 }
 
 UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triangles) {
@@ -789,32 +904,46 @@ const float * SnowConstants(const SnowScreen & s) {
 		v[2][i] = cx / s.x * s_back[0][i] + cy / s.y * s_back[1][i] + s_back[2][i] / s.w;
 		v[3][i] = s_eye[i];
 	}
-	v[0][3] = s.farDepth;
+	v[0][3] = 0;   // the light on level ground
+	for (int i = 0; i < 3; i++) v[0][3] += std::min(s_ambient[i] + s_light[i] * std::max(s_sun[1], 0.0f), 0.93f) * s_level * (i == 0 ? 0.3f : i == 1 ? 0.59f : 0.11f);
 	v[1][3] = (float)fmod(s_time, 3600);
 	v[2][3] = (float)exp((s_epoch - s_time) / FILL);
 	v[3][3] = DEPTH;
 	v[4][0] = s_map->scale, v[4][1] = -s_map->x * s_map->scale - 0.5f, v[4][2] = -s_map->z * s_map->scale - 0.5f, v[4][3] = MAP - 2;
-	v[5][0] = s_map->range * 65280 / 65535, v[5][1] = s_map->range * 255 / 65535, v[5][2] = s_map->low;
-	v[6][0] = s_middle[0], v[6][1] = s_middle[1], v[6][2] = FIELD / 2 - TILE, v[6][3] = SNOW_NEAR;
+	v[5][0] = s_map->range * 65280 / 65535, v[5][1] = s_map->range * 255 / 65535, v[5][2] = s_map->low, v[5][3] = SNOW_NEAR;
 	float length = sqrtf(s_sun[0] * s_sun[0] + s_sun[1] * s_sun[1] + s_sun[2] * s_sun[2]);
-	for (int i = 0; i < 3; i++) v[7][i] = s_sun[i] / std::max(length, 0.01f);
-	Haze(v[8]);
-	v[7][3] = Smooth(0.2f, 0.7f, v[8][1]);   // day or night
-	v[8][3] = 1 / 1700.0f;
-	memcpy(v[9], s_trailed, sizeof s_trailed);
+	for (int i = 0; i < 3; i++) v[6][i] = s_sun[i] / std::max(length, 0.01f);
+	Haze(v[7]);
+	v[6][3] = Smooth(0.2f, 0.7f, v[7][1]);   // day or night
+	v[7][3] = 1 / 1700.0f;
+	memcpy(v[8], s_trailed, sizeof s_trailed);
 	return v[0];
 }
 
 // Shaders
 
 const char * const SNOW_CONSTANTS_SOURCE =
-	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: far depth, time, how far trails have filled\n"
-	"\tfloat4 snowEye, snowMap, snowHeight, snowField, snowSun, snowHaze, snowTrailed[8];\n";
+	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: the light on level ground, time, how far trails have filled\n"
+	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze, snowTrailed[8];\n";
 
-const char * const SNOW_FUNCTIONS_SOURCE = R"(
-float4 SnowField(float2 at) { return texture3.SampleLevel(sampler3, at / 512, 0); }
+std::string SnowFunctionsSource(bool more) {
+	const std::string start = more ? R"(
+[[vk::binding(10)]] Texture2D texture4 : register(t4);
+[[vk::binding(11)]] Texture2D texture5 : register(t5);
+#define SNOW_MAP texture4
+#define SNOW_FIELD texture5
+#define SNOW_SAMPLER sampler0
+)" : R"(
+#define SNOW_MAP texture2
+#define SNOW_FIELD texture3
+#define SNOW_SAMPLER sampler2
+)";
+	return start + R"(float4 SnowField(float2 at) { return SNOW_FIELD.SampleLevel(SNOW_SAMPLER, frac(at / 512), 0); }
 float4 SnowMap(float2 at, float side) {
-	return texture2.SampleLevel(sampler2, (clamp(at * snowMap.x + snowMap.yz, 0, snowMap.w) + float2(side + 0.5, 0.5)) * float2(1.0 / 4096, 1.0 / 2048), 0);
+	return SNOW_MAP.SampleLevel(SNOW_SAMPLER, (clamp(at * snowMap.x + snowMap.yz, 0, snowMap.w) + float2(side + 0.5, 0.5)) * float2(1.0 / 4096, 1.0 / 2048), 0);
+}
+min16float2 SnowSlope(float2 at) {
+	return (min16float2)SNOW_MAP.SampleLevel(SNOW_SAMPLER, (clamp(frac(at / 512) * 2048, 0.5, 2047.5) + float2(2048, 0)) * float2(1.0 / 4096, 1.0 / 2048), 0).ba * 2.00787 - 1.00787;
 }
 float SnowHigh(float4 map) { return dot(map.rg, snowHeight.xy) + snowHeight.z; }
 uint SnowTrailed(float2 at) {
@@ -822,10 +951,9 @@ uint SnowTrailed(float2 at) {
 	return asuint(snowTrailed[c.y >> 2][c.y & 3]) >> c.x & 1;
 }
 // snow height for a given depth
-float SnowLie(float2 at, float whole, float trails) {
-	float4 f = SnowField(at) * snowZ.w * trails;
-	float hollow = saturate(f.r);
-	return whole * (1 - 0.94 * hollow + 0.5 * saturate(f.g) * (1 - hollow));
+min16float SnowLie(float2 at, min16float whole, min16float trails) {
+	min16float2 f = saturate((min16float2)SnowField(at).rg * trails);
+	return whole * (1 - 0.94 * f.r + 0.5 * f.g * (1 - f.r));
 }
 float SnowHash(float2 p) {
 	float3 q = frac(p.xyx * float3(0.1031, 0.1030, 0.0973));
@@ -833,6 +961,7 @@ float SnowHash(float2 p) {
 	return frac((q.x + q.y) * q.z);
 }
 )";
+}
 
 // White in the sun and blue in the shade, or an overcast sky
 std::string SnowToneSource(const char * colour, bool sky) {
@@ -847,18 +976,44 @@ std::string SnowStartSource(uint32_t word) {
 	float3 snowView = i.pos.x * snowX.xyz + i.pos.y * snowY.xyz + snowZ.xyz, snowP = snowEye.xyz + i.pos.w * snowView;
 	float snowOne = rsqrt(dot(snowView, snowView)), snowFar = i.pos.w / snowOne;   // 1 / length of the view ray
 )";
-	if (word & SNOW_RAISE) s += "\tdepth = i.pos.z;\n";
-	if (!(word & (SNOW_COVER | SNOW_RAISE))) return s;
+	if (word & SNOW_DUST) s += R"(
+	// below the snow it stands in
+	bool snowUnder = false;
+	[branch] if (snowFar < snowHeight.w) {
+		float4 ground = SnowMap(snowP.xz, 0);
+		float over = snowP.y - SnowHigh(ground), lift = snowEye.w * ground.b * saturate((snowHeight.w - snowFar) / 70);
+		[branch] if (over < lift * 1.5 && over > -4) {
+			snowUnder = over < lift;
+			// in a trail, also behind the snow in front of it
+			float3 back = snowView * -snowOne;
+			back *= (lift * 1.5 - over) / max(back.y, 0.1) / 7;
+			[branch] if (SnowTrailed(snowP.xz)) {
+				snowUnder = false;
+				for (int k = 0; k < 8; k++) snowUnder = snowUnder || over + k * back.y < SnowLie(snowP.xz + k * back.xz, lift, snowZ.w);
+			}
+		}
+	}
+)";
+	if (!(word & SNOW_COVER)) return s;
+	if (!(word & (SNOW_DUST | SNOW_RAISE))) s += "\tfloat snowShown = 1;\n";
 	s += R"(
 	float3 snowDx = ddx(snowP), snowDy = ddy(snowP), snowN = cross(snowDx, snowDy), snowAt = snowP;
 	snowN *= (dot(snowN, snowView) > 0 ? -1 : 1) / max(length(snowN), 1e-12);
-	float snowPixel = max(length(snowDx), length(snowDy)), snowCover = 0, snowSunk = 0, snowSunny = 1, snowDull = 1;
+	float snowPixel = max(length(snowDx), length(snowDy));
+	min16float snowCover = 0, snowSunk = 0, snowSunny = 1, snowDull = 1, snowFlat = 0;
+	min16float2 snowSlope = 0;
 	float3 snowOut = snowP + float3(snowN.x, 0, snowN.z) * 1.6 / snowMap.x;
-	float4 snowLies = SnowMap(snowOut.xz, 0);
-	float snowOver = snowOut.y - SnowHigh(snowLies);   // the ground
-	[branch] if (snowN.y > SNOW_LEAST || (abs(snowOver) < 6 && snowN.y > -0.3)) {
-		float2 snowBig = SnowField(snowP.xz * 0.11).ba;
-		float snowPatch = snowBig.x + snowBig.y, snowOpen = 1, snowSide = 0;
+	float4 snowLies = 0;
+	min16float snowOver = 99;   // the ground
+	bool snowLevel = snowN.y > SNOW_LEAST;
+	[branch] if (snowLevel || (snowFar < 1500 && snowN.y > -0.3)) {
+		snowLies = SnowMap(snowOut.xz, 0);
+		snowOver = snowOut.y - SnowHigh(snowLies);
+	}
+	[branch] if (snowLevel || abs(snowOver) < 6) {
+		min16float2 snowBig = SnowSlope(snowP.xz * 0.11);
+		min16float snowPatch = snowBig.x + snowBig.y, snowOpen = 1, up = snowN.y;
+		float snowSide = 0;
 		// wind blows some in under a roof's edge
 		[branch] if (snowOver < -8) {
 			snowSide = 2048;
@@ -866,71 +1021,83 @@ std::string SnowStartSource(uint32_t word) {
 			snowOpen = snowOver > -8 ? smoothstep(0.42, 0.62, snowLies.a + snowPatch * 0.5) : 0;
 		}
 		snowCover = SNOW_LIES * snowOpen;
-		// piled against a wall
-		float snowBank = snowEye.w * snowLies.b * 1.1 + 0.6 + snowPatch * 1.5;
-		snowBank = smoothstep(0, 1, snowBank - snowOver) * smoothstep(-5, -3.5, snowOver) * smoothstep(-0.3, -0.1, snowN.y) * step(snowLies.a, 0.95) * snowOpen;
-		snowCover = max(snowCover, snowBank);
+		[branch] if (snowCover < 0.99) {
+			// piled against a wall
+			min16float over = snowOver, deep = snowEye.w * snowLies.b, bank = deep * 1.1 + 0.6 + snowPatch * 1.5;
+			bank = smoothstep(0, 1, bank - over) * smoothstep(-5, -3.5, over) * smoothstep(-0.3, -0.1, up) * step(snowLies.a, 0.95) * snowOpen;
+			snowCover = max(snowCover, bank);
+			// the side of a kerb looks like a slope of the snow next to it
+			snowFlat = up < 0.6 ? bank : 0;
+			snowSlope = snowN.xz * (snowFlat * -0.2 * smoothstep(0, 2, over));
+			snowN = normalize(lerp(snowN, float3(0, 1, 0), snowFlat));
+		}
 		[branch] if (snowCover > 0.004) {
-			float snowWhole = snowEye.w * snowLies.b * snowCover;
-			bool snowTrod = snowPixel < 2 && abs(snowOver) < 6 && all(abs(snowP.xz - snowField.xy) < snowField.z);
-			float snowTrails = saturate(2 - snowPixel);
+			min16float snowWhole = (min16float)(snowEye.w * snowLies.b) * snowCover;
+			min16float2 snowFrom = abs(snowP.xz - snowEye.xz);
+			min16float snowAway = max(snowFrom.x, snowFrom.y), snowTrails = saturate(1.3 - snowPixel) * saturate((208 - snowAway) / 32), snowStill = snowTrails * snowZ.w;
+			bool snowTrod = snowTrails > 0 && abs(snowOver) < 6;
+			// further away: only how trodden it is
+			[branch] if (snowTrails < 1 && abs(snowOver) < 6 && snowN.y > 0.5) {
+				min16float near = saturate((830 - snowAway) / 100), trodden = 0;
+				[branch] if (near > 0) trodden = texture3.SampleGrad(sampler3, snowP.xz / 2048, snowDx.xz / 2048, snowDy.xz / 2048).b * near;
+				[branch] if (near < 1) trodden += texture3.SampleGrad(sampler3, snowP.xz / 8192, snowDx.xz / 8192, snowDy.xz / 8192).a * (1 - near) * saturate((3300 - snowAway) / 300);
+				snowSunk = min(trodden * (min16float)snowZ.w * 1.7, (min16float)1.5) * (1 - snowTrails);
+			}
 )";
 	for (const char * name : { "SNOW_LEAST", "SNOW_LIES" }) {
 		bool least = name[5] == 'L' && name[6] == 'E', dust = word & SNOW_DUST;
-		const char * is = least ? dust ? "0.7" : "0.2" : dust ? "smoothstep(0.7, 0.97, snowN.y) * 0.85" : "smoothstep(0.42, 0.72, snowN.y + snowPatch * 0.3)";
+		const char * is = least ? dust ? "0.7" : "0.2" : dust ? "smoothstep(0.7, 0.97, up) * 0.85" : "smoothstep(0.42, 0.72, up + snowPatch * 0.3)";
 		s.replace(s.find(name), strlen(name), is);
 	}
 	if (word & SNOW_RAISE) s += R"(
-			float snowLift = snowWhole * saturate((snowField.w - snowFar) / 70);
+			min16float snowLift = snowWhole * saturate((min16float)(snowHeight.w - snowFar) / 70);
 			[branch] if (snowLift > 0.02 && snowN.y > 0.6 && abs(snowOver) < 4) {
 				// march down the view ray to the snow's surface
 				float3 along = snowView * snowOne;
-				float rise = max(-dot(along, snowN) / snowN.y, 0.02), back = min(snowLift * 1.4 / rise, 50);
-				// stop where the ground height changes, like the edge of a step
-				for (int n = 0; n < 5 && abs(SnowHigh(SnowMap(snowP.xz - along.xz * back, snowSide)) + snowOver - snowP.y - dot(snowN.xz, along.xz) * back / snowN.y) > 0.9; n++) back *= 0.5;
-				float low = min(snowLift / rise, back);
+				float rise = max(-dot(along, snowN) / snowN.y, 0.02), back = min(snowLift * 1.4 / rise, 50), low = min((snowLift - snowFlat * max(snowOver, (min16float)0)) / rise, back);
 				[branch] if (snowTrod && (SnowTrailed(snowP.xz) | SnowTrailed(snowP.xz - along.xz * back * 0.5) | SnowTrailed(snowP.xz - along.xz * back))) {
-					int steps = clamp((int)(back * 1.6), 4, 14);
-					float stride = back / steps, high = back;   // the surface is between these two
-					low = 0;
-					for (int k = 0; k <= steps; k++) {
-						if (rise * back < SnowLie(snowP.xz - along.xz * back, snowLift, snowTrails)) {
-							low = back;
-							break;
-						}
-						high = back;
+					// not past where the ground height changes, like the edge of a step
+					if (abs(SnowHigh(SnowMap(snowP.xz - along.xz * back, snowSide)) + snowOver - snowP.y - dot(snowN.xz, along.xz) * back / snowN.y) > 0.9) back *= 0.25;
+					float stride = back / 5;
+					min16float over = 0, under = 0;   // how far the ray is over the surface, then under it
+					[unroll] for (int k = 0; k < 6; k++) {
+						under = SnowLie(snowP.xz - along.xz * back, snowLift, snowStill) - (min16float)(rise * back);
+						if (under > 0) break;
+						over = -under;
 						back -= stride;
 					}
-					for (int j = 0; j < 5 && low < high; j++) {
-						float middle = (low + high) * 0.5;
-						if (rise * middle < SnowLie(snowP.xz - along.xz * middle, snowLift, snowTrails)) low = middle;
-						else high = middle;
-					}
+					low = back + stride * under / max(under + over, (min16float)1e-3);
+					min16float off = SnowLie(snowP.xz - along.xz * low, snowLift, snowStill) - (min16float)(rise * low);
+					low += off > 0 ? (back + stride - low) * off / max(off + over, (min16float)1e-3) : (low - back) * off / max(under - off, (min16float)1e-3);
 				}
-				low = clamp(low, 0, snowFar * 0.9);
-				snowAt = snowP - along * low;
-				depth = snowX.w + (i.pos.z - snowX.w) / (1 - low / snowFar);
+				snowAt = snowP - along * clamp(low, 0, snowFar * 0.9);
 			}
 )";
-	if (word & SNOW_COVER) s += R"(
-			float2 slope = snowBig * 0.35;
-			[branch] if (snowPixel < 1) slope += SnowField(snowAt.xz).ba * saturate(1.6 - snowPixel * 1.6) * 0.6;
-			[branch] if (snowPixel < 0.175) slope += SnowField(snowAt.xz * 2.3).ba * saturate(1.4 - snowPixel * 8) * 0.5;
-			float shaded = 0;
+	else if (!(word & SNOW_DUST)) s += R"(
+			// paint on the ground is under the snow
+			if (snowN.y > 0.6 && abs(snowOver) < 4) snowShown = saturate(1 - snowWhole * saturate((snowHeight.w - snowFar) / 70) * 2);
+			if (snowShown == 0) snowCover = 0;
+)";
+	s += R"(
+			[branch] if (snowCover > 0) {
+			min16float pixel = snowPixel, shaded = 0;
+			min16float2 slope = snowBig * 0.35 + snowSlope;
+			[branch] if (snowPixel < 1) slope += SnowSlope(snowAt.xz) * saturate(1.6 - pixel * 1.6) * 0.6;
+			[branch] if (snowPixel < 0.175) slope += SnowSlope(snowAt.xz * 2.3) * saturate(1.4 - pixel * 8) * 0.5;
 			[branch] if (snowTrod && snowN.y > 0.5 && SnowTrailed(snowAt.xz)) {
 				float e = max(0.3, snowPixel * 0.7);
-				float4 high = float4(SnowLie(snowAt.xz + float2(e, 0), snowWhole, snowTrails), SnowLie(snowAt.xz - float2(e, 0), snowWhole, snowTrails),
-				                     SnowLie(snowAt.xz + float2(0, e), snowWhole, snowTrails), SnowLie(snowAt.xz - float2(0, e), snowWhole, snowTrails));
-				slope += (high.xz - high.yw) / (2 * e);
-				high.x = dot(high, 0.25);
-				snowSunk = saturate(1 - high.x / max(snowWhole, 0.01));
-				shaded = saturate((SnowLie(snowAt.xz + snowSun.xz * 1.3, snowWhole, snowTrails) - high.x - snowSun.y * 0.9) * 0.9);
+				min16float4 high = min16float4(SnowLie(snowAt.xz + float2(e, 0), snowWhole, snowStill), SnowLie(snowAt.xz - float2(e, 0), snowWhole, snowStill),
+				                               SnowLie(snowAt.xz + float2(0, e), snowWhole, snowStill), SnowLie(snowAt.xz - float2(0, e), snowWhole, snowStill));
+				slope += (high.xz - high.yw) / (min16float)(2 * e) * saturate(1.5 - pixel * 1.5);
+				high.x = dot(high, (min16float4)0.25);
+				snowSunk += saturate(1 - high.x / max(snowWhole, (min16float)0.01)) * snowTrails;
+				shaded = saturate((SnowLie(snowAt.xz + snowSun.xz * 1.3, snowWhole, snowStill) - high.x - (min16float)snowSun.y * 0.9) * 0.9);
 			}
-			float3 tilt = normalize(snowN + float3(-slope.x, 0, -slope.y) * 0.8);
-			snowSunny = clamp(1 + (dot(tilt, snowSun.xyz) - dot(snowN, snowSun.xyz)) * 0.9, 0.3, 1.35) * (1 - 0.35 * shaded);
-			snowDull = clamp(1 + (tilt.y - snowN.y) * 0.45 + dot(tilt.xz - snowN.xz, snowSun.xz) * 0.3, 0.5, 1.2);
+			min16float3 level = snowN, sun = snowSun.xyz, tilt = normalize(level + min16float3(-slope.x, 0, -slope.y) * 0.8) - level;
+			snowSunny = clamp(1 + dot(tilt, sun) * 0.9, 0.3, 1.35) * (1 - 0.35 * shaded);
+			snowDull = clamp(1 + tilt.y * 0.45 + dot(tilt.xz, sun.xz) * 0.3, 0.5, 1.2);
 )";
-	s += "\t\t}\n\t}\n";
+	s += "\t\t\t}\n\t\t}\n\t}\n";
 	return s;
 }
 
@@ -943,43 +1110,51 @@ std::string SnowEndSource(uint32_t word) {
 		return SnowToneSource("result", word & SNOW_LOW_SKY);
 	if (word == SNOW_SHADE) return "\tresult.rgb = lerp(1, float3(0.70, 0.79, 0.92), saturate(result.a * 2));\n";
 	std::string s;
+	if (word & SNOW_COVER) s += "\tresult.rgb = lerp(result.rgb, snowX.w * float3(0.93, 0.95, 0.98), snowFlat);\n";
 	// makes daylight duller and darkens the area around lights
 	if (word & SNOW_HAZE && !(word & (SNOW_TIMES | SNOW_ADDED)))
-		s += "\tresult.rgb = lerp(dot(result.rgb, float3(0.3, 0.59, 0.11)) * float3(0.95, 1, 1.07), result.rgb, 0.82);\n"
-		     "\tresult.rgb = result.rgb * (1.22 - 0.22 * result.rgb) + 0.015;\n";
+		s += "\tmin16float3 snowDim = result.rgb;\n"
+		     "\tsnowDim = snowDim * 0.82 + dot(snowDim, min16float3(0.054, 0.1062, 0.0198)) * min16float3(0.95, 1, 1.07);\n"
+		     "\tresult.rgb = snowDim * (1.22 - 0.22 * snowDim) + 0.015;\n";
 	if (word & SNOW_COVER) s += R"(
 	[branch] if (snowCover > 0) {
 		// white unless the light is strongly coloured, blue in shade
-		float light = dot(result.rgb, float3(0.3, 0.59, 0.11)), most = max(result.r, max(result.g, result.b)), least = min(result.r, min(result.g, result.b));
-		float3 hue = lerp(1, result.rgb / max(light, 0.02), smoothstep(0.62, 0.95, (most - least) / max(most, 0.02)));
-		float sunny = smoothstep(0.5, 0.9, light);
-		light = lerp(lerp(light, sqrt(light) * 1.04, 0.45 + 0.55 * snowSun.w), 0.9 * light, sunny);
-		float3 snow = light * hue * lerp(float3(0.88, 0.97, 1.12), 1, sunny);
+		min16float3 lit = result.rgb;
+		min16float light = dot(lit, min16float3(0.3, 0.59, 0.11)), most = max(lit.r, max(lit.g, lit.b)), least = min(lit.r, min(lit.g, lit.b)), day = snowSun.w;
+		min16float3 hue = lerp((min16float3)1, lit / max(light, (min16float)0.02), smoothstep(0.62, 0.95, (most - least) / max(most, (min16float)0.02)));
+		min16float sunny = smoothstep(0.5, 0.9, light);
+		light = lerp(lerp(light, sqrt(light) * 1.04, 0.45 + 0.55 * day), 0.9 * light, sunny);
+		min16float3 snow = light * hue * lerp(min16float3(0.88, 0.97, 1.12), (min16float3)1, sunny);
 		// sides facing away get the sky's light
-		float shade = lerp(snowDull, snowSunny, sunny);
-		snow *= lerp(float3(0.42, 0.55, 0.78), float3(1.01, 1, 0.985), min(shade, 1)) * max(shade, 1);
-		snow *= lerp(1, float3(0.74, 0.86, 1), snowSunk);
+		min16float shade = lerp(snowDull, snowSunny, sunny);
+		snow *= lerp(min16float3(0.42, 0.55, 0.78), min16float3(1.01, 1, 0.985), min(shade, (min16float)1)) * max(shade, (min16float)1);
+		snow *= lerp((min16float3)1, min16float3(0.74, 0.86, 1), snowSunk);
 		result.rgb = lerp(result.rgb, snow, snowCover);
 		// glints that change with the view
 		[branch] if (snowFar < 240) {
-			float glint = SnowHash(floor(snowAt.xz * (snowFar < 60 ? 8 : snowFar < 120 ? 4 : 2))), turn = frac(glint * 91.7 + dot(snowView, float3(17, 13, 19)) * snowOne);
-			glint = smoothstep(0.985, 1, glint) * smoothstep(0.75, 1, 1 - abs(turn * 2 - 1)) * saturate(2 - snowFar / 120);
-			result.rgb += glint * snowCover * light * (0.35 + 1.4 * sunny);
+			float glint = SnowHash(floor(snowAt.xz * (snowFar < 60 ? 8 : snowFar < 120 ? 4 : 2)));
+			[branch] if (glint > 0.985) {
+				float turn = frac(glint * 91.7 + dot(snowView, float3(17, 13, 19)) * snowOne);
+				glint = smoothstep(0.985, 1, glint) * smoothstep(0.75, 1, 1 - abs(turn * 2 - 1)) * saturate(2 - snowFar / 120);
+				result.rgb += glint * snowCover * light * (0.35 + 1.4 * sunny);
+			}
 		}
 	}
 )";
 	if (word & SNOW_SKY) s += R"(
 	{
-		float up = snowView.y * snowOne, light = dot(result.rgb, float3(0.3, 0.59, 0.11));
-		result.rgb = lerp(result.rgb, lerp(light * float3(0.9, 0.97, 1.06), snowHaze.rgb, 0.45), 0.72);
-		result.rgb = lerp(result.rgb, snowHaze.rgb, 0.96 * exp(-max(up, 0) * 5));
+		min16float3 sky = result.rgb, haze = snowHaze.rgb;
+		sky = lerp(sky, lerp(dot(sky, min16float3(0.3, 0.59, 0.11)) * min16float3(0.9, 0.97, 1.06), haze, 0.45), 0.72);
+		result.rgb = lerp(sky, haze, 0.96 * exp((min16float)(max(snowView.y * snowOne, 0) * -5)));
 	}
 )";
 	if (word & SNOW_HAZE) {
-		s += "\tfloat snowThick = 1 - exp(-pow(snowFar * snowHaze.w, 1.2));\n";
+		s += "\tmin16float snowAir = snowFar * snowHaze.w, snowThick = 1 - 1 / (((0.88 * snowAir + 0.12) * snowAir + 0.76) * snowAir + 1);\n";   // near 1 - exp(-pow(x, 1.2))
 		s += word & SNOW_ADDED ? "\tresult.rgb *= 1 - snowThick;\n" : word & SNOW_TIMES ? "\tresult.rgb = lerp(result.rgb, 1, snowThick);\n"
 		   : "\tresult.rgb = lerp(result.rgb, snowHaze.rgb, snowThick);\n";
 	}
+	if (word & SNOW_DUST) s += "\tif (snowUnder) discard;\n";
+	else if (word & SNOW_COVER && !(word & SNOW_RAISE)) s += "\tresult.a *= snowShown;\n";
 	return s;
 }
 
@@ -990,6 +1165,7 @@ Texture2D map : register(t2);
 cbuffer VSC : register(b0) {
 	row_major float4x4 toClip;
 	float4 eye;       // w: box size
+	float4 middle;    // of the box, w: how far flakes are seen
 	float4 drift;     // w: flake size
 	float4 relative;  // screen motion during the exposure, w: minimum size / w
 	float4 where, high;
@@ -1007,7 +1183,7 @@ V2P main(uint id : SV_VertexID) {
 	p = p * eye.w + drift.xyz * speed;
 	float2 sway = sin(shape.y * float2(1.1, 0.8) * (0.7 + big) + turn * float2(1, 2.3)) * (0.6 + 1.4 * big);
 	p.xz += sway;
-	p -= eye.w * floor((p - eye.xyz) / eye.w + 0.5);
+	p -= eye.w * floor((p - middle.xyz) / eye.w + 0.5);
 	float3 from = p - eye.xyz;
 	float away = length(from);
 	float2 g = clamp(p.xz * where.x + where.yz, 0, where.w);
@@ -1028,7 +1204,7 @@ V2P main(uint id : SV_VertexID) {
 	float2 at = (corner.x > 0 ? pb : pa) + (axis * corner.x + float2(-axis.y, axis.x) * corner.y) * radius;
 	o.at = float3(corner.x * (1 + span * 0.5 / radius), corner.y, span * 0.5 / radius);
 	float3 light = colour.rgb;
-	float fade = saturate((eye.w * 0.5 - away) / (eye.w * 0.12)) * saturate((away - shape.z) / (shape.z * 3)) * saturate((p.y - ground) / 3);
+	float fade = saturate((middle.w - away) / (middle.w * 0.24)) * saturate((away - shape.z) / (shape.z * 3)) * saturate((p.y - ground) / 3);
 	o.colour = float4(light, colour.a * seen * seen * fade * radius / (radius + span * 0.35));
 	o.pos = float4(at.x, at.y / shape.x, a.z / a.w, 1);
 	return o;
@@ -1058,7 +1234,7 @@ float4 main(V2P i) : SV_Target {
 }
 )";
 
-struct FallConstants { float toClip[4][4], eye[4], drift[4], relative[4], where[4], high[4], colour[4], shape[4]; };
+struct FallConstants { float toClip[4][4], eye[4], middle[4], drift[4], relative[4], where[4], high[4], colour[4], shape[4]; };
 
 static void ToClip(const SnowScreen & s, float out[4][4]) {
 	float ax = s.x * s.viewport[2] / s.target[0] * s.wide, bx = ((2 * s.viewport[0] + s.viewport[2]) / s.target[0] - 1) * s.wide + s.shift;
@@ -1080,19 +1256,26 @@ static void MakeShaders(bool low) {
 		s_puff = g_gpu->CreateShader(gpu::STAGE_VERTEX, PUFF_VS, 3);
 		s_flake = g_gpu->CreateShader(gpu::STAGE_PIXEL, FALL_PS, 0);
 	}
-	if (low || s_lie) return;
+	if (low || s_clear) return;
 	s_stampVs = g_gpu->CreateShader(gpu::STAGE_VERTEX, STAMP_VS, 7);
 	s_stamp = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + STAMP_PS, 0);
 	s_clear = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + CLEAR_PS, 0);
-	s_lie = g_gpu->CreateShader(gpu::STAGE_PIXEL, std::string(NOISE) + LIE_PS, 0);
 }
 
 void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & screen) {
 	const bool low = s_mapMode == SNOW_LOW;
-	const uint32_t flakes = low ? 900 : 9000;   // a layer
-	static gpu::Geometry * geometries[2];
-	gpu::Geometry *& geometry = geometries[low];
-	if (!geometry) {
+	// the smallest box around what the camera sees of a ball of flakes: how far ahead its middle is and half its size,
+	// for a ball of 1
+	const float across = 1 / (screen.x * screen.wide), up = 1 / screen.y, narrow = 1 / sqrtf(1 + across * across + up * up);
+	static float half;
+	half = std::min(std::max(half, ceilf(20 * (narrow > 0.7071f ? 0.5f / narrow : sqrtf(1 - narrow * narrow))) / 20), 1.0f);   // never smaller, or they'd jump
+	const float ahead = (narrow > 0.7071f ? 0.5f / narrow : narrow) * (screen.w < 0 ? -1 : 1);
+	const uint32_t flakes = (uint32_t)((low ? 900 : 9000) * half * half * half);   // a layer
+	static uint32_t made;
+	static gpu::Geometry * geometry;
+	if (made != flakes) {
+		if (geometry) g_gpu->Release(geometry);
+		made = flakes;
 		std::vector<uint32_t> indices;
 		for (uint32_t n = 0; n < flakes; n++) for (uint32_t k : { 0, 1, 2, 2, 1, 3 }) indices.push_back(n * 4 + k);
 		geometry = g_gpu->CreateGeometry(nullptr, 0, flakes * 4, indices.data(), (UINT)indices.size());
@@ -1119,7 +1302,7 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 	memcpy(c.high, v + 20, 16);
 	for (int i = 0; i < 3; i++) {
 		c.eye[i] = s_eye[i];
-		c.colour[i] = std::min(v[32 + i] * 1.25f + 0.08f, 1.0f);
+		c.colour[i] = std::min(v[28 + i] * 1.25f + 0.08f, 1.0f);
 	}
 	c.shape[0] = screen.host[1] / screen.host[0];
 	c.shape[1] = t;
@@ -1128,7 +1311,7 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 	memset(&d, 0, sizeof d);
 	d.colour = colour;
 	d.depth = depth;
-	SnowTextures(d);
+	SnowTextures(d, false);
 	d.viewport[2] = screen.host[0];
 	d.viewport[3] = screen.host[1];
 	d.scissor = { (LONG)(screen.viewport[0] / screen.target[0] * screen.host[0]), (LONG)(screen.viewport[1] / screen.target[1] * screen.host[1]),
@@ -1183,12 +1366,14 @@ void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & sc
 		{ 640, 0.34f, 0.8f, 12 }, { 200, 0.13f, 0.9f, 4 }, { 60, 0.055f, 0.75f, 2 }, { 240, 0.36f, 0.9f, 8, true }, { 80, 0.12f, 0.9f, 3, true } };
 	for (const auto & l : layers) {
 		if (l.low != low) continue;
-		c.eye[3] = l.box;
+		c.eye[3] = l.box * half;
+		c.middle[3] = l.box / 2;
+		for (int i = 0; i < 3; i++) c.middle[i] = s_eye[i] + s_back[2][i] * ahead * l.box / 2;
 		c.drift[3] = l.size;
 		c.colour[3] = l.alpha;
 		c.shape[2] = l.nearest;
 		for (int i = 0; i < 3; i++) {
-			c.drift[i] = (float)fmod(drift[i], l.box * 8);
+			c.drift[i] = (float)fmod(drift[i], c.eye[3] * 8);
 			c.relative[i] = (wind[i] - speed[i] * 0.5f) / 130;
 		}
 		c.relative[3] = 1.4f / screen.host[0] / c.shape[3];   // 0.7 of a pixel

@@ -3,12 +3,14 @@
 #include <string.h>
 #include <math.h>
 #include <algorithm>
+#include <vector>
 #include "../Player/CPlayer.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Mission/RacePathManager.hpp"
 #include "CSysColiManager.hpp"
 #include "../Core/TickRate.hpp"
 #include "CStageRegions.hpp"
+#include "../Actor/TrackCarGroup.hpp"
 
 extern "C" int HostSnow(void);   // 0 off, 1 low (no trails), 2 high
 extern "C" int HostSnowStage(uint64_t key);   // returns 1 if it needs the triangles
@@ -19,13 +21,19 @@ extern "C" void HostSnowStep(int who, const float * at, float width, float hard)
 extern "C" int HostSnowIn(int who);
 extern "C" void HostSnowWalk(int who, const float * at);
 extern "C" float HostSnowGround(float x, float z);
-extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned ambient);
+extern "C" void HostSnowLight(const float * direction, unsigned colour, unsigned ambient, float level);
 extern "C" const float * HostSnowEye(void);
+extern "C" unsigned HostSnowMap(void);   // changes when the ruts must be given again, 0 if there can be none
+extern "C" void HostSnowRut(const float * a, const float * b, float width);
+
+static DWORD StageId() {
+	CMission * m = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
+	return m ? m->stageId : 0;
+}
 
 // The sewers, their track and the fortified residential zone have no sky
 static bool Inside() {
-	CMission * m = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-	DWORD id = m ? m->stageId : 0;
+	DWORD id = StageId();
 	return id == 0x20001 || id == 0x20003 || id == 0x20004 || id == 0x50003;
 }
 
@@ -61,7 +69,7 @@ static void Stage() {
 
 static bool Near(const D3DVECTOR & at) {
 	const float * eye = HostSnowEye();
-	return fabsf(at.x - eye[0]) < 160 && fabsf(at.z - eye[2]) < 160;
+	return fabsf(at.x - eye[0]) < 208 && fabsf(at.z - eye[2]) < 208;
 }
 
 // Someone in the crowd (CEffectList::Exec1Default)
@@ -91,6 +99,32 @@ static void Bodies() {
 	}
 }
 
+// The traffic's routes, with ruts where its wheels go
+static void Routes() {
+	static unsigned map;
+	static std::vector<UINT> known;
+	if (map != HostSnowMap()) map = HostSnowMap(), known.clear();
+	if (!map) return;
+	for (int id = eACTID_CARGROUP_MIN; id <= eACTID_CARGROUP_MAX; id++) {
+		const CTrackCar * car = (CTrackCar *)g_lpActMan->GetAction((eACTID)id);
+		if (car == NULL || car->boxTemplate == NULL) continue;
+		const CCarGroup & g = *(CCarGroup *)car->m_lpParent;
+		if (std::find(known.begin(), known.end(), g.spec.id) != known.end()) continue;
+		known.push_back(g.spec.id);
+		float side = 0;
+		for (const D3DVECTOR & c : car->boxTemplate->corners) side = (std::max)(side, fabsf(c.x) * 0.75f);
+		for (int lane = 0; lane < 2; lane++) for (UINT i = 1; g.tracks[lane] != NULL && i < g.tracks[lane]->entryCount; i++) {
+			const D3DVECTOR & p = g.points[lane][i - 1].position, & q = g.points[lane][i].position, & o = g.spec.position;
+			float x = q.x - p.x, z = q.z - p.z, length = sqrtf(x * x + z * z);
+			if (length < 0.1f) continue;
+			for (float s : { -side / length, side / length }) {
+				float a[3] = { o.x + p.x - z * s, o.y + p.y, o.z + p.z + x * s }, b[3] = { o.x + q.x - z * s, o.y + q.y, o.z + q.z + x * s };
+				HostSnowRut(a, b, 1.5f);
+			}
+		}
+	}
+}
+
 // Runs after a tick's actions (CActMan::IdleSub)
 void SnowTick() {
 	const bool high = HostSnow() == 2;
@@ -102,8 +136,10 @@ void SnowTick() {
 	int region = g_stageRegions.visuals != NULL && (high || g_tick60) ? g_stageRegions.FindRegion(&at, -1) : -1;
 	if (region >= 0) {
 		const StageVisual & v = ((StageVisual *)g_stageRegions.visuals->regions.p)[region];
-		HostSnowLight(&v.direction2.x, v.lightColour, v.ambient);
+		HostSnowLight(&v.direction2.x, v.lightColour, v.ambient, StageId() == 0x20000 ? 0.82f : 1);   // Rokkaku-dai Heights' ground is darker than its light
 	}
+	static unsigned turn;
+	if (high && g_tick60 && turn++ % 60 == 0) Routes();
 	if (high) Bodies();
 	for (int id = eACTID_PLAYER_MIN; id <= eACTID_PLAYER_MAX; id++) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);

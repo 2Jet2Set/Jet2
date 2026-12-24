@@ -35,6 +35,10 @@ std::vector<uint32_t> Spirv(gpu::Stage stage, const std::string & source, bool f
 	                              L"-fspv-target-env=vulkan1.1" };
 	if (stage == gpu::STAGE_PIXEL) args.push_back(L"-fvk-use-dx-position-w");
 	else if (flip) args.push_back(L"-fvk-invert-y");
+#ifdef __APPLE__
+	args[3] = stage == gpu::STAGE_VERTEX ? L"vs_6_2" : L"ps_6_2";
+	args.insert(args.end(), { L"-enable-16bit-types", L"-Wno-conversion" });   // Metal has no mediump, so min16float has to be a real half
+#endif
 	DxcBuffer buffer = { source.data(), source.size(), DXC_CP_UTF8 };
 	IDxcResult * result = nullptr;
 	if (FAILED(compiler->Compile(&buffer, args.data(), (UINT32)args.size(), nullptr, __uuidof(IDxcResult), (void **)&result))) return {};
