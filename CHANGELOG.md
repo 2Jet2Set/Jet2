@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.10.3 (2026-12-24)
+
+- Fixed: the game froze if a character's voice file was missing from your game folder, even when it was another player online who had that character. Now they just have no voice.
+- 0.10.0, 0.10.1 and 0.10.2 players can still play with you.
+
 ## v0.10.2 (2026-12-23)
 
 - Fixed: online, your voice mods played for other players too. Now they're only for you.
