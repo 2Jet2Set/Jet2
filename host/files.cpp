@@ -127,7 +127,12 @@ static std::wstring Translate(const char * name) {
 	// custom song N (host/music.cpp)
 	if (!_strnicmp(name, "D:\\$custom\\", 11)) return HostCustomMusicFile(atoi(name + 11));
 	// the disc's own file, whatever mods has: D:\$disc\Media\...
-	if (!_strnicmp(name, "D:\\$disc\\", 9)) return DataFolder() + Widen(name + 9);
+	if (!_strnicmp(name, "D:\\$disc\\", 9)) {
+		// or its cached copy if it is missing (a ~ file marks an unfinished copy)
+		std::wstring rest = Widen(name + 9), file = DataFolder() + rest, cached = CacheFolder() + rest;
+		auto there = [](const std::wstring & path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
+		return !there(file) && there(cached) && !there(cached + L"~") ? cached : file;
+	}
 	// another player's model (host/skins.cpp): D:\$net\<k>\<Name>.dat, or the disc's file if they sent none
 	if (!_strnicmp(name, "D:\\$net\\", 8)) {
 		const char * rest = name + 8, * slash = strchr(rest, '\\');

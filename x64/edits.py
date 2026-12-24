@@ -348,8 +348,16 @@ EDITS = {
          '		this->pendingCharacter->pvFileId = VoiceFile(this->characterId);\n		if (this->playerSoundUsers[charId] > 0) {'),
         ('makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
          '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n',
-         'makeSoundEffectFilepath(VoiceFile(this->characterId)), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
-         '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n'),
+         'makeSoundEffectFilepath(VoiceFile(this->characterId)), &this->currentPlayerTempFileBuf)) {\n'
+         # a character whose voice file is missing goes without, or the game would stop with the disc error
+         '			if (this->readAttempts > 60) this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;\n'
+         '			return FALSE;\n		}\n		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n'),
+        ('makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
+         '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;\n',
+         'makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n'
+         '			if (this->readAttempts > 60) {\n				this->pendingCharacter->pvFileId = g_PlayerSoundFileMap[charId];\n'
+         '				this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n			}\n'
+         '			return FALSE;\n		}\n		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;\n'),
         ('		AddWavInfo(g_PlayerSoundFileMap[this->characterId & 0xFF], this->currentPlayerTempFileBuf);\n'
          '		virtualFree(this->currentPlayerTempFileBuf);\n		UINT charId = this->characterId & 0xFF;\n',
          '		AddWavInfo(VoiceFile(this->characterId), this->currentPlayerTempFileBuf);\n'
