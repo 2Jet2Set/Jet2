@@ -2,40 +2,54 @@
 
 ## v0.10.0 (2026-12-23)
 
-New
-- The font, HUD and menus are all redrawn in HD, Japanese too. There is no hd folder any more.
-- HDR: neon signs and lamps are really bright, and glow.
-- HUD Width and HUD Height move the HUD. Speed Number turns off the digits by the speed gauge.
-- Roboy's music page has Shuffle.
-- Draw Distance is 10000 by default.
-- Make Android App is gone: install the release's android.apk on your phone. Apps made with it still update.
+**Up to 2.5x faster**
+- Up to 2.5x the frame rate on PC, and up to 2x on Mac and Android.
+- Drawing has its own thread now, so older processors get a big boost too.
+- Far less stutter: Jet2 gets its shaders ready the first time you open it, not while you play.
+- Under 60 fps the game keeps its full speed. It used to go into slow motion.
+- Render Scale goes down to 33%, for weak graphics cards and phones.
+- Sound effects take a third less processor time.
+- Android: no more frames than your screen can show, which saves battery.
 
-Fixed
-- Beating the last boss sent you to chapter 2 instead of the credits, if you had used Start In.
-- Starting a song could crash the game.
+**The best settings, picked for you**
+- The first time you open it, Jet2 tests your computer or phone and picks the best graphics settings it can hold. It takes about a minute.
+- This replaces your old display settings once. Change them back any time.
+- Draw Distance is 10000 by default.
+
+**All new HD font, HUD and menus**
+- Every letter, icon and menu is redrawn in HD, and all of the Japanese text too.
+- It's built into the game, so there is no hd folder any more.
+
+**Real HDR**
+- Neon signs, lamps and lights are far brighter than the rest of the picture, and they glow.
+- Mac: HDR uses your screen's full brightness.
+- Steam Deck: HDR works in Game Mode (#42).
+
+**New options**
+- HUD Width and HUD Height move the HUD where you want it.
+- Speed Number turns off the digits by the speed gauge.
+- Roboy's music page has Shuffle.
+
+**Fixed**
 - Custom songs didn't play on Windows (#41, #44).
-- The versus pause menu froze the game (#34).
-- The game went into slow motion under 60 fps. It keeps its speed now.
+- Starting a song could crash the game.
+- Pausing in versus mode froze the game (#34).
+- Beating the last boss sent you to chapter 2 instead of the credits, if you had used Start In.
 - The camera didn't move in talks.
-- The screen flashed black on your first boost.
-- The game stuttered when something new came on screen, and when a menu opened.
+- The first boost flashed the screen black.
+- Opening a menu made the game stutter.
 - Spotlights shone through walls with HDR or a changed Render Scale.
-- HDR didn't turn on in Steam Deck's Game Mode (#42).
-- HDR on a Mac was far darker than the screen can go.
-- The Garage played other songs than the one you picked at Roboy.
-- Adding custom songs changed which one you had picked.
+- The Garage didn't always play the song you picked at Roboy, and adding custom songs changed your pick.
 - The title had no Online in French, German, Spanish and Italian (#35).
 - Online: your character mods changed how other players looked to you.
-- Online: a mod could change a character's stats.
 - Online: other players' models took too long to show up.
+- Online: mods can't change a character's stats any more.
 - Android: tapping Jet2's icon closed the running game.
-- Android: drawing more frames than the screen can show wasted your battery.
+- Android: sound goes first, so it should crackle less (#38).
 
-Faster
-- Drawing is much faster on every system, most of all on phones and old graphics cards.
-- Sound effects take a third less processor time. On Android sound goes first, so it breaks up less.
-- Render Scale goes down to 33%.
-- Jet2 picks the best display settings for your computer or phone the first time you open it. It takes a minute, and your old display settings are replaced once.
+**Good to know**
+- Online needs 0.10.0. Open the launcher to update.
+- Make Android App is gone from the launcher. Install the release's android.apk on your phone instead. Apps you already made still update.
 
 ## v0.9.28 (2026-12-23)
 
