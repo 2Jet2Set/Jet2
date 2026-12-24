@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.10.2 (2026-12-23)
+
+- Fixed: online, your voice mods played for other players too. Now they're only for you.
+- Fixed: online, you couldn't hear a player's voice if they had the same character as you and one of you had a mod.
+- Fixed: if you were tagged out, you dropped dead when your next Tagger's Tag began.
+- Fixed: bombs and mines did nothing to other players in Tagger's Tag and in Showa, Raden and Tsuzura Park.
+- Fixed: in Tagger's Tag, you could fall forever out of a park's doorway.
+- 0.10.0 and 0.10.1 players can still play with you.
+
 ## v0.10.1 (2026-12-23)
 
 - Fixed: online, your own character mod could still show on other players, if it only repainted the character or changed the model a little. Now everyone shows in their own mod, or as the normal character.
