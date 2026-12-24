@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.10.1 (2026-12-23)
+
+- Fixed: online, your own character mod could still show on other players, if it only repainted the character or changed the model a little. Now everyone shows in their own mod, or as the normal character.
+- 0.10.0 players can still play with you.
+
 ## v0.10.0 (2026-12-23)
 
 **Up to 2.5x faster**
