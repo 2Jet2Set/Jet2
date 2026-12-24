@@ -1019,6 +1019,9 @@ std::string SnowStartSource(uint32_t word) {
 			snowSide = 2048;
 			snowOver = snowOut.y - SnowHigh(SnowMap(snowOut.xz, snowSide));
 			snowOpen = snowOver > -8 ? smoothstep(0.42, 0.62, snowLies.a + snowPatch * 0.5) : 0;
+			// as deep as beside the edge, not as on the roof
+			float heap = saturate(1 - (1 - snowLies.a) * 1.9);
+			snowLies.b = 0.62 + 0.38 * heap * heap;
 		}
 		snowCover = SNOW_LIES * snowOpen;
 		[branch] if (snowCover < 0.99) {
@@ -1043,6 +1046,7 @@ std::string SnowStartSource(uint32_t word) {
 				[branch] if (near < 1) trodden += texture3.SampleGrad(sampler3, snowP.xz / 8192, snowDx.xz / 8192, snowDy.xz / 8192).a * (1 - near) * saturate((3300 - snowAway) / 300);
 				snowSunk = min(trodden * (min16float)snowZ.w * 1.7, (min16float)1.5) * (1 - snowTrails);
 			}
+			bool snowSteep = snowFlat > 0;   // a kerb's side above the snow next to it, which has no trails
 )";
 	for (const char * name : { "SNOW_LEAST", "SNOW_LIES" }) {
 		bool least = name[5] == 'L' && name[6] == 'E', dust = word & SNOW_DUST;
@@ -1054,22 +1058,31 @@ std::string SnowStartSource(uint32_t word) {
 			[branch] if (snowLift > 0.02 && snowN.y > 0.6 && abs(snowOver) < 4) {
 				// march down the view ray to the snow's surface
 				float3 along = snowView * snowOne;
-				float rise = max(-dot(along, snowN) / snowN.y, 0.02), back = min(snowLift * 1.4 / rise, 50), low = min((snowLift - snowFlat * max(snowOver, (min16float)0)) / rise, back);
+				float rise = max(-dot(along, snowN) / snowN.y, 0.02), back = min(snowLift * 1.4 / rise, 50);
+				min16float snowUp = snowFlat * max(snowOver, (min16float)0);   // how far up a kerb's side this is
+				float low = min((snowLift - snowUp) / rise, back);
 				[branch] if (snowTrod && (SnowTrailed(snowP.xz) | SnowTrailed(snowP.xz - along.xz * back * 0.5) | SnowTrailed(snowP.xz - along.xz * back))) {
 					// not past where the ground height changes, like the edge of a step
-					if (abs(SnowHigh(SnowMap(snowP.xz - along.xz * back, snowSide)) + snowOver - snowP.y - dot(snowN.xz, along.xz) * back / snowN.y) > 0.9) back *= 0.25;
+					float2 from = snowP.xz - along.xz * back;
+					float here = snowP.y - snowOver + dot(snowN.xz, along.xz) * back / snowN.y, there = SnowHigh(SnowMap(from, snowSide));
+					[branch] if (there > here + 8) there = SnowHigh(SnowMap(from, 2048));   // a roof
+					if (abs(there - here) > 0.9) back *= 0.25;
 					float stride = back / 5;
 					min16float over = 0, under = 0;   // how far the ray is over the surface, then under it
 					[unroll] for (int k = 0; k < 6; k++) {
-						under = SnowLie(snowP.xz - along.xz * back, snowLift, snowStill) - (min16float)(rise * back);
+						under = SnowLie(snowP.xz - along.xz * back, snowLift, snowStill) - snowUp - (min16float)(rise * back);
 						if (under > 0) break;
 						over = -under;
 						back -= stride;
 					}
-					low = back + stride * under / max(under + over, (min16float)1e-3);
-					min16float off = SnowLie(snowP.xz - along.xz * low, snowLift, snowStill) - (min16float)(rise * low);
-					low += off > 0 ? (back + stride - low) * off / max(off + over, (min16float)1e-3) : (low - back) * off / max(under - off, (min16float)1e-3);
+					low = 0;
+					[branch] if (under > 0) {
+						low = back + stride * under / max(under + over, (min16float)1e-3);
+						min16float off = SnowLie(snowP.xz - along.xz * low, snowLift, snowStill) - snowUp - (min16float)(rise * low);
+						low += off > 0 ? (back + stride - low) * off / max(off + over, (min16float)1e-3) : (low - back) * off / max(under - off, (min16float)1e-3);
+					}
 				}
+				snowSteep = snowSteep && low <= 0;
 				snowAt = snowP - along * clamp(low, 0, snowFar * 0.9);
 			}
 )";
@@ -1082,9 +1095,10 @@ std::string SnowStartSource(uint32_t word) {
 			[branch] if (snowCover > 0) {
 			min16float pixel = snowPixel, shaded = 0;
 			min16float2 slope = snowBig * 0.35 + snowSlope;
-			[branch] if (snowPixel < 1) slope += SnowSlope(snowAt.xz) * saturate(1.6 - pixel * 1.6) * 0.6;
-			[branch] if (snowPixel < 0.175) slope += SnowSlope(snowAt.xz * 2.3) * saturate(1.4 - pixel * 8) * 0.5;
-			[branch] if (snowTrod && snowN.y > 0.5 && SnowTrailed(snowAt.xz)) {
+			float2 at = snowAt.xz + (snowSteep ? snowAt.y : 0);
+			[branch] if (snowPixel < 1) slope += SnowSlope(at) * saturate(1.6 - pixel * 1.6) * 0.6;
+			[branch] if (snowPixel < 0.175) slope += SnowSlope(at * 2.3) * saturate(1.4 - pixel * 8) * 0.5;
+			[branch] if (snowTrod && !snowSteep && snowN.y > 0.5 && SnowTrailed(snowAt.xz)) {
 				float e = max(0.3, snowPixel * 0.7);
 				min16float4 high = min16float4(SnowLie(snowAt.xz + float2(e, 0), snowWhole, snowStill), SnowLie(snowAt.xz - float2(e, 0), snowWhole, snowStill),
 				                               SnowLie(snowAt.xz + float2(0, e), snowWhole, snowStill), SnowLie(snowAt.xz - float2(0, e), snowWhole, snowStill));
