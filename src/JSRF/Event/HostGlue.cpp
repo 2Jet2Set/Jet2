@@ -38,6 +38,11 @@ float HudDy(int end) { return HostPlayerViews() > 1 ? 0.0f : (float)end * HostHu
 // The action being drawn, or 0 for the game's own draws (host/device.cpp)
 extern "C" void * HostDrawActionObject(void) { return g_hostDrawAction; }
 
+// The chapter the story is in, for Start In
+extern "C" void HostStoryChapter(int chapter) {
+	g_SaveData.m_SaveData.m_dwReturnChapterNo = chapter;
+}
+
 extern "C" void HostStoryFlag(int list, int index) { g_SaveData.WriteStateFlagUnpacked((eFLAGLIST)list, index, 1); }
 
 // Sets the save data up as the title screen does, for tests that start at a later step (step:N in host/start.cpp).
