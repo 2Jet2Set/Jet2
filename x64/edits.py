@@ -84,8 +84,12 @@ EDITS = {
     # address and writes it when the read is done.
     'JSRF/Files/FileManager.hpp': [
         ('BOOL BeginReadFromPath(char * filePath, void ** buf);', 'BOOL BeginReadFromPath(char * filePath, void * __ptr32 * buf);'),
+        # other players' voices are counted after our own (OtherVoice, Sound/NetSounds.cpp)
+        ('	UINT playerSoundUsers[24]; // 0x1FC, by player\n',
+         '	UINT playerSoundUsers[48];\n	static UINT VoiceUser(UINT id) { return (id & 0xFF) + (id >> 16 ? 24 : 0); }\n'),
     ],
     'JSRF/Files/FileTypeReaders.cpp': [
+        ('	for (int i = 0; i < 0x18; i++) {\n		this->playerSoundUsers[i] = 0;', '	for (int i = 0; i < 48; i++) {\n		this->playerSoundUsers[i] = 0;'),
         ('BOOL FileManager::BeginReadFromPath(char * filePath, void ** buf) {',
          'BOOL FileManager::BeginReadFromPath(char * filePath, void * __ptr32 * buf) {'),
         # files read from the cache need the size too (HostTalkEventLanguage)
@@ -334,9 +338,32 @@ EDITS = {
          '		if (this->characterId >> 16) wsprintf(pathBuf, "A:\\\\$net\\\\%u\\\\%s.dat", this->characterId >> 16, g_pczPlayerFileNameMap[this->characterId & 0xFF]);\n'
          '		else wsprintf(pathBuf, "D:\\\\Media\\\\Player\\\\%s.dat", g_pczPlayerFileNameMap[this->characterId & 0xFF]);'),
         ('		if ((ch->charId & 0xFF) == id) {', '		if (ch->charId < 0x10000 && (ch->charId & 0xFF) == id) {'),
+        # and has the disc's voice, not our mod's. The game left pvFileId 0 when the voice was already loaded.
+        ('extern UINT g_PlayerSoundFileMap[24];  // the sound effect file of each player\n',
+         'extern UINT g_PlayerSoundFileMap[24];  // the sound effect file of each player\n'
+         'UINT OtherVoice(UINT character);   // Sound/NetSounds.cpp\n'
+         'static UINT VoiceFile(UINT id) { return id >> 16 ? OtherVoice(id & 0xFF) : g_PlayerSoundFileMap[id & 0xFF]; }\n'),
+        ('		UINT charId = this->characterId & 0xFF;\n		if (this->playerSoundUsers[charId] > 0) {',
+         '		UINT charId = VoiceUser(this->characterId);\n		this->pendingCharacter->charId = this->characterId;\n'
+         '		this->pendingCharacter->pvFileId = VoiceFile(this->characterId);\n		if (this->playerSoundUsers[charId] > 0) {'),
+        ('makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
+         '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n',
+         'makeSoundEffectFilepath(VoiceFile(this->characterId)), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
+         '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n'),
+        ('		AddWavInfo(g_PlayerSoundFileMap[this->characterId & 0xFF], this->currentPlayerTempFileBuf);\n'
+         '		virtualFree(this->currentPlayerTempFileBuf);\n		UINT charId = this->characterId & 0xFF;\n',
+         '		AddWavInfo(VoiceFile(this->characterId), this->currentPlayerTempFileBuf);\n'
+         '		virtualFree(this->currentPlayerTempFileBuf);\n		UINT charId = VoiceUser(this->characterId);\n'),
+        ('		this->pendingCharacter->pvFileId = g_PlayerSoundFileMap[this->characterId & 0xFF];\n', ''),
+        ('			UINT charId = this->pendingCharacter->charId;\n', '			UINT charId = VoiceUser(this->pendingCharacter->charId);\n'),
+        ('			if (this->playerSoundUsers[this->pendingCharacter->charId] == 0) {', '			if (*users == 0) {'),
     ],
     'JSRF/Files/FileManagerPlayerGet.cpp': [
         ('		if ((ch->charId & 0xFF) == id && ch->current == 0) {', '		if (ch->charId < 0x10000 && (ch->charId & 0xFF) == id && ch->current == 0) {'),
+        ('			UINT charId = this->pendingCharacter->charId & 0xFF;\n', '			UINT charId = VoiceUser(this->pendingCharacter->charId);\n'),
+        ('			if (this->playerSoundUsers[this->pendingCharacter->charId & 0xFF] == 0) {', '			if (*users == 0) {'),
+        ('			this->playerSoundUsers[ptr->charId & 0xFF]--;\n			if (this->playerSoundUsers[ptr->charId & 0xFF] == 0) {',
+         '			if (--this->playerSoundUsers[VoiceUser(ptr->charId)] == 0) {'),
     ],
     # CRI's header declares these with different types than their definitions, which clang rejects
     'CRI/adx_sjd.c': [('#include "cri_ext.h"', '#define ADXSJD_Destroy ADXSJD_Destroy_declared\n#include "cri_ext.h"\n#undef ADXSJD_Destroy')],
@@ -357,10 +384,10 @@ EDITS = {
          'void * __ptr32 sjuni_class_MAYBE[16] = {\n	P32V 0x4b52414d, P32V 0x63736c3a, P32V 0x6a626f5f, 0, 0, 0, 0, P32V SJUNI_Destroy,\n'
          '	P32V SJUNI_GetUuid, P32V SJUNI_Reset, P32V SJUNI_GetChunk, P32V SJUNI_UngetChunk, P32V SJUNI_PutChunk, P32V SJUNI_GetNumData, P32V SJUNI_IsGetChunk, P32V SJUNI_EntryErrFunc\n'),
     ],
-    # Bank 57 is ours (NT 3000's voice, above). The table has 57 records, so use the one the banks above 100 have.
+    # Banks 57 (NT 3000's voice, above) and 60 to 83 (other players' voices, Sound/NetSounds.cpp) are ours
     'JSRF/Sound/SoundBankPlay.cpp': [
         ('		if ((g_bankRecordTables[id][index].flags & 0x10000) == 0) {',
-         '		if (((id < 57 ? g_bankRecordTables[id] : g_highBankRecords)[index].flags & 0x10000) == 0) {'),
+         '		extern SoundBankRecord * BankRecords(UINT id);\n		if ((BankRecords(id)[index].flags & 0x10000) == 0) {'),
         ('CTrtSoundXbox::~CTrtSoundXbox() {\n', 'CTrtSoundXbox::~CTrtSoundXbox() {\n\textern void NetSoundsStop();\n\tNetSoundsStop();\n'),
     ],
     # The font's printf read its arguments off the stack, which only works on x86. Texture slot 500 means none, so
@@ -397,9 +424,10 @@ EDITS = {
     ],
     'JSRF/Sound/TrtSoundXbox.cpp': [
         ('		this->entries = g_bankRecordTables[id];',
-         '		this->entries = id < 57 ? g_bankRecordTables[id] : g_highBankRecords;'),
+         '		extern SoundBankRecord * BankRecords(UINT id);\n		this->entries = BankRecords(id);'),
         ('\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, g_pczSoundEffectFilenames[language][id]);',
-         '\twsprintf(g_soundEffectFilepathBuf, "%s%s", g_soundEffectDir, id == 57 ? "pv_yoyob.dat" : g_pczSoundEffectFilenames[language][id]);'),
+         '\textern int VoiceOfOther(UINT id);\n\tint own = VoiceOfOther(id);\n'
+         '\twsprintf(g_soundEffectFilepathBuf, "%s%s", own != id ? "A:\\\\$disc\\\\Media\\\\Sounds\\\\SE\\\\" : g_soundEffectDir, own == 57 ? "pv_yoyob.dat" : g_pczSoundEffectFilenames[language][own]);'),
         # other players' sounds too (Sound/NetSounds.cpp)
         ('\t\tthis->voices[id]->Release();\n', '\t\textern void NetSoundsRelease(UINT bank);\n\t\tNetSoundsRelease(id);\n\t\tthis->voices[id]->Release();\n'),
         ('BOOL PauseAllSounds(int paused) {\n', 'BOOL PauseAllSounds(int paused) {\n\textern void NetSoundsPause(BOOL paused);\n\tNetSoundsPause(paused);\n'),

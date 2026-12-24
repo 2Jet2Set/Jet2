@@ -26,6 +26,7 @@ std::wstring HostModsFolder();   // host/files.cpp
 std::wstring HostNetFolder();
 extern "C" bool HostNetModel(int ghost, int character, const std::vector<uint8_t> ** dat, const std::vector<uint8_t> ** bin, uint64_t * hash);   // host/online.cpp
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
+extern "C" int HostVoiceModded(int character);   // src/JSRF/Sound/NetSounds.cpp
 
 namespace {
 
@@ -435,12 +436,12 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 	return (UINT)character | free << 16;
 }
 
-// Our own mods are only for us: other players get the disc's model
+// Our own mods are only for us: other players get the disc's model and voice
 static UINT DiscModel(int character) {
 	static int modded[CHARACTERS];   // 0 = not looked at yet, 1 no, 2 yes
 	if (!modded[character]) {
 		std::string name = DatName(character), bin = name.substr(0, name.size() - 3) + "bin";
-		modded[character] = 1 + (HostDiscFileModded(name.c_str()) || HostDiscFileModded(bin.c_str()));
+		modded[character] = 1 + (HostDiscFileModded(name.c_str()) || HostDiscFileModded(bin.c_str()) || HostVoiceModded(character));
 	}
 	if (modded[character] == 1) return (UINT)character;
 	static std::vector<uint8_t> dat[CHARACTERS];

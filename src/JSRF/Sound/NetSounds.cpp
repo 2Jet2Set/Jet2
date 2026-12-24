@@ -8,6 +8,17 @@ sounds and the last four of them (host/netwire.h). A lost state loses none. */
 #include "../../MUSASHI/CSoundBuffer.hpp"
 #include "../../MUSASHI/SoundSystemFactory.hpp"
 
+// Voices of the other players: bank 60 + character, always the disc's file, so our own voice mod is only for us
+extern UINT g_PlayerSoundFileMap[24];
+extern "C" int HostDiscFileModded(const char * name);   // host/files.cpp
+UINT OtherVoice(UINT character) { return 60 + character; }
+int VoiceOfOther(UINT id) { return id >= 60 && id < 84 ? g_PlayerSoundFileMap[id - 60] : id; }   // that character's own bank
+SoundBankRecord * BankRecords(UINT id) {
+	id = VoiceOfOther(id);
+	return id < 57 ? g_bankRecordTables[id] : g_highBankRecords;
+}
+extern "C" int HostVoiceModded(int character) { return HostDiscFileModded(makeSoundEffectFilepath(g_PlayerSoundFileMap[character])); }
+
 enum { GHOSTS = 28, VOICES = 32, ONCE_MOST = 4, NEWEST = 4 };
 enum { LOOP_MOVE, LOOP_BOOST, LOOP_ANIMATION, LOOP_TIRED, LOOP_AIR, LOOPS };
 

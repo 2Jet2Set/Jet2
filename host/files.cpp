@@ -126,6 +126,8 @@ static std::wstring Translate(const char * name) {
 	if (!_strnicmp(name, "U:\\$graffiti\\", 13)) return GraffitiFolder() + Widen(name + 13);
 	// custom song N (host/music.cpp)
 	if (!_strnicmp(name, "D:\\$custom\\", 11)) return HostCustomMusicFile(atoi(name + 11));
+	// the disc's own file, whatever mods has: D:\$disc\Media\...
+	if (!_strnicmp(name, "D:\\$disc\\", 9)) return DataFolder() + Widen(name + 9);
 	// another player's model (host/skins.cpp): D:\$net\<k>\<Name>.dat, or the disc's file if they sent none
 	if (!_strnicmp(name, "D:\\$net\\", 8)) {
 		const char * rest = name + 8, * slash = strchr(rest, '\\');
