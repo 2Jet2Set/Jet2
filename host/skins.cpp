@@ -106,16 +106,18 @@ Mod ModOf(int character) {
 	return m;
 }
 
-// hash to character * MOST + texture number. A model mod gets no skins, so its character has the disc's here.
+// hash to character * MOST + texture number: the disc's textures, which other players are drawn with, and a repaint's
 const std::unordered_map<uint64_t, int> & Known() {
 	static std::unordered_map<uint64_t, int> known = [] {
 		std::unordered_map<uint64_t, int> map;
 		for (int c = 0; c < CHARACTERS; c++) {
-			Whole dat(DatName(c), ModOf(c) == MOD_MODEL);
-			if (!dat.data) continue;
-			std::vector<skin::Picture> pictures = skin::Pictures(dat.data, dat.size);
-			for (size_t n = 0; n < pictures.size(); n++)
-				map[Sum(dat.data + pictures[n].at, pictures[n].bytes, pictures[n].width, pictures[n].format)] = c * MOST + (int)n;
+			for (int original = ModOf(c) == MOD_REPAINT ? 0 : 1; original < 2; original++) {
+				Whole dat(DatName(c), original);
+				if (!dat.data) continue;
+				std::vector<skin::Picture> pictures = skin::Pictures(dat.data, dat.size);
+				for (size_t n = 0; n < pictures.size(); n++)
+					map[Sum(dat.data + pictures[n].at, pictures[n].bytes, pictures[n].width, pictures[n].format)] = c * MOST + (int)n;
+			}
 		}
 		return map;
 	}();
@@ -234,19 +236,6 @@ const Own & RepaintPicture(int character, int index) {
 	return r;
 }
 
-// The disc's own texture, for another player with no skin when our mod repaints that character
-gpu::Texture * OriginalPicture(int character, int index) {
-	static gpu::Texture * original[CHARACTERS][MOST];
-	static bool looked[CHARACTERS][MOST];
-	if (looked[character][index]) return original[character][index];
-	looked[character][index] = true;
-	Whole was(DatName(character), true);
-	std::vector<skin::Picture> a = was.data ? skin::Pictures(was.data, was.size) : std::vector<skin::Picture>();
-	if (index < (int)a.size())
-		original[character][index] = MakeTexture(skin::Decode(was.data + a[index].at, a[index].width, a[index].format), a[index].width, a[index].width);
-	return original[character][index];
-}
-
 struct Theirs { gpu::Texture * texture; unsigned used; };
 std::unordered_map<uint64_t, Theirs> s_theirs;   // by the picture's hash
 unsigned s_frame;
@@ -290,7 +279,6 @@ gpu::Texture * HostSkinTexture(int picture) {
 	int character = picture / MOST, index = picture % MOST;
 	if (character < 0 || character >= CHARACTERS || (s_owner < 0 && ModOf(character) == MOD_MODEL)) return nullptr;
 	gpu::Texture * texture = s_owner >= 0 ? TheirPicture(s_owner, character, index) : OwnPicture(character, index).texture;
-	if (!texture && s_owner >= 0 && ModOf(character) == MOD_REPAINT) return OriginalPicture(character, index);
 	if (texture) HostScreen("skin %s character=%d picture=%d", s_owner >= 0 ? "theirs" : "mine", character, index + 1);   // for flows
 	return texture;
 }
@@ -447,9 +435,14 @@ static UINT MakeVariant(int character, const std::vector<uint8_t> & dat, uint64_
 	return (UINT)character | free << 16;
 }
 
-// Our own model mod is only for us: other players get the disc's model
+// Our own mods are only for us: other players get the disc's model
 static UINT DiscModel(int character) {
-	if (ModOf(character) != MOD_MODEL) return (UINT)character;
+	static int modded[CHARACTERS];   // 0 = not looked at yet, 1 no, 2 yes
+	if (!modded[character]) {
+		std::string name = DatName(character), bin = name.substr(0, name.size() - 3) + "bin";
+		modded[character] = 1 + (HostDiscFileModded(name.c_str()) || HostDiscFileModded(bin.c_str()));
+	}
+	if (modded[character] == 1) return (UINT)character;
 	static std::vector<uint8_t> dat[CHARACTERS];
 	if (dat[character].empty()) {
 		Whole disc(DatName(character), true);
