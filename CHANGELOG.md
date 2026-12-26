@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.4 (2026-12-26)
+
+- Fixed: after the credits, the game went to a Flag match or a black screen. Now you see the last scene and can save your finished game.
+- If this happened to you, load your last save and beat the last boss again.
+- 0.10.0 to 0.10.3 players can still play with you.
+
 ## v0.10.3 (2026-12-24)
 
 - Fixed: the game froze if a character's voice file was missing from your game folder, even when it was another player online who had that character. Now they just have no voice.
