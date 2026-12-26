@@ -110,7 +110,7 @@ static int ArenaOf(UINT missionId) {
 // Puts the arena's versus mission into a mission file's path (FileManager::readMissionBin, readMissionDat)
 void NetDoorsPath(char * path, UINT missionId) {
 	int arena = ArenaOf(missionId);
-	if (arena < 0) return;
+	if (arena < 0 || g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) return;   // the disc's own 9,96 follows the credits
 	UINT number = s_arenas[arena].chapter * 100 + s_arenas[arena].versus;
 	char * digits = path + strlen(path) - 8;   // "0981.bin"
 	for (int i = 3; i >= 0; i--, number /= 10) digits[i] = (char)('0' + number % 10);
