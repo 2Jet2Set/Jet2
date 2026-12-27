@@ -15,6 +15,43 @@ FollowedSound s_followed[32];
 int s_followedNext;
 }
 
+// Haptics for the 2026 Steam Controller, on top of the game's rumble. To tune: how strong (0 to 65535) and how long in
+// milliseconds. Its rumble has a speed for each side, not a large and a small motor, so an effect plays on both. Steam
+// is said to pass on rumble 20 times a second (Linux's hid-steam.c), so anything under 50 ms could be missed.
+extern "C" void HostHaptic(int port, WORD strength, int ms);   // host/input.cpp
+BOOL NetGhostIs(const CPlayer * player);   // Player/NetGhost.cpp
+extern UINT someControllerMapping[8];
+
+namespace {
+struct Feel { WORD strength; int ms; };
+const struct { UINT cue; Feel feel; } CUE_FEELS[] = {   // by the common effect they go with
+	{ 9,  { 30000, 120 } },   // spray
+	{ 10, { 40000, 60 } },    // grind trick
+	{ 11, { 20000, 60 } },    // can picked up
+	{ 14, { 35000, 60 } },    // landing
+	{ 15, { 65535, 220 } },   // heavy landing
+	{ 17, { 65535, 60 } },    // bump
+};
+const Feel TAG_FINISHED = { 40000, 150 }, TRICK_FAILED = { 50000, 250 }, SOUL = { 30000, 450 };
+const Feel WALLRIDE_BEGUN = { 35000, 60 }, STAIR = { 28000, 60 };
+const Feel GRINDING = { 16000, 100 }, WALLRIDING = { 13000, 100 }, BOOSTING = { 10000, 100 };   // asked for again on every tick
+const UINT SURFACE_STAIRS = 0x10;   // of surfaceFlags: a ramp under a flight of stairs (see PlayerSkate.cpp)
+const float STAIR_HEIGHT = 2.5f;    // of a step. 10 is a metre.
+}
+
+// Only for a player someone here is playing, with vibration on. As RumbleHit and CRumble.
+static void Haptic(CPlayer * player, const Feel & feel) {
+	if (NetGhostIs(player) || !g_SaveData.GetRumbleEnabled()) return;
+	CPlayerInput * input = (CPlayerInput *)player->getParentAction();
+	// -1 for none. The player's first tick can come before it is set, so check the whole range.
+	if (input == NULL || (UINT)input->controller >= 8) return;
+	UINT port = someControllerMapping[input->controller];
+	HostHaptic((int)(port == 4 ? g_activeController_MAYBE : port), feel.strength, feel.ms);
+}
+
+// A graffiti soul collected. Its sound comes from the view that shows it, which knows no player.
+void FeelSoul(CPlayer * player) { Haptic(player, SOUL); }
+
 static int FollowSound(const CPlayer * player, int handle) {
 	if (handle <= 0) return handle;   // refused (-1), or no such sound (0)
 	for (FollowedSound & f : s_followed)
@@ -27,11 +64,23 @@ static int FollowSound(const CPlayer * player, int handle) {
 // Plays a one-shot that the other players hear too (NetSounds.cpp)
 void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp
 static void PlayOnce(CPlayer * player, UINT bank, UINT cue) {
+	if (bank == player->commonSfxFileID)   // voices have the same cue numbers
+		for (const auto & c : CUE_FEELS)
+			if (c.cue == cue) Haptic(player, c.feel);
 	FollowSound(player, playSound(bank, cue, &player->position));
 	NetGhostSound(player, bank == player->playerSfxFileID ? 0x80 | cue : cue);
 }
 
 void FollowPlayerSounds(CPlayer * player) {
+	// runs on every tick of a player, so the continuous haptics are asked for here
+	if (player->movementState == MOVESTATE_GRIND) Haptic(player, GRINDING);
+	else if (player->movementState == MOVESTATE_WALLRIDE) Haptic(player, WALLRIDING);
+	else if (player->boostLoopSound >= 0) Haptic(player, BOOSTING);
+	else if (player->movementState == MOVESTATE_SKATE && (player->surfaceFlags & SURFACE_STAIRS) && player->speedForwards != 0.0f) {
+		// a tap for each step gone up or down on this tick
+		float from = PlayerTickOf(player)->tickFrom.y;
+		if (floor(player->position.y / STAIR_HEIGHT) != floor(from / STAIR_HEIGHT)) Haptic(player, STAIR);
+	}
 	for (FollowedSound & f : s_followed) {
 		if (f.player != player) continue;
 		if (IsSoundPlaying(f.handle)) SetSoundPosition3D(f.handle, &player->position);
@@ -335,11 +384,13 @@ void CPlayer::playDrownSound_MAYBE() {
 // Address: 0x000A24B0
 // Sound file 8 is the shared effects file
 void CPlayer::PlayTagFinished() {
+	Haptic(this, TAG_FINISHED);
 	FollowSound(this, playSound(eSFXFILE_SYS, 4, &this->position));
 }
 
 // Address: 0x000A24D0
 void CPlayer::PlayTrickFail() {
+	Haptic(this, TRICK_FAILED);
 	FollowSound(this, playSound(eSFXFILE_SYS, 5, &this->position));
 }
 
@@ -358,6 +409,7 @@ void CPlayer::wallride(int entryKind_MAYBE) {
 	this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
 	this->requestedAnimation = (this->wallOnNegativeX != 0 ? -5 : 0) + 0x55;
 	PlaySlideSound_MAYBE();
+	Haptic(this, WALLRIDE_BEGUN);
 	StopLoopSound();
 	ShowWallridePopup();
 	wallrideHandlplantScore();

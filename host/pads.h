@@ -44,6 +44,8 @@ int PlayStation(int port);                    // a Sony pad's generation, 3 to 5
 float Dragged(bool only);
 #endif
 bool Rumble(int port, WORD left, WORD right); // 0 to 65535 each: the large left motor, the small right one
+// A short rumble in both hands over the game's own, on a 2026 Steam Controller only
+void Effect(int port, WORD strength, int ms);
 void End();     // releases the pads (a Steam Controller is the desktop's mouse again)
 
 }  // namespace pads

@@ -4,6 +4,8 @@
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
 
+void FeelSoul(CPlayer * player);   // Sound/PlayerSounds.cpp
+
 // Address: 0x0008E130
 int CPlayer::FindDeepestContactType1(int * side, float * length) {
 	float depth = 0.0f;
@@ -220,6 +222,7 @@ void CPlayer::TakePickups() {
 					createGraffitiSoulCollectView(this, node->soul.soulId_MAYBE);
 					new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0x16, 0xB);
 					this->PlayProfKGotGraffitiSoul();
+					FeelSoul(this);
 				}
 				break;
 			}

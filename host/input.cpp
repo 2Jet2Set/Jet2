@@ -336,6 +336,15 @@ DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
 	return ERROR_SUCCESS;
 }
 
+// A haptic effect for a port's player (Sound/PlayerSounds.cpp), on the pad their rumble goes to
+extern "C" void HostHaptic(int port, WORD strength, int ms) {
+	if (net::Session()) {
+		if (port != net::Slot()) return;
+		port = 0;
+	}
+	pads::Effect(port, strength, ms);
+}
+
 DWORD __stdcall HostInputSetState(HANDLE device, BYTE * feedback) {
 	// XINPUT_FEEDBACK's header is 68 bytes on the Xbox. The two motor words follow it.
 	DWORD port = (DWORD)(DWORD_PTR)device - 1;

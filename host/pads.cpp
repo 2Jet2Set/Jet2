@@ -38,6 +38,8 @@ namespace {
 SDL_Gamepad * s_pads[4];     // by port, null if none
 WORD s_left[4], s_right[4];  // the motors as last set
 Uint64 s_rumbled[4];         // when SDL was last told, in milliseconds
+struct { WORD strength; Uint64 until; } s_effect[4];      // an effect over the game's rumble (Effect)
+bool s_steam2026[4];         // a 2026 Steam Controller
 bool s_started;
 
 // Gives a pad SDL doesn't know the usual layout: buttons A B X Y, bumpers, triggers, back, start, stick clicks. The
@@ -95,6 +97,7 @@ void Scan() {
 		if (placed || free < 0) continue;
 		s_pads[free] = SDL_OpenGamepad(ids[i]);
 		s_left[free] = s_right[free] = 0;
+		s_effect[free] = {};
 		if (!s_pads[free]) {
 			static SDL_JoystickID told;
 			if (told != ids[i]) HostLog("pads: %s does not open (%s)", SDL_GetGamepadNameForID(ids[i]), SDL_GetError());
@@ -105,13 +108,25 @@ void Scan() {
 		HostLog("pad %d: %s (%04x:%04x)", free + 1, name ? name : "a gamepad", SDL_GetGamepadVendor(s_pads[free]), SDL_GetGamepadProduct(s_pads[free]));
 	}
 	SDL_free(ids);
+	// 1302 by cable, 1303 by Bluetooth, 1304 and 1305 its pucks. SDL gives the real IDs under Steam Input too, but asks
+	// XInput for them each time, and Steam can put another controller behind the same pad. So they're read here.
+	for (int port = 0; port < 4; port++) {
+		Uint16 product = s_pads[port] ? SDL_GetGamepadProduct(s_pads[port]) : 0;
+		s_steam2026[port] = product >= 0x1302 && product <= 0x1305 && SDL_GetGamepadVendor(s_pads[port]) == 0x28de;
+	}
 }
 
-// SDL stops a rumble after about a minute, but the Xbox's motors run until told to stop
+// SDL stops a rumble after about a minute, but the Xbox's motors run until told to stop. Each motor runs at the game's
+// level or an effect's, whichever is stronger. An effect on its own is given its own length, so SDL ends it too.
 void Rumbling(int port) {
-	bool on = s_left[port] || s_right[port];
-	SDL_RumbleGamepad(s_pads[port], s_left[port], s_right[port], on ? 60000 : 0);
-	s_rumbled[port] = SDL_GetTicks();
+	auto & effect = s_effect[port];
+	Uint64 now = SDL_GetTicks();
+	if (now >= effect.until) effect = {};
+	WORD left = s_left[port] > effect.strength ? s_left[port] : effect.strength;
+	WORD right = s_right[port] > effect.strength ? s_right[port] : effect.strength;
+	Uint32 ms = s_left[port] || s_right[port] ? 60000 : effect.until ? (Uint32)(effect.until - now) : 0;
+	SDL_RumbleGamepad(s_pads[port], left, right, ms);
+	s_rumbled[port] = now;
 }
 
 // Reads the pads at most once a millisecond, since the game reads them every tick but SDL's events only come once a
@@ -126,8 +141,11 @@ void Refresh() {
 		scanned = now;
 		Scan();
 	}
-	for (int port = 0; port < 4; port++)
-		if (s_pads[port] && (s_left[port] || s_right[port]) && now - s_rumbled[port] >= 30000) Rumbling(port);
+	for (int port = 0; port < 4; port++) {
+		if (!s_pads[port]) continue;
+		bool over = s_effect[port].until && now >= s_effect[port].until;
+		if (over || ((s_left[port] || s_right[port]) && now - s_rumbled[port] >= 30000)) Rumbling(port);
+	}
 }
 
 }  // namespace
@@ -242,6 +260,17 @@ bool Rumble(int port, WORD left, WORD right) {
 	s_right[port] = right;
 	Rumbling(port);
 	return true;
+}
+
+void Effect(int port, WORD strength, int ms) {
+	if (port < 0 || port > 3 || !s_started || !s_pads[port] || !s_steam2026[port]) return;
+	auto & effect = s_effect[port];
+	Uint64 now = SDL_GetTicks();
+	Uint64 until = now + ms;
+	// a weaker effect doesn't cut a stronger one short, nor a shorter one its equal
+	if (now < effect.until && (strength < effect.strength || (strength == effect.strength && until < effect.until))) return;
+	effect = { strength, until };
+	Rumbling(port);
 }
 
 void End() {
