@@ -16,6 +16,7 @@ struct HostOptions {
 	bool stickInvert = false;   // swaps up and down
 	int stickSens = 100;        // percent of the game's rate
 	int stickDead = 20;         // dead zone of both sticks, percent of travel
+	bool steamHaptics = true;   // a 2026 Steam Controller's extra effects (HostHaptic in host/input.cpp)
 	int drawDistance = 10000;   // far plane: 5000 (as on the Xbox) to 10000
 	int objectDistance = 500;   // 500 (as on the Xbox) to 10000
 	bool noFog = false;

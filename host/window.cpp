@@ -99,6 +99,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "sticksens")) g_options.stickSens = std::clamp(value, 10, 400);
 		else if (!strcmp(line, "stickinvert")) g_options.stickInvert = value != 0;
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
+		else if (!strcmp(line, "steamhaptics")) g_options.steamHaptics = value != 0;
 		else if (!strcmp(line, "speednumber")) g_options.speedNumber = value != 0;
 		else if (!strcmp(line, "hudwidth")) g_options.hudWidth = value;
 		else if (!strcmp(line, "hudheight")) g_options.hudHeight = std::clamp(value, HUD_LOW, HUD_HIGH);
@@ -358,7 +359,8 @@ extern "C" void HostSoundSettingSet(int which, int value) {
 //     0 update rate, 1 draw distance, 2 object draw distance, 4 fog, 5 anisotropic filtering, 6 anti-aliasing,
 //     7 render scale, 8 vsync, 9 HDR, 10 HDR white, 11 freelook, 13 mouse sensitivity, 14 sound output,
 //     15 custom music, 16 HDR peak (0 auto), 17 HUD white (0 the game's), 21 right stick sensitivity,
-//     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit, 26 HUD width, 27 HUD height
+//     22 dead zone, 23 right stick inverted, 24 boost effect, 25 frame rate limit, 26 HUD width, 27 HUD height,
+//     28 speed number, 29 a 2026 Steam Controller's extra effects
 static const int s_anisotropies[] = { 1, 2, 4, 8, 16 };
 static const int s_samples[] = { 1, 2, 4, 8 };
 static const int s_scales[] = { 33, 50, 75, 100, 200, 300, 400 };   // fractions above 100 look soft
@@ -495,6 +497,10 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		g_options.speedNumber = !g_options.speedNumber;
 		SetIniValue("speednumber", g_options.speedNumber);
 		break;
+	case 29:
+		g_options.steamHaptics = !g_options.steamHaptics;
+		SetIniValue("steamhaptics", g_options.steamHaptics);
+		break;
 	case 24:
 		g_options.originalBoost = !g_options.originalBoost;
 		SetIniValue("boost", g_options.originalBoost);
@@ -573,6 +579,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 	case 26: snprintf(text, size, "%d%%", g_options.hudWidth); break;
 	case 27: snprintf(text, size, "%d%%", g_options.hudHeight); break;
 	case 28: snprintf(text, size, g_options.speedNumber ? "On" : "Off"); break;
+	case 29: snprintf(text, size, g_options.steamHaptics ? "On" : "Off"); break;
 	case 24: snprintf(text, size, g_options.originalBoost ? "Original (Half FPS)" : "Smooth"); break;
 	case 14: HostSoundOutputText(text, size); break;
 	case 15: snprintf(text, size, g_options.customMusic == 2 ? "Only" : g_options.customMusic == 1 ? "Mixed" : "Off"); break;

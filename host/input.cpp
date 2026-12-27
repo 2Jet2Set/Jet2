@@ -338,6 +338,7 @@ DWORD __stdcall HostInputGetCapabilities(HANDLE, void * out) {
 
 // A haptic effect for a port's player (Sound/PlayerSounds.cpp), on the pad their rumble goes to
 extern "C" void HostHaptic(int port, WORD strength, int ms) {
+	if (!g_options.steamHaptics) return;
 	if (net::Session()) {
 		if (port != net::Slot()) return;
 		port = 0;

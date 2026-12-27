@@ -24,6 +24,7 @@ extern "C" int HostGraphicsLocked(int item);   // drawn faint, can't be changed 
 extern "C" int HostGraphicsHidden(int item);   // left out of the list
 extern "C" void HostGraphicsShowing(int item);   // the selected item, called every frame (host/device.cpp)
 extern "C" unsigned long HostFrameNumber(void);   // host/device.cpp
+extern "C" void HostHaptic(int port, WORD strength, int ms);   // host/input.cpp
 void HostLog(const char * format, ...);   // host/log.cpp
 
 // Settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then from
@@ -32,9 +33,9 @@ void HostLog(const char * format, ...);   // host/log.cpp
 // ROWS of them are shown in s_order, in four groups: controls, sound (from AUDIO), display (from DISPLAY) and
 // graphics (from QUALITY). The display and graphics rows show the game behind them. The HDR rows are hidden while HDR
 // is off (HostGraphicsHidden).
-static const int ITEMS = 35, ROWS = 31, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 24, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
-static const int HDR_PEAK = GRAPHICS + 16, HUD_WIDTH = GRAPHICS + 26, HUD_HEIGHT = GRAPHICS + 27;
-static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
+static const int ITEMS = 36, ROWS = 32, GRAPHICS = 6, AUDIO = 7, DISPLAY = 12, QUALITY = 25, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
+static const int HDR_PEAK = GRAPHICS + 16, HUD_WIDTH = GRAPHICS + 26, HUD_HEIGHT = GRAPHICS + 27, STEAM_HAPTICS = GRAPHICS + 29;
+static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0, STEAM_HAPTICS,
                                     GRAPHICS + 14, 2, 1, 3, GRAPHICS + 15,
                                     5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, HUD_WIDTH, HUD_HEIGHT, GRAPHICS + 28, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
                                     GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 3, GRAPHICS + 24 };
@@ -42,7 +43,8 @@ static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
 	"Update Rate", "Draw Distance", "Object Draw Distance", "Snow", "Fog", "Anisotropic Filtering",
 	"Anti-aliasing", "Render Scale", "VSync", "HDR", "HDR Brightness", "Freelook", "Camera Mode", "Mouse Sensitivity", "Sound Output", "Custom Music",
 	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y",
-	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height", "Speed Number"
+	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height", "Speed Number",
+	"Steam Controller Advanced Vibrations"
 };
 
 static BOOL Hidden(int row) {
@@ -104,6 +106,8 @@ static void Change(int direction) {
 		break;
 	default:
 		HostGraphicsChange(item - GRAPHICS, direction);
+		// a pulse to feel what was turned on. Nothing plays when it was turned off.
+		if (item == STEAM_HAPTICS && g_SaveData.GetRumbleEnabled()) HostHaptic((int)g_activeController_MAYBE, 40000, 150);
 		break;
 	}
 	playSound(eSFXFILE_SYS, 1, NULL);
