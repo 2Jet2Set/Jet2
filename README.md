@@ -2,9 +2,11 @@
 
 ![Online in 99th Street](docs/jet2.jpg)
 
-Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp). It is not an emulator or a recompilation.
+Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp). It is not a recompilation.
 
 [Download the latest release](https://github.com/2Jet2Set/Jet2/releases). You need your own ISO.
+
+Jet2 is made with the assistance of AI coding tools.
 
 https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
