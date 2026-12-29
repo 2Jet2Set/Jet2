@@ -1730,20 +1730,17 @@ static void InitDevice() {
 #if defined(__APPLE__)
 	// JSRF_RENDERER=vulkan uses Vulkan through MoltenVK instead of Metal 4, for comparison
 	if (getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan")) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
-	else g_gpu = gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
+	else g_gpu = !g_window ? nullptr : gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
 	const char * why = "Metal 4 could not be started. Jet2 needs a Mac whose graphics have it. The log says what was missing.";
 #else
-	g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
+	g_gpu = g_window ? gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight()) : nullptr;
 #ifdef __ANDROID__
 	const char * why = "Vulkan could not be started. Jet2 needs a phone or tablet whose graphics driver has Vulkan 1.1.";
 #else
 	const char * why = "Vulkan could not be started. Jet2 needs a graphics card with Vulkan 1.1: try updating its driver. The log says what was missing.";
 #endif
 #endif
-	if (!g_gpu) {
-		HostErrorBox(why);
-		HostFatal("%s", why);
-	}
+	if (!g_gpu) HostFatal("%s", why);
 	g_gpu = gpu::CreateThreaded(g_gpu);
 	if (HostSpecs()) s_fast = true;
 	HostDecodeSheets();

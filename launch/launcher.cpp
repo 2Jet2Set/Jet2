@@ -863,6 +863,18 @@ static bool StartProgram(const fs::path & program) {
 	return process != nullptr;
 }
 
+// Tells the player if the game stops as it starts, when they would see nothing at all. A Mac says so itself.
+static void WatchStart(SDL_Process * game) {
+#ifndef __APPLE__
+	int code = 0;
+	for (int i = 0; i < 100 && !SDL_WaitProcess(game, false, &code); i++) SDL_Delay(100);
+	if (code == 0 || code == 1) return;   // 1: HostFatal, which said why
+	char text[200];
+	snprintf(text, sizeof text, "Jet2 stopped as it started (error %X).\n\nPlease report it on Discord or GitHub with jsrf.log, which is beside the launcher.", (unsigned)code);
+	Say(Wide(text), SDL_MESSAGEBOX_ERROR);
+#endif
+}
+
 static fs::path GameProgram() {   // in Jet2.app in a Mac release
 	std::string path = HostProgramFolder() + PROGRAM("Jet2");
 	return std::u8string(path.begin(), path.end());
@@ -1857,6 +1869,7 @@ static void Step(int index, int by) {
 
 static void Play();
 static bool s_played;   // the game was started
+static SDL_Process * s_game;
 static void OpenMods(int id);
 static void UnpackMods();
 static void StartUnpack(const std::wstring & disc, bool play);
@@ -2495,7 +2508,7 @@ static void Play() {
 	fs::path game = GameProgram();
 	std::error_code error;
 	bool here = fs::exists(game, error);
-	if (!here || !StartProgram(game)) {
+	if (!here || !(s_game = Launch(game))) {
 		// give the system's reason: an antivirus, a blocked download and a bad copy look alike without it
 		Say(here ? L"Could not start Jet2.\n\n" + Wide(SDL_GetError())
 		         : L"Could not start Jet2.\n\n" + Wide(PROGRAM("Jet2")) + L" is not beside the launcher. If it was there, your antivirus may have removed it.", SDL_MESSAGEBOX_ERROR);
@@ -3022,6 +3035,8 @@ int main(int, char **) {
 	if (texture) SDL_DestroyTexture(texture);
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(s_window);
+	s_window = nullptr;
+	if (s_game) WatchStart(s_game);
 	if (!s_played) pads::End(), SDL_Quit();   // if the game was started, it has the pads now
 	return 0;
 }

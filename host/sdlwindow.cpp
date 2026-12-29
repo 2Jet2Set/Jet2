@@ -178,6 +178,9 @@ void HostWindowTitle(const char * text) {
 }
 
 void HostErrorBox(const char * text) {
+#ifdef __APPLE__
+	if (!SDL_IsMainThread()) return;   // it would wait for the main thread, which may be waiting for this one
+#endif
 	if (!HostBackground()) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Jet2", text, g_window);
 }
 
@@ -228,7 +231,10 @@ void HostCreateWindow() {
 #endif
 	const SDL_WindowFlags background = HostBackground() ? SDL_WINDOW_NOT_FOCUSABLE : 0;
 	g_window = SDL_CreateWindow("Jet2", 640, 480, api | background | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-	if (!g_window) HostFatal("SDL made no window: %s", SDL_GetError());
+	if (!g_window) {   // as without Vulkan (InitDevice)
+		HostLog("SDL made no window: %s", SDL_GetError());
+		return;
+	}
 	SetWindowIcon(g_window);
 	if (const SDL_DisplayMode * mode = SDL_GetDesktopDisplayMode(Display())) {
 		int width, height, displays = 0;
