@@ -46,6 +46,7 @@ void DrawDebugExtras_MAYBE();
 extern "C" float HostSkipPrompt(float * fill);
 float HudWindowDx(int side);   // Hud/HudEdge.hpp: offset of the window's edge on that side from the 4:3 picture's
 float HudDy(int end);
+float HudClearOfTouch(float dx);
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 float TextStringWidth(float scaleFactor, char * text);
 struct FlatVertex { float x, y, z, rhw; D3DCOLOR colour; };
@@ -57,7 +58,7 @@ static void SkipPromptText() {
 	if (alpha <= 0.0f) return;
 	DWORD colour = ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF;
 	static char label[] = "Hold START to skip";
-	float right = HudWindowDx(1);   // from the window's right edge
+	float right = HudClearOfTouch(HudWindowDx(1));   // from the window's right edge
 	drawText(right + SKIP_X - SKIP_OUTER - 6.0f - TextStringWidth(0.6f, label), SKIP_Y - 9.0f, 1.1f, colour, 0.6f, 0.6f, label);
 	drawText(right + SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, colour, 0.35f, 0.35f, "START");
 }
@@ -79,13 +80,13 @@ extern "C" int HostNetChatLine(int line, char * text, int size, float * alpha);
 extern "C" int HostNetChatUp(int * asked, int * fresh);   // rows scrolled up; rows asked for and lines said since the last call
 extern "C" void HostNetChatGo(int up);
 extern "C" int HostNetTyping(void);
+extern "C" int HostChatPlace(float * left, float * foot);   // host/device.cpp: returns the rows that fit
 extern "C" int HostNetChatName(int line, unsigned * colour);
 extern "C" int HostNetCode(char * text, int size);
 extern "C" int HostNetAnnounce(char * text, int size, float * alpha);
 BOOL PauseSettingsOpen();   // Menu/PauseSettings.cpp
 static const float NET_CHAT_WIDTH = 250.0f;   // of the 640-wide picture
 static const float NET_CHAT_FOOT = 404.0f, NET_CHAT_ROW = 17.0f;
-enum { NET_CHAT_ROWS = 12 };
 
 // A chat line wrapped at its spaces to the chat's width. Words wider than that are cut. FALSE if there's no such
 // line.
@@ -172,6 +173,9 @@ static void NetChatText() {
 			drawText(x, at, 1.1f, solid | 0xFFD020, SCALE, SCALE, rows[row]);
 		}
 	}
+	float left = 24.0f, foot = HudDy(1) + NET_CHAT_FOOT;
+	int fits = HostChatPlace(&left, &foot);
+	left += HudWindowDx(-1);
 	// Stop scrolling at the oldest row, and hold the rows being read when a new line arrives
 	int asked, fresh, up = HostNetChatUp(&asked, &fresh), most = -1;
 	NetChatRows c;
@@ -182,16 +186,15 @@ static void NetChatText() {
 			rows += c.count;
 			if (up != 0 && line <= fresh) up += c.count;
 		}
-		most = rows + under - NET_CHAT_ROWS;
+		most = rows + under - fits;
 		up += asked;
 		if (up > most) up = most;
 		if (up < 0) up = 0;
 	}
 	if (HostNetTyping()) HostScreen("chat:open up=%d top=%d", up, up == most);   // flows wait for this
 	HostNetChatGo(up);
-	float left = HudWindowDx(-1) + 24.0f, foot = HudDy(1) + NET_CHAT_FOOT;
 	int row = 0, hidden = up;
-	for (int line = 0; row < NET_CHAT_ROWS; line++) {
+	for (int line = 0; row < fits; line++) {
 		if (!NetChatWrap(line, &c)) {
 			if (line == 0) continue;
 			break;
@@ -200,7 +203,7 @@ static void NetChatText() {
 		// The speaker's name starts the line and has their own colour
 		unsigned tint = 0;
 		int named = line == 0 ? 0 : HostNetChatName(line, &tint);
-		for (int i = c.count - 1; i >= 0 && row < NET_CHAT_ROWS; i--) {
+		for (int i = c.count - 1; i >= 0 && row < fits; i--) {
 			if (line != 0 && hidden > 0) {
 				hidden--;
 				continue;
@@ -266,7 +269,7 @@ static void SkipPromptRing() {
 	if (alpha <= 0.0f) return;
 	FlatShapes();
 	DWORD a = (DWORD)(alpha * 255.0f);
-	const float x = SKIP_X + HudWindowDx(1);   // from the window's right edge
+	const float x = SKIP_X + HudClearOfTouch(HudWindowDx(1));   // from the window's right edge
 	FlatArc(x, SKIP_Y, SKIP_INNER, SKIP_OUTER, 0.0f, 1.0f, ((a * 0x50 / 255) << 24) | 0x000000);
 	FlatArc(x, SKIP_Y, SKIP_INNER, SKIP_OUTER, 0.0f, fill, (a << 24) | 0xFFFFFF);
 }

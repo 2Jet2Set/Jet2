@@ -33,6 +33,8 @@ float HudDx(int side) {
 	if (HostHudAway() > 0.0f) return (float)side * HostHudAway();
 	return HostPlayerViews() > 1 ? 0.0f : (float)side * HostHudX(1);
 }
+extern "C" float HostTouchRoom(void);
+float HudClearOfTouch(float dx) { return dx - HostTouchRoom(); }
 float HudDy(int end) { return HostPlayerViews() > 1 ? 0.0f : (float)end * HostHudY(); }
 
 // The action being drawn, or 0 for the game's own draws (host/device.cpp)

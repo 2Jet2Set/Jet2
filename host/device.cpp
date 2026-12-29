@@ -1,5 +1,6 @@
 // The Xbox D3D8 device on Vulkan, or Metal on a Mac (gpu.h). Draws read D3D__RenderState and D3D__TextureState, which
 // the game keeps current.
+#include <SDL3/SDL_video.h>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -3627,6 +3628,45 @@ extern "C" float HostHudY(void) { return 2.0f * (g_options.hudHeight - 100); }
 // How far off screen the HUD is drawn while hidden (H, host/input.cpp). 0 in menus.
 extern "C" int HostHudHidden(void);
 extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f : 0; }
+extern "C" int HostInMenu(void) { return s_menu; }
+
+// Room for the touch controls (TouchPad.java) and the phone's keyboard. They are placed in heights of the screen, on
+// which the picture can have bars; these give a distance from the screen's side or top in the picture's 640x480 units.
+extern "C" int HostTouchShown(void);    // host/pads.cpp
+extern "C" float HostKeyboard(void);
+static float ScreenShape(float * fromSide, float * fromTop) {
+	int width = 0, height = 0;
+	SDL_GetWindowSizeInPixels(g_window, &width, &height);
+	if (width <= 0 || height <= 0 || !s_pictureWidth || !s_pictureHeight) return 2;
+	float scale = std::min((float)width / s_pictureWidth, (float)height / s_pictureHeight), shown = s_pictureHeight * scale;
+	float across = std::min(shown / 480, s_pictureWidth * scale / 640);   // narrower than 4:3 is squeezed
+	if (fromSide) *fromSide = (*fromSide * height - (width - s_pictureWidth * scale) / 2) / across;
+	if (fromTop) *fromTop = (*fromTop * height - (height - shown) / 2) * 480 / shown;
+	return (float)width / height;
+}
+// How far the bottom right's parts move in, to be left of X
+extern "C" float HostTouchRoom(void) {
+	float side = 0.50f;
+	if (!HostTouchShown()) return 0;
+	ScreenShape(&side, nullptr);
+	return std::max(0.0f, side - 14);
+}
+// Where the chat's lowest row is, from the picture's left side, and how many rows fit above it
+extern "C" int HostChatPlace(float * left, float * foot) {
+	float side = 0.50f, keyboard = 1 - HostKeyboard();
+	float shape = ScreenShape(&side, &keyboard);
+	if (HostKeyboard() > 0) {
+		*foot = keyboard - 24;
+		return std::clamp((int)((*foot - 8) / 17) + 1, 1, 12);
+	}
+	if (!HostTouchShown()) return 12;
+	if (shape < 1.7f) {   // no room between the thumbs: above the stick, under a race's clock
+		*foot = 220;
+		return 8;
+	}
+	*left = std::max(*left, side);
+	return 12;
+}
 
 // PlaceQuick places a draw from the state alone, or returns PLACE_UNKNOWN when it depends on the vertices, which
 // PlaceOf looks at.

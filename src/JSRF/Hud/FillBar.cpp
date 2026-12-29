@@ -162,7 +162,7 @@ void CFillBar::DrawListDefault(unsigned phase) {
 			}
 			if (this->outline != NULL) {
 				if (this->outline->BeginBatch() >= 0) {
-					HudWriteQuad(this->outline, this->lines, 2, HudDx(1));
+					HudWriteQuad(this->outline, this->lines, 2, HudClearOfTouch(HudDx(1)));
 					state = this->outline->EndBatch();
 				}
 				this->outline->SetScale(1.4f, 0.0f);
@@ -186,7 +186,7 @@ void CFillBar::DrawListDefault(unsigned phase) {
 					this->vertices[2][2].v = g_fillBarCells[0].glyph.v1;
 					this->vertices[2][3].u = g_fillBarCells[0].glyph.u1;
 					this->vertices[2][3].v = g_fillBarCells[0].glyph.v1;
-					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudDx(1));
+					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudClearOfTouch(HudDx(1)));
 					this->vertices[2][0].x = g_fillBarCells[6].x;
 					this->vertices[2][0].y = g_fillBarCells[6].y;
 					this->vertices[2][1].x = g_fillBarCells[6].width + this->vertices[2][0].x;
@@ -203,9 +203,9 @@ void CFillBar::DrawListDefault(unsigned phase) {
 					this->vertices[2][2].v = g_fillBarCells[6].glyph.v1;
 					this->vertices[2][3].u = g_fillBarCells[6].glyph.u1;
 					this->vertices[2][3].v = g_fillBarCells[6].glyph.v1;
-					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudDx(1));
-					HudWriteQuad(this->quad, this->vertices[0], FALSE, HudDx(1));
-					HudWriteQuad(this->quad, this->vertices[1], FALSE, HudDx(1));
+					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[0], FALSE, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[1], FALSE, HudClearOfTouch(HudDx(1)));
 					state = this->quad->EndBatch();
 				}
 				this->quad->SetScale(1.6f, -0.001f);
@@ -237,7 +237,7 @@ void SpeedText() {
 	char text[16];
 	float speed = s_speedShown < 0.0f ? -s_speedShown : s_speedShown;
 	sprintf(text, "%d", (int)(speed * 60.0f + 0.5f));
-	float x = 591.0f + HudDx(1), y = 423.0f + HudDy(1);
+	float x = 591.0f + HudClearOfTouch(HudDx(1)), y = 423.0f + HudDy(1);
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xC0000000, 0.5f, 0.5f, text);
 	drawText(x, y, 1.1f, 0xFFFFFFFF, 0.5f, 0.5f, text);
 }

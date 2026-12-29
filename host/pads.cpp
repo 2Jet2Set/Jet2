@@ -24,11 +24,24 @@ extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeTouch(JNI
 // How far a finger on no button moved down, in millionths of the screen's height
 static std::atomic<int> s_touchDrag;
 extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeDrag(JNIEnv *, jclass, jfloat down) { s_touchDrag += (int)(down * 1e6f); }
+static std::atomic<bool> s_touchShown;
+static std::atomic<float> s_keyboard;              // how much of the screen's height the phone's keyboard covers
+extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeShown(JNIEnv *, jclass, jboolean shown, jfloat keyboard) {
+	s_touchShown = shown;
+	s_keyboard = keyboard;
+}
+extern "C" int HostInMenu(void);   // host/device.cpp
+extern "C" JNIEXPORT jboolean JNICALL Java_org_jet2set_jet2_TouchPad_nativeMenu(JNIEnv *, jclass) { return HostInMenu() != 0; }
 static bool s_dragOnly;
 float pads::Dragged(bool only) {
 	s_dragOnly = only;
 	return (float)s_touchDrag.exchange(0) * 1e-6f;
 }
+extern "C" int HostTouchShown(void) { return s_touchShown; }
+extern "C" float HostKeyboard(void) { return s_keyboard; }
+#else
+extern "C" int HostTouchShown(void) { return 0; }
+extern "C" float HostKeyboard(void) { return 0; }
 #endif
 
 namespace pads {
