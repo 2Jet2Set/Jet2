@@ -3,6 +3,7 @@
 #include <string.h>
 #include "../Mission/RacePathManager.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
+#include "../../MUSASHI/dinput.h"
 #include "../Core/TickRate.hpp"
 
 extern UINT g_objectCount;
@@ -63,28 +64,28 @@ void CRumble::Update(int controllerIndex, DWORD deviceIndex, IInputDevice * devi
 	if (this->pattern[controllerIndex] != NULL) {
 		UINT speeds = GetSpeeds(controllerIndex);
 		if (speeds != this->last[controllerIndex]) {
-			RumbleRequest request;
+			DIPROPRANGE request;
 			memset(&request, 0, sizeof(request));
-			request.size = 0x18;
-			request.headerSize = 0x10;
-			request.object = deviceIndex;
-			request.how = 0;
-			request.left = speeds >> 16;
-			request.right = speeds & 0xFFFF;
-			device->WriteProperty(&g_rumbleProperty, &request);
+			request.diph.dwSize = sizeof(request);
+			request.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+			request.diph.dwObj = deviceIndex;
+			request.diph.dwHow = DIPH_DEVICE;
+			request.lMin = speeds >> 16;
+			request.lMax = speeds & 0xFFFF;
+			device->WriteProperty(&g_rumbleProperty, &request.diph);
 			this->last[controllerIndex] = speeds;
 		}
 		Advance(controllerIndex);
 	} else if (this->last[controllerIndex] != 0) {
-		RumbleRequest request;
+		DIPROPRANGE request;
 		memset(&request, 0, sizeof(request));
-		request.size = 0x18;
-		request.headerSize = 0x10;
-		request.object = deviceIndex;
-		request.how = 0;
-		request.left = 0;
-		request.right = 0;
-		device->WriteProperty(&g_rumbleProperty, &request);
+		request.diph.dwSize = sizeof(request);
+		request.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+		request.diph.dwObj = deviceIndex;
+		request.diph.dwHow = DIPH_DEVICE;
+		request.lMin = 0;
+		request.lMax = 0;
+		device->WriteProperty(&g_rumbleProperty, &request.diph);
 		this->last[controllerIndex] = 0;
 	}
 }

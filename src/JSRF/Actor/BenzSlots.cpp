@@ -35,7 +35,7 @@ void CBenz::UpdateContacts() {
 	if (!(this->owner->flags & 0x2000)) {
 		// the tag and points update once a frame
 		if (g_frame) {
-			if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+			if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 				this->owner->flags |= 0x2000;
 				this->state = 6;
 				this->owner->CountDefeated(1);

@@ -154,7 +154,7 @@ void NetGhostBody(CPlayer * player, int kind) {
 	s_bodyPlayer = player;
 	s_bodyFrame = player->frameCounter;
 	s_bodyKind = kind;
-	s_bodyMove = player->colliderSphere1->parts[0].offset;
+	s_bodyMove = player->colliderSphere1->parts[0].velocity;
 }
 
 // Whether another player's body doesn't lift this one. Each game pushes only its own player, so two on top of each
@@ -210,15 +210,15 @@ void NetGhostMeet(CPlayer * player) {
 		}
 		PushMatrix();
 		TranslateCoord(&player->position.x);
-		RotateX(player->drawAngleX);
-		RotateZ(player->drawAngleZ);
-		RotateY(player->drawAngleY);
+		RotateX(player->drawAngles[0]);
+		RotateZ(player->drawAngles[2]);
+		RotateY(player->drawAngles[1]);
 		g_collisionManager.TransformSphereCollider(player->colliderSphere1, player->colliderSphereTemplate);
 		// the move their game sent, not the stand-in's move between ticks
 		for (UINT part = 0; part < player->colliderSphere1->partCnt; part++) {
-			player->colliderSphere1->parts[part].offset.x = g.state.move[0];
-			player->colliderSphere1->parts[part].offset.y = g.state.move[1];
-			player->colliderSphere1->parts[part].offset.z = g.state.move[2];
+			player->colliderSphere1->parts[part].velocity.x = g.state.move[0];
+			player->colliderSphere1->parts[part].velocity.y = g.state.move[1];
+			player->colliderSphere1->parts[part].velocity.z = g.state.move[2];
 		}
 		g_collisionManager.addColliderSphereQuery(&player->sphereQuery);
 		PopMatrix();
@@ -262,8 +262,8 @@ void NetGhostPose(CPlayer * player) {
 		player->position.y = g.state.position[1];
 		player->position.z = g.state.position[2];
 		for (int a = 0; a < 3; a++) {
-			(&player->angleX)[a] = g.state.angles[a];
-			(&player->drawAngleX)[a] = g.state.angles[a];
+			player->angles[a] = g.state.angles[a];
+			player->drawAngles[a] = g.state.angles[a];
 		}
 		player->speedForwards = 0.0f;
 		player->animationSpeed = 1.0f;
@@ -389,7 +389,7 @@ void NetGhostPlainModels(CPlayer * player) {
 	for (int i = 0; i < GHOSTS; i++) {
 		Ghost & g = s_ghosts[i];
 		if (!g.plain || g.holder) continue;
-		PlayerModel * body = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, 0);
+		CLayeredModel * body = (CLayeredModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, 0);
 		if (body == NULL) continue;
 		if (g.plainPose == NULL) {
 			// a pose of the character's size, from the base skating animation
@@ -411,21 +411,21 @@ void NetGhostPlainModels(CPlayer * player) {
 		body->Animate(g.plainPose, 0.0f);
 		if (body->IsVisible()) {
 			body->alphaOverride = 1.0f;
-			body->shaderValues[0] = 0.0f;
-			body->shaderValues[1] = 0.0f;
-			body->shaderValues[2] = 1.75f;
-			body->shaderValues[3] = 1.75f;
+			body->layerAlpha[0] = 0.0f;
+			body->layerAlpha[1] = 0.0f;
+			body->layerV[0] = 1.75f;
+			body->layerV[1] = 1.75f;
 			body->stage1VOffset = player->lightValue;
 			body->Draw(g.plainPose, 0.0f);
 			static const UINT parts[3] = { 1, 5, 9 };   // as in CPlayer::partModels
 			for (int k = 0; k < 3; k++) {
-				PlayerModel * part = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, parts[k]);
+				CLayeredModel * part = (CLayeredModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, parts[k]);
 				if (part == NULL) continue;
 				part->alphaOverride = 1.0f;
-				part->shaderValues[0] = 0.0f;
-				part->shaderValues[1] = 0.0f;
-				part->shaderValues[2] = 1.75f;
-				part->shaderValues[3] = 1.75f;
+				part->layerAlpha[0] = 0.0f;
+				part->layerAlpha[1] = 0.0f;
+				part->layerV[0] = 1.75f;
+				part->layerV[1] = 1.75f;
 				part->stage1VOffset = player->lightValue;
 				part->DrawAt(body);
 			}
@@ -667,7 +667,7 @@ void NetGhostsTick() {
 		mine.position[0] = me->position.x;
 		mine.position[1] = me->position.y;
 		mine.position[2] = me->position.z;
-		for (int a = 0; a < 3; a++) mine.angles[a] = (&me->angleX)[a];
+		for (int a = 0; a < 3; a++) mine.angles[a] = me->angles[a];
 		if (me->racePathMember != NULL) {   // progress in the race, for the others' ranking
 			mine.lap = me->racePathMember->lap < 0 ? 0 : me->racePathMember->lap;
 			mine.section = me->racePathMember->section < 0 ? 0 : me->racePathMember->section;

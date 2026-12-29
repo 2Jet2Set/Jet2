@@ -368,18 +368,18 @@ void CPlayer::wallride(int unused) {
 
 // Address: 0x000A2590
 void CPlayer::UpdateWallrideState() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	int angle;
 	if (g_playerFrame) {
 		TakePickups();
 		Spray();
 		FollowTagStamina();
 	}
-	int kind = FindPriorityContact(&first, &second);
+	int kind = FindPriorityContact(&side, &hitSpeed);
 	angle = 0;
 	int result = MoveWallRide(&angle);
-	if (g_wallrideContactMethods[kind] != NULL && (this->*g_wallrideContactMethods[kind])(first, *(float *)&second)) {
+	if (g_wallrideContactMethods[kind] != NULL && (this->*g_wallrideContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	if (g_wallrideMoveResultMethods[result] != NULL) {
@@ -497,6 +497,23 @@ int CPlayer::TickWallride() {
 	return 1;
 }
 
+// Address: 0x002152C4
+PlayerContactMethod g_wallrideContactMethods[12] = {
+	0,
+	(PlayerContactMethod)&CPlayer::AirPlayerContact,
+	0,
+	0,
+	0,
+	&CPlayer::AirBarricadeContact,
+	&CPlayer::AirExplosionContact,
+	0,
+	0,
+	&CPlayer::ResetBoostToFlatSkate,
+	(PlayerContactMethod)&CPlayer::AirRammedContact,
+	&CPlayer::AirSlamContact
+};
+
+// The second state's dispatchers.
 // Address: 0x002152F4
 PlayerAngleMethod g_wallrideMoveResultMethods[4] = {
 	&CPlayer::DispatchWallrideInAir, &CPlayer::DispatchWallrideOnGround, &CPlayer::DispatchWallrideOnRail, &CPlayer::DispatchWallrideOnWall,
@@ -525,6 +542,3 @@ PlayerMethod g_wallrideOnWallByDirection[15] = {
 	(PlayerMethod)&CPlayer::UpdateWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride,
 	(PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride,
 };
-
-
-

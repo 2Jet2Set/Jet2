@@ -54,7 +54,10 @@ extern SDL_Window * g_window;
 // Whether the window has the keyboard, mouse and pads. Never in background mode (JSRF_BACKGROUND=1, for tests).
 bool HostWindowFront();
 bool HostBackground();
-extern volatile bool g_dumpRequested;   // F12: a report of the next frame (see ReportFrameEnd)
+extern volatile bool g_dumpRequested;   // F12: a report (see ReportFrameEnd)
+void HostReport();                      // the same without the settings in it, then shown to the player
+void HostReportText(char * text, int size);   // the last one's name
+void HostShowReport(const wchar_t * path);    // host/sdlwindow.cpp
 extern volatile bool g_burstRequested;  // F10: the next frames as a burst (see Burst)
 
 // For the game's thread only (host/sdlwindow.cpp). Keys are Windows key codes, mouse buttons too, and only down while

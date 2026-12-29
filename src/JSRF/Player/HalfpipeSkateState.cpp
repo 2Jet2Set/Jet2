@@ -33,14 +33,14 @@ void CPlayer::UpdateHalfpipeSkateFrame() {
 
 // Address: 0x00099B80
 void CPlayer::UpdateHalfpipeSkateState() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		TakePickups();
 		Spray();
 		FollowTagStamina();
 	}
-	FindPriorityContact(&first, &second);
+	FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	switch (MoveStep(&angle, NULL)) {
 	case 2:

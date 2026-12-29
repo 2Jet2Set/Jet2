@@ -51,7 +51,7 @@ CMotionStageObject::CMotionStageObject(CActBase * lpParent, eACTID ActID, eACTFL
 		UINT entry = placement->id - (file << 10);
 		MotionStageRecord * table = (MotionStageRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 5, 0xD);
 		this->data = table[entry];
-		this->drawn = 0;
+		this->regionVisible = 0;
 		this->visible = 1;
 		this->model = NULL;
 		this->motion = NULL;
@@ -154,7 +154,7 @@ void CMotionStageObject::Exec0Default() {
 			this->collider.parts->sphere.x = this->previous.x;
 			this->collider.parts->sphere.y = this->previous.y;
 			this->collider.parts->sphere.z = this->previous.z;
-			this->collider.parts->offset = this->velocity;
+			this->collider.parts->velocity = this->velocity;
 			this->sphereQuery.mask2 = 3;
 			this->sphereQuery.mask1 = 8;
 			this->sphereQuery.collider = &this->collider;
@@ -163,7 +163,7 @@ void CMotionStageObject::Exec0Default() {
 		this->regionHandle = g_stageRegions.FindRegion(&this->position, this->regionHandle);
 		this->lightValue = g_stageRegions.GetLightValue(&this->position, this->regionHandle);
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (!(this->flags & 0x40000000) && !(this->data.flags & 0x80000000)) {
 				if (!(this->flags & 0x20000000) && this->frame != 0.0f) {
 					this->flags |= 0x20000000;
@@ -215,7 +215,7 @@ void CMotionStageObject::Exec0Default() {
 		this->collider.parts->sphere.x = this->previous.x;
 		this->collider.parts->sphere.y = this->previous.y;
 		this->collider.parts->sphere.z = this->previous.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		if (g_frame) {
@@ -252,7 +252,7 @@ void CMotionStageObject::Exec0Default() {
 		this->collider.parts->sphere.x = this->previous.x;
 		this->collider.parts->sphere.y = this->previous.y;
 		this->collider.parts->sphere.z = this->previous.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		break;
@@ -276,7 +276,7 @@ void CMotionStageObject::Exec0Default() {
 		this->collider.parts->sphere.x = this->previous.x;
 		this->collider.parts->sphere.y = this->previous.y;
 		this->collider.parts->sphere.z = this->previous.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		if (!(this->flags & 0x40000000)) {
@@ -333,7 +333,7 @@ void CMotionStageObject::Exec1Default() {
 		this->lastPosition = this->previous;
 		break;
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			CharacterHitInfo hit;
 			D3DVECTOR rotated;
 			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.4f) {
@@ -362,7 +362,7 @@ void CMotionStageObject::Exec1Default() {
 		}
 		break;
 	}
-	SeenFrameEnd(&this->drawn);
+	SeenFrameEnd(&this->regionVisible);
 	SeenFrameEnd(&this->visible);
 }
 
@@ -370,7 +370,7 @@ void CMotionStageObject::Exec1Default() {
 // Phase 2 stores the matrix and depth, phase 3 draws the model at the motion's current frame
 void CMotionStageObject::DrawListDefault(unsigned phase) {
 	if (this->regionHandle != -1 && g_stageRegions.IsVisible(this->regionHandle) != 0) {
-		this->drawn |= 1;
+		this->regionVisible |= 1;
 		switch (phase) {
 		case 3:
 			if (this->visibility != 2 && this->visibility != 3 && this->model != NULL) {
@@ -401,7 +401,7 @@ void CMotionStageObject::DrawListDefault(unsigned phase) {
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			this->visibility = TestModelVisible(this->model, &this->depth);
+			this->visibility = GetModelVisibility(this->model, &this->depth);
 			if (this->visibility != 2 && this->visibility != 3) {
 				this->visible |= 1;
 			}

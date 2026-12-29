@@ -22,8 +22,8 @@ CNoiseTank::CNoiseTank(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, NoiseT
 	this->flags = 0x100;
 	this->state = 0;
 	this->index = index;
-	NoiseTankFile * file = (NoiseTankFile *)FileGet(eFILETYPE_ENEMY, eENEMY_NOISETANK, 0, 0);
-	this->model = (EnemyModel *)file->models[0];
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_NOISETANK, 0, 0);
+	this->model = file->models[0];
 	this->sphere = this->model->wholeMesh->sphere;
 	if (!(record->flags & 1)) {
 		this->animation = file->animations[0];
@@ -59,7 +59,7 @@ CNoiseTank::CNoiseTank(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, NoiseT
 // Address: 0x000E7670
 // The owner's sound callback, set by MakeNoiseTank
 int __cdecl PlayNoiseTankSound(int eventId, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(0xF);
+	int group = g_missionGeometry->GetSoundGroup(0xF);
 	int id;
 	switch (eventId) {
 	case 3:
@@ -75,7 +75,7 @@ int __cdecl PlayNoiseTankSound(int eventId, D3DVECTOR * position) {
 		return -1;
 	}
 	if (id != -1) {
-		return g_missionPlayer->RequestSound(sound, id, position);
+		return g_missionPlayer->RequestSound(group, id, position);
 	}
 	return -1;
 }

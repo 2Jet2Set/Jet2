@@ -408,7 +408,7 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 				TransformVertex(&here.x, &here.x);
 				this->m_fZ = here.z;
 				if ((this->data.flags & 0x20000000) && this->state == 3) {
-					this->visibility = TestModelVisible((this->model), &this->depth);
+					this->visibility = GetModelVisibility((this->model), &this->depth);
 					if (this->visibility == 3 || this->visibility == 2) {
 						this->state = 7;
 					}

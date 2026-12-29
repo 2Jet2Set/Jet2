@@ -20,11 +20,7 @@
 
 namespace fs = std::filesystem;
 
-// The last RECENT lines logged, for F12 reports
-static const int RECENT = 200;
-static char s_recent[RECENT][256];
-static int s_recentNext;
-static SRWLOCK s_recentLock = SRWLOCK_INIT;
+static std::string s_path = "jsrf.log";
 
 // The flight recorder: the last EVENTS small events (files, large allocations, sound buffers), too many for the log.
 // Written out only by a crash (Report) or an F12 report.
@@ -104,13 +100,12 @@ template <class Put> static void Recorder(Put put) {
 	Events(put);
 }
 
-void HostRecentLog(FILE * out) {
-	AcquireSRWLockExclusive(&s_recentLock);
-	for (int i = 0; i < RECENT; i++) {
-		const char * line = s_recent[(s_recentNext + i) % RECENT];
-		if (*line) fprintf(out, "%s\n", line);
+void HostLogCopy(FILE * out) {
+	if (FILE * log = fopen(s_path.c_str(), "r")) {
+		char part[4096];
+		while (size_t n = fread(part, 1, sizeof part, log)) fwrite(part, 1, n, out);
+		fclose(log);
 	}
-	ReleaseSRWLockExclusive(&s_recentLock);
 	fprintf(out, "\n");
 	Recorder([out](const char * line) { fprintf(out, "%s\n", line); });
 }
@@ -258,7 +253,8 @@ static FILE * OpenLog() {
 		if (error) {
 			name = logs / ("jsrf-" + Stamp(time(nullptr)) + "-" + std::to_string(GetCurrentProcessId()) + ".log");
 			s_lastRun = "jsrf.log is in use by another running game, so this log is " + name.string();
-			return Started(fopen(name.string().c_str(), "w"));
+			s_path = name.string();
+			return Started(fopen(s_path.c_str(), "w"));
 		}
 		if (!ended) {
 			s_lastRun = std::string("the last run didn't exit cleanly (") + (crash ? "a crash" : "cut short, no crash seen") +
@@ -298,10 +294,6 @@ static void Print(const char * format, va_list args) {
 	FILE * file = LogFile();
 	char line[2048];
 	vsnprintf(line, sizeof line, format, args);
-	AcquireSRWLockExclusive(&s_recentLock);
-	snprintf(s_recent[s_recentNext], sizeof s_recent[0], "%s", line);
-	s_recentNext = (s_recentNext + 1) % RECENT;
-	ReleaseSRWLockExclusive(&s_recentLock);
 #ifdef __ANDROID__
 	__android_log_write(ANDROID_LOG_INFO, "Jet2", line);   // apps have no standard output, so use logcat
 #else

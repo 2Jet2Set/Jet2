@@ -18,7 +18,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.LinkedList;
 
-// Shows the mods folder in the Files app and in other apps' file dialogs, and hands over the logs the player shares.
+// Shows the mods folder in the Files app and in other apps' file dialogs, and hands over the logs and reports the player shares.
 // A document's id is its path from the app's folder, like mods/skins/Beat/2.png.
 public class ModsProvider extends DocumentsProvider {
     static final String AUTHORITY = "org.jet2set.jet2.mods", ROOT = "mods";
@@ -39,7 +39,7 @@ public class ModsProvider extends DocumentsProvider {
         File file = new File(home(getContext()), id);
         try {
             String root = new File(home(getContext()), ROOT).getCanonicalPath(), path = file.getCanonicalPath();
-            if (!path.equals(root) && !path.startsWith(root + "/") && !id.matches("(logs/)?jsrf[^/]*\\.log")) throw new FileNotFoundException(id);
+            if (!path.equals(root) && !path.startsWith(root + "/") && !id.matches("(logs/)?jsrf[^/]*\\.log|reports/report\\d+\\.(png|txt)")) throw new FileNotFoundException(id);
         } catch (IOException e) {
             throw new FileNotFoundException(id);
         }

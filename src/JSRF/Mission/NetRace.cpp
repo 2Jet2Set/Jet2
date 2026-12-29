@@ -36,6 +36,9 @@ extern "C" int  HostNetTrack(int mission);
 extern "C" void HostNetEventTitle(char * text, int size);
 extern "C" int  HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * time);
 extern "C" void HostNetEventJoin(void);
+extern "C" void HostNetEventLate(void);
+extern "C" int  HostNetEventHandicap(int index, int * quarters);
+extern "C" int  HostTouchShown(void);          // host/pads.cpp
 extern "C" void HostNetEventRun(int lap, int section, unsigned time);
 extern "C" int  HostNetEventClock(double * since);
 extern "C" int  HostNetEventRank(int lap, int section, float gate);
@@ -135,7 +138,7 @@ int NetRaceTeleport(UINT mission, int * place) {
 	if (!moved || me == NULL) return to;
 	UINT here = mission == 94 || mission == 95 || mission == 97 ? 0 : mission;   // all Garage missions are one place
 	if ((UINT)s_moved.stage == here) {
-		HostPlayerPlace(s_moved.at, (int)me->angleY);
+		HostPlayerPlace(s_moved.at, me->angles[1]);
 		return -1;
 	}
 	if (s_back.away) return -1;
@@ -143,7 +146,7 @@ int NetRaceTeleport(UINT mission, int * place) {
 	s_back.nearest = FALSE;
 	s_back.mission = (UINT)s_moved.stage;
 	memcpy(s_back.at, s_moved.at, sizeof s_back.at);
-	s_back.angle = (int)me->angleY;
+	s_back.angle = me->angles[1];
 	return s_moved.stage;
 }
 
@@ -256,7 +259,7 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 		if (!s_back.away) {
 			s_back.mission = mission;
 			s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
 			s_back.to = at;
@@ -284,6 +287,10 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 	static BOOL held;
 	BOOL down = input != NULL && (g_inputs[0].heldButtonMask & 0x2000) != 0;
 	if (down && !held && phase == GATHER) HostNetEventJoin();
+	static BOOL heldLate;
+	BOOL late = input != NULL && (g_inputs[0].heldButtonMask & 0x8000) != 0;
+	if (late && !heldLate && phase == GATHER) HostNetEventLate();
+	heldLate = late;
 	TestJoin(phase, mine);
 	held = down;
 
@@ -322,7 +329,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_back.placing = s_back.nearest = TRUE;
 			s_back.mission = to;
 			memcpy(s_back.at, at, sizeof at);
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			me->SetCansStaminaItem(-1, 100, -1);   // also the health the next stage's player starts with
 			since = 0.0, went = now;
 			s_apart = FALSE;
@@ -348,7 +355,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 				float radius = 9.0f + 7.0f * (float)(n / 8), angle = (float)turn * 3.14159265f / 32768.0f;
 				D3DVECTOR to = { from.x + sinf(angle) * radius, from.y + 2.0f, from.z + cosf(angle) * radius };
 				if (NetGhostNear(&to, 6.0f, FALSE) >= 0) continue;
-				HostPlayerPlace(&to.x, (int)me->angleY);
+				HostPlayerPlace(&to.x, me->angles[1]);
 				from = to;
 				moves++;
 				HostLog("spawned inside another player, moved %.0f aside", radius);
@@ -364,7 +371,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			if (!s_back.away) {
 				s_back.mission = mission;
 				s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-				s_back.angle = (int)me->angleY;
+				s_back.angle = me->angles[1];
 			}
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
@@ -431,7 +438,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			if (!s_back.away) {
 				s_back.mission = mission;
 				s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-				s_back.angle = (int)me->angleY;
+				s_back.angle = me->angles[1];
 			}
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
@@ -458,7 +465,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_back.to = track;
 			s_back.there = FALSE;
 			s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			*place = HostNetEventGrid();
 			HostLog("race: to the track, place %d", *place);
 			return track;
@@ -578,15 +585,20 @@ void NetRaceHud() {
 		int seconds = (int)left + 1;
 		HostNetEventTitle(text, sizeof text);
 		Centred(132.0f, 0.55f, WHITE, text);
-		if (mine < 0) sprintf(text, "Press J or D-pad down to join   %d:%02d", seconds / 60, seconds % 60);
+		if (mine < 0) sprintf(text, HostTouchShown() ? "Tap JOIN to join   %d:%02d" : "Press J or D-pad down to join   %d:%02d", seconds / 60, seconds % 60);
 		else sprintf(text, tag ? "You're in! %d player%s   %d:%02d" : "You're in! %d racer%s   %d:%02d", racers, racers == 1 ? "" : "s", seconds / 60, seconds % 60);
 		Centred(150.0f, 0.65f, YELLOW, text);
+		int stake = 0, bets = 0, in = 0;
+		BOOL bet = HostNetEventBet(&stake, &bets, &in);
+		int quarters = 4, late = mine < 0 || tag ? -1 : HostNetEventHandicap(mine, &quarters);
+		if (late == 0) strcpy(text, HostTouchShown() ? "Tap HCAP for a handicap: start late for a bigger prize" : "K or D-pad right for a handicap: start late for a bigger prize");
+		else if (late > 0) sprintf(text, "You start %d seconds late. A top three prize is x%g", late, quarters * 0.25);
+		if (late >= 0) Centred(bet ? 214.0f : 190.0f, 0.5f, late ? YELLOW : WHITE, text);
 		// The bet, typed in the chat. The stake goes from green at $10 through yellow at $100 to red at $1000, and
 		// swells and flashes for a second when raised.
-		int stake = 0, bets = 0, in = 0;
 		static int seen;
 		static double raisedAt = -10.0;
-		if (!HostNetEventBet(&stake, &bets, &in)) {
+		if (!bet) {
 			seen = 0;
 			strcpy(text, "Type /bet AMOUNT to bet on yourself");
 			Centred(172.0f, 0.5f, WHITE, text);
@@ -624,8 +636,9 @@ void NetRaceHud() {
 	if (phase == COUNT && run > -100.0) left = run < 0.0 ? (float)-run : 0.0f;
 	if (phase == COUNT) {
 		int seconds = (int)left + 1;
-		sprintf(text, seconds > 3 ? "GET READY" : "%d", seconds);
-		Centred(150.0f, seconds > 3 ? 1.6f : 3.0f, YELLOW, text);
+		BOOL wait = seconds > 3 && seconds > HostNetEventHandicap(mine, NULL);   // the others are off: count it all down
+		sprintf(text, wait ? "GET READY" : "%d", seconds);
+		Centred(150.0f, wait ? 1.6f : 3.0f, YELLOW, text);
 		return;
 	}
 	unsigned done = s_time;
@@ -679,7 +692,7 @@ void NetRaceHud() {
 		int lap = 0;
 		unsigned time = 0;
 		HostNetEventRacer(mine, name, sizeof name, &lap, &time);
-		Clock(clock, done ? done : run > 0.0 ? (unsigned)(run * 1000.0) : 0);
+		Clock(clock, (done ? done : run > 0.0 ? (unsigned)(run * 1000.0) : 0) + HostNetEventHandicap(mine, NULL) * 1000);   // from the others' start, as in the results
 		if (done) sprintf(text, "FINISHED  %s", clock);
 		else strcpy(text, clock);
 		At(24.0f, y, 0.7f, YELLOW, text);

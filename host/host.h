@@ -10,7 +10,7 @@ extern thread_local bool g_systemHeap;   // host/crt.cpp
 bool HostSpecs();   // a hidden run that finds the settings for this computer (host/specs.cpp)
 void HostLogEnded(const char * why);   // logs a clean exit (host/log.cpp)
 void HostEvent(const char * format, ...);   // adds a line to the flight recorder, logged on a crash (host/log.cpp)
-void HostRecentLog(FILE * out);   // the last lines logged, oldest first
+void HostLogCopy(FILE * out);   // this run's log and what a crash adds to it
 [[noreturn]] void HostFatal(const char * format, ...);
 
 // Where a frame's time goes, for the hitch log

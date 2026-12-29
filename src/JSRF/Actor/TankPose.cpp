@@ -11,37 +11,37 @@ void CTank::PoseTank() {
 	UINT flags = this->owner->flags;
 	if (!(flags & 0x100)) {
 		if (flags == 0x2000000) {
-			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations->entries[5], this->walkFrame);
-			AdvanceMotionFrame(this->animations->entries[5], &this->walkFrame, 0.5f * g_step, TRUE);
+			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[5], this->walkFrame);
+			AdvanceMotionFrame(this->animations[5], &this->walkFrame, 0.5f * g_step, TRUE);
 		} else if (this->frames[1] < 0.0f) {
 			float step = this->owner->speed * 0.16f * g_step;
-			AdvanceMotionFrame(this->animations->entries[0], &this->walkFrame, step, FALSE);
-			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations->entries[0], this->walkFrame);
+			AdvanceMotionFrame(this->animations[0], &this->walkFrame, step, FALSE);
+			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->walkFrame);
 		} else {
-			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations->entries[2], this->frames[1]);
+			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[2], this->frames[1]);
 		}
 		if (this->turretYaw != this->owner->angles.y) {
-			float weight = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[3], weight);
+			float yawFrame = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations[3], yawFrame);
 		}
 		if (this->turretPitch != 0) {
-			float weight;
+			float pitchFrame;
 			if (this->turretPitch < 0) {
-				weight = (float)this->turretPitch * 0.0014471779f + 1.0f;
-				if (weight < 0.0f) {
-					weight = 0.0f;
+				pitchFrame = (float)this->turretPitch * 0.0014471779f + 1.0f;
+				if (pitchFrame < 0.0f) {
+					pitchFrame = 0.0f;
 				}
 			} else {
-				weight = (float)this->turretPitch * 0.00036630037f + 1.0f;
-				if (weight > 2.0f) {
-					weight = 2.0f;
+				pitchFrame = (float)this->turretPitch * 0.00036630037f + 1.0f;
+				if (pitchFrame > 2.0f) {
+					pitchFrame = 2.0f;
 				}
 			}
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[4], weight);
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations[4], pitchFrame);
 		}
 		if (this->frames[2] >= 0.0f) {
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[1], this->frames[2]);
-			AdvanceMotionFrame(this->animations->entries[1], &this->frames[2], 0.5f * g_step, TRUE);
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations[1], this->frames[2]);
+			AdvanceMotionFrame(this->animations[1], &this->frames[2], 0.5f * g_step, TRUE);
 		}
 	}
 }

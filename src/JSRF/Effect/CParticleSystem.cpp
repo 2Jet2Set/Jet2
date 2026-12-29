@@ -619,17 +619,17 @@ int CParticleSystem::UpdateDistanceFade() {
 // Address: 0x0005FF50
 void CParticleSystem::SetMeshLight() {
 	if (this->mesh) {
-		D3DVECTOR direction;
+		D3DVECTOR cameraPosition;
 		PushMatrix();
 		LoadMatrix(this->cameraMatrix);
-		GetTranslate(&direction.x);
+		GetTranslate(&cameraPosition.x);
 		LoadMatrix(this->inverseRotation);
-		TransformNormal(&direction.x, &direction.x);
-		vProd(&direction, &direction, -1.0f);
+		TransformNormal(&cameraPosition.x, &cameraPosition.x);
+		vProd(&cameraPosition, &cameraPosition, -1.0f);
 		PopMatrix();
 		this->mesh->stage1Key = TextureKeyForKind(g_effectKinds[this->effectKind].kind);
-		this->regionHandle = g_stageRegions.FindRegion(&direction, this->regionHandle);
-		this->mesh->stage1VOffset = g_stageRegions.GetLightValue(&direction, this->regionHandle);
+		this->regionHandle = g_stageRegions.FindRegion(&cameraPosition, this->regionHandle);
+		this->mesh->stage1VOffset = g_stageRegions.GetLightValue(&cameraPosition, this->regionHandle);
 	}
 }
 
@@ -733,21 +733,21 @@ Quat CParticleSystem::AxisAngle(D3DVECTOR axis, float angle) {
 }
 
 // Address: 0x00060300
-// Finds a wall on the axis that the particle crosses. Returns -1 if it lies in [lo - radiusLo, hi - radiusHi], 1 if
-// in [hi + radiusHi, lo + radiusLo], else 0. Its value goes to *out, relative to the system if localSpace is 1.
-int CParticleSystem::FindWallHit(int axis, float lo, float hi, float * out, float radiusLo, float radiusHi) {
+// Finds a wall on the axis that the particle crosses. Returns -1 if it lies in [lo - radius, hi - previousRadius], 1 if
+// in [hi + previousRadius, lo + radius], else 0. Its value goes to *out, relative to the system if localSpace is 1.
+int CParticleSystem::FindWallHit(int axis, float current, float previous, float * out, float radius, float previousRadius) {
 	int i;
 	if (this->params.localSpace == 1) {
-		lo = lo + (&this->params.position.x)[axis];
-		hi = hi + (&this->params.position.x)[axis];
+		current = current + (&this->params.position.x)[axis];
+		previous = previous + (&this->params.position.x)[axis];
 		for (i = 0; i < this->wallCount; i++) {
 			if (axis == this->walls[i].id) {
 				*out = this->walls[i].value;
-				if (lo - radiusLo <= *out && *out <= hi - radiusHi) {
+				if (current - radius <= *out && *out <= previous - previousRadius) {
 					*out = *out - (&this->params.position.x)[axis];
 					return -1;
 				}
-				if (hi + radiusHi <= *out && *out <= lo + radiusLo) {
+				if (previous + previousRadius <= *out && *out <= current + radius) {
 					*out = *out - (&this->params.position.x)[axis];
 					return 1;
 				}
@@ -757,10 +757,10 @@ int CParticleSystem::FindWallHit(int axis, float lo, float hi, float * out, floa
 		for (i = 0; i < this->wallCount; i++) {
 			if (axis == this->walls[i].id) {
 				*out = this->walls[i].value;
-				if (lo - radiusLo <= *out && *out <= hi - radiusHi) {
+				if (current - radius <= *out && *out <= previous - previousRadius) {
 					return -1;
 				}
-				if (hi + radiusHi <= *out && *out <= lo + radiusLo) {
+				if (previous + previousRadius <= *out && *out <= current + radius) {
 					return 1;
 				}
 			}
@@ -2313,8 +2313,8 @@ void CParticleSystem::DrawListDefault(unsigned phase) {
 // Makes an effect kind from its g_effectKinds settings as a child of this action. Kind 7 is made as 9. Returns its
 // handle, or -1 if the kind has no settings, kind 6 is unavailable or all systems would exceed 0x200000 bytes.
 int CEffectManager::CreateEffect(int kind, D3DVECTOR * position, D3DVECTOR * direction) {
-	ParticleParams * settings = (ParticleParams *)g_effectKinds[kind].settings;
-	ParticleParams * endSettings = (ParticleParams *)g_effectKinds[kind].endSettings;
+	ParticleParams * settings = g_effectKinds[kind].settings;
+	ParticleParams * endSettings = g_effectKinds[kind].endSettings;
 	if (kind >= 0x84) {
 		return -1;
 	}
@@ -2367,8 +2367,8 @@ int CEffectManager::CreateEffect(int kind, D3DVECTOR * position, D3DVECTOR * dir
 // Address: 0x000653D0
 // As CreateEffect, with the action id as the parent and madeOnAction set
 int CEffectManager::CreateEffectOn(eACTID id, int kind, D3DVECTOR * position, D3DVECTOR * direction) {
-	ParticleParams * settings = (ParticleParams *)g_effectKinds[kind].settings;
-	ParticleParams * endSettings = (ParticleParams *)g_effectKinds[kind].endSettings;
+	ParticleParams * settings = g_effectKinds[kind].settings;
+	ParticleParams * endSettings = g_effectKinds[kind].endSettings;
 	if (kind >= 0x84 || settings == NULL) {
 		return -1;
 	}
@@ -2425,7 +2425,7 @@ int CEffectManager::CreateEffectTurned(eACTID id, int kind, D3DVECTOR * position
 	PushMatrix();
 	IdentityMatrix();
 	RotateCoord(angles, 0);
-	TransformNormal(&s_effectDirection.x, &((ParticleParams *)g_effectKinds[kind].settings)->direction.x);
+	TransformNormal(&s_effectDirection.x, &g_effectKinds[kind].settings->direction.x);
 	PopMatrix();
 	return CreateEffectOn(id, kind, position, &s_effectDirection);
 }
@@ -2482,6 +2482,170 @@ const QuadCorner g_unitQuad[4] = {
 	{ -0.5f, -0.5f, 0.0f, 0.0f, 1.0f },
 	{ 0.5f, -0.5f, 0.0f, 1.0f, 1.0f }
 };
+
+// A place of an effect, in lists that end with -1; no code reads them
+struct UnusedEffectPlacement {
+	int   kind;
+	float unused_0x04[3];
+	float unused_0x10[3];
+	float unused_0x1C[3];
+};
+
+// Address: 0x001FA1D8
+int g_unusedEffectParams[4] = {
+	1, 0, 0, 0
+};
+
+// Address: 0x001FA1E8
+EffectKind g_effectKinds[133] = {
+	{ 0, 1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 2, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 3, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
+	{ 4, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 5, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 6, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 7, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
+	{ 8, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, { 0, 0, 0 }, 0.25f },
+	{ 9, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xa, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xb, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xc, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xd, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xe, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0xf, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x10, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x11, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x12, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x13, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x14, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x15, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x16, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x17, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 0xf, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x18, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x19, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x1a, 0x1b, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x1c, 0x1d, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x1e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x1f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x20, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x21, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x22, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x23, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x24, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x25, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x26, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x27, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x28, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x29, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x2f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x30, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x31, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x32, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x47, 0x46, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x49, 0x47, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x33, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x34, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x35, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x36, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x37, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x38, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x39, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x3f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x40, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x41, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x42, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x43, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x44, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x45, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x4f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x50, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x51, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x52, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x53, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x54, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x55, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x56, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x57, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x58, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x59, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x5f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x60, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x61, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x62, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x63, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x64, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x65, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x66, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x67, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x68, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x69, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x6f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x70, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x71, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x72, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x73, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
+	{ 0x74, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x75, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x76, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x77, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x78, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x79, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x7f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x80, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x81, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x82, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x83, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x84, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x85, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x86, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x87, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ 0x88, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
+	{ -1, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, { 0, 0, 0 }, 0.25f }
+};
+
+// Address: 0x001FB6B0
+UnusedEffectPlacement g_unusedEffectPlacements[7] = {
+	{ 96, { 1954.6401f, -923.712f, -1462.9868f }, { -1.400007f, 1.4f, -1.4f }, { -45.00001f, -35.725006f, 0.0f } },
+	{ 96, { 3354.3484f, -1039.923f, 274.5505f }, { 1.400007f, 1.4f, 0.0f }, { -60.000008f, -47.555508f, 0.0f } },
+	{ 96, { 2493.7563f, -814.18396f, -901.2685f }, { 1.400007f, 1.4f, 0.0f }, { -45.000008f, 11.275002f, 0.0f } },
+	{ 96, { 2998.2446f, -1087.8807f, -1411.0687f }, { -1.400007f, 1.4f, 0.5f }, { 0.0f, 0.0f, 0.0f } },
+	{ 96, { 3003.0566f, -1062.7803f, -1313.6753f }, { -1.400007f, 1.4f, 0.0f }, { 30.000004f, 44.117733f, 0.0f } },
+	{ 96, { 1271.3195f, -645.5798f, -2150.3418f }, { 7e-06f, 1.4f, 1.4f }, { 40.000008f, 95.112144f, 0.0f } },
+	{ -1, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } }
+};
+
+// Address: 0x001FB7C8
+UnusedEffectPlacement * g_unusedEffectPlacementLists[2] = { g_unusedEffectPlacements, g_unusedEffectPlacements };
 
 // Address: 0x001FB7D0
 int g_systemCounter = 1;

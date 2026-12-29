@@ -73,7 +73,7 @@ static NetVoice * Take(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * lis
 // Wave data of the bank's own voice, valid until the bank is freed (NetSoundsRelease)
 static BOOL Wave(UINT bank, UINT cue, WAVEFORMATEX ** format, BYTE ** data, DWORD * bytes) {
 	CSoundManager * sounds = NULL;
-	SoundObject * sound = NULL;
+	ISoundObject * sound = NULL;
 	BOOL found = FALSE;
 	if (g_soundSystem->GetManager(bank, &sounds) < 0) return FALSE;
 	if (sounds->GetSound(cue + 1, &sound) >= 0 && sound != NULL) {

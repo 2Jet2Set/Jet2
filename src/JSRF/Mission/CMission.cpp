@@ -37,7 +37,7 @@ inline CStageObjectManager * stageObjectManager();
 UINT Random();
 
 #include "../../MUSASHI/CMGameGLFont.hpp"
-extern char * keyStrings[];
+#include "KeyNames.hpp"
 
 #include "../Sound/CSoundSources.hpp"
 
@@ -48,7 +48,7 @@ void  __fastcall TransformVertex(float * out, float * v);
 void  __fastcall TransformNormal(float * out, float * v);
 void  __cdecl ShowWindowMenu(UINT ActID, int kind);
 int   __cdecl WindowMenuSelection(UINT windowID);
-void setMusic(int id, UINT mode);
+void setMusic(int id, UINT fadeFrames);
 void setGarageMusic(int id);   // custom music may replace it (Sound/CTrtADXStreamManagerXbox.cpp)
 UINT GetMusicState();
 UINT GetJingleState();
@@ -63,7 +63,7 @@ DWORD IsMissionStartWindowClosed();
 void  EndAllEffects();
 extern CCarriedBall g_CarriedBall;
 void SetOverlayObjectFlags(UINT kinds, int on);
-void MakeMissionStartWindow(int kind);
+void MakeMissionStartWindow(int confirmFlags);
 void __cdecl OpenBars(float frames);
 void __cdecl CloseBars(float frames);
 int  __cdecl IsWindowClearScreenGone(UINT ActID);
@@ -112,8 +112,8 @@ extern "C" int HostFrameState(char * out, int size) {
 	CPlayer * p = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (p != NULL && used < size)
 		used += snprintf(out + used, size - used, "%splayer %.3f %.3f %.3f speed %.4f %.4f angles %d %d %d move %x ground %d cans %d tag %x/%d/%d rnd %08lX",
-		                 used ? "; " : "", p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed, (int)p->angleX, (int)p->angleY,
-		                 (int)p->angleZ, (unsigned)p->movementState, (int)p->onGround, (int)p->cans, (unsigned)p->tagQuery.tagID, (int)p->tagQuery.atGraffitiStop,
+		                 used ? "; " : "", p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed, p->angles[0], p->angles[1],
+		                 p->angles[2], (unsigned)p->movementState, (int)p->onGround, (int)p->cans, (unsigned)p->tagQuery.tagID, (int)p->tagQuery.atGraffitiStop,
 		                 (int)p->tagMenuShown, (unsigned long)g_dwRandom);
 	return used;
 }
@@ -1054,7 +1054,7 @@ void CMission::ShowTestRunClear() {
 		PlayerStart * member = &victoryStarts[0];
 		member->state = 0xA;
 		vCopy(&member->startPosition, &coord->startPos);
-		vCopy(&member->startAngleX, coord->startAngles);
+		vCopy(member->startAngles, coord->startAngles);
 	}
 	g_lpActMan->SetGlobalPointer(eGLOBAL_PLAYERSTART_BASE, victoryStarts);
 	g_lpActMan->SetGlobal(eGLOBAL_ENDPOS, 0);
@@ -1136,21 +1136,21 @@ CMission::~CMission() {
 		CMission * next = nextMission();
 		if (next != NULL) {
 			if (next->stageId != stageId) {
-				g_ResourceManager.FreeResource((eRESTYPE)3, stageId);
+				g_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);
 			}
 			if (next->missionId != missionId) {
-				g_ResourceManager.FreeResource((eRESTYPE)0, missionId);
-				g_ResourceManager.FreeResource((eRESTYPE)0x1D, missionId);
+				g_ResourceManager.FreeResource(eFILETYPE_MISSIONBIN, missionId);
+				g_ResourceManager.FreeResource(eFILETYPE_MISSIONDAT, missionId);
 			}
 			if (next->setupProgress == 1) {
 				next->nextSwitcherFunction = 3;
 			}
 		} else {
 			if (keepStage == 0) {
-				g_ResourceManager.FreeResource((eRESTYPE)3, stageId);
+				g_ResourceManager.FreeResource(eFILETYPE_STAGE1, stageId);
 			}
-			g_ResourceManager.FreeResource((eRESTYPE)0, missionId);
-			g_ResourceManager.FreeResource((eRESTYPE)0x1D, missionId);
+			g_ResourceManager.FreeResource(eFILETYPE_MISSIONBIN, missionId);
+			g_ResourceManager.FreeResource(eFILETYPE_MISSIONDAT, missionId);
 		}
 	}
 }
@@ -1184,7 +1184,7 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 						ePLAYERCHARID chars[9];
 						UINT n = CollectNearbyCharacters(chars);
 						for (UINT k = 0; k < n; k++) {
-							resources[resourceCnt].resType = (eRESTYPE)2;
+							resources[resourceCnt].resType = eFILETYPE_PLAYER;
 							resources[resourceCnt].dwResId = chars[k];
 							resourceCnt++;
 						}
@@ -1386,7 +1386,7 @@ void CMission::Exec0UncoveredPause() {
 // State 1: once the mission bin is loaded, registers it and goes to state 3, or 2 if loadOnly is set
 void CMission::WaitMssnBin() {
 	if (FileCheck(eFILETYPE_MISSIONBIN, missionId)) {
-		g_ResourceManager.RegisterResource((eRESTYPE)0, missionId);
+		g_ResourceManager.RegisterResource(eFILETYPE_MISSIONBIN, missionId);
 		bin = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
 		HostMissionFile(this, bin, missionId);
 		NetDoorsMission(bin, missionId);
@@ -1400,7 +1400,7 @@ void CMission::WaitMssnBin() {
 // State 4: registers the mission data once it's loaded
 void CMission::WaitMssnDat() {
 	if (FileCheck(eFILETYPE_MISSIONDAT, missionId)) {
-		g_ResourceManager.RegisterResource((eRESTYPE)0x1D, missionId);
+		g_ResourceManager.RegisterResource(eFILETYPE_MISSIONDAT, missionId);
 		nextSwitcherFunction = 5;
 	}
 }
@@ -1423,7 +1423,7 @@ void CMission::ReadResourceList() {
 					ePLAYERCHARID chars[9];
 					UINT n = CollectNearbyCharacters(chars);
 					for (UINT k = 0; k < n; k++) {
-						resources[resourceCnt].resType = (eRESTYPE)2;
+						resources[resourceCnt].resType = eFILETYPE_PLAYER;
 						resources[resourceCnt].dwResId = chars[k];
 						resourceCnt++;
 					}
@@ -1448,9 +1448,9 @@ void CMission::ReadResourceList() {
 // one loads.
 void CMission::LoadResources() {
 	if (resourceLoading != 0) {
-		if (FileCheck((eFILETYPE)resources[resourcePendingIndex].resType, resources[resourcePendingIndex].dwResId)) {
+		if (FileCheck(resources[resourcePendingIndex].resType, resources[resourcePendingIndex].dwResId)) {
 			DWORD id = resources[resourcePendingIndex].dwResId;
-			eRESTYPE type = resources[resourcePendingIndex].resType;
+			eFILETYPE type = resources[resourcePendingIndex].resType;
 			g_ResourceManager.RegisterResource(type, id);
 			resourcePendingIndex++;
 			resourceLoading = 0;
@@ -1475,7 +1475,7 @@ void CMission::LoadResources() {
 		if (IsReadPending()) {
 			return;
 		}
-		if (!FileQueue((eFILETYPE)resources[resourcePendingIndex].resType, resources[resourcePendingIndex].dwResId)) {
+		if (!FileQueue(resources[resourcePendingIndex].resType, resources[resourcePendingIndex].dwResId)) {
 			return;
 		}
 		resourceLoading = 1;
@@ -1488,7 +1488,7 @@ void CMission::LoadResources() {
 // State 10: registers the stage file once it's loaded
 void CMission::WaitStage1() {
 	if (FileCheck(eFILETYPE_STAGE1, bin->stageId)) {
-		g_ResourceManager.RegisterResource((eRESTYPE)3, bin->stageId);
+		g_ResourceManager.RegisterResource(eFILETYPE_STAGE1, bin->stageId);
 		stageFile = FileGet(eFILETYPE_STAGE1, bin->stageId, 0, 0);
 		NetDoorsStage((StageBin *)stageFile, missionId);
 		nextSwitcherFunction = 0xB;
@@ -1507,7 +1507,7 @@ void CMission::StartEvent() {
 // The event is over: writes the command's flags, frees the event file and returns to the saved state
 void CMission::EndEvent() {
 	g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p, currentBlockingCmd->header.writes.count);
-	g_ResourceManager.FreeResource((eRESTYPE)9, currentBlockingCmd->args[0].i);
+	g_ResourceManager.FreeResource(eFILETYPE_EVENT, currentBlockingCmd->args[0].i);
 	SkipPlayerInputs();
 	nextSwitcherFunction = returnSwitcherFunction;
 }
@@ -1549,7 +1549,7 @@ void CMission::StartVictoryDance() {
 			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 			member->state = 0xA;
 			vCopy(&member->startPosition, &coord->startPos);
-			vCopy(&member->startAngleX, coord->startAngles);
+			vCopy(member->startAngles, coord->startAngles);
 		}
 		g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1664,7 +1664,7 @@ void CMission::ShowRaceResults() {
 					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 				}
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1781,7 +1781,7 @@ void CMission::ShowFlagResults() {
 					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 				}
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1921,7 +1921,7 @@ void CMission::ShowBallResults() {
 					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 				}
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -1984,7 +1984,7 @@ void CMission::ShowBackTagResults() {
 					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 				}
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2060,7 +2060,7 @@ void CMission::ShowTagResults() {
 					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 				}
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
@@ -2268,7 +2268,7 @@ void CMission::WaitCanThrow() {
 			child->SetDeleteChild(child->m_lpChild);
 		}
 	} else {
-		g_ResourceManager.FreeResource((eRESTYPE)1, 0);
+		g_ResourceManager.FreeResource(eFILETYPE_CURRENT_PLAYER, 0);
 		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P1, g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID));
 		nextSwitcherFunction = 0x71;
 	}
@@ -2277,8 +2277,8 @@ void CMission::WaitCanThrow() {
 // Address: 0x00053EA0
 // Registers the current player file once it's loaded, ends the child and goes to state 0x73
 void CMission::RegisterPlayerFile() {
-	if (FileCheck((eFILETYPE)1, 0)) {
-		g_ResourceManager.RegisterResource((eRESTYPE)1, 0);
+	if (FileCheck(eFILETYPE_CURRENT_PLAYER, 0)) {
+		g_ResourceManager.RegisterResource(eFILETYPE_CURRENT_PLAYER, 0);
 		CActBase * child = g_lpActMan->GetAction(childActID);
 		if (child != NULL) {
 			child->SetDelete(child);
@@ -2499,9 +2499,9 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 									input->playerMember->startPosition.x = player->position.x - x * 3.0f;
 									input->playerMember->startPosition.y = player->position.y;
 									input->playerMember->startPosition.z = player->position.z - z * 3.0f;
-									input->playerMember->startAngleX = 0;
-									input->playerMember->startAngleY = xyToAngle(-x, -z);
-									input->playerMember->startAngleZ = 0;
+									input->playerMember->startAngles[0] = 0;
+									input->playerMember->startAngles[1] = xyToAngle(-x, -z);
+									input->playerMember->startAngles[2] = 0;
 									PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(input->cameraActID);
 									player->ResetAtStart(input->playerMember, input->willPlayVictoryDance);
 									player->teleported = 1;
@@ -4935,7 +4935,7 @@ inline CResourceManager::~CResourceManager() {
 }
 
 // Address: 0x0004D8C0
-inline void CResourceManager::RegisterResource(eRESTYPE resType, DWORD dwResId) {
+inline void CResourceManager::RegisterResource(eFILETYPE resType, DWORD dwResId) {
 	ResourceNode * node = new ResourceNode;
 	node->resType = resType;
 	node->dwResId = dwResId;
@@ -4947,7 +4947,7 @@ inline void CResourceManager::RegisterResource(eRESTYPE resType, DWORD dwResId) 
 }
 
 // Address: 0x0004D900
-void CResourceManager::FreeResource(eRESTYPE resType, DWORD dwResId) {
+void CResourceManager::FreeResource(eFILETYPE resType, DWORD dwResId) {
 	ResourceNode * node = m_lpFront;
 	if (node != NULL) {
 		while (node->resType != resType || node->dwResId != dwResId) {
@@ -4956,7 +4956,7 @@ void CResourceManager::FreeResource(eRESTYPE resType, DWORD dwResId) {
 				return;
 			}
 		}
-		FileFree((eFILETYPE)node->resType, node->dwResId);
+		FileFree(node->resType, node->dwResId);
 		*node->lpPrevious = node->lpNext;
 		ResourceNode * next = node->lpNext;
 		if (next != NULL) {
@@ -4974,7 +4974,7 @@ void CResourceManager::FreeResource(eRESTYPE resType, DWORD dwResId) {
 void CResourceManager::FreeUnusedResources(Resource * lpResources, UINT count) {
 	ResourceNode * node = m_lpFront;
 	while (node != NULL) {
-		eRESTYPE type = node->resType;
+		eFILETYPE type = node->resType;
 		ResourceNode * next = node->lpNext;
 		switch ((UINT)type) {
 		case 0:
@@ -5009,7 +5009,7 @@ void CResourceManager::FreeUnusedResources(Resource * lpResources, UINT count) {
 				}
 				FreeResource(node->resType, node->dwResId);
 			} else {
-				FreeResource(eRESTYPE_CHARACTER, node->dwResId);
+				FreeResource(eFILETYPE_PLAYER, node->dwResId);
 			}
 			break;
 		}
@@ -5036,7 +5036,7 @@ void CResourceManager::FreeAllResources() {
 	ResourceNode * node = m_lpFront;
 	while (node != NULL) {
 		ResourceNode * next = node->lpNext;
-		FileFree((eFILETYPE)node->resType, node->dwResId);
+		FileFree(node->resType, node->dwResId);
 		delete node;
 		node = next;
 	}
@@ -5050,7 +5050,7 @@ void CResourceManager::FreeOtherCharacters(UINT * keepIds, UINT idCount) {
 	ResourceNode * node = m_lpFront;
 	while (node != NULL) {
 		ResourceNode * next = node->lpNext;
-		if (node->resType == eRESTYPE_CHARACTER) {
+		if (node->resType == eFILETYPE_PLAYER) {
 			UINT k;
 			for (k = 0; k < idCount; k++) {
 				if (node->dwResId == keepIds[k]) {
@@ -5058,7 +5058,7 @@ void CResourceManager::FreeOtherCharacters(UINT * keepIds, UINT idCount) {
 				}
 			}
 			if (k >= idCount) {
-				FreeResource(eRESTYPE_CHARACTER, node->dwResId);
+				FreeResource(eFILETYPE_PLAYER, node->dwResId);
 			}
 		}
 		node = next;
@@ -5889,7 +5889,7 @@ void CCharacterSelect::Exec0Default() {
 		break;
 	case 3:
 		if (FileCheck(eFILETYPE_PLAYER, pendingChars[pendingIndex])) {
-			g_ResourceManager.RegisterResource(eRESTYPE_CHARACTER, pendingChars[pendingIndex]);
+			g_ResourceManager.RegisterResource(eFILETYPE_PLAYER, pendingChars[pendingIndex]);
 			pendingIndex++;
 			loadStep = 2;
 		}
@@ -6001,7 +6001,7 @@ void CCharacterSelect::PlaceSelectedPlayer(int entry) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
 				vCopy(&member->startPosition, &coord->startPos);
-				vCopy(&member->startAngleX, coord->startAngles);
+				vCopy(member->startAngles, coord->startAngles);
 				break;
 			}
 			}
@@ -6066,7 +6066,7 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
 				vCopy(&member->startPosition, &coord->startPos);
-				vCopy(&member->startAngleX, coord->startAngles);
+				vCopy(member->startAngles, coord->startAngles);
 				break;
 			}
 			}
@@ -6100,7 +6100,7 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(slot + i) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
-			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
+			if (node->resType == eFILETYPE_PLAYER && node->dwResId == resId) {
 				break;
 			}
 		}
@@ -6112,7 +6112,7 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
-			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
+			if (node->resType == eFILETYPE_PLAYER && node->dwResId == resId) {
 				break;
 			}
 		}
@@ -6143,7 +6143,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 		}
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
-			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
+			if (node->resType == eFILETYPE_PLAYER && node->dwResId == resId) {
 				break;
 			}
 		}
@@ -6167,7 +6167,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 		}
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
-			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
+			if (node->resType == eFILETYPE_PLAYER && node->dwResId == resId) {
 				break;
 			}
 		}
@@ -6324,9 +6324,9 @@ void CharPreviewTexture::Exec0Default() {
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
@@ -6339,9 +6339,9 @@ void CharPreviewTexture::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6376,9 +6376,9 @@ void CharPreviewView::Exec0Default() {
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
@@ -6391,9 +6391,9 @@ void CharPreviewView::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6401,7 +6401,7 @@ void CharPreviewView::Exec0Default() {
 
 // Places the preview camera. The target is 14.0 above the player. cameraRegionMode picks the position: 0 the
 // region's, 1 the target's foot on the region's plane, 2 the player's plus an offset. Original bug kept: any other
-// mode leaves the position uninitialized. Use CPlayer here, not PreviewedPlayer, whose padding has the Xbox's
+// mode leaves the position uninitialized. Use CPlayer here, not CPlayer, whose padding has the Xbox's
 // 32-bit offsets.
 __forceinline void PosePreviewCamera(CPlayer * subject, float * eyeOut, float * targetOut) {
 	D3DVECTOR * subjectPos = &subject->position;
@@ -6550,21 +6550,21 @@ void CSelectedCharCamera::Exec0Default() {
 		CameraBlock out;
 		PushIdentityMatrix();
 		TranslateCoord(&subject->position.x);
-		RotateX(subject->drawAngleX);
-		RotateZ(subject->drawAngleZ);
-		RotateY(subject->drawAngleY + 0x8000);
-		void * path = subject->cameraAnimations[0];
+		RotateX(subject->drawAngles[0]);
+		RotateZ(subject->drawAngles[2]);
+		RotateY(subject->drawAngles[1] + 0x8000);
+		CameraAnim * path = subject->cameraAnimations[0];
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (path != NULL) {
-			SampleCameraAnimSmooth(&in, (CameraAnim *)path, cameraFrame, &out);
-			AdvanceFrame((CameraAnim *)path, &cameraFrame, 1.0f * g_step, 1);
+			SampleCameraAnimSmooth(&in, path, cameraFrame, &out);
+			AdvanceFrame(path, &cameraFrame, 1.0f * g_step, 1);
 		} else {
 			out = in;
 		}
@@ -6572,9 +6572,9 @@ void CSelectedCharCamera::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6622,8 +6622,8 @@ void CCanThrow::Exec0Event() {
 			childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
 			float position[3];
 			*(D3DVECTOR *)position = *pos;
-			float direction[3] = { 0.0f, 1.0f, 1.0f };
-			float forward[3]   = { 0.0f, 1.3888888f, 0.0f };
+			float velocity[3] = { 0.0f, 1.0f, 1.0f };
+			float up[3]   = { 0.0f, 1.3888888f, 0.0f };
 			CActBase * owner = g_lpActMan->GetAction(standIn->stateID);
 			if (owner != NULL) {
 				CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)owner)->childActID);
@@ -6633,12 +6633,12 @@ void CCanThrow::Exec0Event() {
 					position[2] = subject->attachPointsWorld[3].z;
 					PushIdentityMatrix();
 					TranslateCoord(&subject->position.x);
-					RotateX(subject->drawAngleX);
-					RotateZ(subject->drawAngleZ);
-					RotateY(subject->drawAngleY + 0x8000);
-					TransformNormal(direction, forward);
+					RotateX(subject->drawAngles[0]);
+					RotateZ(subject->drawAngles[2]);
+					RotateY(subject->drawAngles[1] + 0x8000);
+					TransformNormal(velocity, up);
 					PopMatrix();
-					new CThrownCan(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, &subject->drawAngleX);   // YZ, XZ and XY angles
+					new CThrownCan(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, velocity, subject->drawAngles);   // YZ, XZ and XY angles
 				}
 			}
 			standIn->PlayAnimation(0xC0);
@@ -6662,11 +6662,11 @@ void CCanThrow::Exec0Event() {
 
 // Address: 0x00050BD0
 CThrownCan::CThrownCan(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-                                           D3DVECTOR * startPos, float * startDir, int * startAngles)
+                                           D3DVECTOR * startPos, float * startVelocity, int * startAngles)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
 	position = *startPos;
-	*(D3DVECTOR *)direction = *(D3DVECTOR *)startDir;
+	*(D3DVECTOR *)velocity = *(D3DVECTOR *)startVelocity;
 	spin[0] = 0;
 	spin[1] = 0;
 	spin[2] = 0;
@@ -6684,9 +6684,9 @@ CThrownCan::~CThrownCan() {
 // Runs every tick and carries fractions of an angle unit over
 void CThrownCan::Exec0Event() {
 	TICK_EVERY(this);
-	position.x += direction[0] * g_step;
-	position.y += direction[1] * g_step;
-	position.z += direction[2] * g_step;
+	position.x += velocity[0] * g_step;
+	position.y += velocity[1] * g_step;
+	position.z += velocity[2] * g_step;
 	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
 }
 
@@ -6726,9 +6726,9 @@ void CCanThrowCamera::DrawListEvent(unsigned phase) {
 		if (subject != NULL) {
 			PushIdentityMatrix();
 			TranslateCoord(&subject->position.x);
-			RotateX(subject->drawAngleX);
-			RotateZ(subject->drawAngleZ);
-			RotateY(subject->drawAngleY + 0x8000);
+			RotateX(subject->drawAngles[0]);
+			RotateZ(subject->drawAngles[2]);
+			RotateY(subject->drawAngles[1] + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(cameraPosition, offset);
 			cameraTarget[0] = subject->attachPointsWorld[3].x;
@@ -6839,17 +6839,17 @@ void CCanFlightCamera::Exec1Event() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	if (miscFile != NULL) {
 		SampleCameraAnimSmooth(&in, (CameraAnim *)miscFile, frame, &out);
 		AdvanceFrame((CameraAnim *)miscFile, &frame, 1.0f * g_step, 0);
-		out.direction.x = lookAt[0];
-		out.direction.y = lookAt[1];
-		out.direction.z = lookAt[2];
+		out.target.x = lookAt[0];
+		out.target.y = lookAt[1];
+		out.target.z = lookAt[2];
 	} else {
 		out = in;
 	}
@@ -6857,9 +6857,9 @@ void CCanFlightCamera::Exec1Event() {
 	cameraPosition[0] = out.position.x;
 	cameraPosition[1] = out.position.y;
 	cameraPosition[2] = out.position.z;
-	cameraTarget[0] = out.direction.x;
-	cameraTarget[1] = out.direction.y;
-	cameraTarget[2] = out.direction.z;
+	cameraTarget[0] = out.target.x;
+	cameraTarget[1] = out.target.y;
+	cameraTarget[2] = out.target.z;
 	cameraFov    = out.fov;
 	cameraRoll    = out.roll;
 }
@@ -6969,9 +6969,9 @@ void CFallingCan::Exec0Event() {
 		CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			TranslateCoord(&subject->position.x);
-			RotateX(subject->drawAngleX);
-			RotateZ(subject->drawAngleZ);
-			RotateY(subject->drawAngleY + 0x8000);
+			RotateX(subject->drawAngles[0]);
+			RotateZ(subject->drawAngles[2]);
+			RotateY(subject->drawAngles[1] + 0x8000);
 			float offset[3] = { 0.5f, 17.0f, 0.0f };
 			TransformVertex((float *)&goal, offset);
 		}
@@ -7024,9 +7024,9 @@ void CCanCatchCamera::Exec1Event() {
 			cameraActive = 1;
 			PushIdentityMatrix();
 			TranslateCoord(&subject->position.x);
-			RotateX(subject->drawAngleX);
-			RotateZ(subject->drawAngleZ);
-			RotateY(subject->drawAngleY + 0x8000);
+			RotateX(subject->drawAngles[0]);
+			RotateZ(subject->drawAngles[2]);
+			RotateY(subject->drawAngles[1] + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(cameraPosition, offset);
 			cameraTarget[0] = subject->attachPointsWorld[3].x;
@@ -7406,59 +7406,59 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	switch (cmd->header.opcode) {
 	case CMD_FREECURRENTPLAYER:
-		g_ResourceManager.FreeResource(eRESTYPE_CURRENTPLAYER, 0);
+		g_ResourceManager.FreeResource(eFILETYPE_CURRENT_PLAYER, 0);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREECHARACTER:
-		g_ResourceManager.FreeResource(eRESTYPE_CHARACTER, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_PLAYER, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEENEMY:
-		g_ResourceManager.FreeResource(eRESTYPE_ENEMY, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_ENEMY, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREESTAGEOBJ:
-		g_ResourceManager.FreeResource(eRESTYPE_STAGEOBJECT, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_STAGEOBJ, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREECAROBJ:
-		g_ResourceManager.FreeResource((eRESTYPE)7, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_CAROBJ, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREETALKEVENT:
-		g_ResourceManager.FreeResource(eRESTYPE_TALKEVENT, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_TALKEVENT, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEEVENT:
-		g_ResourceManager.FreeResource(eRESTYPE_EVENT, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_EVENT, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREESPRNORM:
-		g_ResourceManager.FreeResource(eRESTYPE_DISPSPRNORM1, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_SPRNORM, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEMISC:
-		g_ResourceManager.FreeResource(eRESTYPE_MISC, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_MISC, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEPEOPLE:
-		g_ResourceManager.FreeResource(eRESTYPE_PEOPLE, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_PEOPLE, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREECHARICON:
-		g_ResourceManager.FreeResource(eRESTYPE_CHARICON, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_CHARICON, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEEFFECT:
-		g_ResourceManager.FreeResource(eRESTYPE_PARTICLEANDSOUNDFX, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_EFFECT, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEMAP:
-		g_ResourceManager.FreeResource(eRESTYPE_MAP, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eFILETYPE_MAP, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREECURRENTCHARICON:
-		g_ResourceManager.FreeResource((eRESTYPE)0x10, 0);
+		g_ResourceManager.FreeResource(eFILETYPE_CURRENT_CHARICON, 0);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SPAWNPLAYER: {
@@ -7520,7 +7520,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					case COORDTYPE_START:
 					case COORDTYPE_STARTDEST: {
 						vCopy(&member->startPosition, &coord->startPos);
-						vCopy(&member->startAngleX, coord->startAngles);
+						vCopy(member->startAngles, coord->startAngles);
 						break;
 					}
 					}
@@ -7586,7 +7586,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 							case COORDTYPE_START:
 							case COORDTYPE_STARTDEST: {
 								vCopy(&freeMember->startPosition, &coord->startPos);
-								vCopy(&freeMember->startAngleX, coord->startAngles);
+								vCopy(freeMember->startAngles, coord->startAngles);
 								break;
 							}
 							}
@@ -7644,7 +7644,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
 				vCopy(&member->startPosition, &coord->startPos);
-				vCopy(&member->startAngleX, coord->startAngles);
+				vCopy(member->startAngles, coord->startAngles);
 				break;
 			}
 			}
@@ -7691,7 +7691,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
 				vCopy(&member->startPosition, &coord->startPos);
-				vCopy(&member->startAngleX, coord->startAngles);
+				vCopy(member->startAngles, coord->startAngles);
 				break;
 			}
 			}
@@ -7733,7 +7733,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				case COORDTYPE_START:
 				case COORDTYPE_STARTDEST: {
 					vCopy(&member->startPosition, &coord->startPos);
-					vCopy(&member->startAngleX, coord->startAngles);
+					vCopy(member->startAngles, coord->startAngles);
 					break;
 				}
 				}
@@ -7775,7 +7775,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
 				vCopy(&member->startPosition, &coord->startPos);
-				vCopy(&member->startAngleX, coord->startAngles);
+				vCopy(member->startAngles, coord->startAngles);
 				break;
 			}
 			}
@@ -8632,7 +8632,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2C:
 			if (FileCheck(eFILETYPE_CURRENT_PLAYER, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_CURRENTPLAYER, 0);
+				g_ResourceManager.RegisterResource(eFILETYPE_CURRENT_PLAYER, 0);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8640,7 +8640,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2D:
 			if (FileCheck(eFILETYPE_PLAYER, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_CHARACTER, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_PLAYER, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8648,7 +8648,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2E:
 			if (FileCheck(eFILETYPE_ENEMY, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_ENEMY, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_ENEMY, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8656,7 +8656,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2F:
 			if (FileCheck(eFILETYPE_STAGEOBJ, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_STAGEOBJECT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_STAGEOBJ, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8664,7 +8664,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x30:
 			if (FileCheck(eFILETYPE_CAROBJ, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource((eRESTYPE)7, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_CAROBJ, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8672,7 +8672,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x31:
 			if (FileCheck(eFILETYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8680,7 +8680,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x32:
 			if (FileCheck(eFILETYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8688,7 +8688,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x33:
 			if (FileCheck(eFILETYPE_SPRNORM, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_DISPSPRNORM1, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_SPRNORM, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8696,7 +8696,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x34:
 			if (FileCheck(eFILETYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8704,7 +8704,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x35:
 			if (FileCheck(eFILETYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8712,7 +8712,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x36:
 			if (FileCheck(eFILETYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8720,7 +8720,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x37:
 			if (FileCheck(eFILETYPE_EFFECT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_PARTICLEANDSOUNDFX, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_EFFECT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8728,7 +8728,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x38:
 			if (FileCheck(eFILETYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource(eRESTYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eFILETYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8736,7 +8736,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x39:
 			if (FileCheck(eFILETYPE_CURRENT_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.RegisterResource((eRESTYPE)0x10, 0);
+				g_ResourceManager.RegisterResource(eFILETYPE_CURRENT_CHARICON, 0);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}

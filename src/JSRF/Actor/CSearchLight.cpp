@@ -97,7 +97,7 @@ static D3DVECTOR g_shortRailPoints[2] = {
 // Address: 0x000E3720
 // Sound callback for the owner's events
 int __cdecl PlaySearchLightSound(int event, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(0x10);
+	int group = g_missionGeometry->GetSoundGroup(0x10);
 	int id;
 	switch (event) {
 	case 12:
@@ -110,11 +110,11 @@ int __cdecl PlaySearchLightSound(int event, D3DVECTOR * position) {
 		id = 0xB;
 		break;
 	case 37:
-		sound = 0x22;
+		group = 0x22;
 		id = 4;
 		break;
 	case 39:
-		sound = 0x22;
+		group = 0x22;
 		id = 5;
 		break;
 	default:
@@ -123,7 +123,7 @@ int __cdecl PlaySearchLightSound(int event, D3DVECTOR * position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, position);
+	return g_missionPlayer->RequestSound(group, id, position);
 }
 
 // Address: 0x000E45D0
@@ -143,15 +143,15 @@ CSearchLight::CSearchLight(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pa
 	this->probeFrom = this->position;
 	this->turnSpeed = 0xF;
 	this->cooldown = 0;
-	SearchLightFile * file = (SearchLightFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SEARCHLIGHT, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SEARCHLIGHT, 0, 0);
 	this->models = file->models;
 	this->sphere = this->models[0]->wholeMesh->sphere;
 	this->drawSphere = g_drawSphereTemplate;
-	this->file = file->animation;
+	this->animations = file->animations;
 	this->glowFrame = 0.0f;
-	this->pose = NewAnimation(this->file->entries[0], 1);
-	this->startPose = NewAnimation(this->file->entries[0], 1);
-	this->entry.collision = g_collisionManager.MakeObject(*file->collision, this->m_ActID);
+	this->pose = NewAnimation(this->animations[0], 1);
+	this->startPose = NewAnimation(this->animations[0], 1);
+	this->entry.collision = g_collisionManager.MakeObject(file->collisions[0], this->m_ActID);
 	ObjectGrindPathFile rail = { (GrindPathNode *)&g_scratchPad, 2, 0 };
 	this->shortRail = g_collisionManager.MakeRail(&rail, -1);
 	rail.nodeCnt = 3;
@@ -224,11 +224,11 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
-		EnemyModel * model;
+		CLayeredModel * model;
 		if (!(this->flags & 0x2000)) {
-			model = (EnemyModel *)this->models[0];
+			model = (CLayeredModel *)this->models[0];
 		} else {
-			model = (EnemyModel *)this->models[1];
+			model = (CLayeredModel *)this->models[1];
 		}
 		PushMatrix();
 		model->Animate(this->pose, 0.0f);
@@ -255,8 +255,8 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		} else {
 			model->flags &= ~0x10;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->Draw(this->pose, 0.0f);
 		model->LoadMeshMatrix(2);
@@ -270,7 +270,7 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
-		this->models[4]->Draw(this->file->entries[2], this->glowFrame);
+		this->models[4]->Draw(this->animations[2], this->glowFrame);
 		LoadMatrix(this->matrix);
 		g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 		this->models[2]->Draw(0, 0);
@@ -291,11 +291,11 @@ void CSearchLight::DrawListFreezeCam(unsigned phase) {
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
-		EnemyModel * model;
+		CLayeredModel * model;
 		if (!(this->flags & 0x2000)) {
-			model = (EnemyModel *)this->models[0];
+			model = (CLayeredModel *)this->models[0];
 		} else {
-			model = (EnemyModel *)this->models[1];
+			model = (CLayeredModel *)this->models[1];
 		}
 		PushMatrix();
 		model->Animate(0, 0);
@@ -322,8 +322,8 @@ void CSearchLight::DrawListFreezeCam(unsigned phase) {
 		} else {
 			model->flags &= ~0x10;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->Draw(0, 0);
 		break;
 	}
@@ -466,15 +466,15 @@ void CSearchLight::Exec0Default() {
 // Address: 0x000E4250
 void CSearchLight::UpdatePose() {
 	if (!(this->flags & 0x2000)) {
-		float blend = (float)this->turn * 3.0517578e-05f + 1.0f;
-		float weight = 1.0f - (float)this->tilt * 0.00012207031f;
-		weight = fmax(weight, 0.0f);
-		weight = fmin(weight, 2.0f);
-		PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->file->entries[0], blend, this->file->entries[1], weight);
-		AdvanceMotionFrame(this->file->entries[2], &this->glowFrame, 0.5f * g_step, FALSE);
+		float turnFrame = (float)this->turn * 3.0517578e-05f + 1.0f;
+		float tiltFrame = 1.0f - (float)this->tilt * 0.00012207031f;
+		tiltFrame = fmax(tiltFrame, 0.0f);
+		tiltFrame = fmin(tiltFrame, 2.0f);
+		PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->animations[0], turnFrame, this->animations[1], tiltFrame);
+		AdvanceMotionFrame(this->animations[2], &this->glowFrame, 0.5f * g_step, FALSE);
 	} else if (this->finishBlend < 1.0f) {
 		this->finishBlend = this->finishBlend + (1.0f / 60.0f) * g_step;
-		PoseTreeBlend(this->models[0]->meshes, this->pose, 0, this->startPose, 0.0f, this->file->entries[3], 0.0f, this->finishBlend);
+		PoseTreeBlend(this->models[0]->meshes, this->pose, 0, this->startPose, 0.0f, this->animations[3], 0.0f, this->finishBlend);
 	}
 }
 

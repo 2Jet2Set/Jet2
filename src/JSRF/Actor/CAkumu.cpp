@@ -23,7 +23,7 @@ static struct {
 
 // Address: 0x000CD8B0
 int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(0x13);
+	int group = g_missionGeometry->GetSoundGroup(0x13);
 	int variant = -1;
 	switch (kind) {
 	case 8:
@@ -68,7 +68,7 @@ int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
 		break;
 	}
 	if (variant != -1) {
-		return g_missionPlayer->RequestSound(sound, variant, position);
+		return g_missionPlayer->RequestSound(group, variant, position);
 	}
 	return -1;
 }
@@ -164,8 +164,8 @@ void CAkumu::Draw(unsigned phase) {
 			model = this->models[1];
 		} else {
 			model = this->models[2];
-			((EnemyModel *)model)->tagFraction = this->tagFraction;
-			((EnemyModel *)model)->tagOffset = this->tagOffset;
+			((CLayeredModel *)model)->layerAlpha[0] = this->tagFraction;
+			((CLayeredModel *)model)->layerV[0] = this->tagOffset;
 		}
 		model->stage1VOffset = this->light;
 		model->Draw(this->pose1, 0.0f);
@@ -211,8 +211,8 @@ void CAkumu::DrawFreezeCam(unsigned phase) {
 			model = this->models[1];
 		} else {
 			model = this->models[2];
-			((EnemyModel *)model)->tagFraction = this->tagFraction;
-			((EnemyModel *)model)->tagOffset = this->tagOffset;
+			((CLayeredModel *)model)->layerAlpha[0] = this->tagFraction;
+			((CLayeredModel *)model)->layerV[0] = this->tagOffset;
 		}
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
@@ -557,9 +557,9 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_AKUMU, 0, 0);
 	this->models = file->models;
 	this->face = this->models[4];
-	EnemyModel * shadow = (EnemyModel *)this->models[3];
-	shadow->tagFraction = 100.0f;
-	shadow->tagOffset = 1.0f;
+	CShadowModel * shadow = (CShadowModel *)this->models[3];
+	shadow->shadowLength = 100.0f;
+	shadow->shadowOffset = 1.0f;
 	this->cloth1 = new CClothGrid(this->models[12]);
 	this->cloth1->MakeGrid();
 	this->cloth1->gravity = 0;
@@ -574,7 +574,7 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->cloth2->anchorPull = 0.04f;
 	this->cloth2->windStrength = 0;
 	this->cloth2->wobbleStrength = 0;
-	this->animation = (AnimationTable *)file->animation;
+	this->animations = file->animations;
 	this->state = 0;
 	this->previousAnimationState = 0;
 	this->animationState = 0;
@@ -583,14 +583,14 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->frame = 0;
 	this->overlayFrame = 0;
 	this->blendFrame = 0;
-	AnimationTable * animation = this->animation;
-	this->currentAnimation = animation->entries[0];
+	Motion ** animations = this->animations;
+	this->currentAnimation = animations[0];
 	this->overlay = 0;
 	this->blend = 0;
 	this->usePose2 = 1;
 	this->sequenceIndex = 0;
-	this->pose1 = NewAnimation(animation->entries[0], 1);
-	this->pose2 = NewAnimation(this->animation->entries[0], 1);
+	this->pose1 = NewAnimation(animations[0], 1);
+	this->pose2 = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose1, 0, this->currentAnimation, 0.0f);
 	this->body.collider = g_collisionManager.createColliderSphere(&g_bodySphere);
 	this->body.mask1 = 0x10;
@@ -708,7 +708,7 @@ void CAkumu::Update() {
 	} else {
 		this->owner->flags &= ~0x1000000;
 	}
-	this->position = this->owner->position;
+	this->ownerPosition = this->owner->position;
 	this->angle = this->owner->angles.y;
 	(this->*g_akumuStates[this->state])();
 	if (g_frame) {
@@ -721,7 +721,7 @@ void CAkumu::Update() {
 			}
 		}
 		if (kept >= 0 && g_step != 1.0f) {
-			this->position = s_posedAt[kept].place;
+			this->ownerPosition = s_posedAt[kept].place;
 		}
 		this->PoseModel();
 		for (int i = 0; i < 8 && kept < 0; i++) {
@@ -1060,10 +1060,10 @@ void CAkumu::Rest() {
 }
 
 // Address: 0x000CF7E0
-// Adds the fall to fallDistance (0x18). Once the animation ends, resumes the sequence, or goes to state 2 if the
+// Falls. Once the animation ends, resumes the sequence, or goes to state 2 if the
 // player isn't level with it.
 void CAkumu::GetUpBackward() {
-	this->fallDistance = this->owner->verticalSpeed * g_step + this->fallDistance;
+	this->position.y = this->owner->verticalSpeed * g_step + this->position.y;
 	if (this->animationState != 0xB) {
 		this->owner->flags &= ~0x4000000;
 		if (this->owner->flags & 0x1000000) {
@@ -1081,7 +1081,7 @@ void CAkumu::GetUpBackward() {
 // Address: 0x000CF850
 // Like state 15, for animation 0xC
 void CAkumu::GetUpForward() {
-	this->fallDistance = this->owner->verticalSpeed * g_step + this->fallDistance;
+	this->position.y = this->owner->verticalSpeed * g_step + this->position.y;
 	if (this->animationState != 0xC) {
 		this->owner->flags &= ~0x4000000;
 		if (this->owner->flags & 0x1000000) {

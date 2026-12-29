@@ -10,7 +10,7 @@ and boxes */
 // Address: 0x000E7EC0
 // Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl PlayPatcarSound(int id, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(2);
+	int group = g_missionGeometry->GetSoundGroup(2);
 	UINT kind;
 	switch (id) {
 	case 0x1B:
@@ -40,7 +40,7 @@ int __cdecl PlayPatcarSound(int id, D3DVECTOR * position) {
 	default:
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, kind, position);
+	return g_missionPlayer->RequestSound(group, kind, position);
 }
 
 // Address: 0x00218ED0
@@ -121,7 +121,7 @@ extern PointWalkerState g_patcarStates[];
 
 // Address: 0x000E7F50
 CPatcar::CPatcar(CMissionObject * owner) {
-	CarFile * file = (CarFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
 	this->models = file->models;
 	this->animations = file->animations;
 	this->models[0]->stage1Key = 0x299D7657;
@@ -194,11 +194,11 @@ void CPatcar::Draw(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		EnemyModel * model;
+		CLayeredModel * model;
 		if (!(this->owner->flags & 0x1000000)) {
-			model = (EnemyModel *)this->models[0];
+			model = (CLayeredModel *)this->models[0];
 		} else {
-			model = (EnemyModel *)this->models[3];
+			model = (CLayeredModel *)this->models[3];
 		}
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
@@ -206,7 +206,7 @@ void CPatcar::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
 		if (shown) {
@@ -218,8 +218,8 @@ void CPatcar::Draw(unsigned phase) {
 			return;
 		}
 		g_missionGeometry->DrawTagMarker(this->tag);
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->Draw(this->pose, 0.0f);
 		return;
 	}
@@ -255,12 +255,12 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position.x);
 	switch (phase) {
 	case 3: {
-		EnemyModel * model = (EnemyModel *)this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -269,8 +269,8 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 		} else {
 			return;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->Draw(0, 0);
 		return;
 	}
@@ -307,7 +307,7 @@ void CPatcar::PlaceAtStart() {
 	this->owner->angles.z = 0;
 	this->owner->angles.x = 0;
 	this->cornerFalls[0] = this->cornerFalls[1] = this->cornerFalls[2] = this->cornerFalls[3] = this->owner->verticalSpeed = -0.01f;
-	this->moveBlend = this->turnBlend = 1.0f;
+	this->accelFrame = this->turnFrame = 1.0f;
 	this->lastYaw = 0;
 	this->sound = -1;
 	for (int i = 0; i < 4; i++) {

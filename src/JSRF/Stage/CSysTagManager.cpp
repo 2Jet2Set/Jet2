@@ -12,7 +12,7 @@
 
 // Graffiti of the online world (Graffiti/NetGraffiti.cpp)
 int  NetGraffitiKey(UINT stageID, UINT tagIndex);
-BOOL NetGraffitiPaint(int key, UINT mark, BOOL large, UINT * textureKey, UINT * part);
+BOOL NetGraffitiPaint(int key, UINT mark, BOOL fromHardDisk, UINT * textureKey, UINT * part);
 BOOL NetGraffitiShared();
 BOOL NetGraffitiBare(int key, UINT mark);
 
@@ -406,8 +406,8 @@ Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT s
 	this->miscFiles[5] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 8);
 	this->miscFile7 = FileGet(eFILETYPE_MISC, 0, 4, 4);
 	this->miscFile7Frame = 0.0f;
-	this->mssnDatData1 = (TagMssnDat1 *)FileGet((eFILETYPE)0x1D, this->mssnID, 0, this->binData->idInMssnDat);
-	this->mssnDatData2 = (BatchDrawRecord *)FileGet((eFILETYPE)0x1D, this->mssnID, 1, this->binData->idInMssnDat);
+	this->mssnDatData1 = (MissionDatRecordHead *)FileGet(eFILETYPE_MISSIONDAT, this->mssnID, 0, this->binData->idInMssnDat);
+	this->mssnDatData2 = (BatchDrawRecord *)FileGet(eFILETYPE_MISSIONDAT, this->mssnID, 1, this->binData->idInMssnDat);
 	if (this->mssnDatData1 != NULL) {
 		this->texture.count = 1;
 		switch (this->mssnDatData1->type) {
@@ -762,13 +762,13 @@ void Tag::DrawPaint(UINT phase) {
 						}
 					}
 				} else {
-					UINT painted = 0;
+					UINT unpainted = 0;
 					for (UINT j = 0; j < tag->GMarkCnt; j++) {
 						if (view->marks[j] == 1.0f) {
-							painted++;
+							unpainted++;
 						}
 					}
-					if (painted > 0) {
+					if (unpainted > 0) {
 						PushMatrix();
 						TranslateCoord(&this->binData->position.x);
 						IdentityRotate();

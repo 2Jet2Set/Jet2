@@ -14,7 +14,7 @@ extern CarWalkParams g_benzParams;
 // Address: 0x000D62C0
 // Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl PlayBenzSound(int id, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(9);
+	int group = g_missionGeometry->GetSoundGroup(9);
 	UINT kind;
 	switch (id) {
 	case 0x1B:
@@ -44,12 +44,12 @@ int __cdecl PlayBenzSound(int id, D3DVECTOR * position) {
 	default:
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, kind, position);
+	return g_missionPlayer->RequestSound(group, kind, position);
 }
 
 // Address: 0x000D6350
 CBenz::CBenz(CMissionObject * owner) {
-	CarFile * file = (CarFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BENZ, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BENZ, 0, 0);
 	this->models = file->models;
 	this->animations = file->animations;
 	this->models[0]->stage1Key = 0x299D7657;
@@ -121,11 +121,11 @@ void CBenz::Draw(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		EnemyModel * model;
+		CLayeredModel * model;
 		if (!(this->owner->flags & 0x1000000)) {
-			model = (EnemyModel *)this->models[0];
+			model = (CLayeredModel *)this->models[0];
 		} else {
-			model = (EnemyModel *)this->models[2];
+			model = (CLayeredModel *)this->models[2];
 		}
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
@@ -133,15 +133,15 @@ void CBenz::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		this->owner->flags &= ~0x400000;
 		if (this->visibility == 0) {
 			this->owner->flags |= 0x400000;
 			return;
 		}
 		g_missionGeometry->DrawTagMarker(this->tag);
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->Draw(this->pose, 0.0f);
 		return;
@@ -170,15 +170,15 @@ void CBenz::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position.x);
 	switch (phase) {
 	case 3: {
-		EnemyModel * model = (EnemyModel *)this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		if (this->visibility != 0) {
-			model->tagFraction = this->tagFraction;
-			model->tagOffset = this->tagOffset;
+			model->layerAlpha[0] = this->tagFraction;
+			model->layerV[0] = this->tagOffset;
 			model->stage1VOffset = this->light;
 			model->Draw(0, 0);
 			return;
@@ -208,7 +208,7 @@ void CBenz::PlaceAtStart() {
 	this->owner->angles.z = 0;
 	this->owner->angles.x = 0;
 	this->footFallSpeed[0] = this->footFallSpeed[1] = this->footFallSpeed[2] = this->footFallSpeed[3] = this->owner->verticalSpeed = -0.01f;
-	this->moveBlend = this->turnBlend = 1.0f;
+	this->accelFrame = this->turnFrame = 1.0f;
 	this->lastYaw = 0;
 	this->handle = -1;
 	for (int i = 0; i < 4; i++) {

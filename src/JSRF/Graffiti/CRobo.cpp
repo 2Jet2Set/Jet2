@@ -417,13 +417,13 @@ void __cdecl MakeRobo(CMissionObject * object, MissionRecord * record) {
 
 // Address: 0x000EA3B0
 CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
-	RoboFile * file = (RoboFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
 	this->models = file->models;
 	this->model = this->models[0];
 	this->animations = file->animations;
-	EnemyModel * second = (EnemyModel *)this->models[1];
-	second->tagFraction = 100.0f;
-	second->tagOffset = 3.0f;
+	CShadowModel * shadow = (CShadowModel *)this->models[1];
+	shadow->shadowLength = 100.0f;
+	shadow->shadowOffset = 3.0f;
 	this->state = 0;
 	this->phase = 0;
 	this->counter = 0;
@@ -616,12 +616,12 @@ void CRobo::Charge() {
 		if (this->round < 5) {
 			this->state = 5;
 			this->counter = 0;
-			D3DVECTOR top = { 0.0f, -1.0f, 0.0f };
+			D3DVECTOR down = { 0.0f, -1.0f, 0.0f };
 			D3DVECTOR place;
 			this->GetChargeCentre(&place);
 			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
-				effects->CreateEffect(0x40, &place, &top);
+				effects->CreateEffect(0x40, &place, &down);
 				return;
 			}
 		} else {

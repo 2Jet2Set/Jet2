@@ -85,8 +85,6 @@ void HostGameEvent(const char * format, ...);   // host/log.cpp
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp: what a test waits on
 void HostLog(const char * format, ...);          // host/log.cpp
 
-extern ePLAYERCHARID g_portraitCharIds[24];
-extern char ** charNames[5];
 
 // Each song plays once before the bag is reshuffled. The last bag combines all gameplay pools.
 struct MusicShuffleBag {
@@ -675,12 +673,12 @@ void SetEffectVolume(float volume) {
 }
 
 // Address: 0x00116950
-void ResumeVoiceStream(BOOL index) {
+void ResumeVoiceStream(int slot) {
 	// Address: 0x001D7768
 	static const AdxType resumeStreamTypes[2] = { (AdxType)4, (AdxType)5 };
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->SetPause(resumeStreamTypes[index], FALSE);
+		mgr->SetPause(resumeStreamTypes[slot], FALSE);
 	}
 }
 
@@ -934,7 +932,7 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 HRESULT StartADX() {
 	LPDIRECTSOUND b;
 	ISoundDirectSound * a;
-	HRESULT hr = g_soundSystem->QueryInterface(&g_iidSoundDirectSound, (void * *)&a);
+	HRESULT hr = g_soundSystem->QueryInterface(&IID_ISoundDirectSound, (void * *)&a);
 	if (hr >= 0) {
 		hr = a->QueryDirectSound(&g_directSound8, (void * *)&b);
 		if (hr >= 0) {
@@ -961,11 +959,11 @@ HRESULT StartADX() {
 // Address: 0x00117350
 // Starts music number id: 10 to 19 are jingles, 0x50 to 0x5F pick a random song, 100 and up are stages
 // (altSongFlag picks the song). mode above 1 starts it on the other stream and leaves the playing one.
-void setMusic(int id, UINT mode) {
+void setMusic(int id, UINT fadeFrames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		if (id >= 10 && id <= 0x13) {
-			StartJingle(id, mode);
+			StartJingle(id, fadeFrames);
 			return;
 		}
 		// online every request is the radio's, and a song picked in the garage is its next song
@@ -1110,7 +1108,7 @@ void setMusic(int id, UINT mode) {
 		s_songRequest = id;
 		MusicSays("song %d for request %d%s", song, id, shuffled ? ", drawn" : "");
 		mgr->musicState = 1;
-		if (mgr->currentSongId != -1 && mode > 1) {
+		if (mgr->currentSongId != -1 && fadeFrames > 1) {
 			SwitchMusic(1);
 			PlaySong(song, 0, 1);
 			mgr->otherMusicStarting = 1;
@@ -1262,7 +1260,7 @@ void PlayStreamEffect(int id) {
 
 // Address: 0x00117280
 // Plays voice line id on one of the two voice line streams
-void PrepareVoiceStream(BOOL slot, int id) {
+void PrepareVoiceStream(int slot, int id) {
 	// Address: 0x001D7770
 	static const AdxType prepareStreamTypes[2] = { (AdxType)4, (AdxType)5 };
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);

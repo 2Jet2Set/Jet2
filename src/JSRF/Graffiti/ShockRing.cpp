@@ -28,9 +28,9 @@ CShockRing::CShockRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
 	this->model = file->models[5];
 	this->position = *position;
-	this->radiusFade.x = 0.0f;
-	this->radiusFade.y = 1.0f;
-	this->radiusFade.z = 0.0f;
+	this->radius = 0.0f;
+	this->alpha = 1.0f;
+	this->unused_0x58 = 0.0f;
 	this->body.collider = g_collisionManager.createColliderSphere(&g_shockRingSphere);
 	this->body.mask1 = 0x40;
 	this->body.mask2 = 0x400;
@@ -40,15 +40,15 @@ CShockRing::CShockRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 // Grows the ring and keeps the spheres on it while visible. Fades from frame 200, deleted with its children at 300.
 void CShockRing::Exec0Default() {
 	TICK_EVERY(this);
-	float radius = this->radiusFade.x + 1.1574074f * g_step;
-	this->radiusFade.x = radius;
+	float radius = this->radius + 1.1574074f * g_step;
+	this->radius = radius;
 	if (radius > 300.0f) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	} else if (radius > 200.0f) {
-		this->radiusFade.y = 1.0f - (radius - 200.0f) * 0.01f;
+		this->alpha = 1.0f - (radius - 200.0f) * 0.01f;
 	}
-	if (this->radiusFade.y > 0.5f) {
+	if (this->alpha > 0.5f) {
 		this->PlaceColliderSpheres();
 	}
 }
@@ -87,11 +87,11 @@ void CShockRing::DrawListDefault(unsigned phase) {
 			first.x = 0.0f;
 			first.y = 0.0f;
 			first.z = 0.0f;
-			first.w = this->radiusFade.x;
+			first.w = this->radius;
 			second.x = 1.0f;
 			second.y = 1.0f;
 			second.z = 1.0f;
-			second.w = this->radiusFade.y;
+			second.w = this->alpha;
 			shader->SetShaderConstant(0, &first, 1);
 			shader->SetShaderConstant(1, &second, 1);
 			shader->SetShaderConstant(2, NULL, 2);
@@ -122,24 +122,24 @@ void CShockRing::PlaceColliderSpheres() {
 	PushIdentityMatrix();
 	TranslateCoord(&this->position.x);
 	RotateY(angle);
-	float reach = this->radiusFade.x + 8.0f;
+	float reach = this->radius + 8.0f;
 	TranslateZ(reach);
 	TransformVertex(&first.x, &g_shockRingCorners[0].x);
 	TransformVertex(&second.x, &g_shockRingCorners[1].x);
 	TransformVertex(&third.x, &g_shockRingCorners[2].x);
 	PopMatrix();
 	*(D3DVECTOR *)&this->body.collider->bounds = first;
-	vNormalized(&parts[0].offset, &direction);
+	vNormalized(&parts[0].velocity, &direction);
 	*(D3DVECTOR *)&parts[0].sphere = first;
 	vDiff(&direction, &second, &this->position);
-	vMultNorm(&direction, &direction, this->radiusFade.x + 8.0f);
+	vMultNorm(&direction, &direction, this->radius + 8.0f);
 	vSum(&second, &this->position, &direction);
-	vNormalized(&parts[1].offset, &direction);
+	vNormalized(&parts[1].velocity, &direction);
 	*(D3DVECTOR *)&parts[1].sphere = second;
 	vDiff(&direction, &third, &this->position);
-	vMultNorm(&direction, &direction, this->radiusFade.x + 8.0f);
+	vMultNorm(&direction, &direction, this->radius + 8.0f);
 	vSum(&third, &this->position, &direction);
-	vNormalized(&parts[2].offset, &direction);
+	vNormalized(&parts[2].velocity, &direction);
 	*(D3DVECTOR *)&parts[2].sphere = third;
 	g_collisionManager.addColliderSphereQuery(&this->body);
 }
@@ -151,4 +151,3 @@ void __cdecl MakeShockRing(CMissionObject * object, D3DVECTOR * position) {
 		new CShockRing(object, (eACTID)id, (eACTFLAG)0x800, position);
 	}
 }
-

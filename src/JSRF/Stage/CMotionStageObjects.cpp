@@ -76,7 +76,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					} else if (this->objects[i].data.flags & 2) {
 						this->objects[i].kind = 2;
 					}
-					this->objects[i].drawn = 0;
+					this->objects[i].regionVisible = 0;
 					this->objects[i].inView = 1;
 					this->objects[i].visible = 1;
 					this->objects[i].model = NULL;
@@ -216,7 +216,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 	UINT i;
 	for (i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0 && this->objects[i].regionHandle != -1 && g_stageRegions.IsVisible(this->objects[i].regionHandle) != 0) {
-			this->objects[i].drawn |= 1;
+			this->objects[i].regionVisible |= 1;
 			if (this->objects[i].state != 10) {
 				switch (phase) {
 				case 3:
@@ -239,7 +239,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 					TranslateCoord(&this->objects[i].position.x);
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 						this->objects[i].visible |= 1;
 						if (this->objects[i].model != NULL) {
@@ -310,7 +310,7 @@ void CMotionStageObjects::Exec1Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0) {
 			(this->*g_secondUpdateMethods[this->objects[i].kind])(i);
-			SeenFrameEnd(&this->objects[i].drawn);
+			SeenFrameEnd(&this->objects[i].regionVisible);
 			SeenFrameEnd(&this->objects[i].visible);
 			this->objects[i].inView = 0;
 		}
@@ -375,14 +375,14 @@ void CMotionStageObjects::PlaceEntry(UINT index) {
 	StoreMatrix(this->objects[index].matrix);
 	switch (this->objects[index].kind) {
 	default:
-		this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
+		this->objects[index].visibility = GetModelVisibility(this->objects[index].model, &this->objects[index].depth);
 		break;
 	case 1:
 		this->objects[index].model->Animate(this->objects[index].activeMotion, 0.0f);
 		PopMatrix();
 		PushMatrix();
 		LoadMatrix((float *)((CModel *)this->objects[index].model)->matrices);
-		this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
+		this->objects[index].visibility = GetModelVisibility(this->objects[index].model, &this->objects[index].depth);
 		break;
 	}
 	PopMatrix();
@@ -401,7 +401,7 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	RotateCoord(this->objects[index].angles, 0);
 	RotateY(this->objects[index].turnAngle);
 	ScaleCoord(this->objects[index].scale);
-	int visible = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
+	int visibility = GetModelVisibility(this->objects[index].model, &this->objects[index].depth);
 	this->objects[index].model->Animate(this->objects[index].activeMotion, this->objects[index].frame);
 	PopMatrix();
 	PushMatrix();
@@ -413,8 +413,8 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	PopMatrix();
 	MultiMatrix(turned);
 	StoreMatrix(this->objects[index].matrix);
-	this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
-	if (this->objects[index].visibility == 0 || this->objects[index].visibility == 1 || visible == 0 || visible == 1) {
+	this->objects[index].visibility = GetModelVisibility(this->objects[index].model, &this->objects[index].depth);
+	if (this->objects[index].visibility == 0 || this->objects[index].visibility == 1 || visibility == 0 || visibility == 1) {
 		this->objects[index].visible |= 1;
 	}
 	PopMatrix();
@@ -462,7 +462,7 @@ void CMotionStageObjects::RunMotion(UINT index) {
 				TransformVertex(&this->objects[index].boxCollider.parts->corners[i].x, &this->objects[index].boxTemplate->corners[i].x);
 			}
 			PopMatrix();
-			this->objects[index].boxCollider.parts->offset = this->objects[index].velocity;
+			this->objects[index].boxCollider.parts->velocity = this->objects[index].velocity;
 			this->objects[index].boxQuery.mask2 = 1;
 			this->objects[index].boxQuery.mask1 = 0x800;
 			this->objects[index].boxQuery.collider = &this->objects[index].boxCollider;
@@ -471,7 +471,7 @@ void CMotionStageObjects::RunMotion(UINT index) {
 			this->objects[index].collider.parts->sphere.x = this->objects[index].sphereCenter.x;
 			this->objects[index].collider.parts->sphere.y = this->objects[index].sphereCenter.y;
 			this->objects[index].collider.parts->sphere.z = this->objects[index].sphereCenter.z;
-			this->objects[index].collider.parts->offset = this->objects[index].velocity;
+			this->objects[index].collider.parts->velocity = this->objects[index].velocity;
 			this->objects[index].sphereQuery.mask2 = 1;
 			this->objects[index].sphereQuery.mask1 = 0x800;
 			this->objects[index].sphereQuery.collider = &this->objects[index].collider;
@@ -489,7 +489,7 @@ void CMotionStageObjects::RunMotion(UINT index) {
 		this->objects[index].regionHandle = g_stageRegions.FindRegion(&this->objects[index].position, this->objects[index].regionHandle);
 		this->objects[index].lightValue = g_stageRegions.GetLightValue(&this->objects[index].position, this->objects[index].regionHandle);
 	case 1:
-		if (Seen(this->objects[index].drawn) && Seen(this->objects[index].visible)) {
+		if (Seen(this->objects[index].regionVisible) && Seen(this->objects[index].visible)) {
 			if (this->objects[index].data.flags & 0x200000) {
 				g_collisionManager.BoxColliderBounds(&this->objects[index].boxCollider);
 				g_collisionManager.addColliderBoxQuery(&this->objects[index].boxQuery);
@@ -683,7 +683,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 	ColliderResult * hit;
 	switch (this->objects[index].state) {
 	case 1:
-		if (!Seen(this->objects[index].drawn) || !Seen(this->objects[index].visible)) {
+		if (!Seen(this->objects[index].regionVisible) || !Seen(this->objects[index].visible)) {
 			break;
 		}
 	case 8:
@@ -697,7 +697,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				D3DVECTOR * normal = &hit->otherOffset;
+				D3DVECTOR * normal = &hit->otherVelocity;
 				if (vNorm(normal) > 0.01f) {
 					this->objects[index].frame = 0.0f;
 					this->objects[index].state = 3;
@@ -706,7 +706,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 						this->objects[index].soundHandle = PlayObjectSound(this->objects[index].fileIndex, 0, this->objects[index].data.soundCue, &this->objects[index].position, this->objects[index].soundHandle);
 					}
 					if (this->objects[index].data.flags & 0x80000) {
-						this->objects[index].turnAngle = ATan(normal->x, hit->otherOffset.z) + 0x4000;
+						this->objects[index].turnAngle = ATan(normal->x, hit->otherVelocity.z) + 0x4000;
 					}
 				}
 				break;
@@ -724,7 +724,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				float length = vNorm(&hit->otherOffset);
+				float length = vNorm(&hit->otherVelocity);
 				if (!(this->objects[index].stateFlags & 0x40000000) && length > 0.01f) {
 					this->objects[index].state = 3;
 					this->objects[index].frame = 0.0f;
@@ -791,7 +791,7 @@ void CMotionStageObjects::RunTwoMotions(UINT index) {
 		this->objects[index].regionHandle = g_stageRegions.FindRegion(&this->objects[index].position, this->objects[index].regionHandle);
 		this->objects[index].lightValue = g_stageRegions.GetLightValue(&this->objects[index].position, this->objects[index].regionHandle);
 	case 1:
-		if (g_frame && Seen(this->objects[index].drawn) && Seen(this->objects[index].visible) && this->objects[index].collisionObject->riderCnt > 0) {
+		if (g_frame && Seen(this->objects[index].regionVisible) && Seen(this->objects[index].visible) && this->objects[index].collisionObject->riderCnt > 0) {
 			this->objects[index].frame = 0.0f;
 			this->objects[index].frame2 = 0.0f;
 			this->objects[index].state = 3;
@@ -894,7 +894,7 @@ void CMotionStageObjects::StartOnTouchBySide(UINT index) {
 	axis.z = 0.0f;
 	switch (this->objects[index].state) {
 	case 1:
-		if (!Seen(this->objects[index].drawn) || !Seen(this->objects[index].visible)) {
+		if (!Seen(this->objects[index].regionVisible) || !Seen(this->objects[index].visible)) {
 			break;
 		}
 	case 8:
@@ -912,7 +912,7 @@ void CMotionStageObjects::StartOnTouchBySide(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				if (vNorm(&hit->otherOffset) > 0.01f) {
+				if (vNorm(&hit->otherVelocity) > 0.01f) {
 					PushIdentityMatrix();
 					RotateY(this->objects[index].angles[1]);
 					TransformVertex(&axis.x, &axis.x);

@@ -7,6 +7,7 @@
 #include "../Player/CPlayer.hpp"
 #include "../Mission/CMission.hpp"
 #include "../Mission/CMissionOverlay.hpp"
+#include "../SharedTables.hpp"
 
 // The settings, drawn over the pause screen (PauseSettings.cpp)
 void PauseSettingsReset();
@@ -88,7 +89,7 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 				this->players[this->playerCount].charId = -1;
 			}
 			this->players[this->playerCount].position = player->position;
-			this->players[this->playerCount].angle = player->angleY;
+			this->players[this->playerCount].angle = player->angles[1];
 			this->playerCount++;
 		}
 	}
@@ -606,7 +607,3 @@ PauseItem g_pauseMainItems[5] = {
 	{ 3, 4, 1, 0, { 0, 0, 0, 0 } },
 	{ 4, 5, 1, 0, { 0, 0, 0, 0 } }
 };
-
-extern ePLAYERCHARID g_portraitCharIds[24];
-
-extern PauseItem g_menuItemTemplate[24];

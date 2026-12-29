@@ -32,14 +32,14 @@ CTrickCounter::CTrickCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 			this->label[i].colour = -1;
 			this->label[i].specular = 0xFFFFFF;
 		}
-		this->label[0].u = g_tricksLabelGlyph.u0;
-		this->label[0].v = g_tricksLabelGlyph.v0;
-		this->label[1].u = g_tricksLabelGlyph.u1;
-		this->label[1].v = g_tricksLabelGlyph.v0;
-		this->label[2].u = g_tricksLabelGlyph.u0;
-		this->label[2].v = g_tricksLabelGlyph.v1;
-		this->label[3].u = g_tricksLabelGlyph.u1;
-		this->label[3].v = g_tricksLabelGlyph.v1;
+		this->label[0].u = g_hudGlyphs[eHUDGLYPH_TRICKS].u0;
+		this->label[0].v = g_hudGlyphs[eHUDGLYPH_TRICKS].v0;
+		this->label[1].u = g_hudGlyphs[eHUDGLYPH_TRICKS].u1;
+		this->label[1].v = g_hudGlyphs[eHUDGLYPH_TRICKS].v0;
+		this->label[2].u = g_hudGlyphs[eHUDGLYPH_TRICKS].u0;
+		this->label[2].v = g_hudGlyphs[eHUDGLYPH_TRICKS].v1;
+		this->label[3].u = g_hudGlyphs[eHUDGLYPH_TRICKS].u1;
+		this->label[3].v = g_hudGlyphs[eHUDGLYPH_TRICKS].v1;
 	}
 }
 
@@ -134,7 +134,7 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 						this->vertices[1].colour = colour;
 						this->vertices[2].colour = colour;
 						this->vertices[3].colour = colour;
-						this->vertices[0].x = g_trickDigitPositions[i][0] - (g_labelFrameWidth + 19.0f) * (1.0f - this->slide);
+						this->vertices[0].x = g_trickDigitPositions[i][0] - (g_hudGlyphSizes[eHUDGLYPH_TRICKS][0] + 19.0f) * (1.0f - this->slide);
 						this->vertices[0].y = g_textRowPositions[this->kind][1];
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
 						this->vertices[1].y = this->vertices[0].y;
@@ -156,12 +156,12 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 					this->label[1].colour = colour;
 					this->label[2].colour = colour;
 					this->label[3].colour = colour;
-					this->label[0].x = g_lapAndPlaceGlyphs[7].u1 - (g_labelFrameWidth + 19.0f) * (1.0f - this->slide);
+					this->label[0].x = g_hudGlyphPositions[eHUDGLYPH_TRICKS][0] - (g_hudGlyphSizes[eHUDGLYPH_TRICKS][0] + 19.0f) * (1.0f - this->slide);
 					this->label[0].y = g_textRowPositions[this->kind][1];
-					this->label[1].x = g_labelFrameWidth + this->label[0].x;
+					this->label[1].x = g_hudGlyphSizes[eHUDGLYPH_TRICKS][0] + this->label[0].x;
 					this->label[1].y = this->label[0].y;
 					this->label[2].x = this->label[0].x;
-					this->label[2].y = g_labelFrameHeight + this->label[0].y;
+					this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_TRICKS][1] + this->label[0].y;
 					this->label[3].x = this->label[1].x;
 					this->label[3].y = this->label[2].y;
 					HudWriteQuad(this->quad, this->label, FALSE, HudDxAt(this->label[0].x));
@@ -183,5 +183,11 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 	}
 }
 
-extern HudGlyph g_tricksLabelGlyph;
+// 0x001022A0 is the scalar deleting destructor (slot 0), generated with the destructor.
 
+// Address: 0x001022A0
+// Status: matching
+// CTrickCounter::`scalar_deleting_destructor', generated with the vtable.
+
+// Address: 0x00220238
+float g_trickDigitPositions[4][2] = { { 51.0f, 79.0f }, { 67.0f, 79.0f }, { 83.0f, 79.0f }, { 99.0f, 79.0f } };

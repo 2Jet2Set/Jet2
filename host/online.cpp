@@ -422,8 +422,8 @@ double s_ownSkinLooked, s_ownSkinSent;
 
 // The current event as the server last sent it (netwire.h)
 // go: when play starts, on the server's clock (0: not known yet)
-struct { int phase, id, race, me; double until, heard; std::string by; std::vector<Racer> racers; int kind, mission; uint32_t stake; int bets, laps; double go; } s_event;
-int s_eventWish;                  // this player's request for event s_eventWishId: 1 in, 2 out
+struct { int phase, id, race, me; double until, heard; std::string by; std::vector<Racer> racers; int kind, mission; uint32_t stake; int bets, laps; double go; std::vector<uint8_t> handicaps; } s_event;
+int s_eventWish;                  // this player's request for event s_eventWishId (WISH_IN)
 int s_eventWishId, s_eventLap, s_eventSection;
 uint32_t s_eventTime;
 
@@ -1113,6 +1113,8 @@ void Receive(double now) {
 			for (int n = r.u8(); n > 0 && r.ok; n--) {
 				Racer one{};
 				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.section = r.u16(), one.time = r.u32();
+				// Nobody is out before play. Until then a server may still send how the last Tag ended.
+				if (kind == EVENT_TAG && phase < EVENT_PLAY) one.flags &= ~RACER_OUT, one.lap = 0, one.section = 1000;
 				if (one.slot == s_slot) me = (int)racers.size();
 				racers.push_back(one);
 			}
@@ -1120,6 +1122,8 @@ void Receive(double now) {
 			double go = r.u32() / 1000.0;
 			if (kind == EVENT_TAG && r.ok && r.left >= racers.size() * sizeof(uint16_t))
 				for (Racer & racer : racers) racer.backFrames = r.u16();
+			std::vector<uint8_t> handicaps(kind == EVENT_RACE && r.left >= racers.size() ? racers.size() : 0);
+			for (uint8_t & h : handicaps) h = std::min<uint8_t>(r.u8(), HANDICAP_COUNT - 1);
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES) || kind > EVENT_TAG || mission > 99) break;
 			// A player who is out of a Tagger's Tag goes back to the world after a moment (Mission/NetRace.cpp). The
 			// server keeps their place and bet.
@@ -1135,7 +1139,7 @@ void Receive(double now) {
 			if (phase == s_event.phase && id == s_event.id && phase != EVENT_PLAY) until = std::min(until, s_event.until);
 			if (phase != s_event.phase) Log("the event is in phase %d, this player %s", phase, me < 0 ? "not in it" : "in it");
 			if (id != s_event.id) s_eventLap = s_eventSection = 0, s_eventTime = 0;
-			s_event = { phase, id, race, me, until, now, PlainText(by, NAME_MAX) ? by : "Someone", racers, kind, mission, stake, bets, std::max(1, laps), go };
+			s_event = { phase, id, race, me, until, now, PlainText(by, NAME_MAX) ? by : "Someone", racers, kind, mission, stake, bets, std::max(1, laps), go, handicaps };
 			break;
 		}
 		case PIECEASK: SendPieces(r); break;
@@ -1436,6 +1440,8 @@ int HostNetNameDone(void) {
 
 static void TestSay(void);
 void HostNetEventJoin(void);
+void HostNetEventLate(void);
+int HostNetEventHandicap(int index, int * quarters = nullptr);
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
 // This game's player, every tick (src/JSRF/Player/NetGhost.cpp)
 void HostNetGhostSend(const GhostState * mine) {
@@ -1749,16 +1755,33 @@ int HostNetEvent(int * mission, float * left, int * racers, int * me) {
 	return PhaseNow();
 }
 
+// The seconds racer index starts late, and its prize in quarters. -1: the server has no handicaps
+int HostNetEventHandicap(int index, int * quarters) {
+	if (index < 0 || index >= (int)s_event.handicaps.size()) return quarters ? -1 : 0;
+	const Handicap & h = HANDICAPS[s_event.handicaps[index]];
+	if (quarters) *quarters = h.quarters;
+	return h.seconds * s_event.laps;
+}
+
+// The next handicap, for a player who is in a race that gathers (K, or D-pad right)
+void HostNetEventLate(void) {
+	if (s_event.phase != EVENT_GATHER || s_event.kind != EVENT_RACE || s_event.me < 0 || s_event.handicaps.empty()) return;
+	int now = s_eventWishId == s_event.id && s_eventWish >= WISH_HANDICAP ? s_eventWish - WISH_HANDICAP : s_event.handicaps[s_event.me];
+	s_eventWish = WISH_HANDICAP + (now + 1) % HANDICAP_COUNT;
+	s_eventWishId = s_event.id;
+}
+
 // This player's place in the race, from 1. Those not finished are ordered by their own states, which come far more
 // often than the server's standings.
 int HostNetEventRank(int lap, int section, float gate) {
 	if (!Connected() || s_event.me < 0) return 1;
 	int rank = 1;
+	const uint32_t time = s_eventTime ? s_eventTime + HostNetEventHandicap(s_event.me) * 1000 : 0;
 	for (size_t i = 0; i < s_event.racers.size(); i++) {
 		if ((int)i == s_event.me) continue;
 		const Racer & other = s_event.racers[i];
 		if (s_eventTime || (other.flags & RACER_DONE)) {
-			rank += (other.flags & RACER_DONE) && (!s_eventTime || other.time < s_eventTime);
+			rank += (other.flags & RACER_DONE) && (!time || other.time < time);
 			continue;
 		}
 		int theirLap = other.lap, theirSection = other.section;
@@ -1917,14 +1940,21 @@ int HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * ti
 // Joins the event or leaves it again (J, or D-pad down)
 void HostNetEventJoin(void) {
 	if (s_event.phase != EVENT_GATHER) return;
-	s_eventWish = s_event.me < 0 ? 1 : 2;
+	s_eventWish = s_event.me < 0 ? WISH_IN : WISH_OUT;
 	s_eventWishId = s_event.id;
+}
+
+// For the touch controls: 1 if there's an event to join, 2 if this player is in it and can still leave, 3 if they can
+// also start late
+int HostNetJoinable(void) {
+	if (!Connected() || PhaseNow() != EVENT_GATHER) return 0;
+	return s_event.me < 0 ? 1 : s_event.kind == EVENT_RACE && !s_event.handicaps.empty() ? 3 : 2;
 }
 
 // Leaves a running event after dying in it (Mission/NetRace.cpp)
 void HostNetEventLeave(void) {
 	if (s_event.phase < EVENT_TRAVEL || s_event.me < 0) return;
-	s_eventWish = 2;
+	s_eventWish = WISH_OUT;
 	s_eventWishId = s_event.id;
 }
 
@@ -2070,6 +2100,7 @@ int HostNetKey(unsigned message, unsigned long long key) {
 	if (message == WM_KEYDOWN) {
 		if (!s_typingOpen) {
 			if (key == 'J' && s_event.phase == EVENT_GATHER) { HostNetEventJoin(); return 1; }
+			if (key == 'K' && s_event.phase == EVENT_GATHER) { HostNetEventLate(); return 1; }
 			if (key != 'T' && key != VK_RETURN) return 0;
 			s_typingOpen = true;
 			s_typingSkip = true;

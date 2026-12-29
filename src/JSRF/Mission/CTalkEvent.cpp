@@ -194,13 +194,13 @@ CTalkEvent::~CTalkEvent() {
 // Address: 0x0006CF80
 // Takes the line data and camera animations from the loaded file
 void CTalkEvent::LoadEventFile() {
-	TalkEventFile * file = (TalkEventFile *)FileGet((eFILETYPE)8, this->eventId, 0, 0);
+	TalkEventNode * file = (TalkEventNode *)FileGet(eFILETYPE_TALKEVENT, this->eventId, 0, 0);
 	this->file = file;
-	this->count = file->lineCount[file->language];
+	this->count = file->lineCounts[file->language];
 	if (this->count != 0) {
 		this->lineStrings = (char * *)operator new(this->count * sizeof(char *));
 		for (UINT i = 0; i < this->count; i++) {
-			this->lineStrings[i] = file->lineStrings[i];
+			this->lineStrings[i] = file->texts[i];
 		}
 	}
 	if (file->lineCharacters[file->language] != NULL) {
@@ -208,7 +208,7 @@ void CTalkEvent::LoadEventFile() {
 	}
 	for (int k = 0; k < 4; k++) {
 		this->anims[k] = file->anims[k];
-		this->frameCounts[k] = (float)file->anims[k]->frameCount;
+		this->frameCounts[k] = (float)file->anims[k]->frames;
 		this->animInputs[k] = file->animInputs[k];
 	}
 	this->roll = file->roll;
@@ -219,7 +219,7 @@ void CTalkEvent::LoadEventFile() {
 // (state 0). While one talks (state 1 or 3) without a camera, counts down the parts. Returns TRUE when there are no
 // more lines.
 BOOL CTalkEvent::AdvanceLine() {
-	TalkEventFile * file = this->file;
+	TalkEventNode * file = this->file;
 	if (this->lineCharacters == NULL) {
 		return TRUE;
 	}
@@ -231,8 +231,8 @@ BOOL CTalkEvent::AdvanceLine() {
 	if (line < 0) {
 		line = 0;
 	}
-	if (line >= (int)file->lineCount[file->language]) {
-		line = file->lineCount[file->language] - 1;
+	if (line >= (int)file->lineCounts[file->language]) {
+		line = file->lineCounts[file->language] - 1;
 	}
 	int speaker = g_talkWindows[file->lineStyles[file->language][line]];
 	switch (GetWindowState(speaker)) {
@@ -280,7 +280,7 @@ BOOL CTalkEvent::AdvanceLine() {
 	case 3:
 		if (this->mode < 0) {
 			if (this->delay == 0) {
-				this->delay = this->file->lineDelays[this->file->language][this->line][this->part];
+				this->delay = this->file->pageFrames[this->file->language][this->line][this->part];
 			}
 			if (--this->delay <= 0) {
 				TurnPage(speaker);
@@ -345,7 +345,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 		}
 	}
 	CameraBlock block;
-	SampleCameraAnimSmooth(this->animInputs[k], (CameraAnim *)this->anims[k], this->frame, &block);
+	SampleCameraAnimSmooth(this->animInputs[k], this->anims[k], this->frame, &block);
 	D3DVECTOR position;
 	position.x = block.position.x + this->positionOffset.x;
 	position.y = block.position.y;
@@ -400,7 +400,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 		camera->lastCameraRoll = angle;
 	}
 	this->frame += 1.0f * s_cameraStep;
-	float last = (float)this->anims[k]->frameCount - 1.0f;
+	float last = (float)this->anims[k]->frames - 1.0f;
 	if (this->frame > last) {
 		this->frame = last;
 	}
@@ -420,7 +420,7 @@ void CTalkEvent::Exec0Default() {
 	}
 	switch (this->state) {
 	case 0:
-		if (FileCheck((eFILETYPE)8, this->eventId)) {
+		if (FileCheck(eFILETYPE_TALKEVENT, this->eventId)) {
 			this->LoadEventFile();
 			this->state++;
 		}

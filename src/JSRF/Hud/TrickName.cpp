@@ -122,5 +122,3 @@ extern char * g_invertTrickNamesGerman[3];
 extern char * g_invertTrickNamesSpanish[3];
 
 extern char ** invertTrickNames[5];
-
-extern float g_textRowPositions[15][2];

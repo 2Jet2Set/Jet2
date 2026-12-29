@@ -181,7 +181,7 @@ void CShatteringStageObjects::Exec0Default() {
 				this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 				this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 				this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-				this->objects[i].collider.parts->offset = this->objects[i].velocity;
+				this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 				this->objects[i].sphereQuery.mask2 = 1;
 				this->objects[i].sphereQuery.mask1 = 0x800;
 				this->objects[i].sphereQuery.collider = &this->objects[i].collider;
@@ -198,7 +198,7 @@ void CShatteringStageObjects::Exec0Default() {
 				this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 				this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 				this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-				this->objects[i].collider.parts->offset = this->objects[i].velocity;
+				this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 				g_collisionManager.addColliderSphereQuery(&this->objects[i].sphereQuery);
 			}
 			break;
@@ -248,7 +248,7 @@ void CShatteringStageObjects::Exec1Default() {
 				ColliderResult * hit = this->objects[i].sphereQuery.results;
 				while (hit != NULL) {
 					if (hit->otherType == 0 || hit->otherType == 1) {
-						float n = vNorm(&hit->otherOffset);
+						float n = vNorm(&hit->otherVelocity);
 						if (n > 0.1f) {
 							if (*(int *)&hit->normal.x != 0xFFC00000) {
 								this->objects[i].velocity.x = n * hit->normal.x * -2.0f;
@@ -336,7 +336,7 @@ void CShatteringStageObjects::DrawListDefault(unsigned phase) {
 				RotateCoord(this->objects[i].angles, 0);
 				ScaleCoord(this->objects[i].scale);
 				StoreMatrix(this->objects[i].matrix);
-				this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+				this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 				if (this->objects[i].visibility != 2 && this->objects[i].visibility != 3) {
 					this->objects[i].inView = 1;
 				}
@@ -348,7 +348,7 @@ void CShatteringStageObjects::DrawListDefault(unsigned phase) {
 				TranslateCoord(&this->objects[i].position.x);
 				RotateCoord(this->objects[i].angles, 0);
 				ScaleCoord(this->objects[i].scale);
-				this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+				this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 				if (this->objects[i].visibility != 2 && this->objects[i].visibility != 3) {
 					this->objects[i].inView = 1;
 					if (this->objects[i].model != NULL) {

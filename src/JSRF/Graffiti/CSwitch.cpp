@@ -55,25 +55,25 @@ CSwitch::CSwitch(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, SwitchRecord
 	this->position = record->position;
 	this->angles = record->angles;
 	this->flags = 0;
-	SwitchFile * file = (SwitchFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SWITCH, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SWITCH, 0, 0);
 	switch (record->kind) {
 	case 0:
 		this->model = file->models[0];
-		this->painted = (EnemyModel *)file->models[1];
-		this->animation = file->animation->entries[0];
-		this->animation2 = file->animation->entries[2];
+		this->painted = (CLayeredModel *)file->models[1];
+		this->animation = file->animations[0];
+		this->animation2 = file->animations[2];
 		break;
 	case 1:
 		this->model = file->models[2];
-		this->painted = (EnemyModel *)file->models[3];
-		this->animation = file->animation->entries[0];
-		this->animation2 = file->animation->entries[2];
+		this->painted = (CLayeredModel *)file->models[3];
+		this->animation = file->animations[0];
+		this->animation2 = file->animations[2];
 		break;
 	case 2:
 		this->model = file->models[4];
-		this->painted = (EnemyModel *)file->models[5];
-		this->animation = file->animation->entries[2];
-		this->animation2 = file->animation->entries[1];
+		this->painted = (CLayeredModel *)file->models[5];
+		this->animation = file->animations[2];
+		this->animation2 = file->animations[1];
 		this->id = index;
 		break;
 	}
@@ -146,7 +146,7 @@ void CSwitch::Exec1Default() {
 		return;
 	}
 	if (!(this->flags & 0x2000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->flags |= 0x2000;
 			this->RemoveFromOwner();
 			this->animation = this->animation2;
@@ -171,9 +171,9 @@ void CSwitch::DrawListDefault(unsigned phase) {
 	if (phase == 8) {
 		RotateCoord(&this->angles.x, 0);
 		if (this->flags & 0x2000) {
-			EnemyModel * lit = this->painted;
-			lit->tagFraction = this->tagFraction;
-			lit->tagOffset = this->tagOffset;
+			CLayeredModel * lit = this->painted;
+			lit->layerAlpha[0] = this->tagFraction;
+			lit->layerV[0] = this->tagOffset;
 			lit->stage1VOffset = this->light;
 			lit->Draw(this->animation, this->frame);
 		} else {
@@ -194,9 +194,9 @@ void CSwitch::DrawListFreezeCam(unsigned phase) {
 	if (phase == 8) {
 		RotateCoord(&this->angles.x, 0);
 		if (this->flags & 0x2000) {
-			EnemyModel * lit = this->painted;
-			lit->tagFraction = this->tagFraction;
-			lit->tagOffset = this->tagOffset;
+			CLayeredModel * lit = this->painted;
+			lit->layerAlpha[0] = this->tagFraction;
+			lit->layerV[0] = this->tagOffset;
 			lit->stage1VOffset = this->light;
 			lit->Draw(this->animation, this->frame);
 		} else {

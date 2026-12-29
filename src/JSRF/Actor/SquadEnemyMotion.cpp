@@ -49,19 +49,19 @@ void CSquadEnemy::UpdateCollisionQueries() {
 		}
 		if (this->flags & 0x2000000) {
 			D3DVECTOR points[2];
-			D3DVECTOR * source = &this->foot0;
+			D3DVECTOR * source = &this->feet[0];
 			points[1] = *source;
 			points[0] = *source;
 			points[0].y += 3.0f;
 			g_collisionManager.PointsBounds(&this->queries[3].bounds, points, 2);
 			g_collisionManager.addQuery(&this->queries[3], this->m_ActID);
-			source = &this->foot1;
+			source = &this->feet[1];
 			points[1] = *source;
 			points[0] = *source;
 			points[0].y += 3.0f;
 			g_collisionManager.PointsBounds(&this->queries[4].bounds, points, 2);
 			g_collisionManager.addQuery(&this->queries[4], this->m_ActID);
-			source = &this->foot2;
+			source = &this->feet[2];
 			points[1] = *source;
 			points[0] = *source;
 			points[0].y += 3.0f;
@@ -478,7 +478,7 @@ void CSquadEnemy::PlaceFeet() {
 	this->flags |= 0x80;
 	for (int i = 0; i < 3; i++) {
 		CollisionQuery * query = &this->queries[3 + i];
-		D3DVECTOR * source = &(&this->foot0)[i];
+		D3DVECTOR * source = &this->feet[i];
 		if (query->results.stageResultCnt > 0 || query->results.objectResultCnt > 0) {
 			to = *source;
 			from = *source;
@@ -644,7 +644,7 @@ void CSquadEnemy::UpdateAnimation() {
 // Address: 0x000CAD70
 void CSquadEnemy::PlayStand() {
 	Motion * limit;
-	if (!(this->flags & 0x8000000) || (limit = this->file->entries[9]) == NULL) {
+	if (!(this->flags & 0x8000000) || (limit = this->animations[9]) == NULL) {
 		this->overlay = NULL;
 	} else {
 		this->overlay = limit;
@@ -652,10 +652,10 @@ void CSquadEnemy::PlayStand() {
 	}
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
-		if (this->file->entries[17] == (Motion *)-1) {
-			this->animation = this->file->entries[15];
+		if (this->animations[17] == (Motion *)-1) {
+			this->animation = this->animations[15];
 		} else {
-			this->animation = this->file->entries[17];
+			this->animation = this->animations[17];
 		}
 		this->blendWeight = this->blendLeft = 0.8f;
 		this->frame = 0.0f;
@@ -683,7 +683,7 @@ void CSquadEnemy::PlayStand() {
 void CSquadEnemy::PlayWalk() {
 	float moved;
 	Motion * limit;
-	if (!(this->flags & 0x8000000) || (limit = this->file->entries[9]) == NULL) {
+	if (!(this->flags & 0x8000000) || (limit = this->animations[9]) == NULL) {
 		this->overlay = NULL;
 	} else {
 		this->overlay = limit;
@@ -691,7 +691,7 @@ void CSquadEnemy::PlayWalk() {
 	}
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
-		this->animation = this->file->entries[39];
+		this->animation = this->animations[39];
 		AdvanceMotionFrame(this->animation, &this->secondFrame, 0.5f * g_step, FALSE);
 		this->blendWeight = this->blendLeft = 0.8f;
 		this->blendFrame = 0.0f;
@@ -718,8 +718,8 @@ void CSquadEnemy::PlayWalk() {
 		this->walkBlend = 0.0f;
 		AdvanceMotionFrame(this->animation, &this->secondFrame, 0.35f * g_step, FALSE);
 	} else {
-		this->animation = this->file->entries[39];
-		this->blendAnimation = this->file->entries[14];
+		this->animation = this->animations[39];
+		this->blendAnimation = this->animations[14];
 		this->blendFrame = this->frame = this->secondFrame;
 		moved = moved * 1.44f;
 		if (moved > 1.0f) {
@@ -742,7 +742,7 @@ void CSquadEnemy::PlayWalk() {
 void CSquadEnemy::PlayDive() {
 	float ratio = (float)this->animation->frames / (float)this->walker->params->hopFrames;
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[18];
+		this->animation = this->animations[18];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -753,7 +753,7 @@ void CSquadEnemy::PlayDive() {
 // Address: 0x000CB1A0
 void CSquadEnemy::PlayDiveLanding() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[19];
+		this->animation = this->animations[19];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -766,7 +766,7 @@ void CSquadEnemy::PlayDiveLanding() {
 // Address: 0x000CB200
 void CSquadEnemy::PlayLieAfterDive() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[21];
+		this->animation = this->animations[21];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -777,7 +777,7 @@ void CSquadEnemy::PlayLieAfterDive() {
 // Address: 0x000CB250
 void CSquadEnemy::PlayGetUpAfterDive() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[20];
+		this->animation = this->animations[20];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -788,7 +788,7 @@ void CSquadEnemy::PlayGetUpAfterDive() {
 // Address: 0x000CB2A0
 void CSquadEnemy::PlayIdle() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[15];
+		this->animation = this->animations[15];
 		this->frame = 0.0f;
 		this->overlayFrame = 0.0f;
 		this->animationPhase = 1;
@@ -797,7 +797,7 @@ void CSquadEnemy::PlayIdle() {
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (this->overlay == NULL) {
 		if (g_frame && g_missionPlayer->random->get() < 0.01f) {
-			this->overlay = this->file->entries[16];
+			this->overlay = this->animations[16];
 		}
 	} else if (AdvanceMotionFrame(this->overlay, &this->overlayFrame, 0.5f * g_step, TRUE)) {
 		this->overlay = NULL;
@@ -808,7 +808,7 @@ void CSquadEnemy::PlayIdle() {
 // Address: 0x000CB360
 void CSquadEnemy::PlayNotice() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[2];
+		this->animation = this->animations[2];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -819,7 +819,7 @@ void CSquadEnemy::PlayNotice() {
 // Address: 0x000CB3B0
 void CSquadEnemy::PlayFlyForwardSoft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[27];
+		this->animation = this->animations[27];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -832,7 +832,7 @@ void CSquadEnemy::PlayFlyForwardSoft() {
 // Address: 0x000CB410
 void CSquadEnemy::PlayFlyForwardHard() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[28];
+		this->animation = this->animations[28];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -845,7 +845,7 @@ void CSquadEnemy::PlayFlyForwardHard() {
 // Address: 0x000CB470
 void CSquadEnemy::PlayLandForward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[29];
+		this->animation = this->animations[29];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -858,7 +858,7 @@ void CSquadEnemy::PlayLandForward() {
 // Address: 0x000CB4D0
 void CSquadEnemy::PlayGetUpForward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[7];
+		this->animation = this->animations[7];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -871,7 +871,7 @@ void CSquadEnemy::PlayGetUpForward() {
 // Address: 0x000CB530
 void CSquadEnemy::PlayFlyBackwardSoft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[22];
+		this->animation = this->animations[22];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -884,7 +884,7 @@ void CSquadEnemy::PlayFlyBackwardSoft() {
 // Address: 0x000CB590
 void CSquadEnemy::PlayFlyBackwardHard() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[23];
+		this->animation = this->animations[23];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -897,7 +897,7 @@ void CSquadEnemy::PlayFlyBackwardHard() {
 // Address: 0x000CB5F0
 void CSquadEnemy::PlayLandBackward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[24];
+		this->animation = this->animations[24];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -910,7 +910,7 @@ void CSquadEnemy::PlayLandBackward() {
 // Address: 0x000CB650
 void CSquadEnemy::PlayGetUpBackward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[6];
+		this->animation = this->animations[6];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -923,7 +923,7 @@ void CSquadEnemy::PlayGetUpBackward() {
 // Address: 0x000CB6B0
 void CSquadEnemy::PlayFlyRight() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[33];
+		this->animation = this->animations[33];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -936,7 +936,7 @@ void CSquadEnemy::PlayFlyRight() {
 // Address: 0x000CB720
 void CSquadEnemy::PlayLandRight() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[34];
+		this->animation = this->animations[34];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -949,7 +949,7 @@ void CSquadEnemy::PlayLandRight() {
 // Address: 0x000CB790
 void CSquadEnemy::PlayFlyLeft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[35];
+		this->animation = this->animations[35];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -962,7 +962,7 @@ void CSquadEnemy::PlayFlyLeft() {
 // Address: 0x000CB800
 void CSquadEnemy::PlayLandLeft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[36];
+		this->animation = this->animations[36];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -976,9 +976,9 @@ void CSquadEnemy::PlayLandLeft() {
 void CSquadEnemy::PlayGrab() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
-			this->animation = this->file->entries[38];
+			this->animation = this->animations[38];
 		} else {
-			this->animation = this->file->entries[37];
+			this->animation = this->animations[37];
 		}
 		this->frame = 0.0f;
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
@@ -999,9 +999,9 @@ void CSquadEnemy::PlayGrab() {
 void CSquadEnemy::PlayHold() {
 	if (this->animationPhase == 0) {
 		if (this->slot != 1) {
-			this->animation = this->file->entries[38];
+			this->animation = this->animations[38];
 		} else {
-			this->animation = this->file->entries[37];
+			this->animation = this->animations[37];
 		}
 		this->frame = 0.0f;
 		this->animationPhase = 1;
@@ -1013,7 +1013,7 @@ void CSquadEnemy::PlayHold() {
 // Address: 0x000CB9C0
 void CSquadEnemy::PlayDropForward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[29];
+		this->animation = this->animations[29];
 		this->frame = 11.0f;
 		this->usePose2 = 0;
 		this->animationPhase = 1;
@@ -1027,7 +1027,7 @@ void CSquadEnemy::PlayDropForward() {
 // Address: 0x000CBA30
 void CSquadEnemy::PlayDropBackward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[22];
+		this->animation = this->animations[22];
 		this->frame = 0.0f;
 		this->usePose2 = 0;
 		this->animationPhase = 1;
@@ -1042,10 +1042,10 @@ void CSquadEnemy::PlayDropBackward() {
 void CSquadEnemy::PlayTagged() {
 	if (this->animationPhase == 0) {
 		UINT i = 0;
-		Motion ** entry = this->file->entries;
+		Motion ** entry = this->animations;
 		do {
 			if (this->animation == *entry) {
-				this->animation = this->file->entries[g_squadEnemyTaggedAnimations[i]];
+				this->animation = this->animations[g_squadEnemyTaggedAnimations[i]];
 				break;
 			}
 			i++;
@@ -1072,7 +1072,7 @@ void CSquadEnemy::HoldLastFrame() {
 // Address: 0x000CBB70
 void CSquadEnemy::PlayFallForward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[12];
+		this->animation = this->animations[12];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -1086,7 +1086,7 @@ void CSquadEnemy::PlayFallForward() {
 // Address: 0x000CBBD0
 void CSquadEnemy::PlayFallForwardLanding() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[13];
+		this->animation = this->animations[13];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -1097,7 +1097,7 @@ void CSquadEnemy::PlayFallForwardLanding() {
 // Address: 0x000CBC20
 void CSquadEnemy::PlayFallBackward() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[10];
+		this->animation = this->animations[10];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;
@@ -1111,7 +1111,7 @@ void CSquadEnemy::PlayFallBackward() {
 // Address: 0x000CBC80
 void CSquadEnemy::PlayFallBackwardLanding() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[11];
+		this->animation = this->animations[11];
 		this->frame = 0.0f;
 		this->animationPhase = 1;
 		return;

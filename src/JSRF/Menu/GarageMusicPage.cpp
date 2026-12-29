@@ -231,7 +231,3 @@ void CGarageMusicPage::StartSongChange() {
 BOOL CGarageMusicPage::IsMovable() {
 	return this->movable;
 }
-
-extern char * g_songTitles[30];
-
-extern char * g_songCredits[30];

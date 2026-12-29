@@ -176,7 +176,7 @@ void CTumblingStageObjects::Exec0Default() {
 				this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 				this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 				this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-				this->objects[i].collider.parts->offset = this->objects[i].velocity;
+				this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 				this->objects[i].sphereQuery.mask2 = 1;
 				this->objects[i].sphereQuery.mask1 = 0x800;
 				this->objects[i].sphereQuery.collider = &this->objects[i].collider;
@@ -276,7 +276,7 @@ void CTumblingStageObjects::Exec0Default() {
 			this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 			this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 			this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-			this->objects[i].collider.parts->offset = this->objects[i].velocity;
+			this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 			g_collisionManager.addColliderSphereQuery(&this->objects[i].sphereQuery);
 			g_collisionManager.addQuery(&this->objects[i].query, -1);
 			break;
@@ -301,7 +301,7 @@ void CTumblingStageObjects::Exec0Default() {
 			this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 			this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 			this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-			this->objects[i].collider.parts->offset = this->objects[i].velocity;
+			this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 			g_collisionManager.addColliderSphereQuery(&this->objects[i].sphereQuery);
 			g_collisionManager.addQuery(&this->objects[i].query, -1);
 			break;
@@ -338,7 +338,7 @@ void CTumblingStageObjects::Exec1Default() {
 				ColliderResult * hit = g_frame ? (ColliderResult *)this->objects[i].sphereQuery.results : NULL;
 				while (hit != NULL) {
 					if (hit->otherType == 0 || hit->otherType == 1) {
-						float n = vNorm(&hit->otherOffset);
+						float n = vNorm(&hit->otherVelocity);
 						if (n > 0.01f) {
 							if (*(int *)&hit->normalX != 0xFFC00000) {
 								this->objects[i].velocity.x = n * hit->normalX * -2.0f;
@@ -443,7 +443,7 @@ void CTumblingStageObjects::Exec1Default() {
 					ColliderResult * hit = this->objects[i].sphereQuery.results;
 					while (hit != NULL) {
 						if (hit->otherType == 0 || hit->otherType == 1) {
-							float n = vNorm(&hit->otherOffset);
+							float n = vNorm(&hit->otherVelocity);
 							if (n > 0.01f) {
 								if (*(int *)&hit->normalX != 0xFFC00000) {
 									this->objects[i].velocity.x = n * hit->normalX * -2.0f;
@@ -552,7 +552,7 @@ void CTumblingStageObjects::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
 					StoreMatrix(this->objects[i].matrix);
-					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x10000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn = 1;
@@ -580,7 +580,7 @@ void CTumblingStageObjects::DrawListDefault(unsigned phase) {
 					}
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x10000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn = 1;

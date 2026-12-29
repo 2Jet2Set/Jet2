@@ -31,6 +31,10 @@ typedef __int64 LONGLONG, INT64, LONG_PTR, INT_PTR;
 typedef unsigned __int64 ULONGLONG, UINT64, ULONG_PTR, DWORD_PTR, UINT_PTR, SIZE_T;
 typedef void * PVOID, * LPVOID, * HANDLE;
 typedef struct HWND__ * HWND;
+typedef void * HINSTANCE;
+#define MAX_PATH 260
+#define FIELD_OFFSET(type, field) ((LONG)offsetof(type, field))
+#define MAKEFOURCC(a, b, c, d) ((DWORD)(BYTE)(a) | ((DWORD)(BYTE)(b) << 8) | ((DWORD)(BYTE)(c) << 16) | ((DWORD)(BYTE)(d) << 24))
 typedef const void * LPCVOID;
 typedef char * LPSTR;
 typedef const char * LPCSTR;

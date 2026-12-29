@@ -3,6 +3,7 @@ beside it, type 1 is thrown from the camera target, falls, turns and fades out. 
 
 #include "CFlyingModel.hpp"
 #include "../Files/Files.hpp"
+#include "../Files/MotionFile.hpp"
 #include "../Player/CPlayer.hpp"
 #include "../Event/PlayerCamera.hpp"
 #include "../Core/TickRate.hpp"
@@ -385,7 +386,7 @@ void CFlyingModel::DrawLaunch(unsigned phase) {
 			RotateCoord(this->rotation, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			if ((UINT)TestModelVisible(this->model, &this->depth) <= 1) {
+			if ((UINT)GetModelVisibility(this->model, &this->depth) <= 1) {
 				this->inView |= 1;
 			}
 			PopMatrix();

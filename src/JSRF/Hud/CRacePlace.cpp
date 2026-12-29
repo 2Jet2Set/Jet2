@@ -48,12 +48,12 @@ CRacePlace::CRacePlace(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_labelOffsets[Plate(this->place)][0];
-		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_labelOffsets[Plate(this->place)][1];
-		this->vertices[1][1].x = g_labelSizes[Plate(this->place)][0] + this->vertices[1][0].x;
+		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
+		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
+		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][0] + this->vertices[1][0].x;
 		this->vertices[1][1].y = this->vertices[1][0].y;
 		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_labelSizes[Plate(this->place)][1] + this->vertices[1][0].y;
+		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][1] + this->vertices[1][0].y;
 		this->vertices[1][3].x = this->vertices[1][1].x;
 		this->vertices[1][3].y = this->vertices[1][2].y;
 	}
@@ -87,12 +87,12 @@ void CRacePlace::Exec0Default() {
 		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_labelOffsets[Plate(this->place)][0];
-		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_labelOffsets[Plate(this->place)][1];
-		this->vertices[1][1].x = g_labelSizes[Plate(this->place)][0] + this->vertices[1][0].x;
+		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
+		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
+		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][0] + this->vertices[1][0].x;
 		this->vertices[1][1].y = this->vertices[1][0].y;
 		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_labelSizes[Plate(this->place)][1] + this->vertices[1][0].y;
+		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][1] + this->vertices[1][0].y;
 		this->vertices[1][3].x = this->vertices[1][1].x;
 		this->phase = 2;
 		this->vertices[1][3].y = this->vertices[1][2].y;
@@ -147,14 +147,14 @@ void CRacePlace::DrawListDefault(unsigned phase) {
 					this->vertices[1][1].colour = colour;
 					this->vertices[1][2].colour = colour;
 					this->vertices[1][3].colour = colour;
-					this->vertices[1][0].u = g_lapAndPlaceGlyphs[Plate(this->place)].u0;
-					this->vertices[1][0].v = g_lapAndPlaceGlyphs[Plate(this->place)].v0;
-					this->vertices[1][1].u = g_lapAndPlaceGlyphs[Plate(this->place)].u1;
-					this->vertices[1][1].v = g_lapAndPlaceGlyphs[Plate(this->place)].v0;
-					this->vertices[1][2].u = g_lapAndPlaceGlyphs[Plate(this->place)].u0;
-					this->vertices[1][2].v = g_lapAndPlaceGlyphs[Plate(this->place)].v1;
-					this->vertices[1][3].u = g_lapAndPlaceGlyphs[Plate(this->place)].u1;
-					this->vertices[1][3].v = g_lapAndPlaceGlyphs[Plate(this->place)].v1;
+					this->vertices[1][0].u = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].u0;
+					this->vertices[1][0].v = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].v0;
+					this->vertices[1][1].u = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].u1;
+					this->vertices[1][1].v = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].v0;
+					this->vertices[1][2].u = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].u0;
+					this->vertices[1][2].v = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].v1;
+					this->vertices[1][3].u = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].u1;
+					this->vertices[1][3].v = g_hudGlyphs[eHUDGLYPH_LAP + Plate(this->place)].v1;
 					HudWriteQuad(this->quad, this->vertices[1], FALSE, HudDx(1));
 					if (Place(this->place) >= 10) {
 						MenuVertex tens[4];
@@ -193,5 +193,3 @@ float g_placeDigitY = 152.0f;
 
 // Address: 0x00220260
 float g_placeLayoutOffsets[20][3] = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 221.0f, 0.0f }, { 0.0f, 221.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -120.0f, 254.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -280.0f, 254.0f, 0.0f }, { 0.0f, 254.0f, 0.0f } };
-
-extern HudGlyph g_hudLargeDigitGlyphs[11];

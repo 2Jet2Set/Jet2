@@ -30,22 +30,22 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 			this->vertices[i].colour = -1;
 			this->vertices[i].specular = 0xFFFFFF;
 		}
-		this->label[0].x = g_lapAndPlaceGlyphs[7].u0;
-		this->label[0].y = g_lapAndPlaceGlyphs[7].v0;
-		this->label[1].x = g_labelOffsets[7][0] + this->label[0].x;
+		this->label[0].x = g_hudGlyphPositions[eHUDGLYPH_SCORE][0];
+		this->label[0].y = g_hudGlyphPositions[eHUDGLYPH_SCORE][1];
+		this->label[1].x = g_hudGlyphSizes[eHUDGLYPH_SCORE][0] + this->label[0].x;
 		this->label[1].y = this->label[0].y;
 		this->label[2].x = this->label[0].x;
-		this->label[2].y = g_labelOffsets[7][1] + this->label[0].y;
+		this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_SCORE][1] + this->label[0].y;
 		this->label[3].x = this->label[1].x;
 		this->label[3].y = this->label[2].y;
-		this->label[0].u = g_hudLargeDigitGlyphs[10].u0;
-		this->label[0].v = g_hudLargeDigitGlyphs[10].v0;
-		this->label[1].u = g_hudLargeDigitGlyphs[10].u1;
-		this->label[1].v = g_hudLargeDigitGlyphs[10].v0;
-		this->label[2].u = g_hudLargeDigitGlyphs[10].u0;
-		this->label[2].v = g_hudLargeDigitGlyphs[10].v1;
-		this->label[3].u = g_hudLargeDigitGlyphs[10].u1;
-		this->label[3].v = g_hudLargeDigitGlyphs[10].v1;
+		this->label[0].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
+		this->label[0].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
+		this->label[1].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
+		this->label[1].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
+		this->label[2].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
+		this->label[2].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
+		this->label[3].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
+		this->label[3].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
 	}
 }
 
@@ -115,7 +115,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 			// clips the rolling digits at the top and bottom, wherever the score is moved to
 			D3DRECT rows = g_playerViewports[owner->GetViewportIndex()];
 			if (HudDx(-1) != 0.0f) rows.x1 = 0, rows.x2 = 640;
-			rows.y1 += (int)HudDy(-1), rows.y2 += (int)HudDy(-1);
+			rows.y1 += (int)(HudDy(-1) + HudUnderTouch()), rows.y2 += (int)(HudDy(-1) + HudUnderTouch());
 			owner->SetCameraViewport(&rows);
 		}
 		if (owner->partFlags & 0x40000000) {
@@ -151,7 +151,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1), HudUnderTouch());
 					} else {
 						this->vertices[0].x = g_digitPositions[i][0];
 						this->vertices[0].y = g_digitPositions[i][1] - this->slide;
@@ -169,7 +169,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1), HudUnderTouch());
 						this->vertices[0].x = g_digitPositions[i][0];
 						this->vertices[0].y = (g_digitPositions[i][1] + 19.0f) - this->slide;
 						this->vertices[1].x = this->vertices[0].x + 16.0f;
@@ -186,10 +186,10 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudDigitGlyphs[this->next[i]].v1;
 						this->vertices[3].u = g_hudDigitGlyphs[this->next[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->next[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1), HudUnderTouch());
 					}
 				}
-				HudWriteQuad(this->quad, this->label, FALSE, HudDx(-1));
+				HudWriteQuad(this->quad, this->label, FALSE, HudDx(-1), HudUnderTouch());
 				this->saved = this->quad->EndBatch();
 				this->quad->SetDepth(1.4f, 0.0f);
 				this->quad->DrawQuads(this->saved);
@@ -225,4 +225,3 @@ D3DRECT g_playerViewports[11] = {
 	{ 0x13, 0x20, 0xb2, 0x33 },
 	{ 0x13, 0x20, 0xb2, 0x33 }
 };
-

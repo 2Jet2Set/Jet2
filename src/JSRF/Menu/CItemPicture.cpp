@@ -179,7 +179,7 @@ void CItemPicture::DrawListDefault(unsigned phase) {
 			g_lightStack.SetPart(&light);
 			g_lightStack.ApplyPartLights(FALSE);
 			if (this->scale > 1.0f) {
-				TranslateCoord(&g_textRowPositions[15][0] + (this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4) * 3);
+				TranslateCoord(g_itemPictureOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4]);
 			}
 			if (this->current >= 0 || this->state == 8) {
 				if (this->models[11] != NULL) {
@@ -308,3 +308,14 @@ void CItemPicture::FollowHeldItem() {
 		this->previous = entry;
 	}
 }
+
+// 0x0010A0C0 is the scalar deleting destructor (slot 0), generated here.
+
+// Address: 0x00220B90
+float g_itemPictureOffsets[20][3] = {
+	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 20.0f, 0.0f }, { -8.0f, 20.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ 0.0f, -2.0f, 0.0f }, { -2.0f, -2.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ 0.0f, -2.0f, 0.0f }, { -2.0f, -2.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { -2.0f, 1.0f, 0.0f }
+};

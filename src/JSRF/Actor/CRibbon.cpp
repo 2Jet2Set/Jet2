@@ -11,29 +11,12 @@ static ColliderSpherePart g_ribbonBodyPart = { { 0.0f, 2.0f, 0.0f, 2.0f }, { 0.0
 // Address: 0x0021B23C
 static ColliderSphere g_ribbonBody = { &g_ribbonBodyPart, 1, { 0.0f, 2.0f, 0.0f, 2.0f } };
 
-// The parts of FileGet(eFILETYPE_ENEMY, 0xD, 0, 0) the ribbon uses
-struct RibbonFile {
-	CModel * *   models;       // 0x00
-	UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;
-	AnimationTable * animation;    // 0x18
-};
-// Must match PeopleRecord of FileManager (getEnemy) member for member
-#include <stddef.h>
-#include "../Files/FileManager.hpp"
-static_assert(offsetof(RibbonFile, models) == offsetof(PeopleRecord, models), "RibbonFile::models");
-static_assert(offsetof(RibbonFile, modelCount) == offsetof(PeopleRecord, modelCount), "RibbonFile::modelCount");
-static_assert(offsetof(RibbonFile, partTextures) == offsetof(PeopleRecord, partTextures), "RibbonFile::partTextures");
-static_assert(offsetof(RibbonFile, partTexturesCount) == offsetof(PeopleRecord, partTexturesCount), "RibbonFile::partTexturesCount");
-static_assert(offsetof(RibbonFile, textureKeys) == offsetof(PeopleRecord, textureKeys), "RibbonFile::textureKeys");
-static_assert(offsetof(RibbonFile, textureCount) == offsetof(PeopleRecord, textureCount), "RibbonFile::textureCount");
-static_assert(offsetof(RibbonFile, animation) == offsetof(PeopleRecord, animations), "RibbonFile::animation");
-
 // Address: 0x000F37B0
 CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * firstPoint)
 	: CActBase(lpParent, ActID, Flags) {
-	RibbonFile * file = (RibbonFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	this->model = file->models[2];
-	this->animation = file->animation->entries[0x12];
+	this->animation = file->animations[0x12];
 	this->frame = 0.0f;
 	if (firstPoint != NULL) {
 		this->points[0] = *firstPoint;
@@ -42,7 +25,7 @@ CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * 
 		this->count = 0;
 	}
 	this->flags = 0;
-	this->scale = 1.0f;
+	this->alpha = 1.0f;
 	for (int i = 0; i < 75; i++) {
 		this->bodies[i].collider = g_collisionManager.createColliderSphere(&g_ribbonBody);
 		this->bodies[i].mask1 = 0x200;
@@ -67,16 +50,16 @@ void CRibbon::Exec0Default() {
 	// ribbon fed once a frame would start to fade between two points.
 	UINT flags = this->flags;
 	if (flags & 2) {
-		this->scale = this->scale - 0.008333334f * g_step;
-		if (this->scale < 0.0f) {
-			this->scale = 0.0f;
+		this->alpha = this->alpha - 0.008333334f * g_step;
+		if (this->alpha < 0.0f) {
+			this->alpha = 0.0f;
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
 	} else if ((flags & 1) && g_frame) {
 		this->flags = flags | 2;
 	}
-	if (this->scale > 0.5f) {
+	if (this->alpha > 0.5f) {
 		UINT j = 0;
 		for (UINT i = 0; i < this->count; i += 2) {
 			*(D3DVECTOR *)&this->bodies[j].collider->parts->sphere = this->points[i];
@@ -104,7 +87,7 @@ void CRibbon::DrawListDefault(unsigned phase) {
 		}
 		case 0xD: {
 			float frame = this->frame;
-			this->model->alphaOverride = this->scale;
+			this->model->alphaOverride = this->alpha;
 			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			for (UINT i = 1; i < this->count; i++) {
 				D3DVECTOR mid = this->points[i];
@@ -142,7 +125,7 @@ void CRibbon::DrawListFreezeCam(unsigned phase) {
 		}
 		case 0xD: {
 			float frame = this->frame;
-			this->model->alphaOverride = this->scale;
+			this->model->alphaOverride = this->alpha;
 			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			for (UINT i = 1; i < this->count; i++) {
 				D3DVECTOR mid = this->points[i];

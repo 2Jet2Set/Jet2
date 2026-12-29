@@ -197,7 +197,7 @@ void TickRateTraceHits() {
 		if (q->collider->parts[0].type == 0) continue;   // skip the player's own
 		for (ColliderResult * r = q->results; r != NULL; r = r->next) {
 			if (r->otherType > 1) continue;
-			float x = r->otherOffset.x, y = r->otherOffset.y, z = r->otherOffset.z;
+			float x = r->otherVelocity.x, y = r->otherVelocity.y, z = r->otherVelocity.z;
 			HostLog("hit: type %u at %.1f %.1f %.1f strength %.4f", q->collider->parts[0].type,
 			        q->collider->parts[0].sphere.x, q->collider->parts[0].sphere.y, q->collider->parts[0].sphere.z,
 			        (float)sqrt(x * x + y * y + z * z));

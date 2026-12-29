@@ -121,9 +121,7 @@ CCharacterSelectOverlay::CCharacterSelectOverlay(CActBase * lpParent, eACTID Act
 	this->state = 0;
 	this->unused_0x48 = 0;
 	g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 0);
-	this->position.x = g_spriteOrigin.x;
-	this->position.y = g_spriteOrigin.y;
-	this->position.z = g_spriteOrigin.z;
+	this->position = g_spriteOrigins[1][0];
 	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
 	extern BOOL NetCharacterMine(int character);
 	extern int NetCharacterStart(void);

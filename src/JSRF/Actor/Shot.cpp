@@ -4,7 +4,7 @@ a contact or when their time is up. */
 #include <string.h>
 #include "Shot.hpp"
 #include "../Files/Files.hpp"
-#include "../Files/FileManager.hpp" // PeopleRecord
+#include "../Files/FileManager.hpp" // EnemyFile
 #include "../Core/TickRate.hpp"
 
 void MakeExplosion(CActBase * parent, D3DVECTOR * position, UINT kind);
@@ -107,9 +107,9 @@ void CShot::Exec0Default() {
 		cylinder->radius = vNorm(&points[1]) + cylinder->parts->radius;
 		vAdd(&points[0], &points[1]);
 		cylinder = this->cylinder;
-		vDiff(&cylinder->parts->offset, &points[0], &cylinder->centre);
+		vDiff(&cylinder->parts->velocity, &points[0], &cylinder->centre);
 		// per-frame move, which is what the objects it hits expect
-		vProd(&cylinder->parts->offset, &cylinder->parts->offset, 1.0f / g_step);
+		vProd(&cylinder->parts->velocity, &cylinder->parts->velocity, 1.0f / g_step);
 		this->cylinder->centre = points[0];
 		this->cylinder->parts->from = this->destination;
 		this->cylinder->parts->to = this->position;
@@ -167,7 +167,7 @@ void CShot::DrawListDefault(unsigned phase) {
 // Model 3 of enemy file 0x12, effect 0x1D
 CRifleShot::CRifleShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CShot(lpParent, ActID, Flags, position, direction) {
-	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[3];
+	this->model = ((EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[3];
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x1D, position, direction);
@@ -187,7 +187,7 @@ inline void CRifleShot::DrawModel() {
 // Model 1 of enemy file 0x12, effect 0x2D
 CHeliShot::CHeliShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CShot(lpParent, ActID, Flags, position, direction) {
-	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[1];
+	this->model = ((EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[1];
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x2D, position, direction);
@@ -210,7 +210,7 @@ inline void CHeliShot::OnHit() {
 // Model 2 of enemy file 0x12, 300 frames, a thicker collider, effect 0x2A
 CTankShell::CTankShell(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CShot(lpParent, ActID, Flags, position, direction) {
-	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[2];
+	this->model = ((EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[2];
 	this->framesLeft = 300;
 	this->cylinder->parts->radius = 2.0f;
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -239,7 +239,7 @@ inline void CTankShell::OnHit() {
 // Model 1 of enemy file 0x12, effect 0x28 at the position and 0x29 two direction lengths behind it
 CHayashiShot::CHayashiShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CShot(lpParent, ActID, Flags, position, direction) {
-	this->model = ((PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[1];
+	this->model = ((EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0))->models[1];
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		effects->CreateEffect(0x28, position, direction);

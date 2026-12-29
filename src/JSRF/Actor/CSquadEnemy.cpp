@@ -5,7 +5,7 @@
 #include "CSquadEnemy.hpp"
 #include "CRouteWalker.hpp"
 #include "../Files/Files.hpp"
-#include "../Files/FileManager.hpp" // PeopleRecord
+#include "../Files/FileManager.hpp" // EnemyFile
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -19,9 +19,9 @@ static D3DVECTOR g_footOffsets[3] = { { -3.0f, 0.0f, -8.0f }, { 3.0f, 0.0f, -8.0
 CSquadEnemy::CSquadEnemy(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x100);
-	PeopleRecord * file = (PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
 	if (file != NULL) {
-		this->shadowModel = (EnemyModel *)file->models[0];
+		this->shadowModel = file->models[0];
 	} else {
 		this->shadowModel = NULL;
 	}
@@ -90,9 +90,9 @@ void CSquadEnemy::Exec0Default() {
 			if (this->flags & 0x2000000) {
 				RotateX(this->angles.x);
 				RotateZ(this->angles.z);
-				TransformVertex(&this->foot0.x, &g_footOffsets[0].x);
-				TransformVertex(&this->foot1.x, &g_footOffsets[1].x);
-				TransformVertex(&this->foot2.x, &g_footOffsets[2].x);
+				TransformVertex(&this->feet[0].x, &g_footOffsets[0].x);
+				TransformVertex(&this->feet[1].x, &g_footOffsets[1].x);
+				TransformVertex(&this->feet[2].x, &g_footOffsets[2].x);
 			}
 			this->model->Animate(this->pose1, 0.0f);
 			this->UpdateCollisionQueries();
@@ -129,7 +129,7 @@ void CSquadEnemy::Exec1Default() {
 		this->ResolveSweptSphere();
 	}
 	if (this->owner->flags & 0x4000) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->flags = (this->flags & 0xFEDF7FFF) | 0x2000;
 			this->state = 0x1A;
 			this->animation_state = 0x18;
@@ -184,7 +184,7 @@ void CSquadEnemy::DrawListDefault(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
+			this->walker->params->nearLimit, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
 			PopMatrix();
@@ -207,10 +207,10 @@ void CSquadEnemy::DrawListDefault(unsigned phase) {
 		}
 		this->model->alphaOverride = this->blink * this->model->alphaOverride;
 		this->model->stage1VOffset = this->light;
-		EnemyModel * model = this->model;
+		CLayeredModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			model->tagFraction = this->tagFraction;
-			model->tagOffset = this->tagOffset;
+			model->layerAlpha[0] = this->tagFraction;
+			model->layerV[0] = this->tagOffset;
 			model->Draw(this->pose1, 0.0f);
 		} else {
 			model->Draw(this->pose1, 0.0f);
@@ -243,7 +243,7 @@ void CSquadEnemy::DrawListFreezeCam(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
+			this->walker->params->nearLimit, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			PopMatrix();
 			return;
@@ -259,14 +259,14 @@ void CSquadEnemy::DrawListFreezeCam(unsigned phase) {
 		}
 		this->model->alphaOverride = this->blink * this->model->alphaOverride;
 		this->model->stage1VOffset = this->light;
-		{ extern float g_drawStep; AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }
-		EnemyModel * model = this->model;
+		{ extern float g_drawStep; AdvanceMotionFrame(this->animations[15], &this->frame, 0.5f * g_drawStep, FALSE); }
+		CLayeredModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			model->tagFraction = this->tagFraction;
-			model->tagOffset = this->tagOffset;
-			model->Draw(this->file->entries[15], this->frame);
+			model->layerAlpha[0] = this->tagFraction;
+			model->layerV[0] = this->tagOffset;
+			model->Draw(this->animations[15], this->frame);
 		} else {
-			model->Draw(this->file->entries[15], this->frame);
+			model->Draw(this->animations[15], this->frame);
 		}
 		PopMatrix();
 		if (this->shadowModel != NULL && (this->visibility == 1 || this->visibility == 2)
@@ -832,7 +832,7 @@ found:
 	vNegate(direction, &hit->normal);
 	this->direction.y = 0.0f;
 	if (this->direction.x == 0.0f && this->direction.z == 0.0f) {
-		vNegate(direction, &hit->selfOffset);
+		vNegate(direction, &hit->selfVelocity);
 	} else {
 		vNormalized(direction, direction);
 	}

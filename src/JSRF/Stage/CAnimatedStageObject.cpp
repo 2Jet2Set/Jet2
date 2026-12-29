@@ -24,7 +24,7 @@ void CAnimatedStageObject::Exec0Event() {
 // collision sphere's radius. Deletes itself without a placement or model.
 CAnimatedStageObject::CAnimatedStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
-	this->drawn = 0;
+	this->regionVisible = 0;
 	this->visible = 1;
 	this->model = NULL;
 	this->motion = NULL;
@@ -142,7 +142,7 @@ void CAnimatedStageObject::Exec0Default() {
 		this->collider.parts->sphere.x = this->sphereCenter.x;
 		this->collider.parts->sphere.y = this->sphereCenter.y;
 		this->collider.parts->sphere.z = this->sphereCenter.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		this->sphereQuery.mask2 = 3;
 		this->sphereQuery.mask1 = 0x800;
 		this->sphereQuery.collider = &this->collider;
@@ -164,7 +164,7 @@ void CAnimatedStageObject::Exec0Default() {
 			break;
 		}
 	case 1:
-		if (Seen(this->drawn)) {
+		if (Seen(this->regionVisible)) {
 			if (!(this->data.flags & 0x20000000)) {
 				g_collisionManager.SphereColliderBounds(&this->collider);
 				g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -233,11 +233,11 @@ void CAnimatedStageObject::Exec1Default() {
 	if (!(this->data.flags & 0x20000000)) {
 		switch (this->state) {
 		case 1:
-			if (Seen(this->drawn) && this->sphereQuery.results != NULL) {
+			if (Seen(this->regionVisible) && this->sphereQuery.results != NULL) {
 				ColliderResult * result = this->sphereQuery.results;
 				while (result->otherType != 0 && result->otherType != 1) {
 				}
-				if (vNorm(&result->otherOffset) > 0.01f) {
+				if (vNorm(&result->otherVelocity) > 0.01f) {
 					this->state = 3;
 					this->anim++;
 					if (this->anim >= this->data.animCount - 1) {
@@ -251,11 +251,11 @@ void CAnimatedStageObject::Exec1Default() {
 			}
 			break;
 		}
-		SeenFrameEnd(&this->drawn);
+		SeenFrameEnd(&this->regionVisible);
 		SeenFrameEnd(&this->visible);
 	} else if (g_frame) {
 		// with this flag the object stays drawn once it was drawn, also for the ticks between frames
-		this->drawn |= (this->drawn & 1) << 1;
+		this->regionVisible |= (this->regionVisible & 1) << 1;
 	}
 }
 
@@ -285,7 +285,7 @@ void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 	if (this->regionHandle == -1 || !g_stageRegions.IsVisible(this->regionHandle)) {
 		return;
 	}
-	this->drawn |= 1;
+	this->regionVisible |= 1;
 	BOOL blend = g_alphaBlendEnabled;
 	switch (phase) {
 	case 0:
@@ -363,7 +363,7 @@ void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 		RotateCoord(this->angles, 0);
 		ScaleCoord(this->scale);
 		StoreMatrix(this->matrix);
-		this->visibility = TestModelVisible(this->model, &this->depth);
+		this->visibility = GetModelVisibility(this->model, &this->depth);
 		if (this->visibility != 2 && this->visibility != 3) {
 			this->visible |= 1;
 		}

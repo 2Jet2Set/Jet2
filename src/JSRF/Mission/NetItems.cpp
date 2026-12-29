@@ -171,7 +171,7 @@ static void Admin(CMission * mission, CPlayer * me, int what, int b, const float
 	case ADMIN_MOVE:
 		if (!mine || me != (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN)) break;
 		if (b != 0) NetRaceMove(b - 1, at);   // in another stage, so go there first
-		else HostPlayerPlace(at, (int)me->angleY);
+		else HostPlayerPlace(at, me->angles[1]);
 		HostLog("items: an admin moved this player to %.0f %.0f %.0f%s", at[0], at[1], at[2], b != 0 ? " of another stage" : "");
 		break;
 	}

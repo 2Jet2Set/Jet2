@@ -6,11 +6,11 @@
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 
-// Curve points, aligned to 16 bytes because CurveBase::InitKeys refuses other tables. The jump curve and spare blend
-// curve (data_00215790.cpp) are only aligned to 4, so CreateCurves copies them here.
+// Curve points, aligned to 16 bytes because CurveBase::InitKeys refuses other tables. The curves of PlayerParams.cpp
+// are only aligned to 4, so CreateCurves copies them here.
 union __declspec(align(16)) BlendCurvePoints { float points[11][4]; };
 union __declspec(align(16)) JumpCurvePoints { float points[13][4]; };
-extern BlendCurvePoints g_blendCurvePointsAligned;
+static BlendCurvePoints s_blendCurvePointsAligned;
 static JumpCurvePoints s_jumpCurvePointsAligned;
 static BlendCurvePoints s_spareBlendCurvePointsAligned;
 
@@ -29,6 +29,7 @@ void CFallingStageObjects::DrawListEvent(unsigned phase) {
 	}
 }
 
+// Layout: stand-in (CreateCurves and ReleaseCurves are the code of PlayerParams.cpp's object; they stand here for their place in the linker's sort)
 // Address: 0x000A8740
 // Makes the player's three curves (13, 11 and 11 points)
 void CPlayer::CreateCurves() {
@@ -39,7 +40,8 @@ void CPlayer::CreateCurves() {
 	memcpy(s_spareBlendCurvePointsAligned.points, g_unusedBlendCurvePoints, sizeof(s_spareBlendCurvePointsAligned.points));
 	MakeCubicCurve(s_spareBlendCurvePointsAligned.points, 16, 11, &this->unusedBlendCurve);
 	this->blendCurveCount = 11;
-	MakeCubicCurve(g_blendCurvePointsAligned.points, 16, 11, &this->blendCurve);
+	memcpy(s_blendCurvePointsAligned.points, g_blendCurvePoints, sizeof(s_blendCurvePointsAligned.points));
+	MakeCubicCurve(s_blendCurvePointsAligned.points, 16, 11, &this->blendCurve);
 }
 
 // Address: 0x000A87A0
@@ -180,7 +182,7 @@ void CFallingStageObjects::Exec0Default() {
 				this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 				this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 				this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-				this->objects[i].collider.parts->offset = this->objects[i].velocity;
+				this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 				this->objects[i].sphereQuery.mask2 = 3;
 				this->objects[i].sphereQuery.mask1 = 0x800;
 				this->objects[i].sphereQuery.collider = &this->objects[i].collider;
@@ -267,7 +269,7 @@ void CFallingStageObjects::Exec0Default() {
 					this->objects[i].collider.parts->sphere.x = this->objects[i].previous.x;
 					this->objects[i].collider.parts->sphere.y = this->objects[i].previous.y;
 					this->objects[i].collider.parts->sphere.z = this->objects[i].previous.z;
-					this->objects[i].collider.parts->offset = this->objects[i].velocity;
+					this->objects[i].collider.parts->velocity = this->objects[i].velocity;
 					g_collisionManager.makeAABB(&this->objects[i].query.bounds, &this->objects[i].previous, 1, this->objects[i].collider.parts->sphere.w);
 					g_collisionManager.SphereColliderBounds(&this->objects[i].collider);
 					g_collisionManager.addColliderSphereQuery(&this->objects[i].sphereQuery);
@@ -315,7 +317,7 @@ void CFallingStageObjects::Exec1Default() {
 					ColliderResult * hit = this->objects[i].sphereQuery.results;
 					while (hit != NULL) {
 						if (hit->otherType == 0 || hit->otherType == 1) {
-							float n = vNorm(&hit->otherOffset);
+							float n = vNorm(&hit->otherVelocity);
 							if (*(int *)&hit->normal.x != 0xFFC00000) {
 								this->objects[i].velocity.x = n * hit->normal.x * -2.5f;
 								if (this->objects[i].velocity.x >= 1.7f) {
@@ -348,7 +350,7 @@ void CFallingStageObjects::Exec1Default() {
 				ColliderResult * hit = this->objects[i].sphereQuery.results;
 				while (hit != NULL) {
 					if (hit->otherType == 0 || hit->otherType == 1) {
-						float n = vNorm(&hit->otherOffset) * 0.7f;
+						float n = vNorm(&hit->otherVelocity) * 0.7f;
 						if (*(int *)&hit->normal.x != 0xFFC00000) {
 							this->objects[i].velocity.x -= n * hit->normal.x + n * hit->normal.x;
 							if (this->objects[i].velocity.x >= 1.7f) {
@@ -465,7 +467,7 @@ void CFallingStageObjects::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
 					StoreMatrix(this->objects[i].matrix);
-					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x8000000) {
 						if (this->objects[i].state != 3 || this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
 							this->objects[i].drawn = 1;
@@ -492,7 +494,7 @@ void CFallingStageObjects::DrawListDefault(unsigned phase) {
 					RotateCoord(this->objects[i].placement.angles, 0);
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
-					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+					this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 					if (this->objects[i].data.flags & 0x8000000) {
 						if (this->objects[i].state == 3) {
 							if (this->objects[i].visibility == 0 || this->objects[i].visibility == 1) {
@@ -617,20 +619,3 @@ inline void CFallingStageObjects::DrawListFreezeCam(unsigned phase) {
 inline void CFallingStageObjects::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
-
-// Address: 0x00215C10
-// Must be 16-byte aligned (see BlendCurvePoints). Without its blend curve a player crashes when deleted, for example
-// when leaving the title for VS mode.
-BlendCurvePoints g_blendCurvePointsAligned = { {
-	{ 0, 0, 0, 0 },
-	{ 0, 0.015f, 0, 0 },
-	{ 0, 0.058f, 0, 0 },
-	{ 0, 0.125f, 0, 0 },
-	{ 0, 0.214f, 0, 0 },
-	{ 0, 0.32f, 0, 0 },
-	{ 0, 0.441f, 0, 0 },
-	{ 0, 0.572f, 0, 0 },
-	{ 0, 0.712f, 0, 0 },
-	{ 0, 0.855f, 0, 0 },
-	{ 0, 1.0f, 0, 0 }
-} };

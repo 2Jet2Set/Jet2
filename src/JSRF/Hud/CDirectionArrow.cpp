@@ -41,9 +41,9 @@ CDirectionArrow::CDirectionArrow(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->unused_0x80[5] = 0;
 	this->unused_0x80[6] = 0;
 	this->unused_0x44 = 0;
-	this->origin.x = g_spriteOrigin.x;
-	this->origin.y = g_spriteOrigin.y;
-	this->origin.z = g_spriteOrigin.z;
+	this->origin.x = g_spriteOrigins[1][0].x;
+	this->origin.y = g_spriteOrigins[1][0].y;
+	this->origin.z = g_spriteOrigins[1][0].z;
 	this->state = 0;
 	this->unused_0xA8 = 0;
 	this->captionDone = 0;

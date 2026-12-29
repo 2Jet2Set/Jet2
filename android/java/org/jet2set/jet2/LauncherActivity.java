@@ -4,7 +4,6 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -28,7 +27,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 
 // The launcher (launch/launcher.cpp, liblauncher.so), which calls the functions below.
@@ -134,16 +132,7 @@ public class LauncherActivity extends Jet2Activity {
         if (crashes != null)
             for (File each : crashes)
                 if (crash == null || each.getName().compareTo(crash.getName()) > 0) crash = each;
-        ArrayList<Uri> logs = new ArrayList<>();
-        for (File log : new File[] { last, crash })
-            if (log != null && log.exists()) logs.add(DocumentsContract.buildDocumentUri(ModsProvider.AUTHORITY, ModsProvider.idOf(this, log)));
-        if (logs.isEmpty()) return false;
-        Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain").putParcelableArrayListExtra(Intent.EXTRA_STREAM, logs);
-        ClipData clip = ClipData.newRawUri(null, logs.get(0));   // the share sheet reads the files too
-        if (logs.size() > 1) clip.addItem(new ClipData.Item(logs.get(1)));
-        send.setClipData(clip);
-        startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null));
-        return true;
+        return share("text/plain", last, crash);
     }
 
     // Returns GitHub's answer about the latest release, or null

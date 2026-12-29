@@ -16,9 +16,9 @@ static RouteState g_fireKaijinAnimationStates[13] = {
 
 // Address: 0x002173F8
 // What PlayTagged plays instead of each of the file's animations
-static int g_fireKaijinTaggedAnimations[23] = {
-	0, 1, 0x11, 0x11, 0x11, 0x11, 0x11, 0, 1, 0x11, 0, 0x11,
-	1, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11
+static int g_fireKaijinTaggedAnimations[34] = {
+	0, 1, 17, 17, 17, 17, 17, 0, 1, 17, 0, 17, 1, 17, 17, 17, 17, 17, 17, 17,
+	17, 17, 17, 0, 0, 17, 1, 1, 17, 17, 1, 17, 1, 17
 };
 
 // Address: 0x000D97D0
@@ -34,7 +34,7 @@ void CFireKaijin::UpdateAnimation() {
 		this->blend = NULL;
 		this->overlay1 = NULL;
 		this->overlay2 = NULL;
-		this->weight_overlay2 = 0;
+		this->frame_overlay2 = 0;
 	}
 	(this->*g_fireKaijinAnimationStates[state])();
 	if (this->blend != NULL) {
@@ -43,10 +43,10 @@ void CFireKaijin::UpdateAnimation() {
 		PoseTreeAtTime(this->models[0]->meshes, this->pose2, 0, this->animation, this->frame_animation);
 	}
 	if (this->overlay1 != NULL) {
-		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay1, this->weight_overlay1);
+		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay1, this->frame_overlay1);
 	}
 	if (this->overlay2 != NULL) {
-		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay2, this->weight_overlay2);
+		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay2, this->frame_overlay2);
 	}
 	PoseTreeBlend(this->models[0]->meshes, this->pose1, 0, this->pose1, 0.0f, this->pose2, 0.0f, TickApproach(0.25f));
 }
@@ -55,8 +55,8 @@ void CFireKaijin::UpdateAnimation() {
 // Advances the walk and blends it in by the owner's speed
 void CFireKaijin::UpdateWalk() {
 	float speed = this->owner->speed;
-	this->animation = this->file->entries[22];
-	this->blend = this->file->entries[6];
+	this->animation = this->animations[22];
+	this->blend = this->animations[6];
 	this->frame_blend = this->frame_animation = this->frame_walk;
 	speed = speed * 1.44f;
 	if (speed > 1.0f) {
@@ -73,7 +73,7 @@ void CFireKaijin::UpdateWalk() {
 		}
 	}
 	this->weight_blend = this->walkBlend;
-	AdvanceMotionFrame(this->file->entries[22], &this->frame_walk, 0.6f * g_step, FALSE);
+	AdvanceMotionFrame(this->animations[22], &this->frame_walk, 0.6f * g_step, FALSE);
 }
 
 // Address: 0x000D9A10
@@ -82,11 +82,11 @@ void CFireKaijin::SetTurnOverlay() {
 	int turn = g_missionGeometry->AngleDifference(this->angle, this->owner->angles.y);
 	if (turn != 0) {
 		if (turn >= 0) {
-			this->overlay1 = this->file->entries[15];
+			this->overlay1 = this->animations[15];
 		} else {
-			this->overlay1 = this->file->entries[14];
+			this->overlay1 = this->animations[14];
 		}
-		this->weight_overlay1 = this->frame_walk;
+		this->frame_overlay1 = this->frame_walk;
 		AdvanceMotionFrame(this->overlay1, &this->frame_walk, 0.5f * g_step, FALSE);
 		return;
 	}
@@ -98,7 +98,7 @@ void CFireKaijin::SetTurnOverlay() {
 void CFireKaijin::PlayStand() {
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, (Motion *)this->pose3, 0, (Motion *)this->pose1, 0.0f);
-		this->animation = this->file->entries[16];
+		this->animation = this->animations[16];
 		this->blendLeft = 0.8f;
 		this->weight_blend = 0.8f;
 		this->frame_animation = 0;
@@ -127,7 +127,7 @@ void CFireKaijin::PlayStand() {
 void CFireKaijin::PlayWalk() {
 	if (this->animationPhase == 0) {
 		PoseTreeAtTime(this->models[0]->meshes, (Motion *)this->pose3, 0, (Motion *)this->pose1, 0.0f);
-		this->animation = this->file->entries[22];
+		this->animation = this->animations[22];
 		AdvanceMotionFrame(this->animation, &this->frame_walk, 0.5f * g_step, FALSE);
 		this->frame_animation = this->frame_walk;
 		this->blendLeft = 0.8f;
@@ -159,25 +159,25 @@ void CFireKaijin::PlayWalk() {
 // Plays file animation 7 once, with an overlay for the turn angle (10 if negative, 13 if positive)
 void CFireKaijin::PlayRaise() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[7];
+		this->animation = this->animations[7];
 		this->frame_animation = 0;
 		this->frame_walk = 0;
 		this->animationPhase = 1;
 		int pitch = this->aimPitch;
 		if (pitch < 0) {
-			this->overlay2 = this->file->entries[10];
+			this->overlay2 = this->animations[10];
 			pitch = -pitch;
-			float weight = (float)pitch * 0.00012207031f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 0.00012207031f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
-			this->overlay2 = this->file->entries[13];
-			float weight = (float)pitch * 6.1035156e-05f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			this->overlay2 = this->animations[13];
+			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		}
 		return;
@@ -192,25 +192,25 @@ void CFireKaijin::PlayRaise() {
 // Like state 2, but loops file animation 8
 void CFireKaijin::PlaySpray() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[8];
+		this->animation = this->animations[8];
 		this->frame_animation = 0;
 		this->frame_walk = 0;
 		this->animationPhase = 1;
 		int pitch = this->aimPitch;
 		if (pitch < 0) {
-			this->overlay2 = this->file->entries[10];
+			this->overlay2 = this->animations[10];
 			pitch = -pitch;
-			float weight = (float)pitch * 0.00012207031f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 0.00012207031f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
-			this->overlay2 = this->file->entries[13];
-			float weight = (float)pitch * 6.1035156e-05f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			this->overlay2 = this->animations[13];
+			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		}
 		return;
@@ -222,7 +222,7 @@ void CFireKaijin::PlaySpray() {
 // Address: 0x000D9E60
 void CFireKaijin::PlayLower() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[9];
+		this->animation = this->animations[9];
 		this->frame_animation = 0;
 		this->frame_walk = 0;
 		this->animationPhase = 1;
@@ -237,7 +237,7 @@ void CFireKaijin::PlayLower() {
 // Address: 0x000D9ED0
 void CFireKaijin::PlayGetUpLeft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[5];
+		this->animation = this->animations[5];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -250,7 +250,7 @@ void CFireKaijin::PlayGetUpLeft() {
 // Address: 0x000D9F30
 void CFireKaijin::PlayGetUpRight() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[4];
+		this->animation = this->animations[4];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -263,7 +263,7 @@ void CFireKaijin::PlayGetUpRight() {
 // Address: 0x000D9F90
 void CFireKaijin::PlayFlyRight() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[18];
+		this->animation = this->animations[18];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -276,7 +276,7 @@ void CFireKaijin::PlayFlyRight() {
 // Address: 0x000D9FF0
 void CFireKaijin::PlayLandRight() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[19];
+		this->animation = this->animations[19];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -289,7 +289,7 @@ void CFireKaijin::PlayLandRight() {
 // Address: 0x000DA050
 void CFireKaijin::PlayFlyLeft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[20];
+		this->animation = this->animations[20];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -302,7 +302,7 @@ void CFireKaijin::PlayFlyLeft() {
 // Address: 0x000DA0B0
 void CFireKaijin::PlayLandLeft() {
 	if (this->animationPhase == 0) {
-		this->animation = this->file->entries[21];
+		this->animation = this->animations[21];
 		this->frame_animation = 0;
 		this->animationPhase = 1;
 		return;
@@ -317,8 +317,8 @@ void CFireKaijin::PlayLandLeft() {
 void CFireKaijin::PlayTagged() {
 	if (this->animationPhase == 0) {
 		for (UINT i = 0; i < 0x17; i++) {
-			if (this->animation == this->file->entries[i]) {
-				this->animation = this->file->entries[g_fireKaijinTaggedAnimations[i]];
+			if (this->animation == this->animations[i]) {
+				this->animation = this->animations[g_fireKaijinTaggedAnimations[i]];
 				break;
 			}
 		}
@@ -340,8 +340,3 @@ void CFireKaijin::HoldLastFrame() {
 		this->frame_animation = (float)frames - 1.0f;
 	}
 }
-
-// Address: 0x00217454
-DWORD g_animationIndex[11] = {
-	0, 0, 0x11, 1, 1, 0x11, 0x11, 1, 0x11, 1, 0x11
-};

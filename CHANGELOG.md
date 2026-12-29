@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.10.7 (2026-12-29)
+
+**New**
+
+- Races: pick a handicap once you are in, with K, D-pad right or HCAP on a phone. You start 5, 10 or 15 seconds a lap after the others, and a top three prize is worth 1.25, 1.75 or 2.25 times as much.
+
+**Changed**
+
+- Android: JOIN is in the top row, out of the way, and BACK is gone, since B does the same.
+
+**Fixed**
+
+- Tagger's Tag: if you were tagged out last time, you can play the next one from GO.
+
+## v0.10.6 (2026-12-29)
+
+**New**
+
+- Report a Problem, at the bottom of the pause menu's settings. It saves a picture and a log and opens their folder, or the share screen on Android.
+- Android: START, CHAT, BACK, SONG, HUD and FLY are in the top left corner, and the last three are gone from the menus.
+
+**Fixed**
+
+- Android: you can join races and Tagger's Tag with the touch controls again. Tap JOIN when one starts.
+- The picture of an F12 report is what was on your screen.
+
 ## v0.10.5 (2026-12-29)
 
 **New**

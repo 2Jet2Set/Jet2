@@ -28,8 +28,8 @@ int CPlayer::MoveWallRide(int * out) {
 	PushIdentityMatrix();
 	TranslateCoord(&this->position.x);
 	TranslateCoord(&carried.x);
-	TranslateCoord(&this->stagePushX);
-	RotateY(this->angleY);
+	TranslateCoord(&this->contactPush.x);
+	RotateY(this->angles[1]);
 	RotateX(-this->savedPitch);
 	TransformVertex(&body.x, &this->probePoints[22].x);
 	Translate(0.0f, 0.0f, this->speedForwards * g_playerStep);
@@ -39,14 +39,14 @@ int CPlayer::MoveWallRide(int * out) {
 	this->triangleMove.y = 0.0f;
 	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
-	this->stagePushX = 0;
-	this->stagePushY = 0;
-	this->stagePushZ = 0;
+	this->contactPush.x = 0;
+	this->contactPush.y = 0;
+	this->contactPush.z = 0;
 	pos = next;
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0 || this->stageQuery.results.stageGrindPathResultCnt > 0 || this->stageQuery.results.objectGrindPathResultCnt > 0) {
 		PushIdentityMatrix();
 		TranslateCoord(&pos.x);
-		RotateY(this->angleY);
+		RotateY(this->angles[1]);
 		RotateX(-this->savedPitch);
 		TranslateCoord(&this->probePoints[22].x);
 		TransformVertex(&ray[0].x, NULL);
@@ -129,7 +129,7 @@ int CPlayer::MoveWallRide(int * out) {
 	}
 	PushIdentityMatrix();
 	TranslateCoord(&pos.x);
-	RotateY(this->angleY);
+	RotateY(this->angles[1]);
 	RotateX(-this->savedPitch);
 	Translate(-this->probePoints[22].x, -this->probePoints[22].y, -this->probePoints[22].z);
 	TransformVertex(&this->position.x, NULL);
@@ -171,9 +171,9 @@ int CPlayer::MovePipeAir(int * heading, int wantsHandplant) {
 			PopMatrix();
 			PushIdentityMatrix();
 			TranslateCoord(&step.x);
-			RotateX(this->angleX);
-			RotateZ(this->angleZ);
-			RotateY(this->angleY);
+			RotateX(this->angles[0]);
+			RotateZ(this->angles[2]);
+			RotateY(this->angles[1]);
 			TransformVertex(&next.x, &this->probePoints[8].x);
 			PopMatrix();
 			goto moved;
@@ -188,16 +188,16 @@ int CPlayer::MovePipeAir(int * heading, int wantsHandplant) {
 	PushIdentityMatrix();
 	TranslateCoord(&this->position.x);
 	TranslateCoord(&carried.x);
-	TranslateCoord(&this->stagePushX);
+	TranslateCoord(&this->contactPush.x);
 	RotateY(this->lipHeading);
 	Translate(0.0f, (this->verticalSpeed + fallAdd) * g_playerStep, this->speedForwards * g_playerStep);
 	TransformVertex(&step.x, NULL);
 	PopMatrix();
 	PushIdentityMatrix();
 	TranslateCoord(&step.x);
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	TransformVertex(&next.x, &this->probePoints[8].x);
 	PopMatrix();
 moved:
@@ -205,9 +205,9 @@ moved:
 	this->triangleMove.y = 0.0f;
 	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
-	this->stagePushX = 0;
-	this->stagePushY = 0;
-	this->stagePushZ = 0;
+	this->contactPush.x = 0;
+	this->contactPush.y = 0;
+	this->contactPush.z = 0;
 	if (this->lipQueryOn == 0 && this->verticalSpeed > 0.0f) {
 		if (this->FindLip(&step, &this->position)) {
 			this->lipQueryOn = 1;
@@ -227,9 +227,9 @@ moved:
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0 || this->stageQuery.results.stageGrindPathResultCnt > 0 || this->stageQuery.results.objectGrindPathResultCnt > 0) {
 		PushIdentityMatrix();
 		TranslateCoord(&pos.x);
-		RotateX(this->angleX);
-		RotateZ(this->angleZ);
-		RotateY(this->angleY);
+		RotateX(this->angles[0]);
+		RotateZ(this->angles[2]);
+		RotateY(this->angles[1]);
 		Translate(-this->probePoints[8].x, -this->probePoints[8].y, -this->probePoints[8].z);
 		TransformVertex(&points[0].x, &this->probePoints[9].x);
 		TransformVertex(&points[1].x, &this->probePoints[10].x);
@@ -260,17 +260,17 @@ moved:
 			}
 			*heading = this->TargetDirectionClass(&next, &pos, -this->pitch);
 		}
-		result = this->HitStageDefault(&pos, &this->angleX, &this->bodyPoint5);
+		result = this->HitStageDefault(&pos, this->angles, &this->bodyPoint5);
 		if (result == 0) {
-			result = this->HitStageDefault(&pos, &this->angleX, &this->bodyPoint6);
+			result = this->HitStageDefault(&pos, this->angles, &this->bodyPoint6);
 		}
 	}
 	this->bodyPoint5 = pos;
 	PushIdentityMatrix();
 	TranslateCoord(&pos.x);
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	TransformVertex(&this->bodyPoint6.x, &g_bodyPoint6Offset.x);
 	Translate(-this->probePoints[8].x, -this->probePoints[8].y, -this->probePoints[8].z);
 	TransformVertex(&this->position.x, NULL);
@@ -289,7 +289,7 @@ moved:
 
 // Address: 0x00091380
 BOOL NetItemRammed(CPlayer * player);   // Mission/NetItems.cpp
-int CPlayer::FindPriorityContact(int * side, int * speed) {
+int CPlayer::FindPriorityContact(int * side, float * hitSpeed) {
 	if (IsTalkWaitOrTurn()) {
 		return 0;
 	}
@@ -300,7 +300,7 @@ int CPlayer::FindPriorityContact(int * side, int * speed) {
 	this->contactTeam = -1;
 	if (NetItemRammed(this)) {   // an online player's boost dash, reported by their game
 		*side = 0;
-		*(float *)P64(speed) = 1.6203704f;
+		*(float *)P64(hitSpeed) = 1.6203704f;
 		return 10;
 	}
 	for (UINT i = 0; i < 8; i++) {
@@ -318,9 +318,9 @@ int CPlayer::FindPriorityContact(int * side, int * speed) {
 				case 0:
 				case 2:
 				case 3:
-					return TakePlayerContact(side, (float *)speed, 0.5f);
+					return TakePlayerContact(side, hitSpeed, 0.5f);
 				case 1:
-					TakePlayerContact(side, (float *)speed, 1.0f);
+					TakePlayerContact(side, hitSpeed, 1.0f);
 					return 0;
 				default:
 					return 0;
@@ -329,43 +329,43 @@ int CPlayer::FindPriorityContact(int * side, int * speed) {
 				switch (c->selfCondition) {
 				case 1: case 3: return 0;
 				}
-				return FindEnemyContact(side, (float *)speed);
+				return FindEnemyContact(side, hitSpeed);
 			case 4:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindSlamContact(side, (float *)speed);
+				return FindSlamContact(side, hitSpeed);
 			case 5:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindTrainOrFootContact(side, (float *)speed);
+				return FindTrainOrFootContact(side, hitSpeed);
 			case 9:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindBarricadeContact(side, (float *)speed);
+				return FindBarricadeContact(side, hitSpeed);
 			case 6:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindExplosionContact(side, (float *)speed);
+				return FindExplosionContact(side, hitSpeed);
 			case 7:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindFireContact(side, (float *)speed);
+				return FindFireContact(side, hitSpeed);
 			case 8:
 				switch (c->selfCondition) {
 				case 0: break;
 				case 1: case 2: return 0;
 				}
-				return FindGunContact(side, (float *)speed);
+				return FindGunContact(side, hitSpeed);
 			}
 		}
 	}
@@ -374,16 +374,16 @@ int CPlayer::FindPriorityContact(int * side, int * speed) {
 
 // Address: 0x00091580
 void CPlayer::UpdateLightHit() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		FollowTagStamina();
 	}
-	int kind = FindPriorityContact(&first, &second);
+	int kind = FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	int result = MoveStep(&angle, NULL);
 	ClearOverlayState();
-	if (g_lightHitContactMethods[kind] != NULL && (this->*g_lightHitContactMethods[kind])(first, *(float *)&second)) {
+	if (g_lightHitContactMethods[kind] != NULL && (this->*g_lightHitContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	(this->*g_lightHitMoveResultMethods[result])(angle);
@@ -426,9 +426,9 @@ void CPlayer::GroundCoast() {
 		}
 	} else if (IsOnHalfpipe()) {
 		if (this->speedForwards >= 0.0f) {
-			this->angleY = TurnAngle(this->angleY, this->downHeading, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
+			this->angles[1] = TurnAngle(this->angles[1], this->downHeading, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
 		} else {
-			this->angleY = TurnAngle(this->angleY, this->downHeading + 0x8000, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
+			this->angles[1] = TurnAngle(this->angles[1], this->downHeading + 0x8000, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
 		}
 	} else {
 		ApplyDeceleration();
@@ -452,9 +452,9 @@ void CPlayer::GroundStop() {
 		}
 	} else if (IsOnHalfpipe()) {
 		if (this->speedForwards >= 0.0f) {
-			this->angleY = TurnAngle(this->angleY, this->downHeading, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
+			this->angles[1] = TurnAngle(this->angles[1], this->downHeading, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
 		} else {
-			this->angleY = TurnAngle(this->angleY, this->downHeading + 0x8000, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
+			this->angles[1] = TurnAngle(this->angles[1], this->downHeading + 0x8000, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x38E));
 		}
 	} else {
 		this->speedForwards = 0.0f;
@@ -471,16 +471,16 @@ void CPlayer::UpdateAirHitFrame() {
 
 // Address: 0x00091830
 void CPlayer::UpdateHeavyHit() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		FollowTagStamina();
 	}
-	int kind = FindPriorityContact(&first, &second);
+	int kind = FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	int result = MoveAirborne(&angle, NULL);
 	ClearOverlayState();
-	if (g_heavyHitContactMethods[kind] != NULL && (this->*g_heavyHitContactMethods[kind])(first, *(float *)&second)) {
+	if (g_heavyHitContactMethods[kind] != NULL && (this->*g_heavyHitContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	(this->*g_heavyHitMoveResultMethods[result])(angle);
@@ -556,8 +556,8 @@ void CPlayer::SetFallStep(float distance, UINT fallFrames) {
 // Address: 0x00091A60
 void CPlayer::SetPitchFromSlope() {
 	int contact = this->slopeAngle;
-	this->angleX = 0;
-	this->angleZ = 0;
+	this->angles[0] = 0;
+	this->angles[2] = 0;
 	if (this->groundObjectHeld != 0) {
 		if (contact <= 0) {
 			if (this->speedForwards < 0.0f) {
@@ -609,9 +609,9 @@ void CPlayer::UpdateDrown() {
 		state->playerMember->startPosition.x = this->deathWarpPosition.x;
 		state->playerMember->startPosition.y = this->deathWarpPosition.y;
 		state->playerMember->startPosition.z = this->deathWarpPosition.z;
-		state->playerMember->startAngleX = this->deathWarpAngleX;
-		state->playerMember->startAngleY = this->deathWarpAngleY;
-		state->playerMember->startAngleZ = this->deathWarpAngleZ;
+		state->playerMember->startAngles[0] = this->deathWarpAngles[0];
+		state->playerMember->startAngles[1] = this->deathWarpAngles[1];
+		state->playerMember->startAngles[2] = this->deathWarpAngles[2];
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
 			this->racePathMember->section = this->deathWarpSection;
@@ -651,9 +651,9 @@ void CPlayer::UpdatePitToStart() {
 		state->playerMember->startPosition.x = this->startPosition.x;
 		state->playerMember->startPosition.y = this->startPosition.y;
 		state->playerMember->startPosition.z = this->startPosition.z;
-		state->playerMember->startAngleX = this->startAngles[0];
-		state->playerMember->startAngleY = this->startAngles[1];
-		state->playerMember->startAngleZ = this->startAngles[2];
+		state->playerMember->startAngles[0] = this->startAngles[0];
+		state->playerMember->startAngles[1] = this->startAngles[1];
+		state->playerMember->startAngles[2] = this->startAngles[2];
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
 			this->racePathMember->section = this->startSection;
@@ -682,9 +682,9 @@ void CPlayer::UpdatePit() {
 		state->playerMember->startPosition.x = this->deathWarpPosition.x;
 		state->playerMember->startPosition.y = this->deathWarpPosition.y;
 		state->playerMember->startPosition.z = this->deathWarpPosition.z;
-		state->playerMember->startAngleX = this->deathWarpAngleX;
-		state->playerMember->startAngleY = this->deathWarpAngleY;
-		state->playerMember->startAngleZ = this->deathWarpAngleZ;
+		state->playerMember->startAngles[0] = this->deathWarpAngles[0];
+		state->playerMember->startAngles[1] = this->deathWarpAngles[1];
+		state->playerMember->startAngles[2] = this->deathWarpAngles[2];
 		ResetAtStart(state->playerMember, this->willPlayVictoryDance);
 		if (this->racePathMember != NULL) {
 			this->racePathMember->section = this->deathWarpSection;
@@ -909,9 +909,9 @@ int CPlayer::Drown() {
 	this->respawnStepZ = (z - this->lastPosition.z) * 0.5f;
 	PlayProfKDrown();
 	this->respawnPosition = this->deathWarpPosition;
-	this->respawnAngles[0] = this->deathWarpAngleX;
-	this->respawnAngles[1] = this->deathWarpAngleY;
-	this->respawnAngles[2] = this->deathWarpAngleZ;
+	this->respawnAngles[0] = this->deathWarpAngles[0];
+	this->respawnAngles[1] = this->deathWarpAngles[1];
+	this->respawnAngles[2] = this->deathWarpAngles[2];
 	return 1;
 }
 
@@ -945,9 +945,9 @@ int CPlayer::PitFall() {
 	this->respawnStepZ = this->position.z - this->lastPosition.z;
 	PlayProfKPit();
 	this->respawnPosition = this->deathWarpPosition;
-	this->respawnAngles[0] = this->deathWarpAngleX;
-	this->respawnAngles[1] = this->deathWarpAngleY;
-	this->respawnAngles[2] = this->deathWarpAngleZ;
+	this->respawnAngles[0] = this->deathWarpAngles[0];
+	this->respawnAngles[1] = this->deathWarpAngles[1];
+	this->respawnAngles[2] = this->deathWarpAngles[2];
 	return 1;
 }
 
@@ -972,9 +972,9 @@ void CPlayer::ThrowHeldBall() {
 	forward.z = 1.0f;
 	if (this->heldItem == 10) {
 		PushIdentityMatrix();
-		RotateX(this->angleX);
-		RotateZ(this->angleZ);
-		RotateY(this->angleY);
+		RotateX(this->angles[0]);
+		RotateZ(this->angles[2]);
+		RotateY(this->angles[1]);
 		TransformNormal(&direction.x, &forward.x);
 		PopMatrix();
 		g_CarriedBall.ThrowBall(this->controllerIndex, -1, &this->attachPointsWorld[12], &direction, this->bodyPoints, 3);
@@ -1424,7 +1424,7 @@ PlayerIntMethod g_groundRammedHandlers[12] = { &CPlayer::TurnTiredKnockBackward,
 PlayerIntMethod g_airRammedHandlers[12] = { &CPlayer::TurnTiredKnockBackwardInAir, &CPlayer::TurnTiredKnockBackwardInAir, &CPlayer::TurnTiredKnockBackwardInAir, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush, &CPlayer::AirTiredRamPush };
 
 // Address: 0x0020E3EC
-PlayerIntMethod g_unusedSkateContactMethods[12] = { 0, (PlayerIntMethod)&CPlayer::GroundPlayerContact, (PlayerIntMethod)&CPlayer::GroundEnemyContact, (PlayerIntMethod)&CPlayer::GroundEnemyContact, (PlayerIntMethod)&CPlayer::SlamContact, (PlayerIntMethod)&CPlayer::BarricadeContact, (PlayerIntMethod)&CPlayer::ExplosionContact, (PlayerIntMethod)&CPlayer::FireContact, (PlayerIntMethod)&CPlayer::GunContact, (PlayerIntMethod)&CPlayer::ResetBoostToFlatSkate, (PlayerIntMethod)&CPlayer::GroundRammedContact, (PlayerIntMethod)&CPlayer::SlamContact };
+PlayerContactMethod g_unusedSkateContactMethods[12] = { 0, (PlayerContactMethod)&CPlayer::GroundPlayerContact, &CPlayer::GroundEnemyContact, &CPlayer::GroundEnemyContact, &CPlayer::SlamContact, &CPlayer::BarricadeContact, &CPlayer::ExplosionContact, &CPlayer::FireContact, &CPlayer::GunContact, &CPlayer::ResetBoostToFlatSkate, (PlayerContactMethod)&CPlayer::GroundRammedContact, &CPlayer::SlamContact };
 
 // Address: 0x00257BF8
 // Unused, kept from the original

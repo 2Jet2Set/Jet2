@@ -31,14 +31,14 @@ CSoulNumber::CSoulNumber(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, in
 			this->label[i].colour = -1;
 			this->label[i].specular = 0xFFFFFF;
 		}
-		this->label[0].u = g_getNumberLabelGlyph.u0;
-		this->label[0].v = g_getNumberLabelGlyph.v0;
-		this->label[1].u = g_getNumberLabelGlyph.u1;
-		this->label[1].v = g_getNumberLabelGlyph.v0;
-		this->label[2].u = g_getNumberLabelGlyph.u0;
-		this->label[2].v = g_getNumberLabelGlyph.v1;
-		this->label[3].u = g_getNumberLabelGlyph.u1;
-		this->label[3].v = g_getNumberLabelGlyph.v1;
+		this->label[0].u = g_hudGlyphs[eHUDGLYPH_SOULS].u0;
+		this->label[0].v = g_hudGlyphs[eHUDGLYPH_SOULS].v0;
+		this->label[1].u = g_hudGlyphs[eHUDGLYPH_SOULS].u1;
+		this->label[1].v = g_hudGlyphs[eHUDGLYPH_SOULS].v0;
+		this->label[2].u = g_hudGlyphs[eHUDGLYPH_SOULS].u0;
+		this->label[2].v = g_hudGlyphs[eHUDGLYPH_SOULS].v1;
+		this->label[3].u = g_hudGlyphs[eHUDGLYPH_SOULS].u1;
+		this->label[3].v = g_hudGlyphs[eHUDGLYPH_SOULS].v1;
 	}
 }
 
@@ -147,12 +147,12 @@ void CSoulNumber::DrawListDefault(unsigned phase) {
 					this->label[1].colour = colour;
 					this->label[2].colour = colour;
 					this->label[3].colour = colour;
-					this->label[0].x = g_counterFrameX + g_textRowPositions[this->row][0];
+					this->label[0].x = g_hudGlyphPositions[eHUDGLYPH_SOULS][0] + g_textRowPositions[this->row][0];
 					this->label[0].y = g_textRowPositions[this->row][1];
-					this->label[1].x = g_counterFrameWidth + this->label[0].x;
+					this->label[1].x = g_hudGlyphSizes[eHUDGLYPH_SOULS][0] + this->label[0].x;
 					this->label[1].y = this->label[0].y;
 					this->label[2].x = this->label[0].x;
-					this->label[2].y = g_counterFrameHeight + this->label[0].y;
+					this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_SOULS][1] + this->label[0].y;
 					this->label[3].x = this->label[1].x;
 					this->label[3].y = this->label[2].y;
 					HudWriteQuad(this->quad, this->label, FALSE, HudDx(-1));
@@ -174,97 +174,8 @@ void CSoulNumber::DrawListDefault(unsigned phase) {
 	}
 }
 
-// Address: 0x00220808
-HudGlyph g_getNumberLabelGlyph = { 0.5f, 0.1797f, 0.875f, 0.25f };
+// 0x00104DE0 is the scalar deleting destructor (slot 0), generated with the destructor.
 
-// Address: 0x00220818
-float g_unusedGlyph[4] = {
-	0.0f, 0.25f, 0.207f, 0.457f
-};
-
-// Address: 0x00220828
-HudGlyph g_hudGlyphs[6] = {
-	{ 0.2349f, 0.3281f, 0.2768f, 0.3906f },
-	{ 0.2148f, 0.2578f, 0.2969f, 0.3203f },
-	{ 0.625f, 0.1055f, 0.6875f, 0.1797f },
-	{ 0.2148f, 0.2578f, 0.2969f, 0.3203f },
-	{ 0.2148f, 0.3281f, 0.2969f, 0.3906f },
-	{ 0.0742f, 0.59f, 0.6602f, 0.655f }
-};
-
-// Address: 0x00220888
-HudGlyph g_slashGlyph = { 0.9023f, 0.4023f, 0.9922f, 0.4922f };
-
-// Address: 0x00220898
-HudGlyph g_lapAndPlaceGlyphs[8] = {
-	{ 0.8281f, 0.5f, 0.9961f, 0.5625f },
-	{ 0.8789f, 0.1133f, 0.9922f, 0.1719f },
-	{ 0.8789f, 0.1875f, 0.9922f, 0.2461f },
-	{ 0.8789f, 0.2578f, 0.9922f, 0.3203f },
-	{ 0.8789f, 0.332f, 0.9922f, 0.3945f },
-	{ 0.2148f, 0.3281f, 0.2969f, 0.3906f },
-	{ 0.2148f, 0.2578f, 0.2969f, 0.3203f },
-	{ 163.0f, 40.0f, 113.0f, 76.0f }
-};
-
-// Address: 0x00220918
-float g_counterFrameX = 45.0f;
-
-// Address: 0x0022091C
-float g_unusedCounterPlaces[3] = {
-	135.0f, 11.0f, 351.0f
-};
-
-// Address: 0x00220928
-float g_gaugeOffsets[6][2] = { { 395.0f, 42.0f }, { 395.0f, 42.0f }, { 329.0f, 29.0f }, { 436.0f, 422.0f }, { 436.0f, 422.0f }, { 436.0f, 422.0f } };
-
-// Address: 0x00220958
-float g_slashX = 497.0f;
-
-// Address: 0x0022095C
-float g_slashY = 118.0f;
-
-// Address: 0x00220960
-float g_labelOffsets[8][2] = { { 542.0f, 125.0f }, { 556.0f, 162.0f }, { 556.0f, 162.0f }, { 556.0f, 162.0f }, { 556.0f, 162.0f }, { 323.0f, 38.0f }, { 323.0f, 38.0f }, { 47.0f, 24.0f } };
-
-// Address: 0x002209A0
-float g_labelFrameWidth = 82.0f;
-
-// Address: 0x002209A4
-float g_labelFrameHeight = 18.0f;
-
-// Address: 0x002209A8
-float g_counterFrameWidth = 96.0f;
-
-// Address: 0x002209AC
-float g_counterFrameHeight = 18.0f;
-
-// Address: 0x002209B0
-float g_unusedGlyphSize[2] = {
-	53.0f, 53.0f
-};
-
-// Address: 0x002209B8
-float g_gaugeSizes[6][2] = { { 190.5f, 16.0f }, { 190.5f, 16.0f }, { 16.0f, 19.0f }, { 150.0f, 16.0f }, { 150.0f, 16.0f }, { 150.0f, 16.0f } };
-
-// Address: 0x002209E8
-float g_slashWidth = 23.0f;
-
-// Address: 0x002209EC
-float g_slashHeight = 23.0f;
-
-// Address: 0x002209F0
-float g_labelSizes[13][2] = { { 43.0f, 16.0f }, { 29.0f, 15.0f }, { 29.0f, 15.0f }, { 29.0f, 15.0f }, { 29.0f, 15.0f }, { 127.0f, 9.6f }, { 127.0f, 9.6f }, { -32.0f, 24.0f }, { 1220.0f, 0.0f }, { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 0.0f, 0.0f } };
-
-// Address: 0x00220A58
-D3DVECTOR g_spriteOrigin = { -32.0f, 24.0f, 1220.0f };
-
-// Address: 0x00220A68
-float g_spriteOriginsByCameras[44] = {
-	0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-	-32.0f, 24.0f, 1220.0f, -64.0f, 24.0f, 1220.0f, 0.0f, 0.0f,
-	0.0f, 0.0f, 0.0f, 0.0f, -28.0f, 21.0f, 1300.0f, -36.0f,
-	21.0f, 1300.0f, -32.0f, 26.0f, 1300.0f, 0.0f, 0.0f, 0.0f,
-	-28.0f, 21.0f, 1300.0f, -36.0f, 21.0f, 1300.0f, -28.0f, 26.0f,
-	1300.0f, -36.0f, 26.0f, 1300.0f
-};
+// Address: 0x00104DE0
+// Status: matching
+// CSoulNumber::`scalar_deleting_destructor', generated with the vtable.
