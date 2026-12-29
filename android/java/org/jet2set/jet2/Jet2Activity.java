@@ -1,15 +1,19 @@
 package org.jet2set.jet2;
 
+import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Process;
+import android.provider.DocumentsContract;
 import android.system.Os;
 import android.util.Log;
 import android.view.WindowManager;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import org.libsdl.app.SDLActivity;
 
 // Shared by the launcher and the game, each with SDL in its own process. The app's folder in shared storage
@@ -57,6 +61,20 @@ public abstract class Jet2Activity extends SDLActivity {
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onCreate(state);
+    }
+
+    // Opens the system's share screen with those of the files that exist (ModsProvider)
+    protected boolean share(String type, File... files) {
+        ArrayList<Uri> found = new ArrayList<>();
+        for (File file : files)
+            if (file != null && file.exists()) found.add(DocumentsContract.buildDocumentUri(ModsProvider.AUTHORITY, ModsProvider.idOf(this, file)));
+        if (found.isEmpty()) return false;
+        Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, found);
+        ClipData clip = ClipData.newRawUri(null, found.get(0));   // the share screen reads the files too
+        for (Uri each : found.subList(1, found.size())) clip.addItem(new ClipData.Item(each));
+        send.setClipData(clip);
+        startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null));
+        return true;
     }
 
     @Override

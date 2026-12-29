@@ -530,6 +530,7 @@ extern "C" void HostGraphicsChange(int item, int direction) {
 		HostHdrChanged();
 		break;
 	}
+	case 29: HostReport(); break;
 	}
 }
 
@@ -584,6 +585,7 @@ extern "C" void HostGraphicsText(int item, char * text, int size) {
 		if (g_options.hdrUiWhite) snprintf(text, size, "%d nits", g_options.hdrUiWhite);
 		else snprintf(text, size, "Same as white");
 		break;
+	case 29: HostReportText(text, size); break;
 	default: text[0] = 0;
 	}
 }

@@ -16,6 +16,10 @@
 #include "icon.h"
 #include "sdlkeys.h"
 #include "pads.h"
+#include "native.h"
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #ifdef __APPLE__
 // declared here because the runtime headers' BOOL clashes with windows.h
 extern "C" void * sel_registerName(const char * name);
@@ -286,6 +290,22 @@ void HostFinishDrawing();               // host/device.cpp
 	ExitProcess(0);
 }
 extern "C" void HostQuit(void) { Close("the player quit"); }   // Quit to Desktop (src/JSRF/Menu/PauseSettings.cpp)
+
+// Report a Problem: its folder, or Android's share screen (GameActivity.java)
+void HostShowReport(const wchar_t * path) {
+#ifdef __ANDROID__
+	JNIEnv * env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+	jobject activity = (jobject)SDL_GetAndroidActivity();
+	jclass type = env->GetObjectClass(activity);
+	jstring name = env->NewStringUTF(HostNativePath(path).c_str());
+	env->CallVoidMethod(activity, env->GetMethodID(type, "shareReport", "(Ljava/lang/String;)V"), name);
+	env->DeleteLocalRef(name);
+	env->DeleteLocalRef(type);
+	env->DeleteLocalRef(activity);
+#else
+	if (!HostBackground()) HostOpenFolder(std::wstring(path, wcsrchr(path, L'\\')).c_str());
+#endif
+}
 
 static void Typed(unsigned character) { HostNetKey(WM_CHAR, character); }
 

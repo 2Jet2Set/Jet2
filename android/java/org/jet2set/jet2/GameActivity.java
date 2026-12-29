@@ -37,6 +37,11 @@ public class GameActivity extends Jet2Activity {
         finish();
     }
 
+    // Report a Problem in the settings (host/sdlwindow.cpp): the report's path without .png and .txt
+    public void shareReport(String path) {
+        share("*/*", new File(path + ".png"), new File(path + ".txt"));
+    }
+
     // Back opens the pause menu (Start). The system sends its key down and up at once, which the game would miss.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {

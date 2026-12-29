@@ -24,25 +24,26 @@ extern "C" int HostGraphicsLocked(int item);   // drawn faint, can't be changed 
 extern "C" int HostGraphicsHidden(int item);   // left out of the list
 extern "C" void HostGraphicsShowing(int item);   // the selected item, called every frame (host/device.cpp)
 extern "C" unsigned long HostFrameNumber(void);   // host/device.cpp
+extern "C" int HostReporting(void);
 void HostLog(const char * format, ...);   // host/log.cpp
 
 // Settings by number: vibration, music volume, effect volume, music shuffle, resolution, fullscreen, then from
 // GRAPHICS on the launcher's (s_graphicsNames, numbered as in host/window.cpp). Its 12, 18, 19 and 20 are not shown.
 //
-// ROWS of them are shown in s_order, in four groups: controls, sound (from AUDIO), display (from DISPLAY) and
-// graphics (from QUALITY). The display and graphics rows show the game behind them. The HDR rows are hidden while HDR
+// ROWS of them are shown in s_order, in five groups: controls, sound (from AUDIO), display (from DISPLAY), graphics
+// (from QUALITY) and Report a Problem. The display and graphics rows show the game behind them. The HDR rows are hidden while HDR
 // is off (HostGraphicsHidden).
-static const int ITEMS = 35, ROWS = 31, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 24, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
-static const int HDR_PEAK = GRAPHICS + 16, HUD_WIDTH = GRAPHICS + 26, HUD_HEIGHT = GRAPHICS + 27;
+static const int ITEMS = 36, ROWS = 32, GRAPHICS = 6, AUDIO = 6, DISPLAY = 11, QUALITY = 24, HDR_WHITE = GRAPHICS + 10, MOUSE_SENS = GRAPHICS + 13, STICK_SENS = GRAPHICS + 21, STICK_DEAD = GRAPHICS + 22;
+static const int HDR_PEAK = GRAPHICS + 16, HUD_WIDTH = GRAPHICS + 26, HUD_HEIGHT = GRAPHICS + 27, REPORT = GRAPHICS + 29;
 static const int s_order[ROWS] = { GRAPHICS + 11, MOUSE_SENS, STICK_SENS, GRAPHICS + 23, STICK_DEAD, 0,
                                     GRAPHICS + 14, 2, 1, 3, GRAPHICS + 15,
                                     5, 4, GRAPHICS + 7, GRAPHICS + 0, GRAPHICS + 25, GRAPHICS + 8, HUD_WIDTH, HUD_HEIGHT, GRAPHICS + 28, GRAPHICS + 9, HDR_WHITE, HDR_PEAK, GRAPHICS + 17,
-                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 3, GRAPHICS + 24 };
+                                    GRAPHICS + 6, GRAPHICS + 5, GRAPHICS + 1, GRAPHICS + 2, GRAPHICS + 4, GRAPHICS + 3, GRAPHICS + 24, REPORT };
 static const char * s_graphicsNames[ITEMS - GRAPHICS] = {
 	"Update Rate", "Draw Distance", "Object Draw Distance", "Snow", "Fog", "Anisotropic Filtering",
 	"Anti-aliasing", "Render Scale", "VSync", "HDR", "HDR Brightness", "Freelook", "Camera Mode", "Mouse Sensitivity", "Sound Output", "Custom Music",
 	"HDR Peak", "HDR HUD Brightness", "HDR Highlights", "HDR Colour", "Camera Recentering", "Stick Sensitivity", "Stick Dead Zone", "Invert Stick Y",
-	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height", "Speed Number"
+	"Boost Effect", "Frame Rate Limit", "HUD Width", "HUD Height", "Speed Number", "Report a Problem"
 };
 
 static BOOL Hidden(int row) {
@@ -126,7 +127,12 @@ static void Change(int direction) {
 BOOL PauseSettingsInput() {
 	if (!s_open) return FALSE;
 	HostScreen("settings row=%d item=%d", s_selected, s_order[s_selected]);   // for test scripts (host/script.cpp)
+	if (HostReporting()) return TRUE;
 	const Inputs & in = g_activeControllerInput;
+	if (s_order[s_selected] == REPORT && in.pressedButtonMask & 4) {   // A
+		Change(1);
+		return TRUE;
+	}
 	if (in.pressedButtonMask & (0x40 | 8 | 2 | 4 | 1)) {   // close on Y, B, Back, A or Start
 		s_open = FALSE;
 		playSound(eSFXFILE_SYS, 2, NULL);
@@ -269,6 +275,7 @@ void PauseSettingsOverlay() {
 	unsigned long frame = HostFrameNumber();
 	if (frame == drawn) return;
 	drawn = frame;
+	if (HostReporting()) return;   // not in the report's picture
 	if (!s_open) {
 		DrawSettingsHint();
 		return;
@@ -292,13 +299,13 @@ void PauseSettingsOverlay() {
 	int shown = 0;
 	for (int row = 0; row < ROWS; row++) if (!Hidden(row)) shown++;
 	float gap = 10.0f;
-	float step = shown > 1 ? (LAST_Y - FIRST_Y - 3 * gap) / (shown - 1) : MOST_STEP;
+	float step = shown > 1 ? (LAST_Y - FIRST_Y - 4 * gap) / (shown - 1) : MOST_STEP;
 	if (step > MOST_STEP) step = MOST_STEP;
 	int line = 0;
 	for (int row = 0; row < ROWS; row++) {
 		if (Hidden(row)) continue;
 		int i = s_order[row];
-		float y = FIRST_Y + line * step + (row >= AUDIO ? gap : 0.0f) + (row >= DISPLAY ? gap : 0.0f) + (row >= QUALITY ? gap : 0.0f);
+		float y = FIRST_Y + line * step + (row >= AUDIO ? gap : 0.0f) + (row >= DISPLAY ? gap : 0.0f) + (row >= QUALITY ? gap : 0.0f) + (row == ROWS - 1 ? gap : 0.0f);
 		line++;
 		DWORD colour = row == s_selected ? 0xFFFFA000 : 0xFFFFFFFF;
 		if (i >= GRAPHICS && HostGraphicsLocked(i - GRAPHICS)) colour = (colour & 0x00FFFFFF) | 0x60000000;
@@ -315,7 +322,10 @@ void PauseSettingsOverlay() {
 	const char * up = HostKeyHint(16), * down = HostKeyHint(17), * left = HostKeyHint(18), * right = HostKeyHint(19);
 	const char * y = HostKeyHint(3), * b = HostKeyHint(1);
 	char keys[160];
-	if (up && down && left && right && y && b) {
+	if (s_order[s_selected] == REPORT) {
+		sprintf(keys, "%s Report    %s/%s Close", HostButtonHint(0), HostButtonHint(3), HostButtonHint(1));
+		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
+	} else if (up && down && left && right && y && b) {
 		sprintf(keys, "%s/%s Select    %s/%s Change    %s/%s Close", up, down, left, right, y, b);
 		Text(90.0f, 456.0f, 0xFFFFFFFF, 0.5f, keys);
 	} else {

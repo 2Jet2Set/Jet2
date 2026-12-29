@@ -76,4 +76,6 @@ The [modding guide](https://github.com/2Jet2Set/Jet2/blob/main/docs/MODDING.md) 
 
 ## Reporting a problem
 
-Send `jsrf.log` from beside the game. After a crash, send the `-crashed` log from the `logs` folder. On Android, press Share Log in the launcher.
+Pause, open the settings and choose **Report a Problem** at the bottom. It saves a picture and a text file for you to send.
+
+After a crash, send the `-crashed` log from the `logs` folder. On Android, press **Share Log** in the launcher.

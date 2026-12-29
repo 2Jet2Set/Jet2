@@ -2313,17 +2313,7 @@ static void OpenFolder(const std::wstring & path) {
 	std::string folder = HostNativePath(path.c_str());
 	if (!CallActivity("openFolder", "(Ljava/lang/String;)Z", &folder).z) Say(L"This device has no Files app to open the folder with.", SDL_MESSAGEBOX_WARNING);
 #else
-	std::string folder = HostNativePath(path.c_str());
-#ifndef _WIN32   // Windows takes the path as it is
-	std::string url = "file://";
-	for (unsigned char c : folder) {
-		char hex[4];
-		snprintf(hex, sizeof hex, "%%%02X", c);
-		url += isalnum(c) || strchr("/-_.~", c) ? std::string(1, (char)c) : hex;
-	}
-	folder = url;
-#endif
-	SDL_OpenURL(folder.c_str());
+	HostOpenFolder(path.c_str());
 #endif
 }
 

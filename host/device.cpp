@@ -593,11 +593,20 @@ static void SavePng(gpu::Texture * texture, const wchar_t * path) {
 	if (!HostPngSave(path, rgb.data(), width, height, false)) HostLog("could not save %ls", path);
 }
 
-// F12 writes a report of the next frame to reports\ next to the executable: reportNNN.png, and reportNNN.txt with the
-// settings, the last log lines and every draw (see DumpDraw).
+// F12 and Report a Problem in the settings write a report to reports\ next to the executable: reportNNN.png, and
+// reportNNN.txt with the settings, the log and every draw of the next frame (see DumpDraw).
 static FILE * s_report;
 static long s_reportFrame = -1;
 static wchar_t s_reportPath[MAX_PATH];
+static bool s_reportAsked, s_reportSaved;   // from the settings, which are hidden until it's written
+static long s_askedFrame;
+
+void HostReport() {
+	s_reportAsked = true;
+	s_askedFrame = (long)s_swapCount;
+}
+extern "C" int HostReporting(void) { return s_reportAsked; }
+void HostReportText(char * text, int size) { snprintf(text, size, s_reportSaved ? "%ls saved" : "", wcsrchr(s_reportPath, L'\\') + 1); }
 
 static const char * PlaceName(int place);
 
@@ -607,9 +616,11 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 		fprintf(s_report, "\n-- end of frame %ld\n", s_reportFrame);
 		fclose(s_report);
 		s_report = nullptr;
-		SavePng(texture, (std::wstring(s_reportPath) + L".png").c_str());
 		HostLog("report saved: %ls.png and .txt", s_reportPath);
 		MessageBeep(MB_OK);
+		s_reportSaved = true;
+		if (s_reportAsked) HostShowReport(s_reportPath);
+		s_reportAsked = false;
 	}
 	extern double HostGameSeconds();
 	extern double HostTestTime(const char * text);
@@ -625,6 +636,7 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 				break;
 			}
 	}
+	if (s_reportAsked && (long)s_swapCount == s_askedFrame + 1) g_dumpRequested = true;   // the first without the settings
 	if (!g_dumpRequested || s_report) return;
 	g_dumpRequested = false;
 	wchar_t folder[MAX_PATH];
@@ -637,7 +649,11 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 		if (GetFileAttributesW((std::wstring(s_reportPath) + L".txt").c_str()) == INVALID_FILE_ATTRIBUTES) break;
 	}
 	s_report = _wfopen((std::wstring(s_reportPath) + L".txt").c_str(), L"w");
-	if (!s_report) return;
+	if (!s_report) {
+		s_reportAsked = false;
+		return;
+	}
+	SavePng(texture, (std::wstring(s_reportPath) + L".png").c_str());   // this frame: the next is drawn without low snow (DrawKept)
 	s_reportFrame = (long)s_swapCount + 1;
 	SYSTEMTIME now;
 	GetLocalTime(&now);
@@ -655,8 +671,8 @@ static void ReportFrameEnd(gpu::Texture * texture) {
 			fprintf(s_report, "player %.2f %.2f %.2f angle %d (at %.2f,%.2f,%.2f,%d)\n", f[0], f[1], f[2], i[1],
 			        f[0], f[1], f[2], i[1]);
 	}
-	fprintf(s_report, "\n-- the last lines logged\n");
-	HostRecentLog(s_report);
+	fprintf(s_report, "\n-- the log\n");
+	HostLogCopy(s_report);
 	fprintf(s_report, "\n-- draws of frame %ld: address, x and y on the 640x480 screen (-1 for 3D)\n", s_reportFrame);
 }
 
