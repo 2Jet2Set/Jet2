@@ -30,8 +30,6 @@ extern "C" JNIEXPORT void JNICALL Java_org_jet2set_jet2_TouchPad_nativeShown(JNI
 	s_touchShown = shown;
 	s_keyboard = keyboard;
 }
-extern "C" int HostInMenu(void);   // host/device.cpp
-extern "C" JNIEXPORT jboolean JNICALL Java_org_jet2set_jet2_TouchPad_nativeMenu(JNIEnv *, jclass) { return HostInMenu() != 0; }
 static bool s_dragOnly;
 float pads::Dragged(bool only) {
 	s_dragOnly = only;

@@ -3628,7 +3628,10 @@ extern "C" float HostHudY(void) { return 2.0f * (g_options.hudHeight - 100); }
 // How far off screen the HUD is drawn while hidden (H, host/input.cpp). 0 in menus.
 extern "C" int HostHudHidden(void);
 extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f : 0; }
-extern "C" int HostInMenu(void) { return s_menu; }
+#ifdef __ANDROID__
+#include <jni.h>
+extern "C" JNIEXPORT jboolean JNICALL Java_org_jet2set_jet2_TouchPad_nativeMenu(JNIEnv *, jclass) { return s_menu; }
+#endif
 
 // Room for the touch controls (TouchPad.java) and the phone's keyboard. They are placed in heights of the screen, on
 // which the picture can have bars; these give a distance from the screen's side or top in the picture's 640x480 units.
