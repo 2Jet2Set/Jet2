@@ -3036,7 +3036,9 @@ int main(int, char **) {
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(s_window);
 	s_window = nullptr;
+#ifndef __ANDROID__
 	if (s_game) WatchStart(s_game);
+#endif
 	if (!s_played) pads::End(), SDL_Quit();   // if the game was started, it has the pads now
 	return 0;
 }
